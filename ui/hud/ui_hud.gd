@@ -824,11 +824,16 @@ func _map_size() -> String:
 	return size_key if (UiData.feature("planet_map") and UiPlanetMap.SIZES.has(size_key)) else ""
 
 
+## The control list can show: the planet map at its default size then never costs it a row.
+func _list_on() -> bool:
+	return str(opts.get("control_hints", "auto")) != "off"
+
+
 func _relayout() -> void:
 	var sz: Vector2 = size if size.x > 1.0 else get_viewport_rect().size
 	var sil: bool = bool(opts["silhouette"])
 	var touch: bool = bool(opts["touch_ui"])
-	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full and _map_size() == layout.map_size:
+	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full and _map_size() == layout.map_size and _list_on() == layout.map_keeps_rows:
 		return
 	_last_dp = dp
 	_last_touch = touch
@@ -838,6 +843,7 @@ func _relayout() -> void:
 	layout.touch_full = str(opts["touch_preset"]) == "touch-full"
 	layout.touch_ui = touch
 	layout.map_size = _map_size()
+	layout.map_keeps_rows = _list_on()
 	_last_size = sz
 	_last_sil = sil
 	_last_insets = insets

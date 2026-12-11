@@ -1,6 +1,6 @@
 # The planet map (UI & UX; built 2026-12-10)
 
-A small globe at the top left, under player one's plate, with a red line where you have flown. Orb asked for it from the October flight prototype ("the minimap with the trail showing the path around the planet was a nice detail"), for good, with a toggle and sizes. The basis is section 3 of the stand-in's page, `docs/ep/proposals/pile-on-feel.md`.
+A small globe at the top left, under player one's plate, with a line where you have flown (red; light yellow in two color-blind modes). Orb asked for it from the October flight prototype ("the minimap with the trail showing the path around the planet was a nice detail"), for good, with a toggle and sizes. The basis is section 3 of the stand-in's page, `docs/ep/proposals/pile-on-feel.md`.
 
 **Switch:** `planet_map` in `ui/data/features.json`, **off on main**. On in Orb's builds through the build tool. Whether it is on by default on main waits for Orb's yes.
 
@@ -10,7 +10,8 @@ A small globe at the top left, under player one's plate, with a red line where y
 | :--- | :--- |
 | **The planet** | Its own land in quiet colours, copied once a match from the field the sim already built |
 | **The ring you are on** | A faint loop round the globe. When the ring swings, the loop tilts |
-| **Your flight** | A red line for the whole match, dark-edged so it reads on any land. The newest lap is full width; older flight is thinner |
+| **Your flight** | A line for the whole match, dark-edged so it reads on any land. The newest lap is full width; older flight is thinner, with a 1 px edge |
+| **The line's colour** | Orb's red. With Color-blind mode protan or deutan it is light yellow (#ffd23f): the red reads as plains, desert and forest there |
 | **You** | A bright dot. A second person is a diamond |
 | **Cities and towns** | Faint specks, standing or not. The map counts nothing |
 | **A partner's call** (two against two) | The triangle, as before |
@@ -29,9 +30,11 @@ The sim stores the line the fight runs on as a great circle (`S.frame`: the poin
 
 It turns, eased, to keep you on the near side, never faster than 2.1 radians a second, so it never jumps. Its "up" is carried along, so flying over a pole does not spin it. With Reduce motion it holds still and turns in one step once you are 35 degrees from the middle.
 
+With two marks it faces the middle of the pair until they are 100 degrees apart, then faces the first player's flight alone, and goes back to the pair only under 80. The margin stops a pair swaying about a quarter turn from flipping it.
+
 ## 4. Size and place
 
-One Settings row, Display, **Planet map: Off, Small, Medium, Large** (Medium by default).
+One Settings row, Display, **Planet map: Off, Small, Medium, Large** (Medium by default). Its help says who is the dot and who the diamond, and, only while `planet_map_over` is on, that Off also hides the map after a match (Legal RL-394).
 
 The disc is a share of the screen's height, and never more than **2.7% of the screen's area**, under the 2.8% a flash needs, so a turning globe cannot count as one:
 
@@ -49,7 +52,7 @@ The disc is a share of the screen's height, and never more than **2.7% of the sc
 
 **Why top left, and not the bottom centre of the October paper.** It was built at bottom centre first. Medium and Large rise into the fighters' space there, and in a computer match a fighter was behind them in 266 of 289 samples, so the size setting did nothing. At the top left, outside the fighters' space, a fighter was behind it in 0 of 289.
 
-**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. With Medium the control list keeps as many lines as before; with Large it loses one to three (at 1280x720, four lines for five). Nothing on the right side or in the middle moves.
+**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. **At the default size (Medium) the control list never loses a line for it** (Accessibility's read, `docs/accessibility/planet-map-read.md`): where Medium would leave the list fewer rows than with no map, the globe is drawn Small, and where even Small would, it is left out. At Larger text on 720p the default draws as Small; in a 1024x576 window at Large or Larger text it is left out. **A picked Small or Large is drawn as picked** (EP, 2026-12-11: a size that did nothing would not be a setting), so Large costs the control list one to three rows from 720p up (at 1280x720: four rows for five at Normal, one for four at Larger), and in a 1024x576 window either picked size can leave it none at bigger text. With Control hints Off, Medium is always drawn too. In a 1024x576 or 960x540 window at bigger text, a disc that would push the button row under it onto the speech panel is trimmed a little instead. Nothing on the right side or in the middle moves.
 
 If a fighter does get behind it, it is not drawn, in one cut, and comes back a second after they leave (the control list's own rule). A distance chip that would sit on it goes just under it. A touch screen keeps the old small ring-map slot (phone work is parked).
 
@@ -59,7 +62,7 @@ If a fighter does get behind it, it is not drawn, in one cut, and comes back a s
 
 A card on the right, **Where you flew**, with two globes side by side: the side your flight ended on (you in the middle) and the far side. Between them they show the whole line, and nothing turns. A second player has a line and a diamond.
 
-- The match's facts move up to just under the right-hand plate to make room. The middle of the screen and the speech lanes stay clear.
+- The match's facts (and the join line above them) move up to just under the right-hand plate to make room, so it also shows in a one-player match at Larger text on 720p and 800p. The middle of the screen and the speech lanes stay clear.
 - Each globe is up to 30% of the screen's height (213 px at 1280x720). On a short or narrow screen, a touch screen, or the older card layout, there is no map and the card is as it was.
 - It slides in with the rest of the card and then stands still. With Reduce motion it cuts.
 - **It stands off the fighters.** With a body under it, it moves to another place (lower, or beside the rail, then the same places smaller) in one cut, and stays there. It changes at most once a second. With no clear place it is not drawn. The match's facts card does not move for a body.

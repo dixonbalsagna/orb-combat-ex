@@ -41,6 +41,9 @@ var cards_one := false                       # touch landscape: the buttons leav
 var cards_none := false                      # touch landscape on a very short screen (about 360 dp tall): no room for a card above the buttons; the plate and the crown carry the wear
 var ring := Rect2()                          # the planet ring map (landscape), centred above the strip
 var map_size := ""                           # the planet map's size (a key of UiPlanetMap.SIZES), "" when it is not shown. The HUD sets it before compute
+var map_keeps_rows := true                  # the control list is on: the globe at its default size never costs it a row (set by the HUD)
+var map_drawn := ""                          # the size the layout gave the globe: the asked one, or for the default Small or "" (left out)
+var map_trim := 0.0                          # px taken off the disc so the button row under it stays off the speech lane (only in a window under 600 high)
 var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
@@ -106,7 +109,34 @@ static func bark_height(scale: float) -> float:
 	return maxf(120.0 * scale, 20.0 * scale + float(tfs) + 4.0 + 2.0 * (float(fs) + 4.0) + 6.0)
 
 
+const MAP_DEFAULT := "medium"   # the Planet map option's default: the one size the layout may change
+
+
+## Lay the screen out. At its default size the planet map never costs the control list under it a row: it steps down to Small, and where even Small would,
+## it is left out. A picked Small or Large is drawn as picked (docs/ui/planet-map.md; Accessibility's read and the EP's ruling, 2026-12-11).
 func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4.ZERO, p_swapped: bool = false) -> void:
+	map_drawn = map_size
+	map_trim = 0.0
+	var left: int = 1 if p_swapped else 0   # the column on the left of the screen, where the map is
+	if map_size != MAP_DEFAULT or not map_keeps_rows or touch_ui or p_vp.y > p_vp.x * 1.05:
+		_solve(p_vp, p_silhouette, insets, p_swapped)
+		if map_size != "" and not touch_ui and map.size.y > 0.0 and prompts[left].size.y > 0.0 and prompts[left].intersects(bark[left]):
+			map_trim = ceilf(prompts[left].end.y - bark[left].position.y) + 1.0
+			_solve(p_vp, p_silhouette, insets, p_swapped)
+		return
+	map_drawn = ""
+	_solve(p_vp, p_silhouette, insets, p_swapped)
+	var want: int = UiHints.row_room(hints[left].size.y, s)
+	for key in [MAP_DEFAULT, "small"]:
+		map_drawn = key
+		_solve(p_vp, p_silhouette, insets, p_swapped)
+		if UiHints.row_room(hints[left].size.y, s) >= want:
+			return
+	map_drawn = ""
+	_solve(p_vp, p_silhouette, insets, p_swapped)
+
+
+func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool) -> void:
 	vp = p_vp
 	silhouette_on = p_silhouette
 	swapped = p_swapped
@@ -419,9 +449,9 @@ func _landscape() -> void:
 	plate[1] = Rect2(safe.end.x - col_w, safe.position.y, col_w, ph)
 	var sil_w: float = 120.0 * s if silhouette_on else 0.0
 	var sil_h: float = 168.0 * s
-	var md: float = 0.0 if (map_size == "" or touch_ui) else UiPlanetMap.diameter(vp, map_size)
+	var md: float = 0.0 if (map_drawn == "" or touch_ui) else UiPlanetMap.diameter(vp, map_drawn)
 	if md > 0.0:
-		md = minf(md, floorf(vp.y * MAP_COLUMN_MOST))   # the column under it still has the cards, the prompts and the legend to hold
+		md = maxf(minf(md, floorf(vp.y * MAP_COLUMN_MOST)) - map_trim, 0.0)   # the column under it still has the cards, the prompts and the legend to hold
 		map = Rect2(plate[0].position.x, plate[0].end.y + gap, md, md)
 	for i in range(2):
 		var p: Rect2 = plate[i]

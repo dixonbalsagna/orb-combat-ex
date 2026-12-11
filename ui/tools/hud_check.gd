@@ -430,6 +430,22 @@ func _planet_map_rules() -> void:
 	var held: Basis = UiPlanetMap.view(rm, f_at.call(0.4), 1.0 / 60.0, true)
 	var cut: Basis = UiPlanetMap.view(rm, f_at.call(0.8), 1.0 / 60.0, true)
 	_ok(held.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and cut.z.distance_to(Vector3(sin(0.8), 0.0, cos(0.8))) < 0.001, "planet map: with Reduce motion it holds still and then turns in one step")
+	var sway := {}
+	var pair_at := func(deg: float) -> Dictionary:
+		var a: float = deg_to_rad(deg)
+		return {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}, {"slot": 1, "dir": Vector3(sin(a), 0.0, cos(a))}], "paths": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}]}
+	var turns := 0
+	var was_z := Vector3.ZERO
+	for i4 in range(60):
+		var z: Vector3 = UiPlanetMap.view(sway, pair_at.call(89.5 if (i4 / 6) % 2 == 0 else 90.5), 1.0 / 60.0, true).z
+		if i4 > 0 and was_z.angle_to(z) > 0.35:
+			turns += 1
+		was_z = z
+	var mine_z := Vector3(0.0, 0.0, 1.0)
+	var faced: Array = []
+	for deg in [99.0, 101.0, 95.0, 81.0, 79.0]:
+		faced.append(UiPlanetMap.view(sway, pair_at.call(deg), 1.0 / 60.0, true).z.angle_to(mine_z) < 0.01)   # true: facing you alone
+	_ok(turns == 0 and faced == [false, true, true, true, false], "planet map: a pair swaying about a quarter turn never flips it; it leaves the pair past 100 degrees and goes back under 80 (%d cuts, %s)" % [turns, str(faced)])
 	var apart: Basis = UiPlanetMap.view({}, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}, {"slot": 1, "dir": Vector3(0.1, 0.0, -1.0).normalized()}], "paths": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}]}, 0.0, false)
 	var rim: Dictionary = UiPlanetMap.call_point(Vector3(0.1, 0.0, -1.0).normalized(), apart, Vector2(50.0, 50.0), 40.0)
 	_ok(apart.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and bool(rim["far"]) and absf((rim["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) - 40.0) < 0.01, "planet map: with the pair on opposite sides it keeps you in front and pins the other to the rim")
@@ -442,29 +458,36 @@ func _planet_map_rules() -> void:
 	var free := true
 	var bad: String = ""
 	var was_min: bool = UiData.feature("minimal_hud")
-	for minimal in [true, false]:
-		UiData.set_feature("minimal_hud", minimal)
-		for sz in shapes:
-			var prev: float = 0.0
-			var plain := UiLayout.new()
-			plain.compute(sz)
-			for key in ["small", "medium", "large"]:
-				var l := UiLayout.new()
-				l.map_size = key
-				l.compute(sz)
-				most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
-				steps = steps and l.map.size.x >= prev and Rect2(Vector2.ZERO, sz).encloses(l.map)
-				prev = l.map.size.x
-				var ok: bool = not l.map.intersects(l.plate[0]) and not l.map.intersects(l.bark[0]) and not l.map.intersects(l.cards[0]) and not l.map.intersects(l.clear_zone) and (l.prompts[0].size.y <= 0.0 or (not l.map.intersects(l.prompts[0]) and not l.prompts[0].intersects(l.bark[0]))) and (l.hints[0].size.y <= 0.0 or not l.map.intersects(l.hints[0])) and l.face[0].size.y <= 0.0 and (plain.hints[0].size.y < 80.0 or l.hints[0].size.y >= 60.0)
-				ok = ok and l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
-				if not ok and bad == "":
-					bad = "%s %s %s" % [str(sz), key, str(minimal)]
-				free = free and ok
+	shapes.append_array([Vector2(1024, 576), Vector2(960, 540)])
+	for mult in [1.0, 1.25, 1.5]:
+		UiText.size_mult = mult
+		for minimal in [true, false]:
+			UiData.set_feature("minimal_hud", minimal)
+			for sz in shapes:
+				var prev: float = 0.0
+				var plain := UiLayout.new()
+				plain.compute(sz)
+				for key in ["small", "medium", "large"]:
+					var l := UiLayout.new()
+					l.map_size = key
+					l.compute(sz)
+					most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
+					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "medium" or l.map.size.x >= prev)   # the default may step down or out
+					prev = prev if key == "medium" else l.map.size.x
+					var ok: bool = l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
+					if l.map_drawn == "":
+						ok = ok and l.map.size.x == 0.0 and l.hints[0] == plain.hints[0] and l.cards[0] == plain.cards[0] and l.face[0] == plain.face[0]
+					else:
+						ok = ok and l.map.size.x > 0.0 and not l.map.intersects(l.plate[0]) and not l.map.intersects(l.bark[0]) and not l.map.intersects(l.cards[0]) and not l.map.intersects(l.clear_zone) and (l.prompts[0].size.y <= 0.0 or (not l.map.intersects(l.prompts[0]) and not l.prompts[0].intersects(l.bark[0]))) and (l.hints[0].size.y <= 0.0 or not l.map.intersects(l.hints[0])) and l.face[0].size.y <= 0.0
+					if not ok and bad == "":
+						bad = "%s %s %s %.2f" % [str(sz), key, str(minimal), mult]
+					free = free and ok
+	UiText.size_mult = 1.0
 	UiData.set_feature("minimal_hud", was_min)
 	_ok(most < 0.028 and most > 0.025, "planet map: the largest disc is %.2f%% of the screen, under the 2.8%% line, at every shape" % (most * 100.0))
 	_ok(UiPlanetMap.diameter(Vector2(1280, 720), "small") == 102.0 and UiPlanetMap.diameter(Vector2(1280, 720), "medium") == 144.0 and UiPlanetMap.diameter(Vector2(2560, 1080), "large") == 270.0 and UiPlanetMap.diameter(Vector2(1280, 800), "large") < 200.0 and UiPlanetMap.diameter(Vector2(1280, 720), "off") == 0.0, "planet map: a seventh, a fifth and a quarter of the height, Large trimmed where a quarter would pass the line")
 	_ok(steps, "planet map: Small, Medium and Large grow in order and stay on the screen")
-	_ok(free, "planet map: top left, clear of the plate, the cards, the prompts, the legend, the speech lane and the fighters' space, and nothing else moves (%s)" % bad)
+	_ok(free, "planet map: top left, clear of the plate, the cards, the prompts, the legend, the speech lane and the fighters' space, and nothing else moves, at all three text sizes (%s)" % bad)
 	var chip_lay := UiLayout.new()
 	chip_lay.map_size = "large"
 	chip_lay.compute(Vector2(1280, 720))
@@ -475,6 +498,7 @@ func _planet_map_rules() -> void:
 	var off_lay := UiLayout.new()
 	off_lay.compute(Vector2(1280, 720))
 	_ok(off_lay.map.size.x == 0.0, "planet map: with it off the layout has no box for it")
+	await _planet_map_list_rules()
 	# In the HUD: nothing with the feature off; on, drawn at the chosen size from the bridge's feed, the trail kept while the option is off, cleared by a new match.
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
@@ -501,6 +525,20 @@ func _planet_map_rules() -> void:
 	await run.call(2, 0.0)
 	var large: float = hud.layout.map.size.x
 	_ok(small < medium and medium < large, "planet map: the size option changes it at once (%d, %d, %d px)" % [small, medium, large])
+	hud.set_option("planet_map", "medium")
+	hud.set_option("text_size", 1.5)
+	await run.call(2, 0.0)
+	var stepped_as: String = hud.layout.map_drawn
+	hud.set_option("control_hints", "off")
+	await run.call(2, 0.0)
+	var freed_as: String = hud.layout.map_drawn
+	hud.set_option("control_hints", "auto")
+	hud.set_option("planet_map", "large")
+	await run.call(2, 0.0)
+	var picked_as: String = hud.layout.map_drawn
+	hud.set_option("text_size", 1.0)
+	await run.call(2, 0.0)
+	_ok(stepped_as == "small" and freed_as == "medium" and picked_as == "large", "planet map: at 720p with Larger text the default draws as Small while the control list is on and as Medium with it off; a picked Large stays Large")
 	var big: Vector2 = hud.layout.map.get_center()
 	var under := [false]
 	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": true}
@@ -526,6 +564,11 @@ func _planet_map_rules() -> void:
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	_ok(hud._pm_state.is_empty(), "planet map: a new match forgets the last one's line")
 	hud.set_option("planet_map", "medium")
+	var colours: Array = []
+	for mode in ["off", "protan", "deutan", "tritan", "off"]:
+		hud.set_option("colour_vision", mode)
+		colours.append(UiPlanetMap.trail_color())
+	_ok(colours[0] == UiPlanetMap.TRAIL and colours[1] == Color("#ffd23f") and colours[2] == Color("#ffd23f") and colours[3] == UiPlanetMap.TRAIL and colours[4] == UiPlanetMap.TRAIL, "planet map: the line is red, and light yellow under the protan and deutan color-blind presets")
 	hud.queue_free()
 	await process_frame
 	UiData.set_feature("planet_map", null)
@@ -534,7 +577,81 @@ func _planet_map_rules() -> void:
 	var rows_on: PackedStringArray = _rh_keys(false)
 	UiData.set_feature("planet_map", null)
 	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and str(UiData.options()["planet_map"]["default"]) == "medium" and (UiData.options()["planet_map"]["choices"] as Array) == ["off", "small", "medium", "large"], "planet map: Settings has one row (Off, Small, Medium, Large), only while the feature is on; Medium by default")
+	var said: Array = []
+	for over_on in [false, true]:
+		UiData.set_feature("planet_map", true)
+		UiData.set_feature("planet_map_over", over_on)
+		for r in UiSettings.rows():
+			if str(r["key"]) == "planet_map":
+				said.append(str(r["help"]))
+	UiData.set_feature("planet_map", null)
+	UiData.set_feature("planet_map_over", null)
+	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond."
+	_ok(said == [one, one + " Off also hides the map after a match."], "planet map: the row's help says who is the dot and the diamond, and what Off does after a match only where that map ships (%s)" % str(said))
 	await _planet_map_sim_rules()
+
+
+## At the default size the control list under the map never holds fewer rows than with no map, at any screen and text size, on either side; a picked Small or Large is drawn as picked.
+func _planet_map_list_rules() -> void:
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.models[0].ai = false
+	var was_min: bool = UiData.feature("minimal_hud")
+	var bad: String = ""
+	var left_out: PackedStringArray = []
+	var stepped := 0
+	var picked: String = ""
+	for mult in [1.0, 1.25, 1.5]:
+		UiText.size_mult = mult
+		for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(1024, 768), Vector2(1024, 576), Vector2(960, 540)]:
+			for swapped in [false, true]:
+				var li: int = 1 if swapped else 0
+				var plain := UiLayout.new()
+				plain.compute(sz, true, Vector4.ZERO, swapped)
+				var base: int = (UiHints.plan(hud.hub.models[0], plain.hints[li], plain.s, hud._o())["rows"] as Array).size()
+				for key in ["small", "medium", "large"]:
+					var l := UiLayout.new()
+					l.map_size = key
+					l.compute(sz, true, Vector4.ZERO, swapped)
+					var rows: int = (UiHints.plan(hud.hub.models[0], l.hints[li], l.s, hud._o())["rows"] as Array).size()
+					if key != "medium":
+						if l.map_drawn != key and picked == "":
+							picked = "%s %.2f %s drawn as '%s'" % [str(sz), mult, key, l.map_drawn]
+						continue
+					if rows < base and bad == "":
+						bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
+					if l.map_drawn != key:
+						stepped += 1
+						if l.map_drawn == "" and not swapped:
+							left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
+	UiText.size_mult = 1.0
+	UiData.set_feature("minimal_hud", was_min)
+	_ok(bad == "" and stepped > 0, "planet map: at its default size the control list keeps as many rows as with no map, at every screen and text size (%s)" % bad)
+	_ok(picked == "", "planet map: a picked Small or Large is drawn as picked, at every screen and text size (%s)" % picked)
+	var trimmed: PackedStringArray = []
+	var order_ok := true
+	for mult2 in [1.0, 1.25, 1.5]:
+		UiText.size_mult = mult2
+		for sz2 in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576), Vector2(960, 540)]:
+			var by: Dictionary = {}
+			for key2 in ["small", "medium", "large"]:
+				var l2 := UiLayout.new()
+				l2.map_size = key2
+				l2.map_keeps_rows = false
+				l2.compute(sz2)
+				by[key2] = l2.map.size.x
+				if l2.map_trim > 0.0:
+					trimmed.append("%dx%d %s" % [sz2.x, sz2.y, key2])
+			order_ok = order_ok and float(by["small"]) < float(by["medium"]) and float(by["medium"]) <= float(by["large"])
+	UiText.size_mult = 1.0
+	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs; only in a window under 600 high is one trimmed, to stay off the speech lane (%s)" % ", ".join(trimmed))
+	var big_ones: bool = Array(left_out).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540"))
+	_ok(big_ones and left_out.size() > 0, "planet map: the default is left out only in a window under 720 high (%s)" % ", ".join(left_out))
+	hud.queue_free()
+	await process_frame
 
 
 # --- The whole flight on the match-over card (features.json planet_map_over, on top of planet_map) --------------------------------
@@ -568,21 +685,39 @@ func _planet_map_over_rules() -> void:
 	UiData.set_feature("minimal_hud", true)
 	var shown := 0
 	var bad: String = ""
-	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1600, 1200), Vector2(1024, 768), Vector2(1000, 600)]:
-		var l := UiLayout.new()
-		l.compute(sz)
-		var floor_y: float = minf(l.bark[0].position.y, l.bark[1].position.y) - 8.0 * l.s
-		var pp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
-		var op: Dictionary = UiPlanetMap.over_plan(sz, pp, floor_y)
-		if op.is_empty():
-			continue
-		shown += 1
-		var card: Rect2 = op["card"]
-		var right_plate: Rect2 = l.plate[0] if l.plate[0].position.x > l.plate[1].position.x else l.plate[1]
-		var ok: bool = Rect2(Vector2.ZERO, sz).encloses(card) and not card.intersects(pp["card"]) and card.position.x > sz.x * 0.5 and card.end.y <= floor_y + 0.5 and not card.intersects(pp["detail_card"]) and not (pp["detail_card"] as Rect2).intersects(right_plate) and card.encloses(op["boxes"][0]) and card.encloses(op["boxes"][1]) and not (op["boxes"][0] as Rect2).intersects(op["boxes"][1]) and (op["boxes"][0] as Rect2).size.x >= UiPlanetMap.OVER_LEAST
-		if not ok and bad == "":
-			bad = str(sz)
-	_ok(bad == "" and shown >= 8, "flight map: on the right under the match's facts, in the right half, above the speech lanes, at %d of 11 shapes %s" % [shown, bad])
+	var fewest := 99
+	for mult in [1.0, 1.25, 1.5]:
+		UiText.size_mult = mult
+		var at_this := 0
+		var at_join := 0
+		for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1600, 1200), Vector2(1024, 768), Vector2(1000, 600)]:
+			var l := UiLayout.new()
+			l.compute(sz)
+			var floor_y: float = minf(l.bark[0].position.y, l.bark[1].position.y) - 8.0 * l.s
+			var pp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
+			var op: Dictionary = UiPlanetMap.over_plan(sz, pp, floor_y)
+			if op.is_empty():
+				continue
+			shown += 1
+			at_this += 1
+			var card: Rect2 = op["card"]
+			var right_plate: Rect2 = l.plate[0] if l.plate[0].position.x > l.plate[1].position.x else l.plate[1]
+			var ok: bool = Rect2(Vector2.ZERO, sz).encloses(card) and not card.intersects(pp["card"]) and card.position.x > sz.x * 0.5 and card.end.y <= floor_y + 0.5 and not card.intersects(pp["detail_card"]) and not (pp["detail_card"] as Rect2).intersects(right_plate) and card.encloses(op["boxes"][0]) and card.encloses(op["boxes"][1]) and not (op["boxes"][0] as Rect2).intersects(op["boxes"][1]) and (op["boxes"][0] as Rect2).size.x >= UiPlanetMap.OVER_LEAST
+			ok = ok and UiText.width(str(op["title"]).to_upper(), int(op["fs"])) <= card.size.x
+			if not ok and bad == "":
+				bad = "%s %.2f" % [str(sz), mult]
+			var jp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "join": true, "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
+			var jo: Dictionary = UiPlanetMap.over_plan(sz, jp, floor_y)
+			if jo.is_empty() and (sz == Vector2(1280, 720) or sz == Vector2(1280, 800)) and bad == "":
+				bad = "no map with the join line at %s %.2f" % [str(sz), mult]
+			if not jo.is_empty():
+				at_join += 1
+				var jchip: Rect2 = jp["chip"]
+				if (jchip.intersects(right_plate) or jchip.intersects(jp["detail_card"]) or jchip.intersects(jo["card"])) and bad == "":
+					bad = "join %s %.2f" % [str(sz), mult]
+		fewest = mini(fewest, mini(at_this, at_join))
+	UiText.size_mult = 1.0
+	_ok(bad == "" and fewest >= 8, "flight map: on the right under the match's facts, in the right half, above the speech lanes, at all three text sizes, with and without the join line, at least %d of 11 shapes each %s" % [fewest, bad])
 	var l2 := UiLayout.new()
 	l2.compute(Vector2(1280, 720))
 	var plain: Dictionary = UiPause.plan(Vector2(1280, 720), l2.s, 1.0, false, {"over": true, "facts": ["Craters: 5"]})

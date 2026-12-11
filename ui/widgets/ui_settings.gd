@@ -118,6 +118,8 @@ static func rows() -> Array:
 				var keys_help: String = UiKeyWords.setting_help(key, str(keys_for[seat]), seat)   # a help that names controller buttons, in this player's keys
 				if keys_help != "":
 					help = keys_help
+			if key == "planet_map" and UiData.feature("planet_map_over"):
+				help += " " + UiData.t("prompt.over_map_off")   # said only where the match-over map ships too (Legal RL-394)
 			out.append({"kind": kind, "key": key, "label": str(o.get("label", key)), "help": help, "enabled": need2 == "" or UiData.feature(need2), "o": o})
 		if out.size() == heading_at + 1:
 			out.pop_back()   # every row of the section is hidden for now: no heading over nothing

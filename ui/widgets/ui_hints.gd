@@ -445,6 +445,13 @@ static func _wrap_teach(m: UiFighterModel, all: Array, avail: float, fs: int, gh
 	return first + rest
 
 
+## How many rows a legend box this tall can hold at scale s, with the words stepped down as far as plan() steps them (a bigger Text size never below what Normal draws).
+static func row_room(height: float, s: float) -> int:
+	var fs: int = maxi(int(round(18.0 * s)), int(UiLook.text_floor))
+	var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs) * 1.4) + 4.0 * s
+	return maxi(int(floor((height - maxf(8.0 * s, 5.0) * 2.0) / row_h)), 0)
+
+
 ## The layout of the legend in `rect`: as many rows as fit, in order. Returns {rows: [{specs, label, y}], label_x, gh, fs, row_h, box}.
 static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dictionary:
 	var out := {"rows": [], "label_x": 0.0, "gh": 0.0, "fs": 0, "row_h": 0.0, "box": Rect2()}

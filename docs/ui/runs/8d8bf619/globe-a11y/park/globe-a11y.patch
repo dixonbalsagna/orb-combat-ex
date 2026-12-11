@@ -1,0 +1,570 @@
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1504,7 +1504,7 @@
+ - **Not built, and why:** a layout preview in Settings and the first-run "Which hand moves?" offer (Accessibility's row 9; the legend and How to play already draw the live layout); a vanish line for the keyboard (its Escape rows are the Escape row); the "in a struggle" flag is Controls' to the host.
+ 
+ ## 71. The planet map (2026-12-10, behind the feature `planet_map`, off on main)
+-A globe at the top left, under the left plate: the planet's own land, the ring you are on as a faint loop, a red line where you have flown, you as a dot and a second person as a diamond, cities as specks. One Settings row, Planet map: Off, Small, Medium, Large. The whole description, the sizes and what it moves are in `docs/ui/planet-map.md`. It replaced the 2026-10-31 stand-in, which read the strip's x as a longitude on the equator.
++A globe at the top left, under the left plate: the planet's own land, the ring you are on as a faint loop, a line where you have flown (red; #ffd23f under the protan and deutan presets), you as a dot and a second person as a diamond, cities as specks. At the default size the control list never loses a row for it: the globe draws Small, or is left out (`UiLayout.map_drawn`, `UiHints.row_room`); a picked Small or Large is drawn as picked. Two marks: the pair is faced until 100 degrees apart, and again under 80. One Settings row, Planet map: Off, Small, Medium, Large. The whole description, the sizes and what it moves are in `docs/ui/planet-map.md`. It replaced the 2026-10-31 stand-in, which read the strip's x as a longitude on the equator.
+ - **Code.** `UiPlanetMap` (the feed, the trails, the view, the drawing), `UiGlobeLand` (the land: one quad with a shader), `UiSimBridge.planet_map` (read only), `UiLayout.map`.
+ - **Feed.** From `S.frame`, the sim's line, in the game; `UiHud.planet_map_fn` for a demo or a test. A world with no line has no map.
+ - **Demo flag:** `--pm[=small|medium|large]` (a made-up flight with no land).
+--- a/docs/ui/planet-map.md
++++ b/docs/ui/planet-map.md
+@@ -1,6 +1,6 @@
+ # The planet map (UI & UX; built 2026-12-10)
+ 
+-A small globe at the top left, under player one's plate, with a red line where you have flown. Orb asked for it from the October flight prototype ("the minimap with the trail showing the path around the planet was a nice detail"), for good, with a toggle and sizes. The basis is section 3 of the stand-in's page, `docs/ep/proposals/pile-on-feel.md`.
++A small globe at the top left, under player one's plate, with a line where you have flown (red; light yellow in two color-blind modes). Orb asked for it from the October flight prototype ("the minimap with the trail showing the path around the planet was a nice detail"), for good, with a toggle and sizes. The basis is section 3 of the stand-in's page, `docs/ep/proposals/pile-on-feel.md`.
+ 
+ **Switch:** `planet_map` in `ui/data/features.json`, **off on main**. On in Orb's builds through the build tool. Whether it is on by default on main waits for Orb's yes.
+ 
+@@ -10,7 +10,8 @@
+ | :--- | :--- |
+ | **The planet** | Its own land in quiet colours, copied once a match from the field the sim already built |
+ | **The ring you are on** | A faint loop round the globe. When the ring swings, the loop tilts |
+-| **Your flight** | A red line for the whole match, dark-edged so it reads on any land. The newest lap is full width; older flight is thinner |
++| **Your flight** | A line for the whole match, dark-edged so it reads on any land. The newest lap is full width; older flight is thinner, with a 1 px edge |
++| **The line's colour** | Orb's red. With Color-blind mode protan or deutan it is light yellow (#ffd23f): the red reads as plains, desert and forest there |
+ | **You** | A bright dot. A second person is a diamond |
+ | **Cities and towns** | Faint specks, standing or not. The map counts nothing |
+ | **A partner's call** (two against two) | The triangle, as before |
+@@ -29,9 +30,11 @@
+ 
+ It turns, eased, to keep you on the near side, never faster than 2.1 radians a second, so it never jumps. Its "up" is carried along, so flying over a pole does not spin it. With Reduce motion it holds still and turns in one step once you are 35 degrees from the middle.
+ 
++With two marks it faces the middle of the pair until they are 100 degrees apart, then faces the first player's flight alone, and goes back to the pair only under 80. The margin stops a pair swaying about a quarter turn from flipping it.
++
+ ## 4. Size and place
+ 
+-One Settings row, Display, **Planet map: Off, Small, Medium, Large** (Medium by default).
++One Settings row, Display, **Planet map: Off, Small, Medium, Large** (Medium by default). Its help says who is the dot and who the diamond, and, only while `planet_map_over` is on, that Off also hides the map after a match (Legal RL-394).
+ 
+ The disc is a share of the screen's height, and never more than **2.7% of the screen's area**, under the 2.8% a flash needs, so a turning globe cannot count as one:
+ 
+@@ -49,7 +52,7 @@
+ 
+ **Why top left, and not the bottom centre of the October paper.** It was built at bottom centre first. Medium and Large rise into the fighters' space there, and in a computer match a fighter was behind them in 266 of 289 samples, so the size setting did nothing. At the top left, outside the fighters' space, a fighter was behind it in 0 of 289.
+ 
+-**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. With Medium the control list keeps as many lines as before; with Large it loses one to three (at 1280x720, four lines for five). Nothing on the right side or in the middle moves.
++**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. **At the default size (Medium) the control list never loses a line for it** (Accessibility's read, `docs/accessibility/planet-map-read.md`): where Medium would leave the list fewer rows than with no map, the globe is drawn Small, and where even Small would, it is left out. At Larger text on 720p the default draws as Small; in a 1024x576 window at Large or Larger text it is left out. **A picked Small or Large is drawn as picked** (EP, 2026-12-11: a size that did nothing would not be a setting), so Large costs the control list one to three rows from 720p up (at 1280x720: four rows for five at Normal, one for four at Larger), and in a 1024x576 window either picked size can leave it none at bigger text. With Control hints Off, Medium is always drawn too. In a 1024x576 or 960x540 window at bigger text, a disc that would push the button row under it onto the speech panel is trimmed a little instead. Nothing on the right side or in the middle moves.
+ 
+ If a fighter does get behind it, it is not drawn, in one cut, and comes back a second after they leave (the control list's own rule). A distance chip that would sit on it goes just under it. A touch screen keeps the old small ring-map slot (phone work is parked).
+ 
+@@ -59,7 +62,7 @@
+ 
+ A card on the right, **Where you flew**, with two globes side by side: the side your flight ended on (you in the middle) and the far side. Between them they show the whole line, and nothing turns. A second player has a line and a diamond.
+ 
+-- The match's facts move up to just under the right-hand plate to make room. The middle of the screen and the speech lanes stay clear.
++- The match's facts (and the join line above them) move up to just under the right-hand plate to make room, so it also shows in a one-player match at Larger text on 720p and 800p. The middle of the screen and the speech lanes stay clear.
+ - Each globe is up to 30% of the screen's height (213 px at 1280x720). On a short or narrow screen, a touch screen, or the older card layout, there is no map and the card is as it was.
+ - It slides in with the rest of the card and then stands still. With Reduce motion it cuts.
+ - **It stands off the fighters.** With a body under it, it moves to another place (lower, or beside the rail, then the same places smaller) in one cut, and stays there. It changes at most once a second. With no clear place it is not drawn. The match's facts card does not move for a body.
+--- a/localization/pseudo/ui/data/options.json
++++ b/localization/pseudo/ui/data/options.json
+@@ -26,7 +26,7 @@
+       "default": "medium",
+       "group": "display",
+       "label": "[Pĺááñééţ máp]",
+-      "help": "[ÅÅ šmááĺĺ ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ ŵííţĥ áá ŕééď ĺííñéé ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. ~~~]",
++      "help": "[ÅÅ ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ ţĥááţ ďŕááŵš ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. Pĺááýýééŕ ööñéé ííš ţĥéé ďööţ, pĺááýýééŕ ţŵöö ţĥéé ďííáámööñď. ~~~~~]",
+       "choices": [
+         "off",
+         "small",
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -341,6 +341,7 @@
+     "menu_shake": "[Šçŕééééñ šĥááķé]",
+     "menu_edge_captions": "[Çáápţíöñš]",
+     "over_map": "[Ŵĥééŕéé ýööüü fĺéŵ]",
++    "over_map_off": "[ÖÖff ááĺšöö ĥííďééš ţĥéé mááp ááfţééŕ áá mááţçĥ. ~]",
+     "horde_label": "[Pííĺé-Öñ]",
+     "horde_detail": "[Çĺééááŕ ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. ~]",
+     "horde_wave": "[ŴÅÅVÉÉ {n} ÖF {total}]",
+--- a/ui/core/ui_layout.gd
++++ b/ui/core/ui_layout.gd
+@@ -41,6 +41,9 @@
+ var cards_none := false                      # touch landscape on a very short screen (about 360 dp tall): no room for a card above the buttons; the plate and the crown carry the wear
+ var ring := Rect2()                          # the planet ring map (landscape), centred above the strip
+ var map_size := ""                           # the planet map's size (a key of UiPlanetMap.SIZES), "" when it is not shown. The HUD sets it before compute
++var map_keeps_rows := true                  # the control list is on: the globe at its default size never costs it a row (set by the HUD)
++var map_drawn := ""                          # the size the layout gave the globe: the asked one, or for the default Small or "" (left out)
++var map_trim := 0.0                          # px taken off the disc so the button row under it stays off the speech lane (only in a window under 600 high)
+ var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
+ var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
+ var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+@@ -106,7 +109,34 @@
+ 	return maxf(120.0 * scale, 20.0 * scale + float(tfs) + 4.0 + 2.0 * (float(fs) + 4.0) + 6.0)
+ 
+ 
++const MAP_DEFAULT := "medium"   # the Planet map option's default: the one size the layout may change
++
++
++## Lay the screen out. At its default size the planet map never costs the control list under it a row: it steps down to Small, and where even Small would,
++## it is left out. A picked Small or Large is drawn as picked (docs/ui/planet-map.md; Accessibility's read and the EP's ruling, 2026-12-11).
+ func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4.ZERO, p_swapped: bool = false) -> void:
++	map_drawn = map_size
++	map_trim = 0.0
++	var left: int = 1 if p_swapped else 0   # the column on the left of the screen, where the map is
++	if map_size != MAP_DEFAULT or not map_keeps_rows or touch_ui or p_vp.y > p_vp.x * 1.05:
++		_solve(p_vp, p_silhouette, insets, p_swapped)
++		if map_size != "" and not touch_ui and map.size.y > 0.0 and prompts[left].size.y > 0.0 and prompts[left].intersects(bark[left]):
++			map_trim = ceilf(prompts[left].end.y - bark[left].position.y) + 1.0
++			_solve(p_vp, p_silhouette, insets, p_swapped)
++		return
++	map_drawn = ""
++	_solve(p_vp, p_silhouette, insets, p_swapped)
++	var want: int = UiHints.row_room(hints[left].size.y, s)
++	for key in [MAP_DEFAULT, "small"]:
++		map_drawn = key
++		_solve(p_vp, p_silhouette, insets, p_swapped)
++		if UiHints.row_room(hints[left].size.y, s) >= want:
++			return
++	map_drawn = ""
++	_solve(p_vp, p_silhouette, insets, p_swapped)
++
++
++func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool) -> void:
+ 	vp = p_vp
+ 	silhouette_on = p_silhouette
+ 	swapped = p_swapped
+@@ -419,9 +449,9 @@
+ 	plate[1] = Rect2(safe.end.x - col_w, safe.position.y, col_w, ph)
+ 	var sil_w: float = 120.0 * s if silhouette_on else 0.0
+ 	var sil_h: float = 168.0 * s
+-	var md: float = 0.0 if (map_size == "" or touch_ui) else UiPlanetMap.diameter(vp, map_size)
++	var md: float = 0.0 if (map_drawn == "" or touch_ui) else UiPlanetMap.diameter(vp, map_drawn)
+ 	if md > 0.0:
+-		md = minf(md, floorf(vp.y * MAP_COLUMN_MOST))   # the column under it still has the cards, the prompts and the legend to hold
++		md = maxf(minf(md, floorf(vp.y * MAP_COLUMN_MOST)) - map_trim, 0.0)   # the column under it still has the cards, the prompts and the legend to hold
+ 		map = Rect2(plate[0].position.x, plate[0].end.y + gap, md, md)
+ 	for i in range(2):
+ 		var p: Rect2 = plate[i]
+--- a/ui/data/options.json
++++ b/ui/data/options.json
+@@ -5,7 +5,7 @@
+     "info_flashes": { "default": true, "group": "display", "label": "Info flashes", "help": "Small flashes over a fighter's head that show what the fighter senses: danger, spotted you, searching. Turning this off hides only these." },
+     "silhouette": { "default": false, "group": "display", "label": "Body figure", "help": "A small body figure beside each nameplate that shows wear, always on. On in training and by the accessibility default.", "accessibility": true },
+     "crown_always": { "default": false, "group": "accessibility", "label": "Always show damage rings", "help": "The rings that show each fighter's damage stay up all the time instead of fading. Flashes over the head still show; the rings dim under one.", "accessibility": true },
+-    "planet_map": { "default": "medium", "group": "display", "label": "Planet map", "help": "A small globe at the top left with a red line where you have flown.", "choices": ["off", "small", "medium", "large"] },
++    "planet_map": { "default": "medium", "group": "display", "label": "Planet map", "help": "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond.", "choices": ["off", "small", "medium", "large"] },
+     "world_turning": { "default": "auto", "group": "display", "label": "World turning", "help": "When the fight turns to face somewhere new, the world can swing round behind the fighters. Cut jumps to the new view on the blow instead. Auto follows Reduced motion.", "accessibility": true, "choices": ["auto", "full", "cut"] },
+     "alert_preset": { "default": "standard", "group": "controls", "label": "Beam alert set", "help": "Start from a set, then change anything. Calm shows one quiet caption and the gentlest sound and buzz, Standard is the usual, Full tells you everything. Changing a row below makes it Custom.", "accessibility": true, "choices": ["calm", "standard", "full", "custom"] },
+     "alert_preset_p2": { "default": "standard", "group": "controls", "label": "Beam alert set, player 2", "help": "The same for player two when two people play. Player one's is the one above. A change takes effect at the start of the next match.", "accessibility": true, "choices": ["calm", "standard", "full", "custom"] },
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -89,7 +89,7 @@
+   },
+   "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
+     "full_light": "LIGHT", "full_heavy": "HEAVY", "full_signature": "SIGNATURE", "full_context": "ACTION", "full_mode": "ENERGY", "full_transform": "TRANSFORM", "full_dodge": "DODGE",
+-    "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_sig_chord": "Signature (hold)", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
++    "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_sig_chord": "Signature (hold)", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "over_map_off": "Off also hides the map after a match.", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+     "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "form_hold": "Hold", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press View + RB to report a problem", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "pause_p2_join": "Player two: press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: press T to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the manoeuvre stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the manoeuvre stance: boost, and the attack keys zip in and out. Press again to stop." },
+   "planet": "EVERHOLD",
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -824,11 +824,16 @@
+ 	return size_key if (UiData.feature("planet_map") and UiPlanetMap.SIZES.has(size_key)) else ""
+ 
+ 
++## The control list can show: the planet map at its default size then never costs it a row.
++func _list_on() -> bool:
++	return str(opts.get("control_hints", "auto")) != "off"
++
++
+ func _relayout() -> void:
+ 	var sz: Vector2 = size if size.x > 1.0 else get_viewport_rect().size
+ 	var sil: bool = bool(opts["silhouette"])
+ 	var touch: bool = bool(opts["touch_ui"])
+-	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full and _map_size() == layout.map_size:
++	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full and _map_size() == layout.map_size and _list_on() == layout.map_keeps_rows:
+ 		return
+ 	_last_dp = dp
+ 	_last_touch = touch
+@@ -838,6 +843,7 @@
+ 	layout.touch_full = str(opts["touch_preset"]) == "touch-full"
+ 	layout.touch_ui = touch
+ 	layout.map_size = _map_size()
++	layout.map_keeps_rows = _list_on()
+ 	_last_size = sz
+ 	_last_sil = sil
+ 	_last_insets = insets
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -430,6 +430,22 @@
+ 	var held: Basis = UiPlanetMap.view(rm, f_at.call(0.4), 1.0 / 60.0, true)
+ 	var cut: Basis = UiPlanetMap.view(rm, f_at.call(0.8), 1.0 / 60.0, true)
+ 	_ok(held.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and cut.z.distance_to(Vector3(sin(0.8), 0.0, cos(0.8))) < 0.001, "planet map: with Reduce motion it holds still and then turns in one step")
++	var sway := {}
++	var pair_at := func(deg: float) -> Dictionary:
++		var a: float = deg_to_rad(deg)
++		return {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}, {"slot": 1, "dir": Vector3(sin(a), 0.0, cos(a))}], "paths": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}]}
++	var turns := 0
++	var was_z := Vector3.ZERO
++	for i4 in range(60):
++		var z: Vector3 = UiPlanetMap.view(sway, pair_at.call(89.5 if (i4 / 6) % 2 == 0 else 90.5), 1.0 / 60.0, true).z
++		if i4 > 0 and was_z.angle_to(z) > 0.35:
++			turns += 1
++		was_z = z
++	var mine_z := Vector3(0.0, 0.0, 1.0)
++	var faced: Array = []
++	for deg in [99.0, 101.0, 95.0, 81.0, 79.0]:
++		faced.append(UiPlanetMap.view(sway, pair_at.call(deg), 1.0 / 60.0, true).z.angle_to(mine_z) < 0.01)   # true: facing you alone
++	_ok(turns == 0 and faced == [false, true, true, true, false], "planet map: a pair swaying about a quarter turn never flips it; it leaves the pair past 100 degrees and goes back under 80 (%d cuts, %s)" % [turns, str(faced)])
+ 	var apart: Basis = UiPlanetMap.view({}, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}, {"slot": 1, "dir": Vector3(0.1, 0.0, -1.0).normalized()}], "paths": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}]}, 0.0, false)
+ 	var rim: Dictionary = UiPlanetMap.call_point(Vector3(0.1, 0.0, -1.0).normalized(), apart, Vector2(50.0, 50.0), 40.0)
+ 	_ok(apart.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and bool(rim["far"]) and absf((rim["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) - 40.0) < 0.01, "planet map: with the pair on opposite sides it keeps you in front and pins the other to the rim")
+@@ -442,29 +458,36 @@
+ 	var free := true
+ 	var bad: String = ""
+ 	var was_min: bool = UiData.feature("minimal_hud")
+-	for minimal in [true, false]:
+-		UiData.set_feature("minimal_hud", minimal)
+-		for sz in shapes:
+-			var prev: float = 0.0
+-			var plain := UiLayout.new()
+-			plain.compute(sz)
+-			for key in ["small", "medium", "large"]:
+-				var l := UiLayout.new()
+-				l.map_size = key
+-				l.compute(sz)
+-				most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
+-				steps = steps and l.map.size.x >= prev and Rect2(Vector2.ZERO, sz).encloses(l.map)
+-				prev = l.map.size.x
+-				var ok: bool = not l.map.intersects(l.plate[0]) and not l.map.intersects(l.bark[0]) and not l.map.intersects(l.cards[0]) and not l.map.intersects(l.clear_zone) and (l.prompts[0].size.y <= 0.0 or (not l.map.intersects(l.prompts[0]) and not l.prompts[0].intersects(l.bark[0]))) and (l.hints[0].size.y <= 0.0 or not l.map.intersects(l.hints[0])) and l.face[0].size.y <= 0.0 and (plain.hints[0].size.y < 80.0 or l.hints[0].size.y >= 60.0)
+-				ok = ok and l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
+-				if not ok and bad == "":
+-					bad = "%s %s %s" % [str(sz), key, str(minimal)]
+-				free = free and ok
++	shapes.append_array([Vector2(1024, 576), Vector2(960, 540)])
++	for mult in [1.0, 1.25, 1.5]:
++		UiText.size_mult = mult
++		for minimal in [true, false]:
++			UiData.set_feature("minimal_hud", minimal)
++			for sz in shapes:
++				var prev: float = 0.0
++				var plain := UiLayout.new()
++				plain.compute(sz)
++				for key in ["small", "medium", "large"]:
++					var l := UiLayout.new()
++					l.map_size = key
++					l.compute(sz)
++					most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
++					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "medium" or l.map.size.x >= prev)   # the default may step down or out
++					prev = prev if key == "medium" else l.map.size.x
++					var ok: bool = l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
++					if l.map_drawn == "":
++						ok = ok and l.map.size.x == 0.0 and l.hints[0] == plain.hints[0] and l.cards[0] == plain.cards[0] and l.face[0] == plain.face[0]
++					else:
++						ok = ok and l.map.size.x > 0.0 and not l.map.intersects(l.plate[0]) and not l.map.intersects(l.bark[0]) and not l.map.intersects(l.cards[0]) and not l.map.intersects(l.clear_zone) and (l.prompts[0].size.y <= 0.0 or (not l.map.intersects(l.prompts[0]) and not l.prompts[0].intersects(l.bark[0]))) and (l.hints[0].size.y <= 0.0 or not l.map.intersects(l.hints[0])) and l.face[0].size.y <= 0.0
++					if not ok and bad == "":
++						bad = "%s %s %s %.2f" % [str(sz), key, str(minimal), mult]
++					free = free and ok
++	UiText.size_mult = 1.0
+ 	UiData.set_feature("minimal_hud", was_min)
+ 	_ok(most < 0.028 and most > 0.025, "planet map: the largest disc is %.2f%% of the screen, under the 2.8%% line, at every shape" % (most * 100.0))
+ 	_ok(UiPlanetMap.diameter(Vector2(1280, 720), "small") == 102.0 and UiPlanetMap.diameter(Vector2(1280, 720), "medium") == 144.0 and UiPlanetMap.diameter(Vector2(2560, 1080), "large") == 270.0 and UiPlanetMap.diameter(Vector2(1280, 800), "large") < 200.0 and UiPlanetMap.diameter(Vector2(1280, 720), "off") == 0.0, "planet map: a seventh, a fifth and a quarter of the height, Large trimmed where a quarter would pass the line")
+ 	_ok(steps, "planet map: Small, Medium and Large grow in order and stay on the screen")
+-	_ok(free, "planet map: top left, clear of the plate, the cards, the prompts, the legend, the speech lane and the fighters' space, and nothing else moves (%s)" % bad)
++	_ok(free, "planet map: top left, clear of the plate, the cards, the prompts, the legend, the speech lane and the fighters' space, and nothing else moves, at all three text sizes (%s)" % bad)
+ 	var chip_lay := UiLayout.new()
+ 	chip_lay.map_size = "large"
+ 	chip_lay.compute(Vector2(1280, 720))
+@@ -475,6 +498,7 @@
+ 	var off_lay := UiLayout.new()
+ 	off_lay.compute(Vector2(1280, 720))
+ 	_ok(off_lay.map.size.x == 0.0, "planet map: with it off the layout has no box for it")
++	await _planet_map_list_rules()
+ 	# In the HUD: nothing with the feature off; on, drawn at the chosen size from the bridge's feed, the trail kept while the option is off, cleared by a new match.
+ 	var hud := UiHud.new()
+ 	hud.size = Vector2(1280, 720)
+@@ -501,6 +525,20 @@
+ 	await run.call(2, 0.0)
+ 	var large: float = hud.layout.map.size.x
+ 	_ok(small < medium and medium < large, "planet map: the size option changes it at once (%d, %d, %d px)" % [small, medium, large])
++	hud.set_option("planet_map", "medium")
++	hud.set_option("text_size", 1.5)
++	await run.call(2, 0.0)
++	var stepped_as: String = hud.layout.map_drawn
++	hud.set_option("control_hints", "off")
++	await run.call(2, 0.0)
++	var freed_as: String = hud.layout.map_drawn
++	hud.set_option("control_hints", "auto")
++	hud.set_option("planet_map", "large")
++	await run.call(2, 0.0)
++	var picked_as: String = hud.layout.map_drawn
++	hud.set_option("text_size", 1.0)
++	await run.call(2, 0.0)
++	_ok(stepped_as == "small" and freed_as == "medium" and picked_as == "large", "planet map: at 720p with Larger text the default draws as Small while the control list is on and as Medium with it off; a picked Large stays Large")
+ 	var big: Vector2 = hud.layout.map.get_center()
+ 	var under := [false]
+ 	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": true}
+@@ -526,6 +564,11 @@
+ 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+ 	_ok(hud._pm_state.is_empty(), "planet map: a new match forgets the last one's line")
+ 	hud.set_option("planet_map", "medium")
++	var colours: Array = []
++	for mode in ["off", "protan", "deutan", "tritan", "off"]:
++		hud.set_option("colour_vision", mode)
++		colours.append(UiPlanetMap.trail_color())
++	_ok(colours[0] == UiPlanetMap.TRAIL and colours[1] == Color("#ffd23f") and colours[2] == Color("#ffd23f") and colours[3] == UiPlanetMap.TRAIL and colours[4] == UiPlanetMap.TRAIL, "planet map: the line is red, and light yellow under the protan and deutan color-blind presets")
+ 	hud.queue_free()
+ 	await process_frame
+ 	UiData.set_feature("planet_map", null)
+@@ -534,9 +577,83 @@
+ 	var rows_on: PackedStringArray = _rh_keys(false)
+ 	UiData.set_feature("planet_map", null)
+ 	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and str(UiData.options()["planet_map"]["default"]) == "medium" and (UiData.options()["planet_map"]["choices"] as Array) == ["off", "small", "medium", "large"], "planet map: Settings has one row (Off, Small, Medium, Large), only while the feature is on; Medium by default")
++	var said: Array = []
++	for over_on in [false, true]:
++		UiData.set_feature("planet_map", true)
++		UiData.set_feature("planet_map_over", over_on)
++		for r in UiSettings.rows():
++			if str(r["key"]) == "planet_map":
++				said.append(str(r["help"]))
++	UiData.set_feature("planet_map", null)
++	UiData.set_feature("planet_map_over", null)
++	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond."
++	_ok(said == [one, one + " Off also hides the map after a match."], "planet map: the row's help says who is the dot and the diamond, and what Off does after a match only where that map ships (%s)" % str(said))
+ 	await _planet_map_sim_rules()
+ 
+ 
++## At the default size the control list under the map never holds fewer rows than with no map, at any screen and text size, on either side; a picked Small or Large is drawn as picked.
++func _planet_map_list_rules() -> void:
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud.hub.models[0].ai = false
++	var was_min: bool = UiData.feature("minimal_hud")
++	var bad: String = ""
++	var left_out: PackedStringArray = []
++	var stepped := 0
++	var picked: String = ""
++	for mult in [1.0, 1.25, 1.5]:
++		UiText.size_mult = mult
++		for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(1024, 768), Vector2(1024, 576), Vector2(960, 540)]:
++			for swapped in [false, true]:
++				var li: int = 1 if swapped else 0
++				var plain := UiLayout.new()
++				plain.compute(sz, true, Vector4.ZERO, swapped)
++				var base: int = (UiHints.plan(hud.hub.models[0], plain.hints[li], plain.s, hud._o())["rows"] as Array).size()
++				for key in ["small", "medium", "large"]:
++					var l := UiLayout.new()
++					l.map_size = key
++					l.compute(sz, true, Vector4.ZERO, swapped)
++					var rows: int = (UiHints.plan(hud.hub.models[0], l.hints[li], l.s, hud._o())["rows"] as Array).size()
++					if key != "medium":
++						if l.map_drawn != key and picked == "":
++							picked = "%s %.2f %s drawn as '%s'" % [str(sz), mult, key, l.map_drawn]
++						continue
++					if rows < base and bad == "":
++						bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
++					if l.map_drawn != key:
++						stepped += 1
++						if l.map_drawn == "" and not swapped:
++							left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
++	UiText.size_mult = 1.0
++	UiData.set_feature("minimal_hud", was_min)
++	_ok(bad == "" and stepped > 0, "planet map: at its default size the control list keeps as many rows as with no map, at every screen and text size (%s)" % bad)
++	_ok(picked == "", "planet map: a picked Small or Large is drawn as picked, at every screen and text size (%s)" % picked)
++	var trimmed: PackedStringArray = []
++	var order_ok := true
++	for mult2 in [1.0, 1.25, 1.5]:
++		UiText.size_mult = mult2
++		for sz2 in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576), Vector2(960, 540)]:
++			var by: Dictionary = {}
++			for key2 in ["small", "medium", "large"]:
++				var l2 := UiLayout.new()
++				l2.map_size = key2
++				l2.map_keeps_rows = false
++				l2.compute(sz2)
++				by[key2] = l2.map.size.x
++				if l2.map_trim > 0.0:
++					trimmed.append("%dx%d %s" % [sz2.x, sz2.y, key2])
++			order_ok = order_ok and float(by["small"]) < float(by["medium"]) and float(by["medium"]) <= float(by["large"])
++	UiText.size_mult = 1.0
++	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs; only in a window under 600 high is one trimmed, to stay off the speech lane (%s)" % ", ".join(trimmed))
++	var big_ones: bool = Array(left_out).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540"))
++	_ok(big_ones and left_out.size() > 0, "planet map: the default is left out only in a window under 720 high (%s)" % ", ".join(left_out))
++	hud.queue_free()
++	await process_frame
++
++
+ # --- The whole flight on the match-over card (features.json planet_map_over, on top of planet_map) --------------------------------
+ 
+ func _planet_map_over_rules() -> void:
+@@ -568,21 +685,39 @@
+ 	UiData.set_feature("minimal_hud", true)
+ 	var shown := 0
+ 	var bad: String = ""
+-	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1600, 1200), Vector2(1024, 768), Vector2(1000, 600)]:
+-		var l := UiLayout.new()
+-		l.compute(sz)
+-		var floor_y: float = minf(l.bark[0].position.y, l.bark[1].position.y) - 8.0 * l.s
+-		var pp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
+-		var op: Dictionary = UiPlanetMap.over_plan(sz, pp, floor_y)
+-		if op.is_empty():
+-			continue
+-		shown += 1
+-		var card: Rect2 = op["card"]
+-		var right_plate: Rect2 = l.plate[0] if l.plate[0].position.x > l.plate[1].position.x else l.plate[1]
+-		var ok: bool = Rect2(Vector2.ZERO, sz).encloses(card) and not card.intersects(pp["card"]) and card.position.x > sz.x * 0.5 and card.end.y <= floor_y + 0.5 and not card.intersects(pp["detail_card"]) and not (pp["detail_card"] as Rect2).intersects(right_plate) and card.encloses(op["boxes"][0]) and card.encloses(op["boxes"][1]) and not (op["boxes"][0] as Rect2).intersects(op["boxes"][1]) and (op["boxes"][0] as Rect2).size.x >= UiPlanetMap.OVER_LEAST
+-		if not ok and bad == "":
+-			bad = str(sz)
+-	_ok(bad == "" and shown >= 8, "flight map: on the right under the match's facts, in the right half, above the speech lanes, at %d of 11 shapes %s" % [shown, bad])
++	var fewest := 99
++	for mult in [1.0, 1.25, 1.5]:
++		UiText.size_mult = mult
++		var at_this := 0
++		var at_join := 0
++		for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1600, 1200), Vector2(1024, 768), Vector2(1000, 600)]:
++			var l := UiLayout.new()
++			l.compute(sz)
++			var floor_y: float = minf(l.bark[0].position.y, l.bark[1].position.y) - 8.0 * l.s
++			var pp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
++			var op: Dictionary = UiPlanetMap.over_plan(sz, pp, floor_y)
++			if op.is_empty():
++				continue
++			shown += 1
++			at_this += 1
++			var card: Rect2 = op["card"]
++			var right_plate: Rect2 = l.plate[0] if l.plate[0].position.x > l.plate[1].position.x else l.plate[1]
++			var ok: bool = Rect2(Vector2.ZERO, sz).encloses(card) and not card.intersects(pp["card"]) and card.position.x > sz.x * 0.5 and card.end.y <= floor_y + 0.5 and not card.intersects(pp["detail_card"]) and not (pp["detail_card"] as Rect2).intersects(right_plate) and card.encloses(op["boxes"][0]) and card.encloses(op["boxes"][1]) and not (op["boxes"][0] as Rect2).intersects(op["boxes"][1]) and (op["boxes"][0] as Rect2).size.x >= UiPlanetMap.OVER_LEAST
++			ok = ok and UiText.width(str(op["title"]).to_upper(), int(op["fs"])) <= card.size.x
++			if not ok and bad == "":
++				bad = "%s %.2f" % [str(sz), mult]
++			var jp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "join": true, "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
++			var jo: Dictionary = UiPlanetMap.over_plan(sz, jp, floor_y)
++			if jo.is_empty() and (sz == Vector2(1280, 720) or sz == Vector2(1280, 800)) and bad == "":
++				bad = "no map with the join line at %s %.2f" % [str(sz), mult]
++			if not jo.is_empty():
++				at_join += 1
++				var jchip: Rect2 = jp["chip"]
++				if (jchip.intersects(right_plate) or jchip.intersects(jp["detail_card"]) or jchip.intersects(jo["card"])) and bad == "":
++					bad = "join %s %.2f" % [str(sz), mult]
++		fewest = mini(fewest, mini(at_this, at_join))
++	UiText.size_mult = 1.0
++	_ok(bad == "" and fewest >= 8, "flight map: on the right under the match's facts, in the right half, above the speech lanes, at all three text sizes, with and without the join line, at least %d of 11 shapes each %s" % [fewest, bad])
+ 	var l2 := UiLayout.new()
+ 	l2.compute(Vector2(1280, 720))
+ 	var plain: Dictionary = UiPause.plan(Vector2(1280, 720), l2.s, 1.0, false, {"over": true, "facts": ["Craters: 5"]})
+--- a/ui/widgets/ui_hints.gd
++++ b/ui/widgets/ui_hints.gd
+@@ -445,6 +445,13 @@
+ 	return first + rest
+ 
+ 
++## How many rows a legend box this tall can hold at scale s, with the words stepped down as far as plan() steps them (a bigger Text size never below what Normal draws).
++static func row_room(height: float, s: float) -> int:
++	var fs: int = maxi(int(round(18.0 * s)), int(UiLook.text_floor))
++	var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs) * 1.4) + 4.0 * s
++	return maxi(int(floor((height - maxf(8.0 * s, 5.0) * 2.0) / row_h)), 0)
++
++
+ ## The layout of the legend in `rect`: as many rows as fit, in order. Returns {rows: [{specs, label, y}], label_x, gh, fs, row_h, box}.
+ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dictionary:
+ 	var out := {"rows": [], "label_x": 0.0, "gh": 0.0, "fs": 0, "row_h": 0.0, "box": Rect2()}
+--- a/ui/widgets/ui_pause.gd
++++ b/ui/widgets/ui_pause.gd
+@@ -338,13 +338,13 @@
+ 	var has_card: bool = not detail.is_empty()
+ 	var card_h: float = cpad * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_small * float(detail.size())
+ 	var card_top: float = maxf(vp.y * 0.34, 150.0 * cs)   # the middle of the right edge: clear of the player plates at the top corners and the legend at the foot
+-	if over and st.has("map_top") and notice == "" and not p2_join:
+-		card_top = minf(card_top, float(st["map_top"]))   # the flight map goes under the facts: they stand just below the right-hand plate
++	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
++	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
++	if over and st.has("map_top") and notice == "":
++		card_top = minf(card_top, float(st["map_top"]) + (chip_h + gap * 2.0 if chip_text != "" else 0.0))   # the flight map goes under the facts: they (and the join line above them) stand just below the right-hand plate
+ 	var card := Rect2(vp.x - margin - cw, card_top, cw, card_h) if has_card else Rect2(vp.x - margin, card_top, 0.0, 0.0)
+ 	# The join line as a chip above the card.
+-	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
+ 	var chip_w: float = (UiText.width(chip_text, fs_small) + 32.0 * cs) if chip_text != "" else 0.0
+-	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
+ 	var chip := Rect2(vp.x - margin - chip_w, card_top - chip_h - gap * 2.0, chip_w, chip_h) if chip_text != "" else Rect2()
+ 	# Fit: the rows and the title above the hints, the card and chip on the screen and clear of the rail and of each other.
+ 	var fits: bool = rows_fit and rows_end + gap <= hint_top and title_lines.size() <= 3
+--- a/ui/widgets/ui_planet_map.gd
++++ b/ui/widgets/ui_planet_map.gd
+@@ -22,9 +22,17 @@
+ const EASE := 6.0                           # how quickly the globe turns to face the fight, per second
+ const REDUCED_STEP_COS := 0.819             # Reduce motion: the globe holds still until the fight is 35 degrees from its middle, then turns in one cut
+ const TRAIL := Color(0.96, 0.20, 0.16)
++const TRAIL_SAFE := Color("#ffd23f")        # Color-blind mode protan or deutan: the red reads as plains, desert and forest there (Accessibility, planet-map-read.md)
++const APART_COS := -0.17365                 # two marks: the globe faces the middle of the pair until they are 100 degrees apart,
++const NEAR_COS := 0.17365                   # and goes back to the pair only under 80, so a pair swaying about a quarter turn never flips it
+ const UNDER := Color(0.0, 0.0, 0.0, 0.7)
+ 
+ 
++## The flown line's colour: Orb's red, or the light yellow under the protan and deutan presets.
++static func trail_color() -> Color:
++	return TRAIL_SAFE if (UiLook.vision == "protan" or UiLook.vision == "deutan") else TRAIL
++
++
+ static func diameter(vp: Vector2, size_key: String) -> float:
+ 	if not SIZES.has(size_key):
+ 		return 0.0
+@@ -149,7 +157,7 @@
+ 	return out
+ 
+ 
+-## Which way the globe faces, as the basis (right, up, toward the player): the middle of the marks, or the first flight's own place when they are more than a quarter turn apart. It turns there smoothly
++## Which way the globe faces, as the basis (right, up, toward the player): the middle of the marks, or the first flight's own place once they are far apart (APART_COS, back under NEAR_COS). It turns there smoothly
+ ## (in one cut under Reduce motion), and its "up" is carried along, so crossing a pole never spins the map.
+ static func view(state: Dictionary, feed_now: Dictionary, dt: float, reduced: bool) -> Basis:
+ 	var marks: Array = feed_now.get("marks", [])
+@@ -158,12 +166,14 @@
+ 	var mine: Vector3 = (paths[0] as Dictionary)["dir"] if not paths.is_empty() else target
+ 	if not marks.is_empty():
+ 		var sum := Vector3.ZERO
+-		var together := true
++		var least := 1.0
+ 		for m in marks:
+ 			var d: Vector3 = (m as Dictionary)["dir"]
+-			together = together and d.dot((marks[0] as Dictionary)["dir"]) > 0.0
++			least = minf(least, d.dot((marks[0] as Dictionary)["dir"]))
+ 			sum += d
+-		target = sum.normalized() if together else mine
++		var apart: bool = least < (NEAR_COS if bool(state.get("apart", false)) else APART_COS)
++		state["apart"] = apart
++		target = mine if apart else sum.normalized()
+ 	elif not paths.is_empty():
+ 		target = mine
+ 	var c: Vector3 = state.get("c", target)
+@@ -384,14 +394,19 @@
+ 		if live.has(k) and not tr.is_empty() and tr[tr.size() - 1].dot(live[k]) > BREAK_COS:
+ 			tr.append(live[k])
+ 		var from: int = clampi(int((state.get("older", {}) as Dictionary).get(k, 0)), 0, maxi(tr.size() - 1, 0))
++		var flown: Color = trail_color()
+ 		if from > 0:
+-			for old in runs(tr.slice(0, from + 1), v, c, r - w):
+-				ci.draw_polyline(old, TRAIL, maxf(w * 0.45, 1.0), true)
++			var thin: float = maxf(w * 0.45, 1.0)
++			var older: Array = runs(tr.slice(0, from + 1), v, c, r - w)
++			for old in older:
++				ci.draw_polyline(old, UNDER, thin + 2.0, true)   # older flight is dark-edged too, 1 px a side
++			for old2 in older:
++				ci.draw_polyline(old2, flown, thin, true)
+ 		var lines: Array = runs(tr.slice(from), v, c, r - w)
+ 		for line in lines:
+ 			ci.draw_polyline(line, UNDER, w + maxf(r * 0.04, 2.0), true)
+ 		for line2 in lines:
+-			ci.draw_polyline(line2, TRAIL, w, true)
++			ci.draw_polyline(line2, flown, w, true)
+ 	# The marks: a circle for the first, a diamond for the second; one when they are together; smaller and on the rim when round the back.
+ 	var tiny: float = maxf(r * 0.1, 3.0)
+ 	for m in marks_shown(feed_now, v, c, r):
+--- a/ui/widgets/ui_settings.gd
++++ b/ui/widgets/ui_settings.gd
+@@ -118,6 +118,8 @@
+ 				var keys_help: String = UiKeyWords.setting_help(key, str(keys_for[seat]), seat)   # a help that names controller buttons, in this player's keys
+ 				if keys_help != "":
+ 					help = keys_help
++			if key == "planet_map" and UiData.feature("planet_map_over"):
++				help += " " + UiData.t("prompt.over_map_off")   # said only where the match-over map ships too (Legal RL-394)
+ 			out.append({"kind": kind, "key": key, "label": str(o.get("label", key)), "help": help, "enabled": need2 == "" or UiData.feature(need2), "o": o})
+ 		if out.size() == heading_at + 1:
+ 			out.pop_back()   # every row of the section is hidden for now: no heading over nothing

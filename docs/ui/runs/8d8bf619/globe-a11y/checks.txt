@@ -1,0 +1,9 @@
+patched scratch copy of 20e41ead5; the patch applies on 8d8bf6193
+hud_check: 9042 checks, 0 failed
+text_size_check (as main): 2702 checks, 0 failed
+text_size_check (planet_map and planet_map_over on): 2738 checks, 0 failed
+script errors in all three: 0
+node tools/validate.js (patch applied clean on 8d8bf6193): 353 files checked, 0 errors, 2 warnings
+node tools/l10n/pseudo.mjs --check: current (12 files)
+node tools/content-screen.mjs (repo with this folder): exit 0
+negative control (colour, margin and step-down broken on purpose): 58 checks, 5 failed

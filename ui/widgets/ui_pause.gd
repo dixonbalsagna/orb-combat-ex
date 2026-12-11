@@ -338,13 +338,13 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var has_card: bool = not detail.is_empty()
 	var card_h: float = cpad * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_small * float(detail.size())
 	var card_top: float = maxf(vp.y * 0.34, 150.0 * cs)   # the middle of the right edge: clear of the player plates at the top corners and the legend at the foot
-	if over and st.has("map_top") and notice == "" and not p2_join:
-		card_top = minf(card_top, float(st["map_top"]))   # the flight map goes under the facts: they stand just below the right-hand plate
+	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
+	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
+	if over and st.has("map_top") and notice == "":
+		card_top = minf(card_top, float(st["map_top"]) + (chip_h + gap * 2.0 if chip_text != "" else 0.0))   # the flight map goes under the facts: they (and the join line above them) stand just below the right-hand plate
 	var card := Rect2(vp.x - margin - cw, card_top, cw, card_h) if has_card else Rect2(vp.x - margin, card_top, 0.0, 0.0)
 	# The join line as a chip above the card.
-	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
 	var chip_w: float = (UiText.width(chip_text, fs_small) + 32.0 * cs) if chip_text != "" else 0.0
-	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
 	var chip := Rect2(vp.x - margin - chip_w, card_top - chip_h - gap * 2.0, chip_w, chip_h) if chip_text != "" else Rect2()
 	# Fit: the rows and the title above the hints, the card and chip on the screen and clear of the rail and of each other.
 	var fits: bool = rows_fit and rows_end + gap <= hint_top and title_lines.size() <= 3

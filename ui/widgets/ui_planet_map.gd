@@ -22,7 +22,15 @@ const NEW_MATCH_TICKS := 120                # the tick running back further than
 const EASE := 6.0                           # how quickly the globe turns to face the fight, per second
 const REDUCED_STEP_COS := 0.819             # Reduce motion: the globe holds still until the fight is 35 degrees from its middle, then turns in one cut
 const TRAIL := Color(0.96, 0.20, 0.16)
+const TRAIL_SAFE := Color("#ffd23f")        # Color-blind mode protan or deutan: the red reads as plains, desert and forest there (Accessibility, planet-map-read.md)
+const APART_COS := -0.17365                 # two marks: the globe faces the middle of the pair until they are 100 degrees apart,
+const NEAR_COS := 0.17365                   # and goes back to the pair only under 80, so a pair swaying about a quarter turn never flips it
 const UNDER := Color(0.0, 0.0, 0.0, 0.7)
+
+
+## The flown line's colour: Orb's red, or the light yellow under the protan and deutan presets.
+static func trail_color() -> Color:
+	return TRAIL_SAFE if (UiLook.vision == "protan" or UiLook.vision == "deutan") else TRAIL
 
 
 static func diameter(vp: Vector2, size_key: String) -> float:
@@ -149,7 +157,7 @@ static func _thin(tr: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-## Which way the globe faces, as the basis (right, up, toward the player): the middle of the marks, or the first flight's own place when they are more than a quarter turn apart. It turns there smoothly
+## Which way the globe faces, as the basis (right, up, toward the player): the middle of the marks, or the first flight's own place once they are far apart (APART_COS, back under NEAR_COS). It turns there smoothly
 ## (in one cut under Reduce motion), and its "up" is carried along, so crossing a pole never spins the map.
 static func view(state: Dictionary, feed_now: Dictionary, dt: float, reduced: bool) -> Basis:
 	var marks: Array = feed_now.get("marks", [])
@@ -158,12 +166,14 @@ static func view(state: Dictionary, feed_now: Dictionary, dt: float, reduced: bo
 	var mine: Vector3 = (paths[0] as Dictionary)["dir"] if not paths.is_empty() else target
 	if not marks.is_empty():
 		var sum := Vector3.ZERO
-		var together := true
+		var least := 1.0
 		for m in marks:
 			var d: Vector3 = (m as Dictionary)["dir"]
-			together = together and d.dot((marks[0] as Dictionary)["dir"]) > 0.0
+			least = minf(least, d.dot((marks[0] as Dictionary)["dir"]))
 			sum += d
-		target = sum.normalized() if together else mine
+		var apart: bool = least < (NEAR_COS if bool(state.get("apart", false)) else APART_COS)
+		state["apart"] = apart
+		target = mine if apart else sum.normalized()
 	elif not paths.is_empty():
 		target = mine
 	var c: Vector3 = state.get("c", target)
@@ -384,14 +394,19 @@ static func draw(ci: CanvasItem, rect: Rect2, state: Dictionary, feed_now: Dicti
 		if live.has(k) and not tr.is_empty() and tr[tr.size() - 1].dot(live[k]) > BREAK_COS:
 			tr.append(live[k])
 		var from: int = clampi(int((state.get("older", {}) as Dictionary).get(k, 0)), 0, maxi(tr.size() - 1, 0))
+		var flown: Color = trail_color()
 		if from > 0:
-			for old in runs(tr.slice(0, from + 1), v, c, r - w):
-				ci.draw_polyline(old, TRAIL, maxf(w * 0.45, 1.0), true)
+			var thin: float = maxf(w * 0.45, 1.0)
+			var older: Array = runs(tr.slice(0, from + 1), v, c, r - w)
+			for old in older:
+				ci.draw_polyline(old, UNDER, thin + 2.0, true)   # older flight is dark-edged too, 1 px a side
+			for old2 in older:
+				ci.draw_polyline(old2, flown, thin, true)
 		var lines: Array = runs(tr.slice(from), v, c, r - w)
 		for line in lines:
 			ci.draw_polyline(line, UNDER, w + maxf(r * 0.04, 2.0), true)
 		for line2 in lines:
-			ci.draw_polyline(line2, TRAIL, w, true)
+			ci.draw_polyline(line2, flown, w, true)
 	# The marks: a circle for the first, a diamond for the second; one when they are together; smaller and on the rim when round the back.
 	var tiny: float = maxf(r * 0.1, 3.0)
 	for m in marks_shown(feed_now, v, c, r):
