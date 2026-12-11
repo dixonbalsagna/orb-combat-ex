@@ -1,0 +1,5 @@
+Variants, Medium level, X-only Medium pad, one player, seeds 1001-1006 (build 01005e31a):
+main                       run 7.79 min; body lost 37%; wind-ups 556; pack hits 165; air swings 0
+main + kept_target         run 8.02 min; body lost 45%; wind-ups 571; pack hits 213; air swings 0
+build without kept_target  run 8.10 min; body lost 39%; wind-ups 582; pack hits 180; air swings 0
+build (every trial switch) run 8.46 min; body lost 46%; wind-ups 607; pack hits 217; air swings 16

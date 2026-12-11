@@ -276,6 +276,30 @@ Reported through the EP. QA has not reproduced or measured these; each has an ow
 **Verdict:** **confirmed once**, 1 of 179 flight strikes (0 of 175 on window 7's game; one case, so no sign either way that window 8 caused it). §5c Easy batch, seed 56, tick 7174, slot 0, a Y flight strike: 15 ki is paid, and on the same tick the striker has 48 ticks of stun, so `zip.gd`'s tell stops the strike. The refund there covers only a brawl taking him. Where the stun came from was not traced.
 **Owner:** Encounter (`sim/director/zip.gd`). **Horizon:** web. **Closing step:** Game Design or Encounter says whether a stun on the first tick should refund, then `fs.cut` reads 0.
 
+### GB-019: Pile-On: heavies empty the field, because a launched enemy keeps its place until it lands
+
+**Found by:** QA, 2026-12-11, the Pile-On read (`01005e31a`, `docs/qa/readings/pileon-read-2026-12-11.md`). Not reported by Orb.
+**Verdict:** **confirmed.** A replacement arrives 2 ticks after a sent body lands, not after it is felled; a heavy's flight is 3.8 s at the median alone. With a pad that uses heavies, 31 of 80 waves alone and 74 of 80 with two have two or more in the fight under 60% of the time (target 4), a player has nobody in reach for up to 48% of a wave (target 5), and each of two loses 9% (target: 10 to 35%). Section 3 rule 6 of `pile-on-tuning.md` says the place refills in 2 ticks.
+**Owner:** Encounter (`sim/director/horde.gd`), with Game Design's word on which is meant. **Horizon:** Orb's Pile-On build. **Closing step:** the mixed pad reads targets 4 and 5 inside, or Game Design changes them.
+
+### GB-020: Pile-On: mashing light is faster and safer than defending
+
+**Found by:** QA, 2026-12-11, the same read. Not reported by Orb.
+**Verdict:** **confirmed with scripted pads.** At Medium alone the pad that mashes light and never defends clears in 5:14 and loses 31%; the Medium pad takes 8:27 and loses 46%. Target 3 wants the masher to lose at least as much and be no more than 20% faster.
+**Owner:** Encounter (tuning), Game Design (the levers). **Horizon:** Orb's Pile-On build. **Closing step:** both halves of target 3 hold on the Medium and mash pads.
+
+### GB-021: Pile-On: the kept target costs about 8 points of health, past target 3's top in Orb's build
+
+**Found by:** QA, 2026-12-11, the same read. Not reported by Orb.
+**Verdict:** **confirmed with scripted pads; a person may differ.** Medium, alone, the Medium pad, same seeds: main 37% body lost, main plus `kept_target` 45%, the build without it 39%, the build 46% (target 20 to 45). Pack hits go from 165 to 213 a run. The pad flies to the nearest body, not to its target.
+**Owner:** Encounter. **Horizon:** Orb's Pile-On build. **Closing step:** Orb's play, or a pad that follows its target reads inside 45%.
+
+### GB-022: Pile-On: a speedster falls to two mediums
+
+**Found by:** QA, 2026-12-11, the same read. Not reported by Orb.
+**Verdict:** **confirmed from the data and the runs.** Speedster toughness 4, a medium 2.5: two presses. Target 1 says a grunt takes one heavy or 3 or more presses (5 to 7% of speedsters felled without a heavy took two).
+**Owner:** Game Design (the target or the number). **Horizon:** Orb's Pile-On build. **Closing step:** the page and `data/fight/horde.json` agree.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.

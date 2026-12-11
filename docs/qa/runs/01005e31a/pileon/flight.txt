@@ -1,0 +1,7 @@
+Flight time of a knocked-away enemy (its place refills 2 ticks after it lands). Medium, mixed pad, seed 1001, build data.
+one player:
+FLIGHT sent n 84: median 0.1 s, p90 0.1 s, max 0.1 s
+FLIGHT launched n 115: median 3.8 s, p90 4.9 s, max 5.4 s
+two players:
+FLIGHT sent n 132: median 0.1 s, p90 0.1 s, max 0.1 s
+FLIGHT launched n 195: median 1.9 s, p90 3.7 s, max 5.2 s

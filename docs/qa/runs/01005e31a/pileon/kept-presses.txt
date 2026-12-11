@@ -1,0 +1,16 @@
+Presses the probe counted as unanswered after a pack hit: every one traced was kept (buf > 0) behind a blow already in flight.
+Medium mash seed 1001:
+NOANS tick 3325 hitAgo 6 atBefore 3333 atAfter 3333 buf 1 w 1 state free phase 2 btn X
+NOANS tick 9694 hitAgo 2 atBefore 9706 atAfter 9706 buf 1 w 1 state free phase 2 btn X
+NOANS tick 12457 hitAgo 2 atBefore 12469 atAfter 12469 buf 1 w 1 state free phase 2 btn X
+NOANS tick 12977 hitAgo 5 atBefore 12986 atAfter 12986 buf 1 w 1 state free phase 2 btn X
+NOANS tick 13890 hitAgo 4 atBefore 13900 atAfter 13900 buf 1 w 1 state free phase 2 btn X
+NOANS tick 13900 hitAgo 6 atBefore 13908 atAfter 13908 buf 1 w 1 state free phase 2 btn X
+NOANS tick 15000 hitAgo 1 atBefore 15001 atAfter 15001 buf 1 w 1 state free phase 2 btn X
+Hard mixed seed 1001:
+NOANS tick 8155 hitAgo 3 atBefore 8166 atAfter 8166 buf 1 w 1 state free phase 2 btn X
+NOANS tick 18361 hitAgo 4 atBefore 18371 atAfter 18371 buf 3 w 1 state free phase 2 btn B
+NOANS tick 18406 hitAgo 4 atBefore 18420 atAfter 18420 buf 1 w 2 state free phase 2 btn X
+NOANS tick 26216 hitAgo 5 atBefore 26229 atAfter 26229 buf 1 w 3 state free phase 2 btn X
+NOANS tick 27944 hitAgo 5 atBefore 27953 atAfter 27953 buf 1 w 1 state free phase 2 btn X
+NOANS tick 30523 hitAgo 2 atBefore 30549 atAfter 30549 buf 1 w 3 state free phase 2 btn X
