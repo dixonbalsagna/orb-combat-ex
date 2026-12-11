@@ -74,7 +74,7 @@ A later page of the same card.
 | 37 | Reading the fight | |
 | 38 | A ring flashes when part of a body is hurt more, and a card says which. | |
 | 39 | Nearly beaten: a mark by the name says so, and a finishing move can end it. | |
-| 40 | Watch your rival: his stance and his finishing move. | |
+| 40 | Watch your rival: their stance and their finishing move. | |
 | 41 | Get an opening, then press launch. It recharges; until then it only hits hard. | |
 | 42 | Finishing-move rings: hold or slip. Guard a launch, dodge a close-up attack, press to answer a beam. | |
 | 43 | The box at the top counts the damage to the world. | |

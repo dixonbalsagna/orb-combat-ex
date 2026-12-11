@@ -937,12 +937,13 @@ func _update_layers() -> void:
 	var beat_sig: Array = UiBeatRing.sig(hub.models) if (not UiData.feature("minimal_hud") and bool(opts["beat_ring"]) and anchor_fn.is_valid() and not hub.sim_paused and not hub.intro_active) else []
 	_l_beat.update_sig([reduced, beat_sig] if not beat_sig.is_empty() else null)
 
+	var under_settings: bool = _set_open and not _rm_open and settings_plan().has("rail")   # Settings' tabs and close cross stand where the two name plates are
 	for m in hub.models:
 		if m.slot >= _l_plate.size():
 			continue
 		var full: bool = m.charge >= m.sig_cost
 		var pulse: int = int(_t * 8.0) if (not reduced and m.brink and not UiData.feature("brink_read")) else 0   # brink_read: the mark is steady, so the plate does not redraw to pulse it
-		_l_plate[m.slot].update_sig(null if hub.horde_away(m.slot) else [m.name, m.ai, m.stance, m.tier, int(m.momentum), int(m.charge), int(m.ego), m.hidden, m.lost_trail,
+		_l_plate[m.slot].update_sig(null if (under_settings or hub.horde_away(m.slot)) else [m.name, m.ai, m.stance, m.tier, int(m.momentum), int(m.charge), int(m.ego), m.hidden, m.lost_trail,
 			m.charging, m.chain_n if m.chain_t >= 0.0 else 0, m.brink, m.shame, full, _plate_alpha(m), pulse, m.you_label, m.in_beam_left > 0.0,
 			m.weight, (m.blow_kind if (UiStance.three() and m.blow_t < UiPlate.BLOW_HOLD) else ""), m.open_left > 0.0, (m.land_kind if m.land_t < UiPlate.LAND_HOLD else ""),
 			(m.run_n if m.run_t < UiPlate.RUN_HOLD else 0), m.launcher_known and m.launcher_ready, m.launcher_known and UiStance.launch_marks(), m.weight_fallback_t < 1.5, m.run_n >= m.run_to, (int(m.launcher_rest_left) if (m.launcher_known and not m.launcher_ready and UiStance.launch_marks()) else -1), m.sig_queued, m.sig_funded, int(m.sig_cap_t * 6.0) if m.sig_funded else 0, m.sig_note if m.sig_note_t < 1.4 else "",
