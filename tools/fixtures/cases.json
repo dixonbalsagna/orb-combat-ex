@@ -3461,6 +3461,38 @@
       }
     },
     {
+      "id": "anim-horde-reel-half-ticks-above-max",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/reel/half/ticks": 20
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/reel/half/ticks"
+      }
+    },
+    {
+      "id": "anim-horde-reel-half-unknown-key",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/reel/half/glow": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/reel/half/glow"
+      }
+    },
+    {
       "id": "anim-horde-wind-out-zero",
       "schema": "anim-horde.schema.json",
       "mutate": [
