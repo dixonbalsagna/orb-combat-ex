@@ -46,8 +46,6 @@ Make them again (the same code and data give the same bytes; two fresh runs matc
 **`regions`**: the largest ocean, plains, forest and desert, with the same fields.
 **`peaks`**: up to 32 peaks, tallest first: `lat`, `lon`, `height`.
 
-**`canonProposal`** (Everhold only): the names of the old proposal table, for reference. See below.
-
 ## What the generator does not hold
 
 - No names. A planet is only its seed and the data.
@@ -62,4 +60,4 @@ The canon proposal (`docs/world/canon-planet.md`) was drawn on the planet as it 
 - Bellgate (the city nearest all the others), with the Clock Tower; Kilnstead (the town nearest it); Farwatch (the town farthest from it); Netmend (a town on the coast).
 - Longwater (the largest sea), Furrowlea (the largest plains), Deepholt (the largest forest), Sunwaste (the largest desert), Anvilfell (the largest mountain range).
 
-Every other place has no name. `canonProposal` lists the old city, town and landmark names; a prototype may borrow them as placeholders, but they are not canon for any place. Legal has seen every name in these files (RL-149 for the name banks, RL-163 to RL-168 for the nine kept names and Everhold). The proposal's other region and outpost names are left out because Legal has not seen them.
+Every other place has no name in these files; Narrative's name grammar (`docs/narrative/place-names.md`) is the source for any more. Legal has seen every name here (RL-163 to RL-168 for the nine kept names and Everhold, RL-214 and RL-386 for the Clock Tower).

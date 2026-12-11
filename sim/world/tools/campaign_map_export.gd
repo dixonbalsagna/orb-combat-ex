@@ -198,13 +198,6 @@ func _planet(seed: int, size: String) -> Dictionary:
 		"regions": regions,
 		"peaks": peaks,
 	}
-	if not canon.is_empty():   # the proposal table's places and landmarks, for reference: its positions are the older geography's and none holds a place now. Its other regions and outposts are left out (Legal has not screened them)
-		var old: Dictionary = {"cities": [], "towns": [], "landmarks": []}
-		for cp in canon.places:
-			old["cities" if String(cp.kind) == "city" else "towns"].append(String(cp.name))
-		for lm in canon.landmarks:
-			old.landmarks.append({"in": String(lm["in"]), "name": String(lm.name)})
-		d["canonProposal"] = old
 	SimCore.dispose(S)
 	return d
 
