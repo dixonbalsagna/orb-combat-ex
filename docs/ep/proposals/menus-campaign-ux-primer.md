@@ -34,4 +34,4 @@ The tasks and what counts as a pass are in `menus-campaign-test-plan.md`.
 
 ## What your friend said
 
-*Held for the transcript of your friend's first play of the character toy. His notes go here, next to the habit each one touches, and the ones about the character toy itself go to that toy's list.*
+*Held for the transcript of an experienced tester's first play of the character toy. Their notes go here, next to the habit each one touches, and the ones about the character toy itself go to that toy's list.*

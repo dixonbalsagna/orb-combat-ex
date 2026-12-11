@@ -4,7 +4,7 @@
 
 ## Who, and with what
 
-- **Who:** someone who has not seen these menus. Orb's friend who works in this field is ideal for one sitting, but he is one person and he is an expert. Two or three ordinary players as well will tell us more about first-timers.
+- **Who:** someone who has not seen these menus. An experienced tester is ideal for one sitting, but they are one person and an expert. Two or three ordinary players as well will tell us more about first-timers.
 - **With what:** the campaign toy (step 2), on a PC with two controllers plugged in. Nothing is explained beyond the toy's own first card.
 - **Who watches:** one person, silent, with this page. No recording unless the tester offers. Notes carry no name.
 - **How long:** about fifteen minutes.
@@ -43,7 +43,7 @@ Read each task aloud exactly as written, then say nothing until they finish or g
 
 ## From Orb's friend
 
-*Held for the transcript. If his first play of the character toy shows a habit (for example, where he looked first, or what he never noticed), the matching task above gets a line to watch for it.*
+*Held for the transcript. If the experienced tester's first play of the character toy shows a habit (for example, where they looked first, or what they never noticed), the matching task above gets a line to watch for it.*
 
 ## Open points
 
