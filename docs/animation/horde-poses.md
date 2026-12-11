@@ -8,8 +8,8 @@ For the EP's brief on Simulation's horde first size (`docs/sim/pending/horde-fir
 | :--- | :--- | :--- |
 | **The wind-up tell** | a pack body winds up (3) | A sequence of the kind, fitted to the ticks between the wind-up's start and its blow's due tick (`hd.at`) and held at its last pose until the blow comes due |
 | **The swing and the hang** | the blow came due (4: open) | The kind's swing over the open ticks, easing out over the last 10 |
-| **The reel** | struck and still up (5) | `react.stagger` over the sim's hold and reel ticks |
-| **The fallen** | knocked out: sent 1 bh or launched (6) | A stagger for 3 ticks, then `down.ko` (flat on the back, limp), for as long as the sim keeps the body in the phase. Never a death |
+| **The reel** | struck and still up (5) | Two reels in turn, thrown back then doubled over, one for every blow that does not fell ([pack-reel.md](pack-reel.md)) |
+| **The fallen** | knocked out: sent 1 bh or launched (6) | Knocked off its feet and over onto its back, then `down.ko` (flat, limp) at 20 ticks, for as long as the sim keeps the body in the phase ([pack-reel.md](pack-reel.md)). Never a death |
 | **The downed seat** | a seat is down (7) | `down.ko` over 10 ticks, held until the sim brings it back, then `gc.getup_quick` (cue `horde_up`) |
 | **The flinch** | a pack blow lands on a seat (`hd.taken` rises) | `react.stagger` for the blow's own `flinchTicks` (6 fodder, 10 bruiser, 8 speedster; `data/fight/horde.json`), picture only |
 | **The worn read** | `hd.worn` of a seat: 0 more than half left, 1 half, 2 a quarter, 3 the last legs (`horde_worn`, `horde_last`) | `wound.sag` at weight 0, 0.25, 0.5, 0.7, eased over 24 ticks. Stances, never a bar |
@@ -19,7 +19,7 @@ For the EP's brief on Simulation's horde first size (`docs/sim/pending/horde-fir
 - **Bruiser:** one arm cocked far back and up behind the head, shoulders wound away, then swung through and across.
 - **Speedster:** a deep crouch and a last sink, then a long lunge with the back leg trailing level.
 
-**Reduced motion:** only the body's reactions, the flinch and the reel, are calmer (weight 0.6). The tells, the swings, the worn read and the falls stay whole, because they are what the player has to read. (The capture tool's reduced mode forces reduced motion, so a still taken in it shows the calmer reactions.)
+**Reduced motion:** only the body's reactions are calmer: the flinch at weight 0.6, the reel at 0.85 (it is how the player reads blows landing). The tells, the swings, the worn read and the falls stay whole, because they are what the player has to read. (The capture tool's reduced mode forces reduced motion, so a still taken in it shows the calmer reactions.)
 
 Everything is data: `data/anim/horde.json` and the wave `horde1` (`render/anim/tools/waves/horde1.mjs`, prefix `hz`: 6 sequences, 17 poses). `RenderAnim.horde_poses`; `--no-horde-poses` is the before.
 

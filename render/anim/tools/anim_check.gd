@@ -6135,6 +6135,126 @@ func _test_horde_arrive() -> void:
 	print("horde arrive: mid-entrance head %.1f (guard %.1f), foot %.1f, settled %.1f; fresh %s; lying worst %.5f" % [float(on.mid_x), float(off.mid_x), float(on.mid_foot), float(on.late_x), str(res[0]), worst])
 
 
+## Pile-On's weak enemies take three lights (docs/animation/pack-reel.md): every light that does not fell shows a reel of its own, the two poses in turn, and the fell reads as a knock-over. Real blows (DirHorde._throw) on a fodder held in reach.
+func _pr_run(gap: int) -> Dictionary:
+	var S: SimState = _hz_start(7)
+	var P = S.fighters[0]
+	var ready: bool = false
+	while main.host.ticks < 600 and not ready:
+		main.frame(1.0 / 60.0)
+		var G = S.fighters[2]
+		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
+			G.hd.kind = 1
+			G.hd.worth = 3.0
+			ready = true
+	var M = S.fighters[2]
+	for i in range(12):   # held in front of the seat until it has turned to face it
+		M.x = SimWrap.wrap(P.x + 70.0 * P.face)
+		M.y = P.y
+		S.horde.mark[2] = 0
+		M.hd.phase = 2
+		M.hd.ready = S.tick + 600
+		M.vx = 0.0
+		M.vy = 0.0
+		M.rush = null
+		M.face = -P.face
+		main.frame(1.0 / 60.0)
+	var out: Dictionary = {"hits": [], "felled": -1, "hash": ""}
+	var thrown: int = 0
+	var worth: float = 3.0
+	var prev: Dictionary = {}
+	for t in range(3 * gap + 8):
+		if t % gap == 0 and thrown < 3 and not M.out:
+			M.x = SimWrap.wrap(P.x + 70.0 * P.face)
+			M.y = P.y
+			S.horde.mark[0] = 2
+			M.vx = 0.0
+			M.vy = 0.0
+			M.rush = null
+			DirHorde._throwAt(S, P, 1, 2)   # at the watched body itself: _throw may pick another
+			thrown += 1
+		for q in range(2, 5):
+			S.fighters[q].hd.ready = S.tick + 600   # no enemy winds up meanwhile: a blow on the seat would spoil its light
+		if int(P.hd.at) != 0 and not M.out:
+			M.x = SimWrap.wrap(P.x + 70.0 * P.face)   # held in reach until the blow lands
+			M.y = P.y
+		main.frame(1.0 / 60.0)
+		if M.out:
+			out.felled = t
+			break
+		var af: AnimFighter = RenderAnim.fighter(S, M)
+		var m: Dictionary = _hz_marks(S, 2)
+		var sd: float = 1.0 if af.vface >= 0.0 else -1.0
+		var now: Dictionary = {"head": Vector2((m.head.x - m.pelvis.x) * sd, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5, "pelvis": m.pelvis.y}
+		if float(M.hd.worth) < worth:
+			worth = float(M.hd.worth)
+			out.hits.append({"at": t, "before": prev, "seen": []})
+		for h in out.hits:
+			if t - int(h.at) <= 5:
+				h.seen.append(now)
+		prev = now
+	out.hash = str(SimHash.stateHash(S).gameplay)
+	return out
+
+
+func _test_pack_reel() -> void:
+	var was_m: bool = RenderAnim.reduced_motion
+	var was_p: bool = RenderAnim.horde_poses
+	RenderAnim.horde_poses = true
+	for calm in [false, true]:
+		RenderAnim.reduced_motion = calm
+		var k: float = 0.75 if calm else 1.0
+		for gap in [8, 18]:
+			var r: Dictionary = _pr_run(gap)
+			var tag: String = "pack reel (lights %d ticks apart%s)" % [gap, ", Reduce motion" if calm else ""]
+			_expect(r.hits.size() == 2 and int(r.felled) >= 0, "%s: two lights land without felling and the third fells (%d reeled, fell at %d)" % [tag, r.hits.size(), int(r.felled)])
+			if r.hits.size() != 2:
+				continue
+			var a: Dictionary = r.hits[0].seen[3]
+			var b: Dictionary = r.hits[1].seen[3]
+			var a1: Dictionary = r.hits[0].seen[1]
+			var b1: Dictionary = r.hits[1].seen[1]
+			_expect(a.head.x <= (-4.0 if calm else -8.0) and a.hand >= 36.0 + 16.0 * k, "%s: the first light throws it back (head %.1f behind the pelvis, hands at %.1f)" % [tag, -a.head.x, a.hand])
+			_expect(b.head.x - a.head.x >= 18.0 * k and a.head.y - b.head.y >= 8.0 * k and a.hand - b.hand >= 14.0 * k, "%s: the second light doubles it over, plainly another pose (head %.1f further forward and %.1f lower, hands %.1f lower than the first reel)" % [tag, b.head.x - a.head.x, a.head.y - b.head.y, a.hand - b.hand])
+			_expect(a1.head.x <= (-3.0 if calm else -8.0) and b1.head.x - a.head.x >= 14.0 * k, "%s: each reel is up within a tick of its blow (head %.1f behind after the first, %.1f forward of that after the second)" % [tag, -a1.head.x, b1.head.x - a.head.x])
+	RenderAnim.reduced_motion = false
+	RenderAnim.horde_poses = true
+	var on: Dictionary = _pr_run(8)
+	RenderAnim.horde_poses = false
+	var off: Dictionary = _pr_run(8)
+	_expect(String(on.hash) == String(off.hash) and int(on.felled) == int(off.felled), "pack reel: the reels change no state (hash and fall tick the same with the horde poses off)")
+	# the fell: knocked off its feet, over, down, then flat; a third of a second, no jump
+	RenderAnim.horde_poses = true
+	var ko: AnimPose = AnimData.pose(String(AnimData.horde.fallen.pose))
+	var n: int = int(AnimData.horde.fallen.in_ticks)
+	var step: float = 0.0
+	var kick: float = -99.0
+	var last: AnimPose = null
+	var hip0: float = 0.0
+	var gq: Array[Quaternion] = []
+	var gp := PackedVector3Array()
+	gq.resize(AnimRig.N)
+	gp.resize(AnimRig.N)
+	for t in range(n + 1):
+		var p: AnimPose = RenderAnim.lying_pose(float(t) / 60.0)
+		AnimPose.fk(p.q, p.hips, gq, gp)
+		var feet: float = maxf(gp[AnimRig.index["foot_l"]].y, gp[AnimRig.index["foot_r"]].y)
+		var hip: float = gp[AnimRig.index["pelvis"]].y
+		if t == 0:
+			hip0 = hip
+		kick = maxf(kick, feet - hip)
+		if last != null:
+			step = maxf(step, p.hips.distance_to(last.hips))
+		last = p
+	var worst: float = 0.0
+	for i in range(AnimRig.N):
+		worst = maxf(worst, last.q[i].angle_to(ko.q[i]))
+	_expect(n >= 15 and n <= 24 and worst < 0.001, "pack reel: the fall ends in the knock-out pose at %d ticks (worst bone %.4f rad off)" % [n, worst])
+	_expect(hip0 >= 24.0 and kick >= 10.0 and step <= 8.0, "pack reel: it starts on its feet (pelvis %.1f), the feet kick %.1f over the pelvis on the way down (10 wanted), and no tick moves the hips more than %.1f (8)" % [hip0, kick, step])
+	RenderAnim.reduced_motion = was_m
+	RenderAnim.horde_poses = was_p
+
+
 ## The kept target's body cue (docs/animation/target-body.md; the target spec's step 2, "The body cue"). A horde match with the kept target on (data/director/interrupts.json target.enabled, set in place for the test and put back) and a
 ## scripted run of target changes made through the director's own `_setTarget` (so the cue horde_target is sent as the game sends it): a seat's target moves between pack bodies, one of them lifted 220 units, then to nobody. The same run
 ## is played with `RenderAnim.target_body` off as the control: the sim is the same in both (the cue is render only), so every difference between the two runs is this layer's.
@@ -6426,7 +6546,7 @@ func _test_horde_poses() -> void:
 			var viol: int = AnimJoints.violations(AnimData.pose(String(id)).q, "").size()
 			if viol > 0 or not used.has(String(id)):
 				over.append("%s (%d joints past a limit, used %s)" % [id, viol, str(used.has(String(id)))])
-	_expect(npose == 17 and over.is_empty(), "horde poses: %d poses of wave horde1 (17 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
+	_expect(npose == 20 and over.is_empty(), "horde poses: %d poses of wave horde1 (20 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
 	for kd in ["wind", "swing"]:
 		for kn in ["fodder", "bruiser", "speedster"]:
 			_expect(AnimData.entries.has(String(data.get(kd, {}).get(kn, ""))), "horde poses: the %s %s has a sequence in the data" % [kn, kd])
@@ -9775,6 +9895,7 @@ func _run() -> void:
 	_test_horde_strikes()
 	_test_horde_arrive()
 	_test_target_body()
+	_test_pack_reel()
 	_test_lead_in()
 	_test_follow_through()
 	_test_solve_carry()

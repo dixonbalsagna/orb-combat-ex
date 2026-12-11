@@ -1,0 +1,484 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index ab94ba8..eed895c 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -2699,6 +2699,14 @@ func update_face(S: SimState, f) -> float:
+ 		_face_init = true
+ 		vface = f.face
+ 		return vface
++	var rf: float = _reel_face(S, f)
++	if rf != 0.0:
++		# a struck pack body is turned to the seat on the blow itself, with no turn to play: thrown back is back from the blow, whichever way it was flying
++		if rf != vface:
++			vface = rf
++			debug["face_flips"] += 1
++		_face_want_t = -1.0
++		return vface
+ 	var want: float = _wanted_face(S, f)
+ 	if want == vface or want == 0.0:
+ 		_face_want_t = -1.0
+@@ -2858,6 +2866,17 @@ func _waiting_layer(S: SimState, f) -> void:
+ 	waiting_kind = kind
+ 
+ 
++## The side a reeling pack body faces: its seat's (0 for any other body, or with the horde poses off).
++func _reel_face(S: SimState, f) -> float:
++	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 5:
++		return 0.0
++	var me: int = S.fighters.find(f)
++	if me < 0 or me >= S.horde.mark.size():
++		return 0.0
++	var dx: float = SimWrap.sdx(f.x, S.fighters[int(S.horde.mark[me])].x)
++	return signf(dx) if absf(dx) > FACE_DEAD else 0.0
++
++
+ func _wanted_face(S: SimState, f) -> float:
+ 	var tgf: float = _target_face(S, f)
+ 	if tgf != 2.0:
+@@ -3162,7 +3181,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	if _hd_limp > 0.001:
+ 		# out cold (a felled pack body, a downed seat): every later layer of the ground (the skid and tumble, the planted feet, the lean, the recovery in the air) is written for a body that is still fighting and sat it up as it
+ 		# slid (seen on a shore: the head back up to 53 units of 68 standing). So the limp pose is laid on again after all of them, and their offset of the root goes with it
+-		_mix_pose(AnimData.pose(_hd_limp_pose), _hd_limp)
++		_mix_pose(_hd_limp_pose, _hd_limp)
+ 		root_off *= 1.0 - _hd_limp
+ 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
+ 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
+@@ -5310,10 +5329,14 @@ func _target_gaze() -> void:
+ # ------------------------------------------------------------------ the horde (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1)
+ 
+ const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
++const LIMP_TICKS: float = 3.0      # a felled body is shut to the later layers within this many ticks
+ var _hd_ph: int = -1               # the phase of this body's horde part when last seen (sim/director/horde.gd: 0 away, 1 arriving, 2 in the crowd, 3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down)
+ var _hd_seq: Dictionary = {}       # the sequence playing: id, t0, dur, wt, out (ticks it eases out over), hold (the last phase holds), fade_t0 (a spoiled wind-up easing away)
+ var _hd_t0: float = -1.0           # when the phase's own picture began (the reel's window, the fall's ramp)
+ var _hd_end: float = -1.0          # when the reel's window ends
++var _hd_rl0: float = -1.0          # when the reel being drawn began (the tick of the blow that started it)
++var _hd_rt: int = -1               # that reel's end tick in the sim (f.hd.t): a blow on a body already reeling moves it, and starts the next reel
++var _hd_blows: int = 0             # reels this body has begun: they alternate the two reel poses
+ var _hd_arr_end: float = -1.0      # when the entrance's rush ends (the arrival window)
+ var _hd_taken: int = 0             # a seat's blows taken, when last seen
+ var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
+@@ -5322,7 +5345,7 @@ var _hd_worn: float = 0.0          # the worn read's weight, eased toward its st
+ var _hd_T: float = -1.0            # the time of the last solve
+ var _hd_snap: bool = false         # this solve plays one of the horde's authored beats: the join smoothing leaves it alone
+ var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
+-var _hd_limp_pose: String = ""
++var _hd_limp_pose: AnimPose = null
+ var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
+ 
+ 
+@@ -5388,20 +5411,34 @@ func _horde_layer(S: SimState, f, T: float) -> void:
+ 	if h.phase == 1 and h.kind != 0 and _hd_arr_end > _hd_t0 and H.has("arrive"):
+ 		var ar: Dictionary = H.arrive
+ 		_horde_window(String(ar.pose), T - _hd_t0, float(ar.in_ticks) * DT, _hd_arr_end - _hd_t0 - float(ar.out_ticks) * DT, _hd_arr_end - _hd_t0, float(ar.weight))
+-	# the reel: struck and still up
+-	if h.phase == 5 and h.kind != 0 and _hd_end > _hd_t0:
++	# the reel: struck and still up. Every blow that does not fell begins one of its own (a light on a body already reeling too), the two poses in turn, so a string reads blow by blow. It snaps on the blow's own tick and eases out at the end
++	if h.phase == 5 and h.kind != 0:
+ 		var rl: Dictionary = H.reel
+-		_horde_window(String(rl.pose), T - _hd_t0, float(rl.in_ticks) * DT, _hd_end - _hd_t0 - float(rl.out_ticks) * DT, _hd_end - _hd_t0, float(rl.weight) * calm)
++		if int(h.t) != _hd_rt:
++			_hd_rt = int(h.t)
++			_hd_rl0 = T
++			_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
++			_hd_blows += 1
++			debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
++		var rn: float = _hd_end - _hd_rl0
++		var rid: String = String(rl.pose) if _hd_blows % 2 == 1 else String(rl.get("again", rl.pose))
++		_horde_window(rid, T - _hd_rl0 + float(rl.in_ticks) * DT, float(rl.in_ticks) * DT, rn - float(rl.out_ticks) * DT, rn, float(rl.weight) * (float(rl.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
++	else:
++		_hd_rt = -1
+ 	# the fallen (a pack body knocked out: sent or launched, never killed) and the downed seat: limp, and it stays while the sim keeps the phase
+ 	if h.phase == 6 or h.phase == 7:
+ 		var fk: Dictionary = H.fallen if h.phase == 6 else H.down
+ 		_hd_snap = true   # (a body that is out cold is not flown, braced or smoothed back to the pose it fell from)
+-		var fw: float = smoothstep(0.0, float(fk.in_ticks) * DT, T - _hd_t0)
+-		if h.phase == 6 and fw < 1.0:
+-			_mix_pose(AnimData.pose(String(H.fallen.stagger)), (1.0 - fw) * float(H.fallen.stagger_weight))
+-		_mix_pose(AnimData.pose(String(fk.pose)), fw * float(fk.weight))
+-		_hd_limp = fw * float(fk.weight)
+-		_hd_limp_pose = String(fk.pose)
++		if h.phase == 6:
++			# knocked off its feet: the fall's own keys (RenderAnim.fall_pose), whole from the first tick; the later layers are shut out within LIMP_TICKS
++			_hd_limp_pose = RenderAnim.fall_pose(fk, T - _hd_t0)
++			_mix_pose(_hd_limp_pose, float(fk.weight))
++			_hd_limp = smoothstep(0.0, LIMP_TICKS * DT, T - _hd_t0) * float(fk.weight)
++		else:
++			var fw: float = smoothstep(0.0, float(fk.in_ticks) * DT, T - _hd_t0)
++			_hd_limp_pose = AnimData.pose(String(fk.pose))
++			_mix_pose(_hd_limp_pose, fw * float(fk.weight))
++			_hd_limp = fw * float(fk.weight)
+ 
+ 
+ ## A new phase of the body's horde part begins.
+@@ -5426,8 +5463,6 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
+ 			debug["horde_swings"] = int(debug.get("horde_swings", 0)) + 1
+ 	elif now == 1 and h.kind != 0:
+ 		_hd_arr_end = f.rush.end if f.rush != null else T + 16.0 * DT   # the sim's rush ends at its own time (the same clock as T)
+-	elif now == 5 and h.kind != 0:
+-		_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
+ 	elif now == 7:
+ 		debug["horde_downs"] = int(debug.get("horde_downs", 0)) + 1
+ 	elif now == 2 and was == 7:
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 52cf61c..2fe243e 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -365,27 +365,47 @@ static func horde_fresh(S: SimState, f) -> void:
+ 	fighter(S, f).version = old.version + 1
+ 
+ 
+-## The horde's fallen picture: the pose a knocked-out pack body lies in, t seconds after the knock-out (a stagger that goes limp over the data's in_ticks, then flat on the back; the fallen of data/anim/horde.json, the same the body in
++## The horde's fallen picture: the pose a knocked-out pack body is in, t seconds after the knock-out (knocked off its feet, down on its back, a bounce of the legs, then flat; the fallen of data/anim/horde.json, the same the body in
+ ## the felled phase wears). A new pose each ask, not shared; never touches a body; null with the horde poses off, so a view keeps what it had. Apply it to a body with AnimBody.apply(p.q, p.hips, p.curl). The pose lies
+-## by itself (its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
++## by itself (at rest its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
+ static func lying_pose(t: float = 1.0e9) -> AnimPose:
+ 	if not horde_poses or AnimData.horde.is_empty():
+ 		return null
+ 	AnimData.load_all()
+ 	AnimData.ensure_wave("horde1")
+-	var fk: Dictionary = AnimData.horde.fallen
+-	var a: AnimPose = AnimData.pose(String(fk.stagger))
+-	var b: AnimPose = AnimData.pose(String(fk.pose))
++	return fall_pose(AnimData.horde.fallen, t)
++
++
++## The fall at t seconds: the keys are the phases of the sequence `stagger` names (each at its start; a single pose is one key at 0), then `pose` at in_ticks, blended key to key. Read only.
++static func fall_pose(fk: Dictionary, t: float) -> AnimPose:
++	var rest: AnimPose = AnimData.pose(String(fk.pose))
++	var id: String = String(fk.stagger)
++	var at: Array = []
++	var keys: Array = []
++	if AnimData.entries.has(id):
++		var n: float = 0.0
++		for ph in AnimData.entries[id].phases:
++			at.append(n / 60.0)
++			keys.append(AnimData.pose(String(ph.pose)))
++			n += float(ph.get("ticks", 1))
++	else:
++		at.append(0.0)
++		keys.append(AnimData.pose(id))
++	at.append(float(fk.in_ticks) / 60.0)
++	keys.append(rest)
++	var i: int = 0
++	while i < keys.size() - 2 and t >= float(at[i + 1]):
++		i += 1
++	var a: AnimPose = keys[i]
++	var b: AnimPose = keys[i + 1]
++	var u: float = clampf((t - float(at[i])) / maxf(float(at[i + 1]) - float(at[i]), 0.001), 0.0, 1.0)
+ 	var p := AnimPose.new()
+ 	p.id = "hz.lying"
+-	p.family = b.family
++	p.family = rest.family
+ 	p.q.assign(a.q)
+-	p.hips = a.hips
+-	p.curl = a.curl
+-	var fw: float = smoothstep(0.0, float(fk.in_ticks) / 60.0, t)
+-	AnimPose.mix(p.q, b.q, fw)
+-	p.hips = a.hips.lerp(b.hips, fw)
+-	p.curl = a.curl.lerp(b.curl, fw)
++	AnimPose.mix(p.q, b.q, u)
++	p.hips = a.hips.lerp(b.hips, u)
++	p.curl = a.curl.lerp(b.curl, u)
+ 	return p
+ 
+ 
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index bc6b499..3c7c502 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6135,6 +6135,126 @@ func _test_horde_arrive() -> void:
+ 	print("horde arrive: mid-entrance head %.1f (guard %.1f), foot %.1f, settled %.1f; fresh %s; lying worst %.5f" % [float(on.mid_x), float(off.mid_x), float(on.mid_foot), float(on.late_x), str(res[0]), worst])
+ 
+ 
++## Pile-On's weak enemies take three lights (docs/animation/pack-reel.md): every light that does not fell shows a reel of its own, the two poses in turn, and the fell reads as a knock-over. Real blows (DirHorde._throw) on a fodder held in reach.
++func _pr_run(gap: int) -> Dictionary:
++	var S: SimState = _hz_start(7)
++	var P = S.fighters[0]
++	var ready: bool = false
++	while main.host.ticks < 600 and not ready:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			G.hd.kind = 1
++			G.hd.worth = 3.0
++			ready = true
++	var M = S.fighters[2]
++	for i in range(12):   # held in front of the seat until it has turned to face it
++		M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++		M.y = P.y
++		S.horde.mark[2] = 0
++		M.hd.phase = 2
++		M.hd.ready = S.tick + 600
++		M.vx = 0.0
++		M.vy = 0.0
++		M.rush = null
++		M.face = -P.face
++		main.frame(1.0 / 60.0)
++	var out: Dictionary = {"hits": [], "felled": -1, "hash": ""}
++	var thrown: int = 0
++	var worth: float = 3.0
++	var prev: Dictionary = {}
++	for t in range(3 * gap + 8):
++		if t % gap == 0 and thrown < 3 and not M.out:
++			M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++			M.y = P.y
++			S.horde.mark[0] = 2
++			M.vx = 0.0
++			M.vy = 0.0
++			M.rush = null
++			DirHorde._throwAt(S, P, 1, 2)   # at the watched body itself: _throw may pick another
++			thrown += 1
++		for q in range(2, 5):
++			S.fighters[q].hd.ready = S.tick + 600   # no enemy winds up meanwhile: a blow on the seat would spoil its light
++		if int(P.hd.at) != 0 and not M.out:
++			M.x = SimWrap.wrap(P.x + 70.0 * P.face)   # held in reach until the blow lands
++			M.y = P.y
++		main.frame(1.0 / 60.0)
++		if M.out:
++			out.felled = t
++			break
++		var af: AnimFighter = RenderAnim.fighter(S, M)
++		var m: Dictionary = _hz_marks(S, 2)
++		var sd: float = 1.0 if af.vface >= 0.0 else -1.0
++		var now: Dictionary = {"head": Vector2((m.head.x - m.pelvis.x) * sd, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5, "pelvis": m.pelvis.y}
++		if float(M.hd.worth) < worth:
++			worth = float(M.hd.worth)
++			out.hits.append({"at": t, "before": prev, "seen": []})
++		for h in out.hits:
++			if t - int(h.at) <= 5:
++				h.seen.append(now)
++		prev = now
++	out.hash = str(SimHash.stateHash(S).gameplay)
++	return out
++
++
++func _test_pack_reel() -> void:
++	var was_m: bool = RenderAnim.reduced_motion
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_poses = true
++	for calm in [false, true]:
++		RenderAnim.reduced_motion = calm
++		var k: float = 0.75 if calm else 1.0
++		for gap in [8, 18]:
++			var r: Dictionary = _pr_run(gap)
++			var tag: String = "pack reel (lights %d ticks apart%s)" % [gap, ", Reduce motion" if calm else ""]
++			_expect(r.hits.size() == 2 and int(r.felled) >= 0, "%s: two lights land without felling and the third fells (%d reeled, fell at %d)" % [tag, r.hits.size(), int(r.felled)])
++			if r.hits.size() != 2:
++				continue
++			var a: Dictionary = r.hits[0].seen[3]
++			var b: Dictionary = r.hits[1].seen[3]
++			var a1: Dictionary = r.hits[0].seen[1]
++			var b1: Dictionary = r.hits[1].seen[1]
++			_expect(a.head.x <= (-4.0 if calm else -8.0) and a.hand >= 36.0 + 16.0 * k, "%s: the first light throws it back (head %.1f behind the pelvis, hands at %.1f)" % [tag, -a.head.x, a.hand])
++			_expect(b.head.x - a.head.x >= 18.0 * k and a.head.y - b.head.y >= 8.0 * k and a.hand - b.hand >= 14.0 * k, "%s: the second light doubles it over, plainly another pose (head %.1f further forward and %.1f lower, hands %.1f lower than the first reel)" % [tag, b.head.x - a.head.x, a.head.y - b.head.y, a.hand - b.hand])
++			_expect(a1.head.x <= (-3.0 if calm else -8.0) and b1.head.x - a.head.x >= 14.0 * k, "%s: each reel is up within a tick of its blow (head %.1f behind after the first, %.1f forward of that after the second)" % [tag, -a1.head.x, b1.head.x - a.head.x])
++	RenderAnim.reduced_motion = false
++	RenderAnim.horde_poses = true
++	var on: Dictionary = _pr_run(8)
++	RenderAnim.horde_poses = false
++	var off: Dictionary = _pr_run(8)
++	_expect(String(on.hash) == String(off.hash) and int(on.felled) == int(off.felled), "pack reel: the reels change no state (hash and fall tick the same with the horde poses off)")
++	# the fell: knocked off its feet, over, down, then flat; a third of a second, no jump
++	RenderAnim.horde_poses = true
++	var ko: AnimPose = AnimData.pose(String(AnimData.horde.fallen.pose))
++	var n: int = int(AnimData.horde.fallen.in_ticks)
++	var step: float = 0.0
++	var kick: float = -99.0
++	var last: AnimPose = null
++	var hip0: float = 0.0
++	var gq: Array[Quaternion] = []
++	var gp := PackedVector3Array()
++	gq.resize(AnimRig.N)
++	gp.resize(AnimRig.N)
++	for t in range(n + 1):
++		var p: AnimPose = RenderAnim.lying_pose(float(t) / 60.0)
++		AnimPose.fk(p.q, p.hips, gq, gp)
++		var feet: float = maxf(gp[AnimRig.index["foot_l"]].y, gp[AnimRig.index["foot_r"]].y)
++		var hip: float = gp[AnimRig.index["pelvis"]].y
++		if t == 0:
++			hip0 = hip
++		kick = maxf(kick, feet - hip)
++		if last != null:
++			step = maxf(step, p.hips.distance_to(last.hips))
++		last = p
++	var worst: float = 0.0
++	for i in range(AnimRig.N):
++		worst = maxf(worst, last.q[i].angle_to(ko.q[i]))
++	_expect(n >= 15 and n <= 24 and worst < 0.001, "pack reel: the fall ends in the knock-out pose at %d ticks (worst bone %.4f rad off)" % [n, worst])
++	_expect(hip0 >= 24.0 and kick >= 10.0 and step <= 8.0, "pack reel: it starts on its feet (pelvis %.1f), the feet kick %.1f over the pelvis on the way down (10 wanted), and no tick moves the hips more than %.1f (8)" % [hip0, kick, step])
++	RenderAnim.reduced_motion = was_m
++	RenderAnim.horde_poses = was_p
++
++
+ ## The kept target's body cue (docs/animation/target-body.md; the target spec's step 2, "The body cue"). A horde match with the kept target on (data/director/interrupts.json target.enabled, set in place for the test and put back) and a
+ ## scripted run of target changes made through the director's own `_setTarget` (so the cue horde_target is sent as the game sends it): a seat's target moves between pack bodies, one of them lifted 220 units, then to nobody. The same run
+ ## is played with `RenderAnim.target_body` off as the control: the sim is the same in both (the cue is render only), so every difference between the two runs is this layer's.
+@@ -6426,7 +6546,7 @@ func _test_horde_poses() -> void:
+ 			var viol: int = AnimJoints.violations(AnimData.pose(String(id)).q, "").size()
+ 			if viol > 0 or not used.has(String(id)):
+ 				over.append("%s (%d joints past a limit, used %s)" % [id, viol, str(used.has(String(id)))])
+-	_expect(npose == 17 and over.is_empty(), "horde poses: %d poses of wave horde1 (17 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
++	_expect(npose == 20 and over.is_empty(), "horde poses: %d poses of wave horde1 (20 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
+ 	for kd in ["wind", "swing"]:
+ 		for kn in ["fodder", "bruiser", "speedster"]:
+ 			_expect(AnimData.entries.has(String(data.get(kd, {}).get(kn, ""))), "horde poses: the %s %s has a sequence in the data" % [kn, kd])
+@@ -9775,6 +9895,7 @@ func _run() -> void:
+ 	_test_horde_strikes()
+ 	_test_horde_arrive()
+ 	_test_target_body()
++	_test_pack_reel()
+ 	_test_lead_in()
+ 	_test_follow_through()
+ 	_test_solve_carry()
+diff --git a/render/anim/tools/waves/horde1.mjs b/render/anim/tools/waves/horde1.mjs
+index 096b85b..ab41f4f 100644
+--- a/render/anim/tools/waves/horde1.mjs
++++ b/render/anim/tools/waves/horde1.mjs
+@@ -59,6 +59,16 @@ export const sequences = {
+     { id: 'hang', w: 1, sketch: { family: 'upright_lunge', lean: 48, hips: [18, -14, 0], spine: { lean: 6 }, head: { pitch: -6 }, hand_r: [48, 40, 8], hand_l: [22, 46, -12], foot_r: [-26, 4, 10], foot_l: [30, 2.5, -8], ...FIST },
+       orig: 'overshot and stretched out, the arm still reaching, the back foot dragging in: open for a moment' },
+   ] },
++
++  // ---- the knock-out of a pack body (data/anim/horde.json fallen): keys, each at its phase's start; the rest pose (down.ko) follows at fallen.in_ticks. Quick, no hang: about a third of a second in all
++  fell: { dur: 15, phases: [
++    { id: 'whip', ticks: 4, sketch: { family: 'upright', lean: -44, hips: [-8, -1, 0], spine: { lean: -18 }, head: { pitch: -26 }, hand_r: [-24, 66, 24], hand_l: [-16, 74, -22], foot_r: [2, 10, 8], foot_l: [24, 24, -7], hands: { l: 'open', r: 'open' } },
++      orig: 'knocked off its feet: the chin snapped up, the back arched, both arms flung out behind, the front leg kicked up' },
++    { id: 'over', ticks: 6, sketch: { family: 'prone', lean: -74, hips: [-12, -16, 0], spine: { lean: -8 }, head: { pitch: -6 }, hand_r: [-34, 34, 22], hand_l: [-32, 40, -22], foot_r: [24, 30, 7], foot_l: [32, 38, -6], hands: { l: 'open', r: 'open' } },
++      orig: 'going over backwards, nearly level, both legs up above the hips and the arms trailing' },
++    { id: 'hit', ticks: 5, sketch: { family: 'prone', lean: -88, hips: [-6, -30, 0], spine: { lean: -2 }, head: { pitch: 22 }, hand_r: [-24, 8, 20], hand_l: [-22, 10, -20], foot_r: [30, 18, 8], foot_l: [33, 24, -6], hands: { l: 'open', r: 'open' } },
++      orig: 'the back strikes the ground first, the legs still up from the fall' },
++  ] },
+ };
+ 
+ // The kept target's body cue (docs/animation/target-body.md; AnimFighter._target_layer). Two holds, mixed over the base by weight: the ready stance (a seat with nobody targeted: weight on both feet, both fists up and loose,
+@@ -68,4 +78,9 @@ export const holds = {
+     orig: 'a boxer-less ready stance: the knees soft, both fists up and loose in front of the chest, the head level and the eyes forward' },
+   square: { sketch: { family: 'upright', lean: 8, hips: [3, -7, 0], spine: { lean: 5, twist: -14 }, head: { pitch: 6, yaw: 6 }, hand_r: [17, 61, 13], hand_l: [20, 55, -12], foot_r: [-11, 2.5, 9], foot_l: [13, 2.5, -7], ...FIST },
+     orig: 'squaring up to a challenger: the shoulders brought round to face them, the lead fist lifted, the chin down and the weight settling onto the front foot' },
++  // the two reels of a pack body struck and still up (data/anim/horde.json reel): as far apart in outline as one body can be, so each blow shows at game size
++  reel_back: { sketch: { family: 'upright', lean: -24, hips: [-12, -4, 0], spine: { lean: -16, twist: 18 }, head: { pitch: -26, yaw: 10 }, hand_r: [-14, 70, 20], hand_l: [2, 78, -18], foot_r: [-20, 2.5, 9], foot_l: [14, 14, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'struck high: the head thrown back, the chest arched, both open hands flung up and wide, the front foot off the ground' },
++  reel_fold: { sketch: { family: 'upright', lean: 34, hips: [-14, -10, 0], spine: { lean: 18, twist: -12 }, head: { pitch: 26, yaw: -8 }, hand_r: [8, 30, 12], hand_l: [6, 34, -11], foot_r: [-22, 2.5, 9], foot_l: [4, 2.5, -8], hands: { l: 'open', r: 'open' } },
++    orig: 'struck low: doubled over with the hips driven back, the head down and both hands to the middle' },
+ };
+diff --git a/data/anim/waves/horde1.poses.json b/data/anim/waves/horde1.poses.json
+index 90dedbe..35bb090 100644
+--- a/data/anim/waves/horde1.poses.json
++++ b/data/anim/waves/horde1.poses.json
+@@ -17,6 +17,11 @@
+   "hz.swing_speed.coil": {"family":"crouched","lean":40,"hips":[8,-26,0],"spine":{"lean":16,"twist":16},"head":{"pitch":-14},"hand_r":[-24,38,14],"hand_l":[20,52,-10],"foot_r":[-28,2.5,10],"foot_l":[12,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the bottom of the coil, held for one tick"},
+   "hz.swing_speed.lunge": {"family":"upright_lunge","lean":62,"hips":[26,-14,0],"spine":{"lean":-6,"twist":-8},"head":{"pitch":-14},"hand_r":[64,50,8],"hand_l":[26,54,-12],"foot_r":[-34,8,10],"foot_l":[42,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"a long low lunge: the front foot thrown far ahead, the back leg trailing level, the near fist out at the end of a straight line"},
+   "hz.swing_speed.hang": {"family":"upright_lunge","lean":48,"hips":[18,-14,0],"spine":{"lean":6},"head":{"pitch":-6},"hand_r":[48,40,8],"hand_l":[22,46,-12],"foot_r":[-26,4,10],"foot_l":[30,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"overshot and stretched out, the arm still reaching, the back foot dragging in: open for a moment"},
++  "hz.fell.whip": {"family":"upright","lean":-44,"hips":[-8,-1,0],"spine":{"lean":-18},"head":{"pitch":-26},"hand_r":[-24,66,24],"hand_l":[-16,74,-22],"foot_r":[2,10,8],"foot_l":[24,24,-7],"hands":{"l":"open","r":"open"},"_orig":"knocked off its feet: the chin snapped up, the back arched, both arms flung out behind, the front leg kicked up"},
++  "hz.fell.over": {"family":"prone","lean":-74,"hips":[-12,-16,0],"spine":{"lean":-8},"head":{"pitch":-6},"hand_r":[-34,34,22],"hand_l":[-32,40,-22],"foot_r":[24,30,7],"foot_l":[32,38,-6],"hands":{"l":"open","r":"open"},"_orig":"going over backwards, nearly level, both legs up above the hips and the arms trailing"},
++  "hz.fell.hit": {"family":"prone","lean":-88,"hips":[-6,-30,0],"spine":{"lean":-2},"head":{"pitch":22},"hand_r":[-24,8,20],"hand_l":[-22,10,-20],"foot_r":[30,18,8],"foot_l":[33,24,-6],"hands":{"l":"open","r":"open"},"_orig":"the back strikes the ground first, the legs still up from the fall"},
+   "hz.hold.ready": {"family":"upright","lean":2,"hips":[0,-5,0],"spine":{"lean":2},"head":{"pitch":0},"hand_r":[13,56,13],"hand_l":[15,54,-12],"foot_r":[-9,2.5,8],"foot_l":[10,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"a boxer-less ready stance: the knees soft, both fists up and loose in front of the chest, the head level and the eyes forward"},
+-  "hz.hold.square": {"family":"upright","lean":8,"hips":[3,-7,0],"spine":{"lean":5,"twist":-14},"head":{"pitch":6,"yaw":6},"hand_r":[17,61,13],"hand_l":[20,55,-12],"foot_r":[-11,2.5,9],"foot_l":[13,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"squaring up to a challenger: the shoulders brought round to face them, the lead fist lifted, the chin down and the weight settling onto the front foot"}
++  "hz.hold.square": {"family":"upright","lean":8,"hips":[3,-7,0],"spine":{"lean":5,"twist":-14},"head":{"pitch":6,"yaw":6},"hand_r":[17,61,13],"hand_l":[20,55,-12],"foot_r":[-11,2.5,9],"foot_l":[13,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"squaring up to a challenger: the shoulders brought round to face them, the lead fist lifted, the chin down and the weight settling onto the front foot"},
++  "hz.hold.reel_back": {"family":"upright","lean":-24,"hips":[-12,-4,0],"spine":{"lean":-16,"twist":18},"head":{"pitch":-26,"yaw":10},"hand_r":[-14,70,20],"hand_l":[2,78,-18],"foot_r":[-20,2.5,9],"foot_l":[14,14,-7],"hands":{"l":"open","r":"open"},"_orig":"struck high: the head thrown back, the chest arched, both open hands flung up and wide, the front foot off the ground"},
++  "hz.hold.reel_fold": {"family":"upright","lean":34,"hips":[-14,-10,0],"spine":{"lean":18,"twist":-12},"head":{"pitch":26,"yaw":-8},"hand_r":[8,30,12],"hand_l":[6,34,-11],"foot_r":[-22,2.5,9],"foot_l":[4,2.5,-8],"hands":{"l":"open","r":"open"},"_orig":"struck low: doubled over with the hips driven back, the head down and both hands to the middle"}
+  }}
+diff --git a/data/anim/waves/horde1.sequences.json b/data/anim/waves/horde1.sequences.json
+index 5b86439..0196566 100644
+--- a/data/anim/waves/horde1.sequences.json
++++ b/data/anim/waves/horde1.sequences.json
+@@ -5,5 +5,6 @@
+   "hz.wind_bruiser": {"dur":18,"phases":[{"pose":"hz.wind_bruiser.plant","w":1},{"pose":"hz.wind_bruiser.cock","w":1},{"pose":"hz.wind_bruiser.top","ticks":6}],"_wave":"horde1","name":"wind_bruiser","alt":null},
+   "hz.swing_bruiser": {"dur":24,"phases":[{"pose":"hz.swing_bruiser.top","ticks":1},{"pose":"hz.swing_bruiser.swing","ticks":4},{"pose":"hz.swing_bruiser.hang","w":1}],"_wave":"horde1","name":"swing_bruiser","alt":null},
+   "hz.wind_speed": {"dur":12,"phases":[{"pose":"hz.wind_speed.crouch","w":1},{"pose":"hz.wind_speed.coil","ticks":4}],"_wave":"horde1","name":"wind_speed","alt":null},
+-  "hz.swing_speed": {"dur":24,"phases":[{"pose":"hz.swing_speed.coil","ticks":1},{"pose":"hz.swing_speed.lunge","ticks":3},{"pose":"hz.swing_speed.hang","w":1}],"_wave":"horde1","name":"swing_speed","alt":null}
++  "hz.swing_speed": {"dur":24,"phases":[{"pose":"hz.swing_speed.coil","ticks":1},{"pose":"hz.swing_speed.lunge","ticks":3},{"pose":"hz.swing_speed.hang","w":1}],"_wave":"horde1","name":"swing_speed","alt":null},
++  "hz.fell": {"dur":15,"phases":[{"pose":"hz.fell.whip","ticks":4},{"pose":"hz.fell.over","ticks":6},{"pose":"hz.fell.hit","ticks":5}],"_wave":"horde1","name":"fell","alt":null}
+  }}
+diff --git a/data/anim/horde.json b/data/anim/horde.json
+index 40be3d1..e8f4532 100644
+--- a/data/anim/horde.json
++++ b/data/anim/horde.json
+@@ -9,14 +9,14 @@
+   "swing_out_ticks": 10,
+   "wind_out_ticks": 4,
+   "_wind_out_ticks": "a wind-up spoiled before it came due (a blow landed on the body, the player went down) eases away over this many ticks",
+-  "reel": {"pose": "react.stagger", "weight": 0.9, "in_ticks": 2, "out_ticks": 4},
+-  "_reel": "a pack body struck and still up reels for the sim's hold and reel ticks",
++  "reel": {"pose": "hz.hold.reel_back", "again": "hz.hold.reel_fold", "weight": 1.0, "calm": 0.85, "in_ticks": 1, "out_ticks": 4},
++  "_reel": "a pack body struck and still up reels for the sim's hold and reel ticks. Every blow that does not fell begins a reel of its own: pose (thrown back), then again (doubled over), in turn, so three lights read one, two, down. It snaps on the blow's tick (in_ticks) and eases out over out_ticks. calm: its share under Reduce motion (more than the seat flinch's 0.6: it is how the player reads the blows landing)",
+   "flinch": {"pose": "react.stagger", "weight": 0.7, "in_ticks": 2, "out_ticks": 3},
+   "_flinch": "a seat struck by a pack blow flinches for the blow's flinchTicks (data/fight/horde.json pack.*.blow.flinchTicks: 6, 10, 8): a picture only, nothing in the sim",
+   "arrive": {"pose": "move.sprint", "weight": 0.9, "in_ticks": 2, "out_ticks": 3},
+   "_arrive": "a new pack body streaks in (phase 1: the sim's rush from 40 bh at 3.2 times flat out, 16 ticks): the flat-out pose over the rush's own ticks, eased in and out, so the body reads as arriving and not as a guard sliding in. The pose is move.sprint (body almost level, arms swept back, legs streaming behind)",
+-  "fallen": {"pose": "down.ko", "stagger": "react.stagger", "stagger_weight": 0.8, "in_ticks": 3, "weight": 1.0},
+-  "_fallen": "a pack body knocked out (sent 1 bh or launched): a stagger, then limp, flat on the back. Never a death: the pose is the knock-out's",
++  "fallen": {"pose": "down.ko", "stagger": "hz.fell", "stagger_weight": 1.0, "in_ticks": 20, "weight": 1.0},
++  "_fallen": "a pack body knocked out (dropped, sent or launched): knocked off its feet, onto its back, a bounce of the legs, then flat. stagger names the fall's sequence (each phase is a key at its start), and pose is reached at in_ticks. Never a death: the pose is the knock-out's",
+   "down": {"pose": "down.ko", "in_ticks": 10, "weight": 1.0, "up": "gc.getup_quick"},
+   "_down": "a seat that is down stays limp until the wave's end (horde_up), then gets up",
+   "worn": {"pose": "wound.sag", "stage_weight": [0.0, 0.25, 0.5, 0.7], "ease_ticks": 24},
+diff --git a/docs/animation/horde-poses.md b/docs/animation/horde-poses.md
+index ff01710..3275ad0 100644
+--- a/docs/animation/horde-poses.md
++++ b/docs/animation/horde-poses.md
+@@ -8,8 +8,8 @@ For the EP's brief on Simulation's horde first size (`docs/sim/pending/horde-fir
+ | :--- | :--- | :--- |
+ | **The wind-up tell** | a pack body winds up (3) | A sequence of the kind, fitted to the ticks between the wind-up's start and its blow's due tick (`hd.at`) and held at its last pose until the blow comes due |
+ | **The swing and the hang** | the blow came due (4: open) | The kind's swing over the open ticks, easing out over the last 10 |
+-| **The reel** | struck and still up (5) | `react.stagger` over the sim's hold and reel ticks |
+-| **The fallen** | knocked out: sent 1 bh or launched (6) | A stagger for 3 ticks, then `down.ko` (flat on the back, limp), for as long as the sim keeps the body in the phase. Never a death |
++| **The reel** | struck and still up (5) | Two reels in turn, thrown back then doubled over, one for every blow that does not fell ([pack-reel.md](pack-reel.md)) |
++| **The fallen** | knocked out: sent 1 bh or launched (6) | Knocked off its feet and over onto its back, then `down.ko` (flat, limp) at 20 ticks, for as long as the sim keeps the body in the phase ([pack-reel.md](pack-reel.md)). Never a death |
+ | **The downed seat** | a seat is down (7) | `down.ko` over 10 ticks, held until the sim brings it back, then `gc.getup_quick` (cue `horde_up`) |
+ | **The flinch** | a pack blow lands on a seat (`hd.taken` rises) | `react.stagger` for the blow's own `flinchTicks` (6 fodder, 10 bruiser, 8 speedster; `data/fight/horde.json`), picture only |
+ | **The worn read** | `hd.worn` of a seat: 0 more than half left, 1 half, 2 a quarter, 3 the last legs (`horde_worn`, `horde_last`) | `wound.sag` at weight 0, 0.25, 0.5, 0.7, eased over 24 ticks. Stances, never a bar |
+@@ -19,7 +19,7 @@ For the EP's brief on Simulation's horde first size (`docs/sim/pending/horde-fir
+ - **Bruiser:** one arm cocked far back and up behind the head, shoulders wound away, then swung through and across.
+ - **Speedster:** a deep crouch and a last sink, then a long lunge with the back leg trailing level.
+ 
+-**Reduced motion:** only the body's reactions, the flinch and the reel, are calmer (weight 0.6). The tells, the swings, the worn read and the falls stay whole, because they are what the player has to read. (The capture tool's reduced mode forces reduced motion, so a still taken in it shows the calmer reactions.)
++**Reduced motion:** only the body's reactions are calmer: the flinch at weight 0.6, the reel at 0.85 (it is how the player reads blows landing). The tells, the swings, the worn read and the falls stay whole, because they are what the player has to read. (The capture tool's reduced mode forces reduced motion, so a still taken in it shows the calmer reactions.)
+ 
+ Everything is data: `data/anim/horde.json` and the wave `horde1` (`render/anim/tools/waves/horde1.mjs`, prefix `hz`: 6 sequences, 17 poses). `RenderAnim.horde_poses`; `--no-horde-poses` is the before.
+ 
+diff --git a/docs/animation/pack-reel.md b/docs/animation/pack-reel.md
+new file mode 100644
+index 0000000..9b2100a
+--- /dev/null
++++ b/docs/animation/pack-reel.md
+@@ -0,0 +1,36 @@
++# The reel and the fall of a Pile-On enemy (Animation, 2026-12-11)
++
++Pile-On's weak enemies take three lights to fell (fodder worth 3). The condition this answers (the stand-in, as Orb's voice): every light that does not fell shows a reel, so three lights read one, two, three, not a sponge.
++
++## What was wrong
++
++- A light landing on an enemy that was already reeling drew nothing: the reel was started by the change into the reeling phase, so only the first light of a string showed.
++- The first reel was small: `react.stagger` moved the head a few units of a 68-unit body, which at Pile-On's framing is about a pixel.
++- The fell was a stagger for 3 ticks and then flat: at game size the enemy was simply lying down.
++
++## What it does
++
++| Beat | Body |
++|---|---|
++| First light | Thrown back: head back, chest arched, both open hands flung up, front foot off the ground (`hz.hold.reel_back`) |
++| Second light | Doubled over: hips driven back, head down, hands to the middle (`hz.hold.reel_fold`). On a bruiser the two keep alternating |
++| Third light (fells) | Knocked off its feet (legs kicked up), over backwards, back strikes the ground with the legs still up, then flat: 20 ticks, no hang (`hz.fell`, then `down.ko`) |
++
++- Every blow that moves the sim's reel end (`f.hd.t`) begins a reel. It is up on the blow's own tick and eases out over the last 4 ticks of the sim's hold and reel time.
++- A struck enemy turns to its seat on the blow, with no turn to play, so "thrown back" is away from the blow even if it was flying past.
++- Under Reduce motion the reel is at 0.85 (the seat's flinch stays at 0.6).
++- The same fall serves the fallen picture a dropped body leaves (`RenderAnim.lying_pose(t)`, drawn by Rendering) and a sent or launched body.
++- Data: `data/anim/horde.json` `reel` (`pose`, `again`, `weight`, `calm`) and `fallen` (`stagger` now names a sequence; its phases are keys at their starts, and `pose` is reached at `in_ticks`). Wave `horde1`.
++- Render only: no sim state is read back, and with the horde off nothing changes.
++
++## Checks (`anim_check`, "pack reel")
++
++- Two lights reel and the third fells, at 8 and 18 ticks apart, with and without Reduce motion.
++- The first reel throws the head behind the pelvis and the hands high; the second is further forward, lower, hands low; each is up within a tick.
++- The gameplay hash and the fall's tick are the same with the horde poses off.
++- The fall starts on its feet, kicks the feet over the pelvis, moves the hips no more than 8 units a tick and ends exactly in the knock-out pose at 20 ticks.
++
++## Not covered
++
++- A body sent 1 bh by a medium leaves the fight after 6 ticks, and Rendering's fallen picture then draws it at rest: the fall is cut from its 6th tick to flat.
++- A blast reels an enemy the same way; there is no separate shot reaction.

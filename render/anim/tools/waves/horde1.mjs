@@ -59,6 +59,16 @@ export const sequences = {
     { id: 'hang', w: 1, sketch: { family: 'upright_lunge', lean: 48, hips: [18, -14, 0], spine: { lean: 6 }, head: { pitch: -6 }, hand_r: [48, 40, 8], hand_l: [22, 46, -12], foot_r: [-26, 4, 10], foot_l: [30, 2.5, -8], ...FIST },
       orig: 'overshot and stretched out, the arm still reaching, the back foot dragging in: open for a moment' },
   ] },
+
+  // ---- the knock-out of a pack body (data/anim/horde.json fallen): keys, each at its phase's start; the rest pose (down.ko) follows at fallen.in_ticks. Quick, no hang: about a third of a second in all
+  fell: { dur: 15, phases: [
+    { id: 'whip', ticks: 4, sketch: { family: 'upright', lean: -44, hips: [-8, -1, 0], spine: { lean: -18 }, head: { pitch: -26 }, hand_r: [-24, 66, 24], hand_l: [-16, 74, -22], foot_r: [2, 10, 8], foot_l: [24, 24, -7], hands: { l: 'open', r: 'open' } },
+      orig: 'knocked off its feet: the chin snapped up, the back arched, both arms flung out behind, the front leg kicked up' },
+    { id: 'over', ticks: 6, sketch: { family: 'prone', lean: -74, hips: [-12, -16, 0], spine: { lean: -8 }, head: { pitch: -6 }, hand_r: [-34, 34, 22], hand_l: [-32, 40, -22], foot_r: [24, 30, 7], foot_l: [32, 38, -6], hands: { l: 'open', r: 'open' } },
+      orig: 'going over backwards, nearly level, both legs up above the hips and the arms trailing' },
+    { id: 'hit', ticks: 5, sketch: { family: 'prone', lean: -88, hips: [-6, -30, 0], spine: { lean: -2 }, head: { pitch: 22 }, hand_r: [-24, 8, 20], hand_l: [-22, 10, -20], foot_r: [30, 18, 8], foot_l: [33, 24, -6], hands: { l: 'open', r: 'open' } },
+      orig: 'the back strikes the ground first, the legs still up from the fall' },
+  ] },
 };
 
 // The kept target's body cue (docs/animation/target-body.md; AnimFighter._target_layer). Two holds, mixed over the base by weight: the ready stance (a seat with nobody targeted: weight on both feet, both fists up and loose,
@@ -68,4 +78,9 @@ export const holds = {
     orig: 'a boxer-less ready stance: the knees soft, both fists up and loose in front of the chest, the head level and the eyes forward' },
   square: { sketch: { family: 'upright', lean: 8, hips: [3, -7, 0], spine: { lean: 5, twist: -14 }, head: { pitch: 6, yaw: 6 }, hand_r: [17, 61, 13], hand_l: [20, 55, -12], foot_r: [-11, 2.5, 9], foot_l: [13, 2.5, -7], ...FIST },
     orig: 'squaring up to a challenger: the shoulders brought round to face them, the lead fist lifted, the chin down and the weight settling onto the front foot' },
+  // the two reels of a pack body struck and still up (data/anim/horde.json reel): as far apart in outline as one body can be, so each blow shows at game size
+  reel_back: { sketch: { family: 'upright', lean: -24, hips: [-12, -4, 0], spine: { lean: -16, twist: 18 }, head: { pitch: -26, yaw: 10 }, hand_r: [-14, 70, 20], hand_l: [2, 78, -18], foot_r: [-20, 2.5, 9], foot_l: [14, 14, -7], hands: { l: 'open', r: 'open' } },
+    orig: 'struck high: the head thrown back, the chest arched, both open hands flung up and wide, the front foot off the ground' },
+  reel_fold: { sketch: { family: 'upright', lean: 34, hips: [-14, -10, 0], spine: { lean: 18, twist: -12 }, head: { pitch: 26, yaw: -8 }, hand_r: [8, 30, 12], hand_l: [6, 34, -11], foot_r: [-22, 2.5, 9], foot_l: [4, 2.5, -8], hands: { l: 'open', r: 'open' } },
+    orig: 'struck low: doubled over with the hips driven back, the head down and both hands to the middle' },
 };

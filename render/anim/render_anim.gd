@@ -365,27 +365,47 @@ static func horde_fresh(S: SimState, f) -> void:
 	fighter(S, f).version = old.version + 1
 
 
-## The horde's fallen picture: the pose a knocked-out pack body lies in, t seconds after the knock-out (a stagger that goes limp over the data's in_ticks, then flat on the back; the fallen of data/anim/horde.json, the same the body in
+## The horde's fallen picture: the pose a knocked-out pack body is in, t seconds after the knock-out (knocked off its feet, down on its back, a bounce of the legs, then flat; the fallen of data/anim/horde.json, the same the body in
 ## the felled phase wears). A new pose each ask, not shared; never touches a body; null with the horde poses off, so a view keeps what it had. Apply it to a body with AnimBody.apply(p.q, p.hips, p.curl). The pose lies
-## by itself (its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
+## by itself (at rest its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
 static func lying_pose(t: float = 1.0e9) -> AnimPose:
 	if not horde_poses or AnimData.horde.is_empty():
 		return null
 	AnimData.load_all()
 	AnimData.ensure_wave("horde1")
-	var fk: Dictionary = AnimData.horde.fallen
-	var a: AnimPose = AnimData.pose(String(fk.stagger))
-	var b: AnimPose = AnimData.pose(String(fk.pose))
+	return fall_pose(AnimData.horde.fallen, t)
+
+
+## The fall at t seconds: the keys are the phases of the sequence `stagger` names (each at its start; a single pose is one key at 0), then `pose` at in_ticks, blended key to key. Read only.
+static func fall_pose(fk: Dictionary, t: float) -> AnimPose:
+	var rest: AnimPose = AnimData.pose(String(fk.pose))
+	var id: String = String(fk.stagger)
+	var at: Array = []
+	var keys: Array = []
+	if AnimData.entries.has(id):
+		var n: float = 0.0
+		for ph in AnimData.entries[id].phases:
+			at.append(n / 60.0)
+			keys.append(AnimData.pose(String(ph.pose)))
+			n += float(ph.get("ticks", 1))
+	else:
+		at.append(0.0)
+		keys.append(AnimData.pose(id))
+	at.append(float(fk.in_ticks) / 60.0)
+	keys.append(rest)
+	var i: int = 0
+	while i < keys.size() - 2 and t >= float(at[i + 1]):
+		i += 1
+	var a: AnimPose = keys[i]
+	var b: AnimPose = keys[i + 1]
+	var u: float = clampf((t - float(at[i])) / maxf(float(at[i + 1]) - float(at[i]), 0.001), 0.0, 1.0)
 	var p := AnimPose.new()
 	p.id = "hz.lying"
-	p.family = b.family
+	p.family = rest.family
 	p.q.assign(a.q)
-	p.hips = a.hips
-	p.curl = a.curl
-	var fw: float = smoothstep(0.0, float(fk.in_ticks) / 60.0, t)
-	AnimPose.mix(p.q, b.q, fw)
-	p.hips = a.hips.lerp(b.hips, fw)
-	p.curl = a.curl.lerp(b.curl, fw)
+	AnimPose.mix(p.q, b.q, u)
+	p.hips = a.hips.lerp(b.hips, u)
+	p.curl = a.curl.lerp(b.curl, u)
 	return p
 
 

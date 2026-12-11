@@ -2699,6 +2699,14 @@ func update_face(S: SimState, f) -> float:
 		_face_init = true
 		vface = f.face
 		return vface
+	var rf: float = _reel_face(S, f)
+	if rf != 0.0:
+		# a struck pack body is turned to the seat on the blow itself, with no turn to play: thrown back is back from the blow, whichever way it was flying
+		if rf != vface:
+			vface = rf
+			debug["face_flips"] += 1
+		_face_want_t = -1.0
+		return vface
 	var want: float = _wanted_face(S, f)
 	if want == vface or want == 0.0:
 		_face_want_t = -1.0
@@ -2856,6 +2864,17 @@ func _waiting_layer(S: SimState, f) -> void:
 				kind = "flinch"
 				_mix_pose(AnimData.pose("react.flinch_b", vface_s), 0.5 * near)
 	waiting_kind = kind
+
+
+## The side a reeling pack body faces: its seat's (0 for any other body, or with the horde poses off).
+func _reel_face(S: SimState, f) -> float:
+	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 5:
+		return 0.0
+	var me: int = S.fighters.find(f)
+	if me < 0 or me >= S.horde.mark.size():
+		return 0.0
+	var dx: float = SimWrap.sdx(f.x, S.fighters[int(S.horde.mark[me])].x)
+	return signf(dx) if absf(dx) > FACE_DEAD else 0.0
 
 
 func _wanted_face(S: SimState, f) -> float:
@@ -3162,7 +3181,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	if _hd_limp > 0.001:
 		# out cold (a felled pack body, a downed seat): every later layer of the ground (the skid and tumble, the planted feet, the lean, the recovery in the air) is written for a body that is still fighting and sat it up as it
 		# slid (seen on a shore: the head back up to 53 units of 68 standing). So the limp pose is laid on again after all of them, and their offset of the root goes with it
-		_mix_pose(AnimData.pose(_hd_limp_pose), _hd_limp)
+		_mix_pose(_hd_limp_pose, _hd_limp)
 		root_off *= 1.0 - _hd_limp
 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
@@ -5310,10 +5329,14 @@ func _target_gaze() -> void:
 # ------------------------------------------------------------------ the horde (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1)
 
 const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
+const LIMP_TICKS: float = 3.0      # a felled body is shut to the later layers within this many ticks
 var _hd_ph: int = -1               # the phase of this body's horde part when last seen (sim/director/horde.gd: 0 away, 1 arriving, 2 in the crowd, 3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down)
 var _hd_seq: Dictionary = {}       # the sequence playing: id, t0, dur, wt, out (ticks it eases out over), hold (the last phase holds), fade_t0 (a spoiled wind-up easing away)
 var _hd_t0: float = -1.0           # when the phase's own picture began (the reel's window, the fall's ramp)
 var _hd_end: float = -1.0          # when the reel's window ends
+var _hd_rl0: float = -1.0          # when the reel being drawn began (the tick of the blow that started it)
+var _hd_rt: int = -1               # that reel's end tick in the sim (f.hd.t): a blow on a body already reeling moves it, and starts the next reel
+var _hd_blows: int = 0             # reels this body has begun: they alternate the two reel poses
 var _hd_arr_end: float = -1.0      # when the entrance's rush ends (the arrival window)
 var _hd_taken: int = 0             # a seat's blows taken, when last seen
 var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
@@ -5322,7 +5345,7 @@ var _hd_worn: float = 0.0          # the worn read's weight, eased toward its st
 var _hd_T: float = -1.0            # the time of the last solve
 var _hd_snap: bool = false         # this solve plays one of the horde's authored beats: the join smoothing leaves it alone
 var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
-var _hd_limp_pose: String = ""
+var _hd_limp_pose: AnimPose = null
 var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
 
 
@@ -5388,20 +5411,34 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 	if h.phase == 1 and h.kind != 0 and _hd_arr_end > _hd_t0 and H.has("arrive"):
 		var ar: Dictionary = H.arrive
 		_horde_window(String(ar.pose), T - _hd_t0, float(ar.in_ticks) * DT, _hd_arr_end - _hd_t0 - float(ar.out_ticks) * DT, _hd_arr_end - _hd_t0, float(ar.weight))
-	# the reel: struck and still up
-	if h.phase == 5 and h.kind != 0 and _hd_end > _hd_t0:
+	# the reel: struck and still up. Every blow that does not fell begins one of its own (a light on a body already reeling too), the two poses in turn, so a string reads blow by blow. It snaps on the blow's own tick and eases out at the end
+	if h.phase == 5 and h.kind != 0:
 		var rl: Dictionary = H.reel
-		_horde_window(String(rl.pose), T - _hd_t0, float(rl.in_ticks) * DT, _hd_end - _hd_t0 - float(rl.out_ticks) * DT, _hd_end - _hd_t0, float(rl.weight) * calm)
+		if int(h.t) != _hd_rt:
+			_hd_rt = int(h.t)
+			_hd_rl0 = T
+			_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
+			_hd_blows += 1
+			debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
+		var rn: float = _hd_end - _hd_rl0
+		var rid: String = String(rl.pose) if _hd_blows % 2 == 1 else String(rl.get("again", rl.pose))
+		_horde_window(rid, T - _hd_rl0 + float(rl.in_ticks) * DT, float(rl.in_ticks) * DT, rn - float(rl.out_ticks) * DT, rn, float(rl.weight) * (float(rl.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
+	else:
+		_hd_rt = -1
 	# the fallen (a pack body knocked out: sent or launched, never killed) and the downed seat: limp, and it stays while the sim keeps the phase
 	if h.phase == 6 or h.phase == 7:
 		var fk: Dictionary = H.fallen if h.phase == 6 else H.down
 		_hd_snap = true   # (a body that is out cold is not flown, braced or smoothed back to the pose it fell from)
-		var fw: float = smoothstep(0.0, float(fk.in_ticks) * DT, T - _hd_t0)
-		if h.phase == 6 and fw < 1.0:
-			_mix_pose(AnimData.pose(String(H.fallen.stagger)), (1.0 - fw) * float(H.fallen.stagger_weight))
-		_mix_pose(AnimData.pose(String(fk.pose)), fw * float(fk.weight))
-		_hd_limp = fw * float(fk.weight)
-		_hd_limp_pose = String(fk.pose)
+		if h.phase == 6:
+			# knocked off its feet: the fall's own keys (RenderAnim.fall_pose), whole from the first tick; the later layers are shut out within LIMP_TICKS
+			_hd_limp_pose = RenderAnim.fall_pose(fk, T - _hd_t0)
+			_mix_pose(_hd_limp_pose, float(fk.weight))
+			_hd_limp = smoothstep(0.0, LIMP_TICKS * DT, T - _hd_t0) * float(fk.weight)
+		else:
+			var fw: float = smoothstep(0.0, float(fk.in_ticks) * DT, T - _hd_t0)
+			_hd_limp_pose = AnimData.pose(String(fk.pose))
+			_mix_pose(_hd_limp_pose, fw * float(fk.weight))
+			_hd_limp = fw * float(fk.weight)
 
 
 ## A new phase of the body's horde part begins.
@@ -5426,8 +5463,6 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
 			debug["horde_swings"] = int(debug.get("horde_swings", 0)) + 1
 	elif now == 1 and h.kind != 0:
 		_hd_arr_end = f.rush.end if f.rush != null else T + 16.0 * DT   # the sim's rush ends at its own time (the same clock as T)
-	elif now == 5 and h.kind != 0:
-		_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
 	elif now == 7:
 		debug["horde_downs"] = int(debug.get("horde_downs", 0)) + 1
 	elif now == 2 and was == 7:
