@@ -1,0 +1,144 @@
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 213a4f7..ae1dfc7 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -18,13 +18,14 @@ extends SceneTree
+ ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
+ ##   idle      carry-frame (docs/sim/fall-flight-api.md): with Simulation's flight slots made and nothing carried, the picture is the same as
+ ##             with none, every tick (gate 1000, 1200 ticks)
+-##   carry     carry-frame: a felled body carried to a flight slot (SimHorde.carry, Encounter's call stood in for after the step) gives the
++##   carry     carry-frame: a felled body carried to a flight slot (SimHorde.carry, driven by hand after the step with Encounter's own carry
++##             held by DirHorde.noCarryForTests, as fall_flight_check does) gives the
+ ##             picture the same body flying on in its place gives, every tick from the start to 300 ticks past the carry, while the two
+ ##             matches are the same with the slots swapped back (both hold their refills, as fall_flight_check's row 3), and the matches
+ ##             stay the same through the landing (after it they may part: a body stepped before the flier reads its crater a tick apart,
+ ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
+-## --flight: every row again with the flight slots on and Encounter's carry stood in for in the fights (each felled place carried to its
+-##   seat's flight slot, the place refilling after respawn.ticks, a landed flight slot refilling nothing); a row says how many were carried.
++## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
++##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
+ ## --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
+ ## The last line is "pile_calm_check: N checks passed" or the count failed.
+ 
+@@ -36,9 +37,9 @@ const TICKS: int = 2400
+ 
+ var fails: int = 0
+ var checks: int = 0
+-var flight: bool = false   # --flight: the flight slots on, Encounter's carry stood in for (_carry_stand)
++var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
+ var neg: bool = false      # --negative-control
+-var carried: int = 0       # the stand-in's carries over a --flight run
++var carried: int = 0       # Encounter's carries over a --flight run
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -228,13 +229,11 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 		su["horde"] = false
+ 	if flight and not duel:
+ 		su["hordeFlight"] = true
++	DirHorde.noCarryForTests = not carry   # carry false: the flight slots made, nothing carried (Encounter's carry held)
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, seed, {"p1": duel, "p2": not (who == "two") and not duel}, su)
+ 	S.out.fx.clear()
+ 	S.out.feed.clear()
+-	var was6: Array = []
+-	was6.resize(S.fighters.size())
+-	was6.fill(false)
+ 	var pads: Array = []
+ 	for s in range(2):
+ 		var p := Pad.new()
+@@ -262,9 +261,10 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 			if who == "two":
+ 				ins[1] = _intent(S, pads[1], t)
+ 		SimCore.step(S, ins)
+-		if S.fallOn and carry:
+-			carried += _carry_stand(S, was6, true)
+ 		var ev: Array = S.out.fx.duplicate()
++		for e in ev:
++			if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_carry":
++				carried += 1
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		rig.step(S, VW, VH, ev)
+@@ -354,32 +354,10 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 		prev = fr.duplicate()
+ 	SimCore.dispose(S)
+ 	DirInterrupt.data().target.enabled = false
++	DirHorde.noCarryForTests = false
+ 	return r
+ 
+ 
+-## Encounter's wiring stood in for (docs/sim/fall-flight-api.md, steps 1 and 2), after the step: a place whose body was sent this tick (its phase
+-## turned 6) is carried to a flight slot of the seat it fights (SimHorde.carry), and with refill the place refills after respawn.ticks; a free
+-## flight slot refills nothing. Returns the carries made. was6 is each slot's phase-6 flag last tick.
+-static func _carry_stand(S: SimState, was6: Array, refill: bool) -> int:
+-	var n := 0
+-	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+-		var M = S.fighters[k]
+-		var now6: bool = not M.out and M.hd != null and M.hd.phase == 6
+-		if now6 and not bool(was6[k]):
+-			var s: int = int(S.horde.mark[k])
+-			var j: int = SimHorde.carry(S, k, s if s >= 0 and s < SimHorde.seats else 0)
+-			if j >= 0:
+-				n += 1
+-				if refill:
+-					S.fighters[k].hd.t = S.tick + int(SimHorde.data().respawn.ticks)
+-	for k in range(S.fighters.size()):
+-		var f = S.fighters[k]
+-		was6[k] = not f.out and f.hd != null and f.hd.phase == 6
+-		if SimHorde.isFlight(k) and f.out:
+-			f.hd.t = 0   # (a landed flier's slot refills nothing)
+-	return n
+-
+-
+ ## Both matches hold their refills (fall_flight_check's _holdRefills): the pack round the one flight stays the same in both.
+ static func _hold(S: SimState) -> void:
+ 	for k in range(SimHorde.seats, S.fighters.size()):
+@@ -400,6 +378,7 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 	su["aiLevel"] = LEVELS[(seed - 1000) % 3]
+ 	su = WorldDefault.apply(su, seed, true)
+ 	su["hordeFlight"] = true
++	DirHorde.noCarryForTests = true   # Encounter's carry held in both (GB-019): X leaves every fall in place, Y's one carry is made by hand below
+ 	var X := SimCore.createSim()
+ 	var Y := SimCore.createSim()
+ 	for S in [X, Y]:
+@@ -442,6 +421,7 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 						if j < 0:
+ 							r.ok = false
+ 							r.why = "the carry was refused"
++							DirHorde.noCarryForTests = false
+ 							return r
+ 						r.k = k
+ 						r.j = j
+@@ -474,7 +454,7 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 			if r.k < 0:
+ 				r.ok = false
+ 				r.why = "the matches parted before the carry (tick %d)" % t
+-				return r
++				break
+ 			r.parted = t
+ 			break
+ 		if _frame_line(rx.current()) != _frame_line(ry.current()):
+@@ -494,9 +474,12 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 				break
+ 		if X.horde.over != 0:
+ 			break
+-	if r.k < 0:
++	if r.k < 0 and r.why == "":
+ 		r.ok = false
+ 		r.why = "no %d-th fall in 2400 ticks" % nth
++	SimCore.dispose(X)
++	SimCore.dispose(Y)
++	DirHorde.noCarryForTests = false
+ 	return r
+ 
+ 
+@@ -574,7 +557,7 @@ func _init() -> void:
+ 	var rt: Dictionary = _run(1000, "gate", true, true, TICKS)
+ 	ok(float(rt.tin) >= 0.95 * float(rt.tn), "target: with the kept target on, the target in the picture %.1f%% of %d ticks within 30 bh" % [100.0 * rt.tin / maxf(rt.tn, 1), rt.tn])
+ 	if flight:
+-		ok(carried > 0, "flight: Encounter's carry stood in for carried %d felled bodies over the runs" % carried)
++		ok(carried > 0, "flight: Encounter's carry carried %d felled bodies over the runs" % carried)
+ 	else:
+ 		var was: bool = flight
+ 		var i_off: Dictionary = _run(1000, "gate", false, true, 1200)
