@@ -1469,7 +1469,7 @@ Mark column: **keep**, **rewrite** (Narrative drafts), or **cut**. A flag in the
 | # | Text | Key | Mark |
 | ---: | :-- | :-- | :-- |
 | 931 | Caption place | `options:options.alert_caption_pos.label` | |
-| 932 | Where the caption sits: on the side the beam comes from, or at the bottom centre under the fight, where it is always in the same place. | `options:options.alert_caption_pos.help` | |
+| 932 | Where the caption sits: on the side the beam comes from, or at the bottom center under the fight, where it is always in the same place. | `options:options.alert_caption_pos.help` | |
 | 933 | Caption place, player 2 | `options:options.alert_caption_pos_p2.label` | |
 | 934 | The same for player two when two people play. Player one's is the one above. | `options:options.alert_caption_pos_p2.help` | |
 | 935 | Early warning | `options:options.alert_early.label` | |
@@ -1490,7 +1490,7 @@ Mark column: **keep**, **rewrite** (Narrative drafts), or **cut**. A flag in the
 | 945 | Glint at the shooter's hand, player 2 | `options:options.alert_glint_p2.label` | |
 | 946 | The same for player two when two people play. Player one's is the one above. | `options:options.alert_glint_p2.help` | |
 | 947 | Air and light along the beam | `options:options.alert_air.label` | |
-| 948 | The air ripples ahead of the beam, its colour sweeps along the ground and dust lifts under it. | `options:options.alert_air.help` | |
+| 948 | The air ripples ahead of the beam, its color sweeps along the ground and dust lifts under it. | `options:options.alert_air.help` | |
 | 949 | Air and light along the beam, player 2 | `options:options.alert_air_p2.label` | |
 | 950 | The same for player two when two people play. Player one's is the one above. | `options:options.alert_air_p2.help` | |
 
@@ -1820,9 +1820,9 @@ Mark column: **keep**, **rewrite** (Narrative drafts), or **cut**. A flag in the
 
 | # | Text | Key | Mark |
 | ---: | :-- | :-- | :-- |
-| 1163 | Bottom centre | `settings:labels.alert_caption_pos.bottom` | |
+| 1163 | Bottom center | `settings:labels.alert_caption_pos.bottom` | |
 | 1164 | Shooter's side | `settings:labels.alert_caption_pos_p2.side` | |
-| 1165 | Bottom centre | `settings:labels.alert_caption_pos_p2.bottom` | |
+| 1165 | Bottom center | `settings:labels.alert_caption_pos_p2.bottom` | |
 | 1166 | All beams | `settings:labels.alert_which.all` | |
 | 1167 | Charged beams | `settings:labels.alert_which.charged` | |
 | 1168 | Signature only | `settings:labels.alert_which.signature` | |
