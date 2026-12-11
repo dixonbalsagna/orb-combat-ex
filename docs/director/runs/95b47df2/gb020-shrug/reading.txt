@@ -1,0 +1,28 @@
+GB-020: the reading (not QA's re-read). Two sets, each main against main + gb020-shrug.patch + the Audio grant, 95b47df2e.
+
+== 1. QA's own pads (docs/qa/pending/pileon-read/pileon_read.gd, a copy, read only), Orb's build data (every row of tools/trial-switches.json, the dials and the horde on, applied as QA's run.sh does), Medium, alone, seeds 1001 to 1006
+mixed main  : 6 runs, cleared 6, downs 0; time median 7:54 (7:22 to 8:04); body lost median 29% (26 to 32); twelve fodder median 11.9 s; pack blows on the player: hit 848, guarded 583, dodged 180, blocked 15, miss 104; heavies spoiled 16%; falls to a heavy 39%
+   per seed: seed 1001 7:37 lost 26%; seed 1002 7:22 lost 29%; seed 1003 7:55 lost 29%; seed 1004 7:53 lost 30%; seed 1005 8:04 lost 32%; seed 1006 7:55 lost 29%
+mixed GB-020: 6 runs, cleared 6, downs 0; time median 8:00 (7:42 to 8:07); body lost median 33% (30 to 41); twelve fodder median 11.9 s; pack blows on the player: hit 953, guarded 667, dodged 193, blocked 13, miss 117; heavies spoiled 16%; falls to a heavy 40%
+   per seed: seed 1001 7:59 lost 32%; seed 1002 7:56 lost 30%; seed 1003 7:42 lost 41%; seed 1004 8:02 lost 32%; seed 1005 8:04 lost 34%; seed 1006 8:07 lost 40%
+mash  main  : 6 runs, cleared 6, downs 0; time median 5:13 (5:12 to 5:15); body lost median 31% (30 to 33); twelve fodder median 7.4 s; pack blows on the player: hit 1131, guarded 0, dodged 0, blocked 0, miss 150; heavies spoiled 0%; falls to a heavy 0%
+   per seed: seed 1001 5:14 lost 30%; seed 1002 5:13 lost 32%; seed 1003 5:12 lost 30%; seed 1004 5:13 lost 31%; seed 1005 5:15 lost 33%; seed 1006 5:13 lost 30%
+mash  GB-020: 6 runs, cleared 6, downs 0; time median 5:17 (5:14 to 5:25); body lost median 42% (40 to 44); twelve fodder median 7.4 s; pack blows on the player: hit 1413, guarded 0, dodged 0, blocked 0, miss 152; heavies spoiled 0%; falls to a heavy 0%
+   per seed: seed 1001 5:21 lost 42%; seed 1002 5:15 lost 42%; seed 1003 5:14 lost 42%; seed 1004 5:25 lost 44%; seed 1005 5:19 lost 41%; seed 1006 5:16 lost 40%
+
+Target 3 (rulings 2026-12-11 section 2: read against the mixed pad): mashing loses at least as much, clears at most 20% faster.
+  main:   mash 31% lost against mixed 29% (in); mash 5:13 against 7:54, 34% faster (out)
+  GB-020: mash 42% lost against mixed 33% (in, with room); mash 5:17 against 8:00, 34% faster (out: the speed half still fails)
+The mixed pad's loss: 29% to 33% median (max seed 41%), inside 20 to 45%. Twelve fodder: 11.9 s either way (target 1, 8 to 16 s).
+
+== 2. Simulation's horde probe (sim/director/tools/horde_probe.gd), main data, its own pads: mash and the light-only medium pad, alone 6 seeds; mash with two, 4 seeds
+-- main
+gbm-mash_medium.txt:SUMMARY mash, 6 runs: run 4.82 min mean (4.78 to 4.86); body lost 18% mean (17% to 20%); downs 0; cleared 6; waves reached [8, 8, 8, 8, 8, 8]; no body in reach, worst wave 2%
+gbm-mash_medium.txt:SUMMARY medium, 6 runs: run 7.84 min mean (7.75 to 7.93); body lost 37% mean (35% to 39%); downs 0; cleared 6; waves reached [8, 8, 8, 8, 8, 8]; no body in reach, worst wave 1%
+gbm-mash-two.txt:SUMMARY mash x2, 4 runs: run 4.30 min mean (4.27 to 4.34); body lost 8% mean (7% to 10%); downs 0; cleared 4; waves reached [8, 8, 8, 8]; no body in reach, worst wave 2%
+-- GB-020
+gb0-mash_medium.txt:SUMMARY mash, 6 runs: run 4.86 min mean (4.82 to 4.91); body lost 34% mean (32% to 38%); downs 0; cleared 6; waves reached [8, 8, 8, 8, 8, 8]; no body in reach, worst wave 2%
+gb0-mash_medium.txt:SUMMARY medium, 6 runs: run 7.89 min mean (7.79 to 7.99); body lost 52% mean (50% to 53%); downs 0; cleared 6; waves reached [8, 8, 8, 8, 8, 8]; no body in reach, worst wave 1%
+gb0-mash_medium.txt:FAIL  reading 9: the medium pad loses 20 to 45% and never goes down
+gb0-mash-two.txt:SUMMARY mash x2, 4 runs: run 4.33 min mean (4.28 to 4.38); body lost 17% mean (14% to 20%); downs 0; cleared 4; waves reached [8, 8, 8, 8]; no body in reach, worst wave 2%
+The light-only medium pad goes from 37% to 52% lost and fails the probe's reading 9 (20 to 45%). Game Design's ruling (section 2) makes it a reported row: it still clears every wave at Medium (6 of 6, no downs). The probe isn't in CI.

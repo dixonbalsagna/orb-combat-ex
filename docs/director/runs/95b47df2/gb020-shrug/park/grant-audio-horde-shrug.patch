@@ -1,0 +1,14 @@
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index 7a9e71c..33e98b3 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -56,6 +56,9 @@
+     "horde_rest": {
+       "*": {"layers": [{"sound": "arena.shift", "gain_db": -8.0, "pitch": 0.75}], "priority": 60, "cls": "horde.rest", "cap": 1, "ambient": true}
+     },
++    "horde_shrug": {
++      "*": {"silent": "a grunt shrugging a light (Encounter's GB-020): the light's own damage makes its hit sound (the brawl's), and the grunt's blow that still comes makes its own; Audio may give the shrug a sound of its own"}
++    },
+     "horde_lone": {
+       "*": {"silent": "the pack thins quietly: a sound would read as danger, and the wave line shows the new count"}
+     },

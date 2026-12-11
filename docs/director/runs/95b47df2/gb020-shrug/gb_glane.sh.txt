@@ -1,0 +1,17 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (horde-tougher): ht_glane.sh <tree> "name|res://path|args"...: the listed checks one at a time through the launcher, below
+# normal, a fresh data folder each, gate.mjs verdicts. Output N/g/ht/$LANE/.
+N="N"
+R="R"
+TR="${1:?tree}"; shift
+O="$N/g/gb/${LANE:?lane}"; mkdir -p "$O"; LOG="$O/log.txt"
+for item in "$@"; do
+  name="${item%%|*}"; rest="${item#*|}"; scr="${rest%%|*}"; args="${rest#*|}"; [ "$args" = "$rest" ] && args=""
+  export ORB_RUN_DATA="$N/orb-run-data/gb-$LANE-$name"; mkdir -p "$ORB_RUN_DATA"
+  t0=$(date +%s)
+  if [ -n "$args" ]; then timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script "$scr" -- $args > "$O/$name.txt" 2>&1; else timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script "$scr" > "$O/$name.txt" 2>&1; fi
+  rc=$?
+  node "$R/tools/gate.mjs" --log "$O/$name.txt" > "$O/$name.gate" 2>&1 || rc="$rc gate:SCRIPT-ERROR"
+  echo "$(date +%H:%M:%S) $name exit $rc in $(( $(date +%s) - t0 )) s: $(grep -a -E 'check\(s\) failed|^FAIL|golden check|PASS|verdict|HORDE GATES' "$O/$name.txt" | tail -1 | cut -c1-200)" >> "$LOG"
+done
+echo "$(date +%H:%M:%S) lane done" >> "$LOG"

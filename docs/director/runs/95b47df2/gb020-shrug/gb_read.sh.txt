@@ -1,0 +1,10 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (GB-020): gb_read.sh <tree> <pads> <seeds> [--two]: Simulation's horde probe, whole runs, one at a time, below normal, a fresh data folder. Output N/g/gb/read/<tree>-<pads>[-two].txt
+N="N"
+R="R"
+TR="${1:?tree}"; PADS="${2:?pads}"; SEEDS="${3:?seeds}"; TWO="${4:-}"
+O="$N/g/gb/read"; mkdir -p "$O"; tag="$TR-${PADS//,/_}${TWO:+-two}"
+export ORB_RUN_DATA="$N/orb-run-data/gbread-$tag"; mkdir -p "$ORB_RUN_DATA"
+t0=$(date +%s)
+timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script res://sim/director/tools/horde_probe.gd -- --pads="$PADS" --seeds="$SEEDS" $TWO > "$O/$tag.txt" 2>&1
+echo "$(date +%H:%M:%S) $tag exit $? in $(( $(date +%s) - t0 )) s" >> "$O/log.txt"

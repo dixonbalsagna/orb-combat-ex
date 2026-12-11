@@ -1,0 +1,41 @@
+GB-020: the gates. Tree (scratch) gb0 = main 95b47df2e + gb020-shrug.patch + grant-audio-horde-shrug.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== validate, lint, ratchet, parity, the golden regenerated against main's
+05:16:58 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+05:16:58 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+05:16:58 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+05:30:04 parity exit 0: golden check passed
+05:33:33 golden exit 0: regenerated against main's: BYTE-EQUAL
+05:33:33 lane done
+
+== horde
+05:23:53 horde_check exit 0 in 416 s: 
+05:24:09 horde_gates exit 0 in 16 s: HORDE JUMP: 0 check(s) failed
+05:24:25 horde_gates_neg exit 0 in 16 s: HORDE JUMP: 0 check(s) failed
+05:26:11 horde_lone_check exit 0 in 106 s: HORDE LONE: 0 check(s) failed
+05:26:11 lane done
+06:32:08 horde_gates_0_12 exit 0 in 351 s: HORDE GATES: 0 check(s) failed
+06:32:09 lane done
+
+== Audio's horde sound check, sim/core's build and body checks, Controls' two horde input tests
+05:19:08 horde_sound_check exit 0 in 131 s: HORDE SOUND: 0 check(s) failed
+05:19:37 horde_build_check exit 0 in 29 s: HORDE BUILD: 0 check(s) failed
+05:20:06 horde_body_check exit 0 in 29 s: HORDE BODY: 0 check(s) failed
+05:20:23 horde_refusals_test exit 0 in 17 s: 
+05:21:30 target_tap_test exit 0 in 67 s: 
+05:21:30 lane done
+
+== horde_check: T19 and the total
+-- T19: the grunt's shrug (GB-020)
+ok    T19 a light on a winding bruiser: its swing holds (the blow's tick kept: true), the hit counts (10.0 to 9.0), said horde_shrug (true), and its blow comes on its tick (true, tick 70 of 70)
+ok    T19 a light on a winding speedster: its swing holds (the blow's tick kept: true), the hit counts (10.0 to 9.0), said horde_shrug (true), and its blow comes on its tick (true, tick 70 of 70)
+ok    T19 a light on a winding fodder: it spoils the wind-up (phase 5, the blow's tick 0), no shrug said
+ok    T19 a medium on a winding bruiser: it spoils the wind-up (phase 5, the blow's tick 0), no shrug said
+ok    T19 a bolt on a winding bruiser: its swing holds (the blow's tick kept: true), the hit counts (10.0 to 9.0), said horde_shrug (true), and its blow comes on its tick (true, tick 70 of 70)
+ok    T19 a charged shot on a winding bruiser: it spoils the wind-up (phase 5, the blow's tick 0), no shrug said
+ok    T19 a light that fells a winding bruiser (its last point) fells it, no shrug said (phase 0, out true)
+ok    T19 seeded: an X masher from wave 3, 23 lights on a winding grunt, 0 spoiled its wind-up (QA's hard row: 0); 20 shrugs said
+ok    T19 seeded, the negative control (DirHorde.noShrugForTests, the rule as it was): 16 lights on a winding grunt, 14 spoiled
+HORDE: 238 check(s), 0 failed
+
+(A full horde_gates with no range, 1000 runs, was started by mistake and stopped by its PID at run 122; the 0 to 12 range above is the one used for every earlier park.)

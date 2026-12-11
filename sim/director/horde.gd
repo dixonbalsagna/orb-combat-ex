@@ -420,14 +420,26 @@ static func shots(S: SimState) -> void:
 		var A = S.fighters[a] if a >= 0 and a < SimHorde.seats and not S.fighters[a].out else null   # (a shot of a seat that has left credits nobody)
 		var big: bool = String(e.kind) == "charged"   # the charged shot counts 2.5; a bolt, an arc, a spread's pellet or a mine 1
 		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light)
-		_spoil(S, M)
+		var shrug: bool = _shrugs(M, big)   # a shot counting as a light is shrugged by a winding grunt, as a light is (GB-020: "a bolt counts as a light")
+		if not shrug:
+			_spoil(S, M)
 		if M.hd.worth <= 0.0:
 			_fell(S, A, M, 2 if big else 1)
 			if S.horde.over != 0:
 				return
+		elif shrug:
+			SimFx.cue(S, M, "horde_shrug", "shot", SimHorde.KINDS[M.hd.kind])
 		elif M.hd.phase != 1:
 			M.hd.phase = 5   # struck and still up: it reels, as from a blow of its weight
 			M.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)
+
+
+## GB-020 (Game Design's rulings 2026-12-11 section 2): a grunt (a bruiser or a speedster) winding up shrugs a light, or a shot that counts as one:
+## its swing holds and its blow comes, while the hit still counts toward its toughness. A medium, a heavy or a charged shot spoils the wind-up, as
+## any blow spoils a fodder's; a dodge, a strong block or a held guard still beats its blow when it comes. noShrugForTests (tests only): the rule as it was.
+static var noShrugForTests: bool = false
+static func _shrugs(M, heavier: bool) -> bool:
+	return not heavier and not noShrugForTests and M.hd.kind != 1 and M.hd.phase == 3
 
 
 static func _end(S: SimState, which: int) -> void:
@@ -1107,11 +1119,15 @@ static func _land(S: SimState, A) -> void:
 	else:
 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
 		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _worth(w), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})
-		_spoil(S, M)   # any blow spoils its wind-up
+		var shrug: bool = _shrugs(M, w > 1)
+		if not shrug:
+			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
 		M.hd.worth -= _worth(w)
 		if M.hd.worth <= 0.0:
 			felled = true
 			_fell(S, A, M, w)
+		elif shrug:
+			SimFx.cue(S, M, "horde_shrug", WEIGHT[w], SimHorde.KINDS[M.hd.kind])   # it doesn't flinch and its blow comes (Animation's shrug pose)
 		else:
 			M.hd.phase = 5
 			M.hd.t = S.tick + int(_c().hold[WEIGHT[w]]) + int(_c().play.reelTicks)

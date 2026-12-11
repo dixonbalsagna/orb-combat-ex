@@ -2997,6 +2997,126 @@ func _t17nudge() -> void:
 	ok(b[0] and b[1] == b[4], "T17 nudge, the negative control: the rule as it was (DirSwing.nudgePackForTests) reads the speedster (flier %d, the speedster %d)" % [b[1], b[4]])
 	ok(a[3] and b[3] and a[2] == 0 and b[2] == 0, "T17 nudge: the player's own nudge is untouched: flying flat out, the player is the flier with the rule and with the control (%d, %d)" % [a[2], b[2]])
 
+## T19: GB-020, the grunt's shrug (Game Design's rulings 2026-12-11 section 2). A grunt winding up shrugs a light (and a shot counting as one): its
+## swing holds, its blow comes on its tick, the hit counts toward its toughness, said horde_shrug. A medium, a heavy or a charged shot spoils it; a
+## fodder's wind-up is spoiled by any blow, as before; a light that fells it fells it. Seeded: 0 lights spoil a grunt's wind-up (QA's hard row), with
+## DirHorde.noShrugForTests (the rule as it was) as the negative control.
+func _t19() -> void:
+	print("-- T19: the grunt's shrug (GB-020)")
+	var cases: Array = [["a light on a winding bruiser", 2, "blow", 1, true], ["a light on a winding speedster", 3, "blow", 1, true], ["a light on a winding fodder", 1, "blow", 1, false],
+			["a medium on a winding bruiser", 2, "blow", 2, false], ["a bolt on a winding bruiser", 2, "bolt", 1, true], ["a charged shot on a winding bruiser", 2, "charged", 2, false]]
+	for c in cases:
+		var S := _stage([[0.5, 0.0, int(c[1])]], 1.0)
+		var A = S.fighters[0]
+		var k: int = SimHorde.seats
+		var M = S.fighters[k]
+		M.hd.kind = int(c[1])
+		M.hd.worth = 10.0
+		M.hd.phase = 3
+		var at: int = S.tick + 30
+		M.hd.at = at
+		S.horde.mark[k] = 0
+		S.horde.mark[0] = k
+		S.out.fx.clear()
+		var w0: float = M.hd.worth
+		if String(c[2]) == "blow":
+			A.hd.w = int(c[3])
+			A.hd.at = S.tick
+			DirHorde._land(S, A)
+		else:
+			var sh := SimState.Shot.new()
+			sh.owner = 0
+			sh.kind = String(c[2])
+			sh.dmg = 10.0
+			sh.x = M.x
+			sh.y = M.y
+			SimFx.shotHit(S, sh, M, "hit")
+			DirHorde.shots(S)
+		var said: bool = false
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_shrug" and int(e.actor) == k:
+				said = true
+		var held: bool = M.hd.phase == 3 and M.hd.at == at
+		var counted: bool = M.hd.worth < w0
+		var came: bool = false
+		if held:
+			S.out.fx.clear()
+			for t in range(40):
+				SimCore.step(S, [SimIntent.new(), null, null, null, null])
+				came = came or (M.hd.phase == 4 and S.tick >= at)   # its blow came (_strike: open after it), on or after the tick it was due
+				S.out.fx.clear()
+				if came:
+					break
+		if bool(c[4]):
+			ok(held and said and counted and came, "T19 %s: its swing holds (the blow's tick kept: %s), the hit counts (%.1f to %.1f), said horde_shrug (%s), and its blow comes on its tick (%s, tick %d of %d)" % [c[0], str(held), w0, M.hd.worth, str(said), str(came), S.tick, at])
+		else:
+			ok(not held and not said and counted, "T19 %s: it spoils the wind-up (phase %d, the blow's tick %d), no shrug said" % [c[0], M.hd.phase, M.hd.at])
+		SimCore.dispose(S)
+	# a light that fells a winding grunt fells it (no shrug)
+	var S2 := _stage([[0.5, 0.0, 2]], 1.0)
+	var A2 = S2.fighters[0]
+	var M2 = S2.fighters[SimHorde.seats]
+	M2.hd.kind = 2
+	M2.hd.worth = 1.0
+	M2.hd.phase = 3
+	M2.hd.at = S2.tick + 30
+	S2.horde.mark[SimHorde.seats] = 0
+	S2.horde.mark[0] = SimHorde.seats
+	S2.out.fx.clear()
+	A2.hd.w = 1
+	A2.hd.at = S2.tick
+	DirHorde._land(S2, A2)
+	var shrugged: bool = false
+	for e in S2.out.fx:
+		if e.type == "cue" and String(e.kind) == "horde_shrug":
+			shrugged = true
+	ok((M2.out or M2.hd.phase == 6) and not shrugged, "T19 a light that fells a winding bruiser (its last point) fells it, no shrug said (phase %d, out %s)" % [M2.hd.phase, str(M2.out)])
+	SimCore.dispose(S2)
+	# seeded: a masher of X from wave 3 (bruisers and speedsters in the pack): every light landing on a winding grunt leaves its swing whole
+	var res: Array = []
+	for old in [false, true]:
+		DirHorde.noShrugForTests = old
+		res.append(_shrugRun(39, 3000))
+	DirHorde.noShrugForTests = false
+	ok(res[0][0] > 0 and res[0][1] == 0 and res[0][2] > 0, "T19 seeded: an X masher from wave 3, %d lights on a winding grunt, %d spoiled its wind-up (QA's hard row: 0); %d shrugs said" % [res[0][0], res[0][1], res[0][2]])
+	ok(res[1][0] > 0 and res[1][1] > 0, "T19 seeded, the negative control (DirHorde.noShrugForTests, the rule as it was): %d lights on a winding grunt, %d spoiled" % [res[1][0], res[1][1]])
+
+
+## One seeded run for T19: X mashed every 8 ticks from wave 3. Returns [lights landing on a winding grunt, of them the ones that spoiled its
+## wind-up without felling it, horde_shrug cues said].
+func _shrugRun(seed: int, ticks: int) -> Array:
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+	S.horde.wave = 2
+	var lights: int = 0
+	var spoiled: int = 0
+	var shrugs: int = 0
+	for t in range(ticks):
+		var winding: Dictionary = {}
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var M = S.fighters[k]
+			if not M.out and M.hd.kind != 1 and M.hd.phase == 3:
+				winding[k] = M.hd.at
+		S.fighters[0].hp = S.fighters[0].maxhp
+		SimCore.step(S, [_qmasher(S, 0, t, 8, 1, "X"), null, null, null, null])
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_shrug":
+				shrugs += 1
+			if e.type == "damage" and bool(e.number) and String(e.kind) == "light" and int(e.attacker) >= 0 and int(e.attacker) < SimHorde.seats and winding.has(int(e.victim)):
+				lights += 1
+				var M = S.fighters[int(e.victim)]
+				if not M.out and (M.hd.phase == 2 or M.hd.phase == 5):   # back to the crowd or reeling: spoiled (its blow coming that tick is phase 4; felled or sent is out or 6)
+					spoiled += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if SimCore.ended(S):
+			break
+	SimCore.dispose(S)
+	return [lights, spoiled, shrugs]
+
+
 ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
 ## to T_HN.
 func _t16state() -> void:
@@ -3031,5 +3151,6 @@ func _init() -> void:
 	_t15()
 	_t16()
 	_t17()
+	_t19()
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
