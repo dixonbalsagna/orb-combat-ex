@@ -117,6 +117,7 @@ func _run() -> void:
 	await _plain_words_rules()
 	await _horde_caption_rules()
 	await _horde_target_words_rules()
+	await _horde_carry_rules()
 	await _target_tap_row_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
@@ -15860,3 +15861,87 @@ class _SndBody:
 	func _init(px: float, py: float) -> void:
 		x = px
 		y = py
+
+
+## Pile-On's flight slots (Simulation's fall-flight; docs/ui/horde-ui.md): a felled body moves from its place to slot 5 to 8 on cue horde_carry, and what the HUD holds for it goes along. Behind horde.json flight; the
+## match here asks for the slots in its own setup, so these rows run with the data's switch off and on.
+func _horde_carry_rules() -> void:
+	root.size = Vector2i(1280, 720)
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	var ids: Array = ["protagonist", "anti_hero", "reference", "reference", "reference", "reference", "reference", "reference", "reference"]
+	hud.setup(ids, ids.duplicate())
+	var vp2: Vector2 = hud.layout.vp
+	hud.anchor_fn = func(slot: int) -> Dictionary:
+		return {"pos": Vector2(vp2.x * 0.4, vp2.y * 0.55), "h": vp2.y * 0.11, "visible": slot == 0}
+	hud.split_fn = func() -> Dictionary:
+		return {"sep": 0.0, "c": vp2 * 0.5, "n": Vector2(1.0, 0.0), "pointer": "always", "dist_bh": 12.0, "sigma": 1.0,
+			"ring": {"angle_A": 1.0, "angle_B": 1.2, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 0.0}, "incoming": [{}, {}],
+			"many_off": [[5, 1], [6, -1], [7, 0], [8, 1], [2, 1], [3, -1], [4, 0]]}
+	var ev := func(kind: String, text: String, actor: int) -> Dictionary:
+		return {"type": "cue", "kind": kind, "text": text, "source": "fodder", "actor": actor}
+	var settle := func() -> void:
+		for i in range(int(UiMany.HOLD * 60.0) + 20):
+			hud.advance(1.0 / 60.0)
+	var marked := func() -> Array:
+		return (hud._many_marks as Array).map(func(m): return int(m["slot"]))
+	hud.hub.consume(ev.call("horde_wave", "1", -1))
+	for k in [2, 3, 4]:
+		hud.hub.consume(ev.call("horde_arrive", "fodder", k))
+	settle.call()
+	_ok(hud.hub.models.size() == 9 and marked.call() == [2, 3, 4] and [5, 6, 7, 8].all(func(k): return hud.hub.horde_away(k)), "carry: nine slots; the three weak enemies have their markers and a free flight slot has none (%s)" % str(marked.call()))
+	# The body in place 2 speaks, then a heavy fells it: the fall's tick, with its events already under the new slot.
+	hud.hub.consume({"type": "bark", "speaker": 2, "text": "Pack line."})
+	var gone: UiFighterModel = hud.hub.models[2]
+	var spare: UiFighterModel = hud.hub.models[5]
+	hud.consume_all([{"type": "chain", "actor": 5, "n": 3}, ev.call("horde_fall", "launched", 5), ev.call("horde_carry", "2", 5)])
+	var moved: bool = hud.hub.models[5] == gone and hud.hub.models[2] == spare and gone.slot == 5 and spare.slot == 2 and gone.chain_n == 3 and spare.chain_n != 3
+	var line_goes: bool = hud.hub.barks.size() == 1 and hud.hub.barks[0].slot == 5
+	_ok(moved and line_goes and hud.hub.horde_away(2) and not hud.hub.horde_away(5), "carry: what the HUD holds for the body, its line and the same tick's events go to the flight slot, and its place is empty (%s %s)" % [str(moved), str(line_goes)])
+	settle.call()
+	_ok(marked.call() == [3, 4] and hud._l_plate.size() == 2 and hud._l_plate[0].sig != null, "carry: a flying felled body has no marker and no plate, the player's plate stays (%s)" % str(marked.call()))
+	# A medium's short send, one event at a time (a host that does not batch), and a second flight slot.
+	var third: UiFighterModel = hud.hub.models[3]
+	hud.hub.consume(ev.call("horde_fall", "sent", 6))
+	hud.hub.consume(ev.call("horde_carry", "3", 6))
+	_ok(hud.hub.models[6] == third and third.slot == 6 and hud.hub.horde_away(3) and not hud.hub.horde_away(6), "carry: the same with events handed one at a time")
+	# The places refill, then both flights land.
+	hud.hub.consume(ev.call("horde_arrive", "fodder", 2))
+	hud.hub.consume(ev.call("horde_arrive", "bruiser", 3))
+	hud.consume_all([ev.call("horde_fall", "sent", 5), ev.call("horde_fall", "sent", 6)])
+	settle.call()
+	_ok(marked.call() == [2, 3, 4] and hud.hub.horde_away(5) and hud.hub.horde_away(6) and not hud.hub.horde_away(2) and not hud.hub.horde_away(3), "carry: the refilled places have their markers again and a landed flight slot is free (%s)" % str(marked.call()))
+	# The same through the sim's own carry and events, on a nine-slot match.
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 51, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	var fl: Array = UiSimBridge.fighters(S)
+	hud.setup(fl[0], fl[1])
+	for i in range(120):
+		SimCore.step(S, null)
+		hud.consume_all(S.out.fx)
+		S.out.fx.clear()
+		UiSimBridge.patch(hud, S)
+		hud.advance(1.0 / 60.0)
+	var seats_only: bool = hud._humans() == 1 and [5, 6, 7, 8].all(func(k): return hud.hub.models[k].ai and hud.hub.horde_away(k))
+	var map: Dictionary = UiPlanetMap.feed(S)
+	var strip: Array = UiSimBridge.strip_data(S, 0.0, 1000.0)["fighters"].map(func(f): return int(f["slot"]))
+	_ok(S.fighters.size() == 9 and hud.hub.models.size() == 9 and seats_only and map["marks"].size() == 1 and map["paths"].size() == 1 and not strip.has(5) and not strip.has(8), "carry: a real nine-slot match: one person, flight slots empty, only the player on the globe (%d %d %s)" % [S.fighters.size(), hud._humans(), str(strip)])
+	var from: int = -1
+	for k in [2, 3, 4]:
+		if not S.fighters[k].out:
+			from = k
+			break
+	var to: int = -1
+	var body: UiFighterModel = hud.hub.models[maxi(from, 0)]
+	if from >= 0:
+		S.fighters[from].hd.phase = 6   # a sent body, as the director leaves it on the fall's tick (the check's own match)
+		to = SimHorde.carry(S, from, 0)
+		hud.consume_all(S.out.fx)
+		S.out.fx.clear()
+		UiSimBridge.patch(hud, S)
+	_ok(from >= 2 and to == 5 and hud.hub.models[5] == body and body.slot == 5 and hud.hub.horde_away(from) and not hud.hub.horde_away(5), "carry: the sim's own carry moves the HUD's state with it (from %d to %d)" % [from, to])
+	hud.queue_free()
+	await process_frame
+

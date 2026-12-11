@@ -248,6 +248,8 @@ static func strip_data(S, cam_x: float, cam_w: float) -> Dictionary:
 	var fs: Array = []
 	for i in range(S.fighters.size()):
 		var f = S.fighters[i]
+		if SimHorde.isFlight(i) and f.out:
+			continue   # a free flight slot of Pile-On's: parked straight up, nobody there
 		var o = S.fighters[1 - i] if S.fighters.size() == 2 else null
 		var seen: float = float(f.x)
 		if o != null and o.lastSeen != null:

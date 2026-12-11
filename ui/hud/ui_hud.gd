@@ -2614,12 +2614,12 @@ func _lan_report() -> void:
 	_menu_invalidate()
 
 
-## The pack places a horde match has nobody in: UiMany leaves their markers out. Empty in every other match.
+## The slots of a horde match that get no edge marker: a pack place with nobody in it, and every flight slot (a felled body is out of the fight, and its place's number goes to the next one). Empty in every other match.
 func _many_skip() -> Dictionary:
 	var out := {}
 	if not hub.horde.is_empty():
-		for k in range(2, 8):
-			if hub.horde_away(k):
+		for k in range(2, maxi(8, hub.models.size())):
+			if hub.horde_away(k) or SimHorde.isFlight(k):
 				out[k] = true
 	return out
 

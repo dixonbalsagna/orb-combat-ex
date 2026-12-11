@@ -1,0 +1,227 @@
+--- a/docs/ui/horde-ui.md
++++ b/docs/ui/horde-ui.md
+@@ -24,9 +24,17 @@
+ 
+ "Eight" and "8" follow the data. A player who left before the end counts as not there; one who was down and got up counts as up. Play again and Main menu are the card's usual two.
+ 
++## Flight slots: a felled body flies on (Simulation's fall-flight, 2026-12-11)
++
++Behind `data/fight/horde.json` `flight.enabled` (off). With it on, Pile-On has nine fighter slots, and a felled body leaves its place for slot 5 to 8 on cue `horde_carry` (`docs/sim/fall-flight-api.md`). Off, no cue is sent and nothing here changes.
++
++- **What the HUD holds goes with the body:** its model (everything remembered about it), its cards, a line it is speaking and its timers move to the flight slot, before the rest of that tick's events are read.
++- **A flight slot gets no plate and no edge marker.** Today a launched body outside the frame has a numbered marker; once it moves to a flight slot the marker goes, since its place's number belongs to the next body and there is no sixth to ninth enemy to number.
++- **The globe map, the target words, the captions, the wave banner and the result card** read the two players only, so nine slots change nothing there. The planet strip (off while the minimal HUD is on) leaves a free flight slot out.
++
+ ## How it reads the sim (read only)
+ 
+-`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
++`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
+ 
+ ## The one thing outside `ui/`
+ 
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -256,8 +256,52 @@
+ 
+ 
+ func consume_all(events: Array) -> void:
++	_carry_ahead(events)
+ 	for e in events:
+ 		consume(e)
++	_carried = false
++
++
++## A felled Pile-On body that flies on leaves its place for a flight slot (cue horde_carry: actor the flight slot, text the place; docs/sim/fall-flight-api.md). The sim has already renamed the batch's events to the
++## new slot, so what the HUD holds for the body moves over BEFORE any of them is read.
++var _carried: bool = false   # this batch's carries are already moved
++
++func _carry_ahead(events: Array) -> void:
++	if horde.is_empty():
++		return
++	for e in events:
++		if (e is Dictionary or e is Object) and str(e.get("type")) == "cue" and str(e.get("kind")) == "horde_carry":
++			_carry(str(e.get("text")).to_int(), int(e.get("actor")))
++			_carried = true
++
++
++## Place k and flight slot j change bodies, as SimHorde._swap does: the models (everything the HUD remembers of a body), its cards, its spoken lines and its timers. Nothing else of the HUD's names a pack body.
++func _carry(k: int, j: int) -> void:
++	if k < 2 or k >= SimHorde.placeEnd() or not SimHorde.isFlight(j) or j >= models.size():
++		return
++	var gone: UiFighterModel = models[k]
++	var spare: UiFighterModel = models[j]
++	models[k] = spare
++	models[j] = gone
++	spare.slot = k
++	gone.slot = j
++	for c in cards + waiting:
++		c.slot = _swapped_slot(c.slot, k, j)
++	for b in barks + bark_wait:
++		b.slot = _swapped_slot(b.slot, k, j)
++	for d in [_bark_end, _lost_trail_left]:
++		var had_k = d.get(k)
++		var had_j = d.get(j)
++		d.erase(k)
++		d.erase(j)
++		if had_k != null:
++			d[j] = had_k
++		if had_j != null:
++			d[k] = had_j
++
++
++static func _swapped_slot(v: int, a: int, b: int) -> int:
++	return b if v == a else (a if v == b else v)
+ 
+ 
+ ## The sim's effect events the HUD does not draw (the last branch of consume's match, which does nothing for them): most of what a tick emits. They are counted and dropped before norm() turns the event
+@@ -1064,6 +1108,14 @@
+ 		"horde_leave":
+ 			if actor >= 0:
+ 				(horde["present"] as Dictionary)[actor] = false
++		"horde_carry":
++			var from: int = str(d.get("text", "")).to_int()
++			if not _carried:
++				_carry(from, actor)   # a host that hands the events one at a time
++			if from >= 2 and from < SimHorde.placeEnd() and SimHorde.isFlight(actor):
++				var held: Dictionary = horde["pack"]
++				held.erase(from)   # the place is empty until its next body arrives
++				held[actor] = 2    # the felled body is still flying; its landing takes it away
+ 		"horde_arrive":
+ 			if actor >= 2:
+ 				(horde["pack"] as Dictionary)[actor] = 1   # a pack body comes into the fight
+@@ -1088,7 +1140,7 @@
+ 				match_over = true   # no one is knocked out: the result card is the next screen
+ 
+ 
+-## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), or a pack place between its bodies. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
++## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
+ func horde_away(slot: int) -> bool:
+ 	if horde.is_empty():
+ 		return false
+--- a/ui/core/ui_sim_bridge.gd
++++ b/ui/core/ui_sim_bridge.gd
+@@ -248,6 +248,8 @@
+ 	var fs: Array = []
+ 	for i in range(S.fighters.size()):
+ 		var f = S.fighters[i]
++		if SimHorde.isFlight(i) and f.out:
++			continue   # a free flight slot of Pile-On's: parked straight up, nobody there
+ 		var o = S.fighters[1 - i] if S.fighters.size() == 2 else null
+ 		var seen: float = float(f.x)
+ 		if o != null and o.lastSeen != null:
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -2614,12 +2614,12 @@
+ 	_menu_invalidate()
+ 
+ 
+-## The pack places a horde match has nobody in: UiMany leaves their markers out. Empty in every other match.
++## The slots of a horde match that get no edge marker: a pack place with nobody in it, and every flight slot (a felled body is out of the fight, and its place's number goes to the next one). Empty in every other match.
+ func _many_skip() -> Dictionary:
+ 	var out := {}
+ 	if not hub.horde.is_empty():
+-		for k in range(2, 8):
+-			if hub.horde_away(k):
++		for k in range(2, maxi(8, hub.models.size())):
++			if hub.horde_away(k) or SimHorde.isFlight(k):
+ 				out[k] = true
+ 	return out
+ 
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -117,6 +117,7 @@
+ 	await _plain_words_rules()
+ 	await _horde_caption_rules()
+ 	await _horde_target_words_rules()
++	await _horde_carry_rules()
+ 	await _target_tap_row_rules()
+ 	await _launch_marks_rules()
+ 	await _tug_rules()
+@@ -15860,3 +15861,87 @@
+ 	func _init(px: float, py: float) -> void:
+ 		x = px
+ 		y = py
++
++
++## Pile-On's flight slots (Simulation's fall-flight; docs/ui/horde-ui.md): a felled body moves from its place to slot 5 to 8 on cue horde_carry, and what the HUD holds for it goes along. Behind horde.json flight; the
++## match here asks for the slots in its own setup, so these rows run with the data's switch off and on.
++func _horde_carry_rules() -> void:
++	root.size = Vector2i(1280, 720)
++	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	var ids: Array = ["protagonist", "anti_hero", "reference", "reference", "reference", "reference", "reference", "reference", "reference"]
++	hud.setup(ids, ids.duplicate())
++	var vp2: Vector2 = hud.layout.vp
++	hud.anchor_fn = func(slot: int) -> Dictionary:
++		return {"pos": Vector2(vp2.x * 0.4, vp2.y * 0.55), "h": vp2.y * 0.11, "visible": slot == 0}
++	hud.split_fn = func() -> Dictionary:
++		return {"sep": 0.0, "c": vp2 * 0.5, "n": Vector2(1.0, 0.0), "pointer": "always", "dist_bh": 12.0, "sigma": 1.0,
++			"ring": {"angle_A": 1.0, "angle_B": 1.2, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 0.0}, "incoming": [{}, {}],
++			"many_off": [[5, 1], [6, -1], [7, 0], [8, 1], [2, 1], [3, -1], [4, 0]]}
++	var ev := func(kind: String, text: String, actor: int) -> Dictionary:
++		return {"type": "cue", "kind": kind, "text": text, "source": "fodder", "actor": actor}
++	var settle := func() -> void:
++		for i in range(int(UiMany.HOLD * 60.0) + 20):
++			hud.advance(1.0 / 60.0)
++	var marked := func() -> Array:
++		return (hud._many_marks as Array).map(func(m): return int(m["slot"]))
++	hud.hub.consume(ev.call("horde_wave", "1", -1))
++	for k in [2, 3, 4]:
++		hud.hub.consume(ev.call("horde_arrive", "fodder", k))
++	settle.call()
++	_ok(hud.hub.models.size() == 9 and marked.call() == [2, 3, 4] and [5, 6, 7, 8].all(func(k): return hud.hub.horde_away(k)), "carry: nine slots; the three weak enemies have their markers and a free flight slot has none (%s)" % str(marked.call()))
++	# The body in place 2 speaks, then a heavy fells it: the fall's tick, with its events already under the new slot.
++	hud.hub.consume({"type": "bark", "speaker": 2, "text": "Pack line."})
++	var gone: UiFighterModel = hud.hub.models[2]
++	var spare: UiFighterModel = hud.hub.models[5]
++	hud.consume_all([{"type": "chain", "actor": 5, "n": 3}, ev.call("horde_fall", "launched", 5), ev.call("horde_carry", "2", 5)])
++	var moved: bool = hud.hub.models[5] == gone and hud.hub.models[2] == spare and gone.slot == 5 and spare.slot == 2 and gone.chain_n == 3 and spare.chain_n != 3
++	var line_goes: bool = hud.hub.barks.size() == 1 and hud.hub.barks[0].slot == 5
++	_ok(moved and line_goes and hud.hub.horde_away(2) and not hud.hub.horde_away(5), "carry: what the HUD holds for the body, its line and the same tick's events go to the flight slot, and its place is empty (%s %s)" % [str(moved), str(line_goes)])
++	settle.call()
++	_ok(marked.call() == [3, 4] and hud._l_plate.size() == 2 and hud._l_plate[0].sig != null, "carry: a flying felled body has no marker and no plate, the player's plate stays (%s)" % str(marked.call()))
++	# A medium's short send, one event at a time (a host that does not batch), and a second flight slot.
++	var third: UiFighterModel = hud.hub.models[3]
++	hud.hub.consume(ev.call("horde_fall", "sent", 6))
++	hud.hub.consume(ev.call("horde_carry", "3", 6))
++	_ok(hud.hub.models[6] == third and third.slot == 6 and hud.hub.horde_away(3) and not hud.hub.horde_away(6), "carry: the same with events handed one at a time")
++	# The places refill, then both flights land.
++	hud.hub.consume(ev.call("horde_arrive", "fodder", 2))
++	hud.hub.consume(ev.call("horde_arrive", "bruiser", 3))
++	hud.consume_all([ev.call("horde_fall", "sent", 5), ev.call("horde_fall", "sent", 6)])
++	settle.call()
++	_ok(marked.call() == [2, 3, 4] and hud.hub.horde_away(5) and hud.hub.horde_away(6) and not hud.hub.horde_away(2) and not hud.hub.horde_away(3), "carry: the refilled places have their markers again and a landed flight slot is free (%s)" % str(marked.call()))
++	# The same through the sim's own carry and events, on a nine-slot match.
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 51, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
++	var fl: Array = UiSimBridge.fighters(S)
++	hud.setup(fl[0], fl[1])
++	for i in range(120):
++		SimCore.step(S, null)
++		hud.consume_all(S.out.fx)
++		S.out.fx.clear()
++		UiSimBridge.patch(hud, S)
++		hud.advance(1.0 / 60.0)
++	var seats_only: bool = hud._humans() == 1 and [5, 6, 7, 8].all(func(k): return hud.hub.models[k].ai and hud.hub.horde_away(k))
++	var map: Dictionary = UiPlanetMap.feed(S)
++	var strip: Array = UiSimBridge.strip_data(S, 0.0, 1000.0)["fighters"].map(func(f): return int(f["slot"]))
++	_ok(S.fighters.size() == 9 and hud.hub.models.size() == 9 and seats_only and map["marks"].size() == 1 and map["paths"].size() == 1 and not strip.has(5) and not strip.has(8), "carry: a real nine-slot match: one person, flight slots empty, only the player on the globe (%d %d %s)" % [S.fighters.size(), hud._humans(), str(strip)])
++	var from: int = -1
++	for k in [2, 3, 4]:
++		if not S.fighters[k].out:
++			from = k
++			break
++	var to: int = -1
++	var body: UiFighterModel = hud.hub.models[maxi(from, 0)]
++	if from >= 0:
++		S.fighters[from].hd.phase = 6   # a sent body, as the director leaves it on the fall's tick (the check's own match)
++		to = SimHorde.carry(S, from, 0)
++		hud.consume_all(S.out.fx)
++		S.out.fx.clear()
++		UiSimBridge.patch(hud, S)
++	_ok(from >= 2 and to == 5 and hud.hub.models[5] == body and body.slot == 5 and hud.hub.horde_away(from) and not hud.hub.horde_away(5), "carry: the sim's own carry moves the HUD's state with it (from %d to %d)" % [from, to])
++	hud.queue_free()
++	await process_frame
++

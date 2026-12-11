@@ -256,8 +256,52 @@ static func _station(v) -> int:
 
 
 func consume_all(events: Array) -> void:
+	_carry_ahead(events)
 	for e in events:
 		consume(e)
+	_carried = false
+
+
+## A felled Pile-On body that flies on leaves its place for a flight slot (cue horde_carry: actor the flight slot, text the place; docs/sim/fall-flight-api.md). The sim has already renamed the batch's events to the
+## new slot, so what the HUD holds for the body moves over BEFORE any of them is read.
+var _carried: bool = false   # this batch's carries are already moved
+
+func _carry_ahead(events: Array) -> void:
+	if horde.is_empty():
+		return
+	for e in events:
+		if (e is Dictionary or e is Object) and str(e.get("type")) == "cue" and str(e.get("kind")) == "horde_carry":
+			_carry(str(e.get("text")).to_int(), int(e.get("actor")))
+			_carried = true
+
+
+## Place k and flight slot j change bodies, as SimHorde._swap does: the models (everything the HUD remembers of a body), its cards, its spoken lines and its timers. Nothing else of the HUD's names a pack body.
+func _carry(k: int, j: int) -> void:
+	if k < 2 or k >= SimHorde.placeEnd() or not SimHorde.isFlight(j) or j >= models.size():
+		return
+	var gone: UiFighterModel = models[k]
+	var spare: UiFighterModel = models[j]
+	models[k] = spare
+	models[j] = gone
+	spare.slot = k
+	gone.slot = j
+	for c in cards + waiting:
+		c.slot = _swapped_slot(c.slot, k, j)
+	for b in barks + bark_wait:
+		b.slot = _swapped_slot(b.slot, k, j)
+	for d in [_bark_end, _lost_trail_left]:
+		var had_k = d.get(k)
+		var had_j = d.get(j)
+		d.erase(k)
+		d.erase(j)
+		if had_k != null:
+			d[j] = had_k
+		if had_j != null:
+			d[k] = had_j
+
+
+static func _swapped_slot(v: int, a: int, b: int) -> int:
+	return b if v == a else (a if v == b else v)
 
 
 ## The sim's effect events the HUD does not draw (the last branch of consume's match, which does nothing for them): most of what a tick emits. They are counted and dropped before norm() turns the event
@@ -1064,6 +1108,14 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 		"horde_leave":
 			if actor >= 0:
 				(horde["present"] as Dictionary)[actor] = false
+		"horde_carry":
+			var from: int = str(d.get("text", "")).to_int()
+			if not _carried:
+				_carry(from, actor)   # a host that hands the events one at a time
+			if from >= 2 and from < SimHorde.placeEnd() and SimHorde.isFlight(actor):
+				var held: Dictionary = horde["pack"]
+				held.erase(from)   # the place is empty until its next body arrives
+				held[actor] = 2    # the felled body is still flying; its landing takes it away
 		"horde_arrive":
 			if actor >= 2:
 				(horde["pack"] as Dictionary)[actor] = 1   # a pack body comes into the fight
@@ -1088,7 +1140,7 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 				match_over = true   # no one is knocked out: the result card is the next screen
 
 
-## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), or a pack place between its bodies. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
+## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
 func horde_away(slot: int) -> bool:
 	if horde.is_empty():
 		return false

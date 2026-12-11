@@ -24,9 +24,17 @@
 
 "Eight" and "8" follow the data. A player who left before the end counts as not there; one who was down and got up counts as up. Play again and Main menu are the card's usual two.
 
+## Flight slots: a felled body flies on (Simulation's fall-flight, 2026-12-11)
+
+Behind `data/fight/horde.json` `flight.enabled` (off). With it on, Pile-On has nine fighter slots, and a felled body leaves its place for slot 5 to 8 on cue `horde_carry` (`docs/sim/fall-flight-api.md`). Off, no cue is sent and nothing here changes.
+
+- **What the HUD holds goes with the body:** its model (everything remembered about it), its cards, a line it is speaking and its timers move to the flight slot, before the rest of that tick's events are read.
+- **A flight slot gets no plate and no edge marker.** Today a launched body outside the frame has a numbered marker; once it moves to a flight slot the marker goes, since its place's number belongs to the next body and there is no sixth to ninth enemy to number.
+- **The globe map, the target words, the captions, the wave banner and the result card** read the two players only, so nine slots change nothing there. The planet strip (off while the minimal HUD is on) leaves a free flight slot out.
+
 ## How it reads the sim (read only)
 
-`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
+`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
 
 ## The one thing outside `ui/`
 
