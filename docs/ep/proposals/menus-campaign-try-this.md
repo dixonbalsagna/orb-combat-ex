@@ -37,6 +37,8 @@ Don't record unless they offer, and nothing about them goes into the project's f
 4. **Bring in a friend.** Press 2 on the keyboard, or any button on a second controller. A small card opens in the corner for player two (J and L to choose, I to fly in). Your own screen never stops.
 5. **Open the card workshop.** Go back to the first screen, then Toy settings, then Card workshop. Twelve cards are dealt from the planet's own places, each saying what it was built from. Press A to deal another twelve.
 
+6. **Try a short story and a long one.** First screen, Toy settings, Story length: set it to 1 episode, go back and press Continue, and play it out. Then set it to 4. After each fight the gold line says which three looks you could pick from, and they get showier deeper into a story. Campaign, New story also has a Length row, and its card says what the finale promises.
+
 The other two maps from the sketches are still in the toy, to compare: in the TOY bar, Map A is the band and Map C is cards over a flat map. Toy settings also changes the planet.
 
 ## What I'd like to know afterwards

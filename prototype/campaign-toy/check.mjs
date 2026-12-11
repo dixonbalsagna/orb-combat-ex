@@ -42,7 +42,7 @@ function drawOk(T, where) {
 }
 const press = (T, ...names) => names.forEach(n => T.act(n, 1));
 const run = (T, ms) => { for (let t = 0; t < ms; t += 16) T.tick(16); };
-const snap = T => JSON.stringify([T.S.screen, T.S.focus, T.S.opts, T.S.cur, T.S.saves.map(s => [s.planet, s.eps.map(e => [e.n, e.col, e.lives, e.done, e.won, e.used, e.climax]), s.wear, s.arcDone]), T.S.p2.in, T.S.note, T.S.newPlanet, T.S.quick, T.S.deal]);
+const snap = T => JSON.stringify([T.S.screen, T.S.focus, T.S.opts, T.S.cur, T.S.saves.map(s => [s.planet, s.eps.map(e => [e.n, e.col, e.lives, e.done, e.won, e.used, e.climax]), s.wear, s.arcDone]), T.S.p2.in, T.S.note, T.S.newPlanet, T.S.quick, T.S.deal, T.S.newLen, T.S.saves.map(x => [x.episodes, x.loot])]);
 const toRow = (T, id) => { const i = T.rows().findIndex(r => r.id === id); ok(i >= 0, 'no row ' + id + ' on ' + T.S.screen); let n = 0; while (T.focusOf() !== i && n++ < 20) T.act('down', 1); };
 
 // 1. every planet builds, and its sample story stands where the toy says it does
@@ -107,6 +107,28 @@ function playArc(key, choose, lossy) {
   return snap(T);
 }
 for (const key of DATA.order) for (const choose of ['fly', 'map']) { const a = playArc(key, choose, true), b = playArc(key, choose, true); ok(a === b, key + ' ' + choose + ': the same presses gave a different story'); }
+// 4b. stories of one to four episodes: the rows, the cards, a whole story each way, and what it pays
+const PAYS = { 1: [0, 5, 1, 0], 2: [0, 9, 3, 0], 3: [0, 13, 6, 0], 4: [0, 16, 8, 1] }; // Game Design's slots, every fight won: plain, fine, rare, showpiece
+for (const len of [1, 2, 3, 4]) for (const choose of ['fly', 'map']) {
+  const T = make(); T.S.opts.choose = choose; press(T, 'a'); toRow(T, 'campaign'); press(T, 'a'); toRow(T, 'new'); press(T, 'a'); toRow(T, 'nl'); while (T.S.newLen !== len) press(T, 'right'); drawOk(T, 'new story of ' + len); toRow(T, 'start'); press(T, 'a');
+  const where = 'a story of ' + len + ' (' + choose + ')';
+  ok(T.save().episodes === len && T.rows().filter(r => r.ep !== undefined).length === len, where + ': wrong number of episode rows');
+  for (const m of 'ABC') { T.S.opts.map = m; run(T, 300); drawOk(T, where + ' map ' + m); }
+  let guard = 0;
+  while (!T.save().arcDone && guard++ < 300) {
+    const sv = T.save();
+    if (T.S.screen === 'planet') { T.S.focus.planet = sv.eps.length - 1; press(T, 'a'); }
+    else if (T.S.screen === 'pick') { press(T, 'a'); run(T, 4000); }
+    else if (T.S.screen === 'fly') { const s = T.curCol(sv).sites[0]; T.hold(1, Math.sign(s.arc)); run(T, 12000); T.hold(1, 0); }
+    else if (T.S.screen === 'fight') { press(T, 'a'); drawOk(T, where + ' after a fight'); }
+    else if (T.S.screen === 'over') { drawOk(T, where + ' episode over'); if (!sv.arcDone) press(T, 'a'); }
+    else { ok(false, where + ': stuck on ' + T.S.screen); break; }
+  }
+  ok(T.save().arcDone && T.save().eps.length === len, where + ': the story did not end after ' + len);
+  ok(JSON.stringify(T.save().loot) === JSON.stringify(PAYS[len]), where + ': paid ' + JSON.stringify(T.save().loot) + ', not ' + JSON.stringify(PAYS[len]));
+  drawOk(T, where + ' story over');
+}
+for (const len of [1, 2, 3, 4]) { const T = make(); press(T, 'a'); toRow(T, 'toy'); press(T, 'a'); toRow(T, 'tlen'); while (T.save().episodes !== len) press(T, 'right'); press(T, 'b'); toRow(T, 'continue'); press(T, 'a'); run(T, 400); ok(T.S.screen === 'planet', 'length ' + len + ': Continue did not reach the campaign screen'); for (const m of 'ABC') { T.S.opts.map = m; drawOk(T, 'sample story of ' + len + ' map ' + m); } }
 { // an episode lost outright says so, and the next one still opens
   const T = make(); T.S.opts.choose = 'map'; press(T, 'a', 'a', 'a');
   for (let i = 0; i < 3 && T.S.screen !== 'over'; i++) { press(T, 'a'); run(T, 4000); press(T, 'right', 'a'); }
@@ -148,6 +170,8 @@ if (shotDir) {
   shot('14-setup', go(reach.setup));
   shot('15-planet-B-planet12', go(T => { reach.toy(T); toRow(T, 'tplanet'); press(T, 'right', 'b'); toRow(T, 'continue'); press(T, 'a'); }));
   shot('16-planet-B-big', go(T => { reach.toy(T); toRow(T, 'tplanet'); press(T, 'left', 'b'); toRow(T, 'continue'); press(T, 'a'); }));
+  for (const len of [1, 2, 4]) shot('len-' + len, go(T => { reach.toy(T); toRow(T, 'tlen'); while (T.save().episodes !== len) press(T, 'right'); press(T, 'b'); toRow(T, 'continue'); press(T, 'a'); }));
+  shot('len-new', go(T => { reach.newstory(T); toRow(T, 'nl'); press(T, 'right', 'right', 'right'); }));
   for (const key of DATA.order) { // every planet: its globe screen, and a dealt card workshop
     const on = T => { reach.toy(T); toRow(T, 'tplanet'); while (T.save().planet !== key) press(T, 'right'); };
     shot('p-' + key + '-globe', go(T => { on(T); press(T, 'b'); toRow(T, 'continue'); press(T, 'a'); }));

@@ -109,7 +109,24 @@ const onRing = (p, ring) => p.places.map(pl => Object.assign({ pl }, locate(ring
 const ROLE = ['Cold open', 'Rise', 'Twist', 'Escalation', 'Climax'];
 const ROLE_LOW = ['the cold open', 'the rise', 'the twist', 'the escalation', 'the climax'];
 const KINDS = [['Horde', 'Defence', 'Pursuit'], ['Duel', 'Horde'], ['Two on one', 'Three-way', 'Duel'], ['Defence', 'Gauntlet', 'Pursuit']];
-const FAMILY = ['A rivalry game', 'A rescue', 'The finale'];
+// A story runs one to four episodes (Orb, 10 December). Each episode has one job, after Narrative's rule that a villain
+// is built in three steps: a sign, a meeting, home (docs/narrative/arc-lengths.md). All of it is provisional.
+const JOBS = { 1: ['A one-off'], 2: ['The sign and the meeting', 'Home ground'], 3: ['The sign', 'The meeting', 'Home ground'], 4: ['The sign', 'The villain gets ahead', 'A side changes', 'Home ground'] };
+// Rewards are looks, and never a roll (Game Design, docs/design/rulings-2026-12-10.md, provisional). After each won fight you
+// pick one of three, and how showy each of the three is depends only on which episode of the story you are in. The player
+// can see it coming. A story's finale adds a promise that is shown before the story starts.
+const TIER = ['Plain', 'Fine', 'Rare', 'Showpiece'];
+const SLOTS = {
+  fight: [[0, 0, 1], [0, 1, 1], [1, 1, 1], [1, 1, 1]],   // by episode of the story: the three on offer after a fight
+  last: [[0, 0, 1], [1, 1, 2], [1, 2, 2], [1, 2, 2]],    // after the episode's last fight
+  end: [[0, 1, 2], [1, 1, 2], [1, 2, 2], [2, 2, 2]],     // the pick at the episode's end
+  third4: [1, 2, 2],                                     // the fourth episode's third fight
+};
+const slotsFor = (depth, fight) => (fight === 4 ? SLOTS.last[depth] : depth === 3 && fight === 2 ? SLOTS.third4 : SLOTS.fight[depth]);
+const PROMISE_TIER = [-1, -1, 2, 3], PROMISE = ['nothing extra', 'nothing extra', 'one Rare look', 'a Showpiece look'];
+const LADDER = ['Open from the start.', 'Opens after you finish two one-offs.', 'Opens after you finish a two-episode story.', 'Opens after you finish a three-episode story.'];
+const lootWords = sv => { const w = TIER.map((t, i) => (sv.loot[i] ? sv.loot[i] + ' ' + t.toLowerCase() : '')).filter(Boolean); return w.length ? w.join(', ') : 'none yet'; };
+const lenWord = n => (n === 1 ? '1 episode' : n + ' episodes');
 const FIGHTERS = ['Grist', 'Loupe', 'Empress Orza', 'Bolus'];
 
 function offersOn(p, sv, e, ring, col, key) {
@@ -156,7 +173,7 @@ function pickClimax(p, sv, start, key) {
 function beginEpisode(sv) {
   const p = planet(sv.planet), n = sv.eps.length + 1, prev = sv.eps[sv.eps.length - 1], key = sv.seed + '/' + n;
   const start = prev ? prev.pos : p.rings[0].T;
-  const e = { n, family: FAMILY[Math.min(n, sv.episodes) - 1], start, pos: start, ring: null, columns: [], col: 0, used: [], trail: [start], lives: 3, done: false, won: false, climax: -1, rival: n >= sv.episodes ? sv.villain : pick(['Empress Orza', 'Bolus'], key, 'rival') };
+  const e = { n, family: JOBS[sv.episodes][Math.min(n, sv.episodes) - 1], start, pos: start, ring: null, columns: [], col: 0, used: [], trail: [start], lives: 3, done: false, won: false, climax: -1, rival: n >= sv.episodes || (sv.episodes === 4 && n === 2) ? sv.villain : pick(['Empress Orza', 'Bolus'], key, 'rival') };
   sv.eps.push(e);
   e.climax = n >= sv.episodes ? sv.villainHome : pickClimax(p, sv, start, key);
   if (!prev) e.ring = p.rings[0]; // episode 1 opens on the ring a match opens on
@@ -167,10 +184,10 @@ function beginEpisode(sv) {
   beginColumn(sv);
   return e;
 }
-function newArc(planetKey, seed, fighter) {
+function newArc(planetKey, seed, fighter, episodes) {
   const p = planet(planetKey), start = p.rings[0].T;
   const far = p.cities.filter(c => angle(c.v, start) > 50);
-  const sv = { fighter, planet: planetKey, seed, villain: 'Loupe', episodes: 3, eps: [], wear: {}, villainHome: (shuffle(far.length ? far : p.cities, seed, 'villain')[0]).id, arcDone: false };
+  const sv = { fighter, planet: planetKey, seed, villain: 'Loupe', episodes: episodes || 3, eps: [], wear: {}, loot: [0, 0, 0, 0], villainHome: (shuffle(far.length ? far : p.cities, seed, 'villain')[0]).id, arcDone: false };
   beginEpisode(sv);
   return sv;
 }
@@ -178,7 +195,8 @@ const curEp = sv => sv.eps[sv.eps.length - 1];
 const curCol = sv => { const e = curEp(sv); return e.columns[Math.min(e.col, 4)]; };
 function resolve(sv, siteIndex, won) { // a fight at one of this column's places is over
   const p = planet(sv.planet), e = curEp(sv), col = e.columns[e.col], site = col.sites[siteIndex], key = sv.seed + '/' + e.n + '/' + e.col;
-  const out = { won, site, place: site.place >= 0 ? p.byId[site.place] : null, state: null, col: e.col };
+  const out = { won, site, place: site.place >= 0 ? p.byId[site.place] : null, state: null, col: e.col, pick: null };
+  if (won) { out.pick = slotsFor(Math.min(3, e.n - 1), e.col); sv.loot[Math.max(...out.pick)]++; } // the toy takes the showiest of the three
   if (!won) { e.lives--; if (e.lives <= 0) { e.done = true; e.won = false; } return out; }
   col.taken = siteIndex;
   if (site.place >= 0) {
@@ -191,7 +209,10 @@ function resolve(sv, siteIndex, won) { // a fight at one of this column's places
   e.pos = site.v; e.trail.push(site.v);
   e.ring = { T: site.v, v: norm(cross(cross(from, site.v), site.v)) }; // keep flying the way you came
   e.col++;
-  if (e.col > 4) { e.done = true; e.won = true; if (e.n >= sv.episodes) sv.arcDone = true; } else beginColumn(sv);
+  if (e.col > 4) {
+    e.done = true; e.won = true; sv.loot[Math.max(...SLOTS.end[Math.min(3, e.n - 1)])]++; // the episode's end pick
+    if (e.n >= sv.episodes) { sv.arcDone = true; if (PROMISE_TIER[sv.episodes - 1] >= 0) sv.loot[PROMISE_TIER[sv.episodes - 1]]++; } // the finale's promise
+  } else beginColumn(sv);
   return out;
 }
 const stateOf = (sv, id) => ((sv.wear[id] || 0) >= 3 ? 'fallen' : (sv.wear[id] || 0) >= 1 ? 'damaged' : 'standing');
@@ -199,10 +220,9 @@ function autoFight(sv) { // the sample save plays itself: a named place when one
   const e = curEp(sv), col = e.columns[e.col], named = col.sites.map((s, i) => [s, i]).filter(x => x[0].place >= 0);
   resolve(sv, named.length ? pick(named, sv.seed, 'auto', e.n, e.col)[1] : 0, true);
 }
-function sampleSave(planetKey) { // "you have played before": episode 1 aired, episode 2 at its third fight
-  const sv = newArc(planetKey, 'sample-arc-1', 'Your fighter');
-  for (let i = 0; i < 5; i++) autoFight(sv);
-  beginEpisode(sv);
+function sampleSave(planetKey, len) { // "you have played before": episode 1 aired, episode 2 at its third fight (a one-off: at its third fight)
+  const sv = newArc(planetKey, 'sample-arc-1', 'Your fighter', len || 3);
+  if (sv.episodes > 1) { for (let i = 0; i < 5; i++) autoFight(sv); beginEpisode(sv); }
   autoFight(sv); autoFight(sv);
   return sv;
 }
@@ -212,8 +232,8 @@ const wornCount = sv => { const ids = Object.keys(sv.wear).filter(id => sv.wear[
 // ---------- the toy's state ----------
 const S = {
   screen: 'card', stack: [], focus: {}, device: 'kbd', now: 0, enter: 0, barFrom: null,
-  opts: { map: 'B', choose: 'fly', card: 'auto', planet: DATA.order[0], motion: true },
-  saves: [], cur: 0, newPlanet: 1,
+  opts: { map: 'B', choose: 'fly', card: 'auto', planet: DATA.order[0], motion: true, len: 3 },
+  saves: [], cur: 0, newPlanet: 1, newLen: 1,
   fly: { x: 0, vx: 0, arrive: -1, arriveAt: 0 }, hold: { p1: 0, p2: 0 },
   p2: { in: false, card: false, fighter: 1, x: -4, vx: 0 },
   travel: null, fight: null, note: null, noteAt: 0, btn: 0,
@@ -244,10 +264,11 @@ function rows() {
     case 'story': return S.saves.map((s, i) => ({ id: 'save' + i, label: s.fighter, value: planet(s.planet).title + ', episode ' + curEp(s).n, save: i })).concat([{ id: 'new', label: 'New story' }]);
     case 'newstory': return [
       { id: 'np', label: 'Planet', cycle: true, value: planet(DATA.order[S.newPlanet]).title },
+      { id: 'nl', label: 'Length', cycle: true, value: lenWord(S.newLen) },
       { id: 'nf', label: 'Fighter', value: 'A new fighter', dim: true, why: 'Made in the character creator, which is a separate toy.' },
       { id: 'start', label: 'Start the story' }];
     case 'planet': {
-      const r = [0, 1, 2].map(i => { const st = epState(sv, i); return { id: 'ep' + i, ep: i, label: 'Episode ' + (i + 1), state: st, dim: st === 'next', value: st === 'now' ? ((sv.eps[i].col === 0 && sv.eps[i].lives === 3 ? 'Start' : 'Continue') + '  ›') : st === 'aired' ? 'Aired' : st === 'lost' ? 'To be continued' : 'Next time' }; });
+      const r = Array.from({ length: sv.episodes }, (_, i) => { const st = epState(sv, i); return { id: 'ep' + i, ep: i, label: 'Episode ' + (i + 1), state: st, dim: st === 'next', value: st === 'now' ? ((sv.eps[i].col === 0 && sv.eps[i].lives === 3 ? 'Start' : 'Continue') + '  ›') : st === 'aired' ? 'Aired' : st === 'lost' ? 'To be continued' : i === sv.eps.length ? 'Next time' : 'Later' }; });
       r.push({ id: 'partner', label: 'Partner', small: true, value: S.p2.in ? FIGHTERS[S.p2.fighter] + ' is in' : 'Nobody yet' });
       r.push({ id: 'other', label: 'Choose a different story', small: true });
       return r;
@@ -260,6 +281,7 @@ function rows() {
       { id: 'tchoose', label: 'Next fight', cycle: true, value: S.opts.choose === 'fly' ? 'You fly to it' : 'You pick it on the map' },
       { id: 'tcard', label: 'Card picture', cycle: true, value: CARD_WORD[S.opts.card] },
       { id: 'tplanet', label: 'Planet', cycle: true, value: P().title },
+      { id: 'tlen', label: 'Story length', cycle: true, value: lenWord(save().episodes) },
       { id: 'tmotion', label: 'Reduce motion', cycle: true, value: S.opts.motion ? 'Off' : 'On' },
       { id: 'gallery', label: 'Card workshop' },
       { id: 'reset', label: 'Start the toy over' }];
@@ -290,7 +312,7 @@ function afterFight(won) {
   const sv = save(), f = S.fight;
   if (f.quick) { S.quick.winner = won ? FIGHTERS[S.quick.fighter] : (S.quick.against === 3 ? 'Player two' : 'The computer'); S.screen = 'matchover'; S.enter = S.now; S.focus.matchover = 0; return; }
   const e = curEp(sv), out = resolve(sv, f.site, won);
-  if (won) say('Won at ' + lower(out.site.name) + '.' + (out.state && out.state !== 'standing' ? ' ' + out.place.name + ' is ' + out.state + '.' : ''));
+  if (won) say('Won at ' + lower(out.site.name) + '.' + (out.state && out.state !== 'standing' ? ' ' + out.place.name + ' is ' + out.state + '.' : '') + ' Your pick of three looks: ' + out.pick.map(t => TIER[t]).join(', ') + '.');
   else say(e.lives > 0 ? 'Lost that one. Lives left: ' + e.lives + '.' : 'Lost, and no lives left.');
   startColumn();
   if (e.done) { S.screen = 'over'; S.enter = S.now; S.focus.over = 0; return; }
@@ -303,7 +325,9 @@ function cycle(row, dir) {
   else if (row.id === 'tchoose') S.opts.choose = S.opts.choose === 'fly' ? 'map' : 'fly';
   else if (row.id === 'tcard') S.opts.card = CARDS[(CARDS.indexOf(S.opts.card) + dir + CARDS.length) % CARDS.length];
   else if (row.id === 'tmotion') S.opts.motion = !S.opts.motion;
-  else if (row.id === 'tplanet') { S.opts.planet = DATA.order[(DATA.order.indexOf(save().planet) + dir + n) % n]; S.saves[S.cur] = sampleSave(S.opts.planet); S.globe.c = null; }
+  else if (row.id === 'tplanet') { S.opts.planet = DATA.order[(DATA.order.indexOf(save().planet) + dir + n) % n]; S.saves[S.cur] = sampleSave(S.opts.planet, S.opts.len); S.globe.c = null; }
+  else if (row.id === 'tlen') { S.opts.len = (save().episodes - 1 + dir + 4) % 4 + 1; S.saves[S.cur] = sampleSave(save().planet, S.opts.len); S.globe.c = null; S.focus.planet = save().eps.length - 1; }
+  else if (row.id === 'nl') S.newLen = (S.newLen - 1 + dir + 4) % 4 + 1;
   else if (row.id === 'np') S.newPlanet = (S.newPlanet + dir + n) % n;
   else if (row.id === 'qf') S.quick.fighter = (S.quick.fighter + dir + 4) % 4;
   else if (row.id === 'qa') S.quick.against = (S.quick.against + dir + 4) % 4;
@@ -320,16 +344,16 @@ function choose(row) {
     case 'gallery': go('gallery'); break;
     case 'deal': S.deal++; break;
     case 'new': go('newstory'); break;
-    case 'start': S.saves.push(newArc(DATA.order[S.newPlanet], 'arc-' + (S.saves.length + 1), 'A new fighter')); S.cur = S.saves.length - 1; S.globe.c = null; S.focus.planet = 0; root('planet'); break;
+    case 'start': S.saves.push(newArc(DATA.order[S.newPlanet], 'arc-' + (S.saves.length + 1), 'A new fighter', S.newLen)); S.cur = S.saves.length - 1; S.globe.c = null; S.focus.planet = 0; root('planet'); break;
     case 'partner': if (S.p2.in) { S.p2.in = false; say('Player two has left.'); } else S.p2.card = true; break;
     case 'other': S.screen = 'story'; S.stack = ['home']; S.enter = S.now; break;
     case 'nextep': beginEpisode(sv); S.focus.planet = sv.eps.length - 1; root('planet'); break;
     case 'toplanet': S.focus.planet = sv.eps.length - 1; root('planet'); break;
-    case 'newarc': { const n = DATA.order.length, next = DATA.order[(DATA.order.indexOf(sv.planet) + 1) % n]; S.saves[S.cur] = newArc(next, 'arc-next-' + sv.seed, sv.fighter); S.globe.c = null; S.focus.planet = 0; root('planet'); break; }
+    case 'newarc': { const n = DATA.order.length, next = DATA.order[(DATA.order.indexOf(sv.planet) + 1) % n]; S.saves[S.cur] = newArc(next, 'arc-next-' + sv.seed, sv.fighter, sv.episodes); S.globe.c = null; S.focus.planet = 0; root('planet'); break; }
     case 'home': S.stack = []; S.screen = 'home'; S.enter = S.now; break;
     case 'resume': back(); break;
     case 'leave': S.focus.planet = sv.eps.length - 1; root('planet'); say('You left the episode. You come back at the start of the fight you left, and nothing airs as lost. (Provisional.)'); break;
-    case 'reset': S.saves = [sampleSave(S.opts.planet)]; S.cur = 0; S.p2.in = false; S.globe.c = null; S.stack = []; S.screen = 'home'; S.enter = S.now; S.focus = {}; break;
+    case 'reset': S.opts.len = 3; S.saves = [sampleSave(S.opts.planet, 3)]; S.cur = 0; S.p2.in = false; S.globe.c = null; S.stack = []; S.screen = 'home'; S.enter = S.now; S.focus = {}; break;
     case 'qstart': S.fight = { site: -1, quick: true, from: 'setup' }; S.screen = 'fight'; S.enter = S.now; S.btn = 0; break;
     case 'again': S.fight = { site: -1, quick: true, from: 'setup' }; S.screen = 'fight'; S.enter = S.now; S.btn = 0; break;
     default:
@@ -445,7 +469,9 @@ class Labels { // keeps labels off each other; one that finds no room is left ou
       if (this.free(bx - 2, by - 1, w + 4, size + 5)) { this.block(bx - 2, by - 1, w + 4, size + 5); tx(s, t[0], t[1], Object.assign({ halo: true }, o, { align: t[2] })); return true; }
     }
     if (!o.must) return false;
-    this.block(x + gap - 2, y + size * 0.35 - size - 1, w + 4, size + 5); tx(s, x + gap, y + size * 0.35, Object.assign({ halo: true }, o)); return true;
+    if (!o.far) return this.put(x, y, s, Object.assign({}, o, { far: 1, gap: gap + size + 8 })) ; // no room close by: look one line further out
+    const fx = wi ? clamp(x + gap, wi[0], Math.max(wi[0], wi[2] - w)) : x + gap; // still no room: it goes down anyway, kept inside its frame
+    this.block(fx - 2, y + size * 0.35 - size - 1, w + 4, size + 5); tx(s, fx, y + size * 0.35, Object.assign({ halo: true }, o)); return true;
   }
 }
 
@@ -579,7 +605,7 @@ function character(x, y, w, h, r) { // who is waiting: a posed figure on a plain
 function routePic(x, y, w, h, r) { // the way an episode went, drawn small
   X.fillStyle = C.sea; X.fillRect(x, y, w, h);
   const e = r.e, sv = r.sv, p = planet(sv.planet);
-  if (!e) { tx('Not flown yet', x + w / 2, y + h / 2 + 5, { size: 14, fill: C.quiet, align: 'center' }); return; }
+  if (!e) { tx(r.later ? 'Still to come' : 'Not flown yet', x + w / 2, y + h / 2 + 5, { size: 14, fill: C.quiet, align: 'center' }); return; }
   const pts = e.trail.concat(e.done ? [] : [ringPoint(e.ring, S.fly.x)]), c = norm(pts.reduce(add, [0, 0, 0])), east = norm(cross([0, 0, 1], c)), north = cross(c, east);
   const fl = pts.map(q => [dot(q, east), -dot(q, north)]), xs = fl.map(q => q[0]), ys = fl.map(q => q[1]), sx = Math.max(0.05, Math.max(...xs) - Math.min(...xs)), sy = Math.max(0.05, Math.max(...ys) - Math.min(...ys)), k = Math.min((w - 56) / sx, (h - 44) / sy);
   const at = q => [x + w / 2 + (q[0] - (Math.max(...xs) + Math.min(...xs)) / 2) * k, y + h / 2 + (q[1] - (Math.max(...ys) + Math.min(...ys)) / 2) * k], sc = fl.map(at);
@@ -593,7 +619,8 @@ const weatherOf = (ground, seed) => (rnd(seed, 'wx') < 0.3 ? (COLD.indexOf(groun
 function recipeFor(v, i) { // what the card for episode i is about, and so what its picture shows
   const sv = v.sv, p = v.p, e = sv.eps[i], st = epState(sv, i), mode = S.opts.card;
   const flown = e ? e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken]) : [], worn = e ? e.used.slice().sort((a, b) => (sv.wear[b] || 0) - (sv.wear[a] || 0)).filter(id => (sv.wear[id] || 0) > 0) : [];
-  let kind = mode === 'auto' ? (st === 'next' ? 'character' : st === 'now' ? 'scenery' : worn.length ? 'changed' : 'route') : mode;
+  const later = st === 'next' && i < sv.episodes - 1; // not the finale, and not aired: nothing is known of it yet
+  let kind = later ? 'route' : mode === 'auto' ? (st === 'next' ? 'character' : st === 'now' ? 'scenery' : worn.length ? 'changed' : 'route') : mode;
   let site = null, where = null; // the place the picture is of
   if (st === 'next') where = p.byId[sv.villainHome];
   else if (st === 'now') { if (v.pickAt >= 0 && i === sv.eps.length - 1) site = curCol(sv).sites[v.pickAt]; else if (S.fight && !S.fight.quick && S.screen === 'fight') site = curCol(sv).sites[S.fight.site]; else site = flown[flown.length - 1] || null; }
@@ -602,7 +629,7 @@ function recipeFor(v, i) { // what the card for episode i is about, and so what 
   if (!where && site && site.place >= 0) where = p.byId[site.place];
   const at = where ? where.v : site ? site.v : e ? e.pos : p.rings[0].T, ll = lonlat(at);
   const seed = sv.seed + '|' + i + '|' + (where ? where.id : Math.round(ll[0]) + ',' + Math.round(ll[1]));
-  return { kind, sv, e, seed, ground: where ? where.ground : p.ground(at), settle: where ? where.kind : 'none', state: where ? stateOf(sv, where.id) : 'standing', landmark: !!(where && where.landmark), time: pick(TIMES, seed, 'time'),
+  return { kind, sv, e, seed, later, ground: where ? where.ground : p.ground(at), settle: where ? where.kind : 'none', state: where ? stateOf(sv, where.id) : 'standing', landmark: !!(where && where.landmark), time: pick(TIMES, seed, 'time'),
     name: where ? where.name + (where.landmark ? ' · ' + where.landmark : '') : site ? site.name : 'Where you touched down', mark: where ? [where.kind, stateOf(sv, where.id)] : null,
     weather: weatherOf(where ? where.ground : p.ground(at), seed), lost: st === 'lost',
     who: e ? e.rival : sv.villain, pose: st === 'next' ? 'crossed' : pick(['fist', 'point', 'ready'], seed, 'pose'), partner: S.p2.in && st === 'now', lives: st === 'now' ? e.lives : -1, fight: site && st === 'now' && (v.pickAt >= 0 || S.screen === 'fight') ? site.fight : '' };
@@ -617,15 +644,15 @@ function picture(x, y, w, h, r) {
   if (r.lives >= 0) { const n = 3, bx = x + w - 16 - n * 14 - (r.partner ? 26 : 0); fillR(bx - 8, y + 10, n * 14 + 12 + (r.partner ? 26 : 0), 22, 11, 'rgba(7,10,17,0.78)'); for (let i = 0; i < n; i++) circle(bx + 4 + i * 14, y + 21, 4.2, i < r.lives ? C.ink : null, C.ink, 1.3); if (r.partner) p2Mark(bx + n * 14 + 15, y + 21, 0.85); }
 }
 function epCard(x, y, w, h, i, v) { // one episode's card: its picture, its number, how it stands, and its five fights
-  const sv = v.sv, e = sv.eps[i], st = epState(sv, i), lit = i === v.lit, ph = h - 84;
+  const sv = v.sv, e = sv.eps[i], st = epState(sv, i), lit = i === v.lit, tight = h < 160, ph = h - (tight ? 68 : 84), d = tight ? [20, 41, 55, 60, 17] : [24, 49, 67, 72, 19];
   fillR(x, y, w, h, 14, C.panel);
   X.save(); rr(x + 1, y + 1, w - 2, ph + 12, 13); X.clip(); X.beginPath(); X.rect(x, y, w, ph); X.clip(); picture(x, y, w, ph, recipeFor(v, i)); X.restore();
   strokeR(x, y, w, h, 14, lit ? C.ink : C.edge, lit ? 2.5 : 1);
-  const word = st === 'aired' ? 'AIRED · WON' : st === 'lost' ? 'TO BE CONTINUED' : st === 'now' ? 'NOW' : 'NEXT TIME';
-  tx('EPISODE ' + (i + 1) + ' · ' + word, x + 16, y + ph + 24, { size: 14, weight: 600, fill: st === 'now' ? C.ink : C.dim });
-  tx(FAMILY[i], x + 16, y + ph + 49, { size: 19, weight: 600, fill: st === 'next' ? C.dim : C.ink });
-  for (let k = 0; k < 5; k++) { const px = x + 22 + k * 20, py = y + ph + 67, won = e && e.columns[k] && e.columns[k].taken >= 0; if (won) circle(px, py, 5.5, C.ink); else if (e && !e.done && e.col === k) circle(px, py, 5.5, null, C.ink, 2); else circle(px, py, 2.4, C.quiet); }
-  tx(!e ? 'with ' + sv.villain : e.done ? (changedIn(sv, e).length + ' changed') : 'fight ' + (e.col + 1) + ' of 5', x + w - 16, y + ph + 72, { size: 14, fill: C.dim, align: 'right' });
+  const word = st === 'aired' ? 'AIRED · WON' : st === 'lost' ? 'TO BE CONTINUED' : st === 'now' ? 'NOW' : i === sv.eps.length ? 'NEXT TIME' : 'LATER';
+  tx('EPISODE ' + (i + 1) + ' · ' + word, x + 16, y + ph + d[0], { size: 14, weight: 600, fill: st === 'now' ? C.ink : C.dim });
+  tx(fit(JOBS[sv.episodes][i], w - 32, d[4]), x + 16, y + ph + d[1], { size: d[4], weight: 600, fill: st === 'next' ? C.dim : C.ink });
+  for (let k = 0; k < 5; k++) { const px = x + 22 + k * 20, py = y + ph + d[2], won = e && e.columns[k] && e.columns[k].taken >= 0; if (won) circle(px, py, 5.5, C.ink); else if (e && !e.done && e.col === k) circle(px, py, 5.5, null, C.ink, 2); else circle(px, py, 2.4, C.quiet); }
+  tx(!e ? (i === sv.episodes - 1 ? 'with ' + sv.villain : 'still to come') : e.done ? (changedIn(sv, e).length + ' changed') : 'fight ' + (e.col + 1) + ' of 5', x + w - 16, y + ph + d[3], { size: 14, fill: C.dim, align: 'right' });
 }
 
 // --- the card workshop: twelve pictures dealt from the planet's own places, to show what a card can say ---
@@ -662,7 +689,7 @@ function gallery() {
 
 // What the lit row is about: which episode's story the map shows, and whether this is the fight being chosen.
 function viewOf() {
-  const sv = save(), lit = S.screen === 'planet' && focusOf() < 3 ? focusOf() : sv.eps.length - 1, e = sv.eps[lit] || null, live = e === curEp(sv) && !e.done;
+  const sv = save(), lit = S.screen === 'planet' && focusOf() < sv.episodes ? focusOf() : sv.eps.length - 1, e = sv.eps[lit] || null, live = e === curEp(sv) && !e.done;
   return { sv, p: P(), lit, e, cur: curEp(sv), live, pickAt: S.screen === 'pick' ? focusOf() : -1 };
 }
 const youAt = v => ringPoint(v.cur.ring, S.fly.x);
@@ -776,7 +803,7 @@ function mapB(v) {
   tx(('Episode ' + (v.lit + 1) + (v.live ? ' · fight ' + (e.col + 1) + ' of 5' : '')).toUpperCase(), 420, 96, { size: 14, weight: 600, fill: C.dim });
   const n = v.live ? curCol(sv).sites.length : 0;
   wrap(!v.e ? 'Not aired yet.' : v.live ? (e.col === 4 ? 'The last fight. The ring turns to reach it.' : cap(ROLE_LOW[e.col]) + '. ' + ['', 'One place', 'Two places', 'Three places'][n] + ' to choose from.') : (v.e.won ? 'Aired. You won it.' : 'Aired. To be continued.'), 420, 122, 170, 17, 22);
-  for (let i = 0; i < 3; i++) epCard(984, 72 + i * 194, 278, 186, i, v);
+  { const n = sv.episodes, ch = Math.min(330, Math.floor((578 - (n - 1) * 8) / n)); for (let i = 0; i < n; i++) epCard(984, 72 + i * (ch + 8), 278, ch, i, v); }
   legend(420, 652, ['city', 'town', 'damaged', 'fallen', 'you', 'player two']);
   let lx = 420; const ly = 676;
   [[C.ink, 3.2, [], 'the lit episode'], [C.ink, 2, [2, 6], 'other episodes'], [C.ink, 1.8, [7, 6], 'where you can fly'], [C.ink, 1.5, [1, 5, 9, 5], 'the ring turns']].forEach(kx => { line([[lx, ly - 5], [lx + 28, ly - 5]], kx[0], kx[1], kx[2]); tx(kx[3], lx + 36, ly, { size: 14, fill: C.dim }); lx += 36 + tw(kx[3], 14) + 20; });
@@ -785,19 +812,19 @@ function mapB(v) {
 const cap = s => s[0].toUpperCase() + s.slice(1);
 function wrap(s, x, y, w, size, lh, o) { const words = s.split(' '); let ln = ''; for (const wd of words) { if (ln && tw(ln + ' ' + wd, size, o && o.weight) > w) { tx(ln, x, y, Object.assign({ size }, o)); y += lh; ln = wd; } else ln = ln ? ln + ' ' + wd : wd; } if (ln) tx(ln, x, y, Object.assign({ size }, o)); return y + lh; }
 function mapC(v) {
-  const sv = v.sv, p = v.p, cw = 270, ch = 316, y0 = 72;
-  for (let i = 0; i < 3; i++) {
+  const sv = v.sv, p = v.p, nc = sv.episodes, cw = nc === 4 ? 198 : 270, ch = 316, y0 = 72;
+  for (let i = 0; i < nc; i++) {
     const e = sv.eps[i], st = epState(sv, i), x = 410 + i * (cw + 15), lit = i === v.lit;
     fillR(x, y0, cw, ch, 16, C.panel); strokeR(x, y0, cw, ch, 16, lit ? C.ink : C.edge, lit ? 2.5 : 1);
     X.save(); rr(x + 10, y0 + 10, cw - 20, 112, 9); X.clip(); picture(x + 10, y0 + 10, cw - 20, 112, recipeFor(v, i)); X.restore();
     const head = e ? (e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken].name).pop() || 'Where you touched down') : p.byId[sv.villainHome].name;
     tx('EPISODE ' + (i + 1), x + 18, y0 + 150, { size: 14, weight: 600, fill: C.dim });
-    tx(FAMILY[i], x + 18, y0 + 182, { size: 24, weight: 600, fill: st === 'next' ? C.dim : C.ink });
-    const chip = st === 'aired' ? 'AIRED · WON' : st === 'lost' ? 'TO BE CONTINUED' : st === 'now' ? 'NOW · FIGHT ' + (e.col + 1) + ' OF 5' : 'NEXT TIME', chw = tw(chip, 14, 700) + 24;
+    tx(fit(JOBS[nc][i], cw - 30, nc === 4 ? 18 : 22), x + 18, y0 + 182, { size: nc === 4 ? 18 : 22, weight: 600, fill: st === 'next' ? C.dim : C.ink });
+    const chip = st === 'aired' ? 'AIRED · WON' : st === 'lost' ? 'TO BE CONTINUED' : st === 'now' ? 'NOW · FIGHT ' + (e.col + 1) + ' OF 5' : i === sv.eps.length ? 'NEXT TIME' : 'LATER', chw = tw(chip, 14, 700) + 24;
     if (st === 'now') fillR(x + 18, y0 + 196, chw, 26, 13, C.ink); else strokeR(x + 18, y0 + 196, chw, 26, 13, '#5a6176', 1.3);
     tx(chip, x + 18 + chw / 2, y0 + 214, { size: 14, weight: 700, align: 'center', fill: st === 'now' ? C.dark : C.dim });
     for (let k = 0; k < 5; k++) { const px = x + 30 + k * 30, py = y0 + 246, won = e && e.columns[k] && e.columns[k].taken >= 0; if (won) circle(px, py, 8, C.ink); else if (e && !e.done && e.col === k) circle(px, py, 8, null, C.ink, 2.5); else circle(px, py, 3, C.quiet); if (k < 4) line([[px + 11, py], [px + 19, py]], C.edge, 2); }
-    tx(fit(!e ? sv.villain + ', at ' + p.byId[sv.villainHome].name : e.done ? 'Ended at ' + lower(e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken].name).pop() || 'the start') : 'You are over ' + lower(head), cw - 36, 15), x + 18, y0 + 280, { size: 15 });
+    tx(fit(!e ? (i === nc - 1 ? sv.villain + ', at ' + p.byId[sv.villainHome].name : 'Still to come') : e.done ? 'Ended at ' + lower(e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken].name).pop() || 'the start') : 'You are over ' + lower(head), cw - 36, 15), x + 18, y0 + 280, { size: 15 });
     const ch2 = e ? changedIn(sv, e) : [];
     tx(!e ? 'Not yet aired' : ch2.length ? ch2.length + (ch2.length === 1 ? ' place' : ' places') + ' changed' : 'Every place still standing', x + 18, y0 + 302, { size: 14, fill: C.dim });
   }
@@ -813,7 +840,7 @@ function mapC(v) {
   for (const pl of p.places) { if (!inMap(pl.lat)) continue; const x = fx(pl.lon), y = fy(pl.lat); flatMark(x, y, pl.kind, stateOf(sv, pl.id), 0.8); L.block(x - 6, y - 6, 12, 12); }
   if (v.live) curCol(sv).sites.forEach((s, i) => { const ll = lonlat(s.v); if (inMap(ll[1])) { circle(fx(ll[0]), fy(ll[1]), i === v.pickAt ? 13 : 11, null, C.ink, i === v.pickAt ? 3 : 1.6); L.block(fx(ll[0]) - 12, fy(ll[1]) - 12, 24, 24); } });
   const a = lonlat(youAt(v)), b = lonlat(p2At(v)); L.block(fx(a[0]) - 9, fy(a[1]) - 9, 18, 18);
-  const pins = sv.eps.map((e, i) => [i + 1, e === v.cur && !e.done ? youAt(v) : e.pos]); if (sv.eps.length < 3) pins.push([3, p.byId[sv.villainHome].v]);
+  const pins = sv.eps.map((e, i) => [i + 1, e === v.cur && !e.done ? youAt(v) : e.pos]); if (sv.eps.length < sv.episodes) pins.push([sv.episodes, p.byId[sv.villainHome].v]);
   pins.forEach(pn => { const ll = lonlat(pn[1]), x = fx(ll[0]), y = fy(clamp(ll[1], -60, 60)), d = [[16, -16], [-16, -16], [16, 16], [-16, 16], [0, -28], [0, 28], [-30, 0], [30, 0]].find(q => L.free(x + q[0] - 12, y + q[1] - 12, 24, 24)) || [16, -16]; numMark(x + d[0], y + d[1], pn[0], true, 11); L.block(x + d[0] - 12, y + d[1] - 12, 24, 24); });
   if (v.live) curCol(sv).sites.forEach(s => { const ll = lonlat(s.v); if (inMap(ll[1])) L.put(fx(ll[0]), fy(ll[1]), s.fight + ': ' + s.name, { size: 14, weight: 600, gap: 15 }); });
   for (const pl of p.places) { const st = stateOf(sv, pl.id); if ((pl.canon || st !== 'standing') && inMap(pl.lat)) L.put(fx(pl.lon), fy(pl.lat), pl.name, { size: 14, weight: 600, gap: 8 }); }
@@ -890,8 +917,9 @@ function rail(o) {
     if (row.value) tx((row.cycle ? '‹  ' : '') + row.value + (row.cycle ? '  ›' : ''), 346, ys[i] + (row.small ? 27 : 33), { size: vs, fill: lit ? '#3b4152' : C.dim, align: 'right' });
     hit(20, ys[i], 340, bh, () => { if (focusOf() === i) act('a'); else setFocus(i); });
   });
-  if (o.info) { let iy = Math.max(yy + 26, 440); o.info.forEach((ln, i) => { if (i === 0) { tx(ln.toUpperCase(), 34, iy, { size: 14, weight: 600, fill: C.dim }); iy += 26; } else iy = wrap(ln, 34, iy, 312, 16, 23, { fill: i === 1 ? C.ink : C.dim }); }); }
-  if (S.note) wrap(S.note, 34, 580, 312, 15, 21, { fill: C.gold });
+  let noteY = 560;
+  if (o.info) { let iy = Math.max(yy + 26, 420); o.info.forEach((ln, i) => { if (i === 0) { tx(ln.toUpperCase(), 34, iy, { size: 14, weight: 600, fill: C.dim }); iy += 26; } else iy = wrap(ln, 34, iy, 312, 16, 23, { fill: i === 1 ? C.ink : C.dim }); }); noteY = Math.max(noteY, iy + 8); }
+  if (S.note) wrap(S.note, 34, noteY, 312, 14, 19, { fill: C.gold });
   hints(o.hints || [], 34, 676, RAIL - 16);
   X.restore();
 }
@@ -949,7 +977,7 @@ function draw(ctx) {
   X.fillStyle = C.bg; X.fillRect(0, 0, W, H);
   const sv = save(), e = curEp(sv), p = P();
   const mapHints = () => (S.opts.map === 'B' ? [['lbrb', 'Turn']] : []);
-  const info = () => { const [nd, nf] = wornCount(sv); return e.done ? ['Episode ' + e.n, e.won ? 'Over, and won' : 'To be continued', 'Places: ' + nd + ' damaged, ' + nf + ' fallen'] : ['Episode ' + e.n, 'Fight ' + (e.col + 1) + ' of 5: ' + ROLE_LOW[e.col], 'Lives left: ' + e.lives, 'Places: ' + nd + ' damaged, ' + nf + ' fallen']; };
+  const info = () => { const [nd, nf] = wornCount(sv), tail = ['Places: ' + nd + ' damaged, ' + nf + ' fallen', 'Looks earned: ' + lootWords(sv)]; return e.done ? ['Episode ' + e.n, e.won ? 'Over, and won' : 'To be continued'].concat(tail) : ['Episode ' + e.n, 'Fight ' + (e.col + 1) + ' of 5: ' + ROLE_LOW[e.col] + ' · lives ' + e.lives].concat(tail); };
   switch (S.screen) {
     case 'card': {
       const x = 250, y = 110, w = 780;
@@ -963,15 +991,15 @@ function draw(ctx) {
     }
     case 'home': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign Toy', title: 'Home', hints: [['updown', 'Choose'], ['a', 'Select']] }); card(430, 56, 802, row.label, row.detail || ['']); if (row.id === 'continue' || row.id === 'campaign') { const v = viewOf(); globe(830, 440, 190, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 3000, dot: 3.6, ring: v.cur.ring, pair: true, homes: true }); tx(p.title, 830, 668, { size: 16, fill: C.dim, align: 'center' }); } break; }
     case 'story': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign', title: 'Whose story?', sub: 'One story for each fighter. (Provisional.)', hints: [['updown', 'Choose'], ['a', 'Select'], ['b', 'Back']] }); if (row.save !== undefined) { const keep = S.cur; S.cur = row.save; const v = viewOf(); globe(830, 380, 230, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 4000, dot: 4, ring: v.cur.ring, pair: true, homes: true }); tx(planet(save().planet).title + ' · episode ' + curEp(save()).n + ' of 3', 830, 648, { size: 17, fill: C.dim, align: 'center' }); S.cur = keep; } else card(430, 56, 802, 'New story', ['A new fighter, on a planet nobody has seen.', 'In the game the planet is made for you. In the toy you pick one of five.']); break; }
-    case 'newstory': { rail({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); const np = planet(DATA.order[S.newPlanet]), fake = { sv: { wear: {}, villainHome: np.cities[0].id, eps: [] }, p: np, cur: { ring: np.rings[0] }, e: null, live: false }; const keepX = S.fly.x; S.fly.x = 0; globe(830, 380, 230, norm(add(np.rings[0].T, [0, 0, 0.2])), fake, { n: 4000, dot: 4, ring: np.rings[0] }); S.fly.x = keepX; tx(np.title + ' · ' + np.d.size + ' · ' + np.places.length + ' cities and towns', 830, 648, { size: 17, fill: C.dim, align: 'center' }); tx('The line is the ring the story opens on.', 830, 674, { size: 14, fill: C.quiet, align: 'center' }); break; }
-    case 'planet': { const row = rows()[focusOf()], now = row.state === 'now'; rail({ kicker: 'Campaign · ' + sv.fighter, title: p.title, sub: 'A side-story arc on a new planet', info: info(), hints: (now || row.id === 'partner' || row.id === 'other' ? [['a', now ? (S.opts.choose === 'fly' ? 'Fly' : 'Choose a fight') : 'Select']] : []).concat([['b', 'Back']], mapHints()) }); drawMap(); break; }
+    case 'newstory': { rail({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); const np = planet(DATA.order[S.newPlanet]), fake = { sv: { wear: {}, villainHome: np.cities[0].id, eps: [] }, p: np, cur: { ring: np.rings[0] }, e: null, live: false }; const keepX = S.fly.x; S.fly.x = 0; globe(830, 432, 196, norm(add(np.rings[0].T, [0, 0, 0.2])), fake, { n: 3400, dot: 3.7, ring: np.rings[0] }); S.fly.x = keepX; const L = S.newLen, d = L - 1; card(430, 40, 802, 'A story of ' + lenWord(L) + ' · about ' + (L * 45 >= 90 ? (L * 45 / 60) + ' hours' : '45 minutes'), ['Its finale promises ' + PROMISE[d] + '. The picks after its last episode\'s fights: ' + slotsFor(d, 0).map(t => TIER[t]).join(', ') + '.', LADDER[d] + ' Finished means played to the end, won or lost. In the toy every length is open. (Provisional.)']); tx(np.title + ' · ' + np.d.size + ' · ' + np.places.length + ' cities and towns', 830, 648, { size: 17, fill: C.dim, align: 'center' }); tx('The line is the ring the story opens on.', 830, 674, { size: 14, fill: C.quiet, align: 'center' }); break; }
+    case 'planet': { const row = rows()[focusOf()], now = row.state === 'now'; rail({ kicker: 'Campaign · ' + sv.fighter, title: p.title, sub: 'A side story of ' + lenWord(sv.episodes), info: info(), hints: (now || row.id === 'partner' || row.id === 'other' ? [['a', now ? (S.opts.choose === 'fly' ? 'Fly' : 'Choose a fight') : 'Select']] : []).concat([['b', 'Back']], mapHints()) }); drawMap(); break; }
     case 'pick': rail({ kicker: 'Episode ' + e.n + ' · fight ' + (e.col + 1) + ' of 5', title: e.col === 4 ? 'The last fight' : 'Choose a fight', sub: cap(ROLE_LOW[e.col]), info: info(), hints: [['updown', 'Choose'], ['a', 'Fly there'], ['b', 'Back']].concat(mapHints()) }); drawMap(); break;
     case 'travel': rail({ kicker: 'Episode ' + e.n, title: 'Flying…', sub: 'To ' + lower(curCol(sv).sites[S.travel ? S.travel.site : 0].name), info: info(), hints: [] }); drawMap(); break;
     case 'fly': flyScene(false); break;
     case 'pause': flyScene(true); X.fillStyle = 'rgba(0,0,0,0.4)'; X.fillRect(0, 0, W, H); X.fillStyle = C.bg; X.fillRect(RAIL, 0, W - RAIL, H); rail({ kicker: 'Paused', title: 'Take a breath', info: info(), hints: [['a', 'Select'], ['b', 'Resume']].concat(mapHints()) }); drawMap(); break;
     case 'fight': if (S.fight.quick) { X.fillStyle = '#080c15'; X.fillRect(0, 0, W, H); tx('(the fight would be here)', W / 2, 300, { size: 18, fill: C.quiet, align: 'center' }); } else if (S.opts.choose === 'fly') flyScene(true); else { rail({ kicker: 'Episode ' + e.n, title: 'The fight', info: info(), hints: [] }); drawMap(); } fightCard(); break;
-    case 'over': { const lines = sv.arcDone ? ['The arc is over', sv.villain + ' is beaten at ' + p.byId[sv.villainHome].name + '.'] : e.won ? ['Next time', sv.villain + (e.n + 1 >= sv.episodes ? ' is waiting at ' + p.byId[sv.villainHome].name + '.' : ' is still out there.')] : ['Next time', 'The next episode opens here, and answers this one.']; const ch = changedIn(sv, e); rail({ kicker: 'Episode ' + e.n, title: e.won ? 'Episode over' : 'To be continued', sub: e.won ? 'You won it.' : 'It airs as lost. Nothing is erased.', info: lines.concat([ch.length ? 'What changed: ' + ch.join(', ') + '.' : 'Every place you fought at still stands.']), hints: [['updown', 'Choose'], ['a', 'Select']].concat(mapHints()) }); drawMap(); break; }
-    case 'toy': { rail({ kicker: 'Not part of the game', title: 'Toy settings', hints: [['updown', 'Choose'], ['change', 'Change'], ['b', 'Back']] }); const id = rows()[focusOf()].id; const T = { tmap: ['The map on the campaign screen', 'A, the band: the ring you are flying, unrolled and seen side-on.', 'B, the globe: the whole planet, with each episode\'s route drawn on it.', 'C, episode cards: the arc as three cards over a flat map.'], tcard: ['The picture on each episode card', 'Every picture is built from data when it is needed; none is painted. Auto picks by where the episode stands: what changed for one that has aired, the scenery for the one you are in, and who is waiting for the next.', 'The scenery: the ground, the sky and any town at the place, with its damage. A character: a plain posed figure standing in for a fighter. The route: the way the episode went. What changed: the place hit hardest.'], tchoose: ['How you choose the next fight', 'You fly to it: the map only shows where the fights are. You fly along the ring to one, as the campaign design has it.', 'You pick it on the map: the next fights are rows on the left, and you choose one there.'], tplanet: ['Which planet', 'Five planets from the game\'s own generator. Changing it starts the sample story again on the new planet.'], tmotion: ['Reduce motion', 'On, nothing slides or eases: screens and the map change at once.'], gallery: ['Card workshop', 'Twelve episode cards dealt from this planet\'s own places, each saying what it was built from.', 'Deal again and every picture changes. It is here to argue about what a card should say.'], reset: ['Start the toy over', 'Back to the first sample story. Nothing is kept either way.'] }[id]; card(430, 56, 802, T[0], T.slice(1)); break; }
+    case 'over': { const lines = sv.arcDone ? [sv.episodes === 1 ? 'The story is over' : 'The arc is over', sv.villain + ' is beaten at ' + p.byId[sv.villainHome].name + '. ' + (sv.episodes === 1 ? 'Another day, another planet.' : (PROMISE_TIER[sv.episodes - 1] >= 0 ? 'The finale paid its promise: ' + PROMISE[sv.episodes - 1] + '. (Provisional.)' : ''))] : e.won ? ['Next time', sv.villain + (e.n + 1 >= sv.episodes ? ' is waiting at ' + p.byId[sv.villainHome].name + '.' : ' is still out there.')] : ['Next time', 'The next episode opens here, and answers this one.']; const ch = changedIn(sv, e); rail({ kicker: 'Episode ' + e.n, title: e.won ? 'Episode over' : 'To be continued', sub: e.won ? 'You won it.' : 'It airs as lost. Nothing is erased.', info: lines.concat([ch.length ? 'What changed: ' + ch.join(', ') + '.' : 'Every place you fought at still stands.', 'Looks earned in this story: ' + lootWords(sv) + '.']), hints: [['updown', 'Choose'], ['a', 'Select']].concat(mapHints()) }); drawMap(); break; }
+    case 'toy': { rail({ kicker: 'Not part of the game', title: 'Toy settings', hints: [['updown', 'Choose'], ['change', 'Change'], ['b', 'Back']] }); const id = rows()[focusOf()].id; const T = { tmap: ['The map on the campaign screen', 'A, the band: the ring you are flying, unrolled and seen side-on.', 'B, the globe: the whole planet, with each episode\'s route drawn on it.', 'C, episode cards: the arc as three cards over a flat map.'], tcard: ['The picture on each episode card', 'Every picture is built from data when it is needed; none is painted. Auto picks by where the episode stands: what changed for one that has aired, the scenery for the one you are in, and who is waiting for the next.', 'The scenery: the ground, the sky and any town at the place, with its damage. A character: a plain posed figure standing in for a fighter. The route: the way the episode went. What changed: the place hit hardest.'], tchoose: ['How you choose the next fight', 'You fly to it: the map only shows where the fights are. You fly along the ring to one, as the campaign design has it.', 'You pick it on the map: the next fights are rows on the left, and you choose one there.'], tlen: ['How long the story is', 'One to four episodes. Changing it starts the sample story again at that length.', 'A longer story is unlocked by finishing shorter ones, and its finale promises more. In the toy every length is open. (Provisional.)'], tplanet: ['Which planet', 'Five planets from the game\'s own generator. Changing it starts the sample story again on the new planet.'], tmotion: ['Reduce motion', 'On, nothing slides or eases: screens and the map change at once.'], gallery: ['Card workshop', 'Twelve episode cards dealt from this planet\'s own places, each saying what it was built from.', 'Deal again and every picture changes. It is here to argue about what a card should say.'], reset: ['Start the toy over', 'Back to the first sample story. Nothing is kept either way.'] }[id]; card(430, 56, 802, T[0], T.slice(1)); break; }
     case 'gallery': rail({ kicker: 'Not part of the game', title: 'Card workshop', sub: 'What an episode card can say', hints: [['a', 'Deal'], ['change', 'Planet'], ['b', 'Back']] }); gallery(); break;
     case 'setup': rail({ kicker: 'Quick fight', title: 'Set up the fight', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); card(430, 56, 802, 'This fight', [FIGHTERS[S.quick.fighter] + ' against ' + AGAINST[S.quick.against].toLowerCase() + '.', 'Names only: the toy shows no fighter art.']); break;
     case 'matchover': rail({ kicker: 'Match over', title: S.quick.winner + ' wins', hints: [['updown', 'Choose'], ['a', 'Select']] }); break;
