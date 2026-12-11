@@ -452,6 +452,7 @@ func _consume(S: SimState, events: Array) -> void:
 			_duel_wave(S, e)
 	_sync_cracks(S)
 	if shots_enabled:
+		shots.half_ids = VfxHorde.half_shots(events) if horde_enabled else {}
 		shots.explode_enabled = explosions_enabled
 		shots.step(S, frozen, debris)
 		debris.quality = quality
@@ -1135,6 +1136,8 @@ func _small_rings(events: Array) -> Array:
 ## host passes this to the reference consumer so a chunk or a flame is not drawn twice; with the effects off, or the hub disabled,
 ## it returns the events as they came.
 func reference_events(events: Array) -> Array:
+	if enabled and horde_enabled:
+		events = VfxHorde.lighten(events)      # a flurry's half is drawn as a lighter hit (horde.gd `lighten`): copies, and only when the sim said "half"
 	if enabled and rings_small_enabled:
 		events = _small_rings(events)
 	if not (enabled and earth_enabled):

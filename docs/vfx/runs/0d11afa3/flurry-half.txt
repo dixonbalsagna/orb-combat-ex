@@ -1,0 +1,22 @@
+flurry-half run record (VFX, 2026-12-11). Base 0d11afa38. Patch docs/vfx/pending/flurry-half/apply.patch, sha1 98350f238ee59a5e7eace0fd17b08e6d6ffeb8e4, no CRLF.
+git apply --check: passes on 0d11afa38; also applies on top of Encounter's three flurry patches (docs/director/pending/gb020-flurry/), which the real-sim row and the staged pair used.
+Godot 4.7.2 headless through tools/godot-run.sh, scratch copies, one run at a time.
+
+What a light puts in the tick (Encounter's flurry patches applied, staged on a bruiser): a spark (9 bits, speed 600), a shake, a damage, and for a half the cue horde_blow "half" after them.
+Data validator (node tools/validate.js), patched copy: 354 files, 0 errors.
+
+effects_check, patched copy with the flurry patches (so the real-sim row runs): exit 0, 1386 ok, 0 FAIL, 0 script errors (1375 before; 11 new rows).
+New section "horde: a light that counted half is drawn lighter": a whole light's spark untouched; a half's spark 4 bits of 9 at 420 of 600; the sim's own event untouched, the copy keeps colour and place; nothing else in the list changes; two blows in one tick, only the half's spark lighter; a far spark not the blow's; the other seat's blow never lightened; a half cue with no blow before it; a bolt that counted half at 0.6 of the whole hit's size (48 against 81); data keys equal the defaults; the real sim: sparks of [9, 4, 9] bits.
+Control (lighten returns the list as it came, bolt size 1), the new section only: 4 FAIL (the half's spark 9 of 9, two blows, the bolt at 1.0, the real sim [9, 9, 9]).
+
+Still pair, staged on a bruiser (a seat's real light, whole at tick 72, a half 8 ticks later, a whole 40 ticks after that):
+  web builds of 0d11afa38 plus the flurry patches, with and without this change, scratch capture scenario, seed 12345, 960x540, HUD hidden.
+  Full flashing and the player's default (Reduce flashing on, Reduced motion off): the pictures first differ at the half (tick 81); the whole light's frames are identical.
+  Later frames differ in the scatter of the sparks only (the spark stream drew fewer numbers).
+  Stills show fighters and are not in the repo.
+
+Flash readings (tools/flash/analyse-frames.js --dips, 960x540 clips read at 480x270), before and after, both modes:
+  full flashing:    before general 1.5, red 0, area 2, 2 s memory 1.5, dips 0: PASS;  after 1.5, 0, 2.5, 1.5, 0: PASS.
+  default (reduce): before general 1.5, red 0, area 1.5, 2 s memory 1.5, dips 0: PASS;  after 1.5, 0, 1.5, 1.5, 0: PASS.
+  The after's area reading of 2.5 in full flashing is the sensitivity run, inside 3; the half's spark is smaller, so it comes from the rest of the clip (the later sparks scatter differently).
+  Legal's sentence: an automated flash check based on WCAG 2.3.1, run on recorded gameplay, found no failure; this is not a clearance.

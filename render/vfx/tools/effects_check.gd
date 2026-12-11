@@ -234,6 +234,7 @@ func _run() -> void:
 	_beam_detail()
 	_beam_carry()
 	_horde_fx()
+	_horde_half()
 	_horde_carry()
 	_horde_fell_where()
 	_meteor()
@@ -9404,6 +9405,124 @@ func _horde_carry() -> void:
 	h4._carry_slot(S, 2, 4)
 	h4._carry_slot(S, 5, 6)
 	_check(jobs == 1 and h4.inreach.smoke_jobs.size() == 1 and int(h4.inreach.smoke_jobs[0]["slot"]) == 1, "a seat, a place as the destination or a flight slot as the source: nothing moves")
+
+
+## The flurry rule's half (cue horde_blow "half"): a lighter hit, a smaller spark than a whole light's, for the reference consumer; the sim's events are never touched.
+func _horde_half() -> void:
+	print("horde: a light that counted half is drawn lighter")
+	VfxHorde._loaded = false
+	VfxHorde._data = {}
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var hub := VfxHub.new()
+	hub.reset(S, 4)
+	var ev := func(type: String, f: Dictionary):      # the sim's own event class, as the host hands them on (the mock's are dictionary-backed)
+		var e := SimState.FxEvent.new()
+		e.type = type
+		for key in f:
+			e.set(key, f[key])
+		return e
+	var spark := func(x: float, y: float):
+		return ev.call("spark", {"x": x, "y": y, "n": 9, "spd": 600.0, "col": "#fff3c0"})
+	var dmg := func(x: float, y: float, att: int):
+		return ev.call("damage", {"x": x, "y": y, "kind": "light", "victim": 2.0, "attacker": float(att), "amount": 29.7})
+	var half := func(seat: int):
+		return ev.call("cue", {"kind": "horde_blow", "text": "half", "actor": float(seat), "source": "p3"})
+	var sh := VfxHorde.p("half", "spark_share")
+	var sp: float = VfxHorde.p("half", "speed_k")
+	# a whole light: nothing changes, and the very same events come back
+	var whole: Array = [spark.call(1000.0, 3666.0), ev.call("shake", {}), dmg.call(1000.0, 3722.0, 0)]
+	_check(hub.reference_events(whole)[0] == whole[0], "a whole light's spark goes to the consumer untouched")
+	# a half: the spark is a copy with fewer bits, slower; the sim's own event is not touched
+	var hl: Array = [spark.call(1000.0, 3666.0), ev.call("shake", {}), dmg.call(1000.0, 3722.0, 0), half.call(0)]
+	var out: Array = hub.reference_events(hl)
+	var want_n: int = maxi(int(VfxHorde.p("half", "spark_min")), int(round(9.0 * sh)))
+	_check(out[0] != hl[0] and int(out[0].n) == want_n and int(out[0].n) < 9 and absf(float(out[0].spd) - 600.0 * sp) < 0.01, "a half's spark has %d bits of 9 at %.0f of 600 a second" % [int(out[0].n), float(out[0].spd)])
+	_check(int(hl[0].n) == 9 and float(hl[0].spd) == 600.0 and out[0].col == hl[0].col and out[0].x == hl[0].x and out[0].y == hl[0].y, "the sim's own event is not touched, and the copy keeps its colour and place")
+	_check(out[1] == hl[1] and out[2] == hl[2] and out[3] == hl[3] and out.size() == hl.size(), "nothing else in the list changes: the shake, the damage and the cue are the same events")
+	# two blows in one tick: only the second one's spark is lightened
+	var two: Array = [spark.call(1000.0, 3666.0), dmg.call(1000.0, 3722.0, 0), spark.call(1400.0, 3666.0), dmg.call(1400.0, 3722.0, 1), half.call(1)]
+	var o2: Array = hub.reference_events(two)
+	_check(o2[0] == two[0] and int(o2[2].n) < 9 and o2[2] != two[2], "two blows in one tick: only the half's spark is lighter")
+	# a spark elsewhere (a clash, a beam), and the other seat's blow, are not this blow's
+	var far: Array = [spark.call(9000.0, 3666.0), dmg.call(1000.0, 3722.0, 0), half.call(0)]
+	var o3: Array = hub.reference_events(far)
+	_check(o3[0] == far[0], "a spark far from the hit is not the blow's")
+	var other: Array = [spark.call(1000.0, 3666.0), dmg.call(1000.0, 3722.0, 1), half.call(0)]
+	_check(hub.reference_events(other)[0] == other[0], "a half cue never lightens the other seat's blow")
+	_check(hub.reference_events([half.call(0)]).size() == 1, "a half cue with no blow before it changes nothing")
+	# a bolt that counted half hits smaller
+	var bolt_hit := func(half_flag: bool) -> Array:
+		var hs := SimCore.createSim()
+		SimCore.newMatch(hs, 4, {"p1": true, "p2": true}, {"horde": false})
+		var hh := VfxHub.new()
+		hh.reset(hs, 4)
+		var sev := VfxMock.ev("shot_hit", {"actor": 0.0, "victim": 1.0, "kind": "bolt", "id": 5, "x": 500.0, "y": 100.0, "z": 0.0, "amount": 8.0, "outcome": "hit", "link": 0})
+		var evs: Array = [sev]
+		if half_flag:
+			evs.append(VfxMock.ev("cue", {"kind": "horde_blow", "text": "half", "actor": 0.0, "source": "p2"}))
+		_tick(hs, hh, evs)
+		var biggest: float = 0.0
+		for f in hh.shots.fx:
+			biggest = maxf(biggest, float(f.size))
+		return [biggest, hh.shots.last_radius]
+	var bw: Array = bolt_hit.call(false)
+	var bhf: Array = bolt_hit.call(true)
+	_check(bw[0] > 0.0 and bhf[0] < bw[0] and absf(bhf[0] - bw[0] * VfxHorde.p("half", "bolt_k")) < 0.5 and bhf[1] <= bw[1], "a bolt that counted half hits at %.1f of the whole hit's size (%.0f against %.0f)" % [bhf[0] / maxf(bw[0], 0.001), bhf[0], bw[0]])
+	# data and defaults name the same keys
+	var shipped: Dictionary = VfxHorde._json_for_test()
+	var have: Dictionary = shipped.get("half", {})
+	var keys_ok: bool = not have.is_empty()
+	for kk in (VfxHorde.DEFAULTS["half"] as Dictionary):
+		keys_ok = keys_ok and have.has(kk)
+	for kk in have:
+		keys_ok = keys_ok and (VfxHorde.DEFAULTS["half"] as Dictionary).has(kk)
+	_check(keys_ok, "data/vfx/horde.json names the half's keys as the shipped defaults do")
+	# with the flurry rule in the build (Encounter's data), the real sim's third light inside the window: a whole spark, then a half, lightened
+	var fl = SimHorde.data().blow.get("flurry")
+	if fl is Dictionary and bool(fl.get("enabled", false)):
+		var R := SimCore.createSim()
+		SimCore.newMatch(R, 3, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+		var A = R.fighters[0]
+		var k: int = -1
+		for t in range(900):
+			SimCore.step(R, [null, null, null, null, null])
+			R.out.fx.clear()
+			for q in range(SimHorde.seats, SimHorde.placeEnd()):
+				if k < 0 and not R.fighters[q].out and R.fighters[q].hd.phase >= 2 and R.fighters[q].hd.phase <= 3:
+					k = q
+			if k >= 0:
+				break
+		var M = R.fighters[k]
+		M.hd.kind = 2
+		M.hd.worth = 100.0
+		R.horde.mark[0] = k
+		M.y = WorldTerrain.groundY(R, M.x) + 160.0
+		A.x = SimWrap.wrap(M.x - 60.0)
+		A.y = M.y
+		A.face = 1.0
+		for f in [A, M]:
+			f.vx = 0.0
+			f.vy = 0.0
+			f.state = "free"
+			f.rush = null
+			f.stunTicks = 0
+			f.hd.at = 0
+			f.hd.t = 0
+		M.hd.phase = 2
+		var ns: Array = []
+		for g in [0, 5, 20]:
+			R.tick += g
+			R.out.fx.clear()
+			A.hd.w = 1
+			A.hd.at = R.tick
+			DirHorde._land(R, A)
+			var lo: Array = hub.reference_events(R.out.fx)
+			for e in lo:
+				if String(e.type) == "spark":
+					ns.append(int(e.n))
+					break
+		_check(ns.size() == 3 and ns[0] == 9 and ns[1] < 9 and ns[2] == 9, "in the real sim (the flurry rule on): a light, then one 5 ticks on, then one 20 on throw sparks of %s bits" % str(ns))
 
 
 func _horde_fx() -> void:

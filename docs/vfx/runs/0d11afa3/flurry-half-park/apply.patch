@@ -1,0 +1,364 @@
+diff --git a/data/vfx/horde.json b/data/vfx/horde.json
+index 692e487..df1898a 100644
+--- a/data/vfx/horde.json
++++ b/data/vfx/horde.json
+@@ -1,6 +1,6 @@
+ {
+   "version": 1,
+-  "_note": "Horde, first size: the effects of three cues (render/vfx/horde.gd; docs/vfx/horde-fx.md). arrive: a pack body's entrance (life: ticks it lasts, 16 as the design's streak; trail_bh: the longest the bands run behind it, in body heights; band_w: their width in world units; head_k and hip_k: the two bands' heights as a share of a body; alpha; min_travel: under this many units from where it came in nothing is drawn). worn: the motes a worn seat sheds (half_per_s, quarter_per_s, last_per_s: motes a second at each stage; life_s: how long one lasts; fall_bh: how far it falls; size in world units; alpha; spread_bh: how far to the side of the body's middle they start, at most; reduced_k: the share kept in reduced motion). fall: life in ticks, the low streaks (streaks, streak_bh) and the dust puff (size, life in seconds). Drawing only: no sim state, hash or network key.",
++  "_note": "Horde, first size: the effects of three cues (render/vfx/horde.gd; docs/vfx/horde-fx.md). arrive: a pack body's entrance (life: ticks it lasts, 16 as the design's streak; trail_bh: the longest the bands run behind it, in body heights; band_w: their width in world units; head_k and hip_k: the two bands' heights as a share of a body; alpha; min_travel: under this many units from where it came in nothing is drawn). worn: the motes a worn seat sheds (half_per_s, quarter_per_s, last_per_s: motes a second at each stage; life_s: how long one lasts; fall_bh: how far it falls; size in world units; alpha; spread_bh: how far to the side of the body's middle they start, at most; reduced_k: the share kept in reduced motion). fall: life in ticks, the low streaks (streaks, streak_bh) and the dust puff (size, life in seconds). half: a light that counted half (the flurry rule's cue horde_blow \"half\") draws a lighter hit: spark_share of the whole light's sparks (at least spark_min) at speed_k of their speed, and a bolt's hit flash, ring and burst at bolt_k of their size. Drawing only: no sim state, hash or network key.",
+   "arrive": {
+     "life": 16,
+     "trail_bh": 6.0,
+@@ -28,5 +28,11 @@
+     "puff_size": 22.0,
+     "puff_life": 0.7,
+     "alpha": 0.6
++  },
++  "half": {
++    "spark_share": 0.45,
++    "spark_min": 3,
++    "speed_k": 0.7,
++    "bolt_k": 0.6
+   }
+ }
+diff --git a/docs/vfx/horde-fx.md b/docs/vfx/horde-fx.md
+index 7caf42d..9efcc3c 100644
+--- a/docs/vfx/horde-fx.md
++++ b/docs/vfx/horde-fx.md
+@@ -7,6 +7,7 @@ The EP's brief, for Simulation's park `docs/sim/pending/horde-first-size/` ("Wha
+ | :--- | :--- | :--- |
+ | `horde_arrive` (the pack body, its kind) | **The entrance.** For the 16 ticks of the entrance the body trails two thin tapering bands along the straight line it flew in (head and hip height), in its own lane colour. They are at full strength while it comes in and shorten and fade as it slows at the end. The body already carries the generic flight streak; these are two thin bands beside it. | a disc, a ring, a flash |
+ | `horde_worn` (the seat; `half` or `quarter`) and `horde_last` (the seat) | **The worn read's effect side.** While a seat's body is worn it sheds small motes in its lane colour that come off to the sides of the body and fall: 4, 8 and 14 a second at half, a quarter and the last legs (half as many in reduced motion). `horde_up`, `horde_down` and `horde_over` end it. | a bar, a ring, a marker over the fighter: the motes are behind and beside him, and the same tick draws the same motes |
++| `horde_blow` "half" (actor the seat, source the body's keys; the flurry rule) | **A lighter hit.** The light that counted half draws a smaller spark than a whole light's: `half.spark_share` of its bits (at least `spark_min`) at `speed_k` of their speed, and a bolt's hit flash, ring and burst at `bolt_k` of their size (`horde.gd` `lighten`, `half_shots`). The sim's events are never touched: the reference consumer is given copies. Nothing on the fighters. | a glow, outline or marker on the fighter, a number, a flash |
+ | `horde_fall` (the pack body, how it went) | **The fall.** For a drop in place or a short send: one puff of dust (the debris pool's) and three short low streaks fanning up off the place it fell. **A heavy's `launched` fall adds nothing here:** the body is a launched fighter, so the world's own ground-contact events (`land`, `bounce`: dust by biome, `earth.gd`) and its water events (`splash`: a splash over water, `water.gd`) already draw where it lands. **When that body comes down** the sim sends `horde_fall` again (`sent`) and parks it at once, so it gets the same puff and streaks there, on top of the world's own. On a drop and on any landing the marks are laid where the body stood at the end of the last tick, which is where Rendering leaves its fallen picture (`horde.gd` `_where`). | red, a fade or a dissolve, anything that reads as a death: the fallen body is Rendering's, it lies where it fell and is taken away once it is out of view |
+ 
+ The generic send-off for a launched body (the `launch` event) is the existing one (`reach.gd`); the fall adds only the puff and streaks. **Bystanders** bouncing or scattering when a launched body goes through a building is the world's rule and already runs on the launch; this adds nothing of it.
+diff --git a/render/vfx/horde.gd b/render/vfx/horde.gd
+index 255cb8b..21bcf5d 100644
+--- a/render/vfx/horde.gd
++++ b/render/vfx/horde.gd
+@@ -18,6 +18,7 @@ const DEFAULTS: Dictionary = {
+ 	"arrive": {"life": 16.0, "trail_bh": 6.0, "band_w": 10.0, "head_k": 0.78, "hip_k": 0.42, "alpha": 0.7, "min_travel": 40.0},
+ 	"worn": {"half_per_s": 4.0, "quarter_per_s": 8.0, "last_per_s": 14.0, "life_s": 0.9, "fall_bh": 0.9, "size": 10.0, "alpha": 0.75, "spread_bh": 0.5, "reduced_k": 0.5},
+ 	"fall": {"life": 12.0, "streaks": 3.0, "streak_bh": 0.8, "puff_size": 22.0, "puff_life": 0.7, "alpha": 0.6},
++	"half": {"spark_share": 0.45, "spark_min": 3.0, "speed_k": 0.7, "bolt_k": 0.6},
+ }
+ 
+ ## One pack body's entrance.
+@@ -226,6 +227,80 @@ static func mote_at(slot: int, j: int, count: int, clock: float) -> Vector3:
+ 	return Vector3(ph, side, h0)
+ 
+ 
++## The flurry rule's half (Game Design, rulings 2026-12-11 section 7; Encounter's cue `horde_blow` "half": actor the seat that struck, source the body's keys): a light that counted half on a bruiser or a
++## speedster is drawn lighter, so the player can tell the blow counted less: a smaller spark than a whole light's, nothing on the fighters (no glow, outline or marker). The sim sends the cue right after the hit
++## (the spark, shake and damage events of the blow come first, in that order), so each half cue names the nearest blow of its seat before it in the tick's list.
++## `lighten` returns the events the reference consumer should see: copies of those sparks with a share of the bits at a share of the speed. The sim's own events are never touched (Audio and the hash read the
++## originals). With the flurry rule off no cue comes and the list is returned as it was.
++static func lighten(events: Array) -> Array:
++	var cues: Array = []
++	for i in range(events.size()):
++		var e = events[i]
++		if String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
++			cues.append(i)
++	if cues.is_empty():
++		return events
++	var out: Array = events.duplicate()
++	var share: float = p("half", "spark_share")
++	var floor_n: int = int(p("half", "spark_min"))
++	var spd_k: float = p("half", "speed_k")
++	for ci in cues:
++		var seat: int = int(events[ci].actor)
++		var hit: int = -1                      # the blow it belongs to: the nearest damage of this seat before the cue
++		for j in range(ci - 1, -1, -1):
++			var d = events[j]
++			if String(d.type) == "damage" and int(d.attacker) == seat:
++				hit = j
++				break
++		if hit < 0:
++			continue
++		var hx: float = float(events[hit].x)
++		var hy: float = float(events[hit].y)
++		for j in range(hit - 1, maxi(hit - 12, -1), -1):
++			var s = events[j]
++			var tp: String = String(s.type)
++			if tp == "damage" or (tp == "cue" and String(s.kind) == "horde_blow"):
++				break                          # the blow before this one: its sparks are its own
++			if tp != "spark" or out[j] != s:
++				continue                       # (already lightened by another cue)
++			if absf(SimWrap.sdx(hx, float(s.x))) > HALF_NEAR_X or absf(float(s.y) - hy) > HALF_NEAR_Y:
++				continue
++			out[j] = _lighter(s, share, floor_n, spd_k)
++	return out
++
++
++const HALF_NEAR_X: float = 120.0       # a blow's own sparks are made at its contact: this near the damage event, sideways
++const HALF_NEAR_Y: float = 200.0       # ... and in height (the damage event sits on the body, the sparks on its chest)
++
++
++static func _lighter(s, share: float, floor_n: int, spd_k: float):
++	var c := SimState.FxEvent.new()
++	for pr in s.get_property_list():
++		if int(pr["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
++			c.set(pr["name"], s.get(pr["name"]))
++	c.n = clampi(int(round(float(s.n) * share)), mini(floor_n, int(s.n)), int(s.n))
++	c.spd = float(s.spd) * spd_k
++	return c
++
++
++## The shots that counted half this tick, by shot id (a bolt on a grunt inside a flurry counts as a light and is said the same way): the shot's hit is drawn smaller (shots.gd `_on_hit`). A half cue
++## belongs to the nearest `shot_hit` of its seat before it in the list, if no melee blow of that seat sits closer.
++static func half_shots(events: Array) -> Dictionary:
++	var got: Dictionary = {}
++	for i in range(events.size()):
++		var e = events[i]
++		if String(e.type) != "cue" or String(e.kind) != "horde_blow" or String(e.text) != "half":
++			continue
++		for j in range(i - 1, -1, -1):
++			var d = events[j]
++			if String(d.type) == "damage" and int(d.attacker) == int(e.actor):
++				break                          # a melee blow of this seat is nearer: the cue is its
++			if String(d.type) == "shot_hit" and int(d.actor) == int(e.actor):
++				got[int(d.id)] = true
++				break
++	return got
++
++
+ ## A fixed number in 0..1 from an integer: the mote's own place in its cycle (not a random draw: the same every time).
+ static func _unit(i: int) -> float:
+ 	return fposmod(sin(float(i) * 12.9898 + 4.1414) * 43758.5453, 1.0)
+diff --git a/render/vfx/shots.gd b/render/vfx/shots.gd
+index 1ac02ba..db0d511 100644
+--- a/render/vfx/shots.gd
++++ b/render/vfx/shots.gd
+@@ -88,6 +88,7 @@ var explosions: int = 0               # explosions asked for (the tests)
+ var last_radius: float = 0.0          # the radius of the last one (the tests)
+ var _known: Dictionary = {}           # shot id -> [owner, damage, on the ground (a mine), mode]: shot_end carries no owner, so it is remembered from S.shots
+ var _fuse_total: Dictionary = {}      # mine id -> ticks of its fuse (mine_trip's dur), for the blink and the warning ring
++var half_ids: Dictionary = {}         # shot ids that counted half on a grunt this tick (the flurry rule: horde.gd `half_shots`): their hit is drawn smaller
+ var _deflect_seen: Dictionary = {}    # ids deflected this tick (shot_hit deflect and shot_deflect are one deflect)
+ var _last_muzzle := [-100, -100]      # per slot: the clock of the last muzzle ring
+ var wilds: int = 0                    # wild deflects seen (the tests)
+@@ -417,6 +418,7 @@ func _on_hit(S: SimState, e, oc: String, debris: VfxDebris) -> void:
+ 	var kn: String = String(VfxHub._g(e, "kind", "bolt"))
+ 	var info = _known.get(int(VfxHub._g(e, "id", -1)))
+ 	var dmg: float = float(info[1]) if info != null else (VfxExplode.kind_dmg("charged") if kn == "charged" else float(VfxHub._g(e, "amount", 8.0)))
++	var hk: float = VfxHorde.p("half", "bolt_k") if half_ids.has(int(VfxHub._g(e, "id", -1))) else 1.0      # a half is a lighter hit
+ 	if oc == "deflect":
+ 		# shot_hit's deflect and shot_deflect (the wild one) are one deflect: whichever comes first draws it.
+ 		var did: int = int(VfxHub._g(e, "id", -1))
+@@ -425,7 +427,7 @@ func _on_hit(S: SimState, e, oc: String, debris: VfxDebris) -> void:
+ 		_deflect_seen[did] = true
+ 	if explode_enabled and debris != null and oc != "dodge":
+ 		explosions += 1
+-		last_radius = VfxExplode.radius_for(kn, dmg, VfxReact.tier_of(hbody) if hbody != null else 1)
++		last_radius = VfxExplode.radius_for(kn, dmg, VfxReact.tier_of(hbody) if hbody != null else 1) * hk
+ 		_explode(S, debris, x, y, z, last_radius, "fighter", "burst" if (oc == "hit" or oc == "stop") else "spark", col)
+ 	match oc:
+ 		"guard":
+@@ -436,12 +438,12 @@ func _on_hit(S: SimState, e, oc: String, debris: VfxDebris) -> void:
+ 			_flash(S, "shot_hit", x, y, z, 70.0, life, dcol)
+ 			_add("ring", x, y, z, 130.0, life * 1.2, dcol, col)
+ 		"shrug", "stop":
+-			_flash(S, "shot_hit", x, y, z, 45.0, life * 0.8, col)
+-			_add("ring", x, y, z, 70.0, life * 0.8, col)
++			_flash(S, "shot_hit", x, y, z, 45.0 * hk, life * 0.8, col)
++			_add("ring", x, y, z, 70.0 * hk, life * 0.8, col)
+ 		"dodge":
+ 			pass
+ 		_:
+-			var sz: float = clampf(40.0 + amt * 1.3, 45.0, 130.0)
++			var sz: float = clampf(40.0 + amt * 1.3, 45.0, 130.0) * hk
+ 			_flash(S, "shot_hit", x, y, z, sz, life, col)
+ 			_add("ring", x, y, z, sz * 1.6, life * 1.1, col)
+ 
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 9a11ae0..e9ecb16 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -234,6 +234,7 @@ func _run() -> void:
+ 	_beam_detail()
+ 	_beam_carry()
+ 	_horde_fx()
++	_horde_half()
+ 	_horde_carry()
+ 	_horde_fell_where()
+ 	_meteor()
+@@ -9406,6 +9407,124 @@ func _horde_carry() -> void:
+ 	_check(jobs == 1 and h4.inreach.smoke_jobs.size() == 1 and int(h4.inreach.smoke_jobs[0]["slot"]) == 1, "a seat, a place as the destination or a flight slot as the source: nothing moves")
+ 
+ 
++## The flurry rule's half (cue horde_blow "half"): a lighter hit, a smaller spark than a whole light's, for the reference consumer; the sim's events are never touched.
++func _horde_half() -> void:
++	print("horde: a light that counted half is drawn lighter")
++	VfxHorde._loaded = false
++	VfxHorde._data = {}
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
++	var hub := VfxHub.new()
++	hub.reset(S, 4)
++	var ev := func(type: String, f: Dictionary):      # the sim's own event class, as the host hands them on (the mock's are dictionary-backed)
++		var e := SimState.FxEvent.new()
++		e.type = type
++		for key in f:
++			e.set(key, f[key])
++		return e
++	var spark := func(x: float, y: float):
++		return ev.call("spark", {"x": x, "y": y, "n": 9, "spd": 600.0, "col": "#fff3c0"})
++	var dmg := func(x: float, y: float, att: int):
++		return ev.call("damage", {"x": x, "y": y, "kind": "light", "victim": 2.0, "attacker": float(att), "amount": 29.7})
++	var half := func(seat: int):
++		return ev.call("cue", {"kind": "horde_blow", "text": "half", "actor": float(seat), "source": "p3"})
++	var sh := VfxHorde.p("half", "spark_share")
++	var sp: float = VfxHorde.p("half", "speed_k")
++	# a whole light: nothing changes, and the very same events come back
++	var whole: Array = [spark.call(1000.0, 3666.0), ev.call("shake", {}), dmg.call(1000.0, 3722.0, 0)]
++	_check(hub.reference_events(whole)[0] == whole[0], "a whole light's spark goes to the consumer untouched")
++	# a half: the spark is a copy with fewer bits, slower; the sim's own event is not touched
++	var hl: Array = [spark.call(1000.0, 3666.0), ev.call("shake", {}), dmg.call(1000.0, 3722.0, 0), half.call(0)]
++	var out: Array = hub.reference_events(hl)
++	var want_n: int = maxi(int(VfxHorde.p("half", "spark_min")), int(round(9.0 * sh)))
++	_check(out[0] != hl[0] and int(out[0].n) == want_n and int(out[0].n) < 9 and absf(float(out[0].spd) - 600.0 * sp) < 0.01, "a half's spark has %d bits of 9 at %.0f of 600 a second" % [int(out[0].n), float(out[0].spd)])
++	_check(int(hl[0].n) == 9 and float(hl[0].spd) == 600.0 and out[0].col == hl[0].col and out[0].x == hl[0].x and out[0].y == hl[0].y, "the sim's own event is not touched, and the copy keeps its colour and place")
++	_check(out[1] == hl[1] and out[2] == hl[2] and out[3] == hl[3] and out.size() == hl.size(), "nothing else in the list changes: the shake, the damage and the cue are the same events")
++	# two blows in one tick: only the second one's spark is lightened
++	var two: Array = [spark.call(1000.0, 3666.0), dmg.call(1000.0, 3722.0, 0), spark.call(1400.0, 3666.0), dmg.call(1400.0, 3722.0, 1), half.call(1)]
++	var o2: Array = hub.reference_events(two)
++	_check(o2[0] == two[0] and int(o2[2].n) < 9 and o2[2] != two[2], "two blows in one tick: only the half's spark is lighter")
++	# a spark elsewhere (a clash, a beam), and the other seat's blow, are not this blow's
++	var far: Array = [spark.call(9000.0, 3666.0), dmg.call(1000.0, 3722.0, 0), half.call(0)]
++	var o3: Array = hub.reference_events(far)
++	_check(o3[0] == far[0], "a spark far from the hit is not the blow's")
++	var other: Array = [spark.call(1000.0, 3666.0), dmg.call(1000.0, 3722.0, 1), half.call(0)]
++	_check(hub.reference_events(other)[0] == other[0], "a half cue never lightens the other seat's blow")
++	_check(hub.reference_events([half.call(0)]).size() == 1, "a half cue with no blow before it changes nothing")
++	# a bolt that counted half hits smaller
++	var bolt_hit := func(half_flag: bool) -> Array:
++		var hs := SimCore.createSim()
++		SimCore.newMatch(hs, 4, {"p1": true, "p2": true}, {"horde": false})
++		var hh := VfxHub.new()
++		hh.reset(hs, 4)
++		var sev := VfxMock.ev("shot_hit", {"actor": 0.0, "victim": 1.0, "kind": "bolt", "id": 5, "x": 500.0, "y": 100.0, "z": 0.0, "amount": 8.0, "outcome": "hit", "link": 0})
++		var evs: Array = [sev]
++		if half_flag:
++			evs.append(VfxMock.ev("cue", {"kind": "horde_blow", "text": "half", "actor": 0.0, "source": "p2"}))
++		_tick(hs, hh, evs)
++		var biggest: float = 0.0
++		for f in hh.shots.fx:
++			biggest = maxf(biggest, float(f.size))
++		return [biggest, hh.shots.last_radius]
++	var bw: Array = bolt_hit.call(false)
++	var bhf: Array = bolt_hit.call(true)
++	_check(bw[0] > 0.0 and bhf[0] < bw[0] and absf(bhf[0] - bw[0] * VfxHorde.p("half", "bolt_k")) < 0.5 and bhf[1] <= bw[1], "a bolt that counted half hits at %.1f of the whole hit's size (%.0f against %.0f)" % [bhf[0] / maxf(bw[0], 0.001), bhf[0], bw[0]])
++	# data and defaults name the same keys
++	var shipped: Dictionary = VfxHorde._json_for_test()
++	var have: Dictionary = shipped.get("half", {})
++	var keys_ok: bool = not have.is_empty()
++	for kk in (VfxHorde.DEFAULTS["half"] as Dictionary):
++		keys_ok = keys_ok and have.has(kk)
++	for kk in have:
++		keys_ok = keys_ok and (VfxHorde.DEFAULTS["half"] as Dictionary).has(kk)
++	_check(keys_ok, "data/vfx/horde.json names the half's keys as the shipped defaults do")
++	# with the flurry rule in the build (Encounter's data), the real sim's third light inside the window: a whole spark, then a half, lightened
++	var fl = SimHorde.data().blow.get("flurry")
++	if fl is Dictionary and bool(fl.get("enabled", false)):
++		var R := SimCore.createSim()
++		SimCore.newMatch(R, 3, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
++		var A = R.fighters[0]
++		var k: int = -1
++		for t in range(900):
++			SimCore.step(R, [null, null, null, null, null])
++			R.out.fx.clear()
++			for q in range(SimHorde.seats, SimHorde.placeEnd()):
++				if k < 0 and not R.fighters[q].out and R.fighters[q].hd.phase >= 2 and R.fighters[q].hd.phase <= 3:
++					k = q
++			if k >= 0:
++				break
++		var M = R.fighters[k]
++		M.hd.kind = 2
++		M.hd.worth = 100.0
++		R.horde.mark[0] = k
++		M.y = WorldTerrain.groundY(R, M.x) + 160.0
++		A.x = SimWrap.wrap(M.x - 60.0)
++		A.y = M.y
++		A.face = 1.0
++		for f in [A, M]:
++			f.vx = 0.0
++			f.vy = 0.0
++			f.state = "free"
++			f.rush = null
++			f.stunTicks = 0
++			f.hd.at = 0
++			f.hd.t = 0
++		M.hd.phase = 2
++		var ns: Array = []
++		for g in [0, 5, 20]:
++			R.tick += g
++			R.out.fx.clear()
++			A.hd.w = 1
++			A.hd.at = R.tick
++			DirHorde._land(R, A)
++			var lo: Array = hub.reference_events(R.out.fx)
++			for e in lo:
++				if String(e.type) == "spark":
++					ns.append(int(e.n))
++					break
++		_check(ns.size() == 3 and ns[0] == 9 and ns[1] < 9 and ns[2] == 9, "in the real sim (the flurry rule on): a light, then one 5 ticks on, then one 20 on throw sparks of %s bits" % str(ns))
++
++
+ func _horde_fx() -> void:
+ 	print("horde, first size: the entrance streak, the worn read and the fall")
+ 	VfxHorde._loaded = false
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 1c4053c..7bdcdc9 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -452,6 +452,7 @@ func _consume(S: SimState, events: Array) -> void:
+ 			_duel_wave(S, e)
+ 	_sync_cracks(S)
+ 	if shots_enabled:
++		shots.half_ids = VfxHorde.half_shots(events) if horde_enabled else {}
+ 		shots.explode_enabled = explosions_enabled
+ 		shots.step(S, frozen, debris)
+ 		debris.quality = quality
+@@ -1135,6 +1136,8 @@ func _small_rings(events: Array) -> Array:
+ ## host passes this to the reference consumer so a chunk or a flame is not drawn twice; with the effects off, or the hub disabled,
+ ## it returns the events as they came.
+ func reference_events(events: Array) -> Array:
++	if enabled and horde_enabled:
++		events = VfxHorde.lighten(events)      # a flurry's half is drawn as a lighter hit (horde.gd `lighten`): copies, and only when the sim said "half"
+ 	if enabled and rings_small_enabled:
+ 		events = _small_rings(events)
+ 	if not (enabled and earth_enabled):
+diff --git a/tools/schemas/vfx-horde.schema.json b/tools/schemas/vfx-horde.schema.json
+index 72ba219..5fbac33 100644
+--- a/tools/schemas/vfx-horde.schema.json
++++ b/tools/schemas/vfx-horde.schema.json
+@@ -4,7 +4,7 @@
+   "title": "Horde effects (version 1)",
+   "description": "data/vfx/horde.json: the effects of three of the horde's cues: a pack body's entrance streak, a worn seat's motes, and a fall's dust and low streaks (docs/vfx/horde-fx.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
+   "type": "object",
+-  "required": ["version", "arrive", "worn", "fall"],
++  "required": ["version", "arrive", "worn", "fall", "half"],
+   "additionalProperties": false,
+   "patternProperties": {"^_": true},
+   "properties": {
+@@ -41,6 +41,18 @@
+         "reduced_k": {"type": "number", "minimum": 0, "maximum": 1}
+       }
+     },
++    "half": {
++      "type": "object",
++      "required": ["spark_share", "spark_min", "speed_k", "bolt_k"],
++      "additionalProperties": false,
++      "patternProperties": {"^_": true},
++      "properties": {
++        "spark_share": {"type": "number", "minimum": 0.1, "maximum": 1},
++        "spark_min": {"type": "number", "minimum": 1, "maximum": 9},
++        "speed_k": {"type": "number", "minimum": 0.3, "maximum": 1},
++        "bolt_k": {"type": "number", "minimum": 0.3, "maximum": 1}
++      }
++    },
+     "fall": {
+       "type": "object",
+       "required": ["life", "streaks", "streak_bh", "puff_size", "puff_life", "alpha"],

@@ -18,6 +18,7 @@ const DEFAULTS: Dictionary = {
 	"arrive": {"life": 16.0, "trail_bh": 6.0, "band_w": 10.0, "head_k": 0.78, "hip_k": 0.42, "alpha": 0.7, "min_travel": 40.0},
 	"worn": {"half_per_s": 4.0, "quarter_per_s": 8.0, "last_per_s": 14.0, "life_s": 0.9, "fall_bh": 0.9, "size": 10.0, "alpha": 0.75, "spread_bh": 0.5, "reduced_k": 0.5},
 	"fall": {"life": 12.0, "streaks": 3.0, "streak_bh": 0.8, "puff_size": 22.0, "puff_life": 0.7, "alpha": 0.6},
+	"half": {"spark_share": 0.45, "spark_min": 3.0, "speed_k": 0.7, "bolt_k": 0.6},
 }
 
 ## One pack body's entrance.
@@ -224,6 +225,80 @@ static func mote_at(slot: int, j: int, count: int, clock: float) -> Vector3:
 	var side: float = (-1.0 if u < 0.5 else 1.0) * (0.55 + 0.45 * absf(u * 2.0 - 1.0)) * spread      # off to a side of the body, never behind its middle where it would be hidden
 	var h0: float = 0.35 + 0.5 * _unit(slot * 11 + j * 3 + 2)
 	return Vector3(ph, side, h0)
+
+
+## The flurry rule's half (Game Design, rulings 2026-12-11 section 7; Encounter's cue `horde_blow` "half": actor the seat that struck, source the body's keys): a light that counted half on a bruiser or a
+## speedster is drawn lighter, so the player can tell the blow counted less: a smaller spark than a whole light's, nothing on the fighters (no glow, outline or marker). The sim sends the cue right after the hit
+## (the spark, shake and damage events of the blow come first, in that order), so each half cue names the nearest blow of its seat before it in the tick's list.
+## `lighten` returns the events the reference consumer should see: copies of those sparks with a share of the bits at a share of the speed. The sim's own events are never touched (Audio and the hash read the
+## originals). With the flurry rule off no cue comes and the list is returned as it was.
+static func lighten(events: Array) -> Array:
+	var cues: Array = []
+	for i in range(events.size()):
+		var e = events[i]
+		if String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
+			cues.append(i)
+	if cues.is_empty():
+		return events
+	var out: Array = events.duplicate()
+	var share: float = p("half", "spark_share")
+	var floor_n: int = int(p("half", "spark_min"))
+	var spd_k: float = p("half", "speed_k")
+	for ci in cues:
+		var seat: int = int(events[ci].actor)
+		var hit: int = -1                      # the blow it belongs to: the nearest damage of this seat before the cue
+		for j in range(ci - 1, -1, -1):
+			var d = events[j]
+			if String(d.type) == "damage" and int(d.attacker) == seat:
+				hit = j
+				break
+		if hit < 0:
+			continue
+		var hx: float = float(events[hit].x)
+		var hy: float = float(events[hit].y)
+		for j in range(hit - 1, maxi(hit - 12, -1), -1):
+			var s = events[j]
+			var tp: String = String(s.type)
+			if tp == "damage" or (tp == "cue" and String(s.kind) == "horde_blow"):
+				break                          # the blow before this one: its sparks are its own
+			if tp != "spark" or out[j] != s:
+				continue                       # (already lightened by another cue)
+			if absf(SimWrap.sdx(hx, float(s.x))) > HALF_NEAR_X or absf(float(s.y) - hy) > HALF_NEAR_Y:
+				continue
+			out[j] = _lighter(s, share, floor_n, spd_k)
+	return out
+
+
+const HALF_NEAR_X: float = 120.0       # a blow's own sparks are made at its contact: this near the damage event, sideways
+const HALF_NEAR_Y: float = 200.0       # ... and in height (the damage event sits on the body, the sparks on its chest)
+
+
+static func _lighter(s, share: float, floor_n: int, spd_k: float):
+	var c := SimState.FxEvent.new()
+	for pr in s.get_property_list():
+		if int(pr["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			c.set(pr["name"], s.get(pr["name"]))
+	c.n = clampi(int(round(float(s.n) * share)), mini(floor_n, int(s.n)), int(s.n))
+	c.spd = float(s.spd) * spd_k
+	return c
+
+
+## The shots that counted half this tick, by shot id (a bolt on a grunt inside a flurry counts as a light and is said the same way): the shot's hit is drawn smaller (shots.gd `_on_hit`). A half cue
+## belongs to the nearest `shot_hit` of its seat before it in the list, if no melee blow of that seat sits closer.
+static func half_shots(events: Array) -> Dictionary:
+	var got: Dictionary = {}
+	for i in range(events.size()):
+		var e = events[i]
+		if String(e.type) != "cue" or String(e.kind) != "horde_blow" or String(e.text) != "half":
+			continue
+		for j in range(i - 1, -1, -1):
+			var d = events[j]
+			if String(d.type) == "damage" and int(d.attacker) == int(e.actor):
+				break                          # a melee blow of this seat is nearer: the cue is its
+			if String(d.type) == "shot_hit" and int(d.actor) == int(e.actor):
+				got[int(d.id)] = true
+				break
+	return got
 
 
 ## A fixed number in 0..1 from an integer: the mote's own place in its cycle (not a random draw: the same every time).

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_note": "Horde, first size: the effects of three cues (render/vfx/horde.gd; docs/vfx/horde-fx.md). arrive: a pack body's entrance (life: ticks it lasts, 16 as the design's streak; trail_bh: the longest the bands run behind it, in body heights; band_w: their width in world units; head_k and hip_k: the two bands' heights as a share of a body; alpha; min_travel: under this many units from where it came in nothing is drawn). worn: the motes a worn seat sheds (half_per_s, quarter_per_s, last_per_s: motes a second at each stage; life_s: how long one lasts; fall_bh: how far it falls; size in world units; alpha; spread_bh: how far to the side of the body's middle they start, at most; reduced_k: the share kept in reduced motion). fall: life in ticks, the low streaks (streaks, streak_bh) and the dust puff (size, life in seconds). Drawing only: no sim state, hash or network key.",
+  "_note": "Horde, first size: the effects of three cues (render/vfx/horde.gd; docs/vfx/horde-fx.md). arrive: a pack body's entrance (life: ticks it lasts, 16 as the design's streak; trail_bh: the longest the bands run behind it, in body heights; band_w: their width in world units; head_k and hip_k: the two bands' heights as a share of a body; alpha; min_travel: under this many units from where it came in nothing is drawn). worn: the motes a worn seat sheds (half_per_s, quarter_per_s, last_per_s: motes a second at each stage; life_s: how long one lasts; fall_bh: how far it falls; size in world units; alpha; spread_bh: how far to the side of the body's middle they start, at most; reduced_k: the share kept in reduced motion). fall: life in ticks, the low streaks (streaks, streak_bh) and the dust puff (size, life in seconds). half: a light that counted half (the flurry rule's cue horde_blow \"half\") draws a lighter hit: spark_share of the whole light's sparks (at least spark_min) at speed_k of their speed, and a bolt's hit flash, ring and burst at bolt_k of their size. Drawing only: no sim state, hash or network key.",
   "arrive": {
     "life": 16,
     "trail_bh": 6.0,
@@ -28,5 +28,11 @@
     "puff_size": 22.0,
     "puff_life": 0.7,
     "alpha": 0.6
+  },
+  "half": {
+    "spark_share": 0.45,
+    "spark_min": 3,
+    "speed_k": 0.7,
+    "bolt_k": 0.6
   }
 }

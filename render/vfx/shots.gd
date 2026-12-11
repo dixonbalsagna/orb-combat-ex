@@ -88,6 +88,7 @@ var explosions: int = 0               # explosions asked for (the tests)
 var last_radius: float = 0.0          # the radius of the last one (the tests)
 var _known: Dictionary = {}           # shot id -> [owner, damage, on the ground (a mine), mode]: shot_end carries no owner, so it is remembered from S.shots
 var _fuse_total: Dictionary = {}      # mine id -> ticks of its fuse (mine_trip's dur), for the blink and the warning ring
+var half_ids: Dictionary = {}         # shot ids that counted half on a grunt this tick (the flurry rule: horde.gd `half_shots`): their hit is drawn smaller
 var _deflect_seen: Dictionary = {}    # ids deflected this tick (shot_hit deflect and shot_deflect are one deflect)
 var _last_muzzle := [-100, -100]      # per slot: the clock of the last muzzle ring
 var wilds: int = 0                    # wild deflects seen (the tests)
@@ -417,6 +418,7 @@ func _on_hit(S: SimState, e, oc: String, debris: VfxDebris) -> void:
 	var kn: String = String(VfxHub._g(e, "kind", "bolt"))
 	var info = _known.get(int(VfxHub._g(e, "id", -1)))
 	var dmg: float = float(info[1]) if info != null else (VfxExplode.kind_dmg("charged") if kn == "charged" else float(VfxHub._g(e, "amount", 8.0)))
+	var hk: float = VfxHorde.p("half", "bolt_k") if half_ids.has(int(VfxHub._g(e, "id", -1))) else 1.0      # a half is a lighter hit
 	if oc == "deflect":
 		# shot_hit's deflect and shot_deflect (the wild one) are one deflect: whichever comes first draws it.
 		var did: int = int(VfxHub._g(e, "id", -1))
@@ -425,7 +427,7 @@ func _on_hit(S: SimState, e, oc: String, debris: VfxDebris) -> void:
 		_deflect_seen[did] = true
 	if explode_enabled and debris != null and oc != "dodge":
 		explosions += 1
-		last_radius = VfxExplode.radius_for(kn, dmg, VfxReact.tier_of(hbody) if hbody != null else 1)
+		last_radius = VfxExplode.radius_for(kn, dmg, VfxReact.tier_of(hbody) if hbody != null else 1) * hk
 		_explode(S, debris, x, y, z, last_radius, "fighter", "burst" if (oc == "hit" or oc == "stop") else "spark", col)
 	match oc:
 		"guard":
@@ -436,12 +438,12 @@ func _on_hit(S: SimState, e, oc: String, debris: VfxDebris) -> void:
 			_flash(S, "shot_hit", x, y, z, 70.0, life, dcol)
 			_add("ring", x, y, z, 130.0, life * 1.2, dcol, col)
 		"shrug", "stop":
-			_flash(S, "shot_hit", x, y, z, 45.0, life * 0.8, col)
-			_add("ring", x, y, z, 70.0, life * 0.8, col)
+			_flash(S, "shot_hit", x, y, z, 45.0 * hk, life * 0.8, col)
+			_add("ring", x, y, z, 70.0 * hk, life * 0.8, col)
 		"dodge":
 			pass
 		_:
-			var sz: float = clampf(40.0 + amt * 1.3, 45.0, 130.0)
+			var sz: float = clampf(40.0 + amt * 1.3, 45.0, 130.0) * hk
 			_flash(S, "shot_hit", x, y, z, sz, life, col)
 			_add("ring", x, y, z, sz * 1.6, life * 1.1, col)
 
