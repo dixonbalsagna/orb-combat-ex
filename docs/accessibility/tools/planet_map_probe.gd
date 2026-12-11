@@ -1,7 +1,7 @@
 extends SceneTree
 ## Accessibility's planet-map probe (planet-map-read.md, 2026-12-11). Reads UI's layout, legend and globe code; changes nothing.
 ##   bash tools/godot-run.sh --headless --path . --script res://docs/accessibility/tools/planet_map_probe.gd
-## 1. At each screen, text size and map size: whether the left column still clears the map, and how many control-list rows fit.
+## 1. At each screen, text size and map choice (Auto, the default, then a picked Small, Medium and Large): whether the left column still clears the map, and how many control-list rows fit.
 ## 2. Reduce motion with two marks about a quarter turn apart (two people, or a watched match): how often the globe cuts.
 
 func _initialize() -> void:
@@ -19,7 +19,7 @@ func _run() -> void:
 		for mult in [1.0, 1.25, 1.5]:
 			UiText.size_mult = mult
 			var base_rows := -1
-			for key in ["", "small", "medium", "large"]:
+			for key in ["", "auto", "small", "medium", "large"]:
 				var l := UiLayout.new()
 				l.map_size = key
 				l.compute(vp)
@@ -86,7 +86,7 @@ func _run() -> void:
 	for hints in ["auto", "off"]:
 		for mult2 in [1.0, 1.5]:
 			var line := "HUD control_hints=%s text %.2f:" % [hints, mult2]
-			for key2 in ["small", "medium", "large"]:
+			for key2 in ["auto", "small", "medium", "large"]:
 				hud.set_option("control_hints", hints)
 				hud.set_option("text_size", mult2)
 				hud.set_option("planet_map", key2)

@@ -30,7 +30,13 @@ Accessibility and Localization, for the EP before Orb decides whether the map is
 
 **A picked Large (or Small) costing rows.** Marked as the player's choice, per the EP's ruling. **My checklist does not say otherwise:** it does not name the map, no row sets a number of list rows, and the map is off on main, where the marks are taken. The worst case from 720p up is a picked Large at Larger text: one row of four, and Small, Medium or Off gives them back. Below 720 high (under the checklist's screen, row V2) a picked Small or Large at big text can leave no list at all while Control hints says Always; if such a window ever counts, row U3 would not hold there.
 
-**One thing to know, not a fail:** the layout cannot tell a **picked** Medium from the default, so a player who chooses Medium also gets Small at 720p with Larger text, and no globe in a 576-high window. That is the one case where the size row does not do what it says. If that matters, naming the default "Auto" would settle it (UI; Legal for the word).
+### Auto (2026-12-11, the same day)
+
+The Planet map row is now **Off, Auto, Small, Medium, Large**, with **Auto** the default. This settles the one thing I noted (a picked Medium behaved as the default): **a picked Medium is now drawn as picked.**
+
+- **Wherever this read says the default size, or "Medium (default)", read Auto:** Medium, drawn Small or left out when the control list needs the room. Row 8 is marked on Auto, as is the step-down fix proposed in the first read.
+- Probe on the code that landed as 1d6c88cf3: on Auto the list holds as many rows as with no map at all four screens and three text sizes. A picked Medium costs rows only at 1280x720 with Larger text (4 to 2) and in a 576-high window; like a picked Large, that is the player's choice.
+- The help line adds "Auto is Medium, drawn smaller or hidden when your control list needs the room." Row 12 still passes. `text_size_check` with both map switches on: 0 failed.
 
 ---
 
