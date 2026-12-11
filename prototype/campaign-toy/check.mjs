@@ -148,6 +148,11 @@ if (shotDir) {
   shot('14-setup', go(reach.setup));
   shot('15-planet-B-planet12', go(T => { reach.toy(T); toRow(T, 'tplanet'); press(T, 'right', 'b'); toRow(T, 'continue'); press(T, 'a'); }));
   shot('16-planet-B-big', go(T => { reach.toy(T); toRow(T, 'tplanet'); press(T, 'left', 'b'); toRow(T, 'continue'); press(T, 'a'); }));
+  for (const key of DATA.order) { // every planet: its globe screen, and a dealt card workshop
+    const on = T => { reach.toy(T); toRow(T, 'tplanet'); while (T.save().planet !== key) press(T, 'right'); };
+    shot('p-' + key + '-globe', go(T => { on(T); press(T, 'b'); toRow(T, 'continue'); press(T, 'a'); }));
+    shot('p-' + key + '-cards', go(T => { on(T); toRow(T, 'gallery'); press(T, 'a'); }));
+  }
   console.log('pictures in', shotDir);
 }
 console.log(fails ? fails + ' check(s) failed' : 'all checks passed');

@@ -410,7 +410,12 @@ function tick(dt) {
 
 // ---------- drawing ----------
 const C = { bg: '#070a11', panel: '#0b0d14', ink: '#f4f1ea', dim: '#b9b6ad', quiet: '#868d9c', edge: '#2b3243', gold: '#f2c14e', dark: '#10121a', sea: '#0d1626', lit: '#1b2030' };
-const BIO = { plains: '#9db466', savanna: '#c2b660', forest: '#4f8f5e', jungle: '#2f7a57', taiga: '#5f8f7d', tundra: '#a9a98f', wetland: '#6f9a86', desert: '#d6b572', beach: '#e2d3a2', highland: '#a39a7c', mountains: '#8f8a84', volcanic: '#8a514c', ice_sheet: '#e8eef2', sea_ice: '#9fbfcf', ocean: '#1b3a5c' };
+// Colours are the game's own, from data/art/biomes.json: each biome's from-space tone for the globe and the flat map,
+// and its ground, rock and plant tones for a band or a card's scenery.
+const ORBIT = { plains: '#82b362', savanna: '#a8a25c', forest: '#3e7b4e', jungle: '#3e975c', taiga: '#497266', tundra: '#a1ac96', wetland: '#5a9286', desert: '#dbb781', beach: '#d6cfa6', highland: '#918486', mountains: '#8e8d86', volcanic: '#525361', ice_sheet: '#e6e6e3', sea_ice: '#bacbda', ocean: '#2f6894' };
+const GROUND = { plains: '#70a246', savanna: '#c0a650', forest: '#487a38', jungle: '#386e36', taiga: '#57705f', tundra: '#738868', wetland: '#5f804e', desert: '#d8b868', beach: '#d8c088', highland: '#8c8070', mountains: '#7e786c', volcanic: '#4a464e', ice_sheet: '#ebe8e2', sea_ice: '#e3e4e0', ocean: '#1b3a5c' };
+const VEG = { plains: '#3b7634', savanna: '#5b8434', forest: '#327c3a', jungle: '#3a8f3c', taiga: '#2a5444', tundra: '#5f7248', wetland: '#5a8048', desert: '#4d8040', beach: '#4a9440', highland: '#6c4660', mountains: '#2c5e3e', volcanic: '#4a6a38', ice_sheet: '#ebe8e2', sea_ice: '#e3e4e0', ocean: '#3f7a50' };
+const NIGHT = '#0b0d14';
 const FONT = '"Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif';
 let X; // the canvas context being drawn to
 function font(size, weight) { if (size < S.minFont) S.minFont = size; X.font = (weight || 400) + ' ' + size + 'px ' + FONT; }
@@ -482,67 +487,94 @@ const SKY = { dawn: ['#27314f', '#b98568', '#e0b48a'], day: ['#234a6e', '#4f7fa6
 const TIMES = ['dawn', 'day', 'day', 'dusk', 'night'];
 function mixc(a, b, t) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = sh => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t); return '#' + ((1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0)).toString(16).slice(1); }
 function poly(pts, fill, stroke, lw) { X.beginPath(); pts.forEach((q, i) => (i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1]))); X.closePath(); if (fill) { X.fillStyle = fill; X.fill(); } if (stroke) { X.strokeStyle = stroke; X.lineWidth = lw || 1.2; X.stroke(); } }
+function ngon(x, y, r, n, fill, stroke, lw) { const pts = []; for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 6.2832; pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } poly(pts, fill, stroke, lw); }
+const smoke = (x, y, col) => [6, 8, 10].forEach((r, i) => ngon(x + i * 6, y - i * 9, r, 8, col)); // three flat shapes, standing still
 function scenery(x, y, w, h, r) { // the ground, the sky and any town at one place, with its damage
-  const sd = 'sc' + r.seed, sky = SKY[r.time], dark = r.time === 'night' ? 0.55 : r.time === 'dusk' ? 0.35 : r.time === 'dawn' ? 0.25 : 0.1, G = r.ground, INK = '#0b0d14';
-  const g0 = mixc(BIO[G] || BIO.plains, INK, dark), g1 = mixc(g0, INK, 0.35), far = mixc(mixc(BIO[G] || BIO.plains, sky[1], 0.6), INK, dark * 0.6);
+  const sd = 'sc' + r.seed, sky = SKY[r.time], dark = r.time === 'night' ? 0.55 : r.time === 'dusk' ? 0.35 : r.time === 'dawn' ? 0.25 : 0.1, G = r.ground, INK = NIGHT;
+  const settled = r.settle !== 'none', snowy = r.weather === 'snow', base = GROUND[G] || GROUND.plains, veg = VEG[G] || VEG.plains;
+  const g0 = snowy ? mixc(mixc(base, INK, dark), '#e8eef2', 0.35) : mixc(base, INK, dark), g1 = mixc(g0, INK, 0.35), far = mixc(mixc(base, sky[1], 0.6), INK, dark * 0.6), smokeCol = mixc('#6e6a70', sky[0], 0.3);
   X.fillStyle = sky[0]; X.fillRect(x, y, w, h); X.fillStyle = sky[1]; X.fillRect(x, y + h * 0.34, w, h * 0.4); X.fillStyle = sky[2]; X.fillRect(x, y + h * 0.56, w, h * 0.2);
   circle(x + w * (0.14 + 0.72 * rnd(sd, 'sun')), y + h * (r.time === 'day' ? 0.2 : r.time === 'night' ? 0.22 : 0.5), h * 0.085, r.time === 'night' ? '#dfe6f2' : '#f6dfa6');
   if (r.time === 'night') for (let i = 0; i < 14; i++) circle(x + w * rnd(sd, 'st', i), y + h * 0.3 * rnd(sd, 'sy', i), 0.9, '#dfe6f2');
-  else for (let i = 0; i < 3; i++) { const cw = w * (0.12 + 0.14 * rnd(sd, 'cw', i)); fillR(x + (w - cw) * rnd(sd, 'cx', i), y + h * (0.1 + 0.2 * rnd(sd, 'cy', i)), cw, 5, 2.5, mixc(sky[2], '#ffffff', 0.25)); }
+  else for (let i = 0; i < 3; i++) { // clouds: flat six-point shapes, one step lighter than the sky behind them
+    const cw = 24 + 16 * rnd(sd, 'cw', i), cx = x + (w - cw) * rnd(sd, 'cx', i), cy = y + h * (0.06 + 0.2 * rnd(sd, 'cy', i));
+    poly([[cx, cy + 3.5], [cx + 5, cy], [cx + cw - 5, cy], [cx + cw, cy + 3.5], [cx + cw - 5, cy + 7], [cx + 5, cy + 7]], mixc(sky[0], '#ffffff', 0.15));
+  }
   const hz = y + h * 0.72, low = y + h - hz;
   const ridge = (amp, n, key, col, jag) => { const pts = [[x, hz]]; for (let i = 0; i <= n; i++) pts.push([x + w * i / n, hz - amp * (jag ? (i % 2 ? 0.4 + 0.6 * rnd(sd, key, i) : 0.18 * rnd(sd, key, i)) : 0.3 + 0.7 * rnd(sd, key, i))]); pts.push([x + w, hz]); poly(pts, col); return pts; };
   if (G === 'mountains' || G === 'highland' || G === 'volcanic') { const pts = ridge(h * (G === 'mountains' ? 0.5 : 0.3), 12, 'r1', far, true); if (G === 'mountains') pts.forEach(q => { if (hz - q[1] > h * 0.32) poly([[q[0], q[1]], [q[0] - 6, q[1] + 9], [q[0] + 6, q[1] + 9]], '#e8eef2'); }); }
   else if (G !== 'ocean' && G !== 'sea_ice') ridge(h * (G === 'desert' ? 0.14 : 0.2), 9, 'r1', far, false);
   const water = G === 'ocean' || G === 'beach' || G === 'wetland' || G === 'sea_ice';
-  X.fillStyle = water ? mixc('#2c5a85', INK, dark) : g0; X.fillRect(x, hz, w, low);
+  X.fillStyle = water ? mixc('#2c78a8', INK, dark + 0.25) : g0; X.fillRect(x, hz, w, low);
   if (water) for (let i = 0; i < 6; i++) { const wy = hz + 5 + i * (low - 8) / 6, wx = x + w * rnd(sd, 'wv', i) * 0.7; line([[wx, wy], [wx + 26 + 30 * rnd(sd, 'wl', i), wy]], mixc('#9fbfcf', INK, dark), 1.5); }
   if (G === 'beach') poly([[x, y + h], [x, hz + low * 0.55], [x + w * 0.5, hz + low * 0.3], [x + w, hz + low * 0.6], [x + w, y + h]], g0);
+  // ground cover: with a town on the card it is lighter and lower, so the town stands out
+  const treeCol = row => mixc(veg, INK, settled ? dark + 0.10 + row * 0.08 : dark + 0.25 + row * 0.12), treeMax = settled ? h * 0.14 : h;
   const tri = (cx, by, half, th, col) => poly([[cx - half, by], [cx, by - th], [cx + half, by]], col);
-  if (G === 'forest' || G === 'taiga') for (let row = 0; row < 2; row++) for (let i = 0; i < 16; i++) tri(x + w * (i + rnd(sd, 'tx', row, i)) / 16, hz + 3 + row * 7, G === 'taiga' ? 4.5 : 6.5, (G === 'taiga' ? 20 : 15) + 9 * rnd(sd, 'th', row, i), mixc(BIO[G], INK, dark + 0.25 + row * 0.12));
-  if (G === 'jungle') for (let i = 0; i < 20; i++) circle(x + w * rnd(sd, 'jx', i), hz - 2 - 10 * rnd(sd, 'jy', i), 8 + 6 * rnd(sd, 'jr', i), mixc(BIO.jungle, INK, dark + 0.15 + 0.3 * rnd(sd, 'jc', i)));
+  if (G === 'forest' || G === 'taiga') for (let row = 0; row < 2; row++) for (let i = 0; i < 16; i++) tri(x + w * (i + rnd(sd, 'tx', row, i)) / 16, hz + 3 + row * 7, G === 'taiga' ? 4.5 : 6.5, Math.min(treeMax, (G === 'taiga' ? 20 : 15) + 9 * rnd(sd, 'th', row, i)), treeCol(row));
+  if (G === 'jungle') for (let i = 0; i < 20; i++) ngon(x + w * rnd(sd, 'jx', i), hz - 2 - (settled ? 4 : 10) * rnd(sd, 'jy', i), Math.min(treeMax * 0.6, 8 + 6 * rnd(sd, 'jr', i)), 8, mixc(veg, INK, dark + (settled ? 0.08 : 0.15) + (settled ? 0.12 : 0.3) * rnd(sd, 'jc', i)));
   if (G === 'savanna' || G === 'plains') {
-    for (let i = 0; i < (G === 'savanna' ? 4 : 1); i++) { const cx = x + w * (0.12 + 0.76 * rnd(sd, 'sv', i)), th = 16 + 8 * rnd(sd, 'sh', i); line([[cx, hz + 4], [cx, hz + 4 - th]], g1, 2.2); X.fillStyle = g1; X.beginPath(); X.ellipse(cx, hz + 4 - th, G === 'savanna' ? 13 : 8, G === 'savanna' ? 4.5 : 8, 0, 0, 6.2832); X.fill(); }
+    for (let i = 0; i < (G === 'savanna' ? 4 : 1); i++) { const cx = x + w * (0.12 + 0.76 * rnd(sd, 'sv', i)), th = Math.min(treeMax, 16 + 8 * rnd(sd, 'sh', i)), half = G === 'savanna' ? 13 : 8; line([[cx, hz + 4], [cx, hz + 4 - th]], treeCol(1), 2.2); poly([[cx - half, hz + 4 - th], [cx - half * 0.5, hz - th - 1], [cx + half * 0.5, hz - th - 1], [cx + half, hz + 4 - th], [cx + half * 0.5, hz + 8 - th], [cx - half * 0.5, hz + 8 - th]], treeCol(0)); }
     for (let i = 0; i < 26; i++) { const gx = x + w * rnd(sd, 'gx', i), gy = hz + 5 + (low - 8) * rnd(sd, 'gy', i); line([[gx, gy], [gx + 2, gy - 5]], g1, 1.2); }
   }
-  if (G === 'desert') for (let i = 0; i < 2; i++) { X.fillStyle = i ? g1 : mixc(g0, '#ffffff', 0.12); X.beginPath(); const dy = hz + 6 + i * 10, dx = x + w * (0.1 + 0.4 * rnd(sd, 'dn', i)); X.moveTo(x, y + h); X.lineTo(x, dy + 8); X.quadraticCurveTo(dx, dy - 14, dx + w * 0.35, dy + 5); X.quadraticCurveTo(dx + w * 0.5, dy + 14, x + w, dy); X.lineTo(x + w, y + h); X.closePath(); X.fill(); }
-  if (G === 'wetland') for (let i = 0; i < 18; i++) { const rx = x + w * rnd(sd, 'rx', i), ry = hz + 8 + (low - 10) * rnd(sd, 'ry', i), col = mixc(BIO.wetland, INK, dark + 0.3); line([[rx, ry], [rx, ry - 11]], col, 1.4); circle(rx, ry - 12, 1.8, col); }
+  if (G === 'desert') for (let i = 0; i < 2; i++) { // dunes with hard edges, five points each
+    const dy = hz + 6 + i * 10, a = 0.18 + 0.14 * rnd(sd, 'dn', i), b = 0.68 + 0.14 * rnd(sd, 'dm', i);
+    poly([[x, y + h], [x, dy + 8], [x + w * a, dy - 12], [x + w * 0.48, dy + 5], [x + w * b, dy - 8], [x + w, dy + 3], [x + w, y + h]], i ? g1 : mixc(g0, '#ffffff', 0.12));
+  }
+  if (G === 'wetland') for (let i = 0; i < 18; i++) { const rx = x + w * rnd(sd, 'rx', i), ry = hz + 8 + (low - 10) * rnd(sd, 'ry', i), col = mixc(veg, INK, dark + 0.3); line([[rx, ry], [rx, ry - 11]], col, 1.4); ngon(rx, ry - 12, 2, 6, col); }
   if (G === 'tundra' || G === 'highland') for (let i = 0; i < 7; i++) { const rx = x + w * rnd(sd, 'kx', i), ry = hz + 8 + (low - 10) * rnd(sd, 'ky', i), k = 4 + 5 * rnd(sd, 'ks', i); poly([[rx - k, ry], [rx - k * 0.4, ry - k], [rx + k * 0.6, ry - k * 0.8], [rx + k, ry]], g1); }
   if (G === 'ice_sheet' || G === 'sea_ice') for (let i = 0; i < 6; i++) { const rx = x + w * rnd(sd, 'ix', i), ry = hz + 8 + (low - 10) * rnd(sd, 'iy', i), k = 8 + 10 * rnd(sd, 'is', i); poly([[rx - k, ry], [rx - k * 0.6, ry - k * 0.7], [rx + k * 0.3, ry - k], [rx + k, ry - k * 0.2], [rx + k * 0.8, ry]], mixc('#e8eef2', INK, dark), mixc('#9fbfcf', INK, dark), 1); }
-  if (G === 'volcanic') { const cx = x + w * (0.3 + 0.4 * rnd(sd, 'vx')), top = hz - h * 0.4; poly([[cx - 46, hz + 2], [cx - 12, top], [cx + 12, top], [cx + 46, hz + 2]], mixc('#3a2a2c', INK, dark)); for (let i = 0; i < 4; i++) circle(cx + 6 * i, top - 8 - i * 9, 6 + i * 2, null, mixc('#b9b6ad', INK, dark), 1.3); line([[cx - 4, top], [cx - 10, hz - h * 0.2]], '#c4573f', 2); line([[cx + 5, top], [cx + 14, hz - h * 0.14]], '#c4573f', 2); }
-  if (r.settle !== 'none') { // a city or a town, standing, damaged or fallen
+  if (G === 'volcanic') { const cx = x + w * (0.3 + 0.4 * rnd(sd, 'vx')), top = hz - h * 0.4; poly([[cx - 46, hz + 2], [cx - 12, top], [cx + 12, top], [cx + 46, hz + 2]], mixc('#3a2a2c', INK, dark)); smoke(cx + 2, top - 8, smokeCol); line([[cx - 4, top], [cx - 10, hz - h * 0.2]], '#c4573f', 2); line([[cx + 5, top], [cx + 14, hz - h * 0.14]], '#c4573f', 2); }
+  let roofTop = hz;
+  if (settled) { // a city or a town: standing, damaged or fallen
     const sil = mixc('#1a2233', '#05070c', dark), fallen = r.state === 'fallen', dmg = r.state === 'damaged', city = r.settle === 'city', n = city ? 10 : 4, x0 = x + w * (city ? 0.14 : 0.3), span = w * (city ? 0.72 : 0.4), by = hz + 5;
+    const edge = mixc(sky[2], '#f4f1ea', 0.2), leans = dmg ? Math.floor(rnd(sd, 'lean') * n) : -1;
+    if (dmg || fallen) smoke(x + w * 0.42, hz - h * (city && !fallen ? 0.5 : 0.24), smokeCol);
     for (let i = 0; i < n; i++) {
-      const bw = (city ? 11 : 15) + 6 * rnd(sd, 'bw', i), bx = x0 + span * i / n + 4 * rnd(sd, 'bx', i), bh = (city ? 18 + 34 * rnd(sd, 'bh', i) : 9 + 5 * rnd(sd, 'bh', i)) * (fallen ? 0.3 : 1);
-      if (fallen) { X.strokeStyle = C.ink; X.lineWidth = 1.2; X.strokeRect(bx, by - bh, bw, bh); poly([[bx + bw, by], [bx + bw + 9, by], [bx + bw + 4, by - 5]], sil); }
-      else if (!city) poly(dmg && i % 2 ? [[bx, by], [bx, by - bh], [bx + bw * 0.35, by - bh - 4], [bx + bw * 0.55, by - bh * 0.5], [bx + bw, by - bh * 0.7], [bx + bw, by]] : [[bx, by], [bx, by - bh], [bx + bw / 2, by - bh - 8], [bx + bw, by - bh], [bx + bw, by]], sil);
-      else if (dmg && rnd(sd, 'dm', i) < 0.5) poly([[bx, by], [bx, by - bh * 0.7], [bx + bw * 0.4, by - bh * 0.55], [bx + bw * 0.6, by - bh * 0.85], [bx + bw, by - bh * 0.6], [bx + bw, by]], sil);
-      else { X.fillStyle = sil; X.fillRect(bx, by - bh, bw, bh); }
+      const bw = (city ? 11 : 15) + 6 * rnd(sd, 'bw', i), bx = x0 + span * i / n + 4 * rnd(sd, 'bx', i), bh = city ? 18 + 34 * rnd(sd, 'bh', i) : 9 + 5 * rnd(sd, 'bh', i);
+      if (fallen) { // what is left: a low shape in the town's own dark, a quiet outline, and rubble
+        const fh = bh * 0.3; X.fillStyle = sil; X.fillRect(bx, by - fh, bw, fh); X.strokeStyle = C.dim; X.lineWidth = 1; X.strokeRect(bx + 0.5, by - fh + 0.5, bw - 1, fh - 1); poly([[bx + bw, by], [bx + bw + 18, by], [bx + bw + 8, by - 5]], sil); continue;
+      }
+      const broken = dmg && rnd(sd, 'dm', i) < 0.65, cut = broken ? 0.5 + 0.3 * rnd(sd, 'ct', i) : 1;
+      const roof = !city ? (broken ? [[bx, by - bh], [bx + bw * 0.35, by - bh - 4], [bx + bw * 0.55, by - bh * 0.5], [bx + bw, by - bh * 0.7]] : [[bx, by - bh], [bx + bw / 2, by - bh - 8], [bx + bw, by - bh]])
+        : broken ? [[bx, by - bh * cut], [bx + bw * 0.4, by - bh * (cut - 0.14)], [bx + bw * 0.6, by - bh * Math.min(1, cut + 0.2)], [bx + bw, by - bh * (cut - 0.08)]] : [[bx, by - bh], [bx + bw, by - bh]];
+      roofTop = Math.min(roofTop, by - bh - (city ? 0 : 8));
+      X.save(); if (i === leans) { X.translate(bx + bw / 2, by); X.rotate(6 * D2R); X.translate(-(bx + bw / 2), -by); }
+      poly([[bx, by]].concat(roof, [[bx + bw, by]]), sil); line(roof, edge, 1); // the light top edge is what lifts a roof off trees and a night sky
+      if (r.time === 'night' && rnd(sd, 'win', i) < 0.3) { X.fillStyle = '#e0b45c'; X.fillRect(Math.round(bx + bw * 0.35), Math.round(by - bh * cut * 0.55), 2, 2); }
+      X.restore();
     }
-    if (r.landmark && !fallen) { const lx = x + w * 0.5, lh = h * 0.56; X.fillStyle = sil; X.fillRect(lx - 6, by - lh, 12, lh); poly([[lx - 8, by - lh], [lx, by - lh - 12], [lx + 8, by - lh]], sil); circle(lx, by - lh + 10, 4.2, sky[2], sil, 1); }
-    if (dmg || fallen) for (let i = 0; i < 4; i++) circle(x + w * 0.42 + i * 7, hz - h * 0.3 - i * 9, 5 + i * 2, null, mixc('#b9b6ad', sky[0], 0.3), 1.3); // smoke, standing still
+    if (r.landmark && !fallen) { // the clock tower: a tall slab, a pointed cap and a plain eight-sided face
+      const lx = x + w * 0.5, lh = h * 0.56; X.fillStyle = sil; X.fillRect(lx - 6, by - lh, 12, lh); poly([[lx - 8, by - lh], [lx, by - lh - 12], [lx + 8, by - lh]], sil); line([[lx - 8, by - lh], [lx, by - lh - 12], [lx + 8, by - lh]], edge, 1);
+      ngon(lx, by - lh + 10, 4.6, 8, mixc(sky[2], '#f4f1ea', 0.45)); line([[lx, by - lh + 10], [lx, by - lh + 7]], sil, 1); line([[lx, by - lh + 10], [lx + 2.4, by - lh + 11]], sil, 1); roofTop = Math.min(roofTop, by - lh - 12);
+    }
   }
   X.fillStyle = g1; X.fillRect(x, y + h - 6, w, 6);
   if (r.weather === 'rain') for (let i = 0; i < 40; i++) { const rx = x + w * rnd(sd, 'px', i), ry = y + h * rnd(sd, 'py', i); line([[rx, ry], [rx - 4, ry + 10]], mixc(sky[2], '#ffffff', 0.35), 1); }
-  if (r.weather === 'snow') for (let i = 0; i < 46; i++) circle(x + w * rnd(sd, 'px', i), y + h * rnd(sd, 'py', i), 1.3, '#e8eef2');
+  if (snowy) for (let i = 0; i < 28; i++) { const fy = y + h * rnd(sd, 'py', i); if (settled && fy > roofTop - 3 && fy < hz + 6) continue; circle(x + w * rnd(sd, 'px', i), fy, i % 2 ? 2.0 : 1.2, '#e8eef2'); } // none over the skyline
 }
 const POSES = { // a plain posed figure, in body units: the head, then limbs as thick lines. A stand-in, not a fighter's design.
-  crossed: { head: [0, 3.55], seg: [[0, 3.0, 0, 1.7, 0.95], [-0.25, 1.7, -0.38, 0.25, 0.42], [0.25, 1.7, 0.42, 0.4, 0.42], [-0.55, 2.85, 0.4, 2.3, 0.36], [0.55, 2.85, -0.4, 2.3, 0.36]] },
+  crossed: { head: [0, 3.55], seg: [[0, 3.0, 0, 1.7, 0.95], [-0.25, 1.7, -0.38, 0, 0.42], [0.25, 1.7, 0.42, 0, 0.42]], over: [[-0.55, 2.85, 0.4, 2.3, 0.36], [0.55, 2.85, -0.4, 2.3, 0.36]] },
   point: { head: [0, 3.55], seg: [[0, 3.0, 0, 1.7, 0.95], [-0.25, 1.7, -0.7, 0, 0.42], [0.25, 1.7, 0.6, 0, 0.42], [0.5, 2.9, 1.7, 3.15, 0.32], [-0.5, 2.9, -0.8, 1.9, 0.34]] },
   fist: { head: [0, 3.55], seg: [[0, 3.0, 0, 1.7, 0.95], [-0.25, 1.7, -0.6, 0, 0.42], [0.25, 1.7, 0.5, 0, 0.42], [0.5, 2.9, 0.95, 3.5, 0.34], [0.95, 3.5, 0.75, 4.3, 0.34], [-0.5, 2.9, -0.9, 2.0, 0.34]] },
   ready: { head: [0.15, 3.5], seg: [[0.1, 3.0, -0.1, 1.7, 0.95], [-0.3, 1.7, -0.9, 0.9, 0.42], [-0.9, 0.9, -0.8, 0, 0.4], [0.1, 1.7, 0.7, 1.0, 0.42], [0.7, 1.0, 0.9, 0, 0.4], [0.5, 2.8, 0.95, 2.3, 0.34], [0.95, 2.3, 1.05, 3.0, 0.34], [-0.35, 2.8, 0.25, 2.4, 0.34]] },
 };
 function figure(cx, by, u, pose, fill, rim) {
-  const P = POSES[pose] || POSES.ready, pass = (extra, col) => { X.strokeStyle = col; X.lineCap = 'round'; P.seg.forEach(g => { X.lineWidth = g[4] * u + extra; X.beginPath(); X.moveTo(cx + g[0] * u, by - g[1] * u); X.lineTo(cx + g[2] * u, by - g[3] * u); X.stroke(); }); circle(cx + P.head[0] * u, by - P.head[1] * u, 0.42 * u + extra / 2, col); };
-  pass(3.5, rim); pass(0, fill);
+  const P = POSES[pose] || POSES.ready;
+  const limbs = (segs, extra, col) => { X.strokeStyle = col; X.lineCap = 'round'; segs.forEach(g => { X.lineWidth = g[4] * u + extra; X.beginPath(); X.moveTo(cx + g[0] * u, by - g[1] * u); X.lineTo(cx + g[2] * u, by - g[3] * u); X.stroke(); }); };
+  limbs(P.seg, 3.5, rim); ngon(cx + P.head[0] * u, by - P.head[1] * u, 0.45 * u + 1.75, 8, rim);
+  limbs(P.seg, 0, fill); ngon(cx + P.head[0] * u, by - P.head[1] * u, 0.45 * u, 8, fill);
+  if (P.over) { limbs(P.over, 3, rim); limbs(P.over, 0, fill); } // arms across the chest are drawn last, rim then fill, so they read against the body
 }
 function character(x, y, w, h, r) { // who is waiting: a posed figure on a plain ground, with the fighter's name
-  const sd = 'ch' + r.seed, sky = SKY[r.time === 'day' ? 'dusk' : r.time];
+  const sd = 'ch' + r.seed, sky = SKY[r.time === 'day' ? 'dusk' : r.time], tone = mixc(sky[0], sky[2], 0.30);
   X.fillStyle = sky[0]; X.fillRect(x, y, w, h); X.fillStyle = sky[1]; X.fillRect(x, y + h * 0.62, w, h * 0.38);
-  for (let i = 0; i < 6; i++) { const sx = x + w * rnd(sd, 'bx', i), sw = 8 + 26 * rnd(sd, 'bw', i); poly([[sx, y + h], [sx + sw, y + h], [sx + sw + h * 0.6, y], [sx + h * 0.6, y]], mixc(sky[0], sky[2], 0.16)); } // slanted bars, standing still
+  for (let i = 0; i < 6; i++) { const sx = x + w * rnd(sd, 'bx', i), sw = 8 + 26 * rnd(sd, 'bw', i); poly([[sx, y + h], [sx + sw, y + h], [sx + sw + h * 0.6, y], [sx + h * 0.6, y]], tone); } // slanted bars, standing still
   const cx = x + w * (r.partner ? 0.42 : 0.5), by = y + h * 0.92, u = h * 0.2;
-  for (let i = 0; i < 3; i++) { X.strokeStyle = mixc(sky[2], '#ffffff', 0.2); X.lineWidth = 1.4; X.beginPath(); X.ellipse(cx, by - u * 2, u * (1.5 + i * 0.5), u * (2.5 + i * 0.4), 0, 0, 6.2832); X.stroke(); }
+  poly([[cx - u * 2.4, by], [cx - u * 0.9, by], [cx + u * 1.2, y], [cx - u * 0.5, y]], tone); poly([[cx + u * 0.2, by], [cx + u * 1.3, by], [cx + u * 3.3, y], [cx + u * 2.4, y]], tone); // two flat wedges behind the figure
+  X.fillStyle = mixc(sky[0], NIGHT, 0.3); X.fillRect(x, y + h * 0.88, w, h * 0.12); // the floor every figure stands on
   if (r.partner) figure(x + w * 0.7, by, u * 0.8, 'ready', '#05070c', mixc(sky[2], '#ffffff', 0.1));
-  figure(cx, by - (r.pose === 'crossed' ? u * 0.5 : 0), u, r.pose, '#05070c', mixc(sky[2], '#ffffff', 0.35));
+  figure(cx, by, u, r.pose, '#05070c', mixc(sky[2], '#ffffff', 0.35));
 }
 function routePic(x, y, w, h, r) { // the way an episode went, drawn small
   X.fillStyle = C.sea; X.fillRect(x, y, w, h);
@@ -582,7 +614,7 @@ function picture(x, y, w, h, r) {
   if (cap2) { let cx = x + 12; if (r.mark && r.kind !== 'character') { flatMark(cx + 6, y + h - 17, r.mark[0], r.mark[1]); cx += 18; } tx(fit(cap2 + (r.kind === 'changed' && r.mark && r.mark[1] !== 'standing' ? ', ' + r.mark[1] : ''), w - 30, 14), cx, y + h - 12, { size: 14, weight: 700, halo: true }); }
   if (r.lost) { poly([[x, y], [x + 156, y], [x + 132, y + 26], [x, y + 26]], C.ink); tx('TO BE CONTINUED', x + 10, y + 18, { size: 14, weight: 700, fill: C.dark }); }
   if (r.fight) { const fw = tw(r.fight, 14, 700) + 18; fillR(x + 10, y + 10, fw, 24, 12, C.ink); tx(r.fight, x + 10 + fw / 2, y + 27, { size: 14, weight: 700, align: 'center', fill: C.dark }); }
-  if (r.lives >= 0) { const n = 3, bx = x + w - 16 - n * 14 - (r.partner ? 20 : 0); fillR(bx - 8, y + 10, n * 14 + 12 + (r.partner ? 20 : 0), 22, 11, 'rgba(7,10,17,0.78)'); for (let i = 0; i < n; i++) circle(bx + 4 + i * 14, y + 21, 4.2, i < r.lives ? C.ink : null, C.ink, 1.3); if (r.partner) p2Mark(bx + n * 14 + 12, y + 21, 0.6); }
+  if (r.lives >= 0) { const n = 3, bx = x + w - 16 - n * 14 - (r.partner ? 26 : 0); fillR(bx - 8, y + 10, n * 14 + 12 + (r.partner ? 26 : 0), 22, 11, 'rgba(7,10,17,0.78)'); for (let i = 0; i < n; i++) circle(bx + 4 + i * 14, y + 21, 4.2, i < r.lives ? C.ink : null, C.ink, 1.3); if (r.partner) p2Mark(bx + n * 14 + 15, y + 21, 0.85); }
 }
 function epCard(x, y, w, h, i, v) { // one episode's card: its picture, its number, how it stands, and its five fights
   const sv = v.sv, e = sv.eps[i], st = epState(sv, i), lit = i === v.lit, ph = h - 84;
@@ -642,11 +674,12 @@ function globe(cx, cy, R, c, v, o) {
   const pr = q => ({ x: cx + R * dot(q, east), y: cy - R * dot(q, north), z: dot(q, c) });
   circle(cx, cy, R + 5, C.sea, C.edge, 1.5);
   const lat = p.lattice(o.n || 5200), base = (o.dot || 4.6);
-  for (const g in lat) {
-    X.fillStyle = BIO[g] || BIO.plains; X.beginPath();
-    for (const q of lat[g]) { const z = dot(q, c); if (z <= 0.04) continue; const r = base * (z > 0.75 ? 1 : z > 0.45 ? 0.8 : 0.55), x = cx + R * dot(q, east), y = cy - R * dot(q, north); X.moveTo(x + r, y); X.arc(x, y, r, 0, 6.2832); }
-    X.fill();
+  for (const g in lat) { // shaded by facing, so the disc reads as a ball: full colour at the middle, toward the sea's colour at the rim
+    const col = ORBIT[g] || ORBIT.plains, ice = g === 'sea_ice' || g === 'ice_sheet' ? 1.25 : 1, tone = [[], [], []];
+    for (const q of lat[g]) { const z = dot(q, c); if (z > 0.04) tone[z > 0.75 ? 0 : z > 0.45 ? 1 : 2].push(cx + R * dot(q, east), cy - R * dot(q, north)); }
+    tone.forEach((pts, i) => { if (!pts.length) return; const r = base * [1, 0.8, 0.55][i] * ice; X.fillStyle = i ? mixc(col, C.sea, i === 1 ? 0.15 : 0.35) : col; X.beginPath(); for (let k = 0; k < pts.length; k += 2) { X.moveTo(pts[k] + r, pts[k + 1]); X.arc(pts[k], pts[k + 1], r, 0, 6.2832); } X.fill(); });
   }
+  X.beginPath(); X.arc(cx, cy, R + 3, Math.PI * 1.03, Math.PI * 1.47); X.strokeStyle = mixc(C.sea, '#9fbfcf', 0.35); X.lineWidth = 2; X.lineCap = 'round'; X.stroke(); // light along the upper-left rim
   const arc = (a, b) => { const out = [], m = Math.max(2, Math.ceil(angle(a, b) / 2)); for (let i = 0; i <= m; i++) { const s = pr(slerp(a, b, i / m)); out.push(s.z > 0 ? [s.x, s.y] : null); } return out; };
   const path = pts => pts.slice(1).reduce((acc, q, i) => acc.concat(arc(pts[i], q), [null]), []);
   const ringLine = ring => { const out = []; for (let i = 0; i <= 120; i++) { const s = pr(ringPoint(ring, i * 3)); out.push(s.z > 0 ? [s.x, s.y] : null); } return out; };
@@ -684,7 +717,7 @@ function band(x0, base, w, ring, centre, v, o) {
   o = o || {}; const p = v.p, span = o.span || 180, bars = o.bars || 164, bw = w / bars, k = o.k || 1, tall = (o.tall || 80) * k;
   const top = deg => { const q = ringPoint(ring, deg), g = p.ground(q); return g === 'ocean' ? base - 5 * k : g === 'sea_ice' ? base - 8 * k : base - 9 * k - clamp(p.height(q), 0, 4600) / 4600 * tall; };
   const xOf = deg => { let d = ((deg - centre + 540) % 360) - 180; return x0 + (d / span + 1) * w / 2; };
-  for (let i = 0; i < bars; i++) { const deg = centre + ((i + 0.5) / bars * 2 - 1) * span, y = top(deg); X.fillStyle = BIO[p.ground(ringPoint(ring, deg))] || BIO.plains; X.fillRect(x0 + i * bw + 0.4, y, bw - 0.8, base - y); }
+  for (let i = 0; i < bars; i++) { const deg = centre + ((i + 0.5) / bars * 2 - 1) * span, y = top(deg); X.fillStyle = GROUND[p.ground(ringPoint(ring, deg))] || GROUND.plains; X.fillRect(x0 + i * bw + 0.4, y, bw - 0.8, base - y); }
   const on = onRing(p, ring).filter(x => Math.abs(((x.arc - centre + 540) % 360) - 180) < span - 1);
   for (const x of on) skyMark(xOf(x.arc), top(x.arc) + 1, x.pl.kind, stateOf(v.sv, x.pl.id), o.mk || k);
   return { xOf, top, on };
@@ -791,7 +824,7 @@ function mapC(v) {
 function flatDots(p, cell, r0, r1) { // the flat map's land is drawn once for each planet
   if (p._flat) return p._flat;
   const k = 2, cv = env.makeCanvas(Math.round(p.sw * cell * k), Math.round((r1 - r0) * cell * k)), g = cv.getContext('2d');
-  for (let r = r0; r < r1; r++) for (let c = 0; c < p.sw; c++) { const b = p.d.surface.legend[p.d.surface.biome[r][c]]; if (b === 'ocean') continue; g.fillStyle = BIO[b] || BIO.plains; g.beginPath(); g.arc((c + 0.5) * cell * k, (r - r0 + 0.5) * cell * k, cell * k * 0.39, 0, 6.2832); g.fill(); }
+  for (let r = r0; r < r1; r++) for (let c = 0; c < p.sw; c++) { const b = p.d.surface.legend[p.d.surface.biome[r][c]]; if (b === 'ocean') continue; g.fillStyle = ORBIT[b] || ORBIT.plains; g.beginPath(); g.arc((c + 0.5) * cell * k, (r - r0 + 0.5) * cell * k, cell * k * 0.39, 0, 6.2832); g.fill(); }
   return (p._flat = cv);
 }
 function legend(x, y, items) {
@@ -877,7 +910,7 @@ function flyScene(dimmed) {
   col.sites.forEach((s, i) => {
     const d = s.arc - f.x;
     if (f.arrive === i) return;
-    if (Math.abs(d) < span - 2) { const x = B.xOf(s.arc), g = B.top(s.arc) - (s.place >= 0 ? 84 : 20); for (let k = 0; k < 4; k++) circle(x + Math.sin(k * 1.7 + i) * 7, g - 10 - k * 15, 6 - k, null, C.ink, 1.4); tx(s.fight, x, g - 96, { size: 18, weight: 700, align: 'center', halo: true }); tx(s.name, x, g - 74, { size: 15, fill: C.dim, align: 'center', halo: true }); }
+    if (Math.abs(d) < span - 2) { const x = B.xOf(s.arc), g = B.top(s.arc) - (s.place >= 0 ? 84 : 20); smoke(x - 6, g - 14, mixc('#6e6a70', '#080c15', 0.15)); tx(s.fight, x, g - 96, { size: 18, weight: 700, align: 'center', halo: true }); tx(s.name, x, g - 74, { size: 15, fill: C.dim, align: 'center', halo: true }); }
     else { const left = d < 0, y = 150 + (left ? li++ : ri++) * 64, w = Math.max(tw(s.fight, 17, 700), tw(s.name, 14)) + 54, x = left ? 20 : W - 20 - w; fillR(x, y, w, 52, 12, C.panel); strokeR(x, y, w, 52, 12, C.edge, 1); line(left ? [[x + 22, y + 16], [x + 12, y + 26], [x + 22, y + 36]] : [[x + w - 22, y + 16], [x + w - 12, y + 26], [x + w - 22, y + 36]], C.ink, 2.2); tx(s.fight, left ? x + 34 : x + 20, y + 23, { size: 17, weight: 700 }); tx(s.name, left ? x + 34 : x + 20, y + 43, { size: 14, fill: C.dim }); }
   });
   if (S.p2.in) { const bx = B.xOf(S.p2.x); if (bx > 10 && bx < W - 10) { p2Mark(bx, 356, 1.5); tx('Player two', bx, 392, { size: 14, fill: C.dim, align: 'center' }); } else { const left = bx <= 10; tx(left ? '‹ Player two' : 'Player two ›', left ? 24 : W - 24, 120, { size: 15, fill: C.dim, align: left ? 'left' : 'right' }); } }
