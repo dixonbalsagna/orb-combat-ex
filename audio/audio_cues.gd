@@ -104,6 +104,7 @@ func consume(S: SimState, events: Array) -> Array:
 	var out: Array = []
 	out.append_array(brawl.begin(S, events))
 	beamtrial.begin(events)
+	horde.begin(events)
 	for e in events:
 		match e.type:
 			"damage":

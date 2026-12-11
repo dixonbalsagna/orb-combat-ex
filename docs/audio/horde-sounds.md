@@ -75,6 +75,17 @@ Measured on a staged send (`horde_sound_check`, "the roof send"):
 
 The crash is heavier than what it replaces with less of a spike, and its heard centroid is lower (694 Hz against 756). The levels are one number each in `horde_roof`. The two captions are the ones a building hit and a cracked wall already had. Nobody has listened to it.
 
+## The fall flight (a felled body flies on in another slot)
+
+Simulation's fall flight (GB-019, `docs/sim/fall-flight-api.md`; `data/fight/horde.json` `flight.enabled`, off on main): a felled body moves into a flight slot (5 to 8) in mid-flight, on cue `horde_carry`, so its place can refill at once.
+
+- **`horde_carry` is silent on purpose.** It is the same body on the same flight, so nothing new sounds.
+- **What is held by slot goes with the body** (`audio_horde.gd` `begin`): whether this body's fall has been heard (so its landing stays silent), and its footfall timer. This happens before any event of the tick is read, because the sim renames the tick's events to the new slots.
+- **Nothing else follows a pack body.** The whoosh of a medium's send is a one-shot placed where it starts, pack bodies have no voice, and Pile-On refuses beams, so no loop is attached to one.
+- **The case that would have gone wrong:** a body lands in a flight slot, and on the same tick another is carried into it. With nothing handed over, the old landing sounds (far above the screen) and the new fall is lost.
+
+Checked (`horde_sound_check`, "the fall flight"): one fall flown twice from the same start, left in its place and carried, makes the same sounds at the same places until it lands (a medium's send and a heavy's launch, three seeds each); the same-tick case, staged and in a real match, with a control; all nine slots.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

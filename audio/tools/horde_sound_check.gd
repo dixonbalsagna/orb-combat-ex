@@ -16,6 +16,7 @@ const CONTRACT: Array = [
 	["horde_blow", ["start", "air", "whiff", "off"]], ["horde_fall", ["dropped", "sent", "launched"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
 	["horde_down", [""]], ["horde_up", [""]], ["horde_join", ["fresh", "back"]], ["horde_leave", [""]], ["horde_rest", [""]], ["horde_lone", [""]],
 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
+	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
 var failed: int = 0
 var bank: AudioBank
@@ -48,6 +49,7 @@ func _run() -> void:
 	_roof()
 	_off()
 	if horde:
+		_flight()
 		_real()
 		_passive()
 		_target_real()
@@ -926,6 +928,176 @@ func _real() -> void:
 	ok(int(sounds.get("horde.wave", 0)) >= 1 and int(sounds.get("horde.arrive", 0)) >= 3 and int(sounds.get("horde.fall", 0)) >= 1 and int(sounds.get("horde.wind", 0)) + int(sounds.get("horde.behind", 0)) >= 1, "and each was heard: " + str(sounds))
 	ok(same, "the sim's state is the same with the sound read or not")
 	_wav("horde-play", timeline)
+
+
+## The fall flight (GB-019, docs/sim/fall-flight-api.md; behind horde.json flight.enabled, off on main): a felled body moves to a flight slot on
+## cue horde_carry, and the sim renames the tick's events to match. Staged cues first, in the order the sim hands them over; then real falls, each
+## flown twice from the same start, left in its place and carried, which must sound the same until it has landed.
+func _flight() -> void:
+	print("--- the fall flight")
+	var S := _match({"horde": true, "hordeFlight": true, "assists": [[], []]}, true)
+	var j: int = SimHorde.placeEnd()
+	ok(SimHorde.flights(S) == 4 and S.fighters.size() == j + 4, "with the flight on a horde match has %d slots, the flight slots %d to %d" % [S.fighters.size(), j, S.fighters.size() - 1])
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var carry: SimState.FxEvent = _one(S, j, "horde_carry", "2", "fodder")
+	var first: Array = _fall_cues(ac, S, [_one(S, j, "horde_fall", "sent", "fodder"), carry])
+	var landing: Array = _fall_cues(ac, S, [_one(S, j, "horde_fall", "sent", "fodder")])
+	ok(first.size() == 2 and landing.is_empty(), "a medium's send carried to a flight slot falls once (%d layers), and its landing there is silent" % first.size())
+	_heard(ac, S, _event(S, 2, "horde_arrive", "fodder"))
+	ok(_fall_cues(ac, S, [_one(S, 2, "horde_fall", "sent", "fodder")]).size() == 2, "the place it left refills and is heard when it falls again")
+
+	# the same tick: the flier in slot j lands, then another body falls and is carried into j. The sim renames the landing to the place (2),
+	# where that body now is.
+	var tick: Array = [_one(S, 2, "horde_fall", "sent", "bruiser"), _one(S, j, "horde_fall", "sent", "speedster"), _one(S, j, "horde_carry", "2", "speedster")]
+	ac.reset(41)
+	_fall_cues(ac, S, [_one(S, j, "horde_fall", "sent", "bruiser"), carry])
+	var both: Array = _fall_cues(ac, S, tick)
+	var after: Array = _fall_cues(ac, S, [_one(S, j, "horde_fall", "sent", "speedster")])
+	ok(both.size() == 2 and both.all(func(c): return c.pitch > 0.75) and after.is_empty(), "a landing and a new carry into the same slot on one tick: only the new fall is heard (the speedster's), and its landing is silent")
+	ac.reset(41)
+	_heard(ac, S, [_one(S, j, "horde_fall", "sent", "bruiser")])
+	var unswapped: Array = _heard(ac, S, tick)
+	ok(unswapped.size() == 2 and unswapped.all(func(c): return c.pitch < 0.75), "(control: with nothing handed over, that tick sounds the old landing and loses the new fall)")
+	var last: int = S.fighters.size() - 1
+	ac.reset(41)
+	ok(_fall_cues(ac, S, [_one(S, last, "horde_fall", "launched", "fodder")]).size() == 1 and _fall_cues(ac, S, [_one(S, last, "horde_fall", "sent", "fodder")]).is_empty(), "the last of the nine slots (%d) is heard like any other" % last)
+	SimCore.dispose(S)
+
+	var unknown: Dictionary = {}
+	for w in [2, 3]:
+		for sd in [41, 42, 43]:
+			var here: Dictionary = _flown(sd, w, false, unknown)
+			var there: Dictionary = _flown(sd, w, true, unknown)
+			var same: bool = here.cues == there.cues
+			var good: bool = there.slot >= j and here.landed > here.fell and here.fell == there.fell and here.landed == there.landed and here.at_landing == 0 and there.at_landing == 0
+			ok(good and same, "seed %d, a %s: carried to slot %d it sounds as it did in place (%d cues over %d ticks, %d of them its fall, none at its landing)%s" % [sd, "medium's send" if w == 2 else "heavy's launch", there.slot, there.cues.size(), there.landed - there.fell, there.at_fall, "" if same else ": FIRST DIFFERENCE " + _first_diff(here.cues, there.cues)])
+	var heard: Dictionary = _same_tick(41, true, unknown)
+	var lost: Dictionary = _same_tick(41, false, unknown)
+	ok(heard.slot >= j and heard.again == heard.slot and heard.falls == 2 and heard.at_flier == 2, "in a real match too: a fall carried into slot %d on the tick the last one landed there is heard, at the new flier (%d layers)" % [heard.slot, heard.at_flier])
+	ok(lost.again == lost.slot and lost.at_flier == 0, "(control: with nothing handed over, none of that tick's %d layers is at the new flier)" % lost.falls)
+	ok(unknown.is_empty(), "every horde cue those matches sent is in the data, horde_carry among them %s" % ", ".join(unknown.keys()))
+
+
+## One staged cue.
+func _one(S: SimState, actor: int, kind: String, text: String, source: String = "") -> SimState.FxEvent:
+	return _event(S, actor, kind, text, source)[0]
+
+
+## The falls the whole mapper makes of one tick's events.
+func _fall_cues(ac: AudioCues, S: SimState, events: Array) -> Array:
+	return ac.consume(S, events).filter(func(c): return c.cls == "horde.fall")
+
+
+func _flight_tick(S: SimState, ac: AudioCues, unknown: Dictionary, whole: bool = true) -> Array:
+	for e in S.out.fx:
+		if String(e.type) == "cue" and String(e.kind).begins_with("horde_") and ac.horde.rule_for(String(e.kind), String(e.text), String(e.source)).is_empty():
+			unknown["%s/%s" % [e.kind, e.text]] = true
+	var out: Array = []
+	if whole:
+		out = ac.consume(S, S.out.fx)
+	else:
+		for e in S.out.fx:
+			if String(e.type) == "cue":
+				ac.horde.on_cue(S, e, out)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return out
+
+
+## The first place whose body is in the fight (and, with `settled`, has been for a moment), or -1.
+func _in_fight(S: SimState, settled: bool) -> int:
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var M = S.fighters[k]
+		if not M.out and M.hd.phase >= (2 if settled else 1) and M.hd.phase <= 5 and (not settled or S.tick >= M.hd.ready + 10):
+			return k
+	return -1
+
+
+## As Simulation's fall_flight_check holds them: no place refills while the one flight is compared (with the carry the place is free to).
+func _hold_refills(S: SimState) -> void:
+	for k in range(SimHorde.seats, S.fighters.size()):
+		if S.fighters[k].out:
+			S.fighters[k].hd.t = 0
+
+
+## One real fall of weight w (2 a medium's send, 3 a heavy's launch) in a match with the flight on, left in its place or carried, heard until it
+## has landed: a line a cue (tick, class, sound, place), sorted within the tick, as bodies in another slot order draw other small variations.
+func _flown(sd: int, w: int, carried: bool, unknown: Dictionary) -> Dictionary:
+	var S := _match({"horde": true, "hordeFlight": true, "assists": [[], []]}, true)
+	S.game.seed = sd
+	var ac := AudioCues.new(bank)
+	ac.reset(sd)
+	var got: Dictionary = {"cues": [], "slot": -1, "fell": -1, "landed": -1, "at_fall": 0, "at_landing": 0}
+	for t in range(2400):
+		SimCore.step(S, null)
+		if got.fell < 0:
+			var k: int = _in_fight(S, true)
+			if k >= 0:
+				DirHorde._fell(S, S.fighters[0], S.fighters[k], w)
+				got.fell = S.tick
+				got.slot = SimHorde.carry(S, k, 0) if carried else k
+		if got.fell >= 0:
+			_hold_refills(S)
+		for e in S.out.fx:
+			if got.landed < 0 and S.tick > got.fell and got.fell >= 0 and String(e.type) == "cue" and String(e.kind) == "horde_fall" and int(e.actor) == got.slot and String(e.text) == "sent":
+				got.landed = S.tick
+		var made: Array = _flight_tick(S, ac, unknown)
+		if got.fell >= 0:
+			var lines: Array = []
+			for c in made:
+				lines.append("%d %s %s %d %d" % [S.tick, c.cls, c.sound, int(round(c.x)), int(round(c.y))])
+				if c.cls == "horde.fall" and S.tick == got.fell:
+					got.at_fall += 1
+				if c.cls == "horde.fall" and S.tick == got.landed:
+					got.at_landing += 1
+			lines.sort()
+			got.cues.append_array(lines)
+		if got.landed >= 0 and S.tick >= got.landed + 30:
+			break
+	SimCore.dispose(S)
+	return got
+
+
+## A real match: a medium's send carried; on the tick it lands, the next body falls and is carried into the slot just freed.
+func _same_tick(sd: int, whole: bool, unknown: Dictionary) -> Dictionary:
+	var S := _match({"horde": true, "hordeFlight": true, "assists": [[], []]}, true)
+	S.game.seed = sd
+	var ac := AudioCues.new(bank)
+	ac.reset(sd)
+	var got: Dictionary = {"slot": -1, "again": -1, "falls": 0, "at_flier": 0}
+	for t in range(2400):
+		SimCore.step(S, null)
+		var landed: bool = false
+		for e in S.out.fx:
+			if got.slot >= 0 and String(e.type) == "cue" and String(e.kind) == "horde_fall" and int(e.actor) == got.slot and String(e.text) == "sent":
+				landed = true
+		var k: int = _in_fight(S, got.slot < 0)
+		if k >= 0 and (got.slot < 0 or landed):
+			DirHorde._fell(S, S.fighters[0], S.fighters[k], 2)
+			var s: int = SimHorde.carry(S, k, 0)
+			if got.slot < 0:
+				got.slot = s
+			else:
+				got.again = s
+		var made: Array = _flight_tick(S, ac, unknown, whole).filter(func(c): return c.cls == "horde.fall")
+		if got.again >= 0:
+			got.falls = made.size()
+			for c in made:
+				if absf(c.y - S.fighters[got.again].y) < 1.0:   # at the new flier, not at the body parked far above the match
+					got.at_flier += 1
+			break
+	SimCore.dispose(S)
+	return got
+
+
+func _first_diff(a: Array, b: Array) -> String:
+	for i in range(maxi(a.size(), b.size())):
+		var x: String = a[i] if i < a.size() else "(nothing)"
+		var y: String = b[i] if i < b.size() else "(nothing)"
+		if x != y:
+			return "in place [%s], carried [%s]" % [x, y]
+	return ""
 
 
 ## Pile-On with the kept target on (Encounter's w11-kept-target; a build without it has no `target` block and this is skipped): a pad that leans every way

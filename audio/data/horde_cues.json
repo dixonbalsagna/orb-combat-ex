@@ -34,6 +34,7 @@
       "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3}
     },
+    "horde_carry": {"*": {"silent": "a felled body moves to a flight slot in mid-flight: the same body on the same flight, so nothing new sounds; what is held by slot goes with it (audio_horde.gd begin)"}},
     "horde_roof": {
       "crash": {"layers": [{"sound": "horde.roof.crash", "gain_db": -3.5, "pitch": 1.0}], "priority": 57, "cls": "build.hit", "cap": 2, "caption": "[building hit]"},
       "settle": {"layers": [{"sound": "horde.roof.settle", "gain_db": -9.0, "pitch": 1.0}], "priority": 44, "cls": "build.crack", "cap": 2, "caption": "[wall breaks]"}

@@ -31,6 +31,30 @@ func enabled() -> bool:
 	return bool(cfg.get("enabled", false))
 
 
+## The fall flight (docs/sim/fall-flight-api.md; GB-019, behind horde.json flight): on cue horde_carry the felled body in place `text` and the
+## away body in flight slot `actor` change slots, and the sim renames this tick's events to match. So whatever is held by slot changes with
+## them, before any event of the tick is read: the flight is heard as if it had stayed in its place. With the switch off the cue never comes.
+func begin(events: Array) -> void:
+	for e in events:
+		if String(e.type) == "cue" and String(e.kind) == "horde_carry":
+			var a: int = int(e.actor)
+			var b: int = int(String(e.text))
+			swap_slots(_fallen, a, b)
+			cues.world.carried(a, b)
+
+
+## A by-slot record after slots a and b change bodies.
+static func swap_slots(D: Dictionary, a: int, b: int) -> void:
+	var at_a = D.get(a)
+	var at_b = D.get(b)
+	D.erase(a)
+	D.erase(b)
+	if at_a != null:
+		D[b] = at_a
+	if at_b != null:
+		D[a] = at_b
+
+
 ## Every horde cue, by its rule. Returns nothing for a kind it does not know.
 func on_cue(S: SimState, e, out: Array) -> void:
 	if not enabled():

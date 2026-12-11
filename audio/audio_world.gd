@@ -289,6 +289,12 @@ func _flush(S: SimState, out: Array) -> void:
 	_due = keep
 
 
+## Two bodies changed slots (the horde's fall flight, audio_horde.gd begin): each one's footfall timer and foot go with it.
+func carried(a: int, b: int) -> void:
+	AudioHorde.swap_slots(_next_step, a, b)
+	AudioHorde.swap_slots(_slide_i, a, b)
+
+
 # ---- footfall: a fighter on the ground and moving
 
 func _steps(S: SimState, out: Array) -> void:
