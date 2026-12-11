@@ -1,165 +1,75 @@
-# Place names for the stored planet: a grammar
+# Place names for generated planets
 
-Owner: Narrative and Fighter Identity. Version 1, 2026-10-16. Asked by Game Design (`docs/design/run-mode.md` section 2): "a name grammar for the planet's places (12 cities, about 31 towns, landmarks), generated from each place's seed, original and Legal-screened." The banks and examples are `pending/place_names.json`. Everything is an option for Orb. Original; no real place, no franchise place; Legal screens the table once (section 5).
+Owner: Narrative and Fighter Identity. **Version 2, 2026-12-10** (version 1, 2026-10-16, was written for the old six-biome planet; it is in git history). For the campaign map: every city, town and large feature on a generated planet gets a name that sounds like it belongs with the nine canon names. **Options for Orb; Legal has not screened the new names.** Presentation only: nothing touches the sim or World's code.
 
-## 1. The idea
-
-Every place on a procedural planet has a seed (World's `planet-slice.md`). **A name is a stem plus a suffix, picked from a hash of that seed**, so the same planet always gives the same names, nothing is stored, and a shared seed shares its map. The stems come from the place's biome (what the land is like) and, for a city, from the trades of a city; the suffix comes from the place's kind (what it is).
-
-## 2. The grammar
-
-| Kind | Shape | Example | Letters |
-|---|---|---|---|
-| **City** | a city stem or a biome stem, plus a city suffix | Brinehold, Lamphold, Anvilgate | up to 12 |
-| **Town** | a biome stem plus a town suffix | Larkwick, Deepmere, Shoalby | up to 12 |
-| **Landmark** | a stem plus a landmark noun (two words) | Chime Bridge, Bell Stair | up to 13 |
-
-**The banks** (12 stems for each biome; 12 city stems; seven suffixes for each kind):
-
-| Bank | Words |
+| File | What it is |
 |---|---|
-| **Ocean** | long, salt, tide, gull, net, reef, drift, brine, kelp, wake, shoal, cove |
-| **Plains** | furrow, wind, grain, hay, clover, barley, lark, fallow, hedge, wheel, mill, thresh |
-| **Forest** | deep, oak, wren, fern, moss, bramble, holly, elm, alder, birch, hazel, thorn |
-| **Desert** | sun, dust, ember, dry, bleach, cinder, brass, scorch, flint, dune, rust, amber |
-| **Mountains** | anvil, crag, slate, flint, tor, pike, high, stone, tarn, raven, cloud, ridge |
-| **Ice** | rime, floe, glass, pale, thaw, berg, sleet, hoar, white, sheet, gleam, shard |
-| **City stems** (any biome) | bell, lamp, kiln, forge, brass, signal, quay, mill, loom, anvil, chime, spool |
-| **City suffixes** | gate, hold, reach, rise, haven, cross, ford |
-| **Town suffixes** | stead, lea, holt, wick, by, field, mere |
-| **Landmark nouns** | Tower, Spire, Bridge, Falls, Stair, Light, Rock |
+| `data/narrative/place_names.json` | The word lists and every number below |
+| `docs/narrative/place_names.py` | The reference implementation and its checks |
+| `docs/narrative/place-name-samples.md` | The five sample planets, every name (generated) |
+| `docs/narrative/pending/place_names_table2.json` | Every name the lists can make (5,537), for Legal's one screen |
+| `docs/narrative/pending/place-names-schema.patch` | The schema, for Tools' folder |
 
-**How a name is picked.** The hash is FNV-1a over the text `seed:kind:salt` (a pure function; no draw from the sim's random stream). The first number picks the stem and the next bits pick the suffix. A city draws half its stems from the city bank and half from its biome. If the name breaks a rule, the salt moves on by one and tries again.
+## 1. The shape of a name
 
-**The rules.**
-1. One word of **at most 12 letters** (a landmark is two words, 13 letters at most).
-2. **Unique within a planet.**
-3. **No doubled letter** where the stem meets the suffix (so no "Screemere"), and no "-by" after a stem ending in y or b.
-4. **Never on the blocklist,** and never a real place Legal finds (section 5).
-5. **No school, hospital or place of worship**, and no such word in any bank (Legal c08). A landmark is a tower, a bridge, a light: never a building a person goes to for help or prayer.
-6. **Nothing that reads as a slur** in English or in the languages Legal checks.
+The canon nine are plain English compounds that say what a place is or does: Bellgate, Kilnstead, Farwatch, Netmend, Longwater, Furrowlea, Deepholt, Sunwaste, Anvilfell. So every name is **one word of at most 12 letters: a stem (what you would see or do there) and an ending (what kind of place it is).**
 
-## 3. How a name is shown
+| Thing | Stem from | Endings | Examples |
+|---|---|---|---|
+| **City** | the ground it stands on, or the planet's trade (section 3) | gate, haven, cross, ford, rise, wall, market, steps, yard, bridge | Crucibleyard, Anchorwall |
+| **Town** | the ground it stands on | stead, lea, wick, field, mere, by, end, well, post, watch, fold | Cloverwell, Snipefold |
+| **Ocean** (largest) | a size or mood word, or a coast word | water, sound, main, wash | Longsound |
+| **Plains** (largest) | the same, or a field word | lea, sweep, flats, field | Linnetsweep |
+| **Forest** (largest) | the same, or a wood word | wood, shade, weald, bough | Mossweald |
+| **Desert** (largest) | the same, or a dry word | waste, sands, pan, glare | Agavepan |
+| **Mountain range** | a rock or height word | fell, teeth, spine, heights, crags, rampart, steeps, edge | Cragrampart |
+| **Peak** (six tallest) | a rock or height word | horn, pike, head, tooth, spur, peak, crown | Ibexspur |
 
-- **In the HUD** in capitals, as the places already are (LONGWATER, BELLGATE): a card says **BRINEHOLD**, with its kind and state.
-- **In a line** as `{place}`, in ordinary case: "{place} has fallen. The people got out." becomes "Brinehold has fallen. The people got out."
-- **A fallen place keeps its name** in the ledger and on the map, with the state beside it. Ruins are crossed, not fought in.
+**City against town** is carried by the ending alone, so a map label says its size even before the icon does: a city is built (a gate, a wall, a market), a town is settled (a lea, a well, a fold). World reports no other sizes.
 
-## 4. Thirty-two examples
+**Stems by ground.** Ten banks of about 20 to 30 words each, one for every ground World reports: plains, savanna, forest, jungle, wetland (and lake), taiga, cold (tundra, ice sheet, sea ice), desert, coast (beach, ocean), high (highland, mountains, volcanic). They are mostly birds, plants, tools and rock: distinctive words, which collide with fewer real towns than colours or compass points do. There is no black, red, king, winter, river, dusk or north.
 
-Made with the banks above and these seeds. The biomes cycle, as an illustration; the real biome comes from the place.
+## 2. How a seed picks, and how clashes are avoided
 
-| Kind | Biome | Seed | Name |
-|---|---|---:|---|
-| city | ocean | 20261016 | **Brinehold** |
-| city | plains | 20261017 | **Lamphold** |
-| city | forest | 20261018 | **Bramblereach** |
-| city | desert | 20261019 | **Anvilgate** |
-| city | mountains | 20261020 | **Spoolrise** |
-| city | ice | 20261021 | **Shardhold** |
-| city | ocean | 20261022 | **Spoolgate** |
-| city | plains | 20261023 | **Hedgerise** |
-| city | forest | 20261024 | **Quaygate** |
-| city | desert | 20261025 | **Cindergate** |
-| city | mountains | 20261026 | **Quayrise** |
-| city | ice | 20261027 | **Rimehaven** |
-| town | forest | 20261100 | **Deepmere** |
-| town | desert | 20261101 | **Rustholt** |
-| town | mountains | 20261102 | **Tormere** |
-| town | ice | 20261103 | **Floemere** |
-| town | ocean | 20261104 | **Shoalby** |
-| town | plains | 20261105 | **Larkwick** |
-| town | forest | 20261106 | **Bramblelea** |
-| town | desert | 20261107 | **Rustlea** |
-| town | mountains | 20261108 | **Stonewick** |
-| town | ice | 20261109 | **Sheetmere** |
-| town | ocean | 20261110 | **Brineholt** |
-| town | plains | 20261111 | **Larkmere** |
-| town | forest | 20261112 | **Deepby** |
-| town | desert | 20261113 | **Brassmere** |
-| landmark | mountains | 20261200 | **Tarn Tower** |
-| landmark | ice | 20261201 | **Spool Tower** |
-| landmark | ocean | 20261202 | **Chime Tower** |
-| landmark | plains | 20261203 | **Hay Light** |
-| landmark | forest | 20261204 | **Bell Stair** |
-| landmark | desert | 20261205 | **Chime Bridge** |
+- **The pick:** FNV-1a (32-bit, integers only) of `pn2:{seed}:{size}:{kind}:{key}:{salt}`. The low bits pick the stem; the next bits say where to start in the endings. The `key` is World's place `id` for a city or town, the ground for a region, and the rank (0 first) for a range or a peak. Nothing is stored and nothing is drawn from the sim's random stream.
+- **The order is fixed,** so the same planet always gives the same names: canon names first, then regions, ranges, cities by id, towns by id, peaks.
+- **No repeats.** Every name on a planet is different, and none is within one letter of another. A stem is used once while the bank has a free one, and never more than twice (only the big planet needs a second use: 10 stems of 131 names).
+- **Endings stay varied:** the least used ending is taken first.
+- **Refused, then the salt moves on:** a doubled letter at the join, "-by" after y or b, the same word twice, the blocklist, an unsafe substring (a rude word hiding across the join), a fighter's or a home's name as a stem, anything over 12 letters.
+- **Endings that are never used:** -hold, -holt, -reach, -quay (Orb's homework answer "every place name", recorded 2026-11-13 and still to be confirmed).
+- **The canon nine stand** where World's data carries them (planet 7), their stems are not reused on that planet, and no other planet can generate any of the nine.
 
-A few of these will not be liked (Spoolgate, Shardhold). A name is a coin Orb can flip: the stems are cheap to change, and one edit to a bank renames every planet that uses it.
+## 3. A flavour for each planet (optional)
 
-## 5. What Legal screens, once
+A hash of the planet picks one trade of five: **foundry, harbour, weaving, milling, signals**. About half of its city names then take a stem from that trade, so one planet's cities read as a world of kilns and ladles and another's as looms and bobbins. Towns and features stay with the land. It costs nothing to turn off (leave the flavour bank out of the pick).
 
-**Corrected 2026-10-16.** The first count (588 + 504 + 588 = 1,680) was a product of bank sizes, and it counted a name twice whenever two banks share a stem (flint, mill, anvil, brass). Legal counted 1,569 distinct on that table (532 city, 477 town, 560 landmark). I re-ran the check on the table's own list, with the join rule and the 12-letter limit: **532 city, 473 town and 560 landmark names before the blocklist (1,565 in all; the four short of Legal's count are in the join rule, which I will compare with Tools' printout)**.
+## 4. What it covers and what it does not
 
-Legal's w06 then removes eleven real towns (bellhaven, larkfield, longfield, stonebridge, stonegate, sunrise, wakefield, whitefield, whiteford, whitehaven, whiterock), and the ten starting blocklist entries add six more that the banks could make. **After both, the table holds 525 city, 465 town and 558 landmark names: 1,548 distinct.** The eleven are on the blocklist (`blocklist_start` in the data; the table is `pending/place_names_table.json`). A scan of every name for slurs, vulgar roots, and school, hospital or worship words finds none. Legal reads the blocklist again if a bank changes; and a destroyed place is never named for a recognisable real city.
+- **Named:** cities, towns, the four largest regions, every mountain range in World's list, the six tallest peaks. That is 31 names on the small planet and 131 on the big one.
+- **Not named:** lakes (World's summary lists them only along a ring, with no identity), roads and borders (there are none), and city landmarks (World's data has none outside canon). If landmarks come, they are two words (a stem and Tower, Bridge, Light, Rock, Stair or Falls), never a spire, chapel or bell tower.
+- **Names move if the generator moves.** They are tied to World's place ids; if the planet's data changes (`dataHash`), a place may get another name. A saved campaign should keep its names (section 6).
 
-## 6. What it needs
+## 5. Originality and what Legal should read
 
-- **World:** a place's name from its seed at the place's creation; the planet's blocklist.
-- **Tools:** print the combination table; a check that every name is unique per planet and within the length.
-- **UI:** the name on the offer card and the beat screen, and `{place}` in line text.
-- **Simulation:** nothing (a name is presentation).
+Every word is an ordinary English word, joined by us. I know of no franchise place among the five samples, and the blocklist already removes the collisions I know (for example Winterfell, Riverwood, Pinewatch, Springfield, Windmere) and the real towns Legal listed. **Plain compounds often turn out to be real villages,** so the samples and the table need a screen before any public use.
+
+**Words I am unsure of, for Legal:**
+- **-fell, -watch, -haven, -crown** as endings: common in fantasy works, and one big shooter's name ends in -watch.
+- **anvil** as a stem: Anvil is a city in a well-known role-playing game (our compounds add an ending, and Anvilfell is canon and screened).
+- **canopy, ladle, rivet, beacon, crucible** as stems: possible product or company names.
+- **Deepholt** (canon) uses an ending Orb's answer would ban; I have not renamed it.
+- **Everhold** (the planet's name) and World's older table use -hold in the same way.
+- Seed 7's canon landmark is the **Bell Tower**; RL-214 asked for `bell_tower` to be renamed clock_tower on the next data change.
+
+## 6. What it needs from others
+
+- **World:** nothing in the sim. For a saved campaign, a `name` field on each place, region, range and peak in the campaign's own save, filled once when the campaign is made, so a later data change cannot rename a visited town. The summary already has `name` fields (null today) except on peaks.
+- **Whoever draws the map (UI or the prototype):** call the same rules (a short GDScript or JavaScript port: FNV-1a, the order in section 2, the refusal list), or read names generated by the Python script for the five sample seeds.
+- **Tools:** the schema patch; later, a check that a port gives the same names as `place_names.py`.
+- **Legal:** the screen above.
 
 ## 7. Questions for Orb
 
-1. Do **plain compound names** (Brinehold, Larkwick) suit the planet, or do you want them stranger?
-2. Should a **city** ever be named for its trade (Lamphold, Kilnhold), or only for its land?
-3. Do you want the **fixed planet's** old names kept (Longwater, Netmend, Bellgate), as the first planet's names?
-
-
-## 8. The canon planet (added 2026-10-16)
-
-Orb: "lets work towards crafting a representative fictional planet with consistent names and landmarks." World proposes the canon seed; **its map has not reached me yet**, so these names are made from the grammar and wait for World to say which place is which. Because every name is a stem plus a suffix, a name does not depend on the seed's shape: World can hand each canon place a number and I can name it. Nothing below is final; every name is an option for Orb, and Legal has not screened any of it.
-
-**The decision.** For the canon seed the names are an **authored table** (`pending/canon_planet_names.json`), not generated; every other seed still gets generated names. So the canon planet reads the same in every build and every screenshot, and Orb can change one name without moving the others. Each canon name comes from the screened table of section 5 (checked), and **no two canon places share a stem**, so no two names rhyme by accident.
-
-**The planet's own name.** Six options, each a coinage: none is a real place or a word from a franchise, and Legal has not screened them.
-
-| Name | Why |
-|---|---|
-| **Brindle** | a patchwork coat of many colours: the planet is made of very different lands |
-| **Marrowell** | marrow, the core, and a well: deep and old |
-| **Tessane** | soft and invented; no meaning to argue with |
-| **Kestrane** | a kestrel's height: the planet seen from the sky |
-| **Oarel** | short; an oar and a shore |
-| **Vesperin** | evening, for a world the fight keeps darkening |
-
-I would pick **Brindle**. It says "a patchwork" in one word, and it sounds like the other names without being built the same way.
-
-**Twelve cities** (suffixes gate, hold, reach, rise, haven, cross, ford):
-
-| Biome | Names |
-|---|---|
-| Ocean | Shoalgate, Saltreach |
-| Plains | Grainreach, Threshreach, Lamphaven |
-| Forest | Loomreach, Hazelhaven |
-| Mountains | Highgate, Signalhold |
-| Desert | Anvilhold, Brassford |
-| Ice | Paleford |
-
-**Thirty-one towns** (suffixes stead, lea, holt, wick, by, field, mere):
-
-| Biome | Names |
-|---|---|
-| Ocean | Wakeholt, Longby, Covemere, Netwick, Driftlea, Brinemere |
-| Plains | Millmere, Barleyfield, Wheelwick, Fallowlea, Hedgeholt, Windby, Haywick, Furrowlea |
-| Forest | Birchstead, Hollylea, Alderlea, Mossholt, Fernby |
-| Desert | Flintlea, Rustwick, Dustmere, Scorchmere |
-| Mountains | Craglea, Ridgelea, Slateby, Torfield, Tarnby |
-| Ice | Hoarmere, Glassmere, Bergholt |
-
-**Twelve landmarks** (never a school, hospital or place of worship; each one is something you can see from far away or fight beside):
-
-| Biome | Names |
-|---|---|
-| Ocean | Gull Light, Reef Rock |
-| Plains | Clover Bridge, Lark Tower |
-| Forest | Wren Bridge, Oak Falls |
-| Mountains | Pike Stair, Slate Falls, Raven Rock |
-| Desert | Dune Spire |
-| Ice | Shard Spire, Rime Falls |
-
-**How they are used.** A fallen place keeps its name. A line says it as `{place}`. A landmark can be a set piece (a fight at Gull Light, a bridge to cross, a stair to throw someone down) and a beat can name it ("Slate Falls is gone." is a better line than "a waterfall is gone"). Once World places the twelve cities, I will match a city to a landmark in sight of it and note which names sit where.
-
-**Checks run.** Every canon name is in the table that has no blocked town and passes c10 (`python docs/narrative/line-lint.py --names docs/narrative/pending/place_names_table.json` prints 1,548 names, 0 failing). Legal should still read the canon list once, because a name that is fine in a grammar can be a real town on its own: I have not searched the web for these.
-
-**Questions for Orb.** 1. Do you like **Brindle**, or another of the six? 2. Do you want a **twelve-city** planet named in full, or only the places the run visits?
+1. Do these sound like the same world as Bellgate and Longwater, or should they be stranger?
+2. Keep the per-planet trade flavour?
+3. Confirm the ban on -hold, -holt, -reach and -quay. If it holds, Deepholt and Everhold need new names.

@@ -1,0 +1,672 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/narrative-place-names",
+  "title": "narrative.place_names/2",
+  "description": "data/narrative/place_names.json: the word lists and rules that name places on generated planets (docs/narrative/place-names.md; reference implementation docs/narrative/place_names.py). Presentation only; not read by the game yet. Version field: schema. Policy: closed except keys starting with an underscore. Every ground World can report has a stem bank.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "narrative.place_names/2"
+    },
+    "hash": {
+      "const": "fnv1a32"
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "max_letters": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "tries": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "unused_stem_tries": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "stem_max_uses": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "peaks_named": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "order": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "region",
+          "range",
+          "city",
+          "town",
+          "peak"
+        ]
+      }
+    },
+    "banned_endings": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "ground_bank": {
+      "type": "object",
+      "properties": {
+        "plains": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "savanna": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "forest": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "jungle": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "wetland": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "lake": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "taiga": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "tundra": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "ice_sheet": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "sea_ice": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "desert": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "beach": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "ocean": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "highland": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "mountains": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "volcanic": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "town": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        },
+        "city": {
+          "enum": [
+            "plains",
+            "savanna",
+            "forest",
+            "jungle",
+            "wetland",
+            "taiga",
+            "cold",
+            "desert",
+            "coast",
+            "high"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "plains",
+        "savanna",
+        "forest",
+        "jungle",
+        "wetland",
+        "lake",
+        "taiga",
+        "tundra",
+        "ice_sheet",
+        "sea_ice",
+        "desert",
+        "beach",
+        "ocean",
+        "highland",
+        "mountains",
+        "volcanic",
+        "town",
+        "city"
+      ]
+    },
+    "banks": {
+      "type": "object",
+      "properties": {
+        "plains": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "savanna": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "forest": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "jungle": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "wetland": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "taiga": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "cold": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "desert": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "coast": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "high": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "plains",
+        "savanna",
+        "forest",
+        "jungle",
+        "wetland",
+        "taiga",
+        "cold",
+        "desert",
+        "coast",
+        "high"
+      ]
+    },
+    "flavours": {
+      "type": "object",
+      "properties": {
+        "foundry": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "harbour": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "weaving": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "milling": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "signals": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "foundry",
+        "harbour",
+        "weaving",
+        "milling",
+        "signals"
+      ]
+    },
+    "region_stems": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "suffixes": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "town": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "region_ocean": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "region_plains": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "region_forest": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "region_desert": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "range": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "peak": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "city",
+        "town",
+        "region_ocean",
+        "region_plains",
+        "region_forest",
+        "region_desert",
+        "range",
+        "peak"
+      ]
+    },
+    "reserved_words": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "canon_names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][a-z]+$"
+      }
+    },
+    "blocklist": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "unsafe_substrings": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "required": [
+    "schema",
+    "hash",
+    "key",
+    "max_letters",
+    "tries",
+    "unused_stem_tries",
+    "stem_max_uses",
+    "peaks_named",
+    "order",
+    "banned_endings",
+    "ground_bank",
+    "banks",
+    "flavours",
+    "region_stems",
+    "suffixes",
+    "reserved_words",
+    "canon_names",
+    "blocklist",
+    "unsafe_substrings"
+  ]
+}

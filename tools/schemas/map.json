@@ -684,6 +684,10 @@
       "schema": "narrative-live-barks.schema.json"
     },
     {
+      "match": "data/narrative/place_names.json",
+      "schema": "narrative-place-names.schema.json"
+    },
+    {
       "match": "data/art/polar.json",
       "schema": "art-polar.schema.json"
     },
