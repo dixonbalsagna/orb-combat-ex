@@ -1,0 +1,95 @@
+--- a/render/camera/tests/horde_view_read.gd
++++ b/render/camera/tests/horde_view_read.gd
+@@ -10,8 +10,9 @@
+ ##   pack    a pack body in the fight (in it, winding up, open or reeling) within REACH of the seat it fights, outside every drawn picture:
+ ##           at most OFF_LIMIT ticks in a row. With --calm (the rig's pile_calm switch on, docs/camera/pending/pile-on-calm) and while it acts
+ ##           (a Pile-On with one seat in it), the rule is the calm picture's: a seat's focus enemy (SplitRig._poc_focus), in the fight within
+-##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; the other pack bodies, seen when they fit and
+-##           never chased, get no rule. Without --calm, or while the switch doesn't act (two players), the rule is as above;
++##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; a wind-up at a seat that the picture brings in
++##           (begun outside it, SplitRig._poc_wind) at most WIND_LIMIT (its join is eased); the other pack bodies, seen when they fit and never
++##           chased, get no rule. Without --calm, or while the switch doesn't act (two players), the rule is as above;
+ ##   seat    a seat in the match outside every drawn picture: at most OFF_LIMIT ticks in a row;
+ ##   pop     each drawn pane's step a tick, of the width, cuts aside: never over POP (a picture that moves half its width at once reads as a
+ ##           jump); the largest step and its change (the jolt) are printed against chase_rush_check's limits for a rush (0.30, 0.10).
+@@ -21,6 +22,7 @@
+ ## Each run prints a RUN line; the last line is "horde_view_read: N checks passed" or the count failed. A long reading tool (about ten seconds a
+ ## run), not a *_check.gd: it is not in CI.
+ 
++const WIND_LIMIT: int = 45         # --calm: a wind-up the calm picture brings in (begun outside it) may be out this long: its join is eased (pile-on-calm's follower)
+ const OFF_LIMIT: int = 15          # own_pane_check's limit: a body may be out of every picture this many ticks in a row
+ const REACH: float = CamParams.HORDE_REACH_BH * CamParams.BODY_H   # 600: a pack body this near the seat it fights is in reach (the pack's lanes hold it at 68 to 170)
+ const POP: float = 0.5            # a step a tick over this much of the width, with no cut, is a pop
+@@ -39,7 +41,8 @@
+ var trace_i: int = -1
+ var calm: bool = false        # --calm: the rig's pile_calm switch on (the pack rule follows it, above)
+ var _calm_now: bool = false   # ... and whether it acts this tick ...
+-var _focus: Array = [-1, -1]  # ... and each seat's focus enemy
++var _focus: Array = [-1, -1]  # ... and each seat's focus enemy ...
++var _wind: Array = []         # ... and the wind-ups it brings in (SplitRig._poc_wind)
+ var only: Array = []   # --runs=a,b,c: these runs only
+ var fails: int = 0
+ var checks: int = 0
+@@ -232,15 +235,27 @@
+ 					c.parked_at = "slot %d tick %d" % [k, S.tick]
+ 			continue
+ 		var watch: bool = false
++		var wind_k: bool = false
+ 		if k < SimHorde.seats:
+ 			watch = true
+ 		elif _calm_now:
+ 			for s in range(mini(SimHorde.seats, _focus.size())):
+ 				if int(_focus[s]) == k and f.hd.phase >= 2 and f.hd.phase <= 5 and not S.fighters[s].out and DirBands.dist(S.fighters[s], f) <= REACH:
+-					watch = true   # (the calm picture's rule: a seat's focus enemy only)
++					watch = true   # (the calm picture's rule: a seat's focus enemy ...)
++			if not watch and k < _wind.size() and bool(_wind[k]):
++				wind_k = true   # (... and a wind-up it brings in, with the eased join's allowance)
+ 		elif f.hd.phase >= 2 and f.hd.phase <= 5:
+ 			var m: int = int(S.horde.mark[k])
+ 			watch = m >= 0 and m < SimHorde.seats and not S.fighters[m].out and DirBands.dist(S.fighters[m], f) <= REACH
++		if wind_k:
++			if _seen(fr, f, 0.5):
++				runs[k] = 0
++			else:
++				runs[k] += 1
++				if int(runs[k]) > int(c.wind):
++					c.wind = runs[k]
++					c.wind_at = "slot %d ticks %d to %d, %s sep %.2f, phase %d" % [k, S.tick - int(runs[k]) + 1, S.tick, fr.mode, fr.sep, f.hd.phase]
++			continue
+ 		if not watch:
+ 			runs[k] = 0
+ 			continue
+@@ -311,7 +326,7 @@
+ 	var rig: SplitRig = _rig(S, reduced)
+ 	var prev: SplitFrame = null
+ 	var last: Array = [Vector2.ZERO, Vector2.ZERO]
+-	var c := {"parked": 0, "parked_at": "", "pack": 0, "pack_at": "", "pack_ticks": 0, "pack_seen": 0, "seat": 0, "seat_at": "", "step": 0.0, "step_at": "",
++	var c := {"parked": 0, "parked_at": "", "pack": 0, "pack_at": "", "wind": 0, "wind_at": "", "pack_ticks": 0, "pack_seen": 0, "seat": 0, "seat_at": "", "step": 0.0, "step_at": "",
+ 		"jolt": 0.0, "jolt_at": "", "seam": 0, "cuts": 0, "split": 0, "seam_step": 0.0, "in_seam": false}
+ 	var runs: Array = [0, 0, 0, 0, 0]
+ 	var was: Array = []
+@@ -342,6 +357,7 @@
+ 			break   # (the sim sent a seat: the camera's read stops here)
+ 		_calm_now = calm and rig._poc_on()
+ 		_focus = rig._poc_focus.duplicate()
++		_wind = rig._poc_wind.duplicate()
+ 		_read(S, fr, prev, c, runs, last)
+ 		if i == trace_i:
+ 			var w: Array = []
+@@ -380,6 +396,7 @@
+ 			if q >= 0:
+ 				_calm_now = calm and rig._poc_on()
+ 				_focus = rig._poc_focus.duplicate()
++				_wind = rig._poc_wind.duplicate()
+ 				_read(S, fs, prev, c, runs, last)
+ 			prev = fs.duplicate()
+ 	var name: String = "run %d (seed %d, %s, %s, %s)" % [i, seed, lv, ["alone", "alone", "two", "join"][mode], "reduced" if reduced else "normal"]
+@@ -388,6 +405,8 @@
+ 		c.seat, c.seat_at, c.step, c.step_at, c.jolt, c.jolt_at, c.seam, c.seam_step, c.cuts, c.split, (" SIMFIND " + sim_find) if sim_find != "" else ""])
+ 	_ok(int(c.parked) == 0, "%s: an away body drawn %d ticks (%s)" % [name, c.parked, c.parked_at])
+ 	_ok(int(c.pack) <= OFF_LIMIT, "%s: a pack body in reach out of the picture %d ticks (%s)" % [name, c.pack, c.pack_at])
++	if calm:
++		_ok(int(c.wind) <= WIND_LIMIT, "%s: a wind-up the calm picture brings in out of the picture %d ticks (%s)" % [name, c.wind, c.wind_at])
+ 	_ok(int(c.seat) <= OFF_LIMIT, "%s: a seat out of the picture %d ticks (%s)" % [name, c.seat, c.seat_at])
+ 	_ok(int(c.seam) > 0 and float(c.seam_step) <= POP, "%s: at the seam the picture jumped %.3f of the width (crossings %d)" % [name, c.seam_step, c.seam])
+ 	_ok(float(c.step) <= POP, "%s: the picture jumped %.3f of the width with no cut (%s)" % [name, c.step, c.step_at])
