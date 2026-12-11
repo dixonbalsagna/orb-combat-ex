@@ -3589,14 +3589,17 @@ func _poc_is_focus(k: int) -> bool:
 	return k >= 0 and (k == int(_poc_focus[0]) or k == int(_poc_focus[1]))
 
 
-## pile-on-calm: the body seat s's blows go to now: his kept target if he has one, else the body a face press would pick (DirHorde.wouldPick,
-## as the target frame reads it); -2 with a blow in hand and no target (that press never re-picks: the focus stays); -1 none (or down, or away).
+## pile-on-calm: the body seat s's blows go to now. With the kept target on: his target if he has one, else the body a face press would pick
+## (DirHorde.wouldPick, as the target frame reads it), or -2 with a blow in hand and no target (that press never re-picks: the focus stays).
+## With it off: his mark, the body he faces, which a press goes at (DirBrawl.rivalOf; wouldPick is -1 then). -1 none (or down, or away).
 func _poc_pick(S: SimState, s: int) -> int:
 	var A = _F[s]
 	if A.out:
 		return -1
 	var k: int = -1
-	if DirHorde.hasTarget(A):
+	if not DirHorde.targetOn():
+		k = int(S.horde.mark[s])   # (the kept target off: a press goes at the body he faces, his mark: DirBrawl.rivalOf)
+	elif DirHorde.hasTarget(A):
 		k = int(S.horde.mark[s])
 	elif A.hd != null and A.hd.at != 0:
 		return -2
@@ -3612,8 +3615,8 @@ func _poc_pick(S: SimState, s: int) -> int:
 
 ## pile-on-calm: each seat's focus enemy: the body his blows go to (_poc_pick). He keeps it while it is in the fight within POC_FOCUS_KEEP_BH;
 ## a target he takes is his own change, taken at once; with no target, another pick takes over when it has been the pick for POC_FOCUS_DWELL.
-## A focus that leaves the fight hands over at once (the still zone keeps the picture where it was). And each wind-up at a seat that begins
-## outside the picture.
+## A focus that leaves the fight leaves none for POC_FOCUS_DWELL (the knock-out seen, the picture still), then the next pick. And each wind-up
+## at a seat that begins outside the picture.
 func _poc_focus_tick(S: SimState) -> void:
 	var n: int = mini(_F.size(), _poc_wind.size())
 	for s in range(mini(SimHorde.seats, 2)):
@@ -3630,8 +3633,13 @@ func _poc_focus_tick(S: SimState) -> void:
 				_poc_focus[s] = -1   # (a blow in hand and no target: the blow's body is the one he has; none held, none taken)
 			_poc_cand_n[s] = 0
 		elif not cur_ok:
-			_poc_focus[s] = pk   # (none, or the focus left the fight: the next the press would go to, at once; the still zone holds the picture)
-			_poc_cand_n[s] = 0
+			# (none, or the focus left the fight: none for POC_FOCUS_DWELL, so a knock-out is seen with the picture still, then the next the
+			# press would go to)
+			_poc_focus[s] = -1
+			_poc_cand_n[s] = int(_poc_cand_n[s]) + 1 if pk >= 0 else 0
+			if pk >= 0 and float(_poc_cand_n[s]) * DT >= CamParams.POC_FOCUS_DWELL:
+				_poc_focus[s] = pk
+				_poc_cand_n[s] = 0
 		elif pk >= 0 and pk != cur:
 			if kept:
 				_poc_focus[s] = pk   # (he took a target: his own change, eased by the follower)

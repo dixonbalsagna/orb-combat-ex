@@ -2,13 +2,16 @@ extends SceneTree
 ## A horde match through the rig (docs/camera/pending/horde-camera): Simulation's gate runs (sim/core/tools/horde_gates.gd: the host's own setup,
 ## the default world for the seed, the level and the seating by run number, the gate pad), with a SplitRig set as the game sets it stepped after
 ## each tick, as the host steps it (that tick's events, then the list drained), and the picture read.
-##   godot --headless --path . --script res://render/camera/tests/horde_view_read.gd -- [--from=0] [--to=1000] [--ticks=3600] [--size=1280x720] [--trace=i]
+##   godot --headless --path . --script res://render/camera/tests/horde_view_read.gd -- [--from=0] [--to=1000] [--ticks=3600] [--size=1280x720] [--trace=i] [--calm]
 ## Run i is seed 1000 + i at level ["easy", "medium", "hard"][i % 3], seated by (i / 3) % 4 as the gates seat it: alone (0, 1), two from the
 ## start (2), or a second pad joining (3; half of those leave and come back), here inside the window. Reduce flashing is on for an even i, off
 ## for an odd one. Every tick it reads:
 ##   parked  an away body (`f.out`, parked far above the fight) inside a drawn picture: none may be;
 ##   pack    a pack body in the fight (in it, winding up, open or reeling) within REACH of the seat it fights, outside every drawn picture:
-##           at most OFF_LIMIT ticks in a row;
+##           at most OFF_LIMIT ticks in a row. With --calm (the rig's pile_calm switch on, docs/camera/pending/pile-on-calm) and while it acts
+##           (a Pile-On with one seat in it), the rule is the calm picture's: a seat's focus enemy (SplitRig._poc_focus), in the fight within
+##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; the other pack bodies, seen when they fit and
+##           never chased, get no rule. Without --calm, or while the switch doesn't act (two players), the rule is as above;
 ##   seat    a seat in the match outside every drawn picture: at most OFF_LIMIT ticks in a row;
 ##   pop     each drawn pane's step a tick, of the width, cuts aside: never over POP (a picture that moves half its width at once reads as a
 ##           jump); the largest step and its change (the jolt) are printed against chase_rush_check's limits for a rush (0.30, 0.10).
@@ -34,6 +37,9 @@ var from_i: int = 0
 var to_i: int = 12
 var max_ticks: int = 3600
 var trace_i: int = -1
+var calm: bool = false        # --calm: the rig's pile_calm switch on (the pack rule follows it, above)
+var _calm_now: bool = false   # ... and whether it acts this tick ...
+var _focus: Array = [-1, -1]  # ... and each seat's focus enemy
 var only: Array = []   # --runs=a,b,c: these runs only
 var fails: int = 0
 var checks: int = 0
@@ -204,6 +210,7 @@ func _rig(S: SimState, reduced: bool) -> SplitRig:
 	rig.flight_reveal = CamPlaces.piece("flightReveal")
 	rig.flat_mode = CamPlaces.flat_mode()
 	rig.flash_reduced = reduced
+	rig.pile_calm = calm
 	rig.reset(S, VW, VH)
 	return rig
 
@@ -227,6 +234,10 @@ func _read(S: SimState, fr: SplitFrame, prev: SplitFrame, c: Dictionary, runs: A
 		var watch: bool = false
 		if k < SimHorde.seats:
 			watch = true
+		elif _calm_now:
+			for s in range(mini(SimHorde.seats, _focus.size())):
+				if int(_focus[s]) == k and f.hd.phase >= 2 and f.hd.phase <= 5 and not S.fighters[s].out and DirBands.dist(S.fighters[s], f) <= REACH:
+					watch = true   # (the calm picture's rule: a seat's focus enemy only)
 		elif f.hd.phase >= 2 and f.hd.phase <= 5:
 			var m: int = int(S.horde.mark[k])
 			watch = m >= 0 and m < SimHorde.seats and not S.fighters[m].out and DirBands.dist(S.fighters[m], f) <= REACH
@@ -329,6 +340,8 @@ func _run(i: int) -> void:
 			was[s] = Vector2(P.x, P.y)
 		if sim_find != "":
 			break   # (the sim sent a seat: the camera's read stops here)
+		_calm_now = calm and rig._poc_on()
+		_focus = rig._poc_focus.duplicate()
 		_read(S, fr, prev, c, runs, last)
 		if i == trace_i:
 			var w: Array = []
@@ -365,6 +378,8 @@ func _run(i: int) -> void:
 			rig.step(S, VW, VH, [])
 			var fs: SplitFrame = rig.current()
 			if q >= 0:
+				_calm_now = calm and rig._poc_on()
+				_focus = rig._poc_focus.duplicate()
 				_read(S, fs, prev, c, runs, last)
 			prev = fs.duplicate()
 	var name: String = "run %d (seed %d, %s, %s, %s)" % [i, seed, lv, ["alone", "alone", "two", "join"][mode], "reduced" if reduced else "normal"]
@@ -389,13 +404,15 @@ func _initialize() -> void:
 		elif a.begins_with("--runs="):
 			for r in a.substr(7).split(","):
 				only.append(int(r))
+		elif a == "--calm":
+			calm = true
 		elif a.begins_with("--trace="):
 			trace_i = int(a.substr(8))
 		elif a.begins_with("--size="):
 			var wh: PackedStringArray = a.substr(7).split("x")
 			VW = float(wh[0])
 			VH = float(wh[1])
-	print("Horde view read, runs %d to %d, %d ticks each, %dx%d" % [from_i, to_i - 1, max_ticks, int(VW), int(VH)])
+	print("Horde view read, runs %d to %d, %d ticks each, %dx%d%s" % [from_i, to_i - 1, max_ticks, int(VW), int(VH), ", the calm switch on" if calm else ""])
 	for i in (only if not only.is_empty() else range(from_i, to_i)):
 		_run(i)
 	if fails == 0:

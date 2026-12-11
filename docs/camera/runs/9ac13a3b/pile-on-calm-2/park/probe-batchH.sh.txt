@@ -1,0 +1,9 @@
+#!/bin/bash
+SP="${SP}"
+G="$SP/j3p/gr.sh"
+r(){ bash "$G" pc1 pbH_$1_$3 res://pile_probe.gd --runs=$2 --ticks=3600 --variant=$1; }
+{ r calm 0,1,2,3,4,5 a; r calm_t 0,1,2 a; } &
+{ r stand_calm 0,1,2 a; bash "$G" pc1 pcc4 res://render/camera/tests/pile_calm_check.gd; } &
+{ bash "$G" pc1 hvr4_on res://render/camera/tests/horde_view_read.gd --from=0 --to=12 --calm; } &
+wait
+echo done > "$SP/pile/batchH.done"
