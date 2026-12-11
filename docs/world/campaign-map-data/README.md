@@ -48,7 +48,40 @@ The sample, `rings-7-medium.json`, is three rings the campaign toy draws on plan
 - Each entry of `rings` has the opening rings' `spans`, `bands`, `places`, `line`, `heights480` and `landShare`, plus `asked`. Positions are measured from the asked point.
 - Each ring is also built as a match, and its ground must be the same column for column, or nothing is written.
 - Two decimals of a degree are enough: asking for the opening ring that way gives the same places in the same columns, with heights within 11 units.
-- **Size:** about 25 KB a ring (the three-ring sample is 74 KB), and a few seconds each to make. A web page cannot run this, so its rings have to be exported ahead of time.
+- **Size:** about 25 KB a ring (the three-ring sample is 74 KB), and a few seconds each to make. A web page cannot run this: for rings it did not export ahead of time, use the grid below.
+
+## Any ring, in a web page (`--grid`, off by default)
+
+`--grid` also writes `grid-<seed>-<size>.json`: the whole planet's ground as the game reads it, about 0.75 degrees apart, packed. [`ring-reader.js`](ring-reader.js) reads any ring from it. The files here are the five planets:
+
+    bash tools/godot-run.sh --fresh --path . --script res://sim/world/tools/campaign_map_export.gd -- --grid
+
+    const planet = openGrid(gridJson);                 // once a planet: about 7 ms
+    const ring = readRing(planet, lat, lon, heading);  // under 1 ms
+    // ring.heights[480], ring.ground[480], ring.places [{id, kind, col, at, halfCols, offsetUnits}]
+
+- The point and heading are as for `--rings`: latitude first, heading clockwise from north, **bigger is to the right**.
+- `heights` and `ground` are the same 480 samples as `heights480`, from the point. The ground names are the ones listed under Fields, except `lake`.
+- It is a plain script: paste it into the page, or `require` it in Node.
+- **Size:** 111 to 129 KB a planet, 593 KB for the five.
+- In the file: `rowWidths` (240 rows from the north, 480 cells round the equator, fewer toward the poles; 73,346 cells); `height` (one byte a cell on a square-root scale, finest at sea level: with `c = (byte - zero) / scale`, the height is `c * |c|`); `ground` (`names`, and `runs` of byte pairs: how many cells, which name); `settle` and `places`, to level the ground under a town.
+
+### How close it is to the game
+
+Measured against `--rings`, above sea level (a body height is 75 units):
+
+| Rings | Skyline off by, mean | 95 in 100 within | Worst | Same ground name | Water or land the same |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| The three sample rings, planet 7 | 7 | 34 | 117 | 82% | 97.6% |
+| 24 rings, planet 7 (medium) | 6 | 26 | 213 | 83% | 98.1% |
+| 12 rings, planet 13 (small) | 5 | 16 | 119 | 75% | 99.3% |
+| 8 rings, planet 17 (big) | 12 | 45 | 385 | 79% | 98.5% |
+
+- **Towns and cities:** every place a ring passes is found, within a column, and every town and city sample is marked. The ground under them is levelled as a match levels it.
+- **Lakes are not there** (4 to 8 samples in 100). The reader shows the ground the lake lies on. A lake does not change the height.
+- **Edges between grounds** sit a little off, and a match makes them ragged where the reader does not. This is most of the rest of the difference in names.
+- The worst heights are sharp peaks and cliffs between two cells.
+- On planet 7's 24 rings, the 144 by 72 `surface` map is off by 61 units on average and 520 at worst, against 6 and 213 here.
 
 ## Units and positions
 
@@ -66,7 +99,7 @@ The sample, `rings-7-medium.json`, is three rings the campaign toy draws on plan
 **`rings`**: the three rings a match can open on. **The first (`touchDown` 3) is the default match's**, checked against the match's own ground.
 - `spans`: the ground in order round the ring: `from`, `cols`, `ground`, `water`, `meanHeight`, `minHeight`, `maxHeight`. They add up to the lap.
 - `bands`: the same, simplified for drawing: a stretch shorter than a hundredth of the lap is given to its longer neighbour. Cities and towns are never dropped.
-- `ground` is one of: `ocean`, `sea_ice`, `lake`, `beach`, `plains`, `savanna`, `forest`, `jungle`, `taiga`, `tundra`, `wetland`, `desert`, `highland`, `mountains`, `volcanic`, `ice_sheet`, `town`, `city`.
+- A shallow strip lifted beside a town can still be called `ocean` though it stands just above the sea. `ground` is one of: `ocean`, `sea_ice`, `lake`, `beach`, `plains`, `savanna`, `forest`, `jungle`, `taiga`, `tundra`, `wetland`, `desert`, `highland`, `mountains`, `volcanic`, `ice_sheet`, `town`, `city`.
 - `places`: the places the ring passes: `id`, `kind`, `col`, `at`, `halfCols` (half its width along the ring), `offsetUnits` (how far its centre lies to one side; positive is to the right of the way the columns run, on a north-up map), `name`, `landmark`.
 - `line`: 120 points of `[lat, lon]`, evenly spaced from the touch-down, to draw the ring on the planet.
 - `heights480`: 480 heights, evenly spaced from the touch-down, for a skyline.

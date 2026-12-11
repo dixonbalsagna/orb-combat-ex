@@ -1,7 +1,8 @@
 extends "res://sim/world/tools/check_base.gd"
 # A read-only summary of generated planets, as JSON, for a stylized campaign map drawn outside the game (World; EP brief w13-planet-summary). Not a check; the game never reads the output.
-#   bash tools/godot-run.sh --path . --script res://sim/world/tools/campaign_map_export.gd [-- --out=res://docs/world/campaign-map-data --planets=7:medium,12:medium --turns=30,-45@600 --rings=41.65:-82.65:52.37]
+#   bash tools/godot-run.sh --path . --script res://sim/world/tools/campaign_map_export.gd [-- --out=res://docs/world/campaign-map-data --planets=7:medium,12:medium --turns=30,-45@600 --rings=41.65:-82.65:52.37 --grid]
 # --turns (off by default) also writes turns-<seed>-<size>.json: the default opening ring after a route's turn or turns, made with the campaign planner's own functions. The planet files are the same with or without it.
+# --grid (off by default) also writes grid-<seed>-<size>.json: the whole planet's heights and ground about 0.75 degrees apart, packed; ring-reader.js beside it reads any ring from that, outside the game.
 # --rings (off by default) also writes rings-<seed>-<size>.json: the whole ring from any point on a compass heading (<lat>:<lon>:<heading>, degrees, heading clockwise from north), for a route that re-anchors.
 # Everything comes from the real generator (a match is built for the default touch-down; the other touch-downs' rings are read with the same functions). Names come from the canon proposal (Everhold: planet 7,
 # medium). The canon table was laid on the older geography, so no place of it is where it was; its written rule (which role each of the nine kept names plays) is applied to the planet as generated now, and
@@ -11,11 +12,14 @@ const CANON := "res://docs/world/scratch-build/small-circles/canon/everhold.json
 const TOUCHES: Array = [3, 1, 2]   # 3 first: the default match's (data/biomes/world.json)
 const MAP_W := 144
 const MAP_H := 72
+const GRID_W := 480   # --grid: cells round the equator (0.75 degrees: the spacing of a ring's 480 heights); a row has fewer toward a pole
+const GRID_H := 240
 
 var _builtCols := PackedByteArray()   # the last ring's columns and heights, for the check against the match
 var _builtBase := PackedFloat32Array()
 var _routes: Array = []   # --turns: [{name, steps: [[deg, column along the ring]]}]
 var _points: Array = []   # --rings: [{name, lat, lon, heading}]
+var _wantGrid: bool = false
 
 
 func _init() -> void:
@@ -26,6 +30,8 @@ func _init() -> void:
 			out = a.substr(6)
 		if a.begins_with("--planets="):
 			planets = Array(a.substr(10).split(","))
+		if a == "--grid":
+			_wantGrid = true
 		if a.begins_with("--turns="):
 			_routes = _parseRoutes(a.substr(8))
 			if _routes.is_empty():
@@ -76,6 +82,15 @@ func _init() -> void:
 			f.store_string(_json(rj, "") + "\n")
 			f.close()
 			print("  wrote %s: %d ring(s) from a point (%d ms)" % [path, rj.rings.size(), Time.get_ticks_msec() - t0])
+		if _wantGrid:
+			t0 = Time.get_ticks_msec()
+			var gj: Dictionary = _grid(int(p[0]), p[1], d)
+			path = "%s/grid-%s-%s.json" % [out, p[0], p[1]]
+			f = FileAccess.open(path, FileAccess.WRITE)
+			var text: String = _json(gj, "") + "\n"
+			f.store_string(text)
+			f.close()
+			print("  wrote %s: %d KB (%d ms)" % [path, text.length() / 1024, Time.get_ticks_msec() - t0])
 	print("campaign_map_export: ", "ok" if bad == 0 else "%d failed" % bad)
 	end_check(1 if bad > 0 else 0)
 
@@ -101,6 +116,59 @@ static func _parseRoutes(text: String) -> Array:
 			steps.append([p[0].to_float(), int(p[1]) if p.size() == 2 else 0])
 		out.append({"name": route, "steps": steps})
 	return out
+
+
+## The planet as a grid of the ground a ring column reads (WorldField.sample): rows of latitude from the north, each with cells from longitude -180, fewer toward the poles so a cell is about as wide as
+## it is tall. A height is one byte on a square-root scale (finest at sea level); the ground is the fine biome's index, run-length packed as [count, index] byte pairs. The settlement numbers and the places go
+## with it, so that a reader can level a town as a match does.
+func _grid(seed: int, size: String, planet: Dictionary) -> Dictionary:
+	var P: WorldPlanet.Planet = WorldPlanet.make(seed)
+	var F: WorldField.Field = WorldField.of(P)
+	var widths: Array = []
+	var hs := PackedFloat32Array()
+	var gs := PackedByteArray()
+	var lo: float = 0.0
+	var hi: float = 0.0
+	for row in range(GRID_H):
+		var lat: float = 90.0 - (float(row) + 0.5) * 180.0 / float(GRID_H)
+		var w: int = maxi(8, int(round(float(GRID_W) * SimDetMath.cos(deg_to_rad(lat)))))
+		widths.append(w)
+		for k in range(w):
+			var q: Array = _dir(lat, -180.0 + (float(k) + 0.5) * 360.0 / float(w))
+			WorldField.sample(F, q[0], q[1], q[2])
+			hs.append(F.oh)
+			gs.append(F.ofine)
+			lo = minf(lo, F.oh)
+			hi = maxf(hi, F.oh)
+	var scale: float = _r(253.0 / (sqrt(-lo) + sqrt(hi)), 0.0001)
+	var zero: int = int(ceil(sqrt(-lo) * scale))
+	var hb := PackedByteArray()
+	hb.resize(hs.size())
+	for i in range(hs.size()):
+		var h: float = hs[i]
+		hb[i] = clampi(zero + int(round(sqrt(absf(h)) * scale * (1.0 if h >= 0.0 else -1.0))), 0, 255)
+	var runs := PackedByteArray()
+	var at: int = 0
+	while at < gs.size():
+		var n: int = 1
+		while n < 255 and at + n < gs.size() and gs[at + n] == gs[at]:
+			n += 1
+		runs.append(n)
+		runs.append(gs[at])
+		at += n
+	var names: Array = []
+	for i in range(WorldClimate.data().fine.size()):
+		names.append(_fineName(i))
+	var places: Array = []
+	for e in planet.places:
+		places.append([e.id, "c" if e.kind == "city" else "t", e.lat, e.lon, e.radius])
+	return {"schema": "world.campaign_map_grid/1",
+		"planet": {"seed": seed, "generation": 3, "size": size, "dataHash": planet.planet.dataHash, "ringColumns": SimConst.NC, "columnUnits": SimConst.COL},
+		"rowWidths": widths,
+		"height": {"zero": zero, "scale": scale, "bytes": Marshalls.raw_to_base64(hb)},
+		"ground": {"names": names, "runs": Marshalls.raw_to_base64(runs)},
+		"settle": {"cityReach": P.c.cityReach, "townReach": P.c.townReach, "floor": WorldTerrain.SETTLE_FLOOR, "trim": WorldTerrain.TRIM_G, "blendCols": WorldTerrain.PLATFORM_BLEND, "minCols": 8},
+		"places": places}
 
 
 ## --rings: rings split by commas, each <lat>:<lon>:<heading> in degrees. Empty when any part is not that.
