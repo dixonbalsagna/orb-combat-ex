@@ -417,6 +417,11 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/chase_tap_check.gd'
       - name: Chase rush check (a rush at a body in the air keeps the split open and the pane follows him, no flapping, the picture's step and jolt inside their limits)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/chase_rush_check.gd'
+      # Fall flight sits here and not beside the horde checks in godot-sim-b: that job has run 28 of its 30 minute budget (run 48777442117), this one 7 to 10.
+      - name: "Fall flight (GB-019, behind its switch: off makes no flight slot; idle flight slots change nothing; a body carried at its fall flies, digs and lands as in its place, byte for byte; a seat's two slots; determinism; Simulation, fall-flight)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
+      - name: "Fall flight, negative control (a flier nudged at the carry must differ from its flight in place)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
 
   # The camera checks, split from godot-parity-c on 2026-12-10 (the job ran 26.5 of its 30 minutes on run 48449406980, so the next camera check would have gone over its budget). A new camera check goes here.
   godot-parity-d:

@@ -163,6 +163,16 @@
       "additionalProperties": false,
       "patternProperties": { "^_": true }
     },
+    "flight": {
+      "type": "object",
+      "required": ["enabled", "perSeat"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "perSeat": { "type": "integer", "minimum": 0, "maximum": 4 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "energyOnFall": {
       "type": "object",
       "required": ["enabled", "fodder", "grunt"],

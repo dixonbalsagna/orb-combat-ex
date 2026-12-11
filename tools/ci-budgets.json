@@ -9,7 +9,7 @@
     "flash": { "limitMin": 15, "budgetMin": 10, "measuredMin": "0.5", "runs": "45069273235" },
     "godot-parity": { "limitMin": 45, "budgetMin": 30, "measuredMin": "14.3", "runs": "45069273235" },
     "godot-parity-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "16.4", "runs": "45069273235" },
-    "godot-parity-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "about 8 from the step times of run 48449406980 (26.5 with the camera checks, which moved to godot-parity-d on 2026-12-10); the first run after the split re-measures it", "runs": "48449406980" },
+    "godot-parity-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "7 to 10 on runs 48771063010 to 48792273303; the fall flight pair added 2026-12-11 (about 10 expected, from 460 + 111 s on a loaded PC); the next run re-measures it", "runs": "48771063010, 48777442117, 48784928381, 48792273303" },
     "godot-parity-d": { "limitMin": 45, "budgetMin": 30, "measuredMin": "about 19.2 from the step times of run 48449406980 (19 camera steps 18.6, set-up 0.6): new 2026-12-10, split from godot-parity-c; the first run re-measures it", "runs": "48449406980" },
     "godot-sim-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new: split from godot-sim on 2026-12-01 (flee, flee brink, landmark swing, neutral aim, shot dodge, wave 1 levers, beam segments; about 15 of godot-sim's 45)", "runs": "46739295100" },
     "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19 (after the 2026-11-26 rebalance; before: 28 to 45, one cancel)", "runs": "45873916749" },
