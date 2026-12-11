@@ -1,0 +1,376 @@
+extends SceneTree
+## pile-on-calm (docs/camera/pile-on-camera.md fix 1): the one view of a one-player Pile-On with the switch on (SplitRig.pile_calm,
+## data/camera/swing.json pieces.pileOnCalm), read against the stand-in's pass lines (docs/ep/proposals/pile-on-feel.md section 1, as
+## the plan's review took them). Simulation's gate setup and the gates' own pad on seat 0 (as horde_view_read.gd drives it), seat 1 away,
+## Reduce flashing on; seeds 1000 to 1002, 2400 ticks each; then a calmer stand-and-fight player; then the kept target on. Rows:
+##   inert     a 1v1, and a Pile-On with two players, are the same picture with the switch on as off, every tick (fix 2 waits)
+##   off       never off the picture, and in the middle 70% by 75% at least 98% of the time
+##   focus     changes of the focus that move the picture (the new focus outside his keep box) at most 6 a minute, never two inside 2 s
+##   drift     the picture's sideways drift (smoothed a quarter second) turns at most 4 times in any 10 s, not counting a turn within half a
+##             second of the fighter turning round
+##   zoom      the fighter's drawn size changes at most a fifth in any second, and the zoom turns at most twice in any 10 s
+##   cuts      none
+##   wind-up   the exception for a wind-up begun outside the picture fires at most 2 times a minute over the three gate runs
+##   still     after 5 s with the fighter in his still box and the focus in his keep box, the picture doesn't pan
+##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
+##   calmer    the sideways drift turns half as often or less than with the switch off (gate, seed 1000)
+##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
+## The last line is "pile_calm_check: N checks passed" or the count failed.
+
+const VW: float = 1280.0
+const VH: float = 720.0
+const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the gates' (the host's own setup)
+const LEVELS: Array = ["easy", "medium", "hard"]
+const TICKS: int = 2400
+
+var fails: int = 0
+var checks: int = 0
+
+
+func ok(c: bool, what: String) -> void:
+	checks += 1
+	if c:
+		print("ok    " + what)
+	else:
+		fails += 1
+		print("FAIL  " + what)
+
+
+## The pad's memory between ticks, a seat each (the gates' pad).
+class Pad:
+	var seat: int = 0
+	var seed: int = 1
+	var plans: Dictionary = {}
+	var seen: Dictionary = {}
+	var lastPress: int = -1000
+
+
+static func _r(seed: int, key: String, n: int) -> float:
+	return SimRng.keyed(seed, key, n)
+
+
+static func _near(S: SimState, s: int):
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd.phase < 1 or f.hd.phase > 5:
+			continue
+		var d: float = DirBands.dist(a, f)
+		if d < bd:
+			bd = d
+			best = f
+	return best
+
+
+static func _odd(i: SimIntent, u: int) -> void:
+	match u:
+		0: i.heavy = true
+		1: i.sig = true
+		2: i.context = true
+		3:
+			i.mode = 1
+			i.light = true
+		4:
+			i.mode = 1
+			i.heavy = true
+		5:
+			i.rsStart = true
+			i.rsHeld = true
+			i.rsDir = 1
+		6:
+			i.rsStart = true
+			i.rsHeld = true
+			i.rsMask = 2
+			i.rsDir = 1
+		7:
+			i.lightHeld = true
+			i.upgrade = 1
+		8: i.charge = true
+
+
+## The gates' pad (sim/core/tools/horde_gates.gd `_intent`), unchanged.
+static func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[p.seat]
+	if a.out or a.hd.phase == 7 or a.ai != null:
+		return i
+	if t % 37 == 0:
+		_odd(i, int(_r(p.seed, "gate.odd", t) * 9.0) % 9)
+		return i
+	var M = _near(S, p.seat)
+	var reach: float = DirHorde.lungeReach(S)
+	if M != null:
+		var d: float = DirBands.dist(a, M)
+		var dx: float = SimWrap.sdx(a.x, M.x)
+		if d > reach * 0.7:
+			i.mx = 1.0 if dx > 0.0 else -1.0
+			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+			i.dash = absf(dx) > 1500.0
+	var target = null
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
+			continue
+		var key: int = k * 1000003 + f.hd.at
+		if not p.seen.has(key):
+			p.seen[key] = t
+			var how: int = 0
+			if _r(p.seed, "pad.defend", key) < 0.5:
+				var u: float = _r(p.seed, "pad.how", key)
+				how = 1 if u < 0.6 else (2 if u < 0.8 else 3)
+			p.plans[key] = [how, f.hd.at]
+		if t - int(p.seen[key]) >= 12 and target == null:
+			target = f
+	for key in p.plans.keys():
+		var pl: Array = p.plans[key]
+		var due: int = int(pl[1]) - S.tick
+		if due < -3:
+			p.plans.erase(key)
+			continue
+		match int(pl[0]):
+			1:
+				if due <= 10:
+					i.guard = true
+					i.guardPress = due == 10
+			2:
+				if due == 4:
+					i.guard = true
+					i.guardPress = true
+			3:
+				if due == 6:
+					i.dodge = true
+	if i.guard or i.dodge:
+		return i
+	if t - p.lastPress >= 15 and M != null and (DirBands.dist(a, M) <= reach or target != null):
+		p.lastPress = t
+		if _r(p.seed, "pad.wide", t) < 0.1:
+			return i
+		if target != null:
+			i.mx = 1.0 if SimWrap.sdx(a.x, target.x) > 0.0 else -1.0
+		i.light = true
+	return i
+
+
+
+## A calmer player than the gate pad: stands where he is, a light blow at the nearest body in the fight every 20 ticks when one is in reach,
+## a guard on a wind-up at him in its last 10 ticks.
+static func _stand(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[s]
+	if a.out or a.hd == null or a.hd.phase == 7:
+		return i
+	var M = _near(S, s)
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if not f.out and f.hd != null and f.hd.phase == 3 and int(S.horde.mark[k]) == s and int(f.hd.at) - S.tick <= 10:
+			i.guard = true
+			return i
+	if M != null and t % 20 == 0 and DirBands.dist(a, M) <= DirHorde.lungeReach(S):
+		i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
+		i.light = true
+	return i
+
+
+func _rig(S: SimState, calm: bool) -> SplitRig:
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.peak_launch = CamPlaces.piece("peakLaunch")
+	rig.launch_director = CamPlaces.piece("launchDirector")
+	rig.close_brawl = CamPlaces.piece("closeBrawl")
+	rig.readable = CamPlaces.piece("readable")
+	rig.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	rig.follow_through = CamPlaces.piece("followThrough")
+	rig.flight_reveal = CamPlaces.piece("flightReveal")
+	rig.flat_mode = CamPlaces.flat_mode()
+	rig.flash_reduced = true
+	rig.pile_calm = calm
+	rig.reset(S, VW, VH)
+	return rig
+
+
+static func _max10(ts: Array) -> int:
+	var best := 0
+	var b := 0
+	for a in range(ts.size()):
+		b = maxi(b, a)
+		while b < ts.size() and int(ts[b]) - int(ts[a]) < 600:
+			b += 1
+		best = maxi(best, b - a)
+	return best
+
+
+## One run: "gate", "stand" or "two" players, the kept target on or off, the switch on or off. Returns the readings, and every drawn
+## camera value of every tick (for the inert rows).
+func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false) -> Dictionary:
+	DirInterrupt.data().target.enabled = tgt
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = LEVELS[(seed - 1000) % 3]
+	su = WorldDefault.apply(su, seed, true)
+	if duel:
+		su["horde"] = false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": duel, "p2": not (who == "two") and not duel}, su)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var pads: Array = []
+	for s in range(2):
+		var p := Pad.new()
+		p.seat = s
+		p.seed = seed * 31 + s
+		pads.append(p)
+	var rig: SplitRig = _rig(S, calm)
+	var r := {"n": 0, "box": 0, "off": 0, "moved": [], "drift": [], "zoom": [], "zmax": 0.0, "cuts": 0, "wind": 0, "brk": 0, "still": 0, "tin": 0, "tn": 0, "frames": PackedStringArray()}
+	var prev: SplitFrame = null
+	var ema := 0.0
+	var d_s := 0
+	var zema := 0.0
+	var z_s := 0
+	var face_t := -100000
+	var last_face := 0.0
+	var launched_t := -100000
+	var zh: Array = []
+	var run5 := 0
+	var foc_was := -9
+	var wind_was: Array = [false, false, false, false, false]
+	for t in range(ticks):
+		var ins: Array = [null, null, null, null, null]
+		if not duel:
+			ins[0] = _stand(S, 0, t) if who == "stand" else _intent(S, pads[0], t)
+			if who == "two":
+				ins[1] = _intent(S, pads[1], t)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		r.frames.append("%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %s %s" % [fr.cam_x[0], fr.cam_y[0], fr.cam_z[0], fr.cam_x[1], fr.cam_y[1], fr.cam_z[1], fr.sep, fr.pitch, fr.mode, str(fr.cut)])
+		if duel or who == "two":
+			continue
+		if fr.cut:
+			r.cuts += 1
+			prev = fr.duplicate()
+			continue
+		r.n += 1
+		var A = S.fighters[0]
+		if A.state == "launched":
+			launched_t = t
+		if float(A.face) != last_face:
+			face_t = t
+		last_face = float(A.face)
+		var q: Vector2 = fr.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z))
+		if q.x >= 0.15 * VW and q.x <= 0.85 * VW and q.y >= 0.125 * VH and q.y <= 0.875 * VH:
+			r.box += 1
+		if q.x < 0.0 or q.x > VW or q.y < 0.0 or q.y > VH:
+			r.off += 1
+		var z: float = float(fr.cam_z[0])
+		zh.append(log(z))
+		if zh.size() > 61:
+			zh.pop_front()
+		if zh.size() == 61 and t - launched_t > 60:
+			r.zmax = maxf(r.zmax, absf(float(zh[60]) - float(zh[0])))
+		var fk: int = int(rig._poc_focus[0])
+		var inbox_f: bool = true
+		if fk >= SimHorde.seats and fk < S.fighters.size():
+			var F = S.fighters[fk]
+			var qf: Vector2 = fr.screen_pos(0, F.x, F.y + CamParams.CHEST, float(F.z))
+			inbox_f = qf.x >= CamParams.POC_KEEP_X0 * VW and qf.x <= CamParams.POC_KEEP_X1 * VW and qf.y >= CamParams.POC_KEEP_Y0 * VH and qf.y <= CamParams.POC_KEEP_Y1 * VH
+		if fk != foc_was:
+			if foc_was != -9 and fk >= SimHorde.seats and not inbox_f:
+				r.moved.append(t)
+			foc_was = fk
+		for k in range(rig._poc_wind.size()):
+			if bool(rig._poc_wind[k]) and not bool(wind_was[k]):
+				r.wind += 1
+			wind_was[k] = bool(rig._poc_wind[k])
+		if tgt:
+			var tg: int = int(S.horde.mark[0]) if DirHorde.hasTarget(A) else -1
+			if tg >= SimHorde.seats and tg < S.fighters.size() and not S.fighters[tg].out and absf(SimWrap.sdx(A.x, S.fighters[tg].x)) <= 30.0 * CamParams.BODY_H:
+				r.tn += 1
+				var Ft = S.fighters[tg]
+				var qt: Vector2 = fr.screen_pos(0, Ft.x, Ft.y + CamParams.CHEST, float(Ft.z))
+				if qt.x >= 0.0 and qt.x <= VW and qt.y >= 0.0 and qt.y <= VH:
+					r.tin += 1
+		if prev != null:
+			var pan: float = maxf(absf(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0]))), absf(float(fr.cam_y[0]) - float(prev.cam_y[0]))) * z / VW
+			var dlz: float = absf(log(z / float(prev.cam_z[0])))
+			if pan < 1e-5 and dlz < 1e-6:
+				r.still += 1
+			var in_a: bool = q.x >= CamParams.POC_STILL_X0 * VW and q.x <= CamParams.POC_STILL_X1 * VW and q.y >= CamParams.POC_STILL_Y0 * VH and q.y <= CamParams.POC_STILL_Y1 * VH
+			if in_a and inbox_f and fr.mode == "merged":
+				run5 += 1
+				if run5 > 300 and pan >= 1e-5:
+					r.brk += 1
+			else:
+				run5 = 0
+			var vx: float = SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * z / VW * 60.0
+			ema += (vx - ema) * (1.0 - exp(-1.0 / 15.0))
+			if absf(ema) > 0.03:
+				var sg: int = 1 if ema > 0.0 else -1
+				if d_s != 0 and sg != d_s and t - launched_t > 60 and t - face_t > 30:
+					r.drift.append(t)
+				d_s = sg
+			var vz: float = log(z / float(prev.cam_z[0])) * 60.0
+			zema += (vz - zema) * (1.0 - exp(-1.0 / 15.0))
+			if absf(zema) > 0.02:
+				var zs: int = 1 if zema > 0.0 else -1
+				if z_s != 0 and zs != z_s and t - launched_t > 60:
+					r.zoom.append(t)
+				z_s = zs
+		prev = fr.duplicate()
+	SimCore.dispose(S)
+	DirInterrupt.data().target.enabled = false
+	return r
+
+
+func _rows(tag: String, r: Dictionary) -> void:
+	var mins: float = maxf(float(r.n) / 3600.0, 1e-6)
+	var close2 := 0
+	for a in range(1, r.moved.size()):
+		if int(r.moved[a]) - int(r.moved[a - 1]) < 120:
+			close2 += 1
+	ok(int(r.off) == 0 and float(r.box) >= 0.98 * float(r.n), "%s off: never off the picture (%d ticks), in the middle box %.1f%% of the time" % [tag, r.off, 100.0 * r.box / maxf(r.n, 1)])
+	ok(r.moved.size() / mins <= 6.0 and close2 == 0, "%s focus: changes that move the picture %.1f a minute, %d inside 2 s of the last" % [tag, r.moved.size() / mins, close2])
+	ok(_max10(r.drift) <= 4, "%s drift: at most %d turns in any 10 s (%d in all)" % [tag, _max10(r.drift), r.drift.size()])
+	ok(exp(float(r.zmax)) <= 1.2 + 1e-3 and _max10(r.zoom) <= 2, "%s zoom: at most %.0f%% in a second, at most %d turns in any 10 s" % [tag, 100.0 * (exp(float(r.zmax)) - 1.0), _max10(r.zoom)])
+	ok(int(r.cuts) == 0, "%s cuts: %d" % [tag, r.cuts])
+	ok(int(r.brk) == 0, "%s still: after 5 s in the boxes the picture panned on %d ticks" % [tag, r.brk])
+
+
+func _init() -> void:
+	# inert: a 1v1 and a two-player Pile-On, the switch on against off
+	var d_on: Dictionary = _run(1000, "", false, true, 1200, true)
+	var d_off: Dictionary = _run(1000, "", false, false, 1200, true)
+	ok(d_on.frames == d_off.frames, "inert: a 1v1 is the same picture with the switch on as off (1200 ticks)")
+	var t_on: Dictionary = _run(1000, "two", false, true, 1200)
+	var t_off: Dictionary = _run(1000, "two", false, false, 1200)
+	ok(t_on.frames == t_off.frames, "inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)")
+	var off0: Dictionary = _run(1000, "gate", false, false, TICKS)
+	var wind := 0
+	var wmin := 0.0
+	for seed in [1000, 1001, 1002]:
+		var r: Dictionary = _run(seed, "gate", false, true, TICKS)
+		_rows("gate %d:" % seed, r)
+		wind += int(r.wind)
+		wmin += float(r.n) / 3600.0
+		if seed == 1000:
+			var mo: float = maxf(float(off0.n) / 3600.0, 1e-6)
+			var mc: float = maxf(float(r.n) / 3600.0, 1e-6)
+			ok(r.still * off0.n > off0.still * r.n, "gate 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * r.still / maxf(r.n, 1), 100.0 * off0.still / maxf(off0.n, 1)])
+			ok(r.drift.size() / mc * 2.0 <= off0.drift.size() / mo, "gate 1000: calmer: the drift turned %.1f times a minute, against %.1f with the switch off" % [r.drift.size() / mc, off0.drift.size() / mo])
+	ok(float(wind) / maxf(wmin, 1e-6) <= 2.0, "wind-up: over the three gate runs (%.1f minutes) the exception fired %.1f times a minute" % [wmin, float(wind) / maxf(wmin, 1e-6)])
+	var so: Dictionary = _run(1000, "stand", false, false, TICKS)
+	var sc: Dictionary = _run(1000, "stand", false, true, TICKS)
+	_rows("stand 1000:", sc)
+	ok(sc.still * so.n > so.still * sc.n, "stand 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * sc.still / maxf(sc.n, 1), 100.0 * so.still / maxf(so.n, 1)])
+	var rt: Dictionary = _run(1000, "gate", true, true, TICKS)
+	ok(float(rt.tin) >= 0.95 * float(rt.tn), "target: with the kept target on, the target in the picture %.1f%% of %d ticks within 30 bh" % [100.0 * rt.tin / maxf(rt.tn, 1), rt.tn])
+	if fails == 0:
+		print("pile_calm_check: %d checks passed" % checks)
+	else:
+		print("pile_calm_check: %d of %d checks FAILED" % [fails, checks])
+	quit(1 if fails > 0 else 0)

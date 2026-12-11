@@ -1,0 +1,20 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 964b40258..208d98b1a 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -137,6 +137,15 @@
+         { "file": "ui/data/features.json", "path": ["features", "target_tap_live"], "from": false, "to": true }
+       ]
+     },
++    {
++      "id": "pile_on_calm",
++      "what": "Calm Pile-On camera (one player): the picture holds you and the enemy you're fighting, and stays still while you both stay near the middle.",
++      "owner": "Camera (docs/camera/pending/pile-on-calm)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "pileOnCalm"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "planet_map",
+       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",

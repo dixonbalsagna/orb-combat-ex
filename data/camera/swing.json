@@ -6,6 +6,8 @@
   "pieces": {
     "reducedPanCap": false,
     "hordeTargetFrame": false,
+    "pileOnCalm": false,
+    "_pileOnCalm": "off on main; pile-on-calm (docs/camera/pile-on-camera.md fix 1): in a one-player Pile-On the one view frames the player and one focus enemy (the body his blows go to), holds still while they keep to their boxes, and moves as one eased follower; a 1v1 and a two-player Pile-On are as before (docs/camera/pending/pile-on-calm)",
     "_hordeTargetFrame": "off on main; w11-target-frame (the target spec's S9): in a horde match with the kept target on (data/director/interrupts.json target.enabled), each seat's target is held in its picture as a body in reach is, out to CamParams.TARGET_FULL_BH, leaning toward it past that, every change eased (docs/camera/pending/w11-target-frame)",
     "_reducedPanCap": "off on main; a trial switch: with Reduce flashing on, a launched body's chase pans and zooms no faster than CamParams.PAN_CAP_REDUCED, eased, never losing a fighter (docs/camera/pending/reduced-pan-cap)",
     "swingView": true,

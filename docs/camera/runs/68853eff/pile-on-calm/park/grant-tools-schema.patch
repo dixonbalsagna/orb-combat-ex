@@ -1,0 +1,10 @@
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -17,6 +17,7 @@
+       "properties": {
+         "reducedPanCap": { "type": "boolean" },
+         "hordeTargetFrame": { "type": "boolean" },
++        "pileOnCalm": { "type": "boolean" },
+         "swingView": { "type": "boolean" },
+         "peakLaunch": { "type": "boolean" },
+         "launchDirector": { "type": "boolean" },

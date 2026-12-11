@@ -1,0 +1,12 @@
+#!/bin/bash
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+G="$SP/j3p/gr.sh"
+GR="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+r(){ bash "$G" $1 pbF_$1_$2_$4 res://pile_probe.gd --runs=$3 --ticks=3600 --variant=$2; }
+{ D="$(ORB_RUN_DATA="$SP/ord_pcm_imp" bash "$GR" --fresh --where)"; (cd "$SP/pcm" && ORB_RUN_DATA="$D" timeout 900 bash "$GR" --headless --path . --import > "$SP/pile/pcm_imp.log" 2>&1); ORB_RUN_DATA="$SP/ord_pcm_imp" bash "$GR" --drop >/dev/null 2>&1; r pcm base 0,1,2 a; r pc1 base 0,1,2,3,4,5 a; } &
+{ r pc1 calm 0,1,2,3,4,5 a; r pc1 calm_t 0,1,2 a; } &
+{ r pc1 calm_t 3,4,5 b; r pc1 base_t 0,1,2 a; r pc1 stand 0,1,2 a; r pc1 stand_calm 0,1,2 a; } &
+wait
+echo done > "$SP/pile/batchF.done"

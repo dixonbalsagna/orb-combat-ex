@@ -1,0 +1,62 @@
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -102,12 +102,16 @@
+ 	scenario = sc
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var ai: Array = AI_SLOTS[sc] if AI_SLOTS.has(sc) else FILM_SCENES[sc]
++	if _page_flag("horde"):
++		ai = [false, true]   # CAMERA SCRATCH (pile-on-calm look pair, not parked): a Pile-On, seat 0 played, seat 1 away
+ 	var host: SimHost = main.host
+ 	# a pairing other than the roster's first two: the page's `slots` (two fighter ids, tools/flash/capture-web.mjs --slots), as flash_worst.gd's --slots does
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+ 	var su: Dictionary = _film_setup()
++	if _page_flag("horde"):
++		su["horde"] = true   # CAMERA SCRATCH (pile-on-calm look pair, not parked)
+ 	if sc == "beamduel":   # the duel starts from the page's own world words (planet, tiles), the film words on top
+ 		var ws: Dictionary = main._match_setup(seed if seed != 0 else SEED)
+ 		ws.merge(su, true)
+@@ -280,6 +284,32 @@
+ 
+ 
+ ## Exactly one tick, drawn at its end. The frame is on screen when the next animation frame starts (poll).
++## CAMERA SCRATCH (pile-on-calm look pair, not parked): pile_probe.gd's stand-and-fight player: stands where he is, a light blow at the
++## nearest body in the fight every 20 ticks when one is in reach, a guard on a wind-up at him in its last 10 ticks.
++func _pile_stand(S: SimState) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	var a = S.fighters[0]
++	if a.out or a.hd == null or a.hd.phase == 7:
++		return i
++	var M = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null:
++			continue
++		if f.hd.phase == 3 and int(S.horde.mark[k]) == 0 and int(f.hd.at) - S.tick <= 10:
++			i.guard = true
++			return i
++		if f.hd.phase >= 1 and f.hd.phase <= 5 and DirBands.dist(a, f) < bd:
++			bd = DirBands.dist(a, f)
++			M = f
++	if M != null and S.tick % 20 == 0 and bd <= DirHorde.lungeReach(S):
++		i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
++		i.light = true
++	return i
++
++
+ func step() -> void:
+ 	var host: SimHost = main.host
+ 	var before: int = host.ticks
+@@ -418,6 +448,9 @@
+ 		"ai":           # the real AI match, forms readied at 300 and 1500, a tier raised at 900
+ 			if "_bb_pb" in main.host and not main.host._bb_pb.is_empty():
+ 				return   # a playback of a saved match (the black box page patch) is that match, with nothing staged into it
++			if _page_flag("horde"):
++				main.host.film_in = [_pile_stand(S), null]   # CAMERA SCRATCH (pile-on-calm look pair): seat 0 stands and fights
++				return
+ 			_ready_forms(S, t, FORM_TICKS)
+ 			if t == 900:
+ 				S.fighters[0].tier = 3.0

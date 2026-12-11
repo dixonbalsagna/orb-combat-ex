@@ -1,0 +1,16 @@
+import sys, glob
+from PIL import Image, ImageChops, ImageStat
+sp = sys.argv[1]
+for m in ['reduced', 'normal']:
+    for t in ['off', 'on']:
+        fs = sorted(glob.glob(f'{sp}/pile/raw_{t}_{m}/t-*.jpg'))
+        prev = None; tot = 0.0; n = 0; big = 0; still = 0
+        for f in fs:
+            im = Image.open(f).convert('L').crop((0, 40, 960, 520)).resize((240, 120))
+            if prev is not None:
+                d = ImageStat.Stat(ImageChops.difference(im, prev)).mean[0]
+                tot += d; n += 1
+                if d > 8: big += 1
+                if d < 1.0: still += 1
+            prev = im
+        print(f'{m} {t}: frames {len(fs)}, mean change between pictures (3 ticks apart) {tot/max(n,1):.2f} grey levels, over 8: {big}, under 1: {still}')

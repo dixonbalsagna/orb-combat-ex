@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 7a2aecee9..b6898a4d5 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -470,6 +470,8 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_read_check.gd'
+       - name: Camera swing fight check (the swing in a fight (skips cleanly until the swing row lands))
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_fight_check.gd'
++      - name: Camera pile-on calm check (a one-player Pile-On with the switch on is framed, still and steady inside the pass lines; a 1v1 and two players unchanged)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
+ 
+   godot-sim:
+     name: Godot headless checks 2 of 3 (power, press, records, cross-fight, field)

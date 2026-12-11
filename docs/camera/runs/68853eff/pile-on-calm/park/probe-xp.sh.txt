@@ -1,0 +1,26 @@
+#!/bin/bash
+# pile-on-calm look pair: two web exports of pc1 (main + the park, the horde on, the kept target on, the scratch Pile-On scene), the switch off then on; then pc1 back as the park has it.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+GR="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+T="$SP/pc1"
+python "$SP/pile/fcpatch.py" "$T/render/tools/flash_capture.gd" >> "$SP/pile/xp.out"
+python - "$T/data/director/interrupts.json" <<'PY' >> "$SP/pile/xp.out"
+import json,sys
+p=sys.argv[1]; d=json.load(open(p,encoding='utf-8')); d['target']['enabled']=True; json.dump(d,open(p,'w',encoding='utf-8',newline='\n'),indent=1); print('target on')
+PY
+for v in off on; do
+  sed -i "s/\"pileOnCalm\": [a-z]*,/\"pileOnCalm\": $([ $v = on ] && echo true || echo false),/" "$T/data/camera/swing.json"
+  grep -o '"pileOnCalm": [a-z]*' "$T/data/camera/swing.json" >> "$SP/pile/xp.out"
+  mkdir -p "$SP/pile/w_$v"
+  D="$(ORB_RUN_DATA="$SP/ord_xp_$v" bash "$GR" --fresh --where)"
+  ORB_RUN_DATA="$D" timeout 1200 bash "$GR" --headless --path "$T" --import > "$SP/pile/xp_${v}_imp.log" 2>&1
+  ORB_RUN_DATA="$D" timeout 1800 bash "$GR" --headless --path "$T" --export-release Web "$SP/pile/w_$v/index.html" > "$SP/pile/xp_${v}_exp.log" 2>&1
+  echo "$v export rc=$? errors $(grep -ci 'error' "$SP/pile/xp_${v}_exp.log") tmpproject $(grep -c tmpproject "$SP/pile/xp_${v}_exp.log") $(date +%H:%M:%S)" >> "$SP/pile/xp.out"
+  ORB_RUN_DATA="$SP/ord_xp_$v" bash "$GR" --drop > /dev/null 2>&1
+done
+sed -i 's/"pileOnCalm": [a-z]*,/"pileOnCalm": false,/' "$T/data/camera/swing.json"
+cp "$SP/pile/flash_capture.head.gd" "$T/render/tools/flash_capture.gd"
+cp "$SP/pile/interrupts.head.json" "$T/data/director/interrupts.json"
+echo xp-done >> "$SP/pile/xp.out"

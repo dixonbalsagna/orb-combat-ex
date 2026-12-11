@@ -1,0 +1,14 @@
+#!/bin/bash
+# pile-on-calm look pair: one recording at a time: before (w_off) then after (w_on), reduced (the default look) then normal; then each half through encode.py
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+export MERIDIAN_SESSION=meridian-camera MSYS_NO_PATHCONV=1
+cd "$R" || exit 1
+for m in reduced normal; do for t in off on; do
+  o="$SP/pile/raw_${t}_$m"; [ -e "$o" ] && { echo "EXISTS $o" >> "$SP/pile/runpile.out"; exit 1; }
+  echo "START $t $m $(date +%H:%M:%S)" >> "$SP/pile/runpile.out"
+  timeout 1500 node "$SP/pile/recpile.mjs" "$R/tools/clips/make.mjs" "$SP/pile/w_$t" "$o" "$m" > "$SP/pile/rec_${t}_$m.log" 2>&1
+  echo "END $t $m rc=$? $(date +%H:%M:%S) $(tail -1 "$SP/pile/rec_${t}_$m.log")" >> "$SP/pile/runpile.out"
+  python tools/clips/encode.py --in "$o" --out "$SP/pile/enc_${t}_$m" --format png --width 960 --fps 30 --strip "$o/strip.json" >> "$SP/pile/runpile.out" 2>&1
+done; done
+echo run-done >> "$SP/pile/runpile.out"

@@ -1,0 +1,21 @@
+#!/bin/bash
+# w12-target-frame-keep proof on the tree tk (main 201722c04 + this park): kp.sh suite and gates, then the golden and horde_check.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+G="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+bash "$SP/kp.sh" pc1
+cd "$SP/pc1" || exit 1
+OUT="$SP/kp_pc1.out"
+cp sim/core/test/golden.json "$SP/j3p/golden.before_pc1.json"
+ORB_RUN_DATA="$(ORB_RUN_DATA="$SP/ord_pcp_g" bash "$G" --fresh --where)" bash "$G" --headless --path . --script res://sim/core/tools/golden.gd > "$SP/j3p/pcp_golden.log" 2>&1; echo "golden exit $?" >> "$OUT"
+ORB_RUN_DATA="$SP/ord_pcp_g" bash "$G" --drop > /dev/null 2>&1
+cmp sim/core/test/golden.json "$R/sim/core/test/golden.json" && echo "golden_cmp same as main" >> "$OUT" || echo "golden_cmp DIFFERS" >> "$OUT"
+cp "$SP/j3p/golden.before_pc1.json" sim/core/test/golden.json
+ORB_RUN_DATA="$(ORB_RUN_DATA="$SP/ord_pcp_h" bash "$G" --fresh --where)" bash "$G" --headless --path . --script res://sim/director/tools/horde_check.gd > "$SP/j3p/pcp_horde.log" 2>&1; echo "horde_check exit $? $(grep -aE 'checks passed|FAILED' "$SP/j3p/tkp_horde.log" | tail -1)" >> "$OUT"
+ORB_RUN_DATA="$SP/ord_pcp_h" bash "$G" --drop > /dev/null 2>&1
+echo pcp-done >> "$OUT"
+# Simulation's Pile-On read, the switch off and on (hvr_calm.gd: horde_view_read with the switch on --calm), 12 runs each
+bash "$SP/j3p/gr.sh" pc1 pcp_hvr_off res://hvr_calm.gd --from=0 --to=12
+bash "$SP/j3p/gr.sh" pc1 pcp_hvr_on res://hvr_calm.gd --from=0 --to=12 --calm
+echo pcp-hvr-done >> "$SP/kp_pc1.out"

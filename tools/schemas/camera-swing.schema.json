@@ -17,6 +17,7 @@
       "properties": {
         "reducedPanCap": { "type": "boolean" },
         "hordeTargetFrame": { "type": "boolean" },
+        "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },
         "peakLaunch": { "type": "boolean" },
         "launchDirector": { "type": "boolean" },

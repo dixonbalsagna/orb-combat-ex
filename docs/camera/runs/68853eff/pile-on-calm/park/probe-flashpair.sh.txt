@@ -1,0 +1,9 @@
+#!/bin/bash
+export MERIDIAN_SESSION=meridian-camera MSYS_NO_PATHCONV=1
+cd "C:/Users/<user>/Documents/Claude Proj/Breakers-Like" || exit 1
+for v in off on; do
+  echo "START $v $(date +%H:%M:%S)" >> "${SP}/pile/flashpair.out"
+  timeout 2400 node tools/flash/check-clip.mjs --clip collapse-normal,collapse-reduced --site "${SP}/pile/w_$v" --jobs 1 --session meridian-camera --out "${SP}/pile/flash_$v" > "${SP}/pile/flash_$v.log" 2>&1
+  echo "END $v rc=$? $(date +%H:%M:%S)" >> "${SP}/pile/flashpair.out"
+done
+echo flash-done >> "${SP}/pile/flashpair.out"

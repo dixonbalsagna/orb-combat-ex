@@ -107,3 +107,17 @@ None of the three extras fights the rest as planned.
 | 1, 3, 4, 5, 6, 9, 10 (`pile_probe.gd`; 3 and 5 are new readings) | 2 and 7 need the kept target on; 8 needs the swing measured with a target; 11 passes by construction (the rig never rolls) |
 
 I take the eleven as first values. Line 5 should count reversals after a turn too, above a speed: a turn shouldn't swing the world either.
+
+## Status, 2026-12-11
+
+- **Fix 1 is parked** in `docs/camera/pending/pile-on-calm/`, with the stand-in's six changes (`docs/ep/reviews/pile-on-camera-plan-review.md`):
+  - the focus is the body your blows go to;
+  - focus changes are counted only when they move the picture;
+  - a readable size floor;
+  - the wind-up exception counted;
+  - a comfort reading, a 5-second still row and a stand-and-fight player.
+- **It acts only in a Pile-On with one player in it.** A first try at two players (each pane framing its own focus, the one view keeping two seats in their keep boxes) made two-player Pile-On worse: jerk five times higher, the player off the picture for about 10 ticks a run, and splits flipping 9 times a minute against 2. So fix 2 stays its own window, and the switch leaves two players exactly as main.
+- **The blow push is rationed** under the switch (your own big blows, at most one every 10 s). This wasn't in the plan: each push is a zoom in and out, and with the pushes on, line 6 failed.
+- **Two lines the camera can't meet alone:**
+  - A wind-up at you that begins outside the picture happens 0 to 3 times a minute, because the picture no longer holds every enemy in reach. The stand-in's "enemies only wind up where you can see them" is the sim-side answer.
+  - Line 3 (your fighter moving a quarter of the width in a second) reads worse with a still zone by design: your fighter moves inside the box instead of the world moving round them.

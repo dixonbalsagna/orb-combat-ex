@@ -1,0 +1,19 @@
+// CAMERA SCRATCH (pile-on-calm look pair, 2026-12-11; from the w11 pair's rec.mjs): records the scratch Pile-On scene (seat 0 stands and fights) from a scratch web export through Tools' clip kit
+// (tools/clips/make.mjs: openPage = the guarded launcher, runScene = one tick a picture with the hook's pad log, writeStrip = the button strip),
+// in one mode, ticks FROM..UPTO every STEP. One page and one browser at a time. Usage: node rec.mjs <make.mjs path> <web dir> <out dir> <normal|reduced>
+import { pathToFileURL } from 'node:url';
+const [MAKE, WEB, OUT, MODE] = process.argv.slice(2);
+const { openPage, runScene, writeStrip } = await import(pathToFileURL(MAKE).href);
+const FROM = 300, UPTO = 690, STEP = 3, W = 960, H = 540;
+const op = await openPage(WEB, 'horde=1&blackbox=off', W, H, 1200);
+try {
+  const req = { name: 'pair', dir: OUT, from: FROM, frames: (UPTO - FROM) / STEP + 1, step: STEP, event: null };
+  const seen = await runScene(op.page, { scene: 'ai', seed: 39, W, H, requests: [req], aliases: {}, maxTicks: UPTO + 5, reduced: MODE === 'reduced' });
+  if (req.error) throw new Error(req.error);
+  const strip = writeStrip(OUT, seen.pad, 0, STEP);
+  console.log(JSON.stringify({ frames: req.taken.length, strip: !!strip, padRows: seen.pad.length, events: seen.length }));
+} finally {
+  try { op.page.close(); } catch {}
+  try { await op.browser.close(); } catch {}
+  op.server.close();
+}
