@@ -280,25 +280,35 @@ Reported through the EP. QA has not reproduced or measured these; each has an ow
 
 **Found by:** QA, 2026-12-11, the Pile-On read (`01005e31a`, `docs/qa/readings/pileon-read-2026-12-11.md`). Not reported by Orb.
 **Verdict:** **confirmed.** A replacement arrives 2 ticks after a sent body lands, not after it is felled; a heavy's flight is 3.8 s at the median alone. With a pad that uses heavies, 31 of 80 waves alone and 74 of 80 with two have two or more in the fight under 60% of the time (target 4), a player has nobody in reach for up to 48% of a wave (target 5), and each of two loses 9% (target: 10 to 35%). Section 3 rule 6 of `pile-on-tuning.md` says the place refills in 2 ticks.
+**Re-read 2026-12-12 (`e7c933a0d`, `pileon-reread-2026-12-12.md`):** **fixed with flight on, open as shipped.** With `flight.enabled` the mixed pad has two or more in the fight 93% of a wave (was 60%), none 1% (was 12%), each of two loses 25% (was 11%) and nobody is out of reach for more than 13% of a wave (was 52%); fliers a seat never pass 2. As shipped the switch is off and the field still empties. Closes when the switch is on in Orb's build.
 **Owner:** Encounter (`sim/director/horde.gd`), with Game Design's word on which is meant. **Horizon:** Orb's Pile-On build. **Closing step:** the mixed pad reads targets 4 and 5 inside, or Game Design changes them.
 
 ### GB-020: Pile-On: mashing light is faster and safer than defending
 
 **Found by:** QA, 2026-12-11, the same read. Not reported by Orb.
 **Verdict:** **confirmed with scripted pads.** At Medium alone the pad that mashes light and never defends clears in 5:14 and loses 31%; the Medium pad takes 8:27 and loses 46%. Target 3 wants the masher to lose at least as much and be no more than 20% faster.
+**Re-read 2026-12-12:** **half fixed.** The shrug works (0 of about 12,700 lights on a winding grunt spoiled it). The speed half is open: mashing clears 27 to 39% faster than the mixed pad (limit 20%), and with flight on the mixed pad loses more than the masher (45% against 42%). Game Design's fallback (a light within 10 ticks of the last counts half) is next. Side effect: the light-only Medium pad now loses 57% alone (was 46%).
 **Owner:** Encounter (tuning), Game Design (the levers). **Horizon:** Orb's Pile-On build. **Closing step:** both halves of target 3 hold on the Medium and mash pads.
 
 ### GB-021: Pile-On: the kept target costs about 8 points of health, past target 3's top in Orb's build
 
 **Found by:** QA, 2026-12-11, the same read. Not reported by Orb.
 **Verdict:** **confirmed with scripted pads; a person may differ.** Medium, alone, the Medium pad, same seeds: main 37% body lost, main plus `kept_target` 45%, the build without it 39%, the build 46% (target 20 to 45). Pack hits go from 165 to 213 a run. The pad flies to the nearest body, not to its target.
+**Re-read 2026-12-12:** with the pad following its kept target, as shipped the mixed pad loses 35% alone; with flight on 44.6% (40 to 49, 4 of 10 runs over 45). At the line, not clearly past it: Game Design's call on `gapTicks` 113 to 125. The pad's own path does not move it (the nearest-body pad reads 46%).
 **Owner:** Encounter. **Horizon:** Orb's Pile-On build. **Closing step:** Orb's play, or a pad that follows its target reads inside 45%.
 
 ### GB-022: Pile-On: a speedster falls to two mediums
 
 **Found by:** QA, 2026-12-11, the same read. Not reported by Orb.
 **Verdict:** **confirmed from the data and the runs.** Speedster toughness 4, a medium 2.5: two presses. Target 1 says a grunt takes one heavy or 3 or more presses (5 to 7% of speedsters felled without a heavy took two).
+**Re-read 2026-12-12:** the target changed to two mediums for a speedster; 0 grunts felled by fewer presses than their row (bruiser 3, speedster 2). **Closed on the read.**
 **Owner:** Game Design (the target or the number). **Horizon:** Orb's Pile-On build. **Closing step:** the page and `data/fight/horde.json` agree.
+
+### GB-023: Pile-On flight: a felled body can hold its place for a flier that lands on the same tick
+
+**Found by:** QA, 2026-12-12, the re-read (`e7c933a0d`, flight on). Not reported by Orb.
+**Verdict:** **confirmed, small.** In 15 of 788 refused carries, both of the seat's flight slots were busy before the tick and one flier landed later in that same tick, after the carry was tried; the felled body then holds its place until it lands (a refill 1 to 4 s late). The hard row (a felled body holding its place while a slot was free before the tick) reads 0.
+**Owner:** Encounter (`sim/director/horde.gd`). **Horizon:** Orb's Pile-On build. **Closing step:** carry on the next tick, or Game Design says it is fine.
 
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 

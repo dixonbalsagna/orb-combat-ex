@@ -1,0 +1,3 @@
+Light-only Medium pad, flying to the NEAREST body (--nearest), as shipped (flight off), Medium, alone, seeds 1001-1006, e7c933a0d with Orb's build data:
+run 8.53 min; body lost 57% (per run 56 52 55 63 57 59); shrug cues 417
+The same pad flying to its kept target: 57% (52 to 63). The first read (01005e31a, before the shrug), nearest body: 46%.
