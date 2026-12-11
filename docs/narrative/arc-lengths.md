@@ -15,7 +15,7 @@ Today's arc is three episodes: a pilot, a middle, and a finale at the arc boss's
 | **3** (today) | Episode 1 | Episode 2 | Episode 3 | |
 | **4** | Episode 1 | Episode 2, and it goes the villain's way | Episode 4 | Episode 3: a side changes |
 
-**When the player wins the meeting, the villain still leaves.** It is a beat after the win (a line and a flight away), not a new rule for how a fight ends.
+**When the player wins the meeting, the villain still leaves** (Game Design, `docs/design/rulings-2026-12-10.md`, provisional). The win pays in full, a line plays at the edge, the villain flies off over the horizon, the player keeps control and chasing starts nothing. In the four-episode arc, "it goes the villain's way" is told by that beat, never by rigging the fight.
 
 ## 2. What each length needs beyond today
 
@@ -78,6 +78,6 @@ Titles are placeholders. The lines keep the voice rules; no line counts or names
 
 ## 6. For others, and for Orb
 
-- **Game Design:** whether the villain may leave after a won meeting (a beat only); whether a one-off's finale may use the arc boss's higher power step.
+- **Game Design (answered, provisional):** the villain may leave after a won meeting, as a beat only; a one-off's finale stays at its stage's own power step, and tier 5 and the catastrophe stay with the finales of arcs of two or more.
 - **UI:** the title card, the "next time" card and the tag; no new screen.
 - **Orb:** should a one-off end on a quiet tag, or on a tease? Should the villain be revealed in the "who" card, or stay unseen until the meeting?
