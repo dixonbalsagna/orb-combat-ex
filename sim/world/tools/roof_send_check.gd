@@ -124,6 +124,13 @@ func _init() -> void:
 	var worstPast: float = -1.0e9
 	var step: int = maxi(1, plans.size() / 40)
 	var hashes: Array = []
+	var holed: int = 0
+	var fellFirst: int = 0
+	var second: int = 0
+	var secondDown: int = 0
+	var strong: int = 0
+	var strongDown: int = 0
+	var besides: int = 0
 	for rep in range(2):
 		for k in range(0, plans.size(), step):
 			var spot: Array = plans[k][0]
@@ -161,7 +168,9 @@ func _init() -> void:
 					break
 			if rep == 0:
 				flown += 1
-				hitIt += 1 if struck and not b.alive else 0
+				hitIt += 1 if struck else 0
+				fellFirst += 1 if struck and not b.alive else 0
+				holed += 1 if struck and b.alive and WorldBrunt.holed(b) and WorldStructures.stage(b) == 2 else 0
 				other += others
 				if landX >= 0.0:
 					down += 1
@@ -172,13 +181,44 @@ func _init() -> void:
 						inside += 1
 				crater += 1 if cratered else 0
 				hashes.append(SimHash.stateHash(Sf).values())
+				if struck and b.alive:   # a second send into the holed house, in the same match
+					_put(Sf, spot)
+					var again = WorldBrunt.aimDown(Sf, A, D, b, force, SimForms.launchMul(Sf, A))
+					if again != null:
+						second += 1
+						DirLaunch.doLaunch(Sf, A, D, again, force, false)
+						for t in range(240):
+							Sf.out.fx.clear()
+							SimCore.step(Sf, [null, null])
+							if not b.alive:
+								break
+						secondDown += 0 if b.alive else 1
+				var St: SimState = _match()   # the same send by a sender at tier 3: one body brings it down
+				_put(St, spot)
+				St.fighters[0].tier = 3.0
+				var bt = St.buildings[plans[k][1]]
+				var ft: float = SimPower.sendForce(St, St.fighters[0], 1800.0, "koFallback")
+				var pt = WorldBrunt.aimDown(St, St.fighters[0], St.fighters[1], bt, ft, SimForms.launchMul(St, St.fighters[0]))
+				if pt != null:
+					strong += 1
+					DirLaunch.doLaunch(St, St.fighters[0], St.fighters[1], pt, ft, false)
+					for t in range(240):
+						St.out.fx.clear()
+						SimCore.step(St, [null, null])
+						if not bt.alive:
+							break
+					strongDown += 0 if bt.alive else 1
+				SimCore.dispose(St)
 			else:
 				var h: Array = SimHash.stateHash(Sf).values()
 				if hashes.is_empty() or str(hashes.pop_front()) != str(h):
 					ok(false, "the same send twice gives the same state")
 					hashes.clear()
 			SimCore.dispose(Sf)
-	ok(flown >= 20 and hitIt == flown, "the planned house is struck and falls: %d of %d" % [hitIt, flown])
+	ok(flown >= 20 and hitIt == flown, "the planned house is struck: %d of %d" % [hitIt, flown])
+	ok(fellFirst == 0 and holed == flown, "at base tier the first send holes it, standing, a part gone: %d of %d holed, %d brought down" % [holed, flown, fellFirst])
+	ok(second > 0 and secondDown == second, "the next send brings it down: %d of %d" % [secondDown, second])
+	ok(strong > 0 and strongDown == strong, "from tier 3 one body brings it down: %d of %d" % [strongDown, strong])
 	ok(other == 0, "no other building struck on the way: %d" % other)
 	ok(down == flown and inside == flown, "he meets the street inside or a bh past the house: %d of %d down, %d inside (worst %.0f units past the far wall)" % [down, flown, inside, worstPast])
 	ok(crater >= int(ceil(0.9 * flown)), "a crater at the street: %d of %d" % [crater, flown])

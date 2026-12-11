@@ -720,6 +720,24 @@ static func _heapRow(S: SimState, b, anyRow: bool) -> float:
 ## ringCap (cause.ld.reachRingCap, -1 off): at most this many buildings levelled beyond the old reach per call.
 ## treeMode (the signature variant row's `trees`, docs/combat/biomes.md section 2): what the trees the area reaches become. "area" (the default) is what it always was: felled, with the fire cue. "burn": felled and charred
 ## (burn 1: the tree view draws a charred stump), with the fire cue. "fell": felled, no fire. "snap": felled with the crowns dropping (a debris cue at the crown), no fire. "none": the trees stand.
+## A felled pack body's landing (WorldBrunt.packScope; set and cleared round the one call by packArea): 0 every building the area reaches, 1 none, 2 only those within _bowlR of (the blast's x, _bowlZ). Trees and fire are as ever.
+static var _scope: int = 0
+static var _bowlR: float = 0.0
+static var _bowlZ: float = 0.0
+static var _spare: int = -1   # the house this launch holed (WorldBrunt.holedBy)
+
+
+## damageArea for a landing of f sent by `by`: as any landing, or with buildings held back by the pack's rule (and always without the house his own roof send holed). bowl: the radius of the bowl (or the trench's half width) it made.
+static func packArea(S: SimState, f, by, x: float, y: float, r0: float, dmg: float, bowl: float, evt: float = 0.0) -> void:
+	_scope = WorldBrunt.packScope(S, f, by)
+	_bowlR = bowl
+	_bowlZ = f.z
+	_spare = WorldBrunt.holedBy(f)
+	damageArea(S, x, y, r0, dmg, by, false, evt)
+	_scope = 0
+	_spare = -1
+
+
 static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
 	SimField.far()
 	WorldCollateral.shelterScope(1)   # every scatter in it asks for shelter from x: its candidates are read once (WorldCollateral.shelter)
@@ -746,6 +764,10 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 		var b = S.buildings[bi]
 		if not b.alive or WorldSettle.noTarget(b.landmark):   # RL-242: a landmark barred by c09 (school, hospital, place of worship) takes no area damage: out of every blast and fall, a data fact and nothing to see
 			continue
+		if bi == _spare:
+			continue
+		if _scope != 0 and (_scope == 1 or SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(_bowlZ - b.z) - SimBox.halfZ(b))) > _bowlR):
+			continue   # a felled pack body's landing: no building, or only one its bowl reaches (the footprint within the radius)
 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
 		if d > r:
 			continue

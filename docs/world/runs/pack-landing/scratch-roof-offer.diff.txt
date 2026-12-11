@@ -1,0 +1,16 @@
+319a320,323
+> static var EMUON: bool = false
+> static var EMU: Dictionary = {}
+> 
+> 
+321a326,335
+> 	if EMUON and S.tick - int(EMU.get(S.fighters.find(A), -1000)) >= 180:   # SCRATCH: Encounter's roof offer, taken whenever there is a plan, one a seat each 3 s
+> 		for bi in WorldBrunt.roofCandidates(S, M):
+> 			if (1.0 if SimWrap.sdx(M.x, S.buildings[bi].x) >= 0.0 else -1.0) != A.face or not DirLaunch._inConeDeg(20.0, DirLaunch._coneAt(S, M, bi, A.face, DirLaunch._lineSlope(A, M), DirSwing.actualFrame(S))):
+> 				continue
+> 			var plan = WorldBrunt.aimDown(S, A, M, S.buildings[bi], force, SimForms.launchMul(S, A))
+> 			if plan != null:
+> 				EMU[S.fighters.find(A)] = S.tick
+> 				EMU["n"] = int(EMU.get("n", 0)) + 1
+> 				DirLaunch.doLaunch(S, A, M, plan, force, false, S.horde.felled)
+> 				return

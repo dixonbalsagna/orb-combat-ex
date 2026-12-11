@@ -1120,7 +1120,7 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 		if idx <= WorldSlide.SAMPLE_MAX:
 			SimFx.slideDust(S, f.x, f.y, b.vN, hw * 2.0, "paved" if pav else "ground", idx, f.z)
 		SimFx.debris(S, f.x, f.y + 4.0, 3 if pav else 2, "#8f8b84" if pav else "#6d6a66", 500.0, f.z)
-		WorldStructures.damageArea(S, f.x, f.y + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * WorldSlide.PATH_AREA * K_FUR[5] * b.vN, by, false, f.slideEvt)
+		WorldStructures.packArea(S, f, by, f.x, f.y + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * WorldSlide.PATH_AREA * K_FUR[5] * b.vN, hw, f.slideEvt)
 		if f.slideAcc > 0.0:
 			_pay(S, f, by, f.slideAcc)
 			f.slideAcc = 0.0
@@ -1210,6 +1210,7 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 	var r: float = (28.0 + sp * 0.05 + tier * 12.0) * WS
 	var cArea: float = 0.22 + 0.12 * tier
 	var area: float = 0.0
+	var reached: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(f.slideE)   # what this contact's mark reaches: the trench's half width, or the bowl's radius below
 	if first:
 		area = sp * cArea * (K_AREA_SLAM if k == "slam" else K_AREA_TOUCH)
 	elif not f.hopped:   # after a hard slam's hop the slam has paid the whole budget; otherwise a later contact pays by the speed it removes
@@ -1226,6 +1227,8 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 			var buriable: bool = WorldWater.burialOK(S, f.x)   # rulings 2026-10-30 row 11: a burial needs water under half of wade.below at his column; deeper, no embed (this one's included) and he comes up by the surfacing. Read before the dig: the hole is not yet refilled, so the water there reads as if the ground had not moved
 			var rc = WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
 			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused else null)
+			if bowl != null:
+				reached = bowl.r
 			var sit: float = bowl.depth if bowl != null else 0.0   # how deep the bowl he sits in is: a dug crater's depth, or on a dented spot the whole bowl (WorldCrater.sitDepth), so a hard blow the cap left little to dig still buries
 			if bowl != null and buryRefused:
 				sit = maxf(sit, WorldCrater.sitDepth)   # a dig refused because the spot is already as dented as this blow can dig (the shaft cap, GW1c) still buries him, against the bowl that is there (vision.md: a hard impact buries): its depth is the relief, nothing is dug
@@ -1247,7 +1250,7 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 		SimFx.dust(S, f.x, f.y, 4 if k == "slam" else 2, "", f.z)
 	SimFx.ring(S, f.x, f.y + 10.0, 700.0 + sp * 0.2, "#ffffff", 0.45, 10.0, f.z)
 	if area > 0.0:
-		WorldStructures.damageArea(S, f.x, f.y + 5.0, r * 1.7, area, by)
+		WorldStructures.packArea(S, f, by, f.x, f.y + 5.0, r * 1.7, area, reached)
 	SimFx.shake(S, SimMathx.jmin(30.0, sp * 0.01), f.x, f.z)
 	SimClock.hold(S, 0.06, f, by)
 	# wear: one impact in all. A slam pays all of it; a first touch-down pays its share; each later contact pays by the speed it removes

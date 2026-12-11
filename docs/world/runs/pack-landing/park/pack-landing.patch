@@ -1,0 +1,512 @@
+diff --git a/data/biomes/packland.json b/data/biomes/packland.json
+new file mode 100644
+index 0000000..ddcb40c
+--- /dev/null
++++ b/data/biomes/packland.json
+@@ -0,0 +1,7 @@
++{
++  "schema": "biomes.packland/1",
++  "_about": "What a felled pack body's landing does to buildings, by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt.packScope). enabled: off, every landing is as it was and every golden with it. Below bowlTier the landing breaks no building, and a body it sends into one splashes none beside it; from bowlTier only the buildings its bowl (or its trench) reaches; from fullTier the whole area, as any landing. The tier is the sender's under the power model, the row of tierFactorOf nearest to level x 3 + 1. A fighter's own landing, beams and blasts are never touched.",
++  "enabled": false,
++  "bowlTier": 3,
++  "fullTier": 4
++}
+diff --git a/data/biomes/roof.json b/data/biomes/roof.json
+index 8b8d73d..702296a 100644
+--- a/data/biomes/roof.json
++++ b/data/biomes/roof.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.roof/1",
+-  "_about": "A felled pack body sent down into a house roof (docs/design/rulings-2026-12-11.md section 1; WorldBrunt). enabled: off, nothing here runs and every golden is as it was; nothing here is ever offered to a fight's launch. reachBh: the most the hit may be from the body in x. dropBh: the roof is at least this far below the body. minDeg and maxDeg: the launch's angle below level. aimAt: the points of the roof the three arcs are solved for, as shares of its width from the near wall. wallTop: an arc also counts when it enters this top share of the near wall. pastBh: how far past the far wall he may meet the street. stopSeconds: the hit-stop on the roof (0: the fight does not freeze). startHouses: the houses in roof reach Pile-On's start wants; a spot with that many beats one with fewer, and among them the one with the most houses a send can take wins, then the nearest (a number above any count: simply the most houses in reach). startUpBh: the height over the ground the start is judged from.",
++  "_about": "A felled pack body sent down into a house roof (docs/design/rulings-2026-12-11.md section 1; WorldBrunt). enabled: off, nothing here runs and every golden is as it was; nothing here is ever offered to a fight's launch. reachBh: the most the hit may be from the body in x. dropBh: the roof is at least this far below the body. minDeg and maxDeg: the launch's angle below level. aimAt: the points of the roof the three arcs are solved for, as shares of its width from the near wall. wallTop: an arc also counts when it enters this top share of the near wall. pastBh: how far past the far wall he may meet the street. stopSeconds: the hit-stop on the roof (0: the fight does not freeze). startHouses: the houses in roof reach Pile-On's start wants; a spot with that many beats one with fewer, and among them the one with the most houses a send can take wins, then the nearest (where no spot has that many, the most a send can take, then the nearest). startUpBh: the height over the ground the start is judged from. holeTier: a roof send by a sender below this tier holes the house instead of bringing it down: it stands at holeKeep of its hit points, marked, and the next roof send or any hit that finishes it brings it down.",
+   "enabled": false,
+   "reachBh": 30,
+   "dropBh": 1,
+@@ -11,5 +11,7 @@
+   "pastBh": 1,
+   "stopSeconds": 0,
+   "startHouses": 10,
+-  "startUpBh": 8
++  "startUpBh": 8,
++  "holeKeep": 0.5,
++  "holeTier": 3
+ }
+diff --git a/sim/world/brunt.gd b/sim/world/brunt.gd
+index 04ae0b6..fbfbe72 100644
+--- a/sim/world/brunt.gd
++++ b/sim/world/brunt.gd
+@@ -59,10 +59,20 @@ const BRUNT_STRINGS: Dictionary = {   # the switches that are words: their value
+ const MARK_TOWER: int = -1                 # in Fighter.splashed (a list of building ids): a -1 for each tower this flight went through ...
+ const MARK_HOUSE: int = -2                 # ... and a -2 for each house
+ const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
++const MARK_HOLED: int = -1000000           # ... and MARK_HOLED minus a building's index on a launch that holed it: its own landing spares that house
++const ROOF_HOLE: int = 1 << 62             # in Building.fmask, a house only (it has under FLOORS_MIN floors, so the bit is free): a roof send has holed it
++# ---- a felled pack body's landing: data/biomes/packland.json (docs/design/rulings-2026-12-11.md section 1c) ----
++const PACK_PATH: String = "res://data/biomes/packland.json"
++const PACK_SCHEMA: String = "biomes.packland/1"
++static var _pkLoaded: bool = false
++static var _pkOn: bool = false
++static var _pkBowl: int = 3
++static var _pkFull: int = 4
++static var _pkHash: String = ""
+ # ---- the roof send: data/biomes/roof.json (docs/design/rulings-2026-12-11.md section 1) ----
+ const ROOF_PATH: String = "res://data/biomes/roof.json"
+ const ROOF_SCHEMA: String = "biomes.roof/1"
+-const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0}
++const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0}
+ const ROOF_SQUARE: float = 0.28            # after the roof he meets the street within this tangent of its normal (the slam allows about 0.36)
+ const ROOF_CONE_DEG: float = 20.0          # only roofStart reads it (the planner applies its own cone to each send): a place is good when its houses lie inside it from the fight's plane
+ static var _rf: Dictionary = {}
+@@ -111,11 +121,76 @@ static func dataErrors() -> Array:
+ 
+ 
+ ## The data's hash, folded into the replay's data hash (a file's change must change a replay's identity).
+-## The roof send's file is part of it only while the switch is on: off, the hash is what it was.
++## The roof send's file and the pack landing's are part of it only while their switch is on: off, the hash is what it was.
+ static func dataHash() -> String:
+ 	if not _cLoaded:
+ 		_cLoad()
+-	return _cHash + "+" + _rfHash if roofOn() else _cHash
++	var h: String = _cHash + "+" + _rfHash if roofOn() else _cHash
++	return h + "+" + _pkHash if packLandOn() else h
++
++
++## Is the pack landing's rule on? data/biomes/packland.json "enabled" (or setPackLand for a tool or check).
++static func packLandOn() -> bool:
++	if not _pkLoaded:
++		_pkLoad()
++	return _pkOn
++
++
++static func setPackLand(on: bool) -> void:
++	if not _pkLoaded:
++		_pkLoad()
++	_pkOn = on
++
++
++static func _pkLoad() -> void:
++	_pkLoaded = true
++	_pkOn = false
++	var fa := FileAccess.open(PACK_PATH, FileAccess.READ)
++	if fa == null:
++		return
++	var j = JSON.parse_string(fa.get_as_text())
++	if not (j is Dictionary) or j.get("schema", "") != PACK_SCHEMA:
++		push_error("packland.json: not a %s object" % PACK_SCHEMA)
++		return
++	_pkBowl = int(j.get("bowlTier", 3))
++	_pkFull = int(j.get("fullTier", 4))
++	_pkOn = j.get("enabled", false) == true
++	var h := SimHash.Hasher.new()
++	h.text("biomes.packland")
++	FighterData._canon(h, j)
++	_pkHash = h.hex()
++
++
++## The sender's tier, 1 to 4: under the power model the row of tierFactorOf nearest to level x 3 + 1 (Game Design, section 1c), else his tier.
++static func sendTier(S: SimState, by) -> int:
++	if by == null:
++		return 1
++	if S.powerOn:
++		return clampi(int(floor(SimPower.level(by) * 3.0 + 1.5)), 1, 4)
++	return clampi(int(by.tier), 1, 4)
++
++
++## What f's landing, sent by `by`, may do to buildings: 0 as any landing (the rule off, not a felled pack body, or the sender at fullTier), 1 no building at all, 2 only what its bowl reaches.
++static func packScope(S: SimState, f, by) -> int:
++	if not packLandOn() or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 6:
++		return 0
++	var t: int = sendTier(S, by)
++	if t >= _pkFull:
++		return 0
++	return 2 if t >= _pkBowl else 1
++
++
++## The house f's launch holed, or -1: his landing's area leaves it alone, so a first roof send never brings a house down.
++static func holedBy(f) -> int:
++	for v in f.splashed:
++		if v <= MARK_HOLED:
++			return MARK_HOLED - v
++	return -1
++
++
++## Has a roof send holed this house? (Rendering's read: it stands, damaged, with its roof and floors broken where the body went in.)
++static func holed(b) -> bool:
++	return b.floors < FLOORS_MIN and (b.fmask & ROOF_HOLE) != 0
+ 
+ 
+ static func roofCfg() -> Dictionary:
+@@ -1146,8 +1221,8 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
+ 
+ ## Where a Pile-On may start with roofs in reach: {"ok", "x", "houses", "sends", "place", "small"}. The whole ring is searched (Game Design, rulings 2026-12-11 section 1b). houses: the houses in roof reach of a body
+ ## startUpBh over the ground at x, on the fight's plane (roofCandidates' count). sends: how many of them a send from there takes, both ways (inside the cone, with an angle between minDeg and maxDeg that comes down on
+-## the house, at the first fighter's send speed). The pick: a spot with startHouses or more in reach before one with fewer, then the most sends, then the nearest to wantX. (startHouses above any count on a planet
+-## makes it "the most houses in reach", sends breaking ties.) small: the planet had no spot with startHouses. place: the planet's place id of the nearest house with a send. A pure read of the world as built; Encounter's
++## the house, at the first fighter's send speed). The pick: a spot with startHouses or more in reach before one with fewer, then the most sends, then the nearest to wantX (Game Design, section 1c: also where no
++## spot has startHouses). small: the planet had no spot with startHouses. place: the planet's place id of the nearest house with a send. A pure read of the world as built; Encounter's
+ ## setup calls it and moves the seats.
+ static func roofStart(S: SimState, wantX: float) -> Dictionary:
+ 	SimField.far()   # a look far round the planet: the planner's read, as roofCandidates'
+@@ -1196,7 +1271,7 @@ static func _roofStartRead(S: SimState, wantX: float) -> Dictionary:
+ 				n += 1
+ 				if v[2] <= slope * along:
+ 					open.append([along, b, up - v[0], v[1]])
+-			var k1: int = mini(n, want)
++			var k1: int = 1 if n >= want else 0
+ 			var d: float = absf(SimWrap.sdx(wantX, x))
+ 			if k1 < key1 or (k1 == key1 and (open.size() < int(pick.sends) or (open.size() == int(pick.sends) and d >= far and pick.ok))):
+ 				continue   # it cannot beat the pick: no flights asked
+@@ -1374,18 +1449,26 @@ static func roofHit(S: SimState, f, b, y: float, x: float, dir: float) -> void:
+ 	var tierB: float = tierAt(S, b, tierOf(by, f))
+ 	var oc: Dictionary = outcomeOf(S, b, y, spN, tierB, 0, false).duplicate()
+ 	var keep: float = float(cfg().houseKeep)
+-	oc.merge({"floors": false, "dmg": maxf(float(oc.dmg), b.hp), "outcome": "collapse", "pass": true, "keep": keep}, true)   # a house takes him through at every tier
++	# Below holeTier the first roof send holes the house: it stands, hurt to holeKeep of its hit points and marked; the next one, or any hit that finishes it, brings it down (section 1c). From holeTier one body does.
++	var holes: bool = sendTier(S, by) < int(roofCfg().holeTier) and not holed(b)
++	var dmg: float = maxf(0.0, b.hp - float(roofCfg().holeKeep) * b.maxhp) if holes else maxf(float(oc.dmg), b.hp)
++	var word: String = "punch" if holes else "collapse"
++	oc.merge({"floors": false, "dmg": dmg, "outcome": word, "pass": true, "keep": keep}, true)   # a house takes him through at every tier
+ 	if int(cfg().repeatMarks) > 0:
+ 		b.marks += 1
+ 	f.flightHits += 1
+ 	var evt: float = f.chainEvt
+ 	var far: float = farEdgeAt(b, dir, b.z)
++	if holes:
++		b.fmask |= ROOF_HOLE
++		f.splashed.append(MARK_HOLED - b.idx)
+ 	WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", x, evt)
+ 	f.splashed.append(MARK_HOUSE)
+ 	f.x = x
+ 	f.y = y
+-	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, "collapse", spN)
+-	_splash(S, f, b, oc.dmg, by, evt, x, far, dir, false)
++	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, word, spN)
++	if not holes:
++		_splash(S, f, b, oc.dmg, by, evt, x, far, dir, false)
+ 	SimDamage.hurt(S, f, spN * FIGHTER_DMG, by)
+ 	SimFx.debris(S, x, y + 20.0, 6, "#77808f", 500.0)
+ 	var stop: float = float(roofCfg().stopSeconds)
+@@ -1621,6 +1704,8 @@ static func _hold(S: SimState, f, seconds: float) -> void:
+ ## each at most once per launch (the launch keeps a small list), as area damage (they implode if levelled). While the flight
+ ## goes on the buildings ahead of the hit are spared, so a chain is always its own plan (chainPlan reads pristine buildings).
+ static func _splash(S: SimState, f, b, dmg: float, by, evt: float, cx: float, far: float, dir: float, chainGoesOn: bool) -> void:
++	if packScope(S, f, by) == 1:
++		return   # a felled pack body below bowlTier breaks only what it enters (rulings 2026-12-11 section 1c)
+ 	for bi in WorldStructures.near(S, b.x, widthX(b) * (0.5 + SPLASH_W) + 64.0):
+ 		var nb = S.buildings[bi]
+ 		if not nb.alive or nb == b or _splashN(f) >= SPLASH_CAP or WorldSettle.noTarget(nb.landmark):   # RL-242: a barred landmark takes no splash
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index e3b09d1..a4b5d0e 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1120,7 +1120,7 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 		if idx <= WorldSlide.SAMPLE_MAX:
+ 			SimFx.slideDust(S, f.x, f.y, b.vN, hw * 2.0, "paved" if pav else "ground", idx, f.z)
+ 		SimFx.debris(S, f.x, f.y + 4.0, 3 if pav else 2, "#8f8b84" if pav else "#6d6a66", 500.0, f.z)
+-		WorldStructures.damageArea(S, f.x, f.y + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * WorldSlide.PATH_AREA * K_FUR[5] * b.vN, by, false, f.slideEvt)
++		WorldStructures.packArea(S, f, by, f.x, f.y + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * WorldSlide.PATH_AREA * K_FUR[5] * b.vN, hw, f.slideEvt)
+ 		if f.slideAcc > 0.0:
+ 			_pay(S, f, by, f.slideAcc)
+ 			f.slideAcc = 0.0
+@@ -1210,6 +1210,7 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 	var r: float = (28.0 + sp * 0.05 + tier * 12.0) * WS
+ 	var cArea: float = 0.22 + 0.12 * tier
+ 	var area: float = 0.0
++	var reached: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(f.slideE)   # what this contact's mark reaches: the trench's half width, or the bowl's radius below
+ 	if first:
+ 		area = sp * cArea * (K_AREA_SLAM if k == "slam" else K_AREA_TOUCH)
+ 	elif not f.hopped:   # after a hard slam's hop the slam has paid the whole budget; otherwise a later contact pays by the speed it removes
+@@ -1226,6 +1227,8 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 			var buriable: bool = WorldWater.burialOK(S, f.x)   # rulings 2026-10-30 row 11: a burial needs water under half of wade.below at his column; deeper, no embed (this one's included) and he comes up by the surfacing. Read before the dig: the hole is not yet refilled, so the water there reads as if the ground had not moved
+ 			var rc = WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
+ 			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused else null)
++			if bowl != null:
++				reached = bowl.r
+ 			var sit: float = bowl.depth if bowl != null else 0.0   # how deep the bowl he sits in is: a dug crater's depth, or on a dented spot the whole bowl (WorldCrater.sitDepth), so a hard blow the cap left little to dig still buries
+ 			if bowl != null and buryRefused:
+ 				sit = maxf(sit, WorldCrater.sitDepth)   # a dig refused because the spot is already as dented as this blow can dig (the shaft cap, GW1c) still buries him, against the bowl that is there (vision.md: a hard impact buries): its depth is the relief, nothing is dug
+@@ -1247,7 +1250,7 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 		SimFx.dust(S, f.x, f.y, 4 if k == "slam" else 2, "", f.z)
+ 	SimFx.ring(S, f.x, f.y + 10.0, 700.0 + sp * 0.2, "#ffffff", 0.45, 10.0, f.z)
+ 	if area > 0.0:
+-		WorldStructures.damageArea(S, f.x, f.y + 5.0, r * 1.7, area, by)
++		WorldStructures.packArea(S, f, by, f.x, f.y + 5.0, r * 1.7, area, reached)
+ 	SimFx.shake(S, SimMathx.jmin(30.0, sp * 0.01), f.x, f.z)
+ 	SimClock.hold(S, 0.06, f, by)
+ 	# wear: one impact in all. A slam pays all of it; a first touch-down pays its share; each later contact pays by the speed it removes
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 253e5fe..1b7fd2d 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -720,6 +720,24 @@ static func _heapRow(S: SimState, b, anyRow: bool) -> float:
+ ## ringCap (cause.ld.reachRingCap, -1 off): at most this many buildings levelled beyond the old reach per call.
+ ## treeMode (the signature variant row's `trees`, docs/combat/biomes.md section 2): what the trees the area reaches become. "area" (the default) is what it always was: felled, with the fire cue. "burn": felled and charred
+ ## (burn 1: the tree view draws a charred stump), with the fire cue. "fell": felled, no fire. "snap": felled with the crowns dropping (a debris cue at the crown), no fire. "none": the trees stand.
++## A felled pack body's landing (WorldBrunt.packScope; set and cleared round the one call by packArea): 0 every building the area reaches, 1 none, 2 only those within _bowlR of (the blast's x, _bowlZ). Trees and fire are as ever.
++static var _scope: int = 0
++static var _bowlR: float = 0.0
++static var _bowlZ: float = 0.0
++static var _spare: int = -1   # the house this launch holed (WorldBrunt.holedBy)
++
++
++## damageArea for a landing of f sent by `by`: as any landing, or with buildings held back by the pack's rule (and always without the house his own roof send holed). bowl: the radius of the bowl (or the trench's half width) it made.
++static func packArea(S: SimState, f, by, x: float, y: float, r0: float, dmg: float, bowl: float, evt: float = 0.0) -> void:
++	_scope = WorldBrunt.packScope(S, f, by)
++	_bowlR = bowl
++	_bowlZ = f.z
++	_spare = WorldBrunt.holedBy(f)
++	damageArea(S, x, y, r0, dmg, by, false, evt)
++	_scope = 0
++	_spare = -1
++
++
+ static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
+ 	SimField.far()
+ 	WorldCollateral.shelterScope(1)   # every scatter in it asks for shelter from x: its candidates are read once (WorldCollateral.shelter)
+@@ -746,6 +764,10 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		var b = S.buildings[bi]
+ 		if not b.alive or WorldSettle.noTarget(b.landmark):   # RL-242: a landmark barred by c09 (school, hospital, place of worship) takes no area damage: out of every blast and fall, a data fact and nothing to see
+ 			continue
++		if bi == _spare:
++			continue
++		if _scope != 0 and (_scope == 1 or SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(_bowlZ - b.z) - SimBox.halfZ(b))) > _bowlR):
++			continue   # a felled pack body's landing: no building, or only one its bowl reaches (the footprint within the radius)
+ 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
+ 		if d > r:
+ 			continue
+diff --git a/sim/world/tools/pack_land_check.gd b/sim/world/tools/pack_land_check.gd
+new file mode 100644
+index 0000000..4991314
+--- /dev/null
++++ b/sim/world/tools/pack_land_check.gd
+@@ -0,0 +1,147 @@
++extends "res://sim/world/tools/check_base.gd"
++# A felled pack body's landing by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt.packScope, data/biomes/packland.json). Ends on "PACKLAND: N check(s) failed".
++#   godot --headless --path . --script res://sim/world/tools/pack_land_check.gd [-- --negative-control]
++# The negative control leaves the rule off where the rows turn it on: the low tier rows must fail.
++
++const PLAY: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "planet": 7, "touch": 3, "planetGen": 3, "intro": false}
++const BH: float = 75.0
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _on(v: bool) -> void:
++	WorldBrunt.setPackLand(v and not control)
++
++
++## Spots over streets with houses close by, along the fight's plane.
++func _spots(S: SimState) -> Array:
++	var out: Array = []
++	var last: float = -1.0e9
++	for h in S.buildings:
++		if h.floors >= WorldBrunt.FLOORS_MIN or not h.alive or absf(h.z) > 520.0 or absf(h.x - last) < 1500.0:
++			continue
++		last = h.x
++		out.append(SimWrap.wrap(h.x + h.w * 0.5 + 90.0))
++		if out.size() >= 6:
++			break
++	return out
++
++
++## One fall: a body (slot `slot`: 2 is a pack body, 1 the second seat) sent straight down at x by slot 0 at the given tier and power. Returns what it did to the buildings and the crater's radius.
++func _fall(x: float, tier: float, power: float, slot: int) -> Dictionary:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": slot != 1}, PLAY)
++	var A = S.fighters[0]
++	var M = S.fighters[slot]
++	A.tier = tier
++	A.power = power
++	M.out = false
++	if slot >= 2:
++		M.hd.phase = 6
++	M.x = x
++	M.z = 0.0
++	M.y = WorldTerrain.groundY(S, x) + 600.0
++	A.x = SimWrap.wrap(x - 150.0)
++	A.y = M.y
++	A.face = 1.0
++	var hp: Dictionary = {}
++	for b in S.buildings:
++		if b.alive and absf(SimWrap.sdx(x, b.x)) < 4000.0:
++			hp[b.idx] = b.hp
++	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
++	DirLaunch.doLaunch(S, A, M, {"name": "DRIVE DOWN", "ux": 0.12, "uy": -1.0}, force, false)
++	var craters: Array = []
++	for t in range(240):
++		S.out.fx.clear()
++		SimCore.step(S, [null, null, null, null, null])
++		for e in S.out.fx:
++			if String(e.type) == "crater" and String(e.cause) == "impact" and absf(SimWrap.sdx(x, e.x)) < 1500.0:
++				craters.append([float(e.x), float(e.r)])
++		if M.state != "launched" and t > 5:
++			break
++	var hurt: Array = []
++	var outside: int = 0
++	for bi in hp:
++		var b = S.buildings[bi]
++		if b.hp < hp[bi] - 0.001 or not b.alive:
++			hurt.append(bi)
++			var near: bool = false
++			for c in craters:
++				if SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(c[0], b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z) - SimBox.halfZ(b))) <= c[1] + 1.0:
++					near = true
++			if not near:
++				outside += 1
++	hurt.sort()
++	var out: Dictionary = {"hurt": hurt, "craters": craters, "outside": outside, "state": M.state, "tier": WorldBrunt.sendTier(S, A), "phase": M.hd.phase if slot >= 2 else -1}
++	SimCore.dispose(S)
++	return out
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++
++	print("switch and tier")
++	ok(not WorldBrunt.packLandOn(), "off in the data")
++	var offHash: String = WorldBrunt.dataHash()
++	WorldBrunt.setPackLand(true)
++	ok(WorldBrunt.dataHash() != offHash and WorldBrunt.dataHash().begins_with(offHash), "on: the data's hash carries packland.json (off: as before)")
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, PLAY)
++	var got: Array = []
++	for tp in [[1, 0], [1, 100], [2, 0], [2, 100], [3, 0], [3, 100], [4, 0], [4, 100]]:
++		S.fighters[0].tier = float(tp[0])
++		S.fighters[0].power = float(tp[1])
++		got.append(WorldBrunt.sendTier(S, S.fighters[0]))
++	ok(got == [1, 2, 2, 2, 3, 3, 3, 4], "the sender's tier at tiers 1 to 4, power empty and full: %s" % str(got))
++	var spots: Array = _spots(S)
++	SimCore.dispose(S)
++	WorldBrunt.setPackLand(false)
++
++	print("landings (%d spots beside houses)" % spots.size())
++	var offN: Array = [0, 0, 0]
++	var lowN: int = 0
++	var lowCraters: bool = true
++	var midN: int = 0
++	var midOutside: int = 0
++	var midOffOutside: int = 0
++	var topSame: bool = true
++	var fighterSame: bool = true
++	var allLanded: bool = true
++	for x in spots:
++		_on(false)
++		var off1: Dictionary = _fall(x, 1.0, 0.0, 2)
++		var off3: Dictionary = _fall(x, 3.0, 0.0, 2)
++		var off4: Dictionary = _fall(x, 4.0, 100.0, 2)
++		var offF: Dictionary = _fall(x, 1.0, 0.0, 1)
++		_on(true)
++		var on1: Dictionary = _fall(x, 1.0, 0.0, 2)
++		var on3: Dictionary = _fall(x, 3.0, 0.0, 2)
++		var on4: Dictionary = _fall(x, 4.0, 100.0, 2)
++		var onF: Dictionary = _fall(x, 1.0, 0.0, 1)
++		offN[0] += off1.hurt.size()
++		offN[1] += off3.hurt.size()
++		offN[2] += off4.hurt.size()
++		lowN += on1.hurt.size()
++		lowCraters = lowCraters and str(on1.craters) == str(off1.craters) and not on1.craters.is_empty()
++		midN += on3.hurt.size()
++		midOutside += on3.outside
++		midOffOutside += off3.outside
++		topSame = topSame and str(on4.hurt) == str(off4.hurt)
++		fighterSame = fighterSame and str(onF.hurt) == str(offF.hurt)
++		allLanded = allLanded and on1.state != "launched" and on1.phase != -1
++	ok(allLanded and offN[0] > 0 and offN[1] > 0, "rule off, the same falls damage buildings: tier 1 %d, tier 3 %d, tier 4 %d" % [offN[0], offN[1], offN[2]])
++	ok(lowN == 0, "tier 1: no building damaged by a pack landing: %d" % lowN)
++	ok(lowCraters, "tier 1: the crater is as it was")
++	ok(midOutside == 0 and midN < offN[1], "tier 3: none outside the bowl's reach: %d (%d damaged, %d with the rule off, %d of those outside it)" % [midOutside, midN, offN[1], midOffOutside])
++	ok(topSame, "tier 4: the area damage is as it was")
++	ok(fighterSame, "a fighter's own landing is as it was")
++
++	print("PACKLAND: %d check(s) failed" % bad)
++	end_check(1 if bad > 0 else 0)
+diff --git a/sim/world/tools/pack_land_check.gd.uid b/sim/world/tools/pack_land_check.gd.uid
+new file mode 100644
+index 0000000..f9aa7a7
+--- /dev/null
++++ b/sim/world/tools/pack_land_check.gd.uid
+@@ -0,0 +1 @@
++uid://ujungvuaxp7g
+diff --git a/sim/world/tools/roof_send_check.gd b/sim/world/tools/roof_send_check.gd
+index 39dcd1c..f03e792 100644
+--- a/sim/world/tools/roof_send_check.gd
++++ b/sim/world/tools/roof_send_check.gd
+@@ -124,6 +124,13 @@ func _init() -> void:
+ 	var worstPast: float = -1.0e9
+ 	var step: int = maxi(1, plans.size() / 40)
+ 	var hashes: Array = []
++	var holed: int = 0
++	var fellFirst: int = 0
++	var second: int = 0
++	var secondDown: int = 0
++	var strong: int = 0
++	var strongDown: int = 0
++	var besides: int = 0
+ 	for rep in range(2):
+ 		for k in range(0, plans.size(), step):
+ 			var spot: Array = plans[k][0]
+@@ -161,7 +168,9 @@ func _init() -> void:
+ 					break
+ 			if rep == 0:
+ 				flown += 1
+-				hitIt += 1 if struck and not b.alive else 0
++				hitIt += 1 if struck else 0
++				fellFirst += 1 if struck and not b.alive else 0
++				holed += 1 if struck and b.alive and WorldBrunt.holed(b) and WorldStructures.stage(b) == 2 else 0
+ 				other += others
+ 				if landX >= 0.0:
+ 					down += 1
+@@ -172,13 +181,44 @@ func _init() -> void:
+ 						inside += 1
+ 				crater += 1 if cratered else 0
+ 				hashes.append(SimHash.stateHash(Sf).values())
++				if struck and b.alive:   # a second send into the holed house, in the same match
++					_put(Sf, spot)
++					var again = WorldBrunt.aimDown(Sf, A, D, b, force, SimForms.launchMul(Sf, A))
++					if again != null:
++						second += 1
++						DirLaunch.doLaunch(Sf, A, D, again, force, false)
++						for t in range(240):
++							Sf.out.fx.clear()
++							SimCore.step(Sf, [null, null])
++							if not b.alive:
++								break
++						secondDown += 0 if b.alive else 1
++				var St: SimState = _match()   # the same send by a sender at tier 3: one body brings it down
++				_put(St, spot)
++				St.fighters[0].tier = 3.0
++				var bt = St.buildings[plans[k][1]]
++				var ft: float = SimPower.sendForce(St, St.fighters[0], 1800.0, "koFallback")
++				var pt = WorldBrunt.aimDown(St, St.fighters[0], St.fighters[1], bt, ft, SimForms.launchMul(St, St.fighters[0]))
++				if pt != null:
++					strong += 1
++					DirLaunch.doLaunch(St, St.fighters[0], St.fighters[1], pt, ft, false)
++					for t in range(240):
++						St.out.fx.clear()
++						SimCore.step(St, [null, null])
++						if not bt.alive:
++							break
++					strongDown += 0 if bt.alive else 1
++				SimCore.dispose(St)
+ 			else:
+ 				var h: Array = SimHash.stateHash(Sf).values()
+ 				if hashes.is_empty() or str(hashes.pop_front()) != str(h):
+ 					ok(false, "the same send twice gives the same state")
+ 					hashes.clear()
+ 			SimCore.dispose(Sf)
+-	ok(flown >= 20 and hitIt == flown, "the planned house is struck and falls: %d of %d" % [hitIt, flown])
++	ok(flown >= 20 and hitIt == flown, "the planned house is struck: %d of %d" % [hitIt, flown])
++	ok(fellFirst == 0 and holed == flown, "at base tier the first send holes it, standing, a part gone: %d of %d holed, %d brought down" % [holed, flown, fellFirst])
++	ok(second > 0 and secondDown == second, "the next send brings it down: %d of %d" % [secondDown, second])
++	ok(strong > 0 and strongDown == strong, "from tier 3 one body brings it down: %d of %d" % [strongDown, strong])
+ 	ok(other == 0, "no other building struck on the way: %d" % other)
+ 	ok(down == flown and inside == flown, "he meets the street inside or a bh past the house: %d of %d down, %d inside (worst %.0f units past the far wall)" % [down, flown, inside, worstPast])
+ 	ok(crater >= int(ceil(0.9 * flown)), "a crater at the street: %d of %d" % [crater, flown])

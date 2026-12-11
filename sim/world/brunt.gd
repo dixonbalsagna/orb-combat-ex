@@ -59,10 +59,20 @@ const BRUNT_STRINGS: Dictionary = {   # the switches that are words: their value
 const MARK_TOWER: int = -1                 # in Fighter.splashed (a list of building ids): a -1 for each tower this flight went through ...
 const MARK_HOUSE: int = -2                 # ... and a -2 for each house
 const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
+const MARK_HOLED: int = -1000000           # ... and MARK_HOLED minus a building's index on a launch that holed it: its own landing spares that house
+const ROOF_HOLE: int = 1 << 62             # in Building.fmask, a house only (it has under FLOORS_MIN floors, so the bit is free): a roof send has holed it
+# ---- a felled pack body's landing: data/biomes/packland.json (docs/design/rulings-2026-12-11.md section 1c) ----
+const PACK_PATH: String = "res://data/biomes/packland.json"
+const PACK_SCHEMA: String = "biomes.packland/1"
+static var _pkLoaded: bool = false
+static var _pkOn: bool = false
+static var _pkBowl: int = 3
+static var _pkFull: int = 4
+static var _pkHash: String = ""
 # ---- the roof send: data/biomes/roof.json (docs/design/rulings-2026-12-11.md section 1) ----
 const ROOF_PATH: String = "res://data/biomes/roof.json"
 const ROOF_SCHEMA: String = "biomes.roof/1"
-const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0}
+const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0}
 const ROOF_SQUARE: float = 0.28            # after the roof he meets the street within this tangent of its normal (the slam allows about 0.36)
 const ROOF_CONE_DEG: float = 20.0          # only roofStart reads it (the planner applies its own cone to each send): a place is good when its houses lie inside it from the fight's plane
 static var _rf: Dictionary = {}
@@ -111,11 +121,76 @@ static func dataErrors() -> Array:
 
 
 ## The data's hash, folded into the replay's data hash (a file's change must change a replay's identity).
-## The roof send's file is part of it only while the switch is on: off, the hash is what it was.
+## The roof send's file and the pack landing's are part of it only while their switch is on: off, the hash is what it was.
 static func dataHash() -> String:
 	if not _cLoaded:
 		_cLoad()
-	return _cHash + "+" + _rfHash if roofOn() else _cHash
+	var h: String = _cHash + "+" + _rfHash if roofOn() else _cHash
+	return h + "+" + _pkHash if packLandOn() else h
+
+
+## Is the pack landing's rule on? data/biomes/packland.json "enabled" (or setPackLand for a tool or check).
+static func packLandOn() -> bool:
+	if not _pkLoaded:
+		_pkLoad()
+	return _pkOn
+
+
+static func setPackLand(on: bool) -> void:
+	if not _pkLoaded:
+		_pkLoad()
+	_pkOn = on
+
+
+static func _pkLoad() -> void:
+	_pkLoaded = true
+	_pkOn = false
+	var fa := FileAccess.open(PACK_PATH, FileAccess.READ)
+	if fa == null:
+		return
+	var j = JSON.parse_string(fa.get_as_text())
+	if not (j is Dictionary) or j.get("schema", "") != PACK_SCHEMA:
+		push_error("packland.json: not a %s object" % PACK_SCHEMA)
+		return
+	_pkBowl = int(j.get("bowlTier", 3))
+	_pkFull = int(j.get("fullTier", 4))
+	_pkOn = j.get("enabled", false) == true
+	var h := SimHash.Hasher.new()
+	h.text("biomes.packland")
+	FighterData._canon(h, j)
+	_pkHash = h.hex()
+
+
+## The sender's tier, 1 to 4: under the power model the row of tierFactorOf nearest to level x 3 + 1 (Game Design, section 1c), else his tier.
+static func sendTier(S: SimState, by) -> int:
+	if by == null:
+		return 1
+	if S.powerOn:
+		return clampi(int(floor(SimPower.level(by) * 3.0 + 1.5)), 1, 4)
+	return clampi(int(by.tier), 1, 4)
+
+
+## What f's landing, sent by `by`, may do to buildings: 0 as any landing (the rule off, not a felled pack body, or the sender at fullTier), 1 no building at all, 2 only what its bowl reaches.
+static func packScope(S: SimState, f, by) -> int:
+	if not packLandOn() or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 6:
+		return 0
+	var t: int = sendTier(S, by)
+	if t >= _pkFull:
+		return 0
+	return 2 if t >= _pkBowl else 1
+
+
+## The house f's launch holed, or -1: his landing's area leaves it alone, so a first roof send never brings a house down.
+static func holedBy(f) -> int:
+	for v in f.splashed:
+		if v <= MARK_HOLED:
+			return MARK_HOLED - v
+	return -1
+
+
+## Has a roof send holed this house? (Rendering's read: it stands, damaged, with its roof and floors broken where the body went in.)
+static func holed(b) -> bool:
+	return b.floors < FLOORS_MIN and (b.fmask & ROOF_HOLE) != 0
 
 
 static func roofCfg() -> Dictionary:
@@ -1146,8 +1221,8 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
 
 ## Where a Pile-On may start with roofs in reach: {"ok", "x", "houses", "sends", "place", "small"}. The whole ring is searched (Game Design, rulings 2026-12-11 section 1b). houses: the houses in roof reach of a body
 ## startUpBh over the ground at x, on the fight's plane (roofCandidates' count). sends: how many of them a send from there takes, both ways (inside the cone, with an angle between minDeg and maxDeg that comes down on
-## the house, at the first fighter's send speed). The pick: a spot with startHouses or more in reach before one with fewer, then the most sends, then the nearest to wantX. (startHouses above any count on a planet
-## makes it "the most houses in reach", sends breaking ties.) small: the planet had no spot with startHouses. place: the planet's place id of the nearest house with a send. A pure read of the world as built; Encounter's
+## the house, at the first fighter's send speed). The pick: a spot with startHouses or more in reach before one with fewer, then the most sends, then the nearest to wantX (Game Design, section 1c: also where no
+## spot has startHouses). small: the planet had no spot with startHouses. place: the planet's place id of the nearest house with a send. A pure read of the world as built; Encounter's
 ## setup calls it and moves the seats.
 static func roofStart(S: SimState, wantX: float) -> Dictionary:
 	SimField.far()   # a look far round the planet: the planner's read, as roofCandidates'
@@ -1196,7 +1271,7 @@ static func _roofStartRead(S: SimState, wantX: float) -> Dictionary:
 				n += 1
 				if v[2] <= slope * along:
 					open.append([along, b, up - v[0], v[1]])
-			var k1: int = mini(n, want)
+			var k1: int = 1 if n >= want else 0
 			var d: float = absf(SimWrap.sdx(wantX, x))
 			if k1 < key1 or (k1 == key1 and (open.size() < int(pick.sends) or (open.size() == int(pick.sends) and d >= far and pick.ok))):
 				continue   # it cannot beat the pick: no flights asked
@@ -1374,18 +1449,26 @@ static func roofHit(S: SimState, f, b, y: float, x: float, dir: float) -> void:
 	var tierB: float = tierAt(S, b, tierOf(by, f))
 	var oc: Dictionary = outcomeOf(S, b, y, spN, tierB, 0, false).duplicate()
 	var keep: float = float(cfg().houseKeep)
-	oc.merge({"floors": false, "dmg": maxf(float(oc.dmg), b.hp), "outcome": "collapse", "pass": true, "keep": keep}, true)   # a house takes him through at every tier
+	# Below holeTier the first roof send holes the house: it stands, hurt to holeKeep of its hit points and marked; the next one, or any hit that finishes it, brings it down (section 1c). From holeTier one body does.
+	var holes: bool = sendTier(S, by) < int(roofCfg().holeTier) and not holed(b)
+	var dmg: float = maxf(0.0, b.hp - float(roofCfg().holeKeep) * b.maxhp) if holes else maxf(float(oc.dmg), b.hp)
+	var word: String = "punch" if holes else "collapse"
+	oc.merge({"floors": false, "dmg": dmg, "outcome": word, "pass": true, "keep": keep}, true)   # a house takes him through at every tier
 	if int(cfg().repeatMarks) > 0:
 		b.marks += 1
 	f.flightHits += 1
 	var evt: float = f.chainEvt
 	var far: float = farEdgeAt(b, dir, b.z)
+	if holes:
+		b.fmask |= ROOF_HOLE
+		f.splashed.append(MARK_HOLED - b.idx)
 	WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", x, evt)
 	f.splashed.append(MARK_HOUSE)
 	f.x = x
 	f.y = y
-	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, "collapse", spN)
-	_splash(S, f, b, oc.dmg, by, evt, x, far, dir, false)
+	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, word, spN)
+	if not holes:
+		_splash(S, f, b, oc.dmg, by, evt, x, far, dir, false)
 	SimDamage.hurt(S, f, spN * FIGHTER_DMG, by)
 	SimFx.debris(S, x, y + 20.0, 6, "#77808f", 500.0)
 	var stop: float = float(roofCfg().stopSeconds)
@@ -1621,6 +1704,8 @@ static func _hold(S: SimState, f, seconds: float) -> void:
 ## each at most once per launch (the launch keeps a small list), as area damage (they implode if levelled). While the flight
 ## goes on the buildings ahead of the hit are spared, so a chain is always its own plan (chainPlan reads pristine buildings).
 static func _splash(S: SimState, f, b, dmg: float, by, evt: float, cx: float, far: float, dir: float, chainGoesOn: bool) -> void:
+	if packScope(S, f, by) == 1:
+		return   # a felled pack body below bowlTier breaks only what it enters (rulings 2026-12-11 section 1c)
 	for bi in WorldStructures.near(S, b.x, widthX(b) * (0.5 + SPLASH_W) + 64.0):
 		var nb = S.buildings[bi]
 		if not nb.alive or nb == b or _splashN(f) >= SPLASH_CAP or WorldSettle.noTarget(nb.landmark):   # RL-242: a barred landmark takes no splash

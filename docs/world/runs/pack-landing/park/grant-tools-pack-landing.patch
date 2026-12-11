@@ -1,0 +1,157 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 513edb0..48f0c1f 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -296368,6 +296368,70 @@
+         "pointer": "/flight/speed"
+       }
+     },
++    {
++      "id": "packland-enabled-not-bool",
++      "schema": "biomes-packland.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/packland.json",
++          "set": {
++            "/enabled": "on"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
++    {
++      "id": "packland-bowl-tier-zero",
++      "schema": "biomes-packland.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/packland.json",
++          "set": {
++            "/bowlTier": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/bowlTier"
++      }
++    },
++    {
++      "id": "packland-full-tier-past",
++      "schema": "biomes-packland.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/packland.json",
++          "set": {
++            "/fullTier": 9
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/fullTier"
++      }
++    },
++    {
++      "id": "roof-hole-keep-zero",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/holeKeep": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/holeKeep"
++      }
++    },
+     {
+       "id": "roof-enabled-not-bool",
+       "schema": "biomes-roof.schema.json",
+diff --git a/tools/schemas/biomes-packland.schema.json b/tools/schemas/biomes-packland.schema.json
+new file mode 100644
+index 0000000..6c59a5f
+--- /dev/null
++++ b/tools/schemas/biomes-packland.schema.json
+@@ -0,0 +1,22 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-packland",
++  "title": "biomes.packland/1",
++  "description": "data/biomes/packland.json: what a felled pack body's landing does to buildings, by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt). Version field: schema. Policy: every key required, objects closed except keys starting with an underscore. pack_land_check proves the behaviour.",
++  "type": "object",
++  "required": [
++    "schema",
++    "_about",
++    "enabled",
++    "bowlTier",
++    "fullTier"
++  ],
++  "additionalProperties": false,
++  "properties": {
++    "schema": { "const": "biomes.packland/1" },
++    "_about": { "type": "string" },
++    "enabled": { "type": "boolean", "description": "The rule on or off; off, every landing is as it was and the goldens with it." },
++    "bowlTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Below this tier a pack landing breaks no building; from it, only what its bowl reaches." },
++    "fullTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "From this tier a pack landing damages its whole area, as any landing." }
++  }
++}
+diff --git a/tools/schemas/biomes-roof.schema.json b/tools/schemas/biomes-roof.schema.json
+index 9a36d52..7d8356c 100644
+--- a/tools/schemas/biomes-roof.schema.json
++++ b/tools/schemas/biomes-roof.schema.json
+@@ -17,7 +17,9 @@
+     "pastBh",
+     "stopSeconds",
+     "startHouses",
+-    "startUpBh"
++    "startUpBh",
++    "holeKeep",
++    "holeTier"
+   ],
+   "additionalProperties": false,
+   "properties": {
+@@ -33,6 +35,8 @@
+     "pastBh": { "type": "number", "minimum": 0, "description": "How far past the far wall the body may meet the street." },
+     "stopSeconds": { "type": "number", "minimum": 0, "description": "The hit-stop on the roof." },
+     "startHouses": { "type": "number", "minimum": 1, "description": "The houses with a send that make a place good enough for the start." },
+-    "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." }
++    "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." },
++    "holeKeep": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "The share of its hit points a house holed by a roof send is left at." },
++    "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." }
+   }
+ }
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 16d61a7..19dc8e0 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -551,6 +551,10 @@
+       "match": "data/biomes/campaign.json",
+       "schema": "biomes-campaign.schema.json"
+     },
++    {
++      "match": "data/biomes/packland.json",
++      "schema": "biomes-packland.schema.json"
++    },
+     {
+       "match": "data/biomes/roof.json",
+       "schema": "biomes-roof.schema.json"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 41db6da..182bf7a 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -42,7 +42,8 @@
+     "far_streets_check",
+     "box_turn_world_check",
+     "lake_first_build_check",
+-    "roof_send_check"
++    "roof_send_check",
++    "pack_land_check"
+   ],
+   "leaveOut": {
+     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",

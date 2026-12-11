@@ -1,0 +1,58 @@
+== pack_land_check
+switch and tier
+  ok   off in the data
+  ok   on: the data's hash carries packland.json (off: as before)
+  ok   the sender's tier at tiers 1 to 4, power empty and full: [1, 2, 2, 2, 3, 3, 3, 4]
+landings (6 spots beside houses)
+  ok   rule off, the same falls damage buildings: tier 1 79, tier 3 123, tier 4 123
+  ok   tier 1: no building damaged by a pack landing: 0
+  ok   tier 1: the crater is as it was
+  ok   tier 3: none outside the bowl's reach: 0 (20 damaged, 123 with the rule off, 103 of those outside it)
+  ok   tier 4: the area damage is as it was
+  ok   a fighter's own landing is as it was
+PACKLAND: 0 check(s) failed
+== pack_land_check, negative control
+  FAIL tier 1: no building damaged by a pack landing: 79
+  FAIL tier 3: none outside the bowl's reach: 103 (123 damaged, 123 with the rule off, 103 of those outside it)
+PACKLAND: 2 check(s) failed
+== roof_send_check
+switch
+  ok   off in the data
+  ok   off: no candidate and no plan
+  ok   on: the data's hash carries roof.json (off: as before)
+candidates and plans (240 spots)
+  ok   every candidate is a standing house, a roof a bh or more below, rows 1 or 2, no barred landmark, within 30 bh
+  ok   houses aimed (inside the cone and ahead): 926, with a plan: 232 (25%); by the wall's top: 59
+      row 1: 926 aimed, 232 planned
+  ok   angles below level from 10.1 to 42.2 degrees (the ruled 10 to 70)
+  ok   no hit more than 30 bh away in x
+flown (the plan against the match)
+  ok   the planned house is struck: 47 of 47
+  ok   at base tier the first send holes it, standing, a part gone: 47 of 47 holed, 0 brought down
+  ok   the next send brings it down: 47 of 47
+  ok   from tier 3 one body brings it down: 45 of 45
+  ok   no other building struck on the way: 0
+  ok   he meets the street inside or a bh past the house: 47 of 47 down, 47 inside (worst 62 units past the far wall)
+  ok   a crater at the street: 46 of 47
+the start
+  ok   a start with 10 houses in roof reach, 3 with a send (place 29), 1419 units from the seat
+  ok   asking changes nothing
+  ok   roofCandidates counts the same houses there: 10
+  ok   from that start, 10 houses have a plan
+the start on each planet of the game's pool (landing 3)
+  ok   planet 7: 12 houses in roof reach, 4 with a send, 4269 units away (57 ms)
+  ok   planet 12: 18 houses in roof reach, 6 with a send, 28701 units away (41 ms)
+  ok   planet 3: 21 houses in roof reach, 4 with a send, 14572 units away (56 ms)
+  ok   planet 13: 16 houses in roof reach, 4 with a send, 55152 units away (48 ms)
+  ok   planet 17: 22 houses in roof reach, 5 with a send, 5936 units away (33 ms)
+ROOFSEND: 0 check(s) failed
+== roof_send_check, negative control
+  FAIL the planned house is struck: 10 of 47
+  FAIL at base tier the first send holes it, standing, a part gone: 0 of 47 holed, 10 brought down
+  FAIL the next send brings it down: 0 of 0
+  FAIL no other building struck on the way: 14
+  FAIL he meets the street inside or a bh past the house: 10 of 47 down, 1 inside (worst 526 units past the far wall)
+  FAIL a crater at the street: 7 of 47
+ROOFSEND: 6 check(s) failed
+
+Both switches off, 8d8bf6193 plus the park: GDScript parity golden check passed; brunt_check, b_check, stagecheck 0 failed; horde_check 229 of 229; validate, self-test and world-checks --verify clean.

@@ -1,0 +1,7 @@
+{
+  "schema": "biomes.packland/1",
+  "_about": "What a felled pack body's landing does to buildings, by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt.packScope). enabled: off, every landing is as it was and every golden with it. Below bowlTier the landing breaks no building, and a body it sends into one splashes none beside it; from bowlTier only the buildings its bowl (or its trench) reaches; from fullTier the whole area, as any landing. The tier is the sender's under the power model, the row of tierFactorOf nearest to level x 3 + 1. A fighter's own landing, beams and blasts are never touched.",
+  "enabled": false,
+  "bowlTier": 3,
+  "fullTier": 4
+}

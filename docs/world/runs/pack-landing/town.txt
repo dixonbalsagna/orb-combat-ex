@@ -1,0 +1,49 @@
+The start town at the end of wave 2, one player (zz_town.gd.txt: Encounter's horde-tougher pad, the game's setup on planet 7, seats at WorldBrunt.roofStart; seeds 1001 to 1006).
+'houses standing' is the whole start place plus any house in reach of the spot (105); 'in reach of the spot' is the 12 houses within 30 bh of where the fight starts.
+on_roofs also uses a scratch stand-in for Encounter's roof offer (scratch-roof-offer.diff.txt): a roof send whenever there is a plan, one a seat each 3 s.
+
+== off
+TOWN seed 1001 wave 3 starts (end of wave 2): 87 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1002 wave 3 starts (end of wave 2): 87 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1003 wave 3 starts (end of wave 2): 87 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1004 wave 3 starts (end of wave 2): 87 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1005 wave 3 starts (end of wave 2): 87 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1006 wave 3 starts (end of wave 2): 87 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1001 in reach of the spot at wave 3 start: 0 of 12 standing
+TOWN seed 1002 in reach of the spot at wave 3 start: 0 of 12 standing
+TOWN seed 1003 in reach of the spot at wave 3 start: 0 of 12 standing
+TOWN seed 1004 in reach of the spot at wave 3 start: 0 of 12 standing
+TOWN seed 1005 in reach of the spot at wave 3 start: 0 of 12 standing
+TOWN seed 1006 in reach of the spot at wave 3 start: 0 of 12 standing
+
+== on
+TOWN seed 1001 wave 3 starts (end of wave 2): 104 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1002 wave 3 starts (end of wave 2): 105 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1003 wave 3 starts (end of wave 2): 105 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1004 wave 3 starts (end of wave 2): 105 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1005 wave 3 starts (end of wave 2): 105 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1006 wave 3 starts (end of wave 2): 105 of 105 houses standing, 0 of them holed; roof sends 0
+TOWN seed 1001 in reach of the spot at wave 3 start: 11 of 12 standing
+TOWN seed 1002 in reach of the spot at wave 3 start: 12 of 12 standing
+TOWN seed 1003 in reach of the spot at wave 3 start: 12 of 12 standing
+TOWN seed 1004 in reach of the spot at wave 3 start: 12 of 12 standing
+TOWN seed 1005 in reach of the spot at wave 3 start: 12 of 12 standing
+TOWN seed 1006 in reach of the spot at wave 3 start: 12 of 12 standing
+
+== on_roofs
+TOWN seed 1001 wave 3 starts (end of wave 2): 105 of 105 houses standing, 2 of them holed; roof sends 3
+TOWN seed 1002 wave 3 starts (end of wave 2): 102 of 105 houses standing, 0 of them holed; roof sends 6
+TOWN seed 1003 wave 3 starts (end of wave 2): 101 of 105 houses standing, 0 of them holed; roof sends 8
+TOWN seed 1004 wave 3 starts (end of wave 2): 102 of 105 houses standing, 1 of them holed; roof sends 7
+TOWN seed 1005 wave 3 starts (end of wave 2): 104 of 105 houses standing, 1 of them holed; roof sends 3
+TOWN seed 1006 wave 3 starts (end of wave 2): 103 of 105 houses standing, 5 of them holed; roof sends 9
+TOWN seed 1001 in reach of the spot at wave 3 start: 12 of 12 standing
+TOWN seed 1002 in reach of the spot at wave 3 start: 9 of 12 standing
+TOWN seed 1003 in reach of the spot at wave 3 start: 8 of 12 standing
+TOWN seed 1004 in reach of the spot at wave 3 start: 9 of 12 standing
+TOWN seed 1005 in reach of the spot at wave 3 start: 11 of 12 standing
+TOWN seed 1006 in reach of the spot at wave 3 start: 10 of 12 standing
+
+== what brought down a house, rule off, seed 1001 to 1003 (tagged scratch copy)
+     53 landing pack kind 1 phase 6
+      1 landing pack kind 2 phase 6
