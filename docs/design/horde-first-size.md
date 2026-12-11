@@ -23,7 +23,7 @@ These are the rules Simulation and Encounter build against. The mechanics and co
   - **Tells:** they never shorten with the level, and a wind-up from behind is never under 20 ticks.
   - **The limit is on the pack, never a cooldown on the player.**
 - **The player's answers:**
-  - **Strike first:** a body struck during its wind-up loses its swing.
+  - **Strike first:** a body struck during its wind-up loses its swing. *(Amended 2026-12-11, GB-020: a grunt's wind-up shrugs a light or a bolt; a medium, a heavy, a charged shot or a blast spoils it. Fodder unchanged. `rulings-2026-12-11.md` §2.)*
   - **Dodge it** with a clean tap: no other dodge tap in the 30 ticks before.
   - **Strong-block it** with a guard in the blow's window: fodder falls, a grunt reels.
   - **Hold the guard:** the blow does × 0.38 and the body is open 4 ticks longer.
