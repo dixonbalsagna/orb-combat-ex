@@ -25,7 +25,7 @@ The dashed bar marked TOY at the top of the campaign screen switches three thing
 
 ## What is real and what is a sample
 
-- **Real, from the game's generator:** the five planets (World's `docs/world/campaign-map-data/`), every city and town and its position, the peaks, and where each opening ring runs. The ground and skyline along any ring are read from the planet's own map.
+- **Real, from the game's generator:** the five planets (World's `docs/world/campaign-map-data/`), every city and town and its position, the peaks, and where each opening ring runs. The skyline, the ground and the places along any ring, wherever it turns, are read from World's fine map of each planet by World's own reader, which is copied into the page. They are within about 7 units of a match's own ground, where a fighter is 75 tall. The far line of hills on a card is the real ground either side of its place.
 - **Real rules, in small:** a choice of next fight lies 322 to 806 columns along the ring, each way; the ring turns between about half the fights; the last fight is at a home city, and the ring turns to reach it.
 - **A sample:** the story, who is whose rival, every fight's result, and what gets damaged.
 - **Provisional, from Game Design's rulings of 10 December, and marked so in the toy:** one story for each fighter; player two joins as a guest who saves nothing; leaving an episode brings you back at the start of the fight you left; an episode starts where the last one ended.
@@ -43,9 +43,10 @@ Every card picture is built when it is drawn, from a short list of facts: the gr
 | :--- | :--- |
 | `index.html` | The whole toy: the planets, the engine and the page, in one file |
 | `check.mjs` | Checks the toy with no browser. `--shots <folder>` also writes a picture of each screen |
-| `tools/embed-planets.mjs` | Puts World's planets and Narrative's names into `index.html` |
+| `tools/embed-planets.mjs` | Puts World's planets, their fine maps, World's ring reader and Narrative's names into `index.html` (about 700 KB of the file) |
 | `tools/arc-rewards.mjs` | The reward sums for stories of one to four episodes |
 | `stills/art-read/` | Before and after pictures for Art's read of the cards and globe |
+| `stills/real-skylines/` | Before and after pictures of the flying screen and the card workshop, coarse map against fine map |
 | `tools/make-map-sketches.mjs`, `sketches/` | Step 1's three map sketches (their names are older placeholders) |
 
     node prototype/campaign-toy/tools/embed-planets.mjs

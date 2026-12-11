@@ -14,6 +14,7 @@ const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const block = id => { const m = html.match(new RegExp('<script[^>]*id="' + id + '"[^>]*>([^]*?)</script>')); if (!m) throw new Error('no block ' + id); return m[1]; };
 const DATA = JSON.parse(block('planets'));
 const ENGINE = new Function(block('engine') + '\nreturn ENGINE;')();
+const READER = new Function('module', block('ringreader') + '\nreturn module.exports;')({ exports: {} }); // World's ring reader, as the page carries it
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; if (fails < 40) console.log('FAIL', m); } };
 const BAD = /undefined|NaN|\[object|null\b/;
 
@@ -33,7 +34,7 @@ function fakeCtx() {
   return ctx;
 }
 const fakeCanvas = () => ({ getContext: () => fakeCtx(), width: 1, height: 1 });
-const make = () => ENGINE(DATA, { makeCanvas: fakeCanvas });
+const make = () => ENGINE(DATA, { makeCanvas: fakeCanvas, openGrid: READER.openGrid, readRing: READER.readRing });
 function drawOk(T, where) {
   const ctx = fakeCtx();
   try { T.draw(ctx); } catch (e) { ok(false, where + ': draw threw: ' + e.message); return; }
@@ -55,6 +56,16 @@ for (const key of DATA.order) {
   ok(p.places.every(x => x.name && !BAD.test(x.name)), key + ': a place has no name');
   ok(p.places.filter(x => x.canon).length === (key === 'planet-7-medium' ? 4 : 0), key + ': canon place count');
   sv.eps.forEach(ep => ep.columns.forEach((c, i) => { if (i < 4) c.sites.forEach(s => ok(Math.abs(s.arc) >= p.band[0] - 1e-6 && Math.abs(s.arc) <= p.band[1] + 1e-6, key + ': a choice ' + s.arc.toFixed(1) + ' degrees away is outside the band')); ok(c.sites.length >= 1 && c.sites.length <= 3, key + ': ' + c.sites.length + ' choices'); }));
+}
+
+// 1b. the rings are read from World's fine map: the reader is in the page, and it gives the three opening rings World measured
+ok(typeof READER.openGrid === 'function' && typeof READER.readRing === 'function', 'the ring reader is not in the page');
+for (const key of DATA.order) {
+  const g = READER.openGrid(DATA.planets[key].grid), r = DATA.planets[key].rings[0];
+  const T = [r[0], r[1]], q = [r[2], r[3]], D = Math.PI / 180, dl = (q[1] - T[1]) * D * Math.cos(T[0] * D), heading = Math.atan2(dl, (q[0] - T[0]) * D) / D;
+  const ring = READER.readRing(g, T[0], T[1], heading);
+  ok(ring.heights.length === 480 && ring.ground.length === 480 && ring.heights.every(h => Number.isFinite(h)) && ring.ground.every(n => typeof n === 'string'), key + ': the first ring did not read whole');
+  ok(ring.places.length >= 2, key + ': the first ring passes ' + ring.places.length + ' places');
 }
 
 // 2. every screen draws, on every planet, with each map and each way of choosing
@@ -146,7 +157,7 @@ for (const name of ['home', 'story', 'newstory', 'planet', 'toy', 'setup', 'gall
 if (shotDir) {
   const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas');
   mkdirSync(shotDir, { recursive: true });
-  const real = () => ENGINE(DATA, { makeCanvas: (w, h) => createCanvas(w, h) });
+  const real = () => ENGINE(DATA, { makeCanvas: (w, h) => createCanvas(w, h), openGrid: READER.openGrid, readRing: READER.readRing });
   const shot = (name, T) => { const c = createCanvas(1280, 720), g = c.getContext('2d'); T.draw(g); writeFileSync(shotDir + '/' + name + '.png', c.toBuffer('image/png')); };
   const go = (fn, o) => { const T = real(); Object.assign(T.S.opts, o || {}); fn(T); run(T, 900); return T; };
   shot('01-card', go(() => {}));

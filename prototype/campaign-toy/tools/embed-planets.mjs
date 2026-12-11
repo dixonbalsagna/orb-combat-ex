@@ -3,8 +3,10 @@
 //   node prototype/campaign-toy/tools/embed-planets.mjs
 //
 // Reads  docs/world/campaign-map-data/planet-*.json     World's export from the real generator
+//        docs/world/campaign-map-data/grid-*.json       the same planets' ground, about 0.75 degrees apart, packed
+//        docs/world/campaign-map-data/ring-reader.js    World's reader: any ring's skyline, ground and places from a grid
 //        docs/narrative/place-name-samples.md           Narrative's names for those five planets
-// Writes the block <script id="planets"> ... </script> inside prototype/campaign-toy/index.html
+// Writes the blocks <script id="planets"> and <script id="ringreader"> inside prototype/campaign-toy/index.html
 //
 // Only what the maps draw is kept: the whole-planet map, the places, where each opening ring starts
 // and heads, the named regions and ranges, and the tallest peaks. Names: planet 7's nine canon names
@@ -51,12 +53,15 @@ for (const f of FILES) {
     regions: w.regions.slice(0, 4).map((r, i) => [nm.regions[i].name, r2(r.lat), r2(r.lon), nm.regions[i].canon ? 1 : 0]),
     ranges: w.mountainRanges.slice(0, 3).map((r, i) => [nm.ranges[i].name, r2(r.lat), r2(r.lon), nm.ranges[i].canon ? 1 : 0]),
     peaks: w.peaks.slice(0, 14).map(k => [r2(k.lat), r2(k.lon), Math.round(k.height)]),
+    grid: (g => ({ planet: { ringColumns: g.planet.ringColumns, columnUnits: g.planet.columnUnits }, rowWidths: g.rowWidths, height: g.height, ground: g.ground, settle: g.settle, places: g.places }))(JSON.parse(fs.readFileSync(path.join(DIR, f.replace('planet-', 'grid-') + '.json'), 'utf8'))),
   };
 }
 const json = JSON.stringify({ note: 'Made by tools/embed-planets.mjs from World\'s planet files and Narrative\'s name samples. Do not edit by hand.', order: FILES, planets });
 const file = path.join(ROOT, 'prototype/campaign-toy/index.html');
 const html = fs.readFileSync(file, 'utf8');
-const re = /(<script id="planets" type="application\/json">)[^]*?(<\/script>)/;
-if (!re.test(html)) throw new Error('index.html has no planets block');
-fs.writeFileSync(file, html.replace(re, (_, a, b) => a + json + b));
+const re = /(<script id="planets" type="application\/json">)[^]*?(<\/script>)/, re2 = /(<script id="ringreader">)[^]*?(<\/script>)/;
+if (!re.test(html) || !re2.test(html)) throw new Error('index.html has no planets block or no ringreader block');
+const reader = fs.readFileSync(path.join(DIR, 'ring-reader.js'), 'utf8');
+if (reader.includes('</script')) throw new Error('the ring reader cannot be put in a page as it is');
+fs.writeFileSync(file, html.replace(re, (_, a, b) => a + json + b).replace(re2, (_, a, b) => a + '\n// World\'s ring reader, copied in by tools/embed-planets.mjs from docs/world/campaign-map-data/ring-reader.js. Do not edit here.\n' + reader + b));
 console.log('embedded', FILES.length, 'planets,', (json.length / 1024).toFixed(0), 'KB');
