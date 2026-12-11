@@ -30,6 +30,7 @@ func ok(c: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	DirHorde.noCarryForTests = true   # Encounter's carry at the fall (GB-019, DirHorde._fell) off: this check drives SimHorde.carry itself, as it was written to
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out_dir = a.substr(6)

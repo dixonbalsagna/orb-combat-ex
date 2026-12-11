@@ -1,0 +1,10 @@
+horde_sound_check on scratch cg0 = main e5a027a37 + gb023-carry-order: as main has it, then with the one line (zz_hsc_fix.gd)
+12:41:12 hsc_main exit 1 in 222 s: HORDE SOUND: 7 check(s) failed
+FAIL  seed 41, a medium's send: carried to slot -1 it sounds as it did in place (238 cues over -83 ticks, 2 of them its fall, none at its landing)
+FAIL  seed 42, a medium's send: carried to slot -1 it sounds as it did in place (228 cues over -83 ticks, 2 of them its fall, none at its landing)
+FAIL  seed 43, a medium's send: carried to slot -1 it sounds as it did in place (238 cues over -83 ticks, 2 of them its fall, none at its landing)
+FAIL  seed 41, a heavy's launch: carried to slot -1 it sounds as it did in place (241 cues over -83 ticks, 1 of them its fall, none at its landing)
+FAIL  seed 42, a heavy's launch: carried to slot -1 it sounds as it did in place (231 cues over -83 ticks, 1 of them its fall, none at its landing)
+FAIL  seed 43, a heavy's launch: carried to slot -1 it sounds as it did in place (241 cues over -83 ticks, 1 of them its fall, none at its landing)
+FAIL  in a real match too: a fall carried into slot -1 on the tick the last one landed there is heard, at the new flier (0 layers)
+12:44:21 hsc_fix exit 0 in 177 s: HORDE SOUND: 0 check(s) failed

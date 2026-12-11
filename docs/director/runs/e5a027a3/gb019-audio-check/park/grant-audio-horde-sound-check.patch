@@ -1,0 +1,12 @@
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index 17d4cef..d22b74e 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -30,6 +30,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ 
+ func _initialize() -> void:
++	DirHorde.noCarryForTests = true   # Encounter's carry at the fall (GB-019, DirHorde._fell) off: this check drives SimHorde.carry itself, as it was written to
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--out="):
+ 			out_dir = a.substr(6)
