@@ -3506,6 +3506,54 @@
       "expect": null
     },
     {
+      "id": "fight-horde-roof-bonus-not-number",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/roof/bonus": "high"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/roof/bonus"
+      }
+    },
+    {
+      "id": "fight-horde-roof-fold-unknown-key",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/roof/fold/pull": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/roof/fold/pull"
+      }
+    },
+    {
+      "id": "fight-horde-roof-fold-places-above-three",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/roof/fold/places": 4
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/roof/fold/places"
+      }
+    },
+    {
       "id": "anim-poses-family",
       "schema": "anim-poses.schema.json",
       "mutate": [

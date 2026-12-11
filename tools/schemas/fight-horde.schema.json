@@ -4,7 +4,7 @@
   "title": "fight-horde (schema \"fight.horde/1\")",
   "description": "data/fight/horde.json: the switch and numbers of Horde's first size (docs/design/horde-first-size.md; sim/core/horde.gd, sim/director/horde.gd). Policy: closed; a key starting with _ is a comment.",
   "type": "object",
-  "required": ["schema", "enabled", "seats", "places", "pack", "play", "blow", "hold", "respawn", "waves", "rest", "down", "two", "energyOnFall", "result", "cap"],
+  "required": ["schema", "enabled", "seats", "places", "pack", "play", "blow", "hold", "respawn", "waves", "rest", "down", "two", "energyOnFall", "result", "cap", "roof"],
   "properties": {
     "schema": { "const": "fight.horde/1" },
     "enabled": { "type": "boolean" },
@@ -98,6 +98,39 @@
         "medium": { "type": "integer", "minimum": 0, "maximum": 120 },
         "heavy": { "type": "integer", "minimum": 0, "maximum": 120 },
         "wholeFight": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "roof": {
+      "type": "object",
+      "description": "the roof send's horde side (Game Design's rulings 2026-12-11 sections 1, 1b, 4 and 5; one switch, World's data/biomes/roof.json enabled): the score bonus, the ration a seat, the roof send's force, the town's longer ration, and the fold toward the nearest houses",
+      "required": ["bonus", "rationTicks", "forceMul", "town", "fold"],
+      "properties": {
+        "bonus": { "type": "number", "minimum": -1000, "maximum": 1000 },
+        "rationTicks": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "forceMul": { "type": "number", "minimum": 0.5, "maximum": 2 },
+        "town": {
+          "type": "object",
+          "required": ["minHouses", "beforeWave", "rationTicks"],
+          "properties": {
+            "minHouses": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "beforeWave": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "rationTicks": { "type": "integer", "minimum": 0, "maximum": 3600 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "fold": {
+          "type": "object",
+          "required": ["places", "everyTicks"],
+          "properties": {
+            "places": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "everyTicks": { "type": "integer", "minimum": 1, "maximum": 600 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }
