@@ -1,0 +1,10 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (gb020-flurry read): fl_qa.sh <tree> <pad> <seeds> <tag> [args...]: QA's pileon_read (a copy) at Medium, below normal, a fresh data folder. Output N/g/fl/qa/<tag>.txt
+N="N"
+R="R"
+TR="${1:?tree}"; PAD="${2:?pad}"; SEEDS="${3:?seeds}"; TAG="${4:?tag}"; shift 4
+O="$N/g/fl/qa"; mkdir -p "$O"
+export ORB_RUN_DATA="$N/orb-run-data/flqa-$TAG"; mkdir -p "$ORB_RUN_DATA"
+t0=$(date +%s)
+timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script res://qa/godot/pileon_read.gd -- --level=medium --pad="$PAD" --seeds="$SEEDS" "$@" > "$O/$TAG.txt" 2>&1
+echo "$(date +%H:%M:%S) $TAG exit $? in $(( $(date +%s) - t0 )) s, $(grep -ac '^PILE ' "$O/$TAG.txt") runs, script errors $(grep -ac 'SCRIPT ERROR' "$O/$TAG.txt")" >> "$O/log.txt"

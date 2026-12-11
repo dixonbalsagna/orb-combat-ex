@@ -464,7 +464,10 @@ static func shots(S: SimState) -> void:
 		var a: int = int(e.actor)
 		var A = S.fighters[a] if a >= 0 and a < SimHorde.seats and not S.fighters[a].out else null   # (a shot of a seat that has left credits nobody)
 		var big: bool = String(e.kind) == "charged"   # the charged shot counts 2.5; a bolt, an arc, a spread's pellet or a mine 1
-		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light)
+		var share: float = 1.0 if big else _flurry(S, A, M)   # a bolt counts as a light in a flurry too
+		if share < 1.0:
+			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))
+		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light) * share
 		var shrug: bool = _shrugs(M, big)   # a shot counting as a light is shrugged by a winding grunt, as a light is (GB-020: "a bolt counts as a light")
 		if not shrug:
 			_spoil(S, M)
@@ -477,6 +480,33 @@ static func shots(S: SimState) -> void:
 		elif M.hd.phase != 1:
 			M.hd.phase = 5   # struck and still up: it reels, as from a blow of its weight
 			M.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)
+
+
+## GB-020's flurry (Game Design's rulings 2026-12-11 section 7; horde.json blow.flurry): a light, or a shot counting as one, that lands on a bruiser
+## or a speedster within flurry.windowTicks of the same seat's last light on that body counts flurry.worth of itself; the first light of a flurry
+## counts whole, and each light restarts the window. Fodder are unchanged (flurry.fodder, Game Design's next lever, off); the other seat's lights
+## never count: each body keeps each seat's last light on it apart (a pack body's own integers, F_L0 + the seat: its live tick plus 1; a refill is
+## a fresh body, with none). Said on the blow's cue (horde_blow "half"); the toughness is all that changes.
+## F_L0 sits past every seat integer (T_RN, the roof's last), so a seat's reads on any fighter (hasTarget's T_ON, _blowBody's T_BLOW, the views'
+## loops over all bodies) never meet a flurry tick; only a pack body a flurry has touched is sized to F_N (Simulation's ruling, 2026-12-11).
+const F_L0: int = 14
+const F_N: int = 16
+static func _fs(M, k: int, v: int) -> void:
+	DirPlane._size(M)
+	if M.act.dirI.size() < _tb() + F_N:
+		M.act.dirI.resize(_tb() + F_N)
+	M.act.dirI[_tb() + k] = v
+
+static func _flurry(S: SimState, A, M) -> float:
+	var fl: Dictionary = _c().blow.get("flurry", {})
+	if not bool(fl.get("enabled", false)) or A == null or A.hd == null or A.hd.kind != 0 or (M.hd.kind == 1 and not bool(fl.fodder)):
+		return 1.0
+	var s: int = S.fighters.find(A)
+	if s < 0 or s >= SimHorde.seats:
+		return 1.0
+	var last: int = _tg(M, F_L0 + s)
+	_fs(M, F_L0 + s, S.tick + 1)
+	return float(fl.worth) if last != 0 and S.tick - (last - 1) <= int(fl.windowTicks) else 1.0
 
 
 ## GB-020 (Game Design's rulings 2026-12-11 section 2): a grunt (a bruiser or a speedster) winding up shrugs a light, or a shot that counts as one:
@@ -1264,7 +1294,10 @@ static func _land(S: SimState, A) -> void:
 		var shrug: bool = _shrugs(M, w > 1)
 		if not shrug:
 			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
-		M.hd.worth -= _worth(w)
+		var share: float = _flurry(S, A, M) if w == 1 else 1.0
+		if share < 1.0:
+			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
+		M.hd.worth -= _worth(w) * share
 		if M.hd.worth <= 0.0:
 			felled = true
 			_fell(S, A, M, w)

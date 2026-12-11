@@ -1,0 +1,264 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 5538234..f6696f5 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -464,7 +464,10 @@ static func shots(S: SimState) -> void:
+ 		var a: int = int(e.actor)
+ 		var A = S.fighters[a] if a >= 0 and a < SimHorde.seats and not S.fighters[a].out else null   # (a shot of a seat that has left credits nobody)
+ 		var big: bool = String(e.kind) == "charged"   # the charged shot counts 2.5; a bolt, an arc, a spread's pellet or a mine 1
+-		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light)
++		var share: float = 1.0 if big else _flurry(S, A, M)   # a bolt counts as a light in a flurry too
++		if share < 1.0:
++			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))
++		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light) * share
+ 		var shrug: bool = _shrugs(M, big)   # a shot counting as a light is shrugged by a winding grunt, as a light is (GB-020: "a bolt counts as a light")
+ 		if not shrug:
+ 			_spoil(S, M)
+@@ -479,6 +482,33 @@ static func shots(S: SimState) -> void:
+ 			M.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)
+ 
+ 
++## GB-020's flurry (Game Design's rulings 2026-12-11 section 7; horde.json blow.flurry): a light, or a shot counting as one, that lands on a bruiser
++## or a speedster within flurry.windowTicks of the same seat's last light on that body counts flurry.worth of itself; the first light of a flurry
++## counts whole, and each light restarts the window. Fodder are unchanged (flurry.fodder, Game Design's next lever, off); the other seat's lights
++## never count: each body keeps each seat's last light on it apart (a pack body's own integers, F_L0 + the seat: its live tick plus 1; a refill is
++## a fresh body, with none). Said on the blow's cue (horde_blow "half"); the toughness is all that changes.
++## F_L0 sits past every seat integer (T_RN, the roof's last), so a seat's reads on any fighter (hasTarget's T_ON, _blowBody's T_BLOW, the views'
++## loops over all bodies) never meet a flurry tick; only a pack body a flurry has touched is sized to F_N (Simulation's ruling, 2026-12-11).
++const F_L0: int = 14
++const F_N: int = 16
++static func _fs(M, k: int, v: int) -> void:
++	DirPlane._size(M)
++	if M.act.dirI.size() < _tb() + F_N:
++		M.act.dirI.resize(_tb() + F_N)
++	M.act.dirI[_tb() + k] = v
++
++static func _flurry(S: SimState, A, M) -> float:
++	var fl: Dictionary = _c().blow.get("flurry", {})
++	if not bool(fl.get("enabled", false)) or A == null or A.hd == null or A.hd.kind != 0 or (M.hd.kind == 1 and not bool(fl.fodder)):
++		return 1.0
++	var s: int = S.fighters.find(A)
++	if s < 0 or s >= SimHorde.seats:
++		return 1.0
++	var last: int = _tg(M, F_L0 + s)
++	_fs(M, F_L0 + s, S.tick + 1)
++	return float(fl.worth) if last != 0 and S.tick - (last - 1) <= int(fl.windowTicks) else 1.0
++
++
+ ## GB-020 (Game Design's rulings 2026-12-11 section 2): a grunt (a bruiser or a speedster) winding up shrugs a light, or a shot that counts as one:
+ ## its swing holds and its blow comes, while the hit still counts toward its toughness. A medium, a heavy or a charged shot spoils the wind-up, as
+ ## any blow spoils a fodder's; a dodge, a strong block or a held guard still beats its blow when it comes. noShrugForTests (tests only): the rule as it was.
+@@ -1264,7 +1294,10 @@ static func _land(S: SimState, A) -> void:
+ 		var shrug: bool = _shrugs(M, w > 1)
+ 		if not shrug:
+ 			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
+-		M.hd.worth -= _worth(w)
++		var share: float = _flurry(S, A, M) if w == 1 else 1.0
++		if share < 1.0:
++			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
++		M.hd.worth -= _worth(w) * share
+ 		if M.hd.worth <= 0.0:
+ 			felled = true
+ 			_fell(S, A, M, w)
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 109068c..ed5ad39 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -1911,7 +1911,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 						fine = true   # the hold's due tick with an enemy on him: the hold's one blow takes them
+ 						tally = "onYou"
+ 				elif why == "fall":
+-					var stepB: bool = w[3] != 0 and w[4] > 0 and _outOf(S, w[4] - 1)   # a kept press whose blow's body fell: its 1.5 bh step (from nobody, or from a target the fall's rule handed over)
++					var stepB: bool = (w[3] != 0 or pressed) and w[4] > 0 and _outOf(S, w[4] - 1)   # a kept press whose blow's body fell: its 1.5 bh step (from nobody, or from a target the fall's rule handed over); the press may be this tick's, kept and thrown as the blow lands
+ 					fine = (curHas and _outOf(S, cur)) or stepB
+ 					if not (curHas and _outOf(S, cur)):
+ 						tally = "kept"   # the step alone explains it: the new target within stringStepBh, or nobody
+@@ -3678,6 +3678,181 @@ func _t22run(S6: SimState, pe: int) -> void:
+ 	S6.set_meta("carried", carried)
+ 
+ 
++## T23: GB-020's flurry (Game Design's rulings 2026-12-11 section 7; horde.json blow.flurry). A light on a bruiser or a speedster within windowTicks
++## of the same seat's last light on that body counts worth of itself, said horde_blow "half"; the first of a flurry counts whole; past the window
++## whole again; fodder whole; the other seat's light never makes a half; a bolt counts as a light; a fresh body starts clean; off, all whole.
++## Seeded, QA's hard rows: no fodder light half, no half more than windowTicks after the same seat's last light on the body, none from the other
++## seat's light; a masher's lights on grunts do go half.
++func _t23() -> void:
++	print("-- T23: the flurry (GB-020)")
++	var fl: Dictionary = SimHorde.data().blow.flurry
++	var win: int = int(fl.windowTicks)
++	var half: float = float(fl.worth)
++	# one seat's lights on one body at given gaps: the worth each took, and the half cues said
++	var rows: Array = []
++	for c in [["a bruiser, lights 0, +10, +25, +30", 2, [0, 10, 15, 5]], ["a speedster, lights 0, +12, +13", 3, [0, 12, 13]], ["a fodder, lights 0, +5, +5", 1, [0, 5, 5]]]:
++		var S := _stage([[0.5, 0.0, int(c[1])]], 1.0)
++		var A = S.fighters[0]
++		var M = S.fighters[SimHorde.seats]
++		M.hd.worth = 100.0
++		S.horde.mark[0] = SimHorde.seats
++		var took: Array = []
++		var cues: int = 0
++		for g in c[2]:
++			S.tick += int(g)
++			S.out.fx.clear()
++			var w0: float = M.hd.worth
++			A.hd.w = 1
++			A.hd.at = S.tick
++			DirHorde._land(S, A)
++			took.append(w0 - M.hd.worth)
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
++					cues += 1
++		var seatInts: Array = []
++		for q in range(DirHorde.T_RN):
++			seatInts.append(DirHorde._tg(M, q))
++		rows.append([c[0], took, cues, DirHorde.hasTarget(M), seatInts.max(), DirHorde._tg(M, DirHorde.F_L0), M.act.dirI.size() - DirHorde._tb()])
++		SimCore.dispose(S)
++	ok(rows[0][1] == [1.0, half, 1.0, half] and rows[0][2] == 2, "T23 %s: %s (the first whole, within %d ticks %s, past them whole), %d said half" % [rows[0][0], str(rows[0][1]), win, str(half), rows[0][2]])
++	ok(rows[1][1] == [1.0, half, 1.0] and rows[1][2] == 1, "T23 %s: %s (12 is inside the window, 13 past it)" % [rows[1][0], str(rows[1][1])])
++	ok(rows[2][1] == [1.0, 1.0, 1.0] and rows[2][2] == 0, "T23 %s: %s, never half (fodder unchanged)" % [rows[2][0], str(rows[2][1])])
++	ok(not rows[0][3] and rows[0][4] == 0 and rows[0][5] > 0 and rows[0][6] == DirHorde.F_N, "T23 apart from a seat's integers: after a flurry the bruiser's seat integers (0 to %d) are all 0 (largest %d), hasTarget is %s; its flurry ints sit at %d and %d (seat 0's %d), its block %d" % [DirHorde.T_RN - 1, rows[0][4], str(rows[0][3]), DirHorde.F_L0, DirHorde.F_L0 + 1, rows[0][5], rows[0][6]])
++	# two seats: seat 0's light, seat 1's 5 ticks later (whole), seat 0's 10 after its own (half)
++	var S2 := _stage([[0.5, 0.0, 2]], 1.0, true)
++	S2.fighters[1].out = false
++	S2.fighters[1].x = S2.fighters[0].x
++	S2.fighters[1].y = S2.fighters[0].y
++	var M2 = S2.fighters[SimHorde.seats]
++	M2.hd.worth = 100.0
++	S2.horde.mark[0] = SimHorde.seats
++	S2.horde.mark[1] = SimHorde.seats
++	var tw: Array = []
++	for st in [[0, 0], [1, 5], [0, 5]]:
++		S2.tick += int(st[1])
++		var B = S2.fighters[int(st[0])]
++		var w0: float = M2.hd.worth
++		B.hd.w = 1
++		B.hd.at = S2.tick
++		DirHorde._land(S2, B)
++		tw.append(w0 - M2.hd.worth)
++	SimCore.dispose(S2)
++	ok(tw == [1.0, 1.0, half], "T23 two seats: seat 0's light, seat 1's 5 ticks later, seat 0's 10 after its own: %s (the other seat's light never makes a half)" % str(tw))
++	# a bolt 6 ticks after a light counts half; a fresh body in the same place starts clean
++	var S3 := _stage([[0.5, 0.0, 2]], 1.0)
++	var A3 = S3.fighters[0]
++	var M3 = S3.fighters[SimHorde.seats]
++	M3.hd.worth = 100.0
++	S3.horde.mark[0] = SimHorde.seats
++	A3.hd.w = 1
++	A3.hd.at = S3.tick
++	DirHorde._land(S3, A3)
++	S3.tick += 6
++	var w3: float = M3.hd.worth
++	var sh := SimState.Shot.new()
++	sh.owner = 0
++	sh.kind = "bolt"
++	sh.dmg = 10.0
++	sh.x = M3.x
++	sh.y = M3.y
++	S3.out.fx.clear()
++	SimFx.shotHit(S3, sh, M3, "hit")
++	DirHorde.shots(S3)
++	var bolt: float = w3 - M3.hd.worth
++	S3.tick += 3
++	SimHorde.fresh(S3, SimHorde.seats, String(SimHorde.packCfg(2).fighter), M3.x, M3.y)
++	var F = S3.fighters[SimHorde.seats]
++	F.out = false
++	SimHorde.clearBody(F.hd)
++	F.hd.kind = 2
++	F.hd.phase = 5
++	F.hd.t = S3.tick + 100000
++	F.hd.worth = 100.0
++	A3.hd.w = 1
++	A3.hd.at = S3.tick
++	DirHorde._land(S3, A3)
++	var fresh: float = 100.0 - F.hd.worth
++	SimCore.dispose(S3)
++	ok(bolt == half and fresh == 1.0, "T23 a bolt 6 ticks after a light counts %s; a fresh body in the same place, hit 3 ticks later, counts %s (whole)" % [str(bolt), str(fresh)])
++	# off: every light whole
++	fl.enabled = false
++	var S4 := _stage([[0.5, 0.0, 2]], 1.0)
++	var A4 = S4.fighters[0]
++	var M4 = S4.fighters[SimHorde.seats]
++	M4.hd.worth = 100.0
++	S4.horde.mark[0] = SimHorde.seats
++	var off: Array = []
++	for g in [0, 4, 4]:
++		S4.tick += g
++		var w0: float = M4.hd.worth
++		A4.hd.w = 1
++		A4.hd.at = S4.tick
++		DirHorde._land(S4, A4)
++		off.append(w0 - M4.hd.worth)
++	SimCore.dispose(S4)
++	fl.enabled = true
++	ok(off == [1.0, 1.0, 1.0], "T23 off: lights 4 ticks apart all whole (%s)" % str(off))
++	# seeded: QA's hard rows. A one-seat masher (X every 8 ticks) from wave 3, and two seats each pressing X every 15 ticks, 7 apart
++	var res: Array = []
++	for two in [false, true]:
++		var su: Dictionary = PLAYS.duplicate(true)
++		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++		var S5 := SimCore.createSim()
++		SimCore.newMatch(S5, 53, {"p1": false, "p2": not two}, su)
++		S5.horde.wave = 2
++		var last: Dictionary = {}   # [body, seat] -> the tick of that seat's last light landing on it
++		var r := {"halves": 0, "fodder": 0, "late": 0, "other": 0, "missing": 0, "lights": 0}
++		for t in range(5400):
++			for s in range(2 if two else 1):
++				S5.fighters[s].hp = S5.fighters[s].maxhp
++			var ins: Array = [_qmasher(S5, 0, t, 15 if two else 8, 1, "X"), _qmasher(S5, 1, t + 7, 15, 1, "X") if two else null, null, null, null]
++			SimCore.step(S5, ins)
++			var said: Dictionary = {}
++			for e in S5.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
++					said[str(int(e.actor)) + "|" + String(e.source)] = int(said.get(str(int(e.actor)) + "|" + String(e.source), 0)) + 1
++			for e in S5.out.fx:
++				var light: bool = (e.type == "damage" and bool(e.number) and String(e.kind) == "light") or (e.type == "shot_hit" and String(e.outcome) == "hit" and String(e.kind) != "charged")
++				if not light:
++					continue
++				var s: int = int(e.attacker) if e.type == "damage" else int(e.actor)
++				var k: int = int(e.victim)
++				if s < 0 or s >= SimHorde.seats or k < SimHorde.seats or k >= SimHorde.placeEnd():
++					continue
++				var M = S5.fighters[k]
++				r.lights += 1
++				var key: String = str(s) + "|" + String(M.keys)
++				var lk: String = str(M.get_instance_id()) + "|" + str(s)
++				var wasHalf: bool = int(said.get(key, 0)) > 0
++				var expect: bool = M.hd.kind != 1 and last.has(lk) and S5.tick - int(last[lk]) <= win
++				if wasHalf:
++					r.halves += 1
++					said[key] = int(said[key]) - 1
++					if M.hd.kind == 1:
++						r.fodder += 1
++					elif not last.has(lk) or S5.tick - int(last[lk]) > win:
++						var near: bool = false
++						for q in range(SimHorde.seats):
++							var ok2: String = str(M.get_instance_id()) + "|" + str(q)
++							near = near or (q != s and last.has(ok2) and S5.tick - int(last[ok2]) <= win)
++						if near:
++							r.other += 1
++						else:
++							r.late += 1
++				elif expect:
++					r.missing += 1
++				last[lk] = S5.tick
++			S5.out.fx.clear()
++			S5.out.feed.clear()
++			if S5.horde.over != 0:
++				break
++		res.append(r)
++		SimCore.dispose(S5)
++	var a: Dictionary = res[0]
++	var b: Dictionary = res[1]
++	ok(a.halves > 0 and a.fodder == 0 and a.late == 0 and a.other == 0 and a.missing == 0, "T23 seeded, one masher (X every 8): %d of %d lights half; hard rows: fodder half %d, half past %d ticks %d, half from the other seat %d (all 0); halves missed %d" % [a.halves, a.lights, a.fodder, win, a.late, a.other, a.missing])
++	ok(b.lights > 0 and b.other == 0 and b.fodder == 0 and b.late == 0 and b.missing == 0, "T23 seeded, two seats each X every 15, 7 apart: %d lights; hard rows: half from the other seat %d, fodder half %d, half past %d ticks %d (all 0); %d half, each its own seat's second light inside the window (a kept press thrown after a lunge); halves missed %d" % [b.lights, b.other, b.fodder, win, b.late, b.halves, b.missing])
++
+ ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
+ ## to T_HN.
+ func _t16state() -> void:
+@@ -3717,5 +3892,6 @@ func _init() -> void:
+ 	_t20()
+ 	_t21()
+ 	_t22()
++	_t23()
+ 	print("HORDE: %d check(s), %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)

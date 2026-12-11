@@ -1,0 +1,89 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index f5cd990..e1d18f5 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -3537,6 +3537,38 @@
+         "pointer": "/roofRow/coneDeg"
+       }
+     },
++    {
++      "id": "fight-horde-flurry-worth-above-one",
++      "schema": "fight-horde.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/horde.json",
++          "set": {
++            "/blow/flurry/worth": 1.5
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/blow/flurry/worth"
++      }
++    },
++    {
++      "id": "fight-horde-flurry-unknown-key",
++      "schema": "fight-horde.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/horde.json",
++          "set": {
++            "/blow/flurry/grunts": true
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/blow/flurry/grunts"
++      }
++    },
+     {
+       "id": "fight-horde-roof-bonus-not-number",
+       "schema": "fight-horde.schema.json",
+diff --git a/tools/fixtures/virtual/data/fight/horde.json b/tools/fixtures/virtual/data/fight/horde.json
+index 5c343ce..85c838e 100644
+--- a/tools/fixtures/virtual/data/fight/horde.json
++++ b/tools/fixtures/virtual/data/fight/horde.json
+@@ -36,6 +36,8 @@
+     "worth": {"light": 1, "medium": 2.5, "heavy": 6},
+     "sendBh": {"medium": 1, "heavy": 3},
+     "shot": {"light": 1, "heavy": 2.5},
++    "flurry": {"enabled": true, "windowTicks": 12, "worth": 0.5, "fodder": false},
++    "_flurry": "GB-020's flurry (Game Design's rulings 2026-12-11 section 7): a light, or a shot counting as one, on a bruiser or a speedster within windowTicks of the same seat's last light on that body counts worth of itself; the first light of a flurry counts whole. Fodder unchanged unless fodder (the next lever); the other seat's lights never count. Said on the blow's cue (horde_blow half)",
+     "_blow": "worth: a player's X, Y and B against toughness (the brawl's own worths). sendBh: how far a fell sends the body (a light drops it where it stands; a heavy launches it). shot: a blast counts as a blow of its weight, a bolt 1, a charged shot 2.5"
+   },
+   "hold": {"light": 3, "medium": 5, "heavy": 7, "wholeFight": false},
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 667b145..2470cc0 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -53,7 +53,7 @@
+     },
+     "blow": {
+       "type": "object",
+-      "required": ["worth", "sendBh", "shot"],
++      "required": ["worth", "sendBh", "shot", "flurry"],
+       "properties": {
+         "worth": {
+           "type": "object",
+@@ -85,6 +85,19 @@
+           },
+           "additionalProperties": false,
+           "patternProperties": { "^_": true }
++        },
++        "flurry": {
++          "type": "object",
++          "description": "GB-020's flurry (Game Design's rulings 2026-12-11 section 7; sim/director/horde.gd _flurry): a grunt's light within windowTicks of the same seat's last light on it counts worth",
++          "required": ["enabled", "windowTicks", "worth", "fodder"],
++          "properties": {
++            "enabled": { "type": "boolean" },
++            "windowTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
++            "worth": { "type": "number", "minimum": 0, "maximum": 1 },
++            "fodder": { "type": "boolean" }
++          },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
+         }
+       },
+       "additionalProperties": false,

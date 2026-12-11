@@ -1,0 +1,34 @@
+gb020-flurry, the re-cut (the flurry's own indices, F_L0 14 and 15, a pack body's block 16, Simulation's ruling): the gates. Tree (scratch) fl1 = main 53aec029f + the three patches + a scratch Audio entry (horde_blow "half"; Audio parks its own). Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+13:03:35 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+13:03:35 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+13:03:35 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+13:19:00 parity exit 0: golden check passed
+13:23:31 golden exit 0: regenerated against main's: BYTE-EQUAL
+13:23:31 lane done
+
+13:14:04 horde_check exit 0 in 630 s: 
+13:20:08 horde_gates exit 0 in 363 s: HORDE GATES: 0 check(s) failed
+13:20:27 horde_jump exit 0 in 19 s: HORDE JUMP: 0 check(s) failed
+13:20:28 lane done
+13:06:35 horde_sound_check exit 0 in 181 s: HORDE SOUND: 0 check(s) failed
+13:07:11 horde_build_check exit 0 in 36 s: HORDE BUILD: 0 check(s) failed
+13:07:41 horde_body_check exit 0 in 30 s: HORDE BODY: 0 check(s) failed
+13:09:53 horde_lone_check exit 0 in 132 s: HORDE LONE: 0 check(s) failed
+13:18:00 fall_flight_check exit 0 in 487 s: FALL FLIGHT: 0 check(s) failed
+13:18:17 horde_refusals_test exit 0 in 17 s: 
+13:19:34 target_tap_test exit 0 in 77 s: 
+13:19:34 lane done
+
+== horde_check: T23 and the total
+-- T23: the flurry (GB-020)
+ok    T23 a bruiser, lights 0, +10, +25, +30: [1.0, 0.5, 1.0, 0.5] (the first whole, within 12 ticks 0.5, past them whole), 2 said half
+ok    T23 a speedster, lights 0, +12, +13: [1.0, 0.5, 1.0] (12 is inside the window, 13 past it)
+ok    T23 a fodder, lights 0, +5, +5: [1.0, 1.0, 1.0], never half (fodder unchanged)
+ok    T23 apart from a seat's integers: after a flurry the bruiser's seat integers (0 to 13) are all 0 (largest 0), hasTarget is false; its flurry ints sit at 14 and 15 (seat 0's 71), its block 16
+ok    T23 two seats: seat 0's light, seat 1's 5 ticks later, seat 0's 10 after its own: [1.0, 1.0, 0.5] (the other seat's light never makes a half)
+ok    T23 a bolt 6 ticks after a light counts 0.5; a fresh body in the same place, hit 3 ticks later, counts 1.0 (whole)
+ok    T23 off: lights 4 ticks apart all whole ([1.0, 1.0, 1.0])
+ok    T23 seeded, one masher (X every 8): 221 of 500 lights half; hard rows: fodder half 0, half past 12 ticks 0, half from the other seat 0 (all 0); halves missed 0
+ok    T23 seeded, two seats each X every 15, 7 apart: 518 lights; hard rows: half from the other seat 0, fodder half 0, half past 12 ticks 0 (all 0); 53 half, each its own seat's second light inside the window (a kept press thrown after a lunge); halves missed 0
+HORDE: 276 check(s), 0 failed

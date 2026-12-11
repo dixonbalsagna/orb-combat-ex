@@ -1,0 +1,49 @@
+gb020-flurry: the gates. Tree (scratch) fl0 = main cff99880b + gb023-carry-order + this park's three patches + a scratch Audio entry (horde_blow "half", a named silence; Audio's own entry is to land with this). Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+12:17:46 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+12:17:46 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+12:17:47 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+12:32:32 parity exit 0: golden check passed
+12:36:54 golden exit 0: regenerated against main's: BYTE-EQUAL
+12:36:54 lane done
+validate --self-test: self-test: 10554 of 10554 checks passed
+
+== first pass
+12:27:56 horde_check exit 1 in 611 s: FAIL  T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed 118, fell 413, leash 0, escape 26; a pr
+12:33:29 horde_gates exit 0 in 333 s: HORDE GATES: 0 check(s) failed
+12:33:46 horde_jump exit 0 in 17 s: HORDE JUMP: 0 check(s) failed
+12:33:46 lane done
+12:21:17 horde_sound_check exit 1 in 212 s: HORDE SOUND: 7 check(s) failed
+12:21:50 horde_build_check exit 0 in 33 s: HORDE BUILD: 0 check(s) failed
+12:22:19 horde_body_check exit 0 in 29 s: HORDE BODY: 0 check(s) failed
+12:24:20 horde_lone_check exit 0 in 121 s: HORDE LONE: 0 check(s) failed
+12:32:08 fall_flight_check exit 0 in 468 s: FALL FLIGHT: 0 check(s) failed
+12:32:23 horde_refusals_test exit 0 in 15 s: 
+12:33:30 target_tap_test exit 0 in 67 s: 
+12:33:30 lane done
+
+First pass, two failures:
+- horde_check T14: a check gap the flurry's timings exposed (a press made on the tick its blow's body falls is the kept press, thrown at once as the 1.5 bh step; the check wanted the kept press from before the step). Its print:
+HC14 t 4245 seat 1 (fall): before buf 0 blow 5 flick 0; blow body out true; old target p2 out false phase 2 kind 1; now buf 0 blow 4 at 4259; pressed true; cues [["fall", 3]]
+  Fixed in the check (horde_check is Encounter's): the step's test counts a press made that tick. T14 then passes, its control still finding 134.
+- Audio's horde_sound_check, 7 rows: failing on main since GB-019 landed, not this park (the same 7 on main e5a027a37 + GB-023 without it). Audio's one-line fix has since landed (0e3fb84c7).
+
+== second pass: T14 alone, then horde_check in full; Audio's check with its fix and the scratch half entry
+12:48:42 t14 exit 0 in 71 s: 
+12:48:42 lane done
+12:59:21 horde_check exit 0 in 630 s: 
+12:59:21 lane done
+12:51:54 horde_sound_check exit 0 in 183 s: HORDE SOUND: 0 check(s) failed
+12:51:54 lane done
+
+== horde_check: T23 and the total (second pass)
+-- T23: the flurry (GB-020)
+ok    T23 a bruiser, lights 0, +10, +25, +30: [1.0, 0.5, 1.0, 0.5] (the first whole, within 12 ticks 0.5, past them whole), 2 said half
+ok    T23 a speedster, lights 0, +12, +13: [1.0, 0.5, 1.0] (12 is inside the window, 13 past it)
+ok    T23 a fodder, lights 0, +5, +5: [1.0, 1.0, 1.0], never half (fodder unchanged)
+ok    T23 two seats: seat 0's light, seat 1's 5 ticks later, seat 0's 10 after its own: [1.0, 1.0, 0.5] (the other seat's light never makes a half)
+ok    T23 a bolt 6 ticks after a light counts 0.5; a fresh body in the same place, hit 3 ticks later, counts 1.0 (whole)
+ok    T23 off: lights 4 ticks apart all whole ([1.0, 1.0, 1.0])
+ok    T23 seeded, one masher (X every 8): 221 of 500 lights half; hard rows: fodder half 0, half past 12 ticks 0, half from the other seat 0 (all 0); halves missed 0
+ok    T23 seeded, two seats each X every 15, 7 apart: 518 lights; hard rows: half from the other seat 0, fodder half 0, half past 12 ticks 0 (all 0); 53 half, each its own seat's second light inside the window (a kept press thrown after a lunge); halves missed 0
+HORDE: 275 check(s), 0 failed

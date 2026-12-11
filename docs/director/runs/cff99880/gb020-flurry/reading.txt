@@ -1,0 +1,49 @@
+gb020-flurry: the read (not QA's re-read). QA's pileon_read.gd (a copy, read only, with --flight setting the setup's hordeFlight and --noflurry setting blow.flurry.enabled false, both in memory), on a scratch tree of main cff99880b + gb023-carry-order + this park, with Orb's build data (every row of tools/trial-switches.json, the dials and the horde on, applied as QA's run.sh does: switches below). Medium, flight on, 6 seeds alone (1001 to 1006), flurry off against on. Halves said = the runs' horde_blow "half" cues (QA's blowCue count).
+
+mash   flurry off: 6 runs, cleared 6, downs 0; time mean 5:18 median 5:17 (5:14 to 5:25); body lost mean 41.9% (40 to 44); halves said 0; two in the fight 95%
+    per seed: 1001 5:21 42%; 1002 5:15 42%; 1003 5:14 42%; 1004 5:25 44%; 1005 5:19 41%; 1006 5:16 40%
+mash   flurry on : 6 runs, cleared 6, downs 0; time mean 6:26 median 6:25 (6:23 to 6:28); body lost mean 56.6% (54 to 58); halves said 4432; two in the fight 96%
+    per seed: 1001 6:25 57%; 1002 6:23 54%; 1003 6:25 56%; 1004 6:28 58%; 1005 6:24 57%; 1006 6:28 57%
+mixed  flurry off: 6 runs, cleared 6, downs 0; time mean 7:47 median 7:47 (7:39 to 7:55); body lost mean 45.6% (43 to 49); halves said 0; two in the fight 94%
+    per seed: 1001 7:48 46%; 1002 7:54 48%; 1003 7:41 43%; 1004 7:55 49%; 1005 7:39 43%; 1006 7:47 45%
+mixed  flurry on : 6 runs, cleared 6, downs 0; time mean 7:51 median 7:53 (7:37 to 8:06); body lost mean 47.3% (43 to 51); halves said 244; two in the fight 93%
+    per seed: 1001 8:06 50%; 1002 7:57 46%; 1003 7:38 46%; 1004 7:54 51%; 1005 7:37 43%; 1006 7:52 48%
+medium flurry off: 6 runs, cleared 6, downs 0; time mean 8:31 median 8:29 (8:21 to 8:49); body lost mean 57.0% (52 to 63); halves said 0; two in the fight 96%
+    per seed: 1001 8:27 56%; 1002 8:21 52%; 1003 8:30 55%; 1004 8:49 63%; 1005 8:25 57%; 1006 8:35 59%
+medium flurry on : 6 runs, cleared 6, downs 0; time mean 9:01 median 9:03 (8:50 to 9:09); body lost mean 63.5% (61 to 66); halves said 699; two in the fight 97%
+    per seed: 1001 9:09 64%; 1002 8:59 62%; 1003 9:05 61%; 1004 9:05 66%; 1005 9:00 66%; 1006 8:50 61%
+
+Target 3, flight on (masher against the mixed pad): flurry off, masher 5:18 against 7:47, 31.9% faster, losing 41.9% against 45.6%; flurry on, masher 6:26 against 7:51, 18.0% faster (limit 20%), losing 56.6% against 47.3% (at least as much: in).
+The EP's stop conditions: the masher goes down at Medium (no: 0 downs), or ends slower than the mixed pad and loses more than 60% (no: faster, 56.6%).
+
+== lanes
+12:10:32 mash-on exit 0 in 235 s, 6 runs, script errors 0
+12:11:57 mixed-on exit 0 in 320 s, 6 runs, script errors 0
+12:12:16 medium-on exit 0 in 339 s, 6 runs, script errors 0
+12:13:54 mash-off exit 0 in 202 s, 6 runs, script errors 0
+12:17:07 mixed-off exit 0 in 310 s, 6 runs, script errors 0
+12:17:24 medium-off exit 0 in 308 s, 6 runs, script errors 0
+
+== the build data's switches
+reduced_pan_cap: data/camera/swing.json pieces.reducedPanCap false -> true
+brawl_hits: audio/data/chunk_cues.json enabled false -> true
+reduced_layout_calm: data/camera/swing.json pieces.reducedLayoutCalm false -> true
+music: audio/data/music.json enabled false -> true
+landmark_swing: data/director/swing.json landmark.enabled false -> true
+look_profiles: data/look/look.json enabled false -> true
+beam_trial: data/director/interrupts.json beamPlays.space.enabled false -> true
+grab_charge: data/director/interrupts.json grabCharge.enabled false -> true
+ballistic_shots: data/fight/shots.json ballistic.enabled false -> true
+flee_rules: data/fight/vitals.json flee.enabled false -> true
+beam_segments: data/fight/beamseg.json enabled false -> true
+well: data/fight/well.json enabled false -> true
+fast_settle: data/input/timing.json switches.fastSettle false -> true
+kept_target: data/director/interrupts.json target.enabled false -> true
+kept_target: data/input/timing.json switches.hapticTarget false -> true
+kept_target: data/camera/swing.json pieces.hordeTargetFrame false -> true
+kept_target: ui/data/features.json features.target_tap_live false -> true
+pile_on_calm: data/camera/swing.json pieces.pileOnCalm false -> true
+planet_map: ui/data/features.json features.planet_map false -> true
+planet_map_over: ui/data/features.json features.planet_map_over false -> true
+data/biomes/dials.json enabled on
+data/fight/horde.json enabled on
