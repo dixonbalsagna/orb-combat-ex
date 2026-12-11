@@ -1,0 +1,29 @@
+# ENCOUNTER SCRATCH (horde-tougher): per-wave seconds fitted as a + f*fodder + b*bruiser + s*speedster (least squares over every run's waves).
+# Usage: python ht_fit.py <run file> ; prints the fit and the twelve-fodder times per seed (median)
+import sys, re, statistics as st
+L = open(sys.argv[1], encoding='utf-8', errors='replace').read().splitlines()
+arm = next(l for l in L if l.startswith('HT ARM'))
+waves = [[int(x) for x in t] for t in re.findall(r'\[(\d+), (\d+), (\d+)\]', arm.split('waves ')[1].split('; pad')[0])]
+X, Y = [], []
+f12 = []
+for l in L:
+    if not l.startswith('HT RUN'): continue
+    f12.append(float(re.search(r'twelve fodder at ([\d.]+) s', l).group(1)))
+    ws = [int(x) / 60 for x in re.search(r'waves \[([^\]]*)\]', l).group(1).split(',') if x.strip()]
+    for i, t in enumerate(ws):
+        X.append([1.0] + waves[i]); Y.append(t)
+# normal equations (4x4)
+n = 4
+A = [[sum(X[k][i] * X[k][j] for k in range(len(X))) for j in range(n)] for i in range(n)]
+b = [sum(X[k][i] * Y[k] for k in range(len(X))) for i in range(n)]
+for i in range(n):  # gauss
+    p = max(range(i, n), key=lambda r: abs(A[r][i])); A[i], A[p] = A[p], A[i]; b[i], b[p] = b[p], b[i]
+    for r in range(i + 1, n):
+        m = A[r][i] / A[i][i]
+        for c in range(i, n): A[r][c] -= m * A[i][c]
+        b[r] -= m * b[i]
+x = [0.0] * n
+for i in range(n - 1, -1, -1): x[i] = (b[i] - sum(A[i][c] * x[c] for c in range(i + 1, n))) / A[i][i]
+res = [Y[k] - sum(x[i] * X[k][i] for i in range(n)) for k in range(len(X))]
+print(f'fit: {x[0]:.1f} s + {x[1]:.3f} s a fodder + {x[2]:.3f} s a bruiser + {x[3]:.3f} s a speedster; residual sd {st.pstdev(res):.1f} s over {len(Y)} waves')
+print(f'twelve fodder per seed: {sorted(f12)}; median {st.median(f12):.1f}')

@@ -1,0 +1,37 @@
+Why the launch planner never sends a felled pack body into a building (the EP's side note; nothing changed). The probe's planner log (--plans) and diagnosis at each pack-body launch (zz_htprobe.gd), main's data, the game's own Pile-On setup.
+
+== 1. BUILDING SMASH is never offered, not out-scored: the launch_plan event's candidate list for pack bodies
+seed 1001 building smash offered in 0 of 189 pack launches
+seed 1002 building smash offered in 0 of 199 pack launches
+HT PLAN t178 chosen UPPERCUT | UPPERCUT 29|PROP SMASH 25|DRIVE DOWN 13|SMASH ACROSS -80
+HT PLAN t226 chosen DRIVE DOWN | DRIVE DOWN 32|PROP SMASH 31|UPPERCUT -2|SMASH ACROSS -84
+HT PLAN t503 chosen PROP SMASH | PROP SMASH 24|UPPERCUT 5|DRIVE DOWN -8|SMASH ACROSS -83
+HT PLAN t517 chosen DOWNHILL | DOWNHILL 43|UPPERCUT 32|SMASH ACROSS 28|DRIVE DOWN 13
+HT PLAN t1060 chosen DRIVE DOWN | DRIVE DOWN 43|PROP SMASH 33|SMASH ACROSS 28|UPPERCUT 21|DOWNHILL 20
+HT PLAN t1105 chosen PROP SMASH | PROP SMASH 45|DOWNHILL 33|SMASH ACROSS 29|UPPERCUT 20|DRIVE DOWN 18
+
+== 2. Which of WorldBrunt.candidates' filters empties it: buildings within its reach (BR_MAX), alive, in its depth band, in its x band; then its own answer; the body's height and the tallest roof in the band, both above the ground under the body
+HT DIAG near 52, alive 52, in depth 27, in the x band 24, WorldBrunt.candidates 0; the body 0 above the ground (y 3538), the tallest top in the band -1114 above the ground; the player 38 above the ground; frame true
+HT DIAG near 52, alive 52, in depth 27, in the x band 24, WorldBrunt.candidates 0; the body 190 above the ground (y 3689), the tallest top in the band -1075 above the ground; the player 324 above the ground; frame true
+HT DIAG near 52, alive 52, in depth 27, in the x band 22, WorldBrunt.candidates 0; the body 140 above the ground (y 3718), the tallest top in the band -1463 above the ground; the player 142 above the ground; frame true
+HT DIAG near 52, alive 52, in depth 27, in the x band 24, WorldBrunt.candidates 0; the body 43 above the ground (y 3666), the tallest top in the band -1199 above the ground; the player 64 above the ground; frame true
+HT DIAG near 52, alive 52, in depth 27, in the x band 24, WorldBrunt.candidates 0; the body 329 above the ground (y 3604), the tallest top in the band -851 above the ground; the player 216 above the ground; frame true
+HT DIAG near 52, alive 52, in depth 27, in the x band 25, WorldBrunt.candidates 0; the body 515 above the ground (y 3741), the tallest top in the band -803 above the ground; the player 505 above the ground; frame true
+HT DIAG near 48, alive 48, in depth 24, in the x band 21, WorldBrunt.candidates 0; the body 173 above the ground (y 4324), the tallest top in the band -2035 above the ground; the player 165 above the ground; frame true
+HT DIAG near 48, alive 48, in depth 24, in the x band 22, WorldBrunt.candidates 0; the body 853 above the ground (y 4601), the tallest top in the band -1632 above the ground; the player 745 above the ground; frame true
+HT DIAG near 48, alive 48, in depth 24, in the x band 22, WorldBrunt.candidates 0; the body 104 above the ground (y 4235), the tallest top in the band -2015 above the ground; the player 141 above the ground; frame true
+HT DIAG near 48, alive 48, in depth 24, in the x band 22, WorldBrunt.candidates 0; the body 736 above the ground (y 4551), the tallest top in the band -1699 above the ground; the player 726 above the ground; frame true
+
+== 3. Those buildings: x from the body, depth, base against the ground at their own x, height (the town is about 130 bh off and lower)
+ [dx -10567, z -489, base - ground at its x -92, height 2175, row 1.0] [dx -10489, z -1494, base - ground at its x -178, height 2121, row 2.0] [dx -9663, z -448, base - ground at its x -68, height 1590, row 1.0]
+ [dx -10479, z -489, base - ground at its x -92, height 2175, row 1.0] [dx -10401, z -1494, base - ground at its x -178, height 2121, row 2.0] [dx -9575, z -448, base - ground at its x -68, height 1590, row 1.0]
+ [dx -9814, z -448, base - ground at its x -68, height 1590, row 1.0] [dx -9330, z -437, base - ground at its x -72, height 1483, row 1.0] [dx -9160, z -1458, base - ground at its x -167, height 1519, row 2.0]
+
+== 4. The seats set down in the nearest town at street level (--intown): candidates appear (2 a fall), BUILDING SMASH is offered once in 96, chosen never
+HT INTOWN moved 5116 units to building 492 (height 450)
+seed 1001 building smash offered in 0 of 31 pack launches
+seed 1002 building smash offered in 1 of 34 pack launches
+seed 1003 building smash offered in 0 of 31 pack launches
+HT DIAG near 60, alive 60, in depth 38, in the x band 34, WorldBrunt.candidates 2; the body 548 above the ground (y 2755), the tallest top in the band 2814 above the ground; the player 509 above the ground; frame true; [dx -10637, z -433, base - ground at its 
+HT DIAG near 60, alive 60, in depth 38, in the x band 33, WorldBrunt.candidates 2; the body 631 above the ground (y 2629), the tallest top in the band 3023 above the ground; the player 595 above the ground; frame true; [dx -10759, z -1479, base - ground at its
+HT DIAG near 71, alive 67, in depth 41, in the x band 31, WorldBrunt.candidates 2; the body 1349 above the ground (y 3062), the tallest top in the band 3307 above the ground; the player 1293 above the ground; frame true; [dx -10451, z -322, base - ground at it

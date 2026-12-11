@@ -1,0 +1,146 @@
+horde-waves: every arm, summed (ht_sum2.py), each with its runs and mean wave seconds. The game's own Pile-On setup, Medium. Before = main's data (fodder 1.5, 621 bodies; the horde-tougher second cut's B_ files, run on fdbc83d90, the same data as 1fb80fcc7). In memory on main's tree (a1, a2, a3, g38); from the after tree's data file (f_).
+
+== before (main)
+B_L1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[56, 0, 0], [56, 6, 0], [56, 8, 3], [56, 11, 6], [58, 14, 8], [58, 17, 11], [62, 20, 14], [62, 22, 17]]; pad X only; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 8.0 s mean, 7.0 to 10.1; wave 1 36.3 s, wave 2 42.2 s; run 9.43 min mean (9:24 to 9:28), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.50 (a fodder 2.00); falls 3726: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 199.8 a run, body lost 41.3% of max (38.7 to 44.0)
+   runs: 9:27 9:25 9:25 9:28 9:24 9:25 | waves (s): 36 42 49 58 64 73 84 89
+B_M1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[56, 0, 0], [56, 6, 0], [56, 8, 3], [56, 11, 6], [58, 14, 8], [58, 17, 11], [62, 20, 14], [62, 22, 17]]; pad mixed 60/20/20; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 7.4 s mean, 6.1 to 9.7; wave 1 33.9 s, wave 2 41.9 s; run 9.18 min mean (8:41 to 9:46), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 1.92 (a fodder 1.63); falls 3726: by a light 42%, a medium 29%, a heavy 29% (1098 heavy launches, 183.0 a run); of the heavy launches the planner sent 49% into the ground (crater) and 15% into a prop, cliff or building; building hits 1
+   pack hits on the player 116.5 a run, body lost 25.1% of max (22.7 to 27.7)
+   runs: 8:54 8:41 9:29 9:25 9:46 8:51 | waves (s): 34 42 46 56 62 70 80 91
+B_L2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[56, 0, 0], [56, 6, 0], [56, 8, 3], [56, 11, 6], [58, 14, 8], [58, 17, 11], [62, 20, 14], [62, 22, 17]]; pad X only; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 5.4 s mean, 5.1 to 6.1; wave 1 31.0 s, wave 2 40.7 s; run 8.61 min mean (8:35 to 8:38), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 3.75 (a fodder 2.99); falls 2976: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 191.8 a run, body lost 20.2% of max (19.5 to 21.2)
+   runs: 8:36 8:37 8:35 8:38 | waves (s): 31 41 45 51 60 65 74 79
+B_M2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[56, 0, 0], [56, 6, 0], [56, 8, 3], [56, 11, 6], [58, 14, 8], [58, 17, 11], [62, 20, 14], [62, 22, 17]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 5.5 s mean, 5.0 to 6.0; wave 1 32.6 s, wave 2 45.0 s; run 10.19 min mean (8:58 to 11:00), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 2.52 (a fodder 2.19); falls 2976: by a light 27%, a medium 33%, a heavy 40% (1195 heavy launches, 298.8 a run); of the heavy launches the planner sent 49% into the ground (crater) and 11% into a prop, cliff or building; building hits 0
+   pack hits on the player 39.0 a run, body lost 3.9% of max (2.5 to 5.4)
+   runs: 10:53 11:00 8:58 9:54 | waves (s): 33 45 50 54 73 81 100 106
+
+== a1: 524 bodies
+a1_L1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad X only; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 8.0 s mean, 7.0 to 10.1; wave 1 35.0 s, wave 2 39.6 s; run 7.92 min mean (7:51 to 8:02), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.42 (a fodder 2.00); falls 3144: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 161.0 a run, body lost 34.9% of max (31.2 to 37.8)
+   runs: 7:53 7:52 7:51 7:59 7:55 8:02 | waves (s): 35 40 44 49 51 57 61 68
+a1_M1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad mixed 60/20/20; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 7.4 s mean, 6.1 to 9.7; wave 1 32.6 s, wave 2 37.5 s; run 7.68 min mean (7:23 to 8:00), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 1.84 (a fodder 1.61); falls 3144: by a light 40%, a medium 32%, a heavy 28% (889 heavy launches, 148.2 a run); of the heavy launches the planner sent 50% into the ground (crater) and 8% into a prop, cliff or building; building hits 0
+   pack hits on the player 89.5 a run, body lost 19.4% of max (17.4 to 21.5)
+   runs: 7:52 7:23 7:37 7:24 8:00 7:49 | waves (s): 33 38 41 48 50 54 62 66
+a1_L2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad X only; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 5.4 s mean, 5.1 to 6.1; wave 1 30.0 s, wave 2 35.4 s; run 7.14 min mean (7:07 to 7:09), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 3.62 (a fodder 2.99); falls 2508: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 151.8 a run, body lost 15.7% of max (14.2 to 16.7)
+   runs: 7:07 7:08 7:09 7:09 | waves (s): 30 35 39 43 46 51 53 61
+a1_M2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 5.5 s mean, 5.0 to 6.0; wave 1 31.6 s, wave 2 38.4 s; run 8.00 min mean (7:18 to 9:08), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 2.48 (a fodder 2.18); falls 2508: by a light 27%, a medium 35%, a heavy 38% (941 heavy launches, 235.2 a run); of the heavy launches the planner sent 50% into the ground (crater) and 14% into a prop, cliff or building; building hits 1
+   pack hits on the player 29.5 a run, body lost 3.2% of max (2.7 to 3.7)
+   runs: 7:18 7:43 7:51 9:08 | waves (s): 32 38 44 52 53 56 64 71
+a1_M2b: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 6.0 s mean, 5.0 to 7.7; wave 1 31.5 s, wave 2 40.1 s; run 7.90 min mean (7:14 to 8:37), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 2.49 (a fodder 2.18); falls 2508: by a light 28%, a medium 34%, a heavy 38% (954 heavy launches, 238.5 a run); of the heavy launches the planner sent 46% into the ground (crater) and 14% into a prop, cliff or building; building hits 0
+   pack hits on the player 36.0 a run, body lost 3.5% of max (2.9 to 4.4)
+   runs: 7:32 8:37 8:12 7:14 | waves (s): 31 40 43 48 54 60 64 63
+
+== a2: a1 with x1.1 bodies for two
+a2_L2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.1, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad X only; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 5.4 s mean, 5.1 to 6.1; wave 1 27.3 s, wave 2 34.2 s; run 6.75 min mean (6:44 to 6:46), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 3.64 (a fodder 3.00); falls 2308: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 137.0 a run, body lost 14.3% of max (13.0 to 15.0)
+   runs: 6:46 6:44 6:44 6:46 | waves (s): 27 34 36 40 44 45 52 57
+a2_M2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.1, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [52, 9, 3], [50, 11, 5], [50, 13, 6], [50, 15, 7], [54, 17, 9]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 8 runs
+   twelve fodder (wave 1): 5.8 s mean, 5.0 to 7.7; wave 1 28.2 s, wave 2 38.4 s; run 7.66 min mean (6:44 to 9:27), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.50 (a fodder 2.20); falls 4616: by a light 27%, a medium 35%, a heavy 38% (1743 heavy launches, 217.9 a run); of the heavy launches the planner sent 49% into the ground (crater) and 13% into a prop, cliff or building; building hits 0
+   pack hits on the player 32.1 a run, body lost 3.4% of max (2.3 to 4.7)
+   runs: 7:08 7:43 7:45 9:27 7:09 8:28 6:44 6:55 | waves (s): 28 38 42 47 48 58 59 69
+
+== a3: 505 bodies, this park
+a3_L1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [50, 9, 3], [48, 10, 5], [48, 12, 6], [48, 13, 7], [50, 15, 8]]; pad X only; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 8.0 s mean, 7.0 to 10.1; wave 1 35.0 s, wave 2 39.6 s; run 7.67 min mean (7:35 to 7:45), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.41 (a fodder 2.00); falls 3030: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 153.5 a run, body lost 33.1% of max (31.1 to 34.1)
+   runs: 7:41 7:37 7:45 7:35 7:38 7:44 | waves (s): 35 40 44 47 50 55 58 62
+a3_M1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [50, 9, 3], [48, 10, 5], [48, 12, 6], [48, 13, 7], [50, 15, 8]]; pad mixed 60/20/20; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 7.4 s mean, 6.1 to 9.7; wave 1 32.6 s, wave 2 37.5 s; run 7.37 min mean (7:07 to 7:44), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 1.85 (a fodder 1.61); falls 3030: by a light 40%, a medium 31%, a heavy 28% (863 heavy launches, 143.8 a run); of the heavy launches the planner sent 50% into the ground (crater) and 11% into a prop, cliff or building; building hits 0
+   pack hits on the player 85.0 a run, body lost 18.8% of max (15.2 to 22.1)
+   runs: 7:18 7:07 7:10 7:17 7:36 7:44 | waves (s): 33 38 41 45 48 54 55 58
+a3_L2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [50, 9, 3], [48, 10, 5], [48, 12, 6], [48, 13, 7], [50, 15, 8]]; pad X only; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 5.4 s mean, 5.1 to 6.1; wave 1 30.0 s, wave 2 35.4 s; run 6.94 min mean (6:54 to 7:00), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 3.60 (a fodder 2.99); falls 2424: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 141.2 a run, body lost 14.9% of max (13.9 to 16.0)
+   runs: 7:00 6:54 6:56 6:55 | waves (s): 30 35 39 42 46 48 50 56
+a3_M2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [50, 9, 3], [48, 10, 5], [48, 12, 6], [48, 13, 7], [50, 15, 8]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 8 runs
+   twelve fodder (wave 1): 5.8 s mean, 5.0 to 7.7; wave 1 31.5 s, wave 2 39.2 s; run 7.79 min mean (6:57 to 8:16), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.46 (a fodder 2.17); falls 4848: by a light 27%, a medium 36%, a heavy 37% (1807 heavy launches, 225.9 a run); of the heavy launches the planner sent 50% into the ground (crater) and 12% into a prop, cliff or building; building hits 1
+   pack hits on the player 31.1 a run, body lost 3.3% of max (2.3 to 4.5)
+   runs: 8:06 8:03 7:31 8:16 7:46 8:14 6:57 7:25 | waves (s): 32 39 44 48 52 58 63 63
+
+== after, from the data file
+f_L1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [50, 9, 3], [48, 10, 5], [48, 12, 6], [48, 13, 7], [50, 15, 8]]; pad X only; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 8.0 s mean, 7.0 to 10.1; wave 1 35.0 s, wave 2 39.6 s; run 7.67 min mean (7:35 to 7:45), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.41 (a fodder 2.00); falls 3030: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 153.5 a run, body lost 33.1% of max (31.1 to 34.1)
+   runs: 7:41 7:37 7:45 7:35 7:38 7:44 | waves (s): 35 40 44 47 50 55 58 62
+f_M2: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[54, 0, 0], [52, 6, 0], [52, 7, 2], [50, 9, 3], [48, 10, 5], [48, 12, 6], [48, 13, 7], [50, 15, 8]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 8 runs
+   twelve fodder (wave 1): 5.8 s mean, 5.0 to 7.7; wave 1 31.5 s, wave 2 39.2 s; run 7.79 min mean (6:57 to 8:16), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.46 (a fodder 2.17); falls 4848: by a light 27%, a medium 36%, a heavy 37% (1807 heavy launches, 225.9 a run); of the heavy launches the planner sent 50% into the ground (crater) and 12% into a prop, cliff or building; building hits 1
+   pack hits on the player 31.1 a run, body lost 3.3% of max (2.3 to 4.5)
+   runs: 8:06 8:03 7:31 8:16 7:46 8:14 6:57 7:25 | waves (s): 32 39 44 48 52 58 63 63
+
+== Game Design's 3/8 with 298 bodies
+g38_L1: fodder worth 3.0, grunts 8.0/8.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[37, 0, 0], [33, 3, 0], [31, 4, 1], [29, 5, 2], [27, 6, 3], [26, 8, 3], [25, 9, 4], [27, 10, 5]]; pad X only; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 11.6 s mean, 10.4 to 13.1; wave 1 34.6 s, wave 2 38.5 s; run 7.54 min mean (7:23 to 7:38), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 4.04 (a fodder 2.98); falls 1788: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 164.0 a run, body lost 35.7% of max (33.0 to 39.1)
+   runs: 7:31 7:23 7:33 7:37 7:38 7:32 | waves (s): 35 39 42 44 49 53 57 64
+g38_M1: fodder worth 3.0, grunts 8.0/8.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[37, 0, 0], [33, 3, 0], [31, 4, 1], [29, 5, 2], [27, 6, 3], [26, 8, 3], [25, 9, 4], [27, 10, 5]]; pad mixed 60/20/20; two players false; touch 2; host setup true; 6 runs
+   twelve fodder (wave 1): 9.9 s mean, 8.9 to 11.5; wave 1 31.6 s, wave 2 32.3 s; run 6.45 min mean (6:01 to 6:52), ends ['cleared', 'cleared', 'cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8, 8, 8]
+   landed blows a felled body 2.74 (a fodder 2.26); falls 1788: by a light 39%, a medium 26%, a heavy 35% (626 heavy launches, 104.3 a run); of the heavy launches the planner sent 50% into the ground (crater) and 15% into a prop, cliff or building; building hits 0
+   pack hits on the player 97.5 a run, body lost 20.9% of max (18.5 to 23.0)
+   runs: 6:38 6:18 6:52 6:10 6:01 6:44 | waves (s): 32 32 33 37 40 42 49 53
+g38_L2: fodder worth 3.0, grunts 8.0/8.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[37, 0, 0], [33, 3, 0], [31, 4, 1], [29, 5, 2], [27, 6, 3], [26, 8, 3], [25, 9, 4], [27, 10, 5]]; pad X only; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 9.3 s mean, 9.1 to 9.5; wave 1 34.3 s, wave 2 38.3 s; run 7.24 min mean (7:10 to 7:18), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 6.48 (a fodder 4.97); falls 1432: by a light 100%, a medium 0%, a heavy 0% (0 heavy launches, 0.0 a run); of the heavy launches the planner sent 0% into the ground (crater) and 0% into a prop, cliff or building; building hits 0
+   pack hits on the player 206.8 a run, body lost 21.6% of max (19.5 to 23.4)
+   runs: 7:16 7:14 7:10 7:18 | waves (s): 34 38 40 43 46 51 54 59
+g38_M2: fodder worth 3.0, grunts 8.0/8.0, blow damage 2.0, windup 14.0; toughMul 1.5, countMul 1.2, gap 113.0, waves [[37, 0, 0], [33, 3, 0], [31, 4, 1], [29, 5, 2], [27, 6, 3], [26, 8, 3], [25, 9, 4], [27, 10, 5]]; pad mixed 60/20/20; two players true; touch 2; host setup true; 4 runs
+   twelve fodder (wave 1): 7.4 s mean, 6.7 to 8.0; wave 1 29.9 s, wave 2 33.6 s; run 6.29 min mean (5:53 to 6:41), ends ['cleared', 'cleared', 'cleared', 'cleared'], waves reached [8, 8, 8, 8]
+   landed blows a felled body 3.81 (a fodder 3.03); falls 1432: by a light 26%, a medium 27%, a heavy 47% (670 heavy launches, 167.5 a run); of the heavy launches the planner sent 51% into the ground (crater) and 14% into a prop, cliff or building; building hits 0
+   pack hits on the player 53.5 a run, body lost 5.7% of max (3.6 to 8.2)
+   runs: 6:35 6:01 5:53 6:41 | waves (s): 30 34 33 34 38 43 44 53
+
+== the fit at 1.5 (main's waves, X only), used to shape
+fit: 13.8 s + 0.400 s a fodder + 1.036 s a bruiser + 1.674 s a speedster; residual sd 1.7 s over 48 waves
+(a weak fit: the fodder counts barely vary; the shape was read off the per-wave seconds: about 0.64 s a fodder, 1.0 s a bruiser, 1.7 s a speedster)
+
+== per seed, two players, mixed pad (the arm that varies)
+a1_M2 1001 31 34 33 44 52 48 61 66 over 1 at 7:18
+a1_M2 1002 31 46 49 58 43 51 51 63 over 1 at 7:43
+a1_M2 1003 30 33 38 45 51 63 72 69 over 1 at 7:51
+a1_M2 1004 35 40 55 63 66 62 73 85 over 1 at 9:08
+a2_M2 1001 27 41 47 48 41 52 48 54 over 1 at 7:08
+a2_M2 1002 27 38 48 46 56 54 57 66 over 1 at 7:43
+a2_M2 1003 26 30 38 46 50 64 66 75 over 1 at 7:45
+a2_M2 1004 31 46 42 56 58 79 84 100 over 1 at 9:27
+a2_M2 1005 28 36 40 53 50 58 45 49 over 1 at 7:09
+a2_M2 1006 27 44 42 47 49 62 75 93 over 1 at 8:28
+a2_M2 1007 32 40 37 36 39 48 48 55 over 1 at 6:44
+a2_M2 1008 28 33 41 45 43 48 50 58 over 1 at 6:55
+a3_M2 1001 31 34 33 41 56 70 71 79 over 1 at 8:06
+a3_M2 1002 31 46 49 57 49 60 69 51 over 1 at 8:03
+a3_M2 1003 30 33 38 42 49 59 69 61 over 1 at 7:31
+a3_M2 1004 35 40 55 57 49 62 59 71 over 1 at 8:16
+a3_M2 1005 31 35 48 54 53 57 56 61 over 1 at 7:46
+a3_M2 1006 31 50 53 52 55 61 67 55 over 1 at 8:14
+a3_M2 1007 35 38 39 41 46 42 47 60 over 1 at 6:57
+a3_M2 1008 30 37 34 40 55 50 65 65 over 1 at 7:25
+
+f_L1 and f_M2 (the data file) equal a3_L1 and a3_M2 (in memory), every run line

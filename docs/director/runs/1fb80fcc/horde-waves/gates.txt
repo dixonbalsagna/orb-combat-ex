@@ -1,0 +1,32 @@
+horde-waves: the gates. Trees (scratch): ht6 = main fdbc83d90 (the same horde files as 1fb80fcc7 and 3477d8748) with horde_check's two fixes; ht8 = main + both patches. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== ht8: validate, lint, ratchet, parity, the golden regenerated against main's (1fb80fcc7)
+01:08:53 validate: 352 files checked, 0 errors, 2 warnings exit 0 
+01:08:53 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+01:08:53 ratchet exit 0: two-fighter ratchet ok: 331 against a baseline of 365 (34 below it: run --write to take it back)
+01:25:20 parity exit 0: golden check passed
+01:29:47 golden exit 0: regenerated against main's: BYTE-EQUAL
+01:29:47 lane done
+
+== ht8 with the T2 fix only (the first run): the Pile-On checks
+01:22:40 horde_check exit 1 in 828 s: FAIL  T16 runs: 0 chase ticks without the attack held, over 76 chase ticks in 19 flights (the control, the release blind: 0)
+01:25:27 horde_lone_check exit 0 in 167 s: HORDE LONE: 0 check(s) failed
+01:25:46 wave1_levers_check exit 0 in 19 s: WAVE1 LEVERS: 0 check(s) failed
+01:25:46 lane done
+01:15:40 horde_gates exit 0 in 408 s: HORDE GATES: 0 check(s) failed
+01:16:22 horde_build_check exit 0 in 42 s: HORDE BUILD: 0 check(s) failed
+01:16:38 horde_build_neg exit 0 in 15 s: HORDE BUILD: 0 check(s) failed
+01:16:55 horde_refusals_test exit 0 in 17 s: 
+01:18:39 target_tap_test exit 0 in 104 s: 
+01:21:22 target_frame_check exit 0 in 163 s: 
+01:21:22 lane done
+FAIL  T16 runs: 0 chase ticks without the attack held, over 76 chase ticks in 19 flights (the control, the release blind: 0)
+
+== T16 runs alone with the two-seating control, on ht8 (new waves) and ht6 (main's)
+t16a: HORDE: 7 check(s), 0 failed | ok    T16 runs: 0 chase ticks without the attack held, over 76 chase ticks in 19 flights (the control, the release blind: 123)
+t16m: HORDE: 7 check(s), 0 failed | ok    T16 runs: 0 chase ticks without the attack held, over 91 chase ticks in 20 flights (the control, the release blind: 179)
+
+== horde_check with both fixes (this park), whole
+b8c: HORDE: 224 check(s), 0 failed | ok    every body of the waves sent and felled alone (505, 505 of the data's 505)
+b6c: HORDE: 224 check(s), 0 failed | ok    every body of the waves sent and felled alone (621, 621 of the data's 621)
+(b8c = the new waves; b6c = main's)
