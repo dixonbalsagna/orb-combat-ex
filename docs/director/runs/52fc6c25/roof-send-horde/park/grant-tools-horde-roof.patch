@@ -1,0 +1,116 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 48f0c1f..f0cf96a 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -3505,6 +3505,54 @@
+       ],
+       "expect": null
+     },
++    {
++      "id": "fight-horde-roof-bonus-not-number",
++      "schema": "fight-horde.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/horde.json",
++          "set": {
++            "/roof/bonus": "high"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/roof/bonus"
++      }
++    },
++    {
++      "id": "fight-horde-roof-fold-unknown-key",
++      "schema": "fight-horde.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/horde.json",
++          "set": {
++            "/roof/fold/pull": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/roof/fold/pull"
++      }
++    },
++    {
++      "id": "fight-horde-roof-fold-places-above-three",
++      "schema": "fight-horde.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/horde.json",
++          "set": {
++            "/roof/fold/places": 4
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/roof/fold/places"
++      }
++    },
+     {
+       "id": "anim-poses-family",
+       "schema": "anim-poses.schema.json",
+diff --git a/tools/fixtures/virtual/data/fight/horde.json b/tools/fixtures/virtual/data/fight/horde.json
+index 169e774..5c343ce 100644
+--- a/tools/fixtures/virtual/data/fight/horde.json
++++ b/tools/fixtures/virtual/data/fight/horde.json
+@@ -40,6 +40,8 @@
+   },
+   "hold": {"light": 3, "medium": 5, "heavy": 7, "wholeFight": false},
+   "_hold": "the struck pack body alone holds this many ticks, then reels. wholeFight (Orb's question 3): true holds every body on every hit, as one-on-one; false, nothing pauses the whole fight",
++  "roof": {"bonus": 20, "rationTicks": 120, "forceMul": 1.0, "town": {"minHouses": 3, "beforeWave": 6, "rationTicks": 180}, "fold": {"places": 2, "everyTicks": 10}},
++  "_roof": "the roof send's horde side (Game Design's rulings 2026-12-11 sections 1, 1b, 4 and 5; one switch, World's data/biomes/roof.json enabled). bonus: added to a ROOF SMASH's score beside the fall's other sends (the lever for a third of heavy falls into a roof in town). rationTicks: one roof send a seat in this many ticks. forceMul: a roof send is aimed and flown at this much of the fall's force (section 5's third lever, 1.25 only if the band is still short; every other fall keeps the knock-out force). town: the town comes first: while the start town has fewer than minHouses standing (houses within roof reach of World's start spot) before wave beforeWave, the ration is rationTicks instead. fold: while a seat has a house in roof reach, places of every three pack places sit on the side of it facing the nearest house (arriving from there, circling there); read every everyTicks. The player is never moved",
+   "respawn": {"ticks": 2, "spawnBh": 40, "speedMul": 3.2, "staggerTicks": 20, "parkBh": 400},
+   "_respawn": "ticks: from a fall to its place refilling. spawnBh and speedMul: the entrance streaks in from this far at this much of flat-out flight (16 ticks). staggerTicks: between the three places at a wave's start. parkBh: an away body is kept this far straight up, clear of beams and thrown bodies",
+   "waves": [
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 8e6c1aa..667b145 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -102,6 +102,39 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "roof": {
++      "type": "object",
++      "description": "the roof send's horde side (Game Design's rulings 2026-12-11 sections 1, 1b, 4 and 5; one switch, World's data/biomes/roof.json enabled): the score bonus, the ration a seat, the roof send's force, the town's longer ration, and the fold toward the nearest houses",
++      "required": ["bonus", "rationTicks", "forceMul", "town", "fold"],
++      "properties": {
++        "bonus": { "type": "number", "minimum": -1000, "maximum": 1000 },
++        "rationTicks": { "type": "integer", "minimum": 0, "maximum": 3600 },
++        "forceMul": { "type": "number", "minimum": 0.5, "maximum": 2 },
++        "town": {
++          "type": "object",
++          "required": ["minHouses", "beforeWave", "rationTicks"],
++          "properties": {
++            "minHouses": { "type": "integer", "minimum": 0, "maximum": 1000 },
++            "beforeWave": { "type": "integer", "minimum": 0, "maximum": 100 },
++            "rationTicks": { "type": "integer", "minimum": 0, "maximum": 3600 }
++          },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        },
++        "fold": {
++          "type": "object",
++          "required": ["places", "everyTicks"],
++          "properties": {
++            "places": { "type": "integer", "minimum": 0, "maximum": 3 },
++            "everyTicks": { "type": "integer", "minimum": 1, "maximum": 600 }
++          },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "respawn": {
+       "type": "object",
+       "required": ["ticks", "spawnBh", "speedMul", "staggerTicks", "parkBh"],

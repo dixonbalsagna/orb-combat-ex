@@ -1,0 +1,13 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 98d0f3389..b1941c64d 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -4,7 +4,7 @@
+   "title": "fight-horde (schema \"fight.horde/1\")",
+   "description": "data/fight/horde.json: the switch and numbers of Horde's first size (docs/design/horde-first-size.md; sim/core/horde.gd, sim/director/horde.gd). Policy: closed; a key starting with _ is a comment.",
+   "type": "object",
+-  "required": ["schema", "enabled", "seats", "places", "pack", "play", "blow", "hold", "respawn", "waves", "rest", "down", "two", "energyOnFall", "result", "cap"],
++  "required": ["schema", "enabled", "seats", "places", "pack", "play", "blow", "hold", "respawn", "waves", "rest", "down", "two", "energyOnFall", "result", "cap", "roof"],
+   "properties": {
+     "schema": { "const": "fight.horde/1" },
+     "enabled": { "type": "boolean" },

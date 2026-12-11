@@ -182,7 +182,8 @@ static func craterOffered(S: SimState, A, D) -> bool:
 ## candidate: the slam digs a crater at every tier.
 ## drawKey (the horde's, docs/design/horde-first-size.md G5): 0 or more, each candidate's noise is a keyed draw on it, never the match's
 ## stream; -1, the stream, as ever.
-static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1) -> Dictionary:
+## roof, roofBonus, roofMul (DirHorde._send only): ROOF SMASH is offered, scored with the bonus, aimed at roofMul of the force (the horde flies it so).
+static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0) -> Dictionary:
 	_gBegin()
 	chooseN += 1
 	var g: float = WorldTerrain.groundY(S, D.x)
@@ -248,6 +249,8 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 			if tilt == 0 and not town.is_empty() and A.tier >= float(town.get("bruntFromTier", 99.0)):
 				ip.s += float(town.get("bruntPrefer", 0.0))
 			c.append(ip)
+	if roof and not longOnly and WorldBrunt.roofOn():
+		_roofOffer(S, A, D, c, force * roofMul * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, f, fwdOnly, aimCone, coneSlope, coneFr, roofBonus)   # a felled pack body only (DirHorde._send)
 	for sign in [-1.0, 1.0]:
 		if fwdOnly and sign * f < 0.0:
 			continue
@@ -897,6 +900,44 @@ static func _persOf(A) -> String:
 	return pers
 
 
+## ROOF SMASH (Game Design's rulings 2026-12-11 section 1; World's WorldBrunt.roofCandidates and aimDown): a felled pack body sent down into a house
+## roof below him. World's houses, each inside the blow's cone and never back through the launcher (as BUILDING SMASH), in care's order: a fighter
+## who cares takes the least lived-in first, one who doesn't the most, else the nearest; the first with a plan is the one candidate, scored as a
+## brunt plus the horde's roof bonus. Only DirHorde._send asks (roof true): a fight's launch never sees it.
+## roofWhy says how far the best house got (Game Design's rulings 2026-12-11 section 4's breakdown, in the order a house is tried): "no house in reach",
+## "no house ahead" (each behind the launcher), "outside the cone", "no arc plan" (World's aimDown found none), or "offered". With roofDry (the horde's
+## read of a closed ration, tests and reads only) it reads the same and offers nothing.
+static var roofWhy: String = ""
+static var roofDry: bool = false
+static func _roofOffer(S: SimState, A, D, c: Array, force: float, tierF: float, f: float, fwdOnly: bool, aimCone: float, coneSlope: float, coneFr, bonus: float) -> void:
+	var keep: Array = []
+	var i: int = 0
+	var cands: Array = WorldBrunt.roofCandidates(S, D)
+	var stage: int = 0 if cands.is_empty() else 1   # 1 no house ahead, 2 outside the cone, 3 no arc plan, 4 offered
+	for bi in cands:
+		var b = S.buildings[bi]
+		if fwdOnly and SimWrap.sdx(D.x, b.x) * f < 0.0:
+			continue
+		stage = maxi(stage, 2)
+		if aimCone > 0.0 and not _inConeDeg(aimCone, _coneAt(S, D, bi, f, coneSlope, coneFr)):
+			continue
+		stage = 3
+		var lived: float = WorldCollateral.livedMass(S, b)
+		keep.append([lived if A.care > 0.0 else (-lived if A.care < 0.0 else 0.0), i, bi])
+		i += 1
+	keep.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+	for e in keep:
+		var plan = WorldBrunt.aimDown(S, A, D, S.buildings[int(e[2])], force, tierF)
+		if plan != null:
+			roofWhy = "offered"
+			if roofDry:
+				return
+			plan.s = bruntScore(S, A, plan) + bonus
+			c.append(plan)
+			return
+	roofWhy = ["no house in reach", "no house ahead", "outside the cone", "no arc plan"][stage]
+
+
 static func bruntScore(S: SimState, A, plan: Dictionary) -> float:
 	var chain: Array = plan.brunt.chain
 	var pers: float = 0.0
@@ -1148,7 +1189,7 @@ const TILT_CONE: float = 0.7071     # the cosine of 45 degrees: how near the sti
 const SENDS: Dictionary = {
 	"across": ["SMASH ACROSS", "MOUNTAINSIDE", "BUILDING SMASH"],
 	"up": ["UPPERCUT"],
-	"down": ["DRIVE DOWN", "CRATER SLAM"],
+	"down": ["DRIVE DOWN", "CRATER SLAM", "ROOF SMASH"],
 }   # with the biome block on, its sends lists join these (launch_biome.json biome.sends)
 
 

@@ -1,0 +1,49 @@
+roof-send-horde re-cut: the gates. Tree (scratch) rc1 = main 52fc6c252 + gb020-shrug (both patches) + Tools' horde-roof-required + this park's three patches. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== validate, lint, ratchet, parity, the golden regenerated against main's
+08:25:32 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+08:25:32 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+08:25:34 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+08:40:23 parity exit 0: golden check passed
+08:45:19 golden exit 0: regenerated against main's: BYTE-EQUAL
+08:45:19 lane done
+validate --self-test: self-test: 10550 of 10550 checks passed
+
+== horde
+08:32:57 horde_check exit 0 in 449 s: 
+08:38:37 horde_gates exit 0 in 340 s: HORDE GATES: 0 check(s) failed
+08:39:18 horde_jump exit 0 in 41 s: HORDE JUMP: 0 check(s) failed
+08:39:47 horde_jump_neg exit 0 in 29 s: HORDE JUMP: 0 check(s) failed
+08:39:47 lane done
+
+== World, launch, Simulation, Audio, Controls
+08:28:44 roof_send_check exit 0 in 196 s: ROOFSEND: 0 check(s) failed
+08:29:15 brunt_check exit 0 in 31 s: BRUNT: 0 check(s) failed
+08:30:03 pack_land_check exit 0 in 48 s: PACKLAND: 0 check(s) failed
+08:31:50 launch_cone_check exit 0 in 107 s: LAUNCH CONE: 0 check(s) failed
+08:32:19 launch_cuts_check exit 0 in 29 s: LAUNCH CUTS: 0 check(s) failed
+08:32:51 horde_build_check exit 0 in 31 s: HORDE BUILD: 0 check(s) failed
+08:33:26 horde_body_check exit 0 in 35 s: HORDE BODY: 0 check(s) failed
+08:35:26 horde_lone_check exit 0 in 121 s: HORDE LONE: 0 check(s) failed
+08:44:10 fall_flight_check exit 0 in 523 s: FALL FLIGHT: 0 check(s) failed
+08:46:30 fall_flight_neg exit 0 in 140 s: FALL FLIGHT: 0 check(s) failed
+08:49:16 horde_sound_check exit 0 in 166 s: HORDE SOUND: 0 check(s) failed
+08:49:34 horde_refusals_test exit 0 in 18 s: 
+08:50:52 target_tap_test exit 0 in 78 s: 
+08:50:52 lane done
+
+== horde_check: T18 and the total
+-- T18: the roof send, the horde's side
+ok    T18 start: on, the first seat starts on World's spot (0 units off it, by Simulation's setup); the first tick moves it 0; the town kept (13 houses standing near the spot), said in the feed (true)
+ok    T18 start, off: no town kept
+ok    T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house 829 units off (reach 2250), ahead, its roof below; the seat's ration mark set; roofWhy offered (ROOF SMASH)
+ok    T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does (DRIVE DOWN 50|UPPERCUT 25|SMASH ACROSS -61 | ROOF SMASH#481 1018|DRIVE DOWN 20|UPPERCUT 15|SMASH ACROSS -)
+ok    T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is (["DRIVE DOWN", "KNOCK BACK", "UPPERCUT", "SMASH ACROSS"] | ["ROOF SMASH", "DRIVE DOWN", "UPPERCUT", "SMASH ACROSS"])
+ok    T18 force: at roof.forceMul 1.25 the same roof send leaves at 2059 against 1695 at 1 (x1.22), still ROOF SMASH (ROOF SMASH)
+ok    T18 town: 120 ticks after a roof send, with 2 houses standing in wave 1 the ration is still closed; with 3 open; in wave 6 open; 180 ticks after, open ([false, true, true, true])
+ok    T18 fold: by the start town (10 houses in roof reach) the seat's fold side faces the nearest (-1, want -1); places 1 and 2 fold to it, the third keeps its own circle ([-1.0, -1.0, 0.0])
+ok    T18 fold: where no house is in roof reach, no fold (side 0, places [0.0, 0.0, 0.0])
+ok    T18 fold: it never moves the player (the player's 250 ticks equal folded and not: true); it moves the pack (differs: true)
+ok    T18 no-offer read: on, the run's hash is the one it has off (a77fa1fd2a50ae82, a77fa1fd2a50ae82); 28 felling sends read: { "offered": 3, "no house ahead": 2, "ration closed": 1, "no arc plan": 2, "no house in reach": 20 }
+ok    T18 off: with World's switch off, even a pack fall's ask offers no roof (["PROP SMASH", "DRIVE DOWN", "UPPERCUT", "SMASH ACROSS"])
+HORDE: 250 check(s), 0 failed

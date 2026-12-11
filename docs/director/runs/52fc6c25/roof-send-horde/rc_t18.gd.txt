@@ -1,0 +1,222 @@
+
+## T18: the roof send's horde side (Game Design's rulings 2026-12-11 sections 1, 1b, 4 and 5; World's WorldBrunt roof calls; one switch, World's
+## data/biomes/roof.json, off on main). The start town read after Simulation's setup move; a felled pack body offered ROOF SMASH, inside reach and the
+## cone; the ration and the town's longer one; a fight's launch never offered one; the fold (its side, its places, never the player moved); the force
+## lever; the no-offer read (its reasons, and that reading them changes nothing); off, nothing of it.
+func _t18() -> void:
+	print("-- T18: the roof send, the horde's side")
+	var d: Dictionary = SimHorde.data()
+	var keepBonus: float = float(d.roof.bonus)
+	var keepMul: float = float(d.roof.forceMul)
+	var keepPlaces: int = int(d.roof.fold.places)
+	# the start: on, Simulation's setup has the first seat on World's spot; the director's read finds that spot (moving nothing), keeps the town, says it
+	var st: Array = []
+	for on in [true, false]:
+		WorldBrunt.setRoof(on)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 21, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true]})
+		var A = S.fighters[0]
+		var x0: float = A.x
+		var p: Dictionary = WorldBrunt.roofStart(S, A.x)
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var said: bool = false
+		for l in S.out.feed:
+			if String(l.tag) == "PILE-ON START" and String(l.sub).begins_with("by a town"):
+				said = true
+		st.append([x0, A.x, float(p.x), bool(p.ok), DirHorde._tg(A, DirHorde.T_RPLACE), DirHorde._tg(A, DirHorde.T_RHOUSE), said])
+		SimCore.dispose(S)
+	ok(st[0][3] and absf(SimWrap.sdx(st[0][0], st[0][2])) < 1.0 and absf(SimWrap.sdx(st[0][0], st[0][1])) < 200.0 and st[0][4] > 0 and st[0][5] > 0 and st[0][6],
+			"T18 start: on, the first seat starts on World's spot (%.0f units off it, by Simulation's setup); the first tick moves it %.0f; the town kept (%d houses standing near the spot), said in the feed (%s)" % [absf(SimWrap.sdx(st[0][0], st[0][2])), absf(SimWrap.sdx(st[0][0], st[0][1])), st[0][5], str(st[0][6])])
+	ok(st[1][4] == 0, "T18 start, off: no town kept")
+	# a staged fall over the start town's houses, the roof bonus forced up so an offer is taken: offered, taken, inside reach and the cone
+	WorldBrunt.setRoof(true)
+	d.roof.bonus = 1000.0
+	var got: Dictionary = {}
+	for face in [1.0, -1.0]:
+		for up in [8.0, 12.0, 5.0, 16.0]:
+			if not got.is_empty():
+				break
+			var S := _stage([[1.5, 0.0, 1]], face)
+			var A = S.fighters[0]
+			var M = S.fighters[SimHorde.seats]
+			var p: Dictionary = WorldBrunt.roofStart(S, A.x)
+			A.x = float(p.x)
+			A.y = WorldTerrain.groundY(S, A.x) + up * BHU
+			A.face = face
+			M.x = SimWrap.wrap(A.x + face * 1.5 * BHU)
+			M.y = A.y
+			S.out.fx.clear()
+			DirHorde._fell(S, A, M, 3)
+			var why: String = DirLaunch.roofWhy
+			for e in S.out.fx:
+				if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+					var t: String = String(e.text)
+					if t.contains("ROOF SMASH"):
+						var bi: int = int(t.split("ROOF SMASH#")[1].split(" ")[0])
+						var b = S.buildings[bi]
+						var along: float = absf(SimWrap.sdx(M.x, b.x)) - WorldBrunt.widthX(b) * 0.5
+						got = {"chosen": String(e.chosen), "along": along, "fwd": SimWrap.sdx(M.x, b.x) * face > 0.0, "roof": WorldStructures.baseY(S, b) + WorldStructures.curH(b) < M.y, "tick": S.tick, "up": up, "face": face, "T": DirHorde._tg(A, DirHorde.T_ROOF), "why": why, "v1": SimDetMath.hypot(M.vx, M.vy)}
+						# the ration: a second fall from the same seat now offers no roof; one after roof.rationTicks does
+						var M2 = S.fighters[SimHorde.seats + 1]
+						SimHorde.fresh(S, SimHorde.seats + 1, "REFERENCE", SimWrap.wrap(A.x + face * 1.5 * BHU), A.y)
+						M2.out = false
+						SimHorde.clearBody(M2.hd)
+						M2.hd.kind = 1
+						M2.hd.worth = 1.0
+						S.out.fx.clear()
+						DirHorde._fell(S, A, M2, 3)
+						got.second = _planText(S, SimHorde.seats + 1)
+						A.act.dirI[DirHorde._tb() + DirHorde.T_ROOF] = S.tick + 1 - int(d.roof.rationTicks)   # as if the last roof send was rationTicks ago
+						var M3 = S.fighters[SimHorde.seats + 2]
+						SimHorde.fresh(S, SimHorde.seats + 2, "REFERENCE", SimWrap.wrap(A.x + face * 1.5 * BHU), A.y)
+						M3.out = false
+						SimHorde.clearBody(M3.hd)
+						M3.hd.kind = 1
+						M3.hd.worth = 1.0
+						S.out.fx.clear()
+						DirHorde._fell(S, A, M3, 3)
+						got.third = _planText(S, SimHorde.seats + 2)
+						# a fight's launch (the default: roof false) on the same scene offers none; the control, roof true, does
+						var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+						var M4 = S.fighters[SimHorde.seats + 2]
+						M4.x = SimWrap.wrap(A.x + face * 1.5 * BHU)
+						M4.y = A.y
+						got.fight = DirLaunch.chooseLaunch(S, A, M4, force).all.map(func(k): return String(k.name))
+						got.fightCtl = DirLaunch.chooseLaunch(S, A, M4, force, false, "", 0, true, false, false, 7, true, 1000.0).all.map(func(k): return String(k.name))
+			SimCore.dispose(S)
+	var reach: float = float(WorldBrunt.roofCfg().reachBh) * BHU
+	ok(not got.is_empty() and String(got.chosen) == "ROOF SMASH" and float(got.along) <= reach and bool(got.fwd) and bool(got.roof) and int(got.T) == int(got.tick) + 1 and String(got.why) == "offered",
+			"T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house %.0f units off (reach %.0f), ahead, its roof below; the seat's ration mark set; roofWhy %s (%s)" % [float(got.get("along", -1.0)), reach, str(got.get("why", "")), str(got.get("chosen", "none"))])
+	ok(not got.is_empty() and not String(got.second).contains("ROOF SMASH") and String(got.third).contains("ROOF SMASH"),
+			"T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (%d) later does (%s | %s)" % [int(d.roof.rationTicks), String(got.get("second", "")).substr(0, 60), String(got.get("third", "")).substr(0, 60)])
+	ok(not got.is_empty() and not (got.fight as Array).has("ROOF SMASH") and (got.fightCtl as Array).has("ROOF SMASH"),
+			"T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is (%s | %s)" % [str(got.get("fight", [])), str(got.get("fightCtl", []))])
+	# the force lever: the same staged fall at roof.forceMul 1.25 leaves faster than at 1 (aimed and flown at the force it was aimed with)
+	if not got.is_empty():
+		d.roof.forceMul = 1.25
+		var S5 := _stage([[1.5, 0.0, 1]], float(got.face))
+		var A5 = S5.fighters[0]
+		var M6 = S5.fighters[SimHorde.seats]
+		var p5: Dictionary = WorldBrunt.roofStart(S5, A5.x)
+		A5.x = float(p5.x)
+		A5.y = WorldTerrain.groundY(S5, A5.x) + float(got.up) * BHU
+		A5.face = float(got.face)
+		M6.x = SimWrap.wrap(A5.x + float(got.face) * 1.5 * BHU)
+		M6.y = A5.y
+		S5.out.fx.clear()
+		DirHorde._fell(S5, A5, M6, 3)
+		var chosen5: String = ""
+		for e in S5.out.fx:
+			if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+				chosen5 = String(e.chosen)
+		var v2: float = SimDetMath.hypot(M6.vx, M6.vy)
+		SimCore.dispose(S5)
+		d.roof.forceMul = keepMul
+		ok(chosen5 == "ROOF SMASH" and v2 > float(got.v1) * 1.1, "T18 force: at roof.forceMul 1.25 the same roof send leaves at %.0f against %.0f at 1 (x%.2f), still ROOF SMASH (%s)" % [v2, float(got.v1), v2 / maxf(1.0, float(got.v1)), chosen5])
+	d.roof.bonus = keepBonus
+	# the town's longer ration: while the start town has fewer than roof.town.minHouses before wave roof.town.beforeWave, a roof send waits roof.town.rationTicks
+	var S6 := _stage([[30.0, 0.0, 1]], 1.0)
+	var A6 = S6.fighters[0]
+	var tc: Dictionary = d.roof.town
+	DirHorde._ts(A6, DirHorde.T_RPLACE, 1)
+	var rd: Array = []
+	for c in [[int(tc.minHouses) - 1, 1, int(d.roof.rationTicks)], [int(tc.minHouses), 1, int(d.roof.rationTicks)], [int(tc.minHouses) - 1, int(tc.beforeWave), int(d.roof.rationTicks)], [int(tc.minHouses) - 1, 1, int(tc.rationTicks)]]:
+		DirHorde._ts(A6, DirHorde.T_RHOUSE, int(c[0]))
+		S6.horde.wave = int(c[1])
+		DirHorde._ts(A6, DirHorde.T_ROOF, S6.tick + 1 - int(c[2]))
+		rd.append(DirHorde._roofReady(S6, A6))
+	SimCore.dispose(S6)
+	ok(rd == [false, true, true, true], "T18 town: %d ticks after a roof send, with %d houses standing in wave 1 the ration is still closed; with %d open; in wave %d open; %d ticks after, open (%s)" % [int(d.roof.rationTicks), int(tc.minHouses) - 1, int(tc.minHouses), int(tc.beforeWave), int(tc.rationTicks), str(rd)])
+	# the fold's read: the side of the seat facing its nearest house in roof reach; none where no house is in reach (an x found by stepping round the world)
+	var S7 := _stage([[30.0, 0.0, 1]], 1.0)
+	var A7 = S7.fighters[0]
+	var p7: Dictionary = WorldBrunt.roofStart(S7, A7.x)
+	var sides: Array = []
+	var foundNone: bool = false
+	for at in [float(p7.x), -1.0]:
+		var x: float = at
+		if at < 0.0:
+			for j in range(1, 200):
+				x = SimWrap.wrap(float(p7.x) + float(j) * 47.0 * BHU)
+				A7.x = x
+				A7.y = WorldTerrain.groundY(S7, x) + 10.0 * BHU
+				if WorldBrunt.roofCandidates(S7, A7).is_empty():
+					foundNone = true
+					break
+		A7.x = x
+		A7.y = WorldTerrain.groundY(S7, x) + 10.0 * BHU
+		var c7: Array = WorldBrunt.roofCandidates(S7, A7)
+		while S7.tick % int(d.roof.fold.everyTicks) != 0:
+			S7.tick += 1
+		DirHorde._roofRead(S7)
+		var want: int = 0 if c7.is_empty() else (1 if SimWrap.sdx(A7.x, S7.buildings[int(c7[0])].x) >= 0.0 else -1)
+		sides.append([DirHorde._tg(A7, DirHorde.T_RSIDE), want, c7.size(), [DirHorde._foldSide(S7, A7, SimHorde.seats), DirHorde._foldSide(S7, A7, SimHorde.seats + 1), DirHorde._foldSide(S7, A7, SimHorde.seats + 2)]])
+	SimCore.dispose(S7)
+	ok(sides[0][2] > 0 and sides[0][0] == sides[0][1] and sides[0][0] != 0 and sides[0][3] == [float(sides[0][0]), float(sides[0][0]), 0.0],
+			"T18 fold: by the start town (%d houses in roof reach) the seat's fold side faces the nearest (%d, want %d); places 1 and 2 fold to it, the third keeps its own circle (%s)" % [sides[0][2], sides[0][0], sides[0][1], str(sides[0][3])])
+	ok(foundNone and sides[1][0] == 0 and sides[1][3] == [0.0, 0.0, 0.0], "T18 fold: where no house is in roof reach, no fold (side %d, places %s)" % [sides[1][0], str(sides[1][3])])
+	# the fold never moves the player; it moves the pack (folded against roof.fold.places 0, the side held before each tick)
+	var tr: Array = []
+	for places in [keepPlaces, 0]:
+		d.roof.fold.places = places
+		var S3 := _stage([[6.0, 0.0, 1], [-6.0, 0.0, 1]], 1.0)
+		var A3 = S3.fighters[0]
+		for k in range(SimHorde.seats, SimHorde.seats + 2):
+			S3.fighters[k].hd.phase = 2
+			S3.fighters[k].hd.ready = S3.tick + 100000   # circling, never winding up: nothing touches the player
+		var px: Array = []
+		var mx: Array = []
+		for t in range(250):
+			DirHorde._ts(A3, DirHorde.T_RSIDE, -1)   # the houses held on the seat's back side (the read every everyTicks would put the real side)
+			SimCore.step(S3, [SimIntent.new(), null, null, null, null])
+			px.append(Vector2(A3.x, A3.y))
+			mx.append(S3.fighters[SimHorde.seats].x)
+		tr.append([px, mx])
+		SimCore.dispose(S3)
+	d.roof.fold.places = keepPlaces
+	var same: bool = tr[0][0] == tr[1][0]
+	var packMoved: bool = tr[0][1] != tr[1][1]
+	ok(same and packMoved, "T18 fold: it never moves the player (the player's 250 ticks equal folded and not: %s); it moves the pack (differs: %s)" % [str(same), str(packMoved)])
+	# the no-offer read: DirHorde.roofWhyForTests reads a closed ration's fall too, and changes nothing (the run's hash the same with it on and off)
+	var hs: Array = []
+	var log: Array = []
+	for on in [false, true]:
+		DirHorde.roofWhyForTests = on
+		DirHorde.roofWhyLog = []
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+		var S8 := SimCore.createSim()
+		SimCore.newMatch(S8, 33, {"p1": false, "p2": true}, su)
+		S8.horde.wave = 2
+		for t in range(2400):
+			S8.fighters[0].hp = S8.fighters[0].maxhp
+			SimCore.step(S8, [_qmasher(S8, 0, t, 12, 1, "XXB"), null, null, null, null])
+			S8.out.fx.clear()
+			S8.out.feed.clear()
+		hs.append(str(SimHash.stateHash(S8).gameplay))
+		if on:
+			log = DirHorde.roofWhyLog.duplicate()
+		SimCore.dispose(S8)
+	DirHorde.roofWhyForTests = false
+	DirHorde.roofWhyLog = []
+	var why: Dictionary = {}
+	for e in log:
+		why[String(e[3])] = int(why.get(String(e[3]), 0)) + 1
+	var known: bool = why.keys().all(func(k): return ["no house in reach", "no house ahead", "outside the cone", "no arc plan", "offered", "ration closed"].has(k))
+	ok(hs[0] == hs[1] and log.size() > 0 and known, "T18 no-offer read: on, the run's hash is the one it has off (%s, %s); %d felling sends read: %s" % [hs[0], hs[1], log.size(), str(why)])
+	# off: nothing of it (a pack fall's ask with the switch off offers no roof)
+	WorldBrunt.setRoof(false)
+	var S4 := _stage([[1.5, 0.0, 1]], 1.0)
+	var A4 = S4.fighters[0]
+	var M5 = S4.fighters[SimHorde.seats]
+	var offAll: Array = DirLaunch.chooseLaunch(S4, A4, M5, SimPower.sendForce(S4, A4, 1800.0, "koFallback"), false, "", 0, true, false, false, 7, true, 1000.0).all.map(func(k): return String(k.name))
+	SimCore.dispose(S4)
+	ok(not offAll.has("ROOF SMASH") and not DirHorde.roofOn(), "T18 off: with World's switch off, even a pack fall's ask offers no roof (%s)" % str(offAll))
+
+
+## The launch_plan line of a pack body's fall this tick (its candidates), or "".
+func _planText(S: SimState, k: int) -> String:
+	for e in S.out.fx:
+		if String(e.type) == "launch_plan" and int(e.target) == k:
+			return String(e.text)
+	return ""

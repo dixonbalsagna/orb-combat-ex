@@ -1,0 +1,48 @@
+roof-send-horde re-cut: the read (rc_sum.py over the probe's roof counts and DirHorde's no-offer log). Tree (scratch) rc1 = main 52fc6c252 + gb020-shrug + Tools' horde-roof-required + this park. The game's own Pile-On setup (--host), Medium, the mixed pad (60% X, 20% Y, 20% B), whole runs (--waves=8); roof on (World's switch, in memory); 6 seeds alone, 4 with two.
+The band: ROOF SMASH over heavy falls with a standing house in roof reach below (World's roofCandidates at the fall). No-offer reasons: the first a fall had, in the order a house is tried (ahead, the cone, World's plan), then the ration.
+
+== as it lands (World's pack landing off): L = ration 120 and the fold; f = roof.forceMul 1.25; N1L = the fold off
+L1: 6 runs (6:57 6:41 6:52 7:09 6:44 6:42); heavy falls 784; with a house in roof reach 42 (5%); ROOF SMASH 15: the band 36% of falls with a house in reach (first 30 s 36%, 15 of 42)
+    with a house in reach and no roof send: no house ahead 3 (7%), outside the cone 12 (29%), no arc plan 2 (5%), ration closed 9 (21%), offered and another send chosen 1 (2%); aimed roofs with a plan 89% (16 of 18)
+    houses standing near the start spot at each wave: [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2]
+L2: 4 runs (6:52 8:05 7:01 7:30); heavy falls 832; with a house in roof reach 31 (4%); ROOF SMASH 12: the band 39% of falls with a house in reach (first 30 s 39%, 12 of 31)
+    with a house in reach and no roof send: no house ahead 10 (32%), outside the cone 1 (3%), no arc plan 2 (6%), ration closed 2 (6%), offered and another send chosen 4 (13%); aimed roofs with a plan 89% (16 of 18)
+    houses standing near the start spot at each wave: [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2]
+L1f: 6 runs (6:53 6:48 7:14 7:06 7:12 7:02); heavy falls 743; with a house in roof reach 55 (7%); ROOF SMASH 17: the band 31% of falls with a house in reach (first 30 s 29%, 14 of 48)
+    with a house in reach and no roof send: no house ahead 10 (18%), outside the cone 15 (27%), no arc plan 2 (4%), ration closed 10 (18%), offered and another send chosen 1 (2%); aimed roofs with a plan 90% (18 of 20)
+    houses standing near the start spot at each wave: [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2]
+L2f: 4 runs (7:24 7:12 6:58 7:12); heavy falls 843; with a house in roof reach 29 (3%); ROOF SMASH 13: the band 45% of falls with a house in reach (first 30 s 45%, 13 of 29)
+    with a house in reach and no roof send: no house ahead 6 (21%), outside the cone 2 (7%), no arc plan 0 (0%), ration closed 4 (14%), offered and another send chosen 4 (14%); aimed roofs with a plan 100% (17 of 17)
+    houses standing near the start spot at each wave: [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2]
+N1L: 6 runs (6:46 7:08 6:38 7:05 7:16 6:45); heavy falls 773; with a house in roof reach 36 (5%); ROOF SMASH 3: the band 8% of falls with a house in reach (first 30 s 8%, 3 of 36)
+    with a house in reach and no roof send: no house ahead 20 (56%), outside the cone 0 (0%), no arc plan 12 (33%), ration closed 1 (3%), offered and another send chosen 0 (0%); aimed roofs with a plan 20% (3 of 15)
+    houses standing near the start spot at each wave: [14, 2, 2, 2, 2, 2, 2, 2] | [14, 6, 6, 6, 6, 4, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2] | [14, 9, 9, 9, 2, 2, 2, 2] | [14, 3, 2, 2, 2, 2, 2, 2] | [14, 2, 2, 2, 2, 2, 2, 2]
+
+== World's pack landing on (packland.json, in memory): P = ration 120 and the fold; f = roof.forceMul 1.25; N1 = the fold off
+P1: 6 runs (6:45 6:57 7:27 6:39 6:52 7:10); heavy falls 769; with a house in roof reach 695 (90%); ROOF SMASH 97: the band 14% of falls with a house in reach (first 30 s 40%, 27 of 67)
+    with a house in reach and no roof send: no house ahead 126 (18%), outside the cone 395 (57%), no arc plan 11 (2%), ration closed 29 (4%), offered and another send chosen 37 (5%); aimed roofs with a plan 92% (134 of 145)
+    houses standing near the start spot at each wave: [14, 14, 14, 13, 10, 9, 8, 8] | [14, 13, 13, 13, 10, 8, 8, 8] | [14, 13, 13, 12, 10, 8, 8, 8] | [14, 13, 12, 12, 12, 11, 9, 9] | [14, 13, 12, 9, 8, 8, 8, 8] | [14, 13, 13, 11, 9, 8, 8, 8]
+P2: 4 runs (6:45 7:00 7:34 6:52); heavy falls 820; with a house in roof reach 820 (100%); ROOF SMASH 64: the band 8% of falls with a house in reach (first 30 s 36%, 27 of 74)
+    with a house in reach and no roof send: no house ahead 123 (15%), outside the cone 575 (70%), no arc plan 8 (1%), ration closed 14 (2%), offered and another send chosen 36 (4%); aimed roofs with a plan 93% (100 of 108)
+    houses standing near the start spot at each wave: [14, 13, 10, 8, 8, 8, 8, 8] | [14, 11, 8, 8, 8, 8, 8, 8] | [14, 12, 9, 9, 8, 8, 8, 8] | [14, 12, 10, 8, 8, 8, 8, 8]
+P1f: 6 runs (6:53 7:02 7:09 6:53 6:51 6:58); heavy falls 739; with a house in roof reach 738 (100%); ROOF SMASH 94: the band 13% of falls with a house in reach (first 30 s 38%, 27 of 71)
+    with a house in reach and no roof send: no house ahead 97 (13%), outside the cone 472 (64%), no arc plan 7 (1%), ration closed 27 (4%), offered and another send chosen 41 (6%); aimed roofs with a plan 95% (135 of 142)
+    houses standing near the start spot at each wave: [14, 11, 11, 9, 8, 8, 8, 8] | [14, 12, 11, 9, 8, 8, 8, 8] | [14, 12, 11, 9, 8, 8, 8, 8] | [14, 13, 12, 10, 8, 8, 8, 8] | [14, 14, 14, 11, 9, 8, 8, 8] | [14, 14, 13, 11, 9, 8, 8, 8]
+P2f: 4 runs (6:52 8:02 6:27 6:22); heavy falls 819; with a house in roof reach 799 (98%); ROOF SMASH 62: the band 8% of falls with a house in reach (first 30 s 34%, 27 of 80)
+    with a house in reach and no roof send: no house ahead 121 (15%), outside the cone 550 (69%), no arc plan 5 (1%), ration closed 17 (2%), offered and another send chosen 44 (6%); aimed roofs with a plan 95% (106 of 111)
+    houses standing near the start spot at each wave: [14, 14, 12, 8, 8, 8, 8, 8] | [14, 13, 11, 8, 8, 8, 8, 8] | [14, 12, 10, 8, 8, 8, 8, 8] | [14, 11, 11, 8, 8, 8, 8, 8]
+N1: 6 runs (6:27 6:57 6:47 7:05 6:41 7:19); heavy falls 784; with a house in roof reach 368 (47%); ROOF SMASH 64: the band 17% of falls with a house in reach (first 30 s 23%, 12 of 52)
+    with a house in reach and no roof send: no house ahead 133 (36%), outside the cone 91 (25%), no arc plan 36 (10%), ration closed 24 (7%), offered and another send chosen 20 (5%); aimed roofs with a plan 70% (84 of 120)
+    houses standing near the start spot at each wave: [14, 14, 13, 12, 12, 12, 10, 8] | [14, 14, 14, 14, 14, 14, 14, 14] | [14, 14, 13, 11, 11, 9, 9, 8] | [14, 14, 14, 14, 14, 14, 14, 14] | [14, 14, 13, 11, 9, 8, 8, 8] | [14, 13, 12, 12, 11, 11, 10, 8]
+
+== lanes
+08:15:53 L2f exit 0 in 127 s; runs 4; script errors 0
+08:16:22 L1 exit 0 in 156 s; runs 6; script errors 0
+08:16:25 P1 exit 0 in 159 s; runs 6; script errors 0
+08:18:05 P2f exit 0 in 132 s; runs 4; script errors 0
+08:19:12 L1f exit 0 in 170 s; runs 6; script errors 0
+08:19:12 P1f exit 0 in 167 s; runs 6; script errors 0
+08:21:52 N1L exit 0 in 160 s; runs 6; script errors 0
+08:21:54 N1 exit 0 in 161 s; runs 6; script errors 0
+08:24:19 P2 exit 0 in 145 s; runs 4; script errors 0
+08:24:22 L2 exit 0 in 150 s; runs 4; script errors 0

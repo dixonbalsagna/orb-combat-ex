@@ -1,0 +1,513 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index cbc91e0..df8309a 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -92,10 +92,14 @@ static func tick(S: SimState, dt: float) -> void:
+ 		return
+ 	_seats(S)
+ 	_lone(S)
++	if S.horde.t == 0 and roofOn():
++		_roofStart(S)   # the roof send's start town read (Game Design's rulings 2026-12-11 section 1c; Simulation's match setup has moved the seats there)
+ 	_run(S)
+ 	if S.horde.over != 0:
+ 		return
+ 	_marks(S)
++	if roofOn():
++		_roofRead(S)
+ 	for k in range(S.fighters.size()):
+ 		var f = S.fighters[k]
+ 		var h = f.hd
+@@ -231,9 +235,11 @@ static func _refill(S: SimState, k: int) -> void:
+ 			kind = i + 1
+ 			break
+ 	R.mix[kind - 1] -= 1
+-	var side: float = -1.0 if SimRng.keyed(int(S.game.seed), "horde.side", R.sent) < 0.5 else 1.0
++	var u: float = SimRng.keyed(int(S.game.seed), "horde.side", R.sent)
+ 	var p: int = _markFor(S)
+ 	var P = S.fighters[p]
++	var fs: float = _foldSide(S, P, k)
++	var side: float = (-1.0 if u < 0.5 else 1.0) if fs == 0.0 else fs   # the fold: a folded place arrives from the houses' side (its circle sits there)
+ 	var c: Dictionary = SimHorde.packCfg(kind)
+ 	SimHorde.fresh(S, k, String(c.fighter), SimWrap.wrap(P.x + side * float(_c().respawn.spawnBh) * DirBands.BH), P.y)
+ 	f.out = false
+@@ -319,14 +325,27 @@ static func _fell(S: SimState, A, M, w: int) -> void:
+ ## is the knock-out fallback's, as the draft's plain launch had it. Its draws are keyed on the run's falls, never the match's stream (G5).
+ static func _send(S: SimState, A, M) -> void:
+ 	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+-	var r: Dictionary = DirLaunch.chooseLaunch(S, A, M, force, false, "", 0, true, false, false, S.horde.felled)
++	var seat: bool = roofOn() and A != null and A.hd != null and A.hd.kind == 0
++	var ready: bool = seat and _roofReady(S, A)
++	var roof: bool = ready or (seat and roofWhyForTests)   # a seat's felling send may go down into a roof, one every roof.rationTicks (roofWhyForTests: a closed ration's fall reads its reason, offering nothing)
++	var mul: float = float(_rc().forceMul) if roof else 1.0
++	DirLaunch.roofDry = roof and not ready
++	DirLaunch.roofWhy = ""
++	var r: Dictionary = DirLaunch.chooseLaunch(S, A, M, force, false, "", 0, true, false, false, S.horde.felled, roof, float(_rc().get("bonus", 0.0)) if roof else 0.0, mul)
++	DirLaunch.roofDry = false
++	if roofWhyForTests and seat:
++		roofWhyLog.append([S.horde.t, S.fighters.find(A), S.fighters.find(M), ("ration closed" if DirLaunch.roofWhy == "offered" else DirLaunch.roofWhy) if not ready else DirLaunch.roofWhy, String(r.best.name)])
+ 	var all: PackedStringArray = []
+ 	for k in r.all:
+ 		all.append(k.name + ("#" + str(k.brunt.b) if k.has("brunt") else "") + " " + SimMathx.jstr(SimMathx.jround(k.s)))
+ 	SimFx.launchPlan(S, A, M, "|".join(all), r.best.name)   # the debug feed's line, as a fight's launch gives it
+ 	S.dirS.lastLaunch2 = S.dirS.lastLaunch
+ 	S.dirS.lastLaunch = r.best.name   # the planner's repeat penalty reads the last two, as in a fight
+-	DirLaunch.doLaunch(S, A, M, r.best, force, false, S.horde.felled)
++	var sendF: float = force
++	if roof and String(r.best.name) == "ROOF SMASH":
++		_ts(A, T_ROOF, S.tick + 1)   # the ration: this seat's next roof send waits roof.rationTicks
++		sendF = force * mul   # a roof send flies at the force it was aimed with (roof.forceMul; every other fall keeps the knock-out force)
++	DirLaunch.doLaunch(S, A, M, r.best, sendF, false, S.horde.felled)
+ 
+ 
+ ## A place goes away: its wind-up spoiled, parked straight up, out; it refills after respawn.ticks while the wave has bodies to send.
+@@ -644,6 +663,12 @@ const T_GO: int = 6      # ... 0 while it counts, 1 while it flies, 2 spent (its
+ const T_GAP: int = 7     # the gap to the target at the last live tick, whole units plus 1 (0 unknown): with the hold on, the leash drops a target only while it grows
+ const T_HB: int = 8      # the hold's hit mark: the fighter's last hit time (breathT) at the press, in 600ths of a second; a hit since changes it
+ const T_HN: int = 9      # the block's size with the hold on; with it off, T_N, so a kept-target match's hash is as it was
++const T_ROOF: int = 9    # the roof send (World's data/biomes/roof.json, off on main): this seat's last roof send, its live tick plus 1; 0 none (the ration)
++const T_RSIDE: int = 10  # each seat its own: the side of it facing the nearest house in roof reach (+1 or -1), 0 none; read every roof.fold.everyTicks (the fold)
++const T_RPLACE: int = 11 # every seat alike: the start town's place id, plus 1; 0 no town, and the lean never acts
++const T_RX: int = 12     # every seat alike: World's start spot by the town, whole units, plus 1
++const T_RHOUSE: int = 13 # every seat alike: the start town's houses standing (within roof reach of the start spot), read every roof.fold.everyTicks (the town's ration)
++const T_RN: int = 14     # the block's size with the roof send on (the hold's slots inside it stay 0 with the hold off)
+ 
+ static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
+ 
+@@ -665,6 +690,97 @@ static func _hc() -> Dictionary:
+ 	return _tc().get("hold", {})
+ 
+ 
++## The roof send (Game Design's rulings 2026-12-11 sections 1, 1b, 4 and 5; World's WorldBrunt.roofCandidates, aimDown and roofStart): one switch, World's
++## data/biomes/roof.json. The horde's side: a seat's felling send may go down into a roof (DirLaunch, ROOF SMASH), aimed and flown at roof.forceMul
++## of the fall's force, one every roof.rationTicks a seat (roof.town.rationTicks while the start town is down to fewer than roof.town.minHouses before
++## wave roof.town.beforeWave: the town comes first); the run's start town is read for that and for the feed (Simulation moves the seats there in match
++## setup); and the fold: while a seat has a house in roof reach, roof.fold.places of every three pack places sit on the side of it facing the nearest
++## house, arriving from there and circling there. The player is never moved, walled or pulled.
++static func roofOn() -> bool:
++	return WorldBrunt.roofOn()
++
++
++static var roofWhyForTests: bool = false   # tests and reads only: a closed ration's fall still reads why it would have had no offer (DirLaunch.roofDry), and every seat's felling send is logged
++static var roofWhyLog: Array = []          # [the run's tick, seat, body, the first reason it had no offer or "offered", the send chosen], with roofWhyForTests
++
++
++static func _rc() -> Dictionary:
++	return _c().get("roof", {"bonus": 0.0, "rationTicks": 180, "forceMul": 1.0, "town": {"minHouses": 3, "beforeWave": 6, "rationTicks": 180}, "fold": {"places": 0, "everyTicks": 10}})
++
++
++static func _roofReady(S: SimState, A) -> bool:
++	var t: int = _tg(A, T_ROOF)
++	var tc: Dictionary = _rc().town
++	var low: bool = _tg(A, T_RPLACE) != 0 and _tg(A, T_RHOUSE) < int(tc.minHouses) and S.horde.wave < int(tc.beforeWave)   # the town comes first: back to the longer ration
++	return t == 0 or S.tick - (t - 1) >= int(tc.rationTicks if low else _rc().rationTicks)
++
++
++## The seats in the fight (not away), in seat order.
++static func _seatsIn(S: SimState) -> Array:
++	var out: Array = []
++	for s in range(SimHorde.seats):
++		if not S.fighters[s].out:
++			out.append(S.fighters[s])
++	return out
++
++
++## The roof's per-seat marks every seat keeps alike (the town, its spot, the houses standing): set on each seat.
++static func _rsAll(S: SimState, k: int, v: int) -> void:
++	for s in range(SimHorde.seats):
++		_ts(S.fighters[s], k, v)
++
++
++## The start (section 1c): World's pick of a spot by the town with the most houses in roof reach, from the first seat in the fight. Simulation's match
++## setup has already moved the seats there (SimHorde.start), so the pick from the first seat is the spot it stands on. The town's place, World's spot
++## and the town's houses standing are kept on every seat. Said in the feed.
++static func _roofStart(S: SimState) -> void:
++	var ins: Array = _seatsIn(S)
++	if ins.is_empty():
++		return
++	var p: Dictionary = WorldBrunt.roofStart(S, ins[0].x)
++	if not bool(p.ok) or int(p.place) < 0:
++		SimEvents.feed(S, "PILE-ON START", "no town with roofs in reach")
++		return
++	_rsAll(S, T_RPLACE, int(p.place) + 1)
++	_rsAll(S, T_RX, int(round(float(p.x))) + 1)
++	var n: int = _townHouses(S, int(p.place), float(p.x))
++	_rsAll(S, T_RHOUSE, n)
++	SimEvents.feed(S, "PILE-ON START", "by a town: " + str(int(p.houses)) + " houses with a roof send in reach, " + str(n) + " standing near the spot, " + str(int(round(absf(SimWrap.sdx(ins[0].x, float(p.x)))))) + " units off")
++
++
++## The start town's houses standing: roof targets within World's roof reach (roof.json reachBh) of the start spot, whatever their place (Game Design's
++## rulings 2026-12-11 section 1c (4): the roof send's supply; the whole place would hide a town gone round the spot).
++static func _townHouses(S: SimState, _place: int, x: float) -> int:
++	var reach: float = float(WorldBrunt.roofCfg().reachBh) * DirBands.BH
++	var n: int = 0
++	for bi in WorldStructures.near(S, x, reach + 800.0):
++		var b = S.buildings[bi]
++		if WorldBrunt.roofTarget(b) and maxf(0.0, absf(SimWrap.sdx(x, b.x)) - WorldBrunt.widthX(b) * 0.5) <= reach:
++			n += 1
++	return n
++
++
++## Every roof.fold.everyTicks: each seat in the fight, the side of it facing its nearest house in roof reach (World's roofCandidates: inside reach and below
++## it), or none; and the start town's houses standing.
++static func _roofRead(S: SimState) -> void:
++	if S.tick % int(_rc().fold.everyTicks) != 0:
++		return
++	for P in _seatsIn(S):
++		var c: Array = WorldBrunt.roofCandidates(S, P)   # nearest first
++		_ts(P, T_RSIDE, 0 if c.is_empty() else (1 if SimWrap.sdx(P.x, S.buildings[int(c[0])].x) >= 0.0 else -1))
++	var ins: Array = _seatsIn(S)
++	if not ins.is_empty() and _tg(ins[0], T_RPLACE) != 0:
++		_rsAll(S, T_RHOUSE, _townHouses(S, _tg(ins[0], T_RPLACE) - 1, float(_tg(ins[0], T_RX) - 1)))
++
++
++## The fold's side for pack place k at seat P: +1 or -1 toward P's nearest house in roof reach, for roof.fold.places of every three places; 0 for the
++## rest, and for every place when the fold is off (the switch, no house in reach). Read from P's own mark.
++static func _foldSide(S: SimState, P, k: int) -> float:
++	if not roofOn() or P == null or P.hd == null or P.hd.kind != 0 or (k - SimHorde.seats) % 3 >= int(_rc().fold.places):
++		return 0.0
++	return float(_tg(P, T_RSIDE))
++
++
+ static func _tb() -> int:
+ 	return DirBands._sb() + DirBands.SN_N   # after the shot dodge's nine (DirBands), the chain's last block
+ 
+@@ -676,7 +792,7 @@ static func _tg(f, k: int) -> int:
+ 
+ static func _ts(f, k: int, v: int) -> void:
+ 	DirPlane._size(f)
+-	var n: int = T_HN if holdOn() else T_N
++	var n: int = T_RN if roofOn() else (T_HN if holdOn() else T_N)
+ 	if f.act.dirI.size() < _tb() + n:
+ 		f.act.dirI.resize(_tb() + n)
+ 	f.act.dirI[_tb() + k] = v
+@@ -1339,7 +1455,11 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 		return true
+ 	# in the fight: circle the mark, a third of a turn apart by place, at its own flying speed
+ 	var ph: float = S.T * CIRCLE_RATE + 2.0 * SimMathx.PI * float(S.fighters.find(f) - SimHorde.seats) / float(SimHorde.places)
+-	var cx: float = SimWrap.sdx(f.x, P.x + _crowdR() * SimDetMath.sin(ph))
++	var sx: float = SimDetMath.sin(ph)
++	var fs: float = _foldSide(S, P, S.fighters.find(f))
++	if fs != 0.0:
++		sx = fs * absf(sx)   # the fold: this place's circle on the side of the player facing the nearest houses (never the player moved)
++	var cx: float = SimWrap.sdx(f.x, P.x + _crowdR() * sx)
+ 	var cy: float = P.y + _crowdY() * SimDetMath.cos(ph) - f.y
+ 	i.mx = SimMathx.jsign(cx) * sm if absf(cx) > 20.0 else 0.0
+ 	i.my = SimMathx.jsign(cy) * sm if absf(cy) > 20.0 else 0.0
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index 88bb225..0d60c0b 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -182,7 +182,8 @@ static func craterOffered(S: SimState, A, D) -> bool:
+ ## candidate: the slam digs a crater at every tier.
+ ## drawKey (the horde's, docs/design/horde-first-size.md G5): 0 or more, each candidate's noise is a keyed draw on it, never the match's
+ ## stream; -1, the stream, as ever.
+-static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1) -> Dictionary:
++## roof, roofBonus, roofMul (DirHorde._send only): ROOF SMASH is offered, scored with the bonus, aimed at roofMul of the force (the horde flies it so).
++static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0) -> Dictionary:
+ 	_gBegin()
+ 	chooseN += 1
+ 	var g: float = WorldTerrain.groundY(S, D.x)
+@@ -248,6 +249,8 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 			if tilt == 0 and not town.is_empty() and A.tier >= float(town.get("bruntFromTier", 99.0)):
+ 				ip.s += float(town.get("bruntPrefer", 0.0))
+ 			c.append(ip)
++	if roof and not longOnly and WorldBrunt.roofOn():
++		_roofOffer(S, A, D, c, force * roofMul * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, f, fwdOnly, aimCone, coneSlope, coneFr, roofBonus)   # a felled pack body only (DirHorde._send)
+ 	for sign in [-1.0, 1.0]:
+ 		if fwdOnly and sign * f < 0.0:
+ 			continue
+@@ -897,6 +900,44 @@ static func _persOf(A) -> String:
+ 	return pers
+ 
+ 
++## ROOF SMASH (Game Design's rulings 2026-12-11 section 1; World's WorldBrunt.roofCandidates and aimDown): a felled pack body sent down into a house
++## roof below him. World's houses, each inside the blow's cone and never back through the launcher (as BUILDING SMASH), in care's order: a fighter
++## who cares takes the least lived-in first, one who doesn't the most, else the nearest; the first with a plan is the one candidate, scored as a
++## brunt plus the horde's roof bonus. Only DirHorde._send asks (roof true): a fight's launch never sees it.
++## roofWhy says how far the best house got (Game Design's rulings 2026-12-11 section 4's breakdown, in the order a house is tried): "no house in reach",
++## "no house ahead" (each behind the launcher), "outside the cone", "no arc plan" (World's aimDown found none), or "offered". With roofDry (the horde's
++## read of a closed ration, tests and reads only) it reads the same and offers nothing.
++static var roofWhy: String = ""
++static var roofDry: bool = false
++static func _roofOffer(S: SimState, A, D, c: Array, force: float, tierF: float, f: float, fwdOnly: bool, aimCone: float, coneSlope: float, coneFr, bonus: float) -> void:
++	var keep: Array = []
++	var i: int = 0
++	var cands: Array = WorldBrunt.roofCandidates(S, D)
++	var stage: int = 0 if cands.is_empty() else 1   # 1 no house ahead, 2 outside the cone, 3 no arc plan, 4 offered
++	for bi in cands:
++		var b = S.buildings[bi]
++		if fwdOnly and SimWrap.sdx(D.x, b.x) * f < 0.0:
++			continue
++		stage = maxi(stage, 2)
++		if aimCone > 0.0 and not _inConeDeg(aimCone, _coneAt(S, D, bi, f, coneSlope, coneFr)):
++			continue
++		stage = 3
++		var lived: float = WorldCollateral.livedMass(S, b)
++		keep.append([lived if A.care > 0.0 else (-lived if A.care < 0.0 else 0.0), i, bi])
++		i += 1
++	keep.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
++	for e in keep:
++		var plan = WorldBrunt.aimDown(S, A, D, S.buildings[int(e[2])], force, tierF)
++		if plan != null:
++			roofWhy = "offered"
++			if roofDry:
++				return
++			plan.s = bruntScore(S, A, plan) + bonus
++			c.append(plan)
++			return
++	roofWhy = ["no house in reach", "no house ahead", "outside the cone", "no arc plan"][stage]
++
++
+ static func bruntScore(S: SimState, A, plan: Dictionary) -> float:
+ 	var chain: Array = plan.brunt.chain
+ 	var pers: float = 0.0
+@@ -1148,7 +1189,7 @@ const TILT_CONE: float = 0.7071     # the cosine of 45 degrees: how near the sti
+ const SENDS: Dictionary = {
+ 	"across": ["SMASH ACROSS", "MOUNTAINSIDE", "BUILDING SMASH"],
+ 	"up": ["UPPERCUT"],
+-	"down": ["DRIVE DOWN", "CRATER SLAM"],
++	"down": ["DRIVE DOWN", "CRATER SLAM", "ROOF SMASH"],
+ }   # with the biome block on, its sends lists join these (launch_biome.json biome.sends)
+ 
+ 
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 38fee75..e3b3c2e 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -2997,6 +2997,228 @@ func _t17nudge() -> void:
+ 	ok(b[0] and b[1] == b[4], "T17 nudge, the negative control: the rule as it was (DirSwing.nudgePackForTests) reads the speedster (flier %d, the speedster %d)" % [b[1], b[4]])
+ 	ok(a[3] and b[3] and a[2] == 0 and b[2] == 0, "T17 nudge: the player's own nudge is untouched: flying flat out, the player is the flier with the rule and with the control (%d, %d)" % [a[2], b[2]])
+ 
++## T18: the roof send's horde side (Game Design's rulings 2026-12-11 sections 1, 1b, 4 and 5; World's WorldBrunt roof calls; one switch, World's
++## data/biomes/roof.json, off on main). The start town read after Simulation's setup move; a felled pack body offered ROOF SMASH, inside reach and the
++## cone; the ration and the town's longer one; a fight's launch never offered one; the fold (its side, its places, never the player moved); the force
++## lever; the no-offer read (its reasons, and that reading them changes nothing); off, nothing of it.
++func _t18() -> void:
++	print("-- T18: the roof send, the horde's side")
++	var d: Dictionary = SimHorde.data()
++	var keepBonus: float = float(d.roof.bonus)
++	var keepMul: float = float(d.roof.forceMul)
++	var keepPlaces: int = int(d.roof.fold.places)
++	# the start: on, Simulation's setup has the first seat on World's spot; the director's read finds that spot (moving nothing), keeps the town, says it
++	var st: Array = []
++	for on in [true, false]:
++		WorldBrunt.setRoof(on)
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 21, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true]})
++		var A = S.fighters[0]
++		var x0: float = A.x
++		var p: Dictionary = WorldBrunt.roofStart(S, A.x)
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++		var said: bool = false
++		for l in S.out.feed:
++			if String(l.tag) == "PILE-ON START" and String(l.sub).begins_with("by a town"):
++				said = true
++		st.append([x0, A.x, float(p.x), bool(p.ok), DirHorde._tg(A, DirHorde.T_RPLACE), DirHorde._tg(A, DirHorde.T_RHOUSE), said])
++		SimCore.dispose(S)
++	ok(st[0][3] and absf(SimWrap.sdx(st[0][0], st[0][2])) < 1.0 and absf(SimWrap.sdx(st[0][0], st[0][1])) < 200.0 and st[0][4] > 0 and st[0][5] > 0 and st[0][6],
++			"T18 start: on, the first seat starts on World's spot (%.0f units off it, by Simulation's setup); the first tick moves it %.0f; the town kept (%d houses standing near the spot), said in the feed (%s)" % [absf(SimWrap.sdx(st[0][0], st[0][2])), absf(SimWrap.sdx(st[0][0], st[0][1])), st[0][5], str(st[0][6])])
++	ok(st[1][4] == 0, "T18 start, off: no town kept")
++	# a staged fall over the start town's houses, the roof bonus forced up so an offer is taken: offered, taken, inside reach and the cone
++	WorldBrunt.setRoof(true)
++	d.roof.bonus = 1000.0
++	var got: Dictionary = {}
++	for face in [1.0, -1.0]:
++		for up in [8.0, 12.0, 5.0, 16.0]:
++			if not got.is_empty():
++				break
++			var S := _stage([[1.5, 0.0, 1]], face)
++			var A = S.fighters[0]
++			var M = S.fighters[SimHorde.seats]
++			var p: Dictionary = WorldBrunt.roofStart(S, A.x)
++			A.x = float(p.x)
++			A.y = WorldTerrain.groundY(S, A.x) + up * BHU
++			A.face = face
++			M.x = SimWrap.wrap(A.x + face * 1.5 * BHU)
++			M.y = A.y
++			S.out.fx.clear()
++			DirHorde._fell(S, A, M, 3)
++			var why: String = DirLaunch.roofWhy
++			for e in S.out.fx:
++				if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
++					var t: String = String(e.text)
++					if t.contains("ROOF SMASH"):
++						var bi: int = int(t.split("ROOF SMASH#")[1].split(" ")[0])
++						var b = S.buildings[bi]
++						var along: float = absf(SimWrap.sdx(M.x, b.x)) - WorldBrunt.widthX(b) * 0.5
++						got = {"chosen": String(e.chosen), "along": along, "fwd": SimWrap.sdx(M.x, b.x) * face > 0.0, "roof": WorldStructures.baseY(S, b) + WorldStructures.curH(b) < M.y, "tick": S.tick, "up": up, "face": face, "T": DirHorde._tg(A, DirHorde.T_ROOF), "why": why, "v1": SimDetMath.hypot(M.vx, M.vy)}
++						# the ration: a second fall from the same seat now offers no roof; one after roof.rationTicks does
++						var M2 = S.fighters[SimHorde.seats + 1]
++						SimHorde.fresh(S, SimHorde.seats + 1, "REFERENCE", SimWrap.wrap(A.x + face * 1.5 * BHU), A.y)
++						M2.out = false
++						SimHorde.clearBody(M2.hd)
++						M2.hd.kind = 1
++						M2.hd.worth = 1.0
++						S.out.fx.clear()
++						DirHorde._fell(S, A, M2, 3)
++						got.second = _planText(S, SimHorde.seats + 1)
++						A.act.dirI[DirHorde._tb() + DirHorde.T_ROOF] = S.tick + 1 - int(d.roof.rationTicks)   # as if the last roof send was rationTicks ago
++						var M3 = S.fighters[SimHorde.seats + 2]
++						SimHorde.fresh(S, SimHorde.seats + 2, "REFERENCE", SimWrap.wrap(A.x + face * 1.5 * BHU), A.y)
++						M3.out = false
++						SimHorde.clearBody(M3.hd)
++						M3.hd.kind = 1
++						M3.hd.worth = 1.0
++						S.out.fx.clear()
++						DirHorde._fell(S, A, M3, 3)
++						got.third = _planText(S, SimHorde.seats + 2)
++						# a fight's launch (the default: roof false) on the same scene offers none; the control, roof true, does
++						var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
++						var M4 = S.fighters[SimHorde.seats + 2]
++						M4.x = SimWrap.wrap(A.x + face * 1.5 * BHU)
++						M4.y = A.y
++						got.fight = DirLaunch.chooseLaunch(S, A, M4, force).all.map(func(k): return String(k.name))
++						got.fightCtl = DirLaunch.chooseLaunch(S, A, M4, force, false, "", 0, true, false, false, 7, true, 1000.0).all.map(func(k): return String(k.name))
++			SimCore.dispose(S)
++	var reach: float = float(WorldBrunt.roofCfg().reachBh) * BHU
++	ok(not got.is_empty() and String(got.chosen) == "ROOF SMASH" and float(got.along) <= reach and bool(got.fwd) and bool(got.roof) and int(got.T) == int(got.tick) + 1 and String(got.why) == "offered",
++			"T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house %.0f units off (reach %.0f), ahead, its roof below; the seat's ration mark set; roofWhy %s (%s)" % [float(got.get("along", -1.0)), reach, str(got.get("why", "")), str(got.get("chosen", "none"))])
++	ok(not got.is_empty() and not String(got.second).contains("ROOF SMASH") and String(got.third).contains("ROOF SMASH"),
++			"T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (%d) later does (%s | %s)" % [int(d.roof.rationTicks), String(got.get("second", "")).substr(0, 60), String(got.get("third", "")).substr(0, 60)])
++	ok(not got.is_empty() and not (got.fight as Array).has("ROOF SMASH") and (got.fightCtl as Array).has("ROOF SMASH"),
++			"T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is (%s | %s)" % [str(got.get("fight", [])), str(got.get("fightCtl", []))])
++	# the force lever: the same staged fall at roof.forceMul 1.25 leaves faster than at 1 (aimed and flown at the force it was aimed with)
++	if not got.is_empty():
++		d.roof.forceMul = 1.25
++		var S5 := _stage([[1.5, 0.0, 1]], float(got.face))
++		var A5 = S5.fighters[0]
++		var M6 = S5.fighters[SimHorde.seats]
++		var p5: Dictionary = WorldBrunt.roofStart(S5, A5.x)
++		A5.x = float(p5.x)
++		A5.y = WorldTerrain.groundY(S5, A5.x) + float(got.up) * BHU
++		A5.face = float(got.face)
++		M6.x = SimWrap.wrap(A5.x + float(got.face) * 1.5 * BHU)
++		M6.y = A5.y
++		S5.out.fx.clear()
++		DirHorde._fell(S5, A5, M6, 3)
++		var chosen5: String = ""
++		for e in S5.out.fx:
++			if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
++				chosen5 = String(e.chosen)
++		var v2: float = SimDetMath.hypot(M6.vx, M6.vy)
++		SimCore.dispose(S5)
++		d.roof.forceMul = keepMul
++		ok(chosen5 == "ROOF SMASH" and v2 > float(got.v1) * 1.1, "T18 force: at roof.forceMul 1.25 the same roof send leaves at %.0f against %.0f at 1 (x%.2f), still ROOF SMASH (%s)" % [v2, float(got.v1), v2 / maxf(1.0, float(got.v1)), chosen5])
++	d.roof.bonus = keepBonus
++	# the town's longer ration: while the start town has fewer than roof.town.minHouses before wave roof.town.beforeWave, a roof send waits roof.town.rationTicks
++	var S6 := _stage([[30.0, 0.0, 1]], 1.0)
++	var A6 = S6.fighters[0]
++	var tc: Dictionary = d.roof.town
++	DirHorde._ts(A6, DirHorde.T_RPLACE, 1)
++	var rd: Array = []
++	for c in [[int(tc.minHouses) - 1, 1, int(d.roof.rationTicks)], [int(tc.minHouses), 1, int(d.roof.rationTicks)], [int(tc.minHouses) - 1, int(tc.beforeWave), int(d.roof.rationTicks)], [int(tc.minHouses) - 1, 1, int(tc.rationTicks)]]:
++		DirHorde._ts(A6, DirHorde.T_RHOUSE, int(c[0]))
++		S6.horde.wave = int(c[1])
++		DirHorde._ts(A6, DirHorde.T_ROOF, S6.tick + 1 - int(c[2]))
++		rd.append(DirHorde._roofReady(S6, A6))
++	SimCore.dispose(S6)
++	ok(rd == [false, true, true, true], "T18 town: %d ticks after a roof send, with %d houses standing in wave 1 the ration is still closed; with %d open; in wave %d open; %d ticks after, open (%s)" % [int(d.roof.rationTicks), int(tc.minHouses) - 1, int(tc.minHouses), int(tc.beforeWave), int(tc.rationTicks), str(rd)])
++	# the fold's read: the side of the seat facing its nearest house in roof reach; none where no house is in reach (an x found by stepping round the world)
++	var S7 := _stage([[30.0, 0.0, 1]], 1.0)
++	var A7 = S7.fighters[0]
++	var p7: Dictionary = WorldBrunt.roofStart(S7, A7.x)
++	var sides: Array = []
++	var foundNone: bool = false
++	for at in [float(p7.x), -1.0]:
++		var x: float = at
++		if at < 0.0:
++			for j in range(1, 200):
++				x = SimWrap.wrap(float(p7.x) + float(j) * 47.0 * BHU)
++				A7.x = x
++				A7.y = WorldTerrain.groundY(S7, x) + 10.0 * BHU
++				if WorldBrunt.roofCandidates(S7, A7).is_empty():
++					foundNone = true
++					break
++		A7.x = x
++		A7.y = WorldTerrain.groundY(S7, x) + 10.0 * BHU
++		var c7: Array = WorldBrunt.roofCandidates(S7, A7)
++		while S7.tick % int(d.roof.fold.everyTicks) != 0:
++			S7.tick += 1
++		DirHorde._roofRead(S7)
++		var want: int = 0 if c7.is_empty() else (1 if SimWrap.sdx(A7.x, S7.buildings[int(c7[0])].x) >= 0.0 else -1)
++		sides.append([DirHorde._tg(A7, DirHorde.T_RSIDE), want, c7.size(), [DirHorde._foldSide(S7, A7, SimHorde.seats), DirHorde._foldSide(S7, A7, SimHorde.seats + 1), DirHorde._foldSide(S7, A7, SimHorde.seats + 2)]])
++	SimCore.dispose(S7)
++	ok(sides[0][2] > 0 and sides[0][0] == sides[0][1] and sides[0][0] != 0 and sides[0][3] == [float(sides[0][0]), float(sides[0][0]), 0.0],
++			"T18 fold: by the start town (%d houses in roof reach) the seat's fold side faces the nearest (%d, want %d); places 1 and 2 fold to it, the third keeps its own circle (%s)" % [sides[0][2], sides[0][0], sides[0][1], str(sides[0][3])])
++	ok(foundNone and sides[1][0] == 0 and sides[1][3] == [0.0, 0.0, 0.0], "T18 fold: where no house is in roof reach, no fold (side %d, places %s)" % [sides[1][0], str(sides[1][3])])
++	# the fold never moves the player; it moves the pack (folded against roof.fold.places 0, the side held before each tick)
++	var tr: Array = []
++	for places in [keepPlaces, 0]:
++		d.roof.fold.places = places
++		var S3 := _stage([[6.0, 0.0, 1], [-6.0, 0.0, 1]], 1.0)
++		var A3 = S3.fighters[0]
++		for k in range(SimHorde.seats, SimHorde.seats + 2):
++			S3.fighters[k].hd.phase = 2
++			S3.fighters[k].hd.ready = S3.tick + 100000   # circling, never winding up: nothing touches the player
++		var px: Array = []
++		var mx: Array = []
++		for t in range(250):
++			DirHorde._ts(A3, DirHorde.T_RSIDE, -1)   # the houses held on the seat's back side (the read every everyTicks would put the real side)
++			SimCore.step(S3, [SimIntent.new(), null, null, null, null])
++			px.append(Vector2(A3.x, A3.y))
++			mx.append(S3.fighters[SimHorde.seats].x)
++		tr.append([px, mx])
++		SimCore.dispose(S3)
++	d.roof.fold.places = keepPlaces
++	var same: bool = tr[0][0] == tr[1][0]
++	var packMoved: bool = tr[0][1] != tr[1][1]
++	ok(same and packMoved, "T18 fold: it never moves the player (the player's 250 ticks equal folded and not: %s); it moves the pack (differs: %s)" % [str(same), str(packMoved)])
++	# the no-offer read: DirHorde.roofWhyForTests reads a closed ration's fall too, and changes nothing (the run's hash the same with it on and off)
++	var hs: Array = []
++	var log: Array = []
++	for on in [false, true]:
++		DirHorde.roofWhyForTests = on
++		DirHorde.roofWhyLog = []
++		var su: Dictionary = PLAYS.duplicate(true)
++		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++		var S8 := SimCore.createSim()
++		SimCore.newMatch(S8, 33, {"p1": false, "p2": true}, su)
++		S8.horde.wave = 2
++		for t in range(2400):
++			S8.fighters[0].hp = S8.fighters[0].maxhp
++			SimCore.step(S8, [_qmasher(S8, 0, t, 12, 1, "XXB"), null, null, null, null])
++			S8.out.fx.clear()
++			S8.out.feed.clear()
++		hs.append(str(SimHash.stateHash(S8).gameplay))
++		if on:
++			log = DirHorde.roofWhyLog.duplicate()
++		SimCore.dispose(S8)
++	DirHorde.roofWhyForTests = false
++	DirHorde.roofWhyLog = []
++	var why: Dictionary = {}
++	for e in log:
++		why[String(e[3])] = int(why.get(String(e[3]), 0)) + 1
++	var known: bool = why.keys().all(func(k): return ["no house in reach", "no house ahead", "outside the cone", "no arc plan", "offered", "ration closed"].has(k))
++	ok(hs[0] == hs[1] and log.size() > 0 and known, "T18 no-offer read: on, the run's hash is the one it has off (%s, %s); %d felling sends read: %s" % [hs[0], hs[1], log.size(), str(why)])
++	# off: nothing of it (a pack fall's ask with the switch off offers no roof)
++	WorldBrunt.setRoof(false)
++	var S4 := _stage([[1.5, 0.0, 1]], 1.0)
++	var A4 = S4.fighters[0]
++	var M5 = S4.fighters[SimHorde.seats]
++	var offAll: Array = DirLaunch.chooseLaunch(S4, A4, M5, SimPower.sendForce(S4, A4, 1800.0, "koFallback"), false, "", 0, true, false, false, 7, true, 1000.0).all.map(func(k): return String(k.name))
++	SimCore.dispose(S4)
++	ok(not offAll.has("ROOF SMASH") and not DirHorde.roofOn(), "T18 off: with World's switch off, even a pack fall's ask offers no roof (%s)" % str(offAll))
++
++
++## The launch_plan line of a pack body's fall this tick (its candidates), or "".
++func _planText(S: SimState, k: int) -> String:
++	for e in S.out.fx:
++		if String(e.type) == "launch_plan" and int(e.target) == k:
++			return String(e.text)
++	return ""
++
+ ## T19: GB-020, the grunt's shrug (Game Design's rulings 2026-12-11 section 2). A grunt winding up shrugs a light (and a shot counting as one): its
+ ## swing holds, its blow comes on its tick, the hit counts toward its toughness, said horde_shrug. A medium, a heavy or a charged shot spoils it; a
+ ## fodder's wind-up is spoiled by any blow, as before; a light that fells it fells it. Seeded: 0 lights spoil a grunt's wind-up (QA's hard row), with
+@@ -3151,6 +3373,7 @@ func _init() -> void:
+ 	_t15()
+ 	_t16()
+ 	_t17()
++	_t18()
+ 	_t19()
+ 	print("HORDE: %d check(s), %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
