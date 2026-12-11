@@ -301154,6 +301154,67 @@
       "expect": null
     },
     {
+      "id": "narrative-place-names-valid",
+      "schema": "narrative-place-names.schema.json",
+      "mutate": [
+        {
+          "file": "data/narrative/place_names.json",
+          "set": {
+            "/schema": "narrative.place_names/2"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "narrative-place-names-version",
+      "schema": "narrative-place-names.schema.json",
+      "mutate": [
+        {
+          "file": "data/narrative/place_names.json",
+          "set": {
+            "/schema": "narrative.place_names/1"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "narrative-place-names-hash",
+      "schema": "narrative-place-names.schema.json",
+      "mutate": [
+        {
+          "file": "data/narrative/place_names.json",
+          "set": {
+            "/hash": "md5"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/hash"
+      }
+    },
+    {
+      "id": "narrative-place-names-max-letters",
+      "schema": "narrative-place-names.schema.json",
+      "mutate": [
+        {
+          "file": "data/narrative/place_names.json",
+          "set": {
+            "/max_letters": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/max_letters"
+      }
+    },
+    {
       "id": "narrative-live-barks-version",
       "schema": "narrative-live-barks.schema.json",
       "mutate": [
