@@ -1,0 +1,34 @@
+reference lines 68 | new lines 73 | identical 55
+--- only in the reference (4007188e):
+  ok   LAN: horde switch on, data/fight/horde.json enabled true (scratch copy only)
+  ok   LAN: planet dials on, data/biomes/dials.json enabled true (dials-on; scratch copy only)
+  ok   LAN: lan_play true in ui/data/features.json (scratch copy only)
+  ok   LAN: the Windows Desktop preset packs net/ but not net/tools/ (exclude_filter starts net/tools/*)
+  NOT EXACTLY MAIN (LAN): horde on, lan_play on, net/ packed (not net/tools/), planet dials on; READ-ME-FIRST.txt and the firewall remover beside the game
+  ok   routes check NOT run: this private LAN build packs net/ on purpose (Netcode horde-lan-pick switch list; Orb and Orb 2 only)
+  ok   what changed since the previous Orb build (<prev>): every switch that differs has a plain-words line: 1 differ, 14 the same
+       + kept_target: now ON (it was off or absent in the previous build): you keep your target (Pile-On): your fighter keeps facing one enemy until you change it, the picture holds that enemy in view, and when your target changes without you choosing it you hear a low knock and feel a small tap in the controller; nothing is drawn
+  ok   windows: README.txt, NOTICES.txt and build_info.json (owner notice, ORB-PRIVATE line): desktop package: README.txt, NOTICES.txt and build_info.json (<c>, <date>) written to <scratch> for windows
+  ok   LAN: the kit folder (ORB_LAN_KIT) holds READ-ME-FIRST.txt and the firewall remover
+  ok   LAN: READ-ME-FIRST.txt and the firewall remover placed beside the game (Netcode; Legal RL-382)
+  note windows: (not a gate for the LAN build, which packs net/ and the firewall notes) the folder verifies (files, magic bytes, embedded pck, notices, lock, ORB-PRIVATE line): desktop package FAILED (windows): the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so
+  NOT EXACTLY MAIN: this build has dev_keys on, reduced_pan_cap on (trial), brawl_hits on (trial), reduced_layout_calm on (trial), music on (trial), landmark_swing on (trial), look_profiles on (trial), beam_trial on (trial), grab_charge on (trial), ballistic_shots on (trial), flee_rules on (trial), beam_segments on (trial), well o
+--- only in the new build:
+  ok   LAN: the note and the firewall remover of docs/net/lan-horde-build in this commit match its README (sha1 251f8a9f, 0417f2c6, 5b3fc845)
+  ok   LAN: this commit's packaging tool can write the network paragraph
+  ok   routes check (lock, bypass words, no net/, feedback target), run before the LAN changes: after them this build packs net/ on purpose: desktop routes check ok: the route scan is clean; the lock is true and the capture hook false in features.json; the six bypass words are the reviewed ones and r
+  ok   LAN: the horde switch (the Pile-On row and the horde run): data/fight/horde.json enabled false -> true (scratch copy only)
+  ok   LAN: the planet dials, as Orb's build has them: data/biomes/dials.json enabled false -> true (scratch copy only)
+  ok   LAN: lan_play in ui/data/features.json: added, true (scratch copy only)
+  ok   LAN: the Windows Desktop preset packs net/ but not net/tools/ (exclude_filter starts net/tools/*; scratch copy only)
+  NOT EXACTLY MAIN (LAN): the horde switch on, the planet dials on, lan_play on, net/ packed (not net/tools/); READ-ME-FIRST.txt and the firewall remover beside the game
+  ok   what changed since the previous Orb build (<c>): every switch that differs has a plain-words line: 0 differ, 15 the same
+  ok   windows: README.txt, NOTICES.txt and build_info.json (owner notice, ORB-PRIVATE line, the network paragraph): desktop package: README.txt, NOTICES.txt and build_info.json (<c>, <date>) written to <scratch> for windows
+  ok   LAN: READ-ME-FIRST.txt, Remove the firewall permission (afterwards).cmd, firewall-remove.ps1 placed beside the game (Netcode's files, byte for byte; the note passed by Legal, RL-382)
+       windows: lan_horde        ON  data/fight/horde.json enabled = true
+       windows: lan_dials        ON  data/biomes/dials.json enabled = true
+       windows: lan_play         ON  ui/data/features.json features.lan_play = true
+  ok   LAN: read from the built program: the horde switch, the planet dials and lan_play are on
+  ok   LAN: read from the built program's file list: net/lan_link.gd is packed and nothing under net/tools/
+  ok   windows: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else
+  NOT EXACTLY MAIN: this build has dev_keys on, reduced_pan_cap on (trial), brawl_hits on (trial), reduced_layout_calm on (trial), music on (trial), landmark_swing on (trial), look_profiles on (trial), beam_trial on (trial), grab_charge on (trial), ballistic_shots on (trial), flee_rules on (trial), beam_segments on (trial), well o

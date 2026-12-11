@@ -1,0 +1,87 @@
+Owner-private desktop build (tools/desktop-local-build.mjs), windows
+commit 7ea374ed569b5461e1d4454bd80e31e1b9da9617 (2026-12-11); on main
+made 2026-12-11T08:40:24.162Z
+made on Windows
+
+ok   the commit unpacked into a scratch copy (the working tree is not read): <scratch>\tree
+ok   LAN: the note and the firewall remover of docs/net/lan-horde-build in this commit match its README (sha1 251f8a9f, 0417f2c6, 5b3fc845)
+ok   LAN: this commit's packaging tool can write the network paragraph
+ok   lock Reduce flashing on (scratch copy only): lock_reduce_flashing set true in <scratch>\tree/ui/data/features.json
+ok   SWITCH dev_keys on in this build (main: off; scratch copy only)
+ok   TRIAL reduced_pan_cap: data/camera/swing.json pieces.reducedPanCap false -> true (scratch copy only)
+ok   TRIAL brawl_hits: audio/data/chunk_cues.json enabled false -> true (scratch copy only)
+ok   TRIAL reduced_layout_calm: data/camera/swing.json pieces.reducedLayoutCalm false -> true (scratch copy only)
+ok   TRIAL music: audio/data/music.json enabled false -> true (scratch copy only)
+ok   TRIAL landmark_swing: data/director/swing.json landmark.enabled false -> true (scratch copy only)
+ok   TRIAL look_profiles: data/look/look.json enabled false -> true (scratch copy only)
+ok   TRIAL beam_trial: data/director/interrupts.json beamPlays.space.enabled false -> true (scratch copy only)
+ok   TRIAL grab_charge: data/director/interrupts.json grabCharge.enabled false -> true (scratch copy only)
+ok   TRIAL ballistic_shots: data/fight/shots.json ballistic.enabled false -> true (scratch copy only)
+ok   TRIAL flee_rules: data/fight/vitals.json flee.enabled false -> true (scratch copy only)
+ok   TRIAL beam_segments: data/fight/beamseg.json enabled false -> true (scratch copy only)
+ok   TRIAL well: data/fight/well.json enabled false -> true (scratch copy only)
+ok   TRIAL fast_settle: data/input/timing.json switches.fastSettle false -> true (scratch copy only)
+ok   TRIAL kept_target: data/director/interrupts.json target.enabled false -> true (scratch copy only)
+ok   TRIAL kept_target: data/input/timing.json switches.hapticTarget false -> true (scratch copy only)
+ok   TRIAL kept_target: data/camera/swing.json pieces.hordeTargetFrame false -> true (scratch copy only)
+ok   TRIAL kept_target: ui/data/features.json features.target_tap_live false -> true (scratch copy only)
+ok   version number into the export presets: version fields set in <scratch>\tree/export_presets.cfg: application/file_version="0.1.2.0", application/product_version="0.1.2.0", application/version="0.1.2"
+ok   routes check (lock, bypass words, no net/, feedback target), run before the LAN changes: after them this build packs net/ on purpose: desktop routes check ok: the route scan is clean; the lock is true and the capture hook false in features.json; the six bypass words are the reviewed ones and r
+ok   LAN: the horde switch (the Pile-On row and the horde run): data/fight/horde.json enabled false -> true (scratch copy only)
+ok   LAN: the planet dials, as Orb's build has them: data/biomes/dials.json enabled false -> true (scratch copy only)
+ok   LAN: lan_play in ui/data/features.json: added, true (scratch copy only)
+ok   LAN: the Windows Desktop preset packs net/ but not net/tools/ (exclude_filter starts net/tools/*; scratch copy only)
+NOT EXACTLY MAIN (LAN): the horde switch on, the planet dials on, lan_play on, net/ packed (not net/tools/); READ-ME-FIRST.txt and the firewall remover beside the game
+ok   build_info.json written: wrote <scratch>\tree\build_info.json: commit 7ea374e, date 2026-12-11, version 0.1.2
+ok   build_info.json names the switches changed: {"features":{"dev_keys":true},"trial":["reduced_pan_cap","brawl_hits","reduced_layout_calm","music","landmark_swing","look_profiles","beam_trial","grab_charge","ballistic_shots","flee_rules","beam_segments","well","fast_settle","kept_target"]}
+ok   what changed since the previous Orb build (4007188e): every switch that differs has a plain-words line: 0 differ, 15 the same
+ok   the export templates placed in the build's own data folder: 3 file(s)
+ok   import: exit 0
+ok   the project's own bench prints a gameplay hash: gameplay hash at tick 2400: 1c3ba004046dea19
+ok   export "Windows Desktop" (release, Compatibility, x86_64, pck embedded): 121654656 bytes
+ok   the windows program's bench prints the same gameplay hash as the project's: gameplay hash at tick 2400: 1c3ba004046dea19 | gameplay hash at tick 2400: 1c3ba004046dea19
+ok   windows: README.txt, NOTICES.txt and build_info.json (owner notice, ORB-PRIVATE line, the network paragraph): desktop package: README.txt, NOTICES.txt and build_info.json (7ea374e, 2026-12-11) written to <scratch>\pkg-windows\orb-combat-ex-ORB-PRIVATE-windows-x86_64 for windows
+ok   LAN: READ-ME-FIRST.txt, Remove the firewall permission (afterwards).cmd, firewall-remove.ps1 placed beside the game (Netcode's files, byte for byte; the note passed by Legal, RL-382)
+     windows: lock_reduce_flashing true (asked true)
+     windows: capture_hook false (asked false)
+     windows: testers_package false (asked false)
+     windows: dev_keys true (reported only)
+ok   windows: read from the built program's own data: the safety switches are as the audience needs
+ok   windows: the built program holds dev_keys on
+     windows: reduced_pan_cap  ON  data/camera/swing.json pieces.reducedPanCap = true
+     windows: brawl_hits       ON  audio/data/chunk_cues.json enabled = true
+     windows: reduced_layout_calm ON  data/camera/swing.json pieces.reducedLayoutCalm = true
+     windows: music            ON  audio/data/music.json enabled = true
+     windows: landmark_swing   ON  data/director/swing.json landmark.enabled = true
+     windows: look_profiles    ON  data/look/look.json enabled = true
+     windows: beam_trial       ON  data/director/interrupts.json beamPlays.space.enabled = true
+     windows: grab_charge      ON  data/director/interrupts.json grabCharge.enabled = true
+     windows: ballistic_shots  ON  data/fight/shots.json ballistic.enabled = true
+     windows: flee_rules       ON  data/fight/vitals.json flee.enabled = true
+     windows: beam_segments    ON  data/fight/beamseg.json enabled = true
+     windows: well             ON  data/fight/well.json enabled = true
+     windows: fast_settle      ON  data/input/timing.json switches.fastSettle = true
+     windows: kept_target      ON  data/director/interrupts.json target.enabled = true
+     windows: kept_target      ON  data/input/timing.json switches.hapticTarget = true
+     windows: kept_target      ON  data/camera/swing.json pieces.hordeTargetFrame = true
+     windows: kept_target      ON  ui/data/features.json features.target_tap_live = true
+ok   windows: read from the built program: the 14 trial switch(es) asked for are on and the other 0 off
+     windows: lan_horde        ON  data/fight/horde.json enabled = true
+     windows: lan_dials        ON  data/biomes/dials.json enabled = true
+     windows: lan_play         ON  ui/data/features.json features.lan_play = true
+ok   LAN: read from the built program: the horde switch, the planet dials and lan_play are on
+ok   LAN: read from the built program's file list: net/lan_link.gd is packed and nothing under net/tools/
+ok   windows: zipped: 45423178 bytes
+ok   windows: unzipped somewhere new, the way a player does
+ok   windows: the archive holds the one folder and nothing beside it (RL-320)
+ok   windows: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else
+windows: the unpacked folder holds exactly (Legal RL-320 (1)): NOTICES.txt 87824, READ-ME-FIRST.txt 2439, README.txt 2566, Remove the firewall permission (afterwards).cmd 95, build_info.json 301, firewall-remove.ps1 774, orb-combat-ex.exe 121654656
+
+file orb-combat-ex-ORB-PRIVATE-windows-x86_64-7ea374ed-lan-horde.zip
+size 45423178 bytes
+sha256 a7de331179659727ed6c4b00a0786539351ef932588d8c34ff956e6c629ca75a
+version 0.1.2
+bench gameplay hash at tick 2400: 1c3ba004046dea19 (the program was played here)
+
+NOT EXACTLY MAIN: this build has dev_keys on, reduced_pan_cap on (trial), brawl_hits on (trial), reduced_layout_calm on (trial), music on (trial), landmark_swing on (trial), look_profiles on (trial), beam_trial on (trial), grab_charge on (trial), ballistic_shots on (trial), flee_rules on (trial), beam_segments on (trial), well on (trial), fast_settle on (trial), kept_target on (trial), the LAN changes above (horde, planet dials, lan_play, net/ packed).
+For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.

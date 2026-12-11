@@ -163,3 +163,16 @@ An added `override.cfg` (which makes the program load any script it names), a pa
 **The developer keys are not a trial row** (since 2026-12-01): the list holds only switches meant to land on main, and the keys never will (Accessibility C15, M3). Add `--feature dev_keys=on` to Orb's own build when they are wanted; leave it out and the build has none. A testers' package takes no `--feature`, and its check refuses a program whose own data has the keys on.
 
 Builds the owner-private pair with every switch of `tools/trial-switches.json` on (name some to turn on only those: `--trial ballistic_shots`). A trial switch is a value in a data file that is off on main and on in Orb's build; its row is added by whoever lands the switch, in the same change. After each export the rows are read out of the built program's own data: those asked for must be on, all others off, and the build fails otherwise. The record says `NOT EXACTLY MAIN`, `build_info.json` holds `trial`, and the files go to `homework/Files/desktop/<commit8>-ORB-PRIVATE-switches/`. Refused for testers. `node tools/trial-switches.mjs --list` shows the rows; `--check` (in CI) fails when a row no longer fits the tree and notes one main has turned on.
+
+## Orb's LAN build (2026-12-11)
+
+    node tools/desktop-local-build.mjs --lan --trial --feature dev_keys=on
+
+Pile-On for two, one player on each PC, over the home network. The list it follows is Netcode's, `docs/net/lan-horde-build/README.md`. `--trial` and `--feature` are as above and are not required.
+
+- **Who and where.** Orb and Orb 2 only. Windows only (`--platform` can be left out). Refused for `--audience testers` and in a CI run: a public build never packs `net/` (Legal RL-204, RL-374). The public and testers' paths are unchanged.
+- **What it changes, in the scratch copy only:** the horde switch on (`data/fight/horde.json`), the planet dials on (`data/biomes/dials.json`), `lan_play` on (added to `ui/data/features.json`), and the Windows Desktop preset packs `net/` but not `net/tools/`. The routes check runs first, on the tree without these four changes (lock, bypass words, feedback target and the rest), because after them it would refuse `net/` by design.
+- **What goes beside the game:** `READ-ME-FIRST.txt` and the firewall remover (the `.cmd` and the `.ps1`), the commit's own bytes. Each must match the sha1 in Netcode's README, so a changed text needs its table row changed with it. The CI self-test checks that too.
+- **README.txt** carries Legal's network paragraph (`--private --net`).
+- **Read back from the built program:** the three switches, `net/lan_link.gd` packed and nothing under `net/tools/`. The folder verify must report exactly four differences (the network is packed; three files are beside the game) and nothing else.
+- **Where it lands:** `homework/Files/desktop/<commit8>-ORB-PRIVATE-lan-horde/`, the zip ending `-lan-horde`. Copy the same zip to both PCs: a different copy is refused when they connect.

@@ -6,7 +6,9 @@ import { existsSync } from 'node:fs';
 import { linkTemplates } from './lib/userdata.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv } from './desktop-local-build.mjs';
+import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv, lanArg, lanFeature, lanPreset, lanKit, lanPackProblems, lanVerifyProblems, LAN_KIT, LAN_KIT_DIR, LAN_ROWS } from './desktop-local-build.mjs';
+import { spawnSync } from 'node:child_process';
+import { presetsOf, extraFileProblems } from './desktop-package.mjs';
 import { ARCHIVES } from './store/itch-push.mjs';
 let bad = 0, n = 0;
 const check = (name, ok, extra) => { n++; if (!ok) { bad++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -83,5 +85,42 @@ check("the build runs the testers' preflight (words final, channel filled) befor
 check('the build places the templates before the import, and the import and exports use the build\'s own data folders', src.indexOf('only: templatesNeeded(platforms)') > 0 && src.indexOf('only: templatesNeeded(platforms)') < src.indexOf("'--import'"));
 check('the build refuses anything beside the package folder in the unpacked archive, before it checks the folder (RL-320)', src.indexOf('besideProblems(chk, n.folder)') > 0 && src.indexOf('besideProblems(chk, n.folder)') < src.indexOf("[pkgTool, 'verify'"));
 check('the record lists the unpacked folder\'s files, and the switch rows come from the built program, not the tree (RL-320 (1); verify from packed data)', /the unpacked folder holds exactly/.test(src) && /switchReadback\(readFileSync\(bin\)/.test(src));
+// ---- the LAN build (--lan; Netcode's list in docs/net/lan-horde-build/README.md) ---------------------------------------------------------------------------------------------------------------------------
+{
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const L = (args, audience = 'owner', platform = 'windows', env = {}) => lanArg(args, audience, platform, env);
+  check('--lan: off when not given; on for an owner\'s Windows build, with --trial and --feature beside it', !L([]).lan && L([]).problems.length === 0 && L(['--lan', '--trial', '--feature', 'dev_keys=on']).lan && L(['--lan', '--trial', '--feature', 'dev_keys=on']).problems.length === 0);
+  check('--lan is refused for a testers\' package, in a CI run, for Linux or both, with a value, and with lan_play named by --feature', /testers/.test(L(['--lan'], 'testers').problems.join()) && /CI run/.test(L(['--lan'], 'owner', 'windows', { CI: 'true' }).problems.join()) && /CI run/.test(L(['--lan'], 'owner', 'windows', { GITHUB_ACTIONS: 'true' }).problems.join()) && /Windows only/.test(L(['--lan'], 'owner', 'linux').problems.join()) && /Windows only/.test(L(['--lan'], 'owner', 'windows and linux').problems.join()) && /no value/.test(L(['--lan=yes']).problems.join()) && /sets lan_play itself/.test(L(['--lan', '--feature', 'lan_play=on']).problems.join()));
+  const tool = join(root, 'tools', 'desktop-local-build.mjs');
+  const cli = (args, extra = {}) => { const env = { ...process.env, ...extra }; for (const k of ['CI', 'GITHUB_ACTIONS']) if (!(k in extra)) delete env[k]; return spawnSync(process.execPath, [tool, ...args, '--commit', 'no-such-commit'], { encoding: 'utf8', env, timeout: 60000 }); };   // the made-up commit: if a refusal were ever lost, the command stops there and never builds
+  const r1 = cli(['--lan', '--audience', 'testers', '--builds-yes', '2026-12-11']), r2 = cli(['--lan'], { CI: 'true' }), r3 = cli(['--lan', '--platform', 'both']);
+  check('the command itself refuses (exit 2, before anything is copied or built): testers, a CI run, both platforms', [r1, r2, r3].every((r) => r.status === 2 && /REFUSED/.test(r.stderr) && !/ok  /.test(r.stdout)) && /testers/.test(r1.stderr) && /CI run/.test(r2.stderr) && /Windows only/.test(r3.stderr), [r1, r2, r3].map((r) => r.status + ' ' + String(r.stderr).slice(0, 80)).join(' | '));
+  const ln = names('148f4e16', 'windows', 'owner', true, true);
+  check('a LAN build is filed apart (<commit8>-ORB-PRIVATE-lan-horde, the zip ending -lan-horde), the folder inside keeps its name, the first run does not take it, and a testers\' name never carries it', ln.defaultOut.endsWith('148f4e16-ORB-PRIVATE-lan-horde') && ln.archive === 'orb-combat-ex-ORB-PRIVATE-windows-x86_64-148f4e16-lan-horde.zip' && ln.folder === names('148f4e16').folder && !/ORB-PRIVATE-windows-x86_64-[0-9a-f]+\.zip$/.test(ln.archive) && !/lan/.test(names('148f4e16', 'windows', 'testers', true, true).defaultOut + names('148f4e16', 'windows', 'testers', true, true).archive));
+  const feats = readFileSync(join(root, 'ui', 'data', 'features.json'), 'utf8');
+  const lf = lanFeature(feats), a0 = feats.split(NL), a1 = lf.text.split(NL);
+  check('lan_play goes into the real features.json as one added line (or one flipped line), and nothing else changes', JSON.parse(lf.text).features.lan_play === true && a1.length - a0.length === (JSON.parse(feats).features.lan_play === undefined ? 1 : 0) && a1.filter((l) => !a0.includes(l)).length <= 1 && Object.entries(JSON.parse(feats).features).every(([k, v]) => k === 'lan_play' || JSON.stringify(JSON.parse(lf.text).features[k]) === JSON.stringify(v)), lf.did);
+  const small = '{\n  "features": {\n    "lan_play": false,\n    "x": true\n  }\n}';
+  check('lan_play false is flipped, true is left alone', lanFeature(small).did === 'false -> true' && JSON.parse(lanFeature(small).text).features.lan_play === true && lanFeature(lanFeature(small).text).did === 'was already true');
+  const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').replace(/\r\n/g, NL);
+  const lp = lanPreset(presets), p0 = presets.split(NL), changedLines = lp.split(NL).filter((l, i) => l !== p0[i]);
+  check('the real export_presets.cfg: one line changes (Windows Desktop packs net/ but not net/tools/); every other preset that excluded net/* still does', changedLines.length === 1 && changedLines[0].startsWith('exclude_filter="net/tools/*, ') && presetsOf(lp).find((p) => p.name === 'Windows Desktop').exclude.includes('net/tools/*') && !presetsOf(lp).find((p) => p.name === 'Windows Desktop').exclude.includes('net/*') && ['Linux', 'macOS'].every((n2) => presetsOf(lp).find((p) => p.name === n2).exclude.includes('net/*')));
+  let twice = 0; try { lanPreset(lp); } catch { twice++; }
+  check('a preset file that does not start the way it should is refused, not half edited', twice === 1);
+  check('the two data switches are keys of this tree (a renamed key stops the build here, not on test day)', LAN_ROWS.filter((r) => r.id !== 'lan_play').every((r) => typeof r.path.reduce((o, k) => (o || {})[k], JSON.parse(readFileSync(join(root, r.file), 'utf8'))) === 'boolean'));
+  const read = (name) => { try { return Buffer.from(readFileSync(join(root, LAN_KIT_DIR, name), 'utf8').replace(/\r\n/g, NL)); } catch { return null; } };   // LF, as git stores them (a checkout may write CRLF)
+  const readme = String(read('README.md'));
+  const kit = lanKit(readme, read);
+  check('the note and the firewall remover match the sha1s in Netcode\'s README', kit.problems.length === 0 && kit.files.map((f) => f.name).join() === LAN_KIT.join(), kit.problems.join('; '));
+  check('a changed or missing text is refused', /the README says/.test(lanKit(readme, (n2) => (n2 === LAN_KIT[0] ? Buffer.from('changed') : read(n2))).problems.join()) && /is not in/.test(lanKit(readme, (n2) => (n2 === LAN_KIT[1] ? null : read(n2))).problems.join()) && /gives no sha1/.test(lanKit('no table', read).problems.join()));
+  check('the pack list: net/lan_link.gd in and nothing under net/tools/ passes; either wrong is refused', lanPackProblems(['res://net/lan_link.gd', 'res://ui/x.gd']).length === 0 && lanPackProblems(['net/lan_link.gdc']).length === 0 && /did not go in/.test(lanPackProblems(['res://ui/x.gd']).join()) && /net\/tools/.test(lanPackProblems(['res://net/lan_link.gd', 'res://net/tools/trial.gd']).join()));
+  const F = (s) => 'desktop package FAILED (windows): ' + s;
+  const extras = extraFileProblems('windows', ['README.txt', 'NOTICES.txt', 'build_info.json', 'orb-combat-ex.exe', ...LAN_KIT], { testers: false });
+  const good = [...extras, 'the package carries scripts from res://net/ (online play): the privacy line says so'].map(F).join(NL);
+  check('the folder verify of a LAN build passes on exactly the four LAN differences, in the packaging tool\'s own words', extras.length === 3 && lanVerifyProblems(good).length === 0, lanVerifyProblems(good).join(' | '));
+  check('any other verify failure, an extra file, or a verify that did not see net/ stops the build', /unexpected/.test(lanVerifyProblems(good + NL + F('README.txt does not carry the ORB-PRIVATE line')).join()) && /unexpected/.test(lanVerifyProblems(good + NL + F('override.cfg is in the package folder but not in its manifest: x')).join()) && /net\/ packed/.test(lanVerifyProblems(extras.map(F).join(NL)).join()) && lanVerifyProblems('desktop package ok (windows)').length === 4);
+  const at = (s) => src.indexOf(s);
+  check('the LAN steps are in order: refused before the commit is copied, the texts checked before the import, the switches and the preset changed only after the routes check, read back after the export; the plain verify is unchanged', at('lanArg(a, audience') > 0 && at('lanArg(a, audience') < at('mkdtempSync(join(tmpdir()') && at('lanKit(String(blob') < at("'--import'") && at("'routes', '--root'") < at('for (const row of LAN_ROWS)') && at('for (const row of LAN_ROWS)') < at("'write-build-info.mjs'), '--commit'") && at('readBack(bytes, LAN_ROWS, LAN_ROWS)') > at("'--export-release'") && /if \(!lan\) step\(`\$\{platform\}: the folder verifies/.test(src) && /\.\.\.\(lan \? \['--net'\] : \[\]\)/.test(src));
+}
 console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

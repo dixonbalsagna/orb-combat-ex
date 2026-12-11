@@ -1,0 +1,347 @@
+diff --git a/docs/tools/desktop-builds.md b/docs/tools/desktop-builds.md
+index c23c6895e..46a96b30e 100644
+--- a/docs/tools/desktop-builds.md
++++ b/docs/tools/desktop-builds.md
+@@ -163,3 +163,16 @@ An added `override.cfg` (which makes the program load any script it names), a pa
+ **The developer keys are not a trial row** (since 2026-12-01): the list holds only switches meant to land on main, and the keys never will (Accessibility C15, M3). Add `--feature dev_keys=on` to Orb's own build when they are wanted; leave it out and the build has none. A testers' package takes no `--feature`, and its check refuses a program whose own data has the keys on.
+ 
+ Builds the owner-private pair with every switch of `tools/trial-switches.json` on (name some to turn on only those: `--trial ballistic_shots`). A trial switch is a value in a data file that is off on main and on in Orb's build; its row is added by whoever lands the switch, in the same change. After each export the rows are read out of the built program's own data: those asked for must be on, all others off, and the build fails otherwise. The record says `NOT EXACTLY MAIN`, `build_info.json` holds `trial`, and the files go to `homework/Files/desktop/<commit8>-ORB-PRIVATE-switches/`. Refused for testers. `node tools/trial-switches.mjs --list` shows the rows; `--check` (in CI) fails when a row no longer fits the tree and notes one main has turned on.
++
++## Orb's LAN build (2026-12-11)
++
++    node tools/desktop-local-build.mjs --lan --trial --feature dev_keys=on
++
++Pile-On for two, one player on each PC, over the home network. The list it follows is Netcode's, `docs/net/lan-horde-build/README.md`. `--trial` and `--feature` are as above and are not required.
++
++- **Who and where.** Orb and Orb 2 only. Windows only (`--platform` can be left out). Refused for `--audience testers` and in a CI run: a public build never packs `net/` (Legal RL-204, RL-374). The public and testers' paths are unchanged.
++- **What it changes, in the scratch copy only:** the horde switch on (`data/fight/horde.json`), the planet dials on (`data/biomes/dials.json`), `lan_play` on (added to `ui/data/features.json`), and the Windows Desktop preset packs `net/` but not `net/tools/`. The routes check runs first, on the tree without these four changes (lock, bypass words, feedback target and the rest), because after them it would refuse `net/` by design.
++- **What goes beside the game:** `READ-ME-FIRST.txt` and the firewall remover (the `.cmd` and the `.ps1`), the commit's own bytes. Each must match the sha1 in Netcode's README, so a changed text needs its table row changed with it. The CI self-test checks that too.
++- **README.txt** carries Legal's network paragraph (`--private --net`).
++- **Read back from the built program:** the three switches, `net/lan_link.gd` packed and nothing under `net/tools/`. The folder verify must report exactly four differences (the network is packed; three files are beside the game) and nothing else.
++- **Where it lands:** `homework/Files/desktop/<commit8>-ORB-PRIVATE-lan-horde/`, the zip ending `-lan-horde`. Copy the same zip to both PCs: a different copy is refused when they connect.
+diff --git a/tools/desktop-local-build-selftest.mjs b/tools/desktop-local-build-selftest.mjs
+index b9e45eb00..b61e8a85a 100644
+--- a/tools/desktop-local-build-selftest.mjs
++++ b/tools/desktop-local-build-selftest.mjs
+@@ -6,7 +6,9 @@ import { existsSync } from 'node:fs';
+ import { linkTemplates } from './lib/userdata.mjs';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv } from './desktop-local-build.mjs';
++import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv, lanArg, lanFeature, lanPreset, lanKit, lanPackProblems, lanVerifyProblems, LAN_KIT, LAN_KIT_DIR, LAN_ROWS } from './desktop-local-build.mjs';
++import { spawnSync } from 'node:child_process';
++import { presetsOf, extraFileProblems } from './desktop-package.mjs';
+ import { ARCHIVES } from './store/itch-push.mjs';
+ let bad = 0, n = 0;
+ const check = (name, ok, extra) => { n++; if (!ok) { bad++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+@@ -83,5 +85,42 @@ check("the build runs the testers' preflight (words final, channel filled) befor
+ check('the build places the templates before the import, and the import and exports use the build\'s own data folders', src.indexOf('only: templatesNeeded(platforms)') > 0 && src.indexOf('only: templatesNeeded(platforms)') < src.indexOf("'--import'"));
+ check('the build refuses anything beside the package folder in the unpacked archive, before it checks the folder (RL-320)', src.indexOf('besideProblems(chk, n.folder)') > 0 && src.indexOf('besideProblems(chk, n.folder)') < src.indexOf("[pkgTool, 'verify'"));
+ check('the record lists the unpacked folder\'s files, and the switch rows come from the built program, not the tree (RL-320 (1); verify from packed data)', /the unpacked folder holds exactly/.test(src) && /switchReadback\(readFileSync\(bin\)/.test(src));
++// ---- the LAN build (--lan; Netcode's list in docs/net/lan-horde-build/README.md) ---------------------------------------------------------------------------------------------------------------------------
++{
++  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
++  const L = (args, audience = 'owner', platform = 'windows', env = {}) => lanArg(args, audience, platform, env);
++  check('--lan: off when not given; on for an owner\'s Windows build, with --trial and --feature beside it', !L([]).lan && L([]).problems.length === 0 && L(['--lan', '--trial', '--feature', 'dev_keys=on']).lan && L(['--lan', '--trial', '--feature', 'dev_keys=on']).problems.length === 0);
++  check('--lan is refused for a testers\' package, in a CI run, for Linux or both, with a value, and with lan_play named by --feature', /testers/.test(L(['--lan'], 'testers').problems.join()) && /CI run/.test(L(['--lan'], 'owner', 'windows', { CI: 'true' }).problems.join()) && /CI run/.test(L(['--lan'], 'owner', 'windows', { GITHUB_ACTIONS: 'true' }).problems.join()) && /Windows only/.test(L(['--lan'], 'owner', 'linux').problems.join()) && /Windows only/.test(L(['--lan'], 'owner', 'windows and linux').problems.join()) && /no value/.test(L(['--lan=yes']).problems.join()) && /sets lan_play itself/.test(L(['--lan', '--feature', 'lan_play=on']).problems.join()));
++  const tool = join(root, 'tools', 'desktop-local-build.mjs');
++  const cli = (args, extra = {}) => { const env = { ...process.env, ...extra }; for (const k of ['CI', 'GITHUB_ACTIONS']) if (!(k in extra)) delete env[k]; return spawnSync(process.execPath, [tool, ...args, '--commit', 'no-such-commit'], { encoding: 'utf8', env, timeout: 60000 }); };   // the made-up commit: if a refusal were ever lost, the command stops there and never builds
++  const r1 = cli(['--lan', '--audience', 'testers', '--builds-yes', '2026-12-11']), r2 = cli(['--lan'], { CI: 'true' }), r3 = cli(['--lan', '--platform', 'both']);
++  check('the command itself refuses (exit 2, before anything is copied or built): testers, a CI run, both platforms', [r1, r2, r3].every((r) => r.status === 2 && /REFUSED/.test(r.stderr) && !/ok  /.test(r.stdout)) && /testers/.test(r1.stderr) && /CI run/.test(r2.stderr) && /Windows only/.test(r3.stderr), [r1, r2, r3].map((r) => r.status + ' ' + String(r.stderr).slice(0, 80)).join(' | '));
++  const ln = names('148f4e16', 'windows', 'owner', true, true);
++  check('a LAN build is filed apart (<commit8>-ORB-PRIVATE-lan-horde, the zip ending -lan-horde), the folder inside keeps its name, the first run does not take it, and a testers\' name never carries it', ln.defaultOut.endsWith('148f4e16-ORB-PRIVATE-lan-horde') && ln.archive === 'orb-combat-ex-ORB-PRIVATE-windows-x86_64-148f4e16-lan-horde.zip' && ln.folder === names('148f4e16').folder && !/ORB-PRIVATE-windows-x86_64-[0-9a-f]+\.zip$/.test(ln.archive) && !/lan/.test(names('148f4e16', 'windows', 'testers', true, true).defaultOut + names('148f4e16', 'windows', 'testers', true, true).archive));
++  const feats = readFileSync(join(root, 'ui', 'data', 'features.json'), 'utf8');
++  const lf = lanFeature(feats), a0 = feats.split(NL), a1 = lf.text.split(NL);
++  check('lan_play goes into the real features.json as one added line (or one flipped line), and nothing else changes', JSON.parse(lf.text).features.lan_play === true && a1.length - a0.length === (JSON.parse(feats).features.lan_play === undefined ? 1 : 0) && a1.filter((l) => !a0.includes(l)).length <= 1 && Object.entries(JSON.parse(feats).features).every(([k, v]) => k === 'lan_play' || JSON.stringify(JSON.parse(lf.text).features[k]) === JSON.stringify(v)), lf.did);
++  const small = '{\n  "features": {\n    "lan_play": false,\n    "x": true\n  }\n}';
++  check('lan_play false is flipped, true is left alone', lanFeature(small).did === 'false -> true' && JSON.parse(lanFeature(small).text).features.lan_play === true && lanFeature(lanFeature(small).text).did === 'was already true');
++  const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').replace(/\r\n/g, NL);
++  const lp = lanPreset(presets), p0 = presets.split(NL), changedLines = lp.split(NL).filter((l, i) => l !== p0[i]);
++  check('the real export_presets.cfg: one line changes (Windows Desktop packs net/ but not net/tools/); every other preset that excluded net/* still does', changedLines.length === 1 && changedLines[0].startsWith('exclude_filter="net/tools/*, ') && presetsOf(lp).find((p) => p.name === 'Windows Desktop').exclude.includes('net/tools/*') && !presetsOf(lp).find((p) => p.name === 'Windows Desktop').exclude.includes('net/*') && ['Linux', 'macOS'].every((n2) => presetsOf(lp).find((p) => p.name === n2).exclude.includes('net/*')));
++  let twice = 0; try { lanPreset(lp); } catch { twice++; }
++  check('a preset file that does not start the way it should is refused, not half edited', twice === 1);
++  check('the two data switches are keys of this tree (a renamed key stops the build here, not on test day)', LAN_ROWS.filter((r) => r.id !== 'lan_play').every((r) => typeof r.path.reduce((o, k) => (o || {})[k], JSON.parse(readFileSync(join(root, r.file), 'utf8'))) === 'boolean'));
++  const read = (name) => { try { return Buffer.from(readFileSync(join(root, LAN_KIT_DIR, name), 'utf8').replace(/\r\n/g, NL)); } catch { return null; } };   // LF, as git stores them (a checkout may write CRLF)
++  const readme = String(read('README.md'));
++  const kit = lanKit(readme, read);
++  check('the note and the firewall remover match the sha1s in Netcode\'s README', kit.problems.length === 0 && kit.files.map((f) => f.name).join() === LAN_KIT.join(), kit.problems.join('; '));
++  check('a changed or missing text is refused', /the README says/.test(lanKit(readme, (n2) => (n2 === LAN_KIT[0] ? Buffer.from('changed') : read(n2))).problems.join()) && /is not in/.test(lanKit(readme, (n2) => (n2 === LAN_KIT[1] ? null : read(n2))).problems.join()) && /gives no sha1/.test(lanKit('no table', read).problems.join()));
++  check('the pack list: net/lan_link.gd in and nothing under net/tools/ passes; either wrong is refused', lanPackProblems(['res://net/lan_link.gd', 'res://ui/x.gd']).length === 0 && lanPackProblems(['net/lan_link.gdc']).length === 0 && /did not go in/.test(lanPackProblems(['res://ui/x.gd']).join()) && /net\/tools/.test(lanPackProblems(['res://net/lan_link.gd', 'res://net/tools/trial.gd']).join()));
++  const F = (s) => 'desktop package FAILED (windows): ' + s;
++  const extras = extraFileProblems('windows', ['README.txt', 'NOTICES.txt', 'build_info.json', 'orb-combat-ex.exe', ...LAN_KIT], { testers: false });
++  const good = [...extras, 'the package carries scripts from res://net/ (online play): the privacy line says so'].map(F).join(NL);
++  check('the folder verify of a LAN build passes on exactly the four LAN differences, in the packaging tool\'s own words', extras.length === 3 && lanVerifyProblems(good).length === 0, lanVerifyProblems(good).join(' | '));
++  check('any other verify failure, an extra file, or a verify that did not see net/ stops the build', /unexpected/.test(lanVerifyProblems(good + NL + F('README.txt does not carry the ORB-PRIVATE line')).join()) && /unexpected/.test(lanVerifyProblems(good + NL + F('override.cfg is in the package folder but not in its manifest: x')).join()) && /net\/ packed/.test(lanVerifyProblems(extras.map(F).join(NL)).join()) && lanVerifyProblems('desktop package ok (windows)').length === 4);
++  const at = (s) => src.indexOf(s);
++  check('the LAN steps are in order: refused before the commit is copied, the texts checked before the import, the switches and the preset changed only after the routes check, read back after the export; the plain verify is unchanged', at('lanArg(a, audience') > 0 && at('lanArg(a, audience') < at('mkdtempSync(join(tmpdir()') && at('lanKit(String(blob') < at("'--import'") && at("'routes', '--root'") < at('for (const row of LAN_ROWS)') && at('for (const row of LAN_ROWS)') < at("'write-build-info.mjs'), '--commit'") && at('readBack(bytes, LAN_ROWS, LAN_ROWS)') > at("'--export-release'") && /if \(!lan\) step\(`\$\{platform\}: the folder verifies/.test(src) && /\.\.\.\(lan \? \['--net'\] : \[\]\)/.test(src));
++}
+ console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);
+ process.exit(bad ? 1 : 0);
+diff --git a/tools/desktop-local-build.mjs b/tools/desktop-local-build.mjs
+index b0ae77ad0..59df2f784 100644
+--- a/tools/desktop-local-build.mjs
++++ b/tools/desktop-local-build.mjs
+@@ -1,6 +1,6 @@
+ // The owner-private desktop build, made on Orb's own PC with one command (A-TOOLS-01; Legal RL-262 section 1: "on Orb's own PC with the same packaging script the outside package uses, with the same route scan, the
+ // same notices and the same warning"; the file is never made or kept by a CI run). Windows and Linux (the Linux half added 2026-11-23, path to Alpha 1 job 7).
+-//   node tools/desktop-local-build.mjs [--platform windows|linux|both] [--commit <rev>] [--out <folder>] [--godot <exe>] [--frames 2400] [--keep-scratch] [--with-working-tools]
++//   node tools/desktop-local-build.mjs [--platform windows|linux|both] [--commit <rev>] [--out <folder>] [--godot <exe>] [--frames 2400] [--keep-scratch] [--with-working-tools] [--lan]
+ //   --platform: default both. The Linux package is a .tar.gz written by tools/lib/targz.mjs (the program 0755, the rest 0644: Windows' own tar cannot give a file an executable bit). The Linux program is an ELF and is
+ //   PLAYED only on a Linux machine; on this PC it is exported, packed, unpacked and read (magic bytes, pck, notices, lock, the executable bit in the archive), and its record says it was not played here
+ //   (the desktop-builds.yml run plays it on a Linux runner and compares the hash with the project's).
+@@ -31,6 +31,12 @@
+ // WHAT CHANGED (the EP, 2026-12-06): a switch build's record lists every switch that differs from the previous Orb build (the newest other record beside it, or --previous <record or folder>), each with its
+ // owner's plain-words line from tools/trial-switches.json (tools/build-changes.mjs); a changed switch with no line stops the build.
+ // THE DEVELOPER KEYS are not a trial row (they never land on main): Orb's own build takes them by name, --trial --feature dev_keys=on. A testers' package refuses --feature, and its check refuses packed dev keys.
++// THE LAN BUILD (the EP, 2026-12-11): --lan makes Orb's Pile-On build for two PCs on the home network, from Netcode's list (docs/net/lan-horde-build/README.md):
++//   node tools/desktop-local-build.mjs --lan [--trial ...] [--feature ...]
++// Windows only. Owner-private only: refused for --audience testers and in a CI run (public builds never pack net/: Legal RL-204, RL-374). Scratch copy only, after the lock, the switches and the routes check have
++// run on the tree without it: the horde switch and the planet dials on, lan_play on, net/ packed without net/tools/. The README gets Legal's network paragraph, Netcode's note and firewall remover are placed
++// beside the game (byte for byte the commit's files, their sha1 checked against that README), the three switches and the packed net/ are read back from the built program, and the folder verify must report
++// exactly the LAN differences and nothing else. Filed in <commit8>-ORB-PRIVATE-lan-horde, the archive ending -lan-horde.
+ // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+@@ -42,7 +48,7 @@ import { fileURLToPath } from 'node:url';
+ import { cleanPaths } from './record-paths.mjs';
+ import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
+ import { linkTemplates } from './lib/userdata.mjs';
+-import { besideProblems } from './desktop-package.mjs';
++import { besideProblems, packPaths, presetsOf } from './desktop-package.mjs';
+ import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
+ import { CHANNEL_FILE } from './desktop-package.mjs';
+ import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
+@@ -56,9 +62,9 @@ const PRESETS = { windows: 'Windows Desktop', linux: 'Linux' };
+ const PROGRAMS = { windows: 'orb-combat-ex.exe', linux: 'orb-combat-ex.x86_64' };
+ 
+ /** The names of the package, from the commit. Pure. `zip` is the archive's name whatever its kind (.zip for Windows, .tar.gz for Linux). */
+-export function names(commit8, platform = 'windows', audience = 'owner', switched = false) {
++export function names(commit8, platform = 'windows', audience = 'owner', switched = false, lan = false) {
+   const testers = audience === 'testers';
+-  const mark = switched && !testers ? '-switches' : '';
++  const mark = testers ? '' : lan ? '-lan-horde' : switched ? '-switches' : '';
+   const folder = testers ? `orb-combat-ex-${platform}-x86_64` : `orb-combat-ex-ORB-PRIVATE-${platform}-x86_64`;
+   const zip = `${folder}${testers ? '' : '-' + commit8 + mark}.${platform === 'linux' ? 'tar.gz' : 'zip'}`;
+   return { folder, zip, archive: zip, defaultOut: join(REPO, 'homework', 'Files', 'desktop', `${commit8}-${testers ? 'testers' : 'ORB-PRIVATE'}${mark}`) };
+@@ -140,6 +146,95 @@ export function trialArg(args, audience) {
+   const wanted = next === undefined || next.startsWith('--') ? 'all' : next;
+   return { wanted, problems: audience === 'testers' ? ['--trial is refused for a testers\' package: it is always exactly main'] : [] };
+ }
++// ---- the LAN build (--lan) ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++export const LAN_KIT_DIR = 'docs/net/lan-horde-build';
++export const LAN_KIT = ['READ-ME-FIRST.txt', 'Remove the firewall permission (afterwards).cmd', 'firewall-remove.ps1'];
++/** The switches a LAN build turns on, in the shape tools/trial-switches.mjs reads a row (so they are read back out of the built program the same way). */
++export const LAN_ROWS = [
++  { id: 'lan_horde', what: 'the horde switch (the Pile-On row and the horde run)', file: 'data/fight/horde.json', path: ['enabled'], from: false, to: true },
++  { id: 'lan_dials', what: 'the planet dials, as Orb\'s build has them', file: 'data/biomes/dials.json', path: ['enabled'], from: false, to: true },
++  { id: 'lan_play', what: 'play over a network', file: 'ui/data/features.json', path: ['features', 'lan_play'], from: false, to: true },
++];
++
++/** The --lan argument: { lan, problems }. `env` is the environment: a CI run never makes this build. Pure. */
++export function lanArg(args, audience, platform, env = {}) {
++  if (args.some((x) => x.startsWith('--lan='))) return { lan: false, problems: ['--lan takes no value'] };
++  if (!args.includes('--lan')) return { lan: false, problems: [] };
++  const problems = [];
++  if (audience !== 'owner') problems.push('--lan is refused for a testers\' package: only Orb\'s own build may pack the network (Legal RL-204, RL-339, RL-374)');
++  if (env.CI || env.GITHUB_ACTIONS) problems.push('--lan is refused in a CI run: a build that packs the network is made on Orb\'s own PC and is never public (Legal RL-204, RL-262, RL-374)');
++  if (platform !== 'windows') problems.push('--lan builds for Windows only (the note and the firewall remover are Windows\' own): leave --platform out, or --platform windows');
++  if (args.some((x, i) => x === '--feature' && /^lan_play=/.test(args[i + 1] || ''))) problems.push('--lan sets lan_play itself: do not name it with --feature');
++  return { lan: true, problems };
++}
++
++/** features.json's text with lan_play true: added when the switch is absent (main does not hold it), flipped when false. { text, did }. Pure. */
++export function lanFeature(text) {
++  const features = JSON.parse(text).features;
++  if (!features || typeof features !== 'object') throw new Error('ui/data/features.json has no "features" object');
++  if (features.lan_play === true) return { text, did: 'was already true' };
++  let out;
++  if (features.lan_play === false) out = applyFeatures(text, [{ name: 'lan_play', on: true }]).text;
++  else {
++    const m = /"features"\s*:\s*\{(\r?\n)([ \t]*)/.exec(text);
++    if (!m) throw new Error('ui/data/features.json: the "features" object does not open on its own line');
++    out = text.slice(0, m.index + m[0].length) + '"lan_play": true,' + m[1] + m[2] + text.slice(m.index + m[0].length);
++  }
++  if (JSON.parse(out).features.lan_play !== true) throw new Error('ui/data/features.json: lan_play did not become true');
++  return { text: out, did: features.lan_play === false ? 'false -> true' : 'added, true' };
++}
++
++/** export_presets.cfg's text with the "Windows Desktop" preset packing net/ but not net/tools/: only that preset's exclude_filter, which must start "net/*, ". Pure. */
++export function lanPreset(text) {
++  const lines = String(text).split('\n');
++  let name = null, done = 0;
++  for (let i = 0; i < lines.length; i++) {
++    const n = /^name="(.*)"\s*$/.exec(lines[i]);
++    if (n) name = n[1];
++    if (name === 'Windows Desktop' && lines[i].startsWith('exclude_filter="net/*, ')) { lines[i] = 'exclude_filter="net/tools/*, ' + lines[i].slice('exclude_filter="net/*, '.length); done++; }
++  }
++  if (done !== 1) throw new Error('export_presets.cfg: the "Windows Desktop" preset\'s exclude_filter does not start "net/*, " exactly once');
++  const out = lines.join('\n');
++  const left = presetsOf(out).filter((p) => p.name !== 'Windows Desktop' && p.name !== 'Web' && !p.exclude.includes('net/*'));
++  if (left.length) throw new Error(`export_presets.cfg: the ${left.map((p) => p.name).join(', ')} preset(s) do not exclude net/*`);
++  return out;
++}
++
++/** The sha1 (first 8) Netcode's README gives each kit file, and the problems with the files as the commit holds them. `read(name)` gives a file's bytes or null. Pure. */
++export function lanKit(readme, read) {
++  const files = [], problems = [];
++  for (const name of LAN_KIT) {
++    const row = String(readme).split(/\r?\n/).find((l) => l.startsWith(`| \`${name}\` |`));
++    const want = row && /\|\s*`([0-9a-f]{8})`\s*\|/.exec(row);
++    const bytes = read(name);
++    if (!bytes) { problems.push(`${name} is not in ${LAN_KIT_DIR}`); continue; }
++    if (!want) { problems.push(`${LAN_KIT_DIR}/README.md gives no sha1 for ${name}`); continue; }
++    const got = createHash('sha1').update(bytes).digest('hex').slice(0, 8);
++    if (got !== want[1]) problems.push(`${name} is ${got}, the README says ${want[1]}: Netcode updates the table when a text changes`);
++    else files.push({ name, bytes, sha1: got });
++  }
++  return { files, problems };
++}
++
++/** What the pack's own file list says about net/: problems (empty when net/lan_link.gd is packed and nothing under net/tools/ is). Pure. */
++export function lanPackProblems(paths) {
++  const rel = paths.map((p) => p.replace(/^res:\/\//, ''));
++  const out = [];
++  if (!rel.some((p) => p.startsWith('net/lan_link.gd'))) out.push('net/lan_link.gd is not in the pack: the network code did not go in');
++  const tools = rel.filter((p) => p.startsWith('net/tools/'));
++  if (tools.length) out.push(`${tools.length} file(s) under net/tools/ are in the pack (${tools[0]})`);
++  return out;
++}
++
++/** The folder verify of a LAN build: it must fail on exactly the LAN differences (net/ packed; the note and the remover beside the game) and on nothing else. `output` is desktop-package verify's. Pure. */
++export function lanVerifyProblems(output) {
++  const said = String(output).split(/\r?\n/).map((l) => /^desktop package FAILED \(windows\): (.*)$/.exec(l)).filter(Boolean).map((m) => m[1]);
++  const expected = [(s) => s.startsWith('the package carries scripts from res://net/'), ...LAN_KIT.map((f) => (s) => s.startsWith(`${f} is in the package folder but not in its manifest`))];
++  const out = said.filter((s) => !expected.some((e) => e(s))).map((s) => `unexpected: ${s}`);
++  expected.forEach((e, i) => { if (!said.some(e)) out.push(`the expected difference was not reported (${i === 0 ? 'net/ packed' : LAN_KIT[i - 1] + ' beside the game'}): the verify did not see the LAN build`); });
++  return out;
++}
++
+ /** Why a testers' package may not be made from this commit (empty when it may). `approval` is the approval file's text in that commit, null when the commit does not hold it. Pure. */
+ export function testersRefusals({ onMain, approval, typed, today }) {
+   const out = [];
+@@ -192,15 +287,17 @@ const ps = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive',
+ async function main() {
+   const a = process.argv.slice(2);
+   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
+-  const platforms = platformsOf(opt('--platform', 'both'));
++  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : 'both'));
+   if (!platforms) { console.error('desktop-local-build: --platform is windows, linux or both'); process.exit(2); }
+   const audience = opt('--audience', 'owner');
+   if (audience !== 'owner' && audience !== 'testers') { console.error('desktop-local-build: --audience is owner (the default) or testers'); process.exit(2); }
+   const testers = audience === 'testers';
+   const { features, problems: featureProblems } = featureArgs(a, audience);
+   const { wanted: trialWanted, problems: trialProblems } = trialArg(a, audience);
+-  if (featureProblems.length || trialProblems.length) { for (const p of [...featureProblems, ...trialProblems]) console.error(`desktop-local-build REFUSED: ${p}`); process.exit(2); }
+-  const switched = features.length > 0 || trialWanted !== null;
++  const { lan, problems: lanProblems } = lanArg(a, audience, platforms.join(' and '), process.env);
++  const argProblems = [...featureProblems, ...trialProblems, ...lanProblems];
++  if (argProblems.length) { for (const p of argProblems) console.error(`desktop-local-build REFUSED: ${p}`); process.exit(2); }
++  const switched = features.length > 0 || trialWanted !== null || lan;
+   if (process.platform === 'darwin') { console.error('desktop-local-build: Windows and Linux hosts only for now'); process.exit(2); }
+   const rev = opt('--commit', 'HEAD');
+   const frames = String(opt('--frames', '2400'));
+@@ -210,7 +307,7 @@ async function main() {
+   const sha = r.stdout.trim(), c8 = sha.slice(0, 8), date = git('log', '-1', '--format=%cs', sha).stdout.trim();
+   const mtime = Number(git('log', '-1', '--format=%ct', sha).stdout.trim()) || 0;
+   const onMain = git('merge-base', '--is-ancestor', sha, 'main').status === 0;
+-  const out = resolve(opt('--out', names(c8, 'windows', audience, switched).defaultOut));
++  const out = resolve(opt('--out', names(c8, 'windows', audience, switched, lan).defaultOut));
+   if (testers) {
+     const approval = git('show', `${sha}:${APPROVALS.builds.file}`);
+     const refused = testersRefusals({ onMain, approval: approval.status === 0 ? approval.stdout : null, typed: opt('--builds-yes'), today: new Date().toISOString().slice(0, 10) });
+@@ -247,6 +344,14 @@ async function main() {
+     const toolText = readFileSync(pkgTool, 'utf8');
+     if (testers && !toolText.includes('fillChannel')) step('this commit\'s packaging tool knows the testers\' words', false, 'it is older than the testers\' package: build a newer commit');
+     if (!toolText.includes('PRIVATE_LINE')) step('this commit\'s packaging tool knows the ORB-PRIVATE line', false, 'it is older than the owner-private change: build a newer commit');
++    // the LAN build's texts, before anything slow: the commit's own bytes (git show: no line-ending conversion), each checked against the sha1 in Netcode's README
++    let kit = null;
++    if (lan) {
++      const blob = (name) => { const g = spawnSync('git', ['-C', REPO, 'show', `${sha}:${LAN_KIT_DIR}/${name}`]); return g.status === 0 ? g.stdout : null; };
++      kit = lanKit(String(blob('README.md') || ''), blob);
++      step(`LAN: the note and the firewall remover of ${LAN_KIT_DIR} in this commit match its README (sha1 ${kit.files.map((f) => f.sha1).join(', ')})`, kit.problems.length === 0, kit.problems.join('; '));
++      step('LAN: this commit\'s packaging tool can write the network paragraph', toolText.includes("'--net'"), toolText.includes("'--net'") ? '' : 'it is older than the network words: build a newer commit');
++    }
+     const node = (args, cwd = tree) => run(process.execPath, args, { cwd });
+     let x = await node([pkgTool, 'lock', '--root', tree]); step('lock Reduce flashing on (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop());
+     let changed = [], trialRows = [], trialChosen = [];
+@@ -270,7 +375,22 @@ async function main() {
+     }
+     if (testers) { x = await node([pkgTool, 'testers', '--root', tree]); step('the testers\' menu: modes testers cannot use are hidden (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop()); }
+     x = await node([pkgTool, 'version', '--root', tree]); step('version number into the export presets', x.code === 0, x.out.trim().split(/\r?\n/).pop());
+-    x = await node([pkgTool, 'routes', '--root', tree, testers ? '--testers' : '--no-testers']); step('routes check (lock, bypass words, no net/, feedback target)', x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 160));
++    x = await node([pkgTool, 'routes', '--root', tree, testers ? '--testers' : '--no-testers']); step(`routes check (lock, bypass words, no net/, feedback target)${lan ? ', run before the LAN changes: after them this build packs net/ on purpose' : ''}`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 160));
++    if (lan) {
++      try {
++        for (const row of LAN_ROWS) {
++          const file = join(tree, row.file), text = readFileSync(file, 'utf8');
++          if (row.id === 'lan_play') { const r3 = lanFeature(text); writeFileSync(file, r3.text); step(`LAN: lan_play in ${row.file}: ${r3.did} (scratch copy only)`, true); continue; }
++          const now = row.path.reduce((o, k) => (o || {})[k], JSON.parse(text));
++          if (now === row.to) step(`LAN: ${row.what}: ${row.file} ${row.path.join('.')} was already true`, true);
++          else step(`LAN: ${row.what}: ${applyRows(tree, [row])[0].replace(/^[a-z_]+: /, '')} (scratch copy only)`, true);
++        }
++        const presets = join(tree, 'export_presets.cfg');
++        writeFileSync(presets, lanPreset(readFileSync(presets, 'utf8')));
++        step('LAN: the Windows Desktop preset packs net/ but not net/tools/ (exclude_filter starts net/tools/*; scratch copy only)', true);
++      } catch (e) { step('LAN: the switches and the preset are set (scratch copy only)', false, e.message); }
++      rec.push('NOT EXACTLY MAIN (LAN): the horde switch on, the planet dials on, lan_play on, net/ packed (not net/tools/); READ-ME-FIRST.txt and the firewall remover beside the game');
++    }
+     x = await node([join(tree, 'tools', 'write-build-info.mjs'), '--commit', sha, '--date', date]); step('build_info.json written', x.code === 0, x.out.trim());
+     const info = JSON.parse(readFileSync(join(tree, 'build_info.json'), 'utf8'));
+     if (switched) { if (trialWanted !== null) info.trial = trialChosen.map((r) => r.id); info.features = Object.fromEntries(changed.map((f) => [f.name, f.on])); writeFileSync(join(tree, 'build_info.json'), JSON.stringify(info) + '\n'); step('build_info.json names the switches changed', true, JSON.stringify({ features: info.features, trial: info.trial })); }
+@@ -301,7 +421,7 @@ async function main() {
+     step('the project\'s own bench prints a gameplay hash', !!h1, h1 || 'none');
+ 
+     for (const platform of platforms) {
+-      const n = names(c8, platform, audience, switched), program = PROGRAMS[platform];
++      const n = names(c8, platform, audience, switched, lan), program = PROGRAMS[platform];
+       const exp = join(scratch, 'export-' + platform); mkdirSync(exp, { recursive: true });
+       const bin = join(exp, program);
+       x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true, env: tempEnv(playEnv(scratch), join(scratch, 'tmp')) });
+@@ -321,7 +441,11 @@ async function main() {
+ 
+       const pkg = join(scratch, 'pkg-' + platform, n.folder); mkdirSync(pkg, { recursive: true });
+       const notice = testers ? [] : ['--notice', OWNER_NOTICE, '--private'];
+-      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', '--channel-file', channelFile] : notice)]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
++      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
++      if (lan) {
++        for (const f of kit.files) writeFileSync(join(pkg, f.name), f.bytes);
++        step(`LAN: ${LAN_KIT.join(', ')} placed beside the game (Netcode's files, byte for byte; the note passed by Legal, RL-382)`, kit.files.length === LAN_KIT.length);
++      }
+       {
+         // the safety switches, read back out of the built program's own data (not the tree's file): lock on, capture hook off, the testers' menu flag as the audience, and for testers the developer keys off
+         const tf = JSON.parse(readFileSync(join(tree, 'ui', 'data', 'features.json'), 'utf8')).features || {};
+@@ -337,6 +461,14 @@ async function main() {
+         for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
+         step(`${platform}: read from the built program: the ${trialChosen.length} trial switch(es) asked for are on and the other ${trialRows.length - trialChosen.length} off`, back.ok, back.problems.join('; ').slice(0, 300));
+       }
++      if (lan) {
++        const bytes = readFileSync(bin);
++        let back = { ok: false, problems: ['the pack was not read'], lines: [] }, packed = ['the pack was not read'];
++        try { back = readBack(bytes, LAN_ROWS, LAN_ROWS); packed = lanPackProblems(packPaths(bytes)); } catch (e) { back = { ok: false, problems: [e.message], lines: [] }; packed = [e.message]; }
++        for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
++        step(`LAN: read from the built program: the horde switch, the planet dials and lan_play are on`, back.ok, back.problems.join('; ').slice(0, 300));
++        step('LAN: read from the built program\'s file list: net/lan_link.gd is packed and nothing under net/tools/', packed.length === 0, packed.join('; ').slice(0, 300));
++      }
+       cpSync(bin, join(pkg, program));
+       mkdirSync(out, { recursive: true });
+       const archive = join(out, n.archive);
+@@ -358,7 +490,9 @@ async function main() {
+         step('linux: unpacked somewhere new with the system tar, the way a player does', tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
+       }
+       { const beside = besideProblems(chk, n.folder); step(`${platform}: the archive holds the one folder and nothing beside it (RL-320)`, beside.length === 0, beside.join('; ').slice(0, 300)); }
+-      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...notice]); step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
++      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...notice]);
++      if (!lan) step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
++      else { const wrong = lanVerifyProblems(x.out); step(`${platform}: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else`, x.code !== 0 && wrong.length === 0, wrong.join(' | ').slice(0, 400)); }
+ 
+       rec.push(`${platform}: the unpacked folder holds exactly (Legal RL-320 (1)): ${folderListing(join(chk, n.folder)).join(', ')}`);
+       const sum = sha256(archive);
+@@ -367,7 +501,7 @@ async function main() {
+       results.push({ platform, archive, sum, size: statSync(archive).size });
+     }
+     const closing = testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
+-    if (switched) rec.push(`NOT EXACTLY MAIN: this build has ${[...changed.map((f) => `${f.name} ${f.on ? 'on' : 'off'}`), ...trialChosen.map((r) => `${r.id} on (trial)`)].join(', ')}.`);
++    if (switched) rec.push(`NOT EXACTLY MAIN: this build has ${[...changed.map((f) => `${f.name} ${f.on ? 'on' : 'off'}`), ...trialChosen.map((r) => `${r.id} on (trial)`), ...(lan ? ['the LAN changes above (horde, planet dials, lan_play, net/ packed)'] : [])].join(', ')}.`);
+     rec.push(closing);
+     writeRecord();
+     if (testOnly) console.log("\nTEST ONLY: this package used the working tree's packaging tool and is not a build of the commit alone: do not hand it on.");
