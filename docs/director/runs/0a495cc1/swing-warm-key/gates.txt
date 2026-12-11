@@ -1,0 +1,20 @@
+swing-warm-key: the gates and the timing. Trees (scratch): sk0 = main 0a495cc1b; sk1 = main + swing-warm-key.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== the timing probe (zz_warmprobe.gd --steps=200), main then the park, run one after the other
+sk0: WARM landmark swing on: two states in turn, 400 steps: mean 59.82 ms, median 59.24, 95th 74.07, max 79.38; one state alone, 200 steps: mean 1.19 ms, median 0.86, max 51.66 WARM hashes: A 66140459a384471a, B dd0d1335a091969e (ticks 430, 230) 
+sk1: WARM landmark swing on: two states in turn, 400 steps: mean 1.19 ms, median 1.27, 95th 1.45, max 2.08; one state alone, 200 steps: mean 1.03 ms, median 1.10, max 1.66 WARM hashes: A 66140459a384471a, B dd0d1335a091969e (ticks 430, 230) 
+
+== sk1: validate, lint, ratchet, parity, the golden regenerated against main's
+04:47:38 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+04:47:38 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+04:47:38 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+05:04:46 parity exit 0: golden check passed
+05:08:44 golden exit 0: regenerated against main's: BYTE-EQUAL
+05:08:44 lane done
+
+04:49:14 swing_landmark_check exit 0 in 98 s: SWING LANDMARK: 0 check(s) failed
+04:50:37 swing_check exit 0 in 83 s: SWING: 0 check(s) failed
+04:50:37 lane done
+04:49:57 swing_legal_check exit 0 in 140 s: SWING LEGAL: 0 check(s) failed
+04:51:48 landmarks_check exit 0 in 111 s: LANDMARKS: 0 check(s) failed
+04:51:48 lane done

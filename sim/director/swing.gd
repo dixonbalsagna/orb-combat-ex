@@ -107,13 +107,22 @@ static func lmOn() -> bool:
 	return bool(_d.get("landmark", {}).get("enabled", false)) if _lmForce < 0 else _lmForce == 1
 
 
-static var _warmed: int = 0   # the match World's landmark work was done for (its instance id), so it's done once
+static var _warmedId: int = 0       # the last state the check below ran for (its instance id): the game's one state pays nothing more
+static var _warmed: Array = []      # the world World's landmark work was done for: its planet's seed and generation, its buildings' count and the hash of their directions
 ## Brief 3: World's one-off landmark work (WorldLandmarks.warm: the peaks, the building lists) on the first live tick after the load, never in
-## a launch. It changes no answer and no state.
+## a launch. Once a world, not once a state: a check stepping two or three states of one world in turn redid it on every step, about 80 ms
+## (Netcode's lan_check, 2026-12-11; World's own lists are cached by the world's records and redone only where they must be). It changes no
+## answer and no state. Marked done only once the world's buildings are placed (World's own condition), so a state read before that warms later.
 static func _warm(S: SimState) -> void:
-	if _warmed == S.get_instance_id():
+	if _warmedId == S.get_instance_id():
 		return
-	_warmed = S.get_instance_id()
+	if S.frame == null or S.bDir.size() != S.buildings.size() * 3:
+		return
+	_warmedId = S.get_instance_id()
+	var key: Array = [S.frame.seed, S.frame.gen, S.buildings.size(), hash(S.bDir)]
+	if key == _warmed:
+		return
+	_warmed = key
 	WorldLandmarks.warm(S)
 
 

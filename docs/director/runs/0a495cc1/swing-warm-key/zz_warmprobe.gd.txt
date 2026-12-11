@@ -1,0 +1,39 @@
+extends SceneTree
+## ENCOUNTER SCRATCH (swing-warm-key): the step's time with the landmark swing on, two Pile-On states of one world stepped in turn (as Netcode's
+## lan_check does), and one state alone for reference. Wall time of SimCore.step only (the probe's own clock; nothing in the sim reads it).
+## Also each state's gameplay hash at the end, to show the answers are the same with the fix.
+func _mk(seed: int) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed, true))
+	return S
+
+
+func _init() -> void:
+	DirSwing.setLmForce(1)
+	var n: int = 240
+	for k in OS.get_cmdline_user_args():
+		if k.begins_with("--steps="):
+			n = int(k.substr(8))
+	var A := _mk(1001)
+	var B := _mk(1001)
+	for t in range(30):   # past the load's first ticks, both
+		SimCore.step(A, [null, null, null, null, null])
+		SimCore.step(B, [null, null, null, null, null])
+	var two: Array = []
+	for t in range(n):
+		for S in [A, B]:
+			var t0: int = Time.get_ticks_usec()
+			SimCore.step(S, [null, null, null, null, null])
+			two.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+	var one: Array = []
+	for t in range(n):
+		var t0: int = Time.get_ticks_usec()
+		SimCore.step(A, [null, null, null, null, null])
+		one.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+	two.sort()
+	one.sort()
+	var mean2: float = two.reduce(func(a, b): return a + b, 0.0) / float(two.size())
+	var mean1: float = one.reduce(func(a, b): return a + b, 0.0) / float(one.size())
+	print("WARM landmark swing on: two states in turn, %d steps: mean %.2f ms, median %.2f, 95th %.2f, max %.2f; one state alone, %d steps: mean %.2f ms, median %.2f, max %.2f" % [two.size(), mean2, two[two.size() / 2], two[int(two.size() * 0.95)], two[-1], one.size(), mean1, one[one.size() / 2], one[-1]])
+	print("WARM hashes: A %s, B %s (ticks %d, %d)" % [str(SimHash.stateHash(A).gameplay), str(SimHash.stateHash(B).gameplay), A.tick, B.tick])
+	quit(0)
