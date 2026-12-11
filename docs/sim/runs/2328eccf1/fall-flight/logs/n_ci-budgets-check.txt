@@ -1,0 +1,1 @@
+ci-budgets ok: every job has a written budget within two thirds of its limit

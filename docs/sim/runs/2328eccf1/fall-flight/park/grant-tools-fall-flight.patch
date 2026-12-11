@@ -1,0 +1,36 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 7a2aecee..b8fbb282 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -562,6 +562,10 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
+       - name: "Horde bodies set up (every switch a body holds state for, on: each refill and a seat made fresh equal a new match's body; Orb's trial switches in a Pile-On, every body holds its well and flee state, no SCRIPT ERROR; Simulation, horde-body-setup; under 1 min)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
++      - name: "Fall flight (GB-019, behind its switch: off makes no flight slot; idle flight slots change nothing; a body carried at its fall flies, digs and lands as in its place, byte for byte; a seat's two slots; determinism; Simulation, fall-flight)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
++      - name: "Fall flight, negative control (a flier nudged at the carry must differ from its flight in place)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
+       - name: 'Horde (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+       - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index afc22cd0..316a4a96 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -163,6 +163,16 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "flight": {
++      "type": "object",
++      "required": ["enabled", "perSeat"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "perSeat": { "type": "integer", "minimum": 0, "maximum": 4 }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "energyOnFall": {
+       "type": "object",
+       "required": ["enabled", "fodder", "grunt"],

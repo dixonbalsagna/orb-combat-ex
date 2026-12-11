@@ -1,0 +1,126 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+the horde is IN this build
+--- the sounds
+ok    horde_cues.json is enabled (it makes no sound until the sim sends a horde cue)
+ok    horde.wave   renders: 0.86 s, peak -7.0 dB
+ok    horde.heart  renders: 0.36 s, peak -9.0 dB
+ok    horde.down   renders: 0.74 s, peak -6.0 dB
+ok    horde.up     renders: 0.60 s, peak -8.0 dB
+ok    every rule is whole, names sounds the bank has, and sits between -20 and -1 dB; every silence has its reason (30 rules, 10 silent) 
+ok    the frequent sounds (arriving, winding up, swinging, falling) stay under a heavy hit's rung (the most 52, a heavy hit is 60)
+ok    what the player must not miss is higher: down over the wave's horn, a blow from behind over a plain wind-up
+ok    the warm-up renders them in a build with the horde (4 of 4)
+--- the cues
+ok    every cue of the contract (16 of them, 32 texts) is a sound or a named silence, and does what its rule says 
+     silent on purpose: horde_blow/off, horde_hold/stop, horde_lone/, horde_pack/guarded, horde_pack/hit
+ok    a horde cue the data does not know makes no sound (and the real match below fails the check if it ever sends one)
+ok    a wind-up from behind is louder (-7.4 over -12.1 dB), lower and doubled, and ranks higher
+ok    the wave's horn is in the middle of the screen, from no one
+ok    and the whole mapper hands it on
+ok    an arrival is heard by kind: a bruiser lower (0.78), a speedster higher (1.39) than a fodder (1.12)
+ok    a body sent by a medium blow falls once: its landing (the same word again) is silent
+ok    a body launched by a heavy falls once, and its landing is silent
+ok    every body dropped where it stands is heard
+ok    a place that refilled and is sent again is heard again
+ok    a bruiser falls heavier than a fodder (0.1 over -2.4 dB)
+ok    the last legs share the brink's caption class, so one line says it
+ok    worn down: the quarter is louder and lower than the half (-5.0 over -9.1 dB)
+ok    the end has its own sound for each of cleared, down and time
+--- the change of target
+ok    point               from nobody: nothing of its own (silent)
+ok    point  p2|0|0       pointed at one, from nobody: nothing of its own (silent)
+ok    point  p2|1|0       pointed from one enemy to another: the knock (horde.target at -9.4 dB)
+ok    press  p2|0|0       a press took a target from nobody: nothing of its own (silent)
+ok    press  p2|1|0       a press took the enemy on you (the target far): the knock (horde.target at -9.4 dB)
+ok    fall   |1|1         your own blow felled it, nobody left: the knock-out carries it (silent)
+ok    fall   p2|1|1       your own blow felled it, the next one taken: the knock-out carries it (silent)
+ok    fall   p2|1|0       someone else felled it: the knock (horde.target at -9.4 dB)
+ok    fall   |1|0         it left, nobody near: the knock (horde.target at -9.4 dB)
+ok    hold   p2|0|0       a held press took whom it turned you to face (hold to go): the knock (horde.target at -9.4 dB)
+ok    leash  |1|0         flown past the leash: a soft let-go (horde.letgo at -14.4 dB)
+ok    escape |1|0         the escape has its own sound (silent)
+ok    a kept press dropped (a swing at the air from `kept`) makes no sound and no [miss]; a fresh one still does
+ok    the knock is at the new target (x 77250), its pan held to 60%
+ok    with nobody left it is at the player's own place
+     against impact.light: peak 10.0 dB under, RMS of the first 120 ms 10.7 dB under; 68% of the knock's energy is above 180 Hz (a small speaker's floor), the light blow's 50%; the knock is 54 ms long, audible to 31 ms
+ok    the knock's peak is about 10 dB under a landed light blow (10.0 dB)
+ok    by its average over the first 120 ms it is also about 10 dB under (10.7 dB), and over half of it sits where a small speaker plays (68% above 180 Hz)
+ok    under 120 ms, with no ring (54 ms long, audible to 31 ms)
+ok    the let-go is 15 dB under a light blow (15.0 dB) and short (129 ms)
+ok    horde.target is a sound of the bank
+ok    horde.letgo is a sound of the bank
+ok    one knock in 30 ticks a player: ticks 0, 10, 29, 30 sound [1, 0, 0, 1]
+ok    another player's knock is their own (a different player, 1 tick later, sounds)
+ok    a change nobody caused skips the 30-tick gap but not the 15: 9 ticks after a player's knock it is silent, 16 on it sounds; and a player whose second is full hears nothing more [0, 0, 1]
+ok    a change nobody caused sounds 16 ticks on; the window then holds 2, so neither the next (31) nor another (40) sounds; at 61 one does [1, 1, 0, 0, 1]
+ok    a storm of 1068 changes over 100 seconds, two players: 132 and 139 knocks; the most in any second 2 (2 at the most), and every gap is kept
+--- hold to go
+ok    no flight's stop makes a sound of its own (15 causes): each already has the sound of what ended it 
+ok    a flight's start (kept target or taken) is one low whoosh at the flier, with no caption
+     the start's whoosh: peak 15.0 dB under a landed light blow, 385 ms long
+ok    it is well under a landed blow (15.0 dB) and ranks below the knock and the hits
+ok    a take is the knock, then the whoosh on the same tick; a start at the kept target is the whoosh alone
+--- the felling blow
+ok    a felled body is one voice (horde.fell), in the falls' own class and cap of 3, its rank 48 at or under a launch's 52
+     a light that fells nothing peak   -8.4 dB, first 250 ms  -26.0 dB, heard centroid 1018 Hz, audible   65 ms
+     fells a fodder             peak   -3.2 dB, first 250 ms  -19.1 dB, heard centroid  724 Hz, audible  210 ms
+     medium sends a fodder      peak   -3.0 dB, first 250 ms  -19.0 dB, heard centroid  666 Hz, audible  152 ms
+     heavy launches a fodder    peak    1.4 dB, first 250 ms  -11.2 dB, heard centroid  720 Hz, audible  881 ms
+ok    fodder    the felling light is clearly the finish: +6.9 dB over the plain light, lower (724 Hz under 1018) and longer (210 ms over 65)
+ok    fodder    and under a heavy's launch of it: peak 4.6 dB under, first 250 ms 7.9 dB under
+     fells a bruiser            peak   -1.9 dB, first 250 ms  -16.2 dB, heard centroid  763 Hz, audible  234 ms
+     medium sends a bruiser     peak   -1.7 dB, first 250 ms  -17.0 dB, heard centroid  693 Hz, audible  200 ms
+     heavy launches a bruiser   peak    2.0 dB, first 250 ms  -10.2 dB, heard centroid  746 Hz, audible 1037 ms
+ok    bruiser   the felling light is clearly the finish: +9.8 dB over the plain light, lower (763 Hz under 1018) and longer (234 ms over 65)
+ok    bruiser   and under a heavy's launch of it: peak 3.9 dB under, first 250 ms 6.0 dB under
+     fells a speedster          peak   -2.8 dB, first 250 ms  -19.0 dB, heard centroid  668 Hz, audible  188 ms
+     medium sends a speedster   peak   -2.3 dB, first 250 ms  -17.0 dB, heard centroid  536 Hz, audible  118 ms
+     heavy launches a speedster peak    1.4 dB, first 250 ms  -11.3 dB, heard centroid  711 Hz, audible  801 ms
+ok    speedster the felling light is clearly the finish: +7.0 dB over the plain light, lower (668 Hz under 1018) and longer (188 ms over 65)
+ok    speedster and under a heavy's launch of it: peak 4.2 dB under, first 250 ms 7.6 dB under
+--- switched off
+ok    with the file's `enabled` false no horde cue makes any sound
+--- a real horde match
+     12000 ticks played; the horde cues the sim sent: horde_arrive/bruiser x30, horde_arrive/fodder x203, horde_arrive/speedster x10, horde_blow/air x452, horde_blow/off x114, horde_blow/start x899, horde_blow/whiff x1, horde_fall/dropped x161, horde_fall/sent x158, horde_join/back x1, horde_join/fresh x1, horde_leave/ x1, horde_lone/14 x1, horde_pack/blocked x2, horde_pack/dodged x16, horde_pack/hit x63, horde_pack/miss x17, horde_rest/1 x2, horde_rest/2 x2, horde_rest/3 x1, horde_wave/1 x2, horde_wave/2 x2, horde_wave/3 x2, horde_wind/p1 x197, horde_wind/p2 x53
+ok    every horde cue the sim sent is in the data 
+ok    the match sent horde_wave/1
+ok    the match sent horde_arrive/fodder
+ok    the match sent horde_wind/
+ok    the match sent horde_blow/start
+ok    the match sent horde_fall/dropped
+ok    the match sent horde_pack/hit
+ok    and each was heard: { "horde.wave": 6, "horde.arrive": 243, "horde.swing": 899, "horde.fall": 319, "horde.behind": 212, "horde.wind": 144, "horde.rest": 5, "horde.join": 3 }
+ok    the sim's state is the same with the sound read or not
+--- a player who takes it
+     ended on tick 3468, over = 2; sent: horde_worn/half, horde_worn/quarter, horde_last/, horde_down/, horde_over/down
+ok    the body wore down by its stages to the last legs, the player went down, and the run ended (over = 2)
+ok    and each was heard once: the two wear stages, the last legs, the fall (two layers) and the end (two layers) { "horde.wave": 1, "horde.arrive": 3, "horde.wind": 68, "horde.behind": 26, "horde.worn": 2, "coop.brink": 1, "horde.down": 2, "horde.over": 2 }
+--- a real horde match, the kept target
+     the change cues with it on: horde_blow/air x105, horde_target/fall x322, horde_target/leash x2, horde_target/point x83, horde_target/press x93; 88 knocks heard (the most in any second 2)
+ok    the switch off: no change cue is sent and no knock is heard
+ok    the switch on: every target cue the sim sent is in the data 
+ok    the switch on: targets changed (500 times) and the knocks were heard (88)
+ok    no player hears more than 2 change knocks in any second (the most 2)
+ok    the sim's state is the same with the sound read or not, the switch off and on
+ok    hold to go off (with the kept target off or on): no hold cue is sent and no whoosh or hold knock is heard
+     the change and hold cues with hold to go on: horde_blow/air x105, horde_target/fall x322, horde_target/leash x2, horde_target/point x83, horde_target/press x93; 0 whooshes heard (the most in any second 0), 88 knocks (the most 2)
+     the masher's presses are short (a mash restarts the hold, so it never flies): 0 starts, 0 takes
+ok    the switch on: every hold and target cue the sim sent is in the data 
+ok    a whoosh sounds for each start and never more than one (0 heard for 0 starts)
+ok    no player hears more than 2 flight whooshes in any second (the most 0)
+ok    the change knocks stay at 2 a second with the hold on (the most 2)
+ok    the sim's state is the same with the sound read or not, hold to go on
+--- hold to go in the real sim
+ok    take: nobody as the target, X held 16 ticks: on the tick the hold takes the body (tick 10) the real cues are ["horde_target/hold/p3|0|0", "horde_hold/go/take"] and the sound is the knock, then the whoosh
+ok    kept: a target in hand, X held 16 ticks: the flight starts on tick 10 with the whoosh alone, no knock (["horde_hold/go/target"])
+ok    nothing else of the hold is heard in the 80 ticks (2 stop cue(s) sent, none sounds; the swing's own whiff is not the hold's)
+ok    the hold off, or a tap (held 4 ticks): no hold cue and no sound of the hold (0)
+     six seeded matches of a player who holds a press every 200 ticks: 4 flight starts (6 takes), 4 whooshes and 6 knocks heard, the most whooshes in any second 1, the closest two starts 1030 ticks; stop_why sent for: arrived
+ok    in them every flight start is heard once (4 for 4) and no second holds more than 2 whooshes (1)
+HORDE SOUND: 0 check(s) failed
+WARNING: 386 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 14 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+gate: bash --script res://audio/tools/horde_sound_check.gd: no SCRIPT ERROR lines

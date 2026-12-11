@@ -48,10 +48,10 @@ static func isPrincipal(S: SimState, f) -> bool:
 	return S.fighters.find(f) < 2
 
 
-## True when slots names 2 to MAX_BODIES fighters the data has (the roster's or the bench's). The same id may come more
+## True when slots names 2 to MAX_BODIES (+ extra: a horde's flight slots, sim/core/horde.gd) fighters the data has (the roster's or the bench's). The same id may come more
 ## than once (a mirror, or two guards of one kind); a setup's names tell them apart in the feed.
-static func slotsOk(slots) -> bool:
-	if not (slots is Array) or slots.size() < 2 or slots.size() > MAX_BODIES:
+static func slotsOk(slots, extra: int = 0) -> bool:
+	if not (slots is Array) or slots.size() < 2 or slots.size() > MAX_BODIES + extra:
 		return false
 	for id in slots:
 		if not (id is String) or not FighterData.has(id):

@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- negative control: row 3 with the flier nudged at the carry
+  seed 41 fall 1: differs: tick 82 (0 after the carry): flier field .vy
+  seed 41 fall 2: differs: tick 101 (0 after the carry): flier field .vy
+  seed 42 fall 1: differs: tick 82 (0 after the carry): flier field .vy
+  seed 42 fall 2: differs: tick 94 (0 after the carry): flier field .vy
+  seed 41 fall 1, a medium: differs: tick 82 (0 after the carry): flier field .rush.px
+ok    NEGATIVE CONTROL: every nudged flight differs from its flight in place (5 of 5)
+fall flight: 1 checks run
+FALL FLIGHT: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control: no SCRIPT ERROR lines
+gate: bash -- --negative-control: the verdict line reports no failures

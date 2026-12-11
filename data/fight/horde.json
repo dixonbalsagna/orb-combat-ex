@@ -59,6 +59,8 @@
   "_down": "onLastBlow: on their last legs (the body spent, or the core broken) the next pack blow that lands unguarded puts a player down. backAtWaveEnd (Orb's question 2): a downed partner is up when the wave is cleared, with backBody of the body. bodyShare: the share of a pack blow's damage that reaches the body whatever the struck part's stage, read when A3's body rule lands (nothing reads it before: today a hit takes its damage from the body in full)",
   "two": {"countMul": 1.5, "lone": true},
   "_two": "countMul: a wave's count with two players. lone: while only one of two is up, the pack plays one-player values at once (the gap, new arrivals' toughness, the wave's remaining count x 1/countMul); live bodies keep theirs; two-player values come back at the next wave. false is the check's negative control",
+  "flight": {"enabled": false, "perSeat": 2},
+  "_flight": "GB-019 (Game Design, docs/design/rulings-2026-12-11.md section 2): a felled body leaves its place when it falls and flies on in a flight slot past the places (SimHorde.carry), its flight unchanged: path, roof send, crater, landing. perSeat: flight slots a seat, for the bodies its blows fell; with both busy the next felled body keeps its place until it lands. Off: no flight slot exists",
   "energyOnFall": {"enabled": false, "fodder": 2, "grunt": 4},
   "_energyOnFall": "energy for a knock-out (Orb's question 6): the player who fells a body gains this much energy (a grunt is a bruiser or a speedster). Off until Orb answers",
   "result": {"felled": false},

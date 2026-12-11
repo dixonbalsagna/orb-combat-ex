@@ -209,7 +209,7 @@ static func _mFighters(J: MatchJob) -> void:
 	var fights: int = SimStage.fightsOf(setup)   # two AI fights on one line (sim/core/stage.gd), else one
 	var horde: bool = setup.get("horde", SimHorde.enabled()) == true   # the horde: five fixed slots, the seats then the places (sim/core/horde.gd)
 	var slots: Array = SimHorde.slots(setup) if horde else setup.get("slots", SimStage.slotsFor() if fights == 2 else FighterData.order().slice(0, 2))
-	if not SimRoster.slotsOk(slots):
+	if not SimRoster.slotsOk(slots, SimHorde.flightsFor(setup) if horde else 0):   # (a horde with GB-019's flight slots has them past the five)
 		# slots that are not 2 to MAX_BODIES fighters the data has (the roster's or the bench's): the default pairing plays
 		if not FighterData.quiet:
 			push_error("SimCore.newMatch: the setup's slots %s are not 2 to %d fighters the data has; the default pairing plays" % [str(slots), SimRoster.MAX_BODIES])
@@ -280,6 +280,7 @@ static func _mSetupsA(J: MatchJob) -> void:
 	SimWell.setup(S, setup)
 	SimKick.setup(S, setup)
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
+	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
 	J.phase = 4
 
 

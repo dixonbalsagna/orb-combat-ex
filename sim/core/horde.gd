@@ -9,6 +9,12 @@ extends RefCounted
 ## The switch is data/fight/horde.json "enabled" (off), which SimCore.newMatch copies into S.hordeOn unless the setup has its own "horde". Off, nothing
 ## here runs: no horde state exists or is hashed, no event is sent, and the file is not in a replay's data hash. No draw from S.rng anywhere here.
 ## This file names no director class (sim/core/tools/load_split.gd).
+##
+## GB-019's flight slots (Game Design, docs/design/rulings-2026-12-11.md section 2; switch flight.enabled, off): a felled body leaves its place
+## when it falls and flies on in a flight slot past the places, flight.perSeat a seat, so its place can refill while it flies (carry). The
+## flight slots are fighters like the places (slots 5 to 8 with two seats and two a seat), away and parked while free: the body changes slot
+## and nothing else, so its flight is the one it had in its place, stepped and read by the same code (sim/core/tools/fall_flight_check.gd).
+## Off, no flight slot exists: a horde match has its five slots, as before.
 
 const FILE: String = "res://data/fight/horde.json"
 const HASHED_BODY: Array = ["kind", "phase", "t", "worth", "at", "w", "buf", "ready", "ln", "due", "dg", "dgOk", "was", "taken", "downs", "worn"]
@@ -25,6 +31,8 @@ static var places: int = 3
 static var wholeFight: bool = false
 static var parkBh: float = 400.0
 static var staggerTicks: int = 20
+static var flightOn_: bool = false
+static var perSeat: int = 2
 
 
 static func _ensure() -> void:
@@ -48,6 +56,9 @@ static func _ensure() -> void:
 	wholeFight = j.hold.wholeFight == true
 	parkBh = float(j.respawn.parkBh)
 	staggerTicks = int(j.respawn.staggerTicks)
+	var fl: Dictionary = j.get("flight", {})   # GB-019's flight slots: no block, none
+	flightOn_ = fl.get("enabled") == true
+	perSeat = int(fl.get("perSeat", 0))
 	if seats != 2 or places != 3:
 		_errors.append("fight/horde.json: the first size plays two seats and three places (five slots, SimRoster.MAX_BODIES)")
 
@@ -77,6 +88,27 @@ static func reload() -> void:
 	_d = null
 
 
+## How many flight slots a horde match of this setup has: flight.perSeat a seat with the switch on (the data's, or the setup's "hordeFlight"), else 0.
+static func flightsFor(setup: Dictionary) -> int:
+	_ensure()
+	return seats * perSeat if setup.get("hordeFlight", flightOn_) == true else 0
+
+
+## This match's flight slots (0 with the switch off).
+static func flights(S: SimState) -> int:
+	return seats * perSeat if S.fallOn else 0
+
+
+## The slot after the last place: the seats are 0 to seats - 1, the places from seats to here, the flight slots from here on.
+static func placeEnd() -> int:
+	return seats + places
+
+
+## True for a flight slot.
+static func isFlight(k: int) -> bool:
+	return k >= seats + places
+
+
 ## A pack kind's block (1 fodder, 2 bruiser, 3 speedster).
 static func packCfg(kind: int) -> Dictionary:
 	_ensure()
@@ -87,18 +119,20 @@ static func packCfg(kind: int) -> Dictionary:
 static func slots(setup: Dictionary) -> Array:
 	_ensure()
 	var s: Array = setup.get("slots", FighterData.order().slice(0, 2)).slice(0, seats)
-	for k in range(places):
-		s.append(String(packCfg(1).fighter))   # the fodder's fighter: a place's first body
+	for k in range(places + flightsFor(setup)):
+		s.append(String(packCfg(1).fighter))   # the fodder's fighter: a place's first body (and a flight slot's, never seen while it is free)
 	return s
 
 
 ## Each body's part for a new match (SimCore._mSetupsC, after the floor's start, which would set a parked body down).
 static func setup(S: SimState, _setup: Dictionary) -> void:
 	_ensure()
-	if S.hordeOn and S.fighters.size() != seats + places:
+	if S.hordeOn and S.fighters.size() != seats + places + flights(S):
 		if not FighterData.quiet:
-			push_error("SimHorde.setup: a horde match needs %d slots, this one has %d; the horde is off" % [seats + places, S.fighters.size()])
+			push_error("SimHorde.setup: a horde match needs %d slots, this one has %d; the horde is off" % [seats + places + flights(S), S.fighters.size()])
 		S.hordeOn = false
+	if not S.hordeOn:
+		S.fallOn = false
 	S.horde = SimState.HordeRun.new() if S.hordeOn else null
 	for k in range(S.fighters.size()):
 		var f = S.fighters[k]
@@ -106,7 +140,7 @@ static func setup(S: SimState, _setup: Dictionary) -> void:
 		if f.hd == null:
 			continue
 		f.hd.kind = 0 if k < seats else 1
-		if k >= seats or f.ai != null:   # every place, and a seat with nobody on it, starts away, parked
+		if k >= seats or f.ai != null:   # every place (and every flight slot), and a seat with nobody on it, starts away, parked
 			f.out = true
 			park(f)
 		else:
@@ -150,6 +184,71 @@ static func unaim(S: SimState, f) -> void:
 ## The side a body is on: 0 a seat, 1 a place.
 static func side(S: SimState, k: int) -> int:
 	return 0 if S.fighters[k].hd.kind == 0 else 1
+
+
+## GB-019 (Game Design, docs/design/rulings-2026-12-11.md section 2): the body in place k, felled by seat s and sent (phase 6, a launch or a
+## medium's 1 bh), leaves its place and flies on in a free flight slot of seat s. The two bodies change slots (_swap): the flier is the same
+## object with every field it had, stepped and read by the same code as in its place, and place k holds the flight slot's away body, parked,
+## for the caller's refill. Call it after the fall's own work (DirHorde._fell: the send armed, the targets and lunges moved off it), on the
+## fall's tick. Returns the flight slot, or -1 with nothing changed: the switch off, k not a place, the body not sent, s not a seat, or both of
+## the seat's flight slots busy (the body keeps its place until it lands, as with the switch off). Cue horde_carry: actor the flight slot,
+## text the place it left, source its kind, for the picture (its view goes with it).
+## The landing is the one it had: DirHorde.tick's sent body that is no longer launched and has no rush. In a flight slot the caller parks it with
+## no refill, and the slot is free again (away). No draw from S.rng.
+static func carry(S: SimState, k: int, s: int) -> int:
+	if not S.fallOn or k < seats or k >= seats + places or s < 0 or s >= seats:
+		return -1
+	var f = S.fighters[k]
+	if f.out or f.hd.phase != 6:
+		return -1
+	for i in range(perSeat):
+		var j: int = seats + places + s * perSeat + i
+		if not S.fighters[j].out:
+			continue
+		_swap(S, k, j)
+		SimFx.cue(S, f, "horde_carry", str(k), KINDS[f.hd.kind])
+		return j
+	return -1
+
+
+## Slots a and b change bodies, and every slot number the state holds for one of them changes with it: the marks (each slot's entry, and a
+## seat fighting it), the shots' slots (owner, target, the one spared, the passed bits) and this tick's events (actor, attacker, victim,
+## target, owner: what the fall made before the carry names the flier's new slot). Each slot keeps its key ("p3" stays slot 2's). Its own
+## inverse: fall_flight_check.gd swaps a carried match back to compare it with the same match flown in place.
+static func _swap(S: SimState, a: int, b: int) -> void:
+	var f = S.fighters[a]
+	var g = S.fighters[b]
+	S.fighters[a] = g
+	S.fighters[b] = f
+	var key: String = f.keys
+	f.keys = g.keys
+	g.keys = key
+	var m: PackedInt32Array = S.horde.mark
+	var t: int = m[a]
+	m[a] = m[b]
+	m[b] = t
+	for i in range(m.size()):
+		m[i] = _other(m[i], a, b)
+	S.horde.mark = m
+	for sh in S.shots:
+		sh.owner = _other(sh.owner, a, b)
+		sh.tgt = _other(sh.tgt, a, b)
+		sh.safe = _other(sh.safe, a, b)
+		var ba: int = (sh.passed >> a) & 1
+		var bb: int = (sh.passed >> b) & 1
+		sh.passed = (sh.passed & ~((1 << a) | (1 << b))) | (ba << b) | (bb << a)
+	var fa: float = float(a)
+	var fb: float = float(b)
+	for e in S.out.fx:
+		e.actor = fb if e.actor == fa else (fa if e.actor == fb else e.actor)
+		e.attacker = fb if e.attacker == fa else (fa if e.attacker == fb else e.attacker)
+		e.victim = fb if e.victim == fa else (fa if e.victim == fb else e.victim)
+		e.target = fb if e.target == fa else (fa if e.target == fb else e.target)
+		e.owner = fb if e.owner == fa else (fa if e.owner == fb else e.owner)
+
+
+static func _other(v: int, a: int, b: int) -> int:
+	return b if v == a else (a if v == b else v)
 
 
 ## Slot k made fresh, in place: every field as a new match would give it (SimRoster.createFighter, then each set-up's one-body form), at x, y.

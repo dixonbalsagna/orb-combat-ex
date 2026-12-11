@@ -1,0 +1,2 @@
+self-test: 10535 of 10535 checks passed
+  parser 358 files + 7 text cases; engine 46 cases + 6 unsupported; schemas 218; data cases 8589
