@@ -1,0 +1,20 @@
+--- the flurry's half
+ok    a half has a rule: one sound (horde.half, which the bank has), the plain light's class and cap, at or under its level and pitch
+ok    and a few takes of it
+     seed 41  whole light: peak   -9.3 dB, first 250 ms  -26.9 dB, centroid 1018 Hz, audible  65 ms | half: peak  -16.3 dB, first 250 ms  -35.0 dB, centroid  542 Hz, audible  30 ms
+ok    seed 41: the half is smaller (7.0 dB under the plain light's peak, 8.1 dB under its first 250 ms), duller (542 Hz under 1018) and no longer (30 ms against 65)
+     seed 42  whole light: peak  -10.7 dB, first 250 ms  -28.1 dB, centroid 1066 Hz, audible  67 ms | half: peak  -17.6 dB, first 250 ms  -36.2 dB, centroid  539 Hz, audible  31 ms
+ok    seed 42: the half is smaller (7.0 dB under the plain light's peak, 8.1 dB under its first 250 ms), duller (539 Hz under 1066) and no longer (31 ms against 67)
+     seed 43  whole light: peak  -10.9 dB, first 250 ms  -28.5 dB, centroid 1018 Hz, audible  65 ms | half: peak  -17.9 dB, first 250 ms  -36.6 dB, centroid  542 Hz, audible  30 ms
+ok    seed 43: the half is smaller (7.0 dB under the plain light's peak, 8.1 dB under its first 250 ms), duller (542 Hz under 1018) and no longer (30 ms against 65)
+ok    a light with a half cue (before or after its damage in the tick) is one voice, horde.half, in the plain light's class, cap and rank; without one, the plain light
+ok    a half is for the seat's light on that body: a half for another body, or another seat's, leaves this light whole
+ok    a guarded light and a medium keep their sounds
+ok    one half makes one hit lighter, not both lights it comes with
+ok    the half cue is not a sound of its own
+ok    in a run of eight lights 8 ticks apart (the rattle from the fourth) each half is under the plain light of its place: at most -4.9 dB against its peak, -3.1 dB against its first 250 ms
+ok    with the file's `enabled` false the light is plain
+--- a real horde match, the flurry
+ok    a masher's lights: 76 of 409 on grunts were halves, each heard as one lighter hit (76); 377 plain light hits besides
+HORDE SOUND: 0 check(s) failed
+WARNING: 660 ObjectDB instances were leaked at exit (run with `--verbose` for details).

@@ -15,6 +15,7 @@ var cfg: Dictionary = {}
 var cues                                   # AudioCues
 var _fallen: Dictionary = {}               # slot -> true: a body that has fallen once, so its second word (away) is not a second fall
 var _knocks: Dictionary = {}               # player slot -> the sim ticks its change knocks sounded on, the last window's worth
+var _halves: Array = []                    # this batch's flurry halves, {actor, source}, each used up by the light hit it belongs to
 
 
 func _init(p_cues) -> void:
@@ -25,6 +26,7 @@ func _init(p_cues) -> void:
 func reset() -> void:
 	_fallen.clear()
 	_knocks.clear()
+	_halves.clear()
 
 
 func enabled() -> bool:
@@ -35,12 +37,31 @@ func enabled() -> bool:
 ## away body in flight slot `actor` change slots, and the sim renames this tick's events to match. So whatever is held by slot changes with
 ## them, before any event of the tick is read: the flight is heard as if it had stayed in its place. With the switch off the cue never comes.
 func begin(events: Array) -> void:
+	_halves.clear()
 	for e in events:
+		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
+			_halves.append({"actor": int(e.actor), "source": String(e.source)})
 		if String(e.type) == "cue" and String(e.kind) == "horde_carry":
 			var a: int = int(e.actor)
 			var b: int = int(String(e.text))
 			swap_slots(_fallen, a, b)
 			cues.world.carried(a, b)
+
+
+## The flurry (GB-020; docs/design/rulings-2026-12-11.md section 7, behind horde.json blow.flurry): a light that counts half on a grunt says so on its
+## cue (horde_blow "half", its actor the seat, its source the body's keys), and the light's hit sound is made lighter: the brawl asks here, for each
+## light hit it makes, whether this one is a half, and if so plays the sound and level the rule `half` names in place of the plain light's. The cue makes
+## no sound of its own. Each half is used once, by the hit of its seat on the body with those keys (this batch's damage events). Null: not a half.
+func take_half(S: SimState, attacker: int, victim: int):
+	if _halves.is_empty() or victim < 0 or victim >= S.fighters.size():
+		return null
+	var keys: String = String(S.fighters[victim].keys)
+	for i in range(_halves.size()):
+		if int(_halves[i].actor) == attacker and String(_halves[i].source) == keys:
+			_halves.remove_at(i)
+			var rule: Dictionary = rule_for("horde_blow", "half", "")
+			return rule.layers[0] if rule.has("layers") else null
+	return null
 
 
 ## A by-slot record after slots a and b change bodies.
@@ -74,6 +95,8 @@ func on_cue(S: SimState, e, out: Array) -> void:
 			return
 		if text == "sent" or text == "launched":
 			_fallen[a] = true
+	if kind == "horde_blow" and text == "half":
+		return      # the light's own hit is made lighter (take_half); the cue is not a sound
 	var rule: Dictionary = rule_for(kind, text, String(e.source))
 	if rule.is_empty() or rule.has("silent"):
 		return

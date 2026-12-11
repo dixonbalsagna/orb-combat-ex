@@ -27,6 +27,7 @@
       "air": {"layers": [{"sound": "impact.whiff", "gain_db": -9.0, "pitch": 1.2}], "priority": 34, "cls": "miss", "cap": 2, "caption": "[miss]"},
       "whiff": {"layers": [{"sound": "impact.whiff", "gain_db": -7.0, "pitch": 1.0}], "priority": 36, "cls": "miss", "cap": 2, "caption": "[miss]"},
       "off": {"silent": "the dodge or guard that called the blow off has its own sound"},
+      "half": {"layers": [{"sound": "horde.half", "gain_db": -3.0, "pitch": 0.9}], "priority": 40, "cls": "hit.light", "cap": 4, "_note": "GB-020's flurry: a light that counts half on a grunt. Not a voice of its own: the light's hit (the brawl's) plays this sound at this level and pitch, over the plain light's own, in the light's own class and cap (audio_horde.gd take_half). Smaller and duller than the plain light, never louder than it."},
       "air/kept": {"silent": "a kept press dropped after a knock-out: the swing is not made, so a whiff would read as a miss the player did not make (target-feel-spec.md section 3), and no miss caption"}
     },
     "horde_fall": {
@@ -111,6 +112,12 @@
       {"type": "tone", "f": 158, "f_to": 116, "tau": 0.2, "attack": 0.05, "t60": 0.24, "gain": 0.4, "at": 0.62, "drive": 0.6, "h2": 0.45, "h3": 0.25},
       {"type": "tone", "f": 98, "f_to": 56, "tau": 0.05, "attack": 0.002, "t60": 0.22, "gain": 0.85, "at": 0.86, "h2": 0.35},
       {"type": "noise", "filter": "lp", "f": 460, "f_to": 200, "tau": 0.25, "q": 0.7, "attack": 0.1, "t60": 0.5, "gain": 0.3, "at": 0.34}
+    ]},
+    "horde.half": {"rate": 32000, "variants": 4, "drive": 0.6, "peak_db": -13, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [
+      {"type": "noise", "filter": "lp", "f": 800, "f_to": 400, "tau": 0.02, "q": 0.7, "attack": 0.0004, "t60": 0.035, "gain": 0.6},
+      {"type": "tone", "f": 230, "f_to": 100, "tau": 0.022, "attack": 0.001, "t60": 0.05, "gain": 1.0, "drive": 0.7, "h2": 0.12, "h3": 0.0},
+      {"type": "tone", "f": 120, "f_to": 58, "tau": 0.026, "attack": 0.001, "t60": 0.06, "gain": 0.7, "drive": 0.7, "h2": 0.08, "h3": 0.0},
+      {"type": "noise", "filter": "lp", "f": 600, "q": 0.7, "attack": 0.0004, "t60": 0.04, "gain": 0.3, "at": 0.004}
     ]},
     "horde.wave": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -7, "layers": [
       {"type": "tone", "f": 73, "f_to": 73, "tau": 0.2, "attack": 0.012, "t60": 0.7, "gain": 1.0, "drive": 1.2, "h2": 0.5, "h3": 0.25},

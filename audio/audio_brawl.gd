@@ -449,6 +449,11 @@ func hit(S: SimState, e) -> Array:
 				sound = String(F.lite.sound)
 		recent.append(S.tick)
 		_lights[a] = recent
+		var half = cues.horde.take_half(S, a, int(e.victim))      # a flurry's light on a grunt (counts half): the same blow, lighter and duller
+		if half != null:
+			sound = String(half.sound)
+			gain += float(half.gain_db)
+			pitch *= float(half.pitch)
 	elif st == "medium" and not guarded:
 		var Gd: Dictionary = cfg.grind
 		var rm: Array = _meds.get(a, []).filter(func(t): return S.tick - int(t) <= int(Gd.window_ticks))

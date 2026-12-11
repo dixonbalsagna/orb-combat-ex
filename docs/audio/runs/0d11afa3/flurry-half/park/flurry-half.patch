@@ -1,0 +1,294 @@
+diff --git a/audio/audio_bank.gd b/audio/audio_bank.gd
+index 0ce646f0..571a7f11 100644
+--- a/audio/audio_bank.gd
++++ b/audio/audio_bank.gd
+@@ -265,2 +265,4 @@ func extra_ids() -> Array:
+ 				continue
++			if String(k) == "horde.half" and not bool(load_json(HORDE_DATA_PATH).get("blow", {}).get("flurry", {}).get("enabled", false)):      # only with the flurry on (horde.json blow.flurry)
++				continue
+ 			out.append(String(k))
+diff --git a/audio/audio_brawl.gd b/audio/audio_brawl.gd
+index f5ebdef0..08c08325 100644
+--- a/audio/audio_brawl.gd
++++ b/audio/audio_brawl.gd
+@@ -451,2 +451,7 @@ func hit(S: SimState, e) -> Array:
+ 		_lights[a] = recent
++		var half = cues.horde.take_half(S, a, int(e.victim))      # a flurry's light on a grunt (counts half): the same blow, lighter and duller
++		if half != null:
++			sound = String(half.sound)
++			gain += float(half.gain_db)
++			pitch *= float(half.pitch)
+ 	elif st == "medium" and not guarded:
+diff --git a/audio/audio_horde.gd b/audio/audio_horde.gd
+index b7ff33b2..4459b692 100644
+--- a/audio/audio_horde.gd
++++ b/audio/audio_horde.gd
+@@ -17,2 +17,3 @@ var _fallen: Dictionary = {}               # slot -> true: a body that has falle
+ var _knocks: Dictionary = {}               # player slot -> the sim ticks its change knocks sounded on, the last window's worth
++var _halves: Array = []                    # this batch's flurry halves, {actor, source}, each used up by the light hit it belongs to
+ 
+@@ -27,2 +28,3 @@ func reset() -> void:
+ 	_knocks.clear()
++	_halves.clear()
+ 
+@@ -37,3 +39,6 @@ func enabled() -> bool:
+ func begin(events: Array) -> void:
++	_halves.clear()
+ 	for e in events:
++		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
++			_halves.append({"actor": int(e.actor), "source": String(e.source)})
+ 		if String(e.type) == "cue" and String(e.kind) == "horde_carry":
+@@ -45,2 +50,18 @@ func begin(events: Array) -> void:
+ 
++## The flurry (GB-020; docs/design/rulings-2026-12-11.md section 7, behind horde.json blow.flurry): a light that counts half on a grunt says so on its
++## cue (horde_blow "half", its actor the seat, its source the body's keys), and the light's hit sound is made lighter: the brawl asks here, for each
++## light hit it makes, whether this one is a half, and if so plays the sound and level the rule `half` names in place of the plain light's. The cue makes
++## no sound of its own. Each half is used once, by the hit of its seat on the body with those keys (this batch's damage events). Null: not a half.
++func take_half(S: SimState, attacker: int, victim: int):
++	if _halves.is_empty() or victim < 0 or victim >= S.fighters.size():
++		return null
++	var keys: String = String(S.fighters[victim].keys)
++	for i in range(_halves.size()):
++		if int(_halves[i].actor) == attacker and String(_halves[i].source) == keys:
++			_halves.remove_at(i)
++			var rule: Dictionary = rule_for("horde_blow", "half", "")
++			return rule.layers[0] if rule.has("layers") else null
++	return null
++
++
+ ## A by-slot record after slots a and b change bodies.
+@@ -76,2 +97,4 @@ func on_cue(S: SimState, e, out: Array) -> void:
+ 			_fallen[a] = true
++	if kind == "horde_blow" and text == "half":
++		return      # the light's own hit is made lighter (take_half); the cue is not a sound
+ 	var rule: Dictionary = rule_for(kind, text, String(e.source))
+diff --git a/audio/audio_proof.gd b/audio/audio_proof.gd
+index ad3db142..4ec2d97b 100644
+--- a/audio/audio_proof.gd
++++ b/audio/audio_proof.gd
+@@ -212,3 +212,3 @@ func _run() -> void:
+ 		await sound_row(id)
+-	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell", "horde.roof.crash", "horde.roof.settle"]:      # the beam trial, the distant impact, the snap and the horde
++	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell", "horde.half", "horde.roof.crash", "horde.roof.settle"]:      # the beam trial, the distant impact, the snap and the horde
+ 		await sound_row(id)
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index 65cb2059..9d0dab99 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -29,2 +29,3 @@
+       "off": {"silent": "the dodge or guard that called the blow off has its own sound"},
++      "half": {"layers": [{"sound": "horde.half", "gain_db": -3.0, "pitch": 0.9}], "priority": 40, "cls": "hit.light", "cap": 4, "_note": "GB-020's flurry: a light that counts half on a grunt. Not a voice of its own: the light's hit (the brawl's) plays this sound at this level and pitch, over the plain light's own, in the light's own class and cap (audio_horde.gd take_half). Smaller and duller than the plain light, never louder than it."},
+       "air/kept": {"silent": "a kept press dropped after a knock-out: the swing is not made, so a whiff would read as a miss the player did not make (target-feel-spec.md section 3), and no miss caption"}
+@@ -114,2 +115,8 @@
+     ]},
++    "horde.half": {"rate": 32000, "variants": 4, "drive": 0.6, "peak_db": -13, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [
++      {"type": "noise", "filter": "lp", "f": 800, "f_to": 400, "tau": 0.02, "q": 0.7, "attack": 0.0004, "t60": 0.035, "gain": 0.6},
++      {"type": "tone", "f": 230, "f_to": 100, "tau": 0.022, "attack": 0.001, "t60": 0.05, "gain": 1.0, "drive": 0.7, "h2": 0.12, "h3": 0.0},
++      {"type": "tone", "f": 120, "f_to": 58, "tau": 0.026, "attack": 0.001, "t60": 0.06, "gain": 0.7, "drive": 0.7, "h2": 0.08, "h3": 0.0},
++      {"type": "noise", "filter": "lp", "f": 600, "q": 0.7, "attack": 0.0004, "t60": 0.04, "gain": 0.3, "at": 0.004}
++    ]},
+     "horde.wave": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -7, "layers": [
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index d22b74e2..9be205d8 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -15,3 +15,3 @@ const CONTRACT: Array = [
+ 	["horde_wave", [""]], ["horde_arrive", ["fodder", "bruiser", "speedster"]], ["horde_wind", [""]], ["horde_pack", ["hit", "guarded", "miss", "dodged", "blocked"]],
+-	["horde_blow", ["start", "air", "whiff", "off"]], ["horde_fall", ["dropped", "sent", "launched"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
++	["horde_blow", ["start", "air", "whiff", "off", "half"]], ["horde_fall", ["dropped", "sent", "launched"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
+ 	["horde_down", [""]], ["horde_up", [""]], ["horde_join", ["fresh", "back"]], ["horde_leave", [""]], ["horde_rest", [""]], ["horde_lone", [""]],
+@@ -52,2 +52,3 @@ func _run() -> void:
+ 	if horde:
++		_half()
+ 		_flight()
+@@ -57,2 +58,3 @@ func _run() -> void:
+ 		_hold_real()
++		_half_real()
+ 	else:
+@@ -173,3 +175,4 @@ func _mapping() -> void:
+ 			heard["%s/%s" % [row[0], text]] = n
+-			if r.has("silent") != (n == 0):
++			var voiceless: bool = r.has("silent") or (row[0] == "horde_blow" and text == "half")      # a half makes the light's hit lighter (the section on the flurry), no voice of its own
++			if voiceless != (n == 0):
+ 				gaps.append("%s \"%s\": %s but %d cues" % [row[0], text, "silent" if r.has("silent") else "sounding", n])
+@@ -657,2 +660,149 @@ func _roof() -> void:
+ 
++# ---- the flurry's half (GB-020, Game Design's rulings 2026-12-11 section 7; behind horde.json blow.flurry): a light that counts half on a grunt says so on its cue,
++# and its hit is made lighter: smaller and duller than the plain light, never louder than it, and no voice more than the plain light's one.
++
++func _dmg(S: SimState, attacker: int, victim: int, kind: String, amount: float = 29.7) -> SimState.FxEvent:
++	var e := SimState.FxEvent.new()
++	e.type = "damage"
++	e.attacker = float(attacker)
++	e.victim = float(victim)
++	e.kind = kind
++	e.amount = amount
++	e.region = "core"
++	e.x = S.fighters[victim].x
++	e.y = S.fighters[victim].y
++	return e
++
++
++func _half_cue(S: SimState, actor: int, victim: int) -> SimState.FxEvent:
++	return _one(S, actor, "horde_blow", "half", String(S.fighters[victim].keys))
++
++
++## The melee hit cues of a tick's events (a fresh mapper unless one is given).
++func _hits(ac: AudioCues, S: SimState, tick: int, events: Array) -> Array:
++	S.tick = tick
++	return ac.consume(S, events).filter(func(c): return String(c.cls).begins_with("hit."))
++
++
++func _half() -> void:
++	print("--- the flurry's half")
++	var S := _match({"horde": true, "assists": [[], []]}, true)
++	var v: int = SimHorde.seats
++	var ac := AudioCues.new(bank)
++	var R: Dictionary = bank.horde.cues.horde_blow.get("half", {})
++	var light: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.light
++	ok(R.has("layers") and R.layers.size() == 1 and String(R.layers[0].sound) == "horde.half" and bank.has_sound("horde.half") and String(R.cls) == String(light.cls) and int(R.cap) == int(light.cap) and float(R.layers[0].gain_db) <= 0.0 and float(R.layers[0].pitch) <= 1.0, "a half has a rule: one sound (horde.half, which the bank has), the plain light's class and cap, at or under its level and pitch")
++	ok(not bank.horde.sounds.has("horde.half") or int(bank.horde.sounds["horde.half"].variants) >= 3, "and a few takes of it")
++	var sounds_ok: bool = true
++	var shape: String = ""
++	for sd in [41, 42, 43]:
++		ac.reset(sd)
++		var whole: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "light")])
++		ac.reset(sd)
++		var half: Array = _hits(ac, S, 100, [_half_cue(S, 0, v), _dmg(S, 0, v, "light")])
++		ac.reset(sd)
++		var after: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "light"), _half_cue(S, 0, v)])
++		var good: bool = whole.size() == 1 and half.size() == 1 and after.size() == 1 and whole[0].sound == "impact.light" and half[0].sound == "horde.half" and after[0].sound == "horde.half" and half[0].cls == whole[0].cls and half[0].cap == whole[0].cap and half[0].priority == whole[0].priority
++		if not good:
++			sounds_ok = false
++			shape = "seed %d: whole %d voice(s) %s, half %d %s, cue after %d" % [sd, whole.size(), whole[0].sound if whole.size() > 0 else "-", half.size(), half[0].sound if half.size() > 0 else "-", after.size()]
++			continue
++		var w: Dictionary = _sum(whole)
++		var h: Dictionary = _sum(half)
++		print("     seed %d  whole light: peak %6.1f dB, first 250 ms %6.1f dB, centroid %4.0f Hz, audible %3.0f ms | half: peak %6.1f dB, first 250 ms %6.1f dB, centroid %4.0f Hz, audible %3.0f ms" % [sd, w.peak, w.rms, w.cen, w.ms, h.peak, h.rms, h.cen, h.ms])
++		ok(h.peak <= w.peak - 3.0 and h.rms <= w.rms - 3.0 and h.cen <= w.cen * 0.85 and h.ms <= w.ms, "seed %d: the half is smaller (%.1f dB under the plain light's peak, %.1f dB under its first 250 ms), duller (%.0f Hz under %.0f) and no longer (%.0f ms against %.0f)" % [sd, w.peak - h.peak, w.rms - h.rms, h.cen, w.cen, h.ms, w.ms])
++	ok(sounds_ok, "a light with a half cue (before or after its damage in the tick) is one voice, horde.half, in the plain light's class, cap and rank; without one, the plain light%s" % ("" if sounds_ok else " (" + shape + ")"))
++	# what is not a half
++	ac.reset(41)
++	var other_body: Array = _hits(ac, S, 100, [_half_cue(S, 0, v + 1), _dmg(S, 0, v, "light")])
++	ac.reset(41)
++	var other_seat: Array = _hits(ac, S, 100, [_half_cue(S, 1, v), _dmg(S, 0, v, "light")])
++	ac.reset(41)
++	var guarded: Array = _hits(ac, S, 100, [_half_cue(S, 0, v), _dmg(S, 0, v, "guard")])
++	ac.reset(41)
++	var medium: Array = _hits(ac, S, 100, [_half_cue(S, 0, v), _dmg(S, 0, v, "medium", 40.0)])
++	ac.reset(41)
++	var twice: Array = _hits(ac, S, 100, [_half_cue(S, 0, v), _dmg(S, 0, v, "light"), _dmg(S, 0, v, "light")])
++	ac.reset(41)
++	var nothing: Array = _hits(ac, S, 100, [_half_cue(S, 0, v)])
++	ok(other_body.size() == 1 and other_body[0].sound == "impact.light" and other_seat.size() == 1 and other_seat[0].sound == "impact.light", "a half is for the seat's light on that body: a half for another body, or another seat's, leaves this light whole")
++	ok(guarded.size() == 1 and guarded[0].sound == "impact.guard" and medium.size() == 1 and medium[0].sound == "impact.medium", "a guarded light and a medium keep their sounds")
++	ok(twice.size() == 2 and twice.filter(func(c): return c.sound == "horde.half").size() == 1, "one half makes one hit lighter, not both lights it comes with")
++	ok(nothing.is_empty(), "the half cue is not a sound of its own")
++	# a run: the brawl's flurry mode (from the fourth light in a second the lite rattle) at each place of a run of lights 8 ticks apart: the half is never the louder
++	var worst: float = -99.0
++	var worst_rms: float = -99.0
++	var ac_w := AudioCues.new(bank)
++	var ac_h := AudioCues.new(bank)
++	ac_w.reset(42)
++	ac_h.reset(42)
++	var run_ok: bool = true
++	for i in range(8):
++		var t: int = 100 + i * 8
++		var w2: Array = _hits(ac_w, S, t, [_dmg(S, 0, v, "light")])
++		var h2: Array = _hits(ac_h, S, t, [_half_cue(S, 0, v), _dmg(S, 0, v, "light")])
++		if w2.size() != 1 or h2.size() != 1 or h2[0].sound != "horde.half":
++			run_ok = false
++			continue
++		var ws: Dictionary = _sum(w2)
++		var hs: Dictionary = _sum(h2)
++		worst = maxf(worst, hs.peak - ws.peak)
++		worst_rms = maxf(worst_rms, hs.rms - ws.rms)
++	ok(run_ok and worst <= -2.0 and worst_rms <= -2.0, "in a run of eight lights 8 ticks apart (the rattle from the fourth) each half is under the plain light of its place: at most %.1f dB against its peak, %.1f dB against its first 250 ms" % [worst, worst_rms])
++	ac.reset(41)
++	ac.horde.cfg["enabled"] = false
++	var off: Array = _hits(ac, S, 100, [_half_cue(S, 0, v), _dmg(S, 0, v, "light")])
++	ok(off.size() == 1 and off[0].sound == "impact.light", "with the file's `enabled` false the light is plain")
++	SimCore.dispose(S)
++
++
++## A masher in a real match with the flurry on (only in a build whose data has it): every half the sim says makes one lighter hit, and no other hit is lighter.
++func _half_real() -> void:
++	var fl = DirHorde._c().blow.get("flurry")
++	if fl == null or not bool(fl.get("enabled", false)):
++		print("skip  this build has no flurry on; the rows above stand on their own")
++		return
++	print("--- a real horde match, the flurry")
++	var S := _match({"horde": true, "assists": [[], []]}, true)
++	S.game.seed = 41
++	var ac := AudioCues.new(bank)
++	ac.reset(41)
++	var said: int = 0
++	var lights: int = 0
++	var lighter: int = 0
++	var plain: int = 0
++	var timeline: Array = []
++	for t in range(5000):
++		var i := SimIntent.new()
++		i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
++		i.light = t % 8 == 0
++		SimCore.step(S, [i, null, null, null, null])
++		var halves: int = 0
++		for e in S.out.fx:
++			if String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
++				halves += 1
++			elif String(e.type) == "damage" and String(e.kind) == "light" and int(e.attacker) == 0 and int(e.victim) >= SimHorde.seats:
++				lights += 1
++		said += halves
++		var made: Array = ac.consume(S, S.out.fx)
++		var here: int = 0
++		for c in made:
++			if c.sound == "horde.half":
++				here += 1
++				lighter += 1
++				timeline.append([t, c])
++			elif c.sound == "impact.light" or c.sound == "impact.light.lite":
++				plain += 1
++		if here != halves:
++			ok(false, "tick %d: %d half cue(s) said, %d lighter hit(s) heard" % [S.tick, halves, here])
++			break
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if S.horde != null and S.horde.over != 0:
++			break
++	ok(said > 0 and lighter == said, "a masher's lights: %d of %d on grunts were halves, each heard as one lighter hit (%d); %d plain light hits besides" % [said, lights, lighter, plain])
++	_wav("flurry-half", timeline)
++	SimCore.dispose(S)
++
++
+ # ---- the kept target's change cue (Encounter's w11-kept-target; the stand-in's target-feel-spec.md): its sound is a back-up to the body's own turn
+diff --git a/audio/tools/tone_check.gd b/audio/tools/tone_check.gd
+index 651730c2..f18c4a9c 100644
+--- a/audio/tools/tone_check.gd
++++ b/audio/tools/tone_check.gd
+@@ -62,2 +62,3 @@ const LIMITS: Dictionary = {
+ 	"horde.fell": [600.0, 0.05],
++	"horde.half": [650.0, 0.03],
+ 	"horde.roof.crash": [650.0, 0.05],
+@@ -169,3 +170,3 @@ func _run() -> void:
+ 	print("%-22s %9s   %s" % ["sound", "heard", "centroid and share of the heard energy: under 250 | 250-1k | 1-2k | 2-4k | over 4k  (first 64 ms)"])
+-	var ids: Array = ["impact.light", "impact.light.lite", "impact.medium", "impact.medium.grind", "impact.heavy", "impact.guard", "impact.double", "impact.absorbed", "impact.whiff", "energy.bolt", "energy.blast", "charge.tick.heavy", "charge.tick.light", "charge.hum", "perfect.tok", "ui.launcher", "tug.pulse", "tug.surge", "tug.lock", "tug.fall", "drone.bed.lo", "drone.bed.hi", "tug.tock", "tug.tick", "tug.crack", "grip.clasp", "grip.creak", "grip.thud", "grip.refuse", "form.ready", "brake.skid", "rush.whoosh", "block.perfect", "drone.coil", "arena.shift", "build.hit", "build.crack", "build.glass", "build.floors", "build.fall", "ui.move", "ui.confirm", "ui.back", "beam.count", "beam.up", "beam.down", "beam.danger", "amb.drain", "amb.press", "snap.go", "snap.miss", "amb.snaphold", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell", "horde.roof.crash"]
++	var ids: Array = ["impact.light", "impact.light.lite", "impact.medium", "impact.medium.grind", "impact.heavy", "impact.guard", "impact.double", "impact.absorbed", "impact.whiff", "energy.bolt", "energy.blast", "charge.tick.heavy", "charge.tick.light", "charge.hum", "perfect.tok", "ui.launcher", "tug.pulse", "tug.surge", "tug.lock", "tug.fall", "drone.bed.lo", "drone.bed.hi", "tug.tock", "tug.tick", "tug.crack", "grip.clasp", "grip.creak", "grip.thud", "grip.refuse", "form.ready", "brake.skid", "rush.whoosh", "block.perfect", "drone.coil", "arena.shift", "build.hit", "build.crack", "build.glass", "build.floors", "build.fall", "ui.move", "ui.confirm", "ui.back", "beam.count", "beam.up", "beam.down", "beam.danger", "amb.drain", "amb.press", "snap.go", "snap.miss", "amb.snaphold", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell", "horde.half", "horde.roof.crash"]
+ 	for id in ids:
+diff --git a/docs/audio/horde-sounds.md b/docs/audio/horde-sounds.md
+index 268c2bdf..ae058f33 100644
+--- a/docs/audio/horde-sounds.md
++++ b/docs/audio/horde-sounds.md
+@@ -88,2 +88,13 @@ Checked (`horde_sound_check`, "the fall flight"): one fall flown twice from the
+ 
++## The flurry's half (a light that counts half on a grunt)
++
++Game Design's rulings 2026-12-11 section 7 (Encounter's `gb020-flurry`; `data/fight/horde.json` `blow.flurry.enabled`, off on main until the look gate): a light, or a bolt, that lands on a bruiser or a speedster within 12 ticks of the same seat's last light on that body counts half, and the blow's cue says so: `horde_blow` text `half`, its actor the seat, its source the body's keys. Game Design asked for a lighter hit: the spark smaller and the sound duller.
++
++- **The cue has no voice of its own.** The light's hit is the brawl's (`impact.light`, from the damage event), and a second voice on top would be louder, not lighter. So `audio_horde.gd` keeps this tick's halves, and `audio_brawl.gd` asks (`take_half`) for each plain light hit it makes whether it is one of them: the seat's light on the body with those keys. If so it plays `horde.half` at the level and pitch the `half` rule names (-3 dB, pitch 0.9, on top of the light's own flurry climb), in the plain light's own class, cap and rank. Each half lightens one hit; a guarded light and a medium are never lightened.
++- **The sound.** `horde.half` is new, four takes: the light's two bodies (a tone falling 230 to 100 Hz and one falling 120 to 58 Hz) and a low noise, with the click and the bright noise left out, and shorter. Heard centroid about 540 Hz against the plain light's 1,000 (the ear weighting of `horde_sound_check`); 1.4% of its first 64 ms above 2 kHz against 3.9%; 30 ms audible against 65 ms; about 7 dB under the plain light's peak and 8 dB under its first 250 ms. In a run (the brawl's rattle from the fourth light), each half is still at least 2 dB under the plain light of its place.
++- **Behind the flurry.** With the flurry off the sim sends no `half`, so nothing changes; the sound is warmed only when `blow.flurry.enabled` is on. With the horde cues' `enabled` false, no light is lightened.
++- **Not done: bolts.** A bolt that counts half says `half` too, but a bolt's hit is not the brawl's light hit (it goes through the shot's own damage and the blast rules, and I did not follow how a bolt on a pack body sounds today), so its sound is not lightened and the cue is left unused for it. If Orb wants bolt halves lighter too, that is a second small piece of work.
++
++Checked (`horde_sound_check`, "the flurry's half", and a real masher match with the flurry on): the rule and its sound; a half is one voice, smaller, duller and no longer than the plain light, over three seeds; a half for another body or another seat, a guarded light and a medium stay plain; one half lightens one hit; the cue alone is silent; a run of eight lights; the file's `enabled` false; and a masher's 76 halves in 409 grunt lights, each heard as one lighter hit.
++
+ ## Captions (to agree with UI through the EP)

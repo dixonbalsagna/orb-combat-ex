@@ -263,6 +263,8 @@ func extra_ids() -> Array:
 		for k in horde.get("sounds", {}):
 			if String(k).begins_with("horde.roof.") and not WorldBrunt.roofOn():      # only with World's roof send on
 				continue
+			if String(k) == "horde.half" and not bool(load_json(HORDE_DATA_PATH).get("blow", {}).get("flurry", {}).get("enabled", false)):      # only with the flurry on (horde.json blow.flurry)
+				continue
 			out.append(String(k))
 	return out
 

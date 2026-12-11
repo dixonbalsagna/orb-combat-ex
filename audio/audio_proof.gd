@@ -210,7 +210,7 @@ func _run() -> void:
 	bank.chunk_force = 1      # the brawl pass's recipes (data/chunk_cues.json): its hits, and a launch of its own
 	for id in ["impact.guard", "impact.double", "impact.launch"]:
 		await sound_row(id)
-	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell", "horde.roof.crash", "horde.roof.settle"]:      # the beam trial, the distant impact, the snap and the horde
+	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell", "horde.half", "horde.roof.crash", "horde.roof.settle"]:      # the beam trial, the distant impact, the snap and the horde
 		await sound_row(id)
 	await quiet()
 	var far: AudioCues.Cue = cue("beam.far.crumble", -5.0)
