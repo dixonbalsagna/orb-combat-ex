@@ -1,0 +1,22 @@
+The ring in Pile-On (the EP's question before ring-target-only). The probe's ring counter (zz_htprobe.gd: ticks S.swing runs, each swing's start by cause) on whole runs, the mixed pad with --fly (every 20 s it flies flat out by choice for 2.5 s, away from the pack: the nudge's case), the game's own Pile-On setup.
+
+R_B1: fodder worth 1.5, grunts 4.0/4.0, blow damage 2.0, wi... two two players false
+seed 1001 over 1 at 10:14 ring: swing on 14 ticks, starts { "small": 1 }, DirSwing.on true
+seed 1002 over 1 at 10:49 ring: swing on 136 ticks, starts { "small": 3, "chase": 1 }, DirSwing.on true
+seed 1003 over 1 at 10:33 ring: swing on 23 ticks, starts { "small": 2 }, DirSwing.on true
+R_A1: fodder worth 3.0, grunts 6.0/4.0, blow damage 2.0, wi... two two players false
+seed 1001 over 1 at 7:53 ring: swing on 0 ticks, starts {  }, DirSwing.on true
+seed 1002 over 1 at 8:14 ring: swing on 0 ticks, starts {  }, DirSwing.on true
+seed 1003 over 1 at 7:48 ring: swing on 0 ticks, starts {  }, DirSwing.on true
+R_A2: fodder worth 3.0, grunts 6.0/4.0, blow damage 2.0, wi... two two players true
+seed 1001 over 1 at 7:54 ring: swing on 14 ticks, starts { "small": 1 }, DirSwing.on true
+seed 1002 over 1 at 8:08 ring: swing on 36 ticks, starts { "small": 2 }, DirSwing.on true
+(R_B1 = main's data, 3 seeds; R_A1 = this park's, 3 seeds; R_A2 = this park's, two players, 2 seeds)
+
+== one run's swing feed (main's data, seed 1002), with the AI fighters flying flat out at that tick
+HT FEED t3120 wave 1: SWING nudge | -0.8 deg to town; silent | flat AI:
+HT FEED t25920 wave 6: SWING flee | +28 deg to building 16.5 = arrive 17.0 + behind 1.5 + moment -2.0; next +34 building 16.5; stay 0; pivot pair | flat AI: 3(speedster, out false, rival 0)
+HT FEED t27150 wave 6: SWING nudge | +1.7 deg to town; silent | flat AI:
+HT FEED t33090 wave 7: SWING nudge | +2.2 deg to town; silent | flat AI:
+HT FEED t34350 wave 8: SWING nudge | +2.3 deg to town; silent | flat AI:
+HT FEED t37890 wave 8: SWING nudge | +1.9 deg to city; silent | flat AI:

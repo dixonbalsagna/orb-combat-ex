@@ -1,0 +1,276 @@
+extends SceneTree
+## ENCOUNTER SCRATCH (horde-tougher): a short headless Pile-On batch for the weak enemies' toughness. The horde probe's medium pad
+## (sim/director/tools/horde_probe.gd: 4 presses a second, 1 in 10 wide, defends half the blows due, goes for a wind-up seen 12 ticks), but
+## its presses are mixed by a keyed draw: 60% X (light), 20% Y (the brawl's medium), 20% B (the heavy, which a fall turns into a launch
+## through the launch planner, buildings and all). Runs to the end of wave 2 or `--ticks`. Per run: each wave's ticks; falls by how
+## (dropped, sent, launched); the player's blows landed on the pack by weight; building hits by launched pack bodies; the pack's hits on the
+## player and his hp lost. Overrides (in memory, before the match): --worth=<fodder worth> --dmg=<fodder blow damage> --windup=<ticks>.
+## godot --headless --path . --script res://zz_htprobe.gd -- --seeds=1,2,3 [--two] [--worth=2]
+
+var PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
+
+var args: Dictionary = {}
+
+
+class Pad:
+	var seat: int = 0
+	var seed: int = 1
+	var plans: Dictionary = {}
+	var seen: Dictionary = {}
+	var lastPress: int = -1000
+
+
+func _r(seed: int, key: String, n: int) -> float:
+	return SimRng.keyed(seed, key, n)
+
+
+func _near(S: SimState, s: int):
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(a, M)
+		if d < bd:
+			bd = d
+			best = M
+	return best
+
+
+## The horde probe's medium pad, its presses mixed (the press tick's keyed draw: X 60%, Y 20%, B 20%).
+func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[p.seat]
+	if a.out or a.hd.phase == 7:
+		return i
+	var gap: int = 15
+	var defend: float = 0.5
+	var M = _near(S, p.seat)
+	var reach: float = DirHorde.lungeReach(S)
+	if M != null:
+		var d: float = DirBands.dist(a, M)
+		var dx: float = SimWrap.sdx(a.x, M.x)
+		if d > reach * 0.7:
+			i.mx = 1.0 if dx > 0.0 else -1.0
+			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+			i.dash = absf(dx) > 1500.0
+	var target = null
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
+			continue
+		var key: int = k * 1000003 + f.hd.at
+		if not p.seen.has(key):
+			p.seen[key] = t
+			var how: int = 0
+			if _r(p.seed, "pad.defend", key) < defend:
+				var u: float = _r(p.seed, "pad.how", key)
+				how = 1 if u < 0.6 else (2 if u < 0.8 else 3)
+			p.plans[key] = [how, f.hd.at]
+		if t - int(p.seen[key]) >= 12 and target == null:
+			target = f
+	for key in p.plans.keys():
+		var pl: Array = p.plans[key]
+		var due: int = int(pl[1]) - S.tick
+		if due < -3:
+			p.plans.erase(key)
+			continue
+		match int(pl[0]):
+			1:
+				if due <= 10:
+					i.guard = true
+					i.guardPress = due == 10
+			2:
+				if due == 4:
+					i.guard = true
+					i.guardPress = true
+			3:
+				if due == 6:
+					i.dodge = true
+	if i.guard or i.dodge:
+		return i
+	if args.has("fly") and t % 1200 >= 600 and t % 1200 < 750:   # --fly: a flat-out flight by choice (the nudge's case), away from the nearest body
+		i.dash = true
+		i.mx = -1.0 if M != null and SimWrap.sdx(a.x, M.x) > 0.0 else 1.0
+		i.my = 0.0
+		return i
+	if t - p.lastPress >= gap and M != null and (DirBands.dist(a, M) <= reach or target != null):
+		p.lastPress = t
+		if _r(p.seed, "pad.wide", t) < 0.1:
+			return i
+		if target != null:
+			i.mx = 1.0 if SimWrap.sdx(a.x, target.x) > 0.0 else -1.0
+		var u: float = 0.0 if args.has("lights") else _r(p.seed, "pad.button", t)   # --lights: X only, as the horde probe's medium pad
+		if u < 0.6:
+			i.light = true
+		elif u < 0.8:
+			i.heavy = true
+		else:
+			i.sig = true
+	return i
+
+
+func _run(seed: int, two: bool, ticks: int) -> Dictionary:
+	var S := SimCore.createSim()
+	var n: int = 2 if two else 1
+	var su: Dictionary = PLAYS
+	if args.has("host"):   # the host's own setup and the game's default world for the seed, as Simulation's horde gates play it (horde_gates.gd)
+		su = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": String(args.get("level", "medium"))}, seed, true)
+	SimCore.newMatch(S, seed, {"p1": false, "p2": not two}, su)
+	var pads: Array = []
+	for s in range(n):
+		var p := Pad.new()
+		p.seat = s
+		p.seed = seed * 31 + s
+		pads.append(p)
+	var r := {"seed": seed, "waveTicks": [], "falls": {"dropped": 0, "sent": 0, "launched": 0}, "landed": {"light": 0, "medium": 0, "heavy": 0, "shot": 0},
+		"fodderLanded": 0, "fodderFelled": 0, "bHits": 0, "launchedHit": 0, "pressX": 0, "pressY": 0, "pressB": 0, "packHits": 0, "hpLost": 0.0, "plans": {}, "ticks": 0, "craters": 0, "craterCause": {}, "f12": -1, "ringTicks": 0, "ringStarts": {}}
+	var wasSwing: bool = false
+	var launched: Dictionary = {}   # pack body -> [the fall's tick, hit a building yet]
+	var curWave: int = 0
+	var waveT: int = 0
+	for t in range(ticks):
+		var ins: Array = [null, null, null, null, null]
+		for p in pads:
+			ins[p.seat] = _intent(S, p, t)
+			var ii: SimIntent = ins[p.seat]
+			r.pressX += 1 if ii.light else 0
+			r.pressY += 1 if ii.heavy else 0
+			r.pressB += 1 if ii.sig else 0
+		SimCore.step(S, ins)
+		for e in S.out.fx:
+			match String(e.type):
+				"cue":
+					var kind: String = String(e.kind)
+					if kind == "horde_fall":
+						var how: String = String(e.text)
+						if how == "sent" and S.fighters[int(e.actor)].out:
+							continue   # a sent or launched body landing (its place goes away), not a fall
+						if r.falls.has(how):
+							r.falls[how] += 1
+						if String(e.source) == "fodder":
+							r.fodderFelled += 1
+						if how == "launched":
+							launched[int(e.actor)] = [S.tick, false]
+					elif kind == "horde_pack" and String(e.text) == "hit":
+						r.packHits += 1
+				"damage":
+					var v: int = int(e.victim)
+					var at: int = int(e.attacker)
+					if v >= SimHorde.seats and at >= 0 and at < SimHorde.seats and bool(e.number):
+						var w: String = String(e.kind)   # a pack blow's damage names its weight in kind (light, medium, heavy); a shot its own
+						if r.landed.has(w):
+							r.landed[w] += 1
+						else:
+							r.landed["shot"] += 1
+						if S.fighters[v].hd.kind == 1:
+							r.fodderLanded += 1
+					elif v >= 0 and v < SimHorde.seats and at >= SimHorde.seats:
+						r.hpLost += float(e.amount)
+				"building_hit":
+					var b: int = int(e.actor)
+					if b >= SimHorde.seats:
+						r.bHits += 1
+						if launched.has(b) and not launched[b][1] and S.tick - int(launched[b][0]) <= 240:
+							launched[b][1] = true
+							r.launchedHit += 1
+				"crater":
+					r.craters += 1
+					if String(e.cause) != "":
+						r.craterCause[String(e.cause)] = int(r.craterCause.get(String(e.cause), 0)) + 1
+				"launch_plan":
+					if int(e.target) >= SimHorde.seats:
+						r.plans[String(e.chosen)] = int(r.plans.get(String(e.chosen), 0)) + 1
+		if args.has("feedring"):
+			for l in S.out.feed:
+				var tg: String = String(l.tag)
+				if tg.contains("SWING") or tg.contains("CHASES") or tg.contains("JOLT"):
+					var who: String = ""
+					for k in range(S.fighters.size()):
+						var g = S.fighters[k]
+						if g.ai != null and g.input != null and DirSwing._flat(S, g):
+							who += " %d(%s, out %s, rival %d)" % [k, SimHorde.KINDS[g.hd.kind] if g.hd != null else "?", str(g.out), S.fighters.find(DirBrawl.rivalOf(S, g))]
+					print("HT FEED t%d wave %d: %s | %s | flat AI:%s" % [S.tick, S.horde.wave, tg, String(l.sub).substr(0, 120), who])
+		if S.swing != null and S.swing.active:
+			r.ringTicks += 1
+			if not wasSwing or int(S.swing.age) == 0:
+				r.ringStarts[String(S.swing.cause)] = int(r.ringStarts.get(String(S.swing.cause), 0)) + 1
+		wasSwing = S.swing != null and S.swing.active
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if S.horde.wave != curWave:
+			if curWave > 0 and waveT > 0:
+				r.waveTicks.append(waveT)
+			curWave = S.horde.wave
+			waveT = 0
+			if curWave > int(args.get("waves", "2")):
+				break
+		if S.horde.rest == 0 and S.horde.wave > 0:
+			waveT += 1
+		r.ticks = t + 1
+		if S.horde.wave == 1 and S.horde.felled >= 12 and int(r.f12) < 0:
+			r.f12 = S.horde.t
+		if SimCore.ended(S):
+			if waveT > 0:
+				r.waveTicks.append(waveT)
+			break
+	r.felled = S.horde.felled
+	r.wave = S.horde.wave
+	r.over = S.horde.over
+	r.runT = S.horde.t
+	r.ringOn = DirSwing.on(S)
+	r.maxhp = 0.0
+	for s in range(n):
+		r.maxhp += float(S.fighters[s].maxhp)
+	SimCore.dispose(S)
+	return r
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var kv: PackedStringArray = a.substr(2).split("=", true, 1)
+			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("touch"):
+		PLAYS["touch"] = int(args.touch)   # the game's default world is planet 7 touch 3 (WorldDefault); the horde probe plays touch 2
+	var d: Dictionary = SimHorde.data()
+	if args.has("worth"):
+		d.pack.fodder.worth = float(args.worth)
+	if args.has("dmg"):
+		d.pack.fodder.blow.damage = float(args.dmg)
+	if args.has("windup"):
+		d.pack.fodder.blow.windup = int(args.windup)
+	if args.has("gworth"):   # the grunts (bruiser, speedster)
+		d.pack.bruiser.worth = float(args.gworth)
+		d.pack.speedster.worth = float(args.gworth)
+	if args.has("bworth"):
+		d.pack.bruiser.worth = float(args.bworth)
+	if args.has("sworth"):
+		d.pack.speedster.worth = float(args.sworth)
+	if args.has("tmul"):   # pack.twoPlayers.toughMul
+		d.pack.twoPlayers.toughMul = float(args.tmul)
+	if args.has("cmul"):   # two.countMul (the bodies with two players)
+		d.two.countMul = float(args.cmul)
+	if args.has("gap"):   # play.gapTicks.medium (the lane gap)
+		d.play.gapTicks.medium = int(args.gap)
+	for kk in ["fodder", "bruiser", "speedster"]:
+		if args.has(kk + "s"):   # --fodders=a,b,...: each wave's count of that kind
+			var xs: PackedStringArray = String(args[kk + "s"]).split(",")
+			for j in range(mini(xs.size(), d.waves.size())):
+				d.waves[j][kk] = int(xs[j])
+	print("HT ARM fodder worth %s, grunts %s/%s, blow damage %s, windup %s; toughMul %s, countMul %s, gap %s, waves %s; pad %s; two players %s; touch %d; host setup %s" % [str(d.pack.fodder.worth), str(d.pack.bruiser.worth), str(d.pack.speedster.worth), str(d.pack.fodder.blow.damage), str(d.pack.fodder.blow.windup), str(d.pack.twoPlayers.toughMul), str(d.two.countMul), str(d.play.gapTicks.medium), str(d.waves.map(func(w): return [int(w.fodder), int(w.bruiser), int(w.speedster)])), "X only" if args.has("lights") else "mixed 60/20/20", str(args.has("two")), int(PLAYS.touch), str(args.has("host"))])
+	var seeds: Array = []
+	for x in String(args.get("seeds", "1,2,3")).split(","):
+		seeds.append(int(x))
+	for seed in seeds:
+		var r: Dictionary = _run(seed, args.has("two"), int(args.get("ticks", "20000")))
+		var landed: int = int(r.landed.light) + int(r.landed.medium) + int(r.landed.heavy) + int(r.landed.shot)
+		print("HT RUN seed %d: twelve fodder at %.1f s; over %d at %d:%02d (wave %d); waves %s (ticks); felled %d (fodder %d); falls dropped %d sent %d launched %d; landed X %d Y %d B %d shot %d (%.2f a felled body; fodder %.2f); launched into a building %d of %d (building hits by pack bodies %d); presses X %d Y %d B %d; pack hits on the player %d, hp lost %.0f (%.1f%% of the seats' max); plans %s; craters %d %s; ring: swing on %d ticks, starts %s, DirSwing.on %s; ticks %d" % [
+				int(r.seed), float(r.f12) / 60.0, int(r.over), int(r.runT) / 3600, (int(r.runT) / 60) % 60, int(r.wave), str(r.waveTicks), int(r.felled), int(r.fodderFelled), int(r.falls.dropped), int(r.falls.sent), int(r.falls.launched),
+				int(r.landed.light), int(r.landed.medium), int(r.landed.heavy), int(r.landed.shot), float(landed) / maxf(1.0, float(r.felled)),
+				float(r.fodderLanded) / maxf(1.0, float(r.fodderFelled)), int(r.launchedHit), int(r.falls.launched), int(r.bHits), int(r.pressX), int(r.pressY), int(r.pressB),
+				int(r.packHits), float(r.hpLost), 100.0 * float(r.hpLost) / maxf(1.0, float(r.maxhp)), str(r.plans), int(r.craters), str(r.craterCause), int(r.ringTicks), str(r.ringStarts), str(r.ringOn), int(r.ticks)])
+	print("HT done")
+	quit(0)

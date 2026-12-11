@@ -1,0 +1,28 @@
+horde-tougher, second cut: the gates. Trees (scratch, git -c core.autocrlf=false archive of fdbc83d90; both patch files unchanged on main to 7ea374ed5): ht6 = main; ht7 = main + grant-simulation-horde-data.patch + horde-tougher.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== ht7: validate, lint, ratchet, parity, the golden regenerated against main's
+00:18:55 validate: 352 files checked, 0 errors, 2 warnings exit 0 
+00:18:55 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+00:18:55 ratchet exit 0: two-fighter ratchet ok: 331 against a baseline of 365 (34 below it: run --write to take it back)
+00:31:23 parity exit 0: golden check passed
+00:35:27 golden exit 0: regenerated against main's: BYTE-EQUAL
+00:35:27 lane done
+
+== ht7 with main's horde_check (the one failing row) and the other Pile-On checks
+00:25:04 horde_check exit 1 in 370 s: FAIL  621 bodies sent and felled alone (334, 334)
+00:26:47 horde_lone_check exit 0 in 103 s: HORDE LONE: 0 check(s) failed
+00:27:00 wave1_levers_check exit 0 in 13 s: WAVE1 LEVERS: 0 check(s) failed
+00:27:00 lane done
+00:23:46 horde_gates exit 0 in 292 s: HORDE GATES: 0 check(s) failed
+00:24:12 horde_build_check exit 0 in 26 s: HORDE BUILD: 0 check(s) failed
+00:24:25 horde_build_neg exit 0 in 13 s: HORDE BUILD: 0 check(s) failed
+00:24:38 horde_refusals_test exit 0 in 13 s: 
+00:25:38 target_tap_test exit 0 in 60 s: 
+00:26:55 target_frame_check exit 0 in 77 s: 
+00:26:55 lane done
+FAIL  621 bodies sent and felled alone (334, 334)
+ok    G4: recorded runs replay to the same hash (1 of 1)
+
+== horde_check with this park's row, on the new data (ht7) and on main's data (ht6)
+ht7: HORDE: 224 check(s), 0 failed | ok    every body of the waves sent and felled alone (334, 334 of the data's 334)
+ht6: HORDE: 224 check(s), 0 failed | ok    every body of the waves sent and felled alone (621, 621 of the data's 621)

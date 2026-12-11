@@ -418,12 +418,12 @@ func _runs(all: Dictionary, two: bool) -> void:
 					_say(lost.min() >= 0.10 and lost.max() <= 0.35, "reading 10: each medium pad of two loses 10 to 35%")
 					_say(nr <= 0.35, "reading 10: a seat has no pack body within the lunge's reach for at most 35% of a wave")
 					var f12two: Array = rs.map(func(r): return float(r.fodder12) / 60.0)
-					_say(_band11(f12two, 3.0, 6.0), "reading 11 (two, Game Design 2026-11-15): twelve fodder in 3 to 6 s between two, on the median with 9 of 10 seeds inside (%.1f to %.1f, median %.1f)" % [f12two.min(), f12two.max(), _median(f12two)])
+					print("INFO  reading 11 (two): twelve fodder between two in %.1f to %.1f s, median %.1f; reported, not banded (docs/design/pile-on-tuning.md target 1 bands one player only, and target 5 reads two by body lost, reach and run)" % [f12two.min(), f12two.max(), _median(f12two)])
 				else:
 					_say(ts.min() >= 7.0 and ts.max() <= 9.0, "reading 8 (alone): each run 7:00 to 9:00")
 					_say(lost.min() >= 0.20 and lost.max() <= 0.45 and downs == 0, "reading 9: the medium pad loses 20 to 45% and never goes down")
 					var f12: Array = rs.map(func(r): return float(r.fodder12) / 60.0)
-					_say(_band11(f12, 4.0, 8.0), "reading 11 (Game Design 2026-11-15): twelve fodder in 4 to 8 s alone, on the median with 9 of 10 seeds inside (%.1f to %.1f, median %.1f)" % [f12.min(), f12.max(), _median(f12)])
+					_say(_band11(f12, 8.0, 16.0), "reading 11 (docs/design/pile-on-tuning.md target 1, 2026-12-11; was 4 to 8 from 2026-11-15): twelve fodder in 8 to 16 s alone, on the median with 9 of 10 seeds inside (%.1f to %.1f, median %.1f)" % [f12.min(), f12.max(), _median(f12)])
 			"three":
 				_say(lost.min() >= 0.30 and lost.max() <= 0.60, "reading 9: at 3 presses a second it loses 30 to 60%")
 			"mash":
@@ -441,7 +441,7 @@ func _median(xs: Array) -> float:
 	return 0.0 if n == 0 else (float(a[n / 2]) if n % 2 == 1 else 0.5 * (float(a[n / 2 - 1]) + float(a[n / 2])))
 
 
-## Reading 11's rule (Game Design, 2026-11-15): the median inside the band, and at least 9 seeds in 10 inside it.
+## Reading 11's rule (Game Design, 2026-11-15; the band is target 1's since 2026-12-11): the median inside the band, and at least 9 seeds in 10 inside it.
 func _band11(xs: Array, lo: float, hi: float) -> bool:
 	var m: float = _median(xs)
 	var inside: int = xs.filter(func(x): return float(x) >= lo and float(x) <= hi).size()

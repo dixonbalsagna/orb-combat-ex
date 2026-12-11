@@ -1,0 +1,89 @@
+Target 5 (Game Design's condition before landing): Simulation's horde probe, sim/director/tools/horde_probe.gd --pads=medium --seeds=4 [--two] --perwave, on the cut-2 tree (ht7: main fdbc83d90 + grant-simulation-horde-data.patch) and on main (ht6). Through tools/godot-run.sh, headless, below normal. The probe plays its own setup (planet 7, touch 2) with its medium pad.
+
+01:48:01 cut2_two exit 0 in 122 s; script errors 0
+01:48:11 cut2_one exit 0 in 132 s; script errors 0
+01:48:38 main_two exit 0 in 159 s; script errors 0
+01:50:58 main_one exit 0 in 140 s; script errors 0
+
+== cut2_one
+ARM G: gap 113.0, blows 2/4/2, back in each breather 0.0
+RUN outcomes { "hit": 166, "guarded": 128, "dodged": 45, "miss": 17, "blocked": 2 }; misses ["d 113 dx -113 dy 4 fy 4221 py 4225 st free/free", "d 113 dx 113 dy -0 fy 4440 py 4440 st free/free", "d 113 dx -85 dy -74 fy 4802 py 4728 st free/free", "d 120 dx -119 dy -15 fy 4650 py 4634 st free/free", "d 153 dx 141 dy 61 fy 4853 py 4914 st free/free", "d 147 dx -127 dy -74 fy 3989 py 3915 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2044, 1], [2, 2486, 1], [3, 2589, 1], [4, 2885, 1], [5, 2977, 1], [6, 3636, 0], [7, 3659, 0]
+RUN outcomes { "hit": 167, "guarded": 137, "dodged": 39, "miss": 20, "blocked": 4 }; misses ["d 115 dx -114 dy -7 fy 4384 py 4377 st free/free", "d 135 dx 98 dy 92 fy 4411 py 4503 st free/free", "d 113 dx 113 dy -2 fy 4946 py 4943 st free/free", "d 170 dx 159 dy 61 fy 4890 py 4951 st free/free", "d 113 dx 113 dy -2 fy 4627 py 4626 st free/free", "d 115 dx 115 dy -2 fy 4834 py 4832 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2185, 1], [2, 2387, 1], [3, 2473, 1], [4, 2912, 1], [5, 3110, 0], [6, 3259, 0], [7, 3587, 0]
+RUN outcomes { "guarded": 149, "hit": 156, "miss": 18, "dodged": 37, "blocked": 3 }; misses ["d 117 dx 111 dy -36 fy 3430 py 3394 st free/free", "d 117 dx 102 dy -58 fy 4517 py 4459 st free/free", "d 197 dx 197 dy -3 fy 4233 py 4230 st free/free", "d 124 dx 124 dy 2 fy 4292 py 4294 st free/free", "d 114 dx -114 dy 4 fy 4174 py 4177 st free/free", "d 113 dx -112 dy -9 fy 4385 py 4375 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2071, 1], [2, 2353, 1], [3, 2590, 1], [4, 2754, 1], [5, 3134, 0], [6, 3292, 0], [7, 3661, 0]
+RUN outcomes { "dodged": 31, "guarded": 138, "hit": 174, "miss": 15, "blocked": 2 }; misses ["d 128 dx 128 dy 6 fy 3489 py 3495 st free/free", "d 122 dx -122 dy 0 fy 4022 py 4023 st free/free", "d 115 dx -114 dy -10 fy 4253 py 4244 st free/free", "d 212 dx -212 dy -15 fy 7232 py 7217 st free/free", "d 121 dx -121 dy -9 fy 7194 py 7185 st free/free", "d 195 dx 195 dy 8 fy 6850 py 6858 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2222, 1], [2, 2403, 1], [3, 2739, 1], [4, 2788, 1], [5, 3054, 0], [6, 3246, 0], [7, 3508, 0]
+PASS  reading 5 (hard): no two pack blows on one player within the spacing, never more wind-ups at a player than its lanes, every run
+PASS  reading 7 (hard): never moved against a held stick outside its own lunge; every press after a landed blow answered, every run (a lunge is at most 10 + 20 ticks by construction, and a dodge or guard calls it off)
+PASS  reading 6: the medium pad sees 30 wind-ups a minute or more, 2 a minute or more while another is in flight, all three only circling at most 60% of the ticks with three near
+PASS  reading 21: two pack bodies in the fight 60% of each wave or more, none at most 10%
+SUMMARY medium, 4 runs: run 7.86 min mean (7.80 to 7.93); body lost 38% mean (37% to 38%); downs 0; cleared 4; waves reached [8, 8, 8, 8]; no body in reach, worst wave 1%
+PASS  reading 8 (alone): each run 7:00 to 9:00
+PASS  reading 9: the medium pad loses 20 to 45% and never goes down
+FAIL  reading 11 (Game Design 2026-11-15): twelve fodder in 4 to 8 s alone, on the median with 9 of 10 seeds inside (11.1 to 13.7, median 12.4)
+
+== cut2_two
+ARM G: gap 113.0, blows 2/4/2, back in each breather 0.0
+RUN outcomes { "hit": 136, "guarded": 128, "dodged": 27, "miss": 10, "blocked": 2 }; misses ["d 118 dx 118 dy -2 fy 6534 py 6532 st free/free", "d 134 dx -96 dy -93 fy 7842 py 7749 st free/free", "d 122 dx 122 dy 4 fy 8426 py 8429 st free/free", "d 146 dx -142 dy -36 fy 8878 py 8842 st free/free", "d 116 dx -115 dy -3 fy 8404 py 8401 st free/free", "d 113 dx 113 dy -1 fy 7605 py 7604 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1538, 1, 1], [2, 1929, 1, 1], [3, 2048, 1, 1], [4, 2094, 1, 1], [5, 2261, 1, 1], [6, 2553, 1, 1], [7, 2791, 1, 1]
+RUN outcomes { "hit": 129, "guarded": 119, "miss": 9, "dodged": 29, "blocked": 3 }; misses ["d 184 dx -174 dy -58 fy 6543 py 6485 st free/free", "d 120 dx -120 dy -1 fy 6774 py 6773 st free/free", "d 185 dx 185 dy -12 fy 5822 py 5810 st free/free", "d 115 dx 97 dy 61 fy 6978 py 7040 st free/free", "d 137 dx 137 dy -10 fy 6930 py 6921 st free/free", "d 145 dx 94 dy -111 fy 6736 py 6625 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1556, 1, 1], [2, 1770, 1, 1], [3, 2009, 1, 1], [4, 2145, 1, 1], [5, 2301, 1, 1], [6, 2485, 1, 1], [7, 2654, 1, 1]
+RUN outcomes { "guarded": 111, "hit": 124, "dodged": 30, "miss": 4, "blocked": 2 }; misses ["d 119 dx 119 dy 7 fy 3528 py 3535 st free/free", "d 140 dx 131 dy 51 fy 3374 py 3425 st free/free", "d 113 dx -97 dy -57 fy 4037 py 3980 st free/free", "d 118 dx 118 dy 1 fy 3980 py 3980 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1633, 1, 1], [2, 1826, 2, 2], [3, 1851, 1, 1], [4, 2147, 1, 1], [5, 2256, 1, 1], [6, 2491, 1, 1], [7, 2639, 1, 1]
+RUN outcomes { "hit": 131, "guarded": 111, "dodged": 23, "miss": 11, "blocked": 1 }; misses ["d 137 dx -76 dy -114 fy 8394 py 8280 st free/free", "d 118 dx -117 dy 9 fy 7221 py 7229 st free/free", "d 148 dx -147 dy 21 fy 7208 py 7230 st free/free", "d 440 dx 438 dy 44 fy 6879 py 6923 st free/free", "d 113 dx 112 dy 15 fy 7096 py 7110 st free/free", "d 114 dx -114 dy -1 fy 7235 py 7234 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1599, 1, 1], [2, 1841, 1, 1], [3, 1911, 1, 1], [4, 2251, 1, 1], [5, 2276, 1, 1], [6, 2492, 1, 1], [7, 2661, 1, 1]
+PASS  reading 5 (hard): no two pack blows on one player within the spacing, never more wind-ups at a player than its lanes, every run
+PASS  reading 7 (hard): never moved against a held stick outside its own lunge; every press after a landed blow answered, every run (a lunge is at most 10 + 20 ticks by construction, and a dodge or guard calls it off)
+PASS  reading 6: the medium pad sees 30 wind-ups a minute or more, 2 a minute or more while another is in flight, all three only circling at most 60% of the ticks with three near
+INFO  reading 21 with two pads (for information; the model: 68% in wave 1 rising to 88%): two in the fight, % by wave, a run each: [90, 91, 93, 95, 94, 96, 94, 97], [92, 90, 93, 94, 94, 95, 94, 95], [91, 92, 88, 96, 93, 94, 95, 94], [93, 95, 93, 93, 96, 94, 94, 93]
+SUMMARY medium x2, 4 runs: run 6.21 min mean (6.14 to 6.27); body lost 14% mean (13% to 17%); downs 0; cleared 4; waves reached [8, 8, 8, 8]; no body in reach, worst wave 2%
+PASS  reading 8 (two): each run 6:00 to 8:00
+PASS  reading 10: each medium pad of two loses 10 to 35%
+PASS  reading 10: a seat has no pack body within the lunge's reach for at most 35% of a wave
+FAIL  reading 11 (two, Game Design 2026-11-15): twelve fodder in 3 to 6 s between two, on the median with 9 of 10 seeds inside (6.1 to 7.3, median 6.5)
+
+== main_one
+ARM G: gap 113.0, blows 2/4/2, back in each breather 0.0
+RUN outcomes { "hit": 189, "dodged": 42, "miss": 25, "guarded": 190, "blocked": 2 }; misses ["d 160 dx -156 dy 35 fy 4082 py 4116 st free/free", "d 113 dx -113 dy 3 fy 4002 py 4004 st free/free", "d 153 dx 153 dy -4 fy 4010 py 4006 st free/free", "d 117 dx -117 dy -6 fy 4575 py 4568 st free/free", "d 122 dx -122 dy 1 fy 4642 py 4643 st free/free", "d 178 dx 178 dy -4 fy 5701 py 5697 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2057, 1], [2, 2533, 1], [3, 2913, 1], [4, 3431, 0], [5, 4102, 0], [6, 4316, 0], [7, 4981, 0]
+RUN outcomes { "guarded": 162, "miss": 16, "hit": 200, "dodged": 50, "blocked": 3 }; misses ["d 121 dx 121 dy -2 fy 4289 py 4287 st free/free", "d 119 dx 119 dy 3 fy 4973 py 4976 st free/free", "d 128 dx -126 dy -20 fy 5106 py 5086 st free/free", "d 114 dx 114 dy 2 fy 4553 py 4554 st free/free", "d 190 dx -143 dy 125 fy 4927 py 5053 st free/free", "d 117 dx -116 dy 13 fy 5163 py 5177 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2304, 1], [2, 2664, 1], [3, 2788, 1], [4, 3260, 0], [5, 3817, 0], [6, 4620, 0], [7, 5070, 0]
+RUN outcomes { "guarded": 163, "hit": 204, "miss": 25, "dodged": 40, "blocked": 2 }; misses ["d 182 dx -182 dy 4 fy 3627 py 3631 st free/free", "d 124 dx 124 dy 8 fy 2474 py 2482 st free/free", "d 119 dx -119 dy -5 fy 2490 py 2484 st free/free", "d 124 dx 124 dy 2 fy 2637 py 2639 st free/free", "d 124 dx -123 dy -9 fy 4048 py 4040 st free/free", "d 121 dx -120 dy 8 fy 3692 py 3700 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2003, 1], [2, 2592, 1], [3, 2798, 1], [4, 3393, 0], [5, 3796, 0], [6, 4401, 0], [7, 5073, 0]
+RUN outcomes { "hit": 198, "guarded": 187, "miss": 26, "dodged": 43, "blocked": 2 }; misses ["d 149 dx 148 dy 12 fy 3972 py 3984 st free/free", "d 174 dx 170 dy -36 fy 4132 py 4095 st free/free", "d 146 dx 94 dy -112 fy 4671 py 4559 st free/free", "d 158 dx -158 dy -6 fy 5068 py 5063 st free/free", "d 114 dx -114 dy 2 fy 5796 py 5798 st free/free", "d 287 dx 287 dy -0 fy 5657 py 5657 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2117, 1], [2, 2518, 1], [3, 3076, 1], [4, 3402, 0], [5, 3883, 0], [6, 4353, 0], [7, 5132, 0]
+PASS  reading 5 (hard): no two pack blows on one player within the spacing, never more wind-ups at a player than its lanes, every run
+PASS  reading 7 (hard): never moved against a held stick outside its own lunge; every press after a landed blow answered, every run (a lunge is at most 10 + 20 ticks by construction, and a dodge or guard calls it off)
+PASS  reading 6: the medium pad sees 30 wind-ups a minute or more, 2 a minute or more while another is in flight, all three only circling at most 60% of the ticks with three near
+PASS  reading 21: two pack bodies in the fight 60% of each wave or more, none at most 10%
+SUMMARY medium, 4 runs: run 9.45 min mean (9.35 to 9.54); body lost 42% mean (41% to 45%); downs 0; cleared 4; waves reached [8, 8, 8, 8]; no body in reach, worst wave 1%
+FAIL  reading 8 (alone): each run 7:00 to 9:00
+FAIL  reading 9: the medium pad loses 20 to 45% and never goes down
+FAIL  reading 11 (Game Design 2026-11-15): twelve fodder in 4 to 8 s alone, on the median with 9 of 10 seeds inside (7.5 to 9.2, median 7.7)
+
+== main_two
+ARM G: gap 113.0, blows 2/4/2, back in each breather 0.0
+RUN outcomes { "hit": 189, "guarded": 161, "dodged": 34, "miss": 19, "blocked": 6 }; misses ["d 118 dx 118 dy -2 fy 6534 py 6532 st free/free", "d 188 dx 188 dy -11 fy 7062 py 7051 st free/free", "d 115 dx -115 dy 2 fy 6760 py 6762 st free/free", "d 350 dx -334 dy 107 fy 7963 py 8070 st free/free", "d 147 dx 132 dy -66 fy 8388 py 8322 st free/free", "d 131 dx -81 dy -103 fy 8605 py 8502 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1871, 1, 1], [2, 2344, 1, 1], [3, 2639, 1, 1], [4, 2968, 1, 1], [5, 3572, 0, 0], [6, 3952, 0, 0], [7, 4424, 0, 0]
+RUN outcomes { "hit": 175, "guarded": 169, "miss": 20, "dodged": 48, "blocked": 2 }; misses ["d 184 dx -174 dy -58 fy 6543 py 6485 st free/free", "d 120 dx -120 dy -1 fy 6774 py 6773 st free/free", "d 152 dx 122 dy -91 fy 6121 py 6031 st free/free", "d 154 dx -140 dy -64 fy 6058 py 5994 st free/free", "d 204 dx 65 dy -194 fy 6190 py 5996 st free/free", "d 121 dx -121 dy 6 fy 6368 py 6373 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1931, 1, 1], [2, 2396, 1, 1], [3, 2697, 1, 1], [4, 3149, 0, 0], [5, 3435, 0, 0], [6, 4138, 0, 0], [7, 4371, 0, 0]
+RUN outcomes { "guarded": 167, "hit": 185, "dodged": 40, "miss": 17, "blocked": 2 }; misses ["d 119 dx 119 dy 7 fy 3528 py 3535 st free/free", "d 140 dx 131 dy 51 fy 3374 py 3425 st free/free", "d 179 dx 178 dy 20 fy 3452 py 3473 st free/free", "d 115 dx 115 dy -7 fy 3590 py 3583 st free/free", "d 115 dx 115 dy -3 fy 3555 py 3552 st free/free", "d 114 dx 114 dy 0 fy 4170 py 4170 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 2000, 1, 1], [2, 2252, 1, 1], [3, 2722, 1, 1], [4, 3106, 1, 1], [5, 3500, 0, 0], [6, 3715, 0, 0], [7, 4413, 0, 0]
+RUN outcomes { "hit": 181, "guarded": 162, "dodged": 41, "miss": 11, "blocked": 1 }; misses ["d 217 dx 169 dy 136 fy 6772 py 6909 st free/free", "d 115 dx -112 dy 28 fy 6719 py 6747 st free/free", "d 135 dx 135 dy 3 fy 8976 py 8980 st free/free", "d 117 dx 117 dy -2 fy 8773 py 8772 st free/free", "d 119 dx -119 dy 2 fy 9485 py 9487 st free/free", "d 122 dx -122 dy 5 fy 9598 py 9603 st free/free"]
+  no body in reach by wave [wave, ticks, % seat 0, % seat 1]: [1, 1972, 1, 1], [2, 2211, 1, 1], [3, 2728, 1, 1], [4, 3113, 0, 0], [5, 3389, 0, 0], [6, 3833, 0, 0], [7, 4473, 0, 0]
+PASS  reading 5 (hard): no two pack blows on one player within the spacing, never more wind-ups at a player than its lanes, every run
+PASS  reading 7 (hard): never moved against a held stick outside its own lunge; every press after a landed blow answered, every run (a lunge is at most 10 + 20 ticks by construction, and a dodge or guard calls it off)
+PASS  reading 6: the medium pad sees 30 wind-ups a minute or more, 2 a minute or more while another is in flight, all three only circling at most 60% of the ticks with three near
+INFO  reading 21 with two pads (for information; the model: 68% in wave 1 rising to 88%): two in the fight, % by wave, a run each: [92, 91, 95, 95, 96, 95, 96, 96], [92, 94, 95, 95, 94, 95, 94, 94], [91, 92, 92, 94, 95, 95, 95, 96], [91, 91, 93, 94, 97, 95, 95, 96]
+SUMMARY medium x2, 4 runs: run 8.55 min mean (8.50 to 8.60); body lost 19% mean (17% to 22%); downs 0; cleared 4; waves reached [8, 8, 8, 8]; no body in reach, worst wave 1%
+FAIL  reading 8 (two): each run 6:00 to 8:00
+PASS  reading 10: each medium pad of two loses 10 to 35%
+PASS  reading 10: a seat has no pack body within the lunge's reach for at most 35% of a wave
+FAIL  reading 11 (two, Game Design 2026-11-15): twelve fodder in 3 to 6 s between two, on the median with 9 of 10 seeds inside (6.1 to 7.3, median 6.5)
+
+== horde_check on cut 2 with this park's two fixes (the T16 control folded in from horde-waves)
+ok    every body of the waves sent and felled alone (334, 334 of the data's 334)
+ok    T16 runs: 0 chase ticks without the attack held, over 62 chase ticks in 17 flights (the control, the release blind: 85)
+HORDE: 224 check(s), 0 failed

@@ -190,7 +190,10 @@ func _t2() -> void:
 	ok(r.awayHit == 0 and r.awayPower == 0, "reading 20: no hit on an away body (%d), no power gained by one (%d)" % [r.awayHit, r.awayPower])
 	ok(r.packTier == 0, "reading 20: a pack body's power stays at nothing (%d ticks above)" % r.packTier)
 	ok(r.waves == 8 and r.endT > 0 and S.horde.over == 1, "eight waves, then the run ends cleared (waves %d, over %d at tick %d)" % [r.waves, S.horde.over, r.endT])
-	ok(S.horde.felled == 621 and S.horde.sent == 621, "621 bodies sent and felled alone (%d, %d)" % [S.horde.sent, S.horde.felled])
+	var total: int = 0   # the waves' bodies alone, from the data (621 until horde-tougher's shaped waves)
+	for w in SimHorde.data().waves:
+		total += int(w.fodder) + int(w.bruiser) + int(w.speedster)
+	ok(total > 0 and S.horde.felled == total and S.horde.sent == total, "every body of the waves sent and felled alone (%d, %d of the data's %d)" % [S.horde.sent, S.horde.felled, total])
 	ok(SimCore.ended(S), "the match has ended")
 	var S1 := _horde()
 	var r1: Dictionary = _scripted(S1, 30, 20000)
@@ -2879,7 +2882,7 @@ func _t16mash() -> void:
 
 ## Seeded runs with the holder (two, alone and with two, 4,000 ticks each, from wave 5): 0 chase ticks without the attack held; every chase
 ## tick after the flier's own target, toward it, never faster than flat out; 0 holds that go nowhere; 0 unexplained target changes, the hold's
-## take and the growing leash among the causes. The control: the release blind (tests only, seed 5 alone, 4,000 ticks), the first row counts.
+## take and the growing leash among the causes. The control: the release blind (tests only, the same two runs), the first row counts.
 func _t16runs() -> void:
 	var on: Dictionary = {"stops": {}}
 	for c in [[5, false, 5], [7, true, 5]]:
@@ -2894,8 +2897,11 @@ func _t16runs() -> void:
 					on.stops[q] = int(on.stops.get(q, 0)) + int(a.stops[q])
 			else:
 				on[k] = int(on.get(k, 0)) + int(a[k])
-	var b: Dictionary = _changesOn(5, false, 4000, 5, true, true)
-	print("  seed 5, wave 5, hold on, the release blind %s" % str(b))
+	var b: Dictionary = {"chaseNoHold": 0}
+	for c in [[5, false, 5], [7, true, 5]]:   # the control on both of the runs' seatings, so a run whose holder never lets go mid-flight can't leave it proving nothing
+		var bb: Dictionary = _changesOn(c[0], c[1], 4000, c[2], true, true)
+		print("  seed %d%s, wave %d, hold on, the release blind %s" % [c[0], " (two)" if c[1] else "", c[2], str(bb)])
+		b.chaseNoHold += int(bb.chaseNoHold)
 	ok(on.chaseNoHold == 0 and on.chaseTicks > 0 and b.chaseNoHold > 0, "T16 runs: 0 chase ticks without the attack held, over %d chase ticks in %d flights (the control, the release blind: %d)" % [on.chaseTicks, on.flights, b.chaseNoHold])
 	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d)" % [on.notOwn, on.wrongWay, on.tooFast])
 	ok(on.nowhere == 0 and on.holdsDue > 0, "T16 runs: 0 holds that go nowhere: each of %d presses that found nobody, held %d ticks with nothing ending it and a body in the fight, flies or lunges %s" % [on.holdsDue, int(DirInterrupt.data().target.hold.ticks), on.firstHold])

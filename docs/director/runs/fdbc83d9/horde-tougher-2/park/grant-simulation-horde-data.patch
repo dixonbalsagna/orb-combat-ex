@@ -1,0 +1,53 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index e6cc4f5..7f1601b 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -7,13 +7,13 @@
+   "places": 3,
+   "_places": "two seats and three places: five bodies, SimRoster.MAX_BODIES, with nothing lifted",
+   "pack": {
+-    "fodder":    {"fighter": "REFERENCE", "worth": 1.5, "speedMul": 0.8,
++    "fodder":    {"fighter": "REFERENCE", "worth": 3, "speedMul": 0.8,
+                   "blow": {"reachBh": 1.5, "windup": 14, "damage": 2, "flinchTicks": 6}, "guarded": {"reboundTicks": 4}},
+-    "bruiser":   {"fighter": "REFERENCE", "worth": 4, "speedMul": 0.7,
++    "bruiser":   {"fighter": "REFERENCE", "worth": 6, "speedMul": 0.7,
+                   "blow": {"reachBh": 1.5, "windup": 18, "damage": 4, "flinchTicks": 10}, "guarded": {"reboundTicks": 4}},
+     "speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 1.0,
+                   "blow": {"reachBh": 4.0, "windup": 12, "damage": 2, "flinchTicks": 8}, "guarded": {"reboundTicks": 4}},
+-    "twoPlayers": {"toughMul": 1.5, "gapMul": 0.8}
++    "twoPlayers": {"toughMul": 1.0, "gapMul": 0.8}
+   },
+   "_pack": "the page's kinds in two grades: fodder, and the grunt as a bruiser or a speedster. fighter: a bench or roster id (the training fighter until Art's weak-fighter body). worth: toughness. speedMul: of flat-out flight, in the fight (slower than the player). blow.damage: before the ordinary hit's stance rule (the trial's ruled arm: 2, 4, 2). windup: never shortened by the level. flinchTicks: how long the flinch's picture plays; the sim gates nothing with it (the picture's number). twoPlayers: with both seats played and up, each body's toughness x toughMul and the lane gap x gapMul",
+   "play": {
+@@ -43,21 +43,21 @@
+   "respawn": {"ticks": 2, "spawnBh": 40, "speedMul": 3.2, "staggerTicks": 20, "parkBh": 400},
+   "_respawn": "ticks: from a fall to its place refilling. spawnBh and speedMul: the entrance streaks in from this far at this much of flat-out flight (16 ticks). staggerTicks: between the three places at a wave's start. parkBh: an away body is kept this far straight up, clear of beams and thrown bodies",
+   "waves": [
+-    {"fodder": 56, "bruiser": 0,  "speedster": 0},
+-    {"fodder": 56, "bruiser": 6,  "speedster": 0},
+-    {"fodder": 56, "bruiser": 8,  "speedster": 3},
+-    {"fodder": 56, "bruiser": 11, "speedster": 6},
+-    {"fodder": 58, "bruiser": 14, "speedster": 8},
+-    {"fodder": 58, "bruiser": 17, "speedster": 11},
+-    {"fodder": 62, "bruiser": 20, "speedster": 14},
+-    {"fodder": 62, "bruiser": 22, "speedster": 17}
++    {"fodder": 36, "bruiser": 0,  "speedster": 0},
++    {"fodder": 30, "bruiser": 6,  "speedster": 0},
++    {"fodder": 28, "bruiser": 6,  "speedster": 4},
++    {"fodder": 26, "bruiser": 8,  "speedster": 6},
++    {"fodder": 26, "bruiser": 10, "speedster": 6},
++    {"fodder": 24, "bruiser": 12, "speedster": 8},
++    {"fodder": 24, "bruiser": 13, "speedster": 9},
++    {"fodder": 26, "bruiser": 15, "speedster": 11}
+   ],
+-  "_waves": "eight waves, 621 bodies alone; the kind of the next body is a keyed draw over what its wave has left",
++  "_waves": "eight waves, 334 bodies alone, shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
+   "rest": {"ticks": 600, "backBody": 0},
+   "_rest": "ten seconds between waves in which nothing arrives and nothing is paused. backBody: body given back to a player still up at each breather; 0, nothing refills in a run",
+   "down": {"onLastBlow": true, "backAtWaveEnd": true, "backBody": 400, "bodyShare": 1.0},
+   "_down": "onLastBlow: on their last legs (the body spent, or the core broken) the next pack blow that lands unguarded puts a player down. backAtWaveEnd (Orb's question 2): a downed partner is up when the wave is cleared, with backBody of the body. bodyShare: the share of a pack blow's damage that reaches the body whatever the struck part's stage, read when A3's body rule lands (nothing reads it before: today a hit takes its damage from the body in full)",
+-  "two": {"countMul": 1.2, "lone": true},
++  "two": {"countMul": 1.5, "lone": true},
+   "_two": "countMul: a wave's count with two players. lone: while only one of two is up, the pack plays one-player values at once (the gap, new arrivals' toughness, the wave's remaining count x 1/countMul); live bodies keep theirs; two-player values come back at the next wave. false is the check's negative control",
+   "energyOnFall": {"enabled": false, "fodder": 2, "grunt": 4},
+   "_energyOnFall": "energy for a knock-out (Orb's question 6): the player who fells a body gains this much energy (a grunt is a bruiser or a speedster). Off until Orb answers",
