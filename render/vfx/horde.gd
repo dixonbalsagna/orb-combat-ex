@@ -34,12 +34,14 @@ class Fall:
 	var slot: int = 0
 	var x: float = 0.0
 	var y: float = 0.0
+	var z: float = 0.0           # the body's depth
 	var age: float = 0.0
 	var life: float = 12.0
 	var col: Color = Color.WHITE
 
 var arrivals: Array = []
 var falls: Array = []
+var seen: Dictionary = {}        # pack slot -> Vector3(x, y, z): where its body stood at the end of the last tick it was in the fight (see _where)
 var stage: Dictionary = {}       # seat slot -> how worn its body reads: 1 half, 2 a quarter, 3 the last legs (absent: not worn)
 var made: Dictionary = {}        # for the checks: what was made, by kind
 var shown: int = 0               # quads drawn last frame
@@ -80,6 +82,7 @@ static func p(group: String, key: String) -> float:
 func reset() -> void:
 	arrivals.clear()
 	falls.clear()
+	seen.clear()
 	stage.clear()
 	made.clear()
 	shown = 0
@@ -93,6 +96,15 @@ func idle() -> bool:
 ## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): an entrance streak still being drawn behind it goes along (without this it would end the tick its place reads as away). A fall's
 ## marks are laid at a point and need nothing; the worn motes are a seat's.
 func carry_slot(from: int, to: int) -> void:
+	# The remembered places change over, as the sim's bodies do: a body that landed in `to` on this same tick is named `from` in this tick's events, and its fall must still find where it stood.
+	var was_from = seen.get(from)
+	var was_to = seen.get(to)
+	seen.erase(from)
+	seen.erase(to)
+	if was_from != null:
+		seen[to] = was_from
+	if was_to != null:
+		seen[from] = was_to
 	arrivals = arrivals.filter(func(a): return a.slot != to)
 	for a in arrivals:
 		if a.slot == from:
@@ -156,15 +168,42 @@ func on_events(S: SimState, events: Array, reduced: bool, debris) -> void:
 				elif slot >= 0 and slot < S.fighters.size():
 					var f := Fall.new()
 					f.slot = slot
-					f.x = float(S.fighters[slot].x)
-					f.y = float(S.fighters[slot].y)
+					var at: Vector3 = _where(S, slot)
+					f.x = at.x
+					f.y = at.y
+					f.z = at.z
 					f.life = p("fall", "life")
 					f.col = VfxPress.lane_of(S, slot)
 					falls.append(f)
 					made["fall"] = int(made.get("fall", 0)) + 1
 					if debris != null and int(debris.quality) > 0:
-						debris.smoke(f.x, f.y + 10.0, float(S.fighters[slot].z), p("fall", "puff_size"), p("fall", "puff_life"))
+						debris.smoke(f.x, f.y + 10.0, f.z, p("fall", "puff_size"), p("fall", "puff_life"))
 						made["puff"] = int(made.get("puff", 0)) + 1
+	_remember(S)
+
+
+## Where a falling body is. On a drop and on a sent body's landing the sim sends `horde_fall` and then, in the same tick, takes the body away and parks it far overhead (sim/director/horde.gd `_away`), so the
+## body itself no longer says. Then it is where it stood at the end of the last tick: the same place Rendering leaves the fallen body's picture (sim_host `_horde_events`). A body still in the fight (a medium's
+## send, the tick it is hit) is read as it is.
+func _where(S: SimState, slot: int) -> Vector3:
+	var b = S.fighters[slot]
+	if b.get("out") != true:
+		return Vector3(float(b.x), float(b.y), float(b.z))
+	if seen.has(slot):
+		return seen[slot]
+	return Vector3(float(b.x), WorldTerrain.groundY(S, float(b.x)), 0.0)      # never seen standing (felled on the tick it came): on the ground under it
+
+
+## Once a tick, after the cues: where every pack body in the fight stands. Outside a horde match there are none.
+func _remember(S: SimState) -> void:
+	if S.get("hordeOn") != true:
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var b = S.fighters[k]
+		if b.out:
+			seen.erase(k)
+		else:
+			seen[k] = Vector3(float(b.x), float(b.y), float(b.z))
 
 
 ## How many motes a worn seat sheds at once: the rate a second times a mote's life, so the picture holds the same count however long it has been going.

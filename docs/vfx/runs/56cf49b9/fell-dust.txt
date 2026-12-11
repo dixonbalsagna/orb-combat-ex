@@ -1,0 +1,24 @@
+fell-dust run record (VFX, 2026-12-11). Base e0f4755b4 (the patch applies on 56cf49b9). Patch docs/vfx/pending/fell-dust/apply.patch, sha1 0198d10845806eb28a8aa08141a1b0132a064a3e, no CRLF.
+git apply --check: passes. Godot 4.7.2 headless through tools/godot-run.sh, scratch copies, one run at a time.
+
+effects_check, patched copy: exit 0, 1375 ok, 0 FAIL, 0 script errors (1367 before; 8 new rows).
+New section "horde: a knock-out's dust is where the body fell, though the sim has parked it by then", by the sim's own DirHorde._away and _fell and a stepped sim:
+  the sim parks it 389 body heights up as it sends the cue; a light drop's marks are laid where it stood (0.0 body heights off) and drawn within three body heights;
+  a heavy launched adds nothing at the launch, and its landing's marks are where it came down (0.0 off); a body never seen standing is marked on the ground under it;
+  on a carry the two remembered places change over.
+Control (old read: the body as it is; no swap), the three new sections only: 6 of 8 rows FAIL (marks 389 and 387 body heights off), 0 script errors.
+
+Driven Pile-On, flight off, 3 seeds, 2400 ticks each, hub consuming every tick (252 falls made):
+  parked knock-outs, 186: drops 72 (median 14.7 body heights above the ground: hit in the air; highest 81.9), landings 114 (median 1.7; highest 84.9, a send that ended in the air).
+  Old read: all 186 laid about 390 body heights up. New: at the body.
+  Bodies still in the fight when the cue came (a medium's send), 66: read as they are, as before.
+
+Still pair, staged (a light knock-out beside the player; a heavy thrown down, the player following it so the landing is in view):
+  web builds of e0f4755b4, before and after, scratch capture scenario, seed 12345, 960x540, HUD hidden.
+  Full flashing and the player's default (Reduce flashing on, Reduced motion off): 82 of 290 frames differ in each (ticks 159 to 199 the knock-out, 240 to 280 the landing), at most 0.04% of the screen.
+  Stills show fighters and are not in the repo.
+
+Flash readings (tools/flash/analyse-frames.js --dips, 960x540 clips read at 480x270), before and after, both modes:
+  full flashing:   general 1, red 0, area 1, 2 s memory 1, dips 0: PASS, before and after.
+  default (reduce): general 1, red 0, area 1, 2 s memory 1, dips 0: PASS, before and after.
+  Legal's sentence: an automated flash check based on WCAG 2.3.1, run on recorded gameplay, found no failure; this is not a clearance.

@@ -1693,7 +1693,7 @@ func _horde(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float,
 		var fc: Color = fl.col.lightened(0.1)
 		fc.a = alpha * VfxHorde.p("fall", "alpha") * (1.0 - fu)
 		var cnt: int = int(VfxHorde.p("fall", "streaks"))
-		var fz: float = Z_FX - 12.0
+		var fz: float = fl.z + Z_FX - 12.0      # at the fallen body's own depth
 		hd.shown += 1
 		for k in range(cnt):
 			var ang: float = lerpf(0.2, PI - 0.2, float(k) / float(maxi(cnt - 1, 1)))

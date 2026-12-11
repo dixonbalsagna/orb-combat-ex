@@ -235,6 +235,7 @@ func _run() -> void:
 	_beam_carry()
 	_horde_fx()
 	_horde_carry()
+	_horde_fell_where()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -9210,6 +9211,105 @@ func _beam_detail() -> void:
 	SimCore.dispose(S)
 	VfxBeamLook.quality = was
 	VfxBeamLook.light = was_light
+
+
+## Where a knock-out's dust and streaks are laid, by the sim's own falls: the cue arrives with the body already parked far overhead.
+func _horde_fell_where() -> void:
+	print("horde: a knock-out's dust is where the body fell, though the sim has parked it by then")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": true, "hordeFlight": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	var hub := VfxHub.new()
+	hub.reset(S, 5)
+	var host := FakeHost.new()
+	host.S = S
+	var view := VfxShotsView.new()
+	root.add_child(view)
+	var bh: float = VfxLook.BH
+	var one := func() -> Array:      # one sim tick, the hub consuming it
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		var evs: Array = S.out.fx.duplicate()
+		hub.consume(S, evs)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		return evs
+	var ready := func() -> int:
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			var M = S.fighters[k]
+			if not M.out and M.hd.phase >= 2 and M.hd.phase <= 5:
+				return k
+		return -1
+	var up := func() -> int:
+		var k: int = ready.call()
+		var t: int = 0
+		while k < 0 and t < 900:
+			one.call()
+			t += 1
+			k = ready.call()
+		if k >= 0:
+			one.call()      # one tick in the fight, so that it has been seen
+		return k
+	# A light drop: the sim's own fall, which sends the cue and parks the body at once.
+	var k: int = up.call()
+	_check(k >= 0, "an enemy is in the fight (slot %d)" % k)
+	if k < 0:
+		return
+	var M = S.fighters[k]
+	var stood := Vector3(M.x, M.y, M.z)
+	hub.horde.falls.clear()
+	DirHorde._away(S, k, "dropped")
+	_check(M.out and M.y > stood.y + 100.0 * bh, "the sim parks it far overhead as it sends the cue (%.0f body heights up)" % ((M.y - stood.y) / bh))
+	var evs: Array = S.out.fx.duplicate()
+	S.out.fx.clear()
+	_tick(S, hub, evs)
+	var fl = hub.horde.falls[0] if hub.horde.falls.size() == 1 else null
+	_check(fl != null and absf(fl.y - stood.y) < 0.1 * bh and absf(SimWrap.sdx(fl.x, stood.x)) < 0.1 * bh and absf(fl.z - stood.z) < 1.0, "a light drop's marks are laid where it stood (%s)" % ("none" if fl == null else "%.1f body heights off" % ((fl.y - stood.y) / bh)))
+	view.update(hub, host, 1.0, stood.x, 0.7, 20.0 * bh)
+	var drawn: bool = false
+	for q in range(view.count):
+		var oy: float = view._buf[q * VfxShotsView.STRIDE + 7]
+		drawn = drawn or absf(oy - stood.y) < 3.0 * bh
+	_check(hub.horde.shown >= 1 and drawn, "and they are drawn within three body heights of that place")
+	# A heavy's landing: launched for real, flown by the sim, parked by it on the tick it comes down.
+	var k2: int = up.call()
+	if k2 < 0:
+		_check(false, "a second enemy for the heavy")
+		return
+	var M2 = S.fighters[k2]
+	hub.horde.falls.clear()
+	DirHorde._fell(S, S.fighters[0], M2, 3)
+	var first: Array = S.out.fx.duplicate()
+	S.out.fx.clear()
+	_tick(S, hub, first)
+	var launched_marks: int = hub.horde.falls.size()
+	var last := Vector3(M2.x, M2.y, M2.z)
+	var landed: bool = false
+	for t in range(900):
+		if not M2.out:
+			last = Vector3(M2.x, M2.y, M2.z)
+		for e in one.call():
+			landed = landed or (String(e.type) == "cue" and String(e.kind) == "horde_fall" and int(e.actor) == k2)
+		if landed:
+			break
+	var fl2 = null
+	for f in hub.horde.falls:
+		if f.slot == k2:
+			fl2 = f
+	_check(landed and launched_marks == 0 and fl2 != null and absf(fl2.y - last.y) < 0.1 * bh and absf(SimWrap.sdx(fl2.x, last.x)) < 0.1 * bh, "a heavy launched adds nothing at the launch, and its landing's marks are where it came down (%s)" % ("none" if fl2 == null else "%.1f body heights off" % ((fl2.y - last.y) / bh)))
+	_check(fl2 != null and fl2.y - WorldTerrain.groundY(S, fl2.x) < 40.0 * bh, "not up where the body is parked")
+	# A body never seen standing: on the ground under it.
+	var h2 := VfxHorde.new()
+	var P = S.fighters[SimHorde.seats]
+	P.out = true
+	var cue2 = VfxMock.ev("cue", {"kind": "horde_fall", "text": "dropped", "actor": float(SimHorde.seats)})
+	P.y = 30000.0
+	h2.on_events(S, [cue2], false, null)
+	_check(h2.falls.size() == 1 and absf(h2.falls[0].y - WorldTerrain.groundY(S, P.x)) < 1.0, "a body with no remembered place is marked on the ground under it, not overhead")
+	# A landing and a carry into the same slot on one tick: the sim renames the landing to the place, and the remembered places change over with the bodies.
+	var h3 := VfxHorde.new()
+	h3.seen[5] = Vector3(100.0, 200.0, 0.0)      # the body that is about to land, flying in slot 5
+	h3.seen[3] = Vector3(900.0, 300.0, 0.0)      # the body about to be carried into it
+	h3.carry_slot(3, 5)
+	_check(h3.seen.get(3) == Vector3(100.0, 200.0, 0.0) and h3.seen.get(5) == Vector3(900.0, 300.0, 0.0), "on a carry the two remembered places change over")
 
 
 ## The horde's flight slots (docs/sim/fall-flight-api.md): a Pile-On of nine slots, a real SimHorde.carry, and everything kept by slot goes with the body.
