@@ -325,9 +325,19 @@ func _grant_ghosts() -> void:
 	ghost_peak_limb = maxi(ghost_peak_limb, peak_limb)
 
 
+## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`).
+func carry_slot(from: int, to: int) -> void:
+	fx = fx.filter(func(f): return f.slot != to and f.vic != to)
+	for f in fx:
+		if f.slot == from:
+			f.slot = to
+		if f.vic == from:
+			f.vic = to
+
+
 ## The position of a slot `k` ticks ago (the old pose's stand-in), or the newest if the history is shorter.
 func back(S: SimState, slot: int, k: int) -> Vector2:
-	var h: Array = hist[slot]
+	var h: Array = hist[slot] if slot >= 0 and slot < hist.size() else []    # history is the two players' only: any other body (a horde's, slot 2 and up) stands in with where it is now, so a trail on it has no length
 	if h.is_empty():
 		return Vector2(S.fighters[slot].x, S.fighters[slot].y)
 	return h[maxi(h.size() - 1 - k, 0)]

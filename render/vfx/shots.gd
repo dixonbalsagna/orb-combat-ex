@@ -256,6 +256,16 @@ func _add(kind: String, x: float, y: float, z: float, size: float, life: float, 
 	return e
 
 
+## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`). The sim moves its own shots' slots; these are the remembered ones (a shot that ends this tick, and a mine's owner).
+func carry_slot(from: int, to: int) -> void:
+	for id in _known:
+		if int(_known[id][0]) == from:
+			_known[id][0] = to
+	for m in mines:
+		if m.owner == from:
+			m.owner = to
+
+
 ## One tick's events (all ticks, hit-stops too). debris and water: the shared pools, for a miss on the ground or the water.
 func on_events(S: SimState, events: Array, debris: VfxDebris, water: VfxWater, quality: int, reduced: bool) -> void:
 	_deflect_seen.clear()

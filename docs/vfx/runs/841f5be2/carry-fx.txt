@@ -1,0 +1,21 @@
+carry-fx run record (VFX, 2026-12-11). Base 841f5be26. Patch docs/vfx/pending/carry-fx/apply.patch, sha1 75526b43fb6ebaf324d760c10a6e2c5b0fdc7655, no CRLF.
+git apply --check: passes on 841f5be26. Godot 4.7.2 headless through tools/godot-run.sh, scratch copies, one run at a time.
+
+effects_check, patched copy: exit 0, 1367 ok, 0 FAIL, 0 script errors.
+Control (the move returns at once, the history guard removed), the new section only: 5 of 10 rows FAIL, 11 script errors.
+
+Driven Pile-On, current code, flight on, the carry stood in for Encounter, press effects on, shots view drawn each tick:
+  seeds 3, 11, 27, 2400 ticks each: felled 87, 84, 83; 134 carries, 18 refused (both slots busy); 0 script errors.
+  VFX stores that ever held a slot of 2 or more: the entrance streak only. Carries made while that body's streak was still drawing: 0.
+
+Slot test, nine slots, actor and target up to 8, shots view drawn after each:
+  current code, 36 cues the energy, press and zip effects read, with their texts (4536 events): 4346 script errors, all VfxPress.back out of bounds (slots 2, 5, 6, 8; cues chase, duel_end, energy_land, return).
+  patched, the same with every effect switch on: 0 script errors.
+  patched, 957 names from VFX's code, each as event and as cue (17226 events), every effect switch on: 0 script errors.
+
+Still pair, staged (play can't put a blast mark on an enemy today): a Pile-On with the flight on, a blast mark and its smoke on an enemy, then DirHorde._fell and SimHorde.carry.
+  Web builds of 6507ba615 (render and sim identical to 841f5be26) before and after, scratch capture scenario, seed 12345, 960x540, normal flashing, HUD hidden.
+  44 of 200 frames differ (ticks 155 to 198), at most 0.05% of the screen, largest channel difference 76: the smoke that goes on with the thrown enemy.
+  Stills show fighters and are not in the repo.
+
+No flash reading: with the switch off the cue never comes and no picture changes.

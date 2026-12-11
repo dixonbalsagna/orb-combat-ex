@@ -234,6 +234,7 @@ func _run() -> void:
 	_beam_detail()
 	_beam_carry()
 	_horde_fx()
+	_horde_carry()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -9209,6 +9210,100 @@ func _beam_detail() -> void:
 	SimCore.dispose(S)
 	VfxBeamLook.quality = was
 	VfxBeamLook.light = was_light
+
+
+## The horde's flight slots (docs/sim/fall-flight-api.md): a Pile-On of nine slots, a real SimHorde.carry, and everything kept by slot goes with the body.
+func _horde_carry() -> void:
+	print("horde: a felled body moves to a flight slot")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": true, "hordeFlight": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	_check(S.fighters.size() == 9 and SimHorde.placeEnd() == 5, "with the flight switch on a Pile-On has nine slots (%d), the flight slots from %d" % [S.fighters.size(), SimHorde.placeEnd()])
+	if S.fighters.size() != 9:
+		return
+	var f0 = S.fighters[0]
+	for k in range(9):
+		S.fighters[k].x = SimWrap.wrap(f0.x + 120.0 * float(k))
+		S.fighters[k].y = f0.y
+		S.fighters[k].out = k >= 5
+	var hub := VfxHub.new()
+	hub.reset(S, 5)
+	hub.press_enabled = true
+	var host := FakeHost.new()
+	host.S = S
+	var view := VfxShotsView.new()
+	root.add_child(view)
+	var cue := func(kind: String, text: String, actor: int, target: int):
+		return VfxMock.ev("cue", {"kind": kind, "text": text, "actor": float(actor), "target": float(target), "source": "hit", "x": 1.0, "y": 0.0})
+	var count_on := func(slot: int) -> Array:
+		var n_fx: int = 0
+		var n_job: int = 0
+		var n_arr: int = 0
+		for f in hub.inreach.fx:
+			if f.slot == slot or f.vic == slot:
+				n_fx += 1
+		for j in hub.inreach.smoke_jobs:
+			if int(j["slot"]) == slot:
+				n_job += 1
+		for a in hub.horde.arrivals:
+			if a.slot == slot:
+				n_arr += 1
+		return [n_fx, n_job, n_arr]
+	_tick(S, hub, [cue.call("horde_arrive", "fodder", 2, 0), cue.call("energy_land", "blast", 0, 2), cue.call("chase", "start", 1, 2)])
+	var before: Array = count_on.call(2)
+	_check(before[0] >= 3 and before[1] == 1 and before[2] == 1, "the test's body in place 2 has marks on it, smoke coming off it and an entrance streak (%s)" % str(before))
+	view.update(hub, host, 1.0, S.fighters[2].x, 0.7, 4000.0)
+	var quads: int = view.count
+	_check(quads > 0 and hub.press.back(S, 2, 4) == Vector2(S.fighters[2].x, S.fighters[2].y), "a trail on a body with no position history is drawn from where it is, not an error (%d quads)" % quads)
+	var zp := VfxZip.Zip.new()
+	zp.slot = 0
+	zp.target = 2
+	hub.zip.zips.append(zp)
+	hub.shots._known[7] = [2, 8.0, false, 0, S.fighters[2]]
+	# The real carry: the body in place 2, felled and sent, moves to seat 0's first flight slot, and the sim's own cue goes to the hub.
+	var body = S.fighters[2]
+	body.hd.phase = 6
+	S.out.fx.clear()
+	var j: int = SimHorde.carry(S, 2, 0)
+	var evs: Array = S.out.fx.duplicate()
+	S.out.fx.clear()
+	_check(j == 5 and S.fighters[5] == body and S.fighters[2].out, "SimHorde.carry moves the body to slot 5 and leaves place 2 away (%d)" % j)
+	var total: int = hub.inreach.fx.size()
+	hub._carry_slot(S, 2, j)
+	_check(count_on.call(2) == [0, 0, 0] and count_on.call(5) == before and hub.inreach.fx.size() == total, "every mark, the smoke and the streak are on slot 5, none left on place 2 and none doubled (%s)" % str(count_on.call(5)))
+	_check(hub.zip.zips.size() == 1 and hub.zip.zips[0].target == 5 and int(hub.shots._known[7][0]) == 5, "a player's zip at it and the shot remembered as its own follow too")
+	hub.zip.zips.clear()
+	# The same carry through the hub's own consume, from the cue: the streak is still there a tick later (without the move it ends at once, its place reading as away).
+	var h2 := VfxHub.new()
+	h2.reset(S, 5)
+	h2.press_enabled = true
+	h2.horde.on_events(S, [cue.call("horde_arrive", "fodder", 2, 0)], false, null)
+	_tick(S, h2, evs)
+	_check(h2.horde.arrivals.size() == 1 and h2.horde.arrivals[0].slot == 5, "from the sim's cue the hub moves it: the entrance streak runs on at slot 5")
+	view.update(hub, host, 1.0, S.fighters[5].x, 0.7, 4000.0)
+	_check(view.count > 0, "and it is all still drawn at the new slot (%d quads)" % view.count)
+	# A flight slot is used again: what an earlier flier left pointing at it is over, and never reaches the fresh body in the place.
+	var h3 := VfxHub.new()
+	h3.reset(S, 5)
+	h3.press_enabled = true
+	_tick(S, h3, [cue.call("energy_land", "blast", 0, 6), cue.call("energy_land", "blast", 1, 3)])
+	var stale: int = h3.inreach.smoke_jobs.size()
+	h3._carry_slot(S, 3, 6)
+	var on3: int = 0
+	var on6: int = 0
+	for f in h3.inreach.fx:
+		on3 += 1 if (f.vic == 3 or f.slot == 3) else 0
+		on6 += 1 if f.slot == 0 and f.vic == 6 else 0
+	_check(stale == 2 and h3.inreach.smoke_jobs.size() == 1 and int(h3.inreach.smoke_jobs[0]["slot"]) == 6 and on3 == 0 and on6 == 0, "reusing flight slot 6 drops the earlier flier's marks and smoke; the new body's move onto it")
+	# A cue that does not name a place and a flight slot moves nothing (a seat's state never moves).
+	var h4 := VfxHub.new()
+	h4.reset(S, 5)
+	h4.press_enabled = true
+	_tick(S, h4, [cue.call("energy_land", "blast", 0, 1)])
+	var jobs: int = h4.inreach.smoke_jobs.size()
+	h4._carry_slot(S, 1, 5)
+	h4._carry_slot(S, 2, 4)
+	h4._carry_slot(S, 5, 6)
+	_check(jobs == 1 and h4.inreach.smoke_jobs.size() == 1 and int(h4.inreach.smoke_jobs[0]["slot"]) == 1, "a seat, a place as the destination or a flight slot as the source: nothing moves")
 
 
 func _horde_fx() -> void:

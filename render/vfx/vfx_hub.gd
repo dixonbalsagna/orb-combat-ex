@@ -341,6 +341,10 @@ func _consume(S: SimState, events: Array) -> void:
 	if not shares_register:
 		flashes.ppu = px_per_unit
 		flashes.cam_dist = cam_dist
+	# The horde's flight carry (cue `horde_carry`: actor the flight slot, text the place the felled body left; docs/sim/fall-flight-api.md): what is kept by slot moves with the body, before anything reads it.
+	for e in events:
+		if e.type == "cue" and String(e.kind) == "horde_carry":
+			_carry_slot(S, int(String(e.text)), int(e.actor))
 	debris.clear_query = clear_query
 	if perf_level != debris.perf:
 		debris.perf = perf_level
@@ -641,6 +645,19 @@ func _consume(S: SimState, events: Array) -> void:
 		meteor.flight_on = flight_enabled
 		meteor.burn_on = meteor_burn_enabled or not flight_enabled
 		meteor.step(S, dt, quality, reduced_motion or reduced_flashing)
+
+
+## A felled pack body left place `from` for flight slot `to` and is the same body in mid-flight. Every effect that holds a slot number and follows that body takes the new one. `to` held an away body until this
+## tick, so an effect still pointing at it belongs to an earlier flier and is over (it would otherwise jump to the fresh body that refills `from`). The motion trails, the aura, the rocks and the other slot-sized
+## state are the two players' only, so a seat never moves and nothing of theirs is touched. Effects laid at a point in the world (the fall's dust, speed lines, landings) hold no slot and need nothing.
+func _carry_slot(S: SimState, from: int, to: int) -> void:
+	if from < SimHorde.seats or from >= SimHorde.placeEnd() or to < SimHorde.placeEnd() or to >= S.fighters.size():
+		return
+	press.carry_slot(from, to)
+	inreach.carry_slot(from, to)
+	zip.carry_slot(from, to)
+	horde.carry_slot(from, to)
+	shots.carry_slot(from, to)
 
 
 # ------------------------------------------------------------------------------ buildings: hits, chains and falls

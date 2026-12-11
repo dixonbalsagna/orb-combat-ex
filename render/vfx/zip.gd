@@ -227,6 +227,13 @@ func on_events(S: SimState, events: Array, _reduced: bool) -> void:
 				_zip_end(S, e)
 
 
+## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): a player's zip aimed at it still looks at it. The zip itself is the player's and carries on.
+func carry_slot(from: int, to: int) -> void:
+	for z in zips:
+		if z.target == from:
+			z.target = to
+
+
 func _start(S: SimState, e, kind: String) -> void:
 	var slot: int = int(e.actor)
 	var tgt: int = int(VfxHub._g(e, "target", 1 - slot))

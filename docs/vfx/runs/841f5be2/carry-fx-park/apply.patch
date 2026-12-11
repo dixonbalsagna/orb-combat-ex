@@ -1,0 +1,257 @@
+diff --git a/render/vfx/horde.gd b/render/vfx/horde.gd
+index 6339f47..ae2da9f 100644
+--- a/render/vfx/horde.gd
++++ b/render/vfx/horde.gd
+@@ -90,6 +90,15 @@ func idle() -> bool:
+ 	return arrivals.is_empty() and falls.is_empty() and stage.is_empty()
+ 
+ 
++## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): an entrance streak still being drawn behind it goes along (without this it would end the tick its place reads as away). A fall's
++## marks are laid at a point and need nothing; the worn motes are a seat's.
++func carry_slot(from: int, to: int) -> void:
++	arrivals = arrivals.filter(func(a): return a.slot != to)
++	for a in arrivals:
++		if a.slot == from:
++			a.slot = to
++
++
+ func step(S: SimState, frozen: bool) -> void:
+ 	if frozen:
+ 		return
+diff --git a/render/vfx/press.gd b/render/vfx/press.gd
+index 41513d7..e6fb2b1 100644
+--- a/render/vfx/press.gd
++++ b/render/vfx/press.gd
+@@ -325,9 +325,19 @@ func _grant_ghosts() -> void:
+ 	ghost_peak_limb = maxi(ghost_peak_limb, peak_limb)
+ 
+ 
++## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`).
++func carry_slot(from: int, to: int) -> void:
++	fx = fx.filter(func(f): return f.slot != to and f.vic != to)
++	for f in fx:
++		if f.slot == from:
++			f.slot = to
++		if f.vic == from:
++			f.vic = to
++
++
+ ## The position of a slot `k` ticks ago (the old pose's stand-in), or the newest if the history is shorter.
+ func back(S: SimState, slot: int, k: int) -> Vector2:
+-	var h: Array = hist[slot]
++	var h: Array = hist[slot] if slot >= 0 and slot < hist.size() else []    # history is the two players' only: any other body (a horde's, slot 2 and up) stands in with where it is now, so a trail on it has no length
+ 	if h.is_empty():
+ 		return Vector2(S.fighters[slot].x, S.fighters[slot].y)
+ 	return h[maxi(h.size() - 1 - k, 0)]
+diff --git a/render/vfx/reach.gd b/render/vfx/reach.gd
+index 4d9746b..8580725 100644
+--- a/render/vfx/reach.gd
++++ b/render/vfx/reach.gd
+@@ -106,6 +106,20 @@ func reset() -> void:
+ 	smoke_jobs.clear()
+ 
+ 
++## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): the marks on it and the smoke coming off it go along.
++func carry_slot(from: int, to: int) -> void:
++	fx = fx.filter(func(f): return f.slot != to and f.vic != to)
++	for f in fx:
++		if f.slot == from:
++			f.slot = to
++		if f.vic == from:
++			f.vic = to
++	smoke_jobs = smoke_jobs.filter(func(j): return int(j["slot"]) != to)
++	for j in smoke_jobs:
++		if int(j["slot"]) == from:
++			j["slot"] = to
++
++
+ ## The flash limit (§5b point 8 and Legal's k05): true when a full flash may be drawn on this tick, and then it takes the slot. Two rules: at least `flash_every` ticks since the
+ ## last one across both fighters (the design's pace), and the screen's register (three a second across every effect, fewer for low-priority sources, none in reduced motion).
+ func allow_full(S: SimState, col: Color = Color.WHITE, pace: bool = true, radius: float = 19.0, z: float = 0.0) -> bool:
+diff --git a/render/vfx/shots.gd b/render/vfx/shots.gd
+index c337bdf..1ac02ba 100644
+--- a/render/vfx/shots.gd
++++ b/render/vfx/shots.gd
+@@ -256,6 +256,16 @@ func _add(kind: String, x: float, y: float, z: float, size: float, life: float,
+ 	return e
+ 
+ 
++## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`). The sim moves its own shots' slots; these are the remembered ones (a shot that ends this tick, and a mine's owner).
++func carry_slot(from: int, to: int) -> void:
++	for id in _known:
++		if int(_known[id][0]) == from:
++			_known[id][0] = to
++	for m in mines:
++		if m.owner == from:
++			m.owner = to
++
++
+ ## One tick's events (all ticks, hit-stops too). debris and water: the shared pools, for a miss on the ground or the water.
+ func on_events(S: SimState, events: Array, debris: VfxDebris, water: VfxWater, quality: int, reduced: bool) -> void:
+ 	_deflect_seen.clear()
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 390c492..70ebc21 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -234,6 +234,7 @@ func _run() -> void:
+ 	_beam_detail()
+ 	_beam_carry()
+ 	_horde_fx()
++	_horde_carry()
+ 	_meteor()
+ 	_flight_lines()
+ 	_perf_level()
+@@ -9211,6 +9212,100 @@ func _beam_detail() -> void:
+ 	VfxBeamLook.light = was_light
+ 
+ 
++## The horde's flight slots (docs/sim/fall-flight-api.md): a Pile-On of nine slots, a real SimHorde.carry, and everything kept by slot goes with the body.
++func _horde_carry() -> void:
++	print("horde: a felled body moves to a flight slot")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": true, "hordeFlight": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
++	_check(S.fighters.size() == 9 and SimHorde.placeEnd() == 5, "with the flight switch on a Pile-On has nine slots (%d), the flight slots from %d" % [S.fighters.size(), SimHorde.placeEnd()])
++	if S.fighters.size() != 9:
++		return
++	var f0 = S.fighters[0]
++	for k in range(9):
++		S.fighters[k].x = SimWrap.wrap(f0.x + 120.0 * float(k))
++		S.fighters[k].y = f0.y
++		S.fighters[k].out = k >= 5
++	var hub := VfxHub.new()
++	hub.reset(S, 5)
++	hub.press_enabled = true
++	var host := FakeHost.new()
++	host.S = S
++	var view := VfxShotsView.new()
++	root.add_child(view)
++	var cue := func(kind: String, text: String, actor: int, target: int):
++		return VfxMock.ev("cue", {"kind": kind, "text": text, "actor": float(actor), "target": float(target), "source": "hit", "x": 1.0, "y": 0.0})
++	var count_on := func(slot: int) -> Array:
++		var n_fx: int = 0
++		var n_job: int = 0
++		var n_arr: int = 0
++		for f in hub.inreach.fx:
++			if f.slot == slot or f.vic == slot:
++				n_fx += 1
++		for j in hub.inreach.smoke_jobs:
++			if int(j["slot"]) == slot:
++				n_job += 1
++		for a in hub.horde.arrivals:
++			if a.slot == slot:
++				n_arr += 1
++		return [n_fx, n_job, n_arr]
++	_tick(S, hub, [cue.call("horde_arrive", "fodder", 2, 0), cue.call("energy_land", "blast", 0, 2), cue.call("chase", "start", 1, 2)])
++	var before: Array = count_on.call(2)
++	_check(before[0] >= 3 and before[1] == 1 and before[2] == 1, "the test's body in place 2 has marks on it, smoke coming off it and an entrance streak (%s)" % str(before))
++	view.update(hub, host, 1.0, S.fighters[2].x, 0.7, 4000.0)
++	var quads: int = view.count
++	_check(quads > 0 and hub.press.back(S, 2, 4) == Vector2(S.fighters[2].x, S.fighters[2].y), "a trail on a body with no position history is drawn from where it is, not an error (%d quads)" % quads)
++	var zp := VfxZip.Zip.new()
++	zp.slot = 0
++	zp.target = 2
++	hub.zip.zips.append(zp)
++	hub.shots._known[7] = [2, 8.0, false, 0, S.fighters[2]]
++	# The real carry: the body in place 2, felled and sent, moves to seat 0's first flight slot, and the sim's own cue goes to the hub.
++	var body = S.fighters[2]
++	body.hd.phase = 6
++	S.out.fx.clear()
++	var j: int = SimHorde.carry(S, 2, 0)
++	var evs: Array = S.out.fx.duplicate()
++	S.out.fx.clear()
++	_check(j == 5 and S.fighters[5] == body and S.fighters[2].out, "SimHorde.carry moves the body to slot 5 and leaves place 2 away (%d)" % j)
++	var total: int = hub.inreach.fx.size()
++	hub._carry_slot(S, 2, j)
++	_check(count_on.call(2) == [0, 0, 0] and count_on.call(5) == before and hub.inreach.fx.size() == total, "every mark, the smoke and the streak are on slot 5, none left on place 2 and none doubled (%s)" % str(count_on.call(5)))
++	_check(hub.zip.zips.size() == 1 and hub.zip.zips[0].target == 5 and int(hub.shots._known[7][0]) == 5, "a player's zip at it and the shot remembered as its own follow too")
++	hub.zip.zips.clear()
++	# The same carry through the hub's own consume, from the cue: the streak is still there a tick later (without the move it ends at once, its place reading as away).
++	var h2 := VfxHub.new()
++	h2.reset(S, 5)
++	h2.press_enabled = true
++	h2.horde.on_events(S, [cue.call("horde_arrive", "fodder", 2, 0)], false, null)
++	_tick(S, h2, evs)
++	_check(h2.horde.arrivals.size() == 1 and h2.horde.arrivals[0].slot == 5, "from the sim's cue the hub moves it: the entrance streak runs on at slot 5")
++	view.update(hub, host, 1.0, S.fighters[5].x, 0.7, 4000.0)
++	_check(view.count > 0, "and it is all still drawn at the new slot (%d quads)" % view.count)
++	# A flight slot is used again: what an earlier flier left pointing at it is over, and never reaches the fresh body in the place.
++	var h3 := VfxHub.new()
++	h3.reset(S, 5)
++	h3.press_enabled = true
++	_tick(S, h3, [cue.call("energy_land", "blast", 0, 6), cue.call("energy_land", "blast", 1, 3)])
++	var stale: int = h3.inreach.smoke_jobs.size()
++	h3._carry_slot(S, 3, 6)
++	var on3: int = 0
++	var on6: int = 0
++	for f in h3.inreach.fx:
++		on3 += 1 if (f.vic == 3 or f.slot == 3) else 0
++		on6 += 1 if f.slot == 0 and f.vic == 6 else 0
++	_check(stale == 2 and h3.inreach.smoke_jobs.size() == 1 and int(h3.inreach.smoke_jobs[0]["slot"]) == 6 and on3 == 0 and on6 == 0, "reusing flight slot 6 drops the earlier flier's marks and smoke; the new body's move onto it")
++	# A cue that does not name a place and a flight slot moves nothing (a seat's state never moves).
++	var h4 := VfxHub.new()
++	h4.reset(S, 5)
++	h4.press_enabled = true
++	_tick(S, h4, [cue.call("energy_land", "blast", 0, 1)])
++	var jobs: int = h4.inreach.smoke_jobs.size()
++	h4._carry_slot(S, 1, 5)
++	h4._carry_slot(S, 2, 4)
++	h4._carry_slot(S, 5, 6)
++	_check(jobs == 1 and h4.inreach.smoke_jobs.size() == 1 and int(h4.inreach.smoke_jobs[0]["slot"]) == 1, "a seat, a place as the destination or a flight slot as the source: nothing moves")
++
++
+ func _horde_fx() -> void:
+ 	print("horde, first size: the entrance streak, the worn read and the fall")
+ 	VfxHorde._loaded = false
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 5b25757..1c4053c 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -341,6 +341,10 @@ func _consume(S: SimState, events: Array) -> void:
+ 	if not shares_register:
+ 		flashes.ppu = px_per_unit
+ 		flashes.cam_dist = cam_dist
++	# The horde's flight carry (cue `horde_carry`: actor the flight slot, text the place the felled body left; docs/sim/fall-flight-api.md): what is kept by slot moves with the body, before anything reads it.
++	for e in events:
++		if e.type == "cue" and String(e.kind) == "horde_carry":
++			_carry_slot(S, int(String(e.text)), int(e.actor))
+ 	debris.clear_query = clear_query
+ 	if perf_level != debris.perf:
+ 		debris.perf = perf_level
+@@ -643,6 +647,19 @@ func _consume(S: SimState, events: Array) -> void:
+ 		meteor.step(S, dt, quality, reduced_motion or reduced_flashing)
+ 
+ 
++## A felled pack body left place `from` for flight slot `to` and is the same body in mid-flight. Every effect that holds a slot number and follows that body takes the new one. `to` held an away body until this
++## tick, so an effect still pointing at it belongs to an earlier flier and is over (it would otherwise jump to the fresh body that refills `from`). The motion trails, the aura, the rocks and the other slot-sized
++## state are the two players' only, so a seat never moves and nothing of theirs is touched. Effects laid at a point in the world (the fall's dust, speed lines, landings) hold no slot and need nothing.
++func _carry_slot(S: SimState, from: int, to: int) -> void:
++	if from < SimHorde.seats or from >= SimHorde.placeEnd() or to < SimHorde.placeEnd() or to >= S.fighters.size():
++		return
++	press.carry_slot(from, to)
++	inreach.carry_slot(from, to)
++	zip.carry_slot(from, to)
++	horde.carry_slot(from, to)
++	shots.carry_slot(from, to)
++
++
+ # ------------------------------------------------------------------------------ buildings: hits, chains and falls
+ 
+ ## The depth of a building's facade, where its shrapnel and holes sit: Rendering draws a building at the sim's own z
+diff --git a/render/vfx/zip.gd b/render/vfx/zip.gd
+index 0a229b6..7a36b03 100644
+--- a/render/vfx/zip.gd
++++ b/render/vfx/zip.gd
+@@ -227,6 +227,13 @@ func on_events(S: SimState, events: Array, _reduced: bool) -> void:
+ 				_zip_end(S, e)
+ 
+ 
++## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): a player's zip aimed at it still looks at it. The zip itself is the player's and carries on.
++func carry_slot(from: int, to: int) -> void:
++	for z in zips:
++		if z.target == from:
++			z.target = to
++
++
+ func _start(S: SimState, e, kind: String) -> void:
+ 	var slot: int = int(e.actor)
+ 	var tgt: int = int(VfxHub._g(e, "target", 1 - slot))

@@ -90,6 +90,15 @@ func idle() -> bool:
 	return arrivals.is_empty() and falls.is_empty() and stage.is_empty()
 
 
+## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): an entrance streak still being drawn behind it goes along (without this it would end the tick its place reads as away). A fall's
+## marks are laid at a point and need nothing; the worn motes are a seat's.
+func carry_slot(from: int, to: int) -> void:
+	arrivals = arrivals.filter(func(a): return a.slot != to)
+	for a in arrivals:
+		if a.slot == from:
+			a.slot = to
+
+
 func step(S: SimState, frozen: bool) -> void:
 	if frozen:
 		return

@@ -106,6 +106,20 @@ func reset() -> void:
 	smoke_jobs.clear()
 
 
+## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): the marks on it and the smoke coming off it go along.
+func carry_slot(from: int, to: int) -> void:
+	fx = fx.filter(func(f): return f.slot != to and f.vic != to)
+	for f in fx:
+		if f.slot == from:
+			f.slot = to
+		if f.vic == from:
+			f.vic = to
+	smoke_jobs = smoke_jobs.filter(func(j): return int(j["slot"]) != to)
+	for j in smoke_jobs:
+		if int(j["slot"]) == from:
+			j["slot"] = to
+
+
 ## The flash limit (§5b point 8 and Legal's k05): true when a full flash may be drawn on this tick, and then it takes the slot. Two rules: at least `flash_every` ticks since the
 ## last one across both fighters (the design's pace), and the screen's register (three a second across every effect, fewer for low-priority sources, none in reduced motion).
 func allow_full(S: SimState, col: Color = Color.WHITE, pace: bool = true, radius: float = 19.0, z: float = 0.0) -> bool:
