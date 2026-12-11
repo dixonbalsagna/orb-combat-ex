@@ -203,3 +203,29 @@ static func clearBody(h) -> void:
 	h.buf = 0
 	h.ready = 0
 	h.ln = -1
+
+
+## The roof send's start (Game Design's rulings 2026-12-11 section 1c; World's WorldBrunt.roofStart; one switch, World's data/biomes/roof.json):
+## with it on, a horde match starts by the town World picks from the first seat in the fight. The seats in the fight move there in match setup
+## (SimCore._mEnd, once the structures are bound), each kept at its height over the ground, so the first tick, the camera and an intro start
+## there: no jump on the first live tick. The first seat lands on the spot itself, so the director's own read of roofStart from it finds the
+## same spot (a move of 0). Off, or no pick, nothing moves. No draw from S.rng; no new state.
+static func start(S: SimState) -> void:
+	if not S.hordeOn or not WorldBrunt.roofOn():
+		return
+	var ins: Array = []
+	for s in range(seats):
+		if not S.fighters[s].out:
+			ins.append(S.fighters[s])
+	if ins.is_empty():
+		return
+	var p: Dictionary = WorldBrunt.roofStart(S, ins[0].x)
+	if not bool(p.ok) or int(p.place) < 0:
+		return
+	var dx: float = SimWrap.sdx(ins[0].x, float(p.x))
+	for P in ins:
+		var up: float = P.y - WorldTerrain.groundY(S, P.x)
+		P.x = float(p.x) if P == ins[0] else SimWrap.wrap(P.x + dx)
+		P.y = maxf(WorldTerrain.groundY(S, P.x) + up, SimFighter.floorFor(S, P, P.x, 0.0))
+		P.vx = 0.0
+		P.vy = 0.0

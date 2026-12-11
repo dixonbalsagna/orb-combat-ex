@@ -5,7 +5,7 @@ extends SceneTree
 ## Rows: a bolt that lands on a fodder fells it and a charged shot counts 2.5 (page section 1); energy for a knock-out, its key flipped on
 ## (question 6); the body's read said once each way down (horde_worn half and quarter, horde_last); a transformation plays live in a horde
 ## match (no frozen tick: page section 6); a horde match with the intro asked for starts flat (no entrance for an away seat); a place's power
-## is 0 at every tick's end; the switch off makes no horde state.
+## is 0 at every tick's end; the switch off makes no horde state; with World's roof send on, the seats start by its town in match setup.
 ## --negative-control: the blast row run with blow.shot's worths at 0 must fail (a blast that counts nothing fells nothing).
 
 const PLAYS: Dictionary = {"horde": true, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true], "assists": [[], []]}
@@ -199,6 +199,30 @@ func _timeRow() -> void:
 	ok(S.horde.over == 3 and said == "time" and S.horde.t == 2400, "G3: the backstop ends a run as Time (over %d, said \"%s\", at run tick %d)" % [S.horde.over, said, S.horde.t])
 
 
+## The roof send's start (SimHorde.start, rulings 2026-12-11 section 1c): with World's roof.json on, seat 0 begins on WorldBrunt.roofStart's spot,
+## read from where it would begin with it off, at the same height over the ground, still; the away seat stays parked; the first tick moves
+## it no further than a tick's flight. Off, it begins where it did.
+func _roofStartRow() -> void:
+	var was: bool = WorldBrunt.roofOn()
+	WorldBrunt.setRoof(false)
+	var A := _match(29)
+	var a = A.fighters[0]
+	var p: Dictionary = WorldBrunt.roofStart(A, a.x)
+	var up: float = a.y - WorldTerrain.groundY(A, a.x)
+	WorldBrunt.setRoof(true)
+	var B := _match(29)
+	var b = B.fighters[0]
+	var at: bool = bool(p.ok) and b.x == float(p.x) and absf(b.y - maxf(WorldTerrain.groundY(B, b.x) + up, SimFighter.floorFor(B, b, b.x, 0.0))) < 1e-6 and b.vx == 0.0 and b.vy == 0.0
+	var parked: bool = B.fighters[1].out and B.fighters[1].x == A.fighters[1].x and B.fighters[1].y == A.fighters[1].y
+	var x0: float = b.x
+	_step(B)
+	var first: float = absf(SimWrap.sdx(x0, b.x))
+	WorldBrunt.setRoof(was)
+	var C := _match(29)
+	ok(at and parked and first < 100.0, "the roof send's start: seat 0 begins on World's spot in match setup (x %d to %d, %d houses in reach), at its height, still; the away seat parked; the first tick moves it %.1f" % [int(a.x), int(b.x), int(p.get("houses", 0)), first])
+	ok(C.fighters[0].x == a.x and C.fighters[0].y == a.y, "the roof send off: seat 0 begins where it did")
+
+
 ## The switch off: no horde state, the classic two.
 func _offRow() -> void:
 	var S := SimCore.createSim()
@@ -225,5 +249,6 @@ func _init() -> void:
 		_introRow()
 		_powerRow()
 		_timeRow()
+		_roofStartRow()
 	print("HORDE BUILD: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
