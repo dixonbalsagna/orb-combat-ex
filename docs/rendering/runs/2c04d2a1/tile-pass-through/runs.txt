@@ -1,0 +1,76 @@
+Rendering scratch, 2026-12-11: the pass-through probe (zz_pass_probe.gd.txt) on scratch copies of main 2c04d2a1d, one Godot job at a time, headless, below normal, under a time limit, a fresh data folder each run.
+main: main's data. orb: every row of tools/trial-switches.json turned on (Orb's builds; landmark_swing among them), by tools/trial-switches.mjs applyRows.
+
+== intown4b
+PASS setup: seed 4, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS intown: moved 5116 units to building 492 (height 450, row 1, kind house)
+PASS read: 1800 frames, 3238 pack-body frames (3238 with a building within 15 bh), 76 knock-outs; the pack's height above the ground, middle 669; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 804 samples past 100
+PASS clearance: the least between a pack body and a standing house 150 units (tick 332 body 3:8 house 492 (row 1, z -415, depth 455, h 450): body z 0, y over the base 442, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 259.0
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 170 crossings (428 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done
+
+== intown7
+PASS setup: seed 7, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS intown: moved 5116 units to building 492 (height 450, row 1, kind house)
+PASS read: 1800 frames, 3253 pack-body frames (3253 with a building within 15 bh), 76 knock-outs; the pack's height above the ground, middle 594; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 810 samples past 100
+PASS clearance: the least between a pack body and a standing house 175 units (tick 35 body 2:1 house 492 (row 1, z -415, depth 455, h 450): body z 0, y over the base 540, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 29.8
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 80 crossings (214 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done
+
+== intown11
+PASS setup: seed 11, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS intown: moved 5116 units to building 492 (height 450, row 1, kind house)
+PASS read: 1800 frames, 3257 pack-body frames (3257 with a building within 15 bh), 77 knock-outs; the pack's height above the ground, middle 219; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 812 samples past 100
+PASS clearance: the least between a pack body and a standing house 175 units (tick 35 body 2:1 house 492 (row 1, z -415, depth 455, h 450): body z 0, y over the base 540, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 51.5
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 55 crossings (113 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done
+
+== own4
+PASS setup: seed 4, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS read: 1800 frames, 3225 pack-body frames (3225 with a building within 15 bh), 78 knock-outs; the pack's height above the ground, middle 411; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 797 samples past 100
+PASS clearance: the least between a pack body and a standing house 2703 units (tick 40 body 3:1 house 964 (row 1, z -2870, depth 270, h 2700): body z 0, y over the base 2634, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 56.6
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 35 crossings (85 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done
+
+== orb-own4
+PASS setup: seed 4, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS read: 1800 frames, 3758 pack-body frames (3758 with a building within 15 bh), 67 knock-outs; the pack's height above the ground, middle 966; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 923 samples past 100
+PASS clearance: the least between a pack body and a standing house 2705 units (tick 21 body 2:1 house 964 (row 1, z -2870, depth 270, h 2700): body z 0, y over the base 2638, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 58.7
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 9 crossings (27 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done
+
+== orb-own7
+PASS setup: seed 7, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS read: 1800 frames, 3846 pack-body frames (3846 with a building within 15 bh), 67 knock-outs; the pack's height above the ground, middle 256; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 948 samples past 100
+PASS clearance: the least between a pack body and a standing house 2699 units (tick 96 body 3:2 house 964 (row 1, z -2870, depth 270, h 2700): body z 0, y over the base 2766, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 62.6
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 26 crossings (77 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done
+
+== orb-intown4
+PASS setup: seed 4, tile ground true, horde true, 5 slots, 3372 buildings, frame true
+PASS intown: moved 5116 units to building 492 (height 450, row 1, kind house)
+PASS read: 1800 frames, 3624 pack-body frames (3624 with a building within 15 bh), 67 knock-outs; the pack's height above the ground, middle 581; the largest b.g offset near the fight 0.0; turned footprints met 0
+PASS passes (a body and a building, frames with its middle inside): 0 in all; inside the sim's house 0, inside the drawn house 0, both 0; drawn only 0, sim only 0; houses hurt by the end 0
+PASS depth: the pack's |z| middle 0, 95th 0, largest 0; 0 of 890 samples past 100
+PASS clearance: the least between a pack body and a standing house 194 units (tick 341 body 3:6 house 492 (row 1, z -415, depth 455, h 450): body z 0, y over the base 573, state free); body-frames within 40 units 0
+PASS drawn heights: the largest drawn top - sim top of a standing house near the pack 0.0 (); the largest tile lift on a body 38.1
+PASS on the screen: a pack body's middle drawn over a house, the body in front: 115 crossings (337 frames); hidden behind a house: 0 (0 frames); landings 0, of them drawn over a house 0
+PASS done

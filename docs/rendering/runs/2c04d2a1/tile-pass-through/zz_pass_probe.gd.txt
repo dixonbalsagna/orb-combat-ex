@@ -1,0 +1,266 @@
+extends SceneTree
+## RENDERING SCRATCH (tile-pass-through finding, 2026-12-11): do Pile-On's pack bodies pass through houses, and are those houses drawn where the
+## sim has them? The game's main, headless, a horde match on the game's default planet with two pads pressing (a light every 8 ticks, a heavy every
+## 50th), optionally with both seats set down in the nearest town at street level (Encounter's --intown move). Every frame, every pack body in the
+## run is tested against every building near it, twice:
+##   sim:   its middle (y + 75) inside the sim's building: SimBox.meets on its footprint, between WorldStructures.baseY and baseY + curH, alive;
+##   drawn: its drawn middle (pose y + the tile lift + 75, at its drawn depth) inside the building as drawn: the view's x and depth
+##          (b.g on the tile ground, less _back), from its drawn bottom (the footing) to its drawn top (PlanetView._top; -INF when not standing).
+##   godot --headless --path . --script res://render/tools/zz_pass_probe.gd -- [--intown] [--seed=N] [--ticks=N]
+
+var main: Node
+var args: Dictionary = {}
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv: PackedStringArray = a.trim_prefix("--").split("=")
+		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
+	_run.call_deferred()
+
+
+var zs: Array = []                 # |body z| samples
+var clear_min: float = INF         # the least clearance between a pack body (75 wide, 150 tall) and a standing house, in units
+var clear_info: String = ""
+var under: int = 0                 # body-frames within 40 units of a house
+var top_dmax: float = 0.0          # the largest |drawn top - sim top| of a standing house near a body
+var top_info: String = ""
+var lift_max: float = 0.0
+var scr_front: Dictionary = {}     # body:house -> frames the body's middle is drawn over the house on the screen, in front of it
+var scr_behind: Dictionary = {}    # ... drawn where the house hides it (the house nearer the camera)
+var landings: int = 0
+var land_front: int = 0            # landings whose spot is drawn over a house on the screen
+var prev_state: Dictionary = {}
+
+
+func _extra(S: SimState, host: SimHost, pw: PaneWorld, planet: PlanetView, i: int, f, wx: float, pose: Vector3, dz: float, lift: float) -> void:
+	if host.ticks % 4 == 0:
+		zs.append(absf(float(f.z)))
+	lift_max = maxf(lift_max, absf(lift))
+	var v: FighterView = pw.fighter_views[i]
+	var par: Node3D = v.get_parent() as Node3D
+	var mid_g: Vector3 = v.global_position + Vector3(0, 75, 0)
+	var cam: Camera3D = pw.cam_rig
+	var on_screen: bool = v.visible and not cam.is_position_behind(mid_g)
+	var mid_s: Vector2 = cam.unproject_position(mid_g) if on_screen else Vector2.ZERO
+	var bodykey: String = "%d:%d" % [i, host.horde_fresh[i] if i < host.horde_fresh.size() else 0]
+	var st: String = str(f.state)
+	var landed_now: bool = prev_state.has(bodykey) and str(prev_state[bodykey]) == "launched" and st != "launched"
+	prev_state[bodykey] = st
+	if landed_now:
+		landings += 1
+	var landed_over: bool = false
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if not b.alive or absf(SimWrap.sdx(b.x, f.x)) > 15.0 * DirBands.BH:
+			continue
+		var base: float = WorldStructures.baseY(S, b)
+		var top_s: float = base + WorldStructures.curH(b)
+		var pg: float = maxf(SimBox.gap(b, f.x, f.z) - 37.5, 0.0)
+		var vg: float = maxf(maxf(base - (float(f.y) + 150.0), float(f.y) - top_s), 0.0)
+		var cl: float = sqrt(pg * pg + vg * vg)
+		if cl < clear_min:
+			clear_min = cl
+			clear_info = "tick %d body %s house %d (row %.0f, z %.0f, depth %.0f, h %.0f): body z %.0f, y over the base %.0f, state %s" % [host.ticks, bodykey, bi, b.g.row, b.z, b.d, WorldStructures.curH(b), f.z, float(f.y) - base, st]
+		if cl < 40.0:
+			under += 1
+		var top_d: float = planet._top[bi] if bi < planet._top.size() else -INF
+		if top_d > -INF and absf(top_d - top_s) > absf(top_dmax):
+			top_dmax = top_d - top_s
+			top_info = "house %d (row %.0f, %s, h %.0f, hp %.0f of %.0f) at tick %d" % [bi, b.g.row, b.kind, b.h, b.hp, b.maxhp, host.ticks]
+		if not on_screen or top_d == -INF:
+			continue
+		# the house as drawn, in the pane's frame beside the body: its x from the body's, its depth less _back, bent as the body is
+		var zd: Vector2 = PlanetView._depth(b)
+		var bx: float = v.position.x + SimWrap.sdx(wx, float(b.g.x) if RenderTileGround.on else b.x)
+		var bz: float = (float(b.g.z) if RenderTileGround.on else zd.x) - (planet._back[bi] if bi < planet._back.size() else 0.0)
+		var sag: float = pw.mats.sag(bx, bz)
+		var bottom: float = minf((planet._foot[bi] as Vector2).x, base)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		var behind_cam: bool = false
+		for sx in [-0.5, 0.5]:
+			for sz in [-0.5, 0.5]:
+				for yy in [bottom, top_d]:
+					var g: Vector3 = par.to_global(Vector3(bx + sx * b.w, yy - sag, bz + sz * zd.y))
+					if cam.is_position_behind(g):
+						behind_cam = true
+					var p: Vector2 = cam.unproject_position(g)
+					lo = lo.min(p)
+					hi = hi.max(p)
+		if behind_cam or not Rect2(lo, hi - lo).has_point(mid_s):
+			continue
+		var key: String = "%s:%d" % [bodykey, bi]
+		if dz > bz + 0.5 * zd.y:
+			scr_front[key] = int(scr_front.get(key, 0)) + 1
+			if landed_now:
+				landed_over = true
+		elif dz < bz - 0.5 * zd.y:
+			scr_behind[key] = int(scr_behind.get(key, 0)) + 1
+	if landed_over:
+		land_front += 1
+
+
+func _pad(t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	if t % 50 == 0:
+		i.heavy = true
+	elif t % 8 == 0:
+		i.light = true
+	return i
+
+
+func _run() -> void:
+	await process_frame
+	var seed: int = int(args.get("seed", "4"))
+	var ticks: int = int(args.get("ticks", "1800"))
+	var su: Dictionary = main._planet_setup()
+	su["horde"] = true
+	main.start_match(seed, {"p1": false, "p2": false}, su)
+	var host: SimHost = main.host
+	var S: SimState = host.S
+	var pw: PaneWorld = main.pane
+	var planet: PlanetView = pw.planet
+	print("PASS setup: seed %d, tile ground %s, horde %s, %d slots, %d buildings, frame %s" % [seed, str(RenderTileGround.on), str(S.hordeOn), S.fighters.size(), S.buildings.size(), str(S.frame != null)])
+	if args.has("intown"):   # Encounter's move: both seats at street level beside the town's nearest building
+		var A0 = S.fighters[0]
+		var best: int = -1
+		var bd: float = INF
+		for bi in range(S.buildings.size()):
+			var b = S.buildings[bi]
+			if b.alive and absf(b.z) < 800.0 and absf(SimWrap.sdx(A0.x, b.x)) < bd:
+				bd = absf(SimWrap.sdx(A0.x, b.x))
+				best = bi
+		for k in range(S.fighters.size()):
+			var F = S.fighters[k]
+			if F.hd != null and F.hd.kind != 0:
+				continue
+			F.x = SimWrap.wrap(float(S.buildings[best].x) + (3.0 + 2.0 * k) * DirBands.BH)
+			F.y = WorldTerrain.groundY(S, F.x) + 10.0
+			F.vx = 0.0
+			F.vy = 0.0
+		print("PASS intown: moved %.0f units to building %d (height %.0f, row %.0f, kind %s)" % [bd, best, WorldStructures.curH(S.buildings[best]), S.buildings[best].g.row, S.buildings[best].kind])
+	var ev: Dictionary = {}        # [slot, body, building] -> [first tick, last tick, frames sim, frames drawn, frames both, states, worst top diff, lift, back]
+	var frames: int = 0
+	var pack_frames: int = 0
+	var near_frames: int = 0       # pack-body frames with a building within 15 bh in x
+	var g_off: float = 0.0         # the largest |b.g - b.x/z| of buildings near the fight
+	var turned: int = 0
+	var falls0: int = host.fallen_seq
+	var hp0: Dictionary = {}
+	var heights: Array = []
+	for t in range(ticks):
+		host.film_in = [_pad(t), _pad(t + 4)]
+		main.frame(1.0 / 60.0)
+		frames += 1
+		if S.horde.over != 0:
+			print("PASS the run ended at tick %d (%d)" % [host.ticks, S.horde.over])
+			break
+		var a: float = host.alpha()
+		for i in range(S.fighters.size()):
+			var f = S.fighters[i]
+			if host.away(i) or f.hd == null or f.hd.kind == 0:
+				continue
+			pack_frames += 1
+			if t % 30 == 0:
+				heights.append(float(f.y) - WorldTerrain.groundY(S, f.x))
+			var wx: float = host.fighter_x(i, a)
+			var pose: Vector3 = host.fighter_pose(i, a)
+			var dz: float = host.fighter_z(i, a)
+			var lift: float = pw._tiles.field.lift(wx, pose.y, dz) if pw._tiles != null else 0.0
+			var near: bool = false
+			for bi in range(S.buildings.size()):
+				var b = S.buildings[bi]
+				if absf(SimWrap.sdx(b.x, f.x)) > 15.0 * DirBands.BH:
+					continue
+				near = true
+				g_off = maxf(g_off, maxf(absf(SimWrap.sdx(b.x, float(b.g.x))), absf(b.z - float(b.g.z))))
+				if not SimBox.square(b):
+					turned += 1
+				var base: float = WorldStructures.baseY(S, b)
+				var mid: float = float(f.y) + 75.0
+				var sim_in: bool = b.alive and SimBox.meets(b, f.x, f.z, 0.0, 0.0) and mid >= base and mid <= base + WorldStructures.curH(b)
+				var zd: Vector2 = PlanetView._depth(b)
+				var bx: float = float(b.g.x) if RenderTileGround.on else b.x
+				var bz: float = (float(b.g.z) if RenderTileGround.on else zd.x) - (planet._back[bi] if bi < planet._back.size() else 0.0)
+				var top: float = planet._top[bi] if bi < planet._top.size() else -INF
+				var foot: Vector2 = planet._foot[bi] if bi < planet._foot.size() else Vector2(base, base)
+				var bottom: float = minf(foot.x, base)
+				var dmid: float = pose.y + lift + 75.0
+				var drawn_in: bool = top > -INF and absf(SimWrap.sdx(bx, wx)) <= b.w * 0.5 and absf(dz - bz) <= zd.y * 0.5 and dmid >= bottom and dmid <= top
+				if not (sim_in or drawn_in):
+					continue
+				var key: String = "%d:%d:%d" % [i, host.horde_fresh[i] if i < host.horde_fresh.size() else 0, bi]
+				if not ev.has(key):
+					ev[key] = [host.ticks, host.ticks, 0, 0, 0, {}, 0.0, lift, planet._back[bi] if bi < planet._back.size() else 0.0, b.g.row, b.kind, b.floors, b.h, float(b.hp), f.z, b.z, zd.y, float(f.y) - base]
+					hp0[bi] = float(b.hp)
+				var e: Array = ev[key]
+				if e.size() == 18:
+					e.append({})
+				if sim_in:   # the drawn house by the near-line band (TILE_BAND), its front face's depth in the pose: under a swing the view's frame is the pose's at the camera
+					var front: float = float(b.z) + SimBox.halfZ(b)
+					var band: String = "gone" if front > RenderLook.TILE_BAND.y else ("coming down" if front > RenderLook.TILE_BAND.x else "standing")
+					(e[18] as Dictionary)[band] = int((e[18] as Dictionary).get(band, 0)) + 1
+				e[1] = host.ticks
+				e[2] += 1 if sim_in else 0
+				e[3] += 1 if drawn_in else 0
+				e[4] += 1 if (sim_in and drawn_in) else 0
+				(e[5] as Dictionary)[str(f.state)] = true
+				if top > -INF:
+					var d: float = top - (base + WorldStructures.curH(b))
+					if absf(d) > absf(float(e[6])):
+						e[6] = d
+			if near:
+				near_frames += 1
+			_extra(S, host, pw, planet, i, f, wx, pose, dz, lift)
+	heights.sort()
+	var med_h: float = float(heights[heights.size() / 2]) if not heights.is_empty() else NAN
+	print("PASS read: %d frames, %d pack-body frames (%d with a building within 15 bh), %d knock-outs; the pack's height above the ground, middle %.0f; the largest b.g offset near the fight %.1f; turned footprints met %d" % [frames, pack_frames, near_frames, host.fallen_seq - falls0, med_h, g_off, turned])
+	var n_sim: int = 0
+	var n_drawn: int = 0
+	var n_both: int = 0
+	var n_drawn_only: int = 0
+	var n_sim_only: int = 0
+	var hurt: int = 0
+	for key in ev.keys():
+		var e: Array = ev[key]
+		n_sim += 1 if int(e[2]) > 0 else 0
+		n_drawn += 1 if int(e[3]) > 0 else 0
+		n_both += 1 if int(e[4]) > 0 else 0
+		n_drawn_only += 1 if (int(e[3]) > 0 and int(e[2]) == 0) else 0
+		n_sim_only += 1 if (int(e[2]) > 0 and int(e[3]) == 0) else 0
+		var bi: int = int(key.split(":")[2])
+		if float(S.buildings[bi].hp) < float(e[13]) - 0.01 or not S.buildings[bi].alive:
+			hurt += 1
+	print("PASS passes (a body and a building, frames with its middle inside): %d in all; inside the sim's house %d, inside the drawn house %d, both %d; drawn only %d, sim only %d; houses hurt by the end %d" % [ev.size(), n_sim, n_drawn, n_both, n_drawn_only, n_sim_only, hurt])
+	var shown: int = 0
+	for key in ev.keys():
+		if shown >= 24:
+			break
+		shown += 1
+		var e: Array = ev[key]
+		print("  %s ticks %d-%d frames sim %d drawn %d both %d states %s | top drawn-sim %.1f lift %.1f back %.1f | row %.0f %s floors %d h %.0f hp %.0f->%.0f | body z %.0f house z %.0f depth %.0f, feet over base at first %.0f | drawn by the band %s" % [key, e[0], e[1], e[2], e[3], e[4], str((e[5] as Dictionary).keys()), e[6], e[7], e[8], e[9], e[10], e[11], e[12], e[13], float(S.buildings[int(key.split(":")[2])].hp), e[14], e[15], e[16], e[17], str(e[18]) if e.size() > 18 else "{}"])
+	zs.sort()
+	var far_z: int = 0
+	for z in zs:
+		far_z += 1 if float(z) > 100.0 else 0
+	print("PASS depth: the pack's |z| middle %.0f, 95th %.0f, largest %.0f; %d of %d samples past 100" % [float(zs[zs.size() / 2]) if not zs.is_empty() else NAN, float(zs[int(zs.size() * 0.95)]) if not zs.is_empty() else NAN, float(zs[-1]) if not zs.is_empty() else NAN, far_z, zs.size()])
+	print("PASS clearance: the least between a pack body and a standing house %.0f units (%s); body-frames within 40 units %d" % [clear_min, clear_info, under])
+	print("PASS drawn heights: the largest drawn top - sim top of a standing house near the pack %.1f (%s); the largest tile lift on a body %.1f" % [top_dmax, top_info, lift_max])
+	var fr_f: int = 0
+	for k in scr_front.keys():
+		fr_f += int(scr_front[k])
+	var fr_b: int = 0
+	for k in scr_behind.keys():
+		fr_b += int(scr_behind[k])
+	print("PASS on the screen: a pack body's middle drawn over a house, the body in front: %d crossings (%d frames); hidden behind a house: %d (%d frames); landings %d, of them drawn over a house %d" % [scr_front.size(), fr_f, scr_behind.size(), fr_b, landings, land_front])
+	print("PASS done")
+	quit(0)
