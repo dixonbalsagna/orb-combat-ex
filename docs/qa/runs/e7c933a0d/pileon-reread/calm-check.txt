@@ -1,0 +1,5 @@
+Camera's calm switch (data/camera/swing.json pieces.pileOnCalm) on against off, e7c933a0d, Orb's build data, flight off (as shipped), Medium, one player, scripted pads following their kept target.
+The re-read's shipped cells already had it on (Orb's build data takes every trial row, including pile_on_calm); the off arm is the same tree with only that value false.
+mixed pad, seeds 1001-1010: calm on and off identical in run time, body lost, wind-ups, wave times, falls and downs in 10 of 10 runs (run 7:52 mean, 34.5% lost, 10 of 10 cleared).
+light-only Medium pad, seeds 1001-1006: identical in 6 of 6 (run 8:32, 57.0% lost, 6 of 6 cleared).
+SCRIPT ERROR lines: 0 in all 16 runs.
