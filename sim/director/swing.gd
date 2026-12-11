@@ -55,6 +55,7 @@ static var _plan = null        # the pick between atLaunch and atSend, in one ca
 static var _was = null         # the frame, while a plan reads the line a swing ends on
 static var _posed := PackedInt32Array()   # the buildings that plan posed, to put back
 static var everyPlace: bool = false       # tools: the planet's places, built or not, to test a turn against any of them
+static var fleePackForTests: bool = false # tests only (horde_check T17's negative control): a pack body asks the flee swing, as before horde-flee-swing
 static var _builtKey: String = ""         # _builtPlaces' memo, by the world: a pure read of it, so it holds nothing the state does
 static var _builtMemo := PackedByteArray()
 static var _stKey := PackedFloat64Array()  # _standing's memo (Performance's second round, docs/perf/impact-stutter.md): each building's distance and
@@ -1072,6 +1073,8 @@ static func _fleeTick(S: SimState) -> void:
 	if not bool(c.get("enabled", false)) or S.swing.active or DirBrawl._now(S) % int(c.every) != 0:
 		return
 	for f in S.fighters:
+		if S.hordeOn and f.hd != null and f.hd.kind != 0 and not fleePackForTests:
+			continue   # a pack body never asks it: a chaser flying flat out isn't fleeing anyone, and in Pile-On the ring follows the fight you chose (Game Design, pile-on-tuning.md section 3 rule 1)
 		if f.ai != null and _flat(S, f) and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > float(c.minGap):
 			_offer(S, "flee", f, DirBrawl.rivalOf(S, f), float(c.sec), float(c.reach), false)
 			return

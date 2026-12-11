@@ -1,0 +1,29 @@
+horde-flee-swing: the gates. Tree (scratch): hf0 = main 863fe91c8 + horde-flee-swing.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== validate, lint, ratchet, parity, the golden regenerated against main's
+02:06:40 validate: 352 files checked, 0 errors, 2 warnings exit 0 
+02:06:40 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+02:06:41 ratchet exit 0: two-fighter ratchet ok: 331 against a baseline of 365 (34 below it: run --write to take it back)
+02:23:39 parity exit 0: golden check passed
+02:27:52 golden exit 0: regenerated against main's: BYTE-EQUAL
+02:27:52 lane done
+
+== horde_check (T17 included)
+02:15:51 horde_check exit 0 in 552 s: 
+02:15:51 lane done
+-- T17: the ring in Pile-On
+ok    T17 flee: a speedster 45 bh off, flat out away from seat 0, at the flee rule's tick (60): no flee swing asked (0 asks; flat out true, the ring on true)
+ok    T17 flee, the negative control: the rule as it was (DirSwing.fleePackForTests) asks it for the same body (1 asks)
+HORDE: 226 check(s), 0 failed
+
+== the swing checks and the horde gates
+02:08:23 swing_check exit 0 in 104 s: SWING: 0 check(s) failed
+02:11:01 swing_legal_check exit 0 in 157 s: SWING LEGAL: 0 check(s) failed
+02:12:45 swing_landmark_check exit 0 in 104 s: SWING LANDMARK: 0 check(s) failed
+02:20:44 horde_gates exit 0 in 479 s: HORDE GATES: 0 check(s) failed
+02:20:45 lane done
+
+== T17 alone (the first run, a scratch section runner)
+ok    T17 flee: a speedster 45 bh off, flat out away from seat 0, at the flee rule's tick (60): no flee swing asked (0 asks; flat out true, the ring on true)
+ok    T17 flee, the negative control: the rule as it was (DirSwing.fleePackForTests) asks it for the same body (1 asks)
+HORDE: 2 check(s), 0 failed

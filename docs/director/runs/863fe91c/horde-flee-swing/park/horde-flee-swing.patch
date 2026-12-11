@@ -1,0 +1,83 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index 0cd1e7e..98a922d 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -55,6 +55,7 @@ static var _plan = null        # the pick between atLaunch and atSend, in one ca
+ static var _was = null         # the frame, while a plan reads the line a swing ends on
+ static var _posed := PackedInt32Array()   # the buildings that plan posed, to put back
+ static var everyPlace: bool = false       # tools: the planet's places, built or not, to test a turn against any of them
++static var fleePackForTests: bool = false # tests only (horde_check T17's negative control): a pack body asks the flee swing, as before horde-flee-swing
+ static var _builtKey: String = ""         # _builtPlaces' memo, by the world: a pure read of it, so it holds nothing the state does
+ static var _builtMemo := PackedByteArray()
+ static var _stKey := PackedFloat64Array()  # _standing's memo (Performance's second round, docs/perf/impact-stutter.md): each building's distance and
+@@ -1072,6 +1073,8 @@ static func _fleeTick(S: SimState) -> void:
+ 	if not bool(c.get("enabled", false)) or S.swing.active or DirBrawl._now(S) % int(c.every) != 0:
+ 		return
+ 	for f in S.fighters:
++		if S.hordeOn and f.hd != null and f.hd.kind != 0 and not fleePackForTests:
++			continue   # a pack body never asks it: a chaser flying flat out isn't fleeing anyone, and in Pile-On the ring follows the fight you chose (Game Design, pile-on-tuning.md section 3 rule 1)
+ 		if f.ai != null and _flat(S, f) and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > float(c.minGap):
+ 			_offer(S, "flee", f, DirBrawl.rivalOf(S, f), float(c.sec), float(c.reach), false)
+ 			return
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 3d77b6e..97c8ead 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -2905,6 +2905,50 @@ func _t16runs() -> void:
+ 	ok(on.secondBlows == 0 and on.arrivals > 0, "T16 runs: one hold, one blow: 0 blows after an arrival's while the button stays held with no new press (%d arrivals; second blows %d). Stops by cause: %s" % [on.arrivals, on.secondBlows, str(on.stops)])
+ 
+ 
++## T17: the ring in Pile-On. A pack body flying flat out never asks the flee swing (Game Design, pile-on-tuning.md section 3 rule 1; the EP's
++## horde-flee-swing): a speedster 45 bh from seat 0, flat out away from it, at the flee rule's own tick (swing.json flee.every): no "SWING flee"
++## ask in the feed. The negative control: DirSwing.fleePackForTests (the rule as it was) asks it for the same body. The player's own nudge is untouched.
++func _t17() -> void:
++	print("-- T17: the ring in Pile-On")
++	var res: Array = []
++	for old in [false, true]:
++		DirSwing.fleePackForTests = old
++		var S := _stage([[45.0, 0.0, 3]], 1.0)
++		var A = S.fighters[0]
++		var M = S.fighters[SimHorde.seats]
++		var every: int = int(DirSwing.cfg().flee.every)
++		var asks: int = 0
++		var flat: bool = false
++		var at: int = -1
++		for k in range(every + 2):
++			M.x = SimWrap.wrap(A.x + 45.0 * BHU)
++			M.y = A.y
++			M.state = "free"
++			var i := SimIntent.new()
++			i.dash = true
++			i.mx = 1.0
++			M.input = i
++			M.vx = SimFighter.flightSpeed(S, M, true)
++			M.vy = 0.0
++			if DirBrawl._now(S) % every == 0 and not S.swing.active:
++				flat = DirSwing._flat(S, M) and M.ai != null and absf(SimWrap.sdx(M.x, DirBrawl.rivalOf(S, M).x)) > float(DirSwing.cfg().flee.minGap)
++				DirSwing._fleeTick(S)
++				at = DirBrawl._now(S)
++			for l in S.out.feed:
++				if String(l.tag) == "SWING flee":
++					asks += 1
++			S.out.feed.clear()
++			S.out.fx.clear()
++			if at >= 0:
++				break
++			SimCore.step(S, [SimIntent.new(), null, null, null, null])
++		res.append([asks, flat, at, DirSwing.on(S)])
++		SimCore.dispose(S)
++	DirSwing.fleePackForTests = false
++	ok(res[0][1] and res[0][2] >= 0 and res[0][3] and res[0][0] == 0, "T17 flee: a speedster 45 bh off, flat out away from seat 0, at the flee rule's tick (%d): no flee swing asked (%d asks; flat out %s, the ring on %s)" % [res[0][2], res[0][0], str(res[0][1]), str(res[0][3])])
++	ok(res[1][1] and res[1][0] >= 1, "T17 flee, the negative control: the rule as it was (DirSwing.fleePackForTests) asks it for the same body (%d asks)" % res[1][0])
++
++
+ ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
+ ## to T_HN.
+ func _t16state() -> void:
+@@ -2938,5 +2982,6 @@ func _init() -> void:
+ 	_t14()
+ 	_t15()
+ 	_t16()
++	_t17()
+ 	print("HORDE: %d check(s), %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
