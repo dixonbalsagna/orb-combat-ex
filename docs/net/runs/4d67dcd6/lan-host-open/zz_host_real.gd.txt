@@ -1,0 +1,172 @@
+extends SceneTree
+## Scratch probe (not in the park): the real game scene (render/main.tscn, not manual) as the HOST, with the network link on, its start
+## menu open (which holds the sim) and Host started from it as UI does (UiHud._lan_start); and a JOINING PC in the same process, a
+## NetLanLink over a stand-in game that is held until its link says "starting", as its own start menu would hold it. The port is an
+## in-memory link and the home network a Bus: no socket. Prints the host's pause, hand-over, link and states each time they change, and
+## at the end whether the joiner was answered and whether both started and agree.
+
+const HOST_AT: String = "192.168.1.20"
+const JOIN_AT: String = "192.168.1.7"
+
+var main
+var opened: int = 0
+var bus: NetDiscovery.Bus
+var hostStates: Array = []
+
+
+class JHost:
+	var S: SimState
+	var setup_used: Dictionary = {}
+	var lan = null
+
+
+class JGame:
+	var host := JHost.new()
+	var job: Array = []
+	var left: int = 0
+	var held: bool = true
+	var ticks: int = 0
+
+	func _init() -> void:
+		host.S = SimCore.createSim()
+		SimCore.newMatch(host.S, 99, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"})
+
+	func lan_match(_cfg: Dictionary) -> Dictionary:
+		return {}
+
+	func lan_start(seed: int, ai: Dictionary, setup: Dictionary, _slot: int) -> void:
+		job = [seed, ai, setup]
+		left = 3
+
+	func lan_building() -> bool:
+		return left > 0
+
+	func lan_end() -> void:
+		pass
+
+	func lan_reduced() -> bool:
+		return true
+
+	func frame() -> void:
+		if left > 0:
+			left -= 1
+			if left == 0:
+				SimCore.newMatch(host.S, int(job[0]), job[1], job[2])
+				host.setup_used = (job[2] as Dictionary).duplicate(true)
+
+
+func _snap() -> String:
+	var ll = main.lan_link
+	var l = ll.lan if ll != null else null
+	return "paused=%s loading=%s handed=%s net=%s session=%s failed=%s startMenu=%s state=%s" % [
+		main.host.paused, main.host.loading() or not main._build_queue.is_empty(), (l != null and main.host.lan == l), (l != null and l.net != null),
+		(l != null and l.net != null and l.net.session != null), (l.failed if l != null else "-"), main.ui_hud.is_start_menu_open(), (String(l._ns.get("state", "")) if l != null else "-")]
+
+
+func _initialize() -> void:
+	UiData.set_feature("lan_play", true)
+	bus = NetDiscovery.Bus.new()
+	main = load("res://render/main.tscn").instantiate()
+	root.add_child(main)
+	var f: int = 0
+	while f < 9000 and (main.lan_link == null or main.boot != null or not main.ui_hud.is_howto_open() or main.host.loading()):
+		await process_frame
+		f += 1
+	var hud = main.ui_hud
+	hud.hide_howto()   # the first run's How to play card
+	for i in range(30):
+		await process_frame
+	hud.show_start_menu(false)   # the menu Host is pressed on: it holds the sim
+	for i in range(30):
+		await process_frame
+	var ll = main.lan_link
+	print("booted after %d frames; the start menu open %s, the sim paused %s, ticks %d" % [f, hud.is_start_menu_open(), main.host.paused, main.host.ticks])
+	var wire: Array = [NetLoopback.Link.new(1.0, 0.0, 0.0, 21), NetLoopback.Link.new(1.0, 0.0, 0.0, 23)]
+	ll.me = HOST_AT
+	ll.discoveryFn = func(addr: String) -> NetDiscovery.Link: return bus.join(addr)
+	ll.openFn = func(isHost: bool, _addr: String) -> NetTransport:
+		opened += 1
+		print("  the host's link opened at frame %d, the sim paused %s" % [Engine.get_process_frames(), main.host.paused])
+		return NetLinkTransport.new(wire[0], wire[1], true)
+	var hostOn: Callable = ll.onState
+	ll.onState = func(d: Dictionary) -> void:
+		hostStates.append(String(d.state))
+		hostOn.call(d)
+	UiData.rf_net_lock = true
+	hud.opts["reduce_flashing"] = true
+	hud._lan_start()   # UI's Host (the waiting card)
+	var hostTicks0: int = -1   # from the hand-over (the match's start resets the host's tick count)
+	var last: String = ""
+	for i in range(600):
+		await process_frame
+		if hostTicks0 < 0 and ll.lan != null and main.host.lan == ll.lan:
+			hostTicks0 = main.host.ticks
+		var s: String = _snap()
+		if s != last:
+			last = s
+			print("  host frame %d: %s" % [i, s])
+		if ll.lan != null and ll.lan._ns.get("state", "") == "host_waiting" and i > 120:
+			break
+	if hostTicks0 < 0:
+		hostTicks0 = main.host.ticks
+	var waitedTicks: int = main.host.ticks - hostTicks0
+	print("host waiting: link opened %d time(s), the sim paused %s, ticks while waiting %d" % [opened, main.host.paused, waitedTicks])
+	# The joining PC.
+	var jg := JGame.new()
+	var jl := NetLanLink.new(jg)
+	jl.me = JOIN_AT
+	jl.giveUpMs = 15000.0
+	jl.saveDir = ProjectSettings.globalize_path("user://zz_join")
+	jl.discoveryFn = func(addr: String) -> NetDiscovery.Link: return bus.join(addr)
+	jl.openFn = func(_isHost: bool, _addr: String) -> NetTransport: return NetLinkTransport.new(wire[1], wire[0], true)
+	var js: Array = []
+	jl.onState = func(d: Dictionary) -> void:
+		js.append(String(d.state))
+		if String(d.state) == "starting":
+			jg.held = false   # its start menu closes on "starting", as the host's does
+	jl.find()
+	var code: String = NetDiscovery.codeOf(HOST_AT)
+	var joined: bool = false
+	var warned: bool = false
+	var hostTicksAtStart: int = -1
+	for i in range(3600):
+		await process_frame
+		jg.frame()
+		jl.poll()
+		if jg.host.lan != null:
+			if jg.held:
+				jg.host.lan.idle()
+			else:
+				jg.host.lan.tick(SimIntent.new())
+				jg.ticks += 1
+		if not joined and jl.lan != null and jl.lan.disc != null and jl.lan.disc.list(float(Time.get_ticks_usec()) / 1000.0).size() > 0:
+			joined = jl.join(code)
+			print("  joiner: listed the host, joining %s" % joined)
+		if not warned and js.has("join_warning"):
+			warned = true
+			print("  joiner: the warning (host states so far %s, host ticks since Host %d); pressing it" % [str(hostStates), main.host.ticks - hostTicks0])
+			jl.accept_warning()
+		if hostTicksAtStart < 0 and hostStates.has("starting"):
+			hostTicksAtStart = main.host.ticks - hostTicks0
+		var s: String = _snap()
+		if s != last:
+			last = s
+			print("  host frame +%d: %s" % [i, s])
+		if js.has("failed") or (jg.ticks > 300 and main.host.ticks - hostTicks0 > 300):
+			break
+	var hl = ll.lan
+	var hsess: NetSession = hl.net.session if hl != null and hl.net != null else null
+	var jsess: NetSession = jl.lan.net.session if jl.lan != null and jl.lan.net != null else null
+	print("joiner states %s" % str(js))
+	print("host states %s" % str(hostStates))
+	print("host ticks before its 'starting': %d; after: host %d, joiner %d; checks matched host %d joiner %d; desync %s %s" % [
+		hostTicksAtStart, main.host.ticks - hostTicks0, jg.ticks, hsess.checksMatched if hsess != null else -1, jsess.checksMatched if jsess != null else -1,
+		str(hsess.desync) if hsess != null else "-", str(jsess.desync) if jsess != null else "-"])
+	var good: bool = opened == 1 and waitedTicks == 0 and hostTicksAtStart == 0 and hostStates.has("host_ready") and js.has("starting") and hostStates.has("starting") \
+		and hsess != null and jsess != null and hsess.checksMatched > 0 and hsess.desync.is_empty() and not js.has("paused_by_friend") and not hostStates.has("paused_by_friend")
+	print(("PASS" if good else "FAIL") + "  the real host scene, held by its start menu, answers the joiner, both start, and they agree")
+	if hsess != null:
+		hsess.close()
+	if jsess != null:
+		jsess.close()
+	quit(0 if good else 1)

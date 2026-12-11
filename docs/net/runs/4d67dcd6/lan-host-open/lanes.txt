@@ -1,0 +1,12 @@
+# lan-host-open's runs (Netcode, 2026-12-10). Every run through tools/godot-run.sh --fresh (a new empty run data folder), headless, below normal, at most 3 Godot processes at once (two_pc_check's runs are 2 each, run alone). In-memory links only: no socket, no port.
+# Trees: main 4d67dcd63 + lan-host-open.patch (fixed), and main 4d67dcd63 as it is (main), each a scratch archive with the scratch probe net/tools/zz_host_real.gd added (kept here as zz_host_real.gd.txt; not in the patch).
+# The probe runs render/main.tscn normally (not manual), with the network link on: closes the first run's How to play, opens the start menu (which holds the sim), starts Host from it (UiHud._lan_start), and joins it from a second NetLanLink in the same process, held until its own 'starting'.
+main:   --headless --script res://net/tools/zz_host_real.gd                                   -> real-scene-host-main.txt (exit 1: the link never opens; the joiner fails)
+fixed:  --headless --script res://net/tools/zz_host_real.gd                                   -> real-scene-host-fixed.txt (exit 0)
+fixed:  --headless --script res://net/tools/lan_cards_check.gd                                -> lan_cards_check.txt (exit 0)
+fixed:  --headless --script res://net/tools/lan_cards_check.gd -- --negative-control          -> lan_cards_check-negative.txt (exit 0)
+fixed:  --headless --script res://net/tools/lan_check.gd -- --ticks=1200                      -> lan_check.txt (exit 0)
+fixed:  --headless --script res://net/tools/lan_check.gd -- --ticks=1200 --negative-control   -> lan_check-negative.txt (exit 0)
+fixed:  --headless --script res://net/tools/two_pc_check.gd -- --self-test --ticks=900        -> two_pc_check-self-test.txt (exit 0)
+fixed:  --headless --script res://net/tools/two_pc_check.gd -- --negative-control --ticks=900 -> two_pc_check-negative.txt (exit 0)
+# Times: the fixed set 22:38:24 to 22:49:08 (the three lanes to 22:47:37). Not run here: enet_check, discovery_check, addr_check (CI only: a socket on this PC could raise a firewall prompt).

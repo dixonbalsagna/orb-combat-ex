@@ -14,8 +14,17 @@ extends SceneTree
 ##         and the card closes;
 ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
 ##   Reduce flashing (Legal RL-362): a joining PC whose saved setting is off plays with it on and locked, and has its choice back on leaving.
+##   held at the cards (Orb's LAN test of fdc0ed4d, 2026-12-10): each stand-in game holds its sim as main.gd does from the HUD's signals (the
+##         start menu says it's open as How to play does; the pause menu, the match-over card with it), and a held game's frame goes to the
+##         link's idle(), as SimHost.advance does. The host, held at its waiting card, opens its link and runs no tick; a joiner reaches it
+##         (the host's card says its friend is here) with neither PC ticking, then both start, their cards close, their games run and agree;
+##         and Play again pressed on both held match-over cards starts the next match on both.
 ## --negative-control: the states held back (NetLan.statesOff): the host's code, the list and a failure card can't appear, so those rows
-## must fail; it passes only if each does.
+## must fail; with a host's link opened on its first tick only (NetLan.listenEarly off, fdc0ed4d's), the held host and held join rows must
+## fail (the joiner gets no answer); with a PC held before its match's first tick saying it's paused (NetLan.quietBefore off, fdc0ed4d's,
+## and a pause heard then counted and kept into the match), the held join row must fail (each waits on the other's pause), and so must the held
+## Play again row with it off from the match-over card on.
+## It passes only if each does.
 
 const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
 const HOST_AT: String = "192.168.1.20"
@@ -46,6 +55,16 @@ class Game:
 	var starts: int = 0
 	var bendWorld: bool = false   # this PC's world comes out different (the world failure)
 	var ended: int = 0
+	var held: bool = false        # the held rows: SimHost.paused, as main.gd keeps it from the HUD's signals (_hold_for_overlay and the pause menu's)
+	var _resume: bool = false
+	var linkTicks: int = 0        # ticks the game ran through the link
+
+	func hold() -> void:
+		_resume = held
+		held = true
+
+	func release() -> void:
+		held = _resume
 
 	func _init() -> void:
 		host.S = SimCore.createSim()
@@ -134,10 +153,27 @@ func _initialize() -> void:
 		await _failureRow("port", {"hostPort": false})
 		var failMissed: int = fails - before
 		NetLan.statesOff = false
+		NetLan.listenEarly = false   # fdc0ed4d's host: its link opens on its first tick only
+		before = fails
+		await _heldHostRow()
+		var earlyHost: int = fails - before
+		before = fails
+		await _heldJoinRow()
+		var earlyJoin: int = fails - before
+		NetLan.listenEarly = true
+		NetLan.quietBefore = false   # fdc0ed4d's held PC: it says it's paused before its match's first tick, and a pause heard then counts and is kept
+		before = fails
+		await _heldJoinRow()
+		var quietJoin: int = fails - before
+		NetLan.quietBefore = true
+		before = fails
+		await _heldAgainRow(true)
+		var quietAgain: int = fails - before
 		fails = 0
-		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed)" % [
-			"PASS" if hostMissed > 0 and joinMissed > 0 and failMissed > 0 else "FAIL", hostMissed, joinMissed, failMissed])
-		quit(0 if hostMissed > 0 and joinMissed > 0 and failMissed > 0 else 1)
+		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0
+		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed); with the host's link opened on its first tick only the held host and held join rows failed (%d and %d); with a held PC saying it's paused before its match began the held join and held Play again rows failed (%d and %d)" % [
+			"PASS" if all else "FAIL", hostMissed, joinMissed, failMissed, earlyHost, earlyJoin, quietJoin, quietAgain])
+		quit(0 if all else 1)
 		return
 	await _hostRows()
 	await _joinRows()
@@ -146,6 +182,9 @@ func _initialize() -> void:
 		await _failureRow(String(r[0]), r[1])
 	await _outOfStepRow()
 	await _againRow()
+	await _heldHostRow()
+	await _heldJoinRow()
+	await _heldAgainRow()
 	await _cancelRow()
 	await _rfRow()
 	print("LAN CARDS: %d check(s) failed" % fails)
@@ -187,6 +226,14 @@ func _pc(me: String, host: bool, opts: Dictionary) -> PC:
 	pc.link.onState = func(d: Dictionary) -> void:
 		st.append(d.duplicate(true))
 		h.net_state(d)
+	if bool(opts.get("held", false)):   # main.gd's wiring: How to play (the start menu says it's open the same way) and Settings hold the sim and give back the pause they found; the pause menu holds it until it closes
+		var g: Game = pc.game
+		pc.hud.howto_opened.connect(func(_first: bool) -> void: g.hold())
+		pc.hud.howto_closed.connect(func(_first: bool) -> void: g.release())
+		pc.hud.settings_opened.connect(g.hold)
+		pc.hud.settings_closed.connect(g.release)
+		pc.hud.pause_menu_opened.connect(func() -> void: g.held = true)
+		pc.hud.pause_menu_closed.connect(func(_why: String) -> void: g.held = false)
 	pc.hud.show_start_menu(false)
 	return pc
 
@@ -210,7 +257,11 @@ func _frames(pcs: Array, n: int, until: Callable = Callable()) -> int:
 				if pc.hook.is_valid() and not pc.hooked and l.net != null and l.net.session != null:
 					pc.hooked = true
 					l.net.session.perturb = pc.hook
-				l.tick(SimIntent.new())
+				if pc.game.held:
+					l.idle()   # SimHost.advance while paused
+				else:
+					l.tick(SimIntent.new())
+					pc.game.linkTicks += 1
 			pc.hud.advance(1.0 / 60.0)
 		if until.is_valid() and bool(until.call()):
 			return i + 1
@@ -344,8 +395,8 @@ func _failureRow(reason: String, opts: Dictionary) -> void:
 
 
 ## Both in the match (the join rows' path, pressed through).
-func _inMatch(hookH: Callable = Callable(), hookJ: Callable = Callable()) -> Array:
-	var p: Array = await _join()
+func _inMatch(hookH: Callable = Callable(), hookJ: Callable = Callable(), opts: Dictionary = {}) -> Array:
+	var p: Array = await _join(opts)
 	var h: PC = p[0]
 	var j: PC = p[1]
 	h.hook = hookH
@@ -398,6 +449,93 @@ func _againRow() -> void:
 		"play again: both pressed, the next match built once on each PC and started on both, the card closed on both (%s %s, builds %d; pause %s %s, over '%s' '%s', in %s %s; host %s; joiner %s)" % [again, closed, h.game.starts + j.game.starts - built0,
 		h.hud.is_pause_menu_open(), j.hud.is_pause_menu_open(), h.hud.lan.over, j.hud.lan.over, h.hud.lan.in_match, j.hud.lan.in_match, str(_names(h).slice(-6)), str(_names(j).slice(-6))])
 	await _done([h, j])
+
+
+## Held at the cards (Orb's LAN test of fdc0ed4d): the host on its own, its game held by the start menu from Host on. Its link opens
+## (nothing listened on the port before, as no tick ran to open it), the waiting card shows, and the game runs no tick.
+func _heldHostRow() -> void:
+	_fresh()
+	var h: PC = await _pc(HOST_AT, true, {"held": true})
+	var pressed: bool = _hostUp(h)
+	_frames([h], BUILD_FRAMES + 30)
+	var l: NetLan = h.link.lan
+	var open: bool = l != null and l.net != null and h.game.host.lan == l
+	var waiting: bool = h.hud.lan.card == "waiting" and not h.states.is_empty() and String(h.states.back().state) == "host_waiting"
+	ok(pressed and h.game.held and open and waiting and h.game.linkTicks == 0,
+		"held host: Host pressed, the game held by its waiting card all along, and the link opens there with no tick run (%s, held %s, open %s, waiting %s, ticks %d; %s)" % [
+		pressed, h.game.held, open, waiting, h.game.linkTicks, str(_names(h))])
+	await _done([h])
+
+
+## Both PCs held at their cards, as in the game: the joiner calls the held host and is answered (the host's card says its friend is here)
+## with neither game ticking; after the warning's press both start, their cards close, their games run, and the two agree. Never "paused".
+func _heldJoinRow() -> void:
+	var p: Array = await _join({"held": true})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	var code: String = p[2]
+	var listed: bool = j.hud._menu_rows().has("game:" + code)
+	_row(j.hud, "game:" + code)
+	_frames([h, j], 240, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP or _names(j).has("failed"))
+	var answered: bool = j.hud._menu_page == UiMenu.PAGE_SETUP and _names(h).has("host_ready") and not _names(j).has("failed")
+	var still: bool = h.game.held and j.game.held and h.game.linkTicks == 0 and j.game.linkTicks == 0
+	_row(j.hud, "start")
+	_frames([h, j], 240, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match and not h.game.held and not j.game.held)
+	var hn: Array = _names(h)
+	var jn: Array = _names(j)
+	var started: bool = _inOrder(hn, ["host_waiting", "host_ready", "starting"]) and _inOrder(jn, ["join_calling", "join_warning", "starting"]) and not hn.has("paused_by_friend") and not jn.has("paused_by_friend")
+	var running: bool = h.hud.lan.in_match and j.hud.lan.in_match and not h.hud.is_start_menu_open() and not j.hud.is_start_menu_open() and not h.game.held and not j.game.held
+	_frames([h, j], 200)
+	var hs: NetSession = h.link.lan.net.session if h.link.lan != null and h.link.lan.net != null else null
+	var agree: bool = hs != null and hs.checksMatched > 0 and hs.desync.is_empty() and h.game.linkTicks > 0 and j.game.linkTicks > 0
+	ok(listed and answered and still and started and running and agree,
+		"held join: both games held at their cards; the joiner reaches the host (its card says its friend is here) with no tick on either, then both start, their cards close, the games run and agree, never paused (%s %s %s %s %s %s; ticks %d and %d; host %s; joiner %s)" % [
+		listed, answered, still, started, running, agree, h.game.linkTicks, j.game.linkTicks, str(hn), str(jn)])
+	await _done([h, j])
+
+
+## Play again on both held match-over cards (the pause menu holds the sim): the next match starts on both and the cards close. control:
+## NetLan.quietBefore off from the match-over card on.
+func _heldAgainRow(control: bool = false) -> void:
+	var ko := func(S: SimState, t: int) -> void:
+		if t == 100 and S.stage == null and S.game.ko == null:
+			SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	var p: Array = await _inMatch(ko, ko, {"held": true})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_frames([h, j], 200, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S)
+	h.hud.show_pause_menu(true)
+	j.hud.show_pause_menu(true)
+	if control:
+		NetLan.quietBefore = false
+	var held: bool = h.game.held and j.game.held
+	var from: Array = [h.states.size(), j.states.size()]
+	h.hud.pause_menu_choose("again")
+	_frames([h, j], 30)
+	j.hud.pause_menu_choose("again")
+	var old: Array = [h.link.lan.net, j.link.lan.net]
+	_frames([h, j], 300, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match and not h.hud.is_pause_menu_open() and not j.hud.is_pause_menu_open() and not h.game.held and not j.game.held)
+	NetLan.quietBefore = true
+	var again: bool = h.link.lan.rematches == 1 and j.link.lan.rematches == 1 and h.link.lan.net != old[0] and j.link.lan.net != old[1] and h.link.lan.net.session != null and j.link.lan.net.session != null
+	var closed: bool = not h.hud.is_pause_menu_open() and not j.hud.is_pause_menu_open() and h.hud.lan.over == "" and j.hud.lan.over == "" and not h.game.held and not j.game.held
+	var t0: Array = [h.game.linkTicks, j.game.linkTicks]
+	_frames([h, j], 60)
+	var runs: bool = h.game.linkTicks > int(t0[0]) and j.game.linkTicks > int(t0[1]) and h.link.lan.net.session.frame > 0 and j.link.lan.net.session.frame > 0
+	var quiet: bool = not _names(h).slice(int(from[0])).has("paused_by_friend") and not _names(j).slice(int(from[1])).has("paused_by_friend")
+	ok(ended and held and again and closed and runs and quiet,
+		"held play again: both match-over cards hold the game; both press, the next match starts on both, the cards close and the games run, never paused (%s %s %s %s %s %s; host %s; joiner %s)" % [
+		ended, held, again, closed, runs, quiet, str(_names(h).slice(int(from[0]))), str(_names(j).slice(int(from[1])))])
+	await _done([h, j])
+
+
+## Whether `want` appears in `got` in that order (others may come between).
+func _inOrder(got: Array, want: Array) -> bool:
+	var k: int = 0
+	for s in got:
+		if k < want.size() and s == want[k]:
+			k += 1
+	return k == want.size()
 
 
 func _cancelRow() -> void:

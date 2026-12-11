@@ -107,6 +107,9 @@ var _noAnswer: bool = false
 var disc: NetDiscovery = null   # step 4: finding a game by its code (host, find, join); null in the kit, which dials an address
 var joinCode: String = ""       # the code this PC is calling: in memory and on screen only, never in the log (Legal RL-338)
 static var desyncSaves: bool = true   # tests only: false saves nothing when the PCs stop agreeing (lan_check's control)
+static var listenEarly: bool = true   # tests only: false opens a host's link on its first tick only, as before 2026-12-10 (lan_cards_check's control: a host held at its card never answers)
+static var quietBefore: bool = true   # tests only: false puts back the pause before a match's first tick as it was before 2026-12-10: a held PC says it's paused, and a pause
+                                      # heard then counts and is kept into the match (the control: two PCs held at their cards wait on each other)
 var handOver: bool = true     # tests only: off for the negative control (a gone PC freezes the match)
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
 var notices: int = 0           # banners shown about it
@@ -291,6 +294,8 @@ static func moveHub(hub, from: int, to: int) -> void:
 
 ## What the session needs from here, set as it starts.
 func setUp(sess: NetSession) -> void:
+	if quietBefore:
+		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
 	sess.presentOut = keepOut
 	tune(sess, net)
 	sess.hashChecks = true   # a saved match's checkpoints
@@ -310,19 +315,25 @@ static func tune(sess: NetSession, host: NetHost) -> void:
 
 
 ## A frame while the game is paused (SimHost.advance, as the kit patches it): the link and the packets go on, no tick runs, and the other PC is told.
+## Before this PC's match has run a tick, the game is held by its card (the waiting card, the warning, the match-over card: UI's start menu and pause
+## menu hold the sim, as main.gd's _hold_for_overlay does), not paused in a match: the link and the hello go on and nothing is said, so the friend's
+## PC still starts (with the pause said there, each PC waited on the other's "paused" and neither card ever closed).
 func idle() -> void:
 	if net == null or _adoptPending or _rematchPending:
 		return
 	var now: float = clock.call() if clock.is_valid() else float(Time.get_ticks_usec()) / 1000.0
 	_gate()
 	_keepCalling(now)
-	net.idle(now)
+	if begun() or not quietBefore:
+		net.idle(now)
+	else:
+		net.frame(now, 0)   # the handshake, and the session's packets once it starts; frame 0 runs no tick
 	if peer != null:
 		peer.frame(now, FOREVER)
 	if two and entered and followInIdle:
 		_follow(gameHost.S)   # a pause runs a rollback the other PC's late inputs call for, and the re-run's step leaves fight 0 in S
 	_lastTickAt = -1.0   # a pause isn't a slow frame
-	if not _pauseSaved and net.session != null:
+	if not _pauseSaved and begun():   # (a match that hasn't run a tick has nothing to keep)
 		_pauseSaved = true
 		save("pause")   # once on entering each pause: Orb pauses to write a note
 	_report(now)
@@ -641,7 +652,7 @@ func netState(now: float) -> Dictionary:
 		if hs.theirAgain >= rematches:
 			return {"state": "friend_wants_rematch"}
 		return {"state": "off"}
-	if net.remotePaused:
+	if net.remotePaused and (begun() or not quietBefore):   # a pause said before this PC's match began is about a card, or the last match
 		return {"state": "paused_by_friend"}
 	if now >= 0.0 and net.heardAt >= 0.0 and now - net.heardAt > SILENT_MS:
 		return {"state": "silent"}
@@ -680,7 +691,7 @@ func _matchInfo() -> Dictionary:
 
 ## The joining PC holds its hello until its player has read the warning (needWarning; UI's J3).
 ## Step 4, UI's Host: this PC hosts on its home-network address (me), and answers the joiners' "who" while it waits for one friend.
-## The game link opens on the next tick (_open, as the kit's Host shortcut does). link: the game's NetDiscoveryUdp; a Bus in the checks.
+## The game link opens as soon as the match is built (_listen, from poll), whether or not the game ticks. link: the game's NetDiscoveryUdp; a Bus in the checks.
 func host(me: String, link: NetDiscovery.Link) -> void:
 	local = 0
 	hubSlot = 0
@@ -710,12 +721,31 @@ func join(code: String) -> bool:
 	return true
 
 
-## The menus' frame, before there is a match to tick: discovery, and the state for UI.
+## The menus' frame, before there is a match to tick: a host's link, discovery, and the state for UI.
 func poll(now: float) -> void:
 	_adoptDone()
+	_listen()
 	_discover(now)
 	_afterMatch(now)
 	_emitState(now)
+
+
+## A hosting PC (UI's Host) opens its game link from the menus' frame once its match is built and the game's ticks go through this
+## (NetLanLink's hand-over). Its game waits behind the waiting card, which holds the sim, so no tick ran to open it (tick()): nothing listened
+## on the port, and every join failed no_answer (Orb's LAN test of fdc0ed4d, 2026-12-10). Opening runs no tick; the handshake goes on in
+## idle() while the card is up. A game that ticks has opened it on its first tick already, as before; a port that won't open is "failed",
+## "port" on the card, as before.
+func _listen() -> void:
+	if not listenEarly or net != null or failed != "" or _cancelled or local != 0 or disc == null or not args.has("lan-host"):
+		return
+	if _adoptPending or _rematchPending or gameHost == null or gameHost.get("lan") != self:
+		return
+	_open()
+
+
+## Whether this PC's match has run a tick (before it, a held game is at its card, not paused in a match).
+func begun() -> bool:
+	return net != null and net.session != null and net.session.frame > 0
 
 
 ## A joining PC's frame while its game's ticks don't go through this yet (NetLanLink, until the host's match is built here): the call,

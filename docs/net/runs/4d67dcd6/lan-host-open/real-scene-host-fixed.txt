@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 257 ms, 809 poses
+booted after 237 frames; the start menu open true, the sim paused true, ticks 27
+  host frame 0: paused=true loading=true handed=false net=false session=false failed= startMenu=true state=host_waiting
+  host frame 6: paused=true loading=false handed=false net=false session=false failed= startMenu=true state=host_waiting
+  host frame 7: paused=true loading=false handed=true net=false session=false failed= startMenu=true state=host_waiting
+  the host's link opened at frame 304, the sim paused true
+  host frame 8: paused=true loading=false handed=true net=true session=false failed= startMenu=true state=host_waiting
+host waiting: link opened 1 time(s), the sim paused true, ticks while waiting 0
+  joiner: listed the host, joining true
+  host frame +3: paused=true loading=false handed=true net=true session=false failed= startMenu=true state=host_ready
+  joiner: the warning (host states so far ["host_waiting", "host_ready"], host ticks since Host 0); pressing it
+  host frame +26: paused=false loading=false handed=true net=true session=true failed= startMenu=false state=starting
+  host frame +27: paused=false loading=false handed=true net=true session=true failed= startMenu=false state=off
+joiner states ["join_looking", "join_looking", "join_calling", "join_building", "join_warning", "join_ready", "starting", "off"]
+host states ["host_waiting", "host_ready", "starting", "off"]
+host ticks before its 'starting': 0; after: host 301, joiner 301; checks matched host 4 joiner 4; desync {  } {  }
+PASS  the real host scene, held by its start menu, answers the joiner, both start, and they agree
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 14912 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 75 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

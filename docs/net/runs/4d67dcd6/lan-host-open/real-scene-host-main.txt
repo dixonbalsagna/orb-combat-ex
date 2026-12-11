@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 229 ms, 809 poses
+booted after 189 frames; the start menu open true, the sim paused true, ticks 24
+  host frame 0: paused=true loading=true handed=false net=false session=false failed= startMenu=true state=host_waiting
+  host frame 6: paused=true loading=false handed=false net=false session=false failed= startMenu=true state=host_waiting
+  host frame 7: paused=true loading=false handed=true net=false session=false failed= startMenu=true state=host_waiting
+host waiting: link opened 0 time(s), the sim paused true, ticks while waiting 0
+  joiner: listed the host, joining true
+joiner states ["join_looking", "join_looking", "join_calling", "failed"]
+host states ["host_waiting"]
+host ticks before its 'starting': -1; after: host 0, joiner 0; checks matched host -1 joiner -1; desync - -
+FAIL  the real host scene, held by its start menu, answers the joiner, both start, and they agree
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 8077 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 74 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
