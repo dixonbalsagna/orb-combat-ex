@@ -30,7 +30,7 @@
       "air/kept": {"silent": "a kept press dropped after a knock-out: the swing is not made, so a whiff would read as a miss the player did not make (target-feel-spec.md section 3), and no miss caption"}
     },
     "horde_fall": {
-      "dropped": {"layers": [{"sound": "impact.medium", "gain_db": -8.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 46, "cls": "horde.fall", "cap": 3},
+      "dropped": {"layers": [{"sound": "horde.fell", "gain_db": -3.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3}
     },
@@ -81,6 +81,14 @@
     }
   },
   "sounds": {
+    "horde.fell": {"rate": 32000, "variants": 3, "drive": 0.9, "peak_db": -6, "jitter": {"f": 0.06, "t60": 0.1, "gain": 0.12}, "layers": [
+      {"type": "tone", "f": 135, "f_to": 52, "tau": 0.06, "attack": 0.0012, "t60": 0.3, "gain": 1.0, "drive": 1.2, "h2": 0.35, "h3": 0.1},
+      {"type": "tone", "f": 250, "f_to": 100, "tau": 0.035, "attack": 0.0008, "t60": 0.12, "gain": 0.75, "drive": 0.8, "h2": 0.12},
+      {"type": "noise", "filter": "bp", "f": 650, "f_to": 300, "tau": 0.03, "q": 0.8, "attack": 0.0004, "t60": 0.07, "gain": 0.35},
+      {"type": "noise", "filter": "lp", "f": 1000, "f_to": 200, "tau": 0.08, "q": 0.7, "attack": 0.002, "t60": 0.2, "gain": 0.3, "at": 0.008},
+      {"type": "rumble", "lp": 150, "attack": 0.01, "t60": 0.3, "gain": 0.4, "wobble": 0, "wobble_hz": 7},
+      {"type": "grains", "rate0": 70, "tau": 0.1, "len": 0.22, "f": [150, 420], "t60": 0.012, "gain": 0.18, "at": 0.06}
+    ]},
     "horde.wave": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -7, "layers": [
       {"type": "tone", "f": 73, "f_to": 73, "tau": 0.2, "attack": 0.012, "t60": 0.7, "gain": 1.0, "drive": 1.2, "h2": 0.5, "h3": 0.25},
       {"type": "tone", "f": 110, "f_to": 110, "tau": 0.2, "attack": 0.03, "t60": 0.55, "gain": 0.7, "h2": 0.4},

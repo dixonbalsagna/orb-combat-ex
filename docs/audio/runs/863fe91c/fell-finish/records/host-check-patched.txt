@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+seed 4      ticks 5400  sim hash 88b4ebd6b45ece89  unchanged by audio
+            cue log 295cb13be8e67f98  reproducible   1181 cues (787.3 a minute), busiest tick 12
+            light knocks ringing together (busy ticks): mean 1.30, most 3, ticks with three or more 0.3%
+            (stop) 13, amb.wind 265, block.perfect 3, charge.hum 1, charge.tick.heavy 1, drone.bed.hi 90, drone.bed.lo 90, energy.blast 2, energy.bolt 33, energy.gather 5, grip.clasp 1, grip.creak 2, grip.thud 3, impact.absorbed 6, impact.crater 1, impact.double 1, impact.guard 87, impact.heavy 17, impact.light 149, impact.light.lite 77, impact.medium 10, rush.whoosh 23, tug.crack 60, tug.lock 3, tug.pulse 45, tug.surge 55, tug.tick 14, tug.tock 45, ui.launcher 4, voice.anti_hero.effort.heavy 5, voice.anti_hero.pain.head 6, voice.anti_hero.pain.limb 26, voice.protagonist.effort.heavy 2, voice.protagonist.pain.head 8, voice.protagonist.pain.limb 22, windup.heavy 2, windup.medium 4
+seed 12345  ticks 5400  sim hash 3281c6876088adea  unchanged by audio
+            cue log 59b32cc10020dc0f  reproducible   1110 cues (740.0 a minute), busiest tick 11
+            light knocks ringing together (busy ticks): mean 1.33, most 3, ticks with three or more 0.2%
+            (stop) 8, amb.wind 265, block.perfect 4, double.charge 1, drone.bed.hi 38, drone.bed.lo 38, energy.blast 4, energy.bolt 34, energy.gather 3, grip.clasp 3, grip.creak 4, grip.refuse 3, grip.thud 3, impact.absorbed 12, impact.crater 6, impact.double 2, impact.guard 88, impact.heavy 25, impact.light 215, impact.light.lite 106, impact.medium 9, impact.medium.grind 1, impact.whiff 1, rush.whoosh 22, tug.crack 28, tug.fall 1, tug.lock 2, tug.pulse 18, tug.surge 25, tug.tick 8, tug.tock 18, ui.launcher 4, voice.anti_hero.effort.heavy 5, voice.anti_hero.pain.head 12, voice.anti_hero.pain.limb 32, voice.protagonist.effort.heavy 7, voice.protagonist.pain.head 13, voice.protagonist.pain.limb 32, windup.heavy 2, windup.medium 8
+seed 777    ticks 5400  sim hash bfd6d6287dfcae43  unchanged by audio
+            cue log a6aae3dff1032dbf  reproducible   931 cues (620.7 a minute), busiest tick 6
+            light knocks ringing together (busy ticks): mean 1.40, most 3, ticks with three or more 0.3%
+            (stop) 8, amb.wind 265, block.perfect 5, build.crack 1, energy.blast 4, energy.bolt 42, energy.gather 4, grip.clasp 5, grip.creak 6, grip.refuse 1, grip.thud 5, impact.absorbed 16, impact.crater 5, impact.guard 63, impact.heavy 26, impact.light 198, impact.light.lite 131, impact.medium 11, impact.medium.grind 1, rush.whoosh 25, ui.launcher 2, voice.anti_hero.effort.heavy 5, voice.anti_hero.pain.head 14, voice.anti_hero.pain.limb 26, voice.protagonist.effort.heavy 5, voice.protagonist.pain.head 12, voice.protagonist.pain.limb 28, windup.heavy 7, windup.medium 10
+roster ids PROTAGONIST and RIVAL: the flash cues and the grunt cues are the same whatever the display label: yes
+flash cues: 32 checked (every fighter x every active flash), all present and within their flash time
+audio host check passed
+WARNING: 153 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 14 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

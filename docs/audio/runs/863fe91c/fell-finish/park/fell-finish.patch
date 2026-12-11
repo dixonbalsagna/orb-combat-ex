@@ -1,0 +1,167 @@
+diff --git a/audio/audio_proof.gd b/audio/audio_proof.gd
+index cbc6d9c5..d911b853 100644
+--- a/audio/audio_proof.gd
++++ b/audio/audio_proof.gd
+@@ -212,3 +212,3 @@ func _run() -> void:
+ 		await sound_row(id)
+-	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo"]:      # the beam trial, the distant impact, the snap and the horde
++	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell"]:      # the beam trial, the distant impact, the snap and the horde
+ 		await sound_row(id)
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index 41dc91b2..7a9e71ce 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -32,3 +32,3 @@
+     "horde_fall": {
+-      "dropped": {"layers": [{"sound": "impact.medium", "gain_db": -8.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 46, "cls": "horde.fall", "cap": 3},
++      "dropped": {"layers": [{"sound": "horde.fell", "gain_db": -3.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},
+       "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
+@@ -83,2 +83,10 @@
+   "sounds": {
++    "horde.fell": {"rate": 32000, "variants": 3, "drive": 0.9, "peak_db": -6, "jitter": {"f": 0.06, "t60": 0.1, "gain": 0.12}, "layers": [
++      {"type": "tone", "f": 135, "f_to": 52, "tau": 0.06, "attack": 0.0012, "t60": 0.3, "gain": 1.0, "drive": 1.2, "h2": 0.35, "h3": 0.1},
++      {"type": "tone", "f": 250, "f_to": 100, "tau": 0.035, "attack": 0.0008, "t60": 0.12, "gain": 0.75, "drive": 0.8, "h2": 0.12},
++      {"type": "noise", "filter": "bp", "f": 650, "f_to": 300, "tau": 0.03, "q": 0.8, "attack": 0.0004, "t60": 0.07, "gain": 0.35},
++      {"type": "noise", "filter": "lp", "f": 1000, "f_to": 200, "tau": 0.08, "q": 0.7, "attack": 0.002, "t60": 0.2, "gain": 0.3, "at": 0.008},
++      {"type": "rumble", "lp": 150, "attack": 0.01, "t60": 0.3, "gain": 0.4, "wobble": 0, "wobble_hz": 7},
++      {"type": "grains", "rate0": 70, "tau": 0.1, "len": 0.22, "f": [150, 420], "t60": 0.012, "gain": 0.18, "at": 0.06}
++    ]},
+     "horde.wave": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -7, "layers": [
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index d35a14cb..4cb5bf47 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -46,2 +46,3 @@ func _run() -> void:
+ 	_holds()
++	_finish()
+ 	_off()
+@@ -276,2 +277,82 @@ func _holds() -> void:
+ 
++# ---- the felling blow (Pile-On's tougher pack): a light that fells must read as a finish over the lights before it, and never outweigh a launch
++
++const KIND_NAMES: Array = ["fodder", "bruiser", "speedster"]
++
++
++## The brawl's hit of a strength, as it plays (data/brawl_cues.json), then the horde's fall cues for `how`, if any, all on one tick.
++func _blow(ac: AudioCues, S: SimState, strength: String, how: String, kind: String) -> Array:
++	var h: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit[strength]
++	var out: Array = [ac.make_cue(String(h.sound), S.fighters[0].x, S.fighters[0].y, float(h.gain_db), 1.0, int(h.priority), "Sfx", String(h.cls), int(h.cap), "", S)]
++	if how != "":
++		ac.reset(41)
++		out.append_array(_heard(ac, S, _event(S, 2, "horde_fall", how, kind)))
++	return out
++
++
++## What those cues add up to: peak, the average level of the first 250 ms, the ear's centroid (tone_check's weighting) and the audible length.
++func _sum(cs: Array) -> Dictionary:
++	var rate: int = 32000
++	var mix := PackedFloat32Array()
++	mix.resize(rate * 2)
++	for c in cs:
++		var src: PackedFloat32Array = bank.buffer(c.sound, 0)
++		var step: float = float(bank.rate_of(c.sound)) * c.pitch / float(rate)
++		var g: float = AudioDsp.db_to_lin(c.gain_db)
++		var i: int = 0
++		var q: float = 0.0
++		while i < mix.size() and q < float(src.size() - 1):
++			mix[i] += lerpf(src[int(q)], src[int(q) + 1], q - floorf(q)) * g
++			q += step
++			i += 1
++	var tc = load("res://audio/tools/tone_check.gd")
++	var n: int = 8192
++	var re := PackedFloat32Array()
++	var im := PackedFloat32Array()
++	re.resize(n)
++	im.resize(n)
++	for i in range(n):
++		re[i] = mix[i] * (1.0 if i < n / 2 else 0.5 - 0.5 * cos(TAU * float(i) / float(n - 1)))
++	tc.fft(re, im)
++	var tot: float = 0.0
++	var wsum: float = 0.0
++	for k in range(1, n >> 1):
++		var f: float = float(k) * float(rate) / float(n)
++		var pw: float = (re[k] * re[k] + im[k] * im[k]) * float(tc.heard(f))
++		tot += pw
++		wsum += pw * f
++	var ss: float = 0.0
++	var m: int = int(0.25 * rate)
++	for i in range(m):
++		ss += mix[i] * mix[i]
++	var pk: float = AudioDsp.peak(mix)
++	var last: int = 0
++	for i in range(mix.size()):
++		if absf(mix[i]) > pk * 0.03:
++			last = i
++	return {"peak": linear_to_db(maxf(pk, 1e-9)), "rms": 10.0 * log(maxf(ss / float(m), 1e-18)) / log(10.0), "cen": wsum / maxf(tot, 1e-18), "ms": 1000.0 * float(last) / float(rate)}
++
++
++func _finish() -> void:
++	print("--- the felling blow")
++	var S := _match()
++	var ac := AudioCues.new(bank)
++	ac.reset(41)
++	var cfg: Dictionary = bank.horde
++	var r: Dictionary = cfg.cues.horde_fall.dropped
++	var one: bool = r.layers.size() == 1 and String(r.layers[0].sound) == "horde.fell" and String(r.cls) == "horde.fall" and int(r.cap) == 3
++	ok(one and int(r.priority) <= int(cfg.cues.horde_fall.launched.priority) and int(r.priority) <= 52, "a felled body is one voice (horde.fell), in the falls' own class and cap of 3, its rank %d at or under a launch's %d" % [int(r.priority), int(cfg.cues.horde_fall.launched.priority)])
++	var light: Dictionary = _sum(_blow(ac, S, "light", "", ""))
++	print("     %-26s peak %6.1f dB, first 250 ms %6.1f dB, heard centroid %4.0f Hz, audible %4.0f ms" % ["a light that fells nothing", light.peak, light.rms, light.cen, light.ms])
++	for kind in KIND_NAMES:
++		var fell: Dictionary = _sum(_blow(ac, S, "light", "dropped", kind))
++		var sent: Dictionary = _sum(_blow(ac, S, "medium", "sent", kind))
++		var launch: Dictionary = _sum(_blow(ac, S, "heavy", "launched", kind))
++		for row in [["fells a " + kind, fell], ["medium sends a " + kind, sent], ["heavy launches a " + kind, launch]]:
++			print("     %-26s peak %6.1f dB, first 250 ms %6.1f dB, heard centroid %4.0f Hz, audible %4.0f ms" % [row[0], row[1].peak, row[1].rms, row[1].cen, row[1].ms])
++		ok(fell.rms >= light.rms + 3.0 and fell.cen <= light.cen * 0.85 and fell.ms >= light.ms * 1.3, "%-9s the felling light is clearly the finish: %+.1f dB over the plain light, lower (%.0f Hz under %.0f) and longer (%.0f ms over %.0f)" % [kind, fell.rms - light.rms, fell.cen, light.cen, fell.ms, light.ms])
++		ok(fell.peak <= launch.peak - 1.0 and fell.rms <= launch.rms - 2.0, "%-9s and under a heavy's launch of it: peak %.1f dB under, first 250 ms %.1f dB under" % [kind, launch.peak - fell.peak, launch.rms - fell.rms])
++	SimCore.dispose(S)
++
++
+ # ---- the kept target's change cue (Encounter's w11-kept-target; the stand-in's target-feel-spec.md): its sound is a back-up to the body's own turn
+diff --git a/audio/tools/tone_check.gd b/audio/tools/tone_check.gd
+index a974d237..f6d606e0 100644
+--- a/audio/tools/tone_check.gd
++++ b/audio/tools/tone_check.gd
+@@ -61,2 +61,3 @@ const LIMITS: Dictionary = {
+ 	"horde.letgo": [200.0, 0.02],
++	"horde.fell": [600.0, 0.05],
+ 	"amb.drain": [650.0, 0.05],
+@@ -167,3 +168,3 @@ func _run() -> void:
+ 	print("%-22s %9s   %s" % ["sound", "heard", "centroid and share of the heard energy: under 250 | 250-1k | 1-2k | 2-4k | over 4k  (first 64 ms)"])
+-	var ids: Array = ["impact.light", "impact.light.lite", "impact.medium", "impact.medium.grind", "impact.heavy", "impact.guard", "impact.double", "impact.absorbed", "impact.whiff", "energy.bolt", "energy.blast", "charge.tick.heavy", "charge.tick.light", "charge.hum", "perfect.tok", "ui.launcher", "tug.pulse", "tug.surge", "tug.lock", "tug.fall", "drone.bed.lo", "drone.bed.hi", "tug.tock", "tug.tick", "tug.crack", "grip.clasp", "grip.creak", "grip.thud", "grip.refuse", "form.ready", "brake.skid", "rush.whoosh", "block.perfect", "drone.coil", "arena.shift", "build.hit", "build.crack", "build.glass", "build.floors", "build.fall", "ui.move", "ui.confirm", "ui.back", "beam.count", "beam.up", "beam.down", "beam.danger", "amb.drain", "amb.press", "snap.go", "snap.miss", "amb.snaphold", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo"]
++	var ids: Array = ["impact.light", "impact.light.lite", "impact.medium", "impact.medium.grind", "impact.heavy", "impact.guard", "impact.double", "impact.absorbed", "impact.whiff", "energy.bolt", "energy.blast", "charge.tick.heavy", "charge.tick.light", "charge.hum", "perfect.tok", "ui.launcher", "tug.pulse", "tug.surge", "tug.lock", "tug.fall", "drone.bed.lo", "drone.bed.hi", "tug.tock", "tug.tick", "tug.crack", "grip.clasp", "grip.creak", "grip.thud", "grip.refuse", "form.ready", "brake.skid", "rush.whoosh", "block.perfect", "drone.coil", "arena.shift", "build.hit", "build.crack", "build.glass", "build.floors", "build.fall", "ui.move", "ui.confirm", "ui.back", "beam.count", "beam.up", "beam.down", "beam.danger", "amb.drain", "amb.press", "snap.go", "snap.miss", "amb.snaphold", "horde.wave", "horde.heart", "horde.down", "horde.up", "horde.target", "horde.letgo", "horde.fell"]
+ 	for id in ids:
+diff --git a/docs/audio/horde-sounds.md b/docs/audio/horde-sounds.md
+index 307edf00..74f920ad 100644
+--- a/docs/audio/horde-sounds.md
++++ b/docs/audio/horde-sounds.md
+@@ -4,3 +4,3 @@ Sounds for the horde's first size (`docs/sim/pending/horde-first-size/README.md`
+ 
+-Code: `audio/audio_horde.gd`. Numbers: `audio/data/horde_cues.json`. Check: `audio/tools/horde_sound_check.gd`. No outside audio: the four new sounds are our own synthesis, the rest are the brawl's existing ones at their own pitch and level.
++Code: `audio/audio_horde.gd`. Numbers: `audio/data/horde_cues.json`. Check: `audio/tools/horde_sound_check.gd`. No outside audio: the new sounds are our own synthesis, the rest are the brawl's existing ones at their own pitch and level.
+ 
+@@ -22,4 +22,4 @@ Chunky and lower (Orb): the pack's frequent sounds are quiet, short and capped,
+ | `horde_blow` "off" | **silent on purpose** | the dodge or guard that called it off has its own sound |
+-| `horde_fall` "dropped" | a low thump at the body; a bruiser heavier, a speedster higher | a body felled by a light blow |
+-| `horde_fall` "sent" | the same, with a whoosh under it | a medium blow sends it 1 bh |
++| `horde_fall` "dropped" | **the finish**: `horde.fell`, a deep crunching thud under the last light's own knock; a bruiser heavier, a speedster higher (below) | a body felled by a light blow |
++| `horde_fall` "sent" | a medium thud, low, with a whoosh under it | a medium blow sends it 1 bh |
+ | `horde_fall` "launched" | the heavy hit, low | a heavy blow launches it; the launch's own sounds come with it |
+@@ -40,2 +40,17 @@ No sound is silent without its reason in the data (`horde_cues.json`, the `silen
+ 
++## The finish (a light that fells)
++
++With the tougher pack a weak enemy takes three lights, so the third has to read as a finish and not as more of the same (the stand-in's ask, 2026-12-11). The first two are the brawl's light hit. The one that fells is that hit plus `horde.fell`, one voice in the falls' class and cap: two falling tones (135 to 52 Hz and 250 to 100 Hz), a low smack, a crunch and a little rubble, three takes so a run of knock-outs does not sound stamped. Heard centroid 525 Hz (limit 600, in `tone_check`), lower than the medium and heavy hits.
++
++Measured as the blows play (`horde_sound_check`, "the felling blow"):
++
++| | Peak | First 250 ms | Audible |
++| :--- | ---: | ---: | ---: |
++| A light that fells nothing | -8.4 dB | -26.0 dB | 65 ms |
++| Fells a fodder (was) | -5.7 dB | -23.5 dB | 124 ms |
++| **Fells a fodder (now)** | **-3.2 dB** | **-19.1 dB** | **210 ms** |
++| A heavy launches a fodder | +1.4 dB | -11.2 dB | 881 ms |
++
++So the finish is about 7 dB over the lights before it and stays about 8 dB under a launch (a bruiser: 10 dB over, 6 dB under; a speedster: 7 over, 8 under). The levels are one number each in `horde_fall` "dropped". Nobody has listened to it.
++
+ ## Captions (to agree with UI through the EP)

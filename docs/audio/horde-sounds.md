@@ -2,7 +2,7 @@
 
 Sounds for the horde's first size (`docs/sim/pending/horde-first-size/README.md`; Encounter's cues in `sim/director/horde.gd`). **Heard only in a horde match.** With the horde switch off the sim sends none of these cues and the match sounds as before. All of it is made by code that AI wrote; **nobody has listened to it.**
 
-Code: `audio/audio_horde.gd`. Numbers: `audio/data/horde_cues.json`. Check: `audio/tools/horde_sound_check.gd`. No outside audio: the four new sounds are our own synthesis, the rest are the brawl's existing ones at their own pitch and level.
+Code: `audio/audio_horde.gd`. Numbers: `audio/data/horde_cues.json`. Check: `audio/tools/horde_sound_check.gd`. No outside audio: the new sounds are our own synthesis, the rest are the brawl's existing ones at their own pitch and level.
 
 ## Cue to sound
 
@@ -20,8 +20,8 @@ Chunky and lower (Orb): the pack's frequent sounds are quiet, short and capped, 
 | `horde_blow` "start" | a quiet whoosh at the player, higher for a light blow, lower for a heavy | the swing's answer on the press, before it lands |
 | `horde_blow` "air", "whiff" | the brawl's whiff | a swing at nothing, or one that came up short |
 | `horde_blow` "off" | **silent on purpose** | the dodge or guard that called it off has its own sound |
-| `horde_fall` "dropped" | a low thump at the body; a bruiser heavier, a speedster higher | a body felled by a light blow |
-| `horde_fall` "sent" | the same, with a whoosh under it | a medium blow sends it 1 bh |
+| `horde_fall` "dropped" | **the finish**: `horde.fell`, a deep crunching thud under the last light's own knock; a bruiser heavier, a speedster higher (below) | a body felled by a light blow |
+| `horde_fall` "sent" | a medium thud, low, with a whoosh under it | a medium blow sends it 1 bh |
 | `horde_fall` "launched" | the heavy hit, low | a heavy blow launches it; the launch's own sounds come with it |
 | `horde_fall` "sent", the second time | **silent on purpose** | the same word comes again when the body lands and goes away; it has fallen once |
 | `horde_worn` "half", "quarter" | `horde.heart`: two low thumps, 0.4 s; the quarter louder and lower | the player's body wearing down; each said once |
@@ -37,6 +37,21 @@ Chunky and lower (Orb): the pack's frequent sounds are quiet, short and capped, 
 | `horde_over` "time" | the settle, lowest | the backstop |
 
 No sound is silent without its reason in the data (`horde_cues.json`, the `silent` keys), and the check reads them.
+
+## The finish (a light that fells)
+
+With the tougher pack a weak enemy takes three lights, so the third has to read as a finish and not as more of the same (the stand-in's ask, 2026-12-11). The first two are the brawl's light hit. The one that fells is that hit plus `horde.fell`, one voice in the falls' class and cap: two falling tones (135 to 52 Hz and 250 to 100 Hz), a low smack, a crunch and a little rubble, three takes so a run of knock-outs does not sound stamped. Heard centroid 525 Hz (limit 600, in `tone_check`), lower than the medium and heavy hits.
+
+Measured as the blows play (`horde_sound_check`, "the felling blow"):
+
+| | Peak | First 250 ms | Audible |
+| :--- | ---: | ---: | ---: |
+| A light that fells nothing | -8.4 dB | -26.0 dB | 65 ms |
+| Fells a fodder (was) | -5.7 dB | -23.5 dB | 124 ms |
+| **Fells a fodder (now)** | **-3.2 dB** | **-19.1 dB** | **210 ms** |
+| A heavy launches a fodder | +1.4 dB | -11.2 dB | 881 ms |
+
+So the finish is about 7 dB over the lights before it and stays about 8 dB under a launch (a bruiser: 10 dB over, 6 dB under; a speedster: 7 over, 8 under). The levels are one number each in `horde_fall` "dropped". Nobody has listened to it.
 
 ## Captions (to agree with UI through the EP)
 

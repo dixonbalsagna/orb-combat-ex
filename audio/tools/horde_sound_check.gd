@@ -44,6 +44,7 @@ func _run() -> void:
 	_mapping()
 	_targets()
 	_holds()
+	_finish()
 	_off()
 	if horde:
 		_real()
@@ -271,6 +272,86 @@ func _holds() -> void:
 	both.append_array(_heard(ac, S, _event(S, 0, "horde_target", "hold", String(S.fighters[1].keys) + "|0|0")))
 	both.append_array(_heard(ac, S, _event(S, 0, "horde_hold", "go", "take")))
 	ok(both.size() == 2 and both[0].sound == "horde.target" and both[1].sound == "rush.whoosh", "a take is the knock, then the whoosh on the same tick; a start at the kept target is the whoosh alone")
+	SimCore.dispose(S)
+
+
+# ---- the felling blow (Pile-On's tougher pack): a light that fells must read as a finish over the lights before it, and never outweigh a launch
+
+const KIND_NAMES: Array = ["fodder", "bruiser", "speedster"]
+
+
+## The brawl's hit of a strength, as it plays (data/brawl_cues.json), then the horde's fall cues for `how`, if any, all on one tick.
+func _blow(ac: AudioCues, S: SimState, strength: String, how: String, kind: String) -> Array:
+	var h: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit[strength]
+	var out: Array = [ac.make_cue(String(h.sound), S.fighters[0].x, S.fighters[0].y, float(h.gain_db), 1.0, int(h.priority), "Sfx", String(h.cls), int(h.cap), "", S)]
+	if how != "":
+		ac.reset(41)
+		out.append_array(_heard(ac, S, _event(S, 2, "horde_fall", how, kind)))
+	return out
+
+
+## What those cues add up to: peak, the average level of the first 250 ms, the ear's centroid (tone_check's weighting) and the audible length.
+func _sum(cs: Array) -> Dictionary:
+	var rate: int = 32000
+	var mix := PackedFloat32Array()
+	mix.resize(rate * 2)
+	for c in cs:
+		var src: PackedFloat32Array = bank.buffer(c.sound, 0)
+		var step: float = float(bank.rate_of(c.sound)) * c.pitch / float(rate)
+		var g: float = AudioDsp.db_to_lin(c.gain_db)
+		var i: int = 0
+		var q: float = 0.0
+		while i < mix.size() and q < float(src.size() - 1):
+			mix[i] += lerpf(src[int(q)], src[int(q) + 1], q - floorf(q)) * g
+			q += step
+			i += 1
+	var tc = load("res://audio/tools/tone_check.gd")
+	var n: int = 8192
+	var re := PackedFloat32Array()
+	var im := PackedFloat32Array()
+	re.resize(n)
+	im.resize(n)
+	for i in range(n):
+		re[i] = mix[i] * (1.0 if i < n / 2 else 0.5 - 0.5 * cos(TAU * float(i) / float(n - 1)))
+	tc.fft(re, im)
+	var tot: float = 0.0
+	var wsum: float = 0.0
+	for k in range(1, n >> 1):
+		var f: float = float(k) * float(rate) / float(n)
+		var pw: float = (re[k] * re[k] + im[k] * im[k]) * float(tc.heard(f))
+		tot += pw
+		wsum += pw * f
+	var ss: float = 0.0
+	var m: int = int(0.25 * rate)
+	for i in range(m):
+		ss += mix[i] * mix[i]
+	var pk: float = AudioDsp.peak(mix)
+	var last: int = 0
+	for i in range(mix.size()):
+		if absf(mix[i]) > pk * 0.03:
+			last = i
+	return {"peak": linear_to_db(maxf(pk, 1e-9)), "rms": 10.0 * log(maxf(ss / float(m), 1e-18)) / log(10.0), "cen": wsum / maxf(tot, 1e-18), "ms": 1000.0 * float(last) / float(rate)}
+
+
+func _finish() -> void:
+	print("--- the felling blow")
+	var S := _match()
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var cfg: Dictionary = bank.horde
+	var r: Dictionary = cfg.cues.horde_fall.dropped
+	var one: bool = r.layers.size() == 1 and String(r.layers[0].sound) == "horde.fell" and String(r.cls) == "horde.fall" and int(r.cap) == 3
+	ok(one and int(r.priority) <= int(cfg.cues.horde_fall.launched.priority) and int(r.priority) <= 52, "a felled body is one voice (horde.fell), in the falls' own class and cap of 3, its rank %d at or under a launch's %d" % [int(r.priority), int(cfg.cues.horde_fall.launched.priority)])
+	var light: Dictionary = _sum(_blow(ac, S, "light", "", ""))
+	print("     %-26s peak %6.1f dB, first 250 ms %6.1f dB, heard centroid %4.0f Hz, audible %4.0f ms" % ["a light that fells nothing", light.peak, light.rms, light.cen, light.ms])
+	for kind in KIND_NAMES:
+		var fell: Dictionary = _sum(_blow(ac, S, "light", "dropped", kind))
+		var sent: Dictionary = _sum(_blow(ac, S, "medium", "sent", kind))
+		var launch: Dictionary = _sum(_blow(ac, S, "heavy", "launched", kind))
+		for row in [["fells a " + kind, fell], ["medium sends a " + kind, sent], ["heavy launches a " + kind, launch]]:
+			print("     %-26s peak %6.1f dB, first 250 ms %6.1f dB, heard centroid %4.0f Hz, audible %4.0f ms" % [row[0], row[1].peak, row[1].rms, row[1].cen, row[1].ms])
+		ok(fell.rms >= light.rms + 3.0 and fell.cen <= light.cen * 0.85 and fell.ms >= light.ms * 1.3, "%-9s the felling light is clearly the finish: %+.1f dB over the plain light, lower (%.0f Hz under %.0f) and longer (%.0f ms over %.0f)" % [kind, fell.rms - light.rms, fell.cen, light.cen, fell.ms, light.ms])
+		ok(fell.peak <= launch.peak - 1.0 and fell.rms <= launch.rms - 2.0, "%-9s and under a heavy's launch of it: peak %.1f dB under, first 250 ms %.1f dB under" % [kind, launch.peak - fell.peak, launch.rms - fell.rms])
 	SimCore.dispose(S)
 
 
