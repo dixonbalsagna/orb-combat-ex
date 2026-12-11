@@ -444,6 +444,7 @@
     },
     "planet_map": {
       "off": "[Öff]",
+      "auto": "[Åüţö]",
       "small": "[Šmáĺĺ]",
       "medium": "[Méďíüm]",
       "large": "[Ĺáŕĝé]"

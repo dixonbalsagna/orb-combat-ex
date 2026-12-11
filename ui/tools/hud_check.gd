@@ -467,13 +467,13 @@ func _planet_map_rules() -> void:
 				var prev: float = 0.0
 				var plain := UiLayout.new()
 				plain.compute(sz)
-				for key in ["small", "medium", "large"]:
+				for key in ["small", "medium", "large", "auto"]:
 					var l := UiLayout.new()
 					l.map_size = key
 					l.compute(sz)
 					most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
-					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "medium" or l.map.size.x >= prev)   # the default may step down or out
-					prev = prev if key == "medium" else l.map.size.x
+					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "auto" or l.map.size.x >= prev)   # Auto may step down or out
+					prev = prev if key == "auto" else l.map.size.x
 					var ok: bool = l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
 					if l.map_drawn == "":
 						ok = ok and l.map.size.x == 0.0 and l.hints[0] == plain.hints[0] and l.cards[0] == plain.cards[0] and l.face[0] == plain.face[0]
@@ -528,6 +528,9 @@ func _planet_map_rules() -> void:
 	hud.set_option("planet_map", "medium")
 	hud.set_option("text_size", 1.5)
 	await run.call(2, 0.0)
+	var medium_as: String = hud.layout.map_drawn
+	hud.set_option("planet_map", "auto")
+	await run.call(2, 0.0)
 	var stepped_as: String = hud.layout.map_drawn
 	hud.set_option("control_hints", "off")
 	await run.call(2, 0.0)
@@ -538,7 +541,7 @@ func _planet_map_rules() -> void:
 	var picked_as: String = hud.layout.map_drawn
 	hud.set_option("text_size", 1.0)
 	await run.call(2, 0.0)
-	_ok(stepped_as == "small" and freed_as == "medium" and picked_as == "large", "planet map: at 720p with Larger text the default draws as Small while the control list is on and as Medium with it off; a picked Large stays Large")
+	_ok(medium_as == "medium" and stepped_as == "small" and freed_as == "medium" and picked_as == "large", "planet map: at 720p with Larger text Auto draws as Small while the control list is on and as Medium with it off; a picked Medium or Large stays as picked")
 	var big: Vector2 = hud.layout.map.get_center()
 	var under := [false]
 	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": true}
@@ -563,7 +566,7 @@ func _planet_map_rules() -> void:
 	_ok(hud._l_globe.sig == null and not hud._globe_land.visible and hud.layout.map.size.x == 0.0 and hud._pm_state["trails"][0].size() > n0, "planet map: the option hides it, and the line goes on being kept")
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	_ok(hud._pm_state.is_empty(), "planet map: a new match forgets the last one's line")
-	hud.set_option("planet_map", "medium")
+	hud.set_option("planet_map", "auto")
 	var colours: Array = []
 	for mode in ["off", "protan", "deutan", "tritan", "off"]:
 		hud.set_option("colour_vision", mode)
@@ -576,7 +579,7 @@ func _planet_map_rules() -> void:
 	UiData.set_feature("planet_map", true)
 	var rows_on: PackedStringArray = _rh_keys(false)
 	UiData.set_feature("planet_map", null)
-	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and str(UiData.options()["planet_map"]["default"]) == "medium" and (UiData.options()["planet_map"]["choices"] as Array) == ["off", "small", "medium", "large"], "planet map: Settings has one row (Off, Small, Medium, Large), only while the feature is on; Medium by default")
+	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and str(UiData.options()["planet_map"]["default"]) == "auto" and (UiData.options()["planet_map"]["choices"] as Array) == ["off", "auto", "small", "medium", "large"], "planet map: Settings has one row (Off, Auto, Small, Medium, Large), only while the feature is on; Auto by default")
 	var said: Array = []
 	for over_on in [false, true]:
 		UiData.set_feature("planet_map", true)
@@ -586,12 +589,12 @@ func _planet_map_rules() -> void:
 				said.append(str(r["help"]))
 	UiData.set_feature("planet_map", null)
 	UiData.set_feature("planet_map_over", null)
-	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond."
+	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller or hidden when your control list needs the room."
 	_ok(said == [one, one + " Off also hides the map after a match."], "planet map: the row's help says who is the dot and the diamond, and what Off does after a match only where that map ships (%s)" % str(said))
 	await _planet_map_sim_rules()
 
 
-## At the default size the control list under the map never holds fewer rows than with no map, at any screen and text size, on either side; a picked Small or Large is drawn as picked.
+## On Auto the control list under the map never holds fewer rows than with no map, at any screen and text size, on either side; a picked size is drawn as picked.
 func _planet_map_list_rules() -> void:
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
@@ -612,25 +615,25 @@ func _planet_map_list_rules() -> void:
 				var plain := UiLayout.new()
 				plain.compute(sz, true, Vector4.ZERO, swapped)
 				var base: int = (UiHints.plan(hud.hub.models[0], plain.hints[li], plain.s, hud._o())["rows"] as Array).size()
-				for key in ["small", "medium", "large"]:
+				for key in ["small", "medium", "large", "auto"]:
 					var l := UiLayout.new()
 					l.map_size = key
 					l.compute(sz, true, Vector4.ZERO, swapped)
 					var rows: int = (UiHints.plan(hud.hub.models[0], l.hints[li], l.s, hud._o())["rows"] as Array).size()
-					if key != "medium":
+					if key != "auto":
 						if l.map_drawn != key and picked == "":
 							picked = "%s %.2f %s drawn as '%s'" % [str(sz), mult, key, l.map_drawn]
 						continue
 					if rows < base and bad == "":
 						bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
-					if l.map_drawn != key:
+					if l.map_drawn != "medium":
 						stepped += 1
 						if l.map_drawn == "" and not swapped:
 							left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
 	UiText.size_mult = 1.0
 	UiData.set_feature("minimal_hud", was_min)
-	_ok(bad == "" and stepped > 0, "planet map: at its default size the control list keeps as many rows as with no map, at every screen and text size (%s)" % bad)
-	_ok(picked == "", "planet map: a picked Small or Large is drawn as picked, at every screen and text size (%s)" % picked)
+	_ok(bad == "" and stepped > 0, "planet map: on Auto the control list keeps as many rows as with no map, at every screen and text size (%s)" % bad)
+	_ok(picked == "", "planet map: a picked Small, Medium or Large is drawn as picked, at every screen and text size (%s)" % picked)
 	var trimmed: PackedStringArray = []
 	var order_ok := true
 	for mult2 in [1.0, 1.25, 1.5]:
@@ -649,7 +652,7 @@ func _planet_map_list_rules() -> void:
 	UiText.size_mult = 1.0
 	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs; only in a window under 600 high is one trimmed, to stay off the speech lane (%s)" % ", ".join(trimmed))
 	var big_ones: bool = Array(left_out).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540"))
-	_ok(big_ones and left_out.size() > 0, "planet map: the default is left out only in a window under 720 high (%s)" % ", ".join(left_out))
+	_ok(big_ones and left_out.size() > 0, "planet map: Auto is left out only in a window under 720 high (%s)" % ", ".join(left_out))
 	hud.queue_free()
 	await process_frame
 

@@ -818,13 +818,13 @@ func _apply_vision() -> void:
 		m.aura = UiLook.lane(m.id, m.aura_raw)
 
 
-## The planet map's size, "" while its feature is off or the option says Off.
+## The planet map's choice (auto or a size), "" while its feature is off or the option says Off.
 func _map_size() -> String:
 	var size_key: String = str(opts.get("planet_map", "off"))
-	return size_key if (UiData.feature("planet_map") and UiPlanetMap.SIZES.has(size_key)) else ""
+	return size_key if (UiData.feature("planet_map") and (size_key == UiLayout.MAP_AUTO or UiPlanetMap.SIZES.has(size_key))) else ""
 
 
-## The control list can show: the planet map at its default size then never costs it a row.
+## The control list can show: the planet map on Auto then never costs it a row.
 func _list_on() -> bool:
 	return str(opts.get("control_hints", "auto")) != "off"
 
