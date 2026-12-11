@@ -130,6 +130,19 @@ static func _shown_frame(S: SimState):
 	return fr
 
 
+## The horde's fall flight (PaneWorld._horde_carry): slots p and q changed bodies, and each body's water mark goes with it.
+func carry_marks(p: int, q: int) -> void:
+	for d in [_mark_y, _mark_t]:
+		var a = d.get(p, null)
+		var b = d.get(q, null)
+		d.erase(p)
+		d.erase(q)
+		if a != null:
+			d[q] = a
+		if b != null:
+			d[p] = b
+
+
 ## Reads this frame's camera and places the world. After the planet's update, in place of the split's culling (which
 ## would put the strip's ground back).
 func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:

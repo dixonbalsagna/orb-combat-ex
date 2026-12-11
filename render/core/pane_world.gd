@@ -35,6 +35,7 @@ var _fallen_settle: float = 0.0    # ... seconds after a knock-out at which Anim
 var _fallen_seen: int = -1         # ... the host's last fall this pane has taken (-1: none yet, so it starts from the host's latest)
 var fallen_stolen: int = 0         # ... falls that took a picture still in view, every view being in use (for the checks)
 var _fresh_seen := PackedInt32Array()   # the horde: per slot, the new bodies this pane has seen (SimHost.horde_fresh)
+var _carry_seen: int = -1          # the horde's fall flight: the host's last carry this pane has taken (SimHost.carried; -1: none yet, so it starts from the host's latest)
 var source: PaneWorld = null       # a second pane: the first, whose world it draws
 var view_cam_x: float = 0.0        # this frame's camera's wrapped world x
 var drift: float = 0.0             # the slow drift's angle this frame (radians; World's window 2), set by main; 0 off
@@ -158,6 +159,7 @@ func _bs_fighters_begin() -> bool:
 	_fallen_at.clear()
 	_fallen_seen = -1
 	_fresh_seen = PackedInt32Array()
+	_carry_seen = -1
 	return true
 
 
@@ -168,7 +170,7 @@ func _bs_fighter(S: SimState, i: int) -> bool:
 
 ## The horde: the pool of fallen pictures, built with the match so that nothing is built in a fight, from the pack's body (the last place's fighter).
 func _bs_fallen(S: SimState) -> bool:
-	var f = S.fighters[S.fighters.size() - 1]
+	var f = S.fighters[SimHorde.placeEnd() - 1 if S.fallOn else S.fighters.size() - 1]   # with the fall flight's slots past the places, the last place's
 	for j in range(RenderLook.HORDE_FALLEN_MAX):
 		var fv := FighterView.new()
 		fighters_root.add_child(fv)
@@ -267,6 +269,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	else:
 		planet.cull_to(cam_rig, vis_plane)   # the split's culling: chunks wholly on this pane's hidden side are not drawn
 	if S.hordeOn:
+		_horde_carry(host, (float(host.ticks) + a) * SimConst.DT)   # first: a body carried is drawn by its own view in its new slot (after the falls before it)
 		_horde_fallen(host, a, cam_x, vp)   # first: a new fall's picture takes its slot's pose as last drawn, before the slot's view moves on
 	for i in range(fighter_views.size()):
 		var v: FighterView = fighter_views[i]
@@ -305,6 +308,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	beams.update(S, cam_x, cam.z, host)
 	particles.deep = S.depthOn
 	particles.widen = cam_rig.half_width(vp.x) / maxf(cam_rig.dist, 1.0) if S.depthOn else 0.0
+	ParticleView.owner_drawn_only = S.fallOn   # the fall flight: an away view (a carried or landed body's, where it was last drawn) owns no after-image
 	particles.update(host.fxv, host.impact, cam_x, cam.z, cam_rig.half_width(vp.x, RenderLook.Z_PARTICLES - focus_z), fighter_views)
 
 
@@ -1114,6 +1118,41 @@ func _horde_fresh(host: SimHost, i: int, v: FighterView) -> void:
 		v.horde_fresh(host.S.fighters[i])
 
 
+## The horde's fall flight (Simulation's SimHorde.carry; docs/sim/fall-flight-api.md): a felled body that leaves its place for a flight slot is the
+## same body, so it keeps its picture. The two slots' views and shadows change places as the sim changed their bodies (its pose, turn, marks and
+## animation body go on, nothing is built or started again) and the place takes the flight slot's spare view, away until its refill comes. Each
+## view's head flashes answer to its new slot. The tile ground's water marks go with them.
+func _horde_carry(host: SimHost, now: float) -> void:
+	if _carry_seen < 0:
+		_carry_seen = host.carry_seq
+		return
+	for c in host.carried:
+		if int(c[0]) <= _carry_seen:
+			continue
+		_carry_seen = int(c[0])
+		_take_falls(host, now, int(c[3]))   # the falls before it read the views as they were
+		var p: int = int(c[1])
+		var q: int = int(c[2])
+		if p >= fighter_views.size() or q >= fighter_views.size():
+			continue
+		var v: FighterView = fighter_views[p]
+		fighter_views[p] = fighter_views[q]
+		fighter_views[q] = v
+		if p < shadows.size() and q < shadows.size():
+			var sh = shadows[p]
+			shadows[p] = shadows[q]
+			shadows[q] = sh
+		for k in [p, q]:
+			var fl: FlashView = (fighter_views[k] as FighterView).flash_view
+			if fl == null:
+				continue
+			fl.actor = k
+			if fl.pulses_fn.is_valid() and fl.pulses_fn.get_bound_arguments_count() > 0:
+				fl.pulses_fn = Callable(fl.pulses_fn.get_object(), fl.pulses_fn.get_method()).bind(k)
+		if _tiles != null:
+			_tiles.carry_marks(p, q)
+
+
 ## The horde's fallen pictures (Game Design's page section 5: a pack body knocked out lies where it fell, is never faded or dissolved, and its picture
 ## is taken away once it is out of view). A new fall (SimHost.fallen) takes a free view of the pool, else the oldest (counted in fallen_stolen), with
 ## Animation's lying pose in its slot's facing and marks as last drawn (FighterView.lie: a light's body goes limp over the pose's own few ticks, a sent
@@ -1122,10 +1161,18 @@ func _horde_fresh(host: SimHost, i: int, v: FighterView) -> void:
 func _horde_fallen(host: SimHost, a: float, cam_x: float, vp: Vector2) -> void:
 	var S: SimState = host.S
 	var now: float = (float(host.ticks) + a) * SimConst.DT
+	_take_falls(host, now, 1 << 62)
+	var near := Rect2(-RenderLook.HORDE_FALLEN_PAD * vp, (1.0 + 2.0 * RenderLook.HORDE_FALLEN_PAD) * vp)
+	_draw_fallen(S, now, cam_x, near)
+
+
+## The host's new falls up to seq `upto`, each a picture of the pool (the oldest's when none is free): its body's view's pose as last drawn.
+func _take_falls(host: SimHost, now: float, upto: int) -> void:
+	var S: SimState = host.S
 	if _fallen_seen < 0:
 		_fallen_seen = host.fallen_seq
 	for e in host.fallen:
-		if int(e[0]) <= _fallen_seen:
+		if int(e[0]) <= _fallen_seen or int(e[0]) > upto:
 			continue
 		_fallen_seen = int(e[0])
 		var k: int = int(e[1])
@@ -1150,7 +1197,10 @@ func _horde_fallen(host: SimHost, a: float, cam_x: float, vp: Vector2) -> void:
 		var moving: bool = fv.lie(fighter_views[k], float(e[6]), t0) and t0 < _fallen_settle
 		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving]
 		fv.visible = true
-	var near := Rect2(-RenderLook.HORDE_FALLEN_PAD * vp, (1.0 + 2.0 * RenderLook.HORDE_FALLEN_PAD) * vp)
+
+
+## The pictures taken, drawn where they lie (each falling to its ground first); one wholly off the screen is taken away.
+func _draw_fallen(S: SimState, now: float, cam_x: float, near: Rect2) -> void:
 	for j in range(fallen_views.size()):
 		var at: Array = _fallen_at[j]
 		if at.is_empty():

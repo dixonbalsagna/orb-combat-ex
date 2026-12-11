@@ -83,6 +83,8 @@ var lan = null   # Play over a network: Netcode's NetLan while a network match i
 var read_ahead_cols: int = 0            # columns read ahead so far (for a tool)
 var fallen: Array = []                  # the horde: pack bodies knocked out this match, [seq, slot, x, y, z, rot, face, how], the last RenderLook.HORDE_FALLEN_MAX (_horde_events): each pane takes those past its own seq
 var fallen_seq: int = 0
+var carried: Array = []                 # the horde's fall flight (Simulation's SimHorde.carry, cue horde_carry): [seq, the place a felled body left, the flight slot it flies on in, the falls before it (fallen_seq)], the last RenderLook.HORDE_FALLEN_MAX; each pane takes those past its own seq
+var carry_seq: int = 0
 var horde_fresh := PackedInt32Array()   # the horde: per slot, the new bodies made in it this match (an arrival, a seat's first join): a pane drops the last body's marks when it moves
 
 
@@ -136,6 +138,7 @@ func _started(su: Dictionary, remember: bool) -> void:
 	clash_flash = true
 	_clash_on = false
 	fallen.clear()
+	carried.clear()
 	horde_fresh.resize(S.fighters.size())
 	horde_fresh.fill(0)
 	if remember:
@@ -480,6 +483,7 @@ func _ask_body(i: int) -> bool:
 ## sim parked it (_cur, the last tick's capture); the first cue of a send or a launch, the body still flying, leaves none. An arrival, or a seat's
 ## first join, is a new body in its slot.
 func _horde_events() -> void:
+	_horde_carries()   # first, as the sim asks: a fall this tick reads its body's place in the capture as the carry left it
 	var n: int = S.fighters.size()
 	for e in S.out.fx:
 		if e.type != "cue":
@@ -497,6 +501,8 @@ func _horde_events() -> void:
 			horde_fresh[k] += 1
 	while fallen.size() > RenderLook.HORDE_FALLEN_MAX:
 		fallen.pop_front()
+	while carried.size() > RenderLook.HORDE_FALLEN_MAX:
+		carried.pop_front()
 
 
 ## The horde: slot i is away (parked straight up, out of the run until it refills or its player comes back), and is not drawn. False outside a horde
@@ -872,6 +878,31 @@ func _capture() -> PackedFloat64Array:
 	for f in S.fighters:
 		v.append(f.z)
 	return v
+
+
+## The horde's fall flight (Simulation's SimHorde.carry, cue horde_carry): the body in place `text` flies on in slot `actor`, the sim having
+## swapped the two slots' bodies. Read before the tick's other events, as the sim asks (its _swap renames them all, and horde_carry comes after
+## them): the capture before the tick has the two slots swapped as the bodies were, so a fall this tick reads where its body was and the flier is
+## drawn on from where it was (not jumped from the parked place, a tick's travel at once). Each pane swaps its views (PaneWorld._horde_carry)
+## after the falls of the ticks before (the entry's last field).
+func _horde_carries() -> void:
+	var n: int = S.fighters.size()
+	var before: int = fallen_seq
+	for e in S.out.fx:
+		if e.type != "cue" or e.kind != "horde_carry" or not String(e.text).is_valid_int():
+			continue
+		var b: int = int(e.actor)
+		var a: int = int(String(e.text))
+		if a < 0 or a >= n or b < 0 or b >= n or a == b:
+			continue
+		if _cur.size() >= n * 4 + 3:
+			for o in [a * 3, a * 3 + 1, a * 3 + 2, n * 3 + 3 + a]:
+				var ob: int = o + (b - a) * (3 if o < n * 3 else 1)
+				var t: float = _cur[o]
+				_cur[o] = _cur[ob]
+				_cur[ob] = t
+		carry_seq += 1
+		carried.append([carry_seq, a, b, before])
 
 
 static func _wlerp(a: float, b: float, t: float) -> float:

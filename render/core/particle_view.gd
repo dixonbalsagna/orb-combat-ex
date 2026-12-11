@@ -13,6 +13,7 @@ const STRIDE := 20
 const SHAPE := {"spark": 0.0, "deb": 0.0, "after": 4.0, "flame": 1.0, "splash": 1.0, "ring": 2.0, "dust": 3.0, "ripple": 2.0, "shock": 2.0}
 
 static var after_on: bool = true   # afterimages; the reduced version drops them (main sets it from VFX's quality)
+static var owner_drawn_only: bool = false   # the horde's fall flight (on): only a drawn view owns an after-image. A view not drawn (an away body's, carried or landed) stands where it was last drawn, and owning a trail there would hide it (PaneWorld sets it from S.fallOn)
 var after_count := PackedInt32Array()   # per fighter of this pane: the after-images round him this frame, drawn or past the pane's side (at most RenderLook.AFTER_MAX)
 var _after_skip: Dictionary = {}        # the after-images past a fighter's five this frame: not drawn
 
@@ -63,6 +64,8 @@ static func _after_owner(c: Color, vx: float, y: float, views: Array) -> Array:
 	var mine: bool = false
 	for i in range(views.size()):
 		var v = views[i]
+		if owner_drawn_only and not v.visible:
+			continue
 		var own: bool = (v._aura_col as Color).is_equal_approx(c)
 		var d: float = Vector2(vx - v.position.x, y - v.position.y).length()
 		if (own and not mine) or (own == mine and d < best):

@@ -87,7 +87,7 @@ func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dic
 	var host: SimHost = main.host
 	var S: SimState = host.S
 	var pw: PaneWorld = main.pane
-	_ok(S.hordeOn and S.fighters.size() == 5, "%s: a horde match of five slots" % name)
+	_ok(S.hordeOn and S.fighters.size() == SimHorde.placeEnd() + SimHorde.flights(S), "%s: a horde match of its slots (%d: the places, and the fall flight's when its switch is on)" % [name, S.fighters.size()])
 	_ok(pw.fallen_views.size() == RenderLook.HORDE_FALLEN_MAX, "%s: the pane built its %d fallen pictures" % [name, RenderLook.HORDE_FALLEN_MAX])
 	var shown: Dictionary = {}      # a fall's time -> drawn at least once
 	var was_vis: Array = []
