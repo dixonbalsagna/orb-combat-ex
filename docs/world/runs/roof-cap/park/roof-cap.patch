@@ -1,0 +1,314 @@
+diff --git a/data/biomes/roof.json b/data/biomes/roof.json
+index 702296a..0e444dc 100644
+--- a/data/biomes/roof.json
++++ b/data/biomes/roof.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.roof/1",
+-  "_about": "A felled pack body sent down into a house roof (docs/design/rulings-2026-12-11.md section 1; WorldBrunt). enabled: off, nothing here runs and every golden is as it was; nothing here is ever offered to a fight's launch. reachBh: the most the hit may be from the body in x. dropBh: the roof is at least this far below the body. minDeg and maxDeg: the launch's angle below level. aimAt: the points of the roof the three arcs are solved for, as shares of its width from the near wall. wallTop: an arc also counts when it enters this top share of the near wall. pastBh: how far past the far wall he may meet the street. stopSeconds: the hit-stop on the roof (0: the fight does not freeze). startHouses: the houses in roof reach Pile-On's start wants; a spot with that many beats one with fewer, and among them the one with the most houses a send can take wins, then the nearest (where no spot has that many, the most a send can take, then the nearest). startUpBh: the height over the ground the start is judged from. holeTier: a roof send by a sender below this tier holes the house instead of bringing it down: it stands at holeKeep of its hit points, marked, and the next roof send or any hit that finishes it brings it down.",
++  "_about": "A felled pack body sent down into a house roof (docs/design/rulings-2026-12-11.md section 1; WorldBrunt). enabled: off, nothing here runs and every golden is as it was; nothing here is ever offered to a fight's launch. reachBh: the most the hit may be from the body in x. dropBh: the roof is at least this far below the body. minDeg and maxDeg: the launch's angle below level. aimAt: the points of the roof the first three arcs are solved for, as shares of its width from the near wall. aimWall: the points of the top third of the near wall the next three are solved for, as shares of that strip from its top (a house just inside the box round the player has only its near wall to touch). wallTop: an arc also counts when it enters this top share of the near wall. pastBh: how far past the far wall he may meet the street. stopSeconds: the hit-stop on the roof (0: the fight does not freeze). startHouses: the houses in roof reach Pile-On's start wants; a spot with that many beats one with fewer, and among them the one with the most houses a send can take wins, then the nearest (where no spot has that many, the most a send can take, then the nearest). startUpBh: the height over the ground the start is judged from. capBelowBh and capAsideBh: a roof is a candidate only if its contact is at most this far below and this far aside of the player whose blow sent the body (the camera frames the player: Game Design's rulings 2026-12-11 section 8). holeTier: a roof send by a sender below this tier holes the house instead of bringing it down: it stands at holeKeep of its hit points, marked, and the next roof send or any hit that finishes it brings it down.",
+   "enabled": false,
+   "reachBh": 30,
+   "dropBh": 1,
+@@ -13,5 +13,8 @@
+   "startHouses": 10,
+   "startUpBh": 8,
+   "holeKeep": 0.5,
+-  "holeTier": 3
++  "holeTier": 3,
++  "capBelowBh": 10,
++  "capAsideBh": 10,
++  "aimWall": [0.5, 0.15, 0.85]
+ }
+diff --git a/sim/world/brunt.gd b/sim/world/brunt.gd
+index 06122a4..6e6e6d9 100644
+--- a/sim/world/brunt.gd
++++ b/sim/world/brunt.gd
+@@ -72,7 +72,7 @@ static var _pkHash: String = ""
+ # ---- the roof send: data/biomes/roof.json (docs/design/rulings-2026-12-11.md section 1) ----
+ const ROOF_PATH: String = "res://data/biomes/roof.json"
+ const ROOF_SCHEMA: String = "biomes.roof/1"
+-const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0}
++const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0, "capBelowBh": 10.0, "capAsideBh": 10.0, "aimWall": [0.5, 0.15, 0.85]}
+ const ROOF_SQUARE: float = 0.28            # after the roof he meets the street within this tangent of its normal (the slam allows about 0.36)
+ const ROOF_CONE_DEG: float = 20.0          # only roofStart reads it (the planner applies its own cone to each send): a place is good when its houses lie inside it from the fight's plane
+ static var _rf: Dictionary = {}
+@@ -1024,16 +1024,18 @@ static func roofTarget(b) -> bool:
+ 
+ ## The houses a roof send of the body D may be aimed at, nearest first (by the x distance to the near wall, then the index): roofTarget, within reach in x, its roof at least dropBh below him. Empty with the switch off.
+ ## For a felled pack body only: nothing in a fight's launch asks. The planner applies its cone to each (as it does for BUILDING SMASH), orders them by its own care, and asks aimDown.
+-static func roofCandidates(S: SimState, D) -> Array:
++## A: the player whose blow sent the body (Game Design, rulings 2026-12-11 section 8). With him a roof is a candidate only if it can be touched within capBelowBh below and capAsideBh aside of HIM (the camera frames the player,
++## not the body): its roof top at most that far below him, and its nearest wall at most that far aside. Without him, as before: only the body's reach. aimDown checks the real contact.
++static func roofCandidates(S: SimState, D, A = null) -> Array:
+ 	if not roofOn():
+ 		return []
+ 	SimField.far()
+-	var r: Array = _roofCandidatesRead(S, D)
++	var r: Array = _roofCandidatesRead(S, D, A)
+ 	SimField.near()
+ 	return r
+ 
+ 
+-static func _roofCandidatesRead(S: SimState, D) -> Array:
++static func _roofCandidatesRead(S: SimState, D, A = null) -> Array:
+ 	if S.frame != null and S.swing.active:
+ 		SimSwing.posesNear(S, D.x)
+ 	var c: Dictionary = roofCfg()
+@@ -1047,8 +1049,11 @@ static func _roofCandidatesRead(S: SimState, D) -> Array:
+ 			continue
+ 		var dx: float = SimWrap.sdx(D.x, b.x)
+ 		var d: float = maxf(0.0, absf(dx) - widthX(b) * 0.5)
+-		if d > reach or WorldStructures.baseY(S, b) + WorldStructures.curH(b) > D.y - float(c.dropBh) * BH:
++		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
++		if d > reach or top > D.y - float(c.dropBh) * BH:
+ 			continue
++		if A != null and (A.y - top > float(c.capBelowBh) * BH or maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - widthX(b) * 0.5) > float(c.capAsideBh) * BH):
++			continue   # outside the box round the player
+ 		out.append([d, bi])
+ 	out.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+ 	return out.map(func(e): return e[1])
+@@ -1189,20 +1194,37 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
+ 	var drop: float = D.y - top
+ 	if drop < float(c.dropBh) * BH:
+ 		return null
++	var capB: float = float(c.capBelowBh) * BH
++	var capA: float = float(c.capAsideBh) * BH
++	if A.y - top > capB or maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - wide * 0.5) > capA:
++		return null   # no contact on it can be inside the box round the player (section 8)
+ 	var minD: float = float(c.minDeg)
+ 	var maxD: float = float(c.maxDeg)
+ 	# Most houses are out of the angles' reach: say so before any flight. The shallowest send is below the counted wall before the house, or the steepest passes over it.
+ 	var base: float = WorldStructures.baseY(S, b)
+ 	if _runAt(S, minD, force, tierF, sign_, D.y - (top - (top - base) * float(c.wallTop))) < near or _runAt(S, maxD, force, tierF, sign_, drop) > near + wide:
+ 		return null
+-	var tried: Array = []
++	# The arcs' targets: the roof (the near quarter, the middle and the far quarter: aimAt) and then the top third of the near wall (aimWall). Each is [where along, how far he has fallen there]. A target outside the box
++	# round the player, or out of reach of every angle, is passed over without a flight: with the box on, a house just inside it has only its near wall to touch.
++	var targets: Array = []
+ 	for share in c.aimAt:
+-		var want: float = near + wide * float(share)
++		targets.append([near + wide * float(share), drop, top])
++	var wallH: float = (top - base) * float(c.wallTop)
++	for share in c.aimWall:
++		var yw: float = top - wallH * float(share)
++		targets.append([near, D.y - yw, yw])
++	var tried: Array = []
++	for tg in targets:
++		var want: float = tg[0]
++		if A.y - float(tg[2]) > capB or absf(SimWrap.sdx(A.x, SimWrap.wrap(D.x + sign_ * want))) > capA:
++			continue
++		if _runAt(S, minD, force, tierF, sign_, tg[1]) < want - 1.0 or _runAt(S, maxD, force, tierF, sign_, tg[1]) > want + 1.0:
++			continue
+ 		var lo: float = minD
+ 		var hi: float = maxD
+ 		for it in range(8):   # steeper lands shorter
+ 			var mid: float = (lo + hi) * 0.5
+-			if _runAt(S, mid, force, tierF, sign_, drop) > want:
++			if _runAt(S, mid, force, tierF, sign_, tg[1]) > want:
+ 				lo = mid
+ 			else:
+ 				hi = mid
+@@ -1216,6 +1238,8 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
+ 		var fr: Dictionary = _flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, trav)
+ 		if not fr.ok:
+ 			continue
++		if A.y - float(fr.y) > capB or absf(SimWrap.sdx(A.x, float(fr.x))) > capA:
++			continue   # this arc touches it outside the box round the player: another may not (section 8)
+ 		var oc: Dictionary = outcomeOf(S, b, fr.y, fr.spN, tierAt(S, b, tierOf(A, D)), 0, false)
+ 		var chain: Array = [{"b": b.idx, "spN": fr.spN, "y": fr.y, "dmg": b.hp, "ratio": oc.ratio, "outcome": "collapse", "keep": float(cfg().houseKeep), "t": fr.t, "lodge": false}]
+ 		return {"ux": sign_, "uy": -uy, "fm": 1.0, "name": "ROOF SMASH", "roof": true, "deg": deg,
+diff --git a/sim/world/tools/pack_land_check.gd b/sim/world/tools/pack_land_check.gd
+index b8821c8..9f1a48c 100644
+--- a/sim/world/tools/pack_land_check.gd
++++ b/sim/world/tools/pack_land_check.gd
+@@ -98,8 +98,8 @@ func _holes(rule: bool, most: int) -> Dictionary:
+ 		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0 or absf(h.x - last) < 600.0:
+ 			continue
+ 		last = h.x
+-		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
+-			for up in [300.0, 450.0, 650.0]:
++		for dx in [-650.0, -500.0, -350.0, 350.0, 500.0, 650.0]:   # inside the box round the player (roof.json capAsideBh)
++			for up in [200.0, 300.0, 450.0]:
+ 				if planned.size() >= most:
+ 					break
+ 				var Mq = Q.fighters[2]
+@@ -108,6 +108,8 @@ func _holes(rule: bool, most: int) -> Dictionary:
+ 				Mq.y = WorldStructures.baseY(Q, h) + WorldStructures.curH(h) + up
+ 				Mq.z = 0.0
+ 				Aq.face = 1.0 if SimWrap.sdx(Mq.x, h.x) >= 0.0 else -1.0
++				Aq.x = SimWrap.wrap(Mq.x - Aq.face * 150.0)   # the player stands by the body: the box is measured from him
++				Aq.y = Mq.y
+ 				if WorldBrunt.aimDown(Q, Aq, Mq, h, SimPower.sendForce(Q, Aq, 1800.0, "koFallback"), SimForms.launchMul(Q, Aq)) != null:
+ 					planned.append([Mq.x, Mq.y, h.idx])
+ 	SimCore.dispose(Q)
+diff --git a/sim/world/tools/roof_send_check.gd b/sim/world/tools/roof_send_check.gd
+index b4cdbc7..d6c271c 100644
+--- a/sim/world/tools/roof_send_check.gd
++++ b/sim/world/tools/roof_send_check.gd
+@@ -8,6 +8,8 @@ const BH: float = 75.0
+ 
+ var bad: int = 0
+ var control: bool = false
++const CAP_B: float = 10.0   # roof.json capBelowBh and capAsideBh as ruled (section 8); the negative control widens the data's, not these
++const CAP_A: float = 10.0
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -30,8 +32,8 @@ func _spots(S: SimState, most: int) -> Array:
+ 		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0 or absf(h.x - last) < 400.0:
+ 			continue
+ 		last = h.x
+-		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
+-			for up in [200.0, 450.0, 750.0]:
++		for dx in [-700.0, -500.0, -350.0, 350.0, 500.0, 700.0]:   # inside the box round the player (roof.json capAsideBh, 10 bh = 750)
++			for up in [200.0, 450.0, 600.0]:
+ 				out.append([SimWrap.wrap(h.x + dx), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + up, h.idx])
+ 		if out.size() >= most:
+ 			break
+@@ -55,6 +57,7 @@ func _put(S: SimState, spot: Array) -> void:
+ ## Does any angle between minDeg and maxDeg, a degree apart, plan a send of D into b? (Houses out of every angle's reach are passed over without a flight.)
+ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
+ 	var c: Dictionary = WorldBrunt.roofCfg()
++	c = {"minDeg": c.minDeg, "maxDeg": c.maxDeg, "wallTop": c.wallTop, "capBelowBh": CAP_B, "capAsideBh": CAP_A}   # the ruled box, whatever the negative control did to the data
+ 	var sign_: float = 1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0
+ 	var near: float = SimWrap.sdx(D.x, WorldBrunt.nearEdge(b, sign_, b.z)) * sign_
+ 	var base: float = WorldStructures.baseY(S, b)
+@@ -65,7 +68,8 @@ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
+ 	while deg <= float(c.maxDeg) + 0.001:
+ 		var uy: float = WorldBrunt._downUy(deg)
+ 		var fa: float = SimPower.fit(S, force, sign_, -uy)
+-		if WorldBrunt._flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, WorldSlide.launchTravel(sign_, -uy)).ok:
++		var fr: Dictionary = WorldBrunt._flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, WorldSlide.launchTravel(sign_, -uy))
++		if fr.ok and A.y - float(fr.y) <= float(c.capBelowBh) * BH and absf(SimWrap.sdx(A.x, float(fr.x))) <= float(c.capAsideBh) * BH:   # inside the box round the player, as aimDown asks
+ 			return true
+ 		deg += 1.0
+ 	return false
+@@ -83,7 +87,7 @@ func _frontSends(most: int) -> Dictionary:
+ 			break
+ 		if not WorldBrunt.roofTarget(h) or h.z <= 0.0 or h.z - SimBox.halfZ(h) > 600.0 or h.z > WorldBrunt.BR_Z_FRONT or absf(h.x - last) < 600.0:
+ 			continue
+-		for tr in [[-1300.0, 750.0], [1300.0, 750.0], [-1300.0, 450.0], [1300.0, 450.0], [-900.0, 750.0], [900.0, 750.0]]:
++		for tr in [[-650.0, 450.0], [650.0, 450.0], [-450.0, 600.0], [450.0, 600.0], [-650.0, 600.0], [650.0, 600.0]]:
+ 			var spot: Array = [SimWrap.wrap(h.x + tr[0]), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + tr[1], h.idx]
+ 			_put(S, spot)   # ask first: only a position with a plan gets a match of its own
+ 			if WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], h, SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback"), 1.0) == null:
+@@ -130,6 +134,28 @@ func _frontSends(most: int) -> Dictionary:
+ 	return out
+ 
+ 
++## Bodies and players placed so that every house is outside the box round the player (10 bh aside), though inside the body's own 30 bh reach: no candidate and no plan.
++func _beyondTheBox(S: SimState) -> Dictionary:
++	var out: Dictionary = {"asked": 0, "planned": 0, "listed": 0}
++	var last: float = -1.0e9
++	for h in S.buildings:
++		if out.asked >= 60:
++			break
++		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0 or absf(h.x - last) < 600.0:
++			continue
++		last = h.x
++		for dx in [-1900.0, 1900.0]:
++			_put(S, [SimWrap.wrap(h.x + dx), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + 450.0, h.idx])
++			var D = S.fighters[1]
++			var A = S.fighters[0]
++			out.asked += 1
++			if WorldBrunt.roofCandidates(S, D, A).has(h.idx):
++				out.listed += 1
++			if WorldBrunt.aimDown(S, A, D, h, SimPower.sendForce(S, A, 1800.0, "koFallback"), SimForms.launchMul(S, A)) != null:
++				out.planned += 1
++	return out
++
++
+ func _init() -> void:
+ 	control = OS.get_cmdline_user_args().has("--negative-control")
+ 	var S: SimState = _match()
+@@ -142,6 +168,9 @@ func _init() -> void:
+ 	ok(WorldBrunt.roofCandidates(S, S.fighters[1]).is_empty() and WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], S.buildings[spots[0][2]], 1800.0, 1.0) == null, "off: no candidate and no plan")
+ 	WorldBrunt.setRoof(true)
+ 	ok(WorldBrunt.dataHash() != offHash and WorldBrunt.dataHash().begins_with(offHash), "on: the data's hash carries roof.json (off: as before)")
++	if control:
++		WorldBrunt.roofCfg().capBelowBh = 99.0   # the negative control: no box
++		WorldBrunt.roofCfg().capAsideBh = 99.0
+ 
+ 	print("candidates and plans (%d spots)" % spots.size())
+ 	var rules: bool = true
+@@ -152,6 +181,9 @@ func _init() -> void:
+ 	var degHi: float = -999.0
+ 	var inReach: bool = true
+ 	var byRow: Dictionary = {}
++	var belows: Array = []
++	var asides: Array = []
++	var outsideCap: int = 0
+ 	var missed: int = 0   # aimed roofs with no plan that some other angle would have planned
+ 	for spot in spots:
+ 		_put(S, spot)
+@@ -159,11 +191,11 @@ func _init() -> void:
+ 		var A = S.fighters[0]
+ 		var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+ 		var tierF: float = SimForms.launchMul(S, A)
+-		var cands: Array = WorldBrunt.roofCandidates(S, D)
++		var cands: Array = WorldBrunt.roofCandidates(S, D, A)
+ 		for bi in cands:
+ 			var b = S.buildings[bi]
+ 			var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+-			if not (b.alive and WorldBrunt.isHouse(b) and (b.row == 1.0 or b.row == 2.0) and not WorldSettle.noTarget(b.landmark) and top <= D.y - BH + 0.001 and absf(SimWrap.sdx(D.x, b.x)) - WorldBrunt.widthX(b) * 0.5 <= 30.0 * BH + 0.001):
++			if not (b.alive and WorldBrunt.isHouse(b) and (b.row == 1.0 or b.row == 2.0) and not WorldSettle.noTarget(b.landmark) and top <= D.y - BH + 0.001 and absf(SimWrap.sdx(D.x, b.x)) - WorldBrunt.widthX(b) * 0.5 <= 30.0 * BH + 0.001 and A.y - top <= CAP_B * BH + 0.001 and maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - WorldBrunt.widthX(b) * 0.5) <= CAP_A * BH + 0.001):
+ 				rules = false
+ 			var cone: PackedFloat64Array = DirLaunch._coneAt(S, D, bi, A.face, DirLaunch._lineSlope(A, D), DirSwing.actualFrame(S))
+ 			if (1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0) != A.face or not DirLaunch._inConeDeg(20.0, cone):
+@@ -183,6 +215,12 @@ func _init() -> void:
+ 			degHi = maxf(degHi, deg)
+ 			if absf(SimWrap.sdx(D.x, plan.brunt.hit.x)) > 30.0 * BH + 0.001:
+ 				inReach = false
++			var below: float = A.y - float(plan.brunt.hit.y)
++			var aside: float = absf(SimWrap.sdx(A.x, float(plan.brunt.hit.x)))
++			belows.append(below)
++			asides.append(aside)
++			if below > CAP_B * BH + 0.001 or aside > CAP_A * BH + 0.001:
++				outsideCap += 1
+ 			if plan.brunt.hit.wall:
+ 				wallIn += 1
+ 			if plans.size() < 400:
+@@ -193,6 +231,11 @@ func _init() -> void:
+ 		print("      row %d: %d aimed, %d planned" % [row, byRow[row][0], byRow[row][1]])
+ 	ok(degLo >= 9.999 and degHi <= 70.001, "angles below level from %.1f to %.1f degrees (the ruled 10 to 70)" % [degLo, degHi])
+ 	ok(inReach, "no hit more than 30 bh away in x")
++	belows.sort()
++	asides.sort()
++	ok(outsideCap == 0 and not belows.is_empty(), "no roof send's contact more than %d bh below or %d bh aside of the player: %d of %d outside (contact %.1f to %.1f bh below, median %.1f; up to %.1f aside)" % [int(CAP_B), int(CAP_A), outsideCap, belows.size(), belows[0] / BH, belows[belows.size() - 1] / BH, belows[belows.size() / 2] / BH, asides[asides.size() - 1] / BH])
++	var beyond: Dictionary = _beyondTheBox(S)
++	ok(beyond.asked >= 20 and beyond.planned == 0 and beyond.listed == 0, "houses beyond the box get no plan and no place in the list: %d asked, %d planned, %d listed" % [beyond.asked, beyond.planned, beyond.listed])
+ 	var total: int = 0
+ 	for row in byRow:
+ 		total += byRow[row][1]
+@@ -337,14 +380,22 @@ func _init() -> void:
+ 	Sa.fighters[1].x = st.x
+ 	var there: int = WorldBrunt.roofCandidates(Sa, Sa.fighters[1]).size()
+ 	ok(there == int(st.houses), "roofCandidates counts the same houses there: %d" % there)
+-	var near: int = 0
+-	for face in [-1.0, 1.0]:
+-		Sa.fighters[0].face = face
+-		Sa.fighters[0].x = SimWrap.wrap(st.x - face * 150.0)
+-		for bi in WorldBrunt.roofCandidates(Sa, Sa.fighters[1]):
+-			if WorldBrunt.aimDown(Sa, Sa.fighters[0], Sa.fighters[1], Sa.buildings[bi], SimPower.sendForce(Sa, Sa.fighters[0], 1800.0, "koFallback"), 1.0) != null:
+-				near += 1
+-	ok(near > 0, "from that start, %d houses have a plan" % near)
++	var near: int = 0   # the start town as a fight uses it: the pair standing at the spot and a few bh along it, either way. The cap limits a send, not the start (Game Design), so the spot itself may have its houses beyond the box.
++	var places: int = 0
++	for off in [-1500.0, -750.0, 0.0, 750.0, 1500.0]:
++		var px: float = SimWrap.wrap(st.x + off)
++		_put(Sa, [px, WorldTerrain.groundY(Sa, px) + float(WorldBrunt.roofCfg().startUpBh) * BH, 0])
++		var here: int = 0
++		for face in [-1.0, 1.0]:
++			Sa.fighters[0].face = face
++			Sa.fighters[0].x = SimWrap.wrap(px - face * 150.0)
++			Sa.fighters[1].x = px
++			for bi in WorldBrunt.roofCandidates(Sa, Sa.fighters[1], Sa.fighters[0]):
++				if WorldBrunt.aimDown(Sa, Sa.fighters[0], Sa.fighters[1], Sa.buildings[bi], SimPower.sendForce(Sa, Sa.fighters[0], 1800.0, "koFallback"), 1.0) != null:
++					here += 1
++		near += here
++		places += 1 if here > 0 else 0
++	ok(places >= 2, "along the start town, %d of 5 places 750 units apart have a house inside the box with a plan (%d houses in all)" % [places, near])
+ 
+ 	print("the start on each planet of the game's pool (landing 3)")
+ 	for planet in [7, 12, 3, 13, 17]:

@@ -296593,6 +296593,54 @@
       }
     },
     {
+      "id": "roof-cap-below-zero",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/capBelowBh": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/capBelowBh"
+      }
+    },
+    {
+      "id": "roof-cap-aside-negative",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/capAsideBh": -2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/capAsideBh"
+      }
+    },
+    {
+      "id": "roof-aim-wall-past-one",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/aimWall": [0.5, 1.5]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/aimWall/1"
+      }
+    },
+    {
       "id": "roof-hole-keep-zero",
       "schema": "biomes-roof.schema.json",
       "mutate": [

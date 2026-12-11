@@ -98,8 +98,8 @@ func _holes(rule: bool, most: int) -> Dictionary:
 		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0 or absf(h.x - last) < 600.0:
 			continue
 		last = h.x
-		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
-			for up in [300.0, 450.0, 650.0]:
+		for dx in [-650.0, -500.0, -350.0, 350.0, 500.0, 650.0]:   # inside the box round the player (roof.json capAsideBh)
+			for up in [200.0, 300.0, 450.0]:
 				if planned.size() >= most:
 					break
 				var Mq = Q.fighters[2]
@@ -108,6 +108,8 @@ func _holes(rule: bool, most: int) -> Dictionary:
 				Mq.y = WorldStructures.baseY(Q, h) + WorldStructures.curH(h) + up
 				Mq.z = 0.0
 				Aq.face = 1.0 if SimWrap.sdx(Mq.x, h.x) >= 0.0 else -1.0
+				Aq.x = SimWrap.wrap(Mq.x - Aq.face * 150.0)   # the player stands by the body: the box is measured from him
+				Aq.y = Mq.y
 				if WorldBrunt.aimDown(Q, Aq, Mq, h, SimPower.sendForce(Q, Aq, 1800.0, "koFallback"), SimForms.launchMul(Q, Aq)) != null:
 					planned.append([Mq.x, Mq.y, h.idx])
 	SimCore.dispose(Q)

@@ -1,0 +1,86 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 1d1a75d..8d8076c 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -296560,6 +296560,54 @@
+         "pointer": "/fullTier"
+       }
+     },
++    {
++      "id": "roof-cap-below-zero",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/capBelowBh": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/capBelowBh"
++      }
++    },
++    {
++      "id": "roof-cap-aside-negative",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/capAsideBh": -2
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/capAsideBh"
++      }
++    },
++    {
++      "id": "roof-aim-wall-past-one",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/aimWall": [0.5, 1.5]
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/aimWall/1"
++      }
++    },
+     {
+       "id": "roof-hole-keep-zero",
+       "schema": "biomes-roof.schema.json",
+diff --git a/tools/schemas/biomes-roof.schema.json b/tools/schemas/biomes-roof.schema.json
+index 77a2881..7723f5f 100644
+--- a/tools/schemas/biomes-roof.schema.json
++++ b/tools/schemas/biomes-roof.schema.json
+@@ -19,7 +19,10 @@
+     "startHouses",
+     "startUpBh",
+     "holeKeep",
+-    "holeTier"
++    "holeTier",
++    "capBelowBh",
++    "capAsideBh",
++    "aimWall"
+   ],
+   "additionalProperties": false,
+   "properties": {
+@@ -37,6 +40,9 @@
+     "startHouses": { "type": "number", "minimum": 1, "description": "The houses in roof reach the start wants: a spot with that many beats one with fewer; among those, the most houses a send can take, then the nearest." },
+     "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." },
+     "holeKeep": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "The share of its hit points a house holed by a roof send is left at." },
+-    "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." }
++    "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." },
++    "capBelowBh": { "type": "number", "exclusiveMinimum": 0, "description": "A roof is a candidate only if its contact is at most this many body heights below the player whose blow sent the body." },
++    "capAsideBh": { "type": "number", "exclusiveMinimum": 0, "description": "... and at most this many aside of him." },
++    "aimWall": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "The points of the near wall's top third the arcs after the roof's are solved for, as shares of that strip from its top." }
+   }
+ }

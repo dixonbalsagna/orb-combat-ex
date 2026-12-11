@@ -72,7 +72,7 @@ static var _pkHash: String = ""
 # ---- the roof send: data/biomes/roof.json (docs/design/rulings-2026-12-11.md section 1) ----
 const ROOF_PATH: String = "res://data/biomes/roof.json"
 const ROOF_SCHEMA: String = "biomes.roof/1"
-const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0}
+const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0, "capBelowBh": 10.0, "capAsideBh": 10.0, "aimWall": [0.5, 0.15, 0.85]}
 const ROOF_SQUARE: float = 0.28            # after the roof he meets the street within this tangent of its normal (the slam allows about 0.36)
 const ROOF_CONE_DEG: float = 20.0          # only roofStart reads it (the planner applies its own cone to each send): a place is good when its houses lie inside it from the fight's plane
 static var _rf: Dictionary = {}
@@ -1024,16 +1024,18 @@ static func roofTarget(b) -> bool:
 
 ## The houses a roof send of the body D may be aimed at, nearest first (by the x distance to the near wall, then the index): roofTarget, within reach in x, its roof at least dropBh below him. Empty with the switch off.
 ## For a felled pack body only: nothing in a fight's launch asks. The planner applies its cone to each (as it does for BUILDING SMASH), orders them by its own care, and asks aimDown.
-static func roofCandidates(S: SimState, D) -> Array:
+## A: the player whose blow sent the body (Game Design, rulings 2026-12-11 section 8). With him a roof is a candidate only if it can be touched within capBelowBh below and capAsideBh aside of HIM (the camera frames the player,
+## not the body): its roof top at most that far below him, and its nearest wall at most that far aside. Without him, as before: only the body's reach. aimDown checks the real contact.
+static func roofCandidates(S: SimState, D, A = null) -> Array:
 	if not roofOn():
 		return []
 	SimField.far()
-	var r: Array = _roofCandidatesRead(S, D)
+	var r: Array = _roofCandidatesRead(S, D, A)
 	SimField.near()
 	return r
 
 
-static func _roofCandidatesRead(S: SimState, D) -> Array:
+static func _roofCandidatesRead(S: SimState, D, A = null) -> Array:
 	if S.frame != null and S.swing.active:
 		SimSwing.posesNear(S, D.x)
 	var c: Dictionary = roofCfg()
@@ -1047,8 +1049,11 @@ static func _roofCandidatesRead(S: SimState, D) -> Array:
 			continue
 		var dx: float = SimWrap.sdx(D.x, b.x)
 		var d: float = maxf(0.0, absf(dx) - widthX(b) * 0.5)
-		if d > reach or WorldStructures.baseY(S, b) + WorldStructures.curH(b) > D.y - float(c.dropBh) * BH:
+		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		if d > reach or top > D.y - float(c.dropBh) * BH:
 			continue
+		if A != null and (A.y - top > float(c.capBelowBh) * BH or maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - widthX(b) * 0.5) > float(c.capAsideBh) * BH):
+			continue   # outside the box round the player
 		out.append([d, bi])
 	out.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	return out.map(func(e): return e[1])
@@ -1189,20 +1194,37 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
 	var drop: float = D.y - top
 	if drop < float(c.dropBh) * BH:
 		return null
+	var capB: float = float(c.capBelowBh) * BH
+	var capA: float = float(c.capAsideBh) * BH
+	if A.y - top > capB or maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - wide * 0.5) > capA:
+		return null   # no contact on it can be inside the box round the player (section 8)
 	var minD: float = float(c.minDeg)
 	var maxD: float = float(c.maxDeg)
 	# Most houses are out of the angles' reach: say so before any flight. The shallowest send is below the counted wall before the house, or the steepest passes over it.
 	var base: float = WorldStructures.baseY(S, b)
 	if _runAt(S, minD, force, tierF, sign_, D.y - (top - (top - base) * float(c.wallTop))) < near or _runAt(S, maxD, force, tierF, sign_, drop) > near + wide:
 		return null
-	var tried: Array = []
+	# The arcs' targets: the roof (the near quarter, the middle and the far quarter: aimAt) and then the top third of the near wall (aimWall). Each is [where along, how far he has fallen there]. A target outside the box
+	# round the player, or out of reach of every angle, is passed over without a flight: with the box on, a house just inside it has only its near wall to touch.
+	var targets: Array = []
 	for share in c.aimAt:
-		var want: float = near + wide * float(share)
+		targets.append([near + wide * float(share), drop, top])
+	var wallH: float = (top - base) * float(c.wallTop)
+	for share in c.aimWall:
+		var yw: float = top - wallH * float(share)
+		targets.append([near, D.y - yw, yw])
+	var tried: Array = []
+	for tg in targets:
+		var want: float = tg[0]
+		if A.y - float(tg[2]) > capB or absf(SimWrap.sdx(A.x, SimWrap.wrap(D.x + sign_ * want))) > capA:
+			continue
+		if _runAt(S, minD, force, tierF, sign_, tg[1]) < want - 1.0 or _runAt(S, maxD, force, tierF, sign_, tg[1]) > want + 1.0:
+			continue
 		var lo: float = minD
 		var hi: float = maxD
 		for it in range(8):   # steeper lands shorter
 			var mid: float = (lo + hi) * 0.5
-			if _runAt(S, mid, force, tierF, sign_, drop) > want:
+			if _runAt(S, mid, force, tierF, sign_, tg[1]) > want:
 				lo = mid
 			else:
 				hi = mid
@@ -1216,6 +1238,8 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
 		var fr: Dictionary = _flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, trav)
 		if not fr.ok:
 			continue
+		if A.y - float(fr.y) > capB or absf(SimWrap.sdx(A.x, float(fr.x))) > capA:
+			continue   # this arc touches it outside the box round the player: another may not (section 8)
 		var oc: Dictionary = outcomeOf(S, b, fr.y, fr.spN, tierAt(S, b, tierOf(A, D)), 0, false)
 		var chain: Array = [{"b": b.idx, "spN": fr.spN, "y": fr.y, "dmg": b.hp, "ratio": oc.ratio, "outcome": "collapse", "keep": float(cfg().houseKeep), "t": fr.t, "lodge": false}]
 		return {"ux": sign_, "uy": -uy, "fm": 1.0, "name": "ROOF SMASH", "roof": true, "deg": deg,

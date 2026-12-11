@@ -1,0 +1,79 @@
+Real Pile-On falls (zz_cap.gd.txt: Encounter's horde-tougher pad, the game's setup with the roof send and the pack landing on; the horde's own roof offers; seeds 1001 to 1004, 3 waves).
+
+== with the box (capBelowBh 10, capAsideBh 10)
+CAP TOTAL {"a house in the body's 30 bh reach":134,"a house inside the box round the player":61,"pack falls":152,"roof sends":18}
+CAP DEPTH roof contacts 18: below the player median 5.1 bh, range -1.1 to 12.1; aside median 7.0, up to 9.6
+
+== without it (99, as before)
+CAP TOTAL {"a house in the body's 30 bh reach":163,"a house inside the box round the player":163,"pack falls":168,"roof sends":50}
+CAP DEPTH roof contacts 50: below the player median 16.7 bh, range 1.7 to 61.6; aside median 9.9, up to 27.8
+
+(Depth is measured from the sending player at the contact tick; the plan holds it from where he was at the send, and he moves in the half second between.)
+
+== roof_send_check, the recut (start pick as landed)
+  ok   off in the data
+  ok   off: no candidate and no plan
+  ok   on: the data's hash carries roof.json (off: as before)
+  ok   every candidate is a standing house, a roof a bh or more below, rows 1 or 2, no barred landmark, within 30 bh
+  ok   houses aimed (inside the cone and ahead): 57, with a plan: 55 (96%); by the wall's top: 27
+  ok   angles below level from 11.1 to 41.1 degrees (the ruled 10 to 70)
+  ok   no hit more than 30 bh away in x
+  ok   no roof send's contact more than 10 bh below or 10 bh aside of the player: 0 of 55 outside (contact 2.3 to 9.7 bh below, median 6.8; up to 10.0 aside)
+  ok   houses beyond the box get no plan and no place in the list: 58 asked, 0 planned, 0 listed
+  ok   the plan share: 55 of 57 aimed roofs (96.5%); a sweep of every angle finds 1 more (the arcs may miss 2% of aimed at most)
+  ok   the planned house is struck: 55 of 55
+  ok   at base tier the first send holes it, standing, a part gone: 55 of 55 holed, 0 brought down
+  ok   the next send brings it down: 45 of 45
+  ok   from tier 3 one body brings it down: 51 of 51
+  ok   no other building struck on the way: 0
+  ok   he meets the street inside or a bh past the house: 55 of 55 down, 55 inside (worst 50 units past the far wall)
+  ok   a crater at the street: 55 of 55
+  ok   he keeps the house's depth from the roof to the street: 0 of 55 left it on the way (worst 0 units outside), 55 inside it at the first contact
+  ok   the same into houses in front of the line (rulings section 6's allowance): 8 flown, 0 left the depth, 8 inside it at the street
+  ok   a start with 10 houses in roof reach, 3 with a send (place 29), 1419 units from the seat
+  ok   asking changes nothing
+  ok   roofCandidates counts the same houses there: 10
+  ok   along the start town, 2 of 5 places 750 units apart have a house inside the box with a plan (19 houses in all)
+  ok   planet 7: 12 houses in roof reach, 4 with a send, 4269 units away (53 ms)
+  ok   planet 12: 18 houses in roof reach, 6 with a send, 28701 units away (55 ms)
+  ok   planet 3: 21 houses in roof reach, 4 with a send, 14572 units away (28 ms)
+  ok   planet 13: 16 houses in roof reach, 4 with a send, 55152 units away (48 ms)
+  ok   planet 17: 22 houses in roof reach, 5 with a send, 5936 units away (32 ms)
+ROOFSEND: 0 check(s) failed
+-- negative control (the box widened to 99)
+  FAIL every candidate is a standing house, a roof a bh or more below, rows 1 or 2, no barred landmark, within 30 bh
+  FAIL no roof send's contact more than 10 bh below or 10 bh aside of the player: 300 of 310 outside (contact 2.3 to 12.0 bh below, median 7.2; up to 21.3 aside)
+  FAIL houses beyond the box get no plan and no place in the list: 58 asked, 0 planned, 58 listed
+  FAIL the planned house is struck: 8 of 45
+  FAIL at base tier the first send holes it, standing, a part gone: 0 of 45 holed, 8 brought down
+  FAIL the next send brings it down: 0 of 0
+  FAIL no other building struck on the way: 11
+  FAIL he meets the street inside or a bh past the house: 8 of 45 down, 2 inside (worst 532 units past the far wall)
+  FAIL a crater at the street: 7 of 45
+  FAIL he keeps the house's depth from the roof to the street: 8 of 8 left it on the way (worst 187 units outside), 0 inside it at the first contact
+  FAIL the same into houses in front of the line (rulings section 6's allowance): 0 flown, 0 left the depth, 0 inside it at the street
+ROOFSEND: 11 check(s) failed
+
+== pack_land_check, and its negative control
+  ok   off in the data
+  ok   on: the data's hash carries packland.json (off: as before)
+  ok   the sender's tier at tiers 1 to 4, power empty and full: [1, 2, 2, 2, 3, 3, 3, 4]
+  ok   rule off, the same falls damage buildings: tier 1 57, tier 3 86, tier 4 86
+  ok   tier 1: no building damaged by a pack landing: 0
+  ok   tier 1: the crater is as it was
+  ok   tier 3: none outside the bowl's reach: 0 (14 damaged, 86 with the rule off, 72 of those outside it)
+  ok   tier 4: the area damage is as it was
+  ok   a fighter's own landing is as it was
+  ok   rule off: brought down by its own send's landing or splash 0, worn further 0, of 10 holed (10 flown, 0 never reached the house, 0 hurt without a hole)
+  ok   rule on: brought down by its own send's landing or splash 0, worn further 0, of 10 holed (10 flown, 0 never reached the house, 0 hurt without a hole)
+PACKLAND: 0 check(s) failed
+  FAIL tier 1: no building damaged by a pack landing: 57
+  FAIL tier 3: none outside the bowl's reach: 72 (86 damaged, 86 with the rule off, 72 of those outside it)
+  FAIL rule off: brought down by its own send's landing or splash 0, worn further 10, of 10 holed (10 flown, 0 never reached the house, 0 hurt without a hole)
+  FAIL rule on: brought down by its own send's landing or splash 0, worn further 10, of 10 holed (10 flown, 0 never reached the house, 0 hurt without a hole)
+PACKLAND: 4 check(s) failed
+
+== cost (a quiet PC)
+TIME candidates median 0.36 ms, 95th 0.51; aimDown a house median 3.33 ms, 95th 5.97; all a fall's aimed houses 95th 4.28 ms
+
+GDScript parity, switch off, a frozen copy of the final patch: golden check passed. brunt_check 0 failed.

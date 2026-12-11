@@ -19,7 +19,10 @@
     "startHouses",
     "startUpBh",
     "holeKeep",
-    "holeTier"
+    "holeTier",
+    "capBelowBh",
+    "capAsideBh",
+    "aimWall"
   ],
   "additionalProperties": false,
   "properties": {
@@ -37,6 +40,9 @@
     "startHouses": { "type": "number", "minimum": 1, "description": "The houses in roof reach the start wants: a spot with that many beats one with fewer; among those, the most houses a send can take, then the nearest." },
     "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." },
     "holeKeep": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "The share of its hit points a house holed by a roof send is left at." },
-    "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." }
+    "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." },
+    "capBelowBh": { "type": "number", "exclusiveMinimum": 0, "description": "A roof is a candidate only if its contact is at most this many body heights below the player whose blow sent the body." },
+    "capAsideBh": { "type": "number", "exclusiveMinimum": 0, "description": "... and at most this many aside of him." },
+    "aimWall": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "The points of the near wall's top third the arcs after the roof's are solved for, as shares of that strip from its top." }
   }
 }
