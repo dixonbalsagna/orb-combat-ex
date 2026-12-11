@@ -88,6 +88,7 @@ static func _left(R) -> int:
 
 ## Once a live tick, from DirExchange.dirUpdate, beside DirOutside.tick.
 static func tick(S: SimState, dt: float) -> void:
+	_retry.clear()   # (this tick's refused carries only: never one from another tick or another state)
 	if dt <= 0.0 or not S.hordeOn or S.horde.over != 0:
 		return
 	_seats(S)
@@ -140,6 +141,24 @@ static func tick(S: SimState, dt: float) -> void:
 		elif h.kind != 0 and (h.phase == 4 or h.phase == 5) and S.tick >= h.t:
 			h.phase = 2   # open or reeling, over: back to the crowd, free to wind up when a lane is
 			h.ready = S.tick
+	_carryRetry(S)
+
+
+## GB-023 (QA's re-read, 2026-12-11): a fall in this loop (a seat's blow lands before the flight slots are walked) can find both of its seat's
+## flight slots busy while one of them lands later in the same loop. Each such refused carry is tried once more after the loop, so a slot freed
+## that tick is used. A shot's fall comes after the loop (DirHorde.shots), with every landing of its tick already parked: it needs none.
+## noCarryRetryForTests (tests only): the carry as it was, tried once at the fall.
+static var _retry: Array = []   # [place, felling seat, the body] refused at their fall this tick
+static var noCarryRetryForTests: bool = false
+static func _carryRetry(S: SimState) -> void:
+	if noCarryRetryForTests:
+		_retry.clear()
+		return
+	for e in _retry:
+		var k: int = int(e[0])
+		if S.fighters[k] == e[2] and SimHorde.carry(S, k, int(e[1])) >= 0:
+			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # its place refills, as at the fall
+	_retry.clear()
 
 
 ## A seat's computer flag flipped by the host (a pad joined or left, SimCore.toggleAI). A pad taking a seat for the first time in the run gets a
@@ -316,8 +335,11 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 		M.rush = null
 		_send(S, A, M)
 		SimFx.cue(S, M, "horde_fall", "launched", SimHorde.KINDS[M.hd.kind])
-	if w >= 2 and A != null and not noCarryForTests and SimHorde.carry(S, k, S.fighters.find(A)) >= 0:
-		S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # GB-019: the sent body flies on in its seat's flight slot (horde.json flight); its place refills now
+	if w >= 2 and A != null and not noCarryForTests and S.fallOn:
+		if SimHorde.carry(S, k, S.fighters.find(A)) >= 0:
+			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # GB-019: the sent body flies on in its seat's flight slot (horde.json flight); its place refills now
+		else:
+			_retry.append([k, S.fighters.find(A), M])   # both slots busy: tried once more after this tick's landings (GB-023)
 	if R.up <= 0:
 		_cleared(S)
 

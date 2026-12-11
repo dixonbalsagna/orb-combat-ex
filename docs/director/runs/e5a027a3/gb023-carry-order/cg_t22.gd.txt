@@ -1,0 +1,84 @@
+
+## T22: GB-023 (QA's re-read, 2026-12-11): a fall whose carry is refused because both of its seat's flight slots are busy is tried once more
+## after the tick's landings, so a slot a flier frees that tick is used. Staged: both slots busy, a third fall refused, a flier lands, the retry
+## carries the third. Seeded, with heavies: no fall keeps its place while its seat has a free flight slot at the tick's end; the negative
+## control (DirHorde.noCarryRetryForTests, the carry tried once at the fall) does.
+func _t22() -> void:
+	print("-- T22: a refused carry tried again after the tick's landings (GB-023)")
+	var FL: Dictionary = {"hordeFlight": true}
+	var pe: int = SimHorde.placeEnd()
+	var st: Array = []
+	for retry in [true, false]:
+		DirHorde.noCarryRetryForTests = not retry
+		var S := _stage([[1.5, 0.0, 1], [-1.5, 0.0, 1], [2.5, 0.0, 1]], 1.0, false, FL)
+		S.horde.mix = PackedInt32Array([6, 0, 0])
+		var B: Array = [S.fighters[SimHorde.seats], S.fighters[SimHorde.seats + 1], S.fighters[SimHorde.seats + 2]]
+		DirHorde._retry.clear()
+		for b in B:
+			DirHorde._fell(S, S.fighters[0], b, 3)
+		var held: bool = S.fighters[SimHorde.seats + 2] == B[2] and DirHorde._retry.size() == 1
+		DirHorde._away(S, pe, "sent")   # the first flier lands later in the same tick, as the tick's main loop parks it
+		DirHorde._carryRetry(S)
+		st.append([held, S.fighters.find(B[2]), S.fighters[SimHorde.seats + 2].hd.t - S.tick, DirHorde._retry.size()])
+		SimCore.dispose(S)
+	DirHorde.noCarryRetryForTests = false
+	var rt: int = int(SimHorde.data().respawn.ticks)
+	ok(st[0][0] and st[0][1] == pe and st[0][2] == rt and st[0][3] == 0, "T22 staged: the third heavy finds both slots busy and is noted (%s); a flier lands; the retry carries it into the freed slot %d (it is in %d), its place refilling in %d" % [str(st[0][0]), pe, st[0][1], st[0][2]])
+	ok(st[1][0] and st[1][1] == SimHorde.seats + 2, "T22 staged, the negative control (the carry tried once at the fall): the third keeps its place (%d)" % st[1][1])
+	# seeded: an X X B pad from wave 3, with flight on, on two seeds where a flier lands on a refused carry's tick (seeds 48 and 45: 3 such in the
+	# control; 20 seeds read 9 in about 800 refused, QA's re-read 15 in 788)
+	var res: Array = []
+	for retry in [true, false]:
+		DirHorde.noCarryRetryForTests = not retry
+		var missed: int = 0
+		var kept: int = 0
+		var carried: int = 0
+		for seed in [48, 45]:
+			var su: Dictionary = PLAYS.duplicate(true)
+			su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+			su.merge(FL, true)
+			var S6 := SimCore.createSim()
+			SimCore.newMatch(S6, seed, {"p1": false, "p2": true}, su)
+			S6.horde.wave = 2
+			_t22run(S6, pe)
+			missed += int(S6.get_meta("missed"))
+			kept += int(S6.get_meta("kept"))
+			carried += int(S6.get_meta("carried"))
+			SimCore.dispose(S6)
+		res.append([missed, kept, carried])
+	DirHorde.noCarryRetryForTests = false
+	ok(res[0][0] == 0 and res[0][2] > 0, "T22 seeded: %d falls kept their place while their seat had a flight slot free at the tick's end (0); %d kept it with both busy; %d carried" % [res[0][0], res[0][1], res[0][2]])
+	ok(res[1][0] > 0, "T22 seeded, the negative control: %d falls kept their place while their seat had a flight slot free at the tick's end (%d kept in all, %d carried)" % [res[1][0], res[1][1], res[1][2]])
+
+
+## One seeded T22 run: 9,000 ticks of X X B; its counts as metadata on the state (missed, kept, carried).
+func _t22run(S6: SimState, pe: int) -> void:
+	var missed: int = 0
+	var kept: int = 0
+	var carried: int = 0
+	for t in range(9000):
+		var before: Array = []
+		for j in range(SimHorde.seats, pe):
+			before.append(S6.fighters[j] if not S6.fighters[j].out and S6.fighters[j].hd.phase != 6 else null)
+		S6.fighters[0].hp = S6.fighters[0].maxhp
+		SimCore.step(S6, [_qmasher(S6, 0, t, 12, 1, "XXB"), null, null, null, null])
+		for e in S6.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_carry":
+				carried += 1
+		S6.out.fx.clear()
+		S6.out.feed.clear()
+		var free: bool = false
+		for j in range(pe, pe + SimHorde.perSeat):
+			free = free or S6.fighters[j].out
+		for i in range(before.size()):
+			var b = before[i]
+			if b != null and S6.fighters[SimHorde.seats + i] == b and b.hd.phase == 6 and not b.out:
+				kept += 1
+				if free:
+					missed += 1
+		if S6.horde.over != 0:
+			break
+	S6.set_meta("missed", missed)
+	S6.set_meta("kept", kept)
+	S6.set_meta("carried", carried)
+

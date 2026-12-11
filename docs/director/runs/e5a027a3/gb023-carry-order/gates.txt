@@ -1,0 +1,68 @@
+GB-023: the gates. Tree (scratch) cg0 = main e5a027a37 + gb023-carry-order.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+11:41:22 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+11:41:22 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+11:41:22 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+11:56:00 parity exit 0: golden check passed
+12:00:06 golden exit 0: regenerated against main's: BYTE-EQUAL
+12:00:06 lane done
+
+11:51:02 horde_check exit 0 in 581 s: 
+11:56:34 horde_gates exit 0 in 332 s: HORDE GATES: 0 check(s) failed
+11:56:34 lane done
+11:49:12 fall_flight_check exit 0 in 471 s: FALL FLIGHT: 0 check(s) failed
+11:51:17 fall_flight_neg exit 0 in 125 s: FALL FLIGHT: 0 check(s) failed
+11:51:51 horde_build_check exit 0 in 34 s: HORDE BUILD: 0 check(s) failed
+11:52:19 horde_body_check exit 0 in 28 s: HORDE BODY: 0 check(s) failed
+11:54:20 horde_lone_check exit 0 in 120 s: HORDE LONE: 0 check(s) failed
+11:54:20 lane done
+
+== horde_check: T22 and the total
+-- T22: a refused carry tried again after the tick's landings (GB-023)
+ok    T22 staged: the third heavy finds both slots busy and is noted (true); a flier lands; the retry carries it into the freed slot 5 (it is in 5), its place refilling in 2
+ok    T22 staged, the negative control (the carry tried once at the fall): the third keeps its place (4)
+ok    T22 seeded: 0 falls kept their place while their seat had a flight slot free at the tick's end (0); 82 kept it with both busy; 135 carried
+ok    T22 seeded, the negative control: 3 falls kept their place while their seat had a flight slot free at the tick's end (87 kept in all, 133 carried)
+HORDE: 267 check(s), 0 failed
+
+== the seed sweep for T22's seeded rows (zz_cgseek.gd: the control arm, X X B from wave 3, 9,000 ticks a seed)
+SEEK perSeat 1 seed 41: missed 0 of 49 kept (ticks 9000)
+SEEK perSeat 1 seed 42: missed 0 of 61 kept (ticks 9000)
+SEEK perSeat 1 seed 43: missed 0 of 60 kept (ticks 9000)
+SEEK perSeat 1 seed 44: missed 0 of 61 kept (ticks 9000)
+SEEK perSeat 1 seed 45: missed 0 of 61 kept (ticks 9000)
+SEEK perSeat 1 seed 46: missed 1 of 61 kept (ticks 9000)
+SEEK perSeat 1 seed 47: missed 0 of 59 kept (ticks 9000)
+SEEK perSeat 1 seed 48: missed 0 of 66 kept (ticks 9000)
+SEEK perSeat 1 seed 49: missed 0 of 58 kept (ticks 9000)
+SEEK perSeat 1 seed 50: missed 0 of 59 kept (ticks 9000)
+SEEK perSeat 1 seed 51: missed 0 of 61 kept (ticks 9000)
+SEEK perSeat 1 seed 52: missed 0 of 58 kept (ticks 9000)
+SEEK perSeat 1 seed 53: missed 0 of 64 kept (ticks 9000)
+SEEK perSeat 1 seed 54: missed 0 of 64 kept (ticks 9000)
+SEEK perSeat 1 seed 55: missed 0 of 63 kept (ticks 9000)
+SEEK perSeat 1 seed 56: missed 1 of 54 kept (ticks 9000)
+SEEK perSeat 1 seed 57: missed 1 of 57 kept (ticks 9000)
+SEEK perSeat 1 seed 58: missed 0 of 61 kept (ticks 9000)
+SEEK perSeat 1 seed 59: missed 1 of 56 kept (ticks 9000)
+SEEK perSeat 1 seed 60: missed 0 of 56 kept (ticks 9000)
+SEEK perSeat 2 seed 41: missed 0 of 49 kept (ticks 9000)
+SEEK perSeat 2 seed 42: missed 0 of 45 kept (ticks 9000)
+SEEK perSeat 2 seed 43: missed 0 of 44 kept (ticks 9000)
+SEEK perSeat 2 seed 44: missed 0 of 35 kept (ticks 9000)
+SEEK perSeat 2 seed 45: missed 1 of 43 kept (ticks 9000)
+SEEK perSeat 2 seed 46: missed 0 of 31 kept (ticks 9000)
+SEEK perSeat 2 seed 47: missed 0 of 41 kept (ticks 9000)
+SEEK perSeat 2 seed 48: missed 2 of 44 kept (ticks 9000)
+SEEK perSeat 2 seed 49: missed 1 of 41 kept (ticks 9000)
+SEEK perSeat 2 seed 50: missed 0 of 40 kept (ticks 9000)
+SEEK perSeat 2 seed 51: missed 0 of 38 kept (ticks 9000)
+SEEK perSeat 2 seed 52: missed 1 of 45 kept (ticks 9000)
+SEEK perSeat 2 seed 53: missed 0 of 40 kept (ticks 9000)
+SEEK perSeat 2 seed 54: missed 0 of 36 kept (ticks 9000)
+SEEK perSeat 2 seed 55: missed 0 of 34 kept (ticks 9000)
+SEEK perSeat 2 seed 56: missed 1 of 36 kept (ticks 9000)
+SEEK perSeat 2 seed 57: missed 1 of 40 kept (ticks 9000)
+SEEK perSeat 2 seed 58: missed 0 of 41 kept (ticks 9000)
+SEEK perSeat 2 seed 59: missed 0 of 42 kept (ticks 9000)
+SEEK perSeat 2 seed 60: missed 1 of 47 kept (ticks 9000)
