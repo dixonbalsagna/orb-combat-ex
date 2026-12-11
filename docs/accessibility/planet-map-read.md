@@ -2,24 +2,41 @@
 
 Accessibility and Localization, for the EP before Orb decides whether the map is on by default. UI's work: f482b5110 (planet map), e88c4caf8 and 0700980fb (Where you flew). Both are off on main (`planet_map`, `planet_map_over`) and on in Orb's builds.
 
-## Verdict
+## Re-read after UI's fixes (b1da24fd3, 2026-12-11)
 
-**Not ready to be the default as it is.** Three things fail: the red line for players with protanopia or deuteranopia, the control list at the larger text sizes, and a flicker under Reduce motion when two people are a quarter of the planet apart. All three are UI's and small. The shape marks, the area limit, the Off choice and Reduce motion in the normal case pass.
+**All twelve rows pass.** The map can be the default as far as accessibility goes; that is Orb's call. It stays off on main today.
 
-| # | Row | Mark |
-| :-- | :-- | :-- |
-| 1 | The red line on land and ocean, normal colour vision | PASS |
-| 2 | The same, protanopia | **FAIL** |
-| 3 | The same, deuteranopia | **FAIL** (older flight) |
-| 4 | The same, tritanopia | PASS |
-| 5 | Color-blind mode changes the map | **FAIL** (it changes nothing) |
-| 6 | Contrast at Small, Medium and Large (normal vision) | PASS |
-| 7 | You and a second player told apart without colour | PASS |
-| 8 | Text size steps | **FAIL** (the control list loses lines) |
-| 9 | Reduce motion: the globe does not turn | PASS |
-| 10 | Reduce motion: two people about a quarter turn apart | **FAIL** |
-| 11 | The area limit at each size | PASS |
-| 12 | The Planet map row's help line | **FAIL** (minor) |
+| # | Row | First read | Now |
+| :-- | :-- | :-- | :-- |
+| 1 | The line, normal colour vision | PASS | PASS (older flight now dark-edged too) |
+| 2 | Protanopia | FAIL | **PASS** (yellow #ffd23f) |
+| 3 | Deuteranopia | FAIL | **PASS** (yellow) |
+| 4 | Tritanopia | PASS | PASS (red) |
+| 5 | Color-blind mode changes the map | FAIL | **PASS** (protan and deutan: yellow; off and tritan: red) |
+| 6 | Contrast at the three sizes | PASS | PASS |
+| 7 | Dot and diamond without colour | PASS | PASS |
+| 8 | Text size steps | FAIL | **PASS** (the default keeps every list row; a picked size is the player's choice, below) |
+| 9 | Reduce motion: no turning | PASS | PASS |
+| 10 | Two people about a quarter turn apart | FAIL | **PASS** (no flip) |
+| 11 | The area limit | PASS | PASS (the disc is the same size or smaller) |
+| 12 | The help line | FAIL (minor) | **PASS** (Legal RL-394) |
+
+**What I ran**, on a clean copy of b1da24fd3 with both switches on: my probe (`tools/planet_map_probe.gd`, extended), `text_size_check` (2738, 0 failed), one web export and one capture with the same scratch-only made-up flight, cycling the four Color-blind modes and three sizes. UI's records: `docs/ui/runs/8d8bf619/globe-a11y/`.
+
+- **Rows 2, 3, 5:** the HUD draws #ffd23f in protan and deutan and #f53329 otherwise (probe; seen on the stills). Simulated, the yellow reads clearly at Small, Medium and Large (`img/planet-map/colour-vision-after-fix.png`, this PC). Older flight has its dark edge.
+- **Row 8:** at the default size the list holds as many rows as with no map at all four screens and three text sizes: Small at 1280x720 with Larger text, left out in a 576-high window with Large or Larger text, always Medium with Control hints Off.
+- **Row 10:** swaying a degree either side of 90 or of 80: no cut. Of 100: one cut, then it holds.
+- **Where you flew** at larger text: covered by UI's `hud_check` rows (9042, 0 failed, UI's run). I have not seen it on screen.
+
+**A picked Large (or Small) costing rows.** Marked as the player's choice, per the EP's ruling. **My checklist does not say otherwise:** it does not name the map, no row sets a number of list rows, and the map is off on main, where the marks are taken. The worst case from 720p up is a picked Large at Larger text: one row of four, and Small, Medium or Off gives them back. Below 720 high (under the checklist's screen, row V2) a picked Small or Large at big text can leave no list at all while Control hints says Always; if such a window ever counts, row U3 would not hold there.
+
+**One thing to know, not a fail:** the layout cannot tell a **picked** Medium from the default, so a player who chooses Medium also gets Small at 720p with Larger text, and no globe in a 576-high window. That is the one case where the size row does not do what it says. If that matters, naming the default "Auto" would settle it (UI; Legal for the word).
+
+---
+
+# The first read (before the fixes)
+
+Kept as the record of what failed and why.
 
 ## Rows 1 to 5: the red line
 
@@ -113,7 +130,3 @@ The choices (Off, Small, Medium, Large) are clear. How to play's line, "The glob
 - Stills through the guarded launcher (session `a11y`), 1280x720, with a **scratch-only hook** that put a made-up spiral flight and two marks on the real match's planet. They show the globe, not a real flight. Full frames show fighters and stay out of the repo.
 - Colour vision is **simulated and computed**. No colour-blind person has looked at it.
 - Not checked: the "Where you flew" card on screen or at the larger text sizes (read from code: it uses the same drawing, so rows 1 to 7 apply to it, and it is left out where it does not fit); a real flight; a Steam Deck; Pile-On.
-
-## If Orb wants it on soon
-
-Rows 2, 3, 5 (one colour change), 8 and 10 are the three fixes, all in `ui/`, about S together. I would re-read them from UI's park.

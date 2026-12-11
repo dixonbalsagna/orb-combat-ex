@@ -58,5 +58,41 @@ func _run() -> void:
 					cuts += 1
 			prev = v.z
 		print("QUARTER reduce_motion=%s: in one second %d cuts of more than 20 degrees, %.0f degrees of travel in all" % [str(reduced), cuts, turned])
+	# 3 (the re-read): sways about the new edges; the line's colour in each Color-blind mode; what the HUD itself lays out.
+	for centre in [90.0, 100.0, 80.0]:
+		var st: Dictionary = {}
+		var cuts2 := 0
+		var travel := 0.0
+		var last := Vector3.ZERO
+		for i in range(120):
+			var apart2: float = deg_to_rad(centre - 0.5 if (i / 6) % 2 == 0 else centre + 0.5)
+			var a2 := Vector3(0.0, 0.0, 1.0)
+			var b2 := Vector3(sin(apart2), 0.0, cos(apart2))
+			var v2: Basis = UiPlanetMap.view(st, {"marks": [{"slot": 0, "dir": a2}, {"slot": 1, "dir": b2}], "paths": [{"slot": 0, "dir": a2, "out": false}]}, 1.0 / 60.0, true)
+			if i > 0:
+				var d2: float = rad_to_deg(acos(clampf(last.dot(v2.z), -1.0, 1.0)))
+				travel += d2
+				if d2 > 20.0:
+					cuts2 += 1
+			last = v2.z
+		print("SWAY about %d degrees, Reduce motion, two seconds: %d cuts, %.0f degrees of travel" % [int(centre), cuts2, travel])
+	if UiPlanetMap.new().has_method("trail_color"):
+		for mode in ["off", "protan", "deutan", "tritan"]:
+			hud.set_option("colour_vision", mode)
+			print("COLOUR %-6s line #%s" % [mode, UiPlanetMap.trail_color().to_html(false)])
+		hud.set_option("colour_vision", "off")
+	UiData.set_feature("planet_map", true)
+	hud.planet_map_fn = func(): return {"tick": 0, "seed": 1, "marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": [], "calls": []}
+	for hints in ["auto", "off"]:
+		for mult2 in [1.0, 1.5]:
+			var line := "HUD control_hints=%s text %.2f:" % [hints, mult2]
+			for key2 in ["small", "medium", "large"]:
+				hud.set_option("control_hints", hints)
+				hud.set_option("text_size", mult2)
+				hud.set_option("planet_map", key2)
+				await process_frame
+				line += "  %s -> disc %d" % [key2, int(hud.layout.map.size.x)]
+			print(line + "  (screen %dx%d)" % [int(hud.layout.vp.x), int(hud.layout.vp.y)])
+	hud.set_option("text_size", 1.0)
 	print("PROBE_DONE")
 	quit()
