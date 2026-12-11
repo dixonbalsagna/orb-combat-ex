@@ -1,0 +1,30 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 0e5633fed..964b40258 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -136,6 +136,25 @@
+         { "file": "data/camera/swing.json", "path": ["pieces", "hordeTargetFrame"], "from": false, "to": true },
+         { "file": "ui/data/features.json", "path": ["features", "target_tap_live"], "from": false, "to": true }
+       ]
++    },
++    {
++      "id": "planet_map",
++      "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
++      "owner": "UI",
++      "file": "ui/data/features.json",
++      "path": ["features", "planet_map"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "planet_map_over",
++      "what": "Where you flew: at the end of a match, a card shows your whole flight on two globes.",
++      "owner": "UI",
++      "file": "ui/data/features.json",
++      "path": ["features", "planet_map_over"],
++      "from": false,
++      "to": true,
++      "needs": ["planet_map"]
+     }
+   ]
+ }
