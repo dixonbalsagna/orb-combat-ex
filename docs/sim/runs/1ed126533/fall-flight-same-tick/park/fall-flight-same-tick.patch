@@ -1,0 +1,111 @@
+diff --git a/sim/core/tools/fall_flight_check.gd b/sim/core/tools/fall_flight_check.gd
+index 995131a..7b70078 100644
+--- a/sim/core/tools/fall_flight_check.gd
++++ b/sim/core/tools/fall_flight_check.gd
+@@ -18,6 +18,8 @@ extends SceneTree
+ ##     free; a slot whose flier has landed is free again for the next fall. Encounter's wiring is stood in for: the place refills after
+ ##     respawn.ticks, and a landed flight slot refills nothing.
+ ##   5 determinism: a carried run played twice hashes the same every tick.
++##   6 the same tick: a flight slot freed by a landing takes a charged shot's fall that tick; the tick's events are renamed so the landing's
++##     name the place and the new fall's the flight slot, horde_carry last (a view swaps its two slots' states before reading them).
+ ## --negative-control: row 3 with the flier nudged at the carry (1 unit a second up, or its rush's end 1 unit on) must find every flight different.
+ ## The drive: seat 0 played and still (no input), seat 1 empty; each pack body in the fight is felled by seat 0 ten ticks after its settle.
+ ## Ends on "FALL FLIGHT: N check(s) failed".
+@@ -70,6 +72,7 @@ func _init() -> void:
+ 		_row3()
+ 		_row4()
+ 		_row5()
++		_row6()
+ 	print("fall flight: %d checks run" % checks)
+ 	print("FALL FLIGHT: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+@@ -561,6 +564,89 @@ func _row5() -> void:
+ 	ok(hs[0] == hs[1], "a carried run played twice hashes the same every tick")
+ 
+ 
++# ---------------------------------------------------------------- row 6
++## A flight slot freed by a landing takes a new fall on the same tick (Audio's case, 2026-12-11). The flier lands in the fighters' step and
++## DirHorde.tick parks its slot; a later fall that tick (a charged shot's, through DirHorde.shots: the seats' own blows land earlier in that
++## loop, before the slot is free) is carried into it, and _swap renames every event of the tick that names either slot. So the landing's events
++## name the place, where the landed body now is, and the new fall's name the flight slot, and horde_carry comes after both: a view swaps its
++## two slots' states on horde_carry before it reads the tick's events. Staged with one flight slot a seat (in memory), the fall made after the
++## landing tick's step, as DirHorde.shots makes it; Encounter's refill and its landed slot's no-refill stood in for. The tick's events are printed
++## in order for the views to test against.
++func _row6() -> void:
++	print("-- row 6: a flight slot freed by a landing takes a new fall on the same tick")
++	var was: int = SimHorde.perSeat
++	SimHorde.perSeat = 1
++	var S := _match(41, {"hordeFlight": true})
++	var pe: int = SimHorde.placeEnd()
++	var d: Dictionary = _d(3, false, 1, true)
++	d.standIn = true
++	var F = null
++	var j: int = -1
++	for t in range(1200):
++		_tick(S, d)
++		if not d.last.is_empty():
++			j = int(d.last.j)
++			F = S.fighters[j]
++			break
++	ok(j == pe and F != null and F.hd.phase == 6, "one flight slot a seat: a heavy from seat 0 is carried into slot %d" % j)
++	if F == null:
++		SimHorde.perSeat = was
++		return
++	var ev: Array = []
++	var M = null
++	var k2: int = -1
++	var j2: int = -1
++	var at: int = -1
++	for t in range(3000):
++		SimCore.step(S, null)
++		if F.out:
++			F.hd.t = 0   # Encounter's wiring, stood in for: a landed flight slot refills nothing
++			at = S.tick
++			for k in range(SimHorde.seats, pe):
++				var C = S.fighters[k]
++				if not C.out and C.hd.phase >= 2 and C.hd.phase <= 5:
++					M = C
++					k2 = k
++					break
++			if M != null:
++				DirHorde._fell(S, S.fighters[0], M, 2)   # a charged shot's weight (horde.json blow.shot): sent 1 bh
++				j2 = SimHorde.carry(S, k2, 0)
++			ev = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			break
++		S.out.fx.clear()
++		S.out.feed.clear()
++	SimHorde.perSeat = was
++	ok(at > 0 and M != null, "the flier lands (tick %d) with a pack body in the fight to fell" % at)
++	if M == null:
++		return
++	ok(j2 == j, "a charged shot's fall on the landing tick is carried into the slot the landing freed (%d)" % j2)
++	ok(S.fighters[k2] == F and F.out and S.fighters[j] == M and M.hd.phase == 6 and not M.out, "at the tick's end the landed body is parked in place %d and the new flier is in slot %d" % [k2, j])
++	var falls: Array = []
++	var carryAt: int = -1
++	var landK: bool = true
++	var lines: PackedStringArray = []
++	for i in range(ev.size()):
++		var e = ev[i]
++		var ty: String = String(e.type)
++		if ty == "cue" and String(e.kind) == "horde_fall":
++			falls.append([i, int(e.actor), String(e.text)])
++		elif ty == "cue" and String(e.kind) == "horde_carry":
++			carryAt = i
++			ok(int(e.actor) == j and String(e.text) == str(k2), "horde_carry names the new slot %d and the place %d it left" % [int(e.actor), int(String(e.text))])
++		elif (ty == "land" or ty == "journey_end") and int(e.actor) != k2:
++			landK = false
++		if int(e.actor) == k2 or int(e.actor) == j or ty == "cue":
++			lines.append("%d %s%s actor %d%s" % [i, ty, (" " + String(e.kind)) if ty == "cue" else "", int(e.actor), (" text " + String(e.text)) if ty == "cue" else ""])
++	ok(falls.size() == 2 and falls[0][1] == k2 and falls[0][2] == "sent" and falls[1][1] == j, "the landing's horde_fall (first, %s) names the place it is parked in; the new fall's (second, %s) names the flight slot" % [str(falls[0]) if falls.size() > 0 else "none", str(falls[1]) if falls.size() > 1 else "none"])
++	ok(landK, "the landing's ground events (land, journey_end) name the place too")
++	ok(carryAt > (falls[1][0] if falls.size() > 1 else 1 << 30), "horde_carry comes after both in the tick's list (at %d): a view swaps first, then reads" % carryAt)
++	print("  the tick's events naming slot %d or %d, and its cues, in order:" % [k2, j])
++	for l in lines:
++		print("    " + l)
++
++
+ # ---------------------------------------------------------------- the negative control
+ func _negative() -> void:
+ 	print("-- negative control: row 3 with the flier nudged at the carry")

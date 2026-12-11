@@ -1,0 +1,58 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- row 1: off makes no flight slot
+ok    the data's switch is off
+ok    off: a horde match has its five slots (5)
+ok    off: carry refuses
+ok    on: 4 flight slots past the five (9 slots)
+ok    on: each flight slot starts away, parked, with its own key
+ok    a match that is not a horde has no flight slot, whatever the setup says
+-- row 2: flight slots that carry nothing change nothing
+ok    seed 31: 1200 ticks, 23 heavy falls in place, the same hash and events every tick
+-- row 3: the carried flight is the flight in place, from the fall to the landing
+  main touch 2 fall 1 (fodder): same, 156 ticks, DOWNHILL, 1 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 2 (fodder): same, 205 ticks, UPPERCUT, 1 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 3 (fodder): same, 16 ticks, PROP SMASH, 0 crater(s), 0 building hit(s); the whole match too
+ok    main: 3 of 3 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "DOWNHILL": 1, "UPPERCUT": 1, "PROP SMASH": 1 }; 2 craters); the whole match byte for byte to the landing in 3
+ok    main: the carried flights dug craters (2), the same as in place
+  main seed 41 fall 1, a medium (fodder): same, 6 ticks
+ok    main: a medium's 1 bh send carried at the fall moves and lands as in its place
+  trial touch 2 fall 1 (fodder): same, 156 ticks, DOWNHILL, 1 crater(s), 0 building hit(s); the whole match too
+ok    trial: 1 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "DOWNHILL": 1 }; 1 craters); the whole match byte for byte to the landing in 1
+  roof start: x 74930, 10 houses in reach, 3 sends
+  roof touch 2 fall 1 (fodder): same, 88 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+ok    roof: 1 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "DRIVE DOWN": 1 }; 0 craters); the whole match byte for byte to the landing in 1
+  roof: plans flown { "DRIVE DOWN": 1 } (a roof send is the planner's pick where a house is in reach, never forced)
+-- row 4: a seat's two flight slots
+ok    all three places in the fight at once (tick 82)
+ok    carry refuses a seat, a flight slot, a body not sent, and a slot that is not a seat
+ok    three heavies from seat 0 at once: the first two take seat 0's flight slots, the third keeps its place ([5, 6, -1])
+ok    seat 1's flight slots stay free
+ok    the third flies on in its place
+ok    seat 0 never has more than 2 bodies in flight slots (2 at most)
+ok    a flier lands and its flight slot is away again, parked (slot 5)
+ok    the next heavy fall is carried into a free slot of seat 0 (5)
+-- row 5: determinism
+  run of 900 ticks: 24 falls, 13 refused a slot
+ok    a carried run played twice hashes the same every tick
+-- row 6: a flight slot freed by a landing takes a new fall on the same tick
+ok    one flight slot a seat: a heavy from seat 0 is carried into slot 5
+ok    the flier lands (tick 238) with a pack body in the fight to fell
+ok    a charged shot's fall on the landing tick is carried into the slot the landing freed (5)
+ok    at the tick's end the landed body is parked in place 2 and the new flier is in slot 5
+ok    horde_carry names the new slot 5 and the place 2 it left
+ok    the landing's horde_fall (first, [8, 2, "sent"]) names the place it is parked in; the new fall's (second, [10, 5, "sent"]) names the flight slot
+ok    the landing's ground events (land, journey_end) name the place too
+ok    horde_carry comes after both in the tick's list (at 11): a view swaps first, then reads
+  the tick's events naming slot 2 or 5, and its cues, in order:
+    6 land actor 2
+    7 journey_end actor 2
+    8 cue horde_fall actor 2 text sent
+    10 cue horde_fall actor 5 text sent
+    11 cue horde_carry actor 5 text 2
+fall flight: 29 checks run
+FALL FLIGHT: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/core/tools/fall_flight_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/core/tools/fall_flight_check.gd: the verdict line reports no failures
