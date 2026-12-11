@@ -1,0 +1,16 @@
+Why an aimed roof (a house in reach, ahead of the blow, inside the 20 degree cone) has no plan, at 10 to 70 degrees.
+Real Pile-On falls (zz_why.gd.txt; it also needs a reason string set on each rejection in WorldBrunt._flightRoof, in a scratch copy): the game's setup, seats at roofStart; planet 7 seeds 1001 to 1006, planets 12 and 3 seeds 1001 to 1003.
+
+== planet 7
+{"  blocked: water or ground":10,"  reachable roofs planned with force x1.25":24,"  reachable roofs planned with force x1.5":24,"  too far, but planned with force x1.25":7,"  too far, but planned with force x1.5":9,"  too far, but planned with min 0 deg":14,"  too far, but planned with min 5 deg":3,"aimed":64,"falls":232,"falls with a plan":9,"falls with an aimed roof":20,"out: too far for any angle":31,"planned":23,"reachable":33,"reachable, no angle works":10}
+== planet 12
+{"  blocked: water or ground":13,"  reachable roofs planned with force x1.25":11,"  reachable roofs planned with force x1.5":11,"  too far, but planned with force x1.25":3,"  too far, but planned with force x1.5":4,"  too far, but planned with min 0 deg":5,"  too far, but planned with min 5 deg":1,"aimed":43,"falls":117,"falls with a plan":4,"falls with an aimed roof":14,"out: too far for any angle":19,"planned":11,"reachable":24,"reachable, no angle works":13}
+== planet 3
+{"  reachable roofs planned with force x1.25":8,"  reachable roofs planned with force x1.5":8,"  too far, but planned with force x1.25":7,"  too far, but planned with force x1.5":9,"  too far, but planned with min 0 deg":10,"  too far, but planned with min 5 deg":5,"aimed":23,"falls":112,"falls with a plan":5,"falls with an aimed roof":11,"out: too far for any angle":15,"planned":8,"reachable":8}
+
+== the check's 240 test spots, every quarter degree (zz_grid.gd.txt)
+GRID aimed 926: too far for any angle 630, planned by the arcs 231, planned only by some other angle 4
+
+== roof_send_check with the new row: 212 s against 177 s without it, on a loaded PC
+  ok   the plan share: 231 of 926 aimed roofs (24.9%); a sweep of every angle finds 4 more (the arcs may miss 2% of aimed at most)
+ROOFSEND: 0 check(s) failed

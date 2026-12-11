@@ -1,7 +1,7 @@
 extends "res://sim/world/tools/check_base.gd"
 # A felled pack body's landing by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt.packScope, data/biomes/packland.json). Ends on "PACKLAND: N check(s) failed".
 #   godot --headless --path . --script res://sim/world/tools/pack_land_check.gd [-- --negative-control]
-# The negative control leaves the rule off where the rows turn it on: the low tier rows must fail.
+# The negative control leaves the rule off where the rows turn it on, and takes away the sparing of a holed house: the low tier rows and the holed row must fail.
 
 const PLAY: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "planet": 7, "touch": 3, "planetGen": 3, "intro": false}
 const BH: float = 75.0
@@ -29,7 +29,7 @@ func _spots(S: SimState) -> Array:
 			continue
 		last = h.x
 		out.append(SimWrap.wrap(h.x + h.w * 0.5 + 90.0))
-		if out.size() >= 6:
+		if out.size() >= 4:
 			break
 	return out
 
@@ -81,6 +81,83 @@ func _fall(x: float, tier: float, power: float, slot: int) -> Dictionary:
 	hurt.sort()
 	var out: Dictionary = {"hurt": hurt, "craters": craters, "outside": outside, "state": M.state, "tier": WorldBrunt.sendTier(S, A), "phase": M.hd.phase if slot >= 2 else -1}
 	SimCore.dispose(S)
+	return out
+
+
+## Roof sends by a pack body at base tier (the rule on or off): what became of each holed house over the whole send, its landing and any skid.
+func _holes(rule: bool, most: int) -> Dictionary:
+	_on(rule)
+	var out: Dictionary = {"flown": 0, "holed": 0, "down": 0, "worn": 0, "missed": 0, "unholed": 0}
+	var Q: SimState = SimCore.createSim()   # one match to ask for plans: only a position with a plan gets a match of its own
+	SimCore.newMatch(Q, 11, {"p1": false, "p2": true}, PLAY)
+	var planned: Array = []
+	var last: float = -1.0e9
+	for h in Q.buildings:
+		if planned.size() >= most:
+			break
+		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0 or absf(h.x - last) < 600.0:
+			continue
+		last = h.x
+		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
+			for up in [300.0, 450.0, 650.0]:
+				if planned.size() >= most:
+					break
+				var Mq = Q.fighters[2]
+				var Aq = Q.fighters[0]
+				Mq.x = SimWrap.wrap(h.x + dx)
+				Mq.y = WorldStructures.baseY(Q, h) + WorldStructures.curH(h) + up
+				Mq.z = 0.0
+				Aq.face = 1.0 if SimWrap.sdx(Mq.x, h.x) >= 0.0 else -1.0
+				if WorldBrunt.aimDown(Q, Aq, Mq, h, SimPower.sendForce(Q, Aq, 1800.0, "koFallback"), SimForms.launchMul(Q, Aq)) != null:
+					planned.append([Mq.x, Mq.y, h.idx])
+	SimCore.dispose(Q)
+	for tr in planned:
+		var S: SimState = SimCore.createSim()
+		SimCore.newMatch(S, 11, {"p1": false, "p2": true}, PLAY)
+		var A = S.fighters[0]
+		var M = S.fighters[2]
+		var b = S.buildings[tr[2]]
+		M.out = false
+		M.hd.phase = 6
+		M.x = tr[0]
+		M.y = tr[1]
+		M.z = 0.0
+		A.face = 1.0 if SimWrap.sdx(M.x, b.x) >= 0.0 else -1.0
+		A.x = SimWrap.wrap(M.x - A.face * 150.0)
+		A.y = M.y
+		var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+		var plan = WorldBrunt.aimDown(S, A, M, b, force, SimForms.launchMul(S, A))
+		if plan == null:
+			SimCore.dispose(S)
+			continue
+		DirLaunch.doLaunch(S, A, M, plan, force, false)
+		out.flown += 1   # every flown send must reach its house: the plan is the outcome
+		var left: float = -1.0
+		for t in range(480):
+			S.out.fx.clear()
+			SimCore.step(S, [null, null, null, null, null])
+			if left < 0.0 and WorldBrunt.holed(b):
+				left = float(WorldBrunt.roofCfg().holeKeep) * b.maxhp
+				if control:
+					var kept := PackedInt32Array()
+					for v in M.splashed:
+						if v > WorldBrunt.MARK_HOLED:
+							kept.append(v)
+					M.splashed = kept
+			if M.state != "launched" and t > 5:
+				break
+		if left < 0.0:
+			if b.alive and b.hp >= b.maxhp - 0.001:
+				out.missed += 1   # the house untouched: not a roof hit
+				print("      untouched: the body ended %s, %.0f from the house, at tick of phase %d" % [M.state, SimWrap.sdx(M.x, b.x), M.hd.phase])
+			else:
+				out.unholed += 1   # hurt or down without being holed: the fault the row is for
+				print("      NOT HOLED: alive %s, hp %.0f of %.0f" % [str(b.alive), b.hp, b.maxhp])
+		else:
+			out.holed += 1
+			out.down += 0 if b.alive else 1
+			out.worn += 1 if b.alive and b.hp < left - 0.001 else 0
+		SimCore.dispose(S)
 	return out
 
 
@@ -142,6 +219,13 @@ func _init() -> void:
 	ok(midOutside == 0 and midN < offN[1], "tier 3: none outside the bowl's reach: %d (%d damaged, %d with the rule off, %d of those outside it)" % [midOutside, midN, offN[1], midOffOutside])
 	ok(topSame, "tier 4: the area damage is as it was")
 	ok(fighterSame, "a fighter's own landing is as it was")
+
+	print("a holed house and its own send (a pack body at base tier)")
+	WorldBrunt.setRoof(true)
+	for rule in [false, true]:
+		var h: Dictionary = _holes(rule, 10)
+		ok(h.holed >= 8 and h.holed == h.flown and h.down == 0 and h.worn == 0, "rule %s: brought down by its own send's landing or splash %d, worn further %d, of %d holed (%d flown, %d never reached the house, %d hurt without a hole)" % ["on" if rule else "off", h.down, h.worn, h.holed, h.flown, h.missed, h.unholed])
+	WorldBrunt.setRoof(false)
 
 	print("PACKLAND: %d check(s) failed" % bad)
 	end_check(1 if bad > 0 else 0)

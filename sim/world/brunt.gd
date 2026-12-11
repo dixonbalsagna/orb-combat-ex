@@ -1167,12 +1167,16 @@ static func _flightRoof(S: SimState, D, b, vx0: float, vy0: float, trav: float) 
 
 ## The launch that sends D (felled by A, with the given force and tier factor) down into house b, or null. Up to one arc for each point of the roof in aimAt, solved for the angle between minDeg and maxDeg
 ## below level that passes through it; the first whose flight enters counts. The plan is as aim's (ux, uy below 0, fm, "brunt") with "name" "ROOF SMASH" and "roof": true. The planner applies its cone first.
+## The plan reads the ground the flight will meet (the live level, not the far one the upward aims read): a send down skims close to the ground, and a rise the coarse read misses puts him into the street short of the house.
 static func aimDown(S: SimState, A, D, b, force: float, tierF: float):
 	if not roofOn() or not roofTarget(b):
 		return null
-	SimField.far()
+	var farOpen: int = SimField._far   # a caller may stand in a far read: leave it for the plan, and give it back
+	for i in range(farOpen):
+		SimField.near()
 	var r = _aimDownRead(S, A, D, b, force, tierF)
-	SimField.near()
+	for i in range(farOpen):
+		SimField.far()
 	return r
 
 

@@ -1,0 +1,41 @@
+extends "res://sim/world/tools/roof_send_check.gd"
+# scratch: on the check's test spots, does any angle (every quarter degree) plan a roof the arcs did not?
+func _init() -> void:
+	var S: SimState = _match()
+	WorldBrunt.setRoof(true)
+	var c: Dictionary = WorldBrunt.roofCfg()
+	var aimed: int = 0
+	var planned: int = 0
+	var extra: int = 0
+	var far: int = 0
+	for spot in _spots(S, 240):
+		_put(S, spot)
+		var D = S.fighters[1]
+		var A = S.fighters[0]
+		var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+		var tierF: float = SimForms.launchMul(S, A)
+		for bi in WorldBrunt.roofCandidates(S, D):
+			var b = S.buildings[bi]
+			var sign_: float = 1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0
+			if sign_ != A.face or not DirLaunch._inConeDeg(20.0, DirLaunch._coneAt(S, D, bi, A.face, DirLaunch._lineSlope(A, D), DirSwing.actualFrame(S))):
+				continue
+			aimed += 1
+			var near: float = SimWrap.sdx(D.x, WorldBrunt.nearEdge(b, sign_, b.z)) * sign_
+			var base: float = WorldStructures.baseY(S, b)
+			var top: float = base + WorldStructures.curH(b)
+			if WorldBrunt._runAt(S, float(c.minDeg), force, tierF, sign_, D.y - (top - (top - base) * float(c.wallTop))) < near:
+				far += 1
+				continue
+			if WorldBrunt.aimDown(S, A, D, b, force, tierF) != null:
+				planned += 1
+				continue
+			var deg: float = float(c.minDeg)
+			while deg <= float(c.maxDeg) + 0.001:
+				var uy: float = WorldBrunt._downUy(deg)
+				var fa: float = SimPower.fit(S, force, sign_, -uy)
+				if WorldBrunt._flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, WorldSlide.launchTravel(sign_, -uy)).ok:
+					extra += 1
+					break
+				deg += 0.25
+	print("GRID aimed %d: too far for any angle %d, planned by the arcs %d, planned only by some other angle %d" % [aimed, far, planned, extra])
+	end_check(0)

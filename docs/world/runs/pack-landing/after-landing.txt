@@ -1,0 +1,33 @@
+After the landing (9ac13a3b1): GD's new hard row added to pack_land_check, the roof schema's startHouses description, and a fault the row found.
+
+THE FAULT. A planned roof send missed its house when a pack body flew it: the ground at the fight's depth rises about 300 units above the house's base just in front of it,
+aimDown planned on the far (coarse) ground read, as the upward aims do, and the flight, on the live ground, hit that rise one tick short of the wall. With the landing rule off its blast then wore the house without holing it.
+THE FIX (sim/world/brunt.gd aimDown): the plan reads the live ground. roof_send_check's test spots: 231 of 926 aimed with a plan (232 before). Cost the same within noise (aimDown 95th: old 7.9 to 10.6 ms, new 9.3 to 10.0, a loaded PC).
+
+== pack_land_check (50 s)
+  ok   off in the data
+  ok   on: the data's hash carries packland.json (off: as before)
+  ok   the sender's tier at tiers 1 to 4, power empty and full: [1, 2, 2, 2, 3, 3, 3, 4]
+  ok   rule off, the same falls damage buildings: tier 1 57, tier 3 86, tier 4 86
+  ok   tier 1: no building damaged by a pack landing: 0
+  ok   tier 1: the crater is as it was
+  ok   tier 3: none outside the bowl's reach: 0 (14 damaged, 86 with the rule off, 72 of those outside it)
+  ok   tier 4: the area damage is as it was
+  ok   a fighter's own landing is as it was
+  ok   rule off: brought down by its own send's landing or splash 0, worn further 0, of 8 holed (8 flown, 0 never reached the house, 0 hurt without a hole)
+  ok   rule on: brought down by its own send's landing or splash 0, worn further 0, of 8 holed (8 flown, 0 never reached the house, 0 hurt without a hole)
+PACKLAND: 0 check(s) failed
+== negative control
+  FAIL tier 1: no building damaged by a pack landing: 57
+  FAIL tier 3: none outside the bowl's reach: 72 (86 damaged, 86 with the rule off, 72 of those outside it)
+  FAIL rule off: brought down by its own send's landing or splash 0, worn further 4, of 8 holed (8 flown, 0 never reached the house, 0 hurt without a hole)
+  FAIL rule on: brought down by its own send's landing or splash 0, worn further 4, of 8 holed (8 flown, 0 never reached the house, 0 hurt without a hole)
+PACKLAND: 4 check(s) failed
+== roof_send_check
+  ok   houses aimed (inside the cone and ahead): 926, with a plan: 231 (25%); by the wall's top: 59
+  ok   at base tier the first send holes it, standing, a part gone: 47 of 47 holed, 0 brought down
+  ok   the next send brings it down: 47 of 47
+  ok   from tier 3 one body brings it down: 46 of 46
+ROOFSEND: 0 check(s) failed
+
+GDScript parity on the fixed code (switches off): golden check passed.

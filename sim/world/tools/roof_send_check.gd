@@ -52,6 +52,25 @@ func _put(S: SimState, spot: Array) -> void:
 	A.face = face
 
 
+## Does any angle between minDeg and maxDeg, a degree apart, plan a send of D into b? (Houses out of every angle's reach are passed over without a flight.)
+func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
+	var c: Dictionary = WorldBrunt.roofCfg()
+	var sign_: float = 1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0
+	var near: float = SimWrap.sdx(D.x, WorldBrunt.nearEdge(b, sign_, b.z)) * sign_
+	var base: float = WorldStructures.baseY(S, b)
+	var top: float = base + WorldStructures.curH(b)
+	if WorldBrunt._runAt(S, float(c.minDeg), force, tierF, sign_, D.y - (top - (top - base) * float(c.wallTop))) < near or WorldBrunt._runAt(S, float(c.maxDeg), force, tierF, sign_, D.y - top) > near + WorldBrunt.widthX(b):
+		return false
+	var deg: float = float(c.minDeg)
+	while deg <= float(c.maxDeg) + 0.001:
+		var uy: float = WorldBrunt._downUy(deg)
+		var fa: float = SimPower.fit(S, force, sign_, -uy)
+		if WorldBrunt._flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, WorldSlide.launchTravel(sign_, -uy)).ok:
+			return true
+		deg += 1.0
+	return false
+
+
 func _init() -> void:
 	control = OS.get_cmdline_user_args().has("--negative-control")
 	var S: SimState = _match()
@@ -74,6 +93,7 @@ func _init() -> void:
 	var degHi: float = -999.0
 	var inReach: bool = true
 	var byRow: Dictionary = {}
+	var missed: int = 0   # aimed roofs with no plan that some other angle would have planned
 	for spot in spots:
 		_put(S, spot)
 		var D = S.fighters[1]
@@ -96,6 +116,7 @@ func _init() -> void:
 			byRow[row][0] += 1
 			var plan = WorldBrunt.aimDown(S, A, D, b, force, tierF)
 			if plan == null:
+				missed += 1 if _anyAngle(S, A, D, b, force, tierF) else 0
 				continue
 			byRow[row][1] += 1
 			var deg: float = float(plan.deg)
@@ -113,6 +134,10 @@ func _init() -> void:
 		print("      row %d: %d aimed, %d planned" % [row, byRow[row][0], byRow[row][1]])
 	ok(degLo >= 9.999 and degHi <= 70.001, "angles below level from %.1f to %.1f degrees (the ruled 10 to 70)" % [degLo, degHi])
 	ok(inReach, "no hit more than 30 bh away in x")
+	var total: int = 0
+	for row in byRow:
+		total += byRow[row][1]
+	ok(missed <= int(0.02 * aimed), "the plan share: %d of %d aimed roofs (%.1f%%); a sweep of every angle finds %d more (the arcs may miss 2%% of aimed at most)" % [total, aimed, 100.0 * total / maxf(aimed, 1.0), missed])
 
 	print("flown (the plan against the match)")
 	var hitIt: int = 0
