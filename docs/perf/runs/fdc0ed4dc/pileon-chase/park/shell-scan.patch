@@ -1,0 +1,51 @@
+diff --git a/render/vfx/stages.gd b/render/vfx/stages.gd
+index 77e3d67..e858746 100644
+--- a/render/vfx/stages.gd
++++ b/render/vfx/stages.gd
+@@ -21,6 +21,7 @@ const DEFAULTS: Dictionary = {
+ }
+ 
+ var made: Dictionary = {}               # counters, for the tests: glass, shed, skirt, belch, plume, skipped, events
++var _found: Array = []                  # the shells seen since the last scan tick: a share of the buildings is looked at each tick
+ var plume_ticks: Array = []             # the ticks of the plume puffs still alive
+ var _later: Array = []                  # [due clock, plan]: stage changes whose debris waits its turn (on_events)
+ var _next_puff: Dictionary = {}         # building index -> the tick of its next puff
+@@ -53,6 +54,7 @@ func reset() -> void:
+ 	made = {}
+ 	_later.clear()
+ 	plume_ticks.clear()
++	_found.clear()
+ 	_next_puff.clear()
+ 	_clock = 0
+ 	warm()
+@@ -200,10 +202,28 @@ func step(S: SimState, frozen: bool, debris: VfxDebris, front: Callable, quality
+ 	var win: int = int(p("plume_window"))
+ 	while not plume_ticks.is_empty() and _clock - int(plume_ticks[0]) > win:
+ 		plume_ticks.pop_front()
+-	if quality <= 0 or reduced or _clock % int(p("scan_every")) != 0:
++	if quality <= 0 or reduced:
++		_found.clear()
+ 		return
++	# A whole planet has thousands of buildings: all of them in one tick is a hitch six times a second. Each tick looks at its own share; the scan tick reads
++	# only what was found (a building gutted since its share was looked at starts to smoke one scan later).
++	var every: int = maxi(1, int(p("scan_every")))
++	var n: int = S.buildings.size()
++	var share: int = (n + every - 1) / every
++	var from: int = (_clock % every) * share
++	for i in range(from, mini(from + share, n)):
++		var seen = S.buildings[i]
++		if seen.alive and WorldStructures.stage(seen) == 3:
++			_found.append(i)
++	if _clock % every != 0:
++		return
++	_found.sort()   # building order, as the whole walk had it
++	var found: Array = _found
++	_found = []
+ 	var shells: Array = []
+-	for i in range(S.buildings.size()):
++	for i in found:
++		if i >= n:
++			continue
+ 		var b = S.buildings[i]
+ 		if not b.alive or WorldStructures.stage(b) != 3:
+ 			continue

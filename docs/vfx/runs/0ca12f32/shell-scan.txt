@@ -1,0 +1,38 @@
+VFX grant and look gate: docs/perf/pending/pileon-chase/shell-scan.patch (sha1 a14afcc4), render/vfx/stages.gd
+2026-12-11. Before = HEAD 0ca12f322. After = the same plus the patch. Both with the same scratch capture hook. The patch also applies on 2c04d2a1d.
+Render only: no sim state, golden or data.
+
+GRANT: yes, as written. No change asked for.
+
+READ
+- Each tick looks at a tenth of the buildings. The scan tick reads only what was found, rechecks that it is still a shell, and sorts back into building
+  order. Every building is looked at once a cycle, so a newly gutted one is at most one scan (10 ticks) late. Reset, quality low and reduced motion
+  clear the list.
+- The first puff is attempted one scan later; later puffs keep the 30-tick spacing.
+
+LOOK PAIR (posed: one house at the fighters' own depth, building 473, gutted at tick 125 through the sim's own damageBuilding)
+- Pictures: docs/vfx/img/shell-scan/ default-reduce-flashing.png (the player's default), full-flashing.png, whole-screen.png.
+- 161 of 300 frames differ in each mode (ticks 140 to 300), only where the smoke is: at most 0.47% of the screen, largest channel difference 102.
+- Smoke counter read on screen: before attempts its first puff at tick 130, after at tick 140 (one scan later, as the patch says).
+- ON SCREEN IT RAN THE OTHER WAY HERE: before's tick-130 puff was refused by the existing puff area cap (the gutting's own dust filled it:
+  23569 + 6302 over a cap of 28533), so before's first visible smoke is its second puff at tick 160. After's tick-140 puff fits (cap then 30122).
+  So first visible smoke after a gutting can be 10 ticks later, the same, or 20 ticks earlier, by how much dust is still up. Same puffs, same size.
+- The posed scene's flash reads, 960x540: full 1.5 before and after PASS; default 1 before and after PASS.
+
+COLLAPSE CLIP (run-pixels, 1500 ticks, seed 12345, both sizes, worst of 4 readings)
+                      general  red  area-15%  2 s mem  dips  verdict
+  before  normal         3      0     3.5       2.5      0    FAIL (area-15% over 3; primary over 2.5)
+  after   normal         3      0     3.5       2.5      0    FAIL
+  before  reduced        2.5    0     3.5       2.5      0    FAIL (area-15% over 3)
+  after   reduced        2.5    0     3.5       2.5      0    FAIL
+- Before and after are the same pictures: 6000 frames a side, one frame (reduced 1024x768, tick 1173) differs by 1 pixel by 1 level.
+- The patch never engages in this scene: its shells (buildings 43, 44) are in the first tenth, which is looked at on the scan tick itself. A headless
+  probe over the 1500 ticks found no late shell.
+- So the collapse FAIL is main's own and not this patch's. Cause not looked for.
+
+CHECKS
+- effects_check on the patched copy: exit 0, 1357 ok, 0 FAIL, 0 script errors (322 s).
+
+SEEN, NOT CHANGED (all older than this patch)
+- The shells that smoke are the 4 nearest along the planet; depth is not counted, so shells far back can take the places.
+- The plume counter counts puffs the area cap refused.
