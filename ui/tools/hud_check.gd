@@ -148,6 +148,7 @@ func _run() -> void:
 	await _remap_every_layout()
 	await _right_hand_rules()
 	await _planet_map_rules()
+	await _planet_map_over_rules()
 	await _acc_rules()
 	await _legend_clear_rules()
 	await _answer_alert_rules()
@@ -533,6 +534,124 @@ func _planet_map_rules() -> void:
 	await _planet_map_sim_rules()
 
 
+# --- The whole flight on the match-over card (features.json planet_map_over, on top of planet_map) --------------------------------
+
+func _planet_map_over_rules() -> void:
+	_ok(not bool(UiData.feature("planet_map_over")), "flight map: it ships switched off")
+	# The two globes between them show the whole flight, the end of it in the middle of the first.
+	var st := {}
+	for i in range(400):
+		var a: float = float(i) * 0.021
+		UiPlanetMap.sample(st, {"tick": i * 8, "seed": 7, "marks": [], "paths": [{"slot": 0, "dir": Vector3(sin(a), 0.4 * sin(a * 0.7), cos(a)).normalized(), "out": false}], "calls": []})
+	var sc: Dictionary = UiPlanetMap.over_scene(st, [])
+	var va: Basis = sc["views"][0]
+	var vb: Basis = sc["views"][1]
+	var tr: PackedVector3Array = st["trails"][0]
+	var hidden := 0
+	for q in tr:
+		if q != Vector3.ZERO and UiPlanetMap.project(q, va).z < 0.0 and UiPlanetMap.project(q, vb).z < 0.0:
+			hidden += 1
+	var end: Vector3 = UiPlanetMap.project(tr[tr.size() - 1], va)
+	_ok(hidden == 0 and va.z.dot(vb.z) < -0.999 and vb.x.cross(vb.y).distance_to(vb.z) < 0.001 and absf(end.x) < 0.001 and absf(end.y) < 0.001 and end.z > 0.999, "flight map: the two sides together show all of it, with where it ended in the middle of the first, neither mirrored")
+	_ok(UiPlanetMap.over_scene({}, []).is_empty() and (sc["feed"]["marks"] as Array).size() == 1, "flight map: no flight, no map")
+	var near_n: int = UiPlanetMap.marks_shown(sc["feed"], va, Vector2.ZERO, 100.0).size()
+	var far_n: int = UiPlanetMap.marks_shown(sc["feed"], vb, Vector2.ZERO, 100.0).size()
+	var live: Array = UiPlanetMap.marks_shown({"marks": sc["feed"]["marks"]}, vb, Vector2.ZERO, 100.0)
+	_ok(near_n == 1 and far_n == 0 and live.size() == 1 and (live[0]["size"] as float) < 10.0, "flight map: where you ended is marked once, on its own side only (in play a mark round the back is still pinned to the rim)")
+	# Where it goes, at the sizes the Rail lays out: on the right under the facts, clear of the rail, the speech lanes and the right-hand plate.
+	var was_rail: bool = UiData.feature("menus_rail")
+	var was_min: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("minimal_hud", true)
+	var shown := 0
+	var bad: String = ""
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1600, 1200), Vector2(1024, 768), Vector2(1000, 600)]:
+		var l := UiLayout.new()
+		l.compute(sz)
+		var floor_y: float = minf(l.bark[0].position.y, l.bark[1].position.y) - 8.0 * l.s
+		var pp: Dictionary = UiPause.plan(sz, l.s, 1.0, false, {"over": true, "win": "Grist wins", "facts": ["Buildings lost: 12", "Craters: 5"], "map_top": maxf(l.plate[0].end.y, l.plate[1].end.y) + 12.0 * l.s})
+		var op: Dictionary = UiPlanetMap.over_plan(sz, pp, floor_y)
+		if op.is_empty():
+			continue
+		shown += 1
+		var card: Rect2 = op["card"]
+		var right_plate: Rect2 = l.plate[0] if l.plate[0].position.x > l.plate[1].position.x else l.plate[1]
+		var ok: bool = Rect2(Vector2.ZERO, sz).encloses(card) and not card.intersects(pp["card"]) and card.position.x > sz.x * 0.5 and card.end.y <= floor_y + 0.5 and not card.intersects(pp["detail_card"]) and not (pp["detail_card"] as Rect2).intersects(right_plate) and card.encloses(op["boxes"][0]) and card.encloses(op["boxes"][1]) and not (op["boxes"][0] as Rect2).intersects(op["boxes"][1]) and (op["boxes"][0] as Rect2).size.x >= UiPlanetMap.OVER_LEAST
+		if not ok and bad == "":
+			bad = str(sz)
+	_ok(bad == "" and shown >= 8, "flight map: on the right under the match's facts, in the right half, above the speech lanes, at %d of 11 shapes %s" % [shown, bad])
+	var l2 := UiLayout.new()
+	l2.compute(Vector2(1280, 720))
+	var plain: Dictionary = UiPause.plan(Vector2(1280, 720), l2.s, 1.0, false, {"over": true, "facts": ["Craters: 5"]})
+	var raised: Dictionary = UiPause.plan(Vector2(1280, 720), l2.s, 1.0, false, {"over": true, "facts": ["Craters: 5"], "map_top": 130.0})
+	var paused: Dictionary = UiPause.plan(Vector2(1280, 720), l2.s, 1.0, false, {"facts": ["Craters: 5"], "map_top": 130.0})
+	_ok((raised["detail_card"] as Rect2).position.y == 130.0 and (plain["detail_card"] as Rect2).position.y > 200.0 and (paused["detail_card"] as Rect2).position.y == (plain["detail_card"] as Rect2).position.y, "flight map: the match's facts move up only on a match-over card that has the map")
+	# In the HUD.
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.set_process(false)
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var where := [0.0]
+	hud.planet_map_fn = func(): return {"tick": int(where[0] * 600.0), "seed": 7, "marks": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0]))}], "paths": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0])), "out": false}], "calls": []}
+	var run := func(n: int, step: float) -> void:
+		for i in range(n):
+			where[0] += step
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	var up := func() -> bool: return hud._l_overmap.sig != null and hud._l_overcard.sig != null and hud._over_land[0].visible and hud._over_land[1].visible
+	var down := func() -> bool: return hud._l_overmap.sig == null and hud._l_overcard.sig == null and not hud._over_land[0].visible and not hud._over_land[1].visible
+	UiData.set_feature("planet_map", true)
+	await run.call(40, 0.03)
+	hud.show_pause_menu(true)
+	await run.call(20, 0.0)
+	var off_ship: bool = down.call() and (hud.pause_menu_plan()["detail_card"] as Rect2).position.y > 200.0
+	_ok(off_ship, "flight map: with its own switch off the match-over card is as it was, even with the map on")
+	hud._pm_close("resume")
+	UiData.set_feature("planet_map_over", true)
+	hud.show_pause_menu(false)
+	await run.call(3, 0.0)
+	var on_pause: bool = down.call()
+	hud._pm_close("resume")
+	hud.show_pause_menu(true)
+	hud.advance(1.0 / 60.0)
+	await process_frame
+	var sliding: float = float(hud._over["plan"]["offset"]) if not hud._over.is_empty() else 0.0
+	await run.call(20, 0.0)
+	_ok(on_pause and up.call() and sliding > 10.0 and float(hud._over["plan"]["offset"]) < 0.5, "flight map: it comes with the match-over card (not a pause), sliding in with its right side (%.0f px at first) and then standing still" % sliding)
+	var redraws: int = hud._l_overmap.redraws
+	await run.call(20, 0.0)
+	_ok(hud._l_overmap.redraws == redraws, "flight map: once in, it is not redrawn")
+	hud.set_option("planet_map", "off")
+	await run.call(2, 0.0)
+	var opt_off: bool = down.call()
+	hud.set_option("planet_map", "medium")
+	await run.call(2, 0.0)
+	var opt_on: bool = up.call()
+	hud.pause_menu_choose("quit") if UiPause.quit_listed() else hud.pause_menu_choose("new")
+	await run.call(2, 0.0)
+	var asking: bool = down.call()
+	_ok(opt_off and opt_on and asking, "flight map: Planet map Off takes it away, and so does a question over the card")
+	hud._pm_close("resume")
+	await run.call(2, 0.0)
+	var closed: bool = down.call()
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.show_pause_menu(true)
+	await run.call(3, 0.0)
+	hud.planet_map_fn = Callable()
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	await run.call(3, 0.0)
+	_ok(closed and down.call(), "flight map: it goes with the card, and a new match has no old flight to show")
+	hud._pm_close("resume")
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("planet_map", null)
+	UiData.set_feature("planet_map_over", null)
+	UiData.set_feature("menus_rail", was_rail)
+	UiData.set_feature("minimal_hud", was_min)
+
+
 ## The bridge on a real match: the map is fed from the sim's line and its bake, the land is the planet's own, and nothing in the sim is moved by it.
 func _planet_map_sim_rules() -> void:
 	var host_a := SimHost.new()
@@ -562,6 +681,10 @@ func _planet_map_sim_rules() -> void:
 	var S = host_a.S
 	_ok(S.frame != null and not hud._pm_sim.is_empty() and hud._pm_state.get("trails", {}).has(0) and hud._pm_state["trails"][0].size() >= 2, "planet map: a real match on the default planet feeds it (%d points in four seconds)" % (hud._pm_state.get("trails", {}).get(0, PackedVector3Array()) as PackedVector3Array).size())
 	_ok(hud._globe_land.built, "planet map: the land is the match's own planet, copied from its bake")
+	var second := UiGlobeLand.new()
+	second.take(hud._pm_field)
+	_ok(second.built, "flight map: a second globe of the same planet has its land at once")
+	second.free()
 	_ok((hud._pm_sim["places"] as Array).size() > 3 and (hud._pm_sim["ring"] as Array).size() == 2, "planet map: the planet's places and the ring you are on come with it (%d places)" % (hud._pm_sim["places"] as Array).size())
 	_ok(hashes_a == hashes_b and hashes_a.size() == 8, "planet map: the same match with and without the map has the same sim state throughout")
 	UiData.set_feature("planet_map", null)

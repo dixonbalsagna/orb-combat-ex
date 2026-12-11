@@ -338,6 +338,8 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var has_card: bool = not detail.is_empty()
 	var card_h: float = cpad * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_small * float(detail.size())
 	var card_top: float = maxf(vp.y * 0.34, 150.0 * cs)   # the middle of the right edge: clear of the player plates at the top corners and the legend at the foot
+	if over and st.has("map_top") and notice == "" and not p2_join:
+		card_top = minf(card_top, float(st["map_top"]))   # the flight map goes under the facts: they stand just below the right-hand plate
 	var card := Rect2(vp.x - margin - cw, card_top, cw, card_h) if has_card else Rect2(vp.x - margin, card_top, 0.0, 0.0)
 	# The join line as a chip above the card.
 	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")

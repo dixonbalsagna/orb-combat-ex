@@ -53,12 +53,23 @@ The disc is a share of the screen's height, and never more than **2.7% of the sc
 
 If a fighter does get behind it, it is not drawn, in one cut, and comes back a second after they leave (the control list's own rule). A distance chip that would sit on it goes just under it. A touch screen keeps the old small ring-map slot (phone work is parked).
 
-## 5. Not built
+## 5. The whole flight, on the match-over card
+
+**Switch:** `planet_map_over`, off, on top of `planet_map`. The Planet map row's Off hides it too.
+
+A card on the right, **Where you flew**, with two globes side by side: the side your flight ended on (you in the middle) and the far side. Between them they show the whole line, and nothing turns. A second player has a line and a diamond.
+
+- The match's facts move up to just under the right-hand plate to make room. The middle of the screen and the speech lanes stay clear.
+- Each globe is up to 30% of the screen's height (213 px at 1280x720). On a short or narrow screen, a touch screen, or the older card layout, there is no map and the card is as it was.
+- It slides in with the rest of the card and then stands still. With Reduce motion it cuts.
+- It can hide a fighter standing in the right half of the picture behind the card.
+
+## 6. Not built
 
 - **A globe in each half of a split screen.** Two of them would double the turning area past the flash line. One globe, for the screen.
-- **The whole trail, large, on the match-over screen,** and the extra readouts (laps, seed) in dev builds.
+- **The extra readouts** (laps, seed) in dev builds.
 - **The campaign screen's map** being the same globe.
 
-## 6. Cost
+## 7. Cost
 
 One quad with a small shader for the land; turning it changes three numbers. The land picture is 456 by 76 pixels, copied a face a frame at the match's start. The line, marks and loop are redrawn only when something moves a pixel: at most 700 points of trail. One new shader compiles the first time the map is shown.

@@ -244,6 +244,59 @@ static func ring_points(feed_now: Dictionary) -> PackedVector3Array:
 	return out
 
 
+# --- The whole flight, large, on the match-over card (features.json planet_map_over) -----------------------------------------
+
+const OVER_LEAST := 96.0   # a globe smaller than this says nothing: the card keeps its facts and has no map
+
+## Where it goes on the Rail's match-over card `p` (UiPause.plan): a card on the right, under the match's facts, holding two globes side by side (the side the flight ended on, and the far side), so the whole
+## of it shows with nothing turning. `floor_y` is the lowest it may reach (the speech lanes' top). {card, boxes: [Rect2, Rect2], title, fs, offset}, or {} where it does not fit.
+static func over_plan(vp: Vector2, p: Dictionary, floor_y: float) -> Dictionary:
+	if not p.has("rail") or bool(p.get("confirm", false)):
+		return {}
+	var cs: float = float(p["cs"])
+	var pad: float = float(p["pad"])
+	var gap: float = float(p["gap"])
+	var rail: Rect2 = p["card"]
+	var facts: Rect2 = p["detail_card"]
+	var top: float = facts.end.y + gap * 2.0 if bool(p["has_card"]) else facts.position.y
+	var fs: int = int(p["fs_kicker"])
+	var head: float = UiText.height(fs) * 1.5
+	var between: float = maxf(16.0 * cs, 10.0)
+	var d: float = floorf(minf(minf(floor_y - top - head - pad * 2.0, (vp.x * 0.42 - pad * 2.0 - between) * 0.5), vp.y * 0.30))
+	if d < OVER_LEAST:
+		return {}
+	var margin: float = maxf(vp.x * 0.03, 16.0)
+	var w: float = d * 2.0 + between + pad * 2.0
+	var title: String = UiData.t("prompt.over_map")
+	w = maxf(w, UiText.width(title.to_upper(), fs) + pad * 2.0)
+	var card := Rect2(vp.x - margin - w, top, w, head + d + pad * 2.0)
+	if card.position.x < rail.end.x + gap:
+		return {}
+	var x: float = card.position.x + (w - d * 2.0 - between) * 0.5
+	var boxes: Array = [Rect2(x, top + pad + head, d, d), Rect2(x + d + between, top + pad + head, d, d)]
+	return {"card": card, "boxes": boxes, "title": title, "fs": fs, "cs": cs, "offset": (1.0 - float(p["slide"])) * (vp.x - rail.size.x)}
+
+
+## What the two globes show: the same map's memory, a mark where each flight ended, and the two ways to face the planet. {} with no flight kept.
+static func over_scene(state: Dictionary, places: Array) -> Dictionary:
+	var trails: Dictionary = state.get("trails", {})
+	var marks: Array = []
+	for k in trails:
+		var tr: PackedVector3Array = trails[k]
+		if not tr.is_empty():
+			marks.append({"slot": marks.size(), "dir": tr[tr.size() - 1]})
+	if marks.is_empty():
+		return {}
+	var c: Vector3 = marks[0]["dir"]
+	var up: Vector3 = state.get("up", Vector3.UP)
+	up -= c * up.dot(c)
+	if up.length() < 0.1:
+		up = Vector3.RIGHT - c * c.x
+	up = up.normalized()
+	var right: Vector3 = up.cross(c).normalized()
+	return {"feed": {"marks": marks, "paths": [], "calls": [], "places": places, "pin": false}, "views": [Basis(right, up, c), Basis(-right, up, -c)]}
+
+
 ## The near-side runs of a trail as screen polylines.
 static func runs(tr: PackedVector3Array, v: Basis, c: Vector2, r: float) -> Array:
 	var local: PackedVector3Array = tr * Transform3D(v, Vector3.ZERO)   # into the view's own axes, in one native pass
@@ -259,6 +312,24 @@ static func runs(tr: PackedVector3Array, v: Basis, c: Vector2, r: float) -> Arra
 			cur = PackedVector2Array()
 	if cur.size() > 1:
 		out.append(cur)
+	return out
+
+
+## The marks one globe draws: [{pos, size, slot}]. One where two are together; a mark round the back is pinned to the rim, smaller, unless the feed says not to (`pin` false: the match-over card, where the other
+## globe is showing that side).
+static func marks_shown(feed_now: Dictionary, v: Basis, c: Vector2, r: float) -> Array:
+	var tiny: float = maxf(r * 0.1, 3.0)
+	var out: Array = []
+	for m in feed_now.get("marks", []):
+		var at: Dictionary = call_point((m as Dictionary)["dir"], v, c, r - tiny)
+		if bool(at["far"]) and not bool(feed_now.get("pin", true)):
+			continue
+		var pos: Vector2 = at["at"]
+		var together := false
+		for o in out:
+			together = together or pos.distance_to(o["pos"]) < tiny * 1.2
+		if not together:
+			out.append({"pos": pos, "size": tiny * (0.7 if bool(at["far"]) else 1.0), "slot": int((m as Dictionary)["slot"])})
 	return out
 
 
@@ -297,18 +368,10 @@ static func draw(ci: CanvasItem, rect: Rect2, state: Dictionary, feed_now: Dicti
 			ci.draw_polyline(line2, TRAIL, w, true)
 	# The marks: a circle for the first, a diamond for the second; one when they are together; smaller and on the rim when round the back.
 	var tiny: float = maxf(r * 0.1, 3.0)
-	var drawn: Array = []
-	for m in feed_now.get("marks", []):
-		var at: Dictionary = call_point((m as Dictionary)["dir"], v, c, r - tiny)
-		var pos: Vector2 = at["at"]
-		var together := false
-		for o in drawn:
-			together = together or pos.distance_to(o) < tiny * 1.2
-		if together:
-			continue
-		drawn.append(pos)
-		var size: float = tiny * (0.7 if bool(at["far"]) else 1.0)
-		if int((m as Dictionary)["slot"]) == 0:
+	for m in marks_shown(feed_now, v, c, r):
+		var pos: Vector2 = m["pos"]
+		var size: float = m["size"]
+		if int(m["slot"]) == 0:
 			ci.draw_circle(pos, size * 1.35, Color(0.0, 0.0, 0.0, 0.85))
 			ci.draw_circle(pos, size, ink)
 		else:

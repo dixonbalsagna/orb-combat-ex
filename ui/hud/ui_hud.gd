@@ -319,6 +319,10 @@ var _pm_rect := Rect2()
 var _pm_under := 99.0              # seconds since a body was last behind the globe
 const PM_CLEAR_HOLD := 1.0         # the globe stays away this long after the body has left, so it does not blink
 var _globe_land: UiGlobeLand
+var _l_overcard: UiLayer          # the match-over card's flight map (features.json planet_map_over): its card, its two lands, then the lines over them
+var _over_land: Array = []
+var _l_overmap: UiLayer
+var _over: Dictionary = {}        # its plan and what the two globes show, {} while it is not up
 var _l_tug: UiLayer           # the beam struggle's track, meeting point and beat (UiTug), only while one is on
 var _tug_plan: Dictionary = {}
 var _l_many: UiLayer          # the many-body markers (UiMany): one layer for all of them
@@ -399,6 +403,12 @@ func _ready() -> void:
 	_l_fbpill = _layer(_paint_fbpill)
 	_l_join = _layer(_paint_join)     # under the menus: the pause menu and How to play cover the join prompt, not the other way round
 	_l_pmenu = _layer(_paint_pmenu)
+	_l_overcard = _layer(_paint_overcard)
+	for i0 in range(2):
+		var land := UiGlobeLand.new()
+		add_child(land)
+		_over_land.append(land)
+	_l_overmap = _layer(_paint_overmap)
 	_l_howto = _layer(_paint_howto)
 	_l_gate_back = _layer(_paint_gate_back)   # the gate's opaque backdrop, under Settings (opened from the gate) and over the match
 	_l_settings = _layer(_paint_settings)
@@ -467,7 +477,7 @@ func _chip_layer(slot: int) -> UiLayer:
 
 
 func _all_layers() -> Array:
-	return [_l_caption, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
+	return [_l_caption, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
 
 
 ## Total redraws of every layer so far, for the perf counters.
@@ -963,6 +973,7 @@ func _update_layers() -> void:
 	_l_ring_base.update_sig(1 if ring_on else null)
 	_l_ring.update_sig(UiSplit.ring_sig(_split) if ring_on else null)
 	_update_globe()
+	_update_over_map()
 	_update_alert()
 	var chips: Array = []
 	if not _split.is_empty() and anchor_fn.is_valid() and _lb < 0.5:
@@ -1208,6 +1219,55 @@ func _update_globe() -> void:
 func _globe_off() -> void:
 	_globe_land.visible = false
 	_l_globe.update_sig(null)
+
+
+## The whole flight on the match-over card (features.json planet_map_over, on top of planet_map; the Planet map option's Off hides it too). It slides in with the card's right side and then stands still.
+func _over_map_wanted() -> bool:
+	return _pm_open and _pm_over and not _pm_confirm and not _pm_quit and UiData.feature("planet_map_over") and _map_size() != "" and not bool(opts["touch_ui"]) and not (_pm_state.get("trails", {}) as Dictionary).is_empty()
+
+
+func _update_over_map() -> void:
+	_over = {}
+	if _over_map_wanted():
+		var floor_y: float = minf(layout.bark[0].position.y, layout.bark[1].position.y) - 8.0 * layout.s
+		var plan: Dictionary = UiPlanetMap.over_plan(layout.vp, pause_menu_plan(), floor_y)
+		var scene: Dictionary = UiPlanetMap.over_scene(_pm_state, _pm_sim.get("places", []))
+		if not plan.is_empty() and not scene.is_empty():
+			_over = {"plan": plan, "scene": scene}
+	if _over.is_empty():
+		for land in _over_land:
+			land.visible = false
+		_l_overcard.update_sig(null)
+		_l_overmap.update_sig(null)
+		return
+	var p: Dictionary = _over["plan"]
+	var off := Vector2(float(p["offset"]), 0.0)
+	for i in range(2):
+		var box: Rect2 = p["boxes"][i]
+		(_over_land[i] as UiGlobeLand).show_at(Rect2(box.position + off, box.size), _over["scene"]["views"][i], _pm_field)
+	var key: Array = [Rect2i(p["card"]), int(off.x), str(p["title"]), int(p["fs"])]
+	_l_overcard.update_sig(key)
+	_l_overmap.update_sig(key + [Vector3i((_over["scene"]["views"][0] as Basis).z * 200.0), (_pm_state.get("trails", {}) as Dictionary).values().map(func(t): return t.size())])
+
+
+func _paint_overcard(ci: CanvasItem) -> void:
+	if _over.is_empty():
+		return
+	var p: Dictionary = _over["plan"]
+	var card: Rect2 = p["card"]
+	UiText.no_outline = true
+	UiRail.draw_card(ci, Rect2(card.position + Vector2(float(p["offset"]), 0.0), card.size), str(p["title"]), [], int(p["fs"]), int(p["fs"]), float(p["cs"]))
+	UiText.no_outline = false
+
+
+func _paint_overmap(ci: CanvasItem) -> void:
+	if _over.is_empty():
+		return
+	var p: Dictionary = _over["plan"]
+	var off := Vector2(float(p["offset"]), 0.0)
+	for i in range(2):
+		var box: Rect2 = p["boxes"][i]
+		UiPlanetMap.draw(ci, Rect2(box.position + off, box.size), _pm_state, _over["scene"]["feed"], _over["scene"]["views"][i], layout.s)
 
 
 ## Whether a fighter is behind the globe (or was within the last second): it is then not drawn, a clean cut, never a fade, as the control legend does (legend_clear).
@@ -3034,7 +3094,7 @@ func pause_menu_plan() -> Dictionary:
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
 	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_kbd": _join_kbd, "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
-		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world})
+		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
 
 
 func _paint_pmenu(ci: CanvasItem) -> void:
@@ -5098,7 +5158,7 @@ func _touch_intro_alpha() -> float:
 
 ## The layers that are the fight's HUD (every one but the menus and cards over it and the skip hint): hidden through the intro phase.
 func _play_layers() -> Array:
-	var skip: Array = [_l_pmenu, _l_howto, _l_settings, _l_remap, _l_fb, _l_intro, _l_events]   # the events layer keeps the captions of the intro's spoken lines
+	var skip: Array = [_l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_intro, _l_events]   # the events layer keeps the captions of the intro's spoken lines
 	skip.append_array(_l_form)   # the chips fold the intro alpha into their holders
 	var out: Array = []
 	for l in _all_layers():

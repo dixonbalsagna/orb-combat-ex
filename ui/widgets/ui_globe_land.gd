@@ -40,6 +40,10 @@ void fragment() {
 const COLOURS: Array = ["#1d4a6e", "#4d7a35", "#27572c", "#ab8c4c", "#6b645a", "#c3ced6", "#8fa4b4", "#7d8087", "#8b8e96"]
 const SEA := 0
 
+static var _made_of = null          # the field whose picture was made last, and that picture: a second globe of the same planet has it at once
+static var _made: Texture2D = null
+static var _made_cells := 75.0
+
 var _mat: ShaderMaterial
 var _field = null
 var _side := 0
@@ -81,6 +85,13 @@ func take(field) -> void:
 			built = false
 			_material().set_shader_parameter("has_land", false)
 		return
+	if not is_same(field, _field) and is_same(field, _made_of) and _made != null:
+		_field = field
+		_material().set_shader_parameter("cells", _made_cells)
+		_material().set_shader_parameter("land", _made)
+		_material().set_shader_parameter("has_land", true)
+		built = true
+		return
 	if not is_same(field, _field):
 		_field = field
 		_side = int(field.N) / int(field.stride) + 1
@@ -96,7 +107,10 @@ func take(field) -> void:
 	if _face >= 6:
 		var img := Image.create_from_data(6 * _side, _side, false, Image.FORMAT_RGB8, _bytes)
 		_material().set_shader_parameter("cells", float(_side - 1))
-		_material().set_shader_parameter("land", ImageTexture.create_from_image(img))
+		_made = ImageTexture.create_from_image(img)
+		_made_of = _field
+		_made_cells = float(_side - 1)
+		_material().set_shader_parameter("land", _made)
 		_material().set_shader_parameter("has_land", true)
 		built = true
 		_bytes = PackedByteArray()
