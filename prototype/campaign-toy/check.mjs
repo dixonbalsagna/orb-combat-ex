@@ -54,6 +54,7 @@ for (const key of DATA.order) {
   ok(sv.eps.length === 2 && e.col === 2 && !e.done, key + ': the sample is not at episode 2, fight 3');
   ok(sv.eps[0].done && sv.eps[0].won && sv.eps[0].trail.length === 6, key + ': episode 1 did not air in five fights');
   ok(p.places.every(x => x.name && !BAD.test(x.name)), key + ': a place has no name');
+  ok(T.stateOf(sv, p.hub.id) === 'standing', key + ': the sample opens with the hub city ' + T.stateOf(sv, p.hub.id));
   ok(p.places.filter(x => x.canon).length === (key === 'planet-7-medium' ? 4 : 0), key + ': canon place count');
   sv.eps.forEach(ep => ep.columns.forEach((c, i) => { if (i < 4) c.sites.forEach(s => ok(Math.abs(s.arc) >= p.band[0] - 1e-6 && Math.abs(s.arc) <= p.band[1] + 1e-6, key + ': a choice ' + s.arc.toFixed(1) + ' degrees away is outside the band')); ok(c.sites.length >= 1 && c.sites.length <= 3, key + ': ' + c.sites.length + ' choices'); }));
 }

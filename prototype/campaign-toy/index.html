@@ -357,6 +357,7 @@ function sampleSave(planetKey, len) { // "you have played before": episode 1 air
   const sv = newArc(planetKey, 'sample-arc-1', 'Your fighter', len || 3);
   if (sv.episodes > 1) { for (let i = 0; i < 5; i++) autoFight(sv); beginEpisode(sv); }
   autoFight(sv); autoFight(sv);
+  delete sv.wear[planet(planetKey).hub.id]; // the sample opens with the hub city standing, whatever the seed did there: a first look should not be the home city fallen
   return sv;
 }
 const changedIn = (sv, e) => e.used.filter(id => stateOf(sv, id) !== 'standing').map(id => planet(sv.planet).byId[id].name + ' ' + stateOf(sv, id));
