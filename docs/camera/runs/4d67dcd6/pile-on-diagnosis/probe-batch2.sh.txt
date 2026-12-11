@@ -1,0 +1,10 @@
+#!/bin/bash
+# pile-on-calm step 1: the probe's variants, 6 single-player runs of 3600 ticks each, three lanes.
+SP="${SP}"
+G="$SP/j3p/gr.sh"
+lane(){ for job in "$@"; do T=${job%%:*}; V=${job##*:}; bash "$G" $T pb2_${T}_$V res://pile_probe.gd --runs=0,1,2,3,4,5 --ticks=3600 --variant=$V; done; }
+lane pcm:base pcm:duel &
+lane pco:base &
+lane pcm:nopack pco:nopack &
+wait
+echo batch2-done > "$SP/pile/batch2.done"

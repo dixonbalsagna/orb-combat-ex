@@ -1,0 +1,546 @@
+extends SceneTree
+## CAMERA SCRATCH (pile-on-calm, step 1): what moves the one view in a single-player Pile-On, and how often. Simulation's gate runs (the host's
+## own setup, the gate pad on seat 0, the seat alone), a SplitRig set as the game sets it (Reduce flashing on, as every build players get),
+## stepped after each tick. Per run: the camera's motion on the screen (speed, reversals, rapid reversals, acceleration, jerk, wander), the aim's,
+## the framing set's changes (partner, in-reach, weight turns, the centre pull's side), the layout's (mode, cuts, shots) and the launches.
+##   -- [--runs=0,1,...] [--ticks=3600] [--variant=base|nolaunch|nobrawl|noread|noswing|nopack|nopull|calm]
+const OFF_LIMIT: int = 15          # own_pane_check's limit: a body may be out of every picture this many ticks in a row
+const REACH: float = CamParams.HORDE_REACH_BH * CamParams.BODY_H   # 600: a pack body this near the seat it fights is in reach (the pack's lanes hold it at 68 to 170)
+const POP: float = 0.5            # a step a tick over this much of the width, with no cut, is a pop
+const SPEED: float = 25.0         # the seam pass: units a tick (seam_sweep's) ...
+const SPAN: float = 3000.0        # ... over this span centred on the seam
+const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the gates' (the host's own setup)
+const LEVELS: Array = ["easy", "medium", "hard"]
+const JUMP: float = 3000.0       # a seat moved this far in one tick, or above SKY, was sent by the sim, not flown: a sim find, and the run's read stops there
+const SKY: float = 15000.0
+
+var VW: float = 1280.0
+var VH: float = 720.0
+var from_i: int = 0
+var to_i: int = 12
+var max_ticks: int = 3600
+var trace_i: int = -1
+var only: Array = []   # --runs=a,b,c: these runs only
+var fails: int = 0
+var checks: int = 0
+
+
+func _ok(c: bool, what: String) -> void:
+	checks += 1
+	if not c:
+		fails += 1
+		print("FAIL  " + what)
+
+
+## The pad's memory between ticks, a seat each (the gates' pad).
+class Pad:
+	var seat: int = 0
+	var seed: int = 1
+	var plans: Dictionary = {}
+	var seen: Dictionary = {}
+	var lastPress: int = -1000
+
+
+static func _r(seed: int, key: String, n: int) -> float:
+	return SimRng.keyed(seed, key, n)
+
+
+static func _near(S: SimState, s: int):
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd.phase < 1 or f.hd.phase > 5:
+			continue
+		var d: float = DirBands.dist(a, f)
+		if d < bd:
+			bd = d
+			best = f
+	return best
+
+
+static func _odd(i: SimIntent, u: int) -> void:
+	match u:
+		0: i.heavy = true
+		1: i.sig = true
+		2: i.context = true
+		3:
+			i.mode = 1
+			i.light = true
+		4:
+			i.mode = 1
+			i.heavy = true
+		5:
+			i.rsStart = true
+			i.rsHeld = true
+			i.rsDir = 1
+		6:
+			i.rsStart = true
+			i.rsHeld = true
+			i.rsMask = 2
+			i.rsDir = 1
+		7:
+			i.lightHeld = true
+			i.upgrade = 1
+		8: i.charge = true
+
+
+## The gates' pad (sim/core/tools/horde_gates.gd `_intent`), unchanged.
+static func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[p.seat]
+	if a.out or a.hd.phase == 7 or a.ai != null:
+		return i
+	if t % 37 == 0:
+		_odd(i, int(_r(p.seed, "gate.odd", t) * 9.0) % 9)
+		return i
+	var M = _near(S, p.seat)
+	var reach: float = DirHorde.lungeReach(S)
+	if M != null:
+		var d: float = DirBands.dist(a, M)
+		var dx: float = SimWrap.sdx(a.x, M.x)
+		if d > reach * 0.7:
+			i.mx = 1.0 if dx > 0.0 else -1.0
+			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+			i.dash = absf(dx) > 1500.0
+	var target = null
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
+			continue
+		var key: int = k * 1000003 + f.hd.at
+		if not p.seen.has(key):
+			p.seen[key] = t
+			var how: int = 0
+			if _r(p.seed, "pad.defend", key) < 0.5:
+				var u: float = _r(p.seed, "pad.how", key)
+				how = 1 if u < 0.6 else (2 if u < 0.8 else 3)
+			p.plans[key] = [how, f.hd.at]
+		if t - int(p.seen[key]) >= 12 and target == null:
+			target = f
+	for key in p.plans.keys():
+		var pl: Array = p.plans[key]
+		var due: int = int(pl[1]) - S.tick
+		if due < -3:
+			p.plans.erase(key)
+			continue
+		match int(pl[0]):
+			1:
+				if due <= 10:
+					i.guard = true
+					i.guardPress = due == 10
+			2:
+				if due == 4:
+					i.guard = true
+					i.guardPress = true
+			3:
+				if due == 6:
+					i.dodge = true
+	if i.guard or i.dodge:
+		return i
+	if t - p.lastPress >= 15 and M != null and (DirBands.dist(a, M) <= reach or target != null):
+		p.lastPress = t
+		if _r(p.seed, "pad.wide", t) < 0.1:
+			return i
+		if target != null:
+			i.mx = 1.0 if SimWrap.sdx(a.x, target.x) > 0.0 else -1.0
+		i.light = true
+	return i
+
+
+## Whether a body's chest is in pane p's picture, drawn there at least `share` of the pixel (own_pane_check's rule).
+func _in_pane(fr: SplitFrame, f, p: int, share: float) -> bool:
+	var sp: Vector2 = fr.screen_pos(p, f.x, f.y + CamParams.CHEST, float(f.z))
+	if sp.x < 0.0 or sp.x > VW or sp.y < 0.0 or sp.y > VH:
+		return false
+	if not fr.shows(1):
+		return p == 0
+	var w1: float = fr.weight1(sp)
+	return (w1 if p == 1 else 1.0 - w1) > share
+
+
+func _seen(fr: SplitFrame, f, share: float) -> bool:
+	for p in range(2):
+		if (p == 0 or fr.shows(p)) and _in_pane(fr, f, p, share):
+			return true
+	return false
+
+
+func _pos(S: SimState) -> Array:
+	var o: Array = []
+	for f in S.fighters:
+		var rt: String = "-"
+		if f.rush != null:
+			rt = "rush>%d" % S.fighters.find(f.rush.tgt) if f.rush.tgt != null else "rush>pt"
+		o.append("%.0f,%.0f %s %s vy %.0f" % [f.x, f.y, str(f.state), rt, f.vy])
+	return o
+
+
+func _rig(S: SimState, reduced: bool) -> SplitRig:
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")   # (as render/core/main.gd sets it, the globe ground on)
+	rig.peak_launch = CamPlaces.piece("peakLaunch")
+	rig.launch_director = CamPlaces.piece("launchDirector")
+	rig.close_brawl = CamPlaces.piece("closeBrawl")
+	rig.readable = CamPlaces.piece("readable")
+	rig.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	rig.follow_through = CamPlaces.piece("followThrough")
+	rig.flight_reveal = CamPlaces.piece("flightReveal")
+	rig.flat_mode = CamPlaces.flat_mode()
+	rig.flash_reduced = reduced
+	rig.reset(S, VW, VH)
+	return rig
+
+
+
+var variant: String = "base"
+var tr0: int = -1
+var tr1: int = -1
+const VMIN: float = 0.05     # a direction counts when the picture moves at least this much of the width a second
+const RAPID: int = 30        # a reversal within this many ticks of the last one is rapid
+
+class Ax:
+	var last_s: int = 0
+	var last_t: int = -100000
+	var rev: int = 0
+	var rapid: int = 0
+	func feed(v: float, t: int) -> void:
+		if absf(v) * 60.0 < 0.05:
+			return
+		var s: int = 1 if v > 0.0 else -1
+		if last_s != 0 and s != last_s:
+			rev += 1
+			if t - last_t <= 30:
+				rapid += 1
+			last_t = t
+		last_s = s
+
+func _ph(S: SimState) -> Array:
+	var o: Array = []
+	for k in range(2, S.fighters.size()):
+		var f = S.fighters[k]
+		o.append("out" if f.out else ("%d@%.0f" % [f.hd.phase, SimWrap.sdx(S.fighters[0].x, f.x)] if f.hd != null else "-"))
+	return o
+
+
+func _run2(i: int) -> void:
+	var lv: String = LEVELS[i % 3]
+	var seed: int = 1000 + i
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = lv
+	su = WorldDefault.apply(su, seed, true)
+	if variant == "duel":
+		su["horde"] = false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": variant == "duel", "p2": true}, su)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var p := Pad.new()
+	p.seat = 0
+	p.seed = seed * 31
+	var rig: SplitRig = _rig(S, true)
+	if variant == "nolaunch":
+		rig.peak_launch = false
+		rig.launch_director = false
+		rig.follow_through = false
+		rig.flight_reveal = false
+	elif variant == "nobrawl":
+		rig.close_brawl = false
+	elif variant == "noread":
+		rig.readable = false
+	elif variant == "noswing":
+		rig.swing_view = false
+	elif variant == "nopack":
+		rig.dbg_pack_off = true
+	elif variant == "nopull":
+		rig.dbg_no_pull = true
+	rig.reset(S, VW, VH)
+	var ax := [Ax.new(), Ax.new(), Ax.new()]
+	var am := [Ax.new(), Ax.new()]
+	var pv := Vector3.ZERO
+	var pa := Vector3.ZERO
+	var have := 0
+	var n := 0
+	var spd := 0.0
+	var a2 := 0.0
+	var j2 := 0.0
+	var amax := 0.0
+	var fast := 0
+	var win_path := 0.0
+	var win_net := 0.0
+	var wins := 0
+	var wander_bad := 0
+	var wander_sum := 0.0
+	var prev: SplitFrame = null
+	var pmx := 0.0
+	var pmy := 0.0
+	var aim_spd := 0.0
+	var partner := -9
+	var c := {"partner": 0, "reach": 0, "wturn": 0, "pull": 0, "mode": 0, "cuts": 0, "solo": 0, "pk": 0, "e": 0, "launch": 0, "chase": 0, "trans": 0.0, "pullw": 0.0}
+	var reach: Array = []
+	var wd: Array = []
+	var wp: Array = []
+	var pull_s := 0
+	var last_mode := ""
+	var last_solo := ""
+	var last_pk := ""
+	var last_e := 0.0
+	var last_chase := -1
+	var qx_hist: Array = []
+	var qz_hist: Array = []
+	var launched_t := -100000
+	var inbox := 0
+	var offscr := 0
+	var q_over := 0
+	var q_max := 0.0
+	var z_over := 0
+	var z_max := 0.0
+	var ema := 0.0
+	var d_s := 0
+	var drift_rev: Array = []
+	var drift_turn := 0
+	var face_t := -100000
+	var last_face := 0.0
+	var zema := 0.0
+	var z_s := 0
+	var zoom_rev: Array = []
+	var who: Array = []
+	var wprev: Array = []
+	var tgt_in := 0
+	var tgt_n := 0
+	var ph_was: Array = []
+	var wind_out := 0
+	var wind_all := 0
+	var cnt := 0
+	for t in range(max_ticks):
+		var ins: Array = [null, null, null, null, null]
+		if variant != "duel":
+			ins[0] = _intent(S, p, t)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for e in ev:
+			if String(SplitRig._ef(e, "type", "")) == "launch":
+				c.launch += 1
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		if fr.mode != last_mode:
+			if last_mode != "":
+				c.mode += 1
+			last_mode = fr.mode
+		if rig.solo_kind != last_solo:
+			if rig.solo_kind != "":
+				c.solo += 1
+			last_solo = rig.solo_kind
+		if rig._pk_phase != last_pk:
+			if rig._pk_phase != "" and last_pk == "":
+				c.pk += 1
+			last_pk = rig._pk_phase
+		if fr.e > 0.01 and last_e <= 0.01:
+			c.e += 1
+		last_e = fr.e
+		if rig.chase_slot != last_chase:
+			if rig.chase_slot >= 0:
+				c.chase += 1
+			last_chase = rig.chase_slot
+		# the framing set
+		if rig._many_partner != partner:
+			if partner != -9:
+				c.partner += 1
+			partner = rig._many_partner
+		var nb: int = mini(S.fighters.size(), rig._many_w.size())
+		while reach.size() < nb:
+			reach.append(false)
+			wd.append(0)
+			wp.append(0.0)
+		var tr := 0
+		for k in range(2, nb):
+			var r: bool = rig._in_reach(S, k)
+			if r != bool(reach[k]) and t > 0:
+				c.reach += 1
+			reach[k] = r
+			var w: float = float(rig._many_w[k])
+			var d: int = 0 if absf(w - float(wp[k])) < 1e-9 else (1 if w > float(wp[k]) else -1)
+			if d != 0:
+				if int(wd[k]) != 0 and d != int(wd[k]):
+					c.wturn += 1
+				wd[k] = d
+			wp[k] = w
+			if w > 0.0 and w < 1.0:
+				tr += 1
+		c.trans += tr
+		if rig._many_dbg.size() >= 3:
+			var pl: float = float(rig._many_dbg[2]) * float(fr.cam_z[0]) / VW
+			c.pullw += absf(pl)
+			if absf(pl) > 0.01:
+				var s: int = 1 if pl > 0.0 else -1
+				if pull_s != 0 and s != pull_s:
+					c.pull += 1
+				pull_s = s
+		# the picture's motion (pane 0)
+		if fr.cut:
+			c.cuts += 1
+			have = 0
+		if prev != null and not fr.cut:
+			var z: float = float(fr.cam_z[0])
+			var v := Vector3(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * z / VW, (float(fr.cam_y[0]) - float(prev.cam_y[0])) * z / VW, log(z / float(prev.cam_z[0])))
+			ax[0].feed(v.x, t)
+			ax[1].feed(v.y, t)
+			ax[2].feed(v.z * 0.5, t)
+			var sp: float = Vector2(v.x, v.y).length() * 60.0
+			spd += sp
+			if sp > 0.25:
+				fast += 1
+			if have >= 1:
+				var a: Vector3 = (v - pv) * 3600.0
+				a2 += Vector2(a.x, a.y).length_squared()
+				amax = maxf(amax, Vector2(a.x, a.y).length())
+				if have >= 2:
+					var j: Vector3 = (a - pa) * 60.0
+					j2 += Vector2(j.x, j.y).length_squared()
+				pa = a
+			pv = v
+			have += 1
+			n += 1
+			win_path += absf(v.x)
+			win_net += v.x
+			if t % 60 == 59:
+				if win_path > 0.05:
+					var wdr: float = win_path / maxf(absf(win_net), 1e-6)
+					wins += 1
+					wander_sum += minf(wdr, 20.0)
+					if wdr > 2.0:
+						wander_bad += 1
+				win_path = 0.0
+				win_net = 0.0
+			if t >= tr0 and t <= tr1:
+				var rs := ""
+				for k in range(2, nb):
+					rs += "%d%s%.2f " % [k, "R" if bool(reach[k]) else "-", float(rig._many_w[k])]
+				print("  T%d vx %+.4f vy %+.4f vz %+.4f | aim %.0f,%.0f | partner %d | %s| pull %s ph %s" % [t, v.x, v.y, v.z, float(rig._pmx), float(rig._pmy), rig._many_partner, rs, str(rig._many_dbg[2]) if rig._many_dbg.size() > 2 else "-", str(_ph(S))])
+			var zz: float = float(fr.cam_z[0])
+			var avx: float = SimWrap.sdx(pmx, float(rig._pmx)) * zz / VW
+			var avy: float = (float(rig._pmy) - pmy) * zz / VW
+			am[0].feed(avx, t)
+			am[1].feed(avy, t)
+			aim_spd += Vector2(avx, avy).length() * 60.0
+		pmx = float(rig._pmx)
+		pmy = float(rig._pmy)
+		if variant != "duel" and not fr.cut:
+			cnt += 1
+			var A0 = S.fighters[0]
+			if A0.state == "launched":
+				launched_t = t
+			if float(A0.face) != last_face and t > 0:
+				face_t = t
+			last_face = float(A0.face)
+			var q: Vector2 = fr.screen_pos(0, A0.x, A0.y + CamParams.CHEST, float(A0.z))
+			q = Vector2(q.x / VW, q.y / VH)
+			if q.x >= 0.15 and q.x <= 0.85 and q.y >= 0.125 and q.y <= 0.875:
+				inbox += 1
+			if q.x < 0.0 or q.x > 1.0 or q.y < 0.0 or q.y > 1.0:
+				offscr += 1
+			qx_hist.append(q.x)
+			qz_hist.append(log(float(fr.cam_z[0])))
+			if qx_hist.size() > 61:
+				qx_hist.pop_front()
+				qz_hist.pop_front()
+			if qx_hist.size() == 61 and t - launched_t > 60:
+				var dq: float = absf(float(qx_hist[60]) - float(qx_hist[0]))
+				q_max = maxf(q_max, dq)
+				if dq > 0.25:
+					q_over += 1
+				var dz: float = absf(float(qz_hist[60]) - float(qz_hist[0]))
+				z_max = maxf(z_max, dz)
+				if dz > log(1.2):
+					z_over += 1
+			if prev != null:
+				var vx2: float = SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * float(fr.cam_z[0]) / VW * 60.0
+				ema += (vx2 - ema) * (1.0 - exp(-1.0 / 15.0))
+				if absf(ema) > 0.03:
+					var sg: int = 1 if ema > 0.0 else -1
+					if d_s != 0 and sg != d_s and t - launched_t > 60:
+						if t - face_t <= 30:
+							drift_turn += 1
+						else:
+							drift_rev.append(t)
+					d_s = sg
+				var vz2: float = log(float(fr.cam_z[0]) / float(prev.cam_z[0])) * 60.0
+				zema += (vz2 - zema) * (1.0 - exp(-1.0 / 15.0))
+				if absf(zema) > 0.02:
+					var zs: int = 1 if zema > 0.0 else -1
+					if z_s != 0 and zs != z_s and t - launched_t > 60:
+						zoom_rev.append(t)
+					z_s = zs
+			var nb2: int = mini(S.fighters.size(), rig._many_w.size())
+			while wprev.size() < nb2:
+				wprev.append(0.0)
+				ph_was.append(-1)
+			for k in range(2, nb2):
+				var wk: float = float(rig._many_w[k])
+				var was_in: bool = float(wprev[k]) >= 0.5
+				var now_in: bool = wk >= 0.5
+				if was_in != now_in and t > 0:
+					who.append(t)
+				wprev[k] = wk
+				var Fk = S.fighters[k]
+				var phk: int = -1 if (Fk.out or Fk.hd == null) else int(Fk.hd.phase)
+				if phk == 3 and int(ph_was[k]) != 3 and int(S.horde.mark[k]) == 0:
+					wind_all += 1
+					var pk2: Vector2 = fr.screen_pos(0, Fk.x, Fk.y + CamParams.CHEST, float(Fk.z))
+					if pk2.x < 0.0 or pk2.x > VW or pk2.y < 0.0 or pk2.y > VH:
+						wind_out += 1
+				ph_was[k] = phk
+		prev = fr.duplicate()
+		if S.horde != null and S.horde.over != 0:
+			break
+	var mins: float = maxf(float(n) / 3600.0, 1e-6)
+	print("PILE %s run %d seed %d %s ticks %d | cam: speed %.3f w/s, fast %.1f%%, rev/min x %.1f y %.1f zoom %.1f (rapid x %.1f y %.1f zoom %.1f), accel rms %.2f max %.1f w/s2, jerk rms %.1f w/s3, wander %.2f (bad %d of %d s) | aim: speed %.3f, rev/min x %.1f y %.1f (rapid %.1f %.1f) | set: partner %.1f/min, reach flips %.1f/min, weight turns %.1f/min, bodies easing %.2f, pull %.3f w, pull side flips %.1f/min | layout: mode %.1f/min, cuts %.1f/min, solo %.1f/min, peak %.1f/min, e %.1f/min, chase %.1f/min | launches %.1f/min" % [
+		variant, i, seed, lv, n, spd / maxf(n, 1), 100.0 * fast / maxf(n, 1), ax[0].rev / mins, ax[1].rev / mins, ax[2].rev / mins, ax[0].rapid / mins, ax[1].rapid / mins, ax[2].rapid / mins,
+		sqrt(a2 / maxf(n, 1)), amax, sqrt(j2 / maxf(n, 1)), wander_sum / maxf(wins, 1), wander_bad, wins,
+		aim_spd / maxf(n, 1), am[0].rev / mins, am[1].rev / mins, am[0].rapid / mins, am[1].rapid / mins,
+		c.partner / mins, c.reach / mins, c.wturn / mins, c.trans / maxf(n, 1), c.pullw / maxf(n, 1), c.pull / mins,
+		c.mode / mins, c.cuts / mins, c.solo / mins, c.pk / mins, c.e / mins, c.chase / mins, c.launch / mins])
+	if variant != "duel":
+		var mx10 := func(ts: Array) -> int:
+			var best := 0
+			for a in range(ts.size()):
+				var b := a
+				while b < ts.size() and int(ts[b]) - int(ts[a]) < 600:
+					b += 1
+				best = maxi(best, b - a)
+			return best
+		var close2 := 0
+		for a in range(1, who.size()):
+			if int(who[a]) - int(who[a - 1]) < 120:
+				close2 += 1
+		var m2: float = maxf(float(cnt) / 3600.0, 1e-6)
+		print("PASS %s run %d | 1 framed changes %.1f/min (within 2 s of the last: %d) | 3 fighter moved >0.25 w in 1 s: %.1f%% of ticks (max %.2f) | 4 in the middle box %.1f%%, off screen %d ticks | 5 drift reversals %.1f per 10 s (max in 10 s %d; after a turn %d) | 6 zoom >20%% in 1 s: %.1f%% (max %.0f%%), zoom reversals %.1f per 10 s (max %d) | 9 cuts %d | 10 wind-ups at you begun outside the picture %d of %d" % [
+			variant, i, who.size() / m2, close2, 100.0 * q_over / maxf(cnt, 1), q_max, 100.0 * inbox / maxf(cnt, 1), offscr, drift_rev.size() / m2 / 6.0, mx10.call(drift_rev), drift_turn,
+			100.0 * z_over / maxf(cnt, 1), 100.0 * (exp(z_max) - 1.0), zoom_rev.size() / m2 / 6.0, mx10.call(zoom_rev), c.cuts, wind_out, wind_all])
+	SimCore.dispose(S)
+
+
+func _initialize() -> void:
+	var runs: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--runs="):
+			for r in a.substr(7).split(","):
+				runs.append(int(r))
+		elif a.begins_with("--ticks="):
+			max_ticks = int(a.substr(8))
+		elif a.begins_with("--trace="):
+			var q: PackedStringArray = a.substr(8).split("-")
+			tr0 = int(q[0])
+			tr1 = int(q[1])
+		elif a.begins_with("--variant="):
+			variant = a.substr(10)
+	if runs.is_empty():
+		runs = [0, 1, 2, 3, 4, 5]
+	for i in runs:
+		_run2(i)
+	print("pile-done")
+	quit(0)

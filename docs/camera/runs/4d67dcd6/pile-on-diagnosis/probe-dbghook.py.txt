@@ -1,0 +1,10 @@
+import sys
+p=sys.argv[1]; s=open(p,encoding='utf-8').read()
+def rep(old,new):
+    global s
+    c=s.count(old); assert c==1, (c, old[:70])
+    s=s.replace(old,new,1)
+rep("var _many_dbg: Array = []\n","var _many_dbg: Array = []\nvar dbg_pack_off: bool = false   # CAMERA SCRATCH (pile-on diagnosis): no pack body has weight in the framing set\nvar dbg_no_pull: bool = false    # CAMERA SCRATCH: the set's centre pulls the focus nowhere\n")
+rep("\t\tvar w: float = float(_many_w[k])\n\t\tw = move_toward(w, tgt,","\t\tif dbg_pack_off:\n\t\t\ttgt = 0.0\n\t\tvar w: float = float(_many_w[k])\n\t\tw = move_toward(w, tgt,")
+rep("\tvar pull: float = clampf(centre - rel_mid, -pull_max, pull_max)\n","\tvar pull: float = clampf(centre - rel_mid, -pull_max, pull_max)\n\tif dbg_no_pull:\n\t\tpull = 0.0\n")
+open(p,'w',encoding='utf-8',newline='\n').write(s); print("ok", p[-40:])

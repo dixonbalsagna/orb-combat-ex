@@ -1,0 +1,16 @@
+import re, sys, glob, os
+rows = {}
+for f in sorted(glob.glob(sys.argv[1] + '/j3p/' + sys.argv[2] + '_*.log')):
+    tag = os.path.basename(f)[len(sys.argv[2])+1:-4]
+    L = [l for l in open(f, encoding='utf-8', errors='replace') if l.startswith('PILE')]
+    if not L: print(tag, 'NO ROWS'); continue
+    nums = [list(map(float, re.findall(r'-?\d+\.\d+', l))) for l in L]
+    n = len(nums[0])
+    avg = [sum(r[i] for r in nums) / len(nums) for i in range(n)]
+    rows[tag] = (len(L), avg)
+names = ['speed','fast%','revx','revy','revz','rapx','rapy','rapz','acc','accmax','jerk','wander','aimspd','aimrx','aimry','aimrapx','aimrapy','partner','reach','wturn','easing','pull','pullflip','mode','cuts','solo','peak','e','chase','launch']
+pick = ['speed','fast%','revx','revy','revz','rapx','acc','jerk','wander','aimrx','reach','wturn','pull','pullflip','mode','cuts','solo','peak','chase','launch']
+print('%-14s %s' % ('variant(runs)', ' '.join('%7s' % p for p in pick)))
+for tag, (k, avg) in rows.items():
+    d = dict(zip(names, avg))
+    print('%-14s %s' % ('%s(%d)' % (tag, k), ' '.join('%7.2f' % d.get(p, -1) for p in pick)))

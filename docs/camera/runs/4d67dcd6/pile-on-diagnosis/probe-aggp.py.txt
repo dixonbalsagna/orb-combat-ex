@@ -1,0 +1,11 @@
+import re, sys, glob, os
+for f in sorted(glob.glob(sys.argv[1] + '/j3p/' + sys.argv[2] + '_*.log')):
+    tag = os.path.basename(f)[len(sys.argv[2])+1:-4]
+    L = [l for l in open(f, encoding='utf-8', errors='replace') if l.startswith('PASS')]
+    if not L: continue
+    nums = [list(map(float, re.findall(r'-?\d+(?:\.\d+)?', l.split('|',1)[1]))) for l in L]
+    n = min(len(r) for r in nums)
+    avg = [sum(r[i] for r in nums)/len(nums) for i in range(n)]
+    mx = [max(r[i] for r in nums) for i in range(n)]
+    print(tag, len(L), 'avg', ' '.join('%.1f' % a for a in avg))
+    print(tag, len(L), 'max', ' '.join('%.1f' % a for a in mx))

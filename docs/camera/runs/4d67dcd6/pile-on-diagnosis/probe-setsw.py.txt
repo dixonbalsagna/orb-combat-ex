@@ -1,0 +1,28 @@
+import json, sys
+root = sys.argv[1]; which = sys.argv[2]
+def put(rel, path, val):
+    p = root + '/' + rel
+    d = json.load(open(p, encoding='utf-8'))
+    o = d
+    for k in path[:-1]:
+        o = o[k]
+    old = o.get(path[-1], '<absent>')
+    o[path[-1]] = val
+    json.dump(d, open(p, 'w', encoding='utf-8', newline='\n'), indent=1)
+    print(f"{rel} {'.'.join(path)}: {old} -> {val}")
+put('data/fight/horde.json', ['enabled'], True)
+if which == 'orb':
+    put('data/camera/swing.json', ['pieces', 'reducedPanCap'], True)
+    put('data/camera/swing.json', ['pieces', 'reducedLayoutCalm'], True)
+    put('audio/data/chunk_cues.json', ['enabled'], True)
+    put('audio/data/music.json', ['enabled'], True)
+    put('data/director/swing.json', ['landmark', 'enabled'], True)
+    put('data/look/look.json', ['enabled'], True)
+    put('data/director/interrupts.json', ['beamPlays', 'space', 'enabled'], True)
+    put('data/director/interrupts.json', ['grabCharge', 'enabled'], True)
+    put('data/fight/shots.json', ['ballistic', 'enabled'], True)
+    put('data/fight/vitals.json', ['flee', 'enabled'], True)
+    put('data/fight/beamseg.json', ['enabled'], True)
+    put('data/fight/well.json', ['enabled'], True)
+    put('data/input/timing.json', ['switches', 'fastSettle'], True)
+    put('data/biomes/dials.json', ['enabled'], True)

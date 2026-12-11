@@ -1,0 +1,109 @@
+# The Pile-On camera: a plan (Camera, 2026-12-10)
+
+Orb, after single-player Pile-On on build fdc0ed4d: the camera "is rapidly trying to change tracking priority across all the fighters on screen", the screen shifts "in erratic patterns", and it could cause motion sickness. Orb asks for "serious overhauls made to the camera system to accommodate multi-fighting".
+
+This plan answers that. Its basis is the stand-in's feel page (`docs/ep/proposals/pile-on-feel.md`, sections 1 and 2: Orb's voice as best guessed, not Orb's word). Its diagnosis is in `docs/camera/runs/4d67dcd6/pile-on-diagnosis/`.
+
+## What is wrong (the diagnosis in short)
+
+The one view frames every pack body in the fight within 8 body heights. The pack churns every few tenths of a second: a body rushes in, its weight ramps in over 10 ticks, it is beaten, and its weight drops to 0 in one tick. Each join and drop moves the set's edges, so the zoom and the centre pull follow. Who is framed changes about 260 times a minute. The drift reverses about 4 times a second and the zoom 2 to 3 times a second. Your fighter stays still on the screen while the world swings round them. A smaller second cause: the view follows your own fighter tightly, so every dash and turn moves the world too.
+
+## The rule
+
+The stand-in's rule, taken whole: **the picture belongs to the player.** The one view holds two things:
+- your fighter;
+- the one enemy you are fighting (the focus).
+
+Every other enemy is seen when they fit and never pulls the picture wider, moves its centre or is followed. One exception, for pass line 10: an enemy winding up at you from outside the picture brings the picture out just far enough to show them, eased.
+
+## The fixes, in order
+
+Each one sits behind its own switch in `data/camera/swing.json` pieces, off on main and on in a trial build for Orb. Each gets a look pair and the sweep numbers before and after.
+
+### Fix 1: pile-on-calm (the first park)
+
+All of it only in a horde match, and only in the one view (a split is fix 2).
+
+1. **Who is framed.** Your fighter plus one focus enemy:
+   - the focus is the kept target when that is on;
+   - otherwise it is the nearest pack body in the fight that is fighting you.
+   - The focus changes only when another enemy has been nearer by 2 body heights for half a second, or when the focus goes down or away. Then the picture holds the focus's last place for half a second, so the knock-out is seen, and eases to the next.
+   - Other pack bodies have no weight for the size or the centre.
+   - A body winding up at you outside the picture joins with weight, eased, until its blow is over.
+2. **A still zone.** The aim doesn't move while your fighter's chest stays inside a box in the middle of the picture (first values: 0.38 to 0.62 of the width, 0.55 to 0.80 of the height) and the focus stays inside the keep box (0.10 to 0.90). When one of them leaves their box, the aim moves only far enough to bring them back to its edge, not to the centre. Small moves in a brawl cost no camera motion.
+3. **One eased move.** The aim goes through a critically damped follower before the one view's ease:
+   - it settles in about 0.6 s;
+   - its acceleration is capped at about 0.8 of the width a second squared;
+   - the ease doesn't lead into the follower's changes;
+   - a give rule (as the reduced pan cap has) lets it move faster only when someone it keeps would otherwise leave the picture.
+4. **The zoom is earned.** It goes out, eased by the follower, when your fighter and the focus need it. It comes in only after they have had room for 1.5 s, past a dead band of 15%.
+
+**Targets for fix 1, on the probe's six runs:**
+
+| | Today | Target |
+| :--- | :--- | :--- |
+| Who is framed (line 1) | 260 a min | 6 a min at most, never two in 2 s |
+| Drift reversals (line 5, turns included) | up to 6.8 in any 10 s, plus about 68 a min after turns | at most 4 in any 10 s, turns included |
+| Zoom reversals (line 6) | 13.6 per 10 s | at most 2 in 10 s |
+| Zoom change in a second (line 6) | up to 42% | at most 20% |
+| Moving faster than 0.25 w/s | 58% of the time | under 10% |
+| Lines 3, 4, 9, 10 | pass | still pass |
+
+These come from `pile_probe.gd`, which turns into `render/camera/tests/pile_calm_check.gd` with the park, plus horde_view_read's rows (no pack body in reach out of every picture more than 15 ticks, no pop).
+
+**Cost:** about one long Camera session for the code and the check, then the look pair (the web pair builds, both flash modes). Render only, so the golden can't move.
+
+### Fix 2: two players and the split
+
+The pair rules stay as they are. The pack never opens, closes or moves the split: the split decision reads the seats only. Each pane takes fix 1 for its own player and focus. Measured with the probe's two-seat and join runs before and after.
+
+### Fix 3: look where you fly, and the Camera motion setting
+
+- **Look where you fly.** In a sustained fast flight (over a speed for 0.3 s), the still zone's box slides a little toward where you are flying (up to 0.08 of the width), eased, so the enemy you are flying at comes into view first. It moves the box, not the camera, so it doesn't fight the still zone.
+- **Camera motion: Steady, Standard, Lively.** One setting that scales three things at once: the still zone, the follower's settle time and the acceleration cap. Steady is the tightest, and Reduce motion picks it. It needs a Settings row (UI) and its words (Legal).
+
+### Fix 4: launch shots in a pile
+
+The launch shots stay for you being launched and for your full heavy launching your focus. No shot chases another pack body sent flying: that is the strip's job (fix 5). In single player today no shot starts in a pile (measured: 0 a minute), so this is a guard for two players and for later fighters.
+
+### Fix 5: the knockback strip (Orb's picture-in-picture; plan only, low priority)
+
+Orb: "a thin, wide strip-shaped cut-in PiP at the edge of the screen when a knockback happens, or a voice line occurs". The stand-in's section 2 is the spec: what opens it, the size (about 45% by 12% along an edge), a slide in and out in 0.1 s, one at a time, no sooner than 6 s after the last.
+
+It is built from two pieces:
+- the cut-in strip that already exists (a second live view, its slide and its placement under the plates);
+- the parked damage inset (`docs/camera/pending/damage-inset`), which points that view at a place, a building or a crater.
+
+What is new: the thin straight shape, the knockback and voice-line triggers, the ration, and "on the side the enemy flew".
+
+- **Cost:** about two Camera sessions plus VFX's and UI's checks.
+- **Frame rate:** it costs a second drawing of the world (about 0.45 ms on desktop and 3 ms on the web at a 4x slowdown, as measured for today's strip), so it is off wherever the frame rate is short.
+- **When:** after fix 1 passes and Orb has played it, in the alpha's second half: the strip only earns its place once the main picture is calm.
+
+### Strips under Reduce flashing (a proposal for VFX and Legal)
+
+Today every cut-in strip is a still picture under Reduce flashing, the default. A calm live version could be:
+- the strip's own camera held level, with no shake, no push and no zoom punch;
+- its pan capped at the reduced pan cap's pace;
+- a 0.1 s slide in and out with no flash and no white frame;
+- no speed lines or impact frames inside it;
+- the still picture kept as the fallback, chosen by a setting or when a clip fails the flash check.
+
+VFX says what in the strip could flash. Legal says whether a live picture under Reduce flashing is within the register. Orb's taste applies. Nothing is built until both agree.
+
+## The stand-in's extras
+
+- **The still zone** is the heart of fix 1.
+- **Look where you fly** fits once it moves the box rather than the camera; as a camera lead it would fight the still zone.
+- **The setting** fits.
+- **No arrows over anyone:** agreed. Nothing in this plan draws one.
+
+None of the three extras fights the rest as planned.
+
+## The stand-in's pass lines
+
+| Can be read today | Needs more |
+| :--- | :--- |
+| 1, 3, 4, 5, 6, 9, 10 (`pile_probe.gd`; 3 and 5 are new readings) | 2 and 7 need the kept target on; 8 needs the swing measured with a target; 11 passes by construction (the rig never rolls) |
+
+I take the eleven as first values. Line 5 should count reversals after a turn too, above a speed: a turn shouldn't swing the world either.

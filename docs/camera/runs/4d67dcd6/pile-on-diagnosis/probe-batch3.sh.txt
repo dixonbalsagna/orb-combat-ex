@@ -1,0 +1,7 @@
+#!/bin/bash
+SP="${SP}"
+G="$SP/j3p/gr.sh"
+bash "$G" pco pb3_pco_base res://pile_probe.gd --runs=0,1,2,3,4,5 --ticks=3600 --variant=base &
+bash "$G" pco pb3_pco_nopack res://pile_probe.gd --runs=0,1,2,3,4,5 --ticks=3600 --variant=nopack &
+wait
+echo done > "$SP/pile/batch3.done"
