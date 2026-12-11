@@ -1,0 +1,282 @@
+diff --git a/docs/camera/pile-on-camera.md b/docs/camera/pile-on-camera.md
+index e3e3955..c12cdbf 100644
+--- a/docs/camera/pile-on-camera.md
++++ b/docs/camera/pile-on-camera.md
+@@ -125,3 +125,12 @@ I take the eleven as first values. Line 5 should count reversals after a turn to
+ ## Carry-frame, 2026-12-11
+ 
+ Simulation's flight slots (`docs/sim/fall-flight-api.md`, behind `data/fight/horde.json` `flight.enabled`, off): a felled body flies on in slot 5 to 8 while its place refills. The camera reads cue `horde_carry` and swaps its own state for the two slots the way the sim swaps them, first thing in its tick: each body's framing weights and wind-up flag, and every slot number it holds (a focus, a partner, a held target, a shot's body). The flier is then framed as a launched pack body in its place is, and a carried focus is let go as a knock-out is (a body in flight is not in the fight), with the still half second. The rig's per-slot state grows to the match's nine slots. Its framing loops walk every body, flight slots too: they frame bodies, not places, and a flier left out would drop from the picture. The test pads' place loops stop at `SimHorde.placeEnd()`. `pile_calm_check`'s carry rows compare a carried flight with the same flight in place, picture for picture.
++
++## Roof look, 2026-12-11 (parked: docs/camera/pending/roof-look)
++
++Game Design's row asks for roof hits inside the picture at least 90%. `pile_calm_check --roof` reads it with World's roof send and pack landing on.
++- **On main's calm camera:** 4% (1 of 28 contacts over 22 one-player runs).
++- **Why:** a roof send lands 1 to 23 body heights below the player (median 10.8), and the calm picture shows about 3 below the player's chest.
++- **The roof look:** from a seat's roof send until half a second after its contact, the planned contact (World's `launch_depth`) is kept in the keep box as a focus is. The player's still box opens up and down, and the goal's pace term is held, so the follower eases down to the roof and back.
++- **What it reaches:** 32% overall, and 9 of 10 of the contacts at most 10 bh below and 10 aside. The deeper ones would need a fast pan or a large zoom, which the calm camera doesn't make.
++- **The rest:** a sim-side lever (a maximum drop for a roof, or a lower fight over the town) or a re-judged row, routed through the EP.
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 6a64e3d..42f8108 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -599,6 +599,8 @@ const POC_FIGHT_SPAN: float = 1200.0  # ... and while a pack body is in the figh
+ const POC_GV_K: float = 0.2          # ... the goal's speed is smoothed by this a tick
+ const POC_GV_LEAD: float = 0.0       # ... (the approach aims this many seconds of the goal's pace short: 0, it aims at the goal)
+ const POC_FIT: float = 0.5            # ... a focus's distance counts this much of the span (the seat stays near the middle)
++const POC_ROOF_LOOK: bool = true      # ... the roof look (World's roof send; nothing while roof.json is off, as no roof send is made): a seat's roof send keeps its planned contact in the keep box from the send ...
++const POC_ROOF_HOLD: float = 0.5      # ... until this long after the contact (the hole seen), the seats' still box opened up and down to the keep box meanwhile, s
+ const TARGET_FULL_BH: float = 18.0    # w11-target-frame (the target spec's S9): a seat's kept target is framed at full weight out to this many body heights (past the press's 17.8 bh reach) ...
+ const TARGET_FAR_BH: float = 30.0     # ... its weight falling smoothly to 0 at this (the leash, where the sim drops the target): past the full distance the frame leans toward it, never a cut
+ const TARGET_RATE: float = 0.1        # ... and its weight moves at most this a tick (10 ticks from 0 to 1, MANY_REACH_RATE's): a change of target eases in, the zoom and the focus easing after it
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 525e0d4..0b9ba96 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -762,6 +762,8 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_poc_cand_n = [0, 0]
+ 	_poc_wind.fill(false)
+ 	_cf.clear()   # (carry-frame: no body carried yet)
++	_poc_roof.clear()   # (the roof look: none)
++	_poc_roof_t = -100.0
+ 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
+ 	_tgf_hsh = 0.0
+ 	_tgf_sh = 0.0
+@@ -983,6 +985,8 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 	_F = _roster(S)
+ 	_carry_read(S, events)
++	if pile_calm and _horde:
++		_poc_roof_read(S, events)
+ 	var seated: bool = _horde and _F_pair.size() == 2 and (_F[0] != _F_pair[0] or _F[1] != _F_pair[1])   # a horde match: a seat joined or left, and the pair is other bodies now
+ 	_F_pair = [_F[0], _F[1]] if _horde else []
+ 	if p_vw < 2.0 or p_vh < 2.0:
+@@ -3760,9 +3764,42 @@ func _poc_keep_list() -> Array:
+ 		if not bool(_F_out[k]) and (_poc_is_focus(k) or bool(_poc_wind[k])) and not seen.has(_F[k]):
+ 			out.append([_F[k], false])
+ 			seen.append(_F[k])
++	for p in _poc_roof:
++		out.append([p, false])   # (the roof look: a roof send's planned contact, kept as a focus is)
+ 	return out
+ 
+ 
++## pile-on-calm, the roof look (Game Design's rulings 2026-12-11 section 1, Camera's row: roof hits inside the picture). A pack body a seat sends
++## down into a roof (World's launch_depth, on a body carrying WorldBrunt.MARK_ROOF) flies to a known point (x1, y1) a known time ahead (dur).
++## From the send until POC_ROOF_HOLD after that, the point is kept in the keep box as a focus is, and the seats' still box opens up and down
++## to the keep box, so the follower looks down to the roof, eased, and holds the hole for the half second. No roof send, nothing: roof.json off
++## on main makes none.
++func _poc_roof_read(S: SimState, events: Array) -> void:
++	for i in range(_poc_roof.size() - 1, -1, -1):
++		if time > float(_poc_roof[i].until):
++			_poc_roof.remove_at(i)
++	if not roof_look:
++		return
++	for ev in events:
++		if String(_ef(ev, "type", "")) != "launch_depth":
++			continue
++		var v: int = int(_ef(ev, "victim", -1))
++		var o: int = int(_ef(ev, "owner", -1))
++		if o < 0 or o >= SimHorde.seats or v < SimHorde.seats or v >= _F.size() or not _F[v].splashed.has(WorldBrunt.MARK_ROOF):
++			continue
++		var dur: float = clampf(float(_ef(ev, "dur", 0.0)), 0.0, 2.0)
++		_poc_roof.append({"x": float(_ef(ev, "x1", _F[v].x)), "y": float(_ef(ev, "y1", _F[v].y)) - CamParams.CHEST, "tier": 1.0, "until": time + dur + CamParams.POC_ROOF_HOLD})
++
++
++## pile-on-calm: the seats' still box up and down (opened to the keep box while a roof look holds).
++func _poc_sy0() -> float:
++	return CamParams.POC_STILL_Y0 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
++
++
++func _poc_sy1() -> float:
++	return CamParams.POC_STILL_Y1 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
++
++
+ ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
+ ## focus enemies and wind-ups in the keep box, across and up and down).
+ func _poc_fits(keep: Array, lz: float) -> bool:
+@@ -3782,8 +3819,8 @@ func _poc_fits(keep: Array, lz: float) -> bool:
+ 		lo = maxf(lo, iv.x)
+ 		hi = minf(hi, iv.y)
+ 		var ch: float = float(b.y) + CamParams.CHEST
+-		ylo = maxf(ylo, ch + ((CamParams.POC_STILL_Y0 if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H)
+-		yhi = minf(yhi, ch + ((CamParams.POC_STILL_Y1 if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H)
++		ylo = maxf(ylo, ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H)
++		yhi = minf(yhi, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H)
+ 	return lo <= hi and (ylo <= yhi or _pitch_now != 0.0)
+ 
+ 
+@@ -3863,7 +3900,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		var still: bool = bool(kb[1])
+ 		var iv: Vector2 = _poc_span(SimWrap.sdx(gx, b.x), W, CamParams.POC_STILL_X0 if still else CamParams.POC_KEEP_X0, CamParams.POC_STILL_X1 if still else CamParams.POC_KEEP_X1)
+ 		var ch: float = float(b.y) + CamParams.CHEST
+-		var yv := Vector2(ch + ((CamParams.POC_STILL_Y0 if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H - gy, ch + ((CamParams.POC_STILL_Y1 if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H - gy)
++		var yv := Vector2(ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H - gy, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H - gy)
+ 		if still:
+ 			s_lo = maxf(s_lo, iv.x)
+ 			s_hi = minf(s_hi, iv.y)
+@@ -3886,11 +3923,18 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			var b_lo: float = maxf(y_lo, q_lo)
+ 			var b_hi: float = minf(y_hi, q_hi)
+ 			sy = clampf(0.0, b_lo, b_hi) if b_lo <= b_hi else clampf(0.0, y_lo, y_hi)
++			if b_lo > b_hi and not _poc_roof.is_empty():
++				sy = clampf(clampf(0.0, q_lo, q_hi), y_lo, y_hi)   # (the roof look: where the contact can't keep to its box yet, the seats' box edge nearest it, so the goal leans toward it as the zoom makes room, never a step when it fits)
+ 		gy += sy
+ 	else:
+ 		gy = mt.y   # (pitched: the aim's height, through the follower)
+ 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+ 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
++	if not _poc_roof.is_empty():
++		_poc_roof_t = time
++	if time - _poc_roof_t <= 1.0:
++		gv.x = 0.0
++		gv.y = 0.0   # (the roof look and a second after it: the goal's steps are the capped approach's, not its pace's)
+ 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
+ 	_poc_goal = Vector3(gx, gy, zg)
+ 	# the follower
+@@ -4529,6 +4573,9 @@ var _od_shown: Array = [false, false]
+ var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
+ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
+ var pile_calm: bool = CamPlaces.piece("pileOnCalm")   # pile-on-calm: in a horde match's one view the picture belongs to the players: each frames his fighter and one focus enemy, holds still while they keep to their boxes, and moves as one eased follower (docs/camera/pile-on-camera.md fix 1; data/camera/swing.json pieces, off on main)
++var roof_look: bool = CamParams.POC_ROOF_LOOK   # pile-on-calm's roof look (a tool may turn it off)
++var _poc_roof_t: float = -100.0      # ... the last tick a roof look held
++var _poc_roof: Array = []            # pile-on-calm, the roof look: each roof send's planned contact {x, y (less the chest), tier, until}
+ var _poc_ok: bool = false             # pile-on-calm: the follower is running (false: it takes the one view as the ease left it, next tick)
+ var _poc_pos: Vector3 = Vector3.ZERO  # ... the follower's place: x, y, log of the zoom
+ var _poc_vel: Vector3 = Vector3.ZERO  # ... its speed, a second
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index ae1dfc7..98cd973 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -521,9 +521,133 @@ func _rows(tag: String, r: Dictionary) -> void:
+ 	ok(int(r.brk) == 0, "%s still: after 5 s in the boxes the picture panned on %d ticks" % [tag, r.brk])
+ 
+ 
++## --roof (Game Design's rulings 2026-12-11 section 1, Camera's row): World's roof send and pack landing on (in memory: WorldBrunt.setRoof and
++## setPackLand; the data files untouched), the game's own Pile-On alone with the gate pad. Each roof contact (the first building_hit on a house
++## by a body sent with the roof mark, once a flight) is read in the player's picture that tick: the contact (the body's x, the hit's height,
++## the house's face depth) inside the picture counts. Also read: the body's chest, how far past the bottom edge a miss is, and whether the
++## body was the seat's focus when it was sent.
++func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictionary:
++	DirInterrupt.data().target.enabled = false
++	var su: Dictionary = PLAYS.duplicate(true)
++	su["aiLevel"] = LEVELS[posmod(seed - 1000, 3)]
++	su = WorldDefault.apply(su, seed, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	var pad := Pad.new()
++	pad.seat = 0
++	pad.seed = seed * 31
++	var rig: SplitRig = _rig(S, calm)
++	rig.roof_look = look
++	var r := {"n": 0, "in": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0, "vr": 0.0, "ve": 0.0, "zr": 0.0, "lines": PackedStringArray()}
++	var prev: SplitFrame = null
++	var win_to: int = -1
++	var seen: Dictionary = {}
++	var sent_foc: Dictionary = {}
++	var sent_t: Dictionary = {}
++	for t in range(ticks):
++		SimCore.step(S, [_intent(S, pad, t), null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var foc_pre: int = int(rig._poc_focus[0])
++		rig.step(S, VW, VH, ev)
++		var fr: SplitFrame = rig.current()
++		if prev != null and not fr.cut and fr.mode == "merged" and prev.mode == "merged":
++			var zc: float = float(fr.cam_z[0])
++			var v: float = Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * zc / VW, (float(fr.cam_y[0]) - float(prev.cam_y[0])) * zc / VH).length() * 60.0
++			var zv: float = absf(log(zc / float(prev.cam_z[0]))) * 60.0
++			if t <= win_to:
++				r.vr = maxf(float(r.vr), v)
++				r.zr = maxf(float(r.zr), zv)
++			else:
++				r.ve = maxf(float(r.ve), v)
++		prev = fr.duplicate()
++		for e in ev:
++			if e.type == "launch_depth":
++				var v: int = int(e.victim)
++				if v >= SimHorde.seats and v < S.fighters.size() and S.fighters[v].splashed.has(WorldBrunt.MARK_ROOF):
++					sent_foc[v] = v == foc_pre
++					sent_t[v] = t
++					r.sends += 1
++					win_to = maxi(win_to, t + int(ceil(float(e.dur) * 60.0)) + 60)
++				continue
++			if e.type != "building_hit":
++				continue
++			var a: int = int(e.actor)
++			var bi: int = int(e.b)
++			if a < SimHorde.seats or a >= S.fighters.size() or bi < 0 or bi >= S.buildings.size():
++				continue
++			var F = S.fighters[a]
++			if not WorldBrunt.isHouse(S.buildings[bi]) or not F.splashed.has(WorldBrunt.MARK_ROOF):
++				continue
++			var key: String = "%d/%d" % [a, int(F.launchN)]
++			if seen.has(key):
++				continue
++			seen[key] = true
++			var q: Vector2 = fr.screen_pos(0, F.x, float(e.y), float(e.z))
++			var qc: Vector2 = fr.screen_pos(0, F.x, float(F.y) + CamParams.CHEST, float(F.z))
++			var inside: bool = q.x >= 0.0 and q.x <= VW and q.y >= 0.0 and q.y <= VH
++			var foc: bool = bool(sent_foc.get(a, false))
++			r.n += 1
++			if inside:
++				r.in += 1
++			elif q.y > VH:
++				r.below += 1
++			if qc.x >= 0.0 and qc.x <= VW and qc.y >= 0.0 and qc.y <= VH:
++				r.chest += 1
++			if foc:
++				r.foc += 1
++				if inside:
++					r.foc_in += 1
++			var P0 = S.fighters[0]
++			r.lines.append("      seed %d tick %d (sent %d): contact at %.2f, %.2f of the picture (chest %.2f, %.2f), %s%s, %.1f bh aside and %.1f bh below the seat, house depth %.0f, mode %s" % [seed, t, int(sent_t.get(a, -1)), q.x / VW, q.y / VH, qc.x / VW, qc.y / VH, "in" if inside else "OUT", ", the focus" if foc else "", absf(SimWrap.sdx(P0.x, F.x)) / CamParams.BODY_H, (float(P0.y) + CamParams.CHEST - float(e.y)) / CamParams.BODY_H, float(e.z), fr.mode])
++	SimCore.dispose(S)
++	return r
++
++
++func _roof_rows(seeds: Array, ticks: int) -> void:
++	WorldBrunt.setRoof(true)
++	WorldBrunt.setPackLand(true)
++	var cfgs: Array = [[true, true], [true, false]] if seeds.size() > 11 else [[true, true], [true, false], [false, false]]
++	for cfg in cfgs:
++		var calm: bool = bool(cfg[0])
++		var tot := {"n": 0, "in": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0}
++		var vr := 0.0
++		var ve := 0.0
++		var zr := 0.0
++		for seed in seeds:
++			var r: Dictionary = _roof_run(int(seed), calm, ticks, bool(cfg[1]))
++			for k in tot.keys():
++				tot[k] = int(tot[k]) + int(r[k])
++			vr = maxf(vr, float(r.vr))
++			ve = maxf(ve, float(r.ve))
++			zr = maxf(zr, float(r.zr))
++			for l in r.lines:
++				print(l)
++		var tag: String = ("calm on, roof look " + ("on" if cfg[1] else "off")) if calm else "calm off"
++		print("      roof %s: %d sends, %d contacts over %d runs of %d ticks; in the picture %d (%.0f%%), past the bottom edge %d; chest in %d; the focus at its send %d (in %d); the picture's fastest pan %.2f screens a second from a send to 1 s past its contact, %.2f elsewhere; fastest zoom there %.2f e-folds a second" % [tag, tot.sends, tot.n, seeds.size(), ticks, tot.in, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0), tot.below, tot.chest, tot.foc, tot.foc_in, vr, ve, zr])
++		if calm and bool(cfg[1]):
++			ok(tot.n > 0 and float(tot.in) >= 0.9 * float(tot.n), "roof: with the calm camera, %d of %d roof contacts inside the picture (%.0f%%; the line 90%%)" % [tot.in, tot.n, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0)])
++	WorldBrunt.setRoof(false)
++	WorldBrunt.setPackLand(false)
++
++
+ func _init() -> void:
+ 	flight = OS.get_cmdline_user_args().has("--flight")
+ 	neg = OS.get_cmdline_user_args().has("--negative-control")
++	if OS.get_cmdline_user_args().has("--roof") or OS.get_cmdline_user_args().has("--roof-quick"):
++		if OS.get_cmdline_user_args().has("--roof-quick"):
++			_roof_rows([1], 1200)
++		else:
++			var sd: Array = [1]
++			for i in range(1000, 1010 + (11 if OS.get_cmdline_user_args().has("--roof-wide") else 0)):
++				sd.append(i)
++			_roof_rows(sd, 3600)
++		print("pile_calm_check: roof %s" % ["passed" if fails == 0 else "FAILED"])
++		quit(1 if fails > 0 else 0)
++		return
+ 	if neg or OS.get_cmdline_user_args().has("--carry"):
+ 		_carry_rows()
+ 		print("pile_calm_check: %s %s" % ["negative control" if neg else "carry rows", "passed" if fails == 0 else "FAILED"])

@@ -1,0 +1,85 @@
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 98cd973..46e8d36 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -34,6 +34,7 @@ const VH: float = 720.0
+ const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the gates' (the host's own setup)
+ const LEVELS: Array = ["easy", "medium", "hard"]
+ const TICKS: int = 2400
++const SEEN_TICKS: int = 12   # --roof: a roof contact is seen if its point is in the picture on its tick or within this many after (Game Design 8c)
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -525,7 +526,8 @@ func _rows(tag: String, r: Dictionary) -> void:
+ ## setPackLand; the data files untouched), the game's own Pile-On alone with the gate pad. Each roof contact (the first building_hit on a house
+ ## by a body sent with the roof mark, once a flight) is read in the player's picture that tick: the contact (the body's x, the hit's height,
+ ## the house's face depth) inside the picture counts. Also read: the body's chest, how far past the bottom edge a miss is, and whether the
+-## body was the seat's focus when it was sent.
++## body was the seat's focus when it was sent. Seen (Game Design's rulings 2026-12-11 section 8c): the contact point inside the picture on the
++## contact tick or within the next SEEN_TICKS; the line (90%) is on seen.
+ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictionary:
+ 	DirInterrupt.data().target.enabled = false
+ 	var su: Dictionary = PLAYS.duplicate(true)
+@@ -540,9 +542,10 @@ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictiona
+ 	pad.seed = seed * 31
+ 	var rig: SplitRig = _rig(S, calm)
+ 	rig.roof_look = look
+-	var r := {"n": 0, "in": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0, "vr": 0.0, "ve": 0.0, "zr": 0.0, "lines": PackedStringArray()}
++	var r := {"n": 0, "in": 0, "seen": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0, "vr": 0.0, "ve": 0.0, "zr": 0.0, "lines": PackedStringArray()}
+ 	var prev: SplitFrame = null
+ 	var win_to: int = -1
++	var watch: Array = []   # [x, y, z, contact tick, seed line index]: a contact not in the picture on its tick, watched SEEN_TICKS more
+ 	var seen: Dictionary = {}
+ 	var sent_foc: Dictionary = {}
+ 	var sent_t: Dictionary = {}
+@@ -564,6 +567,15 @@ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictiona
+ 			else:
+ 				r.ve = maxf(float(r.ve), v)
+ 		prev = fr.duplicate()
++		for i in range(watch.size() - 1, -1, -1):
++			var w: Array = watch[i]
++			var qw: Vector2 = fr.screen_pos(0, float(w[0]), float(w[1]), float(w[2]))
++			if qw.x >= 0.0 and qw.x <= VW and qw.y >= 0.0 and qw.y <= VH:
++				r.seen += 1
++				r.lines[int(w[4])] = String(r.lines[int(w[4])]) + ", seen %d ticks after" % (t - int(w[3]))
++				watch.remove_at(i)
++			elif t - int(w[3]) >= SEEN_TICKS:
++				watch.remove_at(i)
+ 		for e in ev:
+ 			if e.type == "launch_depth":
+ 				var v: int = int(e.victim)
+@@ -593,8 +605,11 @@ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictiona
+ 			r.n += 1
+ 			if inside:
+ 				r.in += 1
+-			elif q.y > VH:
+-				r.below += 1
++				r.seen += 1
++			else:
++				watch.append([F.x, float(e.y), float(e.z), t, r.lines.size()])
++				if q.y > VH:
++					r.below += 1
+ 			if qc.x >= 0.0 and qc.x <= VW and qc.y >= 0.0 and qc.y <= VH:
+ 				r.chest += 1
+ 			if foc:
+@@ -613,7 +628,7 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
+ 	var cfgs: Array = [[true, true], [true, false]] if seeds.size() > 11 else [[true, true], [true, false], [false, false]]
+ 	for cfg in cfgs:
+ 		var calm: bool = bool(cfg[0])
+-		var tot := {"n": 0, "in": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0}
++		var tot := {"n": 0, "in": 0, "seen": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0}
+ 		var vr := 0.0
+ 		var ve := 0.0
+ 		var zr := 0.0
+@@ -627,9 +642,9 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
+ 			for l in r.lines:
+ 				print(l)
+ 		var tag: String = ("calm on, roof look " + ("on" if cfg[1] else "off")) if calm else "calm off"
+-		print("      roof %s: %d sends, %d contacts over %d runs of %d ticks; in the picture %d (%.0f%%), past the bottom edge %d; chest in %d; the focus at its send %d (in %d); the picture's fastest pan %.2f screens a second from a send to 1 s past its contact, %.2f elsewhere; fastest zoom there %.2f e-folds a second" % [tag, tot.sends, tot.n, seeds.size(), ticks, tot.in, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0), tot.below, tot.chest, tot.foc, tot.foc_in, vr, ve, zr])
++		print("      roof %s: %d sends, %d contacts over %d runs of %d ticks; in the picture %d (%.0f%%), seen within %d ticks %d (%.0f%%), past the bottom edge %d; chest in %d; the focus at its send %d (in %d); the picture's fastest pan %.2f screens a second from a send to 1 s past its contact, %.2f elsewhere; fastest zoom there %.2f e-folds a second" % [tag, tot.sends, tot.n, seeds.size(), ticks, tot.in, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0), SEEN_TICKS, tot.seen, 100.0 * float(tot.seen) / maxf(float(tot.n), 1.0), tot.below, tot.chest, tot.foc, tot.foc_in, vr, ve, zr])
+ 		if calm and bool(cfg[1]):
+-			ok(tot.n > 0 and float(tot.in) >= 0.9 * float(tot.n), "roof: with the calm camera, %d of %d roof contacts inside the picture (%.0f%%; the line 90%%)" % [tot.in, tot.n, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0)])
++			ok(tot.n > 0 and float(tot.seen) >= 0.9 * float(tot.n), "roof: with the calm camera, %d of %d roof contacts seen (in the picture on the contact tick or within %d after; %.0f%%; the line 90%%), %d on the tick" % [tot.seen, tot.n, SEEN_TICKS, 100.0 * float(tot.seen) / maxf(float(tot.n), 1.0), tot.in])
+ 	WorldBrunt.setRoof(false)
+ 	WorldBrunt.setPackLand(false)
+ 

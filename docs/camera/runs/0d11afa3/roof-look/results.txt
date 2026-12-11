@@ -1,0 +1,99 @@
+roof-look reads (pile_calm_check --roof), scratch tree on 0d11afa38
+
+== main's rig (before the roof look): --roof, 11 runs ==
+      seed 1 tick 349 (sent 324): contact at 0.25, 1.49 of the picture (chest 0.27, 1.34), OUT, the focus, house depth -188, mode merged
+      seed 1 tick 1336 (sent 1308): contact at 0.15, 1.56 of the picture (chest 0.20, 1.36), OUT, the focus, house depth -188, mode merged
+      seed 1001 tick 2896 (sent 2864): contact at 0.13, 1.76 of the picture (chest 0.16, 1.60), OUT, house depth -188, mode merged
+      seed 1003 tick 516 (sent 499): contact at 0.16, 0.86 of the picture (chest 0.21, 0.76), in, the focus, house depth -187, mode merged
+      seed 1003 tick 1006 (sent 953): contact at -0.34, 2.39 of the picture (chest -0.20, 2.04), OUT, the focus, house depth -188, mode merged
+      seed 1004 tick 652 (sent 621): contact at 0.28, 1.46 of the picture (chest 0.31, 1.30), OUT, the focus, house depth -188, mode merged
+      seed 1005 tick 2294 (sent 2271): contact at 0.10, 1.53 of the picture (chest 0.16, 1.35), OUT, the focus, house depth -188, mode merged
+      seed 1006 tick 388 (sent 361): contact at -0.22, 1.20 of the picture (chest -0.14, 1.08), OUT, the focus, house depth -188, mode merged
+      seed 1006 tick 1117 (sent 1087): contact at 0.06, 1.12 of the picture (chest 0.10, 1.01), OUT, house depth -188, mode merged
+      seed 1007 tick 380 (sent 347): contact at 0.03, 1.89 of the picture (chest 0.09, 1.66), OUT, house depth -187, mode merged
+      seed 1008 tick 2497 (sent 2470): contact at 0.31, 1.60 of the picture (chest 0.34, 1.42), OUT, house depth -187, mode merged
+      seed 1009 tick 145 (sent 124): contact at 0.02, 1.38 of the picture (chest 0.09, 1.20), OUT, house depth -188, mode merged
+      seed 1009 tick 737 (sent 717): contact at 0.18, 1.21 of the picture (chest 0.22, 1.09), OUT, the focus, house depth -187, mode merged
+      roof calm on: 21 sends, 13 contacts over 11 runs of 3600 ticks; in the picture 1 (8%), past the bottom edge 12; chest in 1; the focus at its send 8 (in 1)
+FAIL  roof: with the calm camera, 1 of 13 roof contacts inside the picture (8%; the line 90%)
+      seed 1 tick 349 (sent 324): contact at 0.35, 1.14 of the picture (chest 0.36, 1.06), OUT, house depth -188, mode merged
+      seed 1 tick 1336 (sent 1308): contact at 0.37, 1.22 of the picture (chest 0.39, 1.10), OUT, house depth -188, mode merged
+      seed 1001 tick 2896 (sent 2864): contact at 0.22, 1.57 of the picture (chest 0.25, 1.44), OUT, house depth -188, mode merged
+      seed 1003 tick 516 (sent 499): contact at 0.40, 0.73 of the picture (chest 0.42, 0.65), in, house depth -187, mode merged
+      seed 1003 tick 1006 (sent 953): contact at -0.09, 2.26 of the picture (chest -0.00, 1.96), OUT, house depth -188, mode merged
+      seed 1004 tick 652 (sent 621): contact at 0.27, 1.34 of the picture (chest 0.30, 1.20), OUT, house depth -188, mode merged
+      seed 1005 tick 2294 (sent 2271): contact at 0.33, 1.14 of the picture (chest 0.35, 1.03), OUT, house depth -188, mode merged
+      seed 1006 tick 388 (sent 361): contact at -0.02, 1.11 of the picture (chest 0.02, 1.02), OUT, house depth -188, mode merged
+      seed 1006 tick 1117 (sent 1087): contact at 0.27, 1.00 of the picture (chest 0.29, 0.91), in, house depth -188, mode merged
+      seed 1007 tick 380 (sent 347): contact at 0.17, 1.50 of the picture (chest 0.21, 1.36), OUT, house depth -187, mode merged
+      seed 1008 tick 2497 (sent 2470): contact at 0.34, 1.33 of the picture (chest 0.36, 1.20), OUT, house depth -187, mode merged
+      seed 1009 tick 145 (sent 124): contact at 0.17, 1.09 of the picture (chest 0.21, 0.99), OUT, house depth -188, mode merged
+      seed 1009 tick 737 (sent 717): contact at 0.38, 1.02 of the picture (chest 0.40, 0.93), OUT, house depth -187, mode merged
+      roof calm off: 21 sends, 13 contacts over 11 runs of 3600 ticks; in the picture 2 (15%), past the bottom edge 11; chest in 4; the focus at its send 0 (in 0)
+
+== with the roof look: --roof --roof-wide, 22 runs ==
+      seed 1 tick 349 (sent 324): contact at 0.21, 0.88 of the picture (chest 0.24, 0.81), in, the focus, 3.7 bh aside and 7.1 bh below the seat, house depth -188, mode merged
+      seed 1 tick 1336 (sent 1308): contact at 0.17, 1.00 of the picture (chest 0.22, 0.89), in, the focus, 4.9 bh aside and 10.0 bh below the seat, house depth -188, mode merged
+      seed 1001 tick 2896 (sent 2864): contact at 0.14, 1.21 of the picture (chest 0.18, 1.10), OUT, 6.8 bh aside and 11.5 bh below the seat, house depth -188, mode merged
+      seed 1003 tick 516 (sent 499): contact at 0.16, 0.86 of the picture (chest 0.21, 0.76), in, the focus, 4.2 bh aside and 1.0 bh below the seat, house depth -187, mode merged
+      seed 1003 tick 1006 (sent 953): contact at -0.24, 1.72 of the picture (chest -0.13, 1.51), OUT, the focus, 12.7 bh aside and 17.7 bh below the seat, house depth -188, mode merged
+      seed 1004 tick 652 (sent 621): contact at 0.29, 1.06 of the picture (chest 0.32, 0.95), OUT, the focus, 6.2 bh aside and 10.0 bh below the seat, house depth -188, mode merged
+      seed 1005 tick 2294 (sent 2271): contact at 0.20, 0.93 of the picture (chest 0.24, 0.83), in, the focus, 5.4 bh aside and 7.3 bh below the seat, house depth -188, mode merged
+      seed 1006 tick 388 (sent 361): contact at -0.12, 0.82 of the picture (chest -0.06, 0.75), OUT, the focus, 13.3 bh aside and 5.9 bh below the seat, house depth -188, mode merged
+      seed 1006 tick 1117 (sent 1087): contact at 0.11, 0.84 of the picture (chest 0.15, 0.77), in, 7.0 bh aside and 5.5 bh below the seat, house depth -188, mode merged
+      seed 1007 tick 380 (sent 347): contact at 0.19, 1.30 of the picture (chest 0.22, 1.17), OUT, 8.5 bh aside and 12.9 bh below the seat, house depth -187, mode merged
+      seed 1008 tick 2497 (sent 2470): contact at 0.32, 1.14 of the picture (chest 0.34, 1.02), OUT, 5.1 bh aside and 10.8 bh below the seat, house depth -187, mode merged
+      seed 1009 tick 145 (sent 124): contact at 0.10, 0.95 of the picture (chest 0.16, 0.85), in, 10.0 bh aside and 8.1 bh below the seat, house depth -188, mode merged
+      seed 1009 tick 737 (sent 717): contact at 0.18, 0.88 of the picture (chest 0.21, 0.80), in, the focus, 4.3 bh aside and 6.5 bh below the seat, house depth -187, mode merged
+      seed 1010 tick 347 (sent 309): contact at 0.19, 1.08 of the picture (chest 0.23, 0.97), OUT, 6.3 bh aside and 10.1 bh below the seat, house depth -188, mode merged
+      seed 1011 tick 330 (sent 287): contact at -0.03, 1.33 of the picture (chest 0.02, 1.21), OUT, the focus, 12.0 bh aside and 13.0 bh below the seat, house depth -188, mode merged
+      seed 1011 tick 3269 (sent 3210): contact at -0.12, 1.99 of the picture (chest -0.03, 1.74), OUT, the focus, 12.4 bh aside and 20.6 bh below the seat, house depth -188, mode merged
+      seed 1012 tick 461 (sent 431): contact at 0.80, 1.13 of the picture (chest 0.76, 1.00), OUT, the focus, 8.9 bh aside and 10.5 bh below the seat, house depth -187, mode merged
+      seed 1012 tick 2714 (sent 2640): contact at -0.41, 2.20 of the picture (chest -0.28, 1.92), OUT, the focus, 16.7 bh aside and 23.0 bh below the seat, house depth -188, mode merged
+      seed 1013 tick 2442 (sent 2396): contact at 0.82, 1.72 of the picture (chest 0.78, 1.52), OUT, the focus, 8.5 bh aside and 17.9 bh below the seat, house depth -187, mode merged
+      seed 1014 tick 2687 (sent 2619): contact at -0.50, 2.10 of the picture (chest -0.36, 1.84), OUT, the focus, 23.0 bh aside and 21.2 bh below the seat, house depth -188, mode merged
+      seed 1015 tick 447 (sent 401): contact at 0.20, 1.35 of the picture (chest 0.24, 1.20), OUT, the focus, 6.8 bh aside and 11.7 bh below the seat, house depth -187, mode merged
+      seed 1015 tick 1102 (sent 1052): contact at 0.15, 1.71 of the picture (chest 0.18, 1.56), OUT, the focus, 6.3 bh aside and 16.2 bh below the seat, house depth -188, mode merged
+      seed 1015 tick 2387 (sent 2359): contact at 0.69, 1.09 of the picture (chest 0.67, 0.98), OUT, the focus, 1.5 bh aside and 10.8 bh below the seat, house depth -188, mode merged
+      seed 1016 tick 2139 (sent 2085): contact at 0.15, 2.12 of the picture (chest 0.19, 1.87), OUT, 6.4 bh aside and 21.7 bh below the seat, house depth -188, mode merged
+      seed 1018 tick 630 (sent 584): contact at 0.38, 1.77 of the picture (chest 0.39, 1.61), OUT, the focus, 0.3 bh aside and 18.3 bh below the seat, house depth -188, mode merged
+      seed 1018 tick 1006 (sent 953): contact at 0.27, 2.24 of the picture (chest 0.30, 2.00), OUT, the focus, 2.4 bh aside and 23.4 bh below the seat, house depth -187, mode merged
+      seed 1019 tick 2271 (sent 2248): contact at 0.34, 0.89 of the picture (chest 0.36, 0.80), in, the focus, 2.9 bh aside and 6.8 bh below the seat, house depth -188, mode merged
+      seed 1020 tick 681 (sent 657): contact at 0.19, 0.87 of the picture (chest 0.24, 0.79), in, the focus, 8.6 bh aside and 7.1 bh below the seat, house depth -188, mode merged
+      roof calm on, roof look on: 41 sends, 28 contacts over 22 runs of 3600 ticks; in the picture 9 (32%), past the bottom edge 18; chest in 12; the focus at its send 21 (in 7); the picture's fastest pan 7.34 screens a second from a send to 1 s past its contact, 5.86 elsewhere; fastest zoom there 0.73 e-folds a second
+FAIL  roof: with the calm camera, 9 of 28 roof contacts inside the picture (32%; the line 90%)
+      seed 1 tick 349 (sent 324): contact at 0.25, 1.49 of the picture (chest 0.27, 1.34), OUT, the focus, 3.7 bh aside and 7.1 bh below the seat, house depth -188, mode merged
+      seed 1 tick 1336 (sent 1308): contact at 0.15, 1.56 of the picture (chest 0.20, 1.36), OUT, the focus, 4.9 bh aside and 10.0 bh below the seat, house depth -188, mode merged
+      seed 1001 tick 2896 (sent 2864): contact at 0.13, 1.76 of the picture (chest 0.16, 1.60), OUT, 6.8 bh aside and 11.5 bh below the seat, house depth -188, mode merged
+      seed 1003 tick 516 (sent 499): contact at 0.16, 0.86 of the picture (chest 0.21, 0.76), in, the focus, 4.2 bh aside and 1.0 bh below the seat, house depth -187, mode merged
+      seed 1003 tick 1006 (sent 953): contact at -0.34, 2.39 of the picture (chest -0.20, 2.04), OUT, the focus, 12.7 bh aside and 17.7 bh below the seat, house depth -188, mode merged
+      seed 1004 tick 652 (sent 621): contact at 0.28, 1.46 of the picture (chest 0.31, 1.30), OUT, the focus, 6.2 bh aside and 10.0 bh below the seat, house depth -188, mode merged
+      seed 1005 tick 2294 (sent 2271): contact at 0.10, 1.53 of the picture (chest 0.16, 1.35), OUT, the focus, 5.4 bh aside and 7.3 bh below the seat, house depth -188, mode merged
+      seed 1006 tick 388 (sent 361): contact at -0.22, 1.20 of the picture (chest -0.14, 1.08), OUT, the focus, 13.3 bh aside and 5.9 bh below the seat, house depth -188, mode merged
+      seed 1006 tick 1117 (sent 1087): contact at 0.06, 1.12 of the picture (chest 0.10, 1.01), OUT, 7.0 bh aside and 5.5 bh below the seat, house depth -188, mode merged
+      seed 1007 tick 380 (sent 347): contact at 0.03, 1.89 of the picture (chest 0.09, 1.66), OUT, 8.5 bh aside and 12.9 bh below the seat, house depth -187, mode merged
+      seed 1008 tick 2497 (sent 2470): contact at 0.31, 1.60 of the picture (chest 0.34, 1.42), OUT, 5.1 bh aside and 10.8 bh below the seat, house depth -187, mode merged
+      seed 1009 tick 145 (sent 124): contact at 0.02, 1.38 of the picture (chest 0.09, 1.20), OUT, 10.0 bh aside and 8.1 bh below the seat, house depth -188, mode merged
+      seed 1009 tick 737 (sent 717): contact at 0.18, 1.21 of the picture (chest 0.22, 1.09), OUT, the focus, 4.3 bh aside and 6.5 bh below the seat, house depth -187, mode merged
+      seed 1010 tick 347 (sent 309): contact at 0.06, 1.82 of the picture (chest 0.12, 1.59), OUT, 6.3 bh aside and 10.1 bh below the seat, house depth -188, mode merged
+      seed 1011 tick 330 (sent 287): contact at -0.13, 2.08 of the picture (chest -0.06, 1.86), OUT, the focus, 12.0 bh aside and 13.0 bh below the seat, house depth -188, mode merged
+      seed 1011 tick 3269 (sent 3210): contact at -0.12, 2.57 of the picture (chest -0.03, 2.24), OUT, the focus, 12.4 bh aside and 20.6 bh below the seat, house depth -188, mode merged
+      seed 1012 tick 461 (sent 431): contact at 0.96, 1.76 of the picture (chest 0.89, 1.52), OUT, the focus, 8.9 bh aside and 10.5 bh below the seat, house depth -187, mode merged
+      seed 1012 tick 2714 (sent 2640): contact at -0.41, 2.80 of the picture (chest -0.28, 2.44), OUT, the focus, 16.7 bh aside and 23.0 bh below the seat, house depth -188, mode merged
+      seed 1013 tick 2442 (sent 2396): contact at 0.96, 2.44 of the picture (chest 0.89, 2.10), OUT, the focus, 8.5 bh aside and 17.9 bh below the seat, house depth -187, mode merged
+      seed 1014 tick 2687 (sent 2619): contact at -0.54, 2.62 of the picture (chest -0.39, 2.28), OUT, the focus, 23.0 bh aside and 21.2 bh below the seat, house depth -188, mode merged
+      seed 1015 tick 447 (sent 401): contact at 0.15, 1.95 of the picture (chest 0.21, 1.69), OUT, the focus, 6.8 bh aside and 11.7 bh below the seat, house depth -187, mode merged
+      seed 1015 tick 1102 (sent 1052): contact at 0.00, 2.48 of the picture (chest 0.05, 2.22), OUT, the focus, 6.3 bh aside and 16.2 bh below the seat, house depth -188, mode merged
+      seed 1015 tick 2387 (sent 2359): contact at 0.68, 1.60 of the picture (chest 0.65, 1.42), OUT, the focus, 1.5 bh aside and 10.8 bh below the seat, house depth -188, mode merged
+      seed 1016 tick 2139 (sent 2085): contact at 0.08, 2.55 of the picture (chest 0.14, 2.24), OUT, 6.4 bh aside and 21.7 bh below the seat, house depth -188, mode merged
+      seed 1018 tick 630 (sent 584): contact at 0.38, 2.25 of the picture (chest 0.40, 2.05), OUT, the focus, 0.3 bh aside and 18.3 bh below the seat, house depth -188, mode merged
+      seed 1018 tick 1006 (sent 953): contact at 0.28, 2.64 of the picture (chest 0.30, 2.35), OUT, the focus, 2.4 bh aside and 23.4 bh below the seat, house depth -187, mode merged
+      seed 1019 tick 2271 (sent 2248): contact at 0.33, 1.38 of the picture (chest 0.35, 1.22), OUT, the focus, 2.9 bh aside and 6.8 bh below the seat, house depth -188, mode merged
+      seed 1020 tick 681 (sent 657): contact at 0.08, 1.38 of the picture (chest 0.14, 1.21), OUT, the focus, 8.6 bh aside and 7.1 bh below the seat, house depth -188, mode merged
+      roof calm on, roof look off: 41 sends, 28 contacts over 22 runs of 3600 ticks; in the picture 1 (4%), past the bottom edge 27; chest in 1; the focus at its send 21 (in 1); the picture's fastest pan 6.75 screens a second from a send to 1 s past its contact, 5.86 elsewhere; fastest zoom there 0.45 e-folds a second
+
+== regression (the switches off) ==
+pile_calm_check: 41 checks passed
+exit 0
+target_frame_check: 36 checks passed
+exit 0

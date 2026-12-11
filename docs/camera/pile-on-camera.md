@@ -125,3 +125,12 @@ I take the eleven as first values. Line 5 should count reversals after a turn to
 ## Carry-frame, 2026-12-11
 
 Simulation's flight slots (`docs/sim/fall-flight-api.md`, behind `data/fight/horde.json` `flight.enabled`, off): a felled body flies on in slot 5 to 8 while its place refills. The camera reads cue `horde_carry` and swaps its own state for the two slots the way the sim swaps them, first thing in its tick: each body's framing weights and wind-up flag, and every slot number it holds (a focus, a partner, a held target, a shot's body). The flier is then framed as a launched pack body in its place is, and a carried focus is let go as a knock-out is (a body in flight is not in the fight), with the still half second. The rig's per-slot state grows to the match's nine slots. Its framing loops walk every body, flight slots too: they frame bodies, not places, and a flier left out would drop from the picture. The test pads' place loops stop at `SimHorde.placeEnd()`. `pile_calm_check`'s carry rows compare a carried flight with the same flight in place, picture for picture.
+
+## Roof look, 2026-12-11 (parked: docs/camera/pending/roof-look)
+
+Game Design's row asks for roof hits inside the picture at least 90%. `pile_calm_check --roof` reads it with World's roof send and pack landing on.
+- **On main's calm camera:** 4% (1 of 28 contacts over 22 one-player runs).
+- **Why:** a roof send lands 1 to 23 body heights below the player (median 10.8), and the calm picture shows about 3 below the player's chest.
+- **The roof look:** from a seat's roof send until half a second after its contact, the planned contact (World's `launch_depth`) is kept in the keep box as a focus is. The player's still box opens up and down, and the goal's pace term is held, so the follower eases down to the roof and back.
+- **What it reaches:** 32% overall, and 9 of 10 of the contacts at most 10 bh below and 10 aside. The deeper ones would need a fast pan or a large zoom, which the calm camera doesn't make.
+- **The rest:** a sim-side lever (a maximum drop for a roof, or a lower fight over the town) or a re-judged row, routed through the EP.

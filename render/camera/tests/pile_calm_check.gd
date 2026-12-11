@@ -34,6 +34,7 @@ const VH: float = 720.0
 const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the gates' (the host's own setup)
 const LEVELS: Array = ["easy", "medium", "hard"]
 const TICKS: int = 2400
+const SEEN_TICKS: int = 12   # --roof: a roof contact is seen if its point is in the picture on its tick or within this many after (Game Design 8c)
 
 var fails: int = 0
 var checks: int = 0
@@ -521,9 +522,147 @@ func _rows(tag: String, r: Dictionary) -> void:
 	ok(int(r.brk) == 0, "%s still: after 5 s in the boxes the picture panned on %d ticks" % [tag, r.brk])
 
 
+## --roof (Game Design's rulings 2026-12-11 section 1, Camera's row): World's roof send and pack landing on (in memory: WorldBrunt.setRoof and
+## setPackLand; the data files untouched), the game's own Pile-On alone with the gate pad. Each roof contact (the first building_hit on a house
+## by a body sent with the roof mark, once a flight) is read in the player's picture that tick: the contact (the body's x, the hit's height,
+## the house's face depth) inside the picture counts. Also read: the body's chest, how far past the bottom edge a miss is, and whether the
+## body was the seat's focus when it was sent. Seen (Game Design's rulings 2026-12-11 section 8c): the contact point inside the picture on the
+## contact tick or within the next SEEN_TICKS; the line (90%) is on seen.
+func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictionary:
+	DirInterrupt.data().target.enabled = false
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = LEVELS[posmod(seed - 1000, 3)]
+	su = WorldDefault.apply(su, seed, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var pad := Pad.new()
+	pad.seat = 0
+	pad.seed = seed * 31
+	var rig: SplitRig = _rig(S, calm)
+	rig.roof_look = look
+	var r := {"n": 0, "in": 0, "seen": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0, "vr": 0.0, "ve": 0.0, "zr": 0.0, "lines": PackedStringArray()}
+	var prev: SplitFrame = null
+	var win_to: int = -1
+	var watch: Array = []   # [x, y, z, contact tick, seed line index]: a contact not in the picture on its tick, watched SEEN_TICKS more
+	var seen: Dictionary = {}
+	var sent_foc: Dictionary = {}
+	var sent_t: Dictionary = {}
+	for t in range(ticks):
+		SimCore.step(S, [_intent(S, pad, t), null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var foc_pre: int = int(rig._poc_focus[0])
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		if prev != null and not fr.cut and fr.mode == "merged" and prev.mode == "merged":
+			var zc: float = float(fr.cam_z[0])
+			var v: float = Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * zc / VW, (float(fr.cam_y[0]) - float(prev.cam_y[0])) * zc / VH).length() * 60.0
+			var zv: float = absf(log(zc / float(prev.cam_z[0]))) * 60.0
+			if t <= win_to:
+				r.vr = maxf(float(r.vr), v)
+				r.zr = maxf(float(r.zr), zv)
+			else:
+				r.ve = maxf(float(r.ve), v)
+		prev = fr.duplicate()
+		for i in range(watch.size() - 1, -1, -1):
+			var w: Array = watch[i]
+			var qw: Vector2 = fr.screen_pos(0, float(w[0]), float(w[1]), float(w[2]))
+			if qw.x >= 0.0 and qw.x <= VW and qw.y >= 0.0 and qw.y <= VH:
+				r.seen += 1
+				r.lines[int(w[4])] = String(r.lines[int(w[4])]) + ", seen %d ticks after" % (t - int(w[3]))
+				watch.remove_at(i)
+			elif t - int(w[3]) >= SEEN_TICKS:
+				watch.remove_at(i)
+		for e in ev:
+			if e.type == "launch_depth":
+				var v: int = int(e.victim)
+				if v >= SimHorde.seats and v < S.fighters.size() and S.fighters[v].splashed.has(WorldBrunt.MARK_ROOF):
+					sent_foc[v] = v == foc_pre
+					sent_t[v] = t
+					r.sends += 1
+					win_to = maxi(win_to, t + int(ceil(float(e.dur) * 60.0)) + 60)
+				continue
+			if e.type != "building_hit":
+				continue
+			var a: int = int(e.actor)
+			var bi: int = int(e.b)
+			if a < SimHorde.seats or a >= S.fighters.size() or bi < 0 or bi >= S.buildings.size():
+				continue
+			var F = S.fighters[a]
+			if not WorldBrunt.isHouse(S.buildings[bi]) or not F.splashed.has(WorldBrunt.MARK_ROOF):
+				continue
+			var key: String = "%d/%d" % [a, int(F.launchN)]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var q: Vector2 = fr.screen_pos(0, F.x, float(e.y), float(e.z))
+			var qc: Vector2 = fr.screen_pos(0, F.x, float(F.y) + CamParams.CHEST, float(F.z))
+			var inside: bool = q.x >= 0.0 and q.x <= VW and q.y >= 0.0 and q.y <= VH
+			var foc: bool = bool(sent_foc.get(a, false))
+			r.n += 1
+			if inside:
+				r.in += 1
+				r.seen += 1
+			else:
+				watch.append([F.x, float(e.y), float(e.z), t, r.lines.size()])
+				if q.y > VH:
+					r.below += 1
+			if qc.x >= 0.0 and qc.x <= VW and qc.y >= 0.0 and qc.y <= VH:
+				r.chest += 1
+			if foc:
+				r.foc += 1
+				if inside:
+					r.foc_in += 1
+			var P0 = S.fighters[0]
+			r.lines.append("      seed %d tick %d (sent %d): contact at %.2f, %.2f of the picture (chest %.2f, %.2f), %s%s, %.1f bh aside and %.1f bh below the seat, house depth %.0f, mode %s" % [seed, t, int(sent_t.get(a, -1)), q.x / VW, q.y / VH, qc.x / VW, qc.y / VH, "in" if inside else "OUT", ", the focus" if foc else "", absf(SimWrap.sdx(P0.x, F.x)) / CamParams.BODY_H, (float(P0.y) + CamParams.CHEST - float(e.y)) / CamParams.BODY_H, float(e.z), fr.mode])
+	SimCore.dispose(S)
+	return r
+
+
+func _roof_rows(seeds: Array, ticks: int) -> void:
+	WorldBrunt.setRoof(true)
+	WorldBrunt.setPackLand(true)
+	var cfgs: Array = [[true, true], [true, false]] if seeds.size() > 11 else [[true, true], [true, false], [false, false]]
+	for cfg in cfgs:
+		var calm: bool = bool(cfg[0])
+		var tot := {"n": 0, "in": 0, "seen": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0}
+		var vr := 0.0
+		var ve := 0.0
+		var zr := 0.0
+		for seed in seeds:
+			var r: Dictionary = _roof_run(int(seed), calm, ticks, bool(cfg[1]))
+			for k in tot.keys():
+				tot[k] = int(tot[k]) + int(r[k])
+			vr = maxf(vr, float(r.vr))
+			ve = maxf(ve, float(r.ve))
+			zr = maxf(zr, float(r.zr))
+			for l in r.lines:
+				print(l)
+		var tag: String = ("calm on, roof look " + ("on" if cfg[1] else "off")) if calm else "calm off"
+		print("      roof %s: %d sends, %d contacts over %d runs of %d ticks; in the picture %d (%.0f%%), seen within %d ticks %d (%.0f%%), past the bottom edge %d; chest in %d; the focus at its send %d (in %d); the picture's fastest pan %.2f screens a second from a send to 1 s past its contact, %.2f elsewhere; fastest zoom there %.2f e-folds a second" % [tag, tot.sends, tot.n, seeds.size(), ticks, tot.in, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0), SEEN_TICKS, tot.seen, 100.0 * float(tot.seen) / maxf(float(tot.n), 1.0), tot.below, tot.chest, tot.foc, tot.foc_in, vr, ve, zr])
+		if calm and bool(cfg[1]):
+			ok(tot.n > 0 and float(tot.seen) >= 0.9 * float(tot.n), "roof: with the calm camera, %d of %d roof contacts seen (in the picture on the contact tick or within %d after; %.0f%%; the line 90%%), %d on the tick" % [tot.seen, tot.n, SEEN_TICKS, 100.0 * float(tot.seen) / maxf(float(tot.n), 1.0), tot.in])
+	WorldBrunt.setRoof(false)
+	WorldBrunt.setPackLand(false)
+
+
 func _init() -> void:
 	flight = OS.get_cmdline_user_args().has("--flight")
 	neg = OS.get_cmdline_user_args().has("--negative-control")
+	if OS.get_cmdline_user_args().has("--roof") or OS.get_cmdline_user_args().has("--roof-quick"):
+		if OS.get_cmdline_user_args().has("--roof-quick"):
+			_roof_rows([1], 1200)
+		else:
+			var sd: Array = [1]
+			for i in range(1000, 1010 + (11 if OS.get_cmdline_user_args().has("--roof-wide") else 0)):
+				sd.append(i)
+			_roof_rows(sd, 3600)
+		print("pile_calm_check: roof %s" % ["passed" if fails == 0 else "FAILED"])
+		quit(1 if fails > 0 else 0)
+		return
 	if neg or OS.get_cmdline_user_args().has("--carry"):
 		_carry_rows()
 		print("pile_calm_check: %s %s" % ["negative control" if neg else "carry rows", "passed" if fails == 0 else "FAILED"])
