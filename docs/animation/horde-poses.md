@@ -37,6 +37,8 @@ Animation reads the sim's state and sends nothing back. No new event is needed: 
 | `SimHorde.packCfg(kind).blow.flinchTicks` | data | the flinch's length (the page calls it "the picture's number") |
 | `S.horde.mark[k]` | the run | which seat a pack body struck, so the flinch has the right kind |
 
+**Fall flight:** a felled body moved to a flight slot keeps its pose and state ([carry-pose.md](carry-pose.md)).
+
 **For Rendering:** draw a body in phases 6 and 7 as any other body; its `AnimFighter` gives the limp pose. A felled place that refills at once (2 ticks) is the same body and `AnimFighter`, drawn upright again on arrival (checked). The fallen picture of a **sent** body lives about 5 ticks, a **launched** one until it lands and goes away.
 
 ## The solve, three changes while a horde beat plays

@@ -2788,8 +2788,8 @@ func _opponent(S: SimState, f):
 	var best = null
 	var best_d: float = 1.0e18
 	for o in S.fighters:
-		if o == f:
-			continue
+		if o == f or (S.fallOn and o.out):
+			continue   # fall flight: a free flight slot is parked straight over the spot it landed on, so by the distance along the ground it would often be the nearest
 		var dx: float = SimWrap.sdx(f.x, o.x)
 		var dz: float = (o.z - f.z) if S.depthOn else 0.0
 		var d: float = dx * dx + dz * dz
@@ -3743,7 +3743,7 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 		_rl = {"id": blow_id, "ks": ksid, "side": side, "tc": tc2, "H": H, "F": F, "R": R, "over": float(prof.get("overshoot", 0.1)) * (0.6 + 0.8 * bw2), "drawn": seen_contact, "hit": hit_at, "tick": S.tick,
 			"charged": charged_l, "limb": String(ks.get("limb", "hand_r")), "limb2": String(ks.get("limb2", "")), "target": String(ks.get("target", "chest")) if RenderAnim.force_target == "" else RenderAnim.force_target,
 			"launcher": bool(bargs.get("launcher", false)), "aim": int(bargs.get("aim", 0)),
-			"step": float(ks.get("step_max", -1.0)), "step_k": float(mrule.get("step", 1.0)), "ci_end": float(ks.get("ci_end", -1.0)), "opp": S.fighters.find(ex.D if role == "A" else ex.A), "dmg": float(strikes[best][2].get("dmg", 0.0))}
+			"step": float(ks.get("step_max", -1.0)), "step_k": float(mrule.get("step", 1.0)), "ci_end": float(ks.get("ci_end", -1.0)), "opp": ex.D if role == "A" else ex.A, "dmg": float(strikes[best][2].get("dmg", 0.0))}
 	if _seen_tc != blow_id:
 		# a blow the sim announced fewer than 4 ticks ahead cannot be wound up (the pose pops to its contact key)
 		_seen_tc = blow_id
@@ -4336,7 +4336,7 @@ func _landed_layer(S: SimState, f, T: float) -> void:
 			_ci_side = side_now
 			_ci_step = float(_rl.step)
 			_ci_step_k = float(_rl.step_k)
-			_ci_opp = S.fighters[int(_rl.opp)]
+			_ci_opp = _rl.opp   # (the body itself: a slot number goes stale when a felled body is carried to a flight slot)
 			_ci_tc = float(_rl.tc)
 			_ci_dmg = float(_rl.dmg)
 			_ci_landed = true

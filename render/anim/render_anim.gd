@@ -365,6 +365,24 @@ static func horde_fresh(S: SimState, f) -> void:
 	fighter(S, f).version = old.version + 1
 
 
+## A felled body was carried to a flight slot (cue horde_carry: actor the flight slot j, text the place k it left; docs/sim/fall-flight-api.md): the sim swapped the two slots' fighter objects. Every pose and bit of animation state
+## is kept by the fighter object, so the states have swapped with them: nothing is copied, dropped or restarted, and both falls run on (the other body may be one that landed in the flight slot on this very tick). What goes by slot is
+## set here for both: the input slot, and the versions, put past either's so each slot's view writes the bones of the body it now holds. `AnimFighter.slot` stays as it was built: it only seeds a body's small variations.
+static func horde_carry(S: SimState, j: int, k: int) -> void:
+	if k < 0 or k >= S.fighters.size():
+		return
+	var pair: Array = [[_fighters.get(S.fighters[j].get_instance_id()), j], [_fighters.get(S.fighters[k].get_instance_id()), k]]
+	var top: int = 0
+	for p in pair:
+		if p[0] != null:
+			top = maxi(top, p[0].version)
+	for p in pair:
+		if p[0] != null:
+			p[0].version = top + 1
+			p[0].gslot = fight_of(S) * 2 + int(p[1])
+			p[0].debug["horde_carries"] = int(p[0].debug.get("horde_carries", 0)) + 1
+
+
 ## The horde's fallen picture: the pose a knocked-out pack body is in, t seconds after the knock-out (knocked off its feet, down on its back, a bounce of the legs, then flat; the fallen of data/anim/horde.json, the same the body in
 ## the felled phase wears). A new pose each ask, not shared; never touches a body; null with the horde poses off, so a view keeps what it had. Apply it to a body with AnimBody.apply(p.q, p.hips, p.curl). The pose lies
 ## by itself (at rest its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
@@ -442,6 +460,11 @@ static func consume(S: SimState, events: Array) -> void:
 	var c0: int = Time.get_ticks_usec()
 	_sync(S)
 	AnimData.load_all()
+	# a carried body (cue horde_carry): the two slots' bodies are swapped before anything of the tick is read, as the sim has already renamed the tick's own events (a body that landed in the flight slot this tick is named by the place now)
+	if S.hordeOn:
+		for e in events:
+			if e.type == "cue" and String(e.kind) == "horde_carry" and int(e.actor) >= 0 and int(e.actor) < S.fighters.size():
+				horde_carry(S, int(e.actor), int(String(e.text)))
 	# a pack body that shrugged a blow this tick (cue horde_shrug) takes no flinch from that blow; read first, as the blow's damage comes before the cue
 	var shrugged: Dictionary = {}
 	if horde_poses and S.hordeOn:

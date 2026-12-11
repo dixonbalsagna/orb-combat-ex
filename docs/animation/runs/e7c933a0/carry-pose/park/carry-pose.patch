@@ -1,0 +1,312 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index d4fb9fa..efa9eee 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -2788,8 +2788,8 @@ func _opponent(S: SimState, f):
+ 	var best = null
+ 	var best_d: float = 1.0e18
+ 	for o in S.fighters:
+-		if o == f:
+-			continue
++		if o == f or (S.fallOn and o.out):
++			continue   # fall flight: a free flight slot is parked straight over the spot it landed on, so by the distance along the ground it would often be the nearest
+ 		var dx: float = SimWrap.sdx(f.x, o.x)
+ 		var dz: float = (o.z - f.z) if S.depthOn else 0.0
+ 		var d: float = dx * dx + dz * dz
+@@ -3743,7 +3743,7 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
+ 		_rl = {"id": blow_id, "ks": ksid, "side": side, "tc": tc2, "H": H, "F": F, "R": R, "over": float(prof.get("overshoot", 0.1)) * (0.6 + 0.8 * bw2), "drawn": seen_contact, "hit": hit_at, "tick": S.tick,
+ 			"charged": charged_l, "limb": String(ks.get("limb", "hand_r")), "limb2": String(ks.get("limb2", "")), "target": String(ks.get("target", "chest")) if RenderAnim.force_target == "" else RenderAnim.force_target,
+ 			"launcher": bool(bargs.get("launcher", false)), "aim": int(bargs.get("aim", 0)),
+-			"step": float(ks.get("step_max", -1.0)), "step_k": float(mrule.get("step", 1.0)), "ci_end": float(ks.get("ci_end", -1.0)), "opp": S.fighters.find(ex.D if role == "A" else ex.A), "dmg": float(strikes[best][2].get("dmg", 0.0))}
++			"step": float(ks.get("step_max", -1.0)), "step_k": float(mrule.get("step", 1.0)), "ci_end": float(ks.get("ci_end", -1.0)), "opp": ex.D if role == "A" else ex.A, "dmg": float(strikes[best][2].get("dmg", 0.0))}
+ 	if _seen_tc != blow_id:
+ 		# a blow the sim announced fewer than 4 ticks ahead cannot be wound up (the pose pops to its contact key)
+ 		_seen_tc = blow_id
+@@ -4336,7 +4336,7 @@ func _landed_layer(S: SimState, f, T: float) -> void:
+ 			_ci_side = side_now
+ 			_ci_step = float(_rl.step)
+ 			_ci_step_k = float(_rl.step_k)
+-			_ci_opp = S.fighters[int(_rl.opp)]
++			_ci_opp = _rl.opp   # (the body itself: a slot number goes stale when a felled body is carried to a flight slot)
+ 			_ci_tc = float(_rl.tc)
+ 			_ci_dmg = float(_rl.dmg)
+ 			_ci_landed = true
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 63d3491..1026186 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -365,6 +365,24 @@ static func horde_fresh(S: SimState, f) -> void:
+ 	fighter(S, f).version = old.version + 1
+ 
+ 
++## A felled body was carried to a flight slot (cue horde_carry: actor the flight slot j, text the place k it left; docs/sim/fall-flight-api.md): the sim swapped the two slots' fighter objects. Every pose and bit of animation state
++## is kept by the fighter object, so the states have swapped with them: nothing is copied, dropped or restarted, and both falls run on (the other body may be one that landed in the flight slot on this very tick). What goes by slot is
++## set here for both: the input slot, and the versions, put past either's so each slot's view writes the bones of the body it now holds. `AnimFighter.slot` stays as it was built: it only seeds a body's small variations.
++static func horde_carry(S: SimState, j: int, k: int) -> void:
++	if k < 0 or k >= S.fighters.size():
++		return
++	var pair: Array = [[_fighters.get(S.fighters[j].get_instance_id()), j], [_fighters.get(S.fighters[k].get_instance_id()), k]]
++	var top: int = 0
++	for p in pair:
++		if p[0] != null:
++			top = maxi(top, p[0].version)
++	for p in pair:
++		if p[0] != null:
++			p[0].version = top + 1
++			p[0].gslot = fight_of(S) * 2 + int(p[1])
++			p[0].debug["horde_carries"] = int(p[0].debug.get("horde_carries", 0)) + 1
++
++
+ ## The horde's fallen picture: the pose a knocked-out pack body is in, t seconds after the knock-out (knocked off its feet, down on its back, a bounce of the legs, then flat; the fallen of data/anim/horde.json, the same the body in
+ ## the felled phase wears). A new pose each ask, not shared; never touches a body; null with the horde poses off, so a view keeps what it had. Apply it to a body with AnimBody.apply(p.q, p.hips, p.curl). The pose lies
+ ## by itself (at rest its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
+@@ -442,6 +460,11 @@ static func consume(S: SimState, events: Array) -> void:
+ 	var c0: int = Time.get_ticks_usec()
+ 	_sync(S)
+ 	AnimData.load_all()
++	# a carried body (cue horde_carry): the two slots' bodies are swapped before anything of the tick is read, as the sim has already renamed the tick's own events (a body that landed in the flight slot this tick is named by the place now)
++	if S.hordeOn:
++		for e in events:
++			if e.type == "cue" and String(e.kind) == "horde_carry" and int(e.actor) >= 0 and int(e.actor) < S.fighters.size():
++				horde_carry(S, int(e.actor), int(String(e.text)))
+ 	# a pack body that shrugged a blow this tick (cue horde_shrug) takes no flinch from that blow; read first, as the blow's damage comes before the cue
+ 	var shrugged: Dictionary = {}
+ 	if horde_poses and S.hordeOn:
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index daabb24..bc67ad5 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -5876,6 +5876,169 @@ func _test_pop() -> void:
+ 
+ ## The horde's pictures (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1). A horde match is started the way the game starts one (the setup's "horde": five slots, the pack the training fighter),
+ ## one seat with a pad and no input, the other away. Each picture is staged through the sim's own hooks (the director's fell and down, a seat's hp, a pack body's phase) and read from the finished pose, tick by tick.
++## Fall flight (docs/animation/carry-pose.md; docs/sim/fall-flight-api.md): a felled body moves from its place to a flight slot and its pose and fall run on. The real carry: DirHorde._fell (a heavy by seat 0) carries a sent body into the seat's
++## flight slot and refills the place 2 ticks on (Encounter's wiring, GB-019); the host hands the sim's events to the animator as in play. `carry` false is the same fall left in its place (DirHorde.noCarryForTests, as fall_flight_check does).
++func _hc_run(carry: bool) -> Dictionary:
++	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
++	var S: SimState = main.host.S
++	var out: Dictionary = {"slot": 2, "rec": [], "same": true, "carries": 0, "view_ok": true, "refilled": false, "parked_pick": 0, "slots": S.fighters.size()}
++	var ready: bool = false
++	while main.host.ticks < 600 and not ready:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		ready = G.hd.phase == 2 and not G.out and main.host.ticks > 150
++	if not ready:
++		return out
++	var M = S.fighters[2]
++	var af: AnimFighter = RenderAnim.fighter(S, M)
++	var views: Array = main.panes[0].fighter_views
++	DirHorde.noCarryForTests = not carry
++	DirHorde._fell(S, S.fighters[0], M, 3)
++	DirHorde.noCarryForTests = false
++	if carry:
++		var j: int = S.fighters.find(M)
++		out.slot = j
++		if j < SimHorde.placeEnd():
++			return out
++		# the bad case, planted: the new slot's view last wrote the version this body is about to solve to (the numbers are each body's own), and holds other bones
++		if views.size() > j and views[j].anim_body != null:
++			RenderAnim.fighter(S, S.fighters[2]).version = af.version + 1
++			views[j].anim_body.applied_version = af.version + 1
++			views[j].anim_body.skel.set_bone_pose_rotation(1, Quaternion(Vector3(1, 0, 0), 2.7))
++	var j2: int = int(out.slot)
++	for t in range(240):
++		main.frame(1.0 / 60.0)
++		out.same = out.same and RenderAnim.fighter(S, M) == af
++		out.refilled = out.refilled or (carry and not S.fighters[2].out and S.fighters[2] != M)
++		var P = S.fighters[0]
++		var o = RenderAnim.fighter(S, P)._opponent(S, P)
++		if o != null and o.out:
++			out.parked_pick += 1
++		if M.out:
++			break
++		var m: Dictionary = _hz_marks(S, j2)
++		out.rec.append({"q": af.q.duplicate(), "head": m.head - m.pelvis, "phase": int(M.hd.phase)})
++		if t <= 3 and carry:   # from the first frame after the carry (the host hands the cue over in it): the new slot's view shows this body's own bones
++			out.view_ok = out.view_ok and views.size() > j2 and views[j2].visible and views[j2].anim_body != null and views[j2].anim_body.applied_version == af.version 					and views[j2].anim_body.skel.get_bone_pose_rotation(1).angle_to(Quaternion(Vector3(1, 0, 0), 2.7)) > 0.05
++	out.carries = int(af.debug.get("horde_carries", 0))
++	if carry:
++		# a free flight slot over the very spot the seat stands on (where a body that landed there is parked): never its opponent
++		var P = S.fighters[0]
++		for q in range(SimHorde.placeEnd(), S.fighters.size()):
++			if S.fighters[q].out:
++				S.fighters[q].x = P.x
++				if RenderAnim.fighter(S, P)._opponent(S, P) == S.fighters[q]:
++					out.parked_pick += 1
++				break
++	return out
++
++
++## The same tick's two moves (Audio's find): a body lands in a flight slot and another is carried into that slot. The sim renames the landing to the place.
++func _hc_same_tick() -> Dictionary:
++	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
++	var S: SimState = main.host.S
++	var out: Dictionary = {"staged": false}
++	var a_k: int = -1
++	var A = null
++	var B = null
++	var b_k: int = -1
++	while main.host.ticks < 700 and A == null:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			A = G
++	if A == null:
++		return out
++	DirHorde._fell(S, S.fighters[0], A, 3)
++	var j: int = S.fighters.find(A)
++	if j < SimHorde.placeEnd():
++		return out
++	while main.host.ticks < 1200 and B == null:
++		main.frame(1.0 / 60.0)
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var G2 = S.fighters[k]
++			if B == null and G2.hd.phase == 2 and not G2.out and not A.out:
++				B = G2
++				b_k = k
++	if B == null or A.out:
++		return out
++	var afa: AnimFighter = RenderAnim.fighter(S, A)
++	var afb: AnimFighter = RenderAnim.fighter(S, B)
++	var views: Array = main.panes[0].fighter_views
++	var fall_t0: float = afa._hd_t0
++	# one tick: A lands in its flight slot, then B is felled and carried into it
++	DirHorde._away(S, j, "sent")
++	DirHorde._fell(S, S.fighters[0], B, 3)   # carried into the slot the landing freed, by the real wiring
++	var j2: int = S.fighters.find(B)
++	if j2 != j or S.fighters[b_k] != A:
++		return out
++	S.fighters[b_k].hd.t = S.tick + 600   # (no refill of the place during the rows)
++	var landed_named: bool = false
++	for e in S.out.fx:
++		if e.type == "cue" and String(e.kind) == "horde_fall" and String(e.text) == "sent" and int(e.actor) == b_k:
++			landed_named = true
++	# the bad case, planted: the flight slot's view holds the version B is about to solve to, with other bones
++	if views.size() > j and views[j].anim_body != null:
++		afa.version = afb.version + 1
++		views[j].anim_body.applied_version = afb.version + 1
++		views[j].anim_body.skel.set_bone_pose_rotation(1, Quaternion(Vector3(1, 0, 0), 2.7))
++	main.frame(1.0 / 60.0)
++	out.staged = true
++	out.landed_named = landed_named
++	out.same = RenderAnim.fighter(S, A) == afa and RenderAnim.fighter(S, B) == afb
++	out.slots = [afa.gslot, b_k, afb.gslot, j]
++	out.kept = is_equal_approx(afa._hd_t0, fall_t0) and afa._hd_ph == 6 and afb._hd_ph == 6 and afb._hd_t0 > fall_t0
++	out.view = views.size() > j and views[j].anim_body != null and views[j].anim_body.applied_version == afb.version and views[j].anim_body.skel.get_bone_pose_rotation(1).angle_to(Quaternion(Vector3(1, 0, 0), 2.7)) > 0.05
++	return out
++
++
++func _test_horde_carry() -> void:
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_poses = true
++	var stay: Dictionary = _hc_run(false)
++	var moved: Dictionary = _hc_run(true)
++	_expect(int(moved.slots) == 9 and int(moved.slot) >= SimHorde.placeEnd() and moved.rec.size() >= 20 and stay.rec.size() >= 20, "horde carry: nine slots, and the felled body is carried to a flight slot and flies (%d slots, slot %d, %d ticks; %d left in place)" % [int(moved.slots), int(moved.slot), moved.rec.size(), stay.rec.size()])
++	var worst: float = 0.0
++	var n: int = mini(moved.rec.size(), stay.rec.size())
++	for i in range(n):
++		for b in range(AnimRig.N):
++			worst = maxf(worst, moved.rec[i].q[b].angle_to(stay.rec[i].q[b]))
++	_expect(bool(moved.same) and int(moved.carries) == 1 and n >= 20 and worst < 0.02, "horde carry: the fall runs on with its own state, as it would in its place (same body %s, %d carry, worst bone %.4f rad over %d ticks)" % [str(moved.same), int(moved.carries), worst, n])
++	_expect(bool(moved.view_ok), "horde carry: the new slot's view shows this body and writes its bones from the first frame (%s)" % str(moved.view_ok))
++	_expect(bool(moved.refilled) and int(moved.parked_pick) == 0, "horde carry: the place refills and no parked body is ever the seat's opponent (refilled %s, %d ticks on a parked body)" % [str(moved.refilled), int(moved.parked_pick)])
++	var st: Dictionary = _hc_same_tick()
++	_expect(bool(st.staged) and bool(st.get("landed_named", false)), "horde carry, same tick: a landing and a carry into the same flight slot are staged, and the sim names the landing by the place (%s)" % str(st))
++	if bool(st.staged):
++		_expect(bool(st.same) and int(st.slots[0]) == int(st.slots[1]) and int(st.slots[2]) == int(st.slots[3]) and bool(st.kept), "horde carry, same tick: the two states swap, none copied or dropped, and both falls run on (same %s, slots %s, kept %s)" % [str(st.same), str(st.slots), str(st.kept)])
++		_expect(bool(st.view), "horde carry, same tick: the flight slot's view writes the newly carried body's bones (%s)" % str(st.view))
++	# nine slots in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one of the nine solved each frame
++	main.start_match(9, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
++	var S: SimState = main.host.S
++	var carried: int = 0
++	var nan: int = 0
++	var odd: int = 0
++	for t in range(700):
++		if t > 150 and t % 40 == 0:
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var G = S.fighters[k]
++				if not G.out and G.hd.phase >= 1 and G.hd.phase <= 5:
++					DirHorde._fell(S, S.fighters[0], G, 3 if (t / 40) % 5 == 0 else 2)   # mostly mediums: their short send frees the flight slot soon
++					if S.fighters[k] != G:
++						carried += 1
++					break
++		main.frame(1.0 / 60.0)
++		for i in range(S.fighters.size()):
++			var af: AnimFighter = RenderAnim.solve(S, S.fighters[i])
++			for b in range(AnimRig.N):
++				if is_nan(af.q[b].x) or is_nan(af.q[b].w):
++					nan += 1
++			if i < SimHorde.seats and int(af.gslot) != i:
++				odd += 1
++	_expect(S.fighters.size() == 9 and carried >= 6 and nan == 0 and odd == 0, "horde carry: nine slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [carried, nan, odd])
++	print("horde carry: slot %d, %d ticks in flight, worst bone %.5f, parked picks %d" % [int(moved.slot), moved.rec.size(), worst, int(moved.parked_pick)])
++	RenderAnim.horde_poses = was_p
++
++
+ func _hz_start(seed: int) -> SimState:
+ 	main.start_match(seed, {"p1": false, "p2": true}, {"horde": true})
+ 	return main.host.S
+@@ -9982,6 +10145,7 @@ func _run() -> void:
+ 	_test_pulled()
+ 	_test_contact_makeup()
+ 	_test_horde_poses()
++	_test_horde_carry()
+ 	_test_horde_strikes()
+ 	_test_horde_arrive()
+ 	_test_target_body()
+diff --git a/docs/animation/horde-poses.md b/docs/animation/horde-poses.md
+index dc4c45b..f699210 100644
+--- a/docs/animation/horde-poses.md
++++ b/docs/animation/horde-poses.md
+@@ -37,6 +37,8 @@ Animation reads the sim's state and sends nothing back. No new event is needed:
+ | `SimHorde.packCfg(kind).blow.flinchTicks` | data | the flinch's length (the page calls it "the picture's number") |
+ | `S.horde.mark[k]` | the run | which seat a pack body struck, so the flinch has the right kind |
+ 
++**Fall flight:** a felled body moved to a flight slot keeps its pose and state ([carry-pose.md](carry-pose.md)).
++
+ **For Rendering:** draw a body in phases 6 and 7 as any other body; its `AnimFighter` gives the limp pose. A felled place that refills at once (2 ticks) is the same body and `AnimFighter`, drawn upright again on arrival (checked). The fallen picture of a **sent** body lives about 5 ticks, a **launched** one until it lands and goes away.
+ 
+ ## The solve, three changes while a horde beat plays
+diff --git a/docs/animation/carry-pose.md b/docs/animation/carry-pose.md
+new file mode 100644
+index 0000000..b1757c0
+--- /dev/null
++++ b/docs/animation/carry-pose.md
+@@ -0,0 +1,37 @@
++# The carried body: a felled enemy flies on in a flight slot (Animation, 2026-12-11)
++
++With fall flight on (`data/fight/horde.json` `flight.enabled`, off on main), a felled Pile-On body moves from its place to a flight slot and the slot numbers swap (cue `horde_carry`; `docs/sim/fall-flight-api.md`). The picture must stay the same launched body.
++
++## What holds by itself
++
++The animator keys a body's pose and state to its fighter object, and the object is what moves. So the fall, its limp pose, its ragdoll and its facing run on with nothing restarted.
++
++## The two states swap
++
++The sim swaps two fighter objects between the slots, so the animator's two states have swapped with them: nothing is copied, dropped or restarted. The handover runs before anything of that tick is read. This matters on a tick where a body lands in a flight slot and another is carried into the same slot: the sim renames the old landing to the place, and each body still has its own state (Audio's find).
++
++## What went by slot number, now handled
++
++- **The new slot's view** skips writing bones when it already holds the body's version number. Each body counts its own, so the numbers can collide and show another body's pose for a frame. On `horde_carry` both bodies' versions are put past either's (`RenderAnim.horde_carry`).
++- **A strike's remembered target** was a slot number. It is now the body itself, or the hand would aim at whatever sat in the old slot.
++- **"Who is my opponent"** goes by the distance along the ground, and a free flight slot is parked straight over the spot it landed on. With fall flight on, away bodies are passed over.
++- `AnimFighter.slot` stays as built. It only seeds small variations; a body's place in the list is always read live.
++
++With the switch off, nothing changes.
++
++## Checks (`anim_check`, "horde carry")
++
++The real carry: `DirHorde._fell` (Encounter's GB-019 wiring) carries the body into the seat's flight slot and refills the place. The same fall with `DirHorde.noCarryForTests` is the left-in-place run.
++
++- Nine slots; the felled body is carried and flies.
++- Same body and state, and its bones match the same fall left in its place (worst 0.005 rad over 45 ticks).
++- The new slot's view writes its bones from the first frame, with the version collision planted.
++- The place refills, and a parked flight slot is never the seat's opponent.
++- A landing and a carry into the same slot on one tick: the sim names the landing by the place, the two states swap with both falls running on, and the flight slot's view writes the new body's bones.
++- Repeated carries over 700 ticks (a landed slot is freed): all nine solved each frame, no bad numbers.
++
++With the handover removed, the rows on the fall, the view and the opponent fail, and so do the same-tick swap and view rows.
++
++## Not covered
++
++- What Rendering holds by slot (the view's eased position, spin, trail) is Rendering's side of the same cue.

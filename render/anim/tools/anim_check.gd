@@ -5876,6 +5876,169 @@ func _test_pop() -> void:
 
 ## The horde's pictures (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1). A horde match is started the way the game starts one (the setup's "horde": five slots, the pack the training fighter),
 ## one seat with a pad and no input, the other away. Each picture is staged through the sim's own hooks (the director's fell and down, a seat's hp, a pack body's phase) and read from the finished pose, tick by tick.
+## Fall flight (docs/animation/carry-pose.md; docs/sim/fall-flight-api.md): a felled body moves from its place to a flight slot and its pose and fall run on. The real carry: DirHorde._fell (a heavy by seat 0) carries a sent body into the seat's
+## flight slot and refills the place 2 ticks on (Encounter's wiring, GB-019); the host hands the sim's events to the animator as in play. `carry` false is the same fall left in its place (DirHorde.noCarryForTests, as fall_flight_check does).
+func _hc_run(carry: bool) -> Dictionary:
+	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+	var S: SimState = main.host.S
+	var out: Dictionary = {"slot": 2, "rec": [], "same": true, "carries": 0, "view_ok": true, "refilled": false, "parked_pick": 0, "slots": S.fighters.size()}
+	var ready: bool = false
+	while main.host.ticks < 600 and not ready:
+		main.frame(1.0 / 60.0)
+		var G = S.fighters[2]
+		ready = G.hd.phase == 2 and not G.out and main.host.ticks > 150
+	if not ready:
+		return out
+	var M = S.fighters[2]
+	var af: AnimFighter = RenderAnim.fighter(S, M)
+	var views: Array = main.panes[0].fighter_views
+	DirHorde.noCarryForTests = not carry
+	DirHorde._fell(S, S.fighters[0], M, 3)
+	DirHorde.noCarryForTests = false
+	if carry:
+		var j: int = S.fighters.find(M)
+		out.slot = j
+		if j < SimHorde.placeEnd():
+			return out
+		# the bad case, planted: the new slot's view last wrote the version this body is about to solve to (the numbers are each body's own), and holds other bones
+		if views.size() > j and views[j].anim_body != null:
+			RenderAnim.fighter(S, S.fighters[2]).version = af.version + 1
+			views[j].anim_body.applied_version = af.version + 1
+			views[j].anim_body.skel.set_bone_pose_rotation(1, Quaternion(Vector3(1, 0, 0), 2.7))
+	var j2: int = int(out.slot)
+	for t in range(240):
+		main.frame(1.0 / 60.0)
+		out.same = out.same and RenderAnim.fighter(S, M) == af
+		out.refilled = out.refilled or (carry and not S.fighters[2].out and S.fighters[2] != M)
+		var P = S.fighters[0]
+		var o = RenderAnim.fighter(S, P)._opponent(S, P)
+		if o != null and o.out:
+			out.parked_pick += 1
+		if M.out:
+			break
+		var m: Dictionary = _hz_marks(S, j2)
+		out.rec.append({"q": af.q.duplicate(), "head": m.head - m.pelvis, "phase": int(M.hd.phase)})
+		if t <= 3 and carry:   # from the first frame after the carry (the host hands the cue over in it): the new slot's view shows this body's own bones
+			out.view_ok = out.view_ok and views.size() > j2 and views[j2].visible and views[j2].anim_body != null and views[j2].anim_body.applied_version == af.version 					and views[j2].anim_body.skel.get_bone_pose_rotation(1).angle_to(Quaternion(Vector3(1, 0, 0), 2.7)) > 0.05
+	out.carries = int(af.debug.get("horde_carries", 0))
+	if carry:
+		# a free flight slot over the very spot the seat stands on (where a body that landed there is parked): never its opponent
+		var P = S.fighters[0]
+		for q in range(SimHorde.placeEnd(), S.fighters.size()):
+			if S.fighters[q].out:
+				S.fighters[q].x = P.x
+				if RenderAnim.fighter(S, P)._opponent(S, P) == S.fighters[q]:
+					out.parked_pick += 1
+				break
+	return out
+
+
+## The same tick's two moves (Audio's find): a body lands in a flight slot and another is carried into that slot. The sim renames the landing to the place.
+func _hc_same_tick() -> Dictionary:
+	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+	var S: SimState = main.host.S
+	var out: Dictionary = {"staged": false}
+	var a_k: int = -1
+	var A = null
+	var B = null
+	var b_k: int = -1
+	while main.host.ticks < 700 and A == null:
+		main.frame(1.0 / 60.0)
+		var G = S.fighters[2]
+		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
+			A = G
+	if A == null:
+		return out
+	DirHorde._fell(S, S.fighters[0], A, 3)
+	var j: int = S.fighters.find(A)
+	if j < SimHorde.placeEnd():
+		return out
+	while main.host.ticks < 1200 and B == null:
+		main.frame(1.0 / 60.0)
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			var G2 = S.fighters[k]
+			if B == null and G2.hd.phase == 2 and not G2.out and not A.out:
+				B = G2
+				b_k = k
+	if B == null or A.out:
+		return out
+	var afa: AnimFighter = RenderAnim.fighter(S, A)
+	var afb: AnimFighter = RenderAnim.fighter(S, B)
+	var views: Array = main.panes[0].fighter_views
+	var fall_t0: float = afa._hd_t0
+	# one tick: A lands in its flight slot, then B is felled and carried into it
+	DirHorde._away(S, j, "sent")
+	DirHorde._fell(S, S.fighters[0], B, 3)   # carried into the slot the landing freed, by the real wiring
+	var j2: int = S.fighters.find(B)
+	if j2 != j or S.fighters[b_k] != A:
+		return out
+	S.fighters[b_k].hd.t = S.tick + 600   # (no refill of the place during the rows)
+	var landed_named: bool = false
+	for e in S.out.fx:
+		if e.type == "cue" and String(e.kind) == "horde_fall" and String(e.text) == "sent" and int(e.actor) == b_k:
+			landed_named = true
+	# the bad case, planted: the flight slot's view holds the version B is about to solve to, with other bones
+	if views.size() > j and views[j].anim_body != null:
+		afa.version = afb.version + 1
+		views[j].anim_body.applied_version = afb.version + 1
+		views[j].anim_body.skel.set_bone_pose_rotation(1, Quaternion(Vector3(1, 0, 0), 2.7))
+	main.frame(1.0 / 60.0)
+	out.staged = true
+	out.landed_named = landed_named
+	out.same = RenderAnim.fighter(S, A) == afa and RenderAnim.fighter(S, B) == afb
+	out.slots = [afa.gslot, b_k, afb.gslot, j]
+	out.kept = is_equal_approx(afa._hd_t0, fall_t0) and afa._hd_ph == 6 and afb._hd_ph == 6 and afb._hd_t0 > fall_t0
+	out.view = views.size() > j and views[j].anim_body != null and views[j].anim_body.applied_version == afb.version and views[j].anim_body.skel.get_bone_pose_rotation(1).angle_to(Quaternion(Vector3(1, 0, 0), 2.7)) > 0.05
+	return out
+
+
+func _test_horde_carry() -> void:
+	var was_p: bool = RenderAnim.horde_poses
+	RenderAnim.horde_poses = true
+	var stay: Dictionary = _hc_run(false)
+	var moved: Dictionary = _hc_run(true)
+	_expect(int(moved.slots) == 9 and int(moved.slot) >= SimHorde.placeEnd() and moved.rec.size() >= 20 and stay.rec.size() >= 20, "horde carry: nine slots, and the felled body is carried to a flight slot and flies (%d slots, slot %d, %d ticks; %d left in place)" % [int(moved.slots), int(moved.slot), moved.rec.size(), stay.rec.size()])
+	var worst: float = 0.0
+	var n: int = mini(moved.rec.size(), stay.rec.size())
+	for i in range(n):
+		for b in range(AnimRig.N):
+			worst = maxf(worst, moved.rec[i].q[b].angle_to(stay.rec[i].q[b]))
+	_expect(bool(moved.same) and int(moved.carries) == 1 and n >= 20 and worst < 0.02, "horde carry: the fall runs on with its own state, as it would in its place (same body %s, %d carry, worst bone %.4f rad over %d ticks)" % [str(moved.same), int(moved.carries), worst, n])
+	_expect(bool(moved.view_ok), "horde carry: the new slot's view shows this body and writes its bones from the first frame (%s)" % str(moved.view_ok))
+	_expect(bool(moved.refilled) and int(moved.parked_pick) == 0, "horde carry: the place refills and no parked body is ever the seat's opponent (refilled %s, %d ticks on a parked body)" % [str(moved.refilled), int(moved.parked_pick)])
+	var st: Dictionary = _hc_same_tick()
+	_expect(bool(st.staged) and bool(st.get("landed_named", false)), "horde carry, same tick: a landing and a carry into the same flight slot are staged, and the sim names the landing by the place (%s)" % str(st))
+	if bool(st.staged):
+		_expect(bool(st.same) and int(st.slots[0]) == int(st.slots[1]) and int(st.slots[2]) == int(st.slots[3]) and bool(st.kept), "horde carry, same tick: the two states swap, none copied or dropped, and both falls run on (same %s, slots %s, kept %s)" % [str(st.same), str(st.slots), str(st.kept)])
+		_expect(bool(st.view), "horde carry, same tick: the flight slot's view writes the newly carried body's bones (%s)" % str(st.view))
+	# nine slots in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one of the nine solved each frame
+	main.start_match(9, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+	var S: SimState = main.host.S
+	var carried: int = 0
+	var nan: int = 0
+	var odd: int = 0
+	for t in range(700):
+		if t > 150 and t % 40 == 0:
+			for k in range(SimHorde.seats, SimHorde.placeEnd()):
+				var G = S.fighters[k]
+				if not G.out and G.hd.phase >= 1 and G.hd.phase <= 5:
+					DirHorde._fell(S, S.fighters[0], G, 3 if (t / 40) % 5 == 0 else 2)   # mostly mediums: their short send frees the flight slot soon
+					if S.fighters[k] != G:
+						carried += 1
+					break
+		main.frame(1.0 / 60.0)
+		for i in range(S.fighters.size()):
+			var af: AnimFighter = RenderAnim.solve(S, S.fighters[i])
+			for b in range(AnimRig.N):
+				if is_nan(af.q[b].x) or is_nan(af.q[b].w):
+					nan += 1
+			if i < SimHorde.seats and int(af.gslot) != i:
+				odd += 1
+	_expect(S.fighters.size() == 9 and carried >= 6 and nan == 0 and odd == 0, "horde carry: nine slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [carried, nan, odd])
+	print("horde carry: slot %d, %d ticks in flight, worst bone %.5f, parked picks %d" % [int(moved.slot), moved.rec.size(), worst, int(moved.parked_pick)])
+	RenderAnim.horde_poses = was_p
+
+
 func _hz_start(seed: int) -> SimState:
 	main.start_match(seed, {"p1": false, "p2": true}, {"horde": true})
 	return main.host.S
@@ -9982,6 +10145,7 @@ func _run() -> void:
 	_test_pulled()
 	_test_contact_makeup()
 	_test_horde_poses()
+	_test_horde_carry()
 	_test_horde_strikes()
 	_test_horde_arrive()
 	_test_target_body()
