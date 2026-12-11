@@ -1,7 +1,8 @@
 extends "res://sim/world/tools/check_base.gd"
 # A read-only summary of generated planets, as JSON, for a stylized campaign map drawn outside the game (World; EP brief w13-planet-summary). Not a check; the game never reads the output.
-#   bash tools/godot-run.sh --path . --script res://sim/world/tools/campaign_map_export.gd [-- --out=res://docs/world/campaign-map-data --planets=7:medium,12:medium --turns=30,-45@600]
+#   bash tools/godot-run.sh --path . --script res://sim/world/tools/campaign_map_export.gd [-- --out=res://docs/world/campaign-map-data --planets=7:medium,12:medium --turns=30,-45@600 --rings=41.65:-82.65:52.37]
 # --turns (off by default) also writes turns-<seed>-<size>.json: the default opening ring after a route's turn or turns, made with the campaign planner's own functions. The planet files are the same with or without it.
+# --rings (off by default) also writes rings-<seed>-<size>.json: the whole ring from any point on a compass heading (<lat>:<lon>:<heading>, degrees, heading clockwise from north), for a route that re-anchors.
 # Everything comes from the real generator (a match is built for the default touch-down; the other touch-downs' rings are read with the same functions). Names come from the canon proposal (Everhold: planet 7,
 # medium). The canon table was laid on the older geography, so no place of it is where it was; its written rule (which role each of the nine kept names plays) is applied to the planet as generated now, and
 # nothing else is named. The planet's own data holds no names. The same code and data give the same bytes. Field meanings: docs/world/campaign-map-data/README.md.
@@ -14,6 +15,7 @@ const MAP_H := 72
 var _builtCols := PackedByteArray()   # the last ring's columns and heights, for the check against the match
 var _builtBase := PackedFloat32Array()
 var _routes: Array = []   # --turns: [{name, steps: [[deg, column along the ring]]}]
+var _points: Array = []   # --rings: [{name, lat, lon, heading}]
 
 
 func _init() -> void:
@@ -28,6 +30,12 @@ func _init() -> void:
 			_routes = _parseRoutes(a.substr(8))
 			if _routes.is_empty():
 				print("campaign_map_export: --turns not understood: ", a.substr(8))
+				end_check(1)
+				return
+		if a.begins_with("--rings="):
+			_points = _parsePoints(a.substr(8))
+			if _points.is_empty():
+				print("campaign_map_export: --rings not understood: ", a.substr(8))
 				end_check(1)
 				return
 	var bad: int = 0
@@ -56,6 +64,18 @@ func _init() -> void:
 			f.store_string(_json(tj, "") + "\n")
 			f.close()
 			print("  wrote %s: %d turned ring(s) (%d ms)" % [path, tj.rings.size(), Time.get_ticks_msec() - t0])
+		if not _points.is_empty():
+			t0 = Time.get_ticks_msec()
+			var rj: Dictionary = _fromPoints(int(p[0]), p[1], d)
+			if rj.is_empty():
+				bad += 1
+				print("  FAIL rings ", spec)
+				continue
+			path = "%s/rings-%s-%s.json" % [out, p[0], p[1]]
+			f = FileAccess.open(path, FileAccess.WRITE)
+			f.store_string(_json(rj, "") + "\n")
+			f.close()
+			print("  wrote %s: %d ring(s) from a point (%d ms)" % [path, rj.rings.size(), Time.get_ticks_msec() - t0])
 	print("campaign_map_export: ", "ok" if bad == 0 else "%d failed" % bad)
 	end_check(1 if bad > 0 else 0)
 
@@ -83,15 +103,74 @@ static func _parseRoutes(text: String) -> Array:
 	return out
 
 
+## --rings: rings split by commas, each <lat>:<lon>:<heading> in degrees. Empty when any part is not that.
+static func _parsePoints(text: String) -> Array:
+	var out: Array = []
+	for one in text.split(","):
+		var p: PackedStringArray = one.split(":")
+		if p.size() != 3 or not p[0].is_valid_float() or not p[1].is_valid_float() or not p[2].is_valid_float() or absf(p[0].to_float()) > 90.0:
+			return []
+		out.append({"name": one, "lat": p[0].to_float(), "lon": p[1].to_float(), "heading": p[2].to_float()})
+	return out
+
+
+## The whole circle that leaves [lat, lon] on a compass heading (0 north, 90 east, on the map the exported lat and lon draw). A larger heading is to the right, the same sign as a --turns degree.
+static func _specFrom(lat: float, lon: float, heading: float, cols: int) -> Dictionary:
+	var t: Array = _dir(lat, lon)
+	var a: float = deg_to_rad(lat)
+	var o: float = deg_to_rad(lon)
+	var h: float = deg_to_rad(heading)
+	var north: Array = [-SimDetMath.sin(a) * SimDetMath.cos(o), SimDetMath.cos(a), -SimDetMath.sin(a) * SimDetMath.sin(o)]
+	var east: Array = [-SimDetMath.sin(o), 0.0, SimDetMath.cos(o)]
+	var v: Array = [north[0] * SimDetMath.cos(h) + east[0] * SimDetMath.sin(h), north[1] * SimDetMath.cos(h) + east[1] * SimDetMath.sin(h), north[2] * SimDetMath.cos(h) + east[2] * SimDetMath.sin(h)]
+	return {"c": WorldPlanet._unit(WorldPlanet._cross(t, v)), "t": WorldPlanet._unit(t), "cols": cols}
+
+
+## A ring spec read as the opening rings are, and built as a match whose ground it must equal. Empty if it does not.
+func _readSpec(P: WorldPlanet.Planet, seed: int, size: String, spec: Dictionary, names: Dictionary) -> Dictionary:
+	var arena: Dictionary = WorldRingPick.arenaOf(spec)
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": seed, "touch": TOUCHES[0], "arena": arena, "planetGen": 3, "planetSize": size, "intro": "skip"})
+	var sl: WorldPlanet.Slice = WorldPlanet.sliceRing(seed, WorldRingPick.ringOfArena(arena))
+	var r: Dictionary = _ring(P, sl, TOUCHES[0], names)
+	var same: bool = not S.planetRing.is_empty() and _builtCols == WorldBiomes.planetCols and _builtBase == S.base
+	SimCore.dispose(S)
+	if not same:
+		return {}
+	r.erase("touchDown")
+	return r
+
+
+static func _namesOf(planet: Dictionary) -> Dictionary:
+	var names: Dictionary = {}
+	for e in planet.places:
+		names[e.id] = {"name": e.name, "landmark": e.landmark}
+	return names
+
+
+## The whole ring from each --rings point.
+func _fromPoints(seed: int, size: String, planet: Dictionary) -> Dictionary:
+	var P: WorldPlanet.Planet = WorldPlanet.make(seed)
+	var NC: int = SimConst.NC
+	var names: Dictionary = _namesOf(planet)
+	var rings: Array = []
+	for pt in _points:
+		var r: Dictionary = _readSpec(P, seed, size, _specFrom(pt.lat, pt.lon, pt.heading, NC), names)
+		if r.is_empty():
+			print("  FAIL ring ", pt.name, " differs from a match's own ground")
+			return {}
+		r["asked"] = {"lat": pt.lat, "lon": pt.lon, "heading": pt.heading}
+		rings.append(r)
+	return {"schema": "world.campaign_map_rings/1", "planet": {"seed": seed, "generation": 3, "size": size, "dataHash": planet.planet.dataHash, "ringColumns": NC}, "rings": rings}
+
+
 ## The default opening ring after each route: at each turn the ring is rebased to the point reached and turned there (the campaign planner's own two functions), and the result is read as the opening rings are.
 ## Each turned ring is also built as a match, and the ground read here is checked against that match's.
 func _turns(seed: int, size: String, planet: Dictionary) -> Dictionary:
 	var P: WorldPlanet.Planet = WorldPlanet.make(seed)
 	var NC: int = SimConst.NC
 	var first: WorldPlanet.Slice = WorldPlanet.sliceFor(seed, TOUCHES[0], PackedByteArray(), false, 1)
-	var names: Dictionary = {}
-	for e in planet.places:
-		names[e.id] = {"name": e.name, "landmark": e.landmark}
+	var names: Dictionary = _namesOf(planet)
 	var rings: Array = []
 	for route in _routes:
 		var spec: Dictionary = {"c": first.circ.get("c", first.circ.n), "t": first.circ.u, "cols": NC}
@@ -100,17 +179,10 @@ func _turns(seed: int, size: String, planet: Dictionary) -> Dictionary:
 			var base: Dictionary = WorldCampaign.rebased(P, spec, NC / 2 + int(step[1]))
 			spec = WorldCampaign.turnedSpec(P, base, NC / 2, float(step[0]))
 			turns.append({"deg": float(step[0]), "atCol": int(step[1])})
-		var arena: Dictionary = WorldRingPick.arenaOf(spec)
-		var S: SimState = SimCore.createSim()
-		SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": seed, "touch": TOUCHES[0], "arena": arena, "planetGen": 3, "planetSize": size, "intro": "skip"})
-		var sl: WorldPlanet.Slice = WorldPlanet.sliceRing(seed, WorldRingPick.ringOfArena(arena))
-		var r: Dictionary = _ring(P, sl, TOUCHES[0], names)
-		var same: bool = not S.planetRing.is_empty() and _builtCols == WorldBiomes.planetCols and _builtBase == S.base
-		SimCore.dispose(S)
-		if not same:
+		var r: Dictionary = _readSpec(P, seed, size, spec, names)
+		if r.is_empty():
 			print("  FAIL route ", route.name, " differs from a match's own ground")
 			return {}
-		r.erase("touchDown")
 		r["route"] = route.name
 		r["turns"] = turns
 		rings.append(r)

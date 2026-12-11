@@ -29,6 +29,27 @@ Make them again (the same code and data give the same bytes; two fresh runs matc
 - **Size:** about 21 KB a ring (the two-ring sample is 42 KB; a planet file is about 100 KB), and a few seconds a ring to make.
 - The campaign planner runs its first four columns on half-length rings. Those are different circles, and this does not write them.
 
+## The ring from any point (`--rings`, off by default)
+
+`--rings=<lat>:<lon>:<heading>,...` also writes `rings-<seed>-<size>.json`: the whole circle that leaves each point on that heading. It is for a route that starts a new ring at a fight site. The planet files are byte for byte the same with it or without it. A point belongs to one planet, so give one planet with it.
+
+**Which way is positive (the game's convention, for both `--rings` and `--turns`):** a heading is a compass bearing in degrees, **clockwise from north** (0 north, 90 east, 180 south), on the north-up map the files' `lat` and `lon` draw. **A bigger heading, and a positive turn, is to the right.** Latitude comes first, then longitude. A page that keeps its ring as a point `T` and a travel direction `v` in the usual right-handed vectors gets the heading as `atan2(v · east, v · north)`.
+
+The sample, `rings-7-medium.json`, is three rings the campaign toy draws on planet 7 in its sample save (as the toy was on 2026-12-11; a change to the toy's rules would move its sites):
+
+    bash tools/godot-run.sh --fresh --path . --script res://sim/world/tools/campaign_map_export.gd -- --planets=7:medium --rings=41.65:-82.65:52.37,35.72:-16.19:110,-40.44:19:223.11
+
+| `asked` | In the toy's sample save |
+| :--- | :--- |
+| 41.65, -82.65, heading 52.37 | Episode 1, fight 2: a new ring at the first fight's site |
+| 35.72, -16.19, heading 110 | Episode 2, fight 1: a later episode starting on a fresh heading |
+| -40.44, 19.00, heading 223.11 | Episode 2, fight 3: the ring on screen when the toy opens |
+
+- Each entry of `rings` has the opening rings' `spans`, `bands`, `places`, `line`, `heights480` and `landShare`, plus `asked`. Positions are measured from the asked point.
+- Each ring is also built as a match, and its ground must be the same column for column, or nothing is written.
+- Two decimals of a degree are enough: asking for the opening ring that way gives the same places in the same columns, with heights within 11 units.
+- **Size:** about 25 KB a ring (the three-ring sample is 74 KB), and a few seconds each to make. A web page cannot run this, so its rings have to be exported ahead of time.
+
 ## Units and positions
 
 - A **column** is 32 units. A body height is 75 units. A **ring** is the circle a fight and a campaign route run along.
