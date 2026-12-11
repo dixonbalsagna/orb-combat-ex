@@ -1,0 +1,53 @@
+roof_send_check, depth rows, on c7d8ecec6
+
+== the code as landed (the new rows only; the fault)
+  FAIL he keeps the house's depth from the roof to the street: 47 of 47 left it on the way (worst 186 units outside), 0 inside it at the first contact
+  FAIL the same into houses in front of the line (rulings section 6's allowance): 0 flown, 0 left the depth, 0 inside it at the street
+ROOFSEND: 2 check(s) failed
+
+== with the hold
+  ok   off in the data
+  ok   off: no candidate and no plan
+  ok   on: the data's hash carries roof.json (off: as before)
+  ok   every candidate is a standing house, a roof a bh or more below, rows 1 or 2, no barred landmark, within 30 bh
+  ok   houses aimed (inside the cone and ahead): 926, with a plan: 231 (25%); by the wall's top: 59
+  ok   angles below level from 10.1 to 42.2 degrees (the ruled 10 to 70)
+  ok   no hit more than 30 bh away in x
+  ok   the plan share: 231 of 926 aimed roofs (24.9%); a sweep of every angle finds 4 more (the arcs may miss 2% of aimed at most)
+  ok   the planned house is struck: 47 of 47
+  ok   at base tier the first send holes it, standing, a part gone: 47 of 47 holed, 0 brought down
+  ok   the next send brings it down: 47 of 47
+  ok   from tier 3 one body brings it down: 46 of 46
+  ok   no other building struck on the way: 0
+  ok   he meets the street inside or a bh past the house: 47 of 47 down, 47 inside (worst 58 units past the far wall)
+  ok   a crater at the street: 46 of 47
+  ok   he keeps the house's depth from the roof to the street: 0 of 47 left it on the way (worst 0 units outside), 47 inside it at the first contact
+  ok   the same into houses in front of the line (rulings section 6's allowance): 8 flown, 0 left the depth, 8 inside it at the street
+  ok   a start with 10 houses in roof reach, 3 with a send (place 29), 1419 units from the seat
+  ok   asking changes nothing
+  ok   roofCandidates counts the same houses there: 10
+  ok   from that start, 10 houses have a plan
+  ok   planet 7: 12 houses in roof reach, 4 with a send, 4269 units away (63 ms)
+  ok   planet 12: 18 houses in roof reach, 6 with a send, 28701 units away (56 ms)
+  ok   planet 3: 21 houses in roof reach, 4 with a send, 14572 units away (42 ms)
+  ok   planet 13: 16 houses in roof reach, 4 with a send, 55152 units away (49 ms)
+  ok   planet 17: 22 houses in roof reach, 5 with a send, 5936 units away (31 ms)
+ROOFSEND: 0 check(s) failed
+
+== negative control (the roof mark taken off)
+  FAIL he keeps the house's depth from the roof to the street: 11 of 11 left it on the way (worst 657 units outside), 0 inside it at the first contact
+  FAIL the same into houses in front of the line (rulings section 6's allowance): 0 flown, 0 left the depth, 0 inside it at the street
+ROOFSEND: 8 check(s) failed
+
+== pack_land_check and brunt_check
+pack_land_check.log:PACKLAND: 0 check(s) failed
+brunt_check.log:BRUNT: 0 check(s) failed
+
+== houses by depth on the five pool planets (z in units; the line is 0, behind it is negative)
+planet 7: z -1750: 1, z -1500: 107, z -500: 102, z 500: 4, z 750: 37, z 1000: 25, z 1750: 25, z 2000: 25 | nearest front face 362
+planet 12: z -2500: 4, z -1750: 1, z -1500: 86, z -500: 84, z 250: 2, z 750: 41, z 1000: 25, z 1250: 8, z 1750: 19, z 2000: 35, z 2250: 11 | nearest front face 38
+planet 3: z -2250: 2, z -2000: 2, z -1500: 70, z -750: 9, z -500: 62, z 250: 14, z 500: 14, z 750: 5, z 1000: 13, z 1250: 10, z 1500: 11, z 1750: 4, z 2000: 12 | nearest front face 50
+planet 13: z -1750: 2, z -1500: 96, z -750: 1, z -500: 84, z 750: 35, z 1000: 31, z 1250: 6, z 1750: 26, z 2000: 31, z 2250: 6 | nearest front face 583
+planet 17: z -1500: 57, z -500: 46, z 750: 13, z 1000: 4, z 1750: 11, z 2000: 6 | nearest front face 663
+
+GDScript parity, switch off, c7d8ecec6 plus the patch: golden check passed. fall_flight_check on 56cf49b98 plus the patch: 0 failed.

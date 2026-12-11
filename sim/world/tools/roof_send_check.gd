@@ -71,6 +71,65 @@ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
 	return false
 
 
+## Sends into nearest-row houses on the camera side of the line (b.z above 0), on planet 3, which has them, inside section 6's allowance (600 units off the line, bent up to 45 degrees): how many left the house's depth between the roof and the street.
+func _frontSends(most: int) -> Dictionary:
+	var out: Dictionary = {"flown": 0, "out": 0, "landed": 0}
+	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false}
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, play)
+	var last: float = -1.0e9
+	for h in S.buildings:
+		if out.flown >= most:
+			break
+		if not WorldBrunt.roofTarget(h) or h.z <= 0.0 or h.z - SimBox.halfZ(h) > 600.0 or h.z > WorldBrunt.BR_Z_FRONT or absf(h.x - last) < 600.0:
+			continue
+		for tr in [[-1300.0, 750.0], [1300.0, 750.0], [-1300.0, 450.0], [1300.0, 450.0], [-900.0, 750.0], [900.0, 750.0]]:
+			var spot: Array = [SimWrap.wrap(h.x + tr[0]), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + tr[1], h.idx]
+			_put(S, spot)   # ask first: only a position with a plan gets a match of its own
+			if WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], h, SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback"), 1.0) == null:
+				continue
+			var Sf: SimState = SimCore.createSim()
+			SimCore.newMatch(Sf, 7, {"p1": false, "p2": false}, play)
+			_put(Sf, spot)
+			var D = Sf.fighters[1]
+			var A = Sf.fighters[0]
+			var b = Sf.buildings[h.idx]
+			var force: float = SimPower.sendForce(Sf, A, 1800.0, "koFallback")
+			var plan = null
+			if DirLaunch._inConeDeg(45.0, DirLaunch._coneAt(Sf, D, h.idx, A.face, DirLaunch._lineSlope(A, D), DirSwing.actualFrame(Sf))):
+				plan = WorldBrunt.aimDown(Sf, A, D, b, force, SimForms.launchMul(Sf, A))
+			if plan == null:
+				SimCore.dispose(Sf)
+				continue
+			DirLaunch.doLaunch(Sf, A, D, plan, force, false)
+			if control:
+				D.splashed = PackedInt32Array()
+			var struck: bool = false
+			var wasOut: bool = false
+			for t in range(480):
+				Sf.out.fx.clear()
+				SimCore.step(Sf, [null, null])
+				for e in Sf.out.fx:
+					if String(e.type) == "building_hit" and int(e.actor) == 1 and int(e.b) == b.idx:
+						struck = true
+				if not struck:
+					if D.state != "launched" and t > 5:
+						break
+					continue
+				var off: float = absf(D.z - b.z) - SimBox.halfZ(b)
+				if D.jContacts > 0 or D.state != "launched":
+					out.flown += 1
+					out.out += 1 if wasOut else 0
+					out.landed += 1 if off <= 0.001 else 0
+					break
+				wasOut = wasOut or off > 0.001
+			SimCore.dispose(Sf)
+			last = h.x
+			break
+	SimCore.dispose(S)
+	return out
+
+
 func _init() -> void:
 	control = OS.get_cmdline_user_args().has("--negative-control")
 	var S: SimState = _match()
@@ -156,6 +215,10 @@ func _init() -> void:
 	var strong: int = 0
 	var strongDown: int = 0
 	var besides: int = 0
+	var entered: int = 0     # roof hits followed to the street
+	var left_: int = 0       # ... of them, the body seen outside the house's depth on the way down
+	var landedIn: int = 0    # ... and still inside it at the first ground contact
+	var worstOut: float = 0.0
 	for rep in range(2):
 		for k in range(0, plans.size(), step):
 			var spot: Array = plans[k][0]
@@ -175,6 +238,8 @@ func _init() -> void:
 			var cratered: bool = false
 			var others: int = 0
 			var landX: float = -1.0
+			var wasOut: bool = false
+			var atStreet: int = -1   # 1 inside the depth at the first contact, 0 not
 			for t in range(480):
 				Sf.out.fx.clear()   # the host drains the events: read each tick's own
 				SimCore.step(Sf, [null, null])
@@ -189,6 +254,13 @@ func _init() -> void:
 						landX = e.x
 				if struck and landX < 0.0 and D.y <= WorldTerrain.groundY(Sf, D.x) + 5.0:
 					landX = D.x
+				if struck and atStreet < 0:
+					var off: float = absf(D.z - b.z) - SimBox.halfZ(b)
+					if D.jContacts > 0 or D.state != "launched":
+						atStreet = 1 if off <= 0.001 else 0
+					elif off > 0.001:
+						wasOut = true
+						worstOut = maxf(worstOut, off)
 				if D.state != "launched" and t > 5:
 					break
 			if rep == 0:
@@ -205,6 +277,10 @@ func _init() -> void:
 					if past <= BH + 25.0:
 						inside += 1
 				crater += 1 if cratered else 0
+				if struck:
+					entered += 1
+					left_ += 1 if wasOut else 0
+					landedIn += 1 if atStreet == 1 else 0
 				hashes.append(SimHash.stateHash(Sf).values())
 				if struck and b.alive:   # a second send into the holed house, in the same match
 					_put(Sf, spot)
@@ -247,6 +323,9 @@ func _init() -> void:
 	ok(other == 0, "no other building struck on the way: %d" % other)
 	ok(down == flown and inside == flown, "he meets the street inside or a bh past the house: %d of %d down, %d inside (worst %.0f units past the far wall)" % [down, flown, inside, worstPast])
 	ok(crater >= int(ceil(0.9 * flown)), "a crater at the street: %d of %d" % [crater, flown])
+	ok(entered >= 20 and left_ == 0 and landedIn == entered, "he keeps the house's depth from the roof to the street: %d of %d left it on the way (worst %.0f units outside), %d inside it at the first contact" % [left_, entered, worstOut, landedIn])
+	var front: Dictionary = _frontSends(8)
+	ok(front.flown >= 4 and front.out == 0 and front.landed == front.flown, "the same into houses in front of the line (rulings section 6's allowance): %d flown, %d left the depth, %d inside it at the street" % [front.flown, front.out, front.landed])
 
 	print("the start")
 	var Sa: SimState = _match()

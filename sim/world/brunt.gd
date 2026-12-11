@@ -1349,6 +1349,8 @@ static func zAt(x0: float, z0: float, z1: float, d: float, x: float) -> float:
 static func stepZ(S: SimState, f, dt: float) -> void:
 	if f.aimB >= 0:
 		f.z = zAt(f.aimX0, f.aimZ0, f.aimZ1, f.aimD, f.x)
+	elif f.jContacts == 0 and f.splashed.has(MARK_ROOF) and f.splashed.has(MARK_HOUSE):
+		pass   # down through a roof (roofHit set him to the house's depth): he keeps it to the street, so he never leaves the house by a wall he did not break; it eases back as ever once he has met the ground
 	elif f.wallZ > 0:
 		pass   # held at a wall's face (wallDepthHold): his depth stays for the hold (wounds.gd counts it down with the stun)
 	elif f.z != 0.0:
@@ -1470,6 +1472,8 @@ static func roofHit(S: SimState, f, b, y: float, x: float, dir: float) -> void:
 	f.splashed.append(MARK_HOUSE)
 	f.x = x
 	f.y = y
+	if not S.depthOn:
+		f.z = b.z   # the house's own depth, on either side of the line; held there to the street (stepZ)
 	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, word, spN)
 	if not holes:
 		_splash(S, f, b, oc.dmg, by, evt, x, far, dir, false)
