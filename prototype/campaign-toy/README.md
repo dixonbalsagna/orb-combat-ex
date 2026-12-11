@@ -29,7 +29,7 @@ The dashed bar marked TOY at the top of the campaign screen switches three thing
 - **Real rules, in small:** a choice of next fight lies 322 to 806 columns along the ring, each way; the ring turns between about half the fights; the last fight is at a home city, and the ring turns to reach it.
 - **A sample:** the story, who is whose rival, every fight's result, and what gets damaged.
 - **Provisional, from Game Design's rulings of 10 December, and marked so in the toy:** one story for each fighter; player two joins as a guest who saves nothing; leaving an episode brings you back at the start of the fight you left; an episode starts where the last one ended.
-- **Names are not final.** They are Narrative's samples (`docs/narrative/place-name-samples.md`). Only planet 7's nine canon names are settled, and Legal has not screened the rest. The toy says so on every map.
+- **Names are not final.** They are Narrative's samples (`docs/narrative/place-name-samples.md`). Only planet 7's nine canon names are settled. Legal's strikes (RL-386) are applied to the rest; a check against real town names is owed before anything public. The toy says so on every map.
 - **No character art.** The posed figure on a card is a plain shape standing in for a fighter.
 
 ## The episode cards

@@ -10,6 +10,14 @@ Double-click `prototype/campaign-toy/index.html`. It opens in your browser, need
 **With the keyboard:** the arrow keys move, Enter selects, Esc goes back, P pauses.
 A mouse works on everything too.
 
+## Before anyone else tries it
+
+It can go to a few adults you trust, as the one file. If you sit beside someone while they try it, say this first:
+
+> "I'll write down where you hesitate and what you say about the screens. Your name isn't written down. We're testing the screens, not you, and you can stop whenever you like."
+
+Don't record unless they offer, and nothing about them goes into the project's files.
+
 ## What is real and what is not
 
 - **Real:** the five planets are from the game's own generator, with every city and town where the game puts it.
