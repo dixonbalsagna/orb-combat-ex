@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// A scratch tree for the Pile-On chase (Performance and Platform, 2026-12-10): one commit, the switches Orb's private LAN build of fdc0ed4d carried (its build record), the chase
+// scripts, imported through tools/godot-run.sh. Never touches the working tree.
+//   node docs/perf/tools/pileon-chase/prepare.mjs --out <NEW scratch folder> [--rev fdc0ed4dc] [--patch <file>]... [--export]
+// --export also makes the release program (as Orb's build is) with an override.cfg beside it that runs the chase: run it with
+//   bash tools/godot-run.sh --program <out>/tree/build/win/orb-combat-ex.exe -- --out=<file> [--ticks=N]
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, '..', '..', '..', '..');
+const argv = process.argv.slice(2);
+const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+const OUT = opt('--out'), REV = opt('--rev', 'fdc0ed4dc');
+if (!OUT) { console.error('usage: prepare.mjs --out <new folder> [--rev <commit>]'); process.exit(2); }
+const out = resolve(OUT), tree = join(out, 'tree');
+if (existsSync(tree)) { console.error('--out must be new'); process.exit(2); }
+mkdirSync(tree, { recursive: true });
+const a = spawnSync(`git -C "${repo}" -c core.autocrlf=false archive ${REV} | tar -x`, { cwd: tree, shell: true, encoding: 'utf8' });
+if (a.status) throw new Error('git archive failed: ' + a.stderr);
+
+const ROWS = ['reduced_pan_cap', 'brawl_hits', 'reduced_layout_calm', 'music', 'landmark_swing', 'look_profiles', 'beam_trial', 'grab_charge', 'ballistic_shots', 'flee_rules', 'beam_segments', 'well', 'fast_settle'];
+const table = JSON.parse(readFileSync(join(tree, 'tools', 'trial-switches.json'), 'utf8')).rows;
+const flip = (file, path, to) => {
+  const f = join(tree, file), j = JSON.parse(readFileSync(f, 'utf8'));
+  let o = j;
+  for (const k of path.slice(0, -1)) o = o[k];
+  o[path[path.length - 1]] = to;
+  writeFileSync(f, JSON.stringify(j, null, 2));
+};
+for (const id of ROWS) {
+  const r = table.find((x) => x.id === id);
+  if (!r) throw new Error('no switch row ' + id);
+  flip(r.file, r.path, r.to);
+  for (const m of r.more || []) flip(m.file || r.file, m.path, m.to);
+}
+flip('data/fight/horde.json', ['enabled'], true);
+flip('data/biomes/dials.json', ['enabled'], true);
+for (const p of argv.map((x, i) => (x === '--patch' ? argv[i + 1] : '')).filter(Boolean)) {
+  const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'apply', resolve(p)], { cwd: tree, encoding: 'utf8' });
+  if (r.status) throw new Error('patch failed: ' + p + ' ' + r.stderr);
+}
+for (const n of ['chase_pad.gd', 'chase_bench.gd', 'chase_run.gd', 'chase_auto.gd']) copyFileSync(join(here, n), join(tree, n));
+if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame.mjs, chase_frame.gd)
+  const h = spawnSync('node', [join(here, 'hook-frame.mjs'), tree], { encoding: 'utf8' });
+  if (h.status) throw new Error('hook-frame failed: ' + h.stderr);
+  copyFileSync(join(here, 'chase_frame.gd'), join(tree, 'chase_frame.gd'));
+}
+const imp = spawnSync('bash', ['tools/godot-run.sh', '--path', '.', '--import'], { cwd: tree, env: { ...process.env, ORB_RUN_DATA: join(out, 'data').split('\\').join('/') }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 600000 });
+writeFileSync(join(out, 'import.log'), (imp.stdout || '') + (imp.stderr || ''));
+console.log(`prepared ${REV} with ${ROWS.length} trial rows, the horde and the dials; import exit ${imp.status}`);
+if (argv.includes('--export') && !imp.status) {
+  mkdirSync(join(tree, 'build', 'win'), { recursive: true });
+  // as the private LAN build: net/ is packed, net/tools/ is not
+  const presets = join(tree, 'export_presets.cfg');
+  writeFileSync(presets, readFileSync(presets, 'utf8').replaceAll('exclude_filter="net/*, ', 'exclude_filter="net/tools/*, '));
+  const exp = spawnSync('bash', ['tools/godot-run.sh', '--path', '.', '--export-release', 'Windows Desktop', 'build/win/orb-combat-ex.exe'], { cwd: tree, env: { ...process.env, ORB_RUN_DATA: join(out, 'data').split('\\').join('/') }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900000 });
+  writeFileSync(join(out, 'export.log'), (exp.stdout || '') + (exp.stderr || ''));
+  const exe = join(tree, 'build', 'win', 'orb-combat-ex.exe');
+  if (!existsSync(exe)) { console.error('export failed'); process.exit(1); }
+  // the autoload that runs the chase when the program is started: only in this scratch folder
+  writeFileSync(join(tree, 'build', 'win', 'override.cfg'), `[autoload]\n\nOcxChase="*${join(tree, argv.includes('--frame') ? 'chase_frame.gd' : 'chase_auto.gd').split('\\').join('/')}"\n`);
+  console.log('exported ' + exe);
+}
+process.exit(imp.status ? 1 : 0);

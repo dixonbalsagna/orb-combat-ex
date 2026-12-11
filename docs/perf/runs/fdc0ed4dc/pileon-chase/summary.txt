@@ -1,0 +1,178 @@
+frame-r1: exit 2816 (139 after the file is written is the headless program's crash on quit) | load 14%/14%, Godot 2/0 | VALID
+after-r1: exit 2816 (139 after the file is written is the headless program's crash on quit) | load 23%/3%, Godot 0/4 | VALID
+after-r2: exit 2816 (139 after the file is written is the headless program's crash on quit) | load 7%/11%, Godot 2/6 | VALID
+frame-r2: exit 2816 (139 after the file is written is the headless program's crash on quit) | load 15%/35%, Godot 6/4 | VALID
+
+
+== frame-r1.csv: 7199 frames, 7199 ticks, to wave 2
+part                                             mean    p95    p99  worst   (ms a frame)
+main's frame, all                                9.27  11.37  13.28  34.69
+  sim step                                       0.92   1.25   1.53   3.93
+  camera step (a tick)                           0.01   0.01   0.01   0.06
+  event readers (impact, audio)                  0.06   0.12   0.23   1.35
+  drained listeners                              0.84   1.20   1.55  22.15
+    split camera rig (a tick)                    0.63   0.85   1.05  21.24
+    planet events                                0.01   0.01   0.01   0.04
+    animation events                             0.17   0.30   0.79   1.81
+    HUD events                                   0.01   0.05   0.08   0.22
+    haptics, feed                                0.01   0.02   0.04   0.46
+  VFX events                                     0.62   4.47   4.95   7.25
+  host, rest                                     0.01   0.02   0.03   0.20
+  the picture (render_view)                      6.03   8.02   8.64  17.56
+    sky, camera, cues                            0.10   0.16   0.21   0.84
+    building sweep                               0.01   0.01   0.02   0.10
+    planet update                                0.62   0.83   1.10   2.29
+    tile ground                                  4.05   5.75   6.08   7.63
+      shader numbers                             0.03   0.05   0.07   0.14
+      water marks                                0.02   0.03   0.04   0.16
+      building feet                              0.13   0.20   0.34   0.56
+      scars                                      0.03   0.04   0.04   0.19
+      crater bowls                               0.00   0.01   0.01   0.06
+      tile choice (select)                       0.23   0.46   1.08   1.70
+      ground profile                             0.13   0.19   0.28   0.72
+      chunk culling                              0.01   0.08   0.09   0.15
+      look ahead                                 0.01   0.01   0.08   0.16
+      keep off-screen                            0.20   0.29   0.49   1.04
+      field fill                                 3.24   4.83   5.12   6.72
+    fighters (pose, animation)                   0.85   1.42   1.82   9.68
+    occlusion, marks                             0.06   0.08   0.10   0.34
+    VFX drawing                                  0.13   0.21   0.32   0.90
+    beams                                        0.01   0.02   0.02   0.21
+    particles                                    0.02   0.07   0.09   0.22
+  HUD and audio                                  0.43   0.71   0.90   1.57
+fill: ran urgent on 68.0% of frames, budget mean 3.30 ms; main's frame over 13.7 ms on 0.7% and over 16.7 ms on 0.1%
+slowest 1% (71 frames), mean ms above the average frame, largest first:
+  +2.98 VFX events
+  +0.91 fighters (pose, animation)
+  +0.58 split camera rig (a tick)
+  +0.36 sim step
+  +0.28 planet update
+== frame-r2.csv: 7199 frames, 7199 ticks, to wave 2
+part                                             mean    p95    p99  worst   (ms a frame)
+main's frame, all                                9.47  11.89  14.78  21.49
+  sim step                                       0.93   1.31   1.51   4.07
+  camera step (a tick)                           0.01   0.01   0.01   0.05
+  event readers (impact, audio)                  0.06   0.12   0.22   0.64
+  drained listeners                              0.85   1.23   1.59   2.71
+    split camera rig (a tick)                    0.64   0.91   1.05   1.54
+    planet events                                0.01   0.01   0.01   0.07
+    animation events                             0.18   0.29   0.80   1.89
+    HUD events                                   0.01   0.05   0.08   0.16
+    haptics, feed                                0.01   0.02   0.04   0.16
+  VFX events                                     0.64   4.76   5.39   8.63
+  host, rest                                     0.01   0.02   0.03   0.15
+  the picture (render_view)                      6.15   8.07   8.59   9.87
+    sky, camera, cues                            0.11   0.15   0.19   0.41
+    building sweep                               0.01   0.01   0.02   0.09
+    planet update                                0.63   0.87   1.09   2.50
+    tile ground                                  4.13   5.79   6.11   7.25
+      shader numbers                             0.04   0.05   0.07   0.23
+      water marks                                0.02   0.03   0.04   0.30
+      building feet                              0.13   0.22   0.34   0.69
+      scars                                      0.03   0.04   0.04   0.51
+      crater bowls                               0.00   0.01   0.01   0.11
+      tile choice (select)                       0.24   0.51   1.07   1.59
+      ground profile                             0.14   0.24   0.30   0.57
+      chunk culling                              0.01   0.09   0.11   0.36
+      look ahead                                 0.01   0.01   0.08   0.17
+      keep off-screen                            0.21   0.36   0.51   1.24
+      field fill                                 3.30   4.81   5.13   6.26
+    fighters (pose, animation)                   0.87   1.49   1.82   3.05
+    occlusion, marks                             0.06   0.08   0.10   0.32
+    VFX drawing                                  0.13   0.21   0.30   0.68
+    beams                                        0.01   0.01   0.02   0.06
+    particles                                    0.02   0.07   0.09   0.21
+  HUD and audio                                  0.44   0.73   0.87   1.12
+fill: ran urgent on 69.0% of frames, budget mean 3.34 ms; main's frame over 13.7 ms on 2.4% and over 16.7 ms on 0.3%
+slowest 1% (71 frames), mean ms above the average frame, largest first:
+  +4.13 VFX events
+  +0.55 fighters (pose, animation)
+  +0.21 sim step
+  +0.17 split camera rig (a tick)
+  +0.16 planet update
+== after-r1.csv: 7199 frames, 7199 ticks, to wave 2
+part                                             mean    p95    p99  worst   (ms a frame)
+main's frame, all                                9.35  11.34  12.49  17.80
+  sim step                                       0.92   1.31   1.51   4.09
+  camera step (a tick)                           0.01   0.01   0.01   0.03
+  event readers (impact, audio)                  0.06   0.11   0.23   0.46
+  drained listeners                              0.86   1.23   1.61   3.53
+    split camera rig (a tick)                    0.65   0.93   1.03   1.56
+    planet events                                0.01   0.01   0.01   0.04
+    animation events                             0.18   0.28   0.81   2.32
+    HUD events                                   0.01   0.05   0.08   0.21
+    haptics, feed                                0.01   0.02   0.04   0.11
+  VFX events                                     0.64   0.93   1.07   1.35
+  host, rest                                     0.01   0.02   0.03   0.06
+  the picture (render_view)                      6.04   8.02   8.69   9.92
+    sky, camera, cues                            0.11   0.16   0.19   0.35
+    building sweep                               0.01   0.01   0.02   0.05
+    planet update                                0.64   0.91   1.09   2.47
+    tile ground                                  4.03   5.76   6.10   7.46
+      shader numbers                             0.04   0.05   0.06   0.11
+      water marks                                0.02   0.04   0.04   0.17
+      building feet                              0.13   0.20   0.33   0.65
+      scars                                      0.03   0.04   0.04   0.08
+      crater bowls                               0.00   0.01   0.01   0.15
+      tile choice (select)                       0.25   0.53   1.08   1.68
+      ground profile                             0.14   0.25   0.29   0.55
+      chunk culling                              0.01   0.08   0.11   0.16
+      look ahead                                 0.01   0.01   0.08   0.16
+      keep off-screen                            0.21   0.36   0.49   1.00
+      field fill                                 3.19   4.84   5.20   6.49
+    fighters (pose, animation)                   0.85   1.48   1.81   2.25
+    occlusion, marks                             0.06   0.08   0.10   0.17
+    VFX drawing                                  0.13   0.21   0.29   0.55
+    beams                                        0.01   0.02   0.02   0.19
+    particles                                    0.02   0.07   0.09   0.14
+  HUD and audio                                  0.44   0.75   0.87   1.09
+fill: ran urgent on 64.9% of frames, budget mean 3.18 ms; main's frame over 13.7 ms on 0.3% and over 16.7 ms on 0.0%
+slowest 1% (71 frames), mean ms above the average frame, largest first:
+  +0.55 fighters (pose, animation)
+  +0.23 sim step
+  +0.18 split camera rig (a tick)
+  +0.18 planet update
+  +0.18 field fill
+== after-r2.csv: 7199 frames, 7198 ticks, to wave 2
+part                                             mean    p95    p99  worst   (ms a frame)
+main's frame, all                               10.15  12.73  14.68  18.73
+  sim step                                       1.04   1.52   1.77   4.07
+  camera step (a tick)                           0.01   0.01   0.01   0.03
+  event readers (impact, audio)                  0.07   0.14   0.25   0.67
+  drained listeners                              0.96   1.41   1.69   3.71
+    split camera rig (a tick)                    0.73   1.07   1.23   2.81
+    planet events                                0.01   0.01   0.01   0.10
+    animation events                             0.19   0.32   0.79   1.84
+    HUD events                                   0.01   0.06   0.09   0.24
+    haptics, feed                                0.01   0.02   0.05   0.15
+  VFX events                                     0.75   1.05   1.18   1.73
+  host, rest                                     0.01   0.02   0.04   0.23
+  the picture (render_view)                      6.39   8.58   9.40  12.54
+    sky, camera, cues                            0.13   0.21   0.24   1.29
+    building sweep                               0.01   0.02   0.02   0.27
+    planet update                                0.70   1.09   1.20   2.00
+    tile ground                                  4.09   5.85   6.28   8.04
+      shader numbers                             0.04   0.06   0.08   0.32
+      water marks                                0.03   0.04   0.05   0.41
+      building feet                              0.14   0.22   0.36   1.02
+      scars                                      0.03   0.04   0.04   0.37
+      crater bowls                               0.00   0.01   0.02   0.06
+      tile choice (select)                       0.27   0.54   1.20   2.03
+      ground profile                             0.15   0.28   0.31   1.38
+      chunk culling                              0.01   0.09   0.13   0.25
+      look ahead                                 0.01   0.01   0.08   0.17
+      keep off-screen                            0.23   0.40   0.52   2.06
+      field fill                                 3.17   4.85   5.20   6.51
+    fighters (pose, animation)                   0.99   1.79   2.18   4.88
+    occlusion, marks                             0.07   0.10   0.12   0.41
+    VFX drawing                                  0.16   0.27   0.36   0.98
+    beams                                        0.01   0.02   0.03   0.19
+    particles                                    0.03   0.08   0.11   0.47
+  HUD and audio                                  0.50   0.83   0.96   1.58
+fill: ran urgent on 63.9% of frames, budget mean 3.15 ms; main's frame over 13.7 ms on 2.1% and over 16.7 ms on 0.1%
+slowest 1% (71 frames), mean ms above the average frame, largest first:
+  +0.78 fighters (pose, animation)
+  +0.51 sim step
+  +0.39 split camera rig (a tick)
+  +0.21 planet update
+  +0.20 VFX events
