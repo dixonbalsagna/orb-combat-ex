@@ -11,6 +11,7 @@ For the EP's brief on Simulation's horde first size (`docs/sim/pending/horde-fir
 | **The reel** | struck and still up (5) | Two reels in turn, thrown back then doubled over, one for every blow that does not fell ([pack-reel.md](pack-reel.md)) |
 | **The fallen** | knocked out: sent 1 bh or launched (6) | Knocked off its feet and over onto its back, then `down.ko` (flat, limp) at 20 ticks, for as long as the sim keeps the body in the phase ([pack-reel.md](pack-reel.md)). Never a death |
 | **The downed seat** | a seat is down (7) | `down.ko` over 10 ticks, held until the sim brings it back, then `gc.getup_quick` (cue `horde_up`) |
+| **The shrug** | a light or a bolt on a winding bruiser or speedster (cue `horde_shrug`) | The body gives under the blow and carries on winding up, with no flinch ([grunt-shrug.md](grunt-shrug.md)) |
 | **The flinch** | a pack blow lands on a seat (`hd.taken` rises) | `react.stagger` for the blow's own `flinchTicks` (6 fodder, 10 bruiser, 8 speedster; `data/fight/horde.json`), picture only |
 | **The worn read** | `hd.worn` of a seat: 0 more than half left, 1 half, 2 a quarter, 3 the last legs (`horde_worn`, `horde_last`) | `wound.sag` at weight 0, 0.25, 0.5, 0.7, eased over 24 ticks. Stances, never a bar |
 

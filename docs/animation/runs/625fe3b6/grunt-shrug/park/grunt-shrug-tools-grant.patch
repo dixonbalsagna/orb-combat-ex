@@ -1,0 +1,31 @@
+diff --git a/tools/schemas/anim-horde.schema.json b/tools/schemas/anim-horde.schema.json
+index 5f5a1c0..1327ef9 100644
+--- a/tools/schemas/anim-horde.schema.json
++++ b/tools/schemas/anim-horde.schema.json
+@@ -14,6 +14,26 @@
+     "swing_out_ticks": {"type": "integer", "minimum": 0, "maximum": 24, "description": "Ticks the swing's hang eases back out over, at the end of its open time."},
+     "wind_out_ticks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Ticks a wind-up spoiled before it came due eases away over."},
+     "reel": {"$ref": "#/$defs/window", "description": "A pack body struck and still up: a pose window over the sim's hold and reel ticks."},
++    "shrug": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {"^_": true},
++      "required": ["ticks", "in_ticks", "out_ticks", "spine", "chest", "neck", "head", "press", "sink"],
++      "properties": {
++        "ticks": {"type": "integer", "minimum": 4, "maximum": 30},
++        "in_ticks": {"type": "integer", "minimum": 1, "maximum": 12},
++        "out_ticks": {"type": "integer", "minimum": 1, "maximum": 20},
++        "spine": {"type": "number", "minimum": 0, "maximum": 0.8},
++        "chest": {"type": "number", "minimum": 0, "maximum": 0.8},
++        "neck": {"type": "number", "minimum": 0, "maximum": 0.6},
++        "head": {"type": "number", "minimum": 0, "maximum": 0.8},
++        "press": {"type": "number", "minimum": 0, "maximum": 12},
++        "sink": {"type": "number", "minimum": 0, "maximum": 10},
++        "knees": {"type": "number", "minimum": 0, "maximum": 1, "description": "Radians each thigh comes forward, the shins bending twice that."},
++        "kinds": {"type": "object", "additionalProperties": false, "properties": {"fodder": {"type": "number", "minimum": 0, "maximum": 1.5}, "bruiser": {"type": "number", "minimum": 0, "maximum": 1.5}, "speedster": {"type": "number", "minimum": 0, "maximum": 1.5}}, "description": "The shrug's share by the body's kind; absent, 1."}
++      },
++      "description": "A winding grunt soaks up a light or a bolt (cue horde_shrug): radians of forward curl and units of hip press and give, added to the wind-up. Optional: absent, the cue does nothing but hold back the flinch."
++    },
+     "flinch": {"$ref": "#/$defs/window", "description": "A seat struck by a pack blow: a pose window for the blow's flinchTicks (data/fight/horde.json pack.*.blow.flinchTicks). A picture only."},
+     "arrive": {"$ref": "#/$defs/window", "description": "A new pack body streaking in (phase 1, the sim's entrance rush): a pose window over the rush's own ticks."},
+     "fallen": {

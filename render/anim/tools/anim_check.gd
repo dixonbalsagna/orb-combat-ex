@@ -6255,6 +6255,96 @@ func _test_pack_reel() -> void:
 	RenderAnim.horde_poses = was_p
 
 
+## A winding grunt shrugs a light (docs/animation/grunt-shrug.md; GB-020): the sim keeps the wind-up and says horde_shrug. The blow's damage and the cue are handed to the animator as the sim would send them, on the 6th tick of a wind-up. `send`: "" nothing, "hit" the damage alone, "shrug" both for a light, "shot" both for a bolt.
+func _gs_run(kind: int, send: String) -> Array:
+	var S: SimState = _hz_start(7)
+	var rec: Array = []
+	var seen: int = 0
+	while main.host.ticks < 800 and seen < 34:
+		_hz_kind(S, kind)
+		main.frame(1.0 / 60.0)
+		var M = S.fighters[2]
+		if M.hd.phase != 3 and seen == 0:
+			continue
+		seen += 1
+		var af: AnimFighter = RenderAnim.fighter(S, M)
+		if seen == 6 and send != "":
+			var de := SimState.FxEvent.new()
+			de.type = "damage"
+			de.tick = S.tick
+			de.victim = 2.0
+			de.attacker = 0.0
+			de.kind = "light"
+			de.amount = 26.0
+			de.region = "core"
+			var ev: Array = [de]
+			if send == "shot":
+				de.kind = "blast"
+			if send == "shrug" or send == "shot":
+				var ce := SimState.FxEvent.new()
+				ce.type = "cue"
+				ce.tick = S.tick
+				ce.actor = 2.0
+				ce.kind = "horde_shrug"
+				ce.text = "shot" if send == "shot" else "light"
+				ce.source = "bruiser" if kind == 2 else "speedster"
+				ev.append(ce)
+			RenderAnim.consume(S, ev)
+		var m: Dictionary = _hz_marks(S, 2)
+		rec.append({"head": m.head, "pelvis": m.pelvis, "hr": m.hr, "phase": int(M.hd.phase), "reacts": af._reacts.size(), "shrugs": int(af.debug.get("horde_shrugs", 0)), "bad": AnimJoints.violations(af.q, af._rd.shape_key).size()})
+	return rec
+
+
+func _test_grunt_shrug() -> void:
+	var was_m: bool = RenderAnim.reduced_motion
+	var was_p: bool = RenderAnim.horde_poses
+	RenderAnim.horde_poses = true
+	RenderAnim.reduced_motion = false
+	var n: int = int(AnimData.horde.shrug.ticks)
+	for pack in [[2, "bruiser", 8.0], [3, "speedster", 6.0]]:
+		var tag: String = "grunt shrug (%s)" % pack[1]
+		var base: Array = _gs_run(pack[0], "")
+		var hit: Array = _gs_run(pack[0], "hit")
+		var got: Array = _gs_run(pack[0], "shrug")
+		if got.size() < 34 or base.size() < 34 or hit.size() < 34:
+			_expect(false, "%s: no wind-up to stage (%d ticks)" % [tag, got.size()])
+			continue
+		var drop: float = 0.0
+		var late: float = 0.0
+		var bad: int = 0
+		var same_phase: bool = true
+		for i in range(got.size()):
+			if i >= 5 and i < 5 + n:
+				drop = maxf(drop, float(base[i].head.y) - float(got[i].head.y))
+			if i >= 5 + n + 3:
+				late = maxf(late, (got[i].head - base[i].head).length())
+			bad = maxi(bad, int(got[i].bad) - int(base[i].bad))
+			same_phase = same_phase and int(got[i].phase) == int(base[i].phase)
+		_expect(drop >= float(pack[2]), "%s: the body gives under the blow (head %.1f units lower than the same wind-up unhit, %.0f wanted)" % [tag, drop, pack[2]])
+		_expect(int(got[7].shrugs) == 1 and int(got[7].reacts) == int(base[7].reacts) and int(hit[7].reacts) > int(base[7].reacts), "%s: no flinch plays for a shrugged blow (reactions %d, unhit %d; the same blow without the cue %d)" % [tag, int(got[7].reacts), int(base[7].reacts), int(hit[7].reacts)])
+		_expect(same_phase and late <= 1.0, "%s: the wind-up carries on and the shrug is gone after its %d ticks (head %.2f from the unhit run afterwards, phases the same %s)" % [tag, n, late, str(same_phase)])
+		var bolt: Array = _gs_run(pack[0], "shot")
+		_expect(bolt.size() > 7 and int(bolt[7].shrugs) == 1 and int(bolt[7].reacts) == int(base[7].reacts) and (bolt[7].head - got[7].head).length() < 0.001, "%s: a bolt is shrugged the same way, with no flinch" % tag)
+		_expect(bad <= 0, "%s: within the joint limits (%d more violations than unhit)" % [tag, bad])
+		RenderAnim.reduced_motion = true
+		var rb: Array = _gs_run(pack[0], "")
+		var rg: Array = _gs_run(pack[0], "shrug")
+		var rdrop: float = 0.0
+		for i in range(5, mini(5 + n, rg.size())):
+			rdrop = maxf(rdrop, float(rb[i].head.y) - float(rg[i].head.y))
+		_expect(rdrop >= float(pack[2]), "%s: whole under Reduce motion (head %.1f lower)" % [tag, rdrop])
+		RenderAnim.reduced_motion = false
+	RenderAnim.horde_poses = false
+	var off_h: Array = _gs_run(2, "hit")
+	var off_s: Array = _gs_run(2, "shrug")
+	var diff: float = 0.0
+	for i in range(mini(off_h.size(), off_s.size())):
+		diff = maxf(diff, (off_h[i].head - off_s[i].head).length())
+	_expect(diff < 0.001 and int(off_s[7].shrugs) == 0, "grunt shrug: with the horde poses off the cue changes nothing (head %.4f apart)" % diff)
+	RenderAnim.reduced_motion = was_m
+	RenderAnim.horde_poses = was_p
+
+
 ## The kept target's body cue (docs/animation/target-body.md; the target spec's step 2, "The body cue"). A horde match with the kept target on (data/director/interrupts.json target.enabled, set in place for the test and put back) and a
 ## scripted run of target changes made through the director's own `_setTarget` (so the cue horde_target is sent as the game sends it): a seat's target moves between pack bodies, one of them lifted 220 units, then to nobody. The same run
 ## is played with `RenderAnim.target_body` off as the control: the sim is the same in both (the cue is render only), so every difference between the two runs is this layer's.
@@ -9896,6 +9986,7 @@ func _run() -> void:
 	_test_horde_arrive()
 	_test_target_body()
 	_test_pack_reel()
+	_test_grunt_shrug()
 	_test_lead_in()
 	_test_follow_through()
 	_test_solve_carry()

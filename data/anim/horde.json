@@ -11,6 +11,8 @@
   "_wind_out_ticks": "a wind-up spoiled before it came due (a blow landed on the body, the player went down) eases away over this many ticks",
   "reel": {"pose": "hz.hold.reel_back", "again": "hz.hold.reel_fold", "weight": 1.0, "calm": 0.85, "in_ticks": 1, "out_ticks": 4},
   "_reel": "a pack body struck and still up reels for the sim's hold and reel ticks. Every blow that does not fell begins a reel of its own: pose (thrown back), then again (doubled over), in turn, so three lights read one, two, down. It snaps on the blow's tick (in_ticks) and eases out over out_ticks. calm: its share under Reduce motion (more than the seat flinch's 0.6: it is how the player reads the blows landing)",
+  "shrug": {"ticks": 14, "in_ticks": 2, "out_ticks": 6, "spine": 0.5, "chest": 0.45, "neck": 0.2, "head": 0.4, "press": 8.0, "sink": 7.0, "knees": 0.55, "kinds": {"fodder": 1.0, "bruiser": 1.0, "speedster": 0.65}},
+  "_shrug": "a winding bruiser or speedster soaks up a light or a bolt (Game Design, rulings-2026-12-11 section 2; cue horde_shrug): over ticks, the chest curls into the blow, the chin tucks, the knees give and the hips press toward it (radians and units, added to the wind-up so the cocked arm stays), up in in_ticks and gone over the last out_ticks. kinds: its share by the body's kind (the speedster is already crouched). No flinch plays for that blow, and nothing glows",
   "flinch": {"pose": "react.stagger", "weight": 0.7, "in_ticks": 2, "out_ticks": 3},
   "_flinch": "a seat struck by a pack blow flinches for the blow's flinchTicks (data/fight/horde.json pack.*.blow.flinchTicks: 6, 10, 8): a picture only, nothing in the sim",
   "arrive": {"pose": "move.sprint", "weight": 0.9, "in_ticks": 2, "out_ticks": 3},

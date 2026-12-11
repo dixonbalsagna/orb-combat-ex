@@ -5337,6 +5337,7 @@ var _hd_end: float = -1.0          # when the reel's window ends
 var _hd_rl0: float = -1.0          # when the reel being drawn began (the tick of the blow that started it)
 var _hd_rt: int = -1               # that reel's end tick in the sim (f.hd.t): a blow on a body already reeling moves it, and starts the next reel
 var _hd_blows: int = 0             # reels this body has begun: they alternate the two reel poses
+var _sh_t0: float = -1.0           # a grunt's shrug of a light: when the blow landed (-1 none)
 var _hd_arr_end: float = -1.0      # when the entrance's rush ends (the arrival window)
 var _hd_taken: int = 0             # a seat's blows taken, when last seen
 var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
@@ -5407,6 +5408,9 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 			var tq: float = minf(T, t0 + dur - 0.001) if bool(_hd_seq.get("hold", false)) else T   # a wind-up holds its loaded pose until the blow comes due
 			_entry_layer(t0, dur, String(_hd_seq.id), tq, dq, w)
 			_hd_snap = true
+	# the shrug: a light on a winding grunt is soaked up (the sim keeps the wind-up). Laid over the wind-up, which plays on
+	if _sh_t0 >= 0.0:
+		_shrug_layer(H, h, T)
 	# the entrance: a new pack body streaks in over the sim's rush (phase 1), the flat-out pose eased in and out over the rush's own ticks
 	if h.phase == 1 and h.kind != 0 and _hd_arr_end > _hd_t0 and H.has("arrive"):
 		var ar: Dictionary = H.arrive
@@ -5469,6 +5473,37 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
 		var up: String = String(H.down.get("up", ""))
 		if AnimData.entries.has(up):
 			_hd_seq = {"id": up, "t0": T, "dur": float(AnimData.entries[up].dur) * DT, "wt": 1.0}   # a downed partner gets up at the wave's end (horde_up)
+
+
+## The sim says this pack body shrugged a blow (cue horde_shrug).
+func on_shrug(T: float) -> void:
+	_sh_t0 = T
+	debug["horde_shrugs"] = int(debug.get("horde_shrugs", 0)) + 1
+
+
+## The absorb: the chest curls into the blow, the chin tucks, the hips press toward it and give a little, and it springs back. Added to what the body is doing, so the cocked arm and the wind-up's twist stay;
+## no flinch plays for that blow (RenderAnim.consume). A reel or a fall ends it. Reduce motion leaves it whole: it is what the player must read.
+func _shrug_layer(H: Dictionary, h, T: float) -> void:
+	var sh: Dictionary = H.get("shrug", {})
+	var n: float = float(sh.get("ticks", 0)) * DT
+	var t: float = T - _sh_t0
+	if sh.is_empty() or h.kind == 0 or h.phase == 5 or h.phase == 6 or t < -0.001 or t >= n:
+		_sh_t0 = -1.0
+		return
+	var rise: float = float(sh.in_ticks) * DT
+	var k: float = smoothstep(0.0, rise, t + rise) * (1.0 - smoothstep(n - float(sh.out_ticks) * DT, n, t))
+	k *= float(sh.get("kinds", {}).get(HORDE_KINDS[clampi(int(h.kind), 0, 3)], 1.0))
+	var ix: Dictionary = AnimRig.index
+	for pair in [["spine_1", float(sh.spine)], ["spine_2", float(sh.chest)], ["neck", float(sh.neck)], ["head", float(sh.head)]]:
+		var b: int = ix[pair[0]]
+		q[b] = q[b] * Quaternion(Vector3(0, 0, 1), -float(pair[1]) * k)   # forward and down, toward the blow
+	hips.x += float(sh.press) * k
+	hips.y -= float(sh.sink) * k
+	var bend: float = float(sh.get("knees", 0.0)) * k
+	for s in ["_r", "_l"]:
+		q[ix["thigh" + s]] = q[ix["thigh" + s]] * Quaternion(Vector3(0, 0, 1), bend)
+		q[ix["shin" + s]] = q[ix["shin" + s]] * Quaternion(Vector3(0, 0, 1), -2.0 * bend)
+	_hd_snap = true
 
 
 ## A window of one pose: in over `rise`, held to `hold`, out by `end` (seconds from its start), at weight `w`.
