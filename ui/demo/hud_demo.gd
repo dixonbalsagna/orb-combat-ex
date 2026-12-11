@@ -4,7 +4,7 @@ extends Control
 ##
 ## Run:  godot --path . res://ui/demo/hud_demo.tscn
 ## Options after "--": --scenario=hero_vs_proud|empress_vs_cyborg|placeholders|stress|controls   --shot=file.png (save a frame)
-##   --at=SECONDS (fast-forward the feed to that time before the shot)   --frames=N   --portrait (start portrait-shaped)   --sil --crown --clear --nofeed --nolegend --reduced --split --flip --prompts --dp=2.6 --touch[=press|ready] --left --device=xbox --preset=arena|simple-pad|kb-solo|kb-shared-p2 --ready --brink --alert[=window|charge] --alertn=TICKS --alertset=SET (the beam alert) --rh (the right-hand attacks) --pm (the planet map) --mirror --strike=toggle --stance=N --target=github|mailto|form --p2[=kbd] --joinnote=joined|left --pause[=N] [--pconfirm] --remap[=LAYOUT] [--rcapture=ACTION] [--rtry=kb:KeyK] [--rfocus=ACTION] --settings[=FOCUS_STEPS] [--pad] [--sscroll=PX] --howto[=PAGE] [--firstrun] [--notice] --ack=KIND[:CELL] --refuse=CODE --push=face|stick --pulse (with --struggle) --warn[=left|right] (a beam from the other fight; --alertset=SET) --stage=K:N[:capped] (the stick charge stage; with --rh --stance=2) --call[=X] (a partner on his brink at ring x; with --pm) --three --charge=CELL[:FRACTION] --launcher --launchready --rf --ko --feedback[=copied|review]
+##   --at=SECONDS (fast-forward the feed to that time before the shot)   --frames=N   --portrait (start portrait-shaped)   --sil --crown --clear --nofeed --nolegend --reduced --split --flip --prompts --dp=2.6 --touch[=press|ready] --left --device=xbox --preset=arena|simple-pad|kb-solo|kb-shared-p2 --ready --brink --alert[=window|charge] --alertn=TICKS --alertset=SET (the beam alert) --rh (the right-hand attacks) --pm[=small|medium|large] (the planet map, on a made-up flight with no land) --mirror --strike=toggle --stance=N --target=github|mailto|form --p2[=kbd] --joinnote=joined|left --pause[=N] [--pconfirm] --remap[=LAYOUT] [--rcapture=ACTION] [--rtry=kb:KeyK] [--rfocus=ACTION] --settings[=FOCUS_STEPS] [--pad] [--sscroll=PX] --howto[=PAGE] [--firstrun] [--notice] --ack=KIND[:CELL] --refuse=CODE --push=face|stick --pulse (with --struggle) --warn[=left|right] (a beam from the other fight; --alertset=SET) --stage=K:N[:capped] (the stick charge stage; with --rh --stance=2) --call[=X] (a partner on his brink at ring x; with --pm) --three --charge=CELL[:FRACTION] --launcher --launchready --rf --ko --feedback[=copied|review]
 ## Keys: Tab scenario | Space pause | R restart | S silhouette | F4 feed | C captions | M reduced motion | K crown always on | B brink ring | T arc thickness
 ##       Z clear zones | L region label | V viewport size | +/- fighter size | H hide this legend
 
@@ -49,7 +49,7 @@ func _ready() -> void:
 		SimInputData.clear_overrides()
 		SimInputData.invalidate()
 	if args.has("pm"):
-		UiData.set_feature("planet_map", true)   # --pm: the planet map's stand-in globe
+		UiData.set_feature("planet_map", true)   # --pm: the planet map, on a made-up flight
 	if args.has("rf"):
 		UiData.set_feature("reduce_flashing", true)   # the demo shows the photosensitivity notice only when asked (--notice)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,6 +64,10 @@ func _ready() -> void:
 	hud.anchor_fn = _anchor
 	hud.strip_fn = _strip
 	hud.split_fn = _split_fn
+	if args.has("pm"):
+		hud.planet_map_fn = _globe_feed
+		if UiPlanetMap.SIZES.has(str(args["pm"])):
+			hud.set_option("planet_map", str(args["pm"]))
 	hud.set_option("show_feed", true)
 	if args.has("at"):
 		var target: float = float(args["at"])
@@ -550,6 +554,20 @@ func _strip() -> Dictionary:
 	if args.has("call"):
 		calls = [float(str(args["call"])) if str(args["call"]).is_valid_float() else 6200.0]   # --call[=X]: his partner on his brink in the other fight, at ring x
 	return {"W": W, "segs": SEGS, "cam_x": (xs[0] + xs[1]) * 0.5, "cam_w": 2200.0, "dead": [3100.0, 3160.0, 3300.0, 1400.0], "fighters": fs, "calls": calls}
+
+
+## A made-up flight round a planet for the demo: two bodies on a tilted, wandering circle, the first one's path drawn.
+func _globe_at(secs: float) -> Vector3:
+	var a: float = secs * 0.35
+	return Vector3(sin(a), 0.45 * sin(a * 0.6) + 0.15 * sin(secs * 1.3), cos(a)).normalized()
+
+
+func _globe_feed() -> Dictionary:
+	var me: Vector3 = _globe_at(t)
+	var calls: Array = [_globe_at(t + 5.0)] if args.has("call") else []
+	var ahead: Vector3 = _globe_at(t + 0.1) - me
+	return {"tick": int(t * 60.0), "seed": 1, "marks": [{"slot": 0, "dir": me}, {"slot": 1, "dir": _globe_at(t + 0.9)}], "paths": [{"slot": 0, "dir": me, "out": false}], "calls": calls,
+		"ring": [me, (ahead - me * ahead.dot(me)).normalized()], "places": [{"dir": _globe_at(t + 1.7), "city": true}, {"dir": _globe_at(t - 2.1), "city": false}]}
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

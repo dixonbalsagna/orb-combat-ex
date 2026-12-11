@@ -1,225 +1,324 @@
 class_name UiPlanetMap
 extends RefCounted
-## The planet map (docs/ui/planet-map.md): a small globe at the foot of the screen with the fight's trail round the planet and the pair on it, no labels, numbers or icons.
-## A stand-in until Simulation's planet-direction API is out: it reads `planet_map_fn() -> {"pair": [dir, dir], "tick": int}` from the host, where a dir is a Vector3 (a unit
-## direction on the planet) or a Dictionary {"lon": radians, "lat": radians}; with no feed the pair is read off the planet strip's data (the ring's x as a longitude on the
-## equator, the only planet position the fight has today) and the biome segments are the land. Drawn from points, never a shader, so the Compatibility renderer and the web
-## build draw it as they draw everything else. The trail is sampled every SAMPLE_TICKS ticks of the feed's tick and kept for the whole match (decimated, never cut).
-## It only reads: nothing here touches the sim, and nothing pulses or fades (the area is under the flash threshold at every supported size).
+## The planet map (docs/ui/planet-map.md; the stand-in's page docs/ep/proposals/pile-on-feel.md section 3): a globe at the foot of the screen with a red line where you have flown, the ring you are on as a faint
+## loop, and the cities as specks. No enemies, labels, numbers or arrows. The planet's land under it is UiGlobeLand's.
+##
+## Where a body is on the planet is read from the sim's own line (S.frame: a great circle, the point at strip x0 and the heading there), the same sums SimField.placeIn does, done here so that nothing in the
+## sim is called or written: the line turns when the ring swings, so the trail follows the real path. A world with no line (the hand-made arena, an older planet) has no map. Display only, in single floats.
+##
+## `feed` is what the sim says now: {"tick", "seed", "marks": [{"slot", "dir"}] (who is on the map), "paths": [{"slot", "dir", "out"}] (whose flight is drawn), "ring": [point, heading] (the line), "calls": [dir],
+## "places": [{"dir", "city"}]}. `state` is the map's own memory
+## (the trails and which way the globe faces). Nothing pulses or fades.
 
-const SAMPLE_TICKS := 15
-const MAX_TRAIL := 2400          # points kept; when full the older half is thinned to every other point, so the whole match is always there
-const STEP := 0.0087266          # the globe turns in half-degree steps, so it redraws only when it has turned
-const LAND_ROWS: Array = [-0.36, -0.18, 0.0, 0.18, 0.36]
-const LAND_ALPHA := 0.55
-
-
-## A direction (Vector3 or {lon, lat}) as [lon, lat] in radians.
-static func lonlat(d) -> Array:
-	if d is Vector3:
-		var v: Vector3 = (d as Vector3).normalized()
-		return [atan2(v.x, v.z), asin(clampf(v.y, -1.0, 1.0))]
-	if d is Dictionary:
-		return [float((d as Dictionary).get("lon", 0.0)), float((d as Dictionary).get("lat", 0.0))]
-	return [0.0, 0.0]
-
-
-## The stand-in feed from the planet strip's data: each fighter's ring x as a longitude on the equator.
-static func feed_from_strip(data: Dictionary, tick: int) -> Dictionary:
-	var W: float = float(data.get("W", 9600.0))
-	var pair: Array = []
-	for f in data.get("fighters", []):
-		pair.append({"lon": fposmod(float((f as Dictionary).get("x", 0.0)), W) / W * TAU, "lat": 0.0})
-	var calls: Array = []
-	for cx in data.get("calls", []):
-		calls.append({"lon": fposmod(float(cx), W) / W * TAU, "lat": 0.0})   # the partners on their brink in the other fight (UiSimBridge.calls)
-	return {"pair": pair, "tick": tick, "segs": data.get("segs", []), "W": W, "calls": calls}
+const SIZES: Dictionary = {"small": 1.0 / 7.0, "medium": 0.2, "large": 0.25}   # the disc's width as a share of the screen's height ...
+const MOST_AREA := 0.027                    # ... and never more than this share of the screen's area (the turning globe stays under the 2.8% a flash needs): Large is trimmed below a quarter on most screens
+const LAP := TAU                            # the newest lap's worth of flight is drawn full width, older flight thinner
+const TURN_MOST := 2.1                      # the globe never turns faster than this, radians a second
+const SAMPLE_TICKS := 8
+const MAX_TRAIL := 700                      # points kept in one trail; when full the older half is thinned to every other point, so the whole match is always there
+const STEP_COS := 0.999945                  # a new point once the body has moved 0.6 degrees
+const BREAK_COS := 0.9063                   # a jump of more than 25 degrees between samples is not flight (a return from out, a new place): the line breaks there
+const NEW_MATCH_TICKS := 120                # the tick running back further than this is a new match (a network rollback runs back less)
+const EASE := 6.0                           # how quickly the globe turns to face the fight, per second
+const REDUCED_STEP_COS := 0.819             # Reduce motion: the globe holds still until the fight is 35 degrees from its middle, then turns in one cut
+const TRAIL := Color(0.96, 0.20, 0.16)
+const UNDER := Color(0.0, 0.0, 0.0, 0.7)
 
 
-## The longitude and latitude the globe faces: the pair's middle by the short way round (one point when together).
-static func centre(pair: Array) -> Array:
-	if pair.is_empty():
-		return [0.0, 0.0]
-	var p0: Array = lonlat(pair[0])
-	if pair.size() < 2:
-		return p0
-	var p1: Array = lonlat(pair[1])
-	var dl: float = wrapf(float(p1[0]) - float(p0[0]), -PI, PI)
-	return [float(p0[0]) + dl * 0.5, (float(p0[1]) + float(p1[1])) * 0.5]
+static func diameter(vp: Vector2, size_key: String) -> float:
+	if not SIZES.has(size_key):
+		return 0.0
+	return floorf(minf(float(SIZES[size_key]) * vp.y, sqrt(MOST_AREA * 4.0 / PI * vp.x * vp.y)))
 
 
-## The step the centre is held to (so the layer redraws only when the globe has turned).
-static func turned(v: float) -> float:
-	return roundf(v / STEP) * STEP
+## The planet direction of strip (x, z) on the sim's line: SimField.placeIn's sums, read only.
+static func dir_of(frame, x: float, z: float) -> Vector3:
+	var a: float = SimWrap.sdx(float(frame.x0), x) / SimField.R
+	var p := Vector3(frame.px, frame.py, frame.pz)
+	var t := Vector3(frame.tx, frame.ty, frame.tz)
+	var q: Vector3 = p * cos(a) + t * sin(a)
+	if z != 0.0:
+		var b: float = z / SimField.R
+		q = q * cos(b) + t.cross(p) * sin(b)
+	return q.normalized()
 
 
-## A point on the sphere as a disc offset and its depth: x and y in -1..1 (y down), z > 0 on the near side.
-static func project(lon: float, lat: float, clon: float, clat: float) -> Vector3:
-	var dl: float = lon - clon
-	var cl: float = cos(lat)
-	var x: float = cl * sin(dl)
-	var y: float = cos(clat) * sin(lat) - sin(clat) * cl * cos(dl)
-	var z: float = sin(clat) * sin(lat) + cos(clat) * cl * cos(dl)
-	return Vector3(x, -y, z)
+## What the sim says now. The people are on the map and their flights are drawn (two at most), never an enemy the computer drives; with nobody playing, the first two are on it and the first one's flight is drawn.
+## `calls` are strip x places (a partner on his brink in the other fight). {} where there is no line.
+static func feed(S, calls: Array = []) -> Dictionary:
+	if S == null or S.frame == null or SimField.R <= 0.0:
+		return {}
+	var fr = S.frame
+	var n: int = S.fighters.size()
+	var people: Array = []
+	for i in range(n):
+		var f = S.fighters[i]
+		if f.ai == null and (f.hd == null or f.hd.kind == 0) and people.size() < 2:
+			people.append(i)
+	var shown: Array = [0, 1] if people.is_empty() else people.duplicate()
+	var paths: Array = people if not people.is_empty() else [0]
+	var out := {"tick": int(S.tick), "seed": int(fr.seed), "marks": [], "paths": [], "calls": [], "ring": [Vector3(fr.px, fr.py, fr.pz), Vector3(fr.tx, fr.ty, fr.tz)]}
+	for i in range(shown.size()):
+		var k: int = int(shown[i])
+		if k < n and not S.fighters[k].out:
+			out["marks"].append({"slot": i, "dir": dir_of(fr, float(S.fighters[k].x), float(S.fighters[k].z))})
+	for k2 in paths:
+		if int(k2) < n:
+			var g = S.fighters[int(k2)]
+			out["paths"].append({"slot": int(k2), "dir": dir_of(fr, float(g.x), float(g.z)), "out": bool(g.out)})
+	for cx in calls:
+		out["calls"].append(dir_of(fr, float(cx), 0.0))
+	return out
 
 
-## Add a position to the trail when a sample is due; returns true when it changed. A tick that went backwards (a new match) clears it first.
-static func sample(state: Dictionary, feed: Dictionary) -> bool:
-	var tick: int = int(feed.get("tick", 0))
-	var last: int = int(state.get("last_tick", -1000000))
-	var pair: Array = feed.get("pair", [])
-	if pair.is_empty():
+## Add the flights' places to their trails when a sample is due; returns true when a trail changed.
+static func sample(state: Dictionary, feed_now: Dictionary) -> bool:
+	if feed_now.is_empty():
 		return false
+	var tick: int = int(feed_now.get("tick", 0))
+	var seed: int = int(feed_now.get("seed", 0))
+	if state.has("tick") and (seed != int(state.get("seed", seed)) or tick < int(state["tick"]) - NEW_MATCH_TICKS):
+		state.clear()
+	state["seed"] = seed
+	if state.has("tick") and tick - int(state["tick"]) < SAMPLE_TICKS:
+		return false
+	state["tick"] = tick
+	var trails: Dictionary = state.get("trails", {})
+	var gaps: Dictionary = state.get("gaps", {})
 	var changed := false
-	if tick < last:
-		state["trail"] = PackedFloat32Array()
-		state["last_tick"] = -1000000
-		last = -1000000
+	for p in feed_now.get("paths", []):
+		var k: int = int((p as Dictionary)["slot"])
+		if bool((p as Dictionary).get("out", false)):
+			gaps[k] = true
+			continue
+		var d: Vector3 = (p as Dictionary)["dir"]
+		var tr: PackedVector3Array = trails.get(k, PackedVector3Array())
+		if tr.is_empty():
+			tr.append(d)
+		else:
+			var along: float = tr[tr.size() - 1].dot(d)
+			if bool(gaps.get(k, false)) or along < BREAK_COS:
+				tr.append(Vector3.ZERO)   # the break
+				tr.append(d)
+			elif along < STEP_COS:
+				tr.append(d)
+			else:
+				continue
+		gaps[k] = false
+		if tr.size() > MAX_TRAIL:
+			tr = _thin(tr)
+		trails[k] = tr
 		changed = true
-	if tick - last < SAMPLE_TICKS:
-		return changed
-	var c: Array = centre(pair)
-	var tr: PackedFloat32Array = state.get("trail", PackedFloat32Array())
-	tr.append(float(c[0]))
-	tr.append(float(c[1]))
-	if tr.size() > MAX_TRAIL * 2:
-		var thin := PackedFloat32Array()
-		var half: int = tr.size() / 4   # the older half of the points, thinned to every other one
-		for k in range(0, half, 2):
-			thin.append(tr[k * 2])
-			thin.append(tr[k * 2 + 1])
-		for i in range(half * 2, tr.size()):
-			thin.append(tr[i])
-		tr = thin
-	state["trail"] = tr
-	state["last_tick"] = tick
-	return true
+	state["trails"] = trails
+	state["gaps"] = gaps
+	if changed:
+		var older: Dictionary = {}
+		for k3 in trails:
+			older[k3] = lap_start(trails[k3])
+		state["older"] = older
+	return changed
 
 
-## The redraw key: the globe's turn, the trail's length, the pair's places at a pixel's worth, the land.
-static func sig(state: Dictionary, feed: Dictionary) -> Array:
-	var pair: Array = feed.get("pair", [])
-	var c: Array = centre(pair)
-	var key: Array = [int(roundf(float(c[0]) / STEP)), int(roundf(float(c[1]) / STEP)), (state.get("trail", PackedFloat32Array()) as PackedFloat32Array).size(), pair.size()]
-	for d in pair:
-		var p: Array = lonlat(d)
-		key.append(int(roundf(float(p[0]) / (STEP * 2.0))))
-		key.append(int(roundf(float(p[1]) / (STEP * 2.0))))
-	if UiData.feature("brink_mark"):
-		var cl: Array = feed.get("calls", [])
-		key.append(cl.size())
-		for cd in cl:
-			var cp: Array = lonlat(cd)
-			key.append(int(roundf(float(cp[0]) / (STEP * 2.0))))
-			key.append(int(roundf(float(cp[1]) / (STEP * 2.0))))
-	return key
+## The index where the newest lap's worth of a trail begins (0 while it has not flown a lap).
+static func lap_start(tr: PackedVector3Array) -> int:
+	var flown: float = 0.0
+	var i: int = tr.size() - 1
+	while i > 0:
+		if tr[i] != Vector3.ZERO and tr[i - 1] != Vector3.ZERO:
+			flown += acos(clampf(tr[i].dot(tr[i - 1]), -1.0, 1.0))
+			if flown >= LAP:
+				return i
+		i -= 1
+	return 0
 
 
-## A partner's call on the globe (the brink in the other fight of a 2v2): on the near side the mark sits on his place; on the far side it is pinned to the rim in his direction, pointing out, so the call
-## is read as "that way" at the edge. {at, dir, far}.
-static func call_point(d, clon: float, clat: float, c: Vector2, r: float) -> Dictionary:
-	var p: Array = lonlat(d)
-	var q: Vector3 = project(float(p[0]), float(p[1]), clon, clat)
-	var v := Vector2(q.x, q.y)
-	var dir: Vector2 = v.normalized() if v.length() > 0.001 else Vector2(0.0, -1.0)
+## The older half with every other point (the breaks all kept), the newer half whole.
+static func _thin(tr: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var half: int = tr.size() / 2
+	var odd := false
+	for i in range(half):
+		if tr[i] == Vector3.ZERO or i == 0 or tr[i - 1] == Vector3.ZERO:
+			out.append(tr[i])
+			odd = false
+			continue
+		odd = not odd
+		if not odd:
+			out.append(tr[i])
+	out.append_array(tr.slice(half))
+	return out
+
+
+## Which way the globe faces, as the basis (right, up, toward the player): the middle of the marks, or the first flight's own place when they are more than a quarter turn apart. It turns there smoothly
+## (in one cut under Reduce motion), and its "up" is carried along, so crossing a pole never spins the map.
+static func view(state: Dictionary, feed_now: Dictionary, dt: float, reduced: bool) -> Basis:
+	var marks: Array = feed_now.get("marks", [])
+	var paths: Array = feed_now.get("paths", [])
+	var target: Vector3 = state.get("c", Vector3(0.0, 0.0, 1.0))
+	var mine: Vector3 = (paths[0] as Dictionary)["dir"] if not paths.is_empty() else target
+	if not marks.is_empty():
+		var sum := Vector3.ZERO
+		var together := true
+		for m in marks:
+			var d: Vector3 = (m as Dictionary)["dir"]
+			together = together and d.dot((marks[0] as Dictionary)["dir"]) > 0.0
+			sum += d
+		target = sum.normalized() if together else mine
+	elif not paths.is_empty():
+		target = mine
+	var c: Vector3 = state.get("c", target)
+	if not state.has("c"):
+		c = target
+	elif reduced:
+		if c.dot(target) < REDUCED_STEP_COS:
+			c = target
+	elif dt > 0.0 and c.dot(target) < 0.9999995:
+		var angle: float = acos(clampf(c.dot(target), -1.0, 1.0))
+		var axis: Vector3 = c.cross(target)
+		if axis.length() < 0.0001:
+			axis = state.get("up", Vector3.UP)   # straight behind: any way round, always the same one
+			axis -= c * axis.dot(c)
+		c = c.rotated(axis.normalized(), minf(angle * (1.0 - exp(-EASE * dt)), TURN_MOST * dt)).normalized()
+	var up: Vector3 = state.get("up", Vector3.UP)
+	up -= c * up.dot(c)
+	if up.length() < 0.1:
+		up = Vector3.RIGHT - c * c.x
+	up = up.normalized()
+	state["c"] = c
+	state["up"] = up
+	return Basis(up.cross(c).normalized(), up, c)
+
+
+## A planet direction on the disc: x right and y down in -1..1, z above 0 on the near side.
+static func project(d: Vector3, v: Basis) -> Vector3:
+	return Vector3(d.dot(v.x), -d.dot(v.y), d.dot(v.z))
+
+
+## Where a mark goes: on its place on the near side, pinned to the rim in its direction when it is round the back. {at, dir, far}.
+static func call_point(d: Vector3, v: Basis, c: Vector2, r: float) -> Dictionary:
+	var q: Vector3 = project(d, v)
+	var flat := Vector2(q.x, q.y)
+	var dir: Vector2 = flat.normalized() if flat.length() > 0.001 else Vector2(0.0, -1.0)
 	if q.z <= 0.02:
 		return {"at": c + dir * r, "dir": dir, "far": true}
-	return {"at": c + v * r, "dir": dir, "far": false}
+	return {"at": c + flat * r, "dir": dir, "far": false}
 
 
-## The call's mark: a steady triangle (a shape beside the pair's circle and diamond), pointing down at his place, or out from the rim when he is round the back.
-static func _call_mark(ci: CanvasItem, cp: Dictionary, size: float, alpha: float) -> void:
-	var far: bool = bool(cp["far"])
-	var pointing: Vector2 = cp["dir"] if far else Vector2(0.0, 1.0)
+## The call's mark: a steady triangle (a shape beside the circle and the diamond), pointing down at the place, or out from the rim when it is round the back.
+static func _call_mark(ci: CanvasItem, cp: Dictionary, size: float) -> void:
+	var pointing: Vector2 = cp["dir"] if bool(cp["far"]) else Vector2(0.0, 1.0)
 	var nrm := Vector2(-pointing.y, pointing.x)
 	var tip: Vector2 = cp["at"]
 	var bc: Vector2 = tip - pointing * size * 1.7
 	var tri := PackedVector2Array([tip, bc + nrm * size, bc - nrm * size])
-	UiIcons.fill_poly(ci, tri, Color(UiLook.col(UiLook.INK), alpha))
-	ci.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.0, 0.0, 0.0, 0.85 * alpha), 1.5, true)
+	UiIcons.fill_poly(ci, tri, Color(UiLook.col(UiLook.INK)))
+	ci.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
 
 
-## The runs of a line of [lon, lat] points that are on the near side, as screen polylines.
-static func _runs(pts: Array, clon: float, clat: float, c: Vector2, r: float) -> Array:
+## The redraw key: anything that would move by a pixel.
+static func sig(state: Dictionary, feed_now: Dictionary, v: Basis, rect: Rect2) -> Array:
+	var r: float = rect.size.x * 0.5
+	var key: Array = [Vector2i(rect.position), int(rect.size.x), Vector3i((v.z * r).round()), Vector3i((v.y * r).round())]
+	var trails: Dictionary = state.get("trails", {})
+	for k in trails:
+		var tr: PackedVector3Array = trails[k]
+		key.append(tr.size())
+		key.append(Vector3i((tr[tr.size() - 1] * r).round()))
+	for m in feed_now.get("marks", []):
+		key.append(Vector3i(((m as Dictionary)["dir"] * r).round()))
+	for lv in feed_now.get("ring", []):
+		key.append(Vector3i(((lv as Vector3) * r).round()))
+	for cd in feed_now.get("calls", []):
+		key.append(Vector3i((cd * r).round()))
+	return key
+
+
+## The ring you are on, as points round the great circle the sim's line is (empty with none).
+static func ring_points(feed_now: Dictionary) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var line: Array = feed_now.get("ring", [])
+	if line.size() == 2:
+		for i in range(97):
+			var a: float = float(i) / 96.0 * TAU
+			out.append((line[0] as Vector3) * cos(a) + (line[1] as Vector3) * sin(a))
+	return out
+
+
+## The near-side runs of a trail as screen polylines.
+static func runs(tr: PackedVector3Array, v: Basis, c: Vector2, r: float) -> Array:
+	var local: PackedVector3Array = tr * Transform3D(v, Vector3.ZERO)   # into the view's own axes, in one native pass
 	var out: Array = []
 	var cur := PackedVector2Array()
-	for p in pts:
-		var q: Vector3 = project(float(p[0]), float(p[1]), clon, clat)
-		if q.z > 0.02:
-			cur.append(c + Vector2(q.x, q.y) * r)
-		elif cur.size() > 0:
-			out.append(cur)
+	for i in range(local.size()):
+		var q: Vector3 = local[i]
+		if q.z > 0.02 and tr[i] != Vector3.ZERO:
+			cur.append(Vector2(c.x + q.x * r, c.y - q.y * r))
+		elif not cur.is_empty():
+			if cur.size() > 1:
+				out.append(cur)
 			cur = PackedVector2Array()
-	if cur.size() > 0:
+	if cur.size() > 1:
 		out.append(cur)
 	return out
 
 
-## Draw the globe in `rect` (the HUD's map slot). `state` holds the trail; `feed` the pair now (and the land).
-static func draw(ci: CanvasItem, rect: Rect2, state: Dictionary, feed: Dictionary, s: float, alpha: float) -> void:
-	if rect.size.x <= 0.0 or alpha <= 0.01:
+## Draw the trails, the marks and the rim over the land.
+static func draw(ci: CanvasItem, rect: Rect2, state: Dictionary, feed_now: Dictionary, v: Basis, s: float) -> void:
+	if rect.size.x <= 0.0 or feed_now.is_empty():
 		return
-	var pair: Array = feed.get("pair", [])
-	var cc: Array = centre(pair)
-	var clon: float = turned(float(cc[0]))
-	var clat: float = turned(float(cc[1]))
-	var r: float = minf(rect.size.x, rect.size.y) * 0.5
+	var r: float = rect.size.x * 0.5
 	var c: Vector2 = rect.get_center()
-	var ink := Color(UiLook.col(UiLook.INK), alpha)
-	var edge := Color(UiLook.col(UiLook.EDGE), 0.7 * alpha)
-	ci.draw_circle(c, r, Color(UiLook.col(UiLook.SCRIM), 0.8 * alpha))
-	# The land: the biome bands along the equator (the stand-in for Rendering's far map), muted so the trail reads against it.
-	var W: float = float(feed.get("W", 9600.0))
-	for seg in feed.get("segs", []):
-		var a0: float = float(seg[0]) / W * TAU
-		var a1: float = float(seg[1]) / W * TAU
-		var n: int = maxi(2, int(ceil((a1 - a0) / 0.1)))
-		var col := Color(UiLook.col(UiLook.BIOME.get(seg[2], "#666666")), LAND_ALPHA * alpha)
-		for row in LAND_ROWS:
-			var line: Array = []
-			for i in range(n + 1):
-				line.append([a0 + (a1 - a0) * float(i) / float(n), float(row)])
-			for run in _runs(line, clon, clat, c, r):
-				if (run as PackedVector2Array).size() >= 2:
-					ci.draw_polyline(run, col, maxf(r * 0.2, 2.0), false)
-	# The trail: a still line of the whole match, drawn over the land.
-	var tr: PackedFloat32Array = state.get("trail", PackedFloat32Array())
-	if tr.size() >= 4:
-		var pts: Array = []
-		var prev_lon: float = tr[0]
-		var acc: float = tr[0]
-		for i in range(0, tr.size(), 2):
-			acc += wrapf(tr[i] - prev_lon, -PI, PI)   # unwrapped, so a lap is a line round the globe
-			prev_lon = tr[i]
-			pts.append([acc, tr[i + 1]])
-		for run in _runs(pts, clon, clat, c, r):
-			if (run as PackedVector2Array).size() >= 2:
-				ci.draw_polyline(run, Color(0.0, 0.0, 0.0, 0.55 * alpha), maxf(3.0 * s, 3.0), true)
-				ci.draw_polyline(run, ink, maxf(1.6 * s, 1.5), true)
-	# The pair: a circle for the first fighter, a diamond for the second (a shape each, never a colour alone); one point when they are together.
-	var tiny: float = maxf(r * 0.16, 2.5)
+	var ink := Color(UiLook.col(UiLook.INK))
+	var w: float = maxf(r * 0.04, 2.0)
+	var trails: Dictionary = state.get("trails", {})
+	# The cities, faint specks (standing or not: the map counts nothing), then the ring you are on.
+	for pl in feed_now.get("places", []):
+		var q: Vector3 = project((pl as Dictionary)["dir"], v)
+		if q.z > 0.05:
+			ci.draw_circle(c + Vector2(q.x, q.y) * (r - w), maxf(r * (0.022 if bool((pl as Dictionary).get("city", false)) else 0.012), 1.0), Color(ink, 0.4))
+	for loop in runs(ring_points(feed_now), v, c, r - w):
+		ci.draw_polyline(loop, Color(ink, 0.38), maxf(r * 0.016, 1.0), true)
+	var live: Dictionary = {}   # where each flight is now: the line reaches its mark between samples
+	for p in feed_now.get("paths", []):
+		if not bool((p as Dictionary).get("out", false)):
+			live[int((p as Dictionary)["slot"])] = (p as Dictionary)["dir"]
+	for k in trails:
+		var tr: PackedVector3Array = (trails[k] as PackedVector3Array).duplicate()
+		if live.has(k) and not tr.is_empty() and tr[tr.size() - 1].dot(live[k]) > BREAK_COS:
+			tr.append(live[k])
+		var from: int = clampi(int((state.get("older", {}) as Dictionary).get(k, 0)), 0, maxi(tr.size() - 1, 0))
+		if from > 0:
+			for old in runs(tr.slice(0, from + 1), v, c, r - w):
+				ci.draw_polyline(old, TRAIL, maxf(w * 0.45, 1.0), true)
+		var lines: Array = runs(tr.slice(from), v, c, r - w)
+		for line in lines:
+			ci.draw_polyline(line, UNDER, w + maxf(r * 0.04, 2.0), true)
+		for line2 in lines:
+			ci.draw_polyline(line2, TRAIL, w, true)
+	# The marks: a circle for the first, a diamond for the second; one when they are together; smaller and on the rim when round the back.
+	var tiny: float = maxf(r * 0.1, 3.0)
 	var drawn: Array = []
-	for i in range(pair.size()):
-		var p: Array = lonlat(pair[i])
-		var q: Vector3 = project(float(p[0]), float(p[1]), clon, clat)
-		if q.z <= 0.02:
-			continue
-		var at: Vector2 = c + Vector2(q.x, q.y) * r
+	for m in feed_now.get("marks", []):
+		var at: Dictionary = call_point((m as Dictionary)["dir"], v, c, r - tiny)
+		var pos: Vector2 = at["at"]
 		var together := false
 		for o in drawn:
-			together = together or at.distance_to(o) < tiny * 1.2
+			together = together or pos.distance_to(o) < tiny * 1.2
 		if together:
 			continue
-		drawn.append(at)
-		if i == 0:
-			ci.draw_circle(at, tiny * 1.35, Color(0.0, 0.0, 0.0, 0.8 * alpha))
-			ci.draw_circle(at, tiny, ink)
+		drawn.append(pos)
+		var size: float = tiny * (0.7 if bool(at["far"]) else 1.0)
+		if int((m as Dictionary)["slot"]) == 0:
+			ci.draw_circle(pos, size * 1.35, Color(0.0, 0.0, 0.0, 0.85))
+			ci.draw_circle(pos, size, ink)
 		else:
-			var d: float = tiny * 1.25
-			var dia := PackedVector2Array([at + Vector2(0, -d), at + Vector2(d, 0), at + Vector2(0, d), at + Vector2(-d, 0)])
+			var d: float = size * 1.3
+			var dia := PackedVector2Array([pos + Vector2(0, -d), pos + Vector2(d, 0), pos + Vector2(0, d), pos + Vector2(-d, 0)])
 			ci.draw_colored_polygon(dia, ink)
-			ci.draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color(0.0, 0.0, 0.0, 0.8 * alpha), 1.5, true)
+			ci.draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
 	if UiData.feature("brink_mark"):
-		for cd in feed.get("calls", []):
-			_call_mark(ci, call_point(cd, clon, clat, c, r), tiny * 1.1, alpha)
-	ci.draw_arc(c, r, 0.0, TAU, 40, edge, maxf(1.5 * s, 1.5), true)
+		for cd in feed_now.get("calls", []):
+			_call_mark(ci, call_point(cd, v, c, r), tiny * 1.1)
+	var rim: float = maxf(2.5 * s, 2.5)
+	ci.draw_arc(c, r - rim * 0.5, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.8), rim, true)   # inside the box: the globe is no bigger than its size says
+	ci.draw_arc(c, r - rim, 0.0, TAU, 64, Color(UiLook.col(UiLook.EDGE), 0.75), maxf(1.2 * s, 1.2), true)

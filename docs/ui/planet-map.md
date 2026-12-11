@@ -1,54 +1,64 @@
-# The planet map: how it fits the HUD (UI & UX, 2026-10-31)
+# The planet map (UI & UX; built 2026-12-10)
 
-Paper only; no code until the arena route is chosen. The brief: Orb liked proto v2's minimap with its trail (`research/ring-any-angle/proto-v2.html`; Orb's words in `docs/ep/vision.md`). Its rules are GD's section 11 (`docs/world/ring-any-angle/game-design.md`) and `docs/design/minimal-hud.md` section 3: a small globe at the edge with the trail, the pair and faint cities; no destination, labels, numbers or icons; under the flash area threshold; on by default with an off switch; the whole trail on the results screen; it replaces the planet strip.
+A small globe at the top left, under player one's plate, with a red line where you have flown. Orb asked for it from the October flight prototype ("the minimap with the trail showing the path around the planet was a nice detail"), for good, with a toggle and sizes. The basis is section 3 of the stand-in's page, `docs/ep/proposals/pile-on-feel.md`.
 
-## 1. Where the strip stands today
-With `minimal_hud` on (it is), **the strip is not drawn in play** (`ui_hud.gd` line 737), and neither is the toll chip. The ring map (`ring_map`) is off, cut after Orb's grey-circle note (2026-10-18). So the globe is the first map in play since then, and it is allowed as GD's exception, not as a loosening. The strip's code and its layout rect stay for the flag-off path.
+**Switch:** `planet_map` in `ui/data/features.json`, **off on main**. On in Orb's builds through the build tool. Whether it is on by default on main waits for Orb's yes.
 
-## 2. Where it goes, and how big
-**The strip's slot: bottom centre, between the two bark lanes, below Camera's clear zone.** Not a corner: every corner already holds a plate, the wound cards, the legend, a bark lane or (on touch) the buttons. The band under the clear zone is where the strip and the ring already sit, and no fighter is drawn there, so it is never on, over or between them. In a split the divider already stops above the strip and ring (`UiLayout.divider_band`); it will stop above the globe, so there is one globe per screen and it never crosses the divider. Hidden in an intro, a finisher and a KO by the existing `_lb < 0.5` gate.
+## 1. What it draws
 
-**Size: the lane block's height** (bark lane, gap and strip row), measured from `UiLayout.compute`, as a disc, capped at 0.16 of the screen height so a larger text step cannot grow it (the lane grows with text):
+| | |
+| :--- | :--- |
+| **The planet** | Its own land in quiet colours, copied once a match from the field the sim already built |
+| **The ring you are on** | A faint loop round the globe. When the ring swings, the loop tilts |
+| **Your flight** | A red line for the whole match, dark-edged so it reads on any land. The newest lap is full width; older flight is thinner |
+| **You** | A bright dot. A second person is a diamond |
+| **Cities and towns** | Faint specks, standing or not. The map counts nothing |
+| **A partner's call** (two against two) | The triangle, as before |
 
-| Screen | Disc | Room between the lanes | Share of the frame |
-| :-- | --: | --: | --: |
-| 1280x720 and 1280x800 (Steam Deck) | 107 px | 377 px | 0.98% / 0.88% |
-| 1366x768 | 111 px | 403 px | 0.92% |
-| 1024x768 | 94 px | 302 px | 0.88% |
-| 1920x1080 and 2560x1080 | 154 px | 566 px / 1,075 px | 0.90% / 0.67% |
-| 2560x1440 | 205 px | 754 px | 0.90% |
-| 3840x2160 | 308 px | 1,131 px | 0.90% |
+No enemies the computer drives, no labels, numbers or arrows. With nobody playing (watching), the first two fighters are on it and the first one's line is drawn. In Pile-On only the people are on it.
 
-The worst case, the disc's bounding square at 1280x720, is 1.24%. **That is under the 2.8% threshold by more than two times**, so the globe's turning, whatever its colours, cannot count as a general flash. No pulse, no fade, no flashing mark; the trail is a still line that grows. Phone and portrait layouts stay parked (ADR 0011).
+## 2. Where the position comes from
 
-## 3. What it draws, and what each of the strip's jobs becomes
-| The strip's job | The globe |
-| :-- | :-- |
-| Where each fighter is (circle for the left, diamond for the right) | **Kept, shape-coded**; one point when together (GD), two when apart. Never colour alone |
-| The camera's box | **Dropped.** The globe turns to keep the pair on the near side, so the present is always the middle |
-| Biome colours along the loop | **The planet's own land**, colour only, muted so the trail reads against it (the trail at least 3:1 on the land) |
-| Ticks for fallen buildings | **Not carried.** A mark per loss is the toll picture Legal has not seen. The cities are faint specks, standing or not, until Legal rules |
-| The toll's tint | **Does not move** until Legal has seen it. There is no tint in the code today (the strip never had one); the toll stays on the pause screen and the results as a count |
-| The "Place names" option (the place under the camera) | **Retire it with the strip.** It is dead in play today (nothing draws the strip), and GD allows no label on the map. Say if Narrative wants a place caption elsewhere; it would be a new job |
-| Hidden marker and ping | Gone (hiding is off; the stealth fighter gets its own work) |
-| Hiding in a cinematic | Kept (`_lb`) |
-| Its rectangle's other roles: the bark lanes' bottom, the face dock, the divider band, the edge chips' foot | `UiLayout.strip` and `ring` become one `map` rect with those roles |
-| The ring map's wrap read and pane arcs | Dropped with it; the trail is the sense of crossing |
+The sim stores the line the fight runs on as a great circle (`S.frame`: the point at strip x0 and the heading there). A body's place is the same sums `SimField.placeIn` does, done in the UI from those numbers, so nothing in the sim is called or written. The line turns when the ring swings, so the trail follows the real path.
 
-## 4. What it costs (estimates; measured when built)
-- **Draw:** one quad with a small sphere shader (the disc's pixels, at most 95k at 4K), two texture reads a pixel. One layer replaces four (strip base, strip marks, ring base, ring). It works in the Compatibility renderer, so on the web build.
-- **CPU:** a few uniforms a frame (the turn, the pair) and one trail point every 15 ticks, about 0.05 ms when it happens, otherwise about 0.02 ms. Target at most 0.1 ms, set against the old strip's 16 us walk of 118 buildings that it no longer does.
-- **Memory:** about 0.2 MB for the land (Rendering's far map is already a 192 square with mips; the globe reads the same texture), 8 KB for the trail mask, about 30 KB for the match's trail points (1,200 to 2,400 points, decimated when full so the whole match is always kept).
-- **Sim:** reads only. The trail is sampled by tick (every 15th) from the sim's frame, never written to it; a rollback rewrites a point by its tick index.
+- The land is read from the field's bake (`SimField._F`: a private static, read only) and the cities from its planet.
+- The feed reaches the HUD through `UiSimBridge.planet_map`, which the existing `patch` call runs every frame: **no change outside `ui/`**.
+- A world with no line (the hand-made arena, an older planet generation) has no map.
 
-## 5. Settings and the results screen
-- **Setting:** `planet_map` in `options.json`, display group, default on, label "Planet map", help "A small globe at the bottom edge with the fight's trail round the planet." It takes the row `region_label` leaves. A `features.json` flag `planet_map` (off until built) carries the build, as `ring_map` did.
-- **Results:** there is no match results screen yet (`hud-spec.md` lists results as not built; the run mode's results are designed in `run-mode-screens.md`). The trail is kept for the whole match so a results screen can draw it at full size when it is built.
+## 3. How it moves
 
-## 6. Depends on, and what it replaces in the docs
-- **The route.** If the arena stays a one-dimensional ring, a globe adds nothing the existing ring map does not, and UI turns the ring map (coded, off) into this with the trail: same slot, same option. The globe pays only if the ring can swing.
-- **From Rendering and World** (host glue, as `strip_fn` is today): a `planet_map_fn` giving the land texture, city positions, and the pair's position as a planet direction; UI owns the node, the shader and the trail in `ui/`.
-- **Pages to update when built:** `hud-spec.md` section 10 and the strip rows of its tables, `minimal-hud.md` section 3, `strings.md` and the pseudo copy for the option, the `hud_check` rect lists (strip and ring become map), and a look-gate side-by-side over real fighters (Orb should see it).
+It turns, eased, to keep you on the near side, never faster than 2.1 radians a second, so it never jumps. Its "up" is carried along, so flying over a pole does not spin it. With Reduce motion it holds still and turns in one step once you are 35 degrees from the middle.
 
-## 7. The stand-in (2026-10-31)
-Built behind the feature `planet_map` (off) as `UiPlanetMap`, in the ring map's slot, reading `planet_map_fn` (the sim's planet direction when its API is out) or, until then, the planet strip's data: docs/ui/hud-spec.md section 71. The bigger `map` rect, the sphere shader, the cities and the ring map's retirement wait on the arena route.
+## 4. Size and place
+
+One Settings row, Display, **Planet map: Off, Small, Medium, Large** (Medium by default).
+
+The disc is a share of the screen's height, and never more than **2.7% of the screen's area**, under the 2.8% a flash needs, so a turning globe cannot count as one:
+
+| Screen | Small | Medium | Large | Large as a share of height | Large's disc area |
+| :-- | --: | --: | --: | --: | --: |
+| 1280x720 | 102 | 144 | 177 | 0.25 | 2.67% |
+| 1280x800 (Steam Deck) | 114 | 160 | 187 | 0.23 | 2.68% |
+| 1366x768 | 109 | 153 | 189 | 0.25 | 2.67% |
+| 1024x768 | 109 | 153 | 164 | 0.21 | 2.69% |
+| 1920x1080 | 154 | 216 | 266 | 0.25 | 2.68% |
+| 2560x1080 | 154 | 216 | 270 | 0.25 | 2.07% |
+| 3840x2160 | 308 | 432 | 533 | 0.25 | 2.69% |
+
+**Large was asked for as a quarter of the height. A flat quarter does not fit** (3.07% on the Deck, 3.68% on a 4:3 screen), so it is trimmed to the area line. The measure is the disc, which is what is drawn; the October paper quoted the disc's bounding square, by which Large reads 3.4%.
+
+**Why top left, and not the bottom centre of the October paper.** It was built at bottom centre first. Medium and Large rise into the fighters' space there, and in a computer match a fighter was behind them in 266 of 289 samples, so the size setting did nothing. At the top left, outside the fighters' space, a fighter was behind it in 0 of 289.
+
+**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. With Medium the control list keeps as many lines as before; with Large it loses one to three (at 1280x720, four lines for five). Nothing on the right side or in the middle moves.
+
+If a fighter does get behind it, it is not drawn, in one cut, and comes back a second after they leave (the control list's own rule). A distance chip that would sit on it goes just under it. A touch screen keeps the old small ring-map slot (phone work is parked).
+
+## 5. Not built
+
+- **A globe in each half of a split screen.** Two of them would double the turning area past the flash line. One globe, for the screen.
+- **The whole trail, large, on the match-over screen,** and the extra readouts (laps, seed) in dev builds.
+- **The campaign screen's map** being the same globe.
+
+## 6. Cost
+
+One quad with a small shader for the land; turning it changes three numbers. The land picture is 456 by 76 pixels, copied a face a frame at the match's start. The line, marks and loop are redrawn only when something moves a pixel: at most 700 points of trail. One new shader compiles the first time the map is shown.

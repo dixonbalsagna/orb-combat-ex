@@ -23,10 +23,16 @@
       "accessibility": true
     },
     "planet_map": {
-      "default": true,
+      "default": "medium",
       "group": "display",
       "label": "[Pĺááñééţ máp]",
-      "help": "[ÅÅ šmááĺĺ ĝĺööbéé ááţ ţĥéé bööţţööm ééďĝéé ŵííţĥ ţĥéé fííĝĥţ'š ţŕááííĺ ŕööüüñď ţĥéé pĺááñééţ. ÖÖff ĥííďééš ííţ. ~~~~~~~~]"
+      "help": "[ÅÅ šmááĺĺ ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ ŵííţĥ áá ŕééď ĺííñéé ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. ~~~]",
+      "choices": [
+        "off",
+        "small",
+        "medium",
+        "large"
+      ]
     },
     "world_turning": {
       "default": "auto",

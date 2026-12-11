@@ -117,6 +117,7 @@
     "camera_launch_follow": { "auto": "Auto", "chase": "Chase", "split": "Split", "hold": "Hold" },
     "camera_panels": { "full": "Full", "still": "Still", "off": "Off" },
     "window_mode": { "fullscreen": "Full screen", "windowed": "Windowed" },
+    "planet_map": { "off": "Off", "small": "Small", "medium": "Medium", "large": "Large" },
     "camera_split_line": { "later": "Later", "standard": "Standard", "sooner": "Sooner" },
     "thickness": { "0.75": "Thin", "1.0": "Normal", "1.5": "Thick" }
   },

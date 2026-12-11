@@ -305,76 +305,223 @@ func _right_hand_rules() -> void:
 	_rh_switch(false)
 
 
-# --- The planet map (docs/ui/planet-map.md): a stand-in globe in the ring's slot, behind the feature planet_map ------------------------------
+# --- The planet map (docs/ui/planet-map.md): a globe at the foot of the screen with a red line where you have flown, behind the feature planet_map ------
+
+## A sim state as the map reads it: a line, the planet's seed, the tick and the bodies.
+func _pm_state_of(bodies: Array, frame = null, tick: int = 0) -> Dictionary:
+	var fr = frame
+	if fr == null:
+		fr = SimState.Frame.new()
+		fr.px = 0.0; fr.py = 0.0; fr.pz = 1.0
+		fr.tx = 1.0; fr.ty = 0.0; fr.tz = 0.0
+		fr.x0 = 1000.0
+		fr.seed = 7
+	var fs: Array = []
+	for b in bodies:
+		var f := SimState.Fighter.new()
+		f.x = float(b.get("x", 1000.0))
+		f.z = float(b.get("z", 0.0))
+		f.out = bool(b.get("out", false))
+		f.ai = RefCounted.new() if bool(b.get("ai", false)) else null
+		fs.append(f)
+	return {"frame": fr, "fighters": fs, "tick": tick}
+
 
 func _planet_map_rules() -> void:
-	# The projection: the centre faces us, a quarter turn east is the edge, the far side is hidden.
-	var c0: Vector3 = UiPlanetMap.project(1.0, 0.3, 1.0, 0.3)
-	var e0: Vector3 = UiPlanetMap.project(1.0 + PI * 0.5, 0.0, 1.0, 0.0)
-	var b0: Vector3 = UiPlanetMap.project(1.0 + PI, 0.0, 1.0, 0.0)
-	_ok(absf(c0.x) < 0.0001 and absf(c0.y) < 0.0001 and c0.z > 0.999 and absf(e0.x - 1.0) < 0.0001 and absf(e0.z) < 0.0001 and b0.z < -0.99, "planet map: the centre faces the player, a quarter turn is the rim, the far side is hidden")
-	# The globe faces the pair's middle by the short way round, across the seam.
-	var seam: Array = UiPlanetMap.centre([{"lon": 0.1, "lat": 0.0}, {"lon": TAU - 0.1, "lat": 0.0}])
-	_ok(absf(wrapf(float(seam[0]), -PI, PI)) < 0.0001, "planet map: the globe faces the middle of the pair across the seam, not the far side of the planet")
-	var v3: Array = UiPlanetMap.lonlat(Vector3(0.0, 0.0, 1.0))
-	_ok(absf(float(v3[0])) < 0.0001 and absf(float(v3[1])) < 0.0001 and absf(float(UiPlanetMap.lonlat(Vector3(1.0, 0.0, 0.0))[0]) - PI * 0.5) < 0.0001, "planet map: a unit direction from the sim reads as a longitude and a latitude")
-	# The stand-in feed: the ring's x is a longitude on the equator.
-	var feed: Dictionary = UiPlanetMap.feed_from_strip({"W": 9600.0, "segs": [[0.0, 9600.0, "ocean"]], "fighters": [{"x": 2400.0}, {"x": 7200.0}]}, 0)
-	_ok(absf(float(feed["pair"][0]["lon"]) - PI * 0.5) < 0.0001 and absf(float(feed["pair"][1]["lon"]) - PI * 1.5) < 0.0001, "planet map: the stand-in reads each fighter's ring x as a longitude")
-	# The trail: a point every 15 ticks, cleared when the tick runs back, thinned and never cut when full.
+	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)   # the planet's radius is set by a match's start; these sums need it before one
+	# Where a body is: the sim's own sums (SimField.placeIn), done here and never by calling it.
+	var S: Dictionary = _pm_state_of([{"x": 1000.0}])
+	var fr = S["frame"]
+	var worst: float = 0.0
+	for xz in [[1000.0, 0.0], [5000.0, 0.0], [1000.0 + SimField.R, 900.0], [40000.0, -2500.0], [SimConst.W - 10.0, 300.0]]:
+		SimField.placeIn(fr, float(xz[0]), float(xz[1]))
+		worst = maxf(worst, UiPlanetMap.dir_of(fr, float(xz[0]), float(xz[1])).distance_to(Vector3(SimField.ox, SimField.oy, SimField.oz).normalized()))
+	_ok(worst < 0.0005, "planet map: a body's place on the planet is the sim's own (worst %.6f of the radius, ring and depth)" % worst)
+	# A swing turns the line under a body that has not moved: its place on the planet moves with it.
+	var before: Vector3 = UiPlanetMap.dir_of(fr, 9000.0, 0.0)
+	var turned = fr.copy()
+	turned.tx = cos(0.7); turned.ty = sin(0.7); turned.tz = 0.0
+	var want: float = 2.0 * sin(0.35) * absf(sin(SimWrap.sdx(1000.0, 9000.0) / SimField.R))   # what the swing moves a point that far along the line
+	_ok(want > 0.01 and absf(UiPlanetMap.dir_of(turned, 9000.0, 0.0).distance_to(before) - want) < 0.001 and UiPlanetMap.dir_of(turned, 1000.0, 0.0).distance_to(UiPlanetMap.dir_of(fr, 1000.0, 0.0)) < 0.0001, "planet map: when the ring swings the place follows (the pivot stays, a body away from it moves)")
+	# Who is on the map: the people only, never an enemy the computer drives; nobody playing, the first two and the first's flight.
+	var duel: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0}, {"x": 9000.0, "ai": true}]))
+	var horde: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0}, {"x": 400.0, "ai": true}, {"x": 9000.0, "ai": true}, {"x": 9500.0, "ai": true}, {"x": 9900.0, "ai": true}]))
+	var two: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0}, {"x": 9000.0}, {"x": 9500.0, "ai": true}, {"x": 9900.0, "ai": true}]))
+	var demo: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0, "ai": true}, {"x": 9000.0, "ai": true}]))
+	_ok(duel["marks"].size() == 1 and duel["paths"].size() == 1 and int(duel["paths"][0]["slot"]) == 0 and horde["marks"].size() == 1 and horde["paths"].size() == 1 and two["marks"].size() == 2 and two["paths"].size() == 2 and demo["marks"].size() == 2 and demo["paths"].size() == 1, "planet map: only the people are on it, never the computer's fighters; two people have a mark and a line each; watching, the first two and the first one's line")
+	var fr_line: Array = duel["ring"]
+	var loop: PackedVector3Array = UiPlanetMap.ring_points(duel)
+	var on_loop := 0.0
+	for q in loop:
+		on_loop = maxf(on_loop, absf(q.dot((fr_line[0] as Vector3).cross(fr_line[1]))))
+	_ok(loop.size() == 97 and on_loop < 0.0001 and loop[0].distance_to(loop[96]) < 0.0001 and absf((duel["marks"][0]["dir"] as Vector3).dot((fr_line[0] as Vector3).cross(fr_line[1]))) < 0.0001, "planet map: the ring is drawn whole, and you are on it")
+	_ok(UiPlanetMap.feed({"frame": null, "fighters": [], "tick": 0}).is_empty() and UiPlanetMap.feed(null).is_empty(), "planet map: a world with no line has no map")
+	# The trail: a point once the body has moved, a break where it jumped or came back from out, the whole match kept.
 	var st := {}
-	var f1: Dictionary = {"pair": [{"lon": 0.5, "lat": 0.0}], "tick": 0}
-	UiPlanetMap.sample(st, f1)
-	f1["tick"] = 10
-	UiPlanetMap.sample(st, f1)
-	var n_early: int = (st["trail"] as PackedFloat32Array).size()
-	f1["tick"] = 15
-	UiPlanetMap.sample(st, f1)
-	var n_due: int = (st["trail"] as PackedFloat32Array).size()
-	f1["tick"] = 3
-	UiPlanetMap.sample(st, f1)
-	_ok(n_early == 2 and n_due == 4 and (st["trail"] as PackedFloat32Array).size() == 2, "planet map: the trail takes a point every 15 ticks and clears when the tick runs back (a new match)")
-	var st2 := {}
-	var f2: Dictionary = {"pair": [{"lon": 0.0, "lat": 0.0}], "tick": 0}
-	for i in range(3000):
-		f2["tick"] = i * UiPlanetMap.SAMPLE_TICKS
-		f2["pair"] = [{"lon": float(i) * 0.01, "lat": 0.0}]
-		UiPlanetMap.sample(st2, f2)
-	var tr2: PackedFloat32Array = st2["trail"]
-	_ok(tr2.size() <= UiPlanetMap.MAX_TRAIL * 2 and tr2.size() > UiPlanetMap.MAX_TRAIL and absf(tr2[0]) < 0.0001 and absf(tr2[tr2.size() - 2] - 29.99) < 0.02, "planet map: a full trail is thinned, and keeps the start and the latest point of the match")
-	# The layer: nothing with the feature off; with it on, a signature that holds still until the globe turns; drawn without error.
+	var at := func(a: float, tick: int, out: bool = false) -> Dictionary: return {"tick": tick, "seed": 7, "marks": [], "paths": [{"slot": 0, "dir": Vector3(sin(a), 0.0, cos(a)), "out": out}], "calls": []}
+	UiPlanetMap.sample(st, at.call(0.0, 0))
+	UiPlanetMap.sample(st, at.call(0.05, 4))
+	var early: int = st["trails"][0].size()
+	UiPlanetMap.sample(st, at.call(0.05, 8))
+	var due: int = st["trails"][0].size()
+	UiPlanetMap.sample(st, at.call(0.0502, 16))
+	var still: int = st["trails"][0].size()
+	UiPlanetMap.sample(st, at.call(1.5, 24))
+	var jumped: PackedVector3Array = st["trails"][0]
+	_ok(early == 1 and due == 2 and still == 2 and jumped.size() == 4 and jumped[2] == Vector3.ZERO, "planet map: a point every 8 ticks once it has moved, and a break where it jumped")
+	UiPlanetMap.sample(st, at.call(1.5, 32, true))
+	UiPlanetMap.sample(st, at.call(1.52, 40))
+	var back: PackedVector3Array = st["trails"][0]
+	_ok(back.size() == 6 and back[4] == Vector3.ZERO, "planet map: a body that was out starts a new stretch of line")
+	UiPlanetMap.sample(st, at.call(1.55, 30))
+	var rolled: int = st["trails"][0].size()
+	UiPlanetMap.sample(st, at.call(0.0, 0))
+	var long := {}
+	for i in range(1000):
+		UiPlanetMap.sample(long, at.call(float(i) * 0.02, 1000 + i * 8))
+	var tr: PackedVector3Array = long["trails"][0]
+	_ok(rolled == 6 and st["trails"][0].size() == 6, "planet map: a few ticks back (a network rollback) keeps the line")
+	var st3 := {}
+	UiPlanetMap.sample(st3, at.call(0.0, 5000))
+	UiPlanetMap.sample(st3, at.call(0.5, 0))
+	_ok(st3["trails"][0].size() == 1, "planet map: a new match starts a new line")
+	_ok(tr.size() <= UiPlanetMap.MAX_TRAIL and tr.size() > UiPlanetMap.MAX_TRAIL / 2 and tr[0].distance_to(Vector3(0.0, 0.0, 1.0)) < 0.0001 and tr[tr.size() - 1].distance_to(Vector3(sin(999.0 * 0.02), 0.0, cos(999.0 * 0.02))) < 0.0001, "planet map: a full trail is thinned, never cut: the start and the latest point stay (%d points of 1000)" % tr.size())
+	# The view: faces the fight, eases, carries its up over a pole, cuts under Reduce motion.
+	var vs := {}
+	var v0: Basis = UiPlanetMap.view(vs, demo, 1.0 / 60.0, false)
+	var mid: Vector3 = ((demo["marks"][0]["dir"] as Vector3) + (demo["marks"][1]["dir"] as Vector3)).normalized()
+	var p0: Vector3 = UiPlanetMap.project(mid, v0)
+	_ok(absf(p0.x) < 0.001 and absf(p0.y) < 0.001 and p0.z > 0.999 and UiPlanetMap.project(-mid, v0).z < -0.99 and v0.x.cross(v0.y).distance_to(v0.z) < 0.001, "planet map: it faces the middle of the pair, the far side hidden, never mirrored")
+	var fly := {}
+	var last := Basis()
+	var smooth := true
+	for i in range(300):
+		var a: float = float(i) * 0.03   # a flight straight over both poles
+		var v: Basis = UiPlanetMap.view(fly, {"marks": [{"slot": 0, "dir": Vector3(0.0, sin(a), cos(a))}], "paths": []}, 1.0 / 60.0, false)
+		if i > 0:
+			smooth = smooth and v.y.dot(last.y) > 0.99 and v.x.dot(last.x) > 0.99 and v.z.dot(last.z) > 0.99
+		last = v
+	_ok(smooth, "planet map: flying over a pole never spins it")
+	var flip := {}
+	UiPlanetMap.view(flip, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": []}, 1.0 / 60.0, false)
+	var prev_z := Vector3(0.0, 0.0, 1.0)
+	var widest := 0.0
+	for i in range(180):
+		var vb: Basis = UiPlanetMap.view(flip, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, -1.0)}], "paths": []}, 1.0 / 60.0, false)
+		widest = maxf(widest, prev_z.angle_to(vb.z))
+		prev_z = vb.z
+	_ok(widest <= UiPlanetMap.TURN_MOST / 60.0 + 0.001 and prev_z.distance_to(Vector3(0.0, 0.0, -1.0)) < 0.05, "planet map: it never jumps, even to a place straight behind (at most %.1f degrees a frame)" % rad_to_deg(widest))
+	var laps := {}
+	for i2 in range(600):
+		UiPlanetMap.sample(laps, at.call(float(i2) * 0.03, i2 * 8))
+	var lt: PackedVector3Array = laps["trails"][0]
+	var cut_at: int = laps["older"][0]
+	var newest := 0.0
+	for i3 in range(cut_at + 1, lt.size()):
+		newest += acos(clampf(lt[i3].dot(lt[i3 - 1]), -1.0, 1.0))
+	_ok(cut_at > 0 and newest > UiPlanetMap.LAP - 0.2 and newest < UiPlanetMap.LAP + 0.2 and UiPlanetMap.lap_start(PackedVector3Array([lt[0], lt[1]])) == 0, "planet map: the newest lap is full width and older flight thinner (%.2f radians full)" % newest)
+	var rm := {}
+	var f_at := func(a: float) -> Dictionary: return {"marks": [{"slot": 0, "dir": Vector3(sin(a), 0.0, cos(a))}], "paths": []}
+	UiPlanetMap.view(rm, f_at.call(0.0), 1.0 / 60.0, true)
+	var held: Basis = UiPlanetMap.view(rm, f_at.call(0.4), 1.0 / 60.0, true)
+	var cut: Basis = UiPlanetMap.view(rm, f_at.call(0.8), 1.0 / 60.0, true)
+	_ok(held.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and cut.z.distance_to(Vector3(sin(0.8), 0.0, cos(0.8))) < 0.001, "planet map: with Reduce motion it holds still and then turns in one step")
+	var apart: Basis = UiPlanetMap.view({}, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}, {"slot": 1, "dir": Vector3(0.1, 0.0, -1.0).normalized()}], "paths": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}]}, 0.0, false)
+	var rim: Dictionary = UiPlanetMap.call_point(Vector3(0.1, 0.0, -1.0).normalized(), apart, Vector2(50.0, 50.0), 40.0)
+	_ok(apart.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and bool(rim["far"]) and absf((rim["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) - 40.0) < 0.01, "planet map: with the pair on opposite sides it keeps you in front and pins the other to the rim")
+	var broken := PackedVector3Array([Vector3(0.0, 0.0, 1.0), Vector3(0.1, 0.0, 1.0).normalized(), Vector3.ZERO, Vector3(0.3, 0.0, 1.0).normalized(), Vector3(0.4, 0.0, 1.0).normalized(), Vector3(0.0, 0.0, -1.0)])
+	_ok(UiPlanetMap.runs(broken, Basis(), Vector2.ZERO, 100.0).size() == 2, "planet map: a break and the far side both end a stretch of the drawn line")
+	# The size: three of them, the disc under the flash rule's area at every supported shape; top left under the plate, with the column's rows below it.
+	var shapes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1024, 768), Vector2(1000, 600), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1152, 648), Vector2(1600, 1200), Vector2(5120, 1440), Vector2(800, 600)]
+	var most: float = 0.0
+	var steps := true
+	var free := true
+	var bad: String = ""
+	var was_min: bool = UiData.feature("minimal_hud")
+	for minimal in [true, false]:
+		UiData.set_feature("minimal_hud", minimal)
+		for sz in shapes:
+			var prev: float = 0.0
+			var plain := UiLayout.new()
+			plain.compute(sz)
+			for key in ["small", "medium", "large"]:
+				var l := UiLayout.new()
+				l.map_size = key
+				l.compute(sz)
+				most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
+				steps = steps and l.map.size.x >= prev and Rect2(Vector2.ZERO, sz).encloses(l.map)
+				prev = l.map.size.x
+				var ok: bool = not l.map.intersects(l.plate[0]) and not l.map.intersects(l.bark[0]) and not l.map.intersects(l.cards[0]) and not l.map.intersects(l.clear_zone) and (l.prompts[0].size.y <= 0.0 or (not l.map.intersects(l.prompts[0]) and not l.prompts[0].intersects(l.bark[0]))) and (l.hints[0].size.y <= 0.0 or not l.map.intersects(l.hints[0])) and l.face[0].size.y <= 0.0 and (plain.hints[0].size.y < 80.0 or l.hints[0].size.y >= 60.0)
+				ok = ok and l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
+				if not ok and bad == "":
+					bad = "%s %s %s" % [str(sz), key, str(minimal)]
+				free = free and ok
+	UiData.set_feature("minimal_hud", was_min)
+	_ok(most < 0.028 and most > 0.025, "planet map: the largest disc is %.2f%% of the screen, under the 2.8%% line, at every shape" % (most * 100.0))
+	_ok(UiPlanetMap.diameter(Vector2(1280, 720), "small") == 102.0 and UiPlanetMap.diameter(Vector2(1280, 720), "medium") == 144.0 and UiPlanetMap.diameter(Vector2(2560, 1080), "large") == 270.0 and UiPlanetMap.diameter(Vector2(1280, 800), "large") < 200.0 and UiPlanetMap.diameter(Vector2(1280, 720), "off") == 0.0, "planet map: a seventh, a fifth and a quarter of the height, Large trimmed where a quarter would pass the line")
+	_ok(steps, "planet map: Small, Medium and Large grow in order and stay on the screen")
+	_ok(free, "planet map: top left, clear of the plate, the cards, the prompts, the legend, the speech lane and the fighters' space, and nothing else moves (%s)" % bad)
+	var chip_lay := UiLayout.new()
+	chip_lay.map_size = "large"
+	chip_lay.compute(Vector2(1280, 720))
+	var csz: Vector2 = UiSplit.pointer_size(chip_lay.s, false)
+	var two_chips: Array = [{"slot": 0, "pos": chip_lay.map.get_center()}, {"slot": 1, "pos": Vector2(900.0, 300.0)}]
+	var moved_chips: Array = UiSplit.chips_off_map(chip_lay, two_chips)
+	_ok(not Rect2((moved_chips[0]["pos"] as Vector2) - csz * 0.5, csz).intersects(chip_lay.map) and moved_chips[1]["pos"] == Vector2(900.0, 300.0), "planet map: a distance chip that would sit on it goes just under it")
+	var off_lay := UiLayout.new()
+	off_lay.compute(Vector2(1280, 720))
+	_ok(off_lay.map.size.x == 0.0, "planet map: with it off the layout has no box for it")
+	# In the HUD: nothing with the feature off; on, drawn at the chosen size from the bridge's feed, the trail kept while the option is off, cleared by a new match.
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
 	await process_frame
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
-	var fx := [100.0, 900.0]
-	hud.strip_fn = func(): return {"W": 9600.0, "segs": [[0.0, 4800.0, "ocean"], [4800.0, 9600.0, "city"]], "cam_x": 0.0, "cam_w": 2000.0, "dead": [], "fighters": [{"x": fx[0], "slot": 0, "hidden": false, "aura": Color.WHITE, "seen_x": fx[0]}, {"x": fx[1], "slot": 1, "hidden": false, "aura": Color.WHITE, "seen_x": fx[1]}]}
-	for i in range(3):
-		hud.advance(1.0 / 60.0)
-		await process_frame
-	_ok(hud._l_globe.sig == null, "planet map: with the feature off nothing is drawn")
+	var where := [0.0]
+	hud.planet_map_fn = func(): return {"tick": int(where[0] * 600.0), "seed": 7, "marks": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0]))}], "paths": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0])), "out": false}], "calls": []}
+	var run := func(n: int, step: float) -> void:
+		for i in range(n):
+			where[0] += step
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	await run.call(3, 0.02)
+	_ok(hud._l_globe.sig == null and not hud._globe_land.visible, "planet map: with the feature off nothing is drawn")
 	UiData.set_feature("planet_map", true)
-	for i in range(3):
-		hud.advance(1.0 / 60.0)
-		await process_frame
-	_ok(hud._l_globe.sig != null and hud.layout.ring.size.y > 0.0, "planet map: with the feature on the globe draws in the ring's slot")
+	await run.call(3, 0.02)
+	_ok(hud._l_globe.sig != null and hud._globe_land.visible and hud.layout.map.size.x > 0.0 and hud._globe_land.size == hud.layout.map.size, "planet map: with the feature on the globe is drawn at the foot, its land under it")
+	var medium: float = hud.layout.map.size.x
+	hud.set_option("planet_map", "small")
+	await run.call(2, 0.0)
+	var small: float = hud.layout.map.size.x
+	hud.set_option("planet_map", "large")
+	await run.call(2, 0.0)
+	var large: float = hud.layout.map.size.x
+	_ok(small < medium and medium < large, "planet map: the size option changes it at once (%d, %d, %d px)" % [small, medium, large])
+	var big: Vector2 = hud.layout.map.get_center()
+	var under := [false]
+	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": true}
+	await run.call(2, 0.0)
+	var open: bool = hud._globe_land.visible and hud._l_globe.sig != null
+	under[0] = true
+	await run.call(2, 0.0)
+	var covered: bool = not hud._globe_land.visible and hud._l_globe.sig == null
+	under[0] = false
+	await run.call(10, 0.0)
+	var holding: bool = not hud._globe_land.visible
+	await run.call(70, 0.0)
+	_ok(open and covered and holding and hud._globe_land.visible, "planet map: it steps out while a fighter is behind it and comes back a second after")
 	var r0: int = hud._l_globe.redraws
-	for i in range(10):
-		hud.advance(1.0 / 60.0)
-		await process_frame
+	await run.call(30, 0.0)
 	var calm: int = hud._l_globe.redraws - r0
-	fx[0] = 2600.0
-	fx[1] = 3400.0
-	for i in range(3):
-		hud.advance(1.0 / 60.0)
-		await process_frame
-	_ok(calm <= 2 and hud._l_globe.redraws > r0 + calm and (hud._pm_state["trail"] as PackedFloat32Array).size() >= 2, "planet map: the globe redraws only when it turns (%d redraws at rest) and the trail is kept" % calm)
-	hud.set_option("planet_map", false)
-	hud.advance(1.0 / 60.0)
-	await process_frame
-	_ok(hud._l_globe.sig == null, "planet map: the Planet map option hides it")
-	hud.set_option("planet_map", true)
+	await run.call(30, 0.03)
+	_ok(calm <= 2 and hud._l_globe.redraws > r0 + calm + 5, "planet map: it redraws only when something moves (%d redraws in half a second at rest)" % calm)
+	hud.set_option("planet_map", "off")
+	var n0: int = hud._pm_state["trails"][0].size()
+	await run.call(30, 0.03)
+	_ok(hud._l_globe.sig == null and not hud._globe_land.visible and hud.layout.map.size.x == 0.0 and hud._pm_state["trails"][0].size() > n0, "planet map: the option hides it, and the line goes on being kept")
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	_ok(hud._pm_state.is_empty(), "planet map: a new match forgets the last one's line")
+	hud.set_option("planet_map", "medium")
 	hud.queue_free()
 	await process_frame
 	UiData.set_feature("planet_map", null)
@@ -382,7 +529,44 @@ func _planet_map_rules() -> void:
 	UiData.set_feature("planet_map", true)
 	var rows_on: PackedStringArray = _rh_keys(false)
 	UiData.set_feature("planet_map", null)
-	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and bool(UiData.options()["planet_map"]["default"]), "planet map: Settings lists the Planet map option only while the feature is on, on by default")
+	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and str(UiData.options()["planet_map"]["default"]) == "medium" and (UiData.options()["planet_map"]["choices"] as Array) == ["off", "small", "medium", "large"], "planet map: Settings has one row (Off, Small, Medium, Large), only while the feature is on; Medium by default")
+	await _planet_map_sim_rules()
+
+
+## The bridge on a real match: the map is fed from the sim's line and its bake, the land is the planet's own, and nothing in the sim is moved by it.
+func _planet_map_sim_rules() -> void:
+	var host_a := SimHost.new()
+	var host_b := SimHost.new()
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	UiData.set_feature("planet_map", true)
+	var hashes_a := PackedStringArray()
+	var hashes_b := PackedStringArray()
+	for pass_i in range(2):
+		var h: SimHost = host_a if pass_i == 0 else host_b
+		h.new_match(4242, {"p1": true, "p2": true}, {"intro": false})
+		if pass_i == 0:
+			var fl: Array = UiSimBridge.fighters(h.S)
+			hud.setup(fl[0], fl[1])
+		for i in range(240):
+			h.tick(1280.0, 720.0)
+			if pass_i == 0:
+				UiSimBridge.planet_map(hud, h.S)
+				hud.advance(1.0 / 60.0)
+				if i % 60 == 0:
+					await process_frame
+			if i % 30 == 0:
+				(hashes_a if pass_i == 0 else hashes_b).append(str(SimHash.stateHash(h.S).gameplay))
+	var S = host_a.S
+	_ok(S.frame != null and not hud._pm_sim.is_empty() and hud._pm_state.get("trails", {}).has(0) and hud._pm_state["trails"][0].size() >= 2, "planet map: a real match on the default planet feeds it (%d points in four seconds)" % (hud._pm_state.get("trails", {}).get(0, PackedVector3Array()) as PackedVector3Array).size())
+	_ok(hud._globe_land.built, "planet map: the land is the match's own planet, copied from its bake")
+	_ok((hud._pm_sim["places"] as Array).size() > 3 and (hud._pm_sim["ring"] as Array).size() == 2, "planet map: the planet's places and the ring you are on come with it (%d places)" % (hud._pm_sim["places"] as Array).size())
+	_ok(hashes_a == hashes_b and hashes_a.size() == 8, "planet map: the same match with and without the map has the same sim state throughout")
+	UiData.set_feature("planet_map", null)
+	hud.queue_free()
+	await process_frame
 
 
 # --- Accessibility's swing review: the new words, the world_turning row, no chips in the peak shot --------------------------
@@ -2826,11 +3010,13 @@ func _coop_marks_rules() -> void:
 	S.stage = null
 	var c7: Array = UiSimBridge.calls(S)
 	_ok(c1 == [4800.0] and c2.is_empty() and c3.is_empty() and c4 == [5000.0] and c5.is_empty() and c6.is_empty() and c7.is_empty(), "co-op: the brink's call reads from state: where his partner in the other fight stands while he is on his brink (the foe, one who is out, the same fight, 1v1 and the flag off give none)")
-	var feed: Dictionary = UiPlanetMap.feed_from_strip({"W": 9600.0, "segs": [], "fighters": [{"x": 100.0}], "calls": [4800.0]}, 0)
-	var feed0: Dictionary = UiPlanetMap.feed_from_strip({"W": 9600.0, "segs": [], "fighters": [{"x": 100.0}]}, 0)
-	var near: Dictionary = UiPlanetMap.call_point({"lon": 0.1, "lat": 0.0}, 0.0, 0.0, Vector2(50.0, 50.0), 40.0)
-	var far: Dictionary = UiPlanetMap.call_point({"lon": PI + 0.3, "lat": 0.0}, 0.0, 0.0, Vector2(50.0, 50.0), 40.0)
-	_ok((feed["calls"] as Array).size() == 1 and (feed0["calls"] as Array).is_empty() and UiPlanetMap.sig({}, feed) != UiPlanetMap.sig({}, feed0), "co-op: the globe's feed carries the call and its redraw key changes with it")
+	var line: Dictionary = _pm_state_of([{"x": 100.0}])
+	var feed: Dictionary = UiPlanetMap.feed(line, [4800.0])
+	var feed0: Dictionary = UiPlanetMap.feed(line, [])
+	var face := Basis()
+	var near: Dictionary = UiPlanetMap.call_point(Vector3(0.1, 0.0, 1.0).normalized(), face, Vector2(50.0, 50.0), 40.0)
+	var far: Dictionary = UiPlanetMap.call_point(Vector3(0.3, 0.0, -1.0).normalized(), face, Vector2(50.0, 50.0), 40.0)
+	_ok((feed["calls"] as Array).size() == 1 and (feed0["calls"] as Array).is_empty() and UiPlanetMap.sig({}, feed, face, Rect2(0, 0, 80, 80)) != UiPlanetMap.sig({}, feed0, face, Rect2(0, 0, 80, 80)), "co-op: the globe's feed carries the call and its redraw key changes with it")
 	_ok(not bool(near["far"]) and (near["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) < 40.0 and bool(far["far"]) and absf((far["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) - 40.0) < 0.01, "co-op: a call on the near side sits on his place; round the back it is pinned to the rim in his direction")
 	var lay2 := UiLayout.new()
 	lay2.strip = Rect2(0.0, 0.0, 1000.0, 20.0)

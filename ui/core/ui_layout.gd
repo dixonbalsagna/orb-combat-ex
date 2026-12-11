@@ -40,6 +40,8 @@ var bark_single := false                     # touch landscape: one bark lane, o
 var cards_one := false                       # touch landscape: the buttons leave room for one wound card a side, not two
 var cards_none := false                      # touch landscape on a very short screen (about 360 dp tall): no room for a card above the buttons; the plate and the crown carry the wear
 var ring := Rect2()                          # the planet ring map (landscape), centred above the strip
+var map_size := ""                           # the planet map's size (a key of UiPlanetMap.SIZES), "" when it is not shown. The HUD sets it before compute
+var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
 var form: Array = [Rect2(), Rect2()]         # each column's form-ready chip (UiFormPrompt): top of the legend's space under the prompt row, or empty where it does not fit (portrait, a cramped touch screen)
@@ -184,6 +186,8 @@ func _place_faces() -> void:
 		var top: float = (prompts[i].end.y if prompts[i].size.y > 0.0 else maxf(cards[i].end.y, silhouette[i].end.y)) + gap
 		# The legend keeps every row if a face at least two thirds of the wanted size still fits; if not, the face wins down to the legend's three rows.
 		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not touch_ui else [[0.0, min_side]]
+		if left and map.size.y > 0.0 and map != ring:
+			tries = []   # the planet map has taken this column's spare height: the speaker's face stays inside the speech panel, and the legend keeps the room
 		for tr in tries:
 			var obstacles: Array = fixed.duplicate()
 			if not touch_ui:
@@ -250,6 +254,7 @@ func _pass(insets: Vector4) -> void:
 	pm = plate_metrics(s, portrait)
 	card_h = maxf(60.0 * s, float(UiText.px(22.0, s)) * 2.0 + 12.0)
 	ring = Rect2()
+	map = Rect2()
 	pause_btn = Rect2()
 	read_slot = Rect2()
 	feedback_btn = Rect2()
@@ -281,6 +286,8 @@ func _pass(insets: Vector4) -> void:
 		var pill_right: float = bark[1].position.x
 		if touch_ui and not touch_ctrl.is_empty():
 			pill_right = minf(pill_right, _ctrl_box().position.x) if not left_handed else pill_right
+		if map_size != "" and touch_ui:
+			map = ring   # a touch screen keeps the ring map's small slot (phone work is parked)
 		var fb_w: float = _pill_fit(pill_right - gap - (ring.end.x + gap), fb_h)
 		feedback_btn = Rect2(ring.end.x + gap, strip.position.y - 4.0 * s - fb_h, fb_w, fb_h)
 		if touch_ui and not touch_ctrl.is_empty():
@@ -398,6 +405,7 @@ func _fits() -> bool:
 	return true
 
 
+const MAP_COLUMN_MOST := 0.25   # the planet map's height, at most, as a share of the screen's
 var col_cap: float = 0.0   # split_fit: the edge columns (plates, cards, prompts, legend) are no wider than this while a 70/30 split is on (0: no cap)
 
 
@@ -411,10 +419,16 @@ func _landscape() -> void:
 	plate[1] = Rect2(safe.end.x - col_w, safe.position.y, col_w, ph)
 	var sil_w: float = 120.0 * s if silhouette_on else 0.0
 	var sil_h: float = 168.0 * s
+	var md: float = 0.0 if (map_size == "" or touch_ui) else UiPlanetMap.diameter(vp, map_size)
+	if md > 0.0:
+		md = minf(md, floorf(vp.y * MAP_COLUMN_MOST))   # the column under it still has the cards, the prompts and the legend to hold
+		map = Rect2(plate[0].position.x, plate[0].end.y + gap, md, md)
 	for i in range(2):
 		var p: Rect2 = plate[i]
 		var col_top: float = p.end.y + gap
 		var left: bool = i == 0
+		if left and md > 0.0:
+			col_top += md + gap
 		var sil_x: float = p.position.x if left else p.end.x - sil_w
 		silhouette[i] = Rect2(sil_x, col_top, sil_w, sil_h if silhouette_on else 0.0)
 		var cx0: float = (sil_x + sil_w + gap) if left else p.position.x
@@ -535,6 +549,8 @@ func hud_rects() -> Array:
 		out.append(pause_btn)
 	if ring.size.y > 0.0:
 		out.append(ring)
+	if map.size.y > 0.0 and map != ring:
+		out.append(map)
 	for i in range(2):
 		if silhouette[i].size.y > 0.0:
 			out.append(silhouette[i])

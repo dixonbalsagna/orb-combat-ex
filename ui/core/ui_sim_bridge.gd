@@ -128,6 +128,7 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 	else:
 		hud.hub.consume({"type": "world", "structures": int(w.structuresLost), "craters": int(w.craters)})
 	patch_input(hud, input_hub)   # the arming, when the host passes its input hub (SimHost.hub)
+	planet_map(hud, S)
 
 
 ## The arming, from Controls' input hub (read-only: `armed_stance`, `armed_share`, `energy_latched` per slot): an armed stance (Full touch: a tap arms it for the
@@ -253,6 +254,36 @@ static func strip_data(S, cam_x: float, cam_w: float) -> Dictionary:
 			seen = float(o.lastSeen.x)
 		fs.append({"x": float(f.x), "slot": i, "hidden": bool(f.hidden), "aura": _aura(str(f.aura)), "seen_x": seen})
 	return {"W": SimConst.W, "segs": segs, "cam_x": cam_x, "cam_w": cam_w, "dead": dead, "fighters": fs, "calls": calls(S)}
+
+
+## The planet map's feed (UiPlanetMap.feed) and the field its land is read from: the sim's own line and its bake, read and never written. Nothing with the map's feature off.
+static func planet_map(hud: UiHud, S) -> void:
+	if not UiData.feature("planet_map"):
+		return
+	var line: bool = S != null and S.frame != null
+	var field = SimField._F if line else null
+	if field != null and int(field.seed) != int(S.frame.seed):
+		field = null
+	var feed: Dictionary = UiPlanetMap.feed(S, calls(S) if line else [])
+	if not feed.is_empty():
+		feed["places"] = _map_places(field)
+	hud.planet_map_live(feed, field)
+
+
+## The planet's cities and towns as directions, read off the field's planet once for each planet.
+static var _places_of = null
+static var _places: Array = []
+
+static func _map_places(field) -> Array:
+	if field == null:
+		return []
+	if not is_same(field, _places_of):
+		_places_of = field
+		_places = []
+		var P = field.P
+		for k in range(P.n):
+			_places.append({"dir": Vector3(P.px[k], P.py[k], P.pz[k]), "city": int(P.kind[k]) == WorldPlanet.KIND_CITY})
+	return _places
 
 
 ## The brink's call as places on the ring (the strip and the globe): where each body of the viewer's team in the OTHER fight of a 2v2 stands while it is on its brink, his partner calling. Read only; [] in 1v1 and with

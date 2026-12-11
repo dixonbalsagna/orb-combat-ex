@@ -269,6 +269,24 @@ static func chips_off_bodies(lay: UiLayout, chips: Array, anchors: Array, big: b
 	return out
 
 
+## A chip or marker that would meet the planet map (top left) stands just under it instead. `size` is the marker's own where it has one.
+static func chips_off_map(lay: UiLayout, chips: Array, big: bool = false) -> Array:
+	if lay.map.size.y <= 0.0:
+		return chips
+	var out: Array = []
+	var gap: float = 6.0 * lay.s
+	for e in chips:
+		var sz: Vector2 = e["size"] if e.has("size") else pointer_size(lay.s, big)
+		var p: Vector2 = e["pos"]
+		if Rect2(p - sz * 0.5, sz).intersects(lay.map.grow(gap * 0.5)):
+			var moved: Dictionary = (e as Dictionary).duplicate()
+			moved["pos"] = Vector2(p.x, lay.map.end.y + gap + sz.y * 0.5)
+			out.append(moved)
+		else:
+			out.append(e)
+	return out
+
+
 ## The y of a chip that rides the bottom edge: just above the planet strip (or the safe area's foot where there is none).
 static func _edge_y(lay: UiLayout, big: bool = false) -> float:
 	var psz: Vector2 = pointer_size(lay.s, big)

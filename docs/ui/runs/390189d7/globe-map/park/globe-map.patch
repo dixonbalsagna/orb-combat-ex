@@ -1,0 +1,1928 @@
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1503,13 +1503,11 @@
+ - **Remap:** the swapped layouts are offered while the switch is on (`kb-solo-swapped` is named in settings.json; a derived `<id>-swapped` is its layout's name and "swapped", `prompt.remap_swapped`), and the strike key and brace key are rows (`prompt.remap_strike_key`, `remap_brace_key` and their helps, because Controls' actions.json does not list them yet).
+ - **Not built, and why:** a layout preview in Settings and the first-run "Which hand moves?" offer (Accessibility's row 9; the legend and How to play already draw the live layout); a vanish line for the keyboard (its Escape rows are the Escape row); the "in a struggle" flag is Controls' to the host.
+ 
+-## 71. The planet map's stand-in (2026-10-31, behind the feature `planet_map`, off)
+-`UiPlanetMap` (ui/widgets/ui_planet_map.gd) draws `docs/ui/planet-map.md` as points, with no shader: a dark disc, the land, the whole match's trail, the pair (a circle for the first fighter, a diamond for the second; one point when together) and a thin rim. The globe faces the middle of the pair by the short way round and turns in half-degree steps, so the layer redraws only when it has turned. Nothing pulses, fades or flashes; the area is under the flash threshold (the ring's slot, at most 120 px).
+-- **Feed.** `UiHud.planet_map_fn() -> {"pair": [dir, dir], "tick": int, "segs": [...], "W": float}`, a dir being a Vector3 (a unit direction on the planet) or `{lon, lat}` in radians. Simulation's planet-direction API is not out, so with no feed the stand-in reads the planet strip's data: each fighter's ring x as a longitude on the equator, and the strip's biome segments as the land (a band along the equator). When the API lands the host sets `planet_map_fn` and nothing else changes.
+-- **Trail.** One point every 15 ticks of the feed's tick (the HUD's clock when there is none), cleared when the tick runs back (a new match), thinned to every other old point when 2,400 are kept so the whole match is always there. Read only; nothing is written to the sim.
+-- **Where, and the switches.** In the ring map's slot (centred above the strip, below Camera's clear zone, between the bark lanes; `layout.ring`), so no layout, divider or pill moves. The feature `planet_map` (off) lists the Settings row "Planet map" (display group, on by default) and draws the globe; with the feature off the layer has no signature and the HUD is as it was. The larger `map` rect of the paper (107 px at 720p) and the ring map's retirement wait on the arena route.
+-- **Not in the stand-in:** the cities' faint specks (no city feed yet), the sphere shader, and the camera box (dropped by the paper).
+-- **Demo flags:** `--rh` (the right-hand attacks), `--pm` (the planet map), `--mirror`, `--strike=toggle`.
++## 71. The planet map (2026-12-10, behind the feature `planet_map`, off on main)
++A globe at the top left, under the left plate: the planet's own land, the ring you are on as a faint loop, a red line where you have flown, you as a dot and a second person as a diamond, cities as specks. One Settings row, Planet map: Off, Small, Medium, Large. The whole description, the sizes and what it moves are in `docs/ui/planet-map.md`. It replaced the 2026-10-31 stand-in, which read the strip's x as a longitude on the equator.
++- **Code.** `UiPlanetMap` (the feed, the trails, the view, the drawing), `UiGlobeLand` (the land: one quad with a shader), `UiSimBridge.planet_map` (read only), `UiLayout.map`.
++- **Feed.** From `S.frame`, the sim's line, in the game; `UiHud.planet_map_fn` for a demo or a test. A world with no line has no map.
++- **Demo flag:** `--pm[=small|medium|large]` (a made-up flight with no land).
+ 
+ ## 72. Accessibility's swing review: words, World turning, the peak shot's chips (2026-10-31)
+ - **Words** (`docs/accessibility/swing-motion.md`): the Hand layout help says the shoulders trade places and the face buttons and the D-pad trade places; the D-pad mirror help says that thumb is off the move stick; Brace style says Button only needs a brace button, set in Remap controls. Reduced motion's help no longer says swing or fade: the split screen changes sides in one step. Swing is the world turning, and only the World turning row says it.
+--- a/docs/ui/planet-map.md
++++ b/docs/ui/planet-map.md
+@@ -1,54 +1,64 @@
+-# The planet map: how it fits the HUD (UI & UX, 2026-10-31)
++# The planet map (UI & UX; built 2026-12-10)
+ 
+-Paper only; no code until the arena route is chosen. The brief: Orb liked proto v2's minimap with its trail (`research/ring-any-angle/proto-v2.html`; Orb's words in `docs/ep/vision.md`). Its rules are GD's section 11 (`docs/world/ring-any-angle/game-design.md`) and `docs/design/minimal-hud.md` section 3: a small globe at the edge with the trail, the pair and faint cities; no destination, labels, numbers or icons; under the flash area threshold; on by default with an off switch; the whole trail on the results screen; it replaces the planet strip.
++A small globe at the top left, under player one's plate, with a red line where you have flown. Orb asked for it from the October flight prototype ("the minimap with the trail showing the path around the planet was a nice detail"), for good, with a toggle and sizes. The basis is section 3 of the stand-in's page, `docs/ep/proposals/pile-on-feel.md`.
+ 
+-## 1. Where the strip stands today
+-With `minimal_hud` on (it is), **the strip is not drawn in play** (`ui_hud.gd` line 737), and neither is the toll chip. The ring map (`ring_map`) is off, cut after Orb's grey-circle note (2026-10-18). So the globe is the first map in play since then, and it is allowed as GD's exception, not as a loosening. The strip's code and its layout rect stay for the flag-off path.
++**Switch:** `planet_map` in `ui/data/features.json`, **off on main**. On in Orb's builds through the build tool. Whether it is on by default on main waits for Orb's yes.
+ 
+-## 2. Where it goes, and how big
+-**The strip's slot: bottom centre, between the two bark lanes, below Camera's clear zone.** Not a corner: every corner already holds a plate, the wound cards, the legend, a bark lane or (on touch) the buttons. The band under the clear zone is where the strip and the ring already sit, and no fighter is drawn there, so it is never on, over or between them. In a split the divider already stops above the strip and ring (`UiLayout.divider_band`); it will stop above the globe, so there is one globe per screen and it never crosses the divider. Hidden in an intro, a finisher and a KO by the existing `_lb < 0.5` gate.
+-
+-**Size: the lane block's height** (bark lane, gap and strip row), measured from `UiLayout.compute`, as a disc, capped at 0.16 of the screen height so a larger text step cannot grow it (the lane grows with text):
+-
+-| Screen | Disc | Room between the lanes | Share of the frame |
+-| :-- | --: | --: | --: |
+-| 1280x720 and 1280x800 (Steam Deck) | 107 px | 377 px | 0.98% / 0.88% |
+-| 1366x768 | 111 px | 403 px | 0.92% |
+-| 1024x768 | 94 px | 302 px | 0.88% |
+-| 1920x1080 and 2560x1080 | 154 px | 566 px / 1,075 px | 0.90% / 0.67% |
+-| 2560x1440 | 205 px | 754 px | 0.90% |
+-| 3840x2160 | 308 px | 1,131 px | 0.90% |
+-
+-The worst case, the disc's bounding square at 1280x720, is 1.24%. **That is under the 2.8% threshold by more than two times**, so the globe's turning, whatever its colours, cannot count as a general flash. No pulse, no fade, no flashing mark; the trail is a still line that grows. Phone and portrait layouts stay parked (ADR 0011).
+-
+-## 3. What it draws, and what each of the strip's jobs becomes
+-| The strip's job | The globe |
+-| :-- | :-- |
+-| Where each fighter is (circle for the left, diamond for the right) | **Kept, shape-coded**; one point when together (GD), two when apart. Never colour alone |
+-| The camera's box | **Dropped.** The globe turns to keep the pair on the near side, so the present is always the middle |
+-| Biome colours along the loop | **The planet's own land**, colour only, muted so the trail reads against it (the trail at least 3:1 on the land) |
+-| Ticks for fallen buildings | **Not carried.** A mark per loss is the toll picture Legal has not seen. The cities are faint specks, standing or not, until Legal rules |
+-| The toll's tint | **Does not move** until Legal has seen it. There is no tint in the code today (the strip never had one); the toll stays on the pause screen and the results as a count |
+-| The "Place names" option (the place under the camera) | **Retire it with the strip.** It is dead in play today (nothing draws the strip), and GD allows no label on the map. Say if Narrative wants a place caption elsewhere; it would be a new job |
+-| Hidden marker and ping | Gone (hiding is off; the stealth fighter gets its own work) |
+-| Hiding in a cinematic | Kept (`_lb`) |
+-| Its rectangle's other roles: the bark lanes' bottom, the face dock, the divider band, the edge chips' foot | `UiLayout.strip` and `ring` become one `map` rect with those roles |
+-| The ring map's wrap read and pane arcs | Dropped with it; the trail is the sense of crossing |
+-
+-## 4. What it costs (estimates; measured when built)
+-- **Draw:** one quad with a small sphere shader (the disc's pixels, at most 95k at 4K), two texture reads a pixel. One layer replaces four (strip base, strip marks, ring base, ring). It works in the Compatibility renderer, so on the web build.
+-- **CPU:** a few uniforms a frame (the turn, the pair) and one trail point every 15 ticks, about 0.05 ms when it happens, otherwise about 0.02 ms. Target at most 0.1 ms, set against the old strip's 16 us walk of 118 buildings that it no longer does.
+-- **Memory:** about 0.2 MB for the land (Rendering's far map is already a 192 square with mips; the globe reads the same texture), 8 KB for the trail mask, about 30 KB for the match's trail points (1,200 to 2,400 points, decimated when full so the whole match is always kept).
+-- **Sim:** reads only. The trail is sampled by tick (every 15th) from the sim's frame, never written to it; a rollback rewrites a point by its tick index.
+-
+-## 5. Settings and the results screen
+-- **Setting:** `planet_map` in `options.json`, display group, default on, label "Planet map", help "A small globe at the bottom edge with the fight's trail round the planet." It takes the row `region_label` leaves. A `features.json` flag `planet_map` (off until built) carries the build, as `ring_map` did.
+-- **Results:** there is no match results screen yet (`hud-spec.md` lists results as not built; the run mode's results are designed in `run-mode-screens.md`). The trail is kept for the whole match so a results screen can draw it at full size when it is built.
+-
+-## 6. Depends on, and what it replaces in the docs
+-- **The route.** If the arena stays a one-dimensional ring, a globe adds nothing the existing ring map does not, and UI turns the ring map (coded, off) into this with the trail: same slot, same option. The globe pays only if the ring can swing.
+-- **From Rendering and World** (host glue, as `strip_fn` is today): a `planet_map_fn` giving the land texture, city positions, and the pair's position as a planet direction; UI owns the node, the shader and the trail in `ui/`.
+-- **Pages to update when built:** `hud-spec.md` section 10 and the strip rows of its tables, `minimal-hud.md` section 3, `strings.md` and the pseudo copy for the option, the `hud_check` rect lists (strip and ring become map), and a look-gate side-by-side over real fighters (Orb should see it).
++## 1. What it draws
+ 
+-## 7. The stand-in (2026-10-31)
+-Built behind the feature `planet_map` (off) as `UiPlanetMap`, in the ring map's slot, reading `planet_map_fn` (the sim's planet direction when its API is out) or, until then, the planet strip's data: docs/ui/hud-spec.md section 71. The bigger `map` rect, the sphere shader, the cities and the ring map's retirement wait on the arena route.
++| | |
++| :--- | :--- |
++| **The planet** | Its own land in quiet colours, copied once a match from the field the sim already built |
++| **The ring you are on** | A faint loop round the globe. When the ring swings, the loop tilts |
++| **Your flight** | A red line for the whole match, dark-edged so it reads on any land. The newest lap is full width; older flight is thinner |
++| **You** | A bright dot. A second person is a diamond |
++| **Cities and towns** | Faint specks, standing or not. The map counts nothing |
++| **A partner's call** (two against two) | The triangle, as before |
++
++No enemies the computer drives, no labels, numbers or arrows. With nobody playing (watching), the first two fighters are on it and the first one's line is drawn. In Pile-On only the people are on it.
++
++## 2. Where the position comes from
++
++The sim stores the line the fight runs on as a great circle (`S.frame`: the point at strip x0 and the heading there). A body's place is the same sums `SimField.placeIn` does, done in the UI from those numbers, so nothing in the sim is called or written. The line turns when the ring swings, so the trail follows the real path.
++
++- The land is read from the field's bake (`SimField._F`: a private static, read only) and the cities from its planet.
++- The feed reaches the HUD through `UiSimBridge.planet_map`, which the existing `patch` call runs every frame: **no change outside `ui/`**.
++- A world with no line (the hand-made arena, an older planet generation) has no map.
++
++## 3. How it moves
++
++It turns, eased, to keep you on the near side, never faster than 2.1 radians a second, so it never jumps. Its "up" is carried along, so flying over a pole does not spin it. With Reduce motion it holds still and turns in one step once you are 35 degrees from the middle.
++
++## 4. Size and place
++
++One Settings row, Display, **Planet map: Off, Small, Medium, Large** (Medium by default).
++
++The disc is a share of the screen's height, and never more than **2.7% of the screen's area**, under the 2.8% a flash needs, so a turning globe cannot count as one:
++
++| Screen | Small | Medium | Large | Large as a share of height | Large's disc area |
++| :-- | --: | --: | --: | --: | --: |
++| 1280x720 | 102 | 144 | 177 | 0.25 | 2.67% |
++| 1280x800 (Steam Deck) | 114 | 160 | 187 | 0.23 | 2.68% |
++| 1366x768 | 109 | 153 | 189 | 0.25 | 2.67% |
++| 1024x768 | 109 | 153 | 164 | 0.21 | 2.69% |
++| 1920x1080 | 154 | 216 | 266 | 0.25 | 2.68% |
++| 2560x1080 | 154 | 216 | 270 | 0.25 | 2.07% |
++| 3840x2160 | 308 | 432 | 533 | 0.25 | 2.69% |
++
++**Large was asked for as a quarter of the height. A flat quarter does not fit** (3.07% on the Deck, 3.68% on a 4:3 screen), so it is trimmed to the area line. The measure is the disc, which is what is drawn; the October paper quoted the disc's bounding square, by which Large reads 3.4%.
++
++**Why top left, and not the bottom centre of the October paper.** It was built at bottom centre first. Medium and Large rise into the fighters' space there, and in a computer match a fighter was behind them in 266 of 289 samples, so the size setting did nothing. At the top left, outside the fighters' space, a fighter was behind it in 0 of 289.
++
++**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. With Medium the control list keeps as many lines as before; with Large it loses one to three (at 1280x720, four lines for five). Nothing on the right side or in the middle moves.
++
++If a fighter does get behind it, it is not drawn, in one cut, and comes back a second after they leave (the control list's own rule). A distance chip that would sit on it goes just under it. A touch screen keeps the old small ring-map slot (phone work is parked).
++
++## 5. Not built
++
++- **A globe in each half of a split screen.** Two of them would double the turning area past the flash line. One globe, for the screen.
++- **The whole trail, large, on the match-over screen,** and the extra readouts (laps, seed) in dev builds.
++- **The campaign screen's map** being the same globe.
++
++## 6. Cost
++
++One quad with a small shader for the land; turning it changes three numbers. The land picture is 456 by 76 pixels, copied a face a frame at the match's start. The line, marks and loop are redrawn only when something moves a pixel: at most 700 points of trail. One new shader compiles the first time the map is shown.
+--- a/docs/ui/strings.md
++++ b/docs/ui/strings.md
+@@ -1,6 +1,6 @@
+ # Every player-facing string in ui/data, by where it shows
+ 
+-Generated by `python ui/tools/strings_inventory.py` (UI & UX, 2026-10-12) from `ui/data/*.json`. **1321 strings in batches of ten**, one surface at a time, so Orb can mark a batch and Narrative can work from it. Ids, colours, notes and one-word identifiers are left out. The JSON stays the source: a rewrite goes into the data file named in the key column, and `hud_check` compares some of these word for word (the gate, the About page), so a change to those is made with its test. **Nothing new ships unmarked.**
++Generated by `python ui/tools/strings_inventory.py` (UI & UX, 2026-10-12) from `ui/data/*.json`. **1325 strings in batches of ten**, one surface at a time, so Orb can mark a batch and Narrative can work from it. Ids, colours, notes and one-word identifiers are left out. The JSON stays the source: a rewrite goes into the data file named in the key column, and `hud_check` compares some of these word for word (the gate, the About page), so a change to those is made with its test. **Nothing new ships unmarked.**
+ 
+ Mark column: **keep**, **rewrite** (Narrative drafts), or **cut**. A flag in the key column (**N**) is a line Narrative's `docs/narrative/writing-quality.md` names.
+ 
+@@ -1414,7 +1414,7 @@
+ | 899 | Always show damage rings | `options:options.crown_always.label` | |
+ | 900 | The rings that show each fighter's damage stay up all the time instead of fading. Flashes over the head still show; the rings dim under one. | `options:options.crown_always.help` | |
+ | 901 | Planet map | `options:options.planet_map.label` | |
+-| 902 | A small globe at the bottom edge with the fight's trail round the planet. Off hides it. | `options:options.planet_map.help` | |
++| 902 | A small globe at the top left with a red line where you have flown. | `options:options.planet_map.help` | |
+ | 903 | World turning | `options:options.world_turning.label` | |
+ | 904 | When the fight turns to face somewhere new, the world can swing round behind the fighters. Cut jumps to the new view on the blow instead. Auto follows Reduced motion. | `options:options.world_turning.help` | |
+ 
+@@ -1710,7 +1710,7 @@
+ | 1095 | Mono sound | `options:options.mono_audio.label` | |
+ | 1096 | Plays the same sound in both ears, for one earbud, one working ear or a single speaker. Sounds no longer tell you which side they come from. | `options:options.mono_audio.help` | |
+ 
+-## Batch 123: Settings and Remap: the screens' own words (1 to 10 of 162 on this surface)
++## Batch 123: Settings and Remap: the screens' own words (1 to 10 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1725,7 +1725,7 @@
+ | 1105 | Simple | `settings:labels.pad_preset.simple-pad` | |
+ | 1106 | Right stick | `settings:labels.struggle_push.stick` | |
+ 
+-## Batch 124: Settings and Remap: the screens' own words (11 to 20 of 162 on this surface)
++## Batch 124: Settings and Remap: the screens' own words (11 to 20 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1740,7 +1740,7 @@
+ | 1115 | Toggle | `settings:labels.guard_style.toggle` | |
+ | 1116 | Hold | `settings:labels.guard_style_p2.hold` | |
+ 
+-## Batch 125: Settings and Remap: the screens' own words (21 to 30 of 162 on this surface)
++## Batch 125: Settings and Remap: the screens' own words (21 to 30 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1755,7 +1755,7 @@
+ | 1125 | Toggle | `settings:labels.charge_style_p2.toggle` | |
+ | 1126 | Hold | `settings:labels.transform_style.hold` | |
+ 
+-## Batch 126: Settings and Remap: the screens' own words (31 to 40 of 162 on this surface)
++## Batch 126: Settings and Remap: the screens' own words (31 to 40 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1770,7 +1770,7 @@
+ | 1135 | Standard | `settings:labels.alert_preset_p2.standard` | |
+ | 1136 | Full | `settings:labels.alert_preset_p2.full` | |
+ 
+-## Batch 127: Settings and Remap: the screens' own words (41 to 50 of 162 on this surface)
++## Batch 127: Settings and Remap: the screens' own words (41 to 50 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1785,7 +1785,7 @@
+ | 1145 | Medium | `settings:labels.alert_edge_width.medium` | |
+ | 1146 | Thick | `settings:labels.alert_edge_width.thick` | |
+ 
+-## Batch 128: Settings and Remap: the screens' own words (51 to 60 of 162 on this surface)
++## Batch 128: Settings and Remap: the screens' own words (51 to 60 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1800,7 +1800,7 @@
+ | 1155 | Large | `settings:labels.alert_caption_size_p2.large` | |
+ | 1156 | Shooter's side | `settings:labels.alert_caption_pos.side` | |
+ 
+-## Batch 129: Settings and Remap: the screens' own words (61 to 70 of 162 on this surface)
++## Batch 129: Settings and Remap: the screens' own words (61 to 70 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1815,7 +1815,7 @@
+ | 1165 | Signature only | `settings:labels.alert_which_p2.signature` | |
+ | 1166 | Off | `settings:labels.alert_glint.off` | |
+ 
+-## Batch 130: Settings and Remap: the screens' own words (71 to 80 of 162 on this surface)
++## Batch 130: Settings and Remap: the screens' own words (71 to 80 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1830,7 +1830,7 @@
+ | 1175 | Off | `settings:labels.alert_air_p2.off` | |
+ | 1176 | Subtle | `settings:labels.alert_air_p2.subtle` | |
+ 
+-## Batch 131: Settings and Remap: the screens' own words (81 to 90 of 162 on this surface)
++## Batch 131: Settings and Remap: the screens' own words (81 to 90 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1845,7 +1845,7 @@
+ | 1185 | Medium | `settings:labels.alert_rumble_strength.medium` | |
+ | 1186 | High | `settings:labels.alert_rumble_strength.high` | |
+ 
+-## Batch 132: Settings and Remap: the screens' own words (91 to 100 of 162 on this surface)
++## Batch 132: Settings and Remap: the screens' own words (91 to 100 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1860,7 +1860,7 @@
+ | 1195 | Swapped | `settings:labels.hand_layout_p2.swapped` | |
+ | 1196 | Auto | `settings:labels.dpad_mirror.auto` | |
+ 
+-## Batch 133: Settings and Remap: the screens' own words (101 to 110 of 162 on this surface)
++## Batch 133: Settings and Remap: the screens' own words (101 to 110 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1875,7 +1875,7 @@
+ | 1205 | Toggle | `settings:labels.strike_style_p2.toggle` | |
+ | 1206 | Flick | `settings:labels.brace_style.flick` | |
+ 
+-## Batch 134: Settings and Remap: the screens' own words (111 to 120 of 162 on this surface)
++## Batch 134: Settings and Remap: the screens' own words (111 to 120 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1890,7 +1890,7 @@
+ | 1215 | Soft | `settings:labels.target_tap_p2.soft` | |
+ | 1216 | Medium | `settings:labels.target_tap_p2.medium` | |
+ 
+-## Batch 135: Settings and Remap: the screens' own words (121 to 130 of 162 on this surface)
++## Batch 135: Settings and Remap: the screens' own words (121 to 130 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1905,7 +1905,7 @@
+ | 1225 | Simple | `settings:labels.beam_detail.light` | |
+ | 1226 | Auto | `settings:labels.control_hints.auto` | |
+ 
+-## Batch 136: Settings and Remap: the screens' own words (131 to 140 of 162 on this surface)
++## Batch 136: Settings and Remap: the screens' own words (131 to 140 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1920,7 +1920,7 @@
+ | 1235 | Larger | `settings:labels.text_size.1.5` | |
+ | 1236 | Always | `settings:labels.you_marker.always` | |
+ 
+-## Batch 137: Settings and Remap: the screens' own words (141 to 150 of 162 on this surface)
++## Batch 137: Settings and Remap: the screens' own words (141 to 150 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1935,7 +1935,7 @@
+ | 1245 | Chase | `settings:labels.camera_launch_follow.chase` | |
+ | 1246 | Split | `settings:labels.camera_launch_follow.split` | |
+ 
+-## Batch 138: Settings and Remap: the screens' own words (151 to 160 of 162 on this surface)
++## Batch 138: Settings and Remap: the screens' own words (151 to 160 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+@@ -1945,118 +1945,122 @@
+ | 1250 | Off | `settings:labels.camera_panels.off` | |
+ | 1251 | Full screen | `settings:labels.window_mode.fullscreen` | |
+ | 1252 | Windowed | `settings:labels.window_mode.windowed` | |
+-| 1253 | Later | `settings:labels.camera_split_line.later` | |
+-| 1254 | Standard | `settings:labels.camera_split_line.standard` | |
+-| 1255 | Sooner | `settings:labels.camera_split_line.sooner` | |
+-| 1256 | Thin | `settings:labels.thickness.0.75` | |
++| 1253 | Off | `settings:labels.planet_map.off` | |
++| 1254 | Small | `settings:labels.planet_map.small` | |
++| 1255 | Medium | `settings:labels.planet_map.medium` | |
++| 1256 | Large | `settings:labels.planet_map.large` | |
+ 
+-## Batch 139: Settings and Remap: the screens' own words (161 to 162 of 162 on this surface)
++## Batch 139: Settings and Remap: the screens' own words (161 to 166 of 166 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1257 | Normal | `settings:labels.thickness.1.0` | |
+-| 1258 | Thick | `settings:labels.thickness.1.5` | |
++| 1257 | Later | `settings:labels.camera_split_line.later` | |
++| 1258 | Standard | `settings:labels.camera_split_line.standard` | |
++| 1259 | Sooner | `settings:labels.camera_split_line.sooner` | |
++| 1260 | Thin | `settings:labels.thickness.0.75` | |
++| 1261 | Normal | `settings:labels.thickness.1.0` | |
++| 1262 | Thick | `settings:labels.thickness.1.5` | |
+ 
+ ## Batch 140: Send feedback (1 to 10 of 43 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1259 | SEND FEEDBACK | `feedback:title` | |
+-| 1260 | Tell Orb what you found. Please leave out anything personal. | `feedback:hint` | |
+-| 1261 | What happened? What did you expect? | `feedback:placeholder` | |
+-| 1262 | Bug | `feedback:tags.0.label` | |
+-| 1263 | Felt unfair | `feedback:tags.1.label` | |
+-| 1264 | Confusing | `feedback:tags.2.label` | |
+-| 1265 | Loved it | `feedback:tags.3.label` | |
+-| 1266 | COPY REPORT | `feedback:buttons.copy` | |
+-| 1267 | COPY AGAIN | `feedback:buttons.copy_again` | |
+-| 1268 | BACK | `feedback:buttons.back` | |
++| 1263 | SEND FEEDBACK | `feedback:title` | |
++| 1264 | Tell Orb what you found. Please leave out anything personal. | `feedback:hint` | |
++| 1265 | What happened? What did you expect? | `feedback:placeholder` | |
++| 1266 | Bug | `feedback:tags.0.label` | |
++| 1267 | Felt unfair | `feedback:tags.1.label` | |
++| 1268 | Confusing | `feedback:tags.2.label` | |
++| 1269 | Loved it | `feedback:tags.3.label` | |
++| 1270 | COPY REPORT | `feedback:buttons.copy` | |
++| 1271 | COPY AGAIN | `feedback:buttons.copy_again` | |
++| 1272 | BACK | `feedback:buttons.back` | |
+ 
+ ## Batch 141: Send feedback (11 to 20 of 43 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1269 | CLOSE | `feedback:buttons.close` | |
+-| 1270 | SEND FEEDBACK | `feedback:buttons.match_end` | |
+-| 1271 | Copied. Paste it to Orb. | `feedback:copied` | |
+-| 1272 | If nothing was copied, select the text below and copy it. | `feedback:copied_fallback` | |
+-| 1273 | ORB COMBAT EX - PLAYTEST FEEDBACK | `feedback:report.title` | |
+-| 1274 | Build | `feedback:report.build` | |
+-| 1275 | Seed | `feedback:report.seed` | |
+-| 1276 | World | `feedback:report.world` | |
+-| 1277 | Setup | `feedback:report.setup` | |
+-| 1278 | Match time | `feedback:report.time` | |
++| 1273 | CLOSE | `feedback:buttons.close` | |
++| 1274 | SEND FEEDBACK | `feedback:buttons.match_end` | |
++| 1275 | Copied. Paste it to Orb. | `feedback:copied` | |
++| 1276 | If nothing was copied, select the text below and copy it. | `feedback:copied_fallback` | |
++| 1277 | ORB COMBAT EX - PLAYTEST FEEDBACK | `feedback:report.title` | |
++| 1278 | Build | `feedback:report.build` | |
++| 1279 | Seed | `feedback:report.seed` | |
++| 1280 | World | `feedback:report.world` | |
++| 1281 | Setup | `feedback:report.setup` | |
++| 1282 | Match time | `feedback:report.time` | |
+ 
+ ## Batch 142: Send feedback (21 to 30 of 43 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1279 | Screen | `feedback:report.screen` | |
+-| 1280 | Platform | `feedback:report.platform` | |
+-| 1281 | Engine | `feedback:report.engine` | |
+-| 1282 | Settings | `feedback:report.settings` | |
+-| 1283 | Tags | `feedback:report.tags` | |
+-| 1284 | Notes | `feedback:report.notes` | |
+-| 1285 | in progress | `feedback:report.in_progress` | |
+-| 1286 | Playtest report copied to the clipboard. Paste it here: | `send:_targets.mailto.short_body` | |
+-| 1287 | OPEN EMAIL | `send:_targets.mailto.open` | |
+-| 1288 | OPEN EMAIL opens your email app with the text below, addressed to the team. Only the team sees it. Nothing is sent until you press send there. Please leave out anything personal. | `send:_targets.mailto.review` | |
++| 1283 | Screen | `feedback:report.screen` | |
++| 1284 | Platform | `feedback:report.platform` | |
++| 1285 | Engine | `feedback:report.engine` | |
++| 1286 | Settings | `feedback:report.settings` | |
++| 1287 | Tags | `feedback:report.tags` | |
++| 1288 | Notes | `feedback:report.notes` | |
++| 1289 | in progress | `feedback:report.in_progress` | |
++| 1290 | Playtest report copied to the clipboard. Paste it here: | `send:_targets.mailto.short_body` | |
++| 1291 | OPEN EMAIL | `send:_targets.mailto.open` | |
++| 1292 | OPEN EMAIL opens your email app with the text below, addressed to the team. Only the team sees it. Nothing is sent until you press send there. Please leave out anything personal. | `send:_targets.mailto.review` | |
+ 
+ ## Batch 143: Send feedback (31 to 40 of 43 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1289 | Your email app opened. The report is also copied: paste it if the message is empty. | `send:_targets.mailto.opened` | |
+-| 1290 | Playtest report copied to the clipboard. Paste it here: | `send:_targets.form.short_body` | |
+-| 1291 | OPEN FORM | `send:_targets.form.open` | |
+-| 1292 | OPEN FORM opens a private feedback form with the text below. Only the team sees it. Nothing is sent until you submit the form. Please leave out anything personal. | `send:_targets.form.review` | |
+-| 1293 | The form opened in a new tab. The report is also copied: paste it if the form is empty. | `send:_targets.form.opened` | |
+-| 1294 | Playtest | `send:issue.title_prefix` | |
+-| 1295 | Playtest report copied to the clipboard. Paste it here: | `send:issue.short_body` | |
+-| 1296 | SEND | `send:buttons.send` | |
+-| 1297 | OPEN ISSUE | `send:buttons.open` | |
+-| 1298 | Review before sending | `send:review_title` | |
++| 1293 | Your email app opened. The report is also copied: paste it if the message is empty. | `send:_targets.mailto.opened` | |
++| 1294 | Playtest report copied to the clipboard. Paste it here: | `send:_targets.form.short_body` | |
++| 1295 | OPEN FORM | `send:_targets.form.open` | |
++| 1296 | OPEN FORM opens a private feedback form with the text below. Only the team sees it. Nothing is sent until you submit the form. Please leave out anything personal. | `send:_targets.form.review` | |
++| 1297 | The form opened in a new tab. The report is also copied: paste it if the form is empty. | `send:_targets.form.opened` | |
++| 1298 | Playtest | `send:issue.title_prefix` | |
++| 1299 | Playtest report copied to the clipboard. Paste it here: | `send:issue.short_body` | |
++| 1300 | SEND | `send:buttons.send` | |
++| 1301 | OPEN ISSUE | `send:buttons.open` | |
++| 1302 | Review before sending | `send:review_title` | |
+ 
+ ## Batch 144: Send feedback (41 to 43 of 43 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1299 | OPEN ISSUE opens a public GitHub issue with the text below. Nothing is sent until you submit it there. Please leave out anything personal. | `send:review` | |
+-| 1300 | GitHub opened in a new tab. The report is also copied: paste it if the page is empty. | `send:opened` | |
+-| 1301 | This report is too long for a link, so it is copied. Paste it into the page that opens. | `send:too_long` | |
++| 1303 | OPEN ISSUE opens a public GitHub issue with the text below. Nothing is sent until you submit it there. Please leave out anything personal. | `send:review` | |
++| 1304 | GitHub opened in a new tab. The report is also copied: paste it if the page is empty. | `send:opened` | |
++| 1305 | This report is too long for a link, so it is copied. Paste it into the page that opens. | `send:too_long` | |
+ 
+ ## Batch 145: The planet strip: place names (1 to 10 of 12 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1302 | EVERHOLD | `terms:planet` | |
+-| 1303 | LONGWATER | `terms:places.0.name` | |
+-| 1304 | NETMEND | `terms:places.1.name` | |
+-| 1305 | FURROWLEA | `terms:places.2.name` | |
+-| 1306 | BELLGATE | `terms:places.3.name` | |
+-| 1307 | KILNSTEAD | `terms:places.4.name` | |
+-| 1308 | DEEPHOLT | `terms:places.5.name` | |
+-| 1309 | SUNWASTE | `terms:places.6.name` | |
+-| 1310 | ANVILFELL | `terms:places.7.name` | |
+-| 1311 | FARWATCH | `terms:places.8.name` | |
++| 1306 | EVERHOLD | `terms:planet` | |
++| 1307 | LONGWATER | `terms:places.0.name` | |
++| 1308 | NETMEND | `terms:places.1.name` | |
++| 1309 | FURROWLEA | `terms:places.2.name` | |
++| 1310 | BELLGATE | `terms:places.3.name` | |
++| 1311 | KILNSTEAD | `terms:places.4.name` | |
++| 1312 | DEEPHOLT | `terms:places.5.name` | |
++| 1313 | SUNWASTE | `terms:places.6.name` | |
++| 1314 | ANVILFELL | `terms:places.7.name` | |
++| 1315 | FARWATCH | `terms:places.8.name` | |
+ 
+ ## Batch 146: The planet strip: place names (11 to 12 of 12 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1312 | WINDLEA | `terms:places.9.name` | |
+-| 1313 | LONGWATER | `terms:places.10.name` | |
++| 1316 | WINDLEA | `terms:places.9.name` | |
++| 1317 | LONGWATER | `terms:places.10.name` | |
+ 
+ ## Batch 147: Fighter names and titles (1 to 8 of 8 on this surface)
+ 
+ | # | Text | Key | Mark |
+ | ---: | :-- | :-- | :-- |
+-| 1314 | Grist | `fighter_names:names.protagonist.name` | |
+-| 1315 | Martial Artist | `fighter_names:names.protagonist.title` | |
+-| 1316 | Keeper's Lance | `fighter_names:names.protagonist.sigName` | |
+-| 1317 | Loupe | `fighter_names:names.rival.name` | |
+-| 1318 | Challenger | `fighter_names:names.rival.title` | |
+-| 1319 | The Barrage | `fighter_names:names.rival.sigName` | |
+-| 1320 | Empress Orza | `fighter_names:names.empress.name` | |
+-| 1321 | Bolus | `fighter_names:names.cyborg.name` | |
++| 1318 | Grist | `fighter_names:names.protagonist.name` | |
++| 1319 | Martial Artist | `fighter_names:names.protagonist.title` | |
++| 1320 | Keeper's Lance | `fighter_names:names.protagonist.sigName` | |
++| 1321 | Loupe | `fighter_names:names.rival.name` | |
++| 1322 | Challenger | `fighter_names:names.rival.title` | |
++| 1323 | The Barrage | `fighter_names:names.rival.sigName` | |
++| 1324 | Empress Orza | `fighter_names:names.empress.name` | |
++| 1325 | Bolus | `fighter_names:names.cyborg.name` | |
+ 
+--- a/localization/pseudo/ui/data/options.json
++++ b/localization/pseudo/ui/data/options.json
+@@ -23,10 +23,16 @@
+       "accessibility": true
+     },
+     "planet_map": {
+-      "default": true,
++      "default": "medium",
+       "group": "display",
+       "label": "[Pĺááñééţ máp]",
+-      "help": "[ÅÅ šmááĺĺ ĝĺööbéé ááţ ţĥéé bööţţööm ééďĝéé ŵííţĥ ţĥéé fííĝĥţ'š ţŕááííĺ ŕööüüñď ţĥéé pĺááñééţ. ÖÖff ĥííďééš ííţ. ~~~~~~~~]"
++      "help": "[ÅÅ šmááĺĺ ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ ŵííţĥ áá ŕééď ĺííñéé ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. ~~~]",
++      "choices": [
++        "off",
++        "small",
++        "medium",
++        "large"
++      ]
+     },
+     "world_turning": {
+       "default": "auto",
+--- a/localization/pseudo/ui/data/settings.json
++++ b/localization/pseudo/ui/data/settings.json
+@@ -442,6 +442,12 @@
+       "fullscreen": "[Füüĺĺ šçŕéééñ]",
+       "windowed": "[Ŵííñďöŵéď]"
+     },
++    "planet_map": {
++      "off": "[Öff]",
++      "small": "[Šmáĺĺ]",
++      "medium": "[Méďíüm]",
++      "large": "[Ĺáŕĝé]"
++    },
+     "camera_split_line": {
+       "later": "[Ĺáţéŕ]",
+       "standard": "[Šţááñďáŕď]",
+--- a/ui/core/ui_layout.gd
++++ b/ui/core/ui_layout.gd
+@@ -40,6 +40,8 @@
+ var cards_one := false                       # touch landscape: the buttons leave room for one wound card a side, not two
+ var cards_none := false                      # touch landscape on a very short screen (about 360 dp tall): no room for a card above the buttons; the plate and the crown carry the wear
+ var ring := Rect2()                          # the planet ring map (landscape), centred above the strip
++var map_size := ""                           # the planet map's size (a key of UiPlanetMap.SIZES), "" when it is not shown. The HUD sets it before compute
++var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
+ var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
+ var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+ var form: Array = [Rect2(), Rect2()]         # each column's form-ready chip (UiFormPrompt): top of the legend's space under the prompt row, or empty where it does not fit (portrait, a cramped touch screen)
+@@ -184,6 +186,8 @@
+ 		var top: float = (prompts[i].end.y if prompts[i].size.y > 0.0 else maxf(cards[i].end.y, silhouette[i].end.y)) + gap
+ 		# The legend keeps every row if a face at least two thirds of the wanted size still fits; if not, the face wins down to the legend's three rows.
+ 		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not touch_ui else [[0.0, min_side]]
++		if left and map.size.y > 0.0 and map != ring:
++			tries = []   # the planet map has taken this column's spare height: the speaker's face stays inside the speech panel, and the legend keeps the room
+ 		for tr in tries:
+ 			var obstacles: Array = fixed.duplicate()
+ 			if not touch_ui:
+@@ -250,6 +254,7 @@
+ 	pm = plate_metrics(s, portrait)
+ 	card_h = maxf(60.0 * s, float(UiText.px(22.0, s)) * 2.0 + 12.0)
+ 	ring = Rect2()
++	map = Rect2()
+ 	pause_btn = Rect2()
+ 	read_slot = Rect2()
+ 	feedback_btn = Rect2()
+@@ -281,6 +286,8 @@
+ 		var pill_right: float = bark[1].position.x
+ 		if touch_ui and not touch_ctrl.is_empty():
+ 			pill_right = minf(pill_right, _ctrl_box().position.x) if not left_handed else pill_right
++		if map_size != "" and touch_ui:
++			map = ring   # a touch screen keeps the ring map's small slot (phone work is parked)
+ 		var fb_w: float = _pill_fit(pill_right - gap - (ring.end.x + gap), fb_h)
+ 		feedback_btn = Rect2(ring.end.x + gap, strip.position.y - 4.0 * s - fb_h, fb_w, fb_h)
+ 		if touch_ui and not touch_ctrl.is_empty():
+@@ -398,6 +405,7 @@
+ 	return true
+ 
+ 
++const MAP_COLUMN_MOST := 0.25   # the planet map's height, at most, as a share of the screen's
+ var col_cap: float = 0.0   # split_fit: the edge columns (plates, cards, prompts, legend) are no wider than this while a 70/30 split is on (0: no cap)
+ 
+ 
+@@ -411,10 +419,16 @@
+ 	plate[1] = Rect2(safe.end.x - col_w, safe.position.y, col_w, ph)
+ 	var sil_w: float = 120.0 * s if silhouette_on else 0.0
+ 	var sil_h: float = 168.0 * s
++	var md: float = 0.0 if (map_size == "" or touch_ui) else UiPlanetMap.diameter(vp, map_size)
++	if md > 0.0:
++		md = minf(md, floorf(vp.y * MAP_COLUMN_MOST))   # the column under it still has the cards, the prompts and the legend to hold
++		map = Rect2(plate[0].position.x, plate[0].end.y + gap, md, md)
+ 	for i in range(2):
+ 		var p: Rect2 = plate[i]
+ 		var col_top: float = p.end.y + gap
+ 		var left: bool = i == 0
++		if left and md > 0.0:
++			col_top += md + gap
+ 		var sil_x: float = p.position.x if left else p.end.x - sil_w
+ 		silhouette[i] = Rect2(sil_x, col_top, sil_w, sil_h if silhouette_on else 0.0)
+ 		var cx0: float = (sil_x + sil_w + gap) if left else p.position.x
+@@ -535,6 +549,8 @@
+ 		out.append(pause_btn)
+ 	if ring.size.y > 0.0:
+ 		out.append(ring)
++	if map.size.y > 0.0 and map != ring:
++		out.append(map)
+ 	for i in range(2):
+ 		if silhouette[i].size.y > 0.0:
+ 			out.append(silhouette[i])
+--- a/ui/core/ui_sim_bridge.gd
++++ b/ui/core/ui_sim_bridge.gd
+@@ -128,6 +128,7 @@
+ 	else:
+ 		hud.hub.consume({"type": "world", "structures": int(w.structuresLost), "craters": int(w.craters)})
+ 	patch_input(hud, input_hub)   # the arming, when the host passes its input hub (SimHost.hub)
++	planet_map(hud, S)
+ 
+ 
+ ## The arming, from Controls' input hub (read-only: `armed_stance`, `armed_share`, `energy_latched` per slot): an armed stance (Full touch: a tap arms it for the
+@@ -255,6 +256,36 @@
+ 	return {"W": SimConst.W, "segs": segs, "cam_x": cam_x, "cam_w": cam_w, "dead": dead, "fighters": fs, "calls": calls(S)}
+ 
+ 
++## The planet map's feed (UiPlanetMap.feed) and the field its land is read from: the sim's own line and its bake, read and never written. Nothing with the map's feature off.
++static func planet_map(hud: UiHud, S) -> void:
++	if not UiData.feature("planet_map"):
++		return
++	var line: bool = S != null and S.frame != null
++	var field = SimField._F if line else null
++	if field != null and int(field.seed) != int(S.frame.seed):
++		field = null
++	var feed: Dictionary = UiPlanetMap.feed(S, calls(S) if line else [])
++	if not feed.is_empty():
++		feed["places"] = _map_places(field)
++	hud.planet_map_live(feed, field)
++
++
++## The planet's cities and towns as directions, read off the field's planet once for each planet.
++static var _places_of = null
++static var _places: Array = []
++
++static func _map_places(field) -> Array:
++	if field == null:
++		return []
++	if not is_same(field, _places_of):
++		_places_of = field
++		_places = []
++		var P = field.P
++		for k in range(P.n):
++			_places.append({"dir": Vector3(P.px[k], P.py[k], P.pz[k]), "city": int(P.kind[k]) == WorldPlanet.KIND_CITY})
++	return _places
++
++
+ ## The brink's call as places on the ring (the strip and the globe): where each body of the viewer's team in the OTHER fight of a 2v2 stands while it is on its brink, his partner calling. Read only; [] in 1v1 and with
+ ## the feature brink_mark off. The viewer's team is that of the first person in this fight (any fighter with no computer driving it), else of the first fighter.
+ static func calls(S) -> Array:
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": 1,
+-  "note": "Feature flags for HUD code that is written but not part of the base game. hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the stand-in planet globe in the ring map's slot and its Settings row (docs/ui/planet-map.md). swing: the World turning row in Settings, for when the camera's swing lands. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch.",
++  "note": "Feature flags for HUD code that is written but not part of the base game. hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. swing: the World turning row in Settings, for when the camera's swing lands. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch.",
+   "features": {
+     "hiding": false,
+     "touch_full": true,
+--- a/ui/data/options.json
++++ b/ui/data/options.json
+@@ -5,7 +5,7 @@
+     "info_flashes": { "default": true, "group": "display", "label": "Info flashes", "help": "Small flashes over a fighter's head that show what the fighter senses: danger, spotted you, searching. Turning this off hides only these." },
+     "silhouette": { "default": false, "group": "display", "label": "Body figure", "help": "A small body figure beside each nameplate that shows wear, always on. On in training and by the accessibility default.", "accessibility": true },
+     "crown_always": { "default": false, "group": "accessibility", "label": "Always show damage rings", "help": "The rings that show each fighter's damage stay up all the time instead of fading. Flashes over the head still show; the rings dim under one.", "accessibility": true },
+-    "planet_map": { "default": true, "group": "display", "label": "Planet map", "help": "A small globe at the bottom edge with the fight's trail round the planet. Off hides it." },
++    "planet_map": { "default": "medium", "group": "display", "label": "Planet map", "help": "A small globe at the top left with a red line where you have flown.", "choices": ["off", "small", "medium", "large"] },
+     "world_turning": { "default": "auto", "group": "display", "label": "World turning", "help": "When the fight turns to face somewhere new, the world can swing round behind the fighters. Cut jumps to the new view on the blow instead. Auto follows Reduced motion.", "accessibility": true, "choices": ["auto", "full", "cut"] },
+     "alert_preset": { "default": "standard", "group": "controls", "label": "Beam alert set", "help": "Start from a set, then change anything. Calm shows one quiet caption and the gentlest sound and buzz, Standard is the usual, Full tells you everything. Changing a row below makes it Custom.", "accessibility": true, "choices": ["calm", "standard", "full", "custom"] },
+     "alert_preset_p2": { "default": "standard", "group": "controls", "label": "Beam alert set, player 2", "help": "The same for player two when two people play. Player one's is the one above. A change takes effect at the start of the next match.", "accessibility": true, "choices": ["calm", "standard", "full", "custom"] },
+--- a/ui/data/settings.json
++++ b/ui/data/settings.json
+@@ -117,6 +117,7 @@
+     "camera_launch_follow": { "auto": "Auto", "chase": "Chase", "split": "Split", "hold": "Hold" },
+     "camera_panels": { "full": "Full", "still": "Still", "off": "Off" },
+     "window_mode": { "fullscreen": "Full screen", "windowed": "Windowed" },
++    "planet_map": { "off": "Off", "small": "Small", "medium": "Medium", "large": "Large" },
+     "camera_split_line": { "later": "Later", "standard": "Standard", "sooner": "Sooner" },
+     "thickness": { "0.75": "Thin", "1.0": "Normal", "1.5": "Thick" }
+   },
+--- a/ui/demo/hud_demo.gd
++++ b/ui/demo/hud_demo.gd
+@@ -4,7 +4,7 @@
+ ##
+ ## Run:  godot --path . res://ui/demo/hud_demo.tscn
+ ## Options after "--": --scenario=hero_vs_proud|empress_vs_cyborg|placeholders|stress|controls   --shot=file.png (save a frame)
+-##   --at=SECONDS (fast-forward the feed to that time before the shot)   --frames=N   --portrait (start portrait-shaped)   --sil --crown --clear --nofeed --nolegend --reduced --split --flip --prompts --dp=2.6 --touch[=press|ready] --left --device=xbox --preset=arena|simple-pad|kb-solo|kb-shared-p2 --ready --brink --alert[=window|charge] --alertn=TICKS --alertset=SET (the beam alert) --rh (the right-hand attacks) --pm (the planet map) --mirror --strike=toggle --stance=N --target=github|mailto|form --p2[=kbd] --joinnote=joined|left --pause[=N] [--pconfirm] --remap[=LAYOUT] [--rcapture=ACTION] [--rtry=kb:KeyK] [--rfocus=ACTION] --settings[=FOCUS_STEPS] [--pad] [--sscroll=PX] --howto[=PAGE] [--firstrun] [--notice] --ack=KIND[:CELL] --refuse=CODE --push=face|stick --pulse (with --struggle) --warn[=left|right] (a beam from the other fight; --alertset=SET) --stage=K:N[:capped] (the stick charge stage; with --rh --stance=2) --call[=X] (a partner on his brink at ring x; with --pm) --three --charge=CELL[:FRACTION] --launcher --launchready --rf --ko --feedback[=copied|review]
++##   --at=SECONDS (fast-forward the feed to that time before the shot)   --frames=N   --portrait (start portrait-shaped)   --sil --crown --clear --nofeed --nolegend --reduced --split --flip --prompts --dp=2.6 --touch[=press|ready] --left --device=xbox --preset=arena|simple-pad|kb-solo|kb-shared-p2 --ready --brink --alert[=window|charge] --alertn=TICKS --alertset=SET (the beam alert) --rh (the right-hand attacks) --pm[=small|medium|large] (the planet map, on a made-up flight with no land) --mirror --strike=toggle --stance=N --target=github|mailto|form --p2[=kbd] --joinnote=joined|left --pause[=N] [--pconfirm] --remap[=LAYOUT] [--rcapture=ACTION] [--rtry=kb:KeyK] [--rfocus=ACTION] --settings[=FOCUS_STEPS] [--pad] [--sscroll=PX] --howto[=PAGE] [--firstrun] [--notice] --ack=KIND[:CELL] --refuse=CODE --push=face|stick --pulse (with --struggle) --warn[=left|right] (a beam from the other fight; --alertset=SET) --stage=K:N[:capped] (the stick charge stage; with --rh --stance=2) --call[=X] (a partner on his brink at ring x; with --pm) --three --charge=CELL[:FRACTION] --launcher --launchready --rf --ko --feedback[=copied|review]
+ ## Keys: Tab scenario | Space pause | R restart | S silhouette | F4 feed | C captions | M reduced motion | K crown always on | B brink ring | T arc thickness
+ ##       Z clear zones | L region label | V viewport size | +/- fighter size | H hide this legend
+ 
+@@ -49,7 +49,7 @@
+ 		SimInputData.clear_overrides()
+ 		SimInputData.invalidate()
+ 	if args.has("pm"):
+-		UiData.set_feature("planet_map", true)   # --pm: the planet map's stand-in globe
++		UiData.set_feature("planet_map", true)   # --pm: the planet map, on a made-up flight
+ 	if args.has("rf"):
+ 		UiData.set_feature("reduce_flashing", true)   # the demo shows the photosensitivity notice only when asked (--notice)
+ 	set_anchors_preset(Control.PRESET_FULL_RECT)
+@@ -64,6 +64,10 @@
+ 	hud.anchor_fn = _anchor
+ 	hud.strip_fn = _strip
+ 	hud.split_fn = _split_fn
++	if args.has("pm"):
++		hud.planet_map_fn = _globe_feed
++		if UiPlanetMap.SIZES.has(str(args["pm"])):
++			hud.set_option("planet_map", str(args["pm"]))
+ 	hud.set_option("show_feed", true)
+ 	if args.has("at"):
+ 		var target: float = float(args["at"])
+@@ -552,6 +556,20 @@
+ 	return {"W": W, "segs": SEGS, "cam_x": (xs[0] + xs[1]) * 0.5, "cam_w": 2200.0, "dead": [3100.0, 3160.0, 3300.0, 1400.0], "fighters": fs, "calls": calls}
+ 
+ 
++## A made-up flight round a planet for the demo: two bodies on a tilted, wandering circle, the first one's path drawn.
++func _globe_at(secs: float) -> Vector3:
++	var a: float = secs * 0.35
++	return Vector3(sin(a), 0.45 * sin(a * 0.6) + 0.15 * sin(secs * 1.3), cos(a)).normalized()
++
++
++func _globe_feed() -> Dictionary:
++	var me: Vector3 = _globe_at(t)
++	var calls: Array = [_globe_at(t + 5.0)] if args.has("call") else []
++	var ahead: Vector3 = _globe_at(t + 0.1) - me
++	return {"tick": int(t * 60.0), "seed": 1, "marks": [{"slot": 0, "dir": me}, {"slot": 1, "dir": _globe_at(t + 0.9)}], "paths": [{"slot": 0, "dir": me, "out": false}], "calls": calls,
++		"ring": [me, (ahead - me * ahead.dot(me)).normalized()], "places": [{"dir": _globe_at(t + 1.7), "city": true}, {"dir": _globe_at(t - 2.1), "city": false}]}
++
++
+ func _unhandled_key_input(e: InputEvent) -> void:
+ 	if not (e is InputEventKey) or not e.pressed or e.echo:
+ 		return
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -47,7 +47,7 @@
+ var layout := UiLayout.new()
+ var anchor_fn: Callable = Callable()   # (slot: int) -> {pos: Vector2, h: float, visible: bool}
+ var strip_fn: Callable = Callable()    # () -> Dictionary for UiStrip
+-var planet_map_fn: Callable = Callable()   # () -> {"pair": [dir, dir], "tick": int, "segs": [...]} for UiPlanetMap (a stand-in reads the strip's data when this is not set); see docs/ui/planet-map.md
++var planet_map_fn: Callable = Callable()   # () -> UiPlanetMap's feed, for a demo or a test; in the game the bridge hands the live one (planet_map_live). docs/ui/planet-map.md
+ var split_fn: Callable = Callable()    # () -> Dictionary: Camera's split record (see UiSplit); empty or invalid = one camera
+ var opts: Dictionary = {
+ 	"silhouette": false,       # the body figure beside each plate: off by default; the host turns it on in training and as the accessibility default
+@@ -310,8 +310,15 @@
+ var _alert_eff: Dictionary = {}
+ var _alert_marks: Array = []   # the alerts drawn this frame: one, or in split screen one a half
+ var _alert_applying := false       # a preset is being applied: its rows must not turn it to Custom
+-var _pm_state: Dictionary = {}     # the planet map's trail (UiPlanetMap.sample)
++var _pm_state: Dictionary = {}     # the planet map's trails and which way it faces (UiPlanetMap)
+ var _pm_feed: Dictionary = {}
++var _pm_sim: Dictionary = {}       # the bridge's feed this frame, and the field its land is read from
++var _pm_field = null
++var _pm_view := Basis()
++var _pm_rect := Rect2()
++var _pm_under := 99.0              # seconds since a body was last behind the globe
++const PM_CLEAR_HOLD := 1.0         # the globe stays away this long after the body has left, so it does not blink
++var _globe_land: UiGlobeLand
+ var _l_tug: UiLayer           # the beam struggle's track, meeting point and beat (UiTug), only while one is on
+ var _tug_plan: Dictionary = {}
+ var _l_many: UiLayer          # the many-body markers (UiMany): one layer for all of them
+@@ -376,6 +383,8 @@
+ 	_l_strip_marks = _layer(_paint_strip_marks)
+ 	_l_ring_base = _layer(_paint_ring_base)
+ 	_l_ring = _layer(_paint_ring)
++	_globe_land = UiGlobeLand.new()   # the planet map's land, under its trail and marks
++	add_child(_globe_land)
+ 	_l_globe = _layer(_paint_globe)
+ 	_l_alert = _layer(_paint_alert)
+ 	_l_many = _layer(_paint_many)
+@@ -472,6 +481,9 @@
+ 
+ ## Fighters: readout profile ids ("protagonist", "anti_hero", "empress", "cyborg", or a stand-in's alias such as "stand_in_protagonist") and names.
+ func setup(ids: Array, names: Array) -> void:
++	_pm_state = {}   # a new match: the planet map starts its trail again
++	_pm_sim = {}
++	_pm_field = null
+ 	hub.line_for = _line_for
+ 	hub.setup_fighters(ids, names)
+ 	_apply_vision()
+@@ -793,11 +805,17 @@
+ 		m.aura = UiLook.lane(m.id, m.aura_raw)
+ 
+ 
++## The planet map's size, "" while its feature is off or the option says Off.
++func _map_size() -> String:
++	var size_key: String = str(opts.get("planet_map", "off"))
++	return size_key if (UiData.feature("planet_map") and UiPlanetMap.SIZES.has(size_key)) else ""
++
++
+ func _relayout() -> void:
+ 	var sz: Vector2 = size if size.x > 1.0 else get_viewport_rect().size
+ 	var sil: bool = bool(opts["silhouette"])
+ 	var touch: bool = bool(opts["touch_ui"])
+-	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full:
++	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full and _map_size() == layout.map_size:
+ 		return
+ 	_last_dp = dp
+ 	_last_touch = touch
+@@ -806,6 +824,7 @@
+ 	layout.left_handed = bool(opts["left_handed"])
+ 	layout.touch_full = str(opts["touch_preset"]) == "touch-full"
+ 	layout.touch_ui = touch
++	layout.map_size = _map_size()
+ 	_last_size = sz
+ 	_last_sil = sil
+ 	_last_insets = insets
+@@ -961,6 +980,7 @@
+ 		_chip_big = bh >= UiSplit.BIG_FROM or (_chip_big and bh >= UiSplit.BIG_UNTIL)   # a far rival gets the larger chip, with a margin so it does not flicker
+ 		chips = UiSplit.pointers(layout, _split, _anchors, layout.s, _chip_big)
+ 		chips = UiIncoming.held(chips, _inc_keep, _t)   # the warning of his coming back does not blink as the closing speed crosses its threshold
++		chips = UiSplit.chips_off_map(layout, chips, _chip_big)   # none over the planet map
+ 		if _struggle_holds_chips():
+ 			chips = []   # a beam struggle holds both fighters in frame: no pointer says otherwise, nor for 0.3 s after
+ 		if bool(_split.get("peak_launch", false)):
+@@ -972,7 +992,7 @@
+ 			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight
+ 			_inc_keep = [null, null]
+ 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
+-		_many_marks = UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t)
++		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t))
+ 	else:
+ 		_chip_big = false
+ 		_inc_keep = [null, null]
+@@ -1162,21 +1182,43 @@
+ 	UiCenter.draw_chip(ci, hub, layout, layout.s, _o(0.45 if hub.mode == UiEventHub.Mode.CINEMATIC else 1.0))
+ 
+ 
+-## The planet map (docs/ui/planet-map.md): behind the feature planet_map and the Planet map option, in the ring's slot. It samples the trail from the feed's tick and redraws only when the globe has turned.
++## The planet map (docs/ui/planet-map.md): behind the feature planet_map and the Planet map option, at the foot of the screen. The trail is kept whether the map is showing or not, so turning it on mid-match shows the whole flight.
++func planet_map_live(feed: Dictionary, field) -> void:
++	_pm_sim = feed
++	_pm_field = field
++
++
+ func _update_globe() -> void:
+-	var on: bool = UiData.feature("planet_map") and bool(opts["planet_map"]) and layout.ring.size.y > 0.0 and _lb < 0.5 and not hub.models.is_empty()
+-	if not on:
+-		_l_globe.update_sig(null)
++	if not UiData.feature("planet_map"):
++		_globe_off()
+ 		return
+-	if planet_map_fn.is_valid():
+-		_pm_feed = planet_map_fn.call()
+-	elif strip_fn.is_valid():
+-		_pm_feed = UiPlanetMap.feed_from_strip(strip_fn.call(), int(_t * 60.0))
+-	else:
+-		_l_globe.update_sig(null)
++	var feed: Dictionary = planet_map_fn.call() if planet_map_fn.is_valid() else _pm_sim
++	UiPlanetMap.sample(_pm_state, feed)
++	var on: bool = _map_size() != "" and not feed.is_empty() and layout.map.size.y > 0.0 and _lb < 0.5 and not hub.models.is_empty() and intro_skip_text() == ""
++	if not on or _globe_covered():
++		_globe_off()
+ 		return
+-	UiPlanetMap.sample(_pm_state, _pm_feed)
+-	_l_globe.update_sig(UiPlanetMap.sig(_pm_state, _pm_feed))
++	_pm_feed = feed
++	_pm_rect = layout.map
++	_pm_view = UiPlanetMap.view(_pm_state, feed, _dt, bool(opts["reduced_motion"]))
++	_globe_land.show_at(_pm_rect, _pm_view, _pm_field)
++	_l_globe.update_sig(UiPlanetMap.sig(_pm_state, feed, _pm_view, _pm_rect))
++
++
++func _globe_off() -> void:
++	_globe_land.visible = false
++	_l_globe.update_sig(null)
++
++
++## Whether a fighter is behind the globe (or was within the last second): it is then not drawn, a clean cut, never a fade, as the control legend does (legend_clear).
++func _globe_covered() -> bool:
++	var under := false
++	if anchor_fn.is_valid():
++		for i in range(mini(2, hub.models.size())):
++			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
++			under = under or (bb.size.x > 0.0 and bool(_anchor(i).get("visible", true)) and bb.intersects(layout.map))
++	_pm_under = 0.0 if under else _pm_under + _dt
++	return _pm_under < PM_CLEAR_HOLD
+ 
+ 
+ ## The beam answer alert (docs/ui/beam-answer-alert.md): the edge line and the caption for the target of a beam that is gathering or has left a hand, behind the feature answer_alert. View only.
+@@ -1254,7 +1296,7 @@
+ 
+ 
+ func _paint_globe(ci: CanvasItem) -> void:
+-	UiPlanetMap.draw(ci, layout.ring, _pm_state, _pm_feed, layout.s, 1.0)
++	UiPlanetMap.draw(ci, _pm_rect, _pm_state, _pm_feed, _pm_view, layout.s)
+ 
+ 
+ func _paint_strip_base(ci: CanvasItem) -> void:
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -305,76 +305,223 @@
+ 	_rh_switch(false)
+ 
+ 
+-# --- The planet map (docs/ui/planet-map.md): a stand-in globe in the ring's slot, behind the feature planet_map ------------------------------
++# --- The planet map (docs/ui/planet-map.md): a globe at the foot of the screen with a red line where you have flown, behind the feature planet_map ------
++
++## A sim state as the map reads it: a line, the planet's seed, the tick and the bodies.
++func _pm_state_of(bodies: Array, frame = null, tick: int = 0) -> Dictionary:
++	var fr = frame
++	if fr == null:
++		fr = SimState.Frame.new()
++		fr.px = 0.0; fr.py = 0.0; fr.pz = 1.0
++		fr.tx = 1.0; fr.ty = 0.0; fr.tz = 0.0
++		fr.x0 = 1000.0
++		fr.seed = 7
++	var fs: Array = []
++	for b in bodies:
++		var f := SimState.Fighter.new()
++		f.x = float(b.get("x", 1000.0))
++		f.z = float(b.get("z", 0.0))
++		f.out = bool(b.get("out", false))
++		f.ai = RefCounted.new() if bool(b.get("ai", false)) else null
++		fs.append(f)
++	return {"frame": fr, "fighters": fs, "tick": tick}
++
+ 
+ func _planet_map_rules() -> void:
+-	# The projection: the centre faces us, a quarter turn east is the edge, the far side is hidden.
+-	var c0: Vector3 = UiPlanetMap.project(1.0, 0.3, 1.0, 0.3)
+-	var e0: Vector3 = UiPlanetMap.project(1.0 + PI * 0.5, 0.0, 1.0, 0.0)
+-	var b0: Vector3 = UiPlanetMap.project(1.0 + PI, 0.0, 1.0, 0.0)
+-	_ok(absf(c0.x) < 0.0001 and absf(c0.y) < 0.0001 and c0.z > 0.999 and absf(e0.x - 1.0) < 0.0001 and absf(e0.z) < 0.0001 and b0.z < -0.99, "planet map: the centre faces the player, a quarter turn is the rim, the far side is hidden")
+-	# The globe faces the pair's middle by the short way round, across the seam.
+-	var seam: Array = UiPlanetMap.centre([{"lon": 0.1, "lat": 0.0}, {"lon": TAU - 0.1, "lat": 0.0}])
+-	_ok(absf(wrapf(float(seam[0]), -PI, PI)) < 0.0001, "planet map: the globe faces the middle of the pair across the seam, not the far side of the planet")
+-	var v3: Array = UiPlanetMap.lonlat(Vector3(0.0, 0.0, 1.0))
+-	_ok(absf(float(v3[0])) < 0.0001 and absf(float(v3[1])) < 0.0001 and absf(float(UiPlanetMap.lonlat(Vector3(1.0, 0.0, 0.0))[0]) - PI * 0.5) < 0.0001, "planet map: a unit direction from the sim reads as a longitude and a latitude")
+-	# The stand-in feed: the ring's x is a longitude on the equator.
+-	var feed: Dictionary = UiPlanetMap.feed_from_strip({"W": 9600.0, "segs": [[0.0, 9600.0, "ocean"]], "fighters": [{"x": 2400.0}, {"x": 7200.0}]}, 0)
+-	_ok(absf(float(feed["pair"][0]["lon"]) - PI * 0.5) < 0.0001 and absf(float(feed["pair"][1]["lon"]) - PI * 1.5) < 0.0001, "planet map: the stand-in reads each fighter's ring x as a longitude")
+-	# The trail: a point every 15 ticks, cleared when the tick runs back, thinned and never cut when full.
++	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)   # the planet's radius is set by a match's start; these sums need it before one
++	# Where a body is: the sim's own sums (SimField.placeIn), done here and never by calling it.
++	var S: Dictionary = _pm_state_of([{"x": 1000.0}])
++	var fr = S["frame"]
++	var worst: float = 0.0
++	for xz in [[1000.0, 0.0], [5000.0, 0.0], [1000.0 + SimField.R, 900.0], [40000.0, -2500.0], [SimConst.W - 10.0, 300.0]]:
++		SimField.placeIn(fr, float(xz[0]), float(xz[1]))
++		worst = maxf(worst, UiPlanetMap.dir_of(fr, float(xz[0]), float(xz[1])).distance_to(Vector3(SimField.ox, SimField.oy, SimField.oz).normalized()))
++	_ok(worst < 0.0005, "planet map: a body's place on the planet is the sim's own (worst %.6f of the radius, ring and depth)" % worst)
++	# A swing turns the line under a body that has not moved: its place on the planet moves with it.
++	var before: Vector3 = UiPlanetMap.dir_of(fr, 9000.0, 0.0)
++	var turned = fr.copy()
++	turned.tx = cos(0.7); turned.ty = sin(0.7); turned.tz = 0.0
++	var want: float = 2.0 * sin(0.35) * absf(sin(SimWrap.sdx(1000.0, 9000.0) / SimField.R))   # what the swing moves a point that far along the line
++	_ok(want > 0.01 and absf(UiPlanetMap.dir_of(turned, 9000.0, 0.0).distance_to(before) - want) < 0.001 and UiPlanetMap.dir_of(turned, 1000.0, 0.0).distance_to(UiPlanetMap.dir_of(fr, 1000.0, 0.0)) < 0.0001, "planet map: when the ring swings the place follows (the pivot stays, a body away from it moves)")
++	# Who is on the map: the people only, never an enemy the computer drives; nobody playing, the first two and the first's flight.
++	var duel: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0}, {"x": 9000.0, "ai": true}]))
++	var horde: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0}, {"x": 400.0, "ai": true}, {"x": 9000.0, "ai": true}, {"x": 9500.0, "ai": true}, {"x": 9900.0, "ai": true}]))
++	var two: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0}, {"x": 9000.0}, {"x": 9500.0, "ai": true}, {"x": 9900.0, "ai": true}]))
++	var demo: Dictionary = UiPlanetMap.feed(_pm_state_of([{"x": 100.0, "ai": true}, {"x": 9000.0, "ai": true}]))
++	_ok(duel["marks"].size() == 1 and duel["paths"].size() == 1 and int(duel["paths"][0]["slot"]) == 0 and horde["marks"].size() == 1 and horde["paths"].size() == 1 and two["marks"].size() == 2 and two["paths"].size() == 2 and demo["marks"].size() == 2 and demo["paths"].size() == 1, "planet map: only the people are on it, never the computer's fighters; two people have a mark and a line each; watching, the first two and the first one's line")
++	var fr_line: Array = duel["ring"]
++	var loop: PackedVector3Array = UiPlanetMap.ring_points(duel)
++	var on_loop := 0.0
++	for q in loop:
++		on_loop = maxf(on_loop, absf(q.dot((fr_line[0] as Vector3).cross(fr_line[1]))))
++	_ok(loop.size() == 97 and on_loop < 0.0001 and loop[0].distance_to(loop[96]) < 0.0001 and absf((duel["marks"][0]["dir"] as Vector3).dot((fr_line[0] as Vector3).cross(fr_line[1]))) < 0.0001, "planet map: the ring is drawn whole, and you are on it")
++	_ok(UiPlanetMap.feed({"frame": null, "fighters": [], "tick": 0}).is_empty() and UiPlanetMap.feed(null).is_empty(), "planet map: a world with no line has no map")
++	# The trail: a point once the body has moved, a break where it jumped or came back from out, the whole match kept.
+ 	var st := {}
+-	var f1: Dictionary = {"pair": [{"lon": 0.5, "lat": 0.0}], "tick": 0}
+-	UiPlanetMap.sample(st, f1)
+-	f1["tick"] = 10
+-	UiPlanetMap.sample(st, f1)
+-	var n_early: int = (st["trail"] as PackedFloat32Array).size()
+-	f1["tick"] = 15
+-	UiPlanetMap.sample(st, f1)
+-	var n_due: int = (st["trail"] as PackedFloat32Array).size()
+-	f1["tick"] = 3
+-	UiPlanetMap.sample(st, f1)
+-	_ok(n_early == 2 and n_due == 4 and (st["trail"] as PackedFloat32Array).size() == 2, "planet map: the trail takes a point every 15 ticks and clears when the tick runs back (a new match)")
+-	var st2 := {}
+-	var f2: Dictionary = {"pair": [{"lon": 0.0, "lat": 0.0}], "tick": 0}
+-	for i in range(3000):
+-		f2["tick"] = i * UiPlanetMap.SAMPLE_TICKS
+-		f2["pair"] = [{"lon": float(i) * 0.01, "lat": 0.0}]
+-		UiPlanetMap.sample(st2, f2)
+-	var tr2: PackedFloat32Array = st2["trail"]
+-	_ok(tr2.size() <= UiPlanetMap.MAX_TRAIL * 2 and tr2.size() > UiPlanetMap.MAX_TRAIL and absf(tr2[0]) < 0.0001 and absf(tr2[tr2.size() - 2] - 29.99) < 0.02, "planet map: a full trail is thinned, and keeps the start and the latest point of the match")
+-	# The layer: nothing with the feature off; with it on, a signature that holds still until the globe turns; drawn without error.
++	var at := func(a: float, tick: int, out: bool = false) -> Dictionary: return {"tick": tick, "seed": 7, "marks": [], "paths": [{"slot": 0, "dir": Vector3(sin(a), 0.0, cos(a)), "out": out}], "calls": []}
++	UiPlanetMap.sample(st, at.call(0.0, 0))
++	UiPlanetMap.sample(st, at.call(0.05, 4))
++	var early: int = st["trails"][0].size()
++	UiPlanetMap.sample(st, at.call(0.05, 8))
++	var due: int = st["trails"][0].size()
++	UiPlanetMap.sample(st, at.call(0.0502, 16))
++	var still: int = st["trails"][0].size()
++	UiPlanetMap.sample(st, at.call(1.5, 24))
++	var jumped: PackedVector3Array = st["trails"][0]
++	_ok(early == 1 and due == 2 and still == 2 and jumped.size() == 4 and jumped[2] == Vector3.ZERO, "planet map: a point every 8 ticks once it has moved, and a break where it jumped")
++	UiPlanetMap.sample(st, at.call(1.5, 32, true))
++	UiPlanetMap.sample(st, at.call(1.52, 40))
++	var back: PackedVector3Array = st["trails"][0]
++	_ok(back.size() == 6 and back[4] == Vector3.ZERO, "planet map: a body that was out starts a new stretch of line")
++	UiPlanetMap.sample(st, at.call(1.55, 30))
++	var rolled: int = st["trails"][0].size()
++	UiPlanetMap.sample(st, at.call(0.0, 0))
++	var long := {}
++	for i in range(1000):
++		UiPlanetMap.sample(long, at.call(float(i) * 0.02, 1000 + i * 8))
++	var tr: PackedVector3Array = long["trails"][0]
++	_ok(rolled == 6 and st["trails"][0].size() == 6, "planet map: a few ticks back (a network rollback) keeps the line")
++	var st3 := {}
++	UiPlanetMap.sample(st3, at.call(0.0, 5000))
++	UiPlanetMap.sample(st3, at.call(0.5, 0))
++	_ok(st3["trails"][0].size() == 1, "planet map: a new match starts a new line")
++	_ok(tr.size() <= UiPlanetMap.MAX_TRAIL and tr.size() > UiPlanetMap.MAX_TRAIL / 2 and tr[0].distance_to(Vector3(0.0, 0.0, 1.0)) < 0.0001 and tr[tr.size() - 1].distance_to(Vector3(sin(999.0 * 0.02), 0.0, cos(999.0 * 0.02))) < 0.0001, "planet map: a full trail is thinned, never cut: the start and the latest point stay (%d points of 1000)" % tr.size())
++	# The view: faces the fight, eases, carries its up over a pole, cuts under Reduce motion.
++	var vs := {}
++	var v0: Basis = UiPlanetMap.view(vs, demo, 1.0 / 60.0, false)
++	var mid: Vector3 = ((demo["marks"][0]["dir"] as Vector3) + (demo["marks"][1]["dir"] as Vector3)).normalized()
++	var p0: Vector3 = UiPlanetMap.project(mid, v0)
++	_ok(absf(p0.x) < 0.001 and absf(p0.y) < 0.001 and p0.z > 0.999 and UiPlanetMap.project(-mid, v0).z < -0.99 and v0.x.cross(v0.y).distance_to(v0.z) < 0.001, "planet map: it faces the middle of the pair, the far side hidden, never mirrored")
++	var fly := {}
++	var last := Basis()
++	var smooth := true
++	for i in range(300):
++		var a: float = float(i) * 0.03   # a flight straight over both poles
++		var v: Basis = UiPlanetMap.view(fly, {"marks": [{"slot": 0, "dir": Vector3(0.0, sin(a), cos(a))}], "paths": []}, 1.0 / 60.0, false)
++		if i > 0:
++			smooth = smooth and v.y.dot(last.y) > 0.99 and v.x.dot(last.x) > 0.99 and v.z.dot(last.z) > 0.99
++		last = v
++	_ok(smooth, "planet map: flying over a pole never spins it")
++	var flip := {}
++	UiPlanetMap.view(flip, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": []}, 1.0 / 60.0, false)
++	var prev_z := Vector3(0.0, 0.0, 1.0)
++	var widest := 0.0
++	for i in range(180):
++		var vb: Basis = UiPlanetMap.view(flip, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, -1.0)}], "paths": []}, 1.0 / 60.0, false)
++		widest = maxf(widest, prev_z.angle_to(vb.z))
++		prev_z = vb.z
++	_ok(widest <= UiPlanetMap.TURN_MOST / 60.0 + 0.001 and prev_z.distance_to(Vector3(0.0, 0.0, -1.0)) < 0.05, "planet map: it never jumps, even to a place straight behind (at most %.1f degrees a frame)" % rad_to_deg(widest))
++	var laps := {}
++	for i2 in range(600):
++		UiPlanetMap.sample(laps, at.call(float(i2) * 0.03, i2 * 8))
++	var lt: PackedVector3Array = laps["trails"][0]
++	var cut_at: int = laps["older"][0]
++	var newest := 0.0
++	for i3 in range(cut_at + 1, lt.size()):
++		newest += acos(clampf(lt[i3].dot(lt[i3 - 1]), -1.0, 1.0))
++	_ok(cut_at > 0 and newest > UiPlanetMap.LAP - 0.2 and newest < UiPlanetMap.LAP + 0.2 and UiPlanetMap.lap_start(PackedVector3Array([lt[0], lt[1]])) == 0, "planet map: the newest lap is full width and older flight thinner (%.2f radians full)" % newest)
++	var rm := {}
++	var f_at := func(a: float) -> Dictionary: return {"marks": [{"slot": 0, "dir": Vector3(sin(a), 0.0, cos(a))}], "paths": []}
++	UiPlanetMap.view(rm, f_at.call(0.0), 1.0 / 60.0, true)
++	var held: Basis = UiPlanetMap.view(rm, f_at.call(0.4), 1.0 / 60.0, true)
++	var cut: Basis = UiPlanetMap.view(rm, f_at.call(0.8), 1.0 / 60.0, true)
++	_ok(held.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and cut.z.distance_to(Vector3(sin(0.8), 0.0, cos(0.8))) < 0.001, "planet map: with Reduce motion it holds still and then turns in one step")
++	var apart: Basis = UiPlanetMap.view({}, {"marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}, {"slot": 1, "dir": Vector3(0.1, 0.0, -1.0).normalized()}], "paths": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}]}, 0.0, false)
++	var rim: Dictionary = UiPlanetMap.call_point(Vector3(0.1, 0.0, -1.0).normalized(), apart, Vector2(50.0, 50.0), 40.0)
++	_ok(apart.z.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.001 and bool(rim["far"]) and absf((rim["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) - 40.0) < 0.01, "planet map: with the pair on opposite sides it keeps you in front and pins the other to the rim")
++	var broken := PackedVector3Array([Vector3(0.0, 0.0, 1.0), Vector3(0.1, 0.0, 1.0).normalized(), Vector3.ZERO, Vector3(0.3, 0.0, 1.0).normalized(), Vector3(0.4, 0.0, 1.0).normalized(), Vector3(0.0, 0.0, -1.0)])
++	_ok(UiPlanetMap.runs(broken, Basis(), Vector2.ZERO, 100.0).size() == 2, "planet map: a break and the far side both end a stretch of the drawn line")
++	# The size: three of them, the disc under the flash rule's area at every supported shape; top left under the plate, with the column's rows below it.
++	var shapes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1024, 768), Vector2(1000, 600), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1152, 648), Vector2(1600, 1200), Vector2(5120, 1440), Vector2(800, 600)]
++	var most: float = 0.0
++	var steps := true
++	var free := true
++	var bad: String = ""
++	var was_min: bool = UiData.feature("minimal_hud")
++	for minimal in [true, false]:
++		UiData.set_feature("minimal_hud", minimal)
++		for sz in shapes:
++			var prev: float = 0.0
++			var plain := UiLayout.new()
++			plain.compute(sz)
++			for key in ["small", "medium", "large"]:
++				var l := UiLayout.new()
++				l.map_size = key
++				l.compute(sz)
++				most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
++				steps = steps and l.map.size.x >= prev and Rect2(Vector2.ZERO, sz).encloses(l.map)
++				prev = l.map.size.x
++				var ok: bool = not l.map.intersects(l.plate[0]) and not l.map.intersects(l.bark[0]) and not l.map.intersects(l.cards[0]) and not l.map.intersects(l.clear_zone) and (l.prompts[0].size.y <= 0.0 or (not l.map.intersects(l.prompts[0]) and not l.prompts[0].intersects(l.bark[0]))) and (l.hints[0].size.y <= 0.0 or not l.map.intersects(l.hints[0])) and l.face[0].size.y <= 0.0 and (plain.hints[0].size.y < 80.0 or l.hints[0].size.y >= 60.0)
++				ok = ok and l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
++				if not ok and bad == "":
++					bad = "%s %s %s" % [str(sz), key, str(minimal)]
++				free = free and ok
++	UiData.set_feature("minimal_hud", was_min)
++	_ok(most < 0.028 and most > 0.025, "planet map: the largest disc is %.2f%% of the screen, under the 2.8%% line, at every shape" % (most * 100.0))
++	_ok(UiPlanetMap.diameter(Vector2(1280, 720), "small") == 102.0 and UiPlanetMap.diameter(Vector2(1280, 720), "medium") == 144.0 and UiPlanetMap.diameter(Vector2(2560, 1080), "large") == 270.0 and UiPlanetMap.diameter(Vector2(1280, 800), "large") < 200.0 and UiPlanetMap.diameter(Vector2(1280, 720), "off") == 0.0, "planet map: a seventh, a fifth and a quarter of the height, Large trimmed where a quarter would pass the line")
++	_ok(steps, "planet map: Small, Medium and Large grow in order and stay on the screen")
++	_ok(free, "planet map: top left, clear of the plate, the cards, the prompts, the legend, the speech lane and the fighters' space, and nothing else moves (%s)" % bad)
++	var chip_lay := UiLayout.new()
++	chip_lay.map_size = "large"
++	chip_lay.compute(Vector2(1280, 720))
++	var csz: Vector2 = UiSplit.pointer_size(chip_lay.s, false)
++	var two_chips: Array = [{"slot": 0, "pos": chip_lay.map.get_center()}, {"slot": 1, "pos": Vector2(900.0, 300.0)}]
++	var moved_chips: Array = UiSplit.chips_off_map(chip_lay, two_chips)
++	_ok(not Rect2((moved_chips[0]["pos"] as Vector2) - csz * 0.5, csz).intersects(chip_lay.map) and moved_chips[1]["pos"] == Vector2(900.0, 300.0), "planet map: a distance chip that would sit on it goes just under it")
++	var off_lay := UiLayout.new()
++	off_lay.compute(Vector2(1280, 720))
++	_ok(off_lay.map.size.x == 0.0, "planet map: with it off the layout has no box for it")
++	# In the HUD: nothing with the feature off; on, drawn at the chosen size from the bridge's feed, the trail kept while the option is off, cleared by a new match.
+ 	var hud := UiHud.new()
+ 	hud.size = Vector2(1280, 720)
+ 	root.add_child(hud)
+ 	await process_frame
+ 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+-	var fx := [100.0, 900.0]
+-	hud.strip_fn = func(): return {"W": 9600.0, "segs": [[0.0, 4800.0, "ocean"], [4800.0, 9600.0, "city"]], "cam_x": 0.0, "cam_w": 2000.0, "dead": [], "fighters": [{"x": fx[0], "slot": 0, "hidden": false, "aura": Color.WHITE, "seen_x": fx[0]}, {"x": fx[1], "slot": 1, "hidden": false, "aura": Color.WHITE, "seen_x": fx[1]}]}
+-	for i in range(3):
+-		hud.advance(1.0 / 60.0)
+-		await process_frame
+-	_ok(hud._l_globe.sig == null, "planet map: with the feature off nothing is drawn")
++	var where := [0.0]
++	hud.planet_map_fn = func(): return {"tick": int(where[0] * 600.0), "seed": 7, "marks": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0]))}], "paths": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0])), "out": false}], "calls": []}
++	var run := func(n: int, step: float) -> void:
++		for i in range(n):
++			where[0] += step
++			hud.advance(1.0 / 60.0)
++			await process_frame
++	await run.call(3, 0.02)
++	_ok(hud._l_globe.sig == null and not hud._globe_land.visible, "planet map: with the feature off nothing is drawn")
+ 	UiData.set_feature("planet_map", true)
+-	for i in range(3):
+-		hud.advance(1.0 / 60.0)
+-		await process_frame
+-	_ok(hud._l_globe.sig != null and hud.layout.ring.size.y > 0.0, "planet map: with the feature on the globe draws in the ring's slot")
++	await run.call(3, 0.02)
++	_ok(hud._l_globe.sig != null and hud._globe_land.visible and hud.layout.map.size.x > 0.0 and hud._globe_land.size == hud.layout.map.size, "planet map: with the feature on the globe is drawn at the foot, its land under it")
++	var medium: float = hud.layout.map.size.x
++	hud.set_option("planet_map", "small")
++	await run.call(2, 0.0)
++	var small: float = hud.layout.map.size.x
++	hud.set_option("planet_map", "large")
++	await run.call(2, 0.0)
++	var large: float = hud.layout.map.size.x
++	_ok(small < medium and medium < large, "planet map: the size option changes it at once (%d, %d, %d px)" % [small, medium, large])
++	var big: Vector2 = hud.layout.map.get_center()
++	var under := [false]
++	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": true}
++	await run.call(2, 0.0)
++	var open: bool = hud._globe_land.visible and hud._l_globe.sig != null
++	under[0] = true
++	await run.call(2, 0.0)
++	var covered: bool = not hud._globe_land.visible and hud._l_globe.sig == null
++	under[0] = false
++	await run.call(10, 0.0)
++	var holding: bool = not hud._globe_land.visible
++	await run.call(70, 0.0)
++	_ok(open and covered and holding and hud._globe_land.visible, "planet map: it steps out while a fighter is behind it and comes back a second after")
+ 	var r0: int = hud._l_globe.redraws
+-	for i in range(10):
+-		hud.advance(1.0 / 60.0)
+-		await process_frame
++	await run.call(30, 0.0)
+ 	var calm: int = hud._l_globe.redraws - r0
+-	fx[0] = 2600.0
+-	fx[1] = 3400.0
+-	for i in range(3):
+-		hud.advance(1.0 / 60.0)
+-		await process_frame
+-	_ok(calm <= 2 and hud._l_globe.redraws > r0 + calm and (hud._pm_state["trail"] as PackedFloat32Array).size() >= 2, "planet map: the globe redraws only when it turns (%d redraws at rest) and the trail is kept" % calm)
+-	hud.set_option("planet_map", false)
+-	hud.advance(1.0 / 60.0)
+-	await process_frame
+-	_ok(hud._l_globe.sig == null, "planet map: the Planet map option hides it")
+-	hud.set_option("planet_map", true)
++	await run.call(30, 0.03)
++	_ok(calm <= 2 and hud._l_globe.redraws > r0 + calm + 5, "planet map: it redraws only when something moves (%d redraws in half a second at rest)" % calm)
++	hud.set_option("planet_map", "off")
++	var n0: int = hud._pm_state["trails"][0].size()
++	await run.call(30, 0.03)
++	_ok(hud._l_globe.sig == null and not hud._globe_land.visible and hud.layout.map.size.x == 0.0 and hud._pm_state["trails"][0].size() > n0, "planet map: the option hides it, and the line goes on being kept")
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	_ok(hud._pm_state.is_empty(), "planet map: a new match forgets the last one's line")
++	hud.set_option("planet_map", "medium")
+ 	hud.queue_free()
+ 	await process_frame
+ 	UiData.set_feature("planet_map", null)
+@@ -382,7 +529,44 @@
+ 	UiData.set_feature("planet_map", true)
+ 	var rows_on: PackedStringArray = _rh_keys(false)
+ 	UiData.set_feature("planet_map", null)
+-	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and bool(UiData.options()["planet_map"]["default"]), "planet map: Settings lists the Planet map option only while the feature is on, on by default")
++	_ok(not rows_off.has("planet_map") and rows_on.has("planet_map") and str(UiData.options()["planet_map"]["default"]) == "medium" and (UiData.options()["planet_map"]["choices"] as Array) == ["off", "small", "medium", "large"], "planet map: Settings has one row (Off, Small, Medium, Large), only while the feature is on; Medium by default")
++	await _planet_map_sim_rules()
++
++
++## The bridge on a real match: the map is fed from the sim's line and its bake, the land is the planet's own, and nothing in the sim is moved by it.
++func _planet_map_sim_rules() -> void:
++	var host_a := SimHost.new()
++	var host_b := SimHost.new()
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	UiData.set_feature("planet_map", true)
++	var hashes_a := PackedStringArray()
++	var hashes_b := PackedStringArray()
++	for pass_i in range(2):
++		var h: SimHost = host_a if pass_i == 0 else host_b
++		h.new_match(4242, {"p1": true, "p2": true}, {"intro": false})
++		if pass_i == 0:
++			var fl: Array = UiSimBridge.fighters(h.S)
++			hud.setup(fl[0], fl[1])
++		for i in range(240):
++			h.tick(1280.0, 720.0)
++			if pass_i == 0:
++				UiSimBridge.planet_map(hud, h.S)
++				hud.advance(1.0 / 60.0)
++				if i % 60 == 0:
++					await process_frame
++			if i % 30 == 0:
++				(hashes_a if pass_i == 0 else hashes_b).append(str(SimHash.stateHash(h.S).gameplay))
++	var S = host_a.S
++	_ok(S.frame != null and not hud._pm_sim.is_empty() and hud._pm_state.get("trails", {}).has(0) and hud._pm_state["trails"][0].size() >= 2, "planet map: a real match on the default planet feeds it (%d points in four seconds)" % (hud._pm_state.get("trails", {}).get(0, PackedVector3Array()) as PackedVector3Array).size())
++	_ok(hud._globe_land.built, "planet map: the land is the match's own planet, copied from its bake")
++	_ok((hud._pm_sim["places"] as Array).size() > 3 and (hud._pm_sim["ring"] as Array).size() == 2, "planet map: the planet's places and the ring you are on come with it (%d places)" % (hud._pm_sim["places"] as Array).size())
++	_ok(hashes_a == hashes_b and hashes_a.size() == 8, "planet map: the same match with and without the map has the same sim state throughout")
++	UiData.set_feature("planet_map", null)
++	hud.queue_free()
++	await process_frame
+ 
+ 
+ # --- Accessibility's swing review: the new words, the world_turning row, no chips in the peak shot --------------------------
+@@ -2826,11 +3010,13 @@
+ 	S.stage = null
+ 	var c7: Array = UiSimBridge.calls(S)
+ 	_ok(c1 == [4800.0] and c2.is_empty() and c3.is_empty() and c4 == [5000.0] and c5.is_empty() and c6.is_empty() and c7.is_empty(), "co-op: the brink's call reads from state: where his partner in the other fight stands while he is on his brink (the foe, one who is out, the same fight, 1v1 and the flag off give none)")
+-	var feed: Dictionary = UiPlanetMap.feed_from_strip({"W": 9600.0, "segs": [], "fighters": [{"x": 100.0}], "calls": [4800.0]}, 0)
+-	var feed0: Dictionary = UiPlanetMap.feed_from_strip({"W": 9600.0, "segs": [], "fighters": [{"x": 100.0}]}, 0)
+-	var near: Dictionary = UiPlanetMap.call_point({"lon": 0.1, "lat": 0.0}, 0.0, 0.0, Vector2(50.0, 50.0), 40.0)
+-	var far: Dictionary = UiPlanetMap.call_point({"lon": PI + 0.3, "lat": 0.0}, 0.0, 0.0, Vector2(50.0, 50.0), 40.0)
+-	_ok((feed["calls"] as Array).size() == 1 and (feed0["calls"] as Array).is_empty() and UiPlanetMap.sig({}, feed) != UiPlanetMap.sig({}, feed0), "co-op: the globe's feed carries the call and its redraw key changes with it")
++	var line: Dictionary = _pm_state_of([{"x": 100.0}])
++	var feed: Dictionary = UiPlanetMap.feed(line, [4800.0])
++	var feed0: Dictionary = UiPlanetMap.feed(line, [])
++	var face := Basis()
++	var near: Dictionary = UiPlanetMap.call_point(Vector3(0.1, 0.0, 1.0).normalized(), face, Vector2(50.0, 50.0), 40.0)
++	var far: Dictionary = UiPlanetMap.call_point(Vector3(0.3, 0.0, -1.0).normalized(), face, Vector2(50.0, 50.0), 40.0)
++	_ok((feed["calls"] as Array).size() == 1 and (feed0["calls"] as Array).is_empty() and UiPlanetMap.sig({}, feed, face, Rect2(0, 0, 80, 80)) != UiPlanetMap.sig({}, feed0, face, Rect2(0, 0, 80, 80)), "co-op: the globe's feed carries the call and its redraw key changes with it")
+ 	_ok(not bool(near["far"]) and (near["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) < 40.0 and bool(far["far"]) and absf((far["at"] as Vector2).distance_to(Vector2(50.0, 50.0)) - 40.0) < 0.01, "co-op: a call on the near side sits on his place; round the back it is pinned to the rim in his direction")
+ 	var lay2 := UiLayout.new()
+ 	lay2.strip = Rect2(0.0, 0.0, 1000.0, 20.0)
+--- a/ui/widgets/ui_planet_map.gd
++++ b/ui/widgets/ui_planet_map.gd
+@@ -1,225 +1,324 @@
+ class_name UiPlanetMap
+ extends RefCounted
+-## The planet map (docs/ui/planet-map.md): a small globe at the foot of the screen with the fight's trail round the planet and the pair on it, no labels, numbers or icons.
+-## A stand-in until Simulation's planet-direction API is out: it reads `planet_map_fn() -> {"pair": [dir, dir], "tick": int}` from the host, where a dir is a Vector3 (a unit
+-## direction on the planet) or a Dictionary {"lon": radians, "lat": radians}; with no feed the pair is read off the planet strip's data (the ring's x as a longitude on the
+-## equator, the only planet position the fight has today) and the biome segments are the land. Drawn from points, never a shader, so the Compatibility renderer and the web
+-## build draw it as they draw everything else. The trail is sampled every SAMPLE_TICKS ticks of the feed's tick and kept for the whole match (decimated, never cut).
+-## It only reads: nothing here touches the sim, and nothing pulses or fades (the area is under the flash threshold at every supported size).
+-
+-const SAMPLE_TICKS := 15
+-const MAX_TRAIL := 2400          # points kept; when full the older half is thinned to every other point, so the whole match is always there
+-const STEP := 0.0087266          # the globe turns in half-degree steps, so it redraws only when it has turned
+-const LAND_ROWS: Array = [-0.36, -0.18, 0.0, 0.18, 0.36]
+-const LAND_ALPHA := 0.55
+-
+-
+-## A direction (Vector3 or {lon, lat}) as [lon, lat] in radians.
+-static func lonlat(d) -> Array:
+-	if d is Vector3:
+-		var v: Vector3 = (d as Vector3).normalized()
+-		return [atan2(v.x, v.z), asin(clampf(v.y, -1.0, 1.0))]
+-	if d is Dictionary:
+-		return [float((d as Dictionary).get("lon", 0.0)), float((d as Dictionary).get("lat", 0.0))]
+-	return [0.0, 0.0]
+-
+-
+-## The stand-in feed from the planet strip's data: each fighter's ring x as a longitude on the equator.
+-static func feed_from_strip(data: Dictionary, tick: int) -> Dictionary:
+-	var W: float = float(data.get("W", 9600.0))
+-	var pair: Array = []
+-	for f in data.get("fighters", []):
+-		pair.append({"lon": fposmod(float((f as Dictionary).get("x", 0.0)), W) / W * TAU, "lat": 0.0})
+-	var calls: Array = []
+-	for cx in data.get("calls", []):
+-		calls.append({"lon": fposmod(float(cx), W) / W * TAU, "lat": 0.0})   # the partners on their brink in the other fight (UiSimBridge.calls)
+-	return {"pair": pair, "tick": tick, "segs": data.get("segs", []), "W": W, "calls": calls}
+-
+-
+-## The longitude and latitude the globe faces: the pair's middle by the short way round (one point when together).
+-static func centre(pair: Array) -> Array:
+-	if pair.is_empty():
+-		return [0.0, 0.0]
+-	var p0: Array = lonlat(pair[0])
+-	if pair.size() < 2:
+-		return p0
+-	var p1: Array = lonlat(pair[1])
+-	var dl: float = wrapf(float(p1[0]) - float(p0[0]), -PI, PI)
+-	return [float(p0[0]) + dl * 0.5, (float(p0[1]) + float(p1[1])) * 0.5]
+-
+-
+-## The step the centre is held to (so the layer redraws only when the globe has turned).
+-static func turned(v: float) -> float:
+-	return roundf(v / STEP) * STEP
+-
+-
+-## A point on the sphere as a disc offset and its depth: x and y in -1..1 (y down), z > 0 on the near side.
+-static func project(lon: float, lat: float, clon: float, clat: float) -> Vector3:
+-	var dl: float = lon - clon
+-	var cl: float = cos(lat)
+-	var x: float = cl * sin(dl)
+-	var y: float = cos(clat) * sin(lat) - sin(clat) * cl * cos(dl)
+-	var z: float = sin(clat) * sin(lat) + cos(clat) * cl * cos(dl)
+-	return Vector3(x, -y, z)
+-
+-
+-## Add a position to the trail when a sample is due; returns true when it changed. A tick that went backwards (a new match) clears it first.
+-static func sample(state: Dictionary, feed: Dictionary) -> bool:
+-	var tick: int = int(feed.get("tick", 0))
+-	var last: int = int(state.get("last_tick", -1000000))
+-	var pair: Array = feed.get("pair", [])
+-	if pair.is_empty():
++## The planet map (docs/ui/planet-map.md; the stand-in's page docs/ep/proposals/pile-on-feel.md section 3): a globe at the foot of the screen with a red line where you have flown, the ring you are on as a faint
++## loop, and the cities as specks. No enemies, labels, numbers or arrows. The planet's land under it is UiGlobeLand's.
++##
++## Where a body is on the planet is read from the sim's own line (S.frame: a great circle, the point at strip x0 and the heading there), the same sums SimField.placeIn does, done here so that nothing in the
++## sim is called or written: the line turns when the ring swings, so the trail follows the real path. A world with no line (the hand-made arena, an older planet) has no map. Display only, in single floats.
++##
++## `feed` is what the sim says now: {"tick", "seed", "marks": [{"slot", "dir"}] (who is on the map), "paths": [{"slot", "dir", "out"}] (whose flight is drawn), "ring": [point, heading] (the line), "calls": [dir],
++## "places": [{"dir", "city"}]}. `state` is the map's own memory
++## (the trails and which way the globe faces). Nothing pulses or fades.
++
++const SIZES: Dictionary = {"small": 1.0 / 7.0, "medium": 0.2, "large": 0.25}   # the disc's width as a share of the screen's height ...
++const MOST_AREA := 0.027                    # ... and never more than this share of the screen's area (the turning globe stays under the 2.8% a flash needs): Large is trimmed below a quarter on most screens
++const LAP := TAU                            # the newest lap's worth of flight is drawn full width, older flight thinner
++const TURN_MOST := 2.1                      # the globe never turns faster than this, radians a second
++const SAMPLE_TICKS := 8
++const MAX_TRAIL := 700                      # points kept in one trail; when full the older half is thinned to every other point, so the whole match is always there
++const STEP_COS := 0.999945                  # a new point once the body has moved 0.6 degrees
++const BREAK_COS := 0.9063                   # a jump of more than 25 degrees between samples is not flight (a return from out, a new place): the line breaks there
++const NEW_MATCH_TICKS := 120                # the tick running back further than this is a new match (a network rollback runs back less)
++const EASE := 6.0                           # how quickly the globe turns to face the fight, per second
++const REDUCED_STEP_COS := 0.819             # Reduce motion: the globe holds still until the fight is 35 degrees from its middle, then turns in one cut
++const TRAIL := Color(0.96, 0.20, 0.16)
++const UNDER := Color(0.0, 0.0, 0.0, 0.7)
++
++
++static func diameter(vp: Vector2, size_key: String) -> float:
++	if not SIZES.has(size_key):
++		return 0.0
++	return floorf(minf(float(SIZES[size_key]) * vp.y, sqrt(MOST_AREA * 4.0 / PI * vp.x * vp.y)))
++
++
++## The planet direction of strip (x, z) on the sim's line: SimField.placeIn's sums, read only.
++static func dir_of(frame, x: float, z: float) -> Vector3:
++	var a: float = SimWrap.sdx(float(frame.x0), x) / SimField.R
++	var p := Vector3(frame.px, frame.py, frame.pz)
++	var t := Vector3(frame.tx, frame.ty, frame.tz)
++	var q: Vector3 = p * cos(a) + t * sin(a)
++	if z != 0.0:
++		var b: float = z / SimField.R
++		q = q * cos(b) + t.cross(p) * sin(b)
++	return q.normalized()
++
++
++## What the sim says now. The people are on the map and their flights are drawn (two at most), never an enemy the computer drives; with nobody playing, the first two are on it and the first one's flight is drawn.
++## `calls` are strip x places (a partner on his brink in the other fight). {} where there is no line.
++static func feed(S, calls: Array = []) -> Dictionary:
++	if S == null or S.frame == null or SimField.R <= 0.0:
++		return {}
++	var fr = S.frame
++	var n: int = S.fighters.size()
++	var people: Array = []
++	for i in range(n):
++		var f = S.fighters[i]
++		if f.ai == null and (f.hd == null or f.hd.kind == 0) and people.size() < 2:
++			people.append(i)
++	var shown: Array = [0, 1] if people.is_empty() else people.duplicate()
++	var paths: Array = people if not people.is_empty() else [0]
++	var out := {"tick": int(S.tick), "seed": int(fr.seed), "marks": [], "paths": [], "calls": [], "ring": [Vector3(fr.px, fr.py, fr.pz), Vector3(fr.tx, fr.ty, fr.tz)]}
++	for i in range(shown.size()):
++		var k: int = int(shown[i])
++		if k < n and not S.fighters[k].out:
++			out["marks"].append({"slot": i, "dir": dir_of(fr, float(S.fighters[k].x), float(S.fighters[k].z))})
++	for k2 in paths:
++		if int(k2) < n:
++			var g = S.fighters[int(k2)]
++			out["paths"].append({"slot": int(k2), "dir": dir_of(fr, float(g.x), float(g.z)), "out": bool(g.out)})
++	for cx in calls:
++		out["calls"].append(dir_of(fr, float(cx), 0.0))
++	return out
++
++
++## Add the flights' places to their trails when a sample is due; returns true when a trail changed.
++static func sample(state: Dictionary, feed_now: Dictionary) -> bool:
++	if feed_now.is_empty():
+ 		return false
++	var tick: int = int(feed_now.get("tick", 0))
++	var seed: int = int(feed_now.get("seed", 0))
++	if state.has("tick") and (seed != int(state.get("seed", seed)) or tick < int(state["tick"]) - NEW_MATCH_TICKS):
++		state.clear()
++	state["seed"] = seed
++	if state.has("tick") and tick - int(state["tick"]) < SAMPLE_TICKS:
++		return false
++	state["tick"] = tick
++	var trails: Dictionary = state.get("trails", {})
++	var gaps: Dictionary = state.get("gaps", {})
+ 	var changed := false
+-	if tick < last:
+-		state["trail"] = PackedFloat32Array()
+-		state["last_tick"] = -1000000
+-		last = -1000000
++	for p in feed_now.get("paths", []):
++		var k: int = int((p as Dictionary)["slot"])
++		if bool((p as Dictionary).get("out", false)):
++			gaps[k] = true
++			continue
++		var d: Vector3 = (p as Dictionary)["dir"]
++		var tr: PackedVector3Array = trails.get(k, PackedVector3Array())
++		if tr.is_empty():
++			tr.append(d)
++		else:
++			var along: float = tr[tr.size() - 1].dot(d)
++			if bool(gaps.get(k, false)) or along < BREAK_COS:
++				tr.append(Vector3.ZERO)   # the break
++				tr.append(d)
++			elif along < STEP_COS:
++				tr.append(d)
++			else:
++				continue
++		gaps[k] = false
++		if tr.size() > MAX_TRAIL:
++			tr = _thin(tr)
++		trails[k] = tr
+ 		changed = true
+-	if tick - last < SAMPLE_TICKS:
+-		return changed
+-	var c: Array = centre(pair)
+-	var tr: PackedFloat32Array = state.get("trail", PackedFloat32Array())
+-	tr.append(float(c[0]))
+-	tr.append(float(c[1]))
+-	if tr.size() > MAX_TRAIL * 2:
+-		var thin := PackedFloat32Array()
+-		var half: int = tr.size() / 4   # the older half of the points, thinned to every other one
+-		for k in range(0, half, 2):
+-			thin.append(tr[k * 2])
+-			thin.append(tr[k * 2 + 1])
+-		for i in range(half * 2, tr.size()):
+-			thin.append(tr[i])
+-		tr = thin
+-	state["trail"] = tr
+-	state["last_tick"] = tick
+-	return true
+-
+-
+-## The redraw key: the globe's turn, the trail's length, the pair's places at a pixel's worth, the land.
+-static func sig(state: Dictionary, feed: Dictionary) -> Array:
+-	var pair: Array = feed.get("pair", [])
+-	var c: Array = centre(pair)
+-	var key: Array = [int(roundf(float(c[0]) / STEP)), int(roundf(float(c[1]) / STEP)), (state.get("trail", PackedFloat32Array()) as PackedFloat32Array).size(), pair.size()]
+-	for d in pair:
+-		var p: Array = lonlat(d)
+-		key.append(int(roundf(float(p[0]) / (STEP * 2.0))))
+-		key.append(int(roundf(float(p[1]) / (STEP * 2.0))))
+-	if UiData.feature("brink_mark"):
+-		var cl: Array = feed.get("calls", [])
+-		key.append(cl.size())
+-		for cd in cl:
+-			var cp: Array = lonlat(cd)
+-			key.append(int(roundf(float(cp[0]) / (STEP * 2.0))))
+-			key.append(int(roundf(float(cp[1]) / (STEP * 2.0))))
+-	return key
++	state["trails"] = trails
++	state["gaps"] = gaps
++	if changed:
++		var older: Dictionary = {}
++		for k3 in trails:
++			older[k3] = lap_start(trails[k3])
++		state["older"] = older
++	return changed
++
++
++## The index where the newest lap's worth of a trail begins (0 while it has not flown a lap).
++static func lap_start(tr: PackedVector3Array) -> int:
++	var flown: float = 0.0
++	var i: int = tr.size() - 1
++	while i > 0:
++		if tr[i] != Vector3.ZERO and tr[i - 1] != Vector3.ZERO:
++			flown += acos(clampf(tr[i].dot(tr[i - 1]), -1.0, 1.0))
++			if flown >= LAP:
++				return i
++		i -= 1
++	return 0
++
++
++## The older half with every other point (the breaks all kept), the newer half whole.
++static func _thin(tr: PackedVector3Array) -> PackedVector3Array:
++	var out := PackedVector3Array()
++	var half: int = tr.size() / 2
++	var odd := false
++	for i in range(half):
++		if tr[i] == Vector3.ZERO or i == 0 or tr[i - 1] == Vector3.ZERO:
++			out.append(tr[i])
++			odd = false
++			continue
++		odd = not odd
++		if not odd:
++			out.append(tr[i])
++	out.append_array(tr.slice(half))
++	return out
+ 
+ 
+-## A partner's call on the globe (the brink in the other fight of a 2v2): on the near side the mark sits on his place; on the far side it is pinned to the rim in his direction, pointing out, so the call
+-## is read as "that way" at the edge. {at, dir, far}.
+-static func call_point(d, clon: float, clat: float, c: Vector2, r: float) -> Dictionary:
+-	var p: Array = lonlat(d)
+-	var q: Vector3 = project(float(p[0]), float(p[1]), clon, clat)
+-	var v := Vector2(q.x, q.y)
+-	var dir: Vector2 = v.normalized() if v.length() > 0.001 else Vector2(0.0, -1.0)
++## Which way the globe faces, as the basis (right, up, toward the player): the middle of the marks, or the first flight's own place when they are more than a quarter turn apart. It turns there smoothly
++## (in one cut under Reduce motion), and its "up" is carried along, so crossing a pole never spins the map.
++static func view(state: Dictionary, feed_now: Dictionary, dt: float, reduced: bool) -> Basis:
++	var marks: Array = feed_now.get("marks", [])
++	var paths: Array = feed_now.get("paths", [])
++	var target: Vector3 = state.get("c", Vector3(0.0, 0.0, 1.0))
++	var mine: Vector3 = (paths[0] as Dictionary)["dir"] if not paths.is_empty() else target
++	if not marks.is_empty():
++		var sum := Vector3.ZERO
++		var together := true
++		for m in marks:
++			var d: Vector3 = (m as Dictionary)["dir"]
++			together = together and d.dot((marks[0] as Dictionary)["dir"]) > 0.0
++			sum += d
++		target = sum.normalized() if together else mine
++	elif not paths.is_empty():
++		target = mine
++	var c: Vector3 = state.get("c", target)
++	if not state.has("c"):
++		c = target
++	elif reduced:
++		if c.dot(target) < REDUCED_STEP_COS:
++			c = target
++	elif dt > 0.0 and c.dot(target) < 0.9999995:
++		var angle: float = acos(clampf(c.dot(target), -1.0, 1.0))
++		var axis: Vector3 = c.cross(target)
++		if axis.length() < 0.0001:
++			axis = state.get("up", Vector3.UP)   # straight behind: any way round, always the same one
++			axis -= c * axis.dot(c)
++		c = c.rotated(axis.normalized(), minf(angle * (1.0 - exp(-EASE * dt)), TURN_MOST * dt)).normalized()
++	var up: Vector3 = state.get("up", Vector3.UP)
++	up -= c * up.dot(c)
++	if up.length() < 0.1:
++		up = Vector3.RIGHT - c * c.x
++	up = up.normalized()
++	state["c"] = c
++	state["up"] = up
++	return Basis(up.cross(c).normalized(), up, c)
++
++
++## A planet direction on the disc: x right and y down in -1..1, z above 0 on the near side.
++static func project(d: Vector3, v: Basis) -> Vector3:
++	return Vector3(d.dot(v.x), -d.dot(v.y), d.dot(v.z))
++
++
++## Where a mark goes: on its place on the near side, pinned to the rim in its direction when it is round the back. {at, dir, far}.
++static func call_point(d: Vector3, v: Basis, c: Vector2, r: float) -> Dictionary:
++	var q: Vector3 = project(d, v)
++	var flat := Vector2(q.x, q.y)
++	var dir: Vector2 = flat.normalized() if flat.length() > 0.001 else Vector2(0.0, -1.0)
+ 	if q.z <= 0.02:
+ 		return {"at": c + dir * r, "dir": dir, "far": true}
+-	return {"at": c + v * r, "dir": dir, "far": false}
++	return {"at": c + flat * r, "dir": dir, "far": false}
+ 
+ 
+-## The call's mark: a steady triangle (a shape beside the pair's circle and diamond), pointing down at his place, or out from the rim when he is round the back.
+-static func _call_mark(ci: CanvasItem, cp: Dictionary, size: float, alpha: float) -> void:
+-	var far: bool = bool(cp["far"])
+-	var pointing: Vector2 = cp["dir"] if far else Vector2(0.0, 1.0)
++## The call's mark: a steady triangle (a shape beside the circle and the diamond), pointing down at the place, or out from the rim when it is round the back.
++static func _call_mark(ci: CanvasItem, cp: Dictionary, size: float) -> void:
++	var pointing: Vector2 = cp["dir"] if bool(cp["far"]) else Vector2(0.0, 1.0)
+ 	var nrm := Vector2(-pointing.y, pointing.x)
+ 	var tip: Vector2 = cp["at"]
+ 	var bc: Vector2 = tip - pointing * size * 1.7
+ 	var tri := PackedVector2Array([tip, bc + nrm * size, bc - nrm * size])
+-	UiIcons.fill_poly(ci, tri, Color(UiLook.col(UiLook.INK), alpha))
+-	ci.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.0, 0.0, 0.0, 0.85 * alpha), 1.5, true)
++	UiIcons.fill_poly(ci, tri, Color(UiLook.col(UiLook.INK)))
++	ci.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
++
++
++## The redraw key: anything that would move by a pixel.
++static func sig(state: Dictionary, feed_now: Dictionary, v: Basis, rect: Rect2) -> Array:
++	var r: float = rect.size.x * 0.5
++	var key: Array = [Vector2i(rect.position), int(rect.size.x), Vector3i((v.z * r).round()), Vector3i((v.y * r).round())]
++	var trails: Dictionary = state.get("trails", {})
++	for k in trails:
++		var tr: PackedVector3Array = trails[k]
++		key.append(tr.size())
++		key.append(Vector3i((tr[tr.size() - 1] * r).round()))
++	for m in feed_now.get("marks", []):
++		key.append(Vector3i(((m as Dictionary)["dir"] * r).round()))
++	for lv in feed_now.get("ring", []):
++		key.append(Vector3i(((lv as Vector3) * r).round()))
++	for cd in feed_now.get("calls", []):
++		key.append(Vector3i((cd * r).round()))
++	return key
+ 
+ 
+-## The runs of a line of [lon, lat] points that are on the near side, as screen polylines.
+-static func _runs(pts: Array, clon: float, clat: float, c: Vector2, r: float) -> Array:
++## The ring you are on, as points round the great circle the sim's line is (empty with none).
++static func ring_points(feed_now: Dictionary) -> PackedVector3Array:
++	var out := PackedVector3Array()
++	var line: Array = feed_now.get("ring", [])
++	if line.size() == 2:
++		for i in range(97):
++			var a: float = float(i) / 96.0 * TAU
++			out.append((line[0] as Vector3) * cos(a) + (line[1] as Vector3) * sin(a))
++	return out
++
++
++## The near-side runs of a trail as screen polylines.
++static func runs(tr: PackedVector3Array, v: Basis, c: Vector2, r: float) -> Array:
++	var local: PackedVector3Array = tr * Transform3D(v, Vector3.ZERO)   # into the view's own axes, in one native pass
+ 	var out: Array = []
+ 	var cur := PackedVector2Array()
+-	for p in pts:
+-		var q: Vector3 = project(float(p[0]), float(p[1]), clon, clat)
+-		if q.z > 0.02:
+-			cur.append(c + Vector2(q.x, q.y) * r)
+-		elif cur.size() > 0:
+-			out.append(cur)
++	for i in range(local.size()):
++		var q: Vector3 = local[i]
++		if q.z > 0.02 and tr[i] != Vector3.ZERO:
++			cur.append(Vector2(c.x + q.x * r, c.y - q.y * r))
++		elif not cur.is_empty():
++			if cur.size() > 1:
++				out.append(cur)
+ 			cur = PackedVector2Array()
+-	if cur.size() > 0:
++	if cur.size() > 1:
+ 		out.append(cur)
+ 	return out
+ 
+ 
+-## Draw the globe in `rect` (the HUD's map slot). `state` holds the trail; `feed` the pair now (and the land).
+-static func draw(ci: CanvasItem, rect: Rect2, state: Dictionary, feed: Dictionary, s: float, alpha: float) -> void:
+-	if rect.size.x <= 0.0 or alpha <= 0.01:
++## Draw the trails, the marks and the rim over the land.
++static func draw(ci: CanvasItem, rect: Rect2, state: Dictionary, feed_now: Dictionary, v: Basis, s: float) -> void:
++	if rect.size.x <= 0.0 or feed_now.is_empty():
+ 		return
+-	var pair: Array = feed.get("pair", [])
+-	var cc: Array = centre(pair)
+-	var clon: float = turned(float(cc[0]))
+-	var clat: float = turned(float(cc[1]))
+-	var r: float = minf(rect.size.x, rect.size.y) * 0.5
++	var r: float = rect.size.x * 0.5
+ 	var c: Vector2 = rect.get_center()
+-	var ink := Color(UiLook.col(UiLook.INK), alpha)
+-	var edge := Color(UiLook.col(UiLook.EDGE), 0.7 * alpha)
+-	ci.draw_circle(c, r, Color(UiLook.col(UiLook.SCRIM), 0.8 * alpha))
+-	# The land: the biome bands along the equator (the stand-in for Rendering's far map), muted so the trail reads against it.
+-	var W: float = float(feed.get("W", 9600.0))
+-	for seg in feed.get("segs", []):
+-		var a0: float = float(seg[0]) / W * TAU
+-		var a1: float = float(seg[1]) / W * TAU
+-		var n: int = maxi(2, int(ceil((a1 - a0) / 0.1)))
+-		var col := Color(UiLook.col(UiLook.BIOME.get(seg[2], "#666666")), LAND_ALPHA * alpha)
+-		for row in LAND_ROWS:
+-			var line: Array = []
+-			for i in range(n + 1):
+-				line.append([a0 + (a1 - a0) * float(i) / float(n), float(row)])
+-			for run in _runs(line, clon, clat, c, r):
+-				if (run as PackedVector2Array).size() >= 2:
+-					ci.draw_polyline(run, col, maxf(r * 0.2, 2.0), false)
+-	# The trail: a still line of the whole match, drawn over the land.
+-	var tr: PackedFloat32Array = state.get("trail", PackedFloat32Array())
+-	if tr.size() >= 4:
+-		var pts: Array = []
+-		var prev_lon: float = tr[0]
+-		var acc: float = tr[0]
+-		for i in range(0, tr.size(), 2):
+-			acc += wrapf(tr[i] - prev_lon, -PI, PI)   # unwrapped, so a lap is a line round the globe
+-			prev_lon = tr[i]
+-			pts.append([acc, tr[i + 1]])
+-		for run in _runs(pts, clon, clat, c, r):
+-			if (run as PackedVector2Array).size() >= 2:
+-				ci.draw_polyline(run, Color(0.0, 0.0, 0.0, 0.55 * alpha), maxf(3.0 * s, 3.0), true)
+-				ci.draw_polyline(run, ink, maxf(1.6 * s, 1.5), true)
+-	# The pair: a circle for the first fighter, a diamond for the second (a shape each, never a colour alone); one point when they are together.
+-	var tiny: float = maxf(r * 0.16, 2.5)
++	var ink := Color(UiLook.col(UiLook.INK))
++	var w: float = maxf(r * 0.04, 2.0)
++	var trails: Dictionary = state.get("trails", {})
++	# The cities, faint specks (standing or not: the map counts nothing), then the ring you are on.
++	for pl in feed_now.get("places", []):
++		var q: Vector3 = project((pl as Dictionary)["dir"], v)
++		if q.z > 0.05:
++			ci.draw_circle(c + Vector2(q.x, q.y) * (r - w), maxf(r * (0.022 if bool((pl as Dictionary).get("city", false)) else 0.012), 1.0), Color(ink, 0.4))
++	for loop in runs(ring_points(feed_now), v, c, r - w):
++		ci.draw_polyline(loop, Color(ink, 0.38), maxf(r * 0.016, 1.0), true)
++	var live: Dictionary = {}   # where each flight is now: the line reaches its mark between samples
++	for p in feed_now.get("paths", []):
++		if not bool((p as Dictionary).get("out", false)):
++			live[int((p as Dictionary)["slot"])] = (p as Dictionary)["dir"]
++	for k in trails:
++		var tr: PackedVector3Array = (trails[k] as PackedVector3Array).duplicate()
++		if live.has(k) and not tr.is_empty() and tr[tr.size() - 1].dot(live[k]) > BREAK_COS:
++			tr.append(live[k])
++		var from: int = clampi(int((state.get("older", {}) as Dictionary).get(k, 0)), 0, maxi(tr.size() - 1, 0))
++		if from > 0:
++			for old in runs(tr.slice(0, from + 1), v, c, r - w):
++				ci.draw_polyline(old, TRAIL, maxf(w * 0.45, 1.0), true)
++		var lines: Array = runs(tr.slice(from), v, c, r - w)
++		for line in lines:
++			ci.draw_polyline(line, UNDER, w + maxf(r * 0.04, 2.0), true)
++		for line2 in lines:
++			ci.draw_polyline(line2, TRAIL, w, true)
++	# The marks: a circle for the first, a diamond for the second; one when they are together; smaller and on the rim when round the back.
++	var tiny: float = maxf(r * 0.1, 3.0)
+ 	var drawn: Array = []
+-	for i in range(pair.size()):
+-		var p: Array = lonlat(pair[i])
+-		var q: Vector3 = project(float(p[0]), float(p[1]), clon, clat)
+-		if q.z <= 0.02:
+-			continue
+-		var at: Vector2 = c + Vector2(q.x, q.y) * r
++	for m in feed_now.get("marks", []):
++		var at: Dictionary = call_point((m as Dictionary)["dir"], v, c, r - tiny)
++		var pos: Vector2 = at["at"]
+ 		var together := false
+ 		for o in drawn:
+-			together = together or at.distance_to(o) < tiny * 1.2
++			together = together or pos.distance_to(o) < tiny * 1.2
+ 		if together:
+ 			continue
+-		drawn.append(at)
+-		if i == 0:
+-			ci.draw_circle(at, tiny * 1.35, Color(0.0, 0.0, 0.0, 0.8 * alpha))
+-			ci.draw_circle(at, tiny, ink)
++		drawn.append(pos)
++		var size: float = tiny * (0.7 if bool(at["far"]) else 1.0)
++		if int((m as Dictionary)["slot"]) == 0:
++			ci.draw_circle(pos, size * 1.35, Color(0.0, 0.0, 0.0, 0.85))
++			ci.draw_circle(pos, size, ink)
+ 		else:
+-			var d: float = tiny * 1.25
+-			var dia := PackedVector2Array([at + Vector2(0, -d), at + Vector2(d, 0), at + Vector2(0, d), at + Vector2(-d, 0)])
++			var d: float = size * 1.3
++			var dia := PackedVector2Array([pos + Vector2(0, -d), pos + Vector2(d, 0), pos + Vector2(0, d), pos + Vector2(-d, 0)])
+ 			ci.draw_colored_polygon(dia, ink)
+-			ci.draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color(0.0, 0.0, 0.0, 0.8 * alpha), 1.5, true)
++			ci.draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color(0.0, 0.0, 0.0, 0.85), 1.5, true)
+ 	if UiData.feature("brink_mark"):
+-		for cd in feed.get("calls", []):
+-			_call_mark(ci, call_point(cd, clon, clat, c, r), tiny * 1.1, alpha)
+-	ci.draw_arc(c, r, 0.0, TAU, 40, edge, maxf(1.5 * s, 1.5), true)
++		for cd in feed_now.get("calls", []):
++			_call_mark(ci, call_point(cd, v, c, r), tiny * 1.1)
++	var rim: float = maxf(2.5 * s, 2.5)
++	ci.draw_arc(c, r - rim * 0.5, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.8), rim, true)   # inside the box: the globe is no bigger than its size says
++	ci.draw_arc(c, r - rim, 0.0, TAU, 64, Color(UiLook.col(UiLook.EDGE), 0.75), maxf(1.2 * s, 1.2), true)
+--- a/ui/widgets/ui_split.gd
++++ b/ui/widgets/ui_split.gd
+@@ -269,6 +269,24 @@
+ 	return out
+ 
+ 
++## A chip or marker that would meet the planet map (top left) stands just under it instead. `size` is the marker's own where it has one.
++static func chips_off_map(lay: UiLayout, chips: Array, big: bool = false) -> Array:
++	if lay.map.size.y <= 0.0:
++		return chips
++	var out: Array = []
++	var gap: float = 6.0 * lay.s
++	for e in chips:
++		var sz: Vector2 = e["size"] if e.has("size") else pointer_size(lay.s, big)
++		var p: Vector2 = e["pos"]
++		if Rect2(p - sz * 0.5, sz).intersects(lay.map.grow(gap * 0.5)):
++			var moved: Dictionary = (e as Dictionary).duplicate()
++			moved["pos"] = Vector2(p.x, lay.map.end.y + gap + sz.y * 0.5)
++			out.append(moved)
++		else:
++			out.append(e)
++	return out
++
++
+ ## The y of a chip that rides the bottom edge: just above the planet strip (or the safe area's foot where there is none).
+ static func _edge_y(lay: UiLayout, big: bool = false) -> float:
+ 	var psz: Vector2 = pointer_size(lay.s, big)
+diff --git a/ui/widgets/ui_globe_land.gd b/ui/widgets/ui_globe_land.gd
+new file mode 100644
+--- /dev/null
++++ b/ui/widgets/ui_globe_land.gd
+@@ -0,0 +1,135 @@
++class_name UiGlobeLand
++extends ColorRect
++## The planet map's land: one quad whose shader shows the match's own planet as a globe (docs/ui/planet-map.md). The land is the field's bake (the sim reads it whole before a match; sim/world/field.gd):
++## a lattice of nodes on a cube's six faces, each with its height and biome. It is copied once into a small picture, a face a frame, and read here only. Turning the globe changes three numbers in the shader.
++## With no land yet the disc is plain.
++
++const SHADER := """
++shader_type canvas_item;
++uniform sampler2D land : filter_linear, repeat_disable;
++uniform vec3 v_right;
++uniform vec3 v_up;
++uniform vec3 v_fwd;
++uniform vec3 face_n[6];
++uniform vec3 face_a[6];
++uniform vec3 face_b[6];
++uniform float cells = 75.0;
++uniform bool has_land = false;
++uniform vec4 plain = vec4(0.10, 0.22, 0.34, 1.0);
++void fragment() {
++	vec2 p = UV * 2.0 - 1.0;
++	float r2 = dot(p, p);
++	if (r2 > 1.0) { discard; }
++	float depth = sqrt(1.0 - r2);
++	vec3 col = plain.rgb;
++	if (has_land) {
++		vec3 d = v_right * p.x - v_up * p.y + v_fwd * depth;
++		vec3 a = abs(d);
++		int f = (a.x >= a.y && a.x >= a.z) ? (d.x > 0.0 ? 0 : 1) : ((a.y >= a.z) ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5));
++		float k = dot(d, face_n[f]);
++		vec2 st = atan(vec2(dot(d, face_a[f]), dot(d, face_b[f])) / k) * (4.0 / 3.14159265);
++		vec2 ij = (st * 0.5 + 0.5) * cells;
++		vec2 at = vec2((float(f) * (cells + 1.0) + ij.x + 0.5) / (6.0 * (cells + 1.0)), (ij.y + 0.5) / (cells + 1.0));
++		col = texture(land, at).rgb;
++	}
++	COLOR = vec4(col * (0.62 + 0.38 * depth), 0.94);
++}
++"""
++
++## By the field's stored biome (WorldPlanet.BIO_*, then the settlements' village and city), muted so the red trail reads over them.
++const COLOURS: Array = ["#1d4a6e", "#4d7a35", "#27572c", "#ab8c4c", "#6b645a", "#c3ced6", "#8fa4b4", "#7d8087", "#8b8e96"]
++const SEA := 0
++
++var _mat: ShaderMaterial
++var _field = null
++var _side := 0
++var _face := 0                # faces copied so far
++var _bytes := PackedByteArray()
++var built := false
++
++
++func _init() -> void:
++	mouse_filter = Control.MOUSE_FILTER_IGNORE
++	visible = false
++
++
++func _material() -> ShaderMaterial:
++	if _mat == null:
++		var sh := Shader.new()
++		sh.code = SHADER
++		_mat = ShaderMaterial.new()
++		_mat.shader = sh
++		var n: Array = []
++		var a: Array = []
++		var b: Array = []
++		for f in WorldField.FACES:
++			n.append(Vector3(f[0][0], f[0][1], f[0][2]))
++			a.append(Vector3(f[1][0], f[1][1], f[1][2]))
++			b.append(Vector3(f[2][0], f[2][1], f[2][2]))
++		_mat.set_shader_parameter("face_n", n)
++		_mat.set_shader_parameter("face_a", a)
++		_mat.set_shader_parameter("face_b", b)
++		material = _mat
++	return _mat
++
++
++## Copy the next face of `field`'s bake (the whole picture after six calls). A new field starts again; null or an unread one leaves the disc plain.
++func take(field) -> void:
++	if field == null or not field.bakeDone:
++		if _field != null:
++			_field = null
++			built = false
++			_material().set_shader_parameter("has_land", false)
++		return
++	if not is_same(field, _field):
++		_field = field
++		_side = int(field.N) / int(field.stride) + 1
++		_face = 0
++		built = false
++		_bytes = PackedByteArray()
++		_bytes.resize(6 * _side * _side * 3)
++		_material().set_shader_parameter("has_land", false)
++	if built:
++		return
++	_copy_face(_face)
++	_face += 1
++	if _face >= 6:
++		var img := Image.create_from_data(6 * _side, _side, false, Image.FORMAT_RGB8, _bytes)
++		_material().set_shader_parameter("cells", float(_side - 1))
++		_material().set_shader_parameter("land", ImageTexture.create_from_image(img))
++		_material().set_shader_parameter("has_land", true)
++		built = true
++		_bytes = PackedByteArray()
++
++
++func _copy_face(face: int) -> void:
++	var cols: Array = []
++	for hex in COLOURS:
++		cols.append(Color.html(hex))
++	var h: PackedFloat32Array = _field.h
++	var b: PackedByteArray = _field.b
++	var side: int = _field.side
++	var stride: int = _field.stride
++	var base: int = face * side * side
++	for j in range(_side):
++		var row: int = base + j * stride * side
++		var o: int = (j * 6 * _side + face * _side) * 3
++		for i in range(_side):
++			var ix: int = row + i * stride
++			var col: Color = cols[SEA] if (h[ix] < 0.0 and int(b[ix]) < 5) else cols[mini(int(b[ix]), cols.size() - 1)]
++			_bytes[o] = col.r8
++			_bytes[o + 1] = col.g8
++			_bytes[o + 2] = col.b8
++			o += 3
++
++
++## Show the globe in `rect`, facing `view` (right, up, toward the player).
++func show_at(rect: Rect2, view: Basis, field) -> void:
++	take(field)
++	var m: ShaderMaterial = _material()
++	m.set_shader_parameter("v_right", view.x)
++	m.set_shader_parameter("v_up", view.y)
++	m.set_shader_parameter("v_fwd", view.z)
++	position = rect.position
++	size = rect.size
++	visible = true
+diff --git a/ui/widgets/ui_globe_land.gd.uid b/ui/widgets/ui_globe_land.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/ui/widgets/ui_globe_land.gd.uid
+@@ -0,0 +1 @@
++uid://bk385nblicewe

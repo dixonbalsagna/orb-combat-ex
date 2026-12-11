@@ -442,6 +442,12 @@
       "fullscreen": "[Füüĺĺ šçŕéééñ]",
       "windowed": "[Ŵííñďöŵéď]"
     },
+    "planet_map": {
+      "off": "[Öff]",
+      "small": "[Šmáĺĺ]",
+      "medium": "[Méďíüm]",
+      "large": "[Ĺáŕĝé]"
+    },
     "camera_split_line": {
       "later": "[Ĺáţéŕ]",
       "standard": "[Šţááñďáŕď]",

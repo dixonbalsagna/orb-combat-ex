@@ -47,7 +47,7 @@ var hub := UiEventHub.new()
 var layout := UiLayout.new()
 var anchor_fn: Callable = Callable()   # (slot: int) -> {pos: Vector2, h: float, visible: bool}
 var strip_fn: Callable = Callable()    # () -> Dictionary for UiStrip
-var planet_map_fn: Callable = Callable()   # () -> {"pair": [dir, dir], "tick": int, "segs": [...]} for UiPlanetMap (a stand-in reads the strip's data when this is not set); see docs/ui/planet-map.md
+var planet_map_fn: Callable = Callable()   # () -> UiPlanetMap's feed, for a demo or a test; in the game the bridge hands the live one (planet_map_live). docs/ui/planet-map.md
 var split_fn: Callable = Callable()    # () -> Dictionary: Camera's split record (see UiSplit); empty or invalid = one camera
 var opts: Dictionary = {
 	"silhouette": false,       # the body figure beside each plate: off by default; the host turns it on in training and as the accessibility default
@@ -310,8 +310,15 @@ var _alert_d: Dictionary = {}
 var _alert_eff: Dictionary = {}
 var _alert_marks: Array = []   # the alerts drawn this frame: one, or in split screen one a half
 var _alert_applying := false       # a preset is being applied: its rows must not turn it to Custom
-var _pm_state: Dictionary = {}     # the planet map's trail (UiPlanetMap.sample)
+var _pm_state: Dictionary = {}     # the planet map's trails and which way it faces (UiPlanetMap)
 var _pm_feed: Dictionary = {}
+var _pm_sim: Dictionary = {}       # the bridge's feed this frame, and the field its land is read from
+var _pm_field = null
+var _pm_view := Basis()
+var _pm_rect := Rect2()
+var _pm_under := 99.0              # seconds since a body was last behind the globe
+const PM_CLEAR_HOLD := 1.0         # the globe stays away this long after the body has left, so it does not blink
+var _globe_land: UiGlobeLand
 var _l_tug: UiLayer           # the beam struggle's track, meeting point and beat (UiTug), only while one is on
 var _tug_plan: Dictionary = {}
 var _l_many: UiLayer          # the many-body markers (UiMany): one layer for all of them
@@ -376,6 +383,8 @@ func _ready() -> void:
 	_l_strip_marks = _layer(_paint_strip_marks)
 	_l_ring_base = _layer(_paint_ring_base)
 	_l_ring = _layer(_paint_ring)
+	_globe_land = UiGlobeLand.new()   # the planet map's land, under its trail and marks
+	add_child(_globe_land)
 	_l_globe = _layer(_paint_globe)
 	_l_alert = _layer(_paint_alert)
 	_l_many = _layer(_paint_many)
@@ -472,6 +481,9 @@ func redraw_count() -> int:
 
 ## Fighters: readout profile ids ("protagonist", "anti_hero", "empress", "cyborg", or a stand-in's alias such as "stand_in_protagonist") and names.
 func setup(ids: Array, names: Array) -> void:
+	_pm_state = {}   # a new match: the planet map starts its trail again
+	_pm_sim = {}
+	_pm_field = null
 	hub.line_for = _line_for
 	hub.setup_fighters(ids, names)
 	_apply_vision()
@@ -793,11 +805,17 @@ func _apply_vision() -> void:
 		m.aura = UiLook.lane(m.id, m.aura_raw)
 
 
+## The planet map's size, "" while its feature is off or the option says Off.
+func _map_size() -> String:
+	var size_key: String = str(opts.get("planet_map", "off"))
+	return size_key if (UiData.feature("planet_map") and UiPlanetMap.SIZES.has(size_key)) else ""
+
+
 func _relayout() -> void:
 	var sz: Vector2 = size if size.x > 1.0 else get_viewport_rect().size
 	var sil: bool = bool(opts["silhouette"])
 	var touch: bool = bool(opts["touch_ui"])
-	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full:
+	if sz == _last_size and sil == _last_sil and insets == _last_insets and _swapped == _last_swapped and dp == _last_dp and touch == _last_touch and bool(opts["left_handed"]) == _last_lh and (str(opts["touch_preset"]) == "touch-full") == layout.touch_full and _map_size() == layout.map_size:
 		return
 	_last_dp = dp
 	_last_touch = touch
@@ -806,6 +824,7 @@ func _relayout() -> void:
 	layout.left_handed = bool(opts["left_handed"])
 	layout.touch_full = str(opts["touch_preset"]) == "touch-full"
 	layout.touch_ui = touch
+	layout.map_size = _map_size()
 	_last_size = sz
 	_last_sil = sil
 	_last_insets = insets
@@ -961,6 +980,7 @@ func _update_layers() -> void:
 		_chip_big = bh >= UiSplit.BIG_FROM or (_chip_big and bh >= UiSplit.BIG_UNTIL)   # a far rival gets the larger chip, with a margin so it does not flicker
 		chips = UiSplit.pointers(layout, _split, _anchors, layout.s, _chip_big)
 		chips = UiIncoming.held(chips, _inc_keep, _t)   # the warning of his coming back does not blink as the closing speed crosses its threshold
+		chips = UiSplit.chips_off_map(layout, chips, _chip_big)   # none over the planet map
 		if _struggle_holds_chips():
 			chips = []   # a beam struggle holds both fighters in frame: no pointer says otherwise, nor for 0.3 s after
 		if bool(_split.get("peak_launch", false)):
@@ -972,7 +992,7 @@ func _update_layers() -> void:
 			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight
 			_inc_keep = [null, null]
 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
-		_many_marks = UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t)
+		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t))
 	else:
 		_chip_big = false
 		_inc_keep = [null, null]
@@ -1162,21 +1182,43 @@ func _paint_damage(ci: CanvasItem) -> void:
 	UiCenter.draw_chip(ci, hub, layout, layout.s, _o(0.45 if hub.mode == UiEventHub.Mode.CINEMATIC else 1.0))
 
 
-## The planet map (docs/ui/planet-map.md): behind the feature planet_map and the Planet map option, in the ring's slot. It samples the trail from the feed's tick and redraws only when the globe has turned.
+## The planet map (docs/ui/planet-map.md): behind the feature planet_map and the Planet map option, at the foot of the screen. The trail is kept whether the map is showing or not, so turning it on mid-match shows the whole flight.
+func planet_map_live(feed: Dictionary, field) -> void:
+	_pm_sim = feed
+	_pm_field = field
+
+
 func _update_globe() -> void:
-	var on: bool = UiData.feature("planet_map") and bool(opts["planet_map"]) and layout.ring.size.y > 0.0 and _lb < 0.5 and not hub.models.is_empty()
-	if not on:
-		_l_globe.update_sig(null)
+	if not UiData.feature("planet_map"):
+		_globe_off()
 		return
-	if planet_map_fn.is_valid():
-		_pm_feed = planet_map_fn.call()
-	elif strip_fn.is_valid():
-		_pm_feed = UiPlanetMap.feed_from_strip(strip_fn.call(), int(_t * 60.0))
-	else:
-		_l_globe.update_sig(null)
+	var feed: Dictionary = planet_map_fn.call() if planet_map_fn.is_valid() else _pm_sim
+	UiPlanetMap.sample(_pm_state, feed)
+	var on: bool = _map_size() != "" and not feed.is_empty() and layout.map.size.y > 0.0 and _lb < 0.5 and not hub.models.is_empty() and intro_skip_text() == ""
+	if not on or _globe_covered():
+		_globe_off()
 		return
-	UiPlanetMap.sample(_pm_state, _pm_feed)
-	_l_globe.update_sig(UiPlanetMap.sig(_pm_state, _pm_feed))
+	_pm_feed = feed
+	_pm_rect = layout.map
+	_pm_view = UiPlanetMap.view(_pm_state, feed, _dt, bool(opts["reduced_motion"]))
+	_globe_land.show_at(_pm_rect, _pm_view, _pm_field)
+	_l_globe.update_sig(UiPlanetMap.sig(_pm_state, feed, _pm_view, _pm_rect))
+
+
+func _globe_off() -> void:
+	_globe_land.visible = false
+	_l_globe.update_sig(null)
+
+
+## Whether a fighter is behind the globe (or was within the last second): it is then not drawn, a clean cut, never a fade, as the control legend does (legend_clear).
+func _globe_covered() -> bool:
+	var under := false
+	if anchor_fn.is_valid():
+		for i in range(mini(2, hub.models.size())):
+			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
+			under = under or (bb.size.x > 0.0 and bool(_anchor(i).get("visible", true)) and bb.intersects(layout.map))
+	_pm_under = 0.0 if under else _pm_under + _dt
+	return _pm_under < PM_CLEAR_HOLD
 
 
 ## The beam answer alert (docs/ui/beam-answer-alert.md): the edge line and the caption for the target of a beam that is gathering or has left a hand, behind the feature answer_alert. View only.
@@ -1254,7 +1296,7 @@ func alert_for(slot: int) -> Dictionary:
 
 
 func _paint_globe(ci: CanvasItem) -> void:
-	UiPlanetMap.draw(ci, layout.ring, _pm_state, _pm_feed, layout.s, 1.0)
+	UiPlanetMap.draw(ci, _pm_rect, _pm_state, _pm_feed, _pm_view, layout.s)
 
 
 func _paint_strip_base(ci: CanvasItem) -> void:
