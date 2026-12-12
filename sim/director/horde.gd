@@ -464,7 +464,7 @@ static func shots(S: SimState) -> void:
 		var a: int = int(e.actor)
 		var A = S.fighters[a] if a >= 0 and a < SimHorde.seats and not S.fighters[a].out else null   # (a shot of a seat that has left credits nobody)
 		var big: bool = String(e.kind) == "charged"   # the charged shot counts 2.5; a bolt, an arc, a spread's pellet or a mine 1
-		var share: float = 1.0 if big else _flurry(S, A, M)   # a bolt counts as a light in a flurry too
+		var share: float = 1.0 if big else _flurry(S, A, M, S.tick, S.tick)   # a bolt counts as a light in a flurry too, from when it lands
 		if share < 1.0:
 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))
 		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light) * share
@@ -482,31 +482,65 @@ static func shots(S: SimState) -> void:
 			M.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)
 
 
-## GB-020's flurry (Game Design's rulings 2026-12-11 section 7; horde.json blow.flurry): a light, or a shot counting as one, that lands on a bruiser
-## or a speedster within flurry.windowTicks of the same seat's last light on that body counts flurry.worth of itself; the first light of a flurry
-## counts whole, and each light restarts the window. Fodder are unchanged (flurry.fodder, Game Design's next lever, off); the other seat's lights
-## never count: each body keeps each seat's last light on it apart (a pack body's own integers, F_L0 + the seat: its live tick plus 1; a refill is
-## a fresh body, with none). Said on the blow's cue (horde_blow "half"); the toughness is all that changes.
+## GB-020's flurry (Game Design's rulings 2026-12-11 sections 7 and 10; horde.json blow.flurry): a light, or a shot counting as one, on a bruiser or
+## a speedster counts flurry.worth of itself when it was pressed within flurry.windowTicks of the same seat's last light on that body; the first
+## light of a flurry counts whole, and each light restarts the window. The ticks are counted between the presses, never the landings: a lunge
+## lands the first light late and the next right behind it, whatever the player's pace (section 10). A shot has no press here: it counts from when
+## it lands, as ruled. Fodder are unchanged (flurry.fodder, Game Design's next lever, off); the other seat's lights never count: each body keeps
+## each seat's last light on it apart (a pack body's own integers, F_L0 + the seat: that light's press tick plus 1; a refill is a fresh body, with
+## none). Said on the blow's cue (horde_blow "half"); the toughness is all that changes.
+## A blow can have more than one press: the kept press is one deep, and each press after it takes its place. So a blow has a first press and a
+## last one, and the gap counted is from the last light's last press to this one's first: the pause the player really left. (By the first alone, a
+## press that was replaced would open the gap after it and a masher's next light would count whole; by the last alone, the gap before it.)
 ## F_L0 sits past every seat integer (T_RN, the roof's last), so a seat's reads on any fighter (hasTarget's T_ON, _blowBody's T_BLOW, the views'
 ## loops over all bodies) never meet a flurry tick; only a pack body a flurry has touched is sized to F_N (Simulation's ruling, 2026-12-11).
 const F_L0: int = 14
 const F_N: int = 16
-static func _fs(M, k: int, v: int) -> void:
+## A seat's light presses, past the pack bodies' own: the first and the last press tick of the light in hand, and of the light kept behind it, each
+## plus 1 (0 none). Written only for a light and only with the flurry on; a seat that has pressed one is sized to P_N. A pack body never is.
+const P_F: int = 16
+const P_L: int = 17
+const P_KF: int = 18
+const P_KL: int = 19
+const P_N: int = 20
+
+static var flurryLandingForTests: bool = false   # tests only: the rule as it was (section 7), the ticks counted between the landings
+
+
+static func _fs(M, k: int, v: int, n: int = F_N) -> void:
 	DirPlane._size(M)
-	if M.act.dirI.size() < _tb() + F_N:
-		M.act.dirI.resize(_tb() + F_N)
+	if M.act.dirI.size() < _tb() + n:
+		M.act.dirI.resize(_tb() + n)
 	M.act.dirI[_tb() + k] = v
 
-static func _flurry(S: SimState, A, M) -> float:
-	var fl: Dictionary = _c().blow.get("flurry", {})
-	if not bool(fl.get("enabled", false)) or A == null or A.hd == null or A.hd.kind != 0 or (M.hd.kind == 1 and not bool(fl.fodder)):
+
+static func _flurryOn() -> bool:
+	return bool(_c().blow.get("flurry", {}).get("enabled", false))
+
+
+## Seat A's light in hand was pressed first on tick `first` and last on tick `last` (the same, but for a kept press that took another's place).
+static func _pressed(A, first: int, last: int) -> void:
+	if _flurryOn():
+		_fs(A, P_F, first + 1, P_N)
+		_fs(A, P_L, last + 1, P_N)
+
+
+## The share a light of A's counts on body M (1, or flurry.worth), pressed first and last on these ticks.
+static func _flurry(S: SimState, A, M, first: int, last: int) -> float:
+	if not _flurryOn() or A == null or A.hd == null or A.hd.kind != 0:
+		return 1.0
+	var fl: Dictionary = _c().blow.flurry
+	if M.hd.kind == 1 and not bool(fl.fodder):
 		return 1.0
 	var s: int = S.fighters.find(A)
 	if s < 0 or s >= SimHorde.seats:
 		return 1.0
-	var last: int = _tg(M, F_L0 + s)
-	_fs(M, F_L0 + s, S.tick + 1)
-	return float(fl.worth) if last != 0 and S.tick - (last - 1) <= int(fl.windowTicks) else 1.0
+	if first < 0 or flurryLandingForTests:   # (no press known: a blow a check lands by hand)
+		first = S.tick
+		last = S.tick
+	var was: int = _tg(M, F_L0 + s)
+	_fs(M, F_L0 + s, last + 1)
+	return float(fl.worth) if was != 0 and absi(first - (was - 1)) <= int(fl.windowTicks) else 1.0   # (absi: a shot can land between a light's press and its landing)
 
 
 ## GB-020 (Game Design's rulings 2026-12-11 section 2): a grunt (a bruiser or a speedster) winding up shrugs a light, or a shot that counts as one:
@@ -581,6 +615,10 @@ static func takes(S: SimState, A, kind: String) -> bool:
 		return true
 	var w: int = 3 if big else (2 if kind == "heavy" else 1)   # X light; Y (the request "heavy") the brawl's medium; B the heavy
 	if h.at != 0:
+		if w == 1 and _flurryOn():   # the flurry's: a light kept in a kept light's place keeps its first press's tick
+			if h.buf != 1:
+				_fs(A, P_KF, S.tick + 1, P_N)
+			_fs(A, P_KL, S.tick + 1, P_N)
 		h.buf = w   # a blow is on its way: this press is kept, one deep (a second replaces it)
 		if targetOn():
 			_ts(A, T_FLICK, _flickPick(S, A) + 1 if DirStick.asking else 0)   # a kept flick picks its body as it is made (Game Design, 2026-12-09); a kept face press, nobody
@@ -589,8 +627,9 @@ static func takes(S: SimState, A, kind: String) -> bool:
 	return true
 
 
-## A fresh press: the body it goes at (the kept target's order with the switch on, else the nearest), then the throw.
-static func _throw(S: SimState, A, w: int) -> void:
+## A fresh press: the body it goes at (the kept target's order with the switch on, else the nearest), then the throw. pf and pl: a kept press's
+## first and last tick (the flurry's); -1, pressed now.
+static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1) -> void:
 	var k: int = -1
 	if targetOn():
 		var right: bool = DirStick.asking   # a right-stick strike is aimed by the right stick (the spec's ruling for Pile-On's first size)
@@ -613,11 +652,13 @@ static func _throw(S: SimState, A, w: int) -> void:
 	if k < 0:
 		SimFx.cue(S, A, "horde_blow", "air", "")   # nobody inside the lunge's reach: a swing at the air, said
 		return
-	_throwAt(S, A, w, k)
+	_throwAt(S, A, w, k, pf, pl)
 
 
-## The blow at body k: the step in, or the lunge's wind-up then its flight.
-static func _throwAt(S: SimState, A, w: int, k: int) -> void:
+## The blow at body k: the step in, or the lunge's wind-up then its flight. pf and pl: the ticks of its first and last press (the flurry's); -1, now.
+static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1) -> void:
+	if w == 1:
+		_pressed(A, S.tick if pf < 0 else pf, S.tick if pl < 0 else pl)
 	if targetOn():
 		_ts(A, T_BLOW, k + 1)   # the blow keeps the body it started with (Controls: a strike keeps its target)
 		_ts(A, T_MID, 0)
@@ -1167,7 +1208,7 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 			if e != now:
 				_setTarget(S, A, e, "press")
 			_holdEnd(S, A, "onyou", _who(S, e) + " is on him (" + SimMathx.fixed(DirBands.dist(A, S.fighters[e]) / DirBands.BH, 1) + " bh): the hold's one blow goes to them, no flight", false)
-			_throwAt(S, A, w, e)
+			_throwAt(S, A, w, e, p, p)   # (pressed when the hold began)
 			return
 	var took: bool = false
 	if k < 0:
@@ -1195,7 +1236,7 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 		d = DirBands.dist(A, M)
 	if d <= reach:
 		_holdEnd(S, A, "arrived", _who(S, k) + " in reach (" + SimMathx.fixed(d / DirBands.BH, 1) + " bh): the lunge of the held button takes over, wind-up and all; one hold, one blow", go)
-		_throwAt(S, A, w, k)
+		_throwAt(S, A, w, k, p, p)   # (pressed when the hold began)
 
 
 ## The fighter's last hit time (breathT: set by a blow or a shot that lands or is blocked) in 600ths of a second, for the hold's hit mark.
@@ -1267,8 +1308,10 @@ static func _who(S: SimState, k: int) -> String:
 ## takes it. It never takes a new body further off (Game Design's Pile-On page section 6: "the string steps to the next body only on a press,
 ## within 1.5 bh"). The change is made as the strike starts, never during one (Controls).
 static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
+	var pf: int = _tg(A, P_KF) - 1   # when it was pressed (read for a light alone: the flurry's)
+	var pl: int = _tg(A, P_KL) - 1
 	if not targetOn():
-		_throw(S, A, w)
+		_throw(S, A, w, pf, pl)
 		return
 	var fp: int = _tg(A, T_FLICK) - 1
 	if fp >= 0:
@@ -1276,7 +1319,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 		var F = S.fighters[fp]
 		if not _gone(F) and DirBands.dist(A, F) <= lungeReach(S):
 			_setTarget(S, A, fp, "point")
-			_throwAt(S, A, w, fp)
+			_throwAt(S, A, w, fp, pf, pl)
 			return
 	if B != null and _gone(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
 		var b: int = S.fighters.find(B)
@@ -1289,7 +1332,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 				n = k
 		if n >= 0:
 			_setTarget(S, A, n, "fall", own)
-			_throwAt(S, A, w, n)
+			_throwAt(S, A, w, n, pf, pl)
 			return
 		if hasTarget(A) and S.horde.mark[S.fighters.find(A)] == b:
 			_setTarget(S, A, _near(S, A, float(_tc().nearBh) * DirBands.BH, false, b), "fall", own)   # (left to this press by _fallen)
@@ -1297,7 +1340,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 		return
 	var tk: int = S.horde.mark[S.fighters.find(A)]
 	if _live(S, A) and DirBands.dist(A, S.fighters[tk]) <= lungeReach(S) and (B == null or tk == S.fighters.find(B) or _tg(A, T_MID) == 1):   # (a target the fall's rule handed over while B stands doesn't take it: edge (c))
-		_throwAt(S, A, w, tk)
+		_throwAt(S, A, w, tk, pf, pl)
 		return
 	SimFx.cue(S, A, "horde_blow", "air", "kept")
 
@@ -1320,7 +1363,7 @@ static func _land(S: SimState, A) -> void:
 		var shrug: bool = _shrugs(M, w > 1)
 		if not shrug:
 			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
-		var share: float = _flurry(S, A, M) if w == 1 else 1.0
+		var share: float = _flurry(S, A, M, _tg(A, P_F) - 1, _tg(A, P_L) - 1) if w == 1 else 1.0
 		if share < 1.0:
 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
 		M.hd.worth -= _worth(w) * share

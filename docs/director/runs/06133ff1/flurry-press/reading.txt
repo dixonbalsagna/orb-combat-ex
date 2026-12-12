@@ -1,0 +1,8 @@
+read-mash-fp0      6 runs, cleared 6, downs 0; halves 4530 (759, 739, 725, 816, 724, 767; a run 755); time mean 6:20 (6:19 to 6:22); body lost mean 51.9 (50, 55, 52, 52, 52, 52); switches: flight carried 0, gap 125, target True
+read-mash-fp1      6 runs, cleared 6, downs 0; halves 5136 (854, 845, 863, 879, 840, 855; a run 856); time mean 6:29 (6:25 to 6:33); body lost mean 55.3 (57, 54, 55, 56, 54, 56); switches: flight carried 0, gap 125, target True
+read-medium-fp0    6 runs, cleared 6, downs 0; halves 733 (125, 114, 125, 111, 124, 134; a run 122); time mean 8:42 (8:36 to 8:46); body lost mean 55.3 (53, 57, 55, 58, 55, 54); switches: flight carried 0, gap 125, target True
+read-medium-fp1    6 runs, cleared 6, downs 0; halves 0 (0, 0, 0, 0, 0, 0; a run 0); time mean 8:08 (8:01 to 8:11); body lost mean 49.6 (50, 45, 50, 52, 50, 51); switches: flight carried 0, gap 125, target True
+read-mixed-fp0     6 runs, cleared 6, downs 0; halves 265 (44, 50, 47, 38, 42, 44; a run 44); time mean 7:29 (7:17 to 7:41); body lost mean 41.6 (43, 41, 41, 40, 42, 42); switches: flight carried 1248, gap 125, target True
+read-mixed-fp1     6 runs, cleared 6, downs 0; halves 0 (0, 0, 0, 0, 0, 0; a run 0); time mean 7:16 (7:01 to 7:26); body lost mean 39.3 (39, 37, 41, 39, 38, 42); switches: flight carried 1208, gap 125, target True
+
+pileon_read4.gd (QA, docs/qa/runs/e3e708949/pileon-newest/scripts/) --level=medium --seeds=6, one player. fp0: main 06133ff1b in Orb's state. fp1: the same with flurry-press.patch. 'medium' is the light-only pad. Summed with sum.py.

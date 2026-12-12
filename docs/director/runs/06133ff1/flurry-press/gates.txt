@@ -1,0 +1,91 @@
+flurry-press: every run (Encounter, 2026-12-12). fp1 = main 06133ff1b with flurry-press.patch; fp1_orb = the same in Orb's state; fpw = fp1 with both wording grants and main's newer check files (to 9099526d9). Headless, through tools/godot-run.sh, at most 3 at once, below normal.
+
+== the log
+06:06:21 q1-main exit 0 in 87 s; script errors 0; HORDE: 17 check(s), 0 failed
+06:18:38 full-main exit 0 in 705 s; script errors 0; HORDE: 288 check(s), 0 failed
+06:20:02 x-old exit 1 in 83 s; script errors 0; HORDE: 14 check(s), 5 failed
+06:21:07 parity exit 0 in 854 s; script errors 0; golden check passed
+06:21:23 x-first exit 1 in 81 s; script errors 0; HORDE: 14 check(s), 2 failed
+06:21:59 full-orb exit 1 in 906 s; script errors 0; HORDE: 289 check(s), 1 failed
+06:23:17 x-last exit 1 in 78 s; script errors 0; HORDE: 14 check(s), 2 failed
+06:24:36 x-seat exit 1 in 78 s; script errors 0; HORDE: 14 check(s), 2 failed
+06:25:04 golden1 exit 0 in 237 s; script errors 0; 
+06:27:19 t22-main exit 0 in 67 s; script errors 0; HORDE: 4 check(s), 0 failed
+06:28:46 t22-orb exit 0 in 154 s; script errors 0; HORDE: 5 check(s), 0 failed
+06:29:06 golden0 exit 0 in 242 s; script errors 0; 
+06:34:26 read-medium-fp1 exit 0 in 327 s; script errors 0; 
+06:39:55 read-medium-fp0 exit 0 in 328 s; script errors 0; 
+06:40:47 final-main exit 0 in 708 s; script errors 0; HORDE: 288 check(s), 0 failed
+06:43:27 sound exit 0 in 160 s; script errors 0; HORDE SOUND: 0 check(s) failed
+06:44:48 read-mixed-fp1 exit 0 in 293 s; script errors 0; 
+06:45:08 final-orb exit 0 in 969 s; script errors 0; HORDE: 289 check(s), 0 failed
+06:45:20 lone exit 0 in 113 s; script errors 0; HORDE LONE: 0 check(s) failed
+06:45:37 jump exit 0 in 17 s; script errors 0; HORDE JUMP: 0 check(s) failed
+06:49:41 roll-pileon exit 0 in 273 s; script errors 0; 
+06:50:06 read-mixed-fp0 exit 0 in 318 s; script errors 0; 
+06:53:17 fallflight exit 0 in 460 s; script errors 0; FALL FLIGHT: 0 check(s) failed
+06:53:50 body exit 0 in 33 s; script errors 0; HORDE BODY: 0 check(s) failed
+06:54:21 read-mash-fp1 exit 0 in 255 s; script errors 0; 
+06:54:30 effects exit 0 in 289 s; script errors 0; 
+06:58:11 read-mash-fp0 exit 0 in 230 s; script errors 0; 
+07:01:19 sound-head exit 0 in 178 s; script errors 0; HORDE SOUND: 0 check(s) failed
+07:27:23 anim exit 1 in 1973 s; script errors 0; 
+07:31:22 anim-head exit 0 in 1981 s; script errors 0; 
+
+notes: full-orb's one failure was T22's control (its two seeds no longer held the moment it needs); fixed in the check, then final-main and final-orb. 'anim' failed one row in a scratch copy with no docs/ folder (it reads docs/legal/movegen-banned.json); anim-head, with the file, passes.
+
+== golden: golden.gd run in fp1 and in main's tree writes the file byte for byte as main's. parity.gd: golden check passed
+
+== T15, T16 state, T22, T23, final-orb
+-- T15: the target's integers
+ok    T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 674, the block at 704)
+ok    T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most 695, the block at 704)
+ok    T15: on, a press sizes the seat's integers to the target's block (4 past its start; 14 with the roof send on, 20 with the flurry on, whose integers follow it)
+ok    T16 state: a press sizes the seat's block to 4 with the hold off (the kept target's) and 9 with it on; to 14 and 14 with the roof send on
+-- T22: a refused carry tried again after the tick's landings (GB-023)
+ok    T22 staged: the third heavy finds both slots busy and is noted (true); a flier lands; the retry carries it into the freed slot 5 (it is in 5), its place refilling in 2
+ok    T22 staged, the negative control (the carry tried once at the fall): the third keeps its place (4)
+ok    T22 seeded (seeds [48, 45, 41, 42]): 0 falls kept their place while their seat had a flight slot free at the tick's end (0); 115 kept it with both busy; 385 carried
+ok    T22 seeded, the negative control: 1 falls kept their place while their seat had a flight slot free at the tick's end (111 kept in all, 388 carried)
+-- T23: the flurry (GB-020)
+ok    T23 a bruiser, lights 0, +10, +25, +30: [1.0, 0.5, 1.0, 0.5] (the first whole, within 12 ticks 0.5, past them whole), 2 said half
+ok    T23 a speedster, lights 0, +12, +13: [1.0, 0.5, 1.0] (12 is inside the window, 13 past it)
+ok    T23 a fodder, lights 0, +5, +5: [1.0, 1.0, 1.0], never half (fodder unchanged)
+ok    T23 apart from a seat's integers: after a flurry the bruiser's seat integers (0 to 13) are all 0 (largest 0), hasTarget is false; its flurry ints sit at 14 and 15 (seat 0's 71), its block 16
+ok    T23 two seats: seat 0's light, seat 1's 5 ticks later, seat 0's 10 after its own: [1.0, 1.0, 0.5] (the other seat's light never makes a half)
+ok    T23 a bolt 6 ticks after a light counts 0.5; a fresh body in the same place, hit 3 ticks later, counts 1.0 (whole)
+ok    T23 off: lights 4 ticks apart all whole ([1.0, 1.0, 1.0])
+ok    T23 a steady pace: X every 15 ticks at a bruiser and a speedster 2, 3, 8 and 15 bh off, grab and charges off and on: every light whole, the lunge's and the ones beside it (the first lands [9, 10, 15, 23, 14, 14, 17, 26] ticks after its press) 
+ok    T23 a mash: X every 10 ticks, the same 16 scenes: the first light whole and every one after it 0.5, the press kept during the lunge too 
+ok    T23 the control: counted between the landings (the rule as it was), the steady pace's second light counts 0.5 in all 16 
+ok    T23 a press kept during a lunge from 8 bh: 12 ticks after the first [1.0, 0.5], 13 ticks after [1.0, 1.0]; both landed on the same ticks [17, 19]
+ok    T23 a rollback mid-lunge: the press ticks ([42, 42, 57, 57]) come back, and the steady pace plays the same lights [1.0, 1.0, 1.0, 1.0] and one hash (66348bdd2fdad434, 66348bdd2fdad434); with them wiped the second light counts 0.5
+ok    T23 seeded, one masher (X every 8): 220 of 438 lights half; hard rows: fodder half 0, half past 12 ticks between presses 0, half from the other seat 0 (all 0); halves missed 0
+ok    T23 seeded, two seats each X every 15, 7 apart: 507 lights, 0 half (0: a steady pace never counts half, and the other seat's lights never do)
+
+== faults put back (faults.py), FAIL lines cut at 420
+-- x-old
+FAIL  T23 a steady pace: X every 15 ticks at a bruiser and a speedster 2, 3, 8 and 15 bh off, grab and charges off and on: every light whole, the lunge's and the ones beside it (the first lands [9, 10, 15, 23, 14, 14, 17, 26] ticks after its press) bruiser, 2 bh, grab and charges off: [[1.0, 0.5, 1.0, 1.0, 1.0], [9, 17, 32, 47, 62]]; bruiser, 3 bh, grab and charges off: [[1.0, 0.5, 1.0, 1.0, 1.0], [10, 17, 32, 47, 62
+FAIL  T23 a press kept during a lunge from 8 bh: 12 ticks after the first [1.0, 0.5], 13 ticks after [1.0, 0.5]; both landed on the same ticks [15, 17]
+FAIL  T23 a rollback mid-lunge: the press ticks ([42, 42, 57, 57]) come back, and the steady pace plays the same lights [1.0, 0.5, 0.5, 1.0] and one hash (9a250008b2f52c96, 9a250008b2f52c96); with them wiped the second light counts 0.5
+FAIL  T23 seeded, one masher (X every 8): 216 of 504 lights half; hard rows: fodder half 0, half past 12 ticks between presses 2, half from the other seat 0 (all 0); halves missed 6
+FAIL  T23 seeded, two seats each X every 15, 7 apart: 515 lights, 50 half (0: a steady pace never counts half, and the other seat's lights never do)
+-- x-first
+FAIL  T23 a mash: X every 10 ticks, the same 16 scenes: the first light whole and every one after it 0.5, the press kept during the lunge too bruiser, 15 bh, grab and charges off: [[1.0, 0.5, 1.0, 0.5, 0.5], [23, 25, 32, 42, 52]]; speedster, 15 bh, grab and charges off: [[1.0, 0.5, 1.0, 0.5, 0.5], [23, 25, 32, 42, 52]]; bruiser, 15 bh, grab and charges on: [[1.0, 0.5, 1.0, 0.5, 0.5], [26, 28, 32, 42, 52]]; speedster,
+FAIL  T23 seeded, one masher (X every 8): 212 of 503 lights half; hard rows: fodder half 0, half past 12 ticks between presses 0, half from the other seat 0 (all 0); halves missed 2
+-- x-last
+FAIL  T23 a mash: X every 10 ticks, the same 16 scenes: the first light whole and every one after it 0.5, the press kept during the lunge too bruiser, 15 bh, grab and charges off: [[1.0, 1.0, 0.5, 0.5, 0.5], [23, 25, 32, 42, 52]]; speedster, 15 bh, grab and charges off: [[1.0, 1.0, 0.5, 0.5, 0.5], [23, 25, 32, 42, 52]]; bruiser, 15 bh, grab and charges on: [[1.0, 1.0, 0.5, 0.5, 0.5], [26, 28, 32, 42, 52]]; speedster,
+FAIL  T23 seeded, one masher (X every 8): 212 of 503 lights half; hard rows: fodder half 0, half past 12 ticks between presses 0, half from the other seat 0 (all 0); halves missed 2
+-- x-seat
+FAIL  T23 two seats: seat 0's light, seat 1's 5 ticks later, seat 0's 10 after its own: [1.0, 0.5, 0.5] (the other seat's light never makes a half)
+FAIL  T23 seeded, two seats each X every 15, 7 apart: 515 lights, 71 half (0: a steady pace never counts half, and the other seat's lights never do)
+
+== full-orb, before T22's fix
+FAIL  T22 seeded, the negative control: 0 falls kept their place while their seat had a flight slot free at the tick's end (50 kept in all, 192 carried)
+
+== the Pile-On rollback, two players
+  ok   lan     delay 2  hashes  1800  outs  1800  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/1800  a flying body crossed 0 and 0 rollbacks  
+  ok   p120    delay 2  hashes  1800  outs  1800  rollbacks   637  resim   1401  max depth  4  stalls    0  lost   57/1804  a flying body crossed 221 and 210 rollbacks  
+PASS  2 sessions, 3600 confirmed-tick hash comparisons, 0 failure(s)
+
+== lints: determinism ok; two-fighter ratchet 334 (baseline 365); fighter-specific 0; validate 354 files, 0 errors (with both grants)

@@ -1,0 +1,11 @@
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -88,7 +88,7 @@
+         },
+         "flurry": {
+           "type": "object",
+-          "description": "GB-020's flurry (Game Design's rulings 2026-12-11 section 7; sim/director/horde.gd _flurry): a grunt's light within windowTicks of the same seat's last light on it counts worth",
++          "description": "GB-020's flurry (Game Design's rulings 2026-12-11 sections 7 and 10; sim/director/horde.gd _flurry): a light on a grunt, pressed within windowTicks of the same seat's last light on it, counts worth (a shot counts from when it lands)",
+           "required": ["enabled", "windowTicks", "worth", "fodder"],
+           "properties": {
+             "enabled": { "type": "boolean" },
