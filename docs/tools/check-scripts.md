@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
 
-361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **322 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **5 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+359 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **325 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -8,7 +8,7 @@
 | net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 4 | 0 | 1 | 0 |
 | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
-| render/tools | 33 | 8 | 20 | 0 | 5 |
+| render/tools | 30 | 10 | 20 | 0 | 0 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 27 | 27 | 0 | 0 | 0 |
 | sim/director/tools | 60 | 51 | 1 | 8 | 0 |
@@ -17,7 +17,7 @@
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 1 | 0 | 0 | 0 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
-| ui/tools | 8 | 7 | 1 | 0 | 0 |
+| ui/tools | 9 | 8 | 1 | 0 | 0 |
 
 ## Every script
 
@@ -84,11 +84,8 @@
 | render/camera/tests/swing_shot_check.gd | CI |  |
 | render/camera/tests/target_frame_check.gd | CI |  |
 | render/tools/after_check.gd | GATE |  |
-| render/tools/bark_check.gd | UNREVIEWED |  |
-| render/tools/city_check.gd | UNREVIEWED |  |
 | render/tools/cover_water_check.gd | CI |  |
 | render/tools/cue_check.gd | GATE |  |
-| render/tools/cull_check.gd | UNREVIEWED |  |
 | render/tools/depth_check.gd | GATE |  |
 | render/tools/dev_keys_check.gd | GATE |  |
 | render/tools/drawn_check.gd | GATE |  |
@@ -105,7 +102,7 @@
 | render/tools/lane_check.gd | GATE |  |
 | render/tools/match_recorder_check.gd | CI |  |
 | render/tools/open_check.gd | GATE |  |
-| render/tools/outline_check.gd | UNREVIEWED |  |
+| render/tools/outline_check.gd | CI |  |
 | render/tools/pane_check.gd | GATE |  |
 | render/tools/patch_check.gd | GATE |  |
 | render/tools/props_check.gd | CI + gate |  |
@@ -115,7 +112,7 @@
 | render/tools/sky_check.gd | GATE |  |
 | render/tools/stage_check.gd | GATE |  |
 | render/tools/sweep_check.gd | CI + gate |  |
-| render/tools/tile_check.gd | UNREVIEWED |  |
+| render/tools/tile_check.gd | CI |  |
 | render/vfx/tools/effects_check.gd | CI |  |
 | render/vfx/tools/hash_check.gd | CI |  |
 | sim/core/tools/ballistic_check.gd | CI |  |
@@ -376,6 +373,7 @@
 | tools/flash/record_check.gd | NOT RUN | Tools (2026-12-01, match-flash-read): run by tools/flash/match-flash-read.mjs, against a saved match file, inside a scratch copy of that match's build; there is no match to replay in CI, and the driver's own self-test (match-flash-read-selftest.mjs, a CI line) checks how it is read. Run by hand when a saved match is read. |
 | tools/l10n/overflow_check.gd | CI |  |
 | tools/userdata/userdata_check.gd | CI |  |
+| ui/tools/bark_check.gd | CI |  |
 | ui/tools/difficulty_check.gd | CI |  |
 | ui/tools/frame_cost_check.gd | CI |  |
 | ui/tools/hud_check.gd | GATE |  |

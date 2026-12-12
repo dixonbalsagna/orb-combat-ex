@@ -1,0 +1,148 @@
+diff --git a/docs/rendering/README.md b/docs/rendering/README.md
+index 54566bd1..0769b78c 100644
+--- a/docs/rendering/README.md
++++ b/docs/rendering/README.md
+@@ -702,7 +702,6 @@ All commands run from the repo root; each exits 0 on success.
+ | Seam sweep | `godot --headless --path . --script res://render/tools/seam_sweep.gd -- --size=1280x720` | passed at 1280×720, 2560×720 and 720×1280 |
+ | Determinism | `godot --headless --path . --script res://render/tools/determinism.gd` (add `-- --intro` to start every rendered run as the game does: a composed intro with the host's intro memory on, each run against the sim alone from the setup the host sent) | passed (seeds 12345 and 4), and with `--intro`; `--intro --negative-control` fails as it must |
+ | Ground check | `godot --headless --path . --script res://render/tools/ground_check.gd` | passed (seeds 4, 12345, 7) |
+-| City check | `godot --headless --path . --script res://render/tools/city_check.gd` | passed: 6 checks (Art's tints fit the shader's arrays; for each facade type, the lobby storey and the crown, no two neighbouring tones as drawn differ by more than the budget: the widest step 0.030, Legal's w05) |
+ | Flight check | `godot --headless --path . --script res://render/tools/flight_check.gd` | passed (seeds 4, 12345, 7; World's evacuate events; a building hit by `debris`, `building_hit` or `floor_hit`; worst building off by 1.07 of 2) |
+ | Flash check | `godot --headless --path . --script res://render/tools/flash_check.gd` | 185 checks on data version 3: all of the code's pass (the hash is the same on and off at 12345 and 4); 10 keep-out cases fail on the data (see Head flashes) |
+ | Pane check | `godot --headless --path . --script res://render/tools/pane_check.gd` | passed (37 checks; hash with and without a compositor; the cut-away request, the pitch, the inset, attaching again) |
+diff --git a/docs/rendering/city-variety.md b/docs/rendering/city-variety.md
+index d63a967a..85244c49 100644
+--- a/docs/rendering/city-variety.md
++++ b/docs/rendering/city-variety.md
+@@ -42,7 +42,9 @@ With all of it on, the collapse clip in normal mode failed. The cause is the ana
+ 
+ The budget (0.085 of relative luminance) holds between neighbouring elements as well as against the wall: glass beside a fin, a spandrel beside the glass, the cornice beside the shaft, a fin's sun side beside its shade.
+ 
+-**`render/tools/city_check.gd` asserts it** for every one of Art's tints and every facade type, the lobby storey and the crown. It takes each tone as the shader draws it: scaled to the tower's mass tone, and held to the wall by the budget. Lit panes are light, not facade, and are left out.
++**CI's data job holds Art's file to it** (`tools/lib/xref-art.js`, since 2026-12-12: the glass, trim, spandrel and fin, the balcony and lobby tones, and at most 20 tints). Until then `render/tools/city_check.gd` did, which is retired: it repeated the shader's sums and half its comparisons couldn't fail.
++
++**What it read**, while it stood: the rule for every one of Art's tints and every facade type, the lobby storey and the crown. It takes each tone as the shader draws it: scaled to the tower's mass tone, and held to the wall by the budget. Lit panes are light, not facade, and are left out.
+ 
+ On Art's re-cut (2e41d4f8) the widest neighbouring step is 0.030: the bright glass beside a punched spandrel or a fin, on mid-rise cream. A fin's two sides step 0.060 on Art's mid tone, as the data gives them, and 0.024 as drawn on the mass tone. Art's first cut reached 0.140 there, and 0.057 as drawn.
+ 
+diff --git a/render/core/look.gd b/render/core/look.gd
+index f33f72bf..fdddf798 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -189,7 +189,7 @@ const BURNT_BUDGET: float = 0.14
+ ## Two switches (2026-10-16). CITY_TINTS: A, the glass takes the sky, and B, Art's tints. CITY_FACADES: C, Art's facade
+ ## types, the lobby storey and the set-back crown; it builds on the tints (it does nothing with them off). C waits for
+ ## Art's re-cut of the fins under Legal's neighbour rule (RL-144: the budget holds between neighbouring elements as well
+-## as against the wall; render/tools/city_check.gd asserts it). A and B stay off after their own flash clips: in full
++## as against the wall; CI's data job holds Art's file to it, tools/lib/xref-art.js). A and B stay off after their own flash clips: in full
+ ## effects they took signaturecity from 3 to 4 and rushcity's area reading from 3.5 to 4 (2026-10-17). With all of it on,
+ ## the collapse clip in normal mode read 2.5 / 3.5 (docs/rendering/city-variety.md, "Measured"). Off, every tower draws
+ ## as it did without them.
+diff --git a/render/tools/city_check.gd b/render/tools/city_check.gd
+deleted file mode 100644
+index b303415d..00000000
+--- a/render/tools/city_check.gd
++++ /dev/null
+@@ -1,95 +0,0 @@
+-extends SceneTree
+-## City check (docs/rendering/city-variety.md): Art's city palettes and facade types as building.gdshader draws them
+-## (7c), against the contrast budget (RenderLook.PATTERN_BUDGET, 0.085 of relative luminance) between neighbouring
+-## elements as well as against the wall: Legal's w05 (RL-144). For each of Art's tints and each facade type, the tones
+-## the shader draws side by side (the wall, the dark and bright glass, the spandrel band, a fin and its sun side, the
+-## lobby storey's wall, its lintel and the crown's cornice; each first held to the wall, as the shader holds it) must
+-## differ by no more than the budget. Lit panes are not held to it (they are light, not facade). Reads the data whatever
+-## RenderLook.CITY_TINTS and CITY_FACADES say; with no data it checks nothing and says so.
+-##   godot --headless --path . --script res://render/tools/city_check.gd
+-
+-var fails: int = 0
+-
+-
+-func _initialize() -> void:
+-	_run()
+-	quit(1 if fails > 0 else 0)
+-
+-
+-func _expect(ok: bool, what: String) -> void:
+-	print("%s %s" % ["ok   " if ok else "FAIL ", what])
+-	if not ok:
+-		fails += 1
+-
+-
+-## Relative luminance of an sRGB colour, in linear light (building.gdshader's lum).
+-static func _lum(c: Color) -> float:
+-	var l: Color = c.srgb_to_linear()
+-	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+-
+-
+-## A tone held to the wall's luminance by the budget (building.gdshader's toward, in luminance).
+-static func _held(wall: float, x: float) -> float:
+-	return clampf(x, wall - RenderLook.PATTERN_BUDGET, wall + RenderLook.PATTERN_BUDGET)
+-
+-
+-func _run() -> void:
+-	var c: Dictionary = RenderShapes.city_data()
+-	var tints: Array = RenderShapes.city_tints()
+-	if c.is_empty() or tints.is_empty():
+-		_expect(true, "no city data (data/art/city-looks.json): the towers draw in their looks; nothing to check")
+-		return
+-	_expect(tints.size() <= RenderShapes.CITY_SLOTS, "Art's %d tints fit building.gdshader's arrays (%d)" % [tints.size(), RenderShapes.CITY_SLOTS])
+-	var u: Dictionary = RenderShapes.city_uniforms()
+-	var budget: float = RenderLook.PATTERN_BUDGET
+-	var worst: Dictionary = {}     # a facade type (and the base and crown): [the widest step, between what, in which tint]
+-	for key in RenderShapes.FACADES + ["base", "crown"]:
+-		worst[key] = [0.0, "", ""]
+-	for i in range(mini(tints.size(), RenderShapes.CITY_SLOTS)):
+-		var t: Dictionary = tints[i][1]
+-		var name: String = "%s %s" % [tints[i][0], t.get("id", "")]
+-		var w: float = _lum(RenderLook.col(str(t["wall"]["shadow"])))
+-		var k: Vector4 = u["city_k"][i]
+-		var k2: Vector4 = u["city_k2"][i]
+-		var g: float = _held(w, _lum(u["city_glass"][i]))
+-		var gb: float = _held(w, _lum(u["city_hi"][i]))
+-		var tr: float = _held(w, _lum(u["city_trim"][i]))
+-		var tones: Dictionary = {
+-			"wall": w, "glass": g, "bright glass": gb, "cornice": tr,
+-			"ribbon spandrel": _held(w, w * k.x), "punched spandrel": _held(w, w * k.y),
+-			"fin": _held(w, w * k.z), "fin's sun side": _held(w, w * k.w),
+-			"lobby wall": _held(w, w * float((u["city_glass"][i] as Color).a)),
+-			"balcony spandrel": _held(w, w * k2.x), "balcony slab": _held(w, w * k2.y),
+-		}
+-		# What stands beside what on each (building.gdshader 7c): a pane beside the wall and the band under it, a fin
+-		# beside its other side, the wall and the glass; the lobby storey's wall beside its panes and the lintel, the
+-		# lintel beside the wall over it; the crown's bright panes beside the wall and the cornice line.
+-		var pairs: Dictionary = {
+-			"ribbon": [["glass", "wall"], ["bright glass", "wall"], ["glass", "ribbon spandrel"], ["bright glass", "ribbon spandrel"], ["ribbon spandrel", "wall"]],
+-			"punched": [["glass", "wall"], ["bright glass", "wall"], ["glass", "punched spandrel"], ["bright glass", "punched spandrel"], ["punched spandrel", "wall"]],
+-			"balconied": [["glass", "wall"], ["bright glass", "wall"], ["glass", "balcony spandrel"], ["bright glass", "balcony spandrel"], ["balcony spandrel", "wall"], ["balcony slab", "wall"]],
+-			"fins": [["glass", "wall"], ["bright glass", "wall"], ["glass", "fin"], ["glass", "fin's sun side"], ["bright glass", "fin"], ["bright glass", "fin's sun side"], ["fin", "fin's sun side"], ["fin", "wall"], ["fin's sun side", "wall"]],
+-			"base": [["lobby wall", "glass"], ["lobby wall", "bright glass"], ["lobby wall", "cornice"], ["cornice", "wall"]],
+-			"crown": [["bright glass", "wall"], ["cornice", "wall"], ["cornice", "bright glass"]],
+-		}
+-		for key in pairs:
+-			for p in pairs[key]:
+-				var d: float = absf(float(tones[p[0]]) - float(tones[p[1]]))
+-				if d > float(worst[key][0]):
+-					worst[key] = [d, "%s and %s" % [p[0], p[1]], name]
+-	for key in worst:
+-		var wst: Array = worst[key]
+-		_expect(float(wst[0]) <= budget + 1e-6, "%s: no two neighbouring tones differ by more than the budget (the widest step %.3f of relative luminance, %s, %s; the budget %.3f)" % [key, float(wst[0]), wst[1], wst[2], budget])
+-	# For comparison, the same fin on Art's mid tone as the data gives it (Art's sheet), before the render scales a facade
+-	# to the shadow tone it masses a tower in: the step Legal's w05 measured.
+-	var art_fin: float = 0.0
+-	var fin_scaled: float = 0.0
+-	for i in range(mini(tints.size(), RenderShapes.CITY_SLOTS)):
+-		var t: Dictionary = tints[i][1]
+-		var lm: float = _lum(RenderLook.col(str(t["wall"]["mid"])))
+-		var k: Vector4 = u["city_k"][i]
+-		var w: float = _lum(RenderLook.col(str(t["wall"]["shadow"])))
+-		art_fin = maxf(art_fin, (k.w - k.z) * lm)
+-		fin_scaled = maxf(fin_scaled, absf(_held(w, w * k.w) - _held(w, w * k.z)))
+-	print("      a fin's two sides on Art's mid tone, as the data gives them: %.3f; as drawn on the tower's mass tone: %.3f" % [art_fin, fin_scaled])
+-	print("      switches: CITY_TINTS %s, CITY_FACADES %s" % [str(RenderLook.CITY_TINTS), str(RenderLook.CITY_FACADES)])
+diff --git a/render/tools/city_check.gd.uid b/render/tools/city_check.gd.uid
+deleted file mode 100644
+index f00a266c..00000000
+--- a/render/tools/city_check.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://b84aa2u7v8266

@@ -1,0 +1,962 @@
+diff --git a/docs/rendering/README.md b/docs/rendering/README.md
+index 5b37813f..54566bd1 100644
+--- a/docs/rendering/README.md
++++ b/docs/rendering/README.md
+@@ -190,7 +190,7 @@ Orb's top visual complaint was that a launched fighter "bounces off an invisible
+ - **The tunnel, from `fmask`.** A cleared floor with a standing floor above it is a tunnel. Its front and side walls open and the back wall shows its dark inside, so the fighter is seen flying through the tower at his own depth, and the hole stays as the building's state says (a seek or a second pane draws the same). The masks go to the shader as a float texel a building (`cut_tex`). A MultiMesh's own custom data is half floats in the Compatibility renderer, too coarse for a 62-floor mask (the first try showed no cut for that reason). Only cut towers draw their insides: an uncut instance throws its back faces away in the vertex stage.
+ - **Footings.** A building's top is `WorldStructures.baseY` (World's T4: the highest ground under the footprint on the plane) plus its height, the same numbers the brunt's geometry uses. The box still runs down to the lowest ground as drawn under it. VFX's building reads use `baseY` too.
+ - **Row 0** shares the shader (`front.gdshader` is gone).
+-- **The back-face cull, and the stripe it drew (fixed 2026-10-02).** An uncut instance's back faces are thrown away in the vertex stage, a corner at a time. From B3 until this fix the test used the face's normal without the instance's inverse scale. A roof is scaled unevenly, so its slopes were tested against a normal up to 55 degrees off, and the corners of one face could disagree. A face thrown away at some corners only is drawn stretched to the screen's corner: a dark stripe or wedge from a roof, in ordinary play whenever a roofed house sat near the screen's centre column, and roof slopes missing in other views. The test now uses the face's plane and nothing of the corner: the true normal, and one point of the plane that is the same from every corner (lowered with the stub). `tools/cull_check.gd` guards it.
++- **The back-face cull, and the stripe it drew (fixed 2026-10-02; the old flat ground's only: on the round ground `building.gdshader` doesn't take this path, so its check, `cull_check`, was retired on 2026-12-12).** An uncut instance's back faces are thrown away in the vertex stage, a corner at a time. From B3 until this fix the test used the face's normal without the instance's inverse scale. A roof is scaled unevenly, so its slopes were tested against a normal up to 55 degrees off, and the corners of one face could disagree. A face thrown away at some corners only is drawn stretched to the screen's corner: a dark stripe or wedge from a roof, in ordinary play whenever a roofed house sat near the screen's centre column, and roof slopes missing in other views. The test now uses the face's plane and nothing of the corner: the true normal, and one point of the plane that is the same from every corner (lowered with the stub). `tools/cull_check.gd` guards it.
+ 
+ Before and after, the same view: ![stripe](img/cull-stripe-before.png) ![fixed](img/cull-stripe-after.png)
+ 
+@@ -707,7 +707,8 @@ All commands run from the repo root; each exits 0 on success.
+ | Flash check | `godot --headless --path . --script res://render/tools/flash_check.gd` | 185 checks on data version 3: all of the code's pass (the hash is the same on and off at 12345 and 4); 10 keep-out cases fail on the data (see Head flashes) |
+ | Pane check | `godot --headless --path . --script res://render/tools/pane_check.gd` | passed (37 checks; hash with and without a compositor; the cut-away request, the pitch, the inset, attaching again) |
+ | Cue check | `godot --headless --path . --script res://render/tools/cue_check.gd -- --profile=spaced` | passed (46 checks over two full matches; hash with and without the poses) |
+-| Outline check | `godot --path . --script res://render/tools/outline_check.gd` (needs a window; under `--headless` it exits with code 2, not run) | passed: 0 crack pixels over 24 poses; the unbaked control 9,024 (`docs/rendering/outline-normals-plan.md`) |
++| Outline check | `godot --headless --path . --script res://render/tools/outline_check.gd` (in CI) | passed on main's data and in Orb's full state (2026-12-12): in a one-on-one and a Pile-On, every copy of a corner of every fighter's mesh is pushed alike, every face moves out by the full width, and every part is closed; three planted faults are caught. It reads the meshes and needs no window; the outline shaders themselves are not covered (its header) |
++| Tile check | `godot --headless --path . --script res://render/tools/tile_check.gd` (in CI) | passed on main's data and in Orb's full state (2026-12-12): the ground's tiles hold the sim's own ground to 0.005 units at their nodes, at the start, on flat land, on the steepest place of the line and round fresh marks there; three planted faults are caught |
+ | Sky check | `godot --headless --path . --script res://render/tools/sky_check.gd` (with a window it also compares pictures of the reaction switched on) | passed headless: 35 checks (the reaction is off by default; `--skyreact`; the pattern's place across the seam; the world light: the data's own per key scaled by `WORLD_LIGHT`, the mood on top, handed to every layer's material; the reference at 0.7 after Art's night-to-dawn fix). The 10 picture checks were last run on 8fd6aba |
+ | Flash register check | `godot --headless --path . --script res://render/tools/flash_reg_check.gd` | passed: 35 checks (three matches of 3,600 ticks in the split screen keep the weighted register's four limits; a mash; UI's Reduce flashing option; the camera's scale and each source's weight; the weighted rule through the host's ask; head flash pulses; the divider's ask through `flash_fn`; a beam's and a clash's one rise and one fall, and the calm beam; the pan haze, off unless switched on, and the whip haze, on), and a note that the hub has no charge settings yet |
+ | Lane check | `godot --headless --path . --script res://render/tools/lane_check.gd` | passed: 10 checks (the colour-blind presets: nothing remapped with the option off, each fighter's aura colour is UI's lane colour under a preset on the same views (nothing rebuilt), body colours left alone; the safe-area insets from CSS and from a phone's safe rectangle), with notes where UI's lane colour is not Art's preset |
+@@ -722,7 +723,6 @@ All commands run from the repo root; each exits 0 on success.
+ | Props check | `godot --headless --path . --script res://render/tools/props_check.gd` | passed (2026-10-29, with the 2026-10-29a park applied): with Combat's biome block off no props are laid through 600 ticks of AI play; with it on, gen 2 planets 7 and 47 lay the ring's props (shells not drawn), sized as Art ruled (2026-10-29: flat kinds by width, the small kinds under their caps, the rest at World's size; its negative, sizes by height alone, fails); 6 PROP SMASH launches broke 6 props, each gone from the view on its frame, every other prop as laid; the control with the update off fails (`docs/rendering/props.md`) |
+ | Cover water check | `godot --headless --path . --script res://render/tools/cover_water_check.gd` | passed (2026-10-30, with the 2026-10-30e park applied): on gen 2 planets no land cover stands where the sheet of a river or a lake is drawn; Art's krummholz on planet 21's column 2440 stands in the dry hollow behind the lake's lip, with no sheet over it; with the rule off the same world places the same shapes plus those it kept out, so the control sees them and nothing else moves; gen 1 and the hand-made world have no lakes and are unchanged; no krummholz is mirrored, as Art ruled, and other kinds still are (`docs/rendering/biomes.md`) |
+ | Lake water check | `godot --headless --path . --script res://render/tools/lake_water_check.gd` | passed (2026-10-30, with the parks 2026-10-30d to g applied): a gen 2 ring turns the water material's `lake_on` on, and the interior the old test left undrawn is there, including planet 7's tundra column; a lake's lip stops its water, and the shore's sweeps and its one-column answer agree; a fighter below the level of deep water gets his passes after the water, and they come off; gen 1 and the hand-made world keep all of it off, also straight after a gen 2 match; the steps read `wade.below`. A headless run draws nothing, so the picture is the look gate's stills (`docs/rendering/tools/lake-hook.mjs`, `docs/rendering/biomes.md`) |
+-| Cull check | `godot --path . --script res://render/tools/cull_check.gd` (needs a window; under `--headless` it exits with code 2, not run) | passed: 7 buildings, 504 views, the game's picture and the rasterizer-culled reference at most 30 of 255 apart (tolerance 64); the control with the old fault put back fails 52 of 72 views, up to 229 apart |
+ | Sim parity (Simulation's) | `godot --headless --path . --script res://sim/core/tools/parity.gd` | still passes |
+ 
+ **Ground check.** It runs three matches through the full scene and checks every 120 ticks:
+diff --git a/docs/rendering/outline-normals-plan.md b/docs/rendering/outline-normals-plan.md
+index 1bf4a6c7..47188a0a 100644
+--- a/docs/rendering/outline-normals-plan.md
++++ b/docs/rendering/outline-normals-plan.md
+@@ -39,7 +39,9 @@ POSITION = ortho_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, v);   // ort
+ - **Seam and pane:** a fighter on the seam and in both panes draws one outline (the material state is per pane).
+ - **Cost:** UV2 adds 8 bytes a vertex, about 65 KB a fighter at the spike's 2,700 triangles; NORMAL is already there. The hull's vertex stage gains a few ALU, and the body's fragment stage two derivatives and a cross product. There are no new draw calls: still 2 a fighter.
+ 
+-**Result** (`render/tools/outline_check.gd`, desktop Compatibility): 24 poses (a third far, a quarter in plain perspective, the rest with the hybrid projection) give **0 crack pixels** with the bake, against **9,024** for the unbaked control. The faceted body and its outline: ![look](img/outline-look.png)
++**Since 2026-12-12** `render/tools/outline_check.gd` reads the same promise from the real fighters' meshes, with no window (docs/rendering/pending/loose-checks). What follows is its first form's result, on a mannequin.
++
++**Result** (`render/tools/outline_check.gd` as it was, desktop Compatibility): 24 poses (a third far, a quarter in plain perspective, the rest with the hybrid projection) give **0 crack pixels** with the bake, against **9,024** for the unbaked control. The faceted body and its outline: ![look](img/outline-look.png)
+ 
+ ## For A1's review (when it lands in `render/anim/`)
+ 
+diff --git a/render/tools/cull_check.gd b/render/tools/cull_check.gd
+deleted file mode 100644
+index 17eacf39..00000000
+--- a/render/tools/cull_check.gd
++++ /dev/null
+@@ -1,178 +0,0 @@
+-extends SceneTree
+-## Cull check: a building's or a roof's face is drawn whole or not at all. building.gdshader throws an uncut
+-## instance's back faces away in the vertex stage, a corner at a time. If the corners of one face disagree, the face
+-## is drawn stretched to the screen's corner: a dark stripe from a roof (the bug this check is for; a roof is scaled
+-## unevenly, and the test once used its normal without the inverse scale). The check pans a camera past roofed houses
+-## and a tower, at two zooms, two heights and two pitches, and draws every view twice: as the game does, and with the
+-## back faces left to the rasterizer (the shader's ref_cull). The two pictures must match. Then the failing control:
+-## the first house again with the old fault put back into a copy of the shader (the normal without the inverse scale,
+-## each corner tested at its own place), which must not match.
+-## Needs a window: the pictures are rendered, so under --headless it says so and exits with code 2 (1 is a failure).
+-##   godot --path . --script res://render/tools/cull_check.gd -- [--out=DIR] [--s=4]
+-
+-## How far a view's two pictures may be apart (see _differ), of 255. A face seen edge-on can be in one picture and
+-## not the other, as a sliver a pixel or two thick: the vertex test does not bend the world as the drawing does. That
+-## measured 30 at most. A stretched face measured 229.
+-const TOLERANCE := 64.0
+-
+-var out: String = ""
+-var seed: int = 4
+-var main: Node
+-var fails: int = 0
+-var views: int = 0
+-var worst: float = 0.0
+-
+-
+-func _initialize() -> void:
+-	if DisplayServer.get_name() == "headless":
+-		printerr("cull check: needs a window (it renders its pictures); not run under --headless")
+-		quit(2)
+-		return
+-	for a in OS.get_cmdline_user_args():
+-		if a.begins_with("--out="):
+-			out = a.substr(6)
+-		elif a.begins_with("--s="):
+-			seed = int(a.substr(4))
+-	var vpn := SubViewport.new()
+-	vpn.size = Vector2i(1280, 720)
+-	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+-	root.add_child(vpn)
+-	main = load("res://render/main.tscn").instantiate()
+-	main.manual = true
+-	vpn.add_child(main)
+-	_run.call_deferred()
+-
+-
+-func _run() -> void:
+-	await process_frame
+-	main.started = true
+-	main.start_match(seed)
+-	main.ui_hud.visible = false
+-	main.hud.visible = false
+-	# What moves between a view's two draws is hidden: the fighters and the crowd.
+-	main.pane.get_node("Fighters").visible = false
+-	for n in main.pane.find_children("Crowd*", "", true, false):
+-		n.visible = false
+-	var S: SimState = main.host.S
+-	var vp: Vector2 = main.get_viewport().get_visible_rect().size
+-	# Two roofed houses in each row, and the widest tower.
+-	var spots: Array = []
+-	var per_row: Dictionary = {}
+-	var tower = null
+-	for b in S.buildings:
+-		if not b.alive:
+-			continue
+-		if b.kind == "tower":
+-			if tower == null or b.w > tower.w:
+-				tower = b
+-		elif int(per_row.get(int(b.row), 0)) < 2:
+-			per_row[int(b.row)] = int(per_row.get(int(b.row), 0)) + 1
+-			spots.append(b)
+-	if tower != null:
+-		spots.append(tower)
+-	if spots.is_empty():
+-		printerr("cull check: no buildings")
+-		quit(1)
+-		return
+-	for b in spots:
+-		var res: Array = await _sweep(S, b, vp, true)
+-		var bad: int = int(res[0])
+-		var most: float = float(res[1])
+-		worst = maxf(worst, most)
+-		var what: String = "%s %d (row %d, x %.0f): 72 views, at most %.1f apart" % [b.kind, int(b.idx), int(b.row), b.x, most]
+-		if bad > 0:
+-			fails += 1
+-			print("FAIL  %s; %d views over %.0f" % [what, bad, TOLERANCE])
+-		else:
+-			print("ok    %s" % what)
+-	# The failing control.
+-	var mats: Array = [main.planet._bld_mat, main.planet._front_mat]
+-	var good: Shader = (mats[0] as ShaderMaterial).shader
+-	var faulty := Shader.new()
+-	faulty.code = good.code.replace("vec4(NORMAL / s2, 0.0)", "vec4(NORMAL, 0.0)").replace("fp.y = min(fp.y, COLOR.a < 0.5 ? stub - 1.0 : stub);", "fp = w;")
+-	if faulty.code == good.code or not faulty.code.contains("fp = w;"):
+-		fails += 1
+-		print("FAIL  the control could not be built: building.gdshader's cull lines have changed")
+-	else:
+-		for m in mats:
+-			(m as ShaderMaterial).shader = faulty
+-		var ctl: Array = await _sweep(S, spots[0], vp, false)
+-		for m in mats:
+-			(m as ShaderMaterial).shader = good
+-		if int(ctl[0]) == 0:
+-			fails += 1
+-			print("FAIL  control: the old fault matched the reference in every view (at most %.1f apart): the check sees nothing" % float(ctl[1]))
+-		else:
+-			print("ok    control: with the old fault %d of 72 views do not match (up to %.1f apart)" % [int(ctl[0]), float(ctl[1])])
+-	print("cull check %s: %d buildings, %d views, the game's picture and the reference at most %.1f apart" % ["passed" if fails == 0 else "FAILED (%d)" % fails, spots.size(), views, worst])
+-	quit(0 if fails == 0 else 1)
+-
+-
+-## Every view of one building: [how many views are over the tolerance, the farthest apart]. `report` counts the views
+-## and saves the first failing one's pictures (--out).
+-func _sweep(S: SimState, b, vp: Vector2, report: bool) -> Array:
+-	var bad: int = 0
+-	var most: float = 0.0
+-	for zoom in [0.5, 1.1]:
+-		for lift in [0.2, 0.75]:
+-			for pitch in [0.0, 11.0]:
+-				for step in range(-4, 5):
+-					var cam_x: float = SimWrap.wrap(b.x + float(step) * b.w * 0.3)
+-					var cam := Vector3(0.0, WorldTerrain.groundY(S, cam_x) + lift * vp.y / zoom, zoom)
+-					var a: Image = await _draw(cam_x, cam, pitch, false)
+-					var r: Image = await _draw(cam_x, cam, pitch, true)
+-					var n: float = _differ(a, r)
+-					if report:
+-						views += 1
+-					most = maxf(most, n)
+-					if n <= TOLERANCE:
+-						continue
+-					bad += 1
+-					if report and out != "" and bad == 1:
+-						a = await _draw(cam_x, cam, pitch, false)   # _differ shrank them
+-						r = await _draw(cam_x, cam, pitch, true)
+-						a.save_png("%s/cull-%d-game.png" % [out, int(b.idx)])
+-						r.save_png("%s/cull-%d-reference.png" % [out, int(b.idx)])
+-						var dm: Array = _diff_map(a, r)
+-						(dm[0] as Image).save_png("%s/cull-%d-diff.png" % [out, int(b.idx)])
+-						print("      first view over: camera x %.0f, zoom %.1f, lift %.2f, pitch %.0f; %d pixels differ, inside %s" % [cam_x, zoom, lift, pitch, int(dm[1]), str(dm[2])])
+-	return [bad, most]
+-
+-
+-## One view of the first pane, as the game culls (reference false) or with the back faces left to the rasterizer.
+-func _draw(cam_x: float, cam: Vector3, pitch: float, reference: bool) -> Image:
+-	for m in [main.planet._bld_mat, main.planet._front_mat]:
+-		(m as ShaderMaterial).set_shader_parameter("ref_cull", 1.0 if reference else 0.0)
+-	main.pane.snap_occlusion()
+-	main.pane.render(main.host, 1.0, cam_x, cam, Vector2.ZERO, pitch)
+-	await RenderingServer.frame_post_draw
+-	main.pane.render(main.host, 1.0, cam_x, cam, Vector2.ZERO, pitch)
+-	await RenderingServer.frame_post_draw
+-	return main.get_viewport().get_texture().get_image()
+-
+-
+-## How far two pictures are apart: both are averaged down to an eighth each way, then the largest difference of any
+-## channel of any pixel is taken (the engine's metric, so no pixel is read in script). A face drawn in one and not in
+-## the other is a block of full contrast. What moves between the two draws (clouds, water) moves by far less, and an
+-## edge a pixel off is averaged to an eighth of its contrast.
+-static func _differ(a: Image, b: Image) -> float:
+-	for k in range(3):
+-		a.shrink_x2()
+-		b.shrink_x2()
+-	return float(a.compute_image_metrics(b, false)["max"])
+-
+-
+-## For a failing view's pictures (--out): white where they differ, how many pixels do, and the box around them.
+-static func _diff_map(a: Image, b: Image) -> Array:
+-	var m := Image.create_empty(a.get_width(), a.get_height(), false, Image.FORMAT_L8)
+-	var n: int = 0
+-	var box := Rect2i()
+-	for y in range(a.get_height()):
+-		for x in range(a.get_width()):
+-			var p: Color = a.get_pixel(x, y)
+-			var q: Color = b.get_pixel(x, y)
+-			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.06:
+-				m.set_pixel(x, y, Color.WHITE)
+-				box = Rect2i(x, y, 1, 1) if n == 0 else box.expand(Vector2i(x, y))
+-				n += 1
+-	return [m, n, box]
+diff --git a/render/tools/cull_check.gd.uid b/render/tools/cull_check.gd.uid
+deleted file mode 100644
+index cb256cf0..00000000
+--- a/render/tools/cull_check.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://bpceqad0t8g3x
+diff --git a/render/tools/outline_check.gd b/render/tools/outline_check.gd
+index ecdba160..bf88be24 100644
+--- a/render/tools/outline_check.gd
++++ b/render/tools/outline_check.gd
+@@ -1,278 +1,171 @@
+ extends SceneTree
+-## Outline check (docs/rendering/outline-normals-plan.md): the fighter outline never cracks. A faceted, rigid-skinned
+-## mannequin (box torso and head, six-sided limbs, palm and finger slabs; Animation's A1 mesh replaces it when it
+-## lands) is baked by OutlineBake and drawn through fighter_hull.gdshader, posed by seeded bone sweeps, near and far,
+-## with the hybrid projection and without. For each frame the body is drawn alone (its silhouette B), then with its
+-## outline (H); every pixel within OUTLINE_PX - 0.5 of B must be in H. Any that is not is a crack. The same frames with
+-## the outline pushed along the faceted normals (the spike's hull) must crack: the failing control. Needs a window:
+-## the masks are rendered, so under --headless (no renderer) it says so and exits with code 2 (1 is a failure).
+-##   godot --path . --script res://render/tools/outline_check.gd -- [--out=DIR] [--poses=24] [--seed=7]
+-
+-const SIZE := 640
+-const FIG_H := 76.0   # a fighter's height in world units
+-
+-var out: String = ""
+-var poses: int = 24
+-var control_sheet: bool = false   # the sheet shows the faceted control instead (to see what cracks look like)
+-var seed: int = 7
+-var vp: SubViewport
+-var cam: Camera3D
+-var skel: Skeleton3D
+-var mi: MeshInstance3D
+-var baked: ArrayMesh
+-var raw: ArrayMesh   # the unbaked mesh: the failing control pushes along its faceted normals
+-var body_mat: ShaderMaterial
+-var hull_mat: ShaderMaterial
+-var bones: Array = []   # [name, parent, rest origin]
++## A fighter's outline never cracks: read from the meshes of the fighters a real match builds, with no picture (docs/rendering/outline-normals-plan.md). The outline is the body drawn again, every corner pushed
++## outward. A faceted mesh has a copy of each corner for each face that meets there, so the outline stays whole only if every copy is pushed alike. OutlineBake writes that push into the mesh: its direction as the
++## vertex NORMAL, its reach in UV2.x, the corner's bone in UV2.y. In a one-on-one (computer against computer) and in a Pile-On with one player (both said outright: with Orb's data a match that names no mode is a
++## Pile-On), for every fighter's mesh:
++##   whole    every copy of a corner (one place on one bone) has the same push;
++##   thick    each face's plane moves out by the full width (a box's corner would else be drawn 42% thin), but where a corner is so sharp that the reach is capped at OUTLINE_F_MAX;
++##   closed   on each bone the faces join edge to edge, none missing and none inside out: pushing a closed body's corners alike leaves it closed;
++##   drawn    the body's material has the outline as its next pass, at RenderLook.OUTLINE_PX.
++## And three planted faults that must be caught, every run: the mesh as it was before the bake, the reach left out, and a face taken away.
++##
++## NOT COVERED: the outline shaders themselves (fighter_hull.gdshaderinc, fighter_hull_under.gdshader). What they do with the push (its width in pixels, the projection, a fighter at depth or under water) shows only
++## in a picture, so a change to them needs the look gate. Nor the seams between two bones, which open and close with the pose by design: the parts overlap there.
++##   godot --headless --path . --script res://render/tools/outline_check.gd
++
++const SAME: float = 0.001    # two pushes this close are one (a stored normal is good to about a ten-thousandth)
++const FULL: float = 0.98     # of the width, what each face's plane must move out by
++const ARMS: Array = [["one on one, computer against computer", {"p1": true, "p2": true}, {"horde": false}], ["a Pile-On with one player", {"p1": false, "p2": true}, {"horde": true}]]
++
++var main: Node
++var fails: int = 0
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
+ 
+ 
+ func _initialize() -> void:
+-	if DisplayServer.get_name() == "headless":
+-		printerr("outline check: needs a window (it renders its masks); not run under --headless")
+-		quit(2)
+-		return
+-	for a in OS.get_cmdline_user_args():
+-		if a.begins_with("--out="):
+-			out = a.substr(6)
+-		elif a.begins_with("--poses="):
+-			poses = int(a.substr(8))
+-		elif a.begins_with("--seed="):
+-			seed = int(a.substr(7))
+-		elif a == "--control-sheet":
+-			control_sheet = true
+-	vp = SubViewport.new()
+-	vp.size = Vector2i(SIZE, SIZE)
+-	vp.own_world_3d = true
+-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+-	vp.msaa_3d = Viewport.MSAA_DISABLED
+-	root.add_child(vp)
+-	var env := WorldEnvironment.new()
+-	env.environment = Environment.new()
+-	env.environment.background_mode = Environment.BG_COLOR
+-	env.environment.background_color = Color.BLACK
+-	vp.add_child(env)
+-	cam = Camera3D.new()
+-	cam.fov = 30.0
+-	vp.add_child(cam)
+-	_build()
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
+ 	_run.call_deferred()
+ 
+ 
+-# --- the mannequin -----------------------------------------------------------------------------------------------------
+-
+-func _build() -> void:
+-	skel = Skeleton3D.new()
+-	vp.add_child(skel)
+-	# name, parent, rest origin (relative to the parent), in fighter units (FIG_H tall)
+-	bones = [
+-		["hips", -1, Vector3(0, 38, 0)], ["torso", 0, Vector3(0, 4, 0)], ["head", 1, Vector3(0, 24, 0)],
+-		["l_upper", 1, Vector3(-11, 21, 0)], ["l_fore", 3, Vector3(0, -13, 0)], ["l_hand", 4, Vector3(0, -12, 0)],
+-		["r_upper", 1, Vector3(11, 21, 0)], ["r_fore", 6, Vector3(0, -13, 0)], ["r_hand", 7, Vector3(0, -12, 0)],
+-		["l_thigh", 0, Vector3(-5, -2, 0)], ["l_shin", 9, Vector3(0, -17, 0)],
+-		["r_thigh", 0, Vector3(5, -2, 0)], ["r_shin", 11, Vector3(0, -17, 0)],
+-	]
+-	for b in bones:
+-		var i: int = skel.add_bone(b[0])
+-		if b[1] >= 0:
+-			skel.set_bone_parent(i, b[1])
+-		skel.set_bone_rest(i, Transform3D(Basis(), b[2]))
+-		skel.set_bone_pose_position(i, b[2])
+-	var st := SurfaceTool.new()
+-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+-	_box(st, 0, Vector3(0, 0, 0), Vector3(16, 8, 9))                 # hips
+-	_box(st, 1, Vector3(0, 11, 0), Vector3(20, 22, 11))             # torso
+-	_box(st, 2, Vector3(0, 6, 0), Vector3(11, 12, 11))              # head
+-	for s in [3, 6]:
+-		_tube(st, s, Vector3(0, 0, 0), Vector3(0, -13, 0), 3.2, 6)        # upper arm
+-		_tube(st, s + 1, Vector3(0, 0, 0), Vector3(0, -12, 0), 2.8, 6)    # forearm
+-		_box(st, s + 2, Vector3(0, -3, 0), Vector3(5, 6, 2.2))            # palm
+-		_box(st, s + 2, Vector3(0, -7.5, 0.6), Vector3(4.6, 3.5, 1.4))    # finger slab
+-	for s in [9, 11]:
+-		_tube(st, s, Vector3(0, 0, 0), Vector3(0, -17, 0), 4.0, 6)
+-		_tube(st, s + 1, Vector3(0, 0, 0), Vector3(0, -17, 0), 3.4, 6)
+-		_box(st, s + 1, Vector3(0, -18.5, 2.5), Vector3(5, 3, 10))        # foot
+-	raw = st.commit()
+-	baked = OutlineBake.bake(raw)
+-	mi = MeshInstance3D.new()
+-	mi.mesh = baked
+-	skel.add_child(mi)
+-	mi.skeleton = NodePath("..")
+-	mi.skin = skel.create_skin_from_rest_transforms()
+-	var sh := Shader.new()
+-	sh.code = """
+-shader_type spatial;
+-render_mode unshaded, cull_back;
+-#include "res://render/shaders/bend.gdshaderinc"
+-#include "res://render/shaders/ortho.gdshaderinc"
+-void vertex() {
+-	POSITION = ortho > 0.5 ? ortho_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, VERTEX) : bent_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, VERTEX);
+-}
+-void fragment() {
+-	ALBEDO = vec3(1.0);
+-}
+-"""
+-	body_mat = ShaderMaterial.new()
+-	body_mat.shader = sh
+-	hull_mat = RenderMats.fighter_hull()
+-	hull_mat.set_shader_parameter("col", Color(1, 0, 0))
+-	mi.material_override = body_mat
+-
+-
+-## A part's triangle, in bone `b`'s bind space turned into skeleton space: faceted (one normal a face), rigidly bound,
+-## wound clockwise seen from outside (Godot's front face) with its normal pointing away from `ref`, the part's centre.
+-func _tri(st: SurfaceTool, b: int, p: Array, ref: Vector3) -> void:
+-	var o: Vector3 = skel.get_bone_global_rest(b).origin
+-	var out_dir: Vector3 = (p[0] + p[1] + p[2]) / 3.0 - ref
+-	var g: Vector3 = (p[1] - p[0]).cross(p[2] - p[0])
+-	var n: Vector3 = g.normalized() if g.dot(out_dir) > 0.0 else -g.normalized()
+-	if g.dot(out_dir) > 0.0:
+-		p = [p[0], p[2], p[1]]
+-	for q in p:
+-		st.set_normal(n)
+-		st.set_bones(PackedInt32Array([b, 0, 0, 0]))
+-		st.set_weights(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
+-		st.add_vertex(o + q)
+-
+-
+-func _quad(st: SurfaceTool, b: int, a: Vector3, c: Vector3, d: Vector3, e: Vector3, ref: Vector3) -> void:
+-	_tri(st, b, [a, c, d], ref)
+-	_tri(st, b, [a, d, e], ref)
+-
+-
+-func _box(st: SurfaceTool, b: int, c: Vector3, s: Vector3) -> void:
+-	var h: Vector3 = s * 0.5
+-	var p: Array = []
+-	for i in range(8):
+-		p.append(c + Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1)))
+-	_quad(st, b, p[0], p[2], p[3], p[1], c)   # -z
+-	_quad(st, b, p[4], p[5], p[7], p[6], c)   # +z
+-	_quad(st, b, p[0], p[4], p[6], p[2], c)   # -x
+-	_quad(st, b, p[1], p[3], p[7], p[5], c)   # +x
+-	_quad(st, b, p[0], p[1], p[5], p[4], c)   # -y
+-	_quad(st, b, p[2], p[6], p[7], p[3], c)   # +y
+-
+-
+-func _tube(st: SurfaceTool, b: int, a: Vector3, e: Vector3, r: float, sides: int) -> void:
+-	var ring_a: Array = []
+-	var ring_e: Array = []
+-	for k in range(sides):
+-		var t: float = TAU * k / sides
+-		var off := Vector3(cos(t) * r, 0.0, sin(t) * r)
+-		ring_a.append(a + off)
+-		ring_e.append(e + off)
+-	var mid: Vector3 = (a + e) * 0.5
+-	for k in range(sides):
+-		var k2: int = (k + 1) % sides
+-		_quad(st, b, ring_a[k], ring_a[k2], ring_e[k2], ring_e[k], mid)
+-		_tri(st, b, [a, ring_a[k2], ring_a[k]], mid)
+-		_tri(st, b, [e, ring_e[k], ring_e[k2]], mid)
+-
+-
+-# --- the check ---------------------------------------------------------------------------------------------------------
+-
+-func _pose(rng: RandomNumberGenerator) -> void:
+-	for i in range(1, bones.size()):
+-		var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+-		skel.set_bone_pose_rotation(i, Quaternion(axis, deg_to_rad(rng.randf_range(-70.0, 70.0))))
+-	skel.set_bone_pose_rotation(0, Quaternion(Vector3.UP, deg_to_rad(rng.randf_range(-35.0, 35.0))))
+-
+-
+-func _frame(hull: bool, face: bool) -> Image:
+-	mi.mesh = raw if face else baked
+-	mi.material_override = body_mat
+-	body_mat.next_pass = hull_mat if hull else null
+-	hull_mat.set_shader_parameter("face_normals", face)
+-	await RenderingServer.frame_post_draw
+-	await RenderingServer.frame_post_draw
+-	return vp.get_texture().get_image()
+-
+-
+-## Pixels within r of the body's silhouette that the outline does not cover.
+-static func _cracks(b: Image, h: Image, r: int, mark: Image) -> int:
+-	var n: int = 0
+-	var w: int = b.get_width()
+-	var ht: int = b.get_height()
+-	for y in range(ht):
+-		for x in range(w):
+-			if h.get_pixel(x, y).r > 0.3:
+-				continue
+-			var near: bool = false
+-			for dy in range(-r, r + 1):
+-				for dx in range(-r, r + 1):
+-					var xx: int = x + dx
+-					var yy: int = y + dy
+-					if xx >= 0 and yy >= 0 and xx < w and yy < ht and b.get_pixel(xx, yy).r > 0.5:
+-						near = true
+-			if near:
+-				n += 1
+-				if mark != null:
+-					mark.set_pixel(x, y, Color(0, 1, 1))
+-	return n
++## The bone a corner follows: its heaviest.
++static func _bone(arr: Array, k: int) -> int:
++	var b = arr[Mesh.ARRAY_BONES]
++	var w = arr[Mesh.ARRAY_WEIGHTS]
++	var per: int = b.size() / (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
++	var best: int = 0
++	for j in range(1, per):
++		if w[k * per + j] > w[k * per + best]:
++			best = j
++	return int(b[k * per + best])
++
++
++static func _tris(arr: Array) -> PackedInt32Array:
++	if arr[Mesh.ARRAY_INDEX] != null and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
++		return arr[Mesh.ARRAY_INDEX]
++	return PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
++
++
++## What is wrong with one surface: corners whose copies are pushed apart, faces moved out by too little, edges with no partner, corners whose stored bone isn't theirs. And how many corners and faces there are, and
++## how many sit at the reach's cap.
++static func judge(arr: Array) -> Dictionary:
++	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
++	var nm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
++	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
++	var ix: PackedInt32Array = _tris(arr)
++	var r := {"corners": 0, "faces": ix.size() / 3, "split": 0, "thin": 0, "least": INF, "capped": 0, "open": 0, "bone": 0}
++	var at: Dictionary = {}       # (bone, place) -> its first copy
++	var id := PackedInt32Array()
++	id.resize(v.size())
++	for k in range(v.size()):
++		var b: int = _bone(arr, k)
++		r.bone += 1 if int(roundf(uv[k].y)) != b else 0
++		var key := Vector4i(b, roundi(v[k].x * OutlineBake.QUANT), roundi(v[k].y * OutlineBake.QUANT), roundi(v[k].z * OutlineBake.QUANT))
++		if not at.has(key):
++			at[key] = k
++		id[k] = int(at[key])
++		if (nm[k] * uv[k].x).distance_to(nm[id[k]] * uv[id[k]].x) > SAME or nm[k].length() < 0.5:
++			r.split += 1
++	r.corners = at.size()
++	var edges: Dictionary = {}    # (from, to) -> how many faces run along it that way, less those the other way
++	for t in range(0, ix.size(), 3):
++		var tri: Array = [ix[t], ix[t + 1], ix[t + 2]]
++		var n: Vector3 = (v[tri[2]] - v[tri[0]]).cross(v[tri[1]] - v[tri[0]]).normalized()   # (Godot's front faces wind clockwise)
++		for j in range(3):
++			var k: int = tri[j]
++			if uv[k].x >= RenderLook.OUTLINE_F_MAX - 0.01:
++				r.capped += 1
++			else:
++				var out: float = nm[k].dot(n) * uv[k].x
++				r.least = minf(r.least, out)
++				r.thin += 1 if out < FULL else 0
++			var a: int = id[k]
++			var b: int = id[tri[(j + 1) % 3]]
++			if a != b:
++				var e := Vector2i(mini(a, b), maxi(a, b))
++				edges[e] = int(edges.get(e, 0)) + (1 if a < b else -1)
++	for e in edges:
++		r.open += 1 if int(edges[e]) != 0 else 0
++	return r
+ 
+ 
+ func _run() -> void:
+ 	await process_frame
+-	var r: int = int(floor(RenderLook.OUTLINE_PX - 0.5))
+-	var rng := RandomNumberGenerator.new()
+-	rng.seed = seed
+-	var fails: Array = []
+-	var total: int = 0
+-	var control: int = 0
+-	var sheet: Array = []
+-	for pi in range(poses):
+-		_pose(rng)
+-		var far: bool = pi % 3 == 2
+-		var ortho: float = 0.0 if pi % 4 == 3 else 1.0
+-		var dist: float = 900.0 if far else 220.0
+-		cam.position = Vector3(rng.randf_range(-40, 40), 40.0 + rng.randf_range(-20, 30), dist)
+-		cam.look_at(Vector3(cam.position.x * 0.5, 38.0, 0.0))
+-		for m in [body_mat, hull_mat]:
+-			m.set_shader_parameter("ortho", ortho)
+-			m.set_shader_parameter("anchor", Vector3(0, 38, 0))
+-		var b: Image = await _frame(false, false)
+-		var h: Image = await _frame(true, false)
+-		var mark: Image = h.duplicate()
+-		var n: int = _cracks(b, h, r, mark)
+-		var hc: Image = await _frame(true, true)
+-		var nc: int = _cracks(b, hc, r, null)
+-		total += n
+-		control += nc
+-		if n > 0:
+-			fails.append("pose %d (%s, %s): %d crack pixels" % [pi, "far" if far else "near", "hybrid" if ortho > 0.5 else "perspective", n])
+-		if control_sheet:
+-			mark = hc.duplicate()
+-			_cracks(b, hc, r, mark)
+-		if sheet.size() < 8:
+-			sheet.append(mark)
+-	# The look: the faceted body (fighter_body.gdshader) with its outline, the first pose of a fresh draw.
+-	if out != "":
+-		rng.seed = seed
+-		_pose(rng)
+-		cam.position = Vector3(0, 45, 220)
+-		cam.look_at(Vector3(0, 38, 0))
+-		var look: ShaderMaterial = RenderMats.fighter_body(Color(0.85, 0.62, 0.42))
+-		look.set_shader_parameter("anchor", Vector3(0, 38, 0))
+-		look.next_pass.set_shader_parameter("anchor", Vector3(0, 38, 0))
+-		mi.mesh = baked
+-		mi.material_override = look
+-		var env: Environment = (vp.get_child(0) as WorldEnvironment).environment
+-		env.background_color = Color(0.55, 0.62, 0.7)
+-		await RenderingServer.frame_post_draw
+-		await RenderingServer.frame_post_draw
+-		vp.get_texture().get_image().save_png("%s/outline-look.png" % out)
+-	print("Outline check: %d poses (a third far, a quarter plain perspective), outline %.1f px" % [poses, RenderLook.OUTLINE_PX])
+-	print("baked outline: %d crack pixels; faceted control: %d" % [total, control])
+-	if control == 0:
+-		fails.append("the faceted control shows no cracks: the check cannot see them")
+-	if out != "":
+-		var cols: int = 4
+-		var s := Image.create_empty(SIZE * cols, SIZE * int(ceil(sheet.size() / float(cols))), false, Image.FORMAT_RGBA8)
+-		for i in range(sheet.size()):
+-			var im: Image = sheet[i]
+-			im.convert(Image.FORMAT_RGBA8)
+-			s.blit_rect(im, Rect2i(0, 0, SIZE, SIZE), Vector2i((i % cols) * SIZE, (i / cols) * SIZE))
+-		s.save_png("%s/outline-sheet.png" % out)
+-	for f in fails:
+-		print("FAIL  " + f)
+-	print("\noutline check %s" % ("passed" if fails.is_empty() else "FAILED (%d)" % fails.size()))
+-	quit(0 if fails.is_empty() else 1)
++	var one: Array = []   # a mesh's arrays, for the planted faults
++	for arm in ARMS:
++		main.start_match(1, arm[1], arm[2])
++		for t in range(3):
++			main.frame(1.0 / 60.0)
++		var seen: Dictionary = {}
++		var bare: int = 0
++		var sum := {"corners": 0, "faces": 0, "split": 0, "thin": 0, "least": INF, "capped": 0, "open": 0, "bone": 0}
++		for fv in main.fighter_views:
++			if fv.anim_body == null or fv.anim_body.mi.mesh == null:
++				bare += 1
++				continue
++			var m: ArrayMesh = fv.anim_body.mi.mesh
++			var mat := fv.anim_body.mi.material_override as ShaderMaterial
++			var hull: ShaderMaterial = mat.next_pass as ShaderMaterial if mat != null else null
++			if hull == null or hull.shader == null or hull.shader.resource_path != "res://render/shaders/fighter_hull.gdshader" or not is_equal_approx(float(hull.get_shader_parameter("outline_px")), RenderLook.OUTLINE_PX):
++				bare += 1
++			if seen.has(m):
++				continue
++			seen[m] = true
++			for s in range(m.get_surface_count()):
++				var arr: Array = m.surface_get_arrays(s)
++				if one.is_empty():
++					one = arr
++				var r: Dictionary = judge(arr)
++				for k in r:
++					sum[k] = minf(sum[k], r[k]) if k == "least" else sum[k] + r[k]
++		var n: int = main.fighter_views.size()
++		_ok(n == main.host.S.fighters.size() and n >= 2 and main.host.S.hordeOn == bool(arm[2].get("horde", false)), "%s: %d fighters, %d different meshes" % [arm[0], n, seen.size()])
++		_ok(bare == 0, "%s, drawn: every fighter has a mesh, and the outline at %.1f px as its next pass (%d don't)" % [arm[0], RenderLook.OUTLINE_PX, bare])
++		_ok(sum.corners > 100 and sum.split == 0 and sum.bone == 0, "%s, whole: every copy of each of %d corners is pushed alike (%d aren't; %d name another bone)" % [arm[0], sum.corners, sum.split, sum.bone])
++		_ok(sum.faces > 100 and sum.thin == 0, "%s, thick: every face moves out by the full width (the least %.3f of it, %d under %.2f; %d corners at the reach's cap)" % [arm[0], sum.least, sum.thin, FULL, sum.capped])
++		_ok(sum.faces > 100 and sum.open == 0, "%s, closed: the faces join edge to edge (%d edges without a partner)" % [arm[0], sum.open])
++	if one.is_empty():
++		_ok(false, "no mesh to plant a fault in")
++	else:
++		_planted(one)
++	print("OUTLINE CHECK: %d check(s) failed" % fails)
++	quit(0 if fails == 0 else 1)
++
++
++func _planted(arr: Array) -> void:
++	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
++	var ix: PackedInt32Array = _tris(arr)
++	# as before the bake: each face's own normal, the width alone
++	var raw: Array = arr.duplicate()
++	var nm := PackedVector3Array()
++	nm.resize(v.size())
++	var uv: PackedVector2Array = (arr[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).duplicate()
++	for k in range(uv.size()):
++		uv[k].x = 1.0
++	for t in range(0, ix.size(), 3):
++		var n: Vector3 = (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]]).normalized()
++		for j in range(3):
++			nm[ix[t + j]] = n
++	raw[Mesh.ARRAY_NORMAL] = nm
++	raw[Mesh.ARRAY_TEX_UV2] = uv
++	var r: Dictionary = judge(raw)
++	_ok(r.split > 0, "planted: the mesh as it was before the bake is caught at %d corners' copies" % r.split)
++	# the push's direction with its reach left out
++	var flat: Array = arr.duplicate()
++	flat[Mesh.ARRAY_TEX_UV2] = uv
++	r = judge(flat)
++	_ok(r.thin > 0, "planted: the reach left out is caught at %d corners (the least %.3f of the width)" % [r.thin, r.least])
++	# a face taken away
++	var holed: Array = arr.duplicate()
++	holed[Mesh.ARRAY_INDEX] = ix.slice(0, ix.size() - 3)
++	r = judge(holed)
++	_ok(r.open == 3, "planted: a face taken away is caught as %d edges without a partner" % r.open)
+diff --git a/render/tools/tile_check.gd b/render/tools/tile_check.gd
+index a28b3300..4c2b5ae3 100644
+--- a/render/tools/tile_check.gd
++++ b/render/tools/tile_check.gd
+@@ -1,34 +1,251 @@
+ extends SceneTree
+-## The tile ground's field holds the ground it says it does: on a gen 3 match, the tiles along the line read the sim's ground to within a
+-## few units, level 0 is there after the load, and a tile's heights aren't empty. Headless: it needs no picture. Run with --path . --script.
+-const TOLERANCE: float = 30.0   # the 128 triangles against the sim's own read, which refines creased cells at 32 u: the lift covers this much
++## The drawn ground is where the match's ground is (render/core/tile_field.gd). Every height the ground is drawn at comes from a stored tile; here each is set beside the sim's own answer for the same point: World's
++## field, the records that flatten a lot or raise a pad, and the marks a tile carries (grooves, heaps, a crater's level floor; its bowl is drawn over the tile by the ground's material, which feet_check reads).
++## One on one, computer against computer, on the planet Orb's game opens on (said outright: with Orb's data a match that names no mode is a Pile-On); no tick is played, so nothing depends on a fight. No picture,
++## so no screen size. Headless.
++##   load     after the load every coarse tile is stored, and the finer ground (128 units a node or less) is under the fight's start. A read falls back to the coarse ground without a word, so this is asked for itself:
++##            else a load that never made the finer tiles would pass on any flat place;
++##   nodes    every stored tile holds all its heights, each a number, and there are tiles to ask;
++##   start, flat, slope, marks    at the start (which is itself steep on this planet), at the flattest dry land and the steepest place on the fighters' line, and round a crater, a trench and a heap put on that
++##            slope, at the finest ground the game draws. The flat place must be flat (FLAT), the slope steep (STEEP) and the marks must move the ground (MOVED), or the row says nothing.
++## A tile holds heights at its nodes and draws flat triangles between them. So each row reads the nodes, which must be the sim's ground (NODE), and points between them, which may be off by what a triangle cuts
++## (BETWEEN; the game lifts a fighter's feet by it). For the load's wide triangles the second is printed and not judged: on a steep lot it is simply large.
++## And three planted faults that must be caught, every run: the finer tiles never made, one tile's heights moved, and the marks never baked.
++##   godot --headless --path . --script res://render/tools/tile_check.gd [-- --planet=7 --touch=3]
+ 
++const NODE: float = 0.1         # units: a node against the sim's own ground there (a stored height is a 32-bit number)
++const BETWEEN: float = 30.0     # ... and a point between the finest nodes, 32 units apart
++const FLAT: float = 0.02        # the flat row's place rises at most this much a unit anywhere within 640 units along the line ...
++const STEEP: float = 0.5        # ... and the slope row's at least this much
++const DRY: float = 20.0         # dry land stands this far over the sea
++const MOVED: float = 10.0       # the marks must move the ground at least this much somewhere they are read
+ 
+-func _init() -> void:
+-	WorldClimate.useGen(3)
+-	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "intro": false})
++var S: SimState
++var fails: int = 0
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++## The sim's ground at a direction, less the bowls (the part of a crater the material draws).
++func _truth(d: Vector3) -> float:
++	var h: float = WorldField.applyRecords(S, d.x, d.y, d.z, SimField.heightOf(int(S.frame.seed), int(S.frame.gen), 1, d.x, d.y, d.z))
++	return h + _marks(d)
++
++
++func _marks(d: Vector3) -> float:
++	return WorldStore.heightDelta(S, d.x, d.y, d.z) - WorldStore.bowlsAt(S, d.x, d.y, d.z)
++
++
++## The finest level stored under a direction, -1 for none: the level height_at reads.
++func _level(fd: RenderTileField, d: Vector3) -> int:
++	for L in range(RenderTileField.LEVELS - 1, -1, -1):
++		if fd.has(RenderTileField.key_at(d, L)):
++			return L
++	return -1
++
++
++## The points of a place: `n` along the line either side of x, `step` apart, on it and `side` units either side of it.
++func _points(fd: RenderTileField, x: float, n: int, step: float, side: float) -> Array:
++	var out: Array = []
++	for z in ([0.0] if side == 0.0 else [0.0, -side, side]):
++		for k in range(-n, n + 1):
++			out.append(fd.dir_at(SimWrap.wrap(x + float(k) * step), float(z), S.frame))
++	return out
++
++
++## The nodes of the level L tiles under a place's points, those within `reach` of x on the line, each as its tile holds it (the number the picture is drawn from), against the sim's ground there.
++func _nodes(fd: RenderTileField, pts: Array, x: float, L: int, reach: float) -> Dictionary:
++	var r := {"n": 0, "worst": 0.0, "over": 0, "moved": 0.0}
++	var c: Vector3 = fd.dir_at(x, 0.0, S.frame)
++	var side: int = RenderTileField.CELLS + 1
++	var done: Dictionary = {}
++	for d in pts:
++		var k: int = RenderTileField.key_at(d, L)
++		if done.has(k) or not fd.has(k):
++			continue
++		done[k] = true
++		var hs: PackedFloat32Array = fd._hs[int(fd._layer[k])]
++		for q in range(side * side):
++			var a: int = q % side
++			var b: int = q / side
++			var e: Vector3 = RenderTileField.node_dir(k & 7, RenderTileField.level_n(L), (k >> 6) & 511, (k >> 15) & 511, a, b)
++			if e.distance_to(c) * fd.R > reach:
++				continue
++			var gap: float = absf(hs[(b + 1) * RenderTileField.TEX + a + 1] - _truth(e))
++			r.n += 1
++			r.worst = maxf(r.worst, gap)
++			r.over += 1 if not (gap <= NODE) else 0
++			r.moved = maxf(r.moved, absf(_marks(e)))
++	return r
++
++
++## The drawn ground against the sim's over some points: the worst gap, how many are over `tol`, the coarsest level read, and how far the marks move the ground there.
++func _read(fd: RenderTileField, pts: Array, tol: float) -> Dictionary:
++	var r := {"n": pts.size(), "worst": 0.0, "over": 0, "level": 99, "moved": 0.0}
++	for d in pts:
++		var gap: float = absf(fd.height_at(d) - _truth(d))
++		r.worst = maxf(r.worst, gap)
++		r.over += 1 if not (gap <= tol) else 0
++		r.level = mini(r.level, _level(fd, d))
++		r.moved = maxf(r.moved, absf(_marks(d)))
++	return r
++
++
++## The finest ground under the points, asked for as a pane asks and waited for, and any mark's re-bake done.
++func _fine(fd: RenderTileField, pts: Array) -> bool:
++	for turn in range(6000):
++		var left: int = 0
++		for d in pts:
++			for L in [1, 2, 3, 4]:
++				var k: int = RenderTileField.key_at(d, L)
++				if not fd.has(k):
++					left += 1
++				fd.want(k, 0.0)
++		fd.fill(200000)
++		if left == 0 and fd._rebake.is_empty() and fd._held.is_empty() and fd._job_key < 0 and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash:
++			return true
++	return false
++
++
++func _field(near: bool) -> RenderTileField:
+ 	var fd := RenderTileField.new()
+ 	fd.begin(S)
+ 	while not fd.boot(100000):
+ 		pass
+-	while not fd.boot_near(100000):
++	while near and not fd.boot_near(100000):
+ 		pass
+-	var fails: int = 0
+-	var worst: float = 0.0
+-	var cx: float = float(S.fighters[0].x)
+-	for k in range(-20, 21):
+-		var x: float = cx + float(k) * 64.0
+-		var d: Vector3 = fd.dir_at(x, 0.0, S.frame)
+-		var gap: float = absf(fd.height_at(d) - fd._sim_ground(d))
+-		worst = maxf(worst, gap)
+-		if gap > TOLERANCE:
+-			fails += 1
+-	print("%s the tiles read the sim's ground along the line, worst %.1f units over %d columns" % ["ok  " if fails == 0 else "FAIL", worst, 41])
+-	var f0: int = 0
+-	for q in range(fd.POOL):
+-		if fd._keys[q] >= 0 and (fd._hs[q] as PackedFloat32Array).size() != fd.TEX * fd.TEX:
+-			f0 += 1
+-	print("%s every stored tile holds its nodes" % ("ok  " if f0 == 0 else "FAIL"))
+-	print("tile check %s" % ("passed" if fails == 0 and f0 == 0 else "FAILED"))
+-	quit(0 if fails == 0 and f0 == 0 else 1)
++	return fd
++
++
++## How much the line's ground rises a unit at x, over 256 units.
++func _rise(x: float) -> float:
++	return absf(WorldTerrain.groundY(S, SimWrap.wrap(x + 128.0)) - WorldTerrain.groundY(S, SimWrap.wrap(x - 128.0))) / 256.0
++
++
++## A place's row: its finest nodes against the sim's ground, and the points between them. `real`: the place is what the row is about.
++func _place(fd: RenderTileField, name: String, pts: Array, x: float, real: bool, what: String) -> void:
++	var top: int = RenderTileField.LEVELS - 1
++	var n: Dictionary = _nodes(fd, pts, x, top, 600.0)
++	var b: Dictionary = _read(fd, pts, BETWEEN)
++	_ok(real and b.level == top and n.n > 100 and n.over == 0 and b.over == 0, "%s: %s%d of the finest nodes are within %.3f units of the sim's ground (%.1f allowed), and %d points between them within %.2f (%.0f allowed)" % [name, what, n.n, n.worst, NODE, b.n, b.worst, BETWEEN])
++
++
++func _loaded(fd: RenderTileField) -> Array:
++	var coarse: int = 0
++	for f in range(6):
++		for q in range(RenderTileField.LEVEL0 * RenderTileField.LEVEL0):
++			coarse += 1 if fd.has(RenderTileField.key_of(f, 0, q % RenderTileField.LEVEL0, q / RenderTileField.LEVEL0)) else 0
++	return [coarse, 6 * RenderTileField.LEVEL0 * RenderTileField.LEVEL0]
++
++
++func _arr(d: Vector3) -> Array:
++	return [d.x, d.y, d.z]
++
++
++func _initialize() -> void:
++	var planet: int = RenderLook.TILE_PLANET
++	var touch: int = 3
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.substr(9))
++		elif a.begins_with("--touch="):
++			touch = int(a.substr(8))
++	WorldClimate.useGen(RenderTileGround.gen)
++	S = SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": touch, "planetGen": RenderTileGround.gen, "intro": false})
++	print("tile check: one on one, computer against computer, planet %d, touch-down %d, generation %d" % [planet, touch, RenderTileGround.gen])
++	_ok(S.frame != null and not S.hordeOn and S.storeN == 0, "the match is on the planet's own ground, one on one and unmarked")
++	if S.frame == null:
++		_end()
++		return
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
++	var x0: float = float(S.fighters[0].x)
++
++	# the load
++	var fd: RenderTileField = _field(true)
++	var c: Array = _loaded(fd)
++	_ok(c[0] == c[1] and c[1] > 0, "load: %d of the %d coarse tiles are stored" % c)
++	var start: Array = _points(fd, x0, 20, 64.0, 0.0)
++	var near: int = RenderTileField.BASE_LEVEL
++	var r: Dictionary = _nodes(fd, start, x0, near, 1300.0)
++	var level: int = _read(fd, start, BETWEEN).level
++	_ok(level >= near and r.n > 100 and r.over == 0, "load: round the start the ground is at level %d or finer (%d wanted), and its %d nodes are within %.3f units of the sim's (%.1f allowed; between them up to %.1f, not judged)" % [level, near, r.n, r.worst, NODE, _read(fd, start, BETWEEN).worst])
++
++	# the finest ground at the start
++	var pts: Array = _points(fd, x0, 24, 24.0, 90.0)
++	_ok(_fine(fd, pts), "start: the finest ground comes when asked for")
++	_place(fd, "start", pts, x0, true, "rising %.2f a unit, " % _rise(x0))
++
++	# the flattest dry land and the steepest place on the line
++	var sx: float = x0
++	var steep: float = 0.0
++	var fx: float = x0
++	var flat: float = INF
++	var rises := PackedFloat32Array()
++	for k in range(int(SimConst.W / 64.0)):
++		rises.append(_rise(float(k) * 64.0))
++		if rises[k] > steep:
++			steep = rises[k]
++			sx = float(k) * 64.0
++	for k in range(rises.size()):
++		if WorldTerrain.groundY(S, float(k) * 64.0) < DRY:
++			continue
++		var most: float = 0.0
++		for q in range(-10, 11):
++			most = maxf(most, rises[posmod(k + q, rises.size())])
++		if most < flat:
++			flat = most
++			fx = float(k) * 64.0
++	var level_land: Array = _points(fd, fx, 24, 24.0, 90.0)
++	_ok(_fine(fd, level_land), "flat: the finest ground comes when asked for")
++	_place(fd, "flat", level_land, fx, flat <= FLAT, "at x %.0f, rising at most %.3f a unit (%.2f allowed), " % [fx, flat, FLAT])
++	var slope: Array = _points(fd, sx, 24, 24.0, 90.0)
++	_ok(_fine(fd, slope), "slope: the finest ground comes when asked for")
++	_place(fd, "slope", slope, sx, steep >= STEEP, "at x %.0f, rising %.2f a unit (%.1f wanted), " % [sx, steep, STEEP])
++
++	# marks on that slope: a crater (its level floor), a trench and a heap
++	var a: Vector3 = fd.dir_at(sx, 0.0, S.frame)
++	WorldStore.add(S, a.x, a.y, a.z, 220.0, 80.0, 0.2, 1.0, 0, 0, S.T, 0)
++	WorldStore.addTrench(S, _arr(fd.dir_at(SimWrap.wrap(sx - 500.0), -60.0, S.frame)), _arr(fd.dir_at(SimWrap.wrap(sx - 300.0), 60.0, S.frame)), 34.0, 60.0, S.T, 0)
++	WorldStore.addHeap(S, _arr(fd.dir_at(SimWrap.wrap(sx + 420.0), 0.0, S.frame)), 120.0, 40.0, S.T, 0)
++	var unbaked: Dictionary = _nodes(fd, slope, sx, RenderTileField.LEVELS - 1, 600.0)   # the third planted fault: the marks are in the sim's ground and not yet in the tiles
++	_ok(_fine(fd, slope), "marks: the ground round them is baked again")
++	r = _nodes(fd, slope, sx, RenderTileField.LEVELS - 1, 600.0)
++	_place(fd, "marks", slope, sx, S.storeN >= 3 and r.moved >= MOVED, "%d of them move what the tiles carry by up to %.1f units (%.0f wanted), " % [S.storeN, r.moved, MOVED])
++
++	# every stored tile
++	var n: int = 0
++	var bad: int = 0
++	for k in fd._layer:
++		n += 1
++		var hs: PackedFloat32Array = fd._hs[int(fd._layer[k])]
++		var sound: bool = hs.size() == RenderTileField.TEX * RenderTileField.TEX
++		for q in range(hs.size() if sound else 0):
++			if not is_finite(hs[q]):
++				sound = false
++				break
++		bad += 0 if sound else 1
++	_ok(n > c[1] and bad == 0, "nodes: each of the %d stored tiles holds all its heights, each a number (%d don't)" % [n, bad])
++
++	# the planted faults
++	var bare: RenderTileField = _field(false)
++	r = _read(bare, start, BETWEEN)
++	_ok(r.level < RenderTileField.BASE_LEVEL, "planted: with the finer ground never made, the load row fails (level %d)" % r.level)
++	var lay: int = int(fd._layer[RenderTileField.key_at(a, RenderTileField.LEVELS - 1)])
++	var moved: PackedFloat32Array = (fd._hs[lay] as PackedFloat32Array).duplicate()
++	for q in range(moved.size()):
++		moved[q] += NODE * 10.0
++	fd._hs[lay] = moved
++	r = _nodes(fd, slope, sx, RenderTileField.LEVELS - 1, 600.0)
++	_ok(r.over > 0, "planted: one tile's heights moved by %.0f unit are caught at %d nodes" % [NODE * 10.0, r.over])
++	_ok(unbaked.over > 0, "planted: marks the tiles never took are caught at %d nodes (up to %.1f units off)" % [unbaked.over, unbaked.worst])
++	_end()
++
++
++func _end() -> void:
++	print("TILE CHECK: %d check(s) failed" % fails)
++	quit(0 if fails == 0 else 1)

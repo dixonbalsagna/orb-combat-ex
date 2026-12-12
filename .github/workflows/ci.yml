@@ -672,6 +672,8 @@ jobs:
         run: |
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd -- --pseudo-locale
+      - name: 'Live lines (off as shipped; switched on for the check: the match unchanged, the rules kept, one-on-one and Pile-On; UI; about 50 s)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://ui/tools/bark_check.gd'
       - name: 'Longer-language layouts: no new overflow, and the list only shrinks (Accessibility)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/l10n/overflow_check.gd'
 
@@ -740,6 +742,11 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
       - name: Shadow share (the second view's shadow read is exactly the view's own, on 1500 frames; about 65 s)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/shadow_share_check.gd'
+      # Rendering's two that ran nowhere (docs/rendering/pending/loose-checks); each plants its own faults on every run.
+      - name: 'Drawn ground (the tiles hold the sim''s own ground: the start, flat land, the steepest place, fresh marks; about 25 s)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_check.gd'
+      - name: 'Fighter outlines (every fighter''s mesh, one-on-one and Pile-On: no corner can crack; about 35 s)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/outline_check.gd'
       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)

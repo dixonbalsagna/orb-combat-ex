@@ -189,7 +189,7 @@ const BURNT_BUDGET: float = 0.14
 ## Two switches (2026-10-16). CITY_TINTS: A, the glass takes the sky, and B, Art's tints. CITY_FACADES: C, Art's facade
 ## types, the lobby storey and the set-back crown; it builds on the tints (it does nothing with them off). C waits for
 ## Art's re-cut of the fins under Legal's neighbour rule (RL-144: the budget holds between neighbouring elements as well
-## as against the wall; render/tools/city_check.gd asserts it). A and B stay off after their own flash clips: in full
+## as against the wall; CI's data job holds Art's file to it, tools/lib/xref-art.js). A and B stay off after their own flash clips: in full
 ## effects they took signaturecity from 3 to 4 and rushcity's area reading from 3.5 to 4 (2026-10-17). With all of it on,
 ## the collapse clip in normal mode read 2.5 / 3.5 (docs/rendering/city-variety.md, "Measured"). Off, every tower draws
 ## as it did without them.

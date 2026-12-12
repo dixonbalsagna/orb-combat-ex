@@ -1,278 +1,171 @@
 extends SceneTree
-## Outline check (docs/rendering/outline-normals-plan.md): the fighter outline never cracks. A faceted, rigid-skinned
-## mannequin (box torso and head, six-sided limbs, palm and finger slabs; Animation's A1 mesh replaces it when it
-## lands) is baked by OutlineBake and drawn through fighter_hull.gdshader, posed by seeded bone sweeps, near and far,
-## with the hybrid projection and without. For each frame the body is drawn alone (its silhouette B), then with its
-## outline (H); every pixel within OUTLINE_PX - 0.5 of B must be in H. Any that is not is a crack. The same frames with
-## the outline pushed along the faceted normals (the spike's hull) must crack: the failing control. Needs a window:
-## the masks are rendered, so under --headless (no renderer) it says so and exits with code 2 (1 is a failure).
-##   godot --path . --script res://render/tools/outline_check.gd -- [--out=DIR] [--poses=24] [--seed=7]
+## A fighter's outline never cracks: read from the meshes of the fighters a real match builds, with no picture (docs/rendering/outline-normals-plan.md). The outline is the body drawn again, every corner pushed
+## outward. A faceted mesh has a copy of each corner for each face that meets there, so the outline stays whole only if every copy is pushed alike. OutlineBake writes that push into the mesh: its direction as the
+## vertex NORMAL, its reach in UV2.x, the corner's bone in UV2.y. In a one-on-one (computer against computer) and in a Pile-On with one player (both said outright: with Orb's data a match that names no mode is a
+## Pile-On), for every fighter's mesh:
+##   whole    every copy of a corner (one place on one bone) has the same push;
+##   thick    each face's plane moves out by the full width (a box's corner would else be drawn 42% thin), but where a corner is so sharp that the reach is capped at OUTLINE_F_MAX;
+##   closed   on each bone the faces join edge to edge, none missing and none inside out: pushing a closed body's corners alike leaves it closed;
+##   drawn    the body's material has the outline as its next pass, at RenderLook.OUTLINE_PX.
+## And three planted faults that must be caught, every run: the mesh as it was before the bake, the reach left out, and a face taken away.
+##
+## NOT COVERED: the outline shaders themselves (fighter_hull.gdshaderinc, fighter_hull_under.gdshader). What they do with the push (its width in pixels, the projection, a fighter at depth or under water) shows only
+## in a picture, so a change to them needs the look gate. Nor the seams between two bones, which open and close with the pose by design: the parts overlap there.
+##   godot --headless --path . --script res://render/tools/outline_check.gd
 
-const SIZE := 640
-const FIG_H := 76.0   # a fighter's height in world units
+const SAME: float = 0.001    # two pushes this close are one (a stored normal is good to about a ten-thousandth)
+const FULL: float = 0.98     # of the width, what each face's plane must move out by
+const ARMS: Array = [["one on one, computer against computer", {"p1": true, "p2": true}, {"horde": false}], ["a Pile-On with one player", {"p1": false, "p2": true}, {"horde": true}]]
 
-var out: String = ""
-var poses: int = 24
-var control_sheet: bool = false   # the sheet shows the faceted control instead (to see what cracks look like)
-var seed: int = 7
-var vp: SubViewport
-var cam: Camera3D
-var skel: Skeleton3D
-var mi: MeshInstance3D
-var baked: ArrayMesh
-var raw: ArrayMesh   # the unbaked mesh: the failing control pushes along its faceted normals
-var body_mat: ShaderMaterial
-var hull_mat: ShaderMaterial
-var bones: Array = []   # [name, parent, rest origin]
+var main: Node
+var fails: int = 0
+
+
+func _ok(cond: bool, what: String) -> void:
+	print(("ok   " if cond else "FAIL ") + what)
+	if not cond:
+		fails += 1
 
 
 func _initialize() -> void:
-	if DisplayServer.get_name() == "headless":
-		printerr("outline check: needs a window (it renders its masks); not run under --headless")
-		quit(2)
-		return
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--out="):
-			out = a.substr(6)
-		elif a.begins_with("--poses="):
-			poses = int(a.substr(8))
-		elif a.begins_with("--seed="):
-			seed = int(a.substr(7))
-		elif a == "--control-sheet":
-			control_sheet = true
-	vp = SubViewport.new()
-	vp.size = Vector2i(SIZE, SIZE)
-	vp.own_world_3d = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.msaa_3d = Viewport.MSAA_DISABLED
-	root.add_child(vp)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color.BLACK
-	vp.add_child(env)
-	cam = Camera3D.new()
-	cam.fov = 30.0
-	vp.add_child(cam)
-	_build()
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
 	_run.call_deferred()
 
 
-# --- the mannequin -----------------------------------------------------------------------------------------------------
-
-func _build() -> void:
-	skel = Skeleton3D.new()
-	vp.add_child(skel)
-	# name, parent, rest origin (relative to the parent), in fighter units (FIG_H tall)
-	bones = [
-		["hips", -1, Vector3(0, 38, 0)], ["torso", 0, Vector3(0, 4, 0)], ["head", 1, Vector3(0, 24, 0)],
-		["l_upper", 1, Vector3(-11, 21, 0)], ["l_fore", 3, Vector3(0, -13, 0)], ["l_hand", 4, Vector3(0, -12, 0)],
-		["r_upper", 1, Vector3(11, 21, 0)], ["r_fore", 6, Vector3(0, -13, 0)], ["r_hand", 7, Vector3(0, -12, 0)],
-		["l_thigh", 0, Vector3(-5, -2, 0)], ["l_shin", 9, Vector3(0, -17, 0)],
-		["r_thigh", 0, Vector3(5, -2, 0)], ["r_shin", 11, Vector3(0, -17, 0)],
-	]
-	for b in bones:
-		var i: int = skel.add_bone(b[0])
-		if b[1] >= 0:
-			skel.set_bone_parent(i, b[1])
-		skel.set_bone_rest(i, Transform3D(Basis(), b[2]))
-		skel.set_bone_pose_position(i, b[2])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(st, 0, Vector3(0, 0, 0), Vector3(16, 8, 9))                 # hips
-	_box(st, 1, Vector3(0, 11, 0), Vector3(20, 22, 11))             # torso
-	_box(st, 2, Vector3(0, 6, 0), Vector3(11, 12, 11))              # head
-	for s in [3, 6]:
-		_tube(st, s, Vector3(0, 0, 0), Vector3(0, -13, 0), 3.2, 6)        # upper arm
-		_tube(st, s + 1, Vector3(0, 0, 0), Vector3(0, -12, 0), 2.8, 6)    # forearm
-		_box(st, s + 2, Vector3(0, -3, 0), Vector3(5, 6, 2.2))            # palm
-		_box(st, s + 2, Vector3(0, -7.5, 0.6), Vector3(4.6, 3.5, 1.4))    # finger slab
-	for s in [9, 11]:
-		_tube(st, s, Vector3(0, 0, 0), Vector3(0, -17, 0), 4.0, 6)
-		_tube(st, s + 1, Vector3(0, 0, 0), Vector3(0, -17, 0), 3.4, 6)
-		_box(st, s + 1, Vector3(0, -18.5, 2.5), Vector3(5, 3, 10))        # foot
-	raw = st.commit()
-	baked = OutlineBake.bake(raw)
-	mi = MeshInstance3D.new()
-	mi.mesh = baked
-	skel.add_child(mi)
-	mi.skeleton = NodePath("..")
-	mi.skin = skel.create_skin_from_rest_transforms()
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-render_mode unshaded, cull_back;
-#include "res://render/shaders/bend.gdshaderinc"
-#include "res://render/shaders/ortho.gdshaderinc"
-void vertex() {
-	POSITION = ortho > 0.5 ? ortho_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, VERTEX) : bent_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, VERTEX);
-}
-void fragment() {
-	ALBEDO = vec3(1.0);
-}
-"""
-	body_mat = ShaderMaterial.new()
-	body_mat.shader = sh
-	hull_mat = RenderMats.fighter_hull()
-	hull_mat.set_shader_parameter("col", Color(1, 0, 0))
-	mi.material_override = body_mat
+## The bone a corner follows: its heaviest.
+static func _bone(arr: Array, k: int) -> int:
+	var b = arr[Mesh.ARRAY_BONES]
+	var w = arr[Mesh.ARRAY_WEIGHTS]
+	var per: int = b.size() / (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var best: int = 0
+	for j in range(1, per):
+		if w[k * per + j] > w[k * per + best]:
+			best = j
+	return int(b[k * per + best])
 
 
-## A part's triangle, in bone `b`'s bind space turned into skeleton space: faceted (one normal a face), rigidly bound,
-## wound clockwise seen from outside (Godot's front face) with its normal pointing away from `ref`, the part's centre.
-func _tri(st: SurfaceTool, b: int, p: Array, ref: Vector3) -> void:
-	var o: Vector3 = skel.get_bone_global_rest(b).origin
-	var out_dir: Vector3 = (p[0] + p[1] + p[2]) / 3.0 - ref
-	var g: Vector3 = (p[1] - p[0]).cross(p[2] - p[0])
-	var n: Vector3 = g.normalized() if g.dot(out_dir) > 0.0 else -g.normalized()
-	if g.dot(out_dir) > 0.0:
-		p = [p[0], p[2], p[1]]
-	for q in p:
-		st.set_normal(n)
-		st.set_bones(PackedInt32Array([b, 0, 0, 0]))
-		st.set_weights(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
-		st.add_vertex(o + q)
+static func _tris(arr: Array) -> PackedInt32Array:
+	if arr[Mesh.ARRAY_INDEX] != null and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+		return arr[Mesh.ARRAY_INDEX]
+	return PackedInt32Array(range((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
 
 
-func _quad(st: SurfaceTool, b: int, a: Vector3, c: Vector3, d: Vector3, e: Vector3, ref: Vector3) -> void:
-	_tri(st, b, [a, c, d], ref)
-	_tri(st, b, [a, d, e], ref)
-
-
-func _box(st: SurfaceTool, b: int, c: Vector3, s: Vector3) -> void:
-	var h: Vector3 = s * 0.5
-	var p: Array = []
-	for i in range(8):
-		p.append(c + Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1)))
-	_quad(st, b, p[0], p[2], p[3], p[1], c)   # -z
-	_quad(st, b, p[4], p[5], p[7], p[6], c)   # +z
-	_quad(st, b, p[0], p[4], p[6], p[2], c)   # -x
-	_quad(st, b, p[1], p[3], p[7], p[5], c)   # +x
-	_quad(st, b, p[0], p[1], p[5], p[4], c)   # -y
-	_quad(st, b, p[2], p[6], p[7], p[3], c)   # +y
-
-
-func _tube(st: SurfaceTool, b: int, a: Vector3, e: Vector3, r: float, sides: int) -> void:
-	var ring_a: Array = []
-	var ring_e: Array = []
-	for k in range(sides):
-		var t: float = TAU * k / sides
-		var off := Vector3(cos(t) * r, 0.0, sin(t) * r)
-		ring_a.append(a + off)
-		ring_e.append(e + off)
-	var mid: Vector3 = (a + e) * 0.5
-	for k in range(sides):
-		var k2: int = (k + 1) % sides
-		_quad(st, b, ring_a[k], ring_a[k2], ring_e[k2], ring_e[k], mid)
-		_tri(st, b, [a, ring_a[k2], ring_a[k]], mid)
-		_tri(st, b, [e, ring_e[k], ring_e[k2]], mid)
-
-
-# --- the check ---------------------------------------------------------------------------------------------------------
-
-func _pose(rng: RandomNumberGenerator) -> void:
-	for i in range(1, bones.size()):
-		var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
-		skel.set_bone_pose_rotation(i, Quaternion(axis, deg_to_rad(rng.randf_range(-70.0, 70.0))))
-	skel.set_bone_pose_rotation(0, Quaternion(Vector3.UP, deg_to_rad(rng.randf_range(-35.0, 35.0))))
-
-
-func _frame(hull: bool, face: bool) -> Image:
-	mi.mesh = raw if face else baked
-	mi.material_override = body_mat
-	body_mat.next_pass = hull_mat if hull else null
-	hull_mat.set_shader_parameter("face_normals", face)
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	return vp.get_texture().get_image()
-
-
-## Pixels within r of the body's silhouette that the outline does not cover.
-static func _cracks(b: Image, h: Image, r: int, mark: Image) -> int:
-	var n: int = 0
-	var w: int = b.get_width()
-	var ht: int = b.get_height()
-	for y in range(ht):
-		for x in range(w):
-			if h.get_pixel(x, y).r > 0.3:
-				continue
-			var near: bool = false
-			for dy in range(-r, r + 1):
-				for dx in range(-r, r + 1):
-					var xx: int = x + dx
-					var yy: int = y + dy
-					if xx >= 0 and yy >= 0 and xx < w and yy < ht and b.get_pixel(xx, yy).r > 0.5:
-						near = true
-			if near:
-				n += 1
-				if mark != null:
-					mark.set_pixel(x, y, Color(0, 1, 1))
-	return n
+## What is wrong with one surface: corners whose copies are pushed apart, faces moved out by too little, edges with no partner, corners whose stored bone isn't theirs. And how many corners and faces there are, and
+## how many sit at the reach's cap.
+static func judge(arr: Array) -> Dictionary:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var ix: PackedInt32Array = _tris(arr)
+	var r := {"corners": 0, "faces": ix.size() / 3, "split": 0, "thin": 0, "least": INF, "capped": 0, "open": 0, "bone": 0}
+	var at: Dictionary = {}       # (bone, place) -> its first copy
+	var id := PackedInt32Array()
+	id.resize(v.size())
+	for k in range(v.size()):
+		var b: int = _bone(arr, k)
+		r.bone += 1 if int(roundf(uv[k].y)) != b else 0
+		var key := Vector4i(b, roundi(v[k].x * OutlineBake.QUANT), roundi(v[k].y * OutlineBake.QUANT), roundi(v[k].z * OutlineBake.QUANT))
+		if not at.has(key):
+			at[key] = k
+		id[k] = int(at[key])
+		if (nm[k] * uv[k].x).distance_to(nm[id[k]] * uv[id[k]].x) > SAME or nm[k].length() < 0.5:
+			r.split += 1
+	r.corners = at.size()
+	var edges: Dictionary = {}    # (from, to) -> how many faces run along it that way, less those the other way
+	for t in range(0, ix.size(), 3):
+		var tri: Array = [ix[t], ix[t + 1], ix[t + 2]]
+		var n: Vector3 = (v[tri[2]] - v[tri[0]]).cross(v[tri[1]] - v[tri[0]]).normalized()   # (Godot's front faces wind clockwise)
+		for j in range(3):
+			var k: int = tri[j]
+			if uv[k].x >= RenderLook.OUTLINE_F_MAX - 0.01:
+				r.capped += 1
+			else:
+				var out: float = nm[k].dot(n) * uv[k].x
+				r.least = minf(r.least, out)
+				r.thin += 1 if out < FULL else 0
+			var a: int = id[k]
+			var b: int = id[tri[(j + 1) % 3]]
+			if a != b:
+				var e := Vector2i(mini(a, b), maxi(a, b))
+				edges[e] = int(edges.get(e, 0)) + (1 if a < b else -1)
+	for e in edges:
+		r.open += 1 if int(edges[e]) != 0 else 0
+	return r
 
 
 func _run() -> void:
 	await process_frame
-	var r: int = int(floor(RenderLook.OUTLINE_PX - 0.5))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var fails: Array = []
-	var total: int = 0
-	var control: int = 0
-	var sheet: Array = []
-	for pi in range(poses):
-		_pose(rng)
-		var far: bool = pi % 3 == 2
-		var ortho: float = 0.0 if pi % 4 == 3 else 1.0
-		var dist: float = 900.0 if far else 220.0
-		cam.position = Vector3(rng.randf_range(-40, 40), 40.0 + rng.randf_range(-20, 30), dist)
-		cam.look_at(Vector3(cam.position.x * 0.5, 38.0, 0.0))
-		for m in [body_mat, hull_mat]:
-			m.set_shader_parameter("ortho", ortho)
-			m.set_shader_parameter("anchor", Vector3(0, 38, 0))
-		var b: Image = await _frame(false, false)
-		var h: Image = await _frame(true, false)
-		var mark: Image = h.duplicate()
-		var n: int = _cracks(b, h, r, mark)
-		var hc: Image = await _frame(true, true)
-		var nc: int = _cracks(b, hc, r, null)
-		total += n
-		control += nc
-		if n > 0:
-			fails.append("pose %d (%s, %s): %d crack pixels" % [pi, "far" if far else "near", "hybrid" if ortho > 0.5 else "perspective", n])
-		if control_sheet:
-			mark = hc.duplicate()
-			_cracks(b, hc, r, mark)
-		if sheet.size() < 8:
-			sheet.append(mark)
-	# The look: the faceted body (fighter_body.gdshader) with its outline, the first pose of a fresh draw.
-	if out != "":
-		rng.seed = seed
-		_pose(rng)
-		cam.position = Vector3(0, 45, 220)
-		cam.look_at(Vector3(0, 38, 0))
-		var look: ShaderMaterial = RenderMats.fighter_body(Color(0.85, 0.62, 0.42))
-		look.set_shader_parameter("anchor", Vector3(0, 38, 0))
-		look.next_pass.set_shader_parameter("anchor", Vector3(0, 38, 0))
-		mi.mesh = baked
-		mi.material_override = look
-		var env: Environment = (vp.get_child(0) as WorldEnvironment).environment
-		env.background_color = Color(0.55, 0.62, 0.7)
-		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
-		vp.get_texture().get_image().save_png("%s/outline-look.png" % out)
-	print("Outline check: %d poses (a third far, a quarter plain perspective), outline %.1f px" % [poses, RenderLook.OUTLINE_PX])
-	print("baked outline: %d crack pixels; faceted control: %d" % [total, control])
-	if control == 0:
-		fails.append("the faceted control shows no cracks: the check cannot see them")
-	if out != "":
-		var cols: int = 4
-		var s := Image.create_empty(SIZE * cols, SIZE * int(ceil(sheet.size() / float(cols))), false, Image.FORMAT_RGBA8)
-		for i in range(sheet.size()):
-			var im: Image = sheet[i]
-			im.convert(Image.FORMAT_RGBA8)
-			s.blit_rect(im, Rect2i(0, 0, SIZE, SIZE), Vector2i((i % cols) * SIZE, (i / cols) * SIZE))
-		s.save_png("%s/outline-sheet.png" % out)
-	for f in fails:
-		print("FAIL  " + f)
-	print("\noutline check %s" % ("passed" if fails.is_empty() else "FAILED (%d)" % fails.size()))
-	quit(0 if fails.is_empty() else 1)
+	var one: Array = []   # a mesh's arrays, for the planted faults
+	for arm in ARMS:
+		main.start_match(1, arm[1], arm[2])
+		for t in range(3):
+			main.frame(1.0 / 60.0)
+		var seen: Dictionary = {}
+		var bare: int = 0
+		var sum := {"corners": 0, "faces": 0, "split": 0, "thin": 0, "least": INF, "capped": 0, "open": 0, "bone": 0}
+		for fv in main.fighter_views:
+			if fv.anim_body == null or fv.anim_body.mi.mesh == null:
+				bare += 1
+				continue
+			var m: ArrayMesh = fv.anim_body.mi.mesh
+			var mat := fv.anim_body.mi.material_override as ShaderMaterial
+			var hull: ShaderMaterial = mat.next_pass as ShaderMaterial if mat != null else null
+			if hull == null or hull.shader == null or hull.shader.resource_path != "res://render/shaders/fighter_hull.gdshader" or not is_equal_approx(float(hull.get_shader_parameter("outline_px")), RenderLook.OUTLINE_PX):
+				bare += 1
+			if seen.has(m):
+				continue
+			seen[m] = true
+			for s in range(m.get_surface_count()):
+				var arr: Array = m.surface_get_arrays(s)
+				if one.is_empty():
+					one = arr
+				var r: Dictionary = judge(arr)
+				for k in r:
+					sum[k] = minf(sum[k], r[k]) if k == "least" else sum[k] + r[k]
+		var n: int = main.fighter_views.size()
+		_ok(n == main.host.S.fighters.size() and n >= 2 and main.host.S.hordeOn == bool(arm[2].get("horde", false)), "%s: %d fighters, %d different meshes" % [arm[0], n, seen.size()])
+		_ok(bare == 0, "%s, drawn: every fighter has a mesh, and the outline at %.1f px as its next pass (%d don't)" % [arm[0], RenderLook.OUTLINE_PX, bare])
+		_ok(sum.corners > 100 and sum.split == 0 and sum.bone == 0, "%s, whole: every copy of each of %d corners is pushed alike (%d aren't; %d name another bone)" % [arm[0], sum.corners, sum.split, sum.bone])
+		_ok(sum.faces > 100 and sum.thin == 0, "%s, thick: every face moves out by the full width (the least %.3f of it, %d under %.2f; %d corners at the reach's cap)" % [arm[0], sum.least, sum.thin, FULL, sum.capped])
+		_ok(sum.faces > 100 and sum.open == 0, "%s, closed: the faces join edge to edge (%d edges without a partner)" % [arm[0], sum.open])
+	if one.is_empty():
+		_ok(false, "no mesh to plant a fault in")
+	else:
+		_planted(one)
+	print("OUTLINE CHECK: %d check(s) failed" % fails)
+	quit(0 if fails == 0 else 1)
+
+
+func _planted(arr: Array) -> void:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = _tris(arr)
+	# as before the bake: each face's own normal, the width alone
+	var raw: Array = arr.duplicate()
+	var nm := PackedVector3Array()
+	nm.resize(v.size())
+	var uv: PackedVector2Array = (arr[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).duplicate()
+	for k in range(uv.size()):
+		uv[k].x = 1.0
+	for t in range(0, ix.size(), 3):
+		var n: Vector3 = (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]]).normalized()
+		for j in range(3):
+			nm[ix[t + j]] = n
+	raw[Mesh.ARRAY_NORMAL] = nm
+	raw[Mesh.ARRAY_TEX_UV2] = uv
+	var r: Dictionary = judge(raw)
+	_ok(r.split > 0, "planted: the mesh as it was before the bake is caught at %d corners' copies" % r.split)
+	# the push's direction with its reach left out
+	var flat: Array = arr.duplicate()
+	flat[Mesh.ARRAY_TEX_UV2] = uv
+	r = judge(flat)
+	_ok(r.thin > 0, "planted: the reach left out is caught at %d corners (the least %.3f of the width)" % [r.thin, r.least])
+	# a face taken away
+	var holed: Array = arr.duplicate()
+	holed[Mesh.ARRAY_INDEX] = ix.slice(0, ix.size() - 3)
+	r = judge(holed)
+	_ok(r.open == 3, "planted: a face taken away is caught as %d edges without a partner" % r.open)

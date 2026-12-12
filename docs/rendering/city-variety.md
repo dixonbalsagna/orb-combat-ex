@@ -42,7 +42,9 @@ With all of it on, the collapse clip in normal mode failed. The cause is the ana
 
 The budget (0.085 of relative luminance) holds between neighbouring elements as well as against the wall: glass beside a fin, a spandrel beside the glass, the cornice beside the shaft, a fin's sun side beside its shade.
 
-**`render/tools/city_check.gd` asserts it** for every one of Art's tints and every facade type, the lobby storey and the crown. It takes each tone as the shader draws it: scaled to the tower's mass tone, and held to the wall by the budget. Lit panes are light, not facade, and are left out.
+**CI's data job holds Art's file to it** (`tools/lib/xref-art.js`, since 2026-12-12: the glass, trim, spandrel and fin, the balcony and lobby tones, and at most 20 tints). Until then `render/tools/city_check.gd` did, which is retired: it repeated the shader's sums and half its comparisons couldn't fail.
+
+**What it read**, while it stood: the rule for every one of Art's tints and every facade type, the lobby storey and the crown. It takes each tone as the shader draws it: scaled to the tower's mass tone, and held to the wall by the budget. Lit panes are light, not facade, and are left out.
 
 On Art's re-cut (2e41d4f8) the widest neighbouring step is 0.030: the bright glass beside a punched spandrel or a fin, on mid-rise cream. A fin's two sides step 0.060 on Art's mid tone, as the data gives them, and 0.024 as drawn on the mass tone. Art's first cut reached 0.140 there, and 0.057 as drawn.
 

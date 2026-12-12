@@ -39,7 +39,9 @@ POSITION = ortho_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, v);   // ort
 - **Seam and pane:** a fighter on the seam and in both panes draws one outline (the material state is per pane).
 - **Cost:** UV2 adds 8 bytes a vertex, about 65 KB a fighter at the spike's 2,700 triangles; NORMAL is already there. The hull's vertex stage gains a few ALU, and the body's fragment stage two derivatives and a cross product. There are no new draw calls: still 2 a fighter.
 
-**Result** (`render/tools/outline_check.gd`, desktop Compatibility): 24 poses (a third far, a quarter in plain perspective, the rest with the hybrid projection) give **0 crack pixels** with the bake, against **9,024** for the unbaked control. The faceted body and its outline: ![look](img/outline-look.png)
+**Since 2026-12-12** `render/tools/outline_check.gd` reads the same promise from the real fighters' meshes, with no window (docs/rendering/pending/loose-checks). What follows is its first form's result, on a mannequin.
+
+**Result** (`render/tools/outline_check.gd` as it was, desktop Compatibility): 24 poses (a third far, a quarter in plain perspective, the rest with the hybrid projection) give **0 crack pixels** with the bake, against **9,024** for the unbaked control. The faceted body and its outline: ![look](img/outline-look.png)
 
 ## For A1's review (when it lands in `render/anim/`)
 
