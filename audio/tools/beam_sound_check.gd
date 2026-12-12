@@ -89,7 +89,7 @@ func find(cs: Array, sound: String):
 
 func _run() -> void:
 	var M := SimCore.createSim()
-	SimCore.newMatch(M, 7, {}, {})
+	SimCore.newMatch(M, 7, {}, {"horde": false})
 	# slot 0 is the one human, so the listener is slot 0
 	M.fighters[0].ai = null
 
@@ -445,7 +445,7 @@ func _distant(M: SimState) -> void:
 ## Encounter's carryon_check shot: a stage-3 beam fired by the stick from 600 over the ground at a rival 3,000 off.
 func _shot(seg: bool) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg, "horde": false})
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for f in S.fighters:

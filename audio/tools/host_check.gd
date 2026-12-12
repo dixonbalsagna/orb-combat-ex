@@ -51,7 +51,7 @@ func _init() -> void:
 			print("            FAIL: " + bad)
 	# every flash has a cue for every fighter, renders, and stays within its flash time
 	var fs := SimCore.createSim()
-	SimCore.newMatch(fs, 4)
+	SimCore.newMatch(fs, 4, {}, {"horde": false})      # the classic match: Pile-On (data/fight/horde.json, on in Orb's full state) never ends in a KO
 	var cue_maker := AudioCues.new(bank)
 	var flash_ok: bool = true
 	var n_flash: int = 0
@@ -104,7 +104,7 @@ func _init() -> void:
 ## [gameplay hashes every 60 ticks + last, ticks run, cue-log sha256, all cues, busiest tick]
 func _run(sd: int, cues) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, sd)
+	SimCore.newMatch(S, sd, {}, {"horde": false})
 	if cues != null:
 		cues.reset(sd)
 	var hashes: Array = []

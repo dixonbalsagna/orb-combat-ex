@@ -71,7 +71,7 @@ func _valid(list: Array) -> String:
 
 func _run() -> void:
 	S = SimCore.createSim()
-	SimCore.newMatch(S, 4)
+	SimCore.newMatch(S, 4, {}, {"horde": false})
 	S.fighters[0].x = 4000.0
 	S.fighters[1].x = 4100.0
 
@@ -102,7 +102,7 @@ func _run() -> void:
 
 	print("3. the brink's call, from another fight")
 	var T2 := SimCore.createSim()
-	SimCore.newMatch(T2, 7, {}, {"fights": 2})
+	SimCore.newMatch(T2, 7, {}, {"fights": 2, "horde": false})
 	var cm := AudioCues.new(bank)
 	cm.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
 	cm.coop.cfg["enabled"] = true
@@ -185,7 +185,7 @@ func _run() -> void:
 	for pass_i in range(2):
 		for sd in [301, 302]:
 			var M := SimCore.createSim()
-			SimCore.newMatch(M, sd)
+			SimCore.newMatch(M, sd, {}, {"horde": false})
 			var cx := AudioCues.new(bank)
 			cx.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
 			cx.coop.cfg["enabled"] = true
@@ -221,7 +221,7 @@ func _run() -> void:
 	var from_other: int = 0
 	for sd in [311, 312]:
 		var M2 := SimCore.createSim()
-		SimCore.newMatch(M2, sd, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true})
+		SimCore.newMatch(M2, sd, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false})
 		var c2 := AudioCues.new(bank)
 		c2.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
 		c2.coop.cfg["enabled"] = true

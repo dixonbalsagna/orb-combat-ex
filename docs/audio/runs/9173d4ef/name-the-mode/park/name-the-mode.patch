@@ -1,0 +1,52 @@
+diff --git a/audio/tools/beam_sound_check.gd b/audio/tools/beam_sound_check.gd
+index 53699eb2..3e41662f 100644
+--- a/audio/tools/beam_sound_check.gd
++++ b/audio/tools/beam_sound_check.gd
+@@ -91,3 +91,3 @@ func _run() -> void:
+ 	var M := SimCore.createSim()
+-	SimCore.newMatch(M, 7, {}, {})
++	SimCore.newMatch(M, 7, {}, {"horde": false})
+ 	# slot 0 is the one human, so the listener is slot 0
+@@ -447,3 +447,3 @@ func _shot(seg: bool) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg, "horde": false})
+ 	var A = S.fighters[0]
+diff --git a/audio/tools/coop_check.gd b/audio/tools/coop_check.gd
+index b816d62c..b8995a13 100644
+--- a/audio/tools/coop_check.gd
++++ b/audio/tools/coop_check.gd
+@@ -73,3 +73,3 @@ func _run() -> void:
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})
+ 	S.fighters[0].x = 4000.0
+@@ -104,3 +104,3 @@ func _run() -> void:
+ 	var T2 := SimCore.createSim()
+-	SimCore.newMatch(T2, 7, {}, {"fights": 2})
++	SimCore.newMatch(T2, 7, {}, {"fights": 2, "horde": false})
+ 	var cm := AudioCues.new(bank)
+@@ -187,3 +187,3 @@ func _run() -> void:
+ 			var M := SimCore.createSim()
+-			SimCore.newMatch(M, sd)
++			SimCore.newMatch(M, sd, {}, {"horde": false})
+ 			var cx := AudioCues.new(bank)
+@@ -223,3 +223,3 @@ func _run() -> void:
+ 		var M2 := SimCore.createSim()
+-		SimCore.newMatch(M2, sd, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true})
++		SimCore.newMatch(M2, sd, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 		var c2 := AudioCues.new(bank)
+diff --git a/audio/tools/host_check.gd b/audio/tools/host_check.gd
+index 8ca3415c..f33a4b51 100644
+--- a/audio/tools/host_check.gd
++++ b/audio/tools/host_check.gd
+@@ -53,3 +53,3 @@ func _init() -> void:
+ 	var fs := SimCore.createSim()
+-	SimCore.newMatch(fs, 4)
++	SimCore.newMatch(fs, 4, {}, {"horde": false})      # the classic match: Pile-On (data/fight/horde.json, on in Orb's full state) never ends in a KO
+ 	var cue_maker := AudioCues.new(bank)
+@@ -106,3 +106,3 @@ func _run(sd: int, cues) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, sd)
++	SimCore.newMatch(S, sd, {}, {"horde": false})
+ 	if cues != null:

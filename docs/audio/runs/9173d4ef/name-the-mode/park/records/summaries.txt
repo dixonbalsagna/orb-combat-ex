@@ -1,0 +1,29 @@
+Orb's full state (23 rows), with the three checks naming horde false:
+beam_sound exit=0 fail=0 script_errors=0
+host exit=0 fail=0 script_errors=0
+coop exit=1 fail=0 script_errors=2
+DONE
+
+main's data, same edit:
+beam_sound exit=0 fail=0 script_errors=0
+host exit=0 fail=0 script_errors=0
+coop exit=0 fail=0 script_errors=0
+DONE
+
+Orb's full state, before (first sweep of my other checks, 600 s limit each):
+babble exit=0 fail=0 script_errors=0
+beam_sound exit=1 fail=0 script_errors=0
+beat exit=0 fail=0 script_errors=0
+brawl exit=1 fail=0 script_errors=0
+carry exit=1 fail=0 script_errors=0
+coop exit=124 fail=0 script_errors=1
+moments exit=1 fail=0 script_errors=0
+score exit=0 fail=0 script_errors=0
+sets exit=0 fail=0 script_errors=0
+snap exit=1 fail=16 script_errors=0
+status exit=0 fail=0 script_errors=0
+tug exit=1 fail=0 script_errors=0
+web_policy exit=0 fail=0 script_errors=0
+world exit=0 fail=0 script_errors=0
+host exit=124 fail=0 script_errors=1
+DONE
