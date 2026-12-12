@@ -1,0 +1,34 @@
+Main (7f6ee8df1, Orb's full state), 1p brawl, seed 77, headless at its own 64 by 64 screen: every frame where the pointer call took over 2 ms. calls = places tried; h = drawn height in px.
+PROBE tick 5767 us 19088 calls 9567 away false true mode always vp (64.0, 64.0) [pos (22.2579, 45.07965) h 4 vis true] [pos (21385.08, -75810.09) h 12427 vis false]
+PROBE tick 5768 us 9839 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.14162, 44.94654) h 4 vis true] [pos (927069.0, -3271366.0) h 8917 vis false]
+PROBE tick 5771 us 15557 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.2724, 45.2209) h 4 vis true] [pos (929906.0, -3270947) h 8916 vis false]
+PROBE tick 5773 us 13477 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.72808, 45.73402) h 4 vis true] [pos (931045.3, -3270463) h 8916 vis false]
+PROBE tick 5776 us 13892 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.77048, 46.52024) h 3 vis true] [pos (931142.0, -3269746) h 8916 vis false]
+PROBE tick 5779 us 15536 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.44344, 47.23858) h 3 vis true] [pos (930691.8, -3268893) h 8916 vis false]
+PROBE tick 5782 us 12867 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.12868, 47.69095) h 3 vis true] [pos (930531.0, -3267671) h 8916 vis false]
+PROBE tick 5785 us 13804 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.84077, 48.19724) h 3 vis true] [pos (930694.6, -3266149) h 8916 vis false]
+PROBE tick 5788 us 15334 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.57633, 48.66353) h 3 vis true] [pos (931406.3, -3264780) h 8916 vis false]
+PROBE tick 5791 us 15988 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.49057, 48.94975) h 3 vis true] [pos (932630.9, -3263881) h 8916 vis false]
+PROBE tick 5794 us 14340 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.61751, 48.87463) h 3 vis true] [pos (933648.1, -3263485) h 8916 vis false]
+PROBE tick 5797 us 14490 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.54011, 48.4497) h 3 vis true] [pos (934680.6, -3263538) h 8916 vis false]
+PROBE tick 5800 us 14826 calls 6867 away false true mode always vp (64.0, 64.0) [pos (24.63963, 46.91619) h 3 vis true] [pos (937281.5, -3266041) h 8916 vis false]
+PROBE tick 5806 us 14663 calls 6867 away false true mode always vp (64.0, 64.0) [pos (23.72207, 44.8006) h 4 vis true] [pos (942245.1, -3272060) h 8916 vis false]
+PROBE tick 5812 us 14663 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.76741, 44.39553) h 4 vis true] [pos (945741.3, -3274486) h 8916 vis false]
+PROBE tick 5817 us 15771 calls 6867 away false true mode always vp (64.0, 64.0) [pos (26.10418, 44.22092) h 4 vis true] [pos (945897.5, -3275515) h 8916 vis false]
+PROBE tick 5821 us 11817 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.65776, 44.0308) h 4 vis true] [pos (945500.8, -3275386) h 8916 vis false]
+PROBE tick 5825 us 14658 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.33528, 44.26864) h 4 vis true] [pos (945004.9, -3274513) h 8916 vis false]
+PROBE tick 5830 us 9977 calls 6867 away false true mode always vp (64.0, 64.0) [pos (25.60626, 44.62178) h 4 vis true] [pos (944658.0, -3274561.0) h 8916 vis false]
+PROBE tick 5834 us 13083 calls 6869 away false true mode always vp (64.0, 64.0) [pos (25.98229, 44.781) h 4 vis true] [pos (944490.7, -3275927) h 8918 vis false]
+PROBE tick 5836 us 92704 calls 44621 away false true mode always vp (64.0, 64.0) [pos (26.32587, 44.85458) h 4 vis true] [pos (46814.4, -162338.1) h 57998 vis false]
+
+The same ticks at 1280 by 720: nothing over 2 ms; camera depth and zoom, and the parked body's drawn height.
+PROBEZ tick 5772 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 68 hmax 88 88
+PROBEZ tick 5778 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 68 hmax 88 88
+PROBEZ tick 5784 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 68 hmax 88 88
+PROBEZ tick 5790 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 84 hmax 88 88
+PROBEZ tick 5814 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 100300 hmax 88 100556
+PROBEZ tick 5820 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 100304 hmax 88 100556
+PROBEZ tick 5826 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 100300 hmax 88 100556
+PROBEZ tick 5832 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 100300 hmax 88 100556
+PROBEZ tick 5838 z0 0 z1 0 focus_z 0 cam_z 0.9024 y1 30000 h1 100304 hmax 88 100556
+PROBEZ max drawn height seat0 88 seat1 311453, frames with seat1 over 1000 px: 107

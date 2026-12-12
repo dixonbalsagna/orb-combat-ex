@@ -179,6 +179,7 @@ static func col_cap(lay: UiLayout) -> float:
 
 ## Farther than this (fighter heights) the chip grows and its number settles, so the distance reads at a glance.
 const BIG_FROM := 100.0
+static var spots_tried: int = 0   # places the chip search has asked about since it was last set to 0: hud_check counts the work, not the time
 const BIG_UNTIL := 85.0   # and it stays big until the distance falls below this
 
 ## The chips to draw: [{slot, pos, dir, text}] (an incoming marker, kind "incoming", has more: size, eta_text, aimed, urgent, compact; see UiIncoming). `anchors` is [{pos, h, visible}] per slot from the host's anchor_fn. `big` is the
@@ -307,6 +308,8 @@ static func _dodge(pos: Vector2, along: Vector2, lay: UiLayout, anchors: Array, 
 	var psz: Vector2 = pointer_size(lay.s, big)
 	if _chip_free(pos, psz, lay, anchors):
 		return pos
+	if _covers_all(psz, lay, anchors):
+		return Vector2(-1e9, -1e9)   # a fighter drawn so large that no place on the screen is clear: nothing to search for
 	var step: float = psz.y * 0.25
 	var reach: float = psz.y
 	var boxes: Rect2 = lay.touch_box()
@@ -330,18 +333,54 @@ static func _dodge(pos: Vector2, along: Vector2, lay: UiLayout, anchors: Array, 
 					near_v = an["vel"]
 		if absf(along.dot(near_v)) > 0.5:
 			first = -1.0 if along.dot(near_v) > 0.0 else 1.0
+	# The corners a chip's centre is held inside. A side that has reached one gives the same place at every further step, so the search stops once both have.
+	var lo: Vector2 = _clamp_to(Vector2(-1e9, -1e9), lay, big)
+	var hi: Vector2 = _clamp_to(Vector2(1e9, 1e9), lay, big)
 	var k := 1
 	while float(k) * step <= reach:
+		var held := true
 		for sgn in [first, -first]:
 			var cand: Vector2 = _clamp_to(pos + along * (sgn * float(k) * step), lay, big)
 			if _chip_free(cand, psz, lay, anchors):
 				return cand
+			held = held and _held_at(cand, along * sgn, lo, hi)
+		if held:
+			break
 		k += 1
 	return Vector2(-1e9, -1e9)
 
 
+## True when a chip at `c`, moving along `d`, can move no further: each way it is going is already at the edge it is held inside.
+static func _held_at(c: Vector2, d: Vector2, lo: Vector2, hi: Vector2) -> bool:
+	return (d.x == 0.0 or (d.x > 0.0 and c.x >= hi.x) or (d.x < 0.0 and c.x <= lo.x)) and (d.y == 0.0 or (d.y > 0.0 and c.y >= hi.y) or (d.y < 0.0 and c.y <= lo.y))
+
+
+## True when one visible fighter's distance (see _chip_clear) is more than the farthest a chip inside the safe area can stand from him, so that no place at all is clear.
+static func _covers_all(psz: Vector2, lay: UiLayout, anchors: Array) -> bool:
+	var sf: Rect2 = lay.safe
+	if sf.size.x < psz.x or sf.size.y < psz.y:
+		return false
+	for an in anchors:
+		if an.is_empty() or not bool(an.get("visible", true)):
+			continue
+		var q: Vector2 = an["pos"]
+		var far := Vector2(maxf(maxf(sf.end.x - psz.x - q.x, q.x - sf.position.x - psz.x), 0.0), maxf(maxf(sf.end.y - psz.y - q.y, q.y - sf.position.y - psz.y), 0.0))
+		if far.length() + 1.0 < _need(an, psz):   # 1 px to spare, so rounding cannot call a clear place covered
+			return true
+	return false
+
+
+## How far a chip must stand from this fighter's anchor.
+static func _need(an: Dictionary, psz: Vector2) -> float:
+	var need: float = float(an.get("h", 0.0))
+	if UiData.feature("chip_clear"):
+		need = maxf(need, psz.y)   # chip_clear: a set distance, one chip's height, so a far fighter of a few pixels is not covered by the chip beside it
+	return need
+
+
 ## Clear of every fighter (see _chip_clear) and of every touch button (the layout's own rectangles, so what is drawn is what is hit).
 static func _chip_free(pos: Vector2, psz: Vector2, lay: UiLayout, anchors: Array) -> bool:
+	spots_tried += 1
 	if not _chip_clear(pos, psz, anchors):
 		return false
 	var r := Rect2(pos - psz * 0.5, psz)
@@ -359,10 +398,7 @@ static func _chip_clear(pos: Vector2, psz: Vector2, anchors: Array) -> bool:
 			continue
 		var q: Vector2 = an["pos"]
 		var d := Vector2(maxf(maxf(r.position.x - q.x, 0.0), q.x - r.end.x), maxf(maxf(r.position.y - q.y, 0.0), q.y - r.end.y))
-		var need: float = float(an.get("h", 0.0))
-		if UiData.feature("chip_clear"):
-			need = maxf(need, psz.y)   # chip_clear: a set distance, one chip's height, so a far fighter of a few pixels is not covered by the chip beside it
-		if d.length() < need:
+		if d.length() < _need(an, psz):
 			return false
 	return true
 

@@ -1,0 +1,364 @@
+--- a/ui/widgets/ui_split.gd
++++ b/ui/widgets/ui_split.gd
+@@ -179,6 +179,7 @@
+ 
+ ## Farther than this (fighter heights) the chip grows and its number settles, so the distance reads at a glance.
+ const BIG_FROM := 100.0
++static var spots_tried: int = 0   # places the chip search has asked about since it was last set to 0: hud_check counts the work, not the time
+ const BIG_UNTIL := 85.0   # and it stays big until the distance falls below this
+ 
+ ## The chips to draw: [{slot, pos, dir, text}] (an incoming marker, kind "incoming", has more: size, eta_text, aimed, urgent, compact; see UiIncoming). `anchors` is [{pos, h, visible}] per slot from the host's anchor_fn. `big` is the
+@@ -307,6 +308,8 @@
+ 	var psz: Vector2 = pointer_size(lay.s, big)
+ 	if _chip_free(pos, psz, lay, anchors):
+ 		return pos
++	if _covers_all(psz, lay, anchors):
++		return Vector2(-1e9, -1e9)   # a fighter drawn so large that no place on the screen is clear: nothing to search for
+ 	var step: float = psz.y * 0.25
+ 	var reach: float = psz.y
+ 	var boxes: Rect2 = lay.touch_box()
+@@ -330,18 +333,54 @@
+ 					near_v = an["vel"]
+ 		if absf(along.dot(near_v)) > 0.5:
+ 			first = -1.0 if along.dot(near_v) > 0.0 else 1.0
++	# The corners a chip's centre is held inside. A side that has reached one gives the same place at every further step, so the search stops once both have.
++	var lo: Vector2 = _clamp_to(Vector2(-1e9, -1e9), lay, big)
++	var hi: Vector2 = _clamp_to(Vector2(1e9, 1e9), lay, big)
+ 	var k := 1
+ 	while float(k) * step <= reach:
++		var held := true
+ 		for sgn in [first, -first]:
+ 			var cand: Vector2 = _clamp_to(pos + along * (sgn * float(k) * step), lay, big)
+ 			if _chip_free(cand, psz, lay, anchors):
+ 				return cand
++			held = held and _held_at(cand, along * sgn, lo, hi)
++		if held:
++			break
+ 		k += 1
+ 	return Vector2(-1e9, -1e9)
+ 
+ 
++## True when a chip at `c`, moving along `d`, can move no further: each way it is going is already at the edge it is held inside.
++static func _held_at(c: Vector2, d: Vector2, lo: Vector2, hi: Vector2) -> bool:
++	return (d.x == 0.0 or (d.x > 0.0 and c.x >= hi.x) or (d.x < 0.0 and c.x <= lo.x)) and (d.y == 0.0 or (d.y > 0.0 and c.y >= hi.y) or (d.y < 0.0 and c.y <= lo.y))
++
++
++## True when one visible fighter's distance (see _chip_clear) is more than the farthest a chip inside the safe area can stand from him, so that no place at all is clear.
++static func _covers_all(psz: Vector2, lay: UiLayout, anchors: Array) -> bool:
++	var sf: Rect2 = lay.safe
++	if sf.size.x < psz.x or sf.size.y < psz.y:
++		return false
++	for an in anchors:
++		if an.is_empty() or not bool(an.get("visible", true)):
++			continue
++		var q: Vector2 = an["pos"]
++		var far := Vector2(maxf(maxf(sf.end.x - psz.x - q.x, q.x - sf.position.x - psz.x), 0.0), maxf(maxf(sf.end.y - psz.y - q.y, q.y - sf.position.y - psz.y), 0.0))
++		if far.length() + 1.0 < _need(an, psz):   # 1 px to spare, so rounding cannot call a clear place covered
++			return true
++	return false
++
++
++## How far a chip must stand from this fighter's anchor.
++static func _need(an: Dictionary, psz: Vector2) -> float:
++	var need: float = float(an.get("h", 0.0))
++	if UiData.feature("chip_clear"):
++		need = maxf(need, psz.y)   # chip_clear: a set distance, one chip's height, so a far fighter of a few pixels is not covered by the chip beside it
++	return need
++
++
+ ## Clear of every fighter (see _chip_clear) and of every touch button (the layout's own rectangles, so what is drawn is what is hit).
+ static func _chip_free(pos: Vector2, psz: Vector2, lay: UiLayout, anchors: Array) -> bool:
++	spots_tried += 1
+ 	if not _chip_clear(pos, psz, anchors):
+ 		return false
+ 	var r := Rect2(pos - psz * 0.5, psz)
+@@ -359,10 +398,7 @@
+ 			continue
+ 		var q: Vector2 = an["pos"]
+ 		var d := Vector2(maxf(maxf(r.position.x - q.x, 0.0), q.x - r.end.x), maxf(maxf(r.position.y - q.y, 0.0), q.y - r.end.y))
+-		var need: float = float(an.get("h", 0.0))
+-		if UiData.feature("chip_clear"):
+-			need = maxf(need, psz.y)   # chip_clear: a set distance, one chip's height, so a far fighter of a few pixels is not covered by the chip beside it
+-		if d.length() < need:
++		if d.length() < _need(an, psz):
+ 			return false
+ 	return true
+ 
+--- a/ui/widgets/ui_incoming.gd
++++ b/ui/widgets/ui_incoming.gd
+@@ -131,21 +131,31 @@
+ 	for q in zone:
+ 		bb = bb.expand(q)
+ 	var ok := func(c: Vector2) -> bool:
++		UiSplit.spots_tried += 1
+ 		var r := Rect2(c - sz * 0.5, sz)
+ 		var d := Vector2(maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x), maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y))
+ 		return d.length() >= h
+ 	if ok.call(pos):
+ 		return pos
++	# The corners the chip's centre is held inside. Nothing is clear when the farthest it can stand from the fighter is still under his height, and a side that has reached an edge repeats itself.
++	var lo: Vector2 = bb.position + sz * 0.5
++	var hi: Vector2 = bb.end - sz * 0.5
++	if bb.size.x >= sz.x and bb.size.y >= sz.y and Vector2(maxf(maxf(hi.x - sz.x * 0.5 - p.x, p.x - lo.x - sz.x * 0.5), 0.0), maxf(maxf(hi.y - sz.y * 0.5 - p.y, p.y - lo.y - sz.y * 0.5), 0.0)).length() + 1.0 < h:
++		return Vector2(-1e9, -1e9)
+ 	var along := Vector2(-dir.y, dir.x)
+ 	var step: float = maxf(sz.y * 0.25, 4.0)
+ 	var k := 1
+ 	while float(k) * step <= maxf(h * 2.5 + sz.y, sz.y * 2.0):
++		var held := true
+ 		for sgn in [1.0, -1.0]:
+ 			var c: Vector2 = pos + along * (float(sgn) * float(k) * step)
+ 			c.x = clampf(c.x, bb.position.x + sz.x * 0.5, bb.end.x - sz.x * 0.5)
+ 			c.y = clampf(c.y, bb.position.y + sz.y * 0.5, bb.end.y - sz.y * 0.5)
+ 			if ok.call(c):
+ 				return c
++			held = held and UiSplit._held_at(c, along * float(sgn), lo, hi)
++		if held:
++			break
+ 		k += 1
+ 	return Vector2(-1e9, -1e9)
+ 
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -1003,19 +1003,20 @@
+ 				_anchors[i] = with_vel
+ 		var bh: float = UiSplit.distance_bh(_split)
+ 		_chip_big = bh >= UiSplit.BIG_FROM or (_chip_big and bh >= UiSplit.BIG_UNTIL)   # a far rival gets the larger chip, with a margin so it does not flicker
+-		chips = UiSplit.pointers(layout, _split, _anchors, layout.s, _chip_big)
+-		chips = UiIncoming.held(chips, _inc_keep, _t)   # the warning of his coming back does not blink as the closing speed crosses its threshold
+-		chips = UiSplit.chips_off_map(layout, chips, _chip_big)   # none over the planet map
+-		if _struggle_holds_chips():
+-			chips = []   # a beam struggle holds both fighters in frame: no pointer says otherwise, nor for 0.3 s after
+-		if bool(_split.get("peak_launch", false)):
+-			chips = []   # the peak launch's shot (Camera's record key peak_launch): the fighters' distance is the picture, so no distance chip is drawn over it
+-			_inc_keep = [null, null]
+-		elif UiData.feature("minimal_hud"):
+-			chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
+ 		if hub.horde_away(0) or hub.horde_away(1):
+-			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight
++			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight (so no place is searched for one)
+ 			_inc_keep = [null, null]
++		else:
++			chips = UiSplit.pointers(layout, _split, _anchors, layout.s, _chip_big)
++			chips = UiIncoming.held(chips, _inc_keep, _t)   # the warning of his coming back does not blink as the closing speed crosses its threshold
++			chips = UiSplit.chips_off_map(layout, chips, _chip_big)   # none over the planet map
++			if _struggle_holds_chips():
++				chips = []   # a beam struggle holds both fighters in frame: no pointer says otherwise, nor for 0.3 s after
++			if bool(_split.get("peak_launch", false)):
++				chips = []   # the peak launch's shot (Camera's record key peak_launch): the fighters' distance is the picture, so no distance chip is drawn over it
++				_inc_keep = [null, null]
++			elif UiData.feature("minimal_hud"):
++				chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
+ 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
+ 		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t))
+ 	else:
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -119,6 +119,7 @@
+ 	await _horde_target_words_rules()
+ 	await _horde_carry_rules()
+ 	await _banner_cover_rules()
++	await _chip_search_rules()
+ 	await _target_tap_row_rules()
+ 	await _launch_marks_rules()
+ 	await _tug_rules()
+@@ -16106,3 +16107,189 @@
+ 		_ok(hud.layout.banner_c == ctr0 and hud.layout.cards[0] == cards0, "%s: the banner's place and the result cards' place are where they were" % tag)
+ 		hud.queue_free()
+ 		await process_frame
++
++
++## The pointer chip's search for a clear place (docs/ui/hud-spec.md section 10). It reaches further the taller a fighter is drawn, and tried every step when none was clear: a fighter passing close to the camera cost
++## 17 ms a frame (Performance, 2026-12-12). It now stops when it can find nothing new, and is not run at all with a seat away. `spots_tried` counts the places it asked about: work, not time.
++func _chip_search_rules() -> void:
++	var was: bool = UiData.feature("minimal_hud")
++	UiData.set_feature("minimal_hud", true)   # as shipped: the chip rides the bottom edge and hides over a body
++	for sz in [Vector2i(1280, 720), Vector2i(1280, 800)]:
++		await _chip_search_at(sz)
++	_chip_search_same()
++	UiData.set_feature("minimal_hud", was)
++
++
++func _chip_search_at(sz: Vector2i) -> void:
++	root.size = sz
++	var tag: String = "%dx%d" % [sz.x, sz.y]
++	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++	hud.size = Vector2(sz)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	var vp: Vector2 = hud.layout.vp
++	var at := [{"pos": vp * 0.5, "h": 72.0, "visible": true}, {"pos": Vector2(vp.x * 4.0, -vp.y * 20.0), "h": 9000.0, "visible": false}]
++	hud.anchor_fn = func(slot: int) -> Dictionary: return at[slot]
++	hud.split_fn = func() -> Dictionary:
++		return {"sep": 0.0, "c": vp * 0.5, "n": Vector2(1.0, 0.0), "pointer": "always", "dist_bh": 120.0, "sigma": 1.0,
++			"ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 0.0}, "incoming": [{}, {}],
++			"many_off": [[2, 1], [3, -1], [4, 0]]}
++	var frames := func(n: int) -> Array:   # [the most places tried in one frame, all the places tried]
++		var most := 0
++		var all := 0
++		for i in range(n):
++			UiSplit.spots_tried = 0
++			hud.advance(1.0 / 60.0)
++			most = maxi(most, UiSplit.spots_tried)
++			all += UiSplit.spots_tried
++		return [most, all]
++	# One player's Pile-On: the second seat is away, so nothing is pointed at and nothing is searched for.
++	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "1", "source": "", "actor": -1})
++	for k in [2, 3, 4]:
++		hud.hub.consume({"type": "cue", "kind": "horde_arrive", "text": "weak", "source": "", "actor": k})
++	var solo: Array = frames.call(40)
++	_ok(hud.hub.horde_away(1) and hud._chips.is_empty() and int(solo[1]) == 0, "%s chip search: one player's Pile-On with bodies out of the picture tries no place at all for a chip over 40 frames (%d tried, %d chips)" % [tag, int(solo[1]), hud._chips.size()])
++	# The partner joins: the pointers are back, and a fighter drawn taller than the screen costs next to nothing.
++	hud.hub.consume({"type": "cue", "kind": "horde_join", "text": "fresh", "source": "", "actor": 1})
++	at[0] = {"pos": vp * 0.5, "h": 9000.0, "visible": true}
++	at[1] = {"pos": Vector2(vp.x * 1.5, vp.y * 0.5), "h": 72.0, "visible": false}
++	var huge: Array = frames.call(40)
++	_ok(not hud.hub.horde_away(1) and hud._chips.is_empty() and int(huge[0]) <= 4, "%s chip search: two players, one drawn 9,000 px tall: no chip has a place, and each is given up after one try (most in a frame %d)" % [tag, int(huge[0])])
++	# A fighter tall enough to shut the whole edge, but not the whole screen: each chip tries the edge once over.
++	var lay: UiLayout = hud.layout
++	var psz: Vector2 = UiSplit.pointer_size(lay.s)
++	var once: int = 2 * int(ceil(lay.safe.size.y / (psz.y * 0.25))) + 4
++	var q := Vector2(lay.safe.end.x - 60.0, lay.safe.get_center().y)
++	var tall: float = lay.safe.size.y * 0.7   # taller than any step up or down the edge can get away from, shorter than the screen is wide
++	var wall := {"pos": q, "h": tall, "visible": true}
++	UiSplit.spots_tried = 0
++	var got: Vector2 = UiSplit._dodge(UiSplit._clamp_to(q, lay), Vector2(0.0, 1.0), lay, [wall])
++	_ok(got.x < -1.0e8 and UiSplit.spots_tried > 4 and UiSplit.spots_tried <= once, "%s chip search: with the whole edge shut it walks the edge once and stops (%d places, at most %d)" % [tag, UiSplit.spots_tried, once])
++	# The incoming marker's own slide is bounded the same way.
++	var zone := PackedVector2Array([lay.safe.position, Vector2(lay.safe.end.x, lay.safe.position.y), lay.safe.end, Vector2(lay.safe.position.x, lay.safe.end.y)])
++	var isz: Vector2 = UiIncoming.size(lay.s)
++	var zpos := Vector2(lay.safe.end.x - isz.x * 0.5, q.y)
++	UiSplit.spots_tried = 0
++	var in_huge: Vector2 = UiIncoming._clear_of(zpos, Vector2(1.0, 0.0), isz, lay.safe.get_center(), 9000.0, zone)
++	var in_huge_n: int = UiSplit.spots_tried
++	UiSplit.spots_tried = 0
++	var in_wall: Vector2 = UiIncoming._clear_of(zpos, Vector2(1.0, 0.0), isz, q, tall, zone)
++	var in_once: int = 2 * int(ceil(lay.safe.size.y / maxf(isz.y * 0.25, 4.0))) + 4
++	_ok(in_huge.x < -1.0e8 and in_huge_n <= 2 and in_wall.x < -1.0e8 and UiSplit.spots_tried <= in_once, "%s chip search: the incoming marker gives up at once under a fighter taller than the screen (%d places), and walks the edge once with the edge shut (%d, at most %d)" % [tag, in_huge_n, UiSplit.spots_tried, in_once])
++	hud.queue_free()
++	await process_frame
++
++
++## The bounded searches against the unbounded ones they replace (copied below as they were), over many drawn heights, places, directions and both chip sizes: the same answer every time, so a clear place
++## is found whenever one was found before, and it is the same one.
++func _chip_search_same() -> void:
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 20261212
++	var lays: Array = []
++	for vp in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576), Vector2(844, 390)]:
++		var l := UiLayout.new()
++		l.compute(vp)
++		lays.append(l)
++	var cases := 0
++	var found := 0
++	var differ := 0
++	var in_found := 0
++	var in_differ := 0
++	for n in range(1500):
++		var lay: UiLayout = lays[n % lays.size()]
++		var big: bool = rng.randf() < 0.5
++		var anchors: Array = []
++		for i in range(2):
++			var h: float = exp(rng.randf_range(log(2.0), log(20000.0 if n % 25 == 0 else 1500.0)))
++			anchors.append({"pos": Vector2(rng.randf_range(-0.5, 1.5) * lay.vp.x, rng.randf_range(-0.5, 1.5) * lay.vp.y), "h": h, "visible": rng.randf() < 0.85, "vel": Vector2(rng.randf_range(-8.0, 8.0), rng.randf_range(-8.0, 8.0))})
++		var pos: Vector2 = UiSplit._clamp_to(Vector2(rng.randf_range(0.0, lay.vp.x), rng.randf_range(0.0, lay.vp.y)), lay, big)
++		var along := Vector2(1.0, 0.0)
++		if n % 3 == 1:
++			along = Vector2(0.0, 1.0)
++		elif n % 3 == 2:
++			along = Vector2.from_angle(rng.randf_range(0.0, TAU))
++		var a: Vector2 = _old_dodge(pos, along, lay, anchors, big)
++		var b: Vector2 = UiSplit._dodge(pos, along, lay, anchors, big)
++		cases += 1
++		if a.x > -1.0e8:
++			found += 1
++		if a != b:
++			differ += 1
++		var sf: Rect2 = lay.safe
++		var zone := PackedVector2Array([sf.position, Vector2(sf.end.x, sf.position.y), sf.end, Vector2(sf.position.x, sf.end.y)])
++		var isz: Vector2 = UiIncoming.size(lay.s, big)
++		var zpos := Vector2(clampf(pos.x, sf.position.x + isz.x * 0.5, sf.end.x - isz.x * 0.5), clampf(pos.y, sf.position.y + isz.y * 0.5, sf.end.y - isz.y * 0.5))
++		var p: Vector2 = anchors[0]["pos"]
++		var ph: float = anchors[0]["h"]
++		var dir := Vector2.from_angle(rng.randf_range(0.0, TAU)) if n % 3 == 2 else Vector2(-along.y, along.x)
++		var c: Vector2 = _old_clear_of(zpos, dir, isz, p, ph, zone)
++		var d: Vector2 = UiIncoming._clear_of(zpos, dir, isz, p, ph, zone)
++		if c.x > -1.0e8:
++			in_found += 1
++		if c != d:
++			in_differ += 1
++	_ok(differ == 0 and found > cases / 4 and found < cases, "chip search: over %d cases the bounded search answers as the unbounded one did, place for place (%d differ; a place found in %d)" % [cases, differ, found])
++	_ok(in_differ == 0 and in_found > cases / 4 and in_found < cases, "chip search: the same for the incoming marker's slide (%d of %d differ; a place found in %d)" % [in_differ, cases, in_found])
++
++
++## UiSplit._dodge as it was before 2026-12-12 (every step out to its reach), for _chip_search_same only.
++func _old_dodge(pos: Vector2, along: Vector2, lay: UiLayout, anchors: Array, big: bool) -> Vector2:
++	var psz: Vector2 = UiSplit.pointer_size(lay.s, big)
++	if UiSplit._chip_free(pos, psz, lay, anchors):
++		return pos
++	var step: float = psz.y * 0.25
++	var reach: float = psz.y
++	var boxes: Rect2 = lay.touch_box()
++	if boxes.size.y > 0.0:
++		reach = maxf(reach, boxes.size.y + psz.y * 2.0)
++	for an in anchors:
++		if not an.is_empty():
++			reach = maxf(reach, float(an.get("h", 0.0)) * 2.5 + psz.y)
++	if UiData.feature("chip_clear"):
++		reach = maxf(reach, psz.x + psz.y * 2.0)
++	var first: float = 1.0
++	if UiData.feature("chip_clear"):
++		var near_v := Vector2.ZERO
++		var near_d := 1.0e9
++		for an in anchors:
++			if not an.is_empty() and an.has("vel") and an.has("pos"):
++				var dd: float = (an["pos"] as Vector2).distance_to(pos)
++				if dd < near_d:
++					near_d = dd
++					near_v = an["vel"]
++		if absf(along.dot(near_v)) > 0.5:
++			first = -1.0 if along.dot(near_v) > 0.0 else 1.0
++	var k := 1
++	while float(k) * step <= reach:
++		for sgn in [first, -first]:
++			var cand: Vector2 = UiSplit._clamp_to(pos + along * (sgn * float(k) * step), lay, big)
++			if UiSplit._chip_free(cand, psz, lay, anchors):
++				return cand
++		k += 1
++	return Vector2(-1e9, -1e9)
++
++
++## UiIncoming._clear_of as it was before 2026-12-12, for _chip_search_same only.
++func _old_clear_of(pos: Vector2, dir: Vector2, sz: Vector2, p: Vector2, h: float, zone: PackedVector2Array) -> Vector2:
++	var bb := Rect2(zone[0], Vector2.ZERO)
++	for q in zone:
++		bb = bb.expand(q)
++	var ok := func(c: Vector2) -> bool:
++		var r := Rect2(c - sz * 0.5, sz)
++		var d := Vector2(maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x), maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y))
++		return d.length() >= h
++	if ok.call(pos):
++		return pos
++	var along := Vector2(-dir.y, dir.x)
++	var step: float = maxf(sz.y * 0.25, 4.0)
++	var k := 1
++	while float(k) * step <= maxf(h * 2.5 + sz.y, sz.y * 2.0):
++		for sgn in [1.0, -1.0]:
++			var c: Vector2 = pos + along * (float(sgn) * float(k) * step)
++			c.x = clampf(c.x, bb.position.x + sz.x * 0.5, bb.end.x - sz.x * 0.5)
++			c.y = clampf(c.y, bb.position.y + sz.y * 0.5, bb.end.y - sz.y * 0.5)
++			if ok.call(c):
++				return c
++		k += 1
++	return Vector2(-1e9, -1e9)
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -327,6 +327,7 @@
+ - **The arrow follows the rival's real direction, not the held side.** Camera's `sigma` is the side the layout holds, which lags the world for up to a second when a launched fighter flies past his attacker. `UiSplit.rival_side(record, slot)` takes the side from the ring's angles (the shortest arc) and uses `sigma` only when the ring is missing, the fighters are level or they are nearly opposite on the planet (no flicker). When it differs from the held side the chip points left or right at the screen edge on the rival's side, level with the fighter. One camera (`pointer: "always"`) uses it too.
+ - **A far rival gets a larger chip.** Over 100 fighter heights (`UiSplit.BIG_FROM`) the chip is 1.3 times the size with a larger number, and it stays large until the distance falls under 85 (`BIG_UNTIL`), so it does not flicker at the limit. Its number also holds 0.6 s instead of 0.25 s.
+ - **Each pointer chip is its own small node** (about nine draw commands) that the HUD moves by position, so following a fighter costs no redraw. The chip redraws only when its arrow turns about 5 degrees, its rounded text changes, or its opacity steps. The distance is rounded (nearest 5 under 100 fighter heights, 25 under 1,000, then "1.2k") and a new text is held for at least 0.25 s, so a chip never flickers on a fast fly-by.
++- **Finding a chip's place is bounded (2026-12-12).** A chip that is not clear where it first stands slides along its edge. It stops as soon as both ways have reached the edge (every further step repeats a place already tried), and gives up at once when a fighter is drawn so large that no place on the screen is clear; the incoming marker's slide does the same. It answers as before, place for place. With a horde match's seat away nothing is searched for, since no chip is shown. Why: the away seat's body can pass the camera's plane and read as hundreds of thousands of pixels tall, and the search then walked tens of thousands of steps a frame (Performance's stutter, 13 to 90 ms, in the headless runs' 64 by 64 screen). `UiSplit.spots_tried` counts the places asked about, for `hud_check`'s `_chip_search_rules`.
+ - `hud_check` covers it: over 300 frames of a fast-moving split the layers redraw about 150 times in all, of which the two chips 50 (at most about five a second each); the divider and the ring base add none.
+ 
+ Measured with `hud_bench` (desktop, 1280 by 720, live build): split frames went from 2.26 to 1.99 ms wall and from 0.535 to 0.497 ms render CPU, and layer redraws over the run fell from 2,501 to 1,612. Split frames still cost more than merged ones (+0.34 ms wall, +0.09 ms render CPU), but that comparison includes Camera's second pane; the HUD's own share is not separable in this bench. **Web is not measured here** (there is no web build in this tree): the target of under 0.15 ms is a projection from the desktop numbers. **Rendering should re-bench the deployed build** (`render --bench`, `window.__benchResult`), split shown against hidden, and tell us the figure.

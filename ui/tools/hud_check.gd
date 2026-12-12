@@ -119,6 +119,7 @@ func _run() -> void:
 	await _horde_target_words_rules()
 	await _horde_carry_rules()
 	await _banner_cover_rules()
+	await _chip_search_rules()
 	await _target_tap_row_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
@@ -16106,3 +16107,189 @@ func _banner_cover_rules() -> void:
 		_ok(hud.layout.banner_c == ctr0 and hud.layout.cards[0] == cards0, "%s: the banner's place and the result cards' place are where they were" % tag)
 		hud.queue_free()
 		await process_frame
+
+
+## The pointer chip's search for a clear place (docs/ui/hud-spec.md section 10). It reaches further the taller a fighter is drawn, and tried every step when none was clear: a fighter passing close to the camera cost
+## 17 ms a frame (Performance, 2026-12-12). It now stops when it can find nothing new, and is not run at all with a seat away. `spots_tried` counts the places it asked about: work, not time.
+func _chip_search_rules() -> void:
+	var was: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("minimal_hud", true)   # as shipped: the chip rides the bottom edge and hides over a body
+	for sz in [Vector2i(1280, 720), Vector2i(1280, 800)]:
+		await _chip_search_at(sz)
+	_chip_search_same()
+	UiData.set_feature("minimal_hud", was)
+
+
+func _chip_search_at(sz: Vector2i) -> void:
+	root.size = sz
+	var tag: String = "%dx%d" % [sz.x, sz.y]
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	hud.size = Vector2(sz)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var vp: Vector2 = hud.layout.vp
+	var at := [{"pos": vp * 0.5, "h": 72.0, "visible": true}, {"pos": Vector2(vp.x * 4.0, -vp.y * 20.0), "h": 9000.0, "visible": false}]
+	hud.anchor_fn = func(slot: int) -> Dictionary: return at[slot]
+	hud.split_fn = func() -> Dictionary:
+		return {"sep": 0.0, "c": vp * 0.5, "n": Vector2(1.0, 0.0), "pointer": "always", "dist_bh": 120.0, "sigma": 1.0,
+			"ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 0.0}, "incoming": [{}, {}],
+			"many_off": [[2, 1], [3, -1], [4, 0]]}
+	var frames := func(n: int) -> Array:   # [the most places tried in one frame, all the places tried]
+		var most := 0
+		var all := 0
+		for i in range(n):
+			UiSplit.spots_tried = 0
+			hud.advance(1.0 / 60.0)
+			most = maxi(most, UiSplit.spots_tried)
+			all += UiSplit.spots_tried
+		return [most, all]
+	# One player's Pile-On: the second seat is away, so nothing is pointed at and nothing is searched for.
+	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "1", "source": "", "actor": -1})
+	for k in [2, 3, 4]:
+		hud.hub.consume({"type": "cue", "kind": "horde_arrive", "text": "weak", "source": "", "actor": k})
+	var solo: Array = frames.call(40)
+	_ok(hud.hub.horde_away(1) and hud._chips.is_empty() and int(solo[1]) == 0, "%s chip search: one player's Pile-On with bodies out of the picture tries no place at all for a chip over 40 frames (%d tried, %d chips)" % [tag, int(solo[1]), hud._chips.size()])
+	# The partner joins: the pointers are back, and a fighter drawn taller than the screen costs next to nothing.
+	hud.hub.consume({"type": "cue", "kind": "horde_join", "text": "fresh", "source": "", "actor": 1})
+	at[0] = {"pos": vp * 0.5, "h": 9000.0, "visible": true}
+	at[1] = {"pos": Vector2(vp.x * 1.5, vp.y * 0.5), "h": 72.0, "visible": false}
+	var huge: Array = frames.call(40)
+	_ok(not hud.hub.horde_away(1) and hud._chips.is_empty() and int(huge[0]) <= 4, "%s chip search: two players, one drawn 9,000 px tall: no chip has a place, and each is given up after one try (most in a frame %d)" % [tag, int(huge[0])])
+	# A fighter tall enough to shut the whole edge, but not the whole screen: each chip tries the edge once over.
+	var lay: UiLayout = hud.layout
+	var psz: Vector2 = UiSplit.pointer_size(lay.s)
+	var once: int = 2 * int(ceil(lay.safe.size.y / (psz.y * 0.25))) + 4
+	var q := Vector2(lay.safe.end.x - 60.0, lay.safe.get_center().y)
+	var tall: float = lay.safe.size.y * 0.7   # taller than any step up or down the edge can get away from, shorter than the screen is wide
+	var wall := {"pos": q, "h": tall, "visible": true}
+	UiSplit.spots_tried = 0
+	var got: Vector2 = UiSplit._dodge(UiSplit._clamp_to(q, lay), Vector2(0.0, 1.0), lay, [wall])
+	_ok(got.x < -1.0e8 and UiSplit.spots_tried > 4 and UiSplit.spots_tried <= once, "%s chip search: with the whole edge shut it walks the edge once and stops (%d places, at most %d)" % [tag, UiSplit.spots_tried, once])
+	# The incoming marker's own slide is bounded the same way.
+	var zone := PackedVector2Array([lay.safe.position, Vector2(lay.safe.end.x, lay.safe.position.y), lay.safe.end, Vector2(lay.safe.position.x, lay.safe.end.y)])
+	var isz: Vector2 = UiIncoming.size(lay.s)
+	var zpos := Vector2(lay.safe.end.x - isz.x * 0.5, q.y)
+	UiSplit.spots_tried = 0
+	var in_huge: Vector2 = UiIncoming._clear_of(zpos, Vector2(1.0, 0.0), isz, lay.safe.get_center(), 9000.0, zone)
+	var in_huge_n: int = UiSplit.spots_tried
+	UiSplit.spots_tried = 0
+	var in_wall: Vector2 = UiIncoming._clear_of(zpos, Vector2(1.0, 0.0), isz, q, tall, zone)
+	var in_once: int = 2 * int(ceil(lay.safe.size.y / maxf(isz.y * 0.25, 4.0))) + 4
+	_ok(in_huge.x < -1.0e8 and in_huge_n <= 2 and in_wall.x < -1.0e8 and UiSplit.spots_tried <= in_once, "%s chip search: the incoming marker gives up at once under a fighter taller than the screen (%d places), and walks the edge once with the edge shut (%d, at most %d)" % [tag, in_huge_n, UiSplit.spots_tried, in_once])
+	hud.queue_free()
+	await process_frame
+
+
+## The bounded searches against the unbounded ones they replace (copied below as they were), over many drawn heights, places, directions and both chip sizes: the same answer every time, so a clear place
+## is found whenever one was found before, and it is the same one.
+func _chip_search_same() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261212
+	var lays: Array = []
+	for vp in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576), Vector2(844, 390)]:
+		var l := UiLayout.new()
+		l.compute(vp)
+		lays.append(l)
+	var cases := 0
+	var found := 0
+	var differ := 0
+	var in_found := 0
+	var in_differ := 0
+	for n in range(1500):
+		var lay: UiLayout = lays[n % lays.size()]
+		var big: bool = rng.randf() < 0.5
+		var anchors: Array = []
+		for i in range(2):
+			var h: float = exp(rng.randf_range(log(2.0), log(20000.0 if n % 25 == 0 else 1500.0)))
+			anchors.append({"pos": Vector2(rng.randf_range(-0.5, 1.5) * lay.vp.x, rng.randf_range(-0.5, 1.5) * lay.vp.y), "h": h, "visible": rng.randf() < 0.85, "vel": Vector2(rng.randf_range(-8.0, 8.0), rng.randf_range(-8.0, 8.0))})
+		var pos: Vector2 = UiSplit._clamp_to(Vector2(rng.randf_range(0.0, lay.vp.x), rng.randf_range(0.0, lay.vp.y)), lay, big)
+		var along := Vector2(1.0, 0.0)
+		if n % 3 == 1:
+			along = Vector2(0.0, 1.0)
+		elif n % 3 == 2:
+			along = Vector2.from_angle(rng.randf_range(0.0, TAU))
+		var a: Vector2 = _old_dodge(pos, along, lay, anchors, big)
+		var b: Vector2 = UiSplit._dodge(pos, along, lay, anchors, big)
+		cases += 1
+		if a.x > -1.0e8:
+			found += 1
+		if a != b:
+			differ += 1
+		var sf: Rect2 = lay.safe
+		var zone := PackedVector2Array([sf.position, Vector2(sf.end.x, sf.position.y), sf.end, Vector2(sf.position.x, sf.end.y)])
+		var isz: Vector2 = UiIncoming.size(lay.s, big)
+		var zpos := Vector2(clampf(pos.x, sf.position.x + isz.x * 0.5, sf.end.x - isz.x * 0.5), clampf(pos.y, sf.position.y + isz.y * 0.5, sf.end.y - isz.y * 0.5))
+		var p: Vector2 = anchors[0]["pos"]
+		var ph: float = anchors[0]["h"]
+		var dir := Vector2.from_angle(rng.randf_range(0.0, TAU)) if n % 3 == 2 else Vector2(-along.y, along.x)
+		var c: Vector2 = _old_clear_of(zpos, dir, isz, p, ph, zone)
+		var d: Vector2 = UiIncoming._clear_of(zpos, dir, isz, p, ph, zone)
+		if c.x > -1.0e8:
+			in_found += 1
+		if c != d:
+			in_differ += 1
+	_ok(differ == 0 and found > cases / 4 and found < cases, "chip search: over %d cases the bounded search answers as the unbounded one did, place for place (%d differ; a place found in %d)" % [cases, differ, found])
+	_ok(in_differ == 0 and in_found > cases / 4 and in_found < cases, "chip search: the same for the incoming marker's slide (%d of %d differ; a place found in %d)" % [in_differ, cases, in_found])
+
+
+## UiSplit._dodge as it was before 2026-12-12 (every step out to its reach), for _chip_search_same only.
+func _old_dodge(pos: Vector2, along: Vector2, lay: UiLayout, anchors: Array, big: bool) -> Vector2:
+	var psz: Vector2 = UiSplit.pointer_size(lay.s, big)
+	if UiSplit._chip_free(pos, psz, lay, anchors):
+		return pos
+	var step: float = psz.y * 0.25
+	var reach: float = psz.y
+	var boxes: Rect2 = lay.touch_box()
+	if boxes.size.y > 0.0:
+		reach = maxf(reach, boxes.size.y + psz.y * 2.0)
+	for an in anchors:
+		if not an.is_empty():
+			reach = maxf(reach, float(an.get("h", 0.0)) * 2.5 + psz.y)
+	if UiData.feature("chip_clear"):
+		reach = maxf(reach, psz.x + psz.y * 2.0)
+	var first: float = 1.0
+	if UiData.feature("chip_clear"):
+		var near_v := Vector2.ZERO
+		var near_d := 1.0e9
+		for an in anchors:
+			if not an.is_empty() and an.has("vel") and an.has("pos"):
+				var dd: float = (an["pos"] as Vector2).distance_to(pos)
+				if dd < near_d:
+					near_d = dd
+					near_v = an["vel"]
+		if absf(along.dot(near_v)) > 0.5:
+			first = -1.0 if along.dot(near_v) > 0.0 else 1.0
+	var k := 1
+	while float(k) * step <= reach:
+		for sgn in [first, -first]:
+			var cand: Vector2 = UiSplit._clamp_to(pos + along * (sgn * float(k) * step), lay, big)
+			if UiSplit._chip_free(cand, psz, lay, anchors):
+				return cand
+		k += 1
+	return Vector2(-1e9, -1e9)
+
+
+## UiIncoming._clear_of as it was before 2026-12-12, for _chip_search_same only.
+func _old_clear_of(pos: Vector2, dir: Vector2, sz: Vector2, p: Vector2, h: float, zone: PackedVector2Array) -> Vector2:
+	var bb := Rect2(zone[0], Vector2.ZERO)
+	for q in zone:
+		bb = bb.expand(q)
+	var ok := func(c: Vector2) -> bool:
+		var r := Rect2(c - sz * 0.5, sz)
+		var d := Vector2(maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x), maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y))
+		return d.length() >= h
+	if ok.call(pos):
+		return pos
+	var along := Vector2(-dir.y, dir.x)
+	var step: float = maxf(sz.y * 0.25, 4.0)
+	var k := 1
+	while float(k) * step <= maxf(h * 2.5 + sz.y, sz.y * 2.0):
+		for sgn in [1.0, -1.0]:
+			var c: Vector2 = pos + along * (float(sgn) * float(k) * step)
+			c.x = clampf(c.x, bb.position.x + sz.x * 0.5, bb.end.x - sz.x * 0.5)
+			c.y = clampf(c.y, bb.position.y + sz.y * 0.5, bb.end.y - sz.y * 0.5)
+			if ok.call(c):
+				return c
+		k += 1
+	return Vector2(-1e9, -1e9)

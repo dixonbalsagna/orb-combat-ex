@@ -1,0 +1,9 @@
+FAIL  1280x720 chip search: one player's Pile-On with bodies out of the picture tries no place at all for a chip over 40 frames (40 tried, 0 chips)
+FAIL  1280x720 chip search: two players, one drawn 9,000 px tall: no chip has a place, and each is given up after one try (most in a frame 3063)
+FAIL  1280x720 chip search: with the whole edge shut it walks the edge once and stops (413 places, at most 236)
+FAIL  1280x720 chip search: the incoming marker gives up at once under a fighter taller than the screen (2335 places), and walks the edge once with the edge shut (245, at most 140)
+FAIL  1280x800 chip search: one player's Pile-On with bodies out of the picture tries no place at all for a chip over 40 frames (40 tried, 0 chips)
+FAIL  1280x800 chip search: two players, one drawn 9,000 px tall: no chip has a place, and each is given up after one try (most in a frame 3063)
+FAIL  1280x800 chip search: with the whole edge shut it walks the edge once and stops (457 places, at most 262)
+FAIL  1280x800 chip search: the incoming marker gives up at once under a fighter taller than the screen (2335 places), and walks the edge once with the edge shut (271, at most 156)
+hud_check: 18 checks, 8 failed

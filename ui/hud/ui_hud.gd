@@ -1003,19 +1003,20 @@ func _update_layers() -> void:
 				_anchors[i] = with_vel
 		var bh: float = UiSplit.distance_bh(_split)
 		_chip_big = bh >= UiSplit.BIG_FROM or (_chip_big and bh >= UiSplit.BIG_UNTIL)   # a far rival gets the larger chip, with a margin so it does not flicker
-		chips = UiSplit.pointers(layout, _split, _anchors, layout.s, _chip_big)
-		chips = UiIncoming.held(chips, _inc_keep, _t)   # the warning of his coming back does not blink as the closing speed crosses its threshold
-		chips = UiSplit.chips_off_map(layout, chips, _chip_big)   # none over the planet map
-		if _struggle_holds_chips():
-			chips = []   # a beam struggle holds both fighters in frame: no pointer says otherwise, nor for 0.3 s after
-		if bool(_split.get("peak_launch", false)):
-			chips = []   # the peak launch's shot (Camera's record key peak_launch): the fighters' distance is the picture, so no distance chip is drawn over it
-			_inc_keep = [null, null]
-		elif UiData.feature("minimal_hud"):
-			chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
 		if hub.horde_away(0) or hub.horde_away(1):
-			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight
+			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight (so no place is searched for one)
 			_inc_keep = [null, null]
+		else:
+			chips = UiSplit.pointers(layout, _split, _anchors, layout.s, _chip_big)
+			chips = UiIncoming.held(chips, _inc_keep, _t)   # the warning of his coming back does not blink as the closing speed crosses its threshold
+			chips = UiSplit.chips_off_map(layout, chips, _chip_big)   # none over the planet map
+			if _struggle_holds_chips():
+				chips = []   # a beam struggle holds both fighters in frame: no pointer says otherwise, nor for 0.3 s after
+			if bool(_split.get("peak_launch", false)):
+				chips = []   # the peak launch's shot (Camera's record key peak_launch): the fighters' distance is the picture, so no distance chip is drawn over it
+				_inc_keep = [null, null]
+			elif UiData.feature("minimal_hud"):
+				chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
 		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t))
 	else:

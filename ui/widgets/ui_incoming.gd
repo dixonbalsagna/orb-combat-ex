@@ -131,21 +131,31 @@ static func _clear_of(pos: Vector2, dir: Vector2, sz: Vector2, p: Vector2, h: fl
 	for q in zone:
 		bb = bb.expand(q)
 	var ok := func(c: Vector2) -> bool:
+		UiSplit.spots_tried += 1
 		var r := Rect2(c - sz * 0.5, sz)
 		var d := Vector2(maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x), maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y))
 		return d.length() >= h
 	if ok.call(pos):
 		return pos
+	# The corners the chip's centre is held inside. Nothing is clear when the farthest it can stand from the fighter is still under his height, and a side that has reached an edge repeats itself.
+	var lo: Vector2 = bb.position + sz * 0.5
+	var hi: Vector2 = bb.end - sz * 0.5
+	if bb.size.x >= sz.x and bb.size.y >= sz.y and Vector2(maxf(maxf(hi.x - sz.x * 0.5 - p.x, p.x - lo.x - sz.x * 0.5), 0.0), maxf(maxf(hi.y - sz.y * 0.5 - p.y, p.y - lo.y - sz.y * 0.5), 0.0)).length() + 1.0 < h:
+		return Vector2(-1e9, -1e9)
 	var along := Vector2(-dir.y, dir.x)
 	var step: float = maxf(sz.y * 0.25, 4.0)
 	var k := 1
 	while float(k) * step <= maxf(h * 2.5 + sz.y, sz.y * 2.0):
+		var held := true
 		for sgn in [1.0, -1.0]:
 			var c: Vector2 = pos + along * (float(sgn) * float(k) * step)
 			c.x = clampf(c.x, bb.position.x + sz.x * 0.5, bb.end.x - sz.x * 0.5)
 			c.y = clampf(c.y, bb.position.y + sz.y * 0.5, bb.end.y - sz.y * 0.5)
 			if ok.call(c):
 				return c
+			held = held and UiSplit._held_at(c, along * float(sgn), lo, hi)
+		if held:
+			break
 		k += 1
 	return Vector2(-1e9, -1e9)
 

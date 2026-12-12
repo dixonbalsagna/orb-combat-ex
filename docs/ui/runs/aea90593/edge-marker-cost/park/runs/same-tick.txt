@@ -1,0 +1,6 @@
+Old search (main's, copied) beside the new on the same frame's own anchors, every HUD frame of four brawls (seed 77, 105 s). differ = frames where the chips were not the same in every field.
+shadow 1p window (64, 64) frames 6419 chips 4090 differ 0 most_places 6
+shadow 2p window (1280, 720) frames 6419 chips 328 differ 0 most_places 86
+shadow 2p window (1280, 800) frames 6419 chips 366 differ 0 most_places 52
+shadow 2p window (64, 64) frames 6419 chips 0 differ 0 most_places 6
+The 1p run includes the stutter ticks, where main tried up to 44,621 places. In 2p on the 64 by 64 screen no chip has a place, old or new.
