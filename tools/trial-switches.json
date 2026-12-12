@@ -182,6 +182,15 @@
       "path": ["enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "fall_flight",
+      "what": "The field stays full: when you launch an enemy, the next one comes in while it is still flying.",
+      "owner": "Game Design (rulings 2026-12-11 section 2, GB-019); Simulation (the flight slots), Encounter (the refill)",
+      "file": "data/fight/horde.json",
+      "path": ["flight", "enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
