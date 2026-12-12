@@ -164,6 +164,24 @@
       "from": false,
       "to": true,
       "needs": ["planet_map"]
+    },
+    {
+      "id": "roof_send",
+      "what": "Rooftop smashes: a beaten weak enemy can be knocked down through a house roof into the street.",
+      "owner": "Game Design (rulings 2026-12-11 section 1); World (the arcs and the house), Encounter (the send)",
+      "file": "data/biomes/roof.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "pack_landing",
+      "what": "Towns last longer: a knocked-out weak enemy's landing breaks only what it crashes into, at low power.",
+      "owner": "Game Design (rulings 2026-12-11 section 1c); World (the landing)",
+      "file": "data/biomes/packland.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
