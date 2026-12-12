@@ -1,0 +1,15 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 56a89e52..2f959d25 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -18,8 +18,8 @@
+   "_pack": "the page's kinds in two grades: fodder, and the grunt as a bruiser or a speedster. fighter: a bench or roster id (the training fighter until Art's weak-fighter body). worth: toughness. speedMul: of flat-out flight, in the fight (slower than the player). blow.damage: before the ordinary hit's stance rule (the trial's ruled arm: 2, 4, 2). windup: never shortened by the level. flinchTicks: how long the flinch's picture plays; the sim gates nothing with it (the picture's number). twoPlayers: with both seats played and up, each body's toughness x toughMul and the lane gap x gapMul",
+   "play": {
+     "perPlayer": {"easy": 2, "medium": 3, "hard": 3},
+-    "gapTicks": {"easy": 170, "medium": 113, "hard": 68},
+-    "_gapTicks": "perPlayer: a player's lanes, the wind-ups allowed at them together. A lane is free again gapTicks after its blow came due or was spoiled. The limit is on the pack, never a cooldown on the player",
++    "gapTicks": {"easy": 170, "medium": 125, "hard": 68},
++    "_gapTicks": "perPlayer: a player's lanes, the wind-ups allowed at them together. A lane is free again gapTicks after its blow came due or was spoiled. The limit is on the pack, never a cooldown on the player. Medium 125 since 2026-12-12, was 113 (Game Design's GB-021, rulings-2026-12-11.md sections 2 and 7: with flight on the mixed pad alone lost 47% of its body on the mean, over 45; at 125 it loses 41%)",
+     "spacingTicks": 8,
+     "settleTicks": 30,
+     "openTicks": 24,

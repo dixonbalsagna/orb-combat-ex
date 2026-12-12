@@ -1,0 +1,37 @@
+# The FAIL lines of the switches-on trees, the gap at 113 (<) against 125 (>), check by check. 'same' is the same list word for word.
+=== fall
+same (3)
+=== horde
+8d7
+< FAIL  T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take 16, an enemy on him at the hold's tick 0, pointed 22, fell 61, the leash 13, escape 0, a press 28) t 3730 seat 0 (leash): true p4 -> true p4, cues [["leash", -1], ["hold",
+15c14
+< FAIL  T20 seeded: with heavies, places in the fight 1.98 a tick on against 1.98 off; 31 carried, at most 2 flying at once (seat 0's two)
+---
+> FAIL  T20 seeded: with heavies, places in the fight 1.69 a tick on against 1.69 off; 26 carried, at most 2 flying at once (seat 0's two)
+=== calm
+same (1)
+=== sound
+same (1)
+=== roof
+same (3)
+=== build
+same (1)
+=== pack
+same (2)
+=== horde_check, all 16 at 125
+FAIL  switch on: the run and five slots (9)
+FAIL  reading 4: never more than 3 places in (3), the list always 5
+FAIL  reading 15: the second pad's fighter is in the list on the tick after the join
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (0.0, against 66.7)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick -1, due 44)
+FAIL  T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 718, the block at 704)
+FAIL  T15: on, a press sizes the seat's integers to the target's block (718)
+FAIL  T16 state: a press sizes the seat's block to 14 with the hold off (the kept target's) and 14 with it on
+FAIL  T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house -1 units off (reach 2250), ahead, its roof below; the seat's ration mark set; roofWhy  (none)
+FAIL  T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does ( | )
+FAIL  T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is ([] | [])
+FAIL  T20 counting: a flier counts toward no seat's pack (the next arrival's seat 0 with it on; 0 with it off, the sent body still in its place)
+FAIL  T20 off: a horde match has its five slots and a heavy's felled body flies on in its place, as before
+FAIL  T20 seeded: with heavies, places in the fight 1.69 a tick on against 1.69 off; 26 carried, at most 2 flying at once (seat 0's two)
+FAIL  T21 staged: a felled fodder by the start town is sent into a row-0 house 0 off the blow's line in depth, bent 0.00 (tan; 20 degrees is 0.36, 45.0 is 1.00): the allowance lets it in ([])
+FAIL  T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose ; roofWhy ; house [])

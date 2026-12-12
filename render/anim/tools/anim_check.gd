@@ -6662,6 +6662,9 @@ func _tg_run(body_on: bool, sim_on: bool, ticks: int) -> Dictionary:
 				DirHorde._setTarget(S, P, int(k), "point" if int(k) >= 0 else "leash")
 		if tk >= 140:
 			S.fighters[3].y = P.y + 220.0   # one body lifted, so two targets can differ in height
+		if tk >= 240 and tk < 240 + int(AnimData.horde.target.gaze_ticks) + 2:
+			S.fighters[2].x = S.fighters[3].x   # tick 240's change is between two bodies at the same pitch: the new target is held where the old one is, whatever the pack's own spacing (the lanes' gap is Pile-On's tuning)
+			S.fighters[2].y = S.fighters[3].y
 		main.frame(1.0 / 60.0)
 		var T_now: float = S.T
 		var row: Dictionary = {"tick": main.host.ticks, "gaze": af._tg_cur, "to": af._tg_to, "ti": af._tg_i, "rdy": af._rdy, "vface": af.vface, "sface": float(P.face), "flips": int(af.debug.get("face_flips", 0)), "turns": int(af.debug.get("tg_turns", 0)),

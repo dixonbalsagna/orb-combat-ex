@@ -1407,7 +1407,7 @@ static func perPlayer() -> int:
 
 static func gapTicks(S: SimState) -> int:
 	var g: int = int(_c().play.gapTicks[level()])
-	return int(round(float(g) * float(_c().pack.twoPlayers.gapMul))) if two(S) else g   # with two players up the gap is shorter: 90 at medium (Game Design, 2026-11-15)
+	return int(round(float(g) * float(_c().pack.twoPlayers.gapMul))) if two(S) else g   # with two players up the gap is shorter (Game Design, 2026-11-15): 100 at medium (125 x 0.8; 90 until GB-021 moved the gap from 113, 2026-12-12)
 
 
 static func blockTicks() -> int:

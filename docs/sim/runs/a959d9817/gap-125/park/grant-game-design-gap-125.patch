@@ -1,0 +1,13 @@
+diff --git a/docs/design/horde-first-size.md b/docs/design/horde-first-size.md
+index a6f1c232..338ee294 100644
+--- a/docs/design/horde-first-size.md
++++ b/docs/design/horde-first-size.md
+@@ -18,7 +18,7 @@ These are the rules Simulation and Encounter build against. The mechanics and co
+ 
+   Toughness counts the worth of the blows that land: a light 1, a medium 2.5, a heavy 6, and a blast like a blow of its weight (a bolt 1, a charged shot 2.5). It doesn't count damage. They have no names, emblems or stories, and use the training fighter's body until Art's weak-fighter body exists. Their power stays at zero.
+ - **What they do:** circle their mark at 2 to 4 bh, never standing still. When a lane is free, one winds up where the player can see it (a step in and a cocked arm, with a sound) and swings.
+-  - **Lanes:** 3 a player at Medium and Hard, 2 at Easy. A lane is free again a gap after its blow: 113 ticks at Medium, 170 at Easy, 68 at Hard.
++  - **Lanes:** 3 a player at Medium and Hard, 2 at Easy. A lane is free again a gap after its blow: 125 ticks at Medium (113 until 2026-12-12; GB-021, [rulings-2026-12-11.md](rulings-2026-12-11.md) section 7), 170 at Easy, 68 at Hard.
+   - **Spacing:** two pack blows never land on one player within 8 ticks.
+   - **Tells:** they never shorten with the level, and a wind-up from behind is never under 20 ticks.
+   - **The limit is on the pack, never a cooldown on the player.**

@@ -1,0 +1,222 @@
+# gap-125: every gate run, one line each, with its FAIL lines (at most eight). Base a959d9817; Godot 4.7.2 headless; two jobs at most, below-normal priority; a new data folder a run.
+
+## The gap at 125, switches off (as main)
+imp_off: exit 0 in 21 s
+golden_off: exit 0 in 213 s; errors 0; sha256 ad8cf006c21b0573608e8da25e6afe4ebbb32a7994b8c583f243d69323b4554c
+golden: gap-125's cold run is main's file byte for byte
+off_body: exit 0 in 24 s; FAIL 0; real script errors 0; HORDE BODY: 0 check(s) failed
+off_fall: exit 0 in 385 s; FAIL 0; real script errors 0; FALL FLIGHT: 0 check(s) failed
+off_roof: exit 0 in 180 s; FAIL 0; real script errors 0; ROOFSEND: 0 check(s) failed
+off_horde: exit 0 in 551 s; FAIL 0; real script errors 0; HORDE: 282 check(s), 0 failed
+off_sound: exit 0 in 144 s; FAIL 0; real script errors 0; HORDE SOUND: 0 check(s) failed
+off_calm: exit 0 in 425 s; FAIL 0; real script errors 0; pile_calm_check: 41 checks passed
+off_fx: exit 0 in 245 s; FAIL 0; real script errors 0; effects check passed
+off_hud: exit 0 in 350 s; FAIL 0; real script errors 0; hud_check: 9077 checks, 0 failed
+off_anim: exit 1 in 1751 s; FAIL 1; real script errors 0; anim check FAILED (1)
+FAIL  target body: a change to a body at the same pitch still moves the head 0.483 rad (the nod; 0.03 wanted)
+LANE A DONE
+off_lone: exit 0 in 101 s; FAIL 0; real script errors 0; HORDE LONE: 0 check(s) failed
+off_build: exit 0 in 29 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+off_jump: exit 0 in 15 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+off_pack: exit 0 in 44 s; FAIL 0; real script errors 0; PACKLAND: 0 check(s) failed
+off_tframe: exit 0 in 74 s; FAIL 0; real script errors 0; target_frame_check: 36 checks passed
+off_refuse: exit 0 in 13 s; FAIL 0; real script errors 0; horde_refusals_test: 42 checks, 0 failed
+off_ttap: exit 0 in 57 s; FAIL 0; real script errors 0; target_tap_test: 141 checks, 0 failed
+LANE A DONE
+
+## The gap at 125, flight, roof and pack landing on in the data
+imp_on: exit 0 in 21 s
+on_body: exit 0 in 27 s; FAIL 0; real script errors 0; HORDE BODY: 0 check(s) failed
+on_fall: exit 1 in 297 s; FAIL 3; real script errors 0; FALL FLIGHT: 3 check(s) failed
+FAIL  the data's switch is off
+FAIL  off: a horde match has its five slots (9)
+FAIL  seed 31: 1 ticks, 0 heavy falls in place, the same hash and events every tick (first hash, at (no field found) difference at tick 1)
+on_roof: exit 1 in 178 s; FAIL 3; real script errors 0; ROOFSEND: 3 check(s) failed
+  FAIL off in the data
+  FAIL off: no candidate and no plan
+  FAIL on: the data's hash carries roof.json (off: as before)
+on_horde: exit 1 in 742 s; FAIL 16; real script errors 0; HORDE: 281 check(s), 16 failed
+FAIL  switch on: the run and five slots (9)
+FAIL  reading 4: never more than 3 places in (3), the list always 5
+FAIL  reading 15: the second pad's fighter is in the list on the tick after the join
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (0.0, against 66.7)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick -1, due 44)
+FAIL  T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 718, the block at 704)
+FAIL  T15: on, a press sizes the seat's integers to the target's block (718)
+FAIL  T16 state: a press sizes the seat's block to 14 with the hold off (the kept target's) and 14 with it on
+on_sound: exit 1 in 167 s; FAIL 1; real script errors 0; HORDE SOUND: 1 check(s) failed
+FAIL  in them every flight start is heard once (0 for 0) and no second holds more than 2 whooshes (0)
+on_calm: exit 1 in 468 s; FAIL 1; real script errors 0; pile_calm_check: 1 of 41 checks FAILED
+FAIL  idle: with the flight slots made and nothing carried, the picture is the same as with none (1200 ticks)
+on_fx: exit 0 in 244 s; FAIL 0; real script errors 0; effects check passed
+on_hud: exit 0 in 350 s; FAIL 0; real script errors 0; hud_check: 9077 checks, 0 failed
+on_anim: exit 1 in 1770 s; FAIL 3; real script errors 0; anim check FAILED (3)
+FAIL  horde poses: a launched pack body stays limp (0 ticks in the fallen phase), its head no higher than 0.0 from tick 12 on (16 or lower; 68 standing)
+FAIL  horde poses: a sent pack body (0 ticks in the fallen phase) is down to a head height of 999.0 by its last tick (40 or lower)
+FAIL  target body: a change to a body at the same pitch still moves the head 0.107 rad (the nod; 0.03 wanted)
+LANE B DONE
+on_lone: exit 0 in 120 s; FAIL 0; real script errors 0; HORDE LONE: 0 check(s) failed
+on_build: exit 1 in 30 s; FAIL 1; real script errors 0; HORDE BUILD: 1 check(s) failed
+FAIL  the roof send off: seat 0 begins where it did
+on_jump: exit 0 in 16 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+on_pack: exit 1 in 45 s; FAIL 2; real script errors 0; PACKLAND: 2 check(s) failed
+  FAIL off in the data
+  FAIL on: the data's hash carries packland.json (off: as before)
+on_tframe: exit 0 in 80 s; FAIL 0; real script errors 0; target_frame_check: 36 checks passed
+on_refuse: exit 0 in 13 s; FAIL 0; real script errors 0; horde_refusals_test: 42 checks, 0 failed
+on_ttap: exit 0 in 65 s; FAIL 0; real script errors 0; target_tap_test: 141 checks, 0 failed
+LANE B DONE
+
+## The gap at 113 (main's), the same three on: what was there before
+imp_on113: exit 0 in 20 s
+on113_fall: exit 1 in 287 s; FAIL 3; real script errors 0; FALL FLIGHT: 3 check(s) failed
+FAIL  the data's switch is off
+FAIL  off: a horde match has its five slots (9)
+FAIL  seed 31: 1 ticks, 0 heavy falls in place, the same hash and events every tick (first hash, at (no field found) difference at tick 1)
+on113_horde: exit 1 in 716 s; FAIL 17; real script errors 0; HORDE: 281 check(s), 17 failed
+FAIL  switch on: the run and five slots (9)
+FAIL  reading 4: never more than 3 places in (3), the list always 5
+FAIL  reading 15: the second pad's fighter is in the list on the tick after the join
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (0.0, against 66.7)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick -1, due 44)
+FAIL  T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 718, the block at 704)
+FAIL  T15: on, a press sizes the seat's integers to the target's block (718)
+FAIL  T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take 16, an enemy on him at the hold's tick 0, pointed 22, fell 61, the leash 13, escape 0, a press 28) t 3730 seat 0 (leash): true p4 -
+on113_calm: exit 1 in 470 s; FAIL 1; real script errors 0; pile_calm_check: 1 of 41 checks FAILED
+FAIL  idle: with the flight slots made and nothing carried, the picture is the same as with none (1200 ticks)
+on113_sound: exit 1 in 166 s; FAIL 1; real script errors 0; HORDE SOUND: 1 check(s) failed
+FAIL  in them every flight start is heard once (0 for 0) and no second holds more than 2 whooshes (0)
+on113_roof: exit 1 in 181 s; FAIL 3; real script errors 0; ROOFSEND: 3 check(s) failed
+  FAIL off in the data
+  FAIL off: no candidate and no plan
+  FAIL on: the data's hash carries roof.json (off: as before)
+on113_anim: exit 1 in 164 s; FAIL 4; real script errors 0; anim part: 48 checks, 4 failed
+FAIL  horde poses: the fodder's both fists go 16.7 above the head, 12.3 apart (10 and 14 wanted), and the swing drops both to 32.1 (45 or lower)
+FAIL  horde poses: a launched pack body stays limp (0 ticks in the fallen phase), its head no higher than 0.0 from tick 12 on (16 or lower; 68 standing)
+FAIL  horde poses: a sent pack body (0 ticks in the fallen phase) is down to a head height of 999.0 by its last tick (40 or lower)
+FAIL  target body: a change to a body at the same pitch still moves the head 0.319 rad (the nod; 0.03 wanted)
+gap medium 113.0
+target body: at tick 240 0.50 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 13 against 29; worst square-up 43.7 units
+anim part: 48 checks, 4 failed
+LANE A DONE
+on113_build: exit 1 in 29 s; FAIL 1; real script errors 0; HORDE BUILD: 1 check(s) failed
+FAIL  the roof send off: seat 0 begins where it did
+on113_pack: exit 1 in 45 s; FAIL 2; real script errors 0; PACKLAND: 2 check(s) failed
+  FAIL off in the data
+  FAIL on: the data's hash carries packland.json (off: as before)
+LANE A DONE
+
+## Animation's row: at 113 (b113), at 125 (off), at 125 with the staging fix (fix); then the whole anim_check with the fix
+imp_b113: exit 0 in 20 s
+b113_anim: exit 0 in 86 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 113.0
+stage tick 239: to slot 3, gaze 0.560, wants 0.560
+stage tick 240: to slot 3, gaze 0.560, wants 0.560
+stage tick 241: to slot 2, gaze 0.560, wants 0.560
+stage tick 244: to slot 2, gaze 0.440, wants 0.560
+stage tick 247: to slot 2, gaze 0.560, wants 0.560
+stage tick 248: to slot 2, gaze 0.560, wants 0.560
+stage end: slot 2 dx -36 dy 147 phase 2
+stage end: slot 3 dx 163 dy 180 phase 2
+stage end: slot 4 dx -192 dy -2 phase 4
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 16 against 22; worst square-up 23.4 units
+anim part: 27 checks, 0 failed
+off_anim_p: exit 1 in 85 s; FAIL 1; real script errors 0; anim part: 27 checks, 1 failed
+FAIL  target body: a change to a body at the same pitch still moves the head 0.103 rad (the nod; 0.03 wanted)
+gap medium 125.0
+stage tick 239: to slot 3, gaze 0.560, wants 0.560
+stage tick 240: to slot 3, gaze 0.560, wants 0.560
+stage tick 241: to slot 2, gaze 0.560, wants 0.172
+stage tick 244: to slot 2, gaze 0.249, wants 0.178
+stage tick 247: to slot 2, gaze 0.182, wants 0.182
+stage tick 248: to slot 2, gaze 0.183, wants 0.183
+stage end: slot 2 dx 116 dy 153 phase 2
+stage end: slot 3 dx 234 dy 218 phase 4
+stage end: slot 4 dx -45 dy 57 phase 4
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 13 against 21; worst square-up 29.0 units
+anim part: 27 checks, 1 failed
+imp_fix: exit 0 in 19 s
+fix_anim_p: exit 0 in 84 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 125.0
+stage tick 239: to slot 3, gaze 0.560, wants 0.560
+stage tick 240: to slot 3, gaze 0.560, wants 0.560
+stage tick 241: to slot 2, gaze 0.560, wants 0.560
+stage tick 244: to slot 2, gaze 0.440, wants 0.560
+stage tick 247: to slot 2, gaze 0.560, wants 0.560
+stage tick 248: to slot 2, gaze 0.560, wants 0.560
+stage end: slot 2 dx -72 dy 161 phase 2
+stage end: slot 3 dx 234 dy 218 phase 4
+stage end: slot 4 dx -56 dy 57 phase 3
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 15 against 23; worst square-up 28.6 units
+anim part: 27 checks, 0 failed
+LANE B PROBES DONE
+fix_anim: exit 0 in 1746 s; FAIL 0; real script errors 0; anim check passed
+LANE B DONE
+
+## Netcode's Pile-On rows at 125 (off_fore is void: that check is newer than the base; see the last part)
+off_lan: exit 0 in 455 s; FAIL 0; real script errors 0; LAN: 0 check(s) failed
+off_lan_neg: exit 0 in 203 s; FAIL 0; real script errors 0; LAN: 0 check(s) failed
+LANE A DONE
+off_rbpile: exit 0 in 67 s; FAIL 0; real script errors 0; PASS  2 sessions, 160 confirmed-tick hash comparisons, 0 failure(s)
+off_fore: exit 1 in 3 s; FAIL 0; real script errors 0; 
+LANE B DONE
+
+## The staging fix at 113 (b113_fix); fix_nonod is void (the test reads the data again, so the nod was back on)
+fix_nonod: exit 0 in 80 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 125.0
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 15 against 23; worst square-up 28.6 units
+anim part: 27 checks, 0 failed
+b113_fix: exit 0 in 86 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 113.0
+stage tick 239: to slot 3, gaze 0.560, wants 0.560
+stage tick 240: to slot 3, gaze 0.560, wants 0.560
+stage tick 241: to slot 2, gaze 0.560, wants 0.560
+stage tick 244: to slot 2, gaze 0.440, wants 0.560
+stage tick 247: to slot 2, gaze 0.560, wants 0.560
+stage tick 248: to slot 2, gaze 0.560, wants 0.560
+stage end: slot 2 dx -53 dy 161 phase 2
+stage end: slot 3 dx 163 dy 180 phase 2
+stage end: slot 4 dx -192 dy -2 phase 4
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 16 against 22; worst square-up 23.4 units
+anim part: 27 checks, 0 failed
+LANE B DONE
+
+## The staging fix on the switches-on tree (on_fix), and the row with the nod at 0 in the data (fix_nod0 at 125, b113_nod0 the old staging at 113): it passes either way, so it cannot see a missing nod
+fix: nod lines at 0: 1
+fix_nod0: exit 0 in 80 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 125.0
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 15 against 23; worst square-up 28.6 units
+anim part: 27 checks, 0 failed
+LANE A DONE
+b113: nod lines at 0: 1
+b113_nod0: exit 0 in 80 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 113.0
+target body: at tick 190 0.60 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 16 against 22; worst square-up 23.4 units
+anim part: 27 checks, 0 failed
+on_fix: exit 0 in 80 s; FAIL 0; real script errors 0; anim part: 27 checks, 0 failed
+gap medium 125.0
+target body: at tick 190 0.30 rad in 6 steps; squares up 8 (longest 12 ticks); ready 1.00; flips 10 against 28; worst square-up 37.3 units
+anim part: 27 checks, 0 failed
+LANE B DONE
+
+## How much of the row's number is the nod
+fix_nod: NOD data nod -0.12, body cue true: the row's head number 0.255 rad, the gaze dips 0.120 under its target
+fix_nod: NOD data nod -0.12, body cue false: the row's head number 0.399 rad, the gaze dips 0.000 under its target
+fix_nod0: NOD data nod 0.00, body cue true: the row's head number 0.255 rad, the gaze dips 0.000 under its target
+fix_nod0: NOD data nod 0.00, body cue false: the row's head number 0.399 rad, the gaze dips 0.000 under its target
+old113_nod: NOD data nod -0.12, body cue true: the row's head number 0.095 rad, the gaze dips 0.120 under its target
+old113_nod: NOD data nod -0.12, body cue false: the row's head number 0.130 rad, the gaze dips 0.000 under its target
+old113_nod0: NOD data nod 0.00, body cue true: the row's head number 0.051 rad, the gaze dips 0.000 under its target
+old113_nod0: NOD data nod 0.00, body cue false: the row's head number 0.130 rad, the gaze dips 0.000 under its target
+
+## c92bb1866 (main on 2026-12-12) plus the four patches: the tree as it would land
+imp_head: exit 0 in 19 s
+golden_head: exit 0 in 206 s; errors 0; sha256 ad8cf006c21b0573608e8da25e6afe4ebbb32a7994b8c583f243d69323b4554c
+head_fore: exit 0 in 50 s; FAIL 0; real script errors 0; FORE LINE: 0 check(s) failed
+head_store: exit 0 in 37 s; FAIL 0; real script errors 0; STORE NEAR ROWS: 0 check(s) failed
+head_body: exit 0 in 23 s; FAIL 0; real script errors 0; HORDE BODY: 0 check(s) failed
+head_fall: exit 0 in 371 s; FAIL 0; real script errors 0; FALL FLIGHT: 0 check(s) failed
+LANE A DONE
+head_horde: exit 0 in 533 s; FAIL 0; real script errors 0; HORDE: 282 check(s), 0 failed
+head_lone: exit 0 in 99 s; FAIL 0; real script errors 0; HORDE LONE: 0 check(s) failed
+LANE B DONE
