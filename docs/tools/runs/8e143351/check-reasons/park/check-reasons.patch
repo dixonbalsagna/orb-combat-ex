@@ -1,0 +1,84 @@
+diff --git a/docs/tools/check-scripts.md b/docs/tools/check-scripts.md
+index 74b714e14..2f4aa0a15 100644
+--- a/docs/tools/check-scripts.md
++++ b/docs/tools/check-scripts.md
+@@ -1,6 +1,6 @@
+ # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
+ 
+-361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **310 run in CI**, 23 more run in the landing gate only, 4 are deliberately not run (reason given), **24 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
++361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **310 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **17 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+ 
+ | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
+ | :--- | ---: | ---: | ---: | ---: | ---: |
+@@ -11,7 +11,7 @@
+ | render/tools | 33 | 8 | 20 | 0 | 5 |
+ | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
+ | sim/core/tools | 27 | 24 | 0 | 0 | 3 |
+-| sim/director/tools | 60 | 50 | 1 | 1 | 8 |
++| sim/director/tools | 60 | 50 | 1 | 8 | 1 |
+ | sim/input/test | 52 | 51 | 1 | 0 | 0 |
+ | sim/world/tools | 116 | 116 | 0 | 0 | 0 |
+ | tools/flash | 1 | 0 | 0 | 1 | 0 |
+@@ -159,7 +159,7 @@
+ | sim/director/tools/carry_round_check.gd | CI |  |
+ | sim/director/tools/carryon_check.gd | CI |  |
+ | sim/director/tools/chase_tap_check.gd | CI |  |
+-| sim/director/tools/city_push_check.gd | UNREVIEWED |  |
++| sim/director/tools/city_push_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
+ | sim/director/tools/driver_check.gd | CI |  |
+ | sim/director/tools/ending_check.gd | CI |  |
+ | sim/director/tools/ending_team_check.gd | CI |  |
+@@ -172,11 +172,11 @@
+ | sim/director/tools/hold_answer_check.gd | CI |  |
+ | sim/director/tools/horde_check.gd | CI |  |
+ | sim/director/tools/horde_lone_check.gd | CI |  |
+-| sim/director/tools/knock_wall_check.gd | UNREVIEWED |  |
++| sim/director/tools/knock_wall_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
+ | sim/director/tools/launch_cone_check.gd | CI |  |
+-| sim/director/tools/launch_cost_check.gd | UNREVIEWED |  |
+-| sim/director/tools/launch_cuts_check.gd | UNREVIEWED |  |
+-| sim/director/tools/loader_check.gd | UNREVIEWED |  |
++| sim/director/tools/launch_cost_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): too long for CI (its limit is 1,800 s); it proves the launch memos change nothing, so run it when they change. |
++| sim/director/tools/launch_cuts_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the launch cuts (launch.json aimCuts), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
++| sim/director/tools/loader_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): to retire (30 to 40 minutes); it compares the parity templates with a frozen copy of themselves, and the game plays the dynamic ones. Waits on Combat's answer. |
+ | sim/director/tools/location_check.gd | CI |  |
+ | sim/director/tools/match_end_check.gd | CI |  |
+ | sim/director/tools/morning_fixes_check.gd | CI |  |
+@@ -190,7 +190,7 @@
+ | sim/director/tools/push_mode_check.gd | CI |  |
+ | sim/director/tools/reads_check.gd | CI |  |
+ | sim/director/tools/refusal_reasons_check.gd | CI |  |
+-| sim/director/tools/relief_check.gd | UNREVIEWED |  |
++| sim/director/tools/relief_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
+ | sim/director/tools/shot_dodge_check.gd | CI |  |
+ | sim/director/tools/sigvariants_check.gd | GATE |  |
+ | sim/director/tools/snap_rules_check.gd | CI |  |
+@@ -203,7 +203,7 @@
+ | sim/director/tools/swing_check.gd | UNREVIEWED |  |
+ | sim/director/tools/swing_landmark_check.gd | CI |  |
+ | sim/director/tools/swing_legal_check.gd | CI |  |
+-| sim/director/tools/walk_check.gd | UNREVIEWED |  |
++| sim/director/tools/walk_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
+ | sim/director/tools/wave1_levers_check.gd | CI |  |
+ | sim/input/test/agency_input_test.gd | CI + gate |  |
+ | sim/input/test/aim_test.gd | CI + gate |  |
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 95a3c8882..0409b9b0f 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -1,7 +1,14 @@
+ {
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+-  "unreviewedMax": 24,
++  "unreviewedMax": 17,
+   "reasons": {
++    "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
++    "sim/director/tools/knock_wall_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
++    "sim/director/tools/launch_cost_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): too long for CI (its limit is 1,800 s); it proves the launch memos change nothing, so run it when they change.",
++    "sim/director/tools/launch_cuts_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the launch cuts (launch.json aimCuts), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
++    "sim/director/tools/loader_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): to retire (30 to 40 minutes); it compares the parity templates with a frozen copy of themselves, and the game plays the dynamic ones. Waits on Combat's answer.",
++    "sim/director/tools/relief_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
++    "sim/director/tools/walk_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
+     "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
+     "sim/director/tools/ai_inputs_check.gd": "Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict.",
