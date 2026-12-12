@@ -119,7 +119,17 @@ Game Design's band is 25 to 45% of heavy falls with a standing house in roof rea
 | heavy, two | 418 | 98% | 91% | **4%** | 4% | 100% |
 | Easy mixed, alone | 159 | 94% | 81% | 9% | 10% | 100% |
 
-Flight off reads the same (9 to 10% mixed, 4 to 5% heavy). **The share is 4 to 10%, under the band's 25% in every cell.** It is not supply: a house is in reach for 93 to 100% of heavy falls and inside the cap for 76 to 91%. It is the pick: ROOF SMASH is offered on 10 to 12% of mixed-pad heavy falls and, when sent, hits a building every time. The roof ration (120 ticks a seat) is not the limit (a seat sends about 14 a run against room for far more). The planner's score for ROOF SMASH is the lever; Game Design re-judges after Orb plays.
+Flight off reads the same (9 to 10% mixed, 4 to 5% heavy). **The share is 4 to 10%, under the band's 25% in every cell.**
+
+> ~~It is not supply: a house is in reach for 93 to 100% of heavy falls and inside the cap for 76 to 91%. It is the pick: ROOF SMASH is offered on 10 to 12% of mixed-pad heavy falls and, when sent, hits a building every time. The planner's score for ROOF SMASH is the lever.~~ **Withdrawn 2026-12-12** (see the note below). The roof ration line stands: a seat sends about 14 a run against room for far more.
+
+**Correction, 2026-12-12 (Game Design's check, rulings §9, read against my collector and logs).** The withdrawn claim does not hold, for three reasons, all checked:
+
+1. **The "house inside the cap" column has no depth test.** The collector (`pileon_read4.gd`, the loop over buildings) tests only the distance along the ground (750 units) and the height below the sender. It never looks at which row a house is in, so it counts houses in every row. A roof send may take only the nearest row (rulings §6), so 76 to 91% overstates the supply. The "house in reach" column (93 to 100%) has the same blindness, and the 30 bh reach it uses is wider than the cap. Neither number says how many houses a roof send could actually take.
+2. **My own offered and sent numbers contradict "it is the pick".** ROOF SMASH was offered on 10 to 12% of mixed-pad heavy falls and sent on 8 to 10%, so it is picked almost every time it is offered. A bigger score bonus can't win more than the 1 to 2 points left. What limits the share is how often it is offered, which is the supply of houses it can take. (The offered count is a floor: it counts ROOF SMASH in the plan feed's printed top three, so a candidate scored lower down is not in it.)
+3. **Sends per run hardly move with the number of heavy falls:** heavy falls a run times the sent share gives about 13 (mixed alone, 132 falls), 15 (mixed two, 189), 14 (heavy alone, 284) and 17 (heavy two, 418). A supply that is used up reads like this. A pick that is merely too low would grow with the falls. This matches section 4: about 7 houses fall a run (6 to 7 houses and 1 tower), and at two sends a house that is about 14 sends. The sender's tier was 1 or 2 at every fall. I did not log what felled each house, so "two sends a house" is consistent with my data but not shown by it.
+
+So the lever is not the score. Game Design's account (§9) fits my data better than the one I wrote. I have **no count of the supply by row**, and nothing in my logs can give one (see "What is open").
 
 ## 4. The start town with pack landing on (corrected after the EP's check)
 
@@ -165,7 +175,8 @@ Not checked this read: "a light counted half more than 12 ticks after the same s
 - **GB-019:** closes when the switch is on in Orb's build.
 - **GB-020:** both halves hold with flight on (17% faster, loses more). Closes on the same switch. With flight off, two players: 22%, 2 points over.
 - **GB-022 and GB-023:** closed on this read.
-- **Roof share:** 4 to 10%, band 25 to 45%: reported for Game Design.
+- **Roof share:** 4 to 10%, band 25 to 45%: reported for Game Design. My "it is the pick, not supply" is withdrawn (section 3, 2026-12-12); supply is the limit.
+- **Standing start-town houses by row:** not in my logs. The collector kept the roof-reach set as building indices and each fall's distances and tier, never a house's row or depth, so no count by row can be made from this read. It needs a new run (log each reach house's depth at the start and at the end) and is only worth it if Orb says rooftop smashes are too few. Not run.
 - **Start town:** half the roof-reach houses are gone by 2:42 (mixed, two) to 5:38 (mixed alone); never fewer than 6 of 12, the 26 within 10 bh never fall; every fall at tier 1 or 2, cause not logged.
 - **Light-only Medium pad:** 63% alone, up from 57%: reported.
 
