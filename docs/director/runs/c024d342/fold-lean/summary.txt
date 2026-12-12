@@ -1,0 +1,51 @@
+fold-lean: the read (lf_sum.py over the probe's roof counts, DirHorde's no-offer log, DirLaunch's cone log and the lean's ticks). Tree (scratch) lf2 = main c024d342e (World's roof-cap) + roof-cap-caller + this park. The game's own Pile-On setup (--host), Medium, the mixed pad (60% X, 20% Y, 20% B), whole runs (--waves=8); roof on, World's box (in its data), pack landing on (in memory), section 6's row allowance on; 6 seeds alone, 4 with two. E = the lean on (data), F = off (--nolean: leanAboveBh out of reach).
+With World's box, 'with a house in roof reach' is a house inside the box (roofCandidates with the sender): GD's 'could'. The band: ROOF SMASH over those falls. 'Roof below the sending player': the roof's top under the sender's feet at the send.
+
+E1: 6 runs (6:40 6:56 6:59 6:33 6:34 6:57); heavy falls 755; with a house in roof reach 460 (61%); ROOF SMASH 81: the band 18% of falls with a house in reach (first 30 s 31%, 23 of 74)
+    with a house in reach and no roof send: no house ahead 152 (33%), outside the cone 172 (37%), no arc plan 10 (2%), ration closed 26 (6%), offered and another send chosen 19 (4%); aimed roofs with a plan 91% (100 of 110)
+    houses standing near the start spot at each wave: [14, 13, 13, 13, 11, 11, 10, 9] | [14, 13, 13, 13, 13, 13, 11, 10] | [14, 14, 14, 14, 14, 14, 13, 12] | [14, 13, 12, 12, 10, 8, 8, 8] | [14, 13, 13, 13, 13, 13, 11, 8] | [14, 14, 14, 14, 14, 12, 12, 11]
+    the lean on 27% of the ticks; roof sends' roofs below the sending player at the send: median 5.3 bh, 0.7 to 9.8 (81 sends)
+    houses the cone turned away, by row: {'row 1': 156, 'row 2': 549}; let in by the row allowance: {'row 1': 135}; roof sends bent past 20 degrees 70 of 81; past 600 or 45 degrees 0 (hard row: 0)
+F1: 6 runs (7:01 7:19 6:55 6:55 7:02 7:12); heavy falls 763; with a house in roof reach 173 (23%); ROOF SMASH 42: the band 24% of falls with a house in reach (first 30 s 37%, 11 of 30)
+    with a house in reach and no roof send: no house ahead 48 (28%), outside the cone 60 (35%), no arc plan 2 (1%), ration closed 13 (8%), offered and another send chosen 8 (5%); aimed roofs with a plan 96% (50 of 52)
+    houses standing near the start spot at each wave: [14, 14, 13, 13, 13, 11, 10, 10] | [14, 14, 14, 14, 14, 14, 14, 14] | [14, 14, 14, 14, 14, 12, 12, 12] | [14, 14, 14, 14, 14, 14, 14, 14] | [14, 14, 14, 14, 14, 14, 14, 14] | [14, 14, 13, 13, 13, 13, 13, 13]
+    the lean on 0% of the ticks; roof sends' roofs below the sending player at the send: median 7.1 bh, 1.0 to 9.8 (42 sends)
+    houses the cone turned away, by row: {'row 1': 65, 'row 2': 224}; let in by the row allowance: {'row 1': 59}; roof sends bent past 20 degrees 33 of 42; past 600 or 45 degrees 0 (hard row: 0)
+E2: 4 runs (6:08 6:11 6:16 6:14); heavy falls 868; with a house in roof reach 602 (69%); ROOF SMASH 63: the band 10% of falls with a house in reach (first 30 s 30%, 22 of 74)
+    with a house in reach and no roof send: no house ahead 111 (18%), outside the cone 391 (65%), no arc plan 10 (2%), ration closed 14 (2%), offered and another send chosen 13 (2%); aimed roofs with a plan 88% (76 of 86)
+    houses standing near the start spot at each wave: [14, 14, 12, 12, 8, 8, 8, 8] | [14, 12, 10, 8, 8, 8, 8, 8] | [14, 11, 11, 8, 8, 8, 8, 8] | [14, 13, 12, 12, 11, 9, 8, 8]
+    the lean on 51% of the ticks; roof sends' roofs below the sending player at the send: median 5.9 bh, 1.2 to 9.9 (63 sends)
+    houses the cone turned away, by row: {'row 1': 131, 'row 2': 1001}; let in by the row allowance: {'row 1': 99}; roof sends bent past 20 degrees 56 of 63; past 600 or 45 degrees 0 (hard row: 0)
+F2: 4 runs (7:10 6:41 7:05 7:19); heavy falls 841; with a house in roof reach 164 (20%); ROOF SMASH 39: the band 24% of falls with a house in reach (first 30 s 42%, 15 of 36)
+    with a house in reach and no roof send: no house ahead 58 (35%), outside the cone 53 (32%), no arc plan 2 (1%), ration closed 5 (3%), offered and another send chosen 7 (4%); aimed roofs with a plan 96% (46 of 48)
+    houses standing near the start spot at each wave: [14, 14, 13, 13, 13, 13, 13, 13] | [14, 14, 14, 14, 14, 13, 13, 12] | [14, 14, 13, 12, 12, 12, 11, 11] | [14, 14, 14, 14, 14, 14, 14, 14]
+    the lean on 0% of the ticks; roof sends' roofs below the sending player at the send: median 6.8 bh, 1.7 to 9.4 (39 sends)
+    houses the cone turned away, by row: {'row 1': 42, 'row 2': 201}; let in by the row allowance: {'row 1': 48}; roof sends bent past 20 degrees 31 of 39; past 600 or 45 degrees 0 (hard row: 0)
+
+== lanes
+16:41:46 E2 exit 0 in 139 s; runs 4; script errors 0
+16:42:31 E1 exit 0 in 184 s; runs 6; script errors 0
+16:42:38 F1 exit 0 in 191 s; runs 6; script errors 0
+16:44:06 F2 exit 0 in 140 s; runs 4; script errors 0
+
+== the same arms on World's pending roof-cap (the start pick moved; before it landed with the start unchanged), for reference
+E1: 6 runs (6:49 6:59 6:54 6:29 6:47 6:44); heavy falls 784; with a house in roof reach 418 (53%); ROOF SMASH 74: the band 18% of falls with a house in reach (first 30 s 27%, 11 of 41)
+    with a house in reach and no roof send: no house ahead 89 (21%), outside the cone 204 (49%), no arc plan 17 (4%), ration closed 19 (5%), offered and another send chosen 15 (4%); aimed roofs with a plan 84% (89 of 106)
+    houses standing near the start spot at each wave: [16, 16, 16, 16, 14, 13, 12, 11] | [16, 14, 14, 12, 10, 10, 9, 9] | [16, 15, 15, 13, 12, 11, 11, 10] | [16, 16, 15, 14, 14, 11, 11, 10] | [16, 16, 15, 12, 12, 11, 11, 9] | [16, 16, 14, 12, 10, 10, 10, 9]
+    the lean on 16% of the ticks; roof sends' roofs below the sending player at the send: median 5.0 bh, 0.8 to 9.3 (74 sends)
+    houses the cone turned away, by row: {'row 1': 119, 'row 2': 662}; let in by the row allowance: {'row 1': 109}; roof sends bent past 20 degrees 62 of 74; past 600 or 45 degrees 0 (hard row: 0)
+F1: 6 runs (7:27 7:25 6:47 6:50 7:09 7:00); heavy falls 775; with a house in roof reach 152 (20%); ROOF SMASH 44: the band 29% of falls with a house in reach (first 30 s 32%, 12 of 38)
+    with a house in reach and no roof send: no house ahead 39 (26%), outside the cone 38 (25%), no arc plan 5 (3%), ration closed 13 (9%), offered and another send chosen 13 (9%); aimed roofs with a plan 92% (57 of 62)
+    houses standing near the start spot at each wave: [16, 16, 16, 16, 16, 16, 16, 16] | [16, 15, 14, 14, 14, 14, 14, 14] | [16, 14, 14, 13, 11, 9, 9, 8] | [16, 16, 16, 16, 16, 16, 15, 15] | [16, 16, 15, 15, 15, 15, 15, 15] | [16, 16, 15, 15, 13, 12, 12, 12]
+    the lean on 0% of the ticks; roof sends' roofs below the sending player at the send: median 5.2 bh, 1.0 to 9.9 (44 sends)
+    houses the cone turned away, by row: {'row 1': 65, 'row 2': 235}; let in by the row allowance: {'row 1': 72}; roof sends bent past 20 degrees 38 of 44; past 600 or 45 degrees 0 (hard row: 0)
+E2: 4 runs (6:19 6:01 6:03 5:54); heavy falls 831; with a house in roof reach 419 (50%); ROOF SMASH 59: the band 14% of falls with a house in reach (first 30 s 29%, 10 of 34)
+    with a house in reach and no roof send: no house ahead 91 (22%), outside the cone 232 (55%), no arc plan 9 (2%), ration closed 19 (5%), offered and another send chosen 9 (2%); aimed roofs with a plan 88% (68 of 77)
+    houses standing near the start spot at each wave: [16, 16, 14, 11, 9, 8, 8, 8] | [16, 16, 13, 12, 12, 11, 8, 8] | [16, 16, 14, 14, 11, 8, 8, 8] | [16, 14, 13, 12, 12, 12, 12, 9]
+    the lean on 16% of the ticks; roof sends' roofs below the sending player at the send: median 4.2 bh, 1.1 to 9.5 (59 sends)
+    houses the cone turned away, by row: {'row 1': 85, 'row 2': 645}; let in by the row allowance: {'row 1': 91}; roof sends bent past 20 degrees 53 of 59; past 600 or 45 degrees 0 (hard row: 0)
+F2: 4 runs (6:24 7:07 7:37 7:54); heavy falls 834; with a house in roof reach 173 (21%); ROOF SMASH 37: the band 21% of falls with a house in reach (first 30 s 32%, 12 of 37)
+    with a house in reach and no roof send: no house ahead 31 (18%), outside the cone 83 (48%), no arc plan 7 (4%), ration closed 9 (5%), offered and another send chosen 6 (3%); aimed roofs with a plan 86% (43 of 50)
+    houses standing near the start spot at each wave: [16, 16, 14, 11, 10, 8, 8, 8] | [16, 16, 13, 9, 8, 8, 8, 8] | [16, 15, 14, 14, 14, 14, 14, 14] | [16, 16, 16, 16, 16, 16, 16, 16]
+    the lean on 0% of the ticks; roof sends' roofs below the sending player at the send: median 3.8 bh, 1.1 to 9.0 (37 sends)
+    houses the cone turned away, by row: {'row 1': 49, 'row 2': 279}; let in by the row allowance: {'row 1': 53}; roof sends bent past 20 degrees 31 of 37; past 600 or 45 degrees 0 (hard row: 0)

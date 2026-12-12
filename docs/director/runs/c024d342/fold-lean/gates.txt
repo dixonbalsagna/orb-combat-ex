@@ -1,0 +1,52 @@
+fold-lean: the gates. Tree (scratch) lf2 = main c024d342e + roof-cap-caller + this park's three patches. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+16:13:31 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+16:13:31 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+16:13:31 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+16:27:26 parity exit 0: golden check passed
+16:31:27 golden exit 0: regenerated against main's: BYTE-EQUAL
+16:31:27 lane done
+
+== first pass
+16:24:09 horde_check exit 1 in 639 s: FAIL  T24 low: 4 bh over the ground (the roof 9.0 bh below its chest, not over 6.0) no lean: the folded places circle as before (up to 0.00 bh above)
+16:29:30 horde_gates exit 0 in 321 s: HORDE GATES: 0 check(s) failed
+16:29:47 horde_jump exit 0 in 17 s: HORDE JUMP: 0 check(s) failed
+16:33:16 roof_send_check exit 0 in 209 s: ROOFSEND: 0 check(s) failed
+16:33:16 lane done
+16:14:04 brunt_check exit 0 in 34 s: BRUNT: 0 check(s) failed
+16:14:58 pack_land_check exit 0 in 54 s: PACKLAND: 0 check(s) failed
+16:16:52 launch_cone_check exit 0 in 114 s: LAUNCH CONE: 0 check(s) failed
+16:17:22 launch_cuts_check exit 0 in 30 s: LAUNCH CUTS: 0 check(s) failed
+16:17:54 horde_build_check exit 0 in 32 s: HORDE BUILD: 0 check(s) failed
+16:18:21 horde_body_check exit 0 in 27 s: HORDE BODY: 0 check(s) failed
+16:20:16 horde_lone_check exit 0 in 115 s: HORDE LONE: 0 check(s) failed
+16:22:52 horde_sound_check exit 0 gate:SCRIPT-ERROR in 156 s: HORDE SOUND: 0 check(s) failed
+16:31:26 pile_calm_check exit 0 in 514 s: 
+16:38:08 fall_flight_check exit 0 in 402 s: FALL FLIGHT: 0 check(s) failed
+16:38:23 horde_refusals_test exit 0 in 15 s: 
+16:39:27 target_tap_test exit 0 in 64 s: 
+16:39:27 lane done
+
+First pass: T24's low row set the seat 4 bh over the ground; on main's start town that is 9 bh over a lower house's roof, so the lean was rightly on. The row now sets the seat by the roof (its chest 5 bh over it). Audio's horde_sound_check: the 2 script errors are World's roof-cap's (the same on c024d342e + roof-cap-caller without the lean, below); Audio has since fixed its staging (668686d11).
+
+== Audio's check on c024d342e + roof-cap-caller, no lean
+16:47:08 horde_sound_check exit 0 gate:SCRIPT-ERROR in 147 s: HORDE SOUND: 0 check(s) failed
+16:47:08 lane done
+SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
+SCRIPT ERROR: Out of bounds get index '2' (on base: 'Array')
+
+== second pass: T24 alone, then horde_check in full
+16:45:05 t24 exit 0 in 24 s: 
+16:45:05 lane done
+16:58:01 horde_check exit 0 in 635 s: 
+16:58:01 lane done
+
+== horde_check: T24 and the total
+-- T24: the fold's lean down
+ok    T24 high: a seat 16 bh over the start town (its nearest house's roof 21.0 bh below its chest) leans its folded places level with it down to 2.0 bh below (from -2.00 to 0.00 bh), never above
+ok    T24 the third place keeps its circle: -2.00 to 2.00 bh about the seat
+ok    T24 low: over the same house with its chest 5.0 bh over the roof (not over 6.0): no lean, the folded places circle as before (up to 2.00 bh above)
+ok    T24 the floor: a seat 4 bh over the roof, the lean asked: its folded places sit from 3.00 to 4.00 bh over the roof, never under 3.0
+ok    T24 off: with World's switch off the folded places' circle is the circle as it was
+ok    T24 seeded hard rows (pack landing on, seed 33): 647 folded places set while the lean was on (2375 ticks of it); set above the seat's chest 0, set under 3.0 bh over the roof 0 (both 0); they sat -0.81 bh from the seat on average, 581 within 1 bh of where they were set
+HORDE: 282 check(s), 0 failed

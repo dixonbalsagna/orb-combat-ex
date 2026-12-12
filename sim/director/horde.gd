@@ -720,7 +720,7 @@ const T_GAP: int = 7     # the gap to the target at the last live tick, whole un
 const T_HB: int = 8      # the hold's hit mark: the fighter's last hit time (breathT) at the press, in 600ths of a second; a hit since changes it
 const T_HN: int = 9      # the block's size with the hold on; with it off, T_N, so a kept-target match's hash is as it was
 const T_ROOF: int = 9    # the roof send (World's data/biomes/roof.json, off on main): this seat's last roof send, its live tick plus 1; 0 none (the ration)
-const T_RSIDE: int = 10  # each seat its own: the side of it facing the nearest house in roof reach (+1 or -1), 0 none; read every roof.fold.everyTicks (the fold)
+const T_RNEAR: int = 10  # each seat its own: its nearest house in roof reach, its building index plus 1, signed by the side of the seat it stands on (+ ahead in x, - behind); 0 none; read every roof.fold.everyTicks (the fold and its lean down)
 const T_RPLACE: int = 11 # every seat alike: the start town's place id, plus 1; 0 no town, and the lean never acts
 const T_RX: int = 12     # every seat alike: World's start spot by the town, whole units, plus 1
 const T_RHOUSE: int = 13 # every seat alike: the start town's houses standing (within roof reach of the start spot), read every roof.fold.everyTicks (the town's ration)
@@ -761,7 +761,7 @@ static var roofWhyLog: Array = []          # [the run's tick, seat, body, the fi
 
 
 static func _rc() -> Dictionary:
-	return _c().get("roof", {"bonus": 0.0, "rationTicks": 180, "forceMul": 1.0, "town": {"minHouses": 3, "beforeWave": 6, "rationTicks": 180}, "fold": {"places": 0, "everyTicks": 10}})
+	return _c().get("roof", {"bonus": 0.0, "rationTicks": 180, "forceMul": 1.0, "town": {"minHouses": 3, "beforeWave": 6, "rationTicks": 180}, "fold": {"places": 0, "everyTicks": 10, "leanAboveBh": 6.0, "leanDownBh": 2.0, "floorBh": 3.0}})
 
 
 static func _roofReady(S: SimState, A) -> bool:
@@ -816,14 +816,16 @@ static func _townHouses(S: SimState, _place: int, x: float) -> int:
 	return n
 
 
-## Every roof.fold.everyTicks: each seat in the fight, the side of it facing its nearest house in roof reach (World's roofCandidates: inside reach and below
-## it), or none; and the start town's houses standing.
+## Every roof.fold.everyTicks: each seat in the fight, its nearest house in roof reach (World's roofCandidates from the seat: inside reach and below it;
+## asked without a sender, so World's box doesn't hide a town deep below, which the lean down is there to come down to), or none; and the start town's
+## houses standing.
 static func _roofRead(S: SimState) -> void:
 	if S.tick % int(_rc().fold.everyTicks) != 0:
 		return
 	for P in _seatsIn(S):
 		var c: Array = WorldBrunt.roofCandidates(S, P)   # nearest first
-		_ts(P, T_RSIDE, 0 if c.is_empty() else (1 if SimWrap.sdx(P.x, S.buildings[int(c[0])].x) >= 0.0 else -1))
+		var bi: int = -1 if c.is_empty() else int(c[0])
+		_ts(P, T_RNEAR, 0 if bi < 0 else (bi + 1) * (1 if SimWrap.sdx(P.x, S.buildings[bi].x) >= 0.0 else -1))
 	var ins: Array = _seatsIn(S)
 	if not ins.is_empty() and _tg(ins[0], T_RPLACE) != 0:
 		_rsAll(S, T_RHOUSE, _townHouses(S, _tg(ins[0], T_RPLACE) - 1, float(_tg(ins[0], T_RX) - 1)))
@@ -834,7 +836,31 @@ static func _roofRead(S: SimState) -> void:
 static func _foldSide(S: SimState, P, k: int) -> float:
 	if not roofOn() or P == null or P.hd == null or P.hd.kind != 0 or (k - SimHorde.seats) % 3 >= int(_rc().fold.places):
 		return 0.0
-	return float(_tg(P, T_RSIDE))
+	return float(signi(_tg(P, T_RNEAR)))
+
+
+## The fold's lean down (Game Design's rulings 2026-12-11 section 8b): while seat P has a house in roof reach and its chest is more than
+## roof.fold.leanAboveBh above that house's roof, the roof's top (else NAN). Read from P's mark and the house as it stands now.
+static func _leanRoof(S: SimState, P) -> float:
+	var n: int = _tg(P, T_RNEAR)
+	if not roofOn() or n == 0:
+		return NAN
+	var b = S.buildings[absi(n) - 1]
+	var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+	SimShots._ensure()
+	return top if (P.y + SimShots.chest) - top > float(_rc().fold.leanAboveBh) * DirBands.BH else NAN
+
+
+## Where a folded place circling seat P sits up and down (its feet), at its circle's phase ph: with the lean down on, level with P (its chest with
+## P's chest) down to roof.fold.leanDownBh below, never above, and never lower than roof.fold.floorBh over the roof; else the circle as it was,
+## crowdY above and below P. The player is never moved: only where the place steers.
+static func _circleY(S: SimState, P, folded: bool, ph: float) -> float:
+	var top: float = _leanRoof(S, P) if folded else NAN
+	if is_nan(top):
+		return P.y + _crowdY() * SimDetMath.cos(ph)
+	var fl: Dictionary = _rc().fold
+	var y: float = P.y - float(fl.leanDownBh) * DirBands.BH * 0.5 * (1.0 - SimDetMath.cos(ph))
+	return minf(P.y, maxf(y, top + float(fl.floorBh) * DirBands.BH))
 
 
 static func _tb() -> int:
@@ -1519,7 +1545,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 	if fs != 0.0:
 		sx = fs * absf(sx)   # the fold: this place's circle on the side of the player facing the nearest houses (never the player moved)
 	var cx: float = SimWrap.sdx(f.x, P.x + _crowdR() * sx)
-	var cy: float = P.y + _crowdY() * SimDetMath.cos(ph) - f.y
+	var cy: float = _circleY(S, P, fs != 0.0, ph) - f.y   # the lean down: a folded place over the town sits level with the player down to 2 bh below
 	i.mx = SimMathx.jsign(cx) * sm if absf(cx) > 20.0 else 0.0
 	i.my = SimMathx.jsign(cy) * sm if absf(cy) > 20.0 else 0.0
 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1

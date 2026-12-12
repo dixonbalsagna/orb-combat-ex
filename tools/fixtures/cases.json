@@ -3602,6 +3602,22 @@
       }
     },
     {
+      "id": "fight-horde-roof-fold-lean-down-negative",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/roof/fold/leanDownBh": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/roof/fold/leanDownBh"
+      }
+    },
+    {
       "id": "fight-horde-roof-bonus-not-number",
       "schema": "fight-horde.schema.json",
       "mutate": [

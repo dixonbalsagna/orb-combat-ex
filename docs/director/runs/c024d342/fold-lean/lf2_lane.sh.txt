@@ -1,0 +1,10 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (roof-send-horde re-cut): rc_lane.sh <tree> <name> <probe args...>: one probe run through the launcher, below normal, a fresh data folder. Output N/g/lfr2/<name>.txt
+N="N"
+R="R"
+TR="${1:?tree}"; NM="${2:?name}"; shift 2
+mkdir -p "$N/g/lfr2"
+export ORB_RUN_DATA="$N/orb-run-data/lfr2-$NM"; mkdir -p "$ORB_RUN_DATA"
+t0=$(date +%s)
+timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script res://zz_lfprobe.gd -- "$@" > "$N/g/lfr2/$NM.txt" 2>&1
+echo "$(date +%H:%M:%S) $NM exit $? in $(( $(date +%s) - t0 )) s; runs $(grep -ac '^HT RUN' "$N/g/lfr2/$NM.txt"); script errors $(grep -a -c 'SCRIPT ERROR' "$N/g/lfr2/$NM.txt")" >> "$N/g/lfr2/lanes.log"

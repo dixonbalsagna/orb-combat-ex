@@ -3154,7 +3154,7 @@ func _t18() -> void:
 			S7.tick += 1
 		DirHorde._roofRead(S7)
 		var want: int = 0 if c7.is_empty() else (1 if SimWrap.sdx(A7.x, S7.buildings[int(c7[0])].x) >= 0.0 else -1)
-		sides.append([DirHorde._tg(A7, DirHorde.T_RSIDE), want, c7.size(), [DirHorde._foldSide(S7, A7, SimHorde.seats), DirHorde._foldSide(S7, A7, SimHorde.seats + 1), DirHorde._foldSide(S7, A7, SimHorde.seats + 2)]])
+		sides.append([signi(DirHorde._tg(A7, DirHorde.T_RNEAR)), want, c7.size(), [DirHorde._foldSide(S7, A7, SimHorde.seats), DirHorde._foldSide(S7, A7, SimHorde.seats + 1), DirHorde._foldSide(S7, A7, SimHorde.seats + 2)]])
 	SimCore.dispose(S7)
 	ok(sides[0][2] > 0 and sides[0][0] == sides[0][1] and sides[0][0] != 0 and sides[0][3] == [float(sides[0][0]), float(sides[0][0]), 0.0],
 			"T18 fold: by the start town (%d houses in roof reach) the seat's fold side faces the nearest (%d, want %d); places 1 and 2 fold to it, the third keeps its own circle (%s)" % [sides[0][2], sides[0][0], sides[0][1], str(sides[0][3])])
@@ -3171,7 +3171,7 @@ func _t18() -> void:
 		var px: Array = []
 		var mx: Array = []
 		for t in range(250):
-			DirHorde._ts(A3, DirHorde.T_RSIDE, -1)   # the houses held on the seat's back side (the read every everyTicks would put the real side)
+			DirHorde._ts(A3, DirHorde.T_RNEAR, -1)   # the houses held on the seat's back side (the read every everyTicks would put the real side)
 			SimCore.step(S3, [SimIntent.new(), null, null, null, null])
 			px.append(Vector2(A3.x, A3.y))
 			mx.append(S3.fighters[SimHorde.seats].x)
@@ -3552,7 +3552,6 @@ func _t21() -> void:
 	var gl: Array = got.get("last", [0.0, 0.0, 0.0, 1.0])
 	ok(not got.is_empty() and float(gl[0]) == 1.0 and float(gl[1]) <= float(rr.depthMax), "T21 staged: a felled fodder by the start town is sent into a row-%d house %.0f off the blow's line in depth, bent %.2f (tan; 20 degrees is %.2f, %s is %.2f): the allowance lets it in (%s)" % [int(gl[0]), float(gl[1]), float(gl[2]) / maxf(1.0, float(gl[3])), t20, str(rr.coneDeg), tMax, str(got.get("scene", []))])
 	ok(not got.is_empty() and (offChosen != "ROOF SMASH" or (offLast.size() == 4 and float(offLast[2]) <= t20 * float(offLast[3]) + 1e-6)), "T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose %s; roofWhy %s; house %s)" % [offChosen, offWhy, str(offLast)])
-	ok(bounds[0] > 0 and bounds[1] == bounds[0] and bounds[2] > 0, "T21 bounds: every house the allowance let in was within %s in depth and %s degrees (%d of %d); %d past a bound turned away" % [str(rr.depthMax), str(rr.coneDeg), bounds[1], bounds[0], bounds[2]])
 	# seeded, World's pack landing on: every roof send within the bounds; the cone's refusals by row; the allowance off: none past 20 degrees
 	var runs: Array = []
 	for on in [true, false]:
@@ -3588,6 +3587,13 @@ func _t21() -> void:
 			if not bool(e[4]):
 				var k: String = "row %d" % int(e[0])
 				rows[k] = int(rows.get(k, 0)) + 1
+			if on:   # the bounds over the seeded run too (World's box: the staged sweep can end at its first house)
+				var inB: bool = float(e[1]) <= float(rr.depthMax) and float(e[2]) <= tMax * float(e[3]) + 1e-6
+				if bool(e[4]):
+					bounds[0] += 1
+					bounds[1] += 1 if inB else 0
+				elif not inB:
+					bounds[2] += 1
 		runs.append([sends, past, wide, rows])
 	rr.enabled = keepOn
 	WorldBrunt.setPackLand(false)
@@ -3596,6 +3602,7 @@ func _t21() -> void:
 	DirHorde.roofWhyLog = []
 	DirLaunch.roofConeLogOn = false
 	DirLaunch.roofConeLog = []
+	ok(bounds[0] > 0 and bounds[1] == bounds[0] and bounds[2] > 0, "T21 bounds: every house the allowance let in was within %s in depth and %s degrees (%d of %d, staged and seeded); %d past a bound turned away" % [str(rr.depthMax), str(rr.coneDeg), bounds[1], bounds[0], bounds[2]])
 	ok(runs[0][0] > 0 and runs[0][1] == 0, "T21 hard row: with pack landing on, %d roof sends, %d more than %s off in depth or bent more than %s degrees (0); %d of them bent past 20 degrees by the allowance; the cone's refusals by row %s" % [runs[0][0], runs[0][1], str(rr.depthMax), str(rr.coneDeg), runs[0][2], str(runs[0][3])])
 	ok(runs[1][2] == 0, "T21 hard row, the allowance off: %d roof sends, none bent more than 20 degrees (%d); the cone's refusals by row %s" % [runs[1][0], runs[1][2], str(runs[1][3])])
 
@@ -3858,6 +3865,112 @@ func _t23() -> void:
 	ok(a.halves > 0 and a.fodder == 0 and a.late == 0 and a.other == 0 and a.missing == 0, "T23 seeded, one masher (X every 8): %d of %d lights half; hard rows: fodder half %d, half past %d ticks %d, half from the other seat %d (all 0); halves missed %d" % [a.halves, a.lights, a.fodder, win, a.late, a.other, a.missing])
 	ok(b.lights > 0 and b.other == 0 and b.fodder == 0 and b.late == 0 and b.missing == 0, "T23 seeded, two seats each X every 15, 7 apart: %d lights; hard rows: half from the other seat %d, fodder half %d, half past %d ticks %d (all 0); %d half, each its own seat's second light inside the window (a kept press thrown after a lunge); halves missed %d" % [b.lights, b.other, b.fodder, win, b.late, b.halves, b.missing])
 
+## T24: the fold's lean down (Game Design's rulings 2026-12-11 section 8b; horde.json roof.fold leanAboveBh, leanDownBh, floorBh; behind World's
+## roof switch). While a seat has a house in roof reach and its chest is more than leanAboveBh above that house's roof, a folded place sits level
+## with the seat down to leanDownBh below it, never above it and never lower than floorBh over the roof; the third place keeps its circle; off,
+## or with the seat low over the roof, the circle as it was. Seeded with World's pack landing on, QA's hard rows: a fold place set above the
+## seat's chest while the lean is on, 0; set lower than floorBh over a roof, 0.
+func _t24() -> void:
+	print("-- T24: the fold's lean down")
+	var fl: Dictionary = SimHorde.data().roof.fold
+	var BH: float = DirBands.BH
+	WorldBrunt.setRoof(true)
+	var S := _stage([[30.0, 0.0, 1]], 1.0)
+	var A = S.fighters[0]
+	var p: Dictionary = WorldBrunt.roofStart(S, A.x)
+	A.x = float(p.x)
+	var c0: Array = []
+	var top: float = NAN
+	var probe: Array = []
+	for up in [16.0, -1.0]:
+		var gy: float = WorldTerrain.groundY(S, A.x)
+		if up > 0.0:
+			A.y = gy + up * BH
+			while S.tick % int(fl.everyTicks) != 0:
+				S.tick += 1
+			DirHorde._roofRead(S)
+		else:   # low: the same house, the seat's chest a bh short of leanAboveBh over its roof (the ground under the seat can stand above the house's)
+			var hb = S.buildings[absi(int(probe[0].n)) - 1]
+			A.y = WorldStructures.baseY(S, hb) + WorldStructures.curH(hb) + (float(fl.leanAboveBh) - 1.0) * BH - SimShots.chest
+		var n: int = DirHorde._tg(A, DirHorde.T_RNEAR)
+		var t: float = DirHorde._leanRoof(S, A)
+		var ys: Array = []
+		var free: Array = []
+		for j in range(24):
+			var ph: float = 2.0 * SimMathx.PI * float(j) / 24.0
+			ys.append(DirHorde._circleY(S, A, true, ph) - A.y)
+			free.append(DirHorde._circleY(S, A, false, ph) - A.y)
+		var b = S.buildings[absi(n) - 1] if n != 0 else null
+		probe.append({"up": up, "n": n, "lean": not is_nan(t), "top": (WorldStructures.baseY(S, b) + WorldStructures.curH(b)) if b != null else NAN, "ys": ys, "free": free, "y": A.y})
+	# the floor: the lean asked of a seat 4 bh over the roof (leanAboveBh 0 in memory), so leanDownBh below would cross floorBh
+	var keepAbove: float = float(fl.leanAboveBh)
+	fl.leanAboveBh = 0.0
+	var tp: float = float(probe[0].top)
+	DirHorde._ts(A, DirHorde.T_RNEAR, int(probe[0].n))   # the high read's house (the low read found another, its roof above the seat)
+	A.y = tp + 4.0 * BH
+	var fy: Array = []
+	for j in range(24):
+		fy.append(DirHorde._circleY(S, A, true, 2.0 * SimMathx.PI * float(j) / 24.0))
+	fl.leanAboveBh = keepAbove
+	SimCore.dispose(S)
+	var hi: Dictionary = probe[0]
+	var lo: Dictionary = probe[1]
+	ok(hi.n != 0 and hi.lean and (hi.ys as Array).max() <= 1e-6 and (hi.ys as Array).min() >= -float(fl.leanDownBh) * BH - 1e-6 and (hi.ys as Array).min() < -float(fl.leanDownBh) * BH + 1.0,
+			"T24 high: a seat 16 bh over the start town (its nearest house's roof %.1f bh below its chest) leans its folded places level with it down to %.1f bh below (from %.2f to %.2f bh), never above" % [(hi.y + SimShots.chest - hi.top) / BH, float(fl.leanDownBh), (hi.ys as Array).min() / BH, (hi.ys as Array).max() / BH])
+	ok((hi.free as Array).max() > 1.0 * BH and (hi.free as Array).min() < -1.0 * BH, "T24 the third place keeps its circle: %.2f to %.2f bh about the seat" % [(hi.free as Array).min() / BH, (hi.free as Array).max() / BH])
+	ok(not lo.lean and (lo.ys as Array).max() > 1.0 * BH, "T24 low: over the same house with its chest %.1f bh over the roof (not over %s): no lean, the folded places circle as before (up to %.2f bh above)" % [(lo.y + SimShots.chest - lo.top) / BH if not is_nan(lo.top) else -1.0, str(fl.leanAboveBh), (lo.ys as Array).max() / BH])
+	ok(fy.min() >= tp + float(fl.floorBh) * BH - 1e-6 and fy.max() <= tp + 4.0 * BH + 1e-6, "T24 the floor: a seat 4 bh over the roof, the lean asked: its folded places sit from %.2f to %.2f bh over the roof, never under %s" % [(fy.min() - tp) / BH, (fy.max() - tp) / BH, str(fl.floorBh)])
+	# off: the circle as it was
+	WorldBrunt.setRoof(false)
+	var S2 := _stage([[30.0, 0.0, 1]], 1.0)
+	var A2 = S2.fighters[0]
+	var same: bool = true
+	for j in range(24):
+		var ph2: float = 2.0 * SimMathx.PI * float(j) / 24.0
+		same = same and absf(DirHorde._circleY(S2, A2, true, ph2) - (A2.y + DirHorde._crowdY() * SimDetMath.cos(ph2))) < 1e-9
+	SimCore.dispose(S2)
+	ok(same, "T24 off: with World's switch off the folded places' circle is the circle as it was")
+	# seeded: World's pack landing and the roof on, the game's start by the town; an X X B pad: every folded place's set height, each tick
+	WorldBrunt.setRoof(true)
+	WorldBrunt.setPackLand(true)
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S3 := SimCore.createSim()
+	SimCore.newMatch(S3, 33, {"p1": false, "p2": true}, su)
+	var r := {"leanTicks": 0, "above": 0, "floor": 0, "set": 0, "near": 0, "sum": 0.0}
+	for t in range(5400):
+		S3.fighters[0].hp = S3.fighters[0].maxhp
+		SimCore.step(S3, [_qmasher(S3, 0, t, 12, 1, "XXB"), null, null, null, null])
+		S3.out.fx.clear()
+		S3.out.feed.clear()
+		var P = S3.fighters[0]
+		var tp3: float = DirHorde._leanRoof(S3, P)
+		if not is_nan(tp3):
+			r.leanTicks += 1
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			var f = S3.fighters[k]
+			if f.out or f.hd.phase != 2 or S3.horde.mark[k] != 0:
+				continue
+			var fs: float = DirHorde._foldSide(S3, P, k)
+			if fs == 0.0 or is_nan(tp3):
+				continue
+			var ph3: float = S3.T * DirHorde.CIRCLE_RATE + 2.0 * SimMathx.PI * float(k - SimHorde.seats) / float(SimHorde.places)
+			var y: float = DirHorde._circleY(S3, P, true, ph3)
+			r.set += 1
+			if y > P.y + 1e-6:
+				r.above += 1
+			if y < tp3 + float(fl.floorBh) * BH - 1e-6:
+				r.floor += 1
+			r.sum += (f.y - P.y) / BH
+			if absf(f.y - y) <= 1.0 * BH:
+				r.near += 1
+		if S3.horde.over != 0:
+			break
+	SimCore.dispose(S3)
+	WorldBrunt.setPackLand(false)
+	WorldBrunt.setRoof(false)
+	ok(r.set > 0 and r.above == 0 and r.floor == 0, "T24 seeded hard rows (pack landing on, seed 33): %d folded places set while the lean was on (%d ticks of it); set above the seat's chest %d, set under %s bh over the roof %d (both 0); they sat %.2f bh from the seat on average, %d within 1 bh of where they were set" % [r.set, r.leanTicks, r.above, str(fl.floorBh), r.floor, float(r.sum) / maxf(1.0, float(r.set)), r.near])
+
 ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
 ## to T_HN.
 func _t16state() -> void:
@@ -3898,5 +4011,6 @@ func _init() -> void:
 	_t21()
 	_t22()
 	_t23()
+	_t24()
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
