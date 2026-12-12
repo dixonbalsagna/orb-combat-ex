@@ -32,6 +32,13 @@ const flip = (file, path, to) => {
   o[path[path.length - 1]] = to;
   writeFileSync(f, JSON.stringify(j, null, 2));
 };
+// --orb-state: Orb's full state as Tools' tools/orb-state.mjs sets it (every trial row plus --lan's rows), run from the repo's own copy on the scratch tree; the rev must be one whose trial list that copy reads (HEAD)
+if (argv.includes('--orb-state')) {
+  const s = spawnSync('node', [join(repo, 'tools', 'orb-state.mjs'), tree], { encoding: 'utf8' });
+  if (s.status) throw new Error('orb-state failed: ' + s.stdout + s.stderr);
+  console.log((s.stdout || '').trim().split('\n').pop());
+  ROWS = [];
+}
 for (const id of ROWS) {
   const r = table.find((x) => x.id === id);
   if (!r) throw new Error('no switch row ' + id);
@@ -53,6 +60,10 @@ if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame
   const h = spawnSync('node', [join(here, 'hook-frame.mjs'), tree], { encoding: 'utf8' });
   if (h.status) throw new Error('hook-frame failed: ' + h.stderr);
   copyFileSync(join(here, 'chase_frame.gd'), join(tree, 'chase_frame.gd'));
+  if (argv.includes('--stall')) {   // the stall hook: HUD and audio split three ways, cue ids, sounds rendered on first play (hook-stall.mjs)
+    const k = spawnSync('node', [join(here, 'hook-stall.mjs'), tree], { encoding: 'utf8' });
+    if (k.status) throw new Error('hook-stall failed: ' + k.stderr);
+  }
 }
 const imp = spawnSync('bash', ['tools/godot-run.sh', '--path', '.', '--import'], { cwd: tree, env: { ...process.env, ORB_RUN_DATA: join(out, 'data').split('\\').join('/') }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 600000 });
 writeFileSync(join(out, 'import.log'), (imp.stdout || '') + (imp.stderr || ''));
