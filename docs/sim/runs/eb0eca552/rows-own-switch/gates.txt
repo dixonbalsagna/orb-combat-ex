@@ -1,0 +1,94 @@
+The six restaged rows (docs/sim/pending/rows-own-switch), 2026-12-12. Trees of main eb0eca552.
+rsoff_*: main's data. rson_*: Orb's full state (the 20 rows of tools/trial-switches.json by scripts/flip_trial.mjs, then --lan's three by scripts/flip_lan.mjs). old_*: that state with main's checks, before the patch.
+_neg: the check's own negative control. _mut: a new match deaf to the data's flight switch (horde.gd flightsFor). _unknown: fall_flight renamed to not_known in the trial list. _bug: a refill with no flee state (horde.gd _bodySetups).
+Two Godot jobs at a time, below-normal priority, headless, a new data folder each. Encounter's gates ran beside them.
+rson_body in the first set is main's horde_body_check (the sixth row's old form): its failure is why there is a sixth row.
+
+== first set: five rows
+imp_rs: exit 0 in 23 s
+rsoff_build: exit 0 in 32 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+rsoff_build_neg: exit 0 in 15 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+rsoff_fall: exit 0 in 415 s; FAIL 0; real script errors 0; FALL FLIGHT: 0 check(s) failed
+rsoff_fall_neg: exit 0 in 115 s; FAIL 0; real script errors 0; FALL FLIGHT: 0 check(s) failed
+rsoff_body: exit 0 in 25 s; FAIL 0; real script errors 0; HORDE BODY: 0 check(s) failed
+rsoff_jump: exit 0 in 16 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+mutant lines: 1
+rsoff_fall_mut: exit 1 in 412 s; FAIL 1; real script errors 0; FALL FLIGHT: 1 check(s) failed
+FAIL  a setup that says nothing follows the data's switch (off here: 9 slots)
+back: 0
+LANE A DONE
+imp_trial: exit 0 in 23 s
+old_build: exit 1 in 38 s; FAIL 2; real script errors 0; HORDE BUILD: 2 check(s) failed
+FAIL  the switch off: no horde state, no horde body part, two fighters
+FAIL  the roof send off: seat 0 begins where it did
+old_fall: exit 1 in 318 s; FAIL 3; real script errors 0; FALL FLIGHT: 3 check(s) failed
+FAIL  the data's switch is off
+FAIL  off: a horde match has its five slots (9)
+FAIL  seed 31: 1 ticks, 0 heavy falls in place, the same hash and events every tick (first hash, at (no field found) difference at tick 1)
+patched
+rson_build: exit 0 in 37 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+rson_build_neg: exit 0 in 16 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+rson_fall: exit 0 in 403 s; FAIL 0; real script errors 0; FALL FLIGHT: 0 check(s) failed
+rson_fall_neg: exit 0 in 106 s; FAIL 0; real script errors 0; FALL FLIGHT: 0 check(s) failed
+rson_body: exit 1 in 27 s; FAIL 1; real script errors 0; HORDE BODY: 1 check(s) failed
+FAIL  the trial switches on: the trial setup doesn't know trial switch(es) kept_target (Pile-On only, and these matches now play Pile-On), roof_send (Pile-On only, and these matches now play Pile-On), pack_landing (Pile-
+rson_jump: exit 0 in 19 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+mutant lines: 1
+rson_fall_mut: exit 1 in 389 s; FAIL 1; real script errors 0; FALL FLIGHT: 1 check(s) failed
+FAIL  a setup that says nothing follows the data's switch (on here: 5 slots)
+back: 0
+LANE B DONE
+
+== second set: the sixth row
+rsoff_body6: exit 0 in 28 s; FAIL 0; real script errors 0; HORDE BODY: 0 check(s) failed
+unknown switch in the list: 1
+rsoff_body6_unknown: exit 1 in 26 s; FAIL 1; real script errors 0; HORDE BODY: 1 check(s) failed
+FAIL  the trial switches on: the trial setup doesn't know trial switch(es) not_known: add each to net/tools/trial.gd
+old bug back in: 1
+rsoff_body6_bug: exit 1 in 325 s; FAIL 5; real script errors 10411;   SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+FAIL  every refill made fresh equals a new match's place (12 compared)
+FAIL  seat 1's first body, a pad joining at tick 40, equals a new match's seat (joined true, 1 fields differ)
+FAIL  every tick, every body has each state a new match's place has (2380 ticks short)
+FAIL  every tick, every body has each state a new match's place has (3580 ticks short)
+FAIL  every refill's wind starts full (0 of 110)
+LANE A DONE
+rson_body6: exit 0 in 29 s; FAIL 0; real script errors 0; HORDE BODY: 0 check(s) failed
+unknown switch in the list: 1
+rson_body6_unknown: exit 1 in 28 s; FAIL 1; real script errors 0; HORDE BODY: 1 check(s) failed
+FAIL  the trial switches on: the trial setup doesn't know trial switch(es) not_known: add each to net/tools/trial.gd
+old bug back in: 1
+rson_body6_bug: exit 1 in 325 s; FAIL 5; real script errors 10411;   SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+FAIL  every refill made fresh equals a new match's place (12 compared)
+FAIL  seat 1's first body, a pad joining at tick 40, equals a new match's seat (joined true, 1 fields differ)
+FAIL  every tick, every body has each state a new match's place has (2380 ticks short)
+FAIL  every tick, every body has each state a new match's place has (3580 ticks short)
+FAIL  every refill's wind starts full (0 of 110)
+LANE B DONE
+
+== third set: the jump row's negative control
+rsoff_jump_neg: exit 0 in 17 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+rson_jump_neg: exit 0 in 20 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+
+== the changed rows as they print
+rsoff_fall:
+ok    off: a horde match has its five slots (5)
+ok    a setup that says nothing follows the data's switch (off here: 5 slots)
+ok    seed 31: 1200 ticks, 23 heavy falls in place, the same hash and events every tick
+ok    trial: 1 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "DOWNHILL": 1 }; 1 craters); the whole match byte for byte to the landing in 1
+rson_fall:
+ok    off: a horde match has its five slots (5)
+ok    a setup that says nothing follows the data's switch (on here: 9 slots)
+ok    seed 31: 1200 ticks, 22 heavy falls in place, the same hash and events every tick
+ok    trial: 1 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "SMASH ACROSS": 1 }; 0 craters); the whole match byte for byte to the landing in 1
+rsoff_build:
+ok    the switch off: no horde state, no horde body part, two fighters
+ok    the roof send off: seat 0 begins where it did
+rson_build:
+ok    the switch off: no horde state, no horde body part, two fighters
+ok    the roof send off: seat 0 begins where it did
+rsoff_body6:
+ok    the trial switches on: every row
+  trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On: horde true, kept target true, roof send true, pack landing true, fall flight true
+rson_body6:
+ok    the trial switches on: every row
+  trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On: horde true, kept target true, roof send true, pack landing true, fall flight true

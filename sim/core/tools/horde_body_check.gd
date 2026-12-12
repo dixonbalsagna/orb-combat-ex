@@ -7,8 +7,8 @@ extends SceneTree
 ##   (or KEY_OF's) turns it on for a match.
 ## Row 2, every switch: all of them on, a body made fresh (each refill, and a seat a pad takes for the first time) equals a new match's body of
 ##   that fighter two objects deep (position, keys, the horde's part aside), and on every tick of the run every body has each state a new match's has.
-## Row 3, Orb's trial: every trial switch on as net/tools/trial.gd turns them on, and the Pile-On's kept target, a seeded run with refills: on every
-##   tick every body has each state a new match's has, and a refill's wind starts full.
+## Row 3, Orb's trial: every trial switch on as net/tools/trial.gd turns them on for a Pile-On (the kept target, the roof send, the pack landing and the
+##   fall flight too), a seeded run with refills: on every tick every body has each state a new match's has, and a refill's wind starts full.
 ## On the code before the fix rows 2 and 3 fail; that tree is the negative control (docs/sim/runs/3fad50274/horde-body-setup/).
 
 const STATE: String = "res://sim/core/state.gd"
@@ -200,13 +200,10 @@ func _row2() -> void:
 
 
 func _row3() -> void:
-	print("-- row 3: Orb's trial switches (net/tools/trial.gd) and the kept target, in a Pile-On")
-	var why: String = NetTrial.apply(true)
+	print("-- row 3: Orb's trial switches (net/tools/trial.gd), the Pile-On only ones too, in a Pile-On")
+	var why: String = NetTrial.apply(true, true)
 	ok(why == "", "the trial switches on: %s" % ("every row" if why == "" else why))
-	var tc: Dictionary = DirInterrupt.data().target
-	var was = tc.get("enabled", false)
-	tc.enabled = true
-	print("  " + NetTrial.line())
+	print("  " + NetTrial.line(true))
 	var su: Dictionary = BASE.duplicate()
 	su.merge(NetTrial.SETUP, true)
 	var ref = _match(su).fighters[2]
@@ -220,8 +217,7 @@ func _row3() -> void:
 	ok(r.refills >= 40, "40 refills or more (%d)" % r.refills)
 	ok(r.missTicks == 0, "every tick, every body has each state a new match's place has (%d ticks short)" % r.missTicks)
 	ok(r.fullWind == r.refills, "every refill's wind starts full (%d of %d)" % [r.fullWind, r.refills])
-	tc.enabled = was
-	NetTrial.apply(false)
+	NetTrial.apply(false, true)
 
 
 func _init() -> void:

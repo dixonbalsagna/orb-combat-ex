@@ -217,8 +217,9 @@ func _roofStartRow() -> void:
 	var x0: float = b.x
 	_step(B)
 	var first: float = absf(SimWrap.sdx(x0, b.x))
-	WorldBrunt.setRoof(was)
+	WorldBrunt.setRoof(false)   # (off again, not back to the data's: the row below is the switch off, whatever the data says)
 	var C := _match(29)
+	WorldBrunt.setRoof(was)
 	ok(at and parked and first < 100.0, "the roof send's start: seat 0 begins on World's spot in match setup (x %d to %d, %d houses in reach), at its height, still; the away seat parked; the first tick moves it %.1f" % [int(a.x), int(b.x), int(p.get("houses", 0)), first])
 	ok(C.fighters[0].x == a.x and C.fighters[0].y == a.y, "the roof send off: seat 0 begins where it did")
 
@@ -226,7 +227,7 @@ func _roofStartRow() -> void:
 ## The switch off: no horde state, the classic two.
 func _offRow() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 27, {"p1": false, "p2": true}, {"planet": 7, "touch": 2, "planetGen": 3})
+	SimCore.newMatch(S, 27, {"p1": false, "p2": true}, {"horde": false, "planet": 7, "touch": 2, "planetGen": 3})   # (off by the setup, whatever the data says)
 	var none: bool = not S.hordeOn and S.horde == null and S.fighters.size() == 2
 	for f in S.fighters:
 		none = none and f.hd == null

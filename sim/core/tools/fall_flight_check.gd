@@ -5,7 +5,8 @@ extends SceneTree
 ## The plain run is CI's (a few minutes); --full is the record run: row 3 on three openings in each scenario, rows 2 and 5 longer.
 ## --probe=touch,n[,free]: one flight of row 3 (the n-th heavy at that opening, main's data), its first difference said; free leaves the refills on.
 ## Rows:
-##   1 off: the data's switch off makes no flight slot (five slots, and carry refuses); the setup's "hordeFlight" makes four, away and parked.
+##   1 off: no flight slot (five slots, and carry refuses); the setup's "hordeFlight" makes four, away and parked; a setup that says nothing
+##     follows the data's switch, off or on.
 ##   2 idle: flight slots that carry nothing change nothing: a run with them, its flight slots taken out, hashes as the same run without them
 ##     every tick, with the same events.
 ##   3 the carried flight is the flight in place: the same match twice, one carrying a felled body at its fall and one leaving it in its place,
@@ -24,7 +25,7 @@ extends SceneTree
 ## The drive: seat 0 played and still (no input), seat 1 empty; each pack body in the fight is felled by seat 0 ten ticks after its settle.
 ## Ends on "FALL FLIGHT: N check(s) failed".
 
-const BASE: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true], "assists": [[], []]}
+const BASE: Dictionary = {"horde": true, "hordeFlight": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true], "assists": [[], []]}   # no flight slot unless a row asks, whatever the data's switch says
 const SLOT_FIELDS: Array = ["actor", "attacker", "victim", "target", "owner"]
 const SKIP_FIELDS: Array = ["keys"]   # a slot keeps its key: the flier's changes with the slot, by design
 const WORLD_FIELDS: Array = ["deform", "deformZ", "rubbleZ", "world", "craters", "bAlive", "bFdmg", "bFirst", "bFled", "bFmask", "bG", "bHp", "bMarks", "bPopAlive", "bWear", "tAlive", "tBurn", "tG"]
@@ -249,7 +250,6 @@ func _diff(x, y, path: String = "", depth: int = 2) -> String:
 func _row1() -> void:
 	print("-- row 1: off makes no flight slot")
 	var S := _match(11)
-	ok(not SimHorde.data().flight.enabled, "the data's switch is off")
 	ok(S.hordeOn and not S.fallOn and S.fighters.size() == SimHorde.placeEnd() and SimHorde.flights(S) == 0, "off: a horde match has its five slots (%d)" % S.fighters.size())
 	S.fighters[2].hd.phase = 6
 	ok(SimHorde.carry(S, 2, 0) == -1, "off: carry refuses")
@@ -261,6 +261,12 @@ func _row1() -> void:
 		var f = T.fighters[j]
 		parked = parked and f.out and f.hd.kind == 1 and f.hd.phase == 0 and f.hd.t == 0 and f.y >= SimHorde.parkBh * SimHorde.BH_UNITS and f.keys == "p%d" % (j + 1)
 	ok(parked, "on: each flight slot starts away, parked, with its own key")
+	var su: Dictionary = BASE.duplicate(true)
+	su.erase("hordeFlight")
+	var D := SimCore.createSim()
+	SimCore.newMatch(D, 11, {"p1": false, "p2": true}, su)
+	var dataOn: bool = SimHorde.data().flight.enabled == true
+	ok(D.fallOn == dataOn and SimHorde.flights(D) == (n if dataOn else 0) and D.fighters.size() == SimHorde.placeEnd() + SimHorde.flights(D), "a setup that says nothing follows the data's switch (%s here: %d slots)" % ["on" if dataOn else "off", D.fighters.size()])
 	var U := _match(11, {"horde": false, "hordeFlight": true})
 	ok(not U.fallOn and U.fighters.size() == 2, "a match that is not a horde has no flight slot, whatever the setup says")
 
