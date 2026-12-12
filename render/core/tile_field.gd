@@ -43,6 +43,9 @@ var _t0 := Vector3.ZERO
 var _s0 := Vector3.ZERO
 var _S: SimState
 var version: int = 0                 # counts the tiles stored: the walk looks again when it moves
+const STORED_LOG: int = 64
+var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
+var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
 var _u := Vector3.ZERO
 var _v := Vector3.ZERO
 var _c := Vector3.ZERO
@@ -388,6 +391,24 @@ static func spend(us: int) -> void:
 	_vclock += us
 
 
+## Has any tile over one of these directions been stored, or let go, since version `since`?
+func stored_under(since: int, dirs: PackedVector3Array) -> bool:
+	if since == version:
+		return false
+	if _stored.is_empty() or int(_stored[0][0]) > since + 1:
+		return true   # further back than the log goes
+	for e in _stored:
+		if int(e[0]) <= since:
+			continue
+		for k in [int(e[1]), int(e[2])]:
+			if k < 0:
+				continue
+			for d in dirs:
+				if key_at(d, (k >> 3) & 7) == k:
+					return true
+	return false
+
+
 ## A pane is choosing its tiles again: what it wants from here on is what it's using.
 func begin_wants(pane_id: int) -> void:
 	_live_now = {}
@@ -707,6 +728,9 @@ func _store() -> void:
 			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
 				_job_any_wet = true
 				break
+	_stored.append([version + 1, _job_key, _keys[slot]])
+	if _stored.size() > STORED_LOG:
+		_stored.pop_front()
 	if _keys[slot] >= 0:
 		_layer.erase(_keys[slot])
 	_keys[slot] = _job_key

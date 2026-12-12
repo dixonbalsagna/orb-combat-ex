@@ -609,6 +609,7 @@ const TILE_OFF_STALE_FRAMES: int = 8       # ... while the line turns, its table
 const TILE_PROFILE_FRAMES: int = 4         # the sight line is read again at most this often while only the view turns,
 const TILE_PROFILE_MOVE: float = 128.0     # ... at once if the camera has moved this far along the line
 const FORE_PROFILE_STEP: float = 8.0       # out of a turn, the sight line is read again once the camera has moved this far along the line
+const FORE_PROFILE_FRESH: int = 32         # ... one reading of it fills at most this many columns of the kept marks (RenderLineMarks); past that a point asks the store itself, and the columns wait
 const FORE_PROFILE_ZOOM: float = 0.005     # ... or its view's width changed by this share (the shader reads it from where the camera is now)
 const TILE_LINE_NEAR: float = 96.0         # the strip's own height holds within this of the line, easing out by
 const TILE_LINE_FAR: float = 480.0

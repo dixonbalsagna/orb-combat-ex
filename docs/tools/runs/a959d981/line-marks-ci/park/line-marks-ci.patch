@@ -1,0 +1,26 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 283fcac91..64c4b8a78 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -634,6 +634,8 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/cover_water_check.gd'
+       - name: Lake water (a ring with lakes draws water across the interior, in hard depth steps; none without lakes)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lake_water_check.gd'
++      - name: Foreground line (the sight line over the marks kept by column is the store's own ground, asks few columns a read, makes no read while nothing changes, and holds through a rollback and a turn; about a minute)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/fore_line_check.gd'
+       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
+       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index 0d8f40724..be4bb0a8a 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -14,7 +14,7 @@
+     "godot-sim-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new: split from godot-sim on 2026-12-01 (flee, flee brink, landmark swing, neutral aim, shot dodge, wave 1 levers, beam segments; about 15 of godot-sim's 45)", "runs": "46739295100" },
+     "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19 (after the 2026-11-26 rebalance; before: 28 to 45, one cancel)", "runs": "45873916749" },
+     "godot-roll-render": { "limitMin": 45, "budgetMin": 30, "measuredMin": "22 on e3050aa0 (after ballistic, beam trial and grab charges moved to -c); 45+ and cancelled on 23f4848b before", "runs": "e3050aa0" },
+-    "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "13.9", "runs": "45069273235" },
++    "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "14 to 25 on the last three runs (48921317892, 48942277557, 48949387805); the foreground line check (about a minute) joined 2026-12-12", "runs": "48921317892, 48942277557, 48949387805" },
+     "godot-roll-render-c": { "limitMin": 60, "budgetMin": 40, "measuredMin": "38 on e3050aa0 with ballistic, beam trial and grab charges (near its budget of 40: the next addition goes elsewhere)", "runs": "e3050aa0" },
+     "godot-audio-vfx": { "limitMin": 30, "budgetMin": 20, "measuredMin": "5.9", "runs": "45069273235" },
+     "godot-vfx-hash": { "limitMin": 60, "budgetMin": 40, "measuredMin": "19 to 25 for the hash check alone; the pile-on calm check joined 2026-12-11 (about 5 to 8 expected with Camera's carry rows); the next run re-measures it", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },

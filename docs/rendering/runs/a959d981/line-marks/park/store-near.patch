@@ -1,0 +1,299 @@
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index 12f86ad..3255699 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -31,6 +31,8 @@ const O_SUP: int = 15                # the record this one supersedes, or -1 for
+ const DRY: float = -1.0e9            # the water slot of a record that holds none
+ const MAX: int = 16384               # records; add refuses past it
+ const BOX: float = 1024.0            # the grid's box, in units
++const NEAR: float = 128.0            # the picture's reads: a box of this size inside a grid box keeps the short list of the records that can reach it (_near); it divides BOX
++const NEAR_MIN: int = 8              # ... where the grid box holds more than this many
+ const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
+ const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
+ 
+@@ -209,9 +211,9 @@ static func parts(S, qx: float, qy: float, qz: float) -> PackedFloat64Array:
+ 	return partsX(S, qx, qy, qz, -1)
+ 
+ 
+-## parts as if record `skip` were not in the store, as heightDeltaX.
++## parts as if record `skip` were not in the store, as heightDeltaX. (Read by the picture's tiles and the checks, never by the sim: it takes the short lists.)
+ static func partsX(S, qx: float, qy: float, qz: float, skip: int) -> PackedFloat64Array:
+-	var sum: float = _scan(S, qx, qy, qz, skip)
++	var sum: float = _scan(S, qx, qy, qz, skip, true, false, true)
+ 	return PackedFloat64Array([sum, _pg, _pl, _pb, _pf])
+ 
+ 
+@@ -225,7 +227,7 @@ static var noGuard: bool = false     # tests only: marksLessCarried never takes
+ 
+ ## parts(...)[3], bit for bit: the crater records' profile alone. The floor's lift does not enter it, so it is never measured. For where a body stands.
+ static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
+-	_scan(S, qx, qy, qz, -1, false)
++	_scan(S, qx, qy, qz, -1, false, false, true)
+ 	return _pb
+ 
+ 
+@@ -233,18 +235,10 @@ static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
+ ## limit never cuts the lift: combine), so it is not measured and the answer is the same to rounding; otherwise this is the whole read (bit for bit). Where no floor holds it is bit for bit either way.
+ static func marksLessCarried(S, qx: float, qy: float, qz: float) -> float:
+ 	fellBack = false
+-	var sum: float = _scan(S, qx, qy, qz, -1, true, true)
++	var sum: float = _scan(S, qx, qy, qz, -1, true, true, true)
+ 	var groove: float = _pg
+ 	var lip: float = _pl
+ 	var bowls: float = _pb
+-	if _lw > 0.0 and not noGuard:
+-		# a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
+-		if groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor():
+-			fellBack = true
+-			sum = _scan(S, qx, qy, qz, -1)
+-			groove = _pg
+-			lip = _pl
+-			bowls = _pb
+ 	return combine(sum, groove, lip, _pf) - (sum - bowls)
+ 
+ 
+@@ -270,9 +264,75 @@ static var flatClipped: bool = false   # tests only: the limits cut the lift as
+ static var flatArgmax: bool = false   # tests only: the floor where bowls overlap is the strongest bowl's alone, as before the blend (crater_flatten_check --old-rule)
+ 
+ 
++static var noNear: bool = false   # tests only: the picture's reads scan the whole grid box, as the sim's do
++static var nearShort: bool = false   # tests only: a short list loses its last record (store_near_check --negative-control)
++
++
++## The short list for the picture's reads: of the grid box's records `lst`, in their order, those whose height can reach the NEAR box holding the point (x, y, z, in units). Every record left out adds exactly nothing
++## anywhere in that box (each kind's own test in _scan), so a scan of the short list gives the same bits. Kept in the index: the store only grows, so a list is carried on from where it stopped; a rebuilt index starts without.
++static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float, z: float) -> PackedInt32Array:
++	var near: Dictionary = ent.get("near", {})
++	if not ent.has("near"):
++		ent["near"] = near
++	var ix: int = int(floor(x / NEAR))
++	var iy: int = int(floor(y / NEAR))
++	var iz: int = int(floor(z / NEAR))
++	var nk: int = _key(ix, iy, iz)
++	var e: Array = near.get(nk, [])
++	if e.is_empty():
++		e = [0, PackedInt32Array()]
++		near[nk] = e
++	var at: int = e[0]
++	if at == lst.size():
++		return e[1]
++	var got := PackedInt32Array()
++	for k in (e[1] as PackedInt32Array):
++		if not ent.sup.has(k):   # (one superseded since is not read any more)
++			got.append(k)
++	var R: float = _R()
++	var cx: float = (float(ix) + 0.5) * NEAR
++	var cy: float = (float(iy) + 0.5) * NEAR
++	var cz: float = (float(iz) + 0.5) * NEAR
++	var pad: float = NEAR * 0.8660254037844387 + 1.0   # from the box's middle to its corner, and a unit for rounding
++	for i in range(at, lst.size()):
++		if ent.sup.has(lst[i]):
++			continue
++		var o: int = lst[i] * STRIDE
++		var kd: int = int(S.store[o])
++		var px: float = S.store[o + 1] * R
++		var py: float = S.store[o + 2] * R
++		var pz: float = S.store[o + 3] * R
++		var reach: float = 0.0
++		if kd == KIND_CRATER or kd == KIND_MERGE:
++			reach = REACH_R * S.store[o + 4]
++		elif kd == KIND_SCORCH or kd == KIND_HEAP:
++			reach = S.store[o + 4]
++		elif kd == KIND_TRENCH or kd == KIND_SCAR:
++			reach = 1.6 * S.store[o + 8]   # the lip's outer edge (_lip)
++			var ex: float = S.store[o + 4] * R - px
++			var ey: float = S.store[o + 5] * R - py
++			var ez: float = S.store[o + 6] * R - pz
++			var e2: float = ex * ex + ey * ey + ez * ez
++			if e2 > 1.0e-18:
++				var t: float = clampf(((cx - px) * ex + (cy - py) * ey + (cz - pz) * ez) / e2, 0.0, 1.0)
++				px += ex * t
++				py += ey * t
++				pz += ez * t
++		else:
++			continue   # a crack adds no height
++		reach += pad
++		if (px - cx) * (px - cx) + (py - cy) * (py - cy) + (pz - cz) * (pz - cz) <= reach * reach:
++			got.append(lst[i])
++	if nearShort and not got.is_empty():
++		got.resize(got.size() - 1)
++	e[0] = lst.size()
++	e[1] = got
++	return got
++
++
+ ## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
+-## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf.
+-static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false) -> float:
++## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf. near (the picture's reads alone): scan the records near the point (_near), the same bits; the sim's reads scan the box as ever.
++static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false, near: bool = false) -> float:
+ 	_pg = 0.0
+ 	_pl = 0.0
+ 	_pb = 0.0
+@@ -286,6 +346,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool =
+ 	if not ent.grid.has(key):
+ 		return 0.0
+ 	var lst: PackedInt32Array = ent.grid[key]
++	if near and lst.size() > NEAR_MIN and not noNear:
++		lst = _near(S, ent, lst, qx * R, qy * R, qz * R)
+ 	var sup: Dictionary = ent.sup
+ 	var sum: float = 0.0
+ 	var groove: float = 0.0
+@@ -345,9 +407,10 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool =
+ 			if wk > fw:
+ 				fw = wk
+ 				fk = int(fks[i])
+-		if peek:
++		if peek and (noGuard or fw <= 0.0 or not (groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor())):
+ 			lw = fw
+ 		else:
++			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
+ 			var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
+ 			lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+ 			sum += lift
+diff --git a/sim/world/tools/store_near_check.gd b/sim/world/tools/store_near_check.gd
+new file mode 100644
+index 0000000..bb52779
+--- /dev/null
++++ b/sim/world/tools/store_near_check.gd
+@@ -0,0 +1,121 @@
++extends "res://sim/world/tools/check_base.gd"
++# The picture's reads of the store scan the short list of the records near the point (WorldStore._near), not the whole grid box. From the repo root:
++#   godot --headless --path . --script res://sim/world/tools/store_near_check.gd -- [--negative-control]
++# Proves on planet 7 that bowlsAt, marksLessCarried and parts give the same bits either way: over every kind of record that adds height, lips and superseded ones with them, crowded where a brawl would crowd them;
++# with the lists read while the store grows (each is carried on from where it stopped); after a rollback that puts other records in the same places; and that the lists are short, so the row is not vacuous.
++# marksLessCarried's whole read, taken in the same pass, is parts' own sum. The sim's read (heightDelta) never builds a list. --negative-control drops the last record of every list: the rows must fail.
++var fails: int = 0
++var rng := RandomNumberGenerator.new()
++
++
++func ok(c: bool, w: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", w])
++	if not c:
++		fails += 1
++
++
++func _point(q: Array, reach: float) -> Array:
++	var d := Vector3(q[0], q[1], q[2])
++	var t1: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
++	var t2: Vector3 = d.cross(t1)
++	var R: float = WorldStore._R()
++	var u: float = rng.randf_range(-reach, reach) / R
++	var v: float = rng.randf_range(-reach, reach) / R
++	var p: Array = [q[0] + t1.x * u + t2.x * v, q[1] + t1.y * u + t2.y * v, q[2] + t1.z * u + t2.z * v]
++	var n: float = sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])
++	return [p[0] / n, p[1] / n, p[2] / n]
++
++
++func _mark(S: SimState, q: Array) -> void:
++	var p: Array = _point(q, 900.0)
++	var kind: int = rng.randi_range(0, 9)
++	var r: float = rng.randf_range(40.0, 320.0)
++	if kind <= 3:
++		var sup: int = rng.randi_range(0, S.storeN - 1) if S.storeN > 0 and rng.randf() < 0.3 else -1
++		WorldStore.add(S, p[0], p[1], p[2], r, r * rng.randf_range(0.1, 0.6), 0.2, 1.0, 0, 0, 0.0, 0, sup)
++	elif kind == 4:
++		WorldStore.addScorch(S, p, r * 0.3, rng.randf_range(2.0, 30.0), 1.0, 0.0, 0)
++	elif kind <= 6:
++		var e: Array = _point(p, 500.0)
++		WorldStore.addTrench(S, p, e, rng.randf_range(4.0, 40.0), 8.0, 0.0, 0, 6.0 if kind == 6 else 0.0)
++	elif kind == 7:
++		WorldStore.addScar(S, p, _point(p, 500.0), rng.randf_range(4.0, 40.0), 12.0, 0.0, 0, 5.0)
++	elif kind == 8:
++		WorldStore.addCrack(S, p, _point(p, 300.0), 1.0, WorldStore.CRACK_WIDTH, 0.0, 0)
++	else:
++		WorldStore._push(S, [WorldStore.KIND_HEAP if rng.randf() < 0.5 else WorldStore.KIND_MERGE, p[0], p[1], p[2], r, r * 0.3, 0.2])
++
++
++func _read(S: SimState, p: Array, near: bool) -> Array:
++	WorldStore.noNear = not near
++	var out: Array = [WorldStore.bowlsAt(S, p[0], p[1], p[2]), WorldStore.marksLessCarried(S, p[0], p[1], p[2])]
++	out.append(WorldStore.fellBack)
++	out.append_array(Array(WorldStore.parts(S, p[0], p[1], p[2])))
++	WorldStore.noNear = false
++	return out
++
++
++## Points where the two reads differ, of n round q; and the worst gap of marksLessCarried from parts' own sum.
++func _compare(S: SimState, q: Array, n: int) -> Array:
++	var bad: int = 0
++	var off: float = 0.0
++	for k in range(n):
++		var p: Array = _point(q, 1500.0)
++		var a: Array = _read(S, p, true)
++		if a != _read(S, p, false):
++			bad += 1
++		off = maxf(off, absf(float(a[1]) - (WorldStore.combine(a[3], a[4], a[5], a[7]) - (float(a[3]) - float(a[6])))))
++	return [bad, off]
++
++
++func _initialize() -> void:
++	rng.seed = 3
++	WorldStore.nearShort = "--negative-control" in OS.get_cmdline_user_args()
++	WorldClimate.useGen(3)
++	for flat in [false, true]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3})
++		for t in range(5):
++			SimCore.step(S)
++		WorldCraters.setFlatten(flat)
++		SimField.pointAt(S, S.fighters[0].x)
++		var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++		var tag: String = "level floors %s" % ("on" if flat else "off")
++		var bad: int = 0
++		var off: float = 0.0
++		for k in range(400):
++			_mark(S, q)
++			if k % 4 == 0:
++				var c: Array = _compare(S, q, 10)
++				bad += c[0]
++				off = maxf(off, c[1])
++		ok(bad == 0, "%s: the same bits at 1,000 points read while the store grew to %d records (%d differ)" % [tag, S.storeN, bad])
++		var w: Array = _compare(S, q, 4000)
++		ok(w[0] == 0, "%s: the same bits at 4,000 points over the whole store (%d differ)" % [tag, w[0]])
++		ok(maxf(off, w[1]) < 1.0e-9, "%s: marksLessCarried is parts' own sum (worst %.12f)" % [tag, maxf(off, w[1])])
++		var keep: PackedFloat64Array = S.store.slice(0, 200 * WorldStore.STRIDE)
++		var h: int = 0
++		for k in range(200):
++			h = WorldStore._fold(h, Array(keep.slice(k * WorldStore.STRIDE, (k + 1) * WorldStore.STRIDE)))
++		S.store = keep
++		S.storeN = 200
++		S.storeHash = h
++		for k in range(200):
++			_mark(S, q)
++		w = _compare(S, q, 2000)
++		ok(w[0] == 0, "%s: the same bits at 2,000 points after a rollback to 200 records and 200 others (%d differ)" % [tag, w[0]])
++		var ent: Dictionary = WorldStore._index(S)
++		var whole: float = 0.0
++		for l in ent.grid.values():
++			whole = maxf(whole, float((l as PackedInt32Array).size()))
++		var sum: float = 0.0
++		for e in ent.near.values():
++			sum += float((e[1] as PackedInt32Array).size())
++		var mean: float = sum / maxf(float(ent.near.size()), 1.0)
++		ok(ent.near.size() > 50 and mean < whole * 0.5, "%s: %d short lists of %.0f records on average, against %.0f in the fullest box" % [tag, ent.near.size(), mean, whole])
++		WorldStore._ix.clear()
++		WorldStore.heightDelta(S, q[0], q[1], q[2])
++		ok(not WorldStore._index(S).has("near"), "%s: the sim's read builds no list" % tag)
++		SimCore.dispose(S)
++	print("STORE NEAR: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/sim/world/tools/store_near_check.gd.uid b/sim/world/tools/store_near_check.gd.uid
+new file mode 100644
+index 0000000..4b7e602
+--- /dev/null
++++ b/sim/world/tools/store_near_check.gd.uid
+@@ -0,0 +1 @@
++uid://cm6dy3322t33b
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 182bf7a..86310f8 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -22,6 +22,7 @@
+     "overlap_check",
+     "town_cache_key_check",
+     "crater_flatten_check",
++    "store_near_check",
+     "tier_ratio_check",
+     "upper_floor_check",
+     "water_warm_check", "water_read_check", "landmark_spare_check", "lot_reach_check", "relax_check", "node_warm_check",

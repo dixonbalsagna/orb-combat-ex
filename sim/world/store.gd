@@ -31,6 +31,8 @@ const O_SUP: int = 15                # the record this one supersedes, or -1 for
 const DRY: float = -1.0e9            # the water slot of a record that holds none
 const MAX: int = 16384               # records; add refuses past it
 const BOX: float = 1024.0            # the grid's box, in units
+const NEAR: float = 128.0            # the picture's reads: a box of this size inside a grid box keeps the short list of the records that can reach it (_near); it divides BOX
+const NEAR_MIN: int = 8              # ... where the grid box holds more than this many
 const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
 const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
 
@@ -209,9 +211,9 @@ static func parts(S, qx: float, qy: float, qz: float) -> PackedFloat64Array:
 	return partsX(S, qx, qy, qz, -1)
 
 
-## parts as if record `skip` were not in the store, as heightDeltaX.
+## parts as if record `skip` were not in the store, as heightDeltaX. (Read by the picture's tiles and the checks, never by the sim: it takes the short lists.)
 static func partsX(S, qx: float, qy: float, qz: float, skip: int) -> PackedFloat64Array:
-	var sum: float = _scan(S, qx, qy, qz, skip)
+	var sum: float = _scan(S, qx, qy, qz, skip, true, false, true)
 	return PackedFloat64Array([sum, _pg, _pl, _pb, _pf])
 
 
@@ -225,7 +227,7 @@ static var noGuard: bool = false     # tests only: marksLessCarried never takes 
 
 ## parts(...)[3], bit for bit: the crater records' profile alone. The floor's lift does not enter it, so it is never measured. For where a body stands.
 static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
-	_scan(S, qx, qy, qz, -1, false)
+	_scan(S, qx, qy, qz, -1, false, false, true)
 	return _pb
 
 
@@ -233,18 +235,10 @@ static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
 ## limit never cuts the lift: combine), so it is not measured and the answer is the same to rounding; otherwise this is the whole read (bit for bit). Where no floor holds it is bit for bit either way.
 static func marksLessCarried(S, qx: float, qy: float, qz: float) -> float:
 	fellBack = false
-	var sum: float = _scan(S, qx, qy, qz, -1, true, true)
+	var sum: float = _scan(S, qx, qy, qz, -1, true, true, true)
 	var groove: float = _pg
 	var lip: float = _pl
 	var bowls: float = _pb
-	if _lw > 0.0 and not noGuard:
-		# a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
-		if groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor():
-			fellBack = true
-			sum = _scan(S, qx, qy, qz, -1)
-			groove = _pg
-			lip = _pl
-			bowls = _pb
 	return combine(sum, groove, lip, _pf) - (sum - bowls)
 
 
@@ -270,9 +264,75 @@ static var flatClipped: bool = false   # tests only: the limits cut the lift as 
 static var flatArgmax: bool = false   # tests only: the floor where bowls overlap is the strongest bowl's alone, as before the blend (crater_flatten_check --old-rule)
 
 
+static var noNear: bool = false   # tests only: the picture's reads scan the whole grid box, as the sim's do
+static var nearShort: bool = false   # tests only: a short list loses its last record (store_near_check --negative-control)
+
+
+## The short list for the picture's reads: of the grid box's records `lst`, in their order, those whose height can reach the NEAR box holding the point (x, y, z, in units). Every record left out adds exactly nothing
+## anywhere in that box (each kind's own test in _scan), so a scan of the short list gives the same bits. Kept in the index: the store only grows, so a list is carried on from where it stopped; a rebuilt index starts without.
+static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float, z: float) -> PackedInt32Array:
+	var near: Dictionary = ent.get("near", {})
+	if not ent.has("near"):
+		ent["near"] = near
+	var ix: int = int(floor(x / NEAR))
+	var iy: int = int(floor(y / NEAR))
+	var iz: int = int(floor(z / NEAR))
+	var nk: int = _key(ix, iy, iz)
+	var e: Array = near.get(nk, [])
+	if e.is_empty():
+		e = [0, PackedInt32Array()]
+		near[nk] = e
+	var at: int = e[0]
+	if at == lst.size():
+		return e[1]
+	var got := PackedInt32Array()
+	for k in (e[1] as PackedInt32Array):
+		if not ent.sup.has(k):   # (one superseded since is not read any more)
+			got.append(k)
+	var R: float = _R()
+	var cx: float = (float(ix) + 0.5) * NEAR
+	var cy: float = (float(iy) + 0.5) * NEAR
+	var cz: float = (float(iz) + 0.5) * NEAR
+	var pad: float = NEAR * 0.8660254037844387 + 1.0   # from the box's middle to its corner, and a unit for rounding
+	for i in range(at, lst.size()):
+		if ent.sup.has(lst[i]):
+			continue
+		var o: int = lst[i] * STRIDE
+		var kd: int = int(S.store[o])
+		var px: float = S.store[o + 1] * R
+		var py: float = S.store[o + 2] * R
+		var pz: float = S.store[o + 3] * R
+		var reach: float = 0.0
+		if kd == KIND_CRATER or kd == KIND_MERGE:
+			reach = REACH_R * S.store[o + 4]
+		elif kd == KIND_SCORCH or kd == KIND_HEAP:
+			reach = S.store[o + 4]
+		elif kd == KIND_TRENCH or kd == KIND_SCAR:
+			reach = 1.6 * S.store[o + 8]   # the lip's outer edge (_lip)
+			var ex: float = S.store[o + 4] * R - px
+			var ey: float = S.store[o + 5] * R - py
+			var ez: float = S.store[o + 6] * R - pz
+			var e2: float = ex * ex + ey * ey + ez * ez
+			if e2 > 1.0e-18:
+				var t: float = clampf(((cx - px) * ex + (cy - py) * ey + (cz - pz) * ez) / e2, 0.0, 1.0)
+				px += ex * t
+				py += ey * t
+				pz += ez * t
+		else:
+			continue   # a crack adds no height
+		reach += pad
+		if (px - cx) * (px - cx) + (py - cy) * (py - cy) + (pz - cz) * (pz - cz) <= reach * reach:
+			got.append(lst[i])
+	if nearShort and not got.is_empty():
+		got.resize(got.size() - 1)
+	e[0] = lst.size()
+	e[1] = got
+	return got
+
+
 ## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
-## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf.
-static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false) -> float:
+## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf. near (the picture's reads alone): scan the records near the point (_near), the same bits; the sim's reads scan the box as ever.
+static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false, near: bool = false) -> float:
 	_pg = 0.0
 	_pl = 0.0
 	_pb = 0.0
@@ -286,6 +346,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 	if not ent.grid.has(key):
 		return 0.0
 	var lst: PackedInt32Array = ent.grid[key]
+	if near and lst.size() > NEAR_MIN and not noNear:
+		lst = _near(S, ent, lst, qx * R, qy * R, qz * R)
 	var sup: Dictionary = ent.sup
 	var sum: float = 0.0
 	var groove: float = 0.0
@@ -345,9 +407,10 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 			if wk > fw:
 				fw = wk
 				fk = int(fks[i])
-		if peek:
+		if peek and (noGuard or fw <= 0.0 or not (groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor())):
 			lw = fw
 		else:
+			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
 			var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
 			lift = fw * (floorG - _fieldH(S, qx, qy, qz))
 			sum += lift

@@ -1,0 +1,48 @@
+store_near_check (theirs), the patch applied to a959d9817
+  ok    level floors off: the same bits at 1,000 points read while the store grew to 400 records (0 differ)
+  ok    level floors off: the same bits at 4,000 points over the whole store (0 differ)
+  ok    level floors off: marksLessCarried is parts' own sum (worst 0.000000000000)
+  ok    level floors off: the same bits at 2,000 points after a rollback to 200 records and 200 others (0 differ)
+  ok    level floors off: 529 short lists of 16 records on average, against 212 in the fullest box
+  ok    level floors off: the sim's read builds no list
+  ok    level floors on: the same bits at 1,000 points read while the store grew to 400 records (0 differ)
+  ok    level floors on: the same bits at 4,000 points over the whole store (0 differ)
+  ok    level floors on: marksLessCarried is parts' own sum (worst 0.000000000000)
+  ok    level floors on: the same bits at 2,000 points after a rollback to 200 records and 200 others (0 differ)
+  ok    level floors on: 581 short lists of 17 records on average, against 247 in the fullest box
+  ok    level floors on: the sim's read builds no list
+STORE NEAR: 0 check(s) failed
+
+store_near_rows_check (mine), same tree
+  ok    small planet (R 13038): the same bits at 2,500 points over 260 records (0 differ)
+  ok    medium planet (R 24446): the same bits at 2,500 points over 260 records (0 differ)
+  ok    big planet (R 48892): the same bits at 2,500 points over 260 records (0 differ)
+  ok    on and either side of the short lists' and the grid's box planes: the same bits at 1008 points (0 differ)
+  ok    craters of 1,500 to 6,000 units, scorches, a trench of 6,000 units with a lip, heaps: the same bits at 900 points over 14,000 units (0 differ)
+  ok    a point at 0.5 to 2 times the reach of a crater, a merged mark, a scorch, a heap, a trench and a lip (to 1.6 half widths): the same bits at 1368 points (0 differ)
+  ok    a record superseded after the lists were built, by one that covers it and by one that does not: the same bits at 1,300 points (0 differ)
+  ok    partsX with one of six records left out: the same bits at 900 points (0 differ)
+  ok    the last 100 of 300 records replaced by 100 others: the same bits at 500 points (0 differ)
+  ok    16 overlapping bowls and a trench with a lip: the same bits at 1,500 points (0 differ)
+  ok    the row is not vacuous: marksLessCarried took the whole read at 108 of 1,500 points
+  ok    the same bits as the old two scans at 5000 points, the whole read taken at 544 of them (0 differ)
+STORE NEAR ROWS: 0 check(s) failed
+
+negative control (a short list loses its last record)
+  FAIL  small planet (R 13038): the same bits at 2,500 points over 260 records (1138 differ)
+  FAIL  medium planet (R 24446): the same bits at 2,500 points over 260 records (993 differ)
+  FAIL  big planet (R 48892): the same bits at 2,500 points over 260 records (1029 differ)
+  FAIL  on and either side of the short lists' and the grid's box planes: the same bits at 1008 points (619 differ)
+  FAIL  craters of 1,500 to 6,000 units, scorches, a trench of 6,000 units with a lip, heaps: the same bits at 900 points over 14,000 units (8 differ)
+  FAIL  a point at 0.5 to 2 times the reach of a crater, a merged mark, a scorch, a heap, a trench and a lip (to 1.6 half widths): the same bits at 1368 points (355 differ)
+  FAIL  a record superseded after the lists were built, by one that covers it and by one that does not: the same bits at 1,300 points (451 differ)
+  FAIL  partsX with one of six records left out: the same bits at 900 points (489 differ)
+  FAIL  the last 100 of 300 records replaced by 100 others: the same bits at 500 points (163 differ)
+  FAIL  16 overlapping bowls and a trench with a lip: the same bits at 1,500 points (702 differ)
+  FAIL  the row is not vacuous: marksLessCarried took the whole read at 0 of 1,500 points
+  FAIL  the same bits as the old two scans at 5000 points, the whole read taken at 510 of them (1053 differ)
+STORE NEAR ROWS: 12 check(s) failed
+
+two reach mistakes, tried on the patch in a scratch copy
+  trench lip reach 1.6 -> 1.0 half widths:  my rows 1 FAIL (the reach-edge row, 2 points differ); store_near_check 0 FAIL (it missed it)
+  crater reach 2.0 -> 1.8 radii:            my rows 9 FAIL; store_near_check 6 FAIL

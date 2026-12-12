@@ -64,6 +64,11 @@ var _prof_w: float = -1.0           # the view's width, the store's length, the 
 var _prof_n: int = -1
 var _prof_v: int = -1
 var _prof_hd := Vector3.ZERO
+var _prof_at := PackedVector3Array()   # ... where its points were,
+var _prof_u: float = NAN               # ... the camera's place on the kept line (RenderLineMarks; NAN: the line was turning, and the store was asked),
+var _prof_half: float = 0.0            # ... how far it reached either side,
+var _prof_seq: int = -1                # ... and the last change of the line's ground it had
+var line_reads: int = 0                # the times it was read (the checks)
 var _fill_at: int = 0
 var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
 var _walk_x: float = 1.0e18
@@ -234,14 +239,14 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_select(cam_d, cam_h, reff, vp)
 	# The foreground rule's line (_profile). The shader reads it from where the camera is now, so out of a turn it is read again
 	# once the camera has moved FORE_PROFILE_STEP along the line or zoomed by FORE_PROFILE_ZOOM, or the ground or the heading
-	# under it changed. Read only when the tiles were chosen again, it kept an earlier, wider view's line while the camera
+	# under it changed (a mark or a tile anywhere else on the planet is no reason while the camera stands still: _line_edited). Read only when the tiles were chosen again, it kept an earlier, wider view's line while the camera
 	# eased in, and a fighter landing under it had his feet behind the ground in front (Orb's intro, 2026-11-07). While the
 	# line turns: every TILE_PROFILE_FRAMES frames, or on a move of TILE_PROFILE_MOVE, as before.
 	_prof_wait -= 1
 	var along: float = absf(SimWrap.sdx(_prof_x, cam_x))
 	var due: bool = _prof_wait <= 0 or along > RenderLook.TILE_PROFILE_MOVE
 	if not (S.swing != null and S.swing.active):
-		due = (due and not field.field_world) or along > RenderLook.FORE_PROFILE_STEP or absf(width - _prof_w) > RenderLook.FORE_PROFILE_ZOOM * width or int(S.storeN) != _prof_n or field.version != _prof_v or _hd.dot(_prof_hd) < 0.9999999
+		due = (due and not field.field_world) or along > RenderLook.FORE_PROFILE_STEP or absf(width - _prof_w) > RenderLook.FORE_PROFILE_ZOOM * width or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
 	if due:
 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
 		_prof_x = cam_x
@@ -760,21 +765,58 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 	_drawn += 1
 
 
+## Is an edit a reason to read the sight line again: a new mark that reaches it, or a tile stored over one of its points? One anywhere else on the planet can't change
+## it while the camera stands still. Where the camera has moved at all since (less than a step), any edit has it read from where the camera is now, as it always did:
+## the line then steps along with the camera at the same frames as before, and its marks are the kept ones.
+func _line_edited(S: SimState, moved: bool) -> bool:
+	if int(S.storeN) == _prof_n and field.version == _prof_v:
+		return false
+	if moved:
+		return true
+	var hit: bool = false
+	if int(S.storeN) != _prof_n:
+		hit = is_nan(_prof_u) or not field.field_world
+		if not hit:
+			field.line.sync(S)
+			hit = field.line.touched(_prof_seq, _prof_u, _prof_half)
+	if not hit:
+		hit = field.stored_under(_prof_v, _prof_at)
+	if not hit:
+		_prof_n = int(S.storeN)
+		_prof_v = field.version
+		_prof_seq = field.line.seq
+	return hit
+
+
 ## The line's own ground in view, 64 points: the foreground rule's sight lines end on it.
 func _profile(S: SimState, cam_x: float, width: float) -> void:
 	var half: float = width * 1.4
+	var marks: bool = field.field_world and int(S.storeN) > 0
+	var u0: float = NAN
+	if field.field_world:
+		u0 = field.line.place(S, _pv, _hd)
+		field.line.room = RenderLook.FORE_PROFILE_FRESH
+	_prof_u = u0
+	_prof_half = half
+	_prof_seq = field.line.seq
+	_prof_at.resize(64)
+	line_reads += 1
 	for k in range(64):
 		var along: float = lerpf(-half, half, float(k) / 63.0)
 		var a: float = along / field.R
 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
 		var h: float = field.height_at(pd)
+		_prof_at[k] = pd
 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
 		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added. WorldStore.marksLessCarried is that rest, read without the lift
 		# where the lift cancels out of it (combine(parts) - (parts[0] - parts[3]), to rounding), and as the whole read where a groove or a height limit makes the lift matter.
 		if h < 0.0:
 			_prof[k] = 0.0
 		elif field.field_world:
-			_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z), 0.0)
+			if not marks:
+				_prof[k] = h
+			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
+				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, u0 + along, pd), 0.0)
 		else:
 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
 	for k in range(64):

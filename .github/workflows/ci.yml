@@ -634,6 +634,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/cover_water_check.gd'
       - name: Lake water (a ring with lakes draws water across the interior, in hard depth steps; none without lakes)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lake_water_check.gd'
+      - name: Foreground line (the sight line over the marks kept by column is the store's own ground, asks few columns a read, makes no read while nothing changes, and holds through a rollback and a turn; about a minute)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/fore_line_check.gd'
       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)

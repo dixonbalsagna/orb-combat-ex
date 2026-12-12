@@ -22,6 +22,8 @@
     "overlap_check",
     "town_cache_key_check",
     "crater_flatten_check",
+    "store_near_check",
+    "store_near_rows_check",
     "tier_ratio_check",
     "upper_floor_check",
     "water_warm_check", "water_read_check", "landmark_spare_check", "lot_reach_check", "relax_check", "node_warm_check",

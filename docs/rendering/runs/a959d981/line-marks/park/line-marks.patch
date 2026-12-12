@@ -1,0 +1,603 @@
+diff --git a/render/core/line_marks.gd b/render/core/line_marks.gd
+new file mode 100644
+index 0000000..3da5d4f
+--- /dev/null
++++ b/render/core/line_marks.gd
+@@ -0,0 +1,202 @@
++class_name RenderLineMarks
++extends RefCounted
++## The planet's marks along the fight's line, kept by column, for the foreground rule's sight line (RenderTileGround._profile).
++## The sight line is read again whenever the camera moves 8 units or zooms, which in a brawl is most frames, and each read asked World's store
++## about 64 points, each of them every mark in a 1,024 unit box: on ground a brawl has cratered, several milliseconds a frame (docs/perf/runs/e3e708949/pile-on-feel).
++## The marks stand still while the camera moves, so a column's are read once and kept, and a new mark forgets only the columns it can reach.
++## Between two columns the marks are taken as straight. Read only: nothing here writes the sim, and the store's own formula (WorldStore.marksLessCarried) gives every number.
++## A line that is turning (a swing) is never kept: each read is the store's, as before.
++
++const STEP: float = 2.0                  # a column's width, units: a groove a brawl cuts is some tens of units wide
++const AXIS_TOL: float = 1.0e-5           # a line is the same one while its axis is within this of the kept one's (a tenth of a unit on the ground at medium)
++const LOG: int = 64                      # new marks remembered for the panes (touched); a pane that last looked before them reads again
++
++var reads: int = 0                       # columns read from the store (the checks)
++var room: int = 0                        # columns this reading may still fill
++var seq: int = 0                         # counts the changes of the line's ground: a pane keeps the last it saw
++
++var _m := PackedFloat64Array()           # the marks by column round the line, NAN where not read
++var _nc: int = 0
++var _r: float = 1.0
++var _axis := Vector3.ZERO
++var _next := Vector3.ZERO                # a new line's axis at its first read: kept from its second
++var _a := PackedFloat64Array([1.0, 0.0, 0.0])   # the line's frame at column 0: the point, the heading, the axis
++var _b := PackedFloat64Array([0.0, 1.0, 0.0])
++var _c := PackedFloat64Array([0.0, 0.0, 1.0])
++var _n: int = 0                          # the store as last seen: its records, its hash, the records' own numbers (a rollback puts others in their place)
++var _hash: int = 0
++var _store := PackedFloat64Array()
++var _recs: int = -1
++var _log: Array = []                     # [seq, middle, half width] of each change along the line, units
++
++
++## Where on the kept line the direction pv lies (hd the heading there), units; NAN while the line isn't kept: ask the store.
++func place(S, pv: Vector3, hd: Vector3) -> float:
++	sync(S)
++	var ax: Vector3 = pv.cross(hd)
++	if _nc != int(round(float(SimConst.PLANET_NC) * SimConst.COL / STEP)) or (ax - _axis).length() > AXIS_TOL:
++		if (ax - _next).length() > AXIS_TOL:
++			_next = ax
++			return NAN
++		_lay(pv, ax)
++	_next = Vector3.ZERO
++	return atan2(_dot(_b, pv.x, pv.y, pv.z), _dot(_a, pv.x, pv.y, pv.z)) * _r
++
++
++## The marks at `x` units along the kept line, d its direction: from the columns either side, or from the store itself once this reading has filled its share of columns (room).
++func marks_at(S, x: float, d: Vector3) -> float:
++	var u: float = x / STEP
++	var k: int = int(floor(u))
++	var q0: int = posmod(k, _nc)
++	var q1: int = posmod(k + 1, _nc)
++	if room <= 0 and (is_nan(_m[q0]) or is_nan(_m[q1])):
++		return WorldStore.marksLessCarried(S, d.x, d.y, d.z)
++	return lerpf(_col(S, q0), _col(S, q1), u - float(k))
++
++
++## Did the line's ground change within `half` of `mid` since the change `since`?
++func touched(since: int, mid: float, half: float) -> bool:
++	if since == seq:
++		return false
++	if _log.is_empty() or int(_log[0][0]) > since + 1:
++		return true
++	for e in _log:
++		if int(e[0]) > since and absf(_turn(float(e[1]) - mid)) <= half + float(e[2]):
++			return true
++	return false
++
++
++## The store's new records: each forgets the columns it can reach. After a rollback (the network's two players), the records taken back do too, and those in
++## their place. The planet's own records changed: every column.
++func sync(S) -> void:
++	var n: int = int(S.storeN)
++	var recs: int = S.fieldRecs.size()
++	if n == _n and int(S.storeHash) == _hash and recs == _recs:
++		return
++	if recs != _recs:
++		_forget_all()
++	else:
++		var c: int = _same(S.store, mini(n, _n))
++		for k in range(c, _n):
++			_drop(_store, k)
++		for k in range(c, n):
++			_drop(S.store, k)
++	_n = n
++	_hash = int(S.storeHash)
++	_recs = recs
++	_store = S.store.slice(0, n * WorldStore.STRIDE)
++
++
++## How many of the first m records are still the ones last seen: all of them, but after a rollback.
++func _same(store: PackedFloat64Array, m: int) -> int:
++	const W: int = WorldStore.STRIDE
++	if store.slice(0, m * W) == _store.slice(0, m * W):
++		return m
++	var lo: int = 0
++	var hi: int = m - 1
++	while lo < hi:
++		var mid: int = (lo + hi + 1) / 2
++		if store.slice(lo * W, mid * W) == _store.slice(lo * W, mid * W):
++			lo = mid
++		else:
++			hi = mid - 1
++	return lo
++
++
++## Record k came or went: the columns it can reach, and those of the one it supersedes (read again without it, not read with it).
++func _drop(store: PackedFloat64Array, k: int) -> void:
++	_forget(store, k * WorldStore.STRIDE)
++	var sk: int = int(store[k * WorldStore.STRIDE + WorldStore.O_SUP])
++	if sk >= 0 and sk < k:
++		_forget(store, sk * WorldStore.STRIDE)
++
++
++func _lay(pv: Vector3, ax: Vector3) -> void:
++	_axis = ax
++	_nc = int(round(float(SimConst.PLANET_NC) * SimConst.COL / STEP))
++	_r = float(_nc) * STEP / TAU
++	_m.resize(_nc)
++	_c = _unit(ax.x, ax.y, ax.z)
++	var d: float = _dot(_c, pv.x, pv.y, pv.z)
++	_a = _unit(pv.x - _c[0] * d, pv.y - _c[1] * d, pv.z - _c[2] * d)
++	_b = PackedFloat64Array([_c[1] * _a[2] - _c[2] * _a[1], _c[2] * _a[0] - _c[0] * _a[2], _c[0] * _a[1] - _c[1] * _a[0]])
++	_forget_all()
++
++
++func _forget_all() -> void:
++	_m.fill(NAN)
++	seq += 1
++	_log = [[seq, 0.0, INF]]
++
++
++func _col(S, q: int) -> float:
++	var v: float = _m[q]
++	if is_nan(v):
++		var an: float = float(q) * STEP / _r
++		var co: float = cos(an)
++		var si: float = sin(an)
++		v = WorldStore.marksLessCarried(S, _a[0] * co + _b[0] * si, _a[1] * co + _b[1] * si, _a[2] * co + _b[2] * si)
++		_m[q] = v
++		reads += 1
++		room -= 1
++	return v
++
++
++## Forget the columns the record at o can change: its reach as WorldStore._scan tests it, along the line from its point (a groove: its segment), if it comes near the line at all.
++func _forget(store: PackedFloat64Array, o: int) -> void:
++	if _nc == 0:
++		return
++	var kd: int = int(store[o])
++	var reach: float = 0.0
++	var seg: bool = false
++	if kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
++		reach = WorldStore.REACH_R * float(store[o + 4])
++	elif kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
++		reach = float(store[o + 4])
++	elif kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
++		reach = RenderTileField.LIP_OUT * float(store[o + 8])
++		seg = true
++	else:
++		return   # a crack adds no height
++	var px: float = store[o + 1]
++	var py: float = store[o + 2]
++	var pz: float = store[o + 3]
++	var x0: float = atan2(_dot(_b, px, py, pz), _dot(_a, px, py, pz)) * _r
++	var z0: float = asin(clampf(_dot(_c, px, py, pz), -1.0, 1.0)) * _r
++	var run: float = 0.0
++	if seg:
++		px = store[o + 4]
++		py = store[o + 5]
++		pz = store[o + 6]
++		run = _turn(atan2(_dot(_b, px, py, pz), _dot(_a, px, py, pz)) * _r - x0)
++		var z1: float = asin(clampf(_dot(_c, px, py, pz), -1.0, 1.0)) * _r
++		z0 = 0.0 if z0 * z1 <= 0.0 else minf(absf(z0), absf(z1))
++	if reach + absf(run) > _r * 0.25:
++		_forget_all()   # too long to read as straight along the line
++		return
++	var pad: float = reach * 1.05 + STEP   # a chord is shorter than its arc (under 1.05 times, this far round)
++	if absf(z0) > pad:
++		return
++	var mid: float = x0 + run * 0.5
++	var half: float = absf(run) * 0.5 + pad
++	for k in range(int(floor((mid - half) / STEP)), int(ceil((mid + half) / STEP)) + 1):
++		_m[posmod(k, _nc)] = NAN
++	seq += 1
++	_log.append([seq, mid, half])
++	if _log.size() > LOG:
++		_log.pop_front()
++
++
++## An along-line difference the short way round.
++func _turn(d: float) -> float:
++	var w: float = float(_nc) * STEP
++	return d - round(d / w) * w
++
++
++static func _dot(v: PackedFloat64Array, x: float, y: float, z: float) -> float:
++	return v[0] * x + v[1] * y + v[2] * z
++
++
++static func _unit(x: float, y: float, z: float) -> PackedFloat64Array:
++	var q: float = sqrt(x * x + y * y + z * z)
++	return PackedFloat64Array([x / q, y / q, z / q])
+diff --git a/render/core/line_marks.gd.uid b/render/core/line_marks.gd.uid
+new file mode 100644
+index 0000000..2d68aa1
+--- /dev/null
++++ b/render/core/line_marks.gd.uid
+@@ -0,0 +1 @@
++uid://b53yjur8q3crf
+diff --git a/render/core/look.gd b/render/core/look.gd
+index c503c0d..1dd7512 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -609,6 +609,7 @@ const TILE_OFF_STALE_FRAMES: int = 8       # ... while the line turns, its table
+ const TILE_PROFILE_FRAMES: int = 4         # the sight line is read again at most this often while only the view turns,
+ const TILE_PROFILE_MOVE: float = 128.0     # ... at once if the camera has moved this far along the line
+ const FORE_PROFILE_STEP: float = 8.0       # out of a turn, the sight line is read again once the camera has moved this far along the line
++const FORE_PROFILE_FRESH: int = 32         # ... one reading of it fills at most this many columns of the kept marks (RenderLineMarks); past that a point asks the store itself, and the columns wait
+ const FORE_PROFILE_ZOOM: float = 0.005     # ... or its view's width changed by this share (the shader reads it from where the camera is now)
+ const TILE_LINE_NEAR: float = 96.0         # the strip's own height holds within this of the line, easing out by
+ const TILE_LINE_FAR: float = 480.0
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 183d763..36f9197 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -43,6 +43,9 @@ var _t0 := Vector3.ZERO
+ var _s0 := Vector3.ZERO
+ var _S: SimState
+ var version: int = 0                 # counts the tiles stored: the walk looks again when it moves
++const STORED_LOG: int = 64
++var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
++var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
+ var _u := Vector3.ZERO
+ var _v := Vector3.ZERO
+ var _c := Vector3.ZERO
+@@ -388,6 +391,24 @@ static func spend(us: int) -> void:
+ 	_vclock += us
+ 
+ 
++## Has any tile over one of these directions been stored, or let go, since version `since`?
++func stored_under(since: int, dirs: PackedVector3Array) -> bool:
++	if since == version:
++		return false
++	if _stored.is_empty() or int(_stored[0][0]) > since + 1:
++		return true   # further back than the log goes
++	for e in _stored:
++		if int(e[0]) <= since:
++			continue
++		for k in [int(e[1]), int(e[2])]:
++			if k < 0:
++				continue
++			for d in dirs:
++				if key_at(d, (k >> 3) & 7) == k:
++					return true
++	return false
++
++
+ ## A pane is choosing its tiles again: what it wants from here on is what it's using.
+ func begin_wants(pane_id: int) -> void:
+ 	_live_now = {}
+@@ -707,6 +728,9 @@ func _store() -> void:
+ 			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+ 				_job_any_wet = true
+ 				break
++	_stored.append([version + 1, _job_key, _keys[slot]])
++	if _stored.size() > STORED_LOG:
++		_stored.pop_front()
+ 	if _keys[slot] >= 0:
+ 		_layer.erase(_keys[slot])
+ 	_keys[slot] = _job_key
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 3d74700..bfe1c70 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -64,6 +64,11 @@ var _prof_w: float = -1.0           # the view's width, the store's length, the
+ var _prof_n: int = -1
+ var _prof_v: int = -1
+ var _prof_hd := Vector3.ZERO
++var _prof_at := PackedVector3Array()   # ... where its points were,
++var _prof_u: float = NAN               # ... the camera's place on the kept line (RenderLineMarks; NAN: the line was turning, and the store was asked),
++var _prof_half: float = 0.0            # ... how far it reached either side,
++var _prof_seq: int = -1                # ... and the last change of the line's ground it had
++var line_reads: int = 0                # the times it was read (the checks)
+ var _fill_at: int = 0
+ var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
+ var _walk_x: float = 1.0e18
+@@ -234,14 +239,14 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		_select(cam_d, cam_h, reff, vp)
+ 	# The foreground rule's line (_profile). The shader reads it from where the camera is now, so out of a turn it is read again
+ 	# once the camera has moved FORE_PROFILE_STEP along the line or zoomed by FORE_PROFILE_ZOOM, or the ground or the heading
+-	# under it changed. Read only when the tiles were chosen again, it kept an earlier, wider view's line while the camera
++	# under it changed (a mark or a tile anywhere else on the planet is no reason while the camera stands still: _line_edited). Read only when the tiles were chosen again, it kept an earlier, wider view's line while the camera
+ 	# eased in, and a fighter landing under it had his feet behind the ground in front (Orb's intro, 2026-11-07). While the
+ 	# line turns: every TILE_PROFILE_FRAMES frames, or on a move of TILE_PROFILE_MOVE, as before.
+ 	_prof_wait -= 1
+ 	var along: float = absf(SimWrap.sdx(_prof_x, cam_x))
+ 	var due: bool = _prof_wait <= 0 or along > RenderLook.TILE_PROFILE_MOVE
+ 	if not (S.swing != null and S.swing.active):
+-		due = (due and not field.field_world) or along > RenderLook.FORE_PROFILE_STEP or absf(width - _prof_w) > RenderLook.FORE_PROFILE_ZOOM * width or int(S.storeN) != _prof_n or field.version != _prof_v or _hd.dot(_prof_hd) < 0.9999999
++		due = (due and not field.field_world) or along > RenderLook.FORE_PROFILE_STEP or absf(width - _prof_w) > RenderLook.FORE_PROFILE_ZOOM * width or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
+ 	if due:
+ 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
+ 		_prof_x = cam_x
+@@ -760,21 +765,58 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
+ 	_drawn += 1
+ 
+ 
++## Is an edit a reason to read the sight line again: a new mark that reaches it, or a tile stored over one of its points? One anywhere else on the planet can't change
++## it while the camera stands still. Where the camera has moved at all since (less than a step), any edit has it read from where the camera is now, as it always did:
++## the line then steps along with the camera at the same frames as before, and its marks are the kept ones.
++func _line_edited(S: SimState, moved: bool) -> bool:
++	if int(S.storeN) == _prof_n and field.version == _prof_v:
++		return false
++	if moved:
++		return true
++	var hit: bool = false
++	if int(S.storeN) != _prof_n:
++		hit = is_nan(_prof_u) or not field.field_world
++		if not hit:
++			field.line.sync(S)
++			hit = field.line.touched(_prof_seq, _prof_u, _prof_half)
++	if not hit:
++		hit = field.stored_under(_prof_v, _prof_at)
++	if not hit:
++		_prof_n = int(S.storeN)
++		_prof_v = field.version
++		_prof_seq = field.line.seq
++	return hit
++
++
+ ## The line's own ground in view, 64 points: the foreground rule's sight lines end on it.
+ func _profile(S: SimState, cam_x: float, width: float) -> void:
+ 	var half: float = width * 1.4
++	var marks: bool = field.field_world and int(S.storeN) > 0
++	var u0: float = NAN
++	if field.field_world:
++		u0 = field.line.place(S, _pv, _hd)
++		field.line.room = RenderLook.FORE_PROFILE_FRESH
++	_prof_u = u0
++	_prof_half = half
++	_prof_seq = field.line.seq
++	_prof_at.resize(64)
++	line_reads += 1
+ 	for k in range(64):
+ 		var along: float = lerpf(-half, half, float(k) / 63.0)
+ 		var a: float = along / field.R
+ 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
+ 		var h: float = field.height_at(pd)
++		_prof_at[k] = pd
+ 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
+ 		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added. WorldStore.marksLessCarried is that rest, read without the lift
+ 		# where the lift cancels out of it (combine(parts) - (parts[0] - parts[3]), to rounding), and as the whole read where a groove or a height limit makes the lift matter.
+ 		if h < 0.0:
+ 			_prof[k] = 0.0
+ 		elif field.field_world:
+-			_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z), 0.0)
++			if not marks:
++				_prof[k] = h
++			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
++				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, u0 + along, pd), 0.0)
+ 		else:
+ 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
+ 	for k in range(64):
+diff --git a/render/tools/fore_line_check.gd b/render/tools/fore_line_check.gd
+new file mode 100644
+index 0000000..0a54f4e
+--- /dev/null
++++ b/render/tools/fore_line_check.gd
+@@ -0,0 +1,221 @@
++extends SceneTree
++## The foreground rule's sight line (RenderTileGround._profile) over the marks kept by column (RenderLineMarks), in a Pile-On with two players, headless. The fight moves
++## the camera; the ground is marked as a brawl marks it, a crater, a burn or a groove near the line every MARK_EVERY ticks, so the rows don't hang on how this fight goes:
++## 1. exact: every line read in play is World's store's own ground at its 64 points (WorldStore.marksLessCarried, asked again here), within ERR_WORST units at
++##    the worst point and ERR_P99 at 99 in 100: between two columns the marks are taken as straight;
++## 2. kept: over the brawl a read asks the store for at most COLUMNS_A_READ columns on average (asked at all 64 points, it was most of a brawl's frame);
++## Then the camera stands still and the planet is edited:
++## 3. still: no read while nothing changes;
++## 4. far: marks on the far side of the planet and beside the line, and tiles stored far off, bring NO read (any edit anywhere used to), and the line forgets none of
++##    the marks it keeps in view;
++## 5. near: a crater in view is in the line at the next frame, and the line is the store's there;
++## 6. again: a record that supersedes it gives its ground back, at the next frame;
++## 7. rollback: other records put in the same places of the store are read, not the old ones' columns, and the line away from both is kept;
++## 8. turning: a line at another heading is the store's own, point for point.
++##   godot --headless --path . --script res://render/tools/fore_line_check.gd [-- --ticks=1500]
++
++const ERR_WORST: float = 4.0      # units: a fighter is 75 tall
++const ERR_P99: float = 0.75
++const COLUMNS_A_READ: float = 24.0
++const MARK_EVERY: int = 24        # two or three a second, the rate of a hard brawl
++const EXACT: float = 0.002        # float32 against float64 at these heights
++
++var main: Node
++var fails: int = 0
++var ticks: int = 1500
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = 1.0 if t % 240 < 60 else (-1.0 if t % 240 >= 120 and t % 240 < 180 else 0.0)
++	if t % 50 == 0:
++		i.heavy = true
++	elif t % 8 == 0:
++		i.light = true
++	return i
++
++
++## The worst and every point's distance of the line as last read from the store's own ground.
++func _errors(tg: RenderTileGround, S: SimState) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for k in range(64):
++		var d: Vector3 = tg._prof_at[k]
++		var h: float = tg.field.height_at(d)
++		var ex: float = 0.0 if h < 0.0 else h + minf(WorldStore.marksLessCarried(S, d.x, d.y, d.z), 0.0)
++		out.append(absf(ex - float(tg._prof[k])))
++	return out
++
++
++func _worst(a: PackedFloat64Array) -> float:
++	var w: float = 0.0
++	for v in a:
++		w = maxf(w, v)
++	return w
++
++
++## The columns kept within the line's reach.
++func _kept(tg: RenderTileGround) -> int:
++	var L: RenderLineMarks = tg.field.line
++	var n: int = 0
++	for k in range(int((tg._prof_u - tg._prof_half) / RenderLineMarks.STEP), int((tg._prof_u + tg._prof_half) / RenderLineMarks.STEP) + 1):
++		n += 0 if is_nan(L._m[posmod(k, L._nc)]) else 1
++	return n
++
++
++## The ground's frame again with the camera where it is and no tick.
++func _again(tg: RenderTileGround, n: int) -> int:
++	var r0: int = tg.line_reads
++	for k in range(n):
++		tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++	return tg.line_reads - r0
++
++
++## The tiles' work in hand run out with the camera still: none stored in 240 frames, and none waiting to be baked again.
++func _settle(tg: RenderTileGround) -> bool:
++	var quiet: int = 0
++	for k in range(6000):
++		var v: int = tg.field.version
++		_again(tg, 1)
++		quiet = quiet + 1 if tg.field.version == v and tg.field._rebake.is_empty() else 0
++		if quiet >= 240:
++			return true
++	return false
++
++
++func _crater(S: SimState, d: Vector3, r: float, depth: float, sup: int = -1) -> int:
++	var q: Vector3 = d.normalized()
++	return WorldStore.add(S, q.x, q.y, q.z, r, depth, 0.2, 1.0, 0, 0, S.T, 0, sup)
++
++
++## One mark near the line in view, of the sizes brawls leave (Performance's brawl scenes: craters 60 to 260 across their radius, burns and slides as World cuts them).
++func _mark(S: SimState, tg: RenderTileGround, rng: RandomNumberGenerator) -> void:
++	var a: float = rng.randf_range(-1600.0, 1600.0) / tg.field.R
++	var z: float = rng.randf_range(-160.0, 160.0) / tg.field.R
++	var q: Vector3 = ((tg._pv * cos(a) + tg._hd * sin(a)) * cos(z) + tg._sd * sin(z)).normalized()
++	var kind: int = rng.randi_range(0, 3)
++	if kind <= 1:
++		var r: float = rng.randf_range(60.0, 260.0)
++		_crater(S, q, r, r * rng.randf_range(0.2, 0.5))
++	elif kind == 2:
++		WorldStore.addScorch(S, [q.x, q.y, q.z], rng.randf_range(20.0, 70.0), rng.randf_range(4.0, 20.0), 1.0, S.T, 0)
++	else:
++		var b: float = a + rng.randf_range(-400.0, 400.0) / tg.field.R
++		var e: Vector3 = (tg._pv * cos(b) + tg._hd * sin(b)).normalized()
++		WorldStore.addTrench(S, [q.x, q.y, q.z], [e.x, e.y, e.z], rng.randf_range(6.0, 30.0), SimConst.COL, S.T, 0)
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same tiles whatever else the machine is doing
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 11
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var S: SimState = main.host.S
++	var tg: RenderTileGround = main.pane._tiles
++	_ok(S.hordeOn and tg != null and tg.field.field_world, "a Pile-On on the planet's own ground")
++	var errs := PackedFloat64Array()
++	var last: int = tg.line_reads
++	var reads: int = 0
++	var marked: int = 0
++	var cols0: int = tg.field.line.reads
++	for t in range(ticks):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		if t > 60 and t % MARK_EVERY == 0:
++			_mark(S, tg, rng)
++		main.frame(1.0 / 60.0)
++		if S.horde.over != 0:
++			break
++		if tg.line_reads != last:
++			reads += tg.line_reads - last
++			last = tg.line_reads
++			if int(S.storeN) > 0 and int(S.storeN) == tg._prof_n and tg.field.version == tg._prof_v:   # (a tile stored after the read is the next frame's)
++				marked += 1
++				errs.append_array(_errors(tg, S))
++	errs.sort()
++	var n: int = errs.size()
++	var p99: float = errs[int(float(n) * 0.99)] if n > 0 else 0.0
++	_ok(marked > 100 and int(S.storeN) > 20, "the brawl marked the ground and the line was read over it (%d marks; %d reads, %d over marks)" % [int(S.storeN), reads, marked])
++	_ok(n > 0 and errs[n - 1] <= ERR_WORST and p99 <= ERR_P99, "exact: the line against the store at %d points, worst %.3f units (at most %.1f), 99 in 100 within %.3f (%.2f)" % [n, errs[n - 1] if n > 0 else -1.0, ERR_WORST, p99, ERR_P99])
++	var per: float = float(tg.field.line.reads - cols0) / maxf(float(reads), 1.0)
++	_ok(tg.field.line.reads > cols0 and per <= COLUMNS_A_READ, "kept: %.1f columns asked of the store a read (at most %.0f; a point each was 64)" % [per, COLUMNS_A_READ])
++	# the camera still: the tiles' work in hand runs out first
++	_ok(_settle(tg), "the ground in hand settles with the camera still")
++	_ok(_again(tg, 60) == 0, "still: no read while nothing changes")
++	var pv: Vector3 = tg._pv
++	var hd: Vector3 = tg._hd
++	var sd: Vector3 = tg._sd
++	var R: float = tg.field.R
++	var kept: int = _kept(tg)
++	_crater(S, -pv, 300.0, 120.0)
++	_crater(S, pv * cos(1.2) + hd * sin(1.2), 300.0, 120.0)
++	_crater(S, pv * cos(9000.0 / R) + sd * sin(9000.0 / R), 300.0, 120.0)
++	var far_marks: int = _again(tg, 60)
++	_ok(far_marks == 0, "far: marks round the planet and beside the line bring no read (%d)" % far_marks)
++	tg.field.line.sync(S)
++	_ok(kept > 64 and _kept(tg) == kept, "far: ... and the line keeps all %d columns it had in view (%d)" % [kept, _kept(tg)])
++	var v0: int = tg.field.version
++	tg.field.ask_around(SimWrap.wrap(main.pane.view_cam_x + SimConst.W * 0.5), S.frame)
++	var far_tiles: int = _again(tg, 600)
++	_ok(tg.field.version > v0 and far_tiles == 0, "far: %d tiles stored far off bring no read (%d)" % [tg.field.version - v0, far_tiles])
++	var before: float = tg._prof[32]
++	var at: Vector3 = tg._prof_at[32]
++	var keep: PackedFloat64Array = S.store.duplicate()
++	var keep_n: int = S.storeN
++	var keep_h: int = S.storeHash
++	var ci: int = _crater(S, at, 160.0, 90.0)
++	var got: int = _again(tg, 1)
++	_ok(got == 1 and before - tg._prof[32] > 45.0, "near: a crater in view is in the line at the next frame (%d read, the line %.1f units lower at its middle)" % [got, before - tg._prof[32]])
++	var e5: float = _worst(_errors(tg, S))
++	_ok(e5 <= ERR_WORST, "near: ... and the line is the store's there (worst %.3f units)" % e5)
++	_settle(tg)
++	_crater(S, at, 161.0, 10.0, ci)
++	got = _again(tg, 1)
++	var e6: float = _worst(_errors(tg, S))
++	_ok(got == 1 and e6 <= ERR_WORST, "again: the record that supersedes it gives the ground back at the next frame (%d read, worst %.3f units)" % [got, e6])
++	_settle(tg)
++	tg._prof_x += 64.0   # as the camera's next move would: the line read once more, so every column it stands on is kept
++	_again(tg, 1)
++	S.store = keep
++	S.storeN = keep_n
++	S.storeHash = keep_h
++	_crater(S, tg._prof_at[20], 140.0, 70.0)
++	_crater(S, tg._prof_at[44], 140.0, 70.0)
++	var held: int = 0
++	tg.field.line.sync(S)
++	for k in range(64):
++		held += 0 if is_nan(tg.field.line._m[posmod(int(floor((tg._prof_u + lerpf(-tg._prof_half, tg._prof_half, float(k) / 63.0)) / RenderLineMarks.STEP)), tg.field.line._nc)]) else 1
++	tg._prof_x += 64.0
++	got = _again(tg, 1)
++	var e7: float = _worst(_errors(tg, S))
++	_ok(got == 1 and e7 <= ERR_WORST, "rollback: other records in the same places are read (worst %.3f units)" % e7)
++	_ok(held > 24 and held < 64, "rollback: ... and the line away from them is kept (%d of 64 points)" % held)
++	_settle(tg)
++	var fr = S.frame
++	var t2: Vector3 = (Vector3(fr.tx, fr.ty, fr.tz) * cos(0.3) + Vector3(fr.px, fr.py, fr.pz).cross(Vector3(fr.tx, fr.ty, fr.tz)) * sin(0.3)).normalized()
++	RenderTileGround.shown = PackedFloat64Array([fr.px, fr.py, fr.pz, t2.x, t2.y, t2.z, fr.x0])
++	got = _again(tg, 1)
++	var e8: float = _worst(_errors(tg, S))
++	_ok(got == 1 and tg._hd.dot(hd) < 0.999 and e8 <= EXACT, "turning: the line at another heading is the store's own (worst %.5f units)" % e8)
++	RenderTileGround.shown = PackedFloat64Array()
++	print("FORE LINE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/fore_line_check.gd.uid b/render/tools/fore_line_check.gd.uid
+new file mode 100644
+index 0000000..7d889ef
+--- /dev/null
++++ b/render/tools/fore_line_check.gd.uid
+@@ -0,0 +1 @@
++uid://dxmuv6mau2mne
