@@ -1,0 +1,31 @@
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index d4fb12d8..36843a3d 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -1567,2 +1567,4 @@ func _hold_real() -> void:
+ 		for t in range(4200):
++			if t % 200 == 19:
++				_clear_the_way(S)
+ 			var i := SimIntent.new()
+@@ -1607,2 +1609,21 @@ func _hold_real() -> void:
+ 
++## A hold flies only from beyond the lunge's reach and with nobody within the trade distance (DirHorde: `lungeReach`, `target.tradeBh`). Whether a pack in a real match
++## leaves such a gap depends on the build (with the switches on that close the pack in, none does), so the tick before each press the bodies in the fight are put
++## where the press needs them: 4 bh past both distances on the facing side, a body's width apart. What is checked is the sound of the flight, not the pack's pace.
++func _clear_the_way(S: SimState) -> void:
++	var A = S.fighters[0]
++	var gap: float = maxf(DirHorde.lungeReach(S), float(DirHorde._tc().get("tradeBh", 0.0)) * BHU) + 4.0 * BHU
++	var n: int = 0
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var M = S.fighters[k]
++		if M.out or M.hd.phase < 1 or M.hd.phase > 5:
++			continue
++		M.x = SimWrap.wrap(A.x + A.face * (gap + float(n) * BHU))
++		M.y = A.y
++		M.vx = 0.0
++		M.vy = 0.0
++		M.rush = null
++		n += 1
++
++
+ ## For Orb's later listen: a landed light blow, then a take (the knock and the whoosh together), a light blow, a start at a kept target (the whoosh alone), and again.

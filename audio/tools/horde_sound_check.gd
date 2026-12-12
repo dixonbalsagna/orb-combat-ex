@@ -1565,6 +1565,8 @@ func _hold_real() -> void:
 		var ws: Array = []
 		var last_go: int = -1000
 		for t in range(4200):
+			if t % 200 == 19:
+				_clear_the_way(S)
 			var i := SimIntent.new()
 			var c: int = t % 200
 			if c >= 20 and c < 70:
@@ -1603,6 +1605,25 @@ func _hold_real() -> void:
 	stop_why.sort()
 	print("     six seeded matches of a player who holds a press every 200 ticks: %d flight starts (%d takes), %d whooshes and %d knocks heard, the most whooshes in any second %d, the closest two starts %d ticks; stop_why sent for: %s" % [starts, takes, heard_w, heard_k, worst_w, gap_min, ", ".join(stop_why)])
 	ok(starts >= 1 and heard_w == starts and worst_w <= 2, "in them every flight start is heard once (%d for %d) and no second holds more than 2 whooshes (%d)" % [heard_w, starts, worst_w])
+
+
+## A hold flies only from beyond the lunge's reach and with nobody within the trade distance (DirHorde: `lungeReach`, `target.tradeBh`). Whether a pack in a real match
+## leaves such a gap depends on the build (with the switches on that close the pack in, none does), so the tick before each press the bodies in the fight are put
+## where the press needs them: 4 bh past both distances on the facing side, a body's width apart. What is checked is the sound of the flight, not the pack's pace.
+func _clear_the_way(S: SimState) -> void:
+	var A = S.fighters[0]
+	var gap: float = maxf(DirHorde.lungeReach(S), float(DirHorde._tc().get("tradeBh", 0.0)) * BHU) + 4.0 * BHU
+	var n: int = 0
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase < 1 or M.hd.phase > 5:
+			continue
+		M.x = SimWrap.wrap(A.x + A.face * (gap + float(n) * BHU))
+		M.y = A.y
+		M.vx = 0.0
+		M.vy = 0.0
+		M.rush = null
+		n += 1
 
 
 ## For Orb's later listen: a landed light blow, then a take (the knock and the whoosh together), a light blow, a start at a kept target (the whoosh alone), and again.
