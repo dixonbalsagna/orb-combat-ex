@@ -1,0 +1,25 @@
+started 2026-12-12T04:50:06.853Z
+A-fly-1p-r1: exit 2816 | load 0%/3%, Godot 0/0 | VALID
+B-fly-1p-r1: exit 2816 | load 2%/0%, Godot 0/0 | VALID
+C-fly-1p-r1: exit 2816 | load 0%/3%, Godot 0/0 | VALID
+A-fly-2p-r1: exit 2816 | load 1%/5%, Godot 0/0 | VALID
+B-fly-2p-r1: exit 2816 | load 3%/3%, Godot 0/0 | VALID
+C-fly-2p-r1: exit 2816 | load 4%/3%, Godot 0/0 | VALID
+A-brawl-1p-r1: exit 2816 | load 4%/2%, Godot 0/0 | VALID
+B-brawl-1p-r1: exit 2816 | load 2%/3%, Godot 0/0 | VALID
+C-brawl-1p-r1: exit 2816 | load 2%/9%, Godot 0/0 | VALID
+A-brawl-2p-r1: exit 2816 | load 2%/2%, Godot 0/0 | VALID
+B-brawl-2p-r1: exit 2816 | load 0%/1%, Godot 0/0 | VALID
+C-brawl-2p-r1: exit 2816 | load 1%/3%, Godot 0/0 | VALID
+C-fly-1p-r2: exit 2816 | load 4%/1%, Godot 0/0 | VALID
+B-fly-1p-r2: exit 2816 | load 6%/2%, Godot 0/0 | VALID
+A-fly-1p-r2: exit 2816 | load 3%/4%, Godot 0/0 | VALID
+C-fly-2p-r2: exit 2816 | load 4%/8%, Godot 0/0 | VALID
+B-fly-2p-r2: exit 2816 | load 6%/3%, Godot 0/0 | VALID
+A-fly-2p-r2: exit 2816 | load 20%/22%, Godot 0/0 | VALID
+C-brawl-1p-r2: exit 2816 | load 17%/18%, Godot 0/0 | VALID
+B-brawl-1p-r2: exit 2816 | load 19%/9%, Godot 0/0 | VALID
+A-brawl-1p-r2: exit 2816 | load 2%/8%, Godot 0/0 | VALID
+C-brawl-2p-r2: exit 2816 | load 3%/17%, Godot 0/0 | VALID
+B-brawl-2p-r2: exit 2816 | load 6%/7%, Godot 0/0 | VALID
+A-brawl-2p-r2: exit 2816 | load 7%/3%, Godot 0/0 | VALID

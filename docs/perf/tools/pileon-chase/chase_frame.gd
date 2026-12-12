@@ -15,6 +15,8 @@ var _wait: int = 0
 var _n: int = 0
 var _rows: Array = []
 var _last: int = 0
+var _fh: Dictionary = {}
+var _lost: float = 0.0
 var _held: int = 0   # frames something had paused the host (printed at the end: more than a few means a card is up)
 const KEYS: Array = ["ticks", "f_all", "f_pre", "f_advance", "t_sim", "t_cam", "t_consume", "t_drained", "d_rig", "d_planet", "d_anim", "d_hud", "d_rest", "t_vfx", "t_rest", "f_sync", "f_view", "v_pre", "v_sweep", "v_planet", "v_tiles", "g_params", "g_water", "g_foot", "g_scar", "g_bowls", "g_select", "g_profile", "g_cull", "g_ahead", "g_keepoff", "g_fill", "g_budget", "g_urgent", "v_fighters", "v_cues", "v_vfxlayer", "v_beams", "v_particles", "f_hud_audio"]
 
@@ -25,10 +27,13 @@ func _ready() -> void:
 			_out = a.substr(6)
 		elif a.begins_with("--seed="):
 			_seed = int(a.substr(7))
+			Engine.set_meta("chase_seed", _seed)
 		elif a.begins_with("--load="):
 			Engine.set_meta("chase_load", int(a.substr(7)))   # microseconds of busy-wait a tick: a slower processor's stand-in
 		elif a.begins_with("--planet="):
 			_planet = int(a.substr(9))
+		elif a.begins_with("--mode="):
+			Engine.set_meta("chase_mode", a.substr(7))   # fly (default) or brawl
 		elif a == "--lan":
 			_lan = true
 		elif a.begins_with("--seconds="):
@@ -70,7 +75,7 @@ func _process(_delta: float) -> void:
 		_wait += 1
 		if _wait < 120:   # two seconds for the first frames' one-off work
 			return
-		Engine.set_meta("chase_pad", load("res://chase_pad.gd").new())
+		Engine.set_meta("chase_pad", load(get_script().resource_path.get_base_dir() + "/chase_pad.gd").new())   # read from beside this file (the scratch tree), not the packed copy
 		ChaseT.s = {}
 		_last = Time.get_ticks_usec()
 		_stage = 3
@@ -78,17 +83,47 @@ func _process(_delta: float) -> void:
 	if _stage == 3:
 		var now: int = Time.get_ticks_usec()
 		var S = _main.host.S
-		var row: Array = [_n, S.tick, int(Performance.get_monitor(Performance.TIME_PROCESS) * 1000000.0), now - _last, int(S.swing != null and S.swing.active), int(S.fighters[0].x), S.horde.wave]
+		# Events cannot be read here (the host empties S.out.fx at the end of its tick): the state is. A roof contact is a body sent with the roof mark whose flight's hits went up; a house
+		# down is a rise in the world's structures lost; "hits" is every rise in any body's flight hits (a building struck).
+		var hits: int = 0
+		var roofs: int = 0
+		var alive: int = 0
+		for fi in range(S.fighters.size()):
+			var fb = S.fighters[fi]
+			if fb.hd != null and not fb.out:
+				alive += 1
+			var fh: int = int(fb.flightHits)
+			if fh > int(_fh.get(fi, 0)):
+				hits += fh - int(_fh.get(fi, 0))
+				if fb.splashed.has(-3):
+					roofs += 1
+			_fh[fi] = fh
+		var lost: float = float(S.world.structuresLost)
+		var falls: int = int(lost - _lost)
+		_lost = lost
+		var row: Array = [_n, S.tick, int(Performance.get_monitor(Performance.TIME_PROCESS) * 1000000.0), now - _last, int(S.swing != null and S.swing.active), int(S.fighters[0].x), S.horde.wave, hits, roofs, falls, alive]
 		for k in KEYS:
 			row.append(int(ChaseT.s.get(k, 0)))
 		_last = now
 		ChaseT.s = {}
 		if _n > 0:
 			_rows.append(",".join(row.map(func(v): return str(v))))
+		if String(Engine.get_meta("chase_mode", "fly")) == "tilt" and _n % 300 == 0:   # the ring's gates, every 5 s (tilt mode only: a probe, not a timing)
+			var f0 = S.fighters[0]
+			var fl: bool = DirSwing._flat(S, f0)
+			var rv = DirBrawl.rivalOf(S, f0)
+			var nl: int = DirSwing.nudgeList(S, float(f0.x), 1 if float(f0.vx) >= 0.0 else -1).size() if DirSwing.on(S) else -1
+			var nl0: Array = DirSwing.nudgeList(S, float(f0.x), 1 if float(f0.vx) >= 0.0 else -1)
+			print("tilt rule: rest [%s] nudge since %d on %d win %d first %s swing active %s lm %s" % [DirSwing.restRule(S), DirSwing._g(S, DirSwing.N_SINCE), DirSwing._g(S, DirSwing.N_ON), DirSwing._g(S, DirSwing.N_WIN), str(nl0[0]) if not nl0.is_empty() else "-", S.swing.active, DirSwing.lmOn()])
+			print("tilt gate: n %d on %s frame %s flat %s state %s dash %s mx %.1f vx %.0f flat-speed %.0f rival gap %.0f (beyond %.0f) nudge places %d swing.n %d" % [_n, DirSwing.on(S), S.frame != null, fl, f0.state, f0.input.dash, f0.input.mx, float(f0.vx), SimFighter.flightSpeed(S, f0, true), absf(SimWrap.sdx(f0.x, rv.x)), float(DirSwing.cfg().nudge.rivalBeyond), nl, S.swing.n if S.swing != null else -1])
 		_n += 1
 		if _n >= _frames or SimCore.ended(S):
 			var f := FileAccess.open(_out, FileAccess.WRITE)
-			f.store_string("frame,tick,process_us,wall_us,swing,x,wave," + ",".join(KEYS) + "\n" + "\n".join(_rows) + "\n")
+			f.store_string("frame,tick,process_us,wall_us,swing,x,wave,hits,roofs,falls,alive," + ",".join(KEYS) + "\n" + "\n".join(_rows) + "\n")
 			f.close()
-			print("chase_frame: %d frames, match tick %d, wave %d, swings %d, unpaused %d times" % [_rows.size(), S.tick, S.horde.wave, S.swing.n if S.swing != null else 0, _held])
+			var down: int = 0
+			for b in S.buildings:
+				if not b.alive:
+					down += 1
+			print("chase_frame: %d frames, match tick %d, wave %d, felled %d, houses down %d, bodies %d, swings %d, unpaused %d times" % [_rows.size(), S.tick, S.horde.wave, S.horde.felled, down, S.fighters.size(), S.swing.n if S.swing != null else 0, _held])
 			get_tree().quit()

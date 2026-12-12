@@ -21,8 +21,10 @@ mkdirSync(tree, { recursive: true });
 const a = spawnSync(`git -C "${repo}" -c core.autocrlf=false archive ${REV} | tar -x`, { cwd: tree, shell: true, encoding: 'utf8' });
 if (a.status) throw new Error('git archive failed: ' + a.stderr);
 
-const ROWS = ['reduced_pan_cap', 'brawl_hits', 'reduced_layout_calm', 'music', 'landmark_swing', 'look_profiles', 'beam_trial', 'grab_charge', 'ballistic_shots', 'flee_rules', 'beam_segments', 'well', 'fast_settle'];
+let ROWS = ['reduced_pan_cap', 'brawl_hits', 'reduced_layout_calm', 'music', 'landmark_swing', 'look_profiles', 'beam_trial', 'grab_charge', 'ballistic_shots', 'flee_rules', 'beam_segments', 'well', 'fast_settle'];
 const table = JSON.parse(readFileSync(join(tree, 'tools', 'trial-switches.json'), 'utf8')).rows;
+// --all-rows: every row of the trial table at this commit (Orb's build of e3e70894 has them all on); --off a,b: all but these (the rooftop switches off, say)
+if (argv.includes('--all-rows')) ROWS = table.map((r) => r.id).filter((id) => !(opt('--off', '').split(',')).includes(id));
 const flip = (file, path, to) => {
   const f = join(tree, file), j = JSON.parse(readFileSync(f, 'utf8'));
   let o = j;
@@ -41,6 +43,10 @@ flip('data/biomes/dials.json', ['enabled'], true);
 for (const p of argv.map((x, i) => (x === '--patch' ? argv[i + 1] : '')).filter(Boolean)) {
   const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'apply', resolve(p)], { cwd: tree, encoding: 'utf8' });
   if (r.status) throw new Error('patch failed: ' + p + ' ' + r.stderr);
+}
+for (const p of argv.map((x, i) => (x === '--unpatch' ? argv[i + 1] : '')).filter(Boolean)) {   // a patch taken back out (a landed fix, off)
+  const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'apply', '-R', resolve(p)], { cwd: tree, encoding: 'utf8' });
+  if (r.status) throw new Error('unpatch failed: ' + p + ' ' + r.stderr);
 }
 for (const n of ['chase_pad.gd', 'chase_bench.gd', 'chase_run.gd', 'chase_auto.gd']) copyFileSync(join(here, n), join(tree, n));
 if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame.mjs, chase_frame.gd)

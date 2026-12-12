@@ -18,7 +18,7 @@ writeFileSync(root + '/chase_t.gd', 'class_name ChaseT\nextends RefCounted\n## S
 edit('render/core/sim_host.gd', [
   ['\tvar t0: int = Time.get_ticks_usec()\n\trecorder.before_step(S, inputs)', '\tif Engine.has_meta("chase_pad"):\n\t\tvar cp = Engine.get_meta("chase_pad")\n\t\tfor k in range(2):\n\t\t\tif S.fighters[k].ai == null:\n\t\t\t\tinputs[k] = cp.intent(S, k, S.tick)\n\t\tvar until: int = Time.get_ticks_usec() + int(Engine.get_meta("chase_load", 0))\n\t\twhile Time.get_ticks_usec() < until:\n\t\t\tpass\n\tvar ct: int = Time.get_ticks_usec()\n\tvar t0: int = Time.get_ticks_usec()\n\trecorder.before_step(S, inputs)'],
   ['\tvar t1: int = Time.get_ticks_usec()\n\tcam.camStep(S, S.dt, vw, vh)', '\tct = ChaseT.add("t_sim", ct)\n\tvar t1: int = Time.get_ticks_usec()\n\tcam.camStep(S, S.dt, vw, vh)\n\tct = ChaseT.add("t_cam", ct)'],
-  ['\tdrained.emit(S.out.fx, lines)\n\tvfx.consume(S, S.out.fx)', '\tct = ChaseT.add("t_consume", ct)\n\tdrained.emit(S.out.fx, lines)\n\tct = ChaseT.add("t_drained", ct)\n\tvfx.consume(S, S.out.fx)\n\tct = ChaseT.add("t_vfx", ct)'],
+  ['\tdrained.emit(S.out.fx, lines)\n\tvfx.consume(S, fx)', '\tct = ChaseT.add("t_consume", ct)\n\tdrained.emit(S.out.fx, lines)\n\tct = ChaseT.add("t_drained", ct)\n\tvfx.consume(S, fx)\n\tct = ChaseT.add("t_vfx", ct)'],
   ['\tif S.hordeOn:\n\t\t_horde_events()', '\tif S.hordeOn:\n\t\t_horde_events()\n\tct = ChaseT.add("t_rest", ct)'],
 ]);
 
@@ -33,7 +33,7 @@ edit('render/core/pane_world.gd', [
   ['\tvar S: SimState = host.S\n\tvar vp: Vector2 = get_viewport().get_visible_rect().size\n\tview_cam_x = cam_x\n\tcam_rig.frame(', '\tvar cp: int = Time.get_ticks_usec()\n\tvar S: SimState = host.S\n\tvar vp: Vector2 = get_viewport().get_visible_rect().size\n\tview_cam_x = cam_x\n\tcam_rig.frame('],
   ['\tif PlanetView.pane_sweep and not sweep_late:\n\t\t_sweep(host, S, cam_x, vp)\n', '\tcp = ChaseT.add("v_pre", cp)\n\tif PlanetView.pane_sweep and not sweep_late:\n\t\t_sweep(host, S, cam_x, vp)\n\tcp = ChaseT.add("v_sweep", cp)\n'],
   ['\tplanet.update(S, cam_x, host.impact.heat, host.impact.heat_changed)\n', '\tplanet.update(S, cam_x, host.impact.heat, host.impact.heat_changed)\n\tcp = ChaseT.add("v_planet", cp)\n'],
-  ['\tif S.hordeOn:\n\t\t_horde_fallen(', '\tcp = ChaseT.add("v_tiles", cp)\n\tif S.hordeOn:\n\t\t_horde_fallen('],
+  ['\tif S.hordeOn:\n\t\t_horde_carry(', '\tcp = ChaseT.add("v_tiles", cp)\n\tif S.hordeOn:\n\t\t_horde_carry('],
   ['\tif SimHost.draw_others:\n\t\t_draw_others(host, a, cam_x, cam, vp)', '\tcp = ChaseT.add("v_fighters", cp)\n\tif SimHost.draw_others:\n\t\t_draw_others(host, a, cam_x, cam, vp)'],
   ['\tvfx_layer.update(host, a, cam_x, cam.z, vp.x)', '\tcp = ChaseT.add("v_cues", cp)\n\tvfx_layer.update(host, a, cam_x, cam.z, vp.x)\n\tcp = ChaseT.add("v_vfxlayer", cp)'],
   ['\tbeams.update(S, cam_x, cam.z, host)', '\tbeams.update(S, cam_x, cam.z, host)\n\tcp = ChaseT.add("v_beams", cp)'],

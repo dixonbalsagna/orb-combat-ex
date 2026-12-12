@@ -1,0 +1,104 @@
+
+=== A brawl-1p: 2 valid run(s), 21598 frames
+  every frame                        median 9.18  p95 17.55  p99 23.43  worst 358.82  (21598 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 10.14  p95 18.64  p99 23.83  worst 358.82  (15670 frames)
+  30 frames from a roof contact (14 events) median 10.94  p95 21.09  p99 25.20  worst 37.20  (420 frames)
+  30 frames from a house down (14 events) median 13.04  p95 23.34  p99 36.20  worst 38.43  (360 frames)
+  ring swinging on 0.0% of frames; over 16.7 ms on 6.14%; mean sim step 1.00 ms, mean VFX events 0.73 ms
+  roof windows, mean ms a frame (windows vs all): t_sim 1.16/1.00  t_vfx 0.78/0.73  t_drained 1.07/0.98  f_view 7.99/6.51  g_fill 3.13/1.78  v_fighters 1.63/1.54  v_planet 0.57/0.52  f_hud_audio 0.36/0.54
+  worst roof-window frame 37.20 ms: t_sim 7.39  t_vfx 5.67  t_drained 1.50  f_view 21.18  g_fill 6.12  v_fighters 2.84  v_planet 2.28  f_hud_audio 0.56
+
+=== B brawl-1p: 2 valid run(s), 21598 frames
+  every frame                        median 9.66  p95 15.40  p99 19.16  worst 33.80  (21598 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 10.25  p95 15.61  p99 19.26  worst 33.80  (16960 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (18 events) median 11.87  p95 17.86  p99 24.81  worst 28.92  (485 frames)
+  ring swinging on 0.0% of frames; over 16.7 ms on 2.57%; mean sim step 0.93 ms, mean VFX events 0.79 ms
+
+=== C brawl-1p: 2 valid run(s), 21598 frames
+  every frame                        median 9.45  p95 18.14  p99 23.39  worst 1245.73  (21598 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 10.22  p95 19.14  p99 23.84  worst 38.84  (15677 frames)
+  30 frames from a roof contact (14 events) median 10.85  p95 20.44  p99 23.84  worst 26.99  (420 frames)
+  30 frames from a house down (14 events) median 12.89  p95 22.91  p99 27.63  worst 38.66  (360 frames)
+  ring swinging on 0.0% of frames; over 16.7 ms on 6.84%; mean sim step 1.00 ms, mean VFX events 0.75 ms
+  roof windows, mean ms a frame (windows vs all): t_sim 1.16/1.00  t_vfx 0.77/0.75  t_drained 1.07/0.99  f_view 7.96/6.49  g_fill 3.09/1.77  v_fighters 1.63/1.55  v_planet 0.57/0.52  f_hud_audio 0.37/0.58
+  worst roof-window frame 26.99 ms: t_sim 12.55  t_vfx 0.70  t_drained 2.45  f_view 9.86  g_fill 4.60  v_fighters 2.57  v_planet 0.69  f_hud_audio 0.59
+
+=== A brawl-2p: 2 valid run(s), 21598 frames
+  every frame                        median 20.16  p95 36.47  p99 42.36  worst 86.03  (21598 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 22.14  p95 36.99  p99 42.57  worst 86.03  (15978 frames)
+  30 frames from a roof contact (28 events) median 19.03  p95 39.97  p99 43.83  worst 51.11  (800 frames)
+  30 frames from a house down (40 events) median 25.86  p95 39.99  p99 44.07  worst 52.91  (1030 frames)
+  ring swinging on 0.0% of frames; over 16.7 ms on 66.32%; mean sim step 1.55 ms, mean VFX events 0.70 ms
+  roof windows, mean ms a frame (windows vs all): t_sim 1.74/1.55  t_vfx 1.05/0.70  t_drained 1.47/1.41  f_view 17.07/16.93  g_fill 1.92/1.76  v_fighters 3.85/3.51  v_planet 0.51/0.52  f_hud_audio 0.49/0.57
+  worst roof-window frame 51.11 ms: t_sim 8.47  t_vfx 2.09  t_drained 3.89  f_view 34.32  g_fill 1.07  v_fighters 5.38  v_planet 0.42  f_hud_audio 0.76
+
+=== B brawl-2p: 2 valid run(s), 21598 frames
+  every frame                        median 16.26  p95 43.10  p99 49.68  worst 73.30  (21598 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 17.49  p95 44.51  p99 50.15  worst 73.30  (15952 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (8 events) median 29.13  p95 48.06  p99 55.64  worst 67.15  (240 frames)
+  ring swinging on 0.0% of frames; over 16.7 ms on 47.94%; mean sim step 1.37 ms, mean VFX events 0.83 ms
+
+=== C brawl-2p: 2 valid run(s), 21598 frames
+  every frame                        median 20.07  p95 36.24  p99 42.28  worst 64.87  (21598 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 21.91  p95 36.87  p99 42.49  worst 64.87  (15942 frames)
+  30 frames from a roof contact (28 events) median 19.39  p95 40.62  p99 45.36  worst 48.56  (800 frames)
+  30 frames from a house down (38 events) median 25.53  p95 39.95  p99 45.36  worst 48.56  (998 frames)
+  ring swinging on 0.0% of frames; over 16.7 ms on 66.13%; mean sim step 1.55 ms, mean VFX events 0.70 ms
+  roof windows, mean ms a frame (windows vs all): t_sim 1.76/1.55  t_vfx 1.08/0.70  t_drained 1.46/1.40  f_view 17.08/16.73  g_fill 1.99/1.76  v_fighters 3.89/3.52  v_planet 0.52/0.52  f_hud_audio 0.50/0.57
+  worst roof-window frame 48.56 ms: t_sim 3.31  t_vfx 1.14  t_drained 2.98  f_view 34.79  g_fill 1.04  v_fighters 6.57  v_planet 0.74  f_hud_audio 0.62
+
+=== A fly-1p: 2 valid run(s), 14398 frames
+  every frame                        median 9.86  p95 10.81  p99 11.19  worst 22.80  (14398 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 9.94  p95 10.83  p99 11.21  worst 22.80  (13143 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (0 events) no frames
+  ring swinging on 0.0% of frames; over 16.7 ms on 0.01%; mean sim step 0.97 ms, mean VFX events 0.53 ms
+
+=== B fly-1p: 2 valid run(s), 14398 frames
+  every frame                        median 9.89  p95 10.78  p99 11.15  worst 20.77  (14398 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 9.98  p95 10.81  p99 11.17  worst 20.77  (12664 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (0 events) no frames
+  ring swinging on 0.0% of frames; over 16.7 ms on 0.02%; mean sim step 0.92 ms, mean VFX events 0.53 ms
+
+=== C fly-1p: 2 valid run(s), 14398 frames
+  every frame                        median 9.67  p95 10.54  p99 11.11  worst 23.63  (14398 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 9.73  p95 10.56  p99 11.13  worst 23.63  (13142 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (0 events) no frames
+  ring swinging on 0.0% of frames; over 16.7 ms on 0.01%; mean sim step 0.96 ms, mean VFX events 0.49 ms
+
+=== A fly-2p: 2 valid run(s), 14398 frames
+  every frame                        median 12.26  p95 13.44  p99 14.36  worst 22.80  (14398 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 12.28  p95 13.45  p99 14.35  worst 22.80  (13802 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (0 events) no frames
+  ring swinging on 0.0% of frames; over 16.7 ms on 0.16%; mean sim step 1.16 ms, mean VFX events 0.55 ms
+
+=== B fly-2p: 2 valid run(s), 14398 frames
+  every frame                        median 12.20  p95 13.40  p99 14.32  worst 28.95  (14398 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 12.24  p95 13.41  p99 14.32  worst 28.95  (13802 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (0 events) no frames
+  ring swinging on 0.0% of frames; over 16.7 ms on 0.11%; mean sim step 1.10 ms, mean VFX events 0.54 ms
+
+=== C fly-2p: 2 valid run(s), 14398 frames
+  every frame                        median 12.10  p95 13.95  p99 16.35  worst 45.87  (14398 frames)
+  ring swinging                      no frames
+  busy wave (top quarter of bodies)  median 12.12  p95 13.94  p99 16.36  worst 45.87  (13674 frames)
+  30 frames from a roof contact (0 events) no frames
+  30 frames from a house down (0 events) no frames
+  ring swinging on 0.0% of frames; over 16.7 ms on 0.76%; mean sim step 1.17 ms, mean VFX events 0.55 ms

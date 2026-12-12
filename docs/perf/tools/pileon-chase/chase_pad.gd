@@ -4,14 +4,37 @@ extends RefCounted
 ## sends a body and swings the ring). Seat 1 (the other PC's player) follows seat 0 and strikes on its own beat. No draw from the match's random stream.
 
 const FLIP: int = 1500      # ticks flying one way before turning round
-const RISE: int = 420       # ticks of one climb and dive
+const TILT_FLIP: int = 3000   # the tilt pad: ticks flying one way
+const RISE: int = 420      # ticks of one climb and dive
 
 
+static var bots: Dictionary = {}
+
+
+## Engine meta "chase_mode": "fly" (the default: flat out round the planet) or "brawl" (Netcode's NetBot.brawler, the checks' Pile-On bot: it keeps near the start, which is a town,
+## and throws heavies, so felled bodies are sent down into roofs). The bot does not read the state; one next() a tick a seat, in order.
 static func intent(S: SimState, seat: int, t: int) -> SimIntent:
+	if String(Engine.get_meta("chase_mode", "fly")) == "brawl":
+		if not bots.has(seat):
+			NetBot.brawler = true
+			bots[seat] = NetBot.new(int(Engine.get_meta("chase_seed", 77)), seat)
+		var a0 = S.fighters[seat]
+		if a0.out or a0.ai != null:
+			return SimIntent.new()
+		var b = bots[seat]
+		var packed: int = b.next()
+		return NetSession.intentOf(packed, b.word)   # as the net checks turn a bot's press into an intent
 	var i := SimIntent.new()
 	i.mode = 0
 	var a = S.fighters[seat]
 	if a.out or a.ai != null:
+		return i
+	if String(Engine.get_meta("chase_mode", "fly")) == "tilt":
+		# The one steady flight the ring's nudge reads (swing.json nudge: a human flat out, stick unchanged for steadySec, rival beyond rivalBeyond): the stick never
+		# moves and the dash never lets go, so it can lean the ring toward a place ahead. Its way turns every TILT_FLIP ticks.
+		i.mx = 1.0 if int(t / TILT_FLIP) % 2 == 0 else -1.0
+		i.my = 0.0
+		i.dash = true
 		return i
 	var way: float = 1.0 if int(t / FLIP) % 2 == 0 else -1.0
 	var phase: int = (t + seat * 97) % RISE
