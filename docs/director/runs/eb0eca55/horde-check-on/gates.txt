@@ -145,3 +145,21 @@ FAIL  the data's switch is off
 
 -- badname
 FAIL  --only: no section t99
+
+== THE REACH: T8 with only the grab_charge row flipped (2026-12-12). The second number is the lunge's longest step; 20 of them are its reach (66.7: 1,333; 58.3: 1,167)
+-- final-main
+ok    T8a (its body streaks off): no step of the flight is longer than the lunge's (64.0, against 66.7)
+ok    T8b (a still body): no step of the flight is longer than the lunge's (30.7, against 66.7)
+ok    T8b (a still body): the lunge lands, a hit, on the tick it was due (hit, tick 44, due 44)
+-- reach-main-plus-grab
+ok    T8a (its body streaks off): no step of the flight is longer than the lunge's (56.0, against 58.3)
+ok    T8b (a still body): no step of the flight is longer than the lunge's (11.5, against 58.3)
+ok    T8b (a still body): the lunge lands, a hit, on the tick it was due (hit, tick 49, due 49)
+-- reach-orb-less-grab
+ok    T8a (its body streaks off): no step of the flight is longer than the lunge's (64.0, against 66.7)
+ok    T8b (a still body): no step of the flight is longer than the lunge's (30.7, against 66.7)
+ok    T8b (a still body): the lunge lands, a hit, on the tick it was due (hit, tick 44, due 44)
+-- final-orb
+ok    T8a (its body streaks off): no step of the flight is longer than the lunge's (56.0, against 58.3)
+ok    T8b (a still body): no step of the flight is longer than the lunge's (11.5, against 58.3)
+ok    T8b (a still body): the lunge lands, a hit, on the tick it was due (hit, tick 49, due 49)

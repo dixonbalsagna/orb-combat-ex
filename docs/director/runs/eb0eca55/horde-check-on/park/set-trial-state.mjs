@@ -1,7 +1,7 @@
 // Puts a checkout's data in the state of Orb's Pile-On build (desktop-local-build --lan --trial), from the repo's own lists: every row of
 // tools/trial-switches.json and the build tool's LAN_ROWS. For a throwaway tree only (a CI checkout, a scratch copy): it edits the data files.
 //   node set-trial-state.mjs <repo root> <tree>
-// Reads every key back and exits 1 if one is wrong. A starting point for Tools (docs/director/pending/horde-check-on/README.md).
+// Reads every key back and exits 1 if one is wrong. A starting point for Tools (README.md beside it).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

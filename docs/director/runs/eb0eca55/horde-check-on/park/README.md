@@ -2,7 +2,7 @@
 
 Encounter, 2026-12-12, for the EP. `horde_check` failed 19 of its 281 rows on Orb's next build's data. No row showed a fault in the game: each took its "off" side from the data, or looked where the body used to be. With this patch each row sets the switches it is about.
 
-One file, `sim/director/tools/horde_check.gd`: a check, so no game code and no data change. Cut on `eb0eca552`; applies on `a7f202259`. It needs no grant.
+One file, `sim/director/tools/horde_check.gd`: a check, so no game code and no data change. Cut on `eb0eca552`, no grant needed. **Landed in `193f6d161`.**
 
 ## Result
 
@@ -40,15 +40,25 @@ Two rows passed without testing anything, and now they do:
 
 **Sections no longer leak.** Each one starts from the data's own switches. Before, T18 left the roof off for T19, T20, T22 and T23.
 
+## The punch is shorter in Orb's build
+
+In Pile-On a punch flies 1,333 units (17.8 body heights) on main and **1,167 (15.6)** in Orb's build. The trial row that does it is **`grab_charge`** (grab and charges).
+
+- **Why:** the row sets the lunge's speed to 2,600 units a second where main has 4,000 (`bands.lunge.speed` in `interrupts.json`). Pile-On uses the faster of that and flat-out flight, which is 3,500. A lunge lasts at most 20 ticks, so 3,500 gives 1,167 and 4,000 gives 1,333.
+- **A close punch also lands later.** The row raises the shortest lunge from 3 ticks to 8. At an enemy 2 body heights away, a light punch lands 14 ticks after the press, not 9 (0.23 s, not 0.15).
+- **Proof:** T8 with only that row flipped. Turned on over main's data it gives Orb's numbers; turned off in Orb's state it gives main's.
+- **On purpose or not:** Game Design chose 2,600 and 8 for the one-on-one (C1 in [grab-and-charges.md](../../../../../design/grab-and-charges.md)). That page doesn't mention Pile-On, which reads the same two values.
+- **QA's newest Pile-On read had the row on** ([its switches](../../../../../qa/runs/e3e708949/pileon-newest/switches-flight-on.txt)), so its numbers are for the shorter punch.
+
 ## Can the rows still fail?
 
-Yes. I put each row's fault back in the game's code, in scratch copies ([faults.py](../../runs/eb0eca55/horde-check-on/faults.py)), and every row in the table failed, in Orb's state. The row for the data's switch fails when `--trial` is used on main's data, or left out on Orb's. Every run is in [gates.txt](../../runs/eb0eca55/horde-check-on/gates.txt).
+Yes. I put each row's fault back in the game's code, in scratch copies ([faults.py](../faults.py)), and every row in the table failed, in Orb's state. The row for the data's switch fails when `--trial` is used on main's data, or left out on Orb's. Every run is in [gates.txt](../gates.txt).
 
 ## For Tools: the CI job
 
 Every push, as its own job:
 1. Import the project as the other jobs do.
-2. Put the checkout in Orb's state: `node docs/director/pending/horde-check-on/set-trial-state.mjs . .` Move it into `tools/` first, or use your own. It reads the two lists the build uses (`trial-switches.json`, `LAN_ROWS`) and reads every key back; on `50c46fcdc` it gave exactly the data the runs above used. Never run it on a tree you keep.
+2. Put the checkout in Orb's state: `node docs/director/runs/eb0eca55/horde-check-on/park/set-trial-state.mjs . .` Move it into `tools/` first, or use your own. It reads the two lists the build uses (`trial-switches.json`, `LAN_ROWS`) and reads every key back; on `50c46fcdc` it gave exactly the data the runs above used. Never run it on a tree you keep.
 3. `node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial`
 
 Leave out `--verdict`, as main's step does: it can't read this check's last line. The check's own exit code fails the job.
@@ -59,4 +69,4 @@ Leave out `--verdict`, as main's step does: it can't read this check's last line
 
 ## What this doesn't cover
 
-`horde_check` only. Simulation's rows landed in `a7f202259`; the World, Camera, Audio and Animation rows in their [table](../../../sim/runs/a959d9817/switches-on/README.md) are their own.
+`horde_check` only. Simulation's rows landed in `a7f202259`; the World, Camera, Audio and Animation rows in their [table](../../../../../sim/runs/a959d9817/switches-on/README.md) are their own.
