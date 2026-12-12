@@ -1,0 +1,147 @@
+horde-check-on: every run (Encounter, 2026-12-12). Trees cut from eb0eca552; headless, through tools/godot-run.sh, at most 3 at once, below normal. FAIL lines cut at 300 characters.
+
+== BEFORE: the check on main, in Orb's state and with one switch changed
+04:47:20 t8-main exit 0 in 17 s; script errors 0; HORDE: 6 check(s), 0 failed
+04:47:20 t8-three exit 1 in 17 s; script errors 0; HORDE: 6 check(s), 2 failed
+04:47:21 t8-orb exit 1 in 18 s; script errors 0; HORDE: 6 check(s), 2 failed
+04:47:38 t8-three-noroof exit 0 in 17 s; script errors 0; HORDE: 6 check(s), 0 failed
+04:47:38 t8-three-nopack exit 1 in 17 s; script errors 0; HORDE: 6 check(s), 2 failed
+04:47:38 t8-three-noflight exit 1 in 17 s; script errors 0; HORDE: 6 check(s), 2 failed
+04:47:55 t8-main-roof exit 1 in 16 s; script errors 0; HORDE: 6 check(s), 2 failed
+04:47:56 t8-orb-notarget exit 1 in 17 s; script errors 0; HORDE: 6 check(s), 2 failed
+04:48:49 t16-three-113 exit 1 in 42 s; script errors 0; HORDE: 7 check(s), 1 failed
+04:48:57 t16-orb-113 exit 0 in 50 s; script errors 0; HORDE: 7 check(s), 0 failed
+05:03:08 full-orb exit 1 in 902 s; script errors 0; HORDE: 281 check(s), 19 failed
+05:04:04 alone-t17-19 exit 0 in 37 s; script errors 0; HORDE: 14 check(s), 0 failed
+05:04:07 alone-t23 exit 0 in 40 s; script errors 0; HORDE: 9 check(s), 0 failed
+05:04:31 alone-t18-24 exit 0 in 27 s; script errors 0; HORDE: 6 check(s), 0 failed
+05:05:09 alone-t20-22 exit 1 in 102 s; script errors 0; HORDE: 12 check(s), 3 failed
+05:06:06 noflight-t18-21 exit 0 in 119 s; script errors 0; HORDE: 17 check(s), 0 failed
+alone done
+
+-- full-orb (Orb's state)
+FAIL  the data's switch is off
+FAIL  switch off: no horde state, two fighters
+FAIL  the file is in a replay's data hash only with the horde on
+FAIL  switch on: the run and five slots (9)
+FAIL  reading 4: never more than 3 places in (3), the list always 5
+FAIL  reading 15: the second pad's fighter is in the list on the tick after the join
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (0.0, against 58.3)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick -1, due 49)
+FAIL  T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 718, the block at 704)
+FAIL  T15: on, a press sizes the seat's integers to the target's block (718)
+FAIL  T16 state: a press sizes the seat's block to 14 with the hold off (the kept target's) and 14 with it on
+FAIL  T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house -1 units off (reach 2250), ahead, its roof below; the seat's ration mark set; roofWhy  (none)
+FAIL  T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does ( | )
+FAIL  T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is ([] | [])
+FAIL  T20 counting: a flier counts toward no seat's pack (the next arrival's seat 0 with it on; 0 with it off, the sent body still in its place)
+FAIL  T20 off: a horde match has its five slots and a heavy's felled body flies on in its place, as before
+FAIL  T20 seeded: with heavies, places in the fight 1.58 a tick on against 1.58 off; 25 carried, at most 2 flying at once (seat 0's two)
+FAIL  T21 staged: a felled fodder by the start town is sent into a row-0 house 0 off the blow's line in depth, bent 0.00 (tan; 20 degrees is 0.36, 45.0 is 1.00): the allowance lets it in ([])
+FAIL  T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose ; roofWhy ; house [])
+HORDE: 281 check(s), 19 failed
+
+-- T8a, tick 41 (the wind-up's end): path against reach
+main: tick 41: path 1293 (dx 1292, dy 41) of reach 1333 | body slot 2 out false phase 1 kind 1 rush true y 3565 over ground 9
+orb: tick 41: path 1573 (dx 1292, dy 897) of reach 1167 | body slot 2 out false phase 1 kind 1 rush true y 3245 over ground 
+three: tick 41: path 1573 (dx 1292, dy 897) of reach 1333 | body slot 2 out false phase 1 kind 1 rush true y 3245 over ground 
+three-noroof: tick 41: path 1293 (dx 1292, dy 41) of reach 1333 | body slot 2 out false phase 1 kind 1 rush true y 3565 over ground 9
+three-nopack: tick 41: path 1573 (dx 1292, dy 897) of reach 1333 | body slot 2 out false phase 1 kind 1 rush true y 3245 over ground 
+three-noflight: tick 41: path 1573 (dx 1292, dy 897) of reach 1333 | body slot 2 out false phase 1 kind 1 rush true y 3245 over ground 
+main-roof: tick 41: path 1573 (dx 1292, dy 897) of reach 1333 | body slot 2 out false phase 1 kind 1 rush true y 3245 over ground 
+orb-notarget: tick 41: path 1573 (dx 1292, dy 897) of reach 1167 | body slot 2 out false phase 1 kind 1 rush true y 3245 over ground 
+
+-- T16 runs at gap 113, the leash
+HCO LEASH tick 3731 seat 0 body 4: gap 2252.33 at the moment (leash 2250.0), grew true
+HCO LEASH tick 3731 seat 0 body 4: gap 2252.33 at the moment (leash 2250.0), grew true
+HCO UNEXPLAINED seed 7 hold true blind false t 3730 tick 3731 seat 0 (leash): p4 -> p4, cues [["leash", -1], ["hold", 4]] | to the old target 2189.7 before the tick, 2242.4 after (leash 2250.0, reach 1333.3) | hold's go 0 before, 1 after | PROTAGONIST HOLDS TO GO: take: after REFERENCE (p5), whom he
+
+== AFTER: the patched check
+05:33:12 trial-on-main exit 1 in 23 s; script errors 0; HORDE: 16 check(s), 2 failed
+05:33:35 notrial-on-orb exit 1 in 23 s; script errors 0; HORDE: 15 check(s), 1 failed
+05:33:43 badname exit 1 in 8 s; script errors 0; HORDE: 1 check(s), 1 failed
+05:35:14 t16-three113 exit 0 in 91 s; script errors 0; HORDE: 45 check(s), 0 failed
+05:48:10 final-main exit 0 in 577 s; script errors 0; HORDE: 283 check(s), 0 failed
+05:49:17 final-three exit 0 in 644 s; script errors 0; HORDE: 283 check(s), 0 failed
+05:50:58 final-orb exit 0 in 745 s; script errors 0; HORDE: 284 check(s), 0 failed
+
+== FAULTS PUT BACK (faults.py)
+05:31:23 x2-orb exit 1 in 270 s; script errors 0; HORDE: 95 check(s), 13 failed
+05:31:23 x3-orb exit 1 in 270 s; script errors 0; HORDE: 35 check(s), 7 failed
+05:32:49 x4-orb exit 1 in 86 s; script errors 0; HORDE: 13 check(s), 1 failed
+05:33:09 x1-orb exit 1 in 376 s; script errors 0; HORDE: 95 check(s), 12 failed
+05:35:08 x2-main exit 1 in 225 s; script errors 0; HORDE: 94 check(s), 8 failed
+05:38:27 x1-main exit 1 in 318 s; script errors 0; HORDE: 94 check(s), 10 failed
+
+-- x1-orb
+FAIL  switch off: no horde state, two fighters
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (112.0, against 58.3)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 0, spent at tick 91, due 49)
+FAIL  T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 708, the block at 704)
+FAIL  T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most 387, the block at 704)
+FAIL  T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take 12, an enemy on him at the hold's tick 0, pointed 16, fell 49, the leash 2, escape 0, a press 13) t 136 seat 0 (leash): true p3 -> false p3, cues [["leash", -1]] (pressed false, stick 1.00 0.00)
+FAIL  T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does (ROOF SMASH#481 1003|DRIVE DOWN 48|UPPERCUT 15|SMASH ACROSS - | ROOF SMASH#481 998|DRIVE DOWN 49|UPPERCUT 15|SMASH ACROSS -5)
+FAIL  T18 town: 120 ticks after a roof send, with 2 houses standing in wave 1 the ration is still closed; with 3 open; in wave 6 open; 180 ticks after, open ([true, true, true, true])
+FAIL  T20 counting: a flier counts toward no seat's pack (the next arrival's seat 1 with it on; 1 with it off, the sent body still in its place)
+FAIL  T21 staged: a felled fodder by the start town is sent into a row-0 house 0 off the blow's line in depth, bent 0.00 (tan; 20 degrees is 0.36, 45.0 is 1.00): the allowance lets it in ([])
+FAIL  T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose ; roofWhy ; house [])
+FAIL  T21 bounds: every house the allowance let in was within 600.0 in depth and 45.0 degrees (0 of 0, staged and seeded); 170 past a bound turned away
+
+-- x2-orb
+FAIL  a setup that says nothing takes the data's switch (false, 2 fighters)
+FAIL  the file is in a replay's data hash only with the horde on
+FAIL  switch on: the run and five slots, nine with flight on [9, 9]; with the data's own flight switch 9
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (584.2, against 58.3)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick 49, due 49)
+FAIL  T15: on, a press sizes the seat's integers to the target's block (14 past its start; 14 with the roof send on, whose integers follow it)
+FAIL  T16 state: a press sizes the seat's block to 14 with the hold off (the kept target's) and 14 with it on; to 14 and 14 with the roof send on
+FAIL  T18 force: at roof.forceMul 1.25 the same roof send leaves at 1643 against 1643 at 1 (x1.00), still ROOF SMASH (ROOF SMASH)
+FAIL  T20 counting: a flier counts toward no seat's pack (the next arrival's seat 0 with it on; 0 with it off, the sent body still in its place)
+FAIL  T20 off: a horde match has its five slots and a heavy's felled body flies on in its place, as before
+FAIL  T20 seeded: with heavies, places in the fight 2.45 a tick on against 2.45 off; 43 carried, at most 2 flying at once (seat 0's two)
+FAIL  T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose ROOF SMASH; roofWhy offered; house [1.0, 437.499276503659, 187.5, 277.514830548316])
+FAIL  T21 hard row, the allowance off: 15 roof sends, none bent more than 20 degrees (13); the cone's refusals by row { "row 1": 28, "row 2": 93 }
+
+-- x3-orb
+FAIL  reading 4: never more than 3 places in (3), the list always 9
+FAIL  reading 15: the second pad's fighter is in the list on the tick after the join
+FAIL  T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house -1 units off (reach 2250), ahead, its roof below; the seat's ration mark set; roofWhy  (none)
+FAIL  T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does ( | )
+FAIL  T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is ([] | [])
+FAIL  T18 force: no staged offer to send again at roof.forceMul 1.25
+FAIL  T18 no-offer read: on, the run's hash is the one it has off (f95d2b9561dbb786, f95d2b9561dbb786); 38 felling sends read: { "": 38 }
+
+-- x4-orb
+FAIL  T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is (["DRIVE DOWN", "KNOCK BACK", "UPPERCUT", "ROOF SMASH", "SMASH ACROSS"] | ["ROOF SMASH", "DRIVE DOWN", "UPPERCUT", "SMASH ACROSS"])
+
+-- x1-main
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (84.0, against 66.7)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 0, spent at tick 88, due 44)
+FAIL  T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 708, the block at 704)
+FAIL  T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take 17, an enemy on him at the hold's tick 0, pointed 24, fell 59, the leash 3, escape 0, a press 21) t 2540 seat 0 (leash): true p4 -> false p4, cues [["leash", -1]] (pressed false, stick 1.00 0.00)
+FAIL  T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does (ROOF SMASH#481 1003|DRIVE DOWN 48|UPPERCUT 15|SMASH ACROSS - | ROOF SMASH#481 998|DRIVE DOWN 49|UPPERCUT 15|SMASH ACROSS -5)
+FAIL  T18 town: 120 ticks after a roof send, with 2 houses standing in wave 1 the ration is still closed; with 3 open; in wave 6 open; 180 ticks after, open ([true, true, true, true])
+FAIL  T20 counting: a flier counts toward no seat's pack (the next arrival's seat 1 with it on; 1 with it off, the sent body still in its place)
+FAIL  T21 staged: a felled fodder by the start town is sent into a row-0 house 0 off the blow's line in depth, bent 0.00 (tan; 20 degrees is 0.36, 45.0 is 1.00): the allowance lets it in ([])
+FAIL  T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose ; roofWhy ; house [])
+FAIL  T21 bounds: every house the allowance let in was within 600.0 in depth and 45.0 degrees (0 of 0, staged and seeded); 122 past a bound turned away
+
+-- x2-main
+FAIL  the file is in a replay's data hash only with the horde on
+FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (723.7, against 66.7)
+FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick 44, due 44)
+FAIL  T15: on, a press sizes the seat's integers to the target's block (14 past its start; 14 with the roof send on, whose integers follow it)
+FAIL  T16 state: a press sizes the seat's block to 14 with the hold off (the kept target's) and 14 with it on; to 14 and 14 with the roof send on
+FAIL  T18 force: at roof.forceMul 1.25 the same roof send leaves at 1643 against 1643 at 1 (x1.00), still ROOF SMASH (ROOF SMASH)
+FAIL  T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose ROOF SMASH; roofWhy offered; house [1.0, 437.499276503659, 187.5, 277.514830548316])
+FAIL  T21 hard row, the allowance off: 11 roof sends, none bent more than 20 degrees (10); the cone's refusals by row { "row 1": 16, "row 2": 54 }
+
+-- trial-on-main
+FAIL  --trial: every key of the trial list is on in the data (23 keys, 23 not: reduced_pan_cap pieces.reducedPanCap is false, brawl_hits enabled is false, reduced_layout_calm pieces.reducedLayoutCalm is false, music enabled is false, landmark_swing landmark.enabled is false, look_profiles enabled is
+FAIL  the data's switch is on (--trial)
+
+-- notrial-on-orb
+FAIL  the data's switch is off
+
+-- badname
+FAIL  --only: no section t99

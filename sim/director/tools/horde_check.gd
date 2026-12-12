@@ -16,9 +16,17 @@ extends SceneTree
 ## against a control (the hold off, a tap, a short hold, or letting go blind), the no-target take, the far cone and the leash; seeded runs with
 ## holds: 0 chase ticks without the attack held, flights only at the flier's own target and never faster than flat out, 0 holds that go nowhere,
 ## 0 unexplained target changes; and the hold's integers sized only with it on.
+## The switches (Encounter, 2026-12-12, horde-check-on): a row about a switch sets that switch itself, on and off; every other row plays in the
+## data's own state, and each section starts from it (_own). So it passes on main's data and with Orb's trial switches on in the data. On such a
+## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
+## -- --only=t8,t20 runs those sections alone.
+
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24"]
 
 var fails: int = 0
 var checks: int = 0
+var trial: bool = false    # -- --trial: the tree has Orb's trial switches on in its data
+var own: Dictionary = {}   # the data's own switches (_ownRead), put back before every section
 
 
 func ok(c: bool, what: String) -> void:
@@ -28,6 +36,42 @@ func ok(c: bool, what: String) -> void:
 		print("FAIL  " + what)
 	else:
 		print("ok    " + what)
+
+
+## The data's own switches, read before anything is set; and put back.
+func _ownRead() -> void:
+	own = {"roof": WorldBrunt.roofOn(), "pack": WorldBrunt.packLandOn(), "target": bool(DirInterrupt.data().target.enabled), "hold": bool(DirInterrupt.data().target.hold.enabled)}
+
+
+func _own() -> void:
+	WorldBrunt.setRoof(own.roof)
+	WorldBrunt.setPackLand(own.pack)
+	_tOn(own.target)
+	_hOn(own.hold)
+
+
+## A horde match's slots with the data's own flight switch: the seats and the places, five; with it on, two flight slots a seat more, nine.
+func _slots() -> int:
+	return 9 if SimHorde.flightsFor({}) > 0 else 5
+
+
+## --trial: every key of every row in tools/trial-switches.json holds its `to` in this tree's data, and Pile-On is on in it: a run that is to
+## cover Orb's state never passes on main's.
+func _trialState() -> void:
+	print("-- the data's state: Orb's trial switches")
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trial-switches.json"))
+	var rows: Array = doc.rows if doc is Dictionary and doc.get("rows") is Array else []
+	var keys: int = 0
+	var wrong: Array = []
+	for row in rows:
+		for k in [row] + (row.get("more", []) as Array):
+			keys += 1
+			var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
+			for part in k.path:
+				at = at.get(part) if at is Dictionary else null
+			if str(at) != str(k.to):
+				wrong.append("%s %s is %s" % [String(row.id), ".".join(PackedStringArray(k.path)), str(at)])
+	ok(keys > 0 and wrong.is_empty() and SimHorde.enabled(), "--trial: every key of the trial list is on in the data (%d keys, %d not: %s), and Pile-On too (%s)" % [keys, wrong.size(), ", ".join(PackedStringArray(wrong)), str(SimHorde.enabled())])
 
 
 func _horde(seed: int = 5, two: bool = false, more: Dictionary = {}) -> SimState:
@@ -62,17 +106,26 @@ func _run(S: SimState, ticks: int, every: int = 60) -> Array:
 func _t1() -> void:
 	print("-- T1: the state, the slots, the hash")
 	ok(SimHorde.errors().is_empty(), "the data loads with no error %s" % str(SimHorde.errors()))
-	ok(not SimHorde.enabled(), "the data's switch is off")
-	# the switch off: a match as it was
+	ok(SimHorde.enabled() == trial, "the data's switch is %s" % ("on (--trial)" if trial else "off"))
+	# the switch off: a match as it was; a setup that says nothing takes the data's
 	var S0 := SimCore.createSim()
-	SimCore.newMatch(S0, 5, {"p1": false, "p2": true}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	SimCore.newMatch(S0, 5, {"p1": false, "p2": true}, {"horde": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
 	ok(not S0.hordeOn and S0.horde == null and S0.fighters.size() == 2 and S0.fighters[0].hd == null, "switch off: no horde state, two fighters")
-	var dOff: String = SimReplay.dataHash({})
+	var Sd := SimCore.createSim()
+	SimCore.newMatch(Sd, 5, {"p1": false, "p2": true}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	ok(Sd.hordeOn == SimHorde.enabled() and Sd.fighters.size() == (_slots() if SimHorde.enabled() else 2), "a setup that says nothing takes the data's switch (%s, %d fighters)" % [str(Sd.hordeOn), Sd.fighters.size()])
+	SimCore.dispose(Sd)
+	var dOff: String = SimReplay.dataHash({"horde": false})
 	var dOn: String = SimReplay.dataHash({"horde": true})
-	ok(dOff != dOn, "the file is in a replay's data hash only with the horde on")
-	# the switch on
+	ok(dOff != dOn and SimReplay.dataHash({}) == (dOn if SimHorde.enabled() else dOff), "the file is in a replay's data hash only with the horde on")
+	# the switch on: five slots with flight off, nine with it on (two flight slots a seat)
+	var sizes: Array = []
+	for fl in [false, true]:
+		var Sz := _horde(5, false, {"hordeFlight": fl})
+		sizes.append(Sz.fighters.size())
+		SimCore.dispose(Sz)
 	var S := _horde()
-	ok(S.hordeOn and S.horde != null and S.fighters.size() == 5, "switch on: the run and five slots (%d)" % S.fighters.size())
+	ok(S.hordeOn and S.horde != null and sizes == [5, 9] and S.fighters.size() == _slots(), "switch on: the run and five slots, nine with flight on %s; with the data's own flight switch %d" % [str(sizes), S.fighters.size()])
 	var a = S.fighters[0]
 	var seat2 = S.fighters[1]
 	ok(a.hd.kind == 0 and a.hd.phase == 2 and not a.out and a.hd.was == 1, "seat 0, a pad: in the fight")
@@ -119,7 +172,7 @@ func _diff(a, b, path: String, skip: Array, depth: int, out: Array) -> void:
 
 ## A scripted run: every place in the fight falls `after` ticks after it came in. Returns the readings.
 func _scripted(S: SimState, after: int, ticks: int, ref = null, idle: bool = false) -> Dictionary:
-	var r := {"maxIn": 0, "size5": true, "refills": 0, "diffs": [], "awayHit": 0, "awayPower": 0, "packTier": 0, "hs": [], "endT": -1, "waves": 0}
+	var r := {"maxIn": 0, "sizeKept": true, "refills": 0, "diffs": [], "awayHit": 0, "awayPower": 0, "packTier": 0, "hs": [], "endT": -1, "waves": 0}
 	var since: Array = [0, 0, 0, 0, 0]
 	var pw: Array = []
 	for f in S.fighters:
@@ -166,7 +219,7 @@ func _scripted(S: SimState, after: int, ticks: int, ref = null, idle: bool = fal
 					if since[k] >= after and f.hd.phase != 6:
 						DirHorde.fell(S, k, 1)
 		r.maxIn = maxi(r.maxIn, n)
-		r.size5 = r.size5 and S.fighters.size() == 5
+		r.sizeKept = r.sizeKept and S.fighters.size() == _slots()
 		if t % 300 == 299:
 			r.hs.append(SimHash.stateHash(S).gameplay)
 		if SimCore.ended(S):
@@ -186,7 +239,7 @@ func _t2() -> void:
 		for d in r.diffs:
 			print("  " + d)
 	ok(r.diffs.is_empty(), "reading 3: a body made fresh equals a new match's body (position, keys, horde state aside)")
-	ok(r.maxIn <= 3 and r.size5, "reading 4: never more than 3 places in (%d), the list always 5" % r.maxIn)
+	ok(r.maxIn <= 3 and r.sizeKept, "reading 4: never more than 3 places in (%d), the list always %d" % [r.maxIn, _slots()])
 	ok(r.awayHit == 0 and r.awayPower == 0, "reading 20: no hit on an away body (%d), no power gained by one (%d)" % [r.awayHit, r.awayPower])
 	ok(r.packTier == 0, "reading 20: a pack body's power stays at nothing (%d ticks above)" % r.packTier)
 	ok(r.waves == 8 and r.endT > 0 and S.horde.over == 1, "eight waves, then the run ends cleared (waves %d, over %d at tick %d)" % [r.waves, S.horde.over, r.endT])
@@ -397,7 +450,7 @@ func _t5() -> void:
 	rec.toggle(1)   # a pad joins
 	var t0: int = 600
 	_recStep(rec, t0)
-	ok(not b.out and b.ai == null and b.hd.phase == 2 and b.hd.was == 1 and S.fighters.size() == 5, "reading 15: the second pad's fighter is in the list on the tick after the join")
+	ok(not b.out and b.ai == null and b.hd.phase == 2 and b.hd.was == 1 and S.fighters.size() == _slots(), "reading 15: the second pad's fighter is in the list on the tick after the join")
 	var x0: float = b.x
 	for t in [t0 + 1, t0 + 2]:
 		var held := SimIntent.new()
@@ -772,8 +825,10 @@ func _t7leave() -> void:
 
 
 ## T8 (Simulation's G3, 2026-12-06): a lunge is paced by distance at the lunge's speed. (a) Its body streaks off during the wind-up, faster than
-## the lunge (an arrival's streak, 3,000 units in 16 ticks): no step of the flight is longer than the lunge's, the flight stops once the body is
-## beyond the lunge's reach, and the blow is spent at once as a whiff. (b) A lunge at a still body lands, a hit, on the tick it was due.
+## the lunge, over open ground, so that the wind-up ends with it at 0.96 of the lunge's reach and the next tick past it (from the reach, which the
+## match's flat-out flight sets; it was 3,000 units in 16 ticks along the ground, which a start by high ground lifted past the reach before the
+## flight): no step of the flight is longer than the lunge's, the flight stops once the body is beyond the lunge's reach, and the blow is spent at
+## once as a whiff. (b) A lunge at a still body lands, a hit, on the tick it was due.
 func _t8() -> void:
 	print("-- T8: a lunge is paced by distance")
 	for streak in [true, false]:
@@ -806,6 +861,11 @@ func _t8one(streak: bool) -> void:
 	M.vx = 0.0
 	M.vy = 0.0
 	M.rush = null
+	if streak:   # level, with no ground in the streak's way
+		var top: float = -INF
+		for j in range(-2, 41):
+			top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(M.x + float(j) * 100.0)))
+		M.y = top + 4.0 * DirBands.BH
 	A.x = SimWrap.wrap(M.x - 2.0 * DirBands.BH)   # past the step-in, inside the lunge's reach: a wind-up, then the flight
 	A.y = M.y
 	A.face = 1.0
@@ -820,9 +880,10 @@ func _t8one(streak: bool) -> void:
 	var mi: int = S.fighters.find(M)
 	var due: int = A.hd.at
 	if streak:
-		M.hd.phase = 1   # an arrival's streak, away from the seat
+		M.hd.phase = 1   # an arrival's streak, away from the seat: 15 even steps, the wind-up's last one to 0.96 of the reach
+		var away: float = (0.96 * DirHorde.lungeReach(S) - (2.0 * DirBands.BH - DirHorde._offset())) / float(A.hd.t - S.tick)
 		var r := SimState.Rush.new()
-		r.px = SimWrap.wrap(M.x + 3000.0)
+		r.px = SimWrap.wrap(M.x + 15.0 * away)
 		r.py = M.y
 		r.pz = M.z
 		r.end = S.T + 16.0 * SimConst.DT
@@ -1835,6 +1896,19 @@ func _changes(seed: int, two: bool, ticks: int, on: bool, wave: int) -> Dictiona
 	return _changesOn(seed, two, ticks, wave) if on else _changesOff(seed, two, ticks, wave)
 
 
+## The gap from seat A to body M as the leash read it this tick. The leash is read before a hold's first step, which the director makes on the same
+## tick, so where that step was made it is taken back: straight away from the body the hold flies after, by the first step's length.
+func _gapAtLeash(S: SimState, A, M, mayStart: bool) -> float:
+	if not mayStart or DirHorde._tg(A, DirHorde.T_GO) != 1 or DirHorde._tg(A, DirHorde.T_HT) == 0:
+		return DirBands.dist(A, M)
+	var h: Dictionary = DirInterrupt.data().target.hold
+	var T = S.fighters[DirHorde._tg(A, DirHorde.T_HT) - 1]
+	var dx: float = SimWrap.sdx(A.x, T.x)
+	var dy: float = T.y - A.y
+	var u: float = SimShots.flatOut(S, A) * float(h.speedMul) * minf(1.0, 1.0 / float(maxi(1, int(h.easeTicks)))) * SimConst.DT / maxf(1.0, SimDetMath.hypot(dx, dy))
+	return SimDetMath.hypot(SimWrap.sdx(SimWrap.wrap(A.x - dx * u), M.x), M.y - (A.y - dy * u))
+
+
 func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false, blind: bool = false) -> Dictionary:
 	_tOn(true)
 	_hOn(hold)
@@ -1917,7 +1991,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 						tally = "kept"   # the step alone explains it: the new target within stringStepBh, or nobody
 						fine = stepB and (c[1] < 0 or DirBands.dist(A, S.fighters[c[1]]) <= step + 1.0e-6)
 				elif why == "leash":
-					fine = curHas and DirBands.dist(A, S.fighters[cur]) > lsh and (not hold or cur != w[2] or DirBands.dist(A, S.fighters[cur]) > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
+					var gap: float = _gapAtLeash(S, A, S.fighters[cur], hold and int(w[8]) != 1)
+					fine = curHas and gap > lsh and (not hold or cur != w[2] or gap > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
 				elif why == "hold":
 					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
 				elif why == "escape":
@@ -2182,6 +2257,7 @@ func _t15() -> void:
 	print("-- T15: the target's integers")
 	var b: int = DirHorde._tb()
 	_tOn(false)
+	WorldBrunt.setRoof(false)   # (the roof send keeps its own integers past the target's: with it on the block is written for it)
 	var S := _horde(5, true, PLAYS)
 	var most: int = 0
 	for t in range(3000):
@@ -2191,11 +2267,13 @@ func _t15() -> void:
 		for s in range(2):
 			most = maxi(most, S.fighters[s].act.dirI.size())
 	SimCore.dispose(S)
+	WorldBrunt.setRoof(own.roof)
 	ok(most <= b, "T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most %d, the block at %d)" % [most, b])
 	var su: Dictionary = PLAYS.duplicate(true)
-	su.merge({"intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	su.merge({"horde": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
 	var V := SimCore.createSim()
 	SimCore.newMatch(V, 5, {"p1": true, "p2": true}, su)
+	var duel: bool = not V.hordeOn and V.fighters.size() == 2
 	var big: int = 0
 	for _t in range(6000):
 		SimCore.step(V, [null, null])
@@ -2204,13 +2282,20 @@ func _t15() -> void:
 		for f in V.fighters:
 			big = maxi(big, f.act.dirI.size())
 	SimCore.dispose(V)
-	ok(big <= b, "T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most %d, the block at %d)" % [big, b])
+	ok(duel and big <= b, "T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most %d, the block at %d)" % [big, b])
 	_tOn(true)
-	var T := _stage([[1.0, 0.0, 1]], 1.0)
-	_press(T, _x())
-	ok(T.fighters[0].act.dirI.size() == b + DirHorde.T_N and DirHorde.hasTarget(T.fighters[0]), "T15: on, a press sizes the seat's integers to the target's block (%d)" % T.fighters[0].act.dirI.size())
-	SimCore.dispose(T)
-	_tOn(false)
+	_hOn(false)
+	var sz: Array = []
+	var has: bool = true
+	for roof in [false, true]:
+		WorldBrunt.setRoof(roof)
+		var T := _stage([[1.0, 0.0, 1]], 1.0)
+		_press(T, _x())
+		sz.append(T.fighters[0].act.dirI.size() - b)
+		has = has and DirHorde.hasTarget(T.fighters[0])
+		SimCore.dispose(T)
+	ok(sz == [DirHorde.T_N, DirHorde.T_RN] and has, "T15: on, a press sizes the seat's integers to the target's block (%d past its start; %d with the roof send on, whose integers follow it)" % sz)
+	_own()
 
 
 ## One staged tick with seat 0's intent i: how far seat 0 moved, whether it flies (T_GO), its target, its blow, this tick's cues and HOLD feed.
@@ -3053,7 +3138,7 @@ func _t18() -> void:
 			DirHorde._fell(S, A, M, 3)
 			var why: String = DirLaunch.roofWhy
 			for e in S.out.fx:
-				if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+				if String(e.type) == "launch_plan" and int(e.target) == S.fighters.find(M):   # (the body: with flight on its fall has moved it to a flight slot)
 					var t: String = String(e.text)
 					if t.contains("ROOF SMASH"):
 						var bi: int = int(t.split("ROOF SMASH#")[1].split(" ")[0])
@@ -3069,7 +3154,7 @@ func _t18() -> void:
 						M2.hd.worth = 1.0
 						S.out.fx.clear()
 						DirHorde._fell(S, A, M2, 3)
-						got.second = _planText(S, SimHorde.seats + 1)
+						got.second = _planText(S, M2)
 						A.act.dirI[DirHorde._tb() + DirHorde.T_ROOF] = S.tick + 1 - int(d.roof.rationTicks)   # as if the last roof send was rationTicks ago
 						var M3 = S.fighters[SimHorde.seats + 2]
 						SimHorde.fresh(S, SimHorde.seats + 2, "REFERENCE", SimWrap.wrap(A.x + face * 1.5 * BHU), A.y)
@@ -3079,7 +3164,7 @@ func _t18() -> void:
 						M3.hd.worth = 1.0
 						S.out.fx.clear()
 						DirHorde._fell(S, A, M3, 3)
-						got.third = _planText(S, SimHorde.seats + 2)
+						got.third = _planText(S, M3)
 						# a fight's launch (the default: roof false) on the same scene offers none; the control, roof true, does
 						var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
 						var M4 = S.fighters[SimHorde.seats + 2]
@@ -3111,12 +3196,14 @@ func _t18() -> void:
 		DirHorde._fell(S5, A5, M6, 3)
 		var chosen5: String = ""
 		for e in S5.out.fx:
-			if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+			if String(e.type) == "launch_plan" and int(e.target) == S5.fighters.find(M6):
 				chosen5 = String(e.chosen)
 		var v2: float = SimDetMath.hypot(M6.vx, M6.vy)
 		SimCore.dispose(S5)
 		d.roof.forceMul = keepMul
 		ok(chosen5 == "ROOF SMASH" and v2 > float(got.v1) * 1.1, "T18 force: at roof.forceMul 1.25 the same roof send leaves at %.0f against %.0f at 1 (x%.2f), still ROOF SMASH (%s)" % [v2, float(got.v1), v2 / maxf(1.0, float(got.v1)), chosen5])
+	else:
+		ok(false, "T18 force: no staged offer to send again at roof.forceMul 1.25")
 	d.roof.bonus = keepBonus
 	# the town's longer ration: while the start town has fewer than roof.town.minHouses before wave roof.town.beforeWave, a roof send waits roof.town.rationTicks
 	var S6 := _stage([[30.0, 0.0, 1]], 1.0)
@@ -3218,10 +3305,10 @@ func _t18() -> void:
 	ok(not offAll.has("ROOF SMASH") and not DirHorde.roofOn(), "T18 off: with World's switch off, even a pack fall's ask offers no roof (%s)" % str(offAll))
 
 
-## The launch_plan line of a pack body's fall this tick (its candidates), or "".
-func _planText(S: SimState, k: int) -> String:
+## The launch_plan line of pack body M's fall this tick (its candidates), or "", in whichever slot the fall left it (a flight slot with flight on).
+func _planText(S: SimState, M) -> String:
 	for e in S.out.fx:
-		if String(e.type) == "launch_plan" and int(e.target) == k:
+		if String(e.type) == "launch_plan" and int(e.target) == S.fighters.find(M):
 			return String(e.text)
 	return ""
 
@@ -3353,6 +3440,7 @@ func _shrugRun(seed: int, ticks: int) -> Array:
 func _t20() -> void:
 	print("-- T20: the refill at the fall (GB-019)")
 	var FL: Dictionary = {"hordeFlight": true}
+	var NO: Dictionary = {"hordeFlight": false}
 	var pe: int = SimHorde.placeEnd()
 	var rt: int = int(SimHorde.data().respawn.ticks)
 	# a heavy fall, on: carried into seat 0's first flight slot, said; the place refills respawn.ticks later while the flier flies; it lands and parks
@@ -3413,7 +3501,7 @@ func _t20() -> void:
 	# (the smaller due breaks the tie of none against none); the control, flight off, leaves the sent body in its place, counted for seat 0
 	var mk: Array = []
 	for fl in [true, false]:
-		var S4 := _stage([[1.5, 0.0, 1]], 1.0, true, FL if fl else {})
+		var S4 := _stage([[1.5, 0.0, 1]], 1.0, true, FL if fl else NO)
 		S4.fighters[1].out = false
 		S4.fighters[0].hd.due = 0
 		S4.fighters[1].hd.due = 100
@@ -3424,7 +3512,7 @@ func _t20() -> void:
 		SimCore.dispose(S4)
 	ok(mk == [0, 1], "T20 counting: a flier counts toward no seat's pack (the next arrival's seat %d with it on; %d with it off, the sent body still in its place)" % [mk[0], mk[1]])
 	# off: no flight slot, the sent body keeps its place
-	var S5 := _stage([[1.5, 0.0, 1]], 1.0)
+	var S5 := _stage([[1.5, 0.0, 1]], 1.0, false, NO)
 	var M5 = S5.fighters[SimHorde.seats]
 	DirHorde._fell(S5, S5.fighters[0], M5, 3)
 	var offOk: bool = S5.fighters.size() == pe and S5.fighters[SimHorde.seats] == M5 and M5.hd.phase == 6 and not M5.out
@@ -3435,8 +3523,7 @@ func _t20() -> void:
 	for fl in [true, false]:
 		var su: Dictionary = PLAYS.duplicate(true)
 		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
-		if fl:
-			su.merge(FL, true)
+		su.merge(FL if fl else NO, true)
 		var S6 := SimCore.createSim()
 		SimCore.newMatch(S6, 41, {"p1": false, "p2": true}, su)
 		S6.horde.wave = 2
@@ -3510,7 +3597,7 @@ func _t21() -> void:
 				var last: Array = DirLaunch.roofLast.duplicate()
 				var chosen: String = ""
 				for e in S.out.fx:
-					if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+					if String(e.type) == "launch_plan" and int(e.target) == S.fighters.find(M):   # (the body: with flight on its fall has moved it to a flight slot)
 						chosen = String(e.chosen)
 				if chosen == "ROOF SMASH" and last.size() == 4 and float(last[2]) > t20 * float(last[3]):
 					got = {"scene": scene, "last": last}
@@ -3544,14 +3631,14 @@ func _t21() -> void:
 		offLast = DirLaunch.roofLast.duplicate()
 		offWhy = DirLaunch.roofWhy
 		for e in S2.out.fx:
-			if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+			if String(e.type) == "launch_plan" and int(e.target) == S2.fighters.find(M2):
 				offChosen = String(e.chosen)
 		SimCore.dispose(S2)
 		rr.enabled = keepOn
 	d.roof.bonus = keepBonus
 	var gl: Array = got.get("last", [0.0, 0.0, 0.0, 1.0])
 	ok(not got.is_empty() and float(gl[0]) == 1.0 and float(gl[1]) <= float(rr.depthMax), "T21 staged: a felled fodder by the start town is sent into a row-%d house %.0f off the blow's line in depth, bent %.2f (tan; 20 degrees is %.2f, %s is %.2f): the allowance lets it in (%s)" % [int(gl[0]), float(gl[1]), float(gl[2]) / maxf(1.0, float(gl[3])), t20, str(rr.coneDeg), tMax, str(got.get("scene", []))])
-	ok(not got.is_empty() and (offChosen != "ROOF SMASH" or (offLast.size() == 4 and float(offLast[2]) <= t20 * float(offLast[3]) + 1e-6)), "T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose %s; roofWhy %s; house %s)" % [offChosen, offWhy, str(offLast)])
+	ok(not got.is_empty() and offChosen != "" and (offChosen != "ROOF SMASH" or (offLast.size() == 4 and float(offLast[2]) <= t20 * float(offLast[3]) + 1e-6)), "T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose %s; roofWhy %s; house %s)" % [offChosen, offWhy, str(offLast)])
 	# seeded, World's pack landing on: every roof send within the bounds; the cone's refusals by row; the allowance off: none past 20 degrees
 	var runs: Array = []
 	for on in [true, false]:
@@ -3976,41 +4063,33 @@ func _t24() -> void:
 func _t16state() -> void:
 	var b: int = DirHorde._tb()
 	var n: Array = []
-	for on in [false, true]:
+	for c in [[false, false], [true, false], [false, true], [true, true]]:
 		_tOn(true)
-		_hOn(on)
+		_hOn(c[0])
+		WorldBrunt.setRoof(c[1])   # (the roof send's integers follow the hold's: with it on the block holds them too)
 		var T := _stage([[1.0, 0.0, 1]], 1.0)
 		_press(T, _x())
 		n.append(T.fighters[0].act.dirI.size() - b)
 		SimCore.dispose(T)
-	_hOn(false)
-	_tOn(false)
-	ok(n[0] == DirHorde.T_N and n[1] == DirHorde.T_HN, "T16 state: a press sizes the seat's block to %d with the hold off (the kept target's) and %d with it on" % [n[0], n[1]])
+	_own()
+	ok(n == [DirHorde.T_N, DirHorde.T_HN, DirHorde.T_RN, DirHorde.T_RN], "T16 state: a press sizes the seat's block to %d with the hold off (the kept target's) and %d with it on; to %d and %d with the roof send on" % n)
 
 
 func _init() -> void:
-	_t1()
-	_t2()
-	_t3()
-	_t5()
-	_t6()
-	_t7()
-	_t8()
-	_t9()
-	_t10()
-	_t11()
-	_t12()
-	_t13()
-	_t14()
-	_t15()
-	_t16()
-	_t17()
-	_t18()
-	_t19()
-	_t20()
-	_t21()
-	_t22()
-	_t23()
-	_t24()
+	var run: Array = SECTIONS
+	for a in OS.get_cmdline_user_args():
+		if a == "--trial":
+			trial = true
+		elif a.begins_with("--only="):
+			run = Array(a.get_slice("=", 1).split(","))
+	_ownRead()
+	if trial:
+		_trialState()
+	for nm in run:
+		if not SECTIONS.has(String(nm)):
+			ok(false, "--only: no section %s" % String(nm))
+			continue
+		_own()   # every section starts from the data's own switches, whatever the one before it set
+		call("_" + String(nm))
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

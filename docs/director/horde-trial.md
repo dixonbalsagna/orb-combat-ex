@@ -5,6 +5,8 @@ Encounter, 2026-11-14, sprint A1. The design is `docs/ep/proposals/horde-trial-d
 - Every match set the energy model, the dash, the slip and the kick on by setup, with flat-out flight at 3,500.
 - The data is Game Design's arm G: the lane gap 113 at medium (easy 170, hard 68), pack blows of 2, 4 and 2, and `bodyShare` 1.0. The body is the old hp until A3.
 
+**Since then (2026-12-12): Medium's lane gap is 125, not 113** (Game Design's GB-021, landed in `c67f2e4cd`), and 100 with two players, not 90. The numbers below are what the trial played, so they still say 113 and 90.
+
 The sources are kept as reference for A4 in `horde-trial/src/` (not a park; nothing there applies to main). Records are in `runs/5263c1a6/horde-t3/` and `runs/5263c1a6/horde-t6/`.
 
 ## What was built
