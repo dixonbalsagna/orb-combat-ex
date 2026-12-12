@@ -134,3 +134,12 @@ Game Design's row asks for roof hits inside the picture at least 90%. `pile_calm
 - **The roof look:** from a seat's roof send until half a second after its contact, the planned contact (World's `launch_depth`) is kept in the keep box as a focus is. The player's still box opens up and down, and the goal's pace term is held, so the follower eases down to the roof and back.
 - **What it reaches:** 32% overall, and 9 of 10 of the contacts at most 10 bh below and 10 aside. The deeper ones would need a fast pan or a large zoom, which the calm camera doesn't make.
 - **The rest:** a sim-side lever (a maximum drop for a roof, or a lower fight over the town) or a re-judged row, routed through the EP.
+
+## Roof joint read, 2026-12-11 (main e9152be4e: World's cap, Encounter's lean, the roof look)
+
+`pile_calm_check --roof --roof-wide`, with the roof, pack landing and the row allowance on, one player, 22 runs:
+- **25 of 26 roof contacts seen (96%; GD's line 90%), all on the contact tick.** Without the roof look, 4 of 26 (15%).
+- **Contact depth:** median 5.4 bh below the player (1.1 to 12.0), 5.2 aside. 22 of 26 are inside 10 bh of the player at the contact; the cap is judged from the sender when the send is planned.
+- **The camera doesn't react to a roof contact.** The contact makes no shake (a house is under the 200-unit collapse-shake height), and there is no pan or zoom step.
+  - 3 of 26 contacts had the shake rise on or after the tick. Each was a blow's hit shake (k 6) at the player, 0.8 to 1.0 bh from them. The shake rises on about 6% of all ticks in a Pile-On brawl, which predicts about 3.
+  - So the frame shifts on the tick after a contact are the brawl's blow shakes. No hold-still was needed.

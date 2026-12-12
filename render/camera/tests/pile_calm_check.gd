@@ -546,6 +546,14 @@ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictiona
 	var prev: SplitFrame = null
 	var win_to: int = -1
 	var watch: Array = []   # [x, y, z, contact tick, seed line index]: a contact not in the picture on its tick, watched SEEN_TICKS more
+	r["drops"] = []
+	r["asides"] = []
+	r["capped"] = 0
+	r["react"] = 0
+	r["shk_max"] = 0.0
+	var steps: Array = []    # the last 10 ticks' [pan, zoom] steps (screens and e-folds a tick), for the reaction read
+	var shk_prev: float = 0.0
+	var pend: Array = []     # [contact tick, line index, shake before, shake at the contact, pan mean before, zoom mean before]
 	var seen: Dictionary = {}
 	var sent_foc: Dictionary = {}
 	var sent_t: Dictionary = {}
@@ -566,6 +574,27 @@ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictiona
 				r.zr = maxf(float(r.zr), zv)
 			else:
 				r.ve = maxf(float(r.ve), v)
+		var st_pan: float = 0.0
+		var st_zoom: float = 0.0
+		if prev != null and not fr.cut:
+			st_pan = Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * float(fr.cam_z[0]) / VW, (float(fr.cam_y[0]) - float(prev.cam_y[0])) * float(fr.cam_z[0]) / VH).length()
+			st_zoom = absf(log(float(fr.cam_z[0]) / float(prev.cam_z[0])))
+		var shk_now: float = float(fr.shake[0]) if fr.shake.size() > 0 else 0.0
+		var sim_k: float = 0.0
+		for e in ev:
+			if e.type == "shake":
+				sim_k = maxf(sim_k, float(e.k))
+		for i in range(pend.size() - 1, -1, -1):
+			var pd: Array = pend[i]
+			if t == int(pd[0]) + 1:
+				var rose: bool = shk_now > float(pd[2]) + 0.5 or float(pd[3]) > float(pd[2]) + 0.5
+				var pan_jump: bool = st_pan > 3.0 * maxf(float(pd[4]), 0.002)
+				var zoom_jump: bool = st_zoom > 3.0 * maxf(float(pd[5]), 0.0005)
+				if rose or pan_jump or zoom_jump:
+					r.react += 1
+				r.shk_max = maxf(float(r.shk_max), maxf(shk_now, float(pd[3])))
+				r.lines[int(pd[1])] = String(r.lines[int(pd[1])]) + "; after: shake %.1f -> %.1f -> %.1f%s, pan step %.4f (%.4f before), zoom step %.5f (%.5f before)%s" % [float(pd[2]), float(pd[3]), shk_now, (" (sim shake k %.0f at the contact, %.0f after)" % [float(pd[6]), sim_k]) if sim_k > 0.0 or float(pd[6]) > 0.0 else "", st_pan, float(pd[4]), st_zoom, float(pd[5]), " REACTS" if (rose or pan_jump or zoom_jump) else ""]
+				pend.remove_at(i)
 		prev = fr.duplicate()
 		for i in range(watch.size() - 1, -1, -1):
 			var w: Array = watch[i]
@@ -617,7 +646,27 @@ func _roof_run(seed: int, calm: bool, ticks: int, look: bool = true) -> Dictiona
 				if inside:
 					r.foc_in += 1
 			var P0 = S.fighters[0]
+			var drop_bh: float = (float(P0.y) + CamParams.CHEST - float(e.y)) / CamParams.BODY_H
+			var aside_bh: float = absf(SimWrap.sdx(P0.x, F.x)) / CamParams.BODY_H
+			r.drops.append(drop_bh)
+			r.asides.append(aside_bh)
+			if drop_bh <= 10.0 and aside_bh <= 10.0:
+				r.capped += 1
+			var pm := 0.0
+			var zm := 0.0
+			for sp in steps:
+				pm += float(sp[0]) / float(steps.size())
+				zm += float(sp[1]) / float(steps.size())
+			var sim_k0: float = 0.0
+			for e2 in ev:
+				if e2.type == "shake":
+					sim_k0 = maxf(sim_k0, float(e2.k))
+			pend.append([t, r.lines.size(), shk_prev, shk_now, pm, zm, sim_k0])
 			r.lines.append("      seed %d tick %d (sent %d): contact at %.2f, %.2f of the picture (chest %.2f, %.2f), %s%s, %.1f bh aside and %.1f bh below the seat, house depth %.0f, mode %s" % [seed, t, int(sent_t.get(a, -1)), q.x / VW, q.y / VH, qc.x / VW, qc.y / VH, "in" if inside else "OUT", ", the focus" if foc else "", absf(SimWrap.sdx(P0.x, F.x)) / CamParams.BODY_H, (float(P0.y) + CamParams.CHEST - float(e.y)) / CamParams.BODY_H, float(e.z), fr.mode])
+		steps.append([st_pan, st_zoom])
+		if steps.size() > 10:
+			steps.pop_front()
+		shk_prev = shk_now
 	SimCore.dispose(S)
 	return r
 
@@ -628,7 +677,10 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
 	var cfgs: Array = [[true, true], [true, false]] if seeds.size() > 11 else [[true, true], [true, false], [false, false]]
 	for cfg in cfgs:
 		var calm: bool = bool(cfg[0])
-		var tot := {"n": 0, "in": 0, "seen": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0}
+		var tot := {"n": 0, "in": 0, "seen": 0, "chest": 0, "foc": 0, "foc_in": 0, "below": 0, "sends": 0, "capped": 0, "react": 0}
+		var drops: Array = []
+		var asides: Array = []
+		var shk_max := 0.0
 		var vr := 0.0
 		var ve := 0.0
 		var zr := 0.0
@@ -636,6 +688,9 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
 			var r: Dictionary = _roof_run(int(seed), calm, ticks, bool(cfg[1]))
 			for k in tot.keys():
 				tot[k] = int(tot[k]) + int(r[k])
+			drops.append_array(r.drops)
+			asides.append_array(r.asides)
+			shk_max = maxf(shk_max, float(r.shk_max))
 			vr = maxf(vr, float(r.vr))
 			ve = maxf(ve, float(r.ve))
 			zr = maxf(zr, float(r.zr))
@@ -643,6 +698,9 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
 				print(l)
 		var tag: String = ("calm on, roof look " + ("on" if cfg[1] else "off")) if calm else "calm off"
 		print("      roof %s: %d sends, %d contacts over %d runs of %d ticks; in the picture %d (%.0f%%), seen within %d ticks %d (%.0f%%), past the bottom edge %d; chest in %d; the focus at its send %d (in %d); the picture's fastest pan %.2f screens a second from a send to 1 s past its contact, %.2f elsewhere; fastest zoom there %.2f e-folds a second" % [tag, tot.sends, tot.n, seeds.size(), ticks, tot.in, 100.0 * float(tot.in) / maxf(float(tot.n), 1.0), SEEN_TICKS, tot.seen, 100.0 * float(tot.seen) / maxf(float(tot.n), 1.0), tot.below, tot.chest, tot.foc, tot.foc_in, vr, ve, zr])
+		drops.sort()
+		asides.sort()
+		print("      roof %s: contact depth below the seat median %.1f bh (%.1f to %.1f), aside median %.1f bh; inside the cap (at most 10 bh below and aside of the seat at the contact) %d of %d (%.0f%%); the camera reacts on the tick after a contact (shake up, or a pan or zoom step over 3 times the 10 ticks before) %d of %d, the largest shake %.1f" % [tag, float(drops[drops.size() / 2]) if drops.size() > 0 else 0.0, float(drops[0]) if drops.size() > 0 else 0.0, float(drops[drops.size() - 1]) if drops.size() > 0 else 0.0, float(asides[asides.size() / 2]) if asides.size() > 0 else 0.0, tot.capped, tot.n, 100.0 * float(tot.capped) / maxf(float(tot.n), 1.0), tot.react, tot.n, shk_max])
 		if calm and bool(cfg[1]):
 			ok(tot.n > 0 and float(tot.seen) >= 0.9 * float(tot.n), "roof: with the calm camera, %d of %d roof contacts seen (in the picture on the contact tick or within %d after; %.0f%%; the line 90%%), %d on the tick" % [tot.seen, tot.n, SEEN_TICKS, 100.0 * float(tot.seen) / maxf(float(tot.n), 1.0), tot.in])
 	WorldBrunt.setRoof(false)
