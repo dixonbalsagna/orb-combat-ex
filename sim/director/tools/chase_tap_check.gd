@@ -28,6 +28,7 @@ func _init() -> void:
 	_noKi()
 	_next()
 	_knock()
+	_knockFar()
 	_stick()
 	_curve()
 	_held()
@@ -48,7 +49,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(ki: float = 100.0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.act.v2 = true
@@ -445,6 +446,38 @@ func _knock() -> void:
 	else:
 		_expect(false, "a knock-back: he's %s after 16 ticks" % D.state)
 	SimCore.dispose(S)
+
+
+## ... and the tap chase leaves it to the far follow (DirFollow, rule-of-cool-map.md row 42): inside its ticks a far press after a knock-back
+## flies after him and lands; later, or with the follow off (the negative control), it's the taunt.
+func _knockFar() -> void:
+	var n: int = int(DirFollow.cfg().ticks)
+	for r in [[1, 120, true], [1, n + 30, false], [0, 120, false]]:
+		DirFollow.setForce(int(r[0]))
+		var S := _fresh(100.0)
+		var A = S.fighters[0]
+		var D = S.fighters[1]
+		DirLaunch.doLaunch(S, A, D, {"name": "KNOCK BACK", "ux": 0.8, "uy": 0.3}, 2400.0, false)
+		_gone(S, int(r[1]))
+		D.x = SimWrap.wrap(A.x + 3000.0)
+		_tap(S, "light")
+		var flies: bool = DirBands.who(S) == 0
+		var taunt: bool = not _cues.filter(func(c): return String(c).begins_with("taunt_start")).is_empty()
+		var hp: float = D.hp
+		var at: int = -1
+		for k in range(800 if flies else 0):
+			_step(S)
+			if D.hp < hp and DirBands.dist(A, D) < 200.0:
+				at = k
+				break
+			hp = D.hp   # (his own landing takes some on the way)
+		print("      a far press %d ticks after a knock-back, the follow %s: flies %s, taunt %s, struck at %d" % [int(r[1]), "on" if int(r[0]) == 1 else "off", str(flies), str(taunt), at])
+		if bool(r[2]):
+			_expect(flies and not taunt and at >= 0, "a far press inside the follow's %d ticks of a knock-back flies after him, and lands" % n)
+		else:
+			_expect(not flies and taunt, "a far press %s: the taunt" % ("past the follow's %d ticks" % n if int(r[0]) == 1 else "with the follow off, the negative control"))
+		SimCore.dispose(S)
+	DirFollow.setForce(-1)
 
 
 func _stick() -> void:

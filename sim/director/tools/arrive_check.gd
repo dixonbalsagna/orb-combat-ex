@@ -60,7 +60,7 @@ func _init() -> void:
 	quit(1 if failed > 0 else 0)
 
 
-const SLIP: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "kick": true, "slip": true, "travel": 1.5}
+const SLIP: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "kick": true, "slip": true, "travel": 1.5, "horde": false}
 
 
 ## The slip's rows (the arrival on throughout).
@@ -199,7 +199,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fly(gap: float, dash: bool, fast: bool, toward: float = 1.0) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for f in S.fighters:
@@ -207,7 +207,8 @@ func _fly(gap: float, dash: bool, fast: bool, toward: float = 1.0) -> Dictionary
 		f.hp = 100000.0
 	for _k in range(3):
 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
-	A.y = WorldTerrain.groundY(S, A.x, A.z) + 600.0
+	for d in range(-2000, int(gap) + 2001, 50):   # level, over the highest ground on the way: the opening is on a slope, and the arrival reads the true distance
+		A.y = maxf(A.y, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(d)), A.z) + 600.0)
 	D.x = SimWrap.wrap(A.x + gap)
 	D.y = A.y
 	A.vx = 0.0

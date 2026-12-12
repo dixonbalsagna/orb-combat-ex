@@ -1,0 +1,83 @@
+# Each fault put back on purpose, and what noticed it (main's data)
+
+fstr (outside_check):
+FAIL  ... and ends his string, his run with it
+freach (outside_check):
+FAIL  an enemy across out of reach above: no blow from outside
+f_driver (driver_check):
+FAIL  level 3 is a full send (free)
+FAIL  and goes far further than a tap (600 against 600)
+FAIL  level 3 breaks a guard, a tap doesn't
+f_exit (flight_strike_check):
+FAIL  from a brawl (Game Design 2026-12-03): the rival's guard no longer sends it out, nor one landed blow; a run of 3 points does past 5.0 s of the brawl, and before that only on its own brink; nothing with no reason
+f_down (stick_check):
+FAIL  no stick piece is thrown at a downed foe: {"strike.flick_rise":4,"strike.spike_heel":4,"strike.wheel_blade":8}
+
+fstr: a blow from outside no longer ends his string. freach: its reach doubled. f_driver: level 3 is a knock-back, not a send. f_exit: the computer may leave a brawl at any time. f_down: a brawl may start on a downed foe.
+
+# One of Orb's switches put back to main's value at a time (Orb's full state, Pile-On off)
+
+stick_check with beam_trial off: exit 1, 67 s, 1 FAIL
+stick_check with grab_charge off: exit 0, 70 s, 0 FAIL
+stick_check with well off: exit 1, 66 s, 1 FAIL
+stick_check with flee_rules off: exit 1, 65 s, 1 FAIL
+stick_check with ballistic_shots+beam_segments+landmark_swing off: exit 1, 61 s, 1 FAIL
+driver_check with none off: exit 1, 27 s, 3 FAIL
+driver_check with ballistic_shots off: exit 0, 26 s, 0 FAIL
+flight_strike_check with none off: exit 1, 63 s, 2 FAIL
+flight_strike_check with beam_trial off: exit 1, 64 s, 2 FAIL
+flight_strike_check with grab_charge off: exit 0, 62 s, 0 FAIL
+flight_strike_check with flee_rules off: exit 1, 61 s, 2 FAIL
+flight_strike_check with well off: exit 1, 55 s, 2 FAIL
+beam_front_check with beam_trial+beam_segments off: exit 0, 12 s, 0 FAIL
+beam_move_check with beam_trial+beam_segments off: exit 0, 10 s, 0 FAIL
+beam_front_check with beam_trial off: exit 0, 13 s, 0 FAIL
+beam_move_check with beam_trial off: exit 0, 10 s, 0 FAIL
+
+# Main's data with World's old opening (touchClear 0)
+
+walk_check with none off: exit 0, 28 s, 0 FAIL
+arrive_check with none off: exit 0, 71 s, 0 FAIL
+outside_check with none off: exit 0, 26 s, 0 FAIL
+
+# outside_check as it was, the distance at the press
+
+      before the trade: 218.7 apart (140.0 along, 168.1 up)
+      at the press: 255.7 apart (177.6 along, 183.9 up, z 0.0), the reach 225.0; A.y 3053.8 on ground 3053.8, D.y 3237.7 on ground 3237.7, C.y 3237.7 on ground 3209.7; A free
+
+# The computer's first beam against an idle rival, 8 matches of 240 s: 31e7813d1, then 06562e3bf
+
+      seed 1: first held beam at 37 s, 3 in 240 s; its signature ready from 0 s; 22% of the time in a brawl; level 
+      seed 2: first held beam at -0 s, 0 in 240 s; its signature ready from 0 s; 61% of the time in a brawl; level 
+      seed 3: first held beam at 61 s, 4 in 240 s; its signature ready from 0 s; 31% of the time in a brawl; level 
+      seed 4: first held beam at 81 s, 4 in 240 s; its signature ready from 0 s; 27% of the time in a brawl; level 
+      seed 5: first held beam at 31 s, 5 in 240 s; its signature ready from 0 s; 46% of the time in a brawl; level 
+      seed 6: first held beam at 33 s, 3 in 240 s; its signature ready from 0 s; 60% of the time in a brawl; level 
+      seed 7: first held beam at 47 s, 1 in 240 s; its signature ready from 0 s; 57% of the time in a brawl; level 
+      seed 8: first held beam at 135 s, 1 in 240 s; its signature ready from 0 s; 43% of the time in a brawl; level 
+
+      seed 1: first held beam at 70 s, 3 in 240 s; its signature ready from 0 s; 42% of the time in a brawl; level 
+      seed 2: first held beam at 185 s, 2 in 240 s; its signature ready from 0 s; 54% of the time in a brawl; level 
+      seed 3: first held beam at 73 s, 3 in 240 s; its signature ready from 0 s; 24% of the time in a brawl; level 
+      seed 4: first held beam at 29 s, 4 in 240 s; its signature ready from 0 s; 66% of the time in a brawl; level 
+      seed 5: first held beam at 198 s, 2 in 240 s; its signature ready from 0 s; 49% of the time in a brawl; level 
+      seed 6: first held beam at -0 s, 0 in 240 s; its signature ready from 0 s; 40% of the time in a brawl; level 
+      seed 7: first held beam at 150 s, 3 in 240 s; its signature ready from 0 s; 22% of the time in a brawl; level 
+      seed 8: first held beam at 98 s, 1 in 240 s; its signature ready from 0 s; 48% of the time in a brawl; level 
+
+# chase_tap_check with its new rows: main, then Orb's full state
+
+      a far press 120 ticks after a knock-back, the follow on: flies true, taunt false, struck at 47
+ok    a far press inside the follow's 150 ticks of a knock-back flies after him, and lands
+      a far press 180 ticks after a knock-back, the follow on: flies false, taunt true, struck at -1
+ok    a far press past the follow's 150 ticks: the taunt
+      a far press 120 ticks after a knock-back, the follow off: flies false, taunt true, struck at -1
+ok    a far press with the follow off, the negative control: the taunt
+CHASE: 0 check(s) failed
+      a far press 120 ticks after a knock-back, the follow on: flies true, taunt false, struck at 47
+ok    a far press inside the follow's 150 ticks of a knock-back flies after him, and lands
+      a far press 180 ticks after a knock-back, the follow on: flies false, taunt true, struck at -1
+ok    a far press past the follow's 150 ticks: the taunt
+      a far press 120 ticks after a knock-back, the follow off: flies false, taunt true, struck at -1
+ok    a far press with the follow off, the negative control: the taunt
+CHASE: 0 check(s) failed

@@ -49,7 +49,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(gap: float = 450.0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
 	for _k in range(5):
 		SimCore.step(S, [null, null])
 	var A = S.fighters[0]

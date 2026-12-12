@@ -1,0 +1,867 @@
+diff --git a/sim/director/tools/a_press_check.gd b/sim/director/tools/a_press_check.gd
+index 50a0d73..9d383a6 100644
+--- a/sim/director/tools/a_press_check.gd
++++ b/sim/director/tools/a_press_check.gd
+@@ -28,7 +28,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _row(gap: float, what: String, want: Array, brawl: int) -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true
+diff --git a/sim/director/tools/arc_check.gd b/sim/director/tools/arc_check.gd
+index 22a5062..794c794 100644
+--- a/sim/director/tools/arc_check.gd
++++ b/sim/director/tools/arc_check.gd
+@@ -38,7 +38,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(seed: int = 11) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.hp = 100000.0
+@@ -231,7 +231,7 @@ func _played() -> void:
+ 
+ ## A training start at tier 4, in a brawl.
+ func _trained(seed: int = 11, extra: Dictionary = {}) -> SimState:
+-	var setup := {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4}
++	var setup := {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4, "horde": false}
+ 	setup.merge(extra, true)
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, setup)
+@@ -392,7 +392,7 @@ func _behind() -> int:
+ 	var prof0: String = DirData.templatesProfile
+ 	DirData.templatesProfile = "parity"
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	var n: int = 0
+@@ -443,7 +443,7 @@ func _crater() -> void:
+ ## The brake: nothing before the end of the hang; from there it leaves the curve on its heading.
+ func _brake() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "brake": true})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "brake": true, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.hp = 100000.0
+diff --git a/sim/director/tools/arrive_check.gd b/sim/director/tools/arrive_check.gd
+index 941d9aa..8c1c887 100644
+--- a/sim/director/tools/arrive_check.gd
++++ b/sim/director/tools/arrive_check.gd
+@@ -60,7 +60,7 @@ func _init() -> void:
+ 	quit(1 if failed > 0 else 0)
+ 
+ 
+-const SLIP: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "kick": true, "slip": true, "travel": 1.5}
++const SLIP: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "kick": true, "slip": true, "travel": 1.5, "horde": false}
+ 
+ 
+ ## The slip's rows (the arrival on throughout).
+@@ -199,7 +199,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fly(gap: float, dash: bool, fast: bool, toward: float = 1.0) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for f in S.fighters:
+@@ -207,7 +207,8 @@ func _fly(gap: float, dash: bool, fast: bool, toward: float = 1.0) -> Dictionary
+ 		f.hp = 100000.0
+ 	for _k in range(3):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+-	A.y = WorldTerrain.groundY(S, A.x, A.z) + 600.0
++	for d in range(-2000, int(gap) + 2001, 50):   # level, over the highest ground on the way: the opening is on a slope, and the arrival reads the true distance
++		A.y = maxf(A.y, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(d)), A.z) + 600.0)
+ 	D.x = SimWrap.wrap(A.x + gap)
+ 	D.y = A.y
+ 	A.vx = 0.0
+diff --git a/sim/director/tools/beam_ai_check.gd b/sim/director/tools/beam_ai_check.gd
+index e8cf629..4391852 100644
+--- a/sim/director/tools/beam_ai_check.gd
++++ b/sim/director/tools/beam_ai_check.gd
+@@ -11,6 +11,7 @@ const CAP: int = 9000
+ 
+ 
+ func _init() -> void:
++	DirBeamSpace.setForce(0)   # its rows are the beam without the trial (beam_trial_check has the trial)
+ 	DirStick.setForce(1)
+ 	DirBeamPlay.setFrontForce(1)
+ 	DirBeamMove.setForce(1)
+@@ -34,7 +35,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _match(seed: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": true, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, seed, {"p1": true, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.hp = 100000.0
+ 	S.fighters[1].ai = null
+@@ -42,8 +43,28 @@ func _match(seed: int) -> SimState:
+ 	return S
+ 
+ 
++## The computer picks its moment, and in some matches its first beam comes late: the first seed whose hold starts inside the cap.
++func _seed() -> int:
++	for sd in [7, 1, 2, 3, 4, 5, 6, 8]:
++		var S := _match(sd)
++		var at: int = -1
++		for t in range(CAP / 2):
++			SimCore.step(S, [null, SimIntent.new()])
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if DirStick._g(S.fighters[0], DirStick.ST_ON) == 3:
++				at = S.tick
++				break
++		SimCore.dispose(S)
++		if at > 0:
++			print("      seed %d: its first hold at %d" % [sd, at])
++			return sd
++	_expect(false, "the computer starts a beam in one of eight matches")
++	return 7
++
++
+ func _on() -> void:
+-	var S := _match(7)
++	var S := _match(_seed())
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	var chargeAt: int = -1
+diff --git a/sim/director/tools/beam_front_check.gd b/sim/director/tools/beam_front_check.gd
+index e445053..f9bc5da 100644
+--- a/sim/director/tools/beam_front_check.gd
++++ b/sim/director/tools/beam_front_check.gd
+@@ -14,6 +14,7 @@ var _fireAt: int = -1
+ 
+ 
+ func _init() -> void:
++	DirBeamSpace.setForce(0)   # its rows are the beam without the trial (beam_trial_check has the trial)
+ 	WorldPin.arena()   # (GW1b follow-up) its rows were written for the hand-made arena; on the planet the stand-off shove met a wall on any rising ground, a real fault parked on its own (docs/director/pending/beam-standoff-planet/)
+ 	var bs: Dictionary = DirBeam._bs()
+ 	bs["enabled"] = true
+@@ -43,7 +44,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(gap: float) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true   # a player's slot: the dodge and the queue are read
+diff --git a/sim/director/tools/beam_move_check.gd b/sim/director/tools/beam_move_check.gd
+index 1b78705..90f7e83 100644
+--- a/sim/director/tools/beam_move_check.gd
++++ b/sim/director/tools/beam_move_check.gd
+@@ -15,6 +15,7 @@ var _cues: Array = []
+ 
+ 
+ func _init() -> void:
++	DirBeamSpace.setForce(0)   # its rows are the beam without the trial (beam_trial_check has the trial)
+ 	WorldPin.arena()   # (GW1b follow-up) its rows were written for the hand-made arena; on the planet the stand-off shove met a wall on any rising ground, a real fault parked on its own (docs/director/pending/beam-standoff-planet/)
+ 	DirStick.setForce(1)
+ 	DirBeamPlay.setFrontForce(1)
+@@ -46,7 +47,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(gap: float, ki: float = 100.0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true
+diff --git a/sim/director/tools/carry_round_check.gd b/sim/director/tools/carry_round_check.gd
+index 474404f..9a5634c 100644
+--- a/sim/director/tools/carry_round_check.gd
++++ b/sim/director/tools/carry_round_check.gd
+@@ -43,7 +43,7 @@ func _play(hold: bool) -> Dictionary:
+ 	var out := {"name": ("stick toward" if hold else "let go") + ("" if bool(DirInterrupt.data().carryRound.get("enabled", false)) else ", off"), "found": false, "seed": -1, "branch": "", "swapped": false, "ticks": 0, "free": false, "cue": false}
+ 	for seed in range(1, 40):
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false})
++		SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 		var A = S.fighters[0]
+ 		var D = S.fighters[1]
+ 		for f in S.fighters:
+diff --git a/sim/director/tools/chase_tap_check.gd b/sim/director/tools/chase_tap_check.gd
+index f2365d8..535ae3d 100644
+--- a/sim/director/tools/chase_tap_check.gd
++++ b/sim/director/tools/chase_tap_check.gd
+@@ -28,6 +28,7 @@ func _init() -> void:
+ 	_noKi()
+ 	_next()
+ 	_knock()
++	_knockFar()
+ 	_stick()
+ 	_curve()
+ 	_held()
+@@ -48,7 +49,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(ki: float = 100.0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true
+@@ -447,6 +448,38 @@ func _knock() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## ... and the tap chase leaves it to the far follow (DirFollow, rule-of-cool-map.md row 42): inside its ticks a far press after a knock-back
++## flies after him and lands; later, or with the follow off (the negative control), it's the taunt.
++func _knockFar() -> void:
++	var n: int = int(DirFollow.cfg().ticks)
++	for r in [[1, 120, true], [1, n + 30, false], [0, 120, false]]:
++		DirFollow.setForce(int(r[0]))
++		var S := _fresh(100.0)
++		var A = S.fighters[0]
++		var D = S.fighters[1]
++		DirLaunch.doLaunch(S, A, D, {"name": "KNOCK BACK", "ux": 0.8, "uy": 0.3}, 2400.0, false)
++		_gone(S, int(r[1]))
++		D.x = SimWrap.wrap(A.x + 3000.0)
++		_tap(S, "light")
++		var flies: bool = DirBands.who(S) == 0
++		var taunt: bool = not _cues.filter(func(c): return String(c).begins_with("taunt_start")).is_empty()
++		var hp: float = D.hp
++		var at: int = -1
++		for k in range(800 if flies else 0):
++			_step(S)
++			if D.hp < hp and DirBands.dist(A, D) < 200.0:
++				at = k
++				break
++			hp = D.hp   # (his own landing takes some on the way)
++		print("      a far press %d ticks after a knock-back, the follow %s: flies %s, taunt %s, struck at %d" % [int(r[1]), "on" if int(r[0]) == 1 else "off", str(flies), str(taunt), at])
++		if bool(r[2]):
++			_expect(flies and not taunt and at >= 0, "a far press inside the follow's %d ticks of a knock-back flies after him, and lands" % n)
++		else:
++			_expect(not flies and taunt, "a far press %s: the taunt" % ("past the follow's %d ticks" % n if int(r[0]) == 1 else "with the follow off, the negative control"))
++		SimCore.dispose(S)
++	DirFollow.setForce(-1)
++
++
+ func _stick() -> void:
+ 	DirStick.setForce(1)
+ 	var S := _fresh(100.0)
+diff --git a/sim/director/tools/city_push_check.gd b/sim/director/tools/city_push_check.gd
+index ea216dd..1bb9b27 100644
+--- a/sim/director/tools/city_push_check.gd
++++ b/sim/director/tools/city_push_check.gd
+@@ -31,7 +31,9 @@ func _expect(ok: bool, what: String) -> void:
+ ## A building in a lot whose street stands at an angle to the line at its place, near a fighter: [S, bi], or [S, -1].
+ func _cityPair(su: Dictionary, ai: bool) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 21, {"p1": ai, "p2": ai}, su)
++	var setup: Dictionary = su.duplicate(true)
++	setup["horde"] = false
++	SimCore.newMatch(S, 21, {"p1": ai, "p2": ai}, setup)
+ 	for f in S.fighters:
+ 		f.hp = 100000.0
+ 	# The line starts laid along the street: turn it 25 degrees first, so the streets stand at an angle to it.
+diff --git a/sim/director/tools/driver_check.gd b/sim/director/tools/driver_check.gd
+index 7ca54c5..e15ce36 100644
+--- a/sim/director/tools/driver_check.gd
++++ b/sim/director/tools/driver_check.gd
+@@ -27,7 +27,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(gap: float = 1500.0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.ki = 100.0
+@@ -36,6 +36,8 @@ func _fresh(gap: float = 1500.0) -> SimState:
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	D.x = SimWrap.wrap(A.x + gap)
++	for d in range(-2500, int(gap) + 2501, 50):   # level, over the highest ground about: no slope between them stops a shot, or a send short
++		A.y = maxf(A.y, WorldWater.floorAt(S, SimWrap.wrap(A.x + float(d)), A.z) + 600.0)
+ 	D.y = A.y
+ 	for _k in range(10):
+ 		_step(S)
+diff --git a/sim/director/tools/ending_check.gd b/sim/director/tools/ending_check.gd
+index 4dd7267..6d811f8 100644
+--- a/sim/director/tools/ending_check.gd
++++ b/sim/director/tools/ending_check.gd
+@@ -28,7 +28,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(seed: int = 11, ai: bool = false) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": ai}, {"intro": false})
++	SimCore.newMatch(S, seed, {"p1": false, "p2": ai}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	S.out.feed.clear()
+ 	return S
+diff --git a/sim/director/tools/ending_team_check.gd b/sim/director/tools/ending_team_check.gd
+index 9b76f73..641a670 100644
+--- a/sim/director/tools/ending_team_check.gd
++++ b/sim/director/tools/ending_team_check.gd
+@@ -35,7 +35,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## (p1, p2, p3, p4), on top of the brink the cap gives.
+ func _stage(cross: bool, ai: bool, wear: Array) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 9, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross})
++	SimCore.newMatch(S, 9, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross, "horde": false})
+ 	for _k in range(3):
+ 		SimCore.step(S, null if ai else [null, null, null, null])   # (the match's first tick sets the wounds: the wear is put on after it)
+ 	var last: float = SimCross.lastAt() if cross else float(DirEnding.cfg().lastAt)
+diff --git a/sim/director/tools/flick_keep_check.gd b/sim/director/tools/flick_keep_check.gd
+index 6ef5027..b3d9526 100644
+--- a/sim/director/tools/flick_keep_check.gd
++++ b/sim/director/tools/flick_keep_check.gd
+@@ -49,7 +49,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(gap: float = 450.0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
++	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
+ 	for _k in range(5):
+ 		SimCore.step(S, [null, null])
+ 	var A = S.fighters[0]
+diff --git a/sim/director/tools/flight_strike_check.gd b/sim/director/tools/flight_strike_check.gd
+index 822e459..ef9c67e 100644
+--- a/sim/director/tools/flight_strike_check.gd
++++ b/sim/director/tools/flight_strike_check.gd
+@@ -61,7 +61,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## Two players in the air, dBh apart (the rival on the striker's +x side), dy higher; full energy and a deep health bar.
+ func _pair(dBh: float, dy: float = 0.0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
++	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
+ 	for _k in range(5):
+ 		_step(S, null, null)
+ 	var A = S.fighters[0]
+@@ -848,6 +848,7 @@ func _ai() -> void:
+ 	D = S.fighters[1]
+ 	D.ai = SimState.AiState.new()
+ 	S.tick += 100   # (a match old enough for a guard of 70 ticks)
++	DirBrawl._s(D, DirBrawl.REEL_AT, 0)   # its reel from the opening blow is over: its line must be free, and with grab and charge on the reel is longer
+ 	# Game Design 2026-12-03 (rulings-2026-12-03.md): out of a brawl only when losing a real run (ai.json brawlExit.losingRun points), never
+ 	# on the rival's guard, and no computer exit before brawlExit.minSec of the brawl (its exchange's clock) but on its own brink.
+ 	var bx = DirBrawl.exOf(S)
+diff --git a/sim/director/tools/follow_check.gd a/sim/director/tools/follow_check.gd
+deleted file mode 100644
+index 090e849..0000000
+--- a/sim/director/tools/follow_check.gd
++++ /dev/null
+@@ -1,145 +0,0 @@
+-extends SceneTree
+-## Row 42, on a real far send at both tier 4: a far tap inside the window flies after him and lands, a late one is the taunt, a far tap with
+-## no send is the taunt, and off nothing changes. Ends on the verdict line.
+-##   godot --headless --path . --script res://sim/director/tools/follow_check.gd
+-
+-var failed: int = 0
+-var _taunts: int = 0
+-var _hits: int = 0
+-var _hp: float = 100000.0
+-
+-
+-func _init() -> void:
+-	DirChaseTap.setForce(0)
+-	for f0 in [0, 1]:
+-		DirFollow.setForce(f0)
+-		_rows(f0 == 1)
+-	DirFollow.setForce(1)
+-	_noSend()
+-	_masher()
+-	DirArc.setForce(1)
+-	_rows(true)
+-	DirArc.setForce(-1)
+-	DirFollow.setForce(-1)
+-	print("FOLLOW: %d check(s) failed" % failed)
+-	quit(1 if failed > 0 else 0)
+-
+-
+-func _expect(ok: bool, what: String) -> void:
+-	print(("ok    " if ok else "FAIL  ") + what)
+-	if not ok:
+-		failed += 1
+-
+-
+-func _st(S: SimState, a: SimIntent = null) -> void:
+-	SimCore.step(S, [a if a != null else SimIntent.new(), SimIntent.new()])
+-	for e in S.out.fx:
+-		if e.type == "cue" and e.kind == "taunt_start" and e.actor == 0.0:
+-			_taunts += 1
+-	if S.fighters[1].hp < _hp and SimDetMath.hypot(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x), S.fighters[0].y - S.fighters[1].y) < 200.0:
+-		_hits += 1   # a blow of his, not the ground
+-	_hp = S.fighters[1].hp
+-	S.out.fx.clear()
+-	S.out.feed.clear()
+-
+-
+-func _x() -> SimIntent:
+-	var l := SimIntent.new()
+-	l.light = true
+-	return l
+-
+-
+-## A real send: both at tier 4, B to the flash. It returns with him just launched.
+-func _sent(seed: int = 11) -> SimState:
+-	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4})
+-	for f in S.fighters:
+-		f.ai = null
+-		f.hp = 100000.0
+-		f.ki = 100.0
+-		f.act.v2 = true
+-	var A = S.fighters[0]
+-	var D = S.fighters[1]
+-	D.x = SimWrap.wrap(A.x + 58.0)
+-	D.y = A.y
+-	for _k in range(5):
+-		_st(S)
+-	_st(S, _x())
+-	for _k in range(24):
+-		_st(S)
+-	D.stunTicks = 120
+-	var y := SimIntent.new()
+-	y.sig = true
+-	y.sigHeld = true
+-	_st(S, y)
+-	for _k in range(46):
+-		var h := SimIntent.new()
+-		h.sigHeld = true
+-		_st(S, h)
+-	for _k in range(120):
+-		_st(S)
+-		if D.state == "launched":
+-			break
+-	return S
+-
+-
+-func _rows(on: bool) -> void:
+-	for off in [18, 60, 120, 240]:
+-		var S := _sent()
+-		var A = S.fighters[0]
+-		var D = S.fighters[1]
+-		for _k in range(off):
+-			_st(S)
+-		var d0: float = SimDetMath.hypot(SimWrap.sdx(A.x, D.x), A.y - D.y)
+-		_taunts = 0
+-		_hits = 0
+-		while S.dirS.stop > 0.0 or S.pause.left > 0.0:
+-			_st(S, _x())   # the host offers a press again until a live tick (sim_host.gd): with the energy model on, his landing can hold the clock here
+-		_st(S, _x())
+-		var flying: bool = DirBands.who(S) == 0
+-		var at: int = -1
+-		var closest: float = d0
+-		for k in range(800):
+-			_st(S)
+-			closest = minf(closest, SimDetMath.hypot(SimWrap.sdx(A.x, D.x), A.y - D.y))
+-			if _hits > 0 and at < 0:
+-				at = k
+-				break
+-		print("      %s, %d after the send, %.0f away: flying %s, taunts %d, closest %.0f, struck at %d, D %s" % ["on" if on else "off", off, d0, str(flying), _taunts, closest, at, D.state])
+-		var inWindow: bool = on and off <= int(DirFollow.cfg().ticks)
+-		if inWindow:
+-			_expect(flying and _taunts == 0, "%d after the send: the tap flies after him" % off)
+-			_expect(at >= 0, "%d after the send: and the blow lands (%d)" % [off, at])
+-		else:
+-			_expect(not flying and _taunts == 1, "%s, %d after the send: the taunt" % ["on" if on else "off", off])
+-		SimCore.dispose(S)
+-
+-
+-func _noSend() -> void:
+-	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4})
+-	for f in S.fighters:
+-		f.ai = null
+-		f.act.v2 = true
+-	S.fighters[1].x = SimWrap.wrap(S.fighters[0].x + 3000.0)
+-	for _k in range(30):
+-		_st(S)
+-	_taunts = 0
+-	_st(S, _x())
+-	_expect(_taunts == 1 and DirBands.who(S) != 0, "no send: a far tap is the taunt")
+-	SimCore.dispose(S)
+-
+-
+-## A scripted masher: X every 12 ticks from the send on.
+-func _masher() -> void:
+-	var S := _sent(12)
+-	var A = S.fighters[0]
+-	var D = S.fighters[1]
+-	_hits = 0
+-	var closest: float = 1000000.0
+-	for k in range(360):
+-		_st(S, _x() if k % 12 == 0 else null)
+-		closest = minf(closest, SimDetMath.hypot(SimWrap.sdx(A.x, D.x), A.y - D.y))
+-	print("      the masher: closest %.0f, %d blows landed" % [closest, _hits])
+-	_expect(closest < 150.0, "a masher closes on a sent rival (%.0f)" % closest)
+-	SimCore.dispose(S)
+diff --git a/sim/director/tools/follow_check.gd.uid a/sim/director/tools/follow_check.gd.uid
+deleted file mode 100644
+index 18783e4..0000000
+--- a/sim/director/tools/follow_check.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://t8hrqn8flj7t
+diff --git a/sim/director/tools/full_send_check.gd b/sim/director/tools/full_send_check.gd
+index f9d5572..453f656 100644
+--- a/sim/director/tools/full_send_check.gd
++++ b/sim/director/tools/full_send_check.gd
+@@ -89,7 +89,9 @@ func _expect(ok: bool, what: String) -> void:
+ ## so a bowl there isn't hidden by World's relief cap (WorldCrater._dig digs nothing into ground already that deep).
+ func _case(dir: int, bh: float, lvl: int, top: bool, tier: int = 1, clear: bool = false, su: Dictionary = {}) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, su.duplicate(true))
++	var setup: Dictionary = su.duplicate(true)
++	setup["horde"] = false
++	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, setup)
+ 	var ex = null
+ 	var found := false
+ 	while S.tick < 20000 and not found:
+diff --git a/sim/director/tools/knock_wall_check.gd b/sim/director/tools/knock_wall_check.gd
+index 7793545..33ff580 100644
+--- a/sim/director/tools/knock_wall_check.gd
++++ b/sim/director/tools/knock_wall_check.gd
+@@ -26,7 +26,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _start() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+@@ -233,7 +233,7 @@ func _rows() -> void:
+ 			if outcome != "":
+ 				break
+ 			S = SimCore.createSim()
+-			SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": pl, "touch": tc, "planetGen": 3, "intro": false})
++			SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": pl, "touch": tc, "planetGen": 3, "intro": false, "horde": false})
+ 			S.out.fx.clear()
+ 			var tower: int = -1
+ 			for k in range(S.buildings.size()):
+diff --git a/sim/director/tools/launch_cuts_check.gd b/sim/director/tools/launch_cuts_check.gd
+index 851c8e3..f1dc7b5 100644
+--- a/sim/director/tools/launch_cuts_check.gd
++++ b/sim/director/tools/launch_cuts_check.gd
+@@ -65,7 +65,7 @@ func _place(S: SimState, x: float, tier: float, care: float, up: float = 220.0)
+ 
+ 
+ func _cap() -> void:
+-	var r: Array = _town(11, {"intro": false})
++	var r: Array = _town(11, {"intro": false, "horde": false})
+ 	var S: SimState = r[0]
+ 	var D = S.fighters[1]
+ 	var popRef: float = WorldStructures.buildingMassRef(S)
+@@ -122,7 +122,7 @@ func _shared() -> void:
+ 	if not f.is_valid():
+ 		print("      (World's aimShared isn't in: skipped)")
+ 		return
+-	var r: Array = _town(13, {"intro": false})
++	var r: Array = _town(13, {"intro": false, "horde": false})
+ 	var S: SimState = r[0]
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+@@ -148,7 +148,7 @@ func _shared() -> void:
+ 
+ ## The cost: chooseLaunch over the same launches, off and on (printed, not a check).
+ func _cost() -> void:
+-	for setup in [{"intro": false}, {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}]:
++	for setup in [{"intro": false, "horde": false}, {"intro": false, "planet": 7, "touch": 1, "planetGen": 3, "horde": false}]:
+ 		var us: Array = [0, 0]
+ 		var sims: Array = [_town(23, setup), _town(23, setup)]
+ 		for k in range(40):
+diff --git a/sim/director/tools/location_check.gd b/sim/director/tools/location_check.gd
+index f87354b..f527f35 100644
+--- a/sim/director/tools/location_check.gd
++++ b/sim/director/tools/location_check.gd
+@@ -31,7 +31,7 @@ func _stale() -> int:
+ 
+ func _rows() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
+ 	SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+ 	_expect(_stale() == 0, "at the start, the buckets read the line")
+ 	var before: PackedInt32Array = DirLocation._bucketBiome.duplicate()
+@@ -50,7 +50,7 @@ func _rows() -> void:
+ 	_expect(DirLocation._bucketBiome != before, "and they've changed")
+ 	SimCore.dispose(S)
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 12, {"p1": false, "p2": false}, {"planet": 11, "touch": 0, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S2, 12, {"p1": false, "p2": false}, {"planet": 11, "touch": 0, "planetGen": 3, "intro": false, "horde": false})
+ 	SimCore.step(S2, [SimIntent.new(), SimIntent.new()])
+ 	n = _stale()
+ 	_expect(n == 0, "another planet in the same process reads its own (%d stale)" % n)
+diff --git a/sim/director/tools/morning_fixes_check.gd b/sim/director/tools/morning_fixes_check.gd
+index 2853afb..093d291 100644
+--- a/sim/director/tools/morning_fixes_check.gd
++++ b/sim/director/tools/morning_fixes_check.gd
+@@ -44,7 +44,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(gap: float) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true
+diff --git a/sim/director/tools/pace_check.gd b/sim/director/tools/pace_check.gd
+index 642cd39..906cb92 100644
+--- a/sim/director/tools/pace_check.gd
++++ b/sim/director/tools/pace_check.gd
+@@ -50,7 +50,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## gap against him for a drawn tapGap, his dirI size before, after].
+ func _play(every: int, guard: bool, idle: int) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 3, {"p1": false, "p2": true}, {"intro": false})
++	SimCore.newMatch(S, 3, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+ 	var P = S.fighters[0]
+ 	var n0: int = P.act.dirI.size()
+ 	for t in range(300 + idle):
+@@ -70,7 +70,7 @@ func _play(every: int, guard: bool, idle: int) -> Array:
+ 
+ func _vsComputer() -> int:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false})
++	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false, "horde": false})
+ 	var bl: Dictionary = DirAI.lv().get("brawl", {})
+ 	var g: int = DirPace.gap(S, S.fighters[0], int(bl.get("tapGap", 12)), bl)
+ 	SimCore.dispose(S)
+diff --git a/sim/director/tools/phrase_check.gd b/sim/director/tools/phrase_check.gd
+index b7828c0..f8e694f 100644
+--- a/sim/director/tools/phrase_check.gd
++++ b/sim/director/tools/phrase_check.gd
+@@ -59,7 +59,7 @@ func _keys() -> void:
+ 
+ func _fresh(fi: int = 0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.hp = 100000.0
+diff --git a/sim/director/tools/press_answers_check.gd b/sim/director/tools/press_answers_check.gd
+index b38934f..57e4151 100644
+--- a/sim/director/tools/press_answers_check.gd
++++ b/sim/director/tools/press_answers_check.gd
+@@ -46,7 +46,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(ai: bool = false) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": ai, "p2": false}, {"v2": [true, true], "intro": false})
++	SimCore.newMatch(S, 5, {"p1": ai, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
+ 	for _k in range(5):
+ 		SimCore.step(S, [null, null])
+ 	S.out.fx.clear()
+diff --git a/sim/director/tools/push_mode_check.gd b/sim/director/tools/push_mode_check.gd
+index cd71ad2..f050270 100644
+--- a/sim/director/tools/push_mode_check.gd
++++ b/sim/director/tools/push_mode_check.gd
+@@ -36,7 +36,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(gap: float, modes) -> SimState:
+ 	var S := SimCore.createSim()
+-	var su: Dictionary = {"intro": false}
++	var su: Dictionary = {"intro": false, "horde": false}
+ 	if modes != null:
+ 		su["pushMode"] = modes
+ 	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, su)
+diff --git a/sim/director/tools/reads_check.gd b/sim/director/tools/reads_check.gd
+index efc3e8e..37e3554 100644
+--- a/sim/director/tools/reads_check.gd
++++ b/sim/director/tools/reads_check.gd
+@@ -45,6 +45,7 @@ func _init() -> void:
+ 	for setup in [{"name": "two AIs", "ai": {"p1": true, "p2": true}, "s": {}}, {"name": "two AIs, an intro", "ai": {"p1": true, "p2": true}, "s": {"intro": true}},
+ 			{"name": "a player in slot 0", "ai": {"p1": false, "p2": true}, "s": {"v2": [true, false]}}, {"name": "a player in slot 0, an intro", "ai": {"p1": false, "p2": true}, "s": {"v2": [true, false], "intro": true}}]:
+ 		var S := SimCore.createSim()
++		setup.s["horde"] = false
+ 		SimCore.newMatch(S, 7, setup.ai, setup.s)
+ 		_check(S, String(setup.name) + ": a fresh match")
+ 		SimCore.step(S, null if bool(setup.ai.p1) else [SimIntent.new(), null])
+@@ -66,5 +67,5 @@ func _init() -> void:
+ 				_check(S, String(setup.name) + ": the tick after it ends (tick " + str(S.tick) + ")")
+ 		if not seen:
+ 			print("note  ", setup.name, ": no brawl in 20000 ticks")
+-	print("reads_check: ", checks - fails, " of ", checks, " passed")
++	print("READS: %d check(s) failed" % fails)   # (of checks, one a moment)
+ 	quit(1 if fails > 0 else 0)
+diff --git a/sim/director/tools/refusal_reasons_check.gd b/sim/director/tools/refusal_reasons_check.gd
+index d45a642..3a3bbc7 100644
+--- a/sim/director/tools/refusal_reasons_check.gd
++++ b/sim/director/tools/refusal_reasons_check.gd
+@@ -46,7 +46,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _fresh(ai: bool = false) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 31, {"p1": ai, "p2": false}, {"v2": [true, true], "intro": false})
++	SimCore.newMatch(S, 31, {"p1": ai, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
+ 	for _k in range(5):
+ 		SimCore.step(S, [null, null])
+ 	var A = S.fighters[0]
+diff --git a/sim/director/tools/relief_check.gd b/sim/director/tools/relief_check.gd
+index 07fa81b..0ae63f0 100644
+--- a/sim/director/tools/relief_check.gd
++++ b/sim/director/tools/relief_check.gd
+@@ -30,7 +30,7 @@ func _rows() -> void:
+ 	var c: Dictionary = DirRelief.cfg()
+ 	_expect(float(c.floor) >= 0.5, "the data's floor is at least half (%.2f)" % float(c.floor))
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"intro": false})
++	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"intro": false, "horde": false})
+ 	var H = S.fighters[0]
+ 	var V = S.fighters[1]
+ 	H.care = 0.5
+diff --git a/sim/director/tools/stance_check.gd b/sim/director/tools/stance_check.gd
+index e2d85d2..9ad1055 100644
+--- a/sim/director/tools/stance_check.gd
++++ b/sim/director/tools/stance_check.gd
+@@ -28,7 +28,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## Returns [he took, foe took, gap at the end, side at the start, side at the end, in the brawl]. The foe presses a tick before, so his blow lands inside this one's wind-up.
+ func _run(foe: String, mine: String, mask: int) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 2})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 2, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.hp = 100000.0
+diff --git a/sim/director/tools/stick_check.gd b/sim/director/tools/stick_check.gd
+index 8359d10..90f2d1b 100644
+--- a/sim/director/tools/stick_check.gd
++++ b/sim/director/tools/stick_check.gd
+@@ -61,7 +61,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## Two idle fighters in reach, in a brawl opened by a light.
+ func _pair() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.ki = 100.0
+@@ -303,7 +303,7 @@ func _cancel() -> void:
+ ## Out of reach a request closes the gap at the lunge's price, and the blow it arrives with is the stick's.
+ func _lunge() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.ki = 100.0
+@@ -324,7 +324,7 @@ func _lunge() -> void:
+ ## A charge let go while its request is still closing the gap keeps its level: the edge is one tick, and the blow comes later.
+ func _releasedEarly() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.ki = 100.0
+@@ -429,7 +429,7 @@ func _downed() -> void:
+ 					S = _pair()
+ 				else:
+ 					S = SimCore.createSim()
+-					SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
++					SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 					for f in S.fighters:
+ 						f.ai = null
+ 						f.ki = 100.0
+@@ -446,6 +446,7 @@ func _downed() -> void:
+ 					script.append(SimIntent.new())
+ 				for w in script:
+ 					d.state = "down"
++					d.stateT = 0.0   # he stays down: his get-up (0.75 s) is shorter than the long hold
+ 					_step(S, w)
+ 				landed += _hits
+ 				if _piece != "":
+@@ -512,7 +513,7 @@ func _ignition() -> void:
+ 	var saved: int = int(DirArc.cfg().minForms)
+ 	DirArc.cfg()["minForms"] = 0
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.hp = 100000.0
+diff --git a/sim/director/tools/stick_lunge_check.gd b/sim/director/tools/stick_lunge_check.gd
+index b205cb5..f557d6e 100644
+--- a/sim/director/tools/stick_lunge_check.gd
++++ b/sim/director/tools/stick_lunge_check.gd
+@@ -50,7 +50,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## A quick flick toward the rival dBh away, in the air: {d, on, land (ticks to the blow, -1 none), dmg, stun, cues}.
+ func _flick(dBh: float, holdTo: int = 1) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
++	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
+ 	for _k in range(5):
+ 		SimCore.step(S, [null, null])
+ 	var A = S.fighters[0]
+diff --git a/sim/director/tools/strike_stages_check.gd b/sim/director/tools/strike_stages_check.gd
+index b81187c..23a026a 100644
+--- a/sim/director/tools/strike_stages_check.gd
++++ b/sim/director/tools/strike_stages_check.gd
+@@ -37,7 +37,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _pair() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.ki = 100.0
+diff --git a/sim/director/tools/sure_reach_check.gd b/sim/director/tools/sure_reach_check.gd
+index a2c7749..eae2f41 100644
+--- a/sim/director/tools/sure_reach_check.gd
++++ b/sim/director/tools/sure_reach_check.gd
+@@ -22,7 +22,7 @@ func _init() -> void:
+ 	r = _case(60.0, false)
+ 	DirBrawl.cfg().give.sureWaitTicks = most
+ 	_expect(int(r.hits) == 1 and float(r.dx) > rc, "negative control, no wait: it lands from too far (%.1f), so this check can see the fault" % float(r.dx))
+-	print("sure_reach_check: %s" % ("passed" if failed == 0 else "FAILED (%d)" % failed))
++	print("SURE REACH: %d check(s) failed" % failed)
+ 	DirZip.setFsForce(-1)
+ 	quit(1 if failed > 0 else 0)
+ 
+@@ -37,7 +37,7 @@ func _expect(ok: bool, what: String) -> void:
+ ## throws A's sure blow with a lead of one tick. Returns the damaging hits on D, the distance at the first, and the waits.
+ func _case(gap: float, hold: bool) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {})
++	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false})
+ 	var ex = null
+ 	var found := false
+ 	while S.tick < 20000 and not found:
+diff --git a/sim/director/tools/swing_legal_check.gd b/sim/director/tools/swing_legal_check.gd
+index db88219..2fe5a75 100644
+--- a/sim/director/tools/swing_legal_check.gd
++++ b/sim/director/tools/swing_legal_check.gd
+@@ -253,7 +253,7 @@ func _probeS():
+ 
+ 
+ func _setup(planet: int) -> Dictionary:
+-	return {"planet": planet, "touch": 1, "planetGen": 3, "intro": false}
++	return {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false}
+ 
+ 
+ func _match(planet: int, ticks: int):
+diff --git a/sim/director/tools/walk_check.gd b/sim/director/tools/walk_check.gd
+index 4f1f6c1..5ea5bc0 100644
+--- a/sim/director/tools/walk_check.gd
++++ b/sim/director/tools/walk_check.gd
+@@ -12,6 +12,7 @@ var names: Dictionary = {}
+ 
+ 
+ func _init() -> void:
++	WorldPin.oldOpening()   # the buildings and the ground it walks to are the old opening's (World moved it on 2026-12-07, planet.json touchClear)
+ 	WorldPin.launchTravelOld()   # (GW1b follow-up) its rows were written for the launch travel before GW1b's energy addendum (2.0, now 1.5): at 1.5, 6 of 10 B launches after three leaning blows reach the wall, against the 70% row
+ 	# A lane world with the ring held still (Game Design, buildings.md section 10: the walk reaches a wall inside the blow's cone; a
+ 	# street's front row, 187.5 off the line, is the street turn's, terrain-plan step 7). The swing has its own checks.
+@@ -45,7 +46,7 @@ func _step(S: SimState, a: SimIntent = null) -> void:
+ 
+ func _fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.ki = 100.0

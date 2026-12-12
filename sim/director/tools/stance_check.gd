@@ -28,7 +28,7 @@ func _expect(ok: bool, what: String) -> void:
 ## Returns [he took, foe took, gap at the end, side at the start, side at the end, in the brawl]. The foe presses a tick before, so his blow lands inside this one's wind-up.
 func _run(foe: String, mine: String, mask: int) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 2})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 2, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.hp = 100000.0

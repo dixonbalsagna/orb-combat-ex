@@ -61,7 +61,7 @@ func _expect(ok: bool, what: String) -> void:
 ## Two idle fighters in reach, in a brawl opened by a light.
 func _pair() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.ki = 100.0
@@ -303,7 +303,7 @@ func _cancel() -> void:
 ## Out of reach a request closes the gap at the lunge's price, and the blow it arrives with is the stick's.
 func _lunge() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.ki = 100.0
@@ -324,7 +324,7 @@ func _lunge() -> void:
 ## A charge let go while its request is still closing the gap keeps its level: the edge is one tick, and the blow comes later.
 func _releasedEarly() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.ki = 100.0
@@ -429,7 +429,7 @@ func _downed() -> void:
 					S = _pair()
 				else:
 					S = SimCore.createSim()
-					SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
+					SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 					for f in S.fighters:
 						f.ai = null
 						f.ki = 100.0
@@ -446,6 +446,7 @@ func _downed() -> void:
 					script.append(SimIntent.new())
 				for w in script:
 					d.state = "down"
+					d.stateT = 0.0   # he stays down: his get-up (0.75 s) is shorter than the long hold
 					_step(S, w)
 				landed += _hits
 				if _piece != "":
@@ -512,7 +513,7 @@ func _ignition() -> void:
 	var saved: int = int(DirArc.cfg().minForms)
 	DirArc.cfg()["minForms"] = 0
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.hp = 100000.0

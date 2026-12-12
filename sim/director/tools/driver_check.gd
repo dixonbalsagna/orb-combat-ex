@@ -27,7 +27,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(gap: float = 1500.0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.ki = 100.0
@@ -36,6 +36,8 @@ func _fresh(gap: float = 1500.0) -> SimState:
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	D.x = SimWrap.wrap(A.x + gap)
+	for d in range(-2500, int(gap) + 2501, 50):   # level, over the highest ground about: no slope between them stops a shot, or a send short
+		A.y = maxf(A.y, WorldWater.floorAt(S, SimWrap.wrap(A.x + float(d)), A.z) + 600.0)
 	D.y = A.y
 	for _k in range(10):
 		_step(S)

@@ -209,10 +209,13 @@ async function main(argv) {
   mkdirSync(join(o.work, 'logs'), { recursive: true });
   try { o.over = overlayId(o.overlay); o.sha = o.tree ? `the tree ${fwd(o.tree)}` : sh('git', ['rev-parse', `${o.ref}^{commit}`], REPO); } catch (e) { console.error(`run-checks: ${e.message}`); return 2; }
   const file = join(o.work, 'results.json');
-  const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   const from = `${o.sha}${o.over ? ` + ${o.over}` : ''}`;   // the results of another commit or overlay are kept apart
-  const results = (all[from] ||= {});
+  const onDisk = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {});
+  const mine = {};   // what this run has run
+  let results = onDisk()[from] || {};
   const write = () => {
+    const all = onDisk();   // read again each time: another run may share the folder, and its results stay
+    results = all[from] = { ...all[from], ...mine };
     writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`);
     const md = `# Encounter's checks on ${o.tree ? o.sha : o.sha.slice(0, 9)}${o.over ? ` with the overlay ${o.over}` : ''}\n\n${table(o.rows, results, o.states, o.notes)}`;
     writeFileSync(join(o.work, 'table.md'), md);
@@ -232,7 +235,7 @@ async function main(argv) {
           const log = join(o.work, 'logs', `${s}-${r.check}${o.over ? `-${o.over}` : ''}.txt`);
           const x = await engine(o, join(o.work, 'run-data', `${s}-${r.check}`), log, ['--path', fwd(dirs[s]), '--script', `res://sim/director/tools/${r.check}.gd`], r.limit || o.limit);
           const got = { ...read(x.text, x.code, r.verdict !== false), code: x.code, secs: x.secs };
-          results[id] = got;
+          mine[id] = got;
           write();
           console.log(`${new Date().toTimeString().slice(0, 8)} ${s} ${r.check}: ${got.status}${got.why ? `, ${got.why}` : ''} (${x.secs} s)`);
         });
@@ -266,6 +269,7 @@ async function selfTest() {
   const dir = mkdtempSync(join(tmpdir(), 'run-checks-'));
   const say = [console.log, console.error];
   const quiet = async (a) => { console.log = () => {}; console.error = () => {}; try { return await main(a); } finally { [console.log, console.error] = say; } };
+  const quiet2 = async (list) => { console.log = () => {}; console.error = () => {}; try { await Promise.all(list.map((a) => main(a))); } finally { [console.log, console.error] = say; } };
   const said = () => readFileSync(join(dir, 'said.txt'), 'utf8').trim().split('\n');
   const tbl = () => readFileSync(join(dir, 'work', 'table.md'), 'utf8');
   try {
@@ -284,6 +288,10 @@ async function selfTest() {
     ok(starts.every((l) => l.includes('--fresh --time-limit 300 --headless --path')) && new Set(starts.map((l) => l.split(' data ')[1])).size === 6, 'each headless, with a time limit and a data folder of its own');
     ok(tbl().indexOf('`bad`') < tbl().indexOf('`good`') && tbl().includes('**1 red**') && tbl().includes('**stopped at its time limit**') && tbl().includes('- a row'), 'the table has the red ones first, with what failed');
     ok(await quiet(a) === 1 && said().length === 12, 'a second run starts nothing that has a result');
+    const two = a.map((x) => (x.startsWith('--work=') ? `--work=${join(dir, 'shared')}` : x));
+    await quiet2([[...two, '--only=good,good2'], [...two, '--only=good3,good4']]);
+    ok(Object.keys(Object.values(JSON.parse(readFileSync(join(dir, 'shared', 'results.json'), 'utf8')))[0]).length === 4, 'two runs at once in one folder keep each other\'s results');
+    writeFileSync(join(dir, 'said.txt'), `${said().slice(0, 12).join('\n')}\n`);
     ok(await quiet([...a, '--again', '--only=good']) === 0 && said().length === 14, '--again --only runs that one again, and exits 0');
     writeFileSync(join(dir, 'notes.json'), JSON.stringify({ stuck: { class: 'fault', why: 'x' }, bad: { class: 'stale', why: 'y' } }));
     await quiet([...a, '--table', `--notes=${join(dir, 'notes.json')}`]);

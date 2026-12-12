@@ -50,7 +50,7 @@ func _expect(ok: bool, what: String) -> void:
 ## gap against him for a drawn tapGap, his dirI size before, after].
 func _play(every: int, guard: bool, idle: int) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 3, {"p1": false, "p2": true}, {"intro": false})
+	SimCore.newMatch(S, 3, {"p1": false, "p2": true}, {"intro": false, "horde": false})
 	var P = S.fighters[0]
 	var n0: int = P.act.dirI.size()
 	for t in range(300 + idle):
@@ -70,7 +70,7 @@ func _play(every: int, guard: bool, idle: int) -> Array:
 
 func _vsComputer() -> int:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false})
+	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false, "horde": false})
 	var bl: Dictionary = DirAI.lv().get("brawl", {})
 	var g: int = DirPace.gap(S, S.fighters[0], int(bl.get("tapGap", 12)), bl)
 	SimCore.dispose(S)

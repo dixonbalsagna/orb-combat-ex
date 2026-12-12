@@ -31,7 +31,7 @@ func _stale() -> int:
 
 func _rows() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	SimCore.step(S, [SimIntent.new(), SimIntent.new()])
 	_expect(_stale() == 0, "at the start, the buckets read the line")
 	var before: PackedInt32Array = DirLocation._bucketBiome.duplicate()
@@ -50,7 +50,7 @@ func _rows() -> void:
 	_expect(DirLocation._bucketBiome != before, "and they've changed")
 	SimCore.dispose(S)
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 12, {"p1": false, "p2": false}, {"planet": 11, "touch": 0, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S2, 12, {"p1": false, "p2": false}, {"planet": 11, "touch": 0, "planetGen": 3, "intro": false, "horde": false})
 	SimCore.step(S2, [SimIntent.new(), SimIntent.new()])
 	n = _stale()
 	_expect(n == 0, "another planet in the same process reads its own (%d stale)" % n)

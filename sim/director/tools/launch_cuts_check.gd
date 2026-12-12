@@ -65,7 +65,7 @@ func _place(S: SimState, x: float, tier: float, care: float, up: float = 220.0) 
 
 
 func _cap() -> void:
-	var r: Array = _town(11, {"intro": false})
+	var r: Array = _town(11, {"intro": false, "horde": false})
 	var S: SimState = r[0]
 	var D = S.fighters[1]
 	var popRef: float = WorldStructures.buildingMassRef(S)
@@ -122,7 +122,7 @@ func _shared() -> void:
 	if not f.is_valid():
 		print("      (World's aimShared isn't in: skipped)")
 		return
-	var r: Array = _town(13, {"intro": false})
+	var r: Array = _town(13, {"intro": false, "horde": false})
 	var S: SimState = r[0]
 	var A = S.fighters[0]
 	var D = S.fighters[1]
@@ -148,7 +148,7 @@ func _shared() -> void:
 
 ## The cost: chooseLaunch over the same launches, off and on (printed, not a check).
 func _cost() -> void:
-	for setup in [{"intro": false}, {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}]:
+	for setup in [{"intro": false, "horde": false}, {"intro": false, "planet": 7, "touch": 1, "planetGen": 3, "horde": false}]:
 		var us: Array = [0, 0]
 		var sims: Array = [_town(23, setup), _town(23, setup)]
 		for k in range(40):

@@ -45,6 +45,7 @@ func _init() -> void:
 	for setup in [{"name": "two AIs", "ai": {"p1": true, "p2": true}, "s": {}}, {"name": "two AIs, an intro", "ai": {"p1": true, "p2": true}, "s": {"intro": true}},
 			{"name": "a player in slot 0", "ai": {"p1": false, "p2": true}, "s": {"v2": [true, false]}}, {"name": "a player in slot 0, an intro", "ai": {"p1": false, "p2": true}, "s": {"v2": [true, false], "intro": true}}]:
 		var S := SimCore.createSim()
+		setup.s["horde"] = false
 		SimCore.newMatch(S, 7, setup.ai, setup.s)
 		_check(S, String(setup.name) + ": a fresh match")
 		SimCore.step(S, null if bool(setup.ai.p1) else [SimIntent.new(), null])
@@ -66,5 +67,5 @@ func _init() -> void:
 				_check(S, String(setup.name) + ": the tick after it ends (tick " + str(S.tick) + ")")
 		if not seen:
 			print("note  ", setup.name, ": no brawl in 20000 ticks")
-	print("reads_check: ", checks - fails, " of ", checks, " passed")
+	print("READS: %d check(s) failed" % fails)   # (of checks, one a moment)
 	quit(1 if fails > 0 else 0)

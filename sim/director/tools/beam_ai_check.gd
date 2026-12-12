@@ -11,6 +11,7 @@ const CAP: int = 9000
 
 
 func _init() -> void:
+	DirBeamSpace.setForce(0)   # its rows are the beam without the trial (beam_trial_check has the trial)
 	DirStick.setForce(1)
 	DirBeamPlay.setFrontForce(1)
 	DirBeamMove.setForce(1)
@@ -34,7 +35,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _match(seed: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": true, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, seed, {"p1": true, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.hp = 100000.0
 	S.fighters[1].ai = null
@@ -42,8 +43,28 @@ func _match(seed: int) -> SimState:
 	return S
 
 
+## The computer picks its moment, and in some matches its first beam comes late: the first seed whose hold starts inside the cap.
+func _seed() -> int:
+	for sd in [7, 1, 2, 3, 4, 5, 6, 8]:
+		var S := _match(sd)
+		var at: int = -1
+		for t in range(CAP / 2):
+			SimCore.step(S, [null, SimIntent.new()])
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if DirStick._g(S.fighters[0], DirStick.ST_ON) == 3:
+				at = S.tick
+				break
+		SimCore.dispose(S)
+		if at > 0:
+			print("      seed %d: its first hold at %d" % [sd, at])
+			return sd
+	_expect(false, "the computer starts a beam in one of eight matches")
+	return 7
+
+
 func _on() -> void:
-	var S := _match(7)
+	var S := _match(_seed())
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	var chargeAt: int = -1

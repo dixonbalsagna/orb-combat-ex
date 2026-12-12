@@ -30,7 +30,7 @@ func _rows() -> void:
 	var c: Dictionary = DirRelief.cfg()
 	_expect(float(c.floor) >= 0.5, "the data's floor is at least half (%.2f)" % float(c.floor))
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"intro": false})
+	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"intro": false, "horde": false})
 	var H = S.fighters[0]
 	var V = S.fighters[1]
 	H.care = 0.5

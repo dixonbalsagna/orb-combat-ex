@@ -31,7 +31,9 @@ func _expect(ok: bool, what: String) -> void:
 ## A building in a lot whose street stands at an angle to the line at its place, near a fighter: [S, bi], or [S, -1].
 func _cityPair(su: Dictionary, ai: bool) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 21, {"p1": ai, "p2": ai}, su)
+	var setup: Dictionary = su.duplicate(true)
+	setup["horde"] = false
+	SimCore.newMatch(S, 21, {"p1": ai, "p2": ai}, setup)
 	for f in S.fighters:
 		f.hp = 100000.0
 	# The line starts laid along the street: turn it 25 degrees first, so the streets stand at an angle to it.

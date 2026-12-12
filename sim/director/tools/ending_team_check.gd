@@ -35,7 +35,7 @@ func _expect(ok: bool, what: String) -> void:
 ## (p1, p2, p3, p4), on top of the brink the cap gives.
 func _stage(cross: bool, ai: bool, wear: Array) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 9, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross})
+	SimCore.newMatch(S, 9, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross, "horde": false})
 	for _k in range(3):
 		SimCore.step(S, null if ai else [null, null, null, null])   # (the match's first tick sets the wounds: the wear is put on after it)
 	var last: float = SimCross.lastAt() if cross else float(DirEnding.cfg().lastAt)

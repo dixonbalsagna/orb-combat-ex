@@ -1,0 +1,125 @@
+diff --git a/sim/director/tools/outside_check.gd b/sim/director/tools/outside_check.gd
+index aaa91e9..77f90d5 100644
+--- a/sim/director/tools/outside_check.gd
++++ b/sim/director/tools/outside_check.gd
+@@ -2,6 +2,8 @@ extends SceneTree
+ ## 2v2's blow from outside (DirOutside, Game Design's "Hits across fights" 1 and 2), on a match of two fights with cross on: it lands
+ ## only on an opening, waits for one or whiffs, one an opening, never on a partner, and what it does in the fight it lands in. Off,
+ ## nothing crosses.
++## Every setup names its mode ("horde": false), so it plays two against two whatever the data's switches say. The rows stage their four
++## level, clear of the ground (_new): what's in reach is measured centre to centre, so on a slope the ground under them decides it.
+ ##   godot --headless --path . --script res://sim/director/tools/outside_check.gd
+ ## Ends on the verdict line.
+ 
+@@ -16,6 +18,7 @@ func _init() -> void:
+ 	_whiff()
+ 	_once()
+ 	_ownFirst()
++	_above()
+ 	_string()
+ 	_beamStop()
+ 	_dodgeLevel()
+@@ -38,10 +41,11 @@ func _expect(ok: bool, what: String) -> void:
+ 		failed += 1
+ 
+ 
+-## Four bodies, the fights apart by setup: p1 (A, fight 0) and p4 (his enemy in fight 1) put close; p2, A's own rival, far off.
++## Four bodies, the fights apart by setup: p1 (A, fight 0) and p4 (his enemy in fight 1) put close; p2, A's own rival, far off. All at
++## one height, over the highest ground any row uses, so no slope lifts one of them out of another's reach.
+ func _new() -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true})
++	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 	var q: Array = []
+ 	for k in ["p1", "p2", "p3", "p4"]:
+ 		for f in SimStage.bodies(S):
+@@ -52,6 +56,8 @@ func _new() -> Array:
+ 		f.hp = 100000.0
+ 		f.ki = 100.0
+ 	var A = q[0]
++	for d in range(-2700, 2701, 50):
++		A.y = maxf(A.y, WorldWater.floorAt(S, SimWrap.wrap(A.x + float(d)), A.z) + 150.0)
+ 	_put(q[1], A.x - 2400.0 * A.face, A)
+ 	_put(q[2], A.x + 2600.0 * A.face, A)
+ 	_put(q[3], A.x + 140.0 * A.face, A)
+@@ -178,6 +184,20 @@ func _ownFirst() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## Reach is centre to centre, 3 body heights: an enemy across beside him but well above him is out of it, and the press is his own fight's.
++func _above() -> void:
++	var r: Array = _new()
++	var S: SimState = r[0]
++	var A = r[1][0]
++	var D = r[1][3]
++	D.y = A.y + DirOutside._reach()
++	D.stunTicks = 40
++	_step(S, _x())
++	print("      140 along and %.0f up: said %s" % [DirOutside._reach(), str(_cues)])
++	_expect(not _said(_cues, "outside:start"), "an enemy across out of reach above: no blow from outside")
++	SimCore.dispose(S)
++
++
+ ## In the fight it lands in: on someone in a string, it ends his string and his run. Fight 1's pair trade blows, then his blow lands.
+ func _string() -> void:
+ 	var r: Array = _new()
+@@ -188,6 +208,8 @@ func _string() -> void:
+ 	var D = q[3]
+ 	_put(C, D.x + 60.0 * A.face, D)
+ 	var ranAt: int = -1
++	var off: float = 0.0
++	var started: bool = false
+ 	var hit: bool = false
+ 	var strBefore: int = 0
+ 	var runBefore: int = 0
+@@ -198,17 +220,20 @@ func _string() -> void:
+ 		if k == 60:
+ 			strBefore = DirBrawl._g(D, DirBrawl.STR_ON)
+ 			runBefore = DirBrawl._g(D, DirBrawl.RUN)
++			off = DirBands.dist(A, D)
+ 			i1 = _x()
+ 		_step(S, i1, i3, i4)
++		started = started or _said(_cues, "outside:start")
+ 		for c in _cues:
+ 			if String(c).begins_with("outside_hit:") and not hit:
+ 				hit = true
+ 				ranAt = k
+ 		if hit:
+ 			break
+-	print("      in a trade across: his string %d and run %d as the press went; the blow landed at %d: string %d, run %d" % [strBefore, runBefore, ranAt, DirBrawl._g(D, DirBrawl.STR_ON), DirBrawl._g(D, DirBrawl.RUN)])
+-	_expect(hit, "a blow from outside lands on a man in a trade of his own")
+-	_expect(not hit or DirBrawl._g(D, DirBrawl.STR_ON) == 0, "... and ends his string, his run with it")
++	print("      in a trade across, %.0f off (the reach is %.0f): his string %d and run %d as the press went; the blow landed at %d: string %d, run %d" % [off, DirOutside._reach(), strBefore, runBefore, ranAt, DirBrawl._g(D, DirBrawl.STR_ON), DirBrawl._g(D, DirBrawl.RUN)])
++	_expect(strBefore == 1 and off <= DirOutside._reach(), "the stage: he's in a string across, and in reach, as the press goes")
++	_expect(started and hit, "a blow from outside lands on a man in a trade of his own")
++	_expect(hit and DirBrawl._g(D, DirBrawl.STR_ON) == 0, "... and ends his string, his run with it")
+ 	SimCore.dispose(S)
+ 
+ 
+@@ -341,7 +366,7 @@ func _teamStun() -> void:
+ ## and not at two on one.
+ func _join() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true})
++	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for _k in range(3):
+@@ -368,7 +393,7 @@ func _join() -> void:
+ ## The brink's call: once a brink; and a computer partner comes, and strikes from outside on an opening.
+ func _brink() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 21, {"p1": true, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true})
++	SimCore.newMatch(S, 21, {"p1": true, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 	var q: Array = []
+ 	for k in ["p1", "p2", "p3", "p4"]:
+ 		for f in SimStage.bodies(S):
+@@ -406,7 +431,7 @@ func _brink() -> void:
+ ## His fight finished: a computer winner flies to the other fight unasked; a human's press pursues across, however far.
+ func _winner(ai: bool) -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 21, {"p1": ai, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true})
++	SimCore.newMatch(S, 21, {"p1": ai, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 	var q: Array = []
+ 	for k in ["p1", "p2", "p3", "p4"]:
+ 		for f in SimStage.bodies(S):

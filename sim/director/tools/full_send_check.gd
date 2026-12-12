@@ -89,7 +89,9 @@ func _expect(ok: bool, what: String) -> void:
 ## so a bowl there isn't hidden by World's relief cap (WorldCrater._dig digs nothing into ground already that deep).
 func _case(dir: int, bh: float, lvl: int, top: bool, tier: int = 1, clear: bool = false, su: Dictionary = {}) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, su.duplicate(true))
+	var setup: Dictionary = su.duplicate(true)
+	setup["horde"] = false
+	SimCore.newMatch(S, 1, {"p1": true, "p2": true}, setup)
 	var ex = null
 	var found := false
 	while S.tick < 20000 and not found:

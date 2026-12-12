@@ -26,7 +26,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _start() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	S.out.fx.clear()
 	return S
 
@@ -233,7 +233,7 @@ func _rows() -> void:
 			if outcome != "":
 				break
 			S = SimCore.createSim()
-			SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": pl, "touch": tc, "planetGen": 3, "intro": false})
+			SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": pl, "touch": tc, "planetGen": 3, "intro": false, "horde": false})
 			S.out.fx.clear()
 			var tower: int = -1
 			for k in range(S.buildings.size()):

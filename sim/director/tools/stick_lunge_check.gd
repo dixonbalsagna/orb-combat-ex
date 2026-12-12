@@ -50,7 +50,7 @@ func _expect(ok: bool, what: String) -> void:
 ## A quick flick toward the rival dBh away, in the air: {d, on, land (ticks to the blow, -1 none), dmg, stun, cues}.
 func _flick(dBh: float, holdTo: int = 1) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
 	for _k in range(5):
 		SimCore.step(S, [null, null])
 	var A = S.fighters[0]

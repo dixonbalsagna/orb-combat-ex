@@ -59,7 +59,7 @@ func _keys() -> void:
 
 func _fresh(fi: int = 0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.hp = 100000.0

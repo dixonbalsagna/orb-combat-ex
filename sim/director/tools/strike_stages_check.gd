@@ -37,7 +37,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _pair() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.ki = 100.0

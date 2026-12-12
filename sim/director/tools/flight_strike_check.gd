@@ -61,7 +61,7 @@ func _expect(ok: bool, what: String) -> void:
 ## Two players in the air, dBh apart (the rival on the striker's +x side), dy higher; full energy and a deep health bar.
 func _pair(dBh: float, dy: float = 0.0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
 	for _k in range(5):
 		_step(S, null, null)
 	var A = S.fighters[0]
@@ -848,6 +848,7 @@ func _ai() -> void:
 	D = S.fighters[1]
 	D.ai = SimState.AiState.new()
 	S.tick += 100   # (a match old enough for a guard of 70 ticks)
+	DirBrawl._s(D, DirBrawl.REEL_AT, 0)   # its reel from the opening blow is over: its line must be free, and with grab and charge on the reel is longer
 	# Game Design 2026-12-03 (rulings-2026-12-03.md): out of a brawl only when losing a real run (ai.json brawlExit.losingRun points), never
 	# on the rival's guard, and no computer exit before brawlExit.minSec of the brawl (its exchange's clock) but on its own brink.
 	var bx = DirBrawl.exOf(S)

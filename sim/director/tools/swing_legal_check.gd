@@ -253,7 +253,7 @@ func _probeS():
 
 
 func _setup(planet: int) -> Dictionary:
-	return {"planet": planet, "touch": 1, "planetGen": 3, "intro": false}
+	return {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false}
 
 
 func _match(planet: int, ticks: int):

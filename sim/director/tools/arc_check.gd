@@ -38,7 +38,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(seed: int = 11) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.hp = 100000.0
@@ -231,7 +231,7 @@ func _played() -> void:
 
 ## A training start at tier 4, in a brawl.
 func _trained(seed: int = 11, extra: Dictionary = {}) -> SimState:
-	var setup := {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4}
+	var setup := {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "startTier": 4, "horde": false}
 	setup.merge(extra, true)
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, setup)
@@ -392,7 +392,7 @@ func _behind() -> int:
 	var prof0: String = DirData.templatesProfile
 	DirData.templatesProfile = "parity"
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	var n: int = 0
@@ -443,7 +443,7 @@ func _crater() -> void:
 ## The brake: nothing before the end of the hang; from there it leaves the curve on its heading.
 func _brake() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "brake": true})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "brake": true, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.hp = 100000.0

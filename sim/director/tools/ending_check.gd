@@ -28,7 +28,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(seed: int = 11, ai: bool = false) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": ai}, {"intro": false})
+	SimCore.newMatch(S, seed, {"p1": false, "p2": ai}, {"intro": false, "horde": false})
 	S.out.fx.clear()
 	S.out.feed.clear()
 	return S

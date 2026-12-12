@@ -28,7 +28,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _row(gap: float, what: String, want: Array, brawl: int) -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.act.v2 = true

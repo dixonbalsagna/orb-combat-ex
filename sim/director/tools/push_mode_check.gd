@@ -36,7 +36,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(gap: float, modes) -> SimState:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"intro": false}
+	var su: Dictionary = {"intro": false, "horde": false}
 	if modes != null:
 		su["pushMode"] = modes
 	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, su)

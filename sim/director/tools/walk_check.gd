@@ -12,6 +12,7 @@ var names: Dictionary = {}
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the buildings and the ground it walks to are the old opening's (World moved it on 2026-12-07, planet.json touchClear)
 	WorldPin.launchTravelOld()   # (GW1b follow-up) its rows were written for the launch travel before GW1b's energy addendum (2.0, now 1.5): at 1.5, 6 of 10 B launches after three leaning blows reach the wall, against the 70% row
 	# A lane world with the ring held still (Game Design, buildings.md section 10: the walk reaches a wall inside the blow's cone; a
 	# street's front row, 187.5 off the line, is the street turn's, terrain-plan step 7). The swing has its own checks.
@@ -45,7 +46,7 @@ func _step(S: SimState, a: SimIntent = null) -> void:
 
 func _fresh() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.ki = 100.0

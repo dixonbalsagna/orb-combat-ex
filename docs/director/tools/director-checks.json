@@ -1,5 +1,5 @@
 {
-  "_note": "Encounter's checks that no CI job ran on 2026-12-12 (docs/director/tools/README.md). plan: keep (tests what the game plays now), beam (tests the beam main plays, which the beam trial replaces), 2v2 (two against two, which no build offers yet), off (its feature's switch is off on main and in Orb's full state), retire (nobody needs it), gate (too long for CI; run it when its code changes). nov: seconds on 2026-11-14, on a busy PC, with Godot's start. limit: this check's time limit in seconds, for the ones too long for CI. verdict false: it ends on its exit code, with no 'NAME: n check(s) failed' line.",
+  "_note": "Encounter's checks that no CI job ran on 2026-12-12, less follow_check, retired that day (docs/director/tools/README.md). plan: keep (tests what the game plays now), beam (tests the beam without the beam trial, which is what main plays; they switch the trial off themselves), 2v2 (two against two, which no build offers yet), off (its feature's switch is off on main and in Orb's full state), retire (nobody needs it), gate (too long for CI; run it when its code changes). nov: seconds on 2026-11-14, on a busy PC, with Godot's start. limit: this check's time limit in seconds, for the ones too long for CI. verdict false: it ends on its exit code, with no 'NAME: n check(s) failed' line.",
   "checks": [
     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
     { "check": "arc_check", "plan": "keep", "nov": 11, "why": "the curved send (launch.json arc, on)" },
@@ -15,7 +15,7 @@
     { "check": "pace_check", "plan": "keep", "nov": 6, "why": "the computer matches the player's pace (paceMatch, on for Easy and Medium)" },
     { "check": "phrase_check", "plan": "keep", "nov": 9, "why": "the only check of DirPhrase (phrases.json, on)" },
     { "check": "press_answers_check", "plan": "keep", "nov": 6, "why": "the power and transform presses say what happened" },
-    { "check": "reads_check", "plan": "keep", "nov": 8, "verdict": false, "why": "the reads other layers call never change the sim" },
+    { "check": "reads_check", "plan": "keep", "nov": 8, "why": "the reads other layers call never change the sim" },
     { "check": "refusal_reasons_check", "plan": "keep", "nov": 6, "why": "a refused press says why, once" },
     { "check": "stance_check", "plan": "keep", "nov": 11, "why": "LB + X, LB + Y and LT + X in a brawl (stances, on)" },
     { "check": "stick_check", "plan": "keep", "nov": 15, "why": "the stick's strike against its rulings" },
@@ -34,7 +34,6 @@
     { "check": "knock_wall_check", "plan": "off", "nov": 9, "why": "a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit); the aimed sends' cone is launch_cone_check's, in CI" },
     { "check": "launch_cuts_check", "plan": "off", "nov": 15, "why": "the launch cuts (launch.json aimCuts)" },
     { "check": "relief_check", "plan": "off", "nov": 5, "why": "the hero's relief (launch.json relief); Legal's RL-219 conditions, so it runs before the switch is ever turned on" },
-    { "check": "follow_check", "plan": "retire", "nov": 16, "why": "replaced by chase_tap_check, in CI: its rows run with the tap chase off, and the tap chase is on in every build" },
     { "check": "launch_cost_check", "plan": "gate", "nov": 449, "limit": 1800, "why": "the launch memos change nothing; run it when they change" },
     { "check": "loader_check", "plan": "retire", "nov": 2400, "limit": 4500, "verdict": false, "why": "compares the parity templates with a frozen copy of themselves; the game plays the dynamic ones" }
   ]

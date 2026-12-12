@@ -15,6 +15,7 @@ var _cues: Array = []
 
 
 func _init() -> void:
+	DirBeamSpace.setForce(0)   # its rows are the beam without the trial (beam_trial_check has the trial)
 	WorldPin.arena()   # (GW1b follow-up) its rows were written for the hand-made arena; on the planet the stand-off shove met a wall on any rising ground, a real fault parked on its own (docs/director/pending/beam-standoff-planet/)
 	DirStick.setForce(1)
 	DirBeamPlay.setFrontForce(1)
@@ -46,7 +47,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _fresh(gap: float, ki: float = 100.0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.act.v2 = true

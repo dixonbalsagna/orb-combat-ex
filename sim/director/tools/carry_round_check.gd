@@ -43,7 +43,7 @@ func _play(hold: bool) -> Dictionary:
 	var out := {"name": ("stick toward" if hold else "let go") + ("" if bool(DirInterrupt.data().carryRound.get("enabled", false)) else ", off"), "found": false, "seed": -1, "branch": "", "swapped": false, "ticks": 0, "free": false, "cue": false}
 	for seed in range(1, 40):
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false})
+		SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 		var A = S.fighters[0]
 		var D = S.fighters[1]
 		for f in S.fighters:
