@@ -797,30 +797,30 @@
       "milestone": "A2",
       "owner": "world-environment",
       "what": "Roof sends: a felled Pile-On body is sent down through house roofs, with the landing set by the sender's tier and a start by a settlement.",
-      "status": "briefed",
-      "ref": "bf5b72756 (part, switched off)",
+      "status": "reported",
+      "ref": "c024d342e, 418065042, 7c6b95941 (built in every part; switch off on main; on in Orb's build e3e70894 through the Pile-On trial rows)",
       "source": "EP brief, 11 December",
-      "note": "In progress, switches off on main: World's roof send and pack landing (bf5b72756, dc4f3e3e2, b95d18192), Simulation's start spot (489b5fa8e), Audio's crash (625fe3b6e); Game Design's rulings (2c04d2a1d, 5d78adba0). A look gate comes before Orb's build."
+      "note": "Reported, switches off on main and on in the Pile-On trial rows (25667c250, e3e708949; Orb's build is e3e70894): World's roof send, its cap of 10 body-heights below and aside of the sender and the depth the body keeps (bf5b72756, df65dfb06, c024d342e), Encounter's offers and the nearest-row house (ae8251095, 418065042, b555d175d), the fold that leans down (e9152be4e), Camera's roof look and its read, 25 of 26 contacts seen (b229fb77e, 86768b6d9), Rendering's look pair and look gate passed (c7d8ecec6, b7b1b5db5, 7c6b95941), Game Design's rulings (80698c38b). Lands only when the EP rules after Orb plays it."
     },
     {
       "id": "ADD-A2-16",
       "milestone": "A2",
       "owner": "simulation",
       "what": "Fall-flight: a felled Pile-On body flies on in one of two flight slots per seat while its place refills.",
-      "status": "briefed",
-      "ref": "63e7e4eab (part, switched off)",
+      "status": "reported",
+      "ref": "877399502, dfa5b22ea (wired at the fall; flight.enabled is false in data/fight/horde.json; in no build Orb has played)",
       "source": "EP brief, 11 December",
-      "note": "In progress, off on main; checked in CI (52fc6c252). The switch waits for Encounter's wiring."
+      "note": "Reported: Encounter wired the carry at the fall (877399502) and retries a refused one after the tick's landings (dfa5b22ea, GB-023); the pictures, sound, camera and screen follow the body to its flight slot (154ad6888, 53aec029f, 1ed126533, a513e5f25, 17cf3e0ba, 49561c44a, d834a5dad); QA's run with the calm camera on and off is identical (cff99880b). Off on main (flight.enabled false), and not in Orb's build e3e70894: it has no flight row in its trial switches."
     },
     {
       "id": "ADD-A2-17",
       "milestone": "A2",
       "owner": "encounter-systems",
       "what": "GB-019: heavies empty the field, since a launched enemy keeps its place until it lands.",
-      "status": "briefed",
-      "ref": "949df3d55 (the ruling)",
+      "status": "reported",
+      "ref": "877399502 (the wiring), 949df3d55 (the ruling)",
       "source": "EP brief, 11 December",
-      "note": "Ruled: refill at the fall. Waits on Encounter wiring fall-flight (ADD-A2-16)."
+      "note": "Ruled: refill at the fall (949df3d55). Encounter's wiring is in (877399502, horde_check T20), off on main. Built, but in nothing Orb has played: the fix for heavies emptying the field is off in data and not in Orb's build e3e70894, and QA has not re-read it."
     },
     {
       "id": "ADD-A2-18",
@@ -830,7 +830,7 @@
       "status": "landed",
       "ref": "f3d26a07f",
       "source": "EP brief, 11 December",
-      "note": "Landed: a grunt winding up shrugs a light (f3d26a07f), with its pose (da332d46a) and a named silence (9bff21ecc). QA has not re-read it; a fallback is held off."
+      "note": "Landed but open (EP, 11 December): a grunt winding up shrugs a light (f3d26a07f), with its pose (da332d46a) and a named silence (9bff21ecc). Open until QA re-reads with the mixed pad: the speed half still failed in QA's read (a masher 27 to 39 percent faster, e5a027a37). The flurry rule (a light or bolt on a grunt within 12 ticks of the same seat's last light counts half; 8a7130473, with its sound, spark and pose 67aba6dd0, 3d876dbc9, c33e59ab7) puts the masher 18 percent faster and losing more, on in Orb's build; Game Design says the light-only player's 57 percent is the shrug's cost and wanted (c86b583f8). The light-pace fallback waits on QA's read."
     },
     {
       "id": "ADD-A2-19",
@@ -840,7 +840,7 @@
       "status": "reported",
       "ref": "7eb402b27",
       "source": "EP brief, 11 December",
-      "note": "Ruled as a pad artefact (949df3d55): QA reads again with the mixed pad following its target, after GB-019 and GB-020. Only if that passes 45% does the lane gap change."
+      "note": "Ruled as a pad artefact (949df3d55): QA reads again with the mixed pad following its target, after GB-019 and GB-020. The flurry rule is built and on in the data (8a7130473) and so in Orb's build e3e70894; GB-019's fix (877399502) is built but off, in no build Orb has played; Game Design holds GB-021 until that read (c86b583f8). Only if that passes 45% does the lane gap change."
     },
     {
       "id": "ADD-A2-20",
@@ -1025,7 +1025,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 6507ba615) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "Dated 11 December (first written Friday 4 December), from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to e3e708949) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -1499,6 +1499,11 @@
       "11 Dec",
       "The calm Pile-On camera (one player), tougher and fewer enemies, no ring turns from weak enemies, the felling thud, reel poses, the grunt's shrug, the effects speed fix, the planet map's accessibility fixes and Auto, the one-step network build, the network Pile-On check, a faster landmark warm-up; roof sends and fall-flight in, switched off; Game Design's 11 December rulings; QA's Pile-On read. Orb's new build is cf860eea",
       "ce732cecd, 2b5cea6c2, 127b4da39, 27e16eb70, 51729ab49, 01005e31a, f7f7f1871, f3d26a07f, 863fe91c8, 1d6c88cf3, df3b236a9, 20e41ead5, e10bcf70c, bf5b72756, 63e7e4eab, 625fe3b6e, 949df3d55, 7eb402b27, cf860eea8, 6507ba615"
+    ],
+    [
+      "11 Dec, afternoon",
+      "Roof sends and fall-flight built through every seat's view, sound, camera and screen (fall-flight off in data and in no build Orb has played; roof sends off on main, on in Orb's build through the trial rows); the flurry rule (on in the data) (a light on a grunt within 12 ticks of the same seat's last light counts half) with its sound, spark and pose; Game Design's roof rulings (cap 10 body-heights, the fold leans down); the roof look passes its look gate; Pile-On trial rows for roof smashes and longer-lasting towns. Orb's build is e3e70894 (roof_send and pack_landing added; no fall-flight)",
+      "80698c38b, 418065042, ae8251095, df65dfb06, c7d8ecec6, 877399502, dfa5b22ea, 154ad6888, 53aec029f, a513e5f25, 1ed126533, 17cf3e0ba, 8a7130473, c86b583f8, c024d342e, b229fb77e, 86768b6d9, 7c6b95941, e9152be4e, 25667c250, e3e708949, cff99880b, e5a027a37, 67aba6dd0, 3d876dbc9, c33e59ab7"
     ]
   ],
   "history": [

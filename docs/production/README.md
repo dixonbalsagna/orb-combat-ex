@@ -27,6 +27,7 @@ No Godot, no browser, no dependencies: Node only.
 
 - `a2-row-mapping-draft.md`: A2 rows against commits, ruled by the EP.
 - `a2-sprint-proposed.diff`: the first draft of section 2a for the A2 sprint page, since applied; the section on that page is the current one.
+- `pending-parks-2026-12-11.md`: every entry under docs/*/pending against main (landed with its commit, live, partly, stale, notes), for the EP, who clears the folders.
 - `next-jobs-2026-12-01.md`: the A2 exit rows still red with an owner, and ranked next jobs per idle director, for the EP (not for Orb).
 
 ## Lanes (added 2026-11-28)
