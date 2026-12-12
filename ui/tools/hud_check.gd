@@ -120,6 +120,8 @@ func _run() -> void:
 	await _horde_carry_rules()
 	await _banner_cover_rules()
 	await _chip_search_rules()
+	await _card_second_line_rules()
+	await _card_warning_first_rules()
 	await _target_tap_row_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
@@ -16293,3 +16295,165 @@ func _old_clear_of(pos: Vector2, dir: Vector2, sz: Vector2, p: Vector2, h: float
 				return c
 		k += 1
 	return Vector2(-1e9, -1e9)
+
+
+## A wound card's second line ("A finishing move can end it.", docs/ui/hud-spec.md section 3 of the cards): it was drawn on one line whatever its width, so it ran past the card on a small window in English and in
+## longer-language text up to 1920 by 1080. It now wraps and the card grows. Read from what is drawn: every word, inside the card's column, at no less than the smallest text, and nothing below the column's foot.
+func _card_second_line_rules() -> void:
+	UiData.ensure()
+	var held: Dictionary = UiData._terms
+	var longer: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/pseudo/ui/data/terms.json"))
+	for sz in [Vector2i(1024, 576), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(844, 390), Vector2i(390, 844), Vector2i(360, 640)]:
+		for lang in ["English", "longer"]:
+			UiData._terms = held if lang == "English" else longer
+			await _card_second_line_at(sz, "%dx%d %s" % [sz.x, sz.y, lang])
+			UiData._terms = held
+
+
+func _card_second_line_at(sz: Vector2i, tag: String) -> void:
+	root.size = sz
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud)   # fills the screen
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var lay: UiLayout = hud.layout
+	var col: Rect2 = lay.cards[0]
+	var foot: float = lay.prompts[0].position.y if lay.prompts[0].size.y > 0.0 else (lay.clear_zone.position.y if lay.portrait else col.end.y)
+	var sub: String = UiData.t("card.brink_open_sub")
+	var drawn := func() -> Array:   # [the second line's boxes, every box in the card's column]
+		UiText.boxes = []
+		UiText.boxing = true
+		hud._l_events.invalidate()
+		for i in range(3):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+		UiText.boxing = false
+		var mine: Array = []
+		var all: Array = []
+		var seen := {}
+		for b in UiText.boxes:
+			var r: Rect2 = b["rect"]
+			var key: String = "%s %d %d" % [b["text"], int(r.position.x), int(r.position.y)]
+			if seen.has(key) or r.position.x >= col.end.x or r.position.y < col.position.y - 2.0:
+				continue
+			seen[key] = true
+			all.append(b)
+			if sub.contains(str(b["text"])) and str(b["text"]).length() > 1:
+				mine.append(b)
+		UiText.boxes = []
+		return [mine, all]
+	# An older card first, then the line's card on top of it.
+	hud.hub._card(0, "brink", UiData.t("card.brink"), sub, "", -1, "state", 0)
+	for i in range(20):
+		hud.advance(1.0 / 60.0)
+	var one: Array = await drawn.call()
+	var words := PackedStringArray()
+	var inside := true
+	var floored := true
+	var bottom := 0.0
+	for b in one[0]:
+		var r: Rect2 = b["rect"]
+		words.append(str(b["text"]))
+		inside = inside and r.position.x >= col.position.x - 0.5 and r.end.x <= col.end.x + 0.5
+		floored = floored and int(b["fs"]) >= int(UiLook.text_floor)
+		bottom = maxf(bottom, r.end.y)
+	_ok(" ".join(words) == sub and inside and floored and bottom <= foot + 0.5, "%s card line: all of it, inside the card's column, at least the smallest text, above the column's foot (%d lines, \"%s\", inside %s, bottom %.0f, foot %.0f)" % [tag, words.size(), " ".join(words), str(inside), bottom, foot])
+	# With a wound card too, whichever was let onto the screen first: nothing of the stack runs past the foot, and the line is never the part left out.
+	for order in ["the wound card first", "the line's card first"]:
+		hud.hub.reset()
+		var wound := func() -> void: hud.hub.consume({"type": "region_stage", "actor": 0, "region": "arms", "stage": "broken"})
+		var line := func() -> void: hud.hub._card(0, "brink", UiData.t("card.brink"), sub, "", -1, "state", 0)
+		var first_c: Callable = wound if order == "the wound card first" else line
+		var second_c: Callable = line if order == "the wound card first" else wound
+		first_c.call()
+		for i in range(8):
+			hud.advance(1.0 / 60.0)
+		second_c.call()
+		for i in range(20):
+			hud.advance(1.0 / 60.0)
+		var two: Array = await drawn.call()
+		var low := 0.0
+		var titles: Array = [UiData.t("card.brink"), UiData.fmt("card.region_stage", {"region": UiData.t("region.arms"), "stage": UiData.t("stage.broken")})]
+		for b in two[1]:   # the cards' own words: the button row under the column draws there too
+			if titles.has(str(b["text"])) or sub.contains(str(b["text"])):
+				low = maxf(low, (b["rect"] as Rect2).end.y)
+		var got := PackedStringArray()
+		for b in two[0]:
+			got.append(str(b["text"]))
+		var shown: int = hud.hub.cards_of(0).size()   # portrait holds one card a side: the other waits its turn
+		var line_on: bool = false
+		for c in hud.hub.cards_of(0):
+			line_on = line_on or c.key == "brink"
+		_ok(low <= foot + 1.5 and shown == (1 if lay.portrait else 2) and (not line_on or " ".join(got) == sub), "%s card line: two cards, %s: above the column's foot, and the whole line drawn when its card is on (lowest %.0f, foot %.0f, %d on, line \"%s\")" % [tag, order, low, foot, shown, " ".join(got)])
+	hud.queue_free()
+	await process_frame
+
+
+## Where two cards do not both fit, the one that carries the finisher warning stays, whichever is taller and whichever was let on last (the EP and Accessibility, 2026-12-12: ordering by height could push
+## a one-line warning out under a RATTLED card whose list wraps).
+func _card_warning_first_rules() -> void:
+	UiData.ensure()
+	var held: Dictionary = UiData._terms
+	var longer: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/pseudo/ui/data/terms.json"))
+	# A warning on one line under a RATTLED list of three lines (longer than the game's words make it, so that the pair cannot be a matter of luck with one language).
+	await _card_warning_at(Vector2i(1280, 720), "a one-line warning under a three-line RATTLED list", ["head", "core", "arms", "legs", "mantle", "head", "core", "arms", "legs", "mantle", "head", "core"], 1)
+	# The game's own words in longer text: both wrap.
+	for sz in [Vector2i(1280, 720), Vector2i(1024, 576), Vector2i(1920, 1080)]:
+		UiData._terms = longer
+		await _card_warning_at(sz, "longer text, both wrapped", ["head", "core", "arms", "legs"], 2)
+		UiData._terms = held
+
+
+func _card_warning_at(sz: Vector2i, what: String, regions: Array, warn_lines: int) -> void:
+	var tag: String = "%dx%d" % [sz.x, sz.y]
+	root.size = sz
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var lay: UiLayout = hud.layout
+	var col: Rect2 = lay.cards[0]
+	var foot: float = lay.prompts[0].position.y if lay.prompts[0].size.y > 0.0 else col.end.y
+	var warn: String = UiData.t("card.brink_open_sub")
+	var list: String = " · ".join(regions.map(func(x): return UiData.t("region." + x)))
+	for order in ["the warning let on first", "the warning let on last"]:
+		hud.hub.reset()
+		var w := func() -> void: hud.hub._card(0, "brink", UiData.t("card.brink"), warn, "", -1, "state", 0)
+		var f := func() -> void: hud.hub._card(0, "facade", UiData.t("card.facade_crack"), list, "", -1, "wound", 0)
+		var first_c: Callable = w if order == "the warning let on first" else f
+		var second_c: Callable = f if order == "the warning let on first" else w
+		first_c.call()
+		for i in range(8):
+			hud.advance(1.0 / 60.0)
+		second_c.call()
+		for i in range(20):
+			hud.advance(1.0 / 60.0)
+		UiText.boxes = []
+		UiText.boxing = true
+		hud._l_events.invalidate()
+		for i in range(3):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+		UiText.boxing = false
+		var got := PackedStringArray()
+		var seen := {}
+		var low := 0.0
+		var title_on := false
+		for b in UiText.boxes:
+			var r: Rect2 = b["rect"]
+			var text: String = str(b["text"])
+			var key: String = "%s %d %d" % [text, int(r.position.x), int(r.position.y)]
+			if seen.has(key) or r.position.x >= col.end.x:
+				continue
+			seen[key] = true
+			if text == UiData.t("card.brink"):
+				title_on = true
+				low = maxf(low, r.end.y)
+			elif warn.contains(text) and text.length() > 1:
+				got.append(text)
+				low = maxf(low, r.end.y)
+		UiText.boxes = []
+		var fits_one: bool = warn_lines != 1 or got.size() <= 1
+		_ok(hud.hub.cards_of(0).size() == 2 and title_on and " ".join(got) == warn and fits_one and low <= foot + 1.5, "%s warning card: %s, %s: the warning is drawn whole, above the column's foot (title %s, \"%s\", lowest %.0f, foot %.0f)" % [tag, what, order, str(title_on), " ".join(got), low, foot])
+	hud.queue_free()
+	await process_frame

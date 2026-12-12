@@ -268,6 +268,7 @@ func _cards_and_banner() -> void:
 	lines.append("In-match text (the widths of the real font at the size each widget uses):")
 	var en_titles: PackedStringArray = []    # the list names a title or a banner by its English words, so a re-made pseudo-locale does not rename it
 	var en_banners: PackedStringArray = []
+	var en_subs: Array = []
 	var en_bad: Dictionary = {}              # the lines that already fail in English
 	for which in [0, 1]:
 		_use(src if which == 0 else pseudo)
@@ -278,8 +279,15 @@ func _cards_and_banner() -> void:
 				titles.append(UiData.fmt("card.region_stage", {"region": T["region"][rk], "stage": T["stage"][sk]}))
 			for sk in T.get("internal_stage", {}):
 				titles.append(UiData.fmt("card.internal", {"region": T["region"][rk], "stage": T["internal_stage"][sk]}))
+		var pairs: Array = []   # [title, second line]: a card's "_sub" words are drawn under its title, not as a title (UiCards.plan)
 		for ck in T.get("card", {}):
 			if ck in ["region_stage", "internal"]:
+				continue
+			if str(ck).ends_with("_sub"):
+				var head: String = str(ck).trim_suffix("_sub")
+				if not T["card"].has(head):
+					head = head.trim_suffix("_open")
+				pairs.append([UiData.t("card." + head), UiData.fmt("card." + ck, {"n": 9})])
 				continue
 			titles.append(UiData.fmt("card." + ck, {"n": 9, "station": str(T.get("station", {}).get("chest", "")), "stage": str(T.get("chip_stage", {}).get("2", ""))}))
 		var banners: PackedStringArray = []
@@ -287,6 +295,7 @@ func _cards_and_banner() -> void:
 			banners.append(str(v))
 		banners.append(UiData.fmt("state.chain", {"n": 5}))
 		if which == 0:
+			en_subs = pairs.map(func(pr): return str(pr[1]))
 			en_titles = titles.duplicate()
 			en_banners = banners.duplicate()
 		var label: String = "English" if which == 0 else "pseudo"
@@ -325,6 +334,28 @@ func _cards_and_banner() -> void:
 							_found(ck, vt, true)
 						elif not en_bad.has(ck + vt):
 							_found(ck, vt, false)
+			# A card's second line, laid out by the card's own plan: every line inside the room, and the card no taller than its column (in portrait, than the space above the fighters').
+			if r.size.x > 0.0 and not lay.cards_none:
+				var room_h: float = lay.clear_zone.position.y - r.position.y if lay.portrait else lay.cards[0].size.y
+				for pi in range(pairs.size()):
+					laid_out += 1
+					var pl: Dictionary = UiCards.plan(str(pairs[pi][0]), str(pairs[pi][1]), r.size, s)
+					var fits: bool = not (pl["sub_lines"] as PackedStringArray).is_empty() and float(pl["h"]) <= room_h
+					for l in (pl["sub_lines"] as PackedStringArray):
+						fits = fits and UiText.width(l, int(pl["sub_fs"])) <= float(pl["max_w"])
+					for l in (pl["lines"] as PackedStringArray):
+						fits = fits and UiText.width(l, int(pl["fs"])) <= float(pl["max_w"])
+					if not fits:
+						var t2: String = str(pairs[pi][1])
+						if not card_bad.has(t2):
+							card_bad[t2] = []
+						card_bad[t2].append(vt)
+						var sk: String = "wound card: %s" % str(en_subs[pi])
+						if which == 0:
+							en_bad[sk + vt] = true
+							_found(sk, vt, true)
+						elif not en_bad.has(sk + vt):
+							_found(sk, vt, false)
 			var fs: int = UiText.px(clampf(sz.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
 			var room: float = lay.safe.size.x
 			if not lay.portrait:

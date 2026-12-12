@@ -178,6 +178,8 @@ Every arc has a dark under-stroke. A hidden fighter's pop is at 35% opacity.
 
 A card is a small callout in the fighter's outer column under the plate: a body glyph with the region ringed and patterned by stage, and one line such as `ARMS: BROKEN`. Never over the fighters. The stage is also on the card's edge: solid = broken, dashed = battered, dotted = bruised, thin = a state card.
 
+Some state cards carry a second line (NEARLY BEATEN, "A finishing move can end it."; LAST STAND, "Free signature, 9 s"). Where it does not fit on one line beside the glyph (a small window, or a longer language), it wraps at its own size and the card grows downward in its column (`UiCards.plan`); the glyph keeps its size. Where two cards then do not fit above the column's foot, the card with the finisher warning (NEARLY BEATEN) goes on top, whatever its height, and the other wound card gives way while it shows. A line that fits is drawn as before.
+
 **Timing** (brief, Orb):
 - Shown **1.2 s**, **1.8 s** for a break, **0.7 s** for a bruise. It fades in 0.08 s and out in 0.25 s. The stamp-in is a 0.18 s flash and a small slide (a still under reduced motion).
 - **Merge, do not stack.** A card for the same region on the same side updates in place and restarts its timer.

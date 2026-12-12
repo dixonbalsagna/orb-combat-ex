@@ -16,14 +16,63 @@ static func draw(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, t: fl
 		var mine: Array = hub.cards_of(slot)
 		mine.reverse()
 		var y2: float = col.position.y
+		var foot: float = column_foot(lay, slot)
+		var heights: Dictionary = {}
+		var total: float = -gap
 		for c in mine:
-			_card(ci, hub, c, Rect2(col.position.x, y2, col.size.x, card_h), s, t, reduced, hub.model(slot).left_side, false)
-			y2 += card_h + gap
+			heights[c] = float(plan(c.title, c.sub, Vector2(col.size.x, card_h), s)["h"])
+			total += float(heights[c]) + gap
+		# A wrapped second line can leave no room for another card. Where they do not all fit, the card that carries the finisher warning (the brink card) goes on top, whatever its height and whenever the hub
+		# let it on; the others follow in the hub's order, and one that would run past the column's foot is left out. The first is always drawn whole.
+		if y2 + total > foot + 0.5:
+			mine = mine.filter(func(c): return c.key == "brink") + mine.filter(func(c): return c.key != "brink")
+		for c in mine:
+			var h: float = heights[c]
+			if y2 > col.position.y and y2 + h > foot + 0.5:
+				break
+			_card(ci, hub, c, Rect2(col.position.x, y2, col.size.x, h), s, t, reduced, hub.model(slot).left_side, false, card_h)
+			y2 += h + gap
 	if hub.world_card != null:
 		_world(ci, hub.world_card, lay.world_card, s, reduced)
 
 
-static func _card(ci: CanvasItem, hub: UiEventHub, c: UiEventHub.Card, rect: Rect2, s: float, t: float, reduced: bool, left: bool, tag_owner: bool) -> void:
+## Where a fighter's stack of cards must stop: the top of the prompt row under it, or the end of the cards' own space where there is none.
+static func column_foot(lay: UiLayout, slot: int) -> float:
+	var col: Rect2 = lay.cards[slot]
+	return lay.prompts[slot].position.y if lay.prompts[slot].size.y > 0.0 else col.end.y
+
+
+## How a card's words sit, on a card `size` wide and at least `size.y` tall: {fs, lines} the title, {sub_fs, sub_lines} the second line, {max_w} the room beside the glyph, {h} the card's height.
+## The second line is one line at its usual size wherever it fits. Where it does not, it wraps (at that size; at the smallest text only when one word is wider than the room) and the card grows to hold it.
+static func plan(title: String, sub: String, size: Vector2, s: float) -> Dictionary:
+	var tfs: int = UiText.px(24.0, s)
+	var sfs: int = UiText.px(20.0, s)
+	var has_sub: bool = sub != "" and size.y >= float(tfs) + float(sfs) + 10.0
+	var max_w: float = size.x - (size.y - 8.0 * s) - 34.0 * s
+	var use_fs: int = tfs
+	while UiText.width(title, use_fs) > max_w and use_fs > int(UiLook.text_floor):
+		use_fs -= 1
+	# On a narrow card (a phone) a title that still does not fit splits into two lines: "CORE" over "BROKEN".
+	var lines: PackedStringArray = PackedStringArray([title])
+	if UiText.width(title, use_fs) > max_w:
+		var parts: PackedStringArray = title.split(": ", false, 1)
+		lines = parts if parts.size() == 2 else UiText.wrap(title, use_fs, max_w)
+	var sub_lines := PackedStringArray()
+	var h: float = size.y
+	if has_sub:
+		sub_lines = PackedStringArray([sub])
+		if UiText.width(sub, sfs) > max_w:
+			sub_lines = UiText.wrap(sub, sfs, max_w)
+			for l in sub_lines:
+				if UiText.width(l, sfs) > max_w and sfs > int(UiLook.text_floor):
+					sfs = int(UiLook.text_floor)
+					sub_lines = UiText.wrap(sub, sfs, max_w)
+					break
+			h = maxf(size.y, float(lines.size()) * (float(use_fs) + 2.0) + float(sub_lines.size()) * (float(sfs) + 2.0) + maxf(8.0 * s, 6.0))
+	return {"fs": use_fs, "lines": lines, "sub_fs": sfs, "sub_lines": sub_lines, "max_w": max_w, "h": h}
+
+
+static func _card(ci: CanvasItem, hub: UiEventHub, c: UiEventHub.Card, rect: Rect2, s: float, t: float, reduced: bool, left: bool, tag_owner: bool, base_h: float) -> void:
 	var a: float = hub.card_alpha(c)
 	if a <= 0.0:
 		return
@@ -52,35 +101,27 @@ static func _card(ci: CanvasItem, hub: UiEventHub, c: UiEventHub.Card, rect: Rec
 			UiIcons.dashed_line(ci, Vector2(ax, r.position.y + 5.0), Vector2(ax, r.end.y - 5.0), 2.5 * s, 5.0 * s, aw, ac)
 		_:
 			UiIcons.line(ci, Vector2(ax, r.position.y + 5.0), Vector2(ax, r.end.y - 5.0), maxf(1.5, aw * 0.5), ac)
-	# The picture-in-picture glyph, on the inner side.
-	var g: float = r.size.y - 8.0 * s
+	# The picture-in-picture glyph, on the inner side: the usual size, in the middle of a card grown for its second line.
+	var g: float = base_h - 8.0 * s
 	var gx: float = (r.position.x + 12.0 * s) if left else (r.end.x - 12.0 * s - g)
-	var frame := Rect2(gx, r.position.y + 4.0 * s, g, g)
+	var frame := Rect2(gx, r.position.y + (r.size.y - g) * 0.5, g, g)
 	UiIcons.rrect(ci, frame, 5.0 * s, Color(0, 0, 0, 0.5 * a), Color(UiLook.col(UiLook.EDGE), 0.35 * a), 1.0)
 	_glyph(ci, m, c, frame, s, a)
 	# Text.
-	var tfs: int = UiText.px(24.0, s)
-	var sfs: int = UiText.px(20.0, s)
+	var pl: Dictionary = plan(c.title, c.sub, Vector2(r.size.x, base_h), s)
 	var tx: float = (frame.end.x + 10.0 * s) if left else (frame.position.x - 10.0 * s)
-	var has_sub: bool = c.sub != "" and r.size.y >= float(tfs) + float(sfs) + 10.0
-	var max_w: float = r.size.x - g - 34.0 * s
-	var title: String = c.title
-	var use_fs: int = tfs
-	while UiText.width(title, use_fs) > max_w and use_fs > int(UiLook.text_floor):
-		use_fs -= 1
-	# On a narrow card (a phone) a title that still does not fit splits into two lines: "CORE" over "BROKEN".
-	var lines: PackedStringArray = PackedStringArray([title])
-	if UiText.width(title, use_fs) > max_w:
-		var parts: PackedStringArray = title.split(": ", false, 1)
-		lines = parts if parts.size() == 2 else UiText.wrap(title, use_fs, max_w)
-	var body_h: float = float(lines.size()) * (float(use_fs) + 2.0) + (float(sfs) + 2.0 if has_sub else 0.0)
+	var use_fs: int = pl["fs"]
+	var lines: PackedStringArray = pl["lines"]
+	var sfs: int = pl["sub_fs"]
+	var subs: PackedStringArray = pl["sub_lines"]
+	var body_h: float = float(lines.size()) * (float(use_fs) + 2.0) + float(subs.size()) * (float(sfs) + 2.0)
 	var ty: float = r.position.y + (r.size.y - body_h) * 0.5 + UiText.ascent(use_fs)
 	for l in lines:
 		UiText.draw(ci, l, Vector2(tx, ty), use_fs, Color(UiLook.col(UiLook.INK), a), -1 if left else 1, 2.0)
 		ty += float(use_fs) + 2.0
-	if has_sub:
-		var sub: String = c.sub
-		UiText.draw(ci, sub, Vector2(tx, ty), sfs, Color(UiLook.col(UiLook.INK_DIM), a), -1 if left else 1, 1.5)
+	for l in subs:
+		UiText.draw(ci, l, Vector2(tx, ty), sfs, Color(UiLook.col(UiLook.INK_DIM), a), -1 if left else 1, 1.5)
+		ty += float(sfs) + 2.0
 
 
 static func _glyph(ci: CanvasItem, m: UiFighterModel, c: UiEventHub.Card, frame: Rect2, s: float, a: float) -> void:
