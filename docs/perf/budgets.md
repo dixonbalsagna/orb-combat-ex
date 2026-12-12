@@ -38,6 +38,8 @@ Scenes are the audit's three (a city brawl, a signature beam in the city, a ring
 | **Run-mode state** (the wear list between stages) | 50 KB a run, a save under 20 ms, restorable from a text of at most 4 KB | 150 KB | not built | World, Simulation | file size and a timed save |
 | **GC and allocation** (objects made each frame by script) | no steady growth over a 3,000-tick scene | any growth | **not measured** (the engine's static-memory counter reads 0 in the web build) | every director with a per-frame loop | a debug export with the memory monitor |
 
+**Note, 2026-12-12:** the native figures for "View update" and "FX and camera" were read headless on a 64 by 64 window; use the web figures beside them (1280 by 720). The sim tick is not affected. See `headless-screen-audit-2026-12-12.md`.
+
 Extra rows for the planet slice, the run mode, the catastrophe visuals and more bodies are in the audit's section 6.
 
 ## Why these numbers (so they can be re-derived when a measurement moves)
