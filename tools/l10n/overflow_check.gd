@@ -1,21 +1,28 @@
 extends SceneTree
-## The pseudo-locale against the real layout and the real font (Accessibility and Localization). A report, not a gate:
-## it lays out each screen with ui/data and then with localization/pseudo/ui/data (tools/l10n/pseudo.mjs --write),
-## using the widgets' own plan() functions, and lists what fits with English but not with the longer text. It also
-## checks which scripts the game's one font can draw.
+## The pseudo-locale against the real layout and the real font (Accessibility and Localization). It lays out each
+## screen with ui/data and then with localization/pseudo/ui/data (tools/l10n/pseudo.mjs --write), using the widgets'
+## own plan() functions, lists what fits with English but not with the longer text, and checks which scripts the
+## game's one font can draw.
 ##
-##     godot --headless --path . --script res://tools/l10n/overflow_check.gd
+## It is a ratchet. Every overflow there is today is recorded in tools/l10n/overflow_known.json, one line each:
+## "what | screen size | longer" (fits in English, not in the longer text) or "... | english" (does not fit even in
+## English). It FAILS when a layout overflows that is not on the list, and when a listed one is fixed and still on it,
+## so the list only gets shorter unless someone adds a line on purpose.
 ##
-## Read only: it swaps the tables inside UiData for this process and writes nothing. Exit 0 with a report; exit 1 only
-## when the pseudo files are missing. The screens it cannot reach this way (the plates, the legend, the prompt row)
-## are listed at the end as not checked.
+##     godot --headless --path . --script res://tools/l10n/overflow_check.gd              check
+##     godot --headless --path . --script res://tools/l10n/overflow_check.gd -- --write   rewrite the list
+##
+## Changes nothing but the list, and only with --write: it swaps the tables inside UiData for this process. It ends on
+## "OVERFLOW: N failed" (N = new + fixed). Exit 0 when N is 0; 1 otherwise, or when the pseudo files or the list are
+## missing. The screens it cannot reach this way (the plates, the legend, the prompt row) are listed as not checked.
 
 const SRC_DIR := "res://ui/data/"
 const PSEUDO_DIR := "res://localization/pseudo/ui/data/"
 const NAMES := ["terms", "options", "settings", "howto", "hints", "stances", "reads", "feedback", "send", "glyphs"]
+const KNOWN := "res://tools/l10n/overflow_known.json"
 
-# Viewports from hud_check's lists: desktop, a small window, phones both ways, and two small browser windows.
-const CASES := [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6],
+# Viewports from hud_check's lists: desktop, the Steam Deck, a small window, phones both ways, and two small browser windows.
+const CASES := [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6],
 	[Vector2(2532, 1170), 3.0], [Vector2(1170, 2532), 3.0], [Vector2(1080, 2340), 2.75], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]
 
 # One word or phrase per script, to see what the font can draw (the l10n plan's font table).
@@ -39,6 +46,8 @@ var pseudo: Dictionary = {}
 var lines: PackedStringArray = []
 var newly_bad := 0
 var cut_desktop: PackedStringArray = []   # the Settings rows whose English help is cut at 1920x1080
+var found: Dictionary = {}                 # this run's overflows, as the lines of the list
+var laid_out := 0                          # layouts planned: none would mean the check saw nothing
 
 
 func _initialize() -> void:
@@ -56,8 +65,59 @@ func _initialize() -> void:
 	lines.append("")
 	lines.append("Not checked here (no plan() to call without a live fighter model): the nameplates and their chips (UiPlate cuts a long name with an ellipsis), the control legend (UiHints.plan), the prompt row and the How to play stances table's cells.")
 	lines.append("overflow_check: %d screen layouts fit in English but not in the pseudo-locale" % newly_bad)
+	var failed: int = _ratchet()
 	print("\n".join(lines))
-	quit(0)
+	quit(0 if failed == 0 else 1)
+
+
+## Hold this run against the recorded list (or write it, with --write). Returns how many things are wrong.
+func _ratchet() -> int:
+	var now: Array = found.keys()
+	now.sort()
+	lines.append("")
+	if laid_out == 0:
+		lines.append("overflow_check: no layout was planned, so nothing was checked")
+		lines.append("OVERFLOW: 1 failed")
+		return 1
+	if "--write" in OS.get_cmdline_user_args():
+		var out := {"schema": 1, "note": "The layouts that overflow today (tools/l10n/overflow_check.gd). Only take lines out: add one only when an overflow is accepted on purpose.", "overflows": now}
+		var f := FileAccess.open(KNOWN, FileAccess.WRITE)
+		if f == null:
+			lines.append("overflow_check: could not write %s" % KNOWN)
+			lines.append("OVERFLOW: 1 failed")
+			return 1
+		f.store_string(JSON.stringify(out, "  ") + "\n")
+		f.close()
+		lines.append("overflow_check: wrote %d lines to %s" % [now.size(), KNOWN])
+		lines.append("OVERFLOW: 0 failed")
+		return 0
+	var known = _load(KNOWN).get("overflows") if FileAccess.file_exists(KNOWN) else null
+	if not (known is Array):
+		lines.append("overflow_check: no recorded list at %s (run with -- --write)" % KNOWN)
+		lines.append("OVERFLOW: 1 failed")
+		return 1
+	var new_ones: PackedStringArray = []
+	var fixed: PackedStringArray = []
+	for k in now:
+		if not (known as Array).has(k):
+			new_ones.append(str(k))
+	for k in known:
+		if not found.has(k):
+			fixed.append(str(k))
+	for k in new_ones:
+		lines.append("  NEW overflow, not on the list: %s" % k)
+	for k in fixed:
+		lines.append("  FIXED, take it off the list: %s" % k)
+	if not new_ones.is_empty() or not fixed.is_empty():
+		lines.append("  (after a text or layout change: fix what is new; then -- --write records the list as it now is)")
+	lines.append("overflow_check: %d overflows recorded, %d found, %d new, %d fixed and still listed" % [(known as Array).size(), now.size(), new_ones.size(), fixed.size()])
+	lines.append("OVERFLOW: %d failed" % (new_ones.size() + fixed.size()))
+	return new_ones.size() + fixed.size()
+
+
+## Note one overflow. `longer` false: it does not fit even in English.
+func _found(what: String, vt: String, english: bool) -> void:
+	found["%s | %s | %s" % [what, vt, "english" if english else "longer"]] = true
 
 
 func _load(path: String) -> Dictionary:
@@ -113,6 +173,7 @@ func _screens() -> void:
 		for cs in CASES:
 			var sz: Vector2 = cs[0]
 			var dpv: float = cs[1]
+			root.size = Vector2i(sz)   # a headless window is 64 by 64: anything that asks the viewport gets the case's own size
 			for touch in [false, true]:
 				var lay := UiLayout.new()
 				lay.dp = dpv
@@ -163,10 +224,12 @@ func _screens() -> void:
 			var r: Array = per[vt]
 			if not r[0]:
 				bad_en.append(vt)
+				_found(str(scr), str(vt), true)
 			if not r[1]:
 				bad_ps.append(vt)
 				if r[0]:
 					newly_bad += 1
+					_found(str(scr), str(vt), false)
 			if str(r[2]) != "" or str(r[3]) != "":
 				notes.append("%s: English %s, pseudo %s" % [vt, str(r[2]) if str(r[2]) != "" else "-", str(r[3]) if str(r[3]) != "" else "-"])
 		var verdict: String = "fits everywhere" if bad_ps.is_empty() else "OVERFLOWS at %s" % ", ".join(bad_ps)
@@ -182,6 +245,7 @@ func _screens() -> void:
 func _put(results: Dictionary, screen: String, vt: String, which: int, p: Dictionary, extra: String) -> void:
 	if not results.has(screen):
 		results[screen] = {}
+	laid_out += 1
 	var per: Dictionary = results[screen]
 	if not per.has(vt):
 		per[vt] = [true, true, "", ""]
@@ -202,6 +266,9 @@ func _put(results: Dictionary, screen: String, vt: String, which: int, p: Dictio
 ## The wound card titles (UiCards: shrink to the floor, then split in two) and the banner (UiCenter: one line, no fit).
 func _cards_and_banner() -> void:
 	lines.append("In-match text (the widths of the real font at the size each widget uses):")
+	var en_titles: PackedStringArray = []    # the list names a title or a banner by its English words, so a re-made pseudo-locale does not rename it
+	var en_banners: PackedStringArray = []
+	var en_bad: Dictionary = {}              # the lines that already fail in English
 	for which in [0, 1]:
 		_use(src if which == 0 else pseudo)
 		var titles: PackedStringArray = []
@@ -219,6 +286,9 @@ func _cards_and_banner() -> void:
 		for v in (T.get("banner_rename", {}) as Dictionary).values():
 			banners.append(str(v))
 		banners.append(UiData.fmt("state.chain", {"n": 5}))
+		if which == 0:
+			en_titles = titles.duplicate()
+			en_banners = banners.duplicate()
 		var label: String = "English" if which == 0 else "pseudo"
 		var card_bad: Dictionary = {}
 		var banner_bad: Dictionary = {}
@@ -229,12 +299,15 @@ func _cards_and_banner() -> void:
 			lay.compute(sz, false)
 			var vt := "%dx%d dp %.1f" % [int(sz.x), int(sz.y), cs[1]]
 			var s: float = lay.s
+			root.size = Vector2i(sz)
 			var r := Rect2(lay.cards[0].position, Vector2(lay.cards[0].size.x, lay.card_h))
 			if r.size.x > 0.0 and not lay.cards_none:
 				var g: float = r.size.y - 8.0 * s
 				var max_w: float = r.size.x - g - 34.0 * s
 				var fl: int = int(UiLook.text_floor)
-				for t in titles:
+				for ti in range(titles.size()):
+					var t: String = titles[ti]
+					laid_out += 1
 					if UiText.width(t, fl) <= max_w:
 						continue
 					var parts: PackedStringArray = t.split(": ", false, 1)
@@ -246,17 +319,31 @@ func _cards_and_banner() -> void:
 						if not card_bad.has(t):
 							card_bad[t] = []
 						card_bad[t].append(vt)
+						var ck: String = "wound card: %s" % (en_titles[ti] if ti < en_titles.size() else t)
+						if which == 0:
+							en_bad[ck + vt] = true
+							_found(ck, vt, true)
+						elif not en_bad.has(ck + vt):
+							_found(ck, vt, false)
 			var fs: int = UiText.px(clampf(sz.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
 			var room: float = lay.safe.size.x
 			if not lay.portrait:
 				var a: Rect2 = lay.plate[0]
 				var b: Rect2 = lay.plate[1]
 				room = maxf(a.position.x, b.position.x) - minf(a.end.x, b.end.x)
-			for bt in banners:
+			for bi in range(banners.size()):
+				var bt: String = banners[bi]
+				laid_out += 1
 				if UiText.width(bt.to_upper(), fs) > room:
 					if not banner_bad.has(bt):
 						banner_bad[bt] = []
 					banner_bad[bt].append(vt)
+					var bk: String = "banner: %s" % (en_banners[bi] if bi < en_banners.size() else bt)
+					if which == 0:
+						en_bad[bk + vt] = true
+						_found(bk, vt, true)
+					elif not en_bad.has(bk + vt):
+						_found(bk, vt, false)
 		lines.append("  %s: %d of %d wound card titles do not fit their card at the text floor somewhere" % [label, card_bad.size(), titles.size()])
 		for t in card_bad:
 			lines.append("      %s  at %s" % [t, ", ".join(PackedStringArray(card_bad[t]))])

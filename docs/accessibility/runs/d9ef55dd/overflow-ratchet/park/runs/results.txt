@@ -1,0 +1,19 @@
+check on main: overflow_check: 45 overflows recorded, 45 found, 0 new, 0 fixed and still listed
+check on main: OVERFLOW: 0 failed
+check on main: gate: bash --script res://tools/l10n/overflow_check.gd: no SCRIPT ERROR lines
+check on main: gate: bash --script res://tools/l10n/overflow_check.gd: the verdict line reports no failures
+control, one line taken out and one made up:
+  NEW overflow, not on the list: start menu, 1 player | 390x844 dp 1.0 | longer
+  FIXED, take it off the list: pause menu | 1280x720 dp 1.0 | longer
+overflow_check: 45 overflows recorded, 45 found, 1 new, 1 fixed and still listed
+OVERFLOW: 2 failed
+control, the pseudo-locale's pause question made 14 times longer (first lines):
+  NEW overflow, not on the list: pause menu, confirm | 1024x576 dp 1.0 touch | longer
+  NEW overflow, not on the list: pause menu, confirm | 1024x576 dp 1.0 | longer
+  NEW overflow, not on the list: pause menu, confirm | 1080x2340 dp 2.8 touch | longer
+  NEW overflow, not on the list: pause menu, confirm | 1080x2340 dp 2.8 | longer
+overflow_check: 45 overflows recorded, 65 found, 20 new, 0 fixed and still listed
+OVERFLOW: 20 failed
+control, no list:
+overflow_check: no recorded list at res://tools/l10n/overflow_known.json (run with -- --write)
+OVERFLOW: 1 failed

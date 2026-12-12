@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a9d99cb..5a1983c 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -772,6 +772,8 @@ jobs:
+         run: |
+           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd
+           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd -- --pseudo-locale
++      - name: 'Longer-language layouts: no new overflow, and the list only shrinks (Accessibility)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/l10n/overflow_check.gd'
+ 
+   # The VFX hash check alone (render/vfx/tools/hash_check.gd: four seeds, each the sim alone and five scene runs, then the split screen). One process, one aggregate verdict (the effects must have run in at least one seed), so it cannot be cut by seed here without a change in the check itself (VFX's). Run 45053322332: 18.2 minutes on d168a518 (the last green run), still running at 21.0 on bce578a7 (GW1b) when its old job hit 30. Its measured time is to be recorded from the first run of this job; local, on the planet: 590 to 847 s.
+   godot-vfx-hash:

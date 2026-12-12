@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
 
-361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **311 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **16 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **317 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **10 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -15,9 +15,9 @@
 | sim/input/test | 52 | 51 | 1 | 0 | 0 |
 | sim/world/tools | 116 | 116 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
-| tools/l10n | 1 | 0 | 0 | 0 | 1 |
+| tools/l10n | 1 | 1 | 0 | 0 | 0 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
-| ui/tools | 8 | 2 | 1 | 0 | 5 |
+| ui/tools | 8 | 7 | 1 | 0 | 0 |
 
 ## Every script
 
@@ -374,13 +374,13 @@
 | sim/world/tools/world_default_check.gd | CI |  |
 | sim/world/tools/wrecks_check.gd | CI + gate |  |
 | tools/flash/record_check.gd | NOT RUN | Tools (2026-12-01, match-flash-read): run by tools/flash/match-flash-read.mjs, against a saved match file, inside a scratch copy of that match's build; there is no match to replay in CI, and the driver's own self-test (match-flash-read-selftest.mjs, a CI line) checks how it is read. Run by hand when a saved match is read. |
-| tools/l10n/overflow_check.gd | UNREVIEWED |  |
+| tools/l10n/overflow_check.gd | CI |  |
 | tools/userdata/userdata_check.gd | CI |  |
-| ui/tools/difficulty_check.gd | UNREVIEWED |  |
-| ui/tools/frame_cost_check.gd | UNREVIEWED |  |
+| ui/tools/difficulty_check.gd | CI |  |
+| ui/tools/frame_cost_check.gd | CI |  |
 | ui/tools/hud_check.gd | GATE |  |
-| ui/tools/load_check.gd | UNREVIEWED |  |
-| ui/tools/pseudo_switch_check.gd | UNREVIEWED |  |
-| ui/tools/read_ahead_check.gd | UNREVIEWED |  |
+| ui/tools/load_check.gd | CI |  |
+| ui/tools/pseudo_switch_check.gd | CI |  |
+| ui/tools/read_ahead_check.gd | CI |  |
 | ui/tools/restart_check.gd | CI |  |
 | ui/tools/text_size_check.gd | CI |  |

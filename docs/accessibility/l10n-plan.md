@@ -33,7 +33,7 @@ The UI's rule already helps: "Every player-facing word is data in `data/terms.js
 `node tools/l10n/pseudo.mjs --write` makes `localization/pseudo/ui/data/*.json`: every string accented, about 40% longer, bracketed. Legal's eleven cleared lines stay English. The switch, off by default, is a command-line option: `godot --path . -- --pseudo-locale`. Its hook is UI's file, so it is under NEEDS FROM EP in the report. In a pseudo build:
 - plain English on screen is hard-coded text (it bypassed `ui/data`);
 - a missing closing bracket is text cut off;
-- `godot --headless --path . --script res://tools/l10n/overflow_check.gd` lays out each screen with English and with the pseudo-locale and lists what stops fitting.
+- `godot --headless --path . --script res://tools/l10n/overflow_check.gd` lays out each screen with English and with the pseudo-locale and lists what stops fitting. It is a ratchet, run in CI: every overflow there is today is a line in `tools/l10n/overflow_known.json`, and it fails on one that is not listed, or on a listed one that has been fixed and left in. After a change that is meant to alter the list, `-- --write` records it as it now is.
 
 What the check found (2026-10-28, nine viewports from hud_check's lists):
 - **How to play** does not fit at 2532x1170 (a phone in landscape) or 360x640 in the pseudo-locale, on all seven pages; in English it fits only by shrinking its type to x0.67 at 1280x720 and x0.45 on small windows.
