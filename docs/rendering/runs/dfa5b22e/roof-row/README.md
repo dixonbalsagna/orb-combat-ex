@@ -12,7 +12,8 @@ The look gate Game Design asked for before a roof send goes into an Orb build: w
   - Encounter's mixed pad (60% X, 20% Y, 20% B, its keyed draw ported as is) fed to seat 0;
   - page word `norow=1` turns `roofRow` off.
 - A headless check of the same run in the game's main matches Encounter's summary send for send. Seed 1, allowance on: falls at 105, 385, 1604, 2567 and 3191 reach their roofs at 132, 402, 1622, 2589 and 3217. The houses are 483, 477, 479, 481 and 477, at 404, 430, 396, 348 and 430 off the line. Allowance off: falls at 105, 1054 and 1673 reach their roofs at 138, 1084 and 1718.
-- The stills are at Orb's look (VFX's destruction effects off), 1280 by 720, allowance off on the left and on (main's data) on the right. They show fighters, so they are kept out of the repo in `docs/rendering/img/roof-row/` (git-ignored).
+- The stills are 1280 by 720, allowance off on the left and on (main's data) on the right. They show fighters, so they are kept out of the repo in `docs/rendering/img/roof-row/` (git-ignored).
+- **Corrected 2026-12-11:** the stills are at the flash hook's own settings, with VFX's destruction effects **on** (shards, collapse dust and decal holes, which are off in Orb's build). An earlier line here said they were at Orb's look: the scene never read the page word that turns them off. The read is about where the body goes, and does not depend on them.
 
 ## The read
 
