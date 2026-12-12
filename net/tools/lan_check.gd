@@ -78,18 +78,22 @@ extends SceneTree
 ## "again" was lost fails.
 ## Pile-On for two with Orb's trial switches (NetTrial.pileOnSetup, apply(true, true)), as Orb's build plays it over the network: the host
 ## offers the LAN folder's setup with the trial's keys and "horde": true and the joiner adopts it; both seats are people, played by the
-## network checks' bots (NetBot, its trial presses on), with every trial switch on, the kept target too. On lan and p120: both PCs play the
+## network checks' bots (NetBot, its trial presses on, brawling near the start), with every trial switch on, the Pile-On only ones too (the kept
+## target, the roof send, the pack landing). On lan and p120: both PCs play the
 ## Pile-On, at least 1,200 ticks, the digests match at every checkpoint and so does the full SimHash at every checkpoint both PCs hold; on
-## lan, kept-target changes and ballistic shots happened. --negative-control: with the kept target off on the second PC alone (its ticks run
-## with the data's switch off, as a PC whose build differs), and then the ballistic shots the same way, the row must find the PCs out of step
-## (in PILE_ON_CONTROL_FRAMES).
+## lan, kept-target changes, ballistic shots, roof sends into a house and felled bodies' landings happened. With the roof send, then the pack
+## landing, off on the second PC from the start (a build without that trial row), the hello is refused on UI's "files" card and no match starts:
+## the switch is part of World's data hash. --negative-control: with the kept target off on the second PC alone (its ticks run with the data's
+## switch off, as a PC whose build differs), then the ballistic shots, then the roof send and the pack landing once the match is running, the
+## row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES).
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
 var ticks: int = 1200
-const PILE_ON_SEED: int = 2       # the Pile-On rows' match and bots: in a straight 1,500 ticks, kept-target changes for every reason (a press, a point, a fall, the leash, an escape) and 79 ballistic shots
+const PILE_ON_SEED: int = 2       # the Pile-On rows' match and bots: in a straight 1,300 ticks, 6 roof sends, each into a house (the first at tick 157), 35 landings of felled bodies, 111 kept-target changes and 55 ballistic shots
 const PILE_ON_FRAMES: int = 1320  # 1,200 ticks of play and the hello's frames before them
-const PILE_ON_CONTROL_FRAMES: int = 360   # the control's: its breaks put the PCs out of step by the first or second checkpoint (60 or 120)
+const PILE_ON_CONTROL_FRAMES: int = 360   # the control's: its breaks put the PCs out of step well before the end
+const PILE_ON_BREAK_FROM: int = 60        # the frame the control turns World's two switches off at: past the hello, which refuses them off from the start
 
 
 ## The second PC's transport playing a broken or hostile peer (CD-10): a huge delay in its hello, one packet handing a slot that doesn't exist to
@@ -177,7 +181,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var hostile: Hostile = null
 	var bots: Array = []   # with opts.bots (a seed): the network checks' bots (NetBot) play instead of the light-pressers, one a PC, as in the rollback checks
 	var tallyC = opts.get("tally", null)   # a Dictionary: the first PC's trial events, each new tick's (NetTrial.tally)
-	var differ: Dictionary = opts.get("differ", {})   # {pc, off, on}: that PC's ticks run with a switch off (off() before, on() after), as a PC whose build differs
+	var differ: Dictionary = opts.get("differ", {})   # {pc, off, on[, from]}: that PC's ticks run with a switch off (off() before, on() after), as a PC whose build differs; from: from this frame on
 	var prof: Dictionary = NetLoopback.PROFILES[pname]
 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
@@ -350,14 +354,14 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				continue
 			if k == 0 and pauseAt >= 0 and frame >= pauseAt + 60 and frame < pauseAt + pauseFor:
 				pause.titles[lans[0]._state] = int(pause.titles.get(lans[0]._state, 0)) + 1
-			if not differ.is_empty() and int(differ.pc) == k:
+			if not differ.is_empty() and int(differ.pc) == k and frame >= int(differ.get("from", 0)):
 				differ.off.call()
 			for rr in range(reps):
 				if lans[k].tick(players[k].intent() if bots.is_empty() else NetSession.intentOf(bots[k].next(), bots[k].word)):
 					if players[k].waiting:
 						players[k].waiting = false
 						players[k].sent += 1
-			if not differ.is_empty() and int(differ.pc) == k:
+			if not differ.is_empty() and int(differ.pc) == k and frame >= int(differ.get("from", 0)):
 				differ.on.call()
 			if k == 0 and lans[0].net != null:
 				waitRun[0] = waitRun[0] + 1 if lans[0].net.waits > w0 else 0
@@ -1478,6 +1482,7 @@ func _pileOnRows() -> void:
 	var why: String = NetTrial.apply(true, true)
 	ok(why == "", "Pile-On trial: every trial switch turns on (%s)" % why)
 	NetBot.trial = true
+	NetBot.brawler = true
 	print("  Pile-On " + NetTrial.line(true))
 	for pname in ["lan", "p120"]:
 		var r := _pileOnRun(pname)
@@ -1497,26 +1502,46 @@ func _pileOnRows() -> void:
 			"%s, Pile-On trial: the PCs agree (digests matched at %d checkpoints; the full SimHash the same at %d, not at %d)" % [pname, sa.checksMatched if sa != null else -1, hz[0], hz[1]])
 		if pname == "lan":   # p120's predictions hold some presses back past a frozen tick, so its events are read, not required
 			var miss: Array = NetTrial.missing(r.tally, true)
-			ok(miss.is_empty(), "lan, Pile-On trial: kept-target changes and ballistic shots happened (none of %s)" % ", ".join(miss))
+			ok(miss.is_empty(), "lan, Pile-On trial: every kind of NetTrial.NEEDS_PILE_ON happened (none of %s)" % ", ".join(miss))
 		print("  %-5s Pile-On trial: ticks %d and %d, wave %d, felled %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d; %s" % [pname, fa, fb,
 			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1,
 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
 		_close(r)
+	for row in _worldSwitches():
+		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_BREAK_FROM)
+		var ha: NetHandshake = r.lans[0].net.hs
+		var hb: NetHandshake = r.lans[1].net.hs
+		ok(r.lans[0].net.session == null and r.lans[1].net.session == null and "files" in [ha.failReason, hb.failReason],
+			"lan, Pile-On trial: a PC whose build has %s off is refused at the hello, on the files card, and no match starts ('%s' and '%s')" % [row[0], ha.failReason, hb.failReason])
+		print("  lan   Pile-On trial, %s off on the second PC from the start: no match; the first PC says '%s' (%s), the second '%s' (%s)" % [row[0], ha.failed.left(60), ha.failReason, hb.failed.left(60), hb.failReason])
+		_close(r)
 	NetBot.trial = false
+	NetBot.brawler = false
 	NetTrial.apply(false, true)
 
 
+## World's two Pile-On trial switches: [name, off, on].
+static func _worldSwitches() -> Array:
+	return [
+		["the roof send", func() -> void: WorldBrunt.setRoof(false), func() -> void: WorldBrunt.setRoof(true)],
+		["the pack landing", func() -> void: WorldBrunt.setPackLand(false), func() -> void: WorldBrunt.setPackLand(true)]]
+
+
 ## The Pile-On rows' negative control: a trial switch off on the second PC alone must put the PCs out of step, the kept target (read only
-## in a Pile-On), then the ballistic shots (a trial row of every match). No report saved (the out-of-step save has its own rows).
+## in a Pile-On), the ballistic shots (a trial row of every match), then World's two (Pile-On only too), off from PILE_ON_BREAK_FROM. No
+## report saved (the out-of-step save has its own rows).
 func _pileOnControl() -> void:
 	NetTrial.apply(true, true)
 	NetBot.trial = true
+	NetBot.brawler = true
 	NetLan.desyncSaves = false
 	var rows: Array = [
 		["the kept target", func() -> void: DirInterrupt.data().target.enabled = false, func() -> void: DirInterrupt.data().target.enabled = true],
 		["the ballistic shots", func() -> void: SimShots.ballisticOverride = 0, func() -> void: SimShots.ballisticOverride = 1]]
+	for row in _worldSwitches():
+		rows.append(row + [PILE_ON_BREAK_FROM])
 	for row in rows:
-		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_CONTROL_FRAMES)
+		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3] if row.size() > 3 else 0}}, PILE_ON_CONTROL_FRAMES)
 		var sa: NetSession = r.lans[0].net.session
 		var sb: NetSession = r.lans[1].net.session
 		var hz: Array = _fullHashes(sa, sb)
@@ -1527,4 +1552,5 @@ func _pileOnControl() -> void:
 		_close(r)
 	NetLan.desyncSaves = true
 	NetBot.trial = false
+	NetBot.brawler = false
 	NetTrial.apply(false, true)

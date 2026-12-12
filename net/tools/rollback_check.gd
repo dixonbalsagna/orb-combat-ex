@@ -17,8 +17,9 @@ extends SceneTree
 ## the beam in space and its stream, grab and charges, ballistic shots, flee, the landmark swing). It counts the streams, grabs and
 ## ballistic shots in the straight runs and fails if a kind never happened.
 ## --setup=pileon plays a Pile-On for two as Orb's build plays it over the network (NetTrial.pileOnSetup: the LAN folder's setup, the trial's
-## keys and "horde": true), with every trial switch on, the kept target too; it counts the kept-target changes and ballistic shots in the
-## straight runs and fails if either never happened (a Pile-On has no grab and no beam stream).
+## keys and "horde": true), with every trial switch on, the Pile-On only ones too (the kept target, the roof send, the pack landing), and the
+## bots brawl near the start (NetBot.brawler). It counts the kept-target changes, ballistic shots, roof sends, the houses they went into and
+## the felled bodies' landings in the straight runs and fails if a kind never happened (a Pile-On has no grab and no beam stream).
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
 ## run's replay and in its playback.
 ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
@@ -235,6 +236,7 @@ func _init() -> void:
 			return
 		trialOn = true
 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
+		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
 	if setupName == "kick":
 		NetBot.flyer = true
 		var kc: Array = NetBot.flyerCount(seeds[0], setup)

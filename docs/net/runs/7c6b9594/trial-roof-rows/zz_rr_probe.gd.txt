@@ -1,0 +1,77 @@
+extends SceneTree
+## Scratch probe: the Pile-On trial straight, seeds 2 and 3, 1,500 ticks, for (roof, pack) in off/off, on/on, on/off, off/on: trial events,
+## waves, houses broken, digests twice the same (on/on), step and build cost. Then a one-on-one trial, seed 2, 1,200 ticks: SimHash every 60 with
+## both off and both on must be the same.
+func _run(seed: int, ticks: int, setup: Dictionary) -> Dictionary:
+	var S := SimCore.createSim()
+	var t0: int = Time.get_ticks_msec()
+	SimCore.newMatch(S, seed, NetLan.AI, setup)
+	var r: Dictionary = {"build": Time.get_ticks_msec() - t0, "dig": [], "hash": []}
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var c: Dictionary = {}
+	var us: Array = []
+	for t in range(ticks):
+		var ins: Array = []
+		for k in range(2):
+			ins.append(NetSession.intentOf(bots[k].next(), bots[k].word))
+		var u: int = Time.get_ticks_usec()
+		SimCore.step(S, ins)
+		us.append(Time.get_ticks_usec() - u)
+		NetTrial.tally(S, c)
+		if t < 2 or t == 60:
+			for l in S.out.feed:
+				if l.tag == "PILE-ON START":
+					r["start"] = l.sub
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if t % 60 == 59:
+			r.dig.append(NetDesync.digest(S))
+			r.hash.append(SimHash.stateHash(S))
+		if SimCore.ended(S):
+			break
+	us.sort()
+	r["ms50"] = us[us.size() / 2] / 1000.0
+	r["ms99"] = us[int(us.size() * 0.99)] / 1000.0
+	r["max"] = us[-1] / 1000.0
+	r["c"] = c
+	r["ticks"] = S.tick
+	if S.hordeOn:
+		r["wave"] = S.horde.wave
+		r["felled"] = S.horde.felled
+	var down: int = 0
+	for b in S.buildings:
+		if not b.alive:
+			down += 1
+	r["down"] = down
+	SimCore.dispose(S)
+	return r
+
+
+func _init() -> void:
+	NetBot.trial = true
+	print("apply: '%s'" % NetTrial.apply(true, true))
+	print(NetTrial.line(true))
+	var last: Dictionary = {}
+	for seed in [2, 3]:
+		for m in [[false, false], [true, true], [true, false], [false, true]]:
+			WorldBrunt.setRoof(m[0])
+			WorldBrunt.setPackLand(m[1])
+			var r: Dictionary = _run(seed, 1500, NetTrial.pileOnSetup())
+			print("seed %d roof %s pack %s: ticks %d wave %s felled %s buildings down %d; build %d ms, step %.2f / p99 %.2f / max %.1f ms; %s" % [seed, m[0], m[1], r.ticks, r.get("wave"), r.get("felled"), r.down, r.build, r.ms50, r.ms99, r.max, NetTrial.summary(r.c, true)])
+			print("    start: %s" % r.get("start", "-"))
+			if m[0] and m[1]:
+				var r2: Dictionary = _run(seed, 1500, NetTrial.pileOnSetup())
+				print("    again: same digests %s, same hashes %s (%d)" % [r2.dig == r.dig, r2.hash == r.hash, r.dig.size()])
+	print("apply off: '%s'; roof %s pack %s kept %s" % [NetTrial.apply(false, true), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), DirHorde.targetOn()])
+	print("apply 1v1: '%s'" % NetTrial.apply(true))
+	var su: Dictionary = NetLan.SETUP.duplicate(true)
+	su.merge(NetTrial.SETUP, true)
+	for seed in [2, 3, 26]:
+		WorldBrunt.setRoof(false)
+		WorldBrunt.setPackLand(false)
+		var x: Dictionary = _run(seed, 1200, su)
+		WorldBrunt.setRoof(true)
+		WorldBrunt.setPackLand(true)
+		var y: Dictionary = _run(seed, 1200, su)
+		print("1v1 trial seed %d, roof and pack off against on: same digests %s, same SimHash %s (%d); ticks %d; %s" % [seed, x.dig == y.dig, x.hash == y.hash, x.hash.size(), x.ticks, NetTrial.summary(x.c)])
+	quit(0)

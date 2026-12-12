@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+apply: ''
+seed 1: ticks 1300 wave 1 felled 35, heavy falls 17, first roof at 147, scoped landings 37 (first 130), holed 3 down 2 (pack off: 18), far 21 bh; pack off differs at tick 150; trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 41 ballistic shots, 100 kept-target changes {"escape":5,"fall":52,"point":13,"press":30}, 7 roof sends (7 into a house), 33 sent bodies landed
+    why: {"no house ahead":1,"no house in reach":2,"offered":9,"outside the cone":2,"ration closed":3}; logging changes nothing: true
+seed 2: ticks 1300 wave 1 felled 34, heavy falls 18, first roof at 157, scoped landings 35 (first 182), holed 2 down 2 (pack off: 17), far 11 bh; pack off differs at tick 210; trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 55 ballistic shots, 111 kept-target changes {"escape":3,"fall":58,"point":10,"press":40}, 6 roof sends (6 into a house), 28 sent bodies landed
+    why: {"no arc plan":3,"no house ahead":3,"no house in reach":1,"offered":7,"outside the cone":2,"ration closed":2}; logging changes nothing: true
+seed 3: ticks 1300 wave 1 felled 32, heavy falls 18, first roof at 185, scoped landings 34 (first 212), holed 2 down 2 (pack off: 19), far 11 bh; pack off differs at tick 240; trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 16 ballistic shots, 100 kept-target changes {"escape":4,"fall":57,"point":10,"press":29}, 6 roof sends (6 into a house), 31 sent bodies landed
+    why: {"no arc plan":4,"no house ahead":4,"offered":6,"outside the cone":3,"ration closed":1}; logging changes nothing: true
+seed 4: ticks 1300 wave 1 felled 36, heavy falls 21, first roof at 145, scoped landings 42 (first 152), holed 2 down 2 (pack off: 19), far 14 bh; pack off differs at tick 180; trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 47 ballistic shots, 102 kept-target changes {"escape":2,"fall":56,"point":20,"press":24}, 7 roof sends (6 into a house), 33 sent bodies landed
+    why: {"no arc plan":2,"no house ahead":8,"no house in reach":1,"offered":7,"ration closed":3}; logging changes nothing: true
+seed 5: ticks 1300 wave 1 felled 31, heavy falls 18, first roof at 130, scoped landings 41 (first 159), holed 1 down 3 (pack off: 18), far 18 bh; pack off differs at tick 180; trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 28 ballistic shots, 94 kept-target changes {"escape":5,"fall":49,"point":17,"press":23}, 7 roof sends (7 into a house), 28 sent bodies landed
+    why: {"no arc plan":1,"no house ahead":4,"no house in reach":1,"offered":7,"outside the cone":3,"ration closed":2}; logging changes nothing: true
+seed 6: ticks 1300 wave 1 felled 37, heavy falls 17, first roof at 70, scoped landings 28 (first 90), holed 2 down 2 (pack off: 17), far 18 bh; pack off differs at tick 120; trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 38 ballistic shots, 105 kept-target changes {"escape":3,"fall":53,"point":25,"press":24}, 6 roof sends (6 into a house), 30 sent bodies landed
+    why: {"no arc plan":3,"no house ahead":2,"offered":8,"outside the cone":2,"ration closed":2}; logging changes nothing: true
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

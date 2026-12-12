@@ -12,7 +12,12 @@
   - `DirSwing.setLmForce(1)` (landmark_swing);
   - `SimShots.ballisticOverride = 1` (ballistic_shots).
 - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
-- **Pile-On only:** kept_target (2026-12-09). The sim reads the kept target only in a Pile-On match, and these matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. So it changes nothing in them; the trial's straight run is the same tick for tick with it on. If these matches ever play Pile-On, the check fails until the kept target is turned on and tried there. The Pile-On trial (below) turns it on.
+- **Pile-On only:** kept_target (2026-12-09), roof_send and pack_landing (2026-12-11). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the three is turned on and tried there. The Pile-On trial (below) turns them on.
+  - **The kept target** is read in the sim only in a Pile-On, so it changes nothing here; the trial's straight run is the same tick for tick with it on.
+  - **The roof send** (World's `data/biomes/roof.json`): only the horde's felling send asks the launch planner for a roof, and the start by a town and the fold run in a Pile-On alone.
+  - **The pack landing** (World's `data/biomes/packland.json`): the rule holds back only a felled pack body's landing.
+  - With both of World's on, the one-on-one trial's straight runs at seeds 2, 3 and 26 are the same at every checkpoint for 1,200 ticks, the digest and the full `SimHash`.
+  - Either one on is part of World's data hash, so of every match's, a one-on-one's too. Two PCs whose builds differ in it refuse each other at the hello.
 - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
 - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
 - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
@@ -25,17 +30,23 @@ Orb plays Pile-On over the network with every trial switch on. Two checks play t
 
 **What is on, and how**
 - **The match.** `NetTrial.pileOnSetup()`: the LAN folder's setup (`NetLan.SETUP`), the trial's setup keys and `"horde": true`. In Orb's build, `main.gd`'s `lan_match` names the horde from the menu's mode, and the per-match switches are on in the data rather than in the setup. The sim reads a setup key first and the data's switch when the key is missing, so the match is the same.
-- **The switches.** `NetTrial.apply(true, true)` turns every row on, the kept target too, and `apply(false, true)` puts them back. The kept target has no tool force: it is set in the data's dictionary in this process, as Encounter's `horde_check` and Controls' `target_tap_test` do.
-- **The players.** Both seats are people (`NetLan.AI`), played by the network checks' bots with their trial presses (`NetBot.trial`).
-- **What it needs to see.** A Pile-On has no exchange, so it has no grab (`DirGrapple.press` refuses it) and no beam stream. The Pile-On trial needs kept-target changes (the `horde_target` cue, counted by its reason) and ballistic shots instead (`NEEDS_PILE_ON`).
+- **The switches.** `NetTrial.apply(true, true)` turns every row on, the Pile-On only ones too, and `apply(false, true)` puts them back. The roof send and the pack landing have World's forces (`WorldBrunt.setRoof`, `setPackLand`). The kept target has none: it is set in the data's dictionary in this process, as Encounter's `horde_check` and Controls' `target_tap_test` do.
+- **The players.** Both seats are people (`NetLan.AI`), played by the network checks' bots with their trial presses (`NetBot.trial`) and brawling near the start (`NetBot.brawler`): short pushes, each turned back toward the start, and a heavy about every sixteen ticks. A plain bot flies away from the start's town and hardly ever fells a body with a heavy: at seeds 2 and 3 it had no roof send in 1,500 ticks. Two brawlers had six or seven in 1,300 ticks at each of seeds 1 to 6.
+- **What it needs to see** (`NEEDS_PILE_ON`). A Pile-On has no exchange, so it has no grab (`DirGrapple.press` refuses it) and no beam stream. The Pile-On trial needs these instead:
+  - kept-target changes (the `horde_target` cue, counted by its reason) and ballistic shots;
+  - roof sends (the launch plan's pick, ROOF SMASH) and the houses they went into;
+  - landings of felled bodies, which the pack landing holds back.
 
 **lan_check's rows**
 - **The match.** The host offers the Pile-On at seed 2 and the joiner adopts it. They play 1,320 frames with no scripted hit-stops.
 - **What passes, on lan and p120:**
   - both PCs play the Pile-On, at least 1,200 ticks;
   - the digests match at every checkpoint, and so does the full `SimHash` at every checkpoint both PCs hold;
-  - on lan, kept-target changes and ballistic shots happened.
-- **The negative control.** The kept target is turned off on the second PC alone: its ticks run with the switch off, like a PC whose build differs. Then the ballistic shots are turned off the same way. Each time, the PCs must be found out of step within 360 frames (they go out of step at the first or second checkpoint).
+  - on lan, every kind the trial needs happened;
+  - on lan, a PC whose build has the roof send off, or the pack landing off, is refused at the hello with the "files" reason (UI's card), and no match starts.
+- **The negative control.** One switch at a time is off on the second PC alone: its ticks run with the switch off, like a PC whose build differs. Each time, the PCs must be found out of step within 360 frames.
+  - The kept target and the ballistic shots are off from the start. In this process they are forced without changing the data's text, so the hello can't tell.
+  - The roof send and the pack landing go off at frame 60, once the match is running. Off from the start, the hello refuses them.
 
 **rollback_check --setup=pileon** plays seed 2 for 1,200 ticks on lan and p120, and compares every confirmed tick with the straight run.
 

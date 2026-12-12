@@ -10,6 +10,9 @@ extends RefCounted
 ## With flyer set (a check's --setup=kick), it flies flat out and flips the stick on a stream of its own, and attacks far less: a plain bot's stream hardly ever kicks.
 ## With trial set (a check's --setup=trial), it also presses A on a stream of its own, about one tick in thirty: a grab is A in the close band
 ## (DirGrapple.press), and a plain bot's 1% hardly ever lands one there. Every other press is the plain bot's.
+## With brawler set (the checks' Pile-On trial), it keeps near where the match starts (its moves come in short pushes, each back toward there) and
+## throws heavies on a stream of its own: a plain bot flies away from the start's town and hardly ever fells a body with a heavy, so nothing is ever
+## sent down into a roof. Its other presses are the plain bot's.
 
 var r: SimRng
 var mx: float = 0.0
@@ -33,8 +36,15 @@ var r3: SimRng = null   # the flyer's stream
 var r4: SimRng = null   # the trial's stream (its A presses)
 var flyLeft: int = 0    # ticks before the next flip
 var flyWay: float = 1.0
+var r5: SimRng = null   # the brawler's stream
+var pushLeft: int = 0   # ticks left of this push
+var pushX: float = 0.0
+var pushY: float = 0.0
+var sumX: int = 0       # its pushes so far, in ticks each way (not where he is: it doesn't read the state)
+var sumY: int = 0
 static var flyer: bool = false
 static var trial: bool = false   # a check's --setup=trial: more A presses, so grabs happen
+static var brawler: bool = false   # the checks' Pile-On trial: near the start, with heavies, so roof sends happen
 
 const STEER: Array = [-1.0, 0.0, 1.0]
 const MASKS: Array = [0, 1, 2, 4, 8]
@@ -48,6 +58,8 @@ func _init(seed: int, slot: int) -> void:
 		r3 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotfly%d" % slot))
 	if trial:
 		r4 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbottrial%d" % slot))
+	if brawler:
+		r5 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotbrawl%d" % slot))
 
 
 ## The right-hand switch in this process, in memory (a check's --right-stick; data/input/timing.json says off).
@@ -118,7 +130,39 @@ func next() -> int:
 		_fly(i)
 	if r4 != null and r4.next() < 0.03:
 		i.context = true
+	if r5 != null:
+		_brawl(i)
 	return SimIntent.pack(i)
+
+
+## Near the start, with heavies: pushes of 6 to 15 ticks with rests between, each turned back toward the start once its pushes add up to PUSH_FAR
+## ticks one way; no flat-out flight and no charge. About one tick in sixteen, B with no stance and no guard held, the Pile-On's heavy.
+const PUSH_FAR: int = 20
+func _brawl(i: SimIntent) -> void:
+	if pushLeft <= 0:
+		pushLeft = 6 + int(floor(r5.next() * 10.0))
+		pushX = STEER[int(floor(r5.next() * 3.0))]
+		pushY = STEER[int(floor(r5.next() * 3.0))]
+		if absi(sumX) >= PUSH_FAR:
+			pushX = -signf(float(sumX))
+		if absi(sumY) >= PUSH_FAR:
+			pushY = -signf(float(sumY))
+	pushLeft -= 1
+	sumX += int(pushX)
+	sumY += int(pushY)
+	i.mx = pushX
+	i.my = pushY
+	i.dash = false
+	i.sprint = false
+	i.charge = false
+	if r5.next() < 0.06:
+		i.sig = true
+		i.guard = false
+		i.guardPress = false
+		i.stanceMask = 0
+		i.mode = 0
+		i.light = false
+		i.heavy = false
 
 
 ## Flat out with the stick flipped every run of ticks, and most of its presses dropped, since an exchange ends a flight.

@@ -1,0 +1,82 @@
+extends SceneTree
+## Scratch probe: the Pile-On trial straight with both switches on, brawler bots, seeds and ticks by args: events, why a heavy's fall had no roof, first differing
+## checkpoint with the pack landing off (and the roof off).
+func _run(seed: int, ticks: int, every: int) -> Dictionary:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, NetLan.AI, NetTrial.pileOnSetup())
+	var r: Dictionary = {"dig": [], "scope": 0, "scopeT": -1, "roofT": -1, "heavyFalls": 0, "far": 0.0}
+	var x0: float = S.fighters[0].x
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var c: Dictionary = {}
+	for t in range(ticks):
+		SimCore.step(S, [NetSession.intentOf(bots[0].next(), bots[0].word), NetSession.intentOf(bots[1].next(), bots[1].word)])
+		NetTrial.tally(S, c)
+		for e in S.out.fx:
+			if e.type == "launch_plan":
+				r.heavyFalls += 1
+				if e.chosen == "ROOF SMASH" and r.roofT < 0:
+					r.roofT = t
+			if e.type == "land" or e.type == "bounce":
+				var f = S.fighters[int(e.actor)]
+				if f.hd != null and f.hd.kind != 0:
+					r.scope += 1
+					if r.scopeT < 0:
+						r.scopeT = t
+		r.far = maxf(r.far, absf(SimWrap.sdx(x0, S.fighters[0].x)) / 75.0)
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if t % every == every - 1:
+			r.dig.append(NetDesync.digest(S))
+		if SimCore.ended(S):
+			break
+	r["c"] = c
+	r["felled"] = S.horde.felled
+	r["wave"] = S.horde.wave
+	r["ticks"] = S.tick
+	var down: int = 0
+	var holed: int = 0
+	for b in S.buildings:
+		if not b.alive:
+			down += 1
+		elif WorldBrunt.holed(b):
+			holed += 1
+	r["down"] = down
+	r["holed"] = holed
+	SimCore.dispose(S)
+	return r
+
+
+func _first(a: Array, b: Array) -> int:
+	for i in range(mini(a.size(), b.size())):
+		if a[i] != b[i]:
+			return i
+	return -1
+
+
+func _init() -> void:
+	var seeds: Array = []
+	var ticks: int = 1300
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seeds="):
+			seeds = Array(a.substr(8).split(",")).map(func(v): return int(v))
+		elif a.begins_with("--ticks="):
+			ticks = int(a.substr(8))
+	NetBot.trial = true
+	NetBot.brawler = true
+	print("apply: '%s'" % NetTrial.apply(true, true))
+	DirHorde.roofWhyForTests = false
+	for seed in seeds:
+		var r: Dictionary = _run(seed, ticks, 30)
+		DirHorde.roofWhyLog.clear()
+		DirHorde.roofWhyForTests = true
+		var r3: Dictionary = _run(seed, ticks, 30)
+		DirHorde.roofWhyForTests = false
+		var why: Dictionary = {}
+		for l in DirHorde.roofWhyLog:
+			why[l[3]] = int(why.get(l[3], 0)) + 1
+		WorldBrunt.setPackLand(false)
+		var p: Dictionary = _run(seed, ticks, 30)
+		WorldBrunt.setPackLand(true)
+		print("seed %d: ticks %d wave %d felled %d, heavy falls %d, first roof at %d, scoped landings %d (first %d), holed %d down %d (pack off: %d), far %.0f bh; pack off differs at tick %d; %s" % [seed, r.ticks, r.wave, r.felled, r.heavyFalls, r.roofT, r.scope, r.scopeT, r.holed, r.down, p.down, r.far, 30 * (_first(r.dig, p.dig) + 1) if _first(r.dig, p.dig) >= 0 else -1, NetTrial.summary(r.c, true)])
+		print("    why: %s; logging changes nothing: %s" % [JSON.stringify(why), r3.dig == r.dig])
+	quit(0)
