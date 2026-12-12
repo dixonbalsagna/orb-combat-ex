@@ -1125,6 +1125,19 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 	var version: String = str(st.get("version", ""))
 	var ver: Dictionary = UiRail.version_block(vp, x0, fs_small, version)
 	var hint_top: float = vp.y - maxf(vp.y * 0.04, 12.0) - hint_lh * float(hint_lines.size()) - float(ver["h"])
+	var version_pos: Vector2 = ver["pos"]
+	# A long list (Back, or Not now, above Quit) on a short screen: where the version line under the hints would push the rows out, it stands at the right end of the last hint line instead, if both fit
+	# there, and the rows have its height. Without that the list did not fit at 1280 by 720 from a match, and the game fell back to the one-screen menu.
+	if version != "" and rows_end + gap > hint_top:
+		var last: Array = hint_lines[hint_lines.size() - 1]
+		var last_w: float = 0.0
+		for i in range(int(last[0]), int(last[1])):
+			last_w += (gap * 3.0 if i > int(last[0]) else 0.0) + float(entries[i]["w"])
+		var vw: float = UiText.width(version, fs_small)
+		if last_w + gap * 3.0 + vw <= rw - x0 * 2.0:
+			hint_top += float(ver["h"])
+			var line_mid: float = hint_top + hint_lh * (float(hint_lines.size()) - 0.5)
+			version_pos = Vector2(rw - x0 - vw, line_mid + UiText.ascent(fs_small) - UiText.height(fs_small) * 0.5)
 	# One quiet line under the list of modes (the first visit: a controller feels best), in the help text's ink; where there is no room for it, it is left out (it never makes the page not fit).
 	var tip_lines := PackedStringArray()
 	var tip_pos := Vector2()
@@ -1176,7 +1189,6 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 		var ai_h: float = UiText.height(ai_fs) * 1.25 * float(ai_lines.size())
 		ai_rect = Rect2(cx, bottom - ai_h, cw, ai_h)
 		ai_pos = Vector2(cx, ai_rect.position.y + UiText.ascent(ai_fs))
-	var version_pos: Vector2 = ver["pos"]
 	var fits: bool = rows_fit and rows_end + gap <= hint_top and title_lines.size() <= 2
 	for tl in title_lines:
 		if UiText.width(str(tl), fs_title) > rw - x0 * 1.5:

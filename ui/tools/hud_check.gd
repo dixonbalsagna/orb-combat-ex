@@ -122,6 +122,8 @@ func _run() -> void:
 	await _chip_search_rules()
 	await _card_second_line_rules()
 	await _card_warning_first_rules()
+	await _mode_list_fit_rules()
+	await _world_plan_rules()
 	await _target_tap_row_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
@@ -16457,3 +16459,104 @@ func _card_warning_at(sz: Vector2i, what: String, regions: Array, warn_lines: in
 		_ok(hud.hub.cards_of(0).size() == 2 and title_on and " ".join(got) == warn and fits_one and low <= foot + 1.5, "%s warning card: %s, %s: the warning is drawn whole, above the column's foot (title %s, \"%s\", lowest %.0f, foot %.0f)" % [tag, what, order, str(title_on), " ".join(got), low, foot])
 	hud.queue_free()
 	await process_frame
+
+
+## The list of modes at 1280 by 720, the most basic size (docs/ui/menus-a1.md). From a match it has a Back row, and a shipped build prints its version under the button hints: the list was 11 px short,
+## so "Main menu" showed the old one-screen menu (Accessibility's real-screens check, 2026-12-12). The version line now stands beside the last hint line where the rows need its height.
+func _mode_list_fit_rules() -> void:
+	var held_info: Dictionary = UiFeedback.info_override.duplicate()
+	var prefs_before: String = UiPrefs.path
+	var rail_before: bool = UiData.feature("menus_rail")
+	var modes_before: bool = UiData.feature("menu_modes")
+	UiPrefs.path = "user://ui_prefs_test_modefit.json"
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiFeedback.info_override = {"version": "0.1.10", "commit": "0123456789abcdef", "date": "2026-12-31"}
+	UiData.ensure()
+	var held: Dictionary = UiData._terms
+	var longer: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://localization/pseudo/ui/data/terms.json"))
+	for sz in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080)]:
+		for lang in ["English", "longer"]:
+			UiData._terms = held if lang == "English" else longer
+			await _mode_list_fit_at(sz, "%dx%d %s" % [sz.x, sz.y, lang])
+			UiData._terms = held
+	UiFeedback.info_override = held_info
+	UiData.set_feature("menu_modes", modes_before)
+	UiData.set_feature("menus_rail", rail_before)
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+func _mode_list_fit_at(sz: Vector2i, tag: String) -> void:
+	root.size = sz
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.show_start_menu(true)   # "Main menu" from a match
+	var p: Dictionary = hud.menu_plan()
+	var list: bool = hud._menu_page == UiMenu.PAGE_MODES and str(p.get("page", "")) == UiMenu.PAGE_MODES and bool(p.get("fits", false))
+	_ok(list, "%s mode list: Main menu from a match shows the list of modes, and it fits (page \"%s\")" % [tag, str(hud._menu_page)])
+	# Asked of the widget too, whatever the HUD fell back to, and from the first screen with its Not now row (the browser's).
+	for case in [["from a match", true, false], ["first screen with Not now", false, true]]:
+		var st := {"cfg": hud.menu_config(), "mid_match": case[1], "not_now": case[2], "focus": 0, "safe": Rect2(), "version": "Version 0.1.10", "page": UiMenu.PAGE_MODES, "device": "kbd"}
+		var q: Dictionary = UiMenu.rail_list_plan(hud.layout.vp, hud.layout.s, hud.dp, st)
+		var rows: Array = UiMenu.rows_page(UiMenu.PAGE_MODES, hud.menu_config(), case[1], case[2])
+		var items: Array = q["items"]
+		var tall := true
+		for it in items:
+			tall = tall and (it["rect"] as Rect2).size.y >= maxf(48.0 * hud.dp, 44.0) - 0.01
+		var last: Array = (q["hint_lines"] as Array)[-1]
+		var hints_end: float = float(q["x0"])
+		for i in range(int(last[0]), int(last[1])):
+			hints_end += (float(q["gap"]) * 3.0 if i > int(last[0]) else 0.0) + float((q["hints"] as Array)[i]["w"])
+		var fs: int = int(q["fs_s"])
+		var at: Vector2 = q["version_pos"]
+		var box := Rect2(at.x, at.y - UiText.ascent(fs), UiText.width(str(q["version"]), fs), UiText.height(fs))
+		var beside: bool = box.position.y < float(q["hint_top"]) + float(q["hint_lh"]) * float((q["hint_lines"] as Array).size())
+		var clear: bool = box.end.x <= (q["rail_rect"] as Rect2).end.x and box.end.y <= float(q["vp_y"]) and (not beside or box.position.x >= hints_end + float(q["gap"])) and box.position.y >= (items[-1]["rect"] as Rect2).end.y
+		_ok(bool(q["fits"]) and items.map(func(i): return str(i["row"])) == rows and tall and fs >= int(UiLook.text_floor) and str(q["version"]) != "" and clear, "%s mode list %s: every row at full height, none dropped, the version line whole, clear of the hints and the rows (fits %s, %d of %d rows, %s)" % [tag, case[0], str(q["fits"]), items.size(), rows.size(), "beside the hints" if beside else "under them"])
+		if sz.y >= 800:
+			_ok(at == (UiRail.version_block(hud.layout.vp, float(q["x0"]), fs, str(q["version"]))["pos"] as Vector2), "%s mode list %s: where the list fits without it, the version line stays where it was" % [tag, case[0]])
+	hud.queue_free()
+	await process_frame
+
+
+## A world card's place is asked of the card itself (UiCards.world_plan), by the draw and by the layout check, so neither copies the other.
+func _world_plan_rules() -> void:
+	var cards: GDScript = load("res://ui/widgets/ui_cards.gd")
+	var has: bool = cards.get_script_method_list().any(func(m): return str(m["name"]) == "world_plan")
+	_ok(has, "world card: UiCards offers world_plan(title, rect, s)")
+	if not has:
+		return
+	for sz in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		root.size = sz
+		var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+		root.add_child(hud)
+		await process_frame
+		hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+		var lay: UiLayout = hud.layout
+		for key in ["fold_flicker", "fold_start", "unfold"]:
+			var title: String = UiData.t("card." + key)
+			var r: Rect2 = (cards.call("world_plan", title, lay.world_card, lay.s) as Dictionary)["rect"]
+			var want_w: float = UiText.width(title, UiText.px(24.0, lay.s)) + 36.0 * lay.s
+			hud.hub.reset()
+			hud.hub._world(key, title)
+			for i in range(20):
+				hud.advance(1.0 / 60.0)
+			UiText.boxes = []
+			UiText.boxing = true
+			hud._l_events.invalidate()
+			for i in range(3):
+				hud.advance(1.0 / 60.0)
+				await process_frame
+			UiText.boxing = false
+			var words := Rect2()
+			for b in UiText.boxes:
+				if str(b["text"]) == title:
+					words = b["rect"]
+			UiText.boxes = []
+			_ok(is_equal_approx(r.size.x, want_w) and is_equal_approx(r.get_center().x, lay.world_card.get_center().x) and is_equal_approx(r.position.y, lay.world_card.position.y) and is_equal_approx(r.size.y, lay.world_card.size.y) and words.size.x > 0.0 and r.grow(1.0).has_point(words.get_center()) and words.position.x >= r.position.x and words.end.x <= r.end.x, "%dx%d world card %s: the plan is the card as drawn, its words inside it (card %s, words %s)" % [sz.x, sz.y, key, str(r), str(words)])
+		hud.queue_free()
+		await process_frame

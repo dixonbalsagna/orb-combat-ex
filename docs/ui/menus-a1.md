@@ -37,7 +37,7 @@ The single screen has Quit too (2026-11-30; docs/ui/start-menu.md): the card on 
 
 ## 7. The version line (A-TOOLS-07; docs/tools/version.md)
 
-One small line in the quiet colour at the foot of the rail, under the hint strip, on the pause menu and on the start menu's pages: **"Version 0.1.7"** (the number is `version` in `build_info.json`, read by `UiFeedback.version_line`). On the match-over card it carries the build: **"Version 0.1.7 (build 59c6b195, 14 November 2026)"**, so a report says which build it came from. A build with no version number shows no line, never "unknown". The line is for Orb to read before it is used; the saved report's line is Tools'.
+One small line in the quiet colour at the foot of the rail, under the hint strip, on the pause menu and on the start menu's pages: **"Version 0.1.7"** (the number is `version` in `build_info.json`, read by `UiFeedback.version_line`). On the match-over card it carries the build: **"Version 0.1.7 (build 59c6b195, 14 November 2026)"**, so a report says which build it came from. A build with no version number shows no line, never "unknown". On the list of modes, where a Back or Not now row makes the list too long to sit above it (1280 by 720 from a match was 11 px short, and the game fell back to the one-screen menu), the line stands at the right end of the last hint line instead. The line is for Orb to read before it is used; the saved report's line is Tools'.
 
 ## 8. Tiny windows
 

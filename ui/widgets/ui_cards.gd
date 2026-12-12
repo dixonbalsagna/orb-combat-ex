@@ -157,13 +157,18 @@ static func _glyph(ci: CanvasItem, m: UiFighterModel, c: UiEventHub.Card, frame:
 		UiIcons.pip(ci, frame.get_center(), minf(frame.size.x, frame.size.y) * 0.5, 1.0, Color(UiLook.col(UiLook.WARN), a), Color(UiLook.col(UiLook.INK), a))
 
 
+## Where a world card stands: as wide as its words and their padding, centred in the layout's world card place `rect`. The draw and the layout check (tools/l10n/overflow_check.gd) both ask this.
+static func world_plan(title: String, rect: Rect2, s: float) -> Dictionary:
+	var w: float = UiText.width(title, UiText.px(24.0, s)) + 36.0 * s
+	return {"rect": Rect2(rect.get_center().x - w * 0.5, rect.position.y, w, rect.size.y)}
+
+
 static func _world(ci: CanvasItem, c: UiEventHub.Card, rect: Rect2, s: float, reduced: bool) -> void:
 	var a: float = clampf(c.age / 0.1, 0.0, 1.0)
 	var left_t: float = c.life - c.age
 	if left_t < UiLook.CARD_FADE:
 		a = minf(a, left_t / UiLook.CARD_FADE)
 	var fs: int = UiText.px(24.0, s)
-	var w: float = UiText.width(c.title, fs) + 36.0 * s
-	var r := Rect2(rect.get_center().x - w * 0.5, rect.position.y, w, rect.size.y)
+	var r: Rect2 = world_plan(c.title, rect, s)["rect"]
 	UiIcons.rrect(ci, r, 8.0 * s, Color(UiLook.col(UiLook.SCRIM), 0.85 * a), Color(UiLook.col(UiLook.WARN), a), maxf(2.0, 2.0 * s))
 	UiText.draw(ci, c.title, Vector2(r.get_center().x, r.position.y + (r.size.y - UiText.height(fs)) * 0.5 + UiText.ascent(fs)), fs, Color(UiLook.col(UiLook.INK), a), 0, 2.0)
