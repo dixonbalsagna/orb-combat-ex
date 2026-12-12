@@ -1,9 +1,12 @@
 extends SceneTree
-## DirSwing on the core's swing (encounter.md section 2; simulation.md section 11), on field worlds: the switch off asks nothing;
+## The swinging ring: the loop round the planet through the two fighters, and its tilt (DirSwing on the core's swing; encounter.md section 2;
+## simulation.md section 11), on field worlds, in a one-on-one (Pile-On's ring has its own rows in horde_check, T17): the switch off asks nothing;
 ## a turn the score asks for brings its place onto the line; a plan's read of the end line leaves nothing behind; a match swings,
 ## twice the same, and at rest every building is where the line puts it; a landing's swing is at rest by its time; a rest rule
-## rests it.
-##   godot --headless --path . --script res://sim/director/tools/swing_check.gd
+## rests it. The whole fights run on both arms of the landmark swing (swing.json landmark.enabled): the ring as main plays it, off, and as
+## Orb's builds play it, on, where nothing under 20 degrees swings. The landmark's own rows are swing_landmark_check's.
+## It was swing_check until 2026-12-12; net/tools/swing_check.gd, the same name, is another script (two players over a line).
+##   godot --headless --path . --script res://sim/director/tools/ring_check.gd
 ## Ends on the verdict line.
 
 const PLANETS := [7, 3, 11, 13]
@@ -20,13 +23,16 @@ func _init() -> void:
 	for p in PLANETS:
 		_turnsOntoPlace(p)
 		_planLeavesNothing(p)
-	_match(7)
-	_match(11)
+	for lm in [0, 1]:
+		DirSwing.setLmForce(lm)
+		_match(7)
+		_match(11)
+	DirSwing.setLmForce(-1)
 	_restRule()
 	_restBy()
 	_buildings()
 	DirSwing.setForce(-1)
-	print("SWING: %d check(s) failed" % failed)
+	print("RING: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
 
 
@@ -37,7 +43,7 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _setup(planet: int) -> Dictionary:
-	return {"planet": planet, "touch": 1, "planetGen": 3, "intro": false}
+	return {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false}
 
 
 func _start(planet: int, ai: bool = true) -> SimState:
@@ -79,7 +85,7 @@ func _off() -> void:
 ## The switch on, off a field world: nothing to turn.
 func _gen2() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 7, {}, {"planet": 7, "touch": 1, "planetGen": 2, "intro": false})
+	SimCore.newMatch(S, 7, {}, {"planet": 7, "touch": 1, "planetGen": 2, "intro": false, "horde": false})
 	_expect(S.frame == null and not DirSwing.on(S), "gen 2: no line, so the switch does nothing")
 	for _k in range(600):
 		SimCore.step(S)
@@ -123,7 +129,7 @@ func _turnsOntoPlace(planet: int) -> void:
 		for pl in DirSwing.places(S, DirSwing._planet(S), DirSwing._frame(S, pv), 1.0e9):
 			if int(pl.id) == int(one.id):
 				found = true
-				var off: float = absf(float(DirSwing._turnFor(float(pl.phi), side)))
+				var off: float = absf(fposmod(float(pl.phi) - (0.0 if side > 0 else 180.0) + 180.0, 360.0) - 180.0)   # worked out here, not by DirSwing._turnFor, which the turn came from
 				_expect(off < 1.0, "planet %d side %d: a %.1f degree turn brings %s %d onto the line (%.3f off)" % [planet, side, float(one.turn), String(one.kind), int(one.id), off])
 		_expect(found, "planet %d: the place is still listed" % planet)
 		done += 1
@@ -163,8 +169,11 @@ func _planLeavesNothing(planet: int) -> void:
 func _match(planet: int) -> void:
 	var a: Array = _fight(planet)
 	var b: Array = _fight(planet)
+	print("      planet %d, the ring as %s" % [planet, "Orb's builds play it (the landmark swing on)" if DirSwing.lmOn() else "main plays it (the landmark swing off)"])
 	_expect(a[0] == b[0], "planet %d: two runs, one hash" % planet)
 	_expect(int(a[1]) > 0, "planet %d: swings ran (%d, of which %d big, on %d ticks)" % [planet, int(a[1]), int(a[2]), int(a[3])])
+	var least: float = float(DirSwing.cfg().landmark.minDeg) if DirSwing.lmOn() else float(DirSwing.cfg().minDeg)   # from the data, not the code that keeps it
+	_expect(float(a[8]) >= least, "planet %d: no swing was asked under this ring's least, %.0f degrees (the least asked was %.1f)" % [planet, least, float(a[8])])
 	_expect(int(a[4]) == 0, "planet %d: no plan left its frame in place (%d)" % [planet, int(a[4])])
 	_expect(float(a[5]) < 0.5, "planet %d: at rest, once the far poses are done, the worst pose is %.3f off the line (%d rests)" % [planet, float(a[5]), int(a[7])])
 	_expect(float(a[6]) < 0.5, "planet %d: on the rest's own tick, the worst pose a plan can ask about is %.3f off the line" % [planet, float(a[6])])
@@ -180,6 +189,7 @@ func _fight(planet: int) -> Array:
 	var rests: int = 0
 	var was: bool = false
 	var due: bool = false
+	var least: float = 999.0   # the smallest turn a swing began with
 	for _k in range(FIGHT_TICKS):
 		SimCore.step(S)
 		for e in S.out.fx:
@@ -190,6 +200,8 @@ func _fight(planet: int) -> Array:
 		if DirSwing._was != null:
 			leak += 1
 		if S.swing.active:
+			if not was:
+				least = minf(least, absf(float(S.swing.deg)))
 			ticks += 1
 			due = false
 		elif was:
@@ -206,7 +218,7 @@ func _fight(planet: int) -> Array:
 		was = S.swing.active
 		if S.game.ko != null:
 			break
-	var out: Array = [SimHash.stateHash(S), S.swing.n, big, ticks, leak, worst, worstNear, rests]
+	var out: Array = [SimHash.stateHash(S), S.swing.n, big, ticks, leak, worst, worstNear, rests, least]
 	SimCore.dispose(S)
 	return out
 
@@ -268,7 +280,7 @@ func _restBy() -> void:
 ## building off the fight's depth is a target.
 func _buildings() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	var target = null
@@ -309,7 +321,7 @@ func _buildings() -> void:
 	_expect(still == 0, "after its sends, a turn costs nothing (%d)" % still)
 	SimCore.dispose(S)
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S2, 11, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	SimSwing.ask(S2, {"deg": 60.0, "cause": "launch"})
 	var guard: int = 0
 	while S2.swing.active and guard < 900:

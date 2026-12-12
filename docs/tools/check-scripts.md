@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
 
-361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **310 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **17 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **311 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **16 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -11,7 +11,7 @@
 | render/tools | 33 | 8 | 20 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 27 | 24 | 0 | 0 | 3 |
-| sim/director/tools | 60 | 50 | 1 | 8 | 1 |
+| sim/director/tools | 60 | 51 | 1 | 8 | 0 |
 | sim/input/test | 52 | 51 | 1 | 0 | 0 |
 | sim/world/tools | 116 | 116 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
@@ -191,6 +191,7 @@
 | sim/director/tools/reads_check.gd | CI |  |
 | sim/director/tools/refusal_reasons_check.gd | CI |  |
 | sim/director/tools/relief_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
+| sim/director/tools/ring_check.gd | CI |  |
 | sim/director/tools/shot_dodge_check.gd | CI |  |
 | sim/director/tools/sigvariants_check.gd | GATE |  |
 | sim/director/tools/snap_rules_check.gd | CI |  |
@@ -200,7 +201,6 @@
 | sim/director/tools/stray_beam_check.gd | CI |  |
 | sim/director/tools/strike_stages_check.gd | CI |  |
 | sim/director/tools/sure_reach_check.gd | CI |  |
-| sim/director/tools/swing_check.gd | UNREVIEWED |  |
 | sim/director/tools/swing_landmark_check.gd | CI |  |
 | sim/director/tools/swing_legal_check.gd | CI |  |
 | sim/director/tools/walk_check.gd | NOT RUN | Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut. |
