@@ -167,7 +167,8 @@ func _init() -> void:
 	control = OS.get_cmdline_user_args().has("--negative-control")
 
 	print("switch and tier")
-	ok(not WorldBrunt.packLandOn(), "off in the data")
+	WorldBrunt.setPackLand(false)   # the row sets its own switch: the data says off on main, on in a trial build (Orb's), and the game is right in both
+	ok(not WorldBrunt.packLandOn(), "off: setPackLand(false) turns the pack landing off, whatever the data says")
 	var offHash: String = WorldBrunt.dataHash()
 	WorldBrunt.setPackLand(true)
 	ok(WorldBrunt.dataHash() != offHash and WorldBrunt.dataHash().begins_with(offHash), "on: the data's hash carries packland.json (off: as before)")

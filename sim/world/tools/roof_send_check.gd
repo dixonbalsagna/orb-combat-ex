@@ -161,13 +161,17 @@ func _init() -> void:
 	var S: SimState = _match()
 
 	print("switch")
-	ok(not WorldBrunt.roofOn(), "off in the data")
+	WorldBrunt.setRoof(false)   # the rows set their own switches: the data says off on main, on in a trial build (Orb's), and the game is right in both
+	var packWas: bool = WorldBrunt.packLandOn()
+	WorldBrunt.setPackLand(false)   # the hash row asks what the roof's file adds: the pack landing's file comes after it in the hash
+	ok(not WorldBrunt.roofOn(), "off: setRoof(false) turns the roof send off, whatever the data says")
 	var offHash: String = WorldBrunt.dataHash()
 	var spots: Array = _spots(S, 240)
 	_put(S, spots[0])
 	ok(WorldBrunt.roofCandidates(S, S.fighters[1]).is_empty() and WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], S.buildings[spots[0][2]], 1800.0, 1.0) == null, "off: no candidate and no plan")
 	WorldBrunt.setRoof(true)
 	ok(WorldBrunt.dataHash() != offHash and WorldBrunt.dataHash().begins_with(offHash), "on: the data's hash carries roof.json (off: as before)")
+	WorldBrunt.setPackLand(packWas)   # the rest of the check runs in the state it was given
 	if control:
 		WorldBrunt.roofCfg().capBelowBh = 99.0   # the negative control: no box
 		WorldBrunt.roofCfg().capAsideBh = 99.0

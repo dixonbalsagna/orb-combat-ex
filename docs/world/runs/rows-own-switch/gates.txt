@@ -1,0 +1,48 @@
+Check rows that read a switch from the data (World, 2026-12-12). Trees of main HEAD at 2026-12-12 (193f6d161; the two check files are the same as at c92bb1866).
+main = main's data. orb = Orb's full state: the 20 rows of tools/trial-switches.json by flip_trial.mjs, then --lan's three by flip_lan.mjs (scripts: docs/sim/runs/eb0eca552/rows-own-switch/scripts). old = main's checks, new = with the patch.
+One Godot job at a time, below-normal priority (nice 10), headless, a new data folder each. Exit codes and FAIL lines as the check prints them.
+
+old_orb_roof exit 1 in 213 s; 3 FAIL; ROOFSEND: 3 check(s) failed
+old_orb_pack exit 1 in 50 s; 2 FAIL; PACKLAND: 2 check(s) failed
+new_orb_roof exit 1 in 205 s; 1 FAIL; ROOFSEND: 1 check(s) failed
+new_orb_pack exit 0 in 47 s; 0 FAIL; PACKLAND: 0 check(s) failed
+new_main_roof exit 0 in 204 s; 0 FAIL; ROOFSEND: 0 check(s) failed
+new_main_pack exit 0 in 51 s; 0 FAIL; PACKLAND: 0 check(s) failed
+new2_orb_roof exit 0 in 224 s; 0 FAIL; ROOFSEND: 0 check(s) failed
+new2_main_roof exit 0 in 220 s; 0 FAIL; ROOFSEND: 0 check(s) failed
+mut_A exit 1 in 233 s; 3 FAIL; ROOFSEND: 3 check(s) failed
+mut_B exit 1 in 225 s; 1 FAIL; ROOFSEND: 1 check(s) failed
+mut_C exit 1 in 218 s; 1 FAIL; ROOFSEND: 1 check(s) failed
+mut_D exit 1 in 51 s; 4 FAIL; PACKLAND: 4 check(s) failed
+mut_E exit 1 in 53 s; 1 FAIL; PACKLAND: 1 check(s) failed
+neg_orb_roof exit 1 in 238 s; 11 FAIL; ROOFSEND: 11 check(s) failed
+neg_orb_pack exit 1 in 53 s; 4 FAIL; PACKLAND: 4 check(s) failed
+neg_main_roof exit 1 in 206 s; 11 FAIL; ROOFSEND: 11 check(s) failed
+neg_main_pack exit 1 in 49 s; 4 FAIL; PACKLAND: 4 check(s) failed
+
+FAIL lines of the old rows on Orb's state, and of each break made on purpose (on Orb's state, patched checks):
+== old_orb_roof
+  FAIL off in the data
+  FAIL off: no candidate and no plan
+  FAIL on: the data's hash carries roof.json (off: as before)
+== old_orb_pack
+  FAIL off in the data
+  FAIL on: the data's hash carries packland.json (off: as before)
+== mut_A
+  FAIL off: setRoof(false) turns the roof send off, whatever the data says
+  FAIL off: no candidate and no plan
+  FAIL on: the data's hash carries roof.json (off: as before)
+== mut_B
+  FAIL off: no candidate and no plan
+== mut_C
+  FAIL on: the data's hash carries roof.json (off: as before)
+== mut_D
+  FAIL off: setPackLand(false) turns the pack landing off, whatever the data says
+  FAIL on: the data's hash carries packland.json (off: as before)
+  FAIL rule off, the same falls damage buildings: tier 1 0, tier 3 14, tier 4 86
+  FAIL tier 3: none outside the bowl's reach: 0 (14 damaged, 14 with the rule off, 0 of those outside it)
+== mut_E
+  FAIL on: the data's hash carries packland.json (off: as before)
+
+Breaks: A setRoof(false) cannot turn it off (_rfOn = on or _rfOn); B roofCandidates without its switch guard; C dataHash without roof.json; D setPackLand(false) cannot turn it off; E dataHash without packland.json.
+Negative controls: the failing rows are the same list on main's data and on Orb's state (md5 of the FAIL lines equal in both pairs).
