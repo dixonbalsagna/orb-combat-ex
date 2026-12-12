@@ -1,14 +1,35 @@
 # The rows that fail with flight, roof and pack landing on (Simulation, 2026-12-12)
 
-The EP asked for every failing row to be explained before Orb's next build. The tree was `a959d9817` with the 125 gap and the three `enabled` values flipped in the data, which is how the trial build sets them. No Godot was run for this: it comes from the logs of the gap-125 gate ([gates.txt](../gap-125/gates.txt)) and the code. Line numbers are main's at `c67f2e4cd`.
+The EP asked for every failing row to be explained before Orb's next build. The tree was `a959d9817` with the 125 gap and the three `enabled` values flipped in the data, as the trial build flips them. The trial build flips 17 other rows of `tools/trial-switches.json` as well (the kept target and the landmark swing among them), so this tree was not Orb's whole build. No Godot was run for this: it comes from the logs of the gap-125 gate ([gates.txt](../gap-125/gates.txt)) and the code. Line numbers are main's at `c67f2e4cd`.
 
-**Result: no row shows a fault in the game.** 16 rows of the 30 are class a and 14 are class b. The T16 row seen once at 113 is class b too. One pair (T8a) I could not close completely by reading; one short run settles it.
+**Result: no row I read shows a fault in the game.** Of my 14 rows, 10 are class a and 4 are class b. Of `horde_check`'s 16, which Encounter now has, I read 6 as a and 10 as b, and the T16 row seen once at 113 as b. One pair of those (T8a) I could not close completely by reading; one short run settles it.
 
 - **a**: the row takes its "off" side from the data, so it must fail when the data is on.
 - **b**: the row looks in the old slot, counts the old slots, or stages its scene where the old start put it. The game is right and the row needs restaging.
 - **c**: a fault a player could meet.
 
 `$H` is `sim/director/tools/horde_check.gd`, `$D` is `sim/director/horde.gd`.
+
+| Check | Row | Class | The line that decides it | Owner |
+|---|---|---|---|---|
+| fall_flight_check | the data's switch is off | a | `fall_flight_check.gd:252` says so | Simulation |
+| fall_flight_check | off: five slots (9) | a | `:253`: the match takes the data's "on" | Simulation |
+| fall_flight_check | seed 31: the same hash every tick | a | `:272` and `:281`: the "without" match has flight slots too, and the check cuts them out of one side only. The two matches have no differing field | Simulation |
+| roof_send_check | off in the data | a | `roof_send_check.gd:164` says so | World |
+| roof_send_check | off: no candidate and no plan | a | `:168` runs before the check turns the roof on itself | World |
+| roof_send_check | on: the data's hash carries roof.json | a | `:170` compares with a hash taken while it was already on | World |
+| pack_land_check | off in the data | a | `pack_land_check.gd:170` says so | World |
+| pack_land_check | on: the data's hash carries packland.json | a | `:173`, as the roof's | World |
+| horde_build_check | the roof send off: seat 0 begins where it did | a | `horde_build_check.gd:220` puts back the data's value, which is "on", then expects the old start | Simulation |
+| pile_calm_check | idle: the same picture with the slots made and nothing carried | a | `pile_calm_check.gd:231` and `:760`: the "with none" run takes the data's "on" and really carries. The carry rows after it pass | Camera |
+| horde_sound_check | every flight start is heard once (0 for 0) | b | `horde_sound_check.gd:1605` wants one flight start or more. 6 takes and 0 starts means all 6 bodies were already in the lunge's reach (`$D:1186`: past it he flies, inside it he lunges). The sound itself passes when staged | Audio |
+| anim_check | a launched pack body stays limp (0 ticks) | b | `anim_check.gd:7037` reads slot 2; the body is in slot 5. "horde carry" shows the same fall in a flight slot, 0.004 rad off at most over 50 ticks | Animation |
+| anim_check | a sent pack body is down by its last tick (0 ticks) | b | `:7061`, the same | Animation |
+| anim_check | a change to a body at the same pitch | b | **fixed** in `c67f2e4cd` (`:6665`) | Animation |
+
+## Handed to Encounter: horde_check
+
+The EP gave `horde_check`'s 16 rows and the T16 row to Encounter on 2026-12-12. This is what I had traced by then, for Encounter to check; Encounter's own reading replaces it.
 
 | Check | Row | Class | The line that decides it | Owner |
 |---|---|---|---|---|
@@ -28,20 +49,6 @@ The EP asked for every failing row to be explained before Orb's next build. The 
 | horde_check | T20 seeded: 1.69 on against 1.69 off | a | `$H:3438`: both arms are the same match, so the numbers are equal | Encounter |
 | horde_check | T21 staged: the allowance lets it in | b | `$H:3513` looks under slot 2, as T18 offer does. The seeded rows pass: 11 roof sends, none past a bound | Encounter |
 | horde_check | T21 staged, the allowance off | b | reads what the row above found, which was nothing | Encounter |
-| fall_flight_check | the data's switch is off | a | `fall_flight_check.gd:252` says so | Simulation |
-| fall_flight_check | off: five slots (9) | a | `:253`: the match takes the data's "on" | Simulation |
-| fall_flight_check | seed 31: the same hash every tick | a | `:272` and `:281`: the "without" match has flight slots too, and the check cuts them out of one side only. The two matches have no differing field | Simulation |
-| roof_send_check | off in the data | a | `roof_send_check.gd:164` says so | World |
-| roof_send_check | off: no candidate and no plan | a | `:168` runs before the check turns the roof on itself | World |
-| roof_send_check | on: the data's hash carries roof.json | a | `:170` compares with a hash taken while it was already on | World |
-| pack_land_check | off in the data | a | `pack_land_check.gd:170` says so | World |
-| pack_land_check | on: the data's hash carries packland.json | a | `:173`, as the roof's | World |
-| horde_build_check | the roof send off: seat 0 begins where it did | a | `horde_build_check.gd:220` puts back the data's value, which is "on", then expects the old start | Simulation |
-| pile_calm_check | idle: the same picture with the slots made and nothing carried | a | `pile_calm_check.gd:231` and `:760`: the "with none" run takes the data's "on" and really carries. The carry rows after it pass | Camera |
-| horde_sound_check | every flight start is heard once (0 for 0) | b | `horde_sound_check.gd:1605` wants one flight start or more. 6 takes and 0 starts means all 6 bodies were already in the lunge's reach (`$D:1186`: past it he flies, inside it he lunges). The sound itself passes when staged | Audio |
-| anim_check | a launched pack body stays limp (0 ticks) | b | `anim_check.gd:7037` reads slot 2; the body is in slot 5. "horde carry" shows the same fall in a flight slot, 0.004 rad off at most over 50 ticks | Animation |
-| anim_check | a sent pack body is down by its last tick (0 ticks) | b | `:7061`, the same | Animation |
-| anim_check | a change to a body at the same pitch | b | **fixed** in `c67f2e4cd` (`:6665`) | Animation |
 | horde_check, seen once at 113 | T16 runs: target changes unexplained | b | see below | Encounter |
 
 ## T8a: what the run would settle
@@ -58,7 +65,7 @@ With them on the lunge never started and the blow was a whiff. The rule allows t
 
 On one tick the leash let the target go, and the held button took the same body back and flew at it. That is the rule as written (`$D:1129`: a hold never goes nowhere). The row counts a leash as explained only if the body is still further off after the tick than before it, less 1 unit (`$H:1919`). But the flight's first step, made on that same tick after the leash, had already brought the player about 10 units closer (`$D:1194`). The fighters step before the leash is read, so that step is the only move after it in the tick.
 
-It can happen with the switches off too. It is chance, and the 125 gap only hid it. A player would hear the soft let-go, the knock and the whoosh on one tick, for a target that didn't change. That is worth a word from Audio or Encounter, not a fix before the build.
+It can happen with the switches off too. It is chance, and the 125 gap only hid it. It needs "hold to go" on (`interrupts.json` `target.hold`), which is off on main and is not a row of `tools/trial-switches.json`, so nobody meets it in Orb's next build. If hold to go is ever turned on, a player would hear the soft let-go, the knock and the whoosh on one tick, for a target that didn't change.
 
 ## Not read on this tree
 
