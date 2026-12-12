@@ -1,0 +1,117 @@
+extends "modes_probe.gd"
+## Scratch only (Tools, 2026-12-12): does the shipped program end cleanly? Added from outside by an override.cfg beside the program; QA's mode-smoke probe does the pad presses.
+##   --scenario=menu      nothing played: list of modes -> Quit -> Close the game
+##   --scenario=pileon    a short Pile-On -> pause -> Main menu -> Quit -> Close the game
+##   --scenario=pause     a short Pile-On -> pause -> Quit (the pause list's own row) -> Close the game
+##   --scenario=winclose  nothing played: the window's own close (the X button's signal)
+##   --scenario=winplay   a short Pile-On, then the window's close in the middle of it
+## Before it closes it changes a setting and, after a match, saves a report, so the files can be read afterwards.
+
+var scenario: String = "menu"
+var play_secs: float = 30.0
+
+
+func _ready() -> void:
+	super._ready()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scenario="):
+			scenario = a.substr(11)
+		elif a.begins_with("--play-secs="):
+			play_secs = float(a.substr(12))
+
+
+func _plays() -> bool:
+	return scenario in ["pileon", "pause", "winplay", "solo"]
+
+
+func _plan() -> void:
+	_modes = []
+	_coming = []
+	if scenario == "solo":
+		_modes.append({"id": "solo", "label": "Against the computer"})
+	elif _plays():
+		if UiModes.ready("horde"):
+			_modes.append({"id": "horde", "label": "Horde"})
+		else:
+			print("CLOSE the horde mode is not ready in this build")
+	print("CLOSE scenario=%s modes=%s" % [scenario, str(_modes.map(func(m): return m["id"]))])
+
+
+## Saved before the close: a setting (the game's own call for the Settings screen) and, after a match, the player's report.
+func _save_things() -> void:
+	_ui.settings_set("edge_captions", false)
+	print("CLOSE setting saved: edge_captions=false")
+	if _plays():
+		var where: String = str(_ui.save_report())
+		print("CLOSE report saved: %s" % ("yes" if where != "" else "NO"))
+
+
+func _close_now(how: String) -> void:
+	_save_things()
+	_quit_asked = true
+	_done = true
+	Engine.time_scale = 1.0
+	print("CLOSE closing by %s" % how)
+	get_tree().root.close_requested.emit()
+
+
+func _s_wait_done() -> void:
+	pass
+
+
+func _s_open_list() -> void:
+	if scenario == "winclose":
+		_close_now("the window's close")
+		return
+	super._s_open_list()
+
+
+func _s_play() -> void:
+	var S = _sim()
+	if S == null:
+		return
+	if _ui.is_start_menu_open() or (_ui.is_pause_menu_open() and not _over()):
+		return
+	Engine.time_scale = speed
+	if float(S.T) >= play_secs or _over():
+		_release_keys()
+		Engine.time_scale = 1.0
+		print("CLOSE played %.0f s of match time, %d fighters in it" % [float(S.T), S.fighters.size()])
+		if scenario == "winplay":
+			_close_now("the window's close, in the match")
+		elif scenario == "pause":
+			_enter("pausequit")
+		else:
+			_enter("leave")
+		return
+	_drive_match(S)
+
+
+func _s_pausequit() -> void:
+	if not _ui.is_pause_menu_open():
+		_tap(BTN_START)
+		return
+	var ids: Array = _pause_ids()
+	if ids.has("quit_yes"):
+		if _walk_pause("quit_yes", ids):
+			_save_things()
+			_quit_asked = true
+			print("CLOSE closing by the pause list's Close the game")
+			_tap(BTN_A)
+			_enter("closing")
+		return
+	if _walk_pause("quit", ids):
+		_tap(BTN_A)
+	elif _stuck > 40:
+		_fail_mode("pausequit", "no Quit in the pause list: %s" % str(ids))
+
+
+var _saved: bool = false
+
+
+func _s_quit() -> void:
+	if not _saved and _ui.is_start_menu_open() and str(_ui._menu_page) == "quit" and _lit() == "quit_yes":
+		_saved = true
+		_save_things()
+		print("CLOSE closing by the menu's Close the game")
+	super._s_quit()

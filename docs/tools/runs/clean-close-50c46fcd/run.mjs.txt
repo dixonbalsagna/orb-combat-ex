@@ -1,0 +1,60 @@
+// Scratch harness (Tools, 2026-12-12): start a built program headless, one at a time, below normal, with its data folders moved off the real ones, and say how it ended.
+//   node run.mjs <repo> <program.exe> <out folder> <label> <scenario>
+// Scenarios: menu | pileon | pause | winclose | winplay (the probe's), frames (the game's own --frames quit, no probe), engine (the engine's --quit-after, no probe).
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, rmSync } from 'node:fs';
+import { setPriority, constants } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const [repo, program, out, label, scenario] = process.argv.slice(2);
+const { userdataEnv, USERDATA_VARS } = await import(pathToFileURL(join(repo, 'tools/lib/userdata.mjs')));
+const here = dirname(fileURLToPath(import.meta.url));
+const gameDir = dirname(program);
+const dir = join(out, label);
+if (existsSync(dir)) { console.error(`${dir} is there already`); process.exit(2); }
+const data = join(dir, 'data');
+const env = userdataEnv(data);
+for (const k of USERDATA_VARS) mkdirSync(env[k], { recursive: true });
+const user = join(env.APPDATA, 'Godot', 'app_userdata', 'Orb Combat EX');
+mkdirSync(user, { recursive: true });
+writeFileSync(join(user, 'ui_prefs.json'), JSON.stringify({ howto_seen: true }));   // a returning player: no How to play card in the way
+
+const override = join(gameDir, 'override.cfg');
+rmSync(override, { force: true });
+const probed = !['frames', 'engine'].includes(scenario);
+if (probed) writeFileSync(override, `[autoload]\n\nCloseProbe="*${join(here, 'probe', 'close_probe.gd').replace(/\\/g, '/')}"\n`);
+
+const base = ['--headless', '--resolution', '1920x1080', '--max-fps', '60'];
+const args = scenario === 'engine' ? [...base, '--quit-after', '900']
+  : scenario === 'frames' ? [...base, '--', '--frames=900']
+    : [...base, '--', `--scenario=${scenario}`, '--smoke-speed=3', `--play-secs=${process.env.PLAY_SECS || 30}`, '--smoke-step-wall=90'];
+const t0 = Date.now();
+const lines = [];
+const child = spawn(program, args, { cwd: gameDir, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* gone */ }
+for (const s of [child.stdout, child.stderr]) { s.setEncoding('utf8'); s.on('data', (d) => lines.push(d)); }
+let hung = false;
+const limit = setTimeout(() => { hung = true; spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); }, 300000);
+const exit = await new Promise((done) => { child.on('close', (code, signal) => done({ code, signal })); child.on('error', (e) => done({ code: -1, error: String(e) })); });
+clearTimeout(limit);
+rmSync(override, { force: true });
+
+const text = lines.join('');
+writeFileSync(join(dir, 'output.log'), text);
+const walk = (d, acc = []) => { if (existsSync(d)) for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) walk(f, acc); else acc.push(f); } return acc; };
+const files = walk(user).map((f) => `${relative(user, f).replace(/\\/g, '/')} ${statSync(f).size}`);
+const markers = files.filter((f) => /^run-marker-/.test(f));
+let prefs = null;
+try { prefs = JSON.parse(readFileSync(join(user, 'ui_prefs.json'), 'utf8')); } catch { prefs = 'unreadable'; }
+const code = typeof exit.code === 'number' ? exit.code >>> 0 : exit.code;
+const summary = {
+  label, scenario, pid: child.pid, wallSeconds: Math.round((Date.now() - t0) / 1000), hung, exitCode: exit.code, exitHex: typeof code === 'number' ? '0x' + code.toString(16) : null, signal: exit.signal || null,
+  markersLeft: markers.length, prefs: prefs && prefs.options ? { edge_captions: prefs.options.edge_captions } : prefs,
+  reports: files.filter((f) => /^reports\//.test(f)), logs: files.filter((f) => /^logs\//.test(f)),
+  probeLines: text.split(/\r?\n/).filter((l) => /^(CLOSE|SMOKE step|SMOKE end)/.test(l)),
+  crashLines: text.split(/\r?\n/).filter((l) => /CrashHandler|crashed|signal \d+|SCRIPT ERROR|^ERROR:|Segmentation/i.test(l)).slice(0, 25),
+  tail: text.split(/\r?\n/).filter(Boolean).slice(-6),
+};
+writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
+console.log(JSON.stringify(summary, null, 1));

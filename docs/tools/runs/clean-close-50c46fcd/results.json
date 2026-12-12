@@ -1,0 +1,246 @@
+[
+ {
+  "run": "50c46fcd-engine",
+  "scenario": "engine",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 30,
+  "markersLeft": 0,
+  "prefs": {
+   "howto_seen": true
+  },
+  "reports": [],
+  "probe": []
+ },
+ {
+  "run": "50c46fcd-frames",
+  "scenario": "frames",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 33,
+  "markersLeft": 0,
+  "prefs": {
+   "howto_seen": true
+  },
+  "reports": [],
+  "probe": []
+ },
+ {
+  "run": "50c46fcd-menu",
+  "scenario": "menu",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 27,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [],
+  "probe": [
+   "CLOSE scenario=menu modes=[]",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE closing by the menu's Close the game",
+   "SMOKE end code=0 why=every ready mode ran, the Coming rows did nothing, Close the game pressed"
+  ]
+ },
+ {
+  "run": "50c46fcd-pause",
+  "scenario": "pause",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 47,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "6869 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=pause modes=[\"horde\"]",
+   "CLOSE played 30 s of match time, 9 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the pause list's Close the game"
+  ]
+ },
+ {
+  "run": "50c46fcd-pileon",
+  "scenario": "pileon",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 49,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "5751 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=pileon modes=[\"horde\"]",
+   "CLOSE played 30 s of match time, 9 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the menu's Close the game",
+   "SMOKE end code=0 why=every ready mode ran, the Coming rows did nothing, Close the game pressed"
+  ]
+ },
+ {
+  "run": "50c46fcd-pileon-long",
+  "scenario": "winplay",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 118,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "46108 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=winplay modes=[\"horde\"]",
+   "CLOSE played 240 s of match time, 9 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the window's close, in the match"
+  ]
+ },
+ {
+  "run": "50c46fcd-solo-full",
+  "scenario": "solo",
+  "exitCode": 1,
+  "hung": true,
+  "seconds": 300,
+  "markersLeft": 1,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [],
+  "probe": [
+   "CLOSE scenario=solo modes=[\"solo\"]"
+  ]
+ },
+ {
+  "run": "50c46fcd-solo-long",
+  "scenario": "solo",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 128,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "63878 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=solo modes=[\"solo\"]",
+   "CLOSE played 240 s of match time, 2 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the menu's Close the game",
+   "SMOKE end code=0 why=every ready mode ran, the Coming rows did nothing, Close the game pressed"
+  ]
+ },
+ {
+  "run": "50c46fcd-winclose",
+  "scenario": "winclose",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 30,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [],
+  "probe": [
+   "CLOSE scenario=winclose modes=[]",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE closing by the window's close"
+  ]
+ },
+ {
+  "run": "50c46fcd-winplay",
+  "scenario": "winplay",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 44,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "5037 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=winplay modes=[\"horde\"]",
+   "CLOSE played 30 s of match time, 9 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the window's close, in the match"
+  ]
+ },
+ {
+  "run": "main-7f6ee8df-menu",
+  "scenario": "menu",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 26,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [],
+  "probe": [
+   "CLOSE scenario=menu modes=[]",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE closing by the menu's Close the game",
+   "SMOKE end code=0 why=every ready mode ran, the Coming rows did nothing, Close the game pressed"
+  ]
+ },
+ {
+  "run": "main-7f6ee8df-pileon",
+  "scenario": "pileon",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 42,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "6532 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=pileon modes=[\"horde\"]",
+   "CLOSE played 30 s of match time, 9 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the menu's Close the game",
+   "SMOKE end code=0 why=every ready mode ran, the Coming rows did nothing, Close the game pressed"
+  ]
+ },
+ {
+  "run": "main-7f6ee8df-pileon-long",
+  "scenario": "winplay",
+  "exitCode": 0,
+  "hung": false,
+  "seconds": 113,
+  "markersLeft": 0,
+  "prefs": {
+   "edge_captions": false
+  },
+  "reports": [
+   "49734 bytes"
+  ],
+  "probe": [
+   "CLOSE scenario=winplay modes=[\"horde\"]",
+   "CLOSE played 240 s of match time, 9 fighters in it",
+   "CLOSE setting saved: edge_captions=false",
+   "CLOSE report saved: yes",
+   "CLOSE closing by the window's close, in the match"
+  ]
+ }
+]
