@@ -4,6 +4,8 @@ extends SceneTree
 ## two seats free and still high over the ground, pack bodies placed in body heights, every lane shut), a SplitRig set as the game sets it and
 ## stepped after each tick on that tick's events. Each row runs with the switch (rig.target_frame) on and, as the control, off.
 ##   godot --headless --path . --script res://render/camera/tests/target_frame_check.gd [-- --trace]
+## The camera judged is the ordinary one, not the calm Pile-On camera (pile_calm_check's): the rig's switch is set here, so the rows read the same
+## on main's data and on Orb's build state.
 ## Rows:
 ##   S9      (also with the stick pushed 30 ticks, half a second, before the press: then the body is in your picture before the press, as the would-be pick,
 ##           in your pane's framing set at full weight before the press, and in your picture the last 10 ticks to the landing; before that it can
@@ -166,6 +168,7 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	rig.follow_through = CamPlaces.piece("followThrough")
 	rig.flight_reveal = CamPlaces.piece("flightReveal")
 	rig.flat_mode = CamPlaces.flat_mode()
+	rig.pile_calm = false   # these rows judge the target's hold on the ordinary camera, whatever the data's switch says: the calm one (data/camera/swing.json pileOnCalm, on in Orb's build) keeps a target by its own rule, read in pile_calm_check
 	rig.target_frame = on
 	rig.reset(S, VW, VH)
 	return rig
@@ -666,8 +669,11 @@ func _pair_pad(S: SimState, t0: int) -> SimIntent:
 	var M = S.fighters[_pr_aim]
 	if t < 100:
 		var side: float = _pr_side
-		M.x = SimWrap.wrap(A.x + side * 14.0 * BHU)
-		M.y = A.y + 10.0 * BHU
+		# just inside the press's reach, which the data sets: 14 bh across and 10 up is 17.2 of main's 17.8; with the grabs on (Orb's build) a
+		# press reaches 15.6, and the picture rightly lets go of a body it can't reach
+		var near: float = minf(1.0, DirHorde.lungeReach(S) / (17.7 * BHU))
+		M.x = SimWrap.wrap(A.x + side * 14.0 * near * BHU)
+		M.y = A.y + 10.0 * near * BHU
 		M.vx = 0.0
 		M.vy = 0.0
 		M.hd.phase = 5

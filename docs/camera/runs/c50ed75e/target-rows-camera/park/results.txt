@@ -1,0 +1,199 @@
+target-rows-camera: scratch trees of 193f6d161 with the three parks before it
+
+== target_frame_check, main's data ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 23
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 18 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.045 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 51
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider 
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.030 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+ok    change: the target goes from 6 bh one side to 14 bh the other: in the picture 23 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0625 of the width a tick, jolt 0.0279
+ok    far: a target 24 bh off: no cut (0), step 0.0690, jolt 0.0380
+ok    far: the frame leans toward it: the focus 199 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 20 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.049, jolt 0.007
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0626, jolt 0.0393
+ok    keep: while the stick is held the focus only goes its way: out to 3.69 bh from the seat, never back more than 0.038 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.013 widths (off 0.000), step 0.0052, jolt 0.0025, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.711 to 0.838 of the height; the band 0.08 to 0.88)
+ok    high, above: the frame leans toward the target: the camera 152 units its way of the seat over the last 30 ticks, against 39 off (in the picture 119 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0483 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.112 to 0.695 of the height; the band 0.08 to 0.88)
+ok    high, below: the frame leans toward the target: the camera 336 units its way of the seat over the last 30 ticks, against -39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0507 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.773 to 0.810 of the height; off 0.661 to 0.844)
+ok    pair: the frame holds the target: in the picture 54 ticks of 81, against 0 off
+ok    pair: eased: 0 cuts, largest step 0.0468 of the width after the staging's move (at 69; off 0.0454 at 99), and 0.0253 on it (off 0.0105)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.287 to 0.761 of the width; off 0.448 to 0.672)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.895 of the height)
+ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 40; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.895)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.921 of the height)
+ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 38; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.921)
+target_frame_check: 36 checks passed
+exit 0
+
+== target_frame_check, Orb's state ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 26
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 19 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.045 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 53
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider 
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.030 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 0, cuts 0, step 0.058)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+ok    change: the target goes from 6 bh one side to 14 bh the other: in the picture 23 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0625 of the width a tick, jolt 0.0279
+ok    far: a target 24 bh off: no cut (0), step 0.0690, jolt 0.0380
+ok    far: the frame leans toward it: the focus 264 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 22 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.046, jolt 0.006
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0626, jolt 0.0393
+ok    keep: while the stick is held the focus only goes its way: out to 3.69 bh from the seat, never back more than 0.038 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.000 widths (off 0.000), step 0.0000, jolt 0.0000, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.711 to 0.838 of the height; the band 0.08 to 0.88)
+ok    high, above: the frame leans toward the target: the camera 152 units its way of the seat over the last 30 ticks, against 39 off (in the picture 119 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0483 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.112 to 0.695 of the height; the band 0.08 to 0.88)
+ok    high, below: the frame leans toward the target: the camera 336 units its way of the seat over the last 30 ticks, against -39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0507 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.704 to 0.803 of the height; off 0.563 to 0.860)
+ok    pair: the frame holds the target: in the picture 53 ticks of 81, against 26 off
+ok    pair: eased: 0 cuts, largest step 0.1029 of the width after the staging's move (at 61; off 0.0862 at 61), and 0.1098 on it (off 0.0929)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.224 to 0.712 of the width; off 0.298 to 0.594)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.891 of the height)
+ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 39; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.891)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.891 of the height)
+ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 39; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.891)
+target_frame_check: 36 checks passed
+exit 0
+
+== the target's hold switched off, main's data ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 23
+ok    S9: your target is in your picture 18 ticks after the change and every tick to the blow landing (18 ticks out of it in all)
+FAIL  S9, the control: off, the target is out of your picture 18 ticks between the change and the landing (on 18)
+ok    S9: eased: 0 cuts, largest step 0.044 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 51
+FAIL  S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 103 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 16 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divide
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.041 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+FAIL  near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 110, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+FAIL  split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 110, cuts 0, step 0.000)
+FAIL  change: the target goes from 6 bh one side to 14 bh the other: in the picture -1 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0000 of the width a tick, jolt 0.0000
+ok    far: a target 24 bh off: no cut (0), step 0.0000, jolt 0.0000
+FAIL  far: the frame leans toward it: the focus 0 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 20 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.049, jolt 0.007
+FAIL  keep: the stick held 30 ticks at a body 15 bh off (held weight 0.00 at 30), then let go: 0 cuts, step 0.0000, jolt 0.0000
+ok    keep: while the stick is held the focus only goes its way: out to -1.50 bh from the seat, never back more than 0.000 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.000 widths (off 0.000), step 0.0000, jolt 0.0000, 0 cuts
+FAIL  freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (0.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.700 to 0.703 of the height; the band 0.08 to 0.88)
+FAIL  high, above: the frame leans toward the target: the camera 39 units its way of the seat over the last 30 ticks, against 39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0082 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.700 to 0.703 of the height; the band 0.08 to 0.88)
+FAIL  high, below: the frame leans toward the target: the camera -39 units its way of the seat over the last 30 ticks, against -39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0082 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.661 to 0.844 of the height; off 0.661 to 0.844)
+FAIL  pair: the frame holds the target: in the picture 0 ticks of 81, against 0 off
+ok    pair: eased: 0 cuts, largest step 0.0454 of the width after the staging's move (at 99; off 0.0454 at 99), and 0.0105 on it (off 0.0105)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.448 to 0.672 of the width; off 0.448 to 0.672)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.895 of the height)
+FAIL  quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick -1; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.895)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.921 of the height)
+FAIL  quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick -1; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.921)
+target_frame_check: 13 of 36 checks FAILED
+exit 1
+
+== the same, Orb's state ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 26
+ok    S9: your target is in your picture 19 ticks after the change and every tick to the blow landing (19 ticks out of it in all)
+FAIL  S9, the control: off, the target is out of your picture 19 ticks between the change and the landing (on 19)
+ok    S9: eased: 0 cuts, largest step 0.036 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 53
+FAIL  S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 104 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 17 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divide
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.038 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+FAIL  near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 110, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+FAIL  split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 110, cuts 0, step 0.000)
+FAIL  change: the target goes from 6 bh one side to 14 bh the other: in the picture -1 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0000 of the width a tick, jolt 0.0000
+ok    far: a target 24 bh off: no cut (0), step 0.0000, jolt 0.0000
+FAIL  far: the frame leans toward it: the focus 0 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 22 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.048, jolt 0.006
+FAIL  keep: the stick held 30 ticks at a body 15 bh off (held weight 0.00 at 30), then let go: 0 cuts, step 0.0000, jolt 0.0000
+ok    keep: while the stick is held the focus only goes its way: out to -1.50 bh from the seat, never back more than 0.000 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.000 widths (off 0.000), step 0.0000, jolt 0.0000, 0 cuts
+FAIL  freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (0.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.700 to 0.703 of the height; the band 0.08 to 0.88)
+FAIL  high, above: the frame leans toward the target: the camera 39 units its way of the seat over the last 30 ticks, against 39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0082 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.700 to 0.703 of the height; the band 0.08 to 0.88)
+FAIL  high, below: the frame leans toward the target: the camera -39 units its way of the seat over the last 30 ticks, against -39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0082 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.563 to 0.860 of the height; off 0.563 to 0.860)
+FAIL  pair: the frame holds the target: in the picture 26 ticks of 81, against 26 off
+ok    pair: eased: 0 cuts, largest step 0.0862 of the width after the staging's move (at 61; off 0.0862 at 61), and 0.0929 on it (off 0.0929)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.298 to 0.594 of the width; off 0.298 to 0.594)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.891 of the height)
+FAIL  quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick -1; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.891)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.891 of the height)
+FAIL  quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick -1; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.891)
+target_frame_check: 13 of 36 checks FAILED
+exit 1
+
+== horde_view_read --calm, main's data ==
+RUN 0 easy alone reduced ticks 3600 wave 2 parked 0 pack 2 (slot 4 ticks 1235 to 1236, merged sep 0.00, phase 2, free) pack_seen 1529/1531 seat 0 () step 0.067 (tick 2658 pane 0 merged) jolt 0.024 (tick 1237 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 1 medium alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1429/1429 seat 0 () step 0.054 (tick 56 pane 0 merged) jolt 0.018 (tick 1526 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 2 hard alone reduced ticks 3600 wave 2 parked 0 pack 8 (slot 4 ticks 227 to 234, merged sep 0.00, phase 2, free) pack_seen 1863/1875 seat 0 () step 0.054 (tick 56 pane 0 merged) jolt 0.015 (tick 1245 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 3 easy alone normal ticks 3600 wave 2 parked 0 pack 4 (slot 2 ticks 3411 to 3414, merged sep 0.00, phase 2, free) pack_seen 1098/1107 seat 0 () step 0.065 (tick 963 pane 0 merged) jolt 0.025 (tick 520 pane 0 merged) seam 1 (step 0.028) cuts 0 split 0
+RUN 4 medium alone reduced ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1574/1574 seat 0 () step 0.059 (tick 2383 pane 0 merged) jolt 0.015 (tick 650 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 5 hard alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1679/1679 seat 0 () step 0.054 (tick 2286 pane 0 merged) jolt 0.019 (tick 3344 pane 0 merged) seam 1 (step 0.025) cuts 0 split 0
+RUN 6 easy two reduced ticks 3600 wave 2 parked 0 pack 2 (slot 3 ticks 56 to 57, split sep 1.00, phase 2, free) pack_seen 4357/4362 seat 1 (slot 0 ticks 114 to 114, closing sep 0.18, phase 2, free) step 0.063 (tick 1228 pane 0 merged) jolt 0.033 (tick 1850 pane 0 merged) seam 1 (step 0.036) cuts 9 split 104
+RUN 7 medium two normal ticks 3600 wave 2 parked 0 pack 1 (slot 4 ticks 119 to 119, closing sep 0.03, phase 2, free) pack_seen 4927/4929 seat 4 (slot 0 ticks 116 to 119, closing sep 0.03, phase 2, free) step 0.073 (tick 1810 pane 0 merged) jolt 0.034 (tick 1805 pane 0 merged) seam 1 (step 0.036) cuts 7 split 104
+RUN 8 hard two reduced ticks 3600 wave 2 parked 0 pack 0 () pack_seen 4236/4236 seat 3 (slot 0 ticks 117 to 119, closing sep 0.03, phase 2, free) step 0.111 (tick 590 pane 0 merged) jolt 0.112 (tick 590 pane 0 merged) seam 1 (step 0.036) cuts 2 split 208
+RUN 9 easy join normal ticks 3600 wave 3 parked 0 pack 6 (slot 4 ticks 2299 to 2304, split sep 1.00, phase 2, free) pack_seen 2360/2379 seat 0 () step 0.360 (tick 2299 pane 1 split) jolt 0.360 (tick 2299 pane 1 split) seam 1 (step 0.030) cuts 3 split 645
+RUN 10 medium join reduced ticks 3600 wave 2 parked 0 pack 3 (slot 4 ticks 1208 to 1210, merged sep 0.00, phase 5, free) pack_seen 2450/2454 seat 1 (slot 1 ticks 1404 to 1404, split sep 1.00, phase 2, free) step 0.340 (tick 3050 pane 1 split) jolt 0.377 (tick 3051 pane 1 split) seam 1 (step 0.036) cuts 5 split 789
+RUN 11 hard join normal ticks 3600 wave 2 parked 0 pack 3 (slot 3 ticks 1061 to 1063, merged sep 0.00, phase 3, free) pack_seen 3023/3027 seat 1 (slot 0 ticks 1423 to 1423, closing sep 0.09, phase 2, free) step 0.095 (tick 1323 pane 1 split) jolt 0.100 (tick 1325 pane 1 split) seam 1 (step 0.036) cuts 6 split 208
+horde_view_read: 72 checks passed
+exit 0
+
+== horde_view_read --calm, Orb's state ==
+RUN 0 easy alone reduced ticks 3600 wave 2 parked 0 pack 6 (slot 4 ticks 2990 to 2995, merged sep 0.00, phase 2, free) pack_seen 1424/1438 seat 0 () step 0.062 (tick 2719 pane 0 merged) jolt 0.040 (tick 378 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 1 medium alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1574/1574 seat 0 () step 0.045 (tick 533 pane 0 merged) jolt 0.015 (tick 3449 pane 0 merged) seam 1 (step 0.024) cuts 0 split 0
+RUN 2 hard alone reduced ticks 3600 wave 2 parked 0 pack 2 (slot 2 ticks 3108 to 3109, merged sep 0.00, phase 2, free) pack_seen 1618/1620 seat 0 () step 0.064 (tick 332 pane 0 merged) jolt 0.015 (tick 491 pane 0 merged) seam 1 (step 0.022) cuts 0 split 0
+RUN 3 easy alone normal ticks 3600 wave 2 parked 0 pack 4 (slot 2 ticks 1136 to 1139, merged sep 0.00, phase 2, free) pack_seen 1536/1545 seat 0 () step 0.071 (tick 2636 pane 0 merged) jolt 0.025 (tick 2806 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 4 medium alone reduced ticks 3600 wave 2 parked 0 pack 6 (slot 4 ticks 224 to 229, merged sep 0.00, phase 2, free) pack_seen 1521/1529 seat 0 () step 0.056 (tick 824 pane 0 merged) jolt 0.030 (tick 989 pane 0 merged) seam 1 (step 0.025) cuts 0 split 0
+RUN 5 hard alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1742/1742 seat 0 () step 0.042 (tick 3122 pane 0 merged) jolt 0.015 (tick 1116 pane 0 merged) seam 1 (step 0.027) cuts 0 split 0
+RUN 6 easy two reduced ticks 3600 wave 2 parked 0 pack 5 (slot 2 ticks 105 to 109, merged sep 0.00, phase 3, free) pack_seen 6477/6489 seat 4 (slot 0 ticks 572 to 575, closing sep 0.09, phase 2, free) step 0.081 (tick 982 pane 0 merged) jolt 0.080 (tick 982 pane 0 merged) seam 1 (step 0.036) cuts 0 split 104
+RUN 7 medium two normal ticks 3600 wave 2 parked 0 pack 15 (slot 4 ticks 3493 to 3507, merged sep 0.00, phase 2, free) pack_seen 7064/7087 seat 0 () step 0.071 (tick 2050 pane 0 merged) jolt 0.051 (tick 1348 pane 0 merged) seam 1 (step 0.030) cuts 5 split 0
+RUN 8 hard two reduced ticks 3600 wave 2 parked 0 pack 19 (slot 3 ticks 793 to 811, merged sep 0.00, phase 2, free) pack_seen 7180/7207 seat 3 (slot 0 ticks 3031 to 3033, closing sep 0.03, phase 2, free) step 0.076 (tick 2028 pane 0 merged) jolt 0.045 (tick 3497 pane 0 merged) seam 1 (step 0.030) cuts 0 split 208
+FAIL  run 8 (seed 1008, hard, two, reduced): a pack body in reach out of the picture 19 ticks (slot 3 ticks 793 to 811, merged sep 0.00, phase 2, free)
+RUN 9 easy join normal ticks 3600 wave 2 parked 0 pack 6 (slot 3 ticks 2299 to 2304, split sep 1.00, phase 2, free) pack_seen 3254/3274 seat 3 (slot 1 ticks 1155 to 1157, closing sep 0.06, phase 2, free) step 0.235 (tick 1051 pane 0 split) jolt 0.235 (tick 1051 pane 0 split) seam 1 (step 0.030) cuts 4 split 330
+RUN 10 medium join reduced ticks 3600 wave 2 parked 0 pack 7 (slot 4 ticks 3049 to 3055, split sep 1.00, phase 2, free) pack_seen 3803/3825 seat 8 (slot 1 ticks 3055 to 3062, split sep 1.00, phase 2, free) step 0.207 (tick 3050 pane 1 split) jolt 0.246 (tick 3051 pane 1 split) seam 1 (step 0.022) cuts 3 split 208
+RUN 11 hard join normal ticks 3600 wave 2 parked 0 pack 6 (slot 2 ticks 2742 to 2747, closing sep 0.03, phase 4, free) pack_seen 3844/3859 seat 0 () step 0.139 (tick 2589 pane 1 split) jolt 0.176 (tick 2590 pane 1 split) seam 1 (step 0.036) cuts 5 split 264
+horde_view_read: 1 of 72 checks FAILED
+exit 1
+
+== the press's reach ==
+all: PAIRDBG reach 15.56 bh
+-grab_charge: PAIRDBG reach 17.78 bh
+main: PAIRDBG reach 17.78 bh

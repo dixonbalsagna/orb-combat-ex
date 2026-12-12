@@ -328,7 +328,9 @@ func _run(i: int) -> void:
 	var last: Array = [Vector2.ZERO, Vector2.ZERO]
 	var c := {"parked": 0, "parked_at": "", "pack": 0, "pack_at": "", "wind": 0, "wind_at": "", "pack_ticks": 0, "pack_seen": 0, "seat": 0, "seat_at": "", "step": 0.0, "step_at": "",
 		"jolt": 0.0, "jolt_at": "", "seam": 0, "cuts": 0, "split": 0, "seam_step": 0.0, "in_seam": false}
-	var runs: Array = [0, 0, 0, 0, 0]
+	var runs: Array = []
+	runs.resize(S.fighters.size())   # (a slot a body: nine with the fall-flight slots, five without)
+	runs.fill(0)
 	var was: Array = []
 	for s in range(SimHorde.seats):
 		was.append(Vector2(S.fighters[s].x, S.fighters[s].y))
