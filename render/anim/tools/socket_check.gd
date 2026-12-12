@@ -4,6 +4,7 @@ extends SceneTree
 ## the contact solve still lands the blow (the tip within --tol of the skin, default 1.0 unit), found by stepping the defender
 ## away on level ground from a neutral stance. This is the reach envelope Combat designs the blows' spacing against; the strike
 ## slice's 58 unit step-in is the contract for the hand and the foot. Exit 1 if the hand or foot misses the chest at 58.
+## The body's lunge and step-in are part of the reach (`_ci_wb`, the solve's weight for the body), so both weights are set whole. It plays a duel, whatever the Pile-On switch says.
 ## Needs no window. A tool's own match is used and its fighters are moved by hand, so nothing here is a replay.
 ##   godot --headless --path . --script res://render/anim/tools/socket_check.gd [-- --tol=1.0 --json=out.json --nohunch]
 
@@ -35,7 +36,9 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	RenderAnim.enabled = true
-	main.start_match(4, {"p1": false, "p2": false})
+	var su: Dictionary = main._match_setup(4)
+	su["horde"] = false   # a duel: with Pile-On's switch on, a setup that names no horde plays one
+	main.start_match(4, {"p1": false, "p2": false}, su)
 	for i in range(30):
 		main.frame(DT)
 	var S: SimState = main.host.S
@@ -55,6 +58,8 @@ func _run() -> void:
 				f0.x = 100.0
 				f0.y = f1.y
 				f1.x = 100.0 + float(dist)
+				f1.z = f0.z
+				f1.z = f0.z
 				af.vface = 1.0
 				oaf.vface = -1.0
 				af.q = q0.duplicate()
@@ -67,6 +72,32 @@ func _run() -> void:
 				af._ci_target = region
 				af._ci_side = false
 				af._ci_w = 1.0
+				af._ci_wb = 1.0   # the body's share: without it there is no lunge and no step-in
+				af._ci_limb2 = ""
+				af._ci_out = false
+				af._ci_back = false
+				af._ci_landed = false
+				af._ci_at_spark = false
+				af._ci_step = -1.0
+				af._ci_step_k = 1.0
+				af._ci_latch_tc = [-1.0, -1.0]
+				af._step_x = 0.0
+				af._pr_dx = 0.0
+				af._pr_carry = 0.0
+				af.press = {}
+				af._ci_wb = 1.0
+				af._ci_limb2 = ""
+				af._ci_out = false
+				af._ci_back = false
+				af._ci_landed = false
+				af._ci_at_spark = false
+				af._ci_step = -1.0
+				af._ci_step_k = 1.0
+				af._ci_latch_tc = [-1.0, -1.0]
+				af._step_x = 0.0
+				af._pr_dx = 0.0
+				af._pr_carry = 0.0
+				af.press = {}
 				af._ci_dmg = 10.0
 				af._ci_opp = f1
 				af._ci_tc = S.T
@@ -94,6 +125,7 @@ func _run() -> void:
 			fails.append("%s does not reach the chest at 58 u (%.0f)" % [limb, float(table[limb + " > chest"])])
 	for fl in fails:
 		print("FAIL ", fl)
+	print("SOCKET CHECK: %d failed" % fails.size())
 	if json_out != "":
 		var jf := FileAccess.open(json_out, FileAccess.WRITE)
 		jf.store_string(JSON.stringify({"tool": "socket_check", "tolerance": tol, "hunch": AnimPose.hunch_auto, "reach": table, "failures": fails}))

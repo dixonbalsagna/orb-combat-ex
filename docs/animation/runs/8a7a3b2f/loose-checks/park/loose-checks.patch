@@ -1,0 +1,141 @@
+diff --git a/docs/animation/pose-pipeline.md b/docs/animation/pose-pipeline.md
+index 1d52c24..fd7be1a 100644
+--- a/docs/animation/pose-pipeline.md
++++ b/docs/animation/pose-pipeline.md
+@@ -1159,7 +1159,7 @@ The checks: `anim_check` has a hunch test (the shoulder moves by what it is told
+ **Q. Elbow, knee and headbutt key sets** (`strike.elbow`, `strike.knee`, `strike.headbutt`: nine poses and three key sets, none in `picks`, so no live match plays them; `--keyset=strike.elbow` makes every blow of a lab run play one). `art/animation/overhaul-Q-elbow-knee-headbutt.gif` is the three in a real seed 4 window, side by side. What the test taught:
+ - *An aim-only limb is limited by height, not only distance.* The first elbow aimed at the head and the first headbutt at the head's centre were 0 and 5 of 29 contacts within reach: the shoulder (or the waist) cannot rise to a head at the same height whatever the lunge. The elbow now goes to the chest and the headbutt to a new `jaw` region (the head's centre 7 u lower), the head aiming from `spine_1` (the waist) instead of `spine_2`. Result at the live spacing: **29 of 29 elbows, knees and headbutts within reach on seed 4** (the elbow also 38 of 38 on seed 12345; the headbutt misses two guard-break blows the sim lands at 82 u), worst gap 0.00, contact error under 0.0025 rad, gameplay hash unchanged.
+ - *A key set may carry its own step-in limit* (`step_max`, model units; elbow 20, knee 18, headbutt 18) over the limb's default in `sockets.json`. At the sim's 58 u spacing those blows need the attacker to slide 18 to 20 u in about four ticks, which reads as a lunge; at their own envelope (46 to 56 u) they land with the hip lunge alone. This is the per-strike step-in distance Combat needs: it should author the spacing per strike (the socket table's envelope gives the numbers) rather than leave it all to the render.
+-- Reach envelope now (socket_check): elbow head 44, jaw 50, chest 50; knee gut 42, legs 36; head head 46, jaw 56, chest 66, gut 66, legs 56; hand 72 to 74 on head, jaw and chest, 68 gut; foot 60 chest, 64 gut, 60 legs.
++- Reach envelope (socket_check, 2026-12-12, main's data, tolerance 1 unit): hand 80 head, 82 jaw and chest, 74 gut; foot 74 chest, 78 gut, 72 legs, 56 shins; elbow head 58, jaw 62, chest 60; knee gut 56, legs 44; head head 62, jaw 70, chest and gut 78, legs 66. The body's lunge and step-in are part of it. The check read 48 and 44 to the chest from 2026-10-31 until this date, because it never set the body's weight (`_ci_wb`). It measures from the neutral stance, not from each blow's own pose.
+ - The forced-keyset runs fail one unrelated check in `anim_check` (the wound test compares chest motion and the headbutt changes it): that is a lab artefact, the unforced run passes.
+ 
+ **R. Hair and the tail.** `docs/animation/hair-and-tail.md`: the 19 attachment bones (R2: 46 bones), the follow-the-leader spring chains driven by the head and by the damage event, the ground clamp, a `tail` pose key, three units of work (1, 0.5, 0.5) and what is Rendering's and Art's. The decision Orb has to make is only whether the tail stays; the hair chains do not depend on it.
+diff --git a/render/anim/tools/bake_check.gd b/render/anim/tools/bake_check.gd
+index 17e56d0..7076cdd 100644
+--- a/render/anim/tools/bake_check.gd
++++ b/render/anim/tools/bake_check.gd
+@@ -1,7 +1,16 @@
+ extends SceneTree
+ ## The incremental bake (docs/animation/incremental-bake.md): what the match start costs and whether the baked poses are the same. Run once with --eager-bake and once with --lazy-bake and compare the line it prints:
+ ## `godot --headless --path . -s res://render/anim/tools/bake_check.gd -- --lazy-bake`. The hash covers every pose's rotations and hips, in id order, after everything is baked.
++## As a check it is two runs (the hash differs between machines, so none is written down): `-- --eager-bake --out=<file>` keeps the eager bake's line, then `-- --lazy-bake --against=<file>`
++## compares and ends on "BAKE CHECK: N failed" (exit 1 when not 0).
+ func _initialize() -> void:
++	var out: String = ""
++	var against: String = ""
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--out="):
++			out = a.substr(6)
++		elif a.begins_with("--against="):
++			against = a.substr(10)
+ 	var t0: int = Time.get_ticks_usec()
+ 	AnimData.load_all()
+ 	var t1: int = Time.get_ticks_usec()
+@@ -33,4 +42,32 @@ func _initialize() -> void:
+ 		for v in [p.hips.x, p.hips.y, p.hips.z]:
+ 			h = (h * 31 + int(round(v * 100000.0))) & 0x7fffffff
+ 	print("BAKECHECK lazy=%s hash=%d poses=%d first_frame_ms=%.1f (load_all %.1f, both fighters %.1f) deferred=%d slices=%d worst_slice_ms=%.2f worst_single_ms=%.2f" % [str(AnimData.lazy), h, ids.size(), first, float(t1 - t0) / 1000.0, float(t2 - t1) / 1000.0, AnimData.bake_deferred, slices, float(worst) / 1000.0, float(AnimData.bake_worst_us) / 1000.0])
+-	quit()
++	var mine: Dictionary = {"hash": h, "poses": ids.size(), "lazy": AnimData.lazy}
++	if out != "":
++		var wf := FileAccess.open(out, FileAccess.WRITE)
++		if wf == null:
++			print("FAIL cannot write ", out)
++			quit(1)
++			return
++		wf.store_string(JSON.stringify(mine))
++		wf.close()
++	if against == "":
++		quit()
++		return
++	var fails: Array = []
++	var other = JSON.parse_string(FileAccess.get_file_as_string(against)) if FileAccess.file_exists(against) else null
++	if not (other is Dictionary):
++		fails.append("no eager run's line to compare with (%s)" % against)
++	else:
++		if bool(other.get("lazy", true)):
++			fails.append("the file is not an eager run's")
++		if int(other.get("poses", 0)) != ids.size():
++			fails.append("the eager bake holds %d poses, the lazy one %d" % [int(other.get("poses", 0)), ids.size()])
++		if int(other.get("hash", -1)) != h:
++			fails.append("the baked poses differ: eager %d, lazy %d" % [int(other.get("hash", -1)), h])
++	if not AnimData.lazy or AnimData.bake_deferred == 0 or ids.is_empty():
++		fails.append("this run did not bake from the queue (lazy=%s, deferred=%d, poses=%d)" % [str(AnimData.lazy), AnimData.bake_deferred, ids.size()])
++	for fl in fails:
++		print("FAIL ", fl)
++	print("BAKE CHECK: %d failed" % fails.size())
++	quit(1 if fails.size() > 0 else 0)
+diff --git a/render/anim/tools/socket_check.gd b/render/anim/tools/socket_check.gd
+index e56c100..b7a39cf 100644
+--- a/render/anim/tools/socket_check.gd
++++ b/render/anim/tools/socket_check.gd
+@@ -4,6 +4,7 @@ extends SceneTree
+ ## the contact solve still lands the blow (the tip within --tol of the skin, default 1.0 unit), found by stepping the defender
+ ## away on level ground from a neutral stance. This is the reach envelope Combat designs the blows' spacing against; the strike
+ ## slice's 58 unit step-in is the contract for the hand and the foot. Exit 1 if the hand or foot misses the chest at 58.
++## The body's lunge and step-in are part of the reach (`_ci_wb`, the solve's weight for the body), so both weights are set whole. It plays a duel, whatever the Pile-On switch says.
+ ## Needs no window. A tool's own match is used and its fighters are moved by hand, so nothing here is a replay.
+ ##   godot --headless --path . --script res://render/anim/tools/socket_check.gd [-- --tol=1.0 --json=out.json --nohunch]
+ 
+@@ -35,7 +36,9 @@ func _initialize() -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	RenderAnim.enabled = true
+-	main.start_match(4, {"p1": false, "p2": false})
++	var su: Dictionary = main._match_setup(4)
++	su["horde"] = false   # a duel: with Pile-On's switch on, a setup that names no horde plays one
++	main.start_match(4, {"p1": false, "p2": false}, su)
+ 	for i in range(30):
+ 		main.frame(DT)
+ 	var S: SimState = main.host.S
+@@ -55,6 +58,8 @@ func _run() -> void:
+ 				f0.x = 100.0
+ 				f0.y = f1.y
+ 				f1.x = 100.0 + float(dist)
++				f1.z = f0.z
++				f1.z = f0.z
+ 				af.vface = 1.0
+ 				oaf.vface = -1.0
+ 				af.q = q0.duplicate()
+@@ -67,6 +72,32 @@ func _run() -> void:
+ 				af._ci_target = region
+ 				af._ci_side = false
+ 				af._ci_w = 1.0
++				af._ci_wb = 1.0   # the body's share: without it there is no lunge and no step-in
++				af._ci_limb2 = ""
++				af._ci_out = false
++				af._ci_back = false
++				af._ci_landed = false
++				af._ci_at_spark = false
++				af._ci_step = -1.0
++				af._ci_step_k = 1.0
++				af._ci_latch_tc = [-1.0, -1.0]
++				af._step_x = 0.0
++				af._pr_dx = 0.0
++				af._pr_carry = 0.0
++				af.press = {}
++				af._ci_wb = 1.0
++				af._ci_limb2 = ""
++				af._ci_out = false
++				af._ci_back = false
++				af._ci_landed = false
++				af._ci_at_spark = false
++				af._ci_step = -1.0
++				af._ci_step_k = 1.0
++				af._ci_latch_tc = [-1.0, -1.0]
++				af._step_x = 0.0
++				af._pr_dx = 0.0
++				af._pr_carry = 0.0
++				af.press = {}
+ 				af._ci_dmg = 10.0
+ 				af._ci_opp = f1
+ 				af._ci_tc = S.T
+@@ -94,6 +125,7 @@ func _run() -> void:
+ 			fails.append("%s does not reach the chest at 58 u (%.0f)" % [limb, float(table[limb + " > chest"])])
+ 	for fl in fails:
+ 		print("FAIL ", fl)
++	print("SOCKET CHECK: %d failed" % fails.size())
+ 	if json_out != "":
+ 		var jf := FileAccess.open(json_out, FileAccess.WRITE)
+ 		jf.store_string(JSON.stringify({"tool": "socket_check", "tolerance": tol, "hunch": AnimPose.hunch_auto, "reach": table, "failures": fails}))

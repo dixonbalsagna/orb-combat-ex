@@ -1,5 +1,19 @@
 # Animation's parked patches
 
+- `loose-checks/` (2026-12-12): `bake_check` and `socket_check`, which ran nowhere. Both stale, no game fault; repaired, each can now go red. Verdict: CI for both, lines in its README for Tools.
+
+- `orb-state-rows/` (2026-12-12): anim_check passes in Orb's full state and on main's data. Every match it starts names its mode, five rows set their own switches, and a new row covers the roof arc. Tests only; all ten B rows were staging.
+
+- `nod-row/` (2026-12-12): the target-body nod row reads the gaze's dip (with a control at nod 0), and the two fall rows follow the body into a flight slot, flight off and on. Test changes only; anim_check passed (12070 checks), each row fails with its fault put back.
+
+- `flurry-half/` (2026-12-11): a flurry's half (cue horde_blow "half") barely moves the grunt; sits with the shrug. Main patch plus Tools' schema grant; nothing changes without the cue. See its README.
+
+- `carry-pose/` (2026-12-11): a felled Pile-On enemy carried to a flight slot keeps its pose and fall. Animation's paths only; waits on Encounter's wiring and needs Rendering's view swap before the switch goes on. See its README.
+
+- `grunt-shrug/` (2026-12-11): a winding grunt soaks up a light (GB-020). Stacks on `pack-reel/`; waits on Encounter's cue. See its README.
+
+- `pack-reel/` (2026-12-11): every light on a Pile-On enemy shows a reel, and the third knocks it off its feet. Main patch plus Tools' schema grant. See its README.
+
 - `spark-y-derive/` (2026-12-03): the render reads the hit spark's height from the sim. Lands with its Simulation grant, on top of `brawl-enders/`. See its README.
 
 - `brawl-enders/` (2026-12-02): `brawl-aim.patch` (the landed blow aimed at the rival; accepted for s473) and `brawl-enders.patch` (a launcher that ends the brawl draws a rising strike; charged heavies built but off; to be judged first). Stacks on `brawl-charged-release/`. See its README.
