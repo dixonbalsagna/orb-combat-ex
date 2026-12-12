@@ -1,0 +1,971 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 6d52e09..ceef233 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -279,7 +279,7 @@ func _test_wounds() -> void:
+ 	RenderAnim.wave1_live = false
+ 	RenderAnim.enabled = true
+ 	RenderAnim.style_override = ""
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	for i in range(30):
+ 		main.frame(DT)
+@@ -379,7 +379,7 @@ func _test_heavy_arm() -> void:
+ ## spin left it at, and is let go when the launch ends; a fighter carried fast by position (a knockback) with his head against the way he goes is stood up to the tilt cap.
+ func _test_flight_lead() -> void:
+ 	_expect(not AnimData.flight.is_empty() and AnimData.flight.has("tilt"), "flight lead test: data/anim/flight.json did not load")
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var f = S.fighters[0]
+ 	var saved_on: bool = RenderAnim.flight_lead
+@@ -456,7 +456,7 @@ func _test_flight_lead() -> void:
+ ## The zip's pitch against the flight lead (AnimZip._off_the_feet): a rush that backs out and down is pitched after the lead has stood the body up, and tipped it back onto its feet. With the cap the body
+ ## stays at the lead's tilt; a head-first dive, a climb and a launched body are drawn exactly as without it.
+ func _test_zip_lead_cap() -> void:
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var f = S.fighters[0]
+ 	var saved: bool = RenderAnim.zip_lead_cap
+@@ -702,7 +702,7 @@ func _rip_scene(S: SimState, who: String, block: String, kind: String, stag_n: i
+ 
+ func _test_riposte() -> void:
+ 	_expect(AnimData.press.has("riposte") and AnimData.press.riposte.has("windup") and AnimData.press.riposte.has("fade"), "riposte: data/anim/press_styles.json has no riposte block")
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -990,7 +990,7 @@ func _h05_chamber(pid: String) -> Array:
+ func _zip_live(seed: int, heavy: bool, exit_ai: int, hook = null, ticks_after: int = 40, rival_ans: int = 0, ans_at: int = 6, level: String = "easy") -> Dictionary:
+ 	load("res://sim/director/ai.gd").set("level", level)
+ 	RenderAnim._fighters.clear()
+-	main.start_match(seed, {"p1": true, "p2": true})
++	_sm(seed, {"p1": true, "p2": true})
+ 	for i in range(6):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1214,7 +1214,7 @@ func _test_flurry_tiers() -> void:
+ 		mono = mono and a >= prev - 0.0001
+ 		prev = a
+ 	_expect(mono and absf(fi._gap_amp(bu, float(ga.get("from", 3))) - float(ga.get("min", 0.55))) < 0.001 and fi._gap_amp(bu, float(ga.get("to", 11))) > 0.999 and fi._gap_amp(bu, 5.0) < 0.999, "flurry tiers: the gap rule is not monotone, or does not run from its floor to 1")
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1305,7 +1305,7 @@ func _test_flurry_tiers() -> void:
+ ## keeps every limb at 80 or lower until the last 6 ticks before the contact, with every contact solved, no NaN and nothing past a joint limit on screen. The flagged mediums are judged on 28.
+ func _test_windups() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1368,7 +1368,7 @@ func _test_windups() -> void:
+ func _test_many_bodies() -> void:
+ 	AnimData.load_every_wave()
+ 	RenderAnim._fighters.clear()
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var two_ok: bool = true
+ 	for k in range(120):
+@@ -1465,7 +1465,7 @@ func _test_round10() -> void:
+ 	h3.on_tech(1.0)
+ 	_expect(String(h3._seq.get("id", "")) == "rt.air_tech" and h3.tech_cue == 1.0, "air tech: the sequence plays")
+ 	# the interjection and the chase, on the real solve with two stand-in bodies about the pair
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	for k in range(120):
+ 		main.frame(1.0 / 60.0)
+@@ -1512,7 +1512,7 @@ func _test_pieces() -> void:
+ 	# Combat's new pieces: each is findable by its name, in no pick list, and its contact is solved
+ 	var table := {"protagonist": ["su_blade_fall", "su_palm_arm", "palm_turn"], "antihero": ["jab_fist", "cross_fist", "spear_fist", "su_fist_unwind"], "common": ["su_sole_fall"]}
+ 	var pre := {"protagonist": "pv.", "antihero": "rq.", "common": "gd."}
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1724,7 +1724,7 @@ func _test_arms() -> void:
+ 			print("  arms: the air tech's %s lifts a foot to %.1f" % [pid, fy])
+ 	_expect(tech_ok, "arms: the air tech keeps both feet low (no tuck)")
+ 	# the mash's beat: the pelvis dips on each blow of a run, never on a tap
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1738,7 +1738,7 @@ func _test_arms() -> void:
+ 
+ func _test_pulls() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1850,7 +1850,7 @@ func _bend_sample(who: String, k: int, af: AnimFighter) -> void:
+ 
+ ## The nine cells of both fighters at the frame rate (`same_piece`: every style of a button throws the same piece, so what differs is the style and not the piece).
+ func _run_cells(same_piece: bool) -> void:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -1980,7 +1980,7 @@ func _run_live(seeds: Array, ticks: int) -> void:
+ 	RenderAnim.joint_audit = true
+ 	_bn_rows.clear()
+ 	for seed in seeds:
+-		main.start_match(int(seed), {"p1": true, "p2": true})
++		_sm(int(seed), {"p1": true, "p2": true})
+ 		var S: SimState = main.host.S
+ 		var n: int = 0
+ 		while main.host.ticks < ticks and not (S.game.ko != null and S.game.koT > 3.0):
+@@ -2036,7 +2036,7 @@ func _lead_run(S: SimState, who: String, style: String, piece: String, contacts:
+ 
+ func _test_lead_in() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2133,7 +2133,7 @@ func _follow_run(S: SimState, who: String, style: String, piece: String, contact
+ 
+ func _test_follow_through_run() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2210,7 +2210,7 @@ func _carry_run(S: SimState, who: String, style: String, piece: String, mode: in
+ 
+ func _test_solve_carry_run() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2498,7 +2498,7 @@ func _test_air_brake() -> void:
+ 		var a := Vector2(d.x * c - d.y * s, d.x * s + d.y * c)
+ 		return rad_to_deg(atan2(a.x, a.y))
+ 	var run := func(brake: bool) -> Dictionary:
+-		main.start_match(4, {"p1": false, "p2": false})
++		_sm(4, {"p1": false, "p2": false})
+ 		for i in range(10):
+ 			main.frame(1.0 / 60.0)
+ 		var S: SimState = main.host.S
+@@ -2573,7 +2573,7 @@ func _test_air_brake() -> void:
+ ## chain (a hit's own flail is quick).
+ func _test_chain() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2646,7 +2646,7 @@ func _test_chain() -> void:
+ ## shoulders, upper arms, the waist, the ankles; g01: never the throat) and the back for a pin. The throws: every pose exists and is inside the joint limits, the hands apart by 16 or more where Legal asks, no arm crossed (h09).
+ func _test_grapple_c0_c1() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2746,7 +2746,7 @@ func _test_grapple_c0_c1() -> void:
+ ## launcher build's heavy, holding `ag.hold.charge_heavy`).
+ func _test_charge_cut() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2839,7 +2839,7 @@ func _segs_of(af: AnimFighter, f) -> Array:
+ 
+ 
+ func _grip_scene(grade: float, spacing: float, kind: String = "tie", grips: Dictionary = {"hand_r": "collar_r", "hand_l": "upper_arm_l"}, role_b: String = "holder") -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -2949,7 +2949,7 @@ func _test_grip() -> void:
+ ## back first), through upside down, and lands upright; a handspring puts the hands to the ground at the top; a back tuck and a flip are inverted at the middle; a wall ricochet turns the feet to face the wall; a skip does not turn.
+ ## Nothing may be NaN or past a limit, the exit ends on its tick and hands the body back clean, and the sim's position is never moved (the layer only turns and lifts the drawn body).
+ func _recoil_probe(kind: String, ticks: int, nx: float, ny: float, who: String) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -3055,7 +3055,7 @@ func _test_recoil() -> void:
+ ## The shake by weight (rulings-2026-10-22 5b and section 6). A hit-stop's shake follows its weight (a mashed light's 2 ticks a little over half the profile's, 8 ticks as before, 24 at 1.6), and a blow that flows with no stop
+ ## of its own (a mash's later blows) shakes the struck body a little for 6 ticks, drawn only; a guard and a blow with a stop of its own add nothing past the stop.
+ func _shiver_probe(stop_ticks: int, hit_stop: int, kind: String, ticks: int, hold: int = -1) -> Array:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -3120,7 +3120,7 @@ func _test_shake() -> void:
+ ## The press-tick anticipation (docs/animation/press-ack.md). A press that has to wait is committed to on its own tick: the body leans and sets (a light), moves its weight and winds a shoulder (a heavy) or sinks (a signature) over 6 ticks,
+ ## holds while the wait runs, and lets go over 6 ticks, or at once when the exchange starts (a blow taken, the wind-up cue). Nothing may be NaN or past a limit, and the body is exactly the idle stand again after it.
+ func _ack_probe(cell: String, who: String, wait: int, ticks: int, hit_at: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -3171,7 +3171,7 @@ func _ack_probe(cell: String, who: String, wait: int, ticks: int, hit_at: int, o
+ ## The beam's shove (docs/animation/beam-shove.md): Encounter's cue beam_shove on the one thrown back, a slide of `dur` ticks the sim carries (a rush). The body is thrown back, digs in (the pelvis sinks, the lean shows) and comes up as the
+ ## slide ends; nothing may be NaN or past a limit, it must be gone a few ticks after the slide, and with the flag off nothing is drawn.
+ func _shove_probe(who: String, dur: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -3221,7 +3221,7 @@ func _shove_probe(who: String, dur: int, off: bool) -> Dictionary:
+ ## The stick's pre-read (docs/animation/stick-pre.md): the host's {dir, depth} for 5 ticks before a request starts eases the direction's quick piece's chamber in; the request starting (a wind-up in the exchange) lets it go
+ ## over the exit ramp; a pre-read that never becomes a request is let go after stale_ticks; with the flag off, or an empty pre-read, nothing is drawn. Nothing past a limit, no NaN, and it never moves the sim.
+ func _pre_probe(who: String, dir: int, mode: String, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -3351,7 +3351,7 @@ func _snap_cue(S: SimState, slot: int, kind: String, text: String, source: Strin
+ 
+ ## what: dart, dart_up, plain (a lunge with no mark), miss_commit, miss_drift, miss_escape, place, place_go (charge_light at 40), place_feint (charge_feint at 40), hit (drift, struck at 12)
+ func _snap_probe(who: String, what: String, on: bool, reduced: bool = false) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -3542,7 +3542,7 @@ func _plant_probe(slot: int, stick: bool, rel: int, on: bool, gc: int = 1, ticks
+ 	SimInputData.load_and_apply()
+ 	var level: String = DirAI.level
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true], "horde": false, "well": false})
+ 	var P = S.fighters[slot]
+ 	var C = S.fighters[1 - slot]
+ 	C.ai = null
+@@ -3663,7 +3663,7 @@ func _brawl_charge_probe(slot: int, dir: int, on: bool) -> Dictionary:
+ 	var profile: String = DirData.templatesProfile
+ 	DirData.templatesProfile = "dynamic"
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true], "horde": false})
+ 	var P = S.fighters[slot]
+ 	var C = S.fighters[1 - slot]
+ 	C.ai = null
+@@ -3749,7 +3749,7 @@ func _brawl_ender_probe(slot: int, how: String, on: bool, aim: Dictionary) -> Di
+ 	var profile: String = DirData.templatesProfile
+ 	DirData.templatesProfile = "dynamic"
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true], "horde": false})
+ 	var P = S.fighters[slot]
+ 	var C = S.fighters[1 - slot]
+ 	C.ai = null
+@@ -4009,7 +4009,7 @@ func _test_press_ack() -> void:
+ ## The beam struggle's dig-in (docs/animation/struggle-dig-in.md). With the meeting point past the middle the fighter it pushes back digs in (the pelvis sinks, the drawn body is dragged back) and trembles; the winner leans in a
+ ## little; an even point and no point show nothing; and it all eases away when the struggle ends, with nothing popping. Nothing may be NaN or past a limit, and the sim's position is never moved.
+ func _struggle_probe(who: String, mid: float, ticks: int, end_at: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4108,7 +4108,7 @@ func _test_struggle() -> void:
+ ## the leader at two ahead sets his hips (lower than at one ahead), the one at two behind caves (up on the heels); a pummel swims a hand in and out; the end lets the hold go. Nothing may pop (the largest move of a pelvis
+ ## in a tick), no NaN, no joint past a limit, the hands stay within the grip budget on their regions, and the sim's position is never moved.
+ func _grip_feed_run(who: String) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4211,7 +4211,7 @@ func _test_grip_feed_run() -> void:
+ ## The grapple's end as a throw (docs/animation/grip-stages.md; data/anim/throws.json). The grapple_end cue (throw_across, thrown_up, thrown_down, reversal) plays the thrower's own sequence (both fighters, all four sends and the
+ ## send past him) from the tick the sim sends the other body, and the hold lets go without the hands chasing him. Nothing may be NaN or past a limit, the sequence plays and ends, and nothing pops.
+ func _throw_probe(who: String, text: String, past: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4303,7 +4303,7 @@ const TICK_SENDS: Array = [300, 700]   # the tick each fighter is launched at (0
+ 
+ func _tick_hash(fast: bool, ticks: int) -> Array:
+ 	RenderAnim.tick_fast = fast
+-	main.start_match(1, {"p1": true, "p2": true})
++	_sm(1, {"p1": true, "p2": true})
+ 	var h: int = 7
+ 	var launched: int = 0
+ 	var sent: int = 0
+@@ -4361,7 +4361,7 @@ func _water_stance_probe(S: SimState, col: int, floor_on: bool) -> Dictionary:
+ 
+ func _test_water_stance_run() -> void:
+ 	RenderAnim._fighters.clear()
+-	main.start_match(7, {"p1": false, "p2": false})
++	_sm(7, {"p1": false, "p2": false})
+ 	for i in range(6):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4401,7 +4401,7 @@ func _test_water_stance_globe() -> void:
+ 	WorldPlanet.forget()
+ 	RenderTileGround.on = true
+ 	RenderAnim._fighters.clear()
+-	main.start_match(7, {"p1": false, "p2": false})
++	_sm(7, {"p1": false, "p2": false})
+ 	for i in range(6):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4744,7 +4744,7 @@ func _test_pair_ready() -> void:
+ ## The mid-band lunge's wind-up crouch (docs/animation/lunge-crouch.md). From the lunge cue on its own tick the body deepens into the cell's pose over the cue's ticks (light 6, heavy 10, the return's 10), and hands over to the travel
+ ## with no snap: the pose is let go over its exit ramp when the rush begins, and the body is exactly the stand again after. A wind-up of 3 to 5 ticks is drawn over 6; under 3 nothing. Nothing may be NaN or past a limit.
+ func _lunge_probe(who: String, weight: String, wind: int, ticks: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4832,7 +4832,7 @@ func _test_lunge_crouch() -> void:
+ ## Flight locomotion (docs/animation/flight-locomotion.md). A free fighter in the air leans into an acceleration on a spring that overshoots, flares when he stops hard from speed, coils at a dash's press, banks into a curve and breathes
+ ## in the hover; none of it while he is busy. The sim's velocity is driven here with its own smoothing (fighter.gd: k = 1 - 0.0008^dt toward the stick's speed). Nothing may be NaN or past a limit, and nothing pops.
+ func _loco_run(who: String, course: Array, ticks: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4964,7 +4964,7 @@ func _test_locomotion() -> void:
+ 
+ 
+ func _loco_busy_probe() -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -4995,7 +4995,7 @@ func _loco_busy_probe() -> Dictionary:
+ ## Ground locomotion (docs/animation/ground-locomotion.md). A free fighter on the ground walks and runs on a gait that follows the distance he covers, kicks off the ground when he rises from it, and absorbs his landing by the arrival
+ ## speed and the surface; none of it while he is busy. The sim's velocity is driven here with its own smoothing. Nothing may be NaN or past a limit, and nothing pops.
+ func _gl_run(who: String, course: Array, ticks: int, off: bool, surface: String) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5086,7 +5086,7 @@ func _step_site(S: SimState) -> float:
+ 
+ 
+ func _step_run(who: String, lift: float, dx: float, in_air: bool, row_on: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5273,7 +5273,7 @@ func _test_ground_motion() -> void:
+ 
+ 
+ func _gl_busy_probe() -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5303,7 +5303,7 @@ func _gl_busy_probe() -> Dictionary:
+ ## Hit reactions with variety (docs/animation/hit-reactions.md). Each blow picks a variant by weight, direction and body part, never the one the last blow picked, and the same hits pick the same variants on a replay; every variant and every
+ ## recovery plays clean for both fighters, shows against the plain flinch, and hands the body back. Nothing may be NaN or past a limit.
+ func _hv_run(who: String, hits: Array, ticks: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5422,7 +5422,7 @@ func _test_reactions() -> void:
+ 
+ ## The air recovery (docs/animation/air-recovery.md). A launched body that gets control back well off the ground, at speed, catches itself: the arms fling, the torso rocks once and settles. Launched 20 to 59, free after; `height` is how high above the ground he is.
+ func _ar_run(who: String, speed: float, height: float, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5481,7 +5481,7 @@ func _ar_run(who: String, speed: float, height: float, off: bool) -> Dictionary:
+ func _test_air_brake_looks() -> void:
+ 	AnimData.load_every_wave()
+ 	var run := func(who: String, mode: String, brake: bool) -> Dictionary:
+-		main.start_match(4, {"p1": false, "p2": false})
++		_sm(4, {"p1": false, "p2": false})
+ 		for i in range(10):
+ 			main.frame(1.0 / 60.0)
+ 		var S: SimState = main.host.S
+@@ -5669,7 +5669,7 @@ func _test_air_recover() -> void:
+ 
+ ## Follow-through (docs/animation/secondary-motion.md). A run, a stop, a hop and a landing, and a blow, with the head, upper back and forearms free against fixed; nothing pops, nothing stays moving, nothing moves standing still.
+ func _sec_run(who: String, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5780,7 +5780,7 @@ func _test_secondary() -> void:
+ 
+ ## The pop (docs/animation/pop-juggle.md). The cue sequences of Encounter's pop on the popped fighter, drawn with and without the layer: up then land set, up then land reel, up then slam then land, up then burst; the body differs while he is up, nothing pops, nothing stays after.
+ func _pop_run(who: String, seq: Array, ticks: int, off: bool) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -5879,7 +5879,7 @@ func _test_pop() -> void:
+ ## Fall flight (docs/animation/carry-pose.md; docs/sim/fall-flight-api.md): a felled body moves from its place to a flight slot and its pose and fall run on. The real carry: DirHorde._fell (a heavy by seat 0) carries a sent body into the seat's
+ ## flight slot and refills the place 2 ticks on (Encounter's wiring, GB-019); the host hands the sim's events to the animator as in play. `carry` false is the same fall left in its place (DirHorde.noCarryForTests, as fall_flight_check does).
+ func _hc_run(carry: bool) -> Dictionary:
+-	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
++	_sm(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+ 	var S: SimState = main.host.S
+ 	var out: Dictionary = {"slot": 2, "rec": [], "same": true, "carries": 0, "view_ok": true, "refilled": false, "parked_pick": 0, "slots": S.fighters.size()}
+ 	var ready: bool = false
+@@ -5935,7 +5935,7 @@ func _hc_run(carry: bool) -> Dictionary:
+ 
+ ## The same tick's two moves (Audio's find): a body lands in a flight slot and another is carried into that slot. The sim renames the landing to the place.
+ func _hc_same_tick() -> Dictionary:
+-	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
++	_sm(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+ 	var S: SimState = main.host.S
+ 	var out: Dictionary = {"staged": false}
+ 	var a_k: int = -1
+@@ -6012,7 +6012,7 @@ func _test_horde_carry() -> void:
+ 		_expect(bool(st.same) and int(st.slots[0]) == int(st.slots[1]) and int(st.slots[2]) == int(st.slots[3]) and bool(st.kept), "horde carry, same tick: the two states swap, none copied or dropped, and both falls run on (same %s, slots %s, kept %s)" % [str(st.same), str(st.slots), str(st.kept)])
+ 		_expect(bool(st.view), "horde carry, same tick: the flight slot's view writes the newly carried body's bones (%s)" % str(st.view))
+ 	# nine slots in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one of the nine solved each frame
+-	main.start_match(9, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
++	_sm(9, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+ 	var S: SimState = main.host.S
+ 	var carried: int = 0
+ 	var nan: int = 0
+@@ -6171,10 +6171,18 @@ func _test_flurry_half() -> void:
+ 
+ ## A pack body felled in a horde match (weight 3 launched, 2 sent) with fall flight off or on, followed for `n` ticks wherever the sim keeps it: held = ticks in the fallen phase, peak_head = the highest the drawn head
+ ## reaches from tick 12 on, last_head = its height on its last tick in that phase, moved = it ended in a flight slot. The body is the one felled, found by object each tick (the carry moves it from slot 2).
+-func _hz_fall(flight: bool, w: int, n: int) -> Dictionary:
+-	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
++func _hz_fall(flight: bool, w: int, n: int, roof: bool = false) -> Dictionary:
++	var roof_was: bool = WorldBrunt.roofOn()
++	WorldBrunt.setRoof(roof)   # the row sets its own switch: a sent body flies the plain arc, or the roof's (a longer, tumbling one) when asked
++	var out: Dictionary = _hz_fall_run(flight, w, n)
++	WorldBrunt.setRoof(roof_was)
++	return out
++
++
++func _hz_fall_run(flight: bool, w: int, n: int) -> Dictionary:
++	_sm(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
+ 	var S: SimState = main.host.S
+-	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false}
++	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": []}
+ 	var M = null
+ 	while main.host.ticks < 600 and M == null:
+ 		main.frame(1.0 / 60.0)
+@@ -6198,18 +6206,33 @@ func _hz_fall(flight: bool, w: int, n: int) -> Dictionary:
+ 		out.held += 1
+ 		var mm: Dictionary = _hz_marks(S, j)
+ 		out.last_head = float(mm.head.y)
++		# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
++		var a6: AnimFighter = mm.af
++		var piv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
++		var drawn: Vector3 = piv + Quaternion(Vector3(0, 0, 1), -wrapf(float(M.rot), -PI, PI) * (-1.0 if a6.vface < 0.0 else 1.0)) * (Vector3(mm.head) - piv)
++		out.heads.append(absf(drawn.y))
+ 		if k >= 12:
+-			# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
+-			var a6: AnimFighter = mm.af
+-			var piv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
+-			var drawn: Vector3 = piv + Quaternion(Vector3(0, 0, 1), -wrapf(float(M.rot), -PI, PI) * (-1.0 if a6.vface < 0.0 else 1.0)) * (Vector3(mm.head) - piv)
+ 			out.peak_head = maxf(out.peak_head, absf(drawn.y))
++	var hn: int = out.heads.size()
++	for q in range(maxi(hn - 4, 0), hn):
++		out.tail = maxf(out.tail, float(out.heads[q]))
+ 	return out
+ 
+ 
+ 
++## Every match this check starts is the kind it names: a setup that names no "horde" plays a Pile-On when the data's horde switch is on (SimCore.newMatch; Orb's LAN build turns it on), and the game itself always
++## names the mode (render/core/main.gd _horde_part). So a one-on-one scene says "horde": false; a horde scene names true itself.
++func _sm(seed: int, ai: Dictionary = {}, setup = null) -> void:
++	if setup == null:
++		setup = main._match_setup(seed)   # what start_match makes of no setup (the manual plain one), now naming the mode
++	if setup is Dictionary and not setup.has("horde"):
++		setup = setup.duplicate()
++		setup["horde"] = false
++	main.start_match(seed, ai, setup)
++
++
+ func _hz_start(seed: int) -> SimState:
+-	main.start_match(seed, {"p1": false, "p2": true}, {"horde": true})
++	_sm(seed, {"p1": false, "p2": true}, {"horde": true})
+ 	return main.host.S
+ 
+ 
+@@ -6257,7 +6280,7 @@ func _hs_blow(w: int, far: float, spoil: bool = false) -> Dictionary:
+ 			M.hd.worth = 99.0
+ 			M.x = SimWrap.wrap(P.x + far)
+ 			M.y = P.y
+-			DirHorde._throw(S, P, w)
++			DirHorde._throwAt(S, P, w, 2)   # at the body staged, whatever the seat's kept target is (with the kept target on, _throw picks by the held stick and the leash: another body)
+ 			staged = true
+ 	var af: AnimFighter = RenderAnim.fighter(S, P)
+ 	var land: int = int(P.hd.at)
+@@ -6329,6 +6352,8 @@ func _test_horde_strikes() -> void:
+ 			M.x = SimWrap.wrap(P.x + 60.0)
+ 			M.y = P.y
+ 			staged = true
++	if DirHorde.targetOn():
++		DirHorde._setTarget(S, P, 2, "point")   # the seat's kept target is the body staged, so each press goes at it
+ 	var af: AnimFighter = RenderAnim.fighter(S, P)
+ 	var t_start: int = main.host.ticks
+ 	var ok_ticks: int = 0
+@@ -7074,6 +7099,9 @@ func _test_horde_poses() -> void:
+ 	for fl in [false, true]:
+ 		var fh: Dictionary = _hz_fall(fl, 3, 40)
+ 		_expect(fh.staged and fh.held >= 16 and fh.peak_head <= 16.0 and fh.moved == fl, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing), fall flight %s (carried to a flight slot: %s)" % [fh.held, fh.peak_head, "on" if fl else "off", str(fh.moved)])
++		# the roof send's arc (WorldBrunt.setRoof(true)): a longer flight that turns the limp body end over end (the sim's rot goes past lying, so mid-flight the head is high), and he lands down: the last 4 fallen ticks
++		var fr: Dictionary = _hz_fall(fl, 3, 60, true)
++		_expect(fr.staged and fr.held >= 28 and fr.tail <= 16.0 and fr.peak_head > 30.0 and fr.moved == fl, "horde poses: a launched pack body sent over a roof tumbles for %d ticks in the fallen phase (28 or more; the arc turns it, head up to %.1f) and is down on landing, its head no higher than %.1f on the last 4 (16 or lower), fall flight %s (carried to a flight slot: %s)" % [fr.held, fr.peak_head, fr.tail, "on" if fl else "off", str(fr.moved)])
+ 		var fs: Dictionary = _hz_fall(fl, 2, 10)
+ 		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
+ 	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
+@@ -7164,7 +7192,7 @@ func _test_horde_poses() -> void:
+ 		var d2: Dictionary = RenderAnim.fighter(S, S.fighters[i]).debug
+ 		idle_n += int(d2.get("horde_winds", 0)) + int(d2.get("horde_swings", 0)) + int(d2.get("horde_downs", 0))
+ 	RenderAnim.horde_poses = true
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	S = main.host.S
+ 	for k in range(400):
+ 		main.frame(1.0 / 60.0)
+@@ -7181,7 +7209,7 @@ func _test_horde_poses() -> void:
+ ## (`RenderAnim.contact_makeup`). Staged, so it does not depend on which blows a seed's match happens to throw.
+ func _test_contact_makeup() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7218,7 +7246,7 @@ func _test_contact_makeup() -> void:
+ 
+ func _test_pulled() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7404,7 +7432,7 @@ func _test_styles() -> void:
+ 
+ func _test_march() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7424,7 +7452,7 @@ func _test_march() -> void:
+ 
+ func _test_tell_sinks() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7528,7 +7556,7 @@ func _test_tier_drives() -> void:
+ ## anim_check, or call it from a harness). A planted heave (its step is 22 at most) and a bolt (step 4) come out low; a stepping drive and the generic strikes high.
+ func _reach_scan(out_path: String) -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7597,7 +7625,7 @@ func _reach_scan(out_path: String) -> void:
+ ## the blow: the stand is the heave's own. Played on all four heaves with a 30-unit slack and a 62-tick hold too.
+ func _test_heave_step() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7697,7 +7725,7 @@ func _cells_btn(host, name: String, down: bool) -> void:
+ func _cells_run(btn: String, pat: Callable, ticks: int, seed: int) -> Dictionary:
+ 	_cells_held.clear()
+ 	RenderAnim._fighters.clear()
+-	main.start_match(seed, {"p1": false, "p2": true}, {})
++	_sm(seed, {"p1": false, "p2": true}, {})
+ 	var host = main.host
+ 	host.release_all()
+ 	host.hub.pad_button(0, "back", true)
+@@ -7788,7 +7816,7 @@ func _test_cells() -> void:
+ ## and that is how Animation sees that the hook has landed; the switch `strength_styles` forces the map over a beat's explicit style.
+ func _test_strength_map() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7849,7 +7877,7 @@ func _test_strength_map() -> void:
+ ## (positive toward the camera), the step layer lifts the feet only when his depth changes, the contact reach is three-axis.
+ func _test_depth() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(5, {"p1": false, "p2": false}, {})
++	_sm(5, {"p1": false, "p2": false}, {})
+ 	for i in range(30):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7861,7 +7889,7 @@ func _test_depth() -> void:
+ 	af0._depth_step_layer(S, f0)
+ 	_expect(af0.hips == h0, "depth off: the step layer draws nothing")
+ 	af0.depth_vz = 0.0
+-	main.start_match(5, {"p1": false, "p2": false}, {"depth": true})
++	_sm(5, {"p1": false, "p2": false}, {"depth": true})
+ 	for i in range(30):
+ 		main.frame(1.0 / 60.0)
+ 	S = main.host.S
+@@ -7906,7 +7934,7 @@ func _test_depth() -> void:
+ ## at 18, 22, 26, 31, 37, 45 and 56 ticks from the press. Played on the new ticks the set shows between the first light and the stream's first blow and nowhere else; the stream's own gaps (4 to 11) show none.
+ func _test_burst_set() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -7935,7 +7963,7 @@ func _test_burst_set() -> void:
+ ## cleanly; miss shows a whiff for its word; windup, energy_reach, energy_land and double_hit are kept for VFX and move nothing; a flurry blow's strength picks its style and the old text is not needed.
+ func _test_c2_cues() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8024,7 +8052,7 @@ func _test_c2_cues() -> void:
+ 				_expect(String(m0._seq.get("id", "")) == "mi." + w and String(m0.miss_cue.get("text", "")) == w, "c2 cues: miss %s did not show its whiff (%s)" % [w, str(m0._seq.get("id", ""))])
+ 				seen.append("miss %s plays mi.%s" % [w, w])
+ 	# a flurry blow's strength picks its style (the text flurry is retired)
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	S = main.host.S
+@@ -8048,7 +8076,7 @@ func a_is_empty(d: Dictionary) -> bool:
+ func _test_energy_reach() -> void:
+ 	_standing = true
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8100,7 +8128,7 @@ func _test_energy_reach() -> void:
+ ## the four new pieces and the three bolts that showed it may have none up to 20 units of slack; the rest are measured and printed.
+ func _test_fix30() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8148,7 +8176,7 @@ func _test_fix30() -> void:
+ 
+ func _test_free_arm() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8199,7 +8227,7 @@ func _test_medium_wind() -> void:
+ 		_expect(AnimData.keysets.has(String(sid)), "medium wind: %s is not a key set" % sid)
+ 	for sid in mw.get("held_only", []):
+ 		_expect(AnimData.keysets.has(String(sid)) and not mw.sets.has(String(sid)), "medium wind: %s is held-only but is not a key set, or also has a rule" % sid)
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8253,7 +8281,7 @@ func _test_press_styles() -> void:
+ 		"speed": ["light", [[36, "strike.jab", "speed", 20.0], [44, "strike.cross", "speed", 20.0], [52, "strike.jab", "speed", 20.0]]],
+ 		"heavy": ["heavy", [[60, "strike.haymaker", "heavy", 66.0]]],
+ 	}
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8291,7 +8319,7 @@ func _test_press_styles() -> void:
+ 	for on_flag in [false, true]:
+ 		RenderAnim.press_styles = on_flag
+ 		RenderAnim._fighters.clear()
+-		main.start_match(7, {"p1": true, "p2": true})
++		_sm(7, {"p1": true, "p2": true})
+ 		var S2: SimState = main.host.S
+ 		for k in range(1500):
+ 			main.frame(1.0 / 60.0)
+@@ -8355,7 +8383,7 @@ func _hand_scene(S: SimState, who: String, piece: String, tip: String, heavy: bo
+ 
+ func _test_hand_tips() -> void:
+ 	_expect(RenderAnim.hand_tips and not AnimData.tips.is_empty() and AnimData.tips.reaim.size() >= 80, "hand tips: data/anim/tips.json did not load (%d re-aim rows)" % AnimData.tips.get("reaim", {}).size())
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8483,7 +8511,7 @@ func _test_zip() -> void:
+ 		_expect(int(rrow.get("in", 0)) >= 4 and int(rrow.get("out", 0)) >= 4 and String(rrow.get("travel_pose", "")) != "", "zip: the %s reading's way in is %d ticks, its way out %d, its travel pose %s (floor: 4 ticks each way and a drawn travel pose)" % [rdn, int(rrow.get("in", 0)), int(rrow.get("out", 0)), rrow.get("travel_pose", "")])
+ 	for id in ["zp.hold.tackle", "zp.hold.carried", "zp.hold.lift", "zp.hold.lifted", "zp.hold.throw"]:
+ 		_expect(AnimData.pose_exists(id), "zip: the grab pose %s is not baked" % id)
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8570,7 +8598,7 @@ func _beat_scene(S: SimState, who: String, ops: Array) -> Dictionary:
+ 
+ 
+ func _test_beat_fields() -> void:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8665,7 +8693,7 @@ func _tech_poses(S: SimState, who: String, mode: String) -> Array:
+ 
+ 
+ func _test_tech_consistency() -> void:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8696,7 +8724,7 @@ func _test_tech_consistency() -> void:
+ 
+ ## The zip slice: an entry of his own played at the zip's speed over the way in, a far-side pass by name, the guard layer a check is thrown over, and the push style (no impact snap).
+ func _test_zip_slice() -> void:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8786,7 +8814,7 @@ func _test_fight_view() -> void:
+ 	AnimData.load_every_wave()
+ 	var bad: Array = []
+ 	var seen: String = ""
+-	main.start_match(7, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2})
++	_sm(7, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2})
+ 	for i in range(240):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8851,7 +8879,7 @@ func _test_fight_view() -> void:
+ 			bad.append("fight 1 does not hold two bodies")
+ 		if str(SimHash.stateHash(S).gameplay) != h0 or int(S.stage.cur) != cur0 or S.fighters != fighters0:
+ 			bad.append("the view or the solve wrote the sim (hash, stage.cur or fighters changed)")
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S1: SimState = main.host.S
+@@ -8866,7 +8894,7 @@ func _test_fight_view() -> void:
+ var _loop_y: Array = [400.0, 340.0, 320.0]   # the attacker's start, the defender's and the path's end, above the floor
+ 
+ func _loop_probe(who: String, arc: float, piece: String, ticks: int, contact: int, flight: bool = true) -> Dictionary:
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -8936,7 +8964,7 @@ func _loop_probe(who: String, arc: float, piece: String, ticks: int, contact: in
+ ## manifest at the right weight and limb, and played whole through the real solve at their own tell.
+ func _test_flight_blows() -> void:
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -9028,7 +9056,7 @@ func _test_flight_loop() -> void:
+ 
+ func _test_gestures() -> void:
+ 	_expect(AnimData.pair.get("gesture_groups", {}).has("head") and AnimData.pair.roles.protagonist.has("gestures") and AnimData.pair.roles.antihero.has("gestures"), "gestures: pair_live.json has no gestures table")
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -9076,7 +9104,7 @@ func _test_pair_live() -> void:
+ 	_expect(AnimData.resolve_entry(kp, "entry.hop_back") == "pe.hop_back" and AnimData.resolve_entry(kr, "entry.hop_back") == "w2.hop_back" and AnimData.resolve_entry(kp, "entry.air_roll") == "pe.air_roll" and AnimData.resolve_entry(kr, "entry.air_roll") == "", "pair live test: an entry id did not resolve to the fighter's own")
+ 	_expect(AnimData.resolve_strike(kp, "strike.palm_push") == "pr.palm_push" and AnimData.resolve_strike(kp, "strike.body_hook") == "ph.body_hook" and AnimData.resolve_strike(kr, "strike.body_hook") == "rb.body_hook" and AnimData.resolve_strike(kr, "strike.jab") == "w1.jab" and AnimData.resolve_strike(kr, "strike.palm_push") == "" and AnimData.resolve_strike(kr, "strike.tail_jab") == "", "pair live test: a strike id did not resolve to the fighter's own key set")
+ 	# a real match: every blow he throws is one of his own key sets
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var seen: Array = [{}, {}]
+ 	for k in range(1500):
+@@ -9248,7 +9276,7 @@ func _test_joints() -> void:
+ 	_expect(rd_bad == 0, "joint limits: the ragdoll folded %d elbows or knees past their hinge" % rd_bad)
+ 	# 6. a live match
+ 	RenderAnim.enabled = true
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var live_bad := 0
+ 	var live_n := 0
+@@ -9276,7 +9304,7 @@ func _test_joints() -> void:
+ func _test_agency() -> void:
+ 	var A: Dictionary = AnimData.agency
+ 	_expect(not A.is_empty() and AnimData.pose_exists("ag.hold.charge_heavy") and AnimData.entries.has("ag.taunt") and AnimData.entries.has("ag.embed"), "agency test: the agency data or its poses did not load")
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var f = S.fighters[0]
+ 	var base: AnimPose = AnimData.pose("stance.aggressive")
+@@ -9360,7 +9388,7 @@ func _rd_run(per_frame: int, until: int, reduced: bool, enabled: bool = true) ->
+ 	RenderAnim.enabled = true
+ 	RenderAnim.ragdoll_enabled = enabled
+ 	RenderAnim.reduced_motion = reduced
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	var maxe := 0.0
+ 	var maxlook := 0.0
+@@ -9531,7 +9559,7 @@ func _test_slope_run() -> void:
+ 	RenderAnim.enabled = true
+ 	RenderAnim.ragdoll_enabled = true
+ 	RenderAnim.ground_feet = true
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	for i in range(5):
+ 		main.frame(DT)
+@@ -9700,7 +9728,7 @@ func _test_quality() -> void:
+ 	var hashes: Dictionary = {}
+ 	for lv in ["high", "low", "minimal"]:
+ 		RenderAnim.set_quality(lv)
+-		main.start_match(4, {"p1": true, "p2": true})
++		_sm(4, {"p1": true, "p2": true})
+ 		var S: SimState = main.host.S
+ 		while main.host.ticks < 600:
+ 			main.frame(DT)
+@@ -9733,7 +9761,7 @@ func _stub(S: SimState, state: String, st: float, id: String) -> Dictionary:
+ func _test_win_ko() -> void:
+ 	RenderAnim.enabled = true
+ 	RenderAnim.ragdoll_enabled = true
+-	main.start_match(4, {"p1": true, "p2": true})
++	_sm(4, {"p1": true, "p2": true})
+ 	var S: SimState = main.host.S
+ 	for i in range(5):
+ 		main.frame(DT)
+@@ -9898,7 +9926,7 @@ func _test_intro() -> void:
+ 	if AnimData.intro.is_empty() or not AnimData.entries.has("in.land"):
+ 		_expect(false, "intro test: the opening's data is not loaded")
+ 		return
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	var S: SimState = main.host.S
+ 	var f = S.fighters[0]
+ 	f.state = "intro"
+@@ -9950,7 +9978,7 @@ func _test_intro_real() -> void:
+ 	# the ground opening: both fighters land. The default match now starts one of them in the air (World's hovering start), which _test_air_arrival reads.
+ 	var hover_was: float = float(WorldPlanet.cfg().get("openingHoverDy", 0.0))
+ 	WorldPlanet.cfg()["openingHoverDy"] = 0.0
+-	main.start_match(4, {"p1": false, "p2": false}, {"intro": true})
++	_sm(4, {"p1": false, "p2": false}, {"intro": true})
+ 	var S: SimState = main.host.S
+ 	var ix: Dictionary = AnimRig.index
+ 	# the very first frame, before the first tick's events: both fighters are in the fall pose, not standing
+@@ -10032,7 +10060,7 @@ func _test_air_arrival() -> void:
+ 
+ ## One opening played for `n` ticks, read on the fighter who ends in the air: the pose at the stop and 40 ticks on, the lowest hips after the stop, the worst one-tick turn, the wait.
+ func _air_play(seed: int, setup: Dictionary, n: int) -> Dictionary:
+-	main.start_match(seed, {"p1": false, "p2": false}, setup)
++	_sm(seed, {"p1": false, "p2": false}, setup)
+ 	var S: SimState = main.host.S
+ 	var r: Dictionary = {"slot": -1, "lift": 0.0, "brake_err": 9.0, "idle_err": 9.0, "wait_err": 0.0, "wait_ticks": 0, "low_hips": 0.0, "other_hips": 0.0, "pop": 0.0, "pop_tick": 0, "faces": false, "viol": 0}
+ 	var traces: Array = [[], []]
+@@ -10143,7 +10171,7 @@ func _run() -> void:
+ 			RenderAnim.style_override = mode if (mode == "snappy" or mode == "fluid") else ""
+ 			RenderAnim.solve_usec = 0
+ 			RenderAnim.solve_count = 0
+-			main.start_match(seed, {"p1": true, "p2": true})
++			_sm(seed, {"p1": true, "p2": true})
+ 			var S: SimState = main.host.S
+ 			while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+ 				main.frame(DT)
+@@ -10171,10 +10199,13 @@ func _run() -> void:
+ 			var lsn: int = 0
+ 			var late := 0
+ 			var supers := 0
++			var cstyle: String = ""
+ 			for id in RenderAnim._fighters:
+ 				var d: Dictionary = RenderAnim._fighters[id].debug
+ 				supers += int(d.get("press_n", {}).get("super", 0))
+ 				frames += int(d.contact_frames)
++				if float(d.contact_err_max) > cerr:
++					cstyle = String(d.get("contact_err_info", "")).get_slice(" ", 1)   # the press style of the blow with the largest error
+ 				cerr = maxf(cerr, float(d.contact_err_max))
+ 				parts += int(d.parts)
+ 				nan += int(d.nan)
+@@ -10211,6 +10242,8 @@ func _run() -> void:
+ 			var c_lim: float = 0.1 if RenderAnim.press_styles else 0.02
+ 			if RenderAnim.press_styles and supers > 0:
+ 				c_lim = 0.2   # the super row's own body at the contact: a stretch of the spine of 0.34 (the tier's blow), which is the style and not an error
++			if cstyle == "burst":
++				c_lim = maxf(c_lim, float(AnimData.press.get("styles", {}).get("burst", {}).get("twist", 0.08)) * 1.25)   # a flurry's blow carries the burst's own body twist (press_styles.json burst.twist 0.16, on spine_1 and spine_2), the style and not an error; a seed whose fight has a 3-blow flurry (Orb's state: beam_trial with ballistic_shots) reads 0.150
+ 			_expect(cerr < c_lim, "seed %d %s: the pose on a contact frame is %.4f rad from the contact key (limit %.2f)" % [seed, mode, cerr, c_lim])
+ 			gl.sort()
+ 			var gworst: float = gl.back() if gl.size() > 0 else 0.0
+@@ -10481,7 +10514,7 @@ func _test_stick_class() -> void:
+ 	_expect(held_hands.is_empty(), "stick class: the held palms of lifting_heave and drive_palm are open hands with the feet down (not: %s)" % str(held_hands.slice(0, 3)))
+ 	_expect(palms.is_empty(), "stick class: the palm rises are open hands with both feet down in every key (not: %s)" % str(palms.slice(0, 3)))
+ 	# through the real solve: one contact each, no NaN, nothing past a limit on screen; a dropping blow lowers at once (a hand at 76 or lower six ticks after the contact, 80 after)
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -10618,7 +10651,7 @@ func _test_beam_aim() -> void:
+ 				missing.append("%s %s" % [who, k])
+ 	_expect((pl.get("shared", []) as Array).has("beam2") and missing.is_empty(), "beam aim: pair_live.json loads the beam poses' wave (`shared` names beam2) and each role's four ids are in it (not: %s)" % str(missing))
+ 	AnimData.load_every_wave()
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+@@ -10702,7 +10735,7 @@ func _test_pieces23() -> void:
+ 	_expect(count == 23 and unresolved.is_empty(), "pieces23: all 23 pieces resolve to their own key set (%d checked; not: %s)" % [count, str(unresolved.slice(0, 4))])
+ 	_expect(in_picks.is_empty(), "pieces23: none is in a fighter's pick list, so no other blow's look changes (%s)" % str(in_picks.slice(0, 4)))
+ 	# Legal: the three lower at once and are never held (a hand at 76 or lower by 6 ticks after the contact, 80 after), on the speed style and on a perfect tech press that holds the contact key
+-	main.start_match(4, {"p1": false, "p2": false})
++	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
