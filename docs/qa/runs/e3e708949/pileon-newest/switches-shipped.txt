@@ -1,0 +1,24 @@
+reduced_pan_cap: data/camera/swing.json pieces.reducedPanCap false -> true
+brawl_hits: audio/data/chunk_cues.json enabled false -> true
+reduced_layout_calm: data/camera/swing.json pieces.reducedLayoutCalm false -> true
+music: audio/data/music.json enabled false -> true
+landmark_swing: data/director/swing.json landmark.enabled false -> true
+look_profiles: data/look/look.json enabled false -> true
+beam_trial: data/director/interrupts.json beamPlays.space.enabled false -> true
+grab_charge: data/director/interrupts.json grabCharge.enabled false -> true
+ballistic_shots: data/fight/shots.json ballistic.enabled false -> true
+flee_rules: data/fight/vitals.json flee.enabled false -> true
+beam_segments: data/fight/beamseg.json enabled false -> true
+well: data/fight/well.json enabled false -> true
+fast_settle: data/input/timing.json switches.fastSettle false -> true
+kept_target: data/director/interrupts.json target.enabled false -> true
+kept_target: data/input/timing.json switches.hapticTarget false -> true
+kept_target: data/camera/swing.json pieces.hordeTargetFrame false -> true
+kept_target: ui/data/features.json features.target_tap_live false -> true
+pile_on_calm: data/camera/swing.json pieces.pileOnCalm false -> true
+planet_map: ui/data/features.json features.planet_map false -> true
+planet_map_over: ui/data/features.json features.planet_map_over false -> true
+roof_send: data/biomes/roof.json enabled false -> true
+pack_landing: data/biomes/packland.json enabled false -> true
+data/biomes/dials.json enabled on
+data/fight/horde.json enabled on
