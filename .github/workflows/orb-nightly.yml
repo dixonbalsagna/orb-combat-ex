@@ -19,7 +19,7 @@ jobs:
   anim-check:
     name: Animation check in Orb's full state
     runs-on: ubuntu-24.04
-    timeout-minutes: 150   # not measured to the end: it was cancelled after 27 minutes; the first night measures it
+    timeout-minutes: 90   # not measured to the end: it was cancelled after 27 minutes; the first night measures it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
