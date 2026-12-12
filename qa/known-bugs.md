@@ -320,7 +320,28 @@ Reported through the EP. QA has not reproduced or measured these; each has an ow
 **Found by:** Rendering's trace for the EP, 2026-12-12 (`docs/rendering/runs/a7f20225/two-player-flash/README.md`); entered by QA the same day. Not reported by Orb.
 **Verdict:** **confirmed by Rendering, not re-run by QA.** Two scripted players in planet 7's start town (seed 1, main `a7f202259`, Reduce flashing on) read **4.5** on the flash check against the limit of 3 and our gate of 2.5 (3.5 at 960 by 540, 5 at 1024 by 768). The same fight with the camera held still reads **1**; the scenery alone with the camera moving reads 4.5 again; the camera's pan alone reads 3.5, its zoom alone 1. The cause is the camera moving past pale house outlines (light, dark, light, one counted change every 3 to 23 ticks), not a flickering effect. It is general to fights among pale buildings: planet 7 at noon 3.5, planet 7 seed 2 reads 4, planet 3 reads 4; planet 12 and 13 (open sky, few houses) read 2. One player with the calm camera reads 2; with it off, 3. The calm camera does not act with two players (`SplitRig._poc_on` asks for exactly one). No flash clip or nightly plays a Pile-On today, so no gate has caught it.
 **Not an exemption:** Legal's RL-373 holds that scenery sweeping past is not exempt, and the analyser's set-aside takes off 0% here. It is a fail with a known cause, not a pass.
-**Owner:** **Camera** (fix 2, calming the camera for two players, `docs/camera/pile-on-camera.md`; Rendering proposes at most 2.5 in this scene at both standard sizes as its pass line). **Horizon:** Orb's Pile-On build, two players. **Closing step:** the two-player Pile-On clips (once Rendering stages them) read at or under 2.5 at 960 by 540 and 1024 by 768 on planet 7 at night and at noon and on planet 3, with the camera as it ships.
+**Owner:** **Camera** (fix 2, calming the camera for two players, `docs/camera/pile-on-camera.md`; Rendering proposes at most 2.5 in this scene at both standard sizes as its pass line). **Horizon:** Orb's Pile-On build, two players. **Closing step (restated 2026-12-12, after the first run):** the four failing clips below read at or under 2.5 at 960 by 540 and 1024 by 768, with neither stricter reading over 3, with the camera as it ships, and the open-sky control still passes.
+
+**Verdicts, first run (2026-12-12, main `d2df50811` with the parked hook and Tools' grant, Orb's full state, Reduce flashing on; `docs/rendering/runs/d2df50811/pileon-clips/README.md`).** Run by Rendering; QA read the record, not the logs, and did not re-run. Worst of four readings; the gate is 2.5, and a stricter reading over 3 also fails.
+
+| Clip | Worst | Stricter area test | Verdict | Owner by the retake rule |
+| :--- | ---: | ---: | :--- | :--- |
+| `pileon-town-night-1p` | 2 | 2 | pass | - |
+| `pileon-town-noon-1p` | 2.5 | 3 | pass, no room to spare | - |
+| `pileon-sky-night-2p` (control) | 2.5 | 3 | pass, no room to spare | - |
+| `pileon-town-night-2p` | 3 | 3 | **fail** (over our gate) | Camera: held 1 and 1 |
+| `pileon-town-noon-2p` | 4.5 | 4.5 | **fail** | Camera: held 1 and 2.5 |
+| `pileon-towers-night-2p` | 3 | 5 | **fail** | Camera: held 1 and 2 |
+| `pileon-town2-night-2p` | 3 | 4.5 | **fail** | Camera: held 0 and 0.5 |
+
+Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the held camera reads 0 to 0.5. A held camera **never turns a fail into a pass**: all four stay failed. **Weaker attribution, on the record:** in the towers and the second fight a player had left the held picture during a failing stretch, so those readings miss what was on that player; and in all but one stretch the moving scenery alone reads under the gate, so the moving camera is needed but something drawn over the scenery adds to it.
+
+### GB-025: Pile-On with one player is over the flash gate in one fight in the pale town
+
+**Found by:** Rendering at the look gate of two Camera patches, 2026-12-12 (`docs/rendering/runs/d2df50811/camera-two-parks/README.md`); entered by QA the same day. Not reported by Orb. **Not re-run by QA.**
+**What:** one player, the calm camera on, planet 7's start town, seed 6, at 1024 by 768: ticks 588 to 626 read **3** (our gate 2.5; not over the standard's limit of 3). At 960 by 540 it reads 2.5. Main and main with `windup-nod` and `focus-ease` read the same. With the camera held it reads 1 (0 inside the stretch) and the moving scenery alone 1.5. A player had left the held picture in that stretch, so the held reading is partial.
+**Verdict:** **open, fails our gate.** Kept apart from GB-024 because the calm camera already acts here (the player is flying fast and the picture follows), so the two-player fix is not expected to close it.
+**Owner:** **Camera** (can the calm camera follow more gently in a fast flight among pale houses?). **Horizon:** Orb's Pile-On build, one player. **Watched by:** not yet; QA asks for an eighth Pile-On clip. **Closing step:** that clip reads at or under 2.5 at both sizes, neither stricter reading over 3, with the camera as it ships.
 
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
