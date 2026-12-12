@@ -1,0 +1,75 @@
+extends SceneTree
+## Scratch probe for trial-fall-flight: (1) the switch in this process gives the hash a build with the flipped file has; (2) which matches' data hash it moves;
+## (3) the one-on-one trial is the same with it on and off; (4) the Pile-On trial straight, seeds 2 to 5, on (twice) and off.
+func _run(seed: int, ticks: int, setup: Dictionary) -> Dictionary:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, NetLan.AI, setup)
+	var r: Dictionary = {"dig": [], "hash": [], "bodies": S.fighters.size(), "both": 0, "air": 0}
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var c: Dictionary = {}
+	var us: Array = []
+	for t in range(ticks):
+		var u: int = Time.get_ticks_usec()
+		SimCore.step(S, [NetSession.intentOf(bots[0].next(), bots[0].word), NetSession.intentOf(bots[1].next(), bots[1].word)])
+		us.append(Time.get_ticks_usec() - u)
+		NetTrial.tally(S, c)
+		var m: int = NetTrial.flying(S)
+		if m != 0:
+			r.air += 1
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if t % 60 == 59:
+			r.dig.append(NetDesync.digest(S))
+			r.hash.append(SimHash.stateHash(S))
+		if SimCore.ended(S):
+			break
+	us.sort()
+	r["ms"] = us[us.size() / 2] / 1000.0
+	r["c"] = c
+	r["felled"] = S.horde.felled if S.hordeOn else -1
+	SimCore.dispose(S)
+	return r
+
+
+func _init() -> void:
+	NetBot.trial = true
+	print("apply 1v1: '%s'" % NetTrial.apply(true))
+	var su: Dictionary = NetLan.SETUP.duplicate(true)
+	su.merge(NetTrial.SETUP, true)
+	var off: String = SimHorde.dataHash()
+	var k1: Array = [SimReplay.dataHash(su), SimReplay.dataHash(NetTrial.pileOnSetup())]
+	var txt: String = FileAccess.get_file_as_string("res://data/fight/horde.json").replace("\"flight\": {\"enabled\": false", "\"flight\": {\"enabled\": true")
+	var fa := FileAccess.open("user://horde_flipped.json", FileAccess.WRITE)
+	fa.store_string(txt)
+	fa.close()
+	var j = FighterData._load("user://horde_flipped.json", "fight/horde.json")
+	var h := SimHash.Hasher.new()
+	h.text("fight/horde.json")
+	FighterData._canon(h, j)
+	var build: String = h.hex()
+	NetTrial.fallFlight(true)
+	var on: String = SimHorde.dataHash()
+	var k2: Array = [SimReplay.dataHash(su), SimReplay.dataHash(NetTrial.pileOnSetup())]
+	NetTrial.fallFlight(false)
+	print("horde.json's hash: off here = the file's %s; on here = a flipped file's %s (flipped: %s); off and on differ %s" % [SimHorde.dataHash() == off, on == build, j.flight.enabled, on != off])
+	print("the match's data hash with it on against off: one-on-one the same %s, Pile-On the same %s" % [k1[0] == k2[0], k1[1] == k2[1]])
+	for seed in [2, 3, 26]:
+		NetTrial.fallFlight(false)
+		var x: Dictionary = _run(seed, 1200, su)
+		NetTrial.fallFlight(true)
+		var y: Dictionary = _run(seed, 1200, su)
+		print("1v1 trial seed %d, fall flight off against on: bodies %d and %d, same digests %s, same SimHash %s (%d)" % [seed, x.bodies, y.bodies, x.dig == y.dig, x.hash == y.hash, x.hash.size()])
+	NetTrial.fallFlight(false)
+	NetBot.brawler = true
+	print("apply Pile-On: '%s'" % NetTrial.apply(true, true))
+	print(NetTrial.line(true))
+	for seed in [2, 3, 4, 5]:
+		var a: Dictionary = _run(seed, 1300, NetTrial.pileOnSetup())
+		var b: Dictionary = _run(seed, 1300, NetTrial.pileOnSetup())
+		NetTrial.fallFlight(false)
+		var c: Dictionary = _run(seed, 1300, NetTrial.pileOnSetup())
+		NetTrial.fallFlight(true)
+		print("seed %d on: bodies %d, felled %d, a body in flight on %d of 1300 ticks, step %.2f ms, twice the same %s; %s" % [seed, a.bodies, a.felled, a.air, a.ms, a.dig == b.dig and a.hash == b.hash, NetTrial.summary(a.c, true).trim_prefix("trial events in the straight runs: ")])
+		print("       off: bodies %d, felled %d, in flight on %d, step %.2f ms; %s" % [c.bodies, c.felled, c.air, c.ms, NetTrial.summary(c.c, true).trim_prefix("trial events in the straight runs: ")])
+	print("apply off: '%s'; horde.json's hash back to the file's: %s, flightsFor %d" % [NetTrial.apply(false, true), SimHorde.dataHash() == off, SimHorde.flightsFor({})])
+	quit(0)

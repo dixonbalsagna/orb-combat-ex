@@ -17,9 +17,10 @@ extends SceneTree
 ## the beam in space and its stream, grab and charges, ballistic shots, flee, the landmark swing). It counts the streams, grabs and
 ## ballistic shots in the straight runs and fails if a kind never happened.
 ## --setup=pileon plays a Pile-On for two as Orb's build plays it over the network (NetTrial.pileOnSetup: the LAN folder's setup, the trial's
-## keys and "horde": true), with every trial switch on, the Pile-On only ones too (the kept target, the roof send, the pack landing), and the
-## bots brawl near the start (NetBot.brawler). It counts the kept-target changes, ballistic shots, roof sends, the houses they went into and
-## the felled bodies' landings in the straight runs and fails if a kind never happened (a Pile-On has no grab and no beam stream).
+## keys and "horde": true), with every trial switch on, the Pile-On only ones too (the kept target, the roof send, the pack landing, the
+## fall flight), and the bots brawl near the start (NetBot.brawler). It counts the kept-target changes, ballistic shots, roof sends, the houses they
+## went into, the felled bodies' landings and the ones that flew on outside their places in the straight runs and fails if a kind never happened (a
+## Pile-On has no grab and no beam stream). It fails too if the sessions rolled back and no flying body ever crossed a rollback (NetTrial.Flights).
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
 ## run's replay and in its playback.
 ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
@@ -107,6 +108,7 @@ var aiMode: bool = false    # --ai: the fighter AI drives every slot, to a KO
 var trialOn: bool = false   # --setup=trial or pileon
 var pileOn: bool = false    # --setup=pileon
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
+var flightsRolled: Array = [0, 0]   # --setup=pileon: the sessions' rollbacks, and the ones a flying body crossed (NetTrial.Flights)
 var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 var aiLevel: String = ""     # --ai-level: the computer's level, in the match setup as the start menu puts it
@@ -315,6 +317,9 @@ func _trialVerdict() -> int:
 		return 0
 	print(NetTrial.summary(trialCount, pileOn))
 	var miss: Array = NetTrial.missing(trialCount, pileOn)
+	if miss.is_empty() and flightsRolled[0] > 0 and flightsRolled[1] == 0:
+		print("FAIL  --setup=pileon tested no fall flight across a rollback: %d rollbacks, and no body flew through one" % flightsRolled[0])
+		return 1
 	if miss.is_empty():
 		return 0
 	print("FAIL  --setup=%s tested no %s: none happened in the straight runs" % ["pileon" if pileOn else "trial", ", ".join(miss)])
@@ -519,6 +524,7 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 	var L := NetLoopback.make(seed, setup, profile, delay, seed, seed * 31 + int(profile.ping), false, NetLan.AI2 if _twoPlayers(setup) else {"p1": false, "p2": false})
 	var res := {"err": "", "hashed": 0, "outs": 0, "rollbacks": 0, "resim": 0, "maxDepth": 0, "mispred": 0, "stalls": 0, "lost": 0, "sent": 0, "late": 0, "turns": ""}
 	var recs: Array = []   # per peer: its calm turns and rollbacks (_turnTrack, _turnLine)
+	var flights: Array = []   # per peer, with --setup=pileon: its rollbacks a flying body crossed (NetTrial.Flights)
 	for k in range(2):
 		var sess: NetSession = L.peers[k].session
 		sess.verify = sparse == 0
@@ -535,7 +541,16 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 			sess.beforeTick = _forceTurn
 		var r := {"rb": [], "win": [], "open": -1, "n": 0, "lastSwap": -1}
 		recs.append(r)
-		sess.onRollback = func(s: int, f: int) -> void: r.rb.append([s, f, 0])
+		var fly: NetTrial.Flights = null
+		if pileOn:
+			fly = NetTrial.Flights.new()
+			flights.append(fly)
+			sess.beforeTick = fly.before
+		var SS: SimState = sess.S   # the state, not the session: a session whose own hook holds it is never freed
+		sess.onRollback = func(s: int, f: int) -> void:
+			r.rb.append([s, f, 0])
+			if fly != null:
+				fly.rolledBack(SS, s, f)
 		sess.onConfirmed = func(b: int, st, out: String) -> void:
 			if st != null and st.epoch != null:
 				_turnTrack(r, b, st.epoch)
@@ -579,6 +594,10 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 						if res.err == "" and (not sess.hasInput(slot, t) or sess.confirmedInput(slot, t) != int(ref.log[slot][t])):
 							res.err = "peer %d: confirmed input of slot %d at tick %d differs" % [k, slot, t]
 	res.turns = _turnLine(recs, [0, 1], PackedInt32Array())
+	if pileOn:
+		res.turns += "  a flying body crossed %d and %d rollbacks" % [flights[0].crossed, flights[1].crossed]
+		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
+		flightsRolled[1] += flights[0].crossed + flights[1].crossed
 	L.close()
 	return res
 

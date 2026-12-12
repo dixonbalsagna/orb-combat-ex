@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  Pile-On trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On: horde true, kept target true, roof send true, pack landing true, fall flight false
+FAIL  lan, Pile-On trial: every kind of NetTrial.NEEDS_PILE_ON happened (none of carried)
+  lan   Pile-On trial: ticks 1302 and 1303, wave 1, felled 36, digests matched 21, full SimHash 21 the same and 0 not, rollbacks 0 and 0, a flying body through 0 and 0 of them; 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 58 ballistic shots, 112 kept-target changes {"escape":3,"fall":60,"point":10,"press":39}, 5 roof sends (5 into a house), 38 landings of felled bodies, 0 flew on outside their places
+FAIL  p120, Pile-On trial: a flying body crossed a rollback (449 and 502 rollbacks, none through a flight)
+  p120  Pile-On trial: ticks 1286 and 1286, wave 1, felled 37, digests matched 21, full SimHash 21 the same and 0 not, rollbacks 449 and 502, a flying body through 0 and 0 of them; 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 60 ballistic shots, 87 kept-target changes {"escape":4,"fall":58,"point":9,"press":16}, 5 roof sends (5 into a house), 43 landings of felled bodies, 0 flew on outside their places
+  lan   Pile-On trial, the roof send off on the second PC from the start: no match; the first PC says 'the other peer is in another match (2|{"p1":false,"p2":false' (files), the second 'the other peer is in another match (2|{"p1":false,"p2":false' (files)
+  lan   Pile-On trial, the pack landing off on the second PC from the start: no match; the first PC says 'the other peer is in another match (2|{"p1":false,"p2":false' (files), the second 'the other peer is in another match (2|{"p1":false,"p2":false' (files)
+FAIL  lan, Pile-On trial: a PC whose build has the fall flight off is refused at the hello, on the files card, and no match starts ('' and '')
+  lan   Pile-On trial, the fall flight off on the second PC from the start: no match; the first PC says '' (), the second '' ()
+LAN: 3 check(s) failed
+WARNING: 70872 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 13 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

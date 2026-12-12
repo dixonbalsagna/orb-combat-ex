@@ -1,0 +1,20 @@
+trial-fall-flight: the runs (Netcode, 2026-12-11). Scratch archives of main ffd3ed8ab, each run through tools/godot-run.sh --fresh, headless, below normal, at
+most 2 Godot runs of mine at once (QA's and Rendering's were running too, so no time here is a measurement). 0 SCRIPT ERROR lines in every run.
+
+Tree H: main ffd3ed8ab + Tools' fall-flight-row.patch (sha1 721a7b99e34b) + trial-fall-flight.patch (sha1 603575129093), clean. Every run exited 0.
+  lan_check.txt                        --ticks=1200 (CI's line): 0 failed, 571 s wall
+  lan_check-negative.txt               --ticks=1200 --negative-control (CI's line): 0 failed, 256 s wall
+  rollback_check-pileon.txt            --setup=pileon --seeds=2 --ticks=1200 --hash-every=30 --profiles=lan,p120: PASS, 160 comparisons
+  rollback_check-pileon-negative.txt   the same at --ticks=600 --profiles=p120,far --negative-control: PASS, 4 of 4 caught
+  rollback_check-trial900.txt          CI net 2's trial row: PASS, the same 3 streams, 2 grabs and 3 ballistic shots as before
+  desync_check-trial-lan.txt           CI net 7's trial row: PASS, seed 26, as before
+Tree N: the same without Tools' row, so the switch stays off. Both runs must fail, and do (exit 1).
+  no-row-pileon-rows.txt               lan_check's Pile-On rows alone: no body flew on (lan), none crossed a rollback (p120), and no refusal, as both PCs' data is off
+                                       (its last "no match" line is the print's own words: that match started, as the FAIL line above it says)
+  no-row-rollback_check.txt            --setup=pileon: "tested no carried"
+Working tree (the same main, a stand-in for Tools' row with the same id, file and path; the same trial.gd):
+  probe-hash-one-on-one-straight.txt   zz_ff_probe.gd: the switch made here gives the hash of a really flipped horde.json; one-on-one's data hash doesn't move, Pile-On's
+                                       does; the one-on-one trial at seeds 2, 3 and 26 is the same on and off; the Pile-On straight, seeds 2 to 5, on (twice, the same) and off
+
+A first cut passed every comparison, but rollback_check's leak guard failed it (28,127 objects more): the counter's hook held its own session. It holds the state now.
+Not run: enet_check (CI only, never on Orb's PC), discovery_check, addr_check.
