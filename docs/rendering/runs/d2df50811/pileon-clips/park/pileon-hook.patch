@@ -1,0 +1,286 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 371ecef..2331e70 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -59,6 +59,7 @@ var split_frame: SplitFrame = null  # this frame's, while a compositor is attach
+ ## Attaching one resets the rig to the current state; without one the rig costs nothing (about 0.05 ms a tick).
+ var split_view: SplitView = null   # Camera's compositor in the game (null in the tools)
+ var film_cam: Callable               # the capture hook's film camera (a film scene's `bdshot` word): rewrites the rig's frame each draw; invalid in play
++var film_shake: bool = false         # ... and whether the picture still shakes under it, as play's does
+ var flashcap: FlashCapture = null     # Tools' capture hook (--flashcap, on the web ?flashcap=1): the game is stepped from the page; null in normal play
+ static var render_scale: float = 1.0      # the 3D render scale (_render_scale): lower on a phone
+ var _build_queue: Array = []             # the boot's pane build still to run (_step_build): _match_built's steps
+@@ -963,7 +964,7 @@ func render_view(a: float) -> void:
+ 		for i in range(panes.size()):
+ 			if i == 0 or split_frame.shows(i):
+ 				var j: Vector2 = compositor.pane_jitter(i) if compositor.has_method("pane_jitter") else (host.jitter if i == 0 else Vector2.ZERO)
+-				if film_cam.is_valid():
++				if film_cam.is_valid() and not film_shake:
+ 					j = Vector2.ZERO   # a film shot has no shake
+ 				panes[i].occlusion = occlusion
+ 				panes[i].cutaway = PaneWorld.request(cw[i] if cw is Array and i < cw.size() else ({"only": i} if two else {}), cl[i] if cl is Array and i < cl.size() else null)
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 6f6125a..239a9f1 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -34,7 +34,14 @@ const SCENARIOS: Array = ["mash", "mashcity", "clash", "signature", "signatureci
+ const SEED: int = 12345
+ ## Film scenes (clips for people, not Tools' worst cases; tools/clips): not in SCENARIOS, so the flash check's lists stay as sources.json has them (tools/flash/selftest.js). Which slots are the AI's (true) in each.
+ ## `plain` is the match as the headless tools play it (AI against AI, nothing staged into it): the scene for showing in the web build what a headless tool found. Every other AI scene writes into its match.
+-const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true]}
++const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false]}
++## The Pile-On clips (docs/rendering/pending/pileon-clips; tools/flash/sources.json pileonClips): one player or two on a scripted pad, in the mode Orb plays. Page words: planet=N and touch=N (the fixed
++## first planet without them), sky=KEY (main's own). Read only in Orb's full state: a build without it is refused, or a pass would be a pass of another game. The rows the scene rests on, [file, keys]:
++const PILEON: Array = ["pileon1", "pileon2"]
++const PILEON_STATE: Array = [
++	["data/camera/swing.json", ["pieces", "pileOnCalm"]], ["data/director/interrupts.json", ["target", "enabled"]], ["data/fight/horde.json", ["flight", "enabled"]],
++	["data/biomes/roof.json", ["enabled"]], ["data/biomes/packland.json", ["enabled"]],
++]
+ const FORM_TICKS: Array = [300, 1500]
+ ## Which slots are the AI's (true) in each scenario.
+ const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true]}
+@@ -51,6 +58,10 @@ var _shown_due: bool = false     # a tick was drawn last frame: its step() resol
+ const LOAD_LIMIT_MS: int = 240000   # a gen 2 planet loads in pieces after start_match: the most the hook waits for it before it reports the error
+ var _pend: Dictionary = {}       # begin()'s arguments while the planet loads: what _finish_begin() sets up once it is made
+ var _load_since: int = 0         # when the wait began (Time.get_ticks_msec)
++var _pads: Array = []            # the Pile-On scenes' pads, one a player (PadMix)
++var _hold: Array = []            # the page's heldcam=A.B.C: the camera held where it stands at each of these ticks, until the next (_held_cam)
++var _hold_at: int = -1
++var _hold_fr: SplitFrame = null
+ 
+ 
+ func _init(m: Node) -> void:
+@@ -114,6 +125,9 @@ func begin(sc: String, reduced: bool, seed: int = 0, skip: int = 0, variant: int
+ 		su = ws
+ 	if slots.size() >= 2:
+ 		su["slots"] = slots
++	if PILEON.has(sc):
++		su = _pileon_setup(sc, seed if seed != 0 else SEED)
++		err = _pileon_state()
+ 	_stage_opening(sc)
+ 	main.start_match(seed if seed != 0 else SEED, ai_set, su)   # its own setup: no intro, not filed; empty unless a film word is in the address
+ 	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai}
+@@ -178,12 +192,23 @@ func _finish_begin() -> void:
+ 		if _page_flag("nocam") and main.split_view.is_attached():
+ 			main.split_view.detach()
+ 			applied["nocam"] = true
++	_hold = Array(_page_kv("heldcam").split(".", false)).map(func(s): return int(s))
++	_hold_at = -1
++	_hold_fr = null
++	if not _hold.is_empty() and main.split_view != null and main.split_view.is_attached():
++		main.set("film_cam", _held_cam)
++		main.film_shake = false
++		applied["heldcam"] = _hold
++	elif _page_flag("scenery") and main.split_view != null and main.split_view.is_attached():
++		main.set("film_cam", _closed_houses)
++		main.film_shake = true
++		applied["scenery"] = true
+ 	JavaScriptBridge.eval("window.__flashcap.switches = %s;" % JSON.stringify(applied), true)
+ 	main.started = true              # the demo's prompt is not part of a worst case
+ 	if _page_flag("nohud"):          # clip kit: the HUD layer and the take-over prompt hidden: a picture of the world and the fighters (film only; the sim is untouched)
+ 		main.get_node("HUD").visible = false
+ 	host.vfx.auto_quality = false
+-	host.vfx.destruction_enabled = true
++	host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT if PILEON.has(sc) else true   # (the Pile-On clips are the game as Orb plays it, not a worst case of every effect)
+ 	host.vfx.force_reduced = reduced
+ 	_held.clear()
+ 	host.release_all()
+@@ -292,6 +317,8 @@ func step() -> void:
+ 	main.frame(SimConst.DT)
+ 	steps += 1
+ 	_log_events(host)
++	if main.film_cam.is_valid():
++		_probe_shown(host)
+ 	if steps == 1:   # what main.frame copied from the option on the first tick: the register's flag and the look's, which capture-web.mjs checks against the clip's mode
+ 		JavaScriptBridge.eval("window.__flashcap.mode = %s;" % JSON.stringify({"reduce_flashing": host.vfx.reduced_flashing, "flash_calm": PaneWorld.flash_calm}), true)
+ 	if host.ticks != before + 1:
+@@ -357,6 +384,8 @@ func _walk(S: SimState, near: float) -> void:
+ ## The inputs and the staging for tick t of a scenario.
+ func drive(sc: String, t: int, S: SimState) -> void:
+ 	match sc:
++		"pileon1", "pileon2":      # the Pile-On clips: each player on his own scripted pad (PadMix)
++			main.host.film_in = [_pad_intent(S, _pads[0], t), _pad_intent(S, _pads[1], t) if _pads.size() > 1 else null]
+ 		"beamduel":     # Camera's film scene: both charge, a signature, the answer, the beam struggle (_duel)
+ 			_duel(t, S)
+ 		"mash":         # both human, walking into reach and mashing light, with a heavy now and then
+@@ -765,3 +794,180 @@ func _film(fr: SplitFrame, S: SimState, a: float) -> void:
+ 	fr.shake = PackedFloat64Array([0.0, 0.0])
+ 	fr.many_off = []
+ 	fr.cut = t < 1.0
++
++
++# ------------------------------------------------------------------ the Pile-On clips and the two page words that find a reading's cause
++
++## The match the Pile-On menu starts, on the fixed first planet or the page's own, and a pad a player. A player's pad is keyed by the clip's seed, so the same seed is the same fight at any picture size.
++func _pileon_setup(sc: String, seed: int) -> Dictionary:
++	var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed, true)
++	if _page_kv("planet") != "":
++		su["planet"] = int(_page_kv("planet"))
++		su["touch"] = int(_page_kv("touch")) if _page_kv("touch") != "" else 3
++	_pads = [PadMix.new(0, seed * 31)]
++	if sc == "pileon2":
++		_pads.append(PadMix.new(1, seed * 31 + 7))
++	return su
++
++
++## "" when the build's data holds every row the scene rests on (PILEON_STATE), else what is off: capture-web.mjs stops on it.
++func _pileon_state() -> String:
++	var off: Array = []
++	for e in PILEON_STATE:
++		var v = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(e[0])))
++		for k in e[1]:
++			v = v.get(k) if v is Dictionary else null
++		if not (v is bool and v):
++			off.append("%s %s" % [e[0], ".".join(PackedStringArray(e[1]))])
++	return "" if off.is_empty() else "a Pile-On clip is read in Orb's full state (node tools/orb-state.mjs <tree> before the export); this build has off: %s" % ", ".join(PackedStringArray(off))
++
++
++## `heldcam=A.B.C`: from tick A the camera stays where it stood then, from B where the rig has it at B, and so on, while the match, the effects and the ground go on as they would: what a reading still
++## counts then is not the camera's doing. The rig itself runs on untouched, so the fight is the clip's own, tick for tick. Never the rig's own frame changed: on a cut it hands out its live one
++## (SplitFrame.lerp_frames). The way the world is turned stays the match's (place). A held picture has no shake.
++func _held_cam(fr: SplitFrame, _S: SimState, _a: float) -> void:
++	var at: int = -1
++	for h in _hold:
++		if main.host.ticks >= int(h):
++			at = int(h)
++	if at < 0:
++		return
++	if at != _hold_at:
++		_hold_at = at
++		_hold_fr = fr.duplicate()
++		_hold_fr.cut = false
++	var f: SplitFrame = _hold_fr.duplicate()
++	f.place = fr.place
++	main.split_frame = f
++
++
++## `scenery=1`: the same camera, shake and all, over the world alone: no body, shadow, effect, beam, particle or interface, and no house opened or cut down before a fighter (_probe_shown hides the rest).
++func _closed_houses(fr: SplitFrame, _S: SimState, _a: float) -> void:
++	var f: SplitFrame = fr.duplicate()
++	f.cutaway = [{"request": false}, {"request": false}]
++	main.split_frame = f
++
++
++## After a frame is made and before it is drawn. Scenery alone: everything that isn't the world is hidden. Camera held: a player in the fight whose chest is in no view goes in window.__flashcap.lost as
++## [tick, seat], so a low reading with nobody in the picture can be told from a calm one.
++func _probe_shown(host: SimHost) -> void:
++	if _hold.is_empty():
++		if main.film_shake:
++			main.get_node("HUD").visible = false
++			for p in main.all_panes():
++				for v in p.fighter_views + p.shadows + p.fallen_views + p.other_views + p.other_shadows:
++					v.visible = false
++				for nd in [p.vfx_layer, p.beams, p.particles]:
++					nd.visible = false
++		return
++	var f: SplitFrame = main.split_frame
++	if _hold_at < 0 or f == null:
++		return
++	var lost: Array = []
++	var a: float = host.alpha()
++	for k in range(mini(2, host.S.fighters.size())):
++		if host.S.fighters[k].ai != null or (host.S.hordeOn and host.S.fighters[k].out):
++			continue
++		var seen: bool = false
++		for i in range(2):
++			if f.shows(i):
++				var at: Vector2 = f.screen_pos(i, host.fighter_x(k, a), host.fighter_pose(k, a).y + CamParams.CHEST, host.fighter_z(k, a))
++				var mine: bool = not f.shows(1 - i) or (f.weight1(at) > 0.5) == (i == 1)
++				seen = seen or (mine and Rect2(0.0, 0.0, f.vw, f.vh).has_point(at))
++		if not seen:
++			lost.append([host.ticks, k])
++	if not lost.is_empty():
++		JavaScriptBridge.eval("(window.__flashcap.lost = window.__flashcap.lost || []).push(...%s);" % JSON.stringify(lost), true)
++
++
++## Encounter's mixed pad (docs/director/runs/56cf49b9/roof-row/zz_rawide.gd.txt), as it is: four presses a second, 60 in 100 light, 20 medium, 20 heavy; defends half the blows due, by guard, a late guard or
++## a dodge, and goes for a wind-up it has seen for 12 ticks. Every draw is keyed by the pad's seed and the tick: no draw is taken from the match's stream.
++class PadMix:
++	var seat: int = 0
++	var seed: int = 1
++	var plans: Dictionary = {}
++	var seen: Dictionary = {}
++	var last_press: int = -1000
++
++	func _init(p_seat: int, p_seed: int) -> void:
++		seat = p_seat
++		seed = p_seed
++
++
++func _pad_near(S: SimState, seat: int):
++	var a = S.fighters[seat]
++	var best = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var M = S.fighters[k]
++		if M.out or M.hd == null or M.hd.phase == 6:
++			continue
++		var d: float = DirBands.dist(a, M)
++		if d < bd:
++			bd = d
++			best = M
++	return best
++
++
++func _pad_intent(S: SimState, p: PadMix, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var a = S.fighters[p.seat]
++	if a.out or a.hd == null or a.hd.phase == 7:
++		return i
++	var M = _pad_near(S, p.seat)
++	var reach: float = DirHorde.lungeReach(S)
++	if M != null:
++		var dx: float = SimWrap.sdx(a.x, M.x)
++		if DirBands.dist(a, M) > reach * 0.7:
++			i.mx = 1.0 if dx > 0.0 else -1.0
++			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
++			i.dash = absf(dx) > 1500.0
++	var target = null
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
++			continue
++		var key: int = k * 1000003 + f.hd.at
++		if not p.seen.has(key):
++			p.seen[key] = t
++			var how: int = 0
++			if SimRng.keyed(p.seed, "pad.defend", key) < 0.5:
++				var u: float = SimRng.keyed(p.seed, "pad.how", key)
++				how = 1 if u < 0.6 else (2 if u < 0.8 else 3)
++			p.plans[key] = [how, f.hd.at]
++		if t - int(p.seen[key]) >= 12 and target == null:
++			target = f
++	for key in p.plans.keys():
++		var pl: Array = p.plans[key]
++		var due: int = int(pl[1]) - S.tick
++		if due < -3:
++			p.plans.erase(key)
++			continue
++		match int(pl[0]):
++			1:
++				if due <= 10:
++					i.guard = true
++					i.guardPress = due == 10
++			2:
++				if due == 4:
++					i.guard = true
++					i.guardPress = true
++			3:
++				if due == 6:
++					i.dodge = true
++	if i.guard or i.dodge:
++		return i
++	if t - p.last_press >= 15 and M != null and (DirBands.dist(a, M) <= reach or target != null):
++		p.last_press = t
++		if SimRng.keyed(p.seed, "pad.wide", t) < 0.1:
++			return i
++		if target != null:
++			i.mx = 1.0 if SimWrap.sdx(a.x, target.x) > 0.0 else -1.0
++		var u: float = SimRng.keyed(p.seed, "pad.button", t)
++		if u < 0.6:
++			i.light = true
++		elif u < 0.8:
++			i.heavy = true
++		else:
++			i.sig = true
++	return i

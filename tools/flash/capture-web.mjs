@@ -124,6 +124,8 @@ try {
       for (const [flag, key] of [['--budget', 'budget'], ['--hold', 'hold'], ['--merge-zoom', 'mergezoom']]) {
         if (has(flag) && !has('--mock') && !(applied && applied[key] === true)) throw new Error(`${flag} was asked for and the page did not apply it (the hook reports ${JSON.stringify(applied)}): the build's hook is older than flash-capture-page-flags.patch`);
       }
+      // the same for the page words of the held-camera retake (tools/flash/held-camera.mjs): a hook that does not know one would hand back the clip itself, and it would read as the retake
+      for (const word of ['heldcam', 'scenery']) if (new RegExp(`[?&]${word}=`).test(pageUrl) && !has('--mock') && !(applied && applied[word])) throw new Error(`${word} was asked for and the page did not apply it (the hook reports ${JSON.stringify(applied)}): the build's hook is older than the Pile-On clips`);
     }
     if (i === 1 && !has('--mock') && !has('--legacy-hook')) {
       // the clip's mode is UI's Reduce flashing and the calm look, not only the register's cap (the option defaults to ON: until flash-capture-reduce-flashing.patch a normal clip was the calm look).
@@ -140,9 +142,10 @@ try {
     writeFileSync(join(OUT, `frame-${String(i).padStart(6, '0')}.png`), png);
   }
   if (RECORD !== null) recordHash = await page.eval('window.__flashcap.recordHash || null');
+  const lost = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.lost || null)'));   // a held camera only: [tick, seat] for each player it had out of the picture
   const loadAfter = await cpuLoad(1000);
   const guard = browser ? { tag: String(browser.profile).split(/[\\/]/).pop(), session: browser.entry.session, purpose: browser.entry.purpose, cpuPercent: browser.entry.cpuPercent, timeoutS: browser.entry.timeoutS, priority: 'below-normal', hardEndMs: browser.deadlineMs } : null;
-  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
+  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
   log(`${TICKS} frames in ${Math.round((Date.now() - tStart) / 1000)} s of capture (${(TICKS / Math.max(1, (Date.now() - tStart) / 1000)).toFixed(2)} frames a second${has('--software') ? ', software rendering' : ''})`);
   log(`wrote ${TICKS} frames to ${OUT}; next: node tools/flash/analyse-frames.js ${OUT}`);
 } catch (e) {

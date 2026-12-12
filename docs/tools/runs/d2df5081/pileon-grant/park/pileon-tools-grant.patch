@@ -1,0 +1,470 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 66b5e1d6b..086b86a08 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -180,6 +180,8 @@ jobs:
+         run: node tools/flash/split-merge-selftest.mjs
+       - name: Release-pass rules self-test (what makes a recorded pass stale)
+         run: node tools/flash/release-pass-selftest.mjs
++      - name: 'Held-camera retake self-test (a failed clip stays failed, the retake words never make a reading, the Pile-On clips are listed; no browser)'
++        run: node tools/flash/held-camera-selftest.mjs
+       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.
+       - name: Interim site self-test (the click-through, no autoplay, no skip link, Reduce flashing on by default, the expiry)
+         run: node tools/site-interim-selftest.mjs
+diff --git a/docs/tools/flash-check.md b/docs/tools/flash-check.md
+index ff5cc8aac..09188e184 100644
+--- a/docs/tools/flash-check.md
++++ b/docs/tools/flash-check.md
+@@ -241,6 +241,16 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
+ 
+ `node tools/flash/analyse-gif.mjs <file.gif> [--json out.json]` runs the same combined rule on a GIF: it is decoded with no dependency (global and local palettes, interlacing, transparency, the three disposal methods), each frame is held for its delay on a 60-tick timeline the way a browser shows it (a delay under 20 ms is shown as 100 ms), the start is appended again so the loop's seam is analysed, and the clip is measured as the whole frame (on a phone it fills the screen, which is stricter than a column on a desktop page). Exit 0 on PASS, 1 on OVER GATE or FAIL, 2 on a file that cannot be analysed (not a GIF, or one frame: nothing moves). Four self-test checks build GIFs and run the real command. The sentence it prints is a variant of Legal's ("run on this clip as a loop filling the screen", then "This is not a clearance"): Legal has not approved it, so it is for the team, not for public copy, until they do. It covers the GIF as a clip on its own.
+ 
++## The Pile-On clips, and whose a failed clip is (2026-12-12)
++
++Seven clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, and open sky as the control. They need an export made in Orb's full state:
++
++1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
++2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2 --jobs 1`
++3. `node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <clips> --out <new folder>`
++
++Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind. It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` refuses the page words that change the picture (`heldcam`, `scenery`, `nocam`, `nohud`) in `--path` or in a clip's words, so such a picture can never be recorded as a clip's pass. `capture-web.mjs` takes them: the retake and the clip kit call it.
++
+ ## Which match a clip is (2026-10-27)
+ 
+ A capture with no `--seed` plays the hook's own default seed (`SEED` in `render/tools/flash_capture.gd`, 12345) on the default pair, which is no seed of the flash set (`sources.json`: 4, 39, 104, ...), so two clips of "the same scene" could be two different matches and nothing said so (a divergence check compared two). Now:
+diff --git a/tools/flash/capture-web.mjs b/tools/flash/capture-web.mjs
+index e24d68373..f08276140 100644
+--- a/tools/flash/capture-web.mjs
++++ b/tools/flash/capture-web.mjs
+@@ -124,6 +124,8 @@ try {
+       for (const [flag, key] of [['--budget', 'budget'], ['--hold', 'hold'], ['--merge-zoom', 'mergezoom']]) {
+         if (has(flag) && !has('--mock') && !(applied && applied[key] === true)) throw new Error(`${flag} was asked for and the page did not apply it (the hook reports ${JSON.stringify(applied)}): the build's hook is older than flash-capture-page-flags.patch`);
+       }
++      // the same for the page words of the held-camera retake (tools/flash/held-camera.mjs): a hook that does not know one would hand back the clip itself, and it would read as the retake
++      for (const word of ['heldcam', 'scenery']) if (new RegExp(`[?&]${word}=`).test(pageUrl) && !has('--mock') && !(applied && applied[word])) throw new Error(`${word} was asked for and the page did not apply it (the hook reports ${JSON.stringify(applied)}): the build's hook is older than the Pile-On clips`);
+     }
+     if (i === 1 && !has('--mock') && !has('--legacy-hook')) {
+       // the clip's mode is UI's Reduce flashing and the calm look, not only the register's cap (the option defaults to ON: until flash-capture-reduce-flashing.patch a normal clip was the calm look).
+@@ -140,9 +142,10 @@ try {
+     writeFileSync(join(OUT, `frame-${String(i).padStart(6, '0')}.png`), png);
+   }
+   if (RECORD !== null) recordHash = await page.eval('window.__flashcap.recordHash || null');
++  const lost = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.lost || null)'));   // a held camera only: [tick, seat] for each player it had out of the picture
+   const loadAfter = await cpuLoad(1000);
+   const guard = browser ? { tag: String(browser.profile).split(/[\\/]/).pop(), session: browser.entry.session, purpose: browser.entry.purpose, cpuPercent: browser.entry.cpuPercent, timeoutS: browser.entry.timeoutS, priority: 'below-normal', hardEndMs: browser.deadlineMs } : null;
+-  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
++  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
+   log(`${TICKS} frames in ${Math.round((Date.now() - tStart) / 1000)} s of capture (${(TICKS / Math.max(1, (Date.now() - tStart) / 1000)).toFixed(2)} frames a second${has('--software') ? ', software rendering' : ''})`);
+   log(`wrote ${TICKS} frames to ${OUT}; next: node tools/flash/analyse-frames.js ${OUT}`);
+ } catch (e) {
+diff --git a/tools/flash/clips.mjs b/tools/flash/clips.mjs
+index b1801055d..e99927e8c 100644
+--- a/tools/flash/clips.mjs
++++ b/tools/flash/clips.mjs
+@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
+ 
+ const here = dirname(fileURLToPath(import.meta.url));
+ 
++/** A page word that takes something out of the picture or holds it still: the held-camera retake's `heldcam` and `scenery` (tools/flash/held-camera.mjs), and the capture hook's `nocam` and `nohud`. A capture
++ *  taken with one is never a clip's reading: run-pixels.mjs refuses them. capture-web.mjs takes them, as the retake and the clip kit need. Matched in an address or a clip's words. */
++export const NOT_A_READING_WORD = /(^|[?&])(heldcam|scenery|nocam|nohud)(=|&|$)/;
++
+ /** [{ id, scenario, seed, reduced, ticks, multi, slots (null for the default pair), label, words? (extra page words, a night clip's) }] in the order of sources.json. */
+ export function requiredClips(sources, roster) {
+   const src = sources || JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
+@@ -26,5 +30,7 @@ export function requiredClips(sources, roster) {
+   // `nightClips` (CD-09 item 5, 2026-11-14): a scene of the list above played under other page words, both modes, one seed each. The beam clash under the night key of the sky (`sky=night`): the brightest
+   // thing in the game against the darkest sky. Not in `scenarios`: the headless register run and check-log.js know scenes, not page words.
+   for (const nc of src.nightClips || []) for (const reduced of [false, true]) jobs.push({ id: `${nc.id}-${reduced ? 'reduced' : 'normal'}`, scenario: nc.base, seed: nc.seed || 12345, reduced, ticks: nc.ticks, multi: false, slots: null, label: '', words: nc.words });
++  // `pileonClips` (QA, 2026-12-12): the Pile-On in Orb's full state, with Reduce flashing on only, the mode every player gets; each with its own seed and page words (the planet, the place, the sky's key).
++  for (const pc of src.pileonClips || []) jobs.push({ id: `${pc.id}-reduced`, scenario: pc.base, seed: pc.seed, reduced: true, ticks: pc.ticks, multi: false, slots: null, label: '', words: pc.words });
+   return jobs;
+ }
+diff --git a/tools/flash/held-camera-selftest.mjs b/tools/flash/held-camera-selftest.mjs
+new file mode 100644
+index 000000000..0856e6e46
+--- /dev/null
++++ b/tools/flash/held-camera-selftest.mjs
+@@ -0,0 +1,125 @@
++// Self-test of tools/flash/held-camera.mjs, the retake that names a failed clip's owner, and of the Pile-On clips it was made for. Node built-ins only; no browser, no build.
++//   node tools/flash/held-camera-selftest.mjs
++import { spawnSync } from 'node:child_process';
++import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { dirname, join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { DROP, GATE, HOLD_LEAD, failedSizes, routeWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, withWords } from './held-camera.mjs';
++import { NOT_A_READING_WORD, requiredClips } from './clips.mjs';
++
++const here = dirname(fileURLToPath(import.meta.url));
++let ran = 0, failed = 0;
++const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
++
++// QA's route, at its edges
++check('held at the gate goes to Camera', routeOf(4.5, GATE) === 'Camera' && routeOf(3, 1) === 'Camera');
++check('held over the gate and down by more than 1 goes to both', routeOf(5, 3.5) === 'both' && routeOf(4.5, 3) === 'both');
++check('held over the gate and down by exactly 1 is the effect first', routeOf(4, 3) === 'effect' && DROP === 1);
++check('held the same, or higher, is the effect first', routeOf(4, 4) === 'effect' && routeOf(3, 3.5) === 'effect');
++
++// a clip over on a sensitivity run alone is nobody's by default
++check('failed on sensitivity alone is looked at by hand, whatever the held primary reads', routeOf(GATE, 1) === 'by hand' && routeOf(2, 2) === 'by hand' && routeOf(2, 4) === 'by hand');
++check('and its line says so', routeWords(routeOf(2, 0)) === 'fails on sensitivity only: look by hand' && routeWords('Camera') === 'Camera');
++
++// where the camera is held
++check('each stretch is held from its lead before', same(holdsFor([[179, 257], [678, 731], [1180, 1290]]), [109, 608, 1110]));
++check('a stretch whose hold falls inside the one before keeps that hold', same(holdsFor([[300, 400], [420, 500]]), [230]));
++check('never before the first tick', same(holdsFor([[40, 90]]), [1]));
++check('the order given does not matter', same(holdsFor([[1180, 1290], [179, 257]]), [109, 1110]));
++check('the lead is longer than the second the analyser remembers', HOLD_LEAD > 60);
++
++// over only outside the stretches the clip failed in: said on the line, with the jump if there is one
++{
++  const ranges = [[179, 257], [678, 731]], holds = holdsFor(ranges);   // held from 109, then from 608: the picture jumps at 608
++  const jump = heldNote([[608, 660]], ranges, holds);
++  check('over only outside the stretches is said, with the ticks and the jump there', /^OVER ONLY OUTSIDE/.test(jump) && jump.includes('608-660') && jump.includes('jumps at 608'), jump);
++  check('outside with no jump there is said as that', /^OVER ONLY OUTSIDE/.test(heldNote([[900, 950]], ranges, holds)) && heldNote([[900, 950]], ranges, holds).includes('no jump'));
++  check('the first hold is no jump', heldNote([[100, 130]], ranges, holds).includes('no jump'));
++  check('over in a stretch too: nothing said', heldNote([[608, 660], [690, 700]], ranges, holds) === '' && heldNote([[731, 800]], ranges, holds) === '');
++  check('not over at all: nothing said', heldNote([], ranges, holds) === '');
++}
++// where a held clip is over: the primary reading's stretches when it is over the gate, else the sensitivity runs'
++{
++  const flash = (from, n) => Array.from({ length: n }, (_, i) => ({ frame: from + i * 6, tick: from + i * 6, sign: i % 2 ? -1 : 1 }));
++  const report = (primary, stricter) => ({ result: { fps: 60, params: { gate: 2.5, maxFlashes: 3 }, general: { events: primary, eventsLower: [] }, red: { events: [], eventsLower: [] },
++    combined: { lower: 0, stricter: stricter.length ? 4 : 0 }, cross: { general: { events: stricter }, red: { events: [] } } } });
++  const starts = (reports) => heldOver(reports).map(([a]) => a);
++  check('the primary stretch is kept, and the sensitivity one does not hide it', same(starts([report(flash(608, 8), flash(700, 9))]), [608]), JSON.stringify(heldOver([report(flash(608, 8), flash(700, 9))])));
++  check('with the primary reading under the gate, the sensitivity stretch is what is left', same(starts([report([], flash(700, 9))]), [700]));
++  check('both scales are read', same(starts([report(flash(900, 8), []), report(flash(608, 8), [])]), [608, 900]));
++  check('nothing over reads as none', same(heldOver([report([], [])]), []));
++}
++
++// the players the held picture lost
++check('lost ticks join into ranges, a player each', same(lostRanges([[12, 1], [10, 1], [11, 1], [20, 1], [10, 0]]), { P1: [[10, 10]], P2: [[10, 12], [20, 20]] }));
++check('none lost reads as none', same(lostRanges(null), {}) && same(lostRanges([]), {}));
++check('a loss inside a stretch is told from one outside', lostInStretch({ P2: [[190, 200]] }, [[179, 257]]) && !lostInStretch({ P2: [[100, 178]] }, [[179, 257]]));
++
++// the same fight: the clip's own words, and one more
++check('the retake keeps the words of the clip and adds its own', withWords('/index.html?flashcap=1', 'planet=7&touch=3&sky=night', 'heldcam=1.2') === '/index.html?flashcap=1&planet=7&touch=3&sky=night&heldcam=1.2');
++check('a clip with no words, and a path with none', withWords('/index.html?flashcap=1', undefined, 'scenery=1') === '/index.html?flashcap=1&scenery=1' && withWords('/play/', null, 'heldcam=5') === '/play/?heldcam=5');
++
++// only the sizes it failed at, each by its worst reading
++{
++  const row = (size, scale, primary, verdict, red = 0) => ({ size, scale, primary, red, verdict, atTick: 100 });
++  const got = failedSizes({ readings: [row('960x540', 1, 3.5, 'FAIL'), row('960x540', 2, 2.5, 'PASS'), row('1024x768', 1, 4, 'FAIL'), row('1024x768', 2, 5, 'FAIL')] });
++  check('each failed size once, by its worst reading, with the scales that were over', same(got.map((g) => [g.size, g.reading, g.scales]), [['960x540', 3.5, [1]], ['1024x768', 5, [1, 2]]]), JSON.stringify(got));
++  check('a size that passed is not taken again', failedSizes({ readings: [row('960x540', 1, 2, 'PASS')] }).length === 0);
++  check('a red count is the reading when it is the larger', failedSizes({ readings: [row('960x540', 1, 1, 'FAIL', 3.5)] })[0].reading === 3.5);
++}
++
++// the command: a fail is never a pass, and what was never read is neither
++{
++  const dir = mkdtempSync(join(tmpdir(), 'held-camera-'));
++  const run = (rows) => { writeFileSync(join(dir, 'summary.json'), JSON.stringify(rows)); return spawnSync(process.execPath, [join(here, 'held-camera.mjs'), '--dir', dir, '--clips', dir, '--out', join(dir, `out-${ran}`)], { encoding: 'utf8' }); };
++  const pass = { id: 'a', result: { pass: true }, readings: [] };
++  check('no clip failed: nothing to route (exit 0)', run([pass]).status === 0);
++  check('a clip that was never read is not a pass (exit 2)', run([pass, { id: 'b', error: 'timed out' }]).status === 2);
++  const bad = run([{ id: 'c', scenario: 'pileon2', seed: 1, ticks: 10, reduced: true, sizes: ['960x540'], result: { pass: false }, readings: [{ size: '960x540', scale: 1, primary: 4, red: 0, verdict: 'FAIL', atTick: 5 }] }]);
++  check('a failed clip whose retake cannot be taken still fails, and says it is not routed (exit 2)', bad.status === 2 && /FAIL stands, NOT ROUTED/.test(bad.stderr), bad.stdout + bad.stderr);
++  check('a summary with no clip is not "nothing failed" (exit 2)', run([]).status === 2);
++  writeFileSync(join(dir, 'summary.json'), JSON.stringify([pass]));
++  const typo = spawnSync(process.execPath, [join(here, 'held-camera.mjs'), '--dir', dir, '--clips', dir, '--out', join(dir, 'out-typo'), '--clip', 'no-such-clip'], { encoding: 'utf8' });
++  check('a --clip that is not in the summary is exit 2', typo.status === 2 && /no clip no-such-clip/.test(typo.stderr), typo.stdout + typo.stderr);
++  check('a clip whose count differs from the headless run is not "none failed" (exit 1)', run([{ id: 'd', result: { pass: true }, readings: [], cross: { agrees: false } }]).status === 1);
++  mkdirSync(join(dir, 'e'));
++  writeFileSync(join(dir, 'e', 'clip.json'), JSON.stringify({ skip: 600, variant: 0, ticks: 10 }));
++  const win = run([{ id: 'e', scenario: 'pileon2', seed: 1, ticks: 10, reduced: true, sizes: ['960x540'], result: { pass: false }, readings: [{ size: '960x540', scale: 1, primary: 4, red: 0, verdict: 'FAIL', atTick: 5 }] }]);
++  check('a clip read as a window is not routed: the retake would be another stretch', win.status === 2 && /window or a variant/.test(win.stderr), win.stdout + win.stderr);
++  // `--clip no-such-clip`: should the refusal ever break, run-pixels stops at "no clip matches" and no browser starts
++  for (const word of ['heldcam=70', 'scenery=1', 'nocam=1', 'nohud=1']) {
++    const r = spawnSync(process.execPath, [join(here, 'run-pixels.mjs'), '--dir', dir, '--path', `/index.html?flashcap=1&${word}`, '--out', join(dir, 'never'), '--clip', 'no-such-clip'], { encoding: 'utf8' });
++    check(`run-pixels refuses ${word}: never a clip's reading`, r.status === 2 && /changes the picture/.test(r.stderr) && !existsSync(join(dir, 'never')), r.stdout + r.stderr);
++  }
++  check('the words that change the picture are told from other words', ['?heldcam=5', 'a=1&scenery=1', 'scenery', '/x?flashcap=1&heldcam=', '?nocam=1', 'planet=7&nohud=1'].every((s) => NOT_A_READING_WORD.test(s)) && ['sky=night', '?sceneryx=1', '?nohudge=1', 'planet=7&touch=3', '?flashcap=1'].every((s) => !NOT_A_READING_WORD.test(s)));
++  const web = readFileSync(join(here, 'capture-web.mjs'), 'utf8'), held = readFileSync(join(here, 'held-camera.mjs'), 'utf8');
++  check('the refusal is run-pixels\' alone: capture-web takes the words, and the retake goes through it', !web.includes('NOT_A_READING_WORD') && held.includes("'capture-web.mjs'") && !held.includes("'run-pixels.mjs'"));
++  check('bad input is exit 2', spawnSync(process.execPath, [join(here, 'held-camera.mjs')], { encoding: 'utf8' }).status === 2);
++  rmSync(dir, { recursive: true, force: true });
++}
++
++// QA's seven Pile-On clips (2026-12-12)
++{
++  const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
++  const want = {
++    'pileon-town-night-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=night'], 'pileon-town-night-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=night'],
++    'pileon-town-noon-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=noon'], 'pileon-town-noon-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=noon'],
++    'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
++    'pileon-town2-night-2p-reduced': ['pileon2', 2, 'planet=7&touch=3&sky=night'],
++  };
++  check('the seven clips, Reduce flashing on, 1,500 ticks each', clips.length === 7 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
++  const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
++  const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
++  check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
++  check('another planet, another player count and another route are each another kind', new Set(['pileon-town-night-2p', 'pileon-towers-night-2p', 'pileon-sky-night-2p', 'pileon-town-night-1p'].map(kind)).size === 4
++    && kindOf('both', clips[0]) !== kindOf('Camera', clips[0]));
++  check('the capture hook has both scenes, the refusal of another state, and both page words', /"pileon1": \[false, true\], "pileon2": \[false, false\]/.test(hook) && hook.includes('_pileon_state()') && hook.includes('_page_kv("heldcam")') && hook.includes('_page_flag("scenery")'));
++  check('no clip of the set asks for a retake word by itself', requiredClips().every((c) => !NOT_A_READING_WORD.test(c.words || '')));
++  const src = JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
++  check('a clip expected to fail names its owner, and no clip has an exception', src.pileonClips.every((c) => c.expect !== 'fail' || (typeof c.owner === 'string' && c.owner.length > 0)) && !JSON.stringify(src.pileonClips).match(/waive|except|skip/i));
++}
++
++console.log(`held-camera self-test: ${ran - failed} of ${ran} checks passed`);
++process.exit(failed ? 1 : 0);
+diff --git a/tools/flash/held-camera.mjs b/tools/flash/held-camera.mjs
+new file mode 100644
+index 000000000..a8eb670b7
+--- /dev/null
++++ b/tools/flash/held-camera.mjs
+@@ -0,0 +1,186 @@
++// Whose is a failed clip? The held-camera retake (Rendering's proposal and QA's conditions, 2026-12-12; docs/rendering/runs/a7f20225/two-player-flash). It NAMES AN OWNER and never turns a fail into a pass:
++// a clip that failed has failed whatever this says, and this exits 1 whenever one did.
++//
++//   node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <run-pixels --out folder> --out <NEW folder> [--clip id,id] [--keep] [--cpu-cap 25]
++//
++// For every clip of <clips>/summary.json that is not PASS, at each size it failed at, the SAME fight is taken again (the same scene, seed, page words, ticks and size) with one page word more: heldcam=A.B.C,
++// the camera held where it stands at tick A, then where it stands at B, and so on (render/tools/flash_capture.gd _held_cam). A, B and C are HOLD_LEAD ticks before each stretch the clip is over in
++// (events.mjs tickRanges), so the jump to a held view is more than the analyser's one second before the stretch. The rig runs on untouched: the fight is the clip's own, tick for tick.
++// The word lives in the capture hook, which no build players get offers (UiHud.bypass_allowed).
++//
++// The route, from the held reading (QA):
++//   the clip failed on a sensitivity run alone        nobody's: "fails on sensitivity only: look by hand" (its primary reading was never over, so the held one cannot say)
++//   else, held at or under the gate of 2.5            Camera
++//   still over, and lower by more than 1              both
++//   still over, and lower by 1 or less                the effect's owner first
++// It reports the ticks where the held picture had lost a player (the hook's `lost`): a low reading with nobody in the picture says less. For the first clip of each kind (a route, a player count
++// and a planet: kindOf) the scenery-only version is taken too (scenery=1: the same camera, no bodies, effects or interface), to show what the camera and the world make by themselves.
++// A held picture that is over only OUTSIDE the stretches the clip failed in says so on its line (heldNote): it jumps at every hold tick after the first, and that jump is the retake's own, not the effects'.
++//
++// For a whole clip only: one read with --skip, --variant or --ticks is another stretch of the match and is not routed. run-pixels.mjs refuses these page words (and nocam, nohud), so a retake is never a clip's reading.
++// It writes <out>/routes.json. One browser at a time (capture-web.mjs and its guard). Exit 1 a clip failed (always, routed or not), 0 none had, 2 bad input or no clip to look at, a clip that was never read, or a retake that could not be taken.
++import { spawnSync } from 'node:child_process';
++import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++import { tickRanges } from './events.mjs';
++import { parseSize, scalesFor, worstOf } from './readings.mjs';
++
++export const GATE = 2.5;        // our gate on the primary reading (RL-119)
++export const DROP = 1;          // a fall of more than this, still over the gate: the camera is part of it
++export const HOLD_LEAD = 70;    // ticks before a stretch the camera is held: the analyser remembers 60
++
++/** Who looks at a failed clip, from its reading and the held one. Pure. */
++export function routeOf(clip, held) {
++  if (clip <= GATE) return 'by hand';   // over on a sensitivity run alone: the primary held reading says nothing about whose it is (EP, 2026-12-12)
++  if (held <= GATE) return 'Camera';
++  return clip - held > DROP ? 'both' : 'effect';
++}
++
++/** A route as its line says it. Pure. */
++export const routeWords = (to) => ({ 'by hand': 'fails on sensitivity only: look by hand', effect: "the effect's owner first", both: "Camera and the effect's owner", Camera: 'Camera' })[to];
++
++/** The ticks to hold the camera from, for the stretches [from, to] a clip is over in (in order). A stretch whose hold would fall inside the one before keeps that one's: a second jump there would count. Pure. */
++export function holdsFor(ranges) {
++  const out = [];
++  let end = -Infinity;
++  for (const [from, to] of [...ranges].sort((a, b) => a[0] - b[0])) {
++    const at = Math.max(1, from - HOLD_LEAD);
++    if (!out.length || at > end) out.push(at);
++    end = Math.max(end, to);
++  }
++  return out;
++}
++
++/** Does the range [from, to] meet any of the ranges? */
++const meets = ([a, b], ranges) => ranges.some(([from, to]) => a <= to && b >= from);
++
++/** What kind of failure this is, for taking the scenery alone once a kind (QA, 2026-12-12): its route, its player count (the scene says it: pileon1, pileon2) and its planet. The hour and the seed do not count. Pure. */
++export function kindOf(route, clip) {
++  const planet = /(?:^|&)planet=(\d+)/.exec(clip.words || '');
++  return `${route} ${clip.scenario} planet ${planet ? planet[1] : 'as the scene has it'}`;
++}
++
++/** The stretches a held clip is over in, from its reports (one a scale), in match ticks. The route rests on the primary reading, so when that is over the gate only its stretches count:
++ *  a sensitivity run's stretch must not hide that the primary one is over somewhere else. When it is not, the sensitivity runs' are what is left. Pure. */
++export function heldOver(reports) {
++  const read = (entry) => tickRanges(entry, { frame: 0, tick: 0 });
++  const primary = reports.flatMap((e) => read({ ...e, result: { ...e.result, combined: {} } }));
++  return (primary.length ? primary : reports.flatMap(read)).sort((a, b) => a[0] - b[0]);
++}
++
++/** '' or the warning that a held clip is over only outside the stretches the clip itself failed in (QA, 2026-12-12), with the hold ticks inside those where the picture jumped. The first hold is no jump:
++ *  the camera stops where it is. Pure. */
++export function heldNote(over, ranges, holds) {
++  if (!over.length || over.some((r) => meets(r, ranges))) return '';
++  const jumps = holds.slice(1).filter((h) => over.some(([from, to]) => h >= from - 1 && h <= to + 1));
++  return `OVER ONLY OUTSIDE the clip's own failing stretches (at ${over.map(([a, b]) => `${a}-${b}`).join(' ')})`
++    + `${jumps.length ? `, where the held picture jumps at ${jumps.join(', ')}` : ', and no jump of the held picture is there'}: check that before sending it on`;
++}
++
++/** The hook's `lost` rows [tick, seat] as { P1: [[from, to], ...], P2: ... }. Pure. */
++export function lostRanges(rows) {
++  const out = {};
++  for (const [tick, seat] of [...(rows || [])].sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
++    const list = (out[`P${seat + 1}`] = out[`P${seat + 1}`] || []);
++    const last = list[list.length - 1];
++    if (last && tick <= last[1] + 1) last[1] = Math.max(last[1], tick); else list.push([tick, tick]);
++  }
++  return out;
++}
++
++/** Do any of the lost ranges meet the stretches? Then the held reading may miss what was on the players. Pure. */
++export const lostInStretch = (lost, ranges) => Object.values(lost).flat().some((r) => meets(r, ranges));
++
++/** The page path with more words. Pure. */
++export const withWords = (path, ...words) => words.filter(Boolean).reduce((p, w) => `${p}${p.includes('?') ? '&' : '?'}${w}`, path);
++
++/** The sizes a summary row failed at, each with its worst reading there and the scales that were over. Pure. */
++export function failedSizes(entry) {
++  const rows = entry.readings || (entry.result && entry.result.readings) || [];
++  const by = new Map();
++  for (const r of rows.filter((x) => x.verdict !== 'PASS')) {
++    const s = by.get(r.size) || { size: r.size, reading: 0, scales: [], at: [] };
++    s.reading = Math.max(s.reading, r.primary, r.red || 0);
++    s.scales.push(r.scale);
++    if (r.atTick > 0) s.at.push(r.atTick);
++    by.set(r.size, s);
++  }
++  return [...by.values()];
++}
++
++function main(argv) {
++  const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
++  const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), CLIPS = opt('--clips'), OUT = opt('--out');
++  if (!DIR || !CLIPS || !OUT) { console.error('usage: node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <run-pixels --out folder> --out <NEW folder> [--clip id,id] [--keep] [--cpu-cap 25]'); return 2; }
++  const sumFile = join(CLIPS, 'summary.json');
++  if (!existsSync(sumFile)) { console.error(`held-camera: no summary.json in ${CLIPS} (a run-pixels.mjs --out folder)`); return 2; }
++  if (existsSync(OUT)) { console.error(`held-camera: ${OUT} is there already: an old retake must not be read as this one`); return 2; }
++  const only = opt('--clip') ? opt('--clip').split(',') : null;
++  const all = JSON.parse(readFileSync(sumFile, 'utf8')).filter((e) => !only || only.includes(e.id));
++  const missing = (only || []).filter((id) => !all.some((e) => e.id === id));
++  if (!all.length || missing.length) { console.error(`held-camera: ${missing.length ? `no clip ${missing.join(', ')} in ${sumFile}` : `${sumFile} holds no clip`}: nothing was looked at`); return 2; }
++  const unread = all.filter((e) => e.error || !e.result);
++  const failed = all.filter((e) => !e.error && e.result && !e.result.pass);
++  for (const e of unread) console.log(`${e.id}: NOT READ (${e.error || 'no result'}): nothing to route, and never a pass`);
++  // run-pixels counts a clip NOT PASS when its register count differs from the headless run's, whatever the picture read: there is no stretch to hold the camera for, and it is not "none failed"
++  const drift = all.filter((e) => !e.error && e.result && e.result.pass && e.cross && !e.cross.missing && !e.cross.agrees);
++  for (const e of drift) console.log(`${e.id}: NOT PASS (its register count differs from the headless run's): nothing for this retake to route`);
++  if (!failed.length) { console.log(`held-camera: no flash reading failed in ${all.length} clips; nothing to route`); return drift.length ? 1 : unread.length ? 2 : 0; }
++  mkdirSync(OUT, { recursive: true });
++  const here = dirname(fileURLToPath(import.meta.url));
++  const node = (args) => spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
++
++  /** One more capture of the clip with a page word, read at the size's scales: { clip, reports, result }. Throws, naming the clip. */
++  const take = (e, size, word, name) => {
++    const s = parseSize(size), dir = join(OUT, name);
++    const c = node([join(here, 'capture-web.mjs'), '--dir', DIR, '--path', withWords(PATH, e.words, word), '--scenario', e.scenario, '--seed', String(e.seed), ...(e.slots ? ['--slots', e.slots.join(',')] : []), ...(e.reduced ? ['--reduced'] : []),
++      '--ticks', String(e.ticks), '--width', String(s.w), '--height', String(s.h), '--out', dir, '--timeout', '3600', '--cpu-cap', opt('--cpu-cap', '25')]);
++    if (c.status !== 0) throw new Error(`${e.id} at ${size}, ${word}: ${String(c.stdout + c.stderr).trim().split('\n').pop()}`);
++    const clip = JSON.parse(readFileSync(join(dir, 'clip.json'), 'utf8'));
++    if (clip.seedPlayed !== undefined && clip.seedPlayed !== e.seed) throw new Error(`${e.id} at ${size}: the retake played seed ${clip.seedPlayed}, not ${e.seed}: another fight`);
++    const reports = [];
++    const readings = scalesFor(s.w).map((scale) => {
++      const json = join(dir, `analysis-s${scale}.json`);
++      node([join(here, 'analyse-frames.js'), dir, '--scale', String(scale), '--json', json]);   // (its exit code is the verdict; the numbers are what is wanted)
++      reports.push(JSON.parse(readFileSync(json, 'utf8'))[0]);
++      return { size, scale, result: reports[reports.length - 1].result };
++    });
++    if (!argv.includes('--keep')) for (const f of readdirSync(dir)) if (/\.png$/i.test(f)) rmSync(join(dir, f));
++    return { clip, reports, result: worstOf(readings) };
++  };
++  const numberOf = (r) => Math.max(r.general.flashes, r.red ? r.red.flashes : 0);
++
++  const routes = [], kinds = new Set();
++  let trouble = unread.length;
++  for (const e of failed) for (const f of failedSizes(e)) {
++    try {
++      const dir = f.size === (e.sizes || [])[0] ? join(CLIPS, e.id) : join(CLIPS, `${e.id}@${f.size}`);
++      const first = JSON.parse(readFileSync(join(dir, 'clip.json'), 'utf8'));
++      if (first.skip || first.variant || (first.ticks !== undefined && first.ticks !== e.ticks)) throw new Error(`${e.id} at ${f.size}: the clip was read as a window or a variant (skip ${first.skip || 0}, variant ${first.variant || 0}, ${first.ticks} ticks): the retake is for a whole clip`);
++      const found = f.scales.flatMap((scale) => tickRanges(JSON.parse(readFileSync(join(dir, `analysis-s${scale}.json`), 'utf8'))[0], { frame: 0, tick: 0 }));
++      const ranges = found.length ? found : f.at.map((t) => [t, t + 60]);
++      if (!ranges.length) throw new Error(`${e.id} at ${f.size}: its report names no stretch to hold the camera for`);
++      const holds = holdsFor(ranges);
++      const held = take(e, f.size, `heldcam=${holds.join('.')}`, `${e.id}@${f.size}-held`);
++      const reading = numberOf(held.result), to = routeOf(f.reading, reading), lost = lostRanges(held.clip.lost);
++      const over = heldOver(held.reports), note = heldNote(over, ranges, holds);
++      const row = { id: e.id, size: f.size, verdict: 'FAIL', reading: f.reading, held: reading, heldVerdict: held.result.combined.verdict, holds, stretches: ranges, heldStretches: over, heldOnlyOutside: note !== '', route: to, lost, lostInStretch: lostInStretch(lost, ranges) };
++      const kind = kindOf(to, e);
++      if (!kinds.has(kind)) {
++        kinds.add(kind);
++        row.scenery = numberOf(take(e, f.size, 'scenery=1', `${e.id}@${f.size}-scenery`).result);
++      }
++      routes.push(row);
++      const gone = Object.entries(lost).map(([who, l]) => `${who} ${l.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(' ')}`).join('; ');
++      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; scenery alone ${row.scenery}`}${note ? `; ${note}` : ''}`
++        + `${gone ? `; players out of the held picture: ${gone}${row.lostInStretch ? ' (INSIDE a stretch: what was on them is not in this reading)' : ''}` : ''}`);
++      if (to === 'Camera' && held.result.combined.verdict !== 'PASS') console.log(`  note: the held clip is at or under ${GATE} on the primary reading, but a sensitivity run is still over (area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter}): look at it`);
++    } catch (err) { trouble++; console.error(`${e.id} ${f.size}: FAIL stands, NOT ROUTED: ${err.message}`); }
++  }
++  writeFileSync(join(OUT, 'routes.json'), JSON.stringify(routes, null, 2) + '\n');
++  console.log(`held-camera: ${failed.length} clip(s) failed and still do; ${routes.length} routed, in ${join(OUT, 'routes.json')}`);
++  return trouble ? 2 : 1;
++}
++
++if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(main(process.argv.slice(2)));
+diff --git a/tools/flash/nightly-ci-selftest.mjs b/tools/flash/nightly-ci-selftest.mjs
+index 99791e728..0e1ece3ba 100644
+--- a/tools/flash/nightly-ci-selftest.mjs
++++ b/tools/flash/nightly-ci-selftest.mjs
+@@ -18,7 +18,7 @@ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`
+   check('every clip the night reads is in the required set (sources.json)', EXPECTED.every((id) => ids.has(id)), EXPECTED.filter((id) => !ids.has(id)).join());
+   const n = ids.get('clash-night-reduced');
+   check('the night clash is the clash scene under the page word sky=night, both modes', !!n && n.scenario === 'clash' && n.words === 'sky=night' && n.reduced === true && ids.get('clash-night-normal').reduced === false);
+-  check('no other clip carries page words', [...ids.values()].filter((c) => c.words).map((c) => c.id).join() === 'clash-night-normal,clash-night-reduced');
++  check('no other clip carries page words but the Pile-On set (held-camera-selftest.mjs checks those)', [...ids.values()].filter((c) => c.words && !c.id.startsWith('pileon-')).map((c) => c.id).join() === 'clash-night-normal,clash-night-reduced');
+ }
+ 
+ // the workflow's matrix, this verdict's list and the windows name the same clips (a clip added to one and not the others is a job that cannot be judged)
+diff --git a/tools/flash/run-pixels.mjs b/tools/flash/run-pixels.mjs
+index fa5837ed9..4766e0f55 100644
+--- a/tools/flash/run-pixels.mjs
++++ b/tools/flash/run-pixels.mjs
+@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
+ import { join, dirname } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { createRequire } from 'node:module';
+-import { requiredClips } from './clips.mjs';
++import { NOT_A_READING_WORD, requiredClips } from './clips.mjs';
+ import { SIZES, STAGED_TRIGGER, parseSize, readClip } from './readings.mjs';
+ import { siteProblems, refusal } from '../lib/export-guard.mjs';
+ 
+@@ -25,6 +25,10 @@ const V = createRequire(import.meta.url)('./verdict.js');
+ const argv = process.argv.slice(2);
+ const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+ const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), OUT = opt('--out'), FLASH = opt('--flash');
++// These words hold the camera or take bodies, effects or the interface out of the picture: a run with one could read a failed clip as a pass, and release-pass.mjs does not see page words. Refused HERE and not in
++// capture-web.mjs, which the held-camera retake calls with them.
++const wholePicture = (where) => { if (NOT_A_READING_WORD.test(where)) { console.error(`[run-pixels] "${where}" carries a word that changes the picture (heldcam, scenery, nocam, nohud): it is never a clip's reading`); process.exit(2); } };
++wholePicture(PATH);
+ if (DIR) { const broken = siteProblems(DIR, PATH); if (broken.length) { console.error(`[run-pixels] ${refusal(broken)}`); process.exit(2); } }   // once, before any clip
+ const JOBS = Number(opt('--jobs', 3));
+ // every capture browser runs on the same CPU_CAP percent of the machine's logical processors (tools/machine/browser.mjs: an affinity mask on the same cores for all of them, so the whole set
+@@ -50,6 +54,7 @@ if (opt('--seeds')) {
+   jobs = opt('--seeds').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).flatMap((seed) => [false, true].map((reduced) => ({ id: `ai-${seed}-${reduced ? 'reduced' : 'normal'}`, scenario: 'ai', seed, reduced, ticks: ai ? ai.ticks : 3600, multi: true, slots: null, label: '' })));
+ }
+ if (!jobs.length) { console.error('no clip matches (ids look like collapse-normal, ai-12345-reduced, mash-reduced; --only takes scenario names)'); process.exit(2); }
++for (const j of jobs) wholePicture(j.words || '');
+ mkdirSync(OUT, { recursive: true });
+ 
+ // a child that has not finished by timeoutMs is ended (with its browser: the capture's own guard ends that too) and reported as a failure: nothing here waits forever (2026-10-12: a capture whose browser
+diff --git a/tools/flash/sources.json b/tools/flash/sources.json
+index fa1690746..43d4eaf82 100644
+--- a/tools/flash/sources.json
++++ b/tools/flash/sources.json
+@@ -348,5 +348,15 @@
+   "_pairings": "The fixed list of AI matches the pixel gate must pass (Legal, RL-119). One entry for every unordered pair of distinct fighters in data/fighters/roster.json (slots in roster order; selftest.js fails when the roster has a pair this list lacks), each with seeds that between them show every fighter of the pair firing its signature (check-log.js checks it from the runs' events). Add an entry when a fighter joins the roster.",
+   "nightClips": [
+     { "id": "clash-night", "base": "clash", "words": "sky=night", "ticks": 1500, "why": "CD-09 item 5 (the live pin shipped night by place with no night clip, audit AC-038): the beam clash with the sky held at its night key (the page word sky=night, render/core/main.gd _sky_args). A clip id is clash-night-normal or clash-night-reduced; run-pixels adds the words to the capture address." }
++  ],
++  "_pileonClips": "The Pile-On as Orb plays it (QA, 2026-12-12; docs/rendering/runs/a7f20225/two-player-flash): Reduce flashing on only, on an export made in Orb's full state (node tools/orb-state.mjs <tree> before the export; the capture hook refuses any other). The base is a scene of render/tools/flash_capture.gd, not of `scenarios`: the headless register run has no Pile-On. `expect` is what was read when the clip was made and changes no verdict: a clip over the line is FAIL, with the owner named here, until it reads PASS. A failed one is taken again with the camera held to see whose it is (tools/flash/held-camera.mjs).",
++  "pileonClips": [
++    { "id": "pileon-town-night-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "One player among pale houses, the calm camera on: read 2 at 1280x720 under the place's own sky." },
++    { "id": "pileon-town-night-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players in the same town: read 3.5 at 960x540 and 5 at 1024x768 under the place's own sky, the camera panning over the houses." },
++    { "id": "pileon-town-noon-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "pass", "why": "The same town at noon, one player. Not read before." },
++    { "id": "pileon-town-noon-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "The same town at noon, two players: read 3.5 at 1280x720." },
++    { "id": "pileon-towers-night-2p", "base": "pileon2", "seed": 1, "words": "planet=3&touch=1&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players between pale towers: read 4 at 1280x720 under the place's own sky." },
++    { "id": "pileon-sky-night-2p", "base": "pileon2", "seed": 1, "words": "planet=12&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "The control: two players in mostly open sky read 2 at 1280x720. If this one fails, look at the fight before the town." },
++    { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." }
+   ]
+ }

@@ -241,6 +241,16 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
 
 `node tools/flash/analyse-gif.mjs <file.gif> [--json out.json]` runs the same combined rule on a GIF: it is decoded with no dependency (global and local palettes, interlacing, transparency, the three disposal methods), each frame is held for its delay on a 60-tick timeline the way a browser shows it (a delay under 20 ms is shown as 100 ms), the start is appended again so the loop's seam is analysed, and the clip is measured as the whole frame (on a phone it fills the screen, which is stricter than a column on a desktop page). Exit 0 on PASS, 1 on OVER GATE or FAIL, 2 on a file that cannot be analysed (not a GIF, or one frame: nothing moves). Four self-test checks build GIFs and run the real command. The sentence it prints is a variant of Legal's ("run on this clip as a loop filling the screen", then "This is not a clearance"): Legal has not approved it, so it is for the team, not for public copy, until they do. It covers the GIF as a clip on its own.
 
+## The Pile-On clips, and whose a failed clip is (2026-12-12)
+
+Seven clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, and open sky as the control. They need an export made in Orb's full state:
+
+1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
+2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2 --jobs 1`
+3. `node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <clips> --out <new folder>`
+
+Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind. It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` refuses the page words that change the picture (`heldcam`, `scenery`, `nocam`, `nohud`) in `--path` or in a clip's words, so such a picture can never be recorded as a clip's pass. `capture-web.mjs` takes them: the retake and the clip kit call it.
+
 ## Which match a clip is (2026-10-27)
 
 A capture with no `--seed` plays the hook's own default seed (`SEED` in `render/tools/flash_capture.gd`, 12345) on the default pair, which is no seed of the flash set (`sources.json`: 4, 39, 104, ...), so two clips of "the same scene" could be two different matches and nothing said so (a divergence check compared two). Now:

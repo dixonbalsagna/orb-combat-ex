@@ -11,11 +11,13 @@
     "charge_full",
     "cut_dip",
     "cut_in_panel",
-    "transform_cut",
     "double_hit",
     "biome_star",
-    "hard_cut"
+    "hard_cut",
+    "divider_slam"
   ],
+  "_counted": "divider_slam is UI's: the split divider's slam flash asks the register (ui/hud/ui_hud.gd _slam_scale), only with Reduce flashing and Reduced motion off, as a rush shuts the split. A transformation's hard cut asks as hard_cut like every other cut (split_rig _cut_gate, VFX's ask_cut): nothing asks for transform_cut, so it is not listed.",
+  "_unbuilt": "cat_blast and far_impact (VFX: blast_cloud.gd, flash_registry.gd ask_cat) come only from the blast_cloud cue, which nothing sends until the catastrophe tier is built (sim/core/cata.gd). Add both to counted when it is: until then a log that names one fails check-log.js, as it should.",
   "reserved": [
     "body_hit",
     "head_flash",
@@ -279,7 +281,6 @@
     }
   ],
   "outside": {
-    "divider_slam": "Camera's and UI's: the split divider's slam flash. Not Rendering's or VFX's; no register ask; pixels only.",
     "glare": "VFX's glare on the rival's glasses: steady for its hold, not a flash; listed so a reader knows it was considered.",
     "recharge_ring": "UI's launch marks (Legal RL-143, fx04): the plate's recharging ring, one step a second (1 Hz), a stroke with no brightness change. In every frame of the pixel set; the analyser reads it. Not a register ask.",
     "tug_ring": "UI's beam struggle tug ring (Legal RL-143, fx04): closes on the 20-tick pulse (3 Hz), strokes only, steady under Reduce flashing and Reduced motion. In every frame of the pixel set; the analyser reads it. Not a register ask."
@@ -348,5 +349,15 @@
   "_pairings": "The fixed list of AI matches the pixel gate must pass (Legal, RL-119). One entry for every unordered pair of distinct fighters in data/fighters/roster.json (slots in roster order; selftest.js fails when the roster has a pair this list lacks), each with seeds that between them show every fighter of the pair firing its signature (check-log.js checks it from the runs' events). Add an entry when a fighter joins the roster.",
   "nightClips": [
     { "id": "clash-night", "base": "clash", "words": "sky=night", "ticks": 1500, "why": "CD-09 item 5 (the live pin shipped night by place with no night clip, audit AC-038): the beam clash with the sky held at its night key (the page word sky=night, render/core/main.gd _sky_args). A clip id is clash-night-normal or clash-night-reduced; run-pixels adds the words to the capture address." }
+  ],
+  "_pileonClips": "The Pile-On as Orb plays it (QA, 2026-12-12; docs/rendering/runs/a7f20225/two-player-flash): Reduce flashing on only, on an export made in Orb's full state (node tools/orb-state.mjs <tree> before the export; the capture hook refuses any other). The base is a scene of render/tools/flash_capture.gd, not of `scenarios`: the headless register run has no Pile-On. `expect` is what was read when the clip was made and changes no verdict: a clip over the line is FAIL, with the owner named here, until it reads PASS. A failed one is taken again with the camera held to see whose it is (tools/flash/held-camera.mjs).",
+  "pileonClips": [
+    { "id": "pileon-town-night-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "One player among pale houses, the calm camera on: read 2 at 1280x720 under the place's own sky." },
+    { "id": "pileon-town-night-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players in the same town: read 3.5 at 960x540 and 5 at 1024x768 under the place's own sky, the camera panning over the houses." },
+    { "id": "pileon-town-noon-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "pass", "why": "The same town at noon, one player. Not read before." },
+    { "id": "pileon-town-noon-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "The same town at noon, two players: read 3.5 at 1280x720." },
+    { "id": "pileon-towers-night-2p", "base": "pileon2", "seed": 1, "words": "planet=3&touch=1&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players between pale towers: read 4 at 1280x720 under the place's own sky." },
+    { "id": "pileon-sky-night-2p", "base": "pileon2", "seed": 1, "words": "planet=12&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "The control: two players in mostly open sky read 2 at 1280x720. If this one fails, look at the fight before the town." },
+    { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." }
   ]
 }

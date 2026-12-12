@@ -18,7 +18,7 @@ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  
   check('every clip the night reads is in the required set (sources.json)', EXPECTED.every((id) => ids.has(id)), EXPECTED.filter((id) => !ids.has(id)).join());
   const n = ids.get('clash-night-reduced');
   check('the night clash is the clash scene under the page word sky=night, both modes', !!n && n.scenario === 'clash' && n.words === 'sky=night' && n.reduced === true && ids.get('clash-night-normal').reduced === false);
-  check('no other clip carries page words', [...ids.values()].filter((c) => c.words).map((c) => c.id).join() === 'clash-night-normal,clash-night-reduced');
+  check('no other clip carries page words but the Pile-On set (held-camera-selftest.mjs checks those)', [...ids.values()].filter((c) => c.words && !c.id.startsWith('pileon-')).map((c) => c.id).join() === 'clash-night-normal,clash-night-reduced');
 }
 
 // the workflow's matrix, this verdict's list and the windows name the same clips (a clip added to one and not the others is a job that cannot be judged)

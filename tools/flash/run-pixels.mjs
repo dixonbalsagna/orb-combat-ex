@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { requiredClips } from './clips.mjs';
+import { NOT_A_READING_WORD, requiredClips } from './clips.mjs';
 import { SIZES, STAGED_TRIGGER, parseSize, readClip } from './readings.mjs';
 import { siteProblems, refusal } from '../lib/export-guard.mjs';
 
@@ -25,6 +25,10 @@ const V = createRequire(import.meta.url)('./verdict.js');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), OUT = opt('--out'), FLASH = opt('--flash');
+// These words hold the camera or take bodies, effects or the interface out of the picture: a run with one could read a failed clip as a pass, and release-pass.mjs does not see page words. Refused HERE and not in
+// capture-web.mjs, which the held-camera retake calls with them.
+const wholePicture = (where) => { if (NOT_A_READING_WORD.test(where)) { console.error(`[run-pixels] "${where}" carries a word that changes the picture (heldcam, scenery, nocam, nohud): it is never a clip's reading`); process.exit(2); } };
+wholePicture(PATH);
 if (DIR) { const broken = siteProblems(DIR, PATH); if (broken.length) { console.error(`[run-pixels] ${refusal(broken)}`); process.exit(2); } }   // once, before any clip
 const JOBS = Number(opt('--jobs', 3));
 // every capture browser runs on the same CPU_CAP percent of the machine's logical processors (tools/machine/browser.mjs: an affinity mask on the same cores for all of them, so the whole set
@@ -50,6 +54,7 @@ if (opt('--seeds')) {
   jobs = opt('--seeds').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).flatMap((seed) => [false, true].map((reduced) => ({ id: `ai-${seed}-${reduced ? 'reduced' : 'normal'}`, scenario: 'ai', seed, reduced, ticks: ai ? ai.ticks : 3600, multi: true, slots: null, label: '' })));
 }
 if (!jobs.length) { console.error('no clip matches (ids look like collapse-normal, ai-12345-reduced, mash-reduced; --only takes scenario names)'); process.exit(2); }
+for (const j of jobs) wholePicture(j.words || '');
 mkdirSync(OUT, { recursive: true });
 
 // a child that has not finished by timeoutMs is ended (with its browser: the capture's own guard ends that too) and reported as a failure: nothing here waits forever (2026-10-12: a capture whose browser
