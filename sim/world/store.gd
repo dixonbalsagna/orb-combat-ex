@@ -293,7 +293,7 @@ static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float,
 	var cx: float = (float(ix) + 0.5) * NEAR
 	var cy: float = (float(iy) + 0.5) * NEAR
 	var cz: float = (float(iz) + 0.5) * NEAR
-	var pad: float = NEAR * 0.8660254037844387 + 1.0   # from the box's middle to its corner, and a unit for rounding
+	var pad: float = NEAR * 0.866026 + 1.0   # at least from the box's middle to its corner (half the root of 3, rounded up: the lists may only over-include), and a unit for rounding
 	for i in range(at, lst.size()):
 		if ent.sup.has(lst[i]):
 			continue
