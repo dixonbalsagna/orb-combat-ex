@@ -399,8 +399,8 @@ func _roof_spot(S: SimState) -> Array:
 	for h in S.buildings:
 		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0:
 			continue
-		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
-			for up in [200.0, 450.0, 750.0]:
+		for dx in [-700.0, -500.0, -350.0, 350.0, 500.0, 700.0]:      # inside the box round the player (roof.json capAsideBh, 10 bh = 750), as World's roof_send_check stages it
+			for up in [200.0, 450.0, 600.0]:
 				var spot: Array = [SimWrap.wrap(h.x + dx), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + up, h.idx]
 				_roof_put(S, spot)
 				if _roof_plan(S, h.idx) != null:
@@ -557,6 +557,11 @@ func _roof() -> void:
 	WorldBrunt.setRoof(true)
 	var spot: Array = _roof_spot(S)
 	WorldBrunt.setRoof(false)
+	if spot.is_empty():
+		ok(false, "the opening world has a house with a planned roof send inside the box round the player (the roof rows stage their spot there)")
+		SimCore.dispose(S)
+		WorldBrunt.setRoof(was)
+		return
 	_roof_put(S, spot)
 	S.fighters[1].splashed.append(WorldBrunt.MARK_ROOF)
 	var e := SimState.FxEvent.new()
