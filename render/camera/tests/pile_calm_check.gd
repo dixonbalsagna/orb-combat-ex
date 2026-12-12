@@ -17,7 +17,8 @@ extends SceneTree
 ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
 ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
 ##   idle      carry-frame (docs/sim/fall-flight-api.md): with Simulation's flight slots made and nothing carried, the picture is the same as
-##             with none, every tick (gate 1000, 1200 ticks)
+##             with none, every tick (gate 1000 and 1004, 1200 ticks). The row says which run has the slots itself, so it reads the same whatever the
+##             data's switch says (horde.json flight.enabled, on in Orb's build), and it fails if either run isn't what it says
 ##   carry     carry-frame: a felled body carried to a flight slot (SimHorde.carry, driven by hand after the step with Encounter's own carry
 ##             held by DirHorde.noCarryForTests, as fall_flight_check does) gives the
 ##             picture the same body flying on in its place gives, every tick from the start to 300 ticks past the carry, while the two
@@ -26,7 +27,7 @@ extends SceneTree
 ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
-## --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
+## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
 ## The last line is "pile_calm_check: N checks passed" or the count failed.
 
 const VW: float = 1280.0
@@ -220,16 +221,17 @@ static func _max10(ts: Array) -> int:
 
 
 ## One run: "gate", "stand" or "two" players, the kept target on or off, the switch on or off. Returns the readings, and every drawn
-## camera value of every tick (for the inert rows).
-func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false, carry: bool = true) -> Dictionary:
+## camera value of every tick (for the inert rows). slots: whether the flight slots are made, true or false, said by a row that needs one; null
+## follows --flight, else the data's switch.
+func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false, carry: bool = true, slots = null) -> Dictionary:
 	DirInterrupt.data().target.enabled = tgt
 	var su: Dictionary = PLAYS.duplicate(true)
 	su["aiLevel"] = LEVELS[(seed - 1000) % 3]
 	su = WorldDefault.apply(su, seed, true)
 	if duel:
 		su["horde"] = false
-	if flight and not duel:
-		su["hordeFlight"] = true
+	if not duel and (slots != null or flight):
+		su["hordeFlight"] = true if slots == null else bool(slots)
 	DirHorde.noCarryForTests = not carry   # carry false: the flight slots made, nothing carried (Encounter's carry held)
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed, {"p1": duel, "p2": not (who == "two") and not duel}, su)
@@ -242,7 +244,7 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 		p.seed = seed * 31 + s
 		pads.append(p)
 	var rig: SplitRig = _rig(S, calm)
-	var r := {"n": 0, "box": 0, "off": 0, "moved": [], "earned": 0, "drift": [], "zoom": [], "zmax": 0.0, "cuts": 0, "wind": 0, "brk": 0, "still": 0, "tin": 0, "tn": 0, "frames": PackedStringArray()}
+	var r := {"n": 0, "box": 0, "off": 0, "moved": [], "earned": 0, "drift": [], "zoom": [], "zmax": 0.0, "cuts": 0, "wind": 0, "brk": 0, "still": 0, "tin": 0, "tn": 0, "bodies": S.fighters.size(), "carried": 0, "frames": PackedStringArray()}
 	var prev: SplitFrame = null
 	var ema := 0.0
 	var d_s := 0
@@ -266,6 +268,7 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 		for e in ev:
 			if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_carry":
 				carried += 1
+				r.carried += 1
 		S.out.fx.clear()
 		S.out.feed.clear()
 		rig.step(S, VW, VH, ev)
@@ -482,6 +485,26 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
 	SimCore.dispose(Y)
 	DirHorde.noCarryForTests = false
 	return r
+
+
+## The idle row: no flight slots against flight slots made and nothing carried, each run told which it is. Two seeds: the bodies' middle, which
+## once counted the parked slots, is read only by the landscape and angled shots, and 1004 has one at once on main's data (1000 has none there).
+func _idle_row() -> void:
+	var first: Array = []   # each seed's first tick the two pictures differ, -1 never
+	var staged: bool = true
+	var said: String = ""
+	for seed in [1000, 1004]:
+		var i_off: Dictionary = _run(seed, "gate", false, true, 1200, false, true, false)
+		var i_on: Dictionary = _run(seed, "gate", false, true, 1200, false, false, true)
+		staged = staged and int(i_off.bodies) == SimHorde.placeEnd() and int(i_on.bodies) > SimHorde.placeEnd() and int(i_off.carried) == 0 and int(i_on.carried) == 0
+		said = "%d bodies against %d, %d and %d carried" % [i_on.bodies, i_off.bodies, i_on.carried, i_off.carried]
+		var at: int = -1 if i_on.frames.size() == i_off.frames.size() else 0
+		for t in range(mini(i_on.frames.size(), i_off.frames.size())):
+			if i_on.frames[t] != i_off.frames[t]:
+				at = t
+				break
+		first.append(at)
+	ok(staged and first == [-1, -1], "idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick %s, -1 is never; %s)" % [str(first), said])
 
 
 func _carry_rows() -> void:
@@ -721,6 +744,11 @@ func _init() -> void:
 		print("pile_calm_check: roof %s" % ["passed" if fails == 0 else "FAILED"])
 		quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--idle"):
+		_idle_row()
+		print("pile_calm_check: idle row %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(1 if fails > 0 else 0)
+		return
 	if neg or OS.get_cmdline_user_args().has("--carry"):
 		_carry_rows()
 		print("pile_calm_check: %s %s" % ["negative control" if neg else "carry rows", "passed" if fails == 0 else "FAILED"])
@@ -756,12 +784,7 @@ func _init() -> void:
 	if flight:
 		ok(carried > 0, "flight: Encounter's carry carried %d felled bodies over the runs" % carried)
 	else:
-		var was: bool = flight
-		var i_off: Dictionary = _run(1000, "gate", false, true, 1200)
-		flight = true
-		var i_on: Dictionary = _run(1000, "gate", false, true, 1200, false, false)
-		flight = was
-		ok(i_on.frames == i_off.frames, "idle: with the flight slots made and nothing carried, the picture is the same as with none (1200 ticks)")
+		_idle_row()
 		_carry_rows()
 	if fails == 0:
 		print("pile_calm_check: %d checks passed" % checks)

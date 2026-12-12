@@ -1,0 +1,156 @@
+calm-own-switch: scratch trees of 193f6d161, main's data and Orb's full state
+
+== the old check, Orb's state ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 98.9% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 1.5 a minute, 0 inside 2 s of the last (and 4.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1000: zoom: at most 2% in a second, at most 2 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 27.9% of the time, against 20.3% with the switch off
+ok    gate 1000: calmer: the drift turned 4.5 times a minute, against 51.0 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.6% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 7.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 1 turns in any 10 s (2 in all)
+ok    gate 1001: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 98.4% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 7.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1002: zoom: at most 18% in a second, at most 0 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+FAIL  wind-up: over the three gate runs (2.0 minutes) the exception fired 4.5 times a minute
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 98.3% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 1.5 a minute, 0 inside 2 s of the last (and 6.0 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 4 turns in any 10 s (7 in all)
+ok    stand 1000: zoom: at most 0% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 5.1% of the time, against 1.3% with the switch off
+ok    target: with the kept target on, the target in the picture 97.9% of 1664 ticks within 30 bh
+FAIL  idle: with the flight slots made and nothing carried, the picture is the same as with none (1200 ticks)
+ok    carry 1000 gate, switch on, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 457, 301 ticks the same after it (landed at tick 462), it was the focus
+ok    carry 1001 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 2 -> 5 at tick 235, 74 ticks the same after it (landed at tick 240), the matches part at tick 309, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 gate, switch off, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing)
+ok    carry 1001 gate, switch off, fall 2: carried 2 -> 5 at tick 530, 97 ticks the same after it (landed at tick 535), the matches part at tick 627, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 2 of 41 checks FAILED
+exit 1
+
+== the new idle row with its fault put back, main's data ==
+FAIL  idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, 36], -1 is never; 9 bodies against 5, 0 and 0 carried)
+pile_calm_check: idle row FAILED
+exit 1
+
+== the new idle row, main's data ==
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+pile_calm_check: idle row passed
+exit 0
+
+== the new idle row with its fault put back, Orb's state ==
+FAIL  idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [51, 51], -1 is never; 9 bodies against 5, 0 and 0 carried)
+pile_calm_check: idle row FAILED
+exit 1
+
+== the new idle row, Orb's state ==
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+pile_calm_check: idle row passed
+exit 0
+
+== the whole new check, main's data ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 99.7% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 3.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 3 turns in any 10 s (5 in all)
+ok    gate 1000: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 30.5% of the time, against 20.0% with the switch off
+ok    gate 1000: calmer: the drift turned 7.5 times a minute, against 19.5 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.9% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 3 turns in any 10 s (4 in all)
+ok    gate 1001: zoom: at most 19% in a second, at most 1 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 99.5% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 3.0 a minute, 0 inside 2 s of the last (and 3.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1002: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    wind-up: over the three gate runs (2.0 minutes) the exception fired 0.0 times a minute
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.8% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 1 turns in any 10 s (1 in all)
+ok    stand 1000: zoom: at most 19% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 18.6% of the time, against 1.4% with the switch off
+ok    target: with the kept target on, the target in the picture 99.2% of 1595 ticks within 30 bh
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+ok    carry 1000 gate, switch on, fall 1: carried 4 -> 5 at tick 163, 301 ticks the same after it (landed at tick 169), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 420, 301 ticks the same after it (landed at tick 518)
+ok    carry 1001 gate, switch on, fall 1: carried 4 -> 5 at tick 314, 301 ticks the same after it (landed at tick 319), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1000 gate, switch off, fall 1: carried 4 -> 5 at tick 163, 301 ticks the same after it (landed at tick 169)
+ok    carry 1001 gate, switch off, fall 2: carried 3 -> 5 at tick 382, 301 ticks the same after it (landed at tick 387)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 41 checks passed
+exit 0
+
+== the whole new check, Orb's state ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 98.9% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 1.5 a minute, 0 inside 2 s of the last (and 4.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1000: zoom: at most 2% in a second, at most 2 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 27.9% of the time, against 20.3% with the switch off
+ok    gate 1000: calmer: the drift turned 4.5 times a minute, against 51.0 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.6% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 7.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 1 turns in any 10 s (2 in all)
+ok    gate 1001: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 98.4% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 7.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1002: zoom: at most 18% in a second, at most 0 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+FAIL  wind-up: over the three gate runs (2.0 minutes) the exception fired 4.5 times a minute
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 98.3% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 1.5 a minute, 0 inside 2 s of the last (and 6.0 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 4 turns in any 10 s (7 in all)
+ok    stand 1000: zoom: at most 0% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 5.1% of the time, against 1.3% with the switch off
+ok    target: with the kept target on, the target in the picture 97.9% of 1664 ticks within 30 bh
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+ok    carry 1000 gate, switch on, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 457, 301 ticks the same after it (landed at tick 462), it was the focus
+ok    carry 1001 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 2 -> 5 at tick 235, 74 ticks the same after it (landed at tick 240), the matches part at tick 309, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 gate, switch off, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing)
+ok    carry 1001 gate, switch off, fall 2: carried 2 -> 5 at tick 530, 97 ticks the same after it (landed at tick 535), the matches part at tick 627, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 1 of 41 checks FAILED
+exit 1
