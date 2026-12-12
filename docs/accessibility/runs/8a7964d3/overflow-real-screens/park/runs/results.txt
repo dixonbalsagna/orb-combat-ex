@@ -1,0 +1,93 @@
+on HEAD 8a7964d3b with wound-card-fit, its grant and this patch applied to a fresh copy:
+overflow_check: 40 overflows recorded, 40 found, 0 new, 0 fixed and still listed
+OVERFLOW: 0 failed
+gate: bash --script res://tools/l10n/overflow_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://tools/l10n/overflow_check.gd: the verdict line reports no failures
+
+control, four pseudo strings made far longer (a region name, two match and quit questions, How to play's text):
+overflow_check: 40 overflows recorded, 212 found, 172 new, 0 fixed and still listed
+OVERFLOW: 172 failed
+  its new lines at 1280x720:
+  how to play, keyboard | 1280x720 dp 1.0 | longer
+  how to play, keyboard, first run | 1280x720 dp 1.0 | longer
+  how to play, keyboard, two players | 1280x720 dp 1.0 | longer
+  how to play, keyboard, two players, first run | 1280x720 dp 1.0 | longer
+  how to play, pad | 1280x720 dp 1.0 | longer
+  how to play, pad, first run | 1280x720 dp 1.0 | longer
+  match-over card, nobody won, rail | 1280x720 dp 1.0 | longer
+  pause menu, quit question | 1280x720 dp 1.0 | longer
+  pause menu, quit question, rail | 1280x720 dp 1.0 | longer
+  start menu, quit question, rail | 1280x720 dp 1.0 | longer
+  wound card: CORE: BATTERED | 1280x720 dp 1.0 | longer
+  wound card: CORE: BOILED | 1280x720 dp 1.0 | longer
+  wound card: CORE: BROKEN | 1280x720 dp 1.0 | longer
+  wound card: CORE: BRUISED | 1280x720 dp 1.0 | longer
+  wound card: CORE: SCALDED | 1280x720 dp 1.0 | longer
+  wound card: CORE: STRAINED | 1280x720 dp 1.0 | longer
+  wound card: RATTLED: HEAD · CORE · ARMS · LEGS | 1280x720 dp 1.0 | longer
+  wound card: RATTLED: HEAD · CORE · ARMS · LEGS · MANTLE | 1280x720 dp 1.0 | longer
+
+control, the line that closes the menu before reopening it taken out:
+overflow_check: the HUD did not open the start menu (from a match)
+overflow_check: the HUD did not open the start menu (outside a match)
+OVERFLOW: 2 failed
+
+control, a stand-in world_plan six times too wide (scratch only):
+overflow_check: 40 overflows recorded, 64 found, 24 new, 0 fixed and still listed
+OVERFLOW: 24 failed
+  NEW overflow, not on the list: world card: FOLD FLICKERS | 1024x576 dp 1.0 | english
+  NEW overflow, not on the list: world card: FOLD FLICKERS | 1080x2340 dp 2.8 | longer
+  NEW overflow, not on the list: world card: FOLD FLICKERS | 1170x2532 dp 3.0 | longer
+
+  RATTLED's second line is measured for 2 region lists: head+core+arms+legs, head+core+arms+legs+mantle
+  English: 0 of 47 wound card titles do not fit their card at the text floor somewhere
+  English: 0 of 4 banners leave the screen or cover a plate somewhere
+  pseudo: 2 of 47 wound card titles do not fit their card at the text floor somewhere
+  pseudo: 0 of 4 banners leave the screen or cover a plate somewhere
+Not checked here (no plan() to call without a live fighter model): the nameplates and their chips (UiPlate cuts a long name with an ellipsis), the control legend (UiHints.plan), the prompt row and the How to play stances table's cells.
+Not checked (no plan to ask): world cards (FOLD FLICKERS, THE FOLD, THE PLANET RETURNS): UiCards has no world_plan
+
+LIST COMPUTER, english (1):
+  start menu, mode list, rail | 1280x720 dp 1.0 | english
+LIST COMPUTER, longer (0):
+LIST PHONE, english (20):
+  match-over card, nobody won, rail | 2400x1080 dp 2.6 | english
+  match-over card, nobody won, rail | 2532x1170 dp 3.0 | english
+  match-over card, one player, rail | 2400x1080 dp 2.6 | english
+  match-over card, one player, rail | 2532x1170 dp 3.0 | english
+  match-over card, two players, rail | 2400x1080 dp 2.6 | english
+  match-over card, two players, rail | 2532x1170 dp 3.0 | english
+  pause menu, rail | 2400x1080 dp 2.6 | english
+  pause menu, rail | 2532x1170 dp 3.0 | english
+  pause menu, with the join line, rail | 2400x1080 dp 2.6 | english
+  pause menu, with the join line, rail | 2532x1170 dp 3.0 | english
+  start menu, mode list, rail | 2400x1080 dp 2.6 | english
+  start menu, mode list, rail | 2532x1170 dp 3.0 | english
+  start menu, setup page, 1 player, rail | 2400x1080 dp 2.6 | english
+  start menu, setup page, 1 player, rail | 2532x1170 dp 3.0 | english
+  start menu, setup page, 2 players, rail | 2400x1080 dp 2.6 | english
+  start menu, setup page, 2 players, rail | 2532x1170 dp 3.0 | english
+  start menu, single screen, 1 player | 360x640 dp 1.0 touch | english
+  start menu, single screen, 1 player | 360x640 dp 1.0 | english
+  start menu, single screen, 2 players | 360x640 dp 1.0 touch | english
+  start menu, single screen, 2 players | 360x640 dp 1.0 | english
+LIST PHONE, longer (19):
+  how to play, keyboard | 2532x1170 dp 3.0 | longer
+  how to play, keyboard | 360x640 dp 1.0 | longer
+  how to play, keyboard, first run | 360x640 dp 1.0 | longer
+  how to play, keyboard, two players | 2532x1170 dp 3.0 | longer
+  how to play, keyboard, two players | 360x640 dp 1.0 | longer
+  how to play, keyboard, two players, first run | 360x640 dp 1.0 | longer
+  how to play, pad | 2532x1170 dp 3.0 | longer
+  how to play, pad | 360x640 dp 1.0 | longer
+  how to play, pad, first run | 360x640 dp 1.0 | longer
+  how to play, touch | 2532x1170 dp 3.0 touch | longer
+  how to play, touch | 360x640 dp 1.0 touch | longer
+  how to play, touch, first run | 360x640 dp 1.0 touch | longer
+  pause menu | 360x640 dp 1.0 touch | longer
+  pause menu | 360x640 dp 1.0 | longer
+  pause menu | 390x844 dp 1.0 touch | longer
+  pause menu | 390x844 dp 1.0 | longer
+  wound card: ARMOUR OPEN: CHEST | 360x640 dp 1.0 | longer
+  wound card: ARMOUR OPEN: CHEST | 390x844 dp 1.0 | longer
+  wound card: CORE: OVERHEATED | 360x640 dp 1.0 | longer

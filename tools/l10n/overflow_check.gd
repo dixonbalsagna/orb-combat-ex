@@ -1,8 +1,13 @@
 extends SceneTree
 ## The pseudo-locale against the real layout and the real font (Accessibility and Localization). It lays out each
-## screen with ui/data and then with localization/pseudo/ui/data (tools/l10n/pseudo.mjs --write), using the widgets'
-## own plan() functions, lists what fits with English but not with the longer text, and checks which scripts the
-## game's one font can draw.
+## screen with ui/data and then with localization/pseudo/ui/data (tools/l10n/pseudo.mjs --write), lists what does not
+## fit, and checks which scripts the game's one font can draw.
+##
+## The rule: each screen is asked with the widget's own plan(), with the features as ui/data/features.json ships them.
+## The start menu, the pause menu, the match-over card and How to play are asked through a real HUD (menu_plan,
+## pause_menu_plan, howto_plan), so they get the same inputs the game gives them. Where the Rail is usable and a Rail
+## page does not fit, that is a failure of its own ("..., rail"), whatever the game falls back to. A widget with no
+## plan to ask is listed as not checked: this file keeps no copy of a layout.
 ##
 ## It is a ratchet. Every overflow there is today is recorded in tools/l10n/overflow_known.json, one line each:
 ## "what | screen size | longer" (fits in English, not in the longer text) or "... | english" (does not fit even in
@@ -12,14 +17,15 @@ extends SceneTree
 ##     godot --headless --path . --script res://tools/l10n/overflow_check.gd              check
 ##     godot --headless --path . --script res://tools/l10n/overflow_check.gd -- --write   rewrite the list
 ##
-## Changes nothing but the list, and only with --write: it swaps the tables inside UiData for this process. It ends on
+## Changes nothing but the list, and only with --write (and its own preferences file): it swaps the tables inside UiData for this process. It ends on
 ## "OVERFLOW: N failed" (N = new + fixed). Exit 0 when N is 0; 1 otherwise, or when the pseudo files or the list are
-## missing. The screens it cannot reach this way (the plates, the legend, the prompt row) are listed as not checked.
+## missing. The screens it cannot reach (the plates, the legend, the prompt row) are listed as not checked.
 
 const SRC_DIR := "res://ui/data/"
 const PSEUDO_DIR := "res://localization/pseudo/ui/data/"
 const NAMES := ["terms", "options", "settings", "howto", "hints", "stances", "reads", "feedback", "send", "glyphs"]
 const KNOWN := "res://tools/l10n/overflow_known.json"
+const WORLD_CARDS := ["fold_flicker", "fold_start", "unfold"]   # the cards drawn as one line at the screen's centre (ui_event_hub.gd _world)
 
 # Viewports from hud_check's lists: desktop, the Steam Deck, a small window, phones both ways, and two small browser windows.
 const CASES := [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6],
@@ -48,6 +54,9 @@ var newly_bad := 0
 var cut_desktop: PackedStringArray = []   # the Settings rows whose English help is cut at 1920x1080
 var found: Dictionary = {}                 # this run's overflows, as the lines of the list
 var laid_out := 0                          # layouts planned: none would mean the check saw nothing
+var hud: UiHud                             # one real HUD, resized for each case
+var broken: PackedStringArray = []         # reasons the check itself could not do its work
+var not_checked: PackedStringArray = []    # widgets with no plan to ask
 
 
 func _initialize() -> void:
@@ -59,11 +68,25 @@ func _initialize() -> void:
 		print("overflow_check: no pseudo-locale at %s (run node tools/l10n/pseudo.mjs --write)" % PSEUDO_DIR)
 		quit(1)
 		return
+	_run.call_deferred()
+
+
+func _run() -> void:
+	UiData.ensure()
+	# Opening the menu reads and writes the player's remembered choices: the check keeps its own file, so it neither
+	# depends on this machine's saved setup nor touches it.
+	UiPrefs.path = "user://overflow_check_prefs.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(UiPrefs.path)
+	UiFeedback.info_override = {"version": "0.1.10", "commit": "0123456789abcdef", "date": "2026-12-31"}   # a shipped build prints its version line
+	await _make_hud()
 	_fonts()
-	_screens()
+	await _screens()
 	_cards_and_banner()
 	lines.append("")
 	lines.append("Not checked here (no plan() to call without a live fighter model): the nameplates and their chips (UiPlate cuts a long name with an ellipsis), the control legend (UiHints.plan), the prompt row and the How to play stances table's cells.")
+	for nc in not_checked:
+		lines.append("Not checked (no plan to ask): %s" % nc)
 	lines.append("overflow_check: %d screen layouts fit in English but not in the pseudo-locale" % newly_bad)
 	var failed: int = _ratchet()
 	print("\n".join(lines))
@@ -75,6 +98,11 @@ func _ratchet() -> int:
 	var now: Array = found.keys()
 	now.sort()
 	lines.append("")
+	for why in broken:
+		lines.append("overflow_check: %s" % why)
+	if not broken.is_empty():
+		lines.append("OVERFLOW: %d failed" % broken.size())
+		return broken.size()
 	if laid_out == 0:
 		lines.append("overflow_check: no layout was planned, so nothing was checked")
 		lines.append("OVERFLOW: 1 failed")
@@ -88,6 +116,7 @@ func _ratchet() -> int:
 			return 1
 		f.store_string(JSON.stringify(out, "  ") + "\n")
 		f.close()
+		lines.append_array(_split(now))
 		lines.append("overflow_check: wrote %d lines to %s" % [now.size(), KNOWN])
 		lines.append("OVERFLOW: 0 failed")
 		return 0
@@ -96,6 +125,7 @@ func _ratchet() -> int:
 		lines.append("overflow_check: no recorded list at %s (run with -- --write)" % KNOWN)
 		lines.append("OVERFLOW: 1 failed")
 		return 1
+	lines.append_array(_split(now))
 	var new_ones: PackedStringArray = []
 	var fixed: PackedStringArray = []
 	for k in now:
@@ -162,30 +192,156 @@ func _fonts() -> void:
 	lines.append("")
 
 
+## A real HUD to ask. It is never drawn: its plan functions are.
+func _make_hud() -> void:
+	hud = UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], [UiData.display_name("protagonist"), UiData.display_name("anti_hero")])
+	await process_frame
+
+
+## Give the HUD the case's screen. False (and the check fails) if it did not take it: a wrong size would pass quietly.
+func _size_hud(sz: Vector2, dpv: float, touch: bool) -> bool:
+	root.size = Vector2i(sz)   # a headless window is 64 by 64: anything that asks the viewport gets the case's own size
+	hud.size = sz
+	hud.set_option("touch_ui", touch)
+	hud.set_density(dpv)
+	await process_frame
+	if hud.layout.vp != sz or hud.layout.touch_ui != touch:
+		var why := "the HUD is %s touch %s, the case %s touch %s" % [str(hud.layout.vp), str(hud.layout.touch_ui), str(sz), str(touch)]
+		if not broken.has(why):
+			broken.append(why)
+		return false
+	return true
+
+
+## Open the start menu as the game does. show_start_menu does nothing while a menu is already up, so it is closed
+## first; and the check fails if the HUD did not take what was asked, or every case would quietly be the last one.
+func _open_menu(mid: bool) -> void:
+	hud._notice_open = false
+	hud._menu_kind = false
+	hud.show_start_menu(mid)
+	if not hud.is_start_menu_open() or hud._menu_mid != mid:
+		var why := "the HUD did not open the start menu (%s a match)" % ("from" if mid else "outside")
+		if not broken.has(why):
+			broken.append(why)
+
+
+## The start menu as the player's screen shows it: the mode list, the setup page and the Quit question; where the Rail
+## cannot hold a page (or is not usable at all), the single screen the HUD falls back to as well.
+func _menus(results: Dictionary, vt: String, which: int, touch: bool) -> void:
+	var usable: bool = UiData.feature("menu_modes") and UiRail.usable(hud.layout.vp, touch)
+	for dev in ["kbd", "pad"]:
+		hud._set_device = dev
+		for players in [1, 2]:
+			for mid in [false, true]:
+				_open_menu(mid)   # as the game opens it, at boot or from a match
+				hud._set_device = dev
+				hud._menu_cfg["players"] = players
+				hud._menu_focus = 0
+				var rail_ok := true
+				if usable:
+					hud._menu_page = UiMenu.PAGE_SETUP
+					var sp: Dictionary = hud.menu_plan()
+					_put(results, "start menu, setup page, %d player%s, rail" % [players, "s" if players > 1 else ""], vt, which, sp, "")
+					hud._menu_page = UiMenu.PAGE_MODES
+					hud._menu_tip = true   # a first visit with no controller says one feels best: the longest the list gets
+					var ml: Dictionary = hud.menu_plan()
+					_put(results, "start menu, mode list, rail", vt, which, ml, "")
+					rail_ok = bool(sp["fits"]) and bool(ml["fits"])
+				if not usable or not rail_ok:
+					hud._menu_page = ""
+					_put(results, "start menu, single screen, %d player%s" % [players, "s" if players > 1 else ""], vt, which, hud.menu_plan(), "")
+		_open_menu(false)
+		hud._set_device = dev
+		hud._menu_page = UiMenu.PAGE_QUIT
+		hud._menu_focus = 1
+		_put(results, "start menu, quit question%s" % (", rail" if usable else ""), vt, which, hud.menu_plan(), "")
+	hud._notice_open = false
+	hud._menu_kind = false
+	hud._menu_page = ""
+
+
+## The pause menu with its match facts and join line, its two questions, and the match-over card.
+func _pauses(results: Dictionary, vt: String, which: int, touch: bool) -> void:
+	var usable: bool = UiRail.usable(hud.layout.vp, touch)
+	var names: Array = ["protagonist", "anti_hero", "empress", "cyborg"].map(func(id): return UiData.display_name(id))
+	var longest := 0
+	for i in range(names.size()):
+		if str(names[i]).length() > str(names[longest]).length():
+			longest = i
+	for m in hud.hub.models:
+		m.name = str(names[longest])
+	hud.hub.damage = {"structures": 999, "craters": 999}
+	# [name, confirm, quit question, over, player two is the computer, nobody won]
+	var states: Array = [["pause menu", false, false, false, false, false], ["pause menu, with the join line", false, false, false, true, false],
+		["pause menu, new match question", true, false, false, false, false], ["pause menu, quit question", false, true, false, false, false],
+		["match-over card, one player", false, false, true, true, false], ["match-over card, two players", false, false, true, false, false],
+		["match-over card, nobody won", false, false, true, true, true]]
+	for stt in states:
+		for dev in ["kbd", "pad"]:
+			(hud.hub.models[0] as UiFighterModel).ai = false
+			(hud.hub.models[1] as UiFighterModel).ai = bool(stt[4])
+			hud.set_join_available(true, dev == "kbd")
+			hud._set_device = dev
+			hud._pm_open = true
+			hud._pm_confirm = bool(stt[1])
+			hud._pm_quit = bool(stt[2])
+			hud._pm_over = bool(stt[3])
+			hud.hub.no_contest = bool(stt[5])
+			hud.hub.winner = 0 if (bool(stt[3]) and not bool(stt[5])) else -1
+			hud._pm_focus = 0
+			var p: Dictionary = hud.pause_menu_plan()
+			_put(results, str(stt[0]), vt, which, p, "")
+			if usable:
+				_put(results, "%s, rail" % stt[0], vt, which, {"fits": p.has("rail") and bool(p["fits"])}, "")
+	hud._pm_open = false
+	hud._pm_over = false
+	hud._pm_confirm = false
+	hud._pm_quit = false
+	hud.hub.winner = -1
+	hud.hub.no_contest = false
+
+
+## How to play as each player sees it: keyboard (one, or two sharing it), pad, touch; all the pages, and the first run's.
+func _howtos(results: Dictionary, vt: String, which: int, touch: bool) -> void:
+	var variants: Array = [["touch", "touch", 1]] if touch else [["keyboard", "kbd", 1], ["keyboard, two players", "kbd", 2], ["pad", "xbox", 1]]
+	for v in variants:
+		for first in [false, true]:
+			for i in range(2):
+				var m: UiFighterModel = hud.hub.models[i]
+				m.ai = i >= int(v[2])
+				m.device = str(v[1])
+			hud._howto_first = first
+			hud._howto_page = 0
+			hud._howto_tab = -1
+			hud._howto_scroll = 0
+			var p: Dictionary = hud.howto_plan()
+			_put(results, "how to play, %s%s" % [v[0], ", first run" if first else ""], vt, which, p, "cs")
+	for m in hud.hub.models:
+		m.device = "kbd"
+
+
 ## One screen at every case, English then pseudo: {tag: [fits_en, fits_pseudo, note]}.
 func _screens() -> void:
 	lines.append("Screens: fits in English / fits in the pseudo-locale (cs is the type scale a card shrank to)")
 	var vo := {"camera_zoom": 7.0, "pad_preset": "arena", "left_handed": false, "thickness": 1.0, "hitstop_scale": 0.5}
-	var cfg := {"players": 1, "p1": "kb", "p2": "kb", "intros": true, "reduce_flashing": true, "shake": true, "captions": true, "guide": true}
 	var results: Dictionary = {}
 	for which in [0, 1]:
 		_use(src if which == 0 else pseudo)
 		for cs in CASES:
 			var sz: Vector2 = cs[0]
 			var dpv: float = cs[1]
-			root.size = Vector2i(sz)   # a headless window is 64 by 64: anything that asks the viewport gets the case's own size
 			for touch in [false, true]:
-				var lay := UiLayout.new()
-				lay.dp = dpv
-				lay.touch_ui = touch
-				lay.compute(sz, false)
+				if not await _size_hud(sz, dpv, touch):
+					continue
+				var lay: UiLayout = hud.layout
 				var vt := "%dx%d dp %.1f%s" % [int(sz.x), int(sz.y), dpv, " touch" if touch else ""]
 				_put(results, "notice (gate)", vt, which, UiNotice.plan(sz, lay.s, dpv, touch, {"focus": -1, "gate": true, "safe": lay.safe}), "can_scroll")
-				for players in [1, 2]:
-					cfg["players"] = players
-					_put(results, "start menu, %d player%s" % [players, "s" if players > 1 else ""], vt, which, UiMenu.plan(sz, lay.s, dpv, touch, {"focus": 0, "cfg": cfg, "mid_match": false, "safe": lay.safe, "not_now": true}), "")
-				for confirm in [false, true]:
-					_put(results, "pause menu%s" % (", confirm" if confirm else ""), vt, which, UiPause.plan(sz, lay.s, dpv, touch, {"focus": 0, "confirm": confirm}), "")
+				_menus(results, vt, which, touch)
+				_pauses(results, vt, which, touch)
 				var sp: Dictionary = UiSettings.plan(sz, lay.s, dpv, touch, {"focus": 1, "scroll": 0.0}, vo)
 				# The foot shows the focused row's help in help_lines lines and ends a longer one in "..." (UiSettings.draw).
 				var cut := 0
@@ -196,14 +352,12 @@ func _screens() -> void:
 							cut_desktop.append(str(rec.get("key", rec.get("label", "?"))))
 				sp["cut"] = cut
 				_put(results, "settings", vt, which, sp, "cut")
-				var npages: int = (UiData.howto().get("pages", []) as Array).size()
-				for pg in range(npages):
-					_put(results, "how to play, page %d" % (pg + 1), vt, which, UiHowto.plan(sz, lay.s, dpv, touch, pg, "xbox", 0), "cs")
+				_howtos(results, vt, which, touch)
 				for st in [UiFeedback.STATE_WRITE, UiFeedback.STATE_COPIED, UiFeedback.STATE_REVIEW]:
 					_put(results, "feedback, %s" % st, vt, which, UiFeedback.plan(sz, lay.s, dpv, touch, st), "")
 				if not touch:
 					for ph in UiLoading.PHASES:
-						_put(results, "loading, %s" % ph, vt, which, UiLoading.plan(sz, lay.s, 1.0, lay.safe, {"phase": ph, "progress": 0.5}), "")
+						_put(results, "loading, %s" % ph, vt, which, UiLoading.plan(sz, lay.s, dpv, lay.safe, {"phase": ph, "progress": 0.5}), "")
 				if sz.y > sz.x:
 					_put(results, "turn your phone", vt, which, UiTurn.plan(sz, lay.s, dpv), "")
 				var rect: Rect2 = lay.prompts[1]
@@ -249,7 +403,7 @@ func _put(results: Dictionary, screen: String, vt: String, which: int, p: Dictio
 	var per: Dictionary = results[screen]
 	if not per.has(vt):
 		per[vt] = [true, true, "", ""]
-	per[vt][which] = bool(p.get("fits", true))
+	per[vt][which] = bool(per[vt][which]) and bool(p.get("fits", true))
 	# What the screen gave up to fit, worth knowing even when it fits: a scroll, a smaller type, help cut short.
 	if extra != "" and p.has(extra):
 		var v = p[extra]
@@ -270,6 +424,12 @@ func _cards_and_banner() -> void:
 	var en_banners: PackedStringArray = []
 	var en_subs: Array = []
 	var en_bad: Dictionary = {}              # the lines that already fail in English
+	var en_world: Dictionary = {}
+	_use(src)
+	for wk in WORLD_CARDS:
+		en_world[wk] = UiData.t("card." + wk)
+	var region_sets: Array = _region_sets()
+	lines.append("  RATTLED's second line is measured for %d region lists: %s" % [region_sets.size(), ", ".join(PackedStringArray(region_sets.map(func(x): return "+".join(PackedStringArray(x)))))])
 	for which in [0, 1]:
 		_use(src if which == 0 else pseudo)
 		var titles: PackedStringArray = []
@@ -281,7 +441,7 @@ func _cards_and_banner() -> void:
 				titles.append(UiData.fmt("card.internal", {"region": T["region"][rk], "stage": T["internal_stage"][sk]}))
 		var pairs: Array = []   # [title, second line]: a card's "_sub" words are drawn under its title, not as a title (UiCards.plan)
 		for ck in T.get("card", {}):
-			if ck in ["region_stage", "internal"]:
+			if ck in ["region_stage", "internal"] or ck in WORLD_CARDS:
 				continue
 			if str(ck).ends_with("_sub"):
 				var head: String = str(ck).trim_suffix("_sub")
@@ -290,12 +450,15 @@ func _cards_and_banner() -> void:
 				pairs.append([UiData.t("card." + head), UiData.fmt("card." + ck, {"n": 9})])
 				continue
 			titles.append(UiData.fmt("card." + ck, {"n": 9, "station": str(T.get("station", {}).get("chest", "")), "stage": str(T.get("chip_stage", {}).get("2", ""))}))
+		# RATTLED's second line is the list of the fighter's regions: the longest it can be is all of them (ui_event_hub.gd).
+		for regions in region_sets:
+			pairs.append([UiData.t("card.facade_crack"), " · ".join((regions as Array).map(func(x): return UiData.t("region." + str(x))))])
 		var banners: PackedStringArray = []
 		for v in (T.get("banner_rename", {}) as Dictionary).values():
-			banners.append(str(v))
+			banners.append(str(v).to_upper())   # a move's banner is drawn in capitals (ui_event_hub.gd)
 		banners.append(UiData.fmt("state.chain", {"n": 5}))
 		if which == 0:
-			en_subs = pairs.map(func(pr): return str(pr[1]))
+			en_subs = pairs.map(func(pr): return str(pr[1]) if str(pr[0]) != UiData.t("card.facade_crack") else "RATTLED: " + str(pr[1]))
 			en_titles = titles.duplicate()
 			en_banners = banners.duplicate()
 		var label: String = "English" if which == 0 else "pseudo"
@@ -311,19 +474,14 @@ func _cards_and_banner() -> void:
 			root.size = Vector2i(sz)
 			var r := Rect2(lay.cards[0].position, Vector2(lay.cards[0].size.x, lay.card_h))
 			if r.size.x > 0.0 and not lay.cards_none:
-				var g: float = r.size.y - 8.0 * s
-				var max_w: float = r.size.x - g - 34.0 * s
-				var fl: int = int(UiLook.text_floor)
 				for ti in range(titles.size()):
 					var t: String = titles[ti]
 					laid_out += 1
-					if UiText.width(t, fl) <= max_w:
-						continue
-					var parts: PackedStringArray = t.split(": ", false, 1)
-					var two: PackedStringArray = parts if parts.size() == 2 else UiText.wrap(t, fl, max_w)
-					var ok: bool = two.size() <= 2 and float(two.size()) * (float(fl) + 2.0) <= r.size.y
-					for l in two:
-						ok = ok and UiText.width(l, fl) <= max_w
+					var tp: Dictionary = UiCards.plan(t, "", r.size, s)
+					var tl: PackedStringArray = tp["lines"]
+					var ok: bool = float(tl.size()) * (float(tp["fs"]) + 2.0) <= r.size.y
+					for l in tl:
+						ok = ok and UiText.width(l, int(tp["fs"])) <= float(tp["max_w"])
 					if not ok:
 						if not card_bad.has(t):
 							card_bad[t] = []
@@ -356,16 +514,28 @@ func _cards_and_banner() -> void:
 							_found(sk, vt, true)
 						elif not en_bad.has(sk + vt):
 							_found(sk, vt, false)
-			var fs: int = UiText.px(clampf(sz.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
-			var room: float = lay.safe.size.x
-			if not lay.portrait:
-				var a: Rect2 = lay.plate[0]
-				var b: Rect2 = lay.plate[1]
-				room = maxf(a.position.x, b.position.x) - minf(a.end.x, b.end.x)
+			# World cards: centre lines. Only a plan of the widget's own can say where one stands.
+			var cards_script: GDScript = load("res://ui/widgets/ui_cards.gd")
+			if cards_script.get_script_method_list().any(func(mm): return str(mm["name"]) == "world_plan"):
+				for wk in WORLD_CARDS:
+					laid_out += 1
+					var wt: String = UiData.t("card." + wk)
+					var wr: Rect2 = (cards_script.call("world_plan", wt, lay.world_card, s) as Dictionary)["rect"]
+					if wr.position.x < 0.0 or wr.end.x > sz.x or wr.intersects(lay.plate[0]) or wr.intersects(lay.plate[1]):
+						var wkey: String = "world card: %s" % str(en_world[wk])
+						if which == 0:
+							en_bad[wkey + vt] = true
+							_found(wkey, vt, true)
+						elif not en_bad.has(wkey + vt):
+							_found(wkey, vt, false)
+			elif which == 0 and not_checked.is_empty():
+				not_checked.append("world cards (%s): UiCards has no world_plan" % ", ".join(PackedStringArray(WORLD_CARDS.map(func(k): return str(en_world[k])))))
+			# Banners: the widget's own box, which must stay on the screen and clear of the two plates.
 			for bi in range(banners.size()):
 				var bt: String = banners[bi]
 				laid_out += 1
-				if UiText.width(bt.to_upper(), fs) > room:
+				var box: Rect2 = UiCenter.banner_box(lay, s, bt)
+				if box.position.x < 0.0 or box.end.x > sz.x or box.intersects(lay.plate[0]) or box.intersects(lay.plate[1]):
 					if not banner_bad.has(bt):
 						banner_bad[bt] = []
 					banner_bad[bt].append(vt)
@@ -378,7 +548,35 @@ func _cards_and_banner() -> void:
 		lines.append("  %s: %d of %d wound card titles do not fit their card at the text floor somewhere" % [label, card_bad.size(), titles.size()])
 		for t in card_bad:
 			lines.append("      %s  at %s" % [t, ", ".join(PackedStringArray(card_bad[t]))])
-		lines.append("  %s: %d of %d banners are wider than the room between the plates somewhere" % [label, banner_bad.size(), banners.size()])
+		lines.append("  %s: %d of %d banners leave the screen or cover a plate somewhere" % [label, banner_bad.size(), banners.size()])
 		for t in banner_bad:
 			lines.append("      %s  at %s" % [t, ", ".join(PackedStringArray(banner_bad[t]))])
 	_use(src)
+
+
+## The distinct region lists among the four fighters, from the HUD's own models.
+func _region_sets() -> Array:
+	var out: Array = []
+	for pair in [["protagonist", "anti_hero"], ["empress", "cyborg"]]:
+		hud.setup(pair, [UiData.display_name(pair[0]), UiData.display_name(pair[1])])
+		for m in hud.hub.models:
+			if not out.has(m.regions):
+				out.append((m.regions as Array).duplicate())
+	return out
+
+
+## The list in four groups: a computer's screen first (a desktop size, no touch), English failures first.
+func _split(keys: Array) -> PackedStringArray:
+	var groups := {"COMPUTER, english": [], "COMPUTER, longer": [], "PHONE, english": [], "PHONE, longer": []}
+	for k in keys:
+		var part: PackedStringArray = str(k).split(" | ")
+		var vt: String = part[part.size() - 2]
+		var size: PackedStringArray = vt.split(" ")[0].split("x")
+		var computer: bool = vt.ends_with("dp 1.0") and int(size[0]) >= 1024 and int(size[0]) > int(size[1])
+		(groups["%s, %s" % ["COMPUTER" if computer else "PHONE", part[part.size() - 1]]] as Array).append(str(k))
+	var out: PackedStringArray = []
+	for g in groups:
+		out.append("LIST %s (%d):" % [g, (groups[g] as Array).size()])
+		for k in groups[g]:
+			out.append("  " + str(k))
+	return out
