@@ -43,6 +43,11 @@ var _t0 := Vector3.ZERO
 var _s0 := Vector3.ZERO
 var _S: SimState
 var version: int = 0                 # counts the tiles stored: the walk looks again when it moves
+var walks: int = 0                   # counts what makes a pane choose its tiles again: a tile stored, or a re-bake done that changed nothing (it stores none, but a camera
+                                    # that moved less than a step since is looked through again at it, as it always was), and wanted tiles put off with nothing after to bring them back
+var _owed: bool = false              # tiles a pane wanted were put off since it last chose
+var _kept: bool = false              # a re-bake was done and changed nothing since the panes last chose,
+var _walk_at: int = 0                # ... the frame they did
 const STORED_LOG: int = 64
 var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
 var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
@@ -61,10 +66,17 @@ static var _vclock: int = 0             # a capture's clock (steady_fill): it ru
 static var wet_deep: bool = RenderLook.WET_DEEP   # the depth in two bytes (RenderLook.WET_DEEP); --nowetdeep for one
 static var steady_fill: bool = false   # a capture's frames are slow by nature: its fill doesn't lean on the frame time, so a reel shows what play shows
 const LIP_OUT: float = 1.6          # a groove's lip reaches this many half widths from its line (WorldStore._lip's outer edge)
+const MARK_PAD: float = 1.0         # units past a mark's reach a re-bake still reads: the directions here are float32, the store's float64
+static var rebake_whole: bool = false   # tests only: a re-bake reads every node of its box, as it did
+static var reach_scale: float = 1.0     # tests only: a mark's reach taken this much of its own (rebake_reach_check's control)
 static var steady_slice: int = RenderLook.TILE_FILL_STEADY_US   # its slice on the work clock; a tool sets play's least (TILE_FILL_US) to stand for a slow machine
 static var steady_room: bool = true   # ... and whether it has the frame room for the urgent budget (a slow machine hasn't)
 var frame_room: bool = true          # the frame is under its target: the fill may take its urgent budget
 var _off_stale_at: int = -1000000
+var _off_axis_was := Vector3.ZERO    # the line's axis a frame ago: once it rests, a table read while it turned is read again
+var _off_open: bool = true           # a column in reach may wait to be read (keep_off)
+var _off_c0: int = -1                # ... the first column in reach when none did
+var _off_late: Array = []            # [frame, first, last] the columns each new mark reaches: for those no re-bake covers
 var _live: Dictionary = {}           # pane -> the tile keys its current selection uses: these aren't evicted
 var _live_now: Dictionary = {}
 var _frame: int = 0
@@ -80,21 +92,33 @@ var _job_recs: bool = false
 var _job_wet: bool = false
 var _job_band: bool = false
 var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
-var _marks_n: int = 0               # the store's records read for rebakes
+var _marks_n: int = 0               # the store's records read for rebakes,
+var _marks_hash: int = 0            # ... its hash then,
+var _marks_was := PackedFloat64Array()   # ... and their own numbers: a rollback takes records back and puts others in their place
 var _rebake: Dictionary = {}        # tile key a new mark reaches -> the frame it was first asked, till it's begun: filled before any new tile, the one due first first (_rebake_pick)
 var _rebake_rect: Dictionary = {}   # ... the nodes the marks reach on it, [a0, b0, a1, b1] (the job's indices, inclusive): only they're read again
+var _rebake_by: Dictionary = {}     # ... the marks that asked, [the nodes of its box, its reach (_reach_of)] each: only the nodes one of them reaches are read, the rest can't have changed
 var _rebake_mid: Dictionary = {}    # ... their middle (a planet direction) and half their reach across, in units: for the distance to the bodies
 var _wait: Dictionary = {}          # ... the frames it may wait past its ask, this frame (_rebake_waits)
 var _held: Dictionary = {}          # a job set aside for a rebake that's due: it goes on where it stopped, before any rebake not yet due
 var _job_due: bool = false          # the job is a rebake begun when due: nothing sets it aside
 var _job_rect := PackedInt32Array([0, 0, TEX - 1, TEX - 1])   # the job's nodes: the whole tile, or the part of one a rebake reads again
 var _job_n: int = TEX * TEX
+var _job_part: bool = false         # the job is a stored tile's re-bake (else a tile's first bake)
+var _job_by = null                  # ... the marks it's for (_rebake_by); null: every node is read
+var _job_read := PackedByteArray()  # ... 1 for each node it has read
+var _job_reads: int = 0             # nodes read, and nodes looked at and kept: the clock is looked at every few of either
+var _job_skips: int = 0
+var _job_free: bool = false         # the tile's cells don't fall on World's lattice: a node past the face's rim is read where it is, not at the rim (_field_node)
 var _job_was_wet: bool = false      # a rebake's tile was stored with water
 var _cs: Array = []                 # layer -> its ids (PackedByteArray): a rebake of a part keeps the rest as stored
 var _job_dirty := PackedInt32Array()   # a new tile's nodes a mark reached while it was baking (it isn't stored, so it can't be asked yet): asked once it is
+var _job_dirty_by: Array = []       # ... the marks that did (_rebake_by)
 var _job_dirty_at: int = 0          # ... the frame the first of them was asked
 var rebakes: int = 0                # for tools: the tiles baked again,
 var rebake_nodes: int = 0           # ... the nodes they read again,
+var rebake_boxes: int = 0           # ... of this many in the marks' boxes,
+var rebake_kept: int = 0            # ... and how many of them changed nothing and weren't stored
 var rebake_wait_most: int = 0       # ... the most frames one waited, asked to begun,
 var rebake_late_most: int = 0       # ... and past its due
 var _restale: bool = false          # a tile was stored after this frame's lift reads: read the bodies' columns again
@@ -484,6 +508,7 @@ func fill(budget_us: int) -> void:
 			budget_us = maxi(budget_us, RenderLook.TILE_FILL_US * RenderLook.TILE_URGENT_X)
 	elif _frame < _ask_until and not _ask_list.is_empty():
 		budget_us = maxi(budget_us, RenderLook.TILE_ASK_US)
+	var full: bool = false
 	if field_world:
 		_marks_ask()
 		if not _rebake.is_empty():
@@ -525,6 +550,7 @@ func fill(budget_us: int) -> void:
 			if _layer.has(best):
 				continue
 			if _free_slot() < 0:
+				full = true
 				break   # every layer is in use: keep what's drawn, and what's missing is asked for again when the view moves
 			_start(best)
 		if not _fill_job(t0, budget_us):
@@ -539,18 +565,30 @@ func fill(budget_us: int) -> void:
 	_foot_slice(t0, budget_us)
 	_crater_slice()
 	fill_us = clock_us() - t0
+	_owed = (_owed or not _wanted.is_empty()) and not full
 	_wanted.clear()
+	if (_kept and _frame - _walk_at >= RenderLook.TILE_WALK_FRAMES) or (_owed and _job_key < 0 and _held.is_empty() and _rebake.is_empty()):
+		walks += 1
+		_walk_at = _frame
+		_owed = false
+		_kept = false
 
 
 ## A job: tile k's nodes, all of them, or a rebake's rect of a stored tile (its other nodes stay as stored).
-func _start(k: int, rect: PackedInt32Array = PackedInt32Array()) -> void:
+func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> void:
 	_job_key = k
 	_job_at = 0
 	_job_any_wet = false
 	_job_due = false
 	_job_dirty = PackedInt32Array()
+	_job_dirty_by = []
+	_job_reads = 0
+	_job_skips = 0
 	var lay: int = int(_layer.get(k, -1))
-	if rect.is_empty() or lay < 0:
+	_job_part = not rect.is_empty() and lay >= 0
+	_job_by = by if _job_part else null
+	_job_read = PackedByteArray()
+	if not _job_part:
 		_job_rect = PackedInt32Array([0, 0, TEX - 1, TEX - 1])
 		_job_h.resize(TEX * TEX)
 		_job_t.resize(TEX * TEX)
@@ -567,10 +605,14 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array()) -> void:
 			_job_t = ws.duplicate()
 		_job_c = (_cs[lay] as PackedByteArray).duplicate()
 		_job_was_wet = _wet_tile[lay] != 0
+		_job_read.resize(TEX * TEX)
 	_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)
 	_job_marks = field_world and ((k >> 3) & 7) >= 1 and int(_S.storeN) > 0
 	if field_world:
 		_job_recs = _records_reach(k)
+		var nc: int = level_n((k >> 3) & 7) * CELLS
+		var nw: int = WorldField.cells()
+		_job_free = (nc <= nw and nw % nc != 0) or (nc > nw and (nw * 4) % nc != 0)   # (_field_node's own test)
 		_job_wet = true   # level 0 too: in fast flight it lies under the fight for much of a crossing, and a lake without its water reads as a brown table
 		var n: int = level_n((k >> 3) & 7)
 		var c: Vector3 = node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, CELLS / 2, CELLS / 2)
@@ -612,6 +654,13 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		var a: int = a0 + _job_at % rw
 		var b: int = b0 + _job_at / rw
 		var q: int = b * TEX + a
+		if _job_by != null and not _reached(f, n, i, j, a, b):
+			_job_at += 1
+			_job_skips += 1
+			spend(RenderLook.TILE_STEADY_SKIP_US)
+			if _job_skips % 8 == 0 and clock_us() - t0 > budget_us:
+				return false
+			continue
 		var r: Array = node(node_dir(f, n, i, j, a - 1, b - 1)) if not field_world else _field_node(f, n, i, j, a - 1, b - 1)
 		_job_h[q] = r[0]
 		# A lake's or a river's depth, and whether this tile has any water: the sheet draws only the tiles that do.
@@ -620,17 +669,47 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		if wet > 0.0 or float(r[0]) < 0.0:
 			_job_any_wet = true
 		var o: int = q * 4
-		_job_c[o] = r[1]
+		if not _job_part:
+			_job_c[o] = r[1]   # a mark doesn't change what country a node is in: a re-bake keeps it (a village's own name is only given before the first tick, so read again it came out a city's)
 		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
 		_job_c[o + 1] = wq & 255
 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
 		_job_c[o + 3] = 255
+		if _job_part:
+			_job_read[q] = 1
+			rebake_nodes += 1
 		_job_at += 1
+		_job_reads += 1
 		spend(RenderLook.TILE_STEADY_NODE_US)
-		if _job_at % 4 == 0 and clock_us() - t0 > budget_us:
+		if _job_reads % 4 == 0 and clock_us() - t0 > budget_us:
 			return false
 	_store()
 	return true
+
+
+## Does any of the marks the job is for reach its node a, b? One that none reaches is as it was stored: a record adds exactly nothing past its reach
+## (WorldStore._near's own rule), and the ground under it, the planet's and its records', doesn't change in a match. A mark that lands while the job
+## runs asks for itself. The point is the one _field_node reads: past the face's rim, the rim's.
+func _reached(f: int, n: int, i: int, j: int, a: int, b: int) -> bool:
+	var d := Vector3.ZERO
+	for e in _job_by:
+		var rc: PackedInt32Array = e[0]
+		if a < rc[0] or a > rc[2] or b < rc[1] or b > rc[3]:
+			continue
+		if d == Vector3.ZERO:
+			var na: int = a - 1
+			var nb: int = b - 1
+			if not _job_free:
+				na = clampi(i * CELLS + na, 0, n * CELLS) - i * CELLS
+				nb = clampi(j * CELLS + nb, 0, n * CELLS) - j * CELLS
+			d = node_dir(f, n, i, j, na, nb) * R
+		var m: Array = e[1]
+		var v: Vector3 = d - (m[0] as Vector3)
+		if float(m[2]) > 0.0:
+			v -= (m[1] as Vector3) * clampf(v.dot(m[1]) / float(m[2]), 0.0, 1.0)
+		if v.length_squared() < float(m[3]):
+			return true
+	return false
 
 
 ## World's node at this tile's a, b, and the places' records on it. A node past the face's rim takes the rim's: only a slope at
@@ -709,12 +788,22 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 
 func _store() -> void:
 	var slot: int = int(_layer.get(_job_key, -1))   # a rebake: the tile's own slot
-	if _job_n < TEX * TEX:
+	if _job_part:
 		if slot < 0:
 			_job_key = -1   # a part whose tile was let go while it waited: the tile is baked whole when it's wanted again
 			_job_due = false
 			return
-		_part_into(slot)
+		_off_tile(_job_key, _job_rect)   # the ground stood on under it has the new marks, whether the tile's own nodes changed or not
+		if not _part_into(slot):
+			rebake_kept += 1
+			_kept = true
+			if WorldCraters.globeFlatten():
+				_reseat_due = true
+			_job_key = -1   # every node as it was: nothing to store
+			_job_due = false
+			return
+	else:
+		_off_tile(_job_key, _whole())
 	if slot >= 0 and WorldCraters.globeFlatten():
 		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
 	if slot < 0:
@@ -732,11 +821,17 @@ func _store() -> void:
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	if _keys[slot] >= 0:
+		if _keys[slot] != _job_key:
+			_off_tile(_keys[slot], _whole())
 		_layer.erase(_keys[slot])
 	_keys[slot] = _job_key
 	_stamp[slot] = _frame
 	_layer[_job_key] = slot
 	version += 1
+	walks += 1
+	_walk_at = _frame
+	_owed = false
+	_kept = false
 	_hs[slot] = _job_h.duplicate()
 	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), slot)
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
@@ -744,11 +839,11 @@ func _store() -> void:
 	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c), slot)
 	_cs[slot] = _job_c.duplicate()
 	if ((_job_key >> 3) & 7) > 0 and _job_on_line():
-		stale_off()
 		_restale = true
 	if not _job_dirty.is_empty():
-		_ask_rebake(_job_key, _job_dirty, _job_dirty_at)   # the marks that reached it while it baked: its nodes there are read again
+		_ask_rebake(_job_key, _job_dirty, _job_dirty_at, _job_dirty_by)   # the marks that reached it while it baked: its nodes there are read again
 		_job_dirty = PackedInt32Array()
+		_job_dirty_by = []
 	_job_key = -1
 	_job_due = false
 
@@ -848,12 +943,21 @@ func keep_off(x: float, budget: int) -> void:
 			_off_axis = ax
 			_off_stale_at = _frame
 			stale_off()
+		elif ax == _off_axis_was and (ax - _off_axis).length() > 1.0e-6:
+			_off_axis = ax   # the line has come to rest short of the last step above
+			stale_off()
+		_off_axis_was = ax
+		# A new mark's own columns, for any that no tile's re-bake covers (a tile baked again has its columns read again as it's done, _off_tile).
+		if not _off_late.is_empty() and ((_rebake.is_empty() and _held.is_empty() and _job_key < 0) or _frame - int(_off_late[0][0]) > RenderLook.TILE_OFF_LATE):
+			for e in _off_late:
+				_off_again(int(e[1]), int(e[2]))
+			_off_late.clear()
 	# The columns under every body first, whatever the budget: a fighter never stands on a column the table hasn't read
 	# (the start, a finer tile, the line turning), or his feet are drawn on the table's last value (A1 clipping).
 	_bodies_off()
 	var c0: int = int(floor(x / SimConst.COL)) - OFF_N / 2
 	var done: int = 0
-	for q in range(OFF_REACH):
+	for q in range(OFF_REACH if _off_open or c0 != _off_c0 else 0):
 		# Outward from the middle: the columns at the feet first.
 		var k: int = OFF_N / 2 + (q + 1) / 2 * (1 if q % 2 == 0 else -1)
 		if not _off_read(posmod(c0 + k, SimConst.NC)):
@@ -861,6 +965,8 @@ func keep_off(x: float, budget: int) -> void:
 		done += 1
 		if done >= budget:
 			break
+	_off_open = done >= budget
+	_off_c0 = c0
 	if _off_dirty:
 		_off_dirty = false
 		_off_img.set_data(OFF_N, 1, false, Image.FORMAT_RGF, _off.to_byte_array())
@@ -868,8 +974,10 @@ func keep_off(x: float, budget: int) -> void:
 
 
 ## A part baked again goes into its tile as the tile is stored now: what was stored since the part began (another rebake's nodes)
-## stays, and only the part's own nodes are new.
-func _part_into(slot: int) -> void:
+## stays, and only the nodes the part read are new. False if none of them came out other than it was.
+func _part_into(slot: int) -> bool:
+	if _job_by != null and _job_reads == 0:
+		return false
 	var hh: PackedFloat32Array = (_hs[slot] as PackedFloat32Array).duplicate()
 	var ws: PackedFloat32Array = _wets[slot]
 	var tt := PackedFloat32Array()
@@ -878,55 +986,72 @@ func _part_into(slot: int) -> void:
 	else:
 		tt = ws.duplicate()
 	var cc: PackedByteArray = (_cs[slot] as PackedByteArray).duplicate()
+	var new: bool = false
 	for b in range(_job_rect[1], _job_rect[3] + 1):
 		for a in range(_job_rect[0], _job_rect[2] + 1):
 			var q: int = b * TEX + a
-			hh[q] = _job_h[q]
-			tt[q] = _job_t[q]
+			if _job_read[q] == 0:
+				continue
+			if hh[q] != _job_h[q] or tt[q] != _job_t[q]:
+				hh[q] = _job_h[q]
+				tt[q] = _job_t[q]
+				new = true
 			for e in range(4):
-				cc[q * 4 + e] = _job_c[q * 4 + e]
+				if cc[q * 4 + e] != _job_c[q * 4 + e]:
+					cc[q * 4 + e] = _job_c[q * 4 + e]
+					new = true
+	if not new:
+		return false
 	_job_h = hh
 	_job_t = tt
 	_job_c = cc
 	_job_was_wet = _wet_tile[slot] != 0
+	return true
 
 
 ## The store's new records: a groove (scorch, trench) or a crater asks again for every tile it reaches at level 1 and finer,
 ## over its whole footprint (a half width either way of its point or segment; a crater: its reach). A crater too, since the
-## tiles take the grooves less the craters' sum. A rollback that shortens the store starts the count again.
+## tiles take the grooves less the craters' sum. After a rollback, the records taken back ask too, and those in their place.
 func _marks_ask() -> void:
 	var n: int = int(_S.storeN)
-	var whole: bool = false
-	if n < _marks_n:
-		_marks_n = 0
-		whole = true   # a rollback: the tiles the marks reach are read again whole, as they always were
-	while _marks_n < n:
-		var o: int = _marks_n * WorldStore.STRIDE
-		_marks_n += 1
-		_mark_ask(o, whole)
-		var sk: int = int(_S.store[o + WorldStore.O_SUP])
-		if sk >= 0 and sk < n:
-			_mark_ask(sk * WorldStore.STRIDE, whole)   # the record it supersedes isn't read any more: the ground it held comes back
+	if n == _marks_n and int(_S.storeHash) == _marks_hash:
+		return
+	var c: int = RenderLineMarks.same(_S.store, _marks_was, mini(n, _marks_n))
+	for k in range(c, _marks_n):
+		_mark_came(_marks_was, k)   # taken back by a rollback (the network's two players): the ground it held comes back
+	for k in range(c, n):
+		_mark_came(_S.store, k)
+	_marks_n = n
+	_marks_hash = int(_S.storeHash)
+	_marks_was = _S.store.slice(0, n * WorldStore.STRIDE)
+
+
+## Record k came or went: its own ground, and that of the one it supersedes (not read with it, read again without it).
+func _mark_came(store: PackedFloat64Array, k: int) -> void:
+	_mark_ask(store, k * WorldStore.STRIDE)
+	var sk: int = int(store[k * WorldStore.STRIDE + WorldStore.O_SUP])
+	if sk >= 0 and sk < k:
+		_mark_ask(store, sk * WorldStore.STRIDE)
 
 
 ## One record's tiles asked again: every tile its reach crosses at level 1 and finer, for the nodes it reaches there (WorldStore._scan's
 ## reach by kind: a bowl's REACH_R radii, a heap's radius, a burn's half width, a groove's half width or, with a lip, the lip's outer edge).
 ## A tile still baking for the first time keeps them for when it's stored (it can't be asked before).
-func _mark_ask(o: int, whole: bool) -> void:
-	var kd: int = int(_S.store[o])
+func _mark_ask(store: PackedFloat64Array, o: int) -> void:
+	var kd: int = int(store[o])
 	var pts: Array = []
 	var reach: float = 0.0
 	if kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
-		pts = [Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])]
-		reach = float(_S.store[o + 4])
+		pts = [Vector3(store[o + 1], store[o + 2], store[o + 3])]
+		reach = float(store[o + 4])
 	elif kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
-		pts = [Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])]
-		reach = WorldStore.REACH_R * float(_S.store[o + 4])
+		pts = [Vector3(store[o + 1], store[o + 2], store[o + 3])]
+		reach = WorldStore.REACH_R * float(store[o + 4])
 	elif kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
-		var a := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
-		var b := Vector3(_S.store[o + 4], _S.store[o + 5], _S.store[o + 6])
+		var a := Vector3(store[o + 1], store[o + 2], store[o + 3])
+		var b := Vector3(store[o + 4], store[o + 5], store[o + 6])
 		pts = [a, (a + b).normalized(), b]
-		reach = float(_S.store[o + 8]) * (LIP_OUT if _S.store[o + WorldStore.O_LIP] > 0.0 else 1.0)
+		reach = float(store[o + 8]) * (LIP_OUT if store[o + WorldStore.O_LIP] > 0.0 else 1.0)
 	else:
 		return
 	# its whole footprint, at each level: points a quarter of that level's tile apart along it (a disc's centre, a trench from end
@@ -935,7 +1060,11 @@ func _mark_ask(o: int, whole: bool) -> void:
 	var a0: Vector3 = (pts[0] as Vector3).normalized()
 	var b0: Vector3 = (pts[pts.size() - 1] as Vector3).normalized()
 	var run: float = acos(clampf(a0.dot(b0), -1.0, 1.0)) * R
-	var ring: Array = [] if whole else _reach_ring(a0, b0, reach)
+	var ring: Array = _reach_ring(a0, b0, reach)
+	var p: Vector3 = (pts[0] as Vector3) * R
+	var along: Vector3 = (pts[pts.size() - 1] as Vector3) * R - p
+	var m: Array = [p, along, along.length_squared() if pts.size() > 1 else 0.0, (reach * reach_scale + MARK_PAD) * (reach * reach_scale + MARK_PAD)]   # its reach, for _reached
+	_off_late.append([_frame] + _off_span([a0, b0], reach))
 	var held_k: int = -1 if _held.is_empty() else int(_held["k"])
 	var got: Dictionary = {}
 	for L in range(1, LEVELS):
@@ -959,10 +1088,11 @@ func _mark_ask(o: int, whole: bool) -> void:
 						continue
 					if _layer.has(k):
 						got[k] = true
-						_ask_rebake(k, _whole() if whole else _reach_rect(k, ring))
+						var rc: PackedInt32Array = _reach_rect(k, ring)
+						_ask_rebake(k, rc, -1, [[rc, m]])
 					elif k == _job_key or k == held_k:
 						got[k] = true
-						_dirty(k, _whole() if whole else _reach_rect(k, ring))
+						_dirty(k, _reach_rect(k, ring), m)
 
 ## The mark's reach on the sphere, for its rect on a tile: eight points round each end of its arc (a disc's: round its middle) at its reach
 ## over the cosine of a sixteenth turn, so each octagon holds its disc, and the hull of the two the band along the arc.
@@ -1007,13 +1137,15 @@ func _whole() -> PackedInt32Array:
 
 
 ## A tile a new mark reaches, asked to be baked again: its rect grows to hold the new one's, and it stays due from its first ask.
-func _ask_rebake(k: int, rc: PackedInt32Array, at: int = -1) -> void:
+func _ask_rebake(k: int, rc: PackedInt32Array, at: int, by: Array) -> void:
 	if _rebake.has(k):
 		rc = _union(_rebake_rect[k], rc)
+		(_rebake_by[k] as Array).append_array(by)
 		if at >= 0:
 			_rebake[k] = mini(int(_rebake[k]), at)
 	else:
 		_rebake[k] = _frame if at < 0 else at
+		_rebake_by[k] = by
 	_rebake_rect[k] = rc
 	var n: int = level_n((k >> 3) & 7)
 	var d0: Vector3 = node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, rc[0] - 1, rc[1] - 1)
@@ -1022,12 +1154,14 @@ func _ask_rebake(k: int, rc: PackedInt32Array, at: int = -1) -> void:
 
 
 ## A mark's nodes on a tile still baking for the first time (the job going, or the one set aside): asked once it's stored.
-func _dirty(k: int, rc: PackedInt32Array) -> void:
+func _dirty(k: int, rc: PackedInt32Array, m: Array) -> void:
 	if k == _job_key:
+		_job_dirty_by.append([rc, m])
 		if _job_dirty.is_empty():
 			_job_dirty_at = _frame
 		_job_dirty = rc if _job_dirty.is_empty() else _union(_job_dirty, rc)
 	else:
+		(_held["dby"] as Array).append([rc, m])
 		var hd: PackedInt32Array = _held["dirty"]
 		if hd.is_empty():
 			_held["dat"] = _frame
@@ -1078,28 +1212,35 @@ func _rebake_pick() -> int:
 
 func _begin_rebake(k: int, due: bool) -> void:
 	var rc: PackedInt32Array = _rebake_rect[k]
+	var by = _rebake_by[k]
 	if not _held.is_empty() and int(_held["k"]) == k:
+		if _held["by"] == null:
+			by = null
+		else:
+			(by as Array).append_array(_held["by"])
 		rc = _union(rc, _held["rect"])   # the same tile's job set aside: its nodes may predate the marks that asked this, so this reads them all
 		_held = {}
 	var asked: int = int(_rebake[k])
 	var late: int = _frame - _due_of(k)
 	_rebake.erase(k)
 	_rebake_rect.erase(k)
+	_rebake_by.erase(k)
 	_rebake_mid.erase(k)
 	_wait.erase(k)
 	if _layer.has(k):
 		rebakes += 1
 		rebake_wait_most = maxi(rebake_wait_most, _frame - asked)
 		rebake_late_most = maxi(rebake_late_most, late)
-		_start(k, rc)
-		rebake_nodes += _job_n
+		_start(k, rc, null if rebake_whole else by)
+		rebake_boxes += _job_n
 		_job_due = due
 
 
 ## The job going, set aside where it stopped (a rebake that's due comes first), and taken up again.
 func _hold() -> void:
 	_held = {"k": _job_key, "at": _job_at, "rect": _job_rect, "n": _job_n, "h": _job_h, "t": _job_t, "c": _job_c, "wet": _job_any_wet, "was": _job_was_wet,
-		"recs": _job_recs, "jw": _job_wet, "band": _job_band, "marks": _job_marks, "dirty": _job_dirty, "dat": _job_dirty_at}
+		"recs": _job_recs, "jw": _job_wet, "band": _job_band, "marks": _job_marks, "dirty": _job_dirty, "dat": _job_dirty_at,
+		"dby": _job_dirty_by, "by": _job_by, "part": _job_part, "read": _job_read, "reads": _job_reads, "skips": _job_skips, "free": _job_free}
 	_job_h = PackedFloat32Array()
 	_job_t = PackedFloat32Array()
 	_job_c = PackedByteArray()
@@ -1122,6 +1263,13 @@ func _resume() -> void:
 	_job_marks = bool(_held["marks"])
 	_job_dirty = _held["dirty"]
 	_job_dirty_at = int(_held["dat"])
+	_job_dirty_by = _held["dby"]
+	_job_by = _held["by"]
+	_job_part = bool(_held["part"])
+	_job_read = _held["read"]
+	_job_reads = int(_held["reads"])
+	_job_skips = int(_held["skips"])
+	_job_free = bool(_held["free"])
 	_job_due = false
 	_held = {}
 
@@ -1137,10 +1285,12 @@ func _bodies_off() -> void:
 			_off_read(posmod(fc + dc, SimConst.NC))
 	# The neighbours first, then the own columns: a column a body stands in carries his lift, never another's whose neighbour it is
 	# (two bodies a column apart on a steep slope: at the 9b opening's tick 24 the one standing was drawn 30 units over the ground).
+	var at: Array = []
+	for f in (bodies if field_world else []):
+		at.append(_body_lift(f))
 	for own in [false, true]:
-		for f in bodies:
-			var fx: float = SimWrap.wrap(float(f.x))
-			for c in _body_at(f, fx, int(floor(fx / SimConst.COL)), own):
+		for e in at:
+			for c in _body_at(e, own):
 				now[c] = true
 	for c in _body_cols:
 		if not now.has(c):
@@ -1153,14 +1303,11 @@ func _bodies_off() -> void:
 ## across one column. Every frame, for every body, on a field world (the strip's table reads its ground exactly). Whatever else
 ## stands in those columns takes his. own: his own column, else the neighbour (_bodies_off writes every neighbour before every own
 ## column). Returns the columns written.
-func _body_at(f, fx: float, fc: int, own: bool) -> Array:
-	if not field_world:
-		return []
-	var t: float = fx / SimConst.COL - float(fc)
-	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
-	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
-	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
-	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
+func _body_at(e: Array, own: bool) -> Array:
+	var fc: int = e[0]
+	var t: float = e[1]
+	var r: float = e[2]
+	var g: float = e[3]
 	var out: Array = []
 	for c in [fc if own else fc + (1 if t >= 0.5 else -1)]:
 		var col: int = posmod(c, SimConst.NC)
@@ -1176,12 +1323,26 @@ func _body_at(f, fx: float, fc: int, own: bool) -> Array:
 	return out
 
 
+## ... read once a frame for both: his column, his place across it, the lift there and the ground he stands on.
+func _body_lift(f) -> Array:
+	var fx: float = SimWrap.wrap(float(f.x))
+	var fc: int = int(floor(fx / SimConst.COL))
+	var t: float = fx / SimConst.COL - float(fc)
+	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
+	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
+	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
+	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
+	return [fc, t, r, g]
+
+
 ## One column of the table, if it isn't read for that column yet: the drawn ground there less the ground he stands on. False
 ## when it was read already.
 func _off_read(col: int, force: bool = false) -> bool:
 	var idx: int = col % OFF_N
 	if _off_col[idx] == col and not force:
 		return false
+	if _off_col[idx] != col:
+		_off_open = true   # another column's place: that one waits if it's in reach
 	_off_col[idx] = col
 	var cx: float = (float(col) + 0.5) * SimConst.COL
 	var d: Vector3 = dir_at(cx, 0.0, _S.frame)
@@ -1208,9 +1369,64 @@ func _sim_ground(d: Vector3) -> float:
 	return WorldField.applyRecords(_S, d.x, d.y, d.z, SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, d.x, d.y, d.z))
 
 
-## A finer tile came: the table's columns are read again as the frames go on.
+## The table's columns are read again as the frames go on: all of them (the line turned),
 func stale_off() -> void:
 	_off_col.fill(-1)
+	_off_open = true
+
+
+## ... those from strip column a to b (unwrapped),
+func _off_again(a: int, b: int) -> void:
+	if b - a >= OFF_N:
+		stale_off()
+		return
+	for c in range(a, b + 1):
+		var col: int = posmod(c, SimConst.NC)
+		if _off_col[col % OFF_N] == col:
+			_off_col[col % OFF_N] = -1
+			_off_open = true
+
+
+## ... or those that stand on part rc of tile k, which was stored, baked again or let go: no other column's ground changed.
+func _off_tile(k: int, rc: PackedInt32Array) -> void:
+	var L: int = (k >> 3) & 7
+	if L == 0:
+		return   # every one is there from the load on
+	if not field_world:
+		stale_off()
+		return
+	var n: int = level_n(L)
+	var at: Array = []
+	for a in [clampi(rc[0] - 2, 0, CELLS), clampi(rc[2], 0, CELLS)]:   # a node is drawn a cell either way of it
+		for b in [clampi(rc[1] - 2, 0, CELLS), clampi(rc[3], 0, CELLS)]:
+			at.append(node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, a, b))
+	var s: Array = _off_span(at, 0.0)
+	_off_again(s[0], s[1])
+
+
+## The columns of the line, unwrapped, that a great circle's shape with these corners can hold, and `pad` units round it; none ([0, -1]) if it's wholly to one side.
+func _off_span(at: Array, pad: float) -> Array:
+	var fr: Array = frame_at(0.0, _S.frame)
+	var x0: float = 0.0
+	var lo: float = 0.0
+	var hi: float = 0.0
+	var za: float = INF
+	var zb: float = -INF
+	for i in range(at.size()):
+		var d: Vector3 = at[i]
+		var x: float = atan2(d.dot(fr[1]), d.dot(fr[0])) * R
+		if i == 0:
+			x0 = x
+		var dx: float = wrapf(x - x0, -PI * R, PI * R)
+		lo = minf(lo, dx)
+		hi = maxf(hi, dx)
+		var z: float = asin(clampf(d.dot(fr[2]), -1.0, 1.0)) * R
+		za = minf(za, z)
+		zb = maxf(zb, z)
+	pad = pad * 1.05 + SimConst.COL   # (a chord is shorter than its arc)
+	if za > pad or zb < -pad:
+		return [0, -1]
+	return [int(floor((x0 + lo - pad) / SimConst.COL)), int(ceil((x0 + hi + pad) / SimConst.COL))]
 
 
 ## The lift the shared placement gives what stands at strip x, height y, depth z (bend.gdshaderinc globe_lift's twin).

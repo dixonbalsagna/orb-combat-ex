@@ -1,0 +1,233 @@
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 4192ab7..4a8ec4a 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -25,6 +25,9 @@ var beams := BeamView.new()
+ var particles := ParticleView.new()
+ var vfx_layer := VfxLayer.new()    # VFX's drawing for this pane (render/vfx/); main sets its hub, which every pane shares
+ var fighter_views: Array = []
++var _shadow_reads: Dictionary = {}   # the first pane's: slot -> [what it was read from, _shadow_ground's answer], this frame's
++var shadow_reads: int = 0            # the times this pane read the ground for a shadow (the checks)
++static var shadow_any: bool = false  # tests only: a view takes the last answer there is, whatever it was read from (shadow_share_check --negative-control)
+ var shadows: Array = []            # per fighter: the ground shadow under him (render/shaders/shadow.gdshader)
+ var other_views: Array = []        # 2v2: the other fights' bodies (SimHost.draw_others), a view each
+ var other_shadows: Array = []      # ... and their shadows
+@@ -1106,7 +1109,7 @@ static func _shadow_mesh() -> PlaneMesh:
+ ## A fighter's ground shadow: on the ground as drawn under him at his depth (or the water over it), fainter and wider
+ ## the higher he flies. It is what shows where he is over the ground when a launch carries him into the rows.
+ func _place_shadow(S: SimState, i: int, wx: float, vx: float, y: float, z: float, shown: bool = true) -> void:
+-	_shadow_at(shadows[i], S, wx, vx, y, z, shown)
++	_shadow_at(shadows[i], S, wx, vx, y, z, shown, i)
+ 
+ 
+ ## The horde: a new body in slot i (SimHost.horde_fresh moved) starts with none of the last body's marks, turn or cue pose.
+@@ -1316,8 +1319,40 @@ func _draw_others(host: SimHost, a: float, cam_x: float, cam: Vector3, vp: Vecto
+ 		_shadow_at(sh, S, wx, vx, pose.y, z, true)
+ 
+ 
+-## A fighter's ground shadow, placed: see _place_shadow.
+-func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float, z: float, shown: bool = true) -> void:
++## A fighter's ground shadow, placed: see _place_shadow. slot: his place in the fight (-1: the other fights' bodies, read by each view).
++func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float, z: float, shown: bool = true, slot: int = -1) -> void:
++	var at: PackedFloat64Array = _shadow_ground(S, wx, y, z, shown, slot)
++	var g: float = at[0]
++	var up: float = clampf((y - g) / RenderLook.SHADOW_FADE_H, 0.0, 1.0)
++	sh.visible = shown and y >= g - 1.0
++	var w: float = RenderLook.SHADOW_W * (1.0 + 0.5 * up)
++	var d: float = RenderLook.SHADOW_D * (1.0 + 0.5 * up)
++	sh.basis = Basis(Vector3(w, at[1] * w, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, at[2] * d, d))
++	sh.position = Vector3(vx, g + RenderLook.SHADOW_LIFT + at[3], z)
++	(sh.material_override as ShaderMaterial).set_shader_parameter("strength", RenderLook.SHADOW_ALPHA * lerpf(1.0, 0.25, up))
++
++
++## What his shadow lies on: [its height, the ground's slope along the line and in depth, how far it's raised clear of a hollow]. Nothing in it is a
++## view's own: every pane draws from the first's ground and tiles (PlanetView.ground and tile_field, one object each), so in a frame the first pane to
++## ask reads it and the others take it. On ground a brawl has cratered that was a third of drawing the fighters, half of it the second view reading the
++## same five points again. It is taken only while everything it was read from is the same: the body's place, the tick, the store, the tiles stored and
++## the drawing ground itself; anything else and the pane reads for itself, as before.
++func _shadow_ground(S: SimState, wx: float, y: float, z: float, shown: bool, slot: int) -> PackedFloat64Array:
++	if slot < 0:
++		return _read_shadow(S, wx, y, z, shown)
++	var lead: PaneWorld = source if source != null else self
++	var tf: RenderTileField = planet.tile_field
++	var key: Array = [Engine.get_process_frames(), S.tick, S.storeHash, tf.version if tf != null else -1, planet.ground.get_instance_id(), wx, y, z, shown]
++	var had: Array = lead._shadow_reads.get(slot, [])
++	if not had.is_empty() and (had[0] == key or shadow_any):
++		return had[1]
++	var out: PackedFloat64Array = _read_shadow(S, wx, y, z, shown)
++	lead._shadow_reads[slot] = [key, out]
++	return out
++
++
++func _read_shadow(S: SimState, wx: float, y: float, z: float, shown: bool) -> PackedFloat64Array:
++	shadow_reads += 1
+ 	var land: float = planet.ground.ground_at(S, wx, z)
+ 	var g: float = maxf(land, WorldWater.surfaceAt(S, wx))
+ 	var on_land: bool = g == land
+@@ -1328,7 +1363,6 @@ func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float,
+ 			g = float(st["y"])
+ 			on_land = false
+ 	var up: float = clampf((y - g) / RenderLook.SHADOW_FADE_H, 0.0, 1.0)
+-	sh.visible = shown and y >= g - 1.0
+ 	var w: float = RenderLook.SHADOW_W * (1.0 + 0.5 * up)
+ 	var d: float = RenderLook.SHADOW_D * (1.0 + 0.5 * up)
+ 	# On the tile ground's land it lies along the ground's slope under it, read at its four edges, and clear of any hollow
+@@ -1344,9 +1378,7 @@ func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float,
+ 		sx = (gx1 - gx0) / w
+ 		sz = (gz1 - gz0) / d
+ 		lift = maxf(0.0, maxf(0.5 * (gx0 + gx1), 0.5 * (gz0 + gz1)) - g)   # a hollow under him: the plane through his centre runs under its edges by this much
+-	sh.basis = Basis(Vector3(w, sx * w, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, sz * d, d))
+-	sh.position = Vector3(vx, g + RenderLook.SHADOW_LIFT + lift, z)
+-	(sh.material_override as ShaderMaterial).set_shader_parameter("strength", RenderLook.SHADOW_ALPHA * lerpf(1.0, 0.25, up))
++	return PackedFloat64Array([g, sx, sz, lift])
+ 
+ 
+ ## A fighter's rectangle on this pane's screen (feet to the top of the head, a body's width), a little grown. (For
+diff --git a/render/tools/shadow_share_check.gd b/render/tools/shadow_share_check.gd
+new file mode 100644
+index 0000000..716f042
+--- /dev/null
++++ b/render/tools/shadow_share_check.gd
+@@ -0,0 +1,135 @@
++extends SceneTree
++## The fighters' ground shadows read once a frame for every view (PaneWorld._shadow_ground). A Pile-On with two players who part and meet, so the second view opens
++## and closes; the ground is marked as a brawl marks it. On every frame, for every view shown and every body in the fight, headless:
++## 1. the shadow drawn (its place, its slope, its strength, whether it shows) is exactly the one the view would have made by reading the ground itself, on the frames
++##    the second view opens, a mark lands, or a tile is stored too;
++## 2. both views' ground is ONE object, its data and its tiles: they can't disagree about it;
++## 3. the second view reads nothing of its own, and what was read for an earlier frame is never taken (this check spoils it after each frame).
++##   godot --headless --path . --script res://render/tools/shadow_share_check.gd [-- --ticks=1500] [--negative-control]   (any answer is taken, whatever it was read from: 1 must fail)
++
++class StandIn:
++	extends RefCounted
++	var last: SplitFrame = null
++	func present(f: SplitFrame) -> void:
++		last = f
++	func pane_jitter(_i: int) -> Vector2:
++		return Vector2.ZERO
++
++var main: Node
++var fails: int = 0
++var ticks: int = 1500
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a == "--negative-control":
++			PaneWorld.shadow_any = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++## Apart for four seconds, together for four, striking.
++func _pad(t: int, seat: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = (-1.0 if seat == 0 else 1.0) * (1.0 if t % 480 < 240 else -1.0)
++	i.dash = t % 60 < 30
++	if t % 50 == 25:
++		i.heavy = true
++	elif t % 10 == 0:
++		i.light = true
++	return i
++
++
++func _mark(S: SimState, rng: RandomNumberGenerator) -> void:
++	var f = S.fighters[rng.randi_range(0, 1)]
++	var fd: RenderTileField = main.pane.planet.tile_field
++	var q: Vector3 = fd.dir_at(SimWrap.wrap(float(f.x) + rng.randf_range(-200.0, 200.0)), rng.randf_range(-120.0, 120.0), S.frame)
++	var r: float = rng.randf_range(60.0, 220.0)
++	if rng.randf() < 0.5:
++		WorldStore.add(S, q.x, q.y, q.z, r, r * 0.35, 0.2, 1.0, 0, 0, S.T, 0)
++	else:
++		var e: Vector3 = fd.dir_at(SimWrap.wrap(float(f.x) + rng.randf_range(-500.0, 500.0)), 0.0, S.frame)
++		WorldStore.addTrench(S, [q.x, q.y, q.z], [e.x, e.y, e.z], rng.randf_range(8.0, 30.0), SimConst.COL, S.T, 0, 6.0 if rng.randf() < 0.5 else 0.0)
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 5
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var S: SimState = main.host.S
++	var size := Vector2i(1280, 720)
++	main.add_child(main.move_pane0(size))
++	main.add_child(main.make_pane(size))
++	var comp := StandIn.new()
++	main.compositor = comp
++	var own := MeshInstance3D.new()   # the shadow a view makes by reading the ground itself
++	var m := ShaderMaterial.new()
++	m.shader = load("res://render/shaders/shadow.gdshader")
++	own.material_override = m
++	var n: Dictionary = {"shadows": 0, "bad": 0, "two": 0, "opens": 0, "marks": 0, "tiles": 0, "reads": 0, "apart": 0, "sloped": 0}
++	var was_two: bool = false
++	var hash0: int = S.storeHash
++	var ver0: int = -1
++	var worst: String = ""
++	for t in range(ticks):
++		main.host.film_in = [_pad(t, 0), _pad(t, 1)]
++		if t > 30 and t % 20 == 0:
++			_mark(S, rng)
++		var r1: int = main.panes[1].shadow_reads
++		main.frame(1.0 / 60.0)
++		var two: bool = comp.last.shows(1)
++		var fd: RenderTileField = main.panes[0].planet.tile_field
++		if two:
++			n.two += 1
++			n.opens += 0 if was_two else 1
++			n.marks += 1 if S.storeHash != hash0 else 0
++			n.tiles += 1 if fd.version != ver0 else 0
++			n.reads += main.panes[1].shadow_reads - r1
++			if not is_same(main.panes[0].planet.ground, main.panes[1].planet.ground) or not is_same(fd, main.panes[1].planet.tile_field):
++				n.apart += 1
++		was_two = two
++		hash0 = S.storeHash
++		ver0 = fd.version
++		var a: float = main.host.alpha()
++		for i in ([0, 1] if two else [0]):
++			var pw: PaneWorld = main.panes[i]
++			for k in range(pw.fighter_views.size()):
++				if main.host.away(k):
++					continue
++				var wx: float = main.host.fighter_x(k, a)
++				var v: FighterView = pw.fighter_views[k]
++				pw._shadow_at(own, S, wx, SimWrap.sdx(pw.view_cam_x, wx), main.host.fighter_pose(k, a).y, v.depth, v.visible)
++				var sh: MeshInstance3D = pw.shadows[k]
++				n.shadows += 1
++				n.sloped += 1 if absf(sh.basis.x.y) > 0.01 else 0
++				var sg = (sh.material_override as ShaderMaterial).get_shader_parameter("strength")
++				if sh.transform != own.transform or sh.visible != own.visible or sg != m.get_shader_parameter("strength"):
++					n.bad += 1
++					if worst == "":
++						worst = "; the first at tick %d, view %d, body %d: %s against %s" % [S.tick, i, k, sh.position, own.position]
++		for k in main.panes[0]._shadow_reads:   # spoilt: the next frame must read again
++			(main.panes[0]._shadow_reads[k][1] as PackedFloat64Array).fill(1.0e6)
++			main.panes[0]._shadow_reads[k][1] = PackedFloat64Array([1.0e6, 0.0, 0.0, 0.0])
++	_ok(n.two > 200 and n.opens >= 2 and n.marks > 10 and n.tiles > 50, "the second view opened %d times and was up for %d frames, %d of them with a mark just landed and %d with a tile just stored" % [n.opens, n.two, n.marks, n.tiles])
++	_ok(n.shadows > 2000 and n.sloped > 500 and n.bad == 0, "exact: %d shadows drawn (%d on a slope), %d other than the view's own read%s" % [n.shadows, n.sloped, n.bad, worst])
++	_ok(n.apart == 0, "one ground: both views draw from the same ground and tiles on every frame (%d not)" % n.apart)
++	_ok(n.reads == 0, "once a frame: the second view read the ground for a shadow %d times in %d frames" % [n.reads, n.two])
++	own.free()
++	print("SHADOW SHARE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/shadow_share_check.gd.uid b/render/tools/shadow_share_check.gd.uid
+new file mode 100644
+index 0000000..3db608b
+--- /dev/null
++++ b/render/tools/shadow_share_check.gd.uid
+@@ -0,0 +1 @@
++uid://caxnl6s1gjt5v

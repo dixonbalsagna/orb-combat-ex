@@ -1,0 +1,79 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 0bc126d0b..66b5e1d6b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -636,6 +636,11 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lake_water_check.gd'
+       - name: Foreground line (the sight line over the marks kept by column is the store's own ground, asks few columns a read, makes no read while nothing changes, and holds through a rollback and a turn; about a minute)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/fore_line_check.gd'
++      # Rendering's brawl budget (docs/rendering/pending/brawl-budget): a tile baked again after a mark is the whole bake, bit for bit; the second view's shadow read is the first view's own. Run on main's data; the last measured 18 of this job's 30.
++      - name: Rebake reach (every tile near a mark baked whole again and compared bit for bit, ten kinds of mark, a rollback, marks landing in a bake; about 100 s)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
++      - name: Shadow share (the second view's shadow read is exactly the view's own, on 1500 frames; about 65 s)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/shadow_share_check.gd'
+       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
+       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)
+@@ -791,7 +796,7 @@ jobs:
+   orb-state-b:
+     name: Orb's full state 2 of 2 (the flight, the build and the bodies)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; fall_flight takes about 7 minutes and its negative control 2 (Simulation, docs/sim/runs/eb0eca552/rows-own-switch), the other two about a minute
++    timeout-minutes: 45   # budget 30 min; first run 11 to 14 (fall_flight 9.5 and its control 2.4, horde build 0.8, bodies 0.5); the nine checks added 2026-12-12 are about 10 more (roof send 3.5, the seven audio checks 213 s on main's data, 1.5 times that here, pack landing about 1): about 25
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -814,12 +819,29 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
+       - name: Horde bodies set up, in Orb's state (every body holds its well and flee state)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
+-      # ORB-STATE, add here when the owner's row passes in Orb's full state (each owner is fixing it now; add the step the way the three above are, a --verdict line, and the budget note of this job):
+-      #   roof_send    sim/world/tools/roof_send_check.gd          (World)
+-      #   pack_land    sim/world/tools/pack_land_check.gd          (World)
+-      #   pile_calm    render/camera/tests/pile_calm_check.gd      (Camera)
+-      #   horde_sound  audio/tools/horde_sound_check.gd            (Audio)
++      - name: "Roof send, in Orb's state (a body sent down through a house to the street, with every switch on; World; about 3 min)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/roof_send_check.gd'
++      - name: "Pack landing, in Orb's state (a felled pack body's landing by the sender's tier; World)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/pack_land_check.gd'
++      - name: "Audio host, in Orb's state (seeded matches through the audio hook: the sim unchanged, cues reproducible; about 1 to 2 min)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/host_check.gd'
++      - name: "Audio beam sound, in Orb's state (the beam trial's cues, staged, trial off and on)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/beam_sound_check.gd'
++      - name: "Audio brawl, in Orb's state (with the music's arm)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/brawl_check.gd'
++      - name: "Audio carry, in Orb's state (with the music's arm)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/carry_check.gd'
++      - name: "Audio moments, in Orb's state (with the music's arm)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/moments_check.gd'
++      - name: "Audio tug, in Orb's state (with the music's and the beam trial's arms)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
++      - name: "Audio snap, in Orb's state (the well on and the horde named; about 2 min)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
++      # ORB-STATE, add here when the owner's row passes in Orb's full state (each owner is fixing it now; add the step the way the ones above are, a --verdict line where the check prints one, and the budget note of this job):
++      #   pile_calm    render/camera/tests/pile_calm_check.gd      (Camera, in a few hours)
+       #   anim_check   render/anim/tools/anim_check.gd             (Animation)
++      #   horde_sound  audio/tools/horde_sound_check.gd            (Audio; waits on Orb's listen, 7 rows)
++      #   coop         audio/tools/coop_check.gd                   (Audio; waits on Simulation's cross-shot, 2 script errors in Orb's state until then)
+ 
+   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
+   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index ec76e67e1..f7e2b52e4 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -14,12 +14,12 @@
+     "godot-sim-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new: split from godot-sim on 2026-12-01 (flee, flee brink, landmark swing, neutral aim, shot dodge, wave 1 levers, beam segments; about 15 of godot-sim's 45)", "runs": "46739295100" },
+     "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19 (after the 2026-11-26 rebalance; before: 28 to 45, one cancel)", "runs": "45873916749" },
+     "godot-roll-render": { "limitMin": 45, "budgetMin": 30, "measuredMin": "22 on e3050aa0 (after ballistic, beam trial and grab charges moved to -c); 45+ and cancelled on 23f4848b before", "runs": "e3050aa0" },
+-    "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "14 to 25 on the last three runs (48921317892, 48942277557, 48949387805); the foreground line check (about a minute) joined 2026-12-12", "runs": "48921317892, 48942277557, 48949387805" },
++    "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17 to 18 on the last three runs (48987008067, 48994137185, 48998591715); the foreground line check (about a minute) joined 2026-12-12, and Rendering's rebake reach (about 100 s) and shadow share (about 65 s) the same day: about 21 expected", "runs": "48987008067, 48994137185, 48998591715" },
+     "godot-roll-render-c": { "limitMin": 60, "budgetMin": 40, "measuredMin": "38 on e3050aa0 with ballistic, beam trial and grab charges (near its budget of 40: the next addition goes elsewhere)", "runs": "e3050aa0" },
+     "godot-audio-vfx": { "limitMin": 30, "budgetMin": 20, "measuredMin": "5.9", "runs": "45069273235" },
+     "godot-vfx-hash": { "limitMin": 60, "budgetMin": 40, "measuredMin": "19 to 25 for the hash check alone; the pile-on calm check joined 2026-12-11 (about 5 to 8 expected with Camera's carry rows); the next run re-measures it", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+     "orb-state": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: horde_check --trial alone, 13 to 21 expected (Encounter's 745 s with three runs at once, 1.3 times main's 10 to 16 on CI) plus the import; the first run measures it", "runs": "" },
+-    "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: fall_flight 7 and its control 2, horde_build 1, horde_body under 1 (Simulation's runs); about 11 expected; the owners' five checks join here when their rows pass (budget 30)", "runs": "" },
++    "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "11 to 14 on the first runs (48987008067, 48994137185, 48998591715) with fall_flight, its control, horde_build and horde_body; roof send, pack landing and seven audio checks joined 2026-12-12 (about 10 more: about 25 expected, the next run measures it); pile_calm, anim_check, horde_sound and coop_check join when their owners say (budget 30)", "runs": "48987008067, 48994137185, 48998591715" },
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 27.5 (takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9, swing pair 11.3); after the rebalance expected about 16", "runs": "45069273235" },
+     "net-5": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.2 on 30f9c097 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20", "runs": "47067731910" },

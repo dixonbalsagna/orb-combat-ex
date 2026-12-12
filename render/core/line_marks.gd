@@ -76,7 +76,7 @@ func sync(S) -> void:
 	if recs != _recs:
 		_forget_all()
 	else:
-		var c: int = _same(S.store, mini(n, _n))
+		var c: int = same(S.store, _store, mini(n, _n))
 		for k in range(c, _n):
 			_drop(_store, k)
 		for k in range(c, n):
@@ -87,16 +87,16 @@ func sync(S) -> void:
 	_store = S.store.slice(0, n * WorldStore.STRIDE)
 
 
-## How many of the first m records are still the ones last seen: all of them, but after a rollback.
-func _same(store: PackedFloat64Array, m: int) -> int:
+## How many of the first m records are still the ones last seen (`was`): all of them, but after a rollback. (RenderTileField's re-bakes ask it too.)
+static func same(store: PackedFloat64Array, was: PackedFloat64Array, m: int) -> int:
 	const W: int = WorldStore.STRIDE
-	if store.slice(0, m * W) == _store.slice(0, m * W):
+	if store.slice(0, m * W) == was.slice(0, m * W):
 		return m
 	var lo: int = 0
 	var hi: int = m - 1
 	while lo < hi:
 		var mid: int = (lo + hi + 1) / 2
-		if store.slice(lo * W, mid * W) == _store.slice(lo * W, mid * W):
+		if store.slice(lo * W, mid * W) == was.slice(lo * W, mid * W):
 			lo = mid
 		else:
 			hi = mid - 1

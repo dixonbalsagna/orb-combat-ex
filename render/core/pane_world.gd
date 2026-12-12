@@ -25,6 +25,9 @@ var beams := BeamView.new()
 var particles := ParticleView.new()
 var vfx_layer := VfxLayer.new()    # VFX's drawing for this pane (render/vfx/); main sets its hub, which every pane shares
 var fighter_views: Array = []
+var _shadow_reads: Dictionary = {}   # the first pane's: slot -> [what it was read from, _shadow_ground's answer], this frame's
+var shadow_reads: int = 0            # the times this pane read the ground for a shadow (the checks)
+static var shadow_any: bool = false  # tests only: a view takes the last answer there is, whatever it was read from (shadow_share_check --negative-control)
 var shadows: Array = []            # per fighter: the ground shadow under him (render/shaders/shadow.gdshader)
 var other_views: Array = []        # 2v2: the other fights' bodies (SimHost.draw_others), a view each
 var other_shadows: Array = []      # ... and their shadows
@@ -1106,7 +1109,7 @@ static func _shadow_mesh() -> PlaneMesh:
 ## A fighter's ground shadow: on the ground as drawn under him at his depth (or the water over it), fainter and wider
 ## the higher he flies. It is what shows where he is over the ground when a launch carries him into the rows.
 func _place_shadow(S: SimState, i: int, wx: float, vx: float, y: float, z: float, shown: bool = true) -> void:
-	_shadow_at(shadows[i], S, wx, vx, y, z, shown)
+	_shadow_at(shadows[i], S, wx, vx, y, z, shown, i)
 
 
 ## The horde: a new body in slot i (SimHost.horde_fresh moved) starts with none of the last body's marks, turn or cue pose.
@@ -1316,8 +1319,40 @@ func _draw_others(host: SimHost, a: float, cam_x: float, cam: Vector3, vp: Vecto
 		_shadow_at(sh, S, wx, vx, pose.y, z, true)
 
 
-## A fighter's ground shadow, placed: see _place_shadow.
-func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float, z: float, shown: bool = true) -> void:
+## A fighter's ground shadow, placed: see _place_shadow. slot: his place in the fight (-1: the other fights' bodies, read by each view).
+func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float, z: float, shown: bool = true, slot: int = -1) -> void:
+	var at: PackedFloat64Array = _shadow_ground(S, wx, y, z, shown, slot)
+	var g: float = at[0]
+	var up: float = clampf((y - g) / RenderLook.SHADOW_FADE_H, 0.0, 1.0)
+	sh.visible = shown and y >= g - 1.0
+	var w: float = RenderLook.SHADOW_W * (1.0 + 0.5 * up)
+	var d: float = RenderLook.SHADOW_D * (1.0 + 0.5 * up)
+	sh.basis = Basis(Vector3(w, at[1] * w, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, at[2] * d, d))
+	sh.position = Vector3(vx, g + RenderLook.SHADOW_LIFT + at[3], z)
+	(sh.material_override as ShaderMaterial).set_shader_parameter("strength", RenderLook.SHADOW_ALPHA * lerpf(1.0, 0.25, up))
+
+
+## What his shadow lies on: [its height, the ground's slope along the line and in depth, how far it's raised clear of a hollow]. Nothing in it is a
+## view's own: every pane draws from the first's ground and tiles (PlanetView.ground and tile_field, one object each), so in a frame the first pane to
+## ask reads it and the others take it. On ground a brawl has cratered that was a third of drawing the fighters, half of it the second view reading the
+## same five points again. It is taken only while everything it was read from is the same: the body's place, the tick, the store, the tiles stored and
+## the drawing ground itself; anything else and the pane reads for itself, as before.
+func _shadow_ground(S: SimState, wx: float, y: float, z: float, shown: bool, slot: int) -> PackedFloat64Array:
+	if slot < 0:
+		return _read_shadow(S, wx, y, z, shown)
+	var lead: PaneWorld = source if source != null else self
+	var tf: RenderTileField = planet.tile_field
+	var key: Array = [Engine.get_process_frames(), S.tick, S.storeHash, tf.version if tf != null else -1, planet.ground.get_instance_id(), wx, y, z, shown]
+	var had: Array = lead._shadow_reads.get(slot, [])
+	if not had.is_empty() and (had[0] == key or shadow_any):
+		return had[1]
+	var out: PackedFloat64Array = _read_shadow(S, wx, y, z, shown)
+	lead._shadow_reads[slot] = [key, out]
+	return out
+
+
+func _read_shadow(S: SimState, wx: float, y: float, z: float, shown: bool) -> PackedFloat64Array:
+	shadow_reads += 1
 	var land: float = planet.ground.ground_at(S, wx, z)
 	var g: float = maxf(land, WorldWater.surfaceAt(S, wx))
 	var on_land: bool = g == land
@@ -1328,7 +1363,6 @@ func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float,
 			g = float(st["y"])
 			on_land = false
 	var up: float = clampf((y - g) / RenderLook.SHADOW_FADE_H, 0.0, 1.0)
-	sh.visible = shown and y >= g - 1.0
 	var w: float = RenderLook.SHADOW_W * (1.0 + 0.5 * up)
 	var d: float = RenderLook.SHADOW_D * (1.0 + 0.5 * up)
 	# On the tile ground's land it lies along the ground's slope under it, read at its four edges, and clear of any hollow
@@ -1344,9 +1378,7 @@ func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float,
 		sx = (gx1 - gx0) / w
 		sz = (gz1 - gz0) / d
 		lift = maxf(0.0, maxf(0.5 * (gx0 + gx1), 0.5 * (gz0 + gz1)) - g)   # a hollow under him: the plane through his centre runs under its edges by this much
-	sh.basis = Basis(Vector3(w, sx * w, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, sz * d, d))
-	sh.position = Vector3(vx, g + RenderLook.SHADOW_LIFT + lift, z)
-	(sh.material_override as ShaderMaterial).set_shader_parameter("strength", RenderLook.SHADOW_ALPHA * lerpf(1.0, 0.25, up))
+	return PackedFloat64Array([g, sx, sz, lift])
 
 
 ## A fighter's rectangle on this pane's screen (feet to the top of the head, a body's width), a little grown. (For

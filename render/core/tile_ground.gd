@@ -230,9 +230,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_copy_ground(pane.planet._terrain_mat)
 		_copy_to(water_mat, pane.planet._water_mat)
 	# The tiles again once the view has moved enough to change them.
-	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.version != _walk_v:
+	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.walks != _walk_v:
 		_walk_hd = _hd
-		_walk_v = field.version
+		_walk_v = field.walks
 		_walk_x = cam_x
 		_walk_z = cam_d
 		_walk_y = cam_h

@@ -1,0 +1,470 @@
+extends SceneTree
+## The ground's re-bakes read only the nodes a new mark reaches (RenderTileField._reached), and the body offset's table only the columns whose ground changed
+## (_off_tile). The rule rests on two things: a mark adds exactly nothing past its reach, and every mark asks for itself. So every stored tile near the marks is baked
+## WHOLE again here, node by node through _field_node, and its height and water must be the stored ones bit for bit, and its country (the biome, which no mark
+## changes) what it was before any mark. In a Pile-On with two players, headless:
+## 1. each kind of mark World's store holds, by itself and over those before it, at three places: under the fight, at a corner where tiles of every level meet, and at
+##    an edge of the planet's cube, where a tile's outer nodes are its rim's;
+## 2. a rollback: records taken back, others put in their place (the same count, then fewer);
+## 3. marks that land while a tile is being baked: in a re-bake, in a tile's first bake, and on a tile set aside for a nearer one;
+## 4. less is read: fewer nodes than the marks' boxes hold, and a mark that falls between nodes stores no tile (and a tile wanted meanwhile still comes);
+## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
+##    now gives.
+##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
+## crack's, which moves no ground, must fail by itself: the tiles are made right before each. A fifth isn't
+## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
+
+const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "merged mark", "scorch", "trench", "trench with a lip", "scar with a lip", "heap", "crack"]
+const READ_SHARE: float = 0.7     # of the marks' boxes, the share of nodes read (36 in 100 in the brawl it was made for)
+
+var main: Node
+var tg: RenderTileGround
+var fd: RenderTileField
+var S: SimState
+var rng := RandomNumberGenerator.new()
+var _seen: int = -1
+var fails: int = 0
+var country: Dictionary = {}      # tile -> its nodes' biomes as first stored
+
+
+func _initialize() -> void:
+	if "--negative-control" in OS.get_cmdline_user_args():
+		RenderTileField.reach_scale = 0.6
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
+	_run.call_deferred()
+
+
+func _ok(cond: bool, what: String) -> void:
+	print(("ok   " if cond else "FAIL ") + what)
+	if not cond:
+		fails += 1
+
+
+func _frame() -> void:
+	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
+	if fd.version != _seen:
+		_seen = fd.version
+		_country()
+
+
+## Each tile's countries as it is first stored: called after every frame, so a tile is seen before any mark's re-bake of it can be done.
+func _country() -> void:
+	for k in fd._layer:
+		if not country.has(k):
+			var cs: PackedByteArray = fd._cs[int(fd._layer[k])]
+			var own := PackedByteArray()
+			own.resize(RenderTileField.TEX * RenderTileField.TEX)
+			for q in range(own.size()):
+				own[q] = cs[q * 4]
+			country[k] = own
+
+
+func _idle() -> bool:
+	return fd._rebake.is_empty() and fd._job_key < 0 and fd._held.is_empty() and fd._ask_list.is_empty() and fd._wanted.is_empty() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash
+
+
+## The ground's work in hand run out, the camera still and no tick.
+func _settle() -> void:
+	var quiet: int = 0
+	for k in range(30000):
+		_frame()
+		quiet = quiet + 1 if _idle() else 0
+		if quiet >= 12:
+			return
+	_ok(false, "the ground's work runs out")
+
+
+## The direction dx along the line's heading and dz across it from d, in units.
+func _near(d: Vector3, dx: float, dz: float) -> Vector3:
+	var t1: Vector3 = (tg._hd - d * tg._hd.dot(d)).normalized()
+	return (d + (t1 * dx + d.cross(t1) * dz) / fd.R).normalized()
+
+
+func _arr(d: Vector3) -> Array:
+	return [d.x, d.y, d.z]
+
+
+## One mark of a kind at q, of a brawl's sizes.
+func _mark(kind: String, q: Vector3) -> void:
+	var r: float = rng.randf_range(70.0, 260.0)
+	var e: Vector3 = _near(q, rng.randf_range(-420.0, 420.0), rng.randf_range(-420.0, 420.0))
+	match kind:
+		"crater":
+			WorldStore.add(S, q.x, q.y, q.z, r, r * 0.35, 0.2, 1.0, 0, 0, S.T, 0)
+		"flooded crater":
+			WorldStore.add(S, q.x, q.y, q.z, r, r * 0.5, 0.2, 1.0, 0, 0, S.T, 0, -1, 0, fd.height_at(q) + 0.1 * r)   # over the tile's own ground: a tile carries the level floor, the bowl is drawn over it
+		"crater superseded by a smaller one":
+			var k: int = WorldStore.add(S, q.x, q.y, q.z, r, r * 0.35, 0.2, 1.0, 0, 0, S.T, 0)
+			_settle()   # drawn first: the ground it held has to come back
+			_repair()
+			WorldStore.add(S, q.x, q.y, q.z, r * 0.4, r * 0.1, 0.2, 1.0, 0, 0, S.T, 0, k)
+		"merged mark":
+			WorldStore.addMerge(S, _arr(q), r, r * 0.3, 0.2, S.T)
+		"scorch":
+			WorldStore.addScorch(S, _arr(q), r * 0.5, rng.randf_range(4.0, 24.0), 1.0, S.T, 0)
+		"trench":
+			WorldStore.addTrench(S, _arr(q), _arr(e), rng.randf_range(8.0, 40.0), rng.randf_range(24.0, 70.0), S.T, 0)
+		"trench with a lip":
+			WorldStore.addTrench(S, _arr(q), _arr(e), rng.randf_range(8.0, 40.0), rng.randf_range(24.0, 70.0), S.T, 0, 9.0)
+		"scar with a lip":
+			WorldStore.addScar(S, _arr(q), _arr(e), rng.randf_range(8.0, 40.0), rng.randf_range(24.0, 70.0), S.T, 0, 7.0)
+		"heap":
+			WorldStore.addHeap(S, _arr(q), r, r * 0.3, S.T, 0)
+		"crack":
+			WorldStore.addCrack(S, _arr(q), _arr(e), 1.0, WorldStore.CRACK_WIDTH, S.T, 0)
+
+
+## The places records a to b of `store` can reach, [a direction, units round it]: this check's own measure, generous.
+func _spots(store: PackedFloat64Array, a: int, b: int) -> Array:
+	var out: Array = []
+	for o in range(a, b):
+		var p: int = o * WorldStore.STRIDE
+		var kd: int = int(store[p])
+		var seg: bool = kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR or kd == WorldStore.KIND_CRACK
+		out.append([Vector3(store[p + 1], store[p + 2], store[p + 3]), 700.0 + (0.0 if seg else 2.0 * float(store[p + 4]))])
+	return out
+
+
+## Every stored tile that holds ground within reach of the spots, baked whole again and set beside the one stored.
+## Adds to sum: tiles, nodes, nodes that differ, the furthest in height, and nodes under water a hole holds.
+func _whole(spots: Array, sum: Dictionary) -> void:
+	for k in fd._layer.keys():
+		var L: int = (int(k) >> 3) & 7
+		if L == 0:
+			continue
+		var n: int = RenderTileField.level_n(L)
+		var f: int = int(k) & 7
+		var i: int = (int(k) >> 6) & 511
+		var j: int = (int(k) >> 15) & 511
+		var w: float = RenderTileField.edge() / float(n)
+		var c: Vector3 = RenderTileField.node_dir(f, n, i, j, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2) * fd.R
+		var near: bool = false
+		for e in spots:
+			if c.distance_to((e[0] as Vector3) * fd.R) < float(e[1]) + w:
+				near = true
+				break
+		if not near:
+			continue
+		var lay: int = int(fd._layer[k])
+		var own: PackedByteArray = country.get(k, PackedByteArray())
+		fd._start(int(k))
+		var bad: int = 0 if not own.is_empty() else 1
+		for q in range(own.size()):
+			var r: Array = fd._field_node(f, n, i, j, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+			var h: float = PackedFloat32Array([r[0]])[0]
+			var wet: float = PackedFloat32Array([float(r[2])])[0]
+			if wet > 0.0:
+				var d: Vector3 = RenderTileField.node_dir(f, n, i, j, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+				sum.wet += 1 if WorldStore.waterLevelAt(S, d.x, d.y, d.z) > WorldStore.DRY * 0.5 else 0
+			var wq: int = clampi(int(float(r[2]) / RenderTileField.WET_STEP + 0.5), 0, 65535)
+			var was: float = (fd._hs[lay] as PackedFloat32Array)[q]
+			var ws: PackedFloat32Array = fd._wets[lay]
+			var cs: PackedByteArray = fd._cs[lay]
+			if h != was or wet != (ws[q] if not ws.is_empty() else 0.0) or cs[q * 4] != own[q] or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8):
+				bad += 1
+				sum.worst = maxf(sum.worst, absf(h - was))
+		fd._job_key = -1
+		sum.tiles += 1
+		sum.nodes += RenderTileField.TEX * RenderTileField.TEX
+		sum.bad += bad
+
+
+## The control's: every tile baked again whole, so what a row finds wrong is its own kind's doing and not an earlier one's.
+func _repair() -> void:
+	if RenderTileField.reach_scale == 1.0:
+		return
+	RenderTileField.rebake_whole = true
+	for k in fd._layer:
+		if (int(k) >> 3) & 7 > 0:
+			fd._ask_rebake(int(k), fd._whole(), -1, [])
+	_settle()
+	RenderTileField.rebake_whole = false
+
+
+func _sum() -> Dictionary:
+	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0}
+
+
+func _say(s: Dictionary) -> String:
+	return "%d nodes of %d tiles baked whole, %d differ (worst %.3f units)" % [s.nodes, s.tiles, s.bad, s.worst]
+
+
+## The table's columns in reach that aren't what reading them now gives (a body's own columns hold his place's read, not the middle's).
+func _table() -> int:
+	var bad: int = 0
+	for q in range(RenderTileField.OFF_REACH):
+		var col: int = posmod(fd._off_c0 + RenderTileField.OFF_N / 2 + (q + 1) / 2 * (1 if q % 2 == 0 else -1), SimConst.NC)
+		if fd._body_cols.has(col):
+			continue
+		var idx: int = col % RenderTileField.OFF_N
+		var a: float = fd._off[idx * 2]
+		var g: float = fd._off[idx * 2 + 1]
+		var read: bool = fd._off_col[idx] == col
+		fd._off_read(col, true)
+		if not read or a != fd._off[idx * 2] or g != fd._off[idx * 2 + 1]:
+			bad += 1
+	return bad
+
+
+## The ground of every level round d, asked for and stored.
+func _ground(d: Vector3) -> void:
+	for L in [1, 2, 3, 4]:
+		var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))
+		for u in range(-2, 3):
+			for v in range(-2, 3):
+				var k: int = RenderTileField.key_at(_near(d, float(u) * w * 0.5, float(v) * w * 0.5), L)
+				if not fd.has(k) and not fd._asked.has(k):
+					fd._asked[k] = true
+					fd._ask_list.append(k)
+	_settle()
+
+
+## The corner of a level 1 tile nearest d: a corner of a tile of every finer level too.
+func _corner(d: Vector3) -> Vector3:
+	var k: int = RenderTileField.key_at(d, 1)
+	var best := Vector3.ZERO
+	for a in [0, RenderTileField.CELLS]:
+		for b in [0, RenderTileField.CELLS]:
+			var c: Vector3 = RenderTileField.node_dir(k & 7, RenderTileField.level_n(1), (k >> 6) & 511, (k >> 15) & 511, a, b)
+			if best == Vector3.ZERO or c.dot(d) > best.dot(d):
+				best = c
+	return best
+
+
+## The nearest place along the line where the planet's cube turns to another face.
+func _face_edge() -> Vector3:
+	var x: float = main.pane.view_cam_x
+	var f0: int = RenderTileField.key_at(fd.dir_at(x, 0.0, S.frame), 0) & 7
+	for k in range(1, 4000):
+		var d: Vector3 = fd.dir_at(SimWrap.wrap(x + float(k) * 16.0), 0.0, S.frame)
+		if (RenderTileField.key_at(d, 0) & 7) != f0:
+			return d
+	return Vector3.ZERO
+
+
+func _turn(a: float) -> void:
+	var fr = S.frame
+	var p := Vector3(fr.px, fr.py, fr.pz)
+	var t := Vector3(fr.tx, fr.ty, fr.tz)
+	var t2: Vector3 = (t * cos(a) + p.cross(t) * sin(a)).normalized()
+	fr.tx = t2.x
+	fr.ty = t2.y
+	fr.tz = t2.z
+
+
+func _run() -> void:
+	await process_frame
+	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
+	rng.seed = 23
+	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
+	S = main.host.S
+	for t in range(40):
+		main.host.film_in = [SimIntent.new(), SimIntent.new()]
+		main.frame(1.0 / 60.0)
+	tg = main.pane._tiles
+	fd = tg.field
+	WorldFill.setFlood(true)   # holes hold water (water.json flood, off as shipped): a tile carries that too
+	_ok(S.hordeOn and fd.field_world and S.storeN < 8, "a Pile-On on the planet's own ground, hardly marked (%d marks)" % S.storeN)
+	_settle()
+	var here: Vector3 = tg._pv
+	var corner: Vector3 = _corner(here)
+	var face: Vector3 = _face_edge()
+	_ok(face != Vector3.ZERO, "the line crosses an edge of the cube")
+	for d in [corner, face]:
+		_ground(d)
+	var table: int = 0
+	var boxes: int = fd.rebake_boxes
+	var reads: int = fd.rebake_nodes
+	# 1. every kind
+	for kind in KINDS:
+		var sum: Dictionary = _sum()
+		var moved: int = 0
+		for d in [here, corner, face]:
+			_repair()
+			var v0: int = fd.version
+			_mark(kind, _near(d, rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
+			_settle()
+			moved += fd.version - v0
+			_whole([[d, 1300.0]], sum)
+			table += _table()
+		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (kind != "crack") and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+	_ok(table == 0, "the table: every column in reach right after each mark (%d not)" % table)
+	var share: float = float(fd.rebake_nodes - reads) / maxf(float(fd.rebake_boxes - boxes), 1.0)
+	_ok(share < READ_SHARE, "less is read: %d of the %d nodes in the marks' boxes (%.0f in 100)" % [fd.rebake_nodes - reads, fd.rebake_boxes - boxes, 100.0 * share])
+	# 2. a rollback
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	for same in [true, false]:
+		for k in range(3):
+			_mark(["crater", "trench with a lip", "scorch"][k], _near([here, corner, face][k], 500.0, -60.0))
+		_settle()
+		var gone: PackedFloat64Array = S.store.duplicate()
+		var gone_n: int = S.storeN
+		S.store = keep.duplicate()
+		S.storeN = keep_n
+		S.storeHash = keep_h
+		if same:
+			for k in range(3):
+				_mark(["crater", "trench with a lip", "scorch"][k], _near([here, corner, face][k], -500.0, 60.0))
+		_settle()
+		var sum: Dictionary = _sum()
+		_whole(_spots(gone, keep_n, gone_n), sum)
+		_whole(_spots(S.store, keep_n, S.storeN), sum)
+		var tb: int = _table()
+		_ok(sum.tiles > 20 and sum.bad == 0 and tb == 0, "a rollback, %s: %s; %d columns of the table wrong" % ["three records with three others in their place" if same else "three records and nothing in their place", _say(sum), tb])
+	# 3. a mark that lands mid-bake
+	RenderTileField.steady_slice = 400
+	RenderTileField.steady_room = false
+	var n1: int = S.storeN
+	_mark_big(here)
+	var cut: bool = false
+	for k in range(4000):
+		_frame()
+		if fd._job_part and fd._job_reads > 60 and fd._job_at < fd._job_n * 3 / 4:
+			_mark("trench with a lip", here)
+			_mark("crater", _near(here, 140.0, 90.0))
+			cut = true
+			break
+	_settle()
+	var s3: Dictionary = _sum()
+	_whole(_spots(S.store, n1, S.storeN), s3)
+	_ok(cut and s3.tiles > 10 and s3.bad == 0, "marks that land in a re-bake: %s" % _say(s3))
+	var fresh: Vector3 = _near(here, 0.0, 9000.0)
+	var fk: int = RenderTileField.key_at(fresh, 4)
+	while fd.has(fk):
+		fresh = _near(fresh, 0.0, 900.0)
+		fk = RenderTileField.key_at(fresh, 4)
+	fd._ask_list.append(fk)
+	n1 = S.storeN
+	cut = false
+	for k in range(4000):
+		_frame()
+		if fd._job_key == fk and fd._job_at > 300:
+			fresh = RenderTileField.node_dir(fk & 7, RenderTileField.level_n(4), (fk >> 6) & 511, (fk >> 15) & 511, 12, 5)   # among the nodes it has read
+			_mark("crater", fresh)
+			_mark("trench with a lip", fresh)
+			cut = true
+			break
+	_settle()
+	s3 = _sum()
+	_whole(_spots(S.store, n1, S.storeN), s3)
+	_ok(cut and fd.has(fk) and s3.tiles > 0 and s3.bad == 0, "marks that land in a tile's first bake: %s" % _say(s3))
+	var foot: Vector3 = fd.dir_at(float(S.fighters[0].x), 0.0, S.frame)
+	n1 = S.storeN
+	_mark_big(face)
+	var held: int = -1
+	for k in range(6000):
+		_frame()
+		if held < 0 and fd._job_part and not fd._job_due and fd._job_reads > 40 and fd._job_at < fd._job_n * 3 / 4:
+			_mark("crater", foot)
+			held = 0
+		elif held == 0 and not fd._held.is_empty():
+			_mark("trench with a lip", face)
+			_mark("crater", _near(face, -120.0, 80.0))
+			held = 1
+			break
+	_settle()
+	s3 = _sum()
+	_whole(_spots(S.store, n1, S.storeN), s3)
+	_ok(held == 1 and s3.tiles > 20 and s3.bad == 0, "marks that land on a tile set aside for a nearer one: %s" % _say(s3))
+	var tb3: int = _table()
+	_ok(tb3 == 0, "the table after marks mid-bake (%d columns wrong)" % tb3)
+	RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
+	RenderTileField.steady_room = true
+	# 4. a mark between nodes: on a column's edge, where the table reads, no node within its reach at any level
+	var spots: Array = []
+	var c0: int = int(floor(main.pane.view_cam_x / SimConst.COL))
+	for k in range(0, 180):
+		var col: int = posmod(c0 + (k + 1) / 2 * (1 if k % 2 == 0 else -1), SimConst.NC)
+		if not fd._body_cols.has(col) and not fd._body_cols.has(posmod(col - 1, SimConst.NC)) and _clear(fd.dir_at(float(col) * SimConst.COL, 0.0, S.frame), 9.0) and _bare(fd.dir_at(float(col) * SimConst.COL, 0.0, S.frame)):
+			spots.append(col)
+			if spots.size() == 2:
+				break
+	var v4: int = fd.version
+	var r4: int = fd.rebakes
+	if spots.size() == 2:
+		var at: int = spots[0]
+		var q4: Vector3 = fd.dir_at(float(at) * SimConst.COL, 0.0, S.frame)
+		var g4: float = fd._off[at % RenderTileField.OFF_N * 2 + 1]
+		WorldStore.addScorch(S, _arr(q4), 7.0, 20.0, 1.0, S.T, 0)
+		_settle()
+		var tb4: int = _table()
+		_ok(fd.rebakes > r4 and fd.version == v4, "a mark between nodes: %d re-bakes, no tile stored again (%d)" % [fd.rebakes - r4, fd.version - v4])
+		_ok(fd._off[at % RenderTileField.OFF_N * 2 + 1] != g4 and tb4 == 0, "... and the table has it: the ground stood on there moved %.2f units (%d columns wrong)" % [fd._off[at % RenderTileField.OFF_N * 2 + 1] - g4, tb4])
+		# ... and what a pane wanted while such a re-bake took the frame is asked for again, the camera still and no tile stored to bring it back
+		var k4: int = RenderTileField.key_at(tg._pv, 4)
+		var lay: int = fd.layer_of(k4)
+		fd._layer.erase(k4)
+		fd._keys[lay] = -1
+		tg._walk_v = -1
+		RenderTileField.steady_slice = 1
+		RenderTileField.steady_room = false
+		q4 = fd.dir_at(float(spots[1]) * SimConst.COL, 0.0, S.frame)
+		WorldStore.addScorch(S, _arr(q4), 7.0, 20.0, 1.0, S.T, 0)
+		_frame()
+		var put_off: bool = lay >= 0 and fd._job_part and not fd.has(k4)
+		RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
+		RenderTileField.steady_room = true
+		_settle()
+		_ok(put_off and fd.has(k4), "... and a tile wanted while one ran still comes, the camera still")
+	else:
+		_ok(false, "two places between nodes were found")
+	# 5. a place along the line where no tile finer than the planet's coarsest is stored (and none is let come): no re-bake brings a mark's columns
+	var cam: float = main.pane.view_cam_x
+	RenderTileField.steady_slice = 0
+	RenderTileField.steady_room = false
+	main.pane.view_cam_x = SimWrap.wrap(cam + SimConst.W * 0.4)
+	for k in range(40):
+		_frame()
+	var q5: Vector3 = fd.dir_at(main.pane.view_cam_x, 0.0, S.frame)
+	var bare: bool = true
+	for L in [1, 2, 3, 4]:
+		bare = bare and not fd.has(RenderTileField.key_at(q5, L))
+	var c5: int = posmod(int(floor(main.pane.view_cam_x / SimConst.COL)), SimConst.NC) % RenderTileField.OFF_N * 2 + 1
+	var g5: float = fd._off[c5]
+	var e5: Vector3 = fd.dir_at(main.pane.view_cam_x + 300.0, 0.0, S.frame)
+	WorldStore.addTrench(S, _arr(q5), _arr(e5), 30.0, 40.0, S.T, 0)
+	for k in range(40):
+		_frame()
+	var tb5: int = _table()
+	_ok(bare and fd._off[c5] != g5 and tb5 == 0, "a trench where no finer tile is: the table has it, the ground stood on moved %.2f units (%d columns wrong)" % [fd._off[c5] - g5, tb5])
+	RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
+	RenderTileField.steady_room = true
+	main.pane.view_cam_x = cam
+	_settle()
+	# 6. the line turns
+	for a in [0.00012, 0.3]:
+		_turn(a)
+		_settle()
+		var tb6: int = _table()
+		_ok(tb6 == 0, "the line turned by %.5f radians: the table is its own again (%d columns wrong)" % [a, tb6])
+	print("REBAKE REACH: %d check(s) failed" % fails)
+	quit(1 if fails > 0 else 0)
+
+
+func _mark_big(d: Vector3) -> void:
+	WorldStore.add(S, d.x, d.y, d.z, 420.0, 110.0, 0.2, 1.0, 0, 0, S.T, 0)
+
+
+## No node of any stored level within r of d.
+func _clear(d: Vector3, r: float) -> bool:
+	for L in [1, 2, 3, 4]:
+		var n: int = RenderTileField.level_n(L)
+		var k: int = RenderTileField.key_at(d, L)
+		for a in range(RenderTileField.CELLS + 1):
+			for b in range(RenderTileField.CELLS + 1):
+				if RenderTileField.node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, a, b).distance_to(d) * fd.R < r:
+					return false
+	return true
+
+
+## No mark at d yet (of a bowl and a groove the deeper is the one that's cut).
+func _bare(d: Vector3) -> bool:
+	var p: PackedFloat64Array = WorldStore.parts(S, d.x, d.y, d.z)
+	return p[0] == 0.0 and p[1] == 0.0

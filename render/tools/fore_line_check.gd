@@ -160,6 +160,8 @@ func _run() -> void:
 	_ok(tg.field.line.reads > cols0 and per <= COLUMNS_A_READ, "kept: %.1f columns asked of the store a read (at most %.0f; a point each was 64)" % [per, COLUMNS_A_READ])
 	# the camera still: the tiles' work in hand runs out first
 	_ok(_settle(tg), "the ground in hand settles with the camera still")
+	tg._prof_x += 64.0   # the line read where the camera stands: one that stopped within a step of the last read has it read again at the next edit, wherever that is (_line_edited)
+	_again(tg, 1)
 	_ok(_again(tg, 60) == 0, "still: no read while nothing changes")
 	var pv: Vector3 = tg._pv
 	var hd: Vector3 = tg._hd
