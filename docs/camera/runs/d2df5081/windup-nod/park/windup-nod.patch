@@ -1,0 +1,333 @@
+diff --git a/docs/camera/pile-on-camera.md b/docs/camera/pile-on-camera.md
+index c05db5c..9af03fd 100644
+--- a/docs/camera/pile-on-camera.md
++++ b/docs/camera/pile-on-camera.md
+@@ -14,7 +14,7 @@ The stand-in's rule, taken whole: **the picture belongs to the player.** The one
+ - your fighter;
+ - the one enemy you are fighting (the focus).
+ 
+-Every other enemy is seen when they fit and never pulls the picture wider, moves its centre or is followed. One exception, for pass line 10: an enemy winding up at you from outside the picture brings the picture out just far enough to show them, eased.
++Every other enemy is seen when they fit and never pulls the picture wider, moves its centre or is followed. (Until 2026-12-12 there was one exception: an enemy winding up at you from outside the picture moved it. It's gone: see "No move for a wind-up" below.)
+ 
+ ## The fixes, in order
+ 
+@@ -29,7 +29,7 @@ All of it only in a horde match, and only in the one view (a split is fix 2).
+    - otherwise it is the nearest pack body in the fight that is fighting you.
+    - The focus changes only when another enemy has been nearer by 2 body heights for half a second, or when the focus goes down or away. Then the picture holds the focus's last place for half a second, so the knock-out is seen, and eases to the next.
+    - Other pack bodies have no weight for the size or the centre.
+-   - A body winding up at you outside the picture joins with weight, eased, until its blow is over.
++   - (A body winding up at you outside the picture joined too, until 2026-12-12: see "No move for a wind-up" below.)
+ 2. **A still zone.** The aim doesn't move while your fighter's chest stays inside a box in the middle of the picture (first values: 0.38 to 0.62 of the width, 0.55 to 0.80 of the height) and the focus stays inside the keep box (0.10 to 0.90). When one of them leaves their box, the aim moves only far enough to bring them back to its edge, not to the centre. Small moves in a brawl cost no camera motion.
+ 3. **One eased move.** The aim goes through a critically damped follower before the one view's ease:
+    - it settles in about 0.6 s;
+@@ -143,3 +143,15 @@ Game Design's row asks for roof hits inside the picture at least 90%. `pile_calm
+ - **The camera doesn't react to a roof contact.** The contact makes no shake (a house is under the 200-unit collapse-shake height), and there is no pan or zoom step.
+   - 3 of 26 contacts had the shake rise on or after the tick. Each was a blow's hit shake (k 6) at the player, 0.8 to 1.0 bh from them. The shake rises on about 6% of all ticks in a Pile-On brawl, which predicts about 3.
+   - So the frame shifts on the tick after a contact are the brawl's blow shakes. No hold-still was needed.
++
++## No move for a wind-up, 2026-12-12
++
++The calm picture had one exception: it moved for an enemy that began winding up at the player from outside it. In Orb's build (50c46fcd, every trial switch on, one player) that was read on 36 runs of 60 s, against a second camera on the same matches that never made the move:
++- It fired 1.4 times a minute (52 in 36 minutes), and 2.0 a minute in waves 5 to 8.
++- It wasn't a gentle widening. The picture dropped by about a sixth of its height (median 18%), most of it in 0.13 s, and mostly stayed there. The goal's step rode the follower's pace term, which has no cap (the fault the roof look also met).
++- 50 of 52 were for an enemy at the bottom edge, about 2 body heights below the player, where the pack circles. 38 of 52 were already back inside on the first tick.
++- **It showed the player nothing the picture didn't already show.** A pack blow needs its enemy within 1.5 body heights of the player (4 for a speedster), so the enemy flies into the picture by itself before it strikes. Over 48 minutes and 2,462 enemy blows, none came from an enemy that had never been in the picture, with the move or without it.
++
++So the picture no longer moves for a wind-up (`CamParams.POC_WIND_MOVE` false). What it costs: in waves 5 to 8, 2 of 1,378 blows (both a speedster's) came after the enemy had been in the picture for only 2 and 3 ticks, where the old move gave at least 6.
++
++`pile_calm_check` holds both: the picture never moves for a wind-up, and no enemy blow comes from an enemy that was never in the picture. `--wind-move` puts the old move back, and the first row fails.
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 42f8108..f6ce654 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -592,6 +592,7 @@ const POC_PUSH_GAP: float = 10.0      # ... a blow push no sooner than this afte
+ const POC_GIVE: float = 4.0           # ... both times this while a kept body is within POC_GIVE_BOX of his picture's edge
+ const POC_GIVE_BOX: float = 0.12
+ const POC_HARD: float = 0.05          # ... and a seat's chest is never nearer the edge than this
++const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
+ const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
+ const POC_FOCUS_KEEP_BH: float = 12.0  # ... and keeps it while he is in the fight within this many body heights
+ const POC_BASE_SPAN: float = 600.0    # ... the zoom is never tighter than a pair this far apart (8 body heights, the reach): no punch in on a lone fighter
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 0b9ba96..eb944a4 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -761,6 +761,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_poc_cand = [-1, -1]
+ 	_poc_cand_n = [0, 0]
+ 	_poc_wind.fill(false)
++	wind_moves = 0
+ 	_cf.clear()   # (carry-frame: no body carried yet)
+ 	_poc_roof.clear()   # (the roof look: none)
+ 	_poc_roof_t = -100.0
+@@ -3749,10 +3750,12 @@ func _poc_focus_tick(S: SimState) -> void:
+ 			var q: Vector2 = _cur.screen_pos(0, _F[k].x, _F[k].y + CamParams.CHEST, float(_F[k].z))
+ 			if q.x < 0.0 or q.x > vw or q.y < 0.0 or q.y > vh:
+ 				_poc_wind[k] = true
++				if wind_move:
++					wind_moves += 1
+ 
+ 
+ ## pile-on-calm: the bodies the picture keeps, [body, still box or not]: the seats in the match (each once) in the still box, the focus
+-## enemies and the wind-ups in the keep box.
++## enemies in the keep box (and, with POC_WIND_MOVE, the wind-ups begun outside the picture).
+ func _poc_keep_list() -> Array:
+ 	var out: Array = []
+ 	var seen: Array = []
+@@ -3761,7 +3764,7 @@ func _poc_keep_list() -> Array:
+ 			out.append([_F[s], true])
+ 			seen.append(_F[s])
+ 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
+-		if not bool(_F_out[k]) and (_poc_is_focus(k) or bool(_poc_wind[k])) and not seen.has(_F[k]):
++		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
+ 			out.append([_F[k], false])
+ 			seen.append(_F[k])
+ 	for p in _poc_roof:
+@@ -3801,7 +3804,7 @@ func _poc_sy1() -> float:
+ 
+ 
+ ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
+-## focus enemies and wind-ups in the keep box, across and up and down).
++## focus enemies in the keep box, across and up and down).
+ func _poc_fits(keep: Array, lz: float) -> bool:
+ 	var W: float = vw / exp(lz)
+ 	var H: float = vh / exp(lz)
+@@ -3831,7 +3834,7 @@ static func _poc_span(dx: float, W: float, b0: float, b1: float) -> Vector2:
+ 
+ 
+ ## pile-on-calm (docs/camera/pile-on-camera.md fix 1): the one view of a horde match as one eased follower. Its goal holds still while each
+-## seat's chest keeps inside the still box and each focus enemy (and a wind-up begun outside the picture) inside the keep box, and moves
++## seat's chest keeps inside the still box and each focus enemy inside the keep box (a wind-up begun outside the picture doesn't move it: POC_WIND_MOVE), and moves
+ ## only as far as brings them back to their box's edge, the seats first. The zoom goes out at once (eased by the follower) when the aim
+ ## wants it wider past POC_Z_BAND_OUT, and in only after POC_ZIN_DWELL of wanting it tighter past POC_Z_BAND_IN. The follower is critically
+ ## damped (POC_OMEGA), its acceleration capped at POC_ACC of the width a second squared, more (POC_GIVE) when a kept body is near his
+@@ -4070,7 +4073,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
+ 			var zc: float = zoom_u(vw, vh, maxf(ahead, nhi - nlo), maxf(dy, maxf(y_hi, gy) - minf(y_lo, gy)), tier, m, false)
+ 			tgt = smoothstep(CamParams.MANY_JOIN * z_lim, CamParams.MANY_LEAVE * z_lim, zc)
+ 		if _poc_on() and k >= SimHorde.seats and not marked:
+-			tgt = 1.0 if (_poc_is_focus(k) or bool(_poc_wind[k])) else 0.0   # pile-on-calm: the seats' focus enemies and a wind-up begun outside the picture; the rest are seen if they fit
++			tgt = 1.0 if (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) else 0.0   # pile-on-calm: the seats' focus enemies (and, with POC_WIND_MOVE, a wind-up begun outside the picture); the rest are seen if they fit
+ 		var w: float = float(_many_w[k])
+ 		w = move_toward(w, tgt, CamParams.TARGET_RATE if (tw > 0.0 and tgt > w and not _in_reach(S, k)) else (CamParams.MANY_REACH_RATE if (_horde and tgt > w and _in_reach(S, k)) else CamParams.MANY_RATE))
+ 		_many_w[k] = w
+@@ -4586,7 +4589,9 @@ var _poc_focus: Array = [-1, -1]      # ... each seat's focus enemy (a pack slot
+ var _poc_cand: Array = [-1, -1]       # ... the enemy that would take over, and for how many ticks it has been nearer
+ var _poc_cand_n: Array = [0, 0]
+ var _poc_push_t: float = -100.0  # ... the last blow push it let through
+-var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture: framed until it ends
++var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
++var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
++var wind_moves: int = 0               # ... the moves made for one
+ var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
+ var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
+ var reduced_pan_cap: bool = CamPlaces.piece("reducedPanCap")   # with Reduce flashing on, a launched body's chase pans and zooms no faster than PAN_CAP_REDUCED, eased, never losing a fighter (data/camera/swing.json pieces; docs/camera/pending/reduced-pan-cap)
+diff --git a/render/camera/tests/horde_view_read.gd b/render/camera/tests/horde_view_read.gd
+index 70379bd..83134ae 100644
+--- a/render/camera/tests/horde_view_read.gd
++++ b/render/camera/tests/horde_view_read.gd
+@@ -10,8 +10,8 @@ extends SceneTree
+ ##   pack    a pack body in the fight (in it, winding up, open or reeling) within REACH of the seat it fights, outside every drawn picture:
+ ##           at most OFF_LIMIT ticks in a row. With --calm (the rig's pile_calm switch on, docs/camera/pending/pile-on-calm) and while it acts
+ ##           (a Pile-On with one seat in it), the rule is the calm picture's: a seat's focus enemy (SplitRig._poc_focus), in the fight within
+-##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; a wind-up at a seat that the picture brings in
+-##           (begun outside it, SplitRig._poc_wind) at most WIND_LIMIT (its join is eased); the other pack bodies, seen when they fit and never
++##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; a wind-up at a seat begun
++##           outside the picture (SplitRig._poc_wind) at most WIND_LIMIT (it flies in by itself to strike); the other pack bodies, seen when they fit and never
+ ##           chased, get no rule. Without --calm, or while the switch doesn't act (two players), the rule is as above;
+ ##   seat    a seat in the match outside every drawn picture: at most OFF_LIMIT ticks in a row;
+ ##   pop     each drawn pane's step a tick, of the width, cuts aside: never over POP (a picture that moves half its width at once reads as a
+@@ -22,7 +22,7 @@ extends SceneTree
+ ## Each run prints a RUN line; the last line is "horde_view_read: N checks passed" or the count failed. A long reading tool (about ten seconds a
+ ## run), not a *_check.gd: it is not in CI.
+ 
+-const WIND_LIMIT: int = 45         # --calm: a wind-up the calm picture brings in (begun outside it) may be out this long: its join is eased (pile-on-calm's follower)
++const WIND_LIMIT: int = 45         # --calm: a wind-up begun outside the picture may be out this long (it flies in by itself to strike; the picture doesn't move for it)
+ const OFF_LIMIT: int = 15          # own_pane_check's limit: a body may be out of every picture this many ticks in a row
+ const REACH: float = CamParams.HORDE_REACH_BH * CamParams.BODY_H   # 600: a pack body this near the seat it fights is in reach (the pack's lanes hold it at 68 to 170)
+ const POP: float = 0.5            # a step a tick over this much of the width, with no cut, is a pop
+@@ -406,7 +406,7 @@ func _run(i: int) -> void:
+ 	_ok(int(c.parked) == 0, "%s: an away body drawn %d ticks (%s)" % [name, c.parked, c.parked_at])
+ 	_ok(int(c.pack) <= OFF_LIMIT, "%s: a pack body in reach out of the picture %d ticks (%s)" % [name, c.pack, c.pack_at])
+ 	if calm:
+-		_ok(int(c.wind) <= WIND_LIMIT, "%s: a wind-up the calm picture brings in out of the picture %d ticks (%s)" % [name, c.wind, c.wind_at])
++		_ok(int(c.wind) <= WIND_LIMIT, "%s: a wind-up begun outside the picture, out of it %d ticks (%s)" % [name, c.wind, c.wind_at])
+ 	_ok(int(c.seat) <= OFF_LIMIT, "%s: a seat out of the picture %d ticks (%s)" % [name, c.seat, c.seat_at])
+ 	_ok(int(c.seam) > 0 and float(c.seam_step) <= POP, "%s: at the seam the picture jumped %.3f of the width (crossings %d)" % [name, c.seam_step, c.seam])
+ 	_ok(float(c.step) <= POP, "%s: the picture jumped %.3f of the width with no cut (%s)" % [name, c.step, c.step_at])
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 2e94b7d..d270682 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -11,7 +11,9 @@ extends SceneTree
+ ##             second of the fighter turning round
+ ##   zoom      the fighter's drawn size changes at most a fifth in any second, and the zoom turns at most twice in any 10 s
+ ##   cuts      none
+-##   wind-up   the exception for a wind-up begun outside the picture fires at most 2 times a minute over the three gate runs
++##   wind-up   the calm picture never moves for a wind-up (gate 1000 to 1002 and 1011, which has some begun outside it
++##             on main's data; until 2026-12-12 it did move for one of those)
++##   blows     why it needn't: over the same runs no enemy blow at the player came from an enemy that was never in the picture first
+ ##   still     after 5 s with the fighter in his still box and the focus in his keep box, the picture doesn't pan
+ ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
+ ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
+@@ -27,6 +29,7 @@ extends SceneTree
+ ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
+ ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
+ ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
++## --wind: the wind-up and blows rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
+ ## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
+ ## The last line is "pile_calm_check: N checks passed" or the count failed.
+ 
+@@ -41,6 +44,7 @@ var fails: int = 0
+ var checks: int = 0
+ var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
+ var neg: bool = false      # --negative-control
++var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
+ var carried: int = 0       # Encounter's carries over a --flight run
+ 
+ 
+@@ -205,6 +209,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
+ 	rig.flat_mode = CamPlaces.flat_mode()
+ 	rig.flash_reduced = true
+ 	rig.pile_calm = calm
++	rig.wind_move = rig.wind_move or wind_back
+ 	rig.reset(S, VW, VH)
+ 	return rig
+ 
+@@ -220,7 +225,7 @@ static func _max10(ts: Array) -> int:
+ 	return best
+ 
+ 
+-## One run: "gate", "stand" or "two" players, the kept target on or off, the switch on or off. Returns the readings, and every drawn
++## One run: "gate", "stand" or "two" players, the kept target on or off (the rows pass the data's, so on Orb's build state they read Orb's camera), the switch on or off. Returns the readings, and every drawn
+ ## camera value of every tick (for the inert rows). slots: whether the flight slots are made, true or false, said by a row that needs one; null
+ ## follows --flight, else the data's switch.
+ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false, carry: bool = true, slots = null) -> Dictionary:
+@@ -256,7 +261,10 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 	var zh: Array = []
+ 	var run5 := 0
+ 	var foc_was := -9
+-	var wind_was: Array = [false, false, false, false, false]
++	r["blows"] = 0         # enemy blows that came due at the player ...
++	r["unseen"] = 0        # ... from an enemy never in the picture, in its wind-up or on that tick
++	r["seen_min"] = 9999
++	var winding: Dictionary = {}   # place -> [the tick its blow is due, the ticks it has been in the picture]
+ 	for t in range(ticks):
+ 		var ins: Array = [null, null, null, null, null]
+ 		if not duel:
+@@ -315,12 +323,26 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 				else:
+ 					r.moved.append(t)
+ 			foc_was = fk
+-		while wind_was.size() < rig._poc_wind.size():
+-			wind_was.append(false)   # (carry-frame: nine slots with the flight slots on)
+-		for k in range(rig._poc_wind.size()):
+-			if bool(rig._poc_wind[k]) and not bool(wind_was[k]):
+-				r.wind += 1
+-			wind_was[k] = bool(rig._poc_wind[k])
++		r.wind = rig.wind_moves
++		var came: bool = false   # an enemy's blow came this tick (Encounter's horde_pack: hit, guarded, blocked, dodged or miss)
++		for e in ev:
++			if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_pack":
++				came = true
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var W = S.fighters[k]
++			var qw: Vector2 = fr.screen_pos(0, W.x, W.y + CamParams.CHEST, float(W.z))
++			var w_in: bool = not W.out and qw.x >= 0.0 and qw.x <= VW and qw.y >= 0.0 and qw.y <= VH
++			if not W.out and int(W.hd.phase) == 3:
++				if not winding.has(k):
++					winding[k] = [0, 0]
++				winding[k] = [int(W.hd.at), int(winding[k][1]) + (1 if w_in else 0)]
++			elif winding.has(k):
++				if came and int(winding[k][0]) <= S.tick:
++					r.blows += 1
++					r.seen_min = mini(int(r.seen_min), int(winding[k][1]))
++					if int(winding[k][1]) == 0 and not w_in:
++						r.unseen += 1
++				winding.erase(k)
+ 		if tgt:
+ 			var tg: int = int(S.horde.mark[0]) if DirHorde.hasTarget(A) else -1
+ 			if tg >= SimHorde.seats and tg < S.fighters.size() and not S.fighters[tg].out and absf(SimWrap.sdx(A.x, S.fighters[tg].x)) <= 30.0 * CamParams.BODY_H:
+@@ -487,6 +509,23 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 	return r
+ 
+ 
++## The wind-up and blows rows, over the three gate runs and 1011 (on main's data the three have no wind-up begun outside the picture).
++func _wind_rows(rs: Array) -> void:
++	var wind := 0
++	var wmin := 0.0
++	var blows := 0
++	var unseen := 0
++	var least := 9999
++	for r in rs:
++		wind += int(r.wind)
++		wmin += float(r.n) / 3600.0
++		blows += int(r.blows)
++		unseen += int(r.unseen)
++		least = mini(least, int(r.seen_min))
++	ok(wind == 0, "wind-up: over gate 1000 to 1002 and 1011 (%.1f minutes) the picture moved for a wind-up %d times (%.1f a minute)" % [wmin, wind, float(wind) / maxf(wmin, 1e-6)])
++	ok(blows >= 30 and unseen == 0, "blows: of %d enemy blows at the player, %d came from an enemy never in the picture (the least shown first: %d ticks)" % [blows, unseen, least])
++
++
+ ## The idle row: no flight slots against flight slots made and nothing carried, each run told which it is. Two seeds: the bodies' middle, which
+ ## once counted the parked slots, is read only by the landscape and angled shots, and 1004 has one at once on main's data (1000 has none there).
+ func _idle_row() -> void:
+@@ -731,6 +770,7 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
+ 
+ 
+ func _init() -> void:
++	var kept: bool = bool(DirInterrupt.data().target.enabled)   # the data's kept target, read before a run sets its own: the gate, stand and two-player rows play with it
+ 	flight = OS.get_cmdline_user_args().has("--flight")
+ 	neg = OS.get_cmdline_user_args().has("--negative-control")
+ 	if OS.get_cmdline_user_args().has("--roof") or OS.get_cmdline_user_args().has("--roof-quick"):
+@@ -744,6 +784,15 @@ func _init() -> void:
+ 		print("pile_calm_check: roof %s" % ["passed" if fails == 0 else "FAILED"])
+ 		quit(1 if fails > 0 else 0)
+ 		return
++	wind_back = OS.get_cmdline_user_args().has("--wind-move")
++	if OS.get_cmdline_user_args().has("--wind"):
++		var ws: Array = []
++		for seed in [1000, 1001, 1002, 1011]:
++			ws.append(_run(seed, "gate", kept, true, TICKS))
++		_wind_rows(ws)
++		print("pile_calm_check: wind-up rows %s" % ("passed" if fails == 0 else "FAILED"))
++		quit(1 if fails > 0 else 0)
++		return
+ 	if OS.get_cmdline_user_args().has("--idle"):
+ 		_idle_row()
+ 		print("pile_calm_check: idle row %s" % ("passed" if fails == 0 else "FAILED"))
+@@ -758,25 +807,24 @@ func _init() -> void:
+ 	var d_on: Dictionary = _run(1000, "", false, true, 1200, true)
+ 	var d_off: Dictionary = _run(1000, "", false, false, 1200, true)
+ 	ok(d_on.frames == d_off.frames, "inert: a 1v1 is the same picture with the switch on as off (1200 ticks)")
+-	var t_on: Dictionary = _run(1000, "two", false, true, 1200)
+-	var t_off: Dictionary = _run(1000, "two", false, false, 1200)
++	var t_on: Dictionary = _run(1000, "two", kept, true, 1200)
++	var t_off: Dictionary = _run(1000, "two", kept, false, 1200)
+ 	ok(t_on.frames == t_off.frames, "inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)")
+-	var off0: Dictionary = _run(1000, "gate", false, false, TICKS)
+-	var wind := 0
+-	var wmin := 0.0
++	var off0: Dictionary = _run(1000, "gate", kept, false, TICKS)
++	var rs: Array = []
+ 	for seed in [1000, 1001, 1002]:
+-		var r: Dictionary = _run(seed, "gate", false, true, TICKS)
++		var r: Dictionary = _run(seed, "gate", kept, true, TICKS)
+ 		_rows("gate %d:" % seed, r)
+-		wind += int(r.wind)
+-		wmin += float(r.n) / 3600.0
++		rs.append(r)
+ 		if seed == 1000:
+ 			var mo: float = maxf(float(off0.n) / 3600.0, 1e-6)
+ 			var mc: float = maxf(float(r.n) / 3600.0, 1e-6)
+ 			ok(r.still * off0.n > off0.still * r.n, "gate 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * r.still / maxf(r.n, 1), 100.0 * off0.still / maxf(off0.n, 1)])
+ 			ok(r.drift.size() / mc * 1.5 <= off0.drift.size() / mo, "gate 1000: calmer: the drift turned %.1f times a minute, against %.1f with the switch off" % [r.drift.size() / mc, off0.drift.size() / mo])
+-	ok(float(wind) / maxf(wmin, 1e-6) <= 2.0, "wind-up: over the three gate runs (%.1f minutes) the exception fired %.1f times a minute" % [wmin, float(wind) / maxf(wmin, 1e-6)])
+-	var so: Dictionary = _run(1000, "stand", false, false, TICKS)
+-	var sc: Dictionary = _run(1000, "stand", false, true, TICKS)
++	rs.append(_run(1011, "gate", kept, true, TICKS))
++	_wind_rows(rs)
++	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
++	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
+ 	_rows("stand 1000:", sc)
+ 	ok(sc.still * so.n > so.still * sc.n, "stand 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * sc.still / maxf(sc.n, 1), 100.0 * so.still / maxf(so.n, 1)])
+ 	var rt: Dictionary = _run(1000, "gate", true, true, TICKS)

@@ -1,0 +1,214 @@
+diff --git a/docs/camera/pile-on-camera.md b/docs/camera/pile-on-camera.md
+index 9af03fd..e85550b 100644
+--- a/docs/camera/pile-on-camera.md
++++ b/docs/camera/pile-on-camera.md
+@@ -155,3 +155,12 @@ The calm picture had one exception: it moved for an enemy that began winding up
+ So the picture no longer moves for a wind-up (`CamParams.POC_WIND_MOVE` false). What it costs: in waves 5 to 8, 2 of 1,378 blows (both a speedster's) came after the enemy had been in the picture for only 2 and 3 ticks, where the old move gave at least 6.
+ 
+ `pile_calm_check` holds both: the picture never moves for a wind-up, and no enemy blow comes from an enemy that was never in the picture. `--wind-move` puts the old move back, and the first row fails.
++
++## A jump of the aim is eased, 2026-12-12
++
++The follower does two things: it eases toward where the picture should be (its *approach*, with a limit on how fast it may speed up or slow down), and it keeps pace with the bodies it follows, so a flying player isn't left behind. The pace had no limit, and it was read from how far the aim moved, whatever moved it. So whenever the aim **jumped**, the jump was taken as pace and the picture jolted after it. Three things make it jump: a new focus enemy, the zoom coming in (the player's box shrinks with it), and, until it went, the move for a wind-up.
++
++- **The rule now:** the pace is only ever what the kept bodies moved themselves that tick. Any jump is the approach's, eased (`CamParams.POC_FOCUS_EASE`).
++- **Proof with nothing else moving** (`pile_calm_check`'s refocus row: the sim held, the player's target switched): 0 of 26 switches pass the limit, over main's data and Orb's build state. The old way, 23 of 26 did, by up to 18 times the limit.
++- **In play** (Orb's state, 12 runs of 60 s): hard starts from a focus change, 1.75 a minute before and 0.17 after. A new focus that was out of the picture comes in a tick later (3 ticks against 2).
++- **What it doesn't touch:** the picture still starts abruptly after the player's own lunge, about 37 times a minute. That is the pace doing its job with no limit on its start, and it's being measured separately.
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index f6ce654..82f4681 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -592,6 +592,7 @@ const POC_PUSH_GAP: float = 10.0      # ... a blow push no sooner than this afte
+ const POC_GIVE: float = 4.0           # ... both times this while a kept body is within POC_GIVE_BOX of his picture's edge
+ const POC_GIVE_BOX: float = 0.12
+ const POC_HARD: float = 0.05          # ... and a seat's chest is never nearer the edge than this
++const POC_FOCUS_EASE: bool = true     # ... whether a jump of the goal (to a new focus, or as the zoom comes in) is eased as every other move. Off (until 2026-12-12): the jump was taken as the goal's pace, which has no limit, and the picture jolted (docs/camera/pile-on-camera.md)
+ const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
+ const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
+ const POC_FOCUS_KEEP_BH: float = 12.0  # ... and keeps it while he is in the fight within this many body heights
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index eb944a4..b2a77b0 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -3851,6 +3851,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_poc_vel = Vector3.ZERO
+ 		_poc_gv = Vector3.ZERO
+ 		_poc_goal = _poc_pos
++		_poc_at.clear()
+ 		_poc_zin = 0
+ 		_poc_ok = true
+ 		return
+@@ -3933,11 +3934,31 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		gy = mt.y   # (pitched: the aim's height, through the follower)
+ 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+ 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
++	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
++	var lo := Vector2.ZERO
++	var hi := Vector2.ZERO
++	var at: Dictionary = {}
++	for kb in keep:
++		if kb[0] is Dictionary:
++			continue   # (a roof look's point: it doesn't move)
++		var id: int = kb[0].get_instance_id()
++		at[id] = Vector2(float(kb[0].x), float(kb[0].y))
++		if _poc_at.has(id):
++			var mv := Vector2(SimWrap.sdx(float(_poc_at[id].x), float(kb[0].x)), float(kb[0].y) - float(_poc_at[id].y))
++			lo = Vector2(minf(lo.x, mv.x), minf(lo.y, mv.y))
++			hi = Vector2(maxf(hi.x, mv.x), maxf(hi.y, mv.y))
++	_poc_at = at
+ 	if not _poc_roof.is_empty():
+ 		_poc_roof_t = time
+ 	if time - _poc_roof_t <= 1.0:
+ 		gv.x = 0.0
+ 		gv.y = 0.0   # (the roof look and a second after it: the goal's steps are the capped approach's, not its pace's)
++	elif focus_ease:
++		# the goal's pace is only what the bodies it follows moved themselves: where it jumps (to a new focus, or as the zoom comes in and the
++		# boxes shrink with it), the jump is the capped approach's, eased
++		gv.x = clampf(gv.x, lo.x / DT, hi.x / DT)
++		if _pitch_now == 0.0:   # (pitched, its height is the shot's, not a box's)
++			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
+ 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
+ 	_poc_goal = Vector3(gx, gy, zg)
+ 	# the follower
+@@ -4591,6 +4612,8 @@ var _poc_cand_n: Array = [0, 0]
+ var _poc_push_t: float = -100.0  # ... the last blow push it let through
+ var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
+ var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
++var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
++var _poc_at: Dictionary = {}          # ... where each kept body was last tick, by its instance id
+ var wind_moves: int = 0               # ... the moves made for one
+ var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
+ var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index d270682..79be42f 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -15,6 +15,8 @@ extends SceneTree
+ ##             on main's data; until 2026-12-12 it did move for one of those)
+ ##   blows     why it needn't: over the same runs no enemy blow at the player came from an enemy that was never in the picture first
+ ##   still     after 5 s with the fighter in his still box and the focus in his keep box, the picture doesn't pan
++##   refocus   focus-ease: with the match held still and the player's target switched to another enemy, the picture's speed never changes by more
++##             in a tick than the follower's own limit (POC_ACC x POC_GIVE), starting and stopping, and it comes to rest
+ ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
+ ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
+ ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
+@@ -29,6 +31,7 @@ extends SceneTree
+ ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
+ ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
+ ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
++## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
+ ## --wind: the wind-up and blows rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
+ ## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
+ ## The last line is "pile_calm_check: N checks passed" or the count failed.
+@@ -44,6 +47,7 @@ var fails: int = 0
+ var checks: int = 0
+ var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
+ var neg: bool = false      # --negative-control
++var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
+ var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
+ var carried: int = 0       # Encounter's carries over a --flight run
+ 
+@@ -210,6 +214,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
+ 	rig.flash_reduced = true
+ 	rig.pile_calm = calm
+ 	rig.wind_move = rig.wind_move or wind_back
++	rig.focus_ease = rig.focus_ease and not focus_old
+ 	rig.reset(S, VW, VH)
+ 	return rig
+ 
+@@ -509,6 +514,73 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 	return r
+ 
+ 
++## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
++## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
++func _refocus_row() -> void:
++	var n := 0            # switches that made the picture move by over 1% of the width
++	var hard := 0         # ... with a tick over the limit
++	var worst := 0.0      # the most speed gained or lost in a tick, widths a second
++	var far := 0.0
++	var rest := 0         # ... not at rest after 90 ticks
++	var lim: float = CamParams.POC_ACC * CamParams.POC_GIVE / 60.0
++	DirInterrupt.data().target.enabled = true
++	for seed in [1000, 1004, 1011]:
++		var su: Dictionary = PLAYS.duplicate(true)
++		su["aiLevel"] = "medium"
++		su = WorldDefault.apply(su, seed, true)
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++		var pad := Pad.new()
++		pad.seed = seed * 31
++		var rig: SplitRig = _rig(S, true)
++		for t in range(1500):
++			SimCore.step(S, [_intent(S, pad, t), null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			rig.step(S, VW, VH, ev)
++			if t < 180 or t % 45 != 0 or not DirHorde.hasTarget(S.fighters[0]) or not rig._poc_ok or S.horde.over != 0:
++				continue
++			var mine: int = int(S.horde.mark[0])
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var f = S.fighters[k]
++				if k == mine or f.out or int(f.hd.phase) < 1 or int(f.hd.phase) > 5:
++					continue
++				S.horde.mark[0] = mine
++				for i in range(240):
++					rig.step(S, VW, VH, [])
++				S.horde.mark[0] = k
++				var fr: SplitFrame = rig.current()
++				var x0: float = float(fr.cam_x[0])
++				var y0: float = float(fr.cam_y[0])
++				var px: float = x0
++				var py: float = y0
++				var v := Vector2.ZERO
++				var most := 0.0
++				for i in range(90):
++					rig.step(S, VW, VH, [])
++					fr = rig.current()
++					var z: float = float(fr.cam_z[0])
++					var v1 := Vector2(SimWrap.sdx(px, float(fr.cam_x[0])), float(fr.cam_y[0]) - py) * z / VW * 60.0
++					most = maxf(most, maxf(absf(v1.x - v.x), absf(v1.y - v.y)))
++					v = v1
++					px = float(fr.cam_x[0])
++					py = float(fr.cam_y[0])
++				var d: float = Vector2(SimWrap.sdx(x0, px), py - y0).length() * float(fr.cam_z[0]) / VW
++				if d > 0.01:
++					n += 1
++					far = maxf(far, d)
++					worst = maxf(worst, most)
++					if most > lim * 1.05:
++						hard += 1
++					if v.length() > 0.01:
++						rest += 1
++			S.horde.mark[0] = mine
++		SimCore.dispose(S)
++	DirInterrupt.data().target.enabled = false
++	ok(n >= 5 and hard == 0 and rest == 0, "refocus: of %d target switches that move the picture (to %.2f of its width), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f), %d not at rest in 1.5 s" % [n, far, hard, worst, lim, rest])
++
++
+ ## The wind-up and blows rows, over the three gate runs and 1011 (on main's data the three have no wind-up begun outside the picture).
+ func _wind_rows(rs: Array) -> void:
+ 	var wind := 0
+@@ -785,6 +857,12 @@ func _init() -> void:
+ 		quit(1 if fails > 0 else 0)
+ 		return
+ 	wind_back = OS.get_cmdline_user_args().has("--wind-move")
++	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
++	if OS.get_cmdline_user_args().has("--refocus"):
++		_refocus_row()
++		print("pile_calm_check: refocus row %s" % ("passed" if fails == 0 else "FAILED"))
++		quit(1 if fails > 0 else 0)
++		return
+ 	if OS.get_cmdline_user_args().has("--wind"):
+ 		var ws: Array = []
+ 		for seed in [1000, 1001, 1002, 1011]:
+@@ -823,6 +901,7 @@ func _init() -> void:
+ 			ok(r.drift.size() / mc * 1.5 <= off0.drift.size() / mo, "gate 1000: calmer: the drift turned %.1f times a minute, against %.1f with the switch off" % [r.drift.size() / mc, off0.drift.size() / mo])
+ 	rs.append(_run(1011, "gate", kept, true, TICKS))
+ 	_wind_rows(rs)
++	_refocus_row()
+ 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
+ 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
+ 	_rows("stand 1000:", sc)

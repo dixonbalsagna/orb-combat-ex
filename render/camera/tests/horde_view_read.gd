@@ -10,8 +10,8 @@ extends SceneTree
 ##   pack    a pack body in the fight (in it, winding up, open or reeling) within REACH of the seat it fights, outside every drawn picture:
 ##           at most OFF_LIMIT ticks in a row. With --calm (the rig's pile_calm switch on, docs/camera/pending/pile-on-calm) and while it acts
 ##           (a Pile-On with one seat in it), the rule is the calm picture's: a seat's focus enemy (SplitRig._poc_focus), in the fight within
-##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; a wind-up at a seat that the picture brings in
-##           (begun outside it, SplitRig._poc_wind) at most WIND_LIMIT (its join is eased); the other pack bodies, seen when they fit and never
+##           REACH of that seat, outside every drawn picture at most OFF_LIMIT ticks in a row; a wind-up at a seat begun
+##           outside the picture (SplitRig._poc_wind) at most WIND_LIMIT (it flies in by itself to strike); the other pack bodies, seen when they fit and never
 ##           chased, get no rule. Without --calm, or while the switch doesn't act (two players), the rule is as above;
 ##   seat    a seat in the match outside every drawn picture: at most OFF_LIMIT ticks in a row;
 ##   pop     each drawn pane's step a tick, of the width, cuts aside: never over POP (a picture that moves half its width at once reads as a
@@ -22,7 +22,7 @@ extends SceneTree
 ## Each run prints a RUN line; the last line is "horde_view_read: N checks passed" or the count failed. A long reading tool (about ten seconds a
 ## run), not a *_check.gd: it is not in CI.
 
-const WIND_LIMIT: int = 45         # --calm: a wind-up the calm picture brings in (begun outside it) may be out this long: its join is eased (pile-on-calm's follower)
+const WIND_LIMIT: int = 45         # --calm: a wind-up begun outside the picture may be out this long (it flies in by itself to strike; the picture doesn't move for it)
 const OFF_LIMIT: int = 15          # own_pane_check's limit: a body may be out of every picture this many ticks in a row
 const REACH: float = CamParams.HORDE_REACH_BH * CamParams.BODY_H   # 600: a pack body this near the seat it fights is in reach (the pack's lanes hold it at 68 to 170)
 const POP: float = 0.5            # a step a tick over this much of the width, with no cut, is a pop
@@ -406,7 +406,7 @@ func _run(i: int) -> void:
 	_ok(int(c.parked) == 0, "%s: an away body drawn %d ticks (%s)" % [name, c.parked, c.parked_at])
 	_ok(int(c.pack) <= OFF_LIMIT, "%s: a pack body in reach out of the picture %d ticks (%s)" % [name, c.pack, c.pack_at])
 	if calm:
-		_ok(int(c.wind) <= WIND_LIMIT, "%s: a wind-up the calm picture brings in out of the picture %d ticks (%s)" % [name, c.wind, c.wind_at])
+		_ok(int(c.wind) <= WIND_LIMIT, "%s: a wind-up begun outside the picture, out of it %d ticks (%s)" % [name, c.wind, c.wind_at])
 	_ok(int(c.seat) <= OFF_LIMIT, "%s: a seat out of the picture %d ticks (%s)" % [name, c.seat, c.seat_at])
 	_ok(int(c.seam) > 0 and float(c.seam_step) <= POP, "%s: at the seam the picture jumped %.3f of the width (crossings %d)" % [name, c.seam_step, c.seam])
 	_ok(float(c.step) <= POP, "%s: the picture jumped %.3f of the width with no cut (%s)" % [name, c.step, c.step_at])

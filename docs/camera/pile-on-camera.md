@@ -14,7 +14,7 @@ The stand-in's rule, taken whole: **the picture belongs to the player.** The one
 - your fighter;
 - the one enemy you are fighting (the focus).
 
-Every other enemy is seen when they fit and never pulls the picture wider, moves its centre or is followed. One exception, for pass line 10: an enemy winding up at you from outside the picture brings the picture out just far enough to show them, eased.
+Every other enemy is seen when they fit and never pulls the picture wider, moves its centre or is followed. (Until 2026-12-12 there was one exception: an enemy winding up at you from outside the picture moved it. It's gone: see "No move for a wind-up" below.)
 
 ## The fixes, in order
 
@@ -29,7 +29,7 @@ All of it only in a horde match, and only in the one view (a split is fix 2).
    - otherwise it is the nearest pack body in the fight that is fighting you.
    - The focus changes only when another enemy has been nearer by 2 body heights for half a second, or when the focus goes down or away. Then the picture holds the focus's last place for half a second, so the knock-out is seen, and eases to the next.
    - Other pack bodies have no weight for the size or the centre.
-   - A body winding up at you outside the picture joins with weight, eased, until its blow is over.
+   - (A body winding up at you outside the picture joined too, until 2026-12-12: see "No move for a wind-up" below.)
 2. **A still zone.** The aim doesn't move while your fighter's chest stays inside a box in the middle of the picture (first values: 0.38 to 0.62 of the width, 0.55 to 0.80 of the height) and the focus stays inside the keep box (0.10 to 0.90). When one of them leaves their box, the aim moves only far enough to bring them back to its edge, not to the centre. Small moves in a brawl cost no camera motion.
 3. **One eased move.** The aim goes through a critically damped follower before the one view's ease:
    - it settles in about 0.6 s;
@@ -143,3 +143,35 @@ Game Design's row asks for roof hits inside the picture at least 90%. `pile_calm
 - **The camera doesn't react to a roof contact.** The contact makes no shake (a house is under the 200-unit collapse-shake height), and there is no pan or zoom step.
   - 3 of 26 contacts had the shake rise on or after the tick. Each was a blow's hit shake (k 6) at the player, 0.8 to 1.0 bh from them. The shake rises on about 6% of all ticks in a Pile-On brawl, which predicts about 3.
   - So the frame shifts on the tick after a contact are the brawl's blow shakes. No hold-still was needed.
+
+## No move for a wind-up, 2026-12-12
+
+The calm picture had one exception: it moved for an enemy that began winding up at the player from outside it. In Orb's build (50c46fcd, every trial switch on, one player) that was read on 36 runs of 60 s, against a second camera on the same matches that never made the move:
+- It fired 1.4 times a minute (52 in 36 minutes), and 2.0 a minute in waves 5 to 8.
+- It wasn't a gentle widening. The picture dropped by about a sixth of its height (median 18%), most of it in 0.13 s, and mostly stayed there. The goal's step rode the follower's pace term, which has no cap (the fault the roof look also met).
+- 50 of 52 were for an enemy at the bottom edge, about 2 body heights below the player, where the pack circles. 38 of 52 were already back inside on the first tick.
+- **It showed the player nothing the picture didn't already show.** A pack blow needs its enemy within 1.5 body heights of the player (4 for a speedster), so the enemy flies into the picture by itself before it strikes. Over 48 minutes and 2,462 enemy blows, none came from an enemy that had never been in the picture, with the move or without it.
+
+So the picture no longer moves for a wind-up (`CamParams.POC_WIND_MOVE` false). What it costs: in waves 5 to 8, 2 of 1,378 blows (both a speedster's) came after the enemy had been in the picture for only 2 and 3 ticks, where the old move gave at least 6.
+
+`pile_calm_check` holds both: the picture never moves for a wind-up, and no enemy blow comes from an enemy that was never in the picture. `--wind-move` puts the old move back, and the first row fails.
+
+## A jump of the aim is eased, 2026-12-12
+
+The follower does two things: it eases toward where the picture should be (its *approach*, with a limit on how fast it may speed up or slow down), and it keeps pace with the bodies it follows, so a flying player isn't left behind. The pace had no limit, and it was read from how far the aim moved, whatever moved it. So whenever the aim **jumped**, the jump was taken as pace and the picture jolted after it. Three things make it jump: a new focus enemy, the zoom coming in (the player's box shrinks with it), and, until it went, the move for a wind-up.
+
+- **The rule now:** the pace is only ever what the kept bodies moved themselves that tick. Any jump is the approach's, eased (`CamParams.POC_FOCUS_EASE`).
+- **Proof with nothing else moving** (`pile_calm_check`'s refocus row: the sim held, the player's target switched): 0 of 26 switches pass the limit, over main's data and Orb's build state. The old way, 23 of 26 did, by up to 18 times the limit.
+- **In play** (Orb's state, 12 runs of 60 s): hard starts from a focus change, 1.75 a minute before and 0.17 after. A new focus that was out of the picture comes in a tick later (3 ticks against 2).
+- **What it doesn't touch:** the picture still starts abruptly after the player's own lunge, about 37 times a minute. That is the pace doing its job with no limit on its start, and it's being measured separately.
+
+## Hard starts are counted, 2026-12-12
+
+`pile_calm_check` now counts how the calm picture starts and stops, split by who caused it: the player (a lunge, a blow or a flight in the last quarter second) or not. A hard start is a change of the picture's speed, in one tick, past the camera's own top limit (POC_ACC x POC_GIVE).
+
+| A minute, four runs | Main's data | Orb's build state |
+| :--- | ---: | ---: |
+| The player caused it: hard starts / violent ones / snaps at the edge | 57.0 / 19.9 / 0.4 | 57.4 / 23.3 / 2.3 |
+| The player did nothing: hard starts / turns of the drift | 2.6 / 0 | 1.1 / 0 |
+
+**It is a ratchet** (`HARD_MAX`): these numbers with a little to spare, as a change to the fight reshuffles the matches. Lower it when the camera gets better; never raise it to pass.

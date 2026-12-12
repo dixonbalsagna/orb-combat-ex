@@ -1,0 +1,192 @@
+diff --git a/docs/camera/pile-on-camera.md b/docs/camera/pile-on-camera.md
+index e85550b..34610c0 100644
+--- a/docs/camera/pile-on-camera.md
++++ b/docs/camera/pile-on-camera.md
+@@ -164,3 +164,14 @@ The follower does two things: it eases toward where the picture should be (its *
+ - **Proof with nothing else moving** (`pile_calm_check`'s refocus row: the sim held, the player's target switched): 0 of 26 switches pass the limit, over main's data and Orb's build state. The old way, 23 of 26 did, by up to 18 times the limit.
+ - **In play** (Orb's state, 12 runs of 60 s): hard starts from a focus change, 1.75 a minute before and 0.17 after. A new focus that was out of the picture comes in a tick later (3 ticks against 2).
+ - **What it doesn't touch:** the picture still starts abruptly after the player's own lunge, about 37 times a minute. That is the pace doing its job with no limit on its start, and it's being measured separately.
++
++## Hard starts are counted, 2026-12-12
++
++`pile_calm_check` now counts how the calm picture starts and stops, split by who caused it: the player (a lunge, a blow or a flight in the last quarter second) or not. A hard start is a change of the picture's speed, in one tick, past the camera's own top limit (POC_ACC x POC_GIVE).
++
++| A minute, four runs | Main's data | Orb's build state |
++| :--- | ---: | ---: |
++| The player caused it: hard starts / violent ones / snaps at the edge | 57.0 / 19.9 / 0.4 | 57.4 / 23.3 / 2.3 |
++| The player did nothing: hard starts / turns of the drift | 2.6 / 0 | 1.1 / 0 |
++
++**It is a ratchet** (`HARD_MAX`): these numbers with a little to spare, as a change to the fight reshuffles the matches. Lower it when the camera gets better; never raise it to pass.
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index b2a77b0..dc6f30c 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -765,6 +765,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_cf.clear()   # (carry-frame: no body carried yet)
+ 	_poc_roof.clear()   # (the roof look: none)
+ 	_poc_roof_t = -100.0
++	poc_snap_t = -100.0
+ 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
+ 	_tgf_hsh = 0.0
+ 	_tgf_sh = 0.0
+@@ -3989,6 +3990,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		var hx: float = clampf(0.0, iv2.x, iv2.y) if iv2.x <= iv2.y else 0.0
+ 		if hx != 0.0:
+ 			_poc_pos.x = SimWrap.wrap(_poc_pos.x + hx)
++			poc_snap_t = time
+ 			_poc_vel.x = maxf(_poc_vel.x, 0.0) if hx > 0.0 else minf(_poc_vel.x, 0.0)
+ 	var Hn: float = vh / exp(_poc_pos.z)
+ 	for kb in keep:
+@@ -4000,6 +4002,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		if ylo <= yhi and (_poc_pos.y < ylo or _poc_pos.y > yhi):
+ 			var hy: float = clampf(_poc_pos.y, ylo, yhi) - _poc_pos.y
+ 			_poc_pos.y += hy
++			poc_snap_t = time
+ 			_poc_vel.y = maxf(_poc_vel.y, 0.0) if hy > 0.0 else minf(_poc_vel.y, 0.0)
+ 	_mx = _poc_pos.x
+ 	_my = clampf(_poc_pos.y, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+@@ -4613,6 +4616,7 @@ var _poc_push_t: float = -100.0  # ... the last blow push it let through
+ var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
+ var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
+ var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
++var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
+ var _poc_at: Dictionary = {}          # ... where each kept body was last tick, by its instance id
+ var wind_moves: int = 0               # ... the moves made for one
+ var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 79be42f..088f411 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -15,6 +15,11 @@ extends SceneTree
+ ##             on main's data; until 2026-12-12 it did move for one of those)
+ ##   blows     why it needn't: over the same runs no enemy blow at the player came from an enemy that was never in the picture first
+ ##   still     after 5 s with the fighter in his still box and the focus in his keep box, the picture doesn't pan
++##   hard      how the calm picture starts and stops, over the same four runs, split by who caused it: the player (he lunged, struck or flew in
++##             the last quarter second) or not (he did nothing). A hard start is a change of the picture's speed in a tick past the camera's own
++##             top limit (POC_ACC x POC_GIVE), counted once until 10 ticks pass without one; a violent one is HARD_BIG or more; a snap holds
++##             the player inside the picture's edge. A ratchet (HARD_MAX): no more than on 2026-12-12 with a little to spare, as a change to
++##             the fight moves the matches. Lower it when the camera gets better; never raise it to pass
+ ##   refocus   focus-ease: with the match held still and the player's target switched to another enemy, the picture's speed never changes by more
+ ##             in a tick than the follower's own limit (POC_ACC x POC_GIVE), starting and stopping, and it comes to rest
+ ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
+@@ -32,7 +37,7 @@ extends SceneTree
+ ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
+ ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
+ ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
+-## --wind: the wind-up and blows rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
++## --wind: the wind-up, blows and hard rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
+ ## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
+ ## The last line is "pile_calm_check: N checks passed" or the count failed.
+ 
+@@ -41,6 +46,11 @@ const VH: float = 720.0
+ const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the gates' (the host's own setup)
+ const LEVELS: Array = ["easy", "medium", "hard"]
+ const TICKS: int = 2400
++const HARD_BIG: float = 0.5   # the hard row: a violent start, widths a second gained or lost in one tick
++# ... the most a minute, [hard starts he caused, violent ones, snaps, hard starts when he did nothing, turns of the drift when he did nothing];
++# by the data's kept target: off (main's data), on (Orb's build)
++# (2026-12-12: 57.0, 19.9, 0.4, 2.63, 0 and 57.4, 23.3, 2.3, 1.13, 0; a quarter, or two in the 2.7 minutes, to spare)
++const HARD_MAX: Dictionary = {false: [71.5, 25.0, 1.2, 3.4, 0.8], true: [72.0, 29.5, 3.1, 1.9, 0.8]}
+ const SEEN_TICKS: int = 12   # --roof: a roof contact is seen if its point is in the picture on its tick or within this many after (Game Design 8c)
+ 
+ var fails: int = 0
+@@ -266,6 +276,17 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 	var zh: Array = []
+ 	var run5 := 0
+ 	var foc_was := -9
++	r["hard"] = [0, 0]     # hard starts: [the player did this, he did nothing] ...
++	r["violent"] = 0       # ... and those of HARD_BIG or more
++	r["snaps"] = 0
++	r["turns_idle"] = 0    # the drift's turns when he did nothing
++	var h_v := Vector2.ZERO
++	var h_t: int = -100
++	var h_big: bool = false
++	var snap_t: float = -100.0
++	var acted: int = -100  # the last tick he lunged, struck or flew
++	var h_x: float = float(S.fighters[0].x)
++	var h_y: float = float(S.fighters[0].y)
+ 	r["blows"] = 0         # enemy blows that came due at the player ...
+ 	r["unseen"] = 0        # ... from an enemy never in the picture, in its wind-up or on that tick
+ 	r["seen_min"] = 9999
+@@ -295,6 +316,29 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 			continue
+ 		r.n += 1
+ 		var A = S.fighters[0]
++		var own: float = Vector2(SimWrap.sdx(h_x, A.x), float(A.y) - h_y).length() / VW * 60.0
++		h_x = float(A.x)
++		h_y = float(A.y)
++		if A.rush != null or (A.hd != null and int(A.hd.at) != 0) or (own > 0.3 and (A.state == "free" or A.state == "charging")):
++			acted = t
++		var idle: bool = t - acted > 15
++		if prev != null:
++			var hz: float = float(fr.cam_z[0])
++			var hv := Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(prev.cam_y[0])) * hz / VW * 60.0
++			var dv: float = (hv - h_v).length()
++			if dv > CamParams.POC_ACC * CamParams.POC_GIVE / 60.0 * 1.1:
++				if t - h_t > 10:
++					r.hard[1 if idle else 0] += 1
++					h_big = false
++				if dv > HARD_BIG and not h_big:
++					h_big = true
++					r.violent += 1
++				h_t = t
++			h_v = hv
++			if rig.poc_snap_t > snap_t:
++				if rig.poc_snap_t - snap_t > 0.18:
++					r.snaps += 1
++				snap_t = rig.poc_snap_t
+ 		if A.state == "launched":
+ 			launched_t = t
+ 		if float(A.face) != last_face:
+@@ -374,6 +418,8 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 				var sg: int = 1 if ema > 0.0 else -1
+ 				if d_s != 0 and sg != d_s and t - launched_t > 60 and t - face_t > 30:
+ 					r.drift.append(t)
++					if idle:
++						r.turns_idle += 1
+ 				d_s = sg
+ 			var vz: float = log(z / float(prev.cam_z[0])) * 60.0
+ 			zema += (vz - zema) * (1.0 - exp(-1.0 / 15.0))
+@@ -514,6 +560,26 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
+ 	return r
+ 
+ 
++## The hard row, over the four runs (see HARD_MAX).
++func _hard_rows(rs: Array, kept: bool) -> void:
++	var m := 0.0
++	var v: Array = [0.0, 0.0, 0.0, 0.0, 0.0]
++	for r in rs:
++		m += float(r.n) / 3600.0
++		v[0] += float(r.hard[0])
++		v[1] += float(r.violent)
++		v[2] += float(r.snaps)
++		v[3] += float(r.hard[1])
++		v[4] += float(r.turns_idle)
++	var lim: Array = HARD_MAX[kept]
++	var over: bool = false
++	for i in range(v.size()):
++		v[i] /= maxf(m, 1e-6)
++		over = over or (i < 3 and float(v[i]) > float(lim[i]) + 1e-6)
++	ok(not over, "hard: a minute, the player causing it: %.1f hard starts (at most %.1f), %.1f violent (%.1f), %.1f snaps at the edge (%.1f)" % [v[0], lim[0], v[1], lim[1], v[2], lim[2]])
++	ok(float(v[3]) <= float(lim[3]) + 1e-6 and float(v[4]) <= float(lim[4]) + 1e-6, "hard: a minute, the player doing nothing: %.2f hard starts (at most %.2f), %.2f turns of the drift (%.2f)" % [v[3], lim[3], v[4], lim[4]])
++
++
+ ## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
+ ## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
+ func _refocus_row() -> void:
+@@ -868,6 +934,7 @@ func _init() -> void:
+ 		for seed in [1000, 1001, 1002, 1011]:
+ 			ws.append(_run(seed, "gate", kept, true, TICKS))
+ 		_wind_rows(ws)
++		_hard_rows(ws, kept)
+ 		print("pile_calm_check: wind-up rows %s" % ("passed" if fails == 0 else "FAILED"))
+ 		quit(1 if fails > 0 else 0)
+ 		return
+@@ -901,6 +968,7 @@ func _init() -> void:
+ 			ok(r.drift.size() / mc * 1.5 <= off0.drift.size() / mo, "gate 1000: calmer: the drift turned %.1f times a minute, against %.1f with the switch off" % [r.drift.size() / mc, off0.drift.size() / mo])
+ 	rs.append(_run(1011, "gate", kept, true, TICKS))
+ 	_wind_rows(rs)
++	_hard_rows(rs, kept)
+ 	_refocus_row()
+ 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
+ 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)

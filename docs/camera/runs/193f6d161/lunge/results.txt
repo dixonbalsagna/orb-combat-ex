@@ -1,0 +1,28 @@
+lunge versions: scratch cameras on 193f6d161 (+ calm-own-switch, windup-nod, focus-ease), Orb's full state
+
+== 12 runs (seeds 1000 to 1011), eleven cameras ==
+                    hard_did  hard_not  size_did       big  snap_did  snap_not   out_pct     out_s   far_pct    target  turn_did  turn_not  trav_did  trav_not      zoom     still off never blows
+old camera              5.08      0.92      0.96      2.92      0.00      0.00      6.31      0.10      0.52     99.88    102.08      7.75     30.37      1.76     10.80     11.20 0 0 554
+before the fixes       64.25      0.92      0.47     29.08      1.25      0.00     14.21      0.12      0.81     98.97     12.67      0.00     12.50      0.16      0.25     23.76 0 0 554
+today                  63.83      0.83      0.45     27.83      1.58      0.00     14.18      0.12      0.89     98.82     12.83      0.00     12.44      0.16      0.25     23.98 0 0 554
+box+                   53.83      1.00      0.42     21.83      1.92      0.00     76.61      1.52      1.34     98.51      8.67      0.17     10.43      0.17      0.20     30.34 0 0 554
+box++                  44.67      0.83      0.44     18.67      2.08      0.00     83.22      2.70      7.68     98.08      6.67      0.00      8.51      0.22      0.19     37.98 0 0 554
+early                  58.58      0.83      0.36      8.58      0.42      0.00     12.42      0.12      0.49     99.17     14.00      0.08     11.48      0.14      0.26     24.47 0 0 554
+box+ early             47.58      0.83      0.37      6.83      0.67      0.00     73.27      1.39      1.06     98.90      7.92      0.08      9.42      0.14      0.24     31.66 0 0 554
+string                 36.67      1.58      0.44     14.00      4.50      0.00     70.00      2.15     10.05     96.56      4.58      0.58      7.17      0.56      0.20     41.09 0 0 554
+early eased            58.08      0.83      0.25      0.75      1.25      0.00     16.72      0.15      0.92     98.98     14.25      0.00     11.10      0.12      0.26     25.11 0 0 554
+box+ early eased       47.50      0.83      0.24      1.42      2.00      0.00     73.90      1.47      1.77     98.63      8.50      0.00      9.15      0.12      0.24     32.59 0 1 554
+box++ early eased      41.25      0.75      0.25      2.08      2.83      0.00     84.45      2.80     10.13     97.96      6.00      0.00      7.45      0.17      0.20     39.92 0 0 554
+minutes 12.0 idle 21%
+
+== the start's limit, 20 runs (seeds 1000 to 1019) ==
+                    hard_did  hard_not  size_did       big  snap_did  snap_not   out_pct     out_s   far_pct    target  turn_did  turn_not  trav_did  trav_not      zoom     still off never blows
+today                  65.15      0.90      0.45     28.15      2.00      0.00     14.12      0.12      0.95     98.52     12.15      0.00     12.68      0.18      0.22     23.70 0 0 888
+box+ early             49.75      0.85      0.38      7.90      1.25      0.00     73.56      1.35      1.27     98.53      7.95      0.10      9.73      0.15      0.20     30.83 0 0 888
+box+ early 40          49.80      0.85      0.38      7.90      1.25      0.00     73.56      1.35      1.27     98.53      7.95      0.10      9.73      0.15      0.20     30.83 0 0 888
+box+ early 25          49.80      0.85      0.38      5.85      1.25      0.00     73.56      1.35      1.29     98.52      7.95      0.10      9.73      0.15      0.20     30.86 0 0 888
+box+ early 16          49.95      0.85      0.33      1.00      1.30      0.00     73.65      1.38      1.48     98.49      8.10      0.05      9.65      0.15      0.20     31.19 0 0 888
+minutes 20.0 idle 21%
+
+box+: the wider box. box++: wider still. early: the aim on the landing place from the lunge's first tick. string: held still until lunges stop for 24 ticks. eased: the start at most 10 widths a second a second; a number is that limit.
+hard: past 0.183 widths a second in a tick. big: 0.5 or more. _did: the player lunged, struck or flew in the last 15 ticks. _not: they did nothing.

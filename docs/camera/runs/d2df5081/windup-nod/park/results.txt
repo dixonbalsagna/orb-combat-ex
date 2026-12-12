@@ -1,0 +1,170 @@
+windup-nod: scratch trees of 193f6d161 (+ calm-own-switch), main's data and Orb's full state
+
+== the whole check, main's data ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 99.7% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 3.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 3 turns in any 10 s (5 in all)
+ok    gate 1000: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 30.5% of the time, against 20.0% with the switch off
+ok    gate 1000: calmer: the drift turned 7.5 times a minute, against 19.5 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.9% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 3 turns in any 10 s (4 in all)
+ok    gate 1001: zoom: at most 19% in a second, at most 1 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 99.5% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 3.0 a minute, 0 inside 2 s of the last (and 3.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1002: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 0 times (0.0 a minute)
+ok    blows: of 94 enemy blows at the player, 0 came from an enemy never in the picture (the least shown first: 11 ticks)
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.8% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 1 turns in any 10 s (1 in all)
+ok    stand 1000: zoom: at most 19% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 18.6% of the time, against 1.4% with the switch off
+ok    target: with the kept target on, the target in the picture 99.2% of 1595 ticks within 30 bh
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+ok    carry 1000 gate, switch on, fall 1: carried 4 -> 5 at tick 163, 301 ticks the same after it (landed at tick 169), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 420, 301 ticks the same after it (landed at tick 518)
+ok    carry 1001 gate, switch on, fall 1: carried 4 -> 5 at tick 314, 301 ticks the same after it (landed at tick 319), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1000 gate, switch off, fall 1: carried 4 -> 5 at tick 163, 301 ticks the same after it (landed at tick 169)
+ok    carry 1001 gate, switch off, fall 2: carried 3 -> 5 at tick 382, 301 ticks the same after it (landed at tick 387)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 42 checks passed
+exit 0
+
+== the whole check, Orb's state ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 98.3% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 7.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 3 turns in any 10 s (5 in all)
+ok    gate 1000: zoom: at most 20% in a second, at most 1 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 29.5% of the time, against 20.6% with the switch off
+ok    gate 1000: calmer: the drift turned 7.5 times a minute, against 48.0 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.5% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 6.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1001: zoom: at most 20% in a second, at most 1 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 99.8% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (4 in all)
+ok    gate 1002: zoom: at most 19% in a second, at most 1 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 0 times (0.0 a minute)
+ok    blows: of 115 enemy blows at the player, 0 came from an enemy never in the picture (the least shown first: 9 ticks)
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.3% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 1.5 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 2 turns in any 10 s (6 in all)
+ok    stand 1000: zoom: at most 0% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 9.0% of the time, against 1.3% with the switch off
+ok    target: with the kept target on, the target in the picture 97.9% of 1664 ticks within 30 bh
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+ok    carry 1000 gate, switch on, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 457, 301 ticks the same after it (landed at tick 462), it was the focus
+ok    carry 1001 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 2 -> 5 at tick 235, 74 ticks the same after it (landed at tick 240), the matches part at tick 309, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 gate, switch off, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing)
+ok    carry 1001 gate, switch off, fall 2: carried 2 -> 5 at tick 530, 97 ticks the same after it (landed at tick 535), the matches part at tick 627, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 42 checks passed
+exit 0
+
+== the old move put back, main's data ==
+FAIL  wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 2 times (0.8 a minute)
+ok    blows: of 94 enemy blows at the player, 0 came from an enemy never in the picture (the least shown first: 11 ticks)
+pile_calm_check: wind-up rows FAILED
+exit 1
+
+== the old move put back, Orb's state ==
+FAIL  wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 6 times (2.3 a minute)
+ok    blows: of 115 enemy blows at the player, 0 came from an enemy never in the picture (the least shown first: 14 ticks)
+pile_calm_check: wind-up rows FAILED
+exit 1
+
+== the player held at the bottom edge on purpose, Orb's state ==
+ok    wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 0 times (0.0 a minute)
+FAIL  blows: of 115 enemy blows at the player, 2 came from an enemy never in the picture (the least shown first: 0 ticks)
+pile_calm_check: wind-up rows FAILED
+exit 1
+
+== the move in Orb's state, 36 runs of 60 s: every time it fired (EP), the two cameras' paths in short ==
+STATE flight true calm true target true
+RATE 52 in 36.0 min = 1.44 a minute (easy 0.67, medium 2.17, hard 1.50); 2324 wind-ups in all
+  moves with a path 43; over 3% of the height 43; size median 18% p90 27% max 32% of the height; 90% of it in 0.13 s (median); own path: stays 28, returns two thirds within 2 s 13
+  from below 50 of 52; already inside on the first tick 38; enemy in picture when the wind-up ended: with 47 without 47; never seen: with 0 without 0
+  within 5 s of the one before: 7 of 52
+the same 12 runs with fall-flight on, then off:
+RATE 19 in 12.0 min = 1.58 a minute (easy 1.25, medium 1.75, hard 1.75); 777 wind-ups in all
+RATE 20 in 12.0 min = 1.67 a minute (easy 1.25, medium 2.00, hard 1.75); 767 wind-ups in all
+
+== six cameras, every enemy blow: waves 1 and 2, then waves 5 to 8 ==
+SAFE old: 24.0 min; moves 1.50 a minute; blows due 1084, landed or blocked 876; enemy in picture when it came 1084, ever before it 1084; LANDED FROM NEVER SEEN 0, landed while outside 0; seen under 6 ticks before it 1; median ticks seen 18; still 23.9%; drift 12.1 a minute; player off 0 ticks; target in view 98.7% of 67618; not eased 716 times (29.83 a minute) by cause {"focus":110,"join":8,"other":591,"roof":7}; fastest 4.78 widths/s
+SAFE none: 24.0 min; moves 0.00 a minute; blows due 1084, landed or blocked 876; enemy in picture when it came 1084, ever before it 1084; LANDED FROM NEVER SEEN 0, landed while outside 0; seen under 6 ticks before it 1; median ticks seen 18; still 23.8%; drift 12.2 a minute; player off 0 ticks; target in view 98.6% of 67618; not eased 711 times (29.63 a minute) by cause {"focus":112,"join":0,"other":592,"roof":7}; fastest 4.78 widths/s
+SAFE old_gentle: 24.0 min; moves 1.50 a minute; blows due 1084, landed or blocked 876; enemy in picture when it came 1084, ever before it 1084; LANDED FROM NEVER SEEN 0, landed while outside 0; seen under 6 ticks before it 1; median ticks seen 18; still 23.9%; drift 12.1 a minute; player off 0 ticks; target in view 98.7% of 67618; not eased 714 times (29.75 a minute) by cause {"focus":110,"join":3,"other":594,"roof":7}; fastest 4.78 widths/s
+SAFE wait6_gentle: 24.0 min; moves 0.38 a minute; blows due 1084, landed or blocked 876; enemy in picture when it came 1084, ever before it 1084; LANDED FROM NEVER SEEN 0, landed while outside 0; seen under 6 ticks before it 1; median ticks seen 18; still 23.9%; drift 12.1 a minute; player off 0 ticks; target in view 98.7% of 67618; not eased 710 times (29.58 a minute) by cause {"focus":112,"join":0,"other":591,"roof":7}; fastest 4.78 widths/s
+SAFE predict_gentle: 24.0 min; moves 0.42 a minute; blows due 1084, landed or blocked 876; enemy in picture when it came 1084, ever before it 1084; LANDED FROM NEVER SEEN 0, landed while outside 0; seen under 6 ticks before it 1; median ticks seen 18; still 23.8%; drift 12.2 a minute; player off 0 ticks; target in view 98.6% of 67618; not eased 711 times (29.63 a minute) by cause {"focus":112,"join":0,"other":592,"roof":7}; fastest 4.78 widths/s
+SAFE none_allsteps: 24.0 min; moves 0.00 a minute; blows due 1084, landed or blocked 876; enemy in picture when it came 1084, ever before it 1084; LANDED FROM NEVER SEEN 0, landed while outside 0; seen under 6 ticks before it 0; median ticks seen 17; still 25.6%; drift 11.8 a minute; player off 0 ticks; target in view 97.7% of 67618; not eased 552 times (23.00 a minute) by cause {"focus":53,"join":0,"other":486,"roof":13}; fastest 6.20 widths/s
+
+LATESEEN none seed 1002 tick 273 speedster hit seen 3 ticks, at 0.0 bh across -0.6 up, in now true
+LATESEEN wait6_gentle seed 1002 tick 273 speedster hit seen 4 ticks, at 0.0 bh across -0.6 up, in now true
+LATESEEN predict_gentle seed 1002 tick 273 speedster hit seen 4 ticks, at 0.0 bh across -0.6 up, in now true
+LATESEEN none_allsteps seed 1002 tick 273 speedster hit seen 3 ticks, at 0.0 bh across -0.6 up, in now true
+LATESEEN none_allsteps seed 1023 tick 511 speedster guarded seen 5 ticks, at 0.4 bh across -0.3 up, in now true
+LATESEEN none seed 1023 tick 2944 speedster hit seen 2 ticks, at -0.7 bh across -1.9 up, in now true
+LATESEEN none_allsteps seed 1023 tick 2944 speedster hit seen 2 ticks, at -0.7 bh across -1.9 up, in now true
+KINDS {"bruiser":452,"fodder":620,"speedster":306}
+SAFE old: 24.0 min; moves 2.04 a minute; blows due 1378, landed or blocked 1171; enemy in picture when it came 1377, ever before it 1378; LANDED FROM NEVER SEEN 0, landed while outside 1; seen under 6 ticks before it 0; median ticks seen 18; still 21.8%; drift 12.7 a minute; player off 0 ticks; target in view 99.0% of 71064; not eased 740 times (30.83 a minute) by cause {"focus":93,"join":12,"other":631,"roof":4}; fastest 4.91 widths/s
+SAFE none: 24.0 min; moves 0.00 a minute; blows due 1378, landed or blocked 1171; enemy in picture when it came 1377, ever before it 1378; LANDED FROM NEVER SEEN 0, landed while outside 1; seen under 6 ticks before it 2; median ticks seen 18; still 22.0%; drift 13.0 a minute; player off 0 ticks; target in view 98.9% of 71064; not eased 728 times (30.33 a minute) by cause {"focus":95,"join":0,"other":629,"roof":4}; fastest 4.91 widths/s
+SAFE old_gentle: 24.0 min; moves 2.04 a minute; blows due 1378, landed or blocked 1171; enemy in picture when it came 1377, ever before it 1378; LANDED FROM NEVER SEEN 0, landed while outside 1; seen under 6 ticks before it 0; median ticks seen 18; still 21.8%; drift 12.7 a minute; player off 0 ticks; target in view 99.0% of 71064; not eased 733 times (30.54 a minute) by cause {"focus":94,"join":2,"other":633,"roof":4}; fastest 4.91 widths/s
+SAFE wait6_gentle: 24.0 min; moves 0.46 a minute; blows due 1378, landed or blocked 1171; enemy in picture when it came 1377, ever before it 1378; LANDED FROM NEVER SEEN 0, landed while outside 1; seen under 6 ticks before it 1; median ticks seen 18; still 21.9%; drift 13.0 a minute; player off 0 ticks; target in view 98.9% of 71064; not eased 731 times (30.46 a minute) by cause {"focus":94,"join":0,"other":633,"roof":4}; fastest 4.91 widths/s
+SAFE predict_gentle: 24.0 min; moves 0.33 a minute; blows due 1378, landed or blocked 1171; enemy in picture when it came 1377, ever before it 1378; LANDED FROM NEVER SEEN 0, landed while outside 1; seen under 6 ticks before it 1; median ticks seen 18; still 22.0%; drift 13.0 a minute; player off 0 ticks; target in view 98.9% of 71064; not eased 729 times (30.38 a minute) by cause {"focus":93,"join":1,"other":631,"roof":4}; fastest 4.91 widths/s
+SAFE none_allsteps: 24.0 min; moves 0.00 a minute; blows due 1378, landed or blocked 1171; enemy in picture when it came 1377, ever before it 1378; LANDED FROM NEVER SEEN 0, landed while outside 1; seen under 6 ticks before it 3; median ticks seen 18; still 23.8%; drift 12.8 a minute; player off 0 ticks; target in view 97.9% of 71064; not eased 559 times (23.29 a minute) by cause {"focus":64,"join":0,"other":486,"roof":9}; fastest 6.09 widths/s
+
+== the zoom, old against new, the kept target off and on ==
+ZD target false seed 1000 old: 3 turns, most in 10 s 2, zmax 2%, [564, 1178, 1196]
+ZD target false seed 1000 new: 3 turns, most in 10 s 2, zmax 2%, [564, 1178, 1196]
+ZD target false seed 1001 old: 3 turns, most in 10 s 2, zmax 19%, [475, 1741, 1759]
+ZD target false seed 1001 new: 3 turns, most in 10 s 3, zmax 19%, [1276, 1741, 1759]
+ZD target false seed 1002 old: 0 turns, most in 10 s 0, zmax 18%, []
+ZD target false seed 1002 new: 1 turns, most in 10 s 1, zmax 20%, [1193]
+ZD target false seed 1003 old: 5 turns, most in 10 s 2, zmax 19%, [406, 1054, 1072, 2246, 2264]
+ZD target false seed 1003 new: 5 turns, most in 10 s 2, zmax 20%, [406, 1054, 1072, 2246, 2264]
+ZD target false seed 1004 old: 3 turns, most in 10 s 2, zmax 22%, [621, 2338, 2356]
+ZD target false seed 1004 new: 3 turns, most in 10 s 2, zmax 22%, [621, 2338, 2356]
+ZD target false seed 1005 old: 0 turns, most in 10 s 0, zmax 0%, []
+ZD target false seed 1005 new: 0 turns, most in 10 s 0, zmax 0%, []
+ZD target true seed 1000 old: 2 turns, most in 10 s 1, zmax 20%, [554, 2341]
+ZD target true seed 1000 new: 2 turns, most in 10 s 1, zmax 20%, [554, 2341]
+ZD target true seed 1001 old: 1 turns, most in 10 s 1, zmax 20%, [776]
+ZD target true seed 1001 new: 1 turns, most in 10 s 1, zmax 20%, [776]
+ZD target true seed 1002 old: 1 turns, most in 10 s 1, zmax 19%, [1193]
+ZD target true seed 1002 new: 1 turns, most in 10 s 1, zmax 19%, [1193]
+ZD target true seed 1003 old: 3 turns, most in 10 s 2, zmax 2%, [409, 2249, 2267]
+ZD target true seed 1003 new: 3 turns, most in 10 s 2, zmax 2%, [409, 2249, 2267]
+ZD target true seed 1004 old: 5 turns, most in 10 s 2, zmax 9%, [554, 1148, 1166, 2312, 2330]
+ZD target true seed 1004 new: 5 turns, most in 10 s 2, zmax 9%, [554, 1148, 1166, 2312, 2330]
+ZD target true seed 1005 old: 1 turns, most in 10 s 1, zmax 20%, [628]
+ZD target true seed 1005 new: 1 turns, most in 10 s 1, zmax 20%, [628]

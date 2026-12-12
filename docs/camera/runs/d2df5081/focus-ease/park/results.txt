@@ -1,0 +1,369 @@
+focus-ease: scratch trees of 193f6d161 (+ calm-own-switch, windup-nod), main's data and Orb's full state
+
+== pile_calm_check, main's data ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 99.6% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 3.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 3 turns in any 10 s (5 in all)
+ok    gate 1000: zoom: at most 19% in a second, at most 2 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 30.5% of the time, against 20.0% with the switch off
+ok    gate 1000: calmer: the drift turned 7.5 times a minute, against 19.5 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.9% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 3 turns in any 10 s (4 in all)
+ok    gate 1001: zoom: at most 19% in a second, at most 1 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 99.4% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 3.0 a minute, 0 inside 2 s of the last (and 3.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1002: zoom: at most 20% in a second, at most 2 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 0 times (0.0 a minute)
+ok    blows: of 94 enemy blows at the player, 0 came from an enemy never in the picture (the least shown first: 11 ticks)
+ok    refocus: of 7 target switches that move the picture (to 0.08 of its width), 0 start or stop harder than its limit (the most in a tick 0.165 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.8% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 1 turns in any 10 s (1 in all)
+ok    stand 1000: zoom: at most 19% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 18.6% of the time, against 1.4% with the switch off
+ok    target: with the kept target on, the target in the picture 99.2% of 1595 ticks within 30 bh
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+ok    carry 1000 gate, switch on, fall 1: carried 4 -> 5 at tick 163, 301 ticks the same after it (landed at tick 169), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 420, 301 ticks the same after it (landed at tick 518)
+ok    carry 1001 gate, switch on, fall 1: carried 4 -> 5 at tick 314, 301 ticks the same after it (landed at tick 319), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1000 gate, switch off, fall 1: carried 4 -> 5 at tick 163, 301 ticks the same after it (landed at tick 169)
+ok    carry 1001 gate, switch off, fall 2: carried 3 -> 5 at tick 382, 301 ticks the same after it (landed at tick 387)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 43 checks passed
+exit 0
+
+== pile_calm_check, Orb's state ==
+ok    inert: a 1v1 is the same picture with the switch on as off (1200 ticks)
+ok    inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 98.2% of the time
+ok    gate 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 7.5 a minute after a knock-out or a target you took, eased)
+ok    gate 1000: drift: at most 3 turns in any 10 s (5 in all)
+ok    gate 1000: zoom: at most 20% in a second, at most 1 turns in any 10 s
+ok    gate 1000: cuts: 0
+ok    gate 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1000: comfort: the picture still 29.6% of the time, against 20.6% with the switch off
+ok    gate 1000: calmer: the drift turned 7.5 times a minute, against 48.0 with the switch off
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.5% of the time
+ok    gate 1001: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 6.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1001: drift: at most 2 turns in any 10 s (3 in all)
+ok    gate 1001: zoom: at most 20% in a second, at most 1 turns in any 10 s
+ok    gate 1001: cuts: 0
+ok    gate 1001: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 99.8% of the time
+ok    gate 1002: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 0.0 a minute after a knock-out or a target you took, eased)
+ok    gate 1002: drift: at most 2 turns in any 10 s (4 in all)
+ok    gate 1002: zoom: at most 19% in a second, at most 1 turns in any 10 s
+ok    gate 1002: cuts: 0
+ok    gate 1002: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    wind-up: over gate 1000 to 1002 and 1011 (2.7 minutes) the picture moved for a wind-up 0 times (0.0 a minute)
+ok    blows: of 115 enemy blows at the player, 0 came from an enemy never in the picture (the least shown first: 9 ticks)
+ok    refocus: of 19 target switches that move the picture (to 0.23 of its width), 0 start or stop harder than its limit (the most in a tick 0.167 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.0% of the time
+ok    stand 1000: focus: changes you didn't cause that move the picture 0.0 a minute, 0 inside 2 s of the last (and 1.5 a minute after a knock-out or a target you took, eased)
+ok    stand 1000: drift: at most 2 turns in any 10 s (6 in all)
+ok    stand 1000: zoom: at most 0% in a second, at most 0 turns in any 10 s
+ok    stand 1000: cuts: 0
+ok    stand 1000: still: after 5 s in the boxes the picture panned on 0 ticks
+ok    stand 1000: comfort: the picture still 9.0% of the time, against 1.3% with the switch off
+ok    target: with the kept target on, the target in the picture 97.8% of 1664 ticks within 30 bh
+ok    idle: with the flight slots made and nothing carried, the picture is the same as with none (gate 1000 and 1004, 1200 ticks each; first different tick [-1, -1], -1 is never; 9 bodies against 5, 0 and 0 carried)
+ok    carry 1000 gate, switch on, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 gate, switch on, fall 2: carried 3 -> 5 at tick 457, 301 ticks the same after it (landed at tick 462), it was the focus
+ok    carry 1001 gate, switch on, fall 1: carried 3 -> 5 at tick 308, 301 ticks the same after it (landed at tick 313), it was the focus
+ok    carry 1002 gate, switch on, fall 1: carried 2 -> 5 at tick 235, 74 ticks the same after it (landed at tick 240), the matches part at tick 309, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 gate, switch off, fall 1: carried 2 -> 5 at tick 388, 106 ticks the same after it (landed at tick 393), the matches part at tick 494, after the landing (Simulation's slot order at a landing)
+ok    carry 1001 gate, switch off, fall 2: carried 2 -> 5 at tick 530, 97 ticks the same after it (landed at tick 535), the matches part at tick 627, after the landing (Simulation's slot order at a landing)
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing)
+ok    carry: 4 of 8 carried bodies were a seat's focus at their carry
+pile_calm_check: 43 checks passed
+exit 0
+
+== the refocus row with the old way put back, main's data ==
+FAIL  refocus: of 7 target switches that move the picture (to 0.08 of its width), 7 start or stop harder than its limit (the most in a tick 1.225 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+pile_calm_check: refocus row FAILED
+exit 1
+
+== the refocus row with the old way put back, Orb's state ==
+FAIL  refocus: of 19 target switches that move the picture (to 0.23 of its width), 16 start or stop harder than its limit (the most in a tick 2.978 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+pile_calm_check: refocus row FAILED
+exit 1
+
+== target_frame_check, main's data ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 23
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 18 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.045 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 51
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider while the pane widens at its eased rate), against 16 with the switch off
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.030 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+ok    change: the target goes from 6 bh one side to 14 bh the other: in the picture 23 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0625 of the width a tick, jolt 0.0279
+ok    far: a target 24 bh off: no cut (0), step 0.0690, jolt 0.0380
+ok    far: the frame leans toward it: the focus 199 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 20 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.049, jolt 0.007
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0626, jolt 0.0393
+ok    keep: while the stick is held the focus only goes its way: out to 3.69 bh from the seat, never back more than 0.038 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.013 widths (off 0.000), step 0.0052, jolt 0.0025, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.711 to 0.838 of the height; the band 0.08 to 0.88)
+ok    high, above: the frame leans toward the target: the camera 152 units its way of the seat over the last 30 ticks, against 39 off (in the picture 119 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0483 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.112 to 0.695 of the height; the band 0.08 to 0.88)
+ok    high, below: the frame leans toward the target: the camera 336 units its way of the seat over the last 30 ticks, against -39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0507 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.773 to 0.810 of the height; off 0.661 to 0.844)
+ok    pair: the frame holds the target: in the picture 54 ticks of 81, against 0 off
+ok    pair: eased: 0 cuts, largest step 0.0468 of the width after the staging's move (at 69; off 0.0454 at 99), and 0.0253 on it (off 0.0105)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.287 to 0.761 of the width; off 0.448 to 0.672)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.895 of the height)
+ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 40; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.895)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.921 of the height)
+ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 38; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.921)
+target_frame_check: 36 checks passed
+exit 0
+
+== target_frame_check, Orb's state ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 26
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 19 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.045 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 53
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider while the pane widens at its eased rate), against 17 with the switch off
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.030 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+FAIL  near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 110, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+FAIL  change: the target goes from 6 bh one side to 14 bh the other: in the picture -1 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0000 of the width a tick, jolt 0.0000
+ok    far: a target 24 bh off: no cut (0), step 0.0000, jolt 0.0000
+FAIL  far: the frame leans toward it: the focus 0 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 22 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.047, jolt 0.008
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0000, jolt 0.0000
+ok    keep: while the stick is held the focus only goes its way: out to 0.00 bh from the seat, never back more than 0.000 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.000 widths (off 0.000), step 0.0000, jolt 0.0000, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.698 to 0.725 of the height; the band 0.08 to 0.88)
+ok    high, above: the frame leans toward the target: the camera 41 units its way of the seat over the last 30 ticks, against 38 off (in the picture 0 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0074 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.674 to 0.703 of the height; the band 0.08 to 0.88)
+ok    high, below: the frame leans toward the target: the camera -35 units its way of the seat over the last 30 ticks, against -38 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0074 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.768 to 0.768 of the height; off 0.768 to 0.768)
+FAIL  pair: the frame holds the target: in the picture 0 ticks of 81, against 0 off
+ok    pair: eased: 0 cuts, largest step 0.0075 of the width after the staging's move (at 98; off 0.0075 at 98), and 0.0000 on it (off 0.0000)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.368 to 0.499 of the width; off 0.368 to 0.499)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.708 of the height)
+ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 39; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.773)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.708 of the height)
+ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 39; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.773)
+target_frame_check: 4 of 36 checks FAILED
+exit 1
+
+== target_frame_check with main's unpatched camera, Orb's state ==
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 26
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 19 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.045 of the width, jolt 0.006
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 53
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider while the pane widens at its eased rate), against 17 with the switch off
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.030 of the width, jolt 0.006
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+FAIL  near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 110, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+FAIL  change: the target goes from 6 bh one side to 14 bh the other: in the picture -1 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0000 of the width a tick, jolt 0.0000
+ok    far: a target 24 bh off: no cut (0), step 0.0000, jolt 0.0000
+FAIL  far: the frame leans toward it: the focus 0 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 22 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.047, jolt 0.008
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0000, jolt 0.0000
+ok    keep: while the stick is held the focus only goes its way: out to 0.00 bh from the seat, never back more than 0.000 bh
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.000 widths (off 0.000), step 0.0000, jolt 0.0000, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.698 to 0.725 of the height; the band 0.08 to 0.88)
+ok    high, above: the frame leans toward the target: the camera 41 units its way of the seat over the last 30 ticks, against 38 off (in the picture 0 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0074 of the width
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.674 to 0.703 of the height; the band 0.08 to 0.88)
+ok    high, below: the frame leans toward the target: the camera -35 units its way of the seat over the last 30 ticks, against -38 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0074 of the width
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.768 to 0.768 of the height; off 0.768 to 0.768)
+FAIL  pair: the frame holds the target: in the picture 0 ticks of 81, against 0 off
+ok    pair: eased: 0 cuts, largest step 0.0075 of the width after the staging's move (at 98; off 0.0075 at 98), and 0.0000 on it (off 0.0000)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.368 to 0.499 of the width; off 0.368 to 0.499)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.708 of the height)
+ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 39; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.773)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.708 of the height)
+ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 39; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.773)
+target_frame_check: 4 of 36 checks FAILED
+exit 1
+
+== horde_view_read --calm, Orb's state (12 runs) ==
+RUN 0 easy alone reduced ticks 3600 wave 2 parked 0 pack 6 (slot 4 ticks 2990 to 2995, merged sep 0.00, phase 2, free) pack_seen 1424/1438 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 0 (seed 1000, easy, alone, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 1 medium alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1574/1574 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 1 (seed 1001, medium, alone, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 2 hard alone reduced ticks 3600 wave 2 parked 0 pack 2 (slot 2 ticks 3108 to 3109, merged sep 0.00, phase 2, free) pack_seen 1618/1620 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 2 (seed 1002, hard, alone, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 3 easy alone normal ticks 3600 wave 2 parked 0 pack 4 (slot 2 ticks 1136 to 1139, merged sep 0.00, phase 2, free) pack_seen 1536/1545 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 3 (seed 1003, easy, alone, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 4 medium alone reduced ticks 3600 wave 2 parked 0 pack 6 (slot 4 ticks 224 to 229, merged sep 0.00, phase 2, free) pack_seen 1521/1529 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 4 (seed 1004, medium, alone, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 5 hard alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1742/1742 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 5 (seed 1005, hard, alone, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 6 easy two reduced ticks 3600 wave 2 parked 0 pack 5 (slot 2 ticks 105 to 109, merged sep 0.00, phase 3, free) pack_seen 6477/6489 seat 4 (slot 0 ticks 572 to 575, closing sep 0.09, phase 2, free) step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 spli
+FAIL  run 6 (seed 1006, easy, two, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 7 medium two normal ticks 3600 wave 2 parked 0 pack 15 (slot 4 ticks 3493 to 3507, merged sep 0.00, phase 2, free) pack_seen 7064/7087 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 5 split 0
+FAIL  run 7 (seed 1007, medium, two, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 8 hard two reduced ticks 3600 wave 2 parked 0 pack 19 (slot 3 ticks 793 to 811, merged sep 0.00, phase 2, free) pack_seen 7180/7207 seat 3 (slot 0 ticks 3031 to 3033, closing sep 0.03, phase 2, free) step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 s
+FAIL  run 8 (seed 1008, hard, two, reduced): a pack body in reach out of the picture 19 ticks (slot 3 ticks 793 to 811, merged sep 0.00, phase 2, free)
+FAIL  run 8 (seed 1008, hard, two, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 9 easy join normal ticks 3600 wave 2 parked 0 pack 6 (slot 3 ticks 2299 to 2304, split sep 1.00, phase 2, free) pack_seen 3254/3274 seat 3 (slot 1 ticks 1155 to 1157, closing sep 0.06, phase 2, free) step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 4 s
+FAIL  run 9 (seed 1009, easy, join, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 10 medium join reduced ticks 3600 wave 2 parked 0 pack 7 (slot 4 ticks 3049 to 3055, split sep 1.00, phase 2, free) pack_seen 3803/3825 seat 8 (slot 1 ticks 3055 to 3062, split sep 1.00, phase 2, free) step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 3
+FAIL  run 10 (seed 1010, medium, join, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 11 hard join normal ticks 3600 wave 2 parked 0 pack 6 (slot 2 ticks 2742 to 2747, closing sep 0.03, phase 4, free) pack_seen 3844/3859 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 5 split 264
+FAIL  run 11 (seed 1011, hard, join, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+exit 1
+
+== horde_view_read --calm with main's unpatched camera, Orb's state (4 runs) ==
+RUN 0 easy alone reduced ticks 3600 wave 2 parked 0 pack 3 (slot 4 ticks 2990 to 2992, merged sep 0.00, phase 2, free) pack_seen 1431/1438 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 0 (seed 1000, easy, alone, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 1 medium alone normal ticks 3600 wave 2 parked 0 pack 0 () pack_seen 1574/1574 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 1 (seed 1001, medium, alone, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 2 hard alone reduced ticks 3600 wave 2 parked 0 pack 2 (slot 2 ticks 3108 to 3109, merged sep 0.00, phase 2, free) pack_seen 1618/1620 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 2 (seed 1002, hard, alone, reduced): at the seam the picture jumped 0.000 of the width (crossings 0)
+RUN 3 easy alone normal ticks 3600 wave 2 parked 0 pack 1 (slot 2 ticks 100 to 100, merged sep 0.00, phase 2, free) pack_seen 1543/1545 seat 0 () step 0.000 () jolt 0.000 () seam 0 (step 0.000) cuts 0 split 0
+FAIL  run 3 (seed 1003, easy, alone, normal): at the seam the picture jumped 0.000 of the width (crossings 0)
+exit 1
+
+== the roof look, Orb's state ==
+      seed 1 tick 1341 (sent 1317): contact at 0.14, 0.85 of the picture (chest 0.19, 0.77), in, 5.7 bh aside and 2.7 bh below the seat, house depth -188, mode merged; after: shake 2.9 -> 2.7 -> 2.6, pan step 0.0029 (0.0078 before), zoom step 0.00000 (0.00000 before)
+      seed 1000 tick 935 (sent 916): contact at 0.74, 0.87 of the picture (chest 0.71, 0.77), in, 2.3 bh aside and 2.9 bh below the seat, house depth -188, mode merged; after: shake 4.1 -> 3.8 -> 3.6, pan step 0.0053 (0.0093 before), zoom step 0.00000 (0.00000 before)
+      seed 1001 tick 3478 (sent 3459): contact at 0.19, 0.86 of the picture (chest 0.23, 0.77), in, 1.8 bh aside and 5.5 bh below the seat, house depth -188, mode merged; after: shake 4.8 -> 4.5 -> 4.2, pan step 0.0145 (0.0120 before), zoom step 0.00064 (0.00134 before)
+      seed 1002 tick 1500 (sent 1471): contact at 0.17, 0.94 of the picture (chest 0.21, 0.84), in, 7.9 bh aside and 9.3 bh below the seat, house depth -188, mode merged; after: shake 5.6 -> 5.2 -> 5.6 (sim shake k 0 at the contact, 6 after), pan step 0.0064 (0.0161 before), zoom step 0.00117 (0.00303 before)
+      seed 1003 tick 987 (sent 955): contact at 0.93, 0.98 of the picture (chest 0.88, 0.88), in, 11.0 bh aside and 8.8 bh below the seat, house depth -188, mode merged; after: shake 1.7 -> 1.6 -> 5.4 (sim shake k 0 at the contact, 6 after), pan step 0.0039 (0.0099 before), zoom step 0.00018 (0.00048 before) REACTS
+      seed 1004 tick 632 (sent 610): contact at 0.10, 0.95 of the picture (chest 0.15, 0.85), in, 9.7 bh aside and 8.3 bh below the seat, house depth -188, mode merged; after: shake 3.8 -> 5.4 -> 5.1 (sim shake k 6 at the contact, 0 after), pan step 0.0021 (0.0052 before), zoom step 0.00920 (0.01023 before) REACTS
+      seed 1006 tick 378 (sent 361): contact at 0.10, 0.85 of the picture (chest 0.14, 0.77), in, 10.4 bh aside and 5.0 bh below the seat, house depth -188, mode merged; after: shake 4.5 -> 4.2 -> 4.0, pan step 0.0101 (0.0143 before), zoom step 0.01033 (0.00426 before)
+      seed 1007 tick 655 (sent 621): contact at 0.17, 1.00 of the picture (chest 0.21, 0.90), in, 8.9 bh aside and 9.4 bh below the seat, house depth -188, mode merged; after: shake 2.8 -> 2.6 -> 2.5, pan step 0.0013 (0.0034 before), zoom step 0.00000 (0.00000 before)
+      seed 1008 tick 1726 (sent 1693): contact at 0.09, 1.00 of the picture (chest 0.15, 0.89), OUT, 10.5 bh aside and 9.2 bh below the seat, house depth -188, mode merged; after: shake 3.9 -> 3.6 -> 3.4, pan step 0.0034 (0.0075 before), zoom step 0.00000 (0.00000 before), seen 1 ticks after
+      seed 1009 tick 383 (sent 364): contact at 0.16, 0.92 of the picture (chest 0.21, 0.82), in, 4.6 bh aside and 7.1 bh below the seat, house depth -187, mode merged; after: shake 4.1 -> 3.9 -> 3.6, pan step 0.0062 (0.0257 before), zoom step 0.00915 (0.00311 before)
+      roof calm on, roof look on: 12 sends, 10 contacts over 11 runs of 3600 ticks; in the picture 9 (90%), seen within 12 ticks 10 (100%), past the bottom edge 1; chest in 10; the focus at its send 0 (in 0); the picture's fastest pan 3.56 screens a second from a send to 1 s past its contact, 7.94 elsewhere; fastest zoom there 0.71 e-folds a second
+      roof calm on, roof look on: contact depth below the seat median 8.3 bh (2.7 to 9.4), aside median 8.9 bh; inside the cap (at most 10 bh below and aside of the seat at the contact) 7 of 10 (70%); the camera reacts on the tick after a contact (shake up, or a pan or zoom step over 3 times the 10 ticks before) 2 of 10, the largest shake 5.6
+ok    roof: with the calm camera, 10 of 10 roof contacts seen (in the picture on the contact tick or within 12 after; 100%; the line 90%), 9 on the tick
+      seed 1 tick 1341 (sent 1317): contact at 0.14, 1.02 of the picture (chest 0.19, 0.90), OUT, 5.7 bh aside and 2.7 bh below the seat, house depth -188, mode merged; after: shake 2.9 -> 2.7 -> 2.5, pan step 0.0059 (0.0163 before), zoom step 0.00000 (0.00000 before), seen 4 ticks after
+      seed 1000 tick 935 (sent 916): contact at 0.74, 1.14 of the picture (chest 0.71, 1.01), OUT, 2.3 bh aside and 2.9 bh below the seat, house depth -188, mode merged; after: shake 4.1 -> 3.8 -> 3.6, pan step 0.0091 (0.0075 before), zoom step 0.00000 (0.00000 before)
+      seed 1001 tick 3478 (sent 3459): contact at 0.30, 1.13 of the picture (chest 0.32, 1.00), OUT, 1.8 bh aside and 5.5 bh below the seat, house depth -188, mode merged; after: shake 5.0 -> 4.6 -> 4.4, pan step 0.0192 (0.0277 before), zoom step 0.00064 (0.00134 before)
+      seed 1002 tick 1500 (sent 1471): contact at 0.06, 1.43 of the picture (chest 0.12, 1.25), OUT, 7.9 bh aside and 9.3 bh below the seat, house depth -188, mode merged; after: shake 5.6 -> 5.2 -> 5.6 (sim shake k 0 at the contact, 6 after), pan step 0.0223 (0.0060 before), zoom step 0.00000 (0.00000 before) REACTS
+      seed 1003 tick 987 (sent 955): contact at 0.98, 1.50 of the picture (chest 0.92, 1.34), OUT, 11.0 bh aside and 8.8 bh below the seat, house depth -188, mode merged; after: shake 1.7 -> 1.6 -> 5.5 (sim shake k 0 at the contact, 6 after), pan step 0.0040 (0.0028 before), zoom step 0.00069 (0.00167 before) REACTS
+      seed 1004 tick 632 (sent 610): contact at -0.01, 1.43 of the picture (chest 0.06, 1.26), OUT, 9.7 bh aside and 8.3 bh below the seat, house depth -188, mode merged; after: shake 3.9 -> 5.5 -> 5.2 (sim shake k 6 at the contact, 0 after), pan step 0.0035 (0.0222 before), zoom step 0.00000 (0.00121 before) REACTS
+      seed 1006 tick 378 (sent 361): contact at 0.01, 1.04 of the picture (chest 0.06, 0.94), OUT, 10.4 bh aside and 5.0 bh below the seat, house depth -188, mode merged; after: shake 4.7 -> 4.4 -> 4.1, pan step 0.0041 (0.0031 before), zoom step 0.00118 (0.00114 before)
+      seed 1007 tick 655 (sent 621): contact at 0.15, 1.41 of the picture (chest 0.20, 1.25), OUT, 8.9 bh aside and 9.4 bh below the seat, house depth -188, mode merged; after: shake 2.9 -> 2.7 -> 2.5, pan step 0.0017 (0.0034 before), zoom step 0.00000 (0.00000 before)
+      seed 1008 tick 1726 (sent 1693): contact at 0.08, 1.48 of the picture (chest 0.14, 1.30), OUT, 10.5 bh aside and 9.2 bh below the seat, house depth -188, mode merged; after: shake 3.9 -> 3.6 -> 3.4, pan step 0.0006 (0.0006 before), zoom step 0.00000 (0.00000 before)
+      seed 1009 tick 383 (sent 364): contact at 0.14, 1.33 of the picture (chest 0.19, 1.15), OUT, 4.6 bh aside and 7.1 bh below the seat, house depth -187, mode merged; after: shake 4.1 -> 3.8 -> 3.6, pan step 0.0056 (0.0084 before), zoom step 0.00000 (0.00000 before)
+      roof calm on, roof look off: 12 sends, 10 contacts over 11 runs of 3600 ticks; in the picture 0 (0%), seen within 12 ticks 1 (10%), past the bottom edge 10; chest in 2; the focus at its send 0 (in 0); the picture's fastest pan 3.38 screens a second from a send to 1 s past its contact, 7.94 elsewhere; fastest zoom there 0.25 e-folds a second
+      roof calm on, roof look off: contact depth below the seat median 8.3 bh (2.7 to 9.4), aside median 8.9 bh; inside the cap (at most 10 bh below and aside of the seat at the contact) 7 of 10 (70%); the camera reacts on the tick after a contact (shake up, or a pan or zoom step over 3 times the 10 ticks before) 3 of 10, the largest shake 5.6
+      seed 1 tick 1341 (sent 1317): contact at 0.34, 0.90 of the picture (chest 0.36, 0.81), in, 5.7 bh aside and 2.7 bh below the seat, house depth -188, mode merged; after: shake 3.1 -> 2.9 -> 2.7, pan step 0.0089 (0.0185 before), zoom step 0.00490 (0.00536 before)
+      seed 1000 tick 935 (sent 916): contact at 0.66, 0.85 of the picture (chest 0.64, 0.77), in, 2.3 bh aside and 2.9 bh below the seat, house depth -188, mode merged; after: shake 4.1 -> 3.9 -> 3.6, pan step 0.0014 (0.0225 before), zoom step 0.00534 (0.00407 before)
+      seed 1001 tick 3478 (sent 3459): contact at 0.44, 1.00 of the picture (chest 0.45, 0.90), in, 1.8 bh aside and 5.5 bh below the seat, house depth -188, mode merged; after: shake 5.2 -> 4.9 -> 4.6, pan step 0.0153 (0.0191 before), zoom step 0.00066 (0.00477 before)
+      seed 1002 tick 1500 (sent 1471): contact at 0.24, 1.22 of the picture (chest 0.27, 1.11), OUT, 7.9 bh aside and 9.3 bh below the seat, house depth -188, mode merged; after: shake 5.5 -> 5.1 -> 5.5 (sim shake k 0 at the contact, 6 after), pan step 0.0199 (0.0132 before), zoom step 0.01020 (0.01057 before)
+      seed 1003 tick 987 (sent 955): contact at 1.00, 1.29 of the picture (chest 0.95, 1.16), OUT, 11.0 bh aside and 8.8 bh below the seat, house depth -188, mode merged; after: shake 1.8 -> 1.6 -> 5.6 (sim shake k 0 at the contact, 6 after), pan step 0.0119 (0.0092 before), zoom step 0.00883 (0.00287 before) REACTS
+      seed 1004 tick 632 (sent 610): contact at 0.20, 1.16 of the picture (chest 0.23, 1.06), OUT, 9.7 bh aside and 8.3 bh below the seat, house depth -188, mode merged; after: shake 3.7 -> 5.3 -> 5.0 (sim shake k 6 at the contact, 0 after), pan step 0.0180 (0.0045 before), zoom step 0.00919 (0.01250 before) REACTS
+      seed 1006 tick 378 (sent 361): contact at 0.13, 0.98 of the picture (chest 0.16, 0.91), in, 10.4 bh aside and 5.0 bh below the seat, house depth -188, mode merged; after: shake 4.6 -> 4.3 -> 4.0, pan step 0.0173 (0.0152 before), zoom step 0.01052 (0.00764 before)
+      seed 1007 tick 655 (sent 621): contact at 0.12, 1.23 of the picture (chest 0.16, 1.12), OUT, 8.9 bh aside and 9.4 bh below the seat, house depth -188, mode merged; after: shake 2.8 -> 2.6 -> 2.5, pan step 0.0068 (0.0125 before), zoom step 0.01068 (0.00851 before)
+      seed 1008 tick 1726 (sent 1693): contact at 0.03, 1.37 of the picture (chest 0.10, 1.22), OUT, 10.5 bh aside and 9.2 bh below the seat, house depth -188, mode merged; after: shake 3.7 -> 3.5 -> 3.3, pan step 0.0072 (0.0108 before), zoom step 0.00280 (0.00441 before)
+      seed 1009 tick 383 (sent 364): contact at 0.32, 1.07 of the picture (chest 0.34, 0.97), OUT, 4.6 bh aside and 7.1 bh below the seat, house depth -187, mode merged; after: shake 4.2 -> 3.9 -> 3.7, pan step 0.0112 (0.0100 before), zoom step 0.01126 (0.01129 before)
+      roof calm off: 12 sends, 10 contacts over 11 runs of 3600 ticks; in the picture 4 (40%), seen within 12 ticks 4 (40%), past the bottom edge 6; chest in 5; the focus at its send 0 (in 0); the picture's fastest pan 2.79 screens a second from a send to 1 s past its contact, 10.56 elsewhere; fastest zoom there 0.93 e-folds a second
+      roof calm off: contact depth below the seat median 8.3 bh (2.7 to 9.4), aside median 8.9 bh; inside the cap (at most 10 bh below and aside of the seat at the contact) 7 of 10 (70%); the camera reacts on the tick after a contact (shake up, or a pan or zoom step over 3 times the 10 ticks before) 2 of 10, the largest shake 5.6
+
+== focus changes in play: mode 0 before, mode 1 the narrow rule, mode 8 an early form of the general one ==
+-- c3_orb
+CENSUS mode 0: 12.0 min; calm acts 100.0%; player off 0, middle box 99.2%; target in view 98.89% of 33666; still 23.9%; drift 12.8 a minute; blows 554, never seen 0
+CENSUS mode 1: 12.0 min; calm acts 100.0%; player off 0, middle box 99.0%; target in view 98.76% of 33666; still 24.5%; drift 12.4 a minute; blows 554, never seen 0
+CENSUS mode 8: 12.0 min; calm acts 100.0%; player off 0, middle box 99.1%; target in view 98.81% of 33666; still 24.0%; drift 12.8 a minute; blows 554, never seen 0
+-- mode 0 frames over the limit 933 a minute; of them over 0.17: 324, over 0.5: 41.4, over 1.0: 3.00
+   seat moving        starts 44.25 a min, 37.33 over 0.17 (size median 0.53 p90 0.87 max 1.22; speed reached median 1.23 max 4.25)  player speed median 3  states {'free': 445, 'charging': 3}
+   focus moving       starts 2.25 a min, 2.00 over 0.17 (size median 0.31 p90 0.42 max 0.44; speed reached median 0.66 max 1.86)  player speed median 0  states {'free': 24}
+   focus change       starts 1.75 a min, 1.75 over 0.17 (size median 0.78 p90 1.27 max 1.78; speed reached median 1.53 max 3.71)  player speed median 0  states {'free': 21}
+   edge clamp         starts 1.08 a min, 1.08 over 0.17 (size median 1.21 p90 2.40 max 2.78; speed reached median 2.40 max 4.73)  player speed median 4  states {'free': 13}
+   roof look          starts 0.50 a min, 0.33 over 0.17 (size median 0.22 p90 0.24 max 0.24; speed reached median 0.69 max 1.03)  player speed median 0  states {'free': 4}
+   pitched jump       starts 0.25 a min, 0.25 over 0.17 (size median 0.60 p90 0.85 max 0.85; speed reached median 0.60 max 0.85)  player speed median 0  states {'free': 3}
+   pitched moving     starts 0.25 a min, 0.08 over 0.17 (size median 0.17 p90 0.17 max 0.17; speed reached median 0.20 max 0.65)  player speed median 0  states {'free': 1}
+   seat jump          starts 0.08 a min, 0.08 over 0.17 (size median 0.55 p90 0.55 max 0.55; speed reached median 0.94 max 0.94)  player speed median 2  states {'free': 1}
+-- mode 1 frames over the limit 851 a minute; of them over 0.17: 283, over 0.5: 32.4, over 1.0: 2.83
+   seat moving        starts 43.00 a min, 35.00 over 0.17 (size median 0.49 p90 0.85 max 1.22; speed reached median 1.22 max 4.20)  player speed median 3  states {'free': 417, 'charging': 3}
+   focus moving       starts 2.92 a min, 2.67 over 0.17 (size median 0.31 p90 0.42 max 0.47; speed reached median 0.68 max 1.86)  player speed median 0  states {'free': 32}
+   edge clamp         starts 1.42 a min, 1.42 over 0.17 (size median 1.41 p90 2.78 max 3.10; speed reached median 2.41 max 4.72)  player speed median 4  states {'free': 17}
+   roof look          starts 0.58 a min, 0.42 over 0.17 (size median 0.24 p90 1.25 max 1.25; speed reached median 0.70 max 2.65)  player speed median 0  states {'free': 5}
+   pitched jump       starts 0.33 a min, 0.33 over 0.17 (size median 0.52 p90 0.85 max 0.85; speed reached median 0.65 max 0.85)  player speed median 0  states {'free': 4}
+   focus change       starts 0.17 a min, 0.17 over 0.17 (size median 0.34 p90 0.35 max 0.35; speed reached median 0.70 max 0.93)  player speed median 0  states {'free': 2}
+   pitched moving     starts 0.25 a min, 0.08 over 0.17 (size median 0.17 p90 0.17 max 0.17; speed reached median 0.20 max 0.64)  player speed median 0  states {'free': 1}
+   seat jump          starts 0.08 a min, 0.08 over 0.17 (size median 0.55 p90 0.55 max 0.55; speed reached median 0.94 max 0.94)  player speed median 2  states {'free': 1}
+-- mode 8 frames over the limit 925 a minute; of them over 0.17: 322, over 0.5: 40.9, over 1.0: 3.00
+   seat moving        starts 45.33 a min, 38.42 over 0.17 (size median 0.53 p90 0.87 max 1.22; speed reached median 1.23 max 4.25)  player speed median 3  states {'free': 458, 'charging': 3}
+   focus moving       starts 2.25 a min, 2.00 over 0.17 (size median 0.31 p90 0.42 max 0.44; speed reached median 0.66 max 1.86)  player speed median 0  states {'free': 24}
+   edge clamp         starts 1.42 a min, 1.42 over 0.17 (size median 1.49 p90 2.78 max 2.79; speed reached median 2.40 max 4.73)  player speed median 4  states {'free': 17}
+   roof look          starts 0.50 a min, 0.33 over 0.17 (size median 0.22 p90 0.24 max 0.24; speed reached median 0.69 max 1.03)  player speed median 0  states {'free': 4}
+   pitched jump       starts 0.33 a min, 0.33 over 0.17 (size median 0.52 p90 0.85 max 0.85; speed reached median 0.65 max 0.85)  player speed median 0  states {'free': 4}
+   focus change       starts 0.17 a min, 0.17 over 0.17 (size median 0.34 p90 0.34 max 0.34; speed reached median 0.88 max 0.93)  player speed median 0  states {'free': 2}
+   pitched moving     starts 0.25 a min, 0.08 over 0.17 (size median 0.17 p90 0.17 max 0.17; speed reached median 0.20 max 0.65)  player speed median 0  states {'free': 1}
+   seat jump          starts 0.08 a min, 0.08 over 0.17 (size median 0.55 p90 0.55 max 0.55; speed reached median 0.94 max 0.94)  player speed median 2  states {'free': 1}
+-- focus changes
+ mode 0: 51.2 a min ({'took': 603, 'near': 11}); goal jumped over 1% in 6.9 a min: jump median 0.027 p90 0.080 max 0.134 w; picture then went median 0.142 p90 0.368 w, 90% of it in 0.17 s; fastest median 1.31 p90 2.64 w/s; hardest start median 23.3 p90 49.2 w/s2; new focus out of the picture: at the change 24 of 614, ticks until in median 2 p90 4, never in 0.75 s 17
+ mode 1: 51.2 a min ({'took': 603, 'near': 11}); goal jumped over 1% in 6.9 a min: jump median 0.027 p90 0.080 max 0.134 w; picture then went median 0.133 p90 0.365 w, 90% of it in 0.22 s; fastest median 1.13 p90 3.27 w/s; hardest start median 21.7 p90 54.3 w/s2; new focus out of the picture: at the change 30 of 614, ticks until in median 3 p90 6, never in 0.75 s 17
+ mode 8: 51.2 a min ({'took': 603, 'near': 11}); goal jumped over 1% in 6.9 a min: jump median 0.027 p90 0.080 max 0.134 w; picture then went median 0.136 p90 0.358 w, 90% of it in 0.20 s; fastest median 1.27 p90 3.27 w/s; hardest start median 25.9 p90 53.7 w/s2; new focus out of the picture: at the change 30 of 614, ticks until in median 3 p90 7, never in 0.75 s 17
+-- c3_late
+CENSUS mode 0: 8.0 min; calm acts 100.0%; player off 0, middle box 99.4%; target in view 99.04% of 23577; still 19.5%; drift 12.4 a minute; blows 435, never seen 0
+CENSUS mode 1: 8.0 min; calm acts 100.0%; player off 0, middle box 99.3%; target in view 98.94% of 23577; still 20.2%; drift 12.4 a minute; blows 435, never seen 0
+CENSUS mode 8: 8.0 min; calm acts 100.0%; player off 0, middle box 99.3%; target in view 98.98% of 23577; still 19.5%; drift 12.4 a minute; blows 435, never seen 0
+-- mode 0 frames over the limit 1028 a minute; of them over 0.17: 354, over 0.5: 40.6, over 1.0: 2.00
+   seat moving        starts 48.88 a min, 41.88 over 0.17 (size median 0.50 p90 0.83 max 1.05; speed reached median 1.17 max 3.96)  player speed median 3  states {'free': 335}
+   focus moving       starts 3.25 a min, 3.12 over 0.17 (size median 0.35 p90 0.42 max 0.46; speed reached median 0.88 max 1.60)  player speed median 0  states {'free': 25}
+   edge clamp         starts 1.00 a min, 1.00 over 0.17 (size median 1.39 p90 2.75 max 2.75; speed reached median 2.89 max 4.59)  player speed median 4  states {'free': 8}
+   focus change       starts 0.88 a min, 0.88 over 0.17 (size median 0.75 p90 1.15 max 1.15; speed reached median 1.34 max 1.89)  player speed median 1  states {'free': 7}
+   roof look          starts 0.25 a min, 0.25 over 0.17 (size median 0.23 p90 0.26 max 0.26; speed reached median 0.42 max 0.65)  player speed median 2  states {'free': 2}
+   pitched jump       starts 0.12 a min, 0.12 over 0.17 (size median 0.85 p90 0.85 max 0.85; speed reached median 0.85 max 0.85)  player speed median 0  states {'free': 1}
+-- mode 1 frames over the limit 959 a minute; of them over 0.17: 324, over 0.5: 35.2, over 1.0: 1.75
+   seat moving        starts 47.62 a min, 40.12 over 0.17 (size median 0.51 p90 0.82 max 1.05; speed reached median 1.16 max 3.96)  player speed median 3  states {'free': 321}
+   focus moving       starts 3.75 a min, 3.75 over 0.17 (size median 0.35 p90 0.42 max 0.46; speed reached median 0.81 max 1.60)  player speed median 0  states {'free': 30}
+   edge clamp         starts 1.25 a min, 1.25 over 0.17 (size median 1.41 p90 2.75 max 2.75; speed reached median 2.45 max 4.59)  player speed median 4  states {'free': 10}
+   roof look          starts 0.25 a min, 0.25 over 0.17 (size median 0.23 p90 0.26 max 0.26; speed reached median 0.50 max 0.81)  player speed median 2  states {'free': 2}
+   focus change       starts 0.25 a min, 0.25 over 0.17 (size median 0.30 p90 0.41 max 0.41; speed reached median 0.92 max 1.63)  player speed median 0  states {'free': 2}
+   pitched jump       starts 0.12 a min, 0.12 over 0.17 (size median 0.85 p90 0.85 max 0.85; speed reached median 0.85 max 0.85)  player speed median 0  states {'free': 1}
+-- mode 8 frames over the limit 1024 a minute; of them over 0.17: 352, over 0.5: 40.2, over 1.0: 2.25
+   seat moving        starts 49.12 a min, 42.00 over 0.17 (size median 0.50 p90 0.83 max 1.05; speed reached median 1.17 max 3.96)  player speed median 3  states {'free': 336}
+   focus moving       starts 3.25 a min, 3.25 over 0.17 (size median 0.35 p90 0.42 max 0.46; speed reached median 0.86 max 1.60)  player speed median 0  states {'free': 26}
+   edge clamp         starts 1.25 a min, 1.25 over 0.17 (size median 1.39 p90 2.75 max 2.75; speed reached median 2.54 max 4.59)  player speed median 4  states {'free': 10}
+   roof look          starts 0.25 a min, 0.25 over 0.17 (size median 0.23 p90 0.26 max 0.26; speed reached median 0.42 max 0.65)  player speed median 2  states {'free': 2}
+   focus change       starts 0.25 a min, 0.25 over 0.17 (size median 0.30 p90 0.41 max 0.41; speed reached median 0.93 max 1.63)  player speed median 0  states {'free': 2}
+   pitched jump       starts 0.12 a min, 0.12 over 0.17 (size median 0.85 p90 0.85 max 0.85; speed reached median 0.85 max 0.85)  player speed median 0  states {'free': 1}
+-- focus changes
+ mode 0: 44.5 a min ({'took': 349, 'near': 7}); goal jumped over 1% in 3.8 a min: jump median 0.033 p90 0.077 max 0.082 w; picture then went median 0.163 p90 0.417 w, 90% of it in 0.35 s; fastest median 1.14 p90 3.17 w/s; hardest start median 23.7 p90 51.3 w/s2; new focus out of the picture: at the change 14 of 356, ticks until in median 2 p90 2, never in 0.75 s 13
+ mode 1: 44.5 a min ({'took': 349, 'near': 7}); goal jumped over 1% in 3.8 a min: jump median 0.033 p90 0.077 max 0.082 w; picture then went median 0.161 p90 0.410 w, 90% of it in 0.41 s; fastest median 0.99 p90 2.89 w/s; hardest start median 25.8 p90 54.7 w/s2; new focus out of the picture: at the change 16 of 356, ticks until in median 2 p90 2, never in 0.75 s 13
+ mode 8: 44.5 a min ({'took': 349, 'near': 7}); goal jumped over 1% in 3.8 a min: jump median 0.033 p90 0.077 max 0.082 w; picture then went median 0.164 p90 0.417 w, 90% of it in 0.40 s; fastest median 1.19 p90 3.17 w/s; hardest start median 25.9 p90 54.6 w/s2; new focus out of the picture: at the change 16 of 356, ticks until in median 2 p90 2, never in 0.75 s 13

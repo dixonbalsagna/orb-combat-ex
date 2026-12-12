@@ -761,9 +761,11 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_poc_cand = [-1, -1]
 	_poc_cand_n = [0, 0]
 	_poc_wind.fill(false)
+	wind_moves = 0
 	_cf.clear()   # (carry-frame: no body carried yet)
 	_poc_roof.clear()   # (the roof look: none)
 	_poc_roof_t = -100.0
+	poc_snap_t = -100.0
 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
 	_tgf_hsh = 0.0
 	_tgf_sh = 0.0
@@ -3749,10 +3751,12 @@ func _poc_focus_tick(S: SimState) -> void:
 			var q: Vector2 = _cur.screen_pos(0, _F[k].x, _F[k].y + CamParams.CHEST, float(_F[k].z))
 			if q.x < 0.0 or q.x > vw or q.y < 0.0 or q.y > vh:
 				_poc_wind[k] = true
+				if wind_move:
+					wind_moves += 1
 
 
 ## pile-on-calm: the bodies the picture keeps, [body, still box or not]: the seats in the match (each once) in the still box, the focus
-## enemies and the wind-ups in the keep box.
+## enemies in the keep box (and, with POC_WIND_MOVE, the wind-ups begun outside the picture).
 func _poc_keep_list() -> Array:
 	var out: Array = []
 	var seen: Array = []
@@ -3761,7 +3765,7 @@ func _poc_keep_list() -> Array:
 			out.append([_F[s], true])
 			seen.append(_F[s])
 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
-		if not bool(_F_out[k]) and (_poc_is_focus(k) or bool(_poc_wind[k])) and not seen.has(_F[k]):
+		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
 			out.append([_F[k], false])
 			seen.append(_F[k])
 	for p in _poc_roof:
@@ -3801,7 +3805,7 @@ func _poc_sy1() -> float:
 
 
 ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
-## focus enemies and wind-ups in the keep box, across and up and down).
+## focus enemies in the keep box, across and up and down).
 func _poc_fits(keep: Array, lz: float) -> bool:
 	var W: float = vw / exp(lz)
 	var H: float = vh / exp(lz)
@@ -3831,7 +3835,7 @@ static func _poc_span(dx: float, W: float, b0: float, b1: float) -> Vector2:
 
 
 ## pile-on-calm (docs/camera/pile-on-camera.md fix 1): the one view of a horde match as one eased follower. Its goal holds still while each
-## seat's chest keeps inside the still box and each focus enemy (and a wind-up begun outside the picture) inside the keep box, and moves
+## seat's chest keeps inside the still box and each focus enemy inside the keep box (a wind-up begun outside the picture doesn't move it: POC_WIND_MOVE), and moves
 ## only as far as brings them back to their box's edge, the seats first. The zoom goes out at once (eased by the follower) when the aim
 ## wants it wider past POC_Z_BAND_OUT, and in only after POC_ZIN_DWELL of wanting it tighter past POC_Z_BAND_IN. The follower is critically
 ## damped (POC_OMEGA), its acceleration capped at POC_ACC of the width a second squared, more (POC_GIVE) when a kept body is near his
@@ -3848,6 +3852,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_vel = Vector3.ZERO
 		_poc_gv = Vector3.ZERO
 		_poc_goal = _poc_pos
+		_poc_at.clear()
 		_poc_zin = 0
 		_poc_ok = true
 		return
@@ -3930,11 +3935,31 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		gy = mt.y   # (pitched: the aim's height, through the follower)
 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
+	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
+	var lo := Vector2.ZERO
+	var hi := Vector2.ZERO
+	var at: Dictionary = {}
+	for kb in keep:
+		if kb[0] is Dictionary:
+			continue   # (a roof look's point: it doesn't move)
+		var id: int = kb[0].get_instance_id()
+		at[id] = Vector2(float(kb[0].x), float(kb[0].y))
+		if _poc_at.has(id):
+			var mv := Vector2(SimWrap.sdx(float(_poc_at[id].x), float(kb[0].x)), float(kb[0].y) - float(_poc_at[id].y))
+			lo = Vector2(minf(lo.x, mv.x), minf(lo.y, mv.y))
+			hi = Vector2(maxf(hi.x, mv.x), maxf(hi.y, mv.y))
+	_poc_at = at
 	if not _poc_roof.is_empty():
 		_poc_roof_t = time
 	if time - _poc_roof_t <= 1.0:
 		gv.x = 0.0
 		gv.y = 0.0   # (the roof look and a second after it: the goal's steps are the capped approach's, not its pace's)
+	elif focus_ease:
+		# the goal's pace is only what the bodies it follows moved themselves: where it jumps (to a new focus, or as the zoom comes in and the
+		# boxes shrink with it), the jump is the capped approach's, eased
+		gv.x = clampf(gv.x, lo.x / DT, hi.x / DT)
+		if _pitch_now == 0.0:   # (pitched, its height is the shot's, not a box's)
+			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
 	_poc_goal = Vector3(gx, gy, zg)
 	# the follower
@@ -3965,6 +3990,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var hx: float = clampf(0.0, iv2.x, iv2.y) if iv2.x <= iv2.y else 0.0
 		if hx != 0.0:
 			_poc_pos.x = SimWrap.wrap(_poc_pos.x + hx)
+			poc_snap_t = time
 			_poc_vel.x = maxf(_poc_vel.x, 0.0) if hx > 0.0 else minf(_poc_vel.x, 0.0)
 	var Hn: float = vh / exp(_poc_pos.z)
 	for kb in keep:
@@ -3976,6 +4002,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		if ylo <= yhi and (_poc_pos.y < ylo or _poc_pos.y > yhi):
 			var hy: float = clampf(_poc_pos.y, ylo, yhi) - _poc_pos.y
 			_poc_pos.y += hy
+			poc_snap_t = time
 			_poc_vel.y = maxf(_poc_vel.y, 0.0) if hy > 0.0 else minf(_poc_vel.y, 0.0)
 	_mx = _poc_pos.x
 	_my = clampf(_poc_pos.y, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
@@ -4070,7 +4097,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 			var zc: float = zoom_u(vw, vh, maxf(ahead, nhi - nlo), maxf(dy, maxf(y_hi, gy) - minf(y_lo, gy)), tier, m, false)
 			tgt = smoothstep(CamParams.MANY_JOIN * z_lim, CamParams.MANY_LEAVE * z_lim, zc)
 		if _poc_on() and k >= SimHorde.seats and not marked:
-			tgt = 1.0 if (_poc_is_focus(k) or bool(_poc_wind[k])) else 0.0   # pile-on-calm: the seats' focus enemies and a wind-up begun outside the picture; the rest are seen if they fit
+			tgt = 1.0 if (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) else 0.0   # pile-on-calm: the seats' focus enemies (and, with POC_WIND_MOVE, a wind-up begun outside the picture); the rest are seen if they fit
 		var w: float = float(_many_w[k])
 		w = move_toward(w, tgt, CamParams.TARGET_RATE if (tw > 0.0 and tgt > w and not _in_reach(S, k)) else (CamParams.MANY_REACH_RATE if (_horde and tgt > w and _in_reach(S, k)) else CamParams.MANY_RATE))
 		_many_w[k] = w
@@ -4586,7 +4613,12 @@ var _poc_focus: Array = [-1, -1]      # ... each seat's focus enemy (a pack slot
 var _poc_cand: Array = [-1, -1]       # ... the enemy that would take over, and for how many ticks it has been nearer
 var _poc_cand_n: Array = [0, 0]
 var _poc_push_t: float = -100.0  # ... the last blow push it let through
-var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture: framed until it ends
+var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
+var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
+var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
+var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
+var _poc_at: Dictionary = {}          # ... where each kept body was last tick, by its instance id
+var wind_moves: int = 0               # ... the moves made for one
 var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
 var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
 var reduced_pan_cap: bool = CamPlaces.piece("reducedPanCap")   # with Reduce flashing on, a launched body's chase pans and zooms no faster than PAN_CAP_REDUCED, eased, never losing a fighter (data/camera/swing.json pieces; docs/camera/pending/reduced-pan-cap)

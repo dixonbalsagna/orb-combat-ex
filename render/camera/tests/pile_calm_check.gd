@@ -11,8 +11,17 @@ extends SceneTree
 ##             second of the fighter turning round
 ##   zoom      the fighter's drawn size changes at most a fifth in any second, and the zoom turns at most twice in any 10 s
 ##   cuts      none
-##   wind-up   the exception for a wind-up begun outside the picture fires at most 2 times a minute over the three gate runs
+##   wind-up   the calm picture never moves for a wind-up (gate 1000 to 1002 and 1011, which has some begun outside it
+##             on main's data; until 2026-12-12 it did move for one of those)
+##   blows     why it needn't: over the same runs no enemy blow at the player came from an enemy that was never in the picture first
 ##   still     after 5 s with the fighter in his still box and the focus in his keep box, the picture doesn't pan
+##   hard      how the calm picture starts and stops, over the same four runs, split by who caused it: the player (he lunged, struck or flew in
+##             the last quarter second) or not (he did nothing). A hard start is a change of the picture's speed in a tick past the camera's own
+##             top limit (POC_ACC x POC_GIVE), counted once until 10 ticks pass without one; a violent one is HARD_BIG or more; a snap holds
+##             the player inside the picture's edge. A ratchet (HARD_MAX): no more than on 2026-12-12 with a little to spare, as a change to
+##             the fight moves the matches. Lower it when the camera gets better; never raise it to pass
+##   refocus   focus-ease: with the match held still and the player's target switched to another enemy, the picture's speed never changes by more
+##             in a tick than the follower's own limit (POC_ACC x POC_GIVE), starting and stopping, and it comes to rest
 ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
 ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
 ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
@@ -27,6 +36,8 @@ extends SceneTree
 ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
+## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
+## --wind: the wind-up, blows and hard rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
 ## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
 ## The last line is "pile_calm_check: N checks passed" or the count failed.
 
@@ -35,12 +46,19 @@ const VH: float = 720.0
 const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the gates' (the host's own setup)
 const LEVELS: Array = ["easy", "medium", "hard"]
 const TICKS: int = 2400
+const HARD_BIG: float = 0.5   # the hard row: a violent start, widths a second gained or lost in one tick
+# ... the most a minute, [hard starts he caused, violent ones, snaps, hard starts when he did nothing, turns of the drift when he did nothing];
+# by the data's kept target: off (main's data), on (Orb's build)
+# (2026-12-12: 57.0, 19.9, 0.4, 2.63, 0 and 57.4, 23.3, 2.3, 1.13, 0; a quarter, or two in the 2.7 minutes, to spare)
+const HARD_MAX: Dictionary = {false: [71.5, 25.0, 1.2, 3.4, 0.8], true: [72.0, 29.5, 3.1, 1.9, 0.8]}
 const SEEN_TICKS: int = 12   # --roof: a roof contact is seen if its point is in the picture on its tick or within this many after (Game Design 8c)
 
 var fails: int = 0
 var checks: int = 0
 var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
 var neg: bool = false      # --negative-control
+var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
+var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
 var carried: int = 0       # Encounter's carries over a --flight run
 
 
@@ -205,6 +223,8 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
 	rig.flat_mode = CamPlaces.flat_mode()
 	rig.flash_reduced = true
 	rig.pile_calm = calm
+	rig.wind_move = rig.wind_move or wind_back
+	rig.focus_ease = rig.focus_ease and not focus_old
 	rig.reset(S, VW, VH)
 	return rig
 
@@ -220,7 +240,7 @@ static func _max10(ts: Array) -> int:
 	return best
 
 
-## One run: "gate", "stand" or "two" players, the kept target on or off, the switch on or off. Returns the readings, and every drawn
+## One run: "gate", "stand" or "two" players, the kept target on or off (the rows pass the data's, so on Orb's build state they read Orb's camera), the switch on or off. Returns the readings, and every drawn
 ## camera value of every tick (for the inert rows). slots: whether the flight slots are made, true or false, said by a row that needs one; null
 ## follows --flight, else the data's switch.
 func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false, carry: bool = true, slots = null) -> Dictionary:
@@ -256,7 +276,21 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 	var zh: Array = []
 	var run5 := 0
 	var foc_was := -9
-	var wind_was: Array = [false, false, false, false, false]
+	r["hard"] = [0, 0]     # hard starts: [the player did this, he did nothing] ...
+	r["violent"] = 0       # ... and those of HARD_BIG or more
+	r["snaps"] = 0
+	r["turns_idle"] = 0    # the drift's turns when he did nothing
+	var h_v := Vector2.ZERO
+	var h_t: int = -100
+	var h_big: bool = false
+	var snap_t: float = -100.0
+	var acted: int = -100  # the last tick he lunged, struck or flew
+	var h_x: float = float(S.fighters[0].x)
+	var h_y: float = float(S.fighters[0].y)
+	r["blows"] = 0         # enemy blows that came due at the player ...
+	r["unseen"] = 0        # ... from an enemy never in the picture, in its wind-up or on that tick
+	r["seen_min"] = 9999
+	var winding: Dictionary = {}   # place -> [the tick its blow is due, the ticks it has been in the picture]
 	for t in range(ticks):
 		var ins: Array = [null, null, null, null, null]
 		if not duel:
@@ -282,6 +316,29 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 			continue
 		r.n += 1
 		var A = S.fighters[0]
+		var own: float = Vector2(SimWrap.sdx(h_x, A.x), float(A.y) - h_y).length() / VW * 60.0
+		h_x = float(A.x)
+		h_y = float(A.y)
+		if A.rush != null or (A.hd != null and int(A.hd.at) != 0) or (own > 0.3 and (A.state == "free" or A.state == "charging")):
+			acted = t
+		var idle: bool = t - acted > 15
+		if prev != null:
+			var hz: float = float(fr.cam_z[0])
+			var hv := Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(prev.cam_y[0])) * hz / VW * 60.0
+			var dv: float = (hv - h_v).length()
+			if dv > CamParams.POC_ACC * CamParams.POC_GIVE / 60.0 * 1.1:
+				if t - h_t > 10:
+					r.hard[1 if idle else 0] += 1
+					h_big = false
+				if dv > HARD_BIG and not h_big:
+					h_big = true
+					r.violent += 1
+				h_t = t
+			h_v = hv
+			if rig.poc_snap_t > snap_t:
+				if rig.poc_snap_t - snap_t > 0.18:
+					r.snaps += 1
+				snap_t = rig.poc_snap_t
 		if A.state == "launched":
 			launched_t = t
 		if float(A.face) != last_face:
@@ -315,12 +372,26 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 				else:
 					r.moved.append(t)
 			foc_was = fk
-		while wind_was.size() < rig._poc_wind.size():
-			wind_was.append(false)   # (carry-frame: nine slots with the flight slots on)
-		for k in range(rig._poc_wind.size()):
-			if bool(rig._poc_wind[k]) and not bool(wind_was[k]):
-				r.wind += 1
-			wind_was[k] = bool(rig._poc_wind[k])
+		r.wind = rig.wind_moves
+		var came: bool = false   # an enemy's blow came this tick (Encounter's horde_pack: hit, guarded, blocked, dodged or miss)
+		for e in ev:
+			if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_pack":
+				came = true
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			var W = S.fighters[k]
+			var qw: Vector2 = fr.screen_pos(0, W.x, W.y + CamParams.CHEST, float(W.z))
+			var w_in: bool = not W.out and qw.x >= 0.0 and qw.x <= VW and qw.y >= 0.0 and qw.y <= VH
+			if not W.out and int(W.hd.phase) == 3:
+				if not winding.has(k):
+					winding[k] = [0, 0]
+				winding[k] = [int(W.hd.at), int(winding[k][1]) + (1 if w_in else 0)]
+			elif winding.has(k):
+				if came and int(winding[k][0]) <= S.tick:
+					r.blows += 1
+					r.seen_min = mini(int(r.seen_min), int(winding[k][1]))
+					if int(winding[k][1]) == 0 and not w_in:
+						r.unseen += 1
+				winding.erase(k)
 		if tgt:
 			var tg: int = int(S.horde.mark[0]) if DirHorde.hasTarget(A) else -1
 			if tg >= SimHorde.seats and tg < S.fighters.size() and not S.fighters[tg].out and absf(SimWrap.sdx(A.x, S.fighters[tg].x)) <= 30.0 * CamParams.BODY_H:
@@ -347,6 +418,8 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 				var sg: int = 1 if ema > 0.0 else -1
 				if d_s != 0 and sg != d_s and t - launched_t > 60 and t - face_t > 30:
 					r.drift.append(t)
+					if idle:
+						r.turns_idle += 1
 				d_s = sg
 			var vz: float = log(z / float(prev.cam_z[0])) * 60.0
 			zema += (vz - zema) * (1.0 - exp(-1.0 / 15.0))
@@ -485,6 +558,110 @@ func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
 	SimCore.dispose(Y)
 	DirHorde.noCarryForTests = false
 	return r
+
+
+## The hard row, over the four runs (see HARD_MAX).
+func _hard_rows(rs: Array, kept: bool) -> void:
+	var m := 0.0
+	var v: Array = [0.0, 0.0, 0.0, 0.0, 0.0]
+	for r in rs:
+		m += float(r.n) / 3600.0
+		v[0] += float(r.hard[0])
+		v[1] += float(r.violent)
+		v[2] += float(r.snaps)
+		v[3] += float(r.hard[1])
+		v[4] += float(r.turns_idle)
+	var lim: Array = HARD_MAX[kept]
+	var over: bool = false
+	for i in range(v.size()):
+		v[i] /= maxf(m, 1e-6)
+		over = over or (i < 3 and float(v[i]) > float(lim[i]) + 1e-6)
+	ok(not over, "hard: a minute, the player causing it: %.1f hard starts (at most %.1f), %.1f violent (%.1f), %.1f snaps at the edge (%.1f)" % [v[0], lim[0], v[1], lim[1], v[2], lim[2]])
+	ok(float(v[3]) <= float(lim[3]) + 1e-6 and float(v[4]) <= float(lim[4]) + 1e-6, "hard: a minute, the player doing nothing: %.2f hard starts (at most %.2f), %.2f turns of the drift (%.2f)" % [v[3], lim[3], v[4], lim[4]])
+
+
+## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
+## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
+func _refocus_row() -> void:
+	var n := 0            # switches that made the picture move by over 1% of the width
+	var hard := 0         # ... with a tick over the limit
+	var worst := 0.0      # the most speed gained or lost in a tick, widths a second
+	var far := 0.0
+	var rest := 0         # ... not at rest after 90 ticks
+	var lim: float = CamParams.POC_ACC * CamParams.POC_GIVE / 60.0
+	DirInterrupt.data().target.enabled = true
+	for seed in [1000, 1004, 1011]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su["aiLevel"] = "medium"
+		su = WorldDefault.apply(su, seed, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+		var pad := Pad.new()
+		pad.seed = seed * 31
+		var rig: SplitRig = _rig(S, true)
+		for t in range(1500):
+			SimCore.step(S, [_intent(S, pad, t), null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			rig.step(S, VW, VH, ev)
+			if t < 180 or t % 45 != 0 or not DirHorde.hasTarget(S.fighters[0]) or not rig._poc_ok or S.horde.over != 0:
+				continue
+			var mine: int = int(S.horde.mark[0])
+			for k in range(SimHorde.seats, SimHorde.placeEnd()):
+				var f = S.fighters[k]
+				if k == mine or f.out or int(f.hd.phase) < 1 or int(f.hd.phase) > 5:
+					continue
+				S.horde.mark[0] = mine
+				for i in range(240):
+					rig.step(S, VW, VH, [])
+				S.horde.mark[0] = k
+				var fr: SplitFrame = rig.current()
+				var x0: float = float(fr.cam_x[0])
+				var y0: float = float(fr.cam_y[0])
+				var px: float = x0
+				var py: float = y0
+				var v := Vector2.ZERO
+				var most := 0.0
+				for i in range(90):
+					rig.step(S, VW, VH, [])
+					fr = rig.current()
+					var z: float = float(fr.cam_z[0])
+					var v1 := Vector2(SimWrap.sdx(px, float(fr.cam_x[0])), float(fr.cam_y[0]) - py) * z / VW * 60.0
+					most = maxf(most, maxf(absf(v1.x - v.x), absf(v1.y - v.y)))
+					v = v1
+					px = float(fr.cam_x[0])
+					py = float(fr.cam_y[0])
+				var d: float = Vector2(SimWrap.sdx(x0, px), py - y0).length() * float(fr.cam_z[0]) / VW
+				if d > 0.01:
+					n += 1
+					far = maxf(far, d)
+					worst = maxf(worst, most)
+					if most > lim * 1.05:
+						hard += 1
+					if v.length() > 0.01:
+						rest += 1
+			S.horde.mark[0] = mine
+		SimCore.dispose(S)
+	DirInterrupt.data().target.enabled = false
+	ok(n >= 5 and hard == 0 and rest == 0, "refocus: of %d target switches that move the picture (to %.2f of its width), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f), %d not at rest in 1.5 s" % [n, far, hard, worst, lim, rest])
+
+
+## The wind-up and blows rows, over the three gate runs and 1011 (on main's data the three have no wind-up begun outside the picture).
+func _wind_rows(rs: Array) -> void:
+	var wind := 0
+	var wmin := 0.0
+	var blows := 0
+	var unseen := 0
+	var least := 9999
+	for r in rs:
+		wind += int(r.wind)
+		wmin += float(r.n) / 3600.0
+		blows += int(r.blows)
+		unseen += int(r.unseen)
+		least = mini(least, int(r.seen_min))
+	ok(wind == 0, "wind-up: over gate 1000 to 1002 and 1011 (%.1f minutes) the picture moved for a wind-up %d times (%.1f a minute)" % [wmin, wind, float(wind) / maxf(wmin, 1e-6)])
+	ok(blows >= 30 and unseen == 0, "blows: of %d enemy blows at the player, %d came from an enemy never in the picture (the least shown first: %d ticks)" % [blows, unseen, least])
 
 
 ## The idle row: no flight slots against flight slots made and nothing carried, each run told which it is. Two seeds: the bodies' middle, which
@@ -731,6 +908,7 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
 
 
 func _init() -> void:
+	var kept: bool = bool(DirInterrupt.data().target.enabled)   # the data's kept target, read before a run sets its own: the gate, stand and two-player rows play with it
 	flight = OS.get_cmdline_user_args().has("--flight")
 	neg = OS.get_cmdline_user_args().has("--negative-control")
 	if OS.get_cmdline_user_args().has("--roof") or OS.get_cmdline_user_args().has("--roof-quick"):
@@ -742,6 +920,22 @@ func _init() -> void:
 				sd.append(i)
 			_roof_rows(sd, 3600)
 		print("pile_calm_check: roof %s" % ["passed" if fails == 0 else "FAILED"])
+		quit(1 if fails > 0 else 0)
+		return
+	wind_back = OS.get_cmdline_user_args().has("--wind-move")
+	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
+	if OS.get_cmdline_user_args().has("--refocus"):
+		_refocus_row()
+		print("pile_calm_check: refocus row %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--wind"):
+		var ws: Array = []
+		for seed in [1000, 1001, 1002, 1011]:
+			ws.append(_run(seed, "gate", kept, true, TICKS))
+		_wind_rows(ws)
+		_hard_rows(ws, kept)
+		print("pile_calm_check: wind-up rows %s" % ("passed" if fails == 0 else "FAILED"))
 		quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--idle"):
@@ -758,25 +952,26 @@ func _init() -> void:
 	var d_on: Dictionary = _run(1000, "", false, true, 1200, true)
 	var d_off: Dictionary = _run(1000, "", false, false, 1200, true)
 	ok(d_on.frames == d_off.frames, "inert: a 1v1 is the same picture with the switch on as off (1200 ticks)")
-	var t_on: Dictionary = _run(1000, "two", false, true, 1200)
-	var t_off: Dictionary = _run(1000, "two", false, false, 1200)
+	var t_on: Dictionary = _run(1000, "two", kept, true, 1200)
+	var t_off: Dictionary = _run(1000, "two", kept, false, 1200)
 	ok(t_on.frames == t_off.frames, "inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)")
-	var off0: Dictionary = _run(1000, "gate", false, false, TICKS)
-	var wind := 0
-	var wmin := 0.0
+	var off0: Dictionary = _run(1000, "gate", kept, false, TICKS)
+	var rs: Array = []
 	for seed in [1000, 1001, 1002]:
-		var r: Dictionary = _run(seed, "gate", false, true, TICKS)
+		var r: Dictionary = _run(seed, "gate", kept, true, TICKS)
 		_rows("gate %d:" % seed, r)
-		wind += int(r.wind)
-		wmin += float(r.n) / 3600.0
+		rs.append(r)
 		if seed == 1000:
 			var mo: float = maxf(float(off0.n) / 3600.0, 1e-6)
 			var mc: float = maxf(float(r.n) / 3600.0, 1e-6)
 			ok(r.still * off0.n > off0.still * r.n, "gate 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * r.still / maxf(r.n, 1), 100.0 * off0.still / maxf(off0.n, 1)])
 			ok(r.drift.size() / mc * 1.5 <= off0.drift.size() / mo, "gate 1000: calmer: the drift turned %.1f times a minute, against %.1f with the switch off" % [r.drift.size() / mc, off0.drift.size() / mo])
-	ok(float(wind) / maxf(wmin, 1e-6) <= 2.0, "wind-up: over the three gate runs (%.1f minutes) the exception fired %.1f times a minute" % [wmin, float(wind) / maxf(wmin, 1e-6)])
-	var so: Dictionary = _run(1000, "stand", false, false, TICKS)
-	var sc: Dictionary = _run(1000, "stand", false, true, TICKS)
+	rs.append(_run(1011, "gate", kept, true, TICKS))
+	_wind_rows(rs)
+	_hard_rows(rs, kept)
+	_refocus_row()
+	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
+	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
 	_rows("stand 1000:", sc)
 	ok(sc.still * so.n > so.still * sc.n, "stand 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * sc.still / maxf(sc.n, 1), 100.0 * so.still / maxf(so.n, 1)])
 	var rt: Dictionary = _run(1000, "gate", true, true, TICKS)
