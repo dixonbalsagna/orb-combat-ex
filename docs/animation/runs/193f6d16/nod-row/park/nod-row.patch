@@ -1,0 +1,137 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 4565109..6d52e09 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6169,6 +6169,45 @@ func _test_flurry_half() -> void:
+ 	RenderAnim.horde_poses = was_p
+ 
+ 
++## A pack body felled in a horde match (weight 3 launched, 2 sent) with fall flight off or on, followed for `n` ticks wherever the sim keeps it: held = ticks in the fallen phase, peak_head = the highest the drawn head
++## reaches from tick 12 on, last_head = its height on its last tick in that phase, moved = it ended in a flight slot. The body is the one felled, found by object each tick (the carry moves it from slot 2).
++func _hz_fall(flight: bool, w: int, n: int) -> Dictionary:
++	main.start_match(7, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
++	var S: SimState = main.host.S
++	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false}
++	var M = null
++	while main.host.ticks < 600 and M == null:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			G.x = SimWrap.wrap(S.fighters[0].x + 60.0)
++			G.y = S.fighters[0].y
++			DirHorde._fell(S, S.fighters[0], G, w)
++			M = G
++	if M == null:
++		return out
++	out.staged = true
++	for k in range(n):
++		main.frame(1.0 / 60.0)
++		var j: int = S.fighters.find(M)
++		if j < 0:
++			break
++		out.moved = j >= SimHorde.placeEnd()
++		if M.hd.phase != 6:
++			continue
++		out.held += 1
++		var mm: Dictionary = _hz_marks(S, j)
++		out.last_head = float(mm.head.y)
++		if k >= 12:
++			# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
++			var a6: AnimFighter = mm.af
++			var piv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
++			var drawn: Vector3 = piv + Quaternion(Vector3(0, 0, 1), -wrapf(float(M.rot), -PI, PI) * (-1.0 if a6.vface < 0.0 else 1.0)) * (Vector3(mm.head) - piv)
++			out.peak_head = maxf(out.peak_head, absf(drawn.y))
++	return out
++
++
++
+ func _hz_start(seed: int) -> SimState:
+ 	main.start_match(seed, {"p1": false, "p2": true}, {"horde": true})
+ 	return main.host.S
+@@ -6802,11 +6841,24 @@ func _test_target_body() -> void:
+ 		_expect(moving >= 4 and step <= 0.45 * tot + 0.02, "target body: the turn %s is eased, in %d steps, the biggest %.3f of %.3f rad (no skipped frame)" % [pair[1], moving, step, tot])
+ 		_expect(hs <= 0.5 * tot + 0.02, "target body: the head bone moves at most %.3f rad a tick over a %.3f rad turn (%s)" % [hs, tot, pair[1]])
+ 		lines.append("%s %.2f rad in %d steps" % [pair[1], tot, moving])
+-	# a change to a body at the same pitch still shows: tick 240 moves the target between two bodies the head sees at the same angle, and the nod (a dip and back) reads it
++	# a change to a body at the same pitch still shows: tick 240 moves the target between two bodies the head sees at the same angle, and the nod (a dip and back) reads it. It is read as the gaze's dip under its own target, which
++	# only the nod makes (the head bone's turn is not a test of it: with the nod at 0 the head still turns 0.255 rad); with the nod's data set to 0 the same read must come out empty
++	var nod_k: float = absf(float(AnimData.horde.target.nod))
+ 	var nod_max: float = 0.0
++	var nod_turn: float = 0.0
+ 	for t in range(240, 240 + gt + 2):
+-		nod_max = maxf(nod_max, float(ix[t].head.angle_to(ix[239].head)))
+-	_expect(absf(ix[240].gaze.y - ix[240 + gt + 1].to.y) < 0.02 and nod_max >= 0.03, "target body: a change to a body at the same pitch still moves the head %.3f rad (the nod; 0.03 wanted)" % nod_max)
++		nod_max = maxf(nod_max, absf(float(ix[t].gaze.y) - float(ix[t].to.y)))
++		nod_turn = maxf(nod_turn, float(ix[t].head.angle_to(ix[239].head)))
++	_expect(absf(ix[239].to.y - ix[240 + gt + 1].to.y) < 0.02 and nod_max >= 0.5 * nod_k and nod_k >= 0.05, "target body: a change to a body at the same pitch still shows: the gaze dips %.3f rad under its target (the nod %.2f; half of it wanted), the head turning %.3f" % [nod_max, nod_k, nod_turn])
++	var nod_was = AnimData.horde.target.nod
++	AnimData.horde.target["nod"] = 0.0
++	var nod0: Dictionary = _tg_run(true, true, 260)
++	AnimData.horde.target["nod"] = nod_was
++	var ctl_dip: float = 0.0
++	for r in nod0.rec:
++		if int(r.tick) >= 240 and int(r.tick) < 240 + gt + 2:
++			ctl_dip = maxf(ctl_dip, absf(float(r.gaze.y) - float(r.to.y)))
++	_expect(ctl_dip < 0.01, "target body: with the nod's data at 0 the same read finds no dip (%.4f; the head still turns, which is why the read is the dip)" % ctl_dip)
+ 	# a change inside the last turn starts its own from where the head is: ticks 290, 292, 294, 296 are four changes in seven ticks, every one a new turn (never limited), the last one done 6 ticks after it is drawn
+ 	var turns: int = int(ix[297].turns) - int(ix[289].turns)
+ 	_expect(turns == 4, "target body: four changes in seven ticks are four turns, none dropped (%d)" % turns)
+@@ -7017,51 +7069,13 @@ func _test_horde_poses() -> void:
+ 		if tk <= 6:
+ 			reel_dx = minf(reel_dx, dx)
+ 	_expect(reel_dx <= -8.0, "horde poses: a pack body struck and still up reels back %.1f units (8 wanted)" % -reel_dx)
+-	# the fall: launched (a heavy) and sent (a medium) pack bodies go limp, flat on the back, and stay while the sim keeps the phase
+-	S = _hz_start(7)
+-	staged = false
+-	while main.host.ticks < 600 and not staged:
+-		main.frame(1.0 / 60.0)
+-		var M2 = S.fighters[2]
+-		if M2.hd.phase == 2 and not M2.out and main.host.ticks > 150:
+-			M2.x = SimWrap.wrap(S.fighters[0].x + 60.0)
+-			M2.y = S.fighters[0].y
+-			DirHorde._fell(S, S.fighters[0], M2, 3)
+-			staged = true
+-	var flat_at: int = -1
+-	var held: int = 0
+-	var peak_head: float = 0.0
+-	for k in range(40):
+-		main.frame(1.0 / 60.0)
+-		var mm: Dictionary = _hz_marks(S, 2)
+-		if S.fighters[2].hd.phase == 6:
+-			held += 1
+-			if k >= 12:
+-				# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
+-				var g6 = S.fighters[2]
+-				var a6: AnimFighter = mm.af
+-				var piv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
+-				var drawn: Vector3 = piv + Quaternion(Vector3(0, 0, 1), -wrapf(float(g6.rot), -PI, PI) * (-1.0 if a6.vface < 0.0 else 1.0)) * (Vector3(mm.head) - piv)
+-				peak_head = maxf(peak_head, absf(drawn.y))
+-	_expect(held >= 16 and peak_head <= 16.0, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing)" % [held, peak_head])
+-	S = _hz_start(7)
+-	staged = false
+-	while main.host.ticks < 600 and not staged:
+-		main.frame(1.0 / 60.0)
+-		var M3 = S.fighters[2]
+-		if M3.hd.phase == 2 and not M3.out and main.host.ticks > 150:
+-			M3.x = SimWrap.wrap(S.fighters[0].x + 60.0)
+-			M3.y = S.fighters[0].y
+-			DirHorde._fell(S, S.fighters[0], M3, 2)
+-			staged = true
+-	var last_head: float = 999.0
+-	var sent_ticks: int = 0
+-	for k in range(10):
+-		main.frame(1.0 / 60.0)
+-		if S.fighters[2].hd.phase == 6:
+-			sent_ticks += 1
+-			last_head = float(_hz_marks(S, 2).head.y)
+-	_expect(sent_ticks >= 4 and last_head <= 40.0, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower)" % [sent_ticks, last_head])
++	# the fall: launched (a heavy) and sent (a medium) pack bodies go limp, flat on the back, and stay while the sim keeps the phase. Staged with fall flight off, then on: the body is followed wherever
++	# the sim puts it (with flight on DirHorde._fell carries it to a flight slot at once, and its place refills), never read from slot 2
++	for fl in [false, true]:
++		var fh: Dictionary = _hz_fall(fl, 3, 40)
++		_expect(fh.staged and fh.held >= 16 and fh.peak_head <= 16.0 and fh.moved == fl, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing), fall flight %s (carried to a flight slot: %s)" % [fh.held, fh.peak_head, "on" if fl else "off", str(fh.moved)])
++		var fs: Dictionary = _hz_fall(fl, 2, 10)
++		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
+ 	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
+ 	S = _hz_start(7)
+ 	staged = false
