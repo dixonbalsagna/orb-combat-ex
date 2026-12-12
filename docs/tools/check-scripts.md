@@ -123,9 +123,9 @@
 | sim/core/tools/box_turn_check.gd | CI |  |
 | sim/core/tools/brink_act_check.gd | CI |  |
 | sim/core/tools/ceil_check.gd | UNREVIEWED |  |
-| sim/core/tools/coop_check.gd | UNREVIEWED |  |
 | sim/core/tools/cross_check.gd | CI |  |
 | sim/core/tools/cross_end_check.gd | CI |  |
+| sim/core/tools/cross_rules_check.gd | UNREVIEWED |  |
 | sim/core/tools/fall_flight_check.gd | CI |  |
 | sim/core/tools/field_static_check.gd | CI |  |
 | sim/core/tools/fights_check.gd | CI |  |

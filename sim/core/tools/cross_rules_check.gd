@@ -1,6 +1,7 @@
 extends SceneTree
-## Co-op 2v2's two switches (docs/architecture/cross-fights.md, "A match's own switches"):
-##   godot --headless --path . --script res://sim/core/tools/coop_check.gd [-- --negative-control]
+## The rules of a match of two fights (docs/architecture/cross-fights.md, "A match's own switches" and "For the picture"); it was
+## coop_check until 2026-12-12, the name of Audio's check of the co-op sounds (audio/tools/coop_check.gd):
+##   godot --headless --path . --script res://sim/core/tools/cross_rules_check.gd [-- --negative-control]
 ## - a setup's "outside" turns blows from outside on or off for its match, over interrupts.json outside.enabled, both where a
 ##   blow starts (DirOutside.on) and where it lands (DirOutside.landed); it does nothing in a 1v1 or with hits across off; a
 ##   rollback across a blow from outside it let through is the same, by hash and digest
@@ -333,7 +334,7 @@ func _run() -> void:
 			fails = f0
 			ok(seen > 0, "the negative control's planted break %d is seen (%d checks)" % [mode, seen])
 		SimCross.blind = 0
-		print("COOP negative control: %d check(s) failed" % fails)
+		print("CROSSRULES negative control: %d check(s) failed" % fails)
 		quit(1 if fails > 0 else 0)
 		return
 	_outside()
@@ -341,7 +342,7 @@ func _run() -> void:
 	_lists()
 	for n in notes:
 		print("  " + n)
-	print("COOP: %d check(s) failed" % fails)
+	print("CROSSRULES: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 
 

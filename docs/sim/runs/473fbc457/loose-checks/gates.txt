@@ -1,0 +1,215 @@
+loose-checks (docs/sim/pending/loose-checks), 2026-12-12.
+One Godot process, below-normal priority, headless, a new data folder each, on a PC other sessions were using. A negative control's FAIL lines are the breaks it plants; its verdict is its exit code.
+
+== 1. The checks as they were, on main 8a7a3b2f1. a: main's data. b: Orb's full state (tools/orb-state.mjs, 26 keys of 23 rows)
+imp_a: exit 0 in 22 s
+a_loop: exit 1 in 30 s; FAIL 4; script errors 0; LOOP: 4 check(s) failed
+FAIL  flat, up close, in the air, under: at its apex it's at the bottom (-0.01 bh, -0.63 wanted)
+FAIL  flat, from the band's edge, in the air, under: at its apex it's at the bottom (-0.02 bh, -0.63 wanted)
+FAIL  flat, from his other side, under: at its apex it's at the bottom (0.02 bh, 0.66 wanted)
+FAIL  flat: asked for 1 tick, Legal's floor holds (6 ticks, 3.8 bh a tick)
+a_loop_neg: exit 0 in 29 s; FAIL 25; script errors 0; LOOP negative control: 0 check(s) failed
+FAIL  flat, up close, in the air, over: at its apex it's at the top (1.33 bh, 2.30 wanted)
+FAIL  flat, up close, in the air, over: through the loop it keeps the circle from him, never through him (1.09 of 1.80 bh)
+FAIL  flat, up close, in the air, under: at its apex it's at the bottom (1.33 bh, -0.63 wanted)
+FAIL  flat, up close, in the air, under: through the loop it keeps the circle from him, never through him (1.09 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, over: at its apex it's at the top (0.92 bh, 2.30 wanted)
+FAIL  flat, from the band's edge, in the air, over: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, under: at its apex it's at the bottom (0.92 bh, -0.63 wanted)
+FAIL  flat, from the band's edge, in the air, under: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from his other side, over: at its apex it's at the top (1.33 bh, 2.30 wanted)
+FAIL  flat, from his other side, over: through the loop it keeps the circle from him, never through him (0.99 of 1.80 bh)
+FAIL  flat, from his other side, under: at its apex it's at the bottom (1.33 bh, 0.66 wanted)
+FAIL  flat, from his other side, under: through the loop it keeps the circle from him, never through him (0.99 of 1.80 bh)
+a_coop: exit 0 in 45 s; FAIL 0; script errors 0; COOP: 0 check(s) failed
+a_coop_neg: exit 0 in 48 s; FAIL 11; script errors 0; COOP negative control: 0 check(s) failed
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock 0.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+FAIL  the ending's last event comes to both fights on one tick of the stage's clock (ticks -1, -1)
+FAIL  a rollback across the cap: 30 ticks, 0 differ (both capped false)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  ... "outside": false keeps it out, with interrupts.json's switch on (30)
+FAIL  a landing reads the match's key: "outside": true with the data off
+FAIL  a restore keeps the match's key
+FAIL  a rollback across a blow from outside: 31 ticks, 0 differ (it took 0)
+FAIL  a host holding fight 1: fight 0's list hands the picture each event once (368703 events in 700 ticks, 367627 repeated, at most 1076 at once)
+FAIL  a host holding fight 1 through the intro: fight 0's list hands the picture each event once (286722 events in 700 ticks, 285811 repeated, at most 911 at once)
+a_ceil: exit 0 in 77 s; FAIL 0; script errors 0; CEIL: 0 check(s) failed
+a_ceil_neg: exit 1 in 15 s; FAIL 1; script errors 0; CEIL negative control: 1 check(s) failed
+FAIL  forgotten rims are seen
+imp_b: exit 0 in 22 s
+b_loop: exit 1 in 34 s; FAIL 9; script errors 0; LOOP: 9 check(s) failed
+FAIL  flat, up close, in the air, under: at its apex it's at the bottom (-0.06 bh, -1.07 wanted)
+FAIL  flat, from the band's edge, in the air, over: never more than 3 bh a tick (6.0)
+FAIL  flat, from the band's edge, in the air, under: never more than 3 bh a tick (6.0)
+FAIL  flat, from the band's edge, in the air, under: at its apex it's at the bottom (-0.08 bh, -1.07 wanted)
+FAIL  flat, from his other side, under: at its apex it's at the bottom (0.06 bh, 1.09 wanted)
+FAIL  flat: asked for 1 tick, Legal's floor holds (6 ticks, 6.4 bh a tick)
+FAIL  field, up close, in the air, under: at its apex it's at the bottom (-0.03 bh, -0.54 wanted)
+FAIL  field, from the band's edge, in the air, under: at its apex it's at the bottom (-0.05 bh, -0.54 wanted)
+FAIL  field, from his other side, under: at its apex it's at the bottom (0.04 bh, 0.64 wanted)
+b_loop_neg: exit 0 in 33 s; FAIL 26; script errors 0; LOOP negative control: 0 check(s) failed
+FAIL  flat, up close, in the air, over: at its apex it's at the top (1.33 bh, 2.30 wanted)
+FAIL  flat, up close, in the air, over: through the loop it keeps the circle from him, never through him (1.09 of 1.80 bh)
+FAIL  flat, up close, in the air, under: at its apex it's at the bottom (1.33 bh, -1.07 wanted)
+FAIL  flat, up close, in the air, under: through the loop it keeps the circle from him, never through him (1.09 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, over: never more than 3 bh a tick (6.0)
+FAIL  flat, from the band's edge, in the air, over: at its apex it's at the top (0.92 bh, 2.30 wanted)
+FAIL  flat, from the band's edge, in the air, over: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, under: never more than 3 bh a tick (6.0)
+FAIL  flat, from the band's edge, in the air, under: at its apex it's at the bottom (0.92 bh, -1.07 wanted)
+FAIL  flat, from the band's edge, in the air, under: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from his other side, over: at its apex it's at the top (1.33 bh, 2.30 wanted)
+FAIL  flat, from his other side, over: through the loop it keeps the circle from him, never through him (0.99 of 1.80 bh)
+b_coop: exit 0 in 47 s; FAIL 0; script errors 0; COOP: 0 check(s) failed
+b_coop_neg: exit 0 in 53 s; FAIL 11; script errors 0; COOP negative control: 0 check(s) failed
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock 0.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+FAIL  the ending's last event comes to both fights on one tick of the stage's clock (ticks -1, -1)
+FAIL  a rollback across the cap: 30 ticks, 0 differ (both capped false)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  ... "outside": false keeps it out, with interrupts.json's switch on (30)
+FAIL  a landing reads the match's key: "outside": true with the data off
+FAIL  a restore keeps the match's key
+FAIL  a rollback across a blow from outside: 31 ticks, 0 differ (it took 0)
+FAIL  a host holding fight 1: fight 0's list hands the picture each event once (368707 events in 700 ticks, 367631 repeated, at most 1076 at once)
+FAIL  a host holding fight 1 through the intro: fight 0's list hands the picture each event once (284407 events in 700 ticks, 283523 repeated, at most 884 at once)
+b_ceil: exit 0 in 106 s; FAIL 0; script errors 0; CEIL: 0 check(s) failed
+b_ceil_neg: exit 1 in 15 s; FAIL 1; script errors 0; CEIL negative control: 1 check(s) failed
+FAIL  forgotten rims are seen
+QUEUE DONE
+
+ceil_check's fights, a, then b (no mode named, so Pile-On: no record is dug)
+fight planet 7: 6000 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 760 above the read's ceiling on average; 14 records
+fight planet 12: 5872 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 806 above the read's ceiling on average; 2 records
+hash: as it fills 65c0aaa74fdf7c90, whole from the start 65c0aaa74fdf7c90, never there 65c0aaa74fdf7c90
+fight planet 7: 6000 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 731 above the read's ceiling on average; 0 records
+fight planet 12: 6000 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 820 above the read's ceiling on average; 0 records
+hash: as it fills a372e1c13db20b58, whole from the start a372e1c13db20b58, never there a372e1c13db20b58
+
+The table lying by a million units (scripts/breaks.py, ceil_lies): the old match-hash row saw nothing
+hash: as it fills 65c0aaa74fdf7c90, whole from the start 65c0aaa74fdf7c90, never there 65c0aaa74fdf7c90
+
+== 2. loop_check's red rows: where its worlds stand, the ground round p2 in body heights, and each step of the 1-tick loop
+none named, main's data: planet 7; ground at -12, -2, 0, 2, 12 bh: -10.42 -0.82 0.00 0.82 4.69; p1 starts 2.69 bh UNDER his own ground; steps 3.77 2.68 2.93 3.13 2.43 2.43
+hand-made arena: ground -0.99 -0.96 -0.95 -0.94 -0.92; p1 starts 2.92 bh over it; steps 2.66 2.66 2.66 2.33 2.43 2.43
+
+Fair starts on slopes, 60 places, both sides, over and under (720 loops a planet), the travel limit 3 bh a tick:
+planet 7: asked for 1 tick, 6 loops over the limit, worst 3.33; with the game's 24 ticks, worst 1.05
+planet 12: asked for 1 tick, 12 loops over the limit, worst 3.46; with the game's 24 ticks, worst 1.32
+
+== 3. The gate of the patch as parked: fresh trees of main 473fbc457. c: main's data. e: Orb's full state. kc_: a break planted in the game, on c
+imp_c: exit 0 in 22 s
+c_loop: exit 0 in 21 s; FAIL 0; script errors 0; LOOP: 0 check(s) failed
+c_loop_neg: exit 0 in 22 s; FAIL 24; script errors 0; LOOP negative control: 0 check(s) failed
+FAIL  flat, up close, in the air, over: at its apex it's at the top (1.33 bh, 2.30 wanted)
+FAIL  flat, up close, in the air, over: through the loop it keeps the circle from him, never through him (1.09 of 1.80 bh)
+FAIL  flat, up close, in the air, under: at its apex it's at the bottom (1.33 bh, -0.95 wanted)
+FAIL  flat, up close, in the air, under: through the loop it keeps the circle from him, never through him (1.09 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, over: at its apex it's at the top (0.92 bh, 2.30 wanted)
+FAIL  flat, from the band's edge, in the air, over: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, under: at its apex it's at the bottom (0.92 bh, -0.95 wanted)
+FAIL  flat, from the band's edge, in the air, under: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from his other side, over: at its apex it's at the top (1.33 bh, 2.30 wanted)
+FAIL  flat, from his other side, over: through the loop it keeps the circle from him, never through him (0.99 of 1.80 bh)
+FAIL  flat, from his other side, under: at its apex it's at the bottom (1.33 bh, -0.95 wanted)
+FAIL  flat, from his other side, under: through the loop it keeps the circle from him, never through him (0.99 of 1.80 bh)
+c_rules: exit 0 in 44 s; FAIL 0; script errors 0; CROSSRULES: 0 check(s) failed
+c_rules_neg: exit 0 in 45 s; FAIL 11; script errors 0; CROSSRULES negative control: 0 check(s) failed
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock 0.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+FAIL  the ending's last event comes to both fights on one tick of the stage's clock (ticks -1, -1)
+FAIL  a rollback across the cap: 30 ticks, 0 differ (both capped false)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  ... "outside": false keeps it out, with interrupts.json's switch on (30)
+FAIL  a landing reads the match's key: "outside": true with the data off
+FAIL  a restore keeps the match's key
+FAIL  a rollback across a blow from outside: 31 ticks, 0 differ (it took 0)
+FAIL  a host holding fight 1: fight 0's list hands the picture each event once (368703 events in 700 ticks, 367627 repeated, at most 1076 at once)
+FAIL  a host holding fight 1 through the intro: fight 0's list hands the picture each event once (286722 events in 700 ticks, 285811 repeated, at most 911 at once)
+c_ceil: exit 0 in 31 s; FAIL 0; script errors 0; CEIL: 0 check(s) failed
+c_ceil_neg: exit 0 in 15 s; FAIL 0; script errors 0; CEIL negative control: 0 check(s) failed
+imp_e: exit 0 in 21 s
+e_loop: exit 0 in 24 s; FAIL 0; script errors 0; LOOP: 0 check(s) failed
+e_loop_neg: exit 0 in 24 s; FAIL 24; script errors 0; LOOP negative control: 0 check(s) failed
+FAIL  flat, up close, in the air, over: at its apex it's at the top (1.31 bh, 2.30 wanted)
+FAIL  flat, up close, in the air, over: through the loop it keeps the circle from him, never through him (1.08 of 1.80 bh)
+FAIL  flat, up close, in the air, under: at its apex it's at the bottom (1.31 bh, -1.01 wanted)
+FAIL  flat, up close, in the air, under: through the loop it keeps the circle from him, never through him (1.08 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, over: at its apex it's at the top (0.90 bh, 2.30 wanted)
+FAIL  flat, from the band's edge, in the air, over: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from the band's edge, in the air, under: at its apex it's at the bottom (0.90 bh, -1.03 wanted)
+FAIL  flat, from the band's edge, in the air, under: through the loop it keeps the circle from him, never through him (0.32 of 1.80 bh)
+FAIL  flat, from his other side, over: at its apex it's at the top (1.31 bh, 2.30 wanted)
+FAIL  flat, from his other side, over: through the loop it keeps the circle from him, never through him (0.98 of 1.80 bh)
+FAIL  flat, from his other side, under: at its apex it's at the bottom (1.31 bh, -1.02 wanted)
+FAIL  flat, from his other side, under: through the loop it keeps the circle from him, never through him (0.98 of 1.80 bh)
+e_rules: exit 0 in 43 s; FAIL 0; script errors 0; CROSSRULES: 0 check(s) failed
+e_rules_neg: exit 0 in 46 s; FAIL 11; script errors 0; CROSSRULES negative control: 0 check(s) failed
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock 0.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+FAIL  the ending's last event comes to both fights on one tick of the stage's clock (ticks -1, -1)
+FAIL  a rollback across the cap: 30 ticks, 0 differ (both capped false)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  ... "outside": false keeps it out, with interrupts.json's switch on (30)
+FAIL  a landing reads the match's key: "outside": true with the data off
+FAIL  a restore keeps the match's key
+FAIL  a rollback across a blow from outside: 31 ticks, 0 differ (it took 0)
+FAIL  a host holding fight 1: fight 0's list hands the picture each event once (368707 events in 700 ticks, 367631 repeated, at most 1076 at once)
+FAIL  a host holding fight 1 through the intro: fight 0's list hands the picture each event once (284407 events in 700 ticks, 283523 repeated, at most 884 at once)
+e_ceil: exit 0 in 31 s; FAIL 0; script errors 0; CEIL: 0 check(s) failed
+e_ceil_neg: exit 0 in 14 s; FAIL 0; script errors 0; CEIL negative control: 0 check(s) failed
+planted ceil_low
+kc_ceil_low: exit 1 in 30 s; FAIL 22; script errors 0; CEIL: 22 check(s) failed
+FAIL  no levelled floors: true after a rim of 40 (617 under a read; 47 under the read's ceiling, worst 1126.082; 75 of 75 stretches said)
+FAIL  no levelled floors: true after a rim of 400 (600 under a read; 46 under the read's ceiling, worst 1126.082; 75 of 75 stretches said)
+FAIL  no levelled floors: true after a rim of 900 (559 under a read; 43 under the read's ceiling, worst 1126.082; 75 of 75 stretches said)
+FAIL  no levelled floors: true after a rim of 900 (553 under a read; 42 under the read's ceiling, worst 1126.082; 75 of 75 stretches said)
+FAIL  no levelled floors: true after a rim of 2500 (553 under a read; 42 under the read's ceiling, worst 1126.082; 75 of 75 stretches said)
+FAIL  no levelled floors: true after the rollback (619, 47)
+FAIL  no levelled floors: true after a crater on the rolled back store (558, 43)
+FAIL  no levelled floors: true on a second state (313, 47)
+FAIL  levelled floors: true after a rim of 40 (601 under a read; 46 under the read's ceiling, worst 1126.082; 74 of 75 stretches said)
+FAIL  levelled floors: true after a rim of 400 (584 under a read; 45 under the read's ceiling, worst 1126.082; 74 of 75 stretches said)
+FAIL  levelled floors: true after a rim of 900 (553 under a read; 42 under the read's ceiling, worst 1126.082; 74 of 75 stretches said)
+FAIL  levelled floors: true after a rim of 900 (553 under a read; 42 under the read's ceiling, worst 1126.082; 74 of 75 stretches said)
+planted ceil_norims
+kc_ceil_norims: exit 1 in 31 s; FAIL 5; script errors 0; CEIL: 5 check(s) failed
+FAIL  no levelled floors: true after a rim of 900 (5 under a read; 1 under the read's ceiling, worst 448.615; 75 of 75 stretches said)
+FAIL  no levelled floors: true after a rim of 900 (6 under a read; 1 under the read's ceiling, worst 469.497; 75 of 75 stretches said)
+FAIL  no levelled floors: true after a rim of 2500 (6 under a read; 1 under the read's ceiling, worst 469.497; 75 of 75 stretches said)
+FAIL  no levelled floors: the rims lift it (4309 to 4309)
+FAIL  no levelled floors: true after a crater on the rolled back store (5, 1)
+planted ceil_speaks
+kc_ceil_speaks: exit 1 in 29 s; FAIL 1; script errors 0; CEIL: 1 check(s) failed
+FAIL  levelled floors: it says nothing where a level floor can reach (9049)
+planted loop_noground
+kc_loop_noground: exit 1 in 22 s; FAIL 1; script errors 0; LOOP: 1 check(s) failed
+FAIL  on slopes it keeps its ticks, its end, its step and the ground (10 of 64 don't; place 0 from 12 bh under: 24 of 24 ticks, 0.66 bh a tick, ends -1.80 bh off, 7.50 under; place 0 from -12 bh under: 24 of 24 ticks, 0.66 bh a ti
+planted loop_nofloor
+kc_loop_nofloor: exit 1 in 21 s; FAIL 2; script errors 0; LOOP: 2 check(s) failed
+FAIL  flat: asked for 1 tick, the travel floor holds (4 ticks, 4.0 bh a tick)
+FAIL  field: asked for 1 tick, the travel floor holds (4 ticks, 4.0 bh a tick)
+planted none
+QUEUE DONE
+
+ceil_check, c, then e
+craters, no levelled floors: the bound over them 4309, with rims of 4,740 in all 9049
+craters, levelled floors: the bound over them 4309, with rims of 4,740 in all inf
+fight planet 7: 6000 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 760 above the read's ceiling on average; 14 records
+fight planet 12: 5872 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 806 above the read's ceiling on average; 2 records
+flights, planet 7, clean: 384, 0 differ, the table spoke for 384
+flights, planet 7, over craters: 384, 0 differ, the table spoke for 246
+flights, planet 12, clean: 384, 0 differ, the table spoke for 384
+flights, planet 12, over craters: 384, 0 differ, the table spoke for 246
+craters, no levelled floors: the bound over them 4309, with rims of 4,740 in all 9049
+craters, levelled floors: the bound over them 4309, with rims of 4,740 in all inf
+fight planet 7: 5984 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 735 above the read's ceiling on average; 20 records
+fight planet 12: 5952 of 6000 stretches said, 0 under the read's ceiling, 0 under a far read, worst 0.000; it stands 773 above the read's ceiling on average; 13 records
+flights, planet 7, clean: 384, 0 differ, the table spoke for 384
+flights, planet 7, over craters: 384, 0 differ, the table spoke for 246
+flights, planet 12, clean: 384, 0 differ, the table spoke for 384
+flights, planet 12, over craters: 384, 0 differ, the table spoke for 246
+loop_check, c, then e
+slopes: 64 loops, up to 9.5 bh between their feet, the longest step 0.87 bh
+slopes: 64 loops, up to 9.5 bh between their feet, the longest step 0.86 bh

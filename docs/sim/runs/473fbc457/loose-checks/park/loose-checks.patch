@@ -1,0 +1,433 @@
+diff --git a/docs/architecture/cross-fights.md b/docs/architecture/cross-fights.md
+index 8964060..043890d 100644
+--- a/docs/architecture/cross-fights.md
++++ b/docs/architecture/cross-fights.md
+@@ -101,4 +101,6 @@ The recorder and playback take every slot: four in a two-fight match, by place (
+ - Two runs of four computer fighters together, one hash. With the fights apart, the switch on changes neither fight on any tick.
+ - The negative control loses what's sent, lands it twice, and loses a shot going over, and each is caught.
+ 
++`sim/core/tools/cross_rules_check.gd` (`coop_check` until 2026-12-12), verdict `CROSSRULES: n check(s) failed`, and `--negative-control`: a match's own switches, the time cap and the last event on the stage's clock, and each fight's list handed to the picture once.
++
+ **Four computer fighters near each other sent nothing across** in 2,400 ticks, 833 of them within 2,000 units: their shots and beams find their own rivals first. Whether the fights touch in play is QA's row, with Encounter's blows from outside.
+diff --git a/sim/core/cross.gd b/sim/core/cross.gd
+index e87a286..cd8d281 100644
+--- a/sim/core/cross.gd
++++ b/sim/core/cross.gd
+@@ -20,7 +20,7 @@ static var beamDmg: float = 230.0
+ static var beamStop: float = 0.14
+ static var beamShake: float = 16.0
+ static var rejoinAfter: float = 2.2    # seconds of a fight's KO before its winner can be rejoined with the other fight's (SimStage.rejoin)
+-static var blind: int = 0              # tests only: 1 loses what's sent, 2 lands it twice, 3 loses a shot going over (cross_check's negative control); 4 a fallen body stays standing (cross_end_check's); 5 a setup's "outside" is ignored, 6 the stage's clock stands still, 7 the step clears the picture's lists as it used to (coop_check's)
++static var blind: int = 0              # tests only: 1 loses what's sent, 2 lands it twice, 3 loses a shot going over (cross_check's negative control); 4 a fallen body stays standing (cross_end_check's); 5 a setup's "outside" is ignored, 6 the stage's clock stands still, 7 the step clears the picture's lists as it used to (cross_rules_check's)
+ static var _cap: float = 840.0         # 2v2's time cap, seconds on the stage's clock (timeCap)
+ static var _last: float = 900.0        # ... and the ending's last event (lastAt)
+ static var sent: Dictionary = {}       # tests only: what's been sent across, by kind (a shot gone over counts as "shot")
+diff --git a/sim/core/tools/ceil_check.gd b/sim/core/tools/ceil_check.gd
+index c8e7af7..c4f1c9c 100644
+--- a/sim/core/tools/ceil_check.gd
++++ b/sim/core/tools/ceil_check.gd
+@@ -2,12 +2,13 @@ extends SceneTree
+ ## The planet's height ceiling (SimField.planetCeilAt): godot --headless --path . --script res://sim/core/tools/ceil_check.gd
+ ## It must be a true upper bound: never under a far read of the ground or the sea it stands for, on any line (the launch plan's reads). groundCeilAt adds a stretch's highest
+ ## ground to its deepest water, from different columns, so beside a lake it stands above any read and the table's lake level can be under it, still true: that's reported. Tried in AI fights on the line and on turned
+-## lines, after craters with rims, across a rollback and on a second state. A match hashes the same with the table on or off. --negative-control breaks the bound three ways and the
+-## comparison must see each.
++## lines, after craters with rims, across a rollback and on a second state. Every flight the planner reads it for is the same with the table and without it: whether it can say
++## hangs on how much of the bake a machine has done, so a flight that changed would part two players. --negative-control breaks the bound three ways and the comparison must see each. Over levelled floors (craters.json globe.flatten) the table says nothing near a crater, so the rims' rows and the breaks turn them off, and one
++## pass with them on asks that it stays silent there (field_static_check walks the levelled ground itself).
+ 
+ var fails: int = 0
+ var negative: bool = false
+-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -87,8 +88,8 @@ func _turned(S: SimState, deg: float, f: Callable) -> Array:
+ 	return out
+ 
+ 
+-## AI fights, swings on: the line and three turned lines, again and again as the store grows.
+-func _fights(su: Dictionary) -> void:
++## AI fights, swings on: the line and three turned lines, again and again as the store grows. Returns the records they left.
++func _fights(su: Dictionary) -> int:
+ 	DirSwing.setForce(1)
+ 	var S := _new(true, su)
+ 	_ready_(S)
+@@ -119,16 +120,22 @@ func _fights(su: Dictionary) -> void:
+ 	ok(underR == 0, "planet %d: a true upper bound on every far read in a fight (%d under it; %d stretches under the read's own ceiling, worst %.3f)" % [int(su.planet), underR, underC, worst])
+ 	ok(said > all / 2, "planet %d: it says something over most of the planet (%d of %d)" % [int(su.planet), said, all])
+ 	ok(said * 10 >= all * 9, "planet %d: near a face's edge and beside a lake too, it says something over nine in ten (%d of %d)" % [int(su.planet), said, all])
++	var dug: int = S.storeN
+ 	SimCore.dispose(S)
+ 	DirSwing.setForce(-1)
++	return dug
+ 
+ 
+ ## Craters with rims, big and small, stacked on one place and at the highest ground near: the bound moves up with them, and a rollback takes it down again, still true.
+-func _craters() -> void:
++## level: their floors are levelled, and the table says nothing for their stretch instead.
++func _craters(level: bool) -> void:
++	var was: bool = WorldCraters.globeFlatten()
++	WorldCraters.setFlatten(level)
++	var on: String = "levelled floors" if level else "no levelled floors"
+ 	var S := _new(false)
+ 	_ready_(S)
+ 	var col: int = _said(S)
+-	ok(col >= 0, "it says something somewhere")
++	ok(col >= 0, "%s: it says something somewhere" % on)
+ 	var x: float = float(col + 32) * SimConst.COL
+ 	var b0: float = SimField.planetCeilAt(S, col)
+ 	var snap: NetSnapshot = NetSnapshot.take(S)
+@@ -137,84 +144,72 @@ func _craters() -> void:
+ 	for rim in [40.0, 400.0, 900.0, 900.0, 2500.0]:
+ 		WorldStore.add(S, q[0], q[1], q[2], 500.0, 100.0, rim, 1.0, 0, 0, 0.0, 0)
+ 		var r: Array = _walk(S, 4)
+-		ok(r[2] == 0, "true after a rim of %.0f (%d under a read; %d under the read's ceiling, worst %.3f)" % [rim, r[2], r[1], r[3]])
++		ok(r[2] == 0 and r[0] * 10 >= r[4] * 9, "%s: true after a rim of %.0f (%d under a read; %d under the read's ceiling, worst %.3f; %d of %d stretches said)" % [on, rim, r[2], r[1], r[3], r[0], r[4]])
+ 	var b1: float = SimField.planetCeilAt(S, col)
+-	ok(b1 > b0 + 4000.0, "the rims lift it (%.0f to %.0f)" % [b0, b1])
++	print("craters, %s: the bound over them %.0f, with rims of 4,740 in all %.0f" % [on, b0, b1])
++	if level:
++		ok(b1 == INF, "%s: it says nothing where a level floor can reach (%.0f)" % [on, b1])
++	else:
++		ok(b1 > b0 + 4000.0 and b1 != INF, "%s: the rims lift it (%.0f to %.0f)" % [on, b0, b1])
+ 	NetSnapshot.restore(S, snap)
+-	ok(SimField.planetCeilAt(S, col) == b0, "a rollback takes them off (%.0f, %.0f)" % [SimField.planetCeilAt(S, col), b0])
++	ok(SimField.planetCeilAt(S, col) == b0, "%s: a rollback takes them off (%.0f, %.0f)" % [on, SimField.planetCeilAt(S, col), b0])
+ 	var r2: Array = _walk(S, 4)
+-	ok(r2[2] == 0, "true after the rollback (%d, %d)" % [r2[2], r2[1]])
++	ok(r2[2] == 0, "%s: true after the rollback (%d, %d)" % [on, r2[2], r2[1]])
+ 	WorldStore.add(S, q[0], q[1], q[2], 500.0, 100.0, 1500.0, 1.0, 0, 0, 0.0, 0)
+ 	var r3: Array = _walk(S, 4)
+-	ok(r3[2] == 0, "true after a crater on the rolled back store (%d, %d)" % [r3[2], r3[1]])
++	ok(r3[2] == 0, "%s: true after a crater on the rolled back store (%d, %d)" % [on, r3[2], r3[1]])
+ 	# a second state, its store its own
+ 	var B := _new(false)
+ 	_ready_(B)
+ 	var r4: Array = _walk(B, 8)
+-	ok(r4[2] == 0, "true on a second state (%d, %d)" % [r4[2], r4[1]])
++	ok(r4[2] == 0, "%s: true on a second state (%d, %d)" % [on, r4[2], r4[1]])
+ 	var r5: Array = _walk(S, 8)
+-	ok(r5[2] == 0, "and on the first, read after it (%d, %d)" % [r5[2], r5[1]])
++	ok(r5[2] == 0, "%s: and on the first, read after it (%d, %d)" % [on, r5[2], r5[1]])
+ 	SimCore.dispose(S)
+ 	SimCore.dispose(B)
++	WorldCraters.setFlatten(was)
+ 
+ 
+-## With the table on, off, or half built, one hash; and a rollback across a launch.
+-func _sameHash() -> void:
+-	var run := func(mode: int) -> String:
+-		var A := _new(true)
+-		if mode == 2:
+-			_ready_(A)
+-		else:
+-			SimField._fresh(A)
+-			WorldField.bakeStep(SimField._F, 1 << 40)
+-		if mode == 0:
++## The table's one reader is the planner's flight (DirLaunch.predictFlight, where a thrown body comes down): with the table and without it, every flight is the same. From
++## places all round the planet, up, flat and down, weak and strong, on clean ground and over craters with rims. [flights, ones that differ, ones the table spoke for where they begin]
++func _compare(S: SimState) -> Array:
++	var n: int = 0
++	var differ: int = 0
++	var said: int = 0
++	for k in range(64):
++		var x: float = float(k) * SimConst.W / 64.0 + 40.0
++		var y: float = maxf(WorldTerrain.groundY(S, x), WorldWater.seaTop(S, x)) + 75.0 + 75.0 * float(k % 5)
++		for v in [[900.0, 600.0], [-2500.0, 1800.0], [4000.0, 300.0], [-6000.0, 2500.0], [1500.0, -800.0], [0.0, 3000.0]]:
++			var a: Dictionary = DirLaunch.predictFlight(S, x, y, v[0], v[1])
++			said += 1 if SimField.planetCeilAt(S, int(x / SimConst.COL)) != INF else 0
++			var F = SimField._ctF
+ 			SimField._ctF = null
+-			SimField._crW = -1
+-		var keep: int = 0 if mode == 0 else 1
+-		for t in range(2400):
+-			if keep == 0:
+-				SimField._ctF = null
+-				SimField._crW = -1
+-			SimCore.step(A)
+-			A.out.fx.clear()
+-			A.out.feed.clear()
+-		var h: String = str(SimHash.stateHash(A).gameplay)
+-		SimCore.dispose(A)
+-		return h
+-	DirSwing.setForce(1)
+-	var a: String = run.call(1)
+-	var b: String = run.call(2)
+-	var c: String = run.call(0)
+-	print("hash: as it fills %s, whole from the start %s, never there %s" % [a, b, c])
+-	ok(a == b and b == c, "the table changes nothing in a match")
+-	var S := _new(true)
++			var b: Dictionary = DirLaunch.predictFlight(S, x, y, v[0], v[1])
++			SimField._ctF = F
++			n += 1
++			differ += 1 if a != b else 0
++	return [n, differ, said]
++
++
++func _flights(su: Dictionary) -> void:
++	var S := _new(false, su)
+ 	_ready_(S)
+-	var snap: NetSnapshot = null
+-	var hs: Array = []
+-	for t in range(1500):
+-		if t == 800:
+-			snap = NetSnapshot.take(S)
+-		SimCore.step(S)
+-		S.out.fx.clear()
+-		S.out.feed.clear()
+-		if t >= 800:
+-			hs.append(str(SimHash.stateHash(S).gameplay))
+-	NetSnapshot.restore(S, snap)
+-	var bad: int = 0
+-	for t in range(hs.size()):
+-		SimCore.step(S)
+-		S.out.fx.clear()
+-		S.out.feed.clear()
+-		if str(SimHash.stateHash(S).gameplay) != hs[t]:
+-			bad += 1
+-	print("rollback: %d ticks, %d differ" % [hs.size(), bad])
+-	ok(bad == 0, "a rollback across fights is the same (%d differ)" % bad)
++	for dug in [false, true]:
++		if dug:
++			for k in range(0, 64, 4):
++				SimField.placeAt(S, float(k) * SimConst.W / 64.0 + 600.0, 0.0)
++				WorldStore.add(S, SimField.ox, SimField.oy, SimField.oz, 500.0, 100.0, 60.0 * float(1 + k % 16), 1.0, 0, 0, 0.0, 0)
++		var r: Array = _compare(S)
++		var on: String = "planet %d, %s" % [int(su.planet), "over craters" if dug else "clean"]
++		print("flights, %s: %d, %d differ, the table spoke for %d" % [on, r[0], r[1], r[2]])
++		ok(r[1] == 0, "%s: every flight comes down the same with the table and without it (%d of %d differ)" % [on, r[1], r[0]])
++		ok(r[2] * 2 > r[0], "%s: and it spoke for most of them (%d of %d)" % [on, r[2], r[0]])
+ 	SimCore.dispose(S)
+-	DirSwing.setForce(-1)
+ 
+ 
+ ## The breaks: rims forgotten, the table cut, the records dropped. Each must show.
+ func _negative() -> void:
++	WorldCraters.setFlatten(false)   # over a level floor the table says nothing, so a forgotten rim couldn't show
+ 	var S := _new(false)
+ 	_ready_(S)
+ 	var x: float = float(_said(S) + 32) * SimConst.COL
+@@ -234,6 +229,9 @@ func _negative() -> void:
+ 	var b: Array = _walk(S, 4)
+ 	print("negative: the table cut, %d under the read's ceiling, %d under a read" % [b[1], b[2]])
+ 	ok(b[1] > 0 and b[2] > 0, "a cut table is seen")
++	var fl: Array = _compare(S)
++	print("negative: with the table cut, %d of %d flights differ" % [fl[1], fl[0]])
++	ok(fl[1] > 0, "a cut table is seen in the flights")
+ 	SimField._ct = keep
+ 	var S2 := _new(false)
+ 	_ready_(S2)
+@@ -258,9 +256,11 @@ func _init() -> void:
+ 	if negative:
+ 		_negative()
+ 		return
+-	_craters()
+-	_fights(FIELD)
+-	_fights({"intro": false, "planet": 12, "touch": 1, "planetGen": 3})
+-	_sameHash()
++	_craters(false)
++	_craters(true)
++	var dug: int = _fights(FIELD) + _fights({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
++	ok(dug > 0, "the fights dig, so the bound was asked over new craters (%d records)" % dug)
++	_flights(FIELD)
++	_flights({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
+ 	print("CEIL: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+diff --git a/sim/core/tools/coop_check.gd b/sim/core/tools/cross_rules_check.gd
+similarity index 96%
+rename from sim/core/tools/coop_check.gd
+rename to sim/core/tools/cross_rules_check.gd
+index 42c0821..0affbc3 100644
+--- a/sim/core/tools/coop_check.gd
++++ b/sim/core/tools/cross_rules_check.gd
+@@ -1,6 +1,7 @@
+ extends SceneTree
+-## Co-op 2v2's two switches (docs/architecture/cross-fights.md, "A match's own switches"):
+-##   godot --headless --path . --script res://sim/core/tools/coop_check.gd [-- --negative-control]
++## The rules of a match of two fights (docs/architecture/cross-fights.md, "A match's own switches" and "For the picture"); it was
++## coop_check until 2026-12-12, the name of Audio's check of the co-op sounds (audio/tools/coop_check.gd):
++##   godot --headless --path . --script res://sim/core/tools/cross_rules_check.gd [-- --negative-control]
+ ## - a setup's "outside" turns blows from outside on or off for its match, over interrupts.json outside.enabled, both where a
+ ##   blow starts (DirOutside.on) and where it lands (DirOutside.landed); it does nothing in a 1v1 or with hits across off; a
+ ##   rollback across a blow from outside it let through is the same, by hash and digest
+@@ -333,7 +334,7 @@ func _run() -> void:
+ 			fails = f0
+ 			ok(seen > 0, "the negative control's planted break %d is seen (%d checks)" % [mode, seen])
+ 		SimCross.blind = 0
+-		print("COOP negative control: %d check(s) failed" % fails)
++		print("CROSSRULES negative control: %d check(s) failed" % fails)
+ 		quit(1 if fails > 0 else 0)
+ 		return
+ 	_outside()
+@@ -341,7 +342,7 @@ func _run() -> void:
+ 	_lists()
+ 	for n in notes:
+ 		print("  " + n)
+-	print("COOP: %d check(s) failed" % fails)
++	print("CROSSRULES: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
+diff --git a/sim/core/tools/coop_check.gd.uid b/sim/core/tools/cross_rules_check.gd.uid
+similarity index 100%
+rename from sim/core/tools/coop_check.gd.uid
+rename to sim/core/tools/cross_rules_check.gd.uid
+diff --git a/sim/core/tools/loop_check.gd b/sim/core/tools/loop_check.gd
+index c1d72ea..26f75bd 100644
+--- a/sim/core/tools/loop_check.gd
++++ b/sim/core/tools/loop_check.gd
+@@ -1,20 +1,21 @@
+ extends SceneTree
+ ## The flight strike's arc as a true loop (SimFighter.loopRush; Game Design's docs/design/playable-build.md section 1):
+ ##   godot --headless --path . --script res://sim/core/tools/loop_check.gd
+-## With the arc's numbers (its top 1.3 bh over his head, its centre 0.5 bh up, 24 ticks, Legal's floor of 4 ticks and 3 bh a
+-## tick), from up close and from the band's edge, in the air and on the ground, over and under, on a flat world and a field one:
++## With the arc's numbers (its top 1.3 bh over his head, its centre 0.5 bh up, 24 ticks, the travel floor of 4 ticks and 3 bh a
++## tick: RL-076, the creative rulebook's now), from up close and from the band's edge, in the air and on the ground, over and
++## under, on the hand-made flat world and a field one, and between fighters standing on a planet's slopes:
+ ## - it takes the ticks asked, never fewer than the floor, and never moves more than 3 bh in a tick
+ ## - it ends at his far side, behind him, at the centre's height (on a fighter on the ground, under is a low sweep held by it)
+ ## - at loopApex it's at the top (over) or the bottom (under), and through the loop it keeps the circle's radius from him: over
+ ##   him, never through him
+-## - it follows him as he moves
++## - it follows him as he moves, and never goes under the ground
+ ## - two runs, one path; a rollback in the middle of a loop runs it the same
+ ## --negative-control drops the loop's half circle (it rushes straight through him), and the checks have to see it.
+ 
+ var fails: int = 0
+ var BH: float = 75.0
+-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+-const FLAT: Dictionary = {"intro": false}
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
++const FLAT: Dictionary = {"intro": false, "horde": false}   # the hand-made arena: _init says so, since a match that names no world plays a planet
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -33,13 +34,21 @@ func _new(world: Dictionary) -> SimState:
+ 	return S
+ 
+ 
+-## A loop by p1 round p2 from d along the line (signed) and h over his feet. walk: p2 moves this far a tick. Returns what it saw.
++## A loop by p1 round p2 from d along the line (signed) and h over his feet, or on his own ground where that's higher. walk: p2 moves this far a tick. Returns what it saw.
+ func _run(world: Dictionary, d: float, h: float, over: bool, ticks: int, walk: float = 0.0) -> Dictionary:
+ 	var S := _new(world)
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	A.x = SimWrap.wrap(D.x + d)
+-	A.y = D.y + h
++	A.y = maxf(D.y + h, SimFighter.floorFor(S, A, A.x, A.z))
++	var r: Dictionary = _fly(S, over, ticks, walk)
++	SimCore.dispose(S)
++	return r
++
++
++func _fly(S: SimState, over: bool, ticks: int, walk: float = 0.0) -> Dictionary:
++	var A = S.fighters[0]
++	var D = S.fighters[1]
+ 	A.vx = 0.0
+ 	A.vy = 0.0
+ 	var top: float = 2.3 * BH
+@@ -55,6 +64,8 @@ func _run(world: Dictionary, d: float, h: float, over: bool, ticks: int, walk: f
+ 	var arrived: int = -1
+ 	var apexY: float = 0.0
+ 	var apexGap: float = INF
++	var apexFloor: float = 0.0   # the ground under him then, over his target's feet: what holds an under loop up
++	var under: float = 0.0       # the deepest he went under his own ground
+ 	var nearest: float = INF   # the least distance from his centre through the half circle
+ 	var path: Array = []
+ 	for t in range(n + 6):
+@@ -70,19 +81,20 @@ func _run(world: Dictionary, d: float, h: float, over: bool, ticks: int, walk: f
+ 		px = A.x
+ 		py = A.y
+ 		path.append([A.x, A.y])
++		under = maxf(under, SimFighter.floorFor(S, A, A.x, A.z) - A.y)
+ 		if arrived < 0 and A.rush == null:
+ 			arrived = t + 1
+ 		if arrived < 0 and absf(S.T - apex) < apexGap:
+ 			apexGap = absf(S.T - apex)
+ 			apexY = A.y - D.y
++			apexFloor = SimFighter.floorFor(S, A, A.x, A.z) - D.y
+ 		if arrived < 0 and A.rush != null and SimFighter.rushU(S, A) > lu + 0.02:
+ 			var gx: float = SimWrap.sdx(D.x, A.x)
+ 			var gy: float = A.y - (D.y + mid)
+ 			if A.y > SimFighter.floorFor(S, A, A.x, A.z) + 1.0:   # where the ground holds an under loop up, it's the ground's
+ 				nearest = minf(nearest, SimDetMath.hypot(gx, gy))
+ 	var end: Dictionary = {"n": n, "arrived": arrived, "most": most, "apexY": apexY, "nearest": nearest, "lr": lr,
+-		"side": side, "endX": SimWrap.sdx(D.x, A.x), "endY": A.y - D.y, "path": path, "floor": SimFighter.floorFor(S, A, A.x, A.z) - D.y}
+-	SimCore.dispose(S)
++		"side": side, "endX": SimWrap.sdx(D.x, A.x), "endY": A.y - D.y, "path": path, "apexFloor": apexFloor, "under": under, "floor": SimFighter.floorFor(S, A, A.x, A.z) - D.y}
+ 	return end
+ 
+ 
+@@ -98,20 +110,52 @@ func _cases(world: Dictionary, name: String) -> void:
+ 			ok(r.most <= 3.0 * BH + 0.01, "%s: never more than 3 bh a tick (%.1f)" % [what, r.most / BH])
+ 			ok(signf(r.endX) == -r.side and absf(absf(r.endX) - r.lr) < 1.0, "%s: it ends at his far side, behind him (%.1f bh)" % [what, r.endX / BH])
+ 			ok(absf(r.endY - maxf(mid, r.floor)) < 1.0, "%s: ... at the centre's height (%.1f bh)" % [what, r.endY / BH])
+-			var want: float = top if over else maxf(mid - (top - mid), r.floor)
++			var want: float = top if over else maxf(mid - (top - mid), r.apexFloor)
+ 			ok(absf(r.apexY - want) <= 0.35 * BH, "%s: at its apex it's at the %s (%.2f bh, %.2f wanted)" % [what, "top" if over else "bottom", r.apexY / BH, want / BH])
+ 			ok(r.nearest >= r.lr - 1.0, "%s: through the loop it keeps the circle from him, never through him (%.2f of %.2f bh)" % [what, r.nearest / BH, r.lr / BH])
+ 	# on the ground, under: a low sweep held by the ground
+ 	var g: Dictionary = _run(world, 2.0 * BH, 0.0, false, 24)
+ 	ok(g.arrived == g.n and signf(g.endX) == -g.side, "%s: under, on the ground: a low sweep round him to his far side" % name)
+-	# Legal's floor: asked for 1 tick, it takes at least 4 and at most 3 bh a tick
++	# the travel floor: asked for 1 tick, it takes at least 4 and at most 3 bh a tick
+ 	var f: Dictionary = _run(world, 12.0 * BH, 2.0 * BH, true, 1)
+-	ok(f.n >= 4 and f.arrived == f.n and f.most <= 3.0 * BH + 0.01, "%s: asked for 1 tick, Legal's floor holds (%d ticks, %.1f bh a tick)" % [name, f.n, f.most / BH])
++	ok(f.n >= 4 and f.arrived == f.n and f.most <= 3.0 * BH + 0.01, "%s: asked for 1 tick, the travel floor holds (%d ticks, %.1f bh a tick)" % [name, f.n, f.most / BH])
+ 	# it follows him: he walks 6 units a tick through the loop
+ 	var w: Dictionary = _run(world, 4.0 * BH, 3.0 * BH, true, 24, 6.0)
+ 	ok(signf(w.endX) == -w.side and absf(absf(w.endX) - w.lr) < 1.0, "%s: it follows him as he moves, and ends behind him (%.1f bh)" % [name, w.endX / BH])
+ 
+ 
++## Both on the ground, 12 bh apart, at sixteen places round a planet, from either side, over and under, in the arc's own 24 ticks: hills hold the way in
++## and the circle up, and it still takes its ticks, ends behind him, stays over the ground and inside 3 bh a tick.
++func _slopes() -> void:
++	var S := _new(FIELD)
++	var most: float = 0.0
++	var steepest: float = 0.0
++	var bad: Array = []
++	var n: int = 0
++	for k in range(16):
++		var snap: NetSnapshot = NetSnapshot.take(S)
++		for side in [12.0, -12.0]:
++			for over in [true, false]:
++				var A = S.fighters[0]
++				var D = S.fighters[1]
++				D.x = SimWrap.wrap(float(k) * SimConst.W / 16.0)
++				D.y = SimFighter.floorFor(S, D, D.x, D.z)
++				D.vx = 0.0
++				D.vy = 0.0
++				A.x = SimWrap.wrap(D.x + float(side) * BH)
++				A.y = SimFighter.floorFor(S, A, A.x, A.z)
++				steepest = maxf(steepest, absf(A.y - D.y) / BH)
++				var r: Dictionary = _fly(S, over, 24)
++				n += 1
++				most = maxf(most, r.most / BH)
++				if r.arrived != r.n or r.most > 3.0 * BH + 0.01 or signf(r.endX) != -r.side or absf(absf(r.endX) - r.lr) >= 1.0 or r.under > 0.01:
++					bad.append("place %d from %.0f bh %s: %d of %d ticks, %.2f bh a tick, ends %.2f bh off, %.2f under" % [k, side, "over" if over else "under", r.arrived, r.n, r.most / BH, r.endX / BH, r.under])
++				NetSnapshot.restore(S, snap)
++	SimCore.dispose(S)
++	print("slopes: %d loops, up to %.1f bh between their feet, the longest step %.2f bh" % [n, steepest, most])
++	ok(bad.is_empty() and steepest > 3.0, "on slopes it keeps its ticks, its end, its step and the ground (%d of %d don't; %s)" % [bad.size(), n, "; ".join(bad.slice(0, 3))])
++
++
+ ## Two runs one path, and a rollback from the middle of a loop runs the rest the same, by hash.
+ func _again() -> void:
+ 	var a: Dictionary = _run(FIELD, 6.0 * BH, 2.0 * BH, true, 24)
+@@ -148,10 +192,13 @@ func _again() -> void:
+ 
+ func _init() -> void:
+ 	BH = DirInterrupt.BH
++	WorldDefault.data()   # its data loaded first: a first load would set the mode back to the data's
++	WorldDefault.K_MODE = "arena"
+ 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
+ 	SimFighter.loopBlind = neg
+ 	_cases(FLAT, "flat")
+ 	_cases(FIELD, "field")
++	_slopes()
+ 	_again()
+ 	SimFighter.loopBlind = false
+ 	if neg:

@@ -101,4 +101,6 @@ The recorder and playback take every slot: four in a two-fight match, by place (
 - Two runs of four computer fighters together, one hash. With the fights apart, the switch on changes neither fight on any tick.
 - The negative control loses what's sent, lands it twice, and loses a shot going over, and each is caught.
 
+`sim/core/tools/cross_rules_check.gd` (`coop_check` until 2026-12-12), verdict `CROSSRULES: n check(s) failed`, and `--negative-control`: a match's own switches, the time cap and the last event on the stage's clock, and each fight's list handed to the picture once.
+
 **Four computer fighters near each other sent nothing across** in 2,400 ticks, 833 of them within 2,000 units: their shots and beams find their own rivals first. Whether the fights touch in play is QA's row, with Encounter's blows from outside.

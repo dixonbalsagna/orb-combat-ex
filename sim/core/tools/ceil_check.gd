@@ -2,12 +2,13 @@ extends SceneTree
 ## The planet's height ceiling (SimField.planetCeilAt): godot --headless --path . --script res://sim/core/tools/ceil_check.gd
 ## It must be a true upper bound: never under a far read of the ground or the sea it stands for, on any line (the launch plan's reads). groundCeilAt adds a stretch's highest
 ## ground to its deepest water, from different columns, so beside a lake it stands above any read and the table's lake level can be under it, still true: that's reported. Tried in AI fights on the line and on turned
-## lines, after craters with rims, across a rollback and on a second state. A match hashes the same with the table on or off. --negative-control breaks the bound three ways and the
-## comparison must see each.
+## lines, after craters with rims, across a rollback and on a second state. Every flight the planner reads it for is the same with the table and without it: whether it can say
+## hangs on how much of the bake a machine has done, so a flight that changed would part two players. --negative-control breaks the bound three ways and the comparison must see each. Over levelled floors (craters.json globe.flatten) the table says nothing near a crater, so the rims' rows and the breaks turn them off, and one
+## pass with them on asks that it stays silent there (field_static_check walks the levelled ground itself).
 
 var fails: int = 0
 var negative: bool = false
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
 
 
 func ok(c: bool, what: String) -> void:
@@ -87,8 +88,8 @@ func _turned(S: SimState, deg: float, f: Callable) -> Array:
 	return out
 
 
-## AI fights, swings on: the line and three turned lines, again and again as the store grows.
-func _fights(su: Dictionary) -> void:
+## AI fights, swings on: the line and three turned lines, again and again as the store grows. Returns the records they left.
+func _fights(su: Dictionary) -> int:
 	DirSwing.setForce(1)
 	var S := _new(true, su)
 	_ready_(S)
@@ -119,16 +120,22 @@ func _fights(su: Dictionary) -> void:
 	ok(underR == 0, "planet %d: a true upper bound on every far read in a fight (%d under it; %d stretches under the read's own ceiling, worst %.3f)" % [int(su.planet), underR, underC, worst])
 	ok(said > all / 2, "planet %d: it says something over most of the planet (%d of %d)" % [int(su.planet), said, all])
 	ok(said * 10 >= all * 9, "planet %d: near a face's edge and beside a lake too, it says something over nine in ten (%d of %d)" % [int(su.planet), said, all])
+	var dug: int = S.storeN
 	SimCore.dispose(S)
 	DirSwing.setForce(-1)
+	return dug
 
 
 ## Craters with rims, big and small, stacked on one place and at the highest ground near: the bound moves up with them, and a rollback takes it down again, still true.
-func _craters() -> void:
+## level: their floors are levelled, and the table says nothing for their stretch instead.
+func _craters(level: bool) -> void:
+	var was: bool = WorldCraters.globeFlatten()
+	WorldCraters.setFlatten(level)
+	var on: String = "levelled floors" if level else "no levelled floors"
 	var S := _new(false)
 	_ready_(S)
 	var col: int = _said(S)
-	ok(col >= 0, "it says something somewhere")
+	ok(col >= 0, "%s: it says something somewhere" % on)
 	var x: float = float(col + 32) * SimConst.COL
 	var b0: float = SimField.planetCeilAt(S, col)
 	var snap: NetSnapshot = NetSnapshot.take(S)
@@ -137,84 +144,72 @@ func _craters() -> void:
 	for rim in [40.0, 400.0, 900.0, 900.0, 2500.0]:
 		WorldStore.add(S, q[0], q[1], q[2], 500.0, 100.0, rim, 1.0, 0, 0, 0.0, 0)
 		var r: Array = _walk(S, 4)
-		ok(r[2] == 0, "true after a rim of %.0f (%d under a read; %d under the read's ceiling, worst %.3f)" % [rim, r[2], r[1], r[3]])
+		ok(r[2] == 0 and r[0] * 10 >= r[4] * 9, "%s: true after a rim of %.0f (%d under a read; %d under the read's ceiling, worst %.3f; %d of %d stretches said)" % [on, rim, r[2], r[1], r[3], r[0], r[4]])
 	var b1: float = SimField.planetCeilAt(S, col)
-	ok(b1 > b0 + 4000.0, "the rims lift it (%.0f to %.0f)" % [b0, b1])
+	print("craters, %s: the bound over them %.0f, with rims of 4,740 in all %.0f" % [on, b0, b1])
+	if level:
+		ok(b1 == INF, "%s: it says nothing where a level floor can reach (%.0f)" % [on, b1])
+	else:
+		ok(b1 > b0 + 4000.0 and b1 != INF, "%s: the rims lift it (%.0f to %.0f)" % [on, b0, b1])
 	NetSnapshot.restore(S, snap)
-	ok(SimField.planetCeilAt(S, col) == b0, "a rollback takes them off (%.0f, %.0f)" % [SimField.planetCeilAt(S, col), b0])
+	ok(SimField.planetCeilAt(S, col) == b0, "%s: a rollback takes them off (%.0f, %.0f)" % [on, SimField.planetCeilAt(S, col), b0])
 	var r2: Array = _walk(S, 4)
-	ok(r2[2] == 0, "true after the rollback (%d, %d)" % [r2[2], r2[1]])
+	ok(r2[2] == 0, "%s: true after the rollback (%d, %d)" % [on, r2[2], r2[1]])
 	WorldStore.add(S, q[0], q[1], q[2], 500.0, 100.0, 1500.0, 1.0, 0, 0, 0.0, 0)
 	var r3: Array = _walk(S, 4)
-	ok(r3[2] == 0, "true after a crater on the rolled back store (%d, %d)" % [r3[2], r3[1]])
+	ok(r3[2] == 0, "%s: true after a crater on the rolled back store (%d, %d)" % [on, r3[2], r3[1]])
 	# a second state, its store its own
 	var B := _new(false)
 	_ready_(B)
 	var r4: Array = _walk(B, 8)
-	ok(r4[2] == 0, "true on a second state (%d, %d)" % [r4[2], r4[1]])
+	ok(r4[2] == 0, "%s: true on a second state (%d, %d)" % [on, r4[2], r4[1]])
 	var r5: Array = _walk(S, 8)
-	ok(r5[2] == 0, "and on the first, read after it (%d, %d)" % [r5[2], r5[1]])
+	ok(r5[2] == 0, "%s: and on the first, read after it (%d, %d)" % [on, r5[2], r5[1]])
 	SimCore.dispose(S)
 	SimCore.dispose(B)
+	WorldCraters.setFlatten(was)
 
 
-## With the table on, off, or half built, one hash; and a rollback across a launch.
-func _sameHash() -> void:
-	var run := func(mode: int) -> String:
-		var A := _new(true)
-		if mode == 2:
-			_ready_(A)
-		else:
-			SimField._fresh(A)
-			WorldField.bakeStep(SimField._F, 1 << 40)
-		if mode == 0:
+## The table's one reader is the planner's flight (DirLaunch.predictFlight, where a thrown body comes down): with the table and without it, every flight is the same. From
+## places all round the planet, up, flat and down, weak and strong, on clean ground and over craters with rims. [flights, ones that differ, ones the table spoke for where they begin]
+func _compare(S: SimState) -> Array:
+	var n: int = 0
+	var differ: int = 0
+	var said: int = 0
+	for k in range(64):
+		var x: float = float(k) * SimConst.W / 64.0 + 40.0
+		var y: float = maxf(WorldTerrain.groundY(S, x), WorldWater.seaTop(S, x)) + 75.0 + 75.0 * float(k % 5)
+		for v in [[900.0, 600.0], [-2500.0, 1800.0], [4000.0, 300.0], [-6000.0, 2500.0], [1500.0, -800.0], [0.0, 3000.0]]:
+			var a: Dictionary = DirLaunch.predictFlight(S, x, y, v[0], v[1])
+			said += 1 if SimField.planetCeilAt(S, int(x / SimConst.COL)) != INF else 0
+			var F = SimField._ctF
 			SimField._ctF = null
-			SimField._crW = -1
-		var keep: int = 0 if mode == 0 else 1
-		for t in range(2400):
-			if keep == 0:
-				SimField._ctF = null
-				SimField._crW = -1
-			SimCore.step(A)
-			A.out.fx.clear()
-			A.out.feed.clear()
-		var h: String = str(SimHash.stateHash(A).gameplay)
-		SimCore.dispose(A)
-		return h
-	DirSwing.setForce(1)
-	var a: String = run.call(1)
-	var b: String = run.call(2)
-	var c: String = run.call(0)
-	print("hash: as it fills %s, whole from the start %s, never there %s" % [a, b, c])
-	ok(a == b and b == c, "the table changes nothing in a match")
-	var S := _new(true)
+			var b: Dictionary = DirLaunch.predictFlight(S, x, y, v[0], v[1])
+			SimField._ctF = F
+			n += 1
+			differ += 1 if a != b else 0
+	return [n, differ, said]
+
+
+func _flights(su: Dictionary) -> void:
+	var S := _new(false, su)
 	_ready_(S)
-	var snap: NetSnapshot = null
-	var hs: Array = []
-	for t in range(1500):
-		if t == 800:
-			snap = NetSnapshot.take(S)
-		SimCore.step(S)
-		S.out.fx.clear()
-		S.out.feed.clear()
-		if t >= 800:
-			hs.append(str(SimHash.stateHash(S).gameplay))
-	NetSnapshot.restore(S, snap)
-	var bad: int = 0
-	for t in range(hs.size()):
-		SimCore.step(S)
-		S.out.fx.clear()
-		S.out.feed.clear()
-		if str(SimHash.stateHash(S).gameplay) != hs[t]:
-			bad += 1
-	print("rollback: %d ticks, %d differ" % [hs.size(), bad])
-	ok(bad == 0, "a rollback across fights is the same (%d differ)" % bad)
+	for dug in [false, true]:
+		if dug:
+			for k in range(0, 64, 4):
+				SimField.placeAt(S, float(k) * SimConst.W / 64.0 + 600.0, 0.0)
+				WorldStore.add(S, SimField.ox, SimField.oy, SimField.oz, 500.0, 100.0, 60.0 * float(1 + k % 16), 1.0, 0, 0, 0.0, 0)
+		var r: Array = _compare(S)
+		var on: String = "planet %d, %s" % [int(su.planet), "over craters" if dug else "clean"]
+		print("flights, %s: %d, %d differ, the table spoke for %d" % [on, r[0], r[1], r[2]])
+		ok(r[1] == 0, "%s: every flight comes down the same with the table and without it (%d of %d differ)" % [on, r[1], r[0]])
+		ok(r[2] * 2 > r[0], "%s: and it spoke for most of them (%d of %d)" % [on, r[2], r[0]])
 	SimCore.dispose(S)
-	DirSwing.setForce(-1)
 
 
 ## The breaks: rims forgotten, the table cut, the records dropped. Each must show.
 func _negative() -> void:
+	WorldCraters.setFlatten(false)   # over a level floor the table says nothing, so a forgotten rim couldn't show
 	var S := _new(false)
 	_ready_(S)
 	var x: float = float(_said(S) + 32) * SimConst.COL
@@ -234,6 +229,9 @@ func _negative() -> void:
 	var b: Array = _walk(S, 4)
 	print("negative: the table cut, %d under the read's ceiling, %d under a read" % [b[1], b[2]])
 	ok(b[1] > 0 and b[2] > 0, "a cut table is seen")
+	var fl: Array = _compare(S)
+	print("negative: with the table cut, %d of %d flights differ" % [fl[1], fl[0]])
+	ok(fl[1] > 0, "a cut table is seen in the flights")
 	SimField._ct = keep
 	var S2 := _new(false)
 	_ready_(S2)
@@ -258,9 +256,11 @@ func _init() -> void:
 	if negative:
 		_negative()
 		return
-	_craters()
-	_fights(FIELD)
-	_fights({"intro": false, "planet": 12, "touch": 1, "planetGen": 3})
-	_sameHash()
+	_craters(false)
+	_craters(true)
+	var dug: int = _fights(FIELD) + _fights({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
+	ok(dug > 0, "the fights dig, so the bound was asked over new craters (%d records)" % dug)
+	_flights(FIELD)
+	_flights({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
 	print("CEIL: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
