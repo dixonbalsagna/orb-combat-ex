@@ -923,7 +923,7 @@ static func _roofRow(at: PackedFloat64Array) -> bool:
 static func _roofOffer(S: SimState, A, D, c: Array, force: float, tierF: float, f: float, fwdOnly: bool, aimCone: float, coneSlope: float, coneFr, bonus: float) -> void:
 	var keep: Array = []
 	var i: int = 0
-	var cands: Array = WorldBrunt.roofCandidates(S, D)
+	var cands: Array = WorldBrunt.roofCandidates(S, D, A)   # with the sender: World's box (roof.json capBelowBh, capAsideBh; Game Design's rulings 2026-12-11 section 8a)
 	var stage: int = 0 if cands.is_empty() else 1   # 1 no house ahead, 2 outside the cone, 3 no arc plan, 4 offered
 	for bi in cands:
 		var b = S.buildings[bi]

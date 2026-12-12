@@ -3031,15 +3031,20 @@ func _t18() -> void:
 	WorldBrunt.setRoof(true)
 	d.roof.bonus = 1000.0
 	var got: Dictionary = {}
-	for face in [1.0, -1.0]:
+	var scenes: Array = []   # World's spot first, then along the street 2 bh at a time: with World's box (10 bh below and aside of the sender, section 8a) the spot itself may have no house the box lets in
+	for j in [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10, -12, 12]:
 		for up in [8.0, 12.0, 5.0, 16.0]:
+			scenes.append([up, j])
+	for face in [1.0, -1.0]:
+		for sc in scenes:
+			var up: float = float(sc[0])
 			if not got.is_empty():
 				break
 			var S := _stage([[1.5, 0.0, 1]], face)
 			var A = S.fighters[0]
 			var M = S.fighters[SimHorde.seats]
 			var p: Dictionary = WorldBrunt.roofStart(S, A.x)
-			A.x = float(p.x)
+			A.x = SimWrap.wrap(float(p.x) + float(sc[1]) * BHU)
 			A.y = WorldTerrain.groundY(S, A.x) + up * BHU
 			A.face = face
 			M.x = SimWrap.wrap(A.x + face * 1.5 * BHU)
@@ -3054,7 +3059,7 @@ func _t18() -> void:
 						var bi: int = int(t.split("ROOF SMASH#")[1].split(" ")[0])
 						var b = S.buildings[bi]
 						var along: float = absf(SimWrap.sdx(M.x, b.x)) - WorldBrunt.widthX(b) * 0.5
-						got = {"chosen": String(e.chosen), "along": along, "fwd": SimWrap.sdx(M.x, b.x) * face > 0.0, "roof": WorldStructures.baseY(S, b) + WorldStructures.curH(b) < M.y, "tick": S.tick, "up": up, "face": face, "T": DirHorde._tg(A, DirHorde.T_ROOF), "why": why, "v1": SimDetMath.hypot(M.vx, M.vy)}
+						got = {"chosen": String(e.chosen), "along": along, "fwd": SimWrap.sdx(M.x, b.x) * face > 0.0, "roof": WorldStructures.baseY(S, b) + WorldStructures.curH(b) < M.y, "tick": S.tick, "up": up, "j": float(sc[1]), "face": face, "T": DirHorde._tg(A, DirHorde.T_ROOF), "why": why, "v1": SimDetMath.hypot(M.vx, M.vy)}
 						# the ration: a second fall from the same seat now offers no roof; one after roof.rationTicks does
 						var M2 = S.fighters[SimHorde.seats + 1]
 						SimHorde.fresh(S, SimHorde.seats + 1, "REFERENCE", SimWrap.wrap(A.x + face * 1.5 * BHU), A.y)
@@ -3097,7 +3102,7 @@ func _t18() -> void:
 		var A5 = S5.fighters[0]
 		var M6 = S5.fighters[SimHorde.seats]
 		var p5: Dictionary = WorldBrunt.roofStart(S5, A5.x)
-		A5.x = float(p5.x)
+		A5.x = SimWrap.wrap(float(p5.x) + float(got.j) * BHU)
 		A5.y = WorldTerrain.groundY(S5, A5.x) + float(got.up) * BHU
 		A5.face = float(got.face)
 		M6.x = SimWrap.wrap(A5.x + float(got.face) * 1.5 * BHU)

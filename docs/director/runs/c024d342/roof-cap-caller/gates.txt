@@ -1,0 +1,51 @@
+roof-cap-caller: the gates. Tree (scratch) rc2 = main c024d342e + roof-cap-caller.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== before the staging change (the one line only): T18 and T21
+ok    T18 start: on, the first seat starts on World's spot (0 units off it, by Simulation's setup); the first tick moves it 0; the town kept (13 houses standing near the spot), said in the feed (true)
+ok    T18 start, off: no town kept
+FAIL  T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house -1 units off (reach 2250), ahead, its roof below; the seat's ration mark set; roofWhy  (none)
+FAIL  T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does ( | )
+FAIL  T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is ([] | [])
+ok    T18 town: 120 ticks after a roof send, with 2 houses standing in wave 1 the ration is still closed; with 3 open; in wave 6 open; 180 ticks after, open ([false, true, true, true])
+ok    T18 fold: by the start town (10 houses in roof reach) the seat's fold side faces the nearest (-1, want -1); places 1 and 2 fold to it, the third keeps its own circle ([-1.0, -1.0, 0.0])
+ok    T18 fold: where no house is in roof reach, no fold (side 0, places [0.0, 0.0, 0.0])
+ok    T18 fold: it never moves the player (the player's 250 ticks equal folded and not: true); it moves the pack (differs: true)
+ok    T18 no-offer read: on, the run's hash is the one it has off (800927863adbcea5, 800927863adbcea5); 28 felling sends read: { "offered": 1, "no house in reach": 26, "no house ahead": 1 }
+ok    T18 off: with World's switch off, even a pack fall's ask offers no roof (["PROP SMASH", "DRIVE DOWN", "UPPERCUT", "SMASH ACROSS"])
+ok    T21 staged: a felled fodder by the start town is sent into a row-1 house 437 off the blow's line in depth, bent 0.68 (tan; 20 degrees is 0.36, 45.0 is 1.00): the allowance lets it in ([1.0, 8.0, -12])
+ok    T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose DRIVE DOWN; roofWhy outside the cone; house [])
+ok    T21 bounds: every house the allowance let in was within 600.0 in depth and 45.0 degrees (1 of 1); 1 past a bound turned away
+ok    T21 hard row: with pack landing on, 1 roof sends, 0 more than 600.0 off in depth or bent more than 45.0 degrees (0); 1 of them bent past 20 degrees by the allowance; the cone's refusals by row { "row 2": 7, "row 1": 2 }
+ok    T21 hard row, the allowance off: 1 roof sends, none bent more than 20 degrees (0); the cone's refusals by row { "row 2": 13, "row 1": 14 }
+
+== with the patch
+15:55:00 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+15:55:00 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+15:55:00 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+16:08:21 parity exit 0: golden check passed
+16:11:45 golden exit 0: regenerated against main's: BYTE-EQUAL
+16:11:45 lane done
+16:05:25 horde_check exit 0 in 626 s: 
+16:05:26 lane done
+15:58:26 roof_send_check exit 0 in 207 s: ROOFSEND: 0 check(s) failed
+16:00:15 launch_cone_check exit 0 in 109 s: LAUNCH CONE: 0 check(s) failed
+16:00:44 launch_cuts_check exit 0 in 29 s: LAUNCH CUTS: 0 check(s) failed
+16:01:14 brunt_check exit 0 in 30 s: BRUNT: 0 check(s) failed
+16:02:03 pack_land_check exit 0 in 49 s: PACKLAND: 0 check(s) failed
+16:02:03 lane done
+
+== horde_check: T18 and the total
+-- T18: the roof send, the horde's side
+ok    T18 start: on, the first seat starts on World's spot (0 units off it, by Simulation's setup); the first tick moves it 0; the town kept (13 houses standing near the spot), said in the feed (true)
+ok    T18 start, off: no town kept
+ok    T18 offer: a felled fodder over the start town's houses is offered ROOF SMASH and, its bonus forced, takes it: the house 529 units off (reach 2250), ahead, its roof below; the seat's ration mark set; roofWhy offered (ROOF SMASH)
+ok    T18 ration: a second fall from the same seat at once offers no roof; one roof.rationTicks (120) later does (DRIVE DOWN 48|UPPERCUT 15|SMASH ACROSS -61 | ROOF SMASH#481 1018|DRIVE DOWN 19|UPPERCUT 15|SMASH ACROSS -)
+ok    T18 fight: a fight's launch (chooseLaunch's default) over the same roofs is never offered ROOF SMASH; the control (a pack fall's ask) is (["DRIVE DOWN", "KNOCK BACK", "UPPERCUT", "SMASH ACROSS"] | ["ROOF SMASH", "DRIVE DOWN", "UPPERCUT", "SMASH ACROSS"])
+ok    T18 force: at roof.forceMul 1.25 the same roof send leaves at 2017 against 1643 at 1 (x1.23), still ROOF SMASH (ROOF SMASH)
+ok    T18 town: 120 ticks after a roof send, with 2 houses standing in wave 1 the ration is still closed; with 3 open; in wave 6 open; 180 ticks after, open ([false, true, true, true])
+ok    T18 fold: by the start town (10 houses in roof reach) the seat's fold side faces the nearest (-1, want -1); places 1 and 2 fold to it, the third keeps its own circle ([-1.0, -1.0, 0.0])
+ok    T18 fold: where no house is in roof reach, no fold (side 0, places [0.0, 0.0, 0.0])
+ok    T18 fold: it never moves the player (the player's 250 ticks equal folded and not: true); it moves the pack (differs: true)
+ok    T18 no-offer read: on, the run's hash is the one it has off (800927863adbcea5, 800927863adbcea5); 28 felling sends read: { "offered": 1, "no house in reach": 26, "no house ahead": 1 }
+ok    T18 off: with World's switch off, even a pack fall's ask offers no roof (["PROP SMASH", "DRIVE DOWN", "UPPERCUT", "SMASH ACROSS"])
+HORDE: 276 check(s), 0 failed
