@@ -1,6 +1,6 @@
 // Self-test of tools/check-scripts-table.mjs (A-CODE-04): the classification of check scripts into CI, gate, not run and unreviewed, and the ratchet. Pure; node only. CI runs it.
 //   node tools/check-scripts-table-selftest.mjs
-import { classify, markdown, namedByCiGlobs, namedInGate, namedInWorkflows, namedInWorldList, problems, PATTERN } from './check-scripts-table.mjs';
+import { classify, markdown, namedByCiGlobs, namedByRunner, namedInGate, namedInWorkflows, namedInWorldList, problems, PATTERN } from './check-scripts-table.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -29,5 +29,18 @@ const gs = ['sim/input/test/a_test.gd', 'sim/input/test/slow_test.gd', 'ui/tools
 check('a folder glob written in a workflow names its own folder\'s scripts, minus the exceptions', (() => { const r = namedByCiGlobs(['xargs ... sim/input/test/*_test.gd'], gs, gl); return r.size === 1 && r.has('sim/input/test/a_test.gd'); })());
 check('a glob that no workflow writes names nothing', namedByCiGlobs(['nothing here'], gs, gl).size === 0);
 check('no ciGlobs names nothing', namedByCiGlobs(['x'], gs, undefined).size === 0);
+check('a script a workflow only mentions in a comment is not in CI', namedInWorkflows(['      # later: render/tools/soak_check.gd\n      run: x.mjs'], scripts).size === 0);
+// Encounter's runner: what a step's --plan or --only takes from director-checks.json is in CI
+const rl = { checks: [{ check: 'k_check', plan: 'keep' }, { check: 'b_check', plan: 'beam' }, { check: 'o_check', plan: 'off' }, { check: 'long_check', plan: 'gate', limit: 1800 }] };
+const rs = ['sim/director/tools/k_check.gd', 'sim/director/tools/b_check.gd', 'sim/director/tools/o_check.gd', 'sim/director/tools/long_check.gd', 'sim/core/tools/k_check.gd'];
+const byRunner = (text) => [...namedByRunner([text], rl, rs)].map((s) => s.slice('sim/director/tools/'.length, -3)).join(' ');
+const RUN = 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director"';
+check('the runner with --plan takes the checks of those plans, in sim/director/tools only', byRunner(`  run: '${RUN} --plan=keep,beam --jobs=3'`) === 'k_check b_check', byRunner(`  run: '${RUN} --plan=keep,beam --jobs=3'`));
+check('a plan at the end of a quoted line is read without its quote', byRunner(`  run: '${RUN} --plan=off'`) === 'o_check');
+check('--only wins over --plan', byRunner(`run: ${RUN} --plan=keep --only=o_check`) === 'o_check');
+check('with neither, every check with no time limit of its own; --all takes those too', byRunner(`run: ${RUN}`) === 'k_check b_check o_check' && byRunner(`run: ${RUN} --all`) === 'k_check b_check o_check long_check');
+check('a command carried on to the next line is read whole', byRunner(`run: |\n  ${RUN} \\\n    --plan=beam`) === 'b_check');
+check('a comment, --list, --table and --self-test run nothing, and no runner step names nothing', ['# ' + RUN, `run: ${RUN} --list`, `run: ${RUN} --table`, 'run: node docs/director/tools/run-checks.mjs --self-test', 'run: node tools/x.mjs'].every((t) => byRunner(t) === ''));
+
 console.log(failed ? `check-scripts self-test: ${failed} of ${ran} FAILED` : `check-scripts self-test ok: ${ran} checks`);
 process.exit(failed ? 1 : 0);

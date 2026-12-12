@@ -3,7 +3,8 @@
 //   node tools/check-scripts-table.mjs [--write] [--check] [--json <file>]
 //
 // The scripts are every tracked *_check.gd, *check.gd and *_test.gd outside docs/ (262 on 2026-11-13, when CI named 116 of them). For each:
-//   CI    a workflow file names the script (its path or its res:// path), or tools/world-checks.json lists it in its run list (the world job's loop)
+//   CI    a workflow file names the script (its path or its res:// path), or tools/world-checks.json lists it in its run list (the world job's loop), or a workflow step runs Encounter's runner
+//         (docs/director/tools/run-checks.mjs) with a plan or a name that takes it from docs/director/tools/director-checks.json
 //   GATE  the landing gate names it (docs/ep/gate/run-gate.sh or render-gates.sh): its file name without .gd as a whole word, or a folder glob such as sim/input/test/*_test.gd
 //   NOT RUN  neither, and tools/check-scripts.json gives the reason (a script run by hand on purpose: a soak, a measurement, a tool for one owner's park)
 //   UNREVIEWED  neither and no reason: the owner has not said yet. The count may only go DOWN: `unreviewedMax` in tools/check-scripts.json is the ratchet; a new script that is not in CI, not in the gate and
@@ -24,9 +25,12 @@ export function listScripts(repo = ROOT) {
   return out.split('\0').filter((p) => p && PATTERN.test(p) && !p.startsWith('docs/')).map((p) => Buffer.from(p, 'latin1').toString('utf8')).sort();
 }
 
-/** The scripts a workflow's text names (paths, with or without res://). Pure. */
+/** A workflow's text without its comment lines: a script a comment mentions is not run by it. Pure. */
+const steps = (texts) => texts.join('\n').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+
+/** The scripts a workflow's text names outside comments (paths, with or without res://). Pure. */
 export function namedInWorkflows(texts, scripts) {
-  const all = texts.join('\n');
+  const all = steps(texts);
   return new Set(scripts.filter((s) => all.includes(s)));
 }
 
@@ -55,6 +59,26 @@ export function namedInGate(gateText, scripts) {
   const words = new Set(gateText.split(/[^A-Za-z0-9_]+/).filter(Boolean));
   const hit = (s) => words.has(basename(s, '.gd')) || globs.some((g) => dirname(s) === g.dir && basename(s, '.gd').endsWith(g.suffix));
   return new Set(scripts.filter(hit));
+}
+
+export const RUNNER = 'docs/director/tools/run-checks.mjs';
+
+/** The scripts a workflow runs through Encounter's runner: a step that starts it runs the checks of director-checks.json that its --only names, or else its --plan, or else every one with no time
+ * limit of its own, as the runner picks them; they are in sim/director/tools. A comment line, --list, --table and --self-test start no check. Pure. */
+export function namedByRunner(texts, list, scripts) {
+  const rows = (list && list.checks) || [];
+  const names = new Set();
+  for (const line of texts.join('\n').replace(/\\\r?\n[ \t]*/g, ' ').split('\n')) {
+    const at = line.indexOf(`node ${RUNNER}`);
+    if (at < 0 || /^\s*#/.test(line)) continue;
+    const args = line.slice(at).split(/\s+/).slice(2).map((a) => a.replace(/["']+$/, ''));
+    if (args.some((a) => a === '--list' || a === '--table' || a === '--self-test')) continue;
+    const get = (k) => (args.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3).split(',').filter(Boolean);
+    const only = get('only');
+    const plans = get('plan');
+    for (const r of rows) if (only.length ? only.includes(r.check) : plans.length ? plans.includes(r.plan) : args.includes('--all') || r.limit === undefined) names.add(r.check);
+  }
+  return new Set(scripts.filter((s) => s.startsWith('sim/director/tools/') && names.has(basename(s, '.gd'))));
 }
 
 /** The table rows: { path, status: 'CI' | 'GATE' | 'NOT RUN' | 'UNREVIEWED', reason } and the counts. Pure. */
@@ -99,9 +123,10 @@ function build(repo = ROOT) {
   const wf = join(repo, '.github', 'workflows');
   const texts = existsSync(wf) ? readdirSync(wf).filter((n) => /\.ya?ml$/.test(n)).map((n) => readFileSync(join(wf, n), 'utf8')) : [];
   let list = null; try { list = JSON.parse(readFileSync(join(repo, 'tools', 'world-checks.json'), 'utf8')); } catch { /* none */ }
+  let runner = null; try { runner = JSON.parse(readFileSync(join(repo, 'docs', 'director', 'tools', 'director-checks.json'), 'utf8')); } catch { /* none */ }
   const gateText = ['run-gate.sh', 'render-gates.sh'].map((n) => { try { return readFileSync(join(repo, 'docs', 'ep', 'gate', n), 'utf8'); } catch { return ''; } }).join('\n');
   const cfg = JSON.parse(readFileSync(CFG, 'utf8'));
-  const ci = new Set([...namedInWorkflows(texts, scripts), ...namedInWorldList(list, scripts), ...namedByCiGlobs(texts, scripts, cfg.ciGlobs)]);
+  const ci = new Set([...namedInWorkflows(texts, scripts), ...namedInWorldList(list, scripts), ...namedByCiGlobs(texts, scripts, cfg.ciGlobs), ...namedByRunner(texts, runner, scripts)]);
   const t = classify(scripts, { ci, gate: namedInGate(gateText, scripts), reasons: cfg.reasons || {} });
   return { t, cfg };
 }

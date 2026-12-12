@@ -335,7 +335,7 @@ jobs:
   godot-parity:
     name: Godot headless checks 1 of 3 (GDScript parity, places)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 14.4 on run 45053322332 (GDScript parity 13.2, places 0.5)
+    timeout-minutes: 45   # budget 30 min; measured 16 on run 49012049712 (GDScript parity 14.9), about 21 with Encounter's director checks
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -356,6 +356,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd -- --negative-control'
       - name: Places check (buildings at every place, the spatial index against a walk of them all, after a swing and a restore; the far poses; the hash)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/places_check.gd'
+      # Encounter's runner (docs/director/tools/README.md): every check of director-checks.json in the plans named, 3 at a time, on the checkout as imported. A red or broken one fails the step and is named in the log, with its failing rows.
+      - name: "Encounter's director checks (28: every one in the plans keep, beam and 2v2; a red one is named at the end of this log; about 5 min)"
+        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
 
   godot-parity-b:
     name: Godot headless checks 1 of 3, b (two states, kick, replays)
@@ -502,6 +505,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
       - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd -- --negative-control'
+      - name: Fights check (two fights on one line; each is the one-on-one of its seed while they are apart, every field goes with its fight, a rollback across holds; short run)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --ci'
+      - name: Fights check, negative control (a draw from the wrong stream and a wrong shot number must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --negative-control'
       - name: Field static check (the second memo and the split of the field give what a fresh read gives, on planets 7 and 12; Simulation field-static)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd'
       - name: Field static check, negative control (a kept ground without the store's delta must be seen)
@@ -837,11 +844,36 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
       - name: "Audio snap, in Orb's state (the well on and the horde named; about 2 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
-      # ORB-STATE, add here when the owner's row passes in Orb's full state (each owner is fixing it now; add the step the way the ones above are, a --verdict line where the check prints one, and the budget note of this job):
-      #   pile_calm    render/camera/tests/pile_calm_check.gd      (Camera, in a few hours)
-      #   anim_check   render/anim/tools/anim_check.gd             (Animation)
-      #   horde_sound  audio/tools/horde_sound_check.gd            (Audio; waits on Orb's listen, 7 rows)
-      #   coop         audio/tools/coop_check.gd                   (Audio; waits on Simulation's cross-shot, 2 script errors in Orb's state until then)
+      # A new check in Orb's state goes to orb-state-c below: this job is at 20 of its 30 minutes.
+
+  # Added 2026-12-12: the checks that pass in Orb's full state and did not fit the job above, and Encounter's director checks in that state.
+  orb-state-c:
+    name: Orb's full state 3 (director checks, camera, animation, co-op)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; expected about 20 plus anim_check, which has not run in CI before: the first run measures it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as in the two jobs above: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "Audio coop, in Orb's state (both players' cues in one match)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/coop_check.gd'
+      - name: "Camera target frame, in Orb's state (the check names the camera it judges)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/target_frame_check.gd'
+      - name: "Encounter's director checks, in Orb's state (the same 28; a red one is named at the end of this log; about 5 min)"
+        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+      - name: "Camera pile-on calm, in Orb's state (about 10 min)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
+      - name: "Animation check, in Orb's state (real matches through the full scene)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'
+      # horde_sound (audio/tools/horde_sound_check.gd, Audio) joins here when Orb has listened: 7 rows fail in this state until then.
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
@@ -1193,7 +1225,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, net, net-b, net-2, net-3, net-4, net-5, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, net, net-b, net-2, net-3, net-4, net-5, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

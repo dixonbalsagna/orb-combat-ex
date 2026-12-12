@@ -1,0 +1,452 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 66b5e1d6b..d7897eaf9 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -335,7 +335,7 @@ jobs:
+   godot-parity:
+     name: Godot headless checks 1 of 3 (GDScript parity, places)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; measured 14.4 on run 45053322332 (GDScript parity 13.2, places 0.5)
++    timeout-minutes: 45   # budget 30 min; measured 16 on run 49012049712 (GDScript parity 14.9), about 21 with Encounter's director checks
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -356,6 +356,9 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd -- --negative-control'
+       - name: Places check (buildings at every place, the spatial index against a walk of them all, after a swing and a restore; the far poses; the hash)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/places_check.gd'
++      # Encounter's runner (docs/director/tools/README.md): every check of director-checks.json in the plans named, 3 at a time, on the checkout as imported. A red or broken one fails the step and is named in the log, with its failing rows.
++      - name: "Encounter's director checks (28: every one in the plans keep, beam and 2v2; a red one is named at the end of this log; about 5 min)"
++        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+ 
+   godot-parity-b:
+     name: Godot headless checks 1 of 3, b (two states, kick, replays)
+@@ -502,6 +505,10 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
+       - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd -- --negative-control'
++      - name: Fights check (two fights on one line; each is the one-on-one of its seed while they are apart, every field goes with its fight, a rollback across holds; short run)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --ci'
++      - name: Fights check, negative control (a draw from the wrong stream and a wrong shot number must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --negative-control'
+       - name: Field static check (the second memo and the split of the field give what a fresh read gives, on planets 7 and 12; Simulation field-static)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd'
+       - name: Field static check, negative control (a kept ground without the store's delta must be seen)
+@@ -837,11 +844,36 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
+       - name: "Audio snap, in Orb's state (the well on and the horde named; about 2 min)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
+-      # ORB-STATE, add here when the owner's row passes in Orb's full state (each owner is fixing it now; add the step the way the ones above are, a --verdict line where the check prints one, and the budget note of this job):
+-      #   pile_calm    render/camera/tests/pile_calm_check.gd      (Camera, in a few hours)
+-      #   anim_check   render/anim/tools/anim_check.gd             (Animation)
+-      #   horde_sound  audio/tools/horde_sound_check.gd            (Audio; waits on Orb's listen, 7 rows)
+-      #   coop         audio/tools/coop_check.gd                   (Audio; waits on Simulation's cross-shot, 2 script errors in Orb's state until then)
++      # A new check in Orb's state goes to orb-state-c below: this job is at 20 of its 30 minutes.
++
++  # Added 2026-12-12: the checks that pass in Orb's full state and did not fit the job above, and Encounter's director checks in that state.
++  orb-state-c:
++    name: Orb's full state 3 (director checks, camera, animation, co-op)
++    runs-on: ubuntu-24.04
++    timeout-minutes: 45   # budget 30 min; expected about 20 plus anim_check, which has not run in CI before: the first run measures it
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # Orb's full state, as in the two jobs above: the first step after the checkout, and the last thing here that touches a file.
++      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
++        run: node tools/orb-state.mjs .
++      - name: Orb's state is fully on (a second read, no key off)
++        run: node tools/orb-state.mjs . --check
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: "Audio coop, in Orb's state (both players' cues in one match)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/coop_check.gd'
++      - name: "Camera target frame, in Orb's state (the check names the camera it judges)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/target_frame_check.gd'
++      - name: "Encounter's director checks, in Orb's state (the same 28; a red one is named at the end of this log; about 5 min)"
++        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
++      - name: "Camera pile-on calm, in Orb's state (about 10 min)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
++      - name: "Animation check, in Orb's state (real matches through the full scene)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'
++      # horde_sound (audio/tools/horde_sound_check.gd, Audio) joins here when Orb has listened: 7 rows fail in this state until then.
+ 
+   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
+   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
+@@ -1193,7 +1225,7 @@ jobs:
+ 
+   deploy:
+     name: Deploy to GitHub Pages
+-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, net, net-b, net-2, net-3, net-4, net-5, world, site]
++    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, net, net-b, net-2, net-3, net-4, net-5, world, site]
+     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+diff --git a/docs/tools/check-scripts.md b/docs/tools/check-scripts.md
+index d120267d6..74b714e14 100644
+--- a/docs/tools/check-scripts.md
++++ b/docs/tools/check-scripts.md
+@@ -1,19 +1,19 @@
+-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-08)
++# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
+ 
+-349 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **266 run in CI**, 25 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
++361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **310 run in CI**, 23 more run in the landing gate only, 4 are deliberately not run (reason given), **24 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+ 
+ | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
+ | :--- | ---: | ---: | ---: | ---: | ---: |
+-| audio/tools | 21 | 19 | 1 | 1 | 0 |
++| audio/tools | 21 | 20 | 0 | 1 | 0 |
+ | net/tools | 13 | 13 | 0 | 0 | 0 |
+-| render/anim/tools | 5 | 1 | 1 | 1 | 2 |
+-| render/camera/tests | 19 | 19 | 0 | 0 | 0 |
+-| render/tools | 30 | 5 | 20 | 0 | 5 |
++| render/anim/tools | 5 | 2 | 0 | 1 | 2 |
++| render/camera/tests | 21 | 21 | 0 | 0 | 0 |
++| render/tools | 33 | 8 | 20 | 0 | 5 |
+ | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
+-| sim/core/tools | 25 | 21 | 0 | 0 | 4 |
+-| sim/director/tools | 61 | 22 | 1 | 1 | 37 |
+-| sim/input/test | 51 | 50 | 1 | 0 | 0 |
+-| sim/world/tools | 111 | 111 | 0 | 0 | 0 |
++| sim/core/tools | 27 | 24 | 0 | 0 | 3 |
++| sim/director/tools | 60 | 50 | 1 | 1 | 8 |
++| sim/input/test | 52 | 51 | 1 | 0 | 0 |
++| sim/world/tools | 116 | 116 | 0 | 0 | 0 |
+ | tools/flash | 1 | 0 | 0 | 1 | 0 |
+ | tools/l10n | 1 | 0 | 0 | 0 | 1 |
+ | tools/userdata | 1 | 1 | 0 | 0 | 0 |
+@@ -31,7 +31,7 @@
+ | audio/tools/chunk_check.gd | CI |  |
+ | audio/tools/coop_check.gd | CI |  |
+ | audio/tools/horde_sound_check.gd | CI |  |
+-| audio/tools/host_check.gd | GATE |  |
++| audio/tools/host_check.gd | CI + gate |  |
+ | audio/tools/moments_check.gd | CI |  |
+ | audio/tools/scene_check.gd | CI |  |
+ | audio/tools/score_check.gd | CI |  |
+@@ -57,7 +57,7 @@
+ | net/tools/transport_check.gd | CI + gate |  |
+ | net/tools/two_pc_check.gd | CI |  |
+ | net/tools/word_check.gd | CI |  |
+-| render/anim/tools/anim_check.gd | GATE |  |
++| render/anim/tools/anim_check.gd | CI + gate |  |
+ | render/anim/tools/bake_check.gd | UNREVIEWED |  |
+ | render/anim/tools/capsule_check.gd | CI |  |
+ | render/anim/tools/socket_check.gd | UNREVIEWED |  |
+@@ -70,6 +70,7 @@
+ | render/camera/tests/own_pane_check.gd | CI |  |
+ | render/camera/tests/peak_retry_check.gd | CI |  |
+ | render/camera/tests/peak_shot_check.gd | CI |  |
++| render/camera/tests/pile_calm_check.gd | CI |  |
+ | render/camera/tests/reduced_pan_cap_check.gd | CI |  |
+ | render/camera/tests/reset_frame_check.gd | CI |  |
+ | render/camera/tests/split_share_check.gd | CI |  |
+@@ -81,6 +82,7 @@
+ | render/camera/tests/swing_read_check.gd | CI |  |
+ | render/camera/tests/swing_real_check.gd | CI |  |
+ | render/camera/tests/swing_shot_check.gd | CI |  |
++| render/camera/tests/target_frame_check.gd | CI |  |
+ | render/tools/after_check.gd | GATE |  |
+ | render/tools/bark_check.gd | UNREVIEWED |  |
+ | render/tools/city_check.gd | UNREVIEWED |  |
+@@ -94,6 +96,7 @@
+ | render/tools/flash_check.gd | GATE |  |
+ | render/tools/flash_reg_check.gd | GATE |  |
+ | render/tools/flight_check.gd | GATE |  |
++| render/tools/fore_line_check.gd | CI + gate |  |
+ | render/tools/ground_check.gd | GATE |  |
+ | render/tools/ground_link_check.gd | GATE |  |
+ | render/tools/horde_draw_check.gd | GATE |  |
+@@ -106,6 +109,8 @@
+ | render/tools/pane_check.gd | GATE |  |
+ | render/tools/patch_check.gd | GATE |  |
+ | render/tools/props_check.gd | CI + gate |  |
++| render/tools/rebake_reach_check.gd | CI + gate |  |
++| render/tools/shadow_share_check.gd | CI + gate |  |
+ | render/tools/shape_check.gd | GATE |  |
+ | render/tools/sky_check.gd | GATE |  |
+ | render/tools/stage_check.gd | GATE |  |
+@@ -121,11 +126,13 @@
+ | sim/core/tools/coop_check.gd | UNREVIEWED |  |
+ | sim/core/tools/cross_check.gd | CI |  |
+ | sim/core/tools/cross_end_check.gd | CI |  |
++| sim/core/tools/fall_flight_check.gd | CI |  |
+ | sim/core/tools/field_static_check.gd | CI |  |
+-| sim/core/tools/fights_check.gd | UNREVIEWED |  |
++| sim/core/tools/fights_check.gd | CI |  |
+ | sim/core/tools/flee_check.gd | CI |  |
+ | sim/core/tools/fork_check.gd | CI |  |
+ | sim/core/tools/frame_check.gd | CI |  |
++| sim/core/tools/horde_body_check.gd | CI |  |
+ | sim/core/tools/horde_build_check.gd | CI |  |
+ | sim/core/tools/kick_check.gd | CI |  |
+ | sim/core/tools/launch_tier_check.gd | CI |  |
+@@ -138,30 +145,29 @@
+ | sim/core/tools/size_host_check.gd | CI |  |
+ | sim/core/tools/two_states_check.gd | CI + gate |  |
+ | sim/core/tools/well_check.gd | CI |  |
+-| sim/director/tools/a_press_check.gd | UNREVIEWED |  |
++| sim/director/tools/a_press_check.gd | CI |  |
+ | sim/director/tools/ai_inputs_check.gd | NOT RUN | Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict. |
+ | sim/director/tools/aim_throw_check.gd | CI |  |
+-| sim/director/tools/arc_check.gd | UNREVIEWED |  |
+-| sim/director/tools/arrive_check.gd | UNREVIEWED |  |
++| sim/director/tools/arc_check.gd | CI |  |
++| sim/director/tools/arrive_check.gd | CI |  |
+ | sim/director/tools/bark_reads_check.gd | CI |  |
+-| sim/director/tools/beam_ai_check.gd | UNREVIEWED |  |
+-| sim/director/tools/beam_front_check.gd | UNREVIEWED |  |
+-| sim/director/tools/beam_move_check.gd | UNREVIEWED |  |
++| sim/director/tools/beam_ai_check.gd | CI |  |
++| sim/director/tools/beam_front_check.gd | CI |  |
++| sim/director/tools/beam_move_check.gd | CI |  |
+ | sim/director/tools/beam_trial_check.gd | CI |  |
+ | sim/director/tools/blur_loop_check.gd | CI |  |
+-| sim/director/tools/carry_round_check.gd | UNREVIEWED |  |
++| sim/director/tools/carry_round_check.gd | CI |  |
+ | sim/director/tools/carryon_check.gd | CI |  |
+ | sim/director/tools/chase_tap_check.gd | CI |  |
+ | sim/director/tools/city_push_check.gd | UNREVIEWED |  |
+-| sim/director/tools/driver_check.gd | UNREVIEWED |  |
+-| sim/director/tools/ending_check.gd | UNREVIEWED |  |
+-| sim/director/tools/ending_team_check.gd | UNREVIEWED |  |
++| sim/director/tools/driver_check.gd | CI |  |
++| sim/director/tools/ending_check.gd | CI |  |
++| sim/director/tools/ending_team_check.gd | CI |  |
+ | sim/director/tools/flee_brink_check.gd | CI |  |
+-| sim/director/tools/flick_keep_check.gd | UNREVIEWED |  |
+-| sim/director/tools/flight_strike_check.gd | UNREVIEWED |  |
++| sim/director/tools/flick_keep_check.gd | CI |  |
++| sim/director/tools/flight_strike_check.gd | CI |  |
+ | sim/director/tools/floorlift_check.gd | CI + gate |  |
+-| sim/director/tools/follow_check.gd | UNREVIEWED |  |
+-| sim/director/tools/full_send_check.gd | UNREVIEWED |  |
++| sim/director/tools/full_send_check.gd | CI |  |
+ | sim/director/tools/grab_charge_check.gd | CI |  |
+ | sim/director/tools/hold_answer_check.gd | CI |  |
+ | sim/director/tools/horde_check.gd | CI |  |
+@@ -171,32 +177,32 @@
+ | sim/director/tools/launch_cost_check.gd | UNREVIEWED |  |
+ | sim/director/tools/launch_cuts_check.gd | UNREVIEWED |  |
+ | sim/director/tools/loader_check.gd | UNREVIEWED |  |
+-| sim/director/tools/location_check.gd | UNREVIEWED |  |
++| sim/director/tools/location_check.gd | CI |  |
+ | sim/director/tools/match_end_check.gd | CI |  |
+-| sim/director/tools/morning_fixes_check.gd | UNREVIEWED |  |
++| sim/director/tools/morning_fixes_check.gd | CI |  |
+ | sim/director/tools/neutral_aim_check.gd | CI |  |
+-| sim/director/tools/outside_check.gd | UNREVIEWED |  |
+-| sim/director/tools/pace_check.gd | UNREVIEWED |  |
+-| sim/director/tools/phrase_check.gd | UNREVIEWED |  |
++| sim/director/tools/outside_check.gd | CI |  |
++| sim/director/tools/pace_check.gd | CI |  |
++| sim/director/tools/phrase_check.gd | CI |  |
+ | sim/director/tools/plane_check.gd | CI |  |
+-| sim/director/tools/press_answers_check.gd | UNREVIEWED |  |
++| sim/director/tools/press_answers_check.gd | CI |  |
+ | sim/director/tools/press_decides_check.gd | CI |  |
+-| sim/director/tools/push_mode_check.gd | UNREVIEWED |  |
+-| sim/director/tools/reads_check.gd | UNREVIEWED |  |
+-| sim/director/tools/refusal_reasons_check.gd | UNREVIEWED |  |
++| sim/director/tools/push_mode_check.gd | CI |  |
++| sim/director/tools/reads_check.gd | CI |  |
++| sim/director/tools/refusal_reasons_check.gd | CI |  |
+ | sim/director/tools/relief_check.gd | UNREVIEWED |  |
+ | sim/director/tools/shot_dodge_check.gd | CI |  |
+ | sim/director/tools/sigvariants_check.gd | GATE |  |
+ | sim/director/tools/snap_rules_check.gd | CI |  |
+-| sim/director/tools/stance_check.gd | UNREVIEWED |  |
+-| sim/director/tools/stick_check.gd | UNREVIEWED |  |
+-| sim/director/tools/stick_lunge_check.gd | UNREVIEWED |  |
++| sim/director/tools/stance_check.gd | CI |  |
++| sim/director/tools/stick_check.gd | CI |  |
++| sim/director/tools/stick_lunge_check.gd | CI |  |
+ | sim/director/tools/stray_beam_check.gd | CI |  |
+-| sim/director/tools/strike_stages_check.gd | UNREVIEWED |  |
+-| sim/director/tools/sure_reach_check.gd | UNREVIEWED |  |
++| sim/director/tools/strike_stages_check.gd | CI |  |
++| sim/director/tools/sure_reach_check.gd | CI |  |
+ | sim/director/tools/swing_check.gd | UNREVIEWED |  |
+ | sim/director/tools/swing_landmark_check.gd | CI |  |
+-| sim/director/tools/swing_legal_check.gd | UNREVIEWED |  |
++| sim/director/tools/swing_legal_check.gd | CI |  |
+ | sim/director/tools/walk_check.gd | UNREVIEWED |  |
+ | sim/director/tools/wave1_levers_check.gd | CI |  |
+ | sim/input/test/agency_input_test.gd | CI + gate |  |
+@@ -247,6 +253,7 @@
+ | sim/input/test/struggle_test.gd | CI + gate |  |
+ | sim/input/test/t1_latency_test.gd | CI + gate |  |
+ | sim/input/test/take_back_claw_test.gd | CI + gate |  |
++| sim/input/test/target_tap_test.gd | CI + gate |  |
+ | sim/input/test/touch_full_test.gd | CI + gate |  |
+ | sim/input/test/touch_glue_test.gd | CI + gate |  |
+ | sim/input/test/touch_test.gd | CI + gate |  |
+@@ -304,6 +311,7 @@
+ | sim/world/tools/ground_check.gd | CI + gate |  |
+ | sim/world/tools/ground_props_check.gd | CI |  |
+ | sim/world/tools/host_check.gd | CI + gate |  |
++| sim/world/tools/hover_start_check.gd | CI |  |
+ | sim/world/tools/interior_check.gd | CI + gate |  |
+ | sim/world/tools/isect_check.gd | CI + gate |  |
+ | sim/world/tools/lake_dig_check.gd | CI |  |
+@@ -323,6 +331,7 @@
+ | sim/world/tools/node_warm_check.gd | CI |  |
+ | sim/world/tools/noise_check.gd | CI + gate |  |
+ | sim/world/tools/overlap_check.gd | CI |  |
++| sim/world/tools/pack_land_check.gd | CI |  |
+ | sim/world/tools/places_cache_check.gd | CI |  |
+ | sim/world/tools/planet_cache_check.gd | CI |  |
+ | sim/world/tools/planet_check.gd | CI + gate |  |
+@@ -335,6 +344,7 @@
+ | sim/world/tools/repeat_check.gd | CI + gate |  |
+ | sim/world/tools/ringpick_check.gd | CI + gate |  |
+ | sim/world/tools/rivers_check.gd | CI + gate |  |
++| sim/world/tools/roof_send_check.gd | CI |  |
+ | sim/world/tools/sea_level_check.gd | CI |  |
+ | sim/world/tools/sea_rules_check.gd | CI + gate |  |
+ | sim/world/tools/shore_level_check.gd | CI |  |
+@@ -344,6 +354,8 @@
+ | sim/world/tools/stagecheck.gd | CI + gate |  |
+ | sim/world/tools/step_check.gd | CI |  |
+ | sim/world/tools/store_check.gd | CI |  |
++| sim/world/tools/store_near_check.gd | CI |  |
++| sim/world/tools/store_near_rows_check.gd | CI |  |
+ | sim/world/tools/street_axis_check.gd | CI |  |
+ | sim/world/tools/struggle_dir_check.gd | CI |  |
+ | sim/world/tools/struggle_meet_check.gd | CI |  |
+diff --git a/tools/check-scripts-table-selftest.mjs b/tools/check-scripts-table-selftest.mjs
+index f7348fa0a..f849f5328 100644
+--- a/tools/check-scripts-table-selftest.mjs
++++ b/tools/check-scripts-table-selftest.mjs
+@@ -1,6 +1,6 @@
+ // Self-test of tools/check-scripts-table.mjs (A-CODE-04): the classification of check scripts into CI, gate, not run and unreviewed, and the ratchet. Pure; node only. CI runs it.
+ //   node tools/check-scripts-table-selftest.mjs
+-import { classify, markdown, namedByCiGlobs, namedInGate, namedInWorkflows, namedInWorldList, problems, PATTERN } from './check-scripts-table.mjs';
++import { classify, markdown, namedByCiGlobs, namedByRunner, namedInGate, namedInWorkflows, namedInWorldList, problems, PATTERN } from './check-scripts-table.mjs';
+ 
+ let ran = 0, failed = 0;
+ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+@@ -29,5 +29,18 @@ const gs = ['sim/input/test/a_test.gd', 'sim/input/test/slow_test.gd', 'ui/tools
+ check('a folder glob written in a workflow names its own folder\'s scripts, minus the exceptions', (() => { const r = namedByCiGlobs(['xargs ... sim/input/test/*_test.gd'], gs, gl); return r.size === 1 && r.has('sim/input/test/a_test.gd'); })());
+ check('a glob that no workflow writes names nothing', namedByCiGlobs(['nothing here'], gs, gl).size === 0);
+ check('no ciGlobs names nothing', namedByCiGlobs(['x'], gs, undefined).size === 0);
++check('a script a workflow only mentions in a comment is not in CI', namedInWorkflows(['      # later: render/tools/soak_check.gd\n      run: x.mjs'], scripts).size === 0);
++// Encounter's runner: what a step's --plan or --only takes from director-checks.json is in CI
++const rl = { checks: [{ check: 'k_check', plan: 'keep' }, { check: 'b_check', plan: 'beam' }, { check: 'o_check', plan: 'off' }, { check: 'long_check', plan: 'gate', limit: 1800 }] };
++const rs = ['sim/director/tools/k_check.gd', 'sim/director/tools/b_check.gd', 'sim/director/tools/o_check.gd', 'sim/director/tools/long_check.gd', 'sim/core/tools/k_check.gd'];
++const byRunner = (text) => [...namedByRunner([text], rl, rs)].map((s) => s.slice('sim/director/tools/'.length, -3)).join(' ');
++const RUN = 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director"';
++check('the runner with --plan takes the checks of those plans, in sim/director/tools only', byRunner(`  run: '${RUN} --plan=keep,beam --jobs=3'`) === 'k_check b_check', byRunner(`  run: '${RUN} --plan=keep,beam --jobs=3'`));
++check('a plan at the end of a quoted line is read without its quote', byRunner(`  run: '${RUN} --plan=off'`) === 'o_check');
++check('--only wins over --plan', byRunner(`run: ${RUN} --plan=keep --only=o_check`) === 'o_check');
++check('with neither, every check with no time limit of its own; --all takes those too', byRunner(`run: ${RUN}`) === 'k_check b_check o_check' && byRunner(`run: ${RUN} --all`) === 'k_check b_check o_check long_check');
++check('a command carried on to the next line is read whole', byRunner(`run: |\n  ${RUN} \\\n    --plan=beam`) === 'b_check');
++check('a comment, --list, --table and --self-test run nothing, and no runner step names nothing', ['# ' + RUN, `run: ${RUN} --list`, `run: ${RUN} --table`, 'run: node docs/director/tools/run-checks.mjs --self-test', 'run: node tools/x.mjs'].every((t) => byRunner(t) === ''));
++
+ console.log(failed ? `check-scripts self-test: ${failed} of ${ran} FAILED` : `check-scripts self-test ok: ${ran} checks`);
+ process.exit(failed ? 1 : 0);
+diff --git a/tools/check-scripts-table.mjs b/tools/check-scripts-table.mjs
+index 004c224d1..d9f636156 100644
+--- a/tools/check-scripts-table.mjs
++++ b/tools/check-scripts-table.mjs
+@@ -3,7 +3,8 @@
+ //   node tools/check-scripts-table.mjs [--write] [--check] [--json <file>]
+ //
+ // The scripts are every tracked *_check.gd, *check.gd and *_test.gd outside docs/ (262 on 2026-11-13, when CI named 116 of them). For each:
+-//   CI    a workflow file names the script (its path or its res:// path), or tools/world-checks.json lists it in its run list (the world job's loop)
++//   CI    a workflow file names the script (its path or its res:// path), or tools/world-checks.json lists it in its run list (the world job's loop), or a workflow step runs Encounter's runner
++//         (docs/director/tools/run-checks.mjs) with a plan or a name that takes it from docs/director/tools/director-checks.json
+ //   GATE  the landing gate names it (docs/ep/gate/run-gate.sh or render-gates.sh): its file name without .gd as a whole word, or a folder glob such as sim/input/test/*_test.gd
+ //   NOT RUN  neither, and tools/check-scripts.json gives the reason (a script run by hand on purpose: a soak, a measurement, a tool for one owner's park)
+ //   UNREVIEWED  neither and no reason: the owner has not said yet. The count may only go DOWN: `unreviewedMax` in tools/check-scripts.json is the ratchet; a new script that is not in CI, not in the gate and
+@@ -24,9 +25,12 @@ export function listScripts(repo = ROOT) {
+   return out.split('\0').filter((p) => p && PATTERN.test(p) && !p.startsWith('docs/')).map((p) => Buffer.from(p, 'latin1').toString('utf8')).sort();
+ }
+ 
+-/** The scripts a workflow's text names (paths, with or without res://). Pure. */
++/** A workflow's text without its comment lines: a script a comment mentions is not run by it. Pure. */
++const steps = (texts) => texts.join('\n').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
++
++/** The scripts a workflow's text names outside comments (paths, with or without res://). Pure. */
+ export function namedInWorkflows(texts, scripts) {
+-  const all = texts.join('\n');
++  const all = steps(texts);
+   return new Set(scripts.filter((s) => all.includes(s)));
+ }
+ 
+@@ -57,6 +61,26 @@ export function namedInGate(gateText, scripts) {
+   return new Set(scripts.filter(hit));
+ }
+ 
++export const RUNNER = 'docs/director/tools/run-checks.mjs';
++
++/** The scripts a workflow runs through Encounter's runner: a step that starts it runs the checks of director-checks.json that its --only names, or else its --plan, or else every one with no time
++ * limit of its own, as the runner picks them; they are in sim/director/tools. A comment line, --list, --table and --self-test start no check. Pure. */
++export function namedByRunner(texts, list, scripts) {
++  const rows = (list && list.checks) || [];
++  const names = new Set();
++  for (const line of texts.join('\n').replace(/\\\r?\n[ \t]*/g, ' ').split('\n')) {
++    const at = line.indexOf(`node ${RUNNER}`);
++    if (at < 0 || /^\s*#/.test(line)) continue;
++    const args = line.slice(at).split(/\s+/).slice(2).map((a) => a.replace(/["']+$/, ''));
++    if (args.some((a) => a === '--list' || a === '--table' || a === '--self-test')) continue;
++    const get = (k) => (args.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3).split(',').filter(Boolean);
++    const only = get('only');
++    const plans = get('plan');
++    for (const r of rows) if (only.length ? only.includes(r.check) : plans.length ? plans.includes(r.plan) : args.includes('--all') || r.limit === undefined) names.add(r.check);
++  }
++  return new Set(scripts.filter((s) => s.startsWith('sim/director/tools/') && names.has(basename(s, '.gd'))));
++}
++
+ /** The table rows: { path, status: 'CI' | 'GATE' | 'NOT RUN' | 'UNREVIEWED', reason } and the counts. Pure. */
+ export function classify(scripts, { ci, gate, reasons }) {
+   const rows = scripts.map((p) => {
+@@ -99,9 +123,10 @@ function build(repo = ROOT) {
+   const wf = join(repo, '.github', 'workflows');
+   const texts = existsSync(wf) ? readdirSync(wf).filter((n) => /\.ya?ml$/.test(n)).map((n) => readFileSync(join(wf, n), 'utf8')) : [];
+   let list = null; try { list = JSON.parse(readFileSync(join(repo, 'tools', 'world-checks.json'), 'utf8')); } catch { /* none */ }
++  let runner = null; try { runner = JSON.parse(readFileSync(join(repo, 'docs', 'director', 'tools', 'director-checks.json'), 'utf8')); } catch { /* none */ }
+   const gateText = ['run-gate.sh', 'render-gates.sh'].map((n) => { try { return readFileSync(join(repo, 'docs', 'ep', 'gate', n), 'utf8'); } catch { return ''; } }).join('\n');
+   const cfg = JSON.parse(readFileSync(CFG, 'utf8'));
+-  const ci = new Set([...namedInWorkflows(texts, scripts), ...namedInWorldList(list, scripts), ...namedByCiGlobs(texts, scripts, cfg.ciGlobs)]);
++  const ci = new Set([...namedInWorkflows(texts, scripts), ...namedInWorldList(list, scripts), ...namedByCiGlobs(texts, scripts, cfg.ciGlobs), ...namedByRunner(texts, runner, scripts)]);
+   const t = classify(scripts, { ci, gate: namedInGate(gateText, scripts), reasons: cfg.reasons || {} });
+   return { t, cfg };
+ }
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 13c26d08e..95a3c8882 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -1,6 +1,6 @@
+ {
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+-  "unreviewedMax": 54,
++  "unreviewedMax": 24,
+   "reasons": {
+     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
+     "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index f7e2b52e4..7a272f773 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -7,7 +7,7 @@
+     "flash-selftests": { "limitMin": 30, "budgetMin": 20, "measuredMin": "7.8", "runs": "45069273235" },
+     "flash-cases": { "limitMin": 30, "budgetMin": 20, "measuredMin": "9.7 to 13.6 a set (ai-1 13.6, ai-2 11.1, ai-3 9.7, scenes-1 10.3, scenes-2 10.6)", "runs": "45069273235" },
+     "flash": { "limitMin": 15, "budgetMin": 10, "measuredMin": "0.5", "runs": "45069273235" },
+-    "godot-parity": { "limitMin": 45, "budgetMin": 30, "measuredMin": "14.3", "runs": "45069273235" },
++    "godot-parity": { "limitMin": 45, "budgetMin": 30, "measuredMin": "16 on 49012049712; Encounter's director checks joined 2026-12-12 (about 5): about 21 expected", "runs": "49012049712" },
+     "godot-parity-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "16.4", "runs": "45069273235" },
+     "godot-parity-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "8 before the fall flight pair; 17 and 22 with it (the pair is about 12 on the slower run)", "runs": "48792273303, 48804307811, 48826138456" },
+     "godot-parity-d": { "limitMin": 45, "budgetMin": 30, "measuredMin": "21 to 27 with the pile-on calm check (60 to 80 s), which moved to godot-vfx-hash on 2026-12-11", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+@@ -19,7 +19,8 @@
+     "godot-audio-vfx": { "limitMin": 30, "budgetMin": 20, "measuredMin": "5.9", "runs": "45069273235" },
+     "godot-vfx-hash": { "limitMin": 60, "budgetMin": 40, "measuredMin": "19 to 25 for the hash check alone; the pile-on calm check joined 2026-12-11 (about 5 to 8 expected with Camera's carry rows); the next run re-measures it", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+     "orb-state": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: horde_check --trial alone, 13 to 21 expected (Encounter's 745 s with three runs at once, 1.3 times main's 10 to 16 on CI) plus the import; the first run measures it", "runs": "" },
+-    "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "11 to 14 on the first runs (48987008067, 48994137185, 48998591715) with fall_flight, its control, horde_build and horde_body; roof send, pack landing and seven audio checks joined 2026-12-12 (about 10 more: about 25 expected, the next run measures it); pile_calm, anim_check, horde_sound and coop_check join when their owners say (budget 30)", "runs": "48987008067, 48994137185, 48998591715" },
++    "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "11 to 14 on the first runs (48987008067, 48994137185, 48998591715) with fall_flight, its control, horde_build and horde_body; 20 to 23 with roof send, pack landing and seven audio checks (from 2026-12-12); a new Orb-state check goes to orb-state-c", "runs": "49005532793, 49012049712" },
++    "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: coop, target frame, Encounter's 28 director checks (about 5), pile-on calm (about 10) and anim_check (not run in CI before): about 20 plus anim_check, the first run measures it", "runs": "" },
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 27.5 (takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9, swing pair 11.3); after the rebalance expected about 16", "runs": "45069273235" },
+     "net-5": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.2 on 30f9c097 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20", "runs": "47067731910" },

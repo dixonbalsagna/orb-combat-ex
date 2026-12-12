@@ -1,19 +1,19 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-08)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
 
-349 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **266 run in CI**, 25 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **310 run in CI**, 23 more run in the landing gate only, 4 are deliberately not run (reason given), **24 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| audio/tools | 21 | 19 | 1 | 1 | 0 |
+| audio/tools | 21 | 20 | 0 | 1 | 0 |
 | net/tools | 13 | 13 | 0 | 0 | 0 |
-| render/anim/tools | 5 | 1 | 1 | 1 | 2 |
-| render/camera/tests | 19 | 19 | 0 | 0 | 0 |
-| render/tools | 30 | 5 | 20 | 0 | 5 |
+| render/anim/tools | 5 | 2 | 0 | 1 | 2 |
+| render/camera/tests | 21 | 21 | 0 | 0 | 0 |
+| render/tools | 33 | 8 | 20 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 25 | 21 | 0 | 0 | 4 |
-| sim/director/tools | 61 | 22 | 1 | 1 | 37 |
-| sim/input/test | 51 | 50 | 1 | 0 | 0 |
-| sim/world/tools | 111 | 111 | 0 | 0 | 0 |
+| sim/core/tools | 27 | 24 | 0 | 0 | 3 |
+| sim/director/tools | 60 | 50 | 1 | 1 | 8 |
+| sim/input/test | 52 | 51 | 1 | 0 | 0 |
+| sim/world/tools | 116 | 116 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
@@ -31,7 +31,7 @@
 | audio/tools/chunk_check.gd | CI |  |
 | audio/tools/coop_check.gd | CI |  |
 | audio/tools/horde_sound_check.gd | CI |  |
-| audio/tools/host_check.gd | GATE |  |
+| audio/tools/host_check.gd | CI + gate |  |
 | audio/tools/moments_check.gd | CI |  |
 | audio/tools/scene_check.gd | CI |  |
 | audio/tools/score_check.gd | CI |  |
@@ -57,7 +57,7 @@
 | net/tools/transport_check.gd | CI + gate |  |
 | net/tools/two_pc_check.gd | CI |  |
 | net/tools/word_check.gd | CI |  |
-| render/anim/tools/anim_check.gd | GATE |  |
+| render/anim/tools/anim_check.gd | CI + gate |  |
 | render/anim/tools/bake_check.gd | UNREVIEWED |  |
 | render/anim/tools/capsule_check.gd | CI |  |
 | render/anim/tools/socket_check.gd | UNREVIEWED |  |
@@ -70,6 +70,7 @@
 | render/camera/tests/own_pane_check.gd | CI |  |
 | render/camera/tests/peak_retry_check.gd | CI |  |
 | render/camera/tests/peak_shot_check.gd | CI |  |
+| render/camera/tests/pile_calm_check.gd | CI |  |
 | render/camera/tests/reduced_pan_cap_check.gd | CI |  |
 | render/camera/tests/reset_frame_check.gd | CI |  |
 | render/camera/tests/split_share_check.gd | CI |  |
@@ -81,6 +82,7 @@
 | render/camera/tests/swing_read_check.gd | CI |  |
 | render/camera/tests/swing_real_check.gd | CI |  |
 | render/camera/tests/swing_shot_check.gd | CI |  |
+| render/camera/tests/target_frame_check.gd | CI |  |
 | render/tools/after_check.gd | GATE |  |
 | render/tools/bark_check.gd | UNREVIEWED |  |
 | render/tools/city_check.gd | UNREVIEWED |  |
@@ -94,6 +96,7 @@
 | render/tools/flash_check.gd | GATE |  |
 | render/tools/flash_reg_check.gd | GATE |  |
 | render/tools/flight_check.gd | GATE |  |
+| render/tools/fore_line_check.gd | CI + gate |  |
 | render/tools/ground_check.gd | GATE |  |
 | render/tools/ground_link_check.gd | GATE |  |
 | render/tools/horde_draw_check.gd | GATE |  |
@@ -106,6 +109,8 @@
 | render/tools/pane_check.gd | GATE |  |
 | render/tools/patch_check.gd | GATE |  |
 | render/tools/props_check.gd | CI + gate |  |
+| render/tools/rebake_reach_check.gd | CI + gate |  |
+| render/tools/shadow_share_check.gd | CI + gate |  |
 | render/tools/shape_check.gd | GATE |  |
 | render/tools/sky_check.gd | GATE |  |
 | render/tools/stage_check.gd | GATE |  |
@@ -121,11 +126,13 @@
 | sim/core/tools/coop_check.gd | UNREVIEWED |  |
 | sim/core/tools/cross_check.gd | CI |  |
 | sim/core/tools/cross_end_check.gd | CI |  |
+| sim/core/tools/fall_flight_check.gd | CI |  |
 | sim/core/tools/field_static_check.gd | CI |  |
-| sim/core/tools/fights_check.gd | UNREVIEWED |  |
+| sim/core/tools/fights_check.gd | CI |  |
 | sim/core/tools/flee_check.gd | CI |  |
 | sim/core/tools/fork_check.gd | CI |  |
 | sim/core/tools/frame_check.gd | CI |  |
+| sim/core/tools/horde_body_check.gd | CI |  |
 | sim/core/tools/horde_build_check.gd | CI |  |
 | sim/core/tools/kick_check.gd | CI |  |
 | sim/core/tools/launch_tier_check.gd | CI |  |
@@ -138,30 +145,29 @@
 | sim/core/tools/size_host_check.gd | CI |  |
 | sim/core/tools/two_states_check.gd | CI + gate |  |
 | sim/core/tools/well_check.gd | CI |  |
-| sim/director/tools/a_press_check.gd | UNREVIEWED |  |
+| sim/director/tools/a_press_check.gd | CI |  |
 | sim/director/tools/ai_inputs_check.gd | NOT RUN | Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict. |
 | sim/director/tools/aim_throw_check.gd | CI |  |
-| sim/director/tools/arc_check.gd | UNREVIEWED |  |
-| sim/director/tools/arrive_check.gd | UNREVIEWED |  |
+| sim/director/tools/arc_check.gd | CI |  |
+| sim/director/tools/arrive_check.gd | CI |  |
 | sim/director/tools/bark_reads_check.gd | CI |  |
-| sim/director/tools/beam_ai_check.gd | UNREVIEWED |  |
-| sim/director/tools/beam_front_check.gd | UNREVIEWED |  |
-| sim/director/tools/beam_move_check.gd | UNREVIEWED |  |
+| sim/director/tools/beam_ai_check.gd | CI |  |
+| sim/director/tools/beam_front_check.gd | CI |  |
+| sim/director/tools/beam_move_check.gd | CI |  |
 | sim/director/tools/beam_trial_check.gd | CI |  |
 | sim/director/tools/blur_loop_check.gd | CI |  |
-| sim/director/tools/carry_round_check.gd | UNREVIEWED |  |
+| sim/director/tools/carry_round_check.gd | CI |  |
 | sim/director/tools/carryon_check.gd | CI |  |
 | sim/director/tools/chase_tap_check.gd | CI |  |
 | sim/director/tools/city_push_check.gd | UNREVIEWED |  |
-| sim/director/tools/driver_check.gd | UNREVIEWED |  |
-| sim/director/tools/ending_check.gd | UNREVIEWED |  |
-| sim/director/tools/ending_team_check.gd | UNREVIEWED |  |
+| sim/director/tools/driver_check.gd | CI |  |
+| sim/director/tools/ending_check.gd | CI |  |
+| sim/director/tools/ending_team_check.gd | CI |  |
 | sim/director/tools/flee_brink_check.gd | CI |  |
-| sim/director/tools/flick_keep_check.gd | UNREVIEWED |  |
-| sim/director/tools/flight_strike_check.gd | UNREVIEWED |  |
+| sim/director/tools/flick_keep_check.gd | CI |  |
+| sim/director/tools/flight_strike_check.gd | CI |  |
 | sim/director/tools/floorlift_check.gd | CI + gate |  |
-| sim/director/tools/follow_check.gd | UNREVIEWED |  |
-| sim/director/tools/full_send_check.gd | UNREVIEWED |  |
+| sim/director/tools/full_send_check.gd | CI |  |
 | sim/director/tools/grab_charge_check.gd | CI |  |
 | sim/director/tools/hold_answer_check.gd | CI |  |
 | sim/director/tools/horde_check.gd | CI |  |
@@ -171,32 +177,32 @@
 | sim/director/tools/launch_cost_check.gd | UNREVIEWED |  |
 | sim/director/tools/launch_cuts_check.gd | UNREVIEWED |  |
 | sim/director/tools/loader_check.gd | UNREVIEWED |  |
-| sim/director/tools/location_check.gd | UNREVIEWED |  |
+| sim/director/tools/location_check.gd | CI |  |
 | sim/director/tools/match_end_check.gd | CI |  |
-| sim/director/tools/morning_fixes_check.gd | UNREVIEWED |  |
+| sim/director/tools/morning_fixes_check.gd | CI |  |
 | sim/director/tools/neutral_aim_check.gd | CI |  |
-| sim/director/tools/outside_check.gd | UNREVIEWED |  |
-| sim/director/tools/pace_check.gd | UNREVIEWED |  |
-| sim/director/tools/phrase_check.gd | UNREVIEWED |  |
+| sim/director/tools/outside_check.gd | CI |  |
+| sim/director/tools/pace_check.gd | CI |  |
+| sim/director/tools/phrase_check.gd | CI |  |
 | sim/director/tools/plane_check.gd | CI |  |
-| sim/director/tools/press_answers_check.gd | UNREVIEWED |  |
+| sim/director/tools/press_answers_check.gd | CI |  |
 | sim/director/tools/press_decides_check.gd | CI |  |
-| sim/director/tools/push_mode_check.gd | UNREVIEWED |  |
-| sim/director/tools/reads_check.gd | UNREVIEWED |  |
-| sim/director/tools/refusal_reasons_check.gd | UNREVIEWED |  |
+| sim/director/tools/push_mode_check.gd | CI |  |
+| sim/director/tools/reads_check.gd | CI |  |
+| sim/director/tools/refusal_reasons_check.gd | CI |  |
 | sim/director/tools/relief_check.gd | UNREVIEWED |  |
 | sim/director/tools/shot_dodge_check.gd | CI |  |
 | sim/director/tools/sigvariants_check.gd | GATE |  |
 | sim/director/tools/snap_rules_check.gd | CI |  |
-| sim/director/tools/stance_check.gd | UNREVIEWED |  |
-| sim/director/tools/stick_check.gd | UNREVIEWED |  |
-| sim/director/tools/stick_lunge_check.gd | UNREVIEWED |  |
+| sim/director/tools/stance_check.gd | CI |  |
+| sim/director/tools/stick_check.gd | CI |  |
+| sim/director/tools/stick_lunge_check.gd | CI |  |
 | sim/director/tools/stray_beam_check.gd | CI |  |
-| sim/director/tools/strike_stages_check.gd | UNREVIEWED |  |
-| sim/director/tools/sure_reach_check.gd | UNREVIEWED |  |
+| sim/director/tools/strike_stages_check.gd | CI |  |
+| sim/director/tools/sure_reach_check.gd | CI |  |
 | sim/director/tools/swing_check.gd | UNREVIEWED |  |
 | sim/director/tools/swing_landmark_check.gd | CI |  |
-| sim/director/tools/swing_legal_check.gd | UNREVIEWED |  |
+| sim/director/tools/swing_legal_check.gd | CI |  |
 | sim/director/tools/walk_check.gd | UNREVIEWED |  |
 | sim/director/tools/wave1_levers_check.gd | CI |  |
 | sim/input/test/agency_input_test.gd | CI + gate |  |
@@ -247,6 +253,7 @@
 | sim/input/test/struggle_test.gd | CI + gate |  |
 | sim/input/test/t1_latency_test.gd | CI + gate |  |
 | sim/input/test/take_back_claw_test.gd | CI + gate |  |
+| sim/input/test/target_tap_test.gd | CI + gate |  |
 | sim/input/test/touch_full_test.gd | CI + gate |  |
 | sim/input/test/touch_glue_test.gd | CI + gate |  |
 | sim/input/test/touch_test.gd | CI + gate |  |
@@ -304,6 +311,7 @@
 | sim/world/tools/ground_check.gd | CI + gate |  |
 | sim/world/tools/ground_props_check.gd | CI |  |
 | sim/world/tools/host_check.gd | CI + gate |  |
+| sim/world/tools/hover_start_check.gd | CI |  |
 | sim/world/tools/interior_check.gd | CI + gate |  |
 | sim/world/tools/isect_check.gd | CI + gate |  |
 | sim/world/tools/lake_dig_check.gd | CI |  |
@@ -323,6 +331,7 @@
 | sim/world/tools/node_warm_check.gd | CI |  |
 | sim/world/tools/noise_check.gd | CI + gate |  |
 | sim/world/tools/overlap_check.gd | CI |  |
+| sim/world/tools/pack_land_check.gd | CI |  |
 | sim/world/tools/places_cache_check.gd | CI |  |
 | sim/world/tools/planet_cache_check.gd | CI |  |
 | sim/world/tools/planet_check.gd | CI + gate |  |
@@ -335,6 +344,7 @@
 | sim/world/tools/repeat_check.gd | CI + gate |  |
 | sim/world/tools/ringpick_check.gd | CI + gate |  |
 | sim/world/tools/rivers_check.gd | CI + gate |  |
+| sim/world/tools/roof_send_check.gd | CI |  |
 | sim/world/tools/sea_level_check.gd | CI |  |
 | sim/world/tools/sea_rules_check.gd | CI + gate |  |
 | sim/world/tools/shore_level_check.gd | CI |  |
@@ -344,6 +354,8 @@
 | sim/world/tools/stagecheck.gd | CI + gate |  |
 | sim/world/tools/step_check.gd | CI |  |
 | sim/world/tools/store_check.gd | CI |  |
+| sim/world/tools/store_near_check.gd | CI |  |
+| sim/world/tools/store_near_rows_check.gd | CI |  |
 | sim/world/tools/street_axis_check.gd | CI |  |
 | sim/world/tools/struggle_dir_check.gd | CI |  |
 | sim/world/tools/struggle_meet_check.gd | CI |  |
