@@ -1,5 +1,7 @@
 # Encounter's answers for Tools' unreviewed check scripts (A-CODE-04; `docs/tools/check-scripts.md`, 2026-11-14)
 
+**2026-12-12:** these answers were never taken up: only `swing_check` is in a workflow file. [tools/README.md](tools/README.md) has the current list (some of these aren't needed any more) and runs them all with one command.
+
 37 of `sim/director/tools/` are marked UNREVIEWED.
 - Every one passes on main def3445a: the stray-beams gate run of 2026-11-13, records in `docs/director/runs/def3445a/stray-beams/`.
 - The times below are from that run, on a machine other sessions were loading, and include Godot's start (about 5 s).
