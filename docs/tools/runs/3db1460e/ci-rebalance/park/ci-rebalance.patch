@@ -1,0 +1,572 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index dd2d72226..082eaf51e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -337,7 +337,7 @@ jobs:
+   godot-parity:
+     name: Godot headless checks 1 of 3 (GDScript parity, places)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; measured 16 on run 49012049712 (GDScript parity 14.9), about 21 with Encounter's director checks
++    timeout-minutes: 45   # budget 30 min; about 22: 30.8 on run 49033167537 with the director checks, now in godot-director
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -358,14 +358,11 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd -- --negative-control'
+       - name: Places check (buildings at every place, the spatial index against a walk of them all, after a swing and a restore; the far poses; the hash)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/places_check.gd'
+-      # Encounter's runner (docs/director/tools/README.md): every check of director-checks.json in the plans named, 3 at a time, on the checkout as imported. A red or broken one fails the step and is named in the log, with its failing rows.
+-      - name: "Encounter's director checks (28: every one in the plans keep, beam and 2v2; a red one is named at the end of this log; about 5 min)"
+-        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+ 
+   godot-parity-b:
+-    name: Godot headless checks 1 of 3, b (two states, kick, replays)
++    name: Godot headless checks 1 of 3, b (kick, replays, rules, ballistic)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; measured 15.6 on run 45053322332 (two states 4.5 and 7.2, kick 1.1, replays 1.1 and 1.6)
++    timeout-minutes: 45   # budget 30 min; about 20: two states went to godot-states on 2026-12-12; ballistic shots (6.4) and Simulation's three came
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -374,10 +371,6 @@ jobs:
+       # A fresh clone has no class cache: the import pass registers the class_name scripts.
+       - name: Import project
+         run: '"$GODOT" --headless --path . --import'
+-      - name: Two states in one process (rollbacks, snapshots read late and one restored into another state match a straight run)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd'
+-      - name: Two states in one process, negative control (three deliberate breaks must be caught)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd -- --negative-control'
+       - name: Kick check (the kick and the coin turn, each row of the table, two runs with one hash, a rollback across kicks and plants, off equals no word of it)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/kick_check.gd'
+       - name: Gravity well check (sizes, zones, every arm of the draw, the switch; two runs, a rollback and a replay with the well on)
+@@ -395,11 +388,27 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/carryon_check.gd'
+       - name: 'Blur loop (the blur plays its own ender once a string, and the cap of 5 holds on unpressed links; Encounter blur-loop, window 3)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/blur_loop_check.gd'
++      # Simulation's three that ran nowhere (docs/sim/runs/473fbc457/loose-checks/park; cross_rules_check was coop_check). Main's data: each sets its own mode, world and switches. About 3 minutes.
++      - name: Ceiling check (the launch planner's height table is never under the ground, and every predicted flight is the same with it and without it; planets 7 and 12)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ceil_check.gd'
++      - name: Ceiling check, negative control (forgotten rims, a cut table and dropped records must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/ceil_check.gd -- --negative-control'
++      - name: Cross rules check (a two-fight match's own switches, its time cap on one clock, each fight's events shown once)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_rules_check.gd'
++      - name: Cross rules check, negative control (three deliberate breaks must be caught)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_rules_check.gd -- --negative-control'
++      - name: Loop check (the flight strike's arc, over and under, flat and on slopes; its ticks, its step, the ground, a rollback)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/loop_check.gd'
++      - name: Loop check, negative control (a loop with no half circle must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/loop_check.gd -- --negative-control'
++      # Moved from godot-roll-render-c (3 of 3, c) on 2026-12-12: that job was at 35 minutes.
++      - name: 'Ballistic shots (behind its switch: seekers, lobs, the charged crater, cover; the golden unmoved with it off; Simulation brief 4, about 4 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ballistic_check.gd'
+ 
+   godot-parity-c:
+-    name: Godot headless checks 1 of 3, c (fork, memos, chase)
++    name: Godot headless checks 1 of 3, c (fork, memos, chase, grab)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; the camera checks moved to godot-parity-d on 2026-12-10: this job ran 26.5 min on run 48449406980 (8a36c8644) and the 19 camera steps were 18.6 of it; what is left is about 8 (fork 2.6, memo 1.2, chase 3.4, set-up 0.6)
++    timeout-minutes: 45   # budget 30 min; about 20: 13.5 on run 49033167537, and grab and charges (6.3) since
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -427,6 +436,9 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
+       - name: "Fall flight, negative control (a flier nudged at the carry must differ from its flight in place)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
++      # Moved from godot-roll-render-c (3 of 3, c) on 2026-12-12: that job was at 35 minutes.
++      - name: 'Grab and charges (behind its switch: grab-charge, the answers to a hold, runners and the brink; CI size, about 3 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci'
+ 
+   # The camera checks, split from godot-parity-c on 2026-12-10 (the job ran 26.5 of its 30 minutes on run 48449406980, so the next camera check would have gone over its budget). A new camera check goes here.
+   godot-parity-d:
+@@ -482,9 +494,9 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_fight_check.gd'
+ 
+   godot-sim:
+-    name: Godot headless checks 2 of 3 (power, press, records, cross-fight, field)
++    name: Godot headless checks 2 of 3 (power, press, records, two fights, controls)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; measured 14-18 (two thirds of the limit): A-TOOLS-08, 2026-11-14, plus about 4 for the three wave 1 checks (2026-11-29); the one job it came from ran 43 to 63 minutes under a limit of 75
++    timeout-minutes: 45   # budget 30 min; about 17: 24.7 on run 49033167537 with cross and field static, now in godot-states
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -503,20 +515,10 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/rec_check.gd'
+       - name: Rec check, negative control (an emptied coarse grid must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/rec_check.gd -- --negative-control'
+-      - name: Cross check (teams by starting slot, shots from outside, replays; Simulation cross-fights)
+-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
+-      - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd -- --negative-control'
+       - name: Fights check (two fights on one line; each is the one-on-one of its seed while they are apart, every field goes with its fight, a rollback across holds; short run)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --ci'
+       - name: Fights check, negative control (a draw from the wrong stream and a wrong shot number must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --negative-control'
+-      - name: Field static check (the second memo and the split of the field give what a fresh read gives, on planets 7 and 12; Simulation field-static)
+-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd'
+-      - name: Field static check, negative control (a kept ground without the store's delta must be seen)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control'
+-      - name: Field static check, negative control (a levelled floor bounded as before must be seen read above the table)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control-ceil'
+       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
+       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)
+@@ -541,7 +543,7 @@ jobs:
+   godot-sim-b:
+     name: Godot headless checks 2 of 3, b (flee, landmark swing, aim, dodge, wave 1, beam segments)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; split from godot-sim on 2026-12-01: that job was cancelled at its 45-minute limit on 1c9ff07f and c5733aa2 (runs 46739295100, 46726370260)
++    timeout-minutes: 45   # budget 30 min; about 12: 26.3 on run 49033167537 with the horde pair, now in godot-horde
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -576,15 +578,103 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
+       - name: "Horde bodies set up (every switch a body holds state for, on: each refill and a seat made fresh equal a new match's body; Orb's trial switches in a Pile-On, every body holds its well and flee state, no SCRIPT ERROR; Simulation, horde-body-setup; under 1 min)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
+-      - name: 'Horde (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+-      - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
+-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
+       - name: "Horde jump row (no seat or pack body in the fight moves more than 600 units in a tick: no rush homes on a body parked away; Camera's find; under 1 min)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
+       - name: Horde jump row, negative control (rushes left homing on away bodies must make a body jump)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'
+ 
++  # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
++  godot-horde:
++    name: Godot headless checks, the horde (on main's data)
++    runs-on: ubuntu-24.04
++    timeout-minutes: 45   # budget 30 min; the two steps were 12.2 and 1.8 on run 49033167537: about 16
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # A fresh clone has no class cache: the import pass registers the class_name scripts.
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: 'Horde (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
++      - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
++
++  # Split from godot-parity-b and godot-sim on 2026-12-12.
++  godot-states:
++    name: Godot headless checks, two states, cross-fight and field static
++    runs-on: ubuntu-24.04
++    timeout-minutes: 45   # budget 30 min; two states 4.4 and 7.3, field static 3.6 and 0.8, cross 2.9 on run 49033167537: about 21
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # A fresh clone has no class cache: the import pass registers the class_name scripts.
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: Two states in one process (rollbacks, snapshots read late and one restored into another state match a straight run)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd'
++      - name: Two states in one process, negative control (three deliberate breaks must be caught)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd -- --negative-control'
++      - name: Cross check (teams by starting slot, shots from outside, replays; Simulation cross-fights)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
++      - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd -- --negative-control'
++      - name: Field static check (the second memo and the split of the field give what a fresh read gives, on planets 7 and 12; Simulation field-static)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd'
++      - name: Field static check, negative control (a kept ground without the store's delta must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control'
++      - name: Field static check, negative control (a levelled floor bounded as before must be seen read above the table)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control-ceil'
++
++  # Added 2026-12-12: Encounter's runner out of godot-parity (31 minutes of 30), Animation's two, and every UI step out of godot-audio-vfx (23 minutes of 20).
++  godot-director:
++    name: Godot headless checks, director checks, animation reads and UI
++    runs-on: ubuntu-24.04
++    timeout-minutes: 45   # budget 30 min; director 8.6, UI about 6.5 and animation about 1 on run 49033167537 (UI's were in godot-audio-vfx): about 18
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # A fresh clone has no class cache: the import pass registers the class_name scripts.
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      # Encounter's runner (docs/director/tools/README.md): every check of director-checks.json in the plans named, 3 at a time, on the checkout as imported. A red or broken one fails the step and is named in the log, with its failing rows.
++      - name: "Encounter's director checks (28: every one in the plans keep, beam and 2v2; a red one is named at the end of this log; about 5 min)"
++        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
++      # Animation's two that ran nowhere (docs/animation/runs/8a7a3b2f/loose-checks/park): the lazy bake against the eager one through a file (the hash differs between machines, so none is written down).
++      - name: 'Lazy bake, part 1 (the eager bake writes its poses; about 10 s)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/bake_check.gd -- --eager-bake --out="$RUNNER_TEMP/bake-eager.json"'
++      - name: 'Lazy bake, part 2 (the lazy bake the game uses gives the same poses as the eager bake every tool uses; about 10 s)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/bake_check.gd -- --lazy-bake --against="$RUNNER_TEMP/bake-eager.json"'
++      - name: 'Socket reach (hand and foot reach the chest with the body''s own lean and step-in; about 30 s)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/socket_check.gd'
++      - name: 'Settings survive a real restart (the game run twice on one data folder; UI)'
++        timeout-minutes: 10
++        run: |
++          export ORB_RUN_DATA="$RUNNER_TEMP/orb-run-data/restart"
++          node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=save
++          node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=check
++      - name: 'Text size (every Settings help and the start menu fit at each text size, the Rail''s four places; UI)'
++        run: 'node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script res://ui/tools/text_size_check.gd'
++      - name: 'Computer level (the menu''s level reaches the match, one-on-one and Pile-On; UI)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/difficulty_check.gd'
++      - name: 'HUD cost savings draw the same picture (1280 by 720, with a Pile-On; UI)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/frame_cost_check.gd'
++      - name: 'Planet load waits without touching the sim (UI)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/load_check.gd'
++      - name: 'Read-ahead of a calm turn changes no state (UI)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/read_ahead_check.gd'
++      - name: 'The pseudo-locale switch reads the right tables, off and on (UI)'
++        run: |
++          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd
++          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd -- --pseudo-locale
++      - name: 'Longer-language layouts: no new overflow, and the list only shrinks (Accessibility)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/l10n/overflow_check.gd'
++
+   godot-roll-render:
+     name: Godot headless checks 3 of 3 (rollback, field rollback)
+     runs-on: ubuntu-24.04
+@@ -670,7 +760,7 @@ jobs:
+   godot-roll-render-c:
+     name: Godot headless checks 3 of 3, c (bark reads, wave 1 trials)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 60   # budget 40 min; the bark reads are ONE step of 26.4 minutes on run 45069273235 (9.0 on d168a518, 18.6 on bce578a7, 26.4 now: it grows with the runner and the planet), which cannot be cut here, so the limit is 60; its owner is asked whether it can run fewer matches
++    timeout-minutes: 60   # budget 30 min; about 22: 34.7 on run 49033167537 with ballistic shots and grab and charges, now in godot-parity-b and -c. The bark reads are one step that has run 8 to 26 minutes, so the limit stays 60
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -689,12 +779,8 @@ jobs:
+       - name: 'Size host check (the planet made ahead is keyed by its size; New match keeps the picked size; Simulation size-host)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/size_host_check.gd'
+       # Moved from godot-roll-render (3 of 3) on 2026-11-30: that job was cancelled at its 45-minute limit on run 46476721076 (23f4848b), inside Grab and charges; hold answer alone took 16.5 min on a slow runner.
+-      - name: 'Ballistic shots (behind its switch: seekers, lobs, the charged crater, cover; the golden unmoved with it off; Simulation brief 4, about 4 min)'
+-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ballistic_check.gd'
+       - name: 'Beam trial (behind its switch: the beam plays in the space between the fighters, struggles, fire-back, the computer fires its own; CI size, about 3 min)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_trial_check.gd -- --ci'
+-      - name: 'Grab and charges (behind its switch: grab-charge, the answers to a hold, runners and the brink; CI size, about 3 min)'
+-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci'
+ 
+ 
+   # The audio and VFX checks (A-CODE-04: the owners' answers, 2026-11-14): each is a headless script that ends with a non-zero exit when a check fails; tools/gate.mjs adds the SCRIPT ERROR count.
+@@ -704,7 +790,7 @@ jobs:
+   godot-audio-vfx:
+     name: Godot headless checks (audio sets and VFX effects)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 30   # budget 20 min; measured 9 on run 45053322332 (the 13 audio checks and the effects check; the hash check left out)
++    timeout-minutes: 30   # budget 20 min; about 16: 22.8 on run 49033167537 with UI's steps, now in godot-director
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -754,28 +840,6 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/audio_proof_main.gd'
+       - name: VFX effects check (the effects that have no picture test)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
+-      - name: 'Settings survive a real restart (the game run twice on one data folder; UI)'
+-        timeout-minutes: 10
+-        run: |
+-          export ORB_RUN_DATA="$RUNNER_TEMP/orb-run-data/restart"
+-          node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=save
+-          node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=check
+-      - name: 'Text size (every Settings help and the start menu fit at each text size, the Rail''s four places; UI)'
+-        run: 'node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script res://ui/tools/text_size_check.gd'
+-      - name: 'Computer level (the menu''s level reaches the match, one-on-one and Pile-On; UI)'
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/difficulty_check.gd'
+-      - name: 'HUD cost savings draw the same picture (1280 by 720, with a Pile-On; UI)'
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/frame_cost_check.gd'
+-      - name: 'Planet load waits without touching the sim (UI)'
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/load_check.gd'
+-      - name: 'Read-ahead of a calm turn changes no state (UI)'
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/read_ahead_check.gd'
+-      - name: 'The pseudo-locale switch reads the right tables, off and on (UI)'
+-        run: |
+-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd
+-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/pseudo_switch_check.gd -- --pseudo-locale
+-      - name: 'Longer-language layouts: no new overflow, and the list only shrinks (Accessibility)'
+-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/l10n/overflow_check.gd'
+ 
+   # The VFX hash check alone (render/vfx/tools/hash_check.gd: four seeds, each the sim alone and five scene runs, then the split screen). One process, one aggregate verdict (the effects must have run in at least one seed), so it cannot be cut by seed here without a change in the check itself (VFX's). Run 45053322332: 18.2 minutes on d168a518 (the last green run), still running at 21.0 on bce578a7 (GW1b) when its old job hit 30. Its measured time is to be recorded from the first run of this job; local, on the planet: 590 to 847 s.
+   godot-vfx-hash:
+@@ -864,9 +928,9 @@ jobs:
+ 
+   # Added 2026-12-12: the checks that pass in Orb's full state and did not fit the job above, and Encounter's director checks in that state.
+   orb-state-c:
+-    name: Orb's full state 3 (director checks, camera, animation, co-op)
++    name: Orb's full state 3 (director checks, camera, co-op, UI)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; expected about 20 plus anim_check, which has not run in CI before: the first run measures it
++    timeout-minutes: 45   # budget 30 min; about 21 without anim_check (run 49033167537: coop 0.6, target frame 1.8, director 6.5, pile_calm 8.8, then UI's two)
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -887,8 +951,8 @@ jobs:
+         run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+       - name: "Camera pile-on calm, in Orb's state (about 10 min)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
+-      - name: "Animation check, in Orb's state (real matches through the full scene)"
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'
++      # anim_check (render/anim/tools/anim_check.gd) is NOT in this list for now: it ran 27 minutes here without ending (run 49033167537). It runs in Orb's state once a night (.github/workflows/orb-nightly.yml), which gates no
++      # deploy. It comes back to every push, in parts, when Animation's --part=i/n split lands.
+       - name: "Computer level, in Orb's state (about 2 min)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/difficulty_check.gd'
+       - name: "HUD cost savings, in Orb's state (about 1 min)"
+@@ -1245,7 +1309,7 @@ jobs:
+ 
+   deploy:
+     name: Deploy to GitHub Pages
+-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, net, net-b, net-2, net-3, net-4, net-5, world, site]
++    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, net, net-b, net-2, net-3, net-4, net-5, world, site]
+     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+diff --git a/.github/workflows/orb-nightly.yml b/.github/workflows/orb-nightly.yml
+new file mode 100644
+index 000000000..1d77f20ff
+--- /dev/null
++++ b/.github/workflows/orb-nightly.yml
+@@ -0,0 +1,39 @@
++# Checks of Orb's full state that are too long for every push, once a night on main. Now: Animation's check (render/anim/tools/anim_check.gd), which ran 27 minutes on a runner without ending (CI run 49033167537,
++# 2026-12-12) and held the deploy. It goes back into ci.yml, in parts, when Animation's --part=i/n split lands. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a
++# failed scheduled run.
++name: Orb's state nightly
++
++on:
++  schedule:
++    - cron: '11 5 * * *'   # every night, 05:11 UTC (after the flash and camera nightlies start)
++  workflow_dispatch:
++
++permissions:
++  contents: read
++
++defaults:
++  run:
++    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`: a failing command before a pipe fails the step
++
++jobs:
++  anim-check:
++    name: Animation check in Orb's full state
++    runs-on: ubuntu-24.04
++    timeout-minutes: 150   # not measured to the end: it was cancelled after 27 minutes; the first night measures it
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++      # Orb's full state, as in ci.yml: the first step after the checkout, and the last thing here that touches a file.
++      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
++        run: node tools/orb-state.mjs .
++      - name: Orb's state is fully on (a second read, no key off)
++        run: node tools/orb-state.mjs . --check
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: "Animation check, in Orb's state (real matches through the full scene)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'
+diff --git a/docs/tools/check-scripts.md b/docs/tools/check-scripts.md
+index 9ac6dca6b..e8857f867 100644
+--- a/docs/tools/check-scripts.md
++++ b/docs/tools/check-scripts.md
+@@ -1,16 +1,16 @@
+ # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
+ 
+-361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **317 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **10 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
++361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **322 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **5 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+ 
+ | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
+ | :--- | ---: | ---: | ---: | ---: | ---: |
+ | audio/tools | 21 | 20 | 0 | 1 | 0 |
+ | net/tools | 13 | 13 | 0 | 0 | 0 |
+-| render/anim/tools | 5 | 2 | 0 | 1 | 2 |
++| render/anim/tools | 5 | 4 | 0 | 1 | 0 |
+ | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
+ | render/tools | 33 | 8 | 20 | 0 | 5 |
+ | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
+-| sim/core/tools | 27 | 24 | 0 | 0 | 3 |
++| sim/core/tools | 27 | 27 | 0 | 0 | 0 |
+ | sim/director/tools | 60 | 51 | 1 | 8 | 0 |
+ | sim/input/test | 52 | 51 | 1 | 0 | 0 |
+ | sim/world/tools | 116 | 116 | 0 | 0 | 0 |
+@@ -31,7 +31,7 @@
+ | audio/tools/chunk_check.gd | CI |  |
+ | audio/tools/coop_check.gd | CI |  |
+ | audio/tools/horde_sound_check.gd | CI |  |
+-| audio/tools/host_check.gd | CI + gate |  |
++| audio/tools/host_check.gd | CI |  |
+ | audio/tools/moments_check.gd | CI |  |
+ | audio/tools/scene_check.gd | CI |  |
+ | audio/tools/score_check.gd | CI |  |
+@@ -44,11 +44,11 @@
+ | audio/tools/warm_check.gd | CI |  |
+ | audio/tools/web_policy_check.gd | CI |  |
+ | audio/tools/world_check.gd | CI |  |
+-| net/tools/addr_check.gd | CI + gate |  |
++| net/tools/addr_check.gd | CI |  |
+ | net/tools/delay_check.gd | CI + gate |  |
+ | net/tools/desync_check.gd | CI + gate |  |
+-| net/tools/discovery_check.gd | CI + gate |  |
+-| net/tools/enet_check.gd | CI + gate |  |
++| net/tools/discovery_check.gd | CI |  |
++| net/tools/enet_check.gd | CI |  |
+ | net/tools/lan_cards_check.gd | CI |  |
+ | net/tools/lan_check.gd | CI |  |
+ | net/tools/rollback_check.gd | CI + gate |  |
+@@ -58,9 +58,9 @@
+ | net/tools/two_pc_check.gd | CI |  |
+ | net/tools/word_check.gd | CI |  |
+ | render/anim/tools/anim_check.gd | CI + gate |  |
+-| render/anim/tools/bake_check.gd | UNREVIEWED |  |
++| render/anim/tools/bake_check.gd | CI |  |
+ | render/anim/tools/capsule_check.gd | CI |  |
+-| render/anim/tools/socket_check.gd | UNREVIEWED |  |
++| render/anim/tools/socket_check.gd | CI |  |
+ | render/anim/tools/water_tile_check.gd | NOT RUN | Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21). |
+ | render/camera/tests/chase_rush_check.gd | CI |  |
+ | render/camera/tests/cross_ko_check.gd | CI |  |
+@@ -122,10 +122,10 @@
+ | sim/core/tools/beam_segments_check.gd | CI |  |
+ | sim/core/tools/box_turn_check.gd | CI |  |
+ | sim/core/tools/brink_act_check.gd | CI |  |
+-| sim/core/tools/ceil_check.gd | UNREVIEWED |  |
++| sim/core/tools/ceil_check.gd | CI |  |
+ | sim/core/tools/cross_check.gd | CI |  |
+ | sim/core/tools/cross_end_check.gd | CI |  |
+-| sim/core/tools/cross_rules_check.gd | UNREVIEWED |  |
++| sim/core/tools/cross_rules_check.gd | CI |  |
+ | sim/core/tools/fall_flight_check.gd | CI |  |
+ | sim/core/tools/field_static_check.gd | CI |  |
+ | sim/core/tools/fights_check.gd | CI |  |
+@@ -136,9 +136,9 @@
+ | sim/core/tools/horde_build_check.gd | CI |  |
+ | sim/core/tools/kick_check.gd | CI |  |
+ | sim/core/tools/launch_tier_check.gd | CI |  |
+-| sim/core/tools/loop_check.gd | UNREVIEWED |  |
++| sim/core/tools/loop_check.gd | CI |  |
+ | sim/core/tools/memo_check.gd | CI |  |
+-| sim/core/tools/places_check.gd | CI + gate |  |
++| sim/core/tools/places_check.gd | CI |  |
+ | sim/core/tools/power_check.gd | CI |  |
+ | sim/core/tools/rec_check.gd | CI |  |
+ | sim/core/tools/replay_xproc_check.gd | CI + gate |  |
+@@ -257,7 +257,7 @@
+ | sim/input/test/touch_full_test.gd | CI + gate |  |
+ | sim/input/test/touch_glue_test.gd | CI + gate |  |
+ | sim/input/test/touch_test.gd | CI + gate |  |
+-| sim/world/tools/after_check.gd | CI + gate |  |
++| sim/world/tools/after_check.gd | CI |  |
+ | sim/world/tools/arena_check.gd | CI + gate |  |
+ | sim/world/tools/b_check.gd | CI + gate |  |
+ | sim/world/tools/beam_grid_check.gd | CI |  |
+diff --git a/tools/check-scripts-table-selftest.mjs b/tools/check-scripts-table-selftest.mjs
+index f849f5328..f9bfd5660 100644
+--- a/tools/check-scripts-table-selftest.mjs
++++ b/tools/check-scripts-table-selftest.mjs
+@@ -11,7 +11,15 @@ const ci = new Set([...namedInWorkflows(['run: godot --script res://sim/core/too
+ check('a workflow naming the script by its res:// path puts it in CI; the world run list names scripts without folder or extension', ci.has('sim/core/tools/parity.gd') && ci.has('sim/world/tools/a_check.gd') && !ci.has('sim/world/tools/b_check.gd') && ci.size === 2);
+ check('a name in a world list matches only a script of sim/world/tools', !namedInWorldList({ run: ['hud_check'] }, scripts).has('ui/tools/hud_check.gd'));
+ const gate = namedInGate('for t in sim/input/test/*_test.gd; do echo $t; done\n"$G" --script res://ui/tools/hud_check.gd\nfor c in soak_checkX other; do :; done', scripts);
+-check('the gate names a script by its file name as a whole word, or by a folder glob', gate.has('ui/tools/hud_check.gd') && gate.has('sim/input/test/hub_test.gd') && gate.has('sim/input/test/pad_test.gd') && !gate.has('render/tools/soak_check.gd'));
++check('the gate names a script by its path or by a folder glob', gate.has('ui/tools/hud_check.gd') && gate.has('sim/input/test/hub_test.gd') && gate.has('sim/input/test/pad_test.gd') && !gate.has('render/tools/soak_check.gd'));
++// two folders with a script of the same name: the gate must name the one it runs
++const pair = ['render/tools/lane_check.gd', 'sim/world/tools/lane_check.gd'];
++const inGate = (text) => [...namedInGate(text, pair)].map((s) => s.split('/')[0]).join(' ');
++check('a path names its own folder only, and a bare word names nothing', inGate('"$G" --script res://render/tools/lane_check.gd; echo "lane_check $?"') === 'render' && inGate('echo lane_check') === '');
++check("a loop's list fills the folder template inside that loop only", inGate('for c in a_check lane_check ; do "$G" --script res://sim/world/tools/$c.gd > "$O/$c.log"; done\nfor c in other; do "$G" --script res://render/tools/$c.gd; done') === 'sim');
++check('a loop over several lines, each item a name and its options', inGate('for c in "lane_check -- --seeds=1" "x -- --y"; do\n  set -- $c; n=$1\n  "$G" --script res://sim/world/tools/${n}.gd "$@"\ndone') === 'sim');
++check("a shell function's template takes the names it is called with, also in brackets and after a variable", ['( run a; run lane_check -- --x )', 'TAG=_s run lane_check', 'tl 600 lane_check -- --slow'].every((c) => inGate('run(){ n=$1; "$G" --script res://render/tools/$n.gd; }\ntl(){ s=$1; n=$2; "$G" --script res://render/tools/$n.gd; }\n' + c) === 'render'));
++check('a gate comment names nothing', inGate('# res://render/tools/lane_check.gd') === '');
+ check('a folder glob does not reach another folder', !namedInGate('sim/input/test/*_test.gd', ['ui/tools/hub_test.gd']).has('ui/tools/hub_test.gd'));
+ const t = classify(scripts, { ci, gate, reasons: { 'render/tools/soak_check.gd': 'a soak, run by hand' } });
+ check('classify: CI first, then gate, then a reason, else unreviewed', t.rows.find((r) => r.path === 'sim/core/tools/parity.gd').status === 'CI' && t.rows.find((r) => r.path === 'ui/tools/hud_check.gd').status === 'GATE' && t.rows.find((r) => r.path === 'render/tools/soak_check.gd').status === 'NOT RUN' && t.rows.find((r) => r.path === 'audio/tools/mix_check.gd').status === 'UNREVIEWED' && t.rows.find((r) => r.path === 'sim/world/tools/b_check.gd').status === 'UNREVIEWED');
+diff --git a/tools/check-scripts-table.mjs b/tools/check-scripts-table.mjs
+index d9f636156..ee44dd5fe 100644
+--- a/tools/check-scripts-table.mjs
++++ b/tools/check-scripts-table.mjs
+@@ -5,7 +5,8 @@
+ // The scripts are every tracked *_check.gd, *check.gd and *_test.gd outside docs/ (262 on 2026-11-13, when CI named 116 of them). For each:
+ //   CI    a workflow file names the script (its path or its res:// path), or tools/world-checks.json lists it in its run list (the world job's loop), or a workflow step runs Encounter's runner
+ //         (docs/director/tools/run-checks.mjs) with a plan or a name that takes it from docs/director/tools/director-checks.json
+-//   GATE  the landing gate names it (docs/ep/gate/run-gate.sh or render-gates.sh): its file name without .gd as a whole word, or a folder glob such as sim/input/test/*_test.gd
++//   GATE  the landing gate names it (docs/ep/gate/run-gate.sh or render-gates.sh) by its path: written out, by a folder glob such as sim/input/test/*_test.gd, or by a folder template (dir/$name.gd) with its
++//         name in the loop's list or in a call of the shell function that holds the template. A name alone is not enough: two folders may hold a script of the same name
+ //   NOT RUN  neither, and tools/check-scripts.json gives the reason (a script run by hand on purpose: a soak, a measurement, a tool for one owner's park)
+ //   UNREVIEWED  neither and no reason: the owner has not said yet. The count may only go DOWN: `unreviewedMax` in tools/check-scripts.json is the ratchet; a new script that is not in CI, not in the gate and
+ //   without a reason raises the count and fails --check. --write writes the table (docs/tools/check-scripts.md). Node built-ins and git only.
+@@ -53,11 +54,21 @@ export function namedInWorldList(list, scripts) {
+   return new Set(scripts.filter((s) => s.startsWith('sim/world/tools/') && names.has(basename(s, '.gd'))));
+ }
+ 
+-/** The scripts the landing gate names: the file name without .gd as a whole word in the gate's text, or a folder glob (`dir/*_test.gd`). Pure. */
++/** The scripts the landing gate names, each by its own folder: a path written out, a folder glob (`dir/*_test.gd`), or a folder template (`dir/$n.gd`) with the names it is filled with, from the
++ * list of the `for` loop around it or from the calls of the shell function that holds it. Comment lines name nothing. Pure. */
+ export function namedInGate(gateText, scripts) {
+-  const globs = [...gateText.matchAll(/([A-Za-z0-9_./-]+)\/\*([A-Za-z0-9_]*)\.gd/g)].map((m) => ({ dir: m[1], suffix: m[2] }));
+-  const words = new Set(gateText.split(/[^A-Za-z0-9_]+/).filter(Boolean));
+-  const hit = (s) => words.has(basename(s, '.gd')) || globs.some((g) => dirname(s) === g.dir && basename(s, '.gd').endsWith(g.suffix));
++  const text = gateText.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n').replaceAll('res://', ' ');
++  const paths = new Set(text.match(/[A-Za-z0-9_./-]+\.gd/g) || []);
++  const globs = [...text.matchAll(/([A-Za-z0-9_./-]+)\/\*([A-Za-z0-9_]*)\.gd/g)].map((m) => ({ dir: m[1], suffix: m[2] }));
++  const templates = (s) => [...s.matchAll(/([A-Za-z0-9_./-]+)\/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\.gd/g)].map((m) => m[1]);
++  const words = (s) => s.split(/[^A-Za-z0-9_]+/).filter(Boolean);
++  const fill = (dirs, names) => { for (const d of dirs) for (const n of names) paths.add(`${d}/${n}.gd`); };
++  for (const m of text.matchAll(/\bfor\s+[A-Za-z_][A-Za-z0-9_]*\s+in\s([^\n]*?);\s*do\b([\s\S]*?)\bdone\b/g)) fill(templates(m[2]), words(m[1]));
++  for (const f of text.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{(.*)\}\s*$/gm)) {
++    const call = new RegExp(`(?:^|[;(&|])[ \\t]*(?:[A-Za-z_][A-Za-z0-9_]*=\\S*[ \\t]+)*${f[1]}[ \\t]+([^;()&|\\n]*)`, 'gm');
++    for (const c of text.matchAll(call)) fill(templates(f[2]), words(c[1]));
++  }
++  const hit = (s) => paths.has(s) || globs.some((g) => dirname(s) === g.dir && basename(s, '.gd').endsWith(g.suffix));
+   return new Set(scripts.filter(hit));
+ }
+ 
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index d5a6c9919..2f6764e25 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -1,6 +1,6 @@
+ {
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+-  "unreviewedMax": 10,
++  "unreviewedMax": 5,
+   "reasons": {
+     "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "sim/director/tools/knock_wall_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index 7a272f773..ab0044d55 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -7,20 +7,23 @@
+     "flash-selftests": { "limitMin": 30, "budgetMin": 20, "measuredMin": "7.8", "runs": "45069273235" },
+     "flash-cases": { "limitMin": 30, "budgetMin": 20, "measuredMin": "9.7 to 13.6 a set (ai-1 13.6, ai-2 11.1, ai-3 9.7, scenes-1 10.3, scenes-2 10.6)", "runs": "45069273235" },
+     "flash": { "limitMin": 15, "budgetMin": 10, "measuredMin": "0.5", "runs": "45069273235" },
+-    "godot-parity": { "limitMin": 45, "budgetMin": 30, "measuredMin": "16 on 49012049712; Encounter's director checks joined 2026-12-12 (about 5): about 21 expected", "runs": "49012049712" },
+-    "godot-parity-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "16.4", "runs": "45069273235" },
+-    "godot-parity-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "8 before the fall flight pair; 17 and 22 with it (the pair is about 12 on the slower run)", "runs": "48792273303, 48804307811, 48826138456" },
++    "godot-parity": { "limitMin": 45, "budgetMin": 30, "measuredMin": "30.8 with the director checks (GDScript parity 20.8, director 8.6); they moved to godot-director on 2026-12-12: about 22 expected", "runs": "49033167537" },
++    "godot-parity-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "22.1 with two states (11.8); they moved to godot-states on 2026-12-12; Simulation's six steps (about 3) and ballistic shots (6.4) joined: about 20 expected", "runs": "49033167537" },
++    "godot-parity-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "13.5; grab and charges (6.3) joined on 2026-12-12: about 20 expected", "runs": "49033167537" },
+     "godot-parity-d": { "limitMin": 45, "budgetMin": 30, "measuredMin": "21 to 27 with the pile-on calm check (60 to 80 s), which moved to godot-vfx-hash on 2026-12-11", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+-    "godot-sim-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new: split from godot-sim on 2026-12-01 (flee, flee brink, landmark swing, neutral aim, shot dodge, wave 1 levers, beam segments; about 15 of godot-sim's 45)", "runs": "46739295100" },
+-    "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19 (after the 2026-11-26 rebalance; before: 28 to 45, one cancel)", "runs": "45873916749" },
++    "godot-sim-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "26.3 with the horde pair (14); it moved to godot-horde on 2026-12-12: about 12 expected", "runs": "49033167537" },
++    "godot-horde": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: the horde pair out of godot-sim-b (12.2 and 1.8): about 16 expected", "runs": "49033167537" },
++    "godot-states": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: two states (4.4 and 7.3), field static (3.6 and 0.8 and its second control) and cross (2.9): about 21 expected", "runs": "49033167537" },
++    "godot-director": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: director checks (8.6), animation's three (about 1) and UI's eight (about 6.5): about 18 expected", "runs": "49033167537" },
++    "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "24.7 with cross and field static (about 8); they moved to godot-states on 2026-12-12: about 17 expected", "runs": "49033167537" },
+     "godot-roll-render": { "limitMin": 45, "budgetMin": 30, "measuredMin": "22 on e3050aa0 (after ballistic, beam trial and grab charges moved to -c); 45+ and cancelled on 23f4848b before", "runs": "e3050aa0" },
+-    "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17 to 18 on the last three runs (48987008067, 48994137185, 48998591715); the foreground line check (about a minute) joined 2026-12-12, and Rendering's rebake reach (about 100 s) and shadow share (about 65 s) the same day: about 21 expected", "runs": "48987008067, 48994137185, 48998591715" },
+-    "godot-roll-render-c": { "limitMin": 60, "budgetMin": 40, "measuredMin": "38 on e3050aa0 with ballistic, beam trial and grab charges (near its budget of 40: the next addition goes elsewhere)", "runs": "e3050aa0" },
+-    "godot-audio-vfx": { "limitMin": 30, "budgetMin": 20, "measuredMin": "5.9", "runs": "45069273235" },
++    "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "28.1; Animation's three went to godot-director, so this job is unchanged: about 28, near its budget, the next addition goes elsewhere", "runs": "49033167537" },
++    "godot-roll-render-c": { "limitMin": 60, "budgetMin": 30, "measuredMin": "34.7; ballistic shots went to godot-parity-b and grab and charges to godot-parity-c on 2026-12-12: about 22 expected (the bark reads alone have run 8 to 26)", "runs": "49033167537" },
++    "godot-audio-vfx": { "limitMin": 30, "budgetMin": 20, "measuredMin": "22.8 with UI's steps (about 6.5); they moved to godot-director on 2026-12-12: about 16 expected", "runs": "49033167537" },
+     "godot-vfx-hash": { "limitMin": 60, "budgetMin": 40, "measuredMin": "19 to 25 for the hash check alone; the pile-on calm check joined 2026-12-11 (about 5 to 8 expected with Camera's carry rows); the next run re-measures it", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+     "orb-state": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: horde_check --trial alone, 13 to 21 expected (Encounter's 745 s with three runs at once, 1.3 times main's 10 to 16 on CI) plus the import; the first run measures it", "runs": "" },
+     "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "11 to 14 on the first runs (48987008067, 48994137185, 48998591715) with fall_flight, its control, horde_build and horde_body; 20 to 23 with roof send, pack landing and seven audio checks (from 2026-12-12); a new Orb-state check goes to orb-state-c", "runs": "49005532793, 49012049712" },
+-    "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: coop, target frame, Encounter's 28 director checks (about 5), pile-on calm (about 10) and anim_check (not run in CI before): about 20 plus anim_check, the first run measures it", "runs": "" },
++    "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "cancelled at 45 with anim_check (27 minutes of it, not ended); without it about 21 (the other steps were 18.4); anim_check runs nightly (.github/workflows/orb-nightly.yml) until it can be split", "runs": "49033167537" },
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 27.5 (takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9, swing pair 11.3); after the rebalance expected about 16", "runs": "45069273235" },
+     "net-5": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.2 on 30f9c097 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20", "runs": "47067731910" },

@@ -5,7 +5,8 @@
 // The scripts are every tracked *_check.gd, *check.gd and *_test.gd outside docs/ (262 on 2026-11-13, when CI named 116 of them). For each:
 //   CI    a workflow file names the script (its path or its res:// path), or tools/world-checks.json lists it in its run list (the world job's loop), or a workflow step runs Encounter's runner
 //         (docs/director/tools/run-checks.mjs) with a plan or a name that takes it from docs/director/tools/director-checks.json
-//   GATE  the landing gate names it (docs/ep/gate/run-gate.sh or render-gates.sh): its file name without .gd as a whole word, or a folder glob such as sim/input/test/*_test.gd
+//   GATE  the landing gate names it (docs/ep/gate/run-gate.sh or render-gates.sh) by its path: written out, by a folder glob such as sim/input/test/*_test.gd, or by a folder template (dir/$name.gd) with its
+//         name in the loop's list or in a call of the shell function that holds the template. A name alone is not enough: two folders may hold a script of the same name
 //   NOT RUN  neither, and tools/check-scripts.json gives the reason (a script run by hand on purpose: a soak, a measurement, a tool for one owner's park)
 //   UNREVIEWED  neither and no reason: the owner has not said yet. The count may only go DOWN: `unreviewedMax` in tools/check-scripts.json is the ratchet; a new script that is not in CI, not in the gate and
 //   without a reason raises the count and fails --check. --write writes the table (docs/tools/check-scripts.md). Node built-ins and git only.
@@ -53,11 +54,21 @@ export function namedInWorldList(list, scripts) {
   return new Set(scripts.filter((s) => s.startsWith('sim/world/tools/') && names.has(basename(s, '.gd'))));
 }
 
-/** The scripts the landing gate names: the file name without .gd as a whole word in the gate's text, or a folder glob (`dir/*_test.gd`). Pure. */
+/** The scripts the landing gate names, each by its own folder: a path written out, a folder glob (`dir/*_test.gd`), or a folder template (`dir/$n.gd`) with the names it is filled with, from the
+ * list of the `for` loop around it or from the calls of the shell function that holds it. Comment lines name nothing. Pure. */
 export function namedInGate(gateText, scripts) {
-  const globs = [...gateText.matchAll(/([A-Za-z0-9_./-]+)\/\*([A-Za-z0-9_]*)\.gd/g)].map((m) => ({ dir: m[1], suffix: m[2] }));
-  const words = new Set(gateText.split(/[^A-Za-z0-9_]+/).filter(Boolean));
-  const hit = (s) => words.has(basename(s, '.gd')) || globs.some((g) => dirname(s) === g.dir && basename(s, '.gd').endsWith(g.suffix));
+  const text = gateText.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n').replaceAll('res://', ' ');
+  const paths = new Set(text.match(/[A-Za-z0-9_./-]+\.gd/g) || []);
+  const globs = [...text.matchAll(/([A-Za-z0-9_./-]+)\/\*([A-Za-z0-9_]*)\.gd/g)].map((m) => ({ dir: m[1], suffix: m[2] }));
+  const templates = (s) => [...s.matchAll(/([A-Za-z0-9_./-]+)\/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?\.gd/g)].map((m) => m[1]);
+  const words = (s) => s.split(/[^A-Za-z0-9_]+/).filter(Boolean);
+  const fill = (dirs, names) => { for (const d of dirs) for (const n of names) paths.add(`${d}/${n}.gd`); };
+  for (const m of text.matchAll(/\bfor\s+[A-Za-z_][A-Za-z0-9_]*\s+in\s([^\n]*?);\s*do\b([\s\S]*?)\bdone\b/g)) fill(templates(m[2]), words(m[1]));
+  for (const f of text.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{(.*)\}\s*$/gm)) {
+    const call = new RegExp(`(?:^|[;(&|])[ \\t]*(?:[A-Za-z_][A-Za-z0-9_]*=\\S*[ \\t]+)*${f[1]}[ \\t]+([^;()&|\\n]*)`, 'gm');
+    for (const c of text.matchAll(call)) fill(templates(f[2]), words(c[1]));
+  }
+  const hit = (s) => paths.has(s) || globs.some((g) => dirname(s) === g.dir && basename(s, '.gd').endsWith(g.suffix));
   return new Set(scripts.filter(hit));
 }
 

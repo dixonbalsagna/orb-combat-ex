@@ -1,0 +1,39 @@
+# Checks of Orb's full state that are too long for every push, once a night on main. Now: Animation's check (render/anim/tools/anim_check.gd), which ran 27 minutes on a runner without ending (CI run 49033167537,
+# 2026-12-12) and held the deploy. It goes back into ci.yml, in parts, when Animation's --part=i/n split lands. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a
+# failed scheduled run.
+name: Orb's state nightly
+
+on:
+  schedule:
+    - cron: '11 5 * * *'   # every night, 05:11 UTC (after the flash and camera nightlies start)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`: a failing command before a pipe fails the step
+
+jobs:
+  anim-check:
+    name: Animation check in Orb's full state
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150   # not measured to the end: it was cancelled after 27 minutes; the first night measures it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as in ci.yml: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "Animation check, in Orb's state (real matches through the full scene)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'

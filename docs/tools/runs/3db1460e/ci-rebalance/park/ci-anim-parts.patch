@@ -1,0 +1,114 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 082eaf51e..6c84e5571 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -951,14 +951,39 @@ jobs:
+         run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+       - name: "Camera pile-on calm, in Orb's state (about 10 min)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
+-      # anim_check (render/anim/tools/anim_check.gd) is NOT in this list for now: it ran 27 minutes here without ending (run 49033167537). It runs in Orb's state once a night (.github/workflows/orb-nightly.yml), which gates no
+-      # deploy. It comes back to every push, in parts, when Animation's --part=i/n split lands.
++      # anim_check is in the job below, in three parts.
+       - name: "Computer level, in Orb's state (about 2 min)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/difficulty_check.gd'
+       - name: "HUD cost savings, in Orb's state (about 1 min)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/frame_cost_check.gd'
+       # horde_sound (audio/tools/horde_sound_check.gd, Audio) joins here when Orb has listened: 7 rows fail in this state until then.
+ 
++  # anim_check in Orb's full state, in three parts (Animation's --part=i/n): whole, it ran 27 minutes without ending and held the deploy (run 49033167537).
++  orb-state-anim:
++    name: Orb's full state, animation check part ${{ matrix.part }} of 3
++    runs-on: ubuntu-24.04
++    timeout-minutes: 30   # budget 20 min; the EP's plan is 15 minutes or less a part, the first run measures it
++    strategy:
++      fail-fast: false
++      matrix:
++        part: [1, 2, 3]
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
++      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
++        run: node tools/orb-state.mjs .
++      - name: Orb's state is fully on (a second read, no key off)
++        run: node tools/orb-state.mjs . --check
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: The parts are the whole check, each section once (no match played)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --parts-selftest'
++      - name: "Animation check, in Orb's state (real matches through the full scene)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --part=${{ matrix.part }}/3'
++
+   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
+   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
+   # Each check's last Godot line is its verdict (PASS or FAIL); tools/gate.mjs then adds its own line about SCRIPT ERROR lines.
+@@ -1309,7 +1334,7 @@ jobs:
+ 
+   deploy:
+     name: Deploy to GitHub Pages
+-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, net, net-b, net-2, net-3, net-4, net-5, world, site]
++    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, orb-state-anim, net, net-b, net-2, net-3, net-4, net-5, world, site]
+     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+diff --git a/.github/workflows/orb-nightly.yml b/.github/workflows/orb-nightly.yml
+deleted file mode 100644
+index 1d77f20ff..000000000
+--- a/.github/workflows/orb-nightly.yml
++++ /dev/null
+@@ -1,39 +0,0 @@
+-# Checks of Orb's full state that are too long for every push, once a night on main. Now: Animation's check (render/anim/tools/anim_check.gd), which ran 27 minutes on a runner without ending (CI run 49033167537,
+-# 2026-12-12) and held the deploy. It goes back into ci.yml, in parts, when Animation's --part=i/n split lands. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a
+-# failed scheduled run.
+-name: Orb's state nightly
+-
+-on:
+-  schedule:
+-    - cron: '11 5 * * *'   # every night, 05:11 UTC (after the flash and camera nightlies start)
+-  workflow_dispatch:
+-
+-permissions:
+-  contents: read
+-
+-defaults:
+-  run:
+-    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`: a failing command before a pipe fails the step
+-
+-jobs:
+-  anim-check:
+-    name: Animation check in Orb's full state
+-    runs-on: ubuntu-24.04
+-    timeout-minutes: 150   # not measured to the end: it was cancelled after 27 minutes; the first night measures it
+-    steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-        with:
+-          persist-credentials: false
+-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+-        with:
+-          node-version: '24.19.0'
+-      - uses: ./.github/actions/setup-godot
+-      # Orb's full state, as in ci.yml: the first step after the checkout, and the last thing here that touches a file.
+-      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+-        run: node tools/orb-state.mjs .
+-      - name: Orb's state is fully on (a second read, no key off)
+-        run: node tools/orb-state.mjs . --check
+-      - name: Import project
+-        run: '"$GODOT" --headless --path . --import'
+-      - name: "Animation check, in Orb's state (real matches through the full scene)"
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index ab0044d55..dd8c2c8a9 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -23,7 +23,8 @@
+     "godot-vfx-hash": { "limitMin": 60, "budgetMin": 40, "measuredMin": "19 to 25 for the hash check alone; the pile-on calm check joined 2026-12-11 (about 5 to 8 expected with Camera's carry rows); the next run re-measures it", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+     "orb-state": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: horde_check --trial alone, 13 to 21 expected (Encounter's 745 s with three runs at once, 1.3 times main's 10 to 16 on CI) plus the import; the first run measures it", "runs": "" },
+     "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "11 to 14 on the first runs (48987008067, 48994137185, 48998591715) with fall_flight, its control, horde_build and horde_body; 20 to 23 with roof send, pack landing and seven audio checks (from 2026-12-12); a new Orb-state check goes to orb-state-c", "runs": "49005532793, 49012049712" },
+-    "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "cancelled at 45 with anim_check (27 minutes of it, not ended); without it about 21 (the other steps were 18.4); anim_check runs nightly (.github/workflows/orb-nightly.yml) until it can be split", "runs": "49033167537" },
++    "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "cancelled at 45 with anim_check (27 minutes of it, not ended); without it about 21 (the other steps were 18.4); anim_check is in orb-state-anim, in three parts", "runs": "49033167537" },
++    "orb-state-anim": { "limitMin": 30, "budgetMin": 20, "measuredMin": "new: anim_check in Orb's state in three parts, 15 or less each expected; the first run measures them", "runs": "" },
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 27.5 (takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9, swing pair 11.3); after the rebalance expected about 16", "runs": "45069273235" },
+     "net-5": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.2 on 30f9c097 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20", "runs": "47067731910" },

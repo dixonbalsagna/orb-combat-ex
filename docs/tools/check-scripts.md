@@ -1,16 +1,16 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
 
-361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **317 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **10 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+361 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **322 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **5 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | audio/tools | 21 | 20 | 0 | 1 | 0 |
 | net/tools | 13 | 13 | 0 | 0 | 0 |
-| render/anim/tools | 5 | 2 | 0 | 1 | 2 |
+| render/anim/tools | 5 | 4 | 0 | 1 | 0 |
 | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
 | render/tools | 33 | 8 | 20 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 27 | 24 | 0 | 0 | 3 |
+| sim/core/tools | 27 | 27 | 0 | 0 | 0 |
 | sim/director/tools | 60 | 51 | 1 | 8 | 0 |
 | sim/input/test | 52 | 51 | 1 | 0 | 0 |
 | sim/world/tools | 116 | 116 | 0 | 0 | 0 |
@@ -31,7 +31,7 @@
 | audio/tools/chunk_check.gd | CI |  |
 | audio/tools/coop_check.gd | CI |  |
 | audio/tools/horde_sound_check.gd | CI |  |
-| audio/tools/host_check.gd | CI + gate |  |
+| audio/tools/host_check.gd | CI |  |
 | audio/tools/moments_check.gd | CI |  |
 | audio/tools/scene_check.gd | CI |  |
 | audio/tools/score_check.gd | CI |  |
@@ -44,11 +44,11 @@
 | audio/tools/warm_check.gd | CI |  |
 | audio/tools/web_policy_check.gd | CI |  |
 | audio/tools/world_check.gd | CI |  |
-| net/tools/addr_check.gd | CI + gate |  |
+| net/tools/addr_check.gd | CI |  |
 | net/tools/delay_check.gd | CI + gate |  |
 | net/tools/desync_check.gd | CI + gate |  |
-| net/tools/discovery_check.gd | CI + gate |  |
-| net/tools/enet_check.gd | CI + gate |  |
+| net/tools/discovery_check.gd | CI |  |
+| net/tools/enet_check.gd | CI |  |
 | net/tools/lan_cards_check.gd | CI |  |
 | net/tools/lan_check.gd | CI |  |
 | net/tools/rollback_check.gd | CI + gate |  |
@@ -58,9 +58,9 @@
 | net/tools/two_pc_check.gd | CI |  |
 | net/tools/word_check.gd | CI |  |
 | render/anim/tools/anim_check.gd | CI + gate |  |
-| render/anim/tools/bake_check.gd | UNREVIEWED |  |
+| render/anim/tools/bake_check.gd | CI |  |
 | render/anim/tools/capsule_check.gd | CI |  |
-| render/anim/tools/socket_check.gd | UNREVIEWED |  |
+| render/anim/tools/socket_check.gd | CI |  |
 | render/anim/tools/water_tile_check.gd | NOT RUN | Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21). |
 | render/camera/tests/chase_rush_check.gd | CI |  |
 | render/camera/tests/cross_ko_check.gd | CI |  |
@@ -122,10 +122,10 @@
 | sim/core/tools/beam_segments_check.gd | CI |  |
 | sim/core/tools/box_turn_check.gd | CI |  |
 | sim/core/tools/brink_act_check.gd | CI |  |
-| sim/core/tools/ceil_check.gd | UNREVIEWED |  |
+| sim/core/tools/ceil_check.gd | CI |  |
 | sim/core/tools/cross_check.gd | CI |  |
 | sim/core/tools/cross_end_check.gd | CI |  |
-| sim/core/tools/cross_rules_check.gd | UNREVIEWED |  |
+| sim/core/tools/cross_rules_check.gd | CI |  |
 | sim/core/tools/fall_flight_check.gd | CI |  |
 | sim/core/tools/field_static_check.gd | CI |  |
 | sim/core/tools/fights_check.gd | CI |  |
@@ -136,9 +136,9 @@
 | sim/core/tools/horde_build_check.gd | CI |  |
 | sim/core/tools/kick_check.gd | CI |  |
 | sim/core/tools/launch_tier_check.gd | CI |  |
-| sim/core/tools/loop_check.gd | UNREVIEWED |  |
+| sim/core/tools/loop_check.gd | CI |  |
 | sim/core/tools/memo_check.gd | CI |  |
-| sim/core/tools/places_check.gd | CI + gate |  |
+| sim/core/tools/places_check.gd | CI |  |
 | sim/core/tools/power_check.gd | CI |  |
 | sim/core/tools/rec_check.gd | CI |  |
 | sim/core/tools/replay_xproc_check.gd | CI + gate |  |
@@ -257,7 +257,7 @@
 | sim/input/test/touch_full_test.gd | CI + gate |  |
 | sim/input/test/touch_glue_test.gd | CI + gate |  |
 | sim/input/test/touch_test.gd | CI + gate |  |
-| sim/world/tools/after_check.gd | CI + gate |  |
+| sim/world/tools/after_check.gd | CI |  |
 | sim/world/tools/arena_check.gd | CI + gate |  |
 | sim/world/tools/b_check.gd | CI + gate |  |
 | sim/world/tools/beam_grid_check.gd | CI |  |

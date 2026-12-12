@@ -11,7 +11,15 @@ const ci = new Set([...namedInWorkflows(['run: godot --script res://sim/core/too
 check('a workflow naming the script by its res:// path puts it in CI; the world run list names scripts without folder or extension', ci.has('sim/core/tools/parity.gd') && ci.has('sim/world/tools/a_check.gd') && !ci.has('sim/world/tools/b_check.gd') && ci.size === 2);
 check('a name in a world list matches only a script of sim/world/tools', !namedInWorldList({ run: ['hud_check'] }, scripts).has('ui/tools/hud_check.gd'));
 const gate = namedInGate('for t in sim/input/test/*_test.gd; do echo $t; done\n"$G" --script res://ui/tools/hud_check.gd\nfor c in soak_checkX other; do :; done', scripts);
-check('the gate names a script by its file name as a whole word, or by a folder glob', gate.has('ui/tools/hud_check.gd') && gate.has('sim/input/test/hub_test.gd') && gate.has('sim/input/test/pad_test.gd') && !gate.has('render/tools/soak_check.gd'));
+check('the gate names a script by its path or by a folder glob', gate.has('ui/tools/hud_check.gd') && gate.has('sim/input/test/hub_test.gd') && gate.has('sim/input/test/pad_test.gd') && !gate.has('render/tools/soak_check.gd'));
+// two folders with a script of the same name: the gate must name the one it runs
+const pair = ['render/tools/lane_check.gd', 'sim/world/tools/lane_check.gd'];
+const inGate = (text) => [...namedInGate(text, pair)].map((s) => s.split('/')[0]).join(' ');
+check('a path names its own folder only, and a bare word names nothing', inGate('"$G" --script res://render/tools/lane_check.gd; echo "lane_check $?"') === 'render' && inGate('echo lane_check') === '');
+check("a loop's list fills the folder template inside that loop only", inGate('for c in a_check lane_check ; do "$G" --script res://sim/world/tools/$c.gd > "$O/$c.log"; done\nfor c in other; do "$G" --script res://render/tools/$c.gd; done') === 'sim');
+check('a loop over several lines, each item a name and its options', inGate('for c in "lane_check -- --seeds=1" "x -- --y"; do\n  set -- $c; n=$1\n  "$G" --script res://sim/world/tools/${n}.gd "$@"\ndone') === 'sim');
+check("a shell function's template takes the names it is called with, also in brackets and after a variable", ['( run a; run lane_check -- --x )', 'TAG=_s run lane_check', 'tl 600 lane_check -- --slow'].every((c) => inGate('run(){ n=$1; "$G" --script res://render/tools/$n.gd; }\ntl(){ s=$1; n=$2; "$G" --script res://render/tools/$n.gd; }\n' + c) === 'render'));
+check('a gate comment names nothing', inGate('# res://render/tools/lane_check.gd') === '');
 check('a folder glob does not reach another folder', !namedInGate('sim/input/test/*_test.gd', ['ui/tools/hub_test.gd']).has('ui/tools/hub_test.gd'));
 const t = classify(scripts, { ci, gate, reasons: { 'render/tools/soak_check.gd': 'a soak, run by hand' } });
 check('classify: CI first, then gate, then a reason, else unreviewed', t.rows.find((r) => r.path === 'sim/core/tools/parity.gd').status === 'CI' && t.rows.find((r) => r.path === 'ui/tools/hud_check.gd').status === 'GATE' && t.rows.find((r) => r.path === 'render/tools/soak_check.gd').status === 'NOT RUN' && t.rows.find((r) => r.path === 'audio/tools/mix_check.gd').status === 'UNREVIEWED' && t.rows.find((r) => r.path === 'sim/world/tools/b_check.gd').status === 'UNREVIEWED');
