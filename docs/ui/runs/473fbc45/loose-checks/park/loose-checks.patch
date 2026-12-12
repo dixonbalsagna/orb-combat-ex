@@ -1,0 +1,180 @@
+--- a/ui/tools/difficulty_check.gd
++++ b/ui/tools/difficulty_check.gd
+@@ -2,6 +2,8 @@
+ ## The start menu's computer level (UI, docs/ui/start-menu.md): the choice reaches the AI's level through the match setup, Medium is the match of today's default, and a level changes the match.
+ ##   sim   SimCore.newMatch with {"aiLevel": level} sets DirAI.level (Medium is "", the data's own level); a match at each level is the same twice (the state hash every 60 ticks);
+ ##         Medium is byte-identical to a setup with no key; Easy and Hard differ from Medium.
++##   The mode is named in every setup: a setup that names none plays a Pile-On where Simulation's switch is on (Orb's state), and a computer seat stands still there, so three levels looked the same.
++##   pile  a Pile-On with a player in the first seat (the level sets the pack's pace against players): the three levels play three different runs, and Medium is the run with no level.
+ ##   host  the main scene's _on_menu_started puts the menu's ai_level in the setup (SimHost.setup_used), and a New match after it keeps it.
+ ## Usage (repo root): godot --headless --path . --script res://ui/tools/difficulty_check.gd [-- --ticks=900]
+ 
+@@ -22,11 +24,14 @@
+ 	_run.call_deferred()
+ 
+ 
+-func _hashes(seed: int, setup: Dictionary) -> Array:
++## `pile` plays a Pile-On (one player standing still, the second seat empty); else a one-on-one between two computers.
++func _hashes(seed: int, setup: Dictionary, pile: bool = false) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, setup)
++	var su: Dictionary = setup.duplicate()
++	su["horde"] = pile
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true} if pile else {"p1": true, "p2": true}, su)
+ 	var out: Array = []
+-	for t in range(1, ticks + 1):
++	for t in range(1, (ticks * 4 if pile else ticks) + 1):
+ 		SimCore.step(S)
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+@@ -46,7 +51,7 @@
+ 	var by: Dictionary = {}
+ 	for lv in levels:
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, seed, {}, {"aiLevel": lv})
++		SimCore.newMatch(S, seed, {}, {"aiLevel": lv, "horde": false})
+ 		var want: String = "" if lv == "medium" else lv
+ 		_ok(DirAI.level == want, "aiLevel %s: DirAI.level is '%s' (got '%s')" % [lv, want, DirAI.level])
+ 		_ok(DirAI.lv() == (DirAI.skill().levels as Dictionary)[lv], "aiLevel %s: the AI reads that level's numbers" % lv)
+@@ -56,10 +61,18 @@
+ 	_ok(by["medium"] == none, "Medium is byte-identical to a setup with no level")
+ 	_ok(by["easy"] != by["medium"] and by["hard"] != by["medium"] and by["easy"] != by["hard"], "Easy, Medium and Hard play three different matches")
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, seed, {}, {"aiLevel": "bogus"})
++	SimCore.newMatch(S2, seed, {}, {"aiLevel": "bogus", "horde": false})
+ 	_ok(DirAI.level == "", "an unknown level in the setup runs at the data's own level")
+ 	SimCore.dispose(S2)
+ 
++	# A Pile-On, whatever the data's own switch says (the setup names it).
++	var pile_none: Array = _hashes(seed, {}, true)
++	var pile: Dictionary = {}
++	for lv in levels:
++		pile[lv] = _hashes(seed, {"aiLevel": lv}, true)
++	_ok(pile["medium"] == pile_none, "Pile-On: Medium is byte-identical to a setup with no level")
++	_ok(pile["easy"] != pile["medium"] and pile["hard"] != pile["medium"] and pile["easy"] != pile["hard"], "Pile-On: Easy, Medium and Hard play three different runs")
++
+ 	# The host: the menu's Start puts the level in the setup, and a New match keeps it.
+ 	var vp := SubViewport.new()
+ 	vp.size = Vector2i(1280, 720)
+@@ -79,5 +92,7 @@
+ 		_ok(str(main.host.setup_used.get("aiLevel", "")) == lv, "host, %s: a New match keeps the level" % lv)
+ 		main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": true, "ai_level": lv})
+ 		_ok(str(main.host.setup_used.get("aiLevel", "")) == lv, "host, %s, with the intro: the setup carries aiLevel" % lv)
++	main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": false, "ai_level": "hard", "mode": "horde"})
++	_ok(main.host.setup_used.get("horde") == true and str(main.host.setup_used.get("aiLevel", "")) == "hard" and DirAI.level == "hard", "host, Pile-On picked: the setup names it and carries the level")
+ 	print("\ndifficulty_check: %s" % ("passed" if fails == 0 else "%d failed" % fails))
+ 	quit(0 if fails == 0 else 1)
+--- a/ui/tools/frame_cost_check.gd
++++ b/ui/tools/frame_cost_check.gd
+@@ -1,7 +1,7 @@
+ extends SceneTree
+ ## The HUD's per-frame savings change nothing the player sees (docs/ui/frame-cost.md). The same seeded match is played twice through the real sim host, with UiFast off (the cost the HUD had) and on, and after
+ ## every frame's UiSimBridge.patch and UiHud.advance a digest of what the HUD would draw is taken: every layer's signature, visibility, position and size, every fighter model's fields, the world damage, the planet strip's
+-## data and the feed's size. The two runs' digests must be equal on every frame. Gen 1 and a gen 2 coast, with and without the touch buttons, plus the cases the savings are careful about (a planet turn or the
++## data and the feed's size. The two runs' digests must be equal on every frame. The HUD is laid out at 1280 by 720 (a headless run's screen is 64 by 64, where almost nothing has a place). Gen 1 and a gen 2 coast, a Pile-On, with and without the touch buttons, plus the cases the savings are careful about (a planet turn or the
+ ## campaign's wear changing the fallen buildings without a loss being counted: the strip's marks catch up within a quarter second). Headless; run from the repo root:
+ ##   godot --headless --path . --script res://ui/tools/frame_cost_check.gd [-- --ticks=900]
+ ## `--dump=<file>` appends the digests of the savings-on run, frame by frame, to a file, so the same run on another tree (the HEAD before the savings) can be compared with it line for line.
+@@ -9,6 +9,8 @@
+ 
+ var fails: int = 0
+ var checks: int = 0
++var _screen := Vector2.ZERO
++var _fight: Array = [0, false, false]   # the last Pile-On pass: bodies felled, the player hit, the second seat away
+ 
+ 
+ func _ok(cond: bool, what: String) -> void:
+@@ -58,21 +60,23 @@
+ 
+ 
+ ## One run: returns the digest of every frame.
+-func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callable()) -> Array:
++func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callable(), pile: bool = false) -> Array:
+ 	UiFast.on = fast
+ 	var host := SimHost.new()
+ 	if gen == 2:
+ 		WorldClimate.useGen(2)
+-		host.new_match(4, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
++		host.new_match(4, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": pile})
+ 	else:
+-		host.new_match(4)
++		host.new_match(4, {"p1": not pile, "p2": true}, {"horde": pile})   # the mode is named: with none, Orb's state plays a Pile-On
+ 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+-	hud.size = Vector2(1280, 720)
+-	root.add_child(hud)
++	root.add_child(hud)   # the scene fills the screen, set to 1280 by 720 in _run
+ 	await process_frame
+ 	var f: Array = UiSimBridge.fighters(host.S)
+ 	hud.setup(f[0], f[1])
+ 	var vp: Vector2 = hud.layout.vp
++	if vp != _screen:
++		_screen = vp
++		_ok(vp == Vector2(1280, 720), "the HUD is laid out at 1280 by 720 (%s)" % str(vp))
+ 	hud.anchor_fn = func(slot: int) -> Dictionary:
+ 		var fi = host.S.fighters[slot]
+ 		var m: float = float(host.S.fighters[0].x) + SimWrap.sdx(float(host.S.fighters[0].x), float(host.S.fighters[1].x)) * 0.5
+@@ -88,6 +92,12 @@
+ 		hud.set_option("touch_preset", "touch-full")
+ 	var out: Array = []
+ 	for i in range(ticks):
++		if pile:   # a computer seat stands still in a Pile-On: the player is scripted, running along and striking, so the pack comes and the HUD moves
++			var it := SimIntent.new()
++			it.mx = 1.0 if (i / 90) % 2 == 0 else -1.0
++			it.light = i % 25 == 0
++			it.heavy = i % 140 == 0
++			host.film_in[0] = it
+ 		host.tick(1280.0, 720.0)
+ 		UiSimBridge.patch(hud, host.S, host.hub)
+ 		hud.advance(1.0 / 60.0)
+@@ -96,6 +106,8 @@
+ 		out.append(_digest(hud))
+ 		if i % 4 == 0:
+ 			await process_frame
++	if pile:
++		_fight = [int(host.S.horde.felled), float(host.S.fighters[0].hp) < float(host.S.fighters[0].maxhp), hud.hub.horde_away(1)]
+ 	hud.queue_free()
+ 	await process_frame
+ 	return out
+@@ -116,6 +128,7 @@
+ 			ticks = int(a.substr(8))
+ 		elif a.begins_with("--dump="):
+ 			dump = a.substr(7)
++	root.size = Vector2i(1280, 720)
+ 	for gen in [1, 2]:
+ 		for touch in [false, true]:
+ 			var off: Array = await _play(false, gen, touch, ticks)
+@@ -140,6 +153,12 @@
+ 				fa.close()
+ 			var d: int = _first_diff(off, on)
+ 			_ok(d == -1 and off.size() == ticks, "gen %d touch %s: all %d frames draw the same with the savings on (first difference: %d)" % [gen, str(touch), ticks, d])
++	# A Pile-On, where the HUD does most: the pack, its places' plates and markers, the wave words. Orb's build plays it.
++	var pile_off: Array = await _play(false, 1, false, ticks, Callable(), true)
++	var pile_on: Array = await _play(true, 1, false, ticks, Callable(), true)
++	var pd: int = _first_diff(pile_off, pile_on)
++	_ok(pd == -1 and pile_off.size() == ticks, "Pile-On: all %d frames draw the same with the savings on (first difference: %d)" % [ticks, pd])
++	_ok((int(_fight[0]) > 0 or bool(_fight[1])) and bool(_fight[2]), "Pile-On: that was a one-player fight (%d bodies felled, the player hit: %s, the second seat away: %s)" % [int(_fight[0]), str(_fight[1]), str(_fight[2])])
+ 	# A building brought down without the sim's count of losses moving (the campaign's wear, a planet turn): the strip's mark is there within a quarter second and not before it is asked for.
+ 	UiFast.on = true
+ 	var host := SimHost.new()
+--- a/ui/tools/read_ahead_check.gd
++++ b/ui/tools/read_ahead_check.gd
+@@ -25,7 +25,7 @@
+ 	WorldClimate.useGen(gen)
+ 	var h := SimHost.new()
+ 	h.read_ahead = ahead
+-	h.new_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false})
++	h.new_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false, "horde": false})   # named: with no mode, Orb's state plays a Pile-On whose computer seats stand still
+ 	for t in range(30):
+ 		h.advance(SimConst.DT, 1280.0, 720.0)
+ 	if k > 0:
+--- a/docs/ui/frame-cost.md
++++ b/docs/ui/frame-cost.md
+@@ -26,7 +26,7 @@
+ 
+ ## How it is shown
+ 
+-`ui/tools/frame_cost_check.gd` (headless): the same seeded match is played twice through the real sim host, savings off and on, gen 1 and a gen 2 coast, with and without the touch buttons, and after every frame a digest is taken of what the HUD would draw (every layer's signature, visibility, position and size, every fighter model's fields, the toll, the strip's data, the cards, barks, banner, hint, telegraph, caption and tug, the HUD clock). The two runs' digests are equal on every frame. Negative controls: a changed fighter field and a changed toll are seen on the frame they change. `--dump=<file>` appends the savings-on digests, so the same check on a tree without the patch (HEAD) can be compared line for line: 9,600 frames, identical. Also: a building that falls without a counted loss reaches the strip within a quarter second, a counted loss at once, and `display_text` answers the same from the memo.
++`ui/tools/frame_cost_check.gd` (headless): the same seeded match is played twice through the real sim host, savings off and on, gen 1 and a gen 2 coast, with and without the touch buttons, and a one-player Pile-On (the player scripted), the HUD laid out at 1280 by 720, and after every frame a digest is taken of what the HUD would draw (every layer's signature, visibility, position and size, every fighter model's fields, the toll, the strip's data, the cards, barks, banner, hint, telegraph, caption and tug, the HUD clock). The two runs' digests are equal on every frame. Negative controls: a changed fighter field and a changed toll are seen on the frame they change. `--dump=<file>` appends the savings-on digests, so the same check on a tree without the patch (HEAD) can be compared line for line: 9,600 frames, identical. Also: a building that falls without a counted loss reaches the strip within a quarter second, a counted loss at once, and `display_text` answers the same from the memo.
+ 
+ ## What is left, and whose it is
+ 

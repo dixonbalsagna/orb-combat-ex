@@ -1,7 +1,7 @@
 extends SceneTree
 ## The HUD's per-frame savings change nothing the player sees (docs/ui/frame-cost.md). The same seeded match is played twice through the real sim host, with UiFast off (the cost the HUD had) and on, and after
 ## every frame's UiSimBridge.patch and UiHud.advance a digest of what the HUD would draw is taken: every layer's signature, visibility, position and size, every fighter model's fields, the world damage, the planet strip's
-## data and the feed's size. The two runs' digests must be equal on every frame. Gen 1 and a gen 2 coast, with and without the touch buttons, plus the cases the savings are careful about (a planet turn or the
+## data and the feed's size. The two runs' digests must be equal on every frame. The HUD is laid out at 1280 by 720 (a headless run's screen is 64 by 64, where almost nothing has a place). Gen 1 and a gen 2 coast, a Pile-On, with and without the touch buttons, plus the cases the savings are careful about (a planet turn or the
 ## campaign's wear changing the fallen buildings without a loss being counted: the strip's marks catch up within a quarter second). Headless; run from the repo root:
 ##   godot --headless --path . --script res://ui/tools/frame_cost_check.gd [-- --ticks=900]
 ## `--dump=<file>` appends the digests of the savings-on run, frame by frame, to a file, so the same run on another tree (the HEAD before the savings) can be compared with it line for line.
@@ -9,6 +9,8 @@ extends SceneTree
 
 var fails: int = 0
 var checks: int = 0
+var _screen := Vector2.ZERO
+var _fight: Array = [0, false, false]   # the last Pile-On pass: bodies felled, the player hit, the second seat away
 
 
 func _ok(cond: bool, what: String) -> void:
@@ -58,21 +60,23 @@ func _digest(hud: UiHud) -> String:
 
 
 ## One run: returns the digest of every frame.
-func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callable()) -> Array:
+func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callable(), pile: bool = false) -> Array:
 	UiFast.on = fast
 	var host := SimHost.new()
 	if gen == 2:
 		WorldClimate.useGen(2)
-		host.new_match(4, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
+		host.new_match(4, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": pile})
 	else:
-		host.new_match(4)
+		host.new_match(4, {"p1": not pile, "p2": true}, {"horde": pile})   # the mode is named: with none, Orb's state plays a Pile-On
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
-	hud.size = Vector2(1280, 720)
-	root.add_child(hud)
+	root.add_child(hud)   # the scene fills the screen, set to 1280 by 720 in _run
 	await process_frame
 	var f: Array = UiSimBridge.fighters(host.S)
 	hud.setup(f[0], f[1])
 	var vp: Vector2 = hud.layout.vp
+	if vp != _screen:
+		_screen = vp
+		_ok(vp == Vector2(1280, 720), "the HUD is laid out at 1280 by 720 (%s)" % str(vp))
 	hud.anchor_fn = func(slot: int) -> Dictionary:
 		var fi = host.S.fighters[slot]
 		var m: float = float(host.S.fighters[0].x) + SimWrap.sdx(float(host.S.fighters[0].x), float(host.S.fighters[1].x)) * 0.5
@@ -88,6 +92,12 @@ func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callab
 		hud.set_option("touch_preset", "touch-full")
 	var out: Array = []
 	for i in range(ticks):
+		if pile:   # a computer seat stands still in a Pile-On: the player is scripted, running along and striking, so the pack comes and the HUD moves
+			var it := SimIntent.new()
+			it.mx = 1.0 if (i / 90) % 2 == 0 else -1.0
+			it.light = i % 25 == 0
+			it.heavy = i % 140 == 0
+			host.film_in[0] = it
 		host.tick(1280.0, 720.0)
 		UiSimBridge.patch(hud, host.S, host.hub)
 		hud.advance(1.0 / 60.0)
@@ -96,6 +106,8 @@ func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callab
 		out.append(_digest(hud))
 		if i % 4 == 0:
 			await process_frame
+	if pile:
+		_fight = [int(host.S.horde.felled), float(host.S.fighters[0].hp) < float(host.S.fighters[0].maxhp), hud.hub.horde_away(1)]
 	hud.queue_free()
 	await process_frame
 	return out
@@ -116,6 +128,7 @@ func _run() -> void:
 			ticks = int(a.substr(8))
 		elif a.begins_with("--dump="):
 			dump = a.substr(7)
+	root.size = Vector2i(1280, 720)
 	for gen in [1, 2]:
 		for touch in [false, true]:
 			var off: Array = await _play(false, gen, touch, ticks)
@@ -140,6 +153,12 @@ func _run() -> void:
 				fa.close()
 			var d: int = _first_diff(off, on)
 			_ok(d == -1 and off.size() == ticks, "gen %d touch %s: all %d frames draw the same with the savings on (first difference: %d)" % [gen, str(touch), ticks, d])
+	# A Pile-On, where the HUD does most: the pack, its places' plates and markers, the wave words. Orb's build plays it.
+	var pile_off: Array = await _play(false, 1, false, ticks, Callable(), true)
+	var pile_on: Array = await _play(true, 1, false, ticks, Callable(), true)
+	var pd: int = _first_diff(pile_off, pile_on)
+	_ok(pd == -1 and pile_off.size() == ticks, "Pile-On: all %d frames draw the same with the savings on (first difference: %d)" % [ticks, pd])
+	_ok((int(_fight[0]) > 0 or bool(_fight[1])) and bool(_fight[2]), "Pile-On: that was a one-player fight (%d bodies felled, the player hit: %s, the second seat away: %s)" % [int(_fight[0]), str(_fight[1]), str(_fight[2])])
 	# A building brought down without the sim's count of losses moving (the campaign's wear, a planet turn): the strip's mark is there within a quarter second and not before it is asked for.
 	UiFast.on = true
 	var host := SimHost.new()

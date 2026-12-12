@@ -25,7 +25,7 @@ func _host(gen: int, k: int, ahead: bool) -> SimHost:
 	WorldClimate.useGen(gen)
 	var h := SimHost.new()
 	h.read_ahead = ahead
-	h.new_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false})
+	h.new_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false, "horde": false})   # named: with no mode, Orb's state plays a Pile-On whose computer seats stand still
 	for t in range(30):
 		h.advance(SimConst.DT, 1280.0, 720.0)
 	if k > 0:

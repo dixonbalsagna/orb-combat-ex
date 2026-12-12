@@ -1,0 +1,39 @@
+Before the repairs (8a7a3b2f1), main and Orb's full state (tools/orb-state.mjs: 26 keys of 23 rows, 0 wrong):
+[main]
+load_check: 29 checks, 0 failed
+pseudo switch check passed: the default build reads ui/data
+pseudo switch check passed: the pseudo build reads localization/pseudo
+overflow_check: 32 screen layouts fit in English but not in the pseudo-locale
+[orb-state]
+load_check: 29 checks, 0 failed
+pseudo switch check passed: the default build reads ui/data
+pseudo switch check passed: the pseudo build reads localization/pseudo
+overflow_check: 32 screen layouts fit in English but not in the pseudo-locale
+read_ahead: main 31 checks 0 failed, 83 s; Orb 31 checks 0 failed, 167 s
+difficulty: main passed, 58 s; Orb 1 failed (Easy, Medium and Hard play three different matches), 65 s
+frame_cost: main 11 checks 0 failed, 42 s; Orb 11 checks 0 failed, 70 s
+size as written: headless window (64, 64), HUD and layout (1344, 784)
+
+After the repairs:
+[main]
+difficulty_check: passed
+frame_cost_check: 14 checks, 0 failed
+read_ahead_check: 31 checks, 0 failed
+[orb-state]
+difficulty_check: passed
+frame_cost_check: 14 checks, 0 failed
+read_ahead_check: 31 checks, 0 failed
+
+First tick at which the levels' matches differ (bare setup, both seats computer):
+main      seed 12345 first differing tick: easy/medium 120, medium/hard 120, easy/hard 120
+main      seed 1 first differing tick: easy/medium 120, medium/hard 180, easy/hard 120
+main      seed 2 first differing tick: easy/medium 120, medium/hard 120, easy/hard 120
+main      seed 3 first differing tick: easy/medium 120, medium/hard 120, easy/hard 120
+orb-state seed 12345 first differing tick: easy/medium never, medium/hard never, easy/hard never
+orb-state seed 1 first differing tick: easy/medium never, medium/hard never, easy/hard never
+orb-state seed 2 first differing tick: easy/medium never, medium/hard never, easy/hard never
+orb-state seed 3 first differing tick: easy/medium never, medium/hard never, easy/hard never
+orb-state, mode named: seed 12345 { "horde": false } first differing tick: easy/medium 120, medium/hard 120, easy/hard 120
+orb-state, mode named: seed 1 { "horde": false } first differing tick: easy/medium 120, medium/hard 120, easy/hard 120
+orb-state, mode named: seed 12345 { "horde": true } first differing tick: easy/medium never, medium/hard never, easy/hard never
+orb-state, mode named: seed 1 { "horde": true } first differing tick: easy/medium never, medium/hard never, easy/hard never
