@@ -1,0 +1,4 @@
+SCRIPT ERROR: Invalid type in function 'balSpeed' in base 'GDScript'. The Object-derived class of argument 1 (RefCounted (Fight)) is not a subclass of the expected argument class.
+SCRIPT ERROR: Invalid type in function 'balSpeed' in base 'GDScript'. The Object-derived class of argument 1 (RefCounted (Fight)) is not a subclass of the expected argument class.
+  ok    with the beam trial on, the same cues give the same sounds as with it off (1 of them), the trial's own set aside (3)
+  ok    with the music on, the same tick gives the same sounds and only the music's cues more (2 sounds, 2 music cues)

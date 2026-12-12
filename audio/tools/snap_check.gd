@@ -80,7 +80,9 @@ func _sounds(well: bool) -> void:
 
 func _match(p_seed: int, setup: Dictionary, ai: bool = false) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, p_seed, {"p1": ai, "p2": ai}, setup)
+	var su: Dictionary = {"horde": false}      # the one-on-one the snap is about: Pile-On (on in the data in Orb's full state) has no snaps to read here
+	su.merge(setup, true)
+	SimCore.newMatch(S, p_seed, {"p1": ai, "p2": ai}, su)
 	return S
 
 
@@ -156,6 +158,8 @@ func _pair(dBh: float, more: Dictionary = {}, well: bool = true) -> SimState:
 	var su: Dictionary = {"v2": [true, true], "intro": false}
 	if well:
 		su.merge({"well": true, "wellDraw": "off"}, true)
+	else:
+		su.merge({"well": false}, true)      # off means off: Orb's full state turns the well on in the data, and a setup that says nothing follows the data
 	su.merge(more, true)
 	var S := _match(41, su)
 	_ac = AudioCues.new(bank)
@@ -335,16 +339,19 @@ func _miss_row(S: SimState, why: String, who: String) -> void:
 func _off() -> void:
 	print("--- the well off")
 	var runs: Array = []
-	for on in [true, false]:
-		var S := _pair(10.0, {}, false)
+	# the well off with the sounds on and off, and (as Orb plays) the well on with the sounds switched off: none of them in any
+	for arm in [[true, false], [false, false], [false, true]]:
+		var on: bool = arm[0]
+		var S := _pair(10.0, {}, arm[1])
 		_ac.snap.cfg["enabled"] = on
 		_snap(S, "light")
 		_step(S, _in("", -1.0), null)
 		_step(S, _in("light", -1.0), null)
 		for _k in range(80):
 			_step(S, _in("", -1.0, "light"), null)
-		runs.append(_line.map(func(p): return "%d %s %s %.3f %.3f" % [p[0], p[1].sound, p[1].stop_group, p[1].gain_db, p[1].pitch]))
-		ok(_ours(_line.map(func(p): return p[1])).is_empty(), "the well off, the snap's sounds %s: none of them" % ("on" if on else "switched off"))
+		if not arm[1]:
+			runs.append(_line.map(func(p): return "%d %s %s %.3f %.3f" % [p[0], p[1].sound, p[1].stop_group, p[1].gain_db, p[1].pitch]))
+		ok(_ours(_line.map(func(p): return p[1])).is_empty(), "the well %s, the snap's sounds %s: none of them" % ["on" if arm[1] else "off", "on" if on else "switched off"])
 		SimCore.dispose(S)
 	ok(runs[0] == runs[1] and runs[0].size() > 0, "and the match sounds the same with them on or off (%d cues either way)" % runs[0].size())
 

@@ -1,0 +1,28 @@
+Orb's full state (23 rows) with the patch:
+snap exit=1 fail=16 script_errors=0
+brawl exit=0 fail=0 script_errors=0
+carry exit=0 fail=0 script_errors=0
+moments exit=0 fail=0 script_errors=0
+tug exit=0 fail=0 script_errors=0
+coop exit=0 fail=0 script_errors=2
+DONE
+snap, after naming the mode (second run):
+snap exit=0 fail=0 script_errors=0
+DONE
+
+main's data with the patch:
+snap exit=0 fail=0 script_errors=0
+brawl exit=0 fail=0 script_errors=0
+carry exit=0 fail=0 script_errors=0
+moments exit=0 fail=0 script_errors=0
+tug exit=0 fail=0 script_errors=0
+coop exit=0 fail=0 script_errors=0
+DONE
+snap, second run:
+snap exit=0 fail=0 script_errors=0
+DONE
+
+controls (fault put back; Orb's state): brawl, tug
+brawl exit=1 fail=0 script_errors=0
+tug exit=1 fail=0 script_errors=0
+DONE

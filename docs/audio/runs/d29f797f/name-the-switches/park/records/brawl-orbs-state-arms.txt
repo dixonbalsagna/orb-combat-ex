@@ -1,0 +1,1 @@
+  ok    with the music on, the same tick gives the same sounds and only the music's cues more (2 sounds, 2 music cues)

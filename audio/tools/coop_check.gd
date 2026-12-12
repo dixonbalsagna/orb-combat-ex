@@ -15,6 +15,7 @@ func _initialize() -> void:
 	bank = AudioBank.new()
 	cues = AudioCues.new(bank)
 	cues.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
+	cues.beamtrial.force = 0      # the beam trial's sounds are beam_sound_check's; this check is the set's own (_trial_arm says what the trial changes)
 	_run.call_deferred()
 
 
@@ -39,7 +40,7 @@ func cue(kind: String, text: String, actor: int, extra: Dictionary = {}) -> SimS
 func tick(t: int, events: Array) -> Array:
 	S.tick = t
 	S.T = float(t) / 60.0
-	return cues.consume(S, events)
+	return cues.consume(S, events).filter(func(c): return c.music.is_empty())      # the rows read the sounds; the music rides on the same list (see _music_arm)
 
 
 func others(t: int, lists: Array) -> Array:
@@ -273,5 +274,76 @@ func _run() -> void:
 	ok(heard2 == seen2, "2v2: one sting for each call of each fighter (spaced 4 s), from either fight (%d, %d)" % [heard2, seen2])
 	print("     (1v1: %d brink calls seen, %d heard, %d refusal knocks; 2v2: %d calls)" % [calls_seen, calls_heard, refusals, seen2])
 
+	_trial_arm()
+	_music_arm()
 	print("\ncoop check %s" % ["passed" if fails == 0 else "FAILED (%d)" % fails])
 	quit(0 if fails == 0 else 1)
+
+
+## Orb plays with the music on (data/music.json, a trial row), and its cues (AudioScore: \`music\`, no sound of their own) ride on the same list as the
+## sounds. The rows above read the list without them (tick()); this row says that is all the music changes: the same tick with the music on and off gives
+## the same sounds in the same order, and the music on adds its cues, at least one (the start sting).
+func _music_arm() -> void:
+	var d := SimState.FxEvent.new()
+	d.type = "damage"
+	d.attacker = 0.0
+	d.victim = 1.0
+	d.kind = "light"
+	d.amount = 30.0
+	d.region = "core"
+	d.x = S.fighters[1].x
+	d.y = S.fighters[1].y
+	var off := AudioCues.new(bank)
+	off.scene.cfg.wind["enabled"] = false
+	off.score.force = 0
+	off.reset(31)
+	var on := AudioCues.new(bank)
+	on.scene.cfg.wind["enabled"] = false
+	on.score.force = 1
+	on.reset(31)
+	S.tick = 90000
+	var a: Array = off.consume(S, [d])
+	S.tick = 90000
+	var b: Array = on.consume(S, [d])
+	var rest: Array = b.filter(func(c): return c.music.is_empty())
+	var same: bool = a.size() == rest.size() and not a.is_empty()
+	for i in range(mini(a.size(), rest.size())):
+		same = same and a[i].sound == rest[i].sound and is_equal_approx(a[i].gain_db, rest[i].gain_db) and is_equal_approx(a[i].pitch, rest[i].pitch) and a[i].cls == rest[i].cls
+	ok(same and b.size() > rest.size() and a.all(func(c): return c.music.is_empty()), "with the music on, the same tick gives the same sounds and only the music's cues more (%d sounds, %d music cues)" % [rest.size(), b.size() - rest.size()])
+
+
+## The beam trial (data/director/interrupts.json beamPlays.space.enabled, a trial row; AudioBeamTrial) answers the same cues with sounds of its own and
+## bends the struggle's bed by who is winning. The rows above are the struggle's and the pad's own, so they run with the trial's sounds pinned off
+## (beamtrial.force, as beam_sound_check owns the trial's). This row holds with the trial on: the staged cues give the same sounds, in the same order,
+## with it off and on, once the trial's own (its `sounds` and `beds`) are set aside; levels and pitches are the trial's to bend and are not compared.
+func _trial_arm() -> void:
+	var own: Dictionary = {}
+	for k in cues.beamtrial.cfg.get("sounds", {}):
+		own[String(k)] = true
+	for k in cues.beamtrial.cfg.get("beds", {}):
+		own["amb." + String(k)] = true
+	var runs: Array = []
+	var trial_cues: int = 0
+	for force in [0, 1]:
+		cues.beamtrial.force = force
+		cues.reset(7)
+		var c := SimState.Clash.new()
+		c.A = S.fighters[0]
+		c.D = S.fighters[1]
+		c.mid = 0.5
+		S.game.clash = c
+		var t: int = 130000
+		var ids: Array = []
+		for e in [cue("beam_struggle", "start", 0, {"n": t + 300}), cue("beam_pulse", "", 0, {"k": 1.0}), cue("beam_surge", "", 0), cue("beam_surge", "sharp", 0), cue("beam_end", "overwhelmed", 0)]:
+			for q in tick(t, [e]):
+				if q.sound == "":
+					continue
+				if own.has(q.sound):
+					trial_cues += 1
+				else:
+					ids.append("%d %s" % [t, q.sound])
+			t += 20
+		runs.append(ids)
+	cues.beamtrial.force = 0
+	S.game.clash = null
+	ok(runs[0] == runs[1] and not runs[0].is_empty(), "with the beam trial on, the same cues give the same sounds as with it off (%d of them), the trial's own set aside (%d)" % [runs[0].size(), trial_cues])

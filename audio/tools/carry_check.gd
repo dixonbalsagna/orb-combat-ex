@@ -50,7 +50,7 @@ func ev(type: String, actor: int, extra: Dictionary = {}) -> SimState.FxEvent:
 func tick(t: int, events: Array) -> Array:
 	S.tick = t
 	S.T = float(t) / 60.0
-	return cues.consume(S, events)
+	return cues.consume(S, events).filter(func(c): return c.music.is_empty())      # the rows read the sounds; the music rides on the same list (see _music_arm)
 
 
 func with_sound(list: Array, id: String) -> Array:
@@ -84,6 +84,7 @@ func _run() -> void:
 	_forms_brake_rush()
 	_sounds()
 	await _voices()
+	_music_arm()
 	S.game.clash = null
 	SimCore.dispose(S)
 	print("\ncarry check %s" % ("FAILED (%d)" % fails if fails > 0 else "passed"))
@@ -315,3 +316,35 @@ func _voices() -> void:
 	ok(left == 0, "and the release fades it out")
 	v.queue_free()
 	await process_frame
+
+
+## Orb plays with the music on (data/music.json, a trial row), and its cues (AudioScore: `music`, no sound of their own) ride on the same list as the
+## sounds. The rows above read the list without them (tick()); this row says that is all the music changes: the same tick with the music on and off gives
+## the same sounds in the same order, and the music on adds its cues, at least one (the start sting).
+func _music_arm() -> void:
+	var d := SimState.FxEvent.new()
+	d.type = "damage"
+	d.attacker = 0.0
+	d.victim = 1.0
+	d.kind = "light"
+	d.amount = 30.0
+	d.region = "core"
+	d.x = S.fighters[1].x
+	d.y = S.fighters[1].y
+	var off := AudioCues.new(bank)
+	off.scene.cfg.wind["enabled"] = false
+	off.score.force = 0
+	off.reset(31)
+	var on := AudioCues.new(bank)
+	on.scene.cfg.wind["enabled"] = false
+	on.score.force = 1
+	on.reset(31)
+	S.tick = 90000
+	var a: Array = off.consume(S, [d])
+	S.tick = 90000
+	var b: Array = on.consume(S, [d])
+	var rest: Array = b.filter(func(c): return c.music.is_empty())
+	var same: bool = a.size() == rest.size() and not a.is_empty()
+	for i in range(mini(a.size(), rest.size())):
+		same = same and a[i].sound == rest[i].sound and is_equal_approx(a[i].gain_db, rest[i].gain_db) and is_equal_approx(a[i].pitch, rest[i].pitch) and a[i].cls == rest[i].cls
+	ok(same and b.size() > rest.size() and a.all(func(c): return c.music.is_empty()), "with the music on, the same tick gives the same sounds and only the music's cues more (%d sounds, %d music cues)" % [rest.size(), b.size() - rest.size()])
