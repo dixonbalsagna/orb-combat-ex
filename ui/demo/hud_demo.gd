@@ -241,7 +241,7 @@ func _ready() -> void:
 			hud.feedback_fn = func(): return {"commit": "02c8fd3", "date": "2026-09-30", "seed": 123456, "time": 222.0}
 			hud.copy_feedback()
 	if args.has("horde"):
-		_horde_demo(str(args["horde"]))
+		_horde_wait = 20   # after the feed's first frames: its start resets the hub (and with it a banner)
 	if args.has("hordemode"):
 		UiData.horde_override = true
 	if args.has("netcard"):
@@ -372,6 +372,8 @@ func _horde_demo(v: String) -> void:
 	if v == "wave" or v == "last":
 		cue.call("horde_wave", "3" if v == "wave" else "8")
 		hud.hub.banner["dur"] = 600.0   # held on for the still (in play it is 2.4 s)
+		if args.has("hintwait"):   # a hint line waiting behind the banner (the launch hint's words), held on for the still
+			hud.hub.hint = {"id": "waiting", "key": "waiting", "text": UiData.t("prompt.launch_hint"), "kind": "hint", "age": 0.0, "plain": true}
 		return
 	hud.hub.model(1).ai = false
 	var two: bool = ["cleared2", "partner", "down2"].has(v)
@@ -422,6 +424,10 @@ func _split_fn() -> Dictionary:
 
 
 func _process(delta: float) -> void:
+	if _horde_wait > 0:
+		_horde_wait -= 1
+		if _horde_wait == 0:
+			_horde_demo(str(args["horde"]))
 	if args.has("warn") and hud.hub.alert.has("until"):
 		hud.hub.alert["until"] = float(hud.hub.alert["age"]) + 1.0   # --warn holds the warning on for the still (in play it is held for 1.5 s)
 	if args.has("stage"):
@@ -486,7 +492,25 @@ func _fighter_pos(slot: int) -> Vector2:
 	return merged.lerp(_split_pos(slot), split_sep)
 
 
+var _bodyup_on := false
+var _horde_wait := 0
+
+
+## --bodyup=now|late : my fighter stands where the wave banner's words are (now), or goes there once the words have been up for 1.2 s and stays (late): the roof dip's overlap (docs/ui/horde-ui.md).
+func _bodyup() -> bool:
+	var mode: String = str(args.get("bodyup", ""))
+	if mode == "now":
+		return true
+	if mode == "late":
+		if not hud.hub.banner.is_empty() and float(hud.hub.banner.get("age", 0.0)) >= 1.2:
+			_bodyup_on = true
+		return _bodyup_on
+	return false
+
+
 func _merged_pos(slot: int) -> Vector2:
+	if slot == 0 and _bodyup():
+		return hud.layout.banner_c + Vector2(0.0, _fh() * 0.2)
 	var cz: Rect2 = hud.layout.clear_zone
 	var sep: float = (0.24 if not hud.layout.portrait else 0.22) + 0.04 * sin(t * 0.35)
 	var cx: float = cz.get_center().x + (-1.0 if slot == 0 else 1.0) * cz.size.x * sep

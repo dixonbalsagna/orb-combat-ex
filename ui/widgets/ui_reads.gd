@@ -111,7 +111,7 @@ static func draw_telegraph(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: fl
 # --- The tutorial hint line ---------------------------------------------------------------------------------------------------
 
 static func hint_sig(hub: UiEventHub):
-	if hub.hint.is_empty() or not hub.telegraph.is_empty() or not hub.banner.is_empty():
+	if hub.hint.is_empty() or not hub.telegraph.is_empty() or hub.banner_slot_held():
 		return null
 	var dots := 0
 	var ids: Array = UiData.reads().get("beat_ids", [])

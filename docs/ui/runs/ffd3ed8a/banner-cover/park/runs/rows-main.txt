@@ -1,0 +1,18 @@
+# Rows on main (today's code; the banner_covered / banner_hidden / banner_cover_any names stubbed to false/pass):
+FAIL  banner cover 1280x720: a player under the words takes them away and holds their clock
+FAIL  banner cover 1280x720: they come back whole when the body has gone, for their full time (114 frames) and are read for at least a second
+FAIL  banner cover 1280x720: LAST WAVE waits as long as the player stays, is never dropped, and shows its full time once the place is clear
+FAIL  banner cover 1280x720: once back, the words stay in their first second though the body crosses them again
+FAIL  banner cover 1280x720: a body that crosses the words after they have been read for a second ends them at once, in one cut
+FAIL  banner cover 1280x720: a pack body under the words does not hold them back (only the players' own do); the measuring switch counts it
+FAIL  banner cover 1280x720: the second player's body holds the words back as the first's does, and not while they are away
+FAIL  banner cover 1280x720: with the body still there after the cut, neither the words nor the waiting hint are drawn
+FAIL  banner cover 1280x800: a player under the words takes them away and holds their clock
+FAIL  banner cover 1280x800: they come back whole when the body has gone, for their full time (114 frames) and are read for at least a second
+FAIL  banner cover 1280x800: LAST WAVE waits as long as the player stays, is never dropped, and shows its full time once the place is clear
+FAIL  banner cover 1280x800: once back, the words stay in their first second though the body crosses them again
+FAIL  banner cover 1280x800: a body that crosses the words after they have been read for a second ends them at once, in one cut
+FAIL  banner cover 1280x800: a pack body under the words does not hold them back (only the players' own do); the measuring switch counts it
+FAIL  banner cover 1280x800: the second player's body holds the words back as the first's does, and not while they are away
+FAIL  banner cover 1280x800: with the body still there after the cut, neither the words nor the waiting hint are drawn
+hud_check: 28 checks, 16 failed

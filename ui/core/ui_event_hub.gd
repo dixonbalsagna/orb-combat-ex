@@ -70,7 +70,10 @@ var world_card: Card = null
 var barks: Array = []            # visible Bark
 var bark_wait: Array = []        # queued Bark
 var feed: Array = []             # {t, tag, sub}
-var banner: Dictionary = {}      # {text, col, dur, age} or empty
+var banner: Dictionary = {}      # {text, col, dur, age} or empty; the wave banner also has cover (true) and hs (0 fresh, 1 held back, 2 back for good)
+var banner_covered := false      # set by the HUD each frame (a view fact, never the sim's): a player's body stands where the banner's words would be (or did a moment ago)
+var banner_cut: Dictionary = {}   # {text} of a wave banner a body has cut short: its slot stays held (no hint takes it) until the body has been clear for BANNER_CLEAR_HOLD
+const BANNER_READ_MIN := 1.0   # a wave banner is held back only until it has been shown for this long; once it has, a body in its place ends it
 var horde: Dictionary = {}       # a horde run (Simulation's horde cues): {wave, present {slot: bool}, pack {slot: 1 in the fight | 2 flying}, down {slot: bool}, end "" | cleared | down | time}; empty in every other match
 var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
 var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
@@ -141,6 +144,8 @@ func reset() -> void:
 	bark_wait.clear()
 	feed.clear()
 	banner = {}
+	banner_covered = false
+	banner_cut = {}
 	horde = {}
 	struggle = {}
 	telegraph = {}
@@ -1101,7 +1106,8 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			horde["wave"] = int(str(d.get("text", "0")))
 			var total: int = maxi(UiData.horde_waves(), int(horde["wave"]))
 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
-			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0}
+			banner_cut = {}
+			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}   # Pile-On's one banner that gives way to a body (docs/ui/horde-ui.md)
 		"horde_join":
 			if actor >= 0:
 				(horde["present"] as Dictionary)[actor] = true
@@ -1141,6 +1147,16 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 
 
 ## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
+## Whether the banner's words are being held back for a player's body (not drawn, clock waiting).
+## Whether the banner's slot is taken: a banner is up, or a body cut one short and is still there (nothing else is drawn in the slot meanwhile).
+func banner_slot_held() -> bool:
+	return not banner.is_empty() or not banner_cut.is_empty()
+
+
+func banner_hidden() -> bool:
+	return not banner.is_empty() and int(banner.get("hs", 0)) == 1
+
+
 func horde_away(slot: int) -> bool:
 	if horde.is_empty():
 		return false
@@ -1815,9 +1831,24 @@ func advance(dt: float) -> void:
 	var new_mode: int = Mode.CINEMATIC if cinematic_left > 0.0 else (Mode.HAZARD if hazard_left > 0.0 else Mode.NORMAL)
 	mode = new_mode
 	if not banner.is_empty() and world_card == null:
-		banner["age"] = float(banner["age"]) + dt
-		if float(banner["age"]) > float(banner["dur"]):
-			banner = {}
+		# A wave banner gives way to a player's body once, never twice. Before it has been shown for BANNER_READ_MIN it is held back (not drawn, clock waiting) from the first frame a body is in its place until the body has gone;
+		# after that, a body in its place ends it at once (a clean cut, no fade). So it is always read for at least a second, never blinks, and is never dropped while held back: it shows as soon as the place is clear.
+		var hs: int = int(banner.get("hs", 0))
+		if bool(banner.get("cover", false)):
+			if hs == 0 and banner_covered and float(banner["age"]) < BANNER_READ_MIN - 0.001:
+				hs = 1
+			elif hs == 1 and not banner_covered:
+				hs = 2
+			banner["hs"] = hs
+			if hs != 1 and banner_covered and float(banner["age"]) >= BANNER_READ_MIN - 0.001:
+				banner_cut = {"text": str(banner.get("text", ""))}
+				banner = {}
+		if not banner.is_empty() and hs != 1:
+			banner["age"] = float(banner["age"]) + dt
+			if float(banner["age"]) > float(banner["dur"]):
+				banner = {}
+	if banner.is_empty() and not banner_cut.is_empty() and not banner_covered:
+		banner_cut = {}   # the body has been clear for the HUD's hold: the slot is free again
 	if world_card != null:
 		world_card.age += dt
 		if world_card.age > world_card.life:

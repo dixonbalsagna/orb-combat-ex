@@ -318,6 +318,9 @@ var _pm_view := Basis()
 var _pm_rect := Rect2()
 var _pm_under := 99.0              # seconds since a body was last behind the globe
 const PM_CLEAR_HOLD := 1.0         # the globe stays away this long after the body has left, so it does not blink
+var banner_cover_any := false      # measuring only: true counts every body in the fight, not just the players' own
+var _ban_clear := 99.0             # seconds since a body last stood in the banner's words
+const BANNER_CLEAR_HOLD := 0.3     # the banner's words stay away this long after the body has left, so they do not blink
 var _globe_land: UiGlobeLand
 var _l_overcard: UiLayer          # the match-over card's flight map (features.json planet_map_over): its card, its two lands, then the lines over them
 var _over_land: Array = []
@@ -671,6 +674,7 @@ func _advance(dt: float) -> void:
 	_split = split_fn.call() if split_fn.is_valid() else {}
 	_lan_step()
 	_step_swap(dt)
+	hub.banner_covered = _banner_covered()
 	hub.advance(dt)
 	if hub.match_over and (not _menu_last_cfg.is_empty() or (UiData.feature("versus_flow") and _humans() >= 1)):   # a session that came through the menu, or (versus_flow) any match a human played: the computer-only demo stays quiet
 		_over_t += dt
@@ -1309,6 +1313,34 @@ func _globe_covered() -> bool:
 			under = under or (bb.size.x > 0.0 and bool(_anchor(i).get("visible", true)) and bb.intersects(layout.map))
 	_pm_under = 0.0 if under else _pm_under + _dt
 	return _pm_under < PM_CLEAR_HOLD
+
+
+## Whether a player's body stands where the wave banner's words would be (or did within BANNER_CLEAR_HOLD): the hub then holds the banner back, once (hub.banner_covered, banner_hidden), a clean cut, never a fade.
+## The camera keeps the fighters under the banner (clear_zone); a rooftop smash's dip (Camera's roof look) takes the player up into it for about half a second. Only Pile-On's wave banner (it carries `cover`); only the players' own fighters
+## (the two seats, while present) count, unless banner_cover_any is on (the measuring switch: every body in the fight). View only; the anchors are the host's.
+func _banner_covered() -> bool:
+	var words := ""
+	if not hub.banner.is_empty() and bool(hub.banner.get("cover", false)):
+		words = str(hub.banner.get("text", ""))
+	elif not hub.banner_cut.is_empty():
+		words = str(hub.banner_cut.get("text", ""))   # the words are gone, the slot is held while the body is in it
+	if words == "" or not anchor_fn.is_valid():
+		_ban_clear = 99.0
+		return false
+	var box: Rect2 = UiCenter.banner_box(layout, layout.s, words)
+	var under := false
+	for m in hub.models:
+		if hub.horde_away(m.slot) or (m.slot >= 2 and not banner_cover_any):
+			continue
+		var a: Dictionary = anchor_fn.call(m.slot)
+		if not bool(a.get("visible", true)):
+			continue
+		var bb: Rect2 = UiHints.body_box(a, layout.vp)
+		if bb.size.x > 0.0 and bb.intersects(box):
+			under = true
+			break
+	_ban_clear = 0.0 if under else _ban_clear + _dt
+	return _ban_clear < BANNER_CLEAR_HOLD
 
 
 ## The beam answer alert (docs/ui/beam-answer-alert.md): the edge line and the caption for the target of a beam that is gathering or has left a hand, behind the feature answer_alert. View only.

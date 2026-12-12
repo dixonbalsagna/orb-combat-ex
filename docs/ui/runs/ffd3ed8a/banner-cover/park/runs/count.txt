@@ -1,0 +1,135 @@
+# How often (docs/ui/pending/banner-cover/README.md). Probe: runs/banner_probe.gd.txt (scratch, not for the repo). Encounter's roof-row pad, seeds 1 2 3 1000-1005, 7200 ticks, planet map large.
+
+## pr-720-p1
+probe: 1280x720 players 1 ticks 7200 seeds 9; banner_c (640.0, 105.0667) (no map (640.0, 105.0667)), map rect [P: (51.2, 127.4), S: (177.0, 177.0)], clear_zone [P: (312.5333, 135.7333), S: (654.9333, 436.9333)]
+seed 1: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 109..126, 18 ticks]
+seed 2: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 64..109, 46 ticks]
+seed 3: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 69..120, 52 ticks]
+seed 1000: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 90..133, 44 ticks]
+seed 1001: 3 waves
+seed 1002: 3 waves
+seed 1003: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 110..144, 35 ticks]
+seed 1004: 3 waves
+seed 1005: 3 waves
+SUMMARY 1280x720 players 1 rule players: 27 banners; today a body is in the words' place for some of their life in 5 (19%), 39.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 5 (at 88 ticks of age on average)
+SUMMARY 1280x720 players 1 rule any: 27 banners; today a body is in the words' place for some of their life in 8 (30%), 30.0 ticks each on average over those; rule: hidden 2 (7%), 3.2 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 6 (at 94 ticks of age on average)
+
+## pr-720-p2
+probe: 1280x720 players 2 ticks 7200 seeds 9; banner_c (640.0, 105.0667) (no map (640.0, 105.0667)), map rect [P: (51.2, 127.4), S: (177.0, 177.0)], clear_zone [P: (312.5333, 135.7333), S: (654.9333, 436.9333)]
+seed 1: 4 waves
+seed 2: 3 waves
+seed 3: 4 waves
+seed 1000: 4 waves
+seed 1001: 4 waves
+seed 1002: 4 waves
+seed 1003: 4 waves
+seed 1004: 4 waves
+seed 1005: 4 waves
+SUMMARY 1280x720 players 2 rule players: 35 banners; today a body is in the words' place for some of their life in 0 (0%), 0.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 1 (2.9%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 0 (at 0 ticks of age on average)
+SUMMARY 1280x720 players 2 rule any: 35 banners; today a body is in the words' place for some of their life in 4 (11%), 5.3 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 1 (2.9%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 4 (at 120 ticks of age on average)
+
+## pr-800-p1
+probe: 1280x800 players 1 ticks 7200 seeds 9; banner_c (640.0, 108.6667) (no map (640.0, 108.6667)), map rect [P: (51.2, 131.0), S: (187.0, 187.0)], clear_zone [P: (312.5333, 139.3333), S: (654.9333, 509.7333)]
+seed 1: 3 waves
+seed 2: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 68..108, 41 ticks]
+seed 3: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 72..119, 48 ticks]
+seed 1000: 3 waves
+seed 1001: 3 waves
+seed 1002: 3 waves
+seed 1003: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 115..144, 30 ticks]
+seed 1004: 3 waves
+seed 1005: 3 waves
+SUMMARY 1280x800 players 1 rule players: 27 banners; today a body is in the words' place for some of their life in 3 (11%), 39.7 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 3 (at 85 ticks of age on average)
+SUMMARY 1280x800 players 1 rule any: 27 banners; today a body is in the words' place for some of their life in 7 (26%), 23.7 ticks each on average over those; rule: hidden 1 (4%), 0.8 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 6 (at 88 ticks of age on average)
+
+## pr-800-p2
+probe: 1280x800 players 2 ticks 7200 seeds 9; banner_c (640.0, 108.6667) (no map (640.0, 108.6667)), map rect [P: (51.2, 131.0), S: (187.0, 187.0)], clear_zone [P: (312.5333, 139.3333), S: (654.9333, 509.7333)]
+seed 1: 4 waves
+seed 2: 3 waves
+seed 3: 4 waves
+seed 1000: 4 waves
+seed 1001: 4 waves
+seed 1002: 4 waves
+seed 1003: 4 waves
+seed 1004: 4 waves
+seed 1005: 4 waves
+SUMMARY 1280x800 players 2 rule players: 35 banners; today a body is in the words' place for some of their life in 0 (0%), 0.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 1 (2.9%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 0 (at 0 ticks of age on average)
+SUMMARY 1280x800 players 2 rule any: 35 banners; today a body is in the words' place for some of their life in 3 (9%), 4.7 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 1 (2.9%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 3 (at 117 ticks of age on average)
+
+## pr-1080-p1
+probe: 1920x1080 players 1 ticks 7200 seeds 9; banner_c (960.0, 146.6) (no map (960.0, 146.6)), map rect [P: (76.8, 174.6), S: (266.0, 266.0)], clear_zone [P: (468.8, 192.6), S: (982.4001, 672.4)]
+seed 1: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 113..126, 14 ticks]
+seed 2: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 65..108, 44 ticks]
+seed 3: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 71..101, 31 ticks]
+seed 1000: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 117..131, 15 ticks]
+seed 1001: 3 waves
+seed 1002: 3 waves
+seed 1003: 3 waves [WAVE 1 OF 8 starts t19: a player's body in the words' place at age 111..144, 34 ticks]
+seed 1004: 3 waves
+seed 1005: 3 waves
+SUMMARY 1920x1080 players 1 rule players: 27 banners; today a body is in the words' place for some of their life in 5 (19%), 27.6 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 5 (at 95 ticks of age on average)
+SUMMARY 1920x1080 players 1 rule any: 27 banners; today a body is in the words' place for some of their life in 7 (26%), 31.4 ticks each on average over those; rule: hidden 1 (4%), 2.5 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 6 (at 95 ticks of age on average)
+
+## pr-1080-p2
+probe: 1920x1080 players 2 ticks 7200 seeds 9; banner_c (960.0, 146.6) (no map (960.0, 146.6)), map rect [P: (76.8, 174.6), S: (266.0, 266.0)], clear_zone [P: (468.8, 192.6), S: (982.4001, 672.4)]
+seed 1: 4 waves
+seed 2: 3 waves
+seed 3: 4 waves
+seed 1000: 4 waves
+seed 1001: 4 waves
+seed 1002: 4 waves
+seed 1003: 4 waves
+seed 1004: 4 waves
+seed 1005: 4 waves
+SUMMARY 1920x1080 players 2 rule players: 35 banners; today a body is in the words' place for some of their life in 0 (0%), 0.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 1 (2.9%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 0 (at 0 ticks of age on average)
+SUMMARY 1920x1080 players 2 rule any: 35 banners; today a body is in the words' place for some of their life in 3 (9%), 4.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 1 (2.9%), residual overlap while shown 0 banners (0 ticks); ended early by a late body 3 (at 116 ticks of age on average)
+
+## 1v1 (both AI, no calm camera), 1280x800, seeds as above, 3600 ticks each
+probe: 1280x800 players duel ticks 3600 seeds 9; banner_c (640.0, 108.6667) (no map (640.0, 108.6667)), map rect [P: (51.2, 131.0), S: (187.0, 187.0)], clear_zone [P: (312.5333, 139.3333), S: (654.9333, 509.7333)]
+seed 1: 0 waves, 10 banners, ticks with a body in a typical banner's place 0 of 3600
+seed 2: 0 waves, 14 banners, ticks with a body in a typical banner's place 0 of 7200
+seed 3: 0 waves, 15 banners, ticks with a body in a typical banner's place 13 of 10800
+seed 1000: 0 waves, 6 banners, ticks with a body in a typical banner's place 13 of 14400
+seed 1001: 0 waves, 12 banners, ticks with a body in a typical banner's place 85 of 18000
+seed 1002: 0 waves, 17 banners, ticks with a body in a typical banner's place 92 of 21600
+seed 1003: 0 waves, 4 banners, ticks with a body in a typical banner's place 106 of 25200
+seed 1004: 0 waves, 12 banners, ticks with a body in a typical banner's place 107 of 28800
+seed 1005: 0 waves, 11 banners, ticks with a body in a typical banner's place 121 of 32400
+SUMMARY duel (1v1, both AI, no calm camera): 101 banners/chain-enders, 0 with a body in a typical banner's place at some tick of their life; 0.37% of all ticks have a body there
+
+## Camera's gate pad (older rule in the probe; read only the 'today' figures), 1280x800, seeds 1 and 1000-1011
+seed 1: 4 waves
+seed 1000: 4 waves
+seed 1001: 4 waves
+seed 1002: 3 waves
+seed 1003: 4 waves
+seed 1004: 4 waves
+seed 1005: 3 waves
+seed 1006: 4 waves [wave 1 overlapped 5 ticks]
+seed 1007: 4 waves
+seed 1008: 3 waves
+seed 1009: 4 waves
+seed 1010: 4 waves
+seed 1011: 3 waves
+SUMMARY 1280x800 players 1 rule players: 48 banners; today a body is in the words' place for some of their life in 0 (0%), 0.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap after return or late 0 banners (0 ticks)
+SUMMARY 1280x800 players 1 rule any: 48 banners; today a body is in the words' place for some of their life in 1 (2%), 5.0 ticks each on average over those; rule: hidden 1 (2%), 0.5 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap after return or late 0 banners (0 ticks)
+seed 1: 4 waves
+seed 1000: 4 waves
+seed 1001: 4 waves
+seed 1002: 4 waves
+seed 1003: 4 waves
+seed 1004: 4 waves
+seed 1005: 4 waves
+seed 1006: 4 waves
+seed 1007: 4 waves
+seed 1008: 4 waves
+seed 1009: 4 waves
+seed 1010: 4 waves
+seed 1011: 4 waves
+SUMMARY 1280x800 players 2 rule players: 52 banners; today a body is in the words' place for some of their life in 0 (0%), 0.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap after return or late 0 banners (0 ticks)
+SUMMARY 1280x800 players 2 rule any: 52 banners; today a body is in the words' place for some of their life in 0 (0%), 0.0 ticks each on average over those; rule: hidden 0 (0%), 0.0 ticks held per banner, never shown before the next wave or the run's end 0 (0.0%), shown under 1 s 0 (0.0%), residual overlap after return or late 0 banners (0 ticks)
+
+# The hint's place (the read slot): how often a player's body is in it. Same runs (pad, seeds, 7200 ticks), run on the final code.
+SLOT 1280x720 players 1: a player's body meets the read slot (the hint line's place) in 1247 of 64800 ticks (1.92%), 62 entries in 1080 s of play (one every 17 s); after the first 10 s: 1.41% of ticks
+SLOT 1280x800 players 1: a player's body meets the read slot (the hint line's place) in 806 of 64800 ticks (1.24%), 44 entries in 1080 s of play (one every 25 s); after the first 10 s: 0.81% of ticks
+SLOT 1920x1080 players 1: a player's body meets the read slot (the hint line's place) in 1224 of 64800 ticks (1.89%), 52 entries in 1080 s of play (one every 21 s); after the first 10 s: 1.38% of ticks

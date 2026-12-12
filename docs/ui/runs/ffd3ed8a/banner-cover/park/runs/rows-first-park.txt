@@ -1,0 +1,4 @@
+# The same rows on the first park (before the slot was held after a cut): only the new hint row fails, as asked:
+FAIL  banner cover 1280x720: with the body still there after the cut, neither the words nor the waiting hint are drawn
+FAIL  banner cover 1280x800: with the body still there after the cut, neither the words nor the waiting hint are drawn
+hud_check: 28 checks, 2 failed

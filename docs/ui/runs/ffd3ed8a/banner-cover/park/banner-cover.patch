@@ -1,0 +1,447 @@
+diff --git a/ui/core/ui_event_hub.gd b/ui/core/ui_event_hub.gd
+index e5e68ac..ee0479e 100644
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -70,7 +70,10 @@ var world_card: Card = null
+ var barks: Array = []            # visible Bark
+ var bark_wait: Array = []        # queued Bark
+ var feed: Array = []             # {t, tag, sub}
+-var banner: Dictionary = {}      # {text, col, dur, age} or empty
++var banner: Dictionary = {}      # {text, col, dur, age} or empty; the wave banner also has cover (true) and hs (0 fresh, 1 held back, 2 back for good)
++var banner_covered := false      # set by the HUD each frame (a view fact, never the sim's): a player's body stands where the banner's words would be (or did a moment ago)
++var banner_cut: Dictionary = {}   # {text} of a wave banner a body has cut short: its slot stays held (no hint takes it) until the body has been clear for BANNER_CLEAR_HOLD
++const BANNER_READ_MIN := 1.0   # a wave banner is held back only until it has been shown for this long; once it has, a body in its place ends it
+ var horde: Dictionary = {}       # a horde run (Simulation's horde cues): {wave, present {slot: bool}, pack {slot: 1 in the fight | 2 flying}, down {slot: bool}, end "" | cleared | down | time}; empty in every other match
+ var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
+ var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
+@@ -141,6 +144,8 @@ func reset() -> void:
+ 	bark_wait.clear()
+ 	feed.clear()
+ 	banner = {}
++	banner_covered = false
++	banner_cut = {}
+ 	horde = {}
+ 	struggle = {}
+ 	telegraph = {}
+@@ -1101,7 +1106,8 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
+ 			horde["wave"] = int(str(d.get("text", "0")))
+ 			var total: int = maxi(UiData.horde_waves(), int(horde["wave"]))
+ 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
+-			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0}
++			banner_cut = {}
++			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}   # Pile-On's one banner that gives way to a body (docs/ui/horde-ui.md)
+ 		"horde_join":
+ 			if actor >= 0:
+ 				(horde["present"] as Dictionary)[actor] = true
+@@ -1141,6 +1147,16 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
+ 
+ 
+ ## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
++## Whether the banner's words are being held back for a player's body (not drawn, clock waiting).
++## Whether the banner's slot is taken: a banner is up, or a body cut one short and is still there (nothing else is drawn in the slot meanwhile).
++func banner_slot_held() -> bool:
++	return not banner.is_empty() or not banner_cut.is_empty()
++
++
++func banner_hidden() -> bool:
++	return not banner.is_empty() and int(banner.get("hs", 0)) == 1
++
++
+ func horde_away(slot: int) -> bool:
+ 	if horde.is_empty():
+ 		return false
+@@ -1815,9 +1831,24 @@ func advance(dt: float) -> void:
+ 	var new_mode: int = Mode.CINEMATIC if cinematic_left > 0.0 else (Mode.HAZARD if hazard_left > 0.0 else Mode.NORMAL)
+ 	mode = new_mode
+ 	if not banner.is_empty() and world_card == null:
+-		banner["age"] = float(banner["age"]) + dt
+-		if float(banner["age"]) > float(banner["dur"]):
+-			banner = {}
++		# A wave banner gives way to a player's body once, never twice. Before it has been shown for BANNER_READ_MIN it is held back (not drawn, clock waiting) from the first frame a body is in its place until the body has gone;
++		# after that, a body in its place ends it at once (a clean cut, no fade). So it is always read for at least a second, never blinks, and is never dropped while held back: it shows as soon as the place is clear.
++		var hs: int = int(banner.get("hs", 0))
++		if bool(banner.get("cover", false)):
++			if hs == 0 and banner_covered and float(banner["age"]) < BANNER_READ_MIN - 0.001:
++				hs = 1
++			elif hs == 1 and not banner_covered:
++				hs = 2
++			banner["hs"] = hs
++			if hs != 1 and banner_covered and float(banner["age"]) >= BANNER_READ_MIN - 0.001:
++				banner_cut = {"text": str(banner.get("text", ""))}
++				banner = {}
++		if not banner.is_empty() and hs != 1:
++			banner["age"] = float(banner["age"]) + dt
++			if float(banner["age"]) > float(banner["dur"]):
++				banner = {}
++	if banner.is_empty() and not banner_cut.is_empty() and not banner_covered:
++		banner_cut = {}   # the body has been clear for the HUD's hold: the slot is free again
+ 	if world_card != null:
+ 		world_card.age += dt
+ 		if world_card.age > world_card.life:
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 5c8377e..57fed6d 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -318,6 +318,9 @@ var _pm_view := Basis()
+ var _pm_rect := Rect2()
+ var _pm_under := 99.0              # seconds since a body was last behind the globe
+ const PM_CLEAR_HOLD := 1.0         # the globe stays away this long after the body has left, so it does not blink
++var banner_cover_any := false      # measuring only: true counts every body in the fight, not just the players' own
++var _ban_clear := 99.0             # seconds since a body last stood in the banner's words
++const BANNER_CLEAR_HOLD := 0.3     # the banner's words stay away this long after the body has left, so they do not blink
+ var _globe_land: UiGlobeLand
+ var _l_overcard: UiLayer          # the match-over card's flight map (features.json planet_map_over): its card, its two lands, then the lines over them
+ var _over_land: Array = []
+@@ -671,6 +674,7 @@ func _advance(dt: float) -> void:
+ 	_split = split_fn.call() if split_fn.is_valid() else {}
+ 	_lan_step()
+ 	_step_swap(dt)
++	hub.banner_covered = _banner_covered()
+ 	hub.advance(dt)
+ 	if hub.match_over and (not _menu_last_cfg.is_empty() or (UiData.feature("versus_flow") and _humans() >= 1)):   # a session that came through the menu, or (versus_flow) any match a human played: the computer-only demo stays quiet
+ 		_over_t += dt
+@@ -1311,6 +1315,34 @@ func _globe_covered() -> bool:
+ 	return _pm_under < PM_CLEAR_HOLD
+ 
+ 
++## Whether a player's body stands where the wave banner's words would be (or did within BANNER_CLEAR_HOLD): the hub then holds the banner back, once (hub.banner_covered, banner_hidden), a clean cut, never a fade.
++## The camera keeps the fighters under the banner (clear_zone); a rooftop smash's dip (Camera's roof look) takes the player up into it for about half a second. Only Pile-On's wave banner (it carries `cover`); only the players' own fighters
++## (the two seats, while present) count, unless banner_cover_any is on (the measuring switch: every body in the fight). View only; the anchors are the host's.
++func _banner_covered() -> bool:
++	var words := ""
++	if not hub.banner.is_empty() and bool(hub.banner.get("cover", false)):
++		words = str(hub.banner.get("text", ""))
++	elif not hub.banner_cut.is_empty():
++		words = str(hub.banner_cut.get("text", ""))   # the words are gone, the slot is held while the body is in it
++	if words == "" or not anchor_fn.is_valid():
++		_ban_clear = 99.0
++		return false
++	var box: Rect2 = UiCenter.banner_box(layout, layout.s, words)
++	var under := false
++	for m in hub.models:
++		if hub.horde_away(m.slot) or (m.slot >= 2 and not banner_cover_any):
++			continue
++		var a: Dictionary = anchor_fn.call(m.slot)
++		if not bool(a.get("visible", true)):
++			continue
++		var bb: Rect2 = UiHints.body_box(a, layout.vp)
++		if bb.size.x > 0.0 and bb.intersects(box):
++			under = true
++			break
++	_ban_clear = 0.0 if under else _ban_clear + _dt
++	return _ban_clear < BANNER_CLEAR_HOLD
++
++
+ ## The beam answer alert (docs/ui/beam-answer-alert.md): the edge line and the caption for the target of a beam that is gathering or has left a hand, behind the feature answer_alert. View only.
+ func _update_alert() -> void:
+ 	_alert_marks = []
+diff --git a/ui/widgets/ui_center.gd b/ui/widgets/ui_center.gd
+index f04cdd2..3826848 100644
+--- a/ui/widgets/ui_center.gd
++++ b/ui/widgets/ui_center.gd
+@@ -40,9 +40,22 @@ static func draw_chip(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float,
+ 	UiText.no_outline = false
+ 
+ 
++## The banner's type size: 3 percent of the width, 30 to 46 design px.
++static func banner_fs(lay: UiLayout, s: float) -> int:
++	return UiText.px(clampf(lay.vp.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
++
++
++## Where the banner's words stand (the rectangle they fill, at rest): the HUD checks it against the bodies' boxes, and a player's body in it holds the wave banner back (hub.banner_covered).
++static func banner_box(lay: UiLayout, s: float, text: String) -> Rect2:
++	var fs: int = banner_fs(lay, s)
++	var w: float = UiText.width(text, fs)
++	var pos: Vector2 = lay.banner_c + Vector2(0.0, float(fs) * 0.35)
++	return Rect2(pos.x - w * 0.5, pos.y - UiText.ascent(fs), w, UiText.height(fs)).grow(float(fs) * 0.15)
++
++
+ static func draw_banner(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, o: Dictionary) -> void:
+-	if hub.banner.is_empty() or hub.world_card != null or not hub.telegraph.is_empty():
+-		return   # a world card (the fold) takes the banner's slot; the banner waits (its clock is paused, see the hub)
++	if hub.banner.is_empty() or hub.world_card != null or not hub.telegraph.is_empty() or hub.banner_hidden():
++		return   # a world card (the fold) takes the banner's slot; the banner waits (its clock is paused, see the hub). So does a player's body in the words' place, once (hub.banner_hidden)
+ 	var b: Dictionary = hub.banner
+ 	var age: float = float(b["age"])
+ 	var dur: float = float(b["dur"])
+@@ -52,7 +65,7 @@ static func draw_banner(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float
+ 	elif age > dur - 0.3:
+ 		k = maxf(0.0, (dur - age) / 0.3)
+ 	var reduced: bool = bool(o.get("reduced_motion", false))
+-	var fs: int = UiText.px(clampf(lay.vp.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
++	var fs: int = banner_fs(lay, s)
+ 	var c: Color = UiLook.col(str(b["col"]))
+ 	var rise: float = 0.0 if reduced else (1.0 - k) * 8.0
+ 	var pos: Vector2 = lay.banner_c + Vector2(0.0, rise + float(fs) * 0.35)
+diff --git a/ui/widgets/ui_reads.gd b/ui/widgets/ui_reads.gd
+index 90fe986..162d63e 100644
+--- a/ui/widgets/ui_reads.gd
++++ b/ui/widgets/ui_reads.gd
+@@ -111,7 +111,7 @@ static func draw_telegraph(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: fl
+ # --- The tutorial hint line ---------------------------------------------------------------------------------------------------
+ 
+ static func hint_sig(hub: UiEventHub):
+-	if hub.hint.is_empty() or not hub.telegraph.is_empty() or not hub.banner.is_empty():
++	if hub.hint.is_empty() or not hub.telegraph.is_empty() or hub.banner_slot_held():
+ 		return null
+ 	var dots := 0
+ 	var ids: Array = UiData.reads().get("beat_ids", [])
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 0f6e26c..361c33d 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -118,6 +118,7 @@ func _run() -> void:
+ 	await _horde_caption_rules()
+ 	await _horde_target_words_rules()
+ 	await _horde_carry_rules()
++	await _banner_cover_rules()
+ 	await _target_tap_row_rules()
+ 	await _launch_marks_rules()
+ 	await _tug_rules()
+@@ -15945,3 +15946,163 @@ func _horde_carry_rules() -> void:
+ 	hud.queue_free()
+ 	await process_frame
+ 
++
++## The wave banner gives way to a player's body, once (docs/ui/horde-ui.md, "The banner and the roof dip"): while a player's fighter stands where the words would be (Camera's roof look takes the player up under them for about
++## half a second), the words are not drawn and their clock waits; they come back whole once the body has gone and then stay, so they never blink; a pack body, another kind of banner and a late body change nothing.
++func _banner_cover_rules() -> void:
++	for sz in [Vector2(1280, 720), Vector2(1280, 800)]:
++		root.size = Vector2i(sz)
++		var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++		hud.size = sz
++		root.add_child(hud)
++		await process_frame
++		var ids: Array = ["protagonist", "anti_hero", "reference", "reference", "reference"]
++		hud.setup(ids, ids.duplicate())
++		var tag: String = "banner cover %dx%d" % [int(sz.x), int(sz.y)]
++		var vp2: Vector2 = hud.layout.vp
++		var low := Vector2(vp2.x * 0.5, vp2.y * 0.55)
++		var top: Vector2 = hud.layout.banner_c   # a body right where the words stand
++		var at: Array = [low]
++		var who: Array = [0]
++		var h2: float = vp2.y * 0.11
++		hud.anchor_fn = func(slot: int) -> Dictionary:
++			return {"pos": (at[0] as Vector2) if slot == who[0] else Vector2(vp2.x * 0.2, vp2.y * 0.6), "h": h2, "visible": true}
++		# One frame at a time; the answer is, per frame, whether `key` was drawn.
++		var run := func(frames: int, key: String) -> Array:
++			var out: Array = []
++			for i in range(frames):
++				UiText.tracing = true
++				UiText.trace = []
++				hud._l_events.invalidate()
++				hud.advance(1.0 / 60.0)
++				await process_frame
++				UiText.tracing = false
++				out.append(" ".join(PackedStringArray(UiText.trace)).contains(key))
++				UiText.trace = []
++			return out
++		# The same, for two keys at once (the words and a hint line): per frame, whether each was drawn.
++		var run2 := func(frames: int, k1: String, k2: String) -> Array:
++			var o1: Array = []
++			var o2: Array = []
++			for i in range(frames):
++				UiText.tracing = true
++				UiText.trace = []
++				hud._l_events.invalidate()
++				hud._l_hint.invalidate()
++				hud.advance(1.0 / 60.0)
++				await process_frame
++				UiText.tracing = false
++				var drawn: String = " ".join(PackedStringArray(UiText.trace))
++				o1.append(drawn.contains(k1))
++				o2.append(drawn.contains(k2))
++				UiText.trace = []
++			return [o1, o2]
++		var hides := func(seen: Array) -> int:   # times the words went from drawn to not drawn and came back (the end of their time is not a hide)
++			var n := 0
++			var last: int = seen.rfind(true)
++			for i in range(1, last + 1):
++				if seen[i - 1] and not seen[i]:
++					n += 1
++			return n
++		var wave := func(n: int) -> void:
++			hud.hub.banner = {}
++			hud.advance(0.5)   # a gap with no banner: nothing held over from before
++			hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": str(n), "source": "", "actor": -1})
++		var ctr0: Vector2 = hud.layout.banner_c
++		var cards0: Rect2 = hud.layout.cards[0]
++		# Low in the picture, where the camera keeps it: the words show at once and the clock runs.
++		at[0] = low
++		wave.call(1)
++		var seen: Array = await run.call(60, "WAVE 1 OF 8")
++		_ok(seen[0] and seen.count(true) >= 55 and not hud.hub.banner_covered and not hud.hub.banner_hidden(), "%s: a player low in the picture leaves the words and their clock alone" % tag)
++		# The player rides up under the words (a roof dip): not drawn, the clock waits.
++		at[0] = top
++		wave.call(1)
++		seen = await run.call(30, "WAVE 1 OF 8")
++		_ok(seen.count(true) == 0 and hud.hub.banner_hidden() and float(hud.hub.banner["age"]) < 0.05, "%s: a player under the words takes them away and holds their clock" % tag)
++		# It leaves: after the short hold the words are back, and they run their whole time (2.4 s; an eighth of it is the fade).
++		at[0] = low
++		seen = await run.call(200, "WAVE 1 OF 8")
++		_ok(seen.count(true) >= 130 and hides.call(seen) == 0 and hud.hub.banner.is_empty(), "%s: they come back whole when the body has gone, for their full time (%d frames) and are read for at least a second" % [tag, seen.count(true)])
++		# LAST WAVE: the same, and the words are never dropped while held.
++		at[0] = top
++		wave.call(8)
++		seen = await run.call(4 * 60, "LAST WAVE")
++		var still_pending: bool = not hud.hub.banner.is_empty() and hud.hub.banner_hidden()
++		at[0] = low
++		var seen2: Array = await run.call(200, "LAST WAVE")
++		_ok(seen.count(true) == 0 and still_pending and seen2.count(true) >= 130 and hud.hub.banner.is_empty(), "%s: LAST WAVE waits as long as the player stays, is never dropped, and shows its full time once the place is clear" % tag)
++		# A body that comes back over the words after they are back changes nothing while they are in their first second: they stay, once.
++		at[0] = top
++		wave.call(2)
++		var a1: Array = await run.call(20, "WAVE 2 OF 8")
++		at[0] = low
++		var a2: Array = await run.call(40, "WAVE 2 OF 8")
++		at[0] = top
++		var a3: Array = await run.call(40, "WAVE 2 OF 8")
++		_ok(a1.count(true) == 0 and a2[a2.size() - 1] and a3.slice(0, 30).count(true) == 30 and hud.hub.banner_hidden() == false, "%s: once back, the words stay in their first second though the body crosses them again" % tag)
++		# A body crossing the words again and again never makes them blink: held back once, then shown once.
++		at[0] = top
++		wave.call(3)
++		var cross: Array = []
++		for k in range(24):
++			at[0] = top if k % 2 == 0 else low
++			cross.append_array(await run.call(8, "WAVE 3 OF 8"))
++		at[0] = low
++		cross.append_array(await run.call(200, "WAVE 3 OF 8"))
++		_ok(hides.call(cross) <= 1 and cross.count(true) >= 130, "%s: a body crossing the words again and again never makes them blink (%d hides, %d frames shown)" % [tag, hides.call(cross), cross.count(true)])
++		# A crossing that begins when the words have been read for a second ends them at once: one cut, no blink, and they do not come back.
++		at[0] = low
++		wave.call(4)
++		var late: Array = await run.call(90, "WAVE 4 OF 8")
++		var late2: Array = []
++		for k in range(8):
++			at[0] = top if k % 2 == 0 else low
++			late2.append_array(await run.call(6, "WAVE 4 OF 8"))
++		_ok(late.count(true) >= 85 and late2.count(true) == 0 and hud.hub.banner.is_empty() and hides.call(late + late2) == 0, "%s: a body that crosses the words after they have been read for a second ends them at once, in one cut" % tag)
++		# Whose body counts: the pack's bodies do not (the players' only); the measuring switch counts them.
++		hud.hub.consume({"type": "cue", "kind": "horde_arrive", "text": "fodder", "source": "", "actor": 3})
++		who[0] = 3
++		at[0] = top
++		wave.call(5)
++		var pk: Array = await run.call(30, "WAVE 5 OF 8")
++		hud.banner_cover_any = true
++		wave.call(5)
++		var pk2: Array = await run.call(30, "WAVE 5 OF 8")
++		hud.banner_cover_any = false
++		_ok(pk.count(true) >= 25 and pk2.count(true) == 0, "%s: a pack body under the words does not hold them back (only the players' own do); the measuring switch counts it" % tag)
++		# The second player counts once they are in, and not when they are away.
++		who[0] = 1
++		at[0] = top
++		wave.call(6)
++		var away: Array = await run.call(20, "WAVE 6 OF 8")
++		hud.hub.consume({"type": "cue", "kind": "horde_join", "text": "", "source": "", "actor": 1})
++		wave.call(6)
++		var joined: Array = await run.call(20, "WAVE 6 OF 8")
++		_ok(away.count(true) >= 15 and joined.count(true) == 0, "%s: the second player's body holds the words back as the first's does, and not while they are away" % tag)
++		# Another banner is never held back (Pile-On's wave banner alone gives way).
++		who[0] = 0
++		at[0] = top
++		hud.hub.banner = {}
++		hud.advance(0.5)
++		hud.consume({"type": "banner", "text": "TIER 2", "col": "#ffffff", "dur": 1.5})
++		var other: Array = await run.call(30, "TIER 2")
++		_ok(other.count(true) >= 25 and not hud.hub.banner_hidden(), "%s: another banner is drawn as ever, body or none" % tag)
++		# A hint waiting behind the banner: the body that cuts the words keeps the slot, so neither the words nor the hint are drawn while it is there; the hint comes once it has been clear.
++		who[0] = 0
++		at[0] = low
++		wave.call(5)
++		hud.hub.hint = {"id": "launch", "key": "launch", "text": "HINTWAIT", "kind": "hint", "age": 0.0, "plain": true}
++		var q1: Array = await run2.call(90, "WAVE 5 OF 8", "HINTWAIT")
++		at[0] = top
++		var q2: Array = await run2.call(60, "WAVE 5 OF 8", "HINTWAIT")
++		at[0] = low
++		var q3: Array = await run2.call(12, "WAVE 5 OF 8", "HINTWAIT")
++		var q4: Array = await run2.call(60, "WAVE 5 OF 8", "HINTWAIT")
++		_ok((q1[0] as Array).count(true) >= 85 and (q1[1] as Array).count(true) == 0, "%s: a hint waits behind the words while they are up" % tag)
++		_ok((q2[0] as Array).count(true) == 0 and (q2[1] as Array).count(true) == 0 and (q3[0] as Array).count(true) == 0 and (q3[1] as Array).count(true) == 0, "%s: with the body still there after the cut, neither the words nor the waiting hint are drawn" % tag)
++		_ok((q4[0] as Array).count(true) == 0 and (q4[1] as Array).count(true) >= 25, "%s: once the body has been clear, the hint is drawn and the words do not come back" % tag)
++		hud.hub.hint = {}
++		_ok(hud.layout.banner_c == ctr0 and hud.layout.cards[0] == cards0, "%s: the banner's place and the result cards' place are where they were" % tag)
++		hud.queue_free()
++		await process_frame
+diff --git a/ui/demo/hud_demo.gd b/ui/demo/hud_demo.gd
+index 142213c..ee3c884 100644
+--- a/ui/demo/hud_demo.gd
++++ b/ui/demo/hud_demo.gd
+@@ -241,7 +241,7 @@ func _ready() -> void:
+ 			hud.feedback_fn = func(): return {"commit": "02c8fd3", "date": "2026-09-30", "seed": 123456, "time": 222.0}
+ 			hud.copy_feedback()
+ 	if args.has("horde"):
+-		_horde_demo(str(args["horde"]))
++		_horde_wait = 20   # after the feed's first frames: its start resets the hub (and with it a banner)
+ 	if args.has("hordemode"):
+ 		UiData.horde_override = true
+ 	if args.has("netcard"):
+@@ -372,6 +372,8 @@ func _horde_demo(v: String) -> void:
+ 	if v == "wave" or v == "last":
+ 		cue.call("horde_wave", "3" if v == "wave" else "8")
+ 		hud.hub.banner["dur"] = 600.0   # held on for the still (in play it is 2.4 s)
++		if args.has("hintwait"):   # a hint line waiting behind the banner (the launch hint's words), held on for the still
++			hud.hub.hint = {"id": "waiting", "key": "waiting", "text": UiData.t("prompt.launch_hint"), "kind": "hint", "age": 0.0, "plain": true}
+ 		return
+ 	hud.hub.model(1).ai = false
+ 	var two: bool = ["cleared2", "partner", "down2"].has(v)
+@@ -422,6 +424,10 @@ func _split_fn() -> Dictionary:
+ 
+ 
+ func _process(delta: float) -> void:
++	if _horde_wait > 0:
++		_horde_wait -= 1
++		if _horde_wait == 0:
++			_horde_demo(str(args["horde"]))
+ 	if args.has("warn") and hud.hub.alert.has("until"):
+ 		hud.hub.alert["until"] = float(hud.hub.alert["age"]) + 1.0   # --warn holds the warning on for the still (in play it is held for 1.5 s)
+ 	if args.has("stage"):
+@@ -486,7 +492,25 @@ func _fighter_pos(slot: int) -> Vector2:
+ 	return merged.lerp(_split_pos(slot), split_sep)
+ 
+ 
++var _bodyup_on := false
++var _horde_wait := 0
++
++
++## --bodyup=now|late : my fighter stands where the wave banner's words are (now), or goes there once the words have been up for 1.2 s and stays (late): the roof dip's overlap (docs/ui/horde-ui.md).
++func _bodyup() -> bool:
++	var mode: String = str(args.get("bodyup", ""))
++	if mode == "now":
++		return true
++	if mode == "late":
++		if not hud.hub.banner.is_empty() and float(hud.hub.banner.get("age", 0.0)) >= 1.2:
++			_bodyup_on = true
++		return _bodyup_on
++	return false
++
++
+ func _merged_pos(slot: int) -> Vector2:
++	if slot == 0 and _bodyup():
++		return hud.layout.banner_c + Vector2(0.0, _fh() * 0.2)
+ 	var cz: Rect2 = hud.layout.clear_zone
+ 	var sep: float = (0.24 if not hud.layout.portrait else 0.22) + 0.04 * sin(t * 0.35)
+ 	var cx: float = cz.get_center().x + (-1.0 if slot == 0 else 1.0) * cz.size.x * sep
+diff --git a/docs/ui/horde-ui.md b/docs/ui/horde-ui.md
+index 0a12a17..08b8e68 100644
+--- a/docs/ui/horde-ui.md
++++ b/docs/ui/horde-ui.md
+@@ -32,6 +32,19 @@ Behind `data/fight/horde.json` `flight.enabled` (off). With it on, Pile-On has n
+ - **A flight slot gets no plate and no edge marker.** Today a launched body outside the frame has a numbered marker; once it moves to a flight slot the marker goes, since its place's number belongs to the next body and there is no sixth to ninth enemy to number.
+ - **The globe map, the target words, the captions, the wave banner and the result card** read the two players only, so nine slots change nothing there. The planet strip (off while the minimal HUD is on) leaves a free flight slot out.
+ 
++## The banner and the roof dip (2026-12-11)
++
++The camera keeps the fighters under the banner (the layout's `clear_zone`). Camera's roof look, for about half a second after a rooftop send, eases the view down and takes the player up into the top of the picture, so the words WAVE n OF 8 sat over the figure (Rendering's roof-look record, ticks 121 to 145). The fix is UI's, so the camera gains no reason to move:
++
++- **The words give way, once, and they are always read for a second.** While a player's body (`UiHints.body_box` from the host's anchors: the two seats, while they are in) meets the rectangle the words fill (`UiCenter.banner_box`), the wave banner is handled by how long it has been shown. The HUD sets `hub.banner_covered`; every change is a clean cut, never a fade, a slide or a plate.
++  - **In its first second** the banner is not drawn and its clock waits (as for a world card), from the first frame a body is in its place. `BANNER_CLEAR_HOLD` (0.3 s) after the body has left it comes back with its whole 2.4 s to run. It is held back at most once: if the body crosses it again it stays (it was not read yet).
++  - **After it has been shown for a second** (`BANNER_READ_MIN`) a body in its place ends it at once. It does not come back. This is the case Camera's roof look makes (the player rides up under the words about 1.8 s into the banner), so the words are cut short rather than left over the figure.
++  - Either way the banner is shown for at least a second in total.
++  - **The slot stays taken after a cut.** The slot is the banner's place, shared with the hint line and the beam chip. After a cut the hub keeps `banner_cut` (the words' text) until the body has been clear of that place for `BANNER_CLEAR_HOLD`, and `banner_slot_held()` is true meanwhile: the hint line (`UiReads.hint_sig`) waits, so a filled plate does not take the place over the body. A hint that is already up when no banner is, and a body moving into it, is as it was.
++- **Never dropped unread.** A banner held back waits as long as the body stays and shows as soon as the place is clear, so WAVE n OF 8 and LAST WAVE are always shown for at least a second.
++- **Only Pile-On's wave banner, only the players.** The banner carries `cover`; CHAIN, TIER and the rest are drawn as ever. The pack's bodies do not hold it back (`banner_cover_any` is the measuring switch that counts them).
++- **What does not change.** Size, place, colour and time of the words; the result cards, the plates and the layout; the sim and the camera.
++
+ ## How it reads the sim (read only)
+ 
+ `horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.

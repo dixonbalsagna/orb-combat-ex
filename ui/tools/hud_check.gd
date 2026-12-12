@@ -118,6 +118,7 @@ func _run() -> void:
 	await _horde_caption_rules()
 	await _horde_target_words_rules()
 	await _horde_carry_rules()
+	await _banner_cover_rules()
 	await _target_tap_row_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
@@ -15945,3 +15946,163 @@ func _horde_carry_rules() -> void:
 	hud.queue_free()
 	await process_frame
 
+
+## The wave banner gives way to a player's body, once (docs/ui/horde-ui.md, "The banner and the roof dip"): while a player's fighter stands where the words would be (Camera's roof look takes the player up under them for about
+## half a second), the words are not drawn and their clock waits; they come back whole once the body has gone and then stay, so they never blink; a pack body, another kind of banner and a late body change nothing.
+func _banner_cover_rules() -> void:
+	for sz in [Vector2(1280, 720), Vector2(1280, 800)]:
+		root.size = Vector2i(sz)
+		var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+		hud.size = sz
+		root.add_child(hud)
+		await process_frame
+		var ids: Array = ["protagonist", "anti_hero", "reference", "reference", "reference"]
+		hud.setup(ids, ids.duplicate())
+		var tag: String = "banner cover %dx%d" % [int(sz.x), int(sz.y)]
+		var vp2: Vector2 = hud.layout.vp
+		var low := Vector2(vp2.x * 0.5, vp2.y * 0.55)
+		var top: Vector2 = hud.layout.banner_c   # a body right where the words stand
+		var at: Array = [low]
+		var who: Array = [0]
+		var h2: float = vp2.y * 0.11
+		hud.anchor_fn = func(slot: int) -> Dictionary:
+			return {"pos": (at[0] as Vector2) if slot == who[0] else Vector2(vp2.x * 0.2, vp2.y * 0.6), "h": h2, "visible": true}
+		# One frame at a time; the answer is, per frame, whether `key` was drawn.
+		var run := func(frames: int, key: String) -> Array:
+			var out: Array = []
+			for i in range(frames):
+				UiText.tracing = true
+				UiText.trace = []
+				hud._l_events.invalidate()
+				hud.advance(1.0 / 60.0)
+				await process_frame
+				UiText.tracing = false
+				out.append(" ".join(PackedStringArray(UiText.trace)).contains(key))
+				UiText.trace = []
+			return out
+		# The same, for two keys at once (the words and a hint line): per frame, whether each was drawn.
+		var run2 := func(frames: int, k1: String, k2: String) -> Array:
+			var o1: Array = []
+			var o2: Array = []
+			for i in range(frames):
+				UiText.tracing = true
+				UiText.trace = []
+				hud._l_events.invalidate()
+				hud._l_hint.invalidate()
+				hud.advance(1.0 / 60.0)
+				await process_frame
+				UiText.tracing = false
+				var drawn: String = " ".join(PackedStringArray(UiText.trace))
+				o1.append(drawn.contains(k1))
+				o2.append(drawn.contains(k2))
+				UiText.trace = []
+			return [o1, o2]
+		var hides := func(seen: Array) -> int:   # times the words went from drawn to not drawn and came back (the end of their time is not a hide)
+			var n := 0
+			var last: int = seen.rfind(true)
+			for i in range(1, last + 1):
+				if seen[i - 1] and not seen[i]:
+					n += 1
+			return n
+		var wave := func(n: int) -> void:
+			hud.hub.banner = {}
+			hud.advance(0.5)   # a gap with no banner: nothing held over from before
+			hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": str(n), "source": "", "actor": -1})
+		var ctr0: Vector2 = hud.layout.banner_c
+		var cards0: Rect2 = hud.layout.cards[0]
+		# Low in the picture, where the camera keeps it: the words show at once and the clock runs.
+		at[0] = low
+		wave.call(1)
+		var seen: Array = await run.call(60, "WAVE 1 OF 8")
+		_ok(seen[0] and seen.count(true) >= 55 and not hud.hub.banner_covered and not hud.hub.banner_hidden(), "%s: a player low in the picture leaves the words and their clock alone" % tag)
+		# The player rides up under the words (a roof dip): not drawn, the clock waits.
+		at[0] = top
+		wave.call(1)
+		seen = await run.call(30, "WAVE 1 OF 8")
+		_ok(seen.count(true) == 0 and hud.hub.banner_hidden() and float(hud.hub.banner["age"]) < 0.05, "%s: a player under the words takes them away and holds their clock" % tag)
+		# It leaves: after the short hold the words are back, and they run their whole time (2.4 s; an eighth of it is the fade).
+		at[0] = low
+		seen = await run.call(200, "WAVE 1 OF 8")
+		_ok(seen.count(true) >= 130 and hides.call(seen) == 0 and hud.hub.banner.is_empty(), "%s: they come back whole when the body has gone, for their full time (%d frames) and are read for at least a second" % [tag, seen.count(true)])
+		# LAST WAVE: the same, and the words are never dropped while held.
+		at[0] = top
+		wave.call(8)
+		seen = await run.call(4 * 60, "LAST WAVE")
+		var still_pending: bool = not hud.hub.banner.is_empty() and hud.hub.banner_hidden()
+		at[0] = low
+		var seen2: Array = await run.call(200, "LAST WAVE")
+		_ok(seen.count(true) == 0 and still_pending and seen2.count(true) >= 130 and hud.hub.banner.is_empty(), "%s: LAST WAVE waits as long as the player stays, is never dropped, and shows its full time once the place is clear" % tag)
+		# A body that comes back over the words after they are back changes nothing while they are in their first second: they stay, once.
+		at[0] = top
+		wave.call(2)
+		var a1: Array = await run.call(20, "WAVE 2 OF 8")
+		at[0] = low
+		var a2: Array = await run.call(40, "WAVE 2 OF 8")
+		at[0] = top
+		var a3: Array = await run.call(40, "WAVE 2 OF 8")
+		_ok(a1.count(true) == 0 and a2[a2.size() - 1] and a3.slice(0, 30).count(true) == 30 and hud.hub.banner_hidden() == false, "%s: once back, the words stay in their first second though the body crosses them again" % tag)
+		# A body crossing the words again and again never makes them blink: held back once, then shown once.
+		at[0] = top
+		wave.call(3)
+		var cross: Array = []
+		for k in range(24):
+			at[0] = top if k % 2 == 0 else low
+			cross.append_array(await run.call(8, "WAVE 3 OF 8"))
+		at[0] = low
+		cross.append_array(await run.call(200, "WAVE 3 OF 8"))
+		_ok(hides.call(cross) <= 1 and cross.count(true) >= 130, "%s: a body crossing the words again and again never makes them blink (%d hides, %d frames shown)" % [tag, hides.call(cross), cross.count(true)])
+		# A crossing that begins when the words have been read for a second ends them at once: one cut, no blink, and they do not come back.
+		at[0] = low
+		wave.call(4)
+		var late: Array = await run.call(90, "WAVE 4 OF 8")
+		var late2: Array = []
+		for k in range(8):
+			at[0] = top if k % 2 == 0 else low
+			late2.append_array(await run.call(6, "WAVE 4 OF 8"))
+		_ok(late.count(true) >= 85 and late2.count(true) == 0 and hud.hub.banner.is_empty() and hides.call(late + late2) == 0, "%s: a body that crosses the words after they have been read for a second ends them at once, in one cut" % tag)
+		# Whose body counts: the pack's bodies do not (the players' only); the measuring switch counts them.
+		hud.hub.consume({"type": "cue", "kind": "horde_arrive", "text": "fodder", "source": "", "actor": 3})
+		who[0] = 3
+		at[0] = top
+		wave.call(5)
+		var pk: Array = await run.call(30, "WAVE 5 OF 8")
+		hud.banner_cover_any = true
+		wave.call(5)
+		var pk2: Array = await run.call(30, "WAVE 5 OF 8")
+		hud.banner_cover_any = false
+		_ok(pk.count(true) >= 25 and pk2.count(true) == 0, "%s: a pack body under the words does not hold them back (only the players' own do); the measuring switch counts it" % tag)
+		# The second player counts once they are in, and not when they are away.
+		who[0] = 1
+		at[0] = top
+		wave.call(6)
+		var away: Array = await run.call(20, "WAVE 6 OF 8")
+		hud.hub.consume({"type": "cue", "kind": "horde_join", "text": "", "source": "", "actor": 1})
+		wave.call(6)
+		var joined: Array = await run.call(20, "WAVE 6 OF 8")
+		_ok(away.count(true) >= 15 and joined.count(true) == 0, "%s: the second player's body holds the words back as the first's does, and not while they are away" % tag)
+		# Another banner is never held back (Pile-On's wave banner alone gives way).
+		who[0] = 0
+		at[0] = top
+		hud.hub.banner = {}
+		hud.advance(0.5)
+		hud.consume({"type": "banner", "text": "TIER 2", "col": "#ffffff", "dur": 1.5})
+		var other: Array = await run.call(30, "TIER 2")
+		_ok(other.count(true) >= 25 and not hud.hub.banner_hidden(), "%s: another banner is drawn as ever, body or none" % tag)
+		# A hint waiting behind the banner: the body that cuts the words keeps the slot, so neither the words nor the hint are drawn while it is there; the hint comes once it has been clear.
+		who[0] = 0
+		at[0] = low
+		wave.call(5)
+		hud.hub.hint = {"id": "launch", "key": "launch", "text": "HINTWAIT", "kind": "hint", "age": 0.0, "plain": true}
+		var q1: Array = await run2.call(90, "WAVE 5 OF 8", "HINTWAIT")
+		at[0] = top
+		var q2: Array = await run2.call(60, "WAVE 5 OF 8", "HINTWAIT")
+		at[0] = low
+		var q3: Array = await run2.call(12, "WAVE 5 OF 8", "HINTWAIT")
+		var q4: Array = await run2.call(60, "WAVE 5 OF 8", "HINTWAIT")
+		_ok((q1[0] as Array).count(true) >= 85 and (q1[1] as Array).count(true) == 0, "%s: a hint waits behind the words while they are up" % tag)
+		_ok((q2[0] as Array).count(true) == 0 and (q2[1] as Array).count(true) == 0 and (q3[0] as Array).count(true) == 0 and (q3[1] as Array).count(true) == 0, "%s: with the body still there after the cut, neither the words nor the waiting hint are drawn" % tag)
+		_ok((q4[0] as Array).count(true) == 0 and (q4[1] as Array).count(true) >= 25, "%s: once the body has been clear, the hint is drawn and the words do not come back" % tag)
+		hud.hub.hint = {}
+		_ok(hud.layout.banner_c == ctr0 and hud.layout.cards[0] == cards0, "%s: the banner's place and the result cards' place are where they were" % tag)
+		hud.queue_free()
+		await process_frame

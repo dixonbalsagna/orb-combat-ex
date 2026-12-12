@@ -1,0 +1,3 @@
+# Full hud_check on the fix (main before the park: 9049 checks, 0 failed; the park adds 28 rows):
+hud_check: 9077 checks, 0 failed
+script errors / parse errors in the run's error log: 0

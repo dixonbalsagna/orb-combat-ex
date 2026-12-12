@@ -1,0 +1,391 @@
+extends SceneTree
+## SCRATCH PROBE (UI, banner-cover; never parked): how often does a body stand where a banner's words are, in Pile-On with the calm camera
+## and the roof look, and what would each rule do. Reuses pile_calm_check's own setup (gate pad, rig, roof send and pack landing on).
+## usage: --probe-args: --vw=1280 --vh=800 --players=1|2|duel --seeds=1,1000,1001 --ticks=3600 --map=large|none
+## One line per run, then a summary. Banner rule simulated offline from per-tick overlap flags, mirroring UiEventHub/UiHud:
+##   hold 18 ticks after the body leaves; held back at most once, only while age < 72 ticks; clock waits while held; 144 ticks of life.
+
+const PC = preload("res://render/camera/tests/pile_calm_check.gd")
+const HOLD := 18
+const READ := 60
+const LIFE := 144
+
+var VW := 1280.0
+var VH := 800.0
+
+
+var pad_kind := "cam"
+
+class EncPad:
+	var seat: int = 0
+	var seed: int = 1
+	var plans: Dictionary = {}
+	var seen: Dictionary = {}
+	var lastPress: int = -1000
+
+
+func _er(seed: int, key: String, n: int) -> float:
+	return SimRng.keyed(seed, key, n)
+
+
+func _enear(S: SimState, s: int):
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(a, M)
+		if d < bd:
+			bd = d
+			best = M
+	return best
+
+
+## The horde probe's medium pad, its presses mixed (the press tick's keyed draw: X 60%, Y 20%, B 20%).
+func _enc_intent(S: SimState, p: EncPad, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[p.seat]
+	if a.out or a.hd.phase == 7:
+		return i
+	var gap: int = 15
+	var defend: float = 0.5
+	var M = _enear(S, p.seat)
+	var reach: float = DirHorde.lungeReach(S)
+	if M != null:
+		var d: float = DirBands.dist(a, M)
+		var dx: float = SimWrap.sdx(a.x, M.x)
+		if d > reach * 0.7:
+			i.mx = 1.0 if dx > 0.0 else -1.0
+			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+			i.dash = absf(dx) > 1500.0
+	var target = null
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
+			continue
+		var key: int = k * 1000003 + f.hd.at
+		if not p.seen.has(key):
+			p.seen[key] = t
+			var how: int = 0
+			if _er(p.seed, "pad.defend", key) < defend:
+				var u: float = _er(p.seed, "pad.how", key)
+				how = 1 if u < 0.6 else (2 if u < 0.8 else 3)
+			p.plans[key] = [how, f.hd.at]
+		if t - int(p.seen[key]) >= 12 and target == null:
+			target = f
+	for key in p.plans.keys():
+		var pl: Array = p.plans[key]
+		var due: int = int(pl[1]) - S.tick
+		if due < -3:
+			p.plans.erase(key)
+			continue
+		match int(pl[0]):
+			1:
+				if due <= 10:
+					i.guard = true
+					i.guardPress = due == 10
+			2:
+				if due == 4:
+					i.guard = true
+					i.guardPress = true
+			3:
+				if due == 6:
+					i.dodge = true
+	if i.guard or i.dodge:
+		return i
+	if false and t % 1200 >= 600 and t % 1200 < 750:   # --fly: a flat-out flight by choice (the nudge's case), away from the nearest body
+		i.dash = true
+		i.mx = -1.0 if M != null and SimWrap.sdx(a.x, M.x) > 0.0 else 1.0
+		i.my = 0.0
+		return i
+	if t - p.lastPress >= gap and M != null and (DirBands.dist(a, M) <= reach or target != null):
+		p.lastPress = t
+		if _er(p.seed, "pad.wide", t) < 0.1:
+			return i
+		if target != null:
+			i.mx = 1.0 if SimWrap.sdx(a.x, target.x) > 0.0 else -1.0
+		var u: float = 0.0 if false else _er(p.seed, "pad.button", t)   # --lights: X only, as the horde probe's medium pad
+		if u < 0.6:
+			i.light = true
+		elif u < 0.8:
+			i.heavy = true
+		else:
+			i.sig = true
+	return i
+
+
+func _arg(key: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + key + "="):
+			return a.substr(key.length() + 3)
+	return d
+
+
+func _rig(S: SimState, calm: bool) -> SplitRig:
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.peak_launch = CamPlaces.piece("peakLaunch")
+	rig.launch_director = CamPlaces.piece("launchDirector")
+	rig.close_brawl = CamPlaces.piece("closeBrawl")
+	rig.readable = CamPlaces.piece("readable")
+	rig.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	rig.follow_through = CamPlaces.piece("followThrough")
+	rig.flight_reveal = CamPlaces.piece("flightReveal")
+	rig.flat_mode = CamPlaces.flat_mode()
+	rig.flash_reduced = true
+	rig.pile_calm = calm
+	rig.reset(S, VW, VH)
+	return rig
+
+
+func _box_of(fr: SplitFrame, F) -> Rect2:
+	var an := {"pos": fr.screen_pos(0, F.x, F.y + CamParams.CHEST, float(F.z)), "h": fr.apparent_height(0, F.x, F.y, float(F.z))}
+	return UiHints.body_box(an, Vector2(VW, VH))
+
+
+## The offline rule: cov = per-tick overlap flags from the banner's start. A body in the words' place in their first second holds them back (once; the clock waits; they show when the place has been clear for HOLD);
+## after they have been read for a second (READ shown ticks) a body in their place ends them at once. Returns {hid, held, shown, resid, ended, early}.
+static func _rule(cov: Array, t0: int, t_end: int) -> Dictionary:
+	var age := 0
+	var hs := 0
+	var clear := 99
+	var held := 0
+	var resid := 0
+	var ended := false
+	var early := false
+	var t := t0
+	while t < t_end:
+		var raw: bool = bool(cov[t])
+		clear = 0 if raw else clear + 1
+		var covered: bool = clear < HOLD
+		if hs == 0 and covered and age < READ:
+			hs = 1
+		elif hs == 1 and not covered:
+			hs = 2
+		if hs == 1:
+			held += 1
+		else:
+			if covered and age >= READ:
+				early = true
+				break
+			age += 1
+			if raw:
+				resid += 1
+			if age > LIFE:
+				ended = true
+				break
+		t += 1
+	return {"hid": hs >= 1, "held": held, "shown": age, "resid": resid, "ended": ended, "early": early}
+
+
+func _run(seed: int, who: String, ticks: int, lay: UiLayout) -> Dictionary:
+	var slot_pl: Array = []   # per tick: a player's body meets the read slot (where the hint line and the telegraph chip are drawn)
+	var calm: bool = who != "duel"
+	DirInterrupt.data().target.enabled = false
+	var su: Dictionary = PC.PLAYS.duplicate(true)
+	su["aiLevel"] = PC.LEVELS[posmod(seed - 1000, 3)]
+	su = WorldDefault.apply(su, seed, true)
+	if pad_kind == "enc":   # Encounter's roof-row run: the host's setup for the seed, its mixed pad, medium
+		su = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed, true)
+	if who == "duel":
+		su["horde"] = false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": who == "duel", "p2": who != "two"}, su)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var pads: Array = []
+	for s in range(2):
+		if pad_kind == "enc":
+			var ep := EncPad.new()
+			ep.seat = s
+			ep.seed = seed * 31 + s
+			pads.append(ep)
+			continue
+		var p := PC.Pad.new()
+		p.seat = s
+		p.seed = seed * 31 + s
+		pads.append(p)
+	var rig: SplitRig = _rig(S, calm)
+	rig.roof_look = true
+	var cov_pl: Array = []   # per tick: a player's body meets the wave words' rectangle
+	var cov_any: Array = []  # per tick: any body does
+	var waves: Array = []    # [tick, text]
+	var duel_ban: Array = [] # [tick, dur ticks, rect] for 1v1's own banners
+	var duel_hit: Array = [] # per tick, a body meets a typical banner rect (1v1)
+	var wave_rect := {}
+	var typ: Rect2 = UiCenter.banner_box(lay, lay.s, "COMBO X3")
+	var roof_sends := 0
+	for t in range(ticks):
+		var ins: Array = [null, null, null, null, null]
+		if who != "duel":
+			ins[0] = _enc_intent(S, pads[0], t) if pad_kind == "enc" else PC._intent(S, pads[0], t)
+			if who == "two":
+				ins[1] = _enc_intent(S, pads[1], t) if pad_kind == "enc" else PC._intent(S, pads[1], t)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		for e in ev:
+			var ty: String = String(SplitRig._ef(e, "type", ""))
+			if ty == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_wave":
+				var n: int = int(String(SplitRig._ef(e, "text", "0")))
+				var total: int = maxi(UiData.horde_waves(), n)
+				var words: String = UiData.t("prompt.horde_last") if n >= total else UiData.fmt("prompt.horde_wave", {"n": n, "total": total})
+				waves.append([t, words])
+				wave_rect[t] = UiCenter.banner_box(lay, lay.s, words)
+			elif ty == "banner" or ty == "chain_ender":
+				var txt: String = str(SplitRig._ef(e, "text", "CHAIN"))
+				duel_ban.append([t, int(60.0 * float(SplitRig._ef(e, "dur", 1.4))), UiCenter.banner_box(lay, lay.s, UiData.banner(txt).to_upper())])
+		# the current wave's rectangle (the last one started)
+		var rect := Rect2()
+		if not waves.is_empty():
+			rect = wave_rect[int(waves[waves.size() - 1][0])]
+		var pl := false
+		var an := false
+		var sl := false
+		var d_hit := false
+		for k in range(S.fighters.size()):
+			var F = S.fighters[k]
+			if F.out:
+				continue
+			var bb: Rect2 = _box_of(fr, F)
+			if bb.size.x <= 0.0:
+				continue
+			if who == "duel":
+				if bb.intersects(typ):
+					d_hit = true
+				continue
+			if k < SimHorde.seats and bb.intersects(lay.read_slot):
+				sl = true
+			if bb.intersects(rect):
+				an = true
+				if k < SimHorde.seats:
+					pl = true
+		slot_pl.append(sl)
+		cov_pl.append(pl)
+		cov_any.append(an)
+		duel_hit.append(d_hit)
+	var out := {"slot_pl": slot_pl, "seed": seed, "waves": waves, "cov_pl": cov_pl, "cov_any": cov_any, "duel_ban": duel_ban, "duel_hit": duel_hit}
+	SimCore.dispose(S)
+	return out
+
+
+func _init() -> void:
+	pad_kind = _arg("pad", "cam")
+	VW = float(_arg("vw", "1280"))
+	VH = float(_arg("vh", "800"))
+	var who: String = _arg("players", "1")
+	var who_key: String = "two" if who == "2" else ("duel" if who == "duel" else "gate")
+	var ticks: int = int(_arg("ticks", "3600"))
+	var seeds: Array = []
+	for s in _arg("seeds", "1").split(","):
+		seeds.append(int(s))
+	WorldBrunt.setRoof(true)
+	WorldBrunt.setPackLand(true)
+	var lay := UiLayout.new()
+	lay.map_size = "large" if _arg("map", "large") == "large" else ""
+	lay.compute(Vector2(VW, VH))
+	var lay0 := UiLayout.new()
+	lay0.compute(Vector2(VW, VH))
+	print("probe: %dx%d players %s ticks %d seeds %d; banner_c %s (no map %s), map rect %s, clear_zone %s" % [int(VW), int(VH), who, ticks, seeds.size(), str(lay.banner_c), str(lay0.banner_c), str(lay.map), str(lay.clear_zone)])
+	var agg := {}
+	for rule in ["players", "any"]:
+		agg[rule] = {"banners": 0, "today_over": 0, "today_ticks": 0, "hid": 0, "held": 0, "never_read": 0, "under60": 0, "resid_ticks": 0, "resid_banners": 0, "early": 0, "early_age": 0}
+	var slot_ticks := 0
+	var slot_hit := 0
+	var slot_in := 0
+	var slot_hit_late := 0
+	var slot_ticks_late := 0
+	var duel_n := 0
+	var duel_over := 0
+	var duel_ticks_hit := 0
+	var duel_ticks := 0
+	var duel_ban_over := 0
+	var duel_ban_n := 0
+	for sd in seeds:
+		var r: Dictionary = _run(int(sd), who_key, ticks, lay)
+		var prev_in := false
+		for ti in range((r.slot_pl as Array).size()):
+			var here: bool = bool(r.slot_pl[ti])
+			slot_ticks += 1
+			if here:
+				slot_hit += 1
+				if not prev_in:
+					slot_in += 1
+			if ti >= 600:
+				slot_ticks_late += 1
+				if here:
+					slot_hit_late += 1
+			prev_in = here
+		var line := "seed %d: %d waves" % [int(sd), (r.waves as Array).size()]
+		if who_key == "duel":
+			for h in r.duel_hit:
+				duel_ticks += 1
+				if h:
+					duel_ticks_hit += 1
+			for b in r.duel_ban:
+				duel_ban_n += 1
+				var hit := 0
+				# whether a body met the banner's own rect is not recorded per rect; use the typical rect flags over its life
+				for t in range(int(b[0]), mini(int(b[0]) + int(b[1]), ticks)):
+					if bool(r.duel_hit[t]):
+						hit += 1
+				if hit > 0:
+					duel_ban_over += 1
+			print(line + ", %d banners, ticks with a body in a typical banner's place %d of %d" % [(r.duel_ban as Array).size(), duel_ticks_hit, duel_ticks])
+			continue
+		for rule in ["players", "any"]:
+			var cov: Array = r.cov_pl if rule == "players" else r.cov_any
+			for i in range((r.waves as Array).size()):
+				var t0: int = int(r.waves[i][0])
+				var t_end: int = int(r.waves[i + 1][0]) if i + 1 < (r.waves as Array).size() else ticks
+				var a: Dictionary = agg[rule]
+				a.banners += 1
+				# today: ticks of the banner's life with a body in the words' place
+				var tt := 0
+				for t in range(t0, mini(t0 + LIFE + 1, t_end)):
+					if bool(cov[t]):
+						tt += 1
+				if tt > 0:
+					a.today_over += 1
+					a.today_ticks += tt
+				var res: Dictionary = _rule(cov, t0, t_end)
+				if res.early:
+					a.early += 1
+					a.early_age += res.shown
+				if res.hid:
+					a.hid += 1
+				a.held += res.held
+				if res.shown == 0:
+					a.never_read += 1
+				if res.shown < 60:
+					a.under60 += 1
+				a.resid_ticks += res.resid
+				if res.resid > 0:
+					a.resid_banners += 1
+				if tt > 0 and rule == "players":
+					var lo := -1
+					var hi := -1
+					for t in range(t0, mini(t0 + LIFE + 1, t_end)):
+						if bool(cov[t]):
+							if lo < 0:
+								lo = t - t0
+							hi = t - t0
+					line += " [%s starts t%d: a player's body in the words' place at age %d..%d, %d ticks]" % [String(r.waves[i][1]), t0, lo, hi, tt]
+		print(line)
+	if who_key == "duel":
+		print("SUMMARY duel (1v1, both AI, no calm camera): %d banners/chain-enders, %d with a body in a typical banner's place at some tick of their life; %.2f%% of all ticks have a body there" % [duel_ban_n, duel_ban_over, 100.0 * float(duel_ticks_hit) / maxf(float(duel_ticks), 1.0)])
+	else:
+		for rule in ["players", "any"]:
+			var a: Dictionary = agg[rule]
+			var n: float = maxf(float(a.banners), 1.0)
+			print("SUMMARY %dx%d players %s rule %s: %d banners; today a body is in the words' place for some of their life in %d (%.0f%%), %.1f ticks each on average over those; rule: hidden %d (%.0f%%), %.1f ticks held per banner, never shown before the next wave or the run's end %d (%.1f%%), shown under 1 s %d (%.1f%%), residual overlap while shown %d banners (%d ticks); ended early by a late body %d (at %.0f ticks of age on average)" % [int(VW), int(VH), who, rule, a.banners, a.today_over, 100.0 * float(a.today_over) / n, float(a.today_ticks) / maxf(float(a.today_over), 1.0), a.hid, 100.0 * float(a.hid) / n, float(a.held) / n, a.never_read, 100.0 * float(a.never_read) / n, a.under60, 100.0 * float(a.under60) / n, a.resid_banners, a.resid_ticks, a.early, float(a.early_age) / maxf(float(a.early), 1.0)])
+	if who_key != "duel":
+		print("SLOT %dx%d players %s: a player's body meets the read slot (the hint line's place) in %d of %d ticks (%.2f%%), %d entries in %.0f s of play (one every %.0f s); after the first 10 s: %.2f%% of ticks" % [int(VW), int(VH), who, slot_hit, slot_ticks, 100.0 * float(slot_hit) / maxf(float(slot_ticks), 1.0), slot_in, float(slot_ticks) / 60.0, float(slot_ticks) / 60.0 / maxf(float(slot_in), 1.0), 100.0 * float(slot_hit_late) / maxf(float(slot_ticks_late), 1.0)])
+	WorldBrunt.setRoof(false)
+	WorldBrunt.setPackLand(false)
+	quit(0)

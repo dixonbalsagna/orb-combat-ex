@@ -32,6 +32,19 @@ Behind `data/fight/horde.json` `flight.enabled` (off). With it on, Pile-On has n
 - **A flight slot gets no plate and no edge marker.** Today a launched body outside the frame has a numbered marker; once it moves to a flight slot the marker goes, since its place's number belongs to the next body and there is no sixth to ninth enemy to number.
 - **The globe map, the target words, the captions, the wave banner and the result card** read the two players only, so nine slots change nothing there. The planet strip (off while the minimal HUD is on) leaves a free flight slot out.
 
+## The banner and the roof dip (2026-12-11)
+
+The camera keeps the fighters under the banner (the layout's `clear_zone`). Camera's roof look, for about half a second after a rooftop send, eases the view down and takes the player up into the top of the picture, so the words WAVE n OF 8 sat over the figure (Rendering's roof-look record, ticks 121 to 145). The fix is UI's, so the camera gains no reason to move:
+
+- **The words give way, once, and they are always read for a second.** While a player's body (`UiHints.body_box` from the host's anchors: the two seats, while they are in) meets the rectangle the words fill (`UiCenter.banner_box`), the wave banner is handled by how long it has been shown. The HUD sets `hub.banner_covered`; every change is a clean cut, never a fade, a slide or a plate.
+  - **In its first second** the banner is not drawn and its clock waits (as for a world card), from the first frame a body is in its place. `BANNER_CLEAR_HOLD` (0.3 s) after the body has left it comes back with its whole 2.4 s to run. It is held back at most once: if the body crosses it again it stays (it was not read yet).
+  - **After it has been shown for a second** (`BANNER_READ_MIN`) a body in its place ends it at once. It does not come back. This is the case Camera's roof look makes (the player rides up under the words about 1.8 s into the banner), so the words are cut short rather than left over the figure.
+  - Either way the banner is shown for at least a second in total.
+  - **The slot stays taken after a cut.** The slot is the banner's place, shared with the hint line and the beam chip. After a cut the hub keeps `banner_cut` (the words' text) until the body has been clear of that place for `BANNER_CLEAR_HOLD`, and `banner_slot_held()` is true meanwhile: the hint line (`UiReads.hint_sig`) waits, so a filled plate does not take the place over the body. A hint that is already up when no banner is, and a body moving into it, is as it was.
+- **Never dropped unread.** A banner held back waits as long as the body stays and shows as soon as the place is clear, so WAVE n OF 8 and LAST WAVE are always shown for at least a second.
+- **Only Pile-On's wave banner, only the players.** The banner carries `cover`; CHAIN, TIER and the rest are drawn as ever. The pack's bodies do not hold it back (`banner_cover_any` is the measuring switch that counts them).
+- **What does not change.** Size, place, colour and time of the words; the result cards, the plates and the layout; the sim and the camera.
+
 ## How it reads the sim (read only)
 
 `horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.

@@ -40,9 +40,22 @@ static func draw_chip(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, 
 	UiText.no_outline = false
 
 
+## The banner's type size: 3 percent of the width, 30 to 46 design px.
+static func banner_fs(lay: UiLayout, s: float) -> int:
+	return UiText.px(clampf(lay.vp.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
+
+
+## Where the banner's words stand (the rectangle they fill, at rest): the HUD checks it against the bodies' boxes, and a player's body in it holds the wave banner back (hub.banner_covered).
+static func banner_box(lay: UiLayout, s: float, text: String) -> Rect2:
+	var fs: int = banner_fs(lay, s)
+	var w: float = UiText.width(text, fs)
+	var pos: Vector2 = lay.banner_c + Vector2(0.0, float(fs) * 0.35)
+	return Rect2(pos.x - w * 0.5, pos.y - UiText.ascent(fs), w, UiText.height(fs)).grow(float(fs) * 0.15)
+
+
 static func draw_banner(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, o: Dictionary) -> void:
-	if hub.banner.is_empty() or hub.world_card != null or not hub.telegraph.is_empty():
-		return   # a world card (the fold) takes the banner's slot; the banner waits (its clock is paused, see the hub)
+	if hub.banner.is_empty() or hub.world_card != null or not hub.telegraph.is_empty() or hub.banner_hidden():
+		return   # a world card (the fold) takes the banner's slot; the banner waits (its clock is paused, see the hub). So does a player's body in the words' place, once (hub.banner_hidden)
 	var b: Dictionary = hub.banner
 	var age: float = float(b["age"])
 	var dur: float = float(b["dur"])
@@ -52,7 +65,7 @@ static func draw_banner(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float
 	elif age > dur - 0.3:
 		k = maxf(0.0, (dur - age) / 0.3)
 	var reduced: bool = bool(o.get("reduced_motion", false))
-	var fs: int = UiText.px(clampf(lay.vp.x * 0.03, 30.0, 46.0) / maxf(s, 0.01), s, 22.0)
+	var fs: int = banner_fs(lay, s)
 	var c: Color = UiLook.col(str(b["col"]))
 	var rise: float = 0.0 if reduced else (1.0 - k) * 8.0
 	var pos: Vector2 = lay.banner_c + Vector2(0.0, rise + float(fs) * 0.35)
