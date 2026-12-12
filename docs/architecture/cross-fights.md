@@ -18,7 +18,7 @@ Simulation, 2026-11-02, the EP's brief: blows, shots and beams across fights, re
 
 **A shot that meets an enemy of another fight goes over into his fight,** from the point where it met him, as a shot from outside: owner -1, and `from` names its shooter. His fight steps it from its next tick, and meets it with the same rules as its own shots. **Guard, dodge and the perfect block answer it, whoever fired it,** and a shot that hits a brawler mid-blow lands. It passes the shooter's partner, and trades with the enemy's shots as its team's. What a shooter does to his own rival with a shot stays his: a shot from outside makes no knock-back, driver landing or barrage.
 
-**A shot fired across** (`SimCross.fireAt(S, A, kind, D)`, for Encounter's focus) is made in D's fight from the start, seeking him from A's chest, so his fight sees it coming and he can perfect-block it. A deflected shot from outside goes back the way it came, as the deflector's, and can come back over to the shooter.
+**A shot fired across** (`SimCross.fireAt(S, A, kind, D)`, for Encounter's focus) is made in D's fight from the start, seeking him from A's chest, so his fight sees it coming and he can perfect-block it. With the ballistic model on (`shots.json` `ballistic`), it leaves at the speed A's own shots have, by his level and the match's flat-out base: one number for both fights, which `S` holds and a fight's record (`SimState.Fight`) doesn't. A deflected shot from outside goes back the way it came, as the deflector's, and can come back over to the shooter.
 
 **A shot inside another fight's beam is eaten:** a beam struggle stays two fighters.
 
