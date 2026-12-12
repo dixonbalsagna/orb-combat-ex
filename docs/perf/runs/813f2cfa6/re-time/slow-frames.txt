@@ -1,0 +1,38 @@
+B3-brawl-1p: 21598 frames, 196 over 16.7 ms (0.91%)
+  t_sim       mean in slow frames 7.96  in the rest 1.18  |  frames still over if it cost its median: 50
+  v_tiles     mean in slow frames 3.09  in the rest 2.19  |  frames still over if it cost its median: 151
+  v_fighters  mean in slow frames 2.15  in the rest 1.53  |  frames still over if it cost its median: 176
+  v_vfxlayer  mean in slow frames 0.81  in the rest 0.31  |  frames still over if it cost its median: 179
+  t_vfx       mean in slow frames 1.71  in the rest 0.73  |  frames still over if it cost its median: 164
+  v_planet    mean in slow frames 0.97  in the rest 0.55  |  frames still over if it cost its median: 177
+  sim step and ground tiles both at their median: 18 still over
+  sim step over 5 ms: 184 frames in all, 150 of the slow ones; worst 15.4 ms
+B3-brawl-2p: 21598 frames, 675 over 16.7 ms (3.13%)
+  t_sim       mean in slow frames 4.88  in the rest 1.33  |  frames still over if it cost its median: 377
+  v_tiles     mean in slow frames 4.67  in the rest 2.62  |  frames still over if it cost its median: 332
+  v_fighters  mean in slow frames 2.96  in the rest 2.11  |  frames still over if it cost its median: 489
+  v_vfxlayer  mean in slow frames 1.10  in the rest 0.42  |  frames still over if it cost its median: 521
+  t_vfx       mean in slow frames 1.46  in the rest 0.77  |  frames still over if it cost its median: 539
+  v_planet    mean in slow frames 0.85  in the rest 0.55  |  frames still over if it cost its median: 599
+  sim step and ground tiles both at their median: 64 still over
+  sim step over 5 ms: 272 frames in all, 255 of the slow ones; worst 15.9 ms
+B0-brawl-1p: 21598 frames, 362 over 16.7 ms (1.68%)
+  t_sim       mean in slow frames 5.24  in the rest 1.18  |  frames still over if it cost its median: 186
+  v_tiles     mean in slow frames 5.35  in the rest 2.78  |  frames still over if it cost its median: 175
+  v_fighters  mean in slow frames 2.28  in the rest 1.50  |  frames still over if it cost its median: 293
+  v_vfxlayer  mean in slow frames 0.78  in the rest 0.31  |  frames still over if it cost its median: 330
+  t_vfx       mean in slow frames 1.67  in the rest 0.76  |  frames still over if it cost its median: 287
+  v_planet    mean in slow frames 0.94  in the rest 0.55  |  frames still over if it cost its median: 316
+  sim step and ground tiles both at their median: 29 still over
+  sim step over 5 ms: 186 frames in all, 156 of the slow ones; worst 23.4 ms
+B0-brawl-2p: 21598 frames, 1370 over 16.7 ms (6.34%)
+  t_sim       mean in slow frames 3.34  in the rest 1.33  |  frames still over if it cost its median: 1007
+  v_tiles     mean in slow frames 5.99  in the rest 3.29  |  frames still over if it cost its median: 497
+  v_fighters  mean in slow frames 3.30  in the rest 2.12  |  frames still over if it cost its median: 833
+  v_vfxlayer  mean in slow frames 0.97  in the rest 0.40  |  frames still over if it cost its median: 1102
+  t_vfx       mean in slow frames 1.35  in the rest 0.77  |  frames still over if it cost its median: 1140
+  v_planet    mean in slow frames 0.79  in the rest 0.55  |  frames still over if it cost its median: 1203
+  sim step and ground tiles both at their median: 192 still over
+  sim step over 5 ms: 282 frames in all, 266 of the slow ones; worst 21.9 ms
+brawl-1p B0 against B3: 10771 match ticks in both, camera x differs on 0, live bodies differ on 0
+brawl-2p B0 against B3: 10661 match ticks in both, camera x differs on 0, live bodies differ on 0

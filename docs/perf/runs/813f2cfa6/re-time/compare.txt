@@ -1,0 +1,12 @@
+=== compare A0 against B3
+brawl-1p  A0: over 16.7 5.51%  median 9.27  p95 17.02  p99 22.41   |   B3: over 16.7 0.91%  median 8.89  p95 12.91  p99 16.40
+brawl-2p  A0: over 16.7 49.30%  median 16.58  p95 25.38  p99 30.94   |   B3: over 16.7 3.13%  median 10.45  p95 15.85  p99 20.17
+
+=== compare B0 against B3
+brawl-1p  B0: over 16.7 1.68%  median 9.41  p95 14.29  p99 18.45   |   B3: over 16.7 0.91%  median 8.89  p95 12.91  p99 16.40
+brawl-2p  B0: over 16.7 6.34%  median 11.36  p95 17.13  p99 22.22   |   B3: over 16.7 3.13%  median 10.45  p95 15.85  p99 20.17
+
+=== compare A0 against B0
+brawl-1p  A0: over 16.7 5.51%  median 9.27  p95 17.02  p99 22.41   |   B0: over 16.7 1.68%  median 9.41  p95 14.29  p99 18.45
+brawl-2p  A0: over 16.7 49.30%  median 16.58  p95 25.38  p99 30.94   |   B0: over 16.7 6.34%  median 11.36  p95 17.13  p99 22.22
+

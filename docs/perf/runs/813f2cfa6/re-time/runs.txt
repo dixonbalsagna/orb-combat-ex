@@ -1,0 +1,13 @@
+started 2026-12-12T22:33:32.824Z
+A0-brawl-1p-r1: exit 2816 | load 0%/3%, Godot 0/0 | VALID
+B0-brawl-1p-r1: exit 2816 | load 6%/5%, Godot 0/0 | VALID
+B3-brawl-1p-r1: exit 2816 | load 1%/1%, Godot 0/0 | VALID
+A0-brawl-2p-r1: exit 2816 | load 2%/2%, Godot 0/0 | VALID
+B0-brawl-2p-r1: exit 2816 | load 3%/3%, Godot 0/0 | VALID
+B3-brawl-2p-r1: exit 2816 | load 1%/5%, Godot 0/0 | VALID
+B3-brawl-1p-r2: exit 2816 | load 0%/3%, Godot 0/0 | VALID
+B0-brawl-1p-r2: exit 2816 | load 1%/6%, Godot 0/0 | VALID
+A0-brawl-1p-r2: exit 2816 | load 0%/2%, Godot 0/0 | VALID
+B3-brawl-2p-r2: exit 2816 | load 0%/1%, Godot 0/0 | VALID
+B0-brawl-2p-r2: exit 2816 | load 2%/0%, Godot 0/0 | VALID
+A0-brawl-2p-r2: exit 2816 | load 2%/2%, Godot 0/0 | VALID
