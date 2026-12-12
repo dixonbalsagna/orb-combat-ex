@@ -20,3 +20,11 @@ Question (EP brief): where do the single 60 to 130 ms frames of the 1p brawl com
 - **Headless cannot test the async audio warm-up.** With no screen, `AudioBank.warm` renders every sound in one block at boot. Whether the warm-up finishes before the fight on a real screen is not answered here (`warm_async_check` covers it).
 - **The single 60 to 130 ms frames of the older builds did not reproduce.** On this main the worst frames with timers were 41 to 55 ms, made of this burst. The older ones were also in the HUD and audio part, but I cannot say they were this call.
 - Headless, CPU side only; no claim about any particular PC.
+
+## Correction, 2026-12-12: the screen was 64 by 64
+
+The headless display is 64 by 64 unless a size is set, and every run above used it. UI traced the burst (fixed on main, 813f2cfa6): the pointer search grows with a parked, unseen second seat that falls behind the camera, and on a 64 pixel screen a chip is wider than the screen, so no spot is clear and it walks thousands of places. At 1280 by 720 the first spot is clear. **The burst is not something a player at a normal screen size sees.** The numbers above stand as what the 64 by 64 runs did.
+
+- The "likely mechanism" above was half right: the search's reach is the cost, but the tall body is the parked second seat, not a fighter in the picture.
+- **The older single 60 to 130 ms frames:** one later run of c404cde05 at each size, 115 s of 1p brawl. At 1280 by 720: no frame over 8 ms in the HUD and audio part (worst 1.9 ms). At 64 by 64: the same burst (37 frames over 8 ms, worst 20 ms), but no single frame over 40 ms in either. So the old single frames did not reproduce even at 64 by 64. They are probably the same walk (same part, same stretch of the match, sizes inside the 10 to 93 ms UI measured for the call), but that is not proven.
+- The exit code 139 noted above was caused by the timing hooks, not the game (Tools, 291d88a3e).

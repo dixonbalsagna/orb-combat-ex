@@ -60,6 +60,8 @@ if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame
   const h = spawnSync('node', [join(here, 'hook-frame.mjs'), tree], { encoding: 'utf8' });
   if (h.status) throw new Error('hook-frame failed: ' + h.stderr);
   copyFileSync(join(here, 'chase_frame.gd'), join(tree, 'chase_frame.gd'));
+  const c = spawnSync('node', [join(here, 'hook-count.mjs'), tree], { encoding: 'utf8' });   // the work counts (n_*)
+  if (c.status) throw new Error('hook-count failed: ' + c.stderr);
   if (argv.includes('--stall')) {   // the stall hook: HUD and audio split three ways, cue ids, sounds rendered on first play (hook-stall.mjs)
     const k = spawnSync('node', [join(here, 'hook-stall.mjs'), tree], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-stall failed: ' + k.stderr);

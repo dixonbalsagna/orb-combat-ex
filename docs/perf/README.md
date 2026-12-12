@@ -126,3 +126,7 @@ Headless native, **busy PC: sizes, not a quiet reading**. Added by World's flatt
 | `phone-emu-check.mjs`, `web-head.mjs`, `make-placeholder-icons.mjs` | The phone work: emulation checks, the head block of the web export's page, placeholder Home Screen icons |
 
 Every browser here is started through `tools/machine/browser.mjs` (below-normal priority, a core mask, a time limit, a session-named profile); `phone-emu-check.mjs` now starts its browser through the same launcher.
+
+## Screen size in headless timings (2026-12-12)
+
+The headless display is 64 by 64 unless a run sets a size. At 64 by 64 the HUD can walk thousands of places for an edge arrow and the ground draws and bakes different amounts, so a timing there is not a player's. From 2026-12-12 the Pile-On harness (`tools/pileon-chase/`) runs at 1280 by 720, prints the size, and its runner refuses a smaller one. Headless runs before that date that set no size ran at 64 by 64; the Pile-On timings of 2026-12-11 and 12 did. I have not checked the older records one by one.

@@ -52,3 +52,16 @@ Tables: `compare.txt` (the three pairings), `scenes-summary.txt` (every part, ro
 ### 4. The largest remaining cost in two-player brawls (A2)
 
 Mean 9.11 ms a frame of the view side, of the 13.6 ms median frame: ground tiles `v_tiles` 3.80 (fill `g_fill` 1.98, keep-off `g_keepoff` 0.91, profile 0.36) and fighters drawn `v_fighters` 3.14 for 5.5 bodies (the 1p brawl draws 4.0 bodies for 1.35, so two players' bodies cost more each). The ground is the largest single piece. Owner: Rendering. Proposed fix (not tested): the ground fill is already time-sliced, so give the 2p brawl's `g_fill` a smaller slice per frame while a fight is on, or skip the fill for tiles outside both players' view; ask Rendering to check which of the two the frame hook shows spending the time before choosing. The worst single frame in A2's 2p brawl is 59 ms (A1 36.6); the worst roof-window frame there is 31 ms, with a 12 ms sim step and 14 ms of view side. I did not break the 59 ms frame down.
+
+## Correction, 2026-12-12: these runs used a 64 by 64 screen
+
+The headless display is 64 by 64 unless a size is set, and all 24 runs used it. The figures above stay as measured, but **they are not what a 1280 by 720 player gets**. One run of main before the two ground and shadow patches (7f6ee8df1, 2p brawl, Orb's full state) at each size, compared up to the same match tick (the same fight: 21 houses down and 25 roof contacts in both), shows the ground doing different work:
+
+| up to match tick 12484 | 1280 by 720 | 64 by 64 |
+|---|---|---|
+| ground tiles drawn a frame (same-tick frames) | 32.0 | 36.1 |
+| ground profile reads | 8,436 | 11,925 |
+| tiles stored | 976 | 660 |
+| tiles baked again | 765 | 509 |
+
+So the shares over 16.7 ms (65.5%, 2.6%, 16.2%) and the part costs depend on the screen size. By how much is **not known yet**: the comparison was one run each on a busy PC, so its times are not used. A quiet set at 1280 by 720 (A0 a959d9817, B0 7f6ee8df1, B3 813f2cfa6, which has UI's fix) replaces them. The sim's own cost and the fix's effect on profile reads (they still happen at both sizes) do not turn on the screen.

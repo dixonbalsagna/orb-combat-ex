@@ -17,8 +17,9 @@ var _rows: Array = []
 var _last: int = 0
 var _fh: Dictionary = {}
 var _lost: float = 0.0
+var _screen: Vector2i = Vector2i(1280, 720)   # the headless display is 64 by 64 unless told: a chip is then wider than the screen and the HUD walks places no player ever does (2026-12-12). --screen=WxH only to compare
 var _held: int = 0   # frames something had paused the host (printed at the end: more than a few means a card is up)
-const KEYS: Array = ["ticks", "f_all", "f_pre", "f_advance", "t_sim", "t_cam", "t_consume", "t_drained", "d_rig", "d_planet", "d_anim", "d_hud", "d_rest", "t_vfx", "t_rest", "f_sync", "f_view", "v_pre", "v_sweep", "v_planet", "v_tiles", "g_params", "g_water", "g_foot", "g_scar", "g_bowls", "g_select", "g_profile", "g_cull", "g_ahead", "g_keepoff", "g_fill", "g_budget", "g_urgent", "v_fighters", "v_cues", "v_vfxlayer", "v_beams", "v_particles", "f_hud_audio"]
+const KEYS: Array = ["ticks", "f_all", "f_pre", "f_advance", "t_sim", "t_cam", "t_consume", "t_drained", "d_rig", "d_planet", "d_anim", "d_hud", "d_rest", "t_vfx", "t_rest", "f_sync", "f_view", "v_pre", "v_sweep", "v_planet", "v_tiles", "g_params", "g_water", "g_foot", "g_scar", "g_bowls", "g_select", "g_profile", "g_cull", "g_ahead", "g_keepoff", "g_fill", "g_budget", "g_urgent", "v_fighters", "v_cues", "v_vfxlayer", "v_beams", "v_particles", "f_hud_audio", "n_tiles", "n_prof", "n_stored", "n_rebake", "n_marks", "n_shadow"]
 
 
 func _ready() -> void:
@@ -34,11 +35,15 @@ func _ready() -> void:
 			_planet = int(a.substr(9))
 		elif a.begins_with("--mode="):
 			Engine.set_meta("chase_mode", a.substr(7))   # fly (default) or brawl
+		elif a.begins_with("--screen="):
+			var wh: PackedStringArray = a.substr(9).split("x")
+			_screen = Vector2i(int(wh[0]), int(wh[1]))
 		elif a == "--lan":
 			_lan = true
 		elif a.begins_with("--seconds="):
 			_frames = int(a.substr(10)) * 60
 	Engine.max_fps = 60
+	get_tree().root.size = _screen
 
 
 func _built() -> bool:
@@ -75,6 +80,11 @@ func _process(_delta: float) -> void:
 		_wait += 1
 		if _wait < 120:   # two seconds for the first frames' one-off work
 			return
+		var seen: Vector2 = get_viewport().get_visible_rect().size
+		print("chase_frame: screen %dx%d (asked %dx%d)" % [int(seen.x), int(seen.y), _screen.x, _screen.y])
+		if Vector2i(seen) != _screen:
+			get_tree().root.size = _screen
+			print("chase_frame: screen was changed, set back")
 		Engine.set_meta("chase_pad", load(get_script().resource_path.get_base_dir() + "/chase_pad.gd").new())   # read from beside this file (the scratch tree), not the packed copy
 		ChaseT.s = {}
 		_last = Time.get_ticks_usec()
@@ -121,6 +131,8 @@ func _process(_delta: float) -> void:
 			var f := FileAccess.open(_out, FileAccess.WRITE)
 			f.store_string("frame,tick,process_us,wall_us,swing,x,wave,hits,roofs,falls,alive," + ",".join(KEYS) + "\n" + "\n".join(_rows) + "\n")
 			f.close()
+			var last_seen: Vector2 = get_viewport().get_visible_rect().size
+			print("chase_frame: screen at end %dx%d" % [int(last_seen.x), int(last_seen.y)])
 			var down: int = 0
 			for b in S.buildings:
 				if not b.alive:

@@ -66,3 +66,7 @@ The fly scenes are over the p95 budget line of 8.3 ms and sit near the p99 line 
 - `scene-summary.txt` full output of `scenes.mjs` (every, ring swinging, busy wave, roof and house windows, parts).
 - `runs.txt` the validity log of all 24 runs.
 - The raw per-frame records (24 files, 19 columns, microseconds, 5.8 MB gzipped) are kept outside the repo, in Performance's scratch folder. `scenes.mjs` reads the full CSVs that `run-scenes.mjs` writes, so a re-run reproduces them.
+
+## Correction, 2026-12-12: these runs used a 64 by 64 screen
+
+The headless display is 64 by 64 unless a size is set, and these runs used it. The numbers stay as measured. Ground and drawing work differ at 1280 by 720 (see the correction in `docs/perf/runs/c404cde05/re-time/`), so the view-side times and the shares over 16.7 ms here are not what a player at a normal size gets. Findings read from the code, and the sim's own times, do not turn on the screen. The four isolated single-frame stalls: see `docs/perf/runs/7f6ee8df1/stall/`.

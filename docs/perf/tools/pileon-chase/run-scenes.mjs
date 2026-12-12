@@ -35,6 +35,14 @@ const run = (name, folder, args, attempt = 1) => {
   const before = state();
   const r = spawnSync('bash', [fwd(join(repo, 'tools', 'godot-run.sh')), '--program', fwd(join(folder, 'tree', 'build', 'win', 'orb-combat-ex.exe')), '--', ...args], { env: { ...process.env, ORB_RUN_DATA: fwd(join(folder, 'data')) }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: (Math.max(SECONDS, BRAWL_SECONDS) + 240) * 1000 });
   const after = state();
+  // A timing is taken on a screen a player has: the program prints the size it ran at, and anything under 1280 by 720 stops the whole set (the headless default is 64 by 64, 2026-12-12).
+  const sizes = [...String(r.stdout || '').matchAll(/chase_frame: screen(?: at end)? (\d+)x(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  if (sizes.length < 2 || sizes.some(([w, h]) => w < 1280 || h < 720)) {
+    const why = `${name}: REFUSED, screen ${sizes.length ? sizes.map((s) => s.join('x')).join(' then ') : 'not reported'}; 1280x720 or larger is needed`;
+    console.error(why);
+    appendFileSync(logf, why + '\n');
+    process.exit(1);
+  }
   const valid = before.load <= 60 && after.load <= 60 && before.jobs < 8 && after.jobs < 8;
   const line = `${name}: exit ${r.status} | load ${before.load}%/${after.load}%, Godot ${before.jobs}/${after.jobs} | ${valid ? 'VALID' : 'INVALID'}${attempt > 1 ? ` (try ${attempt})` : ''}`;
   console.log(line);
