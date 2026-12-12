@@ -198,7 +198,7 @@ jobs:
       - name: 'Page upload refusals self-test (the checks only: no approval, no record, a failing package, CI; the script can send nothing)'
         run: node tools/store/itch-push-selftest.mjs
       - name: 'Trial switches (the list of Orb trial build fits this tree, and the self-test of its read-back)'
-        run: node tools/trial-switches-selftest.mjs && node tools/trial-switches.mjs --check
+        run: node tools/trial-switches-selftest.mjs && node tools/trial-switches.mjs --check && node tools/orb-state.mjs --self-test
       - name: 'Trial clips (the clip files are well formed; the scene lines still fit the capture hook)'
         run: node tools/clips/trial-clips-selftest.mjs
       - name: "Other people's code (no unlisted copy of a listed snippet, so every package carries its notice)"
@@ -767,6 +767,60 @@ jobs:
       - name: Camera pile-on calm check (a one-player Pile-On with the switch on is framed, still and steady inside the pass lines; a 1v1 and two players unchanged)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
 
+  # CI tests Pile-On the way Orb's build plays it (the EP, 2026-12-12): until then each switch was tried alone, and never all together. These two jobs put the checkout in Orb's full state first (tools/orb-state.mjs: every row of tools/trial-switches.json, then --lan's three) and run the Pile-On checks there. They fail if the state is not fully on. Split in two for time: horde_check alone takes 13 to 21 minutes in this state.
+  orb-state:
+    name: Orb's full state 1 of 2 (the Pile-On horde check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; horde_check ran 10 to 16 minutes on main's data and takes 1.3 times as long in Orb's state (Encounter, docs/director/runs/eb0eca55/horde-check-on)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
+      - name: 'Horde, in Orb''s state (the same rows as on main with every switch on; each row sets the switch it is about; Encounter)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial'
+
+  orb-state-b:
+    name: Orb's full state 2 of 2 (the flight, the build and the bodies)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; fall_flight takes about 7 minutes and its negative control 2 (Simulation, docs/sim/runs/eb0eca552/rows-own-switch), the other two about a minute
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: 'Fall flight, in Orb''s state (GB-019''s flight slots with every switch on; about 7 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
+      - name: Fall flight in Orb's state, negative control (about 2 min)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
+      - name: Horde build, in Orb's state
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd'
+      - name: Horde build in Orb's state, negative control (a blast that counts nothing must fell nothing)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
+      - name: Horde bodies set up, in Orb's state (every body holds its well and flee state)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
+      # ORB-STATE, add here when the owner's row passes in Orb's full state (each owner is fixing it now; add the step the way the three above are, a --verdict line, and the budget note of this job):
+      #   roof_send    sim/world/tools/roof_send_check.gd          (World)
+      #   pack_land    sim/world/tools/pack_land_check.gd          (World)
+      #   pile_calm    render/camera/tests/pile_calm_check.gd      (Camera)
+      #   horde_sound  audio/tools/horde_sound_check.gd            (Audio)
+      #   anim_check   render/anim/tools/anim_check.gd             (Animation)
+
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
   # Each check's last Godot line is its verdict (PASS or FAIL); tools/gate.mjs then adds its own line about SCRIPT ERROR lines.
@@ -1117,7 +1171,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, net, net-b, net-2, net-3, net-4, net-5, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, net, net-b, net-2, net-3, net-4, net-5, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
