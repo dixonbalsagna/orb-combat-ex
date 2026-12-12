@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { contentHash, hashesAt, problemsWith, DIP_GAP_TICKS, verdictOf, effective, INTERIM_WAIVES, modeProblems, CANARY, extraSeedProblems, LOCKED_STATEMENT, buildLockProblems, routesIn, routeProblemsAt, readBuilds } from './release-pass.mjs';
 import { lockReduceFlashing } from '../desktop-package.mjs';
+import { verify } from './release-pass.mjs';
+import { commitOf, packOf, pileOnRule } from './pileon-build.mjs';
+import { packStandin, pileOnData } from './pack-standin.mjs';
+import { spawnSync } from 'node:child_process';
 import { setFor } from './which-set.mjs';
 import { webPresetChanged } from './web-preset.mjs';
 import { fileURLToPath } from 'node:url';
@@ -271,6 +275,76 @@ check('effective readings are the worse of the two captures', JSON.stringify(eff
     check('a replay that writes the register is found, its comment and a tool script are not', r.some((m) => /sim\/replay\.gd:3 writes/.test(m)) && !r.some((m) => /replay\.gd:1 |probe\.gd/.test(m)));
     mkdirSync(join(t, 'web'), { recursive: true }); writeFileSync(join(t, 'web', 'index.pck'), 'p');
     check('--build takes a web export folder (its index.pck) or a file, and refuses what is not there', readBuilds([join(t, 'web')])[0].name === 'index.pck' && readBuilds([join(t, 'net', 'join.gd')])[0].name === 'join.gd' && (() => { try { readBuilds([join(t, 'no')]); return false; } catch (e) { return /no such file/.test(e.message); } })());
+  } finally { rmSync(t, { recursive: true, force: true }); }
+}
+
+// The Pile-On clips (the EP's and QA's rule, 2026-12-12): whether a build carries Pile-On, and only then whether its clips were read on it
+{
+  // the build's own packed data
+  const of = (files) => packOf(packStandin(files));
+  const none = of(pileOnData(false)), full = of(pileOnData(true)), roofOff = of(pileOnData(true, 'data/biomes/roof.json'));
+  check('a pack with Pile-On out of reach carries none, whatever its other switches say', none.carried === false && none.off.length === 0, JSON.stringify(none));
+  check('a pack with Pile-On on and every needed switch on', full.carried === true && full.off.length === 0, JSON.stringify(full));
+  check('a pack with Pile-On on and one needed switch off names it', roofOff.carried === true && roofOff.off.join() === 'data/biomes/roof.json enabled', JSON.stringify(roofOff));
+  check('a pack whose switch cannot be read is not "without Pile-On"', of({ 'data/a.json': {} }).carried === null && packOf(Buffer.from('not a pack')).carried === null && of({ ...pileOnData(false), 'data/fight/horde.json': 'not json' }).carried === null);
+  const OLD = { 'sim/core/sim.gdc': 'x', 'data/biomes/lanes.json': {} };
+  check('a game from before Pile-On (no switch file, none of its code) cannot reach it', of(OLD).carried === false, JSON.stringify(of(OLD)));
+  check('the code there and the switch file gone, or unreadable, cannot be told', of({ ...OLD, 'sim/core/horde.gdc': 'x' }).carried === null && of({ ...OLD, 'data/fight/horde.json': 'not json' }).carried === null);
+  const feat = (o) => ({ ...pileOnData(true), 'ui/data/features.json': { features: { lan_play: true, ...o } } });
+  check('the fingerprint is of the game data: key order, line endings and who the build is for leave it alone', of(feat({ capture_hook: true })).data === of(feat({ capture_hook: false, lock_reduce_flashing: true, testers_package: true })).data
+    && of({ 'data/b.json': '{"a":1,"b":2}' }).data === of({ 'data/b.json': '{\r\n "b": 2,\r\n "a": 1 }' }).data);
+  check('and changes with a switch or a data file', of(feat({})).data !== of(feat({ lan_play: false })).data && full.data !== roofOff.data);
+
+  // the rule on a record
+  const set = ['collapse-normal', 'collapse-reduced', 'pileon-a-reduced', 'pileon-b-reduced'], pile = set.slice(2);
+  const NONE = { name: 'site', carried: false, off: [], data: 'd0' }, CARRY = { name: 'pkg', carried: true, off: [], data: 'd1' };
+  const OFF = { name: 'pkg', carried: true, off: ['data/biomes/roof.json enabled'], data: 'd2' }, DARK = { name: 'x', carried: null, off: [], why: 'its pack cannot be read', data: null };
+  const plain = good.rows, read = (data, extra = {}) => [...plain, ...pile.map((id) => row(id, { buildData: data, ...extra }))];
+  const P = (rows, judged, fromBuilds = true) => problemsWith({ ...good, rows }, now, set, { pileOn: { ids: pile, judged, fromBuilds } });
+  check('no Pile-On: the record holds without the clips', P(plain, [NONE]).length === 0, JSON.stringify(P(plain, [NONE])));
+  check('no Pile-On: the clips are listed as not read and count for nothing', pileOnRule(pile, [NONE]).notRead.join() === pile.join() && P(read('d0'), [NONE]).some((p) => /pileon-a-reduced, which is not in the required set/.test(p)));
+  check('Pile-On on and every switch on: the clips are required', P(plain, [CARRY]).some((p) => /no row for required clip pileon-a-reduced/.test(p)) && pileOnRule(pile, [CARRY]).notRead.length === 0);
+  check('and read on that build the record holds', P(read('d1'), [CARRY]).length === 0, JSON.stringify(P(read('d1'), [CARRY])));
+  check('Pile-On on and one needed switch off: REFUSED, rows or no rows, and never "not read"', P(plain, [OFF]).some((p) => /^REFUSED: pkg carries Pile-On and has off: data\/biomes\/roof\.json enabled/.test(p)) && P(read('d2'), [OFF]).some((p) => /^REFUSED/.test(p)) && pileOnRule(pile, [OFF]).notRead.length === 0);
+  check('clips read on another build are refused', P(read('d9'), [CARRY]).filter((p) => /was not read on pkg/.test(p)).length === 2);
+  check('a run that did not say what it read is refused, and so is a second capture from elsewhere', P(read(undefined), [CARRY]).some((p) => /did not say which data/.test(p)) && P(read('d1', { second: { buildData: 'd9' } }), [CARRY]).some((p) => /\(second capture\) was not read on pkg/.test(p)));
+  check('cannot tell is refused, and the clips stay required', P(plain, [DARK]).some((p) => /cannot tell whether x carries Pile-On/.test(p)) && pileOnRule(pile, [DARK]).notRead.length === 0);
+  check('one build of two carrying it makes them required', P(plain, [NONE, CARRY]).some((p) => /no row for required clip pileon-a-reduced/.test(p)));
+  check('a commit that carries Pile-On needs the build named', P(read('d1'), [{ ...CARRY, name: 'commit abc' }], false).some((p) => /name the build/.test(p)));
+  check('a row read with scratch page words is never a pass', problemsWith({ ...good, rows: [row('collapse-normal', { scratchWords: ['size'] }), row('collapse-reduced')] }, now, ids).some((p) => /scratch page word\(s\) size/.test(p)));
+
+  // verify() end to end, on a throwaway repository whose set has one Pile-On clip
+  const t = mkdtempSync(join(tmpdir(), 'release-pileon-'));
+  try {
+    const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: t, encoding: 'utf8' }).trim();
+    const w = (p, text) => { mkdirSync(dirname(join(t, p)), { recursive: true }); writeFileSync(join(t, p), text); };
+    g('init', '-q');
+    for (const [p, v] of Object.entries({ 'data/fighters/roster.json': '["A","B"]', 'tools/flash/sources.json': '{"scenarios":[],"pairings":[],"pileonClips":[{"id":"pileon-a","base":"pileon1","seed":1,"ticks":10}]}', 'tools/flash/wcag.js': 'w', 'tools/flash/verdict.js': 'v', 'render/tools/flash_capture.gd': 'h', 'project.godot': 'x' })) w(p, v);
+    g('add', '-A'); g('commit', '-q', '-m', 'one');
+    const c = g('rev-parse', 'HEAD');
+    check('a commit with no switch file and no game in it cannot say', commitOf(t, c).carried === null);
+    w('sim/core/sim.gd', 'x'); g('add', '-A'); g('commit', '-q', '-m', 'old game');
+    check('a commit from before Pile-On cannot reach it', commitOf(t, 'HEAD').carried === false);
+    w('sim/core/horde.gd', 'x'); g('add', '-A'); g('commit', '-q', '-m', 'code, no switch');
+    check('a commit with the code and no switch file cannot say', commitOf(t, 'HEAD').carried === null);
+    g('reset', '-q', '--hard', c);
+    const record = join(t, 'record.json');
+    writeFileSync(record, JSON.stringify({ ...hashesAt(t, c), ...RECORD_LINES, rows: [] }));
+    const run = (files) => { const build = join(t, 'b.pck'); writeFileSync(build, packStandin(files)); const report = {}; return { p: verify(t, c, record, { builds: [build], report }), report }; };
+    const without = run(pileOnData(false)), withIt = run(pileOnData(true)), off = run(pileOnData(true, 'data/biomes/packland.json'));
+    check('verify on a build without Pile-On asks for none of its clips and lists them', !without.p.some((x) => /pileon/i.test(x)) && without.report.notRead.join() === 'pileon-a-reduced', without.p.join(' | '));
+    check('verify on a build with Pile-On asks for them', withIt.p.some((x) => /no row for required clip pileon-a-reduced/.test(x)) && withIt.report.notRead.length === 0, withIt.p.join(' | '));
+    check('verify on a build with Pile-On and a switch off refuses', off.p.some((x) => /^REFUSED: b\.pck/.test(x)) && off.report.notRead.length === 0, off.p.join(' | '));
+
+    // --record on this repository: every one of these summaries is refused for other reasons too, so nothing is ever written
+    const sum = join(t, 'summary.json');
+    writeFileSync(sum, JSON.stringify([{ id: 'collapse-reduced', error: 'x', scratchWords: ['size'] }]));
+    const rec = (files) => { const build = join(t, 'r.pck'); writeFileSync(build, packStandin(files)); return spawnSync(process.execPath, [join(here, 'release-pass.mjs'), '--record', '--summary', sum, '--build', build], { encoding: 'utf8' }); };
+    const rn = rec(pileOnData(false)), ry = rec(pileOnData(true)), ro = rec(pileOnData(true, 'data/biomes/roof.json'));
+    check('--record refuses a scratch run by name', rn.status === 1 && /read with scratch page word\(s\) size: a scratch run is never recorded/.test(rn.stderr), rn.stderr.slice(0, 300));
+    check('--record on a build without Pile-On does not ask for its clips', !/no result for pileon-/.test(rn.stderr) && !/pileon/i.test(rn.stderr));
+    check('--record on a build with Pile-On asks for them', /no result for pileon-town-night-1p-reduced/.test(ry.stderr), ry.stderr.slice(-300));
+    check('--record on a build with a needed switch off refuses it', ro.status === 1 && /REFUSED: r\.pck carries Pile-On and has off: data\/biomes\/roof\.json enabled/.test(ro.stderr), ro.stderr.slice(0, 300));
   } finally { rmSync(t, { recursive: true, force: true }); }
 }
 

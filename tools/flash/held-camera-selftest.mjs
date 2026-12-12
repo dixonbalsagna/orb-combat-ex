@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DROP, GATE, HOLD_LEAD, failedSizes, routeWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, withWords } from './held-camera.mjs';
-import { NOT_A_READING_WORD, requiredClips } from './clips.mjs';
+import { DROP, GATE, HOLD_LEAD, failedSizes, inAndOut, routeWords, sceneryWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, withWords } from './held-camera.mjs';
+import { READING_WORDS, queryOf, requiredClips, unknownWords } from './clips.mjs';
+import { CARRIES, NEEDS } from './pileon-build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -52,6 +53,18 @@ check('the lead is longer than the second the analyser remembers', HOLD_LEAD > 6
   check('nothing over reads as none', same(heldOver([report([], [])]), []));
 }
 
+// the scenery alone: what it reads in the clip's failing seconds, and apart from them what it reads elsewhere (the worst second anywhere once read as this failure's, 2026-12-12)
+{
+  const flash = (from, n) => Array.from({ length: n }, (_, i) => ({ tick: from + i * 6, sign: i % 2 ? -1 : 1 }));
+  const report = (general, red = []) => ({ result: { fps: 60, general: { events: general }, red: { events: red } } });
+  const got = inAndOut([report([...flash(200, 2), ...flash(900, 7)])], [[179, 257]]);
+  check('a loud second elsewhere is kept out of the failing seconds, and reported as outside', same(got, { inside: 1, outside: 3.5 }), JSON.stringify(got));
+  check('a second that touches a failing stretch counts as inside it, whole', same(inAndOut([report(flash(150, 8))], [[179, 257]]), { inside: 4, outside: 0 }), JSON.stringify(inAndOut([report(flash(150, 8))], [[179, 257]])));
+  check('the worst of both scales and of red', same(inAndOut([report(flash(200, 2)), report([], flash(210, 6))], [[179, 257]]), { inside: 3, outside: 0 }));
+  check('nothing counted reads 0 and 0, with no red section too', same(inAndOut([{ result: { fps: 60, general: { events: [] } } }], [[179, 257]]), { inside: 0, outside: 0 }));
+  check('the line says which is which', sceneryWords({ inside: 1, outside: 3.5 }) === "scenery alone 1 in the clip's failing seconds (3.5 outside them, not this failure)", sceneryWords({ inside: 1, outside: 3.5 }));
+}
+
 // the players the held picture lost
 check('lost ticks join into ranges, a player each', same(lostRanges([[12, 1], [10, 1], [11, 1], [20, 1], [10, 0]]), { P1: [[10, 10]], P2: [[10, 12], [20, 20]] }));
 check('none lost reads as none', same(lostRanges(null), {}) && same(lostRanges([]), {}));
@@ -89,18 +102,21 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
   const win = run([{ id: 'e', scenario: 'pileon2', seed: 1, ticks: 10, reduced: true, sizes: ['960x540'], result: { pass: false }, readings: [{ size: '960x540', scale: 1, primary: 4, red: 0, verdict: 'FAIL', atTick: 5 }] }]);
   check('a clip read as a window is not routed: the retake would be another stretch', win.status === 2 && /window or a variant/.test(win.stderr), win.stdout + win.stderr);
   // `--clip no-such-clip`: should the refusal ever break, run-pixels stops at "no clip matches" and no browser starts
-  for (const word of ['heldcam=70', 'scenery=1', 'nocam=1', 'nohud=1']) {
+  for (const word of ['heldcam=70', 'scenery=1', 'nocam=1', 'nohud=1', 'tier=4', 'a-new-word']) {
     const r = spawnSync(process.execPath, [join(here, 'run-pixels.mjs'), '--dir', dir, '--path', `/index.html?flashcap=1&${word}`, '--out', join(dir, 'never'), '--clip', 'no-such-clip'], { encoding: 'utf8' });
-    check(`run-pixels refuses ${word}: never a clip's reading`, r.status === 2 && /changes the picture/.test(r.stderr) && !existsSync(join(dir, 'never')), r.stdout + r.stderr);
+    check(`run-pixels refuses ${word} by name: never a clip's reading`, r.status === 2 && r.stderr.includes(`page word "${word.split('=')[0]}"`) && !existsSync(join(dir, 'never')), r.stdout + r.stderr);
   }
-  check('the words that change the picture are told from other words', ['?heldcam=5', 'a=1&scenery=1', 'scenery', '/x?flashcap=1&heldcam=', '?nocam=1', 'planet=7&nohud=1'].every((s) => NOT_A_READING_WORD.test(s)) && ['sky=night', '?sceneryx=1', '?nohudge=1', 'planet=7&touch=3', '?flashcap=1'].every((s) => !NOT_A_READING_WORD.test(s)));
+  const known = spawnSync(process.execPath, [join(here, 'run-pixels.mjs'), '--dir', dir, '--path', `/index.html?${READING_WORDS.map((w) => `${w}=1`).join('&')}`, '--out', join(dir, 'never'), '--clip', 'no-such-clip'], { encoding: 'utf8' });
+  check('run-pixels takes every word of its list', !/page word/.test(known.stderr), known.stdout + known.stderr);
+  check('a word is told by its whole name, and nothing rides in a value or past a second ?', same(unknownWords('sceneryx=1&skyx&planet=7'), ['sceneryx', 'skyx']) && same(unknownWords('flashcap=1?scenery=1'), ['scenery']) && same(unknownWords('touch=1&hel%64cam=5'), ['hel%64cam']) && same(unknownWords(''), []) && same(unknownWords(undefined), []));
+  check('an address with no words has none', queryOf('/index.html') === '' && queryOf('/play/?flashcap=1&sky=night') === 'flashcap=1&sky=night');
   const web = readFileSync(join(here, 'capture-web.mjs'), 'utf8'), held = readFileSync(join(here, 'held-camera.mjs'), 'utf8');
-  check('the refusal is run-pixels\' alone: capture-web takes the words, and the retake goes through it', !web.includes('NOT_A_READING_WORD') && held.includes("'capture-web.mjs'") && !held.includes("'run-pixels.mjs'"));
+  check('the refusal is run-pixels\' alone: capture-web takes the words, and the retake goes through it', !/READING_WORDS|unknownWords/.test(web) && held.includes("'capture-web.mjs'") && !held.includes("'run-pixels.mjs'"));
   check('bad input is exit 2', spawnSync(process.execPath, [join(here, 'held-camera.mjs')], { encoding: 'utf8' }).status === 2);
   rmSync(dir, { recursive: true, force: true });
 }
 
-// QA's seven Pile-On clips (2026-12-12)
+// QA's eight Pile-On clips (2026-12-12): seven picked for the place, the players and the hour, and the fast flight picked because it fails (GB-025)
 {
   const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
   const want = {
@@ -108,15 +124,25 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
     'pileon-town-noon-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=noon'], 'pileon-town-noon-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=noon'],
     'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
     'pileon-town2-night-2p-reduced': ['pileon2', 2, 'planet=7&touch=3&sky=night'],
+    'pileon-flight-1p-reduced': ['pileon1', 6, 'planet=7&touch=3'],
   };
-  check('the seven clips, Reduce flashing on, 1,500 ticks each', clips.length === 7 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
+  check('the eight clips, Reduce flashing on, 1,500 ticks each', clips.length === 8 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
   const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
   const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
   check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
   check('another planet, another player count and another route are each another kind', new Set(['pileon-town-night-2p', 'pileon-towers-night-2p', 'pileon-sky-night-2p', 'pileon-town-night-1p'].map(kind)).size === 4
     && kindOf('both', clips[0]) !== kindOf('Camera', clips[0]));
   check('the capture hook has both scenes, the refusal of another state, and both page words', /"pileon1": \[false, true\], "pileon2": \[false, false\]/.test(hook) && hook.includes('_pileon_state()') && hook.includes('_page_kv("heldcam")') && hook.includes('_page_flag("scenery")'));
-  check('no clip of the set asks for a retake word by itself', requiredClips().every((c) => !NOT_A_READING_WORD.test(c.words || '')));
+  // the record's rule reads the same switches the hook stages the clips on, and the one the game reaches Pile-On by
+  const staged = /const PILEON_STATE: Array = \[([\s\S]*?)\n\]/.exec(hook);
+  const rows = staged ? JSON.parse(`[${staged[1].replace(/,\s*$/, '')}]`) : [];
+  check('the rule asks for exactly the switches the capture hook asks for', rows.length > 0 && same(rows.map((e) => JSON.stringify(e)).sort(), NEEDS.map((e) => JSON.stringify(e)).sort()), JSON.stringify(rows));
+  const sim = readFileSync(join(here, '..', '..', 'sim', 'core', 'horde.gd'), 'utf8');
+  check('Pile-On is reached by the switch the sim reads', sim.includes('res://data/fight/horde.json') && /on_ = [^\n]*\.get\("enabled"\)/.test(sim) && CARRIES[0] === 'data/fight/horde.json' && CARRIES[1].join() === 'enabled');
+  check('every Pile-On clip of sources.json, and only they, are marked as Pile-On clips', requiredClips().filter((c) => c.pileOn).map((c) => c.id).join() === JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8')).pileonClips.map((c) => c.id + '-reduced').join());
+  const nightly = /FLASH_WORDS: '([^']*)'/.exec(readFileSync(join(here, '..', '..', '.github', 'workflows', 'flash-nightly.yml'), 'utf8'));
+  const used = new Set(['flashcap', ...[...requiredClips().map((c) => c.words), nightly && nightly[1]].flatMap((w) => String(w || '').split('&').filter(Boolean).map((s) => s.split('=')[0]))]);
+  check('the list of page words is exactly what the required clips and the nightly use', !!nightly && same([...used].sort(), [...READING_WORDS].sort()), `used ${[...used].sort().join()}; listed ${[...READING_WORDS].sort().join()}`);
   const src = JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
   check('a clip expected to fail names its owner, and no clip has an exception', src.pileonClips.every((c) => c.expect !== 'fail' || (typeof c.owner === 'string' && c.owner.length > 0)) && !JSON.stringify(src.pileonClips).match(/waive|except|skip/i));
 }

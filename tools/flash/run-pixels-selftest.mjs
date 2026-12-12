@@ -1,10 +1,11 @@
 // Self-test of tools/flash/run-pixels.mjs's four readings (Legal RL-209): the real run-pixels.mjs, in a scratch copy of tools/flash whose capture-web.mjs and analyse-frames.js are stand-ins, so no
 // browser and no frames are needed. Node built-ins only.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packStandin, pileOnData } from './pack-standin.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -17,6 +18,9 @@ try {
   copyFileSync(join(here, '..', '..', 'data', 'fighters', 'roster.json'), join(root, 'data', 'fighters', 'roster.json'));
   for (const f of readdirSync(here)) if (/\.(mjs|js|json)$/.test(f) && !/selftest/.test(f)) copyFileSync(join(here, f), join(d, f));
   mkdirSync(join(root, 'tools', 'lib'), { recursive: true }); copyFileSync(join(here, '..', 'lib', 'export-guard.mjs'), join(root, 'tools', 'lib', 'export-guard.mjs'));
+  // the Pile-On rule reads the site's pack with these
+  for (const f of ['site-name-scan.mjs', 'trial-switches.mjs']) copyFileSync(join(here, '..', f), join(root, 'tools', f));
+  cpSync(join(here, '..', 'preview'), join(root, 'tools', 'preview'), { recursive: true });
   // a capture that writes a clip.json and one frame; it fails when STUB_FAIL names its size
   writeFileSync(join(d, 'capture-web.mjs'), [
     "import { mkdirSync, writeFileSync } from 'node:fs'; import { join } from 'node:path';",
@@ -92,6 +96,33 @@ try {
 
   r = run(['--sizes', '960by540']);
   check('a malformed size is refused before anything runs', r.status !== 0 && /a size looks like/.test(r.stdout + r.stderr), r.stdout + r.stderr);
+
+  // the Pile-On clips and the build (the EP's and QA's rule, 2026-12-12): judged from the site's own pack
+  const PILE = 'pileon-town-night-1p-reduced';
+  const site = (files) => { rmSync(join(d, 'out'), { recursive: true, force: true }); writeFileSync(join(d, 'index.pck'), packStandin(files)); };
+  const all = () => JSON.parse(readFileSync(join(d, 'out', 'summary.json'), 'utf8'));
+  site(pileOnData(false));
+  r = run([], {}, `signature-reduced,${PILE}`);
+  check('a build without Pile-On: its clip is listed as not read, not captured, and counted in nothing', r.stdout.includes(`${PILE}: not read: needs Orb's full state`) && /1 Pile-On clip.s. not read: needs Orb's full state .not counted./.test(r.stdout)
+    && all().length === 1 && all()[0].id === 'signature-reduced' && !existsSync(join(d, 'out', PILE)) && /of 1 clips/.test(r.stdout), r.stdout + r.stderr);
+  check('each row says which data was read', /^[0-9a-f]{16}$/.test(all()[0].buildData), JSON.stringify(all()[0].buildData));
+  site(pileOnData(false));
+  r = run([], {}, PILE);
+  check('asked for alone on such a build, nothing is read and the run does not exit 0', r.status === 2 && /nothing was read/.test(r.stderr) && !existsSync(join(d, 'out', 'summary.json')), r.stdout + r.stderr);
+  site(pileOnData(true));
+  r = run([], {}, PILE);
+  check('a build with Pile-On reads the clip', all().length === 1 && !!all()[0].result && !/not read/.test(r.stdout), r.stdout + r.stderr);
+  site(pileOnData(true, 'data/biomes/roof.json'));
+  r = run([], {}, PILE);
+  check('a build with Pile-On and a needed switch off fails the clip by name, and never says "not read"', r.status === 1 && /CAPTURE FAILED: refused: this build carries Pile-On and has off: data\/biomes\/roof\.json enabled/.test(r.stdout) && !/not read/.test(r.stdout) && !existsSync(join(d, 'out', PILE)), r.stdout + r.stderr);
+  rmSync(join(d, 'index.pck'));
+
+  // a scratch page word: taken only when named, and the run is marked
+  rmSync(join(d, 'out'), { recursive: true, force: true });
+  r = run(['--path', '/index.html?flashcap=1&size=small']);
+  check('a scratch word not named is refused', r.status === 2 && /page word "size"/.test(r.stderr) && !existsSync(join(d, 'out')), r.stderr);
+  r = run(['--path', '/index.html?flashcap=1&size=small', '--scratch-word', 'size']);
+  check('named, it is read, every row is marked and the run says so', summary().scratchWords.join() === 'size' && /SCRATCH RUN .page word size./.test(r.stdout), r.stdout + r.stderr);
 } finally { rmSync(root, { recursive: true, force: true }); }
 
 console.log(failed ? `run-pixels self-test FAILED (${failed})` : 'run-pixels self-test passed');

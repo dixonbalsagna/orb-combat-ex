@@ -7,6 +7,7 @@ const SKY = 'data/art/sky.json';
 const CVF = 'data/art/colour-vision.json';
 const BANDS = ['horizon', 'lower', 'upper', 'top'];
 const VISIONS = ['protan', 'deutan', 'tritan'];
+const CITY_TINT_SLOTS = 20;   // building.gdshader's city arrays (render/core/shapes.gd CITY_SLOTS); the self-test holds the two together
 const NOT_FIGHTER = ['chosen_by', 'measured_dE00_under_this_vision'];
 
 function xrefArt({ get, err, esc, isObj }) {
@@ -130,13 +131,26 @@ function xrefUiColour({ get, err, esc, isObj }) {
   if (isObj(ui.fighter_alias)) for (const [k, v] of Object.entries(ui.fighter_alias)) if (!k.startsWith('_') && typeof v === 'string' && !isObj(art.default[v])) err(UI, `/fighter_alias/${esc(k)}`, 'ui-colour-alias', `"${k}" is aliased to "${v}", who is not a fighter of data/art/colour-vision.json`);
 }
 
-// data/art/city-looks.json: a look's tint ids are unique; a district's look exists, its weights name facades and the look's tints and each set sums to 1; a tint's glass stays within the budget of its wall
+// data/art/city-looks.json: a look's tint ids are unique; a district's look exists, its weights name facades and the look's tints and each set sums to 1; a tint's neighbouring tones (the balcony and lobby tones
+// the facade offsets make among them) stay within the budget; all the looks' tints together fit the shader's arrays
 function xrefCityLooks({ get, err, esc, isObj }) {
   const CL = 'data/art/city-looks.json';
   const d = get(CL);
   if (!isObj(d)) return;
   const looks = isObj(d.looks) ? d.looks : {};
   const tints = {};
+  const count = Object.entries(looks).reduce((n, [lk, arr]) => n + (lk.startsWith('_') || !Array.isArray(arr) ? 0 : arr.length), 0);
+  if (count > CITY_TINT_SLOTS) err(CL, '/looks', 'city-looks-tint-count', `${count} tints in all: the city shader holds ${CITY_TINT_SLOTS} (RenderShapes.CITY_SLOTS), and a tint past them is dropped without a word`);
+  // the tones the shader makes from the facade types' and the lobby storey's offsets (an offset left out is 0, as the shader takes it)
+  const offset = (o) => (isObj(o) && typeof o.lum_offset === 'number' ? o.lum_offset : 0);
+  const balconied = isObj(d.facades) && isObj(d.facades.balconied) ? d.facades.balconied : {};
+  const base = isObj(d.base_and_crown) && isObj(d.base_and_crown.base) ? d.base_and_crown.base : {};
+  const made = { balcony: offset(balconied.spandrel), slab: offset(balconied._slab), lobby: typeof base.wall_lum_offset === 'number' ? base.wall_lum_offset : 0 };
+  // what stands beside what on a balconied facade and on the lobby storey (the lintel over it is the trim)
+  const BESIDE = [
+    ['balcony spandrel', 'dark glass'], ['balcony spandrel', 'bright glass'], ['balcony spandrel', 'wall'], ['balcony slab', 'wall'],
+    ['lobby wall', 'dark glass'], ['lobby wall', 'bright glass'], ['lobby wall', 'trim'],
+  ];
   for (const [lk, arr] of Object.entries(looks)) {
     if (lk.startsWith('_') || !Array.isArray(arr)) continue;
     const ids = new Set();
@@ -157,6 +171,12 @@ function xrefCityLooks({ get, err, esc, isObj }) {
           if (gap > d.budget + 1e-9) err(CL, `/looks/${esc(lk)}/${i}`, 'city-looks-neighbours', `tint "${tn.id}": its neighbouring tones differ by ${Math.round(gap * 1000) / 1000} of relative luminance, above the budget ${d.budget}`);
           const said = isObj(tn._neighbours) ? tn._neighbours.max_difference_between_any_two_tones : undefined;
           if (typeof said === 'number' && Math.abs(said - gap) > 0.003) err(CL, `/looks/${esc(lk)}/${i}/_neighbours/max_difference_between_any_two_tones`, 'city-looks-neighbours', `the tint states ${said} but its colours give ${Math.round(gap * 1000) / 1000}`);
+          // the balcony and lobby tones are no colour of the tint's: they are its wall's mid tone moved by the file's offsets. One finding a tint, its widest step
+          const [wall, dark, bright, trim] = Y;
+          const tone = { wall, 'dark glass': dark, 'bright glass': bright, trim, 'balcony spandrel': wall + made.balcony, 'balcony slab': wall + made.slab, 'lobby wall': wall + made.lobby };
+          const [a, b] = BESIDE.reduce((w, p) => (Math.abs(tone[p[0]] - tone[p[1]]) > Math.abs(tone[w[0]] - tone[w[1]]) ? p : w));
+          const step = Math.abs(tone[a] - tone[b]);
+          if (step > d.budget + 1e-9) err(CL, `/looks/${esc(lk)}/${i}`, 'city-looks-neighbours', `tint "${tn.id}": the ${a} and the ${b} differ by ${Math.round(step * 1000) / 1000} of relative luminance, above the budget ${d.budget}`);
         }
       }
     });
@@ -180,4 +200,4 @@ function xrefCityLooks({ get, err, esc, isObj }) {
   }
 }
 
-module.exports = { xrefArt, xrefUiColour, xrefCityLooks };
+module.exports = { xrefArt, xrefUiColour, xrefCityLooks, CITY_TINT_SLOTS };

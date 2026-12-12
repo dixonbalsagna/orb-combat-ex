@@ -16,7 +16,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { NOT_A_READING_WORD, requiredClips } from './clips.mjs';
+import { READING_WORDS, queryOf, requiredClips, unknownWords } from './clips.mjs';
+import { NOT_READ, siteBuild } from './pileon-build.mjs';
 import { SIZES, STAGED_TRIGGER, parseSize, readClip } from './readings.mjs';
 import { siteProblems, refusal } from '../lib/export-guard.mjs';
 
@@ -25,10 +26,13 @@ const V = createRequire(import.meta.url)('./verdict.js');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), OUT = opt('--out'), FLASH = opt('--flash');
-// These words hold the camera or take bodies, effects or the interface out of the picture: a run with one could read a failed clip as a pass, and release-pass.mjs does not see page words. Refused HERE and not in
-// capture-web.mjs, which the held-camera retake calls with them.
-const wholePicture = (where) => { if (NOT_A_READING_WORD.test(where)) { console.error(`[run-pixels] "${where}" carries a word that changes the picture (heldcam, scenery, nocam, nohud): it is never a clip's reading`); process.exit(2); } };
-wholePicture(PATH);
+// A page word can hold the camera, take bodies or effects out of the picture or stage another match: a run with one could read a failed clip as a pass, and release-pass.mjs does not see page words. So only the
+// listed words are taken (clips.mjs READING_WORDS). Refused HERE and not in capture-web.mjs, which the held-camera retake calls with its own.
+// --scratch-word <name> (Camera's trial words, on a scratch build) takes a word off the list for this run and marks every row with it: release-pass.mjs refuses to record a marked run.
+const SCRATCH = argv.flatMap((a, i) => (a === '--scratch-word' && argv[i + 1] ? argv[i + 1].split(',') : [])).filter(Boolean);
+if (argv.includes('--scratch-word') && !SCRATCH.length) { console.error('[run-pixels] --scratch-word needs the word\'s name'); process.exit(2); }
+const knownWords = (words) => { const other = unknownWords(words).filter((w) => !SCRATCH.includes(w)); if (other.length) { console.error(`[run-pixels] page word "${other.join('", "')}" is not one a reading takes (${READING_WORDS.join(', ')}): a word can change the picture, so a run with it is never a clip's reading`); process.exit(2); } };
+knownWords(queryOf(PATH));
 if (DIR) { const broken = siteProblems(DIR, PATH); if (broken.length) { console.error(`[run-pixels] ${refusal(broken)}`); process.exit(2); } }   // once, before any clip
 const JOBS = Number(opt('--jobs', 3));
 // every capture browser runs on the same CPU_CAP percent of the machine's logical processors (tools/machine/browser.mjs: an affinity mask on the same cores for all of them, so the whole set
@@ -42,7 +46,7 @@ const SIZE_LIST = (opt('--sizes') || SIZES.join(',')).split(',').map((s) => pars
 const TICKS_OVERRIDE = opt('--ticks') ? Number(opt('--ticks')) : 0;   // a shorter clip, for a speed measurement (the verdict then covers only those ticks)
 // Staging (an AI-seed clip read once at the first size when its primary is under 2.5, Legal 2026-10-30) is for a whole clip read at the default sizes. A caller who names two or more sizes, a window of a clip, or --all-readings gets every reading.
 const STAGING = !argv.includes('--all-readings') && !(opt('--sizes') && SIZE_LIST.length > 1) && !(SKIP > 0 || TICKS_OVERRIDE > 0);
-if (!DIR || !OUT) { console.error('usage: node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> [--flash <headless runs>] [--jobs 3] [--only a,b] [--clip id,id] [--keep | --keep-ranges] [--software] [--budget] [--hold] [--merge-zoom] [--ticks N] [--skip N] [--variant N] [--seeds a,b,c] [--legacy-hook] [--cpu-cap 40] [--clip-timeout 3600] [--sizes 960x540,1024x768] [--all-readings]'); process.exit(2); }
+if (!DIR || !OUT) { console.error('usage: node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> [--flash <headless runs>] [--jobs 3] [--only a,b] [--clip id,id] [--keep | --keep-ranges] [--software] [--budget] [--hold] [--merge-zoom] [--ticks N] [--skip N] [--variant N] [--seeds a,b,c] [--legacy-hook] [--cpu-cap 40] [--clip-timeout 3600] [--sizes 960x540,1024x768] [--all-readings] [--scratch-word name]'); process.exit(2); }
 const src = JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
 const CLIP = opt('--clip') ? opt('--clip').split(',') : null;
 // the required set (sources.json, tools/flash/clips.mjs): the five fixed cases, and for `ai` every pairing at every seed, each in both modes
@@ -54,7 +58,15 @@ if (opt('--seeds')) {
   jobs = opt('--seeds').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).flatMap((seed) => [false, true].map((reduced) => ({ id: `ai-${seed}-${reduced ? 'reduced' : 'normal'}`, scenario: 'ai', seed, reduced, ticks: ai ? ai.ticks : 3600, multi: true, slots: null, label: '' })));
 }
 if (!jobs.length) { console.error('no clip matches (ids look like collapse-normal, ai-12345-reduced, mash-reduced; --only takes scenario names)'); process.exit(2); }
-for (const j of jobs) wholePicture(j.words || '');
+for (const j of jobs) knownWords(j.words);
+// The Pile-On clips are read only on a build that carries Pile-On, judged from the build's own packed data (pileon-build.mjs). Without it they are listed, not captured and not counted; with it and a switch the
+// clips need off, each is a failure, never "not read". With no pack to read (a mock page) the capture hook decides.
+const BUILD = DIR ? siteBuild(DIR, PATH) : null;
+const notRead = BUILD && BUILD.carried === false ? jobs.filter((j) => j.pileOn) : [];
+for (const j of notRead) console.log(`${j.id}: not read: ${NOT_READ}`);
+jobs = jobs.filter((j) => !notRead.includes(j));
+if (!jobs.length) { console.error(`[run-pixels] nothing was read: ${notRead.length} Pile-On clip(s) asked for, and this build does not carry Pile-On`); process.exit(2); }
+const marks = { buildData: BUILD ? BUILD.data : null, ...(SCRATCH.length ? { scratchWords: SCRATCH } : {}) };
 mkdirSync(OUT, { recursive: true });
 
 // a child that has not finished by timeoutMs is ended (with its browser: the capture's own guard ends that too) and reported as a failure: nothing here waits forever (2026-10-12: a capture whose browser
@@ -89,6 +101,7 @@ function rangesOf(results) {
 
 async function one(job) {
   const t0 = Date.now();
+  if (job.pileOn && BUILD && BUILD.carried === true && BUILD.off.length) return { ...job, error: `refused: this build carries Pile-On and has off: ${BUILD.off.join(', ')}` };
   const dirFor = (size) => (size.text === SIZE_LIST[0] ? join(OUT, job.id) : join(OUT, `${job.id}@${size.text}`));
   const capture = async (j, size) => {
     const dir = dirFor(size);
@@ -150,12 +163,14 @@ let next = 0;
 await Promise.all(Array.from({ length: JOBS }, async () => {
   while (next < jobs.length) {
     const job = jobs[next++];
-    const r = await one(job);
+    const r = { ...(await one(job)), ...marks };
     results.push(r);
     if (r.captured) { console.log(`${job.id}: captured`); continue; }
     console.log(r.error ? `${job.id}: CAPTURE FAILED: ${r.error}` : `${job.id}: ${r.result.combined.verdict}, primary ${r.result.general.flashes} general ${r.result.red.flashes} red, area-15% ${r.result.combined.lower}, 2 s memory ${r.result.combined.stricter === null ? 'n/a' : r.result.combined.stricter}, ${r.result.dips.list.length} dips, ${r.seconds}s${r.result.worstOf > 1 ? `, worst of ${r.result.worstOf} readings (${r.result.worst.size} at scale ${r.result.worst.scale})` : ''}${r.staged ? `, read ONCE (staged: ${r.result.worst.size} at scale ${r.result.worst.scale} only, its primary being under ${STAGED_TRIGGER}; --all-readings reads the rest)` : ''}${r.cross && !r.cross.missing ? `, register count ${r.cross.agrees ? 'agrees' : 'DIFFERS'} with the headless run (${(100 * r.cross.share).toFixed(1)}% of ticks)` : ''}`);
   }
 }));
+if (notRead.length) console.log(`${notRead.length} Pile-On clip(s) not read: ${NOT_READ} (not counted)`);
+if (SCRATCH.length) console.log(`SCRATCH RUN (page word ${SCRATCH.join(', ')}): not a reading of the game, and release-pass.mjs refuses it`);
 if (argv.includes('--capture-only')) { console.log(`captured ${results.length} clips into ${OUT}; analyse them with analyse-frames.js`); process.exit(results.some((r) => r.error) ? 1 : 0); }
 results.sort((a, b) => a.id.localeCompare(b.id));
 writeFileSync(join(OUT, 'summary.json'), JSON.stringify(results, null, 2) + '\n');

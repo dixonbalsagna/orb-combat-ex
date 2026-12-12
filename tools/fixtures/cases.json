@@ -284667,6 +284667,121 @@
       }
     },
     {
+      "id": "art-city-looks-neighbours-balcony-too-far",
+      "schema": "art-city-looks.schema.json",
+      "mutate": [
+        {
+          "file": "data/art/city-looks.json",
+          "set": {
+            "/facades/balconied/spandrel/lum_offset": -0.09
+          }
+        }
+      ],
+      "expect": {
+        "rule": "xref:city-looks-neighbours",
+        "pointer": "/looks/downtown/0"
+      }
+    },
+    {
+      "id": "art-city-looks-neighbours-balcony-slab-too-far",
+      "schema": "art-city-looks.schema.json",
+      "mutate": [
+        {
+          "file": "data/art/city-looks.json",
+          "set": {
+            "/facades/balconied/_slab/lum_offset": -0.09
+          }
+        }
+      ],
+      "expect": {
+        "rule": "xref:city-looks-neighbours",
+        "pointer": "/looks/downtown/0"
+      }
+    },
+    {
+      "id": "art-city-looks-neighbours-lobby-too-far",
+      "schema": "art-city-looks.schema.json",
+      "mutate": [
+        {
+          "file": "data/art/city-looks.json",
+          "set": {
+            "/base_and_crown/base/wall_lum_offset": -0.09
+          }
+        }
+      ],
+      "expect": {
+        "rule": "xref:city-looks-neighbours",
+        "pointer": "/looks/downtown/0"
+      }
+    },
+    {
+      "id": "art-city-looks-tint-count-over",
+      "schema": "art-city-looks.schema.json",
+      "mutate": [
+        {
+          "file": "data/art/city-looks.json",
+          "set": {
+            "/looks/downtown/-": {
+              "id": "one_too_many",
+              "name": "Steel and plum glass",
+              "wall": {
+                "light": "#afbccf",
+                "mid": "#7a8799",
+                "shadow": "#495665"
+              },
+              "glass": {
+                "dark": "#867786",
+                "bright": "#9b8c9c"
+              },
+              "trim": "#868f9a",
+              "spandrel": "#737f90",
+              "fin": "#737f90",
+              "_spandrel_ribbon": "#758393",
+              "_fin_sun": "#828fa1",
+              "_cornice": "#868f9a",
+              "_base": "#737f90",
+              "oklch": {
+                "wall": [
+                  255,
+                  0.03
+                ],
+                "glass": [
+                  325,
+                  0.03
+                ]
+              },
+              "measured": {
+                "glass_dark_vs_wall_mid": 0.038,
+                "glass_bright_vs_wall_mid": 0.044,
+                "hue_gap_wall_to_glass_deg": 70
+              },
+              "_as_massed": {
+                "scale": 0.375,
+                "wall": "#4c5561",
+                "glass_dark": "#544a54",
+                "glass_bright": "#625863",
+                "trim": "#545a62",
+                "read_as": {
+                  "wall": "blue-grey",
+                  "glass": "plum"
+                },
+                "wall_chroma": 0.023
+              },
+              "_neighbours": {
+                "max_difference_between_any_two_tones": 0.081,
+                "worst_pair": "glass_dark / glass_bright",
+                "cap": 0.085
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "xref:city-looks-tint-count",
+        "pointer": "/looks"
+      }
+    },
+    {
       "id": "anim-joints-slew-ok",
       "schema": "anim-joints.schema.json",
       "mutate": [

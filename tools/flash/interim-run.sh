@@ -117,8 +117,8 @@ fs.writeFileSync(process.argv[3], JSON.stringify({ rule: 'tools/flash/pick-seeds
 fs.writeFileSync(process.argv[4], String(hz.length ? Math.max(...hz) : 0));
 " "$W/sources.at.commit.json" "$W/ui_look.at.commit.gd" "$W/pick.json" "$W/hud-rate.txt"
 node tools/flash/release-pass.mjs --record --summary "$W/clips/summary.json" --extra "$W/clips_extra/summary.json" "${SECOND_ARGS[@]}" --hud-rate "$(cat "$W/hud-rate.txt")" --hud-source "ui/core/ui_look.gd HZ_* (the largest, read from the commit)" \
-  --seed-pick "$W/pick.json" "${REC_ARGS[@]}" --commit "$FULL" 2>&1 | tee -a "$LOG"
-node tools/flash/release-pass.mjs --verify --commit "$FULL" 2>&1 | tee -a "$LOG"
+  --seed-pick "$W/pick.json" "${REC_ARGS[@]}" --commit "$FULL" --build "$W/web" 2>&1 | tee -a "$LOG"
+node tools/flash/release-pass.mjs --verify --commit "$FULL" --build "$W/web" 2>&1 | tee -a "$LOG"
 
 say "the interim site, locally"
 if [ -n "${OWNER_RECORD:-}" ]; then

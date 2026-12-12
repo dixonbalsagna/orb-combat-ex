@@ -4,6 +4,10 @@
 //   node tools/flash/release-pass.mjs --verify [--commit <sha>]                                       check it against a commit (default HEAD); exit 1 with the reasons if it does not hold
 //   a LOCKED build (Legal RL-358): add --locked --build <web export dir, index.pck or program> to --record, and --build <...> to --verify
 //
+// The PILE-ON clips (the EP's and QA's rule, 2026-12-12; pileon-build.mjs): a build carries Pile-On when its own packed data says Pile-On can be reached. Then those clips are required, read on that build, and a
+// build with a switch they need off is REFUSED. Only a build without Pile-On has them listed as "not read: needs Orb's full state", which counts toward no total. With --build each named build is judged; with
+// none, the commit's data (a plain export of it), and a commit that carries Pile-On needs --build. A run with --scratch-word page words is never recorded.
+//
 // A ONE-MODE record (Legal's RL-358, docs/legal/flash-normal-mode-ruling.md, 2026-12-03): a build that ships with Reduce flashing LOCKED on is read in that mode alone. The record then carries
 //   `locked` with the words "Reduce flashing locked; normal mode not read", its rows are the `-reduced` clips only, and it holds only while BOTH are shown for the build players get, not for a plan:
 //   the lock reads true (and the capture hook false) in the build's OWN packed data, the build was made from the commit under check, and no route back to normal mode is found in that commit's tree
@@ -37,6 +41,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requiredClips } from './clips.mjs';
+import { NOT_READ, commitOf, packOf, pileOnRule, readOnProblems } from './pileon-build.mjs';
 import { lockReduceFlashing, routeProblems } from '../desktop-package.mjs';
 import { packedValue } from '../desktop-local-build.mjs';
 
@@ -303,6 +308,14 @@ export function problemsWith(record, now, ids, opts = {}) {
   }
   const rows = Array.isArray(record.rows) ? record.rows : [];
   const have = new Set(rows.map((r) => r.id));
+  // the Pile-On clips: what the builds covered carry decides whether they are required (opts.pileOn: { ids, judged, fromBuilds }; evidence from the builds or the commit, never from the record)
+  if (opts.pileOn) {
+    const P = opts.pileOn, rule = pileOnRule(P.ids.filter((id) => ids.includes(id)), P.judged);
+    out.push(...rule.problems);
+    ids = ids.filter((id) => !rule.notRead.includes(id));
+    out.push(...readOnProblems(rows, P.ids, P.judged, P.fromBuilds));
+  }
+  for (const r of rows) for (const x of [r, r.second, r.recapture]) if (x && x.scratchWords) out.push(`${r.id} was read with scratch page word(s) ${x.scratchWords.join(', ')}: a scratch run is never a pass`);
   for (const id of ids) if (!have.has(id)) out.push(`the record has no row for required clip ${id}`);
   for (const r of rows) {
     if (!ids.includes(r.id)) out.push(`the record has a row for ${r.id}, which is not in the required set`);
@@ -324,19 +337,26 @@ export function problemsWith(record, now, ids, opts = {}) {
   return out;
 }
 
-/** Verify the record file against a commit of a repository. Returns the list of problems. */
+/** What the record covers, each build judged for Pile-On from its own packed data; with no build named, the commit's data. */
+export function coveredBuilds(root, sha, builds) {
+  if (builds.length) return { fromBuilds: true, judged: builds.map((b) => ({ name: b.name, sha256: createHash('sha256').update(b.bytes).digest('hex'), ...packOf(b.bytes) })) };
+  return { fromBuilds: false, judged: [{ name: `commit ${String(sha).slice(0, 8)}`, ...commitOf(root, sha) }] };
+}
+
+/** Verify the record file against a commit of a repository. Returns the list of problems. `opts.report`, when given, gets `notRead`: the clips this build is not asked for. */
 export function verify(root = REPO, sha = 'HEAD', file = RECORD, opts = {}) {
   if (!existsSync(file)) return ['there is no recorded full-set pass (tools/flash/release-pass.json)'];
   let record;
   try { record = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { return [`tools/flash/release-pass.json is not valid JSON: ${e.message}`]; }
-  const ids = requiredClips(JSON.parse(showAt(root, sha, 'tools/flash/sources.json')), JSON.parse(showAt(root, sha, 'data/fighters/roster.json'))).map((c) => c.id);
-  if (record.locked) {
-    const full = git(root, ['rev-parse', sha]);
-    let builds = [];
-    try { builds = readBuilds(opts.builds || []); } catch (e) { return [e.message]; }
-    return problemsWith(record, hashesAt(root, sha), ids, { ...opts, lock: { builds, sha: full, routes: routeProblemsAt(root, full) } });
-  }
-  return problemsWith(record, hashesAt(root, sha), ids, opts);
+  const clips = requiredClips(JSON.parse(showAt(root, sha, 'tools/flash/sources.json')), JSON.parse(showAt(root, sha, 'data/fighters/roster.json')));
+  const ids = clips.map((c) => c.id), pileIds = clips.filter((c) => c.pileOn).map((c) => c.id);
+  const full = git(root, ['rev-parse', sha]);
+  let builds = [];
+  try { builds = readBuilds(opts.builds || []); } catch (e) { return [e.message]; }
+  const pileOn = { ids: pileIds, ...coveredBuilds(root, full, builds) };
+  if (opts.report) opts.report.notRead = pileOnRule(pileIds, pileOn.judged).notRead;
+  const lock = record.locked ? { builds, sha: full, routes: routeProblemsAt(root, full) } : undefined;
+  return problemsWith(record, hashesAt(root, sha), ids, { ...opts, pileOn, lock });
 }
 
 /** A row of the record from one clip's analysis result (run-pixels summary.json: { id, result }). */
@@ -348,7 +368,7 @@ export function rowOf(entry) {
     marginal: `${r.general.marginal + r.red.marginal}/${r.general.worstSecond.length + r.red.worstSecond.length}`,
     marginalCount: r.general.marginal + r.red.marginal, secondChanges: r.general.worstSecond.length + r.red.worstSecond.length,
     spread: Math.round(spreadOf({ primary: r.general.flashes, areaLower: c.lower, stricter: c.stricter }) * 100) / 100,
-    guard: entry.guard || null,
+    guard: entry.guard || null, buildData: entry.buildData || undefined, scratchWords: entry.scratchWords || undefined,
     dips: r.dips.list.map((d) => ({ tick: d.tick, areaOfFrame: Math.round(d.areaOfFrame * 100) / 100, drop: Math.round(d.drop * 1000) / 1000 })), shortestDipGapTicks: r.dips.shortestGapFrames,
   };
 }
@@ -358,7 +378,9 @@ function main(argv) {
   const sha = opt('--commit') || 'HEAD';
   const buildPaths = argv.flatMap((a, i) => (a === '--build' && argv[i + 1] ? [argv[i + 1]] : []));
   if (argv.includes('--verify')) {
-    const problems = verify(REPO, sha, RECORD, { builds: buildPaths });
+    const report = {};
+    const problems = verify(REPO, sha, RECORD, { builds: buildPaths, report });
+    for (const id of report.notRead || []) console.log(`${id}: not read: ${NOT_READ}`);
     if (problems.length) { for (const p of problems) console.error(`release pass: ${p}`); return 1; }
     const im = interimOf();
     console.log(`release pass holds for ${sha}: ${im ? `the INTERIM record (${im.legal}, until ${im.expires}) matches the game content, the required set, the analyser and the staging; the waivers are recorded` : 'the recorded full-set pass matches the game content, the required set, the analyser and the staging, and every clip is PASS'}`);
@@ -369,14 +391,22 @@ function main(argv) {
     if (!sum) { console.error('usage: node tools/flash/release-pass.mjs --record --summary <summary.json> [--commit <sha>]'); return 2; }
     const isLocked = argv.includes('--locked');
     const entries = JSON.parse(readFileSync(sum, 'utf8')).filter((e) => !isLocked || isReducedId(e.id));
-    const ids = requiredClips().map((c) => c.id).filter((id) => !isLocked || isReducedId(id));
-    const rows = entries.filter((e) => !e.error).map(rowOf);
+    const clips = requiredClips().filter((c) => !isLocked || isReducedId(c.id));
     const bad = [];
+    // the Pile-On clips: what the covered builds carry says whether they are asked for
+    let builds = [];
+    try { builds = readBuilds(buildPaths); } catch (e) { console.error(e.message); return 2; }
+    const covered = coveredBuilds(REPO, git(REPO, ['rev-parse', sha]), builds);
+    const pileIds = clips.filter((c) => c.pileOn).map((c) => c.id);
+    const rule = pileOnRule(pileIds, covered.judged);
+    bad.push(...rule.problems);
+    const ids = clips.map((c) => c.id).filter((id) => !rule.notRead.includes(id));
+    const rows = entries.filter((e) => !e.error).map(rowOf);
+    // a run with scratch page words is never recorded, whichever of the summaries it is
+    for (const file of [sum, opt('--extra'), opt('--seconds'), opt('--recaptures')].filter(Boolean)) for (const e of JSON.parse(readFileSync(file, 'utf8'))) if (e.scratchWords) bad.push(`${e.id} was read with scratch page word(s) ${e.scratchWords.join(', ')}: a scratch run is never recorded`);
     let locked = null;
     if (isLocked) {
       const full = git(REPO, ['rev-parse', sha]);
-      let builds = [];
-      try { builds = readBuilds(buildPaths); } catch (e) { console.error(e.message); return 2; }
       bad.push(...buildLockProblems(builds, full), ...routeProblemsAt(REPO, full).map((m) => `route to normal mode: ${m}`));
       locked = { statement: LOCKED_STATEMENT, legal: 'RL-358', builds: builds.map((b) => ({ name: b.name, sha256: createHash('sha256').update(b.bytes).digest('hex') })), routes: 'none found by the static scans' };
     }
@@ -420,6 +450,7 @@ function main(argv) {
     const pick = opt('--seed-pick');
     const seedPick = pick ? JSON.parse(readFileSync(pick, 'utf8')) : null;
     for (const id of ids) if (!rows.some((r) => r.id === id)) bad.push(`no result for ${id}`);
+    if (!rule.problems.length) bad.push(...readOnProblems(rows.filter((r) => ids.includes(r.id)), pileIds, covered.judged, covered.fromBuilds));
     for (const e of entries) if (e.error) bad.push(`${e.id}: capture failed`);
     if (!interim || !interim.owner) for (const r of rows) for (const m of redProblems(r)) bad.push(m);
     for (const m of modeProblems(rows)) bad.push(m);
@@ -443,12 +474,13 @@ function main(argv) {
         redAboveZero: rows.filter((r) => r.red !== 0).map((r) => ({ id: r.id, red: r.red })),
       };
     }
-    const record = { hookFixed: true, extraSeeds, _why: 'A recorded full-set pass of the pixel check (tools/flash/release-pass.mjs --record). tools/build-site.mjs refuses to publish the playable site unless this file matches the commit being published and every row is PASS. Do not edit by hand.', commit: full, recorded: new Date().toISOString().slice(0, 10), ...hashesAt(REPO, full), rows: ids.map((id) => rows.find((r) => r.id === id)), hud, seedPick, ...(interim ? { interim } : {}), ...(locked ? { locked } : {}) };
+    const record = { hookFixed: true, extraSeeds, _why: 'A recorded full-set pass of the pixel check (tools/flash/release-pass.mjs --record). tools/build-site.mjs refuses to publish the playable site unless this file matches the commit being published and every row is PASS. Do not edit by hand.', commit: full, recorded: new Date().toISOString().slice(0, 10), ...hashesAt(REPO, full), rows: ids.map((id) => rows.find((r) => r.id === id)), covers: covered.judged.map((j) => ({ name: j.name, sha256: j.sha256, data: j.data, pileOn: j.carried })), notRead: rule.notRead.map((id) => ({ id, why: NOT_READ })), hud, seedPick, ...(interim ? { interim } : {}), ...(locked ? { locked } : {}) };
     writeFileSync(RECORD, JSON.stringify(record, null, 2) + '\n');
     console.log(`recorded ${interim && interim.owner ? `an OWNER record (${interim.owner}; ${interim.standing.pass} of ${interim.standing.clips} clips PASS, ${interim.standing.overThree.length} over 3 on the primary)` : interim ? `an INTERIM pass (${interim.legal}, until ${interim.expires}; ${interim.standing.pass} of ${interim.standing.clips} clips PASS)` : `a pass of ${ids.length} clips${locked ? ` (${LOCKED_STATEMENT})` : ''}`} for ${full.slice(0, 8)} in tools/flash/release-pass.json`);
+    for (const id of rule.notRead) console.log(`${id}: not read: ${NOT_READ}`);
     return 0;
   }
-  console.error('usage: node tools/flash/release-pass.mjs (--record --summary <summary.json> [--locked --build <dir or file>] [--recaptures <summary.json> --how "seed N"] [--seconds <summary.json>] --hud-rate <n> [--hud-source <text>] --seed-pick <pick.json> | --verify [--build <dir or file> for a locked record]) [--commit <sha>]\n  interim: --record ... --interim RL-<n> --from <date> --expires <date>  (the waivers of Legal\'s RL-136 are recorded in the file)');
+  console.error('usage: node tools/flash/release-pass.mjs (--record --summary <summary.json> [--locked --build <dir or file>] [--recaptures <summary.json> --how "seed N"] [--seconds <summary.json>] --hud-rate <n> [--hud-source <text>] --seed-pick <pick.json> | --verify [--build <dir or file>: the build the record covers]) [--commit <sha>]\n  interim: --record ... --interim RL-<n> --from <date> --expires <date>  (the waivers of Legal\'s RL-136 are recorded in the file)');
   return 2;
 }
 

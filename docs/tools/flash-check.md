@@ -243,13 +243,32 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
 
 ## The Pile-On clips, and whose a failed clip is (2026-12-12)
 
-Seven clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, and open sky as the control. They need an export made in Orb's full state:
+Eight clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, and one player's fast flight, picked because it fails (GB-025). They need an export made in Orb's full state:
 
 1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
 2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2 --jobs 1`
 3. `node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <clips> --out <new folder>`
 
-Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind. It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` refuses the page words that change the picture (`heldcam`, `scenery`, `nocam`, `nohud`) in `--path` or in a clip's words, so such a picture can never be recorded as a clip's pass. `capture-web.mjs` takes them: the retake and the clip kit call it.
+Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind, giving what it reads in the seconds the clip failed in and, apart from that, what it reads outside them (not this failure). It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` takes only these page words, in `--path` or in a clip's words: `flashcap`, `sky`, `planet`, `touch`, `meteor`, `tiles` (`READING_WORDS`, `tools/flash/clips.mjs`). Any other stops the run by name, before a capture, so a picture with something taken out, held still or staged differently can never be recorded as a clip's pass. A clip that needs a new word adds it to the list in the same change. `capture-web.mjs` takes any word: the retake, the clip kit and experiments call it.
+
+## The Pile-On clips and a record (2026-12-12)
+
+The rule (`tools/flash/pileon-build.mjs`), two questions in this order, both answered from the build's **own packed data**, never from a list of switches:
+
+1. **Does the build carry Pile-On?** Only whether it can be reached: `data/fight/horde.json` `enabled`. A build from before Pile-On (the game's code, none of Pile-On's, no switch file) cannot reach it.
+2. **If it does:** the Pile-On clips are required, read on that build. If a switch they need is off (the five of `PILEON_STATE` in the capture hook), the build is **refused**.
+
+| The build | run-pixels | A record |
+| :--- | :--- | :--- |
+| Without Pile-On | lists each clip `not read: needs Orb's full state`; counts it in nothing | holds without them, and lists them in `notRead` |
+| With Pile-On, all five on | reads them | needs every one, read on the same game data as the build |
+| With Pile-On, one of the five off | fails each by name | refused |
+| Its switch cannot be read | the hook decides | refused |
+
+- **Name the build.** `release-pass.mjs --record` and `--verify` take `--build <web export folder, index.pck or program>`, and the record says what it `covers`. With no `--build` the commit's own data is judged, and a commit that carries Pile-On is refused until the build is named. `build-site.mjs` passes the site it is about to publish, and `interim-run.sh` passes its export.
+- **"On that build"** is a fingerprint of the game data inside the pack (every `.json` under `data/`, `ui/data/` and `audio/data/`), which run-pixels writes on each row. Two exports of one commit are not the same bytes; their data is. The three switches that only say who a build is for (`lock_reduce_flashing`, `capture_hook`, `testers_package`) are left out.
+- **Scratch words.** `run-pixels.mjs --scratch-word size` takes a trial word off the list for one run, for a measurement on a scratch build. Every row is marked and `release-pass.mjs` refuses to record the run.
+- **One limit.** An owner-approved interim (`tools/site.json` `interim.owner`) prints a record's problems and builds the site anyway (Orb, 2026-10-18); this rule is one of those problems there.
 
 ## Which match a clip is (2026-10-27)
 

@@ -1,0 +1,213 @@
+diff --git a/docs/tools/README.md b/docs/tools/README.md
+index 19d5ca20d..d38bb8d63 100644
+--- a/docs/tools/README.md
++++ b/docs/tools/README.md
+@@ -99,6 +99,7 @@ Every finding names the file, the line, the JSON pointer and the rule, for examp
+ | `sky-transitions` | data/art/sky.json: the transitions are the cycle of the keys (key i to key i+1, the last to the first, each once) |
+ | `sky-time`, `sky-rate-limit` | data/art/sky.json: cycle_minutes is 1 / cycles_per_minute; every rate-limit mean is at most its band, every band is positive and below the flash threshold 0.10 (fixed in the schema), the total band is at least the others, the band weights sum to 1 |
+ | `sky-lane-colours` | data/art/sky.json readability.lane_colours are the default auras of data/art/colour-vision.json |
++| `city-looks-neighbours`, `city-looks-tint-count` | data/art/city-looks.json: no two tones a tint draws side by side differ by more than the budget in relative luminance (the balcony and lobby tones, made from the facade offsets, included); the looks hold at most 20 tints in all (RenderShapes.CITY_SLOTS; the self-test holds the two numbers together) |
+ | `colour-vision-fighters`, `colour-vision-body` | data/art/colour-vision.json: every roster fighter (lower-cased) has a default and a preset in protan, deutan and tritan, no preset or default names anyone else, and a preset keeps each fighter's body colour |
+ | `ui-colour-choices`, `ui-colour-lanes`, `ui-colour-alias` | ui/data/colour_vision.json: choices hold `off`, have a preset for every other choice and no preset that is not a choice; a preset's lane colours are Art's aura colours for that vision (data/art/colour-vision.json); an alias names a fighter of Art's file |
+ | `brawl-cue-sound`, `brawl-cue-bus`, `brawl-cue-order` | audio/data/brawl_cues.json: every sound is synthesised in impacts.json; every bus is a bus of mix.json; each pitch and gain range has its min at most its max, `medium_from` is below `heavy_from` and the wind-up classes rise |
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index cf77a3581..b1d4117bc 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -284666,6 +284666,121 @@
+         "pointer": "/looks/downtown/0"
+       }
+     },
++    {
++      "id": "art-city-looks-neighbours-balcony-too-far",
++      "schema": "art-city-looks.schema.json",
++      "mutate": [
++        {
++          "file": "data/art/city-looks.json",
++          "set": {
++            "/facades/balconied/spandrel/lum_offset": -0.09
++          }
++        }
++      ],
++      "expect": {
++        "rule": "xref:city-looks-neighbours",
++        "pointer": "/looks/downtown/0"
++      }
++    },
++    {
++      "id": "art-city-looks-neighbours-balcony-slab-too-far",
++      "schema": "art-city-looks.schema.json",
++      "mutate": [
++        {
++          "file": "data/art/city-looks.json",
++          "set": {
++            "/facades/balconied/_slab/lum_offset": -0.09
++          }
++        }
++      ],
++      "expect": {
++        "rule": "xref:city-looks-neighbours",
++        "pointer": "/looks/downtown/0"
++      }
++    },
++    {
++      "id": "art-city-looks-neighbours-lobby-too-far",
++      "schema": "art-city-looks.schema.json",
++      "mutate": [
++        {
++          "file": "data/art/city-looks.json",
++          "set": {
++            "/base_and_crown/base/wall_lum_offset": -0.09
++          }
++        }
++      ],
++      "expect": {
++        "rule": "xref:city-looks-neighbours",
++        "pointer": "/looks/downtown/0"
++      }
++    },
++    {
++      "id": "art-city-looks-tint-count-over",
++      "schema": "art-city-looks.schema.json",
++      "mutate": [
++        {
++          "file": "data/art/city-looks.json",
++          "set": {
++            "/looks/downtown/-": {
++              "id": "one_too_many",
++              "name": "Steel and plum glass",
++              "wall": {
++                "light": "#afbccf",
++                "mid": "#7a8799",
++                "shadow": "#495665"
++              },
++              "glass": {
++                "dark": "#867786",
++                "bright": "#9b8c9c"
++              },
++              "trim": "#868f9a",
++              "spandrel": "#737f90",
++              "fin": "#737f90",
++              "_spandrel_ribbon": "#758393",
++              "_fin_sun": "#828fa1",
++              "_cornice": "#868f9a",
++              "_base": "#737f90",
++              "oklch": {
++                "wall": [
++                  255,
++                  0.03
++                ],
++                "glass": [
++                  325,
++                  0.03
++                ]
++              },
++              "measured": {
++                "glass_dark_vs_wall_mid": 0.038,
++                "glass_bright_vs_wall_mid": 0.044,
++                "hue_gap_wall_to_glass_deg": 70
++              },
++              "_as_massed": {
++                "scale": 0.375,
++                "wall": "#4c5561",
++                "glass_dark": "#544a54",
++                "glass_bright": "#625863",
++                "trim": "#545a62",
++                "read_as": {
++                  "wall": "blue-grey",
++                  "glass": "plum"
++                },
++                "wall_chroma": 0.023
++              },
++              "_neighbours": {
++                "max_difference_between_any_two_tones": 0.081,
++                "worst_pair": "glass_dark / glass_bright",
++                "cap": 0.085
++              }
++            }
++          }
++        }
++      ],
++      "expect": {
++        "rule": "xref:city-looks-tint-count",
++        "pointer": "/looks"
++      }
++    },
+     {
+       "id": "anim-joints-slew-ok",
+       "schema": "anim-joints.schema.json",
+diff --git a/tools/lib/selftest.js b/tools/lib/selftest.js
+index 1eb2d2f41..dd9a20c65 100644
+--- a/tools/lib/selftest.js
++++ b/tools/lib/selftest.js
+@@ -236,6 +236,11 @@ function run() {
+   const known = new Set(mapped);
+   for (const name of perSchema.keys()) record('coverage', `cases.json names a real schema: ${name}`, known.has(name));
+ 
++  // numbers a rule carries that the game's code owns: the two must say the same
++  const slots = /const CITY_SLOTS: int = (\d+)/.exec(fs.readFileSync(path.join(core.repoRoot, 'render', 'core', 'shapes.gd'), 'utf8'));
++  record('code', 'city-looks-tint-count counts to RenderShapes.CITY_SLOTS', Boolean(slots) && Number(slots[1]) === require('./xref-art').CITY_TINT_SLOTS,
++    slots ? `shapes.gd says ${slots[1]}, xref-art.js ${require('./xref-art').CITY_TINT_SLOTS}` : 'render/core/shapes.gd has no CITY_SLOTS constant');
++
+   // report -------------------------------------------------------------------
+   for (const f of failures) console.log(`FAIL  ${f}`);
+   const total = pass + failures.length;
+diff --git a/tools/lib/xref-art.js b/tools/lib/xref-art.js
+index bfc0c7486..9c976ca7c 100644
+--- a/tools/lib/xref-art.js
++++ b/tools/lib/xref-art.js
+@@ -7,6 +7,7 @@ const SKY = 'data/art/sky.json';
+ const CVF = 'data/art/colour-vision.json';
+ const BANDS = ['horizon', 'lower', 'upper', 'top'];
+ const VISIONS = ['protan', 'deutan', 'tritan'];
++const CITY_TINT_SLOTS = 20;   // building.gdshader's city arrays (render/core/shapes.gd CITY_SLOTS); the self-test holds the two together
+ const NOT_FIGHTER = ['chosen_by', 'measured_dE00_under_this_vision'];
+ 
+ function xrefArt({ get, err, esc, isObj }) {
+@@ -130,13 +131,26 @@ function xrefUiColour({ get, err, esc, isObj }) {
+   if (isObj(ui.fighter_alias)) for (const [k, v] of Object.entries(ui.fighter_alias)) if (!k.startsWith('_') && typeof v === 'string' && !isObj(art.default[v])) err(UI, `/fighter_alias/${esc(k)}`, 'ui-colour-alias', `"${k}" is aliased to "${v}", who is not a fighter of data/art/colour-vision.json`);
+ }
+ 
+-// data/art/city-looks.json: a look's tint ids are unique; a district's look exists, its weights name facades and the look's tints and each set sums to 1; a tint's glass stays within the budget of its wall
++// data/art/city-looks.json: a look's tint ids are unique; a district's look exists, its weights name facades and the look's tints and each set sums to 1; a tint's neighbouring tones (the balcony and lobby tones
++// the facade offsets make among them) stay within the budget; all the looks' tints together fit the shader's arrays
+ function xrefCityLooks({ get, err, esc, isObj }) {
+   const CL = 'data/art/city-looks.json';
+   const d = get(CL);
+   if (!isObj(d)) return;
+   const looks = isObj(d.looks) ? d.looks : {};
+   const tints = {};
++  const count = Object.entries(looks).reduce((n, [lk, arr]) => n + (lk.startsWith('_') || !Array.isArray(arr) ? 0 : arr.length), 0);
++  if (count > CITY_TINT_SLOTS) err(CL, '/looks', 'city-looks-tint-count', `${count} tints in all: the city shader holds ${CITY_TINT_SLOTS} (RenderShapes.CITY_SLOTS), and a tint past them is dropped without a word`);
++  // the tones the shader makes from the facade types' and the lobby storey's offsets (an offset left out is 0, as the shader takes it)
++  const offset = (o) => (isObj(o) && typeof o.lum_offset === 'number' ? o.lum_offset : 0);
++  const balconied = isObj(d.facades) && isObj(d.facades.balconied) ? d.facades.balconied : {};
++  const base = isObj(d.base_and_crown) && isObj(d.base_and_crown.base) ? d.base_and_crown.base : {};
++  const made = { balcony: offset(balconied.spandrel), slab: offset(balconied._slab), lobby: typeof base.wall_lum_offset === 'number' ? base.wall_lum_offset : 0 };
++  // what stands beside what on a balconied facade and on the lobby storey (the lintel over it is the trim)
++  const BESIDE = [
++    ['balcony spandrel', 'dark glass'], ['balcony spandrel', 'bright glass'], ['balcony spandrel', 'wall'], ['balcony slab', 'wall'],
++    ['lobby wall', 'dark glass'], ['lobby wall', 'bright glass'], ['lobby wall', 'trim'],
++  ];
+   for (const [lk, arr] of Object.entries(looks)) {
+     if (lk.startsWith('_') || !Array.isArray(arr)) continue;
+     const ids = new Set();
+@@ -157,6 +171,12 @@ function xrefCityLooks({ get, err, esc, isObj }) {
+           if (gap > d.budget + 1e-9) err(CL, `/looks/${esc(lk)}/${i}`, 'city-looks-neighbours', `tint "${tn.id}": its neighbouring tones differ by ${Math.round(gap * 1000) / 1000} of relative luminance, above the budget ${d.budget}`);
+           const said = isObj(tn._neighbours) ? tn._neighbours.max_difference_between_any_two_tones : undefined;
+           if (typeof said === 'number' && Math.abs(said - gap) > 0.003) err(CL, `/looks/${esc(lk)}/${i}/_neighbours/max_difference_between_any_two_tones`, 'city-looks-neighbours', `the tint states ${said} but its colours give ${Math.round(gap * 1000) / 1000}`);
++          // the balcony and lobby tones are no colour of the tint's: they are its wall's mid tone moved by the file's offsets. One finding a tint, its widest step
++          const [wall, dark, bright, trim] = Y;
++          const tone = { wall, 'dark glass': dark, 'bright glass': bright, trim, 'balcony spandrel': wall + made.balcony, 'balcony slab': wall + made.slab, 'lobby wall': wall + made.lobby };
++          const [a, b] = BESIDE.reduce((w, p) => (Math.abs(tone[p[0]] - tone[p[1]]) > Math.abs(tone[w[0]] - tone[w[1]]) ? p : w));
++          const step = Math.abs(tone[a] - tone[b]);
++          if (step > d.budget + 1e-9) err(CL, `/looks/${esc(lk)}/${i}`, 'city-looks-neighbours', `tint "${tn.id}": the ${a} and the ${b} differ by ${Math.round(step * 1000) / 1000} of relative luminance, above the budget ${d.budget}`);
+         }
+       }
+     });
+@@ -180,4 +200,4 @@ function xrefCityLooks({ get, err, esc, isObj }) {
+   }
+ }
+ 
+-module.exports = { xrefArt, xrefUiColour, xrefCityLooks };
++module.exports = { xrefArt, xrefUiColour, xrefCityLooks, CITY_TINT_SLOTS };

@@ -1,0 +1,50 @@
+diff --git a/docs/tools/flash-check.md b/docs/tools/flash-check.md
+index 769c7fa..6398246 100644
+--- a/docs/tools/flash-check.md
++++ b/docs/tools/flash-check.md
+@@ -243,7 +243,7 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
+ 
+ ## The Pile-On clips, and whose a failed clip is (2026-12-12)
+ 
+-Seven clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, and open sky as the control. They need an export made in Orb's full state:
++Eight clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, and one player's fast flight, picked because it fails (GB-025). They need an export made in Orb's full state:
+ 
+ 1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
+ 2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2 --jobs 1`
+diff --git a/tools/flash/held-camera-selftest.mjs b/tools/flash/held-camera-selftest.mjs
+index b9e6f8f..6980f70 100644
+--- a/tools/flash/held-camera-selftest.mjs
++++ b/tools/flash/held-camera-selftest.mjs
+@@ -115,7 +115,7 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+   rmSync(dir, { recursive: true, force: true });
+ }
+ 
+-// QA's seven Pile-On clips (2026-12-12)
++// QA's eight Pile-On clips (2026-12-12): seven picked for the place, the players and the hour, and the fast flight picked because it fails (GB-025)
+ {
+   const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
+   const want = {
+@@ -123,8 +123,9 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+     'pileon-town-noon-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=noon'], 'pileon-town-noon-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=noon'],
+     'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
+     'pileon-town2-night-2p-reduced': ['pileon2', 2, 'planet=7&touch=3&sky=night'],
++    'pileon-flight-1p-reduced': ['pileon1', 6, 'planet=7&touch=3'],
+   };
+-  check('the seven clips, Reduce flashing on, 1,500 ticks each', clips.length === 7 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
++  check('the eight clips, Reduce flashing on, 1,500 ticks each', clips.length === 8 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
+   const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
+   const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
+   check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
+diff --git a/tools/flash/sources.json b/tools/flash/sources.json
+index 62f3364..5002cc3 100644
+--- a/tools/flash/sources.json
++++ b/tools/flash/sources.json
+@@ -358,6 +358,7 @@
+     { "id": "pileon-town-noon-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "The same town at noon, two players: read 3.5 at 1280x720." },
+     { "id": "pileon-towers-night-2p", "base": "pileon2", "seed": 1, "words": "planet=3&touch=1&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players between pale towers: read 4 at 1280x720 under the place's own sky." },
+     { "id": "pileon-sky-night-2p", "base": "pileon2", "seed": 1, "words": "planet=12&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "The control: two players in mostly open sky read 2 at 1280x720. If this one fails, look at the fight before the town." },
+-    { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." }
++    { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." },
++    { "id": "pileon-flight-1p", "base": "pileon1", "seed": 6, "words": "planet=7&touch=3", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera following a fast flight (GB-025)", "why": "One player, the calm camera on, flying fast among pale houses under the place's own sky: reads 3 at 1024x768 at half scale (the worst second from tick 588) and 2 at full, 2.5 at 960x540; 1 with the camera held. Picked BECAUSE it fails: it watches one known fault and is no sample of one-player play (docs/rendering/runs/d2df50811/pileon-clips)." }
+   ]
+ }

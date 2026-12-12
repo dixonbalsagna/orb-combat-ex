@@ -236,6 +236,11 @@ function run() {
   const known = new Set(mapped);
   for (const name of perSchema.keys()) record('coverage', `cases.json names a real schema: ${name}`, known.has(name));
 
+  // numbers a rule carries that the game's code owns: the two must say the same
+  const slots = /const CITY_SLOTS: int = (\d+)/.exec(fs.readFileSync(path.join(core.repoRoot, 'render', 'core', 'shapes.gd'), 'utf8'));
+  record('code', 'city-looks-tint-count counts to RenderShapes.CITY_SLOTS', Boolean(slots) && Number(slots[1]) === require('./xref-art').CITY_TINT_SLOTS,
+    slots ? `shapes.gd says ${slots[1]}, xref-art.js ${require('./xref-art').CITY_TINT_SLOTS}` : 'render/core/shapes.gd has no CITY_SLOTS constant');
+
   // report -------------------------------------------------------------------
   for (const f of failures) console.log(`FAIL  ${f}`);
   const total = pass + failures.length;

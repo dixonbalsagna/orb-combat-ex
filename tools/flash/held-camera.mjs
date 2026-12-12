@@ -14,16 +14,17 @@
 //   still over, and lower by more than 1              both
 //   still over, and lower by 1 or less                the effect's owner first
 // It reports the ticks where the held picture had lost a player (the hook's `lost`): a low reading with nobody in the picture says less. For the first clip of each kind (a route, a player count
-// and a planet: kindOf) the scenery-only version is taken too (scenery=1: the same camera, no bodies, effects or interface), to show what the camera and the world make by themselves.
+// and a planet: kindOf) the scenery-only version is taken too (scenery=1: the same camera, no bodies, effects or interface), to show what the camera and the world make by themselves. Its line gives what it
+// reads IN the seconds the clip failed in, and apart from that what it reads anywhere else, which is not this failure (inAndOut).
 // A held picture that is over only OUTSIDE the stretches the clip failed in says so on its line (heldNote): it jumps at every hold tick after the first, and that jump is the retake's own, not the effects'.
 //
-// For a whole clip only: one read with --skip, --variant or --ticks is another stretch of the match and is not routed. run-pixels.mjs refuses these page words (and nocam, nohud), so a retake is never a clip's reading.
+// For a whole clip only: one read with --skip, --variant or --ticks is another stretch of the match and is not routed. run-pixels.mjs takes a short list of page words and these are not on it, so a retake is never a clip's reading.
 // It writes <out>/routes.json. One browser at a time (capture-web.mjs and its guard). Exit 1 a clip failed (always, routed or not), 0 none had, 2 bad input or no clip to look at, a clip that was never read, or a retake that could not be taken.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tickRanges } from './events.mjs';
+import { changes, tickRanges } from './events.mjs';
 import { parseSize, scalesFor, worstOf } from './readings.mjs';
 
 export const GATE = 2.5;        // our gate on the primary reading (RL-119)
@@ -77,6 +78,25 @@ export function heldNote(over, ranges, holds) {
   return `OVER ONLY OUTSIDE the clip's own failing stretches (at ${over.map(([a, b]) => `${a}-${b}`).join(' ')})`
     + `${jumps.length ? `, where the held picture jumps at ${jumps.join(', ')}` : ', and no jump of the held picture is there'}: check that before sending it on`;
 }
+
+/** The most flashes a second counts in a capture's reports (one a scale; general and red, primary threshold), told apart: `inside`, the seconds with a change in one of the clip's failing stretches; `outside`,
+ *  the seconds with none. Pure. */
+export function inAndOut(reports, ranges) {
+  const out = { inside: 0, outside: 0 };
+  for (const { result: r } of reports) for (const section of [r.general, r.red]) {
+    const list = changes((section && section.events) || []);
+    for (let i = 0, j = 0; i < list.length; i++) {
+      if (j < i) j = i;
+      while (j + 1 < list.length && list[j + 1].tick < list[i].tick + r.fps) j++;
+      const where = list.slice(i, j + 1).some((e) => meets([e.tick, e.tick], ranges)) ? 'inside' : 'outside';
+      out[where] = Math.max(out[where], (j - i + 1) / 2);
+    }
+  }
+  return out;
+}
+
+/** The scenery-alone reading as its line says it. Pure. */
+export const sceneryWords = ({ inside, outside }) => `scenery alone ${inside} in the clip's failing seconds (${outside} outside them, not this failure)`;
 
 /** The hook's `lost` rows [tick, seat] as { P1: [[from, to], ...], P2: ... }. Pure. */
 export function lostRanges(rows) {
@@ -169,11 +189,13 @@ function main(argv) {
       const kind = kindOf(to, e);
       if (!kinds.has(kind)) {
         kinds.add(kind);
-        row.scenery = numberOf(take(e, f.size, 'scenery=1', `${e.id}@${f.size}-scenery`).result);
+        const alone = inAndOut(take(e, f.size, 'scenery=1', `${e.id}@${f.size}-scenery`).reports, ranges);
+        row.scenery = alone.inside;
+        row.sceneryOutside = alone.outside;
       }
       routes.push(row);
       const gone = Object.entries(lost).map(([who, l]) => `${who} ${l.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(' ')}`).join('; ');
-      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; scenery alone ${row.scenery}`}${note ? `; ${note}` : ''}`
+      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; ${sceneryWords({ inside: row.scenery, outside: row.sceneryOutside })}`}${note ? `; ${note}` : ''}`
         + `${gone ? `; players out of the held picture: ${gone}${row.lostInStretch ? ' (INSIDE a stretch: what was on them is not in this reading)' : ''}` : ''}`);
       if (to === 'Camera' && held.result.combined.verdict !== 'PASS') console.log(`  note: the held clip is at or under ${GATE} on the primary reading, but a sensitivity run is still over (area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter}): look at it`);
     } catch (err) { trouble++; console.error(`${e.id} ${f.size}: FAIL stands, NOT ROUTED: ${err.message}`); }
