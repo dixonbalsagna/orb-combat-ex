@@ -47,6 +47,8 @@ for (const key of Object.keys(groups).sort((a, b) => a.split(' ')[1].localeCompa
   const all = runs.flat();
   const swings = all.filter((r) => r.swing).length;
   console.log(`  ring swinging on ${(100 * swings / all.length).toFixed(1)}% of frames; over 16.7 ms on ${(100 * all.filter((r) => r.f_all > 16700).length / all.length).toFixed(2)}%; mean sim step ${(all.reduce((a, r) => a + r.t_sim, 0) / all.length / 1000).toFixed(2)} ms, mean VFX events ${(all.reduce((a, r) => a + r.t_vfx, 0) / all.length / 1000).toFixed(2)} ms`);
+  const mall = (k) => all.reduce((a, r) => a + r[k], 0) / all.length / 1000;
+  console.log("  mean ms a frame, all frames: " + [...PARTS, "v_tiles", "g_profile", "g_keepoff", "v_vfxlayer"].map((p) => `${p} ${mall(p).toFixed(2)}`).join("  ") + `;  bodies alive ${(all.reduce((a, r) => a + r.alive, 0) / all.length).toFixed(2)}; profile over 1 ms on ${(100 * all.filter((r) => r.g_profile > 1000).length / all.length).toFixed(1)}% of frames`);
   // what the frames after a roof contact are made of, against the run as a whole
   const wr = runs.flatMap((rows) => { const w = windows(rows, 'roofs'); return rows.filter((_, i) => w.keep.has(i)); });
   if (wr.length) {
@@ -54,5 +56,17 @@ for (const key of Object.keys(groups).sort((a, b) => a.split(' ')[1].localeCompa
     console.log('  roof windows, mean ms a frame (windows vs all): ' + PARTS.map((p) => `${p} ${(mean(wr, p) / 1000).toFixed(2)}/${(mean(all, p) / 1000).toFixed(2)}`).join('  '));
     const worst = wr.slice().sort((a, b) => b.f_all - a.f_all)[0];
     console.log(`  worst roof-window frame ${(worst.f_all / 1000).toFixed(2)} ms: ` + PARTS.map((p) => `${p} ${(worst[p] / 1000).toFixed(2)}`).join('  '));
+  }
+}
+
+// --compare A0,A1 : one line a scene, the share of frames over 16.7 ms, p95 and p99 of the two variants side by side
+const cmp = process.argv.indexOf("--compare");
+if (cmp > 0) {
+  const names = process.argv[cmp + 1].split(",");
+  console.log("\n=== compare " + names.join(" against "));
+  const scenes = [...new Set(Object.keys(groups).map((k) => k.split(" ")[1]))].sort();
+  for (const sc of scenes) {
+    const cells = names.map((v) => { const runs = groups[v + " " + sc]; if (!runs) return "no runs"; const all = runs.flat(); const s2 = all.map((r) => r.f_all).sort((a, b) => a - b); const f = (x) => (x / 1000).toFixed(2); return `over 16.7 ${(100 * all.filter((r) => r.f_all > 16700).length / all.length).toFixed(2)}%  median ${f(q(s2, 0.5))}  p95 ${f(q(s2, 0.95))}  p99 ${f(q(s2, 0.99))}`; });
+    console.log(sc.padEnd(10) + cells.map((c, i) => names[i] + ": " + c).join("   |   "));
   }
 }

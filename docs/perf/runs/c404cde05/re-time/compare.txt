@@ -1,0 +1,18 @@
+== compare A0,A1
+=== compare A0 against A1
+brawl-1p  A0: over 16.7 5.28%  median 9.22  p95 16.89  p99 21.99   |   A1: over 16.7 0.59%  median 7.90  p95 12.50  p99 15.71
+brawl-2p  A0: over 16.7 65.49%  median 19.78  p95 35.81  p99 42.14   |   A1: over 16.7 2.60%  median 11.45  p95 15.78  p99 19.70
+fly-1p    A0: over 16.7 0.09%  median 9.88  p95 10.93  p99 11.74   |   A1: over 16.7 0.07%  median 9.83  p95 10.80  p99 11.40
+fly-2p    A0: over 16.7 0.12%  median 12.24  p95 13.37  p99 14.02   |   A1: over 16.7 0.00%  median 12.04  p95 13.06  p99 13.49
+== compare A1,A2
+=== compare A1 against A2
+brawl-1p  A1: over 16.7 0.59%  median 7.90  p95 12.50  p99 15.71   |   A2: over 16.7 0.94%  median 8.78  p95 12.72  p99 16.43
+brawl-2p  A1: over 16.7 2.60%  median 11.45  p95 15.78  p99 19.70   |   A2: over 16.7 16.23%  median 13.62  p95 19.68  p99 25.88
+fly-1p    A1: over 16.7 0.07%  median 9.83  p95 10.80  p99 11.40   |   A2: over 16.7 0.03%  median 10.33  p95 11.28  p99 11.79
+fly-2p    A1: over 16.7 0.00%  median 12.04  p95 13.06  p99 13.49   |   A2: over 16.7 0.01%  median 12.51  p95 13.53  p99 13.93
+== compare A0,A2
+=== compare A0 against A2
+brawl-1p  A0: over 16.7 5.28%  median 9.22  p95 16.89  p99 21.99   |   A2: over 16.7 0.94%  median 8.78  p95 12.72  p99 16.43
+brawl-2p  A0: over 16.7 65.49%  median 19.78  p95 35.81  p99 42.14   |   A2: over 16.7 16.23%  median 13.62  p95 19.68  p99 25.88
+fly-1p    A0: over 16.7 0.09%  median 9.88  p95 10.93  p99 11.74   |   A2: over 16.7 0.03%  median 10.33  p95 11.28  p99 11.79
+fly-2p    A0: over 16.7 0.12%  median 12.24  p95 13.37  p99 14.02   |   A2: over 16.7 0.01%  median 12.51  p95 13.53  p99 13.93
