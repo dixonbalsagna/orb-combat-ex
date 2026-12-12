@@ -32,6 +32,7 @@ Each fight is a plain 1v1 to everything that reads `S`: its pair in `S.fighters`
 
 - **Bodies don't meet.** A blow, a shot or a beam reaches only its own fight. Game Design's "every blow can reach any enemy" comes after this.
 - **The intro** holds both fights and only plays fight 0's. Use `"intro": false`.
+- **The hovering start** (World's `openingHover`, 2026-12-09) is a 1v1's only. On a planet it lifts the lower fighter level with the other; a match of two fights starts all four on the ground, so a pair on a slope opens further apart than a 1v1 does.
 - **The picture** is fight 0's. Fight 1's fighters and events are readable in `S.stage.fights[1]`, and nothing reads them yet.
 - **The AI only.** Two fights' inputs are `inputs[0..1]` and `inputs[2..3]`, and the net session sends the first two.
 - **Shared arrays, own clocks.** `aftermathT` is stamped by the water clock of whichever fight wrote it, so two fights on the same columns would read each other's stamps wrongly. They aren't there while apart.
@@ -44,22 +45,22 @@ The anchor also puts x0 about half a ring from fight 1, so the strip's wrap is u
 
 ## Proof
 
-`sim/core/tools/fights_check.gd` (`--long` for 3,600 ticks, the default is 1,800; `--negative-control` for its planted break), verdict line `FIGHTS: n check(s) failed`.
+`sim/core/tools/fights_check.gd` (`--long` for 3,600 ticks, the default is 1,800, `--ci` for the short run; `--negative-control` for its planted breaks), verdict line `FIGHTS: n check(s) failed`.
 
-| Test | Result, `--long` |
+| Test | Result, `--long`, 2026-12-12 on main's data |
 | :--- | :--- |
-| Fight 0 against a plain 1v1, 3 worlds, 3 seeds, 3,600 ticks | **Identical on every tick** (clock, hold, RNG, both fighters' position, HP, ki, state). The fights were never close |
-| The same with the director's swing switch on | Identical, 0 ticks of swing |
-| Each fight's holds stop only its own clock | Fight 0 held 456 to 843 ticks, 365 to 644 of them with fight 1 running; the other way round, 414 to 817 and 340 to 667. The clocks end up to 4.2 s apart |
-| Fight 1 fights | 181 to 418 blows a run |
+| Fight 0 against a plain 1v1, 3 worlds, 3 seeds, 3,600 ticks | **Identical on every tick**, and the fights were never close. Since 2026-12-12 a tick compares the fight's whole record (it was the clock, the hold, the RNG and both fighters' position, HP, ki and state), fight 0 is given the 1v1's starting heights, and the director's swing is forced on for the two fights and off for the 1v1 (it is on in the data now, and a 1v1 that turns is another fight from there) |
+| Every field of a fight's record goes with its fight | All 20. Each left out of the swap in turn fails this row, which names it. The comparison alone misses `dt`, `game`, `cata`, `epoch`, `popHist` and `aftermathJobs` in a short run: nothing happens in them |
+| Each fight's holds stop only its own clock | Fight 0 held 401 to 438 ticks, 347 to 392 of them with fight 1 running; the other way round, 314 to 472 and 273 to 411. The clocks end up to 2.0 s apart |
+| Fight 1 fights | 204 to 381 blows a run |
 | Two runs, two processes | One hash and one digest |
 | Rollback across holds, flat and field | 700 ticks, 0 differ, by hash and digest |
-| Rollback across a swing | 60 ticks, 34 of them swinging, 0 differ |
-| A trade on clocks 3.02 s apart | The rush ends on its tick (60 and 60), and the cooldown has what it had left |
-| Apart | No swing apart, a swing together, and one under way rested 15 ticks after a fighter left |
+| Rollback across a swing | 60 ticks, all of them swinging, 0 differ |
+| A trade on clocks 3.00 s apart | The rush ends on its tick (60 and 60), and the cooldown has what it had left |
+| Apart | No swing apart, a swing together, and one under way rested 86 ticks after a fighter left |
 | The hash and digest see fight 1 | Its fighters and its clock, and reading writes nothing |
 | Fight 1 with fight 0 fighting or idle, anchor blinded, 3 worlds, 2 seeds | Identical on every tick |
-| The negative control | A planted draw shows on its tick, and in the hash and digest after a restore |
+| The negative control | A planted draw and a planted shot number show on their tick, and the draw in the hash and digest after a restore |
 
 **Cost,** rough, on a loaded PC, the sim alone on a field world: a plain 1v1 averages 365 µs a tick (worst 3.7 ms), two fights 727 µs (worst 4.8 ms). That's about double, as you'd expect, with the swap itself too small to see.
 
