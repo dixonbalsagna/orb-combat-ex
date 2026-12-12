@@ -28,6 +28,7 @@ func ok(c: bool, what: String) -> void:
 
 func _new(seed: int, world: Dictionary, fights: bool, ai: bool = true) -> SimState:
 	var su: Dictionary = world.duplicate()
+	su["horde"] = false   # (no Pile-On, whatever the data's switch says)
 	if fights:
 		su["fights"] = 2
 	var S := SimCore.createSim()
@@ -303,6 +304,7 @@ func _independent(seed: int, world: Dictionary) -> void:
 	var run := func(idle: bool) -> Array:
 		var su: Dictionary = world.duplicate()
 		su["fights"] = 2
+		su["horde"] = false
 		var S := SimCore.createSim()
 		SimCore.newMatch(S, seed, {"p1": not idle, "p2": not idle, "p3": true, "p4": true}, su)
 		var rows: Array = []

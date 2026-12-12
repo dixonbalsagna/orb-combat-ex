@@ -1,0 +1,29 @@
+files 1004, functions 13932, Fight-bound names 23
+== a Fight handed to a call (file:line, in, callee, argument, the parameter's type)
+sim/core/cross.gd:190 in fireAt: SimShots.balSpeed arg 1 (r) -> SimState   <== WRONG
+sim/core/stage.gd:19 in enter: _swap arg 2 (st.fights[st.cur]) -> untyped
+sim/core/stage.gd:20 in enter: _swap arg 2 (st.fights[i]) -> untyped
+sim/core/stage.gd:101 in open: st.fights.append arg 1 (r) -> ?
+== a field read on a Fight that Fight doesn't have
+fields wrong: 0
+== bound names
+net/tools/lan_check.gd _run: r
+render/anim/render_anim.gd fight_view: r
+render/anim/tools/anim_check.gd _test_fight_view: rec
+render/core/sim_host.gd _ocapture: r
+render/vfx/tools/effects_check.gd _other_fights: rec1
+sim/core/cross.gd _over: r
+sim/core/cross.gd fireAt: r
+sim/core/stage.gd _swap: r
+sim/core/stage.gd dispose: r
+sim/core/stage.gd halts: r
+sim/core/stage.gd open: r
+sim/core/tools/coop_check.gd _drain: r
+sim/core/tools/fights_check.gd _independent: r
+sim/core/tools/fights_check.gd _rollback: r
+sim/core/tools/fights_check.gd _same: r, r1
+sim/core/tools/fights_check.gd _trade: r
+sim/director/outside.gd joinScore: r
+sim/director/tools/outside_check.gd _step: r
+sim/director/tools/two_fights_read.gd _init: fight, r
+ui/tools/hud_check.gd _coop_marks_rules: f0, f1

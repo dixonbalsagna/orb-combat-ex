@@ -1,0 +1,197 @@
+cross-shot (docs/sim/pending/cross-shot), 2026-12-12. Trees of main d29f797f2.
+m: main as it is. d: main with the new rows, today's cross.gd. df: the fix and the rows. t, td, tf: the same three on Orb's full state (the 20 trial rows and --lan's three, by docs/sim/runs/eb0eca552/rows-own-switch/scripts).
+In td and tf, Encounter's outside_check names its mode ("horde": false) in the scratch copy only.
+Two Godot jobs at a time, below-normal priority, headless, a new data folder each. A negative control's FAIL lines are the breaks it plants; its verdict is its exit code.
+
+== before: main as it is, and Orb's full state as it is (the checks with no mode named play Pile-On there)
+imp_m: exit 0 in 17 s
+m0_cross: exit 0 in 158 s; FAIL 0; real script errors 0; CROSS: 0 check(s) failed
+m0_acoop: exit 0 in 38 s; FAIL 0; real script errors 0; coop check passed
+m0_outside: exit 1 in 25 s; FAIL 1; real script errors 0; OUTSIDE: 1 check(s) failed
+FAIL  a blow from outside lands on a man in a trade of his own
+imp_t: exit 0 in 20 s
+t0_cross: exit 1 in 15 s; FAIL 0; real script errors 40;   SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
+t0_acoop: exit 1 in 41 s; FAIL 4; real script errors 5;   SCRIPT ERROR: Invalid type in function 'balSpeed' in base 'GDScript'. The Object-derived class of argument 1 (RefCounted (Fight)
+  FAIL  none of the five cues makes a sound (3)
+  FAIL  a refused press: the dull knock, at the presser (["grip.refuse", "(stop )", "(stop )"], -3.2 dB)
+  FAIL  a plain surge: a sharp tok at the pusher (the struggle's whump is AudioTug's)
+  FAIL  a sharp surge: nothing added here (AudioTug already adds the tok, a step higher)
+t0_outside: exit 1 in 24 s; FAIL 0; real script errors 90;   SCRIPT ERROR: Invalid access to property or key 'cur' on a base object of type 'Nil'.
+t0_scoop: exit 1 in 26 s; FAIL 7; real script errors 21;   SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch on (0)
+FAIL  ... no key, and the data's switch decides, with interrupts.json's switch on (0)
+FAIL  a 1v1 reaches its own 660 (tick -1)
+FAIL  two fights with hits across off: each on its own clock, fight 0 at 660, fight 1 not (ticks -1, -1)
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock -1.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+t0_fights: exit 1 in 85 s; FAIL 3; real script errors 49;   SCRIPT ERROR: Invalid access to property or key 'cur' on a base object of type 'Nil'.
+FAIL  half a ring apart isn't together
+FAIL  no swing while apart
+FAIL  and nothing runs
+t0_end: exit 1 in 19 s; FAIL 0; real script errors 334;   SCRIPT ERROR: Out of bounds get index '3' (on base: 'Array')
+(main's own fights_check, nothing of mine in the tree)
+m0_fights: exit 1; FAIL 7; the same seven rows as df_fights below
+
+== the new rows: the fix against today's code (before the beam row turned the well off)
+df_cross3: exit 0 in 157 s; FAIL 0; real script errors 0; CROSS: 0 check(s) failed
+d_cross3: exit 1 in 158 s; FAIL 105; real script errors 57;   SCRIPT ERROR: Invalid type in function 'balSpeed' in base 'GDScript'. The Object-derived class of argument 1 (RefCounted (Fight)
+FAIL  bolt, fired across from fight 0 at tier 1: it's made, ballistic on
+FAIL  ... at the speed his own shots have (0.00 across, 8750.00 inside, 8750.00 by the rule)
+FAIL  ... with the life they have (0 and 125 ticks)
+FAIL  ... and lands as they do (0.000 after -1 ticks, against 8.287 after 3)
+FAIL  bolt, fired across from fight 0 at tier 4: it's made, ballistic on
+FAIL  ... at the speed his own shots have (0.00 across, 17066.51 inside, 17066.51 by the rule)
+FAIL  ... with the life they have (0 and 123 ticks)
+FAIL  ... and lands as they do (0.000 after -1 ticks, against 10.524 after 1)
+tf_cross3: exit 1 in 160 s; FAIL 1; real script errors 0; CROSS: 1 check(s) failed
+FAIL  ... and it stops at him (797.9)
+td_cross3: exit 1 in 163 s; FAIL 106; real script errors 64;   SCRIPT ERROR: Invalid type in function 'balSpeed' in base 'GDScript'. The Object-derived class of argument 1 (RefCounted (Fight)
+FAIL  ... and it stops at him (797.9)
+FAIL  bolt, fired across from fight 0 at tier 1: it's made, ballistic on
+FAIL  ... at the speed his own shots have (0.00 across, 8750.00 inside, 8750.00 by the rule)
+FAIL  ... with the life they have (0 and 125 ticks)
+FAIL  ... and lands as they do (0.000 after -1 ticks, against 8.287 after 3)
+FAIL  bolt, fired across from fight 0 at tier 4: it's made, ballistic on
+FAIL  ... at the speed his own shots have (0.00 across, 17066.51 inside, 17066.51 by the rule)
+FAIL  ... with the life they have (0 and 123 ticks)
+
+== the gate
+df_cross4: exit 0 in 156 s; FAIL 0; real script errors 0; CROSS: 0 check(s) failed
+df_cross_neg: exit 0 in 10 s; FAIL 8; real script errors 0; CROSS negative control: 0 check(s) failed
+FAIL  a blow sent across waits on the stage, once (0)
+FAIL  ... and lands on the next tick (0.00)
+FAIL  ... holding his fight and not the striker's
+FAIL  a blow sent across waits on the stage, once (2)
+FAIL  a shot from outside, clean, no press: the plain rule, lands as from inside (0.000 against 13.000)
+FAIL  a shot from outside, clean, lands as from inside (0.000 against 14.851)
+FAIL  a shot from outside, guarded, lands as from inside (0.000 against 5.039)
+FAIL  ... his guard takes some of it (0.00 against 0.00)
+df_end: exit 0 in 256 s; FAIL 0; real script errors 0; CROSSEND: 0 check(s) failed
+df_end_neg: exit 0 in 11 s; FAIL 4; real script errors 0; CROSSEND negative control: 0 check(s) failed
+FAIL  a first KO: he's out and the match goes on
+FAIL  a blow for the out body is refused
+FAIL  the match ends when a team has nobody standing (over -1)
+FAIL  ... the last KO's event says so, and names the winning team's slots ([])
+df_scoop: exit 0 in 54 s; FAIL 0; real script errors 0; COOP: 0 check(s) failed
+df_scoop_neg: exit 0 in 58 s; FAIL 11; real script errors 0; COOP negative control: 0 check(s) failed
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock 0.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+FAIL  the ending's last event comes to both fights on one tick of the stage's clock (ticks -1, -1)
+FAIL  a rollback across the cap: 30 ticks, 0 differ (both capped false)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  ... "outside": false keeps it out, with interrupts.json's switch on (30)
+FAIL  a landing reads the match's key: "outside": true with the data off
+FAIL  a restore keeps the match's key
+df_fights: exit 1 in 305 s; FAIL 7; real script errors 0; FIGHTS: 7 check(s) failed
+FAIL  seed 77 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 886)
+FAIL  seed 5 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 131)
+FAIL  seed 101 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 129)
+FAIL  seed 77 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 631)
+FAIL  seed 5 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 131)
+FAIL  seed 101 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 137)
+FAIL  swings rest while apart: fight 0 is the 1v1 (differs at 0, close at -1)
+df_outside: exit 1 in 26 s; FAIL 1; real script errors 0; OUTSIDE: 1 check(s) failed
+FAIL  a blow from outside lands on a man in a trade of his own
+df_acoop: exit 0 in 36 s; FAIL 0; real script errors 0; coop check passed
+df_roll: exit 0 in 173 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+df_roll_neg: exit 0 in 62 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+df_roll_trade: exit 0 in 123 s; FAIL 0; real script errors 0; PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s)
+df_two: exit 0 in 244 s; FAIL 0; real script errors 0; PASS  0 failure(s)
+df_bal: exit 0 in 256 s; FAIL 0; real script errors 0; BALLISTIC: 0 check(s) failed
+df_parity: exit 0 in 782 s; FAIL 0; real script errors 0; golden check passed
+df_golden: exit 0 in 231 s; errors 0; sha256 ad8cf006c21b0573608e8da25e6afe4ebbb32a7994b8c583f243d69323b4554c
+tf_cross4: exit 0 in 159 s; FAIL 0; real script errors 0; CROSS: 0 check(s) failed
+tf_cross_neg: exit 0 in 9 s; FAIL 8; real script errors 0; CROSS negative control: 0 check(s) failed
+FAIL  a blow sent across waits on the stage, once (0)
+FAIL  ... and lands on the next tick (0.00)
+FAIL  ... holding his fight and not the striker's
+FAIL  a blow sent across waits on the stage, once (2)
+FAIL  a shot from outside, clean, no press: the plain rule, lands as from inside (0.000 against 13.000)
+FAIL  a shot from outside, clean, lands as from inside (0.000 against 14.851)
+FAIL  a shot from outside, guarded, lands as from inside (0.000 against 5.039)
+FAIL  ... his guard takes some of it (0.00 against 0.00)
+tf_end: exit 1 in 287 s; FAIL 1; real script errors 0; CROSSEND: 1 check(s) failed
+FAIL  ... and they fight as a pair (0.0)
+tf_end_neg: exit 0 in 11 s; FAIL 4; real script errors 0; CROSSEND negative control: 0 check(s) failed
+FAIL  a first KO: he's out and the match goes on
+FAIL  a blow for the out body is refused
+FAIL  the match ends when a team has nobody standing (over -1)
+FAIL  ... the last KO's event says so, and names the winning team's slots ([])
+tf_scoop: exit 0 in 55 s; FAIL 0; real script errors 0; COOP: 0 check(s) failed
+tf_scoop_neg: exit 0 in 58 s; FAIL 11; real script errors 0; COOP negative control: 0 check(s) failed
+FAIL  with hits across on, both fights reach the cap on one tick of the stage's clock, fight 1 at 700 of its own (ticks -1, -1; clock 0.00)
+FAIL  ... whichever fight's clock is the longer (ticks -1, -1)
+FAIL  the ending's last event comes to both fights on one tick of the stage's clock (ticks -1, -1)
+FAIL  a rollback across the cap: 30 ticks, 0 differ (both capped false)
+FAIL  the setup's "outside": true lets a blow from outside land, with interrupts.json's switch off (0)
+FAIL  ... "outside": false keeps it out, with interrupts.json's switch on (30)
+FAIL  a landing reads the match's key: "outside": true with the data off
+FAIL  a restore keeps the match's key
+tf_fights: exit 1 in 326 s; FAIL 7; real script errors 0; FIGHTS: 7 check(s) failed
+FAIL  seed 77 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at -1)
+FAIL  seed 5 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 131)
+FAIL  seed 101 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 129)
+FAIL  seed 77 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 133)
+FAIL  seed 5 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 131)
+FAIL  seed 101 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 137)
+FAIL  swings rest while apart: fight 0 is the 1v1 (differs at 0, close at -1)
+tf_outside: exit 1 in 28 s; FAIL 1; real script errors 0; OUTSIDE: 1 check(s) failed
+FAIL  a blow from outside lands on a man in a trade of his own
+tf_acoop: exit 1 in 44 s; FAIL 4; real script errors 0; coop check FAILED (4)
+  FAIL  none of the five cues makes a sound (3)
+  FAIL  a refused press: the dull knock, at the presser (["grip.refuse", "(stop )", "(stop )"], -3.2 dB)
+  FAIL  a plain surge: a sharp tok at the pusher (the struggle's whump is AudioTug's)
+  FAIL  a sharp surge: nothing added here (AudioTug already adds the tok, a step higher)
+tf_roll: exit 0 in 170 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+tf_roll_neg: exit 0 in 63 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+tf_roll_trade: exit 0 in 124 s; FAIL 0; real script errors 0; PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s)
+td_scoop: exit 0 in 50 s; FAIL 0; real script errors 0; COOP: 0 check(s) failed
+td_outside: exit 1 in 24 s; FAIL 2; real script errors 3;   SCRIPT ERROR: Invalid type in function 'balSpeed' in base 'GDScript'. The Object-derived class of argument 1 (RefCounted (Fight)
+FAIL  a blow from outside lands on a man in a trade of his own
+FAIL  a blast press with his focus across fires into the other fight, and it lands there
+td_fights: exit 1 in 289 s; FAIL 7; real script errors 0; FIGHTS: 7 check(s) failed
+FAIL  seed 77 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at -1)
+FAIL  seed 5 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 131)
+FAIL  seed 101 7: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 129)
+FAIL  seed 77 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 133)
+FAIL  seed 5 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 131)
+FAIL  seed 101 12: fight 0 is the 1v1 while apart and the 1v1's line still (differs at 0, close at -1, the 1v1 turned at 137)
+FAIL  swings rest while apart: fight 0 is the 1v1 (differs at 0, close at -1)
+td_end: exit 1 in 258 s; FAIL 1; real script errors 0; CROSSEND: 1 check(s) failed
+FAIL  ... and they fight as a pair (0.0)
+
+== cross_end_check after its rejoin row's edit
+df_end6: exit 0 in 230 s; FAIL 0; real script errors 0; CROSSEND: 0 check(s) failed
+df_end6_neg: exit 0 in 9 s; FAIL 4; real script errors 0; CROSSEND negative control: 0 check(s) failed
+FAIL  a first KO: he's out and the match goes on
+FAIL  a blow for the out body is refused
+FAIL  the match ends when a team has nobody standing (over -1)
+FAIL  ... the last KO's event says so, and names the winning team's slots ([])
+tf_end6: exit 0 in 257 s; FAIL 0; real script errors 0; CROSSEND: 0 check(s) failed
+
+== what the new rows print (df_cross4, main's data)
+  ballistic, bolt, fired across from fight 0 at tier 1: 8750 units a second, 8.29 after 3 ticks; his own 8750, 8.29 after 3
+  ballistic, bolt, fired across from fight 0 at tier 4: 17067 units a second, 10.52 after 1 ticks; his own 17067, 10.52 after 1
+  ballistic, bolt, fired across from fight 1 at tier 4: 17067 units a second, 10.52 after 1 ticks; his own 17067, 10.52 after 1
+  ballistic, bolt, fired across from fight 0 at tier 1, guarded: 8750 units a second, 2.81 after 3 ticks; his own 8750, 2.81 after 3
+  ballistic, shard, fired across from fight 0 at tier 1: 3000 units a second, 3.31 after 10 ticks; his own 3000, 3.31 after 10
+  ballistic, shard, fired across from fight 0 at tier 4: 3000 units a second, 4.21 after 10 ticks; his own 3000, 4.21 after 10
+  ballistic, shard, fired across from fight 1 at tier 4: 3000 units a second, 4.21 after 10 ticks; his own 3000, 4.21 after 10
+  ballistic, shard, fired across from fight 0 at tier 1, guarded: 3000 units a second, 1.12 after 10 ticks; his own 3000, 1.12 after 10
+  ballistic, arc, fired across from fight 0 at tier 1: 8750 units a second, 33.66 after 3 ticks; his own 8750, 33.66 after 3
+  ballistic, arc, fired across from fight 0 at tier 4: 17067 units a second, 42.75 after 1 ticks; his own 17067, 42.75 after 1
+  ballistic, arc, fired across from fight 1 at tier 4: 17067 units a second, 42.75 after 1 ticks; his own 17067, 42.75 after 1
+  ballistic, arc, fired across from fight 0 at tier 1, guarded: 8750 units a second, 11.42 after 3 ticks; his own 8750, 11.42 after 3
+  ballistic, charged, fired across from fight 0 at tier 1: 10850 units a second, 52.59 after 2 ticks; his own 10850, 52.59 after 2
+  ballistic, charged, fired across from fight 0 at tier 4: 21162 units a second, 66.79 after 1 ticks; his own 21162, 66.79 after 1
+  ballistic, charged, fired across from fight 1 at tier 4: 21162 units a second, 66.79 after 1 ticks; his own 21162, 66.79 after 1
+  ballistic, charged, fired across from fight 0 at tier 1, guarded: 10850 units a second, 17.84 after 2 ticks; his own 10850, 17.84 after 2
+  ballistic, lob, fired across from fight 0 at tier 1: 2400 units a second, 42.07 after 13 ticks; his own 2400, 42.07 after 13
+  ballistic, lob, fired across from fight 0 at tier 4: 2400 units a second, 53.43 after 13 ticks; his own 2400, 53.43 after 13
+  ballistic, lob, fired across from fight 1 at tier 4: 2400 units a second, 53.43 after 13 ticks; his own 2400, 53.43 after 13
+  ballistic, lob, fired across from fight 0 at tier 1, guarded: 2400 units a second, 14.27 after 13 ticks; his own 2400, 14.27 after 13
+  ballistic, four computer fighters: 27 shots fired across in 1,800 ticks
+
+== the typed variable refuses the old line
+SCRIPT ERROR: Parse Error: Invalid argument for "balSpeed()" function: argument 1 should be "SimState" but is "Fight".  (cross.gd:190)

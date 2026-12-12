@@ -22,7 +22,7 @@ func ok(c: bool, what: String) -> void:
 
 func _new(seed: int, cross: bool, ai: bool = false) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross})
+	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross, "horde": false})
 	return S
 
 
@@ -199,8 +199,10 @@ func _rejoin() -> void:
 	ok(p4.stage == stage0 and p4.brink, "... his wear and the brink as they stood")
 	ok(absf(post - pre) <= 0.02, "... his times on the new clock: what he had left, less the tick (%.4f against %.4f)" % [post, pre])
 	var hp: float = p4.hp
+	SimShots.ballisticOverride = 0
 	SimShots.fire(S, S.fighters.find(q[0]), "bolt", {"target": S.fighters.find(p4)})
-	_steps(S, 80)   # a seeking shot arrives within 45 ticks, however far
+	_steps(S, 80)   # a seeking shot arrives within 45 ticks, however far (with the ballistic model off, whatever the data says)
+	SimShots.ballisticOverride = -1
 	ok(p4.hp < hp, "... and they fight as a pair (%.1f)" % (hp - p4.hp))
 	_ko(S, p4, q[0])
 	ok(S.stage.over == 1 and SimCore.ended(S), "the rejoined fight's KO ends the match")

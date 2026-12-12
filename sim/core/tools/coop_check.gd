@@ -80,7 +80,7 @@ func _hd(S: SimState) -> String:
 ## rival, far off. setup: the match's extra keys. Returns [the blow's damage on p4, whether it started, DirOutside.on in fight 0,
 ## the hash and digest of the 20 ticks after the press].
 func _blow(setup: Dictionary, fights: int = 2) -> Array:
-	var su: Dictionary = {"intro": false, "fights": fights, "cross": true}
+	var su: Dictionary = {"intro": false, "fights": fights, "cross": true, "horde": false}
 	su.merge(setup, true)
 	var S := SimCore.createSim()
 	var keys: Dictionary = {"p1": false, "p2": false, "p3": false, "p4": false} if fights == 2 else {"p1": false, "p2": false}
@@ -137,7 +137,7 @@ func _outside() -> void:
 	data["enabled"] = was
 	# The landing reads the match's key too: a blow already on its way when nothing else would let it land.
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true})
+	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true, "horde": false})
 	var q: Array = _q(S)
 	SimStage.enter(S, 1)
 	_cues = []
@@ -154,7 +154,7 @@ func _outside() -> void:
 	SimCore.dispose(S)
 	# A rollback across a blow from outside the key let through.
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true})
+	SimCore.newMatch(S2, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true, "horde": false})
 	var q2: Array = _q(S2)
 	for f in q2:
 		f.ai = null
@@ -197,7 +197,7 @@ func _outside() -> void:
 func _cap(fights: int, cross: bool, t0: float, t1: float, n: int) -> Array:
 	var S := SimCore.createSim()
 	var keys: Dictionary = {"p1": true, "p2": true, "p3": true, "p4": true} if fights == 2 else {"p1": true, "p2": true}
-	SimCore.newMatch(S, 9, keys, {"intro": false, "fights": fights, "cross": cross})
+	SimCore.newMatch(S, 9, keys, {"intro": false, "fights": fights, "cross": cross, "horde": false})
 	S.T = t0
 	if S.stage != null:
 		S.stage.fights[1].T = t1
@@ -236,7 +236,7 @@ func _timeCap() -> void:
 	# The ending's last event: both fights' on one tick of the stage's clock (DirEnding forced on, both already capped).
 	DirEnding.setForce(1)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true})
+	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false})
 	S.T = last - 0.05
 	S.stage.fights[1].T = cap + 5.0
 	S.game.timeCap = true
@@ -256,7 +256,7 @@ func _timeCap() -> void:
 	var snap: NetSnapshot = null
 	SimCore.dispose(S)
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true})
+	SimCore.newMatch(S2, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false})
 	S2.T = cap - 0.1
 	S2.stage.fights[1].T = 700.0
 	SimCore.step(S2)
@@ -287,7 +287,7 @@ func _timeCap() -> void:
 ## may be one it handed before. Returns [events seen, repeats, the most at once].
 func _held(held: int, intro: bool) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": intro, "fights": 2, "cross": true})
+	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": intro, "fights": 2, "cross": true, "horde": false})
 	var other: int = 1 - held
 	var prev: Array = []
 	var seen: int = 0

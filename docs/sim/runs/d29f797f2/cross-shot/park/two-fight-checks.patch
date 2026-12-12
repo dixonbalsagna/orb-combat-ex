@@ -1,0 +1,125 @@
+diff --git a/sim/core/tools/coop_check.gd b/sim/core/tools/coop_check.gd
+index 147946d..42c0821 100644
+--- a/sim/core/tools/coop_check.gd
++++ b/sim/core/tools/coop_check.gd
+@@ -80,7 +80,7 @@ func _hd(S: SimState) -> String:
+ ## rival, far off. setup: the match's extra keys. Returns [the blow's damage on p4, whether it started, DirOutside.on in fight 0,
+ ## the hash and digest of the 20 ticks after the press].
+ func _blow(setup: Dictionary, fights: int = 2) -> Array:
+-	var su: Dictionary = {"intro": false, "fights": fights, "cross": true}
++	var su: Dictionary = {"intro": false, "fights": fights, "cross": true, "horde": false}
+ 	su.merge(setup, true)
+ 	var S := SimCore.createSim()
+ 	var keys: Dictionary = {"p1": false, "p2": false, "p3": false, "p4": false} if fights == 2 else {"p1": false, "p2": false}
+@@ -137,7 +137,7 @@ func _outside() -> void:
+ 	data["enabled"] = was
+ 	# The landing reads the match's key too: a blow already on its way when nothing else would let it land.
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true})
++	SimCore.newMatch(S, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true, "horde": false})
+ 	var q: Array = _q(S)
+ 	SimStage.enter(S, 1)
+ 	_cues = []
+@@ -154,7 +154,7 @@ func _outside() -> void:
+ 	SimCore.dispose(S)
+ 	# A rollback across a blow from outside the key let through.
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true})
++	SimCore.newMatch(S2, 21, {"p1": false, "p2": false, "p3": false, "p4": false}, {"intro": false, "fights": 2, "cross": true, "outside": true, "horde": false})
+ 	var q2: Array = _q(S2)
+ 	for f in q2:
+ 		f.ai = null
+@@ -197,7 +197,7 @@ func _outside() -> void:
+ func _cap(fights: int, cross: bool, t0: float, t1: float, n: int) -> Array:
+ 	var S := SimCore.createSim()
+ 	var keys: Dictionary = {"p1": true, "p2": true, "p3": true, "p4": true} if fights == 2 else {"p1": true, "p2": true}
+-	SimCore.newMatch(S, 9, keys, {"intro": false, "fights": fights, "cross": cross})
++	SimCore.newMatch(S, 9, keys, {"intro": false, "fights": fights, "cross": cross, "horde": false})
+ 	S.T = t0
+ 	if S.stage != null:
+ 		S.stage.fights[1].T = t1
+@@ -236,7 +236,7 @@ func _timeCap() -> void:
+ 	# The ending's last event: both fights' on one tick of the stage's clock (DirEnding forced on, both already capped).
+ 	DirEnding.setForce(1)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true})
++	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 	S.T = last - 0.05
+ 	S.stage.fights[1].T = cap + 5.0
+ 	S.game.timeCap = true
+@@ -256,7 +256,7 @@ func _timeCap() -> void:
+ 	var snap: NetSnapshot = null
+ 	SimCore.dispose(S)
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true})
++	SimCore.newMatch(S2, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false})
+ 	S2.T = cap - 0.1
+ 	S2.stage.fights[1].T = 700.0
+ 	SimCore.step(S2)
+@@ -287,7 +287,7 @@ func _timeCap() -> void:
+ ## may be one it handed before. Returns [events seen, repeats, the most at once].
+ func _held(held: int, intro: bool) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": intro, "fights": 2, "cross": true})
++	SimCore.newMatch(S, 9, {"p1": true, "p2": true, "p3": true, "p4": true}, {"intro": intro, "fights": 2, "cross": true, "horde": false})
+ 	var other: int = 1 - held
+ 	var prev: Array = []
+ 	var seen: int = 0
+diff --git a/sim/core/tools/cross_end_check.gd b/sim/core/tools/cross_end_check.gd
+index fe1d28c..9e209ce 100644
+--- a/sim/core/tools/cross_end_check.gd
++++ b/sim/core/tools/cross_end_check.gd
+@@ -22,7 +22,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _new(seed: int, cross: bool, ai: bool = false) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross})
++	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai, "p3": ai, "p4": ai}, {"intro": false, "fights": 2, "cross": cross, "horde": false})
+ 	return S
+ 
+ 
+@@ -199,8 +199,10 @@ func _rejoin() -> void:
+ 	ok(p4.stage == stage0 and p4.brink, "... his wear and the brink as they stood")
+ 	ok(absf(post - pre) <= 0.02, "... his times on the new clock: what he had left, less the tick (%.4f against %.4f)" % [post, pre])
+ 	var hp: float = p4.hp
++	SimShots.ballisticOverride = 0
+ 	SimShots.fire(S, S.fighters.find(q[0]), "bolt", {"target": S.fighters.find(p4)})
+-	_steps(S, 80)   # a seeking shot arrives within 45 ticks, however far
++	_steps(S, 80)   # a seeking shot arrives within 45 ticks, however far (with the ballistic model off, whatever the data says)
++	SimShots.ballisticOverride = -1
+ 	ok(p4.hp < hp, "... and they fight as a pair (%.1f)" % (hp - p4.hp))
+ 	_ko(S, p4, q[0])
+ 	ok(S.stage.over == 1 and SimCore.ended(S), "the rejoined fight's KO ends the match")
+diff --git a/sim/core/tools/fights_check.gd b/sim/core/tools/fights_check.gd
+index 0727beb..c8fa2c6 100644
+--- a/sim/core/tools/fights_check.gd
++++ b/sim/core/tools/fights_check.gd
+@@ -28,6 +28,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _new(seed: int, world: Dictionary, fights: bool, ai: bool = true) -> SimState:
+ 	var su: Dictionary = world.duplicate()
++	su["horde"] = false   # (no Pile-On, whatever the data's switch says)
+ 	if fights:
+ 		su["fights"] = 2
+ 	var S := SimCore.createSim()
+@@ -303,6 +304,7 @@ func _independent(seed: int, world: Dictionary) -> void:
+ 	var run := func(idle: bool) -> Array:
+ 		var su: Dictionary = world.duplicate()
+ 		su["fights"] = 2
++		su["horde"] = false
+ 		var S := SimCore.createSim()
+ 		SimCore.newMatch(S, seed, {"p1": not idle, "p2": not idle, "p3": true, "p4": true}, su)
+ 		var rows: Array = []
+diff --git a/sim/core/tools/two_states_check.gd b/sim/core/tools/two_states_check.gd
+index cb74f11..79c0f75 100644
+--- a/sim/core/tools/two_states_check.gd
++++ b/sim/core/tools/two_states_check.gd
+@@ -40,7 +40,7 @@ const SETUPS: Dictionary = {   # rollback_check.gd's
+ 	"stops": {"intro": false, "hitstopBudget": true},   # the freeze budget on whichever table is live (hitstop.json's budgetAny)
+ 	"dash": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "dash": true},   # ... with LT held fast at any range (power.json's dash)
+ 	"slip": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "dash": true, "slip": true},   # ... and the slip's brake (power.json's dash.slip)
+-	"fights": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2},   # two AI fights on one line (sim/core/stage.gd)
++	"fights": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2, "horde": false},   # two AI fights on one line (sim/core/stage.gd)
+ }
+ const EVERY: int = 7         # a rollback every this many ticks
+ const SWING_EVERY: int = 180 # the setup "field": a swing asked this often, in every run of the tick

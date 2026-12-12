@@ -166,7 +166,7 @@ static func fireAt(S: SimState, A, kind: String, D, o: Dictionary = {}):
 	if j < 0 or j == S.stage.cur or team(A) == team(D) or A.out or D.out or not SimShots.kinds.has(kind):
 		return null
 	var kd: Dictionary = SimShots.kinds[kind]
-	var r = S.stage.fights[j]
+	var r: SimState.Fight = S.stage.fights[j]
 	if kd.mine != null or r.shots.size() >= SimShots.cap:
 		return null
 	var sh := SimState.Shot.new()
@@ -186,8 +186,8 @@ static func fireAt(S: SimState, A, kind: String, D, o: Dictionary = {}):
 	sh.total = sh.left
 	sh.vx = SimWrap.sdx(sh.x, D.x) / (float(sh.left) / SimShots.TPS)
 	sh.vy = (D.y + SimShots.chest - sh.y) / (float(sh.left) / SimShots.TPS)
-	if SimShots._bal(sh):   # ballistic: on the solved lead at its kind's speed, with its kind's life (SimShots.fire's rule)
-		SimShots._aimSeek(sh, D, SimWrap.sdx(sh.x, D.x), D.y + SimShots.chest - sh.y, SimShots.balSpeed(r, kind, A) * SimShots.TPS, null)
+	if SimShots._bal(sh):   # ballistic: on the solved lead, with its kind's life, at the speed A's own shots have (SimShots.fire's rule): by his level and S's flat-out base, which is the match's, whichever fight S holds
+		SimShots._aimSeek(sh, D, SimWrap.sdx(sh.x, D.x), D.y + SimShots.chest - sh.y, SimShots.balSpeed(S, kind, A) * SimShots.TPS, null)
 	sh.fresh = false
 	sh.inT = S.tick   # it starts on its fight's next tick, whichever order the fights step in
 	r.shots.append(sh)
@@ -363,7 +363,7 @@ static func shot(S: SimState, sh, mx: float, my: float, r: float) -> bool:
 ## flies straight on (its target was in the fight it left). Its id is new in that fight; what it had passed or been kept
 ## from there is forgotten.
 static func _over(S: SimState, sh, A, D, mx: float, my: float, s: float) -> void:
-	var r = S.stage.fights[SimStage.fightOf(S, D)]
+	var r: SimState.Fight = S.stage.fights[SimStage.fightOf(S, D)]
 	sh.x = SimWrap.wrap(sh.x - mx + mx * s)
 	sh.y = sh.y - my + my * s
 	if sh.mode == SimShots.SEEK:
