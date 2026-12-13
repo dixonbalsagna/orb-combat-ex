@@ -1207,7 +1207,7 @@ jobs:
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 5
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; each shard is 7 to 12 minutes of checks plus about 1 minute of set-up (shard 2 also the floorlift and plane steps, about 1); a runner 2.3 times slower than usual (seen 2026-11-28) still fits
+    timeout-minutes: 35   # budget 20 min; the five shards are balanced by each check's measured time (tools/world-checks.json "seconds"): about 19 minutes each on a usual runner, 20.5 on the slowest of the five runs timed
     strategy:
       fail-fast: false
       matrix:

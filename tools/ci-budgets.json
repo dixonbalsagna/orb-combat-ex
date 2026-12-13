@@ -32,7 +32,7 @@
     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.2 on 15a1216a; with enet-trial's two rows (the trial setup over ENet and its control, seed 2, 900 ticks, about 5) and the discovery and log check pairs (under 1 with their set-up): expected about 23", "runs": "46817280107" },
     "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "37.6 on 30f9c097 with both profiles (the row 30.8, the control 6.1); the row on lan only since 2026-12-03, p120 in net-8: expected about 22", "runs": "47067731910" },
     "net-8": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-03: the trial desync row on p120, split from net-7 (30.8 for both profiles on 30f9c097): expected about 18", "runs": "47067731910" },
-    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "five shards from 2026-12-01; on b539c8f0 four shards ran 12, 34 (cancelled), 12 and 13 minutes, shard 2 holding overlap_check (about 7), lake_dig (4), relax (5) and gen2_state (4); the five split them", "runs": "b539c8f0" },
+    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "balanced by time on 2026-12-12 (the list dealt round ran 13 to 26 on 49039741222): about 19 expected a shard from 90 minutes of checks; on the slowest of the five runs timed (96 minutes) the longest would be 20.5", "runs": "49039741222" },
     "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }
   }

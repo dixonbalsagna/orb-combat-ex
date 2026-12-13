@@ -1,0 +1,282 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 6ac61cd48..e29d4bf12 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1207,7 +1207,7 @@ jobs:
+   world:
+     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 5
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 35   # budget 20 min; each shard is 7 to 12 minutes of checks plus about 1 minute of set-up (shard 2 also the floorlift and plane steps, about 1); a runner 2.3 times slower than usual (seen 2026-11-28) still fits
++    timeout-minutes: 35   # budget 20 min; the five shards are balanced by each check's measured time (tools/world-checks.json "seconds"): about 19 minutes each on a usual runner, 20.5 on the slowest of the five runs timed
+     strategy:
+       fail-fast: false
+       matrix:
+diff --git a/tools/ci-budgets-check.mjs b/tools/ci-budgets-check.mjs
+index e1b5ef36f..0206e8296 100644
+--- a/tools/ci-budgets-check.mjs
++++ b/tools/ci-budgets-check.mjs
+@@ -44,6 +44,12 @@ export function fileProblems(timeouts, budgets) {
+   return out;
+ }
+ 
++/** Which job of ci.yml a run's job is, by its name. A matrix job's name holds `${{ ... }}`, which the run has filled in; without this those jobs (world shards, flash cases) were never checked. Pure. */
++export function titleMatcher(titles) {
++  const rows = [...titles].map(([id, title]) => [id, title, title.includes('${{') ? new RegExp(`^${title.split(/\$\{\{.*?\}\}/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`) : null]);
++  return (name) => (rows.find(([, title]) => name === title) || rows.find(([, , re]) => re && re.test(name)) || [null])[0];
++}
++
+ /** The problems of the runs check, from runs ([{ id, jobs: [{ name, minutes }] }]) and the jobs' titles by id. A job whose title is not known is skipped. Pure. */
+ export function runProblems(runs, budgets, titleToId) {
+   const out = [];
+@@ -71,6 +77,10 @@ function selfTest() {
+   const title = (nm) => (/^Flash/.test(nm) ? 'flash' : /^Godot headless checks 1/.test(nm) ? 'godot-parity' : null);
+   const rp = runProblems(runs, { flash: { budgetMin: 30 }, 'godot-parity': { budgetMin: 30 } }, title);
+   check('the runs check names a job over its budget, with its run, and skips an unknown title', rp.length === 1 && /run 1: job godot-parity took 41 minutes, over its budget of 30/.test(rp[0]), JSON.stringify(rp));
++  const named = titleMatcher(new Map([['world', 'World checks (verdict lines), shard ${{ matrix.shard }} of 5'], ['flash-cases', 'Flash count, ${{ matrix.set }} (the worst cases played)'], ['flash', 'Flash count (worst cases, flash register)']]));
++  check('a matrix job is matched by its filled-in name, its brackets read as written', named('World checks (verdict lines), shard 2 of 5') === 'world' && named('Flash count, ai-1 (the worst cases played)') === 'flash-cases' && named('Flash count (worst cases, flash register)') === 'flash' && named('World checks (verdict lines), shard 2 of 6') === null && named('World checks verdict lines, shard 2 of 5') === null);
++  const mp = runProblems([{ id: 7, jobs: [{ name: 'World checks (verdict lines), shard 2 of 5', minutes: 26 }] }], { world: { budgetMin: 20 } }, named);
++  check('and one over its budget is named (this passed unseen until 2026-12-12)', mp.length === 1 && /job world took 26 minutes, over its budget of 20/.test(mp[0]), JSON.stringify(mp));
+   console.log(bad ? `ci-budgets self-test: ${bad} of ${n} FAILED` : `ci-budgets self-test ok: ${n} checks`);
+   process.exitCode = bad ? 1 : 0;
+ }
+@@ -91,10 +101,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+         const titles = new Map();
+         let cur = null, inJobs = false;
+         for (const l of yaml.split('\n')) { if (/^jobs:/.test(l)) { inJobs = true; continue; } const j = /^  ([A-Za-z0-9_-]+):\s*$/.exec(l); if (inJobs && j) { cur = j[1]; continue; } const nm = /^    name:\s*(.*)$/.exec(l); if (inJobs && nm && cur && !titles.has(cur)) titles.set(cur, nm[1].replace(/^['"]|['"]$/g, '')); }
+-        const titleToId = (name) => { for (const [id, t] of titles) if (name === t) return id; return null; };
++        const titleToId = titleMatcher(titles);
+         const runs = ids.map((id) => ({ id, jobs: JSON.parse(execFileSync('gh', ['run', 'view', String(id), '--json', 'jobs'], { encoding: 'utf8' })).jobs.map((j) => ({ name: j.name, minutes: Math.round((Date.parse(j.completedAt) - Date.parse(j.startedAt)) / 60000) })) }));
+         for (const r of runs) console.log(`run ${r.id}: ` + r.jobs.map((j) => `${titleToId(j.name) || j.name.slice(0, 20)} ${j.minutes}`).join(', '));
+         problems.push(...runProblems(runs, budgets, titleToId));
++        // a job this ci.yml has no name for (renamed since the run) is said, never passed over in silence
++        const unread = [...new Set(runs.flatMap((r) => r.jobs.map((j) => j.name)).filter((n) => !titleToId(n)))];
++        for (const n of unread) console.log(`note: not checked, no job of ci.yml has this name: ${n}`);
+       }
+       for (const p of problems) console.log(`ci-budgets: ${p}`);
+       console.log(problems.length ? `ci-budgets: ${problems.length} problem(s)` : 'ci-budgets ok: every job has a written budget within two thirds of its limit' + (ri >= 0 ? ', and the runs read are inside them' : ''));
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index ab0044d55..843f4b72a 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -32,7 +32,7 @@
+     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.2 on 15a1216a; with enet-trial's two rows (the trial setup over ENet and its control, seed 2, 900 ticks, about 5) and the discovery and log check pairs (under 1 with their set-up): expected about 23", "runs": "46817280107" },
+     "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "37.6 on 30f9c097 with both profiles (the row 30.8, the control 6.1); the row on lan only since 2026-12-03, p120 in net-8: expected about 22", "runs": "47067731910" },
+     "net-8": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-03: the trial desync row on p120, split from net-7 (30.8 for both profiles on 30f9c097): expected about 18", "runs": "47067731910" },
+-    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "five shards from 2026-12-01; on b539c8f0 four shards ran 12, 34 (cancelled), 12 and 13 minutes, shard 2 holding overlap_check (about 7), lake_dig (4), relax (5) and gen2_state (4); the five split them", "runs": "b539c8f0" },
++    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "balanced by time on 2026-12-12 (the list dealt round ran 13 to 26 on 49039741222): about 19 expected a shard from 90 minutes of checks; on the slowest of the five runs timed (96 minutes) the longest would be 20.5", "runs": "49039741222" },
+     "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
+     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }
+   }
+diff --git a/tools/world-checks-selftest.mjs b/tools/world-checks-selftest.mjs
+index 7ac630264..1e4fbb501 100644
+--- a/tools/world-checks-selftest.mjs
++++ b/tools/world-checks-selftest.mjs
+@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
+ import { readFileSync } from 'node:fs';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { shardOf } from './world-checks.mjs';
++import { shardOf, timesOf } from './world-checks.mjs';
+ 
+ const here = dirname(fileURLToPath(import.meta.url));
+ let n = 0, bad = 0;
+@@ -20,6 +20,17 @@ for (const N of [1, 2, 3, 4, 7]) {
+ check('shard 1 of 1 is the whole list, in order', JSON.stringify(shardOf(list, 1, 1)) === JSON.stringify(list));
+ check('a shard outside 1..N is refused (null)', shardOf(list, 0, 3) === null && shardOf(list, 4, 3) === null && shardOf(list, 1, 0) === null && shardOf(list, 1.5, 3) === null);
+ check('a small list: two checks in three shards leave the third empty, nothing lost', JSON.stringify([1, 2, 3].map((k) => shardOf(['a', 'b'], k, 3))) === JSON.stringify([['a'], ['b'], []]));
++// balanced by measured time (2026-12-12: the world shards ran 13 to 26 minutes with the list dealt round)
++const skew = ['long', 'a', 'b', 'c', 'd', 'e'], secs = { long: 100, a: 20, b: 20, c: 20, d: 20, e: 20 };
++check('one long check gets a shard to itself and the rest share the other (dealt round it would be 140 against 60)', JSON.stringify([1, 2].map((k) => shardOf(skew, k, 2, secs))) === JSON.stringify([['long'], ['a', 'b', 'c', 'd', 'e']]), JSON.stringify([1, 2].map((k) => shardOf(skew, k, 2, secs))));
++check('a shard\'s time outside the list is counted', JSON.stringify(shardOf(['a', 'b', 'c'], 1, 2, { a: 10, b: 10, c: 10 }, { 2: 25 })) === JSON.stringify(['a', 'b', 'c']));
++check('a check with no time counts as the middle one of those known', JSON.stringify(timesOf(['a', 'b', 'c', 'new'], { a: 5, b: 9, c: 30 })) === JSON.stringify([5, 9, 30, 9]) && JSON.stringify(timesOf(['a', 'b'])) === JSON.stringify([1, 1]));
++{
++  const real = JSON.parse(readFileSync(new URL('./world-checks.json', import.meta.url), 'utf8'));
++  const t = timesOf(real.run, real.seconds), of = (c) => t[real.run.indexOf(c)];
++  const sums = [1, 2, 3, 4, 5].map((k) => shardOf(real.run, k, 5, real.seconds, real.shardExtra).reduce((a, c) => a + of(c), Number(real.shardExtra[String(k)]) || 0));
++  check('the five shards of the real list are within a minute of each other by the measured times', Math.max(...sums) - Math.min(...sums) <= 60, sums.map(Math.round).join(' '));
++}
+ 
+ const cli = (args) => spawnSync(process.execPath, [join(here, 'world-checks.mjs'), ...args], { encoding: 'utf8' });
+ const s1 = cli(['--list', '--shard', '1/3']), s2 = cli(['--list', '--shard', '2/3']), s3 = cli(['--list', '--shard', '3/3']);
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index a550d94b9..06d3630c4 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -47,6 +47,127 @@
+     "roof_send_check",
+     "pack_land_check"
+   ],
++  "_seconds": "what each check takes on a runner, the median of CI runs 49005532793, 49012049712, 49020680009, 49033167537 and 49039741222 (from their logs' group times). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. \"shardExtra\": seconds a shard of 5 spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps).",
++  "shardExtra": { "2": 60 },
++  "seconds": {
++    "burial_check": 92,
++    "floor_check": 36,
++    "lane_check": 4,
++    "props_wet_check": 12,
++    "floor_rise_check": 5,
++    "after_check": 7,
++    "arena_check": 38,
++    "b_check": 23,
++    "blastcheck": 25,
++    "blockcheck": 17,
++    "brunt_check": 38,
++    "calm_read_check": 7,
++    "campaign_check": 57,
++    "climate_check": 22,
++    "collateral_check": 13,
++    "lake_places_check": 25,
++    "lake_shore_check": 37,
++    "power_world_check": 11,
++    "memory_model_check": 4,
++    "control_check": 4,
++    "craters_check": 29,
++    "deepencheck": 3,
++    "demostart_check": 9,
++    "density_check": 25,
++    "depthreads_check": 9,
++    "directcheck": 87,
++    "epoch_check": 73,
++    "far_check": 4,
++    "farmap_check": 15,
++    "farsites_check": 5,
++    "field_check": 28,
++    "field_plan_check": 43,
++    "field_crater_check": 10,
++    "field_water_check": 6,
++    "field_lot_check": 4,
++    "everywhere_check": 26,
++    "far_people_check": 10,
++    "places_cache_check": 50,
++    "field_crack_check": 8,
++    "field_scorch_check": 9,
++    "field_trench_check": 7,
++    "field_cache_check": 50,
++    "planet_cache_check": 12,
++    "field_load_check": 11,
++    "field_records_check": 9,
++    "field_subcap_check": 24,
++    "fill_check": 4,
++    "store_check": 2,
++    "fire_check": 4,
++    "gen2_state_check": 12,
++    "ground_check": 13,
++    "ground_props_check": 14,
++    "host_check": 7,
++    "interior_check": 119,
++    "isect_check": 3,
++    "lakes_check": 22,
++    "default_gate_check": 3,
++    "land_check": 11,
++    "minecheck": 7,
++    "noise_check": 3,
++    "planet_check": 11,
++    "planet_world_check": 9,
++    "props_check": 2,
++    "repeat_check": 4,
++    "ringpick_check": 119,
++    "rivers_check": 23,
++    "sea_rules_check": 3,
++    "beam_grid_check": 74,
++    "cache_warm_check": 24,
++    "sites_check": 34,
++    "skate_check": 5,
++    "stagecheck": 41,
++    "step_check": 40,
++    "surface_check": 13,
++    "meteor_crater_check": 25,
++    "through_check": 8,
++    "surface_follow_check": 16,
++    "switchon_check": 117,
++    "wall_check": 8,
++    "wrecks_check": 14,
++    "street_axis_check": 8,
++    "lake_dig_check": 156,
++    "lake_pool_check": 284,
++    "size_check": 131,
++    "landmarks_check": 99,
++    "overlap_check": 380,
++    "town_cache_key_check": 118,
++    "crater_flatten_check": 43,
++    "store_near_check": 15,
++    "store_near_rows_check": 30,
++    "tier_ratio_check": 3,
++    "upper_floor_check": 17,
++    "water_warm_check": 18,
++    "water_read_check": 9,
++    "landmark_spare_check": 27,
++    "lot_reach_check": 17,
++    "relax_check": 184,
++    "node_warm_check": 14,
++    "wall_hold_check": 219,
++    "world_default_check": 77,
++    "touch_clear_check": 280,
++    "hover_start_check": 331,
++    "dials_check": 171,
++    "struggle_meet_check": 29,
++    "relief_cap_check": 109,
++    "shore_level_check": 26,
++    "struggle_dir_check": 68,
++    "bystanders_check": 77,
++    "globe_check": 86,
++    "sea_level_check": 39,
++    "bury_check": 42,
++    "floor_walk_probe": 5,
++    "far_streets_check": 16,
++    "box_turn_world_check": 45,
++    "lake_first_build_check": 63,
++    "roof_send_check": 304,
++    "pack_land_check": 45
++  },
+   "leaveOut": {
+     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
+     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
+diff --git a/tools/world-checks.mjs b/tools/world-checks.mjs
+index 5829a8ee2..09209abf7 100644
+--- a/tools/world-checks.mjs
++++ b/tools/world-checks.mjs
+@@ -2,7 +2,7 @@
+ //   node tools/world-checks.mjs --verify    every script in sim/world/tools/ is classified (run, or left out with a reason), and nothing listed is missing; exit 1 otherwise
+ //   node tools/world-checks.mjs --list      the names to run, one per line (what the CI loop reads)
+ //   node tools/world-checks.mjs --run       runs each through tools/gate.mjs --verdict (GODOT in the environment, or "godot" on the path), keeps going after a failure, names the failures, exit 1 if any
+-//   --list and --run take --shard K/N (1-based): only every N-th check of the list, from the K-th (the CI world job runs three shards in parallel, 2026-11-22: the 90 checks added up to 32 minutes in one step on GW1b).
++//   --list and --run take --shard K/N (1-based): the K-th of N shares of the list, balanced by each check's measured time ("seconds" in the file); with no times, every N-th check from the K-th. The CI world job runs five side by side.
+ // A check that is slow or flaky is moved to "leaveOut" here with its reason, never dropped from the file.
+ import { spawnSync } from 'node:child_process';
+ import { existsSync, readdirSync, readFileSync } from 'node:fs';
+@@ -10,10 +10,24 @@ import { join, resolve } from 'node:path';
+ 
+ const root = resolve(import.meta.dirname, '..');
+ 
+-/** The checks of shard k of n (1-based): the k-th, the (k+n)-th ... of the list, so n shards together run every check exactly once. Null for a shard that is not 1 <= k <= n. Pure. */
+-export function shardOf(run, k, n) {
++/** The estimated seconds of each check: its own, or the middle one of those known (1 when none is). Pure. */
++export function timesOf(run, seconds = {}) {
++  const known = run.map((c) => seconds[c]).filter((s) => typeof s === 'number' && s > 0).sort((a, b) => a - b);
++  const middle = known.length ? known[known.length >> 1] : 1;
++  return run.map((c) => (typeof seconds[c] === 'number' && seconds[c] > 0 ? seconds[c] : middle));
++}
++
++/** The checks of shard k of n (1-based), in the list's order: the longest check first, each to the shard with the least so far (`extra`: { "2": seconds it starts with }; equal times keep the list's order and
++ *  the lower shard, so with no times this is every n-th check). n shards together run every check exactly once. Null for a shard that is not 1 <= k <= n. Pure. */
++export function shardOf(run, k, n, seconds = {}, extra = {}) {
+   if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || k < 1 || k > n) return null;
+-  return run.filter((_, i) => i % n === k - 1);
++  const t = timesOf(run, seconds);
++  const sum = Array.from({ length: n }, (_, i) => Number(extra[String(i + 1)]) || 0), of = [];
++  for (const i of run.map((_, j) => j).sort((a, b) => t[b] - t[a] || a - b)) {
++    const lightest = sum.indexOf(Math.min(...sum));
++    of[i] = lightest; sum[lightest] += t[i];
++  }
++  return run.filter((_, i) => of[i] === k - 1);
+ }
+ const dir = join(root, 'sim', 'world', 'tools');
+ 
+@@ -40,7 +54,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
+   const si = process.argv.indexOf('--shard');
+   if (si >= 0) {
+     const mm = /^(\d+)\/(\d+)$/.exec(process.argv[si + 1] || '');
+-    const part = mm ? shardOf(list.run, Number(mm[1]), Number(mm[2])) : null;
++    const part = mm ? shardOf(list.run, Number(mm[1]), Number(mm[2]), list.seconds, Number(mm[2]) === 5 ? list.shardExtra : {}) : null;
+     if (!part) { console.error('world-checks: --shard wants K/N with 1 <= K <= N, for example --shard 2/3'); process.exit(2); }
+     todo = part;
+   }

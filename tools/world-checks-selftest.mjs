@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shardOf } from './world-checks.mjs';
+import { shardOf, timesOf } from './world-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 let n = 0, bad = 0;
@@ -20,6 +20,17 @@ for (const N of [1, 2, 3, 4, 7]) {
 check('shard 1 of 1 is the whole list, in order', JSON.stringify(shardOf(list, 1, 1)) === JSON.stringify(list));
 check('a shard outside 1..N is refused (null)', shardOf(list, 0, 3) === null && shardOf(list, 4, 3) === null && shardOf(list, 1, 0) === null && shardOf(list, 1.5, 3) === null);
 check('a small list: two checks in three shards leave the third empty, nothing lost', JSON.stringify([1, 2, 3].map((k) => shardOf(['a', 'b'], k, 3))) === JSON.stringify([['a'], ['b'], []]));
+// balanced by measured time (2026-12-12: the world shards ran 13 to 26 minutes with the list dealt round)
+const skew = ['long', 'a', 'b', 'c', 'd', 'e'], secs = { long: 100, a: 20, b: 20, c: 20, d: 20, e: 20 };
+check('one long check gets a shard to itself and the rest share the other (dealt round it would be 140 against 60)', JSON.stringify([1, 2].map((k) => shardOf(skew, k, 2, secs))) === JSON.stringify([['long'], ['a', 'b', 'c', 'd', 'e']]), JSON.stringify([1, 2].map((k) => shardOf(skew, k, 2, secs))));
+check('a shard\'s time outside the list is counted', JSON.stringify(shardOf(['a', 'b', 'c'], 1, 2, { a: 10, b: 10, c: 10 }, { 2: 25 })) === JSON.stringify(['a', 'b', 'c']));
+check('a check with no time counts as the middle one of those known', JSON.stringify(timesOf(['a', 'b', 'c', 'new'], { a: 5, b: 9, c: 30 })) === JSON.stringify([5, 9, 30, 9]) && JSON.stringify(timesOf(['a', 'b'])) === JSON.stringify([1, 1]));
+{
+  const real = JSON.parse(readFileSync(new URL('./world-checks.json', import.meta.url), 'utf8'));
+  const t = timesOf(real.run, real.seconds), of = (c) => t[real.run.indexOf(c)];
+  const sums = [1, 2, 3, 4, 5].map((k) => shardOf(real.run, k, 5, real.seconds, real.shardExtra).reduce((a, c) => a + of(c), Number(real.shardExtra[String(k)]) || 0));
+  check('the five shards of the real list are within a minute of each other by the measured times', Math.max(...sums) - Math.min(...sums) <= 60, sums.map(Math.round).join(' '));
+}
 
 const cli = (args) => spawnSync(process.execPath, [join(here, 'world-checks.mjs'), ...args], { encoding: 'utf8' });
 const s1 = cli(['--list', '--shard', '1/3']), s2 = cli(['--list', '--shard', '2/3']), s3 = cli(['--list', '--shard', '3/3']);

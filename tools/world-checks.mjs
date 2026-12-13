@@ -2,7 +2,7 @@
 //   node tools/world-checks.mjs --verify    every script in sim/world/tools/ is classified (run, or left out with a reason), and nothing listed is missing; exit 1 otherwise
 //   node tools/world-checks.mjs --list      the names to run, one per line (what the CI loop reads)
 //   node tools/world-checks.mjs --run       runs each through tools/gate.mjs --verdict (GODOT in the environment, or "godot" on the path), keeps going after a failure, names the failures, exit 1 if any
-//   --list and --run take --shard K/N (1-based): only every N-th check of the list, from the K-th (the CI world job runs three shards in parallel, 2026-11-22: the 90 checks added up to 32 minutes in one step on GW1b).
+//   --list and --run take --shard K/N (1-based): the K-th of N shares of the list, balanced by each check's measured time ("seconds" in the file); with no times, every N-th check from the K-th. The CI world job runs five side by side.
 // A check that is slow or flaky is moved to "leaveOut" here with its reason, never dropped from the file.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -10,10 +10,24 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 
-/** The checks of shard k of n (1-based): the k-th, the (k+n)-th ... of the list, so n shards together run every check exactly once. Null for a shard that is not 1 <= k <= n. Pure. */
-export function shardOf(run, k, n) {
+/** The estimated seconds of each check: its own, or the middle one of those known (1 when none is). Pure. */
+export function timesOf(run, seconds = {}) {
+  const known = run.map((c) => seconds[c]).filter((s) => typeof s === 'number' && s > 0).sort((a, b) => a - b);
+  const middle = known.length ? known[known.length >> 1] : 1;
+  return run.map((c) => (typeof seconds[c] === 'number' && seconds[c] > 0 ? seconds[c] : middle));
+}
+
+/** The checks of shard k of n (1-based), in the list's order: the longest check first, each to the shard with the least so far (`extra`: { "2": seconds it starts with }; equal times keep the list's order and
+ *  the lower shard, so with no times this is every n-th check). n shards together run every check exactly once. Null for a shard that is not 1 <= k <= n. Pure. */
+export function shardOf(run, k, n, seconds = {}, extra = {}) {
   if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || k < 1 || k > n) return null;
-  return run.filter((_, i) => i % n === k - 1);
+  const t = timesOf(run, seconds);
+  const sum = Array.from({ length: n }, (_, i) => Number(extra[String(i + 1)]) || 0), of = [];
+  for (const i of run.map((_, j) => j).sort((a, b) => t[b] - t[a] || a - b)) {
+    const lightest = sum.indexOf(Math.min(...sum));
+    of[i] = lightest; sum[lightest] += t[i];
+  }
+  return run.filter((_, i) => of[i] === k - 1);
 }
 const dir = join(root, 'sim', 'world', 'tools');
 
@@ -40,7 +54,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   const si = process.argv.indexOf('--shard');
   if (si >= 0) {
     const mm = /^(\d+)\/(\d+)$/.exec(process.argv[si + 1] || '');
-    const part = mm ? shardOf(list.run, Number(mm[1]), Number(mm[2])) : null;
+    const part = mm ? shardOf(list.run, Number(mm[1]), Number(mm[2]), list.seconds, Number(mm[2]) === 5 ? list.shardExtra : {}) : null;
     if (!part) { console.error('world-checks: --shard wants K/N with 1 <= K <= N, for example --shard 2/3'); process.exit(2); }
     todo = part;
   }

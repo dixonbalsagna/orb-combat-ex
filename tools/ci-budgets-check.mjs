@@ -44,6 +44,12 @@ export function fileProblems(timeouts, budgets) {
   return out;
 }
 
+/** Which job of ci.yml a run's job is, by its name. A matrix job's name holds `${{ ... }}`, which the run has filled in; without this those jobs (world shards, flash cases) were never checked. Pure. */
+export function titleMatcher(titles) {
+  const rows = [...titles].map(([id, title]) => [id, title, title.includes('${{') ? new RegExp(`^${title.split(/\$\{\{.*?\}\}/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`) : null]);
+  return (name) => (rows.find(([, title]) => name === title) || rows.find(([, , re]) => re && re.test(name)) || [null])[0];
+}
+
 /** The problems of the runs check, from runs ([{ id, jobs: [{ name, minutes }] }]) and the jobs' titles by id. A job whose title is not known is skipped. Pure. */
 export function runProblems(runs, budgets, titleToId) {
   const out = [];
@@ -71,6 +77,10 @@ function selfTest() {
   const title = (nm) => (/^Flash/.test(nm) ? 'flash' : /^Godot headless checks 1/.test(nm) ? 'godot-parity' : null);
   const rp = runProblems(runs, { flash: { budgetMin: 30 }, 'godot-parity': { budgetMin: 30 } }, title);
   check('the runs check names a job over its budget, with its run, and skips an unknown title', rp.length === 1 && /run 1: job godot-parity took 41 minutes, over its budget of 30/.test(rp[0]), JSON.stringify(rp));
+  const named = titleMatcher(new Map([['world', 'World checks (verdict lines), shard ${{ matrix.shard }} of 5'], ['flash-cases', 'Flash count, ${{ matrix.set }} (the worst cases played)'], ['flash', 'Flash count (worst cases, flash register)']]));
+  check('a matrix job is matched by its filled-in name, its brackets read as written', named('World checks (verdict lines), shard 2 of 5') === 'world' && named('Flash count, ai-1 (the worst cases played)') === 'flash-cases' && named('Flash count (worst cases, flash register)') === 'flash' && named('World checks (verdict lines), shard 2 of 6') === null && named('World checks verdict lines, shard 2 of 5') === null);
+  const mp = runProblems([{ id: 7, jobs: [{ name: 'World checks (verdict lines), shard 2 of 5', minutes: 26 }] }], { world: { budgetMin: 20 } }, named);
+  check('and one over its budget is named (this passed unseen until 2026-12-12)', mp.length === 1 && /job world took 26 minutes, over its budget of 20/.test(mp[0]), JSON.stringify(mp));
   console.log(bad ? `ci-budgets self-test: ${bad} of ${n} FAILED` : `ci-budgets self-test ok: ${n} checks`);
   process.exitCode = bad ? 1 : 0;
 }
@@ -91,10 +101,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const titles = new Map();
         let cur = null, inJobs = false;
         for (const l of yaml.split('\n')) { if (/^jobs:/.test(l)) { inJobs = true; continue; } const j = /^  ([A-Za-z0-9_-]+):\s*$/.exec(l); if (inJobs && j) { cur = j[1]; continue; } const nm = /^    name:\s*(.*)$/.exec(l); if (inJobs && nm && cur && !titles.has(cur)) titles.set(cur, nm[1].replace(/^['"]|['"]$/g, '')); }
-        const titleToId = (name) => { for (const [id, t] of titles) if (name === t) return id; return null; };
+        const titleToId = titleMatcher(titles);
         const runs = ids.map((id) => ({ id, jobs: JSON.parse(execFileSync('gh', ['run', 'view', String(id), '--json', 'jobs'], { encoding: 'utf8' })).jobs.map((j) => ({ name: j.name, minutes: Math.round((Date.parse(j.completedAt) - Date.parse(j.startedAt)) / 60000) })) }));
         for (const r of runs) console.log(`run ${r.id}: ` + r.jobs.map((j) => `${titleToId(j.name) || j.name.slice(0, 20)} ${j.minutes}`).join(', '));
         problems.push(...runProblems(runs, budgets, titleToId));
+        // a job this ci.yml has no name for (renamed since the run) is said, never passed over in silence
+        const unread = [...new Set(runs.flatMap((r) => r.jobs.map((j) => j.name)).filter((n) => !titleToId(n)))];
+        for (const n of unread) console.log(`note: not checked, no job of ci.yml has this name: ${n}`);
       }
       for (const p of problems) console.log(`ci-budgets: ${p}`);
       console.log(problems.length ? `ci-budgets: ${problems.length} problem(s)` : 'ci-budgets ok: every job has a written budget within two thirds of its limit' + (ri >= 0 ? ', and the runs read are inside them' : ''));
