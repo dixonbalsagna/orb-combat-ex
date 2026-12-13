@@ -1,0 +1,5 @@
+started 2026-12-12T23:22:56.033Z
+S-brawl-1p-r1: exit 2816 | load 7%/17%, Godot 7/7 | VALID
+S-brawl-2p-r1: exit 2816 | load 16%/48%, Godot 6/6 | VALID
+S-brawl-1p-r2: exit 2816 | load 10%/51%, Godot 6/6 | VALID
+S-brawl-2p-r2: exit 2816 | load 18%/12%, Godot 6/6 | VALID

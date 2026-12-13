@@ -1,0 +1,30 @@
+brawl-1p: split runs 1, quiet runs 2; same fight as quiet run 1 on 10755 of 10755 shared ticks
+ticks compared 10799; spike ticks (quiet t_sim over 5 ms in every repetition) 92, median quiet step on them 8.9 ms against 1.2 on a usual tick
+parts on the spike ticks: share of the step | share of what is above usual | ticks it leads
+   32.6%   36.5%    49  x.chooseLaunch._inConeDeg@233
+   17.5%   17.5%    16  x.stepFighter.SimWrap.sdx@789
+   13.8%   16.2%    22  x.chooseLaunch._biomeCands@264
+   10.6%   12.3%     3  x.chooseLaunch.SimRng.keyed@292
+    4.4%    5.0%     1  x.chooseLaunch.WorldBrunt.roofOn@252
+    3.3%    3.8%     0  x.chooseLaunch.WorldBrunt.candidates@217
+    1.1%    1.2%     1  x._fightTick.SimShots.step@460
+    0.9%    1.0%     0  x._send.DirLaunch.doLaunch@400
+    0.7%    0.8%     0  (rest of _land.DirBands.dist@1376)
+    0.5%    0.5%     0  x._land._next@1399
+one part is half or more of the excess on 79 of 92 spike ticks; the largest part's share of the excess, median 68%
+
+brawl-2p: split runs 1, quiet runs 2; same fight as quiet run 1 on 10358 of 10358 shared ticks
+ticks compared 10775; spike ticks (quiet t_sim over 5 ms in every repetition) 134, median quiet step on them 9.3 ms against 1.3 on a usual tick
+parts on the spike ticks: share of the step | share of what is above usual | ticks it leads
+   29.8%   33.8%    69  x.chooseLaunch._inConeDeg@233
+   21.0%   24.5%    45  x.chooseLaunch._biomeCands@264
+   10.6%   12.4%     1  x.chooseLaunch.SimRng.keyed@292
+   11.8%   10.1%    13  x.stepFighter.SimWrap.sdx@789
+    3.7%    4.2%     2  x.chooseLaunch.WorldBrunt.roofOn@252
+    3.1%    3.7%     0  x.chooseLaunch.WorldBrunt.candidates@217
+    2.2%    2.4%     3  x._fightTick.SimShots.step@460
+    0.9%    1.1%     0  x._send.DirLaunch.doLaunch@400
+    0.7%    0.8%     0  (rest of _land.DirBands.dist@1376)
+    0.7%    0.7%     1  x.stepFighter.if f.act.breakIn > 0 and S.g@729
+one part is half or more of the excess on 121 of 134 spike ticks; the largest part's share of the excess, median 68%
+

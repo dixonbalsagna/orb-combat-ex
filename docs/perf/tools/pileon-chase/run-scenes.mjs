@@ -6,6 +6,7 @@
 // programs ran before and after; a disturbed run is taken again (up to 20 tries or the wait's end). Order rotates each repetition so no variant always goes first.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { constants, setPriority } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,6 +19,8 @@ const VARIANTS = opts('--variant').map((v) => { const [n, f] = v.split('='); ret
 const OUT = opt('--out'), REPS = Number(opt('--reps', 2)), SECONDS = Number(opt('--seconds', 120)), BRAWL_SECONDS = Number(opt('--brawl-seconds', 180));   // the brawl runs longer: its roof contacts and houses down are the events
 const SCENES = opt('--scenes', 'fly-1p,fly-2p,brawl-1p,brawl-2p').split(',');
 if (!VARIANTS.length || !OUT) { console.error('usage: run-scenes.mjs --variant A=<folder> ... --out <new folder>'); process.exit(2); }
+// --below-normal: for work done while others run (the programs inherit it); never for a timing that is to be quoted
+if (argv.includes('--below-normal')) setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL);
 const fwd = (p) => resolve(p).split('\\').join('/');
 mkdirSync(OUT, { recursive: true });
 const state = () => {

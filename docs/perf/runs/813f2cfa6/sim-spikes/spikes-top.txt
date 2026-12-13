@@ -1,0 +1,253 @@
+brawl-1p: split runs 2, quiet runs 2; same fight as quiet run 1 on 21533 of 21533 shared ticks
+ticks compared 10799; spike ticks (quiet t_sim over 5 ms in every repetition) 92, median quiet step on them 8.9 ms against 1.2 on a usual tick
+parts on the spike ticks: share of the step | share of what is above usual | ticks it leads
+   68.8%   78.5%    75  x.tick._worn@104
+   17.5%   17.7%    16  x.stepFighter.SimWrap.sdx@789
+    1.1%    1.2%     1  x._fightTick.SimShots.step@460
+    0.4%    0.4%     0  x.tick._roofRead@102
+    0.8%    0.3%     0  x.control.DirAI.aiInput@13
+    0.9%    0.2%     0  x.stepFighter.SimFlee.tick@722
+    0.1%    0.2%     0  x.tick.var dest: int = shelter(S, w@520
+    0.4%    0.2%     0  x._fightTick.SimMood.tick@464
+    0.1%    0.1%     0  x.control.DirExchange.requestAttack@28
+    1.5%    0.1%     0  x._update.DirBands.tick@778
+one part is half or more of the excess on 92 of 92 spike ticks; the largest part's share of the excess, median 97%
+90 separate moments; the 90 dearest:
+  ticks 3366-3369 (2) quiet 12.5 ms; x.tick._worn@104 97% | @3364 fx: cue 2, coin_plant 1 | @3365 nothing marked | @3369 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 4250-4251 (2) quiet 9.8 ms; x.tick._worn@104 99% | @4248 fx: coin_plant 1 | @4249 fx: cue 1 | @4251 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 4458 (1) quiet 15.1 ms; x.tick._worn@104 99% | @4456 nothing marked | @4457 fx: kick 2 | @4458 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 4032 (1) quiet 14.1 ms; x.tick._worn@104 99% | @4030 fx: coin_plant 1, kick 1 | @4031 fx: cue 1 | @4032 fx: cue 5, shake 2, coin_plant 1, damage 1, kick 1
+  ticks 947 (1) quiet 14.1 ms; x.tick._worn@104 94% | @945 fx: damage 1, debris 1, slide_dust 1 | @946 fx: kick 1 | @947 roof contact 1; flight hit 1; fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 2237 (1) quiet 14.0 ms; x.tick._worn@104 99% | @2235 fx: kick 1 | @2236 fx: coin_plant 1 | @2237 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 3317 (1) quiet 13.9 ms; x.tick._worn@104 98% | @3315 fx: coin_plant 1 | @3316 fx: coin_plant 1 | @3317 fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 3195 (1) quiet 13.7 ms; x.tick._worn@104 99% | @3193 nothing marked | @3194 fx: kick 1 | @3195 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 712 (1) quiet 13.4 ms; x.tick._worn@104 98% | @710 nothing marked | @711 fx: kick 1 | @712 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 1539 (1) quiet 13.3 ms; x.tick._worn@104 98% | @1537 fx: kick 1 | @1538 fx: coin_plant 1 | @1539 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 252 (1) quiet 13.1 ms; x.tick._worn@104 99% | @250 nothing marked | @251 fx: kick 1 | @252 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 1228 (1) quiet 13.0 ms; x.tick._worn@104 99% | @1226 nothing marked | @1227 nothing marked | @1228 fx: cue 5, kick 2, shake 2, damage 1, launch 1
+  ticks 4594 (1) quiet 13.0 ms; x.tick._worn@104 96% | @4592 fx: coin_plant 1 | @4593 feed: PROTAGONIST BURST; fx: ring 2, cue 1, debris 1, dust 1, land 1 | @4594 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 1000 (1) quiet 12.9 ms; x.tick._worn@104 85% | @998 nothing marked | @999 fx: coin_plant 1 | @1000 fx: cue 4, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 9006 (1) quiet 12.5 ms; x.tick._worn@104 99% | @9004 fx: evacuate 1 | @9005 nothing marked | @9006 flight hit 1; fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4345 (1) quiet 12.0 ms; x.tick._worn@104 99% | @4343 fx: kick 1 | @4344 nothing marked | @4345 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1816 (1) quiet 11.9 ms; x.tick._worn@104 97% | @1814 nothing marked | @1815 fx: kick 1 | @1816 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3440 (1) quiet 11.9 ms; x.tick._worn@104 96% | @3438 nothing marked | @3439 fx: kick 1 | @3440 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 4224 (1) quiet 11.7 ms; x.tick._worn@104 98% | @4222 nothing marked | @4223 nothing marked | @4224 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 344 (1) quiet 11.7 ms; x.tick._worn@104 98% | @342 fx: coin_plant 1 | @343 fx: cue 1, kick 1 | @344 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 3956 (1) quiet 11.7 ms; x.tick._worn@104 99% | @3954 nothing marked | @3955 nothing marked | @3956 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 735 (1) quiet 11.6 ms; x.tick._worn@104 99% | @733 fx: coin_plant 1 | @734 nothing marked | @735 fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 2408 (1) quiet 11.6 ms; x.tick._worn@104 100% | @2406 fx: cue 1 | @2407 nothing marked | @2408 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6952 (1) quiet 11.0 ms; x.tick._worn@104 99% | @6950 nothing marked | @6951 fx: coin_plant 1 | @6952 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 10120 (1) quiet 10.9 ms; x.stepFighter.SimWrap.sdx@789 97% | @10118 nothing marked | @10119 fx: cue 2, damage 1, shake 1, spark 1 | @10120 1 structure(s) lost; fx: debris 2, dust 2, shake 2, building_fall 1, building_stage 1
+  ticks 6478 (1) quiet 10.8 ms; x.tick._worn@104 97% | @6476 nothing marked | @6477 fx: kick 1 | @6478 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 5830 (1) quiet 10.7 ms; x.tick._worn@104 97% | @5828 nothing marked | @5829 nothing marked | @5830 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6053 (1) quiet 10.5 ms; x.tick._worn@104 98% | @6051 nothing marked | @6052 fx: debris 1, dust 1, land 1, ring 1, shake 1 | @6053 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6334 (1) quiet 10.5 ms; x.tick._worn@104 97% | @6332 nothing marked | @6333 nothing marked | @6334 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 6710 (1) quiet 10.4 ms; x.tick._worn@104 96% | @6708 feed: PROTAGONIST BOLT; fx: kick 1, shot_fire 1 | @6709 fx: damage 1, shake 1, shot_end 1, shot_hit 1, spark 1 | @6710 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 5750 (1) quiet 10.3 ms; x.tick._worn@104 95% | @5748 fx: cue 1 | @5749 nothing marked | @5750 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1797 (1) quiet 10.3 ms; x.tick._worn@104 99% | @1795 fx: kick 1 | @1796 nothing marked | @1797 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 5778 (1) quiet 10.2 ms; x.tick._worn@104 99% | @5776 fx: kick 1 | @5777 nothing marked | @5778 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5726 (1) quiet 10.2 ms; x.tick._worn@104 98% | @5724 nothing marked | @5725 nothing marked | @5726 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 5018 (1) quiet 10.2 ms; x.tick._worn@104 100% | @5016 nothing marked | @5017 nothing marked | @5018 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5932 (1) quiet 10.2 ms; x.tick._worn@104 100% | @5930 nothing marked | @5931 fx: cue 2 | @5932 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4555 (1) quiet 10.1 ms; x.tick._worn@104 99% | @4553 nothing marked | @4554 fx: coin_plant 1 | @4555 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6161 (1) quiet 9.9 ms; x.tick._worn@104 99% | @6159 fx: cue 1, kick 1 | @6160 fx: kick 1 | @6161 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6810 (1) quiet 9.7 ms; x.tick._worn@104 96% | @6808 nothing marked | @6809 fx: coin_plant 1 | @6810 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 6828 (1) quiet 9.5 ms; x.tick._worn@104 98% | @6826 nothing marked | @6827 nothing marked | @6828 flight hit 1; fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 7330 (1) quiet 9.4 ms; x.tick._worn@104 97% | @7328 nothing marked | @7329 nothing marked | @7330 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6373 (1) quiet 9.2 ms; x.tick._worn@104 94% | @6371 nothing marked | @6372 fx: cue 1, damage 1, debris 1, dust 1, land 1 | @6373 fx: cue 4, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 7234 (1) quiet 9.2 ms; x.tick._worn@104 95% | @7232 nothing marked | @7233 fx: kick 1 | @7234 fx: cue 5, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 7206 (1) quiet 9.2 ms; x.tick._worn@104 99% | @7204 fx: coin_plant 2 | @7205 nothing marked | @7206 fx: cue 5, kick 2, shake 2, damage 1, launch 1
+  ticks 6903 (1) quiet 9.0 ms; x.tick._worn@104 97% | @6901 fx: kick 2, collateral_state 1 | @6902 fx: kick 1 | @6903 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8685 (1) quiet 8.9 ms; x.stepFighter.SimWrap.sdx@789 98% | @8683 fx: kick 1 | @8684 nothing marked | @8685 feed: REFERENCE IS BURIED; fx: debris 3, building_stage 2, crater 1, cue 1, damage 1
+  ticks 9183 (1) quiet 8.5 ms; x._fightTick.SimShots.step@460 97% | @9181 fx: coin_plant 1, left_ground 1 | @9182 feed: PROTAGONIST CHARGED SHOT; fx: shot_fire 1 | @9183 1 structure(s) lost; fx: shake 3, debris 2, dust 2, building_fall 1, building_stage 1
+  ticks 10028 (1) quiet 8.4 ms; x.tick._worn@104 96% | @10026 nothing marked | @10027 fx: coin_plant 1, kick 1 | @10028 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 9303 (1) quiet 8.3 ms; x.tick._worn@104 98% | @9301 nothing marked | @9302 nothing marked | @9303 flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 9719 (1) quiet 8.3 ms; x.tick._worn@104 97% | @9717 nothing marked | @9718 nothing marked | @9719 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 9633 (1) quiet 8.2 ms; x.stepFighter.SimWrap.sdx@789 97% | @9631 nothing marked | @9632 fx: debris 1, ring 1, shake 1, shot_end 1 | @9633 fx: crater 1, damage 1, debris 1, dust 1, land 1
+  ticks 7268 (1) quiet 8.1 ms; x.stepFighter.SimWrap.sdx@789 99% | @7266 fx: coin_plant 1 | @7267 fx: cue 1 | @7268 fx: crater 1, damage 1, debris 1, dust 1, kick 1
+  ticks 9331 (1) quiet 8.1 ms; x.tick._worn@104 97% | @9329 nothing marked | @9330 fx: kick 1 | @9331 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 9654 (1) quiet 8.1 ms; x.tick._worn@104 95% | @9652 nothing marked | @9653 fx: coin_plant 1, kick 1 | @9654 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10101 (1) quiet 8.1 ms; x.tick._worn@104 95% | @10099 nothing marked | @10100 nothing marked | @10101 fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 9270 (1) quiet 8.0 ms; x.tick._worn@104 94% | @9268 nothing marked | @9269 nothing marked | @9270 flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9882 (1) quiet 8.0 ms; x.tick._worn@104 98% | @9880 nothing marked | @9881 fx: cue 1 | @9882 flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4159 (1) quiet 7.9 ms; x.tick._worn@104 97% | @4157 fx: cue 1 | @4158 fx: kick 1 | @4159 roof contact 1; flight hit 1; fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8247 (1) quiet 7.7 ms; x.tick._worn@104 96% | @8245 feed: PROTAGONIST BOLT; fx: cue 1, damage 1, shake 1, shot_end 1, shot_fire 1 | @8246 nothing marked | @8247 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3782 (1) quiet 7.7 ms; x.tick._worn@104 81% | @3780 fx: coin_plant 1, cue 1 | @3781 fx: collateral_state 1 | @3782 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 10079 (1) quiet 7.6 ms; x.tick._worn@104 94% | @10077 fx: kick 1 | @10078 nothing marked | @10079 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 4402 (1) quiet 7.5 ms; x.tick._worn@104 95% | @4400 nothing marked | @4401 fx: kick 1 | @4402 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6257 (1) quiet 7.3 ms; x.stepFighter.SimWrap.sdx@789 99% | @6255 fx: cue 1 | @6256 fx: kick 1 | @6257 fx: cue 2, coin_plant 1, crater 1, damage 1, debris 1
+  ticks 10301 (1) quiet 7.0 ms; x.tick._worn@104 98% | @10299 nothing marked | @10300 nothing marked | @10301 flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 7252 (1) quiet 6.7 ms; x.tick._worn@104 76% | @7250 nothing marked | @7251 fx: debris 1, dust 1, land 1, ring 1, shake 1 | @7252 feed: PROTAGONIST BURST; fx: cue 5, ring 2, shake 2, damage 1, kick 1
+  ticks 8772 (1) quiet 6.6 ms; x.tick._worn@104 97% | @8770 fx: coin_plant 1 | @8771 nothing marked | @8772 fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 4881 (1) quiet 6.4 ms; x.stepFighter.SimWrap.sdx@789 98% | @4879 nothing marked | @4880 nothing marked | @4881 fx: coin_plant 1, crater 1, damage 1, debris 1, dust 1
+  ticks 6228 (1) quiet 6.3 ms; x.tick._worn@104 78% | @6226 fx: coin_plant 1, kick 1 | @6227 nothing marked | @6228 fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 5796 (1) quiet 6.2 ms; x.stepFighter.SimWrap.sdx@789 98% | @5794 nothing marked | @5795 fx: cue 2 | @5796 fx: crater 1, cue 1, damage 1, debris 1, dust 1
+  ticks 4425 (1) quiet 6.2 ms; x.stepFighter.SimWrap.sdx@789 96% | @4423 fx: cue 1 | @4424 nothing marked | @4425 fx: coin_plant 2, crater 1, cue 1, damage 1, debris 1
+  ticks 4892 (1) quiet 6.1 ms; x.tick._worn@104 98% | @4890 feed: PROTAGONIST CHARGED SHOT; fx: kick 1, shot_fire 1 | @4891 fx: damage 1, shake 1, shot_end 1, shot_hit 1, spark 1 | @4892 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4669 (1) quiet 6.1 ms; x.stepFighter.SimWrap.sdx@789 96% | @4667 fx: kick 1 | @4668 nothing marked | @4669 1 structure(s) lost; roof contact 1; flight hit 1; fx: debris 3, cue 2, damage 2, dust 2, shake 2
+  ticks 3225 (1) quiet 6.0 ms; x.tick._worn@104 94% | @3223 fx: kick 2 | @3224 nothing marked | @3225 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1149 (1) quiet 5.9 ms; x.tick._worn@104 97% | @1147 nothing marked | @1148 fx: cue 1 | @1149 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9421 (1) quiet 5.8 ms; x.tick._worn@104 96% | @9419 fx: cue 1 | @9420 fx: collateral_state 1 | @9421 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3636 (1) quiet 5.8 ms; x.tick._worn@104 99% | @3634 fx: kick 1 | @3635 nothing marked | @3636 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4563 (1) quiet 5.8 ms; x.stepFighter.SimWrap.sdx@789 98% | @4561 fx: collateral_state 1 | @4562 fx: cue 1 | @4563 fx: air_brake 1, crater 1, damage 1, debris 1, dust 1
+  ticks 4482 (1) quiet 5.7 ms; x.tick._worn@104 97% | @4480 nothing marked | @4481 feed: PROTAGONIST reaches tier 2; fx: act_change 1, banner 1, kick 1, ring 1, shake 1 | @4482 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8663 (1) quiet 5.7 ms; x.tick._worn@104 96% | @8661 nothing marked | @8662 fx: cue 1 | @8663 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1838 (1) quiet 5.7 ms; x.tick._worn@104 93% | @1836 nothing marked | @1837 fx: kick 1 | @1838 fx: cue 4, shake 3, ring 2, damage 1, debris 1
+  ticks 3733 (1) quiet 5.6 ms; x.tick._worn@104 97% | @3731 fx: kick 1 | @3732 fx: kick 1 | @3733 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8296 (1) quiet 5.6 ms; x.tick._worn@104 96% | @8294 nothing marked | @8295 nothing marked | @8296 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 4763 (1) quiet 5.4 ms; x.stepFighter.SimWrap.sdx@789 96% | @4761 nothing marked | @4762 nothing marked | @4763 fx: cue 2, crater 1, damage 1, debris 1, dust 1
+  ticks 6361 (1) quiet 5.4 ms; x.stepFighter.SimWrap.sdx@789 95% | @6359 fx: coin_plant 1 | @6360 nothing marked | @6361 fx: coin_plant 1, collateral_state 1, crater 1, damage 1, debris 1
+  ticks 4646 (1) quiet 5.3 ms; x.tick._worn@104 98% | @4644 nothing marked | @4645 nothing marked | @4646 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 3677 (1) quiet 5.3 ms; x.stepFighter.SimWrap.sdx@789 98% | @3675 nothing marked | @3676 nothing marked | @3677 fx: crater 1, cue 1, damage 1, debris 1, dust 1
+  ticks 8888 (1) quiet 5.2 ms; x.tick._worn@104 95% | @8886 nothing marked | @8887 nothing marked | @8888 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 371 (1) quiet 5.2 ms; x.tick._worn@104 98% | @369 fx: cue 1, damage 1, shake 1, spark 1 | @370 fx: coin_plant 2 | @371 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 410 (1) quiet 5.1 ms; x.tick._worn@104 90% | @408 nothing marked | @409 fx: kick 1 | @410 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3499 (1) quiet 5.1 ms; x.stepFighter.SimWrap.sdx@789 92% | @3497 fx: kick 1 | @3498 fx: cue 1, damage 1, shake 1, spark 1 | @3499 fx: cue 3, coin_plant 1, crater 1, damage 1, debris 1
+
+brawl-2p: split runs 2, quiet runs 2; same fight as quiet run 1 on 21231 of 21231 shared ticks
+ticks compared 10775; spike ticks (quiet t_sim over 5 ms in every repetition) 134, median quiet step on them 9.3 ms against 1.3 on a usual tick
+parts on the spike ticks: share of the step | share of what is above usual | ticks it leads
+   73.2%   84.2%   117  x.tick._worn@104
+   11.7%   10.0%    13  x.stepFighter.SimWrap.sdx@789
+    2.2%    2.5%     3  x._fightTick.SimShots.step@460
+    0.7%    0.7%     1  x.stepFighter.if f.act.breakIn > 0 and S.g@729
+    0.4%    0.4%     0  x.tick._roofRead@102
+    0.6%    0.3%     0  x.control.DirAI.aiInput@13
+    0.8%    0.2%     0  x.stepFighter.SimFlee.tick@722
+    0.4%    0.2%     0  x._fightTick.SimMood.tick@464
+    0.1%    0.1%     0  x.control.DirExchange.requestAttack@28
+    0.1%    0.1%     0  x.tick.var dest: int = shelter(S, w@520
+one part is half or more of the excess on 134 of 134 spike ticks; the largest part's share of the excess, median 97%
+131 separate moments; the 131 dearest:
+  ticks 9257-9260 (2) quiet 12.7 ms; x._fightTick.SimShots.step@460 83% | @9255 nothing marked | @9256 nothing marked | @9260 fx: debris 3, shake 2, crater 1, damage 1, dust 1
+  ticks 6812-6815 (2) quiet 10.5 ms; x.tick._worn@104 98% | @6810 nothing marked | @6811 nothing marked | @6815 fx: cue 8, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 9003-9006 (2) quiet 11.8 ms; x._fightTick.SimShots.step@460 99% | @9001 nothing marked | @9002 fx: coin_plant 1 | @9003 feed: MINE: KNOCK BACK; fx: debris 4, building_stage 3, damage 2, ring 2, shake 2
+  ticks 6478 (1) quiet 15.8 ms; x.tick._worn@104 61% | @6476 nothing marked | @6477 nothing marked | @6478 fx: cue 6, shake 3, damage 2, ring 2, crater 1
+  ticks 414 (1) quiet 14.5 ms; x.tick._worn@104 99% | @412 nothing marked | @413 fx: cue 3, coin_plant 1, crater 1, damage 1, debris 1 | @414 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 335 (1) quiet 14.1 ms; x.tick._worn@104 99% | @333 nothing marked | @334 fx: cue 1 | @335 fx: cue 6, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 1748 (1) quiet 14.0 ms; x.tick._worn@104 97% | @1746 fx: cue 1 | @1747 fx: debris 1, dust 1, land 1, ring 1, shake 1 | @1748 fx: cue 7, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 2484 (1) quiet 13.8 ms; x.tick._worn@104 100% | @2482 nothing marked | @2483 fx: kick 1 | @2484 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 2510 (1) quiet 13.8 ms; x.tick._worn@104 96% | @2508 fx: cue 2 | @2509 nothing marked | @2510 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3307 (1) quiet 13.8 ms; x.tick._worn@104 100% | @3305 nothing marked | @3306 fx: kick 1 | @3307 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 1000 (1) quiet 13.8 ms; x.tick._worn@104 96% | @998 fx: coin_plant 1, cue 1, debris 1, dust 1, land 1 | @999 fx: cue 1, damage 1, journey_end 1, slide 1, tumble_end 1 | @1000 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1505 (1) quiet 13.6 ms; x.tick._worn@104 97% | @1503 fx: cue 1 | @1504 fx: kick 2 | @1505 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 1716 (1) quiet 13.6 ms; x.tick._worn@104 99% | @1714 nothing marked | @1715 nothing marked | @1716 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 1358 (1) quiet 13.5 ms; x.tick._worn@104 99% | @1356 fx: cue 1, damage 1, kick 1, shake 1, spark 1 | @1357 nothing marked | @1358 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 509 (1) quiet 13.5 ms; x.tick._worn@104 99% | @507 fx: coin_plant 1, cue 1, damage 1, shake 1, shot_end 1 | @508 nothing marked | @509 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 735 (1) quiet 13.4 ms; x.tick._worn@104 98% | @733 feed: RIVAL BURST; fx: cue 1, ring 1 | @734 nothing marked | @735 fx: cue 6, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 7972 (1) quiet 13.3 ms; x.tick._worn@104 97% | @7970 fx: cue 1 | @7971 nothing marked | @7972 roof contact 1; flight hit 1; fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 2907 (1) quiet 13.3 ms; x.tick._worn@104 99% | @2905 nothing marked | @2906 fx: crater 1, cue 1, damage 1, debris 1, dust 1 | @2907 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 4218 (1) quiet 12.9 ms; x.tick._worn@104 89% | @4216 fx: cue 1, damage 1, shot_end 1, shot_hit 1 | @4217 nothing marked | @4218 fx: cue 7, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5170 (1) quiet 12.6 ms; x.tick._worn@104 95% | @5168 fx: cue 1 | @5169 fx: cue 1 | @5170 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4870 (1) quiet 12.5 ms; x.tick._worn@104 94% | @4868 nothing marked | @4869 nothing marked | @4870 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 2593 (1) quiet 12.4 ms; x.tick._worn@104 97% | @2591 nothing marked | @2592 nothing marked | @2593 feed: PROTAGONIST CHARGED SHOT; fx: cue 4, shake 3, damage 2, spark 2, launch 1
+  ticks 2950 (1) quiet 12.4 ms; x.tick._worn@104 95% | @2948 fx: cue 1 | @2949 fx: kick 1 | @2950 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1541 (1) quiet 12.3 ms; x.tick._worn@104 99% | @1539 nothing marked | @1540 nothing marked | @1541 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 3941 (1) quiet 12.2 ms; x.tick._worn@104 97% | @3939 nothing marked | @3940 nothing marked | @3941 feed: RIVAL BOLT; fx: cue 6, shake 3, damage 2, spark 2, kick 1
+  ticks 2551 (1) quiet 12.2 ms; x.tick._worn@104 99% | @2549 nothing marked | @2550 nothing marked | @2551 roof contact 1; flight hit 1; fx: cue 4, shake 2, coin_plant 1, damage 1, kick 1
+  ticks 4037 (1) quiet 12.2 ms; x.tick._worn@104 99% | @4035 nothing marked | @4036 fx: coin_plant 1 | @4037 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9211 (1) quiet 12.1 ms; x._fightTick.SimShots.step@460 94% | @9209 fx: cue 2 | @9210 nothing marked | @9211 fx: debris 4, building_stage 2, crater 1, cue 1, damage 1
+  ticks 3710 (1) quiet 12.1 ms; x.tick._worn@104 96% | @3708 fx: cue 1, kick 1 | @3709 nothing marked | @3710 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 4159 (1) quiet 12.1 ms; x.tick._worn@104 98% | @4157 nothing marked | @4158 fx: cue 1, kick 1 | @4159 fx: cue 6, shake 3, damage 2, ring 2, debris 1
+  ticks 2824 (1) quiet 12.0 ms; x.tick._worn@104 99% | @2822 fx: kick 1, left_ground 1 | @2823 nothing marked | @2824 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 158 (1) quiet 11.9 ms; x.tick._worn@104 98% | @156 fx: coin_plant 1 | @157 fx: cue 2 | @158 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 8480 (1) quiet 11.8 ms; x.stepFighter.SimWrap.sdx@789 96% | @8478 nothing marked | @8479 nothing marked | @8480 fx: crater 1, damage 1, debris 1, dust 1, kick 1
+  ticks 1565 (1) quiet 11.7 ms; x.tick._worn@104 98% | @1563 nothing marked | @1564 nothing marked | @1565 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5414 (1) quiet 11.6 ms; x.tick._worn@104 99% | @5412 nothing marked | @5413 nothing marked | @5414 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8006 (1) quiet 11.5 ms; x.tick._worn@104 98% | @8004 nothing marked | @8005 nothing marked | @8006 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 712 (1) quiet 11.5 ms; x.tick._worn@104 99% | @710 nothing marked | @711 nothing marked | @712 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9275 (1) quiet 11.4 ms; x.tick._worn@104 100% | @9273 fx: cue 2, damage 1, journey_end 1, slide 1, tumble_end 1 | @9274 nothing marked | @9275 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 7750 (1) quiet 11.3 ms; x.tick._worn@104 94% | @7748 fx: damage 1, debris 1, dust 1, land 1, ring 1 | @7749 fx: evacuate 1, left_ground 1 | @7750 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9825 (1) quiet 10.9 ms; x.stepFighter.if f.act.breakIn > 0 and S.g@729 94% | @9823 nothing marked | @9824 nothing marked | @9825 2 structure(s) lost; feed: RIVAL reaches tier 3; fx: debris 14, building_stage 9, evacuate 8, dust 3, shake 3
+  ticks 5089 (1) quiet 10.8 ms; x.tick._worn@104 97% | @5087 fx: coin_plant 1 | @5088 nothing marked | @5089 fx: cue 3, shake 3, ring 2, coin_plant 1, damage 1
+  ticks 6333 (1) quiet 10.8 ms; x.tick._worn@104 77% | @6331 fx: cue 2, damage 1, debris 1, dust 1, kick 1 | @6332 fx: debris 1, dust 1, land 1, ring 1, shake 1 | @6333 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10220 (1) quiet 10.7 ms; x.tick._worn@104 96% | @10218 fx: cue 1, kick 1 | @10219 nothing marked | @10220 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 7812 (1) quiet 10.6 ms; x.tick._worn@104 97% | @7810 fx: evacuate 1, kick 1 | @7811 fx: evacuate 1, kick 1 | @7812 roof contact 1; flight hit 1; fx: cue 7, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6038 (1) quiet 10.5 ms; x.tick._worn@104 97% | @6036 fx: kick 1 | @6037 nothing marked | @6038 fx: cue 7, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5049 (1) quiet 10.5 ms; x.tick._worn@104 98% | @5047 nothing marked | @5048 nothing marked | @5049 fx: cue 6, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 7700 (1) quiet 10.4 ms; x.tick._worn@104 96% | @7698 fx: coin_plant 1 | @7699 nothing marked | @7700 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 252 (1) quiet 10.4 ms; x.tick._worn@104 99% | @250 nothing marked | @251 fx: cue 1 | @252 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 7762 (1) quiet 10.4 ms; x.stepFighter.SimWrap.sdx@789 97% | @7760 fx: kick 1 | @7761 nothing marked | @7762 fx: crater 1, damage 1, debris 1, dust 1, kick 1
+  ticks 8630 (1) quiet 10.3 ms; x.tick._worn@104 94% | @8628 nothing marked | @8629 nothing marked | @8630 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8667 (1) quiet 10.2 ms; x.tick._worn@104 87% | @8665 nothing marked | @8666 nothing marked | @8667 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 7551 (1) quiet 9.9 ms; x.tick._worn@104 99% | @7549 fx: kick 1 | @7550 fx: cue 1, kick 1 | @7551 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 7641 (1) quiet 9.9 ms; x.stepFighter.SimWrap.sdx@789 98% | @7639 nothing marked | @7640 nothing marked | @7641 fx: debris 2, dust 2, land 2, ring 2, shake 2
+  ticks 7899 (1) quiet 9.8 ms; x.tick._worn@104 94% | @7897 fx: kick 1 | @7898 nothing marked | @7899 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 9479 (1) quiet 9.7 ms; x.tick._worn@104 98% | @9477 nothing marked | @9478 fx: cue 1 | @9479 fx: cue 7, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6435 (1) quiet 9.7 ms; x.tick._worn@104 99% | @6433 feed: PROTAGONIST CHARGED SHOT; fx: shot_fire 1 | @6434 fx: damage 1, shake 1, shot_end 1, shot_hit 1, spark 1 | @6435 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8247 (1) quiet 9.6 ms; x.tick._worn@104 97% | @8245 feed: PROTAGONIST BOLT; fx: shot_fire 1 | @8246 fx: kick 1 | @8247 fx: cue 5, shake 3, damage 2, spark 2, launch 1
+  ticks 6711 (1) quiet 9.6 ms; x.tick._worn@104 99% | @6709 fx: coin_plant 1, damage 1, shake 1, shot_end 1, shot_hit 1 | @6710 fx: cue 2, damage 1, shake 1, spark 1 | @6711 fx: cue 5, shake 2, damage 1, kick 1, launch 1
+  ticks 7455 (1) quiet 9.5 ms; x.tick._worn@104 94% | @7453 fx: cue 1 | @7454 nothing marked | @7455 flight hit 1; fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5833 (1) quiet 9.5 ms; x.tick._worn@104 99% | @5831 fx: kick 2 | @5832 fx: cue 1 | @5833 fx: cue 5, shake 2, coin_plant 1, damage 1, kick 1
+  ticks 3755 (1) quiet 9.5 ms; x.tick._worn@104 99% | @3753 nothing marked | @3754 nothing marked | @3755 fx: cue 5, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 10499 (1) quiet 9.5 ms; x.tick._worn@104 97% | @10497 fx: coin_plant 1 | @10498 fx: kick 1 | @10499 flight hit 1; fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 6302 (1) quiet 9.4 ms; x.stepFighter.SimWrap.sdx@789 97% | @6300 fx: kick 1 | @6301 fx: collateral_state 1 | @6302 fx: crater 1, damage 1, debris 1, dust 1, land 1
+  ticks 6218 (1) quiet 9.4 ms; x.tick._worn@104 96% | @6216 nothing marked | @6217 nothing marked | @6218 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6185 (1) quiet 9.3 ms; x.tick._worn@104 95% | @6183 fx: cue 1, debris 1, dust 1, land 1, ring 1 | @6184 nothing marked | @6185 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5023 (1) quiet 9.3 ms; x.tick._worn@104 98% | @5021 nothing marked | @5022 fx: cue 1 | @5023 fx: cue 5, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 6134 (1) quiet 9.2 ms; x.tick._worn@104 98% | @6132 fx: kick 1 | @6133 fx: coin_plant 1, cue 1 | @6134 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6287 (1) quiet 9.2 ms; x.tick._worn@104 98% | @6285 nothing marked | @6286 fx: cue 1 | @6287 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 202 (1) quiet 9.2 ms; x.tick._worn@104 98% | @200 fx: cue 1 | @201 fx: cue 1 | @202 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 1461 (1) quiet 9.2 ms; x.tick._worn@104 99% | @1459 nothing marked | @1460 fx: kick 1 | @1461 roof contact 1; flight hit 1; fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 7711 (1) quiet 9.2 ms; x.tick._worn@104 98% | @7709 nothing marked | @7710 nothing marked | @7711 fx: cue 5, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 10685 (1) quiet 9.2 ms; x.tick._worn@104 98% | @10683 fx: cue 2 | @10684 nothing marked | @10685 flight hit 1; fx: cue 4, shake 2, damage 1, kick 1, launch 1
+  ticks 8503 (1) quiet 9.2 ms; x.tick._worn@104 98% | @8501 nothing marked | @8502 nothing marked | @8503 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 5545 (1) quiet 9.1 ms; x.tick._worn@104 94% | @5543 nothing marked | @5544 feed: PROTAGONIST BOLT; fx: cue 1, shot_fire 1 | @5545 fx: cue 7, shake 3, damage 2, spark 2, coin_plant 1
+  ticks 9029 (1) quiet 9.1 ms; x.tick._worn@104 96% | @9027 fx: cue 1 | @9028 fx: kick 1 | @9029 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8403 (1) quiet 9.1 ms; x.tick._worn@104 98% | @8401 fx: cue 1 | @8402 nothing marked | @8403 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 7954 (1) quiet 9.0 ms; x.tick._worn@104 93% | @7952 nothing marked | @7953 feed: RIVAL BOLT; fx: kick 1, shot_fire 1 | @7954 fx: cue 7, shake 3, damage 2, spark 2, launch 1
+  ticks 5342 (1) quiet 9.0 ms; x.tick._worn@104 99% | @5340 fx: kick 1 | @5341 fx: collateral_state 1, kick 1 | @5342 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 2616 (1) quiet 8.9 ms; x.tick._worn@104 99% | @2614 nothing marked | @2615 feed: DRIVER: KNOCK BACK; fx: damage 2, decisive 1, knockback 1, ring 1, shake 1 | @2616 roof contact 1; flight hit 1; fx: cue 5, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 3235 (1) quiet 8.9 ms; x.tick._worn@104 99% | @3233 fx: cue 1, kick 1 | @3234 nothing marked | @3235 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5577 (1) quiet 8.9 ms; x.stepFighter.SimWrap.sdx@789 96% | @5575 fx: damage 1, shake 1, shot_end 1, shot_hit 1, spark 1 | @5576 nothing marked | @5577 fx: cue 2, crater 1, damage 1, debris 1, dust 1
+  ticks 8971 (1) quiet 8.9 ms; x.tick._worn@104 99% | @8970 nothing marked | @8971 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 7834 (1) quiet 8.9 ms; x.tick._worn@104 97% | @7832 nothing marked | @7833 nothing marked | @7834 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5481 (1) quiet 8.9 ms; x.tick._worn@104 95% | @5479 fx: cue 1, damage 1, journey_end 1, slide 1, tumble_end 1 | @5480 fx: kick 1 | @5481 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5420 (1) quiet 8.9 ms; x.tick._worn@104 94% | @5418 nothing marked | @5419 fx: coin_plant 1, kick 1 | @5420 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8916 (1) quiet 8.8 ms; x.tick._worn@104 98% | @8914 fx: coin_plant 1 | @8915 feed: MINE: KNOCK BACK; fx: damage 2, ring 2, shake 2, cue 1, debris 1 | @8916 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9417 (1) quiet 8.8 ms; x.tick._worn@104 95% | @9415 nothing marked | @9416 feed: PROTAGONIST BOLT; fx: shot_fire 1 | @9417 fx: cue 6, shake 3, damage 2, spark 2, kick 1
+  ticks 9172 (1) quiet 8.7 ms; x.tick._worn@104 99% | @9170 nothing marked | @9171 nothing marked | @9172 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9443 (1) quiet 8.6 ms; x.tick._worn@104 96% | @9441 4 structure(s) lost; fx: debris 11, building_stage 10, dust 5, shake 5, building_fall 4 | @9442 fx: cue 2, damage 1, left_ground 1, shake 1, spark 1 | @9443 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 8941 (1) quiet 8.5 ms; x.tick._worn@104 96% | @8939 nothing marked | @8940 feed: RIVAL BOLT; fx: collateral_state 1, cue 1, damage 1, shake 1, shot_fire 1 | @8941 fx: cue 5, shake 3, damage 2, spark 2, launch 1
+  ticks 8695 (1) quiet 8.5 ms; x.tick._worn@104 98% | @8693 fx: coin_plant 1, left_ground 1 | @8694 fx: cue 1, damage 1, debris 1, journey_end 1, slide 1 | @8695 fx: cue 6, shake 3, ring 2, damage 1, debris 1
+  ticks 8463 (1) quiet 8.4 ms; x.tick._worn@104 99% | @8461 fx: cue 1, damage 1, shake 1, spark 1 | @8462 nothing marked | @8463 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 5443 (1) quiet 8.4 ms; x.tick._worn@104 95% | @5441 nothing marked | @5442 fx: cue 1 | @5443 fx: cue 8, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6739 (1) quiet 8.4 ms; x.tick._worn@104 98% | @6737 nothing marked | @6738 nothing marked | @6739 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10771 (1) quiet 8.2 ms; x.tick._worn@104 94% | @10769 fx: cue 1 | @10770 fx: kick 1 | @10771 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 7626 (1) quiet 8.2 ms; x.tick._worn@104 99% | @7624 nothing marked | @7625 fx: cue 1 | @7626 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10793 (1) quiet 7.8 ms; x.tick._worn@104 91% | @10791 fx: cue 1, kick 1 | @10792 fx: cue 1 | @10793 fx: cue 7, damage 2, shake 2, journey_end 1, launch 1
+  ticks 1814 (1) quiet 7.8 ms; x.tick._worn@104 97% | @1812 nothing marked | @1813 nothing marked | @1814 feed: RIVAL BOLT; fx: cue 7, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6592 (1) quiet 7.7 ms; x.stepFighter.SimWrap.sdx@789 95% | @6590 feed: PROTAGONIST BOLT; fx: cue 1, shot_fire 1 | @6591 feed: REFERENCE DEFLECTS; fx: cue 2, shot_deflect 1, shot_hit 1 | @6592 fx: damage 2, shake 2, crater 1, debris 1, dust 1
+  ticks 8011 (1) quiet 7.6 ms; x.tick._worn@104 94% | @8009 nothing marked | @8010 fx: cue 1, debris 1, dust 1, journey_end 1, land 1 | @8011 fx: cue 3, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 2793 (1) quiet 7.6 ms; x.tick._worn@104 98% | @2791 feed: PROTAGONIST CHARGED SHOT; fx: damage 1, shake 1, shot_end 1, shot_fire 1, shot_hit 1 | @2792 nothing marked | @2793 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10632 (1) quiet 7.5 ms; x.tick._worn@104 97% | @10630 fx: evacuate 1 | @10631 nothing marked | @10632 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 5677 (1) quiet 7.5 ms; x.stepFighter.SimWrap.sdx@789 96% | @5675 fx: cue 1 | @5676 fx: damage 1, shake 1, spark 1 | @5677 fx: cue 2, crater 1, damage 1, debris 1, dust 1
+  ticks 1725 (1) quiet 7.4 ms; x.tick._worn@104 98% | @1723 nothing marked | @1724 fx: air_brake 1 | @1725 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3026 (1) quiet 7.4 ms; x.tick._worn@104 99% | @3024 fx: kick 1 | @3025 fx: damage 2, coin_plant 1, cue 1, journey_end 1, shake 1 | @3026 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10907 (1) quiet 7.3 ms; x.tick._worn@104 98% | @10905 nothing marked | @10906 nothing marked | @10907 flight hit 1; fx: cue 5, shake 2, damage 1, evacuate 1, launch 1
+  ticks 8962 (1) quiet 7.3 ms; x.stepFighter.SimWrap.sdx@789 78% | @8960 feed: RIVAL CHARGED SHOT; fx: shot_fire 1 | @8961 fx: kick 1 | @8962 fx: crater 1, damage 1, debris 1, dust 1, land 1
+  ticks 5862 (1) quiet 7.2 ms; x.tick._worn@104 98% | @5860 nothing marked | @5861 nothing marked | @5862 fx: cue 4, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10574 (1) quiet 7.1 ms; x.tick._worn@104 95% | @10572 nothing marked | @10573 fx: evacuate 1 | @10574 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 9117 (1) quiet 7.0 ms; x.tick._worn@104 98% | @9115 nothing marked | @9116 fx: cue 2 | @9117 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10197 (1) quiet 6.8 ms; x.tick._worn@104 95% | @10195 fx: cue 1 | @10196 nothing marked | @10197 fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 6680 (1) quiet 6.8 ms; x.tick._worn@104 92% | @6678 fx: cue 1 | @6679 fx: cue 1, kick 1 | @6680 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5462 (1) quiet 6.8 ms; x.tick._worn@104 98% | @5460 fx: cue 1 | @5461 fx: collateral_state 1 | @5462 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 6519 (1) quiet 6.7 ms; x.stepFighter.SimWrap.sdx@789 95% | @6517 fx: cue 1 | @6518 fx: kick 1 | @6519 fx: crater 1, damage 1, debris 1, dust 1, land 1
+  ticks 2564 (1) quiet 6.5 ms; x.tick._worn@104 98% | @2562 fx: kick 1 | @2563 nothing marked | @2564 roof contact 1; flight hit 1; fx: cue 5, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 5325 (1) quiet 6.5 ms; x.stepFighter.SimWrap.sdx@789 94% | @5323 nothing marked | @5324 fx: cue 2 | @5325 fx: crater 1, cue 1, damage 1, debris 1, dust 1
+  ticks 3968 (1) quiet 6.5 ms; x.stepFighter.SimWrap.sdx@789 96% | @3966 fx: cue 1 | @3967 fx: cue 1 | @3968 fx: crater 1, cue 1, damage 1, debris 1, dust 1
+  ticks 5939 (1) quiet 6.4 ms; x.stepFighter.SimWrap.sdx@789 93% | @5937 nothing marked | @5938 fx: kick 1 | @5939 feed: PROTAGONIST CHARGED SHOT; fx: crater 1, damage 1, debris 1, dust 1, land 1
+  ticks 10140 (1) quiet 6.4 ms; x.tick._worn@104 92% | @10138 nothing marked | @10139 fx: cue 1, damage 1, shake 1, shot_end 1, shot_hit 1 | @10140 fx: cue 6, shake 2, collateral_state 1, damage 1, launch 1
+  ticks 10246 (1) quiet 6.4 ms; x.tick._worn@104 98% | @10244 nothing marked | @10245 nothing marked | @10246 fx: cue 4, shake 2, damage 1, launch 1, launch_depth 1
+  ticks 6079 (1) quiet 6.3 ms; x.tick._worn@104 99% | @6077 nothing marked | @6078 fx: coin_plant 1 | @6079 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5309 (1) quiet 6.3 ms; x.tick._worn@104 96% | @5307 fx: kick 1 | @5308 fx: kick 1 | @5309 fx: cue 6, shake 2, damage 1, kick 1, launch 1
+  ticks 7987 (1) quiet 6.0 ms; x.stepFighter.SimWrap.sdx@789 89% | @7985 nothing marked | @7986 fx: crater_refused 1, damage 1, debris 1, dust 1, land 1 | @7987 feed: PROTAGONIST DRIVER; fx: cue 2, damage 2, debris 2, dust 2, land 2
+  ticks 2862 (1) quiet 5.8 ms; x.tick._worn@104 99% | @2860 nothing marked | @2861 nothing marked | @2862 fx: cue 5, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 3343 (1) quiet 5.7 ms; x.tick._worn@104 92% | @3341 fx: cue 2 | @3342 nothing marked | @3343 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 972 (1) quiet 5.4 ms; x.tick._worn@104 96% | @970 nothing marked | @971 nothing marked | @972 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10334 (1) quiet 5.3 ms; x.tick._worn@104 95% | @10332 fx: evacuate 1, kick 1 | @10333 fx: cue 2, evacuate 1 | @10334 fx: cue 5, shake 2, damage 1, evacuate 1, launch 1
+  ticks 287 (1) quiet 5.3 ms; x.tick._worn@104 97% | @285 nothing marked | @286 nothing marked | @287 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 5723 (1) quiet 5.2 ms; x.tick._worn@104 98% | @5721 fx: cue 1, kick 1 | @5722 nothing marked | @5723 fx: cue 6, shake 2, damage 1, launch 1, launch_plan 1
+  ticks 10595 (1) quiet 5.1 ms; x.tick._worn@104 91% | @10593 nothing marked | @10594 fx: evacuate 1 | @10595 fx: cue 7, shake 2, coin_plant 1, damage 1, launch 1
+  ticks 1088 (1) quiet 5.1 ms; x.tick._worn@104 96% | @1086 nothing marked | @1087 fx: kick 1 | @1088 fx: cue 5, shake 2, coin_plant 1, damage 1, launch 1
+
