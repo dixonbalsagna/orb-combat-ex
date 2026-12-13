@@ -20,7 +20,7 @@
 
 **Nothing here costs money, and nothing here is public. If a step looks different or you're unsure, stop and tell the EP what you see.** Discord moves its menus, so a button may be named a little differently from what is written here: if a name doesn't match, look for the nearest one. Nothing here asks you to judge how the game looks.
 
-**Why these two first.** They need no build, and they are the longest wait between here and a friend playing: a friend takes days to reply, and no package can be made until the report place exists. Everything else your friends need from you is on the second page, **"0 Do - the rest, when a build is near"**, and can wait.
+**Why these two first.** They need no build, and they are the longest wait between here and a friend playing: a friend takes days to reply, and no package can be made until the report place exists. The rest of this sitting is on the second page, **"0 Do - the rest, when a build is near"**, and can wait.
 
 **Where the files go.** Several steps ask you to make a small text file in a hidden-by-default folder inside "the project folder, the one that holds homework". The folder `.private\testers\` already exists there. **Windows hides file endings.** To make a file: open the folder, right-click an empty space, choose **New**, then **Text Document**, and type the name without an ending (for example `report-channel`: Windows adds the `.txt` itself). Open it, type what is asked, save.
 
@@ -72,7 +72,7 @@ Tell the EP two things in the chat: **"the server is made"**, and **how many fri
 
 **Nothing here costs money, and nothing here is public. If a step looks different or you're unsure, stop and tell the EP what you see.** itch.io moves its menus, so a button may be named a little differently from what is written here: if a name doesn't match, look for the nearest one. Nothing here asks you to judge how the game looks.
 
-**Do the first page first:** "0 Do - first, a private place for reports and three friends asked". This page is the rest of what only you can do before a friend gets a build. Parts 3 and 4 can be done any time. Part 5 waits until the EP asks. Part 6 needs Orb 2.
+**Do the first page first:** "0 Do - first, a private place for reports and three friends asked". This page is the rest of the sitting. Parts 3 and 4 can be done any time. Part 5 waits until the EP asks. Part 6 needs Orb 2.
 
 **Where the files go.** Several steps ask you to make a small text file in a hidden-by-default folder inside "the project folder, the one that holds homework". The folders `.private\testers\` and `.private\store\` already exist there. **Windows hides file endings.** To make a file: open the folder, right-click an empty space, choose **New**, then **Text Document**, and type the name without an ending (for example `report-channel`: Windows adds the `.txt` itself). Open it, type what is asked, save.
 
