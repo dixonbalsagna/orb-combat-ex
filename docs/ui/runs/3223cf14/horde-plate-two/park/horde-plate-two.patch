@@ -1,0 +1,297 @@
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -1097,10 +1097,9 @@
+ 	_teach(m, text, [], secs)
+ 
+ 
+-## A horde run's cues that UI reads (Simulation's horde-first-size, docs/ui/horde-ui.md): horde_wave (text the wave, shown as a banner), horde_join and horde_leave (a second player in or out), horde_down and horde_up (a player down, and on their feet again at a cleared wave), horde_over (text cleared, down or time: the run is over, the result card is next). The other horde cues are for the picture and the sound. Read only.
++## A horde run's cues that UI reads (Simulation's horde-first-size, docs/ui/horde-ui.md): horde_wave (text the wave, shown as a banner), horde_down and horde_up (a player down, and on their feet again at a cleared wave), horde_over (text cleared, down or time: the run is over, the result card is next). The other horde cues are for the picture and the sound. Read only.
+ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
+-	if horde.is_empty():
+-		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
++	_horde_open()
+ 	match ck:
+ 		"horde_wave":
+ 			horde["wave"] = int(str(d.get("text", "0")))
+@@ -1108,12 +1107,6 @@
+ 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
+ 			banner_cut = {}
+ 			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}   # Pile-On's one banner that gives way to a body (docs/ui/horde-ui.md)
+-		"horde_join":
+-			if actor >= 0:
+-				(horde["present"] as Dictionary)[actor] = true
+-		"horde_leave":
+-			if actor >= 0:
+-				(horde["present"] as Dictionary)[actor] = false
+ 		"horde_carry":
+ 			var from: int = str(d.get("text", "")).to_int()
+ 			if not _carried:
+@@ -1146,6 +1139,19 @@
+ 				match_over = true   # no one is knocked out: the result card is the next screen
+ 
+ 
++func _horde_open() -> void:
++	if horde.is_empty():
++		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
++
++
++## Who is in a horde run's two seats, from the sim's own state (UiSimBridge, every patch). The cues horde_join and horde_leave mark only a seat that changes during a run, so a run that starts with both players in sends neither, and a HUD that missed one (a rollback, a late join) would stay wrong.
++func set_horde_seats(in_run: Array) -> void:
++	_horde_open()
++	var present: Dictionary = horde["present"]
++	for i in range(mini(2, in_run.size())):
++		present[i] = bool(in_run[i])
++
++
+ ## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
+ ## Whether the banner's words are being held back for a player's body (not drawn, clock waiting).
+ ## Whether the banner's slot is taken: a banner is up, or a body cut one short and is still there (nothing else is drawn in the slot meanwhile).
+--- a/ui/core/ui_sim_bridge.gd
++++ b/ui/core/ui_sim_bridge.gd
+@@ -117,6 +117,8 @@
+ 			"energy": int(f.act.mode) == 1 if "act" in f else false,   # the intent's mode: 1 while the mode control is held (or latched on a toggle)
+ 			"form_free": S.dirS.ex == null and S.game.ko == null and (str(f.state) == "free" or str(f.state) == "charging"),
+ 		})
++	if S.hordeOn:   # who is in Pile-On's two seats: each seat's own away flag (the join and leave cues mark only a change mid-run)
++		hud.hub.set_horde_seats([not S.fighters[0].out, not S.fighters[1].out])
+ 	var windows: Array = beat_windows(S)
+ 	for i in range(mini(2, windows.size())):
+ 		hud.hub.patch(i, {"beats": windows[i]})
+--- a/ui/demo/hud_demo.gd
++++ b/ui/demo/hud_demo.gd
+@@ -378,7 +378,7 @@
+ 	hud.hub.model(1).ai = false
+ 	var two: bool = ["cleared2", "partner", "down2"].has(v)
+ 	if two:
+-		cue.call("horde_join", "fresh", 1)
++		hud.hub.set_horde_seats([true, true])
+ 	cue.call("horde_wave", "8" if v.begins_with("cleared") or v == "partner" else "6")
+ 	if v == "partner":
+ 		cue.call("horde_down", "", 1)
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -191,6 +191,7 @@
+ 	await _bridge()
+ 	await _sim_untouched_rules()
+ 	await _switches_on_rules()
++	await _horde_real_start_rules()   # last: it runs the game's own scene
+ 	print("hud_check: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+ 
+@@ -1407,8 +1408,7 @@
+ 	var bad := PackedStringArray()
+ 	for c in cases:
+ 		hud.hub.reset()
+-		for sl in c[1]:
+-			cue.call("horde_join", "fresh", int(sl))
++		hud.hub.set_horde_seats([true, (c[1] as Array).has(1)])
+ 		cue.call("horde_wave", str(c[2]))
+ 		for sl in c[4]:
+ 			cue.call("horde_down", "", int(sl))
+@@ -1418,13 +1418,13 @@
+ 		if hud.hub.horde_head() != str(c[5]) or hud.hub.horde_line() != want_line or hud._over_win_line() != str(c[5]) or facts.size() < 2 or str(facts[1]) != want_line or not hud.hub.match_over:
+ 			bad.append(str(c[0]))
+ 	hud.hub.reset()
+-	cue.call("horde_join", "fresh", 1)
+-	cue.call("horde_leave", "", 1)
++	hud.hub.set_horde_seats([true, true])
++	hud.hub.set_horde_seats([true, false])
+ 	cue.call("horde_wave", "8")
+ 	cue.call("horde_over", "cleared")
+ 	var left_alone: bool = hud.hub.horde_line() == "You cleared all eight waves."
+ 	hud.hub.reset()
+-	cue.call("horde_join", "fresh", 1)
++	hud.hub.set_horde_seats([true, true])
+ 	cue.call("horde_down", "", 1)
+ 	cue.call("horde_up", "", 1)
+ 	cue.call("horde_wave", "8")
+@@ -1456,8 +1456,7 @@
+ 				if h.is_pause_menu_open():
+ 					h._pm_close("test")
+ 				h.advance(0.02)   # the HUD sees a match that is not over, and will open the next card
+-				for sl in c[1]:
+-					cu.call("horde_join", "fresh", int(sl))
++				h.hub.set_horde_seats([true, (c[1] as Array).has(1)])
+ 				cu.call("horde_wave", str(c[2]))
+ 				for sl in c[4]:
+ 					cu.call("horde_down", "", int(sl))
+@@ -1543,10 +1542,10 @@
+ 	# The one at slot 3 is never in the fight: no marker for it, whatever the camera lists.
+ 	_ok(two_marks and not hud.hub.horde_away(2) and hud.hub.horde_away(3) and not hud.hub.horde_away(4), "horde away: a marker for each pack body in the fight, none for a place with nobody (markers %d)" % int(marks.call()))
+ 	# A second player joins: their plate and the pointer are back; leaving takes them away again.
+-	cue.call("horde_join", "fresh", 1)
++	hud.hub.set_horde_seats([true, true])
+ 	settle.call()
+ 	var joined: bool = hud._l_plate[1].sig != null and not hud._chips.is_empty()
+-	cue.call("horde_leave", "", 1)
++	hud.hub.set_horde_seats([true, false])
+ 	settle.call()
+ 	var left: bool = hud._l_plate[1].sig == null and hud._chips.is_empty() and hud._l_hints[1].sig == null
+ 	_ok(joined and left, "horde away: a seat that joins has its plate and the pointer; one that leaves has none (joined %s, left %s)" % [str(joined), str(left)])
+@@ -16081,7 +16080,7 @@
+ 		at[0] = top
+ 		wave.call(6)
+ 		var away: Array = await run.call(20, "WAVE 6 OF 8")
+-		hud.hub.consume({"type": "cue", "kind": "horde_join", "text": "", "source": "", "actor": 1})
++		hud.hub.set_horde_seats([true, true])
+ 		wave.call(6)
+ 		var joined: Array = await run.call(20, "WAVE 6 OF 8")
+ 		_ok(away.count(true) >= 15 and joined.count(true) == 0, "%s: the second player's body holds the words back as the first's does, and not while they are away" % tag)
+@@ -16155,7 +16154,7 @@
+ 	var solo: Array = frames.call(40)
+ 	_ok(hud.hub.horde_away(1) and hud._chips.is_empty() and int(solo[1]) == 0, "%s chip search: one player's Pile-On with bodies out of the picture tries no place at all for a chip over 40 frames (%d tried, %d chips)" % [tag, int(solo[1]), hud._chips.size()])
+ 	# The partner joins: the pointers are back, and a fighter drawn taller than the screen costs next to nothing.
+-	hud.hub.consume({"type": "cue", "kind": "horde_join", "text": "fresh", "source": "", "actor": 1})
++	hud.hub.set_horde_seats([true, true])
+ 	at[0] = {"pos": vp * 0.5, "h": 9000.0, "visible": true}
+ 	at[1] = {"pos": Vector2(vp.x * 1.5, vp.y * 0.5), "h": 72.0, "visible": false}
+ 	var huge: Array = frames.call(40)
+@@ -16560,3 +16559,135 @@
+ 			_ok(is_equal_approx(r.size.x, want_w) and is_equal_approx(r.get_center().x, lay.world_card.get_center().x) and is_equal_approx(r.position.y, lay.world_card.position.y) and is_equal_approx(r.size.y, lay.world_card.size.y) and words.size.x > 0.0 and r.grow(1.0).has_point(words.get_center()) and words.position.x >= r.position.x and words.end.x <= r.end.x, "%dx%d world card %s: the plan is the card as drawn, its words inside it (card %s, words %s)" % [sz.x, sz.y, key, str(r), str(words)])
+ 		hud.queue_free()
+ 		await process_frame
++
++
++# --- Pile-On as the game starts it: who is in the two seats ------------------------------------------------------------------------------------
++
++## Stands in for the one thing the HUD asks of the network link here: which seat is this PC's.
++class LanSeat:
++	var slot: int = 0
++
++	func local_slot() -> int:
++		return slot
++
++
++## 2026-12-12: the hub learnt of player two only from the cue horde_join, which the sim sends only for a seat that joins during a run. A two-player Start, from the menu or over the network, puts both in from the first tick,
++## so player two had no plate and no control hints, and the check could not see it because it sent the cue by hand. These rows run the game's own scene and its own starts and send no cue. Last in the run: the
++## scene sets things no later row should inherit.
++func _horde_real_start_rules() -> void:
++	var was_override = UiData.horde_override
++	var was_path: String = UiPrefs.path
++	var was_min: bool = UiData.feature("minimal_hud")
++	var was_modes: bool = UiData.feature("menu_modes")
++	var was_clear: bool = UiData.feature("legend_clear")
++	UiData.horde_override = true
++	UiData.set_feature("minimal_hud", true)   # as shipped
++	UiData.set_feature("menu_modes", true)    # Pile-On is picked on the mode list
++	UiData.set_feature("legend_clear", false)   # where the camera puts a body is not what these rows are about (a legend with its own fighter under it is not drawn: _legend_clear_rules)
++	UiPrefs.path = "user://hud_check_real_start.cfg"
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	var main: Node = load("res://render/main.tscn").instantiate()
++	root.add_child(main)
++	for i in range(20):
++		await process_frame
++	root.size = Vector2i(1280, 720)
++	for i in range(5):
++		await process_frame
++	var hud: UiHud = main.ui_hud
++	# Plays frames until the sim is `ticks` further on; how many frames drew each seat's plate and hints.
++	var run := func(ticks: int) -> Dictionary:
++		var got := {"frames": 0, "plate": [0, 0], "hints": [0, 0]}
++		var until: int = main.host.S.tick + ticks
++		var guard := 0
++		while main.host.S.tick < until and guard < 6000:
++			guard += 1
++			main.host.paused = false
++			await process_frame
++			got["frames"] += 1
++			for k in range(2):
++				got["plate"][k] += 1 if hud._l_plate[k].sig != null else 0
++				got["hints"][k] += 1 if hud._l_hints[k].sig != null else 0
++		return got
++	var start := func(way: String, slot: int) -> void:
++		hud.lan.in_match = false
++		hud.lan_link = null
++		hud._match_no = 0   # counts as a first match, so the full legend is up
++		if way.begins_with("menu"):
++			hud.show_start_menu(false)
++			await process_frame
++			hud._menu_cfg.merge({"mode": "horde", "players": 1 if way == "menu one" else 2, "p1": "kb", "p2": "kb"}, true)
++			hud._menu_via_pad = false
++			hud._menu_start()   # what the Start row does
++		else:
++			hud.hide_photo_notice(false)
++			if way == "lan kit":
++				var su: Dictionary = NetLan.SETUP.duplicate(true)
++				su["horde"] = true   # the kit's setup names no mode: a build with the switch on plays Pile-On, and this tree may have it off
++				main.lan_start(NetLan.SEED, NetLan.AI.duplicate(), su, slot)
++			else:
++				var cfg: Dictionary = hud.menu_config()
++				cfg["mode"] = "horde"
++				var m: Dictionary = main.lan_match(cfg)
++				main.lan_start(int(m.seed), NetLan.AI.duplicate(), (m.setup as Dictionary).duplicate(true), slot)
++			var seat := LanSeat.new()
++			seat.slot = slot
++			hud.lan_link = seat
++			hud.lan.in_match = true
++		var guard := 0
++		while main.lan_building() and guard < 6000:
++			guard += 1
++			await process_frame
++	# Two players from the first tick: the menu, then the network as host, as joiner and with the kit's own setup.
++	for c in [["menu two", "the start menu, two players", -1], ["lan host", "a network match, the host", 0], ["lan join", "a network match, the joiner", 1], ["lan kit", "a network match on the kit's setup, the host", 0]]:
++		await start.call(str(c[0]), maxi(0, int(c[2])))
++		await run.call(150)   # past the first wave, the first horde cue of the run
++		var got: Dictionary = await run.call(60)
++		var n: int = got["frames"]
++		var slot: int = c[2]
++		var want_hints: Array = [slot != 1, slot != 0]   # on a network match only this PC's player has hints
++		var hints_ok: bool = (int(got["hints"][0]) > 0) == want_hints[0] and (int(got["hints"][1]) > 0) == want_hints[1]
++		_ok(main.host.S.hordeOn and n > 0 and got["plate"] == [n, n] and hints_ok and not hud.hub.horde_away(1) and hud.join_note() == "", "real start: %s: both plates are drawn, the control hints are up for this screen's players and no join note shows (%d frames, plates %s, hints %s, note '%s')" % [c[1], n, str(got["plate"]), str(got["hints"]), hud.join_note()])
++		hud.hub.horde["end"] = "cleared"
++		var line: String = hud.hub.horde_line()
++		hud.hub.horde["end"] = ""
++		_ok(line == UiData.fmt("prompt.horde_cleared_together", {"words": UiHorde.number_word(UiData.horde_waves())}), "real start: %s: the result line counts both of you (%s)" % [c[1], line])
++	# One player: the empty seat stays empty. Then a second player joins, leaves and comes back, as a pad does.
++	await start.call("menu one", 0)
++	await run.call(150)
++	var alone: Dictionary = await run.call(60)
++	_ok(main.host.S.hordeOn and alone["plate"] == [alone["frames"], 0] and int(alone["hints"][1]) == 0 and hud._chips.is_empty() and hud.hub.horde_away(1), "real start: one player: the empty seat has no plate, no hints and no pointer (plates %s, hints %s, chips %d)" % [str(alone["plate"]), str(alone["hints"]), hud._chips.size()])
++	var seen: Array = []
++	for step in range(3):
++		main.host.toggle_ai(1)
++		await run.call(2)
++		var note: String = hud.join_note()
++		var got2: Dictionary = await run.call(30)
++		var later: Dictionary = await run.call(90)   # the legend rests a second before it comes back (docs/ui/hud-spec.md)
++		seen.append([note, int(got2["plate"][1]) == int(got2["frames"]), int(got2["plate"][1]) == 0, int(later["hints"][1]) > 0])
++	_ok(seen[0] == ["joined", true, false, true] and seen[1] == ["left", false, true, false] and seen[2] == ["joined", true, false, true], "real start: a second player who joins, leaves and comes back has a plate and hints only while in, with the brief note each time (%s)" % str(seen))
++	# A rollback: the state goes back and no cue says so. The HUD follows the state.
++	var was_in: NetSnapshot = NetSnapshot.take(main.host.S)
++	main.host.toggle_ai(1)
++	await run.call(10)
++	var out_now: bool = hud._l_plate[1].sig == null
++	NetSnapshot.restore(main.host.S, was_in)
++	await run.call(10)
++	var back: bool = hud._l_plate[1].sig != null
++	_ok(out_now and back and not main.host.S.fighters[1].out, "real start: a rollback to a tick with both in brings the second plate back with no cue (gone %s, back %s)" % [str(out_now), str(back)])
++	# A HUD that has heard nothing (a late join): the first patch is enough.
++	hud.hub.horde = {}
++	await run.call(2)
++	_ok(hud.hub.horde.get("present", {}) == {0: true, 1: true} and hud._l_plate[1].sig != null, "real start: a HUD that has heard no cue knows both players are in from the state (%s)" % str(hud.hub.horde.get("present", "-")))
++	hud.lan.in_match = false
++	hud.lan_link = null
++	main.queue_free()
++	for i in range(3):
++		await process_frame
++	UiData.horde_override = was_override
++	UiData.set_feature("minimal_hud", was_min)
++	UiData.set_feature("menu_modes", was_modes)
++	UiData.set_feature("legend_clear", was_clear)
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.path = was_path
+--- a/docs/ui/horde-ui.md
++++ b/docs/ui/horde-ui.md
+@@ -47,7 +47,9 @@
+ 
+ ## How it reads the sim (read only)
+ 
+-`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
++`horde_wave` (text: the wave), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
++
++**Who is in the two seats** is read from the sim's state, not from a cue: `UiSimBridge.patch` passes each seat's away flag (`fighters[i].out`) to `hub.set_horde_seats` every time. `horde_join` and `horde_leave` mark only a seat that changes during a run, so a two-player Start sends neither. The "joined" and "left" note follows the seat's computer flag, as before.
+ 
+ ## The one thing outside `ui/`
+ 

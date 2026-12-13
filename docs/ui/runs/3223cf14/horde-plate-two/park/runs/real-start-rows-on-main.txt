@@ -1,0 +1,11 @@
+FAIL  real start: the start menu, two players: both plates are drawn, the control hints are up for this screen's players and no join note shows (80 frames, plates [80, 0], hints [80, 0], note '')
+FAIL  real start: the start menu, two players: the result line counts both of you (You cleared all eight waves.)
+FAIL  real start: a network match, the host: both plates are drawn, the control hints are up for this screen's players and no join note shows (89 frames, plates [89, 0], hints [89, 0], note '')
+FAIL  real start: a network match, the host: the result line counts both of you (You cleared all eight waves.)
+FAIL  real start: a network match, the joiner: both plates are drawn, the control hints are up for this screen's players and no join note shows (87 frames, plates [87, 0], hints [0, 0], note '')
+FAIL  real start: a network match, the joiner: the result line counts both of you (You cleared all eight waves.)
+FAIL  real start: a network match on the kit's setup, the host: both plates are drawn, the control hints are up for this screen's players and no join note shows (91 frames, plates [91, 0], hints [91, 0], note '')
+FAIL  real start: a network match on the kit's setup, the host: the result line counts both of you (You cleared all eight waves.)
+FAIL  real start: a rollback to a tick with both in brings the second plate back with no cue (gone true, back false)
+FAIL  real start: a HUD that has heard no cue knows both players are in from the state (-)
+hud_check: 12 checks, 10 failed

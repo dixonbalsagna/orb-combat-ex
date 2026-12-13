@@ -47,7 +47,9 @@ The camera keeps the fighters under the banner (the layout's `clear_zone`). Came
 
 ## How it reads the sim (read only)
 
-`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
+`horde_wave` (text: the wave), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`), `horde_carry` (actor: the flight slot; text: the place left). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
+
+**Who is in the two seats** is read from the sim's state, not from a cue: `UiSimBridge.patch` passes each seat's away flag (`fighters[i].out`) to `hub.set_horde_seats` every time. `horde_join` and `horde_leave` mark only a seat that changes during a run, so a two-player Start sends neither. The "joined" and "left" note follows the seat's computer flag, as before.
 
 ## The one thing outside `ui/`
 

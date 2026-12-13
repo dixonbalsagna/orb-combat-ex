@@ -378,7 +378,7 @@ func _horde_demo(v: String) -> void:
 	hud.hub.model(1).ai = false
 	var two: bool = ["cleared2", "partner", "down2"].has(v)
 	if two:
-		cue.call("horde_join", "fresh", 1)
+		hud.hub.set_horde_seats([true, true])
 	cue.call("horde_wave", "8" if v.begins_with("cleared") or v == "partner" else "6")
 	if v == "partner":
 		cue.call("horde_down", "", 1)

@@ -1097,10 +1097,9 @@ func say(m: UiFighterModel, text: String, secs: float) -> void:
 	_teach(m, text, [], secs)
 
 
-## A horde run's cues that UI reads (Simulation's horde-first-size, docs/ui/horde-ui.md): horde_wave (text the wave, shown as a banner), horde_join and horde_leave (a second player in or out), horde_down and horde_up (a player down, and on their feet again at a cleared wave), horde_over (text cleared, down or time: the run is over, the result card is next). The other horde cues are for the picture and the sound. Read only.
+## A horde run's cues that UI reads (Simulation's horde-first-size, docs/ui/horde-ui.md): horde_wave (text the wave, shown as a banner), horde_down and horde_up (a player down, and on their feet again at a cleared wave), horde_over (text cleared, down or time: the run is over, the result card is next). The other horde cues are for the picture and the sound. Read only.
 func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
-	if horde.is_empty():
-		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
+	_horde_open()
 	match ck:
 		"horde_wave":
 			horde["wave"] = int(str(d.get("text", "0")))
@@ -1108,12 +1107,6 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
 			banner_cut = {}
 			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}   # Pile-On's one banner that gives way to a body (docs/ui/horde-ui.md)
-		"horde_join":
-			if actor >= 0:
-				(horde["present"] as Dictionary)[actor] = true
-		"horde_leave":
-			if actor >= 0:
-				(horde["present"] as Dictionary)[actor] = false
 		"horde_carry":
 			var from: int = str(d.get("text", "")).to_int()
 			if not _carried:
@@ -1144,6 +1137,19 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			if ["cleared", "down", "time"].has(how):
 				horde["end"] = how
 				match_over = true   # no one is knocked out: the result card is the next screen
+
+
+func _horde_open() -> void:
+	if horde.is_empty():
+		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
+
+
+## Who is in a horde run's two seats, from the sim's own state (UiSimBridge, every patch). The cues horde_join and horde_leave mark only a seat that changes during a run, so a run that starts with both players in sends neither, and a HUD that missed one (a rollback, a late join) would stay wrong.
+func set_horde_seats(in_run: Array) -> void:
+	_horde_open()
+	var present: Dictionary = horde["present"]
+	for i in range(mini(2, in_run.size())):
+		present[i] = bool(in_run[i])
 
 
 ## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.

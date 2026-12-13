@@ -1,0 +1,10 @@
+menu two players | frames with hints [400, 9], with plate [400, 9], note 
+menu two players | tick 312 horde true | out false false | plate true false | hints true false | hints a 1.00 1.00 | hub present { 0: true } | away false true | line 'You cleared all eight waves.'
+lan host | frames with hints [0, 0], with plate [400, 11], note 
+lan host | tick 288 horde true | out false false | plate true false | hints false false | hints a 0.00 0.00 | hub present { 0: true } | away false true | line 'You cleared all eight waves.'
+lan join | frames with hints [0, 0], with plate [400, 10], note 
+lan join | tick 300 horde true | out false false | plate true false | hints false false | hints a 0.00 0.00 | hub present { 0: true } | away false true | line 'You cleared all eight waves.'
+lan cmdline | frames with hints [0, 0], with plate [400, 13], note 
+lan cmdline | tick 286 horde true | out false false | plate true false | hints false false | hints a 0.00 0.00 | hub present { 0: true } | away false true | line 'You cleared all eight waves.'
+menu one player | frames with hints [0, 0], with plate [400, 16], note 
+menu one player | tick 267 horde true | out false true | plate true false | hints false false | hints a 0.00 0.00 | hub present { 0: true } | away false true | line 'You cleared all eight waves.'

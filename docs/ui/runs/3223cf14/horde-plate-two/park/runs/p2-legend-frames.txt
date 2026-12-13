@@ -1,0 +1,2 @@
+LEG (1280, 720): frames 1025, legend drawn [870, 171], first at tick [6, 6], frames with its own or another body under it [0, 699], split 0.0
+LEG (1920, 1080): frames 910, legend drawn [563, 431], first at tick [6, 6], frames with its own or another body under it [238, 332], split 1.0
