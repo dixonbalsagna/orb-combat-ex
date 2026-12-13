@@ -1,6 +1,6 @@
-# Checks of Orb's full state that are too long for every push, once a night on main. Now: Animation's check (render/anim/tools/anim_check.gd), which ran 27 minutes on a runner without ending (CI run 49033167537,
-# 2026-12-12) and held the deploy. It goes back into ci.yml, in parts, when Animation's --part=i/n split lands. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a
-# failed scheduled run.
+# Checks of Orb's full state that are too long for every push, once a night on main. Now: the whole of Animation's check (render/anim/tools/anim_check.gd), about 30 minutes on a PC and twice that on a runner, in five
+# parts side by side (docs/animation/runs/d7d4b2d2/anim-parts/park; the parts are every section once). Every push runs its short set (ci.yml, orb-state-anim). If a part passes 20 minutes here, go to six: the matrix
+# and the /5 below. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a failed scheduled run.
 name: Orb's state nightly
 
 on:
@@ -17,9 +17,13 @@ defaults:
 
 jobs:
   anim-check:
-    name: Animation check in Orb's full state
+    name: Animation check in Orb's full state, part ${{ matrix.part }} of 5
     runs-on: ubuntu-24.04
-    timeout-minutes: 90   # not measured to the end: it was cancelled after 27 minutes; the first night measures it
+    timeout-minutes: 30   # a part was 353 to 429 s on Animation's PC, about 15 minutes on a runner with set-up
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,4 +40,4 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Animation check, in Orb's state (real matches through the full scene)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --part=${{ matrix.part }}/5'
