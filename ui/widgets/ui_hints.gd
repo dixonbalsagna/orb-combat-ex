@@ -452,7 +452,8 @@ static func row_room(height: float, s: float) -> int:
 	return maxi(int(floor((height - maxf(8.0 * s, 5.0) * 2.0) / row_h)), 0)
 
 
-## The layout of the legend in `rect`: as many rows as fit, in order. Returns {rows: [{specs, label, y}], label_x, gh, fs, row_h, box}.
+## The layout of the legend in `rect`: as many rows as fit, in order, in one column, or side by side in two (o.legend_columns 2, more than four rows, no teaching sentence). Returns {rows: [{specs, label, y, dx, lx}], label_x
+## (the first column's words), gh, fs, row_h, box}. A row's glyphs start `dx` right of the first column's and its words at `lx`.
 static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dictionary:
 	var out := {"rows": [], "label_x": 0.0, "gh": 0.0, "fs": 0, "row_h": 0.0, "box": Rect2()}
 	if rect.size.y <= 0.0 or rect.size.x <= 0.0:
@@ -463,17 +464,21 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	var gh: float = maxf(24.0 * s, 20.0)
 	var row_h: float = maxf(gh, float(fs) * 1.4) + 4.0 * s
 	var pad: float = maxf(8.0 * s, 5.0)
-	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h))
 	var all: Array = rows(m, preset, energy_style(m, o), styles(m, o))
 	if bool(o.get("legend_compact", false)):
 		all = compact_rows(m, all)
 	all = _wrap_teach(m, all, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style)
+	var cols: int = 2 if int(o.get("legend_columns", 1)) == 2 and all.size() > 4 else 1
+	for r0 in all:
+		if bool(r0.get("teach", false)):
+			cols = 1   # a sentence keeps the whole width
+	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols
 	# A larger Text size steps the words down, never below what Normal draws, until the legend's rows all fit its column, so a bigger setting hides as few controls as it can (Normal is as it was).
 	var fs_normal: int = maxi(int(round(18.0 * s)), int(UiLook.text_floor))
 	while UiText.size_mult > 1.0 and cap < all.size() and fs > fs_normal:
 		fs -= 1
 		row_h = maxf(gh, float(fs) * 1.4) + 4.0 * s
-		cap = int(floor((rect.size.y - pad * 2.0) / row_h))
+		cap = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols
 	# A teaching sentence is never cut: its wrapped lines (and Guard's row, kept beside it) are all shown even when the column is short, so the box grows down past the rect for its moment.
 	var must := 0
 	for r in all:
@@ -488,28 +493,49 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	if shown.is_empty():
 		return out
 	var gap: float = maxf(8.0 * s, 5.0)
-	var maxw: float = 0.0
-	var full: Array = []
-	for r in shown:
-		var specs: Array = row_specs(m, r["acts"], preset, style)
-		full.append(specs)
-		maxw = maxf(maxw, _row_width(specs, gh, gap))
-	# A row too wide for the column (a long chord) would crowd the words: cap the glyph block at 60% of the column.
-	maxw = minf(maxw, rect.size.x * 0.6)
-	var y: float = rect.position.y + pad
+	var per: int = ceili(float(shown.size()) / float(cols))
 	var placed: Array = []
-	for i in range(shown.size()):
-		placed.append({"specs": full[i], "label": shown[i]["label"], "held": bool(shown[i].get("held", false)), "dim": bool(shown[i].get("dim", false)), "note": str(shown[i].get("note", "")), "cell": str(shown[i].get("cell", "")), "beat": bool(shown[i].get("beat", false)), "stick": ["strike", "strike_mirror"].has(_act0(shown[i])) and not bool(shown[i].get("teach", false)), "y": y + row_h * 0.5})
-		y += row_h
+	var label_first := 0.0
+	var box_w := 0.0
+	while true:
+		placed = []
+		var col_x := 0.0
+		for c in range(cols):
+			var part: Array = shown.slice(c * per, (c + 1) * per)
+			var maxw: float = 0.0
+			var full: Array = []
+			for r in part:
+				var specs: Array = row_specs(m, r["acts"], preset, style)
+				full.append(specs)
+				maxw = maxf(maxw, _row_width(specs, gh, gap))
+			# A row too wide for the column (a long chord) would crowd the words: cap the glyph block at 60% of the column.
+			maxw = minf(maxw, rect.size.x / float(cols) * 0.6)
+			var lx: float = rect.position.x + pad + col_x + maxw + gap
+			var y: float = rect.position.y + pad
+			var mine: Array = []
+			for i in range(part.size()):
+				mine.append({"specs": full[i], "label": part[i]["label"], "held": bool(part[i].get("held", false)), "dim": bool(part[i].get("dim", false)), "note": str(part[i].get("note", "")), "cell": str(part[i].get("cell", "")), "beat": bool(part[i].get("beat", false)), "stick": ["strike", "strike_mirror"].has(_act0(part[i])) and not bool(part[i].get("teach", false)), "y": y + row_h * 0.5, "dx": col_x, "lx": lx})
+				y += row_h
+			var wide: float = _widest_label(mine, fs)
+			if c == 0:
+				label_first = lx
+			box_w = lx - rect.position.x + wide + pad
+			col_x += maxw + gap + wide + gap * 2.0
+			placed.append_array(mine)
+		# Two columns that do not fit across (a large Text size, a long language) step the words down until they do; one column is as it was.
+		if cols == 1 or box_w <= rect.size.x or fs <= int(UiLook.text_floor):
+			break
+		fs -= 1
+		row_h = maxf(gh, float(fs) * 1.4) + 4.0 * s
 	out["rows"] = placed
-	out["label_x"] = rect.position.x + pad + maxw + gap
+	out["label_x"] = label_first
 	out["gh"] = gh
 	out["fs"] = fs
 	out["row_h"] = row_h
 	out["gap"] = gap
 	out["pad"] = pad
 	out["preset"] = preset
-	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, (out["label_x"] as float) - rect.position.x + _widest_label(placed, fs) + pad), float(placed.size()) * row_h + pad * 2.0))
+	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, box_w), float(mini(per, placed.size())) * row_h + pad * 2.0))
 	return out
 
 
@@ -571,11 +597,12 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 	var shift: float = bx - box.position.x
 	UiIcons.rrect(ci, Rect2(bx, box.position.y, box.size.x, box.size.y), 8.0 * s, Color(UiLook.col(UiLook.SCRIM), UiLook.SCRIM_ALPHA * alpha), Color(UiLook.col(UiLook.EDGE), 0.25 * alpha), 1.2)   # SCRIM_ALPHA, not 0.5: the legend has no outline, so INK on it holds 4.5:1 over any scene (G20 row V5)
 	for r in p["rows"]:
-		var x: float = rect.position.x + float(p["pad"]) + shift
+		var x0: float = rect.position.x + float(p["pad"]) + shift + float(r["dx"])   # this row's first glyph
+		var x: float = x0
 		if bool(r.get("held", false)):
 			# The stance held now: a bar on the box's edge by its row (a shape, not a colour).
 			var hb: float = float(p["row_h"]) * 0.7
-			ci.draw_rect(Rect2(bx + 1.0, float(r["y"]) - hb * 0.5, maxf(3.0, 3.0 * s), hb), Color(UiLook.col(UiLook.INK), alpha))
+			ci.draw_rect(Rect2(bx + float(r["dx"]) + 1.0, float(r["y"]) - hb * 0.5, maxf(3.0, 3.0 * s), hb), Color(UiLook.col(UiLook.INK), alpha))
 		var beat_a: float = m.beat_ring if bool(r.get("beat", false)) else 0.0
 		var last_c := Vector2.ZERO
 		for sp in r["specs"]:
@@ -589,17 +616,16 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 			draw_stage(ci, last_c, gh, m.cstage, m.cstage_of, fs, alpha)   # the charge stage: a steady digit on the strike stick's glyph (docs/ui/charge-stages.md section 8)
 		var dim_row: bool = bool(r.get("dim", false))
 		var ra: float = alpha * (0.45 if dim_row else 1.0)   # a row for a button with no move yet is greyed
-		var lx: float = float(p["label_x"]) + shift
+		var lx: float = float(r["lx"]) + shift
 		var ly: float = float(r["y"]) - UiText.height(fs) * 0.5 + UiText.ascent(fs)
 		var lw: float = UiText.draw(ci, str(r["label"]), Vector2(lx, ly), fs, Color(UiLook.col(UiLook.INK), ra), -1)
 		if str(r.get("note", "")) != "":
 			UiText.draw(ci, str(r["note"]), Vector2(lx + lw + gap, ly), fs, Color(UiLook.col(UiLook.INK), maxf(ra, 0.5 * alpha)), -1)
 		# The press that did nothing: a short grey mark on this button's glyph.
 		if ack_a > 0.0 and str(r.get("cell", "")) == m.press_ack_cell and m.press_ack_kind != "":
-			var gx: float = rect.position.x + float(p["pad"]) + shift
-			draw_ack(ci, m.press_ack_kind, Vector2(gx + gh * 0.5, float(r["y"])), gh * 0.5, ack_a * alpha)
+			draw_ack(ci, m.press_ack_kind, Vector2(x0 + gh * 0.5, float(r["y"])), gh * 0.5, ack_a * alpha)
 		if str(r.get("cell", "")) != "":
-			var gc := Vector2(rect.position.x + float(p["pad"]) + shift + gh * 0.5, float(r["y"]))
+			var gc := Vector2(x0 + gh * 0.5, float(r["y"]))
 			if m.charge_on and str(r["cell"]) == m.charge_cell:
 				draw_charge(ci, gc, gh * 0.62, charge_frac(m, bool(o.get("reduced_motion", false))), m.charge_cell == "b", alpha)
 			if lit_b(m) and str(r["cell"]) == "b":

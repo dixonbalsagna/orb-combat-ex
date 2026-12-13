@@ -1495,6 +1495,7 @@ func _horde_ui_rules() -> void:
 	_ok(out.is_empty() and tried >= 60, "horde: the banner, the six cards and the mode list fit at every size and text step (%d tried; %s)" % [tried, str(out.slice(0, 6))])
 	await _horde_away_rules()
 	await _horde_cards_rules()
+	await _lifted_legend_rules()
 	UiData.horde_override = null
 	UiData.horde_waves_override = -1
 	UiData.set_feature("menu_modes", modes_before)
@@ -16575,6 +16576,8 @@ class LanSeat:
 ## so player two had no plate and no control hints, and the check could not see it because it sent the cue by hand. These rows run the game's own scene and its own starts and send no cue. Last in the run: the
 ## scene sets things no later row should inherit.
 func _horde_real_start_rules() -> void:
+	SimInputData.load_data()   # the game's own controls and features, as shipped: the older rules above pin switches off
+	UiData.reload()
 	var was_override = UiData.horde_override
 	var was_path: String = UiPrefs.path
 	var was_min: bool = UiData.feature("minimal_hud")
@@ -16679,6 +16682,24 @@ func _horde_real_start_rules() -> void:
 	hud.hub.horde = {}
 	await run.call(2)
 	_ok(hud.hub.horde.get("present", {}) == {0: true, 1: true} and hud._l_plate[1].sig != null, "real start: a HUD that has heard no cue knows both players are in from the state (%s)" % str(hud.hub.horde.get("present", "-")))
+	# The first 14 seconds with both standing still, legend_clear on as shipped: the second player's legend is up (at 1280 by 720, where their body comes nearest to it).
+	UiData.set_feature("legend_clear", true)
+	await start.call("menu two", 0)
+	var up := [0, 0]
+	var guard14 := 0
+	var last_tick: int = main.host.S.tick
+	var from: int = last_tick
+	while main.host.S.tick - from < 840 and guard14 < 20000:
+		guard14 += 1
+		if hud.is_howto_open():
+			hud.hide_howto()
+		main.host.paused = false
+		await process_frame
+		var dt: int = maxi(main.host.S.tick - last_tick, 0)
+		last_tick = main.host.S.tick
+		up[0] += dt
+		up[1] += dt if hud._l_hints[1].sig != null else 0
+	_ok(up[0] >= 840 and up[1] * 10 >= up[0] * 9, "real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (%d of %d ticks)" % [up[1], up[0]])
 	hud.lan.in_match = false
 	hud.lan_link = null
 	main.queue_free()
@@ -16691,3 +16712,88 @@ func _horde_real_start_rules() -> void:
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	UiPrefs.path = was_path
+
+
+## Two-player Pile-On: the second player's control legend sits directly under their nameplate, side by side in two columns (the EP, 2026-12-12). Under the cards, where it was, their own body appears beside the first player's and
+## legend_clear rightly draws nothing over it. Layout rows only; _horde_real_start_rules counts it through the game's own Start.
+func _lifted_legend_rules() -> void:
+	var was_min: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("minimal_hud", true)   # as shipped
+	var places := PackedStringArray()
+	var rooms := PackedStringArray()
+	var spills := PackedStringArray()
+	var tried := 0
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		for step in [1.0, 1.25, 1.5]:
+			var hud: UiHud = await _lan_hud(sz)
+			hud.set_option("text_size", step)
+			hud.hub.set_horde_seats([true, true])
+			for i in range(3):
+				hud.advance(1.0 / 60.0)
+			for pad in [false, true]:
+				var m: UiFighterModel = hud.hub.model(1)
+				m.device = "pad0" if pad else "kbd"
+				for always in [false, true]:
+					hud.set_option("control_hints", "always" if always else "auto")
+					hud.advance(1.0 / 60.0)
+					tried += 1
+					var lay: UiLayout = hud.layout
+					var lo: Dictionary = hud._o()
+					lo["legend_columns"] = hud._legend_columns(1)
+					var box: Rect2 = UiHints.screen_box(m, lay.hints[1], lay.s, lo)
+					var shown: int = (UiHints.plan(m, lay.hints[1], lay.s, lo)["rows"] as Array).size()
+					var all: int = UiHints.rows(m, UiHints.preset_id(m, lo), UiHints.energy_style(m, lo), UiHints.styles(m, lo)).size()
+					var tag: String = "%s %s %s %s" % [str(sz), str(step), "pad" if pad else "keys", "always" if always else "auto"]
+					var laid: Dictionary = UiHints.plan(m, lay.hints[1], lay.s, lo)
+					for r in laid["rows"]:
+						var words: String = str(r["label"]) + (("  " + str(r["note"])) if str(r.get("note", "")) != "" else "")
+						var over: float = float(r["lx"]) + UiText.width(words, int(laid["fs"])) - (laid["box"] as Rect2).end.x
+						if over > 0.5:
+							spills.append("%s: %s by %.0f px" % [tag, words, over])
+					var gap: float = 12.0 * lay.s
+					if lay.lift_slot != 1 or not is_equal_approx(box.position.y, lay.plate[1].end.y + gap) or not is_equal_approx(box.end.x, lay.plate[1].end.x) or shown != all or hud._l_hints[1].sig == null:
+						places.append("%s: slot %d, box %s, plate %s, %d of %d rows" % [tag, lay.lift_slot, str(box), str(lay.plate[1]), shown, all])
+					var hit := PackedStringArray()
+					for pair in [["plate", lay.plate[1]], ["cards", lay.cards[1]], ["prompts", lay.prompts[1]], ["face", lay.face[1]], ["speech", lay.bark[1]], ["damage chip", lay.damage_chip], ["banner", UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last"))]]:
+						if (pair[1] as Rect2).size.y > 0.0 and box.intersects(pair[1]):
+							hit.append(str(pair[0]))
+					if not hit.is_empty() or not Rect2(Vector2.ZERO, lay.vp).encloses(box) or lay.cards[1].end.y > lay.bark[1].position.y or (lay.prompts[1].size.y > 0.0 and lay.prompts[1].end.y > lay.bark[1].position.y):
+						rooms.append("%s: meets %s, box %s, cards %s, prompts %s" % [tag, str(hit), str(box), str(lay.cards[1]), str(lay.prompts[1])])
+			hud.queue_free()
+			await process_frame
+	_ok(places.is_empty() and tried == 36, "lifted legend: directly under player two's plate, at its outer edge, with every control, at three sizes and three text steps, keys and pad, Auto and Always (%d tried; %s)" % [tried, str(places.slice(0, 4))])
+	_ok(spills.is_empty(), "lifted legend: every row's words end inside its box (%s)" % str(spills.slice(0, 4)))
+	_ok(rooms.is_empty(), "lifted legend: it meets no plate, card row, prompt row, face, speech lane, damage chip or wave banner, and the column under it still fits (%s)" % str(rooms.slice(0, 4)))
+	# Who gets it, and for how long.
+	var h: UiHud = await _lan_hud(Vector2(1280, 720))
+	var settle := func() -> void:
+		for i in range(3):
+			h.advance(1.0 / 60.0)
+	settle.call()
+	var versus: bool = h.layout.lift_slot == -1 and h._legend_columns(1) == 1
+	h.hub.set_horde_seats([true, false])
+	settle.call()
+	var alone: bool = h.layout.lift_slot == -1
+	h.hub.set_horde_seats([true, true])
+	settle.call()
+	var both: bool = h.layout.lift_slot == 1 and h._legend_columns(0) == 1
+	h.set_option("control_hints", "off")
+	settle.call()
+	var off: bool = h.layout.lift_slot == -1
+	h.set_option("control_hints", "auto")
+	h.lan.in_match = true   # a network host: the second player is on the other PC
+	settle.call()
+	var remote: bool = h.layout.lift_slot == -1
+	h.lan.in_match = false
+	h.set_option("hud_sides", "follow")
+	settle.call()
+	_ok(versus and alone and both and off and remote and h.layout.lift_slot == 1, "lifted legend: only player two's, only while both of a Pile-On play on this screen with Control hints on (versus %s, alone %s, both %s, off %s, remote %s)" % [str(versus), str(alone), str(both), str(off), str(remote)])
+	# The full legend lasts past the usual 12 seconds for the lifted one.
+	h.hub.t_now = 13.5
+	h._hint_t0 = [0.0, 0.0]
+	var long: bool = h._legend_compact(h.hub.model(0)) and not h._legend_compact(h.hub.model(1)) and h._legend_since(1) < 12.0
+	h.hub.t_now = 15.5
+	_ok(long and h._legend_compact(h.hub.model(1)), "lifted legend: every row stays for 15 seconds, where the other column's goes compact at 12")
+	h.queue_free()
+	await process_frame
+	UiData.set_feature("minimal_hud", was_min)

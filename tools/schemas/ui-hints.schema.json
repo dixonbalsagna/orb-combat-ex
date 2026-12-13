@@ -47,6 +47,10 @@
       "type": "number",
       "exclusiveMinimum": 0
     },
+    "intro_seconds_lifted": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
     "schemes": {
       "type": "object",
       "required": [

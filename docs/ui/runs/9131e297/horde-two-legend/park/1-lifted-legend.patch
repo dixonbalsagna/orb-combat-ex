@@ -1,0 +1,469 @@
+--- a/ui/core/ui_layout.gd
++++ b/ui/core/ui_layout.gd
+@@ -47,6 +47,9 @@
+ var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
+ var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
+ var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
++var lift_slot: int = -1                      # the slot whose control legend sits directly under its nameplate, the rest of its column below (the second player of a two-player Pile-On, whose body appears where the legend otherwise goes); -1: none. The HUD sets it before compute. Landscape, not touch
++const LIFT_ROWS := 6                         # the legend's room there, in rows of its two columns (twelve controls)
++const LIFT_WIDE := 1.6                       # ... and the most it may take across, in columns: two side by side reach inward of the plate (the box is only as wide as its words)
+ var form: Array = [Rect2(), Rect2()]         # each column's form-ready chip (UiFormPrompt): top of the legend's space under the prompt row, or empty where it does not fit (portrait, a cramped touch screen)
+ var swapped := false                         # slot 0 is on the right: the fighter on the left of the screen is slot 1
+ var touch_grid := false                      # touch: the stance ring is a 2 by 2 grid because the column is too narrow for four targets in a row
+@@ -215,12 +218,15 @@
+ 		var left: bool = p.get_center().x < vp.x * 0.5
+ 		var top: float = (prompts[i].end.y if prompts[i].size.y > 0.0 else maxf(cards[i].end.y, silhouette[i].end.y)) + gap
+ 		# The legend keeps every row if a face at least two thirds of the wanted size still fits; if not, the face wins down to the legend's three rows.
+-		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not touch_ui else [[0.0, min_side]]
++		var lifted: bool = lift_slot == i and not touch_ui   # (after the swap, so by slot)
++		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not (touch_ui or lifted) else [[0.0, min_side]]
+ 		if left and map.size.y > 0.0 and map != ring:
+ 			tries = []   # the planet map has taken this column's spare height: the speaker's face stays inside the speech panel, and the legend keeps the room
+ 		for tr in tries:
+ 			var obstacles: Array = fixed.duplicate()
+-			if not touch_ui:
++			if lifted:
++				obstacles.append(hints[i])
++			elif not touch_ui:
+ 				obstacles.append(Rect2(p.position.x, top, p.size.x, float(tr[0]) + gap))
+ 			var side: float = minf(desired, p.size.x * 0.85)
+ 			while side >= maxf(float(tr[1]), min_side):
+@@ -237,7 +243,7 @@
+ 				side *= 0.93
+ 			if face[i].size.y > 0.0:
+ 				break
+-		if face[i].size.y > 0.0 and hints[i].size.y > 0.0:
++		if face[i].size.y > 0.0 and hints[i].size.y > 0.0 and not lifted:
+ 			var hh: float = face[i].position.y - gap - hints[i].position.y
+ 			hints[i] = Rect2(hints[i].position.x, hints[i].position.y, hints[i].size.x, maxf(hh, 0.0))
+ 
+@@ -435,6 +441,11 @@
+ 	return true
+ 
+ 
++## Whether column `side` (0 the left, before the sides are swapped for a slot) is the one whose legend sits under its plate.
++func _lifted(side: int) -> bool:
++	return lift_slot >= 0 and not touch_ui and side == (1 - lift_slot if swapped else lift_slot)
++
++
+ const MAP_COLUMN_MOST := 0.25   # the planet map's height, at most, as a share of the screen's
+ var col_cap: float = 0.0   # split_fit: the edge columns (plates, cards, prompts, legend) are no wider than this while a 70/30 split is on (0: no cap)
+ 
+@@ -459,6 +470,12 @@
+ 		var left: bool = i == 0
+ 		if left and md > 0.0:
+ 			col_top += md + gap
++		if _lifted(i):
++			var fs_l: int = UiText.px(18.0, s)
++			var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs_l) * 1.4) + 4.0 * s
++			var wide: float = col_w * LIFT_WIDE
++			hints[i] = Rect2(p.position.x if left else p.end.x - wide, col_top, wide, float(LIFT_ROWS) * row_h + 2.0 * maxf(8.0 * s, 5.0) + 1.0)   # (a pixel over: the rows are counted back from this height)
++			col_top = hints[i].end.y + gap
+ 		var sil_x: float = p.position.x if left else p.end.x - sil_w
+ 		silhouette[i] = Rect2(sil_x, col_top, sil_w, sil_h if silhouette_on else 0.0)
+ 		var cx0: float = (sil_x + sil_w + gap) if left else p.position.x
+@@ -509,6 +526,8 @@
+ 	# The control-hint legend: the rest of the column under the prompt row, down to the bark lane. Not on touch (its controls are on screen).
+ 	if not touch_ui:
+ 		for i in range(2):
++			if _lifted(i):
++				continue   # already under its plate
+ 			var hy: float = prompts[i].end.y + gap
+ 			var hh: float = bark[i].position.y - gap - hy
+ 			if hh > 0.0:
+--- a/ui/widgets/ui_hints.gd
++++ b/ui/widgets/ui_hints.gd
+@@ -452,7 +452,8 @@
+ 	return maxi(int(floor((height - maxf(8.0 * s, 5.0) * 2.0) / row_h)), 0)
+ 
+ 
+-## The layout of the legend in `rect`: as many rows as fit, in order. Returns {rows: [{specs, label, y}], label_x, gh, fs, row_h, box}.
++## The layout of the legend in `rect`: as many rows as fit, in order, in one column, or side by side in two (o.legend_columns 2, more than four rows, no teaching sentence). Returns {rows: [{specs, label, y, dx, lx}], label_x
++## (the first column's words), gh, fs, row_h, box}. A row's glyphs start `dx` right of the first column's and its words at `lx`.
+ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dictionary:
+ 	var out := {"rows": [], "label_x": 0.0, "gh": 0.0, "fs": 0, "row_h": 0.0, "box": Rect2()}
+ 	if rect.size.y <= 0.0 or rect.size.x <= 0.0:
+@@ -463,17 +464,21 @@
+ 	var gh: float = maxf(24.0 * s, 20.0)
+ 	var row_h: float = maxf(gh, float(fs) * 1.4) + 4.0 * s
+ 	var pad: float = maxf(8.0 * s, 5.0)
+-	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h))
+ 	var all: Array = rows(m, preset, energy_style(m, o), styles(m, o))
+ 	if bool(o.get("legend_compact", false)):
+ 		all = compact_rows(m, all)
+ 	all = _wrap_teach(m, all, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style)
++	var cols: int = 2 if int(o.get("legend_columns", 1)) == 2 and all.size() > 4 else 1
++	for r0 in all:
++		if bool(r0.get("teach", false)):
++			cols = 1   # a sentence keeps the whole width
++	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols
+ 	# A larger Text size steps the words down, never below what Normal draws, until the legend's rows all fit its column, so a bigger setting hides as few controls as it can (Normal is as it was).
+ 	var fs_normal: int = maxi(int(round(18.0 * s)), int(UiLook.text_floor))
+ 	while UiText.size_mult > 1.0 and cap < all.size() and fs > fs_normal:
+ 		fs -= 1
+ 		row_h = maxf(gh, float(fs) * 1.4) + 4.0 * s
+-		cap = int(floor((rect.size.y - pad * 2.0) / row_h))
++		cap = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols
+ 	# A teaching sentence is never cut: its wrapped lines (and Guard's row, kept beside it) are all shown even when the column is short, so the box grows down past the rect for its moment.
+ 	var must := 0
+ 	for r in all:
+@@ -488,28 +493,49 @@
+ 	if shown.is_empty():
+ 		return out
+ 	var gap: float = maxf(8.0 * s, 5.0)
+-	var maxw: float = 0.0
+-	var full: Array = []
+-	for r in shown:
+-		var specs: Array = row_specs(m, r["acts"], preset, style)
+-		full.append(specs)
+-		maxw = maxf(maxw, _row_width(specs, gh, gap))
+-	# A row too wide for the column (a long chord) would crowd the words: cap the glyph block at 60% of the column.
+-	maxw = minf(maxw, rect.size.x * 0.6)
+-	var y: float = rect.position.y + pad
++	var per: int = ceili(float(shown.size()) / float(cols))
+ 	var placed: Array = []
+-	for i in range(shown.size()):
+-		placed.append({"specs": full[i], "label": shown[i]["label"], "held": bool(shown[i].get("held", false)), "dim": bool(shown[i].get("dim", false)), "note": str(shown[i].get("note", "")), "cell": str(shown[i].get("cell", "")), "beat": bool(shown[i].get("beat", false)), "stick": ["strike", "strike_mirror"].has(_act0(shown[i])) and not bool(shown[i].get("teach", false)), "y": y + row_h * 0.5})
+-		y += row_h
++	var label_first := 0.0
++	var box_w := 0.0
++	while true:
++		placed = []
++		var col_x := 0.0
++		for c in range(cols):
++			var part: Array = shown.slice(c * per, (c + 1) * per)
++			var maxw: float = 0.0
++			var full: Array = []
++			for r in part:
++				var specs: Array = row_specs(m, r["acts"], preset, style)
++				full.append(specs)
++				maxw = maxf(maxw, _row_width(specs, gh, gap))
++			# A row too wide for the column (a long chord) would crowd the words: cap the glyph block at 60% of the column.
++			maxw = minf(maxw, rect.size.x / float(cols) * 0.6)
++			var lx: float = rect.position.x + pad + col_x + maxw + gap
++			var y: float = rect.position.y + pad
++			var mine: Array = []
++			for i in range(part.size()):
++				mine.append({"specs": full[i], "label": part[i]["label"], "held": bool(part[i].get("held", false)), "dim": bool(part[i].get("dim", false)), "note": str(part[i].get("note", "")), "cell": str(part[i].get("cell", "")), "beat": bool(part[i].get("beat", false)), "stick": ["strike", "strike_mirror"].has(_act0(part[i])) and not bool(part[i].get("teach", false)), "y": y + row_h * 0.5, "dx": col_x, "lx": lx})
++				y += row_h
++			var wide: float = _widest_label(mine, fs)
++			if c == 0:
++				label_first = lx
++			box_w = lx - rect.position.x + wide + pad
++			col_x += maxw + gap + wide + gap * 2.0
++			placed.append_array(mine)
++		# Two columns that do not fit across (a large Text size, a long language) step the words down until they do; one column is as it was.
++		if cols == 1 or box_w <= rect.size.x or fs <= int(UiLook.text_floor):
++			break
++		fs -= 1
++		row_h = maxf(gh, float(fs) * 1.4) + 4.0 * s
+ 	out["rows"] = placed
+-	out["label_x"] = rect.position.x + pad + maxw + gap
++	out["label_x"] = label_first
+ 	out["gh"] = gh
+ 	out["fs"] = fs
+ 	out["row_h"] = row_h
+ 	out["gap"] = gap
+ 	out["pad"] = pad
+ 	out["preset"] = preset
+-	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, (out["label_x"] as float) - rect.position.x + _widest_label(placed, fs) + pad), float(placed.size()) * row_h + pad * 2.0))
++	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, box_w), float(mini(per, placed.size())) * row_h + pad * 2.0))
+ 	return out
+ 
+ 
+@@ -571,11 +597,12 @@
+ 	var shift: float = bx - box.position.x
+ 	UiIcons.rrect(ci, Rect2(bx, box.position.y, box.size.x, box.size.y), 8.0 * s, Color(UiLook.col(UiLook.SCRIM), UiLook.SCRIM_ALPHA * alpha), Color(UiLook.col(UiLook.EDGE), 0.25 * alpha), 1.2)   # SCRIM_ALPHA, not 0.5: the legend has no outline, so INK on it holds 4.5:1 over any scene (G20 row V5)
+ 	for r in p["rows"]:
+-		var x: float = rect.position.x + float(p["pad"]) + shift
++		var x0: float = rect.position.x + float(p["pad"]) + shift + float(r["dx"])   # this row's first glyph
++		var x: float = x0
+ 		if bool(r.get("held", false)):
+ 			# The stance held now: a bar on the box's edge by its row (a shape, not a colour).
+ 			var hb: float = float(p["row_h"]) * 0.7
+-			ci.draw_rect(Rect2(bx + 1.0, float(r["y"]) - hb * 0.5, maxf(3.0, 3.0 * s), hb), Color(UiLook.col(UiLook.INK), alpha))
++			ci.draw_rect(Rect2(bx + float(r["dx"]) + 1.0, float(r["y"]) - hb * 0.5, maxf(3.0, 3.0 * s), hb), Color(UiLook.col(UiLook.INK), alpha))
+ 		var beat_a: float = m.beat_ring if bool(r.get("beat", false)) else 0.0
+ 		var last_c := Vector2.ZERO
+ 		for sp in r["specs"]:
+@@ -589,17 +616,16 @@
+ 			draw_stage(ci, last_c, gh, m.cstage, m.cstage_of, fs, alpha)   # the charge stage: a steady digit on the strike stick's glyph (docs/ui/charge-stages.md section 8)
+ 		var dim_row: bool = bool(r.get("dim", false))
+ 		var ra: float = alpha * (0.45 if dim_row else 1.0)   # a row for a button with no move yet is greyed
+-		var lx: float = float(p["label_x"]) + shift
++		var lx: float = float(r["lx"]) + shift
+ 		var ly: float = float(r["y"]) - UiText.height(fs) * 0.5 + UiText.ascent(fs)
+ 		var lw: float = UiText.draw(ci, str(r["label"]), Vector2(lx, ly), fs, Color(UiLook.col(UiLook.INK), ra), -1)
+ 		if str(r.get("note", "")) != "":
+ 			UiText.draw(ci, str(r["note"]), Vector2(lx + lw + gap, ly), fs, Color(UiLook.col(UiLook.INK), maxf(ra, 0.5 * alpha)), -1)
+ 		# The press that did nothing: a short grey mark on this button's glyph.
+ 		if ack_a > 0.0 and str(r.get("cell", "")) == m.press_ack_cell and m.press_ack_kind != "":
+-			var gx: float = rect.position.x + float(p["pad"]) + shift
+-			draw_ack(ci, m.press_ack_kind, Vector2(gx + gh * 0.5, float(r["y"])), gh * 0.5, ack_a * alpha)
++			draw_ack(ci, m.press_ack_kind, Vector2(x0 + gh * 0.5, float(r["y"])), gh * 0.5, ack_a * alpha)
+ 		if str(r.get("cell", "")) != "":
+-			var gc := Vector2(rect.position.x + float(p["pad"]) + shift + gh * 0.5, float(r["y"]))
++			var gc := Vector2(x0 + gh * 0.5, float(r["y"]))
+ 			if m.charge_on and str(r["cell"]) == m.charge_cell:
+ 				draw_charge(ci, gc, gh * 0.62, charge_frac(m, bool(o.get("reduced_motion", false))), m.charge_cell == "b", alpha)
+ 			if lit_b(m) and str(r["cell"]) == "b":
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -828,6 +828,14 @@
+ 	return size_key if (UiData.feature("planet_map") and (size_key == UiLayout.MAP_AUTO or UiPlanetMap.SIZES.has(size_key))) else ""
+ 
+ 
++## Whose control legend sits under its nameplate (UiLayout.lift_slot): the second player's, while both seats of a Pile-On are played from this screen and the legend can show. Where it otherwise goes, under the
++## cards, is where that player's own body appears beside the first, and a legend is never drawn over a body (legend_clear). -1: nobody's.
++func _lift_want() -> int:
++	if hub.horde.is_empty() or hub.horde_away(0) or hub.horde_away(1) or _remote(1) or not _list_on() or bool(opts["touch_ui"]):
++		return -1
++	return 1
++
++
+ ## The control list can show: the planet map on Auto then never costs it a row.
+ func _list_on() -> bool:
+ 	return str(opts.get("control_hints", "auto")) != "off"
+@@ -925,6 +933,10 @@
+ 		for l in _all_layers():
+ 			if l != null:
+ 				l.invalidate()
++	var want_lift: int = _lift_want()
++	if want_lift != layout.lift_slot:
++		layout.lift_slot = want_lift
++		_last_size = Vector2.ZERO
+ 	_relayout()
+ 	var reduced: bool = bool(opts["reduced_motion"])
+ 	var cin: bool = hub.mode == UiEventHub.Mode.CINEMATIC
+@@ -5049,7 +5061,7 @@
+ func _legend_step(m: UiFighterModel, prompts_on: bool) -> void:
+ 	var s: int = clampi(m.slot, 0, 1)
+ 	var mode: String = str(opts["control_hints"])
+-	var raw: float = UiHints.legend_alpha(m, mode, prompts_on, hub.t_now - float(_hint_t0[s]))
++	var raw: float = UiHints.legend_alpha(m, mode, prompts_on, _legend_since(s))
+ 	_gate_step(_you_g[s], raw, mode != "auto" or m.ai)
+ 	var upright_kbd: bool = not (bool(opts["touch_ui"]) or layout.portrait)
+ 	# The legend is for a keyboard or a pad; on touch (or upright) it is simply never asked for, and the gate takes it away the way it takes any other.
+@@ -5324,7 +5336,8 @@
+ 	var hr: Rect2 = layout.hints[slot]
+ 	var lo: Dictionary = _o()
+ 	lo["legend_compact"] = _legend_compact(m)
+-	if m.form_shown and layout.form[slot].size.y > 0.0:
++	lo["legend_columns"] = _legend_columns(slot)
++	if m.form_shown and layout.form[slot].size.y > 0.0 and slot != layout.lift_slot:   # (a lifted legend is above the chip)
+ 		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
+ 		var top: float = layout.form[slot].end.y + 12.0 * layout.s
+ 		hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
+@@ -5337,7 +5350,7 @@
+ 	var over := false
+ 	var hr: Rect2 = layout.hints[s]
+ 	if anchor_fn.is_valid() and hr.size.y > 0.0:
+-		if m.form_shown and layout.form[s].size.y > 0.0:
++		if m.form_shown and layout.form[s].size.y > 0.0 and s != layout.lift_slot:
+ 			var top: float = layout.form[s].end.y + 12.0 * layout.s
+ 			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
+ 		var bodies: Array = []
+@@ -5348,6 +5361,7 @@
+ 		if not bodies.is_empty():
+ 			var lo: Dictionary = _o()
+ 			lo["legend_compact"] = _legend_compact(m)
++			lo["legend_columns"] = _legend_columns(s)
+ 			var box: Rect2 = UiHints.screen_box(m, hr, layout.s, lo)
+ 			for bb2 in bodies:
+ 				over = over or (box.size.x > 0.0 and box.intersects(bb2))
+@@ -5365,7 +5379,22 @@
+ func _legend_compact(m: UiFighterModel) -> bool:
+ 	if not UiData.feature("minimal_hud") or str(opts["control_hints"]) == "always" or hub.sim_paused:
+ 		return false
+-	return hub.t_now - float(_hint_t0[clampi(m.slot, 0, 1)]) >= float(UiHints.data().get("intro_seconds", 12))
++	return _legend_since(m.slot) >= float(UiHints.data().get("intro_seconds", 12))
++
++
++## A lifted legend lies side by side in two columns, so that it ends above the fight (UiLayout.lift_slot).
++func _legend_columns(slot: int) -> int:
++	return 2 if slot == layout.lift_slot else 1
++
++
++## Seconds since this column's full legend came up, as its timers read them. A lifted legend keeps every row until `intro_seconds_lifted` (ui/data/hints.json), longer than the usual `intro_seconds`.
++func _legend_since(slot: int) -> float:
++	var t: float = hub.t_now - float(_hint_t0[clampi(slot, 0, 1)])
++	if slot != layout.lift_slot:
++		return t
++	var usual: float = float(UiHints.data().get("intro_seconds", 12))
++	var extra: float = maxf(float(UiHints.data().get("intro_seconds_lifted", usual)) - usual, 0.0)
++	return t if t < 0.0 else maxf(t - extra, 0.0)
+ 
+ 
+ ## The form-ready chips (UiFormPrompt): shown while a form is ready and the fighter is free, pulsed by the layer's scale and alpha (no redraw), with a
+--- a/ui/data/hints.json
++++ b/ui/data/hints.json
+@@ -3,6 +3,7 @@
+   "note": "The on-screen control hints shown during play (docs/ui/hud-spec.md section 22) and the YOU labels. One scheme per control layout, named by the layout's id in data/input/layouts.json (kb-solo, kb-shared-p1, kb-shared-p2, arena, simple-pad); the HUD picks the scheme from the player's device and preset and falls back to 'today'. A row is an action (or a group) and a short word; the glyph drawn is the active layout's own binding for that action (the keys or buttons Controls wrote in layouts.json), so a remap shows the player's own controls. A row for an action the layout does not bind is skipped. A row with only_when_avail shows only while the fighter can use that action (Transform, while a form is ready). The touch layout has no legend: its buttons are on screen. intro_seconds: how long the hints show at the start of every match (the last two seconds fade) unless prompts are on or the control_hints option is always.",
+   "you": { "single": "YOU", "pair": ["P1", "P2"] },
+   "intro_seconds": 12,
++  "intro_seconds_lifted": 15,
+   "schemes": {
+     "today": {
+       "rows": [
+--- a/localization/pseudo/ui/data/hints.json
++++ b/localization/pseudo/ui/data/hints.json
+@@ -9,6 +9,7 @@
+     ]
+   },
+   "intro_seconds": 12,
++  "intro_seconds_lifted": 15,
+   "schemes": {
+     "today": {
+       "rows": [
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -1495,6 +1495,7 @@
+ 	_ok(out.is_empty() and tried >= 60, "horde: the banner, the six cards and the mode list fit at every size and text step (%d tried; %s)" % [tried, str(out.slice(0, 6))])
+ 	await _horde_away_rules()
+ 	await _horde_cards_rules()
++	await _lifted_legend_rules()
+ 	UiData.horde_override = null
+ 	UiData.horde_waves_override = -1
+ 	UiData.set_feature("menu_modes", modes_before)
+@@ -16575,6 +16576,8 @@
+ ## so player two had no plate and no control hints, and the check could not see it because it sent the cue by hand. These rows run the game's own scene and its own starts and send no cue. Last in the run: the
+ ## scene sets things no later row should inherit.
+ func _horde_real_start_rules() -> void:
++	SimInputData.load_data()   # the game's own controls and features, as shipped: the older rules above pin switches off
++	UiData.reload()
+ 	var was_override = UiData.horde_override
+ 	var was_path: String = UiPrefs.path
+ 	var was_min: bool = UiData.feature("minimal_hud")
+@@ -16679,6 +16682,24 @@
+ 	hud.hub.horde = {}
+ 	await run.call(2)
+ 	_ok(hud.hub.horde.get("present", {}) == {0: true, 1: true} and hud._l_plate[1].sig != null, "real start: a HUD that has heard no cue knows both players are in from the state (%s)" % str(hud.hub.horde.get("present", "-")))
++	# The first 14 seconds with both standing still, legend_clear on as shipped: the second player's legend is up (at 1280 by 720, where their body comes nearest to it).
++	UiData.set_feature("legend_clear", true)
++	await start.call("menu two", 0)
++	var up := [0, 0]
++	var guard14 := 0
++	var last_tick: int = main.host.S.tick
++	var from: int = last_tick
++	while main.host.S.tick - from < 840 and guard14 < 20000:
++		guard14 += 1
++		if hud.is_howto_open():
++			hud.hide_howto()
++		main.host.paused = false
++		await process_frame
++		var dt: int = maxi(main.host.S.tick - last_tick, 0)
++		last_tick = main.host.S.tick
++		up[0] += dt
++		up[1] += dt if hud._l_hints[1].sig != null else 0
++	_ok(up[0] >= 840 and up[1] * 10 >= up[0] * 9, "real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (%d of %d ticks)" % [up[1], up[0]])
+ 	hud.lan.in_match = false
+ 	hud.lan_link = null
+ 	main.queue_free()
+@@ -16691,3 +16712,88 @@
+ 	if FileAccess.file_exists(UiPrefs.path):
+ 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+ 	UiPrefs.path = was_path
++
++
++## Two-player Pile-On: the second player's control legend sits directly under their nameplate, side by side in two columns (the EP, 2026-12-12). Under the cards, where it was, their own body appears beside the first player's and
++## legend_clear rightly draws nothing over it. Layout rows only; _horde_real_start_rules counts it through the game's own Start.
++func _lifted_legend_rules() -> void:
++	var was_min: bool = UiData.feature("minimal_hud")
++	UiData.set_feature("minimal_hud", true)   # as shipped
++	var places := PackedStringArray()
++	var rooms := PackedStringArray()
++	var spills := PackedStringArray()
++	var tried := 0
++	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
++		for step in [1.0, 1.25, 1.5]:
++			var hud: UiHud = await _lan_hud(sz)
++			hud.set_option("text_size", step)
++			hud.hub.set_horde_seats([true, true])
++			for i in range(3):
++				hud.advance(1.0 / 60.0)
++			for pad in [false, true]:
++				var m: UiFighterModel = hud.hub.model(1)
++				m.device = "pad0" if pad else "kbd"
++				for always in [false, true]:
++					hud.set_option("control_hints", "always" if always else "auto")
++					hud.advance(1.0 / 60.0)
++					tried += 1
++					var lay: UiLayout = hud.layout
++					var lo: Dictionary = hud._o()
++					lo["legend_columns"] = hud._legend_columns(1)
++					var box: Rect2 = UiHints.screen_box(m, lay.hints[1], lay.s, lo)
++					var shown: int = (UiHints.plan(m, lay.hints[1], lay.s, lo)["rows"] as Array).size()
++					var all: int = UiHints.rows(m, UiHints.preset_id(m, lo), UiHints.energy_style(m, lo), UiHints.styles(m, lo)).size()
++					var tag: String = "%s %s %s %s" % [str(sz), str(step), "pad" if pad else "keys", "always" if always else "auto"]
++					var laid: Dictionary = UiHints.plan(m, lay.hints[1], lay.s, lo)
++					for r in laid["rows"]:
++						var words: String = str(r["label"]) + (("  " + str(r["note"])) if str(r.get("note", "")) != "" else "")
++						var over: float = float(r["lx"]) + UiText.width(words, int(laid["fs"])) - (laid["box"] as Rect2).end.x
++						if over > 0.5:
++							spills.append("%s: %s by %.0f px" % [tag, words, over])
++					var gap: float = 12.0 * lay.s
++					if lay.lift_slot != 1 or not is_equal_approx(box.position.y, lay.plate[1].end.y + gap) or not is_equal_approx(box.end.x, lay.plate[1].end.x) or shown != all or hud._l_hints[1].sig == null:
++						places.append("%s: slot %d, box %s, plate %s, %d of %d rows" % [tag, lay.lift_slot, str(box), str(lay.plate[1]), shown, all])
++					var hit := PackedStringArray()
++					for pair in [["plate", lay.plate[1]], ["cards", lay.cards[1]], ["prompts", lay.prompts[1]], ["face", lay.face[1]], ["speech", lay.bark[1]], ["damage chip", lay.damage_chip], ["banner", UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last"))]]:
++						if (pair[1] as Rect2).size.y > 0.0 and box.intersects(pair[1]):
++							hit.append(str(pair[0]))
++					if not hit.is_empty() or not Rect2(Vector2.ZERO, lay.vp).encloses(box) or lay.cards[1].end.y > lay.bark[1].position.y or (lay.prompts[1].size.y > 0.0 and lay.prompts[1].end.y > lay.bark[1].position.y):
++						rooms.append("%s: meets %s, box %s, cards %s, prompts %s" % [tag, str(hit), str(box), str(lay.cards[1]), str(lay.prompts[1])])
++			hud.queue_free()
++			await process_frame
++	_ok(places.is_empty() and tried == 36, "lifted legend: directly under player two's plate, at its outer edge, with every control, at three sizes and three text steps, keys and pad, Auto and Always (%d tried; %s)" % [tried, str(places.slice(0, 4))])
++	_ok(spills.is_empty(), "lifted legend: every row's words end inside its box (%s)" % str(spills.slice(0, 4)))
++	_ok(rooms.is_empty(), "lifted legend: it meets no plate, card row, prompt row, face, speech lane, damage chip or wave banner, and the column under it still fits (%s)" % str(rooms.slice(0, 4)))
++	# Who gets it, and for how long.
++	var h: UiHud = await _lan_hud(Vector2(1280, 720))
++	var settle := func() -> void:
++		for i in range(3):
++			h.advance(1.0 / 60.0)
++	settle.call()
++	var versus: bool = h.layout.lift_slot == -1 and h._legend_columns(1) == 1
++	h.hub.set_horde_seats([true, false])
++	settle.call()
++	var alone: bool = h.layout.lift_slot == -1
++	h.hub.set_horde_seats([true, true])
++	settle.call()
++	var both: bool = h.layout.lift_slot == 1 and h._legend_columns(0) == 1
++	h.set_option("control_hints", "off")
++	settle.call()
++	var off: bool = h.layout.lift_slot == -1
++	h.set_option("control_hints", "auto")
++	h.lan.in_match = true   # a network host: the second player is on the other PC
++	settle.call()
++	var remote: bool = h.layout.lift_slot == -1
++	h.lan.in_match = false
++	h.set_option("hud_sides", "follow")
++	settle.call()
++	_ok(versus and alone and both and off and remote and h.layout.lift_slot == 1, "lifted legend: only player two's, only while both of a Pile-On play on this screen with Control hints on (versus %s, alone %s, both %s, off %s, remote %s)" % [str(versus), str(alone), str(both), str(off), str(remote)])
++	# The full legend lasts past the usual 12 seconds for the lifted one.
++	h.hub.t_now = 13.5
++	h._hint_t0 = [0.0, 0.0]
++	var long: bool = h._legend_compact(h.hub.model(0)) and not h._legend_compact(h.hub.model(1)) and h._legend_since(1) < 12.0
++	h.hub.t_now = 15.5
++	_ok(long and h._legend_compact(h.hub.model(1)), "lifted legend: every row stays for 15 seconds, where the other column's goes compact at 12")
++	h.queue_free()
++	await process_frame
++	UiData.set_feature("minimal_hud", was_min)
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1672,3 +1672,6 @@
+ 
+ ## 90. Known latent issue: the shown push mode with `struggle.pushMode` off
+ With the sim's `struggle.pushMode` switched off (Game Design's data), the sim takes the face button for the struggle, but the HUD still teaches and shows the player's **Beam struggle push** option. It does not happen while the switch is on, as shipped. No fix yet (the EP, 2026-11-30); the fix would be for the HUD to read the switch and show the face buttons when it is off.
++
++## 91. Pile-On, two players: the second player's legend sits under their plate (the EP, 2026-12-12)
++Under the cards, where a column's legend goes, the second player's own body appears beside the first player's, and a legend is never drawn over a body (section 73). While both seats of a Pile-On are played on this screen and Control hints are not Off, the second player's legend is **directly under their nameplate, in two columns**, right-aligned to the plate; their cards, prompt row and form chip start under it (`UiLayout.lift_slot`, set by `UiHud._lift_want`). It is anchored to the plate, so it does not depend on where the camera puts anyone. It keeps every row for `intro_seconds_lifted` (15, `ui/data/hints.json`) before going compact; the other column keeps `intro_seconds` (12). On a network match only the joiner has it (the host does not draw the friend's legend). Words that do not fit across step the text down, to the text floor; in the pseudo-locale the longest still run past the box at 1280 by 720. Unchanged: touch, portrait, Versus, one player, later matches (where no full legend shows). Checks: `_lifted_legend_rules` and `_horde_real_start_rules` in `hud_check`.
+--- a/docs/ui/horde-ui.md
++++ b/docs/ui/horde-ui.md
+@@ -7,6 +7,7 @@
+ - **The mode list** has the mode ready, with Narrative's words (Legal passed them, RL-378): the name **"Pile-On"** (a placeholder: Orb picks; it is one word, `prompt.horde_label` in `ui/data/terms.json`) and "Clear eight waves of weaker fighters, alone or with a friend."
+ - **Setup:** the same page as against the computer (your device and fighter, the computer's level, the boxes). Its second fighter row reads "Player 2 fighter" (a second player may join the run). Start sends the match with `mode: "horde"` and one player; a second player joins as in any one-player match, and the sim's join cue does the rest.
+ - **The wave banner**, on each `horde_wave`: **WAVE n OF 8**, and **LAST WAVE** on the last. The total is the data's number of waves.
++- **Player two's control legend sits under their plate**, in two columns, while both play on this screen (`docs/ui/hud-spec.md` section 91).
+ - **An away place shows nothing.** A seat nobody plays (or a player who left) and a pack place with no body in it are parked far above the fight, so UI draws none of what belongs to them: no plate, no legend, no prompt row, no YOU mark, no distance pointer (with a seat away there is no rival to point at) and no edge marker for the camera's list of bodies left out. A pack body's marker shows from its arrival, stays while it flies after a launch, and goes when it is dropped or lands. In a match with no horde cue (every other match) nothing changes: all of it is read from `hub.horde`, which is empty until a horde cue arrives.
+ - **Five bodies, two columns.** Wound cards and bark lanes belong to the two seats. A pack body has no card column (its wound cards are not drawn), and a line it spoke would show in the second lane. The world card draws as in any match.
+ - **A shot with nobody to shoot at** (the kept target, Encounter's `w11-kept-target`, behind its own switch): the sim refuses the press and sends `press_refused` with source `horde_none`. It says **No target** in the refusal words' place (the legend's teaching row, 1.5 s, the first three times per match, never over a fighter), through `prompt.refuse_horde_none`. A placeholder: Legal reads it.

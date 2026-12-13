@@ -828,6 +828,14 @@ func _map_size() -> String:
 	return size_key if (UiData.feature("planet_map") and (size_key == UiLayout.MAP_AUTO or UiPlanetMap.SIZES.has(size_key))) else ""
 
 
+## Whose control legend sits under its nameplate (UiLayout.lift_slot): the second player's, while both seats of a Pile-On are played from this screen and the legend can show. Where it otherwise goes, under the
+## cards, is where that player's own body appears beside the first, and a legend is never drawn over a body (legend_clear). -1: nobody's.
+func _lift_want() -> int:
+	if hub.horde.is_empty() or hub.horde_away(0) or hub.horde_away(1) or _remote(1) or not _list_on() or bool(opts["touch_ui"]):
+		return -1
+	return 1
+
+
 ## The control list can show: the planet map on Auto then never costs it a row.
 func _list_on() -> bool:
 	return str(opts.get("control_hints", "auto")) != "off"
@@ -925,6 +933,10 @@ func _update_layers() -> void:
 		for l in _all_layers():
 			if l != null:
 				l.invalidate()
+	var want_lift: int = _lift_want()
+	if want_lift != layout.lift_slot:
+		layout.lift_slot = want_lift
+		_last_size = Vector2.ZERO
 	_relayout()
 	var reduced: bool = bool(opts["reduced_motion"])
 	var cin: bool = hub.mode == UiEventHub.Mode.CINEMATIC
@@ -5049,7 +5061,7 @@ func _you_alpha(m: UiFighterModel) -> float:
 func _legend_step(m: UiFighterModel, prompts_on: bool) -> void:
 	var s: int = clampi(m.slot, 0, 1)
 	var mode: String = str(opts["control_hints"])
-	var raw: float = UiHints.legend_alpha(m, mode, prompts_on, hub.t_now - float(_hint_t0[s]))
+	var raw: float = UiHints.legend_alpha(m, mode, prompts_on, _legend_since(s))
 	_gate_step(_you_g[s], raw, mode != "auto" or m.ai)
 	var upright_kbd: bool = not (bool(opts["touch_ui"]) or layout.portrait)
 	# The legend is for a keyboard or a pad; on touch (or upright) it is simply never asked for, and the gate takes it away the way it takes any other.
@@ -5324,7 +5336,8 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 	var hr: Rect2 = layout.hints[slot]
 	var lo: Dictionary = _o()
 	lo["legend_compact"] = _legend_compact(m)
-	if m.form_shown and layout.form[slot].size.y > 0.0:
+	lo["legend_columns"] = _legend_columns(slot)
+	if m.form_shown and layout.form[slot].size.y > 0.0 and slot != layout.lift_slot:   # (a lifted legend is above the chip)
 		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
 		var top: float = layout.form[slot].end.y + 12.0 * layout.s
 		hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
@@ -5337,7 +5350,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 	var over := false
 	var hr: Rect2 = layout.hints[s]
 	if anchor_fn.is_valid() and hr.size.y > 0.0:
-		if m.form_shown and layout.form[s].size.y > 0.0:
+		if m.form_shown and layout.form[s].size.y > 0.0 and s != layout.lift_slot:
 			var top: float = layout.form[s].end.y + 12.0 * layout.s
 			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
 		var bodies: Array = []
@@ -5348,6 +5361,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 		if not bodies.is_empty():
 			var lo: Dictionary = _o()
 			lo["legend_compact"] = _legend_compact(m)
+			lo["legend_columns"] = _legend_columns(s)
 			var box: Rect2 = UiHints.screen_box(m, hr, layout.s, lo)
 			for bb2 in bodies:
 				over = over or (box.size.x > 0.0 and box.intersects(bb2))
@@ -5365,7 +5379,22 @@ func _legend_covers(m: UiFighterModel) -> bool:
 func _legend_compact(m: UiFighterModel) -> bool:
 	if not UiData.feature("minimal_hud") or str(opts["control_hints"]) == "always" or hub.sim_paused:
 		return false
-	return hub.t_now - float(_hint_t0[clampi(m.slot, 0, 1)]) >= float(UiHints.data().get("intro_seconds", 12))
+	return _legend_since(m.slot) >= float(UiHints.data().get("intro_seconds", 12))
+
+
+## A lifted legend lies side by side in two columns, so that it ends above the fight (UiLayout.lift_slot).
+func _legend_columns(slot: int) -> int:
+	return 2 if slot == layout.lift_slot else 1
+
+
+## Seconds since this column's full legend came up, as its timers read them. A lifted legend keeps every row until `intro_seconds_lifted` (ui/data/hints.json), longer than the usual `intro_seconds`.
+func _legend_since(slot: int) -> float:
+	var t: float = hub.t_now - float(_hint_t0[clampi(slot, 0, 1)])
+	if slot != layout.lift_slot:
+		return t
+	var usual: float = float(UiHints.data().get("intro_seconds", 12))
+	var extra: float = maxf(float(UiHints.data().get("intro_seconds_lifted", usual)) - usual, 0.0)
+	return t if t < 0.0 else maxf(t - extra, 0.0)
 
 
 ## The form-ready chips (UiFormPrompt): shown while a form is ready and the fighter is free, pulsed by the layer's scale and alpha (no redraw), with a

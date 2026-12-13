@@ -47,6 +47,9 @@ var map_trim := 0.0                          # px taken off the disc so the butt
 var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+var lift_slot: int = -1                      # the slot whose control legend sits directly under its nameplate, the rest of its column below (the second player of a two-player Pile-On, whose body appears where the legend otherwise goes); -1: none. The HUD sets it before compute. Landscape, not touch
+const LIFT_ROWS := 6                         # the legend's room there, in rows of its two columns (twelve controls)
+const LIFT_WIDE := 1.6                       # ... and the most it may take across, in columns: two side by side reach inward of the plate (the box is only as wide as its words)
 var form: Array = [Rect2(), Rect2()]         # each column's form-ready chip (UiFormPrompt): top of the legend's space under the prompt row, or empty where it does not fit (portrait, a cramped touch screen)
 var swapped := false                         # slot 0 is on the right: the fighter on the left of the screen is slot 1
 var touch_grid := false                      # touch: the stance ring is a 2 by 2 grid because the column is too narrow for four targets in a row
@@ -215,12 +218,15 @@ func _place_faces() -> void:
 		var left: bool = p.get_center().x < vp.x * 0.5
 		var top: float = (prompts[i].end.y if prompts[i].size.y > 0.0 else maxf(cards[i].end.y, silhouette[i].end.y)) + gap
 		# The legend keeps every row if a face at least two thirds of the wanted size still fits; if not, the face wins down to the legend's three rows.
-		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not touch_ui else [[0.0, min_side]]
+		var lifted: bool = lift_slot == i and not touch_ui   # (after the swap, so by slot)
+		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not (touch_ui or lifted) else [[0.0, min_side]]
 		if left and map.size.y > 0.0 and map != ring:
 			tries = []   # the planet map has taken this column's spare height: the speaker's face stays inside the speech panel, and the legend keeps the room
 		for tr in tries:
 			var obstacles: Array = fixed.duplicate()
-			if not touch_ui:
+			if lifted:
+				obstacles.append(hints[i])
+			elif not touch_ui:
 				obstacles.append(Rect2(p.position.x, top, p.size.x, float(tr[0]) + gap))
 			var side: float = minf(desired, p.size.x * 0.85)
 			while side >= maxf(float(tr[1]), min_side):
@@ -237,7 +243,7 @@ func _place_faces() -> void:
 				side *= 0.93
 			if face[i].size.y > 0.0:
 				break
-		if face[i].size.y > 0.0 and hints[i].size.y > 0.0:
+		if face[i].size.y > 0.0 and hints[i].size.y > 0.0 and not lifted:
 			var hh: float = face[i].position.y - gap - hints[i].position.y
 			hints[i] = Rect2(hints[i].position.x, hints[i].position.y, hints[i].size.x, maxf(hh, 0.0))
 
@@ -435,6 +441,11 @@ func _fits() -> bool:
 	return true
 
 
+## Whether column `side` (0 the left, before the sides are swapped for a slot) is the one whose legend sits under its plate.
+func _lifted(side: int) -> bool:
+	return lift_slot >= 0 and not touch_ui and side == (1 - lift_slot if swapped else lift_slot)
+
+
 const MAP_COLUMN_MOST := 0.25   # the planet map's height, at most, as a share of the screen's
 var col_cap: float = 0.0   # split_fit: the edge columns (plates, cards, prompts, legend) are no wider than this while a 70/30 split is on (0: no cap)
 
@@ -459,6 +470,12 @@ func _landscape() -> void:
 		var left: bool = i == 0
 		if left and md > 0.0:
 			col_top += md + gap
+		if _lifted(i):
+			var fs_l: int = UiText.px(18.0, s)
+			var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs_l) * 1.4) + 4.0 * s
+			var wide: float = col_w * LIFT_WIDE
+			hints[i] = Rect2(p.position.x if left else p.end.x - wide, col_top, wide, float(LIFT_ROWS) * row_h + 2.0 * maxf(8.0 * s, 5.0) + 1.0)   # (a pixel over: the rows are counted back from this height)
+			col_top = hints[i].end.y + gap
 		var sil_x: float = p.position.x if left else p.end.x - sil_w
 		silhouette[i] = Rect2(sil_x, col_top, sil_w, sil_h if silhouette_on else 0.0)
 		var cx0: float = (sil_x + sil_w + gap) if left else p.position.x
@@ -509,6 +526,8 @@ func _landscape() -> void:
 	# The control-hint legend: the rest of the column under the prompt row, down to the bark lane. Not on touch (its controls are on screen).
 	if not touch_ui:
 		for i in range(2):
+			if _lifted(i):
+				continue   # already under its plate
 			var hy: float = prompts[i].end.y + gap
 			var hh: float = bark[i].position.y - gap - hy
 			if hh > 0.0:

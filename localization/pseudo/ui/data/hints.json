@@ -9,6 +9,7 @@
     ]
   },
   "intro_seconds": 12,
+  "intro_seconds_lifted": 15,
   "schemes": {
     "today": {
       "rows": [
