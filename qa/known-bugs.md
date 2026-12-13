@@ -343,6 +343,18 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **Verdict:** **open, fails our gate.** Kept apart from GB-024 because the calm camera already acts here (the player is flying fast and the picture follows), so the two-player fix is not expected to close it.
 **Owner:** **Camera** (can the calm camera follow more gently in a fast flight among pale houses?). **Horizon:** Orb's Pile-On build, one player. **Watched by:** not yet; QA asks for an eighth Pile-On clip. **Closing step:** that clip reads at or under 2.5 at both sizes, neither stricter reading over 3, with the camera as it ships.
 
+### GB-026: Pile-On: "Play again" drops player two
+
+**Found by:** QA's smoke test of the built program e6109a2bc, 2026-12-13 (`docs/qa/runs/e6109a2bc/smoke/README.md`). Seen in the program with simulated pads; not yet by a person.
+**What:** after a two-player Pile-On, Play again on the result card starts with player two's seat empty (plate and hints gone, a "left" note, the join prompt up). One press on pad two brings them back. By reading: the Pile-On setup page has no two-player choice, so Play again re-sends one player (`ui/hud/ui_hud.gd` "again", `render/core/main.gd` `_on_menu_started`).
+**Severity:** S3 (a one-press workaround). **Owner:** UI and Rendering. **Horizon:** private (Orb's tests with a second player). **Closing step:** in a built program, Play again after a two-player run keeps both in from the first tick.
+
+### GB-027: a saved report gets no copy of the game's log in a run with no errors
+
+**Found by:** the same smoke test, 2026-12-13.
+**What:** `UiReportLogs.copy_into` runs when the report is saved, but the exported program has not yet written its log to disk (it reads as 0 characters), so nothing is copied. A line on the error stream flushes the log and the copy then works. The match file itself saves.
+**Severity:** S4. **Owner:** UI (with Tools for the export setting). **Horizon:** private. **Closing step:** in a built program, F9 in a run with no errors writes `log-this-run.log` beside the report.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.

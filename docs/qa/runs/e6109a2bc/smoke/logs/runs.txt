@@ -1,0 +1,9 @@
+run solo exit=0 wall=419s at 14:40
+load after 54
+run two exit=0 wall=385s at 14:46
+load after 55
+run ai exit=0 wall=314s at 14:52
+load after 22
+run aiback exit=0 wall=48s at 14:52
+load after 43
+run logs exit=0 wall=44s at 14:54

@@ -1,0 +1,27 @@
+Q start case=solo data_in_scratch=true
+Q main after 6140 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 18271 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=23 keys=26 wrong=0 (read from the program's own pack)
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["p1", "f1", "ai", "f2", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q slow 121ms T=0.1 tick=6 wave=0
+Q match mode=horde load_ms=2319 seed=14353801 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q wave 1 at 0 s felled=0 hp=[1600.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 2 at 34 s felled=36 hp=[1595.0, 1600.0] downs=[0, 0] p2_out=true
+Q pause_list one-player pile-on humans=1 model_ai=[false, true, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"]
+Q wave 2 at 0 s felled=36 hp=[1595.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 3 at 38 s felled=72 hp=[1571.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 4 at 79 s felled=110 hp=[1537.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 5 at 125 s felled=150 hp=[1498.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 6 at 177 s felled=192 hp=[1436.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 7 at 235 s felled=236 hp=[1373.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 8 at 292 s felled=282 hp=[1312.0, 1600.0] downs=[0, 0] p2_out=true
+Q result solo how=ended T=382.3 ticks=22938 wave=8 felled=334 horde_t=382.3 over=1 hp=[1220.0, 1600.0] downs=[0, 0] head='Wave 8 cleared' line='You cleared all eight waves.'
+Q watch {"first_hint":[0.23,-1.0],"first_plate":[0.23,-1.0],"frames":22885,"hints":[7692,0],"in_at":[0.23,-1.0],"lastT":0.0,"note":{},"plate":[22885,0],"tag":"solo"}
+Q over_list ["again", "save", "menu", "feedback", "quit"]
+Q save_status 'Report saved: solo-e6109a2-main-20261213-144026-save.json'
+Q quit_question rows=["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[3209.9,"T=0.0 tick=0"],"menu":[72.2,"T=385.3 tick=23118 wave=8"],"play":[121.0,"T=0.1 tick=6 wave=0"]} play_frames=23081 over33=28 over100=1

@@ -1,0 +1,40 @@
+Q start case=two data_in_scratch=true
+Q main after 5836 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 16978 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=23 keys=26 wrong=0 (read from the program's own pack)
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["p1", "f1", "ai", "f2", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q slow 134ms T=0.1 tick=6 wave=0
+Q slow 389ms T=0.2 tick=12 wave=0
+Q match mode=horde load_ms=2919 seed=11235391 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q seats before_join p1_ai=false p2_ai=true p1_out=false p2_out=true devices=["pad", "kb"] claimed=[true, false]
+Q before_join joinable=true p2_out=true join_due=true plate2=false hint2=false
+Q join pressed_at_T=1.83 joined=true now_T=2.03
+Q seats after_join p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q watch {"first_hint":[1.83,3.77],"first_plate":[1.83,1.87],"frames":612,"hints":[97,205],"in_at":[1.83,1.87],"lastT":0.0,"note":{"joined":156},"plate":[612,610],"tag":"join"}
+Q wave 1 at 0 s felled=29 hp=[1593.0, 1596.0] downs=[0, 0] p2_out=false
+Q wave 2 at 13 s felled=36 hp=[1591.0, 1593.0] downs=[0, 0] p2_out=false
+Q wave 3 at 48 s felled=90 hp=[1568.0, 1578.0] downs=[0, 0] p2_out=false
+Q wave 4 at 85 s felled=147 hp=[1552.0, 1557.0] downs=[0, 0] p2_out=false
+Q wave 5 at 124 s felled=207 hp=[1533.0, 1539.0] downs=[0, 0] p2_out=false
+Q wave 6 at 167 s felled=270 hp=[1501.0, 1510.0] downs=[0, 0] p2_out=false
+Q wave 7 at 213 s felled=336 hp=[1463.0, 1487.0] downs=[0, 0] p2_out=false
+Q wave 8 at 259 s felled=406 hp=[1411.0, 1453.0] downs=[0, 0] p2_out=false
+Q result two how=ended T=315.3 ticks=18919 wave=8 felled=485 horde_t=315.3 over=1 hp=[1393.0, 1392.0] downs=[0, 0] head='Wave 8 cleared' line='You cleared all eight together.'
+Q watch {"first_hint":[12.03,12.03],"first_plate":[12.03,12.03],"frames":18153,"hints":[5050,4181],"in_at":[12.03,12.03],"lastT":0.0,"note":{},"plate":[18153,18153],"tag":"first_run"}
+Q over_list ["again", "save", "menu", "feedback", "quit"]
+Q save_status 'Report saved: solo-e6109a2-main-20261213-144617-save.json'
+Q again at_start hordeOn=true p1_ai=false p2_ai=true p1_out=false p2_out=true devices=["pad", "kb"] claimed=[true, false]
+Q again after_10s_player_two_not_pressing p1_ai=false p2_ai=true p1_out=false p2_out=true devices=["pad", "kb"] claimed=[true, false] plate2=false hint2=false join_due=true
+Q watch {"first_hint":[2.53,-1.0],"first_plate":[0.2,-1.0],"frames":600,"hints":[325,0],"in_at":[0.2,-1.0],"lastT":0.0,"note":{"left":141},"plate":[600,0],"tag":"play_again"}
+Q again rejoin p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q watch {"first_hint":[11.68,12.27],"first_plate":[10.22,10.25],"frames":312,"hints":[147,61],"in_at":[10.22,10.25],"lastT":0.0,"note":{"joined":156},"plate":[312,310],"tag":"rejoin"}
+Q wave 1 at 0 s felled=20 hp=[1596.0, 1589.0] downs=[0, 0] p2_out=false
+Q wave 2 at 16 s felled=36 hp=[1595.0, 1589.0] downs=[0, 0] p2_out=false
+Q report_key F9 pressed mid-match
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"] humans=2 model_ai=[false, false, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[2989.3,"T=0.0 tick=0"],"menu":[63.2,"T=318.3 tick=19099 wave=8"],"play":[389.2,"T=0.2 tick=12 wave=0"]} play_frames=20943 over33=24 over100=2

@@ -1,0 +1,16 @@
+Q start case=ai data_in_scratch=true
+Q main after 5968 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 16627 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=23 keys=26 wrong=0 (read from the program's own pack)
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=solo rows=["p1", "f1", "ai", "f2", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q match mode=solo load_ms=2038 seed=11522311 hordeOn=false bodies=2 p1_ai=false p2_ai=true p2_out=false
+Q result ai how=ended T=238.4 ticks=16828 ko=true no_contest=false winner=1
+Q watch {"first_hint":[0.0,-1.0],"first_plate":[0.0,0.0],"frames":16793,"hints":[8799,0],"in_at":[0.0,0.0],"lastT":0.0,"note":{},"plate":[16793,16793],"tag":"ai"}
+Q over_list ["again", "save", "menu", "feedback", "quit"]
+Q save_status 'Report saved: solo-e6109a2-main-20261213-145207-save.json'
+Q quit_question rows=["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[2912.8,"T=0.0 tick=0"],"menu":[30.7,"T=0.0 tick=11"],"play":[71.7,"T=0.0 tick=46"]} play_frames=16989 over33=18 over100=0
