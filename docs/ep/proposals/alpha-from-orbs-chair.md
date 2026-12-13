@@ -6,7 +6,7 @@ The job that sets the friends' date is still the tester-safety readings. It isn'
 
 ## 1. What I'd be proud to hand a friend
 
-1. **Pile-On, alone.** Orb said the mode "feels great", above all knocking weak enemies into buildings with heavies. Since then it has a calm picture, a target that stays yours, enemies that take a one-two-three, and rooftop smashes. If tonight's play confirms it, this is the thing to show first.
+1. **Pile-On, alone.** Orb liked the mode, above all knocking weak enemies into buildings with heavies (the EP's relay of 10 December; not a quote). Since then it has a calm picture, a target that stays yours, enemies that take a one-two-three, and rooftop smashes. If tonight's play confirms it, this is the thing to show first.
 2. **A planet you fly round.** It wraps, it is generated, towns carry their damage, and the small globe draws where you flew. Nothing else looks like it.
 3. **A fight with weight.** Three strengths, launches, a beam struggle Orb liked the look of.
 4. **It behaves like a real game on a controller.** Menus with one lit row, settings that survive a restart, a report button, an honest first screen.

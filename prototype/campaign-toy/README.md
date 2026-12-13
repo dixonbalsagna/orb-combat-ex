@@ -45,6 +45,7 @@ Every card picture is built when it is drawn, from a short list of facts: the gr
 | `check.mjs` | Checks the toy with no browser. `--shots <folder>` also writes a picture of each screen |
 | `tools/embed-planets.mjs` | Puts World's planets, their fine maps, World's ring reader and Narrative's names into `index.html` (about 700 KB of the file) |
 | `tools/arc-rewards.mjs` | The reward sums for stories of one to four episodes |
+| `tools/time-tasks.mjs` | Counts the presses and screens a perfect run of each blind-test task costs |
 | `stills/art-read/` | Before and after pictures for Art's read of the cards and globe |
 | `stills/real-skylines/` | Before and after pictures of the flying screen and the card workshop, coarse map against fine map |
 | `tools/make-map-sketches.mjs`, `sketches/` | Step 1's three map sketches (their names are older placeholders) |

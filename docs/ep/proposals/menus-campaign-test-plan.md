@@ -21,6 +21,26 @@ Read each task aloud exactly as written, then say nothing until they finish or g
 | 4 | "Your friend has just picked up the second controller. Get them into your game." | Player two is in within 20 seconds, and player one never goes back to the first screen to look for a two-player option |
 | 5 | "Start a brand new story with a new fighter, and get as far as the first fight." | They reach the first fight inside 90 seconds, and when asked can say which planet they are on and where the story starts |
 
+## The floor: what a perfect run costs
+
+Counted by script on the toy, 13 December (`node prototype/campaign-toy/tools/time-tasks.mjs`). Nobody played it: these are the fewest presses a person who already knows the way would need. A press is one button or one step of the stick. Counts start on the screen after the toy's own first card.
+
+| Task | Presses | Screens | Holding a direction |
+| :--- | ---: | ---: | :--- |
+| 1. A fight against the computer, any fighter | 4 | 3 | none |
+| 2. Carry on from where you left off | 2 | 3 | none |
+| 3. Read the map | 1 to reach it, then none | 2 | none |
+| 4. A friend joins | 0 by you, 2 by your friend | 1 | none |
+| 5. A new story, to the first fight (you fly to it) | 6 | 6 | 1.6 seconds |
+| 5. The same (you pick the fight on the map) | 7 | 7 | none |
+| Extra: finish the sample episode, three fights, all won | 5 | 9 | 4.3 seconds |
+
+**How to use it.** A real tester who takes three times the presses on a task, or visits a screen twice, has shown where the screen is unclear. The floor is not a pass line; the pass lines are the ones in the table above.
+
+**What counting changed.** Tasks 1 and 5 first cost 6 and 9 presses, because "Start" was the last row on Set up the fight and on New story, with the first row lit. Both screens now open with Start lit, so pressing A straight through gives a fair fight or a new story, and Up changes a fighter, a planet or a length. That is the primer's fourth habit, and the toy was breaking it.
+
+**What the count can't say.** Flying to a first fight takes under two seconds of holding the stick. That may be too short to feel like flying somewhere. Only a person can say.
+
 ## What the watcher writes down
 
 - The time to finish each task, or where they gave up.

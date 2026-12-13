@@ -473,11 +473,11 @@ function choose(row) {
     case 'open': S.stack = []; S.screen = 'home'; S.enter = S.now; S.focus.home = 0; break;
     case 'continue': S.focus.planet = sv.eps.length - 1; go('planet'); break;
     case 'campaign': go('story'); break;
-    case 'quick': go('setup'); break;
+    case 'quick': S.focus.setup = 2; go('setup'); break; // Start is lit: pressing A again is a fair fight, and Up changes the fighter
     case 'toy': go('toy'); break;
     case 'gallery': go('gallery'); break;
     case 'deal': S.deal++; break;
-    case 'new': go('newstory'); break;
+    case 'new': S.focus.newstory = 3; go('newstory'); break; // Start is lit here too
     case 'start': S.saves.push(newArc(DATA.order[S.newPlanet], 'arc-' + (S.saves.length + 1), 'A new fighter', S.newLen)); S.cur = S.saves.length - 1; S.globe.c = null; S.focus.planet = 0; root('planet'); break;
     case 'partner': if (S.p2.in) { S.p2.in = false; say('Player two has left.'); } else S.p2.card = true; break;
     case 'other': S.screen = 'story'; S.stack = ['home']; S.enter = S.now; break;

@@ -1,5 +1,7 @@
 # Try this: the campaign toy (10 minutes)
 
+**You'd be the first to try it with a controller.** Nobody on the team can press a real one. It has been run with a keyboard, and its checks pass, but if a button does nothing or the wrong thing, that is exactly what we need to hear.
+
 **For Orb, from the stand-in, 10 December 2026.** Made with AI assistance. A toy for trying the menus and the campaign map before the game takes them. It has no fighting in it: a fight is a card with two buttons, "I won" and "I lost".
 
 ## Open it
@@ -53,4 +55,4 @@ The other two maps from the sketches are still in the toy, to compare: in the TO
 
 - When two players fly apart, the toy shows a small pointer to the other player, not a split screen.
 - Nothing is saved, so closing the page starts it over.
-- It has been run in a real browser with the keyboard. A controller has not been tried on it yet.
+- It has been run in a real browser with the keyboard only. See the first line of this page.
