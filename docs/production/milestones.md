@@ -489,7 +489,7 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 | ADD-A2-16 | simulation | Fall-flight: a felled Pile-On body flies on in one of two flight slots per seat while its place refills. | reported | 877399502, dfa5b22ea (wired at the fall; flight.enabled is false in data/fight/horde.json; in no build Orb has played) | EP brief, 11 December |
 | ADD-A2-17 | encounter-systems | GB-019: heavies empty the field, since a launched enemy keeps its place until it lands. | reported | 877399502 (the wiring), 949df3d55 (the ruling) | EP brief, 11 December |
 | ADD-A2-18 | encounter-systems; animation | GB-020: light mashing wins in Pile-On. | landed | f3d26a07f | EP brief, 11 December |
-| ADD-A2-19 | qa | GB-021: body lost alone is 46%, one point over the band, and the kept target costs about 8 points. | reported | 7eb402b27 | EP brief, 11 December |
+| ADD-A2-19 | qa | GB-021: body lost alone is 46%, one point over the band, and the kept target costs about 8 points. | landed | c67f2e4cd | EP brief, 11 December |
 | ADD-A2-20 | game-design | GB-022: a speedster falls to two mediums. | landed | 949df3d55 | EP brief, 11 December |
 
 ## A3. The fight's new rules, and LAN inside the game

@@ -4,20 +4,20 @@ Production Operations, for the EP, 13 December, checked against main e6109a2bc. 
 
 ## Only Orb can do
 
-| Step | Homework page (in `homework/1 Urgent/`) | Minutes | Unblocks |
+| Step | Homework page (in `homework/2 Up Next/` unless marked Urgent) | Minutes | Unblocks |
 | :--- | :--- | ---: | :--- |
 | Private Discord server and the report-channel line | `0 Do - one sitting...`, part 1 | 12 | Gates G15, G9: no package can be made without the line |
 | Ask three friends (adults), keep the list | same, part 2 | 5 | G16 |
 | itch.io account and two private pages | same, part 3 | 10 | Upload rehearsal, the upload |
 | Read the note your friends get | same, part 4 (note: `2 Read - what your friends are told`) | 5 | G14, guide and note |
 | Tick what the friends' build carries | `1 Tick - what your friends' build carries` | 10 | Which switches go into the candidate (all are off on main) |
-| Play Pile-On, part 2 with Orb 2 | `1 PLAY THIS - Pile-On...` | 40 | Whether those switches are ready |
-| Four quick choices (music for friends is one) | `1 Yes or no - four quick choices...` | 5 | What the friends hear and see |
+| Play Pile-On, part 2 with Orb 2 | Urgent: `1 PLAY THIS - Pile-On...` | 30 | Whether those switches are ready |
+| Four quick choices (music for friends is one) | Urgent: `1 Yes or no - four quick choices...` | 5 | What the friends hear and see |
 | Two-pad checklist with Orb 2 | `0 Do - two-pad checklist...` | 12 | Package job 13 |
 | Say yes (only once the checks are green) | sitting, part 5 | 3 | G8, the words file leaving draft |
 | Upload, keys, the friends' evening | none yet; comes after the candidate | - | The hand-over itself |
 
-Gate G23 (a person starts the Linux program first) is a friend's step, not Orb's. Not gates, but wanted: marking the words a friend meets and the ten-minute listen (`homework/2 Up Next/`, 15 and 10 minutes).
+Gate G23 (a person starts the Linux program first) is a friend's step, not Orb's. Not gates, but wanted: marking the words a friend meets and the ten-minute listen (same folder, 15 and 10 minutes).
 
 ## A session can start today
 

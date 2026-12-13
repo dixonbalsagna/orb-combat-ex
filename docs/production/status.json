@@ -830,17 +830,17 @@
       "status": "landed",
       "ref": "f3d26a07f",
       "source": "EP brief, 11 December",
-      "note": "Landed but open (EP, 11 December): a grunt winding up shrugs a light (f3d26a07f), with its pose (da332d46a) and a named silence (9bff21ecc). Open until QA re-reads with the mixed pad: the speed half still failed in QA's read (a masher 27 to 39 percent faster, e5a027a37). The flurry rule (a light or bolt on a grunt within 12 ticks of the same seat's last light counts half; 8a7130473, with its sound, spark and pose 67aba6dd0, 3d876dbc9, c33e59ab7) puts the masher 18 percent faster and losing more, on in Orb's build; Game Design says the light-only player's 57 percent is the shrug's cost and wanted (c86b583f8). The light-pace fallback waits on QA's read. 13 December: QA's re-reads are in: fixed with flight on (a959d9817), and with the press-to-press flurry (20d3911e8) a masher clears 11 percent faster and loses more (9173d4ef1). Off on main with flight, so for a friends' build it depends on that switch."
+      "note": "Landed but open (EP, 11 December): a grunt winding up shrugs a light (f3d26a07f), with its pose (da332d46a) and a named silence (9bff21ecc). Open until QA re-reads with the mixed pad: the speed half still failed in QA's read (a masher 27 to 39 percent faster, e5a027a37). The flurry rule (a light or bolt on a grunt within 12 ticks of the same seat's last light counts half; 8a7130473, with its sound, spark and pose 67aba6dd0, 3d876dbc9, c33e59ab7) puts the masher 18 percent faster and losing more, on in Orb's build; Game Design says the light-only player's 57 percent is the shrug's cost and wanted (c86b583f8). The light-pace fallback waits on QA's read. 13 December: QA's re-reads are in: fixed with flight on (a959d9817), and with the press-to-press flurry (20d3911e8) a masher clears 11 percent faster and loses more (9173d4ef1). Off on main with flight, so it stays landed and open as shipped; it closes when that switch becomes main's default (EP, 13 December)."
     },
     {
       "id": "ADD-A2-19",
       "milestone": "A2",
       "owner": "qa",
       "what": "GB-021: body lost alone is 46%, one point over the band, and the kept target costs about 8 points.",
-      "status": "reported",
-      "ref": "7eb402b27",
+      "status": "landed",
+      "ref": "c67f2e4cd",
       "source": "EP brief, 11 December",
-      "note": "Ruled as a pad artefact (949df3d55): QA reads again with the mixed pad following its target, after GB-019 and GB-020. The flurry rule is built and on in the data (8a7130473) and so in Orb's build e3e70894; GB-019's fix (877399502) is built but off, in no build Orb has played; Game Design holds GB-021 until that read (c86b583f8). Only if that passes 45% does the lane gap change. 13 December: Medium's lane gap is 125 (c67f2e4cd) and the mixed pad alone loses 41 percent, inside the band (a959d9817); closing it is the EP's ruling."
+      "note": "Ruled as a pad artefact (949df3d55): QA reads again with the mixed pad following its target, after GB-019 and GB-020. The flurry rule is built and on in the data (8a7130473) and so in Orb's build e3e70894; GB-019's fix (877399502) is built but off, in no build Orb has played; Game Design holds GB-021 until that read (c86b583f8). Only if that passes 45% does the lane gap change. 13 December: Medium's lane gap is 125 (c67f2e4cd) and the mixed pad alone loses 41 percent, inside the band (a959d9817); closed by the EP, 13 December: inside the band, confirmed by QA's re-read."
     },
     {
       "id": "ADD-A2-20",
