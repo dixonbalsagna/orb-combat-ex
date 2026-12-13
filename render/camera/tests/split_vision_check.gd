@@ -104,8 +104,38 @@ func _power() -> void:
 	_ok(absf(float(at[0]) - float(at[1])) < 0.1 * float(at[0]), "the split's distance moved with power: %.0f and %.0f" % [at[0], at[1]])
 
 
+## hud_anchor never hands out a place from behind the camera (an empty second seat waits 400 body heights up: UI was given a height over 100,000
+## pixels). Every point of a spread round a tilted picture: near the screen, exactly screen_pos's; anywhere, within HUD_FAR screens, on the same side.
+func _anchor() -> void:
+	var f := SplitFrame.new()
+	f.vw = 1280.0
+	f.vh = 720.0
+	f.active = [true, false]
+	f.cam_x = [1000.0, 1000.0]
+	f.cam_y = [2000.0, 2000.0]
+	f.cam_z = [0.7, 0.7]
+	f.focus_z = [0.0, 0.0]
+	var wild := 0
+	for pitch in [0.0, -4.0, -25.0, 12.0]:
+		f.pitch = pitch
+		for dx in [-30000.0, -900.0, -5.0, 0.0, 300.0, 30000.0]:
+			for dy in [-30000.0, -400.0, 0.0, 250.0, 3000.0, 30000.0]:
+				for z in [-400.0, 0.0, 900.0, 1800.0]:
+					var p: Vector2 = f.screen_pos(0, 1000.0 + dx, 2000.0 + dy + CamParams.CHEST, z)
+					var h: Dictionary = f.hud_anchor(0, 1000.0 + dx, 2000.0 + dy, z)
+					var q: Vector2 = h["pos"]
+					if absf(p.x) > 100000.0 or absf(p.y) > 100000.0:
+						wild += 1
+					_ok(absf(q.x - 640.0) <= 1280.0 * 4.6 and absf(q.y - 360.0) <= 720.0 * 4.6 and float(h["h"]) <= 720.0 * 4.0, "hud_anchor says %s, height %.0f, at pitch %.0f" % [str(q), h["h"], pitch])
+					if absf(p.x - 640.0) <= 1280.0 and absf(p.y - 360.0) <= 720.0:
+						_ok(q == p, "hud_anchor moved a point near the screen: %s for %s" % [str(q), str(p)])
+					_ok(signf(q.x - 640.0) == signf(p.x - 640.0) or absf(p.x - 640.0) < 1.0, "hud_anchor turned a point to the other side: %s for %s" % [str(q), str(p)])
+	_ok(wild > 0, "the spread has no point that used to run away, so it shows nothing")
+
+
 func _initialize() -> void:
 	_merge()
 	_power()
+	_anchor()
 	print("split_vision_check: %d checks, %d failed" % [checks, fails] if fails > 0 else "split_vision_check: %d checks passed" % checks)
 	quit(1 if fails > 0 else 0)

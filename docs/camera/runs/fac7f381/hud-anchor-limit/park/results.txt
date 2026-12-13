@@ -1,0 +1,11 @@
+== the new row without the limit (first 5)
+split_vision_check: 1303 checks, 349 failed
+exit 1
+FAIL hud_anchor says (-16738.28, 17835.43), height 43, at pitch 0
+FAIL hud_anchor says (-20360.0, 21477.4), height 53, at pitch 0
+FAIL hud_anchor says (-38901.4, 40122.46), height 99, at pitch 0
+FAIL hud_anchor says (-337101.0, 339989.1), height 844, at pitch 0
+FAIL hud_anchor says (-16738.28, 688.8633), height 43, at pitch 0
+== with the limit
+split_vision_check: 1303 checks passed
+exit 0

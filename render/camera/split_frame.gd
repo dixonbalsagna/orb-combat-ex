@@ -177,13 +177,19 @@ func sees(slot: int, wx: float, wy: float, wz: float = 0.0) -> bool:
 	return on
 
 
+const HUD_FAR: float = 4.0   # hud_anchor: the most screens past an edge it ever says a point is
+
+
 func hud_anchor(slot: int, wx: float, wy: float, wz: float = 0.0) -> Dictionary:
 	var p: Vector2 = screen_pos(slot, wx, wy + CamParams.CHEST, wz)
 	var on: bool = shows(slot) and Rect2(Vector2(-200.0, -200.0), Vector2(vw, vh) + Vector2(400.0, 400.0)).has_point(p)
 	if on and feather <= 0.001:
 		var side: float = (p - c).dot(n)
 		on = side <= 0.0 if slot == 0 else side > 0.0
-	return {"pos": p, "h": apparent_height(slot, wx, wy, wz), "visible": on, "pane": slot}
+	# A point level with the camera or behind it has no real place on the screen: its projection runs to the millions. What is given stays within
+	# HUD_FAR screens, on the side it is off; nothing within reach of the screen changes.
+	var far := Vector2(vw, vh) * HUD_FAR
+	return {"pos": p.clamp(-far, Vector2(vw, vh) + far), "h": minf(apparent_height(slot, wx, wy, wz), vh * HUD_FAR), "visible": on, "pane": slot}
 
 
 ## The width of the world pane i shows at the fighter plane, in radians of planet angle.
