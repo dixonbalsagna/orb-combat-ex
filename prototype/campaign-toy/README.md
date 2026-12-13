@@ -48,12 +48,20 @@ Every card picture is built when it is drawn, from a short list of facts: the gr
 | `tools/time-tasks.mjs` | Counts the presses and screens a perfect run of each blind-test task costs |
 | `stills/art-read/` | Before and after pictures for Art's read of the cards and globe |
 | `stills/real-skylines/` | Before and after pictures of the flying screen and the card workshop, coarse map against fine map |
+| `stills/flat-and-small/` | The flat map before and after Art's changes, one with a route crossing the edge, and the small-window layout at 800 by 600 and 640 by 480 |
 | `tools/make-map-sketches.mjs`, `sketches/` | Step 1's three map sketches (their names are older placeholders) |
 
     node prototype/campaign-toy/tools/embed-planets.mjs
     node prototype/campaign-toy/check.mjs
 
 Run the first after World's planet files or Narrative's names change, and the second after any change to the toy. The check plays a whole arc on every planet both ways of choosing, does the blind test's tasks, and fails on broken text or anything smaller than 14 px.
+
+## The flat map and the small window
+
+Two things from Art's read of the maps (`docs/art/campaign-maps-read.md`), both for people the globe does not suit.
+
+- **The flat map is the game's own still view.** On the campaign screen X (M on the keyboard) swaps the globe for the flat map and back, and the buttons at the foot say so. It shows the whole planet pole to pole, so nothing is on a far side; it never turns and does not slide in. A route that leaves one edge is drawn to both edges with an arrow outside each. Every named or changed place and every next fight is labelled; a label with no room close by goes further out with a thin line back to its mark. Turning Reduce motion on says where the flat map is, and never switches the map for the player. The band (Map A) is still only in the TOY bar.
+- **A window under three quarters of full size gets its own layout** (narrower than 960 or shorter than 540). Shrinking the whole screen would put 14-pixel letters at about 9, so the screen is laid out again at the window's own size: the rows on the left, one panel on the right, the buttons across the foot. The campaign screen is one large card, the other episodes as single lines, and a strip of the ring with only you and the next fights. No globe, no map, no place names on the strip. Letters stay at 14 pixels or more down to 640 by 480; below that the whole screen shrinks again.
 
 ## Keys
 
@@ -63,7 +71,8 @@ Run the first after World's planet files or Narrative's names change, and the se
 | Select, back, pause | A, B, Start | Enter, Esc, P |
 | Fly | Stick left and right | Left and right, or A and D |
 | Turn the globe | LB, RB | Q, E |
-| Toy: map, next fight, card picture | X, Y, Back | M, N, V |
+| Swap the globe and the flat map | X | M |
+| Toy: next fight, card picture | Y, Back | N, V |
 | Player two joins | Any button on a second controller | 2, then J L to choose, I to fly in, K to leave |
 
 ## Rules the toy keeps

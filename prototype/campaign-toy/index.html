@@ -372,13 +372,14 @@ const S = {
   p2: { in: false, card: false, fighter: 1, x: -4, vx: 0 },
   travel: null, fight: null, note: null, noteAt: 0, btn: 0,
   quick: { fighter: 0, against: 1, winner: '' },
-  globe: { c: null, yaw: 0, key: '' }, hits: [], minFont: 99, deal: 1,
+  globe: { c: null, yaw: 0, key: '' }, hits: [], minFont: 99, deal: 1, small: null,
 };
 S.saves.push(sampleSave(S.opts.planet));
 const save = () => S.saves[S.cur];
 const P = () => planet(save().planet);
 const AGAINST = ['The computer, Easy', 'The computer, Medium', 'The computer, Hard', 'Player two'];
-const MAPS = { A: 'The band', B: 'Globe and cards', C: 'Cards, flat map' };
+const MAPS = { A: 'The band', B: 'Globe and cards', C: 'Flat map and cards' };
+const flipMap = () => { S.opts.map = S.opts.map === 'B' ? 'C' : 'B'; }; // the game's own choice: the globe, or the flat map that never moves
 const CARDS = ['auto', 'scenery', 'character', 'route', 'changed'], CARD_WORD = { auto: 'Auto', scenery: 'The scenery', character: 'A character', route: 'The route', changed: 'What changed' };
 const epState = (sv, i) => { const e = sv.eps[i]; return !e ? 'next' : !e.done ? 'now' : e.won ? 'aired' : 'lost'; };
 const say = text => { S.note = text; S.noteAt = S.now; };
@@ -458,7 +459,7 @@ function cycle(row, dir) {
   if (row.id === 'tmap') S.opts.map = 'ABC'[('ABC'.indexOf(S.opts.map) + dir + 3) % 3];
   else if (row.id === 'tchoose') S.opts.choose = S.opts.choose === 'fly' ? 'map' : 'fly';
   else if (row.id === 'tcard') S.opts.card = CARDS[(CARDS.indexOf(S.opts.card) + dir + CARDS.length) % CARDS.length];
-  else if (row.id === 'tmotion') S.opts.motion = !S.opts.motion;
+  else if (row.id === 'tmotion') { S.opts.motion = !S.opts.motion; if (!S.opts.motion && S.opts.map === 'B') say('The globe still turns to show the far side. The flat map never moves: press ' + (S.device === 'pad' ? 'X' : 'M') + ' on the campaign screen.'); }
   else if (row.id === 'tplanet') { S.opts.planet = DATA.order[(DATA.order.indexOf(save().planet) + dir + n) % n]; S.saves[S.cur] = sampleSave(S.opts.planet, S.opts.len); S.globe.c = null; }
   else if (row.id === 'tlen') { S.opts.len = (save().episodes - 1 + dir + 4) % 4 + 1; S.saves[S.cur] = sampleSave(save().planet, S.opts.len); S.globe.c = null; S.focus.planet = save().eps.length - 1; }
   else if (row.id === 'nl') S.newLen = (S.newLen - 1 + dir + 4) % 4 + 1;
@@ -510,7 +511,7 @@ function act(name, who) {
   }
   if (S.screen === 'fly') {
     if (name === 'start' || name === 'b') go('pause');
-    else if (name === 'x') cycle({ id: 'tmap' }, 1);
+    else if (name === 'x') flipMap();
     return;
   }
   if (S.screen === 'travel') return;
@@ -523,7 +524,7 @@ function act(name, who) {
     case 'a': if (row) { if (row.dim && row.why) say(row.why); else choose(row); } break;
     case 'b': back(); break;
     case 'start': if (S.screen === 'pause') back(); break;
-    case 'x': if (hasMap()) cycle({ id: 'tmap' }, 1); break;
+    case 'x': if (hasMap()) flipMap(); break;
     case 'y': if (hasMap()) cycle({ id: 'tchoose' }, 1); break;
     case 'sel': if (hasMap()) cycle({ id: 'tcard' }, 1); break;
     case 'lb': if (hasMap() && S.opts.map === 'B') S.globe.yaw -= 40; break;
@@ -597,13 +598,14 @@ class Labels { // keeps labels off each other; one that finds no room is left ou
   put(x, y, s, o) {
     o = o || {}; const size = o.size || 14, w = tw(s, size, o.weight), gap = o.gap || 10, wi = this.within;
     const tries = [[x + gap, y + size * 0.35, 'left'], [x - gap, y + size * 0.35, 'right'], [x, y - gap - 3, 'center'], [x, y + gap + size, 'center']];
+    if (o.far) { const d = gap * 0.7; tries.push([x + d, y - d, 'left'], [x - d, y - d, 'right'], [x + d, y + d + size, 'left'], [x - d, y + d + size, 'right']); } // a label that must be shown also tries the four corners before it settles for a crowded spot
     for (const t of tries) {
       const bx = t[2] === 'left' ? t[0] : t[2] === 'right' ? t[0] - w : t[0] - w / 2, by = t[1] - size;
       if (wi && (bx < wi[0] || bx + w > wi[2] || by < wi[1] || by + size + 3 > wi[3])) continue;
-      if (this.free(bx - 2, by - 1, w + 4, size + 5)) { this.block(bx - 2, by - 1, w + 4, size + 5); tx(s, t[0], t[1], Object.assign({ halo: true }, o, { align: t[2] })); return true; }
+      if (this.free(bx - 2, by - 1, w + 4, size + 5)) { this.block(bx - 2, by - 1, w + 4, size + 5); if (o.far > 1) { const to = [t[2] === 'left' ? t[0] - 3 : t[2] === 'right' ? t[0] + 3 : t[0], t[1] - (t[2] === 'center' && t[1] > y ? size : size * 0.35)]; line([[x, y], to], C.bg, 3.5); line([[x, y], to], C.dim, 1.2); } tx(s, t[0], t[1], Object.assign({ halo: true }, o, { align: t[2] })); return true; } // a label that had to go far from its mark gets a thin line back to it
     }
     if (!o.must) return false;
-    if (!o.far) return this.put(x, y, s, Object.assign({}, o, { far: 1, gap: gap + size + 8 })) ; // no room close by: look one line further out
+    if ((o.far || 0) < 4) return this.put(x, y, s, Object.assign({}, o, { far: (o.far || 0) + 1, gap: gap + size + 8 })); // no room close by: look a line further out, up to four times
     const fx = wi ? clamp(x + gap, wi[0], Math.max(wi[0], wi[2] - w)) : x + gap; // still no room: it goes down anyway, kept inside its frame
     this.block(fx - 2, y + size * 0.35 - size - 1, w + 4, size + 5); tx(s, fx, y + size * 0.35, Object.assign({ halo: true }, o)); return true;
   }
@@ -953,41 +955,41 @@ function mapB(v) {
 const cap = s => s[0].toUpperCase() + s.slice(1);
 function wrap(s, x, y, w, size, lh, o) { const words = s.split(' '); let ln = ''; for (const wd of words) { if (ln && tw(ln + ' ' + wd, size, o && o.weight) > w) { tx(ln, x, y, Object.assign({ size }, o)); y += lh; ln = wd; } else ln = ln ? ln + ' ' + wd : wd; } if (ln) tx(ln, x, y, Object.assign({ size }, o)); return y + lh; }
 function mapC(v) {
-  const sv = v.sv, p = v.p, nc = sv.episodes, cw = nc === 4 ? 198 : 270, ch = 316, y0 = 72;
-  for (let i = 0; i < nc; i++) {
-    const e = sv.eps[i], st = epState(sv, i), x = 410 + i * (cw + 15), lit = i === v.lit;
-    fillR(x, y0, cw, ch, 16, C.panel); strokeR(x, y0, cw, ch, 16, lit ? C.ink : C.edge, lit ? 2.5 : 1);
-    X.save(); rr(x + 10, y0 + 10, cw - 20, 112, 9); X.clip(); picture(x + 10, y0 + 10, cw - 20, 112, recipeFor(v, i)); X.restore();
-    const head = e ? (e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken].name).pop() || 'Where you touched down') : p.byId[sv.villainHome].name;
-    tx('EPISODE ' + (i + 1), x + 18, y0 + 150, { size: 14, weight: 600, fill: C.dim });
-    tx(fit(JOBS[nc][i], cw - 30, nc === 4 ? 18 : 22), x + 18, y0 + 182, { size: nc === 4 ? 18 : 22, weight: 600, fill: st === 'next' ? C.dim : C.ink });
-    const chip = st === 'aired' ? 'AIRED · WON' : st === 'lost' ? 'TO BE CONTINUED' : st === 'now' ? 'NOW · FIGHT ' + (e.col + 1) + ' OF 5' : i === sv.eps.length ? 'NEXT TIME' : 'LATER', chw = tw(chip, 14, 700) + 24;
-    if (st === 'now') fillR(x + 18, y0 + 196, chw, 26, 13, C.ink); else strokeR(x + 18, y0 + 196, chw, 26, 13, '#5a6176', 1.3);
-    tx(chip, x + 18 + chw / 2, y0 + 214, { size: 14, weight: 700, align: 'center', fill: st === 'now' ? C.dark : C.dim });
-    for (let k = 0; k < 5; k++) { const px = x + 30 + k * 30, py = y0 + 246, won = e && e.columns[k] && e.columns[k].taken >= 0; if (won) circle(px, py, 8, C.ink); else if (e && !e.done && e.col === k) circle(px, py, 8, null, C.ink, 2.5); else circle(px, py, 3, C.quiet); if (k < 4) line([[px + 11, py], [px + 19, py]], C.edge, 2); }
-    tx(fit(!e ? (i === nc - 1 ? sv.villain + ', at ' + p.byId[sv.villainHome].name : 'Still to come') : e.done ? 'Ended at ' + lower(e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken].name).pop() || 'the start') : 'You are over ' + lower(head), cw - 36, 15), x + 18, y0 + 280, { size: 15 });
-    const ch2 = e ? changedIn(sv, e) : [];
-    tx(!e ? 'Not yet aired' : ch2.length ? ch2.length + (ch2.length === 1 ? ' place' : ' places') + ' changed' : 'Every place still standing', x + 18, y0 + 302, { size: 14, fill: C.dim });
+  const sv = v.sv, p = v.p, nc = sv.episodes, cw = nc === 4 ? 205 : nc === 1 ? 400 : 278, ch = 150, y0 = 68;
+  for (let i = 0; i < nc; i++) epCard(410 + i * (cw + 12), y0, cw, ch, i, v);
+  { // the lit card's chip and its two lines, said once under the row (Art: on the lit card only)
+    const i = v.lit, e = sv.eps[i], st = epState(sv, i), ch2 = e ? changedIn(sv, e) : [], last = e ? e.columns.filter(c => c.taken >= 0).map(c => c.sites[c.taken].name).pop() : null;
+    const chip = 'EPISODE ' + (i + 1) + ' · ' + (st === 'aired' ? 'AIRED · WON' : st === 'lost' ? 'TO BE CONTINUED' : st === 'now' ? 'NOW · FIGHT ' + (e.col + 1) + ' OF 5' : i === sv.eps.length ? 'NEXT TIME' : 'LATER'), chw = tw(chip, 14, 700) + 24, y = y0 + ch + 12;
+    if (st === 'now') fillR(410, y, chw, 26, 13, C.ink); else strokeR(410, y, chw, 26, 13, '#5a6176', 1.3);
+    tx(chip, 410 + chw / 2, y + 18, { size: 14, weight: 700, align: 'center', fill: st === 'now' ? C.dark : C.dim });
+    const where = !e ? (i === nc - 1 ? sv.villain + ', at ' + p.byId[sv.villainHome].name : 'Still to come') : e.done ? 'Ended at ' + lower(last || 'the start') : 'You are over ' + lower(last || 'where you touched down');
+    const what = !e ? 'Not yet aired' : ch2.length ? ch2.length + (ch2.length === 1 ? ' place' : ' places') + ' changed' : 'Every place still standing';
+    tx(fit(where + '. ' + what + '.', 1262 - 410 - chw - 14, 15), 410 + chw + 14, y + 18, { size: 15, fill: C.dim });
   }
-  // the whole planet, flat, with a numbered pin for each episode
-  const mx = 480, my = 406, mw = 720, r0 = 11, r1 = 61, cell = mw / p.sw, mh = (r1 - r0) * cell;
+  // the whole planet, flat, pole to pole: nothing is on a far side, and nothing turns
+  const mx = 480, my = 274, mw = 720, r0 = 0, r1 = p.sh, cell = mw / p.sw, mh = (r1 - r0) * cell;
   fillR(mx - 8, my - 8, mw + 16, mh + 16, 12, C.sea); strokeR(mx - 8, my - 8, mw + 16, mh + 16, 12, C.edge, 1);
-  const fx = lon => mx + (lon + 180) / 360 * mw, fy = lat => my + ((90 - lat) / 180 * p.sh - r0) * cell, inMap = lat => { const y = fy(lat); return y > my + 4 && y < my + mh - 4; };
+  const fx = lon => mx + (lon + 180) / 360 * mw, fy = lat => clamp(my + ((90 - lat) / 180 * p.sh - r0) * cell, my + 6, my + mh - 6);
   X.drawImage(flatDots(p, cell, r0, r1), mx, my, mw, mh);
-  const flatPath = pts => { const out = []; let last = null; for (const q of pts) { const ll = lonlat(q); if (!inMap(ll[1])) { out.push(null); last = null; continue; } const x = fx(ll[0]); if (last !== null && Math.abs(x - last) > 200) out.push(null); out.push([x, fy(ll[1])]); last = x; } return out; };
+  // a route that leaves one edge carries on from the other: it is drawn to both edges, with an arrow outside each (Art)
+  const arrows = [];
+  const flatPath = pts => { const out = []; let last = null; for (const q of pts) { const ll = lonlat(q), x = fx(ll[0]), y = fy(ll[1]); if (last && Math.abs(x - last[0]) > mw / 2) { const right = x < last[0], ym = (y + last[1]) / 2; out.push([right ? mx + mw : mx, ym], null, [right ? mx : mx + mw, ym]); arrows.push([true, ym], [false, ym]); } out.push([x, y]); last = [x, y]; } return out; };
   const dense = tr => tr.slice(1).reduce((acc, q, i) => acc.concat(Array.from({ length: 21 }, (_, k) => slerp(tr[i], q, k / 20))), []);
   sv.eps.forEach((e, i) => { const pts = flatPath(dense(e.trail.concat(e === v.cur && !e.done ? [youAt(v)] : []))); line(pts, C.bg, i === v.lit ? 6.5 : 5); line(pts, C.ink, i === v.lit ? 3 : 2, i === v.lit ? [] : [2, 6]); });
+  { const done = {}; arrows.forEach(a => { const k = (a[0] ? 'r' : 'l') + Math.round(a[1] / 14); if (done[k]) return; done[k] = 1; tx(a[0] ? '›' : '‹', a[0] ? mx + mw + 12 : mx - 12, a[1] + 6, { size: 18, weight: 700, align: a[0] ? 'left' : 'right' }); }); }
   const L = new Labels([mx, my, mx + mw, my + mh]);
-  for (const pl of p.places) { if (!inMap(pl.lat)) continue; const x = fx(pl.lon), y = fy(pl.lat); flatMark(x, y, pl.kind, stateOf(sv, pl.id), 0.8); L.block(x - 6, y - 6, 12, 12); }
-  if (v.live) curCol(sv).sites.forEach((s, i) => { const ll = lonlat(s.v); if (inMap(ll[1])) { circle(fx(ll[0]), fy(ll[1]), i === v.pickAt ? 13 : 11, null, C.ink, i === v.pickAt ? 3 : 1.6); L.block(fx(ll[0]) - 12, fy(ll[1]) - 12, 24, 24); } });
+  for (const pl of p.places) { const x = fx(pl.lon), y = fy(pl.lat); flatMark(x, y, pl.kind, stateOf(sv, pl.id), 0.8); L.block(x - 6, y - 6, 12, 12); }
+  if (v.live) curCol(sv).sites.forEach((s, i) => { const ll = lonlat(s.v); circle(fx(ll[0]), fy(ll[1]), i === v.pickAt ? 13 : 11, null, C.ink, i === v.pickAt ? 3 : 1.6); L.block(fx(ll[0]) - 12, fy(ll[1]) - 12, 24, 24); });
   const a = lonlat(youAt(v)), b = lonlat(p2At(v)); L.block(fx(a[0]) - 9, fy(a[1]) - 9, 18, 18);
   const pins = sv.eps.map((e, i) => [i + 1, e === v.cur && !e.done ? youAt(v) : e.pos]); if (sv.eps.length < sv.episodes) pins.push([sv.episodes, p.byId[sv.villainHome].v]);
-  pins.forEach(pn => { const ll = lonlat(pn[1]), x = fx(ll[0]), y = fy(clamp(ll[1], -60, 60)), d = [[16, -16], [-16, -16], [16, 16], [-16, 16], [0, -28], [0, 28], [-30, 0], [30, 0]].find(q => L.free(x + q[0] - 12, y + q[1] - 12, 24, 24)) || [16, -16]; numMark(x + d[0], y + d[1], pn[0], true, 11); L.block(x + d[0] - 12, y + d[1] - 12, 24, 24); });
-  if (v.live) curCol(sv).sites.forEach(s => { const ll = lonlat(s.v); if (inMap(ll[1])) L.put(fx(ll[0]), fy(ll[1]), s.fight + ': ' + s.name, { size: 14, weight: 600, gap: 15 }); });
-  for (const pl of p.places) { const st = stateOf(sv, pl.id); if ((pl.canon || st !== 'standing') && inMap(pl.lat)) L.put(fx(pl.lon), fy(pl.lat), pl.name, { size: 14, weight: 600, gap: 8 }); }
-  if (S.p2.in && inMap(b[1])) p2Mark(fx(b[0]), fy(b[1]));
-  if (inMap(a[1])) youMark(fx(a[0]), fy(a[1]));
+  pins.forEach(pn => { const ll = lonlat(pn[1]), x = fx(ll[0]), y = fy(ll[1]), d = [[16, -16], [-16, -16], [16, 16], [-16, 16], [0, -28], [0, 28], [-30, 0], [30, 0]].find(q => L.free(x + q[0] - 12, y + q[1] - 12, 24, 24)) || [16, -16]; numMark(x + d[0], y + d[1], pn[0], true, 11); L.block(x + d[0] - 12, y + d[1] - 12, 24, 24); });
+  if (v.live) curCol(sv).sites.forEach(s => { const ll = lonlat(s.v); L.put(fx(ll[0]), fy(ll[1]), s.fight + ': ' + s.name, { size: 14, weight: 600, gap: 15, must: true }); });
+  const named = v.live ? curCol(sv).sites.map(s => s.name) : []; // a place that is a next fight is already named by that fight's label
+  for (const pl of p.places) { const st = stateOf(sv, pl.id); if ((pl.canon || st !== 'standing') && named.indexOf(pl.name) < 0) L.put(fx(pl.lon), fy(pl.lat), pl.name, { size: 14, weight: 600, gap: 8, must: true }); } // on the map with no far side, a named or changed place is never left out
+  if (S.p2.in) p2Mark(fx(b[0]), fy(b[1]));
+  youMark(fx(a[0]), fy(a[1]));
   legend(480, 672, ['city', 'town', 'damaged', 'fallen', 'you', 'player two']);
+  if (arrows.length) tx('‹ ›  carries on at the other edge', 1262, 672, { size: 14, fill: C.dim, align: 'right' });
 }
 function flatDots(p, cell, r0, r1) { // the flat map's land is drawn once for each planet
   if (p._flat) return p._flat;
@@ -1001,7 +1003,7 @@ function legend(x, y, items) {
   tx('Place names are not final. The planet is real game data; the story on it is a sample.', 1262, 704, { size: 14, fill: C.quiet, align: 'right' });
 }
 function drawMap() {
-  const v = viewOf(), k = S.opts.motion ? easeOut((S.now - S.enter) / 180) : 1;
+  const v = viewOf(), k = S.opts.motion && S.opts.map !== 'C' ? easeOut((S.now - S.enter) / 180) : 1; // the flat map never moves, not even to arrive
   X.save(); X.beginPath(); X.rect(RAIL + 1, 0, W - RAIL, H); X.clip(); X.translate((1 - k) * 160, 0);
   if (S.opts.map === 'A') mapA(v); else if (S.opts.map === 'B') mapB(v); else mapC(v);
   X.restore();
@@ -1013,8 +1015,7 @@ function toyBar() { // the toy's own switches, kept apart from the game's screen
   tx('TOY', x0 + 14, y + 26, { size: 14, weight: 700, fill: C.gold });
   let x = x0 + 54; tx('Map', x, y + 26, { size: 14, fill: C.dim }); x += 34;
   const chip = (label, on, fn, wd) => { const ww = wd || tw(label, 14, 600) + 18; if (on) fillR(x, y + 7, ww, 26, 8, C.ink); else strokeR(x, y + 7, ww, 26, 8, '#5a6176', 1); tx(label, x + ww / 2, y + 26, { size: 14, weight: 600, align: 'center', fill: on ? C.dark : C.ink }); hit(x, y + 4, ww, 32, fn); x += ww + 5; };
-  'ABC'.split('').forEach(m => chip(m, S.opts.map === m, () => { S.opts.map = m; }, 28));
-  tx(pad ? 'X' : 'M', x + 2, y + 26, { size: 14, fill: C.quiet }); x += 28;
+  'ABC'.split('').forEach(m => chip(m, S.opts.map === m, () => { S.opts.map = m; }, 28)); x += 14;
   tx('Next fight', x, y + 26, { size: 14, fill: C.dim }); x += 72;
   chip('you fly to it', S.opts.choose === 'fly', () => { if (S.opts.choose !== 'fly') act('y'); });
   chip('pick on the map', S.opts.choose === 'map', () => { if (S.opts.choose !== 'map') act('y'); });
@@ -1025,7 +1026,7 @@ function toyBar() { // the toy's own switches, kept apart from the game's screen
 }
 
 // --- the rail: the game's own menu frame (the screen's name, its rows, one lit, the buttons at the foot) ---
-const GLYPH = { a: ['A', 'Enter'], b: ['B', 'Esc'], lbrb: ['LB RB', 'Q E'], start: ['Start', 'P'], move: ['Stick', '← →'], updown: ['↕', '↑ ↓'], change: ['← →', '← →'] };
+const GLYPH = { a: ['A', 'Enter'], b: ['B', 'Esc'], x: ['X', 'M'], lbrb: ['LB RB', 'Q E'], start: ['Start', 'P'], move: ['Stick', '← →'], updown: ['↕', '↑ ↓'], change: ['← →', '← →'] };
 function hints(list, x0, y, maxX) {
   let x = x0 || 34; y = y || 676;
   const width = h => { const g = GLYPH[h[0]][S.device === 'pad' ? 0 : 1]; return Math.max(28, tw(g, 14) + 16) + 8 + tw(h[1], 15) + 18; };
@@ -1068,32 +1069,33 @@ function card(x, y, w, kick, lines) { let h = 58 + lines.length * 28; fillR(x, y
 
 // --- the stand-in for the game itself: you fly along the ring, side-on, and the next fights lie to either side ---
 function flyScene(dimmed) {
-  const v = viewOf(), sv = v.sv, e = v.cur, col = curCol(sv), f = S.fly, base = 566, span = 40;
-  X.fillStyle = '#080c15'; X.fillRect(0, 0, W, H);
-  const B = band(0, base, W, e.ring, f.x, v, { span, bars: 128, k: 2.2, tall: 110, mk: 2.6 });
-  X.fillStyle = C.edge; X.fillRect(0, base, W, 3);
-  tx(('Episode ' + e.n + ' · fight ' + (e.col + 1) + ' of 5 · ' + ROLE[e.col]).toUpperCase(), 34, 48, { size: 14, weight: 600, fill: C.dim });
-  if (S.note) tx(S.note, 34, 76, { size: 16, fill: C.gold });
+  const v = viewOf(), sv = v.sv, e = v.cur, col = curCol(sv), f = S.fly, sm = !!S.small, w = VW, h = VH, ky = h / H, ks = sm ? 0.8 : 1, base = Math.round(566 * ky), span = sm ? 30 : 40, lx = sm ? 18 : 34;
+  X.fillStyle = '#080c15'; X.fillRect(0, 0, w, h);
+  const B = band(0, base, w, e.ring, f.x, v, { span, bars: sm ? 96 : 128, k: 2.2 * ks, tall: 110 * (sm ? ky / ks : 1), mk: 2.6 * ks });
+  X.fillStyle = C.edge; X.fillRect(0, base, w, 3);
+  tx(fit(('Episode ' + e.n + ' · fight ' + (e.col + 1) + ' of 5 · ' + ROLE[e.col]).toUpperCase(), w - 2 * lx, 14), lx, sm ? 30 : 48, { size: 14, weight: 600, fill: C.dim });
+  if (S.note) tx(fit(S.note, w - 2 * lx, sm ? 14 : 16), lx, sm ? 54 : 76, { size: sm ? 14 : 16, fill: C.gold });
   // each place shows itself in the world; when it is off the screen, a small marker at the screen's edge points to it
-  let li = 0, ri = 0;
+  let li = 0, ri = 0; const inX = (t, x, size, weight) => { const half = tw(t, size, weight) / 2 + 8; return clamp(x, half, w - half); }; // a label near the edge stays whole
   col.sites.forEach((s, i) => {
     const d = s.arc - f.x;
     if (f.arrive === i) return;
-    if (Math.abs(d) < span - 2) { const x = B.xOf(s.arc), g = B.top(s.arc) - (s.place >= 0 ? 84 : 20); smoke(x - 6, g - 14, mixc('#6e6a70', '#080c15', 0.15)); tx(s.fight, x, g - 96, { size: 18, weight: 700, align: 'center', halo: true }); tx(s.name, x, g - 74, { size: 15, fill: C.dim, align: 'center', halo: true }); }
-    else { const left = d < 0, y = 150 + (left ? li++ : ri++) * 64, w = Math.max(tw(s.fight, 17, 700), tw(s.name, 14)) + 54, x = left ? 20 : W - 20 - w; fillR(x, y, w, 52, 12, C.panel); strokeR(x, y, w, 52, 12, C.edge, 1); line(left ? [[x + 22, y + 16], [x + 12, y + 26], [x + 22, y + 36]] : [[x + w - 22, y + 16], [x + w - 12, y + 26], [x + w - 22, y + 36]], C.ink, 2.2); tx(s.fight, left ? x + 34 : x + 20, y + 23, { size: 17, weight: 700 }); tx(s.name, left ? x + 34 : x + 20, y + 43, { size: 14, fill: C.dim }); }
+    if (Math.abs(d) < span - 2) { const x = B.xOf(s.arc), g = Math.max(B.top(s.arc) - (s.place >= 0 ? 84 * ks : 20), sm ? 190 : 0); smoke(x - 6, g - 14, mixc('#6e6a70', '#080c15', 0.15)); tx(s.fight, inX(s.fight, x, 18, 700), g - 96, { size: 18, weight: 700, align: 'center', halo: true }); tx(s.name, inX(s.name, x, 15), g - 74, { size: 15, fill: C.dim, align: 'center', halo: true }); }
+    else { const left = d < 0, y = (sm ? 92 : 150) + (left ? li++ : ri++) * (sm ? 58 : 64), bw = Math.max(tw(s.fight, 17, 700), tw(s.name, 14)) + 54, x = left ? lx - 14 : w - (lx - 14) - bw; fillR(x, y, bw, 52, 12, C.panel); strokeR(x, y, bw, 52, 12, C.edge, 1); line(left ? [[x + 22, y + 16], [x + 12, y + 26], [x + 22, y + 36]] : [[x + bw - 22, y + 16], [x + bw - 12, y + 26], [x + bw - 22, y + 36]], C.ink, 2.2); tx(s.fight, left ? x + 34 : x + 20, y + 23, { size: 17, weight: 700 }); tx(s.name, left ? x + 34 : x + 20, y + 43, { size: 14, fill: C.dim }); }
   });
-  if (S.p2.in) { const bx = B.xOf(S.p2.x); if (bx > 10 && bx < W - 10) { p2Mark(bx, 356, 1.5); tx('Player two', bx, 392, { size: 14, fill: C.dim, align: 'center' }); } else { const left = bx <= 10; tx(left ? '‹ Player two' : 'Player two ›', left ? 24 : W - 24, 120, { size: 15, fill: C.dim, align: left ? 'left' : 'right' }); } }
-  youMark(W / 2, 330, 1.6); tx('You', W / 2, 364, { size: 14, fill: C.dim, align: 'center' });
-  // the small globe with your route, at the foot, as the game's own map would sit
-  globe(W / 2, 650, 44, norm(youAt(v)), v, { n: 800, dot: 2, ring: e.ring, pair: true });
-  if (f.arrive >= 0) { const s = col.sites[f.arrive]; tx(s.name + '. ' + cap(s.fight.toLowerCase()) + '.', W / 2, 236, { size: 22, weight: 600, align: 'center', halo: true }); }
+  const yy = Math.round(330 * ky);
+  if (S.p2.in) { const bx = B.xOf(S.p2.x); if (bx > 10 && bx < w - 10) { p2Mark(bx, yy + 26 * ks, 1.5 * ks); tx('Player two', inX('Player two', bx, 14), yy + 26 * ks + (sm ? 30 : 36), { size: 14, fill: C.dim, align: 'center' }); } else { const left = bx <= 10; tx(left ? '‹ Player two' : 'Player two ›', left ? lx - 10 : w - (lx - 10), sm ? 76 : 120, { size: 15, fill: C.dim, align: left ? 'left' : 'right' }); } }
+  youMark(w / 2, yy, 1.6 * ks); tx('You', w / 2, yy + (sm ? 28 : 34), { size: 14, fill: C.dim, align: 'center' });
+  // the small globe with your route, at the foot, as the game's own map would sit (a small window has no room for it)
+  if (!sm) globe(w / 2, 650, 44, norm(youAt(v)), v, { n: 800, dot: 2, ring: e.ring, pair: true });
+  if (f.arrive >= 0) { const s = col.sites[f.arrive]; tx(fit(s.name + '. ' + cap(s.fight.toLowerCase()) + '.', w - 40, sm ? 18 : 22), w / 2, Math.round(236 * ky), { size: sm ? 18 : 22, weight: 600, align: 'center', halo: true }); }
   if (!dimmed) {
-    hints([['move', 'Fly'], ['start', 'Pause']], 34, 676);
-    if (!S.p2.in && !S.p2.card) { const s = 'Player two: press 2, or any button on a second controller, to join', w = tw(s, 14) + 28; strokeR(W - 24 - w, 672, w, 32, 16, '#5a6176', 1.3); tx(s, W - 24 - w / 2, 693, { size: 14, fill: C.dim, align: 'center' }); }
+    hints([['move', 'Fly'], ['start', 'Pause']], lx, h - 44);
+    if (!S.p2.in && !S.p2.card) { const room = sm ? w - 300 : w, s = ['Player two: press 2, or any button on a second controller, to join', 'Player two: press 2, or a button on a second controller', 'Player two: press 2 to join'].find(t => tw(t, 14) + 28 <= room) || 'Player two: press 2', pw = tw(s, 14) + 28; strokeR(w - 24 - pw, h - 48, pw, 32, 16, '#5a6176', 1.3); tx(s, w - 24 - pw / 2, h - 27, { size: 14, fill: C.dim, align: 'center' }); }
   }
 }
 function fightCard() {
-  const sv = save(), f = S.fight, k = S.opts.motion ? easeOut((S.now - S.enter) / 160) : 1, w = 460, h = 214, x = f.quick || S.opts.choose === 'fly' ? (W - w) / 2 : 430, y = H - (h + 64) * k;
+  const sv = save(), f = S.fight, k = S.opts.motion ? easeOut((S.now - S.enter) / 160) : 1, w = 460, h = 214, x = f.quick || S.opts.choose === 'fly' || S.small ? (VW - w) / 2 : 430, y = VH - (h + 64) * k;
   fillR(x, y, w, h, 20, C.panel); strokeR(x, y, w, h, 20, C.ink, 1.5);
   let kick, title;
   if (f.quick) { kick = 'Quick fight'; title = FIGHTERS[S.quick.fighter] + ' against ' + AGAINST[S.quick.against].toLowerCase(); }
@@ -1104,43 +1106,167 @@ function fightCard() {
   hints([['change', 'Choose'], ['a', 'Select']], x + 30, y + h + 14);
 }
 function p2Card() { // player two's own small card, in their corner; player one's screen never stops for it
-  const pad = S.p2dev === 'pad', x = W - 372, y = 70, w = 348, h = 150;
+  const pad = S.p2dev === 'pad', x = VW - (S.small ? 360 : 372), y = S.small ? 58 : 70, w = 348, h = 150;
   fillR(x, y, w, h, 16, C.panel); strokeR(x, y, w, h, 16, C.ink, 1.5);
   tx('PLAYER TWO', x + 22, y + 34, { size: 14, weight: 600, fill: C.dim });
   tx('‹  ' + FIGHTERS[S.p2.fighter] + '  ›', x + 22, y + 72, { size: 26, weight: 600 });
-  tx('A guest fighter: nothing is saved. (Provisional.)', x + 22, y + 98, { size: 14, fill: C.quiet });
-  tx(pad ? 'A: fly in      B: not now' : 'J L: choose      I: fly in      K: not now', x + 22, y + 128, { size: 15, fill: C.dim });
+  tx(fit('A guest fighter: nothing is saved. (Provisional.)', w - 44, 14), x + 22, y + 98, { size: 14, fill: C.quiet });
+  tx(fit(pad ? 'A: fly in      B: not now' : 'J L: choose      I: fly in      K: not now', w - 44, 15), x + 22, y + 128, { size: 15, fill: C.dim });
   hit(x, y, w, h, () => actP2('a'));
 }
 
+// --- words that both layouts say ---
+const NOTICE = ['AI helped make this: AI tools wrote its code and drafted its words and design. Nothing is generated by AI while you use it.', 'An unfinished prototype, not the game. The stories and results are made up, and place names are not final.', 'Please keep it to yourself: don’t pass it on or post it. It does not go online and keeps nothing.', 'Use a controller, or the arrow keys with Enter and Esc. A mouse works too.'];
+const toyWords = id => ({ tmap: ['The map on the campaign screen', 'A, the band: the ring you are flying, unrolled and seen side-on.', 'B, the globe: the whole planet, with each episode\'s route drawn on it.', 'C, the flat map: the episode cards over the whole planet laid flat. Nothing on it turns or slides, and nothing is on a far side. On the campaign screen, X (M on the keyboard) swaps it with the globe.'], tcard: ['The picture on each episode card', 'Every picture is built from data when it is needed; none is painted. Auto picks by where the episode stands: what changed for one that has aired, the scenery for the one you are in, and who is waiting for the next.', 'The scenery: the ground, the sky and any town at the place, with its damage. A character: a plain posed figure standing in for a fighter. The route: the way the episode went. What changed: the place hit hardest.'], tchoose: ['How you choose the next fight', 'You fly to it: the map only shows where the fights are. You fly along the ring to one, as the campaign design has it.', 'You pick it on the map: the next fights are rows on the left, and you choose one there.'], tlen: ['How long the story is', 'One to four episodes. Changing it starts the sample story again at that length.', 'A longer story is unlocked by finishing shorter ones, and its finale promises more. In the toy every length is open. (Provisional.)'], tplanet: ['Which planet', 'Five planets from the game\'s own generator. Changing it starts the sample story again on the new planet.'], tmotion: ['Reduce motion', 'On, nothing slides or eases: screens and the map change at once.', 'The globe still turns to show the far side, only at once. If a turning globe is hard to follow, the flat map shows the whole planet and never moves: X (M on the keyboard) on the campaign screen.'], gallery: ['Card workshop', 'Twelve episode cards dealt from this planet\'s own places, each saying what it was built from.', 'Deal again and every picture changes. It is here to argue about what a card should say.'], reset: ['Start the toy over', 'Back to the first sample story. Nothing is kept either way.'] })[id];
+function infoLines() { const sv = save(), e = curEp(sv); const [nd, nf] = wornCount(sv), tail = ['Places: ' + nd + ' damaged, ' + nf + ' fallen', 'Looks earned: ' + lootWords(sv)]; return e.done ? ['Episode ' + e.n, e.won ? 'Over, and won' : 'To be continued'].concat(tail) : ['Episode ' + e.n, 'Fight ' + (e.col + 1) + ' of 5: ' + ROLE_LOW[e.col] + ' · lives ' + e.lives].concat(tail); }
+function overWords() {
+  const sv = save(), e = curEp(sv), p = P(), lines = sv.arcDone ? [sv.episodes === 1 ? 'The story is over' : 'The arc is over', sv.villain + ' is beaten at ' + p.byId[sv.villainHome].name + '. ' + (sv.episodes === 1 ? 'Another day, another planet.' : (PROMISE_TIER[sv.episodes - 1] >= 0 ? 'The finale paid its promise: ' + PROMISE[sv.episodes - 1] + '. (Provisional.)' : ''))] : e.won ? ['Next time', sv.villain + (e.n + 1 >= sv.episodes ? ' is waiting at ' + p.byId[sv.villainHome].name + '.' : ' is still out there.')] : ['Next time', 'The next episode opens here, and answers this one.'], ch = changedIn(sv, e);
+  return { title: e.won ? 'Episode over' : 'To be continued', sub: e.won ? 'You won it.' : 'It airs as lost. Nothing is erased.', info: lines.concat([ch.length ? 'What changed: ' + ch.join(', ') + '.' : 'Every place you fought at still stands.', 'Looks earned in this story: ' + lootWords(sv) + '.']) };
+}
+const lenCard = L => { const d = L - 1; return ['A story of ' + lenWord(L) + ' · about ' + (L * 45 >= 90 ? (L * 45 / 60) + ' hours' : '45 minutes'), ['Its finale promises ' + PROMISE[d] + '. The picks after its last episode\'s fights: ' + slotsFor(d, 0).map(t => TIER[t]).join(', ') + '.', LADDER[d] + ' Finished means played to the end, won or lost. In the toy every length is open. (Provisional.)']]; };
+
+// --- the small-window layout (Art's rule for a window under three quarters of the full size). Shrinking the whole screen
+//     would put 14-pixel letters at about 9, so the screen is laid out again at the window's own size instead: the rows on
+//     the left, one panel on the right, the buttons across the foot. The campaign screen is one large card, the other
+//     episodes as single lines, and a strip of the ring with only you and the next fights. No globe, no map, no place names. ---
+let VW = W, VH = H; // the size being drawn at
+const view = () => (S.small ? { w: S.small.w, h: S.small.h, small: true } : { w: W, h: H, small: false });
+function setWindow(w, h) { S.small = Math.min(w / W, h / H) < 0.75 ? { w: clamp(Math.round(w), 640, 960), h: clamp(Math.round(h), 480, 720) } : null; return view(); }
+function wrapLines(s, w, size, weight) { const out = []; let ln = ''; for (const wd of String(s).split(' ')) { if (ln && tw(ln + ' ' + wd, size, weight) > w) { out.push(ln); ln = wd; } else ln = ln ? ln + ' ' + wd : wd; } if (ln) out.push(ln); return out; }
+function para(s, x, y, w, size, lh, maxY, o) { for (const ln of wrapLines(s, w, size, o && o.weight)) { if (y > maxY) return y; tx(ln, x, y, Object.assign({ size }, o)); y += lh; } return y; }
+function smallFrame(o) { // the rows and the buttons; gives back the room that is left for the panel
+  const w = VW, h = VH, lw = clamp(Math.round(w * 0.4), 264, 330), r = rows(), f = focusOf(), foot = h - 50;
+  X.fillStyle = C.panel; X.fillRect(0, 0, lw, foot); X.fillStyle = C.edge; X.fillRect(lw, 0, 1, foot); X.fillRect(0, foot, w, 1);
+  tx(fit(o.kicker.toUpperCase(), lw - 34, 14), 18, 30, { size: 14, weight: 600, fill: C.dim });
+  tx(fit(o.title, lw - 34, 26), 18, 62, { size: 26, weight: 600 });
+  let y = 78; if (o.sub) y = para(o.sub, 18, 84, lw - 34, 14, 18, 120, { fill: C.dim }) + 2;
+  r.forEach((row, i) => {
+    const lit = i === f, ls = row.small ? 16 : 18, val = row.value ? (row.cycle ? '‹ ' : '') + row.value + (row.cycle ? ' ›' : '') : '';
+    const two = !!val && tw(row.label, ls) + tw(val, 14) + 16 > lw - 48, bh = two ? 56 : 38, ink = lit ? C.dark : row.dim ? C.quiet : row.small ? C.dim : C.ink;
+    if (lit) { fillR(10, y, lw - 20, bh, 10, C.ink); fillR(15, y + 9, 4, bh - 18, 2, C.gold); }
+    tx(fit(row.label, lw - 48 - (row.toy ? 40 : 0), ls), 26, y + 25, { size: ls, fill: ink });
+    if (row.toy) tx('TOY', 26 + tw(row.label, ls) + 10, y + 24, { size: 14, weight: 700, fill: lit ? '#6b5413' : C.gold });
+    if (val) tx(fit(val, lw - 52, 14), two ? 26 : lw - 22, y + (two ? 46 : 24), { size: 14, fill: lit ? '#3b4152' : C.dim, align: two ? 'left' : 'right' });
+    hit(10, y, lw - 20, bh, () => { if (focusOf() === i) act('a'); else setFocus(i); });
+    y += bh + 3;
+  });
+  if (S.note) para(S.note, 18, Math.max(y + 18, foot - 62), lw - 34, 14, 18, foot - 8, { fill: C.gold });
+  hints(o.hints || [], 18, foot + 11, w - 10);
+  return { x: lw + 16, y: 14, w: w - lw - 32, h: foot - 26 };
+}
+function smallPanel(R, kick, lines) { // a card of words, as tall as its words; gives back where it ends
+  let n = 0; lines.forEach(ln => { n += wrapLines(ln, R.w - 36, 15).length; });
+  const ph = Math.min(R.h, 48 + n * 21 + (lines.length - 1) * 6 + 8);
+  fillR(R.x, R.y, R.w, ph, 14, C.panel); strokeR(R.x, R.y, R.w, ph, 14, C.edge, 1);
+  tx(fit(kick.toUpperCase(), R.w - 36, 14), R.x + 18, R.y + 30, { size: 14, weight: 600, fill: C.dim });
+  let yy = R.y + 56; lines.forEach((ln, i) => { yy = para(ln, R.x + 18, yy, R.w - 36, 15, 21, R.y + ph - 10, { fill: i ? C.dim : C.ink }) + 6; });
+  return R.y + ph;
+}
+function smallGlobe(R, top, v, caption) { // a plain small globe under a panel, when there is room for one
+  const r = Math.min(R.w / 2 - 24, (R.y + R.h - top - (caption ? 44 : 20)) / 2, 120); if (r < 56) return;
+  globe(R.x + R.w / 2, top + 14 + r, r, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 1500, dot: Math.max(2, r / 42), ring: v.cur.ring, pair: true, homes: true });
+  if (caption) tx(caption, R.x + R.w / 2, top + 14 + 2 * r + 26, { size: 14, fill: C.dim, align: 'center' });
+}
+function ringStrip(x, y, w, hh, v) { // the ring you are on, side-on, with only you and the next fights on it
+  const p = v.p, ring = v.cur.ring, c = S.fly.x, span = 40, base = y + hh, n = Math.floor(w / 3), sites = curCol(v.sv).sites;
+  const top = deg => { const g = ringGround(p, ring, deg); return base - (g === 'ocean' ? 4 : 7 + clamp(ringHeight(p, ring, deg), 0, 4600) / 4600 * (hh - 36)); };
+  const off = deg => ((deg - c + 540) % 360) - 180, xOf = deg => x + (off(deg) / span + 1) * w / 2;
+  fillR(x, y, w, hh, 8, '#080c15'); X.save(); rr(x, y, w, hh, 8); X.clip();
+  for (let i = 0; i < n; i++) { const deg = c + ((i + 0.5) / n * 2 - 1) * span, ty = top(deg); X.fillStyle = ringColour(p, ring, deg); X.fillRect(x + i * w / n, ty, w / n + 0.6, base - ty); }
+  X.restore(); strokeR(x, y, w, hh, 8, C.edge, 1);
+  let far = 0;
+  sites.forEach((s, i) => { const d = off(s.arc), lit = i === v.pickAt; if (Math.abs(d) < span - 3) circle(xOf(s.arc), Math.max(top(s.arc) - 13, y + 12), lit ? 9 : 7, null, C.ink, lit ? 3 : 1.8); else { far++; tx(d < 0 ? '‹' : '›', d < 0 ? x + 8 : x + w - 8, y + 22, { size: 18, weight: 700, align: d < 0 ? 'left' : 'right' }); } });
+  youMark(x + w / 2, y + 15, 1);
+  let kx = x + 12; const ky = y + hh + 20;
+  youMark(kx, ky - 5, 0.8); tx('you', kx + 14, ky, { size: 14, fill: C.dim }); kx += 14 + tw('you', 14) + 22;
+  circle(kx, ky - 5, 6, null, C.ink, 1.8); tx(sites.length === 1 ? 'the next fight' : 'the next fights', kx + 13, ky, { size: 14, fill: C.dim }); kx += 13 + tw('the next fights', 14) + 22;
+  if (far && kx + tw('› further along', 14) < x + w) tx('› further along', kx - 6, ky, { size: 14, fill: C.dim });
+}
+function smallMap(R, v, info, others) { // the campaign screen in a small window
+  const sv = v.sv, n = sv.episodes, x = R.x, w = R.w, bottom = R.y + R.h;
+  const rest = others && n > 1 ? Array.from({ length: n }, (_, i) => i).filter(i => i !== v.lit) : [];
+  const strip = v.live && S.screen !== 'over' ? 94 : 0, text = [];
+  info.forEach((ln, i) => wrapLines(i === 0 ? ln.toUpperCase() : ln, w - 8, 14, i === 0 ? 600 : 400).forEach(t => text.push([t, i])));
+  const ch = clamp(R.h - rest.length * 22 - (rest.length ? 8 : 0) - strip - Math.min(text.length, 6) * 19 - 26, 150, 340);
+  epCard(x, R.y, w, ch, v.lit, v);
+  let y = R.y + ch + 24;
+  rest.forEach(i => { const st = epState(sv, i), word = st === 'aired' ? 'aired, won' : st === 'lost' ? 'to be continued' : st === 'now' ? 'now' : i === sv.eps.length ? 'next time' : 'later'; tx(fit('Episode ' + (i + 1) + ' · ' + JOBS[n][i], w - 20 - tw(word, 14), 14), x + 4, y, { size: 14, fill: C.dim }); tx(word, x + w - 4, y, { size: 14, fill: C.dim, align: 'right' }); y += 22; });
+  if (rest.length) y += 8;
+  if (strip) { ringStrip(x, y - 12, w, 58, v); y += 94; }
+  for (const t of text) { if (y > bottom) break; tx(t[0], x + 4, y, { size: 14, weight: t[1] === 0 ? 600 : 400, fill: t[1] === 1 ? C.ink : C.dim }); y += 19; }
+}
+function smallGallery(R) {
+  const set = gallerySet(), cols = R.w >= 480 ? 2 : 1, cw = (R.w - (cols - 1) * 12) / cols, ph = 88, cell = ph + 26 + 3 * 18 + 14, n = Math.min(set.length, cols * Math.max(1, Math.floor((R.h - 24) / cell)));
+  for (let i = 0; i < n; i++) {
+    const it = set[i], x = R.x + (i % cols) * (cw + 12), y = R.y + Math.floor(i / cols) * cell, ls = wrapLines(it[2], cw, 14);
+    X.save(); rr(x, y, cw, ph, 12); X.clip(); picture(x, y, cw, ph, it[0]); X.restore(); strokeR(x, y, cw, ph, 12, C.edge, 1);
+    tx(fit(it[1], cw, 15), x, y + ph + 22, { size: 15, weight: 600 });
+    ls.slice(0, 3).forEach((ln, k) => tx(k === 2 && ls.length > 3 ? fit(ln + ' …', cw, 14) : ln, x, y + ph + 42 + k * 18, { size: 14, fill: C.dim }));
+  }
+  tx(fit(n + ' of the ' + set.length + ' cards. A bigger window shows them all.', R.w, 14), R.x, R.y + R.h, { size: 14, fill: C.quiet });
+}
+function drawSmall(ctx) {
+  X = ctx; S.hits = []; VW = S.small.w; VH = S.small.h;
+  const w = VW, h = VH, sv = save(), e = curEp(sv), p = P(), r = rows(), row = r[focusOf()];
+  X.fillStyle = C.bg; X.fillRect(0, 0, w, h);
+  switch (S.screen) {
+    case 'card': {
+      const pw = Math.min(w - 48, 720), x = (w - pw) / 2;
+      fillR(x, 16, pw, h - 76, 16, C.panel); strokeR(x, 16, pw, h - 76, 16, C.edge, 1);
+      tx('CAMPAIGN TOY', x + 24, 48, { size: 14, weight: 600, fill: C.dim }); tx('Menus and the campaign map', x + 24, 82, { size: 26, weight: 600 });
+      let yy = 114; NOTICE.forEach((ln, i) => { yy = para(ln, x + 24, yy, pw - 48, 16, 23, h - 150, { fill: i ? C.dim : C.ink }) + 8; });
+      fillR(x + 24, h - 122, 200, 46, 12, C.gold); tx('Open the toy', x + 124, h - 92, { size: 19, weight: 600, align: 'center', fill: '#16120a' }); hit(x + 24, h - 122, 200, 46, () => act('a'));
+      hints([['a', 'Open']], x + 244, h - 113);
+      tx(fit('Made with AI assistance (Claude). A prototype for the team; not for a public page.', w - 30, 14), w / 2, h - 22, { size: 14, fill: C.quiet, align: 'center' });
+      break;
+    }
+    case 'home': { const R = smallFrame({ kicker: 'Campaign Toy', title: 'Home', hints: [['updown', 'Choose'], ['a', 'Select']] }), yb = smallPanel(R, row.label, row.detail || ['']); if (row.id === 'continue' || row.id === 'campaign') smallGlobe(R, yb, viewOf(), p.title); break; }
+    case 'story': { const R = smallFrame({ kicker: 'Campaign', title: 'Whose story?', sub: 'One story for each fighter. (Provisional.)', hints: [['updown', 'Choose'], ['a', 'Select'], ['b', 'Back']] }); if (row.save !== undefined) { const keep = S.cur; S.cur = row.save; const s2 = save(), yb = smallPanel(R, row.label, [planet(s2.planet).title + ', episode ' + curEp(s2).n + ' of ' + s2.episodes + '.']); smallGlobe(R, yb, viewOf(), ''); S.cur = keep; } else smallPanel(R, 'New story', ['A new fighter, on a planet nobody has seen.', 'In the game the planet is made for you. In the toy you pick one of five.']); break; }
+    case 'newstory': { const R = smallFrame({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }), np = planet(DATA.order[S.newPlanet]), lc = lenCard(S.newLen); smallPanel(R, lc[0], [np.title + ': ' + np.d.size + ', ' + np.places.length + ' cities and towns.'].concat(lc[1])); break; }
+    case 'planet': { const now = row.state === 'now', R = smallFrame({ kicker: 'Campaign · ' + sv.fighter, title: p.title, sub: 'A side story of ' + lenWord(sv.episodes), hints: (now || row.id === 'partner' || row.id === 'other' ? [['a', now ? (S.opts.choose === 'fly' ? 'Fly' : 'Choose a fight') : 'Select']] : []).concat([['b', 'Back']]) }); smallMap(R, viewOf(), infoLines(), false); break; }
+    case 'pick': smallMap(smallFrame({ kicker: 'Episode ' + e.n + ' · fight ' + (e.col + 1) + ' of 5', title: e.col === 4 ? 'The last fight' : 'Choose a fight', sub: cap(ROLE_LOW[e.col]), hints: [['updown', 'Choose'], ['a', 'Fly there'], ['b', 'Back']] }), viewOf(), infoLines(), true); break;
+    case 'travel': smallMap(smallFrame({ kicker: 'Episode ' + e.n, title: 'Flying…', sub: 'To ' + lower(curCol(sv).sites[S.travel ? S.travel.site : 0].name), hints: [] }), viewOf(), infoLines(), true); break;
+    case 'fly': flyScene(false); break;
+    case 'pause': smallMap(smallFrame({ kicker: 'Paused', title: 'Take a breath', hints: [['a', 'Select'], ['b', 'Resume']] }), viewOf(), infoLines(), true); break;
+    case 'fight': if (S.fight.quick) { X.fillStyle = '#080c15'; X.fillRect(0, 0, w, h); tx('(the fight would be here)', w / 2, Math.round(h * 0.3), { size: 18, fill: C.quiet, align: 'center' }); } else if (S.opts.choose === 'fly') flyScene(true); else smallMap(smallFrame({ kicker: 'Episode ' + e.n, title: 'The fight', hints: [] }), viewOf(), infoLines(), true); fightCard(); break;
+    case 'over': { const o = overWords(); smallMap(smallFrame({ kicker: 'Episode ' + e.n, title: o.title, sub: o.sub, hints: [['updown', 'Choose'], ['a', 'Select']] }), viewOf(), o.info, true); break; }
+    case 'toy': { const R = smallFrame({ kicker: 'Not part of the game', title: 'Toy settings', hints: [['updown', 'Choose'], ['change', 'Change'], ['b', 'Back']] }), T = toyWords(row.id), yb = smallPanel(R, T[0], T.slice(1)); para('This window is small, so the toy is showing its small layout: the campaign screen is one card and a strip of the ring, with no map. A bigger window brings the maps back.', R.x + 4, yb + 26, R.w - 8, 14, 19, R.y + R.h, { fill: C.quiet }); break; }
+    case 'gallery': smallGallery(smallFrame({ kicker: 'Not part of the game', title: 'Card workshop', sub: 'What an episode card can say', hints: [['a', 'Deal'], ['change', 'Planet'], ['b', 'Back']] })); break;
+    case 'setup': smallPanel(smallFrame({ kicker: 'Quick fight', title: 'Set up the fight', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }), 'This fight', [FIGHTERS[S.quick.fighter] + ' against ' + AGAINST[S.quick.against].toLowerCase() + '.', 'Names only: the toy shows no fighter art.']); break;
+    case 'matchover': smallFrame({ kicker: 'Match over', title: S.quick.winner + ' wins', hints: [['updown', 'Choose'], ['a', 'Select']] }); break;
+  }
+  if (S.p2.card) p2Card();
+}
+
 function draw(ctx) {
-  X = ctx; S.hits = [];
+  if (S.small) return drawSmall(ctx);
+  X = ctx; S.hits = []; VW = W; VH = H;
   X.fillStyle = C.bg; X.fillRect(0, 0, W, H);
   const sv = save(), e = curEp(sv), p = P();
-  const mapHints = () => (S.opts.map === 'B' ? [['lbrb', 'Turn']] : []);
-  const info = () => { const [nd, nf] = wornCount(sv), tail = ['Places: ' + nd + ' damaged, ' + nf + ' fallen', 'Looks earned: ' + lootWords(sv)]; return e.done ? ['Episode ' + e.n, e.won ? 'Over, and won' : 'To be continued'].concat(tail) : ['Episode ' + e.n, 'Fight ' + (e.col + 1) + ' of 5: ' + ROLE_LOW[e.col] + ' · lives ' + e.lives].concat(tail); };
+  const mapHints = () => [['x', S.opts.map === 'C' ? 'Globe' : 'Flat map']].concat(S.opts.map === 'B' ? [['lbrb', 'Turn']] : []);
+  const info = infoLines;
   switch (S.screen) {
     case 'card': {
       const x = 250, y = 110, w = 780;
       fillR(x, y, w, 470, 22, C.panel); strokeR(x, y, w, 470, 22, C.edge, 1);
       tx('CAMPAIGN TOY', x + 44, y + 62, { size: 14, weight: 600, fill: C.dim }); tx('Menus and the campaign map', x + 44, y + 108, { size: 36, weight: 600 });
       let yy = y + 152;
-      ['AI helped make this: AI tools wrote its code and drafted its words and design. Nothing is generated by AI while you use it.', 'An unfinished prototype, not the game. The stories and results are made up, and place names are not final.', 'Please keep it to yourself: don’t pass it on or post it. It does not go online and keeps nothing.', 'Use a controller, or the arrow keys with Enter and Esc. A mouse works too.'].forEach((ln, i) => { yy = wrap(ln, x + 44, yy, w - 88, 19, 28, { fill: i ? C.dim : C.ink }) + 10; });
+      NOTICE.forEach((ln, i) => { yy = wrap(ln, x + 44, yy, w - 88, 19, 28, { fill: i ? C.dim : C.ink }) + 10; });
       fillR(x + 44, y + 386, 250, 56, 14, C.gold); tx('Open the toy', x + 169, y + 422, { size: 22, weight: 600, align: 'center', fill: '#16120a' }); hit(x + 44, y + 386, 250, 56, () => act('a'));
       hints([['a', 'Open']], x + 320, y + 400);
       break;
     }
     case 'home': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign Toy', title: 'Home', hints: [['updown', 'Choose'], ['a', 'Select']] }); card(430, 56, 802, row.label, row.detail || ['']); if (row.id === 'continue' || row.id === 'campaign') { const v = viewOf(); globe(830, 440, 190, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 3000, dot: 3.6, ring: v.cur.ring, pair: true, homes: true }); tx(p.title, 830, 668, { size: 16, fill: C.dim, align: 'center' }); } break; }
-    case 'story': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign', title: 'Whose story?', sub: 'One story for each fighter. (Provisional.)', hints: [['updown', 'Choose'], ['a', 'Select'], ['b', 'Back']] }); if (row.save !== undefined) { const keep = S.cur; S.cur = row.save; const v = viewOf(); globe(830, 380, 230, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 4000, dot: 4, ring: v.cur.ring, pair: true, homes: true }); tx(planet(save().planet).title + ' · episode ' + curEp(save()).n + ' of 3', 830, 648, { size: 17, fill: C.dim, align: 'center' }); S.cur = keep; } else card(430, 56, 802, 'New story', ['A new fighter, on a planet nobody has seen.', 'In the game the planet is made for you. In the toy you pick one of five.']); break; }
-    case 'newstory': { rail({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); const np = planet(DATA.order[S.newPlanet]), fake = { sv: { wear: {}, villainHome: np.cities[0].id, eps: [] }, p: np, cur: { ring: np.rings[0] }, e: null, live: false }; const keepX = S.fly.x; S.fly.x = 0; globe(830, 432, 196, norm(add(np.rings[0].T, [0, 0, 0.2])), fake, { n: 3400, dot: 3.7, ring: np.rings[0] }); S.fly.x = keepX; const L = S.newLen, d = L - 1; card(430, 40, 802, 'A story of ' + lenWord(L) + ' · about ' + (L * 45 >= 90 ? (L * 45 / 60) + ' hours' : '45 minutes'), ['Its finale promises ' + PROMISE[d] + '. The picks after its last episode\'s fights: ' + slotsFor(d, 0).map(t => TIER[t]).join(', ') + '.', LADDER[d] + ' Finished means played to the end, won or lost. In the toy every length is open. (Provisional.)']); tx(np.title + ' · ' + np.d.size + ' · ' + np.places.length + ' cities and towns', 830, 648, { size: 17, fill: C.dim, align: 'center' }); tx('The line is the ring the story opens on.', 830, 674, { size: 14, fill: C.quiet, align: 'center' }); break; }
+    case 'story': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign', title: 'Whose story?', sub: 'One story for each fighter. (Provisional.)', hints: [['updown', 'Choose'], ['a', 'Select'], ['b', 'Back']] }); if (row.save !== undefined) { const keep = S.cur; S.cur = row.save; const v = viewOf(); globe(830, 380, 230, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 4000, dot: 4, ring: v.cur.ring, pair: true, homes: true }); tx(planet(save().planet).title + ' · episode ' + curEp(save()).n + ' of ' + save().episodes, 830, 648, { size: 17, fill: C.dim, align: 'center' }); S.cur = keep; } else card(430, 56, 802, 'New story', ['A new fighter, on a planet nobody has seen.', 'In the game the planet is made for you. In the toy you pick one of five.']); break; }
+    case 'newstory': { rail({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); const np = planet(DATA.order[S.newPlanet]), fake = { sv: { wear: {}, villainHome: np.cities[0].id, eps: [] }, p: np, cur: { ring: np.rings[0] }, e: null, live: false }; const keepX = S.fly.x; S.fly.x = 0; globe(830, 432, 196, norm(add(np.rings[0].T, [0, 0, 0.2])), fake, { n: 3400, dot: 3.7, ring: np.rings[0] }); S.fly.x = keepX; const lc = lenCard(S.newLen); card(430, 40, 802, lc[0], lc[1]); tx(np.title + ' · ' + np.d.size + ' · ' + np.places.length + ' cities and towns', 830, 648, { size: 17, fill: C.dim, align: 'center' }); tx('The line is the ring the story opens on.', 830, 674, { size: 14, fill: C.quiet, align: 'center' }); break; }
     case 'planet': { const row = rows()[focusOf()], now = row.state === 'now'; rail({ kicker: 'Campaign · ' + sv.fighter, title: p.title, sub: 'A side story of ' + lenWord(sv.episodes), info: info(), hints: (now || row.id === 'partner' || row.id === 'other' ? [['a', now ? (S.opts.choose === 'fly' ? 'Fly' : 'Choose a fight') : 'Select']] : []).concat([['b', 'Back']], mapHints()) }); drawMap(); break; }
     case 'pick': rail({ kicker: 'Episode ' + e.n + ' · fight ' + (e.col + 1) + ' of 5', title: e.col === 4 ? 'The last fight' : 'Choose a fight', sub: cap(ROLE_LOW[e.col]), info: info(), hints: [['updown', 'Choose'], ['a', 'Fly there'], ['b', 'Back']].concat(mapHints()) }); drawMap(); break;
     case 'travel': rail({ kicker: 'Episode ' + e.n, title: 'Flying…', sub: 'To ' + lower(curCol(sv).sites[S.travel ? S.travel.site : 0].name), info: info(), hints: [] }); drawMap(); break;
     case 'fly': flyScene(false); break;
     case 'pause': flyScene(true); X.fillStyle = 'rgba(0,0,0,0.4)'; X.fillRect(0, 0, W, H); X.fillStyle = C.bg; X.fillRect(RAIL, 0, W - RAIL, H); rail({ kicker: 'Paused', title: 'Take a breath', info: info(), hints: [['a', 'Select'], ['b', 'Resume']].concat(mapHints()) }); drawMap(); break;
     case 'fight': if (S.fight.quick) { X.fillStyle = '#080c15'; X.fillRect(0, 0, W, H); tx('(the fight would be here)', W / 2, 300, { size: 18, fill: C.quiet, align: 'center' }); } else if (S.opts.choose === 'fly') flyScene(true); else { rail({ kicker: 'Episode ' + e.n, title: 'The fight', info: info(), hints: [] }); drawMap(); } fightCard(); break;
-    case 'over': { const lines = sv.arcDone ? [sv.episodes === 1 ? 'The story is over' : 'The arc is over', sv.villain + ' is beaten at ' + p.byId[sv.villainHome].name + '. ' + (sv.episodes === 1 ? 'Another day, another planet.' : (PROMISE_TIER[sv.episodes - 1] >= 0 ? 'The finale paid its promise: ' + PROMISE[sv.episodes - 1] + '. (Provisional.)' : ''))] : e.won ? ['Next time', sv.villain + (e.n + 1 >= sv.episodes ? ' is waiting at ' + p.byId[sv.villainHome].name + '.' : ' is still out there.')] : ['Next time', 'The next episode opens here, and answers this one.']; const ch = changedIn(sv, e); rail({ kicker: 'Episode ' + e.n, title: e.won ? 'Episode over' : 'To be continued', sub: e.won ? 'You won it.' : 'It airs as lost. Nothing is erased.', info: lines.concat([ch.length ? 'What changed: ' + ch.join(', ') + '.' : 'Every place you fought at still stands.', 'Looks earned in this story: ' + lootWords(sv) + '.']), hints: [['updown', 'Choose'], ['a', 'Select']].concat(mapHints()) }); drawMap(); break; }
-    case 'toy': { rail({ kicker: 'Not part of the game', title: 'Toy settings', hints: [['updown', 'Choose'], ['change', 'Change'], ['b', 'Back']] }); const id = rows()[focusOf()].id; const T = { tmap: ['The map on the campaign screen', 'A, the band: the ring you are flying, unrolled and seen side-on.', 'B, the globe: the whole planet, with each episode\'s route drawn on it.', 'C, episode cards: the arc as three cards over a flat map.'], tcard: ['The picture on each episode card', 'Every picture is built from data when it is needed; none is painted. Auto picks by where the episode stands: what changed for one that has aired, the scenery for the one you are in, and who is waiting for the next.', 'The scenery: the ground, the sky and any town at the place, with its damage. A character: a plain posed figure standing in for a fighter. The route: the way the episode went. What changed: the place hit hardest.'], tchoose: ['How you choose the next fight', 'You fly to it: the map only shows where the fights are. You fly along the ring to one, as the campaign design has it.', 'You pick it on the map: the next fights are rows on the left, and you choose one there.'], tlen: ['How long the story is', 'One to four episodes. Changing it starts the sample story again at that length.', 'A longer story is unlocked by finishing shorter ones, and its finale promises more. In the toy every length is open. (Provisional.)'], tplanet: ['Which planet', 'Five planets from the game\'s own generator. Changing it starts the sample story again on the new planet.'], tmotion: ['Reduce motion', 'On, nothing slides or eases: screens and the map change at once.'], gallery: ['Card workshop', 'Twelve episode cards dealt from this planet\'s own places, each saying what it was built from.', 'Deal again and every picture changes. It is here to argue about what a card should say.'], reset: ['Start the toy over', 'Back to the first sample story. Nothing is kept either way.'] }[id]; card(430, 56, 802, T[0], T.slice(1)); break; }
+    case 'over': { const o = overWords(); rail({ kicker: 'Episode ' + e.n, title: o.title, sub: o.sub, info: o.info, hints: [['updown', 'Choose'], ['a', 'Select']].concat(mapHints()) }); drawMap(); break; }
+    case 'toy': { rail({ kicker: 'Not part of the game', title: 'Toy settings', hints: [['updown', 'Choose'], ['change', 'Change'], ['b', 'Back']] }); const T = toyWords(rows()[focusOf()].id); card(430, 56, 802, T[0], T.slice(1)); break; }
     case 'gallery': rail({ kicker: 'Not part of the game', title: 'Card workshop', sub: 'What an episode card can say', hints: [['a', 'Deal'], ['change', 'Planet'], ['b', 'Back']] }); gallery(); break;
     case 'setup': rail({ kicker: 'Quick fight', title: 'Set up the fight', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); card(430, 56, 802, 'This fight', [FIGHTERS[S.quick.fighter] + ' against ' + AGAINST[S.quick.against].toLowerCase() + '.', 'Names only: the toy shows no fighter art.']); break;
     case 'matchover': rail({ kicker: 'Match over', title: S.quick.winner + ' wins', hints: [['updown', 'Choose'], ['a', 'Select']] }); break;
@@ -1151,7 +1277,7 @@ function draw(ctx) {
 function click(x, y) { for (let i = S.hits.length - 1; i >= 0; i--) { const h = S.hits[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { h.fn(); return true; } } return false; }
 function busy() { return S.screen === 'fly' || S.screen === 'travel' || S.now - S.enter < 400 || (S.barFrom && S.now - S.barFrom.t < 300) || (hasMap() && S.opts.map === 'B'); }
 
-return { W, H, S, act, hold, tick, draw, click, busy, rows, focusOf, save, planet, curEp, curCol, stateOf, FIGHTERS };
+return { W, H, S, act, hold, tick, draw, click, busy, rows, focusOf, save, planet, curEp, curCol, stateOf, FIGHTERS, setWindow, view };
 }
 </script>
 <script id="page">
@@ -1163,9 +1289,9 @@ return { W, H, S, act, hold, tick, draw, click, busy, rows, focusOf, save, plane
   window.campaignToy = toy; // for a look from the browser's console; nothing reads it
   let scale = 1;
   function size() {
-    const k = Math.min(innerWidth / toy.W, innerHeight / toy.H), dpr = window.devicePixelRatio || 1;
-    canvas.style.width = Math.floor(toy.W * k) + 'px'; canvas.style.height = Math.floor(toy.H * k) + 'px';
-    canvas.width = Math.floor(toy.W * k * dpr); canvas.height = Math.floor(toy.H * k * dpr); scale = k * dpr;
+    const V = toy.setWindow(innerWidth, innerHeight), k = Math.min(innerWidth / V.w, innerHeight / V.h), dpr = window.devicePixelRatio || 1; // a small window gets the small layout at its own size
+    canvas.style.width = Math.floor(V.w * k) + 'px'; canvas.style.height = Math.floor(V.h * k) + 'px';
+    canvas.width = Math.floor(V.w * k * dpr); canvas.height = Math.floor(V.h * k * dpr); scale = k * dpr;
   }
   addEventListener('resize', size); size();
   const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'a', Space: 'a', Escape: 'b', Backspace: 'b', KeyM: 'x', KeyN: 'y', KeyQ: 'lb', KeyE: 'rb', KeyP: 'start', KeyV: 'sel' };
@@ -1184,7 +1310,7 @@ return { W, H, S, act, hold, tick, draw, click, busy, rows, focusOf, save, plane
     toy.hold(1, (down.ArrowRight || down.KeyD ? 1 : 0) - (down.ArrowLeft || down.KeyA ? 1 : 0) || padHold[0]);
     toy.hold(2, (down.KeyL ? 1 : 0) - (down.KeyJ ? 1 : 0) || padHold[1]);
   }
-  const pt = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * toy.W, (e.clientY - r.top) / r.height * toy.H]; };
+  const pt = e => { const r = canvas.getBoundingClientRect(); const V = toy.view(); return [(e.clientX - r.left) / r.width * V.w, (e.clientY - r.top) / r.height * V.h]; };
   canvas.addEventListener('click', e => { const q = pt(e); toy.click(q[0], q[1]); });
   // Controllers: the first one that presses is player one's, the next is player two's. A held direction repeats.
   const PAD = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 8: 'sel', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };

@@ -20,12 +20,12 @@ const BAD = /undefined|NaN|\[object|null\b/;
 
 // A stand-in for the canvas: it draws nothing, measures text roughly, and remembers every word and size it was given.
 function fakeCtx() {
-  const seen = { text: [], font: 16 };
+  const seen = { text: [], box: [], font: 16 };
   const ctx = new Proxy({}, {
     get(t, k) {
       if (k === 'seen') return seen;
       if (k === 'measureText') return s => ({ width: String(s).length * seen.font * 0.54 });
-      if (k === 'fillText' || k === 'strokeText') return s => { seen.text.push(String(s)); };
+      if (k === 'fillText' || k === 'strokeText') return (s, x, y) => { s = String(s); seen.text.push(s); const w = s.length * seen.font * 0.54, al = t.textAlign || 'left', x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x; seen.box.push([s, x0, y - seen.font, x0 + w, y + seen.font * 0.3]); };
       if (k in t) return t[k];
       return () => {};
     },
@@ -85,6 +85,67 @@ for (const key of DATA.order) for (const map of 'ABC') for (const choose of ['fl
   drawOk(T, where);
   if (name === 'planet') { for (let i = 0; i < 5; i++) { press(T, 'down'); run(T, 200); drawOk(T, where + ' row ' + i); } T.act('join', 2); drawOk(T, where + ' join card'); T.act('a', 2); ok(T.S.p2.in, where + ': player two did not join'); run(T, 300); drawOk(T, where + ' with player two'); }
   if (name === 'play') { ok(T.S.screen === (choose === 'fly' ? 'fly' : 'pick'), where + ': Continue led to ' + T.S.screen); if (choose === 'fly') { press(T, 'start'); ok(T.S.screen === 'pause', where + ': Start did not pause'); run(T, 300); drawOk(T, where + ' pause'); press(T, 'b'); ok(T.S.screen === 'fly', where + ': B did not resume'); } }
+}
+
+// 2b. a small window gets the small layout: every screen draws at the window's own size, with every word inside it and
+//     nothing under 14 px; and a window that is big enough gets the full screen back
+function smallOk(T, w, h, where) {
+  const ctx = fakeCtx();
+  try { T.draw(ctx); } catch (e) { ok(false, where + ': draw threw: ' + e.message); return; }
+  for (const s of ctx.seen.text) ok(!BAD.test(s) && s.length > 0, where + ': broken text "' + s + '"');
+  for (const b of ctx.seen.box) ok(b[1] >= -2 && b[3] <= w + 2 && b[2] >= -2 && b[4] <= h + 2, where + ': "' + b[0] + '" runs outside the window (' + Math.round(b[1]) + ' to ' + Math.round(b[3]) + ' across, ' + Math.round(b[2]) + ' to ' + Math.round(b[4]) + ' down)');
+  ok(T.S.minFont >= 14, where + ': text at ' + T.S.minFont + ' px, under the 14 px floor');
+}
+{
+  const T0 = make();
+  ok(!T0.setWindow(1280, 720).small && !T0.setWindow(960, 540).small && !T0.setWindow(1920, 1080).small, 'a full-size window got the small layout');
+  ok(T0.setWindow(800, 600).small && T0.setWindow(959, 539).small && T0.setWindow(1600, 500).small, 'a small window did not get the small layout');
+  const v = T0.setWindow(800, 600); ok(v.w === 800 && v.h === 600, 'an 800 by 600 window is not drawn at 800 by 600');
+  const tiny = T0.setWindow(500, 300); ok(tiny.w === 640 && tiny.h === 480, 'the small layout went under 640 by 480');
+}
+for (const size of [[800, 600], [640, 480], [960, 500], [700, 720]]) for (const key of [DATA.order[0], DATA.order[3], DATA.order[4]]) for (const choose of ['fly', 'map']) for (const len of [1, 3, 4]) {
+  const T = make(); T.S.opts.choose = choose; T.setWindow(size[0], size[1]);
+  const where0 = 'small ' + size.join('x') + ' ' + key + ' ' + choose + ' length ' + len + ' ';
+  smallOk(T, size[0], size[1], where0 + 'card'); press(T, 'a');
+  for (let i = 0; i < T.rows().length; i++) { smallOk(T, size[0], size[1], where0 + 'home row ' + i); press(T, 'down'); }
+  toRow(T, 'toy'); press(T, 'a'); toRow(T, 'tplanet'); while (T.save().planet !== key) press(T, 'right'); toRow(T, 'tlen'); let guard = 0; while (T.save().episodes !== len && guard++ < 6) press(T, 'right');
+  for (let i = 0; i < T.rows().length; i++) { smallOk(T, size[0], size[1], where0 + 'toy row ' + i); press(T, 'down'); }
+  toRow(T, 'gallery'); press(T, 'a'); smallOk(T, size[0], size[1], where0 + 'gallery'); press(T, 'b', 'b');
+  toRow(T, 'quick'); press(T, 'a'); smallOk(T, size[0], size[1], where0 + 'setup'); press(T, 'a'); run(T, 300); smallOk(T, size[0], size[1], where0 + 'quick fight'); press(T, 'a'); smallOk(T, size[0], size[1], where0 + 'match over'); toRow(T, 'home'); press(T, 'a');
+  toRow(T, 'campaign'); press(T, 'a'); for (let i = 0; i < T.rows().length; i++) { smallOk(T, size[0], size[1], where0 + 'story row ' + i); press(T, 'down'); }
+  toRow(T, 'new'); press(T, 'a'); for (let i = 0; i < 4; i++) { smallOk(T, size[0], size[1], where0 + 'new story row ' + i); press(T, 'right', 'up'); } press(T, 'b', 'b');
+  toRow(T, 'continue'); press(T, 'a');
+  for (let i = 0; i < T.rows().length; i++) { smallOk(T, size[0], size[1], where0 + 'planet row ' + i); press(T, 'down'); }
+  T.act('join', 2); smallOk(T, size[0], size[1], where0 + 'join card'); T.act('a', 2); run(T, 300);
+  // play the story to its end, drawing every step; lose one fight on the way
+  let steps = 0, lost = false;
+  while (!T.save().arcDone && steps++ < 60) {
+    if (T.S.screen === 'planet') { const i = T.rows().findIndex(r => r.state === 'now'); while (T.focusOf() !== i) press(T, 'down'); press(T, 'a'); }
+    else if (T.S.screen === 'fly') { smallOk(T, size[0], size[1], where0 + 'fly'); press(T, 'start'); smallOk(T, size[0], size[1], where0 + 'pause'); press(T, 'b'); const s = T.curCol(T.save()).sites[0]; T.hold(1, Math.sign(s.arc)); let ms = 0; while (T.S.screen === 'fly' && T.S.fly.arrive < 0 && ms < 30000) { T.tick(16); ms += 16; } T.hold(1, 0); smallOk(T, size[0], size[1], where0 + 'arriving'); run(T, 1500); }
+    else if (T.S.screen === 'pick') { for (let i = 0; i < T.rows().length; i++) { smallOk(T, size[0], size[1], where0 + 'pick row ' + i); press(T, 'down'); } press(T, 'a'); smallOk(T, size[0], size[1], where0 + 'travel'); run(T, 6000); }
+    else if (T.S.screen === 'fight') { run(T, 300); smallOk(T, size[0], size[1], where0 + 'fight'); if (!lost && steps > 3) { lost = true; press(T, 'right', 'a'); } else press(T, 'a'); run(T, 300); }
+    else if (T.S.screen === 'over') { smallOk(T, size[0], size[1], where0 + 'over'); if (T.save().arcDone) break; press(T, 'a'); run(T, 300); }
+    else { ok(false, where0 + 'stuck on ' + T.S.screen); break; }
+  }
+  ok(T.save().arcDone, where0 + 'the story did not reach its end in the small layout (stopped on ' + T.S.screen + ')');
+  smallOk(T, size[0], size[1], where0 + 'arc over');
+  T.setWindow(1280, 720); drawOk(T, where0 + 'back at full size');
+}
+
+// 2c. the flat map is the game's own still view: X swaps it with the globe, the buttons at the foot say so, and it draws the whole planet
+{
+  const T = make(); press(T, 'a', 'a'); ok(T.S.screen === 'planet' && T.S.opts.map === 'B', '2c: the campaign screen does not open on the globe');
+  const words = () => { const c = fakeCtx(); T.draw(c); return c.seen; };
+  ok(words().text.includes('Flat map'), '2c: the globe screen does not offer the flat map'); press(T, 'x'); ok(T.S.opts.map === 'C', '2c: X did not bring the flat map');
+  const seen = words(); ok(seen.text.includes('Globe'), '2c: the flat map does not offer the globe back');
+  const p = T.planet(T.save().planet), names = p.places.filter(x => x.canon).map(x => x.name); ok(names.length > 0 && names.every(n => seen.text.some(t => t.includes(n))), '2c: a named place is missing from the flat map'); // a place that is a next fight is named in that fight's label
+  press(T, 'x'); ok(T.S.opts.map === 'B', '2c: X did not bring the globe back'); T.S.opts.map = 'A'; press(T, 'x'); ok(T.S.opts.map === 'B', '2c: X from the band did not go to the globe');
+  // Reduce motion says where the still map is
+  const T2 = make(); press(T2, 'a'); toRow(T2, 'toy'); press(T2, 'a'); toRow(T2, 'tmotion'); press(T2, 'right'); ok(!T2.S.opts.motion && /flat map never moves/.test(T2.S.note || ''), '2c: turning Reduce motion on does not point at the flat map');
+  // a route that crosses the edge of the flat map is drawn to both edges, with an arrow outside each
+  let crossed = 0;
+  for (const key of DATA.order) for (const len of [3, 4]) { const T3 = make(); press(T3, 'a'); toRow(T3, 'toy'); press(T3, 'a'); toRow(T3, 'tplanet'); while (T3.save().planet !== key) press(T3, 'right'); toRow(T3, 'tlen'); let g = 0; while (T3.save().episodes !== len && g++ < 6) press(T3, 'right'); press(T3, 'b'); toRow(T3, 'continue'); press(T3, 'a'); T3.S.opts.map = 'C'; const c = fakeCtx(); T3.draw(c); const n = c.seen.text.filter(t => t === '›').length, m = c.seen.text.filter(t => t === '‹').length; ok(n === m, '2c: ' + key + ': ' + n + ' arrows on the right edge and ' + m + ' on the left'); if (n) crossed++; }
+  console.log('flat map: ' + crossed + ' of ' + DATA.order.length * 2 + ' sample stories cross the edge and show the arrows');
 }
 
 // 3. the five tasks of the blind test
