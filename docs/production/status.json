@@ -851,6 +851,76 @@
       "ref": "949df3d55",
       "source": "EP brief, 11 December",
       "note": "Closed by ruling: the target changed, not the number (the speedster is the fast, fragile one). Found in QA's read (7eb402b27)."
+    },
+    {
+      "id": "ADD-A2-21",
+      "milestone": "A2",
+      "owner": "ui",
+      "what": "The mode list shows six of its eight rows as \"Coming\" on main.",
+      "status": "briefed",
+      "ref": "ui/data/modes.json (six rows with state \"coming\")",
+      "source": "EP, 13 December; the stand-in's second cut (docs/ep/proposals/alpha-from-orbs-chair.md)",
+      "note": "A friend will press each one. A row turns ready when its mode lands."
+    },
+    {
+      "id": "ADD-A6-01",
+      "milestone": "A6",
+      "owner": "game-design",
+      "what": "To be specified, after the alpha unless Orb says otherwise: the player picks how the match ends. Orb: \"the player should be in charge of choosing which finisher to end the game with. a player could also end the game with an attack that is not a finisher.\"",
+      "status": "not started",
+      "ref": "docs/ep/vision.md (Orb, 29 November)",
+      "source": "Orb, 29 November; the stand-in's second cut",
+      "note": "No spec yet: build nothing from a guess. Listed under A6 only because the tracker has no after-alpha list; it is not part of the candidate."
+    },
+    {
+      "id": "ADD-A2-22",
+      "milestone": "A2",
+      "owner": "camera",
+      "what": "The calm camera for two players. Orb: \"serious overhauls made to the camera system to accommodate multi-fighting\".",
+      "status": "briefed",
+      "ref": "3223cf144; docs/camera/pending/calm-two/ (parked)",
+      "source": "Orb, 10 December (docs/ep/vision.md)",
+      "note": "Live, in progress (EP, 13 December). Judged far steadier and not ready: it sticks wide after a parting and the fight parks at the edge. It is also where GB-024 closes. The one-player half is ADD-A2-06."
+    },
+    {
+      "id": "ADD-A3-01",
+      "milestone": "A3",
+      "owner": "game-design",
+      "what": "Heavy charges too easy to interrupt. Orb: \"charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important.\"",
+      "status": "reported",
+      "ref": "qa/known-bugs.md PR-006 (fixed in part; 6a30b4c9; docs/qa/runs/c974e451/README.md section 3)",
+      "source": "Orb, 27 November (docs/ep/vision.md)",
+      "note": "Live. Done: heavy charges are armoured (6a30b4c9). Left: on Orb's 1726 match file 3 of 17 heavy charges were still lost to a stagger or the brawl's end; and no read says spacing and timing now matter the way Orb asked, for the right stick as well. PR-006 names Encounter as owner; the EP gives this row to Game Design."
+    },
+    {
+      "id": "ADD-A4-02",
+      "milestone": "A4",
+      "owner": "camera; ui",
+      "what": "The picture-in-picture strip. Orb: \"a thin, wide strip-shaped cut-in PiP at the edge of the screen when a knockback happens, or a voice line occurs\", low priority.",
+      "status": "not started",
+      "ref": "docs/ep/proposals/pile-on-feel.md (a plan only)",
+      "source": "Orb, 10 December (docs/ep/vision.md)",
+      "note": "Live, low priority by Orb's own word. After the two-player calm camera (ADD-A2-22). The stand-in puts it in the alpha's second half."
+    },
+    {
+      "id": "ADD-A6-02",
+      "milestone": "A6",
+      "owner": "game-design",
+      "what": "Deferred past the alpha: your own fighter in the game. Orb, asked which \"character creator\" they meant: \"Own moves too\". And: \"I want a custom character toy that unifies these systems.\"",
+      "status": "not started",
+      "ref": "docs/ep/vision.md (Orb, 29 November); the toy only; ADD-A4-01 says the creator stays a toy through the alpha",
+      "source": "Orb, 29 and 30 November",
+      "note": "Deferred, not dropped. Listed under A6 only because the tracker has no after-alpha list; it is not part of the candidate."
+    },
+    {
+      "id": "ADD-A6-03",
+      "milestone": "A6",
+      "owner": "game-design",
+      "what": "Deferred with ADD-A6-02, the creator's asks. Grabs: \"your character could flourish with grab attacks in their own unique way, multiple types of grab attacks per character\". Mines and energy specialty: \"the player could learn many techniques to subtly alter the behavior, like unlocking a homing ability, or making it more explosive, or causing it to break apart into many smaller blasts\". Transformations: \"the transformation should have a custom cosmetic system as well\"; \"not my final call here but the first time a player plays through a campaign they should not be able to transform\". Hair: \"each hairstyle the player can pick for their character should have its own set of customization options, and it should have some changed attributes as the character transforms\". Size: \"it would be cool if a player could seek out upgrades to their character size that each transformation attains\".",
+      "status": "not started",
+      "ref": "docs/ep/vision.md (Orb, 29 and 30 November); tried only in the character toy",
+      "source": "Orb, 29 and 30 November",
+      "note": "Deferred, not dropped. The first-playthrough lock is, in Orb's words, not their final call. Listed under A6 only because the tracker has no after-alpha list; it is not part of the candidate."
     }
   ],
   "switchRows": [

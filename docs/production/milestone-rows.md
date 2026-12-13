@@ -383,7 +383,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-UI-07 | S | major |  |  | landed | 9742bb85 | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags, Copy and Save need a mouse or a touch and the note needs a… |
 | A-UI-10 | S | major |  |  | reported | 9742bb85, e3f6abbe (UI: settings survive a restart; restart_check) | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or Linux: the only tests rebuild the screen inside one process,… |
 
-**Added since the path, outside the register** (20 items; they have no register row, so they are listed apart and not counted in the 41 rows above). They are A2 briefs from 9 to 11 December; each shows its own state.
+**Added since the path, outside the register** (22 items; they have no register row, so they are listed apart and not counted in the 41 rows above). They are A2 briefs from 9 to 13 December; each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
@@ -407,6 +407,8 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | ADD-A2-18 | encounter-systems; animation | GB-020: light mashing wins in Pile-On. | landed | f3d26a07f | EP brief, 11 December |
 | ADD-A2-19 | qa | GB-021: body lost alone is 46%, one point over the band, and the kept target costs about 8 points. | landed | c67f2e4cd | EP brief, 11 December |
 | ADD-A2-20 | game-design | GB-022: a speedster falls to two mediums. | landed | 949df3d55 | EP brief, 11 December |
+| ADD-A2-21 | ui | The mode list shows six of its eight rows as "Coming" on main. | briefed | ui/data/modes.json (six rows with state "coming") | EP, 13 December; the stand-in's second cut (docs/ep/proposals/alpha-from-orbs-chair.md) |
+| ADD-A2-22 | camera | The calm camera for two players. Orb: "serious overhauls made to the camera system to accommodate multi-fighting". | briefed | 3223cf144; docs/camera/pending/calm-two/ (parked) | Orb, 10 December (docs/ep/vision.md) |
 
 ## A3. The fight's new rules, and LAN inside the game — 27 rows
 
@@ -487,6 +489,12 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-WORLD-07 | L | major | GW2 | A-WORLD-03 | not started |  | A skid trench on the planet is cut at one fixed half width of 32 units (about one body height across) at every power, so the mark a slide leaves does not grow with tier. |
 | A-WORLD-10 | L | major | GW2 |  | reported | 5263c1a6 (World: wall-hold, committed locally) — An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it. | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on three dates; the settings that would hold it are one switch row… |
 
+**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+
+| Item | Owner | What | Status | Evidence | Where it came from |
+| --- | --- | --- | --- | --- | --- |
+| ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." | reported | qa/known-bugs.md PR-006 (fixed in part; 6a30b4c9; docs/qa/runs/c974e451/README.md section 3) | Orb, 27 November (docs/ep/vision.md) |
+
 ## A4. Horde, teams, your own planet, the whole fighter — 19 rows
 
 **animation** (1)
@@ -563,11 +571,12 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-WORLD-02 | L | blocker | GW3 | A-WORLD-01 | briefed | d462a819b (first slice, off on main) — A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step). The setup screen and the rest of the row are not built. 7 December: window 9 landed the dials' first slice, switched off (d462a819b; Rendering 0bb1e3cd8). | Custom planet setup has nothing under it: the generator takes a seed only, the planet's size is a constant, and city count, climate and water are fixed numbers in data… |
 | A-WORLD-09 | S | major |  |  | not started |  | The planet hash comparison X-11 asks for is not a check: the fingerprint tool prints lines with no verdict and is left out of CI, CI runs on Linux only, and no… |
 
-**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
+**Added since the path, outside the register** (2 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
 | ADD-A4-01 | stand-in leads; VFX, UI | The look lane: aura and energy you shape in the game. A Style screen with the energy toy's aura controls for both fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the alpha. | not started | docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's page is docs/ep/proposals/style-screen-alpha.md (second cut e369c248c, with VFX's read, docs/vfx/style-catalogue-read.md, fc3425ef0), a proposal only | EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha |
+| ADD-A4-02 | camera; ui | The picture-in-picture strip. Orb: "a thin, wide strip-shaped cut-in PiP at the edge of the screen when a knockback happens, or a voice line occurs", low priority. | not started | docs/ep/proposals/pile-on-feel.md (a plan only) | Orb, 10 December (docs/ep/vision.md) |
 
 ## A5. A newcomer on a Deck, alone; the last numbers settle — 16 rows
 
@@ -630,3 +639,11 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 ## A6. The Alpha candidate, frozen — 0 rows
 
 _No register row closes here._
+
+**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+
+| Item | Owner | What | Status | Evidence | Where it came from |
+| --- | --- | --- | --- | --- | --- |
+| ADD-A6-01 | game-design | To be specified, after the alpha unless Orb says otherwise: the player picks how the match ends. Orb: "the player should be in charge of choosing which finisher to end the game with. a player could also end the game with an attack that is not a finisher." | not started | docs/ep/vision.md (Orb, 29 November) | Orb, 29 November; the stand-in's second cut |
+| ADD-A6-02 | game-design | Deferred past the alpha: your own fighter in the game. Orb, asked which "character creator" they meant: "Own moves too". And: "I want a custom character toy that unifies these systems." | not started | docs/ep/vision.md (Orb, 29 November); the toy only; ADD-A4-01 says the creator stays a toy through the alpha | Orb, 29 and 30 November |
+| ADD-A6-03 | game-design | Deferred with ADD-A6-02, the creator's asks. Grabs: "your character could flourish with grab attacks in their own unique way, multiple types of grab attacks per character". Mines and energy specialty: "the player could learn many techniques to subtly alter the behavior, like unlocking a homing ability, or making it more explosive, or causing it to break apart into many smaller blasts". Transformations: "the transformation should have a custom cosmetic system as well"; "not my final call here but the first time a player plays through a campaign they should not be able to transform". Hair: "each hairstyle the player can pick for their character should have its own set of customization options, and it should have some changed attributes as the character transforms". Size: "it would be cool if a player could seek out upgrades to their character size that each transformation attains". | not started | docs/ep/vision.md (Orb, 29 and 30 November); tried only in the character toy | Orb, 29 and 30 November |

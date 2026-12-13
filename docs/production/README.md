@@ -23,6 +23,12 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 3. Run `node docs/production/tools/build-tracker.mjs`. It rewrites the three generated pages and prints its checks; every one must pass (a landed row without a commit id fails, for example).
 4. Save the output under docs/production/runs/<sha>/ when the EP commits.
 
+## Standing rule: no ask of Orb's goes missing (EP, 13 December)
+
+At each pass, read what has been added to docs/ep/vision.md since the last one. Every new set of Orb's words gets a row (in the register, or an added item in status.json) with the words quoted and an honest state, or a line here saying why not. Adding a row is not a promise to build it. Read up to: 10 December 2026 (the campaign arcs entry).
+
+Words with no row, and why: none so far.
+
 No Godot, no browser, no dependencies: Node only.
 
 - `a2-row-mapping-draft.md`: A2 rows against commits, ruled by the EP.
