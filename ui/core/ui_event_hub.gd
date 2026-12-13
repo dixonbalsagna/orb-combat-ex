@@ -1144,12 +1144,19 @@ func _horde_open() -> void:
 		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
 
 
-## Who is in a horde run's two seats, from the sim's own state (UiSimBridge, every patch). The cues horde_join and horde_leave mark only a seat that changes during a run, so a run that starts with both players in sends neither, and a HUD that missed one (a rollback, a late join) would stay wrong.
-func set_horde_seats(in_run: Array) -> void:
+## Which of a horde run's bodies are in it, by slot (the two seats, then the pack's places and flight slots), from the sim's own state (UiSimBridge, every patch). Cues mark only changes, so a run that starts with both players in sends
+## none for them, and a HUD that missed one (a rollback, a late join) would stay wrong. Fewer entries than slots leaves the rest as it was.
+func set_horde_in(in_run: Array) -> void:
 	_horde_open()
 	var present: Dictionary = horde["present"]
-	for i in range(mini(2, in_run.size())):
-		present[i] = bool(in_run[i])
+	var pack: Dictionary = horde["pack"]
+	for i in range(in_run.size()):
+		if i < 2:
+			present[i] = bool(in_run[i])
+		elif not bool(in_run[i]):
+			pack.erase(i)
+		elif not pack.has(i):
+			pack[i] = 1
 
 
 ## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), a pack place between its bodies, or a free flight slot. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.

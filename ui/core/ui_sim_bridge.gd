@@ -117,8 +117,11 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 			"energy": int(f.act.mode) == 1 if "act" in f else false,   # the intent's mode: 1 while the mode control is held (or latched on a toggle)
 			"form_free": S.dirS.ex == null and S.game.ko == null and (str(f.state) == "free" or str(f.state) == "charging"),
 		})
-	if S.hordeOn:   # who is in Pile-On's two seats: each seat's own away flag (the join and leave cues mark only a change mid-run)
-		hud.hub.set_horde_seats([not S.fighters[0].out, not S.fighters[1].out])
+	if S.hordeOn:   # which of Pile-On's bodies are in: each one's own away flag (cues mark only a change, and a rollback sends none)
+		var in_run: Array = []
+		for f in S.fighters:
+			in_run.append(not f.out)
+		hud.hub.set_horde_in(in_run)
 	var windows: Array = beat_windows(S)
 	for i in range(mini(2, windows.size())):
 		hud.hub.patch(i, {"beats": windows[i]})
