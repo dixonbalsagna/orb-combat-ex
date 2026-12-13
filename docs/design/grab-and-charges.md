@@ -77,7 +77,7 @@ Owner: Game Design. 2026-11-28, on the EP's wave 1 brief after Orb's restart. So
 
 From Encounter's brief 1 report (`docs/director/pending/grab-charge/README.md`, "Not built") and QA's baseline (`docs/qa/readings/combat-baseline.md`, d0d08177).
 
-**C5. A brawl's end doesn't end a charge (new, under `grabCharge`).**
+**C5. A brawl's end doesn't end a charge (new, under `grabCharge`).** *(2026-12-13: built for B only; the right stick's charged strike is next, `rulings-2026-12-13.md` §1.)*
 - **What QA found:**
   - On Medium, the kit player lost 458 of 619 interrupted heavies with the brawl, not to a blow or a grab.
   - In a four-match diagnostic, 17 of 19 such losses were the brawl ending, 15 of them with the computer starting a flight strike on that tick.
