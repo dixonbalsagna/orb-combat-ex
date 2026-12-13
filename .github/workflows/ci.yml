@@ -182,6 +182,8 @@ jobs:
         run: node tools/flash/release-pass-selftest.mjs
       - name: 'Held-camera retake self-test (a failed clip stays failed, the retake words never make a reading, the Pile-On clips are listed; no browser)'
         run: node tools/flash/held-camera-selftest.mjs
+      - name: 'Full safety read self-test (the reading order, the shards, a starved capture is no reading, the page; no browser)'
+        run: node tools/flash/safety-read.mjs --self-test
       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.
       - name: Interim site self-test (the click-through, no autoplay, no skip link, Reduce flashing on by default, the expiry)
         run: node tools/site-interim-selftest.mjs
