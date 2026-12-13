@@ -1,0 +1,811 @@
+diff --git a/render/anim/README.md b/render/anim/README.md
+index ffba7a5..471f39e 100644
+--- a/render/anim/README.md
++++ b/render/anim/README.md
+@@ -19,7 +19,7 @@ Owner: Animation (Rendering reviews). Plan: `docs/animation/pose-pipeline.md`; r
+ | `tools/pose_sheet.gd` | Contact sheet of poses: cheat-out and profile, optional 38 px |
+ | `tools/anim_strip.gd` | Filmstrip of a real exchange (needs a window) |
+ | `tools/anim_reel.gd`, `tools/gif.mjs` | Raw-frame reels and a dependency-free GIF encoder (one clip or two side by side) |
+-| `tools/anim_check.gd` | The checks: hash off, mixed, snappy and fluid, contact-frame accuracy, the contact solve reaching the defender, no NaN, no writes to the sim |
++| `tools/anim_check.gd` | The checks: hash off, mixed, snappy and fluid, contact-frame accuracy, the contact solve reaching the defender, no NaN, no writes to the sim. Its sections are listed once (`SECTIONS`): a new one is added there. `--part=i/n` runs a share of them, `--set=push` the short list, `--parts-selftest` proves the shares are the whole with no match played |
+ | `tools/face_scan.gd` | Facing and pass-through scan over seeded matches (`--anim` reads the visual facing) |
+ | `tools/pop_scan.gd` | Join scan: bones turning more than a limit in one tick, by what was playing (the evidence for inertialisation) |
+ | `tools/solve_bench.gd` | The solve cost of every overhaul layer and quality level, alternating rounds (the order to drop layers in) |
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index ceef233..429b42a 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -7,7 +7,8 @@ extends SceneTree
+ ## 4. strikes and reactions actually play (counts), and every part came from a known key set;
+ ## 5. (A2) the contact solve runs and the striking limb ends within 2 units of the defender on average; the per-part mix is a fourth mode;
+ ## 6. nothing under render/anim/ assigns to the sim state S (a static scan).
+-##   godot --path . --script res://render/anim/tools/anim_check.gd [-- --seeds=4,12345 --ticks=4200]
++##   godot --path . --script res://render/anim/tools/anim_check.gd [-- --seeds=4,12345 --ticks=4200 --part=1/3]
++## `--part=i/n` runs that share of the sections (see SECTIONS), `--set=push` the short list (see SETS), and `--parts-selftest` proves the shares are the whole, with no match played.
+ 
+ const DT := 1.0 / 60.0
+ 
+@@ -15,7 +16,10 @@ var seeds: Array = [4, 12345]
+ var max_ticks: int = 4200
+ var main: Node
+ var report_out: String = ""
+-var report: Dictionary = {"runs": []}
++var report: Dictionary = {"runs": [], "sections": []}
++var part_i: int = 0
++var part_n: int = 0   # 0: the whole check
++var set_name: String = ""   # --set=<name>: a short list from SETS
+ var fails: Array = []
+ var checks: int = 0
+ var _press_default: bool = true   # RenderAnim.press_styles as the run started (the shipped default, unless a flag on the command line changed it): the tests that end by restoring it restore this
+@@ -29,6 +33,27 @@ func _initialize() -> void:
+ 			max_ticks = int(a.substr(8))
+ 		elif a.begins_with("--report="):
+ 			report_out = a.substr(9)
++		elif a.begins_with("--set="):
++			set_name = a.substr(6)
++			if not SETS.has(set_name):
++				print("ANIM CHECK: no set named %s" % set_name)
++				quit(2)
++				return
++		elif a.begins_with("--part="):
++			var pt: PackedStringArray = a.substr(7).split("/")
++			part_i = int(pt[0])
++			part_n = int(pt[1]) if pt.size() == 2 else 0
++			if part_n < 1 or part_i < 1 or part_i > part_n:
++				print("ANIM CHECK: --part=i/n wants 1 <= i <= n, got %s" % a.substr(7))
++				quit(2)
++				return
++	if set_name != "" and part_n != 0:
++		print("ANIM CHECK: --set and --part do not go together")
++		quit(2)
++		return
++	if OS.get_cmdline_user_args().has("--parts-selftest"):
++		_parts_selftest.call_deferred()
++		return
+ 	RenderAnim.is_enabled()   # reads --press-styles and --no-press-styles
+ 	_press_default = RenderAnim.press_styles
+ 	DirData.templatesProfile = "dynamic"
+@@ -1974,40 +1999,6 @@ func _bend_counts() -> Dictionary:
+ 	return c
+ 
+ 
+-## The same scan over live play: four seeded AI-vs-AI matches (every solved frame of both fighters, the hits, the flights and the ragdolls included), counted by the same kinds.
+-func _run_live(seeds: Array, ticks: int) -> void:
+-	var audit_was: bool = RenderAnim.joint_audit
+-	RenderAnim.joint_audit = true
+-	_bn_rows.clear()
+-	for seed in seeds:
+-		_sm(int(seed), {"p1": true, "p2": true})
+-		var S: SimState = main.host.S
+-		var n: int = 0
+-		while main.host.ticks < ticks and not (S.game.ko != null and S.game.koT > 3.0):
+-			main.frame(1.0 / 60.0)
+-			n += 1
+-			for fi in range(S.fighters.size()):
+-				var af: AnimFighter = RenderAnim.fighter(S, S.fighters[fi])
+-				if af.version == 0:
+-					continue
+-				_bn_tag = "seed%d" % int(seed)
+-				_bend_sample("f%d" % fi, n, af)
+-	RenderAnim.joint_audit = audit_was
+-
+-
+-func _test_bends_live() -> void:
+-	AnimData.load_every_wave()
+-	_run_live([4, 7, 9, 12345], 2400)
+-	var c: Dictionary = _bend_counts()
+-	var frames: int = _bn_rows.size()
+-	_expect(int(c.hyper) == 0 and int(c.overfold) <= 2 and int(c.wrist70) == 0 and int(c.wristjerk) <= 5, "bends live: %d frames of four matches: hyperextension %d, folded past the end %d (2 or fewer), a wrist past 70 degrees %d, a wrist turned 35 degrees in a tick %d (5 or fewer)" % [frames, int(c.hyper), int(c.overfold), int(c.wrist70), int(c.wristjerk)])
+-	# what the live scan read after the fixes (before them: wing 553, overfold 13, stageD 1009, pull20 143, uajerk 1776, elbowflip 623): the wings are judged on an upright body only; the knees in are a taunt's
+-	# back turned (the body's own turn spoils the lateral measure) and a single frame of a heel kick
+-	_expect(int(c.pull20) <= 20 and int(c.stageD) <= 420, "bends live: the last pass corrected %d frames by over 20 degrees (20 or fewer; 143 before), %d left past a limit by the layers (420 or fewer; 1009 before)" % [int(c.pull20), int(c.stageD)])
+-	_expect(int(c.wing) <= 260 and int(c.kneein) <= 8, "bends live: a chicken wing on %d of the upright arm-frames (260 or fewer; 553 before), a planted knee in on %d (8 or fewer)" % [int(c.wing), int(c.kneein)])
+-	print("bends live: %d frames, %s" % [frames, str(c)])
+-
+-
+ func _test_bends() -> void:
+ 	AnimData.load_every_wave()
+ 	_run_cells(false)
+@@ -10149,230 +10140,476 @@ func _test_last_stand() -> void:
+ 	print("last stand test: %s for the two shapes in play, the slump on expiry, reduced motion softer" % str(got))
+ 
+ 
++# ------------------------------------------------------------------ the sections, and their split into parts
++## Every section of the check, in the order a whole run does them. This is the only list: a whole run walks it, and `--part=i/n` walks its i-th share of n (shares are stretches of this list,
++## balanced by SECONDS below, so a section keeps the neighbours it has in a whole run). A new section is added here and nowhere else; `--parts-selftest` fails when a `_test_` function is
++## neither listed, nor called by another function, nor in OFF, and when the parts of any n are not every section exactly once. "matches" stands for one section per seed of `--seeds`; the
++## sections after it run with the opening pinned, the drawing on and no style forced, in a part that played no match as in one that did.
++const SECTIONS := [
++	"_scan_writes",
++	"_test_beats",
++	"_test_form",
++	"_test_hunch",
++	"_test_shapes",
++	"_test_entry",
++	"_test_ground",
++	"_test_intro",
++	"_test_intro_real",
++	"_test_air_arrival",
++	"_test_last_stand",
++	"matches",
++	"_test_wounds",
++	"_test_heavy_arm",
++	"_test_ragdoll",
++	"_test_slope",
++	"_test_step_up",
++	"_test_hits",
++	"_test_weight_aim",
++	"_test_defender",
++	"_test_personality",
++	"_test_flight",
++	"_test_quality",
++	"_test_win_ko",
++	"_test_agency",
++	"_test_flight_lead",
++	"_test_zip_lead_cap",
++	"_test_pair_live",
++	"_test_press_styles",
++	"_test_flurry_tiers",
++	"_test_windups",
++	"_test_tier_drives",
++	"_test_tell_sinks",
++	"_test_many_bodies",
++	"_test_march",
++	"_test_round10",
++	"_test_pieces",
++	"_test_arms",
++	"_test_pulls",
++	"_test_guard",
++	"_test_ragdoll_vary",
++	"_test_ragdoll_weight",
++	"_test_ragdoll_families",
++	"_test_ragdoll_oop",
++	"_test_air_brake",
++	"_test_chain",
++	"_test_grapple_c0_c1",
++	"_test_charge_cut",
++	"_test_grip",
++	"_test_recoil",
++	"_test_press_ack",
++	"_test_beam_shove",
++	"_test_snap_poses",
++	"_test_charge_plant",
++	"_test_brawl_charge",
++	"_test_brawl_enders",
++	"_test_stick_pre",
++	"_test_lunge_crouch",
++	"_test_locomotion",
++	"_test_ground_motion",
++	"_test_reactions",
++	"_test_air_recover",
++	"_test_air_brake_looks",
++	"_test_secondary",
++	"_test_pop",
++	"_test_struggle",
++	"_test_grip_feed",
++	"_test_grip_throw",
++	"_test_shake",
++	"_test_incremental_bake",
++	"_test_pose_lookup",
++	"_test_bake_order",
++	"_test_pair_ready",
++	"_test_tick_fast",
++	"_test_pulled",
++	"_test_contact_makeup",
++	"_test_horde_poses",
++	"_test_horde_carry",
++	"_test_horde_strikes",
++	"_test_horde_arrive",
++	"_test_target_body",
++	"_test_pack_reel",
++	"_test_flurry_half",
++	"_test_grunt_shrug",
++	"_test_lead_in",
++	"_test_follow_through",
++	"_test_solve_carry",
++	"_test_bends",
++	"_test_styles",
++	"_test_medium_wind",
++	"_test_energy_reach",
++	"_test_free_arm",
++	"_test_fix30",
++	"_test_plan_limb_same",
++	"_test_burst_set",
++	"_test_cells",
++	"_test_strength_map",
++	"_test_depth",
++	"_test_body_tint",
++	"_test_heave_step",
++	"_test_c2_cues",
++	"_test_zip_view",
++	"_test_riposte",
++	"_test_hand_tips",
++	"_test_zip",
++	"_test_beat_fields",
++	"_test_tech_consistency",
++	"_test_zip_slice",
++	"_test_gestures",
++	"_test_flight_loop",
++	"_test_flight_blows",
++	"_test_fight_view",
++	"_test_joints",
++	"_test_pieces23",
++	"_test_stick_class",
++	"_test_beam_aim",
++	"_test_held",
++	"_test_water_stance",   # last: it runs a match with the floor switched on, and what that leaves in the sim's statics is not undone
++	"_test_water_stance_globe",   # after it, for the same reason: it too leaves the floor as it found it
++]
++## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
++## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
++const SETS := {
++	"push": [
++		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
++		"_test_target_body",     # the body turns and nods to Encounter's target, the part of Pile-On changing most
++		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
++		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
++		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
++		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
++		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
++		"_scan_writes", "_test_beats", "_test_form", "_test_hunch", "_test_shapes",
++		"_test_entry", "_test_ground", "_test_intro", "_test_last_stand", "_test_heavy_arm",
++		"_test_slope", "_test_hits", "_test_weight_aim", "_test_defender", "_test_personality",
++		"_test_flight", "_test_win_ko", "_test_agency", "_test_flight_lead", "_test_zip_lead_cap",
++		"_test_tier_drives", "_test_tell_sinks", "_test_march", "_test_pieces", "_test_arms",
++		"_test_guard", "_test_ragdoll_vary", "_test_ragdoll_weight", "_test_ragdoll_families", "_test_ragdoll_oop",
++		"_test_chain", "_test_grapple_c0_c1", "_test_charge_cut", "_test_incremental_bake", "_test_pose_lookup",
++		"_test_bake_order", "_test_pair_ready", "_test_contact_makeup", "_test_medium_wind", "_test_energy_reach",
++		"_test_plan_limb_same", "_test_burst_set", "_test_strength_map", "_test_body_tint", "_test_heave_step",
++		"_test_hand_tips", "_test_zip", "_test_beat_fields", "_test_tech_consistency", "_test_zip_slice",
++		"_test_flight_blows", "_test_pieces23", "_test_stick_class", "_test_beam_aim", "_test_held",
++		"_test_water_stance",
++	],
++}
++
++## Functions named like a section that no run does, each with why.
++const OFF := {}
++## Seconds each section took on this PC in Orb's full state, for balancing the parts (a section not here counts DEFAULT_SECONDS, so it still lands in a part). Read them off the "section" lines of a run.
++const SECONDS := {
++	"_scan_writes": 0, "_test_beats": 0, "_test_form": 0, "_test_hunch": 0, "_test_shapes": 0,
++	"_test_entry": 0, "_test_ground": 0, "_test_intro": 2, "_test_intro_real": 5, "_test_air_arrival": 83.8,
++	"_test_last_stand": 0, "match:4": 110.8, "match:12345": 127.7, "_test_wounds": 14, "_test_heavy_arm": 0,
++	"_test_ragdoll": 44.4, "_test_slope": 2, "_test_step_up": 38.4, "_test_hits": 0, "_test_weight_aim": 0,
++	"_test_defender": 0, "_test_personality": 0.1, "_test_flight": 0, "_test_quality": 24.8, "_test_win_ko": 1.9,
++	"_test_agency": 1.9, "_test_flight_lead": 1.8, "_test_zip_lead_cap": 1.9, "_test_pair_live": 17.7, "_test_press_styles": 35.3,
++	"_test_flurry_tiers": 4.2, "_test_windups": 9.8, "_test_tier_drives": 0, "_test_tell_sinks": 2.6, "_test_many_bodies": 6.6,
++	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
++	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
++	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
++	"_test_recoil": 66.2, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1,
++	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
++	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
++	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
++	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
++	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4,
++	"_test_horde_arrive": 12.3, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
++	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
++	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
++	"_test_burst_set": 2.3, "_test_cells": 37.7, "_test_strength_map": 2, "_test_depth": 5.5, "_test_body_tint": 0,
++	"_test_heave_step": 2.6, "_test_c2_cues": 4, "_test_zip_view": 41.3, "_test_riposte": 3.3, "_test_hand_tips": 2.2,
++	"_test_zip": 2.6, "_test_beat_fields": 2.7, "_test_tech_consistency": 2.2, "_test_zip_slice": 2.9, "_test_gestures": 3.2,
++	"_test_flight_loop": 19.2, "_test_flight_blows": 2.7, "_test_fight_view": 6.7, "_test_joints": 21.3, "_test_pieces23": 2.2,
++	"_test_stick_class": 2.8, "_test_beam_aim": 2, "_test_held": 0, "_test_water_stance": 1.2, "_test_water_stance_globe": 10.9,
++}
++const DEFAULT_SECONDS := 4.0
++
++## One seed's real match, drawn off and in the three styles (the hashes are compared, so the four stay together).
++func _match_section(seed: int) -> void:
++	var hashes: Dictionary = {}
++	for mode in ["off", "mix", "snappy", "fluid"]:
++		RenderAnim.enabled = mode != "off"
++		RenderAnim.style_override = mode if (mode == "snappy" or mode == "fluid") else ""
++		RenderAnim.solve_usec = 0
++		RenderAnim.solve_count = 0
++		_sm(seed, {"p1": true, "p2": true})
++		var S: SimState = main.host.S
++		while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
++			main.frame(DT)
++		hashes[mode] = str(SimHash.stateHash(S).gameplay)
++		if mode == "off":
++			continue
++		var frames := 0
++		var cerr := 0.0
++		var parts := 0
++		var nan := 0
++		var ikf := 0
++		var gmax := 0.0
++		var gsum := 0.0
++		var gn := 0
++		var flips := 0
++		var gl: Array = []
++		var far := 0
++		var blows := 0
++		var rdt := 0
++		var rdu := 0
++		var catches := 0
++		var vars: Dictionary = {}
++		var ksets: Dictionary = {}
++		var s3n: int = 0
++		var lsn: int = 0
++		var late := 0
++		var supers := 0
++		var cstyle: String = ""
++		for id in RenderAnim._fighters:
++			var d: Dictionary = RenderAnim._fighters[id].debug
++			supers += int(d.get("press_n", {}).get("super", 0))
++			frames += int(d.contact_frames)
++			if float(d.contact_err_max) > cerr:
++				cstyle = String(d.get("contact_err_info", "")).get_slice(" ", 1)   # the press style of the blow with the largest error
++			cerr = maxf(cerr, float(d.contact_err_max))
++			parts += int(d.parts)
++			nan += int(d.nan)
++			ikf += int(d.ik_frames)
++			gmax = maxf(gmax, float(d.gap_max))
++			gsum += float(d.gap_sum)
++			gn += int(d.gap_n)
++			flips += int(d.face_flips)
++			blows += int(d.blows)
++			rdt += int(d.rd_ticks)
++			rdu += int(d.rd_usec)
++			catches += int(d.catches)
++			s3n += int(d.get("step3", 0))
++			lsn += int(d.get("last_stand", 0))
++			for kk in d.get("keysets", {}):
++				ksets[kk] = int(ksets.get(kk, 0)) + int(d.keysets[kk])
++			for vk in d.variants:
++				vars[vk] = int(vars.get(vk, 0)) + int(d.variants[vk])
++			late += int(d.late)
++			if mode == "mix":
++				for ln in d.late_notes:
++					print("    late: seed %d %s" % [seed, ln])
++			for gi in range(0, d.gaps.size(), 2):
++				if float(d.gaps[gi + 1]) <= 0.0:
++					gl.append(float(d.gaps[gi]))
++				else:
++					far += 1
++			if mode == "mix":
++				for nt in d.notes:
++					print("    short: seed %d %s" % [seed, nt])
++		_expect(nan == 0, "seed %d %s: %d NaN rotations" % [seed, mode, nan])
++		_expect(frames > 0, "seed %d %s: no blow reached its contact frame (%d part frames)" % [seed, mode, parts])
++		# the press styles' own body at the contact tick (a mashed blow twists the spine, up to the data's cap of 0.08 rad on spine_1 and spine_2, measured on every real seed) is not an error: the limit is that cap plus a margin
++		var c_lim: float = 0.1 if RenderAnim.press_styles else 0.02
++		if RenderAnim.press_styles and supers > 0:
++			c_lim = 0.2   # the super row's own body at the contact: a stretch of the spine of 0.34 (the tier's blow), which is the style and not an error
++		if cstyle == "burst":
++			c_lim = maxf(c_lim, float(AnimData.press.get("styles", {}).get("burst", {}).get("twist", 0.08)) * 1.25)   # a flurry's blow carries the burst's own body twist (press_styles.json burst.twist 0.16, on spine_1 and spine_2), the style and not an error; a seed whose fight has a 3-blow flurry (Orb's state: beam_trial with ballistic_shots) reads 0.150
++		_expect(cerr < c_lim, "seed %d %s: the pose on a contact frame is %.4f rad from the contact key (limit %.2f)" % [seed, mode, cerr, c_lim])
++		gl.sort()
++		var gworst: float = gl.back() if gl.size() > 0 else 0.0
++		_expect(ikf > 0 and gl.size() > 0, "seed %d %s: the contact solve never ran (%d IK frames, %d reachable contacts)" % [seed, mode, ikf, gl.size()])
++		# measured on the plane (the side-on view cannot show a few units of depth). 3 units, not 1: the limit-respecting solve (the pulled-frames patch) stops an arm raised to the head at its shoulder's range, 2.4 units short at worst on the real seeds (seed 12345 tick 2509: 5.0 as a three-dimensional gap)
++		_expect(gworst < 3.0, "seed %d %s: a blow within reach ends %.2f units short of the defender (3 allowed)" % [seed, mode, gworst])
++		report.runs.append({"seed": seed, "mode": mode, "contact_err_max": cerr, "contact_gap_worst": gworst, "contacts_within_reach": gl.size(), "contacts_beyond_reach": far, "solve_us": float(RenderAnim.solve_usec) / maxf(1.0, RenderAnim.solve_count), "late_blows": late, "blows": blows, "catches": catches})
++		print("  contact solve: %d IK frames, %d contacts within reach (worst gap %.2f units), %d beyond reach (the sim put the fighters farther apart than the arm, lunge and step-in reach), %d facing flips" % [ikf, gl.size(), gworst, far, flips])
++		print("  base variants played: %s" % [vars])
++		if mode == "mix":
++			print("  key sets played: %s" % [ksets])
++			if RenderAnim.step3_cues:
++				print("  step 3 cue sequences played: %d, last stand cues: %d" % [s3n, lsn])
++		print("  ragdoll step: %.1f us a tick a fighter (%d ticks), %d contact catches smeared" % [float(rdu) / maxf(1.0, rdt), rdt, catches])
++		print("  blows: %d, announced under 4 ticks ahead (no wind-up possible): %d" % [blows, late])
++		print("seed %d %s: %d ticks, %d part frames, %d contact frames, worst contact error %.5f rad, solve %.1f us each (%d solves), hash %s" % [seed, mode, main.host.ticks, parts, frames, cerr, float(RenderAnim.solve_usec) / maxf(1.0, RenderAnim.solve_count), RenderAnim.solve_count, hashes[mode]])
++	_expect(hashes["off"] == hashes["snappy"] and hashes["off"] == hashes["fluid"] and hashes["off"] == hashes["mix"], "seed %d: the gameplay hash differs with the mannequin (off %s, mix %s, snappy %s, fluid %s)" % [seed, hashes["off"], hashes["mix"], hashes["snappy"], hashes["fluid"]])
++
++
++## The sections of this run in order: SECTIONS with "matches" opened into one "match:<seed>" a seed.
++func _sections() -> Array:
++	var out: Array = []
++	for n in SECTIONS:
++		if n == "matches":
++			for seed in seeds:
++				out.append("match:%d" % int(seed))
++		else:
++			out.append(n)
++	return out
++
++
++## `all` cut into n stretches whose longest is as short as it can be, by `seconds`. A stretch is never empty while there are sections left for it.
++static func _partition(all: Array, seconds: Dictionary, n: int) -> Array:
++	var w: Array = []
++	for nm in all:
++		w.append(float(seconds.get(nm, DEFAULT_SECONDS)))
++	var lo: float = 0.0
++	var hi: float = 0.0
++	for x in w:
++		lo = maxf(lo, x)
++		hi += x
++	for it in range(50):   # the smallest longest-stretch that n stretches can hold
++		var mid: float = (lo + hi) * 0.5
++		var used: int = 1
++		var acc: float = 0.0
++		for x in w:
++			if acc + x > mid:
++				used += 1
++				acc = 0.0
++			acc += x
++		if used > n:
++			lo = mid
++		else:
++			hi = mid
++	var out: Array = []
++	var cur: Array = []
++	var sum: float = 0.0
++	for k in range(all.size()):
++		var parts_left: int = n - out.size() - 1   # stretches still to open after this one
++		if not cur.is_empty() and parts_left > 0 and (sum + float(w[k]) > hi or all.size() - k <= parts_left):
++			out.append(cur)
++			cur = []
++			sum = 0.0
++		cur.append(all[k])
++		sum += float(w[k])
++	out.append(cur)
++	while out.size() < n:
++		out.append([])
++	return out
++
++
++## What is wrong with a split of `all`: a section left out, done twice, out of order, or a part with nothing while there was enough for all.
++static func _split_problems(all: Array, split: Array) -> Array:
++	var bad: Array = []
++	var seen: Array = []
++	for part in split:
++		if part.is_empty() and split.size() <= all.size():
++			bad.append("a part is empty")
++		seen.append_array(part)
++	for nm in all:
++		var c: int = seen.count(nm)
++		if c != 1:
++			bad.append("%s is in the parts %d times" % [nm, c])
++	if bad.is_empty() and seen != all:
++		bad.append("the parts do not keep the list's order")
++	return bad
++
++
++## What is wrong with a named set: empty, or a name that is no section, or named twice.
++static func _set_problems(all: Array, names: Array) -> Array:
++	var bad: Array = []
++	if names.is_empty():
++		bad.append("is empty")
++	for nm in names:
++		if not all.has(nm):
++			bad.append("names %s, which is no section" % nm)
++		if names.count(nm) > 1:
++			bad.append("names %s twice" % nm)
++	return bad
++
++
++## `--parts-selftest`: no match, no scene. The list against this file's own functions, then every split from 1 to 8 parts, then the splitter's check on splits broken on purpose.
++func _parts_selftest() -> void:
++	var bad: Array = []
++	var all: Array = _sections()
++	var src: String = FileAccess.get_file_as_string((get_script() as Script).resource_path)
++	var re := RegEx.new()
++	re.compile("(?m)^(?:static )?func (_test_\\w+)\\(")
++	var defined: Array = []
++	for m in re.search_all(src):
++		defined.append(m.get_string(1))
++	var code: String = ""
++	for line in src.split("\n"):
++		if not line.strip_edges().begins_with("#"):
++			code += line.get_slice("  #", 0) + "\n"
++	for nm in defined:
++		var use := RegEx.new()
++		use.compile("(?<![\\w.])%s\\s*\\(" % nm)
++		var called: bool = use.search_all(code).size() > 1   # the definition is one
++		if not all.has(nm) and not called and not OFF.has(nm):
++			bad.append("%s is in no list: add it to SECTIONS, or to OFF with why" % nm)
++		if OFF.has(nm) and all.has(nm):
++			bad.append("%s is both a section and OFF" % nm)
++	for nm in all:
++		if all.count(nm) > 1:
++			bad.append("%s is listed %d times" % [nm, all.count(nm)])
++		if not nm.begins_with("match:") and not has_method(nm):
++			bad.append("%s is listed and is not a function here" % nm)
++	if defined.size() < 100 or all.size() < 100:
++		bad.append("read %d test functions and %d sections: the list or the file was not read" % [defined.size(), all.size()])
++	for n in range(1, 9):
++		for pr in _split_problems(all, _partition(all, SECONDS, n)):
++			bad.append("%d parts: %s" % [n, pr])
++	var three: Array = _partition(all, SECONDS, 3)
++	var dropped: Array = three.duplicate(true)
++	dropped[1].pop_back()
++	var doubled: Array = three.duplicate(true)
++	doubled[2].append(all[0])
++	var swapped: Array = [three[1], three[0], three[2]]
++	for broken in [dropped, doubled, swapped, [all, [], []]]:
++		if _split_problems(all, broken).is_empty():
++			bad.append("a split broken on purpose passed")
++	for n in range(3, 7):   # what each way of cutting it costs, by SECONDS (this PC; a CI runner takes about twice as long)
++		var row: PackedStringArray = []
++		for part in _partition(all, SECONDS, n):
++			var est: float = 0.0
++			for nm in part:
++				est += float(SECONDS.get(nm, DEFAULT_SECONDS))
++			row.append("%.0f" % est)
++		print("%d parts: %s s" % [n, ", ".join(row)])
++	for sn in SETS:
++		for pr in _set_problems(all, SETS[sn]):
++			bad.append("set %s %s" % [sn, pr])
++		var secs: float = 0.0
++		for nm in SETS[sn]:
++			secs += float(SECONDS.get(nm, DEFAULT_SECONDS))
++		print("set %s: %d sections, about %.0f s here" % [sn, SETS[sn].size(), secs])
++	for broken in [[], ["_test_no_such"], [all[0], all[0]]]:
++		if _set_problems(all, broken).is_empty():
++			bad.append("a set broken on purpose passed")
++	for b in bad:
++		print("FAIL  " + String(b))
++	print("ANIM PARTS: %d failed" % bad.size())
++	quit(0 if bad.is_empty() else 1)
++
++
+ func _run() -> void:
+ 	await process_frame
+-	_scan_writes()
+ 	AnimData.load_all()
+-	_test_beats()
+-	_test_form()
+-	_test_hunch()
+-	_test_shapes()
+-	_test_entry()
+-	_test_ground()
+-	_test_intro()
+-	_test_intro_real()
+-	_test_air_arrival()
+-	_test_last_stand()
+-	RenderAnim.debug_checks = true
+-	for seed in seeds:
+-		var hashes: Dictionary = {}
+-		for mode in ["off", "mix", "snappy", "fluid"]:
+-			RenderAnim.enabled = mode != "off"
+-			RenderAnim.style_override = mode if (mode == "snappy" or mode == "fluid") else ""
+-			RenderAnim.solve_usec = 0
+-			RenderAnim.solve_count = 0
+-			_sm(seed, {"p1": true, "p2": true})
+-			var S: SimState = main.host.S
+-			while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+-				main.frame(DT)
+-			hashes[mode] = str(SimHash.stateHash(S).gameplay)
+-			if mode == "off":
+-				continue
+-			var frames := 0
+-			var cerr := 0.0
+-			var parts := 0
+-			var nan := 0
+-			var ikf := 0
+-			var gmax := 0.0
+-			var gsum := 0.0
+-			var gn := 0
+-			var flips := 0
+-			var gl: Array = []
+-			var far := 0
+-			var blows := 0
+-			var rdt := 0
+-			var rdu := 0
+-			var catches := 0
+-			var vars: Dictionary = {}
+-			var ksets: Dictionary = {}
+-			var s3n: int = 0
+-			var lsn: int = 0
+-			var late := 0
+-			var supers := 0
+-			var cstyle: String = ""
+-			for id in RenderAnim._fighters:
+-				var d: Dictionary = RenderAnim._fighters[id].debug
+-				supers += int(d.get("press_n", {}).get("super", 0))
+-				frames += int(d.contact_frames)
+-				if float(d.contact_err_max) > cerr:
+-					cstyle = String(d.get("contact_err_info", "")).get_slice(" ", 1)   # the press style of the blow with the largest error
+-				cerr = maxf(cerr, float(d.contact_err_max))
+-				parts += int(d.parts)
+-				nan += int(d.nan)
+-				ikf += int(d.ik_frames)
+-				gmax = maxf(gmax, float(d.gap_max))
+-				gsum += float(d.gap_sum)
+-				gn += int(d.gap_n)
+-				flips += int(d.face_flips)
+-				blows += int(d.blows)
+-				rdt += int(d.rd_ticks)
+-				rdu += int(d.rd_usec)
+-				catches += int(d.catches)
+-				s3n += int(d.get("step3", 0))
+-				lsn += int(d.get("last_stand", 0))
+-				for kk in d.get("keysets", {}):
+-					ksets[kk] = int(ksets.get(kk, 0)) + int(d.keysets[kk])
+-				for vk in d.variants:
+-					vars[vk] = int(vars.get(vk, 0)) + int(d.variants[vk])
+-				late += int(d.late)
+-				if mode == "mix":
+-					for ln in d.late_notes:
+-						print("    late: seed %d %s" % [seed, ln])
+-				for gi in range(0, d.gaps.size(), 2):
+-					if float(d.gaps[gi + 1]) <= 0.0:
+-						gl.append(float(d.gaps[gi]))
+-					else:
+-						far += 1
+-				if mode == "mix":
+-					for nt in d.notes:
+-						print("    short: seed %d %s" % [seed, nt])
+-			_expect(nan == 0, "seed %d %s: %d NaN rotations" % [seed, mode, nan])
+-			_expect(frames > 0, "seed %d %s: no blow reached its contact frame (%d part frames)" % [seed, mode, parts])
+-			# the press styles' own body at the contact tick (a mashed blow twists the spine, up to the data's cap of 0.08 rad on spine_1 and spine_2, measured on every real seed) is not an error: the limit is that cap plus a margin
+-			var c_lim: float = 0.1 if RenderAnim.press_styles else 0.02
+-			if RenderAnim.press_styles and supers > 0:
+-				c_lim = 0.2   # the super row's own body at the contact: a stretch of the spine of 0.34 (the tier's blow), which is the style and not an error
+-			if cstyle == "burst":
+-				c_lim = maxf(c_lim, float(AnimData.press.get("styles", {}).get("burst", {}).get("twist", 0.08)) * 1.25)   # a flurry's blow carries the burst's own body twist (press_styles.json burst.twist 0.16, on spine_1 and spine_2), the style and not an error; a seed whose fight has a 3-blow flurry (Orb's state: beam_trial with ballistic_shots) reads 0.150
+-			_expect(cerr < c_lim, "seed %d %s: the pose on a contact frame is %.4f rad from the contact key (limit %.2f)" % [seed, mode, cerr, c_lim])
+-			gl.sort()
+-			var gworst: float = gl.back() if gl.size() > 0 else 0.0
+-			_expect(ikf > 0 and gl.size() > 0, "seed %d %s: the contact solve never ran (%d IK frames, %d reachable contacts)" % [seed, mode, ikf, gl.size()])
+-			# measured on the plane (the side-on view cannot show a few units of depth). 3 units, not 1: the limit-respecting solve (the pulled-frames patch) stops an arm raised to the head at its shoulder's range, 2.4 units short at worst on the real seeds (seed 12345 tick 2509: 5.0 as a three-dimensional gap)
+-			_expect(gworst < 3.0, "seed %d %s: a blow within reach ends %.2f units short of the defender (3 allowed)" % [seed, mode, gworst])
+-			report.runs.append({"seed": seed, "mode": mode, "contact_err_max": cerr, "contact_gap_worst": gworst, "contacts_within_reach": gl.size(), "contacts_beyond_reach": far, "solve_us": float(RenderAnim.solve_usec) / maxf(1.0, RenderAnim.solve_count), "late_blows": late, "blows": blows, "catches": catches})
+-			print("  contact solve: %d IK frames, %d contacts within reach (worst gap %.2f units), %d beyond reach (the sim put the fighters farther apart than the arm, lunge and step-in reach), %d facing flips" % [ikf, gl.size(), gworst, far, flips])
+-			print("  base variants played: %s" % [vars])
+-			if mode == "mix":
+-				print("  key sets played: %s" % [ksets])
+-				if RenderAnim.step3_cues:
+-					print("  step 3 cue sequences played: %d, last stand cues: %d" % [s3n, lsn])
+-			print("  ragdoll step: %.1f us a tick a fighter (%d ticks), %d contact catches smeared" % [float(rdu) / maxf(1.0, rdt), rdt, catches])
+-			print("  blows: %d, announced under 4 ticks ahead (no wind-up possible): %d" % [blows, late])
+-			print("seed %d %s: %d ticks, %d part frames, %d contact frames, worst contact error %.5f rad, solve %.1f us each (%d solves), hash %s" % [seed, mode, main.host.ticks, parts, frames, cerr, float(RenderAnim.solve_usec) / maxf(1.0, RenderAnim.solve_count), RenderAnim.solve_count, hashes[mode]])
+-		_expect(hashes["off"] == hashes["snappy"] and hashes["off"] == hashes["fluid"] and hashes["off"] == hashes["mix"], "seed %d: the gameplay hash differs with the mannequin (off %s, mix %s, snappy %s, fluid %s)" % [seed, hashes["off"], hashes["mix"], hashes["snappy"], hashes["fluid"]])
+-	_pin_opening()   # from here on bodies are staged by hand (see _pin_opening)
+-	await _test_wounds()
+-	_test_heavy_arm()
+-	await _test_ragdoll()
+-	_test_slope()
+-	_test_step_up()
+-	_test_hits()
+-	_test_weight_aim()
+-	_test_defender()
+-	_test_personality()
+-	_test_flight()
+-	_test_quality()
+-	_test_win_ko()
+-	_test_agency()
+-	_test_flight_lead()
+-	_test_zip_lead_cap()
+-	_test_pair_live()
+-	_test_press_styles()
+-	_test_flurry_tiers()
+-	_test_windups()
+-	_test_tier_drives()
+-	_test_tell_sinks()
+-	_test_many_bodies()
+-	_test_march()
+-	_test_round10()
+-	_test_pieces()
+-	_test_arms()
+-	_test_pulls()
+-	_test_guard()
+-	_test_ragdoll_vary()
+-	_test_ragdoll_weight()
+-	_test_ragdoll_families()
+-	_test_ragdoll_oop()
+-	_test_air_brake()
+-	_test_chain()
+-	_test_grapple_c0_c1()
+-	_test_charge_cut()
+-	_test_grip()
+-	_test_recoil()
+-	_test_press_ack()
+-	_test_beam_shove()
+-	_test_snap_poses()
+-	_test_charge_plant()
+-	_test_brawl_charge()
+-	_test_brawl_enders()
+-	_test_stick_pre()
+-	_test_lunge_crouch()
+-	_test_locomotion()
+-	_test_ground_motion()
+-	_test_reactions()
+-	_test_air_recover()
+-	_test_air_brake_looks()
+-	_test_secondary()
+-	_test_pop()
+-	_test_struggle()
+-	_test_grip_feed()
+-	_test_grip_throw()
+-	_test_shake()
+-	_test_incremental_bake()
+-	_test_pose_lookup()
+-	_test_bake_order()
+-	_test_pair_ready()
+-	_test_tick_fast()
+-	_test_pulled()
+-	_test_contact_makeup()
+-	_test_horde_poses()
+-	_test_horde_carry()
+-	_test_horde_strikes()
+-	_test_horde_arrive()
+-	_test_target_body()
+-	_test_pack_reel()
+-	_test_flurry_half()
+-	_test_grunt_shrug()
+-	_test_lead_in()
+-	_test_follow_through()
+-	_test_solve_carry()
+-	_test_bends()
+-	_test_styles()
+-	_test_medium_wind()
+-	_test_energy_reach()
+-	_test_free_arm()
+-	_test_fix30()
+-	_test_plan_limb_same()
+-	_test_burst_set()
+-	_test_cells()
+-	_test_strength_map()
+-	_test_depth()
+-	_test_body_tint()
+-	_test_heave_step()
+-	_test_c2_cues()
+-	_test_zip_view()
+-	_test_riposte()
+-	_test_hand_tips()
+-	_test_zip()
+-	_test_beat_fields()
+-	_test_tech_consistency()
+-	_test_zip_slice()
+-	_test_gestures()
+-	_test_flight_loop()
+-	_test_flight_blows()
+-	_test_fight_view()
+-	_test_joints()
+-	_test_pieces23()
+-	_test_stick_class()
+-	_test_beam_aim()
+-	_test_held()
+-	_test_water_stance()   # last: it runs a match with the floor switched on, and what that leaves in the sim's statics is not undone
+-	_test_water_stance_globe()   # after it, for the same reason: it too leaves the floor as it found it
++	var all: Array = _sections()
++	var mine: Array = all if part_n == 0 else _partition(all, SECONDS, part_n)[part_i - 1]
++	if set_name != "":
++		mine = all.filter(func(nm): return SETS[set_name].has(nm))
++		if mine.size() != SETS[set_name].size():
++			fails.append("set %s names %d sections and %d are in this run (--seeds?)" % [set_name, SETS[set_name].size(), mine.size()])
++	var first_match: int = SECTIONS.find("matches")
++	var in_matches: bool = false
++	var pinned: bool = false
++	var t_all: int = Time.get_ticks_msec()
++	for nm in mine:
++		var t0: int = Time.get_ticks_msec()
++		var c0: int = checks
++		if not in_matches and all.find(nm) >= first_match:
++			in_matches = true
++			RenderAnim.debug_checks = true   # set once, as a whole run sets it
++		if nm.begins_with("match:"):
++			_match_section(int(nm.get_slice(":", 1)))
++		else:
++			if all.find(nm) >= first_match + seeds.size() and not pinned:
++				pinned = true
++				_pin_opening()   # from here on bodies are staged by hand (see _pin_opening)
++				RenderAnim.enabled = true
++				RenderAnim.style_override = ""   # as _test_wounds, the first of them, leaves it
++			await Callable(self, nm).call()
++		var secs: float = float(Time.get_ticks_msec() - t0) / 1000.0
++		print("section %s: %.1f s, %d checks" % [nm, secs, checks - c0])
++		report.sections.append({"name": nm, "s": secs, "checks": checks - c0})
+ 	RenderAnim.enabled = true
+ 	RenderAnim.style_override = ""
+ 	RenderAnim.debug_checks = false
+-	print("Anim check  %d checks" % checks)
++	var label: String = "" if part_n == 0 else " PART %d OF %d" % [part_i, part_n]
++	if set_name != "":
++		label = " SET " + set_name.to_upper()
++	if mine.is_empty() or checks == 0:
++		fails.append("nothing was checked (%d sections, %d checks)" % [mine.size(), checks])
++	print("Anim check%s  %d sections of %d, %d checks, %.0f s" % [label.to_lower(), mine.size(), all.size(), checks, float(Time.get_ticks_msec() - t_all) / 1000.0])
+ 	if report_out != "":
+ 		report["checks"] = checks
+ 		report["failures"] = fails
+@@ -10385,6 +10622,7 @@ func _run() -> void:
+ 		for f in fails.slice(0, 20):
+ 			print("FAIL  " + f)
+ 		print("\nanim check FAILED (%d)" % fails.size())
++	print("ANIM CHECK%s: %d failed" % [label, fails.size()])
+ 	quit(0 if fails.is_empty() else 1)
+ 
+ 

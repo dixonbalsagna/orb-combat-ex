@@ -19,7 +19,7 @@ Owner: Animation (Rendering reviews). Plan: `docs/animation/pose-pipeline.md`; r
 | `tools/pose_sheet.gd` | Contact sheet of poses: cheat-out and profile, optional 38 px |
 | `tools/anim_strip.gd` | Filmstrip of a real exchange (needs a window) |
 | `tools/anim_reel.gd`, `tools/gif.mjs` | Raw-frame reels and a dependency-free GIF encoder (one clip or two side by side) |
-| `tools/anim_check.gd` | The checks: hash off, mixed, snappy and fluid, contact-frame accuracy, the contact solve reaching the defender, no NaN, no writes to the sim |
+| `tools/anim_check.gd` | The checks: hash off, mixed, snappy and fluid, contact-frame accuracy, the contact solve reaching the defender, no NaN, no writes to the sim. Its sections are listed once (`SECTIONS`): a new one is added there. `--part=i/n` runs a share of them, `--set=push` the short list, `--parts-selftest` proves the shares are the whole with no match played |
 | `tools/face_scan.gd` | Facing and pass-through scan over seeded matches (`--anim` reads the visual facing) |
 | `tools/pop_scan.gd` | Join scan: bones turning more than a limit in one tick, by what was playing (the evidence for inertialisation) |
 | `tools/solve_bench.gd` | The solve cost of every overhaul layer and quality level, alternating rounds (the order to drop layers in) |
