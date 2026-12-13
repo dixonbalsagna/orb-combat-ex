@@ -70,12 +70,12 @@ A match often takes 6 to 11 minutes.
 1. **One match on Easy**, against the computer, to the end screen. Play it your way. Don't study anything first; what confuses you matters.
 2. **One match on Medium**, against the computer, to the end screen.
 3. On the end screen, try **Play again** once, and **Main menu** once.
-4. **Two players, one PC** only with a second player who has done everything in "A second player" below.
+4. A second player, in **Two players, one PC** or by joining your match, only when they have done everything in "A second player" below.
 5. After that, play whatever you like for as long as you like. **Hard** is there if you want it.
 
 ## A second player
 
-A second player is a tester too. Before they play, all of this:
+A second player is a tester too, however they come in: in **Two players, one PC**, or by joining a match against the computer (any button on a controller you are not playing on or, while you play on a controller, a game key on the keyboard). So don't hand anyone a second controller or the keyboard first. Before they play, all of this:
 
 - Orb has said yes.
 - They are an adult (18 or older).
@@ -111,7 +111,7 @@ Everything goes to **Orb's private report channel** (the one named in your READM
 | :--- | :--- | :--- |
 | The moment something goes wrong, during a match | Press **View + RB** together (**F9** on a keyboard) | A report file is saved. The fight does not stop |
 | At the end screen | Choose **Save this match** | A file of the whole match |
-| Any time | Pause, choose **Send feedback**, choose what fits, write a line if you have a keyboard, choose **SAVE REPORT** (or **COPY REPORT** and paste the words) | **SAVE REPORT** saves a file. On a Steam Deck it avoids the pasting problem |
+| Any time | Pause, choose **Send feedback**, choose what fits, write a line if you have a keyboard, choose **SAVE REPORT** (or **COPY REPORT** and paste the words) | **SAVE REPORT** saves one zip file of your report folder, including matches you saved earlier. On a Steam Deck it avoids the pasting problem |
 
 **Find your files:** after saving, pause the game. The pause screen says "Saved reports go in this folder:" followed by the folder's path.
 

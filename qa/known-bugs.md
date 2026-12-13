@@ -346,7 +346,7 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 ### GB-026: Pile-On: "Play again" drops player two
 
 **Found by:** QA's smoke test of the built program e6109a2bc, 2026-12-13 (`docs/qa/runs/e6109a2bc/smoke/README.md`). Seen in the program with simulated pads; not yet by a person.
-**What:** after a two-player Pile-On, Play again on the result card starts with player two's seat empty (plate and hints gone, a "left" note, the join prompt up). One press on pad two brings them back. By reading: the Pile-On setup page has no two-player choice, so Play again re-sends one player (`ui/hud/ui_hud.gd` "again", `render/core/main.gd` `_on_menu_started`).
+**What:** after a two-player Pile-On, Play again on the result card starts with player two's seat empty (plate and hints gone, a "left" note, the join prompt up). One press on pad two brings them back. By reading: the Pile-On setup page has no two-player choice, so Play again re-sends one player (`ui/hud/ui_hud.gd` "again", `render/core/main.gd` `_on_menu_started`). By reading, not run: the same happens to a player who joined a match against the computer.
 **Severity:** S3 (a one-press workaround). **Owner:** UI and Rendering. **Horizon:** private (Orb's tests with a second player). **Closing step:** in a built program, Play again after a two-player run keeps both in from the first tick.
 
 ### GB-027: a saved report gets no copy of the game's log in a run with no errors
@@ -354,6 +354,12 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **Found by:** the same smoke test, 2026-12-13.
 **What:** `UiReportLogs.copy_into` runs when the report is saved, but the exported program has not yet written its log to disk (it reads as 0 characters), so nothing is copied. A line on the error stream flushes the log and the copy then works. The match file itself saves.
 **Severity:** S4. **Owner:** UI (with Tools for the export setting). **Horizon:** private. **Closing step:** in a built program, F9 in a run with no errors writes `log-this-run.log` beside the report.
+
+### GB-028: the join prompt says "press T" in a build where T does nothing
+
+**Found by:** QA's review of the testers' guide, 2026-12-13. By reading the code, not run.
+**What:** with no controller connected the prompt says player two presses **T** to join, but T is a developer key (`render/core/main.gd`, `"KeyT"`, only with `dev_keys`) and is in no keyboard layout. In a build with `dev_keys` off (main, a testers' package) the press does nothing. In Orb's builds it works.
+**Severity:** S3 for a testers' package. **Owner:** UI with Controls. **Horizon:** friends' build. **Closing step:** in a build with `dev_keys` off, the prompt either names something that joins or does not show.
 
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
