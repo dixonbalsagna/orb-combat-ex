@@ -124,3 +124,47 @@ If Orb rejects A's flatter daylight hills, a gentler A (the cap at 0.10, or only
   - A crater's inside and its rim rubble are capped only by C, and C worsened the night windows.
   - Scorch is already held by the calm char gain. The tile ground's rubble heaps have no knob.
   - To settle it: one capture of the transform window with A on, then a look at which mark kinds land in that stretch. This runs only once Orb is done.
+
+## Answered: knob A doesn't cover the transform clip, and no mark lands there (2026-12-12)
+
+**The stretch is the view moving: the split line swinging round and the world turning, with pale ground and dark sky trading places. It isn't marks and it isn't facets.** So knob A isn't the answer for this clip, and the stretch is for Camera.
+
+Captured on main at `893c89b95`, `transform` at seed 12345, Reduce flashing on, main's data, Tools' page words (`planet=7&meteor=loud&tiles=1`). The fight is the one Tools read: the same two stretches, 256 to 343 and 1240 to 1297.
+
+### Which marks land in it: none
+
+The fight's marks come at ticks 1, 121, 787, 921 and from 1223 on. **None between 200 and 360.** So "fresh marks now show inside the stretch", the likely reason given above, isn't what makes this stretch fail on today's main. What the rebake changed at 8a36c8644 is still not known.
+
+### Knob A (`calmstep=1`), inside the same seconds
+
+Flashes a second on the primary reading, with the stricter area test in brackets. Each cell is full scale / half scale.
+
+| Ticks | | 960 by 540 | 1024 by 768 |
+| :--- | :--- | :--- | :--- |
+| 255 to 343 | as it is | 3 (3) / 3 (3) | 3 (4) / 2 (3) |
+| | **A on** | 3.5 (3.5) / 2.5 (3.5) | 3 (3) / 3 (3) |
+| 1225 to 1297 | as it is | 3 (3) / 3 (3) | 2.5 (3.5) / 2.5 (3.5) |
+| | **A on** | 2 (3) / 2 (3) | 1.5 (1.5) / 1.5 (1.5) |
+| 606 to 654 | as it is | 0.5 (0.5) / 0.5 (0.5) | 0.5 (0.5) / 1.5 (1.5) |
+| | **A on** | 0.5 (0.5) / 1.5 (1.5) | 2.5 (3) / **3.5 (3.5)** |
+
+- **A doesn't clear the first stretch.** It moves it half a flash either way.
+- **A clears the second one** (a fast pass over a lit rock face and green hills, where facets are the change).
+- **A makes a new one**, at 606 to 654. My reading, not tested: with its facets gone a slope is one even tone, so more of it crosses the line at once when the view sweeps from ground to sky.
+- The clip fails with A and without it.
+
+### What the first stretch is
+
+| | 960 by 540 | 1024 by 768 |
+| :--- | :--- | :--- |
+| As it is | 3 | 3 |
+| Scenery alone (no bodies, effects, interface or opened houses) | 2 | **3**, its changes at the same ticks as the clip's |
+| Camera held from tick 186 | 3 | 1.5 |
+
+Between ticks 272 and 343 the screen splits as the fighters fly apart, and the dividing line swings from upright to nearly level and back to upright. Grey ground and navy sky change sides as it goes.
+
+**The held picture isn't still here.** The camera is held exactly, but the world under it turned 46 degrees between ticks 246 and 342 (measured), because the fight's line turns on the planet as the two fly apart. So the 3 at 960 by 540 doesn't show an effect at fault.
+
+### Limits
+
+One clip, one fight, one build. Two of the arms were 400 ticks long, enough for the first stretch only.

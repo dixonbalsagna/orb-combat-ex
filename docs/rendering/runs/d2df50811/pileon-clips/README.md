@@ -88,3 +88,7 @@ No held clip was over only outside its own stretches, so the new warning line ne
 **In a held clip the interface isn't the clip's own:** the enemy markers and the help card follow the picture, so they differ. Nothing else does.
 
 **Time:** 4 to 5 minutes a capture on a busy PC. The seven clips took 65 minutes, and the retakes 42.
+
+## Added later the same day: what "held" doesn't hold
+
+The retake holds the camera, not the world. In a one-on-one the fight's line turns on the planet as the fighters fly apart, and the ground slides under a held camera: 46 degrees in 96 ticks on the transform clip (`docs/rendering/contrast-plan.md`, last section). **There, a held reading that stays over may be the turn and not an effect**, and the tool would send it to the effect's owner first. The eight Pile-On retakes above all went to or under the gate, so their routes stand.
