@@ -37,7 +37,7 @@ Only when G4 is read in the locked mode alone. Same commit as the reading. Each 
 
 | | Line | Who | Seen (how) |
 |---|---|---|---|
-| a | The built README and the warning screen's words say: "Reduce flashing is on and cannot be turned off in this build." | Legal | |
+| a | The built README says "Reduce flashing is on and cannot be turned off in this build." and the warning screen says "Reduce flashing is on and cannot be turned off in this version." | Legal | |
 | b | Nothing a person can read for this build offers or describes full effects: its README and NOTICES, the tester note, the permission page, the download page, and every screen with settings on it (start menu, match setup, Settings, pause, How to play) | Legal for the pages; Tools or QA for the screens | |
 | c | Tried on the built program with a scratch data folder: no screen offers a way to turn it off; a saved settings file that says off is ignored at the next start; the developer keys do nothing. Listed with it: any other way tried. This is what was tried, not a proof that no way exists | Tools or QA | |
 

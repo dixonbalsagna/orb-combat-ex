@@ -64,5 +64,5 @@ The file-by-file log above stopped at 2026-09-29 while the project kept shipping
 - **What:** `prototype/energy-toy/index.html` (shaders, catalogue, ten presets) and its README.
 - **Made:** with AI assistance (Claude), by Orb's stand-in on Orb's brief of 2026-11-27 (`docs/ep/vision.md`).
 - **Orb's first find** (`recipes/orb-first-find-2026-11-27.json`): Orb's own choice among the toy's pieces.
-- **Third-party code inside:** LR-026 and LR-027 in `licence-register.md` (MIT; notice owed).
+- **Third-party code inside:** none left; the two copied pieces were replaced (LR-026 and LR-027 in `licence-register.md`, closed, RL-397).
 - **Names:** screened in `look-profile-screen.md`.
