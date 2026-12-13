@@ -41,7 +41,7 @@ Don't record unless they offer, and nothing about them goes into the project's f
 
 6. **Try a short story and a long one.** First screen, Toy settings, Story length: set it to 1 episode, go back and press Continue, and play it out. Then set it to 4. After each fight the gold line says which three looks you could pick from, and they get showier deeper into a story. Campaign, New story also has a Length row, and its card says what the finale promises.
 
-**If the turning globe is hard to follow,** press X on a controller (M on the keyboard) on the campaign screen. You get the flat map: the whole planet at once, with nothing on a far side and nothing turning. Press it again for the globe. The band from the first sketches is still in the toy as Map A in the TOY bar. Toy settings also changes the planet.
+**If the turning globe is hard to follow,** press X on a controller (M on the keyboard) on the campaign screen. You get the flat map: the whole planet at once, with nothing on a far side and nothing turning. Press it again for the globe. Whichever you pick is kept. If you never pick, you get the globe, or the flat map while Reduce motion is on. The band from the first sketches is still in the toy as Map A in the TOY bar. Toy settings also changes the planet.
 
 **In a small window** (smaller than about 960 by 540) the toy lays itself out again so the words stay a readable size: one large card, a strip of the ring with you and the next fights on it, and no map. Make the window bigger and the maps come back.
 

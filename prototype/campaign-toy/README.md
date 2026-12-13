@@ -63,6 +63,18 @@ Two things from Art's read of the maps (`docs/art/campaign-maps-read.md`), both 
 - **The flat map is the game's own still view.** On the campaign screen X (M on the keyboard) swaps the globe for the flat map and back, and the buttons at the foot say so. It shows the whole planet pole to pole, so nothing is on a far side; it never turns and does not slide in. A route that leaves one edge is drawn to both edges with an arrow outside each. Every named or changed place and every next fight is labelled; a label with no room close by goes further out with a thin line back to its mark. Turning Reduce motion on says where the flat map is, and never switches the map for the player. The band (Map A) is still only in the TOY bar.
 - **A window under three quarters of full size gets its own layout** (narrower than 960 or shorter than 540). Shrinking the whole screen would put 14-pixel letters at about 9, so the screen is laid out again at the window's own size: the rows on the left, one panel on the right, the buttons across the foot. The campaign screen is one large card, the other episodes as single lines, and a strip of the ring with only you and the next fights. No globe, no map, no place names on the strip. Letters stay at 14 pixels or more down to 640 by 480; below that the whole screen shrinks again.
 
+## Accessibility's round (13 December)
+
+From `docs/accessibility/campaign-toy-read.md`, with three points of Art's.
+
+- **The map starts on Auto:** the globe, or the flat map while Reduce motion is on. A pick (X or M on the campaign screen, the TOY bar, or Toy settings) is kept and never changed for the player. `mapNow()` gives the map in use.
+- **Under Reduce motion the small globe on the flying screen holds still** and moves in one step every 30 degrees.
+- **City and town marks have a dark edge,** 10 pixels for a city and 8 for a town at full size.
+- **The flat map's labels say "(damaged)" and "(fallen)",** and its legend has this episode's route, other episodes and the next fight. Legends flow onto as many rows as the letters need.
+- **Letters are 14 real pixels in every window.** A full screen shrunk to between three quarters and full size draws its small letters bigger to make up for it (`fs()`), so small text grows by up to a third; values with no room beside their label go under it. In those windows the TOY bar keeps only the map switch. The check measures the size that reaches the window, not layout units. Some long strings are still cut with "…" at those sizes, and the check prints how many.
+- **Small window:** the damaged and fallen places are named, the strip shows player two, and nothing talks of a button for a map that is not shown.
+- **Art:** ice on the flat map is mixed 35 percent toward the sea colour; on a card wider than 320 a city's buildings are 6 to 9 percent of its width and overlap; the strip's marks have stems to the ground.
+
 ## Keys
 
 | | Controller | Keyboard |

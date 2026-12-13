@@ -134,18 +134,41 @@ for (const size of [[800, 600], [640, 480], [960, 500], [700, 720]]) for (const 
 
 // 2c. the flat map is the game's own still view: X swaps it with the globe, the buttons at the foot say so, and it draws the whole planet
 {
-  const T = make(); press(T, 'a', 'a'); ok(T.S.screen === 'planet' && T.S.opts.map === 'B', '2c: the campaign screen does not open on the globe');
+  const T = make(); press(T, 'a', 'a'); ok(T.S.screen === 'planet' && T.S.opts.map === 'auto' && T.mapNow() === 'B', '2c: the campaign screen does not open on the globe, on Auto');
   const words = () => { const c = fakeCtx(); T.draw(c); return c.seen; };
   ok(words().text.includes('Flat map'), '2c: the globe screen does not offer the flat map'); press(T, 'x'); ok(T.S.opts.map === 'C', '2c: X did not bring the flat map');
   const seen = words(); ok(seen.text.includes('Globe'), '2c: the flat map does not offer the globe back');
   const p = T.planet(T.save().planet), names = p.places.filter(x => x.canon).map(x => x.name); ok(names.length > 0 && names.every(n => seen.text.some(t => t.includes(n))), '2c: a named place is missing from the flat map'); // a place that is a next fight is named in that fight's label
   press(T, 'x'); ok(T.S.opts.map === 'B', '2c: X did not bring the globe back'); T.S.opts.map = 'A'; press(T, 'x'); ok(T.S.opts.map === 'B', '2c: X from the band did not go to the globe');
   // Reduce motion says where the still map is
-  const T2 = make(); press(T2, 'a'); toRow(T2, 'toy'); press(T2, 'a'); toRow(T2, 'tmotion'); press(T2, 'right'); ok(!T2.S.opts.motion && /flat map never moves/.test(T2.S.note || ''), '2c: turning Reduce motion on does not point at the flat map');
+  const T2 = make(); press(T2, 'a'); toRow(T2, 'toy'); press(T2, 'a'); toRow(T2, 'tmotion'); press(T2, 'right'); ok(!T2.S.opts.motion && T2.S.opts.map === 'auto' && T2.mapNow() === 'C' && /flat map, which never moves/.test(T2.S.note || ''), '2c: Reduce motion on did not bring the flat map and say so');
+  press(T2, 'right'); ok(T2.mapNow() === 'B', '2c: Reduce motion off did not bring the globe back for a player who has not picked');
+  press(T2, 'right', 'b'); toRow(T2, 'continue'); press(T2, 'a', 'x'); ok(T2.S.opts.map === 'B' && !T2.S.opts.motion, '2c: X under Reduce motion did not pick the globe'); press(T2, 'b'); toRow(T2, 'toy'); press(T2, 'a'); toRow(T2, 'tmotion'); press(T2, 'right', 'right'); ok(T2.S.opts.map === 'B' && T2.mapNow() === 'B', '2c: a picked map was changed by Reduce motion');
+  { const T4 = make(); T4.setWindow(800, 600); press(T4, 'a'); toRow(T4, 'toy'); press(T4, 'a'); toRow(T4, 'tmotion'); press(T4, 'right'); const c = fakeCtx(); T4.draw(c); ok(!c.seen.text.some(t => /press X|\bX \(M|press M/.test(t)) && !T4.S.note, '2c: the small window talks of a button for a map it does not show'); }
   // a route that crosses the edge of the flat map is drawn to both edges, with an arrow outside each
   let crossed = 0;
   for (const key of DATA.order) for (const len of [3, 4]) { const T3 = make(); press(T3, 'a'); toRow(T3, 'toy'); press(T3, 'a'); toRow(T3, 'tplanet'); while (T3.save().planet !== key) press(T3, 'right'); toRow(T3, 'tlen'); let g = 0; while (T3.save().episodes !== len && g++ < 6) press(T3, 'right'); press(T3, 'b'); toRow(T3, 'continue'); press(T3, 'a'); T3.S.opts.map = 'C'; const c = fakeCtx(); T3.draw(c); const n = c.seen.text.filter(t => t === '›').length, m = c.seen.text.filter(t => t === '‹').length; ok(n === m, '2c: ' + key + ': ' + n + ' arrows on the right edge and ' + m + ' on the left'); if (n) crossed++; }
   console.log('flat map: ' + crossed + ' of ' + DATA.order.length * 2 + ' sample stories cross the edge and show the arrows');
+}
+
+// 2d. letters are 14 real pixels in every window: a shrunk full screen draws its small letters bigger, and the check
+//     measures what reaches the window (the size drawn times the window's scale), not layout units
+{
+  let cut1 = 0;
+  for (const size of [[1280, 720], [1366, 650], [1024, 576], [960, 540], [560, 420], [1920, 1080]]) {
+    let cuts = 0, texts = 0;
+    for (const map of 'BC') for (const name of Object.keys(reach)) for (const motion of [true, false]) {
+      const T = make(); T.S.opts.map = map; T.S.opts.motion = motion; const V = T.setWindow(size[0], size[1]), px = Math.min(size[0] / V.w, size[1] / V.h);
+      reach[name](T); run(T, 500);
+      const where = 'window ' + size.join('x') + ' ' + map + ' ' + name + ' ' + T.S.screen, ctx = fakeCtx();
+      try { T.draw(ctx); } catch (e) { ok(false, where + ': draw threw: ' + e.message); continue; }
+      ok(T.S.minFont >= 13.99, where + ': letters at ' + T.S.minFont.toFixed(1) + ' real px');
+      for (const b of ctx.seen.box) { texts++; if (/…$/.test(b[0]) && !/Flying…/.test(b[0])) cuts++; ok(b[1] >= -2 && b[3] <= V.w + 2 && b[2] >= -2 && b[4] <= V.h + 2, where + ': "' + b[0] + '" runs outside the screen (' + Math.round(b[1]) + ' to ' + Math.round(b[3]) + ' across, ' + Math.round(b[2]) + ' to ' + Math.round(b[4]) + ' down)'); }
+      if (name === 'planet') { for (let i = 0; i < 4; i++) { press(T, 'down'); run(T, 200); const c2 = fakeCtx(); T.draw(c2); ok(T.S.minFont >= 13.99, where + ' row ' + i + ': letters at ' + T.S.minFont.toFixed(1) + ' real px'); } }
+    }
+    if (size[0] === 1280) cut1 = cuts;
+    console.log('window ' + size.join(' by ') + ': ' + cuts + ' of ' + texts + ' pieces of text cut short with "…"' + (size[0] === 1280 ? '' : ' (' + cut1 + ' at full size)'));
+  }
 }
 
 // 3. the five tasks of the blind test
