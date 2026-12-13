@@ -159,7 +159,7 @@ The six kinds make two even triangles: blows, grabs and special energy, and the 
 - **Change 2: every playthrough's map offers at least two different kinds among its middle fights** (the whole map, not each path, so there's a route to choose; clarified 2026-12-03), and the boss's kind is drawn without looking at the player's build. The rival is the only thing that reads the build.
 - The ×1.5 and ×0.5 for middle fights stay as first values (G).
 - **Sitting 6's two questions (2026-12-03):**
-  - **Undo or a reload, then a different ending against the same roll: fine in the toy.** It's for trying things, and Undo is a toy control. In the game the ending is chosen before a real fight, so there's nothing to replay.
+  - **Undo or a reload, then a different ending against the same roll: fine in the toy.** It's for trying things, and Undo is a toy control. In the game the ending is chosen before a real fight, so there's nothing to replay. *(2026-12-13: no longer. In the game it's chosen in the fight, by the blow that wins it: `finisher-choice.md`.)*
   - **The automatic rule reads the kind: yes.** It stands in for a sensible player so Orb can watch progress over playthroughs, and a random ending ignores a mechanic a player would use. The rule:
     - the ending the kind is weak to, if the fighter has it;
     - otherwise a plain last hit rather than the ending the kind resists;
