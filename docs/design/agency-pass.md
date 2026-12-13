@@ -1054,7 +1054,7 @@ A held light charge can also be steered a little, up to 15 degrees by the stick.
 
 ### 5. The finisher struggle
 
-**Strictness 2 of 3 is confirmed** as Combat's softer option: each stray press costs 0.10 (`perStray` −0.10), and the floor at the no-press score is kept. A masher loses his struggle, and a player with one or two nervous presses doesn't.
+**Strictness 2 of 3 is confirmed** as Combat's softer option: each stray press costs 0.10 (`perStray` −0.10), and the floor at the no-press score is kept. A masher loses his struggle, and a player with one or two nervous presses doesn't. *(On hold from 2026-12-13: the beats were never shown, so a person's presses don't score until they are: `rulings-2026-12-13.md` §2.)*
 
 ### 6. Unchanged
 
