@@ -1,40 +1,67 @@
 # The alpha from Orb's chair
 
-Orb's stand-in, 2026-12-09, for the EP. One page. **A recommendation: my estimate of what Orb would notice, not Orb's word.** Read, not run: the A2 sprint review, the milestone tracker, Orb's words in the vision page from 9 November on, and the homework folder's file names.
+Orb's stand-in, second cut, 13 December 2026, for the EP. **A recommendation: my estimate of what Orb would feel, not Orb's word.** Made with AI assistance. Read, not run: the sprint review's notes to 13 December, the parked-work list of 11 December, tonight's Urgent folder, and Orb's words since 7 December. I have not opened a build. The first cut (9 December) is in this file's history.
 
-The job that sets the date (the safety readings, A2's job 3) isn't in the five, because Orb never sees it in play. Who you hit and your partner isn't either: step 1 is being built.
+The job that sets the friends' date is still the tester-safety readings. It isn't below, because Orb never sees it in play.
 
-## 1. Five things Orb will notice most that aren't on track
+## 1. What I'd be proud to hand a friend
 
-| # | What Orb will notice | Why it isn't on track | Owner | Smallest fix |
-| ---: | :--- | :--- | :--- | :--- |
-| 1 | **Friends would get an older fight than the one Orb plays.** The grab the computer spams while you charge (why Orb stayed on Easy on 27 November), the beam you can't read | All six combat briefs are on main **switched off**, waiting for Orb's judgement. Orb's build has them on; a candidate cut from main would not, and no list says which go to the friends | EP; Game Design, Encounter | One page for Orb: keep or stop for each trial in the build they already play. Settle it before the next safety reading that counts |
-| 2 | **You can't shape anything.** Orb's answer of 28 November was "All unlocked for alpha", and the alpha has no screen to change an aura on | One aura look is on main, off. Everything else waits on one answer, "keep it?", and the work sits in no milestone | The stand-in leads; VFX, UI | Section 3 |
-| 3 | **Losing track of your fighter.** Orb, 27 November: "players never feel lost" | The split-sooner choice and Camera's never-lost rules both wait on Orb. But Orb half answered that day: "I'm imagining that sooner is going to feel better" | Camera; EP | Take "sooner" as the provisional answer, for Orb to overturn in play. Put the never-lost rules in Orb's next build as one switch |
-| 4 | **A transformation changes only the glow.** Both fighters play the same three stand-in poses for every form | Decision 17 (the body too, or the aura only) is open; the rows behind it have not started | Art, Animation; Game Design | Ask decision 17 now. I think Orb would say "the body too". The smallest proof is hair that changes with each form, which Orb asked for on 30 November |
-| 5 | **Silence.** No music, and the sound set unheard by Orb | Decision 21 (a quiet fight with no music is acceptable) is unanswered, and the listen is owed | Audio; EP | One yes or no: "your friends' first build has no music; all right?" I think Orb would say yes for the friends, and want a track by the Alpha |
+1. **Pile-On, alone.** Orb said the mode "feels great", above all knocking weak enemies into buildings with heavies. Since then it has a calm picture, a target that stays yours, enemies that take a one-two-three, and rooftop smashes. If tonight's play confirms it, this is the thing to show first.
+2. **A planet you fly round.** It wraps, it is generated, towns carry their damage, and the small globe draws where you flew. Nothing else looks like it.
+3. **A fight with weight.** Three strengths, launches, a beam struggle Orb liked the look of.
+4. **It behaves like a real game on a controller.** Menus with one lit row, settings that survive a restart, a report button, an honest first screen.
 
-**Four of the five end at Orb, not at a director.** Three one-line questions (keep the aura look; split sooner; no music for the friends) would unblock rows 2, 3 and 5. They fit on one five-minute page, ahead of the thirty or so pages waiting in the second folder.
+## 2. What would embarrass me
 
-## 2. What Orb has asked for that no job covers
+| # | What a friend would meet | Why | Needs Orb? |
+| ---: | :--- | :--- | :--- |
+| 1 | **Two people on a sofa get the old, busy picture.** The calm one is one-player only, and friends sit down together | The two-player version was judged on 13 December: far steadier, not ready (it sticks wide after you part, and the fight parks at the edge) | No, to build. Yes, to play it after |
+| 2 | **An older fight than the one Orb plays.** Almost everything Orb has liked since November is switched off on main and on only in Orb's own copies | "What your friends' build carries" has waited for Orb's ticks since 9 December, and the build has changed a great deal since | Yes: ten minutes of ticks, on a page that first needs rewriting |
+| 3 | **Nowhere to send a report, and no page to download from.** The game is ahead of the hand-off | Orb's 45-minute sitting (the private server, asking the friends, the store page) is untouched since 6 December. It needs no build and is the longest wait on the path | Yes, only Orb |
+| 4 | **A transformation changes only the glow,** and both fighters strike the same three poses | Waits on one word from Orb ("the body too?"), asked on 9 December | Yes: one word |
+| 5 | **Nothing is yours.** No screen to change an aura, though Orb answered "all unlocked for alpha" | The Style screen is on paper and waits on "keep the glow?" | Yes: one word |
+| 6 | **Silence where music should be** | Waits on "no music for the friends' first build, all right?" | Yes: one word |
+| 7 | **Stutter on a weaker machine.** The old PC has not been tried on the new copy, and no Steam Deck has run the game | The remaining spikes are traced to one cause, when a blow fells an enemy | Tonight, if Orb 2 plays. The fix needs nobody |
+| 8 | **A list of modes where most rows say "Coming".** A friend will press each one | Six of eight rows on main | No |
 
-- **Aura and energy you shape in the game** (27 and 28 November). The look lane belongs to no milestone, so nothing schedules it.
-- **The character creator in the game:** your own fighter with their own moves, grabs, hair, size and transformation looks (29 and 30 November). Only the toy exists. `character-toy-to-game.md` maps each part to data and owners, with no row for any of it. Orb said "at some point", so after the Alpha seems right to me, but nobody has told Orb that is the plan.
-- **The player picks how the match ends** (an energy finisher, a melee finisher, or neither; 29 November). Nothing exists and I found no row.
-- **Orb's words since 1 December are not in the vision page.** Its last entry is 1 December; the 4, 7 and 9 December asks are only in session messages.
-- **The second copy of Orb's kept builds.** The tracker says its place is undecided and no copy is made. The vision page records Orb naming a second drive on 14 November and a verified copy that night. Tools can say which is true.
+Rows 4, 5 and 6 are three of the four words on "four quick choices for the alpha". Five minutes from Orb closes all three.
 
-## 3. Customization for the alpha: where it stands, and my next step
+## 3. The five things I'd do next, in order
 
-**In the game.** One aura driven by a look, with trails, behind a switch: off on main, on in Orb's build. Orb hasn't judged it. Nothing else of the look lane has started, and there is no screen where a player changes anything.
+| # | What | Needs Orb? | Why this order |
+| ---: | :--- | :--- | :--- |
+| 1 | **Tonight's play and its six answers.** Then switch on, for everyone, what Orb passed | **Yes: about an hour** | Every Pile-On change since 10 December is waiting on "is it calm, is the target right, is three hits a chore" |
+| 2 | **Rewrite "what your friends' build carries" to today's switches, and get it ticked** | Rewrite: no. Ticks: **yes, ten minutes** | It decides what the friends play, and it has to be settled before the next safety reading that counts, or that reading is taken twice |
+| 3 | **The calm picture for two players** | No. Orb plays it when it's ready | It is the other half of "untenable", and the half friends will meet |
+| 4 | **Orb's sitting, the first two parts only: the private server, and asking three friends** | **Yes: about 17 minutes, no build needed** | It is the longest wait and the only one tokens can't shorten. Split it so it isn't a 45-minute wall |
+| 5 | **The four words, then the smallest Style screen** | Words: **yes, five minutes.** Screen: no | One evening's answers unlock three of the eight rows above |
 
-**Outside the game.** The energy toy, which Orb was "extremely satisfied" with. The character toy, nine sittings and a file Orb can send to close friends; sittings 6 to 9 are unplayed.
+**Beside these, needing nobody:** the felling-blow spike, the mode list's dead rows, the safety readings, and the two-player picture's next version.
 
-**What I think the alpha should carry, and no more:** a Style screen with the energy toy's aura controls for the two fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the Alpha.
+**What I would not start yet:** the picture-in-picture strip (Camera's plan puts it in the alpha's second half, after the picture is calm), and anything more on the campaign beyond section 5.
 
-**My next step, documents only:**
-1. Give a provisional "keep" on the aura look, marked as mine, so the paper can start. I'm fairly sure, though the aura in the game is not yet the toy's.
-2. Draft the catalogue and its limits from the two toys' parts lists, for VFX, Game Design and Tools to correct. Every other row in the lane waits on it.
-3. Ask the EP to give the look lane a milestone. A4 fits ("the whole fighter").
+## 4. What Orb has asked for, and where each stands
 
-The character toy stays idle until Orb has played sittings 6 to 9.
+| Orb asked | Where it stands |
+| :--- | :--- |
+| "Serious overhauls made to the camera system to accommodate multi-fighting" (10 December) | One player: built, waiting on tonight. Two players: judged not ready |
+| No surprise targets (7 December) | Built, on in Orb's copy. Changing target from the D-pad is built and held until Orb has played |
+| Weak enemies "a little tougher" (10 December) | Three hits, fewer of them, in Orb's copy. Tonight's question 3 |
+| The small globe with its trail, for good, with sizes (10 December) | In Orb's copy, with a setting |
+| A thin picture-in-picture strip for knockbacks and lines (10 December) | A plan only |
+| A map for each campaign's planet, proven before the alpha takes it (10 December) | A toy: the globe with episode cards, story lengths of one to four. Three of Orb's answers are open |
+| Aura and energy you shape in the game (27 and 28 November) | On paper (the Style screen). Waits on one word |
+| Your own fighter in the game (29 and 30 November) | A toy only. Orb has been told it comes after the alpha |
+| The player picks how the match ends (29 November) | Nothing, and I found no row for it |
+
+## 5. Menus and the campaign: what can move without Orb's three answers
+
+The three open answers (does a lost finale pay its promise; how a one-off ends; is the villain named on "who's coming") each change one line of the toy. None blocks these:
+
+1. **A controller on the toy.** Nobody has pressed one on it. The standard mapping is in; whether it works is unknown, and Orb will be the first to find out unless a session does.
+2. **The blind test's tasks, timed by a session.** The check already does tasks 1, 2, 4 and 5 by script. Counting presses and screens for each task gives a number to compare with a real tester later.
+3. **The band map and the flat-card map through Art's eyes.** Art read only the globe and the cards.
+4. **The mode list in the game with only working rows.** It is in the primer, it is row 8 above, and it needs no campaign.
+5. **Fighter pictures on Set up the match,** once Art has portraits it is willing to show. Today a fighter is a name between two arrows, and the screen map said to give it pictures before a screen of its own.
+
+What should wait for Orb: anything that builds the campaign screen in the game itself. The toy is there so Orb can say yes first.
