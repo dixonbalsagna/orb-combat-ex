@@ -13,6 +13,8 @@
 //   else, held at or under the gate of 2.5            Camera
 //   still over, and lower by more than 1              both
 //   still over, and lower by 1 or less                the effect's owner first
+// The camera is held, not the world: the fight's line turns on the planet as two fighters fly apart, and the ground turns under a held camera with it (docs/rendering/contrast-plan.md, last section). When a held
+// reading stays over, its line says how far the world turned in those seconds (the hook's `turn`): it may be the turn and not an effect. That changes no route and no verdict.
 // It reports the ticks where the held picture had lost a player (the hook's `lost`): a low reading with nobody in the picture says less. For the first clip of each kind (a route, a player count
 // and a planet: kindOf) the scenery-only version is taken too (scenery=1: the same camera, no bodies, effects or interface), to show what the camera and the world make by themselves. Its line gives what it
 // reads IN the seconds the clip failed in, and apart from that what it reads anywhere else, which is not this failure (inAndOut).
@@ -29,6 +31,7 @@ import { parseSize, scalesFor, worstOf } from './readings.mjs';
 
 export const GATE = 2.5;        // our gate on the primary reading (RL-119)
 export const DROP = 1;          // a fall of more than this, still over the gate: the camera is part of it
+export const TURN_SAY = 1;      // degrees the world turns in a stretch before it is worth saying
 export const HOLD_LEAD = 70;    // ticks before a stretch the camera is held: the analyser remembers 60
 
 /** Who looks at a failed clip, from its reading and the held one. Pure. */
@@ -109,6 +112,25 @@ export function lostRanges(rows) {
   return out;
 }
 
+/** How far the world turned under the held camera while the held clip was over: the most in any of those stretches, in degrees, from the hook's rows [tick, degrees since the hold]. null when the build does not
+ *  report it. Pure. */
+export function turnedIn(rows, over) {
+  if (!rows) return null;
+  let most = 0;
+  for (const [from, to] of over) {
+    const at = rows.filter(([tick]) => tick >= from && tick <= to).map(([, degrees]) => degrees);
+    if (at.length) most = Math.max(most, Math.max(...at) - Math.min(...at));
+  }
+  return Math.round(most * 10) / 10;
+}
+
+/** '' or what a held reading that stays over may owe to the world's turn (the EP, 2026-12-12). It says where to look first: never a pass, and never another route. Pure. */
+export function turnNote(reading, turned) {
+  if (reading <= GATE) return '';
+  if (turned === null) return "this build does not report the world's turn: the held picture may not have been still";
+  return turned >= TURN_SAY ? `the world turned ${turned} degrees under the held camera: this may be the turn, not an effect` : '';
+}
+
 /** Do any of the lost ranges meet the stretches? Then the held reading may miss what was on the players. Pure. */
 export const lostInStretch = (lost, ranges) => Object.values(lost).flat().some((r) => meets(r, ranges));
 
@@ -184,8 +206,8 @@ function main(argv) {
       const holds = holdsFor(ranges);
       const held = take(e, f.size, `heldcam=${holds.join('.')}`, `${e.id}@${f.size}-held`);
       const reading = numberOf(held.result), to = routeOf(f.reading, reading), lost = lostRanges(held.clip.lost);
-      const over = heldOver(held.reports), note = heldNote(over, ranges, holds);
-      const row = { id: e.id, size: f.size, verdict: 'FAIL', reading: f.reading, held: reading, heldVerdict: held.result.combined.verdict, holds, stretches: ranges, heldStretches: over, heldOnlyOutside: note !== '', route: to, lost, lostInStretch: lostInStretch(lost, ranges) };
+      const over = heldOver(held.reports), note = heldNote(over, ranges, holds), turned = turnedIn(held.clip.turn, over), turn = turnNote(reading, turned);
+      const row = { id: e.id, size: f.size, verdict: 'FAIL', reading: f.reading, held: reading, heldVerdict: held.result.combined.verdict, holds, stretches: ranges, heldStretches: over, heldOnlyOutside: note !== '', worldTurned: turned, route: to, lost, lostInStretch: lostInStretch(lost, ranges) };
       const kind = kindOf(to, e);
       if (!kinds.has(kind)) {
         kinds.add(kind);
@@ -195,7 +217,7 @@ function main(argv) {
       }
       routes.push(row);
       const gone = Object.entries(lost).map(([who, l]) => `${who} ${l.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(' ')}`).join('; ');
-      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; ${sceneryWords({ inside: row.scenery, outside: row.sceneryOutside })}`}${note ? `; ${note}` : ''}`
+      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; ${sceneryWords({ inside: row.scenery, outside: row.sceneryOutside })}`}${note ? `; ${note}` : ''}${turn ? `; ${turn}` : ''}`
         + `${gone ? `; players out of the held picture: ${gone}${row.lostInStretch ? ' (INSIDE a stretch: what was on them is not in this reading)' : ''}` : ''}`);
       if (to === 'Camera' && held.result.combined.verdict !== 'PASS') console.log(`  note: the held clip is at or under ${GATE} on the primary reading, but a sensitivity run is still over (area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter}): look at it`);
     } catch (err) { trouble++; console.error(`${e.id} ${f.size}: FAIL stands, NOT ROUTED: ${err.message}`); }

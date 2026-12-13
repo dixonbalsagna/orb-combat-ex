@@ -1,0 +1,128 @@
+diff --git a/docs/tools/flash-check.md b/docs/tools/flash-check.md
+index 50c07b1d..b4935c03 100644
+--- a/docs/tools/flash-check.md
++++ b/docs/tools/flash-check.md
+@@ -249,7 +249,7 @@ Eight clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 tick
+ 2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2 --jobs 1`
+ 3. `node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <clips> --out <new folder>`
+ 
+-Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind, giving what it reads in the seconds the clip failed in and, apart from that, what it reads outside them (not this failure). It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` takes only these page words, in `--path` or in a clip's words: `flashcap`, `sky`, `planet`, `touch`, `meteor`, `tiles` (`READING_WORDS`, `tools/flash/clips.mjs`). Any other stops the run by name, before a capture, so a picture with something taken out, held still or staged differently can never be recorded as a clip's pass. A clip that needs a new word adds it to the list in the same change. `capture-web.mjs` takes any word: the retake, the clip kit and experiments call it.
++Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. The camera is held, not the world: in a one-on-one the ground turns under it as the fighters fly apart. When a held reading stays over, the line says how far (**the world turned N degrees under the held camera: this may be the turn, not an effect**); that changes neither the route nor the verdict. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind, giving what it reads in the seconds the clip failed in and, apart from that, what it reads outside them (not this failure). It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` takes only these page words, in `--path` or in a clip's words: `flashcap`, `sky`, `planet`, `touch`, `meteor`, `tiles` (`READING_WORDS`, `tools/flash/clips.mjs`). Any other stops the run by name, before a capture, so a picture with something taken out, held still or staged differently can never be recorded as a clip's pass. A clip that needs a new word adds it to the list in the same change. `capture-web.mjs` takes any word: the retake, the clip kit and experiments call it.
+ 
+ ## The Pile-On clips and a record (2026-12-12)
+ 
+diff --git a/tools/flash/capture-web.mjs b/tools/flash/capture-web.mjs
+index f0827614..cf45dca9 100644
+--- a/tools/flash/capture-web.mjs
++++ b/tools/flash/capture-web.mjs
+@@ -143,9 +143,10 @@ try {
+   }
+   if (RECORD !== null) recordHash = await page.eval('window.__flashcap.recordHash || null');
+   const lost = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.lost || null)'));   // a held camera only: [tick, seat] for each player it had out of the picture
++  const turn = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.turn || null)'));   // ... and [tick, degrees] the world has turned under it since it was held
+   const loadAfter = await cpuLoad(1000);
+   const guard = browser ? { tag: String(browser.profile).split(/[\\/]/).pop(), session: browser.entry.session, purpose: browser.entry.purpose, cpuPercent: browser.entry.cpuPercent, timeoutS: browser.entry.timeoutS, priority: 'below-normal', hardEndMs: browser.deadlineMs } : null;
+-  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
++  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), ...(turn ? { turn } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
+   log(`${TICKS} frames in ${Math.round((Date.now() - tStart) / 1000)} s of capture (${(TICKS / Math.max(1, (Date.now() - tStart) / 1000)).toFixed(2)} frames a second${has('--software') ? ', software rendering' : ''})`);
+   log(`wrote ${TICKS} frames to ${OUT}; next: node tools/flash/analyse-frames.js ${OUT}`);
+ } catch (e) {
+diff --git a/tools/flash/held-camera-selftest.mjs b/tools/flash/held-camera-selftest.mjs
+index 3c426885..da59868a 100644
+--- a/tools/flash/held-camera-selftest.mjs
++++ b/tools/flash/held-camera-selftest.mjs
+@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
+ import { tmpdir } from 'node:os';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { DROP, GATE, HOLD_LEAD, failedSizes, inAndOut, routeWords, sceneryWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, withWords } from './held-camera.mjs';
++import { DROP, GATE, HOLD_LEAD, failedSizes, inAndOut, routeWords, sceneryWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, turnNote, turnedIn, withWords } from './held-camera.mjs';
+ import { READING_WORDS, queryOf, requiredClips, unknownWords } from './clips.mjs';
+ import { CARRIES, NEEDS } from './pileon-build.mjs';
+ 
+@@ -65,6 +65,18 @@ check('the lead is longer than the second the analyser remembers', HOLD_LEAD > 6
+   check('the line says which is which', sceneryWords({ inside: 1, outside: 3.5 }) === "scenery alone 1 in the clip's failing seconds (3.5 outside them, not this failure)", sceneryWords({ inside: 1, outside: 3.5 }));
+ }
+ 
++// the world turning under a held camera: said when the held reading stays over, and it decides nothing
++{
++  const rows = Array.from({ length: 200 }, (_, i) => [100 + i, i < 60 ? 0 : (i - 60) * 0.5]);   // still to tick 160, then half a degree a tick
++  check('the turn is what happened while the held clip was over', turnedIn(rows, [[200, 240]]) === 20 && turnedIn(rows, [[110, 150]]) === 0, `${turnedIn(rows, [[200, 240]])}`);
++  check('the stretch it turned in most is the one given', turnedIn(rows, [[110, 150], [165, 175], [200, 240]]) === 20);
++  check('a build that does not report it is told from one where nothing turned', turnedIn(undefined, [[200, 240]]) === null && turnedIn([], [[200, 240]]) === 0);
++  check('a held reading that stays over says the turn, in degrees', turnNote(3, 20) === 'the world turned 20 degrees under the held camera: this may be the turn, not an effect');
++  check('under a degree, or with the reading at the gate, nothing is said', turnNote(3, 0.9) === '' && turnNote(GATE, 20) === '');
++  check('over, on a build that does not report it: that is said', /does not report/.test(turnNote(3, null)) && turnNote(1, null) === '');
++  check('the turn is no part of the route: it takes the two readings and nothing else', routeOf.length === 2 && routeOf(3, 3) === 'effect');
++}
++
+ // the players the held picture lost
+ check('lost ticks join into ranges, a player each', same(lostRanges([[12, 1], [10, 1], [11, 1], [20, 1], [10, 0]]), { P1: [[10, 10]], P2: [[10, 12], [20, 20]] }));
+ check('none lost reads as none', same(lostRanges(null), {}) && same(lostRanges([]), {}));
+diff --git a/tools/flash/held-camera.mjs b/tools/flash/held-camera.mjs
+index 4ec07ce6..7ad4a0cd 100644
+--- a/tools/flash/held-camera.mjs
++++ b/tools/flash/held-camera.mjs
+@@ -13,6 +13,8 @@
+ //   else, held at or under the gate of 2.5            Camera
+ //   still over, and lower by more than 1              both
+ //   still over, and lower by 1 or less                the effect's owner first
++// The camera is held, not the world: the fight's line turns on the planet as two fighters fly apart, and the ground turns under a held camera with it (docs/rendering/contrast-plan.md, last section). When a held
++// reading stays over, its line says how far the world turned in those seconds (the hook's `turn`): it may be the turn and not an effect. That changes no route and no verdict.
+ // It reports the ticks where the held picture had lost a player (the hook's `lost`): a low reading with nobody in the picture says less. For the first clip of each kind (a route, a player count
+ // and a planet: kindOf) the scenery-only version is taken too (scenery=1: the same camera, no bodies, effects or interface), to show what the camera and the world make by themselves. Its line gives what it
+ // reads IN the seconds the clip failed in, and apart from that what it reads anywhere else, which is not this failure (inAndOut).
+@@ -29,6 +31,7 @@ import { parseSize, scalesFor, worstOf } from './readings.mjs';
+ 
+ export const GATE = 2.5;        // our gate on the primary reading (RL-119)
+ export const DROP = 1;          // a fall of more than this, still over the gate: the camera is part of it
++export const TURN_SAY = 1;      // degrees the world turns in a stretch before it is worth saying
+ export const HOLD_LEAD = 70;    // ticks before a stretch the camera is held: the analyser remembers 60
+ 
+ /** Who looks at a failed clip, from its reading and the held one. Pure. */
+@@ -109,6 +112,25 @@ export function lostRanges(rows) {
+   return out;
+ }
+ 
++/** How far the world turned under the held camera while the held clip was over: the most in any of those stretches, in degrees, from the hook's rows [tick, degrees since the hold]. null when the build does not
++ *  report it. Pure. */
++export function turnedIn(rows, over) {
++  if (!rows) return null;
++  let most = 0;
++  for (const [from, to] of over) {
++    const at = rows.filter(([tick]) => tick >= from && tick <= to).map(([, degrees]) => degrees);
++    if (at.length) most = Math.max(most, Math.max(...at) - Math.min(...at));
++  }
++  return Math.round(most * 10) / 10;
++}
++
++/** '' or what a held reading that stays over may owe to the world's turn (the EP, 2026-12-12). It says where to look first: never a pass, and never another route. Pure. */
++export function turnNote(reading, turned) {
++  if (reading <= GATE) return '';
++  if (turned === null) return "this build does not report the world's turn: the held picture may not have been still";
++  return turned >= TURN_SAY ? `the world turned ${turned} degrees under the held camera: this may be the turn, not an effect` : '';
++}
++
+ /** Do any of the lost ranges meet the stretches? Then the held reading may miss what was on the players. Pure. */
+ export const lostInStretch = (lost, ranges) => Object.values(lost).flat().some((r) => meets(r, ranges));
+ 
+@@ -184,8 +206,8 @@ function main(argv) {
+       const holds = holdsFor(ranges);
+       const held = take(e, f.size, `heldcam=${holds.join('.')}`, `${e.id}@${f.size}-held`);
+       const reading = numberOf(held.result), to = routeOf(f.reading, reading), lost = lostRanges(held.clip.lost);
+-      const over = heldOver(held.reports), note = heldNote(over, ranges, holds);
+-      const row = { id: e.id, size: f.size, verdict: 'FAIL', reading: f.reading, held: reading, heldVerdict: held.result.combined.verdict, holds, stretches: ranges, heldStretches: over, heldOnlyOutside: note !== '', route: to, lost, lostInStretch: lostInStretch(lost, ranges) };
++      const over = heldOver(held.reports), note = heldNote(over, ranges, holds), turned = turnedIn(held.clip.turn, over), turn = turnNote(reading, turned);
++      const row = { id: e.id, size: f.size, verdict: 'FAIL', reading: f.reading, held: reading, heldVerdict: held.result.combined.verdict, holds, stretches: ranges, heldStretches: over, heldOnlyOutside: note !== '', worldTurned: turned, route: to, lost, lostInStretch: lostInStretch(lost, ranges) };
+       const kind = kindOf(to, e);
+       if (!kinds.has(kind)) {
+         kinds.add(kind);
+@@ -195,7 +217,7 @@ function main(argv) {
+       }
+       routes.push(row);
+       const gone = Object.entries(lost).map(([who, l]) => `${who} ${l.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(' ')}`).join('; ');
+-      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; ${sceneryWords({ inside: row.scenery, outside: row.sceneryOutside })}`}${note ? `; ${note}` : ''}`
++      console.log(`${e.id} ${f.size}: FAIL stands (${f.reading}); camera held from ${holds.join(', ')}: ${reading} -> ${routeWords(to)}${to === 'by hand' ? ` (held: area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter})` : ''}${row.scenery === undefined ? '' : `; ${sceneryWords({ inside: row.scenery, outside: row.sceneryOutside })}`}${note ? `; ${note}` : ''}${turn ? `; ${turn}` : ''}`
+         + `${gone ? `; players out of the held picture: ${gone}${row.lostInStretch ? ' (INSIDE a stretch: what was on them is not in this reading)' : ''}` : ''}`);
+       if (to === 'Camera' && held.result.combined.verdict !== 'PASS') console.log(`  note: the held clip is at or under ${GATE} on the primary reading, but a sensitivity run is still over (area 15% lower ${held.result.combined.lower}, longer memory ${held.result.combined.stricter}): look at it`);
+     } catch (err) { trouble++; console.error(`${e.id} ${f.size}: FAIL stands, NOT ROUTED: ${err.message}`); }

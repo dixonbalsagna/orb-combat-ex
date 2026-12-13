@@ -143,9 +143,10 @@ try {
   }
   if (RECORD !== null) recordHash = await page.eval('window.__flashcap.recordHash || null');
   const lost = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.lost || null)'));   // a held camera only: [tick, seat] for each player it had out of the picture
+  const turn = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.turn || null)'));   // ... and [tick, degrees] the world has turned under it since it was held
   const loadAfter = await cpuLoad(1000);
   const guard = browser ? { tag: String(browser.profile).split(/[\\/]/).pop(), session: browser.entry.session, purpose: browser.entry.purpose, cpuPercent: browser.entry.cpuPercent, timeoutS: browser.entry.timeoutS, priority: 'below-normal', hardEndMs: browser.deadlineMs } : null;
-  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
+  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), ...(turn ? { turn } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
   log(`${TICKS} frames in ${Math.round((Date.now() - tStart) / 1000)} s of capture (${(TICKS / Math.max(1, (Date.now() - tStart) / 1000)).toFixed(2)} frames a second${has('--software') ? ', software rendering' : ''})`);
   log(`wrote ${TICKS} frames to ${OUT}; next: node tools/flash/analyse-frames.js ${OUT}`);
 } catch (e) {

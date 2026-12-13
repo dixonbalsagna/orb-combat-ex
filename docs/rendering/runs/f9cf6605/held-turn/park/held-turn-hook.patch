@@ -1,0 +1,53 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 239a9f14..b92943f3 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -62,6 +62,8 @@ var _pads: Array = []            # the Pile-On scenes' pads, one a player (PadMi
+ var _hold: Array = []            # the page's heldcam=A.B.C: the camera held where it stands at each of these ticks, until the next (_held_cam)
+ var _hold_at: int = -1
+ var _hold_fr: SplitFrame = null
++var _hold_lie: Array = []        # ... and how the ground lay under it as it was held (_world_turn)
++var _hold_lie_at: int = -1
+ 
+ 
+ func _init(m: Node) -> void:
+@@ -195,6 +197,7 @@ func _finish_begin() -> void:
+ 	_hold = Array(_page_kv("heldcam").split(".", false)).map(func(s): return int(s))
+ 	_hold_at = -1
+ 	_hold_fr = null
++	_hold_lie_at = -1
+ 	if not _hold.is_empty() and main.split_view != null and main.split_view.is_attached():
+ 		main.set("film_cam", _held_cam)
+ 		main.film_shake = false
+@@ -863,6 +866,7 @@ func _probe_shown(host: SimHost) -> void:
+ 	var f: SplitFrame = main.split_frame
+ 	if _hold_at < 0 or f == null:
+ 		return
++	_world_turn(host, f)
+ 	var lost: Array = []
+ 	var a: float = host.alpha()
+ 	for k in range(mini(2, host.S.fighters.size())):
+@@ -880,6 +884,23 @@ func _probe_shown(host: SimHost) -> void:
+ 		JavaScriptBridge.eval("(window.__flashcap.lost = window.__flashcap.lost || []).push(...%s);" % JSON.stringify(lost), true)
+ 
+ 
++## How far the world has turned under the held camera since it was held: [tick, degrees] a frame in window.__flashcap.turn. The fight's line turns on the planet as two fighters fly apart, and everything drawn turns
++## with it (`place`, which a held camera leaves alone: the bodies are placed by it too), so a held picture is not a still one there. The ground as it is drawn at the camera's own column, against how it lay then, as
++## one angle: a line that only slid along itself hasn't turned.
++func _world_turn(host: SimHost, f: SplitFrame) -> void:
++	var tg = main.pane._tiles
++	if tg == null or tg.field == null or host.S.frame == null:
++		return
++	var lie: Array = tg.field.frame_at(f.cam_x[0], RenderTileGround._shown_frame(host.S))
++	if _hold_lie_at != _hold_at:
++		_hold_lie_at = _hold_at
++		_hold_lie = lie
++	var d: float = 0.0
++	for i in range(3):
++		d += ((lie[i] as Vector3) - (_hold_lie[i] as Vector3)).length_squared()
++	JavaScriptBridge.eval("(window.__flashcap.turn = window.__flashcap.turn || []).push([%d, %.2f]);" % [host.ticks, rad_to_deg(2.0 * asin(minf(1.0, sqrt(d / 8.0))))], true)
++
++
+ ## Encounter's mixed pad (docs/director/runs/56cf49b9/roof-row/zz_rawide.gd.txt), as it is: four presses a second, 60 in 100 light, 20 medium, 20 heavy; defends half the blows due, by guard, a late guard or
+ ## a dodge, and goes for a wind-up it has seen for 12 ticks. Every draw is keyed by the pad's seed and the tick: no draw is taken from the match's stream.
+ class PadMix:

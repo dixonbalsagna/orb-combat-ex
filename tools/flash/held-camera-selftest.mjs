@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DROP, GATE, HOLD_LEAD, failedSizes, inAndOut, routeWords, sceneryWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, withWords } from './held-camera.mjs';
+import { DROP, GATE, HOLD_LEAD, failedSizes, inAndOut, routeWords, sceneryWords, heldNote, heldOver, holdsFor, kindOf, lostInStretch, lostRanges, routeOf, turnNote, turnedIn, withWords } from './held-camera.mjs';
 import { READING_WORDS, queryOf, requiredClips, unknownWords } from './clips.mjs';
 import { CARRIES, NEEDS } from './pileon-build.mjs';
 
@@ -63,6 +63,18 @@ check('the lead is longer than the second the analyser remembers', HOLD_LEAD > 6
   check('the worst of both scales and of red', same(inAndOut([report(flash(200, 2)), report([], flash(210, 6))], [[179, 257]]), { inside: 3, outside: 0 }));
   check('nothing counted reads 0 and 0, with no red section too', same(inAndOut([{ result: { fps: 60, general: { events: [] } } }], [[179, 257]]), { inside: 0, outside: 0 }));
   check('the line says which is which', sceneryWords({ inside: 1, outside: 3.5 }) === "scenery alone 1 in the clip's failing seconds (3.5 outside them, not this failure)", sceneryWords({ inside: 1, outside: 3.5 }));
+}
+
+// the world turning under a held camera: said when the held reading stays over, and it decides nothing
+{
+  const rows = Array.from({ length: 200 }, (_, i) => [100 + i, i < 60 ? 0 : (i - 60) * 0.5]);   // still to tick 160, then half a degree a tick
+  check('the turn is what happened while the held clip was over', turnedIn(rows, [[200, 240]]) === 20 && turnedIn(rows, [[110, 150]]) === 0, `${turnedIn(rows, [[200, 240]])}`);
+  check('the stretch it turned in most is the one given', turnedIn(rows, [[110, 150], [165, 175], [200, 240]]) === 20);
+  check('a build that does not report it is told from one where nothing turned', turnedIn(undefined, [[200, 240]]) === null && turnedIn([], [[200, 240]]) === 0);
+  check('a held reading that stays over says the turn, in degrees', turnNote(3, 20) === 'the world turned 20 degrees under the held camera: this may be the turn, not an effect');
+  check('under a degree, or with the reading at the gate, nothing is said', turnNote(3, 0.9) === '' && turnNote(GATE, 20) === '');
+  check('over, on a build that does not report it: that is said', /does not report/.test(turnNote(3, null)) && turnNote(1, null) === '');
+  check('the turn is no part of the route: it takes the two readings and nothing else', routeOf.length === 2 && routeOf(3, 3) === 'effect');
 }
 
 // the players the held picture lost

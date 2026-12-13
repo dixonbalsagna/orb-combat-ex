@@ -59,7 +59,7 @@ All four apply the same rule: **cap each step around the biome's own mid tone, n
 
 | Knob | What it does | Stretches it reaches (Tools and Camera, 86d0af0cb) | What it costs the default look |
 | :--- | :--- | :--- | :--- |
-| **A. The facet step cap** (`CALM_STEP`, 0.08) | After the world's light, each ground pixel's luminance is held within ±0.04 of its biome's own mid tone (ground or rock), with hue kept. This covers the lit and shade facets, the rock bands, the strata (then at most 0.04 deep) and the depth steps. A step already under the cap is untouched, so at dusk and at night little changes. The mid tones stay exactly as now. | The faceted and banded rock: clash 627-681 and 792-846; ai-RIVAL-15 2564-2691; ai-PROTAGONIST-98 1437-1512; ai-PROTAGONIST-8 497-552; ai-PROTAGONIST-100 1631-1705; ai-RIVAL-29 1640-1659; ai-104 723-819 and 3180-3425 (a steep rocky town); blastdummy-PROTAGONIST 1207-1249 (rock under the rings). The pale slopes and ridge: ring four names 2728-2793; ai-PROTAGONIST-4 742-801 (Q). Up to 12 stretches. | **The largest look change of the four.** In daylight, bright hills lose most of their lit and shade modelling: desert's 0.39 becomes 0.08, mountain rock's 0.29 becomes 0.08. So slopes read flatter and the 3D read leans on hue. Not muddy: each biome keeps its own mean value and colour, which is the calm-ground trial's fault avoided. Strata stay as a faint line. At dusk and night the change is small. Orb's taste call. |
+| **A. The facet step cap** (`CALM_STEP`, 0.08). **Not recommended, no question open** (EP, 2026-12-12) | After the world's light, each ground pixel's luminance is held within ±0.04 of its biome's own mid tone (ground or rock), with hue kept. This covers the lit and shade facets, the rock bands, the strata (then at most 0.04 deep) and the depth steps. A step already under the cap is untouched, so at dusk and at night little changes. The mid tones stay exactly as now. | The faceted and banded rock: clash 627-681 and 792-846; ai-RIVAL-15 2564-2691; ai-PROTAGONIST-98 1437-1512; ai-PROTAGONIST-8 497-552; ai-PROTAGONIST-100 1631-1705; ai-RIVAL-29 1640-1659; ai-104 723-819 and 3180-3425 (a steep rocky town); blastdummy-PROTAGONIST 1207-1249 (rock under the rings). The pale slopes and ridge: ring four names 2728-2793; ai-PROTAGONIST-4 742-801 (Q). Up to 12 stretches. | **The largest look change of the four.** In daylight, bright hills lose most of their lit and shade modelling: desert's 0.39 becomes 0.08, mountain rock's 0.29 becomes 0.08. So slopes read flatter and the 3D read leans on hue. Not muddy: each biome keeps its own mean value and colour, which is the calm-ground trial's fault avoided. Strata stay as a faint line. At dusk and night the change is small. Orb's taste call. |
 | **B. The snow cap** (`CALM_SNOW`, 0.08) | Snow's luminance is held at most 0.08 over the lit rock beside it, at that light, with its cool hue kept. | blastdummy-RIVAL 97-192 (a snow ridge); plumeice 201-258 and 633-685 (snow-capped trees and the ground's snow). | **Peaks lose their white.** Snow reads as a pale blue-grey crown in daylight, not bright white. The snow on trees and snow patches is the cover's accent tone (`render/core/cover_meshes.gd`, slot 10), drawn by the cover shader, so it needs the same cap in `cover.gdshaderinc`, a second change. Orb's taste call. |
 | **C. The calm crater** (`CALM_CRATER`) | A crater's inside, walls and floor stripes are held within the cap of the ground's mid tone around it, and the lit lip is off. | plumeice (the crater rim); ai-RIVAL-100 3361-3403 (a melee over a crater rim). | Craters read shallower: lighter inside, no bright lip. It moves away from Art's crater look (`docs/art/crater-look.md`), so Art should see it too. A new crater already fades in under Reduce (CRATER_CALM_S); this is the finished crater. |
 | **D. The skyline** (`CALM_SKYLINE`; only if A to C leave the pale-ridge stretches over) | A pale hill's top within about 0.1 of the sky behind it, over the last few pixels of its silhouette. | ai-PROTAGONIST-4 742-801 (a pale ridge as the pair closes, Q); rushcity's house ridge against the navy sky (village houses, so it needs a building half too). | Hills lose some silhouette against the sky. This was the costly half of the calm-ground trial, so it comes last and only with evidence. |
@@ -107,12 +107,12 @@ The pictures that matter most are knob A on a lit desert or mountain slope in da
 
 ## The order I'd suggest
 
-1. **A, the facet step cap,** because it reaches the most stretches and its look cost is the one Orb must judge first.
+1. ~~A, the facet step cap, because it reaches the most stretches and its look cost is the one Orb must judge first.~~ **Not recommended, no question open** (EP, 2026-12-12): it gives up the shape in the rock, clears one stretch of the transform clip and makes another (last section). Orb is not being asked.
 2. **B, the snow cap,** on the three snow stretches.
 3. **C, the calm crater,** on the two crater stretches.
 4. **D, the skyline,** only if A to C leave the pale-ridge stretches over.
 
-If Orb rejects A's flatter daylight hills, a gentler A (the cap at 0.10, or only on rock) reaches fewer stretches. Then the camera has to carry more of G4.
+*(As planned before the answer; A is closed.)* If Orb rejects A's flatter daylight hills, a gentler A (the cap at 0.10, or only on rock) reaches fewer stretches. Then the camera has to carry more of G4.
 
 ## After the fair rebake landed (Tools' revert read, 2026-12-10)
 
@@ -163,7 +163,7 @@ Flashes a second on the primary reading, with the stricter area test in brackets
 
 Between ticks 272 and 343 the screen splits as the fighters fly apart, and the dividing line swings from upright to nearly level and back to upright. Grey ground and navy sky change sides as it goes.
 
-**The held picture isn't still here.** The camera is held exactly, but the world under it turned 46 degrees between ticks 246 and 342 (measured), because the fight's line turns on the planet as the two fly apart. So the 3 at 960 by 540 doesn't show an effect at fault.
+**The held picture isn't still here.** The camera is held exactly, but the world under it turned 45 degrees between ticks 246 and 342 (measured), because the fight's line turns on the planet as the two fly apart. So the 3 at 960 by 540 doesn't show an effect at fault.
 
 ### Limits
 
