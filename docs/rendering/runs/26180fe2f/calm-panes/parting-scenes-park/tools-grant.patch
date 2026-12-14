@@ -1,0 +1,76 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index f669c29..1cba0b5 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -749,6 +749,8 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_check.gd'
+       - name: 'Fighter outlines (every fighter''s mesh, one-on-one and Pile-On: no corner can crack; about 35 s)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/outline_check.gd'
++      - name: 'Where a body is drawn (the planet''s curve against captured pictures, the engine''s own lens and the shader''s text; a second)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/drawn_place_check.gd'
+       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
+       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)
+diff --git a/docs/tools/flash-check.md b/docs/tools/flash-check.md
+index b4935c0..f48ea5a 100644
+--- a/docs/tools/flash-check.md
++++ b/docs/tools/flash-check.md
+@@ -243,10 +243,10 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
+ 
+ ## The Pile-On clips, and whose a failed clip is (2026-12-12)
+ 
+-Eight clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, and one player's fast flight, picked because it fails (GB-025). They need an export made in Orb's full state:
++Ten clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, one player's fast flight, picked because it fails (GB-025), and two players who part (`pileon2apart`, `pileon2scatter`; 2026-12-13). Those last two are the only clips the split screen opens in. They need an export made in Orb's full state:
+ 
+ 1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
+-2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2 --jobs 1`
++2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2,pileon2apart,pileon2scatter --jobs 1`
+ 3. `node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <clips> --out <new folder>`
+ 
+ Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. The camera is held, not the world: in a one-on-one the ground turns under it as the fighters fly apart. When a held reading stays over, the line says how far (**the world turned N degrees under the held camera: this may be the turn, not an effect**); that changes neither the route nor the verdict. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind, giving what it reads in the seconds the clip failed in and, apart from that, what it reads outside them (not this failure). It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` takes only these page words, in `--path` or in a clip's words: `flashcap`, `sky`, `planet`, `touch`, `meteor`, `tiles` (`READING_WORDS`, `tools/flash/clips.mjs`). Any other stops the run by name, before a capture, so a picture with something taken out, held still or staged differently can never be recorded as a clip's pass. A clip that needs a new word adds it to the list in the same change. `capture-web.mjs` takes any word: the retake, the clip kit and experiments call it.
+diff --git a/tools/flash/held-camera-selftest.mjs b/tools/flash/held-camera-selftest.mjs
+index da59868..9a7373d 100644
+--- a/tools/flash/held-camera-selftest.mjs
++++ b/tools/flash/held-camera-selftest.mjs
+@@ -128,7 +128,7 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+   rmSync(dir, { recursive: true, force: true });
+ }
+ 
+-// QA's eight Pile-On clips (2026-12-12): seven picked for the place, the players and the hour, and the fast flight picked because it fails (GB-025)
++// The ten Pile-On clips (QA, 2026-12-12): seven picked for the place, the players and the hour, the fast flight picked because it fails (GB-025), and two players who part, the only clips the split screen opens in (2026-12-13)
+ {
+   const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
+   const want = {
+@@ -137,14 +137,16 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+     'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
+     'pileon-town2-night-2p-reduced': ['pileon2', 2, 'planet=7&touch=3&sky=night'],
+     'pileon-flight-1p-reduced': ['pileon1', 6, 'planet=7&touch=3'],
++    'pileon-apart-night-2p-reduced': ['pileon2apart', 1, 'planet=7&touch=3&sky=night'], 'pileon-scatter-night-2p-reduced': ['pileon2scatter', 3, 'planet=7&touch=3&sky=night'],
+   };
+-  check('the eight clips, Reduce flashing on, 1,500 ticks each', clips.length === 8 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
++  check('the ten clips, Reduce flashing on, 1,500 ticks each', clips.length === 10 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
+   const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
+   const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
+   check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
+   check('another planet, another player count and another route are each another kind', new Set(['pileon-town-night-2p', 'pileon-towers-night-2p', 'pileon-sky-night-2p', 'pileon-town-night-1p'].map(kind)).size === 4
+     && kindOf('both', clips[0]) !== kindOf('Camera', clips[0]));
+-  check('the capture hook has both scenes, the refusal of another state, and both page words', /"pileon1": \[false, true\], "pileon2": \[false, false\]/.test(hook) && hook.includes('_pileon_state()') && hook.includes('_page_kv("heldcam")') && hook.includes('_page_flag("scenery")'));
++  check('two players who part are another kind than two who stay together', new Set(['pileon-town-night-2p', 'pileon-apart-night-2p', 'pileon-scatter-night-2p'].map(kind)).size === 3);
++  check('the capture hook has the four scenes, the refusal of another state, and both page words', /"pileon1": \[false, true\], "pileon2": \[false, false\], "pileon2apart": \[false, false\], "pileon2scatter": \[false, false\]/.test(hook) && hook.includes('_pileon_state()') && hook.includes('_page_kv("heldcam")') && hook.includes('_page_flag("scenery")'));
+   // the record's rule reads the same switches the hook stages the clips on, and the one the game reaches Pile-On by
+   const staged = /const PILEON_STATE: Array = \[([\s\S]*?)\n\]/.exec(hook);
+   const rows = staged ? JSON.parse(`[${staged[1].replace(/,\s*$/, '')}]`) : [];
+diff --git a/tools/flash/sources.json b/tools/flash/sources.json
+index 5002cc3..e4c59db 100644
+--- a/tools/flash/sources.json
++++ b/tools/flash/sources.json
+@@ -359,6 +359,8 @@
+     { "id": "pileon-towers-night-2p", "base": "pileon2", "seed": 1, "words": "planet=3&touch=1&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players between pale towers: read 4 at 1280x720 under the place's own sky." },
+     { "id": "pileon-sky-night-2p", "base": "pileon2", "seed": 1, "words": "planet=12&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "The control: two players in mostly open sky read 2 at 1280x720. If this one fails, look at the fight before the town." },
+     { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." },
+-    { "id": "pileon-flight-1p", "base": "pileon1", "seed": 6, "words": "planet=7&touch=3", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera following a fast flight (GB-025)", "why": "One player, the calm camera on, flying fast among pale houses under the place's own sky: reads 3 at 1024x768 at half scale (the worst second from tick 588) and 2 at full, 2.5 at 960x540; 1 with the camera held. Picked BECAUSE it fails: it watches one known fault and is no sample of one-player play (docs/rendering/runs/d2df50811/pileon-clips)." }
++    { "id": "pileon-flight-1p", "base": "pileon1", "seed": 6, "words": "planet=7&touch=3", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera following a fast flight (GB-025)", "why": "One player, the calm camera on, flying fast among pale houses under the place's own sky: reads 3 at 1024x768 at half scale (the worst second from tick 588) and 2 at full, 2.5 at 960x540; 1 with the camera held. Picked BECAUSE it fails: it watches one known fault and is no sample of one-player play (docs/rendering/runs/d2df50811/pileon-clips)." },
++    { "id": "pileon-apart-night-2p", "base": "pileon2apart", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the halves of the split screen (docs/camera/pending/calm-panes)", "why": "Two players who part every eight seconds and come back, in the first town. Until 2026-12-13 no clip had ever read a parting: in the other two-player clips the split screen never opens. Reads 4 at 960x540 and 3 at 1024x768, with both halves following fast flight among pale houses (docs/rendering/runs/26180fe2f/calm-panes)." },
++    { "id": "pileon-scatter-night-2p", "base": "pileon2scatter", "seed": 3, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "Two players who wander off, each when he likes, and high up: the split screen open for most of the clip. Reads 1.5 at both sizes, 2.5 at half scale." }
+   ]
+ }

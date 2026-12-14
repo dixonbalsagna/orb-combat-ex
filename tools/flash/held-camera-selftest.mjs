@@ -128,7 +128,7 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
   rmSync(dir, { recursive: true, force: true });
 }
 
-// QA's eight Pile-On clips (2026-12-12): seven picked for the place, the players and the hour, and the fast flight picked because it fails (GB-025)
+// The ten Pile-On clips (QA, 2026-12-12): seven picked for the place, the players and the hour, the fast flight picked because it fails (GB-025), and two players who part, the only clips the split screen opens in (2026-12-13)
 {
   const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
   const want = {
@@ -137,14 +137,16 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
     'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
     'pileon-town2-night-2p-reduced': ['pileon2', 2, 'planet=7&touch=3&sky=night'],
     'pileon-flight-1p-reduced': ['pileon1', 6, 'planet=7&touch=3'],
+    'pileon-apart-night-2p-reduced': ['pileon2apart', 1, 'planet=7&touch=3&sky=night'], 'pileon-scatter-night-2p-reduced': ['pileon2scatter', 3, 'planet=7&touch=3&sky=night'],
   };
-  check('the eight clips, Reduce flashing on, 1,500 ticks each', clips.length === 8 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
+  check('the ten clips, Reduce flashing on, 1,500 ticks each', clips.length === 10 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
   const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
   const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
   check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
   check('another planet, another player count and another route are each another kind', new Set(['pileon-town-night-2p', 'pileon-towers-night-2p', 'pileon-sky-night-2p', 'pileon-town-night-1p'].map(kind)).size === 4
     && kindOf('both', clips[0]) !== kindOf('Camera', clips[0]));
-  check('the capture hook has both scenes, the refusal of another state, and both page words', /"pileon1": \[false, true\], "pileon2": \[false, false\]/.test(hook) && hook.includes('_pileon_state()') && hook.includes('_page_kv("heldcam")') && hook.includes('_page_flag("scenery")'));
+  check('two players who part are another kind than two who stay together', new Set(['pileon-town-night-2p', 'pileon-apart-night-2p', 'pileon-scatter-night-2p'].map(kind)).size === 3);
+  check('the capture hook has the four scenes, the refusal of another state, and both page words', /"pileon1": \[false, true\], "pileon2": \[false, false\], "pileon2apart": \[false, false\], "pileon2scatter": \[false, false\]/.test(hook) && hook.includes('_pileon_state()') && hook.includes('_page_kv("heldcam")') && hook.includes('_page_flag("scenery")'));
   // the record's rule reads the same switches the hook stages the clips on, and the one the game reaches Pile-On by
   const staged = /const PILEON_STATE: Array = \[([\s\S]*?)\n\]/.exec(hook);
   const rows = staged ? JSON.parse(`[${staged[1].replace(/,\s*$/, '')}]`) : [];

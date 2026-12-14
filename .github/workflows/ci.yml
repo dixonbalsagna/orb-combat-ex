@@ -749,6 +749,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_check.gd'
       - name: 'Fighter outlines (every fighter''s mesh, one-on-one and Pile-On: no corner can crack; about 35 s)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/outline_check.gd'
+      - name: 'Where a body is drawn (the planet''s curve against captured pictures, the engine''s own lens and the shader''s text; a second)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/drawn_place_check.gd'
       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)

@@ -34,10 +34,10 @@ const SCENARIOS: Array = ["mash", "mashcity", "clash", "signature", "signatureci
 const SEED: int = 12345
 ## Film scenes (clips for people, not Tools' worst cases; tools/clips): not in SCENARIOS, so the flash check's lists stay as sources.json has them (tools/flash/selftest.js). Which slots are the AI's (true) in each.
 ## `plain` is the match as the headless tools play it (AI against AI, nothing staged into it): the scene for showing in the web build what a headless tool found. Every other AI scene writes into its match.
-const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false]}
+const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "pileon2apart": [false, false], "pileon2scatter": [false, false]}
 ## The Pile-On clips (docs/rendering/pending/pileon-clips; tools/flash/sources.json pileonClips): one player or two on a scripted pad, in the mode Orb plays. Page words: planet=N and touch=N (the fixed
 ## first planet without them), sky=KEY (main's own). Read only in Orb's full state: a build without it is refused, or a pass would be a pass of another game. The rows the scene rests on, [file, keys]:
-const PILEON: Array = ["pileon1", "pileon2"]
+const PILEON: Array = ["pileon1", "pileon2", "pileon2apart", "pileon2scatter"]   # the last two: two players who part (_part), so the split screen opens; in pileon2 it never does
 const PILEON_STATE: Array = [
 	["data/camera/swing.json", ["pieces", "pileOnCalm"]], ["data/director/interrupts.json", ["target", "enabled"]], ["data/fight/horde.json", ["flight", "enabled"]],
 	["data/biomes/roof.json", ["enabled"]], ["data/biomes/packland.json", ["enabled"]],
@@ -387,8 +387,8 @@ func _walk(S: SimState, near: float) -> void:
 ## The inputs and the staging for tick t of a scenario.
 func drive(sc: String, t: int, S: SimState) -> void:
 	match sc:
-		"pileon1", "pileon2":      # the Pile-On clips: each player on his own scripted pad (PadMix)
-			main.host.film_in = [_pad_intent(S, _pads[0], t), _pad_intent(S, _pads[1], t) if _pads.size() > 1 else null]
+		"pileon1", "pileon2", "pileon2apart", "pileon2scatter":      # the Pile-On clips: each player on his own scripted pad (PadMix)
+			main.host.film_in = _pileon_in(S, sc, t)
 		"beamduel":     # Camera's film scene: both charge, a signature, the answer, the beam struggle (_duel)
 			_duel(t, S)
 		"mash":         # both human, walking into reach and mashing light, with a heavy now and then
@@ -808,9 +808,51 @@ func _pileon_setup(sc: String, seed: int) -> Dictionary:
 		su["planet"] = int(_page_kv("planet"))
 		su["touch"] = int(_page_kv("touch")) if _page_kv("touch") != "" else 3
 	_pads = [PadMix.new(0, seed * 31)]
-	if sc == "pileon2":
+	if sc != "pileon1":
 		_pads.append(PadMix.new(1, seed * 31 + 7))
 	return su
+
+
+## What the two pads hold at tick t. Each pad is asked once a tick: it remembers its last press, so a second ask in the same tick would swallow the blow.
+func _pileon_in(S: SimState, sc: String, t: int) -> Array:
+	var held: Array = [_pad_intent(S, _pads[0], t), _pad_intent(S, _pads[1], t) if _pads.size() > 1 else null]
+	if sc != "pileon2apart" and sc != "pileon2scatter":
+		return held
+	return [_part(S, sc, 0, t, held[0]), _part(S, sc, 1, t, held[1])]
+
+
+## Two players who part on purpose (2026-12-13: until then no clip had ever read a parting). Only the flying changes; a player who isn't parting or coming back does what his pad holds.
+##   pileon2apart    every 8 s the two fly apart for 1.6 s, fight their own enemies for 3 s, come back for 2 s and fight on together
+##   pileon2scatter  each by himself, every second and a half: one time in five he breaks away left, one in five right, one in ten up; over 60 body heights apart, both come back
+func _part(S: SimState, sc: String, s: int, t: int, held: SimIntent) -> SimIntent:
+	var me = S.fighters[s]
+	var other = S.fighters[1 - s]
+	if me.out or other.out or t < 60:
+		return held
+	var dx: float = SimWrap.sdx(me.x, other.x)
+	var home: Array = [signf(dx) if dx != 0.0 else -1.0, clampf((other.y - me.y) / 400.0, -1.0, 1.0), absf(dx) > 900.0]
+	var go: Array = []
+	if sc == "pileon2apart":
+		var q: int = t % 480
+		if q < 96:
+			go = [-1.0 if s == 0 else 1.0, 0.35 if s == 0 else -0.1, q > 8]
+		elif q >= 276 and q < 396 and absf(dx) > 220.0:
+			go = home
+	elif absf(dx) > 4500.0:
+		go = home
+	else:
+		var u: float = SimRng.keyed(int(_pads[0].seed / 31) * 97 + s, "part", t / 90)
+		if u < 0.4:
+			go = [-1.0 if u < 0.2 else 1.0, 0.2, true]
+		elif u < 0.5:
+			go = [0.2 if s == 0 else -0.2, 1.0, true]
+	if go.is_empty():
+		return held
+	var i := SimIntent.new()
+	i.mx = go[0]
+	i.my = go[1]
+	i.dash = go[2]
+	return i
 
 
 ## "" when the build's data holds every row the scene rests on (PILEON_STATE), else what is off: capture-web.mjs stops on it.
