@@ -1,0 +1,99 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index b1d4117bc..e71aa3487 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -765,6 +765,54 @@
+         "pointer": "/finishers/1/profile"
+       }
+     },
++    {
++      "id": "finishers-person-chance-over-one",
++      "schema": "combat-finishers.schema.json",
++      "mutate": [
++        {
++          "file": "data/combat/finishers.json",
++          "set": {
++            "/contest/struggle/person/chance": 35
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/contest/struggle/person/chance"
++      }
++    },
++    {
++      "id": "finishers-person-scored-word",
++      "schema": "combat-finishers.schema.json",
++      "mutate": [
++        {
++          "file": "data/combat/finishers.json",
++          "set": {
++            "/contest/struggle/person/scored": "no"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/contest/struggle/person/scored"
++      }
++    },
++    {
++      "id": "finishers-no-person",
++      "schema": "combat-finishers.schema.json",
++      "mutate": [
++        {
++          "file": "data/combat/finishers.json",
++          "del": [
++            "/contest/struggle/person"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/contest/struggle"
++      }
++    },
+     {
+       "id": "finishers-select-missing-finisher",
+       "schema": "combat-finishers.schema.json",
+diff --git a/tools/schemas/combat-finishers.schema.json b/tools/schemas/combat-finishers.schema.json
+index f867cccd8..8f49e61a0 100644
+--- a/tools/schemas/combat-finishers.schema.json
++++ b/tools/schemas/combat-finishers.schema.json
+@@ -94,7 +94,8 @@
+             "debounceTicks",
+             "inputs",
+             "scoring",
+-            "aiHitChance"
++            "aiHitChance",
++            "person"
+           ],
+           "properties": {
+             "resolveTick": {
+@@ -179,6 +180,25 @@
+               "minimum": 0,
+               "maximum": 1
+             },
++            "person": {
++              "type": "object",
++              "description": "A person on the brink: whether their presses are scored, and the chance they hold on at when they aren't (before the tilts).",
++              "required": [
++                "scored",
++                "chance"
++              ],
++              "properties": {
++                "scored": {
++                  "type": "boolean"
++                },
++                "chance": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 1
++                }
++              },
++              "additionalProperties": false
++            },
+             "byState": {
+               "type": "object",
+               "description": "The struggle resolved by state (no presses): one draw at contestOpen. The press fields beside it retire when Encounter switches the struggle over.",

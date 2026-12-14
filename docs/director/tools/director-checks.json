@@ -2,6 +2,7 @@
   "_note": "Encounter's checks that no CI job ran on 2026-12-12, less follow_check, retired that day (docs/director/tools/README.md). plan: keep (tests what the game plays now), beam (tests the beam without the beam trial, which is what main plays; they switch the trial off themselves), 2v2 (two against two, which no build offers yet), off (its feature's switch is off on main and in Orb's full state), retire (nobody needs it), gate (too long for CI; run it when its code changes). nov: seconds on 2026-11-14, on a busy PC, with Godot's start. limit: this check's time limit in seconds, for the ones too long for CI. verdict false: it ends on its exit code, with no 'NAME: n check(s) failed' line.",
   "checks": [
     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+    { "check": "brink_fair_check", "plan": "keep", "nov": 115, "limit": 600, "why": "a person on the brink holds on at 0.35 whatever they press (the computer's average), with the tilts, and over a network; the computer's side is as it was" },
     { "check": "arc_check", "plan": "keep", "nov": 11, "why": "the curved send (launch.json arc, on)" },
     { "check": "arrive_check", "plan": "keep", "nov": 25, "why": "LT's speed eases into striking distance (bands.arrive, on)" },
     { "check": "carry_round_check", "plan": "keep", "nov": 6, "why": "the round-the-back step follows only a held stick (carryRound, on)" },

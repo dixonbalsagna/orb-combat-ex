@@ -94,7 +94,8 @@
             "debounceTicks",
             "inputs",
             "scoring",
-            "aiHitChance"
+            "aiHitChance",
+            "person"
           ],
           "properties": {
             "resolveTick": {
@@ -178,6 +179,25 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1
+            },
+            "person": {
+              "type": "object",
+              "description": "A person on the brink: whether their presses are scored, and the chance they hold on at when they aren't (before the tilts).",
+              "required": [
+                "scored",
+                "chance"
+              ],
+              "properties": {
+                "scored": {
+                  "type": "boolean"
+                },
+                "chance": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": false
             },
             "byState": {
               "type": "object",

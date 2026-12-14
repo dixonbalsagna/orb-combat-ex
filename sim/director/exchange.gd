@@ -1158,7 +1158,11 @@ static func _opCue(S: SimState, ex, a) -> void:
 
 ## The contest window opens (the struggle): a window_open of kind "contest" for the fighter on the brink, lasting until
 ## the contest beat, the struggle cue, and the struggle's record in the contest beat's args. An AI on the brink presses
-## each beat with its hit chance (one draw per beat, here); a human's presses are scored as they come (_struggleTick).
+## each beat with its hit chance (one draw per beat, here); a human's presses are scored as they come (_struggleTick),
+## or, with contest.struggle.person.scored false, not at all: his chance is person.chance (Game Design, rulings-2026-12-13.md
+## section 2: the beats were never shown). A person is a fighter the sim's own computer isn't playing as the contest opens
+## (Fighter.ai, in the state and its hash: the setup's on both PCs, and a takeover's tick is in every packet). Set down here, so a
+## takeover in the middle of a contest changes nothing in it.
 static func _opContestOpen(S: SimState, ex, a) -> void:
 	var L = ex.D if a.w == "A" else ex.A
 	var cb = _contestBeat(ex)
@@ -1175,6 +1179,9 @@ static func _opContestOpen(S: SimState, ex, a) -> void:
 	cb.args["sLast"] = -99.0
 	for i in range(3):
 		cb.args["sBeat" + str(i)] = false
+	var pr: Dictionary = st.get("person", {})
+	if L.ai == null and not bool(pr.get("scored", true)):
+		cb.args["sChance"] = float(pr.chance)
 	if L.ai != null:
 		var p: float = float(st.aiHitChance)
 		for i in range(st.beatTicks.size()):
@@ -1193,8 +1200,8 @@ static func _contestBeat(ex):
 ## beat within the half-width (a hit), otherwise it is a stray; a press within the debounce of a scored press is ignored.
 static func _struggleTick(S: SimState, ex) -> void:
 	var cb = _contestBeat(ex)
-	if cb == null or not cb.args.has("sOpen"):
-		return
+	if cb == null or not cb.args.has("sOpen") or cb.args.has("sChance"):
+		return   # (sChance: a person whose presses aren't scored)
 	var L = ex.D if cb.args.w == "A" else ex.A
 	if L.lastAtkT != S.T:
 		return
@@ -1219,7 +1226,7 @@ static func _struggleTick(S: SimState, ex) -> void:
 		SimFx.strugglePress(S, L, "stray", 0)
 
 
-## The contest in "branch" mode: one S.rng draw, as today; the chance comes from the struggle when the finisher opened one
+## The contest in "branch" mode: one S.rng draw, as today; the chance is a person's own (sChance), or comes from the struggle when the finisher opened one
 ## (base 23, +10 a hit, -5 a missed beat, -15 a stray press, floored at 8: finishers.json contest.struggle.scoring),
 ## otherwise from the contest's base; then the tilts: the time past 8:00, the Rallies used, and the winner's flow
 ## (flowCut). The outcome's beats (landed or survived) are scheduled from here; the KO happens at finalBlow.
@@ -1229,7 +1236,9 @@ static func _opContestBranch(S: SimState, ex, a) -> void:
 	var cs: Dictionary = DirData.contest()
 	var late: float = SimMathx.jmax(0.0, (S.T - float(cs.tiltAfter)) / 60.0)
 	var chance: float
-	if a.has("sOpen"):
+	if a.has("sChance"):
+		chance = float(a.sChance) - float(cs.tiltPerMinute) * late   # a person, not scored
+	elif a.has("sOpen"):
 		var sc: Dictionary = DirData.struggle().scoring
 		var beats: float = float(DirData.struggle().beatTicks.size())
 		var misses: float = beats - float(a.sHits)

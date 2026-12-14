@@ -766,6 +766,54 @@
       }
     },
     {
+      "id": "finishers-person-chance-over-one",
+      "schema": "combat-finishers.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/finishers.json",
+          "set": {
+            "/contest/struggle/person/chance": 35
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/contest/struggle/person/chance"
+      }
+    },
+    {
+      "id": "finishers-person-scored-word",
+      "schema": "combat-finishers.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/finishers.json",
+          "set": {
+            "/contest/struggle/person/scored": "no"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/contest/struggle/person/scored"
+      }
+    },
+    {
+      "id": "finishers-no-person",
+      "schema": "combat-finishers.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/finishers.json",
+          "del": [
+            "/contest/struggle/person"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/contest/struggle"
+      }
+    },
+    {
       "id": "finishers-select-missing-finisher",
       "schema": "combat-finishers.schema.json",
       "mutate": [

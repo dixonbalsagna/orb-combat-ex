@@ -39,7 +39,7 @@ Notes:
 | :--- | :--- | ---: |
 | `tell_light`, `tell_heavy` | the existing `attack` event (actor, kind) | now |
 | `finisher_tell_launch`, `_melee`, `_beam` | `finisher_start` with `kind` (actor, target, dur, kind) | 5 |
-| `struggle_hold`, `struggle_slip` | `struggle_open {actor}` at `contestOpen`, then `struggle_pulse {actor, n, state}`, n 1 to 3, state HOLDING or SLIPPING (UI's spelling, `hud-spec.md` §18). It carries the pulse index a plain `cue` lacks | 5 |
+| `struggle_hold`, `struggle_slip` | `struggle_open {actor}` at `contestOpen`, then `struggle_pulse {actor, n, state}`, n 1 to 3, state HOLDING or SLIPPING (UI's spelling, `hud-spec.md` §18). It carries the pulse index a plain `cue` lacks. *(Not built, and not wanted for now: section C's note of 2026-12-13)* | 5 |
 | `blink_out`, `blink_in` | `blink_out {actor, x, y}` and `blink_in {actor, x, y}`, with the slot as `actor` (like `damage` and `tier_up`) and the departure or arrival position, emitted **in the tick the position jumps** (agreed with Camera, VFX and Rendering: `docs/camera/blinks.md`). From out to in takes 6 ticks at most; a longer gap in Combat's data gets flagged | 2 |
 | `blink_meet` | `blink_meet {actor, target, x, y}`: both slots, and the contact point, in the tick both fighters arrive | 2 |
 | `chain_ender` | `chain_ender {actor, x, y, n}`: the attacker, the contact point and the chain count | 2 |
@@ -97,6 +97,7 @@ Notes:
   - the other fighter-state bonuses: hooks keyed by roster data, active once F1's fighters exist;
   - −10 per Rally, and −10 per minute past 8:00.
 - **`struggle_open {actor}`** is emitted at `contestOpen`. **The three pulses** at the contest's beat ticks emit `struggle_pulse {actor, n, state}`, with state HOLDING or SLIPPING. The sequence depends only on the drawn result and the margin, so it reveals the outcome step by step without another draw. `struggle_press` retires.
+  - **Not wanted for now** (Game Design, `docs/design/rulings-2026-12-13.md` section 2, 2026-12-13): the timing goes for a person, as this plan says, but nothing reveals the result in pulses. The hit, and HOLDS ON or the K.O., are the result. `struggle_open` and `struggle_pulse` were never sent and aren't to be built; after the alpha the fighter on the brink answers with a button instead.
 
 ### D. Invisible acts and the fight's mood (§9)
 - **The act** is 1 + region breaks + transformations (both fighters, counted as events), capped at 4. Each act makes the clock 10% faster and raises the weights for blitzes, long launches, beam struggles, teleport clashes and set pieces, within the tier caps.
