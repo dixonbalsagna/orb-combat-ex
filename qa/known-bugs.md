@@ -375,7 +375,19 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 
 **How often:** it takes a press more than 2 ticks late at the last moment. Netcode's estimate, not measured: under 1 run in 100, a few in 100 while the old PC hitches. A saved match lists its corrections.
 
+**Since:** reproduced by Netcode in `lan_cards_check`, 2026-12-13 (reported by the EP; QA has not run it). The fix is in the EP's gate.
+
 **Severity:** S2 (the end of the run misleads, or both players are held). **Owner:** UI (the fix, parked and not yet tested: `docs/ui/pending/end-from-state/`), with Netcode. **Horizon:** private (Orb's two-PC games). **Closing step:** UI's nine rows fail on main and pass with the fix, and a staged late press that changes the end shows the right result on both PCs.
+
+### GB-030: a right-stick charge planted in the open is lost when the rival starts a brawl
+
+**Found by:** QA's pilot of the charge-only players, 2026-12-13; confirmed by the EP the same day. Not reported by Orb in these words; Orb's 27 November line that a charged right-stick attack was way too easy to interrupt is about the same charge.
+
+**What:** hold the right stick from range so the charge plants, and have the rival start a brawl: the charge is gone with no blow on you, even fully charged (`stick_refused` "late" on the tick the brawl starts). B's planted charge carries on into the brawl. Seen: seed 1, Easy, one match, scratch copy of `dd95bc81b` with the parked `full-mark` and `stick-charge` patches.
+
+**Where:** Orb's builds since 29 November (the `grab_charge` switch), including `20c679aa`. Not on main's data.
+
+**Severity:** S2 (control is taken from the player). **Owner:** Encounter (re-cutting `stick-charge` with the fix, by the EP). **Horizon:** private. **Closing step:** with the fix on, a planted stick charge met by a new brawl goes on into it on the same clock, and the charge-only stick arms show no "late" loss.
 
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
