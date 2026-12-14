@@ -50,8 +50,8 @@ Your own copies of the game have a lot switched on that the plain game doesn't. 
 | 9 | **A calmer chase.** When a fighter flies from a big hit, the picture follows at an easy pace and never loses anyone | 22 October: you asked that every camera move be smooth. On in your copies; nothing from you on it | **Keep** |
 | 10 | **A calmer screen.** The split and the close-up strips change at most once a second | On in your copies; nothing from you on it | **Keep** |
 | 11 | **The heavier hit sounds** | 16 October: you asked for brawl sounds that are lower and chunkier, not tinny. These are in the copy you play. Tonight's "Listen" covers three of them | **Keep**, after tonight's listen |
-| 12 | **Music** | Unheard | **Off.** This is number 4 on "four quick choices" |
-| 13 | **The glow you found in the energy toy,** worn by your fighter | 27 November, of the toy's version: "extremely satisfied". Not judged in the game | **Keep.** This is number 1 on "four quick choices" |
+| 12 | **Music** | You heard it for the first time on 13 December, in the copy you play: a placeholder, made with AI, until there's a real track. Nothing from you on it yet | **After tonight.** This is number 3 on "three quick choices": no music, tonight's placeholder, or wait for a real track |
+| 13 | **The glow you found in the energy toy,** worn by your fighter | 27 November, of the toy's version: "extremely satisfied". Not judged in the game | **Keep.** This is number 1 on "three quick choices" |
 
 ## Pile-On
 
@@ -89,5 +89,5 @@ The extra keys for trying things out are in your copies only and are never in a 
 
 - A **keep** turns that switch on in main, and the kept ones go in together before the next safety reading that counts.
 - A **wait** needs a play page of its own. Rows 3, 5, 6 and 7 are all in one match against the computer, so one fifteen-minute page covers them, and rows 1, 2 and 4 with them.
-- Rows 12 and 13 are answered by "four quick choices", so Orb isn't asked twice.
+- Rows 12 and 13 are answered by "three quick choices" (numbers 3 and 1), so Orb isn't asked twice. For row 12: "no music" is off, "tonight's placeholder" is a keep, and "wait for a real track" is off for the first build, unless Orb meant the build itself should wait. Ask which, if that is the answer.
 - Rows 14 to 19 should be filled in by you from tonight's answers, and shown to Orb as filled in, not asked again.
