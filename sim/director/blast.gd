@@ -297,7 +297,7 @@ static func _mineHit(S: SimState, sh, by, f) -> bool:
 	if guarded or S.game.ko != null or S.dirS.ex != null or (f.state != "free" and f.state != "charging"):
 		return true
 	if DirBands.pending(f):
-		DirBands.drop(S, f, "a mine knocked him back")
+		DirBands.drop(S, f, "a mine knocked him back", "shot")
 	DirLaunch.knock(S, by, f, 1.0, sh.x)
 	SimEvents.feed(S, "MINE: KNOCK BACK", by.name + "'s mine caught " + f.name + ": decisive")
 	DirExchange.decisiveShot(S, by, f, -sh.id, brink0, "blast")
@@ -436,7 +436,7 @@ static func hit(S: SimState, sh, f) -> bool:
 			dmg *= float(c.charge.shrugMul)
 			outcome = "shrug"
 		else:
-			DirBands.drop(S, f, "a " + sh.kind + " stopped his charge")
+			DirBands.drop(S, f, "a " + sh.kind + " stopped his charge", "shot")
 			SimFx.cue(S, f, "charge_stopped", "", "")
 			outcome = "stop"
 	elif DirBands.pending(f) and DirBrawl.on() and (DirInterrupt.gi(f, DirInterrupt.APPR_REQ) & 3) == SimAct.HEAVY:
@@ -444,7 +444,7 @@ static func hit(S: SimState, sh, f) -> bool:
 		# stops the lunge, with a bolt as a light, a heavy shot as a medium and a charged shot as a heavy.
 		var ls: String = DirBrawl.lungeShot(S, f, sh.power)
 		if ls == "stop":
-			DirBands.drop(S, f, "a " + sh.kind + " stopped his lunge")
+			DirBands.drop(S, f, "a " + sh.kind + " stopped his lunge", "shot")
 			SimFx.cue(S, f, "charge_stopped", "lunge", "")
 			outcome = "stop"
 		elif ls == "shrug":
@@ -514,7 +514,7 @@ static func _barrage(S: SimState, sh, by, f, outcome: String, brink0: bool, knoc
 		DirInterrupt.si(by, k, 0)
 	DirInterrupt.si(f, DirInterrupt.BAR_IMMUNE, S.tick + int(c.immune))
 	if DirBands.pending(f):
-		DirBands.drop(S, f, "a barrage knocked him back")
+		DirBands.drop(S, f, "a barrage knocked him back", "shot")
 	DirLaunch.knock(S, by, f, float(c.enderDist.measured if measured else c.enderDist.plain))
 	SimFx.cue(S, by, "barrage_ender", "", "")
 	SimEvents.feed(S, "BARRAGE ENDER", by.name + "'s " + str(int(c.enderAfter)) + " clean shots inside " + str(int(c.window)) + " ticks: a knock-back, " + ("measured" if measured else ("with a tapped heavy (the weak one)" if tapped else "spammed (the weak one)")))
@@ -532,7 +532,7 @@ static func _knock(S: SimState, sh, by, f, outcome: String, brink0: bool) -> boo
 	if (outcome != "hit" and outcome != "stop") or (f.state != "free" and f.state != "charging"):
 		return false
 	if DirBands.pending(f):
-		DirBands.drop(S, f, "a full charged shot knocked him back")
+		DirBands.drop(S, f, "a full charged shot knocked him back", "shot")
 	DirLaunch.knock(S, by, f, 1.0)
 	SimEvents.feed(S, "CHARGED SHOT: KNOCK BACK", "a full charge landed clean on " + f.name + ": decisive")
 	DirExchange.decisiveShot(S, by, f, -sh.id, brink0)

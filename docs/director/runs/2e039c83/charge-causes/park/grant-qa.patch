@@ -1,0 +1,37 @@
+diff --git a/qa/godot/charge_trace.gd b/qa/godot/charge_trace.gd
+index 44fbda19c..da93bef01 100644
+--- a/qa/godot/charge_trace.gd
++++ b/qa/godot/charge_trace.gd
+@@ -71,12 +71,18 @@ func _init() -> void:
+ 						var mx: int = int(DirBrawl.cfg().heavy.charge.maxTicks)
+ 						by = "the sim threw it at the maximum hold (%d ticks)" % mx if heldFor >= mx - 3 else "the player let go (after %d ticks of charge)" % heldFor
+ 					else:
+-						by = ["", "thrown", "stopped by a blow", "lost: %s" % (String(e.reason) if String(e.reason) != "" else "a stagger or the brawl's end"), "a miss"][how] if how >= 1 and how <= 4 else "how %d" % how
++						by = ["", "thrown", "stopped by a blow" + ((": " + String(e.reason)) if String(e.reason) != "" else ""), "lost: %s" % (String(e.reason) if String(e.reason) != "" else "a stagger or the brawl's end"), "a miss"][how] if how >= 1 and how <= 4 else "dropped himself: %s" % String(e.reason)
+ 					openH["end"] = t
+ 					openH["how"] = how
+ 					openH["by"] = by
+ 					rows.append(openH)
+ 					openH = null
++				elif k == "windup" and tx == "end" and openS != null and String(e.reason) != "":   # the stick's, with its one named cause (a 1 is a flight strike it met, so it landed)
++					openS["end"] = t
++					openS["how"] = int(e.k)
++					openS["by"] = ["dropped himself: %s", "met a %s", "stopped by a blow: %s", "lost: %s", "met nothing: %s"][clampi(int(e.k), 0, 4)] % String(e.reason)
++					rows.append(openS)
++					openS = null
+ 				elif k == "stick_start":
+ 					if openS != null:
+ 						openS["end"] = t
+diff --git a/qa/godot/combat_core.gd b/qa/godot/combat_core.gd
+index 46ea50fcf..8a086b84a 100644
+--- a/qa/godot/combat_core.gd
++++ b/qa/godot/combat_core.gd
+@@ -108,7 +108,7 @@ func feed(S: SimState) -> void:
+ 		var how: int = en[1]
+ 		var c: Dictionary = _charge[who]
+ 		c.end = t
+-		c.how = ["?", "released", "stopped by a blow", "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
++		c.how = ["dropped himself (%s)" % String(en[2]), "released", "stopped by a blow" + ((" (%s)" % String(en[2])) if String(en[2]) != "" else ""), "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
+ 		var cause: String = ""
+ 		for a in _acts[1 - who]:
+ 			if int(a[0]) >= t - CAUSE_WINDOW:

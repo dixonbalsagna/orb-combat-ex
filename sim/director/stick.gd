@@ -258,6 +258,24 @@ static func carryEnd(S: SimState, f, why: String) -> void:
 		SimFx.cue(S, f, "stick_refused", NAMES[dir], why)
 
 
+## ... the same for any charge of the stick's held outside a brawl (DirBrawl._chargeLost), one planted at range too: its request goes here, so nothing says it a second time, with another cause ("late"; rulings-2026-12-13.md section 4).
+## queue: what he has waiting goes with it, as a late request's does; not when he ended it himself with another attack.
+static func requestEnd(S: SimState, f, why: String, queue: bool) -> void:
+	if carried(f):
+		carryEnd(S, f, why)
+		return
+	if _g(f, ST_PEND) == 0:
+		return
+	var dir: int = _g(f, ST_PEND) & 7
+	_s(f, ST_PEND, 0)
+	if queue:
+		SimAct.clear(f)
+	if (DirBrawl._g(f, DirBrawl.HELD_P) & 7) == 2:
+		DirBrawl._s(f, DirBrawl.HELD_P, 0)
+	if why != "":
+		SimFx.cue(S, f, "stick_refused", NAMES[dir], why)
+
+
 ## How far a carried charge let go outside a brawl reaches past striking distance, in body heights: what a hold let go in a brawl does (_release): chargeClose's firstBh at stage 2 and fullBh at 3, its level's own reach below.
 static func carryReach(S: SimState, f) -> float:
 	var l: int = _payable(f, _strikeLvl(S, f, f.input) if (f.input.rsRelease or DirBeamMove.strikeOn()) else int(_reader().level_at(heldFor(S, f))))

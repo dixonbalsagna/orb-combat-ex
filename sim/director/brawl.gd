@@ -2700,6 +2700,66 @@ static func _ipEnd(f) -> void:
 	_gcS(f, GC_IPK, 0)
 
 
+## A charge held outside a brawl is over with nothing thrown, and it says so as a brawl's does, on the wind-up's end, once, with one true cause (Game Design, rulings-2026-12-13.md sections 1 and 4). how:
+##  2 the rival did it: "launch", "stagger" (from a blow), "caught", "beam"; and of one let go and on its way in (gcStopped) also "shot", "his signature", "his flight strike", "his blow"
+##  3 nobody's blow: "stagger"; "on the way", the case nobody foresaw (QA counts one as a fault)
+##  4 let go, and it met nothing: "reach"
+##  0 his own doing: "dodge", "guard", "burst", "another attack", "driver", "own flight strike", "transform", "taken back"; or the match's end, "ko"
+## Audio, VFX, the HUD and the pad read 2, 3 and 4 as news for the player (2 broken, 3 lost, as in a brawl), so a 0 stops the hum and the ring and says nothing. The stick's own word for the pad (stick_refused) comes with a 2 only.
+static func _ipLost(S: SimState, f, how: int, why: String) -> void:
+	var kind: int = _hvG(f, GC_IPK) & 3
+	_ipEnd(f)
+	_chargeLost(S, f, kind != 1, how, why)
+
+
+static func _chargeLost(S: SimState, f, stick: bool, how: int, why: String) -> void:
+	_wEnd(S, f, MEDIUM if stick else BIG, how, why)
+	if stick:
+		DirStick.requestEnd(S, f, "taken" if how == 2 else "", how != 0)
+
+
+## What he did himself this tick that ends a charge he holds outside a brawl, or "".
+static func _ipOwn(S: SimState, f) -> String:
+	if f.input == null:
+		return ""
+	if DirInterrupt.gcOutlives() and (DirZip.zipping(f) or (f.input.dodge and (f.input.light or f.input.heavy or f.input.sig))):
+		return "own flight strike"   # (LT and a button on one tick is one, before it's a dodge)
+	if f.input.dodge:
+		return "dodge"
+	if f.input.guardPress:
+		return "guard"
+	if f.input.rsCancel:
+		return "taken back"   # (the stick's, as in a brawl: DirStick._cancel)
+	if f.input.transform:
+		return "transform"   # (a form's live step holds him as a stagger would)
+	if not DirInterrupt.gcOutlives():
+		return ""
+	if f.input.special != 0:
+		return "driver"
+	return "another attack" if f.input.sig else ""
+
+
+## What took him, as [how, why], or [] when nothing did. A stagger is the rival's when a blow or a shot has just landed on him: it stamps hurtT and breathT together (SimDamage.hurt), which a landing, a collision or an attack of his own doesn't.
+static func _ipTook(S: SimState, f, stood: bool) -> Array:
+	if S.game.ko != null:
+		return [0, "ko"]
+	if f.state == "launched" or f.state == "down" or f.state == "dropped":
+		return [2, "launch"]
+	if f.stunTicks > 0:
+		if f.hurtT == f.breathT and S.T - f.breathT < 2.5 * SimConst.DT:
+			return [2, "stagger"]
+		var own: String = _ipOwn(S, f)
+		return [0, own] if own != "" else [3, "stagger"]
+	return [] if stood else [2, "caught"]
+
+
+## What an exchange of the rival's is, as a cause.
+static func _exCause(ex) -> String:
+	if ex.kind == "sig":
+		return "his signature"
+	return "his flight strike" if quiet(ex) else "his blow"
+
+
 ## At the lunge's crouch end (DirBands.tick): true when he charges in place instead of lunging.
 static func inPlaceStart(S: SimState, f) -> bool:
 	var ip: Dictionary = DirInterrupt.gcCharge().get("inPlace", {})
@@ -2744,7 +2804,7 @@ static func inPlaceTick(S: SimState, f) -> void:
 	var inEx: bool = ex != null and (f == ex.A or f == ex.D)
 	if inEx:
 		var live: bool = isBrawl(ex) and ex.branch == "" and (String(ex.tag) == "BRAWL" or outl)   # C5: a flight strike's quiet brawl (ZIP) takes it too
-		if live and kind == 1 and _down(f, BIG) and _free(S, f) and _g(f, LINE) == 0:
+		if live and kind == 1 and _free(S, f) and _g(f, LINE) == 0:   # held, or let go on this very tick: then it goes as if let go in the brawl (rulings-2026-12-13.md section 4; _windTick reads the button next)
 			_ipEnd(f)
 			_gcHandIn(S, ex, f, pt, k)
 			return
@@ -2756,21 +2816,30 @@ static func inPlaceTick(S: SimState, f) -> void:
 			SimEvents.feed(S, f.name + "'S CHARGE GOES ON", "in the brawl, the stick's")
 			return
 		if not outl or (kind != 1 and not kept) or live or (f == ex.A and not isBrawl(ex)):
-			_ipEnd(f)   # an exchange of his own, or (C5 off) any exchange: it ends
-			DirStick.carryEnd(S, f, "taken" if f != ex.A else "")
+			if kind != 1 and not kept and not (live and (DirStick.pending(f) or f == ex.A)):   # (f == ex.A: his own press began it, and took the request with it)
+				_ipEnd(f)   # the stick's request, planted: it isn't lost, it waits out the rival's planned exchange (DirStick), or it has met a flight strike (DirZip._fsArrive says so)
+				return
+			var took: Array = _ipTook(S, f, true)   # an exchange of his own, or (C5 off) any exchange: it ends
+			if took.is_empty():
+				var mine: String = "another attack" if (f == ex.A or _g(f, LINE) != 0) else _ipOwn(S, f)
+				took = [0, mine] if mine != "" else [2, "stagger" if live else _exCause(ex)]
+			_ipLost(S, f, took[0], took[1])
 			return
 		# C5: the brawl that just ended, or the rival's exchange: it goes on, and what takes him ends it (below)
 	var stood: bool = f.state == "free" or (outl and inEx and f.state == "locked")
 	if S.game.ko != null or not stood or f.stunTicks > 0 or (kind == 2 and not DirStick.pending(f)):
-		_ipEnd(f)
-		DirStick.carryEnd(S, f, "taken")
-		SimEvents.feed(S, f.name + "'S CHARGE IS LOST", "something took him")
+		var by: Array = _ipTook(S, f, stood)
+		if by.is_empty():
+			var mine: String = _ipOwn(S, f)
+			by = [0, mine if mine != "" else "another attack"]   # his request went to something else of his
+		_ipLost(S, f, by[0], by[1])
+		SimEvents.feed(S, f.name + "'S CHARGE IS LOST", String(by[1]) + (", his own doing" if int(by[0]) == 0 and String(by[1]) != "ko" else ""))
 		return
-	if f.input != null and (f.input.dodge or f.input.guardPress or (outl and (f.input.sig or f.input.special != 0 or DirZip.zipping(f)))):
-		_ipEnd(f)   # (C5: anything he does himself other than moving and holding: a dodge, a guard press, a signature or a Driver, a flight strike; a burst says so itself)
-		DirStick.carryEnd(S, f, "")
+	if f.input != null and (f.input.dodge or f.input.guardPress or (kind == 2 and f.input.rsCancel) or (outl and (f.input.sig or f.input.special != 0 or DirZip.zipping(f)))):
+		var did: String = _ipOwn(S, f)   # (C5: anything he does himself other than moving and holding: a dodge, a guard press, a signature or a Driver, a flight strike; a burst says so itself)
+		_ipLost(S, f, 0, did)
 		SimFx.cue(S, f, "charge_drop", "", "")
-		SimEvents.feed(S, f.name + " DROPS THE CHARGE", "a dodge or a guard drops it for nothing")
+		SimEvents.feed(S, f.name + " DROPS THE CHARGE", did + ", his own doing: it's dropped for nothing")
 		return
 	var ch: Dictionary = cfg().heavy.charge
 	var n: int = S.tick - pt
@@ -2825,6 +2894,8 @@ static func inPlaceTick(S: SimState, f) -> void:
 		if kind == 1:
 			_gcS(f, GC_IPK, GC_BGO | ((S.tick + 1) << 9))   # ... and lands as a tapped heavy
 		SimEvents.feed(S, f.name + " LETS GO EARLY", "before full: a lunge")
+	if kind == 2:
+		_gcS(f, GC_IPK, 2 | GC_BGO | ((S.tick + 1) << 9))   # the stick's planted charge on its way in: so what stops it can be named (gcStopped). Nothing else reads it: begin() takes it off
 
 
 ## grabCharge C5 (outlivesBrawl): the brawl's ends that are no blow, send or set piece of their own: the rival's flight strike, signature,
@@ -2835,6 +2906,40 @@ const GC_BRAWL: int = 64   # GC_IPK: a charge carried out of a brawl (its releas
 const GC_BGO: int = 128     # GC_IPK, not in place: a B let go outside a brawl, on its way (the release tick plus 1 from bit 9)
 const GC_BFULL: int = 256   # ... let go full
 static var _gcHanding: bool = false   # a charge being handed in (_gcHandIn), for _throw, in one call stack
+
+
+## A charge let go outside a brawl and stopped on its way in (DirBands.drop): lost too, so it says what stopped it. Nothing for any other approach. cause: what the caller knows ("shot", "his flight strike", "his signature",
+## "another attack"), else it's read here.
+static func gcStopped(S: SimState, f, cause: String = "") -> void:
+	if not _gcFlying(S, f):
+		return
+	var t: Array = _ipTook(S, f, true)
+	if cause != "" and S.game.ko == null:
+		t = [0 if cause == "another attack" else 2, cause]
+	elif t.is_empty():
+		var own: String = _ipOwn(S, f)
+		t = [0, own] if own != "" else ([2, _exCause(S.dirS.ex)] if S.dirS.ex != null else [3, "on the way"])
+	_gcFlownEnd(S, f, t[0], t[1])
+
+
+## ... or it arrived and he wasn't there to be hit: sent off, buried or gone (DirBands._engage couldn't start it).
+static func gcMissed(S: SimState, f) -> void:
+	if _gcFlying(S, f):
+		_gcFlownEnd(S, f, 4, "reach")
+
+
+## ... or it started a set piece and no brawl (a far charge's plan): the B is thrown, and its wind-up ends there, as one that lands in a brawl does.
+static func gcPlanned(S: SimState, f) -> void:
+	if DirInterrupt.grabChargeOn() and (_hvG(f, GC_IPK) & GC_BGO) != 0 and (_hvG(f, GC_IPK) & 3) != 2:
+		_wEnd(S, f, BIG, 1)
+
+
+static func _gcFlying(_S: SimState, f) -> bool:
+	return DirInterrupt.grabChargeOn() and not inPlace(f) and ((_hvG(f, GC_IPK) & GC_BGO) != 0 or DirStick.carried(f))   # (the mark's own age doesn't matter: gcLanded takes it off as the flight ends, and a far charge flies past 40 ticks)
+
+
+static func _gcFlownEnd(S: SimState, f, how: int, why: String) -> void:
+	_chargeLost(S, f, DirStick.carried(f) or (_hvG(f, GC_IPK) & 3) == 2, how, why)
 
 
 ## True when f's held charge outlives this brawl's end: B still down on a plain heavy, or the stick still out on its strike (DirStick.keeps), winding or charging, not let go.
@@ -2888,6 +2993,7 @@ static func _gcCloseRelease(S: SimState, f, o, pt: int, full: bool) -> void:
 	var bh: float = float(cc.get("fullBh" if full else "firstBh", 0.0))
 	var gap: float = DirBands.dist(f, o) - float(DirData.contact().offset)
 	if not bool(cc.get("enabled", false)) or o.state == "launched" or gap > bh * DirInterrupt.BH:
+		_wEnd(S, f, BIG, 4, "reach")
 		SimFx.cue(S, f, "charge_drop", "reach", "")
 		SimEvents.feed(S, f.name + "'S CHARGE MEETS NOTHING", "let go out of its reach (" + SimMathx.fixed(gap / DirInterrupt.BH, 1) + " bh): he walked out of it")
 		return
@@ -2901,7 +3007,7 @@ static func _gcCloseRelease(S: SimState, f, o, pt: int, full: bool) -> void:
 static func _gcStickRelease(S: SimState, f, o, pt: int) -> void:
 	var gap: float = DirBands.dist(f, o) - float(DirData.contact().offset)
 	if o.state == "launched" or gap > DirStick.carryReach(S, f) * DirInterrupt.BH:
-		DirStick.carryEnd(S, f, "")
+		_chargeLost(S, f, true, 4, "reach")
 		SimFx.cue(S, f, "charge_drop", "reach", "")
 		SimEvents.feed(S, f.name + "'S CHARGE MEETS NOTHING", "the stick let go out of its reach (" + SimMathx.fixed(gap / DirInterrupt.BH, 1) + " bh): he walked out of it")
 		return
@@ -2959,8 +3065,7 @@ static func stickWaits(S: SimState, f) -> bool:
 static func gcOwnAction(S: SimState, f, what: String) -> void:
 	gcBy(S, f)
 	if inPlace(f) and DirInterrupt.gcOutlives():
-		_ipEnd(f)
-		DirStick.carryEnd(S, f, "")
+		_ipLost(S, f, 0, "burst")
 		SimEvents.feed(S, f.name + "'S CHARGE IS LOST", what + " of his own")
 
 
@@ -3897,7 +4002,7 @@ static func winding(S: SimState, f) -> Dictionary:
 
 
 ## The windup cue's end, for a wound blow that announced its start. how: 1 thrown, 2 stopped by a blow, 3 lost to a
-## stagger or the brawl's end, 4 a miss. A 3 says which in the event's reason: "stagger", "brawl <how it ended>" or "taken back" (QA couldn't tell them apart: rulings-2026-12-13.md section 1).
+## stagger or the brawl's end, 4 a miss. A 3 says which in the event's reason: "stagger", "brawl <how it ended>" or "taken back" (QA couldn't tell them apart: rulings-2026-12-13.md section 1); a charge held outside a brawl names its own (_ipLost), and only there can it be 0, his own doing.
 static func _wEnd(S: SimState, f, kind: int, how: int, why: String = "") -> void:
 	var e = _ev(S, f, "windup", "end", _cellOf(2 if kind == BIG else 1))
 	e.k = float(how)

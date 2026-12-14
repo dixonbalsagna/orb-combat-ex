@@ -71,12 +71,18 @@ func _init() -> void:
 						var mx: int = int(DirBrawl.cfg().heavy.charge.maxTicks)
 						by = "the sim threw it at the maximum hold (%d ticks)" % mx if heldFor >= mx - 3 else "the player let go (after %d ticks of charge)" % heldFor
 					else:
-						by = ["", "thrown", "stopped by a blow", "lost: %s" % (String(e.reason) if String(e.reason) != "" else "a stagger or the brawl's end"), "a miss"][how] if how >= 1 and how <= 4 else "how %d" % how
+						by = ["", "thrown", "stopped by a blow" + ((": " + String(e.reason)) if String(e.reason) != "" else ""), "lost: %s" % (String(e.reason) if String(e.reason) != "" else "a stagger or the brawl's end"), "a miss"][how] if how >= 1 and how <= 4 else "dropped himself: %s" % String(e.reason)
 					openH["end"] = t
 					openH["how"] = how
 					openH["by"] = by
 					rows.append(openH)
 					openH = null
+				elif k == "windup" and tx == "end" and openS != null and String(e.reason) != "":   # the stick's, with its one named cause (a 1 is a flight strike it met, so it landed)
+					openS["end"] = t
+					openS["how"] = int(e.k)
+					openS["by"] = ["dropped himself: %s", "met a %s", "stopped by a blow: %s", "lost: %s", "met nothing: %s"][clampi(int(e.k), 0, 4)] % String(e.reason)
+					rows.append(openS)
+					openS = null
 				elif k == "stick_start":
 					if openS != null:
 						openS["end"] = t

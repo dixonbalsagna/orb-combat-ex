@@ -872,7 +872,6 @@ static func _engage(S: SimState, f) -> void:
 	DirExchange.engaging = true
 	var r: int = DirExchange._start(S, f, DirExchange.KIND[req & 3])
 	DirExchange.engaging = false
-	DirBrawl.gcLanded(f)   # (a brawl has read it by now; a planned exchange never does)
 	DirExchange.planOpen = 0
 	DirExchange.planMeet = false
 	DirExchange.planCharge = false
@@ -880,13 +879,18 @@ static func _engage(S: SimState, f) -> void:
 	DirExchange.planEntry = 0
 	DirExchange.planTick = -1
 	if r != DirExchange.STARTED:
+		DirBrawl.gcMissed(S, f)
 		f.rush = null
 		if r == DirExchange.WAIT:
 			SimEvents.feed(S, f.name + " APPROACH ENDS", "the director could not start the exchange")
+	else:
+		DirBrawl.gcPlanned(S, f)
+	DirBrawl.gcLanded(f)   # (a brawl has read it by now; a planned exchange never does)
 
 
-## The approach ends with nothing started. A meeting ends for both.
-static func drop(S: SimState, f, why: String) -> void:
+## The approach ends with nothing started. A meeting ends for both. cause: one word for a charge it stopped (DirBrawl.gcStopped), where the caller knows it.
+static func drop(S: SimState, f, why: String, cause: String = "") -> void:
+	DirBrawl.gcStopped(S, f, cause)   # grabCharge: a charge let go outside a brawl, stopped on its way, names what stopped it
 	if (DirInterrupt.gi(f, DirInterrupt.APPR_REQ) & MEET) != 0:
 		SimRoster.opp(S, f).rush = null
 	DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
@@ -939,7 +943,7 @@ static func upgrade(S: SimState, f, weight: int) -> bool:
 		return false
 	if weight == SimAct.SIG:
 		if pending(f):
-			drop(S, f, "a signature instead")
+			drop(S, f, "a signature instead", "another attack")
 		endTaunt(S, f, false, "cut")
 		return false
 	DirInterrupt.si(f, DirInterrupt.APPR_REQ, (DirInterrupt.gi(f, DirInterrupt.APPR_REQ) & ~3) | weight)

@@ -621,6 +621,8 @@ static func _fsArrive(S: SimState, ex, f, D, dmg: float) -> void:
 	if stick or thrown or (aw == 3 and hmark >= S.tick - int(fc.counter.heavyBefore) and hmark <= S.tick + rb):
 		if stick:
 			DirStick.spendCharge(D)
+			if DirInterrupt.grabChargeOn():
+				DirBrawl._wEnd(S, D, DirBrawl.MEDIUM, 1, "flight strike")   # it's spent on this blow, so it's thrown and not lost (rulings-2026-12-13.md section 3)
 		f.rush = null   # it stops where it's reached
 		_s(f, STATE, 3)
 		DirBrawl.blowAt(S, ex, D, DirBrawl.MEDIUM, 1 if (stick or thrown) else maxi(1, hmark - S.tick), float(bc.heavy.worth) * DirBrawl._unit() * float(fc.counter.mul), {"counter": "flight", "sure": true})
@@ -943,7 +945,7 @@ static func _arrive(S: SimState, f, D) -> void:
 		_miss(S, f)   # he dodged it: a miss
 		return
 	if DirBands.pending(D):
-		DirBands.drop(S, D, f.name + "'s zip arrives")
+		DirBands.drop(S, D, f.name + "'s zip arrives", "his flight strike")
 	var ex = DirExchange.startZip(S, f, D, "heavy" if heavy else "light")
 	DirBrawl.beginQuiet(S, ex)
 	_s(f, PH, 3)

@@ -26,6 +26,9 @@ extends SceneTree
 ##     ahead; the throws by stick (down buries, up, across); the reversal; the tech; a stray voids the next pummel; the computer's throw pick
 ##     the same on as off; an A in the lockout is refused. (The perfect catch isn't built, grapple.gd's header.)
 ##   - C5 for the right stick and the beam's hold (rulings-2026-12-13.md section 1): each lives through a brawl's end, on its own clock; what stops a stick's charge still does; a charge lost with its brawl says so
+##   - every charge lost outside a brawl says so once, on the same event, with one true cause (rulings-2026-12-13.md section 4; DirBrawl._ipLost, gcStopped): planted or carried, either hand, a row for each ending. What the rival did is a 2
+##     (broken), nobody's blow a 3 (lost), his own doing a 0, which the pad says nothing to
+##   - B let go on the very tick a brawl takes the charge goes, at each stage, into the rival's brawl and his flight strike
 ##   godot --headless --path . --script res://sim/director/tools/grab_charge_check.gd [-- --matches=6 --ticks=3600] [-- --ci] [-- --trial]
 ## --ci is CI's size: the computer's three holds 100 tries on Easy (G7's own row) and 20 on Medium, the switch-off comparison not run,
 ## the computer matches as at full size; every row as at full size, its counts scaled.
@@ -74,11 +77,11 @@ func _gapBh(S: SimState) -> float:
 	return (DirBands.dist(S.fighters[0], S.fighters[1]) - float(DirData.contact().offset)) / DirInterrupt.BH
 
 
-## One tick's events: [type, kind, text, actor, attacker, victim, amount, n, x, reason, source].
+## One tick's events: [type, kind, text, actor, attacker, victim, amount, n, x, reason, source, k].
 func _evs(S: SimState) -> Array:
 	var out: Array = []
 	for e in S.out.fx:
-		out.append([String(e.type), String(e.kind), String(e.text) if "text" in e else "", int(e.actor) if "actor" in e else -1, int(e.attacker) if "attacker" in e else -1, int(e.victim) if "victim" in e else -1, float(e.amount) if "amount" in e else 0.0, int(e.n) if "n" in e else 0, float(e.x) if "x" in e else 0.0, String(e.reason) if "reason" in e else "", String(e.source) if "source" in e else ""])
+		out.append([String(e.type), String(e.kind), String(e.text) if "text" in e else "", int(e.actor) if "actor" in e else -1, int(e.attacker) if "attacker" in e else -1, int(e.victim) if "victim" in e else -1, float(e.amount) if "amount" in e else 0.0, int(e.n) if "n" in e else 0, float(e.x) if "x" in e else 0.0, String(e.reason) if "reason" in e else "", String(e.source) if "source" in e else "", int(e.k) if "k" in e else 0])
 	S.out.fx.clear()
 	S.out.feed.clear()
 	return out
@@ -611,6 +614,14 @@ func _why(r: Dictionary, t: int) -> String:
 	return ""
 
 
+## ... with its number: "k reason".
+func _whyK(r: Dictionary, t: int) -> String:
+	for e in r.ev:
+		if String(e[1]) == "cue" and String(e[2]) == "windup" and String(e[3]) == "end" and int(e[0]) >= t and int(e[4]) == 0:
+			return "%d %s" % [int(e[12]), String(e[10])]
+	return ""
+
+
 func _kline(what: String, r: Dictionary) -> void:
 	print("      %s: ends %s, goes on %s (in place %s, move %.2f, plant '%s'), stages %s, took %.1f at %d, lands %.1f at %d, meets nothing %s, drops %s, reason '%s', left over %s" % [what, String(r.why), str(r.carried), str(r.ip), float(r.move), String(r.plant), str(r.stages), float(r.took), int(r.tookAt), float(r.landDmg), int(r.landAt), str(r.meets), str(r.drops), String(r.reason), str(r.left)])
 
@@ -636,6 +647,207 @@ func _endings(gcOn: int) -> Array:
 	SimCore.dispose(S)
 	DirInterrupt.setGrabChargeForce(-1)
 	return [yes, no]
+
+
+## A charge held outside a brawl (hand "b" or "stick"; carried out of one that ended at 30, or planted at 8 bh from the start), ended at tick LOSE_AT by `how`. Every end of the player's wind-up from then on: [[tick, k, reason], ...],
+## with what the pad says to each and whether anything's left.
+const LOSE_AT: int = 45
+
+## `early`: for "wayStrike", how many ticks before LOSE_AT the rival's flight strike is pressed.
+func _lose(hand: String, carried: bool, how: String, early: int = 0) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(11, 0.0 if carried else 8.0, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var r := {"ip": false}
+	var rel: int = LOSE_AT if how == "go" or how == "far" or how == "reach" or how.begins_with("way") else 120
+	var gc: Dictionary = DirInterrupt.gcCharge()
+	var outl: bool = bool(gc.get("outlivesBrawl", false))
+	if how == "exchangeOff":
+		gc["outlivesBrawl"] = false   # (the one way an exchange of the rival's ends a held charge itself: C5 off)
+	var bT: int = 31 if carried else 24   # the rival's beam: its hold starts here, so it touches him a little after LOSE_AT
+	if how == "beam":
+		DirBeamSpace.setForce(1)   # the beam that flies (a trial row, off on main): its touch is what ends a charge
+	var bH: int = int(DirBeamMove.cfg().stageTicks[0]) + 2
+	_play(S, 150, func(t, S2, r2):
+		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+		var place: Callable = func(bh: float) -> void: C.x = SimWrap.wrap(P.x + toC * (float(DirData.contact().offset) + bh * DirInterrupt.BH))
+		var i := SimIntent.new()
+		var j := SimIntent.new()
+		var at: bool = t == LOSE_AT
+		if hand == "b":
+			i.sig = t == 0
+			i.sigHeld = t < rel and (how != "another" or t < LOSE_AT)
+		else:
+			var cut: bool = (how == "dodge" or how == "guard" or how == "back") and t >= LOSE_AT   # his left hand takes it back: the pad sends rsCancel with either, and the hold is over (layout.gd)
+			i.rsStart = t == 0
+			i.rsHeld = t < rel and not cut
+			i.rsRelease = t == rel and not cut
+			i.rsCancel = cut and at
+			i.rsDir = SimStrikeRead.RIGHT if toC >= 0.0 else SimStrikeRead.LEFT
+			i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
+		if carried and t == 30:
+			place.call(4.5)
+		if t == LOSE_AT - 1:
+			r2["ip"] = DirBrawl.inPlace(P)
+			if how == "press":
+				place.call(0.0)
+			elif how == "far":
+				place.call(22.0)   # past the middle band: let go, he flies in as the far charge
+			elif how == "reach":
+				place.call(12.0)
+			elif carried and (how == "go" or how.begins_with("way")):
+				place.call(2.8)   # inside what a stage 2 release closes (chargeClose.firstBh)
+		if at:
+			match how:
+				"dodge", "guard":
+					i.dodge = how == "dodge"
+					i.guardPress = how == "guard"
+					i.guard = how == "guard"
+				"strike":
+					i.dodge = true
+					i.light = true
+					i.mx = toC
+				"press":
+					i.light = true
+				"another":
+					i.sig = true
+					i.sigHeld = true
+				"driver":
+					i.special = 1
+				"back":
+					i.rsCancel = true   # the pad's own, with no guard or dodge: a struggle takes the stick (layout.gd _right_hand)
+					i.rsHeld = false
+				"exchangeOff":
+					r2["sig"] = DirExchange._start(S2, C, "sig")
+				"burst":
+					DirInterrupt.burst(S2, P)
+				"stagger":
+					P.stunTicks = 20   # nobody's blow
+				"hit":
+					SimDamage.hit(S2, null, C, P, 5.0, {"kind": "blast"})
+					P.stunTicks = 20
+				"transform":
+					i.transform = true
+					P.act.formReady = true
+					S2.pause.bank = 0   # its live version: nothing pauses, and it holds him still
+				"caught":
+					P.state = "locked"
+				"launch":
+					SimDir.doLaunch(S2, C, P, {"ux": -toC * 0.9, "uy": 0.5}, 900.0)
+				"ko":
+					SimDamage.ko(S2, C, P)
+		if how.begins_with("way") and t > LOSE_AT and P.rush != null and not r2.has("cut"):
+			r2["cut"] = t   # on his way in
+			match how:
+				"way":
+					P.stunTicks = 20
+				"wayHit":
+					SimDamage.hit(S2, null, C, P, 5.0, {"kind": "blast"})
+					P.stunTicks = 20
+				"wayFin":
+					DirExchange._shotFinisher(S2, C, P)
+				"wayDodge":
+					i.dodge = true
+				"wayShot":
+					var sh = SimShots.fire(S2, 1, String(DirInterrupt.data().blast.heavy.kind), {"x": P.x + toC * 60.0, "y": P.y + SimShots.chest, "ux": -toC, "uy": 0.0})
+					sh.power = 99.0   # a charged shot's, whatever the data's scale: a heavy, which stops a B on its way (DirBrawl.lungeShot)
+					SimDir.blastHit(S2, sh, P)   # it meets him now: what a shot's contact calls
+					sh.dead = true
+				"waySig":
+					r2["sig"] = DirExchange._start(S2, C, "sig")
+				"wayLost":
+					P.rush = null
+				"wayGone":
+					SimDir.doLaunch(S2, P, C, {"ux": toC * 0.9, "uy": 0.5}, 900.0)
+		if how == "wayStrike" and t >= LOSE_AT - early and t < LOSE_AT - early + 40:
+			j.dodge = t == LOSE_AT - early
+			j.light = t == LOSE_AT - early
+			j.mx = -toC if t == LOSE_AT - early else 0.0
+			j.stanceMask = 8
+			j.dodgeHeld = true
+		if how == "beam" and t >= bT and t <= bT + bH:
+			j.rsStart = t == bT
+			j.rsHeld = t < bT + bH
+			j.rsRelease = t == bT + bH
+			j.rsMask = DirStick.RB
+			j.stanceMask = DirStick.RB
+			j.rsDir = SimStrikeRead.LEFT if toC >= 0.0 else SimStrikeRead.RIGHT
+			j.rsAim = DirBeamSpace.sectorTo(S2, C, P)
+		return [i, j], r)
+	var ends: Array = []
+	var pad: Array = []
+	var told: Array = []   # what the stick's own cue said (stick_refused): one loss is said once
+	for e in r.ev:
+		if String(e[1]) == "cue" and String(e[2]) == "windup" and String(e[3]) == "end" and int(e[4]) == 0:
+			ends.append([int(e[0]), int(e[12]), String(e[10])])
+			var x := SimState.FxEvent.new()
+			x.type = "cue"
+			x.kind = "windup"
+			x.text = "end"
+			x.source = String(e[11])
+			x.actor = 0.0
+			x.k = float(e[12])
+			for q in SimHaptics.charge_lost_requests(x):
+				pad.append(String(q.kind))
+		elif String(e[1]) == "cue" and String(e[2]) == "stick_refused" and int(e[4]) == 0:
+			told.append(String(e[11]))
+	r["ends"] = ends
+	r["pad"] = pad
+	r["told"] = told
+	r["hit"] = 0.0
+	for e in r.ev:
+		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and float(r.hit) == 0.0:
+			r["hit"] = float(e[7])
+	r["left"] = DirBrawl.inPlace(P) or DirStick.carried(P) or (DirBrawl._hvG(P, DirBrawl.GC_IPK) & DirBrawl.GC_BGO) != 0
+	gc["outlivesBrawl"] = outl
+	DirBeamSpace.setForce(-1)
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return r
+
+
+## B planted at 8 bh from tick 0, the rival's `how` pressed at `at` ("light": he's put in reach first; "strike": his flight strike X from where he is), and B let go `off` ticks after the tick a brawl takes the charge (off -1: never, only
+## to find that tick; `hand` is it, known from the run before).
+func _handTick(how: String, at: int, hand: int, off: int) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(11, 8.0, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var r := {}
+	_play(S, 170, func(t, _S2, _r2):
+		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+		var i := SimIntent.new()
+		var j := SimIntent.new()
+		i.sig = t == 0
+		i.sigHeld = hand < 0 or t < hand + off
+		if how == "light":
+			if t == at - 1:
+				C.x = SimWrap.wrap(P.x + toC * float(DirData.contact().offset))
+			j.light = t == at
+		elif t >= at and t < at + 40:
+			j.dodge = t == at
+			j.light = t == at
+			j.mx = -toC if t == at else 0.0
+			j.stanceMask = 8
+			j.dodgeHeld = true
+		return [i, j], r)
+	r["hand"] = -1
+	r["dmg"] = 0.0
+	r["land"] = -1
+	r["ends"] = []
+	for fd in r.feed:
+		if int(r.hand) < 0 and String(fd[1]).contains("CHARGE GOES ON in the brawl, from the press"):
+			r["hand"] = int(fd[0])
+	for e in r.ev:
+		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and int(r.land) < 0:
+			r["land"] = int(e[0])
+			r["dmg"] = float(e[7])
+		elif String(e[1]) == "cue" and String(e[2]) == "windup" and String(e[3]) == "end" and int(e[4]) == 0:
+			(r.ends as Array).append([int(e[0]), int(e[12]), String(e[10])])
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return r
 
 
 ## The stick's hold in reach, his energy enough for its first stage only (so it is full there), and the rival's medium at `mAt`.
@@ -1002,6 +1214,69 @@ func _init() -> void:
 	ok(str(eOn[0]) == str(["flight", "signature", "left", "burst", "apart", "walk", "idle", "zip", "beam"]) and (eOff[0] as Array).is_empty(), "... kept through the same endings as B's (%s), and no send, set piece or break (%s); none with the switch off" % [", ".join(eOn[0]), ", ".join(eOn[1])])
 	ok(String(kLeft.plant) == "stick carried" and _cueAt(oLeft, "charge_plant", 30) == "b carried" and String(kLeftOff.plant) == "", "... and either hand's is said to be held in place as its brawl ends (charge_plant), so the picture and the pad know")
 	ok(String(kLeftOff.reason) == "brawl left" and String(kLightOff.reason) == "brawl apart" and String(kMed.reason) == "" and _why(oWalkOff, 30) == "brawl apart", "a charge lost with its brawl says so on its wind-up's end, and how the brawl ended ('%s', '%s')" % [String(kLeftOff.reason), String(kLightOff.reason)])
+	# --- every charge lost outside a brawl has one named cause (rulings-2026-12-13.md section 1), a row an ending
+	for lh in [["b", false], ["b", true], ["stick", false], ["stick", true]]:
+		var isB: bool = String(lh[0]) == "b"
+		var who: String = ("B" if isB else "the stick") + (", carried out of a brawl" if bool(lh[1]) else ", planted at range")
+		var want: Array = [["dodge", 0, "dodge"], ["guard", 0, "guard"], ["strike", 0, "own flight strike"], ["burst", 0, "burst"], ["another", 0, "another attack"], ["driver", 0, "driver"], ["transform", 0, "transform"], ["ko", 0, "ko"],
+			["hit", 2, "stagger"], ["launch", 2, "launch"], ["caught", 2, "caught"], ["beam", 2, "beam"], ["stagger", 3, "stagger"], ["way", 3, "stagger"], ["wayHit", 2, "stagger"], ["wayDodge", 0, "dodge"]]
+		want.append(["press", 0, "another attack"])
+		if isB:
+			want.append(["wayShot", 2, "shot"])
+		else:
+			want.append(["back", 0, "taken back"])
+		if bool(lh[1]):
+			want.append(["reach", 4, "reach"])
+		else:   # (the long flight from 8 bh, so there's a way in to be stopped on)
+			want.append_array([["waySig", 2, "his signature"], ["wayFin", 2, "his blow"], ["wayLost", 3, "on the way"], ["wayGone", 4, "reach"]])
+			if isB:
+				want.append(["exchangeOff", 2, "his signature"])
+		for w in want:
+			var lr: Dictionary = _lose(String(lh[0]), bool(lh[1]), String(w[0]))
+			var padWant: Array = [{2: "charge_broken", 3: "charge_lapsed"}[int(w[1])]] if isB and (int(w[1]) == 2 or int(w[1]) == 3) else []
+			var toldWant: Array = ["taken"] if not isB and int(w[1]) == 2 else []   # (the stick's word for the pad: stick_refused, as in a brawl)
+			var lateEnds: int = 0   # ends after the first that aren't a blow thrown (a fresh B he pressed, say)
+			for k in range(1, (lr.ends as Array).size()):
+				lateEnds += 1 if int(lr.ends[k][1]) != 1 else 0
+			ok(bool(lr.ip) and not (lr.ends as Array).is_empty() and lateEnds == 0 and int(lr.ends[0][1]) == int(w[1]) and String(lr.ends[0][2]) == String(w[2]) and str(lr.pad) == str(padWant) and str(lr.told) == str(toldWant) and not bool(lr.left), "%s, ended by %s: said once, %d '%s' (%s; the pad %s, the stick's own cue %s)" % [who, String(w[0]), int(w[1]), String(w[2]), str(lr.ends), str(lr.pad), str(lr.told)])
+		var went: Dictionary = _lose(String(lh[0]), bool(lh[1]), "go")
+		var thrown: int = 0
+		for en in went.ends:
+			thrown += 1 if int(en[1]) == 1 else 0
+		var wind: bool = isB or bool(lh[1])   # (the stick's planted charge arrives as its request does, a light's press: it has no wind-up to end)
+		ok(bool(went.ip) and float(went.hit) > 0.0 and thrown == (1 if wind else 0) and (went.ends as Array).size() == thrown, "%s, let go in reach of him: thrown, it lands %.1f, and nothing is called lost (%s)" % [who, float(went.hit), str(went.ends)])
+	var farR: Dictionary = _lose("b", false, "far")
+	ok((farR.ends as Array).size() == 1 and int(farR.ends[0][1]) == 1, "B let go full from past the middle band flies in as the far charge, and is thrown (%s)" % str(farR.ends))
+	# B let go on the very tick a brawl takes the charge goes, as if let go in that brawl (section 4): at each stage, what it lands is what the same release a tick later lands. Between the first flash and full a tick is worth a twelfth of
+	# the way from the first stage's worth to the full one's.
+	var chg: Dictionary = DirBrawl.cfg().heavy.charge
+	for st in [["under the first flash", 14, int(chg.fromTicks) - 2, 0.0], ["between the first flash and full", int(chg.fromTicks) + 1, int(chg.fullTicks) - 3, 1.0], ["at full", int(chg.fullTicks) + 1, int(chg.maxTicks) - 4, 0.0]]:
+		for byHow in ["light", "strike"]:
+			var hit: int = -1
+			var at: int = maxi(1, int(st[1]) - (3 if byHow == "light" else 20))   # (his blow brings a brawl on in a tick or two, his flight strike in a dozen or so)
+			while at < int(st[2]) and hit < 0:
+				var find: Dictionary = _handTick(byHow, at, -1, 0)
+				if int(find.hand) >= int(st[1]) and int(find.hand) <= int(st[2]):
+					hit = int(find.hand)
+				else:
+					at += 2
+			var now: Dictionary = _handTick(byHow, at, hit, 0) if hit >= 0 else {"dmg": 0.0, "land": -1, "ends": []}
+			var after: Dictionary = _handTick(byHow, at, hit, 1) if hit >= 0 else {"dmg": 0.0, "land": -1, "ends": []}
+			var growth: float = float(st[3]) * (float(chg.worth[1]) - float(chg.worth[0])) / float(int(chg.fullTicks) - int(chg.fromTicks)) * DirBrawl._unit() * 1.5
+			var d: float = float(after.dmg) - float(now.dmg)
+			var same: bool = hit >= 0 and d > -0.05 and d < growth + 0.05 and (now.ends as Array).size() == 1 and (after.ends as Array).size() == 1 and int(now.ends[0][1]) == int(after.ends[0][1]) and String(now.ends[0][2]) == String(after.ends[0][2])
+			var lands: bool = int(now.land) >= 0 and float(now.dmg) > 0.0 and int(now.ends[0][1]) == 1 if hit >= 0 else false   # (his flight strike is gone again 3 ticks after he arrives, before either can land: what becomes of it then is charge-chase's)
+			ok(same and (lands or byHow == "strike"), "B let go on the tick %s takes it, %s (tick %d): it lands %.1f, and let go a tick later %.1f (%s)" % ["a brawl the rival starts" if byHow == "light" else "his flight strike", String(st[0]), hit, float(now.dmg), float(after.dmg), str(now.ends)])
+	var met: int = -1
+	var metR: Dictionary = {}
+	for ahead in range(0, 36):
+		var ws: Dictionary = _lose("b", false, "wayStrike", ahead)   # (his strike has to arrive while the player's on his way in: the press that does is looked for)
+		if not (ws.ends as Array).is_empty() and String(ws.ends[0][2]) == "his flight strike":
+			met = ahead
+			metR = ws
+			break
+	ok(met >= 0 and int(metR.ends[0][1]) == 2 and not bool(metR.left), "B let go and met on its way in by the rival's flight strike says so (pressed %d ticks before the release: %s)" % [met, str(metR.get("ends", []))])
+	ok(_whyK(kX, 30) == "1 flight strike", "a stick's charge that meets a flight strike is thrown, not lost, and says what it met (%s)" % _whyK(kX, 30))
 	var bApart: Dictionary = _keepStick(1, "apart", 40, 80, "", true)
 	var bLeft: Dictionary = _keepStick(1, "left", 40, 80, "", true)
 	var bX: Dictionary = _keepStick(1, "x", 40, 80, "", true)

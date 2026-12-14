@@ -359,7 +359,7 @@ static func _start(S: SimState, A, kind: String) -> int:
 			A.ki -= 45.0
 		A.sigReadyT = S.T + DirBeam.sigCooldown(A)
 	if DirBands.pending(D):
-		DirBands.drop(S, D, A.name + "'s signature stops it")
+		DirBands.drop(S, D, A.name + "'s signature stops it", "his signature")
 	var ex := newEx(A, D, kind)
 	A.exT = S.T
 	D.exT = S.T
@@ -918,7 +918,7 @@ static func _shotFinisher(S: SimState, W, L) -> void:
 		return
 	DirBands.endTaunt(S, W, false, "cut")
 	if DirBands.pending(W):
-		DirBands.drop(S, W, "his finisher starts")
+		DirBands.drop(S, W, "his finisher starts", "another attack")
 	var ex := newEx(W, L, "heavy")
 	W.exT = S.T
 	L.exT = S.T

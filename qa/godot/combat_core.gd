@@ -108,7 +108,7 @@ func feed(S: SimState) -> void:
 		var how: int = en[1]
 		var c: Dictionary = _charge[who]
 		c.end = t
-		c.how = ["?", "released", "stopped by a blow", "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
+		c.how = ["dropped himself (%s)" % String(en[2]), "released", "stopped by a blow" + ((" (%s)" % String(en[2])) if String(en[2]) != "" else ""), "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
 		var cause: String = ""
 		for a in _acts[1 - who]:
 			if int(a[0]) >= t - CAUSE_WINDOW:

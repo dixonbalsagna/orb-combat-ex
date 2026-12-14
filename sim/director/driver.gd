@@ -147,7 +147,7 @@ static func landed(S: SimState, sh, by, f, outcome: String, brink0: bool) -> boo
 	if S.game.ko != null or S.dirS.ex != null or (outcome != "hit" and outcome != "stop") or (f.state != "free" and f.state != "charging"):
 		return true
 	if DirBands.pending(f):
-		DirBands.drop(S, f, "a Driver knocked him back")
+		DirBands.drop(S, f, "a Driver knocked him back", "shot")
 	if lv >= int(c.sendAt):
 		var force: float = SimPower.sendForce(S, by, float(c.sendForce), "driverLevel3")
 		DirLaunch.doLaunch(S, by, f, DirLaunch.chooseLaunch(S, by, f, force, false, "", 0, true).best, force)   # never the knock-back: it's a full send

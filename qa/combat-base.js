@@ -46,11 +46,11 @@ row('two tries by one fighter inside 180 ticks: computer', (ms) => { const s = s
 row('**CHARGES** player heavies wound (a match)', (ms) => `${charges(ms, 0).length} (${(charges(ms, 0).length / ms.length).toFixed(1)})`);
 row('... reached the charge flash', (ms) => pct(charges(ms, 0).filter((c) => c.flash).length, charges(ms, 0).length));
 row('... released', (ms) => pct(charges(ms, 0).filter((c) => c.how === 'released').length, charges(ms, 0).length));
-row('... interrupted (stopped by a blow or a grab, or lost)', (ms) => pct(charges(ms, 0).filter((c) => c.how === 'stopped by a blow' || c.how.startsWith('lost')).length, charges(ms, 0).length));
-row('... interrupted by what (count)', (ms) => { const o = {}; for (const c of charges(ms, 0).filter((x) => x.how === 'stopped by a blow' || x.how.startsWith('lost'))) o[causeOf(c)] = (o[causeOf(c)] || 0) + 1; return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => `${k} ${v}`).join('; ') || 'none'; });
-row('... interrupted before the flash', (ms) => { const i = charges(ms, 0).filter((x) => x.how === 'stopped by a blow' || x.how.startsWith('lost')); return pct(i.filter((c) => !c.flash).length, i.length); });
+row('... interrupted (stopped by a blow or a grab, or lost)', (ms) => pct(charges(ms, 0).filter((c) => c.how.startsWith('stopped by a blow') || c.how.startsWith('lost')).length, charges(ms, 0).length));
+row('... interrupted by what (count)', (ms) => { const o = {}; for (const c of charges(ms, 0).filter((x) => x.how.startsWith('stopped by a blow') || x.how.startsWith('lost'))) o[causeOf(c)] = (o[causeOf(c)] || 0) + 1; return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => `${k} ${v}`).join('; ') || 'none'; });
+row('... interrupted before the flash', (ms) => { const i = charges(ms, 0).filter((x) => x.how.startsWith('stopped by a blow') || x.how.startsWith('lost')); return pct(i.filter((c) => !c.flash).length, i.length); });
 row('player lunges with a wound blow stopped on the way in (charge_stopped)', (ms) => String(ms.reduce((a, m) => a + m.approachStopped[0], 0)));
-row('computer heavies wound; interrupted', (ms) => { const c = charges(ms, 1); return `${c.length}; ${pct(c.filter((x) => x.how === 'stopped by a blow' || x.how.startsWith('lost')).length, c.length)}`; });
+row('computer heavies wound; interrupted', (ms) => { const c = charges(ms, 1); return `${c.length}; ${pct(c.filter((x) => x.how.startsWith('stopped by a blow') || x.how.startsWith('lost')).length, c.length)}`; });
 row('three heavies in a row, grabbed at least once (player; non-overlapping triples)', (ms) => { let k = 0, n = 0; for (const m of ms) { const c = m.charges.filter((x) => x.side === 0).sort((a, b) => a.t - b.t); for (let i = 0; i + 2 < c.length; i += 3) { n++; if (c.slice(i, i + 3).some((x) => x.cause === 'grab')) k++; } } return pct(k, n); });
 row('player stick-beam gathers; ended without firing', (ms) => { const g = ms.flatMap((m) => m.gathers.filter((x) => x.side === 0)); return `${g.length}; ${pct(g.filter((x) => !x.fired).length, g.length)}`; });
 for (const [side, who] of [[0, 'player'], [1, 'computer']]) {

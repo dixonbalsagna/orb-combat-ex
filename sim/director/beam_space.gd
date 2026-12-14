@@ -286,7 +286,7 @@ static func touch(S: SimState, b, s0: float, s1: float) -> void:
 			f.stunTicks = stun0   # N1: a beam he is charging isn't taken by the touch, so he can fire into the lit beam (its damage stands)
 		b.whole = _total(b.A, false) * (got / dmg / (_guardMul(f) if guard else 1.0) if dmg > 0.0 else 1.0)   # the unguarded whole as the blow's own scaling makes it (today's HIT for this pair); a tick's guard is read on its tick
 		if DirBrawl.inPlace(f):
-			DirBrawl._ipEnd(f)   # grabCharge C5: a beam's touch ends a charge
+			DirBrawl._ipLost(S, f, 2, "beam")   # grabCharge C5: a beam's touch ends a charge
 			SimEvents.feed(S, f.name + "'S CHARGE IS LOST", "a beam's touch")
 		b.dealt += got
 		b.hitAny = true

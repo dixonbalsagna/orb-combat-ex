@@ -99,7 +99,7 @@ It throws a medium, or a light when a medium would be late, at a rival who is op
 | Cue | Fields |
 | :--- | :--- |
 | `blow` | Text `light`, `medium`, `heavy`, `bolt`, `blast`, or `release`; `k` 1 for a flurry blow; `n` the landing tick; `source` `lunge` or `zip` when it is thrown on the tick its attacker arrived by one |
-| `windup` | `start`: `source` the cell, `dur` the wind-up alone in live ticks, `n` the landing tick, `k` 1 for a B thrown in an opening. `charge`: `n` the tick of the flash. `end`: `k` 1 thrown, 2 stopped by a blow, 3 lost to a stagger or the brawl's end, 4 a miss |
+| `windup` | `start`: `source` the cell, `dur` the wind-up alone in live ticks, `n` the landing tick, `k` 1 for a B thrown in an opening. `charge`: `n` the tick of the flash. `end`: `k` 1 thrown, 2 stopped by a blow, 3 lost, 4 a miss, and `reason`, what ended it. A 3 in a brawl: `stagger`, `brawl <how it ended>` or `taken back`. A charge held outside a brawl (`grabCharge`): 2 `launch`, `stagger`, `caught`, `beam`, and once let go also `shot`, `his signature`, `his flight strike`, `his blow`; 3 `stagger` with nobody's blow, or `on the way` (a fault); 4 `reach`; **0, which no reader draws, sounds or buzzes**, for his own doing (`dodge`, `guard`, `burst`, `another attack`, `driver`, `own flight strike`, `transform`, `taken back`) and the match's end (`ko`); 1 `flight strike` for a stick charge spent on stopping one |
 | `charge_full` | As the charge fills |
 | `burst` | `start`, and `end` with `k` the blows |
 | `miss` | The swinger is the actor, the rival the target. Text `gave_ground`, or `reach` (also a blow still beyond 68 units once placed); `source` the cell; `n` the ticks he is open |
