@@ -99,7 +99,7 @@ Until the computer chooses flight strikes for itself, QA reports the scripted ar
 
 | What meets it | Result |
 | :--- | :--- |
-| **A B (the brawl's heavy) thrown or landing in the window:** from 6 ticks before its arrival until his blow. **Thrown** means its wind-up starts then (re-ruled 2026-11-07); **landing** is the zip's existing `heavyBefore`, for a B already on its way. Or **a charged stick strike** | **It stops where it's reached.** The striker takes the counter's blow at ×1.25 and reels for 8 ticks, **never knocked down or launched,** and he's free after that. His energy's spent |
+| **A B (the brawl's heavy) thrown or landing in the window:** from 6 ticks before its arrival until his blow. **Thrown** means its wind-up starts then (re-ruled 2026-11-07); **landing** is the zip's existing `heavyBefore`, for a B already on its way. Or **a charged stick strike** (held past 12 ticks; confirmed 2026-12-13, carried out of a brawl or not: `rulings-2026-12-13.md` §3) | **It stops where it's reached.** The striker takes the counter's blow at ×1.25 and reels for 8 ticks, **never knocked down or launched,** and he's free after that. His energy's spent |
 | A light, or a medium | It doesn't stop. They land as normal |
 | A guard | Blocks the blow, with chip as usual. The path completes |
 | A perfect block | A reversal, as for any blow |
