@@ -36,7 +36,7 @@ All of it only in a horde match, and only in the one view (a split is fix 2).
    - its acceleration is capped at about 0.8 of the width a second squared;
    - the ease doesn't lead into the follower's changes;
    - a give rule (as the reduced pan cap has) lets it move faster only when someone it keeps would otherwise leave the picture.
-4. **The zoom is earned.** It goes out, eased by the follower, when your fighter and the focus need it. It comes in only after they have had room for 1.5 s, past a dead band of 15%.
+4. **The zoom is earned.** It goes out, eased by the follower, when your fighter and the focus need it. It comes in only after they have had room for 5 s, past a dead band of 25%. In practice it stays at the width of a fight once the first one has begun: that width and the width with no enemy near are 18% apart, under the band. That is kept on purpose (2026-12-12): coming in at each rest between waves and out again for the next would be two more moves a wave that nobody asked for.
 
 **Targets for fix 1, on the probe's six runs:**
 
@@ -116,7 +116,7 @@ I take the eleven as first values. Line 5 should count reversals after a turn to
   - a readable size floor;
   - the wind-up exception counted;
   - a comfort reading, a 5-second still row and a stand-and-fight player.
-- **It acts only in a Pile-On with one player in it.** A first try at two players (each pane framing its own focus, the one view keeping two seats in their keep boxes) made two-player Pile-On worse: jerk five times higher, the player off the picture for about 10 ticks a run, and splits flipping 9 times a minute against 2. So fix 2 stays its own window, and the switch leaves two players exactly as main.
+- **It acted only in a Pile-On with one player in it,** until calm-two (2026-12-12, below). A first try at two players (each pane framing its own focus, the one view keeping two seats in their keep boxes) made two-player Pile-On worse: jerk five times higher, the player off the picture for about 10 ticks a run, and splits flipping 9 times a minute against 2. So fix 2 stays its own window, and the switch leaves two players exactly as main.
 - **The blow push is rationed** under the switch (your own big blows, at most one every 10 s). This wasn't in the plan: each push is a zoom in and out, and with the pushes on, line 6 failed.
 - **Two lines the camera can't meet alone:**
   - A wind-up at you that begins outside the picture happens 0 to 3 times a minute, because the picture no longer holds every enemy in reach. The stand-in's "enemies only wind up where you can see them" is the sim-side answer.
@@ -175,3 +175,16 @@ The follower does two things: it eases toward where the picture should be (its *
 | The player did nothing: hard starts / turns of the drift | 2.6 / 0 | 1.1 / 0 |
 
 **It is a ratchet** (`HARD_MAX`): these numbers with a little to spare, as a change to the fight reshuffles the matches. Lower it when the camera gets better; never raise it to pass.
+
+## Two players, 2026-12-12 (calm-two: step 1 of `pile-on-two-players-plan.md`)
+
+While both players are in one view, the calm follower holds the two of them in a shared middle box (0.35 to 0.67 across, 0.34 to 0.76 down), and nothing else moves it: no enemy, not even the one either is fighting. The split is still today's, decided by how far apart they are, and so is each half while it is open.
+
+- **It lands in the middle.** While both stay in the box the picture rests. Once one leaves it, the picture goes on until the pair is back in the middle, not just inside the box's edge. While neither has gone anywhere for 0.6 s it drifts to the middle, slowly. The first version stopped at the edge, so the fight sat in an outer third 40% of the time, with enemies under the planet map (Rendering, `docs/rendering/runs/fac7f3815/calm-two/`).
+- **It comes in when they do.** They are drawn at one size, about 8.9% of the height, whoever is near. The picture pulls back as they part and comes in again, eased, as soon as they are together. The first version waited, as the one-player view does, and could stay too wide for 14 seconds.
+- **It takes up a lunge gently:** a player's own pace is picked up at no more than 10 widths a second squared, and no more than 1 width a second of it. The edge still keeps him in.
+- **The shared view stays the follower's while the split opens and closes,** so it never changes hands on screen. What the picture was off its aim as the follower takes over melts away, and never pushes a player past the edge.
+- **The split may open at once** only when the two fill most of the view *and* are flying apart. Judged on distance alone, two players standing 18 body heights apart had the split open and shut every second and a half. While they fly apart, the zoom on the screen is what counts: it comes out no faster than the comfort limit, so it trails the view's own.
+- **A half's own aim can step in one tick** as the split opens or closes. The momentum used to hide that; now the picture keeps the pace it had, and what it is off melts.
+- **An angled shot's height** is eased to as it begins, not jumped to. (The one-player view still jumps there; it was left alone, as calm-two changes nothing for one player.)
+- `CamParams.POC_TWO` turns it off.

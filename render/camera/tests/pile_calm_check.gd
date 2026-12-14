@@ -3,7 +3,18 @@ extends SceneTree
 ## data/camera/swing.json pieces.pileOnCalm), read against the stand-in's pass lines (docs/ep/proposals/pile-on-feel.md section 1, as
 ## the plan's review took them). Simulation's gate setup and the gates' own pad on seat 0 (as horde_view_read.gd drives it), seat 1 away,
 ## Reduce flashing on; seeds 1000 to 1002, 2400 ticks each; then a calmer stand-and-fight player; then the kept target on. Rows:
-##   inert     a 1v1, and a Pile-On with two players, are the same picture with the switch on as off, every tick (fix 2 waits)
+##   inert     a 1v1 is the same picture with the switch on as off, every tick; so is a Pile-On with two players once calm-two is off
+##   two       calm-two (docs/camera/pile-on-two-players-plan.md, step 1): two players, the calm shared view beside the ordinary camera on the same
+##             matches. Together (the gates' pads): neither player ever off the picture, the drift turning at most a quarter as often, half the
+##             travel or less, the split opening no more often, nothing violent when both did nothing, no blow from an enemy never in a picture.
+##             And where the fight stands while one view holds them (Rendering's lines, docs/rendering/runs/fac7f3815/calm-two): their middle in an outer
+##             third at most TWO_EDGE of the time, an enemy in the fight under the interface no more than with the ordinary camera (and 1 in 100),
+##             and the fighters never under TWO_SMALL of the height for longer than TWO_EASE ticks while they're within 6 body heights.
+##             The size (the sim held): the two part and come back, from 10 to 26 body heights; 2 s later the fighters are the size they were (within 8 in 100); and never under TWO_SMALL with one up to 6 over the other.
+##             Split up on purpose (10 to 40 body heights apart and back, _roam): off the picture no more than with the ordinary camera, half
+##             the turns or less, and the split opening at most a quarter more often (over wider reads it's level: where it opens more here, the ordinary
+##             camera lost a player instead). Standing apart: the sim held, the two put 10 to 30 body heights apart
+##             (coming from split and from together), the split settles: at most one change, and none after 3 s
 ##   off       never off the picture, and in the middle 70% by 75% at least 98% of the time
 ##   focus     changes of the focus you didn't cause that move the picture (the new focus outside his keep box, the old one still in the fight)
 ##             at most 6 a minute, never two inside 2 s (a hand-off after a knock-out, or to a target you took, is earned: counted apart)
@@ -37,6 +48,7 @@ extends SceneTree
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
 ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
+## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail).
 ## --wind: the wind-up, blows and hard rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
 ## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
 ## The last line is "pile_calm_check: N checks passed" or the count failed.
@@ -51,6 +63,11 @@ const HARD_BIG: float = 0.5   # the hard row: a violent start, widths a second g
 # by the data's kept target: off (main's data), on (Orb's build)
 # (2026-12-12: 57.0, 19.9, 0.4, 2.63, 0 and 57.4, 23.3, 2.3, 1.13, 0; a quarter, or two in the 2.7 minutes, to spare)
 const HARD_MAX: Dictionary = {false: [71.5, 25.0, 1.2, 3.4, 0.8], true: [72.0, 29.5, 3.1, 1.9, 0.8]}
+const TWO_EDGE: float = 0.05   # two: ... the most of the time their middle may be in an outer third
+const TWO_SMALL: float = 0.07  # ... the least the fighters' height may be while they're together, of the picture's ...
+const TWO_EASE: int = 60       # ... ... but for the ease back in, ticks (main: 57 in Rendering's read)
+const UI_MAP := Vector3(123.0, 199.0, 70.0)   # ... the interface's left column at 1280 by 720, as Rendering read it off the screen: the planet map (its middle, its radius) ...
+const UI_BOXES: Array = [Rect2(50, 32, 256, 68), Rect2(50, 388, 188, 182)]   # ... the plate, the buttons and the help card
 const SEEN_TICKS: int = 12   # --roof: a roof contact is seen if its point is in the picture on its tick or within this many after (Game Design 8c)
 
 var fails: int = 0
@@ -58,6 +75,7 @@ var checks: int = 0
 var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
 var neg: bool = false      # --negative-control
 var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
+var two_old: bool = false     # --two-old: no calm shared view for two
 var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
 var carried: int = 0       # Encounter's carries over a --flight run
 
@@ -224,6 +242,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
 	rig.flash_reduced = true
 	rig.pile_calm = calm
 	rig.wind_move = rig.wind_move or wind_back
+	rig.calm_two = rig.calm_two and not two_old
 	rig.focus_ease = rig.focus_ease and not focus_old
 	rig.reset(S, VW, VH)
 	return rig
@@ -580,6 +599,286 @@ func _hard_rows(rs: Array, kept: bool) -> void:
 	ok(float(v[3]) <= float(lim[3]) + 1e-6 and float(v[4]) <= float(lim[4]) + 1e-6, "hard: a minute, the player doing nothing: %.2f hard starts (at most %.2f), %.2f turns of the drift (%.2f)" % [v[3], lim[3], v[4], lim[4]])
 
 
+## A pair that splits up on purpose: together for a while, then each takes his own way to 10 to 40 body heights apart, fights there, and they fly
+## back together. `state` is the pair's own: {from, gap, phase, side}.
+static func _roam(S: SimState, pads: Array, st: Dictionary, t: int, sd: int) -> Array:
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	var out: Array = [_intent(S, pads[0], t), _intent(S, pads[1], t)]
+	var up: bool = not A.out and not B.out and A.hd.phase != 7 and B.hd.phase != 7
+	var gap: float = absf(SimWrap.sdx(A.x, B.x)) / CamParams.BODY_H
+	if st.is_empty():
+		st.phase = 0
+		st.until = 180
+		st.n = 0
+	if st.phase == 0 and t >= int(st.until):   # together long enough: apart
+		st.phase = 1
+		st.gap = 10.0 + 30.0 * _r(sd, "roam.gap", int(st.n))
+		st.side = 1.0 if SimWrap.sdx(A.x, B.x) >= 0.0 else -1.0
+		st.until = t + 360
+	elif st.phase == 1 and (gap >= float(st.gap) or t >= int(st.until)):   # there: each fights what comes
+		st.phase = 2
+		st.until = t + 180 + int(180.0 * _r(sd, "roam.stay", int(st.n)))
+	elif st.phase == 2 and t >= int(st.until):   # back together
+		st.phase = 3
+		st.until = t + 420
+	elif st.phase == 3 and (gap <= 4.0 or t >= int(st.until)):
+		st.phase = 0
+		st.n = int(st.n) + 1
+		st.until = t + 120 + int(180.0 * _r(sd, "roam.rest", int(st.n)))
+	if up and (st.phase == 1 or st.phase == 3):
+		for s in range(2):
+			var i := SimIntent.new()
+			i.mode = 0
+			var to: float = float(st.side) * (1.0 if s == 1 else -1.0)
+			if st.phase == 3:
+				to = (1.0 if SimWrap.sdx(A.x, B.x) >= 0.0 else -1.0) * (-1.0 if s == 1 else 1.0)
+			i.mx = to
+			i.my = clampf((float(S.fighters[1 - s].y) - float(S.fighters[s].y)) / 400.0, -1.0, 1.0) if st.phase == 3 else 0.0
+			i.dash = gap > 12.0 or st.phase == 1
+			out[s] = i
+	return out
+
+
+## Whether pane i really draws f's chest: inside the screen, and on the pane's own side of the divider.
+static func _drawn(fr: SplitFrame, i: int, f) -> bool:
+	if not fr.shows(i):
+		return false
+	var p: Vector2 = fr.screen_pos(i, f.x, f.y + CamParams.CHEST, float(f.z))
+	if p.x < 0.0 or p.x > VW or p.y < 0.0 or p.y > VH:
+		return false
+	var w: float = fr.weight1(p)
+	if (w if i == 1 else 1.0 - w) >= 0.5:
+		return true
+	# a body the line runs through is drawn, half in each picture: his chest up to half his width (0.15 of his height) past it
+	return absf((p - fr.c).dot(fr.n)) <= 0.15 * CamParams.BODY_H * float(fr.cam_z[i])
+
+
+## One two-player match with both cameras on it: [the ordinary one, calm-two], each {n, off, turns, travel, opens, violent, blows, never}.
+func _two_run(roam: bool, seed: int, ticks: int) -> Array:
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = "medium"
+	su = WorldDefault.apply(su, seed, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, su)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var pads: Array = []
+	for s in range(2):
+		var p := Pad.new()
+		p.seat = s
+		p.seed = seed * 31 + s
+		pads.append(p)
+	var st: Dictionary = {}
+	var R: Array = []
+	var O: Array = []
+	var Q: Array = []
+	for c in range(2):
+		var g: SplitRig = _rig(S, true)
+		g.calm_two = g.calm_two and c == 1
+		R.append(g)
+		O.append({"n": 0, "off": 0, "turns": 0, "travel": 0.0, "opens": 0, "violent": 0, "blows": 0, "never": 0, "one": 0, "edge": 0, "foe": 0, "small": 0})
+		Q.append({"prev": null, "v": Vector2.ZERO, "ema": 0.0, "ds": 0, "split": false, "seen": {}})
+	var acted: int = -99
+	var at: Array = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
+	for t in range(ticks):
+		SimCore.step(S, _roam(S, pads, st, t, seed) if roam else [_intent(S, pads[0], t), _intent(S, pads[1], t)])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var came: bool = false
+		for e in ev:
+			if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_pack":
+				came = true
+		for s in range(2):
+			var P = S.fighters[s]
+			var own: float = Vector2(SimWrap.sdx(at[s].x, P.x), float(P.y) - at[s].y).length() / VW * 60.0
+			at[s] = Vector2(float(P.x), float(P.y))
+			if P.rush != null or (P.hd != null and int(P.hd.at) != 0) or (own > 0.3 and (P.state == "free" or P.state == "charging")):
+				acted = t
+		for c in range(2):
+			var o: Dictionary = O[c]
+			var q: Dictionary = Q[c]
+			R[c].step(S, VW, VH, ev)
+			var fr: SplitFrame = R[c].current()
+			o.n += 1
+			if fr.sep > 0.5 and not bool(q.split):
+				o.opens += 1
+			q.split = fr.sep > 0.5
+			if fr.sep <= 0.0:
+				o.one += 1
+				var mid := Vector2.ZERO
+				var foe: bool = false
+				for k in range(S.fighters.size()):
+					var f = S.fighters[k]
+					if f.out or (k >= SimHorde.seats and (int(f.hd.phase) < 2 or int(f.hd.phase) > 5)):
+						continue
+					var p: Vector2 = fr.screen_pos(0, f.x, f.y + CamParams.CHEST, float(f.z))
+					if k < 2:
+						mid += p * 0.5
+					elif p.distance_to(Vector2(UI_MAP.x, UI_MAP.y)) < UI_MAP.z or UI_BOXES.any(func(b): return b.has_point(p)):
+						foe = true
+				o.edge += 1 if mid.x < VW / 3.0 or mid.x > VW * 2.0 / 3.0 else 0
+				o.foe += 1 if foe else 0
+				var near: bool = maxf(absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)), absf(S.fighters[0].y - S.fighters[1].y)) <= 6.0 * CamParams.BODY_H
+				q.run = int(q.get("run", 0)) + 1 if near and CamParams.BODY_H * float(fr.cam_z[0]) / VH < TWO_SMALL else 0
+				o.small = maxi(int(o.small), int(q.run))
+			for s in range(2):
+				var P = S.fighters[s]
+				if not P.out and int(P.hd.phase) != 7 and not (_drawn(fr, 0, P) or _drawn(fr, 1, P)):
+					o.off += 1
+			for k in range(SimHorde.seats, SimHorde.placeEnd()):
+				var W = S.fighters[k]
+				var vis: bool = not W.out and (_drawn(fr, 0, W) or _drawn(fr, 1, W))
+				if not W.out and int(W.hd.phase) == 3:
+					q.seen[k] = [int(W.hd.at), (int(q.seen[k][1]) if q.seen.has(k) else 0) + (1 if vis else 0)]
+				elif q.seen.has(k):
+					if came and int(q.seen[k][0]) <= S.tick:
+						o.blows += 1
+						if int(q.seen[k][1]) == 0 and not vis:
+							o.never += 1
+					q.seen.erase(k)
+			if q.prev != null and not fr.cut:
+				var v := Vector2(SimWrap.sdx(float(q.prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(q.prev.cam_y[0])) * float(fr.cam_z[0]) / VW * 60.0
+				o.travel += v.length() / 60.0
+				if (v - q.v).length() > HARD_BIG and t - acted > 15:
+					o.violent += 1
+				q.v = v
+				q.ema += (v.x - float(q.ema)) * (1.0 - exp(-1.0 / 15.0))
+				if absf(float(q.ema)) > 0.03:
+					var sg: int = 1 if float(q.ema) > 0.0 else -1
+					if int(q.ds) != 0 and sg != int(q.ds):
+						o.turns += 1
+					q.ds = sg
+			q.prev = fr.duplicate()
+	SimCore.dispose(S)
+	return O
+
+
+## The two rows (see the head): together, then split up on purpose.
+func _two_rows(kept: bool) -> void:
+	DirInterrupt.data().target.enabled = kept
+	for roam in [false, true]:
+		var a := {}
+		var b := {}
+		for seed in ([1002, 1005] if roam else [1000, 1004]):
+			var O: Array = _two_run(roam, seed, 3000)
+			for k in O[0].keys():
+				a[k] = maxi(a.get(k, 0), O[0][k]) if k == "small" else a.get(k, 0) + O[0][k]
+				b[k] = maxi(b.get(k, 0), O[1][k]) if k == "small" else b.get(k, 0) + O[1][k]
+		var m: float = float(a.n) / 3600.0
+		var said: String = "(%.1f minutes; the ordinary camera in brackets): off the picture %d ticks (%d), turns %.1f a minute (%.1f), travel %.1f widths a minute (%.1f), the split opens %d times (%d), violent with both idle %d (%d), blows from an enemy never in a picture %d of %d (%d)" % [m, b.off, a.off, b.turns / m, a.turns / m, b.travel / m, a.travel / m, b.opens, a.opens, b.violent, a.violent, b.never, b.blows, a.never]
+		if roam:
+			ok(b.off <= a.off and b.turns * 2 <= a.turns and float(b.opens) <= 1.25 * float(a.opens) and b.never == 0, "two, split up " + said)
+		else:
+			ok(b.off == 0 and b.turns * 4 <= a.turns and b.travel * 2.0 <= a.travel and b.opens <= a.opens and b.violent == 0 and b.never == 0 and b.blows >= 20, "two, together " + said)
+			var eb: float = float(b.edge) / maxf(b.one, 1)
+			var fa: float = float(a.foe) / maxf(a.one, 1)
+			var fb: float = float(b.foe) / maxf(b.one, 1)
+			ok(eb <= TWO_EDGE and fb <= fa + 0.01 and b.small <= TWO_EASE, "two, the middle (the ordinary camera in brackets): their middle in an outer third %.1f%% of the time (%.1f%%), an enemy in the fight under the interface %.1f%% (%.1f%%), the fighters under %.0f%% of the height while together for %d ticks at the longest (%d)" % [100.0 * eb, 100.0 * a.edge / maxf(a.one, 1), 100.0 * fb, 100.0 * fa, 100.0 * TWO_SMALL, b.small, a.small])
+	DirInterrupt.data().target.enabled = false
+	_two_stand()
+	_two_size()
+
+
+## Two players standing apart (the sim held): the split must settle, whatever the distance and whichever way they came.
+func _two_stand() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	var y0: float = float(S.fighters[0].y)
+	var bad: PackedStringArray = PackedStringArray()
+	var n := 0
+	for up in [0.0, 4.0]:   # (level, and one 4 body heights over the other)
+		S.fighters[1].y = y0 + up * CamParams.BODY_H
+		for from in [45.0, 2.0]:
+			for gap in range(10, 31, 2):
+				var rig: SplitRig = _rig(S, true)
+				S.fighters[1].x = SimWrap.wrap(x0 + from * CamParams.BODY_H)
+				rig.reset(S, VW, VH)
+				for i in range(300):
+					rig.step(S, VW, VH, [])
+				var flips := 0
+				var late := 0
+				var was: bool = rig.split_wanted
+				for i in range(900):
+					var g: float = lerpf(from, float(gap), clampf(float(i) / 60.0, 0.0, 1.0))   # (there in a second)
+					S.fighters[1].x = SimWrap.wrap(x0 + g * CamParams.BODY_H)
+					rig.step(S, VW, VH, [])
+					if rig.split_wanted != was:
+						flips += 1
+						if i > 240:
+							late += 1
+					was = rig.split_wanted
+				n += 1
+				if flips > 1 or late > 0:
+					bad.append("%d bh from %d, %d up: %d changes, %d after 3 s" % [gap, int(from), int(up), flips, late])
+	SimCore.dispose(S)
+	ok(bad.is_empty(), "two, standing apart: the split settles in all %d cases%s" % [n, "" if bad.is_empty() else ": NOT " + "; ".join(bad)])
+
+
+## Two players who part and come back (the sim held): the picture comes back in with them.
+func _two_size() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	S.fighters[1].y = S.fighters[0].y
+	var bad: PackedStringArray = PackedStringArray()
+	var n := 0
+	var least := 1.0
+	var first := 0.0
+	for gap in range(10, 27, 2):
+		var rig: SplitRig = _rig(S, true)
+		S.fighters[1].x = SimWrap.wrap(x0 + 2.0 * CamParams.BODY_H)
+		rig.reset(S, VW, VH)
+		var was := 0.0
+		var wide := 1.0
+		var now := 0.0
+		for i in range(1300):
+			# out in 0.7 s, there for 1 s, back in 0.7 s: once to 20 body heights first (a match opens closer in than it settles), then the case
+			var g1: float = smoothstep(60.0, 102.0, float(i)) * (1.0 - smoothstep(162.0, 204.0, float(i)))
+			var g: float = smoothstep(800.0, 842.0, float(i)) * (1.0 - smoothstep(902.0, 944.0, float(i)))
+			S.fighters[1].x = SimWrap.wrap(x0 + (2.0 + 18.0 * g1 + (float(gap) - 2.0) * g) * CamParams.BODY_H)
+			rig.step(S, VW, VH, [])
+			now = CamParams.BODY_H * float(rig.current().cam_z[0]) / VH
+			if i == 799:
+				was = now
+			if i >= 800:
+				wide = minf(wide, now)
+			if i == 944 + 120:
+				break
+		n += 1
+		first = was
+		least = minf(least, wide)
+		if now < was * 0.92 or now < TWO_SMALL or rig.current().sep > 0.0:
+			bad.append("%d bh: %.1f%% before, %.1f%% after" % [gap, 100.0 * was, 100.0 * now])
+	for up in [3.0, 4.5, 6.0]:
+		# ... and one over the other, for 5 s
+		var rig: SplitRig = _rig(S, true)
+		S.fighters[1].x = SimWrap.wrap(x0 + CamParams.BODY_H)
+		S.fighters[1].y = float(S.fighters[0].y)
+		rig.reset(S, VW, VH)
+		for i in range(540):
+			S.fighters[1].y = float(S.fighters[0].y) + up * smoothstep(60.0, 120.0, float(i)) * CamParams.BODY_H
+			rig.step(S, VW, VH, [])
+		var tall: float = CamParams.BODY_H * float(rig.current().cam_z[0]) / VH
+		n += 1
+		if tall < TWO_SMALL:
+			bad.append("one %.1f bh over the other: %.1f%%" % [up, 100.0 * tall])
+	SimCore.dispose(S)
+	ok(bad.is_empty() and least < 0.93 * first, "two, the size: they part and come back, and 2 s later the fighters are their size again (%.1f%% of the height; as small as %.1f%% between) in all %d cases%s" % [100.0 * first, 100.0 * least, n, "" if bad.is_empty() else ": NOT " + "; ".join(bad)])
+
+
 ## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
 ## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
 func _refocus_row() -> void:
@@ -923,6 +1222,12 @@ func _init() -> void:
 		quit(1 if fails > 0 else 0)
 		return
 	wind_back = OS.get_cmdline_user_args().has("--wind-move")
+	two_old = OS.get_cmdline_user_args().has("--two-old")
+	if OS.get_cmdline_user_args().has("--two"):
+		_two_rows(kept)
+		print("pile_calm_check: two rows %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(1 if fails > 0 else 0)
+		return
 	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
 	if OS.get_cmdline_user_args().has("--refocus"):
 		_refocus_row()
@@ -952,9 +1257,13 @@ func _init() -> void:
 	var d_on: Dictionary = _run(1000, "", false, true, 1200, true)
 	var d_off: Dictionary = _run(1000, "", false, false, 1200, true)
 	ok(d_on.frames == d_off.frames, "inert: a 1v1 is the same picture with the switch on as off (1200 ticks)")
+	var two_was: bool = two_old
+	two_old = true
 	var t_on: Dictionary = _run(1000, "two", kept, true, 1200)
 	var t_off: Dictionary = _run(1000, "two", kept, false, 1200)
-	ok(t_on.frames == t_off.frames, "inert: a two-player Pile-On is the same picture with the switch on as off (1200 ticks; fix 2 waits)")
+	two_old = two_was
+	ok(t_on.frames == t_off.frames, "inert: with calm-two off, a two-player Pile-On is the same picture with the switch on as off (1200 ticks)")
+	_two_rows(kept)
 	var off0: Dictionary = _run(1000, "gate", kept, false, TICKS)
 	var rs: Array = []
 	for seed in [1000, 1001, 1002]:

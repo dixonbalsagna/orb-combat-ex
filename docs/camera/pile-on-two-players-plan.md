@@ -62,3 +62,12 @@ Scripted players who stay close. Two people may split up far more, so the 2% cou
 1. A yes to this order.
 2. Rendering's town scene, or their word that they'll take the reading.
 3. A recorded two-player match, if there is one.
+
+## Step 1, done and stopped (2026-12-13)
+
+Built with step 2's handover, which it turned out to need. The first version (2026-12-12) didn't pass the look gate: the picture could stay too wide after the players had parted, and the fight parked at the edge. The second fixes both. The figures are in `docs/camera/pending/calm-two/`.
+
+- **Together, it meets every line** I can measure. The flash reading and the look are Rendering's.
+- **Split up on purpose, it beats today but misses lines:** a player is still off the picture at times, hard starts are above the one-player camera's, and direction changes are above a quarter of today's.
+- **What is left is in the halves of the split** while they open and once they are open. Step 1 leaves those as they are.
+- **Step 4 comes next** (the EP, 2026-12-12): a calm follower in each half.

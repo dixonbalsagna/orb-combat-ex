@@ -1,0 +1,138 @@
+== the two-player rows, Orb's state
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 7.8 a minute (123.0), travel 6.3 widths a minute (27.7), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 62 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 1.3% of the time (0.3%), an enemy in the fight under the interface 0.5% (0.1%), the fighters under 7% of the height while together for 0 ticks at the longest (21)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 24 ticks (111), turns 31.2 a minute (99.6), travel 17.1 widths a minute (32.4), the split opens 11 times (12), violent with both idle 0 (1), blows from an enemy never in a picture 0 of 84 (0)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (8.9% of the height; as small as 4.7% between) in all 12 cases
+pile_calm_check: two rows passed
+exit 0
+== the two-player rows on the first version (must fail), Orb's state
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 1.8 a minute (123.0), travel 4.0 widths a minute (27.7), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 62 (0)
+FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 59.9% of the time (0.3%), an enemy in the fight under the interface 10.1% (0.1%), the fighters under 7% of the height while together for 576 ticks at the longest (21)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 54 ticks (111), turns 26.4 a minute (99.6), travel 15.8 widths a minute (32.4), the split opens 11 times (12), violent with both idle 0 (1), blows from an enemy never in a picture 0 of 84 (0)
+ok    two, standing apart: the split settles in all 44 cases
+FAIL  two, the size: they part and come back, and 2 s later the fighters are their size again (11.2% of the height; as small as 5.5% between) in all 12 cases: NOT 10 bh: 11.2% before, 8.1% after; 12 bh: 11.2% before, 7.6% after; 14 bh: 11.2% before, 6.1% after; 16 bh: 11.2% before, 5.5% after; 18 bh: 11.2% before, 7.3% after; one 6.0 bh over the other: 6.4%
+pile_calm_check: two rows FAILED
+exit 1
+== the two-player rows with main's camera put back (must fail), Orb's state
+FAIL  two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 123.0 a minute (123.0), travel 27.7 widths a minute (27.7), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 62 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 0.3% of the time (0.3%), an enemy in the fight under the interface 0.1% (0.1%), the fighters under 7% of the height while together for 21 ticks at the longest (21)
+FAIL  two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 111 ticks (111), turns 99.6 a minute (99.6), travel 32.4 widths a minute (32.4), the split opens 12 times (12), violent with both idle 1 (1), blows from an enemy never in a picture 0 of 84 (0)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (11.3% of the height; as small as 6.4% between) in all 12 cases
+pile_calm_check: two rows FAILED
+exit 1
+== pile_calm_check, whole, Orb's state
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 7.8 a minute (123.0), travel 6.3 widths a minute (27.7), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 62 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 1.3% of the time (0.3%), an enemy in the fight under the interface 0.5% (0.1%), the fighters under 7% of the height while together for 0 ticks at the longest (21)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 24 ticks (111), turns 31.2 a minute (99.6), travel 17.1 widths a minute (32.4), the split opens 11 times (12), violent with both idle 0 (1), blows from an enemy never in a picture 0 of 84 (0)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (8.9% of the height; as small as 4.7% between) in all 12 cases
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 61 ticks the same after it (landed at tick 166), the matches part at tick 221, after the landing (Simulation's slot order at a landing)
+pile_calm_check: 50 checks passed
+exit 0
+== horde_view_read --calm, 12 runs, Orb's state
+FAIL  run 10 (seed 1010, medium, join, reduced): a seat out of the picture 21 ticks (slot 1 ticks 3078 to 3098, split sep 1.00, phase 2, free)
+horde_view_read: 1 of 72 checks FAILED
+exit 1
+== target_frame_check, Orb's state
+target_frame_check: 36 checks passed
+exit 0
+== the two-player rows, main's data
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 19.2 a minute (93.0), travel 12.4 widths a minute (30.8), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 4.5% of the time (1.4%), an enemy in the fight under the interface 0.3% (0.4%), the fighters under 7% of the height while together for 13 ticks at the longest (54)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (91), turns 32.4 a minute (86.4), travel 16.6 widths a minute (30.5), the split opens 13 times (12), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 67 (0)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (8.9% of the height; as small as 4.7% between) in all 12 cases
+pile_calm_check: two rows passed
+exit 0
+== the two-player rows on the first version (must fail), main's data
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 9.6 a minute (93.0), travel 8.8 widths a minute (30.8), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0)
+FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 34.7% of the time (1.4%), an enemy in the fight under the interface 3.0% (0.4%), the fighters under 7% of the height while together for 429 ticks at the longest (54)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (91), turns 31.2 a minute (86.4), travel 15.1 widths a minute (30.5), the split opens 14 times (12), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 67 (0)
+ok    two, standing apart: the split settles in all 44 cases
+FAIL  two, the size: they part and come back, and 2 s later the fighters are their size again (7.3% of the height; as small as 4.5% between) in all 12 cases: NOT 14 bh: 7.3% before, 6.1% after; 16 bh: 7.3% before, 5.6% after; 18 bh: 7.3% before, 5.0% after; 20 bh: 7.3% before, 4.5% after
+pile_calm_check: two rows FAILED
+exit 1
+== the two-player rows with main's camera put back (must fail), main's data
+FAIL  two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 93.0 a minute (93.0), travel 30.8 widths a minute (30.8), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 1.4% of the time (1.4%), an enemy in the fight under the interface 0.4% (0.4%), the fighters under 7% of the height while together for 54 ticks at the longest (54)
+FAIL  two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 91 ticks (91), turns 86.4 a minute (86.4), travel 30.5 widths a minute (30.5), the split opens 12 times (12), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 67 (0)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (10.0% of the height; as small as 5.7% between) in all 12 cases
+pile_calm_check: two rows FAILED
+exit 1
+== pile_calm_check, whole, main's data
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 19.2 a minute (93.0), travel 12.4 widths a minute (30.8), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 4.5% of the time (1.4%), an enemy in the fight under the interface 0.3% (0.4%), the fighters under 7% of the height while together for 13 ticks at the longest (54)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (91), turns 32.4 a minute (86.4), travel 16.6 widths a minute (30.5), the split opens 13 times (12), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 67 (0)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (8.9% of the height; as small as 4.7% between) in all 12 cases
+ok    carry 1000 two, switch on, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing), it was the focus
+ok    carry 1000 two, switch off, fall 1: carried 2 -> 5 at tick 160, 49 ticks the same after it (landed at tick 166), the matches part at tick 209, after the landing (Simulation's slot order at a landing)
+pile_calm_check: 50 checks passed
+exit 0
+== target_frame_check, main's data
+target_frame_check: 36 checks passed
+exit 0
+== Rendering's read, planet 7 then planet 3 (two_camera_read.gd.txt)
+two players, planet 7, seeds 1 to 16, 1800 ticks each
+main      size 9.6, smallest tenth 7.8, smallest 5.5; together, under 7%: 2.5% of ticks, longest 57 | edge 1.2% | covered: a player 0.2%, an enemy 1.1% | still 3% | split opens 10, 1148 ticks
+calm-two  size 8.9, smallest tenth 8.8, smallest 4.8; together, under 7%: 0.5% of ticks, longest 51 | edge 0.6% | covered: a player 0.7%, an enemy 0.8% | still 47% | split opens 4, 482 ticks
+--
+two players, planet 3, seeds 1 to 8, 1800 ticks each
+main      size 9.8, smallest tenth 8.3, smallest 5.7; together, under 7%: 1.8% of ticks, longest 46 | edge 0.7% | covered: a player 1.9%, an enemy 0.9% | still 5% | split opens 1, 104 ticks
+calm-two  size 8.9, smallest tenth 8.9, smallest 6.3; together, under 7%: 0.3% of ticks, longest 30 | edge 0.9% | covered: a player 0.8%, an enemy 0.3% | still 61% | split opens 0, 0 ticks
+== the pale towers lunge: this version, then the first
+TOWERS main ticks 680 to 760: fastest 1.97 widths a second, 0.79 widths in all, 11 ticks over 1
+TOWERS calm-two ticks 680 to 760: fastest 1.26 widths a second, 0.49 widths in all, 4 ticks over 1
+TOWERS main ticks 680 to 760: fastest 1.97 widths a second, 0.79 widths in all, 11 ticks over 1
+TOWERS calm-two ticks 680 to 760: fastest 2.21 widths a second, 0.56 widths in all, 10 ticks over 1
+== together and split up, 18 matches each
+main                   split up  18 minutes: off the picture 1488 ticks {'opening': 1089, 'open': 204, 'closing': 189, 'one view': 6} | hard starts 55.7 a minute (idle 2.11) | violent 1.0 (idle 0.00) | direction changes 97.4 | travel 32.8 widths | still 10% | split opens or closes 13.33 | height 8.6% | enemy hidden at most 17 ticks | never seen 0 of 882 blows | sharpest start at an opening or closing 2.89
+main                   together  18 minutes: off the picture 53 ticks {'opening': 7, 'open': 0, 'closing': 46, 'one view': 0} | hard starts 11.3 a minute (idle 1.50) | violent 0.3 (idle 0.06) | direction changes 113.6 | travel 28.7 widths | still 18% | split opens or closes 2.11 | height 9.8% | enemy hidden at most 19 ticks | never seen 0 of 802 blows | sharpest start at an opening or closing 0.96
+calm-two               split up  18 minutes: off the picture 628 ticks {'opening': 360, 'open': 268, 'closing': 0, 'one view': 0} | hard starts 83.4 a minute (idle 0.17) | violent 2.6 (idle 0.00) | direction changes 35.0 | travel 18.4 widths | still 22% | split opens or closes 13.22 | height 8.2% | enemy hidden at most 17 ticks | never seen 0 of 882 blows | sharpest start at an opening or closing 4.89
+calm-two               together  18 minutes: off the picture 0 ticks {'opening': 0, 'open': 0, 'closing': 0, 'one view': 0} | hard starts 36.7 a minute (idle 0.00) | violent 0.2 (idle 0.00) | direction changes 12.0 | travel 7.3 widths | still 44% | split opens or closes 0.67 | height 8.8% | enemy hidden at most 6 ticks | never seen 0 of 802 blows | sharpest start at an opening or closing 0.59
+== one player, every tick (Orb's state; before and after are the same)
+DG gate calm true duel false seed 1000 ticks 2400 digest 1425225722
+DG gate calm true duel false seed 1001 ticks 2400 digest 3402590850
+DG gate calm true duel false seed 1002 ticks 2400 digest 460716219
+DG gate calm true duel false seed 1003 ticks 2400 digest 197101014
+DG stand calm true duel false seed 1000 ticks 2400 digest 2898408869
+DG stand calm true duel false seed 1001 ticks 2400 digest 391867672
+DG stand calm true duel false seed 1002 ticks 2400 digest 3359669887
+DG stand calm true duel false seed 1003 ticks 2400 digest 3192877287
+DG gate calm false duel false seed 1000 ticks 2400 digest 177112160
+DG gate calm false duel false seed 1001 ticks 2400 digest 3645981421
+DG gate calm false duel false seed 1002 ticks 2400 digest 3472325415
+DG gate calm false duel false seed 1003 ticks 2400 digest 148828972
+DG gate calm true duel true seed 1000 ticks 2400 digest 1382067763
+DG gate calm true duel true seed 1001 ticks 2400 digest 3113319615
+DG gate calm true duel true seed 1002 ticks 2400 digest 964477687
+DG gate calm true duel true seed 1003 ticks 2400 digest 224589502
+DG two calm false duel false seed 1000 ticks 2400 digest 3693634917
+DG two calm false duel false seed 1001 ticks 2400 digest 1932644244
+DG two calm false duel false seed 1002 ticks 2400 digest 2608820270
+DG two calm false duel false seed 1003 ticks 2400 digest 3523970052
+== one player, every tick (main's data; before and after are the same)
+DG gate calm true duel false seed 1000 ticks 2400 digest 3453222911
+DG gate calm true duel false seed 1001 ticks 2400 digest 2179586233
+DG gate calm true duel false seed 1002 ticks 2400 digest 2696859464
+DG gate calm true duel false seed 1003 ticks 2400 digest 2180740333
+DG stand calm true duel false seed 1000 ticks 2400 digest 3625820817
+DG stand calm true duel false seed 1001 ticks 2400 digest 1516647267
+DG stand calm true duel false seed 1002 ticks 2400 digest 2174808013
+DG stand calm true duel false seed 1003 ticks 2400 digest 3445789308
+DG gate calm false duel false seed 1000 ticks 2400 digest 3367939882
+DG gate calm false duel false seed 1001 ticks 2400 digest 2620716004
+DG gate calm false duel false seed 1002 ticks 2400 digest 100721032
+DG gate calm false duel false seed 1003 ticks 2400 digest 3313779326
+DG gate calm true duel true seed 1000 ticks 2400 digest 252440428
+DG gate calm true duel true seed 1001 ticks 2400 digest 2231051176
+DG gate calm true duel true seed 1002 ticks 2400 digest 2329386139
+DG gate calm true duel true seed 1003 ticks 2400 digest 3261705824
+DG two calm false duel false seed 1000 ticks 2400 digest 2226483488
+DG two calm false duel false seed 1001 ticks 2400 digest 4213107547
+DG two calm false duel false seed 1002 ticks 2400 digest 1354568843
+DG two calm false duel false seed 1003 ticks 2400 digest 3114889893

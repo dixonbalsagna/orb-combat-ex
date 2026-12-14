@@ -1360,6 +1360,8 @@ func _apply_solo_follow(S: SimState) -> void:
 
 ## Whether the one-view camera, as it is now, has lost a fighter off its edge: the split opens without waiting.
 func _outside_one_view(S: SimState) -> bool:
+	if _poc_two() and _poc_ok:
+		return _two_strained()   # (calm-two: that view lets neither player out. It moves after this is asked, so a lunge would read as a player lost and open the split on two who stand together)
 	for i in range(2):
 		if i == _brink_win:
 			continue   # the struggle's winner at the brink: off the edge by design, his beam comes in from it
@@ -1376,6 +1378,8 @@ func _outside_one_view(S: SimState) -> bool:
 func _drawn_off(S: SimState) -> bool:
 	if _cur == null or _cur.sep >= 0.5:
 		return false
+	if _poc_two() and _poc_ok:
+		return _two_strained()
 	for i in range(2):
 		if i == _brink_win:
 			continue
@@ -3267,7 +3271,7 @@ func _blow(kind: String, stop_ticks: int) -> void:
 	var amp: float = float(CamParams.BLOW_PUSH[kind]) * (float(CamParams.PACE_BLOW.get(pace, 1.0)) if pacing else 1.0)
 	if amp <= _blow_mult() - 1.0:
 		return
-	if _poc_on():
+	if _poc_on() or _poc_two():
 		if time - _poc_push_t < CamParams.POC_PUSH_GAP:
 			return   # (pile-on-calm: a push at most every POC_PUSH_GAP: in a pile the blows land all the time, and each push is a zoom in and out)
 		_poc_push_t = time
@@ -3669,6 +3673,52 @@ func _poc_on() -> bool:
 	return seats_in == 1
 
 
+## calm-two (docs/camera/pile-on-two-players-plan.md, step 1): whether the calm picture acts with both seats in the match: the one view holds the
+## two players in a shared box and nothing else moves it. The split is as it was, and so is each pane while it is open.
+func _poc_two() -> bool:
+	return calm_two and pile_calm and _horde and _F_out.size() >= 2 and not bool(_F_out[0]) and not bool(_F_out[1])
+
+
+## calm-two: whether the calm view can't go on holding the two players: it holds them only by force (POC_TWO_FORCE), or they fill most of it
+## (POC_TWO_STRAIN) and are flying apart. Standing that far apart isn't strain: the split, opened for it, would shut again and open for ever.
+func _two_strained() -> bool:
+	var need: float = _two_need()
+	var z: float = exp(_poc_pos.z)
+	if need * z > CamParams.POC_TWO_FORCE:
+		return true
+	if _sep_rate <= CamParams.POC_TWO_PARTING:
+		return false
+	# Flying apart, the zoom on the screen counts too: it comes out no faster than the comfort rate, so it trails the view's own, and a player left it
+	# for 13 ticks. (Only then: as the split closes the screen is still tight, and two players standing apart would open it again, for ever.)
+	if _cur != null and _cur.sep < 0.5:
+		z = maxf(z, float(_cur.cam_z[0]))
+	return need * z > CamParams.POC_TWO_STRAIN
+
+
+## calm-two: the goal's step this tick along one way (0 across, 1 up and down), from the least step `s` that has both players in their box (`lo` to
+## `hi`: the steps that do). Once one has left the box the goal goes on until the pair is back in the middle of it (POC_TWO_SETTLE), or the fight would
+## stay parked at the box's edge; and while neither player goes anywhere (POC_TWO_QUIET) it drifts there, slowly.
+func _two_centre(ax: int, s: float, lo: float, hi: float, box: float, span: float) -> float:
+	var mid: float = 0.5 * (lo + hi)   # the step that centres the pair
+	if s != 0.0:
+		_two_go[ax] = true
+	var near: float = CamParams.POC_TWO_SETTLE * span
+	if bool(_two_go[ax]):
+		if absf(mid) <= near:
+			_two_go[ax] = false
+			return s
+		return mid - signf(mid) * near
+	if _two_still >= CamParams.POC_TWO_QUIET and absf(mid) > near:
+		return clampf(mid, -CamParams.POC_TWO_DRIFT * span * DT, CamParams.POC_TWO_DRIFT * span * DT)
+	return s
+
+
+## calm-two: how much of the one view the two players need at zoom 1, inside its hard edges (over 1 / zoom: they don't fit).
+func _two_need() -> float:
+	var k: float = 1.0 - 2.0 * CamParams.POC_HARD
+	return maxf(absf(SimWrap.sdx(_F[0].x, _F[1].x)) / k / vw, absf(float(_F[0].y) - float(_F[1].y)) / k / vh)
+
+
 ## pile-on-calm: whether pack slot k is a seat's focus enemy.
 func _poc_is_focus(k: int) -> bool:
 	return k >= 0 and (k == int(_poc_focus[0]) or k == int(_poc_focus[1]))
@@ -3764,6 +3814,8 @@ func _poc_keep_list() -> Array:
 		if s < _F.size() and not bool(_F_out[s]) and not seen.has(_F[s]):
 			out.append([_F[s], true])
 			seen.append(_F[s])
+	if _poc_two():
+		return out   # (calm-two: the two players, and no enemy)
 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
 		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
 			out.append([_F[k], false])
@@ -3796,11 +3848,23 @@ func _poc_roof_read(S: SimState, events: Array) -> void:
 
 
 ## pile-on-calm: the seats' still box up and down (opened to the keep box while a roof look holds).
+func _poc_sx0() -> float:
+	return CamParams.POC_TWO_X0 if _poc_two() else CamParams.POC_STILL_X0
+
+
+func _poc_sx1() -> float:
+	return CamParams.POC_TWO_X1 if _poc_two() else CamParams.POC_STILL_X1
+
+
 func _poc_sy0() -> float:
+	if _poc_two():
+		return CamParams.POC_TWO_Y0
 	return CamParams.POC_STILL_Y0 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
 
 
 func _poc_sy1() -> float:
+	if _poc_two():
+		return CamParams.POC_TWO_Y1
 	return CamParams.POC_STILL_Y1 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
 
 
@@ -3819,7 +3883,7 @@ func _poc_fits(keep: Array, lz: float) -> bool:
 	for kb in keep:
 		var b = kb[0]
 		var still: bool = bool(kb[1])
-		var iv: Vector2 = _poc_span(SimWrap.sdx(b0.x, b.x), W, CamParams.POC_STILL_X0 if still else CamParams.POC_KEEP_X0, CamParams.POC_STILL_X1 if still else CamParams.POC_KEEP_X1)
+		var iv: Vector2 = _poc_span(SimWrap.sdx(b0.x, b.x), W, _poc_sx0() if still else CamParams.POC_KEEP_X0, _poc_sx1() if still else CamParams.POC_KEEP_X1)
 		lo = maxf(lo, iv.x)
 		hi = minf(hi, iv.y)
 		var ch: float = float(b.y) + CamParams.CHEST
@@ -3843,7 +3907,8 @@ static func _poc_span(dx: float, W: float, b0: float, b1: float) -> Vector2:
 ## view is the ease's, and the follower starts again from it after.
 func _poc_stage(S: SimState, mt: Vector3) -> void:
 	_poc_focus_tick(S)
-	var active: bool = _poc_on() and sep <= 0.001 and solo_kind == "" and _pk_mix <= 0.0 and not intro_active and not fold_active and _slam_slot < 0 and _lg_slot < 0 and not _lg_rel and not _cut_now and swing_t < 0.0 and _ov_kind == ""
+	var two: bool = _poc_two()
+	var active: bool = ((_poc_on() and sep <= 0.001) or (two and sep < 0.999)) and solo_kind == "" and _pk_mix <= 0.0 and not intro_active and not fold_active and _slam_slot < 0 and _lg_slot < 0 and not _lg_rel and not _cut_now and swing_t < 0.0 and _ov_kind == ""
 	if not active:
 		_poc_ok = false
 		return
@@ -3853,15 +3918,17 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_gv = Vector3.ZERO
 		_poc_goal = _poc_pos
 		_poc_at.clear()
+		_two_go = [false, false]
+		_two_still = 0.0
 		_poc_zin = 0
 		_poc_ok = true
 		return
 	var keep: Array = _poc_keep_list()
 	# the goal's zoom: what the kept bodies need (a seat near the middle, so a focus's distance counts twice), never tighter than a pair at
 	# POC_BASE_SPAN; not the aim's (that zooms for the whole pack and for speed)
-	var ad: float = CamParams.POC_BASE_SPAN
+	var ad: float = CamParams.POC_TWO_SPAN if two else CamParams.POC_BASE_SPAN   # (two players: one size, whoever is near, so only the pair parting or coming together changes it)
 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
-		if _in_reach(S, k):
+		if not two and _in_reach(S, k):
 			ad = CamParams.POC_FIGHT_SPAN   # (a pack in the fight near you: the fight's size, held while it lasts, whoever is the focus)
 			break
 	var dyk: float = 0.0
@@ -3871,17 +3938,25 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		for kb in keep:
 			var b = kb[0]
 			tier = maxf(tier, float(b.tier))
-			ad = maxf(ad, absf(SimWrap.sdx(b0.x, b.x)) / CamParams.POC_FIT)
-			dyk = maxf(dyk, absf(float(b.y) - float(b0.y)) / CamParams.POC_FIT)
+			var fit: float = 1.0 if two else CamParams.POC_FIT   # (two players: the pair itself, as the ordinary one view sizes it)
+			ad = maxf(ad, absf(SimWrap.sdx(b0.x, b.x)) / fit)
+			dyk = maxf(dyk, absf(float(b.y) - float(b0.y)) / fit)
+		if two and _sep_rate > 0.0:
+			ad = maxf(ad, absf(SimWrap.sdx(_F[0].x, _F[1].x)) + _sep_rate * CamParams.POC_TWO_AHEAD)   # (flying apart: the room they will need)
 	var z_read: float = log(CamParams.R_READ * _m() * vh_s / CamParams.BODY_H * (1.0 - CamParams.REF_TIER * (tier - 1.0)))   # (never smaller than one on one's readable size: past it the focus leaves the picture)
+	if two:
+		z_read = log(CamParams.R_FLOOR * vh_s / CamParams.BODY_H)   # (two players: as small as any picture may draw one; the split opens long before)
 	var zd: float = maxf(log(zoom_u(vw, vh, ad, dyk, tier, _m(), true)), z_read)
+	if two:
+		# (one over the other: they may fill this much of the height. The ordinary view's room for it had them at 6% of it, 5 body heights apart)
+		zd = maxf(minf(log(zoom_u(vw, vh, ad, 0.0, tier, _m(), true)), log(CamParams.POC_TWO_TALL * vh / maxf(dyk, 1.0))), z_read)
 	var zg: float = maxf(_poc_goal.z, z_read)
 	if zd < zg - CamParams.POC_Z_BAND_OUT and not _poc_fits(keep, zg):
 		zg = zd   # (out only when the kept bodies can't keep to their boxes at the zoom it has)
 		_poc_zin = 0
-	elif zd > zg + CamParams.POC_Z_BAND_IN:
+	elif zd > zg + (CamParams.POC_TWO_BAND_IN if two else CamParams.POC_Z_BAND_IN):
 		_poc_zin += 1
-		if float(_poc_zin) * DT >= CamParams.POC_ZIN_DWELL:
+		if float(_poc_zin) * DT >= (CamParams.POC_TWO_ZIN if two else CamParams.POC_ZIN_DWELL):   # (two players: they came together, so the picture comes in with them)
 			zg = zd
 			_poc_zin = 0
 	else:
@@ -3903,7 +3978,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	for kb in keep:
 		var b = kb[0]
 		var still: bool = bool(kb[1])
-		var iv: Vector2 = _poc_span(SimWrap.sdx(gx, b.x), W, CamParams.POC_STILL_X0 if still else CamParams.POC_KEEP_X0, CamParams.POC_STILL_X1 if still else CamParams.POC_KEEP_X1)
+		var iv: Vector2 = _poc_span(SimWrap.sdx(gx, b.x), W, _poc_sx0() if still else CamParams.POC_KEEP_X0, _poc_sx1() if still else CamParams.POC_KEEP_X1)
 		var ch: float = float(b.y) + CamParams.CHEST
 		var yv := Vector2(ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H - gy, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H - gy)
 		if still:
@@ -3921,6 +3996,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var a_lo: float = maxf(s_lo, k_lo)
 		var a_hi: float = minf(s_hi, k_hi)
 		sx = clampf(0.0, a_lo, a_hi) if a_lo <= a_hi else clampf(0.0, s_lo, s_hi)
+	elif two:
+		sx = 0.5 * (s_lo + s_hi)   # (the pair wider than its box: centred, until the zoom has made the room or the split has opened)
+	if two:
+		sx = _two_centre(0, sx, s_lo, s_hi, (CamParams.POC_TWO_X1 - CamParams.POC_TWO_X0) * W, W)
 	gx = SimWrap.wrap(gx + sx)
 	if _pitch_now == 0.0:
 		var sy: float = 0.0
@@ -3930,6 +4009,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			sy = clampf(0.0, b_lo, b_hi) if b_lo <= b_hi else clampf(0.0, y_lo, y_hi)
 			if b_lo > b_hi and not _poc_roof.is_empty():
 				sy = clampf(clampf(0.0, q_lo, q_hi), y_lo, y_hi)   # (the roof look: where the contact can't keep to its box yet, the seats' box edge nearest it, so the goal leans toward it as the zoom makes room, never a step when it fits)
+		elif two:
+			sy = 0.5 * (y_lo + y_hi)
+		if two:
+			sy = _two_centre(1, sy, y_lo, y_hi, (CamParams.POC_TWO_Y1 - CamParams.POC_TWO_Y0) * H, H)
 		gy += sy
 	else:
 		gy = mt.y   # (pitched: the aim's height, through the follower)
@@ -3949,7 +4032,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			lo = Vector2(minf(lo.x, mv.x), minf(lo.y, mv.y))
 			hi = Vector2(maxf(hi.x, mv.x), maxf(hi.y, mv.y))
 	_poc_at = at
-	if not _poc_roof.is_empty():
+	_two_still = _two_still + DT if maxf(maxf(-lo.x, hi.x), maxf(-lo.y, hi.y)) / DT < CamParams.POC_TWO_SLOW else 0.0
+	if not _poc_roof.is_empty() and not two:
 		_poc_roof_t = time
 	if time - _poc_roof_t <= 1.0:
 		gv.x = 0.0
@@ -3960,7 +4044,18 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		gv.x = clampf(gv.x, lo.x / DT, hi.x / DT)
 		if _pitch_now == 0.0:   # (pitched, its height is the shot's, not a box's)
 			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
+		elif two:
+			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (calm-two: the shot's own height moving, not the jump to it as the shot begins)
+	var gv_was: Vector3 = _poc_gv
 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
+	if two:
+		# (a lunge: the picture takes up his pace no faster than this, and no more of it: the edge still keeps him in)
+		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT)
+		var g2: Vector2 = (Vector2(gv_was.x, gv_was.y) + dg).limit_length(CamParams.POC_TWO_PACE * W)
+		_poc_gv.x = g2.x
+		_poc_gv.y = g2.y
+	_poc_pitched = _pitch_now != 0.0
+	_poc_my = mt.y
 	_poc_goal = Vector3(gx, gy, zg)
 	# the follower
 	var err := Vector3(SimWrap.sdx(_poc_pos.x, gx), gy - _poc_pos.y, zg - _poc_pos.z)
@@ -3976,10 +4071,23 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	var capz: float = CamParams.POC_ACC_Z * give
 	# the approach (the error the goal's own pace leaves), braked in time and capped; the goal's pace itself is kept, smoothed
 	var lag := Vector3(err.x - _poc_gv.x * CamParams.POC_GV_LEAD, err.y - _poc_gv.y * CamParams.POC_GV_LEAD, err.z)
-	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
 	var vzm: float = CamParams.POC_ZOOM_VMAX * give
+	if two and err.z < 0.0:
+		capz = maxf(capz, CamParams.POC_TWO_OUT * 6.0)
+		vzm = maxf(vzm, CamParams.POC_TWO_OUT)   # (two players parting: the zoom out keeps up with them, eased)
+	elif two:
+		vzm = maxf(vzm, CamParams.POC_TWO_IN)
+		capz = maxf(capz, CamParams.POC_TWO_IN_ACC)
+	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
 	_poc_vel.z = clampf(_poc_vel.z, -vzm, vzm)   # (the zoom never faster than a fifth a second, but where a kept body is at his edge)
 	_poc_pos = Vector3(SimWrap.wrap(_poc_pos.x + (_poc_vel.x + _poc_gv.x) * DT), _poc_pos.y + (_poc_vel.y + _poc_gv.y) * DT, _poc_pos.z + _poc_vel.z * DT)
+	if two:
+		# neither player is ever let out: wide enough for both first, then the same least move for each below
+		var need: float = _two_need()
+		if need * exp(_poc_pos.z) > 1.0:
+			_poc_pos.z = -log(need)
+			_poc_vel.z = minf(_poc_vel.z, 0.0)
+			poc_snap_t = time
 	# a seat is never let out: the least move that has his chest POC_HARD inside, the speed that way kept
 	var Wn: float = vw / exp(_poc_pos.z)
 	for kb in keep:
@@ -4617,7 +4725,15 @@ var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body t
 var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
 var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
 var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
+var _two_go: Array = [false, false]     # calm-two: the goal is on its way back to the pair's middle, across and up and down
+var _two_still: float = 0.0             # ... how long neither player has gone anywhere, s
+var _mf_on: bool = false               # calm-two: the momentum stage sat out the last tick ...
+var _mf_off: Array = [Vector2.ZERO, Vector2.ZERO]   # ... what each pane's picture is off its aim, melting
+var _mf_v: Array = [Vector2.ZERO, Vector2.ZERO]
+var _poc_pitched: bool = false         # calm-two: an angled shot was on last tick, and its aim's height then
+var _poc_my: float = 0.0
 var _poc_at: Dictionary = {}          # ... where each kept body was last tick, by its instance id
+var calm_two: bool = CamParams.POC_TWO   # calm-two: the calm one view with both players in (a check puts today's back)
 var wind_moves: int = 0               # ... the moves made for one
 var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
 var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
@@ -5439,7 +5555,10 @@ func _outputs(S: SimState) -> void:
 		_zoom_ease()
 	if ft_offset != Vector2.ZERO:
 		_ft_outputs()
-	if not (_poc_on() and _poc_ok):
+	if _poc_two() and _poc_ok:
+		_mass_follow(_cut_now)   # (calm-two: as with one player, the follower is the whole motion; the momentum keeps the place and speed it will go on from)
+	elif not (_poc_on() and _poc_ok):
+		_mf_on = false
 		_mass_stage(_cut_now)   # before the travel budget: the budget keeps the last word on how far a picture moves in a tick (pile-on-calm: the follower is the picture's whole motion; the momentum on top of it let a seat off the picture)
 	_lag_pane_keep(S)       # lag-in-pane: after the stages that trail him, before the budget
 	_pan_cap(S)             # reduced-pan-cap: after lag-in-pane (it holds behind an aim that keeps each fighter on his side), before the budget
@@ -7265,6 +7384,76 @@ func _lag_pane_keep(S: SimState) -> void:
 			_outs[i] = Vector3(SimWrap.wrap(o.x + off.x), o.y + off.y, o.z)
 			if on and tgt != Vector2.ZERO:
 				lag_pane_holds += 1
+
+
+## calm-two: the momentum stage sitting out while the follower has the shared view. What the picture was off its aim as the follower took over
+## melts away from its own place and speed (a critically damped spring), and the momentum's memory goes along with the picture, so it takes over
+## again at the picture's own place and speed.
+func _mass_follow(was_cut: bool) -> void:
+	for i in range(2):
+		var aim := Vector2(_outs[i].x, _outs[i].y)
+		var aim_v: Vector2 = Vector2.ZERO if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, aim.x), aim.y - _ma[i].y)
+		if was_cut or _mp[i] == null:
+			_mf_off[i] = Vector2.ZERO
+			_mf_v[i] = Vector2.ZERO
+		elif not _mf_on:
+			var at: Vector2 = Vector2(_mp[i]) + Vector2(_mv[i])
+			_mf_off[i] = Vector2(SimWrap.sdx(aim.x, at.x), at.y - aim.y)
+			_mf_v[i] = (Vector2(_mv[i]) - aim_v).limit_length(CamParams.POC_TWO_MELT_V * vw / maxf(_outs[i].z, 0.001) * DT)
+		else:
+			if sep > 0.001:
+				# a half's own aim can step in a tick (the momentum used to hide it): the picture goes on at the pace it had, and what it is off melts
+				var dv: Vector2 = aim_v - Vector2(_mav[i])
+				var step: Vector2 = dv - dv.limit_length(CamParams.POC_TWO_STEP * vw / maxf(_outs[i].z, 0.001) * DT)
+				_mf_v[i] -= step   # (into the offset with its speed, below)
+			var w: float = CamParams.POC_TWO_MELT * DT   # (a tick's share; the speeds are units a tick)
+			_mf_v[i] += -2.0 * w * Vector2(_mf_v[i]) - w * w * Vector2(_mf_off[i])
+			_mf_off[i] += Vector2(_mf_v[i])
+			if Vector2(_mf_off[i]).length() < 0.5 and Vector2(_mf_v[i]).length() < 0.05:
+				_mf_off[i] = Vector2.ZERO
+				_mf_v[i] = Vector2.ZERO
+		var pos := Vector2(SimWrap.wrap(aim.x + Vector2(_mf_off[i]).x), aim.y + Vector2(_mf_off[i]).y)
+		if sep <= 0.001:
+			# one view: what melts never pushes a player past the hard edge the follower keeps
+			var zo: float = maxf(_outs[i].z, 0.001)
+			var bx := Vector2(-1.0e18, 1.0e18)
+			var by := Vector2(-1.0e18, 1.0e18)
+			for s in range(2):
+				var iv: Vector2 = _poc_span(SimWrap.sdx(pos.x, _F[s].x), vw / zo, CamParams.POC_HARD, 1.0 - CamParams.POC_HARD)
+				bx = Vector2(maxf(bx.x, iv.x), minf(bx.y, iv.y))
+				var ch: float = float(_F[s].y) + CamParams.CHEST - pos.y
+				by = Vector2(maxf(by.x, ch + (CamParams.POC_HARD - CamParams.PLANE_Y) * vh / zo), minf(by.y, ch + (1.0 - CamParams.POC_HARD - CamParams.PLANE_Y) * vh / zo))
+			var mv := Vector2(clampf(0.0, bx.x, bx.y) if bx.x <= bx.y else 0.0, clampf(0.0, by.x, by.y) if by.x <= by.y else 0.0)
+			if mv != Vector2.ZERO:
+				pos = Vector2(SimWrap.wrap(pos.x + mv.x), pos.y + mv.y)
+				_mf_off[i] = Vector2(SimWrap.sdx(aim.x, pos.x), pos.y - aim.y)
+				_mf_v[i] = Vector2.ZERO
+		elif Vector2(_mf_off[i]) != Vector2.ZERO:
+			# in a half: what melts never puts its player nearer an edge, or the divider, than the half's own aim does
+			var fi = _F[i]
+			var zh: float = maxf(_outs[i].z, 0.001)
+			var dz: float = float(fi.z) - float(_fzo[i])
+			var qa: Vector2 = SplitFrame.project(aim.x, aim.y, zh, _pitch_now, vw, vh, fi.x, fi.y + CamParams.CHEST, dz)
+			var qp: Vector2 = SplitFrame.project(pos.x, pos.y, zh, _pitch_now, vw, vh, fi.x, fi.y + CamParams.CHEST, dz)
+			var mg := Vector2(CamParams.POC_HARD * vw, CamParams.POC_HARD * vh)
+			var qk := Vector2(clampf(qp.x, minf(qa.x, mg.x), maxf(qa.x, vw - mg.x)), clampf(qp.y, minf(qa.y, mg.y), maxf(qa.y, vh - mg.y)))
+			var nd: Vector2 = Vector2(cos(theta), sin(theta)) * (1.0 if i == 1 else -1.0)
+			var cd: Vector2 = Vector2(vw * 0.5, vh * 0.5) + Vector2(cos(theta), sin(theta)) * _share_delta(Vector2(cos(theta), sin(theta)))
+			var short: float = minf((qa - cd).dot(nd), CamParams.LAG_DIV_KEEP * vw) - (qk - cd).dot(nd)
+			if short > 0.0:
+				qk += nd * short
+			if (qk - qp).length() > 0.01:
+				var dsc: float = maxf(zh * _depth_s_at(fi, float(_fzo[i]), zh), 1.0e-4)
+				pos = Vector2(SimWrap.wrap(pos.x - (qk.x - qp.x) / dsc), pos.y + (qk.y - qp.y) / dsc)
+				_mf_off[i] = Vector2(SimWrap.sdx(aim.x, pos.x), pos.y - aim.y)
+				_mf_v[i] = Vector2.ZERO
+		_mv[i] = Vector2.ZERO if _mp[i] == null or was_cut else Vector2(SimWrap.sdx(_mp[i].x, pos.x), pos.y - _mp[i].y)
+		_mav[i] = aim_v
+		_mp[i] = pos
+		_ma[i] = aim
+		_outs[i].x = pos.x
+		_outs[i].y = pos.y
+	_mf_on = true
 
 
 func _mass_stage(was_cut: bool) -> void:
