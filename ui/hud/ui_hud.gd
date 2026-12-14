@@ -267,6 +267,7 @@ var _menu_mid := false                # the menu was opened mid-match (from the 
 var _menu_last_cfg: Dictionary = {}   # what Start last sent (Play again sends it again)
 var _over_t := 0.0                    # seconds since the match ended (the match-over card opens after the KO has been read)
 var _over_shown := false
+var _pm_ended_seen := false             # the result card now open was opened on a match the HUD had as over
 var _pm_over := false                 # the pause card is the match-over card
 var _pm_t0 := -99.0                   # the HUD clock when the pause card opened (the Rail slides in from it)
 var _pm_seen := 0                     # the focus the Rail last saw, to notice a move
@@ -686,6 +687,10 @@ func _advance(dt: float) -> void:
 	elif not hub.match_over:
 		_over_t = 0.0
 		_over_shown = false
+		# A result card for an end the state has taken back (a network rollback, UiEventHub.set_result) closes by itself and the fight runs on: the card held both PCs, and it has no way back of its own.
+		# Anything opened from the card is finished first, so the game is not let go from under it.
+		if _pm_open and _pm_over and _pm_ended_seen and not (_set_open or _fb_open or _howto_open or _rm_open):
+			_pm_close("resume")
 	var want_lb: bool = hub.mode == UiEventHub.Mode.CINEMATIC
 	# The letterbox bars and the HUD they take away are blocks of tens of thousands of px: once in, they hold LETTERBOX_HOLD seconds; once out, LETTERBOX_REST before the next.
 	if want_lb != _lb_on:
@@ -3143,6 +3148,7 @@ func show_pause_menu(over: bool = false) -> void:
 	if _pm_open or _howto_open or _fb_open or _set_open or _notice_open or _turn_open:
 		return
 	_pm_over = over
+	_pm_ended_seen = over and hub.match_over
 	_pm_open = true
 	_pm_world = UiFeedback.world_line((feedback_context()).get("world"), false)
 	_pm_confirm = false

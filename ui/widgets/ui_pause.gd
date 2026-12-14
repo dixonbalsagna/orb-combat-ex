@@ -171,7 +171,7 @@ static func moved(p: Dictionary, focus: int, dx: int, dy: int) -> int:
 static func sig(p: Dictionary) -> Array:
 	if p.has("rail"):
 		return ["rail", str(p["title"]), str(p.get("version", "")), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str((p["items"] as Array).map(func(i): return [i["id"], i.get("enabled", true)])), p["device"], p["style"], int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"]))]
-	return [int((p["card"] as Rect2).size.x), int((p["card"] as Rect2).size.y), int(p["cs"] * 100.0), p["touch"], int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"])]
+	return [int((p["card"] as Rect2).size.x), int((p["card"] as Rect2).size.y), int(p["cs"] * 100.0), p["touch"], int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str(p.get("title", ""))]
 
 
 static func draw(ci: CanvasItem, p: Dictionary) -> void:

@@ -1682,3 +1682,6 @@ Under the cards, where a column's legend goes, the second player's own body appe
 - **The first full control list** goes to each seat the first time it is played for its whole opening in a session (`_full_seen`), not only to the first match, so a second player who first plays later gets it. A match left inside 12 seconds does not count.
 
 Checks: `_join_way_rules` and the Play again rows of `_horde_real_start_rules` in `hud_check`.
+
+## 93. The end of a match or a run is read from the state (Netcode, 2026-12-13)
+Over a network a tick's events are drawn from its first run only, so an end the first run had can be taken back and one that only the corrected run has sends nothing. `UiSimBridge.result` reads the end, the winner, who is knocked out or out, and a horde run's end, wave and seats down from the sim on every patch, and `UiEventHub.set_result` makes the HUD say the same both ways: the match-over card waits its usual 3 s and so never shows for an end that was taken back, and one already up closes itself (it holds both PCs and has no way back of its own); a K.O. banner is taken down, or raised if it never came. A no-contest is still its cue's. Checks: `_end_from_state_rules` in `hud_check`.

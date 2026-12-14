@@ -164,6 +164,7 @@ func _run() -> void:
 	await _answer_alert_rules()
 	await _lan_card_rules()
 	await _horde_ui_rules()
+	await _end_from_state_rules()
 	await _lan_words_rules()
 	await _lan_flash_rules()
 	await _answer_alert_split_rules()
@@ -16971,3 +16972,141 @@ func _join_way_rules() -> void:
 	h.queue_free()
 	await process_frame
 	UiData.set_feature("minimal_hud", was_min)
+
+
+# --- The end of a match or a run, from the state --------------------------------------------------------------------------------------------
+
+## Netcode, 2026-12-13: over a network a tick's events are drawn from its first run only (net/session.gd), and the K.O. and horde_over were all the HUD had. These rows do what a rollback does: the sim's own end, its events
+## given to the HUD or dropped, and the state put back from a snapshot. The HUD must say what the state says. Each row has its own match and HUD.
+func _end_from_state_rules() -> void:
+	root.size = Vector2i(1280, 720)
+	var tick := func(hud: UiHud, S, seconds: float) -> void:
+		for i in range(int(seconds * 60.0) + 1):
+			UiSimBridge.patch(hud, S)
+			hud.advance(1.0 / 60.0)
+	var made: Array = []
+	var make := func(horde: bool) -> Array:
+		var host := SimHost.new()
+		host.new_match(6, {"p1": false, "p2": false}, {"horde": horde})
+		var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+		hud.size = Vector2(1280, 720)
+		root.add_child(hud)
+		made.append(hud)
+		await process_frame
+		var f: Array = UiSimBridge.fighters(host.S)
+		hud.setup(f[0], f[1])
+		for i in range(10):
+			host.tick(1280.0, 720.0)
+		host.S.out.fx.clear()
+		tick.call(hud, host.S, 0.1)
+		return [host.S, hud, NetSnapshot.take(host.S), host]
+	# The sim's K.O. of one seat, its events given to the HUD (the tick's first run) or dropped (a corrected run).
+	var ko := func(hud: UiHud, S, loser: int, heard: bool) -> void:
+		SimDamage.ko(S, S.fighters[loser], S.fighters[1 - loser])
+		if heard:
+			hud.consume_all(S.out.fx.duplicate())
+		S.out.fx.clear()
+		tick.call(hud, S, 0.1)
+	var said := func(hud: UiHud) -> String:
+		return "over %s, winner %d, card %s, words '%s'" % [str(hud.hub.match_over), hud.hub.winner, str(hud.is_pause_menu_open()), str(hud.hub.banner.get("text", ""))]
+	var after: float = UiHud.MATCH_OVER_DELAY + 1.0
+	# A K.O. the first run had and the corrected one has not.
+	var m: Array = await make.call(false)
+	var S = m[0]
+	var hud: UiHud = m[1]
+	ko.call(hud, S, 1, true)
+	var had: bool = hud.hub.match_over and str(hud.hub.banner.get("text", "")).begins_with("K.O.")
+	NetSnapshot.restore(S, m[2])
+	tick.call(hud, S, after)
+	_ok(had and not hud.hub.match_over and hud.hub.winner == -1 and hud.hub.banner.is_empty() and not hud.hub.model(1).ko and not hud.is_pause_menu_open(), "end from the state: a K.O. that is taken back takes its words, the knocked-out plate and the match-over card with it (had it %s; %s)" % [str(had), said.call(hud)])
+	# A K.O. only the corrected run has: no event reaches the HUD.
+	m = await make.call(false)
+	S = m[0]
+	hud = m[1]
+	ko.call(hud, S, 1, false)
+	var words: String = str(hud.hub.banner.get("text", ""))
+	tick.call(hud, S, after)
+	_ok(hud.hub.match_over and hud.hub.winner == 0 and hud.hub.model(1).ko and words == "K.O.  GRIST WINS" and hud.is_pause_menu_open() and hud.hub.win_line() == UiData.fmt("prompt.over_wins", {"name": "Grist"}), "end from the state: a K.O. with no event still has its words, the winner and the match-over card ('%s'; %s)" % [words, said.call(hud)])
+	# An end corrected to another end: the other fighter won.
+	m = await make.call(false)
+	S = m[0]
+	hud = m[1]
+	ko.call(hud, S, 1, true)
+	var first: String = str(hud.hub.banner.get("text", ""))
+	NetSnapshot.restore(S, m[2])
+	ko.call(hud, S, 0, false)
+	var second: String = str(hud.hub.banner.get("text", ""))
+	_ok(first == "K.O.  GRIST WINS" and second == "K.O.  LOUPE WINS" and hud.hub.winner == 1 and hud.hub.win_line() == UiData.fmt("prompt.over_wins", {"name": "Loupe"}) and hud.hub.model(0).ko and not hud.hub.model(1).ko, "end from the state: an end corrected to the other winner changes the words, the card's line and the knocked-out plate ('%s' then '%s', %s)" % [first, second, hud.hub.win_line()])
+	# A result card that is already up (the end held for more than the 3 seconds) closes by itself and lets the game go, on one PC, a network host and a joiner.
+	var outs := PackedStringArray()
+	for seat_at in [-1, 0, 1]:
+		m = await make.call(false)
+		S = m[0]
+		hud = m[1]
+		if seat_at >= 0:
+			var seat := LanSeat.new()
+			seat.slot = seat_at
+			hud.lan_link = seat
+			hud.lan.in_match = true
+		var closes: Array = []
+		hud.pause_menu_closed.connect(func(reason: String): closes.append(reason))
+		ko.call(hud, S, 1, true)
+		tick.call(hud, S, after)
+		var was_up: bool = hud.is_pause_menu_open()
+		NetSnapshot.restore(S, m[2])
+		tick.call(hud, S, 0.1)
+		if not was_up or hud.is_pause_menu_open() or closes != ["resume"] or hud.hub.match_over:
+			outs.append("seat %d: up %s, open %s, closes %s" % [seat_at, str(was_up), str(hud.is_pause_menu_open()), str(closes)])
+		hud.lan.in_match = false
+		hud.lan_link = null
+	_ok(outs.is_empty(), "end from the state: a result card already up for an end that is taken back closes itself and lets the game go, on one PC, a host and a joiner (%s)" % str(outs))
+	# A pause card its player opened in the fight is theirs: a correction does not close it.
+	m = await make.call(false)
+	S = m[0]
+	hud = m[1]
+	hud.show_pause_menu()
+	ko.call(hud, S, 1, false)
+	NetSnapshot.restore(S, m[2])
+	tick.call(hud, S, 0.1)
+	_ok(hud.is_pause_menu_open(), "end from the state: a pause card opened during the fight stays open through a correction")
+	# Something opened from the result card is finished first.
+	m = await make.call(false)
+	S = m[0]
+	hud = m[1]
+	ko.call(hud, S, 1, true)
+	tick.call(hud, S, after)
+	hud.pause_menu_choose("settings")
+	NetSnapshot.restore(S, m[2])
+	tick.call(hud, S, 0.1)
+	var held: bool = hud.is_settings_open() and hud.is_pause_menu_open()
+	hud.hide_settings()
+	tick.call(hud, S, 0.1)
+	_ok(held and not hud.is_pause_menu_open(), "end from the state: the card waits for what was opened over it, then closes (held %s, open %s)" % [str(held), str(hud.is_pause_menu_open())])
+	# The same for a Pile-On run's end, which only the cue horde_over carried.
+	var finish := func(S2, which: int) -> void:
+		if which == 2:
+			S2.fighters[0].hd.phase = 7
+			S2.fighters[1].hd.phase = 7
+		DirHorde._end(S2, which)
+	for c in [[1, "cleared"], [2, "down"]]:
+		m = await make.call(true)
+		S = m[0]
+		hud = m[1]
+		finish.call(S, int(c[0]))
+		hud.consume_all(S.out.fx.duplicate())
+		S.out.fx.clear()
+		tick.call(hud, S, 0.1)
+		var saw: bool = hud.hub.match_over and str(hud.hub.horde.get("end", "")) == str(c[1])
+		NetSnapshot.restore(S, m[2])
+		tick.call(hud, S, after)
+		_ok(saw and not hud.hub.match_over and str(hud.hub.horde.get("end", "?")) == "" and not hud.is_pause_menu_open(), "end from the state: a Pile-On run's end (%s) that is taken back leaves no result card (had it %s; %s, end '%s')" % [c[1], str(saw), said.call(hud), str(hud.hub.horde.get("end", "?"))])
+		m = await make.call(true)
+		S = m[0]
+		hud = m[1]
+		finish.call(S, int(c[0]))
+		S.out.fx.clear()
+		tick.call(hud, S, after)
+		_ok(hud.hub.match_over and str(hud.hub.horde.get("end", "")) == str(c[1]) and hud.is_pause_menu_open() and hud.hub.horde_head() != "", "end from the state: a Pile-On run's end (%s) with no cue still has its result card (%s, head '%s')" % [c[1], said.call(hud), hud.hub.horde_head()])
+	for h in made:
+		h.queue_free()
+	await process_frame

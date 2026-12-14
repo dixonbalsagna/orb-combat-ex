@@ -106,6 +106,7 @@ var refuse_n: Dictionary = {}    # refusal_words: how many times each reason has
 var struggle_n: int = 0          # struggle_teach: the beam struggles of this match so far (the first three teach the push)
 var winners: Array = []          # cross_end (2v2): the winning team's starting slots, from the last KO's `winners` (empty in a 1v1 or when the host sends none)
 var match_over: bool = false     # a KO has happened: the match-end feedback button shows
+var _ko_worded: bool = false     # the K.O. banner of the present end has been taken up (set_result raises it when the end came with no event)
 var act: int = 1                 # the director's invisible act (nothing shows it; the feed names it)
 var mood_band: String = ""       # the fight's mood band: calm, tense or frenzied (the feed names it)
 var damage: Dictionary = {"structures": 0, "craters": 0}   # the world's damage, for the chip and the match-over card (docs/ui/damage-chip.md); the sim's people counters are not read here (RL-257)
@@ -156,6 +157,7 @@ func reset() -> void:
 	sounds.reset()
 	beats = {}
 	match_over = false
+	_ko_worded = false
 	no_contest = false
 	winner = -1
 	winners = []
@@ -625,6 +627,9 @@ func consume(e) -> void:
 				stats["banners_move_name"] += 1   # a move's name is shouted by the fighter, not carded
 				return
 			banner = {"text": UiData.banner(str(d.get("text", ""))).to_upper(), "col": str(d.get("col", UiLook.INK)), "dur": float(d.get("dur", 1.4)), "age": 0.0}
+			if str(d.get("text", "")).begins_with("K.O."):
+				banner["ko"] = true
+				_ko_worded = true
 		"shake":
 			if float(d.get("k", 0.0)) >= UiLook.HAZARD_SHAKE_K:
 				hazard_left = UiLook.HAZARD_HOLD
@@ -1095,6 +1100,63 @@ func _teach(m: UiFighterModel, text: String, acts: Array, secs: float) -> void:
 ## A plain line in the legend's teaching row for a moment (the HUD's own confirmations: a report saved). Read only for the sim.
 func say(m: UiFighterModel, text: String, secs: float) -> void:
 	_teach(m, text, [], secs)
+
+
+## The K.O. words as the sim says them (sim/core/damage.gd), for a PC whose run of the tick never got them or got another name.
+static func _ko_words(who: String) -> String:
+	return "K.O.  %s WINS" % who
+
+
+## How the match stands, from the sim's own state (UiSimBridge, every patch). The events that carry an end (ko, the K.O. banner, horde_over) are drawn from a tick's first run only (net/session.gd), so over a network an
+## end the first run had can be taken back, and one that only the corrected run has sends nothing. This makes the HUD say what the state says, both ways. A no-contest has no K.O. and is left as its cue set it.
+## `r`: ended (SimCore.ended), winner (a starting slot, -1), winners (2v2's), ko (slots knocked out), out (2v2 slots out while their team fights on), name (the winner's roster name, for the K.O. words),
+## and in a horde run horde_end ("", cleared, down or time) and horde_down (the two seats).
+func set_result(r: Dictionary) -> void:
+	if no_contest or models.is_empty():
+		return
+	var over: bool = bool(r.get("ended", false))
+	match_over = over
+	winner = int(r.get("winner", -1))
+	if over:
+		if UiData.feature("cross_end"):
+			winners = []   # every time: an end can be corrected to another end, with another winner
+			for w in (r.get("winners", []) as Array):
+				winners.append(int(w))
+		var who: String = str(r.get("name", ""))
+		if who != "" and bool(banner.get("ko", false)) and str(banner.get("text", "")) != UiData.banner(_ko_words(who)).to_upper():
+			banner = {}
+			_ko_worded = false   # the words name the other one: they are raised again below
+	else:
+		winners = []
+		_ko_worded = false
+		if bool(banner.get("ko", false)):
+			banner = {}   # the K.O. was taken back: its words go, in one cut
+		if cinematic_kind == "ko":
+			cinematic_left = 0.0
+			cinematic_kind = ""
+			for mm in models:
+				mm.cinematic = ""
+	var down: Array = r.get("ko", [])
+	var outs: Array = r.get("out", [])
+	for i in range(models.size()):
+		var m: UiFighterModel = models[i]
+		m.ko = down.has(i)
+		var now_out: bool = outs.has(i)
+		if m.out and not now_out and m.teach == UiData.t("prompt.cross_out"):
+			m.teach = ""
+			m.teach_left = 0.0
+		elif now_out and not m.out and not m.ai:
+			_teach(m, UiData.t("prompt.cross_out"), [], 3600.0)
+		m.out = now_out
+	if not horde.is_empty() and r.has("horde_end"):
+		horde["end"] = str(r["horde_end"])
+		if int(r.get("wave", 0)) > 0:
+			horde["wave"] = int(r["wave"])
+		var fell: Array = r.get("horde_down", [])
+		for s in range(mini(2, fell.size())):
+			(horde["down"] as Dictionary)[s] = bool(fell[s])
+	if over and horde.is_empty() and not _ko_worded and str(r.get("name", "")) != "":
+		consume({"type": "banner", "text": _ko_words(str(r["name"])), "col": "#ffd45a", "dur": 4.0})
 
 
 ## A horde run's cues that UI reads (Simulation's horde-first-size, docs/ui/horde-ui.md): horde_wave (text the wave, shown as a banner), horde_down and horde_up (a player down, and on their feet again at a cleared wave), horde_over (text cleared, down or time: the run is over, the result card is next). The other horde cues are for the picture and the sound. Read only.

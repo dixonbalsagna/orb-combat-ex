@@ -71,6 +71,34 @@ static func _rest_ticks(S, f, slot: int, brawl_on: bool) -> int:
 	return maxi(0, int(round(rest_s * 60.0)) - (int(round(float(S.T) * 60.0)) - at))
 
 
+## How the match stands, for hub.set_result: read from the state and nothing else.
+static func result(S) -> Dictionary:
+	var r := {"ended": SimCore.ended(S), "winner": -1, "winners": [], "ko": [], "out": [], "name": ""}
+	if S.hordeOn:
+		r["horde_end"] = ["", "cleared", "down", "time"][int(S.horde.over)]
+		r["horde_down"] = [S.fighters[0].hd.phase == 7, S.fighters[1].hd.phase == 7]
+		r["wave"] = int(S.horde.wave)
+	elif S.stage != null and S.stage.cross:
+		for f in SimStage.bodies(S):
+			var slot: int = int(str(f.keys).substr(1)) - 1
+			if f.out:
+				r["ko"].append(slot)
+				if int(S.stage.over) < 0:
+					r["out"].append(slot)
+			if int(S.stage.over) >= 0 and SimCross.team(f) != int(S.stage.over):
+				r["winners"].append(slot)
+		r["winners"].sort()
+		if not (r["winners"] as Array).is_empty():
+			r["winner"] = int(r["winners"][0])
+	elif S.game.ko != null and S.fighters.size() == 2:
+		var lost: int = 0 if S.fighters[0] == S.game.ko else 1   # (two bodies: a match of more is a horde or a 2v2)
+		r["ko"] = [lost]
+		r["winner"] = 1 - lost
+		r["winners"] = [1 - lost]
+		r["name"] = str(S.fighters[1 - lost].name)
+	return r
+
+
 ## Copy per-fighter state into the HUD. Call once per tick or per frame; it writes only to the HUD's models.
 static func patch(hud: UiHud, S, input_hub = null) -> void:
 	var move_names: Array = []
@@ -125,6 +153,7 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 	var windows: Array = beat_windows(S)
 	for i in range(mini(2, windows.size())):
 		hud.hub.patch(i, {"beats": windows[i]})
+	hud.hub.set_result(result(S))
 	hud.hub.set_move_names(move_names)
 	hud.hub.set_clash_mid(clash_mid(S))   # the beam struggle's meeting point (-1 until Encounter's park is applied)
 	var w = S.world
