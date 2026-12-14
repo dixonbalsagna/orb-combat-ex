@@ -86,7 +86,7 @@ func feed(S: SimState) -> void:
 					_charge[who] = {"side": who, "t": t, "grabTried": false, "flash": true}
 				_charge[who].flash = true
 			elif k == "windup" and x == "end" and _charge[who] != null:
-				ends.append([who, int(e.k)])
+				ends.append([who, int(e.k), String(e.reason)])
 			elif k == "beam_charge" and x == "start":
 				_gather[who] = {"side": who, "t": t, "fired": false}
 			elif k == "beam_charge" and x == "end" and _gather[who] != null:
@@ -108,7 +108,7 @@ func feed(S: SimState) -> void:
 		var how: int = en[1]
 		var c: Dictionary = _charge[who]
 		c.end = t
-		c.how = ["?", "released", "stopped by a blow", "lost (stagger or brawl end)", "missed"][how] if how >= 0 and how <= 4 else "?"
+		c.how = ["?", "released", "stopped by a blow", "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
 		var cause: String = ""
 		for a in _acts[1 - who]:
 			if int(a[0]) >= t - CAUSE_WINDOW:

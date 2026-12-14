@@ -225,25 +225,34 @@ func _armour() -> void:
 		_step(S2)
 	print("      let go in the brawl: exchange %s, beams %d, charge showing %s" % [S2.dirS.ex.kind if S2.dirS.ex != null else "none", S2.beams.size(), str(A2.beamCharge != null)])
 	SimCore.dispose(S2)
-	# A dodge makes it miss, and he's open.
-	var S3 := _pair()
-	var A3 = S3.fighters[0]
-	S3.fighters[1].act.v2 = true
-	_step(S3, _word(true, false, true, SimStrikeRead.LEFT, 0))
-	for _k in range(18):
-		_step(S3, _word(false, false, true, SimStrikeRead.LEFT, 0))
-	var dg := SimIntent.new()
-	dg.dodge = true
-	dg.mx = 1.0   # the stick away: in a brawl a dodge leaves only so
-	_hits = 0
-	_step(S3, _word(false, false, true, SimStrikeRead.LEFT, 0), dg)
-	for _k in range(3):
-		_step(S3, _word(false, false, true, SimStrikeRead.LEFT, 0))
-	var open: int = DirBrawl._g(A3, DirBrawl.OPEN_UNTIL) - DirBrawl._now(S3)
-	print("      dodged: %d hits, charge %d, open %d more ticks, exchange %s" % [_hits, DirStick._g(A3, DirStick.ST_ON), open, str(S3.dirS.ex != null)])
-	_expect(_hits == 0 and DirStick._g(A3, DirStick.ST_ON) == 0, "a dodge makes it miss")
-	_expect(open >= int(DirStick.cfg().armour.missOpenTicks) - 6, "... and he's open for 0.33 s (%d)" % open)
-	SimCore.dispose(S3)
+	# A dodge makes it miss, and he's open. With grabCharge off, one while he's still holding it does too; with it on (C5 for the stick, rulings-2026-12-13.md section 1) that one is only his rival flying off, so the charge goes on,
+	# and it's the dodge timed to the release that makes it miss. Each row sets the switch it's about.
+	for c5 in [[0, false], [1, false], [1, true]]:
+		DirInterrupt.setGrabChargeForce(int(c5[0]))
+		var atRelease: bool = bool(c5[1])
+		var S3 := _pair()
+		var A3 = S3.fighters[0]
+		S3.fighters[1].act.v2 = true
+		_step(S3, _word(true, false, true, SimStrikeRead.LEFT, 0))
+		for _k in range(18):
+			_step(S3, _word(false, false, true, SimStrikeRead.LEFT, 0))
+		var dg := SimIntent.new()
+		dg.dodge = true
+		dg.mx = 1.0   # the stick away: in a brawl a dodge leaves only so
+		_hits = 0
+		_step(S3, _word(false, atRelease, not atRelease, SimStrikeRead.LEFT, 1 if atRelease else 0), dg)
+		for _k in range(3):
+			_step(S3, _word(false, false, not atRelease, SimStrikeRead.LEFT, 0))
+		var open: int = DirBrawl._g(A3, DirBrawl.OPEN_UNTIL) - DirBrawl._now(S3)
+		var goes: bool = DirBrawl.inPlace(A3) and DirStick.carried(A3)
+		print("      dodged %s, grabCharge %s: %d hits, charge %d, goes on %s, open %d more ticks, exchange %s" % ["at the release" if atRelease else "while held", "on" if int(c5[0]) == 1 else "off", _hits, DirStick._g(A3, DirStick.ST_ON), str(goes), open, str(S3.dirS.ex != null)])
+		if int(c5[0]) == 1 and not atRelease:
+			_expect(goes and open <= 0, "with grabCharge on, his rival's dodge away doesn't take a charge he's still holding, and he isn't open")
+		else:
+			_expect(_hits == 0 and DirStick._g(A3, DirStick.ST_ON) == 0 and not goes, "a dodge %s makes it miss (grabCharge %s)" % ["timed to the release" if atRelease else "while it's held", "on" if int(c5[0]) == 1 else "off"])
+			_expect(open >= int(DirStick.cfg().armour.missOpenTicks) - 6, "... and he's open for 0.33 s (%d)" % open)
+		SimCore.dispose(S3)
+	DirInterrupt.setGrabChargeForce(-1)
 
 
 func _bare() -> void:

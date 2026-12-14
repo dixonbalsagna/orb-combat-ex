@@ -37,6 +37,8 @@ const SWEPT: int = 4096  # on ST_BUF: a hold a planned exchange swept up, waitin
 const RAW: int = 1024    # on ST_BUF (flickKeep): its direction is the stick's own, read relative to the rival when it goes
 const RECOV: int = 2048  # on ST_BUF (flickKeep): made while he was launched, down or dropped, so it must be young when he's free
 const LUNGE: int = 8192  # on ST_PEND: this request asked for the light lunge from the middle band (lungeLight)
+const CARRIED: int = 16384   # on ST_PEND: a charge that outlived its brawl (grabCharge C5, carryOut): its price is paid and its wind-up counts from its own request
+const PLANTED: int = 32768   # on ST_PEND: a charge planted at range that a brawl takes in (plantIn): its wind-up counts from its own request too
 const RL_SWEPT: int = 16  # on ST_RL: this strike is that swept hold, so its level counts from its own request
 
 const UP: int = 1
@@ -150,7 +152,8 @@ static func overlay(S: SimState, f, o, args: Dictionary, o2: Dictionary, lead: i
 		args["wind"] = true
 	o2["stick"] = true
 	var more: float = float(lv.ki) - (0.0 if light else float(DirBrawl.cfg().medium.ki))
-	if more > 0.0:
+	var carried: bool = (pend & CARRIED) != 0
+	if more > 0.0 and not carried:
 		f.ki = maxf(0.0, f.ki - more)
 	if light:
 		# Thrown as a light: the light's own time and worth, with the stick's direction, its stun and its carry (landed) and its cues.
@@ -161,13 +164,17 @@ static func overlay(S: SimState, f, o, args: Dictionary, o2: Dictionary, lead: i
 		SimFx.cue(S, f, "stick_start", NAMES[dir], str(mask))
 		return lead
 	var wind: int = _wind()
-	DirBrawl._s(f, DirBrawl.HOLD_AT, DirBrawl._now(S) + close)
+	var wound: bool = carried or (pend & PLANTED) != 0
+	if wound:
+		wind = maxi(1, wind - heldFor(S, f))   # it was wound in the brawl it left, or where he planted: what's done is done
+	DirBrawl._s(f, DirBrawl.HOLD_AT, maxi(1, _g(f, ST_AT) - 1) if wound else DirBrawl._now(S) + close)   # (the same hold, for a rival who has seen it)
 	DirBrawl._s(f, DirBrawl.CHG, 3)   # the medium's own button doesn't decide it: the stick does, below
 	_s(f, ST_ON, 1)
 	_s(f, ST_DIR, dir)
 	_s(f, ST_SOFT, 0)
 	_s(f, ST_GUARD, 1 if (mask & LB) != 0 else 0)
-	SimFx.cue(S, f, "stick_start", NAMES[dir], str(mask))
+	if not carried:   # (said when it began: it never stopped)
+		SimFx.cue(S, f, "stick_start", NAMES[dir], str(mask))
 	return wind + close
 
 
@@ -215,6 +222,50 @@ static func holding(f) -> bool:
 ## True when his stick strike, pressed and still held, has charged by now (past the quick flick's dwell): it counters a flight strike.
 static func chargedAt(S: SimState, f) -> bool:
 	return on() and _g(f, ST_PEND) != 0 and f.input.rsHeld and heldFor(S, f) >= int(_reader().dwell)
+
+
+## grabCharge C5 for the stick (Game Design, rulings-2026-12-13.md section 1): he has a strike of the stick's to keep when its brawl ends: winding or charging, still held, not let go.
+static func keeps(f) -> bool:
+	return on() and (_g(f, ST_ON) == 1 or _g(f, ST_ON) == 2) and f.input != null and f.input.rsHeld and not f.input.rsRelease and (_g(f, ST_RL) & 15) == 0
+
+
+## ... its blow goes with the brawl and its request stays, on its own clock and stage (DirBrawl._gcCarryOut holds it in place).
+static func carryOut(ex, f) -> void:
+	var b = _beat(ex, f)
+	var mask: int = int(b.args.get("stickMask", 0)) if b != null else 0
+	_s(f, ST_PEND, _g(f, ST_DIR) | ((mask + 1) << 3) | CARRIED)
+	_s(f, ST_PAT, _g(f, ST_AT))
+	_s(f, ST_ON, 0)
+
+
+## ... one planted at range and never in a brawl (DirBrawl.inPlaceStart): the brawl that has just begun takes it in.
+static func plantIn(f) -> void:
+	_s(f, ST_PEND, _g(f, ST_PEND) | PLANTED)
+
+
+static func carried(f) -> bool:
+	return (_g(f, ST_PEND) & CARRIED) != 0
+
+
+## ... and it's over with nothing thrown: dropped, taken, or let go out of reach. why: "" when the caller has said so itself.
+static func carryEnd(S: SimState, f, why: String) -> void:
+	if not carried(f):
+		return
+	var dir: int = _g(f, ST_PEND) & 7
+	_s(f, ST_PEND, 0)
+	_clear(f)
+	if why != "":
+		SimFx.cue(S, f, "stick_refused", NAMES[dir], why)
+
+
+## How far a carried charge let go outside a brawl reaches past striking distance, in body heights: what a hold let go in a brawl does (_release): chargeClose's firstBh at stage 2 and fullBh at 3, its level's own reach below.
+static func carryReach(S: SimState, f) -> float:
+	var l: int = _payable(f, _strikeLvl(S, f, f.input) if (f.input.rsRelease or DirBeamMove.strikeOn()) else int(_reader().level_at(heldFor(S, f))))
+	var cc: Dictionary = DirBrawl.cfg().get("chargeClose", {})
+	var own: float = float(cfg().levels[l].reachBh) * float(_dirRow(S, f, _g(f, ST_PEND) & 7, l).get("reachMul", 1.0))
+	if not bool(cc.get("enabled", false)) or l < 2:
+		return own
+	return maxf(own, float(cc.get("fullBh" if l >= 3 else "firstBh", 0.0)))
 
 
 ## The charge is spent on a flight strike's counter: nothing is left to throw.
@@ -676,6 +727,8 @@ static func pendFollow() -> bool:
 ## usual lapse doesn't run. With flickKeep, one his own request started (he's its attacker) is its first strike: honoured, and nothing's
 ## kept (ruling 2); one his rival's took is held for his first free tick.
 static func _followed(S: SimState, f, pat: int) -> bool:
+	if carried(f) and (DirBrawl.inPlace(f) or DirBands.pending(f)):
+		return true   # held in place, or closing in: an exchange of his rival's doesn't take it (what takes him does: DirBrawl.inPlaceTick)
 	var ex = DirBrawl.exOf(S)
 	if ex != null and not DirBrawl.isBrawl(ex) and (ex.A == f or ex.D == f):
 		var pend: int = _g(f, ST_PEND)
@@ -875,8 +928,8 @@ static func _cancel(S: SimState, f) -> void:
 		DirBeamMove.lost(f)
 	var ex = DirBrawl.exOf(S)
 	if ex != null and DirBrawl._g(f, DirBrawl.LINE) != 0:
-		DirBrawl._wEnd(S, f, DirBrawl.MEDIUM, 3)
-		DirBrawl._drop(S, ex, f)
+		DirBrawl._wEnd(S, f, DirBrawl.MEDIUM, 3, "taken back")
+		DirBrawl._drop(S, ex, f, "taken back")
 	_clear(f)
 
 

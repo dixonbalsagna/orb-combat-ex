@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 35f09c09b..74977fefb 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1009,6 +1009,8 @@ jobs:
+         run: '"$GODOT" --headless --path . --import'
+       - name: "Grab and charges, in Orb's state (--trial: the switch is on in the data; CI size; Encounter; about 6 min)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci --trial'
++      - name: "HUD check, in Orb's state (every row sets the switch it is about; UI; about 10 min)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd'
+ 
+   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
+   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).

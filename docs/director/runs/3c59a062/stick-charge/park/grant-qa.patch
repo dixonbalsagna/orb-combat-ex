@@ -1,0 +1,56 @@
+diff --git a/qa/godot/charge_trace.gd b/qa/godot/charge_trace.gd
+index 73dae3244..44fbda19c 100644
+--- a/qa/godot/charge_trace.gd
++++ b/qa/godot/charge_trace.gd
+@@ -3,7 +3,7 @@ extends SceneTree
+ ## was built from and lists every charge of slot 0, how it ended and what ended it.
+ ##   bash tools/godot-run.sh --path <tree> --script res://qa/godot/charge_trace.gd -- <file.json>
+ ## Two kinds of charge, by slot 0:
+-##  HEAVY: a held B or Y that went past its wind-up into a charge (cue windup:charge; DirBrawl._windTick). Its end is the cue windup:end, whose k says how: 1 thrown, 2 stopped by a blow, 3 lost to a stagger or the brawl's end,
++##  HEAVY: a held B or Y that went past its wind-up into a charge (cue windup:charge; DirBrawl._windTick). Its end is the cue windup:end, whose k says how: 1 thrown, 2 stopped by a blow, 3 lost to a stagger or the brawl's end (the cue's reason says which: "stagger", "brawl <how it ended>", "taken back"),
+ ##   4 a miss. When thrown, who threw it: the player (the button came up before the end) or the sim (the button was still down: the hold's maximum, charge.maxTicks). full: charge_full was seen.
+ ##  STICK: a hold of the right stick (cue stick_start; stages by stick_stage). Its end is stick_release (the player let go), stick_refused (the reason is its source), a new stick_start, or slot 0 stunned (damage taken, a
+ ##   stagger, a launch) before any of those.
+@@ -71,7 +71,7 @@ func _init() -> void:
+ 						var mx: int = int(DirBrawl.cfg().heavy.charge.maxTicks)
+ 						by = "the sim threw it at the maximum hold (%d ticks)" % mx if heldFor >= mx - 3 else "the player let go (after %d ticks of charge)" % heldFor
+ 					else:
+-						by = ["", "thrown", "stopped by a blow", "lost to a stagger or the brawl's end", "a miss"][how] if how >= 1 and how <= 4 else "how %d" % how
++						by = ["", "thrown", "stopped by a blow", "lost: %s" % (String(e.reason) if String(e.reason) != "" else "a stagger or the brawl's end"), "a miss"][how] if how >= 1 and how <= 4 else "how %d" % how
+ 					openH["end"] = t
+ 					openH["how"] = how
+ 					openH["by"] = by
+@@ -85,6 +85,11 @@ func _init() -> void:
+ 					openS = {"kind": "stick", "t0": t, "dir": tx, "stages": 0, "hits": []}
+ 				elif k == "stick_stage" and openS != null:
+ 					openS.stages = maxi(int(openS.stages), int(tx) if tx.is_valid_int() else int(openS.stages))
++				elif k == "charge_drop" and openS != null:
++					openS["end"] = t
++					openS["by"] = "let go out of reach, outside the brawl" if tx == "reach" else "dropped by his own dodge or guard, outside the brawl"
++					rows.append(openS)
++					openS = null
+ 				elif (k == "stick_release" or k == "stick_refused" or k == "stick_hit" or k == "take_back" or k == "beam_stage") and openS != null:
+ 					openS["end"] = t
+ 					if k == "stick_release":
+diff --git a/qa/godot/combat_core.gd b/qa/godot/combat_core.gd
+index cf46eb385..46ea50fcf 100644
+--- a/qa/godot/combat_core.gd
++++ b/qa/godot/combat_core.gd
+@@ -86,7 +86,7 @@ func feed(S: SimState) -> void:
+ 					_charge[who] = {"side": who, "t": t, "grabTried": false, "flash": true}
+ 				_charge[who].flash = true
+ 			elif k == "windup" and x == "end" and _charge[who] != null:
+-				ends.append([who, int(e.k)])
++				ends.append([who, int(e.k), String(e.reason)])
+ 			elif k == "beam_charge" and x == "start":
+ 				_gather[who] = {"side": who, "t": t, "fired": false}
+ 			elif k == "beam_charge" and x == "end" and _gather[who] != null:
+@@ -108,7 +108,7 @@ func feed(S: SimState) -> void:
+ 		var how: int = en[1]
+ 		var c: Dictionary = _charge[who]
+ 		c.end = t
+-		c.how = ["?", "released", "stopped by a blow", "lost (stagger or brawl end)", "missed"][how] if how >= 0 and how <= 4 else "?"
++		c.how = ["?", "released", "stopped by a blow", "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
+ 		var cause: String = ""
+ 		for a in _acts[1 - who]:
+ 			if int(a[0]) >= t - CAUSE_WINDOW:
