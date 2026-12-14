@@ -1,0 +1,131 @@
+extends SceneTree
+## How far each pane's see-through opening stands from the player it is for, through the real game scene. In Orb's full state, with parting-scenes applied: copy to render/tools/, then
+##   --scene=pileon1|pileon2|pileon2apart|pileon2scatter|duel --seed=1 --ticks=1500 --planet=7 --touch=3 [--force=1: the control, a building held in front of the player]
+class StandIn:
+	extends RefCounted
+	func present(_f: SplitFrame) -> void:
+		pass
+	func pane_jitter(_i: int) -> Vector2:
+		return Vector2.ZERO
+var main: Node
+func _initialize() -> void:
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
+	_run.call_deferred()
+func _run() -> void:
+	await process_frame
+	main.started = true
+	var o := {"scene": "pileon2apart", "seed": "1", "ticks": "1500", "planet": "7", "touch": "3", "force": "0"}
+	for a in OS.get_cmdline_user_args():
+		for k in o:
+			if a.begins_with("--%s=" % k):
+				o[k] = a.split("=")[1]
+	var sd: int = int(o.seed)
+	var hook := FlashCapture.new(main)
+	var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, sd, true)
+	su["planet"] = int(o.planet)
+	su["touch"] = int(o.touch)
+	var duel: bool = o.scene == "duel"
+	if duel:
+		su["horde"] = false
+	var any: int = 0
+	var force_bi: int = -1
+	var near_n: int = 0
+	var moved: int = 0
+	var home := Vector3.ZERO
+	var mine: int = 0
+	var plow: float = 0.0
+	var zlow: float = 0.0
+	var zhigh: float = 0.0
+	hook._pads = [FlashCapture.PadMix.new(0, sd * 31), FlashCapture.PadMix.new(1, sd * 31 + 7)]
+	if o.scene == "pileon1":
+		hook._pads.resize(1)
+	main.start_match(sd, {"p1": duel, "p2": duel or o.scene == "pileon1"}, su)
+	while main.host.loading():
+		main.frame(1.0 / 60.0)
+	var sv0: SubViewport = main.move_pane0(Vector2i(1280, 720))
+	var sv1: SubViewport = main.make_pane(Vector2i(1280, 720))
+	main.add_child(sv0)
+	main.add_child(sv1)
+	main.compositor = StandIn.new()
+	var n := {"pane": 0, "open": 0, "hid": 0, "out": 0, "gone": 0}
+	var miss: Array = []
+	var list: Array = []
+	for t in range(int(o.ticks)):
+		var S: SimState = main.host.S
+		if not duel:
+			main.host.film_in = hook._pileon_in(S, o.scene, main.host.ticks)
+		main.frame(1.0 / 60.0)
+		var fr: SplitFrame = main.split_frame
+		if fr == null:
+			continue
+		for p in range(main.panes.size()):
+			var pw: PaneWorld = main.panes[p]
+			if not fr.shows(p) or pw == null:
+				continue
+			n.pane += 1
+			if int(o.force) > 0:
+				var me = S.fighters[p if fr.shows(1 - p) else 0]
+				var bi: int = -1
+				for c in WorldStructures.near(S, me.x, 3000.0):
+					if pw.planet._top[c] != -INF and (bi < 0 or absf(SimWrap.sdx(me.x, S.buildings[c].x)) < absf(SimWrap.sdx(me.x, S.buildings[bi].x))):
+						bi = c
+				if bi >= 0:
+					near_n += 1
+					var fb = S.buildings[bi]
+					var was := [fb.x, fb.z, pw.planet._top[bi]]
+					var hb = fb._h
+					hb.bX[fb._i] = me.x
+					hb.bZ[fb._i] = float(me.z) + float(fb.d) * 0.5 + 100.0
+					moved += 1 if absf(SimWrap.sdx(fb.x, me.x)) < 0.01 and float(fb.z) > 100.0 else 0
+					pw.planet._top[bi] = float(me.y) + 900.0
+					var kk: int = posmod(int(floor(SimWrap.wrap(me.x) / (SimConst.W / 128.0))), WorldStructures.BUCKETS)
+					var whole: PackedInt32Array = S.bIdx[kk]
+					var more: PackedInt32Array = whole.duplicate()
+					more.append(bi)
+					S.bIdx[kk] = more
+					pw._occlusion(S, pw.view_cam_x, Vector2(1280.0, 720.0))
+					S.bIdx[kk] = whole
+					hb.bX[fb._i] = was[0]
+					hb.bZ[fb._i] = was[1]
+					pw.planet._top[bi] = was[2]
+			for k in range(pw.occluded.size()):
+				mine += 1 if k < 2 and pw.occluded[k] else 0
+				any += 1 if pw.occluded[k] else 0
+				plow = minf(plow, float(S.fighters[k].z)) if k < 2 else plow
+				zlow = minf(zlow, float(S.fighters[k].z))
+				zhigh = maxf(zhigh, float(S.fighters[k].z))
+			var hv = pw.planet._bld_mat.get_shader_parameter("hole") if pw.planet._holes_on else null
+			if hv == null:
+				continue
+			n.open += 1
+			for k in range(2):
+				if fr.shows(1 - p) and k != p:
+					continue
+				var f = S.fighters[k]
+				if f.out or k >= pw.occluded.size() or not pw.occluded[k] or hv[k].w <= 0.0:
+					continue
+				var q: Vector2 = DrawnPlace.at(fr, p, f.x, f.y, float(f.z), 37.5)
+				if not DrawnPlace.shown(fr, p, q):
+					continue
+				n.hid += 1
+				var d: float = q.distance_to(pw.cam_rig.unproject_position(Vector3(hv[k].x, hv[k].y, hv[k].z)))
+				var r: float = hv[k].w
+				miss.append(d)
+				n.out += 1 if d > 0.4 * r else 0
+				n.gone += 1 if d > r else 0
+				list.append([main.host.ticks, k + 1, d, r, f.y / 75.0, 100.0 * q.x / 1280.0])
+	print("HOLE control: a building near him on %d ticks, really moved on %d" % [near_n, moved])
+	print("HOLE planet %s touch %s: any fighter behind a building, pane ticks: %d, a player %d; depths of the fighters %.0f to %.0f, the players down to %.0f" % [o.planet, o.touch, any, mine, zlow, zhigh, plow])
+	miss.sort()
+	print("HOLE %s seed %d: panes %d, with an opening %d, a player behind a building in his picture %d; over 0.4 of the radius out %d, wholly outside the opening %d" % [o.scene, sd, n.pane, n.open, n.hid, n.out, n.gone])
+	if not miss.is_empty():
+		print("HOLE miss px: middle %.0f, nine tenths %.0f, most %.0f" % [miss[miss.size() / 2], miss[int(0.9 * (miss.size() - 1))], miss[-1]])
+	list.sort_custom(func(x, y): return x[2] / x[3] > y[2] / y[3])
+	for e in list.slice(0, 24):
+		print("HOLE t%d P%d miss %.0f of radius %.0f, %.0f up, %.0f%% across" % e)
+	quit(0)
