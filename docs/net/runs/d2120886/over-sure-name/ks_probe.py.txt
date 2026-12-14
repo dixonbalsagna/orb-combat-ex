@@ -1,0 +1,98 @@
+import sys
+root=sys.argv[1]
+s=open(root+"/net/tools/lan_cards_check.gd",encoding="utf-8",newline="").read()
+def rep(a,b):
+    global s
+    assert s.count(a)==1,(s.count(a),a[:80]); s=s.replace(a,b)
+# the game's own SimHost in place of the stand-in: its tick reads the hub, runs the link, hands the hub the K.O. line and clears the events
+rep("	var host := Host.new()\n","	var host := SimHost.new()\n	var told: int = 0   # the ko events its game drew\n")
+rep("		host.S = SimCore.createSim()\n		SimCore.newMatch(host.S, 99","		host.drained.connect(func(ev: Array, _l: Array) -> void:\n			for e in ev:\n				if str(e.type) == \"ko\":\n					told += 1)\n		SimCore.newMatch(host.S, 99")
+rep("				SimCore.newMatch(host.S, int(job[0]), job[1], job[2])\n				host.setup_used = (job[2] as Dictionary).duplicate(true)\n",
+    "				SimCore.newMatch(host.S, int(job[0]), job[1], job[2])\n				host.setup_used = (job[2] as Dictionary).duplicate(true)\n				host._started(host.setup_used, false)\n")
+rep("					l.tick(pc.press)\n","					pc.game.host.tick(1280.0, 720.0)\n")
+s=s.replace("func _initialize() -> void:\n","func _full() -> void:\n",1)
+s+='''
+
+## SCRATCH: Controls' host line and hub in the real SimHost, over the in-memory link, with each player's guard toggled on.
+func _g(pc: PC) -> SimIntent:
+	return SimIntent.unpack(pc.link.lan.pad.packed)   # what went to the link last
+
+
+func _ks(hostLate: bool, missed: bool) -> void:
+	var p: Array = await _inMatch(Callable(), Callable(), {"held": true})
+	var early: PC = p[1] if hostLate else p[0]
+	var late: PC = p[0] if hostLate else p[1]
+	var who: int = 0 if hostLate else 1
+	for pc in p:
+		pc.game.host.hub.set_hold_style("guard", "toggle")
+	_frames(p, 30)   # (a layout takes the style at its next intent)
+	for pc in p:
+		for s in range(2):   # as main.gd's lan_start: this PC's player alone, here on the keyboard
+			pc.game.host.hub.slot_device[s] = "kb"
+			pc.game.host.hub.claimed[s] = s == pc.link.lan.hubSlot
+		for key in ["Shift", "Semicolon"]:   # both keyboard halves' guard: only this PC's own slot is sent
+			pc.game.host.hub.key(key, true)
+			pc.game.host.hub.key(key, false)
+	_frames(p, 30)
+	var before: bool = _g(early).guard and _g(late).guard
+	var sl: NetSession = late.link.lan.net.session
+	var T: int = sl.frame + sl.delay + 2
+	for pc in p:
+		var usedIn: Array = pc.link.lan.net.session.used
+		pc.link.lan.net.session.perturb = func(S: SimState, t: int) -> void:
+			if t == T and ((SimIntent.unpack(int(usedIn[who][t])).mx > 0.5) == missed):
+				_end(S)
+	_frames([early], 20)
+	print("    guards before %s" % before)
+	var guessed: bool = SimCore.ended(early.game.host.S) != missed
+	var sure0: bool = early.link.lan.overSure()
+	var kept: bool = _g(early).guard
+	for key in (["KeyD"] if who == 0 else ["KeyL"]):
+		late.game.host.hub.key(key, true)
+	var presses: int = 0
+	for i in range(40):
+		_frames([early, late], 1)
+		presses += (1 if _g(early).guardPress else 0) + (1 if _g(late).guardPress else 0)
+	var name: String = "%s guesses" % ("the joiner" if hostLate else "the host")
+	var ended: Array = [SimCore.ended(early.game.host.S), SimCore.ended(late.game.host.S)]
+	var on: Array = [_g(early).guard, _g(late).guard]
+	if missed:
+		ok(before and guessed and ended == [true, true] and on == [false, false] and early.game.told == 0 and late.game.told == 1, "K.O. only in the corrected run, %s: both toggled guards go (guess %s, ended %s, guards %s, told %d and %d)" % [name, guessed, ended, on, early.game.told, late.game.told])
+	else:
+		ok(before and guessed and not sure0 and kept and early.game.told == 1, "K.O. taken back, %s: drawn, not sure, and the toggled guard stays on through it (%s %s %s; told %d)" % [name, guessed, sure0, kept, early.game.told])
+		ok(ended == [false, false] and on == [true, true] and presses == 0, "K.O. taken back, %s: both guards still on after it, with no fresh guard press sent (%s %s, presses %d)" % [name, ended, on, presses])
+		var at: int = maxi(early.link.lan.net.session.frame, late.link.lan.net.session.frame) + 10
+		for pc in p:
+			pc.link.lan.net.session.perturb = func(S: SimState, t: int) -> void:
+				if t == at:
+					_end(S)
+		_frames([early, late], 40)
+		on = [_g(early).guard, _g(late).guard]
+		ok(SimCore.ended(early.game.host.S) and SimCore.ended(late.game.host.S) and on == [false, false], "the real K.O. after it, %s: both guards go (%s)" % [name, on])
+	ok(early.link.lan.net.session.desync.is_empty() and late.link.lan.net.session.desync.is_empty() and early.link.lan.net.session.checksMatched > 0, "... and the two PCs agree (%d checkpoints)" % early.link.lan.net.session.checksMatched)
+	await _done(p)
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	UiPrefs.path = "user://ui_prefs_lan_cards_check.json"
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	SimInputData.load_and_apply()
+	for hostLate in [false, true]:
+		await _ks(hostLate, false)
+		await _ks(hostLate, true)
+	print("LAN CARDS: %d check(s) failed" % fails)
+	quit(1 if fails > 0 else 0)
+'''
+open(root+"/zz_ks.gd","w",encoding="utf-8",newline="").write(s)
+l=open(root+"/net/tools/lan_check.gd",encoding="utf-8",newline="").read()
+assert l.count("func _init() -> void:\n")==1
+l=l.replace("func _init() -> void:\n","func _full() -> void:\n")+'''
+
+func _init() -> void:
+	_takenBackRows()
+	print("LAN: %d check(s) failed" % fails)
+	quit(0 if fails == 0 else 1)
+'''
+open(root+"/zz_pa_rows.gd","w",encoding="utf-8",newline="").write(l)

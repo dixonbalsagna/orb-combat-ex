@@ -1,0 +1,13 @@
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index 799d56e..1207eea 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -612,7 +612,7 @@ func tick(vw: float, vh: float) -> void:
+ 	_ask_hits()
+ 	if S.hordeOn:
+ 		_horde_events()
+-	hub.on_events(S.out.fx)   # a KO puts both players' toggled holds away (Game Design, 2026-10-28); a launch keeps them
++	hub.on_events(S.out.fx, S, lan == null or not SimCore.ended(S) or lan.overSure())   # a KO puts both players' toggled holds away once it stands (Game Design, 2026-10-28; over a network a late press can take it back, docs/net/own-ending.md); a launch keeps them
+ 	S.out.fx.clear()
+ 	if fxv.shake > 0.5:
+ 		jitter = Vector2((cam_rng.next() - 0.5) * fxv.shake, (cam_rng.next() - 0.5) * fxv.shake)

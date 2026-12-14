@@ -1,0 +1,5 @@
+hold_toggle_test (the new rows) on main's sim/input/hub.gd, the rest of the tree the same: the two directions fail, as asked.
+FAIL  state: TAKEN BACK: a KO the late press undoes lets no hold go
+FAIL  state: LATE: a KO with no event (a re-run's) puts both guards away
+FAIL  state: a KO a press could still undo lets nothing go yet
+hold_toggle_test: 102 checks, 3 failed

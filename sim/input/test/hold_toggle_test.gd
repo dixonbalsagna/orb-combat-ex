@@ -35,6 +35,7 @@ func _init() -> void:
 	_cancel_and_ring()
 	_let_go()
 	_ko_toggles()
+	_ko_from_the_state()
 	print("hold_toggle_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -479,6 +480,137 @@ func _ko_toggles() -> void:
 	var i2: SimIntent = hub2.intent(0)
 	hub2.consumed()
 	ok(i2.guard, "ko: other events and an empty feed leave a toggled guard on")
+
+
+## The KO is read from the match state (docs/net/own-ending.md): over a network a KO shown on a tick's first run can be taken back, and one found only in a re-run sends no event. The host's call is the one this
+## makes: the events, the state, and whether the end can still be taken back. (On a hub that only takes events the call is the old one, so these rows fail there.)
+func _host_says(hub: SimInputHub, S: SimState, end_sure: bool) -> void:
+	var takes: int = 0
+	for m in hub.get_method_list():
+		if str(m["name"]) == "on_events":
+			takes = (m["args"] as Array).size()
+	if takes >= 3:
+		hub.call("on_events", S.out.fx, S, end_sure)
+	else:
+		hub.on_events(S.out.fx)
+	S.out.fx.clear()
+
+
+## A real match with both players' guards toggled on. [hub, S].
+func _ko_match() -> Array:
+	var hub := SimInputHub.new()
+	hub.set_humans(true, true)
+	hub.set_hold_style("guard", "toggle")
+	var su: Dictionary = hub.setup()
+	su["intro"] = false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+	hub.intent(0)
+	hub.intent(1)
+	hub.consumed()
+	for k in ["Shift", "Semicolon"]:
+		hub.key(k, true)
+		hub.key(k, false)
+	for t in range(4):
+		var a: SimIntent = hub.intent(0)
+		var b: SimIntent = hub.intent(1)
+		SimCore.step(S, [a, b])
+		hub.consumed()
+		S.out.fx.clear()
+	return [hub, S]
+
+
+## Whether both guards are still on over the next ticks (true), both off (false), or one of each (null).
+func _guards(hub: SimInputHub):
+	var on: bool = true
+	var off: bool = true
+	for t in range(6):
+		var a: SimIntent = hub.intent(0)
+		var b: SimIntent = hub.intent(1)
+		hub.consumed()
+		on = on and a.guard and b.guard
+		off = off and not a.guard and not b.guard
+	return true if on else (false if off else null)
+
+
+func _ko_from_the_state() -> void:
+	# Taken back: the first run shows a KO the other PC's late press undoes.
+	var m: Array = _ko_match()
+	var hub: SimInputHub = m[0]
+	var S: SimState = m[1]
+	ok(_guards(hub) == true, "state: both toggled guards are on before the end")
+	SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	ok(_has_event(S.out.fx, "ko") and S.game.ko != null and SimCore.ended(S), "state: a real KO: the event, game.ko and ended(S)")
+	_host_says(hub, S, false)          # the first run of the tick: it can still be taken back
+	S.game.ko = null                   # the correction: the tick is run again and there is no KO
+	_host_says(hub, S, true)
+	ok(_guards(hub) == true, "state: TAKEN BACK: a KO the late press undoes lets no hold go")
+	# ...and the real one, later, does.
+	SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	_host_says(hub, S, true)
+	ok(_guards(hub) == false, "state: and the real KO after it puts both guards away")
+	SimCore.dispose(S)
+	# Late: the KO is only in the corrected run, which sends no event.
+	m = _ko_match()
+	hub = m[0]
+	S = m[1]
+	SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	S.out.fx.clear()                   # a re-run's events are dropped
+	_host_says(hub, S, true)
+	ok(_guards(hub) == false, "state: LATE: a KO with no event (a re-run's) puts both guards away")
+	SimCore.dispose(S)
+	# A KO still a guess waits, and goes once it is sure.
+	m = _ko_match()
+	hub = m[0]
+	S = m[1]
+	SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	_host_says(hub, S, false)
+	ok(_guards(hub) == true, "state: a KO a press could still undo lets nothing go yet")
+	_host_says(hub, S, false)
+	_host_says(hub, S, true)
+	ok(_guards(hub) == false, "state: and goes when it is sure, with no event by then")
+	SimCore.dispose(S)
+	# One PC: the KO's own tick, as before, and only once.
+	m = _ko_match()
+	hub = m[0]
+	S = m[1]
+	SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	_host_says(hub, S, true)
+	ok(_guards(hub) == false, "state: ONE PC: on the KO's own tick both guards go, as before")
+	hub.key("Shift", true)
+	hub.key("Shift", false)
+	hub.intent(0)
+	hub.consumed()
+	for t in range(3):
+		_host_says(hub, S, true)       # the match stays over: nothing more is let go
+	var a: SimIntent = hub.intent(0)
+	hub.consumed()
+	ok(a.guard, "state: a guard the player toggles after the KO stays theirs (the KO lets go once)")
+	# The next match: no KO in the state; its own KO lets go again.
+	S.game.ko = null
+	_host_says(hub, S, true)
+	ok(hub.intent(0).guard, "state: the next match starting lets nothing go")
+	hub.consumed()
+	hub.key("Semicolon", true)
+	hub.key("Semicolon", false)
+	ok(_guards(hub) == true, "state: both on again in the next match")
+	SimDamage.ko(S, S.fighters[0], S.fighters[1])
+	_host_says(hub, S, true)
+	ok(_guards(hub) == false, "state: and its KO puts them away")
+	SimCore.dispose(S)
+	# A Pile-On run's end is no KO (the sim sets none), so as before nothing is let go by it.
+	m = _ko_match()
+	hub = m[0]
+	S = m[1]
+	S.hordeOn = true
+	S.horde = SimState.HordeRun.new()
+	S.horde.over = 2
+	ok(SimCore.ended(S) and S.game.ko == null, "state: a Pile-On run that is over has no KO")
+	_host_says(hub, S, true)
+	ok(_guards(hub) == true, "state: and its end lets go of nothing, as before")
+	S.hordeOn = false
+	S.horde = null
+	SimCore.dispose(S)
 
 
 func _has_event(events: Array, type: String) -> bool:

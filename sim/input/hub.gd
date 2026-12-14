@@ -673,14 +673,32 @@ func set_hold_style(action: String, style: String, slot: int = -1) -> void:
 			hold_style_pref[s][action] = "toggle" if style == "toggle" else "hold"
 
 
-## The host's word of the tick's sim events (S.out.fx, before it is cleared). Game Design's ruling (2026-10-28): a KO puts both players' toggled
-## holds away, and a launch keeps them (the sim already gates the held states while a fighter is sent). Nothing else here reads an event.
-func on_events(events: Array) -> void:
-	for e in events:
-		if str(e.type) == "ko":
-			for s in range(2):
-				let_go_toggles(s)
-			return
+## The host's word of the tick, after it has stepped: the sim's events (S.out.fx, before it is cleared), the state, and whether the state's end can still be taken back. Game Design's ruling (2026-10-28): a KO puts both
+## players' toggled holds away, and a launch keeps them (the sim already gates the held states while a fighter is sent).
+## THE KO IS READ FROM THE STATE, never from the "ko" event (docs/net/own-ending.md). Over a network a KO shown on the first run of a tick can be taken back by a late press, and one that only appears in the re-run sends
+## no event. So: `S.game.ko` says whether there is one (the same fighter's KO the event told of, on one PC and on the same tick; a Pile-On run has none, as before), and `end_sure` is false while a late press could
+## still take it back (the host: `lan == null or not SimCore.ended(S) or lan.overSure()`). The holds go once, when a KO stands for sure; a guess lets nothing go, so there is nothing to put back.
+## With no state (a tool or a test that only has the events) the "ko" event is read, as before. Nothing else here reads an event.
+func on_events(events: Array, S: SimState = null, end_sure: bool = true) -> void:
+	if S == null:
+		for e in events:
+			if str(e.type) == "ko":
+				_let_go_both()
+				return
+		return
+	if S.game.ko == null:
+		_ko_put = false
+	elif end_sure and not _ko_put:
+		_ko_put = true
+		_let_go_both()
+
+
+var _ko_put: bool = false   # this KO has put the toggled holds away (once: a toggle pressed after it is the player's own)
+
+
+func _let_go_both() -> void:
+	for s in range(2):
+		let_go_toggles(s)
 
 
 ## Let go of a slot's toggled holds and cancel a toggled transform that is counting. The input layer does not call it itself; on_events() does,

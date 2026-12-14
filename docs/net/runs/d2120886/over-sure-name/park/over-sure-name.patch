@@ -1,0 +1,39 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index a6e34b8..3658e7a 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -499,7 +499,7 @@ func _report(now: float) -> void:
+ 		_say("Paused by the other player")
+ 	elif SimCore.ended(gameHost.S):
+ 		_say("The match is over. Close both windows")
+-		if not _savedOver and _overSure():   # (an end still a guess would use up the one save)
++		if not _savedOver and overSure():   # (an end still a guess would use up the one save)
+ 			_savedOver = true
+ 			save("over")
+ 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
+@@ -791,12 +791,12 @@ func _discover(now: float) -> void:
+ 
+ ## This PC's match is over and nothing can take that back (NetSession.overFinal). A guess that a late input then undoes is not: the result card can come up on
+ ## one, when the other PC has gone quiet at the last moment. With two fights apart (--lan-2v2) the session knows fight 0's end only, so there an end it has
+-## none of counts at once, as it did.
+-func _overSure() -> bool:
++## none of counts at once, as it did. With no session there's nothing left that could. Public: the game asks it too (SimHost, before a K.O. lets toggled holds go).
++func overSure() -> bool:
+ 	if not SimCore.ended(gameHost.S):
+ 		return false
+-	var sess: NetSession = net.session
+-	return againLoose or sess.overAt < 0 or sess.overFinal()
++	var sess: NetSession = net.session if net != null else null
++	return againLoose or sess == null or sess.overAt < 0 or sess.overFinal()
+ 
+ 
+ ## Step 5, UI's match-over card: Play again. The rematch starts when both have pressed it on an end that stands (_afterMatch).
+@@ -831,7 +831,7 @@ func _afterMatch(now: float) -> void:
+ 		wantAgain = false
+ 		_ns = {}   # UI hears the present state again: its card may still say it waits
+ 		_note("Play again taken back: a late input undid the end it was pressed on")
+-	if _cancelled or not wantAgain or net.session == null or not _overSure() or net.hs.bye:
++	if _cancelled or not wantAgain or net.session == null or not overSure() or net.hs.bye:
+ 		return
+ 	if sendAgain:
+ 		net.tr.send(now, {"hs": "again", "n": rematches})
