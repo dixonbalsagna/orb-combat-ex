@@ -20,7 +20,7 @@ These are the rules Simulation and Encounter build against. The mechanics and co
 - **What they do:** circle their mark at 2 to 4 bh, never standing still. When a lane is free, one winds up where the player can see it (a step in and a cocked arm, with a sound) and swings.
   - **Lanes:** 3 a player at Medium and Hard, 2 at Easy. A lane is free again a gap after its blow: 125 ticks at Medium (113 until 2026-12-12; GB-021, [rulings-2026-12-11.md](rulings-2026-12-11.md) section 7), 170 at Easy, 68 at Hard.
   - **Spacing:** two pack blows never land on one player within 8 ticks.
-  - **Tells:** they never shorten with the level, and a wind-up from behind is never under 20 ticks.
+  - **Tells:** they never shorten with the level, and a wind-up from behind is never under 20 ticks. *(Ruled 2026-12-13, not built: 30 ticks from the rear third, one at a time and at least 8 s apart at Medium, each with its warning. `rulings-2026-12-13.md` §5.)*
   - **The limit is on the pack, never a cooldown on the player.**
 - **The player's answers:**
   - **Strike first:** a body struck during its wind-up loses its swing. *(Amended 2026-12-11, GB-020: a grunt's wind-up shrugs a light or a bolt; a medium, a heavy, a charged shot or a blast spoils it. Fodder unchanged. `rulings-2026-12-11.md` §2.)*
