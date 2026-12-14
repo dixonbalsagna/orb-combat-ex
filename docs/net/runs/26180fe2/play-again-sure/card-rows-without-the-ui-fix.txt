@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    corrected end, one-on-one, the host's card: the result card comes up on a guess 186 frames on, holds the game, and Play again pressed on it waits (true true)
+  FAIL  corrected end, one-on-one, the host's card: the late press undoes the end; the card closes by itself, the press goes with it, the friend never heard of it, and the game runs on both (false true false; its states ["host_waiting", "host_ready", "starting", "off", "over_waiting", "off"])
+  FAIL  corrected end, one-on-one, the host's card: at the real end both cards come up, the friend's Play again alone starts nothing, and both start the next match, which agrees (false false false; rematches 0 and 0)
+  ok    corrected end, one-on-one, the joiner's card: the result card comes up on a guess 184 frames on, holds the game, and Play again pressed on it waits (true true)
+  FAIL  corrected end, one-on-one, the joiner's card: the late press undoes the end; the card closes by itself, the press goes with it, the friend never heard of it, and the game runs on both (false true false; its states ["join_warning", "join_ready", "starting", "off", "over_waiting", "off"])
+  FAIL  corrected end, one-on-one, the joiner's card: at the real end both cards come up, the friend's Play again alone starts nothing, and both start the next match, which agrees (false false false; rematches 0 and 0)
+  FAIL  missed end, one-on-one, the host's card: the end is only in the corrected run, its game is told of none, and its result card comes up with the friend's line all the same (true false; told 0 and 1; '' and 'Grist wins')
+  FAIL  missed end, one-on-one, the joiner's card: the end is only in the corrected run, its game is told of none, and its result card comes up with the friend's line all the same (true false; told 0 and 1; '' and 'Grist wins')
+  ok    corrected end, Pile-On, the host's card: the result card comes up on a guess 186 frames on, holds the game, and Play again pressed on it waits (true true)
+  FAIL  corrected end, Pile-On, the host's card: the late press undoes the end; the card closes by itself, the press goes with it, the friend never heard of it, and the game runs on both (false true false; its states ["host_waiting", "host_ready", "starting", "off", "over_waiting", "off"])
+  FAIL  corrected end, Pile-On, the host's card: at the real end both cards come up, the friend's Play again alone starts nothing, and both start the next match, which agrees (false false false; rematches 0 and 0)
+  ok    corrected end, Pile-On, the joiner's card: the result card comes up on a guess 184 frames on, holds the game, and Play again pressed on it waits (true true)
+  FAIL  corrected end, Pile-On, the joiner's card: the late press undoes the end; the card closes by itself, the press goes with it, the friend never heard of it, and the game runs on both (false true false; its states ["join_warning", "join_ready", "starting", "off", "over_waiting", "off"])
+  FAIL  corrected end, Pile-On, the joiner's card: at the real end both cards come up, the friend's Play again alone starts nothing, and both start the next match, which agrees (false false false; rematches 0 and 0)
+  FAIL  missed end, Pile-On, the host's card: the end is only in the corrected run, its game is told of none, and its result card comes up with the friend's line all the same (true false; told 0 and 1; '' and 'Down in wave 0')
+  FAIL  missed end, Pile-On, the joiner's card: the end is only in the corrected run, its game is told of none, and its result card comes up with the friend's line all the same (true false; told 0 and 1; '' and 'Down in wave 0')
+LAN CARDS: 12 check(s) failed
+WARNING: 6812 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 14 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

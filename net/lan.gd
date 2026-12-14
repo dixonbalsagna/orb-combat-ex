@@ -68,7 +68,8 @@ var peerS: SimState = null
 var seed: int = SEED            # this PC's match's seed: SEED, or the host's once adopted
 var matchAi: Dictionary = {}    # the host's AI flags once adopted ({}: aiFor(args))
 var adoptOffers: bool = false   # a joiner that builds its match from the host's offer (PROTO 10); lan_check's rows, and the game's Join card later
-var wantAgain: bool = false     # this PC's player pressed Play again (play_again)
+var wantAgain: bool = false     # this PC's player pressed Play again (play_again); taken back if the end it was pressed on is (_afterMatch)
+static var againLoose: bool = false   # tests only: Play again, and the match saved as over, as before 2026-12-13: on any end, one still a guess too (lan_check's control)
 var rematches: int = 0          # the matches played after the first on this link (each a new handshake round)
 var sendAgain: bool = true      # tests only: false sends no "again" (lan_check: a lost one; the other PC's next-round hello must start the rematch)
 var _byeLeft: int = -1          # frames left to say bye before closing (leave)
@@ -498,7 +499,7 @@ func _report(now: float) -> void:
 		_say("Paused by the other player")
 	elif SimCore.ended(gameHost.S):
 		_say("The match is over. Close both windows")
-		if not _savedOver:
+		if not _savedOver and _overSure():   # (an end still a guess would use up the one save)
 			_savedOver = true
 			save("over")
 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
@@ -788,7 +789,17 @@ func _discover(now: float) -> void:
 	disc.poll(now)
 
 
-## Step 5, UI's match-over card: Play again. The rematch starts when both have pressed it (_afterMatch).
+## This PC's match is over and nothing can take that back (NetSession.overFinal). A guess that a late input then undoes is not: the result card can come up on
+## one, when the other PC has gone quiet at the last moment. With two fights apart (--lan-2v2) the session knows fight 0's end only, so there an end it has
+## none of counts at once, as it did.
+func _overSure() -> bool:
+	if not SimCore.ended(gameHost.S):
+		return false
+	var sess: NetSession = net.session
+	return againLoose or sess.overAt < 0 or sess.overFinal()
+
+
+## Step 5, UI's match-over card: Play again. The rematch starts when both have pressed it on an end that stands (_afterMatch).
 func play_again() -> void:
 	wantAgain = true
 
@@ -814,7 +825,13 @@ func _afterMatch(now: float) -> void:
 		if _byeLeft == 0:
 			net.close()
 		return
-	if _cancelled or not wantAgain or net.session == null or not SimCore.ended(gameHost.S) or net.hs.bye:
+	if wantAgain and not againLoose and net.session != null and not SimCore.ended(gameHost.S):
+		# A late input took back the end this was pressed on: the press goes with it, so the next match never starts on a wish for another card. The other PC never
+		# heard of it: "again" is sent only once the end is sure (below), and what is sure here is so there too.
+		wantAgain = false
+		_ns = {}   # UI hears the present state again: its card may still say it waits
+		_note("Play again taken back: a late input undid the end it was pressed on")
+	if _cancelled or not wantAgain or net.session == null or not _overSure() or net.hs.bye:
 		return
 	if sendAgain:
 		net.tr.send(now, {"hs": "again", "n": rematches})

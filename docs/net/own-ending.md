@@ -1,6 +1,6 @@
 # Your own blow ends the match: what it means over a network
 
-Netcode, 2026-12-13. **From reading only. Nothing here has been run.** Read on main at `2a3163453`, with Encounter's own code read in its working copy before it was parked or tested. It may still change, so it gets read again when it's parked.
+Netcode, 2026-12-13. **The rule itself is from reading only. What the screen shows (A and B below) has been reproduced,** one-on-one and in a Pile-On, with UI's real cards on two simulated PCs and a staged end: `lan_cards_check`'s corrected-end and missed-end rows, which fail without UI's `end-from-state`. Read on main at `2a3163453`, with Encounter's own code read in its working copy before it was parked or tested. It may still change, so it gets read again when it's parked.
 
 The rule is Game Design's ([finisher-choice.md](../design/finisher-choice.md), its smallest first version), behind `data/director/interrupts.json` `ownEnding.enabled`, off on main. Against a rival who is open on the brink, a person's blow held to full ends the match itself, or the rival holds on 35 times in 100.
 
@@ -62,6 +62,17 @@ The end of a Pile-On run has the same weakness, and **it's in the copy Orb plays
 **What each PC shows** is A and B above. In A, a run that really ends within the 3 seconds sorts itself out.
 
 **UI's fix covers it** with two more reads from the state: the result from `S.horde.over` (1 cleared, 2 down, 3 time), and who is down from each seat's `hd.phase == 7`. The cue `horde_down` has the same weakness, and it picks the result's words.
+
+## Play again on a wrong end
+
+The result card can come up on a wrong end when the other PC goes quiet at the last moment: this PC waits, and the card's 3 seconds go by. If its player pressed Play again there, the press used to outlive the card. At the real end, the friend's Play again alone then started the next match.
+
+Now (`net/lan.gd`, `net/session.gd`):
+- **"Again" is sent, the next match starts and the match is saved as over only once the end is sure:** every press up to it is here (`NetSession.overFinal`). What's sure on one PC is so on the other, so a wrong one never goes across, and there's nothing to call back.
+- **If the end is undone, so is the press** on this PC, and UI hears the link's state again. UI needs no new call.
+- **A press on an end that stands is kept,** and goes across as soon as it's sure.
+
+`lan_check` has rows for it on either PC, `lan_cards_check` plays it through UI's real cards, and both have a control with the rule before it (`NetLan.againLoose`).
 
 ## Checks, once Encounter's patch has run
 

@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  Play again on an end taken back, the first PC: the guess { "ended": [true, false], "want": [true, false], "heard": [-1, -1], "state": ["over_waiting", "off"], "rematches": [0, 0], "overs": [1, 0] }, back { "ended": [false, false], "want": [true, false], "heard": [-1, 0], "state": ["off", "off"], "rematches": [0, 0], "overs": [1, 0] }, the end { "ended": [true, true], "want": [true, false], "heard": [-1, 0], "state": ["over_waiting", "friend_wants_rematch"], "rematches": [0, 0], "overs": [1, 1] }, one press { "ended": [false, false], "want": [false, false], "heard": [-1, 0], "state": ["off", "off"], "rematches": [1, 1], "overs": [1, 1] }; its states ["host_waiting", "host_ready", "starting", "off", "over_waiting", "off", "over_waiting", "host_waiting", "host_ready", "starting", "off"]; at the end rematches 1 and 1
+FAIL  Play again taken back, the first PC: the press goes with the end, and the other PC never heard of it
+FAIL  Play again taken back, the first PC: at the real end the friend's Play again alone starts nothing, and this PC's card says the friend wants to
+FAIL  Play again taken back, the first PC: UI is told (waiting, then off), and both presses on the real end start the next match, which agrees
+FAIL  Play again taken back, the first PC: the guess isn't saved as the match's end, and the real end is, once
+  Play again on an end taken back, the second PC: the guess { "ended": [false, true], "want": [false, true], "heard": [-1, -1], "state": ["off", "over_waiting"], "rematches": [0, 0], "overs": [0, 1] }, back { "ended": [false, false], "want": [false, true], "heard": [0, -1], "state": ["off", "off"], "rematches": [0, 0], "overs": [0, 1] }, the end { "ended": [true, true], "want": [false, true], "heard": [0, -1], "state": ["friend_wants_rematch", "over_waiting"], "rematches": [0, 0], "overs": [1, 1] }, one press { "ended": [false, false], "want": [false, false], "heard": [0, -1], "state": ["off", "off"], "rematches": [1, 1], "overs": [1, 1] }; its states ["join_ready", "starting", "off", "over_waiting", "off", "over_waiting", "join_calling", "join_ready", "starting", "off"]; at the end rematches 1 and 1
+FAIL  Play again taken back, the second PC: the press goes with the end, and the other PC never heard of it
+FAIL  Play again taken back, the second PC: at the real end the friend's Play again alone starts nothing, and this PC's card says the friend wants to
+FAIL  Play again taken back, the second PC: UI is told (waiting, then off), and both presses on the real end start the next match, which agrees
+FAIL  Play again taken back, the second PC: the guess isn't saved as the match's end, and the real end is, once
+  Play again on an end that stands: the guess { "ended": [true, false], "want": [true, false], "heard": [-1, -1], "state": ["over_waiting", "off"], "rematches": [0, 0], "overs": [1, 0] }, back { "ended": [true, true], "want": [true, false], "heard": [-1, 0], "state": ["over_waiting", "friend_wants_rematch"], "rematches": [0, 0], "overs": [1, 1] }, one press { "ended": [false, false], "want": [false, false], "heard": [-1, 0], "state": ["off", "off"], "rematches": [1, 1], "overs": [1, 1] }
+LAN: 8 check(s) failed
+WARNING: 42092 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 13 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

@@ -99,6 +99,7 @@ var desync: Dictionary = {}   # the first mismatch: {tick, local, remote, lastAg
 
 var frame: int = 0            # ticks run so far: the next tick to run
 var finalTo: int = 0          # the state after this many ticks is final and reported
+var overAt: int = -1          # the match is over in the state after this many ticks, as the ticks last ran (a rollback moves it, or takes it away); -1: it isn't over
 var inputs: Array = []        # per slot: tick -> packed intent, confirmed (local, or received)
 var contig := PackedInt32Array()   # per slot: every tick below it has its confirmed input
 var used: Array = []          # per slot: tick -> the packed intent the tick last ran with
@@ -159,6 +160,12 @@ func confirmedFrontier() -> int:
 ## False when the session is too far ahead of the confirmed inputs to run another tick (the host tries again next frame).
 func canAdvance() -> bool:
 	return frame - confirmedFrontier() < maxAhead
+
+
+## The match is over for good: every tick up to its end ran on confirmed inputs, so no late input can take the end back, and the other PC's match ends on
+## the same tick. Before that an end is a guess: a press still on its way can undo it (docs/net/own-ending.md).
+func overFinal() -> bool:
+	return overAt >= 0 and finalTo >= overAt
 
 
 ## One frame: the local intent for tick frame + delay, any rollback the received inputs call for, then one tick. Returns
@@ -405,6 +412,10 @@ func _run(t: int) -> void:
 		usSteps += 1
 	if perturb.is_valid():
 		perturb.call(S, t)
+	if not SimCore.ended(S):
+		overAt = -1
+	elif overAt < 0 or overAt > t + 1:
+		overAt = t + 1   # (a re-run from after the end keeps it)
 	if onConfirmed.is_valid():
 		outLog[t] = outDigest(S)
 	if not (presentOut and t == frame):   # a game's new tick keeps every fight's feed and fx for the game to draw (the other fight's too: docs/architecture/cross-fights.md); a re-run's are dropped, as the first run's were drawn

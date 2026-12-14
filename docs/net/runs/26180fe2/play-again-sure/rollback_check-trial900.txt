@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX rollback check   Godot 4.7.2-stable (official)   setup trial   900 ticks   delay 2   hash every 30   verify mode
+trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On only, not in these one-on-one matches: kept_target, roof_send, pack_landing, fall_flight
+calm turn: the director's, switched on in this process
+seed 2  delay 2  straight: 12 exchanges, 900 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes    60  outs  1800  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/1800  
+  ok   p120    delay 2  hashes    60  outs  1800  rollbacks   630  resim   1335  max depth  4  stalls    0  lost   54/1806  
+objects alive before 1746, after 1762
+trial events in the straight runs: 3 streams (3 beams in space), 2 grabs (1 clinches, 1 throws), 3 ballistic shots
+PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

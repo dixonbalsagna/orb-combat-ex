@@ -1,0 +1,21 @@
+play-again-sure: the runs (Netcode, 2026-12-13). Scratch archives of main 26180fe2f, each run through tools/godot-run.sh --fresh, headless, below normal, one
+Godot run of mine at a time (other sessions' runs were going too, so no time here is a measurement). 0 SCRIPT ERROR lines in every run. In-memory links only: no
+port was opened, and enet_check, discovery_check and addr_check were not run on this PC.
+
+Tree 1: main + play-again-sure.patch (sha1 d101a396fd4b). Exit 0 unless said.
+  lan_check.txt                         --ticks=1200 (CI's line): 0 failed, 532 s
+  lan_check-negative.txt                ... --negative-control: 0 failed (each break caught, the old Play again rule too), 259 s
+  lan_cards_check.txt                   main's rows: 0 failed, 26 s
+  lan_cards_check-negative.txt          PASS, 17 s
+  rollback_check.txt                    --seeds=1 --ticks=300 --profiles=lan,p80j,p200: PASS, 1,800 comparisons
+  rollback_check-drop.txt               --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far: PASS, 900 digests and 900 hashes
+  rollback_check-trial900.txt           --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120: PASS, 120 comparisons
+  desync_check.txt                      --seeds=1 --ticks=600 --profiles=lan,p120: PASS, 18 checkpoints matched
+  desync_check-negative.txt             ... --negative-control: PASS, 10 breaks caught
+  rows-with-the-old-rule.txt            lan_check's new rows alone with NetLan.againLoose on (Play again as on main): 8 fail, exit 1, as they should
+  card-rows-without-the-ui-fix.txt      lan_cards_check's new rows alone, without UI's end-from-state: 12 of 16 fail, exit 1, as they should
+
+Tree 2: tree 1 + UI's end-from-state.patch (sha1 7ff549f95acc) + corrected-end-cards.patch (its check; its docs lines were cut after the runs). Exit 0.
+  with-ui-lan_check.txt                 --ticks=1200: 0 failed, 565 s
+  with-ui-lan_cards_check.txt           0 failed, 34 s: the 16 new rows with both fixes, through UI's real cards
+  with-ui-lan_cards_check-negative.txt  PASS, 15 s: with the old Play again rule, 2 of the new rows fail

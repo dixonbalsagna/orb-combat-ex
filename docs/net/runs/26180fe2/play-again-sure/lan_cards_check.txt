@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX LAN cards check   Godot 4.7.2-stable (official)   UI's cards on NetLan's states
+  ok    host: Host and I understand build the match and hand the game's ticks to the link; the waiting card shows this PC's code from the stream (true true true; card waiting, words true; ["host_waiting"])
+  ok    join: the host's game listed by its code, calling it, building the host's world, then the warning page, held there (and the host's card says its friend is here) until the press (true true true true true; ["join_looking", "join_looking", "join_calling", "join_building", "join_warning"])
+  ok    join: the press, getting ready, then the match on both PCs, menus gone, each PC's own fighter tagged YOU, and the two agree (true true true true true; host ["host_waiting", "host_ready", "starting", "off"])
+  ok    failure no_answer: the card with Legal's line (["join_looking", "join_calling", "failed"])
+  ok    failure port: the card with Legal's line (["host_waiting", "failed"])
+  ok    failure version: the card with Legal's line, and Save a report (["join_looking", "join_looking", "join_calling", "failed"])
+  ok    failure files: the card with Legal's line, and Save a report (["join_looking", "join_looking", "join_calling", "join_building", "failed"])
+  ok    failure world: the card with Legal's line, and Save a report (["join_looking", "join_looking", "join_calling", "join_building", "failed"])
+  ok    failure world: the host's card too (["host_waiting", "host_ready", "failed"])
+  ok    failure world: the LAN log in the saved folder (which the report zip carries) names it, and holds no code or address (RL-338)
+  ok    failure slow: the card with Legal's line, and Save a report (["join_looking", "join_looking", "join_calling", "join_building", "failed"])
+  ok    out of step: the card on both PCs, saying a report was saved, and it was (true true)
+  ok    play again: the match over on both; the PC that pressed waits for its friend, the other sees its friend wants to play again (true true true)
+  ok    play again: both pressed, the next match built once on each PC and started on both, the card closed on both (true true, builds 2; pause false false, over '' '', in true true; host ["over_waiting", "off", "host_waiting", "host_ready", "starting", "off"]; joiner ["off", "friend_wants_rematch", "off", "join_calling", "starting", "off"])
+  ok    held host: Host pressed, the game held by its waiting card all along, and the link opens there with no tick run (true, held true, open true, waiting true, ticks 0; ["host_waiting"])
+  ok    held join: both games held at their cards; the joiner reaches the host (its card says its friend is here) with no tick on either, then both start, their cards close, the games run and agree, never paused (true true true true true true; ticks 200 and 201; host ["host_waiting", "host_ready", "starting"]; joiner ["join_looking", "join_looking", "join_calling", "join_building", "join_warning", "join_ready", "starting", "off"])
+  ok    held play again: both match-over cards hold the game; both press, the next match starts on both, the cards close and the games run, never paused (true true true true true true; host ["over_waiting", "off", "host_waiting", "host_ready", "starting", "off"]; joiner ["friend_wants_rematch", "off", "join_calling", "starting", "off"])
+  ok    cancel: the stream ends on off, never starting; no match starts and the game's ticks are its own again (["host_waiting", "off"])
+  ok    reduce flashing: a joining PC whose saved setting is off plays the match with it on and locked, and has its own choice back on leaving (true true true)
+LAN CARDS: 0 check(s) failed
+WARNING: 11210 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 14 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

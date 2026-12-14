@@ -76,6 +76,10 @@ extends SceneTree
 ## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
 ## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
 ## "again" was lost fails.
+## Play again on an end that is taken back (docs/net/own-ending.md): one PC goes quiet, the other's match ends on a guess and its player presses Play again, then
+## the late inputs undo the end. On either PC: the press is taken back there, the other PC never hears of it, UI is told, and the guess isn't saved as the match's
+## end; when the match really ends, the friend's Play again alone starts nothing, and both presses do. The same press on an end that stands is kept, and sent once
+## it's sure. --negative-control: with the rule before it (NetLan.againLoose), the friend's press alone must start the next match.
 ## Pile-On for two with Orb's trial switches (NetTrial.pileOnSetup, apply(true, true)), as Orb's build plays it over the network: the host
 ## offers the LAN folder's setup with the trial's keys and "horde": true and the joiner adopts it; both seats are people, played by the
 ## network checks' bots (NetBot, its trial presses on, brawling near the start), with every trial switch on, the Pile-On only ones too (the kept
@@ -143,6 +147,7 @@ class Player:
 	var t: int = 0
 	var slot: int = 0
 	var mute: bool = false   # presses nothing: the trade rows, so a player's body acts only on its own player's presses
+	var turned: bool = false   # holds the other way (the taken-back rows: what the late PC's player did, which the other PC didn't know)
 
 	func intent() -> SimIntent:
 		t += 1
@@ -150,7 +155,7 @@ class Player:
 			waiting = true
 			made += 1
 		var i := SimIntent.new()
-		i.mx = 1.0 if slot == 0 else -1.0
+		i.mx = 1.0 if (slot == 0) != turned else -1.0
 		i.light = waiting
 		i.lightHeld = waiting
 		return i
@@ -177,8 +182,13 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var koAt: int = int(opts.get("koAt", -1))   # the first match ends at this tick: the second fighter KO'd, on every run of the tick (a rematch doesn't repeat it)
 	var again: Array = opts.get("again", [-1, -1])   # the frame each PC presses Play again
 	var leaveAt: Array = opts.get("leave", [-1, -1])   # [which PC, the frame it leaves]
+	var at: Dictionary = opts.get("at", {})   # frame -> func(lans, players) -> void, called as that frame starts
+	# [tick, which PC's player]: that player is KO'd before this tick unless he is turned on it (Player.turned). A rule of the tick's own input, so a PC that doesn't
+	# have the input yet guesses, and both PCs agree once it does. Read as the match runs: a row sets the tick from `at`.
+	var guess: Array = opts.get("guess", [-1, -1])
 	var warnSeen: Array = []   # at warnUntil: [the first PC's session started, the second's, the first PC's state, the second's]
 	var goneAt: int = int(opts.get("goneAt", -1))   # the second PC is gone from this frame: no tick, nothing sent
+	var gonePc: int = int(opts.get("gonePc", 1))   # ... or the first
 	var hostile: Hostile = null
 	var bots: Array = []   # with opts.bots (a seed): the network checks' bots (NetBot) play instead of the light-pressers, one a PC, as in the rollback checks
 	var flights: Array = opts.get("flights", [])   # one NetTrial.Flights a PC: its rollbacks a flying body crossed
@@ -258,6 +268,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			if not flights.is_empty():
 				var SS: SimState = sess.S   # the state, not the session: a session whose own hook holds it is never freed
 				sess.onRollback = func(s: int, f: int) -> void: flights[kk].rolledBack(SS, s, f)
+			var usedIn: Array = sess.used   # what each tick runs with, a guess or the player's own (not the session: its own hook would keep it alive)
 			sess.beforeTick = func(S: SimState, t: int) -> void:
 				if not flights.is_empty():
 					flights[kk].before(S, t)
@@ -271,6 +282,10 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 							SimStage.enter(S, SimStage.fightOf(S, D))
 							SimDamage.ko(S, D, _body(S, String(e[2])))
 							SimStage.enter(S, was)
+				if int(guess[0]) >= 0 and t == int(guess[0]) and l.rematches == 0 and S.stage == null and S.game.ko == null:
+					var who: int = int(guess[1])
+					if (SimIntent.unpack(int(usedIn[who][t])).mx > 0.0) == (who == 0):   # not turned
+						SimDamage.ko(S, S.fighters[who], S.fighters[1 - who])
 				if koAt >= 0 and t == koAt and l.rematches == 0 and S.stage == null and S.game.ko == null:
 					SimDamage.ko(S, S.fighters[1], S.fighters[0])
 				if t % 97 == 50 and not pure:
@@ -308,6 +323,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var traded: int = -1
 	for frame in range(ticks):
 		clockMs[0] += 1000.0 / 60.0
+		if at.has(frame):
+			(at[frame] as Callable).call(lans, players)
 		for kk2 in range(2):
 			if frame == int(again[kk2]):
 				lans[kk2].play_again()
@@ -338,8 +355,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				continue   # it has left and closed
 			if k == 0 and frame < hostFrom:
 				continue   # the host hasn't started yet
-			if k == 1 and goneAt >= 0 and frame >= goneAt and (goneUntil < 0 or frame < goneUntil):
-				continue   # the second PC is gone
+			if k == gonePc and goneAt >= 0 and frame >= goneAt and (goneUntil < 0 or frame < goneUntil):
+				continue   # this PC is gone
 			var reps: int = 1
 			if k == 1 and stallEvery > 0 and stallFor > 0 and frame > 0:
 				var ph: int = frame % stallEvery
@@ -779,6 +796,74 @@ func _rematchRows() -> void:
 	_close(m)
 
 
+## Play again on a guess. The PC `late` runs no frame and sends nothing from frame 150 to 199. The other, `early`, runs on without its inputs, and its match ends at
+## a tick where the late PC's player is KO'd unless he has turned by then: he hadn't, as far as it knows. At frame 170 its player presses Play again. At 200 the late
+## PC is back, its player turned or not. turned: the end was wrong, the match goes on and ends for good at tick 260; else it stood. The late PC's player presses
+## Play again at 430, the early PC's at 470 (turned: his press at 170 doesn't count). r.seen holds what both PCs were at each look, [the first PC's, the second's].
+func _takenBackRun(late: int, turned: bool) -> Dictionary:
+	var early: int = 1 - late
+	var guess: Array = [-1, late]
+	var seen: Dictionary = {}
+	var look: Callable = func(name: String, lans: Array) -> void:
+		seen[name] = {
+			"ended": lans.map(func(l): return SimCore.ended(l.gameHost.S)),
+			"want": lans.map(func(l): return l.wantAgain),
+			"heard": lans.map(func(l): return l.net.hs.theirAgain),
+			"state": lans.map(func(l): return String(l.netState(-1.0).state)),
+			"rematches": lans.map(func(l): return l.rematches),
+			"overs": lans.map(func(l): return (l.saves as Array).filter(func(f): return String(f).contains("-over")).size()),
+		}
+	var at: Dictionary = {}
+	at[150] = func(lans: Array, _players: Array) -> void:
+		guess[0] = lans[late].net.session.frame + lans[late].net.session.delay + 2   # past every input the late PC has sent, and a tick neither has run
+	at[170] = func(lans: Array, _players: Array) -> void:
+		lans[early].play_again()
+	at[200] = func(lans: Array, players: Array) -> void:
+		look.call("guess", lans)
+		players[late].turned = turned
+	at[240] = func(lans: Array, _players: Array) -> void:
+		look.call("back", lans)
+	at[430] = func(lans: Array, _players: Array) -> void:
+		look.call("end", lans)
+		lans[late].play_again()
+	at[460] = func(lans: Array, _players: Array) -> void:
+		look.call("one", lans)
+	if turned:
+		at[470] = func(lans: Array, _players: Array) -> void:
+			lans[early].play_again()
+	var keepT: int = ticks
+	ticks = 800
+	var r: Dictionary = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"at": at, "guess": guess, "goneAt": 150, "goneUntil": 200, "gonePc": late, "koAt": 260 if turned else -1,
+		"saveDir": OS.get_user_data_dir().path_join("lan_check_again")})
+	ticks = keepT
+	r["firstSeed"] = NetLan.SEED
+	r["seen"] = seen
+	return r
+
+
+## Play again on an end that is taken back, on either PC, and on one that stands (_takenBackRun).
+func _takenBackRows() -> void:
+	for late in [1, 0]:
+		var early: int = 1 - int(late)
+		var name: String = "the first PC" if early == 0 else "the second PC"
+		var r: Dictionary = _takenBackRun(int(late), true)
+		var s: Dictionary = r.seen
+		var st: Array = (r.lans[early].stateLog as Array).map(func(x): return String(x.state))
+		print("  Play again on an end taken back, %s: the guess %s, back %s, the end %s, one press %s; its states %s; at the end rematches %d and %d" % [name, str(s.guess), str(s.back), str(s.end), str(s.one), str(st), r.lans[0].rematches, r.lans[1].rematches])
+		ok(s.guess.ended[early] and not s.guess.ended[late] and s.guess.want[early] and s.back.ended == [false, false] and s.end.ended == [true, true], "Play again taken back, %s: staged (its match ended on a guess, its player pressed, the late inputs undid the end, and the match ended for good later)" % name)
+		ok(s.back.want == [false, false] and int(s.back.heard[late]) < 0 and s.end.state == ["off", "off"], "Play again taken back, %s: the press goes with the end, and the other PC never heard of it" % name)
+		ok(s.one.rematches == [0, 0] and s.one.state[early] == "friend_wants_rematch" and s.one.state[late] == "over_waiting", "Play again taken back, %s: at the real end the friend's Play again alone starts nothing, and this PC's card says the friend wants to" % name)
+		ok(_inOrder(st, ["over_waiting", "off", "friend_wants_rematch", "starting"]) and _rematched(r), "Play again taken back, %s: UI is told (waiting, then off), and both presses on the real end start the next match, which agrees" % name)
+		ok(int(s.back.overs[early]) == 0 and int(s.one.overs[early]) == 1, "Play again taken back, %s: the guess isn't saved as the match's end, and the real end is, once" % name)
+		_close(r)
+	var k: Dictionary = _takenBackRun(1, false)
+	var ks: Dictionary = k.seen
+	print("  Play again on an end that stands: the guess %s, back %s, one press %s" % [str(ks.guess), str(ks.back), str(ks.one)])
+	ok(ks.guess.ended == [true, false] and ks.back.ended == [true, true] and ks.back.want[0] and int(ks.back.heard[1]) == 0 and ks.back.rematches == [0, 0], "Play again on an end that stands: pressed while it was still a guess, it's kept, and sent once the end is sure")
+	ok(ks.one.rematches == [1, 1] and _rematched(k), "Play again on an end that stands: the friend's press then starts the next match, which agrees")
+	_close(k)
+
+
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
 
 
@@ -1021,6 +1106,12 @@ func _init() -> void:
 		print("control, a rematch with its again lost and the rounds not told apart: rematches %d and %d, failed '%s' and '%s', agreed %s" % [rb.lans[0].rematches, rb.lans[1].rematches, rb.lans[0].net.hs.failed.left(40), rb.lans[1].net.hs.failed.left(40), rbOk])
 		ok(not rbOk, "with the rounds not told apart, the rematch whose again was lost must fail")
 		_close(rb)
+		NetLan.againLoose = true
+		var al: Dictionary = _takenBackRun(1, true)
+		NetLan.againLoose = false
+		print("control, Play again kept on an end taken back: back %s, one press %s" % [str(al.seen.back), str(al.seen.one)])
+		ok(al.seen.back.want[0] and int(al.seen.back.heard[1]) == 0 and al.seen.one.rematches == [1, 1], "with the rule before it, the friend's press alone must start the next match, and the taken-back rows would fail")
+		_close(al)
 		NetLan.rfBlind = true
 		var rfb: Dictionary = _rfRun(1)
 		NetLan.rfBlind = false
@@ -1257,6 +1348,7 @@ func _init() -> void:
 	_rfRows()
 	_discoveryRows()
 	_rematchRows()
+	_takenBackRows()
 	_pileOnRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
