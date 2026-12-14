@@ -1,0 +1,267 @@
+diff --git a/audio/audio_music.gd b/audio/audio_music.gd
+index 6faa35a..ddf247f 100644
+--- a/audio/audio_music.gd
++++ b/audio/audio_music.gd
+@@ -127,2 +127,6 @@ func apply(m: Dictionary) -> void:
+ 		set_screen(String(m.screen))
++	if m.has("resume"):                        # the match is on again (a K.O. taken back): the end sting stops, the fight loop fades back up
++		_ended = false
++		_sting.stop()
++		_apply_screen()                        # starts the loop again if it had faded right out
+ 	if m.has("sting"):
+diff --git a/audio/audio_score.gd b/audio/audio_score.gd
+index 34610b8..1fb7922 100644
+--- a/audio/audio_score.gd
++++ b/audio/audio_score.gd
+@@ -6,4 +6,8 @@ extends RefCounted
+ ##   screen "fight" and the start sting on a match's first tick; intensity (0 to 1) as it changes: a beam struggle, a
+-##   finisher, a fighter on the brink or low, the seconds after a transformation; the end sting on the knock-out; a duck of
+-##   the music under the biggest moments. AudioMusic plays them.
++##   finisher, a fighter on the brink or low, the seconds after a transformation; the end sting when the match is over; a duck
++##   of the music under the biggest moments. AudioMusic plays them.
++## MATCH OVER follows SimCore.ended(S), read every tick, never the "ko" event. With two PCs, a K.O. shown on the first run of a
++## tick can be taken back by a late press, and one that only appears in the re-run sends no event (a re-run's are dropped). The
++## state is right both ways: taken back, the word "resume" brings the music back. It is also right where a K.O. ends nothing
++## (2v2 with hits across: a man out, his partner standing). A Pile-On run's end is no K.O.; it counts only with pile_on_end.
+ 
+@@ -47,4 +51,2 @@ func consume(S: SimState, events: Array, out: Array) -> void:
+ 		match String(e.type):
+-			"ko":
+-				_end(out)
+ 			"finisher_start":
+@@ -56,4 +58,8 @@ func consume(S: SimState, events: Array, out: Array) -> void:
+ 				_hot_until = S.tick + int(float(I.transform_s) * 60.0)
+-	if not _over and S.game.ko != null:
++	# read only. A Pile-On run's end is the one new sound here (the end sting on top of its run-over sound): music.json pile_on_end
++	var over: bool = SimCore.ended(S) and (not S.hordeOn or bool(cfg.get("pile_on_end", false)))
++	if over and not _over:
+ 		_end(out)
++	elif _over and not over:
++		_resume(out)
+ 	var want: float = 0.0 if _over else _intensity(S)
+@@ -83,5 +89,10 @@ func _intensity(S: SimState) -> float:
+ 
++## The match is on again: the K.O. was taken back. The duck under it lets go by itself.
++func _resume(out: Array) -> void:
++	_over = false
++	_sent = -1.0                              # tell the intensity again, whatever it is
++	out.append(_cue({"resume": true}))
++
++
+ func _end(out: Array) -> void:
+-	if _over:
+-		return
+ 	_over = true
+diff --git a/audio/tools/render_pile_on_end.gd b/audio/tools/render_pile_on_end.gd
+new file mode 100644
+index 0000000..3f7727a
+--- /dev/null
++++ b/audio/tools/render_pile_on_end.gd
+@@ -0,0 +1,107 @@
++extends SceneTree
++## A listening clip for Orb (data/music.json pile_on_end): the end of a Pile-On run with the end sting off (the fight loop
++## goes on under the run-over sound, as before), a pause, then the same with it on. Recorded off the game's own players on the
++## engine's mixer, so the levels, the duck and the fade are the game's. The music is whatever a player would load (the
++## placeholder unless there is a track of ours). From the repo root:
++##   bash tools/godot-run.sh --path . --script res://audio/tools/render_pile_on_end.gd
++## Writes two WAVs to OUT, unscaled: the level the game plays at default volumes (docs/audio/listening-clips.md).
++
++const OUT := "res://docs/audio/pending/ko-taken-back/wav"
++const RUNS: Array = [["pile-on-lost", "down", 2, 0.65], ["pile-on-won", "cleared", 1, 0.0]]      # file, the cue's word, horde.over, the music's heat
++
++var bank: AudioBank
++var cap: AudioEffectCapture
++var bad: int = 0
++
++
++func _initialize() -> void:
++	bank = AudioBank.new()
++	Engine.max_fps = 250                        # a headless loop would otherwise spin a whole core
++	_run.call_deferred()
++
++
++func wait(secs: float) -> void:
++	await create_timer(secs).timeout
++
++
++## What the Master put out over `secs`, mono, added to `into` (nothing is cleared, so two calls in a row are one take).
++func record(secs: float, into: PackedFloat32Array) -> PackedFloat32Array:
++	var t0: int = Time.get_ticks_msec()
++	while Time.get_ticks_msec() - t0 < int(secs * 1000.0):
++		await process_frame
++		var k: int = cap.get_frames_available()
++		if k > 0:
++			for v in cap.get_buffer(k):
++				into.append((v.x + v.y) * 0.5)
++	return into
++
++
++func half(v: AudioVoices, run: Array, on: bool) -> PackedFloat32Array:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 41, {}, {"horde": true})
++	var ac := AudioCues.new(bank)
++	ac.scene.cfg.wind["enabled"] = false
++	ac.reset(41)                                # the same draws in both halves
++	ac.score.force = 1
++	ac.score.cfg["pile_on_end"] = on
++	var x: float = S.fighters[0].x
++	for c in ac.consume(S, []):                 # the fight screen and the start sting
++		v.play(c, x, 1.0)
++	var heat := AudioCues.Cue.new()
++	heat.music = {"intensity": float(run[3])}
++	v.play(heat, x, 1.0)
++	await wait(5.0)                             # past the start sting
++	cap.clear_buffer()
++	var lost0: int = cap.get_discarded_frames()   # the count runs from the start, and the waits between takes overflow it
++	var t0: int = Time.get_ticks_usec()
++	var take: PackedFloat32Array = await record(1.5, PackedFloat32Array())
++	S.horde.over = int(run[2])
++	var e := SimState.FxEvent.new()
++	e.type = "cue"
++	e.kind = "horde_over"
++	e.text = String(run[1])
++	e.actor = -1.0
++	S.tick += 1
++	for c in ac.consume(S, [e]):
++		v.play(c, x, 1.0)
++	take = await record(5.5, take)
++	var ratio: float = float(take.size()) / (float(Time.get_ticks_usec() - t0) / 1.0e6 * AudioServer.get_mix_rate())
++	if absf(ratio - 1.0) > 0.03 or cap.get_discarded_frames() > lost0:
++		print("FAIL  the machine was too busy for a clean take (mixer at %.3f of the clock): run it again" % ratio)
++		bad += 1
++	print("  %s, sting %s: %d samples | %s" % [run[0], "on" if on else "off", take.size(), v.music.status()])
++	SimCore.dispose(S)
++	return take
++
++
++func _run() -> void:
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
++	var v := AudioVoices.new(bank)
++	root.add_child(v)
++	await process_frame
++	v.add_music()
++	await process_frame
++	for name in ["horde.wave", "horde.up", "horde.down", "arena.shift"]:      # made before the take, so none arrives late
++		for i in range(bank.variants(name)):
++			bank.stream(name, i)
++	cap = AudioEffectCapture.new()
++	cap.buffer_length = 4.0
++	AudioServer.add_bus_effect(0, cap)
++	var rate: int = int(AudioServer.get_mix_rate())
++	for run in RUNS:
++		var before: PackedFloat32Array = await half(v, run, false)
++		await wait(2.0)
++		var after: PackedFloat32Array = await half(v, run, true)
++		await wait(2.0)
++		var clip: PackedFloat32Array = before.duplicate()
++		var gap := PackedFloat32Array()
++		gap.resize(int(rate * 1.2))
++		clip.append_array(gap)
++		clip.append_array(after)
++		var peak: float = 0.0
++		for x in clip:
++			peak = maxf(peak, absf(x))
++		var path: String = "%s/%s.wav" % [OUT, run[0]]
++		AudioDsp.to_wav(clip, rate).save_to_wav(ProjectSettings.globalize_path(path))
++		print("  wrote %s (peak %.1f dB)" % [path, linear_to_db(maxf(peak, 1e-6))])
++	quit(1 if bad > 0 else 0)
+diff --git a/audio/tools/score_check.gd b/audio/tools/score_check.gd
+index 2e9448e..291aa77 100644
+--- a/audio/tools/score_check.gd
++++ b/audio/tools/score_check.gd
+@@ -114,3 +114,3 @@ func _run() -> void:
+ 	var M2 := SimCore.createSim()
+-	SimCore.newMatch(M2, 7, {}, {})
++	SimCore.newMatch(M2, 7, {}, {"horde": false})      # one on one, whatever the build plays by default (the Pile-On rows are below)
+ 	var s2 := AudioCues.new(bank)
+@@ -142,2 +142,3 @@ func _run() -> void:
+ 	ok(has_word(tick(M2, s2, [ev("finisher_start", 3.0)]), "intensity", 1.0), "a finisher to 1, ducked")
++	M2.game.ko = M2.fighters[1]
+ 	var ko: Array = tick(M2, s2, [ev("ko")])
+@@ -148,2 +149,3 @@ func _run() -> void:
+ 	ok(after == 0, "once")
++	M2.game.ko = null
+ 	s2.reset(8)
+@@ -151,2 +153,47 @@ func _run() -> void:
+ 
++	print("3b. match over follows the match, both ways (two PCs: a late press changes a tick already shown)")
++	var full: float = snappedf(float(cfg.intensity.brink), float(cfg.intensity.step))
++	M2.fighters[1].brink = true
++	tick(M2, s2)
++	M2.game.ko = M2.fighters[1]
++	tick(M2, s2, [ev("ko")])
++	M2.game.ko = null                        # the re-run had no K.O.
++	var back: Array = tick(M2, s2)
++	ok(has_word(back, "resume", true) and has_word(back, "intensity", full), "a K.O. taken back: the music resumes, at the heat the match has")
++	ok(tick(M2, s2).is_empty(), "and says it once")
++	M2.game.ko = M2.fighters[1]              # a K.O. with no event: it appeared only in the re-run
++	ok(has_word(tick(M2, s2), "sting", "end"), "a K.O. that only the re-run had still ends the music")
++	M2.game.ko = null
++	M2.fighters[1].brink = false
++
++	var T := SimCore.createSim()             # 2v2, hits across the fights
++	SimCore.newMatch(T, 7, {}, {"fights": 2, "cross": true, "horde": false})
++	var st := AudioCues.new(bank)
++	st.reset(7)
++	st.score.force = 1
++	tick(T, st)
++	T.game.ko = T.fighters[1]                # a man out, his partner standing
++	ok(not SimCore.ended(T) and not has_word(tick(T, st, [ev("ko")]), "sting", "end"), "2v2: one man out does not end the music")
++	T.game.ko = null
++	T.stage.over = 0                         # the last man of a team fell in the other fight: no K.O. here, no event here
++	ok(has_word(tick(T, st), "sting", "end"), "2v2: the match ending in the other fight ends the music")
++
++	var H := SimCore.createSim()             # Pile-On: the run's end is no K.O.
++	SimCore.newMatch(H, 7, {}, {"horde": true})
++	var sh := AudioCues.new(bank)
++	sh.reset(7)
++	sh.score.force = 1
++	sh.score.cfg["pile_on_end"] = false
++	tick(H, sh)
++	H.horde.over = 2
++	var held: Array = tick(H, sh)
++	ok(not has_word(held, "sting", "end") and not has_word(held, "intensity", 0.0), "Pile-On, pile_on_end off: the run ending changes nothing in the music")
++	sh.score.cfg["pile_on_end"] = true
++	ok(has_word(tick(H, sh), "sting", "end"), "Pile-On, pile_on_end on: the run ending ends the music")
++	H.horde.over = 0
++	ok(has_word(tick(H, sh), "resume", true), "Pile-On, on: and that taken back brings it back")
++	sh.score.cfg["pile_on_end"] = false
++	SimCore.dispose(T)
++	SimCore.dispose(H)
++
+ 	print("4. the player")
+@@ -211,2 +258,12 @@ func _run() -> void:
+ 	ok(stinging and not P._fight.playing, "the end sting plays and the fight loop fades out")
++	var res := AudioCues.Cue.new()
++	res.music = {"resume": true}
++	v.play(res, 0.0, 1.0)
++	await wait(float(cfg.fade.screen_s) + 0.3)
++	ok(not P._sting.playing and P._fight.playing and P._fight.volume_db > -3.0, "resume, after the loop had faded out: it starts again, the sting stops")
++	v.play(c, 0.0, 1.0)                      # the end again, and taken back at once, as a late press does
++	await wait(0.3)
++	v.play(res, 0.0, 1.0)
++	await wait(float(cfg.fade.screen_s) + 0.3)
++	ok(not P._sting.playing and P._fight.playing and P._fight.volume_db > -3.0, "resume inside the fade: the loop comes back up, the sting stops")
+ 	v.queue_free()
+diff --git a/docs/audio/music-system.md b/docs/audio/music-system.md
+index 833772a..38fe51b 100644
+--- a/docs/audio/music-system.md
++++ b/docs/audio/music-system.md
+@@ -12,3 +12,5 @@ Orb: "I want a lot of improvements to our sounds and music to occur during alpha
+ | Big moments | The music ducks: the knock-out, a finisher, a transformation (and the struggle's own beats already duck it) |
+-| Knock-out | The fight loop fades out and the end sting plays |
++| The match is over (`SimCore.ended`: the last knock-out) | The fight loop fades out and the end sting plays |
++| A Pile-On run ends | The same, only with `music.json` `pile_on_end` (off: Orb has not heard the sting over the run-over sound) |
++| A knock-out is taken back (two PCs: a late press) | The sting stops and the fight loop comes back up |
+ | The menu over a match | The menu loop; the fight is held silent and comes back |
+diff --git a/audio/data/music.json b/audio/data/music.json
+index 7be66d8..1083002 100644
+--- a/audio/data/music.json
++++ b/audio/data/music.json
+@@ -2,4 +2,5 @@
+   "schema": 1,
+-  "note": "The music system (docs/audio/music-system.md; audio/audio_score.gd reads the match, audio/audio_music.gd plays). `enabled` false: nothing is loaded, made or heard. Each cue's file is looked for as <name>.ogg, .wav or .mp3 in user://music/ (a built game: drop a file there, no rebuild), then res://audio/music/tracks/ (the project), then the placeholder in res://audio/music/placeholder/ (our own, made by code written with AI; audio/tools/render_music_placeholders.gd). fight_intense is a second layer played in step with fight: it is used only if it comes from the same place as fight. gain_db is the track's level on the Music bus (mix.json); loop_start_s and loop_end_s (0 = the whole file) set a loop inside a longer take.",
++  "note": "The music system (docs/audio/music-system.md; audio/audio_score.gd reads the match, audio/audio_music.gd plays). `enabled` false: nothing is loaded, made or heard. Each cue's file is looked for as <name>.ogg, .wav or .mp3 in user://music/ (a built game: drop a file there, no rebuild), then res://audio/music/tracks/ (the project), then the placeholder in res://audio/music/placeholder/ (our own, made by code written with AI; audio/tools/render_music_placeholders.gd). fight_intense is a second layer played in step with fight: it is used only if it comes from the same place as fight. gain_db is the track's level on the Music bus (mix.json); loop_start_s and loop_end_s (0 = the whole file) set a loop inside a longer take. pile_on_end: true plays the end sting when a Pile-On run ends, on top of that mode's own run-over sound; false leaves the fight loop going, as before (Orb picks by ear).",
+   "enabled": false,
++  "pile_on_end": false,
+   "folders": {"user": "user://music/", "tracks": "res://audio/music/tracks/", "placeholder": "res://audio/music/placeholder/"},

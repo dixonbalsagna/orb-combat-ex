@@ -112,7 +112,7 @@ func _run() -> void:
 
 	print("3. what the match tells the player")
 	var M2 := SimCore.createSim()
-	SimCore.newMatch(M2, 7, {}, {})
+	SimCore.newMatch(M2, 7, {}, {"horde": false})      # one on one, whatever the build plays by default (the Pile-On rows are below)
 	var s2 := AudioCues.new(bank)
 	s2.reset(7)
 	s2.score.force = 1
@@ -140,14 +140,61 @@ func _run() -> void:
 	ok(has_word(tr, "intensity", snappedf(float(cfg.intensity.transform), float(cfg.intensity.step))) and has_word(tr, "duck_db", float(cfg.duck.transform.db)) and cooled and hot > 300,
 		"a transformation ducks the music, runs hot, and cools after %.1f s" % (hot / 60.0))
 	ok(has_word(tick(M2, s2, [ev("finisher_start", 3.0)]), "intensity", 1.0), "a finisher to 1, ducked")
+	M2.game.ko = M2.fighters[1]
 	var ko: Array = tick(M2, s2, [ev("ko")])
 	ok(has_word(ko, "sting", "end") and has_word(ko, "duck_db", float(cfg.duck.ko.db)) and has_word(ko, "intensity", 0.0), "the knock-out: the end sting, a duck, intensity 0")
 	var after: int = 0
 	for t in range(120):
 		after += tick(M2, s2, [ev("ko")] if t == 3 else []).size()
 	ok(after == 0, "once")
+	M2.game.ko = null
 	s2.reset(8)
 	ok(has_word(tick(M2, s2), "sting", "start"), "a new match starts again")
+
+	print("3b. match over follows the match, both ways (two PCs: a late press changes a tick already shown)")
+	var full: float = snappedf(float(cfg.intensity.brink), float(cfg.intensity.step))
+	M2.fighters[1].brink = true
+	tick(M2, s2)
+	M2.game.ko = M2.fighters[1]
+	tick(M2, s2, [ev("ko")])
+	M2.game.ko = null                        # the re-run had no K.O.
+	var back: Array = tick(M2, s2)
+	ok(has_word(back, "resume", true) and has_word(back, "intensity", full), "a K.O. taken back: the music resumes, at the heat the match has")
+	ok(tick(M2, s2).is_empty(), "and says it once")
+	M2.game.ko = M2.fighters[1]              # a K.O. with no event: it appeared only in the re-run
+	ok(has_word(tick(M2, s2), "sting", "end"), "a K.O. that only the re-run had still ends the music")
+	M2.game.ko = null
+	M2.fighters[1].brink = false
+
+	var T := SimCore.createSim()             # 2v2, hits across the fights
+	SimCore.newMatch(T, 7, {}, {"fights": 2, "cross": true, "horde": false})
+	var st := AudioCues.new(bank)
+	st.reset(7)
+	st.score.force = 1
+	tick(T, st)
+	T.game.ko = T.fighters[1]                # a man out, his partner standing
+	ok(not SimCore.ended(T) and not has_word(tick(T, st, [ev("ko")]), "sting", "end"), "2v2: one man out does not end the music")
+	T.game.ko = null
+	T.stage.over = 0                         # the last man of a team fell in the other fight: no K.O. here, no event here
+	ok(has_word(tick(T, st), "sting", "end"), "2v2: the match ending in the other fight ends the music")
+
+	var H := SimCore.createSim()             # Pile-On: the run's end is no K.O.
+	SimCore.newMatch(H, 7, {}, {"horde": true})
+	var sh := AudioCues.new(bank)
+	sh.reset(7)
+	sh.score.force = 1
+	sh.score.cfg["pile_on_end"] = false
+	tick(H, sh)
+	H.horde.over = 2
+	var held: Array = tick(H, sh)
+	ok(not has_word(held, "sting", "end") and not has_word(held, "intensity", 0.0), "Pile-On, pile_on_end off: the run ending changes nothing in the music")
+	sh.score.cfg["pile_on_end"] = true
+	ok(has_word(tick(H, sh), "sting", "end"), "Pile-On, pile_on_end on: the run ending ends the music")
+	H.horde.over = 0
+	ok(has_word(tick(H, sh), "resume", true), "Pile-On, on: and that taken back brings it back")
+	sh.score.cfg["pile_on_end"] = false
+	SimCore.dispose(T)
+	SimCore.dispose(H)
 
 	print("4. the player")
 	var v := AudioVoices.new(bank)
@@ -209,6 +256,16 @@ func _run() -> void:
 	var stinging: bool = P._sting.playing
 	await wait(float(cfg.fade.end_s) + 0.3)
 	ok(stinging and not P._fight.playing, "the end sting plays and the fight loop fades out")
+	var res := AudioCues.Cue.new()
+	res.music = {"resume": true}
+	v.play(res, 0.0, 1.0)
+	await wait(float(cfg.fade.screen_s) + 0.3)
+	ok(not P._sting.playing and P._fight.playing and P._fight.volume_db > -3.0, "resume, after the loop had faded out: it starts again, the sting stops")
+	v.play(c, 0.0, 1.0)                      # the end again, and taken back at once, as a late press does
+	await wait(0.3)
+	v.play(res, 0.0, 1.0)
+	await wait(float(cfg.fade.screen_s) + 0.3)
+	ok(not P._sting.playing and P._fight.playing and P._fight.volume_db > -3.0, "resume inside the fade: the loop comes back up, the sting stops")
 	v.queue_free()
 	await process_frame
 

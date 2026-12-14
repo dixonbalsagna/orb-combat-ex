@@ -1,0 +1,10 @@
+diff --git a/tools/schemas/audio-music.schema.json b/tools/schemas/audio-music.schema.json
+index 64809e2..519c100 100644
+--- a/tools/schemas/audio-music.schema.json
++++ b/tools/schemas/audio-music.schema.json
+@@ -27,2 +27,5 @@
+     },
++    "pile_on_end": {
++      "type": "boolean"
++    },
+     "folders": {

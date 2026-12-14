@@ -10,7 +10,9 @@ Orb: "I want a lot of improvements to our sounds and music to occur during alpha
 | A match starts | The start sting, then the fight loop |
 | The fight gets hot | A second layer on top, in step: a beam struggle or a finisher (full), a fighter on the brink (0.85), the 6 s after a transformation (0.9), a fighter badly hurt (0.65). Up over 0.8 s, down over 4 s |
 | Big moments | The music ducks: the knock-out, a finisher, a transformation (and the struggle's own beats already duck it) |
-| Knock-out | The fight loop fades out and the end sting plays |
+| The match is over (`SimCore.ended`: the last knock-out) | The fight loop fades out and the end sting plays |
+| A Pile-On run ends | The same, only with `music.json` `pile_on_end` (off: Orb has not heard the sting over the run-over sound) |
+| A knock-out is taken back (two PCs: a late press) | The sting stops and the fight loop comes back up |
 | The menu over a match | The menu loop; the fight is held silent and comes back |
 | Pause | The music carries on (`direction.md` 6.5) |
 

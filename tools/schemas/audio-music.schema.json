@@ -25,6 +25,9 @@
     "enabled": {
       "type": "boolean"
     },
+    "pile_on_end": {
+      "type": "boolean"
+    },
     "folders": {
       "type": "object",
       "required": [

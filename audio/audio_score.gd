@@ -4,8 +4,12 @@ extends RefCounted
 ## writes them, draws nothing from its RNG. Created and called by AudioCues. It emits a cue only when something changes, and
 ## nothing at all while data/music.json is not enabled:
 ##   screen "fight" and the start sting on a match's first tick; intensity (0 to 1) as it changes: a beam struggle, a
-##   finisher, a fighter on the brink or low, the seconds after a transformation; the end sting on the knock-out; a duck of
-##   the music under the biggest moments. AudioMusic plays them.
+##   finisher, a fighter on the brink or low, the seconds after a transformation; the end sting when the match is over; a duck
+##   of the music under the biggest moments. AudioMusic plays them.
+## MATCH OVER follows SimCore.ended(S), read every tick, never the "ko" event. With two PCs, a K.O. shown on the first run of a
+## tick can be taken back by a late press, and one that only appears in the re-run sends no event (a re-run's are dropped). The
+## state is right both ways: taken back, the word "resume" brings the music back. It is also right where a K.O. ends nothing
+## (2v2 with hits across: a man out, his partner standing). A Pile-On run's end is no K.O.; it counts only with pile_on_end.
 
 const PATH := "res://audio/data/music.json"
 
@@ -45,8 +49,6 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 		out.append(_cue({"screen": "fight", "sting": "start"}))
 	for e in events:
 		match String(e.type):
-			"ko":
-				_end(out)
 			"finisher_start":
 				_finisher_until = S.tick + int(maxf(float(e.dur), 2.0) * 60.0)
 				_duck("finisher", out)
@@ -54,8 +56,12 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 				if S.tick >= _hot_until:
 					_duck("transform", out)
 				_hot_until = S.tick + int(float(I.transform_s) * 60.0)
-	if not _over and S.game.ko != null:
+	# read only. A Pile-On run's end is the one new sound here (the end sting on top of its run-over sound): music.json pile_on_end
+	var over: bool = SimCore.ended(S) and (not S.hordeOn or bool(cfg.get("pile_on_end", false)))
+	if over and not _over:
 		_end(out)
+	elif _over and not over:
+		_resume(out)
 	var want: float = 0.0 if _over else _intensity(S)
 	var step: float = float(I.step)
 	want = snappedf(want, step)
@@ -81,9 +87,14 @@ func _intensity(S: SimState) -> float:
 	return clampf(k, 0.0, 1.0)
 
 
+## The match is on again: the K.O. was taken back. The duck under it lets go by itself.
+func _resume(out: Array) -> void:
+	_over = false
+	_sent = -1.0                              # tell the intensity again, whatever it is
+	out.append(_cue({"resume": true}))
+
+
 func _end(out: Array) -> void:
-	if _over:
-		return
 	_over = true
 	out.append(_cue({"sting": "end"}))
 	_duck("ko", out)

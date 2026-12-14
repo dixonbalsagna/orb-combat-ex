@@ -125,6 +125,10 @@ func _apply_screen() -> void:
 func apply(m: Dictionary) -> void:
 	if m.has("screen"):
 		set_screen(String(m.screen))
+	if m.has("resume"):                        # the match is on again (a K.O. taken back): the end sting stops, the fight loop fades back up
+		_ended = false
+		_sting.stop()
+		_apply_screen()                        # starts the loop again if it had faded right out
 	if m.has("sting"):
 		var which: String = String(m.sting)
 		if which == "start":
