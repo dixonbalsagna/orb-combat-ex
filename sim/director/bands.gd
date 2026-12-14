@@ -668,6 +668,7 @@ static func meetReturn(S: SimState, R, weight: int, entry: int) -> bool:
 	DirInterrupt.si(T, DirInterrupt.APPR_WIND, 0)
 	DirInterrupt.si(T, DirInterrupt.APPR_REQ, tw)
 	T.rush = null
+	DirBrawl.gcLanded(T)
 	meet(S, R, T, weight, entry, S.tick)
 	SimFx.cue(S, R, "return_met", "", "")
 	return true
@@ -871,6 +872,7 @@ static func _engage(S: SimState, f) -> void:
 	DirExchange.engaging = true
 	var r: int = DirExchange._start(S, f, DirExchange.KIND[req & 3])
 	DirExchange.engaging = false
+	DirBrawl.gcLanded(f)   # (a brawl has read it by now; a planned exchange never does)
 	DirExchange.planOpen = 0
 	DirExchange.planMeet = false
 	DirExchange.planCharge = false
@@ -890,6 +892,7 @@ static func drop(S: SimState, f, why: String) -> void:
 	DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
 	DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
 	f.rush = null
+	DirBrawl.gcLanded(f)
 	SimEvents.feed(S, f.name + " APPROACH ENDS", why)
 
 

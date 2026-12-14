@@ -2896,6 +2896,13 @@ static func _gcGoing(S: SimState, f) -> bool:
 	return DirInterrupt.grabChargeOn() and (k & GC_BGO) != 0 and _hvG(f, GC_IP) == 0 and S.tick - ((k >> 9) - 1) <= 40
 
 
+## ... and its mark goes when the flight is over, however it ended (DirBands.drop, _engage, meetReturn). Left on, it waited out its 40 ticks: a B stopped on its way in, by a hit or by his own dodge, made his next Y or tapped B land as
+## that full charge.
+static func gcLanded(f) -> void:
+	if not inPlace(f) and (_hvG(f, GC_IPK) & GC_BGO) != 0:
+		_gcS(f, GC_IPK, 0)
+
+
 ## 2d (inPlace.stickPlantAtDwell): at the lunge's crouch end, a stick still out but held under its strike dwell holds the crouch (no half
 ## speed, no look, no cue); let go before it and the lunge goes at once; at it he plants (inPlaceStart).
 static func stickWaits(S: SimState, f) -> bool:

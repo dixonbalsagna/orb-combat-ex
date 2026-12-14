@@ -16,6 +16,7 @@ extends SceneTree
 ##     pays and flashes once
 ##   - R4 by damage: a full charge flown in from range lands at least the full charge's worth in reach (within a few percent); a tap is
 ##     less; a release on time (sweet) is not less
+##   - a B let go from range, full or not, and stopped on its way in, by a hit or by his own dodge, is spent: the Y or the tapped B he presses next is only that
 ##   - 2d: the stick plants at its dwell (12): a flick of 6 or less lunges at the crouch's end; one let go under 12 holds the crouch and lunges
 ##     on the release; one held to 12 plants then; charge_plant on the plant tick (B at 10, the stick at 12)
 ##   - G7: on Easy a player who holds three heavies in a row is grabbed in fewer than 15 of 100 tries; of the answers, grabs are fewer than
@@ -318,6 +319,38 @@ func _range(dBh: float, gcOn: int, holdTo: int, cAt: int, dodgeAt: int = -1) -> 
 
 func _rline(what: String, r: Dictionary) -> void:
 	print("      %s: lunge %d (crouch %d), again %d (crouch %d), in place %s, move %.2f at t20, full %d, flies %d (n %d), lands %d; the rival's blow lands %d, a brawl at %d" % [what, int(r.pLunge), int(r.pLungeWind), int(r.pLunge2), int(r.pLunge2Wind), str(String(r.fs).contains("CHARGES IN PLACE")), float(r.get("move", 1.0)), int(r.pFull), int(r.pFly), int(r.pFlyN), int(r.pLand), int(r.cLand), int(r.cBrawl)])
+
+
+## B held at 8 bh and let go at `rel` (50: past full; 38: short of it; charged false: never pressed), stopped on the first tick of its flight by `stop` ("hit": a 4-tick stagger; "dodge": his own), then one tap of `btn` ("y" or "b") ten
+## ticks after the release: when that tap's brawl began and what its blow did.
+func _spent(charged: bool, stop: String, btn: String, rel: int) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(11, 8.0, false)
+	var P = S.fighters[0]
+	var r := {"cut": -1}
+	_play(S, 170, func(t, _S2, r2):
+		var i := SimIntent.new()
+		i.sig = (charged and t == 0) or (btn == "b" and t == rel + 10)
+		i.sigHeld = (charged and t < rel) or (btn == "b" and t == rel + 10)
+		i.heavy = btn == "y" and t == rel + 10
+		i.heavyHeld = i.heavy
+		if charged and int(r2.cut) < 0 and t > rel and P.rush != null:
+			r2["cut"] = t
+			if stop == "dodge":
+				i.dodge = true
+			else:
+				P.stunTicks = 4
+		return [i, SimIntent.new()], r)
+	r["began"] = -1
+	r["dmg"] = 0.0
+	for e in r.ev:
+		if e[1] == "cue" and e[2] == "brawl_start" and int(r.began) < 0:
+			r.began = e[0]
+		elif e[1] == "damage" and e[5] == 0 and e[6] == 1 and e[2] != "impact" and float(r.dmg) == 0.0:
+			r.dmg = e[7]
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return r
 
 
 ## ---------------------------------------------------------------- 2d: the stick at range
@@ -681,6 +714,11 @@ func _init() -> void:
 	_rline("2 bh, a reacted heavy at 14", closeR)
 	ok(int(midR.pFull) >= 0 and (int(midR.cLand) < 0 or int(midR.cLand) > int(midR.pFull)), "2b: from the mid band a charge reaches full (%d) before a reacted heavy lands (%d)" % [int(midR.pFull), int(midR.cLand)])
 	ok(int(closeR.pFull) < 0 and int(closeR.cLand) >= 0, "... from 2 bh it doesn't: the reacted heavy lands first (%d)" % int(closeR.cLand))
+	for sp in [["hit", "y", 50], ["hit", "b", 50], ["dodge", "y", 50], ["dodge", "b", 50], ["hit", "y", 38], ["dodge", "y", 38]]:   # (short of full the mark made a Y a tapped B; a tapped B is one already)
+		var rel: int = sp[2]
+		var after: Dictionary = _spent(true, sp[0], sp[1], rel)
+		var plain: Dictionary = _spent(false, sp[0], sp[1], rel)
+		ok(int(after.cut) > rel and int(after.began) > rel + 10 and int(after.began) <= rel + 40 and float(plain.dmg) > 0.0 and absf(float(after.dmg) - float(plain.dmg)) < 0.05, "a B let go %s and stopped on its way in (%s, at %d) is spent: the %s he taps next, landing inside 40 ticks of the release (its brawl at %d), does its own %.1f and no more (%.1f)" % ["full" if rel == 50 else "short of full", "a hit" if sp[0] == "hit" else "his own dodge", int(after.cut), String(sp[1]).to_upper(), int(after.began), float(plain.dmg), float(after.dmg)])
 	var r7: Dictionary = _range(8.0, 1, -1, 0)
 	var r7off: Dictionary = _range(8.0, 0, -1, 0)
 	_rline("the rival's heavy from 8 bh", r7)
