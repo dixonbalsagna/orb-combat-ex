@@ -833,10 +833,19 @@ static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float 
 
 
 ## The lived-in structure mass of the standing, untouched buildings centred within r of x, scaled so livedNearRef(S) or more reads 1. Housing and structure only: nothing here reads a person.
-static func livedNear(S: SimState, x: float, r: float) -> float:
+## seen: the caller's masses by building, for one read of many places while nothing changes (a launch's candidates): each building's mass is read once. Null: read every time.
+static func livedNear(S: SimState, x: float, r: float, seen = null) -> float:
 	var s: float = 0.0
 	for bi in near(S, x, r):
 		var b = S.buildings[bi]
+		if seen != null:
+			var m = seen.get(bi)
+			if m == null:
+				m = WorldCollateral.livedMass(S, b)
+				seen[bi] = m
+			if m != 0.0 and absf(SimWrap.sdx(x, b.x)) < r:
+				s += m
+			continue
 		if absf(SimWrap.sdx(x, b.x)) < r:
 			s += WorldCollateral.livedMass(S, b)
 	return SimMathx.jclamp(s / livedNearRef(S), 0.0, 1.0)

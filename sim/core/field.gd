@@ -217,14 +217,35 @@ static func near() -> void:
 	_far -= 1
 
 
+static var _held: bool = false
+static var asks: int = 0                    # tests only: the reads made of a field world (each passes _fresh), so a check can count a plan's
+
+
+## While held, the memos aren't checked against the state at each read: the caller reads S many times and nothing writes its frame, its records or its store until letGo (a launch's plan, DirLaunch.chooseLaunch).
+## Every read until then is taken as S's. Off a field world there's nothing to hold.
+static func hold(S: SimState) -> void:
+	_held = false   # one left open (a plan that broke off) is another reader's: its memos aren't taken for this state's
+	if S.frame != null:
+		_fresh(S)
+		_held = true
+
+
+static func letGo() -> void:
+	_held = false
+
+
 ## The tick's start: a scope a tick left open is closed, and this match is the one reading.
 static func bindStep(S: SimState) -> void:
 	_far = 0
+	_held = false
 	cur = S if S.frame != null else null
 
 
 ## The memo is the frame's and the store's, or it is laid again.
 static func _fresh(S: SimState) -> void:
+	asks += 1
+	if _held:
+		return
 	var fr = S.frame
 	if fr.tx != _kp[3] or fr.ty != _kp[4] or fr.tz != _kp[5] or fr.px != _kp[0] or fr.py != _kp[1] or fr.pz != _kp[2] or fr.x0 != _kp[6] or fr.seed != _kSeed or S.storeHash != _sh or _nc != SimConst.NC:
 		_bind(S)
@@ -704,10 +725,11 @@ static func warmStep(S: SimState) -> void:
 
 
 ## The highest a far read's ground, or the water on it, can be over the stretch of ceilCols columns that holds column col: on the stride's samples, with World's records and the store, the record water there, the strip's marks and a fight's water. A forecast above it over its stretch needn't read the ground or the sea at all: skipping those reads changes nothing it would compute (Combat: 98% and 93% of predictFlight's reads, where a planet-wide ceiling skipped 70% and 0%). A far level's bound, for this tick and this frame: it reads the strip, about 30 us. Infinity off a field world, or with depth on, whose rows it doesn't bound.
-static func groundCeilAt(S: SimState, col_: int) -> float:
+## cols: a shorter stretch, a multiple of farStride (0: ceilCols).
+static func groundCeilAt(S: SimState, col_: int, cols: int = 0) -> float:
 	if S.frame == null or S.depthOn:
 		return INF
-	return _ceilRead(S, col_)
+	return _ceilRead(S, col_, cols)
 
 
 ## A box of the planet, as WorldStore's grid keys one. Any point of a stretch is in the box of the stretch's middle or one beside it, so a box is at least half a stretch.
@@ -939,9 +961,9 @@ static func _ceilRec(rec: Dictionary) -> void:
 		_cr[key] = maxf(float(v), top) if v != null else top
 
 
-static func _ceilRead(S: SimState, col_: int) -> float:
+static func _ceilRead(S: SimState, col_: int, cols: int = 0) -> float:
 	_fresh(S)
-	var n: int = int(data().ceilCols)
+	var n: int = cols if cols > 0 else int(data().ceilCols)
 	var c0: int = posmod(col_, _nc)
 	c0 -= c0 % n
 	_far += 1
@@ -977,18 +999,32 @@ static func serialOf(S: SimState) -> int:
 
 ## The stored biome (WorldPlanet.BIO_*, an index into WorldPlanetWorld.BIOME_NAME) at strip x through the frame, on the bake: Camera's biome by strip x, and WorldBiomes once the line has swung, so a swing changes the biome under a fight.
 static func biomeAt(S: SimState, x: float) -> int:
-	_fresh(S)
-	pointAt(S, x)
-	WorldField.sample(_F, ox, oy, oz, _stride)
-	return _F.ob
+	_biomes(S, x)
+	return _lb
 
 
 ## The fine biome at strip x through the frame, on the bake.
 static func fineAt(S: SimState, x: float) -> int:
+	_biomes(S, x)
+	return _lf
+
+
+static var _lx: float = NAN                 # the last strip x asked for its biomes, under this _changes, and the two answers: one sample gives both, and most callers ask both
+static var _lc: int = -1
+static var _lb: int = 0
+static var _lf: int = 0
+
+
+static func _biomes(S: SimState, x: float) -> void:
 	_fresh(S)
+	if x == _lx and _changes == _lc:
+		return
 	pointAt(S, x)
 	WorldField.sample(_F, ox, oy, oz, _stride)
-	return _F.ofine
+	_lx = x
+	_lc = _changes
+	_lb = _F.ob
+	_lf = _F.ofine
 
 
 ## True on a field world once a swing has moved the line: the columns a match was laid on no longer name what's under it.

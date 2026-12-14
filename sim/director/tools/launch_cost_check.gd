@@ -241,7 +241,7 @@ var _last: Array = []
 
 
 func _groundSame(S: SimState, xs: Array) -> Array:
-	DirLaunch._gBegin()
+	DirLaunch._gBegin(S)
 	SimField.far()
 	var same: int = 0
 	var moved: int = 0

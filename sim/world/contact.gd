@@ -635,6 +635,51 @@ static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		b.wetT = 0
 
 
+## moveAir's steps, the same to the bit, with nothing read, for a planner that knows no ground and no water stands over `clear` on the next `far` units of his way (DirLaunch._propFlight): runs until the step that would
+## end at or under it, past `far`, or over the flight ceiling, and leaves that one to moveAir and groundPhase. Not in water. Returns the steps taken, `most` at the most.
+static func glide(b: Body, dt: float, clear: float, far: float, most: int) -> int:
+	var later: bool = b.contacts > 0
+	var grav: float = 1000.0 * dt * (K_GMUL if later else 1.0)
+	var keep: float = SimDetMath.pow(K_AIRDRAG if later else 0.55, dt)
+	var turn: float = SimDetMath.pow(0.5, dt / K_HALF)
+	var capv: float = K_GAINCAP * b.v0 if K_GAINCAP > 0.0 and later else INF
+	var x: float = b.x
+	var y: float = b.y
+	var vx: float = b.vx
+	var vy: float = b.vy
+	var gone: float = 0.0
+	var n: int = 0
+	while n < most:
+		var vy1: float = vy - grav
+		var vx1: float = vx * keep
+		if later:
+			var spc: float = SimDetMath.hypot(vx1 / b.launchT, vy1)
+			if spc > capv and spc > 0.0:
+				vx1 *= capv / spc
+				vy1 *= capv / spc
+		var y1: float = y + vy1 * dt
+		gone += absf(vx1 * dt)
+		if y1 <= clear or gone > far or y1 > SimConst.CEILING:
+			break
+		vx = vx1
+		vy = vy1
+		x = SimWrap.wrap(x + vx * dt)
+		y = y1
+		b.age += dt
+		b.rot += b.spin * dt
+		b.spin *= turn
+		n += 1
+	if n > 0:
+		b.x = x
+		b.y = y
+		b.vx = vx
+		b.vy = vy
+		b.wetT = 0
+		if later:
+			b.t += n
+	return n
+
+
 ## The ground and the ceiling, after the move (and after the building collision, in the runtime).
 static func groundPhase(S: SimState, b: Body, ev: Array) -> void:
 	if b.done:

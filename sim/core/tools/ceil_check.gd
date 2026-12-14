@@ -3,7 +3,8 @@ extends SceneTree
 ## It must be a true upper bound: never under a far read of the ground or the sea it stands for, on any line (the launch plan's reads). groundCeilAt adds a stretch's highest
 ## ground to its deepest water, from different columns, so beside a lake it stands above any read and the table's lake level can be under it, still true: that's reported. Tried in AI fights on the line and on turned
 ## lines, after craters with rims, across a rollback and on a second state. Every flight the planner reads it for is the same with the table and without it: whether it can say
-## hangs on how much of the bake a machine has done, so a flight that changed would part two players. --negative-control breaks the bound three ways and the comparison must see each. Over levelled floors (craters.json globe.flatten) the table says nothing near a crater, so the rims' rows and the breaks turn them off, and one
+## hangs on how much of the bake a machine has done, so a flight that changed would part two players. The read's own ceiling (groundCeilAt) is tried the same way, over its whole stretch and over
+## the planner's short one: a thrown body's steps are run without a read while he's above it. --negative-control breaks the bound three ways and lowers the short stretch's, and the comparison must see each. Over levelled floors (craters.json globe.flatten) the table says nothing near a crater, so the rims' rows and the breaks turn them off, and one
 ## pass with them on asks that it stays silent there (field_static_check walks the levelled ground itself).
 
 var fails: int = 0
@@ -76,6 +77,53 @@ func _walk(S: SimState, step: int = 1) -> Array:
 		low += 1
 		c += n
 	return [said, underC, underR, worst, low, slack / float(maxi(said, 1))]
+
+
+## groundCeilAt over stretches of n columns, against what a flight reads there: the ground between columns too, the sea's top and any water's surface. [stretches, reads, reads over it, the worst, stretches
+## whose ceiling is over the long stretch's, reads of a lake's or a pool's water]
+func _short(S: SimState, n: int, cut: float = 0.0) -> Array:
+	var r: Array = [0, 0, 0, 0.0, 0, 0]
+	SimField.far()
+	for c in range(0, SimConst.NC, n):
+		var e: float = SimField.groundCeilAt(S, c, n) - cut
+		r[0] += 1
+		r[4] += 1 if e > SimField.groundCeilAt(S, c) else 0
+		for k in range(n):
+			for part in [0.0, 0.5, 0.97]:
+				var x: float = (float(c + k) + part) * SimConst.COL
+				var wet: float = WorldWater.surfaceAt(S, x)
+				var top: float = maxf(maxf(WorldTerrain.groundY(S, x), WorldWater.seaTop(S, x)), wet)
+				r[1] += 1
+				r[5] += 1 if wet > WorldWater.SEA_LEVEL + 1.0 else 0
+				if top > e:
+					r[2] += 1
+					r[3] = maxf(r[3], top - e)
+	SimField.near()
+	return r
+
+
+## ... on clean ground, then over craters with rims (their floors levelled, as the game digs them), heaps and pools, on turned lines. lake: the lines are ones that cross a lake.
+func _shorts(su: Dictionary, degs: Array, lake: bool = false) -> void:
+	var S := _new(false, su)
+	_ready_(S)
+	var st: int = int(SimField.data().farStride)
+	for dug in [false, true]:
+		if dug:
+			for k in range(0, 64, 3):
+				SimField.placeAt(S, float(k) * SimConst.W / 64.0 + 700.0, 40.0 * float(k % 5))
+				WorldStore.add(S, SimField.ox, SimField.oy, SimField.oz, 120.0 + 60.0 * float(k % 8), 100.0, 25.0 * float(1 + k % 6), 1.0, 0, 0, 0.0, 0)
+			for c in range(0, SimConst.NC, 7):   # a blow's heap, or the water it left, on the strip itself: on every column of a stretch in turn
+				S.deform[c] = 60.0 if c % 2 == 0 else 0.0
+				S.water[c] = 45.0 if c % 2 == 1 else 0.0
+		for deg in degs:
+			for n in [st, int(SimField.data().ceilCols)]:
+				var r: Array = _turned(S, deg, func(): return _short(S, n))
+				var on: String = "planet %d, %s, the line turned %.0f, stretches of %d columns" % [int(su.planet), "over craters, heaps and pools" if dug else "clean", deg, n]
+				print("ceiling, %s: %d stretches, %d reads (%d of a lake or a pool), %d over it, worst %.3f" % [on, r[0], r[1], r[5], r[2], r[3]])
+				ok(r[2] == 0 and r[1] > 10000, "%s: nothing a flight reads is over the read's ceiling (%d of %d, worst %.3f)" % [on, r[2], r[1], r[3]])
+				ok(r[4] == 0, "%s: and it's never over the long stretch's (%d)" % [on, r[4]])
+				ok(r[5] > 200 or not (lake or dug), "%s: and water was read there (%d)" % [on, r[5]])
+	SimCore.dispose(S)
 
 
 func _turned(S: SimState, deg: float, f: Callable) -> Array:
@@ -233,6 +281,9 @@ func _negative() -> void:
 	print("negative: with the table cut, %d of %d flights differ" % [fl[1], fl[0]])
 	ok(fl[1] > 0, "a cut table is seen in the flights")
 	SimField._ct = keep
+	var sh: Array = _short(S, int(SimField.data().farStride), 40.0)
+	print("negative: the short stretch's ceiling 40 lower, %d of %d reads over it" % [sh[2], sh[1]])
+	ok(sh[2] > 0, "a low ceiling on a short stretch is seen")
 	var S2 := _new(false)
 	_ready_(S2)
 	SimField._cr.clear()
@@ -262,5 +313,8 @@ func _init() -> void:
 	ok(dug > 0, "the fights dig, so the bound was asked over new craters (%d records)" % dug)
 	_flights(FIELD)
 	_flights({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
+	_shorts(FIELD, [0.0, 33.0])
+	_shorts({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3}, [0.0, -74.0])
+	_shorts({"intro": false, "horde": false, "planet": 2, "touch": 1, "planetGen": 3}, [36.0, -12.0], true)
 	print("CEIL: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

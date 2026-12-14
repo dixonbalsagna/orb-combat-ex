@@ -1,0 +1,581 @@
+diff --git a/docs/director/tools/README.md b/docs/director/tools/README.md
+index 833aa5b34..4f6cafd60 100644
+--- a/docs/director/tools/README.md
++++ b/docs/director/tools/README.md
+@@ -30,7 +30,7 @@ It copies the game from the commit into the scratch folder, once for each state,
+ - `--notes=<json>` fills in the last column (stale or a fault), faults first.
+ - `--self-test` checks the runner with a stand-in for the engine.
+ 
+-**In CI** it can be one step, on a checkout that's already imported: `node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2`. That runs 29 checks side by side. CI does it on main's data and in Orb's full state.
++**In CI** it can be one step, on a checkout that's already imported: `node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2`. That runs 30 checks side by side. CI does it on main's data and in Orb's full state.
+ 
+ ## Which ones are still needed
+ 
+@@ -38,7 +38,7 @@ The times are 14 November's, on a busy PC. On 12 December they were about twice
+ 
+ | Plan | Checks | Time | What I'd do |
+ | :--- | ---: | ---: | :--- |
+-| `keep` | 23 | 311 s | In CI. Each tests something that is on in the game now. `swing_legal_check` is 77 s of it. `ring_check`, the swinging ring, plays whole fights on both arms of the landmark swing (off on main, on in Orb's builds), and takes about 90 s now |
++| `keep` | 24 | 341 s | In CI. Each tests something that is on in the game now. `planner_reads_check` holds the launch planner's cost down, counted in reads, not time (2026-12-12). `swing_legal_check` is 77 s of it. `ring_check`, the swinging ring, plays whole fights on both arms of the landmark swing (off on main, on in Orb's builds), and takes about 90 s now |
+ | `beam` | 4 | 30 s | `beam_ai_check`, `beam_front_check`, `beam_move_check`, `push_mode_check`. They test the beam main plays. Orb's build plays the beam trial instead, and `beam_trial_check` (in CI) tests that. The first three switch the trial off themselves, and the fourth passes with it on, so all four hold in both. Retire them the day the trial becomes the normal beam |
+ | `2v2` | 2 | 15 s | `outside_check`, `ending_team_check`. No build offers two against two yet, but the sim's side of it is in CI already |
+ | `off` | 5 | 61 s | `walk_check`, `city_push_check`, `knock_wall_check`, `launch_cuts_check`, `relief_check`. Each tests a feature whose switch is off on main and in Orb's full state. **Not in CI.** Run one before its switch is turned on, and delete it with the feature if that is cut. `relief_check` holds Legal's RL-219 conditions, so it stays while the feature does |
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index 98270e62d..734981801 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -22,6 +22,7 @@
+     { "check": "stick_lunge_check", "plan": "keep", "nov": 7, "why": "the quick strike from the middle band (stick.json lungeLight, on)" },
+     { "check": "strike_stages_check", "plan": "keep", "nov": 6, "why": "the held strike's stages (stick.json strikeStages, on)" },
+     { "check": "sure_reach_check", "plan": "keep", "nov": 6, "why": "the only check that a sure blow waits until it reaches" },
++    { "check": "planner_reads_check", "plan": "keep", "nov": 30, "why": "the launch planner's cost, in reads a call under a bar each (mean and worst), and the same plan to the bit as with every read whole" },
+     { "check": "ring_check", "plan": "keep", "nov": 39, "why": "the swinging ring: a turn brings its place onto the line, a plan's read leaves nothing behind, whole fights on both arms of the landmark swing, and it rests when it must" },
+     { "check": "swing_legal_check", "plan": "keep", "nov": 77, "why": "Legal's conditions on the swing (RL-213 to RL-216); the longest of them" },
+     { "check": "beam_ai_check", "plan": "beam", "nov": 9, "why": "the computer's held beam" },
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index ba9bf8da8..2292fb979 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -75,6 +75,14 @@ static var _gOn: bool = false
+ static var _gStamp: int = 0
+ static var _gSeen := PackedInt32Array()
+ static var _gH := PackedFloat64Array()
++## (planner-cost, 2026-12-12) With it, while chooseLaunch runs and no longer: the sea's top by column (_seaTop), the bounds SimField gives a stretch
++## (_ceilP, _ceilG) and each building's lived mass (WorldStructures.livedNear's seen), so several candidates read each once.
++static var _tSeen := PackedInt32Array()
++static var _tH := PackedFloat64Array()
++static var _cP: Dictionary = {}
++static var _cG: Dictionary = {}
++static var _cL: Dictionary = {}
++static var _lv: Dictionary = {}
+ ## 2. The props a span holds (_propsNear). WorldGround.propsIn lays each strip column's props from that column (its biomes
+ ##    and ground) and the planet's seed and lakes, the same for any span that holds it, so a column is laid once and kept
+ ##    while all of that is unchanged (compared on each call: an epoch or another match lays them again). A row World lays
+@@ -92,6 +100,8 @@ static var _pmCol: Array = []    # per strip column: its props as propsIn lays t
+ static var memoOff: bool = false   # tools: both memos off, every read whole (launch_cost_check holds the two together)
+ static var memoTaint: float = 0.0  # tools: the check's negative control, added to each kept height
+ static var chooseN: int = 0        # tools: chooseLaunch calls
++static var readLog = null          # tools: an Array gets each call's reads of the field world (SimField.asks; planner_reads_check)
++static var _asks0: int = 0
+ 
+ 
+ ## data/director/launch.json: the drive's angle rule and the CRATER SLAM's gates and score.
+@@ -184,7 +194,7 @@ static func craterOffered(S: SimState, A, D) -> bool:
+ ## stream; -1, the stream, as ever.
+ ## roof, roofBonus, roofMul (DirHorde._send only): ROOF SMASH is offered, scored with the bonus, aimed at roofMul of the force (the horde flies it so).
+ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0) -> Dictionary:
+-	_gBegin()
++	_gBegin(S)
+ 	chooseN += 1
+ 	var g: float = WorldTerrain.groundY(S, D.x)
+ 	var alt: float = D.y - g
+@@ -214,7 +224,11 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 	# targets on the far side of the rival are offered.
+ 	var fwdOnly: bool = not DirData.contact().is_empty() or sideFromBlowOnly()   # sideFromBlowOnly: the stick alone picks the far side, and a launch can't aim back through the launcher
+ 	var cuts: bool = cutsOn()   # buildings.md section 8: at most aimMax buildings aimed, and one flight an arc for them
+-	var all: Array = WorldBrunt.candidates(S, D)
++	var aimCone: float = float(data().knockBack.get("wall", {}).get("wallCone", 0.0))
++	var coneFr = DirSwing.actualFrame(S)
++	# The cone below never lets a building behind him through, so with the frame at rest (a building stands where the cone places it) only the side ahead is listed.
++	var ahead: int = (1 if f > 0.0 else -1) if aimCone > 0.0 and not cuts and not memoOff and (S.frame == null or (is_same(coneFr, S.frame) and not S.swing.active)) else 0
++	var all: Array = WorldBrunt.candidates(S, D, ahead)
+ 	var cands: Array = all
+ 	if cuts:
+ 		cands = _capAimed(S, D, all)
+@@ -227,8 +241,6 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 	# launch, or the line a running swing ends on), so each building is placed in the frame as it is now. The pick's own turn is capped at
+ 	# the cone (DirSwing._launchPick); the turn a running swing has still to make refuses nothing. No building in the cone: the launch
+ 	# flies its own line.
+-	var aimCone: float = float(data().knockBack.get("wall", {}).get("wallCone", 0.0))
+-	var coneFr = DirSwing.actualFrame(S)
+ 	var coneSlope: float = _lineSlope(A, D)
+ 	for bi in cands:
+ 		if aimCone > 0.0 and not _inConeDeg(aimCone, _coneAt(S, D, bi, f, coneSlope, coneFr)):
+@@ -299,7 +311,7 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 			k.s -= preferW * float(DirBrawl.freshMarks(S, D, DirBrawl.kindOfSend(k)))
+ 		if k.name == "KNOCK BACK":
+ 			# Holding back leaves the fight where it is: the same personality term, at the target's position.
+-			k.s += (-A.care) * CARE_W * WorldStructures.livedNear(S, D.x, CARE_R)
++			k.s += (-A.care) * CARE_W * WorldStructures.livedNear(S, D.x, CARE_R, _lv if _gOn else null)
+ 			continue
+ 		if k.has("brunt"):
+ 			# A brunt is scored by bruntScore; its flight is WorldBrunt's, so there is nothing to predict here.
+@@ -343,7 +355,7 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 		k.p = p
+ 		var lx: float = k.land if k.has("land") else p.x
+ 		k.travel = absf(SimWrap.sdx(D.x, lx)) if k.has("land") else p.travel
+-		var popL: float = WorldStructures.livedNear(S, lx, CARE_R)
++		var popL: float = WorldStructures.livedNear(S, lx, CARE_R, _lv if _gOn else null)
+ 		k.s += (-A.care) * CARE_W * popL
+ 		k.s += DirVisit.cost(S, D, lx)
+ 		# Distance and new ground only count when the landing is open ground: long hauls carry the fight to empty land.
+@@ -388,18 +400,32 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 	return {"best": c[0], "top": c.slice(0, 3), "all": c}
+ 
+ 
+-static func _gBegin() -> void:
++static func _gBegin(S: SimState) -> void:
+ 	if _gH.size() != SimConst.NC or _gStamp >= 1 << 30:
+ 		_gH.resize(SimConst.NC)
+ 		_gSeen.resize(SimConst.NC)
+ 		_gSeen.fill(0)
++		_tH.resize(SimConst.NC)
++		_tSeen.resize(SimConst.NC)
++		_tSeen.fill(0)
+ 		_gStamp = 0
+ 	_gStamp += 1
++	_cP.clear()
++	_cG.clear()
++	_cL.clear()
++	_lv.clear()
++	_asks0 = SimField.asks
+ 	_gOn = not memoOff
++	if _gOn and S.frame != null:
++		_low = int(SimField.data().get("farStride", 8))
++		SimField.hold(S)   # nothing in the plan writes the frame, the records or the store
+ 
+ 
+ static func _gEnd() -> void:
+ 	_gOn = false
++	SimField.letGo()
++	if readLog != null:
++		readLog.append(SimField.asks - _asks0)
+ 
+ 
+ ## WorldTerrain.groundY(S, x) at depth 0 in a far read: from the column memo while chooseLaunch runs, groundY itself otherwise.
+@@ -427,6 +453,38 @@ static func _gy(S: SimState, x: float) -> float:
+ 	return fa + (_gH[j] - fa) * f
+ 
+ 
++## WorldWater.seaTop(S, x) in a far read: a column's one number, kept while chooseLaunch runs.
++static func _seaTop(S: SimState, x: float) -> float:
++	if not _gOn:
++		return WorldWater.seaTop(S, x)
++	var i: int = int(floor(SimWrap.wrap(x) / SimConst.COL)) % SimConst.NC
++	if _tSeen[i] != _gStamp:
++		_tH[i] = WorldWater.seaTop(S, x)
++		_tSeen[i] = _gStamp
++	return _tH[i]
++
++
++## SimField's two bounds on a stretch's far ground and water (planetCeilAt: the planet's table, no read; groundCeilAt: read), each kept while chooseLaunch runs.
++static func _ceilP(S: SimState, c: int) -> float:
++	if not _gOn:
++		return SimField.planetCeilAt(S, c)
++	var v = _cP.get(c)
++	if v == null:
++		v = SimField.planetCeilAt(S, c)
++		_cP[c] = v
++	return v
++
++
++static func _ceilG(S: SimState, c: int) -> float:
++	if not _gOn:
++		return SimField.groundCeilAt(S, c)
++	var v = _cG.get(c)
++	if v == null:
++		v = SimField.groundCeilAt(S, c)
++		_cG[c] = v
++	return v
++
++
+ ## The launch cuts (docs/design/buildings.md section 8; launch.json aimCuts, off), for one QA read of the city rows off and on:
+ ##  - at most aimCuts.aimMax buildings aimed, the best by World's cheap score, at least one a side when each side has one;
+ ##  - with oneFlight, one flight an arc a side for all of them (World's WorldBrunt.aimShared, when its grant is in).
+@@ -523,8 +581,10 @@ static func _biomeCandsRead(S: SimState, A, D, c: Array, longOnly: bool, fwdOnly
+ 		var n: int = 0
+ 		var reach: float = float(q.reachBh) * BH
+ 		for t in S.trees:
++			if not t.alive:
++				continue
+ 			var d: float = SimWrap.sdx(D.x, t.x) * f
+-			if t.alive and d >= 0.0 and d <= reach and D.y - _gy(S, t.x) < t.h:   # a standing trunk the low line passes through
++			if d >= 0.0 and d <= reach and D.y - _gy(S, t.x) < t.h:   # a standing trunk the low line passes through
+ 				n += 1
+ 		if n >= int(q.minTrees):
+ 			n = mini(n, int(q.maxTrees))
+@@ -617,21 +677,33 @@ static func _propFlight(S: SimState, A, D, ux: float, uy: float, F: float, props
+ 	b.embedOK = S.T - D.embedCool >= WorldContact.K_EMB_COOL
+ 	var ev: Array = []
+ 	var bound: float = float(props[props.size() - 1].d) + WorldContact.PROP_STOP + 1.0 if not props.is_empty() else 0.0   # props are sorted nearest first (_propTargets); tools fly the whole journey
+-	for t in range(WorldContact.TICK_CAP):
++	var dt: float = SimConst.DT
++	var f: float = b.dir   # the way the props are sorted along
++	# High over the ground there's nothing to meet but the props: his steps are run in one go (WorldContact.glide) while he's above all the ground and water of this stretch
++	# and the next (SimField's bound, as predictFlight asks it), up to the furthest prop or the next one's reach. Not where the bound can't say (depth, a flooded hole).
++	var high: bool = rec == null and _gOn and S.frame != null and not S.depthOn and not (WorldFill.floodOn() and S.storeN > 0) and SimField._far > 0
++	var t: int = 0
++	while t < WorldContact.TICK_CAP:
+ 		if rec == null and b.mode == WorldContact.AIR and SimWrap.sdx(D.x, b.x) * b.dir > bound:
+ 			return -1   # in the air past the furthest prop: Performance's cut of the launch tick (docs/perf/swing-tick-recut-2026-10-31.md)
++		if high and b.mode == WorldContact.AIR and not b.wet:
++			var ran: int = WorldContact.glide(b, dt, _clearOver(S, b), _freeRun(b, D, props, bound), WorldContact.TICK_CAP - t)
++			if ran > 0:
++				t += ran
++				continue
++		t += 1
+ 		var x0: float = b.x
+ 		var hit: int = -1
+ 		if b.mode == WorldContact.AIR:
+-			WorldContact.moveAir(S, b, SimConst.DT, ev)
++			WorldContact.moveAir(S, b, dt, ev)
+ 			if not b.done:
+-				hit = _propOnPath(S, b, x0, 1.0 if b.vx >= 0.0 else -1.0, props)
+-				if hit < 0:
++				hit = _propOnPath(S, b, x0, 1.0 if b.vx >= 0.0 else -1.0, props, f)
++				if hit < 0 and (not high or b.y <= _gy(S, b.x) or b.y > SimConst.CEILING):   # (high: the ground as groundPhase reads it)
+ 					WorldContact.groundPhase(S, b, ev)
+ 		else:
+-			WorldContact.stepContact(S, b, SimConst.DT, ev)
++			WorldContact.stepContact(S, b, dt, ev)
+ 			if b.dxStep != 0.0:
+-				hit = _propOnPath(S, b, x0, b.dir, props)
++				hit = _propOnPath(S, b, x0, b.dir, props, f)
+ 		if rec != null:
+ 			rec.append([b.x, b.y])
+ 		if hit >= 0 or b.done:
+@@ -640,20 +712,63 @@ static func _propFlight(S: SimState, A, D, ux: float, uy: float, F: float, props
+ 	return -1
+ 
+ 
++static var _low: int = 8   # the stretch _clearOver bounds, in columns: SimField's stride (swing.json farStride), read as each plan begins
++
++
++## No ground or water is higher than this from b to the far end of the next stretch on his way (a thousandth over SimField's bound).
++static func _clearOver(S: SimState, b: WorldContact.Body) -> float:
++	var q: int = int(b.x / SimConst.COL) / _low
++	return maxf(_ceilLow(S, q), _ceilLow(S, q + (1 if b.vx >= 0.0 else -1))) + 0.001
++
++
++## How far b may go before anything but the ground and the water can matter: to the far end of the next stretch (_clearOver's), the reach of the next prop on his way, or the furthest prop.
++static func _freeRun(b: WorldContact.Body, D, props: Array, bound: float) -> float:
++	var dir: float = 1.0 if b.vx >= 0.0 else -1.0
++	var side: float = float(_low) * SimConst.COL
++	var at: float = b.x - floor(b.x / side) * side
++	var free: float = (2.0 * side - at if dir > 0.0 else side + at) - 1.0
++	if dir == b.dir:
++		free = minf(free, bound - SimWrap.sdx(D.x, b.x) * dir - 1.0)
++	for p in props:
++		var d: float = SimWrap.sdx(b.x, float(p.x)) * dir
++		if d >= -1.0:
++			free = minf(free, d - WorldContact.PROP_STOP - 1.0)
++	return free
++
++
++## SimField.groundCeilAt of stretch q of _low columns, kept while chooseLaunch runs.
++static func _ceilLow(S: SimState, q: int) -> float:
++	q = posmod(q, SimConst.NC / _low)
++	var v = _cL.get(q)
++	if v == null:
++		v = SimField.groundCeilAt(S, q * _low, _low)
++		_cL[q] = v
++	return v
++
++
+ ## The first of props on a tick's path from x0 to b.x (direction dir) that _smashProp would break: within PROP_STOP
+ ## ahead of where the tick leaves him, and he lower than its top. -1 when none.
+-static func _propOnPath(S: SimState, b: WorldContact.Body, x0: float, dir: float, props: Array) -> int:
++## f: the way props are sorted along (nearest first), 0 when not said: going that way, only those near the tick's path are asked.
++static func _propOnPath(S: SimState, b: WorldContact.Body, x0: float, dir: float, props: Array, f: float = 0.0) -> int:
+ 	SimField.far()
+-	var r: int = _propOnPathRead(S, b, x0, dir, props)
++	var r: int = _propOnPathRead(S, b, x0, dir, props, f)
+ 	SimField.near()
+ 	return r
+ 
+ 
+-static func _propOnPathRead(S: SimState, b: WorldContact.Body, x0: float, dir: float, props: Array) -> int:
++static func _propOnPathRead(S: SimState, b: WorldContact.Body, x0: float, dir: float, props: Array, f: float = 0.0) -> int:
+ 	var run: float = SimWrap.sdx(x0, b.x) * dir
+-	if run <= 0.0:
++	if run <= 0.0 or props.is_empty():
+ 		return -1
++	var sorted: bool = f == dir and not memoOff
++	var to0: float = SimWrap.sdx(x0, float(props[0].x)) * dir - float(props[0].d) if sorted else 0.0   # the others' way ahead is the first's and the gap between their places, to far under a unit
+ 	for i in range(props.size()):
++		if sorted:
++			var near: float = to0 + float(props[i].d)
++			if near < -1.0:
++				continue
++			if near > run + WorldContact.PROP_STOP + 1.0:
++				break
+ 		var d: float = SimWrap.sdx(x0, float(props[i].x)) * dir
+ 		if d >= 0.0 and d <= run + WorldContact.PROP_STOP and b.y - _gy(S, float(props[i].x)) < float(props[i].top):
+ 			return i
+@@ -1014,27 +1129,28 @@ static func _predictFlightRead(S: SimState, x0: float, y0: float, vx0: float, vy
+ 	var ceilAt: int = -1
+ 	var ceilY: float = INF
+ 	var ceilRead: bool = false
++	var W: float = SimConst.W
+ 	for n in range(PREDICT_STEPS):
+ 		t += dt
+ 		vy -= 1000.0 * dt
+ 		vx *= kAir
+-		x = SimWrap.wrap(x + vx * dt)
++		x = fmod(fmod(x + vx * dt, W) + W, W)   # SimWrap.wrap, in line
+ 		travel += vx * dt
+ 		y += vy * dt
+ 		if ceilOn:
+ 			var cs: int = int(x / SimConst.COL) / ceilN
+ 			if cs != ceilAt:
+ 				ceilAt = cs
+-				ceilY = SimField.planetCeilAt(S, cs * ceilN)   # the planet's table first, on any line, with no read
++				ceilY = _ceilP(S, cs * ceilN)   # the planet's table first, on any line, with no read
+ 				ceilRead = false
+ 			if y > ceilY:
+ 				continue   # above any ground or water on this stretch: nothing to read
+ 			if not ceilRead:
+ 				ceilRead = true
+-				ceilY = SimField.groundCeilAt(S, cs * ceilN)
++				ceilY = _ceilG(S, cs * ceilN)
+ 				if y > ceilY:
+ 					continue
+-		if y < WorldWater.seaTop(S, x):
++		if y < _seaTop(S, x):
+ 			vx *= kWx
+ 			vy *= kWy
+ 			if SimDetMath.hypot(vx, vy) < 200.0 and t > 0.3:
+diff --git a/sim/director/tools/launch_cost_check.gd b/sim/director/tools/launch_cost_check.gd
+index f928a2b9b..48eb61063 100644
+--- a/sim/director/tools/launch_cost_check.gd
++++ b/sim/director/tools/launch_cost_check.gd
+@@ -241,7 +241,7 @@ var _last: Array = []
+ 
+ 
+ func _groundSame(S: SimState, xs: Array) -> Array:
+-	DirLaunch._gBegin()
++	DirLaunch._gBegin(S)
+ 	SimField.far()
+ 	var same: int = 0
+ 	var moved: int = 0
+diff --git a/sim/director/tools/planner_reads_check.gd b/sim/director/tools/planner_reads_check.gd
+new file mode 100644
+index 000000000..c933f564d
+--- /dev/null
++++ b/sim/director/tools/planner_reads_check.gd
+@@ -0,0 +1,218 @@
++extends SceneTree
++## The launch planner's cost, counted in work and not in time (docs/director/pending/planner-cost; Performance's finding: one planner call when a blow fells a pack body was most of a Pile-On step's spikes):
++##   godot --headless --path . --script res://sim/director/tools/planner_reads_check.gd [-- --negative-control]
++## - Pile-On with one seat and with two, scripted pads: the field reads a planner call makes (SimField.asks: every read of the ground, the water, a biome or a building's ground passes it), the mean and
++##   the worst, under a bar each. A read that goes back inside a flight's steps, or is made again for each candidate, puts them over
++## - every few ticks of the same fights a call is planned twice from one state, as shipped and with every read whole (DirLaunch.memoOff): every candidate the same, to the bit
++## - World's flight to a building (WorldBrunt.flightTo) against the plain one, flown step by step with the water and the ground read at each: the same answer, to the bit, for the buildings round each plan
++## - WorldContact.glide against moveAir, step for step: every number of the body the same
++## --negative-control plans with every read whole: the count must go over its bar.
++## Ends on the verdict line.
++
++const SETUP: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "v2": [true, true]}
++const TICKS: int = 4200
++const MEAN_MAX: float = 750.0   # 317 to 544 when written (one seat and two, main's data and Orb's state); the planner before it read about 2,400
++const WORST_MAX: int = 2600      # 653 to 1,744
++const EVERY: int = 37      # ticks between two planned calls of the twin rows
++
++var failed: int = 0
++var negative: bool = false
++
++
++func _init() -> void:
++	negative = OS.get_cmdline_user_args().has("--negative-control")
++	for seats in [1, 2]:
++		_fight(seats)
++	if not negative:
++		_glide()
++	DirLaunch.memoOff = false
++	DirLaunch.readLog = null
++	print("PLANNER READS: %d check(s) failed" % failed)
++	quit(1 if failed > 0 else 0)
++
++
++func _expect(ok: bool, what: String) -> void:
++	print(("ok    " if ok else "FAIL  ") + what)
++	if not ok:
++		failed += 1
++
++
++func _fight(seats: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 40 + seats, {"p1": false, "p2": seats < 2}, SETUP)
++	DirLaunch.memoOff = negative
++	var reads: Array = []
++	var twins: int = 0
++	var parted: int = 0
++	var cands: int = 0
++	var fl: Array = [0, 0, 0]   # World's flights compared, those that met the face, those that differ
++	for t in range(TICKS):
++		var ins: Array = [null, null, null, null, null]
++		for s in range(seats):
++			ins[s] = _pad(S, s, t)
++		DirLaunch.readLog = reads
++		SimCore.step(S, ins)
++		DirLaunch.readLog = null
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if SimCore.ended(S):
++			break
++		if not negative and t % EVERY == 0:
++			var A = S.fighters[(t / EVERY) % seats]
++			var M = S.fighters[SimHorde.seats + (t / EVERY) % (S.fighters.size() - SimHorde.seats)]
++			if not A.out and not M.out and absf(SimWrap.sdx(A.x, M.x)) < 4000.0:
++				twins += 1
++				var a: Array = _plan(S, A, M, false, t)
++				cands += a.size()
++				if var_to_str(a) != var_to_str(_plan(S, A, M, true, t)):
++					parted += 1
++				_flights(S, A, M, fl)
++	SimCore.dispose(S)
++	var sum: float = 0.0
++	var worst: int = 0
++	for r in reads:
++		sum += float(r)
++		worst = maxi(worst, r)
++	var mean: float = sum / float(maxi(1, reads.size()))
++	var who: String = "%d seat%s" % [seats, "" if seats == 1 else "s"]
++	if negative:
++		_expect(mean > MEAN_MAX and worst > WORST_MAX, "negative control, %s: with every read whole a call reads %.0f times and %d at worst, over the bars (%.0f, %d)" % [who, mean, worst, MEAN_MAX, WORST_MAX])
++		return
++	_expect(reads.size() >= 25, "%s: the fight's blows plan launches (%d)" % [who, reads.size()])
++	_expect(mean <= MEAN_MAX and worst <= WORST_MAX, "%s: a planner call reads the field %.0f times (at most %.0f), %d at worst (at most %d)" % [who, mean, MEAN_MAX, worst, WORST_MAX])
++	_expect(twins >= 40 and parted == 0, "%s: %d plans made twice, as shipped and with every read whole: %d differ (%d candidates)" % [who, twins, parted, cands])
++	_expect(fl[0] >= 300 and fl[1] >= 5 and fl[2] == 0, "%s: %d flights to buildings against the plain flight: %d differ (%d meet the face)" % [who, fl[0], fl[2], fl[1]])
++
++
++## A pad that stays on the nearest pack body and presses six times a second, a third of them B.
++func _pad(S: SimState, s: int, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var a = S.fighters[s]
++	var M = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd.phase == 6:
++			continue
++		var d: float = DirBands.dist(a, f)
++		if d < bd:
++			bd = d
++			M = f
++	if a.out or a.hd.phase == 7 or M == null:
++		return i
++	if bd > DirHorde.lungeReach(S) * 0.7:
++		i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
++		i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
++	if t % 10 == s * 3:
++		if SimRng.keyed(90 + s, "planner.heavy", t) < 0.35:
++			i.sig = true   # B with no stance: the heavy, whose felling blow sends the body
++		else:
++			i.light = true
++	return i
++
++
++## A pack fall's plan from this state, its whole answer, and the state as it was. Its draws are keyed, so the match's stream doesn't move.
++func _plan(S: SimState, A, M, whole: bool, n: int) -> Array:
++	var keep: Array = [S.dirS.sinceBrunt, S.dirS.lastBrunt, S.dirS.craterT.duplicate()]
++	DirLaunch.memoOff = whole
++	var roof: bool = WorldBrunt.roofOn()
++	var r: Dictionary = DirLaunch.chooseLaunch(S, A, M, SimPower.sendForce(S, A, 1800.0, "koFallback"), false, "", 0, true, false, false, n, roof, 25.0, 1.0)
++	DirLaunch.memoOff = false
++	S.dirS.sinceBrunt = keep[0]
++	S.dirS.lastBrunt = keep[1]
++	S.dirS.craterT = keep[2]
++	return r.all
++
++
++func _flights(S: SimState, A, M, n: Array) -> void:
++	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
++	var by: Array = []   # the six nearest
++	for bi in WorldStructures.near(S, M.x, 4000.0):
++		if S.buildings[bi].alive and absf(S.buildings[bi].z - M.z) <= 2200.0:
++			by.append([absf(SimWrap.sdx(M.x, S.buildings[bi].x)), bi])
++	by.sort()
++	for e in by.slice(0, 6):
++		var b = S.buildings[e[1]]
++		var dir: float = 1.0 if SimWrap.sdx(M.x, b.x) >= 0.0 else -1.0
++		for y in [M.y, WorldTerrain.groundY(S, M.x) + 150.0]:   # from where he is, and from near the ground, where more of them meet a face
++			for uy in WorldBrunt.AIM_UY + [0.0, 0.9]:
++				var trav: float = WorldSlide.launchTravel(dir, uy)
++				var vx: float = WorldSlide.launchVX(dir, uy, force)
++				var a: Dictionary = WorldBrunt.flightTo(S, M.x, y, vx, uy * force, trav, b, M.z)
++				SimField.far()
++				var p: Dictionary = _plainFlight(S, M.x, y, vx, uy * force, trav, b)
++				SimField.near()
++				n[0] += 1
++				n[1] += 1 if a.ok else 0
++				n[2] += 1 if var_to_str(a) != var_to_str(p) else 0
++
++
++## flightTo as it's written down: every step flown, the water, the face and the ground asked at each (depth off).
++func _plainFlight(S: SimState, x0: float, y0: float, vx0: float, vy0: float, trav: float, b) -> Dictionary:
++	var dt: float = SimConst.DT
++	var kAir: float = SimDetMath.pow(0.55, dt)
++	var dir: float = -1.0 if vx0 < 0.0 else 1.0
++	var edge: float = WorldBrunt.nearEdge(b, dir, WorldBrunt.faceZ(b))
++	var ahead: float = SimWrap.sdx(x0, edge) * dir
++	var gy: float = WorldStructures.baseY(S, b)
++	var top: float = gy + WorldStructures.curH(b)
++	if ahead < 0.0 or ahead > WorldBrunt.FLIGHT_X_MAX or y0 < WorldWater.surfaceAt(S, x0):
++		return {"ok": false}
++	var x: float = x0
++	var y: float = y0
++	var vx: float = vx0
++	var vy: float = vy0
++	var t: float = 0.0
++	for n in range(WorldBrunt.FLIGHT_STEPS):
++		var ox: float = x
++		var oy: float = y
++		t += dt
++		vy -= 1000.0 * dt
++		vx *= kAir
++		x = SimWrap.wrap(x + vx * dt)
++		y += vy * dt
++		if y < WorldWater.surfaceAt(S, x):
++			return {"ok": false}
++		var fr: float = WorldBrunt.crossFrac(ox, x, edge, dir)
++		if fr >= 0.0:
++			var yc: float = oy + (y - oy) * fr
++			if yc > gy - 10.0 and yc < top:
++				return {"ok": true, "t": t - dt * (1.0 - fr), "x": edge, "y": yc, "vx": vx, "vy": vy, "spN": SimDetMath.hypot(vx / trav, vy), "dir": dir, "aimD": ahead}
++			return {"ok": false}
++		if y <= WorldTerrain.groundY(S, x):
++			return {"ok": false}
++	return {"ok": false}
++
++
++## Bodies high over the ground, before a contact and after one, with and without the speed cap reached: glide's steps against moveAir's.
++func _glide() -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, SETUP)
++	var bad: int = 0
++	var steps: int = 0
++	for k in range(120):
++		var u: Callable = func(what: String) -> float: return SimRng.keyed(77, what, k)
++		var two: Array = []
++		for j in range(2):
++			var b: WorldContact.Body = WorldContact.launchBody(u.call("x") * SimConst.W, 9000.0 + 5000.0 * u.call("y"), (u.call("vx") - 0.5) * 12000.0, (u.call("vy") - 0.5) * 4000.0, 1.0 + u.call("t"), 1.0 + float(k % 4))
++			b.contacts = k % 3
++			b.v0 = 200.0 + 2000.0 * u.call("v0")
++			b.spin = 4.0 * u.call("spin")
++			two.append(b)
++		var n: int = WorldContact.glide(two[0], SimConst.DT, 7000.0, 1.0e9, 40)
++		var ev: Array = []
++		for i in range(n):
++			WorldContact.moveAir(S, two[1], SimConst.DT, ev)
++		steps += n
++		if _body(two[0]) != _body(two[1]) or not ev.is_empty():
++			bad += 1
++	SimCore.dispose(S)
++	_expect(steps >= 2000 and bad == 0, "glide: 120 bodies, %d steps, against moveAir's: %d differ" % [steps, bad])
++
++
++func _body(b) -> String:
++	var out: Array = []
++	for p in b.get_property_list():
++		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
++			out.append([p.name, b.get(p.name)])
++	return var_to_str(out)
+diff --git a/sim/director/tools/planner_reads_check.gd.uid b/sim/director/tools/planner_reads_check.gd.uid
+new file mode 100644
+index 000000000..09bab7913
+--- /dev/null
++++ b/sim/director/tools/planner_reads_check.gd.uid
+@@ -0,0 +1 @@
++uid://dm2u8fb3a3l4i

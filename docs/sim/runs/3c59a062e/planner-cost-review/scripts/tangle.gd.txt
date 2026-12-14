@@ -1,0 +1,178 @@
+extends SceneTree
+## Scratch probe: does anything planner-cost keeps in SimField outlive the state it was read from?
+## Each match is played alone, its digest a tick kept; then two at a time, turn by turn in one process, each with rollbacks over wrong guesses, a view's reads between ticks and another
+## number in the read counter. Every confirmed tick has to have the digest it had alone.
+
+const N: int = 900
+var fails: int = 0
+var F = load("res://sim/core/field.gd")
+var short: bool = false
+var order: int = 0
+
+
+func ok(c: bool, what: String) -> void:
+	print(("ok    " if c else "FAIL  ") + what)
+	if not c:
+		fails += 1
+
+
+func _list() -> Array:
+	var w7: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+	var w12: Dictionary = {"intro": false, "planet": 12, "touch": 1, "planetGen": 3}
+	var pile: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "v2": [true, true]}
+	var pile12: Dictionary = pile.duplicate()
+	pile12.planet = 12
+	pile12.touch = 1
+	var two: Dictionary = w7.duplicate()
+	two["fights"] = 2
+	for w in [w7, w12, two]:
+		w["horde"] = false
+	return [
+		{"n": "1v1 planet 7, computers", "su": w7, "seed": 77, "ai": {"p1": true, "p2": true}, "pads": 0},
+		{"n": "1v1 planet 7, the same seed and line, a pad", "su": w7, "seed": 77, "ai": {"p1": false, "p2": true}, "pads": 1},
+		{"n": "Pile-On planet 7, one seat", "su": pile, "seed": 41, "ai": {"p1": false, "p2": true}, "pads": 1},
+		{"n": "Pile-On planet 7, the same seed, two seats", "su": pile, "seed": 41, "ai": {"p1": false, "p2": false}, "pads": 2},
+		{"n": "two fights planet 7, computers", "su": two, "seed": 5, "ai": {"p1": true, "p2": true, "p3": true, "p4": true}, "pads": 0},
+		{"n": "1v1 planet 12, computers", "su": w12, "seed": 84, "ai": {"p1": true, "p2": true}, "pads": 0},
+		{"n": "Pile-On planet 12, two seats", "su": pile12, "seed": 42, "ai": {"p1": false, "p2": false}, "pads": 2},
+		{"n": "two fights planet 7, another seed", "su": two, "seed": 101, "ai": {"p1": true, "p2": true, "p3": true, "p4": true}, "pads": 0},
+	]
+
+
+func _make(m: Dictionary) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, int(m.seed), m.ai, m.su)
+	return S
+
+
+## Presses that are a function of the state, the tick and a key (another key: a wrong guess).
+func _ins(S: SimState, m: Dictionary, key: int) -> Array:
+	var ins: Array = []
+	for s in range(S.fighters.size()):
+		ins.append(null)
+	var t: int = S.tick
+	for s in range(int(m.pads)):
+		var i := SimIntent.new()
+		var a = S.fighters[s]
+		var M = null
+		var bd: float = INF
+		for k in range(int(m.pads) if bool(m.su.get("horde", false)) else 1 - s, S.fighters.size()):
+			var f = S.fighters[k]
+			if f == a or f.out:
+				continue
+			var d: float = DirBands.dist(a, f)
+			if d < bd:
+				bd = d
+				M = f
+		if not a.out and M != null:
+			if bd > 250.0:
+				i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
+				i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+			if key != 0:
+				i.mx = -i.mx
+			if (t + key) % 10 == s * 3:
+				if SimRng.keyed(90 + s + key, "tangle", t) < 0.45:
+					i.sig = true
+				else:
+					i.light = true
+		ins[s] = i
+	return ins
+
+
+func _tick(S: SimState, m: Dictionary, key: int) -> void:
+	SimCore.step(S, _ins(S, m, key))
+	S.out.fx.clear()
+	S.out.feed.clear()
+
+
+## What a view or a check asks between ticks: the biome at a few places, one of them the place asked last.
+func _look(S: SimState, t: int) -> void:
+	if S.frame == null:
+		return
+	var l = F.get("_lx")
+	var xs: Array = [S.fighters[0].x, SimRng.keyed(3, "look", t) * SimConst.W]
+	if l != null and not is_nan(l):
+		xs.push_front(l)
+	for x in xs:
+		SimField.biomeAt(S, x)
+		SimField.fineAt(S, x)
+
+
+func _init() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	short = a.has("--short")
+	if F.get("poison") != null and a.has("--poison"):
+		F.set("poison", true)
+	WorldClimate.useGen(3)
+	var L: Array = _list()
+	if short:
+		L = L.slice(0, 4)
+	var alone: Array = []
+	var full: Array = []
+	for m in L:
+		var c0: int = DirLaunch.chooseN
+		var t0: int = Time.get_ticks_msec()
+		var S := _make(m)
+		var d := PackedStringArray()
+		var h := PackedStringArray()
+		for t in range(N):
+			_tick(S, m, 0)
+			d.append(NetDesync.digest(S))
+			if t % 90 == 89:
+				h.append(str(SimHash.stateHash(S).gameplay))
+		alone.append(d)
+		full.append(h)
+		print("MATCH %s | %s | %s | plans %d, records %d, swings %d, %d ms" % [m.n, "|".join(d).md5_text(), "|".join(h).md5_text(), DirLaunch.chooseN - c0, S.storeN, S.swing.n if S.swing != null else 0, Time.get_ticks_msec() - t0])
+		SimCore.dispose(S)
+	for k in range(0, L.size(), 2):
+		_pair(L, alone, full, k, k + 1)
+	if not short:
+		_pair(L, alone, full, 0, 4)   # a one-on-one and two fights, on one planet
+	if F.get("shHeld") != null:
+		print("SHADOW held reads %d, of them not this state's %d; holds %d (turned line %d, inside another %d, not the match stepping %d), changed by the end %d; biome kept %d, read %d, kept wrong %d" % [F.get("shHeld"), F.get("shBad"), F.get("shHolds"), F.get("shTurned"), F.get("shNest"), F.get("shNotCur"), F.get("shEnd"), F.get("shHits"), F.get("shMiss"), F.get("shBio")])
+		ok(int(F.get("shBad")) == 0 and int(F.get("shEnd")) == 0 and int(F.get("shBio")) == 0, "the shadow reads agree")
+	print("TANGLE: %d check(s) failed" % fails)
+	quit(1 if fails > 0 else 0)
+
+
+func _pair(L: Array, alone: Array, full: Array, ia: int, ib: int) -> void:
+	var ms: Array = [L[ia], L[ib]]
+	var Ss: Array = [_make(ms[0]), _make(ms[1])]
+	var want: Array = [alone[ia], alone[ib]]
+	var wantH: Array = [full[ia], full[ib]]
+	var first: Array = [-1, -1]
+	var bad: Array = [0, 0]
+	var badH: Array = [0, 0]
+	var rolls: int = 0
+	var t: int = 0
+	while t < N:
+		for j in range(2):
+			var S: SimState = Ss[j]
+			var span: int = mini(3 + (t / 3) % 5 + j, N - t)   # a guess of 3 to 8 ticks, then the true ones
+			if F.get("asks") != null:
+				F.set("asks", 1000003 * (t + j) + 17)
+			var snap: NetSnapshot = NetSnapshot.take(S)
+			for g in range(span):
+				_tick(S, ms[j], 5)
+				_look(Ss[1 - j], t + g)
+				_look(S, t + g)
+			NetSnapshot.restore(S, snap)
+			rolls += 1
+			_look(S, t)
+		for g in range(3):
+			if t + g >= N:
+				break
+			for j in range(2):   # the true ticks, one of each
+				_tick(Ss[j], ms[j], 0)
+				var d: String = NetDesync.digest(Ss[j])
+				if d != want[j][t + g]:
+					bad[j] += 1
+					if first[j] < 0:
+						first[j] = t + g
+				if (t + g) % 90 == 89 and str(SimHash.stateHash(Ss[j]).gameplay) != wantH[j][(t + g) / 90]:
+					badH[j] += 1
+				_look(Ss[j], t + g)
+		t += 3
+	for j in range(2):
+		ok(bad[j] == 0 and badH[j] == 0, "%s, turn by turn with '%s', %d rollbacks: %d of %d ticks differ (first %d), %d whole hashes" % [ms[j].n, ms[1 - j].n, rolls / 2, bad[j], N, first[j], badH[j]])
+		SimCore.dispose(Ss[j])

@@ -23,6 +23,7 @@
     { "check": "stick_lunge_check", "plan": "keep", "nov": 7, "why": "the quick strike from the middle band (stick.json lungeLight, on)" },
     { "check": "strike_stages_check", "plan": "keep", "nov": 6, "why": "the held strike's stages (stick.json strikeStages, on)" },
     { "check": "sure_reach_check", "plan": "keep", "nov": 6, "why": "the only check that a sure blow waits until it reaches" },
+    { "check": "planner_reads_check", "plan": "keep", "nov": 30, "why": "the launch planner's cost, in reads a call under a bar each (mean and worst), and the same plan to the bit as with every read whole" },
     { "check": "ring_check", "plan": "keep", "nov": 39, "why": "the swinging ring: a turn brings its place onto the line, a plan's read leaves nothing behind, whole fights on both arms of the landmark swing, and it rests when it must" },
     { "check": "swing_legal_check", "plan": "keep", "nov": 77, "why": "Legal's conditions on the swing (RL-213 to RL-216); the longest of them" },
     { "check": "beam_ai_check", "plan": "beam", "nov": 9, "why": "the computer's held beam" },

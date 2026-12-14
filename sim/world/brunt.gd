@@ -423,38 +423,82 @@ static func _flightToRead(S: SimState, x0: float, y0: float, vx0: float, vy0: fl
 	var ahead: float = SimWrap.sdx(x0, edge) * dir
 	if ahead < 0.0 or ahead > FLIGHT_X_MAX:
 		return {"ok": false}
+	if not S.depthOn and _late(vx0, ahead, kAir):
+		return {"ok": false}
 	var gy: float = WorldStructures.baseY(S, b)
 	var top: float = gy + WorldStructures.curH(b)
+	if not S.depthOn and _wide(y0, vx0, vy0, ahead, kAir, gy, top):
+		return {"ok": false}
 	if y0 < WorldWater.surfaceAt(S, x0):
 		return {"ok": false}
 	if S.depthOn:
 		return _flightToSwept(S, x0, y0, vx0, vy0, trav, b, z0, dir, edge, ahead)
+	# The motion first, with nothing read: every no is the same no, so only a send that meets the face between its foot and its top is checked against the water and the ground on its way (_flightClear).
+	var W: float = SimConst.W
 	var x: float = x0
 	var y: float = y0
 	var vx: float = vx0
 	var vy: float = vy0
 	var t: float = 0.0
+	var run: float = 0.0
 	for n in range(FLIGHT_STEPS):
 		var ox: float = x
 		var oy: float = y
 		t += dt
 		vy -= 1000.0 * dt
 		vx *= kAir
+		var dx: float = vx * dt
+		x = fmod(fmod(x + dx, W) + W, W)   # SimWrap.wrap, in line
+		y += vy * dt
+		run += absf(dx)
+		if run >= ahead - 1.0:   # a step that can't have reached the face yet (by a unit, far more than the sums can drift) isn't asked
+			var fr: float = crossFrac(ox, x, edge, dir)
+			if fr >= 0.0:
+				var yc: float = oy + (y - oy) * fr
+				if yc > gy - 10.0 and yc < top and _flightClear(S, x0, y0, vx0, vy0, n):
+					return {"ok": true, "t": t - dt * (1.0 - fr), "x": edge, "y": yc, "vx": vx, "vy": vy, "spN": SimDetMath.hypot(vx / trav, vy), "dir": dir, "aimD": ahead}
+				return {"ok": false}
+			if SimWrap.sdx(ox, x) * dir > 0.0 and SimWrap.sdx(edge, x) * dir > 0.0:
+				return {"ok": false}
+		if vy < 0.0 and y <= gy - 10.0:
+			return {"ok": false}   # under the face's foot and falling: he only gets lower
+	return {"ok": false}
+
+
+## flightTo's two answers that need no flight, from the sums of its own steps (n steps on, his way is |vx0| dt k (1 - k^n) / (1 - k) and his height y0 + vy0 n dt - 1000 dt^2 n (n + 1) / 2), each with room far over what the
+## steps' rounding can add up to. _late: the drag stops him short of the face for as long as a flight is followed.
+static func _late(vx0: float, ahead: float, k: float) -> bool:
+	return 1.0 - ahead * (1.0 - k) / maxf(absf(vx0) * SimConst.DT * k, 1.0e-9) < 0.99 * SimDetMath.pow(0.55, SimConst.DT * float(FLIGHT_STEPS))
+
+
+## ... _wide: at the steps round the one that reaches the face he is over its top, or under its foot.
+static func _wide(y0: float, vx0: float, vy0: float, ahead: float, k: float, gy: float, top: float) -> bool:
+	var dt: float = SimConst.DT
+	var m: float = SimDetMath.log(1.0 - ahead * (1.0 - k) / (absf(vx0) * dt * k)) / SimDetMath.log(k)
+	var n0: float = maxf(0.0, floor(m) - 1.0)
+	var n1: float = floor(m) + 3.0
+	var ya: float = y0 + vy0 * n0 * dt - 500.0 * dt * dt * n0 * (n0 + 1.0)
+	var yb: float = y0 + vy0 * n1 * dt - 500.0 * dt * dt * n1 * (n1 + 1.0)
+	return minf(ya, yb) > top + 2.0 or maxf(ya, yb) < gy - 13.0   # (between the two his height is never 1 unit over the higher)
+
+
+## flightTo's world: the same steps up to the one that meets the face (step last), with the water and the ground read at each. A flight that enters water (skim, buoyancy, drag) is the runtime's, not a brunt's; one that
+## meets the ground first lands short.
+static func _flightClear(S: SimState, x0: float, y0: float, vx0: float, vy0: float, last: int) -> bool:
+	var dt: float = SimConst.DT
+	var kAir: float = SimDetMath.pow(0.55, dt)
+	var x: float = x0
+	var y: float = y0
+	var vx: float = vx0
+	var vy: float = vy0
+	for n in range(last + 1):
+		vy -= 1000.0 * dt
+		vx *= kAir
 		x = SimWrap.wrap(x + vx * dt)
 		y += vy * dt
-		if y < WorldWater.surfaceAt(S, x):
-			return {"ok": false}   # a flight that enters water (skim, buoyancy, drag) is the runtime's, not a brunt's
-		var fr: float = crossFrac(ox, x, edge, dir)
-		if fr >= 0.0:
-			var yc: float = oy + (y - oy) * fr
-			if yc > gy - 10.0 and yc < top:
-				return {"ok": true, "t": t - dt * (1.0 - fr), "x": edge, "y": yc, "vx": vx, "vy": vy, "spN": SimDetMath.hypot(vx / trav, vy), "dir": dir, "aimD": ahead}
-			return {"ok": false}
-		if SimWrap.sdx(ox, x) * dir > 0.0 and SimWrap.sdx(edge, x) * dir > 0.0:
-			return {"ok": false}
-		if y <= WorldTerrain.groundY(S, x):
-			return {"ok": false}
-	return {"ok": false}
+		if y < WorldWater.surfaceAt(S, x) or (n < last and y <= WorldTerrain.groundY(S, x)):
+			return false
+	return true
 
 
 ## L3: the same flight with the body's real extent, in depth: z follows the waypoint to the target's face exactly as stepZ does (from the
@@ -812,14 +856,15 @@ static func _cheap(S: SimState, b, massCap: float) -> float:
 ## The buildings worth trying for a launch of D by A: alive, BR_MIN to BR_MAX away in x on either side, in any row, with
 ## the top above D's height minus 40, the best BR_PRESELECT per side by the cheap score. Ordered by side (-1 then 1) and
 ## score, then index, so the order is fixed.
-static func candidates(S: SimState, D) -> Array:
+## side: 1 or -1 for that side alone (the planner's cone never lets the other through), 0 for both.
+static func candidates(S: SimState, D, side: int = 0) -> Array:
 	SimField.far()
-	var r: Array = _candidatesRead(S, D)
+	var r: Array = _candidatesRead(S, D, side)
 	SimField.near()
 	return r
 
 
-static func _candidatesRead(S: SimState, D) -> Array:
+static func _candidatesRead(S: SimState, D, side: int = 0) -> Array:
 	if S.frame != null and S.swing.active:
 		SimSwing.posesNear(S, D.x)   # a field world mid-swing: this plan looks past the pair's reach
 	var popCap: float = WorldStructures.buildingMassRef(S)
@@ -828,6 +873,9 @@ static func _candidatesRead(S: SimState, D) -> Array:
 		var b = S.buildings[bi]
 		if not b.alive:
 			continue
+		var dx: float = SimWrap.sdx(D.x, b.x)
+		if side != 0 and (dx < 0.0) != (side < 0):
+			continue
 		if S.frame != null:
 			if b.z - D.z > BR_Z_FRONT or D.z - b.z > BR_Z_BACK:
 				continue   # a turned world: rows mean nothing, and the flight can't dart this far in depth
@@ -835,7 +883,6 @@ static func _candidatesRead(S: SimState, D) -> Array:
 			continue   # D1: the scenery rows (0 and 3) are not brunt targets
 		if WorldSettle.noTarget(b.landmark):
 			continue   # RL-214: a landmark so marked is never aimed at
-		var dx: float = SimWrap.sdx(D.x, b.x)
 		var d: float = absf(dx) - b.w * 0.5 if SimBox.square(b) else absf(SimWrap.sdx(D.x, nearEdge(b, -1.0 if dx < 0.0 else 1.0, faceZ(b))))
 		if d < BR_MIN or d > BR_MAX:
 			continue
@@ -1043,17 +1090,17 @@ static func _roofCandidatesRead(S: SimState, D, A = null) -> Array:
 	var out: Array = []
 	for bi in WorldStructures.near(S, D.x, reach + 800.0):
 		var b = S.buildings[bi]
-		if not roofTarget(b):
+		var dx: float = SimWrap.sdx(D.x, b.x)
+		if absf(dx) - 0.5 * (b.w + b.d) > reach or not roofTarget(b):   # (half the width and the depth: no footprint reaches further along the strip, however it is turned)
 			continue
 		if S.frame != null and (b.z - D.z > BR_Z_FRONT or D.z - b.z > BR_Z_BACK):
 			continue
-		var dx: float = SimWrap.sdx(D.x, b.x)
 		var d: float = maxf(0.0, absf(dx) - widthX(b) * 0.5)
+		if d > reach or (A != null and maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - widthX(b) * 0.5) > float(c.capAsideBh) * BH):
+			continue   # out of reach, or outside the box round the player to a side: said before the ground under it is read
 		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
-		if d > reach or top > D.y - float(c.dropBh) * BH:
-			continue
-		if A != null and (A.y - top > float(c.capBelowBh) * BH or maxf(0.0, absf(SimWrap.sdx(A.x, b.x)) - widthX(b) * 0.5) > float(c.capAsideBh) * BH):
-			continue   # outside the box round the player
+		if top > D.y - float(c.dropBh) * BH or (A != null and A.y - top > float(c.capBelowBh) * BH):
+			continue   # his roof isn't below him, or it's outside the box downward
 		out.append([d, bi])
 	out.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	return out.map(func(e): return e[1])
@@ -1127,7 +1174,14 @@ static func _flightRoof(S: SimState, D, b, vx0: float, vy0: float, trav: float) 
 		return {"ok": false}
 	var body: Array = WorldLanes.body()
 	var aimD: float = maxf(near, 1.0)
-	var others: Array = WorldStructures.along(S, D.x, SimWrap.wrap(D.x + dir * (maxf(far, 0.0) + 200.0)), body[0] + 64.0)
+	var others: Array = []   # the other buildings on the way, each read once: [centre x, half width, centre z, half depth and the body's, foot, top]
+	for oi in WorldStructures.along(S, D.x, SimWrap.wrap(D.x + dir * (maxf(far, 0.0) + 200.0)), body[0] + 64.0):
+		var o = S.buildings[oi]
+		var hz: float = SimBox.halfZ(o) + body[2]
+		if oi == b.idx or not o.alive or o.z - hz > maxf(D.z, b.z) + 1.0 or o.z + hz < minf(D.z, b.z) - 1.0:   # his depth stays between his own and the house's (zAt)
+			continue
+		var oBase: float = WorldStructures.baseY(S, o)
+		others.append([o.x, SimBox.halfX(o), o.z, hz, oBase, oBase + WorldStructures.curH(o)])
 	var s: float = 0.0
 	var y: float = D.y
 	var vx: float = absf(vx0)
@@ -1146,17 +1200,12 @@ static func _flightRoof(S: SimState, D, b, vx0: float, vy0: float, trav: float) 
 		var x: float = SimWrap.wrap(D.x + dir * s)
 		var e: Dictionary = roofEntry(os, oy, s, y, near, far, top, low, base)
 		var upTo: float = float(e.get("fr", 1.0))
-		for oi in others:
-			var o = S.buildings[oi]
-			if oi == b.idx or not o.alive:
+		var my: float = oy + (y - oy) * upTo * 0.5
+		var ms: float = os + (s - os) * upTo * 0.5
+		for o in others:
+			if my > o[5] or my < o[4] or absf(zn - o[2]) > o[3]:
 				continue
-			var oBase: float = WorldStructures.baseY(S, o)
-			var oTop: float = oBase + WorldStructures.curH(o)
-			var my: float = oy + (y - oy) * upTo * 0.5
-			var ms: float = os + (s - os) * upTo * 0.5
-			if my > oTop or my < oBase or absf(zn - o.z) > SimBox.halfZ(o) + body[2]:
-				continue
-			if absf(SimWrap.sdx(o.x, SimWrap.wrap(D.x + dir * ms))) < SimBox.halfX(o):
+			if absf(SimWrap.sdx(o[0], SimWrap.wrap(D.x + dir * ms))) < o[1]:
 				return {"ok": false}
 		if e.has("miss"):
 			return {"ok": false}

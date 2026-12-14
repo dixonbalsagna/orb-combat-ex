@@ -1,0 +1,107 @@
+World's review of docs/director/pending/planner-cost, 2026-12-13. One Godot job at a time, below-normal priority, headless, a new data folder each.
+Scratch trees of HEAD 3c59a062e: old = as is, new = with planner-cost.patch, grant-world.patch and grant-simulation.patch.
+
+== Old tree against new, the same questions, one digest a planet size (flights, roof lists and plans, building lists and aims, lived-in mass)
+old
+small NC 2560  ticks 3000  { "flights": 36288, "met": 4560, "aims": 1490, "planned": 733, "roofs": 2755, "down": 258, "cands": 1767, "mass": 699, "seam": 410 }  digest 02657181582695db04525a391baf3c75  state 76fee0acc100f66ff81427097f85a04d
+medium NC 4800  ticks 3000  { "flights": 36288, "met": 3764, "aims": 1668, "planned": 654, "roofs": 4561, "down": 446, "cands": 2008, "mass": 860, "seam": 344 }  digest 05d12141c564a276394380cf119a5b84  state 6e66b71927b746a3be81cd06a25fa569
+big NC 9600  ticks 3000  { "flights": 36288, "met": 4625, "aims": 1050, "planned": 487, "roofs": 2197, "down": 275, "cands": 1216, "mass": 559, "seam": 328 }  digest 2a6758c348b1ca1370be915cbde262c7  state 416c561b30df15146f1ebde855ed7e9d
+new
+small NC 2560  ticks 3000  { "flights": 36288, "met": 4560, "aims": 1490, "planned": 733, "roofs": 2755, "down": 258, "cands": 1767, "mass": 699, "seam": 410 }  digest 02657181582695db04525a391baf3c75  state 76fee0acc100f66ff81427097f85a04d
+medium NC 4800  ticks 3000  { "flights": 36288, "met": 3764, "aims": 1668, "planned": 654, "roofs": 4561, "down": 446, "cands": 2008, "mass": 860, "seam": 344 }  digest 05d12141c564a276394380cf119a5b84  state 6e66b71927b746a3be81cd06a25fa569
+big NC 9600  ticks 3000  { "flights": 36288, "met": 4625, "aims": 1050, "planned": 487, "roofs": 2197, "down": 275, "cands": 1216, "mass": 559, "seam": 328 }  digest 2a6758c348b1ca1370be915cbde262c7  state 416c561b30df15146f1ebde855ed7e9d
+
+== New tree only: the ground bound at every stretch, glide near the ground, the one-side list, shared masses
+small NC 2560  bad { "bound": 0, "glide": 0, "side": 0, "mass": 0 }  seen { "stretches": 1280, "points": 30720, "bodies": 5926, "steps": 415962, "stopsNearGround": 5313, "sides": 1017, "behindInCone": 0, "nonSquare": 0, "masses": 1499, "wetStretch": 1440, "tight": 0 }  least room under the bound 0.0010
+medium NC 4800  bad { "bound": 0, "glide": 0, "side": 0, "mass": 0 }  seen { "stretches": 2400, "points": 57600, "bodies": 5723, "steps": 414452, "stopsNearGround": 5293, "sides": 628, "behindInCone": 0, "nonSquare": 0, "masses": 1872, "wetStretch": 0, "tight": 0 }  least room under the bound 0.0010
+big NC 9600  bad { "bound": 0, "glide": 0, "side": 0, "mass": 0 }  seen { "stretches": 4800, "points": 115200, "bodies": 5920, "steps": 420420, "stopsNearGround": 5481, "sides": 487, "behindInCone": 0, "nonSquare": 0, "masses": 993, "wetStretch": 7520, "tight": 0 }  least room under the bound 0.0010
+
+== Encounter's planner_reads_check
+ok    1 seat: the fight's blows plan launches (43)
+ok    1 seat: a planner call reads the field 461 times (at most 750), 1579 at worst (at most 2600)
+ok    1 seat: 79 plans made twice, as shipped and with every read whole: 0 differ (345 candidates)
+ok    1 seat: 4392 flights to buildings against the plain flight: 0 differ (18 meet the face)
+ok    2 seats: the fight's blows plan launches (51)
+ok    2 seats: a planner call reads the field 317 times (at most 750), 653 at worst (at most 2600)
+ok    2 seats: 94 plans made twice, as shipped and with every read whole: 0 differ (360 candidates)
+ok    2 seats: 2820 flights to buildings against the plain flight: 0 differ (11 meet the face)
+ok    glide: 120 bodies, 4800 steps, against moveAir's: 0 differ
+PLANNER READS: 0 check(s) failed
+
+== planner_cost_rows_check (this park), then its negative control
+small planet, 2560 columns, after 1500 ticks of a Pile-On
+  ok   no far read of the ground or water over the 8-column bound: 0 of 7680 points over
+  ok   glide is moveAir and groundPhase: 0 of 693 bodies differ (50341 steps, 611 run to within 4 bh of the ground, 79 over the seam)
+  ok   flightTo is the plain flight: 0 of 1512 differ (118 meet the face, 294 across the seam)
+  ok   ... near the end of the drag's reach: 0 of 576 differ (493 meet the face)
+  ok   one side's candidates are that side of the whole list: 0 of 80 differ (68 listed)
+  ok   lived-in mass with kept masses is lived-in mass: 0 differ (209 places with any)
+medium planet, 4800 columns, after 1500 ticks of a Pile-On
+  ok   no far read of the ground or water over the 8-column bound: 0 of 14400 points over
+  ok   glide is moveAir and groundPhase: 0 of 663 bodies differ (50439 steps, 611 run to within 4 bh of the ground, 80 over the seam)
+  ok   flightTo is the plain flight: 0 of 1512 differ (189 meet the face, 315 across the seam)
+  ok   ... near the end of the drag's reach: 0 of 576 differ (463 meet the face)
+  ok   one side's candidates are that side of the whole list: 0 of 80 differ (55 listed)
+  ok   lived-in mass with kept masses is lived-in mass: 0 differ (244 places with any)
+big planet, 9600 columns, after 1500 ticks of a Pile-On
+  ok   no far read of the ground or water over the 8-column bound: 0 of 28800 points over
+  ok   glide is moveAir and groundPhase: 0 of 692 bodies differ (50788 steps, 638 run to within 4 bh of the ground, 80 over the seam)
+  ok   flightTo is the plain flight: 0 of 1512 differ (183 meet the face, 315 across the seam)
+  ok   ... near the end of the drag's reach: 0 of 576 differ (334 meet the face)
+  ok   one side's candidates are that side of the whole list: 0 of 80 differ (21 listed)
+  ok   lived-in mass with kept masses is lived-in mass: 0 differ (140 places with any)
+  ok   water standing over sea level was under the bound's rows on some size: 2240 points
+PLANNER ROWS: 0 check(s) failed
+-- negative control
+small planet, 2560 columns, after 1500 ticks of a Pile-On
+  FAIL no far read of the ground or water over the 8-column bound: 7680 of 7680 points over
+  FAIL glide is moveAir and groundPhase: 681 of 693 bodies differ (62243 steps, 686 run to within 4 bh of the ground, 88 over the seam)
+  ok   flightTo is the plain flight: 0 of 1512 differ (118 meet the face, 294 across the seam)
+  ok   ... near the end of the drag's reach: 0 of 576 differ (493 meet the face)
+  ok   one side's candidates are that side of the whole list: 0 of 80 differ (68 listed)
+  ok   lived-in mass with kept masses is lived-in mass: 0 differ (209 places with any)
+medium planet, 4800 columns, after 1500 ticks of a Pile-On
+  FAIL no far read of the ground or water over the 8-column bound: 14392 of 14400 points over
+  FAIL glide is moveAir and groundPhase: 649 of 663 bodies differ (61607 steps, 654 run to within 4 bh of the ground, 87 over the seam)
+  ok   flightTo is the plain flight: 0 of 1512 differ (189 meet the face, 315 across the seam)
+  ok   ... near the end of the drag's reach: 0 of 576 differ (463 meet the face)
+  ok   one side's candidates are that side of the whole list: 0 of 80 differ (55 listed)
+  ok   lived-in mass with kept masses is lived-in mass: 0 differ (244 places with any)
+big planet, 9600 columns, after 1500 ticks of a Pile-On
+  FAIL no far read of the ground or water over the 8-column bound: 28800 of 28800 points over
+  FAIL glide is moveAir and groundPhase: 680 of 692 bodies differ (62656 steps, 686 run to within 4 bh of the ground, 87 over the seam)
+  ok   flightTo is the plain flight: 0 of 1512 differ (183 meet the face, 315 across the seam)
+  ok   ... near the end of the drag's reach: 0 of 576 differ (334 meet the face)
+  ok   one side's candidates are that side of the whole list: 0 of 80 differ (21 listed)
+  ok   lived-in mass with kept masses is lived-in mass: 0 differ (140 places with any)
+  ok   water standing over sea level was under the bound's rows on some size: 2240 points
+PLANNER ROWS: 6 check(s) failed
+
+== Faults put back, one at a time: the rows that fail
+-- m_bound
+  FAIL no far read of the ground or water over the 8-column bound: 7657 of 7680 points over
+  FAIL glide is moveAir and groundPhase: 673 of 693 bodies differ (57041 steps, 683 run to within 4 bh of the ground, 87 over the seam)
+  FAIL no far read of the ground or water over the 8-column bound: 14292 of 14400 points over
+  FAIL glide is moveAir and groundPhase: 644 of 663 bodies differ (56680 steps, 652 run to within 4 bh of the ground, 86 over the seam)
+  FAIL no far read of the ground or water over the 8-column bound: 28757 of 28800 points over
+  FAIL glide is moveAir and groundPhase: 678 of 692 bodies differ (57447 steps, 685 run to within 4 bh of the ground, 86 over the seam)
+-- m_glide
+  FAIL glide is moveAir and groundPhase: 415 of 693 bodies differ (41387 steps, 422 run to within 4 bh of the ground, 76 over the seam)
+  FAIL glide is moveAir and groundPhase: 407 of 663 bodies differ (41527 steps, 418 run to within 4 bh of the ground, 77 over the seam)
+  FAIL glide is moveAir and groundPhase: 431 of 692 bodies differ (41385 steps, 443 run to within 4 bh of the ground, 77 over the seam)
+-- m5_wide
+  FAIL flightTo is the plain flight: 9 of 1512 differ (118 meet the face, 294 across the seam)
+  FAIL flightTo is the plain flight: 7 of 1512 differ (189 meet the face, 315 across the seam)
+  FAIL flightTo is the plain flight: 14 of 1512 differ (183 meet the face, 315 across the seam)
+-- m5_late
+  FAIL ... near the end of the drag's reach: 493 of 576 differ (493 meet the face)
+  FAIL ... near the end of the drag's reach: 463 of 576 differ (463 meet the face)
+  FAIL ... near the end of the drag's reach: 334 of 576 differ (334 meet the face)
+-- m5_side
+  FAIL one side's candidates are that side of the whole list: 10 of 80 differ (68 listed)
+  FAIL one side's candidates are that side of the whole list: 8 of 80 differ (55 listed)
+  FAIL one side's candidates are that side of the whole list: 6 of 80 differ (21 listed)
+-- m_mass
+  FAIL lived-in mass with kept masses is lived-in mass: 182 differ (209 places with any)
+  FAIL lived-in mass with kept masses is lived-in mass: 187 differ (244 places with any)
+  FAIL lived-in mass with kept masses is lived-in mass: 122 differ (140 places with any)

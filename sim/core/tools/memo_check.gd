@@ -2,6 +2,8 @@ extends SceneTree
 ## The field's memos by place (sim/core/field.gd): godot --headless --path . --script res://sim/core/tools/memo_check.gd
 ## A record joining the store forgets only the columns and buildings it can reach, so what's left must be what a read would give, to the bit. Everything the memos hold is compared
 ## with a fresh read: after records of each kind, size and place, including across the strip's wrap, and on every checked tick of an AI fight. A rollback and a second state lay them whole.
+## The last biome point asked is kept too (_biomes): asked again on a turned line, after a rollback, on another planet and past a crater, it's what a sample of its own gives. And a
+## plan's hold (SimField.hold) ends with the tick, and never answers for another state.
 ## --negative-control puts stale numbers back, and the comparison must see them.
 
 var fails: int = 0
@@ -183,6 +185,85 @@ func _forks() -> void:
 	SimCore.dispose(B)
 
 
+## The biome and the fine biome at x by a sample of their own, as a plain read takes them, with no memo laid for it.
+func _sampled(S: SimState, x: float) -> Array:
+	SimField.pointAt(S, x)
+	var fl = WorldField.of(SimField._planet(S.frame.seed, S.frame.gen))
+	WorldField.sample(fl, SimField.ox, SimField.oy, SimField.oz, WorldField.bakeStride())
+	return [fl.ob, fl.ofine]
+
+
+## Each step is asked the very point the step before it asked last, so a kept answer that should have gone is given again. [answers wrong, answers that moved from the step before's]
+func _biome(S: SimState, B: SimState, x: float, undo: bool = false) -> Array:
+	var bad: int = 0
+	var moved: int = 0
+	var was: Array = []
+	var snap: NetSnapshot = NetSnapshot.take(S)
+	for k in range(6):
+		var on: SimState = S
+		match k:
+			1:
+				SimSwing._applyTurn(S.frame, x, 57.0)   # the line turns under him, as a swing's tick turns it: about another point of it
+				SimSwing._applyTurn(S.frame, SimWrap.wrap(x + SimConst.W * 0.25), 35.0)
+			2:
+				NetSnapshot.restore(S, snap)            # a rollback takes the turn back
+			3:
+				on = B                                  # another planet's match asks in between
+			5:
+				var q: Array = _at(S, x, 0.0)           # ... and a crater joins the store there
+				WorldStore.add(S, q[0], q[1], q[2], 300.0, 90.0, 30.0, 1.0, 0, 0, 0.0, 0)
+		if undo:   # the break: the kept point told it's still good
+			SimField._fresh(on)
+			SimField._lc = SimField._changes
+		var got: Array = [SimField.biomeAt(on, x), SimField.fineAt(on, x)]   # (asked before the sample below: the ask itself has to see that the state moved)
+		var want: Array = _sampled(on, x)
+		var again: Array = [SimField.biomeAt(on, x), SimField.fineAt(on, x)]
+		bad += 1 if got != want or again != want else 0
+		moved += 1 if k > 0 and want != was else 0
+		was = want
+	NetSnapshot.restore(S, snap)
+	return [bad, moved]
+
+
+func _biomePlaces(undo: bool = false) -> Array:
+	var S := _new(false)
+	var B := _new(false, {"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
+	var r: Array = [0, 0]
+	for k in range(48):
+		var one: Array = _biome(S, B, SimWrap.wrap(S.fighters[0].x + float(k) * SimConst.W / 48.0), undo)
+		r[0] += one[0]
+		r[1] += one[1]
+	SimCore.dispose(S)
+	SimCore.dispose(B)
+	return r
+
+
+## A plan's hold: while it's held a read is the state's that holds it; one left open (a plan that broke off) is closed by the next plan and by the next tick, whichever state that is.
+func _holds() -> void:
+	var A := _new(false)
+	var B := _new(false, {"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
+	var cols: Array = []
+	for k in range(64):
+		cols.append(k * SimField._nc / 64)
+	var of: Callable = func(S: SimState) -> Array: return cols.map(func(c): return SimField.col(S, c))
+	var a: Array = of.call(A)
+	var b: Array = of.call(B)
+	ok(a != b, "two planets' ground differs at these columns, or the rows below show nothing")
+	SimField.hold(A)
+	var n0: int = SimField.asks
+	ok(of.call(A) == a and SimField.asks - n0 == cols.size(), "held, a read is the holder's own, and each one is counted (%d of %d)" % [SimField.asks - n0, cols.size()])
+	SimField.hold(B)
+	ok(of.call(B) == b, "a hold left open, and the next state's plan begins: it reads its own ground")
+	SimField.hold(A)
+	SimCore.step(B)
+	ok(not SimField._held and of.call(B) == b, "a hold left open ends with the tick")
+	SimField.hold(A)
+	SimField.letGo()
+	ok(of.call(B) == b and of.call(A) == a, "let go, each state reads its own")
+	SimCore.dispose(A)
+	SimCore.dispose(B)
+
+
 ## The break: the numbers from before a record, put back. The comparison must see them.
 func _negative() -> void:
 	var S := _new(false)
@@ -210,6 +291,9 @@ func _negative() -> void:
 	var bb: int = _stale(S2)
 	print("negative: buildings put back, %d stale" % bb)
 	ok(bb > 0, "stale buildings are seen")
+	var lb: Array = _biomePlaces(true)
+	print("negative: the last biome point kept too long, %d wrong" % lb[0])
+	ok(lb[0] > 0, "a stale biome is seen")
 	SimCore.dispose(S)
 	SimCore.dispose(S2)
 	print("MEMO negative control: %d check(s) failed" % fails)
@@ -226,6 +310,11 @@ func _init() -> void:
 		return
 	_records()
 	_forks()
+	var lb: Array = _biomePlaces()
+	print("the last biome point: 48 places, 6 steps each, %d wrong; the answer moved %d times" % [lb[0], lb[1]])
+	ok(lb[0] == 0, "the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (%d wrong)" % lb[0])
+	ok(lb[1] >= 48, "and the answer moved between them, or that shows nothing (%d)" % lb[1])
+	_holds()
 	_fight(FIELD)
 	# Planet 12 on seed 84 (Simulation, 2026-12-04, s476): since window 5 (the director's arrival clamp, zip and brawl-exit changes, and the crater flatten), seed 77's fight there
 	# trades 11 shots and digs nothing in 3,000 ticks, so it no longer tests a record joining the store in play. Seed 84's writes 43 (scorches, trenches and a crater, the first

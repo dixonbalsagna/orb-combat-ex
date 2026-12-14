@@ -1,0 +1,205 @@
+The review of planner-cost's field.gd, and memo_check's repair (docs/sim/pending/planner-rows), 2026-12-13.
+One Godot process, below-normal priority, headless, a new data folder each, on a PC other sessions were using. Trees of 3c59a062e.
+A negative control's FAIL lines are the breaks it plants; its verdict is its exit code. The ObjectDB lines at exit are the engine's, the same on main.
+
+== Trees. m: main. n: main and planner-cost's three patches. s: n, whose field.gd checks every held read and every kept biome point (scripts/shadow.py). f2: n, memo-mode and planner-rows. mm: main and memo-mode.
+   An o after the name: Orb's full state (tools/orb-state.mjs, 26 keys of 23 rows). b, b2, b3: f2 with one break (scripts/breaks.py). sb: s with the biome point's key broken.
+   r: f2 before its last two changes, both in the checks' own rows (the biome row asks before it samples; the ceiling rows gained lakes, heaps and pools). field.gd is the same.
+
+== 1. Matches tangled together (scripts/tangle.gd.txt)
+s_main: exit 0 in 141 s; FAIL 0; script errors 0; 
+s_orb: exit 0 in 201 s; FAIL 0; script errors 0; 
+s_poison: exit 0 in 74 s; FAIL 0; script errors 0; 
+m_main: exit 0 in 60 s; FAIL 0; script errors 0; 
+m_orb: exit 0 in 75 s; FAIL 0; script errors 0; 
+n_main: exit 0 in 57 s; FAIL 0; script errors 0; 
+-- s_main
+MATCH 1v1 planet 7, computers | 19a409d5ecb9839687ca8d18bdc00d18 | 7e95673a403b733ec773d00453a28647 | plans 0, records 14, swings 1, 8180 ms
+MATCH 1v1 planet 7, the same seed and line, a pad | bcecf3920de54dd5e01b1f0343d8ffeb | b512cf7e7850f9f3b2dc921b001a2fda | plans 3, records 9, swings 3, 3370 ms
+MATCH Pile-On planet 7, one seat | d187004f31f7834cd3b2a5cdec58fc33 | b951542948340b5e65e55168f3d8d39b | plans 15, records 66, swings 0, 6599 ms
+MATCH Pile-On planet 7, the same seed, two seats | 4499aa8b31d4467d29cfb5523de29c19 | fb3a2a4bd0e0d642b0d7bd2003a583c6 | plans 15, records 73, swings 0, 4391 ms
+MATCH two fights planet 7, computers | f9069217a7521016a6e08b73d66d88f4 | da4f89f23175eb85365bcc351bf882ca | plans 2, records 133, swings 0, 6760 ms
+MATCH 1v1 planet 12, computers | f32052b3e2153e5c6fc6839acc0321ad | 1f8a0fe57d714d3b4dfd6626a393dd06 | plans 1, records 37, swings 2, 8064 ms
+MATCH Pile-On planet 12, two seats | a77aed1761de8c73b9b81ffd059f5f53 | ef36f2063450178b021bbca7311033c4 | plans 19, records 61, swings 0, 4327 ms
+MATCH two fights planet 7, another seed | 0d2308f3ccf051cd8978aa7f0ed2b309 | 4a67f51452042765446a744b4362fb4d | plans 1, records 1, swings 0, 6073 ms
+ok    1v1 planet 7, computers, turn by turn with '1v1 planet 7, the same seed and line, a pad', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 7, the same seed and line, a pad, turn by turn with '1v1 planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 7, one seat, turn by turn with 'Pile-On planet 7, the same seed, two seats', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 7, the same seed, two seats, turn by turn with 'Pile-On planet 7, one seat', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    two fights planet 7, computers, turn by turn with '1v1 planet 12, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 12, computers, turn by turn with 'two fights planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 12, two seats, turn by turn with 'two fights planet 7, another seed', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    two fights planet 7, another seed, turn by turn with 'Pile-On planet 12, two seats', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 7, computers, turn by turn with 'two fights planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    two fights planet 7, computers, turn by turn with '1v1 planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+SHADOW held reads 109972, of them not this state's 0; holds 218 (turned line 0, inside another 0, not the match stepping 0), changed by the end 0; biome kept 153070, read 221833, kept wrong 0
+ok    the shadow reads agree
+TANGLE: 0 check(s) failed
+-- s_orb
+MATCH 1v1 planet 7, computers | 2793c867d9f143bce5930d7e61c2b738 | 881e95b2ab5e38ee8ffd2e8c7f0473fb | plans 0, records 0, swings 0, 9071 ms
+MATCH 1v1 planet 7, the same seed and line, a pad | 29426604a7d5cbcabc3a5babee811291 | 796b9a23806d9e6d706606722541b5b0 | plans 2, records 9, swings 2, 3570 ms
+MATCH Pile-On planet 7, one seat | aae12f56155980c8cd2a9310b39bcb2e | edbf90f9d837561228eb542079782e24 | plans 17, records 36, swings 0, 7571 ms
+MATCH Pile-On planet 7, the same seed, two seats | 32f1841b42843bfcfb6a8dba92d17716 | 3dea5b64ac1590cc36fb2c8f2953dbf4 | plans 25, records 93, swings 0, 5805 ms
+MATCH two fights planet 7, computers | 147438534b5b5bc0bfe90c366681b336 | 454ace4907ebc85b7620a98f1e3758fb | plans 2, records 18, swings 0, 7777 ms
+MATCH 1v1 planet 12, computers | 8e1af279480d4ec7825a6f7b334683cf | d2c37da83f239f833be9c0a321b92019 | plans 0, records 15, swings 1, 12050 ms
+MATCH Pile-On planet 12, two seats | 1960b34ef2d33bceed90ddab4bfbbf44 | 5389ed2cc931e244497f3016b174e789 | plans 28, records 41, swings 0, 7740 ms
+MATCH two fights planet 7, another seed | 14af67dc135d06894f02f386b6330386 | 015df242259efad3318c47fac9cd1201 | plans 1, records 1, swings 0, 7861 ms
+ok    1v1 planet 7, computers, turn by turn with '1v1 planet 7, the same seed and line, a pad', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 7, the same seed and line, a pad, turn by turn with '1v1 planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 7, one seat, turn by turn with 'Pile-On planet 7, the same seed, two seats', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 7, the same seed, two seats, turn by turn with 'Pile-On planet 7, one seat', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    two fights planet 7, computers, turn by turn with '1v1 planet 12, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 12, computers, turn by turn with 'two fights planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 12, two seats, turn by turn with 'two fights planet 7, another seed', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    two fights planet 7, another seed, turn by turn with 'Pile-On planet 12, two seats', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 7, computers, turn by turn with 'two fights planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    two fights planet 7, computers, turn by turn with '1v1 planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+SHADOW held reads 147248, of them not this state's 0; holds 286 (turned line 4, inside another 0, not the match stepping 0), changed by the end 0; biome kept 153718, read 220611, kept wrong 0
+ok    the shadow reads agree
+TANGLE: 0 check(s) failed
+-- m_main (no planner-cost: the same digests as s_main's first four)
+MATCH 1v1 planet 7, computers | 19a409d5ecb9839687ca8d18bdc00d18 | 7e95673a403b733ec773d00453a28647 | plans 0, records 14, swings 1, 8509 ms
+MATCH 1v1 planet 7, the same seed and line, a pad | bcecf3920de54dd5e01b1f0343d8ffeb | b512cf7e7850f9f3b2dc921b001a2fda | plans 3, records 9, swings 3, 3547 ms
+MATCH Pile-On planet 7, one seat | d187004f31f7834cd3b2a5cdec58fc33 | b951542948340b5e65e55168f3d8d39b | plans 15, records 66, swings 0, 6623 ms
+MATCH Pile-On planet 7, the same seed, two seats | 4499aa8b31d4467d29cfb5523de29c19 | fb3a2a4bd0e0d642b0d7bd2003a583c6 | plans 15, records 73, swings 0, 4281 ms
+-- m_orb (the same as s_orb's first four)
+MATCH 1v1 planet 7, computers | 2793c867d9f143bce5930d7e61c2b738 | 881e95b2ab5e38ee8ffd2e8c7f0473fb | plans 0, records 0, swings 0, 9989 ms
+MATCH 1v1 planet 7, the same seed and line, a pad | 29426604a7d5cbcabc3a5babee811291 | 796b9a23806d9e6d706606722541b5b0 | plans 2, records 9, swings 2, 3782 ms
+MATCH Pile-On planet 7, one seat | aae12f56155980c8cd2a9310b39bcb2e | edbf90f9d837561228eb542079782e24 | plans 17, records 36, swings 0, 7887 ms
+MATCH Pile-On planet 7, the same seed, two seats | 32f1841b42843bfcfb6a8dba92d17716 | 3dea5b64ac1590cc36fb2c8f2953dbf4 | plans 25, records 93, swings 0, 6178 ms
+-- sb_short (the biome point's key broken: the digests don't notice, the read-by-read count does)
+ok    1v1 planet 7, computers, turn by turn with '1v1 planet 7, the same seed and line, a pad', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    1v1 planet 7, the same seed and line, a pad, turn by turn with '1v1 planet 7, computers', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 7, one seat, turn by turn with 'Pile-On planet 7, the same seed, two seats', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+ok    Pile-On planet 7, the same seed, two seats, turn by turn with 'Pile-On planet 7, one seat', 300 rollbacks: 0 of 900 ticks differ (first -1), 0 whole hashes
+SHADOW held reads 58375, of them not this state's 0; holds 122 (turned line 0, inside another 0, not the match stepping 0), changed by the end 0; biome kept 76145, read 61630, kept wrong 5080
+FAIL  the shadow reads agree
+TANGLE: 1 check(s) failed
+s_poison: the same run with a biome read's side effects (the point, the field's outputs) made garbage: the same digests, so nothing leans on them.
+
+== 2. Plans on a turning line (scripts/turned.gd.txt)
+-- s_turned2
+seed 77 planet 7: 14 plans so far, 14 on another line, 0 differ, 0 wrong after
+seed 5 planet 7: 45 plans so far, 45 on another line, 0 differ, 0 wrong after
+seed 84 planet 12: 77 plans so far, 77 on another line, 0 differ, 0 wrong after
+seed 101 planet 7: 98 plans so far, 98 on another line, 0 differ, 0 wrong after
+seed 33 planet 12: 120 plans so far, 120 on another line, 0 differ, 0 wrong after
+SHADOW held reads 57656, wrong 0; holds 125 (turned line 121), changed by the end 0; biome kept 4041, wrong 0
+TURNED: 0 check(s) failed
+-- so_turned2
+seed 77 planet 7: 49 plans so far, 49 on another line, 0 differ, 0 wrong after
+seed 5 planet 7: 105 plans so far, 105 on another line, 0 differ, 0 wrong after
+seed 84 planet 12: 116 plans so far, 116 on another line, 0 differ, 0 wrong after
+seed 101 planet 7: 138 plans so far, 138 on another line, 0 differ, 0 wrong after
+seed 33 planet 12: 160 plans so far, 160 on another line, 0 differ, 0 wrong after
+SHADOW held reads 56026, wrong 0; holds 167 (turned line 161), changed by the end 0; biome kept 4109, wrong 0
+TURNED: 0 check(s) failed
+
+== 3. memo_check as it was, in Orb's full state (mo_memo), then repaired alone (mm, mmo)
+mo_memo: exit 1 in 74 s; FAIL 2; script errors 0; 
+FAIL  planet 7 seed 77: it wrote records (none: this fight no longer tests the memos under its own records; pick a seed whose fight digs)
+FAIL  planet 12 seed 84: it wrote records (none: this fight no longer tests the memos under its own records; pick a seed whose fight digs)
+mm_memo: exit 0 in 64 s; FAIL 0; script errors 0; 
+mmo_memo: exit 0 in 65 s; FAIL 0; script errors 0; 
+mmo_memo_neg: exit 0 in 17 s; FAIL 0; script errors 0; 
+
+== 4. The final gate
+f_memo: exit 0 in 76 s; FAIL 0; script errors 0; 
+f_memo_neg: exit 0 in 22 s; FAIL 0; script errors 0; 
+f_ceil: exit 0 in 46 s; FAIL 0; script errors 0; 
+f_ceil_neg: exit 0 in 17 s; FAIL 0; script errors 0; 
+fo_memo: exit 0 in 78 s; FAIL 0; script errors 0; 
+fo_memo_neg: exit 0 in 25 s; FAIL 0; script errors 0; 
+fo_ceil: exit 0 in 53 s; FAIL 0; script errors 0; 
+fo_ceil_neg: exit 0 in 17 s; FAIL 0; script errors 0; 
+r_parity: exit 0 in 747 s; FAIL 0; script errors 0; 
+r_reads: exit 0 in 27 s; FAIL 0; script errors 0; 
+r_cost: exit 0 in 404 s; FAIL 0; script errors 0; 
+r_static: exit 0 in 208 s; FAIL 0; script errors 0; 
+ro_reads: exit 0 in 34 s; FAIL 0; script errors 0; 
+r_states: exit 0 in 231 s; FAIL 0; script errors 0; 
+-- f_memo
+records: 96 cases, 0 stale, 0 laid whole, at most 25 of 600 coarse columns cold
+the last biome point: 48 places, 6 steps each, 0 wrong; the answer moved 180 times
+fight planet 7 seed 77: 750 ticks checked, 0 stale (first 0); 14 records, 54 binds
+fight planet 12 seed 84: 750 ticks checked, 0 stale (first 0); 37 records, 92 binds
+MEMO: 0 check(s) failed
+-- f_memo_neg
+negative: columns put back, 84 stale
+negative: buildings put back, 10 stale
+negative: the last biome point kept too long, 90 wrong
+MEMO negative control: 0 check(s) failed
+-- f_ceil
+ceiling, planet 7, clean, the line turned 0, stretches of 8 columns: 600 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, clean, the line turned 0, stretches of 64 columns: 75 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, clean, the line turned 33, stretches of 8 columns: 600 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, clean, the line turned 33, stretches of 64 columns: 75 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, over craters, heaps and pools, the line turned 0, stretches of 8 columns: 600 stretches, 14400 reads (750 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, over craters, heaps and pools, the line turned 0, stretches of 64 columns: 75 stretches, 14400 reads (750 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, over craters, heaps and pools, the line turned 33, stretches of 8 columns: 600 stretches, 14400 reads (762 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 7, over craters, heaps and pools, the line turned 33, stretches of 64 columns: 75 stretches, 14400 reads (762 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, clean, the line turned 0, stretches of 8 columns: 600 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, clean, the line turned 0, stretches of 64 columns: 75 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, clean, the line turned -74, stretches of 8 columns: 600 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, clean, the line turned -74, stretches of 64 columns: 75 stretches, 14400 reads (0 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, over craters, heaps and pools, the line turned 0, stretches of 8 columns: 600 stretches, 14400 reads (930 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, over craters, heaps and pools, the line turned 0, stretches of 64 columns: 75 stretches, 14400 reads (930 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, over craters, heaps and pools, the line turned -74, stretches of 8 columns: 600 stretches, 14400 reads (609 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 12, over craters, heaps and pools, the line turned -74, stretches of 64 columns: 75 stretches, 14400 reads (609 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, clean, the line turned 36, stretches of 8 columns: 600 stretches, 14400 reads (480 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, clean, the line turned 36, stretches of 64 columns: 75 stretches, 14400 reads (480 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, clean, the line turned -12, stretches of 8 columns: 600 stretches, 14400 reads (480 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, clean, the line turned -12, stretches of 64 columns: 75 stretches, 14400 reads (480 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, over craters, heaps and pools, the line turned 36, stretches of 8 columns: 600 stretches, 14400 reads (1239 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, over craters, heaps and pools, the line turned 36, stretches of 64 columns: 75 stretches, 14400 reads (1239 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, over craters, heaps and pools, the line turned -12, stretches of 8 columns: 600 stretches, 14400 reads (1344 of a lake or a pool), 0 over it, worst 0.000
+ceiling, planet 2, over craters, heaps and pools, the line turned -12, stretches of 64 columns: 75 stretches, 14400 reads (1344 of a lake or a pool), 0 over it, worst 0.000
+CEIL: 0 check(s) failed
+-- f_ceil_neg
+negative: rims forgotten, 1 under the read's ceiling, 6 under a read
+negative: the table cut, 10 under the read's ceiling, 112 under a read
+negative: with the table cut, 22 of 384 flights differ
+negative: the short stretch's ceiling 40 lower, 12604 of 14400 reads over it
+negative: the records dropped and the table cut a little, 18 under the read's ceiling, 197 under a read
+CEIL negative control: 0 check(s) failed
+determinism lint ok; two-fighter ratchet 336 (main's too); fighter-specific 0
+
+== 5. Breaks planted in field.gd
+-- the memo rows (b: the first draft, which missed bio_nofresh; b2: the row as it is now)
+b_bio_nokey: exit 1 in 68 s; FAIL 1; script errors 0; 
+FAIL  the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (90 wrong)
+b_bio_nofresh: exit 0 in 63 s; FAIL 0; script errors 0; 
+b_bio_fine: exit 1 in 65 s; FAIL 1; script errors 0; 
+FAIL  the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (110 wrong)
+b_hold_nofresh: exit 1 in 67 s; FAIL 1; script errors 0; 
+FAIL  held, a read is the holder's own, and each one is counted (64 of 64)
+b_hold_kept: exit 1 in 62 s; FAIL 1; script errors 0; 
+FAIL  a hold left open ends with the tick
+b_hold_nolet: exit 1 in 64 s; FAIL 2; script errors 0; 
+FAIL  let go, each state reads its own
+FAIL  planet 7: an AI fight's memos are what a read gives (14208 stale, first at tick 4)
+b_hold_open: exit 1 in 68 s; FAIL 1; script errors 0; 
+FAIL  a hold left open, and the next state's plan begins: it reads its own ground
+b2_bio_nofresh: exit 1 in 67 s; FAIL 1; script errors 0; 
+FAIL  the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (222 wrong)
+b2_bio_nokey: exit 1 in 65 s; FAIL 1; script errors 0; 
+FAIL  the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (90 wrong)
+b2_bio_fine: exit 1 in 66 s; FAIL 1; script errors 0; 
+FAIL  the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (110 wrong)
+-- the ceiling rows (the first twelve rows of each)
+b3_ceil_far: FAIL 24
+FAIL  planet 7, clean, the line turned 0, stretches of 8 columns: nothing a flight reads is over the read's ceiling (4901 of 14400, worst 206.940)
+FAIL  planet 7, clean, the line turned 0, stretches of 64 columns: nothing a flight reads is over the read's ceiling (472 of 14400, worst 168.787)
+FAIL  planet 7, clean, the line turned 33, stretches of 8 columns: nothing a flight reads is over the read's ceiling (5241 of 14400, worst 230.012)
+b3_ceil_wet: FAIL 6
+FAIL  planet 2, clean, the line turned 36, stretches of 8 columns: nothing a flight reads is over the read's ceiling (420 of 14400, worst 107.686)
+FAIL  planet 2, clean, the line turned 36, stretches of 64 columns: nothing a flight reads is over the read's ceiling (12 of 14400, worst 11.455)
+FAIL  planet 2, clean, the line turned -12, stretches of 8 columns: nothing a flight reads is over the read's ceiling (396 of 14400, worst 201.155)
+b3_ceil_marks: FAIL 12
+FAIL  planet 7, over craters, heaps and pools, the line turned 0, stretches of 8 columns: nothing a flight reads is over the read's ceiling (1477 of 14400, worst 60.000)
+FAIL  planet 7, over craters, heaps and pools, the line turned 0, stretches of 64 columns: nothing a flight reads is over the read's ceiling (546 of 14400, worst 60.000)
+FAIL  planet 7, over craters, heaps and pools, the line turned 33, stretches of 8 columns: nothing a flight reads is over the read's ceiling (1515 of 14400, worst 60.000)
+b3_ceil_start: FAIL 48
+FAIL  planet 7, clean, the line turned 0, stretches of 8 columns: nothing a flight reads is over the read's ceiling (4446 of 14400, worst 191.553)
+FAIL  planet 7, clean, the line turned 0, stretches of 8 columns: and it's never over the long stretch's (21)
+FAIL  planet 7, clean, the line turned 0, stretches of 64 columns: nothing a flight reads is over the read's ceiling (4223 of 14400, worst 1016.463)

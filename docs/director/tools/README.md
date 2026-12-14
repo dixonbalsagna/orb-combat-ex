@@ -30,7 +30,7 @@ It copies the game from the commit into the scratch folder, once for each state,
 - `--notes=<json>` fills in the last column (stale or a fault), faults first.
 - `--self-test` checks the runner with a stand-in for the engine.
 
-**In CI** it can be one step, on a checkout that's already imported: `node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2`. That runs 29 checks side by side. CI does it on main's data and in Orb's full state.
+**In CI** it can be one step, on a checkout that's already imported: `node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2`. That runs 30 checks side by side. CI does it on main's data and in Orb's full state.
 
 ## Which ones are still needed
 
@@ -38,7 +38,7 @@ The times are 14 November's, on a busy PC. On 12 December they were about twice 
 
 | Plan | Checks | Time | What I'd do |
 | :--- | ---: | ---: | :--- |
-| `keep` | 23 | 311 s | In CI. Each tests something that is on in the game now. `swing_legal_check` is 77 s of it. `ring_check`, the swinging ring, plays whole fights on both arms of the landmark swing (off on main, on in Orb's builds), and takes about 90 s now |
+| `keep` | 24 | 341 s | In CI. Each tests something that is on in the game now. `planner_reads_check` holds the launch planner's cost down, counted in reads, not time (2026-12-12). `swing_legal_check` is 77 s of it. `ring_check`, the swinging ring, plays whole fights on both arms of the landmark swing (off on main, on in Orb's builds), and takes about 90 s now |
 | `beam` | 4 | 30 s | `beam_ai_check`, `beam_front_check`, `beam_move_check`, `push_mode_check`. They test the beam main plays. Orb's build plays the beam trial instead, and `beam_trial_check` (in CI) tests that. The first three switch the trial off themselves, and the fourth passes with it on, so all four hold in both. Retire them the day the trial becomes the normal beam |
 | `2v2` | 2 | 15 s | `outside_check`, `ending_team_check`. No build offers two against two yet, but the sim's side of it is in CI already |
 | `off` | 5 | 61 s | `walk_check`, `city_push_check`, `knock_wall_check`, `launch_cuts_check`, `relief_check`. Each tests a feature whose switch is off on main and in Orb's full state. **Not in CI.** Run one before its switch is turned on, and delete it with the feature if that is cut. `relief_check` holds Legal's RL-219 conditions, so it stays while the feature does |
