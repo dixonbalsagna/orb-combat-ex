@@ -72,7 +72,7 @@
       "items": [
         { "icon": "crown", "hud": "full", "col": 0, "text": "A ring flashes when part of a body is hurt more, and a card says which." },
         { "icon": "card", "hud": "minimal", "col": 0, "text": "When part of a body is hurt more, a card at the side says which." },
-        { "icon": "brink", "col": 0, "text": "Nearly beaten: a mark by the name says so, and a finishing move can end it." },
+        { "icon": "brink", "col": 0, "text": "Nearly beaten: a mark by the name says so, and a finishing move can end it.", "text_own_ending": "Nearly beaten: a mark by the name says so, and a finishing move or a fully charged blow can end it." },
         { "icon": "reads", "col": 0, "text": "Watch your rival: their stance and their finishing move." },
         { "icon": "launch_info", "col": 0, "text": "Get an opening, then press launch. It recharges; until then it only hits hard." },
         { "icon": "damage", "hud": "full", "col": 1, "text": "The box at the top counts the damage to the world." },

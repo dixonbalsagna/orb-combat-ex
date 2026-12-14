@@ -10,6 +10,10 @@
   },
   "intro_seconds": 12,
   "intro_seconds_lifted": 15,
+  "over_card": {
+    "own_land_s": 2,
+    "own_cap_s": 11
+  },
   "schemes": {
     "today": {
       "rows": [

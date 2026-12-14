@@ -51,6 +51,12 @@
       "type": "number",
       "exclusiveMinimum": 0
     },
+    "over_card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["own_land_s", "own_cap_s"],
+      "properties": { "own_land_s": { "type": "number", "exclusiveMinimum": 0 }, "own_cap_s": { "type": "number", "exclusiveMinimum": 0 } }
+    },
     "schemes": {
       "type": "object",
       "required": [

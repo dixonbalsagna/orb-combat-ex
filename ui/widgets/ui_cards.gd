@@ -42,6 +42,10 @@ static func column_foot(lay: UiLayout, slot: int) -> float:
 	return lay.prompts[slot].position.y if lay.prompts[slot].size.y > 0.0 else col.end.y
 
 
+## The most rows a card's second line takes before a shorter form stands in for it (only the own-ending line has one).
+const SUB_ROWS_MAX := 4
+
+
 ## How a card's words sit, on a card `size` wide and at least `size.y` tall: {fs, lines} the title, {sub_fs, sub_lines} the second line, {max_w} the room beside the glyph, {h} the card's height.
 ## The second line is one line at its usual size wherever it fits. Where it does not, it wraps (at that size; at the smallest text only when one word is wider than the room) and the card grows to hold it.
 static func plan(title: String, sub: String, size: Vector2, s: float) -> Dictionary:
@@ -69,6 +73,9 @@ static func plan(title: String, sub: String, size: Vector2, s: float) -> Diction
 					sub_lines = UiText.wrap(sub, sfs, max_w)
 					break
 			h = maxf(size.y, float(lines.size()) * (float(use_fs) + 2.0) + float(sub_lines.size()) * (float(sfs) + 2.0) + maxf(8.0 * s, 6.0))
+	# The own-ending line has an approved shorter form for a card it would fill: a longer language or a narrow screen.
+	if sub_lines.size() > SUB_ROWS_MAX and sub == UiData.t("card.brink_sub"):
+		return plan(title, UiData.t("prompt.card_brink_sub_short"), size, s)
 	return {"fs": use_fs, "lines": lines, "sub_fs": sfs, "sub_lines": sub_lines, "max_w": max_w, "h": h}
 
 

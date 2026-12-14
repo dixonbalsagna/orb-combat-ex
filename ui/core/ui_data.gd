@@ -28,6 +28,20 @@ static func ensure() -> void:
 
 
 ## The beam trial (Orb's trial build; docs/ui/beam-trial-hud.md): the same data key the sim reads (data/director/interrupts.json beamPlays.space.enabled), absent or false on main.
+## Whether a person's own full-charge blow can end a match (Encounter's data/director/interrupts.json `ownEnding.enabled`; off on main). Read once; `own_ending_override` is for checks: null reads the file.
+static var own_ending_override = null
+static var _own_ending_read: int = -1
+
+
+static func own_ending() -> bool:
+	if own_ending_override != null:
+		return bool(own_ending_override)
+	if _own_ending_read < 0:
+		var o = _read(BEAM_PLAYS).get("ownEnding", {})
+		_own_ending_read = 1 if (o is Dictionary and bool((o as Dictionary).get("enabled", false))) else 0
+	return _own_ending_read == 1
+
+
 ## Read once. `beam_trial_override` is for checks: null reads the file.
 const BEAM_PLAYS := "res://data/director/interrupts.json"
 static var beam_trial_override = null

@@ -4,6 +4,7 @@
   "you": { "single": "YOU", "pair": ["P1", "P2"] },
   "intro_seconds": 12,
   "intro_seconds_lifted": 15,
+  "over_card": { "own_land_s": 2.0, "own_cap_s": 11.0 },
   "schemes": {
     "today": {
       "rows": [

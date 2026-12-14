@@ -1685,3 +1685,10 @@ Checks: `_join_way_rules` and the Play again rows of `_horde_real_start_rules` i
 
 ## 93. The end of a match or a run is read from the state (Netcode, 2026-12-13)
 Over a network a tick's events are drawn from its first run only, so an end the first run had can be taken back and one that only the corrected run has sends nothing. `UiSimBridge.result` reads the end, the winner, who is knocked out or out, and a horde run's end, wave and seats down from the sim on every patch, and `UiEventHub.set_result` makes the HUD say the same both ways: the match-over card waits its usual 3 s and so never shows for an end that was taken back, and one already up closes itself (it holds both PCs and has no way back of its own); a K.O. banner is taken down, or raised if it never came. A no-contest is still its cue's. Checks: `_end_from_state_rules` in `hud_check`.
+
+## 94. A person's own full-charge blow can end it (Encounter's own-ending; docs/design/finisher-choice.md)
+All of it is behind `interrupts.json` `ownEnding.enabled` (off on main); with it off nothing on screen changes.
+- **The card's second line.** Where that line would take more than four rows (a longer language, a narrow screen) the card says "A finisher or a full charge can end it." instead (`UiCards.plan`). On the cue `own_ending` text `open` (sent right after `brink_open`, only when a person did the opening) the opened fighter's NEARLY BEATEN card says "A finishing move can end it. So can a fully charged blow." (`card.brink_sub`). No card goes to the opener.
+- **How to play** says the same in its brink line whenever the switch is on (`text_own_ending`, `UiData.own_ending`): the page has no opening to read.
+- **The match-over card** after such a K.O. opens 2 s after the body lands, or 11 s after the K.O. at the latest (`ui/data/hints.json` `over_card`; seconds on screen). Every other ending keeps 3 s. It is read from the state (`DirExchange.ownKo`, asked for only when the sim has it), so both PCs agree and a taken-back K.O. takes it with it. In 2v2 the first one out opens no card. No skipping press yet.
+Checks: `_own_ending_rules` in `hud_check`.

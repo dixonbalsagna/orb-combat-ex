@@ -214,6 +214,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		var is_toggle: bool = it.has("action") and str(styles.get("strike" if str(it["action"]).begins_with("strike") else str(it["action"]), "hold")) == "toggle"   # this player's guard, power, manoeuvre or energy is a toggle: the page says so
 		if is_toggle and it.has("text_toggle"):
 			text = str(it["text_toggle"])
+		if it.has("text_own_ending") and UiData.own_ending():
+			text = str(it["text_own_ending"])   # your own full-charge blow can end a match (Encounter's switch): the page has no opening to read, so it says so whenever the switch is on
 		if it.has("action") and UiStance.three() and ["heavy", "signature"].has(str(it["action"])):
 			text = UiData.t("prompt.three_howto_" + str(it["action"]))   # Y is the medium and B the heavy; the signature is the power button held with B
 		if device == "kbd" and not touch and HOWTO_KEYS.has(icon_name):

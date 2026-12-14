@@ -106,6 +106,9 @@ var refuse_n: Dictionary = {}    # refusal_words: how many times each reason has
 var struggle_n: int = 0          # struggle_teach: the beam struggles of this match so far (the first three teach the push)
 var winners: Array = []          # cross_end (2v2): the winning team's starting slots, from the last KO's `winners` (empty in a 1v1 or when the host sends none)
 var match_over: bool = false     # a KO has happened: the match-end feedback button shows
+var _opened_slot: int = -1      # who the last brink_open opened: the own_ending cue that may follow it names the other fighter
+var own_ko: bool = false        # this end was a person's own ending: the match-over card waits for the body to land (UiHud)
+var own_flying: bool = false     # ... and the body is still in the air
 var _ko_worded: bool = false     # the K.O. banner of the present end has been taken up (set_result raises it when the end came with no event)
 var act: int = 1                 # the director's invisible act (nothing shows it; the feed names it)
 var mood_band: String = ""       # the fight's mood band: calm, tense or frenzied (the feed names it)
@@ -157,6 +160,8 @@ func reset() -> void:
 	sounds.reset()
 	beats = {}
 	match_over = false
+	own_ko = false
+	own_flying = false
 	_ko_worded = false
 	no_contest = false
 	winner = -1
@@ -378,6 +383,7 @@ func consume(e) -> void:
 		"brink_open":
 			# The rival has won the set-up against the fighter on the brink (actor): the finisher is next. The brink read repeats the card, with a line that says what it means (UiData brink_read).
 			if m != null and m.brink and UiData.feature("brink_read"):
+				_opened_slot = m.slot
 				_card(m.slot, "brink", UiData.t("card.brink"), UiData.t("card.brink_open_sub"), "", -1, "state", PRIO_BREAK)
 		"brink_exit":
 			if m != null:
@@ -518,6 +524,11 @@ func consume(e) -> void:
 			var ck: String = str(d.get("kind", ""))
 			if ck == "press_ack":
 				_on_press_ack(m, {"kind": str(d.get("text", "")), "cell": str(d.get("source", ""))})
+			elif ck == "own_ending" and str(d.get("text", "")) == "open":
+				# Right after brink_open, and only when a person did the opening: their own full-charge blow can end it too, and the opened fighter's card says so (Encounter, docs/director/pending/own-ending).
+				var om: UiFighterModel = model(_opened_slot)
+				if om != null and om.brink and UiData.feature("brink_read"):
+					_card(om.slot, "brink", UiData.t("card.brink"), UiData.t("card.brink_sub"), "", -1, "state", PRIO_BREAK)
 			elif ck == "windup":
 				_on_windup(m, d)
 			elif ck.begins_with("horde_"):
@@ -1116,6 +1127,8 @@ func set_result(r: Dictionary) -> void:
 		return
 	var over: bool = bool(r.get("ended", false))
 	match_over = over
+	own_ko = over and bool(r.get("own", false))
+	own_flying = own_ko and bool(r.get("flying", false))
 	winner = int(r.get("winner", -1))
 	if over:
 		if UiData.feature("cross_end"):

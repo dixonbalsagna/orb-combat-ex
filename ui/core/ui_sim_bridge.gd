@@ -71,6 +71,20 @@ static func _rest_ticks(S, f, slot: int, brawl_on: bool) -> int:
 	return maxi(0, int(round(rest_s * 60.0)) - (int(round(float(S.T) * 60.0)) - at))
 
 
+## Whether this body lies knocked out by their rival's own blow: DirExchange.ownKo (Encounter's own-ending; hashed state, so both PCs agree and a taken-back K.O. takes it with it). False while the sim has no such
+## method, and in a Pile-On. Looked for once.
+static var _own_ko: int = -1
+
+
+static func own_ending_ko(S, f) -> bool:
+	if _own_ko < 0:
+		_own_ko = 0
+		for mt in (DirExchange as GDScript).get_script_method_list():
+			if str(mt["name"]) == "ownKo":
+				_own_ko = 1
+	return _own_ko == 1 and bool((DirExchange as GDScript).call("ownKo", S, f))
+
+
 ## How the match stands, for hub.set_result: read from the state and nothing else.
 static func result(S) -> Dictionary:
 	var r := {"ended": SimCore.ended(S), "winner": -1, "winners": [], "ko": [], "out": [], "name": ""}
@@ -87,6 +101,9 @@ static func result(S) -> Dictionary:
 					r["out"].append(slot)
 			if int(S.stage.over) >= 0 and SimCross.team(f) != int(S.stage.over):
 				r["winners"].append(slot)
+			if own_ending_ko(S, f):
+				r["own"] = true
+				r["flying"] = str(f.state) == "launched"
 		r["winners"].sort()
 		if not (r["winners"] as Array).is_empty():
 			r["winner"] = int(r["winners"][0])
@@ -96,6 +113,8 @@ static func result(S) -> Dictionary:
 		r["winner"] = 1 - lost
 		r["winners"] = [1 - lost]
 		r["name"] = str(S.fighters[1 - lost].name)
+		r["own"] = own_ending_ko(S, S.game.ko)
+		r["flying"] = str(S.game.ko.state) == "launched"
 	return r
 
 

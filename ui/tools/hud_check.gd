@@ -165,6 +165,7 @@ func _run() -> void:
 	await _lan_card_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
+	await _own_ending_rules()
 	await _lan_words_rules()
 	await _lan_flash_rules()
 	await _answer_alert_split_rules()
@@ -17215,4 +17216,71 @@ func _end_from_state_rules() -> void:
 		_ok(hud.hub.match_over and str(hud.hub.horde.get("end", "")) == str(c[1]) and hud.is_pause_menu_open() and hud.hub.horde_head() != "", "end from the state: a Pile-On run's end (%s) with no cue still has its result card (%s, head '%s')" % [c[1], said.call(hud), hud.hub.horde_head()])
 	for h in made:
 		h.queue_free()
+	await process_frame
+
+
+# --- Your own full-charge blow can end it (Encounter's own-ending) -------------------------------------------------------------------------
+
+## The card's second line with the cue own_ending "open", which the sim sends only with its switch on and only when a person did the opening; How to play's line whenever the switch is on.
+func _own_ending_rules() -> void:
+	var was_override = UiData.own_ending_override
+	var hub := UiEventHub.new()
+	hub.setup_fighters(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var sub_of := func(slot: int) -> String:
+		for c in hub.cards + hub.waiting:
+			if c.slot == slot and c.key == "brink":
+				return str(c.sub)
+		return "-"
+	hub.consume({"type": "brink_enter", "actor": 1})
+	hub.consume({"type": "brink_open", "actor": 1, "target": 0})
+	var plain: String = sub_of.call(1)
+	hub.consume({"type": "cue", "kind": "own_ending", "text": "open", "source": "", "actor": 0})
+	var own: String = sub_of.call(1)
+	var cards: int = hub.cards.size() + hub.waiting.size()
+	_ok(plain == UiData.t("card.brink_open_sub") and own == UiData.t("card.brink_sub") and sub_of.call(0) == "-", "own ending: the opened fighter's card takes the longer line, and the opener gets no card ('%s' then '%s', %d)" % [plain, own, cards])
+	hub.consume({"type": "brink_open", "actor": 1, "target": 0})
+	_ok(sub_of.call(1) == UiData.t("card.brink_open_sub"), "own ending: the next opening, by the computer, has today's line")
+	var page := func() -> String:
+		var out := PackedStringArray()
+		var p: Dictionary = UiHowto.plan(Vector2(1280, 720), 0.67, 1.0, false, UiHowto.page_index("reads"), "kbd", 0)
+		for rec in p["items"]:
+			if rec.has("lines"):
+				out.append(" ".join(PackedStringArray(rec["lines"])))
+		return " | ".join(out) + (" [fits]" if bool(p["fits"]) else " [no fit]")
+	UiData.own_ending_override = false
+	var off: String = page.call()
+	UiData.own_ending_override = true
+	var on: String = page.call()
+	_ok(not off.contains("fully charged") and on.contains("or a fully charged blow can end it") and on.contains("[fits]"), "own ending: How to play says a full charge can end it only with the switch on")
+	var long_line: String = UiData.t("card.brink_sub")
+	var wide: Dictionary = UiCards.plan(UiData.t("card.brink"), long_line, Vector2(420.0, 60.0), 1.0)
+	var narrow: Dictionary = UiCards.plan(UiData.t("card.brink"), long_line, Vector2(120.0, 40.0), 0.45)
+	var wide_text: String = " ".join(wide["sub_lines"] as PackedStringArray)
+	var narrow_text: String = " ".join(narrow["sub_lines"] as PackedStringArray)
+	_ok(wide_text == long_line and narrow_text == UiData.t("prompt.card_brink_sub_short"), "own ending: the card says the long line where it fits and the shorter one where it would fill the card ('%s' / '%s')" % [wide_text, narrow_text])
+	UiData.own_ending_override = was_override
+	# The match-over card after an own ending: after the body is down, or at the cap; every other ending keeps its 3 seconds.
+	var h: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	h.size = Vector2(1280, 720)
+	root.add_child(h)
+	await process_frame
+	h.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	h.hub.model(0).ai = false
+	var at := func(own: bool, flight: float) -> float:   # seconds from the K.O. to the card, with a body in the air for `flight` seconds
+		if h.is_pause_menu_open():
+			h.pause_menu_choose("resume")
+		h.hub.set_result({"ended": false})
+		h.advance(1.0 / 60.0)
+		for i in range(1, 900):
+			h.hub.set_result({"ended": true, "winner": 0, "winners": [0], "ko": [1], "out": [], "name": "", "own": own, "flying": float(i) / 60.0 < flight})
+			h.advance(1.0 / 60.0)
+			if h.is_pause_menu_open():
+				return float(i) / 60.0
+		return -1.0
+	var other: float = at.call(false, 6.0)
+	var short_fl: float = at.call(true, 0.5)
+	var long_fl: float = at.call(true, 6.0)
+	var endless: float = at.call(true, 20.0)
+	_ok(absf(other - 3.0) < 0.05 and absf(short_fl - 2.5) < 0.05 and absf(long_fl - 8.0) < 0.05 and absf(endless - 11.0) < 0.05, "own ending: the card opens 2 s after the body lands, by 11 s at the latest, and 3 s after any other K.O. (%.2f, %.2f, %.2f, %.2f)" % [other, short_fl, long_fl, endless])
+	h.queue_free()
 	await process_frame

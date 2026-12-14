@@ -265,6 +265,7 @@ var _menu_bar_t0 := -99.0             # the HUD clock when the focus last moved
 var _menu_cfg: Dictionary = {}
 var _menu_mid := false                # the menu was opened mid-match (from the pause menu): Back returns to the match
 var _menu_last_cfg: Dictionary = {}   # what Start last sent (Play again sends it again)
+var _over_landed_t := 0.0              # seconds the body of an own ending has been down
 var _over_t := 0.0                    # seconds since the match ended (the match-over card opens after the KO has been read)
 var _over_shown := false
 var _pm_ended_seen := false             # the result card now open was opened on a match the HUD had as over
@@ -681,11 +682,13 @@ func _advance(dt: float) -> void:
 	hub.advance(dt)
 	if hub.match_over and (not _menu_last_cfg.is_empty() or (UiData.feature("versus_flow") and _humans() >= 1)):   # a session that came through the menu, or (versus_flow) any match a human played: the computer-only demo stays quiet
 		_over_t += dt
-		if _over_t >= (0.0 if hub.no_contest else MATCH_OVER_DELAY) and not _over_shown and not (_notice_open or _pm_open or _howto_open or _set_open or _fb_open or _turn_open):
+		_over_landed_t = 0.0 if hub.own_flying else _over_landed_t + dt
+		if _over_due() and not _over_shown and not (_notice_open or _pm_open or _howto_open or _set_open or _fb_open or _turn_open):
 			_over_shown = true
 			show_pause_menu(true)
 	elif not hub.match_over:
 		_over_t = 0.0
+		_over_landed_t = 0.0
 		_over_shown = false
 		# A result card for an end the state has taken back (a network rollback, UiEventHub.set_result) closes by itself and the fight runs on: the card held both PCs, and it has no way back of its own.
 		# Anything opened from the card is finished first, so the game is not let go from under it.
@@ -711,6 +714,18 @@ func _advance(dt: float) -> void:
 ## wherever the fighters are. With the Fighter panels setting on Follow they move over to the side their fighter is on (Camera's sigma in a split screen, else the fighters' screen positions
 ## from the host's anchors), but only after the fighters have held their sides for FOLLOW_DWELL seconds, never while an exchange, a hazard moment, a cinematic or a pause is on, and not at
 ## all with two humans (each keeps their own corner). A swap fades the plates out and in over 0.2 s (instant under reduced motion).
+## Whether the match-over card is due. Every ending keeps MATCH_OVER_DELAY, save a person's own ending, whose long flight Camera follows (docs/design/finisher-choice.md, "How the K.O. plays"): the card opens `own_land_s` after
+## the body is down (the camera holds on the spot, then goes to the winner), or `own_cap_s` after the K.O. at the latest (ui/data/hints.json over_card). Seconds on screen, timed from the match's state so both PCs agree; the
+## winner's skipping press is for later, and never on two PCs. A no-contest opens at once.
+func _over_due() -> bool:
+	if hub.no_contest:
+		return true
+	if hub.own_ko:
+		var c: Dictionary = UiHints.data().get("over_card", {})
+		return _over_t >= float(c.get("own_cap_s", 11.0)) or (not hub.own_flying and _over_landed_t >= float(c.get("own_land_s", 2.0)))
+	return _over_t >= MATCH_OVER_DELAY
+
+
 const MATCH_OVER_DELAY := 3.0          # seconds after the KO before the match-over card opens (the KO is read first)
 const FOLLOW_DWELL := 1.5
 const FOLLOW_DEADBAND := 0.06          # of the screen's width: fighters closer than this in x do not count as having crossed

@@ -1,0 +1,25 @@
+--- a/tools/schemas/ui-hints.schema.json
++++ b/tools/schemas/ui-hints.schema.json
+@@ -51,6 +51,12 @@
+       "type": "number",
+       "exclusiveMinimum": 0
+     },
++    "over_card": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["own_land_s", "own_cap_s"],
++      "properties": { "own_land_s": { "type": "number", "exclusiveMinimum": 0 }, "own_cap_s": { "type": "number", "exclusiveMinimum": 0 } }
++    },
+     "schemes": {
+       "type": "object",
+       "required": [
+--- a/tools/schemas/ui-howto.schema.json
++++ b/tools/schemas/ui-howto.schema.json
+@@ -45,6 +45,7 @@
+         "col": { "enum": [0, 1] },
+         "text": { "type": "string" },
+         "text_toggle": { "type": "string", "minLength": 1 },
++        "text_own_ending": { "type": "string", "minLength": 1 },
+         "heading": { "type": "string", "minLength": 1 },
+         "note": { "enum": ["kbd_p2", "reopen"] },
+         "icon": { "type": "string", "minLength": 1 },
