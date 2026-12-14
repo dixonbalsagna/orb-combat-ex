@@ -1,0 +1,100 @@
+== read-near
+two players, pileon2, planet 7, seeds 1 to 16, 1800 ticks each, a Pile-On in every one
+as it ships: ticks [28318, 221, 261], the split opens 4 times
+   off [0, 0, 0], longest 0 | by the camera's own sum [0, 0, 0]
+   by height, open: 0 to 40: 0.0% of 522
+   out: the camera's sum misses a drawn body by 58 px at most, nine tenths under 19
+   size: one view 8.9, 8.8, 4.8; a half 5.5, 4.9, 4.5 | together, under 7%: 0.5%, longest 51
+   covered: one view 2.1%; player one in his half 5.4%, player two 1.9% | still: one view 48%, a half 0%
+   jolts, one view over 0.5, 1, 2: [0, 0, 0], sharpest 0.40 seed 2 t76 half 1
+   jolts, opening  over 0.5, 1, 2: [29, 1, 0], sharpest 1.06 seed 1 t1692 half 2
+   jolts, open     over 0.5, 1, 2: [0, 0, 0], sharpest 0.40 seed 14 t629 half 1
+without calm_two: ticks [27652, 559, 589], the split opens 10 times
+   off [0, 39, 0], longest 7 | by the camera's own sum [0, 35, 0]
+   by height, open: 0 to 40: 0.0% of 1178
+   out: the camera's sum misses a drawn body by 58 px at most, nine tenths under 23
+   size: one view 9.6, 7.8, 5.5; a half 5.5, 4.9, 4.6 | together, under 7%: 2.5%, longest 57
+   covered: one view 0.8%; player one in his half 34.6%, player two 4.1% | still: one view 3%, a half 0%
+   jolts, one view over 0.5, 1, 2: [162, 97, 43], sharpest 8.42 seed 5 t809 half 1
+   jolts, opening  over 0.5, 1, 2: [5, 2, 0], sharpest 1.09 seed 9 t373 half 1
+   jolts, open     over 0.5, 1, 2: [1, 0, 0], sharpest 0.78 seed 14 t620 half 1
+== read-apart
+two players, pileon2apart, planet 7, seeds 1 to 8, 1920 ticks each, a Pile-On in every one
+as it ships: ticks [4683, 1600, 9077], the split opens 32 times
+   off [0, 548, 137], longest 28 | by the camera's own sum [0, 173, 11]
+   by height, open: 0 to 40: 1.5% of 2520 | 40 to 70: 0.7% of 13530 | 70 to 100: 0.4% of 2104
+   out: the camera's sum misses a drawn body by 124 px at most, nine tenths under 78
+   size: one view 8.9, 7.9, 6.3; a half 5.0, 4.5, 4.4 | together, under 7%: 1.4%, longest 19
+   covered: one view 5.2%; player one in his half 73.4%, player two 0.2% | still: one view 32%, a half 0%
+   jolts, one view over 0.5, 1, 2: [4, 2, 0], sharpest 1.93 seed 4 t1904 half 1
+   jolts, opening  over 0.5, 1, 2: [384, 90, 19], sharpest 6.47 seed 4 t1470 half 2
+   jolts, open     over 0.5, 1, 2: [39, 10, 3], sharpest 4.88 seed 2 t1486 half 1
+without calm_two: ticks [4751, 1636, 8973], the split opens 33 times
+   off [100, 932, 144], longest 33 | by the camera's own sum [36, 588, 7]
+   by height, open: 0 to 40: 0.7% of 2396 | 40 to 70: 0.9% of 13450 | 70 to 100: 0.2% of 2100
+   out: the camera's sum misses a drawn body by 124 px at most, nine tenths under 78
+   size: one view 9.4, 7.5, 5.0; a half 5.0, 4.5, 4.4 | together, under 7%: 2.6%, longest 50
+   covered: one view 2.2%; player one in his half 73.8%, player two 0.2% | still: one view 3%, a half 0%
+   jolts, one view over 0.5, 1, 2: [43, 23, 2], sharpest 4.42 seed 1 t397 half 1
+   jolts, opening  over 0.5, 1, 2: [165, 96, 45], sharpest 11.65 seed 1 t1477 half 1
+   jolts, open     over 0.5, 1, 2: [89, 35, 4], sharpest 2.98 seed 2 t1486 half 1
+== read-scatter
+two players, pileon2scatter, planet 7, seeds 1 to 16, 1920 ticks each, a Pile-On in every one
+as it ships: ticks [3947, 1298, 25475], the split opens 34 times
+   off [434, 280, 3718], longest 261 | by the camera's own sum [17, 63, 0]
+   by height, open: 0 to 40: 0.8% of 2440 | 40 to 70: 0.4% of 8293 | 70 to 100: 0.5% of 5966 | 100 to 130: 1.6% of 8993 | 130 to 170: 3.1% of 12344 | 170 to 400: 24.0% of 12914
+   out: the camera's sum misses a drawn body by 315 px at most, nine tenths under 196
+   size: one view 8.6, 4.5, 2.6; a half 4.6, 4.4, 3.8 | together, under 7%: 4.9%, longest 32
+   covered: one view 18.6%; player one in his half 15.3%, player two 0.5% | still: one view 5%, a half 0%
+   jolts, one view over 0.5, 1, 2: [10, 3, 1], sharpest 2.17 seed 11 t1458 half 1
+   jolts, opening  over 0.5, 1, 2: [394, 85, 10], sharpest 4.41 seed 3 t1062 half 1
+   jolts, open     over 0.5, 1, 2: [248, 94, 26], sharpest 6.83 seed 13 t1323 half 1
+without calm_two: ticks [4349, 1315, 25056], the split opens 33 times
+   off [703, 563, 3866], longest 261 | by the camera's own sum [290, 195, 4]
+   by height, open: 0 to 40: 0.2% of 2098 | 40 to 70: 0.5% of 8078 | 70 to 100: 0.6% of 5941 | 100 to 130: 1.7% of 8858 | 130 to 170: 3.7% of 12310 | 170 to 400: 24.8% of 12827
+   out: the camera's sum misses a drawn body by 315 px at most, nine tenths under 197
+   size: one view 8.0, 4.2, 3.3; a half 4.6, 4.4, 4.4 | together, under 7%: 12.7%, longest 88
+   covered: one view 13.2%; player one in his half 17.6%, player two 0.5% | still: one view 6%, a half 0%
+   jolts, one view over 0.5, 1, 2: [45, 25, 3], sharpest 3.23 seed 14 t124 half 1
+   jolts, opening  over 0.5, 1, 2: [140, 67, 23], sharpest 5.39 seed 13 t1323 half 1
+   jolts, open     over 0.5, 1, 2: [250, 96, 19], sharpest 6.20 seed 12 t1804 half 1
+== readQ-apart
+two players, pileon2apart, planet 7, seeds 1 to 8, 1920 ticks each, a Pile-On in every one
+as it ships: ticks [4685, 1536, 9139], the split opens 32 times
+   off [0, 361, 30], longest 11 | by the camera's own sum [0, 15, 0]
+   by height, open: 0 to 40: 0.0% of 2566 | 40 to 70: 0.2% of 13604 | 70 to 100: 0.2% of 2108
+   out: the camera's sum misses a drawn body by 119 px at most, nine tenths under 70
+   size: one view 8.9, 8.2, 6.3; a half 5.7, 5.4, 5.2 | together, under 7%: 1.3%, longest 19
+   covered: one view 5.1%; player one in his half 15.0%, player two 3.9% | still: one view 32%, a half 14%
+   jolts, one view over 0.5, 1, 2: [4, 2, 0], sharpest 1.93 seed 4 t1904 half 1
+   jolts, opening  over 0.5, 1, 2: [295, 66, 1], sharpest 2.07 seed 3 t985 half 1
+   jolts, open     over 0.5, 1, 2: [15, 5, 1], sharpest 2.10 seed 4 t110 half 2
+without calm_panes: ticks [4683, 1600, 9077], the split opens 32 times
+   off [0, 548, 137], longest 28 | by the camera's own sum [0, 173, 11]
+   by height, open: 0 to 40: 1.5% of 2520 | 40 to 70: 0.7% of 13530 | 70 to 100: 0.4% of 2104
+   out: the camera's sum misses a drawn body by 124 px at most, nine tenths under 78
+   size: one view 8.9, 7.9, 6.3; a half 5.0, 4.5, 4.4 | together, under 7%: 1.4%, longest 19
+   covered: one view 5.2%; player one in his half 73.4%, player two 0.2% | still: one view 32%, a half 0%
+   jolts, one view over 0.5, 1, 2: [4, 2, 0], sharpest 1.93 seed 4 t1904 half 1
+   jolts, opening  over 0.5, 1, 2: [386, 93, 19], sharpest 6.47 seed 4 t1470 half 2
+   jolts, open     over 0.5, 1, 2: [39, 10, 3], sharpest 4.88 seed 2 t1486 half 1
+== readQ-scatter
+two players, pileon2scatter, planet 7, seeds 1 to 16, 1920 ticks each, a Pile-On in every one
+as it ships: ticks [3952, 1245, 25523], the split opens 34 times
+   off [432, 303, 7358], longest 244 | by the camera's own sum [15, 52, 0]
+   by height, open: 0 to 40: 0.0% of 2476 | 40 to 70: 1.0% of 8334 | 70 to 100: 3.1% of 5969 | 100 to 130: 8.0% of 8989 | 130 to 170: 18.9% of 12350 | 170 to 400: 31.2% of 12928
+   out: the camera's sum misses a drawn body by 317 px at most, nine tenths under 188
+   size: one view 8.7, 4.5, 2.6; a half 5.4, 5.4, 3.6 | together, under 7%: 5.0%, longest 32
+   covered: one view 18.9%; player one in his half 4.9%, player two 1.4% | still: one view 5%, a half 10%
+   jolts, one view over 0.5, 1, 2: [10, 3, 1], sharpest 2.18 seed 11 t1458 half 1
+   jolts, opening  over 0.5, 1, 2: [221, 19, 6], sharpest 4.00 seed 6 t208 half 1
+   jolts, open     over 0.5, 1, 2: [86, 16, 0], sharpest 1.76 seed 4 t290 half 1
+without calm_panes: ticks [3947, 1298, 25475], the split opens 34 times
+   off [434, 281, 3718], longest 261 | by the camera's own sum [17, 63, 0]
+   by height, open: 0 to 40: 0.8% of 2440 | 40 to 70: 0.4% of 8293 | 70 to 100: 0.5% of 5966 | 100 to 130: 1.6% of 8993 | 130 to 170: 3.1% of 12344 | 170 to 400: 24.0% of 12914
+   out: the camera's sum misses a drawn body by 315 px at most, nine tenths under 196
+   size: one view 8.6, 4.5, 2.6; a half 4.6, 4.4, 3.8 | together, under 7%: 4.9%, longest 32
+   covered: one view 18.6%; player one in his half 15.3%, player two 0.5% | still: one view 5%, a half 0%
+   jolts, one view over 0.5, 1, 2: [10, 3, 1], sharpest 2.17 seed 11 t1458 half 1
+   jolts, opening  over 0.5, 1, 2: [390, 86, 11], sharpest 4.41 seed 3 t1062 half 1
+   jolts, open     over 0.5, 1, 2: [248, 94, 26], sharpest 6.83 seed 13 t1323 half 1
