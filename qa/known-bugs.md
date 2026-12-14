@@ -348,12 +348,14 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **Found by:** QA's smoke test of the built program e6109a2bc, 2026-12-13 (`docs/qa/runs/e6109a2bc/smoke/README.md`). Seen in the program with simulated pads; not yet by a person.
 **What:** after a two-player Pile-On, Play again on the result card starts with player two's seat empty (plate and hints gone, a "left" note, the join prompt up). One press on pad two brings them back. By reading: the Pile-On setup page has no two-player choice, so Play again re-sends one player (`ui/hud/ui_hud.gd` "again", `render/core/main.gd` `_on_menu_started`). By reading, not run: the same happens to a player who joined a match against the computer.
 **Severity:** S3 (a one-press workaround). **Owner:** UI and Rendering. **Horizon:** private (Orb's tests with a second player). **Closing step:** in a built program, Play again after a two-player run keeps both in from the first tick.
+**Fixed** in `e6bbd03bc`; seen in the built program 20c679aa on 2026-12-13 (simulated pads): after Play again both were in from the first tick with no press. The join against the computer was not re-run.
 
 ### GB-027: a saved report gets no copy of the game's log in a run with no errors
 
 **Found by:** the same smoke test, 2026-12-13.
 **What:** `UiReportLogs.copy_into` runs when the report is saved, but the exported program has not yet written its log to disk (it reads as 0 characters), so nothing is copied. A line on the error stream flushes the log and the copy then works. The match file itself saves.
 **Severity:** S4. **Owner:** UI (with Tools for the export setting). **Horizon:** private. **Closing step:** in a built program, F9 in a run with no errors writes `log-this-run.log` beside the report.
+**Fixed** in `e6bbd03bc`; seen in the built program 20c679aa on 2026-12-13: `log-this-run.log` written by "Save this match" and by F9, holding the run's first line, with no account name or user path.
 
 ### GB-028: the join prompt says "press T" in a build where T does nothing
 
