@@ -2076,7 +2076,7 @@ func menu_plan() -> Dictionary:
 	if _menu_page == "lan":
 		var ids: Array = lan.row_ids()
 		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version})
-	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version})
+	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version, "join_line": _menu_join_line() if str(_menu_cfg.get("mode", "")) == "horde" else ""})
 
 
 ## The page as the screen shows it now. A screen can stop being the Rail's while the menu is open (a touch, a narrower window); the list of modes and the setup have no card form, so the single card is drawn,
@@ -2176,7 +2176,8 @@ func _menu_activate(row: String) -> void:
 			return
 	if not UiModes.mode(row).is_empty():
 		if UiModes.ready(row):
-			_menu_cfg["players"] = UiModes.players(row)
+			if not (row == "horde" and str(_menu_cfg.get("mode", "")) == "horde"):   # Pile-On has its own players row: picked again, it keeps what was chosen
+				_menu_cfg["players"] = UiModes.players(row)
 			_menu_cfg["mode"] = row
 			_menu_fix_pair()
 			_menu_go(UiMenu.PAGE_SETUP, 0)
@@ -2202,6 +2203,8 @@ func _menu_activate(row: String) -> void:
 			_menu_not_now()
 		"start":
 			_menu_start()
+		"players":
+			_menu_cfg["players"] = 2 if int(_menu_cfg.get("players", 1)) == 1 else 1
 		"p1", "p2":
 			_menu_cfg[row] = "pad" if str(_menu_cfg.get(row, "kb")) == "kb" else "kb"
 		"ai":
@@ -2246,7 +2249,9 @@ func _menu_page_action(act: String, row: String, rows: Array) -> void:
 			_menu_focus = UiMenu.moved(_menu_focus, 1, rows.size(), true)
 		"left", "right":
 			var d: int = -1 if act == "left" else 1
-			if row == "p1" or row == "p2":
+			if row == "players":
+				_menu_cfg["players"] = 1 if d < 0 else 2
+			elif row == "p1" or row == "p2":
 				_menu_cfg[row] = "kb" if d < 0 else "pad"
 			elif row == "ai":
 				_menu_cfg["ai_level"] = UiMenu.level_step(str(_menu_cfg.get("ai_level", UiMenu.DEFAULT_LEVEL)), d, false)
@@ -2349,7 +2354,9 @@ func _menu_press(h: Dictionary) -> void:
 					_menu_fighter_step(row, int(h["value"]))
 				_menu_invalidate()
 			"radio":
-				if row == "ai":
+				if row == "players":
+					_menu_cfg["players"] = int(h["value"])
+				elif row == "ai":
 					_menu_cfg["ai_level"] = UiMenu.level_of(str(h["value"]))
 				else:
 					_menu_cfg[row] = str(h["value"])
@@ -3435,8 +3442,8 @@ func _join_plan() -> Dictionary:
 ## How a second player can join now, as [way, key] for the words (GB-028; Controls' joining rules, sim/input/hub.gd). Player one on the keyboard: a controller's button ("pad"); the keyboard cannot add a second player in a
 ## match, save by the developer key T where this build has it and no controller is plugged in ("key"). Player one on a controller: any button with another controller free ("any"), else a key of the keyboard ("board", with the key
 ## player two's Light is on).
-func _join_way() -> Array:
-	var dev: String = str((hub.models[0] as UiFighterModel).device) if not hub.models.is_empty() else "kbd"
+func _join_way(device: String = "") -> Array:
+	var dev: String = device if device != "" else (str((hub.models[0] as UiFighterModel).device) if not hub.models.is_empty() else "kbd")
 	if dev != "" and dev != "kbd" and dev != "touch":
 		if _pads_connected() >= 2:
 			return ["any", ""]
@@ -3444,6 +3451,11 @@ func _join_way() -> Array:
 	if _join_kbd and join_dev_keys:
 		return ["key", ""]
 	return ["pad", ""]
+
+
+## How a second player would join a run started with one, for the setup page's card: the pause menu's own words for player one's choice on the page.
+func _menu_join_line() -> String:
+	return UiPause._join_words({"join_way": _join_way("generic" if str(_menu_cfg.get("p1", "kb")) == "pad" else "kbd")})
 
 
 ## The key to name for a second player joining on the keyboard: their own Light (any key of their layout joins).

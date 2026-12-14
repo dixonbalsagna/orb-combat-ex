@@ -1,0 +1,267 @@
+--- a/ui/widgets/ui_menu.gd
++++ b/ui/widgets/ui_menu.gd
+@@ -79,6 +79,8 @@
+ 	var out: Array = ["players", "p1"]
+ 	if int(cfg.get("players", 1)) == 2:
+ 		out.append("p2")
++		if str(cfg.get("mode", "")) == "horde":
++			out.append("ai")   # Pile-On: the level shapes the pack for two as for one
+ 	else:
+ 		out.append("ai")   # the computer plays player two: its level is a choice
+ 	out.append_array(checks())
+@@ -131,7 +133,13 @@
+ 				out.append_array(["start", "back"])
+ 				return out
+ 			out = ["p1", "f1"]
+-			if int(cfg.get("players", 1)) == 2:
++			if str(cfg.get("mode", "")) == "horde":
++				out.push_front("players")   # Pile-On is one player or two; every other mode on the list names its own number
++			if str(cfg.get("mode", "")) == "horde":
++				out.append("ai")   # Pile-On: the level shapes the pack for two as for one, so two players add a row and take none
++				if int(cfg.get("players", 1)) == 2:
++					out.append("p2")
++			elif int(cfg.get("players", 1)) == 2:
+ 				out.append("p2")
+ 			else:
+ 				out.append("ai")
+@@ -146,7 +154,9 @@
+ ## The one-screen menu's third row is the computer's level with one player and player two's device with two. Where there is room (and no touch) BOTH are drawn, the one that does not apply dimmed and not a
+ ## control, so pressing Left or Right on Players changes nothing underneath it (Orb, 2026-11-09). The rows the keys and the pad walk (`rows`) are as they were.
+ static func ghost_of(cfg: Dictionary) -> String:
+-	return "p2" if int(cfg.get("players", 1)) == 1 else "ai"
++	if int(cfg.get("players", 1)) == 1:
++		return "p2"
++	return "" if str(cfg.get("mode", "")) == "horde" else "ai"
+ 
+ 
+ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) -> Dictionary:
+@@ -361,6 +371,11 @@
+ 		"focus": clampi(int(st.get("focus", 0)), 0, list.size() - 1), "touch": touch, "cfg": cfg}
+ 
+ 
++## A rail row's choices: under the label Players the numbers are enough, where "1 player" and "2 players" would not fit beside it at a larger Text size.
++static func _rail_options(id: String) -> Array:
++	return [["1", "1"], ["2", "2"]] if id == "players" else _options(id)
++
++
+ static func _options(id: String) -> Array:
+ 	match id:
+ 		"players":
+@@ -576,9 +591,14 @@
+ 	# A page that did not fit without it is left as it was, so no screen changes which form of the menu it gets. Rows never go under the 48 dp target.
+ 	var without: Dictionary = st.duplicate()
+ 	without["without"] = "edge_captions"
+-	if not bool(_rail_layout(vp, s, dp, without, 0)["fits"]):
++	var held: bool = bool(_rail_layout(vp, s, dp, without, 0)["fits"])
++	if not held and str(st.get("page", "")) == PAGE_SETUP and str((st.get("cfg", {}) as Dictionary).get("mode", "")) == "horde" and not st.has("without_players"):
++		var before: Dictionary = st.duplicate()
++		before["without_players"] = true
++		held = bool(rail_plan(vp, s, dp, before)["fits"])   # Pile-On's players row came later too: the page as it was before it
++	if not held:
+ 		return first
+-	for tight in [1, 2]:
++	for tight in [1, 2, 3]:
+ 		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
+ 		if bool(p["fits"]):
+ 			return p
+@@ -592,6 +612,10 @@
+ 	var page: String = str(st.get("page", ""))
+ 	var list: Array = rows_page(page, cfg, mid, not_now) if page == PAGE_SETUP else rows(cfg, mid, not_now)
+ 	list.erase(str(st.get("without", "")))   # (only to ask whether the page fitted before a row was added)
++	if bool(st.get("without_players", false)):
++		list.erase("players")
++		if int(cfg.get("players", 1)) == 2:
++			list.erase("p2")   # (the page before either row was added)
+ 	var m: Dictionary = UiRail.metrics(vp, s, dp)
+ 	var cs: float = float(m["cs"])
+ 	var tm: float = float(m["tm"])
+@@ -605,8 +629,8 @@
+ 	var style: String = str(st.get("style", "neutral"))
+ 	var reduced: bool = bool(st.get("reduced", false))
+ 	var fs_kicker: int = int(m["fs_kicker"])
+-	var fs_title: int = int(m["fs_title"])
+ 	var fs_row: int = int(m["fs_row"])
++	var fs_title: int = int(m["fs_title"]) if tight < 3 else fs_row   # the last step: the page's title at the rows' size (Pile-On for two has a row more than any other page)
+ 	var fs_val: int = int(m["fs_val"])
+ 	var fs_small: int = int(m["fs_small"])
+ 	var floor_px: int = int(UiLook.text_floor)
+@@ -646,7 +670,7 @@
+ 		for id1 in rail_drawn:
+ 			var need: float = UiText.width(_label(id1, cfg), fs_r) + maxf(rh * 0.7, 24.0)
+ 			if _is_radio(id1):
+-				for o in _options(id1):
++				for o in _rail_options(id1):
+ 					need += UiText.width(str(o[1]), fs_o) + opt_pad * 2.0 + gap
+ 				need += 16.0 * cs
+ 			elif _is_cycle(id1):
+@@ -672,7 +696,7 @@
+ 		if id2 != ghost:
+ 			row_ys.append(yy)   # the lit bar's places: one for each row in `rows`, in order
+ 		if _is_radio(id2):
+-			var opts: Array = _options(id2)
++			var opts: Array = _rail_options(id2)
+ 			var ex: float = r.end.x - maxf(h * 0.25, 10.0)
+ 			var rects: Array = []
+ 			for i in range(opts.size() - 1, -1, -1):
+@@ -733,7 +757,7 @@
+ 	var net: bool = str(cfg.get("mode", "")).begins_with("lan")
+ 	if net:
+ 		against_val = UiData.t("prompt.lan_friend")
+-	elif int(cfg.get("players", 1)) == 2:
++	elif int(cfg.get("players", 1)) == 2 and str(cfg.get("mode", "")) != "horde":
+ 		against_val = word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb") + ", " + word("p2")
+ 	else:
+ 		against_val = UiData.t("prompt.rail_the_computer") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
+@@ -744,6 +768,8 @@
+ 		if UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
+ 			kv.append([word("psize"), UiModes.size_label(str(cfg.get("planet_size", "")))])
+ 	kv.append([UiData.t("prompt.rail_you"), you_val])
++	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
++		kv.append([word("p2"), UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb")])   # a second player in Pile-On is with you, not against
+ 	kv.append([UiData.t("prompt.rail_against"), against_val])
+ 	var note_text: String = ""
+ 	if net:
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -2171,7 +2171,8 @@
+ 			return
+ 	if not UiModes.mode(row).is_empty():
+ 		if UiModes.ready(row):
+-			_menu_cfg["players"] = UiModes.players(row)
++			if not (row == "horde" and str(_menu_cfg.get("mode", "")) == "horde"):   # Pile-On has its own players row: picked again, it keeps what was chosen
++				_menu_cfg["players"] = UiModes.players(row)
+ 			_menu_cfg["mode"] = row
+ 			_menu_fix_pair()
+ 			_menu_go(UiMenu.PAGE_SETUP, 0)
+@@ -2197,6 +2198,8 @@
+ 			_menu_not_now()
+ 		"start":
+ 			_menu_start()
++		"players":
++			_menu_cfg["players"] = 2 if int(_menu_cfg.get("players", 1)) == 1 else 1
+ 		"p1", "p2":
+ 			_menu_cfg[row] = "pad" if str(_menu_cfg.get(row, "kb")) == "kb" else "kb"
+ 		"ai":
+@@ -2241,7 +2244,9 @@
+ 			_menu_focus = UiMenu.moved(_menu_focus, 1, rows.size(), true)
+ 		"left", "right":
+ 			var d: int = -1 if act == "left" else 1
+-			if row == "p1" or row == "p2":
++			if row == "players":
++				_menu_cfg["players"] = 1 if d < 0 else 2
++			elif row == "p1" or row == "p2":
+ 				_menu_cfg[row] = "kb" if d < 0 else "pad"
+ 			elif row == "ai":
+ 				_menu_cfg["ai_level"] = UiMenu.level_step(str(_menu_cfg.get("ai_level", UiMenu.DEFAULT_LEVEL)), d, false)
+@@ -2344,7 +2349,9 @@
+ 					_menu_fighter_step(row, int(h["value"]))
+ 				_menu_invalidate()
+ 			"radio":
+-				if row == "ai":
++				if row == "players":
++					_menu_cfg["players"] = int(h["value"])
++				elif row == "ai":
+ 					_menu_cfg["ai_level"] = UiMenu.level_of(str(h["value"]))
+ 				else:
+ 					_menu_cfg[row] = str(h["value"])
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -1390,6 +1390,72 @@
+ 	_lan_row(hud, "start")
+ 	var cfg: Dictionary = started[0] if not started.is_empty() else {}
+ 	_ok(on_setup and back_to_list and started.size() == 1 and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 0)) == 1 and bool(jp["fits"]), "horde: the pad takes the main menu to the setup page, back to the list, and Start sends the run (mode horde, one player) (%s %s %s)" % [str(on_setup), str(back_to_list), str(cfg.get("mode", ""))])
++	# A second player from the page (the EP, 2026-12-13): Pile-On's own players row, by pad and by click, kept while the mode is, with the same control choices as Two players, one PC.
++	started.clear()
++	hud.show_start_menu(false)
++	hud._menu_cfg.merge({"mode": "", "players": 1, "p1": "kb", "p2": "kb"}, true)
++	var pick := func(mode: String) -> Array:
++		hud._menu_focus = hud._menu_rows().find(mode)
++		hud.menu_action("accept")
++		return hud._menu_rows()
++	var one_page: Array = pick.call("horde")
++	hud._menu_focus = one_page.find("players")
++	hud.menu_action("right")
++	var two_page: Array = hud._menu_rows()
++	var by_arrow: bool = int(hud._menu_cfg["players"]) == 2
++	hud.menu_action("left")
++	var back_to_one: bool = int(hud._menu_cfg["players"]) == 1
++	hud.menu_action("accept")
++	var by_confirm: bool = int(hud._menu_cfg["players"]) == 2
++	_ok(one_page.slice(0, 5) == ["players", "p1", "f1", "ai", "f2"] and two_page.slice(0, 6) == ["players", "p1", "f1", "ai", "p2", "f2"] and by_arrow and back_to_one and by_confirm, "horde: the page has a players row; two players add player two's controls and keep the level (%s / %s %s %s %s)" % [str(one_page.slice(0, 5)), str(two_page.slice(0, 6)), str(by_arrow), str(back_to_one), str(by_confirm)])
++	hud._menu_press({"row": "players", "kind": "radio", "value": "1"})
++	var clicked_one: bool = typeof(hud._menu_cfg["players"]) == TYPE_INT and int(hud._menu_cfg["players"]) == 1
++	hud._menu_press({"row": "players", "kind": "radio", "value": "2"})
++	var clicked_two: bool = typeof(hud._menu_cfg["players"]) == TYPE_INT and int(hud._menu_cfg["players"]) == 2
++	var kv2: Array = hud.menu_plan()["kv"]
++	var lefts: Array = kv2.map(func(p): return str(p[0]))
++	_ok(clicked_one and clicked_two and lefts.has(UiMenu.word("p2")) and lefts.has(UiData.t("prompt.rail_against")) and not str(kv2.back()[1]).contains(UiMenu.word("p2")), "horde: a click sets it too, and the card lists player two as a player and the level under Against (%s)" % str(kv2))
++	hud._menu_focus = hud._menu_rows().find("ai")
++	var level_was: String = str(hud._menu_cfg.get("ai_level", ""))
++	hud.menu_action("left")
++	var easier: String = str(hud._menu_cfg.get("ai_level", ""))
++	hud.menu_action("right")
++	hud.menu_action("right")
++	var harder: String = str(hud._menu_cfg.get("ai_level", ""))
++	_ok(easier != harder and int(hud._menu_cfg["players"]) == 2, "horde: with two players the level is still chosen (%s, %s, %s)" % [level_was, easier, harder])
++	var one_screen: Array = UiMenu.rows({"mode": "horde", "players": 2}, false, false)
++	_ok(one_screen.has("p2") and one_screen.has("ai") and UiMenu.ghost_of({"mode": "horde", "players": 2}) == "" and UiMenu.ghost_of({"mode": "versus", "players": 2}) == "ai", "horde: the one-screen menu has both rows for two in Pile-On, and only there (%s)" % str(one_screen.slice(0, 4)))
++	hud.menu_action("back")
++	pick.call("horde")
++	var kept: bool = int(hud._menu_cfg["players"]) == 2
++	hud.menu_action("back")
++	pick.call("solo")
++	var solo_one: bool = int(hud._menu_cfg["players"]) == 1
++	hud.menu_action("back")
++	pick.call("horde")
++	var after_solo: bool = int(hud._menu_cfg["players"]) == 1
++	_ok(kept and solo_one and after_solo, "horde: picked again, Pile-On keeps the number; after another mode it is one (%s %s %s)" % [str(kept), str(solo_one), str(after_solo)])
++	hud._menu_focus = hud._menu_rows().find("players")
++	hud.menu_action("right")
++	_lan_row(hud, "start")
++	var cfg2: Dictionary = started[0] if not started.is_empty() else {}
++	_ok(started.size() == 1 and str(cfg2.get("mode", "")) == "horde" and int(cfg2.get("players", 0)) == 2 and str(cfg2.get("p2", "")) == "kb", "horde: Start sends a two-player run (%s)" % str(cfg2.get("players", "none")))
++	# The page fits with either number, at every size and text step.
++	var tight := PackedStringArray()
++	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576)]:
++		for step in [1.0, 1.25, 1.5]:
++			for n in [1, 2]:
++				var hm: UiHud = await _lan_hud(sz)
++				hm.set_option("text_size", step)
++				hm.show_start_menu(false)
++				hm._menu_cfg.merge({"mode": "horde", "players": n, "p1": "kb", "p2": "kb"}, true)
++				hm._menu_go(UiMenu.PAGE_SETUP, 0)
++				if not bool(hm.menu_plan()["fits"]):
++					tight.append("%s %s %d" % [str(sz), str(step), n])
++				hm.set_option("text_size", 1.0)
++				hm.queue_free()
++				await process_frame
++	_ok(tight.is_empty(), "horde: the setup page fits with one player and two at every size and text step (%s)" % str(tight))
+ 	# The wave banner: WAVE n OF 8, and LAST WAVE on the eighth.
+ 	var banners := PackedStringArray()
+ 	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
+@@ -16623,9 +16689,13 @@
+ 		if way.begins_with("menu"):
+ 			hud.show_start_menu(false)
+ 			await process_frame
+-			hud._menu_cfg.merge({"mode": "horde", "players": 1 if way == "menu one" else 2, "p1": "kb", "p2": "kb"}, true)
++			hud._menu_cfg.merge({"mode": "", "players": 1, "p1": "kb", "p2": "kb"}, true)
++			hud._menu_focus = hud._menu_rows().find("horde")
++			hud.menu_action("accept")   # the mode on the list, then its page
++			hud._menu_focus = hud._menu_rows().find("players")
++			hud.menu_action("left" if way == "menu one" else "right")
+ 			hud._menu_via_pad = false
+-			hud._menu_start()   # what the Start row does
++			_lan_row(hud, "start")   # the Start row
+ 		else:
+ 			hud.hide_photo_notice(false)
+ 			if way == "lan kit":
+--- a/docs/ui/horde-ui.md
++++ b/docs/ui/horde-ui.md
+@@ -8,6 +8,7 @@
+ - **Setup:** the same page as against the computer (your device and fighter, the computer's level, the boxes). Its second fighter row reads "Player 2 fighter" (a second player may join the run). Start sends the match with `mode: "horde"` and one player; a second player joins as in any one-player match, and the sim's join cue does the rest.
+ - **The wave banner**, on each `horde_wave`: **WAVE n OF 8**, and **LAST WAVE** on the last. The total is the data's number of waves.
+ - **Player two's control legend sits under their plate**, in two columns, while both play on this screen (`docs/ui/hud-spec.md` section 91).
++- **One player or two, on the setup page** (the EP, 2026-12-13). Pile-On's page has a players row (`1`, `2`), with the same control choices for player two as Two players, one PC; with two, both are in from the first tick. The computer's level, which shapes the pack, is chosen with one player or two: two players add player two's control row under it. Choosing Pile-On again keeps the number.
+ - **An away place shows nothing.** A seat nobody plays (or a player who left) and a pack place with no body in it are parked far above the fight, so UI draws none of what belongs to them: no plate, no legend, no prompt row, no YOU mark, no distance pointer (with a seat away there is no rival to point at) and no edge marker for the camera's list of bodies left out. A pack body's marker shows from its arrival, stays while it flies after a launch, and goes when it is dropped or lands. In a match with no horde cue (every other match) nothing changes: all of it is read from `hub.horde`, which is empty until a horde cue arrives.
+ - **Five bodies, two columns.** Wound cards and bark lanes belong to the two seats. A pack body has no card column (its wound cards are not drawn), and a line it spoke would show in the second lane. The world card draws as in any match.
+ - **A shot with nobody to shoot at** (the kept target, Encounter's `w11-kept-target`, behind its own switch): the sim refuses the press and sends `press_refused` with source `horde_none`. It says **No target** in the refusal words' place (the legend's teaching row, 1.5 s, the first three times per match, never over a fighter), through `prompt.refuse_horde_none`. A placeholder: Legal reads it.

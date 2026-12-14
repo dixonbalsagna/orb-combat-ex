@@ -79,6 +79,8 @@ static func rows(cfg: Dictionary, mid_match: bool, not_now: bool = false) -> Arr
 	var out: Array = ["players", "p1"]
 	if int(cfg.get("players", 1)) == 2:
 		out.append("p2")
+		if str(cfg.get("mode", "")) == "horde":
+			out.append("ai")   # Pile-On: the level shapes the pack for two as for one
 	else:
 		out.append("ai")   # the computer plays player two: its level is a choice
 	out.append_array(checks())
@@ -131,11 +133,16 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 				out.append_array(["start", "back"])
 				return out
 			out = ["p1", "f1"]
-			if int(cfg.get("players", 1)) == 2:
-				out.append("p2")
+			if str(cfg.get("mode", "")) == "horde":
+				out.push_front("players")   # Pile-On is one player or two; every other mode on the list names its own number
+			if str(cfg.get("mode", "")) == "horde":
+				# Pile-On: both players' rows together, then the level (it shapes the pack for two as for one). Player two's fighter is listed with one player too: a second player who joins mid-run plays it.
+				if int(cfg.get("players", 1)) == 2:
+					out.append("p2")
+				out.append_array(["f2", "ai"])
 			else:
-				out.append("ai")
-			out.append("f2")
+				out.append("p2" if int(cfg.get("players", 1)) == 2 else "ai")
+				out.append("f2")
 			if UiModes.size_row():
 				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more
 			out.append_array(checks())
@@ -146,7 +153,9 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 ## The one-screen menu's third row is the computer's level with one player and player two's device with two. Where there is room (and no touch) BOTH are drawn, the one that does not apply dimmed and not a
 ## control, so pressing Left or Right on Players changes nothing underneath it (Orb, 2026-11-09). The rows the keys and the pad walk (`rows`) are as they were.
 static func ghost_of(cfg: Dictionary) -> String:
-	return "p2" if int(cfg.get("players", 1)) == 1 else "ai"
+	if int(cfg.get("players", 1)) == 1:
+		return "p2"
+	return "" if str(cfg.get("mode", "")) == "horde" else "ai"
 
 
 static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) -> Dictionary:
@@ -223,7 +232,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 				if not (list.has(id) or id == ghost):
 					continue
 				var opts: Array = _options(id)
-				var lab: String = word("players") if id == "players" else word(id)
+				var lab: String = word("players") if id == "players" else _label(id, cfg)
 				var label_w: float = UiText.width(lab, fs) + gap
 				var opt_ws: Array = []
 				var total: float = label_w
@@ -359,6 +368,11 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	return {"sub_lines": best["sub_lines"], "sub_pos": Vector2(x0, card.end.y - pad - float(best["sub_h"]) + gap * 0.25), "card": card, "notice_lines": best["lines"], "notice_pos": notice_pos, "lh": best["lh"], "fs": best["fs"], "fs_s": best["fs_s"], "items": items, "rows": list, "row_boxes": row_boxes,
 		"stack": best["stack"], "total_h": best["total_h"], "area_h": area.size.y, "radio_rows": best["radio_rows"], "note_text": best["note_text"], "note_pos": note_pos, "note_w": colw2, "tm": tm, "pad": pad, "gap": gap, "cs": cs, "fits": fits,
 		"focus": clampi(int(st.get("focus", 0)), 0, list.size() - 1), "touch": touch, "cfg": cfg}
+
+
+## A rail row's choices: under the label Players the numbers are enough, where "1 player" and "2 players" would not fit beside it at a larger Text size.
+static func _rail_options(id: String) -> Array:
+	return [["1", "1"], ["2", "2"]] if id == "players" else _options(id)
 
 
 static func _options(id: String) -> Array:
@@ -576,9 +590,14 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	# A page that did not fit without it is left as it was, so no screen changes which form of the menu it gets. Rows never go under the 48 dp target.
 	var without: Dictionary = st.duplicate()
 	without["without"] = "edge_captions"
-	if not bool(_rail_layout(vp, s, dp, without, 0)["fits"]):
+	var held: bool = bool(_rail_layout(vp, s, dp, without, 0)["fits"])
+	if not held and str(st.get("page", "")) == PAGE_SETUP and str((st.get("cfg", {}) as Dictionary).get("mode", "")) == "horde" and not st.has("without_players"):
+		var before: Dictionary = st.duplicate()
+		before["without_players"] = true
+		held = bool(rail_plan(vp, s, dp, before)["fits"])   # Pile-On's players row came later too: the page as it was before it
+	if not held:
 		return first
-	for tight in [1, 2]:
+	for tight in [1, 2, 3]:
 		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
 		if bool(p["fits"]):
 			return p
@@ -592,6 +611,10 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var page: String = str(st.get("page", ""))
 	var list: Array = rows_page(page, cfg, mid, not_now) if page == PAGE_SETUP else rows(cfg, mid, not_now)
 	list.erase(str(st.get("without", "")))   # (only to ask whether the page fitted before a row was added)
+	if bool(st.get("without_players", false)):
+		list.erase("players")
+		if int(cfg.get("players", 1)) == 2:
+			list.erase("p2")   # (the page before either row was added)
 	var m: Dictionary = UiRail.metrics(vp, s, dp)
 	var cs: float = float(m["cs"])
 	var tm: float = float(m["tm"])
@@ -605,8 +628,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var style: String = str(st.get("style", "neutral"))
 	var reduced: bool = bool(st.get("reduced", false))
 	var fs_kicker: int = int(m["fs_kicker"])
-	var fs_title: int = int(m["fs_title"])
 	var fs_row: int = int(m["fs_row"])
+	var fs_title: int = int(m["fs_title"]) if tight < 3 else fs_row   # the last step: the page's title at the rows' size (Pile-On for two has a row more than any other page)
 	var fs_val: int = int(m["fs_val"])
 	var fs_small: int = int(m["fs_small"])
 	var floor_px: int = int(UiLook.text_floor)
@@ -646,7 +669,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		for id1 in rail_drawn:
 			var need: float = UiText.width(_label(id1, cfg), fs_r) + maxf(rh * 0.7, 24.0)
 			if _is_radio(id1):
-				for o in _options(id1):
+				for o in _rail_options(id1):
 					need += UiText.width(str(o[1]), fs_o) + opt_pad * 2.0 + gap
 				need += 16.0 * cs
 			elif _is_cycle(id1):
@@ -672,7 +695,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		if id2 != ghost:
 			row_ys.append(yy)   # the lit bar's places: one for each row in `rows`, in order
 		if _is_radio(id2):
-			var opts: Array = _options(id2)
+			var opts: Array = _rail_options(id2)
 			var ex: float = r.end.x - maxf(h * 0.25, 10.0)
 			var rects: Array = []
 			for i in range(opts.size() - 1, -1, -1):
@@ -733,7 +756,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var net: bool = str(cfg.get("mode", "")).begins_with("lan")
 	if net:
 		against_val = UiData.t("prompt.lan_friend")
-	elif int(cfg.get("players", 1)) == 2:
+	elif int(cfg.get("players", 1)) == 2 and str(cfg.get("mode", "")) != "horde":
 		against_val = word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb") + ", " + word("p2")
 	else:
 		against_val = UiData.t("prompt.rail_the_computer") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
@@ -744,17 +767,24 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		if UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
 			kv.append([word("psize"), UiModes.size_label(str(cfg.get("planet_size", "")))])
 	kv.append([UiData.t("prompt.rail_you"), you_val])
+	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
+		kv.append([word("p2"), UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb")])   # a second player in Pile-On is with you, not against
+	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde":
+		against_val = UiData.t("prompt.menu_against_pack") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
 	kv.append([UiData.t("prompt.rail_against"), against_val])
+	var pile_on: bool = page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde"
 	var note_text: String = ""
 	if net:
 		pass
+	elif pile_on and int(cfg.get("players", 1)) == 1:
+		note_text = str(st.get("join_line", ""))   # 1. nobody is "against the computer" here, and player two's fighter is listed for whoever joins: the card says how
 	elif int(cfg.get("players", 1)) == 1:
 		note_text = word("one_note")
 	elif str(cfg.get("p1", "kb")) == "kb" and str(cfg.get("p2", "kb")) == "kb":
 		note_text = word("both_kb")
 	elif bool(st.get("pad_missing", false)):
 		note_text = word("no_pad")
-	if page == PAGE_SETUP and not UiModes.mirror_ok() and str(cfg.get("mode", "")) != "lan_join":
+	if page == PAGE_SETUP and not UiModes.mirror_ok() and str(cfg.get("mode", "")) != "lan_join" and not (pile_on and int(cfg.get("players", 1)) == 1):
 		note_text = (note_text + " " if note_text != "" else "") + UiData.t("prompt.no_mirror")
 	var sub_lines: PackedStringArray = UiText.wrap(rf_line(cfg), fs_small, cw)
 	var lh_s: float = UiText.height(fs_small) * 1.2
@@ -851,6 +881,8 @@ static func _is_cycle(id: String) -> bool:
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
 static func _label(id: String, cfg: Dictionary) -> String:
+	if id == "ai" and str(cfg.get("mode", "")) == "horde":
+		return word("level")   # in Pile-On the computer is the pack: the row says what it sets
 	if id == "f2" and str(cfg.get("mode", "")) == "horde":
 		return word("f2")   # a second player may join a horde run: this is their fighter, not a computer's
 	if id == "f2" and str(cfg.get("mode", "")) == "lan":

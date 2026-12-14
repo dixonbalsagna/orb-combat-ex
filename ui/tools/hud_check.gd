@@ -1391,6 +1391,79 @@ func _horde_ui_rules() -> void:
 	_lan_row(hud, "start")
 	var cfg: Dictionary = started[0] if not started.is_empty() else {}
 	_ok(on_setup and back_to_list and started.size() == 1 and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 0)) == 1 and bool(jp["fits"]), "horde: the pad takes the main menu to the setup page, back to the list, and Start sends the run (mode horde, one player) (%s %s %s)" % [str(on_setup), str(back_to_list), str(cfg.get("mode", ""))])
+	# A second player from the page (the EP, 2026-12-13): Pile-On's own players row, by pad and by click, kept while the mode is, with the same control choices as Two players, one PC.
+	started.clear()
+	hud.show_start_menu(false)
+	hud._menu_cfg.merge({"mode": "", "players": 1, "p1": "kb", "p2": "kb"}, true)
+	var pick := func(mode: String) -> Array:
+		hud._menu_focus = hud._menu_rows().find(mode)
+		hud.menu_action("accept")
+		return hud._menu_rows()
+	var one_page: Array = pick.call("horde")
+	hud._menu_focus = one_page.find("players")
+	hud.menu_action("right")
+	var two_page: Array = hud._menu_rows()
+	var by_arrow: bool = int(hud._menu_cfg["players"]) == 2
+	hud.menu_action("left")
+	var back_to_one: bool = int(hud._menu_cfg["players"]) == 1
+	hud.menu_action("accept")
+	var by_confirm: bool = int(hud._menu_cfg["players"]) == 2
+	_ok(one_page.slice(0, 5) == ["players", "p1", "f1", "f2", "ai"] and two_page.slice(0, 6) == ["players", "p1", "f1", "p2", "f2", "ai"] and by_arrow and back_to_one and by_confirm, "horde: the page has a players row; both players' rows stand together, then the level (%s / %s %s %s %s)" % [str(one_page.slice(0, 5)), str(two_page.slice(0, 6)), str(by_arrow), str(back_to_one), str(by_confirm)])
+	hud._menu_press({"row": "players", "kind": "radio", "value": "1"})
+	var clicked_one: bool = typeof(hud._menu_cfg["players"]) == TYPE_INT and int(hud._menu_cfg["players"]) == 1
+	hud._menu_press({"row": "players", "kind": "radio", "value": "2"})
+	var clicked_two: bool = typeof(hud._menu_cfg["players"]) == TYPE_INT and int(hud._menu_cfg["players"]) == 2
+	var kv2: Array = hud.menu_plan()["kv"]
+	var lefts: Array = kv2.map(func(p): return str(p[0]))
+	var against2: String = str((kv2.back() as Array)[1])
+	_ok(against2.begins_with(UiData.t("prompt.menu_against_pack") + ", ") and not against2.contains(UiData.t("prompt.rail_the_computer")), "horde: the card says the run is against the pack (%s)" % against2)
+	hud._menu_press({"row": "players", "kind": "radio", "value": "1"})
+	var one_card: Dictionary = hud.menu_plan()
+	var note: String = " ".join(one_card.get("note_lines", PackedStringArray()) as PackedStringArray) if one_card.has("note_lines") else str(one_card.get("note_text", ""))
+	_ok((one_card["rows"] as Array).has("f2") and note == UiData.t("prompt.pause_p2_join_pad") and not note.contains(UiData.t("prompt.no_mirror")) and not str((one_card["kv"] as Array).back()[1]).contains(UiData.t("prompt.rail_the_computer")), "horde: with one player the card says how a second joins, and nothing about two of the same fighter ('%s')" % note)
+	hud._menu_press({"row": "players", "kind": "radio", "value": "2"})
+	_ok(clicked_one and clicked_two and lefts.has(UiMenu.word("p2")) and lefts.has(UiData.t("prompt.rail_against")) and not str(kv2.back()[1]).contains(UiMenu.word("p2")), "horde: a click sets it too, and the card lists player two as a player and the level under Against (%s)" % str(kv2))
+	hud._menu_focus = hud._menu_rows().find("ai")
+	var level_was: String = str(hud._menu_cfg.get("ai_level", ""))
+	hud.menu_action("left")
+	var easier: String = str(hud._menu_cfg.get("ai_level", ""))
+	hud.menu_action("right")
+	hud.menu_action("right")
+	var harder: String = str(hud._menu_cfg.get("ai_level", ""))
+	_ok(easier != harder and int(hud._menu_cfg["players"]) == 2, "horde: with two players the level is still chosen (%s, %s, %s)" % [level_was, easier, harder])
+	var one_screen: Array = UiMenu.rows({"mode": "horde", "players": 2}, false, false)
+	_ok(one_screen.has("p2") and one_screen.has("ai") and UiMenu.ghost_of({"mode": "horde", "players": 2}) == "" and UiMenu.ghost_of({"mode": "versus", "players": 2}) == "ai", "horde: the one-screen menu has both rows for two in Pile-On, and only there (%s)" % str(one_screen.slice(0, 4)))
+	hud.menu_action("back")
+	pick.call("horde")
+	var kept: bool = int(hud._menu_cfg["players"]) == 2
+	hud.menu_action("back")
+	pick.call("solo")
+	var solo_one: bool = int(hud._menu_cfg["players"]) == 1
+	hud.menu_action("back")
+	pick.call("horde")
+	var after_solo: bool = int(hud._menu_cfg["players"]) == 1
+	_ok(kept and solo_one and after_solo, "horde: picked again, Pile-On keeps the number; after another mode it is one (%s %s %s)" % [str(kept), str(solo_one), str(after_solo)])
+	hud._menu_focus = hud._menu_rows().find("players")
+	hud.menu_action("right")
+	_lan_row(hud, "start")
+	var cfg2: Dictionary = started[0] if not started.is_empty() else {}
+	_ok(started.size() == 1 and str(cfg2.get("mode", "")) == "horde" and int(cfg2.get("players", 0)) == 2 and str(cfg2.get("p2", "")) == "kb", "horde: Start sends a two-player run (%s)" % str(cfg2.get("players", "none")))
+	# The page fits with either number, at every size and text step.
+	var tight := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576)]:
+		for step in [1.0, 1.25, 1.5]:
+			for n in [1, 2]:
+				var hm: UiHud = await _lan_hud(sz)
+				hm.set_option("text_size", step)
+				hm.show_start_menu(false)
+				hm._menu_cfg.merge({"mode": "horde", "players": n, "p1": "kb", "p2": "kb"}, true)
+				hm._menu_go(UiMenu.PAGE_SETUP, 0)
+				if not bool(hm.menu_plan()["fits"]):
+					tight.append("%s %s %d" % [str(sz), str(step), n])
+				hm.set_option("text_size", 1.0)
+				hm.queue_free()
+				await process_frame
+	_ok(tight.is_empty(), "horde: the setup page fits with one player and two at every size and text step (%s)" % str(tight))
 	# The wave banner: WAVE n OF 8, and LAST WAVE on the eighth.
 	var banners := PackedStringArray()
 	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
@@ -16624,9 +16697,13 @@ func _horde_real_start_rules() -> void:
 		if way.begins_with("menu"):
 			hud.show_start_menu(false)
 			await process_frame
-			hud._menu_cfg.merge({"mode": "horde", "players": 1 if way == "menu one" else 2, "p1": "kb", "p2": "kb"}, true)
+			hud._menu_cfg.merge({"mode": "", "players": 1, "p1": "kb", "p2": "kb"}, true)
+			hud._menu_focus = hud._menu_rows().find("horde")
+			hud.menu_action("accept")   # the mode on the list, then its page
+			hud._menu_focus = hud._menu_rows().find("players")
+			hud.menu_action("left" if way == "menu one" else "right")
 			hud._menu_via_pad = false
-			hud._menu_start()   # what the Start row does
+			_lan_row(hud, "start")   # the Start row
 		else:
 			hud.hide_photo_notice(false)
 			if way == "lan kit":
