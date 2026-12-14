@@ -1,0 +1,145 @@
+extends SceneTree
+## Two players in a Pile-On, read by numbers: main's camera and calm-two on the SAME matches, a tick at a time (Rendering, 2026-12-12; the look gate of docs/camera/pending/calm-two). The clips' own two scripted
+## pads, planet 7's start town, Reduce flashing on, 1280 by 720, seeds 1 to 16 for 30 s each. A reading, not a check: it passes nothing.
+## To run: copy to render/tools/two_camera_read.gd in a scratch copy that has the patch, set to Orb's state (node tools/orb-state.mjs <copy>), import, then
+##   bash tools/godot-run.sh --headless --path . --script res://render/tools/two_camera_read.gd -- [--from=1 --to=17 --ticks=1800 --planet=7 --touch=3 --each]
+## Both cameras are stepped in one run: SplitRig.calm_two off and on. Everything but the last line is read while one view holds both players.
+##   size       the fighters' height, % of the picture's: the middle value, the smallest tenth, the smallest; and, with the two TOGETHER (within 6 body heights), the share of ticks under 7% and the longest run of them
+##   edge       the players' middle is in the left or right third of the picture
+##   covered    a player's chest, or that of an enemy in the fight, is under the interface's left column (MAP and BOXES, read off captures at this size: if the interface moves, so must they)
+##   right      the same for player two's plate, buttons and hints on the right (RIGHT; shown since e6109a2bc, where they stand since 2556f8f7f), apart from the left's so the first readings still compare
+##   still      the picture didn't move this tick (under a fifth of a pixel, and the zoom under a twentieth of a percent)
+##   split      how often it opens, and for how long
+const VW: float = 1280.0
+const VH: float = 720.0
+const MAP: Vector3 = Vector3(123.0, 199.0, 70.0)                                # the planet map: its middle and its radius
+const BOXES: Array = [Rect2(50, 32, 256, 68), Rect2(50, 388, 188, 182)]         # the plate; the row of buttons and the help card
+const RIGHT: Array = [Rect2(976, 32, 252, 68), Rect2(833, 127, 396, 124), Rect2(1044, 392, 186, 27)]     # player two's plate, hints and row of buttons
+const TOGETHER: float = 6.0 * 75.0
+const SMALL: float = 7.0
+const NAMES: Array = ["main", "calm-two"]
+
+
+func _under(q: Vector2) -> bool:
+	return q.distance_to(Vector2(MAP.x, MAP.y)) < MAP.z or BOXES.any(func(b): return b.has_point(q))
+
+
+func _rig(S: SimState, two: bool) -> SplitRig:
+	var r := SplitRig.new()
+	r.swing_view = CamPlaces.piece("swingView")
+	r.peak_launch = CamPlaces.piece("peakLaunch")
+	r.launch_director = CamPlaces.piece("launchDirector")
+	r.close_brawl = CamPlaces.piece("closeBrawl")
+	r.readable = CamPlaces.piece("readable")
+	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	r.follow_through = CamPlaces.piece("followThrough")
+	r.flight_reveal = CamPlaces.piece("flightReveal")
+	r.flat_mode = CamPlaces.flat_mode()
+	r.flash_reduced = true
+	r.calm_two = two
+	r.reset(S, VW, VH)
+	return r
+
+
+func _tally() -> Dictionary:
+	return {"ticks": 0, "one": 0, "h": [], "near": 0, "small": 0, "run": 0, "longest": 0, "edge": 0, "me": 0, "foe": 0, "me_r": 0, "foe_r": 0, "still": 0, "opens": 0, "open": 0, "was": false, "at": Vector3.ZERO}
+
+
+func _line(name: String, r: Dictionary) -> void:
+	var h: Array = r.h.duplicate()
+	h.sort()
+	var n: float = maxf(1.0, r.one)
+	print("%-9s size %.1f, smallest tenth %.1f, smallest %.1f; together, under %.0f%%: %.1f%% of ticks, longest %d | edge %.1f%% | covered: a player %.1f%%, an enemy %.1f%% | right: a player %.1f%%, an enemy %.1f%% | still %.0f%% | split opens %d, %d ticks" % [name,
+		h[h.size() / 2], h[h.size() / 10], h[0], SMALL, 100.0 * r.small / maxf(1.0, r.near), r.longest, 100.0 * r.edge / n, 100.0 * r.me / n, 100.0 * r.foe / n, 100.0 * r.me_r / n, 100.0 * r.foe_r / n, 100.0 * r.still / maxf(1.0, r.ticks), r.opens, r.open])
+
+
+func _read(S: SimState, fr: SplitFrame, r: Dictionary) -> void:
+	r.ticks += 1
+	var c := Vector3(fr.cam_x[0], fr.cam_y[0], fr.cam_z[0])
+	if absf(SimWrap.sdx(r.at.x, c.x)) * c.z < 0.2 and absf(c.y - r.at.y) * c.z < 0.2 and absf(c.z / maxf(r.at.z, 0.001) - 1.0) < 0.0005:
+		r.still += 1
+	r.at = c
+	var two: bool = fr.shows(0) and fr.shows(1)
+	r.opens += 1 if two and not r.was else 0
+	r.was = two
+	if two:
+		r.open += 1
+		r.run = 0
+		return
+	r.one += 1
+	var tall: float = 100.0 * CamParams.BODY_H * c.z / VH
+	r.h.append(tall)
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	var near: bool = not A.out and not B.out and maxf(absf(SimWrap.sdx(A.x, B.x)), absf(A.y - B.y)) <= TOGETHER
+	r.near += 1 if near else 0
+	r.small += 1 if near and tall < SMALL else 0
+	r.run = r.run + 1 if near and tall < SMALL else 0
+	r.longest = maxi(r.longest, r.run)
+	var mid := Vector2.ZERO
+	var me: bool = false
+	var foe: bool = false
+	var me_r: bool = false
+	var foe_r: bool = false
+	for k in range(S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or (k >= SimHorde.seats and (f.hd.phase < 2 or f.hd.phase > 5)):
+			continue
+		var q: Vector2 = fr.screen_pos(0, f.x, f.y + CamParams.CHEST, float(f.z))
+		if k < 2:
+			mid += q * 0.5
+			me = me or _under(q)
+			me_r = me_r or RIGHT.any(func(b): return b.has_point(q))
+		else:
+			foe = foe or _under(q)
+			foe_r = foe_r or RIGHT.any(func(b): return b.has_point(q))
+	r.edge += 1 if mid.x < VW / 3.0 or mid.x > VW * 2.0 / 3.0 else 0
+	r.me += 1 if me else 0
+	r.foe += 1 if foe else 0
+	r.me_r += 1 if me_r else 0
+	r.foe_r += 1 if foe_r else 0
+
+
+func _initialize() -> void:
+	var o := {"from": 1, "to": 17, "ticks": 1800, "planet": 7, "touch": 3}
+	var each: bool = false
+	for a in OS.get_cmdline_user_args():
+		each = each or a == "--each"
+		for k in o:
+			if a.begins_with("--%s=" % k):
+				o[k] = int(a.split("=")[1])
+	var pad := FlashCapture.new(null)   # (its two-player scene's pads, so these are the clips' own fights)
+	var all: Array = [_tally(), _tally()]
+	for sd in range(o.from, o.to):
+		var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, sd, true)
+		su["planet"] = o.planet
+		su["touch"] = o.touch
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, RenderTileGround.setup_of(su))
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var pads: Array = [FlashCapture.PadMix.new(0, sd * 31), FlashCapture.PadMix.new(1, sd * 31 + 7)]
+		var rigs: Array = [_rig(S, false), _rig(S, true)]
+		var mine: Array = [_tally(), _tally()]
+		for t in range(o.ticks):
+			SimCore.step(S, [pad._pad_intent(S, pads[0], t), pad._pad_intent(S, pads[1], t), null, null, null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			for i in range(2):
+				rigs[i].step(S, VW, VH, ev.duplicate())
+				_read(S, rigs[i].current(), mine[i])
+			if S.horde.over != 0:
+				break
+		for i in range(2):
+			for k in mine[i]:
+				if mine[i][k] is int:
+					all[i][k] = maxi(all[i][k], mine[i][k]) if k == "longest" else all[i][k] + mine[i][k]
+				elif mine[i][k] is Array:
+					all[i][k].append_array(mine[i][k])
+			if each:
+				_line("%d %s" % [sd, NAMES[i]], mine[i])
+	print("two players, planet %d, seeds %d to %d, %d ticks each" % [o.planet, o.from, o.to - 1, o.ticks])
+	for i in range(2):
+		_line(NAMES[i], all[i])
+	quit(0)
