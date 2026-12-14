@@ -86,7 +86,7 @@ LB is held for 10 ticks from the start of a wind-up. A medium winds up for 12 ti
 
 | When the flick meets a planned exchange | What it becomes |
 | :--- | :--- |
-| **His request started it** (he's its attacker) | **Its first strike,** played with the flick's direction piece where the template allows. The rival's dodge, parry or counter is the fight, which the player can see, as with a guard |
+| **His request started it** (he's its attacker). *(2026-12-13: a flick only. A hold still held is a charge, and no exchange starts: `rulings-2026-12-13.md` §7)* | **Its first strike,** played with the flick's direction piece where the template allows. The rival's dodge, parry or counter is the fight, which the player can see, as with a guard |
 | **The exchange is running, and a window of his is open** (a parry, a chain, a riposte) | **His press for that window,** as any blow's press is. What the window gives is the answer |
 | **The exchange is running, and no window is open** | **Held,** by ruling 1, to his first free tick |
 
