@@ -27,8 +27,8 @@ This rule rolls on the tick the blow lands. A guard, a dodge or a step that arri
 
 | What happens | What that PC shows |
 | :--- | :--- |
-| **A. A K.O. is shown, then taken back** | The match goes on, and the match-over card opens 3 seconds later |
-| **B. The K.O. is only in the corrected run** | The match is over, and the match-over card never opens |
+| **A. A K.O. is shown, then taken back** | The match goes on, and the match-over card opens 3 seconds later. **The card pauses the game, so both PCs stop.** It has no Resume, Back does nothing, and Play again waits for a match that isn't over. The way out is Main menu or Quit, on either PC |
+| **B. The K.O. is only in the corrected run** | The match is over, and the match-over card never opens. The pause menu still has Main menu and Quit, but not Play again, so the other PC's Play again waits |
 
 It should be rare on a home network, where corrections are short. Either one spoils the end of a match.
 
@@ -46,6 +46,22 @@ The ones that read the state get this right by themselves. The ones that wait fo
 | The K.O. shot (`render/camera/split_rig.gd`), the winner's pose, the saved match, `NetLan`'s own words | state | Right | Right | None |
 
 **UI's fix:** for a K.O., let `match_over` follow `SimCore.ended(S)` both ways, and take the winner from the state with it. The card already waits 3 seconds and starts over when `match_over` goes off, so A then never reaches the card.
+
+## Pile-On has it today
+
+The end of a Pile-On run has the same weakness, and **it's in the copy Orb plays** (`20c679aa`). The result card waits for the cue `horde_over`, and `DirHorde._end` sends it on the tick of the blow that ends the run. There's no gap.
+
+| The run ends because | Can a late press change it? |
+| :--- | :--- |
+| **The last player goes down, or both are down** | Yes, the likeliest one. A dodge counts if pressed in the 12 ticks before the pack's blow lands, a strong block in the 8. Only the PC of the player who's already down can get it wrong |
+| **The last enemy falls** | Yes, less likely. An X lands 2 ticks after its press, so the partner's PC must be 3 or more ticks behind. Y (12) and B (28) arrive in time. A strong block that fells it has no such margin |
+| **Time runs out** | No. It's only a clock |
+
+**How likely:** a press has 2 ticks (33 ms) to arrive. On a cable or steady Wi-Fi it does, and nothing is guessed. It takes a Wi-Fi spike, or the other PC hitching, at that moment. Netcode's estimate, not measured: under 1 run in 100, or a few in 100 while the old PC hitches. A saved match lists every correction (`frames.rollbacks`), so real matches can replace it.
+
+**What each PC shows** is A and B above. In A, a run that really ends within the 3 seconds sorts itself out.
+
+**UI's fix covers it** with two more reads from the state: the result from `S.horde.over` (1 cleared, 2 down, 3 time), and who is down from each seat's `hd.phase == 7`. The cue `horde_down` has the same weakness, and it picks the result's words.
 
 ## Checks, once Encounter's patch has run
 
