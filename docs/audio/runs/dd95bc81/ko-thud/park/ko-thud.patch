@@ -1,0 +1,239 @@
+diff --git a/audio/audio_cues.gd b/audio/audio_cues.gd
+index 8f3e144..c03f7c7 100644
+--- a/audio/audio_cues.gd
++++ b/audio/audio_cues.gd
+@@ -133,2 +133,3 @@ func consume(S: SimState, events: Array) -> Array:
+ 			moments.on_event(S, e, out)
++		moments.after(S, out)
+ 	tug.after(S, out)
+diff --git a/audio/audio_moments.gd b/audio/audio_moments.gd
+index f871c6e..642bf7f 100644
+--- a/audio/audio_moments.gd
++++ b/audio/audio_moments.gd
+@@ -10,2 +10,7 @@ extends RefCounted
+ ## byte-for-byte what it was (no cue, and no draw from the audio stream).
++##
++## TWO PCs: a tick is shown before both players' presses are in, so a K.O. can be taken back, and one that only appears in the re-run sends no
++## event (a re-run's are dropped). The K.O. thud is played at once, never held. Taken back inside ko.takeback_ticks, its tail is faded
++## (ko.retract_ms; the crack has been heard). A K.O. the state has that made no sound, still under ko.late_s old, is played from the state. On
++## one PC neither happens, and the K.O. sounds as it did: each layer only has a group of its own now, to be faded by.
+ 
+@@ -16,2 +21,4 @@ var cues                                  # AudioCues
+ var _meteor_until: int = -1               # a crater until this tick is the meteor's landing
++var _ko_keys: String = ""                 # whose K.O. thud sounded last, while that K.O. stands
++var _ko_tick: int = 0                     # ... and the tick it sounded
+ 
+@@ -25,2 +32,4 @@ func reset() -> void:
+ 	_meteor_until = -1
++	_ko_keys = ""
++	_ko_tick = 0
+ 
+@@ -46,3 +55,4 @@ func on_event(S: SimState, e, out: Array) -> void:
+ 		"ko":
+-			_layers(S, cfg.ko, _slot(S, int(e.loser)), out)
++			var l: int = int(e.loser)
++			_thud(S, S.fighters[l] if l >= 0 and l < S.fighters.size() else S.fighters[0], out)
+ 		"decisive":
+@@ -63,2 +73,37 @@ func on_event(S: SimState, e, out: Array) -> void:
+ 
++## Once a tick, after its events (AudioCues.consume): the K.O. thud against what the match says now. It reads only.
++func after(S: SimState, out: Array) -> void:
++	var R: Dictionary = cfg.ko
++	if _ko_keys != "" and S.tick - _ko_tick <= int(R.takeback_ticks) and not _still_down(S, _ko_keys):
++		for i in range(R.layers.size()):
++			var stop = cues.Cue.new()
++			stop.stop_group = "ko.%d" % i
++			stop.fade_ms = int(R.retract_ms)
++			out.append(stop)
++		_ko_keys = ""
++	var k = S.game.ko
++	if k != null and not S.hordeOn and String(k.keys) != _ko_keys and S.game.koT < float(R.late_s):      # no event came for this one
++		_thud(S, k, out)
++
++
++## The K.O. thud at the fighter who fell, each layer in a group of its own.
++func _thud(S: SimState, f, out: Array) -> void:
++	var at: int = out.size()
++	_layers(S, cfg.ko, Vector2(f.x, f.y), out)
++	for i in range(at, out.size()):
++		out[i].group = "ko.%d" % (i - at)
++	_ko_keys = String(f.keys)
++	_ko_tick = S.tick
++
++
++## Whether the K.O. of the body with these keys still holds. 2v2 with hits across: he is out for the match (the view may have left his fight).
++func _still_down(S: SimState, keys: String) -> bool:
++	if S.stage != null and S.stage.cross:
++		for f in SimStage.bodies(S):
++			if String(f.keys) == keys:
++				return f.out
++		return false
++	return S.game.ko != null and String(S.game.ko.keys) == keys
++
++
+ func _slot(S: SimState, slot: int) -> Vector2:
+diff --git a/audio/data/moment_cues.json b/audio/data/moment_cues.json
+index 9144e49..60117a4 100644
+--- a/audio/data/moment_cues.json
++++ b/audio/data/moment_cues.json
+@@ -2,3 +2,3 @@
+   "schema": 1,
+-  "note": "The moments a player would notice that had no sound (docs/audio/first-play-sound.md; the EP's brief of 2026-11-01): a beam charging and firing, a KO, the biggest blows, a launch, the meteor's landing, a parry and two bolts meeting. EXISTING SOUNDS ONLY, each at its own pitch and level (the lower, chunkier family, Orb 2026-10-16). ON since A-AUDIO-01 (2026-11-14), as in the build Orb played on 9 November; `enabled` false switches it off, and then audio is byte-for-byte what it was. The silence while the meteor flies is left alone on purpose. Needs a schema from Tools (a warning until then).",
++  "note": "The moments a player would notice that had no sound (docs/audio/first-play-sound.md; the EP's brief of 2026-11-01): a beam charging and firing, a KO, the biggest blows, a launch, the meteor's landing, a parry and two bolts meeting. EXISTING SOUNDS ONLY, each at its own pitch and level (the lower, chunkier family, Orb 2026-10-16). ON since A-AUDIO-01 (2026-11-14), as in the build Orb played on 9 November; `enabled` false switches it off, and then audio is byte-for-byte what it was. The silence while the meteor flies is left alone on purpose. ko, two PCs only: a K.O. taken back within takeback_ticks (a session runs at most 20 ticks ahead) has its tail faded over retract_ms; one that only a re-run had is still played while it is under late_s old. Needs a schema from Tools (a warning until then).",
+   "enabled": true,
+@@ -6,3 +6,3 @@
+   "fire": {"layers": [{"sound": "energy.blast", "gain_db": -2.0, "pitch": 0.8}, {"sound": "impact.heavy", "gain_db": -6.0, "pitch": 0.7}], "priority": 70, "cls": "moment.fire", "cap": 2, "caption": "[beam]"},
+-  "ko": {"layers": [{"sound": "impact.heavy", "gain_db": 0.0, "pitch": 0.55}, {"sound": "impact.crater", "gain_db": -3.0, "pitch": 0.8}], "priority": 98, "cls": "moment.ko", "cap": 1, "caption": "[knock-out]"},
++  "ko": {"layers": [{"sound": "impact.heavy", "gain_db": 0.0, "pitch": 0.55}, {"sound": "impact.crater", "gain_db": -3.0, "pitch": 0.8}], "priority": 98, "cls": "moment.ko", "cap": 1, "caption": "[knock-out]", "takeback_ticks": 30, "late_s": 0.5, "retract_ms": 150},
+   "decisive": {
+diff --git a/audio/tools/moments_check.gd b/audio/tools/moments_check.gd
+index 242b7cf..d314aa5 100644
+--- a/audio/tools/moments_check.gd
++++ b/audio/tools/moments_check.gd
+@@ -56,3 +56,3 @@ func _run() -> void:
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})      # one on one, whatever the build plays by default: a Pile-On has no K.O.
+ 	S.fighters[0].x = 4000.0
+@@ -89,2 +89,4 @@ func _run() -> void:
+ 	ok(sounds(o3) == ["energy.blast", "impact.heavy"] and absf(o3[0].x - fx0) < 0.01 and o3[0].pitch < 1.0, "the beam leaving: the blast and a heavy under it, low, at the shooter (%s)" % [sounds(o3)])
++	S.game.ko = S.fighters[1]      # the state a ko event comes with; it stands until section 3
++	S.game.koT = 0.0
+ 	var o4: Array = tick(1100, [staged[3]])
+@@ -101,2 +103,3 @@ func _run() -> void:
+ 	print("3. the meteor's landing")
++	S.game.ko = null
+ 	cues.reset(12)
+@@ -130,2 +133,3 @@ func _run() -> void:
+ 	var ko_cues: int = 0
++	var ko_cuts: int = 0
+ 	var launches: int = 0
+@@ -135,3 +139,3 @@ func _run() -> void:
+ 		var M := SimCore.createSim()
+-		SimCore.newMatch(M, sd)
++		SimCore.newMatch(M, sd, {}, {"horde": false})
+ 		var cm := AudioCues.new(bank)
+@@ -154,2 +158,4 @@ func _run() -> void:
+ 			for c in out:
++				if c.stop_group.begins_with("ko."):
++					ko_cuts += 1
+ 				if c.cls == "moment.fire" and c.sound == "energy.blast":
+@@ -178,2 +184,3 @@ func _run() -> void:
+ 	ok(ko_cues == kos, "one KO hit for each KO (%d, %d)" % [ko_cues, kos])
++	ok(ko_cuts == 0, "and on one PC no K.O. is ever cut (%d)" % ko_cuts)
+ 	ok(launch_cues == launches, "one whoosh for each launch (%d, %d)" % [launch_cues, launches])
+@@ -181,2 +188,3 @@ func _run() -> void:
+ 
++	await _ko_two_pcs()
+ 	_music_arm()
+@@ -186,2 +194,100 @@ func _run() -> void:
+ 
++## Which sounds are on a voice after these cues are played, in the order of the pool.
++func _on_voices(v: AudioVoices, list: Array) -> Array:
++	for c in list:
++		v.play(c, S.fighters[1].x, 1.0)
++	var got: Array = []
++	for i in range(v._pool.size()):
++		if v._busy(i):
++			for name in ["impact.heavy", "impact.crater"]:
++				for n in range(bank.variants(name)):
++					if v._pool[i].stream == bank.stream(name, n):
++						got.append(name)
++	return got
++
++
++func _voices() -> AudioVoices:
++	var v := AudioVoices.new(bank)
++	root.add_child(v)
++	return v
++
++
++func _ko_cues(list: Array) -> Array:
++	return list.filter(func(c): return c.cls == "moment.ko")
++
++
++func _fields(c) -> Array:
++	return [c.sound, c.variant, c.x, c.y, c.gain_db, c.pitch, c.priority, c.bus, c.cls, c.cap, c.caption, c.muffled]
++
++
++## The K.O. thud with two PCs: at once, its tail faded if the K.O. is taken back, and from the state if only a re-run had it.
++func _ko_two_pcs() -> void:
++	print("5. the K.O. thud: one PC as it was; two PCs, taken back or only in the re-run")
++	var rule: Dictionary = cues.moments.cfg.ko
++	S.game.ko = null
++	cues.moments.cfg["enabled"] = true
++
++	cues.reset(21)                             # one PC: the event and the state come on the same tick
++	S.game.ko = S.fighters[1]
++	S.game.koT = 0.0
++	var now: Array = _ko_cues(tick(5000, [ev("ko", {"winner": 0.0, "loser": 1.0})]))
++	var was := AudioCues.new(bank)             # the thud as it was: the rule's layers, nothing added, from the same draws
++	was.reset(21)
++	S.tick = 5000
++	var old: Array = []
++	was.moments._layers(S, rule, Vector2(S.fighters[1].x, S.fighters[1].y), old)
++	var same: bool = now.size() == old.size() and now.size() == 2
++	for i in range(mini(now.size(), old.size())):
++		same = same and _fields(now[i]) == _fields(old[i])
++	var later: int = 0
++	for t in range(300):
++		S.game.koT += 1.0 / 60.0
++		later += tick(5001 + t, []).filter(func(c): return c.cls == "moment.ko" or c.stop_group.begins_with("ko.")).size()
++	ok(same and later == 0, "an ordinary K.O. on one PC: the same two sounds, level and pitch as it was, once, never cut (%d more)" % later)
++	var va: AudioVoices = _voices()
++	var vb: AudioVoices = _voices()
++	await process_frame
++	var heard: Array = _on_voices(va, now)
++	var before: Array = _on_voices(vb, old)
++	ok(not heard.is_empty() and heard == before, "and on the voices it is what it was (%s, %s)" % [heard, before])
++
++	cues.reset(22)                             # taken back
++	S.game.ko = S.fighters[1]
++	S.game.koT = 0.0
++	var thud: Array = tick(6000, [ev("ko", {"winner": 0.0, "loser": 1.0})])
++	var vc: AudioVoices = _voices()
++	var vd: AudioVoices = _voices()      # the control: the same thud, never cut
++	await process_frame
++	_on_voices(vc, _ko_cues(thud))
++	_on_voices(vd, _ko_cues(thud))
++	S.game.ko = null
++	var cut: Array = tick(6008, []).filter(func(c): return c.stop_group.begins_with("ko."))
++	ok(_ko_cues(thud).size() == 2 and cut.size() == 2 and cut[0].fade_ms == int(rule.retract_ms), "a K.O. taken back: the thud played at once, then both layers told to fade over %d ms (%d)" % [int(rule.retract_ms), cut.size()])
++	ok(tick(6009, []).filter(func(c): return c.stop_group.begins_with("ko.")).is_empty(), "told once")
++	var left: Array = _on_voices(vc, cut)
++	await create_timer(float(rule.retract_ms) / 1000.0 + 0.2).timeout
++	left = _on_voices(vc, [])
++	var kept: Array = _on_voices(vd, [])
++	ok(left.is_empty() and not kept.is_empty(), "and on the voices the tail is gone, where the same thud left alone still sounds (%s, %s)" % [left, kept])
++
++	cues.reset(23)                             # only the re-run had it: the state, and no event
++	S.game.ko = S.fighters[1]
++	S.game.koT = 0.1
++	var late: Array = _ko_cues(tick(7000, []))
++	var again: int = 0
++	for t in range(100):
++		again += _ko_cues(tick(7001 + t, [])).size()
++	ok(late.size() == 2 and absf(late[0].x - S.fighters[1].x) < 0.01 and again == 0, "a K.O. with no event is played from the state, once, at the loser (%d, %d more)" % [late.size(), again])
++	cues.reset(24)
++	S.game.koT = float(rule.late_s) + 0.1
++	ok(_ko_cues(tick(8000, [])).is_empty(), "an old K.O. found in the state is not played")
++	cues.reset(25)
++	S.game.koT = 0.0
++	tick(9000, [ev("ko", {"winner": 0.0, "loser": 1.0})])
++	S.game.ko = null                           # long after (2v2's rejoin clears it): not a take-back
++	ok(tick(9000 + int(rule.takeback_ticks) + 1, []).filter(func(c): return c.stop_group.begins_with("ko.")).is_empty(), "a K.O. cleared after %d ticks cuts nothing" % int(rule.takeback_ticks))
++	for v in [va, vb, vc, vd]:
++		v.queue_free()
++
++
+ ## Orb plays with the music on (data/music.json, a trial row), and its cues (AudioScore: `music`, no sound of their own) ride on the same list as the
+diff --git a/docs/audio/first-play-sound.md b/docs/audio/first-play-sound.md
+index 5f68855..57f48c9 100644
+--- a/docs/audio/first-play-sound.md
++++ b/docs/audio/first-play-sound.md
+@@ -81 +81,5 @@ Read-back probes for the page's state line: `host.audio_cues.tug.enabled()` and
+ `audio/tools/host_check.gd`: the gain floor for a looped or ambient cue is -40 dB (a bed sits under the hits on purpose: `bed.hi` goes to -28), not -20. Found on the real flip; it only fails with the tug set on. Nothing else.
++
++## The K.O. thud with two PCs (2026-12-13)
++
++A tick is shown before both players' presses are in. The thud (`moment_cues.json` `ko`) is played at once and never held. If the K.O. is taken back within `takeback_ticks`, its tail is faded over `retract_ms`. If only the re-run had the K.O., which sends no event, the thud is played from the state while the K.O. is under `late_s` old. On one PC neither happens.

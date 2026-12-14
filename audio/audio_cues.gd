@@ -131,6 +131,7 @@ func consume(S: SimState, events: Array) -> Array:
 	if moments.enabled():
 		for e in events:
 			moments.on_event(S, e, out)
+		moments.after(S, out)
 	tug.after(S, out)
 	beamtrial.after(S, out)
 	snap.after(S, out)

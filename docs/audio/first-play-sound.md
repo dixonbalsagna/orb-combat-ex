@@ -79,3 +79,7 @@ Read-back probes for the page's state line: `host.audio_cues.tug.enabled()` and 
 ## What changed in files
 
 `audio/tools/host_check.gd`: the gain floor for a looped or ambient cue is -40 dB (a bed sits under the hits on purpose: `bed.hi` goes to -28), not -20. Found on the real flip; it only fails with the tug set on. Nothing else.
+
+## The K.O. thud with two PCs (2026-12-13)
+
+A tick is shown before both players' presses are in. The thud (`moment_cues.json` `ko`) is played at once and never held. If the K.O. is taken back within `takeback_ticks`, its tail is faded over `retract_ms`. If only the re-run had the K.O., which sends no event, the thud is played from the state while the K.O. is under `late_s` old. On one PC neither happens.

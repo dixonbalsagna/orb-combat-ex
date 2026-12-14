@@ -8,12 +8,19 @@ extends RefCounted
 ## absorbed hit, each at its own pitch and level in data/moment_cues.json. The silence while the meteor flies is left as it is (it
 ## stands in for "the silence before a huge hit"). PARKED behind that file's "enabled" (false): off, nothing here runs and audio is
 ## byte-for-byte what it was (no cue, and no draw from the audio stream).
+##
+## TWO PCs: a tick is shown before both players' presses are in, so a K.O. can be taken back, and one that only appears in the re-run sends no
+## event (a re-run's are dropped). The K.O. thud is played at once, never held. Taken back inside ko.takeback_ticks, its tail is faded
+## (ko.retract_ms; the crack has been heard). A K.O. the state has that made no sound, still under ko.late_s old, is played from the state. On
+## one PC neither happens, and the K.O. sounds as it did: each layer only has a group of its own now, to be faded by.
 
 const PATH := "res://audio/data/moment_cues.json"
 
 var cfg: Dictionary = {}
 var cues                                  # AudioCues
 var _meteor_until: int = -1               # a crater until this tick is the meteor's landing
+var _ko_keys: String = ""                 # whose K.O. thud sounded last, while that K.O. stands
+var _ko_tick: int = 0                     # ... and the tick it sounded
 
 
 func _init(p_cues) -> void:
@@ -23,6 +30,8 @@ func _init(p_cues) -> void:
 
 func reset() -> void:
 	_meteor_until = -1
+	_ko_keys = ""
+	_ko_tick = 0
 
 
 func enabled() -> bool:
@@ -44,7 +53,8 @@ func on_event(S: SimState, e, out: Array) -> void:
 					if String(e.text) == "meteor":
 						_meteor_until = S.tick + int(cfg.meteor.within_ticks)
 		"ko":
-			_layers(S, cfg.ko, _slot(S, int(e.loser)), out)
+			var l: int = int(e.loser)
+			_thud(S, S.fighters[l] if l >= 0 and l < S.fighters.size() else S.fighters[0], out)
 		"decisive":
 			var D: Dictionary = cfg.decisive
 			if D.kinds.has(String(e.kind)):
@@ -59,6 +69,41 @@ func on_event(S: SimState, e, out: Array) -> void:
 			if _meteor_until >= S.tick and float(e.energy) >= float(cfg.meteor.min_energy):
 				_meteor_until = -1
 				_layers(S, cfg.meteor, Vector2(float(e.x), float(e.y)), out)
+
+
+## Once a tick, after its events (AudioCues.consume): the K.O. thud against what the match says now. It reads only.
+func after(S: SimState, out: Array) -> void:
+	var R: Dictionary = cfg.ko
+	if _ko_keys != "" and S.tick - _ko_tick <= int(R.takeback_ticks) and not _still_down(S, _ko_keys):
+		for i in range(R.layers.size()):
+			var stop = cues.Cue.new()
+			stop.stop_group = "ko.%d" % i
+			stop.fade_ms = int(R.retract_ms)
+			out.append(stop)
+		_ko_keys = ""
+	var k = S.game.ko
+	if k != null and not S.hordeOn and String(k.keys) != _ko_keys and S.game.koT < float(R.late_s):      # no event came for this one
+		_thud(S, k, out)
+
+
+## The K.O. thud at the fighter who fell, each layer in a group of its own.
+func _thud(S: SimState, f, out: Array) -> void:
+	var at: int = out.size()
+	_layers(S, cfg.ko, Vector2(f.x, f.y), out)
+	for i in range(at, out.size()):
+		out[i].group = "ko.%d" % (i - at)
+	_ko_keys = String(f.keys)
+	_ko_tick = S.tick
+
+
+## Whether the K.O. of the body with these keys still holds. 2v2 with hits across: he is out for the match (the view may have left his fight).
+func _still_down(S: SimState, keys: String) -> bool:
+	if S.stage != null and S.stage.cross:
+		for f in SimStage.bodies(S):
+			if String(f.keys) == keys:
+				return f.out
+		return false
+	return S.game.ko != null and String(S.game.ko.keys) == keys
 
 
 func _slot(S: SimState, slot: int) -> Vector2:
