@@ -327,7 +327,7 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
 **Three more:**
 - **C5:** on Medium, the kit player's heavies "lost with the brawl" (458 of 619 on the baseline) fall to the KO and set-piece cases only. Every flight strike blow that stops a charge is a heavy, or a medium before tick 20.
 - **The stall:** clinch ticks per minute at Easy and Medium, at least halved.
-- **X-06's one-note bands** (`gauntlet-plan.md`): the charge-only pad at most 80% at Easy and at most 55% at Medium.
+- **X-06's one-note bands** (`gauntlet-plan.md`): the charge-only pad at most 80% at Easy and at most 55% at Medium. *(Read 2026-12-13: 98% and 83% walking in. Medium's line stays, Easy's is withdrawn as a gate, and the first lever is the computer's answer: `rulings-2026-12-13.md` §8.)*
   - **This is the risk.** A grab-proof full charge and fewer answers both help a pad that only charges.
   - **QA reads the charge-only pad first, before the clip goes to Orb** (Combat: it already won 60 of 60 on the 9 November build, A-AI-10).
   - **If it fails, the levers in order:**
