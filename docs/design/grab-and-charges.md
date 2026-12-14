@@ -90,7 +90,7 @@ From Encounter's brief 1 report (`docs/director/pending/grab-charge/README.md`, 
   - at half speed (R3), with its armour (E45 before full, C3 at full).
   - If a brawl starts again, it takes the charge back on the same clock (the existing hand-over).
 - **Where it started decides its release.**
-  - A brawl's charge keeps the brawl's release wherever he is: `chargeClose`, 3 bh at the first flash and 6 at full, over at most 12 ticks.
+  - A brawl's charge keeps the brawl's release wherever he is: `chargeClose`, 3 bh at the first flash and 6 at full, over at most 12 ticks. *(2026-12-13: 3 at either stage if he paid to leave, by a dodge or a boost with the stick away: `rulings-2026-12-13.md` §6.)*
   - One started in place (R1) keeps R4 to R6.
   - Room is what buys the long flight. C2's target stays meaningful too: a defender who walked out escapes a charge held too long.
 - **What still ends it:**
