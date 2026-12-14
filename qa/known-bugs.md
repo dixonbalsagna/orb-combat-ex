@@ -336,6 +336,8 @@ Reported through the EP. QA has not reproduced or measured these; each has an ow
 
 Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the held camera reads 0 to 0.5. A held camera **never turns a fail into a pass**: all four stay failed. **Weaker attribution, on the record:** in the towers and the second fight a player had left the held picture during a failing stretch, so those readings miss what was on that player; and in all but one stretch the moving scenery alone reads under the gate, so the moving camera is needed but something drawn over the scenery adds to it.
 
+**Closed 2026-12-13.** Fixed by Camera's calm two-player camera, on main in `20c679aa0`. Rendering's record (`docs/rendering/runs/867107641/calm-two-v2/README.md`; QA read it and did not re-run): all eight clips at both sizes, the four failing clips at 2 or under with no stricter reading over 2, and the open-sky control at 0.5. **The limit:** read on `867107641` plus the patch; no flash clip has been taken of the merged `20c679aa0`, which also has Encounter's later planner and brink changes.
+
 ### GB-025: Pile-On with one player is over the flash gate in one fight in the pale town
 
 **Found by:** Rendering at the look gate of two Camera patches, 2026-12-12 (`docs/rendering/runs/d2df50811/camera-two-parks/README.md`); entered by QA the same day. Not reported by Orb. **Not re-run by QA.**
@@ -362,6 +364,18 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **Found by:** QA's review of the testers' guide, 2026-12-13. By reading the code, not run.
 **What:** with no controller connected the prompt says player two presses **T** to join, but T is a developer key (`render/core/main.gd`, `"KeyT"`, only with `dev_keys`) and is in no keyboard layout. In a build with `dev_keys` off (main, a testers' package) the press does nothing. In Orb's builds it works.
 **Severity:** S3 for a testers' package. **Owner:** UI with Controls. **Horizon:** friends' build. **Closing step:** in a build with `dev_keys` off, the prompt either names something that joins or does not show.
+
+### GB-029: over a network, the end of a match or a Pile-On run can be shown wrongly on one PC after a late press
+
+**Found by:** Netcode, 2026-12-13, **by reading; not reproduced** (`docs/net/own-ending.md`). Entered by QA the same day. Not reported by Orb.
+
+**What:** a PC plays ahead on a guess and draws a tick's events from its first run only, and the result card waits for an event. If the other player's late press changes how the run ends, one PC can (a) open the result card for an end that was taken back, which pauses both PCs with no Resume, so the way out is Main menu or Quit, or (b) show no result card for an end that did happen. The state itself agrees on both PCs. One PC is not affected.
+
+**Where:** a Pile-On run today, in the copy Orb plays (`20c679aa`). The end of a match by your own blow has the same weakness; that switch (`ownEnding`) is off on main and stays out of any copy two PCs play until the fix is in.
+
+**How often:** it takes a press more than 2 ticks late at the last moment. Netcode's estimate, not measured: under 1 run in 100, a few in 100 while the old PC hitches. A saved match lists its corrections.
+
+**Severity:** S2 (the end of the run misleads, or both players are held). **Owner:** UI (the fix, parked and not yet tested: `docs/ui/pending/end-from-state/`), with Netcode. **Horizon:** private (Orb's two-PC games). **Closing step:** UI's nine rows fail on main and pass with the fix, and a staged late press that changes the end shows the right result on both PCs.
 
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
