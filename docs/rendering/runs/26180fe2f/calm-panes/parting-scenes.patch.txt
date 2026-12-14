@@ -1,0 +1,507 @@
+diff --git a/docs/rendering/README.md b/docs/rendering/README.md
+index 0769b78..86b54ef 100644
+--- a/docs/rendering/README.md
++++ b/docs/rendering/README.md
+@@ -84,7 +84,7 @@ Main            Node3D               core/main.gd         the frame loop, input,
+ 
+ ## How it draws
+ 
+-- **Camera.** A perspective camera with a 30° vertical FOV looks straight down -z. For the reference camera's x, y and zoom z (pixels per world unit, `sim/core/view/camera.gd`), the rig places the camera at distance `vh / (2 z tan(fov/2))`. On the fighter plane (z = 0) a point therefore lands on the prototype's `w2s()` pixel exactly. Things in front of or behind that plane get perspective parallax: the ground, buildings and trees. Screen shake is the fx consumer's `shake`, with jitter drawn once per tick from the `camera` stream.
++- **Camera.** A perspective camera with a 30° vertical FOV looks straight down -z. For the reference camera's x, y and zoom z (pixels per world unit, `sim/core/view/camera.gd`), the rig places the camera at distance `vh / (2 z tan(fov/2))`. On the fighter plane (z = 0) a point therefore lands on the prototype's `w2s()` pixel exactly. **On the tile ground that holds only at the middle of the view:** the world is round there, and a body at height h is drawn 1 + h / 24,446 times as far from the middle (9% at 30 body heights, 40% at 130). `render/tools/drawn_place.gd` gives the place a body is drawn at (2026-12-13). Things in front of or behind that plane get perspective parallax: the ground, buildings and trees. Screen shake is the fx consumer's `shake`, with jitter drawn once per tick from the `camera` stream.
+ - **Floating origin and the seam.** Everything is placed relative to the camera's wrapped x, so the camera sits at x = 0 and no coordinate grows large. World-anchored content (ground, water, buildings, trees, crowd) is built once per match over x in [0, 9600). It is drawn as identical copies at `k * W - cam.x`, sharing meshes and MultiMeshes: the ground and water for k = -2 to 2 (`PLANET_COPIES`, because the horizon is wide), the props for k = -1 to 1. The seam is therefore invisible by construction, and a view wider than the planet (tiny zoom on an ultra-wide or phone screen) shows everything wherever it appears. Fighters, beams and particles are placed by the shortest arc `sdx(cam.x, x)`. A beam is laid out from its tail along its direction, so one crossing the seam stays in one piece.
+ - **Terrain.** The ground is one surface of static meshes: per column, a top face from past the camera back to the horizon. The vertex shader reads heights from a float data texture (layout in `ground_field.gd`). The planet view re-uploads the texture only when `S.deform` changes, so craters never rebuild geometry. Crater, sea-floor and biome colours come from the same data, and water is drawn only where the base terrain is below sea level (the sim's `seaAt` rule).
+ - **Props.** Buildings, trees and civilians are MultiMeshes, one draw call per kind per copy. A building is a few parts of one box mesh, its roof among them (`lanes-look.md`). Only instances whose building, tree or ground changed are updated. The sim has civilians only as counts per building, so the greybox stands `popAlive` figures around each building. Where each one stands, the tree depths, and each civilian's shirt and skin tone come from render-side streams seeded from the fixed world seed, never from the sim stream.
+@@ -708,6 +708,8 @@ All commands run from the repo root; each exits 0 on success.
+ | Cue check | `godot --headless --path . --script res://render/tools/cue_check.gd -- --profile=spaced` | passed (46 checks over two full matches; hash with and without the poses) |
+ | Outline check | `godot --headless --path . --script res://render/tools/outline_check.gd` (in CI) | passed on main's data and in Orb's full state (2026-12-12): in a one-on-one and a Pile-On, every copy of a corner of every fighter's mesh is pushed alike, every face moves out by the full width, and every part is closed; three planted faults are caught. It reads the meshes and needs no window; the outline shaders themselves are not covered (its header) |
+ | Tile check | `godot --headless --path . --script res://render/tools/tile_check.gd` (in CI) | passed on main's data and in Orb's full state (2026-12-12): the ground's tiles hold the sim's own ground to 0.005 units at their nodes, at the start, on flat land, on the steepest place of the line and round fresh marks there; three planted faults are caught |
++| Drawn place check | `godot --headless --path . --script res://render/tools/drawn_place_check.gd` (in CI) | passed (2026-12-13): `DrawnPlace` gives where a body is drawn within 3 px of eleven captured pictures (the middle one; 16 at worst, where the head leans), and within 0.001 px of the engine's own lens; the flat sum misses the same pictures by 184 px or more high up |
++| Two-player read (a reading, not a check) | `godot --headless --path . --script res://render/tools/two_player_read.gd -- --scene=pileon2apart --without=<a SplitRig switch>` | in Orb's full state: who is drawn off the picture, sizes, what the interface covers and sudden moves, the camera as it ships beside the same one with a switch off |
+ | Sky check | `godot --headless --path . --script res://render/tools/sky_check.gd` (with a window it also compares pictures of the reaction switched on) | passed headless: 35 checks (the reaction is off by default; `--skyreact`; the pattern's place across the seam; the world light: the data's own per key scaled by `WORLD_LIGHT`, the mood on top, handed to every layer's material; the reference at 0.7 after Art's night-to-dawn fix). The 10 picture checks were last run on 8fd6aba |
+ | Flash register check | `godot --headless --path . --script res://render/tools/flash_reg_check.gd` | passed: 35 checks (three matches of 3,600 ticks in the split screen keep the weighted register's four limits; a mash; UI's Reduce flashing option; the camera's scale and each source's weight; the weighted rule through the host's ask; head flash pulses; the divider's ask through `flash_fn`; a beam's and a clash's one rise and one fall, and the calm beam; the pan haze, off unless switched on, and the whip haze, on), and a note that the hub has no charge settings yet |
+ | Lane check | `godot --headless --path . --script res://render/tools/lane_check.gd` | passed: 10 checks (the colour-blind presets: nothing remapped with the option off, each fighter's aura colour is UI's lane colour under a preset on the same views (nothing rebuilt), body colours left alone; the safe-area insets from CSS and from a phone's safe rectangle), with notes where UI's lane colour is not Art's preset |
+diff --git a/render/tools/drawn_place.gd b/render/tools/drawn_place.gd
+new file mode 100644
+index 0000000..358c957
+--- /dev/null
++++ b/render/tools/drawn_place.gd
+@@ -0,0 +1,33 @@
++class_name DrawnPlace
++## Where a body is DRAWN on the screen (Rendering, 2026-12-13). Not SplitFrame.screen_pos: that is the camera's sum, for a flat world, and the tile ground stands on a round one. The shaders (bend.gdshaderinc
++## globe_place, ortho.gdshaderinc) put a body at height h on its own ray from the planet's middle, so it is drawn (1 + h / R) times as far across from the middle of the view as the flat sum says, and a little
++## lower. At 30 body heights up that is 9%, at 130 it is 40%: enough to be off the screen while the camera counts him in (docs/rendering/runs/26180fe2f/calm-panes). Every reading of what the player sees
++## uses this; the camera's sum beside it shows how far the camera is out. It copies the shader's text and calls nothing of the camera's, so a fault in either shows (drawn_place_check.gd).
++## Headless tools only: no frame of the game calls it.
++
++
++## The screen point `up` units above the feet of a body at (x, y, z), as pane i draws it. (The lift that keeps a body's feet on the drawn ground is left out: a few units, up and down, within 150 units of the ground.)
++static func at(fr: SplitFrame, i: int, x: float, y: float, z: float = 0.0, up: float = 0.0) -> Vector2:
++	var r: float = SimConst.W / TAU                       # RenderTileField's R; RenderTileGround.share is 1 in play
++	var a: float = SimWrap.sdx(fr.cam_x[i], x) / r
++	var b: float = z / r
++	var h: float = r + y
++	# the pivot goes round the planet; the body keeps its shape above it
++	return _lens(fr, i, Vector3(h * cos(b) * sin(a), h * cos(b) * cos(a) - r + up, h * sin(b)))
++
++
++## CameraRig's lens (frame()): `dist` from the focus plane's point at the picture's middle, tipped down by the pitch.
++static func _lens(fr: SplitFrame, i: int, w: Vector3) -> Vector2:
++	var t: float = tan(deg_to_rad(RenderLook.FOV_DEG) * 0.5)
++	var zoom: float = fr.cam_z[i]
++	var d: float = fr.vh / (2.0 * zoom * t)
++	var p: float = deg_to_rad(fr.pitch)
++	var v := Vector3(w.x, w.y - (fr.cam_y[i] + 0.2 * fr.vh / zoom + d * sin(p)), w.z - (d * cos(p) + fr.focus_z[i]))
++	var depth: float = maxf(-v.y * sin(p) - v.z * cos(p), 1.0)
++	var f: float = fr.vh * 0.5 / t
++	return Vector2(fr.vw * 0.5 + v.x * f / depth, fr.vh * 0.5 - (v.y * cos(p) - v.z * sin(p)) * f / depth)
++
++
++## Whether that point is in a picture the player sees: on the screen, and on pane i's side of the dividing line.
++static func shown(fr: SplitFrame, i: int, q: Vector2) -> bool:
++	return fr.shows(i) and q.x >= 0.0 and q.x <= fr.vw and q.y >= 0.0 and q.y <= fr.vh and (not fr.shows(1 - i) or (fr.weight1(q) >= 0.5) == (i == 1))
+diff --git a/render/tools/drawn_place.gd.uid b/render/tools/drawn_place.gd.uid
+new file mode 100644
+index 0000000..434966d
+--- /dev/null
++++ b/render/tools/drawn_place.gd.uid
+@@ -0,0 +1 @@
++uid://cmcr3hat5n4w3
+diff --git a/render/tools/drawn_place_check.gd b/render/tools/drawn_place_check.gd
+new file mode 100644
+index 0000000..144b4a4
+--- /dev/null
++++ b/render/tools/drawn_place_check.gd
+@@ -0,0 +1,88 @@
++extends SceneTree
++## DrawnPlace (drawn_place.gd, where a body is drawn on the screen) against three things it does not read:
++##   picture   player one's hair in captured frames of the web build (docs/rendering/runs/26180fe2f/calm-panes, main at 26180fe2f): the middle row within NEAR px across, every one within FAR (the head sways)
++##   flat      the negative control: the same points by the flat sum, the one the camera used until 2026-12-13. High up it must miss by over 150 px, or the rows prove nothing
++##   lens      the engine's own unproject_position through a real CameraRig, straight and pitched, with the focus plane at 0 and off it, within 0.1 px
++##   shader    the lines it copies still stand in the shaders, and the planet is drawn at its true radius
++##   bash tools/godot-run.sh --headless --path . --script res://render/tools/drawn_place_check.gd
++const NEAR: float = 3.0
++const FAR: float = 20.0
++const HAIR: float = 66.0      # the middle of the hair, above the feet
++## [cam_x, cam_y, cam_z, the player's x, y, his depth; the hair in the picture, px], 1280 by 720, no pitch. The first five about 219 body heights up, the rest 27 to 53.
++const SEEN: Array = [
++	[78194.5, 16027.3, 0.4267, 78988.9, 16310.5, 0.0, 1202.1, 365.0], [78491.3, 16141.3, 0.4298, 79135.4, 16444.3, 0.0, 1102.6, 345.8], [78431.8, 16217.7, 0.4548, 79122.1, 16485.5, 0.0, 1164.3, 355.7],
++	[78615.7, 16274.4, 0.5507, 79108.2, 16490.9, 0.0, 1094.8, 349.6], [78674.4, 16300.8, 0.605, 79127.5, 16495.2, 0.0, 1099.3, 350.1],
++	[69267.4, 2970.4, 0.5393, 68568.7, 3055.3, 0.0, 216.6, 426.8], [70130.5, 2161.3, 0.4408, 69438.5, 2394.1, 0.0, 289.0, 378.0], [69816.2, 2008.2, 0.7818, 69701.2, 2023.1, 0.0, 542.9, 441.9],
++	[66599.2, 3168.8, 0.4298, 65493.9, 3251.1, 0.0, 101.7, 452.4], [67820.2, 3093.6, 0.4398, 66934.5, 3166.9, 0.0, 216.0, 448.6], [71484.8, 3990.2, 0.8594, 71486.8, 3995.4, 0.0, 639.7, 434.3],
++]
++const HIGH: int = 5
++const LINES: Array = [
++	["res://render/shaders/bend.gdshaderinc", ["float xr = w.x / globe_r;", "float zr = w.z / globe_r;", "vec3 d = vec3(cz * sin(xr), cz * cos(xr), sin(zr));", "float rr = globe_r + y;", "return vec4(rr * d.x, rr * d.y - globe_r, rr * d.z, 1.0);"]],
++	["res://render/shaders/ortho.gdshaderinc", ["ca = proj * (view * globe_place(anchor));", "vec4 c = ca + vec4(proj[0][0] * d.x, proj[1][1] * d.y, 0.0, 0.0);"]],
++]
++var fails: int = 0
++
++
++func _row(name: String, ok: bool, said: String) -> void:
++	print("%s  %s: %s" % ["ok   " if ok else "FAIL ", name, said])
++	fails += 0 if ok else 1
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var fr := SplitFrame.new()
++	var miss: Array = []
++	var tall: Array = []
++	var flat: Array = []
++	var cam: Array = []
++	for r in SEEN:
++		fr.cam_x[0] = r[0]
++		fr.cam_y[0] = r[1]
++		fr.cam_z[0] = r[2]
++		var q: Vector2 = DrawnPlace.at(fr, 0, r[3], r[4], r[5], HAIR)
++		miss.append(absf(q.x - r[6]))
++		tall.append(absf(q.y - r[7]))
++		flat.append(absf(SimWrap.sdx(r[0], r[3]) * r[2] + 640.0 - r[6]))
++		cam.append(fr.screen_pos(0, r[3], r[4] + HAIR, r[5]).distance_to(q))
++	var mid: Array = miss.duplicate()
++	mid.sort()
++	_row("picture", mid[mid.size() / 2] < NEAR and mid[-1] < FAR and tall.max() < FAR, "%d points, the middle one %.1f px out across, the worst %.1f; up and down %.1f at most" % [SEEN.size(), mid[mid.size() / 2], mid[-1], tall.max()])
++	_row("flat", flat.slice(0, HIGH).min() > 150.0, "the flat sum misses the high ones by %.0f px or more, the others by up to %.0f" % [flat.slice(0, HIGH).min(), flat.slice(HIGH).max()])
++	print("      (for the record: SplitFrame.screen_pos is up to %.0f px from where these are drawn)" % cam.max())
++	var vp := SubViewport.new()
++	vp.size = Vector2i(1280, 720)
++	root.add_child(vp)
++	var rig := CameraRig.new()
++	vp.add_child(rig)
++	await process_frame
++	var worst: float = 0.0
++	var n: int = 0
++	for pitch in [0.0, 8.0, -8.0, 20.0]:
++		for focus in [0.0, 140.0, -90.0]:
++			for z in [0.3, 0.6, 1.1]:
++				fr.cam_x[0] = 153000.0   # (the seam is inside the view)
++				fr.cam_y[0] = 2500.0
++				fr.cam_z[0] = z
++				fr.pitch = pitch
++				fr.focus_z[0] = focus
++				rig.frame(2500.0, z, Vector2.ZERO, 720.0, pitch, focus)
++				for p in [Vector3(-400.0, 2450.0, 0.0), Vector3(900.0, 2900.0, 0.0), Vector3(150.0, 2300.0, -260.0), Vector3(-700.0, 3000.0, 180.0)]:
++					var a: float = p.x / (SimConst.W / TAU)
++					var b: float = p.z / (SimConst.W / TAU)
++					var h: float = SimConst.W / TAU + p.y
++					var w := Vector3(h * cos(b) * sin(a), h * cos(b) * cos(a) - SimConst.W / TAU, h * sin(b))
++					worst = maxf(worst, rig.unproject_position(w).distance_to(DrawnPlace.at(fr, 0, SimWrap.wrap(153000.0 + p.x), p.y, p.z)))
++					n += 1
++	_row("lens", worst < 0.1, "%d points through the engine's camera, %.4f px out at most" % [n, worst])
++	var gone: Array = []
++	for e in LINES:
++		var text: String = FileAccess.get_file_as_string(e[0])
++		for l in e[1]:
++			if not text.contains(l):
++				gone.append("%s: %s" % [e[0].get_file(), l])
++	_row("shader", gone.is_empty() and RenderTileGround.share == 1.0, "the copied lines stand, the planet is drawn at its true radius" if gone.is_empty() and RenderTileGround.share == 1.0 else "read DrawnPlace again: %s, share %.2f" % [str(gone), RenderTileGround.share])
++	print("drawn place check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
++	quit(0 if fails == 0 else 1)
+diff --git a/render/tools/drawn_place_check.gd.uid b/render/tools/drawn_place_check.gd.uid
+new file mode 100644
+index 0000000..c74dc64
+--- /dev/null
++++ b/render/tools/drawn_place_check.gd.uid
+@@ -0,0 +1 @@
++uid://5ix6cvljmuai
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index b92943f..0fc3b6b 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -34,10 +34,10 @@ const SCENARIOS: Array = ["mash", "mashcity", "clash", "signature", "signatureci
+ const SEED: int = 12345
+ ## Film scenes (clips for people, not Tools' worst cases; tools/clips): not in SCENARIOS, so the flash check's lists stay as sources.json has them (tools/flash/selftest.js). Which slots are the AI's (true) in each.
+ ## `plain` is the match as the headless tools play it (AI against AI, nothing staged into it): the scene for showing in the web build what a headless tool found. Every other AI scene writes into its match.
+-const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false]}
++const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "pileon2apart": [false, false], "pileon2scatter": [false, false]}
+ ## The Pile-On clips (docs/rendering/pending/pileon-clips; tools/flash/sources.json pileonClips): one player or two on a scripted pad, in the mode Orb plays. Page words: planet=N and touch=N (the fixed
+ ## first planet without them), sky=KEY (main's own). Read only in Orb's full state: a build without it is refused, or a pass would be a pass of another game. The rows the scene rests on, [file, keys]:
+-const PILEON: Array = ["pileon1", "pileon2"]
++const PILEON: Array = ["pileon1", "pileon2", "pileon2apart", "pileon2scatter"]   # the last two: two players who part (_part), so the split screen opens; in pileon2 it never does
+ const PILEON_STATE: Array = [
+ 	["data/camera/swing.json", ["pieces", "pileOnCalm"]], ["data/director/interrupts.json", ["target", "enabled"]], ["data/fight/horde.json", ["flight", "enabled"]],
+ 	["data/biomes/roof.json", ["enabled"]], ["data/biomes/packland.json", ["enabled"]],
+@@ -387,8 +387,8 @@ func _walk(S: SimState, near: float) -> void:
+ ## The inputs and the staging for tick t of a scenario.
+ func drive(sc: String, t: int, S: SimState) -> void:
+ 	match sc:
+-		"pileon1", "pileon2":      # the Pile-On clips: each player on his own scripted pad (PadMix)
+-			main.host.film_in = [_pad_intent(S, _pads[0], t), _pad_intent(S, _pads[1], t) if _pads.size() > 1 else null]
++		"pileon1", "pileon2", "pileon2apart", "pileon2scatter":      # the Pile-On clips: each player on his own scripted pad (PadMix)
++			main.host.film_in = _pileon_in(S, sc, t)
+ 		"beamduel":     # Camera's film scene: both charge, a signature, the answer, the beam struggle (_duel)
+ 			_duel(t, S)
+ 		"mash":         # both human, walking into reach and mashing light, with a heavy now and then
+@@ -808,11 +808,53 @@ func _pileon_setup(sc: String, seed: int) -> Dictionary:
+ 		su["planet"] = int(_page_kv("planet"))
+ 		su["touch"] = int(_page_kv("touch")) if _page_kv("touch") != "" else 3
+ 	_pads = [PadMix.new(0, seed * 31)]
+-	if sc == "pileon2":
++	if sc != "pileon1":
+ 		_pads.append(PadMix.new(1, seed * 31 + 7))
+ 	return su
+ 
+ 
++## What the two pads hold at tick t. Each pad is asked once a tick: it remembers its last press, so a second ask in the same tick would swallow the blow.
++func _pileon_in(S: SimState, sc: String, t: int) -> Array:
++	var held: Array = [_pad_intent(S, _pads[0], t), _pad_intent(S, _pads[1], t) if _pads.size() > 1 else null]
++	if sc != "pileon2apart" and sc != "pileon2scatter":
++		return held
++	return [_part(S, sc, 0, t, held[0]), _part(S, sc, 1, t, held[1])]
++
++
++## Two players who part on purpose (2026-12-13: until then no clip had ever read a parting). Only the flying changes; a player who isn't parting or coming back does what his pad holds.
++##   pileon2apart    every 8 s the two fly apart for 1.6 s, fight their own enemies for 3 s, come back for 2 s and fight on together
++##   pileon2scatter  each by himself, every second and a half: one time in five he breaks away left, one in five right, one in ten up; over 60 body heights apart, both come back
++func _part(S: SimState, sc: String, s: int, t: int, held: SimIntent) -> SimIntent:
++	var me = S.fighters[s]
++	var other = S.fighters[1 - s]
++	if me.out or other.out or t < 60:
++		return held
++	var dx: float = SimWrap.sdx(me.x, other.x)
++	var home: Array = [signf(dx) if dx != 0.0 else -1.0, clampf((other.y - me.y) / 400.0, -1.0, 1.0), absf(dx) > 900.0]
++	var go: Array = []
++	if sc == "pileon2apart":
++		var q: int = t % 480
++		if q < 96:
++			go = [-1.0 if s == 0 else 1.0, 0.35 if s == 0 else -0.1, q > 8]
++		elif q >= 276 and q < 396 and absf(dx) > 220.0:
++			go = home
++	elif absf(dx) > 4500.0:
++		go = home
++	else:
++		var u: float = SimRng.keyed(int(_pads[0].seed / 31) * 97 + s, "part", t / 90)
++		if u < 0.4:
++			go = [-1.0 if u < 0.2 else 1.0, 0.2, true]
++		elif u < 0.5:
++			go = [0.2 if s == 0 else -0.2, 1.0, true]
++	if go.is_empty():
++		return held
++	var i := SimIntent.new()
++	i.mx = go[0]
++	i.my = go[1]
++	i.dash = go[2]
++	return i
++
++
+ ## "" when the build's data holds every row the scene rests on (PILEON_STATE), else what is off: capture-web.mjs stops on it.
+ func _pileon_state() -> String:
+ 	var off: Array = []
+diff --git a/render/tools/two_player_read.gd b/render/tools/two_player_read.gd
+new file mode 100644
+index 0000000..f900f15
+--- /dev/null
++++ b/render/tools/two_player_read.gd
+@@ -0,0 +1,242 @@
++extends SceneTree
++## Two players in a Pile-On, the camera read by numbers: the camera as it ships, and beside it the same camera with a switch off, on the SAME matches, a tick at a time. A reading, not a check: it passes
++## nothing. Where a fighter is comes from DrawnPlace (what the player sees), never from the camera's own sum; that sum stands beside it, so a camera that is out about where a body is drawn shows as that.
++##   bash tools/godot-run.sh --headless --path . --script res://render/tools/two_player_read.gd -- [--scene=pileon2|pileon2apart|pileon2scatter] [--without=calm_two,calm_panes+calm_two] [--from=1 --to=9
++##     --ticks=1920 --planet=7 --touch=3] [--each] [--dump=<file start>]
++## In Orb's full state (node tools/orb-state.mjs <scratch copy>). The scenes are the flash clips' own (flash_capture.gd, the same seeds and pads), Reduce flashing on, 1280 by 720. --without: switches of SplitRig, one more
++## camera a comma, + for several off at once. --each: every spell a player is off the picture. Read, for each camera:
++##   off       a player is drawn in no picture: in one view, while the split opens or closes, and open; the longest spell in ticks; then the same by the camera's own sum
++##   by height the split open: the share of ticks a player is drawn off the picture, by his height over the sea in body heights
++##   out       the most the camera's sum misses a body that is drawn on the picture by, in pixels, and the nine-tenths value
++##   size      the fighter's height, % of the whole picture's: the middle value, the smallest tenth, the smallest; one view, and a half
++##   together  in one view with the two within 6 body heights: the share of ticks under 7%, and the longest run
++##   covered   a player's chest is under the interface (his own column in a half; either's in one view). Read off captures at this size: if the interface moves, so must MAP, LEFT and RIGHT
++##   still     the picture didn't move this tick (under a fifth of a pixel, the zoom under a twentieth of a percent): one view, and a half
++##   jolts     the change of a picture's speed in a tick, screen widths a second, cuts aside: over 0.5, 1 and 2, and the sharpest; in one view, opening or closing, and open
++const VW: float = 1280.0
++const VH: float = 720.0
++const BH: float = CamParams.BODY_H
++const WHERE: Array = ["one view", "opening", "open"]
++const BANDS: Array = [0, 40, 70, 100, 130, 170, 400]
++const MAP: Vector3 = Vector3(123.0, 199.0, 70.0)                                                         # the planet map: its middle and its radius
++const LEFT: Array = [Rect2(50, 32, 256, 68), Rect2(50, 390, 186, 27), Rect2(50, 425, 228, 145)]          # player one's plate, row of buttons and hints
++const RIGHT: Array = [Rect2(976, 32, 252, 68), Rect2(833, 127, 396, 124), Rect2(1044, 392, 186, 27)]     # player two's
++
++var seed: int = 0
++var each: bool = false
++
++
++func _rig(S: SimState, off: Array) -> SplitRig:
++	var r := SplitRig.new()
++	r.swing_view = CamPlaces.piece("swingView")
++	r.peak_launch = CamPlaces.piece("peakLaunch")
++	r.launch_director = CamPlaces.piece("launchDirector")
++	r.close_brawl = CamPlaces.piece("closeBrawl")
++	r.readable = CamPlaces.piece("readable")
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.follow_through = CamPlaces.piece("followThrough")
++	r.flight_reveal = CamPlaces.piece("flightReveal")
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	for k in off:
++		r.set(k, false)
++	r.reset(S, VW, VH)
++	return r
++
++
++func _tally() -> Dictionary:
++	var bands: Array = []
++	for i in range(BANDS.size() - 1):
++		bands.append([0, 0])
++	return {"ticks": [0, 0, 0], "off": [0, 0, 0], "sum": [0, 0, 0], "run": 0, "longest": 0, "spells": [], "last": [null, null], "bands": bands, "out": [], "h1": [], "h2": [], "near": 0, "small": 0, "srun": 0, "slong": 0, "cov": [0, 0, 0],
++		"still": [0, 0], "halves": 0, "opens": 0, "was": false, "j": [[0, 0, 0], [0, 0, 0], [0, 0, 0]], "sharp": [0.0, 0.0, 0.0], "where": ["", "", ""], "at": [null, null], "v": [Vector2.ZERO, Vector2.ZERO]}
++
++
++static func _under(q: Vector2, boxes: Array, map: bool) -> bool:
++	return (map and q.distance_to(Vector2(MAP.x, MAP.y)) < MAP.z) or boxes.any(func(b): return b.has_point(q))
++
++
++func _read(S: SimState, fr: SplitFrame, r: Dictionary) -> void:
++	var two: bool = fr.shows(0) and fr.shows(1)
++	var w: int = 0 if not two else (2 if fr.sep >= 0.999 else 1)
++	r.ticks[w] += 1
++	r.opens += 1 if two and not r.was else 0
++	r.was = two
++	var gone: bool = false
++	var under: bool = false
++	for k in range(2):
++		var f = S.fighters[k]
++		if f.out:
++			continue
++		var on: bool = false      # drawn in a picture
++		var sum: bool = false     # ... by the camera's own sum
++		for p in range(2):
++			if fr.shows(p):
++				var d: Vector2 = DrawnPlace.at(fr, p, f.x, f.y, float(f.z), CamParams.CHEST)
++				var c: Vector2 = fr.screen_pos(p, f.x, f.y + CamParams.CHEST, float(f.z))
++				on = on or DrawnPlace.shown(fr, p, d)
++				sum = sum or DrawnPlace.shown(fr, p, c)
++				if DrawnPlace.shown(fr, p, d):
++					r.out.append(d.distance_to(c))
++					if w == 0:
++						under = under or _under(d, LEFT + RIGHT, true)
++					elif w == 2 and p == k:
++						r.cov[1 + k] += 1 if _under(d, LEFT if k == 0 else RIGHT, k == 0) else 0
++		if w == 2:
++			for i in range(BANDS.size() - 1):
++				if f.y / BH >= BANDS[i] and f.y / BH < BANDS[i + 1]:
++					r.bands[i][0] += 1
++					r.bands[i][1] += 0 if on else 1
++		r.sum[w] += 0 if sum else 1
++		if not on:
++			r.off[w] += 1
++			gone = true
++			var last = r.last[k]   # his last spell, while it is this match's and under four ticks old
++			if last != null and last[0] == seed and S.tick - last[3] <= 3:
++				last[3] = S.tick
++			else:
++				r.last[k] = [seed, k, S.tick, S.tick, f.y / BH]
++				r.spells.append(r.last[k])
++	r.run = r.run + 1 if gone else 0
++	r.longest = maxi(r.longest, r.run)
++	if w == 0:
++		var A = S.fighters[0]
++		var B = S.fighters[1]
++		var tall: float = 100.0 * BH * fr.cam_z[0] / VH
++		var near: bool = not A.out and not B.out and maxf(absf(SimWrap.sdx(A.x, B.x)), absf(A.y - B.y)) <= 6.0 * BH
++		r.h1.append(tall)
++		r.cov[0] += 1 if under else 0
++		r.near += 1 if near else 0
++		r.small += 1 if near and tall < 7.0 else 0
++		r.srun = r.srun + 1 if near and tall < 7.0 else 0
++		r.slong = maxi(r.slong, r.srun)
++	for p in range(2):
++		if not fr.shows(p):
++			r.at[p] = null
++			continue
++		var c := Vector3(fr.cam_x[p], fr.cam_y[p], fr.cam_z[p])
++		if w == 2:
++			r.h2.append(100.0 * BH * c.z / VH)
++			r.halves += 1
++		if r.at[p] == null or fr.cut:
++			r.v[p] = Vector2.INF
++		else:
++			var o: Vector3 = r.at[p]
++			var v := Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y) * c.z / VW * 60.0
++			if w != 1 and v.length() * VW / 60.0 < 0.2 and absf(c.z / o.z - 1.0) < 0.0005:
++				r.still[0 if w == 0 else 1] += 1
++			if r.v[p] != Vector2.INF:
++				var d: float = (v - r.v[p]).length()
++				for q in range(3):
++					r.j[w][q] += 1 if d > [0.5, 1.0, 2.0][q] else 0
++				if d > r.sharp[w]:
++					r.sharp[w] = d
++					r.where[w] = "seed %d t%d half %d" % [seed, S.tick, p + 1]
++			r.v[p] = v
++		r.at[p] = c
++
++
++static func _three(a: Array) -> String:
++	var h: Array = a.duplicate()
++	h.sort()
++	return "none" if h.is_empty() else "%.1f, %.1f, %.1f" % [h[h.size() / 2], h[h.size() / 10], h[0]]
++
++
++func _print(name: String, r: Dictionary) -> void:
++	var o: Array = r.out.duplicate()
++	o.sort()
++	print("%s: ticks %s, the split opens %d times" % [name, str(r.ticks), r.opens])
++	print("   off %s, longest %d | by the camera's own sum %s" % [str(r.off), r.longest, str(r.sum)])
++	var rows: PackedStringArray = []
++	for i in range(r.bands.size()):
++		if r.bands[i][0] > 0:
++			rows.append("%d to %d: %.1f%% of %d" % [BANDS[i], BANDS[i + 1], 100.0 * r.bands[i][1] / r.bands[i][0], r.bands[i][0]])
++	print("   by height, open: %s" % ("none" if rows.is_empty() else " | ".join(rows)))
++	print("   out: the camera's sum misses a drawn body by %.0f px at most, nine tenths under %.0f" % [o[-1] if not o.is_empty() else 0.0, o[int(0.9 * (o.size() - 1))] if not o.is_empty() else 0.0])
++	print("   size: one view %s; a half %s | together, under 7%%: %.1f%%, longest %d" % [_three(r.h1), _three(r.h2), 100.0 * r.small / maxf(1.0, r.near), r.slong])
++	print("   covered: one view %.1f%%; player one in his half %.1f%%, player two %.1f%% | still: one view %.0f%%, a half %.0f%%" % [100.0 * r.cov[0] / maxf(1.0, r.ticks[0]), 100.0 * r.cov[1] / maxf(1.0, r.ticks[2]),
++		100.0 * r.cov[2] / maxf(1.0, r.ticks[2]), 100.0 * r.still[0] / maxf(1.0, r.ticks[0]), 100.0 * r.still[1] / maxf(1.0, r.halves)])
++	for w in range(3):
++		print("   jolts, %-8s over 0.5, 1, 2: %s, sharpest %.2f %s" % [WHERE[w], str(r.j[w]), r.sharp[w], r.where[w]])
++	if each:
++		for g in r.spells:
++			print("      off: seed %d P%d t%d to %d, %.0f body heights up" % [g[0], g[1] + 1, g[2], g[3], g[4]])
++
++
++func _initialize() -> void:
++	var o := {"from": 1, "to": 9, "ticks": 1920, "planet": 7, "touch": 3}
++	var scene: String = "pileon2apart"
++	var dump: String = ""
++	var cams: Array = [["as it ships", []]]
++	for a in OS.get_cmdline_user_args():
++		each = each or a == "--each"
++		if a.begins_with("--scene="):
++			scene = a.substr(8)
++		elif a.begins_with("--dump="):
++			dump = a.substr(7)
++		elif a.begins_with("--without="):
++			for c in a.substr(10).split(","):
++				cams.append(["without " + c, Array(c.split("+"))])
++		for k in o:
++			if a.begins_with("--%s=" % k):
++				o[k] = int(a.split("=")[1])
++	var probe := SplitRig.new()
++	for c in cams:
++		for k in c[1]:
++			if not (probe.get(k) is bool):
++				print("two_player_read FAILED: SplitRig has no switch called %s" % k)
++				quit(1)
++				return
++	if not FlashCapture.PILEON.has(scene) or scene == "pileon1":
++		print("two_player_read FAILED: no two-player scene called %s" % scene)
++		quit(1)
++		return
++	var hook := FlashCapture.new(null)
++	var state: String = hook._pileon_state()
++	if state != "":
++		print("two_player_read FAILED: %s" % state)
++		quit(1)
++		return
++	var all: Array = cams.map(func(_c): return _tally())
++	for sd in range(o.from, o.to):
++		seed = sd
++		var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, sd, true)
++		su["planet"] = o.planet
++		su["touch"] = o.touch
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, RenderTileGround.setup_of(su))
++		if not S.hordeOn:
++			print("two_player_read FAILED: seed %d is no Pile-On" % sd)
++			quit(1)
++			return
++		S.out.fx.clear()
++		S.out.feed.clear()
++		hook._pads = [FlashCapture.PadMix.new(0, sd * 31), FlashCapture.PadMix.new(1, sd * 31 + 7)]
++		var rigs: Array = cams.map(func(c): return _rig(S, c[1]))
++		for r in all:
++			r.at = [null, null]
++			r.was = false
++			r.run = 0
++			r.srun = 0
++		var rows: PackedStringArray = []
++		for t in range(o.ticks):
++			SimCore.step(S, hook._pileon_in(S, scene, t) + [null, null, null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			var line: String = "%d" % S.tick
++			for i in range(cams.size()):
++				rigs[i].step(S, VW, VH, ev.duplicate())
++				var fr: SplitFrame = rigs[i].current()
++				_read(S, fr, all[i])
++				line += " | %d %.3f %.1f %.1f %.4f %.1f %.1f %.4f" % [int(fr.shows(0)) + 2 * int(fr.shows(1)), fr.sep, fr.cam_x[0], fr.cam_y[0], fr.cam_z[0], fr.cam_x[1], fr.cam_y[1], fr.cam_z[1]]
++			if dump != "":
++				rows.append(line + " | %.0f %.0f %.0f %.0f" % [S.fighters[0].x, S.fighters[0].y, S.fighters[1].x, S.fighters[1].y])
++			if S.horde.over != 0:
++				break
++		if dump != "":
++			FileAccess.open("%s%d.txt" % [dump, sd], FileAccess.WRITE).store_string("\n".join(rows) + "\n")
++	print("two players, %s, planet %d, seeds %d to %d, %d ticks each, a Pile-On in every one" % [scene, o.planet, o.from, o.to - 1, o.ticks])
++	for i in range(cams.size()):
++		_print(cams[i][0], all[i])
++	quit(0)
+diff --git a/render/tools/two_player_read.gd.uid b/render/tools/two_player_read.gd.uid
+new file mode 100644
+index 0000000..c9457cd
+--- /dev/null
++++ b/render/tools/two_player_read.gd.uid
+@@ -0,0 +1 @@
++uid://bvleh2w2a6hxn

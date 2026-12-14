@@ -98,3 +98,21 @@ without calm_panes: ticks [3947, 1298, 25475], the split opens 34 times
    jolts, one view over 0.5, 1, 2: [10, 3, 1], sharpest 2.17 seed 11 t1458 half 1
    jolts, opening  over 0.5, 1, 2: [390, 86, 11], sharpest 4.41 seed 3 t1062 half 1
    jolts, open     over 0.5, 1, 2: [248, 94, 26], sharpest 6.83 seed 13 t1323 half 1
+
+== at_ticks, seed 1, the held patch (camera 1) and main (camera 2)
+seed 1 tick 786, camera 1, player 1, 218 body heights up: the camera's sum 75% across 52% down, drawn 92% across 53% down, in his picture
+seed 1 tick 786, camera 1, player 2, 122 body heights up: the camera's sum 32% across 84% down, drawn 26% across 85% down, in his picture
+seed 1 tick 786, camera 2, player 1, 218 body heights up: the camera's sum 82% across 52% down, drawn 103% across 54% down, OFF
+seed 1 tick 786, camera 2, player 2, 122 body heights up: the camera's sum 30% across 61% down, drawn 22% across 62% down, in his picture
+seed 1 tick 810, camera 1, player 1, 218 body heights up: the camera's sum 86% across 53% down, drawn 110% across 54% down, OFF
+seed 1 tick 810, camera 1, player 2, 125 body heights up: the camera's sum 35% across 64% down, drawn 29% across 65% down, in his picture
+seed 1 tick 810, camera 2, player 1, 218 body heights up: the camera's sum 83% across 51% down, drawn 106% across 53% down, OFF
+seed 1 tick 810, camera 2, player 2, 125 body heights up: the camera's sum 26% across 73% down, drawn 17% across 74% down, in his picture
+seed 1 tick 840, camera 1, player 1, 220 body heights up: the camera's sum 82% across 42% down, drawn 104% across 43% down, OFF
+seed 1 tick 840, camera 1, player 2, 125 body heights up: the camera's sum 34% across 63% down, drawn 28% across 64% down, in his picture
+seed 1 tick 840, camera 2, player 1, 220 body heights up: the camera's sum 75% across 51% down, drawn 91% across 52% down, in his picture
+seed 1 tick 840, camera 2, player 2, 125 body heights up: the camera's sum 22% across 73% down, drawn 12% across 74% down, in his picture
+seed 1 tick 890, camera 1, player 1, 220 body heights up: the camera's sum 82% across 41% down, drawn 103% across 43% down, OFF
+seed 1 tick 890, camera 1, player 2, 125 body heights up: the camera's sum 32% across 62% down, drawn 26% across 63% down, in his picture
+seed 1 tick 890, camera 2, player 1, 220 body heights up: the camera's sum 70% across 51% down, drawn 84% across 51% down, in his picture
+seed 1 tick 890, camera 2, player 2, 125 body heights up: the camera's sum 23% across 73% down, drawn 13% across 74% down, in his picture

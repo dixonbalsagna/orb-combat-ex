@@ -1,0 +1,23 @@
+extends "res://render/tools/two_player_read.gd"
+## Where each player is at given ticks, in his own half: by the camera's own sum and as drawn, in % across and down the screen. Everything else is two_player_read.gd, with its arguments, plus --at=840,890.
+## The cameras come in two_player_read's order: the one that ships, then one for each --without.
+var _at: PackedStringArray = []
+var _n: Dictionary = {}     # tick -> cameras printed so far
+
+
+func _read(S: SimState, fr: SplitFrame, r: Dictionary) -> void:
+	super(S, fr, r)
+	if _at.is_empty():
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--at="):
+				_at = a.substr(5).split(",")
+	if not _at.has(str(S.tick)):
+		return
+	_n[S.tick] = int(_n.get(S.tick, 0)) + 1
+	for k in range(2):
+		var f = S.fighters[k]
+		var p: int = k if fr.shows(k) else 1 - k
+		var c: Vector2 = fr.screen_pos(p, f.x, f.y + CamParams.CHEST, float(f.z))
+		var d: Vector2 = DrawnPlace.at(fr, p, f.x, f.y, float(f.z), CamParams.CHEST)
+		print("seed %d tick %d, camera %d, player %d, %.0f body heights up: the camera's sum %.0f%% across %.0f%% down, drawn %.0f%% across %.0f%% down, %s" % [seed, S.tick, _n[S.tick], k + 1, f.y / CamParams.BODY_H,
+			100.0 * c.x / VW, 100.0 * c.y / VH, 100.0 * d.x / VW, 100.0 * d.y / VH, "in his picture" if DrawnPlace.shown(fr, p, d) else "OFF"])
