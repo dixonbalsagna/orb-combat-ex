@@ -137,7 +137,7 @@ For Simulation's build of two fights on one globe, behind its switch. First valu
 1. **Should a human winner's focus move across by itself?** **Yes, once the finisher has played out and he's had his moment standing in the wreckage,** easing over about 12 ticks. A held press then pursues. The stick toward someone still overrides. Focus never needs a button, as ruled.
 2. **A rejoined 1v1: where does wear start?** **Where it stood, for both,** as you'd keep it. The brink isn't reset.
 3. **Do the sends pull while it's two on one?** **No,** as you say. The fights have already met.
-4. **The winner between his KO and joining the other fight** (Simulation's `cross-end.md`): **he never waits with half a kit.** During his winner's moment, up to the 2.2 s, he can't act, and nothing from outside lands on him. After that he has everything back at once, forms, the last stand and the rally included, with nothing gated on a KO that's done. If he can be hit, he can answer.
+4. **The winner between his KO and joining the other fight** (Simulation's `cross-end.md`): **he never waits with half a kit.** During his winner's moment, up to the 2.2 s, he can't act, and nothing from outside lands on him. *(2026-12-13: when his own full-charge blow was the K.O., that moment is 0.6 s: `finisher-choice.md`, "How the K.O. plays".)* After that he has everything back at once, forms, the last stand and the rally included, with nothing gated on a KO that's done. If he can be hit, he can answer.
 
 ## Ready for QA's read: the two on one (2026-11-02)
 
