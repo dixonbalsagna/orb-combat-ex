@@ -149,7 +149,8 @@ var _l_join: UiLayer
 var join_enabled := true              # the host turns the player-two join prompt off where joining is not allowed (the tutorial, training for one)
 var _join_t := -1.0                   # fight-time seconds since the join prompt became due (-1: it is not due)
 var _join_note: Dictionary = {}       # {kind: "joined" | "left", age: seconds}: the brief note that replaces the prompt
-var _join_kbd := false                # the keyboard is the only device: the prompt says "press T" (Controls' joinable rule)
+var _join_kbd := false                # no controller is plugged in (the host's word, Controls' joinable rule)
+var join_dev_keys: bool = OS.is_debug_build() or UiData.feature("dev_keys")   # whether T works here (the host's own rule, main.dev_keys_on; it sets this)
 var _join_ready := false              # the first advance has run (so a human slot at the start of a match is not a "join")
 var _join_prev_t := 0.0
 var _slot_presets: Dictionary = {}    # slot -> layout id, named by the host for each player's own layout (Controls' per-slot preset)
@@ -210,6 +211,7 @@ var _you_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": fals
 var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
 var _cap_open_m: UiFighterModel = null  # the human whose launch the caption is about: it names that player's button
 var _match_no: int = 1                 # which match of the session this is (the full legend shows only at the start of the first, under minimal_hud)
+var _full_seen: Array = [false, false]   # whether each seat's player has had the full legend for its whole opening this session
 var _hint_t0: Array = [0.0, 0.0]       # when each fighter became a human (the legend shows for 12 s from then)
 var _prev_ai: Array = [true, true]
 var _prev_clock := 0.0
@@ -1082,7 +1084,7 @@ func _update_layers() -> void:
 	# Who is the player (YOU), and the control legend: it shows for 12 s from the match start, or from the moment a fighter became human.
 	if hub.t_now < _prev_clock:
 		_match_no += 1
-		_hint_t0 = [-1.0e6, -1.0e6] if (UiData.feature("minimal_hud") and _match_no > 1) else [0.0, 0.0]
+		_hint_t0 = [_full_from(0, 0.0), _full_from(1, 0.0)]
 		for g in _legend_g + _you_g:
 			g["on"] = false
 			g["t"] = -1.0e9
@@ -1095,7 +1097,7 @@ func _update_layers() -> void:
 		if m.slot < 2:
 			m.you_label = UiHints.you_label(hub.models, m)
 			if _prev_ai[m.slot] and not m.ai:
-				_hint_t0[m.slot] = -1.0e6 if (UiData.feature("minimal_hud") and _match_no > 1) else hub.t_now
+				_hint_t0[m.slot] = _full_from(m.slot, hub.t_now)
 			if _join_ready and m.slot == 1 and _prev_ai[1] != m.ai and hub.models.size() >= 2 and not lan.in_match:
 				# Player two joined, or was handed back to the AI: a brief note, and (on a join) both players' legends and badges show again.
 				_join_note = {"kind": "left" if m.ai else "joined", "age": 0.0}
@@ -1104,6 +1106,8 @@ func _update_layers() -> void:
 						if not h.ai:
 							_hint_t0[h.slot] = hub.t_now
 			_prev_ai[m.slot] = m.ai
+			if not m.ai and not _remote(m.slot) and float(_hint_t0[m.slot]) >= 0.0 and _legend_since(m.slot) >= float(UiHints.data().get("intro_seconds", 12)):
+				_full_seen[m.slot] = true
 			_legend_step(m, prompts_on)
 			var ha: float = float((_legend_g[clampi(m.slot, 0, 1)] as Dictionary)["a"])   # the legend is for a keyboard or a pad; the YOU marker is for every screen
 			var yk: Dictionary = _you_marker(m)
@@ -1688,7 +1692,7 @@ func _quiet_step(m: UiFighterModel) -> void:
 	if not hub.tug.is_empty() and str(hub.tug.get("end", "")) == "":
 		_quiet_on[s] = true   # a beam struggle: the picture is the beams
 		return
-	if hub.t_now - float(_hint_t0[s]) < float(UiHints.data().get("intro_seconds", 12)):
+	if _legend_since(s) < float(UiHints.data().get("intro_seconds", 12)):
 		_quiet_on[s] = false
 		_quiet_t[s] = 0.0
 		return
@@ -2375,6 +2379,20 @@ func _menu_press(h: Dictionary) -> void:
 	if rows.has(row):
 		_menu_focus = rows.find(row)
 	_menu_invalidate()
+
+
+## Play again keeps whoever is playing (GB-026). The menu's saved choices can be short of it: a second player may have joined during the match, and Pile-On's setup page has no players row. So the number of players is
+## read from the two seats as they stand, with each one's controller or keyboard, and `keep_devices` asks the host to leave each on the device they hold. The saved choices are not changed.
+func _keep_players(cfg: Dictionary) -> void:
+	if hub.models.size() < 2 or (hub.models.size() > 2 and hub.horde.is_empty()) or (hub.models[0] as UiFighterModel).ai:
+		return
+	var two: bool = not (hub.models[1] as UiFighterModel).ai
+	cfg["players"] = 2 if two else 1
+	cfg["keep_devices"] = true
+	for s in range(2 if two else 1):
+		var dev: String = str((hub.models[s] as UiFighterModel).device)
+		if dev != "" and dev != "touch":   # (unknown, or a touch screen: the saved choice stands)
+			cfg["p1" if s == 0 else "p2"] = "kb" if dev == "kbd" else "pad"
 
 
 ## The menu's boxes take effect (Settings' own options). Returns the choices as applied.
@@ -3168,7 +3186,7 @@ func pause_menu_plan() -> Dictionary:
 		_pm_prev = _pm_seen
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_kbd": _join_kbd, "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
 
 
@@ -3222,6 +3240,7 @@ func pause_menu_choose(id: String) -> void:
 				var again_cfg: Dictionary = _menu_last_cfg.duplicate()
 				if UiData.feature("versus_flow"):
 					again_cfg["intros"] = false   # a rematch is one press from the next fight: no intro (the saved choice stays as it was for the menu)
+				_keep_players(again_cfg)
 				menu_started.emit(again_cfg)   # the same choices, a new match
 				mark_match_played()
 		"new_yes":
@@ -3388,8 +3407,8 @@ func _join_step(sim_dt: float, real_dt: float) -> void:
 			_join_note = {}
 
 
-## The host's word on joining (Controls' `hub.joinable()`): whether a second person can join now, and whether the keyboard is the only device (then the prompt
-## says "press T"). Not joinable hides the prompt, the pause menu's line included.
+## The host's word on joining (Controls' `hub.joinable()`): whether a second person can join now, and whether the keyboard is the only device. What the words then
+## name is _join_way's. Not joinable hides the prompt, the pause menu's line included.
 func set_join_available(available: bool, keyboard_only: bool = false) -> void:
 	join_enabled = available
 	_join_kbd = keyboard_only
@@ -3403,7 +3422,33 @@ func show_join_note(kind: String) -> void:
 
 func _join_plan() -> Dictionary:
 	var kind: String = join_note() if not _join_note.is_empty() else "prompt"
-	return UiJoin.plan(layout.prompts[1], layout.s, kind, _join_kbd)
+	var way: Array = _join_way()
+	return UiJoin.plan(layout.prompts[1], layout.s, kind, str(way[0]), str(way[1]))
+
+
+## How a second player can join now, as [way, key] for the words (GB-028; Controls' joining rules, sim/input/hub.gd). Player one on the keyboard: a controller's button ("pad"); the keyboard cannot add a second player in a
+## match, save by the developer key T where this build has it and no controller is plugged in ("key"). Player one on a controller: any button with another controller free ("any"), else a key of the keyboard ("board", with the key
+## player two's Light is on).
+func _join_way() -> Array:
+	var dev: String = str((hub.models[0] as UiFighterModel).device) if not hub.models.is_empty() else "kbd"
+	if dev != "" and dev != "kbd" and dev != "touch":
+		if _pads_connected() >= 2:
+			return ["any", ""]
+		return ["board", _join_key_word()]
+	if _join_kbd and join_dev_keys:
+		return ["key", ""]
+	return ["pad", ""]
+
+
+## The key to name for a second player joining on the keyboard: their own Light (any key of their layout joins).
+func _join_key_word() -> String:
+	var two := UiFighterModel.new()
+	two.slot = 1
+	two.device = "kbd"
+	for sp in UiHints.row_specs(two, ["light"], "kb-solo", str(opts["glyph_style"])):
+		if str((sp as Dictionary).get("label", "")) != "":
+			return str(sp["label"])
+	return "F"
 
 
 func _join_alpha() -> float:
@@ -3419,7 +3464,7 @@ func _join_sig():
 	var a: float = _join_alpha()
 	if a <= 0.01:
 		return null
-	return UiJoin.sig(_join_plan(), join_note() if not _join_note.is_empty() else "prompt", a) + [_join_kbd]
+	return UiJoin.sig(_join_plan(), join_note() if not _join_note.is_empty() else "prompt", a)
 
 
 func _paint_join(ci: CanvasItem) -> void:
@@ -5380,6 +5425,11 @@ func _legend_compact(m: UiFighterModel) -> bool:
 	if not UiData.feature("minimal_hud") or str(opts["control_hints"]) == "always" or hub.sim_paused:
 		return false
 	return _legend_since(m.slot) >= float(UiHints.data().get("intro_seconds", 12))
+
+
+## When a seat's opening starts: at `now`, the full legend, unless that seat's player has had it (minimal_hud: the compact legend from the start). So a second player who first plays in a later match gets it too.
+func _full_from(slot: int, now: float) -> float:
+	return -1.0e6 if (UiData.feature("minimal_hud") and bool(_full_seen[clampi(slot, 0, 1)])) else now
 
 
 ## A lifted legend lies side by side in two columns, so that it ends above the fight (UiLayout.lift_slot).

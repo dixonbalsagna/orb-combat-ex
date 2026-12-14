@@ -1,0 +1,21 @@
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -288,6 +288,7 @@
+ 	RenderTileGround.gen = int(args.get("tilegen", 3))
+ 	RenderTileGround.fore_tone = not args.has("nofore")
+ 	dev_keys = dev_keys_on() and not args.has("nodevkeys")   # the developer keys (G20 C15, M3): a dev run or a dev_keys build; --nodevkeys, ?nodevkeys=1 off
++	ui_hud.join_dev_keys = dev_keys   # the join words name T only where T works (GB-028)
+ 	RenderTileGround.near_floor = RenderLook.NEAR_FLOOR and not args.has("nonearfloor")   # the near ground's darkest step lifted; --nonearfloor, ?nonearfloor=1 as before
+ 	BeamView.clash_carry = RenderLook.BEAM_CLASH_CARRY and not args.has("nobeamcarry")   # the beam born of a clash takes over its strength; --nobeamcarry, ?nobeamcarry=1 as before
+ 	RenderTileGround.fore_relief = RenderLook.FORE_RELIEF and not args.has("noforerelief")   # the near ground keeps its relief; --noforerelief, ?noforerelief=1 the old rule
+@@ -1513,7 +1514,9 @@
+ 	_menu_seed = -1
+ 	var pads: Array = Input.get_connected_joypads()
+ 	var next_pad := 0
+-	for s in range(2 if two else 1):
++	# Play again (GB-026): each player stays on the controller or keyboard they hold, rather than being dealt the pads again in plug order.
++	var kept: bool = bool(cfg.get("keep_devices", false)) and bool(host.hub.claimed[0]) and (not two or bool(host.hub.claimed[1]))
++	for s in range(0 if kept else (2 if two else 1)):
+ 		var want: String = str(cfg.get("p1" if s == 0 else "p2", "kb"))
+ 		if want == "pad" and next_pad < pads.size():
+ 			host.hub.slot_device[s] = "pad"

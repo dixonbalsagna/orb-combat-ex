@@ -94,7 +94,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	if status != "":
 		foot_texts.append(status)
 	elif p2_join:
-		foot_texts.append(UiData.t(_join_term(st)))
+		foot_texts.append(_join_words(st))
 	if where_text != "":
 		foot_texts.append(where_text)
 	for ft3 in foot_texts:
@@ -338,7 +338,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var has_card: bool = not detail.is_empty()
 	var card_h: float = cpad * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_small * float(detail.size())
 	var card_top: float = maxf(vp.y * 0.34, 150.0 * cs)   # the middle of the right edge: clear of the player plates at the top corners and the legend at the foot
-	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
+	var chip_text: String = notice if notice != "" else (_join_words(st) if p2_join else "")
 	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
 	if over and st.has("map_top") and notice == "":
 		card_top = minf(card_top, float(st["map_top"]) + (chip_h + gap * 2.0 if chip_text != "" else 0.0))   # the flight map goes under the facts: they (and the join line above them) stand just below the right-hand plate
@@ -433,5 +433,12 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 
 
 ## Player two's way in, as the join line picks it: the T key when the keyboard is the only device (Controls' joinable rule), else any button.
+## The pause menu's join line for what works (st.join_way, [way, key]: UiHud._join_way).
 static func _join_term(st: Dictionary) -> String:
-	return "prompt.pause_p2_join_key" if bool(st.get("join_kbd", false)) else "prompt.pause_p2_join"
+	var way: Array = st.get("join_way", ["any", ""])
+	return "prompt.pause_p2_join" + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(str(way[0]), ""))
+
+
+static func _join_words(st: Dictionary) -> String:
+	var way: Array = st.get("join_way", ["any", ""])
+	return UiData.fmt(_join_term(st), {"key": str(way[1])}) if str(way[0]) == "board" else UiData.t(_join_term(st))

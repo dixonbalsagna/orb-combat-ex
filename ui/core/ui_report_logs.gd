@@ -165,9 +165,17 @@ static func newest_dated(logs_dir: String) -> String:
 	return best
 
 
+## Has the engine write what it holds of this run's log to disk. A built program keeps printed lines back until something goes to the error stream, so a run with no errors reads as an empty log (GB-027); a line there
+## flushes it. (A debug build writes every print at once, so only a built program shows the difference.)
+static func flush_log() -> void:
+	printerr("Report: writing the log to disk.")
+
+
 ## Writes the two cleaned, cut copies into `dir` (made if it is not there). Returns the names written (empty when there is no log: a web build, a first run in a folder with logging off).
 static func copy_into(dir: String = REPORTS, logs_dir: String = LOGS, names: Dictionary = {}) -> Array:
 	_load()
+	if logs_dir == LOGS:
+		flush_log()
 	var written: Array = []
 	var keep: int = int(_cfg.get("tail_bytes", 204800))
 	var header: String = str(_cfg.get("header", ""))

@@ -1,0 +1,31 @@
+--- a/ui/core/ui_report_logs.gd
++++ b/ui/core/ui_report_logs.gd
+@@ -165,9 +165,17 @@
+ 	return best
+ 
+ 
++## Has the engine write what it holds of this run's log to disk. A built program keeps printed lines back until something goes to the error stream, so a run with no errors reads as an empty log (GB-027); a line there
++## flushes it. (A debug build writes every print at once, so only a built program shows the difference.)
++static func flush_log() -> void:
++	printerr("Report: writing the log to disk.")
++
++
+ ## Writes the two cleaned, cut copies into `dir` (made if it is not there). Returns the names written (empty when there is no log: a web build, a first run in a folder with logging off).
+ static func copy_into(dir: String = REPORTS, logs_dir: String = LOGS, names: Dictionary = {}) -> Array:
+ 	_load()
++	if logs_dir == LOGS:
++		flush_log()
+ 	var written: Array = []
+ 	var keep: int = int(_cfg.get("tail_bytes", 204800))
+ 	var header: String = str(_cfg.get("header", ""))
+--- a/docs/ui/report-logs.md
++++ b/docs/ui/report-logs.md
+@@ -18,6 +18,8 @@
+ 
+ Nothing is sent anywhere. The files are on the player's own PC, for the player to post if they choose.
+ 
++**The log is flushed before it is copied (GB-027, 2026-12-13).** A built program keeps printed lines in memory until something goes to the error stream, so a save in a run with no errors found an empty log and copied nothing. `UiReportLogs.copy_into` now writes one line to the error stream first (`flush_log`), whenever it copies the live log folder, so a save and the report zip both get it. A debug build (the editor, every check) writes each print at once, so no check in CI can show this: it takes a built program. A run that is killed still loses the lines it had not flushed.
++
+ ## Headless runs do nothing
+ 
+ Every headless check any session runs (render gates, hud_check, QA batches) starts the game on a PC whose default data folder is the player's own. So a headless start (`DisplayServer.get_name() == "headless"`) writes no marker, copies no logs and deletes nothing, `stop` included (a tool that frees the game's scene at its end must not delete the marker of a game being played), and a saved report copies no logs (`UiReportLogs.active()`; the three hooks go through `start`, `stop` and `report_saved`, which all ask it). A killed or timed-out headless run therefore leaves no marker for the player's next start to find.

@@ -1,7 +1,7 @@
 class_name UiJoin
 extends RefCounted
 ## The player-two join note (docs/ui/hud-spec.md section 30): while one person plays the AI, a small persistent line in the AI's column says
-## "P2: press any button to join". It shows from the start of the match, fades after SHOW seconds of fight time and comes back in the pause
+## how a second person can join ("P2: press any button to join", or the words for what works on this PC). It shows from the start of the match, fades after SHOW seconds of fight time and comes back in the pause
 ## menu; it is hidden on a touch screen and once player two has joined. When player two joins (or hands back) a brief "P2 joined" ("P2 handed
 ## back to the AI") note takes its place for NOTE seconds. It sits in the AI fighter's prompt row, which is empty for an AI. `plan` is pure
 ## geometry and text-fitting so hud_check can prove the line fits its row; `draw` paints from it.
@@ -12,16 +12,17 @@ const NOTE := 2.6     # seconds a "joined" or "handed back" note shows
 const KINDS := ["prompt", "joined", "left"]
 
 
-## `kbd`: the keyboard is the only device, so the way in is the T key (Controls' joinable rule), not "any button".
+## `way` says what works (UiHud._join_way): "any" any button, "pad" a controller's button, "board" the keyboard key `key`, "key" the developer key T.
 ## `level` 0 is the full words, 1 shorter, 2 the shortest (for a very narrow column).
-static func words(kind: String, level: int = 0, kbd: bool = false) -> String:
+static func words(kind: String, level: int = 0, way: String = "any", key: String = "") -> String:
 	match kind:
 		"joined":
 			return UiData.t("prompt.joined")
 		"left":
 			return UiData.t("prompt.left" if level == 0 else "prompt.left_short")
 	var suffix: String = ["", "_short", "_tiny"][clampi(level, 0, 2)]
-	return UiData.t(("prompt.join_key" if kbd else "prompt.join") + suffix)
+	var id: String = "prompt.join" + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(way, "")) + suffix
+	return UiData.fmt(id, {"key": key}) if way == "board" else UiData.t(id)
 
 
 ## How strongly the join prompt shows, 0 to 1, `t` seconds of fight time since it became due: full, then a fade over FADE after SHOW.
@@ -33,14 +34,14 @@ static func alpha(t: float) -> float:
 
 ## The line for `kind` in `rect`: {text, fs, fits, rect}. The full words at the largest size from 18 design px down to the text floor that fit, else the
 ## short words; fits says whether either did.
-static func plan(rect: Rect2, s: float, kind: String, kbd: bool = false) -> Dictionary:
+static func plan(rect: Rect2, s: float, kind: String, way: String = "any", key: String = "") -> Dictionary:
 	if rect.size.y <= 0.0 or rect.size.x <= 0.0:
 		return {"text": "", "fs": 0, "fits": false, "rect": rect}
 	var pad: float = maxf(10.0 * s, 6.0)
 	var avail: float = rect.size.x - pad * 2.0
 	var fs0: int = UiText.px(18.0, s)
 	for level in [0, 1, 2]:
-		var text: String = words(kind, level, kbd)
+		var text: String = words(kind, level, way, key)
 		var fs: int = fs0
 		while true:
 			if UiText.width(text, fs) <= avail and UiText.height(fs) <= rect.size.y:
@@ -48,7 +49,7 @@ static func plan(rect: Rect2, s: float, kind: String, kbd: bool = false) -> Dict
 			if fs <= int(UiLook.text_floor):
 				break
 			fs -= 1
-	return {"text": words(kind, 2, kbd), "fs": int(UiLook.text_floor), "fits": false, "rect": rect}
+	return {"text": words(kind, 2, way, key), "fs": int(UiLook.text_floor), "fits": false, "rect": rect}
 
 
 static func sig(p: Dictionary, kind: String, a: float) -> Array:

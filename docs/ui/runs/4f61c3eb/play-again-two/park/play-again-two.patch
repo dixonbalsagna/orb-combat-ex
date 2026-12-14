@@ -1,0 +1,536 @@
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -149,7 +149,8 @@
+ var join_enabled := true              # the host turns the player-two join prompt off where joining is not allowed (the tutorial, training for one)
+ var _join_t := -1.0                   # fight-time seconds since the join prompt became due (-1: it is not due)
+ var _join_note: Dictionary = {}       # {kind: "joined" | "left", age: seconds}: the brief note that replaces the prompt
+-var _join_kbd := false                # the keyboard is the only device: the prompt says "press T" (Controls' joinable rule)
++var _join_kbd := false                # no controller is plugged in (the host's word, Controls' joinable rule)
++var join_dev_keys: bool = OS.is_debug_build() or UiData.feature("dev_keys")   # whether T works here (the host's own rule, main.dev_keys_on; it sets this)
+ var _join_ready := false              # the first advance has run (so a human slot at the start of a match is not a "join")
+ var _join_prev_t := 0.0
+ var _slot_presets: Dictionary = {}    # slot -> layout id, named by the host for each player's own layout (Controls' per-slot preset)
+@@ -210,6 +211,7 @@
+ var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
+ var _cap_open_m: UiFighterModel = null  # the human whose launch the caption is about: it names that player's button
+ var _match_no: int = 1                 # which match of the session this is (the full legend shows only at the start of the first, under minimal_hud)
++var _full_seen: Array = [false, false]   # whether each seat's player has had the full legend for its whole opening this session
+ var _hint_t0: Array = [0.0, 0.0]       # when each fighter became a human (the legend shows for 12 s from then)
+ var _prev_ai: Array = [true, true]
+ var _prev_clock := 0.0
+@@ -1082,7 +1084,7 @@
+ 	# Who is the player (YOU), and the control legend: it shows for 12 s from the match start, or from the moment a fighter became human.
+ 	if hub.t_now < _prev_clock:
+ 		_match_no += 1
+-		_hint_t0 = [-1.0e6, -1.0e6] if (UiData.feature("minimal_hud") and _match_no > 1) else [0.0, 0.0]
++		_hint_t0 = [_full_from(0, 0.0), _full_from(1, 0.0)]
+ 		for g in _legend_g + _you_g:
+ 			g["on"] = false
+ 			g["t"] = -1.0e9
+@@ -1095,7 +1097,7 @@
+ 		if m.slot < 2:
+ 			m.you_label = UiHints.you_label(hub.models, m)
+ 			if _prev_ai[m.slot] and not m.ai:
+-				_hint_t0[m.slot] = -1.0e6 if (UiData.feature("minimal_hud") and _match_no > 1) else hub.t_now
++				_hint_t0[m.slot] = _full_from(m.slot, hub.t_now)
+ 			if _join_ready and m.slot == 1 and _prev_ai[1] != m.ai and hub.models.size() >= 2 and not lan.in_match:
+ 				# Player two joined, or was handed back to the AI: a brief note, and (on a join) both players' legends and badges show again.
+ 				_join_note = {"kind": "left" if m.ai else "joined", "age": 0.0}
+@@ -1104,6 +1106,8 @@
+ 						if not h.ai:
+ 							_hint_t0[h.slot] = hub.t_now
+ 			_prev_ai[m.slot] = m.ai
++			if not m.ai and not _remote(m.slot) and float(_hint_t0[m.slot]) >= 0.0 and _legend_since(m.slot) >= float(UiHints.data().get("intro_seconds", 12)):
++				_full_seen[m.slot] = true
+ 			_legend_step(m, prompts_on)
+ 			var ha: float = float((_legend_g[clampi(m.slot, 0, 1)] as Dictionary)["a"])   # the legend is for a keyboard or a pad; the YOU marker is for every screen
+ 			var yk: Dictionary = _you_marker(m)
+@@ -1688,7 +1692,7 @@
+ 	if not hub.tug.is_empty() and str(hub.tug.get("end", "")) == "":
+ 		_quiet_on[s] = true   # a beam struggle: the picture is the beams
+ 		return
+-	if hub.t_now - float(_hint_t0[s]) < float(UiHints.data().get("intro_seconds", 12)):
++	if _legend_since(s) < float(UiHints.data().get("intro_seconds", 12)):
+ 		_quiet_on[s] = false
+ 		_quiet_t[s] = 0.0
+ 		return
+@@ -2377,6 +2381,20 @@
+ 	_menu_invalidate()
+ 
+ 
++## Play again keeps whoever is playing (GB-026). The menu's saved choices can be short of it: a second player may have joined during the match, and Pile-On's setup page has no players row. So the number of players is
++## read from the two seats as they stand, with each one's controller or keyboard, and `keep_devices` asks the host to leave each on the device they hold. The saved choices are not changed.
++func _keep_players(cfg: Dictionary) -> void:
++	if hub.models.size() < 2 or (hub.models.size() > 2 and hub.horde.is_empty()) or (hub.models[0] as UiFighterModel).ai:
++		return
++	var two: bool = not (hub.models[1] as UiFighterModel).ai
++	cfg["players"] = 2 if two else 1
++	cfg["keep_devices"] = true
++	for s in range(2 if two else 1):
++		var dev: String = str((hub.models[s] as UiFighterModel).device)
++		if dev != "" and dev != "touch":   # (unknown, or a touch screen: the saved choice stands)
++			cfg["p1" if s == 0 else "p2"] = "kb" if dev == "kbd" else "pad"
++
++
+ ## The menu's boxes take effect (Settings' own options). Returns the choices as applied.
+ func _menu_apply_boxes() -> Dictionary:
+ 	var cfg: Dictionary = _menu_cfg.duplicate()
+@@ -3168,7 +3186,7 @@
+ 		_pm_prev = _pm_seen
+ 		_pm_seen = _pm_focus
+ 		_pm_bar_t0 = _ut
+-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_kbd": _join_kbd, "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
++	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+ 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
+ 
+ 
+@@ -3222,6 +3240,7 @@
+ 				var again_cfg: Dictionary = _menu_last_cfg.duplicate()
+ 				if UiData.feature("versus_flow"):
+ 					again_cfg["intros"] = false   # a rematch is one press from the next fight: no intro (the saved choice stays as it was for the menu)
++				_keep_players(again_cfg)
+ 				menu_started.emit(again_cfg)   # the same choices, a new match
+ 				mark_match_played()
+ 		"new_yes":
+@@ -3388,8 +3407,8 @@
+ 			_join_note = {}
+ 
+ 
+-## The host's word on joining (Controls' `hub.joinable()`): whether a second person can join now, and whether the keyboard is the only device (then the prompt
+-## says "press T"). Not joinable hides the prompt, the pause menu's line included.
++## The host's word on joining (Controls' `hub.joinable()`): whether a second person can join now, and whether the keyboard is the only device. What the words then
++## name is _join_way's. Not joinable hides the prompt, the pause menu's line included.
+ func set_join_available(available: bool, keyboard_only: bool = false) -> void:
+ 	join_enabled = available
+ 	_join_kbd = keyboard_only
+@@ -3403,7 +3422,33 @@
+ 
+ func _join_plan() -> Dictionary:
+ 	var kind: String = join_note() if not _join_note.is_empty() else "prompt"
+-	return UiJoin.plan(layout.prompts[1], layout.s, kind, _join_kbd)
++	var way: Array = _join_way()
++	return UiJoin.plan(layout.prompts[1], layout.s, kind, str(way[0]), str(way[1]))
++
++
++## How a second player can join now, as [way, key] for the words (GB-028; Controls' joining rules, sim/input/hub.gd). Player one on the keyboard: a controller's button ("pad"); the keyboard cannot add a second player in a
++## match, save by the developer key T where this build has it and no controller is plugged in ("key"). Player one on a controller: any button with another controller free ("any"), else a key of the keyboard ("board", with the key
++## player two's Light is on).
++func _join_way() -> Array:
++	var dev: String = str((hub.models[0] as UiFighterModel).device) if not hub.models.is_empty() else "kbd"
++	if dev != "" and dev != "kbd" and dev != "touch":
++		if _pads_connected() >= 2:
++			return ["any", ""]
++		return ["board", _join_key_word()]
++	if _join_kbd and join_dev_keys:
++		return ["key", ""]
++	return ["pad", ""]
++
++
++## The key to name for a second player joining on the keyboard: their own Light (any key of their layout joins).
++func _join_key_word() -> String:
++	var two := UiFighterModel.new()
++	two.slot = 1
++	two.device = "kbd"
++	for sp in UiHints.row_specs(two, ["light"], "kb-solo", str(opts["glyph_style"])):
++		if str((sp as Dictionary).get("label", "")) != "":
++			return str(sp["label"])
++	return "F"
+ 
+ 
+ func _join_alpha() -> float:
+@@ -3419,7 +3464,7 @@
+ 	var a: float = _join_alpha()
+ 	if a <= 0.01:
+ 		return null
+-	return UiJoin.sig(_join_plan(), join_note() if not _join_note.is_empty() else "prompt", a) + [_join_kbd]
++	return UiJoin.sig(_join_plan(), join_note() if not _join_note.is_empty() else "prompt", a)
+ 
+ 
+ func _paint_join(ci: CanvasItem) -> void:
+@@ -5382,6 +5427,11 @@
+ 	return _legend_since(m.slot) >= float(UiHints.data().get("intro_seconds", 12))
+ 
+ 
++## When a seat's opening starts: at `now`, the full legend, unless that seat's player has had it (minimal_hud: the compact legend from the start). So a second player who first plays in a later match gets it too.
++func _full_from(slot: int, now: float) -> float:
++	return -1.0e6 if (UiData.feature("minimal_hud") and bool(_full_seen[clampi(slot, 0, 1)])) else now
++
++
+ ## A lifted legend lies side by side in two columns, so that it ends above the fight (UiLayout.lift_slot).
+ func _legend_columns(slot: int) -> int:
+ 	return 2 if slot == layout.lift_slot else 1
+--- a/ui/widgets/ui_join.gd
++++ b/ui/widgets/ui_join.gd
+@@ -1,7 +1,7 @@
+ class_name UiJoin
+ extends RefCounted
+ ## The player-two join note (docs/ui/hud-spec.md section 30): while one person plays the AI, a small persistent line in the AI's column says
+-## "P2: press any button to join". It shows from the start of the match, fades after SHOW seconds of fight time and comes back in the pause
++## how a second person can join ("P2: press any button to join", or the words for what works on this PC). It shows from the start of the match, fades after SHOW seconds of fight time and comes back in the pause
+ ## menu; it is hidden on a touch screen and once player two has joined. When player two joins (or hands back) a brief "P2 joined" ("P2 handed
+ ## back to the AI") note takes its place for NOTE seconds. It sits in the AI fighter's prompt row, which is empty for an AI. `plan` is pure
+ ## geometry and text-fitting so hud_check can prove the line fits its row; `draw` paints from it.
+@@ -12,16 +12,17 @@
+ const KINDS := ["prompt", "joined", "left"]
+ 
+ 
+-## `kbd`: the keyboard is the only device, so the way in is the T key (Controls' joinable rule), not "any button".
++## `way` says what works (UiHud._join_way): "any" any button, "pad" a controller's button, "board" the keyboard key `key`, "key" the developer key T.
+ ## `level` 0 is the full words, 1 shorter, 2 the shortest (for a very narrow column).
+-static func words(kind: String, level: int = 0, kbd: bool = false) -> String:
++static func words(kind: String, level: int = 0, way: String = "any", key: String = "") -> String:
+ 	match kind:
+ 		"joined":
+ 			return UiData.t("prompt.joined")
+ 		"left":
+ 			return UiData.t("prompt.left" if level == 0 else "prompt.left_short")
+ 	var suffix: String = ["", "_short", "_tiny"][clampi(level, 0, 2)]
+-	return UiData.t(("prompt.join_key" if kbd else "prompt.join") + suffix)
++	var id: String = "prompt.join" + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(way, "")) + suffix
++	return UiData.fmt(id, {"key": key}) if way == "board" else UiData.t(id)
+ 
+ 
+ ## How strongly the join prompt shows, 0 to 1, `t` seconds of fight time since it became due: full, then a fade over FADE after SHOW.
+@@ -33,14 +34,14 @@
+ 
+ ## The line for `kind` in `rect`: {text, fs, fits, rect}. The full words at the largest size from 18 design px down to the text floor that fit, else the
+ ## short words; fits says whether either did.
+-static func plan(rect: Rect2, s: float, kind: String, kbd: bool = false) -> Dictionary:
++static func plan(rect: Rect2, s: float, kind: String, way: String = "any", key: String = "") -> Dictionary:
+ 	if rect.size.y <= 0.0 or rect.size.x <= 0.0:
+ 		return {"text": "", "fs": 0, "fits": false, "rect": rect}
+ 	var pad: float = maxf(10.0 * s, 6.0)
+ 	var avail: float = rect.size.x - pad * 2.0
+ 	var fs0: int = UiText.px(18.0, s)
+ 	for level in [0, 1, 2]:
+-		var text: String = words(kind, level, kbd)
++		var text: String = words(kind, level, way, key)
+ 		var fs: int = fs0
+ 		while true:
+ 			if UiText.width(text, fs) <= avail and UiText.height(fs) <= rect.size.y:
+@@ -48,7 +49,7 @@
+ 			if fs <= int(UiLook.text_floor):
+ 				break
+ 			fs -= 1
+-	return {"text": words(kind, 2, kbd), "fs": int(UiLook.text_floor), "fits": false, "rect": rect}
++	return {"text": words(kind, 2, way, key), "fs": int(UiLook.text_floor), "fits": false, "rect": rect}
+ 
+ 
+ static func sig(p: Dictionary, kind: String, a: float) -> Array:
+--- a/ui/widgets/ui_pause.gd
++++ b/ui/widgets/ui_pause.gd
+@@ -94,7 +94,7 @@
+ 	if status != "":
+ 		foot_texts.append(status)
+ 	elif p2_join:
+-		foot_texts.append(UiData.t(_join_term(st)))
++		foot_texts.append(_join_words(st))
+ 	if where_text != "":
+ 		foot_texts.append(where_text)
+ 	for ft3 in foot_texts:
+@@ -338,7 +338,7 @@
+ 	var has_card: bool = not detail.is_empty()
+ 	var card_h: float = cpad * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_small * float(detail.size())
+ 	var card_top: float = maxf(vp.y * 0.34, 150.0 * cs)   # the middle of the right edge: clear of the player plates at the top corners and the legend at the foot
+-	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
++	var chip_text: String = notice if notice != "" else (_join_words(st) if p2_join else "")
+ 	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
+ 	if over and st.has("map_top") and notice == "":
+ 		card_top = minf(card_top, float(st["map_top"]) + (chip_h + gap * 2.0 if chip_text != "" else 0.0))   # the flight map goes under the facts: they (and the join line above them) stand just below the right-hand plate
+@@ -433,5 +433,12 @@
+ 
+ 
+ ## Player two's way in, as the join line picks it: the T key when the keyboard is the only device (Controls' joinable rule), else any button.
++## The pause menu's join line for what works (st.join_way, [way, key]: UiHud._join_way).
+ static func _join_term(st: Dictionary) -> String:
+-	return "prompt.pause_p2_join_key" if bool(st.get("join_kbd", false)) else "prompt.pause_p2_join"
++	var way: Array = st.get("join_way", ["any", ""])
++	return "prompt.pause_p2_join" + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(str(way[0]), ""))
++
++
++static func _join_words(st: Dictionary) -> String:
++	var way: Array = st.get("join_way", ["any", ""])
++	return UiData.fmt(_join_term(st), {"key": str(way[1])}) if str(way[0]) == "board" else UiData.t(_join_term(st))
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -91,7 +91,7 @@
+     "full_light": "LIGHT", "full_heavy": "HEAVY", "full_signature": "SIGNATURE", "full_context": "ACTION", "full_mode": "ENERGY", "full_transform": "TRANSFORM", "full_dodge": "DODGE",
+     "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_sig_chord": "Signature (hold)", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "over_map_off": "Off also hides the map after a match.", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+-    "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "form_hold": "Hold", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press View + RB to report a problem", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "pause_p2_join": "Player two: press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: press T to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the manoeuvre stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the manoeuvre stance: boost, and the attack keys zip in and out. Press again to stop." },
++    "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "join_pad": "P2: press any button on a controller to join", "join_pad_short": "P2: press a controller button", "join_pad_tiny": "P2: use a controller", "join_board": "P2: press {key} on the keyboard to join", "join_board_short": "P2: press {key} to join", "join_board_tiny": "P2: press {key}", "form_hold": "Hold", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press View + RB to report a problem", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "pause_p2_join": "Player two: press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: press T to join", "pause_p2_join_pad": "Player two: press any button on a controller to join", "pause_p2_join_board": "Player two: press {key} on the keyboard to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the manoeuvre stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the manoeuvre stance: boost, and the attack keys zip in and out. Press again to stop." },
+   "planet": "EVERHOLD",
+   "places": [
+     { "x0": 0,    "x1": 1200, "name": "LONGWATER" },
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -420,6 +420,12 @@
+     "join_short": "[P2: pŕééšš áá büüţţööñ ]",
+     "join_key": "[P2: pŕééšš Ţ ţöö ĵööííñ ~]",
+     "join_key_short": "[P2: Ţ ţöö ĵööííñ]",
++    "join_pad": "[P2: pŕééšš ááñýý büüţţööñ ööñ áá çööñţŕööĺĺééŕ ţöö ĵööííñ ~~]",
++    "join_pad_short": "[P2: pŕééšš áá çööñţŕööĺĺééŕ büüţţööñ ~~]",
++    "join_pad_tiny": "[P2: üüšéé áá çööñţŕööĺĺééŕ]",
++    "join_board": "[P2: pŕééšš {key} ööñ ţĥéé ķééýýbööááŕď ţöö ĵööííñ ~]",
++    "join_board_short": "[P2: pŕééšš {key} ţöö ĵööííñ ]",
++    "join_board_tiny": "[P2: pŕééšš {key} ]",
+     "form_hold": "[Ĥöĺď]",
+     "form_tap": "[Ţáp]",
+     "form_boost": "[ĥííţ ĥááŕďééŕ üüñţííĺ ţĥéé mááţçĥ ééñďš ~]",
+@@ -540,6 +546,8 @@
+     "teach_fire_back_keys": "[{mode} + {strike}: fííŕéé bááçķ ]",
+     "cap_open_keys": "[ÖÖpééñ: pŕééšš {signature}]",
+     "pause_p2_join_key": "[Pĺááýýééŕ ţŵöö: pŕééšš Ţ ţöö ĵööííñ ]",
++    "pause_p2_join_pad": "[Pĺááýýééŕ ţŵöö: pŕééšš ááñýý büüţţööñ ööñ áá çööñţŕööĺĺééŕ ţöö ĵööííñ ~]",
++    "pause_p2_join_board": "[Pĺááýýééŕ ţŵöö: pŕééšš {key} ööñ ţĥéé ķééýýbööááŕď ţöö ĵööííñ ]",
+     "keys_arrows": "[ţĥéé ááŕŕööŵ ķééýš]",
+     "keys_an_arrow": "[ááñ ááŕŕöŵ ķééý]",
+     "keys_arrow_keys": "[ÅÅŕŕöŵ ķééýš]",
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -1496,6 +1496,7 @@
+ 	await _horde_away_rules()
+ 	await _horde_cards_rules()
+ 	await _lifted_legend_rules()
++	await _join_way_rules()
+ 	UiData.horde_override = null
+ 	UiData.horde_waves_override = -1
+ 	UiData.set_feature("menu_modes", modes_before)
+@@ -2250,6 +2251,7 @@
+ 	a.button_index = JOY_BUTTON_A
+ 	a.pressed = true
+ 	hud._unhandled_input(a)
++	var start_cfg: Dictionary = (got["cfg"] as Dictionary).duplicate()   # what Start sent, before Play again sends its own
+ 	hud._menu_last_cfg = {"players": 1, "p1": "pad", "intros": true}
+ 	var again_cfgs := []
+ 	hud.menu_started.connect(func(c: Dictionary) -> void: again_cfgs.append(c))
+@@ -2260,7 +2262,7 @@
+ 	hud.pause_menu_choose("again")
+ 	UiData.set_feature("versus_flow", null)
+ 	_ok(again_cfgs.size() == 2 and again_cfgs[0]["intros"] == false and again_cfgs[1]["intros"] == true and hud._menu_last_cfg["intros"] == true, "versus flow: Play again starts the rematch without the intro, and the saved choice of intros is kept (off: the intro again)")
+-	_ok(at_start and str(got["cfg"].get("p1", "")) == "pad", "versus flow: Up from the top of the start menu reaches Start, and Start on a pad with Player 1 on the keyboard sends the controller")
++	_ok(at_start and str(start_cfg.get("p1", "")) == "pad", "versus flow: Up from the top of the start menu reaches Start, and Start on a pad with Player 1 on the keyboard sends the controller")
+ 	hud._pads_test = -1
+ 	hud.queue_free()
+ 	await process_frame
+@@ -2756,7 +2758,7 @@
+ 	_ok(str(od["struggle_push_p2"]["help"]) == str(od["struggle_push"]["help"]).replace("How you push", "How player two pushes").replace("Player one's; player two's is the next row.", "Player one's is the row above.") and str(od["struggle_push_p2"]["help"]).begins_with("How player two pushes in a beam struggle") and str(od["brace_style_p2"]["help"]) == str(od["brace_style"]["help"]) + " Player one's is the row above.", "keyboard words: on a controller player two's rows say what player one's say, naming player two and ending 'the row above'")
+ 	# The controller's words are the ones they were.
+ 	_ok(UiData.t("prompt.teach_fire_back") == "RB + right stick: fire back" and UiData.t("prompt.teach_beam") == "Hold right stick: beam. Let go to fire." and UiData.t("prompt.cap_open") == "Open: press B" and UiData.t("prompt.pause_p2_join") == "Player two: press any button to join", "keyboard words: the controller's teaching lines are unchanged")
+-	_ok(UiPause._join_term({"join_kbd": true}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T when the keyboard is the only device")
++	_ok(UiPause._join_term({"join_way": ["key", ""]}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T where T works (_join_way_rules: which way is which)")
+ 	var kbd_how: String = _kw_howto_text("kbd", "kb-solo")
+ 	var pad_how: String = _kw_howto_text("xbox", "arena")
+ 	_ok(kbd_how.contains("Hold Shift, Q, Space or E to change stance.") and not kbd_how.contains("shoulder button"), "keyboard words: How to play names the keys that change stance for a keyboard")
+@@ -13202,10 +13204,10 @@
+ 				continue
+ 			var ok_all := true
+ 			for kind in ["prompt", "joined", "left"]:
+-				for kbd in [false, true]:
+-					var p: Dictionary = UiJoin.plan(rect, lay.s, kind, kbd)
++				for way in ["any", "pad", "board", "key"]:
++					var p: Dictionary = UiJoin.plan(rect, lay.s, kind, way, "F")
+ 					ok_all = ok_all and bool(p["fits"]) and UiText.width(str(p["text"]), int(p["fs"])) <= rect.size.x and int(p["fs"]) >= int(UiLook.text_floor) - 1
+-			_ok(ok_all, "%s: the join line, the joined and left notes and the press-T wording fit the AI's prompt row at a readable size" % tag)
++			_ok(ok_all, "%s: the join line, the joined and left notes and every way of joining fit the AI's prompt row at a readable size" % tag)
+ 	UiLook.text_floor = UiLook.MIN_TEXT_PX
+ 	# In the HUD: one person against the AI.
+ 	root.size = Vector2i(1920, 1080)
+@@ -16572,7 +16574,7 @@
+ 		return slot
+ 
+ 
+-## 2026-12-12: the hub learnt of player two only from the cue horde_join, which the sim sends only for a seat that joins during a run. A two-player Start, from the menu or over the network, puts both in from the first tick,
++## 2026-12-12: the hub learnt of player two only from the cue horde_join, which the sim sends only for a seat that joins during a run. A network match, and a Pile-On started with both, puts both in from the first tick,
+ ## so player two had no plate and no control hints, and the check could not see it because it sent the cue by hand. These rows run the game's own scene and its own starts and send no cue. Last in the run: the
+ ## scene sets things no later row should inherit.
+ func _horde_real_start_rules() -> void:
+@@ -16642,7 +16644,7 @@
+ 			guard += 1
+ 			await process_frame
+ 	# Two players from the first tick: the menu, then the network as host, as joiner and with the kit's own setup.
+-	for c in [["menu two", "the start menu, two players", -1], ["lan host", "a network match, the host", 0], ["lan join", "a network match, the joiner", 1], ["lan kit", "a network match on the kit's setup, the host", 0]]:
++	for c in [["menu two", "a run that starts with both (Play again; the setup page itself has no players row)", -1], ["lan host", "a network match, the host", 0], ["lan join", "a network match, the joiner", 1], ["lan kit", "a network match on the kit's setup, the host", 0]]:
+ 		await start.call(str(c[0]), maxi(0, int(c[2])))
+ 		await run.call(150)   # past the first wave, the first horde cue of the run
+ 		var got: Dictionary = await run.call(60)
+@@ -16725,6 +16727,70 @@
+ 		up[0] += dt
+ 		up[1] += dt if hud._l_hints[1].sig != null else 0
+ 	_ok(up[0] >= 840 and up[1] * 10 >= up[0] * 9, "real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (%d of %d ticks)" % [up[1], up[0]])
++	# GB-026: Play again keeps whoever is playing, on what they hold.
++	var again := func() -> void:
++		hud.show_pause_menu()
++		hud.pause_menu_choose("again")   # the card's own button
++		var guard := 0
++		while main.lan_building() and guard < 6000:
++			guard += 1
++			await process_frame
++		await run.call(30)
++		if hud.is_howto_open():
++			hud.hide_howto()
++	var menu_start := func(mode: String, players: int) -> void:
++		hud.lan.in_match = false
++		hud.lan_link = null
++		hud.show_start_menu(false)
++		await process_frame
++		hud._menu_cfg.merge({"mode": mode, "players": players, "p1": "kb", "p2": "kb"}, true)
++		hud._menu_via_pad = false
++		hud._menu_start()
++		var guard := 0
++		while main.lan_building() and guard < 6000:
++			guard += 1
++			await process_frame
++		await run.call(30)
++		if hud.is_howto_open():
++			hud.hide_howto()
++	var join_by_pad := func() -> void:
++		main.host.hub.pad_button(1, "a", true)   # a second controller's first press, as Controls hears it
++		await run.call(4)
++		main.host.hub.pad_button(1, "a", false)
++		await run.call(30)
++	var both_in := func() -> bool:
++		var S = main.host.S
++		return S.fighters[0].ai == null and S.fighters[1].ai == null and hud._l_plate[1].sig != null and hud.join_note() != "left" and not hud.join_due()
++	for c in [["horde", 2, "Pile-On, both from the start"], ["versus", 2, "Two players, one PC"], ["horde", 1, "Pile-On, the second joined on a controller"], ["solo", 1, "against the computer, the second joined on a controller"]]:
++		await menu_start.call(str(c[0]), int(c[1]))
++		if int(c[1]) == 1:
++			await join_by_pad.call()
++		var before: bool = both_in.call()
++		var held: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
++		await again.call()
++		var after: bool = both_in.call()
++		var now: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
++		_ok(before and after and held == now and bool(main.host.S.hordeOn) == (str(c[0]) == "horde"), "play again: %s: both are still in, and player two keeps what they held (before %s, after %s, %s -> %s)" % [c[2], str(before), str(after), str(held), str(now)])
++	# The key the join words name does join, with player one on a controller.
++	await menu_start.call("horde", 1)
++	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
++	main.host.hub.slot_pad[0] = 0
++	main.host.hub._pad_used[0] = true
++	await run.call(10)
++	var way_now: Array = hud._join_way()
++	var named: String = str(way_now[1])
++	var alone_first: bool = main.host.S.fighters[1].ai != null
++	main.host.key_down("Key" + named)
++	await run.call(4)
++	main.host.key_up("Key" + named)
++	await run.call(10)
++	_ok(str(way_now[0]) == "board" and alone_first and main.host.S.fighters[1].ai == null, "join words: with player one on a controller they name a key (%s), and pressing it brings the second player in" % named)
++	# Handed back to the computer: Play again does not bring them in.
++	await menu_start.call("horde", 2)
++	main._on_player_two_leave()
++	await run.call(10)
++	await again.call()
++	_ok(main.host.S.fighters[0].ai == null and main.host.S.fighters[1].ai != null, "play again: a second player handed back stays out")
+ 	hud.lan.in_match = false
+ 	hud.lan_link = null
+ 	main.queue_free()
+@@ -16822,3 +16888,84 @@
+ 	h.queue_free()
+ 	await process_frame
+ 	UiData.set_feature("minimal_hud", was_min)
++
++
++## GB-028 and the first full legend. The join words name what works for the second player on this PC, read with the developer keys off (T is one: in a build without them it does nothing). And a second player
++## who first plays in a later match gets the full control list, as the first match does.
++func _join_way_rules() -> void:
++	var was_min: bool = UiData.feature("minimal_hud")
++	UiData.set_feature("minimal_hud", false)   # the prompt is on the screen only without it; the pause menu's line is read both ways
++	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++	hud.hub.model(1).ai = true
++	hud.join_dev_keys = false
++	var said := PackedStringArray()
++	var bad := PackedStringArray()
++	var pad_words := ["P2: press any button on a controller to join", "P2: press a controller button", "P2: use a controller"]   # full, short, narrowest: the row takes what fits
++	var board_words := ["P2: press J on the keyboard to join", "P2: press J to join", "P2: press J"]   # player two's Light on a solo keyboard (_horde_real_start_rules presses it)
++	var any_words := ["P2: press any button to join", "P2: press a button", "P2: any button"]
++	var t_words := ["P2: press T to join", "P2: T to join", "P2: press T"]
++	var cases := [
++		# player one's device, controllers plugged in, the prompt's words, the pause menu's line
++		["kbd", 0, pad_words, "Player two: press any button on a controller to join"],
++		["kbd", 1, pad_words, "Player two: press any button on a controller to join"],
++		["xbox", 1, board_words, "Player two: press J on the keyboard to join"],
++		["xbox", 2, any_words, "Player two: press any button to join"],
++	]
++	for dev_keys in [false, true]:
++		hud.join_dev_keys = dev_keys
++		for c in cases:
++			hud.hub.model(0).device = str(c[0])
++			hud._pads_test = int(c[1])
++			hud.set_join_available(true, int(c[1]) == 0)
++			hud.advance(1.0 / 60.0)
++			var t_works: bool = dev_keys and str(c[0]) == "kbd" and int(c[1]) == 0
++			var want: Array = t_words if t_works else c[2]
++			var want_p: String = "Player two: press T to join" if t_works else str(c[3])
++			var on_screen: String = str(hud._join_plan()["text"])
++			hud.show_pause_menu()
++			var line: String = " ".join(hud.pause_menu_plan()["join_lines"] as PackedStringArray)
++			hud.pause_menu_action("back")
++			said.append(on_screen)
++			if not want.has(on_screen) or line != want_p or (not t_works and (on_screen + line).contains("press T")):
++				bad.append("dev keys %s, %s, %d pads: '%s' / '%s'" % [str(dev_keys), c[0], c[1], on_screen, line])
++	_ok(bad.is_empty() and said.size() == 8, "join words: with the developer keys off no line names T; a controller's button, a named key or any button, by what player one holds and what is plugged in (%s)" % str(bad))
++	hud.queue_free()
++	await process_frame
++	# The full control list: each seat's player gets it the first time they play for its whole opening.
++	UiData.set_feature("minimal_hud", true)
++	var h: UiHud = await _lan_hud(Vector2(1280, 720))
++	var tick := func(t: float) -> void:
++		h.hub.t_now = t
++		h.advance(1.0 / 60.0)
++		h.advance(1.0 / 60.0)
++	var full := func(slot: int) -> bool:
++		return float(h._hint_t0[slot]) >= 0.0 and not h._legend_compact(h.hub.model(slot))
++	h.hub.model(1).ai = true
++	tick.call(0.0)
++	tick.call(5.0)
++	h.hub.reset()   # a match left after five seconds
++	tick.call(0.0)
++	var cut_short: bool = full.call(0)
++	tick.call(12.5)
++	h.hub.reset()
++	tick.call(0.0)
++	var seen: bool = not full.call(0)
++	# The second player's first match is a later one, over the network: nobody "joins", the seat simply starts with a person.
++	var seat := LanSeat.new()
++	seat.slot = 1
++	h.lan_link = seat
++	h.lan.in_match = true
++	h.hub.reset()
++	h.hub.model(1).ai = false
++	tick.call(0.0)
++	var theirs: bool = full.call(1) and not full.call(0)
++	tick.call(16.0)
++	h.hub.reset()
++	tick.call(0.0)
++	var once: bool = not full.call(1)
++	_ok(cut_short and seen and theirs and once, "first full list: again after a match cut short, not after it has been had; a second player who first plays later gets it once (%s %s %s %s)" % [str(cut_short), str(seen), str(theirs), str(once)])
++	h.lan.in_match = false
++	h.lan_link = null
++	h.queue_free()
++	await process_frame
++	UiData.set_feature("minimal_hud", was_min)
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -838,8 +838,8 @@
+ ![P2 joined: the note, the badges, and each player's own legend](img/join-note.png)
+ ![The pause menu with "Player two: hand back to the AI"](img/join-pause.png)
+ 
+-- **The prompt.** While one person plays the AI (a human on slot 0, the AI on slot 1), the AI fighter's prompt row (empty for an AI) says "P2: press any button to join", or "P2: press T to join" when the host says the keyboard is the only device (`set_join_available(true, true)`). It shows from the start of a match, fades after 25 s of fight time over 2 s, and is gone; it is hidden on a touch screen, in portrait, with the option `join_prompt` off (Settings, Controls) and when the host says nobody can join (`set_join_available(false)`, from `hub.joinable()`). The words shorten to fit a narrow column (three levels, down to "P2: any button").
+-- **It comes back in the pause menu**: while player two is the AI the card has a line under the buttons, "Player two: press any button to join", whatever the fade.
++- **The prompt.** While one person plays the AI (a human on slot 0, the AI on slot 1), the AI fighter's prompt row (empty for an AI) says how a second person can join on this PC (section 92; "P2: press any button to join" and its other forms). It shows from the start of a match, fades after 25 s of fight time over 2 s, and is gone; it is hidden on a touch screen, in portrait, with the option `join_prompt` off (Settings, Controls) and when the host says nobody can join (`set_join_available(false)`, from `hub.joinable()`). The words shorten to fit a narrow column (three levels, down to "P2: any button").
++- **It comes back in the pause menu**: while player two is the AI the card has a line under the buttons with the same way in ("Player two: press any button to join" and its forms, section 92), whatever the fade.
+ - **The note.** When slot 1 flips between the AI and a human the same row shows "P2 joined" or "P2 handed back to the AI" for 2.6 s (the prompt chips of that row hold their place), and on a join **both** players' legends and YOU/P1/P2 markers show again for their 12 s. The nameplate badge is YOU while one person plays, P1 and P2 while two do. The host may also raise the note itself: `show_join_note("joined" | "left")` (Controls' `input_note`).
+ - **Each player's own legend.** A side shows the glyphs of that player's device and layout. Both on the keyboard get the two shared halves (kb-shared-p1, kb-shared-p2); one on the keyboard and one on a pad is the solo layout for the keyboard player and the pad's layout for the other (the `pad_preset` option for player one, `pad_preset_p2` for player two); the host can name any slot's layout with `set_slot_layout(slot, layout_id)` (Controls' `hub.layout_of(slot)`) and the device with `set_device(slot, family)` (`hub.device_of(slot)`). Two legends show when two people play.
+ - **The pause menu** has "Player two: hand back to the AI" (before New match) while two people play; it emits `player_two_leave_requested` (and `pause_entry("p2_leave")`) and the menu stays open. The host calls `hub.leave(1)`.
+@@ -1675,3 +1675,10 @@
+ 
+ ## 91. Pile-On, two players: the second player's legend sits under their plate (the EP, 2026-12-12)
+ Under the cards, where a column's legend goes, the second player's own body appears beside the first player's, and a legend is never drawn over a body (section 73). While both seats of a Pile-On are played on this screen and Control hints are not Off, the second player's legend is **directly under their nameplate, in two columns**, right-aligned to the plate; their cards, prompt row and form chip start under it (`UiLayout.lift_slot`, set by `UiHud._lift_want`). It is anchored to the plate, so it does not depend on where the camera puts anyone. It keeps every row for `intro_seconds_lifted` (15, `ui/data/hints.json`) before going compact; the other column keeps `intro_seconds` (12). On a network match only the joiner has it (the host does not draw the friend's legend). Words that do not fit across step the text down, to the text floor; in the pseudo-locale the longest still run past the box at 1280 by 720. Unchanged: touch, portrait, Versus, one player, later matches (where no full legend shows). Checks: `_lifted_legend_rules` and `_horde_real_start_rules` in `hud_check`.
++
++## 92. Joining, Play again and the first full list (the EP, 2026-12-13: GB-026, GB-028)
++- **The join words name what works** (`UiHud._join_way`, following `sim/input/hub.gd`). Player one on the keyboard: "press any button on a controller to join" (the keyboard cannot add a second player in a match). Player one on a controller with another free: "press any button to join". Player one on the only controller: "press J on the keyboard to join", naming player two's own Light on a solo keyboard. "press T to join" is said only where the developer key works (`join_dev_keys`, the host's `dev_keys`), player one is on the keyboard and no controller is plugged in.
++- **Play again keeps who is playing** (`UiHud._keep_players`). The number of players comes from the two seats as they stand, not from the menu's saved choice (Pile-On's setup page has no players row, and a player may have joined during the match), and `keep_devices` asks the host to leave each on what they hold. A player handed back to the computer stays out.
++- **The first full control list** goes to each seat the first time it is played for its whole opening in a session (`_full_seen`), not only to the first match, so a second player who first plays later gets it. A match left inside 12 seconds does not count.
++
++Checks: `_join_way_rules` and the Play again rows of `_horde_real_start_rules` in `hud_check`.

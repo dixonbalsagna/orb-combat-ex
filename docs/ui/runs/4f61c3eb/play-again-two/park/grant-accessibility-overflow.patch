@@ -1,0 +1,16 @@
+--- a/tools/l10n/overflow_check.gd
++++ b/tools/l10n/overflow_check.gd
+@@ -363,10 +363,10 @@
+ 				var rect: Rect2 = lay.prompts[1]
+ 				if rect.size.y > 0.0:
+ 					for kind in ["prompt", "joined", "left"]:
+-						for kbd in [false, true]:
+-							var p: Dictionary = UiJoin.plan(rect, lay.s, kind, kbd)
++						for way in [["any", ""], ["key", " (keyboard)"], ["pad", " (controller)"], ["board", " (named key)"]]:   # what a second player can do (UiHud._join_way)
++							var p: Dictionary = UiJoin.plan(rect, lay.s, kind, way[0], "J")
+ 							var ok: bool = bool(p.get("fits", false)) and UiText.width(str(p.get("text", "")), int(p.get("fs", 14))) <= rect.size.x
+-							_put(results, "join line, %s%s" % [kind, " (keyboard)" if kbd else ""], vt, which, {"fits": ok}, "")
++							_put(results, "join line, %s%s" % [kind, way[1]], vt, which, {"fits": ok}, "")
+ 	var screens: Array = results.keys()
+ 	screens.sort()
+ 	for scr in screens:

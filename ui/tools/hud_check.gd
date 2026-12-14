@@ -952,12 +952,14 @@ func _howto_reads_rules() -> void:
 		return " | ".join(out)
 	UiData.set_feature("minimal_hud", true)
 	var mini: String = text_of.call()
-	var gone: Array = ["ring flashes", "Finishing-move rings", "box at the top", "The strip is"]
-	var there: Array = ["a card at the side says which", "Nearly beaten", "Watch your rival", "Against a finishing move", "Pause to see the damage", "The planet is round"]
+	var gone: Array = ["ring flashes", "box at the top", "The strip is"]
+	var there: Array = ["a card at the side says which", "Nearly beaten", "Watch your rival", "Pause to see the damage", "The planet is round"]
 	_ok(gone.all(func(g): return not mini.contains(g)) and there.all(func(t): return mini.contains(t)), "how to play: with the minimal screen the page names nothing that is not drawn")
 	UiData.set_feature("minimal_hud", false)
 	var full: String = text_of.call()
 	_ok(gone.all(func(g): return full.contains(g)) and not full.contains("Pause to see the damage"), "how to play: the fuller screen keeps its own lines")
+	# Nothing a person presses counts while a finisher plays (docs/design/rulings-2026-12-13.md section 2), so neither page says it does.
+	_ok(["hold or slip", "Guard a launch", "guard a launch", "dodge a close-up", "answer a beam"].all(func(w): return not mini.contains(w) and not full.contains(w)), "how to play: no line says a press answers a finishing move")
 	UiData.set_feature("minimal_hud", true)
 	var no_globe: bool = not text_of.call().contains("globe at the top left")
 	UiData.set_feature("planet_map", true)
@@ -1496,6 +1498,7 @@ func _horde_ui_rules() -> void:
 	await _horde_away_rules()
 	await _horde_cards_rules()
 	await _lifted_legend_rules()
+	await _join_way_rules()
 	UiData.horde_override = null
 	UiData.horde_waves_override = -1
 	UiData.set_feature("menu_modes", modes_before)
@@ -2250,6 +2253,7 @@ func _versus_flow_rules() -> void:
 	a.button_index = JOY_BUTTON_A
 	a.pressed = true
 	hud._unhandled_input(a)
+	var start_cfg: Dictionary = (got["cfg"] as Dictionary).duplicate()   # what Start sent, before Play again sends its own
 	hud._menu_last_cfg = {"players": 1, "p1": "pad", "intros": true}
 	var again_cfgs := []
 	hud.menu_started.connect(func(c: Dictionary) -> void: again_cfgs.append(c))
@@ -2260,7 +2264,7 @@ func _versus_flow_rules() -> void:
 	hud.pause_menu_choose("again")
 	UiData.set_feature("versus_flow", null)
 	_ok(again_cfgs.size() == 2 and again_cfgs[0]["intros"] == false and again_cfgs[1]["intros"] == true and hud._menu_last_cfg["intros"] == true, "versus flow: Play again starts the rematch without the intro, and the saved choice of intros is kept (off: the intro again)")
-	_ok(at_start and str(got["cfg"].get("p1", "")) == "pad", "versus flow: Up from the top of the start menu reaches Start, and Start on a pad with Player 1 on the keyboard sends the controller")
+	_ok(at_start and str(start_cfg.get("p1", "")) == "pad", "versus flow: Up from the top of the start menu reaches Start, and Start on a pad with Player 1 on the keyboard sends the controller")
 	hud._pads_test = -1
 	hud.queue_free()
 	await process_frame
@@ -2756,7 +2760,7 @@ func _keyboard_words_rules() -> void:
 	_ok(str(od["struggle_push_p2"]["help"]) == str(od["struggle_push"]["help"]).replace("How you push", "How player two pushes").replace("Player one's; player two's is the next row.", "Player one's is the row above.") and str(od["struggle_push_p2"]["help"]).begins_with("How player two pushes in a beam struggle") and str(od["brace_style_p2"]["help"]) == str(od["brace_style"]["help"]) + " Player one's is the row above.", "keyboard words: on a controller player two's rows say what player one's say, naming player two and ending 'the row above'")
 	# The controller's words are the ones they were.
 	_ok(UiData.t("prompt.teach_fire_back") == "RB + right stick: fire back" and UiData.t("prompt.teach_beam") == "Hold right stick: beam. Let go to fire." and UiData.t("prompt.cap_open") == "Open: press B" and UiData.t("prompt.pause_p2_join") == "Player two: press any button to join", "keyboard words: the controller's teaching lines are unchanged")
-	_ok(UiPause._join_term({"join_kbd": true}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T when the keyboard is the only device")
+	_ok(UiPause._join_term({"join_way": ["key", ""]}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T where T works (_join_way_rules: which way is which)")
 	var kbd_how: String = _kw_howto_text("kbd", "kb-solo")
 	var pad_how: String = _kw_howto_text("xbox", "arena")
 	_ok(kbd_how.contains("Hold Shift, Q, Space or E to change stance.") and not kbd_how.contains("shoulder button"), "keyboard words: How to play names the keys that change stance for a keyboard")
@@ -13202,10 +13206,10 @@ func _two_player_rules() -> void:
 				continue
 			var ok_all := true
 			for kind in ["prompt", "joined", "left"]:
-				for kbd in [false, true]:
-					var p: Dictionary = UiJoin.plan(rect, lay.s, kind, kbd)
+				for way in ["any", "pad", "board", "key"]:
+					var p: Dictionary = UiJoin.plan(rect, lay.s, kind, way, "F")
 					ok_all = ok_all and bool(p["fits"]) and UiText.width(str(p["text"]), int(p["fs"])) <= rect.size.x and int(p["fs"]) >= int(UiLook.text_floor) - 1
-			_ok(ok_all, "%s: the join line, the joined and left notes and the press-T wording fit the AI's prompt row at a readable size" % tag)
+			_ok(ok_all, "%s: the join line, the joined and left notes and every way of joining fit the AI's prompt row at a readable size" % tag)
 	UiLook.text_floor = UiLook.MIN_TEXT_PX
 	# In the HUD: one person against the AI.
 	root.size = Vector2i(1920, 1080)
@@ -16572,7 +16576,7 @@ class LanSeat:
 		return slot
 
 
-## 2026-12-12: the hub learnt of player two only from the cue horde_join, which the sim sends only for a seat that joins during a run. A two-player Start, from the menu or over the network, puts both in from the first tick,
+## 2026-12-12: the hub learnt of player two only from the cue horde_join, which the sim sends only for a seat that joins during a run. A network match, and a Pile-On started with both, puts both in from the first tick,
 ## so player two had no plate and no control hints, and the check could not see it because it sent the cue by hand. These rows run the game's own scene and its own starts and send no cue. Last in the run: the
 ## scene sets things no later row should inherit.
 func _horde_real_start_rules() -> void:
@@ -16642,7 +16646,7 @@ func _horde_real_start_rules() -> void:
 			guard += 1
 			await process_frame
 	# Two players from the first tick: the menu, then the network as host, as joiner and with the kit's own setup.
-	for c in [["menu two", "the start menu, two players", -1], ["lan host", "a network match, the host", 0], ["lan join", "a network match, the joiner", 1], ["lan kit", "a network match on the kit's setup, the host", 0]]:
+	for c in [["menu two", "a run that starts with both (Play again; the setup page itself has no players row)", -1], ["lan host", "a network match, the host", 0], ["lan join", "a network match, the joiner", 1], ["lan kit", "a network match on the kit's setup, the host", 0]]:
 		await start.call(str(c[0]), maxi(0, int(c[2])))
 		await run.call(150)   # past the first wave, the first horde cue of the run
 		var got: Dictionary = await run.call(60)
@@ -16725,6 +16729,70 @@ func _horde_real_start_rules() -> void:
 		up[0] += dt
 		up[1] += dt if hud._l_hints[1].sig != null else 0
 	_ok(up[0] >= 840 and up[1] * 10 >= up[0] * 9, "real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (%d of %d ticks)" % [up[1], up[0]])
+	# GB-026: Play again keeps whoever is playing, on what they hold.
+	var again := func() -> void:
+		hud.show_pause_menu()
+		hud.pause_menu_choose("again")   # the card's own button
+		var guard := 0
+		while main.lan_building() and guard < 6000:
+			guard += 1
+			await process_frame
+		await run.call(30)
+		if hud.is_howto_open():
+			hud.hide_howto()
+	var menu_start := func(mode: String, players: int) -> void:
+		hud.lan.in_match = false
+		hud.lan_link = null
+		hud.show_start_menu(false)
+		await process_frame
+		hud._menu_cfg.merge({"mode": mode, "players": players, "p1": "kb", "p2": "kb"}, true)
+		hud._menu_via_pad = false
+		hud._menu_start()
+		var guard := 0
+		while main.lan_building() and guard < 6000:
+			guard += 1
+			await process_frame
+		await run.call(30)
+		if hud.is_howto_open():
+			hud.hide_howto()
+	var join_by_pad := func() -> void:
+		main.host.hub.pad_button(1, "a", true)   # a second controller's first press, as Controls hears it
+		await run.call(4)
+		main.host.hub.pad_button(1, "a", false)
+		await run.call(30)
+	var both_in := func() -> bool:
+		var S = main.host.S
+		return S.fighters[0].ai == null and S.fighters[1].ai == null and hud._l_plate[1].sig != null and hud.join_note() != "left" and not hud.join_due()
+	for c in [["horde", 2, "Pile-On, both from the start"], ["versus", 2, "Two players, one PC"], ["horde", 1, "Pile-On, the second joined on a controller"], ["solo", 1, "against the computer, the second joined on a controller"]]:
+		await menu_start.call(str(c[0]), int(c[1]))
+		if int(c[1]) == 1:
+			await join_by_pad.call()
+		var before: bool = both_in.call()
+		var held: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
+		await again.call()
+		var after: bool = both_in.call()
+		var now: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
+		_ok(before and after and held == now and bool(main.host.S.hordeOn) == (str(c[0]) == "horde"), "play again: %s: both are still in, and player two keeps what they held (before %s, after %s, %s -> %s)" % [c[2], str(before), str(after), str(held), str(now)])
+	# The key the join words name does join, with player one on a controller.
+	await menu_start.call("horde", 1)
+	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
+	main.host.hub.slot_pad[0] = 0
+	main.host.hub._pad_used[0] = true
+	await run.call(10)
+	var way_now: Array = hud._join_way()
+	var named: String = str(way_now[1])
+	var alone_first: bool = main.host.S.fighters[1].ai != null
+	main.host.key_down("Key" + named)
+	await run.call(4)
+	main.host.key_up("Key" + named)
+	await run.call(10)
+	_ok(str(way_now[0]) == "board" and alone_first and main.host.S.fighters[1].ai == null, "join words: with player one on a controller they name a key (%s), and pressing it brings the second player in" % named)
+	# Handed back to the computer: Play again does not bring them in.
+	await menu_start.call("horde", 2)
+	main._on_player_two_leave()
+	await run.call(10)
+	await again.call()
+	_ok(main.host.S.fighters[0].ai == null and main.host.S.fighters[1].ai != null, "play again: a second player handed back stays out")
 	hud.lan.in_match = false
 	hud.lan_link = null
 	main.queue_free()
@@ -16819,6 +16887,87 @@ func _lifted_legend_rules() -> void:
 	var long: bool = h._legend_compact(h.hub.model(0)) and not h._legend_compact(h.hub.model(1)) and h._legend_since(1) < 12.0
 	h.hub.t_now = 15.5
 	_ok(long and h._legend_compact(h.hub.model(1)), "lifted legend: every row stays for 15 seconds, where the other column's goes compact at 12")
+	h.queue_free()
+	await process_frame
+	UiData.set_feature("minimal_hud", was_min)
+
+
+## GB-028 and the first full legend. The join words name what works for the second player on this PC, read with the developer keys off (T is one: in a build without them it does nothing). And a second player
+## who first plays in a later match gets the full control list, as the first match does.
+func _join_way_rules() -> void:
+	var was_min: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("minimal_hud", false)   # the prompt is on the screen only without it; the pause menu's line is read both ways
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud.hub.model(1).ai = true
+	hud.join_dev_keys = false
+	var said := PackedStringArray()
+	var bad := PackedStringArray()
+	var pad_words := ["P2: press any button on a controller to join", "P2: press a controller button", "P2: use a controller"]   # full, short, narrowest: the row takes what fits
+	var board_words := ["P2: press J on the keyboard to join", "P2: press J to join", "P2: press J"]   # player two's Light on a solo keyboard (_horde_real_start_rules presses it)
+	var any_words := ["P2: press any button to join", "P2: press a button", "P2: any button"]
+	var t_words := ["P2: press T to join", "P2: T to join", "P2: press T"]
+	var cases := [
+		# player one's device, controllers plugged in, the prompt's words, the pause menu's line
+		["kbd", 0, pad_words, "Player two: press any button on a controller to join"],
+		["kbd", 1, pad_words, "Player two: press any button on a controller to join"],
+		["xbox", 1, board_words, "Player two: press J on the keyboard to join"],
+		["xbox", 2, any_words, "Player two: press any button to join"],
+	]
+	for dev_keys in [false, true]:
+		hud.join_dev_keys = dev_keys
+		for c in cases:
+			hud.hub.model(0).device = str(c[0])
+			hud._pads_test = int(c[1])
+			hud.set_join_available(true, int(c[1]) == 0)
+			hud.advance(1.0 / 60.0)
+			var t_works: bool = dev_keys and str(c[0]) == "kbd" and int(c[1]) == 0
+			var want: Array = t_words if t_works else c[2]
+			var want_p: String = "Player two: press T to join" if t_works else str(c[3])
+			var on_screen: String = str(hud._join_plan()["text"])
+			hud.show_pause_menu()
+			var line: String = " ".join(hud.pause_menu_plan()["join_lines"] as PackedStringArray)
+			hud.pause_menu_action("back")
+			said.append(on_screen)
+			if not want.has(on_screen) or line != want_p or (not t_works and (on_screen + line).contains("press T")):
+				bad.append("dev keys %s, %s, %d pads: '%s' / '%s'" % [str(dev_keys), c[0], c[1], on_screen, line])
+	_ok(bad.is_empty() and said.size() == 8, "join words: with the developer keys off no line names T; a controller's button, a named key or any button, by what player one holds and what is plugged in (%s)" % str(bad))
+	hud.queue_free()
+	await process_frame
+	# The full control list: each seat's player gets it the first time they play for its whole opening.
+	UiData.set_feature("minimal_hud", true)
+	var h: UiHud = await _lan_hud(Vector2(1280, 720))
+	var tick := func(t: float) -> void:
+		h.hub.t_now = t
+		h.advance(1.0 / 60.0)
+		h.advance(1.0 / 60.0)
+	var full := func(slot: int) -> bool:
+		return float(h._hint_t0[slot]) >= 0.0 and not h._legend_compact(h.hub.model(slot))
+	h.hub.model(1).ai = true
+	tick.call(0.0)
+	tick.call(5.0)
+	h.hub.reset()   # a match left after five seconds
+	tick.call(0.0)
+	var cut_short: bool = full.call(0)
+	tick.call(12.5)
+	h.hub.reset()
+	tick.call(0.0)
+	var seen: bool = not full.call(0)
+	# The second player's first match is a later one, over the network: nobody "joins", the seat simply starts with a person.
+	var seat := LanSeat.new()
+	seat.slot = 1
+	h.lan_link = seat
+	h.lan.in_match = true
+	h.hub.reset()
+	h.hub.model(1).ai = false
+	tick.call(0.0)
+	var theirs: bool = full.call(1) and not full.call(0)
+	tick.call(16.0)
+	h.hub.reset()
+	tick.call(0.0)
+	var once: bool = not full.call(1)
+	_ok(cut_short and seen and theirs and once, "first full list: again after a match cut short, not after it has been had; a second player who first plays later gets it once (%s %s %s %s)" % [str(cut_short), str(seen), str(theirs), str(once)])
+	h.lan.in_match = false
+	h.lan_link = null
 	h.queue_free()
 	await process_frame
 	UiData.set_feature("minimal_hud", was_min)

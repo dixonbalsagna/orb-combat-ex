@@ -75,8 +75,6 @@
         { "icon": "brink", "col": 0, "text": "Nearly beaten: a mark by the name says so, and a finishing move can end it." },
         { "icon": "reads", "col": 0, "text": "Watch your rival: their stance and their finishing move." },
         { "icon": "launch_info", "col": 0, "text": "Get an opening, then press launch. It recharges; until then it only hits hard." },
-        { "icon": "struggle", "hud": "full", "col": 1, "text": "Finishing-move rings: hold or slip. Guard a launch, dodge a close-up attack, press to answer a beam." },
-        { "icon": "finisher", "hud": "minimal", "col": 1, "text": "Against a finishing move: guard a launch, dodge a close-up attack, press to answer a beam." },
         { "icon": "damage", "hud": "full", "col": 1, "text": "The box at the top counts the damage to the world." },
         { "icon": "damage", "hud": "minimal", "col": 1, "text": "Pause to see the damage done to the world." },
         { "icon": "strip", "hud": "full", "col": 1, "text": "The strip is the whole planet. It wraps." },
