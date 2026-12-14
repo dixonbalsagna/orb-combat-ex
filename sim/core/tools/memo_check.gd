@@ -6,7 +6,7 @@ extends SceneTree
 
 var fails: int = 0
 var negative: bool = false
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}   # (no Pile-On, whatever the data's switch says: two computers dig nothing there)
 
 
 func ok(c: bool, what: String) -> void:
@@ -230,6 +230,6 @@ func _init() -> void:
 	# Planet 12 on seed 84 (Simulation, 2026-12-04, s476): since window 5 (the director's arrival clamp, zip and brawl-exit changes, and the crater flatten), seed 77's fight there
 	# trades 11 shots and digs nothing in 3,000 ticks, so it no longer tests a record joining the store in play. Seed 84's writes 43 (scorches, trenches and a crater, the first
 	# at tick 107); of seeds 78 to 85 it writes the most, of the most kinds (docs/sim/pending/s476-memo/README.md).
-	_fight({"intro": false, "planet": 12, "touch": 1, "planetGen": 3}, 84)
+	_fight({"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3}, 84)
 	print("MEMO: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
