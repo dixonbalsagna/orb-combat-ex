@@ -1,0 +1,40 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 7dead0149..95cb9b812 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -1944,6 +1944,9 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD)])
+ 		for s in range(2):
+ 			S.fighters[s].hp = S.fighters[s].maxhp
++		var pre: Array = []   # every body where it stood before the step: a press's choice is made on those, and the tick's moves come after it
++		for q in range(S.fighters.size()):
++			pre.append([S.fighters[q].x, S.fighters[q].y, S.fighters[q].z])
+ 		SimCore.step(S, ins)
+ 		for s in range(2):
+ 			var A = S.fighters[s]
+@@ -1984,7 +1987,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 				if why == "point":
+ 					fine = pointed or (w[3] != 0 and w[5] > 0 and c[1] == w[5] - 1)   # a press with a stick, or a kept flick's body as its blow starts
+ 				elif why == "press":
+-					fine = pressed and (not curHas or (DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade))
++					fine = pressed and (not curHas or (c[1] >= 0 and ((DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and DirBands.dist(A, S.fighters[c[1]]) <= trade)
++							or (_preDist(S, pre, s, cur) > DirHorde.lungeReach(S) and _preDist(S, pre, s, c[1]) <= trade))))   # read where they stood when the press chose, or after the tick's moves (2026-12-15: a target 1,381 out came 118 nearer inside the tick, past the reach before it and inside after)
+ 					tally = "press" if not curHas else "pressFar"   # from nobody (steps 3 and 4), or the enemy on you with the target past reach
+ 					if not fine and hold and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade + 1.0e-6:
+ 						fine = true   # the hold's due tick with an enemy on him: the hold's one blow takes them
+@@ -2124,6 +2128,15 @@ func _outOf(S: SimState, k: int) -> bool:
+ 	return S.fighters[k].out or S.fighters[k].hd.phase == 6
+ 
+ 
++## DirBands.dist between fighters i and j where they stood before the step (pre: [x, y, z] each).
++func _preDist(S: SimState, pre: Array, i: int, j: int) -> float:
++	var a: Array = pre[i]
++	var b: Array = pre[j]
++	if float(a[2]) != float(b[2]) and (S.fighters[i].zT != 0.0 or S.fighters[j].zT != 0.0):
++		return SimDetMath.hypot(SimDetMath.hypot(SimWrap.sdx(float(a[0]), float(b[0])), float(b[1]) - float(a[1])), float(b[2]) - float(a[2]))
++	return SimDetMath.hypot(SimWrap.sdx(float(a[0]), float(b[0])), float(b[1]) - float(a[1]))
++
++
+ func _changesOff(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
+ 	var on: bool = false
+ 	_tOn(on)
