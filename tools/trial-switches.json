@@ -194,7 +194,7 @@
     },
     {
       "id": "far_flat_out",
-      "what": "Pile-On's pack keeps up when you fly off flat out: bodies more than 8 body heights away fly flat out back to you; closer in they circle at their own pace, as they do now.",
+      "what": "Pile-On's pack keeps up when you fly off flat out: bodies more than 19 body heights away fly flat out back to you; closer in they circle at their own pace, as they do now.",
       "owner": "Game Design (rulings 2026-12-14 section 1); Encounter (docs/director/pending/far-flat-out)",
       "file": "data/fight/horde.json",
       "path": ["play", "farFlatOut"],
