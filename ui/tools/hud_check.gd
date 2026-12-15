@@ -44,6 +44,7 @@ func _set_controls_switches(on: bool) -> void:
 func _run() -> void:
 	_set_controls_switches(false)
 	_terms()
+	UiData.set_feature("guide_column", false)   # on as shipped: the older rules look at the column as it was (the speaker's portrait docked, the globe in the opening); _guide_column_rules turns it on
 	UiData.set_feature("minimal_hud", false)   # minimal_hud is on as shipped (features.json); the older rules look at the full HUD, and _minimal_hud_rules runs the shipped default and the rest explicitly
 	_live_on()
 	_layouts()
@@ -1582,6 +1583,7 @@ func _horde_ui_rules() -> void:
 	await _horde_away_rules()
 	await _horde_cards_rules()
 	await _lifted_legend_rules()
+	await _guide_column_rules()
 	await _join_way_rules()
 	UiData.horde_override = null
 	UiData.horde_waves_override = -1
@@ -16917,6 +16919,127 @@ func _horde_real_start_rules() -> void:
 
 ## Two-player Pile-On: the second player's control legend sits directly under their nameplate, side by side in two columns (the EP, 2026-12-12). Under the cards, where it was, their own body appears beside the first player's and
 ## legend_clear rightly draws nothing over it. Layout rows only; _horde_real_start_rules counts it through the game's own Start.
+## Accessibility's row U3 (2026-12-14): with the speaker's portrait docked above the speech lane, the one-column guide lost rows (6 of 9 at 1280 by 720: no Energy, Power or Dodge, and the opening showed the same six).
+## A player's full guide (Control hints Always, or the opening) now keeps the column and the portrait stays in the speech panel; the computer's column is as it was.
+func _guide_column_rules() -> void:
+	var was_min: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("minimal_hud", true)   # as shipped
+	UiData.set_feature("guide_column", true)
+	SimInputData.load_data()   # the controls as shipped (the older rules pin switches off, and the guide then has rows for moves that are not there yet)
+	var col_bad := PackedStringArray()
+	var short := PackedStringArray()
+	var tried := 0
+	for sz in [Vector2(960, 540), Vector2(1024, 576), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		for step in [1.0, 1.25, 1.5]:
+			UiText.size_mult = step
+			var was := UiLayout.new()
+			was.compute(sz)
+			var now := UiLayout.new()
+			now.guide_full = [true, false]
+			now.compute(sz)
+			tried += 1
+			var tag := "%s x%.2f" % [str(sz), step]
+			if now.face[0].size.y > 0.0 or now.face[1] != was.face[1] or now.hints[1] != was.hints[1] or now.plate[0] != was.plate[0] or now.bark[0] != was.bark[0]:
+				col_bad.append("%s: the column moved" % tag)
+			if now.hints[0].size.y > 0.0 and (now.hints[0].size.y < was.hints[0].size.y - 0.5 or now.hints[0].intersects(now.bark[0]) or not Rect2(Vector2.ZERO, sz).encloses(now.hints[0])):
+				col_bad.append("%s: the guide's room is smaller or off its column" % tag)
+	UiText.size_mult = 1.0
+	_ok(tried == 15 and col_bad.is_empty(), "guide column: a player's full guide keeps the whole column with the face inside the speech panel, and the computer's column and the plates are as they were, at five sizes and three text sizes %s" % str(col_bad.slice(0, 3)))
+	# In the real HUD: whose guide wants the column, and how many of its rows show (the opening counts as Always).
+	var want_ok := true
+	var sizes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]
+	for sz in sizes:
+		for step in [1.0, 1.25, 1.5]:
+			for dev in ["kbd", "pad0"]:
+				root.size = Vector2i(sz)
+				var hud: UiHud = await _lan_hud(sz)
+				hud.hub.model(0).device = dev
+				hud.hub.model(1).ai = true
+				hud.set_option("text_size", step)
+				hud.set_option("control_hints", "always")
+				for i in range(4):
+					hud.advance(1.0 / 60.0)
+				want_ok = want_ok and hud.layout.guide_full == [true, false] and hud.layout.face[0].size.y <= 0.0
+				var lost_new: PackedStringArray = _guide_lost(hud)
+				hud.layout.guide_full = [false, false]   # the same window as it was: the portrait docked, the guide with what is left
+				hud.layout.compute(hud.layout.vp, bool(hud.opts["silhouette"]), hud.insets, hud._swapped)
+				var lost_old: PackedStringArray = _guide_lost(hud)
+				# Better in every window that lost a control before; and at the usual text size every control that matters shows (Guard, Strike, Energy, Power, Dodge, Brace, the big blow).
+				var essential: bool = false
+				for nm in lost_new:
+					for key in ["Big blow", "Guard", "Strike", "Brace", "Energy", "Power", "Dodge"]:
+						essential = essential or nm.begins_with(key)
+				if lost_new.size() > lost_old.size() or (not lost_old.is_empty() and lost_new.size() >= lost_old.size()) or (essential and step == 1.0):
+					short.append("%s x%.2f %s: lost %s, as before %s" % [str(sz), step, dev, ", ".join(lost_new), ", ".join(lost_old)])
+				hud.queue_free()
+				await process_frame
+	_ok(want_ok and short.is_empty(), "guide column: with Control hints on Always the HUD gives the player's guide the column: every window that lost a control before loses fewer, and at the usual text size every control that matters shows at 720p, 800p and 1080p %s" % str(short.slice(0, 4)))
+	# The globe on Auto never costs a full guide a row, and takes the room the guide does not need.
+	var map_was: bool = UiData.feature("planet_map")
+	var costs := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		for step in [1.0, 1.25, 1.5]:
+			var lost_n: Array = []
+			for on in [true, false]:
+				UiData.set_feature("planet_map", on)
+				root.size = Vector2i(sz)
+				var hudm: UiHud = await _lan_hud(sz)
+				hudm.hub.model(1).ai = true
+				if on:
+					hudm.planet_map_fn = func(): return {"tick": 0, "seed": 1, "marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": [], "calls": []}
+				hudm.set_option("text_size", step)
+				hudm.set_option("control_hints", "always")
+				for i in range(8):
+					hudm.advance(1.0 / 60.0)
+				lost_n.append(_guide_lost(hudm).size())
+				hudm.queue_free()
+				await process_frame
+			if int(lost_n[0]) > int(lost_n[1]):
+				costs.append("%s x%.2f: %d lost with the globe, %d without" % [str(sz), step, lost_n[0], lost_n[1]])
+	UiData.set_feature("planet_map", map_was)
+	_ok(costs.is_empty(), "guide column: the globe on Auto never costs a full guide a row (it takes the room the guide does not need: Small at 1280 by 800 and 1920 by 1080 on the shipped rows) %s" % str(costs.slice(0, 3)))
+	root.size = Vector2i(1280, 720)
+	var hud2: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud2.hub.model(1).ai = true
+	for i in range(3):
+		hud2.advance(1.0 / 60.0)
+	var opening: bool = hud2.layout.guide_full == [true, false]
+	hud2.hub.t_now = 30.0
+	hud2.advance(1.0 / 60.0)
+	var after_open: bool = hud2.layout.guide_full == [false, false]
+	hud2.set_option("control_hints", "off")
+	hud2.hub.t_now = 0.5
+	hud2.advance(1.0 / 60.0)
+	var off: bool = hud2.layout.guide_full == [false, false]
+	hud2.set_option("control_hints", "always")
+	hud2.set_option("touch_ui", true)
+	hud2.advance(1.0 / 60.0)
+	var touch: bool = hud2.layout.guide_full == [false, false]
+	_ok(opening and after_open and off and touch, "guide column: the opening holds the column (%s), it is given back when the opening is over (%s), and never with the guide off (%s) or on touch (%s)" % [str(opening), str(after_open), str(off), str(touch)])
+	_set_controls_switches(false)
+	UiData.set_feature("guide_column", false)
+	UiData.set_feature("minimal_hud", was_min)
+
+
+## The controls of a player's guide that its room does not show (a wrapped line of a long word is not a control).
+func _guide_lost(hud: UiHud) -> PackedStringArray:
+	var m: UiFighterModel = hud.hub.model(0)
+	var o: Dictionary = hud._o()
+	o["legend_compact"] = hud._legend_compact(m)
+	o["legend_columns"] = hud._legend_columns(0)
+	var rect: Rect2 = hud.layout.hints[0]
+	var got: Dictionary = UiHints.plan(m, rect, hud.layout.s, o)
+	var all: Dictionary = UiHints.plan(m, Rect2(rect.position, Vector2(rect.size.x, 4000.0)), hud.layout.s, o)
+	var got_labels: Array = []
+	for r in (got["rows"] as Array):
+		got_labels.append(str(r["label"]))
+	var lost: PackedStringArray = []
+	for r in (all["rows"] as Array):
+		if not (r["specs"] as Array).is_empty() and not got_labels.has(str(r["label"])):
+			lost.append(str(r["label"]))
+	return lost
+
+
 func _lifted_legend_rules() -> void:
 	var was_min: bool = UiData.feature("minimal_hud")
 	UiData.set_feature("minimal_hud", true)   # as shipped

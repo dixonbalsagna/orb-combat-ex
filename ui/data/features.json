@@ -22,6 +22,7 @@
     "planet_map_over": false,
     "swing": false,
     "legend_clear": true,
+    "guide_column": true,
     "brink_read": true,
     "beam_teach": true,
     "cross_end": true,

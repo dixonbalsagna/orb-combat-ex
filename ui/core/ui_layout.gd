@@ -47,6 +47,8 @@ var map_trim := 0.0                          # px taken off the disc so the butt
 var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+var guide_full: Array = [false, false]        # per slot: this player's full control guide is up (Control hints Always, or this seat's opening), so it keeps the whole column and the speaker's portrait stays in the speech panel, as it does when the planet map takes the column (set by the HUD before compute)
+var guide_rows: int = 0                      # with the left column's full guide up: how many rows it has (0: not asked), so Auto leaves the planet map the room the guide does not need and never one of its rows (set by the HUD)
 var lift_slot: int = -1                      # the slot whose control legend sits directly under its nameplate, the rest of its column below (the second player of a two-player Pile-On, whose body appears where the legend otherwise goes); -1: none. The HUD sets it before compute. Landscape, not touch
 const LIFT_ROWS := 6                         # the legend's room there, in rows of its two columns (twelve controls)
 const LIFT_WIDE := 1.6                       # ... and the room it is always given across, in columns: two side by side reach inward of the plate (the box is only as wide as its words), and on a small window a little past that player's half of the screen when the words need it
@@ -132,6 +134,8 @@ func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4
 	map_drawn = ""
 	_solve(p_vp, p_silhouette, insets, p_swapped)
 	var want: int = UiHints.row_room(hints[left].size.y, s)
+	if guide_rows > 0:
+		want = mini(want, guide_rows)   # a full guide that has fewer rows than the column has room for: the globe may take the rest
 	for key in ["medium", "small"]:
 		map_drawn = key
 		_solve(p_vp, p_silhouette, insets, p_swapped)
@@ -224,6 +228,8 @@ func _place_faces() -> void:
 		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not (touch_ui or lifted) else [[0.0, min_side]]
 		if left and map.size.y > 0.0 and map != ring:
 			tries = []   # the planet map has taken this column's spare height: the speaker's face stays inside the speech panel, and the legend keeps the room
+		if bool(guide_full[i]) and not lifted:
+			tries = []   # this player's full guide is up (Control hints Always, or the opening): every row of it shows, and the face stays inside the speech panel
 		for tr in tries:
 			var obstacles: Array = fixed.duplicate()
 			if lifted:

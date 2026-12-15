@@ -858,6 +858,28 @@ func _lift_want() -> int:
 	return 1
 
 
+## Whether this seat's full control guide is up and wants its whole column: a person's own (not the computer's, a friend's far PC or a body out of the match), with Control hints on Always or in the seat's opening
+## (the first seconds of the match, or of the seat's play; after it the guide shrinks to what matters now and the speaker's portrait may dock in the column's spare room again).
+func _guide_full_want(slot: int) -> bool:
+	if not UiData.feature("guide_column") or not _list_on() or bool(opts["touch_ui"]) or slot >= hub.models.size() or hub.models[slot].ai or _remote(slot) or hub.horde_away(slot):
+		return false
+	if str(opts["control_hints"]) == "always":
+		return true
+	return float(_hint_t0[slot]) >= 0.0 and _legend_since(slot) < float(UiHints.data().get("intro_seconds", 12))
+
+
+## How many rows a slot's full guide has (its lines, a wrapped long row's too), or 0 before the column has a width.
+func _guide_rows_total(slot: int) -> int:
+	if slot < 0 or slot >= hub.models.size() or layout.hints[slot].size.x <= 0.0:
+		return 0
+	var m: UiFighterModel = hub.models[slot]
+	var o: Dictionary = _o()
+	o["legend_compact"] = false
+	o["legend_columns"] = _legend_columns(slot)
+	var r: Rect2 = layout.hints[slot]
+	return (UiHints.plan(m, Rect2(r.position, Vector2(r.size.x, 4000.0)), layout.s, o)["rows"] as Array).size()
+
+
 ## The control list can show: the planet map on Auto then never costs it a row.
 func _list_on() -> bool:
 	return str(opts.get("control_hints", "auto")) != "off"
@@ -958,6 +980,15 @@ func _update_layers() -> void:
 	var want_lift: int = _lift_want()
 	if want_lift != layout.lift_slot:
 		layout.lift_slot = want_lift
+		_last_size = Vector2.ZERO
+	var want_full: Array = [_guide_full_want(0), _guide_full_want(1)]
+	if want_full != layout.guide_full:
+		layout.guide_full = want_full
+		_last_size = Vector2.ZERO
+	var left_slot: int = 1 if _swapped else 0
+	var want_rows: int = _guide_rows_total(left_slot) if bool(want_full[left_slot]) else 0
+	if want_rows != layout.guide_rows:
+		layout.guide_rows = want_rows
 		_last_size = Vector2.ZERO
 	_relayout()
 	var reduced: bool = bool(opts["reduced_motion"])
