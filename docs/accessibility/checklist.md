@@ -4,7 +4,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 ## How to mark it
 
-- **main** column: what main does. **Read from the code and data, and where a row says so, proven by a headless run or a still; nothing was played by a person.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7, and on 2026-12-02 at 3c7752c6 rows C8, C13, P5, V2, V3, V5, V7, V10, M7, H5 and H7 (runs and stills: `a2-proof-2026-12-02.md`), and at 13fecd34, by reading only, rows C12, V4, V10, H1 and H6 (`g20-open-rows.md`). **On 2026-12-03 every row was marked again at 30f9c097**, with the evidence for each in `runs/30f9c097/rows.md`. **On 2026-12-06 every row was marked again on the rehearsal candidate d493a7f1** (`runs/d493a7f1/rows.md`): no mark changed, and the rows whose words or evidence did are named there (V5, V7, V10, H7, M1, M2, C7, C10). That is still a re-mark of main's data, not the package record.
+- **main** column: what main does. **Read from the code and data, and where a row says so, proven by a headless run or a still; nothing was played by a person.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7, and on 2026-12-02 at 3c7752c6 rows C8, C13, P5, V2, V3, V5, V7, V10, M7, H5 and H7 (runs and stills: `a2-proof-2026-12-02.md`), and at 13fecd34, by reading only, rows C12, V4, V10, H1 and H6 (`g20-open-rows.md`). **On 2026-12-03 every row was marked again at 30f9c097**, with the evidence for each in `runs/30f9c097/rows.md`. **On 2026-12-06 every row was marked again on the rehearsal candidate d493a7f1** (`runs/d493a7f1/rows.md`): no mark changed, and the rows whose words or evidence did are named there (V5, V7, V10, H7, M1, M2, C7, C10). That is still a re-mark of main's data, not the package record. **On 2026-12-14, at 5df4d468e, row U3 alone went from PASS to FAIL** (`runs/5df4d468e/u3-rows.md`): it had been passed without counting the rows shown.
   - **PASS** = built, and found in the code.
   - **FAIL** = something is there and it does not do the job.
   - **MISSING** = not there.
@@ -92,7 +92,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | :-- | :-- | :-- | :-- | :-- | :-- |
 | U1 | Choose how hard the computer is | Start menu, "Against the computer" | Pick Easy, then Hard. `ui/tools/difficulty_check.gd` | PASS | |
 | U2 | How to play, any time | F1, or pause → How to play | It opens and the fight waits | PASS | |
-| U3 | The controls legend can stay up | Settings → Controls → Control hints: Always. (Keep tutorial hints up is not listed: there is no guided first match yet) | Choose Always: the full legend stays through the match | PASS | |
+| U3 | The controls legend can stay up | Settings → Controls → Control hints: Always. (Keep tutorial hints up is not listed: there is no guided first match yet) | Choose Always: the full legend stays through the match. **It does not:** the guide shows 6 of a pad's 9 rows at 1280x720, without Energy, Power and Dodge, and 4 of 9 at Large or Larger, without Guard too (`runs/5df4d468e/u3-rows.md`) | FAIL | |
 | U4 | A place to try things without being hit | Start menu, Practice | The row reads "coming" | MISSING | |
 
 ## Corrective item CD-14, part by part (A-ACCESS-04; Accessibility's read at d493a7f1, 2026-12-06)
@@ -116,6 +116,7 @@ Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M.
 | :-- | :-- | :-- | :-- | :-- |
 | C13 | Hold to flurry (a switch, a blow every 10 ticks) | Controls, Encounter; Orb first | M | Can wait; tell testers |
 | H7 | Switch the built beam alert on, once Orb answers its default set and caption and Legal rules the edge line's fade | UI; Orb and Legal through the EP | S | Can wait: the beam is on screen and Captions name it |
+| U3 | With Control hints on Always (and in the opening of a first match), show every row: let the speaker's portrait sit in the speech panel so the guide gets the column; then the keyboard's last row at 720p Larger | UI | S | **Recommended before**: a new player does not see Dodge |
 | U4 | Practice mode (the mode list reads "coming") | UI, Encounter, Game Design | L | Can wait |
 
 Small wording fix with no row of its own: the Vibration help still says it buzzes only for "you can transform"; it now switches off every rumble (UI, S).
