@@ -1,0 +1,9 @@
+# one patched fresh-folder run (rK1-2): every UiPrefs file call, frame and thread; the join was pressed in frame 89
+join_frame 89
+f0 prefs_exists MAIN 66 us
+f0 prefs_open write worker 328 us
+f122 prefs_open write worker 334 us
+f214 prefs_open write worker 369 us
+f241 prefs_open write worker 327 us
+f347 prefs_open write worker 398 us
+f2566 prefs_open write worker 332 us

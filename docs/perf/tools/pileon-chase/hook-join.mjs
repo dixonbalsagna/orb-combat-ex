@@ -27,10 +27,24 @@ write('chase_t.gd', t + [
   '\tif d >= 1000:',
   '\t\tnotes.append("f%d %s %d us" % [cur_n, label, d])',
   '\treturn t',
+  'static var mx: Mutex = Mutex.new()',
   'static func note0(label: String, t0: int) -> int:',
   '\tvar t: int = Time.get_ticks_usec()',
+  '\tmx.lock()',
   '\tnotes.append("f%d %s %d us" % [cur_n, label, t - t0])',
+  '\tmx.unlock()',
   '\treturn t',
+  '# every file call of UiPrefs goes through these: which thread made it, and how long it took',
+  'static func fopen(p: String, mode: int) -> FileAccess:',
+  '\tvar t0: int = Time.get_ticks_usec()',
+  '\tvar f: FileAccess = FileAccess.open(p, mode)',
+  '\tnote0("prefs_open %s %s" % ["write" if mode == FileAccess.WRITE else "read", "MAIN" if OS.get_thread_caller_id() == OS.get_main_thread_id() else "worker"], t0)',
+  '\treturn f',
+  'static func fexists(p: String) -> bool:',
+  '\tvar t0: int = Time.get_ticks_usec()',
+  '\tvar e: bool = FileAccess.file_exists(p)',
+  '\tnote0("prefs_exists %s" % ("MAIN" if OS.get_thread_caller_id() == OS.get_main_thread_id() else "worker"), t0)',
+  '\treturn e',
   '',
 ].join('\n'));
 
@@ -123,21 +137,10 @@ const H = 'ui/core/ui_event_hub.gd';
 let h = read(H);
 h = once(h, '\tfor e in events:\n\t\tconsume(e)\n\t_carried = false\n', '\tfor e in events:\n\t\tvar che_: int = Time.get_ticks_usec()\n\t\tconsume(e)\n\t\tChaseT.note("hudev " + str(e.get("type")) + " " + str(e.get("kind")) + " " + str(e.get("actor")), che_)\n\t_carried = false\n', H);
 write(H, h);
-// the first-three-times chase hint (a press can chase a send): its reads and its write of the preferences file, each call, always written
+// every file call of UiPrefs (before or after the memory patch): the thread, the time
 const P = 'ui/core/ui_prefs.gd';
 let p = read(P);
-p = once(p, '\tvar d: Dictionary = load_all()\n\td[key] = value\n\tvar f := FileAccess.open(path, FileAccess.WRITE)\n\tif f != null:\n\t\tf.store_string(JSON.stringify(d))', [
-  '\tvar chp_: int = Time.get_ticks_usec()',
-  '\tvar d: Dictionary = load_all()',
-  '\tchp_ = ChaseT.note0("prefs_set_read " + key, chp_)',
-  '\td[key] = value',
-  '\tvar f := FileAccess.open(path, FileAccess.WRITE)',
-  '\tchp_ = ChaseT.note0("prefs_set_open " + key, chp_)',
-  '\tif f != null:',
-  '\t\tf.store_string(JSON.stringify(d))',
-  '\t\tf = null',
-  '\tChaseT.note0("prefs_set_write_close " + key, chp_)',
-].join('\n'), P);
-p = once(p, 'static func get_value(key: String, default = null):\n\treturn load_all().get(key, default)', 'static func get_value(key: String, default = null):\n\tvar chg_: int = Time.get_ticks_usec()\n\tvar chv_ = load_all().get(key, default)\n\tChaseT.note0("prefs_get " + key, chg_)\n\treturn chv_', P);
+if (!p.includes('FileAccess.open(')) throw new Error(P + ': no FileAccess.open');
+p = p.replaceAll('FileAccess.open(', 'ChaseT.fopen(').replaceAll('FileAccess.file_exists(', 'ChaseT.fexists(');
 write(P, p);
 console.log('hook-join applied');

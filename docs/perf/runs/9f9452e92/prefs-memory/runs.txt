@@ -1,0 +1,26 @@
+## k1/rK0-1
+J-brawl-1p-r1: exit 2816 | load 18%/2%, Godot 4/4 | VALID
+## k1/rK0-2
+J-brawl-1p-r1: exit 2816 | load 13%/8%, Godot 4/4 | VALID
+## k1/rK0-3
+J-brawl-1p-r1: exit 2816 | load 2%/0%, Godot 4/4 | VALID
+## k1/rK1-1
+J-brawl-1p-r1: exit 2816 | load 6%/17%, Godot 6/8 | INVALID
+J-brawl-1p-r1: exit 2816 | load 9%/32%, Godot 6/8 | INVALID (try 2)
+J-brawl-1p-r1: exit 2816 | load 4%/15%, Godot 4/4 | VALID (try 3)
+## k1/rK1-2
+J-brawl-1p-r1: exit 2816 | load 6%/7%, Godot 4/4 | VALID
+## k1/rK1-3
+J-brawl-1p-r1: exit 2816 | load 4%/9%, Godot 4/4 | VALID
+## k1/rK1-4
+J-brawl-1p-r1: exit 2816 | load 9%/5%, Godot 4/4 | VALID
+## k1/rK1-5
+J-brawl-1p-r1: exit 2816 | load 4%/11%, Godot 4/4 | VALID
+## k1/rK1-6
+J-brawl-1p-r1: exit 2816 | load 4%/9%, Godot 4/4 | VALID
+## k1/rK1-7
+J-brawl-1p-r1: exit 2816 | load 2%/5%, Godot 4/4 | VALID
+## k1/rK1-8
+J-brawl-1p-r1: exit 2816 | load 3%/8%, Godot 4/4 | VALID
+## k1/rK1-9
+J-brawl-1p-r1: exit 2816 | load 1%/8%, Godot 4/4 | VALID
