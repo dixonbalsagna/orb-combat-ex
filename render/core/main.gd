@@ -1471,15 +1471,12 @@ func _release_overlay() -> void:
 ## sim ticks, whether it has ended, and the setup: the fighters as the HUD names them (who plays, on what device) and
 ## what only the host knows, the view and the effects this build runs.
 func _feedback_context() -> Dictionary:
-	var parts: PackedStringArray = []
-	for m in ui_hud.hub.models:
-		parts.append("%s (%s)" % [m.name, UiFeedback.word("ai") if m.ai else UiFeedback.word("you") + (", " + m.device if m.device != "" else "")])
 	var fx: PackedStringArray = []
 	for k in ["cracks", "destruction", "embers"]:
 		if bool(host.vfx.get(k + "_enabled")):
 			fx.append(k)
-	var view: String = "split screen" if split_view != null and split_view.is_attached() else "one view"
-	var setup: String = " vs ".join(parts) + "; %s; effects: %s" % [view, ", ".join(fx) if not fx.is_empty() else "none"]
+	var view: String = "split screen" if split_view != null and split_view.is_attached() and ui_hud.split_open() else "one view"   # open now: the panes are attached in every match
+	var setup: String = ui_hud.report_setup() + "; %s; effects: %s" % [view, ", ".join(fx) if not fx.is_empty() else "none"]
 	return {"seed": host.seed, "time": host.ticks * SimConst.DT, "ended": SimCore.ended(host.S), "setup": setup, "world": WorldDefault.describe(host.S)}   # a 2v2 with cross on ends when a team has nobody standing, not at a first KO
 
 

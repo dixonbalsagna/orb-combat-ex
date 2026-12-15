@@ -1,0 +1,100 @@
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -4608,6 +4608,31 @@
+ 	return out
+ 
+ 
++## The report's Setup line, the part UI knows: who is in the match and on what. A Pile-On names the mode, the wave and the players in it: the pack's bodies (the training fighter's data, named by their data id) and
++## an empty seat (the computer's fighter, parked out of sight) are nobody's opponent and are not listed.
++func report_setup() -> String:
++	var pile: bool = not hub.horde.is_empty()
++	var parts: PackedStringArray = []
++	for i in range(hub.models.size()):
++		if pile and (i >= 2 or hub.horde_away(i)):
++			continue
++		var m: UiFighterModel = hub.models[i]
++		parts.append("%s (%s)" % [m.name, UiFeedback.word("ai") if m.ai else UiFeedback.word("you") + (", " + m.device if m.device != "" else "")])
++	if not pile:
++		return " vs ".join(parts)
++	var head: String = UiData.t("prompt.horde_label")
++	var wave: int = int(hub.horde.get("wave", 0))
++	if wave > 0:
++		var total: int = maxi(UiData.horde_waves(), wave)
++		head += ", " + (UiData.t("prompt.horde_last") if wave >= total else UiData.fmt("prompt.horde_wave", {"n": wave, "total": total}))
++	return "%s: %s" % [head, ", ".join(parts)]
++
++
++## True while the split screen's two panes are apart, which is what a report means by "split screen" (the game keeps the panes' machinery ready in every match, apart or not).
++func split_open() -> bool:
++	return UiSplit.divider_active(_split)
++
++
+ ## What the report says about this match: the host's context over the build's own info, with the HUD's own facts as the fallback.
+ func feedback_context() -> Dictionary:
+ 	var ctx: Dictionary = UiFeedback.build_info()
+@@ -4616,10 +4641,7 @@
+ 		if h is Dictionary:
+ 			ctx.merge(h, true)
+ 	if not ctx.has("setup") or str(ctx["setup"]) == "":
+-		var parts: PackedStringArray = []
+-		for m in hub.models:
+-			parts.append("%s (%s)" % [m.name, UiFeedback.word("ai") if m.ai else UiFeedback.word("you") + (", " + m.device if m.device != "" else "")])
+-		ctx["setup"] = " vs ".join(parts)
++		ctx["setup"] = report_setup()
+ 	if not ctx.has("time"):
+ 		ctx["time"] = hub.t_now
+ 	if not ctx.has("ended"):
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -62,6 +62,7 @@
+ 	await _howto_rules()
+ 	await _reads_hud()
+ 	await _feedback_rules()
++	await _report_setup_rules()
+ 	_damage_chip_rules()
+ 	await _hints_rules()
+ 	await _form_prompt_rules()
+@@ -5403,6 +5404,43 @@
+ 	await process_frame
+ 
+ 
++## The report's Setup line (Orb's Pile-On report of 2026-12-14 named the pack's bodies "REFERENCE", listed the empty seat's fighter as the computer and said "split screen" over one picture).
++func _report_setup_rules() -> void:
++	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	var waves_was = UiData.horde_waves_override
++	UiData.horde_waves_override = 8
++	# A Pile-On's five bodies, as the game sets them up: two seats and three places, the pack under its data id.
++	hud.hub.setup_fighters(["protagonist", "anti_hero", "anti_hero", "anti_hero", "anti_hero"], ["Grist", "Loupe", "REFERENCE", "REFERENCE", "REFERENCE"])
++	for i in range(5):
++		hud.hub.model(i).ai = i > 0
++	hud.hub.model(0).device = "xbox"
++	var versus: String = hud.report_setup()
++	_ok(versus == "Grist (player, xbox) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer)", "report setup: outside a Pile-On every body is listed, as before (%s)" % versus)
++	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
++		hud.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
++	cue.call("horde_wave", "3")
++	cue.call("horde_arrive", "", 2)
++	var one: String = hud.report_setup()
++	_ok(one == "Pile-On, WAVE 3 OF 8: Grist (player, xbox)", "report setup: alone in a Pile-On it names the mode, the wave and the player, no pack body and no empty seat (%s)" % one)
++	hud.hub.set_horde_in([true, true, true, false, false])
++	hud.hub.model(1).ai = false
++	hud.hub.model(1).device = "kbd"
++	cue.call("horde_wave", "8")
++	var two: String = hud.report_setup()
++	_ok(two == "Pile-On, LAST WAVE: Grist (player, xbox), Loupe (player, kbd)", "report setup: two players are both named, and the last wave reads as the banner does (%s)" % two)
++	_ok(str(hud.feedback_context()["setup"]) == two, "report setup: with no host the report carries the same line")
++	var shut: bool = hud.split_open()
++	hud._split = {"sep": 0.0, "c": Vector2(640, 360), "n": Vector2(1, 0)}
++	var together: bool = hud.split_open()
++	hud._split = {"sep": 1.0, "c": Vector2(640, 360), "n": Vector2(1, 0), "fade": 1.0}
++	_ok(not shut and not together and hud.split_open(), "report setup: split screen is said only while the two panes are apart (none %s, together %s, apart %s)" % [str(shut), str(together), str(hud.split_open())])
++	UiData.horde_waves_override = waves_was
++	hud.queue_free()
++
++
+ ## The feedback panel: words, the report (no network, nothing personal), geometry at every size, the flow by mouse and touch, and the
+ ## match-end button (docs/ui/hud-spec.md section 20).
+ func _feedback_rules() -> void:

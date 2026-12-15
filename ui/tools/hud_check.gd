@@ -63,6 +63,7 @@ func _run() -> void:
 	await _howto_rules()
 	await _reads_hud()
 	await _feedback_rules()
+	await _report_setup_rules()
 	_damage_chip_rules()
 	await _hints_rules()
 	await _form_prompt_rules()
@@ -5403,6 +5404,43 @@ func _reads_hud() -> void:
 	_ok(last_r.end.x <= hud.layout.prompts[0].end.x + 0.5, "reads: and it stays inside the column")
 	hud.queue_free()
 	await process_frame
+
+
+## The report's Setup line (Orb's Pile-On report of 2026-12-14 named the pack's bodies "REFERENCE", listed the empty seat's fighter as the computer and said "split screen" over one picture).
+func _report_setup_rules() -> void:
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	var waves_was = UiData.horde_waves_override
+	UiData.horde_waves_override = 8
+	# A Pile-On's five bodies, as the game sets them up: two seats and three places, the pack under its data id.
+	hud.hub.setup_fighters(["protagonist", "anti_hero", "anti_hero", "anti_hero", "anti_hero"], ["Grist", "Loupe", "REFERENCE", "REFERENCE", "REFERENCE"])
+	for i in range(5):
+		hud.hub.model(i).ai = i > 0
+	hud.hub.model(0).device = "xbox"
+	var versus: String = hud.report_setup()
+	_ok(versus == "Grist (player, xbox) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer)", "report setup: outside a Pile-On every body is listed, as before (%s)" % versus)
+	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
+		hud.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
+	cue.call("horde_wave", "3")
+	cue.call("horde_arrive", "", 2)
+	var one: String = hud.report_setup()
+	_ok(one == "Pile-On, WAVE 3 OF 8: Grist (player, xbox)", "report setup: alone in a Pile-On it names the mode, the wave and the player, no pack body and no empty seat (%s)" % one)
+	hud.hub.set_horde_in([true, true, true, false, false])
+	hud.hub.model(1).ai = false
+	hud.hub.model(1).device = "kbd"
+	cue.call("horde_wave", "8")
+	var two: String = hud.report_setup()
+	_ok(two == "Pile-On, LAST WAVE: Grist (player, xbox), Loupe (player, kbd)", "report setup: two players are both named, and the last wave reads as the banner does (%s)" % two)
+	_ok(str(hud.feedback_context()["setup"]) == two, "report setup: with no host the report carries the same line")
+	var shut: bool = hud.split_open()
+	hud._split = {"sep": 0.0, "c": Vector2(640, 360), "n": Vector2(1, 0)}
+	var together: bool = hud.split_open()
+	hud._split = {"sep": 1.0, "c": Vector2(640, 360), "n": Vector2(1, 0), "fade": 1.0}
+	_ok(not shut and not together and hud.split_open(), "report setup: split screen is said only while the two panes are apart (none %s, together %s, apart %s)" % [str(shut), str(together), str(hud.split_open())])
+	UiData.horde_waves_override = waves_was
+	hud.queue_free()
 
 
 ## The feedback panel: words, the report (no network, nothing personal), geometry at every size, the flow by mouse and touch, and the

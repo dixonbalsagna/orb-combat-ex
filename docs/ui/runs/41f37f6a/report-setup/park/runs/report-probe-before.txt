@@ -1,0 +1,23 @@
+--- pass 0 (standing still) mid: tick 903, split attached true, sep 0.00, models 5
+    0:Grist ai=false out=false away=false, 1:Loupe ai=true out=true away=true, 2:REFERENCE ai=true out=false away=false, 3:REFERENCE ai=true out=false away=false, 4:REFERENCE ai=true out=false away=false
+    Setup: Grist (player, kbd) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer); split screen; effects: cracks, embers
+    record winner '', over false, win_line '', horde_line ''
+--- pass 0 end (): tick 3602, split attached true, sep 0.00, models 5
+    0:Grist ai=false out=false away=false, 1:Loupe ai=true out=true away=true, 2:REFERENCE ai=true out=false away=false, 3:REFERENCE ai=true out=false away=false, 4:REFERENCE ai=true out=false away=false
+    Setup: Grist (player, kbd) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer); split screen; effects: cracks, embers
+    record winner '', over false, win_line '', horde_line ''
+    drawn with REFERENCE: {  }
+    captions with REFERENCE: []
+--- pass 1 (attacking) mid: tick 895, split attached true, sep 0.00, models 5
+    0:Grist ai=false out=false away=false, 1:Loupe ai=true out=true away=true, 2:REFERENCE ai=true out=false away=false, 3:REFERENCE ai=true out=false away=false, 4:REFERENCE ai=true out=false away=false
+    Setup: Grist (player, kbd) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer); split screen; effects: cracks, embers
+    record winner '', over false, win_line '', horde_line ''
+--- pass 1 end (): tick 3594, split attached true, sep 0.00, models 5
+    0:Grist ai=false out=false away=false, 1:Loupe ai=true out=true away=true, 2:REFERENCE ai=true out=false away=false, 3:REFERENCE ai=true out=false away=false, 4:REFERENCE ai=true out=false away=false
+    Setup: Grist (player, kbd) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer); split screen; effects: cracks, embers
+    record winner '', over false, win_line '', horde_line ''
+    drawn with REFERENCE: {  }
+    captions with REFERENCE: []
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.

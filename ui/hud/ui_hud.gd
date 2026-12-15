@@ -4639,6 +4639,31 @@ func feedback_selected_tags() -> Array:
 	return out
 
 
+## The report's Setup line, the part UI knows: who is in the match and on what. A Pile-On names the mode, the wave and the players in it: the pack's bodies (the training fighter's data, named by their data id) and
+## an empty seat (the computer's fighter, parked out of sight) are nobody's opponent and are not listed.
+func report_setup() -> String:
+	var pile: bool = not hub.horde.is_empty()
+	var parts: PackedStringArray = []
+	for i in range(hub.models.size()):
+		if pile and (i >= 2 or hub.horde_away(i)):
+			continue
+		var m: UiFighterModel = hub.models[i]
+		parts.append("%s (%s)" % [m.name, UiFeedback.word("ai") if m.ai else UiFeedback.word("you") + (", " + m.device if m.device != "" else "")])
+	if not pile:
+		return " vs ".join(parts)
+	var head: String = UiData.t("prompt.horde_label")
+	var wave: int = int(hub.horde.get("wave", 0))
+	if wave > 0:
+		var total: int = maxi(UiData.horde_waves(), wave)
+		head += ", " + (UiData.t("prompt.horde_last") if wave >= total else UiData.fmt("prompt.horde_wave", {"n": wave, "total": total}))
+	return "%s: %s" % [head, ", ".join(parts)]
+
+
+## True while the split screen's two panes are apart, which is what a report means by "split screen" (the game keeps the panes' machinery ready in every match, apart or not).
+func split_open() -> bool:
+	return UiSplit.divider_active(_split)
+
+
 ## What the report says about this match: the host's context over the build's own info, with the HUD's own facts as the fallback.
 func feedback_context() -> Dictionary:
 	var ctx: Dictionary = UiFeedback.build_info()
@@ -4647,10 +4672,7 @@ func feedback_context() -> Dictionary:
 		if h is Dictionary:
 			ctx.merge(h, true)
 	if not ctx.has("setup") or str(ctx["setup"]) == "":
-		var parts: PackedStringArray = []
-		for m in hub.models:
-			parts.append("%s (%s)" % [m.name, UiFeedback.word("ai") if m.ai else UiFeedback.word("you") + (", " + m.device if m.device != "" else "")])
-		ctx["setup"] = " vs ".join(parts)
+		ctx["setup"] = report_setup()
 	if not ctx.has("time"):
 		ctx["time"] = hub.t_now
 	if not ctx.has("ended"):
