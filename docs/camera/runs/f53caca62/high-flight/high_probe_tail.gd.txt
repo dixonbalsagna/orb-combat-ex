@@ -1,0 +1,328 @@
+# ---- high-flight probe (Camera, 2026-12-14): what the camera does as a player flies high in a one-player Pile-On, Orb's seed ----
+const HB: Array = [0.0, 5.0, 20.0, 50.0, 100.0, 150.0, 1.0e9]
+const HB_NAME: Array = ["0-5", "5-20", "20-50", "50-100", "100-150", "150+"]
+const HARD_T: float = 0.183   # widths a second gained or lost in a tick: a hard start (the checks' line)
+
+static func _gp(cx: float, cy: float, zoom: float, pitch_deg: float, vw_: float, vh_: float, wx: float, wy: float, wz: float, r: float) -> Vector2:
+	var p: float = deg_to_rad(pitch_deg)
+	var dist: float = vh_ / (2.0 * zoom * CamParams.TAN_HALF_FOV)
+	var yc: float = cy + 0.2 * vh_ / zoom + dist * sin(p)
+	var zc: float = dist * cos(p)
+	var vx: float = SimWrap.sdx(cx, wx)
+	if r > 0.0:
+		var a: float = vx / r
+		vx = (r + wy) * sin(a)
+		wz *= (r + wy) / r
+		wy = (r + wy) * cos(a) - r
+	var vy: float = wy - yc
+	var vz: float = wz - zc
+	var dz: float = maxf(-vy * sin(p) - vz * cos(p), 1.0)
+	var up: float = vy * cos(p) - vz * sin(p)
+	var f: float = vh_ * 0.5 / CamParams.TAN_HALF_FOV
+	return Vector2(vw_ * 0.5 + vx * f / dz, vh_ * 0.5 - up * f / dz)
+
+## As drawn (Rendering's globe), pane 0.
+static func _dp(fr: SplitFrame, wx: float, wy: float, wz: float) -> Vector2:
+	return _gp(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch), VW, VH, wx, wy, wz - float(fr.focus_z[0]), SimField.R)
+
+## Orb's match: the seed's own planet, small (2,560 columns round), as the game's report of 14 December says.
+static func _orb_setup(seed: int) -> Dictionary:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), seed, false)
+	su["planetSize"] = "small"
+	return su
+
+## A point as the shaders draw it on the globe, depth included (Rendering's DrawnPlace, 2026-12-13: depth is an angle round the planet too).
+static func _gs(fr: SplitFrame, x: float, y: float, z: float) -> Vector2:
+	var r: float = SimField.R
+	var a: float = SimWrap.sdx(float(fr.cam_x[0]), x) / r
+	var b: float = z / r
+	var h: float = r + y
+	var w := Vector3(h * cos(b) * sin(a), h * cos(b) * cos(a) - r, h * sin(b))
+	var tt: float = CamParams.TAN_HALF_FOV
+	var zoom: float = float(fr.cam_z[0])
+	var d: float = VH / (2.0 * zoom * tt)
+	var p: float = deg_to_rad(float(fr.pitch))
+	var v := Vector3(w.x, w.y - (float(fr.cam_y[0]) + 0.2 * VH / zoom + d * sin(p)), w.z - (d * cos(p) + float(fr.focus_z[0])))
+	var depth: float = -v.y * sin(p) - v.z * cos(p)
+	if depth < 1.0:
+		return Vector2(-1.0e9, -1.0e9)
+	var f: float = VH * 0.5 / tt
+	return Vector2(VW * 0.5 + v.x * f / depth, VH * 0.5 - (v.y * cos(p) - v.z * sin(p)) * f / depth)
+
+static func _band(h: float) -> int:
+	for b in range(HB.size() - 1):
+		if h < float(HB[b + 1]):
+			return b
+	return HB.size() - 2
+
+var acc: Dictionary = {}   # tag -> band -> {key: Array of values}
+var hv_last: Dictionary = {}
+var worst: Array = []
+var ticks_fight: Array = []   # [band, picture speed, a fight on]
+var _fight: bool = false      # [tick, ground speed a second, h, pitch, size, player speed]
+
+func _put(tag: String, b: int, k: String, v: float) -> void:
+	if not acc.has(tag):
+		acc[tag] = {}
+	if not acc[tag].has(b):
+		acc[tag][b] = {}
+	if not acc[tag][b].has(k):
+		acc[tag][b][k] = []
+	acc[tag][b][k].append(v)
+
+## One tick's reading. prev: last tick's frame; A: the player; P: his place last tick [x, y].
+func _meas(tag: String, S: SimState, fr: SplitFrame, prev: SplitFrame, A, P: Vector2, t: int) -> void:
+	var g: float = WorldTerrain.groundY(S, float(A.x))
+	var h: float = (float(A.y) - g) / CamParams.BODY_H
+	var b: int = _band(h)
+	_put(tag, b, "n", 1.0)
+	var feet: Vector2 = _dp(fr, float(A.x), float(A.y), float(A.z))
+	var head: Vector2 = _dp(fr, float(A.x), float(A.y) + CamParams.BODY_H, float(A.z))
+	_put(tag, b, "size", (feet - head).length() / VH)
+	_put(tag, b, "pitch", absf(float(fr.pitch)))
+	_put(tag, b, "pitched", 1.0 if absf(float(fr.pitch)) > 0.01 else 0.0)
+	_put(tag, b, "split", 1.0 if fr.sep > 0.01 else 0.0)
+	_put(tag, b, "swing", 1.0 if fr.mode == "swing" or fr.mode == "solo" else 0.0)
+	var z: float = float(fr.cam_z[0])
+	var hv := Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * z / VW, (float(fr.cam_y[0]) - float(prev.cam_y[0])) * z / VW) * 60.0
+	_put(tag, b, "pan", hv.length())
+	var hk: String = tag
+	if hv_last.has(hk):
+		var dv: float = (hv - hv_last[hk]).length()
+		_put(tag, b, "hard", 1.0 if dv > HARD_T else 0.0)
+		_put(tag, b, "violent", 1.0 if dv > 0.5 else 0.0)
+	hv_last[hk] = hv
+	_put(tag, b, "zrate", absf(log(z / float(prev.cam_z[0]))) * 60.0)
+	# the ground under last tick's camera middle, and at a tenth of the width from each side: how fast each crosses the screen
+	var xg: float = float(prev.cam_x[0])
+	var yg: float = WorldTerrain.groundY(S, xg)
+	var s0: Vector2 = _dp(prev, xg, yg, 0.0)
+	var s1: Vector2 = _dp(fr, xg, yg, 0.0)
+	_put(tag, b, "ground", (s1 - s0).length() / VW * 60.0)
+	_put(tag, b, "gvis", 1.0 if s1.y >= 0.0 and s1.y <= VH else 0.0)
+	_put(tag, b, "gy", s1.y / VH)
+	var ev := 0.0
+	var eh := 0.0
+	for sd in [-0.4, 0.4]:
+		var xe: float = SimWrap.wrap(xg + sd * VW / float(prev.cam_z[0]))
+		var ye: float = WorldTerrain.groundY(S, xe)
+		var e0: Vector2 = _dp(prev, xe, ye, 0.0)
+		var e1: Vector2 = _dp(fr, xe, ye, 0.0)
+		ev = maxf(ev, absf(e1.y - e0.y) / VH * 60.0)
+		eh = maxf(eh, absf(e1.x - e0.x) / VW * 60.0)
+	_put(tag, b, "edge_v", ev)
+	_put(tag, b, "edge_h", eh)
+	var c1: Vector2 = _dp(fr, float(A.x), float(A.y) + CamParams.CHEST, float(A.z))
+	var c0: Vector2 = _dp(prev, P.x, P.y + CamParams.CHEST, float(A.z))
+	_put(tag, b, "pscreen", (c1 - c0).length() / VW * 60.0)
+	_put(tag, b, "poff", 1.0 if c1.x < 0.0 or c1.x > VW or c1.y < 0.0 or c1.y > VH else 0.0)
+	_put(tag, b, "pin", 1.0 if c1.x >= 0.15 * VW and c1.x <= 0.85 * VW and c1.y >= 0.125 * VH and c1.y <= 0.875 * VH else 0.0)
+	var pw: float = Vector2(SimWrap.sdx(P.x, float(A.x)), float(A.y) - P.y).length() * 60.0 / CamParams.BODY_H
+	_put(tag, b, "pspeed", pw)
+	_put(tag, b, "scroll", float(fr.scroll[0]) / 1024.0 * 60.0)
+	# the scenery the eye sees: ground points across the picture at several depths, as drawn; the fastest of those on the screen
+	var gmax := -1.0
+	var seen_n := 0
+	var hz := 0.0
+	for zd in [0.0, -1500.0, -4000.0, -10000.0]:
+		for sx in [-0.35, 0.0, 0.35]:
+			var xs: float = SimWrap.wrap(xg + sx * VW / float(prev.cam_z[0]))
+			var ys: float = WorldTerrain.groundY(S, xs)
+			var a0: Vector2 = _gs(prev, xs, ys, zd)
+			var a1: Vector2 = _gs(fr, xs, ys, zd)
+			if a1.x >= 0.0 and a1.x <= VW and a1.y >= 0.0 and a1.y <= VH and a0.x > -1.0e8:
+				seen_n += 1
+				gmax = maxf(gmax, (a1 - a0).length() / VW * 60.0)
+				if sx == 0.0:
+					hz = maxf(hz, absf(a1.y - a0.y) / VH * 60.0)
+	_put(tag, b, "sseen", 1.0 if seen_n > 0 else 0.0)
+	if gmax >= 0.0:
+		_put(tag, b, "scen", gmax)
+		_put(tag, b, "svert", hz)
+	# the camera's flat sum against where he's drawn: what one player's picture misses by
+	var flat: Vector2 = fr.screen_pos(0, float(A.x), float(A.y) + CamParams.CHEST, float(A.z))
+	_put(tag, b, "miss", (flat - c1).length() / VW)
+	if tag == "match":
+		ticks_fight.append([b, hv.length(), _fight])
+	if tag == "match":
+		worst.append([t, (s1 - s0).length() / VW * 60.0, h, float(fr.pitch), (feet - head).length() / VH, pw, hv.length(), fr.mode])
+
+static func _q(a: Array, p: float) -> float:
+	if a.is_empty():
+		return 0.0
+	var s: Array = a.duplicate()
+	s.sort()
+	return float(s[clampi(int(p * float(s.size() - 1) + 0.5), 0, s.size() - 1)])
+
+static func _m(a: Array) -> float:
+	if a.is_empty():
+		return 0.0
+	var s := 0.0
+	for v in a:
+		s += float(v)
+	return s / float(a.size())
+
+func _report() -> void:
+	for tag in acc.keys():
+		var bs: Array = acc[tag].keys()
+		bs.sort()
+		for b in bs:
+			var d: Dictionary = acc[tag][b]
+			var n: int = d["n"].size()
+			var mins: float = float(n) / 3600.0
+			print("HB %s | %s bh | %d ticks | size p10 %.3f p50 %.3f | pitched %.0f%% max %.1f | split %.0f%% swing/solo %.0f%% | player %.0f/%.0f bh/s (p50/p90), on screen %.2f/%.2f w/s, off %d, in box %.0f%% | camera pan %.2f/%.2f w/s, hard %.1f/min, violent %.1f/min, zoom rate p90 %.2f/s | ground %.2f/%.2f w/s (seen %.0f%%, at %.2f of the height), edge across %.2f/%.2f, edge up-down %.2f/%.2f h/s | scroll %.2f/%.2f w/s" % [
+				tag, HB_NAME[b], n, _q(d["size"], 0.1), _q(d["size"], 0.5), 100.0 * _m(d["pitched"]), _q(d["pitch"], 1.0), 100.0 * _m(d["split"]), 100.0 * _m(d["swing"]),
+				_q(d["pspeed"], 0.5), _q(d["pspeed"], 0.9), _q(d["pscreen"], 0.5), _q(d["pscreen"], 0.9), int(_m(d["poff"]) * n), 100.0 * _m(d["pin"]),
+				_q(d["pan"], 0.5), _q(d["pan"], 0.9), _m(d.get("hard", [])) * n / mins, _m(d.get("violent", [])) * n / mins, _q(d["zrate"], 0.9),
+				_q(d["ground"], 0.5), _q(d["ground"], 0.9), 100.0 * _m(d["gvis"]), _q(d["gy"], 0.5), _q(d["edge_h"], 0.5), _q(d["edge_h"], 0.9), _q(d["edge_v"], 0.5), _q(d["edge_v"], 0.9),
+				_q(d["scroll"], 0.5), _q(d["scroll"], 0.9)])
+			print("HS %s | %s bh | scenery on screen %.0f%% of ticks, fastest seen %.2f/%.2f/%.2f w/s (p50/p90/max), up-down %.2f/%.2f h/s | flat sum misses the drawn player by %.3f/%.3f/%.3f of the width (p50/p90/max)" % [
+				tag, HB_NAME[b], 100.0 * _m(d["sseen"]), _q(d.get("scen", []), 0.5), _q(d.get("scen", []), 0.9), _q(d.get("scen", []), 1.0), _q(d.get("svert", []), 0.5), _q(d.get("svert", []), 0.9), _q(d["miss"], 0.5), _q(d["miss"], 0.9), _q(d["miss"], 1.0)])
+
+## A player who fights (the gates' pad) for 6 s, then climbs to a height and flies along it (dashing in bursts) for 7 s, then dives back.
+func _fly(S: SimState, p: Pad, t: int) -> SimIntent:
+	var cyc: int = t % 900
+	var k: int = t / 900
+	if cyc < 360:
+		return _intent(S, p, t)
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[p.seat]
+	if a.out or a.hd.phase == 7 or a.ai != null:
+		return i
+	var H: float = float([30, 60, 100, 150, 20, 120, 80, 150][k % 8])
+	var h: float = (float(a.y) - WorldTerrain.groundY(S, float(a.x))) / CamParams.BODY_H
+	var dir: float = 1.0 if k % 2 == 0 else -1.0
+	if cyc < 800:
+		i.mx = dir
+		i.my = clampf((H - h) / 8.0, -1.0, 1.0)
+		i.dash = (cyc >= 470 and cyc < 590) or (cyc >= 660 and cyc < 720)
+	else:
+		i.mx = dir
+		i.my = -1.0
+	return i
+
+func _probe_match(seed: int, ticks: int) -> Array:
+	var su: Dictionary = _orb_setup(seed)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+	print("WORLD seed %d: %s, columns %d, radius %.0f, fighters %d, setup %s" % [seed, str(WorldDefault.describe(S)), SimConst.PLANET_NC, SimField.R, S.fighters.size(), str(su)])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var pad := Pad.new()
+	pad.seat = 0
+	pad.seed = seed * 31
+	var rig: SplitRig = _rig(S, CamPlaces.piece("pileOnCalm"))
+	print("CAM pile_calm %s readable %s swing %s flat %s" % [str(rig.pile_calm), str(rig.readable), str(rig.swing_view), rig.flat_mode])
+	var prev: SplitFrame = null
+	var A = S.fighters[0]
+	var P := Vector2(float(A.x), float(A.y))
+	var speeds: Array = []
+	for t in range(ticks):
+		var ins: Array = [null, null, null, null, null]
+		ins[0] = _fly(S, pad, t)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		_fight = false
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			if rig._in_reach(S, k):
+				_fight = true
+				break
+		if prev != null and not fr.cut and t > 120:
+			_meas("match", S, fr, prev, A, P, t)
+			if t % 900 >= 400 and t % 900 < 800:
+				speeds.append(Vector2(SimWrap.sdx(P.x, float(A.x)), float(A.y) - P.y).length() * 60.0)
+		prev = fr.duplicate()
+		P = Vector2(float(A.x), float(A.y))
+	SimCore.dispose(S)
+	return speeds
+
+## The sim held: the player flown along at a fixed speed at each height (absolute, above the highest ground on the path), the pack where it stood.
+func _probe_staged(seed: int, v: float, vname: String) -> void:
+	var su: Dictionary = _orb_setup(seed)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var A = S.fighters[0]
+	var x0: float = float(A.x)
+	var heights: Array = [2.0, 20.0, 50.0, 100.0, 150.0]
+	var per: int = 510
+	var ghi: float = -1.0e9
+	for j in range(per * heights.size() + 10):
+		ghi = maxf(ghi, WorldTerrain.groundY(S, SimWrap.wrap(x0 + v * float(j) / 60.0)))
+	var rig: SplitRig = _rig(S, CamPlaces.piece("pileOnCalm"))
+	var prev: SplitFrame = null
+	var P := Vector2(x0, ghi + 2.0 * CamParams.BODY_H)
+	var hp: float = 2.0
+	for j in range(per * heights.size()):
+		var k: int = j / per
+		var w: float = smoothstep(0.0, 150.0, float(j % per))
+		var H: float = lerpf(hp, float(heights[k]), w)
+		if j % per == per - 1:
+			hp = float(heights[k])
+		A.x = SimWrap.wrap(x0 + v * float(j) / 60.0)
+		A.y = ghi + H * CamParams.BODY_H
+		A.vx = v
+		A.vy = (A.y - P.y) * 60.0
+		A.face = 1.0
+		if j == 0:
+			rig.reset(S, VW, VH)
+		rig.step(S, VW, VH, [])
+		var fr: SplitFrame = rig.current()
+		if prev != null and not fr.cut and j % per >= 210:
+			_meas("held %s %d bh" % [vname, int(heights[k])], S, fr, prev, A, P, j)
+		elif prev != null and not fr.cut and j % per < 150 and k > 0:
+			_meas("held %s climbing" % vname, S, fr, prev, A, P, j)
+		prev = fr.duplicate()
+		P = Vector2(float(A.x), float(A.y))
+	SimCore.dispose(S)
+
+func _init() -> void:
+	var seed: int = 11762653
+	var ticks: int = 14400
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ticks="):
+			ticks = int(a.substr(8))
+	var sp: Array = _probe_match(seed, ticks)
+	var v50: float = _q(sp, 0.5)
+	var v95: float = _q(sp, 0.95)
+	print("SPEED flying: p50 %.0f, p95 %.0f units/s (%.1f, %.1f bh/s)" % [v50, v95, v50 / CamParams.BODY_H, v95 / CamParams.BODY_H])
+	print("LAP the planet round, %.0f units: at p50 %.1f s, at p95 %.1f s, at the fastest seen (%.0f units/s) %.1f s" % [SimField.R * TAU, SimField.R * TAU / maxf(v50, 1.0), SimField.R * TAU / maxf(v95, 1.0), _q(sp, 1.0), SimField.R * TAU / maxf(_q(sp, 1.0), 1.0)])
+	_probe_staged(seed, v50, "cruise")
+	_probe_staged(seed, v95, "fast")
+	_report()
+	for fi in [true, false]:
+		var sp2: Array = []
+		var hi: Array = []
+		for e in ticks_fight:
+			if bool(e[2]) == fi:
+				sp2.append(float(e[1]))
+				if int(e[0]) >= 3:
+					hi.append(float(e[1]))
+		var ov := func(a: Array, x: float) -> float: return 0.0 if a.is_empty() else 100.0 * float(a.filter(func(s): return s > x).size()) / float(a.size())
+		print("PICTURE %s: %d ticks (%.0f%% of the run); speed p50 %.2f p90 %.2f p99 %.2f max %.2f w/s; over 0.5 %.0f%%, over 1 %.0f%%, over 2 %.0f%%, over 3 %.0f%% | 50 bh up or more: %d ticks, p90 %.2f max %.2f" % [
+			"in a fight" if fi else "travelling", sp2.size(), 100.0 * float(sp2.size()) / maxf(float(ticks_fight.size()), 1.0), _q(sp2, 0.5), _q(sp2, 0.9), _q(sp2, 0.99), _q(sp2, 1.0), ov.call(sp2, 0.5), ov.call(sp2, 1.0), ov.call(sp2, 2.0), ov.call(sp2, 3.0), hi.size(), _q(hi, 0.9), _q(hi, 1.0)])
+	var hmax := 0.0
+	for w in worst:
+		hmax = maxf(hmax, float(w[2]))
+	print("HIGHEST the player flew: %.0f body heights" % hmax)
+	worst.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
+	var shown: Array = []
+	for w in worst:
+		var ok_: bool = true
+		for s in shown:
+			if absi(int(w[0]) - int(s)) < 120:
+				ok_ = false
+		if ok_:
+			shown.append(int(w[0]))
+			print("WORST tick %d: ground %.2f w/s, %.0f bh up, pitch %.1f, size %.3f, player %.0f bh/s, camera %.2f w/s, %s" % [w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]])
+		if shown.size() >= 8:
+			break
+	quit(0)
