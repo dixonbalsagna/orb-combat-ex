@@ -34,6 +34,10 @@ const R_LIGHT: int = 3
 const R_HEAVY: int = 4
 
 
+const HOLD: int = 1 << 12     # APPR_REQ: no approach: a press beside his rival, still held, waits to be told a flick from a hold (DirBrawl.holdRead)
+const HOLD_FU: int = 1 << 13  # APPR_REQ: ... and it's the free blow at a buried rival
+
+
 static func data() -> Dictionary:
 	return DirInterrupt.data().get("bands", {})
 
@@ -579,6 +583,49 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	_aiChoose(S, D, wind + n)
 
 
+## A press beside his rival that would start a planned exchange, and is still held: it waits here, where the middle band's crouch waits, for at most the crouch's ticks (_holdRead). Its opening counts from the push, as an approach's does.
+static func hold(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn: int, fu: bool) -> void:
+	A.state = "free"
+	A.hideT = 0.0
+	A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, D.x)), A.face)
+	A.rush = null
+	DirInterrupt.si(A, DirInterrupt.TAUNT_AGE, 0)
+	DirInterrupt.si(A, DirInterrupt.APPR_WIND, 1)
+	DirInterrupt.si(A, DirInterrupt.APPR_LEFT, 2)
+	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | HOLD | (HOLD_FU if fu else 0))
+	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
+	if opn != 0:
+		DirInterrupt.si(A, DirInterrupt.OPEN_UNTIL, 0)
+	SimEvents.feed(S, A.name + " " + String(DirExchange.KIND[weight]).to_upper() + ": HELD", "a flick or a hold? the exchange waits for the release, or he plants")
+
+
+## ... each live tick of it. True when it's over: the exchange has started, or he's planted.
+static func _holdRead(S: SimState, f, req: int) -> bool:
+	var o = DirBrawl.rivalOf(S, f)
+	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
+	var fu: bool = (req & HOLD_FU) != 0
+	f.vx = 0.0
+	f.vy = 0.0
+	if fu and DirBury.buried(o):   # the free blow's window stands still while his press is read: a flick never loses it to the wait
+		DirInterrupt.si(o, DirInterrupt.BURY_N, DirBury.since(o) - 1)
+		o.embedT += 1
+	var h: int = DirBrawl.holdRead(S, f, o, DirExchange.KIND[req & 3], pt, (req >> 4) & 3, fu)
+	if h == 1:
+		return false
+	if h == 2 and DirBrawl.plantClose(S, f, pt):
+		DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
+		DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
+		return true
+	if DirStick.pending(f) and f.input != null and f.input.rsHeld:
+		DirStick.plantIn(f)   # an ordinary brawl after all, and the hold goes on in it: its wind-up counts from the push
+	DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
+	DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
+	DirExchange.planFu = fu
+	_engage(S, f)
+	DirExchange.planFu = false
+	return true
+
+
 ## The start cue of a lunge or a charge, for Camera and VFX (docs/camera/lunge-framing.md). The cue's name gives the
 ## kind and the weight (lunge_light, lunge_heavy, charge_light, charge_heavy). On the same event: text is the kind
 ## (lunge or charge), target the rival's slot, amount the wind-up's ticks and n the ticks of the move after it.
@@ -812,6 +859,10 @@ static func tick(S: SimState) -> void:
 		var wind: int = DirInterrupt.gi(f, DirInterrupt.APPR_WIND)
 		if S.game.ko != null or S.dirS.ex != null or f.state != "free" or f.stunTicks > 0 or (f.rush == null and left > 2 and wind == 0):
 			drop(S, f, "he was stopped on the way")
+			continue
+		if (req & HOLD) != 0:
+			if _holdRead(S, f, req):
+				return
 			continue
 		if (req & CHARGE) != 0 and (req & 3) == SimAct.LIGHT and not f.input.lightHeld and not f.input.heavyHeld and f.input.upgrade == 0 and not SimAct.assisted(f, "autoCharge"):
 			drop(S, f, "a feint: he let the button go, and it costs nothing")

@@ -160,6 +160,7 @@ static var planStale: int = 0
 static var planTick: int = -1   # the tick of the request being started (its press in the log), -1 outside _drain
 static var engaging: bool = false   # true while an approach's end starts its exchange (DirBands._engage); not state
 static var ownBeam: bool = false    # true while the stick beam's own move starts its exchange (DirBeamMove): no 45, no signature wait, no cooldown; not state
+static var planFu: bool = false     # ... and whether it was the free blow at a buried rival (DirBands.hold)
 static var planOpen: int = 0        # ... and the opening that approach began with (DirInterrupt.OPEN_*, or 0)
 static var planDefStance: int = -1   # ... and the stance a buried defender is read in (DirBury.stance), -1 otherwise
 static var planMeet: bool = false   # ... and whether it is the meeting after an answered taunt: the rival is pressing too
@@ -274,7 +275,7 @@ static func _start(S: SimState, A, kind: String) -> int:
 	var D = SimRoster.opp(S, A)
 	# The buried fighter (DirBury): his rival's first press in time is the free follow-up, through the cooldown and from
 	# where he stands; and a fighter just out of his crater is safe for a moment.
-	var fu: bool = kind != "sig" and not engaging and DirBury.followUp(S, A, D)
+	var fu: bool = kind != "sig" and (not engaging or planFu) and DirBury.followUp(S, A, D)
 	if DirBury.safe(S, D):
 		return WAIT
 	if opn == 0 and not fu and not ownBeam and DirPress.held(S, A):   # the cooldown, as it holds him (the stick beam fires on its release) (DirPress: a player's cap, and the opening skip)
@@ -313,6 +314,15 @@ static func _start(S: SimState, A, kind: String) -> int:
 		SimFx.lockLost(S, A, D)
 		SimFx.searching(S, A, D, D.lastSeen.x if D.lastSeen != null else D.x)
 		return DROPPED
+	# A hold is always a charge (rulings-2026-12-13.md section 7): beside his rival, a press still held waits for the line between a flick and a hold before a planned exchange starts, or plants.
+	if kind != "sig" and not engaging and not ownBeam and DirBands.on() and (fu or DirBands.pressBand(S, A, D) == DirBands.CLOSE):
+		var hp: int = planTick if planTick >= 0 else S.tick
+		var hr: int = DirBrawl.holdRead(S, A, D, kind, hp, opn, fu)
+		if hr == 2 and DirBrawl.plantClose(S, A, hp):
+			return APPROACH
+		if hr == 1:
+			DirBands.hold(S, A, D, KIND.find(kind), planEntry, hp, opn, fu)
+			return APPROACH
 	# The ranged press (agency-pass.md section 1): outside the close band only the attacker's approach starts. Nothing
 	# is decided, and the rival stays free, until it ends; the exchange then starts here again (engaging). An opening
 	# (a riposte, a reversal, a punish) begins its approach through the cooldown and is kept for the engage.

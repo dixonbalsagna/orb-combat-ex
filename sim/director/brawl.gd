@@ -265,11 +265,15 @@ static func _waited(f) -> int:
 ## that is not the buried follow-up, a meeting or a charge's arrival, against a rival who stood free and holds the
 ## press or the guard stance. Everything else keeps its template: those are set pieces.
 static func starts(S: SimState, ex, kind: String, opn: int, fu: bool, dState: String) -> bool:
+	return _wouldBrawl(S, ex.A, ex.D, kind, opn, fu, dState)
+
+
+static func _wouldBrawl(S: SimState, A, D, kind: String, opn: int, fu: bool, dState: String) -> bool:
 	if not on() or kind == "sig" or opn != 0 or fu or dState != "free":
 		return false
-	if DirExchange.planDefStance >= 0 or DirExchange.planMeet or (DirExchange.planCharge and not _gcGoing(S, ex.A)) or DirData.contact().is_empty():
+	if DirExchange.planDefStance >= 0 or DirExchange.planMeet or (DirExchange.planCharge and not _gcGoing(S, A)) or DirData.contact().is_empty():
 		return false   # (grabCharge: a full charge let go outside a brawl arrives into one, which lets it go at 1)
-	return (ex.D.stance <= 1.0 or _gcAfter(ex.A)) and ex.D.rush == null and DirBands.band(ex.A, ex.D) == DirBands.CLOSE   # (a charge let go that has caught him up lands as a blow, whichever way he's flying)
+	return (D.stance <= 1.0 or _gcAfter(A)) and D.rush == null and DirBands.band(A, D) == DirBands.CLOSE   # (a charge let go that has caught him up lands as a blow, whichever way he's flying)
 
 
 ## The brawl begins with A's press (DirExchange._start, in place of the plan). An attacker who arrived by a lunge
@@ -2988,6 +2992,43 @@ static func inPlaceStart(S: SimState, f) -> bool:
 	_gcS(f, GC_IPK, kind | ((((req >> 2) & 3)) << 4))
 	SimEvents.feed(S, f.name + " HOLDS AND CHARGES IN PLACE", "held past the crouch: no lunge; let go to fly in")
 	SimFx.cue(S, f, "charge_plant", "b" if kind == 1 else "stick", "")   # 2d: the plant tick (B at the crouch's end, the stick at its dwell), for Controls' pulse
+	return true
+
+
+## A hold is always a charge (Game Design, rulings-2026-12-13.md section 7). A player's press beside his rival that would start a planned exchange, and not a brawl, waits until the game can tell a flick from a hold: 0 the exchange (or a brawl)
+## starts now: he's let go, it was never a hold, or it's an ordinary brawl after all; 1 still out, and inside the line (the stick's dwell; B, the lunge's crouch); 2 still out past it: he plants and charges where he stands (plantClose).
+static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: bool) -> int:
+	if f.ai != null or f.input == null or kind == "sig" or not DirInterrupt.gcOutlives() or inPlace(f):
+		return 0   # (one who's charging already: another press of his is another attack)
+	var stick: bool = _stickHeld(f)
+	if not stick and not (kind == "heavy" and bigLunge(f, pt) and _down(f, BIG)):
+		return 0
+	if _wouldBrawl(S, f, o, kind, opn, fu, o.state):
+		return 0
+	if stick:
+		return 2 if DirStick.heldFor(S, f) >= SimInputData.ti(["strike", "dwell"], 12) else 1
+	return 2 if S.tick - pt >= int(DirBands.data().lunge.get("windupTicks", {}).get("heavy", 10)) else 1
+
+
+static func _stickHeld(f) -> bool:
+	return DirStick.pending(f) and f.input.rsHeld and not f.input.rsRelease
+
+
+## ... and here he plants: the charge in place, on the press's clock, with a brawl's reach when it's let go (chargeClose) and its price paid, as one a brawl left him with. False when he can't pay for it.
+static func plantClose(S: SimState, f, pt: int) -> bool:
+	var stick: bool = _stickHeld(f)
+	if stick:
+		DirStick.plantClose(S, f)
+	else:
+		var ki: float = float(cfg().heavy.ki)
+		if f.ki < ki:
+			return false
+		f.ki -= ki
+	_gcS(f, GC_LM, 0)
+	_gcS(f, GC_IP, pt + 1)
+	_gcS(f, GC_IPK, (2 if stick else 1) | GC_BRAWL)
+	SimFx.cue(S, f, "charge_plant", "stick" if stick else "b", "")
+	SimEvents.feed(S, f.name + " HOLDS AND CHARGES IN PLACE", "a hold beside him: no planned exchange; let go and it's the charge's own blow")
 	return true
 
 

@@ -240,6 +240,14 @@ static func carryOut(ex, f) -> void:
 	_s(f, ST_ON, 0)
 
 
+## A hold beside his rival plants (DirBrawl.plantClose): its first price is paid here, as a brawl would have taken it, and from here it's as one a brawl left him with.
+static func plantClose(S: SimState, f) -> void:
+	f.ki = maxf(0.0, f.ki - float(cfg().levels[0].ki))
+	var pend: int = _g(f, ST_PEND)
+	_s(f, ST_PEND, (pend & 4095) | CARRIED)
+	SimFx.cue(S, f, "stick_start", NAMES[pend & 7], str(((pend >> 3) & 511) - 1))
+
+
 ## ... one planted at range and never in a brawl (DirBrawl.inPlaceStart): the brawl that has just begun takes it in.
 static func plantIn(f) -> void:
 	_s(f, ST_PEND, _g(f, ST_PEND) | PLANTED)

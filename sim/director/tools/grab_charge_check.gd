@@ -992,7 +992,7 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 
 
 ## Section 8: one charge held by `hand` to `rel` against the computer at `level`, its chance of an answer set to `chance`: "brawl" (in reach from the start), "planted" (from 8 bh), "carried" (in a brawl that ends at 30, 2.8 bh apart at the
-## release). Whether the charge was still his to let go, whether the blow hurt it, and what it did: [whole, hurt, slips, slips with no frames, what it noted of him on that hand].
+## release), "beside" (in reach, the computer in its dodge as the press comes, so the hold plants there). Whether the charge was still his to let go, whether the blow hurt it, and what it did: [whole, hurt, slips, slips with no frames, what it noted of him on that hand].
 func _seen(seed: int, hand: String, where: String, level: String, chance: float, rel: int) -> Array:
 	DirInterrupt.setGrabChargeForce(1)
 	var S: SimState = _stage(seed, 8.0 if where == "planted" else 0.0, true, level)
@@ -1005,6 +1005,8 @@ func _seen(seed: int, hand: String, where: String, level: String, chance: float,
 	_play(S, rel + 50, func(t, S2, r2):
 		var i := SimIntent.new()
 		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+		if where == "beside" and t < 14:
+			C.act.dodgeTick = S2.tick
 		if hand == "b":
 			i.sig = t == 0
 			i.sigHeld = t < rel
@@ -1038,7 +1040,7 @@ func _seen(seed: int, hand: String, where: String, level: String, chance: float,
 
 
 func _seenRows(tries: int) -> void:
-	for c in [["b", "planted", 50], ["stick", "planted", 50], ["b", "carried", 50], ["stick", "carried", 50], ["stick", "brawl", 34]]:
+	for c in [["b", "planted", 50], ["stick", "planted", 50], ["b", "carried", 50], ["stick", "carried", 50], ["b", "beside", 50], ["stick", "beside", 50], ["stick", "brawl", 34]]:
 		for chance in [1.0, 0.0]:
 			var whole: int = 0
 			var hurt: int = 0
@@ -1077,6 +1079,122 @@ func _seenRows(tries: int) -> void:
 	SimCore.dispose(S)
 	DirInterrupt.setGrabChargeForce(-1)
 	DirAI.level = ""
+
+
+## Section 7: a press beside a rival who's doing `foe` ("dodging", "running", "standing", "buried"), by `hand` ("stick", "b", "x", "y"), let go at `rel`; open: an opening of that many ticks from the push. When an exchange of his own began
+## and what it was ("" a brawl's), when he planted, and what it all came to.
+func _beside(seed: int, gcOn: int, hand: String, foe: String, rel: int, open: int = 0) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(gcOn)
+	var S: SimState = _stage(seed, 0.2, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var r := {"ex": -1, "tpl": "", "brawl": -1, "plant": -1}
+	if foe == "buried":
+		C.state = "down"
+		C.embedT = WorldContact.K_EMB_TICKS - 34   # 34 ticks into his burial: the free blow's window is 40
+		C.y = WorldTerrain.groundY(S, C.x, C.z)
+		P.y = C.y
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	if foe == "dodging" or foe == "running":
+		for _k in range(2):   # he's dodging or running already when the press comes (begun on the press's own tick, which the game read first was the seed's: a plain brawl on 2 seeds of 5)
+			var j0 := SimIntent.new()
+			if foe == "running":
+				j0.sprint = true
+				j0.mx = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+			else:
+				C.act.dodgeTick = S.tick
+			SimCore.step(S, [SimIntent.new(), j0])
+	if open > 0:
+		DirInterrupt._open(S, P, DirInterrupt.OPEN_PLAIN, open)
+	_play(S, 110, func(t, S2, r2):
+		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+		var ex = S2.dirS.ex
+		if ex != null and t > 0:
+			if DirBrawl.isBrawl(ex):
+				if int(r2.brawl) < 0:
+					r2["brawl"] = t - 1
+			elif int(r2.ex) < 0 and ex.A == P:
+				r2["ex"] = t - 1
+				r2["tpl"] = String(ex.tpl)
+		if int(r2.plant) < 0 and DirBrawl.inPlace(P):
+			r2["plant"] = t - 1
+		var i := SimIntent.new()
+		var j := SimIntent.new()
+		match hand:
+			"stick":
+				i.rsStart = t == 0
+				i.rsHeld = t < rel
+				i.rsRelease = t == rel
+				i.rsDir = SimStrikeRead.RIGHT if toC >= 0.0 else SimStrikeRead.LEFT
+				i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
+			"b":
+				i.sig = t == 0
+				i.sigHeld = t < rel
+			"x":
+				i.light = t == 0
+				i.lightHeld = t < rel
+			"y":
+				i.heavy = t == 0
+				i.heavyHeld = t < rel
+		if foe == "running":
+			j.sprint = true
+			j.mx = toC
+		elif foe == "dodging" and t < 40:
+			C.act.dodgeTick = S2.tick   # in his dodge, again and again
+		return [i, j], r)
+	r["dmg"] = 0.0
+	r["land"] = -1
+	r["ends"] = []
+	for e in r.ev:
+		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and int(r.land) < 0:
+			r["land"] = int(e[0])
+			r["dmg"] = float(e[7])
+		elif String(e[1]) == "cue" and String(e[2]) == "windup" and String(e[3]) == "end" and int(e[4]) == 0:
+			(r.ends as Array).append([int(e[0]), int(e[12]), String(e[10])])
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return r
+
+
+func _besideRows(tries: int) -> void:
+	var line: Dictionary = {"stick": SimInputData.ti(["strike", "dwell"], 12), "b": int(DirBands.data().lunge.windupTicks.heavy)}
+	for hand in ["stick", "b"]:
+		for foe in ["dodging", "running", "standing"]:
+			var held: int = 0
+			var planned: int = 0
+			var off: int = 0
+			var one: Dictionary = {}
+			for sd in range(1, tries + 1):
+				var x: Dictionary = _beside(sd, 1, hand, foe, 60)
+				held += 1 if int(x.plant) >= 0 or int(x.brawl) >= 0 else 0
+				planned += 1 if int(x.ex) >= 0 else 0
+				one = x
+				if sd <= 5:
+					off += 1 if int(_beside(sd, 0, hand, foe, 60).ex) >= 0 else 0
+			ok(held == tries and planned == 0 and (foe == "standing" or (off == 5 and int(one.plant) == int(line[hand]))), "%s held beside a rival who's %s, %d tries: %d charge and %d planned exchanges start (it plants at %d, or goes on in a brawl at %d; with the switch off %d of 5 were planned)" % [hand, foe, tries, held, planned, int(one.plant), int(one.brawl), off])
+		for foe in ["dodging", "running"]:
+			for rel in ([3, 6, 10] if hand == "stick" else [4, 8]):
+				var y: Dictionary = _beside(11, 1, hand, foe, rel)
+				var z: Dictionary = _beside(11, 0, hand, foe, rel)
+				ok(int(y.ex) == rel and int(y.plant) < 0 and String(y.tpl) != "" and int(z.ex) >= 0, "%s let go at %d beside a rival who's %s: the exchange starts on that tick (%d, '%s'; at %d with the switch off)" % [hand, rel, foe, int(y.ex), String(y.tpl), int(z.ex)])
+		# the charge let go: its own blow
+		var go: Dictionary = _beside(11, 1, hand, "dodging", 60)
+		ok(int(go.ex) < 0 and int(go.land) > 60 and float(go.dmg) > 0.0 and (go.ends as Array).size() <= 1, "%s held to 60, his dodging over by then: it's the charge's own blow (%.1f at %d, %s)" % [hand, float(go.dmg), int(go.land), str(go.ends)])
+		# openings count from the push
+		var rel2: int = 9
+		var rip: Dictionary = _beside(11, 1, hand, "standing", rel2, 6)
+		var now: Dictionary = _beside(11, 0, hand, "standing", rel2, 6)
+		ok(int(rip.ex) == rel2 and String(rip.tpl) == String(now.tpl) and int(now.ex) >= 0, "%s, an opening of 6 ticks, flicked and let go at %d: it's the same exchange as one started on the push (%s at %d, %s at %d)" % [hand, rel2, String(rip.tpl), int(rip.ex), String(now.tpl), int(now.ex)])
+		var pass_: Dictionary = _beside(11, 1, hand, "standing", 60, 6)
+		ok(int(pass_.ex) < 0 and int(pass_.plant) == int(line[hand]), "... held, it lets the opening pass and charges (planted at %d)" % int(pass_.plant))
+		var bur: Dictionary = _beside(11, 1, hand, "buried", rel2)
+		var burOff: Dictionary = _beside(11, 0, hand, "buried", rel2)
+		ok(String(bur.tpl) == DirBury.TPL and String(burOff.tpl) == DirBury.TPL and int(bur.ex) == rel2 and float(bur.dmg) > 0.0, "%s flicked at a buried rival 34 ticks into his burial and let go at %d, past the window's 40: still the free blow (%s at %d, %.1f; with the switch off %.1f)" % [hand, rel2, String(bur.tpl), int(bur.ex), float(bur.dmg), float(burOff.dmg)])
+	for hand in ["x", "y"]:
+		for foe in ["dodging", "running"]:
+			var n1: Dictionary = _beside(11, 1, hand, foe, 60)
+			var n0: Dictionary = _beside(11, 0, hand, foe, 60)
+			ok(int(n1.ex) == int(n0.ex) and int(n1.ex) >= 0 and String(n1.tpl) == String(n0.tpl) and int(n1.plant) < 0, "%s held beside a rival who's %s: nothing moves (%s at %d, %s at %d)" % [hand.to_upper(), foe, String(n1.tpl), int(n1.ex), String(n0.tpl), int(n0.ex)])
 
 
 ## The stick's hold in reach, his energy enough for its first stage only (so it is full there), and the rival's medium at `mAt`.
@@ -1507,6 +1625,7 @@ func _init() -> void:
 	ok(met >= 0 and int(metR.ends[0][1]) == 2 and not bool(metR.left), "B let go and met on its way in by the rival's flight strike says so (pressed %d ticks before the release: %s)" % [met, str(metR.get("ends", []))])
 	_chasedRows(not quick and g7Off)
 	_seenRows(10 if quick or not g7Off else 50)
+	_besideRows(10 if quick or not g7Off else 50)
 	ok(_whyK(kX, 30) == "1 flight strike", "a stick's charge that meets a flight strike is thrown, not lost, and says what it met (%s)" % _whyK(kX, 30))
 	var bApart: Dictionary = _keepStick(1, "apart", 40, 80, "", true)
 	var bLeft: Dictionary = _keepStick(1, "left", 40, 80, "", true)
