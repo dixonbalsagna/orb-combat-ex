@@ -1,0 +1,73 @@
+fall_flight_check row 3's crater floor in Orb's full state (docs/sim/pending/fall-flight-craters), 2026-12-15.
+Trees of 5e9fa4092 (no change to sim, data or the check up to a2cdb747a). m: main's data. o: Orb's full state (tools/orb-state.mjs: 28 keys of 25 rows, 0 not on).
+Headless, one Godot process at a time, below normal, a new data folder each, on a PC other sessions were using; seconds are wall time here.
+
+== CI's failure, reproduced, and further falls: the probe in o (scripts/ff_probe_init.gd.txt)
+PROBE fall flight crater sample, flight on: true
+PROBE touch 2 fall 1 (fodder): same, 128 ticks, SMASH ACROSS, 0 crater(s), 0 building hit(s), 64.0 s
+PROBE touch 2 fall 2 (fodder): same, 70 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s), 47.1 s
+PROBE touch 2 fall 3 (fodder): same, 176 ticks, UPPERCUT, 0 crater(s), 0 building hit(s), 82.0 s
+PROBE touch 3 fall 1 (fodder): same, 205 ticks, UPPERCUT, 0 crater(s), 0 building hit(s), 85.0 s
+PROBE touch 0 fall 1 (fodder): same, 55 ticks, TREE LINE, 0 crater(s), 0 building hit(s), 44.0 s
+PROBE touch 3 fall 2 (fodder): same, 10 ticks, PROP SMASH, 0 crater(s), 0 building hit(s), 32.7 s
+PROBE touch 0 fall 2 (fodder): same, 163 ticks, UPPERCUT, 1 crater(s), 0 building hit(s), 73.4 s
+PROBE touch 3 fall 3 (fodder): same, 189 ticks, UPPERCUT, 0 crater(s), 0 building hit(s), 90.1 s
+PROBE touch 0 fall 3 (fodder): same, 20 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s), 39.5 s
+PROBE touch 2 fall 4 (fodder): same, 162 ticks, UPPERCUT, 0 crater(s), 0 building hit(s), 115.6 s
+PROBE touch 2 fall 5 (fodder): same, 5 ticks, DRIVE DOWN, 1 crater(s), 0 building hit(s), 83.3 s
+-> 2 of 11 falls dig in Orb's state (opening 0 fall 2, opening 2 fall 5); every carried flight is the flight in place.
+
+== The fixed check, Orb's full state (fix_o; CI's plain run). Its MORE_FALLS comment read as before the last wording change (comment only).
+-- row 3: the carried flight is the flight in place, from the fall to the landing
+  main touch 2 fall 1 (fodder): same, 128 ticks, SMASH ACROSS, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 2 (fodder): same, 70 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 3 (fodder): same, 176 ticks, UPPERCUT, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 0 fall 1 (fodder), a further fall (none before dug): same, 55 ticks, TREE LINE, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 0 fall 2 (fodder), a further fall (none before dug): same, 163 ticks, UPPERCUT, 1 crater(s), 0 building hit(s); the whole match too
+ok    main: 5 of 5 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "SMASH ACROSS": 1, "DRIVE DOWN": 1, "UPPERCUT": 2, "TREE LINE": 1 }; 1 craters); the whole match byte for byte to the landing in 5
+ok    main: the carried flights dug craters (1), the same as in place (5 falls flown: the first 3, then further ones until one dug, at most 11)
+  main seed 41 fall 1, a medium (fodder): same, 6 ticks
+ok    main: a medium's 1 bh send carried at the fall moves and lands as in its place
+  trial touch 2 fall 1 (fodder): same, 128 ticks, SMASH ACROSS, 0 crater(s), 0 building hit(s); the whole match too
+  roof touch 2 fall 1 (fodder): same, 86 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+fall flight: 29 checks run
+FALL FLIGHT: 0 check(s) failed
+fix_o: exit 0 in 655 s; FAIL 0; script errors 0; 
+
+== The fixed check, main's data (fix_m; the patch's file exactly)
+-- row 3: the carried flight is the flight in place, from the fall to the landing
+  main touch 2 fall 1 (fodder): same, 167 ticks, UPPERCUT, 1 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 2 (fodder): same, 57 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 3 (fodder): same, 14 ticks, PROP SMASH, 0 crater(s), 0 building hit(s); the whole match too
+ok    main: 3 of 3 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "UPPERCUT": 1, "DRIVE DOWN": 1, "PROP SMASH": 1 }; 1 craters); the whole match byte for byte to the landing in 3
+ok    main: the carried flights dug craters (1), the same as in place (3 falls flown: the first 3, then further ones until one dug, at most 11)
+  main seed 41 fall 1, a medium (fodder): same, 6 ticks
+ok    main: a medium's 1 bh send carried at the fall moves and lands as in its place
+  trial touch 2 fall 1 (fodder): same, 167 ticks, UPPERCUT, 1 crater(s), 0 building hit(s); the whole match too
+  roof touch 2 fall 1 (fodder): same, 66 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+fall flight: 29 checks run
+FALL FLIGHT: 0 check(s) failed
+fix_m: exit 0 in 492 s; FAIL 0; script errors 0; 
+
+== Planted break, Orb's full state (brk_o): MORE_FALLS = [[0, 3]], one further fall that digs nothing there. The floor must fail.
+  main touch 2 fall 1 (fodder): same, 128 ticks, SMASH ACROSS, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 2 (fodder): same, 70 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 2 fall 3 (fodder): same, 176 ticks, UPPERCUT, 0 crater(s), 0 building hit(s); the whole match too
+  main touch 0 fall 3 (fodder), a further fall (none before dug): same, 20 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+ok    main: 4 of 4 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "SMASH ACROSS": 1, "DRIVE DOWN": 2, "UPPERCUT": 1 }; 0 craters); the whole match byte for byte to the landing in 4
+FAIL  main: the carried flights dug craters (0), the same as in place (4 falls flown: the first 3, then further ones until one dug, at most 4)
+ok    main: a medium's 1 bh send carried at the fall moves and lands as in its place
+  trial touch 2 fall 1 (fodder): same, 128 ticks, SMASH ACROSS, 0 crater(s), 0 building hit(s); the whole match too
+  roof touch 2 fall 1 (fodder): same, 86 ticks, DRIVE DOWN, 0 crater(s), 0 building hit(s); the whole match too
+FALL FLIGHT: 1 check(s) failed
+brk_o: exit 1 in 568 s; FAIL 1; script errors 0; 
+
+== Negative control, Orb's full state (neg_o; unchanged by the patch)
+  seed 41 fall 1: differs: tick 88 (0 after the carry): flier field .vy
+  seed 41 fall 2: differs: tick 107 (0 after the carry): flier field .vy
+  seed 42 fall 1: differs: tick 88 (0 after the carry): flier field .vy
+  seed 42 fall 2: differs: tick 107 (0 after the carry): flier field .vy
+  seed 41 fall 1, a medium: differs: tick 88 (0 after the carry): flier field .rush.px
+ok    NEGATIVE CONTROL: every nudged flight differs from its flight in place (5 of 5)
+FALL FLIGHT: 0 check(s) failed
+neg_o: exit 0 in 149 s; FAIL 0; script errors 0; 

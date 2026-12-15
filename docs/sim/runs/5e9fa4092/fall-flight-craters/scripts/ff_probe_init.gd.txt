@@ -1,0 +1,17 @@
+## The probe: sim/core/tools/fall_flight_check.gd of 5e9fa4092 with its _init swapped for this one (saved in the scratch tree as ff_probe.gd), run in Orb's
+## full state as: --list=2,1:2,2:2,3:3,1:0,1:3,2:0,2:3,3:0,3:2,4:2,5
+func _init() -> void:
+	DirHorde.noCarryForTests = true
+	var list: String = ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--list="):
+			list = a.substr(7)
+	print("PROBE fall flight crater sample, flight on: %s" % str(SimHorde.data().flight.enabled))
+	for pair in list.split(":"):
+		var v: PackedStringArray = pair.split(",")
+		var touch: int = int(v[0])
+		var n: int = int(v[1])
+		var t0: int = Time.get_ticks_msec()
+		var r: Dictionary = _flight(41 + touch, n, 3, {"touch": touch})
+		print("PROBE touch %d fall %d (%s): %s, %d ticks, %s, %d crater(s), %d building hit(s), %.1f s" % [touch, n, r.kind, "same" if r.ok else "DIFFERS " + r.why, r.ticks, r.plan, r.craters, r.hits, (Time.get_ticks_msec() - t0) / 1000.0])
+	quit(0)

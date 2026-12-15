@@ -14,7 +14,8 @@ extends SceneTree
 ##     with its craters, the buildings, the run), the two fliers are the same field for field, and the tick's events are the same (the flier's
 ##     slot read as its place; the order inside a tick may differ, as the flier is stepped in its new slot). Heavies (launches) and a medium's
 ##     1 bh send; the data's switches, Orb's trial switches with the kept target, and World's roof send (seat 0 started where
-##     WorldBrunt.roofStart puts a Pile-On, as Encounter's setup will).
+##     WorldBrunt.roofStart puts a Pile-On, as Encounter's setup will). The data's scenario must see a crater dug: when none of its falls digs,
+##     further falls are flown (MORE_FALLS, in order) until one does, and the floor fails only if none of those digs either.
 ##   4 a seat's two: three bodies felled by one seat at once fill its two flight slots and the third keeps its place; the other seat's stay
 ##     free; a slot whose flier has landed is free again for the next fall. Encounter's wiring is stood in for: the place refills after
 ##     respawn.ticks, and a landed flight slot refills nothing.
@@ -32,6 +33,10 @@ const WORLD_FIELDS: Array = ["deform", "deformZ", "rubbleZ", "world", "craters",
 const WORLD_EVENTS: Array = ["crater", "crater_refused", "scorch", "slide", "slide_dust", "building_hit", "building_stage", "building_fall", "floors_fall", "floor_hit", "lodge", "evacuate", "collateral_state", "embed"]
 const WHERE_SKIP: Array = ["worldId", "out", "hold"]   # a match's own id, the host's event lists, the records' bind (its owner is the state's instance): never alike
 const TOUCHES: Array = [2, 3, 0]       # row 3's openings on planet 7: three places, three grounds
+## Row 3's further falls in the data's scenario, [opening, fall], flown in order only while no fall before has dug a crater: the comparison of
+## the ground means something only if a flight dug. Whether a fall digs follows the plan it flies, and that moves with the data (in Orb's state
+## on 2026-12-15 the three falls at opening 2 dig nothing; 2 of 11 falls probed there dug). A cap, so a data where nothing digs fails.
+const MORE_FALLS: Array = [[0, 1], [0, 2], [3, 1], [3, 2], [0, 3], [3, 3], [2, 4], [2, 5]]
 
 var fails: int = 0
 var checks: int = 0
@@ -458,22 +463,34 @@ func _row3() -> void:
 		if roofStartOn:
 			var S0 := _match(43, more)
 			print("  roof start: %s" % _roofStart(S0))
+		var falls: Array = []
 		for touch in (TOUCHES if full else [2]):
+			for n in ([1, 2, 3] if full or scn == "main" else [1]):
+				falls.append([touch, n])
+		var first: int = falls.size()
+		if scn == "main":
+			for f in MORE_FALLS:
+				if not falls.has(f):
+					falls.append(f)
+		for i in range(falls.size()):
+			if i >= first and craters > 0:
+				break
+			var touch: int = falls[i][0]
+			var n: int = falls[i][1]
 			var mt: Dictionary = more.duplicate(true)
 			mt["touch"] = touch
-			for n in ([1, 2, 3] if full or scn == "main" else [1]):
-				var r: Dictionary = _flight(41 + touch, n, 3, mt)
-				all += 1
-				if r.ok:
-					good += 1
-					craters += int(r.craters)
-					plans[r.plan] = int(plans.get(r.plan, 0)) + 1
-					if r.whole:
-						whole += 1
-				print("  %s touch %d fall %d (%s): %s" % [scn, touch, n, r.kind, ("same, %d ticks, %s, %d crater(s), %d building hit(s); %s" % [r.ticks, r.plan, r.craters, r.hits, "the whole match too" if r.whole else "the match parts at " + r.parted]) if r.ok else "DIFFERS: " + r.why])
+			var r: Dictionary = _flight(41 + touch, n, 3, mt)
+			all += 1
+			if r.ok:
+				good += 1
+				craters += int(r.craters)
+				plans[r.plan] = int(plans.get(r.plan, 0)) + 1
+				if r.whole:
+					whole += 1
+			print("  %s touch %d fall %d (%s)%s: %s" % [scn, touch, n, r.kind, ", a further fall (none before dug)" if i >= first else "", ("same, %d ticks, %s, %d crater(s), %d building hit(s); %s" % [r.ticks, r.plan, r.craters, r.hits, "the whole match too" if r.whole else "the match parts at " + r.parted]) if r.ok else "DIFFERS: " + r.why])
 		ok(good == all, "%s: %d of %d heavies carried at the fall fly, dig and land as in their place, every tick (plans %s; %d craters); the whole match byte for byte to the landing in %d" % [scn, good, all, str(plans), craters, whole])
 		if scn == "main":
-			ok(craters > 0, "main: the carried flights dug craters (%d), the same as in place" % craters)
+			ok(craters > 0, "main: the carried flights dug craters (%d), the same as in place (%d falls flown: the first %d, then further ones until one dug, at most %d)" % [craters, all, first, falls.size()])
 			var m: Dictionary = _flight(41, 1, 2, more)
 			print("  main seed 41 fall 1, a medium (%s): %s" % [m.kind, ("same, %d ticks" % m.ticks) if m.ok else "DIFFERS: " + m.why])
 			ok(m.ok, "main: a medium's 1 bh send carried at the fall moves and lands as in its place")
