@@ -12,7 +12,7 @@
   - `DirSwing.setLmForce(1)` (landmark_swing);
   - `SimShots.ballisticOverride = 1` (ballistic_shots).
 - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
-- **Pile-On only:** kept_target (2026-12-09), roof_send, pack_landing and fall_flight (2026-12-11). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the four is turned on and tried there. The Pile-On trial (below) turns them on.
+- **Pile-On only:** kept_target (2026-12-09), roof_send, pack_landing and fall_flight (2026-12-11), far_flat_out (2026-12-14), entry_ease (2026-12-15). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the six is turned on and tried there. The Pile-On trial (below) turns them on.
   - **The kept target** is read in the sim only in a Pile-On, so it changes nothing here; the trial's straight run is the same tick for tick with it on.
   - **The roof send** (World's `data/biomes/roof.json`): only the horde's felling send asks the launch planner for a roof, and the start by a town and the fold run in a Pile-On alone.
   - **The pack landing** (World's `data/biomes/packland.json`): the rule holds back only a felled pack body's landing.
@@ -20,6 +20,8 @@
   - Either one on is part of World's data hash, so of every match's, a one-on-one's too. Two PCs whose builds differ in it refuse each other at the hello.
   - **The fall flight** (Simulation's `data/fight/horde.json` `flight.enabled`): a match copies the switch as it starts, and only a Pile-On gets the flight slots. With it on, the one-on-one trial's straight runs at the same three seeds are the same at every checkpoint.
   - `horde.json` is not in World's data hash. It has its own (`SimHorde.dataHash`), and `SimReplay.dataHash` folds that in for a Pile-On only. So two PCs whose builds differ in the fall flight alone refuse each other's Pile-On, and play a one-on-one, where it does nothing.
+  - **The far flat out** (the same file's `play.farFlatOut`, Encounter's `DirHorde.circlePush`): a circling pack body more than `play.farBh` (19 bh) from its player flies flat out. Only that push reads it, so a one-on-one never does, and the same hash holds it. `lan_check`'s far rows have the bots fly flat out away from the pack twice (`NetBot.roam`), since the Pile-On rows' bots stay near the start and never leave the pack that far behind.
+  - **The eased entrance** (the same file's `play.entryEaseTicks`, Encounter's `DirHorde._easeIn`): an arriving pack body slows evenly to its stop over its last ticks, 8 in Tools' row (0 on main, a straight rush). It is a number, not on and off: `NetTrial.entryEase` sets the row's own value (its `to`), with the file's hash, as for the fall flight. Only an arriving body reads it, and the same hash holds it. Its state is the body's `hd.t` and the rush's end, which a rollback's snapshot copies like any other field.
 - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
 - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
 - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
@@ -38,19 +40,21 @@ Orb plays Pile-On over the network with every trial switch on. Two checks play t
   - kept-target changes (the `horde_target` cue, counted by its reason) and ballistic shots;
   - roof sends (the launch plan's pick, ROOF SMASH) and the houses they went into;
   - landings of felled bodies, which the pack landing holds back;
-  - felled bodies that flew on in a flight slot outside their places (the `horde_carry` cue).
+  - felled bodies that flew on in a flight slot outside their places (the `horde_carry` cue);
+  - ticks of an arriving body in its eased end (the eased entrance's). Every refill arrives, so every Pile-On run has them.
 - **A flying body must cross a rollback** (`NetTrial.Flights`). It counts a rollback only if the same flight slot had a body in it in every tick the rollback took back, in the state it restored, and before every tick it ran again, up to the one it came from. `lan_check` on p120 and `rollback_check --setup=pileon` fail if none did.
+- **A rollback must restore an eased entrance** (`NetTrial.Flights.eased`): the state it restored had a body in its eased end, so its arrival tick and the rush's end came back from the snapshot. The same two fail if none did.
 
 **lan_check's rows**
 - **The match.** The host offers the Pile-On at seed 2 and the joiner adopts it. They play 1,320 frames with no scripted hit-stops.
 - **What passes, on lan and p120:**
   - both PCs play the Pile-On, at least 1,200 ticks;
   - the digests match at every checkpoint, and so does the full `SimHash` at every checkpoint both PCs hold;
-  - on lan, every kind the trial needs happened, and on p120 a flying body crossed a rollback;
-  - on lan, a PC whose build has the roof send, the pack landing or the fall flight off is refused at the hello with the "files" reason (UI's card), and no match starts.
+  - on lan, every kind the trial needs happened, and on p120 a flying body crossed a rollback and a rollback restored an eased entrance;
+  - on lan, a PC whose build has the roof send, the pack landing, the fall flight, the far flat out or the eased entrance off is refused at the hello with the "files" reason (UI's card), and no match starts.
 - **The negative control.** One switch at a time is off on the second PC alone: its ticks run with the switch off, like a PC whose build differs. Each time, the PCs must be found out of step within 360 frames.
   - The kept target and the ballistic shots are off from the start. In this process they are forced without changing the data's text, so the hello can't tell.
-  - The roof send, the pack landing and the fall flight go off at frame 60, once the match is running. Off from the start, the hello refuses them. A running match keeps its own copy of the fall flight's switch, so that one is turned off at its one use: a felled body stays in its place (`DirHorde.noCarryForTests`).
+  - The roof send, the pack landing, the fall flight, the far flat out and the eased entrance go off at frame 60, once the match is running (the far flat out's row has the bots fly off and runs as long as its own rows, 1,100 frames: with the eased entrance on, the first flight alone left no body far enough behind). Off from the start, the hello refuses them. A running match keeps its own copy of the fall flight's switch, so that one is turned off at its one use: a felled body stays in its place (`DirHorde.noCarryForTests`).
 
 **rollback_check --setup=pileon** plays seed 2 for 1,200 ticks on lan and p120, and compares every confirmed tick with the straight run.
 
