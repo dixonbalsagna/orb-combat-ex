@@ -59,7 +59,9 @@ var acc: Dictionary = {}   # tag -> band -> {key: Array of values}
 var hv_last: Dictionary = {}
 var worst: Array = []
 var ticks_fight: Array = []   # [band, picture speed, a fight on]
-var _fight: bool = false      # [tick, ground speed a second, h, pitch, size, player speed]
+var _fight: bool = false
+var _rv: float = 0.0
+var _shots: int = 0      # [tick, ground speed a second, h, pitch, size, player speed]
 
 func _put(tag: String, b: int, k: String, v: float) -> void:
 	if not acc.has(tag):
@@ -143,7 +145,7 @@ func _meas(tag: String, S: SimState, fr: SplitFrame, prev: SplitFrame, A, P: Vec
 	var flat: Vector2 = fr.screen_pos(0, float(A.x), float(A.y) + CamParams.CHEST, float(A.z))
 	_put(tag, b, "miss", (flat - c1).length() / VW)
 	if tag == "match":
-		ticks_fight.append([b, hv.length(), _fight])
+		ticks_fight.append([b, hv.length(), _fight, _rv])
 	if tag == "match":
 		worst.append([t, (s1 - s0).length() / VW * 60.0, h, float(fr.pitch), (feet - head).length() / VH, pw, hv.length(), fr.mode])
 
@@ -232,6 +234,8 @@ func _probe_match(seed: int, ticks: int) -> Array:
 			if rig._in_reach(S, k):
 				_fight = true
 				break
+		_rv = rig.reveal_w
+		_shots = rig.reveal_shots
 		if prev != null and not fr.cut and t > 120:
 			_meas("match", S, fr, prev, A, P, t)
 			if t % 900 >= 400 and t % 900 < 800:
@@ -309,6 +313,18 @@ func _init() -> void:
 		var ov := func(a: Array, x: float) -> float: return 0.0 if a.is_empty() else 100.0 * float(a.filter(func(s): return s > x).size()) / float(a.size())
 		print("PICTURE %s: %d ticks (%.0f%% of the run); speed p50 %.2f p90 %.2f p99 %.2f max %.2f w/s; over 0.5 %.0f%%, over 1 %.0f%%, over 2 %.0f%%, over 3 %.0f%% | 50 bh up or more: %d ticks, p90 %.2f max %.2f" % [
 			"in a fight" if fi else "travelling", sp2.size(), 100.0 * float(sp2.size()) / maxf(float(ticks_fight.size()), 1.0), _q(sp2, 0.5), _q(sp2, 0.9), _q(sp2, 0.99), _q(sp2, 1.0), ov.call(sp2, 0.5), ov.call(sp2, 1.0), ov.call(sp2, 2.0), ov.call(sp2, 3.0), hi.size(), _q(hi, 0.9), _q(hi, 1.0)])
+	var rf := 0
+	var rt := 0
+	var rfh := 0
+	for e in ticks_fight:
+		if float(e[3]) > 0.0:
+			if bool(e[2]):
+				rf += 1
+				if int(e[0]) >= 2:
+					rfh += 1
+			else:
+				rt += 1
+	print("REVEAL %d reveals; open %d ticks in a fight (%d of them 20 body heights up or more), %d travelling" % [_shots, rf, rfh, rt])
 	var hmax := 0.0
 	for w in worst:
 		hmax = maxf(hmax, float(w[2]))

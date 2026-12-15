@@ -71,3 +71,6 @@ WORST tick 6058: ground 9.62 w/s, 80 bh up, pitch -4.0, size 0.099, player 4 bh/
 WORST tick 13259: ground 9.46 w/s, 81 bh up, pitch -4.0, size 0.098, player 6 bh/s, camera 0.33 w/s, merged
 WORST tick 6909: ground 9.31 w/s, 152 bh up, pitch -4.8, size 0.061, player 10 bh/s, camera 0.21 w/s, merged
 WORST tick 3358: ground 8.74 w/s, 150 bh up, pitch 0.0, size 0.097, player 6 bh/s, camera 0.31 w/s, merged
+
+== Rerun with the reveal counted (same seed and player; 'in a fight' = an enemy within reach)
+REVEAL 16 reveals; open 241 ticks in a fight (241 of them 20 body heights up or more), 1690 travelling

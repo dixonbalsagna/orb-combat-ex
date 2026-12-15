@@ -1,0 +1,57 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -34,10 +34,10 @@
+ const SEED: int = 12345
+ ## Film scenes (clips for people, not Tools' worst cases; tools/clips): not in SCENARIOS, so the flash check's lists stay as sources.json has them (tools/flash/selftest.js). Which slots are the AI's (true) in each.
+ ## `plain` is the match as the headless tools play it (AI against AI, nothing staged into it): the scene for showing in the web build what a headless tool found. Every other AI scene writes into its match.
+-const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "pileon2apart": [false, false], "pileon2scatter": [false, false]}
++const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "pileon2apart": [false, false], "pileon2scatter": [false, false], "pitchstep": [false, true], "highfly": [false, true]}
+ ## The Pile-On clips (docs/rendering/pending/pileon-clips; tools/flash/sources.json pileonClips): one player or two on a scripted pad, in the mode Orb plays. Page words: planet=N and touch=N (the fixed
+ ## first planet without them), sky=KEY (main's own). Read only in Orb's full state: a build without it is refused, or a pass would be a pass of another game. The rows the scene rests on, [file, keys]:
+-const PILEON: Array = ["pileon1", "pileon2", "pileon2apart", "pileon2scatter"]   # the last two: two players who part (_part), so the split screen opens; in pileon2 it never does
++const PILEON: Array = ["pileon1", "pileon2", "pileon2apart", "pileon2scatter", "pitchstep", "highfly"]   # the last two: two players who part (_part), so the split screen opens; in pileon2 it never does
+ const PILEON_STATE: Array = [
+ 	["data/camera/swing.json", ["pieces", "pileOnCalm"]], ["data/director/interrupts.json", ["target", "enabled"]], ["data/fight/horde.json", ["flight", "enabled"]],
+ 	["data/biomes/roof.json", ["enabled"]], ["data/biomes/packland.json", ["enabled"]],
+@@ -387,6 +387,11 @@
+ ## The inputs and the staging for tick t of a scenario.
+ func drive(sc: String, t: int, S: SimState) -> void:
+ 	match sc:
++		"highfly":      # SCRATCH (Rendering, reveal-high's look gate): player one flown at 5,000 a second, level at 8 body heights, climbing to 60, level at 60 (Camera's pile_calm_check --reveal flight)
++			_highfly(S, t)
++		"pitchstep":    # SCRATCH (Rendering, pitch-ease's look gate): the one-player clip's fight, with an angled shot of 8 degrees brought in at tick 400 and taken out (pile_calm_check's angle row, live)
++			main.host.film_in = [_pad_intent(S, _pads[0], t), null]
++			main.cam_pitch = 8.0 * minf(clampf(float(t - 400) / 27.0, 0.0, 1.0), clampf(float(547 - t) / 27.0, 0.0, 1.0))
+ 		"pileon1", "pileon2", "pileon2apart", "pileon2scatter":      # the Pile-On clips: each player on his own scripted pad (PadMix)
+ 			main.host.film_in = _pileon_in(S, sc, t)
+ 		"beamduel":     # Camera's film scene: both charge, a signature, the answer, the beam struggle (_duel)
+@@ -801,6 +806,28 @@
+ 
+ # ------------------------------------------------------------------ the Pile-On clips and the two page words that find a reading's cause
+ 
++var _hf_x0: float = 0.0
++## SCRATCH (Rendering): the high flight. Ticks 0 to 89 at 8 body heights, 90 to 329 climbing to 60, then at 60.
++func _highfly(S: SimState, t: int) -> void:
++	var A = S.fighters[0]
++	if t == 0:
++		_hf_x0 = float(A.x)
++	var v: float = 5000.0
++	var h: float = 8.0 if t < 90 else (8.0 + 52.0 * float(t - 90) / 240.0 if t < 330 else 60.0)
++	if _page_kv("hfhigh") != "":   # page word hfhigh=1: held still at 60 body heights for 120 ticks, then flown at 5,000 a second, level at 60 (a fast flight that STARTS high)
++		h = 60.0
++		var run: float = maxf(0.0, float(t - 120))
++		A.x = SimWrap.wrap(_hf_x0 + v * run / 60.0)
++		A.y = WorldTerrain.groundY(S, float(A.x)) + h * CamParams.BODY_H
++		A.vx = v if t >= 120 else 0.0
++		A.vy = 0.0
++		return
++	A.x = SimWrap.wrap(_hf_x0 + v * float(t) / 60.0)
++	A.y = WorldTerrain.groundY(S, float(A.x)) + h * CamParams.BODY_H
++	A.vx = v
++	A.vy = 0.0
++
++
+ ## The match the Pile-On menu starts, on the fixed first planet or the page's own, and a pad a player. A player's pad is keyed by the clip's seed, so the same seed is the same fight at any picture size.
+ func _pileon_setup(sc: String, seed: int) -> Dictionary:
+ 	var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed, true)
