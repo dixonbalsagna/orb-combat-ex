@@ -625,8 +625,10 @@ static func consume(S: SimState, events: Array) -> void:
 						if String(_ev(e, "source", "")) == "snap":
 							# the gravity well's snap: the same crouch, then the dart over the flight's own ticks (n)
 							fighter(S, S.fighters[who]).on_snap(int(roundf(float(_ev(e, "amount", 0.0)))), int(_ev(e, "n", 0)), t_cue)
+					elif kd == "charge_drop":
+						fighter(S, S.fighters[who]).on_charge_drop(String(e.text))
 					elif kd == "charge_plant":
-						fighter(S, S.fighters[who]).on_charge_plant(String(e.text), t_cue)
+						fighter(S, S.fighters[who]).on_charge_plant(String(e.text), t_cue, String(_ev(e, "source", "")))
 					elif kd == "snap_miss":
 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
 					elif kd == "charge_in_place":

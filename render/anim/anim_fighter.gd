@@ -113,6 +113,9 @@ var _ack: Dictionary = {}               # the press-tick anticipation playing (o
 var _sn: Dictionary = {}                # the snap's dart (on_snap): sequence, the flight's start and end, the pitch, when it was let go
 var _sm: Dictionary = {}                # a snap's miss playing (on_snap_miss)
 var _ip: Dictionary = {}                # the charge held where he stands (on_charge_place)
+var _pin_n: int = -1                     # a planted charge handed into a brawl: the exchange, the side it was drawn on and its hand (b or stick); that exchange's charged blow is drawn on that side
+var _pin_side: bool = false
+var _pin_kind: String = ""
 var _cp: Dictionary = {}                # a charge planted in place (on_charge_plant): when its look comes on, the chamber, how long he has charged, when it was let go
 var _sh_w: float = 0.0                 # the brawl's held charged chamber: how much of it is drawn
 var _sh_ks: String = ""                # ... and its key set
@@ -858,17 +861,82 @@ func _place_step(S: SimState, f, T: float, calm: float) -> void:
 ## The charge planted in place (docs/animation/charge-plant.md; data/anim/agency.json `charge_plant`; Game Design, grab-and-charges.md 2d). Encounter's cue `charge_plant` (text b or stick) comes on the tick he plants. The look
 ## waits `delay_ticks` (4: the ticks Controls holds the pulse for), the lunge's crouch held under it, so a slow tap let go by then never shows a charge. Then a held start: the chamber of the blow he is winding
 ## (B: the held coil of the charge in place; the stick: its charged piece's chamber for the direction as it is now, loading by the heavy's own hold row), on the charge's clock, and trembling once it is full. It lasts as long as the sim says he charges in place
-## (DirBrawl.inPlace): let go, dropped, lost or taken into a brawl, it gives way over `out_ticks`. Read only. With grabCharge off the cue is never sent.
-func on_charge_plant(text: String, T: float) -> void:
+## (DirBrawl.inPlace): let go or taken into a brawl, it gives way over `out_ticks`; dropped or lost (a stagger, a dodge, a guard, a burst, a grab), over `cut_ticks`. Read only. With grabCharge off the cue is never sent.
+## Source `carried`: a charge that outlived its brawl. It never stopped, so it shows at once: from the pose drawn last, over `in_ticks`, on the side the brawl drew it.
+func on_charge_plant(text: String, T: float, source: String = "") -> void:
 	var C: Dictionary = AnimData.agency.get("charge_plant", {})
 	if C.is_empty() or not RenderAnim.plant_poses:
 		return
-	var t0: float = T + float(C.get("delay_ticks", 4)) * DT
-	_cp = {"kind": text, "t0": t0, "end": -1.0, "ks": "", "el": 0.0, "pl": T}
-	if not _ack.is_empty() and bool(_ack.get("lunge", false)):
+	var carried: bool = source == "carried"
+	var t0: float = T if carried else T + float(C.get("delay_ticks", 4)) * DT
+	_cp = {"kind": text, "t0": t0, "end": -1.0, "ks": "", "el": 0.0, "carried": carried, "side": carried and _held_side, "full": false, "drop": "none", "cut": false}
+	if carried:
+		_cp["q0"] = q.duplicate()   # the brawl's last drawn pose: the charge eases from it
+		_cp["h0"] = hips
+		_cp["c0"] = curl
+	if not carried and not _ack.is_empty() and bool(_ack.get("lunge", false)):
 		_ack.end = -1.0
 		_ack.hold = maxf(float(_ack.hold), t0 - float(_ack.t0))
 	debug["plants"] = int(debug.get("plants", 0)) + 1
+
+
+## Cue `charge_drop`: "" a dodge or a guard dropped it, "reach" he let go and the rival was out of it.
+func on_charge_drop(why: String) -> void:
+	if not _cp.is_empty():
+		_cp["drop"] = why
+
+
+## Full as the sim counts it: B's flash is out (also one that came in the brawl before the carry), the stick at the top stage he can reach.
+func _plant_full(f) -> bool:
+	if String(_cp.kind) == "stick":
+		return DirBeamMove.fullNow(f)
+	return (DirBrawl._hvG(f, DirBrawl.GC_IPK) & 8) != 0
+
+
+## The charge ended this tick: true when something took it, false when he let it go or a brawl took him in.
+func _plant_cut(S: SimState, f) -> bool:
+	var drop: String = String(_cp.drop)
+	if drop != "none":
+		return drop != "reach"
+	if f.stunTicks > 0:
+		return true
+	if f.rush != null or DirBands.pending(f):
+		return false   # let go: he's closing in
+	var ex = S.dirS.ex
+	return not (ex != null and (ex.A == f or ex.D == f) and DirBrawl.isBrawl(ex))
+
+
+## B taken into a brawl and still held: the brawl's wound heavy, B still down. {} when not. He keeps the planted pose until the brawl lets the blow go, whatever the brawl would draw under it: handed in full it has nothing
+## to draw (the brawl never saw his wind-up, and he stood idle holding a full charge); handed in before full it starts the punch and pulls back into its own hold.
+func _plant_held_in(S: SimState, f) -> Dictionary:
+	if String(_cp.kind) != "b" or String(_cp.drop) != "none" or f.stunTicks > 0:
+		return {}
+	var w: Dictionary = DirBrawl.winding(S, f)
+	if w.is_empty() or f.input == null or not DirBrawl._down(f, DirBrawl.BIG) or int(w.get("n", 0)) >= int(DirBrawl.cfg().heavy.charge.maxTicks):
+		return {}
+	return w
+
+
+## A planted charge in the air, and on its closing flight: arms and torso from the charge, legs and hips from what he is doing under it (the flight). The torso keeps the charge's lean, whatever the hips under it do.
+func _plant_legs(under_q: Array[Quaternion], under_h: Vector3, k: float) -> void:
+	if k <= 0.001:
+		return
+	var ix: Dictionary = AnimRig.index
+	var pv: int = ix["pelvis"]
+	var sp: int = ix["spine_1"]
+	var torso: Quaternion = q[pv] * q[sp]
+	q[pv] = q[pv].slerp(under_q[pv], k)
+	q[sp] = q[pv].inverse() * torso
+	for bn in ["thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r"]:
+		var i: int = ix[bn]
+		q[i] = q[i].slerp(under_q[i], k)
+	hips = hips.lerp(under_h, k)
+
+
+## How airborne he is, 0 to 1: the same height the hover breathes from.
+func _plant_air(S: SimState, f) -> float:
+	var off: float = float(AnimData.locomotion.get("hover", {}).get("off_ground", 8.0))
+	return smoothstep(off * 0.5, off * 2.0, f.y - WorldWater.floorAt(S, f.x, f.z))
 
 
 func _plant_layer(S: SimState, f) -> void:
@@ -879,14 +947,32 @@ func _plant_layer(S: SimState, f) -> void:
 		_cp = {}
 		return
 	var T: float = S.T
-	var on: bool = DirBrawl.inPlace(f) and f.rush == null and f.stunTicks <= 0 and (f.state == "free" or f.state == "charging")
+	var on: bool = DirBrawl.inPlace(f) and f.rush == null and f.stunTicks <= 0 and (f.state == "free" or f.state == "charging" or f.state == "locked")   # locked: a charge holds on through his rival's exchange
+	var carried: bool = bool(_cp.carried)
 	var t: float = T - float(_cp.t0)
+	if carried:
+		t = maxf(t, 0.0)
 	if t < 0.0:
 		if not on:
 			_cp = {}   # let go before the look came on: nothing ever showed
 		return
 	if float(_cp.end) < 0.0:
-		if on:
+		var held_in: Dictionary = {} if on else _plant_held_in(S, f)
+		if not held_in.is_empty():
+			_cp.held_in = true
+			_cp.el = float(held_in.get("n", 0))
+			_cp.full = float(held_in.get("charge", 0.0)) >= 1.0
+			_pin_n = int(S.dirS.ex.n)
+			_pin_kind = "b"
+			_pin_side = bool(_cp.side)
+			_held_side = _pin_side
+		elif bool(_cp.get("rushed", false)) and f.rush == null and bool(_cp.get("flight", false)):
+			if _ci_w > 0.001 or _contact_now:
+				_cp = {}   # arrived on the blow: nothing may cover it
+				return
+			_cp.cut = true   # arrived: the blow takes over (his state turns "locked" with it, and a locked charge would otherwise hold on)
+			_cp.end = T - DT
+		elif on:
 			var block: Dictionary = C.get("b", {})
 			if String(_cp.kind) == "stick":
 				var dir: int = DirStick._g(f, DirStick.ST_PEND) & 7
@@ -895,42 +981,79 @@ func _plant_layer(S: SimState, f) -> void:
 			if AnimData.keysets.has(id) or AnimData.entries.has(id):
 				_cp.ks = id
 			_cp.el = float(S.tick - (DirBrawl._hvG(f, DirBrawl.GC_IP) - 1))   # the charge's own clock, from the press
+			_cp.full = _plant_full(f)
+			_cp.drop = "none"   # an ending said while he still charges was another blow's
+		elif String(_cp.drop) == "none" and f.stunTicks <= 0 and String(_cp.ks) != "" and not bool(_cp.get("held_in", false)) and (f.rush != null or (DirBands.pending(f) and not bool(_cp.get("rushed", false)))):
+			_cp.flight = true   # let go and closing in: the loaded arm goes with him, until the flight ends (the blow that follows is not the charge's)
+			_cp.full = false
+			if f.rush != null:
+				_cp.rushed = true
+		elif bool(_cp.get("held_in", false)):
+			if _ci_w > 0.001 or _contact_now:
+				_cp = {}   # the blow is on him: nothing may cover it
+				return
+			_cp.cut = true   # let go: the blow takes over
+			_cp.end = T - DT
 		else:
-			_cp.end = T
+			_cp.cut = _plant_cut(S, f)
+			_cp.end = T - DT if bool(_cp.cut) else T   # a cut is half gone on the tick it's seen
+			var hx = S.dirS.ex
+			if not bool(_cp.cut) and hx != null and (hx.A == f or hx.D == f) and DirBrawl.isBrawl(hx):
+				# a brawl takes it in: its charged blow stays on the side it was planted on (the brawl picks a side by chance, and the loaded arm swapped)
+				_pin_n = int(hx.n)
+				_pin_kind = String(_cp.kind)
+				_pin_side = bool(_cp.side)
+				_held_side = _pin_side
 	if String(_cp.ks) == "":
 		if float(_cp.end) >= 0.0:
 			_cp = {}
 		return
-	var w: float = smoothstep(0.0, maxf(float(C.get("in_ticks", 6)), 6.0) * DT, t)
+	var ramp: float = maxf(float(C.get("in_ticks", 6)), 6.0) * DT
+	var w: float = 1.0 if carried else smoothstep(0.0, ramp, t)
 	if float(_cp.end) >= 0.0:
-		var x: float = (T - float(_cp.end)) / (maxf(float(C.get("out_ticks", 6)), 6.0) * DT)
+		var out_t: float = maxf(float(C.get("cut_ticks", 2)), 1.0) if bool(_cp.cut) else maxf(float(C.get("out_ticks", 6)), 6.0)
+		var x: float = (T - float(_cp.end)) / (out_t * DT)
 		if x >= 1.0:
 			_cp = {}
 			return
 		w *= 1.0 - smoothstep(0.0, 1.0, x)
 	w *= float(C.get("weight", 0.95)) * (0.6 if RenderAnim.reduced_motion else 1.0)
-	var shake: float = _signed(S.tick, slot) * float(C.get("tremble", 0.5)) if (charge_full_t >= float(_cp.pl) and not RenderAnim.reduced_motion) else 0.0
+	var shake: float = _signed(S.tick, slot) * float(C.get("tremble", 0.5)) if (bool(_cp.full) and float(_cp.end) < 0.0 and not RenderAnim.reduced_motion) else 0.0
+	var under_q: Array[Quaternion] = q.duplicate()
+	var under_h: Vector3 = hips
 	if AnimData.entries.has(String(_cp.ks)):
 		# a charge with its own two-step sequence (wave snap1): B's held coil, and the Protagonist's toward stick; from its set into its deep pose as the charge loads, the loaded arm kept as the set has it
 		var k: float = smoothstep(float(C.get("load_from", 14)), float(C.get("load_to", 44)), float(_cp.el))
-		_soft_mix(AnimData.entries[String(_cp.ks)].phases, [k], w, SN_LOADED_ARM)
-		hips.x += shake
-		return
-	var ks: Dictionary = AnimData.keysets[String(_cp.ks)]
-	var base_q: Array[Quaternion] = q.duplicate()
-	var base_h: Vector3 = hips
-	var base_c: Vector2 = curl
-	_set_pose(AnimData.pose(String(ks["keys"][0]["pose"])))
-	var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
-	if row.has("hold"):
-		var was: float = hold_coil
-		_hold_coil(row.hold, float(_cp.el), 200.0, -1.0, T, float(ks.get("hold_w", 1.0)))   # a stick charge keeps the body of its direction
-		hold_coil = was
-	hips.x += shake
-	for i in range(AnimRig.N):
-		q[i] = base_q[i].slerp(q[i], w)
-	hips = base_h.lerp(hips, w)
-	curl = base_c.lerp(curl, w)
+		_soft_mix(AnimData.entries[String(_cp.ks)].phases, [k], w, SN_LOADED_ARM, bool(_cp.side))
+	else:
+		var ks: Dictionary = AnimData.keysets[String(_cp.ks)]
+		var base_q: Array[Quaternion] = q.duplicate()
+		var base_h: Vector3 = hips
+		var base_c: Vector2 = curl
+		_set_pose(AnimData.pose(String(ks["keys"][0]["pose"]), bool(_cp.side)))
+		var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
+		if row.has("hold"):
+			var was: float = hold_coil
+			var was_side: bool = _held_side
+			if carried:
+				_held_side = bool(_cp.side)   # the shoulders wind back to the side the brawl had them
+			_hold_coil(row.hold, float(_cp.el), 200.0, -1.0, T, float(ks.get("hold_w", 1.0)))   # a stick charge keeps the body of its direction
+			_held_side = was_side
+			hold_coil = was
+		for i in range(AnimRig.N):
+			q[i] = base_q[i].slerp(q[i], w)
+		hips = base_h.lerp(hips, w)
+		curl = base_c.lerp(curl, w)
+	_plant_legs(under_q, under_h, 1.0 if bool(_cp.get("flight", false)) else _plant_air(S, f))
+	hips.x += shake * w   # after the legs: in the air the flight's hips would take the tremble with them
+	if carried and float(_cp.end) < 0.0:
+		var s: float = smoothstep(0.0, ramp, t)
+		if s < 1.0:
+			var q0: Array = _cp.q0
+			for i in range(AnimRig.N):
+				q[i] = AnimJoints.slerp_limb(q0[i], q[i], s) if (AnimJoints.ik_limits and AnimJoints.is_limb[i] == 1) else (q0[i] as Quaternion).slerp(q[i], s)
+			hips = (_cp.h0 as Vector3).lerp(hips, s)
+			curl = (_cp.c0 as Vector2).lerp(curl, s)
 
 
 ## Flight locomotion (docs/animation/flight-locomotion.md; data/anim/locomotion.json). A free fighter moves with weight: an acceleration lean on a spring that overshoots (the shoulders lead, the pelvis, neck and head follow), a braking
@@ -2423,6 +2546,13 @@ func on_launcher_close(text: String) -> void:
 ## A wind-up the sim names (cue `windup`: text start with `source` the cell, `dur` the ticks, `n` the landing tick; text end with `k` how it ended: 1 thrown, 2 stopped by a blow, 3 lost, 4 a miss). The body
 ## already winds up from the blow's beat; the cue is kept for VFX and the tools, and a wind-up that ended stopped (2) or lost (3) lets go of its tell at once (the blow's layers end with the beat).
 func on_windup(text: String, source: String, dur: float, n: int, k: int, T: float, tick: int = 0) -> void:
+	# an `end` on a planted charge says how it ended, on the tick it did: 2 the rival ended it (a launch, a beam, a catch, his blow's stagger), 3 lost with nobody's blow on it and 0 his own doing give way at once; 4 (met nothing) and 1 (thrown) ease away
+	if text == "end" and not _cp.is_empty():
+		_cp["drop"] = "reach" if (k == 1 or k == 4) else ""
+	# 0, a charge he ended himself by doing something else, stores nothing: the press pose, the snap's miss and the pre-strike pose hand over to a wind-up cue, and this one must not take them off the press that ended it
+	if text == "end" and k == 0:
+		debug["windup_end_k0"] = int(debug.get("windup_end_k0", 0)) + 1
+		return
 	windup_cue = {"text": text, "source": source, "dur": dur, "n": n, "k": k, "T": T, "tick": tick}
 	if text == "interject":
 		# a ring guard's interjection (Encounter's one-versus-many): he names the landing tick `n` and his wind-up's length `dur` in ticks; the guard shows it with his own tell, which `_waiting_layer` draws
@@ -3218,7 +3348,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 ## Nothing is asking for a precise pose this tick.
 func _idle(S: SimState, f) -> bool:
 	var ex = S.dirS.ex
-	return _hs_ex == null and (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001
+	return _hs_ex == null and (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001 and (_cp.is_empty() or DirBrawl.inPlace(f))   # (a charge giving way is drawn every tick: two ticks is all a cut has)
 
 
 ## A blow counts as heavy from the exchange kind, the strike's own weight (o.big) or its damage.
@@ -3687,6 +3817,8 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 		if pstyle == "heavy" and bargs.has("charge"):
 			var cw: Dictionary = BT.get("charge", {})
 			bw3 = lerpf(float(cw.get("tapped", bw2)), float(cw.get("held", 1.0)), clampf(float(bargs.charge), 0.0, 1.0))
+	if _pin_n == int(ex.n) and (bargs.has("stick") if _pin_kind == "stick" else ["heavy", "super"].has(pstyle)):
+		side = _pin_side   # after the beat's own hand: a charge taken in from the open keeps the side it was planted on
 	var picks: Array = AnimData.picks["heavy" if heavy2 else "light"]
 	var ksid: String = String(picks[_hash(int(ex.n), int(strikes[best][1]), 3 + slot) % picks.size()])
 	var live_id: String = _pair_pick(S, f, ex, int(strikes[best][1]), heavy2, String(strikes[best][2].get("piece", strikes[best][2].get("strike", ""))))   # his own waves first (docs/animation/pair-live.md), then go-live step 1
@@ -4192,8 +4324,14 @@ func _stick_charged_ks(f, dir: int) -> String:
 
 
 func _stick_hold_layer(S: SimState, f, dt: float) -> void:
-	var on: bool = RenderAnim.brawl_charge and DirStick.on() and DirStick._g(f, DirStick.ST_ON) == 2 and not DirBrawl.inPlace(f)
+	var ex = S.dirS.ex
+	var handed: bool = ex != null and _pin_n == int(ex.n) and _pin_kind == "stick"   # a planted charge this brawl took in: it is charged already, through its short wind-up too
+	var st: int = DirStick._g(f, DirStick.ST_ON)
+	var on: bool = RenderAnim.brawl_charge and DirStick.on() and (st == 2 or (handed and st == 1 and f.input != null and f.input.rsHeld)) and not DirBrawl.inPlace(f)
 	if on:
+		if handed:
+			_held_side = _pin_side
+			_sh_w = 1.0
 		_sh_ks = _stick_charged_ks(f, DirStick._g(f, DirStick.ST_DIR))
 		on = _sh_ks != ""
 	if not on:

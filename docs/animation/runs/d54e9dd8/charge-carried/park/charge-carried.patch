@@ -1,0 +1,439 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 48271e346..9a65500d7 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -858,19 +858,51 @@ func _place_step(S: SimState, f, T: float, calm: float) -> void:
+ ## The charge planted in place (docs/animation/charge-plant.md; data/anim/agency.json `charge_plant`; Game Design, grab-and-charges.md 2d). Encounter's cue `charge_plant` (text b or stick) comes on the tick he plants. The look
+ ## waits `delay_ticks` (4: the ticks Controls holds the pulse for), the lunge's crouch held under it, so a slow tap let go by then never shows a charge. Then a held start: the chamber of the blow he is winding
+ ## (B: the held coil of the charge in place; the stick: its charged piece's chamber for the direction as it is now, loading by the heavy's own hold row), on the charge's clock, and trembling once it is full. It lasts as long as the sim says he charges in place
+-## (DirBrawl.inPlace): let go, dropped, lost or taken into a brawl, it gives way over `out_ticks`. Read only. With grabCharge off the cue is never sent.
+-func on_charge_plant(text: String, T: float) -> void:
++## (DirBrawl.inPlace): let go or taken into a brawl, it gives way over `out_ticks`; dropped or lost (a stagger, a dodge, a guard, a burst, a grab), over `cut_ticks`. Read only. With grabCharge off the cue is never sent.
++## Source `carried`: a charge that outlived its brawl. It never stopped, so it shows at once: from the pose drawn last, over `in_ticks`, on the side the brawl drew it.
++func on_charge_plant(text: String, T: float, source: String = "") -> void:
+ 	var C: Dictionary = AnimData.agency.get("charge_plant", {})
+ 	if C.is_empty() or not RenderAnim.plant_poses:
+ 		return
+-	var t0: float = T + float(C.get("delay_ticks", 4)) * DT
+-	_cp = {"kind": text, "t0": t0, "end": -1.0, "ks": "", "el": 0.0, "pl": T}
+-	if not _ack.is_empty() and bool(_ack.get("lunge", false)):
++	var carried: bool = source == "carried"
++	var t0: float = T if carried else T + float(C.get("delay_ticks", 4)) * DT
++	_cp = {"kind": text, "t0": t0, "end": -1.0, "ks": "", "el": 0.0, "carried": carried, "side": carried and _held_side, "full": false, "drop": "none", "cut": false}
++	if carried:
++		_cp["q0"] = q.duplicate()   # the brawl's last drawn pose: the charge eases from it
++		_cp["h0"] = hips
++		_cp["c0"] = curl
++	if not carried and not _ack.is_empty() and bool(_ack.get("lunge", false)):
+ 		_ack.end = -1.0
+ 		_ack.hold = maxf(float(_ack.hold), t0 - float(_ack.t0))
+ 	debug["plants"] = int(debug.get("plants", 0)) + 1
+ 
+ 
++## Cue `charge_drop`: "" a dodge or a guard dropped it, "reach" he let go and the rival was out of it.
++func on_charge_drop(why: String) -> void:
++	if not _cp.is_empty():
++		_cp["drop"] = why
++
++
++## Full as the sim counts it: B's flash is out (also one that came in the brawl before the carry), the stick at the top stage he can reach.
++func _plant_full(f) -> bool:
++	if String(_cp.kind) == "stick":
++		return DirBeamMove.fullNow(f)
++	return (DirBrawl._hvG(f, DirBrawl.GC_IPK) & 8) != 0
++
++
++## The charge ended this tick: true when something took it, false when he let it go or a brawl took him in.
++func _plant_cut(S: SimState, f) -> bool:
++	var drop: String = String(_cp.drop)
++	if drop != "none":
++		return drop != "reach"
++	if f.stunTicks > 0:
++		return true
++	if f.rush != null or DirBands.pending(f):
++		return false   # let go: he's closing in
++	var ex = S.dirS.ex
++	return not (ex != null and (ex.A == f or ex.D == f) and DirBrawl.isBrawl(ex))
++
++
+ func _plant_layer(S: SimState, f) -> void:
+ 	if _cp.is_empty():
+ 		return
+@@ -879,8 +911,11 @@ func _plant_layer(S: SimState, f) -> void:
+ 		_cp = {}
+ 		return
+ 	var T: float = S.T
+-	var on: bool = DirBrawl.inPlace(f) and f.rush == null and f.stunTicks <= 0 and (f.state == "free" or f.state == "charging")
++	var on: bool = DirBrawl.inPlace(f) and f.rush == null and f.stunTicks <= 0 and (f.state == "free" or f.state == "charging" or f.state == "locked")   # locked: a charge holds on through his rival's exchange
++	var carried: bool = bool(_cp.carried)
+ 	var t: float = T - float(_cp.t0)
++	if carried:
++		t = maxf(t, 0.0)
+ 	if t < 0.0:
+ 		if not on:
+ 			_cp = {}   # let go before the look came on: nothing ever showed
+@@ -895,42 +930,59 @@ func _plant_layer(S: SimState, f) -> void:
+ 			if AnimData.keysets.has(id) or AnimData.entries.has(id):
+ 				_cp.ks = id
+ 			_cp.el = float(S.tick - (DirBrawl._hvG(f, DirBrawl.GC_IP) - 1))   # the charge's own clock, from the press
++			_cp.full = _plant_full(f)
++			_cp.drop = "none"   # an ending said while he still charges was another blow's
+ 		else:
+-			_cp.end = T
++			_cp.cut = _plant_cut(S, f)
++			_cp.end = T - DT if bool(_cp.cut) else T   # a cut is half gone on the tick it's seen
+ 	if String(_cp.ks) == "":
+ 		if float(_cp.end) >= 0.0:
+ 			_cp = {}
+ 		return
+-	var w: float = smoothstep(0.0, maxf(float(C.get("in_ticks", 6)), 6.0) * DT, t)
++	var ramp: float = maxf(float(C.get("in_ticks", 6)), 6.0) * DT
++	var w: float = 1.0 if carried else smoothstep(0.0, ramp, t)
+ 	if float(_cp.end) >= 0.0:
+-		var x: float = (T - float(_cp.end)) / (maxf(float(C.get("out_ticks", 6)), 6.0) * DT)
++		var out_t: float = maxf(float(C.get("cut_ticks", 2)), 1.0) if bool(_cp.cut) else maxf(float(C.get("out_ticks", 6)), 6.0)
++		var x: float = (T - float(_cp.end)) / (out_t * DT)
+ 		if x >= 1.0:
+ 			_cp = {}
+ 			return
+ 		w *= 1.0 - smoothstep(0.0, 1.0, x)
+ 	w *= float(C.get("weight", 0.95)) * (0.6 if RenderAnim.reduced_motion else 1.0)
+-	var shake: float = _signed(S.tick, slot) * float(C.get("tremble", 0.5)) if (charge_full_t >= float(_cp.pl) and not RenderAnim.reduced_motion) else 0.0
++	var shake: float = _signed(S.tick, slot) * float(C.get("tremble", 0.5)) if (bool(_cp.full) and float(_cp.end) < 0.0 and not RenderAnim.reduced_motion) else 0.0
+ 	if AnimData.entries.has(String(_cp.ks)):
+ 		# a charge with its own two-step sequence (wave snap1): B's held coil, and the Protagonist's toward stick; from its set into its deep pose as the charge loads, the loaded arm kept as the set has it
+ 		var k: float = smoothstep(float(C.get("load_from", 14)), float(C.get("load_to", 44)), float(_cp.el))
+-		_soft_mix(AnimData.entries[String(_cp.ks)].phases, [k], w, SN_LOADED_ARM)
++		_soft_mix(AnimData.entries[String(_cp.ks)].phases, [k], w, SN_LOADED_ARM, bool(_cp.side))
+ 		hips.x += shake
+-		return
+-	var ks: Dictionary = AnimData.keysets[String(_cp.ks)]
+-	var base_q: Array[Quaternion] = q.duplicate()
+-	var base_h: Vector3 = hips
+-	var base_c: Vector2 = curl
+-	_set_pose(AnimData.pose(String(ks["keys"][0]["pose"])))
+-	var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
+-	if row.has("hold"):
+-		var was: float = hold_coil
+-		_hold_coil(row.hold, float(_cp.el), 200.0, -1.0, T, float(ks.get("hold_w", 1.0)))   # a stick charge keeps the body of its direction
+-		hold_coil = was
+-	hips.x += shake
+-	for i in range(AnimRig.N):
+-		q[i] = base_q[i].slerp(q[i], w)
+-	hips = base_h.lerp(hips, w)
+-	curl = base_c.lerp(curl, w)
++	else:
++		var ks: Dictionary = AnimData.keysets[String(_cp.ks)]
++		var base_q: Array[Quaternion] = q.duplicate()
++		var base_h: Vector3 = hips
++		var base_c: Vector2 = curl
++		_set_pose(AnimData.pose(String(ks["keys"][0]["pose"]), bool(_cp.side)))
++		var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
++		if row.has("hold"):
++			var was: float = hold_coil
++			var was_side: bool = _held_side
++			if carried:
++				_held_side = bool(_cp.side)   # the shoulders wind back to the side the brawl had them
++			_hold_coil(row.hold, float(_cp.el), 200.0, -1.0, T, float(ks.get("hold_w", 1.0)))   # a stick charge keeps the body of its direction
++			_held_side = was_side
++			hold_coil = was
++		hips.x += shake
++		for i in range(AnimRig.N):
++			q[i] = base_q[i].slerp(q[i], w)
++		hips = base_h.lerp(hips, w)
++		curl = base_c.lerp(curl, w)
++	if carried and float(_cp.end) < 0.0:
++		var s: float = smoothstep(0.0, ramp, t)
++		if s < 1.0:
++			var q0: Array = _cp.q0
++			for i in range(AnimRig.N):
++				q[i] = AnimJoints.slerp_limb(q0[i], q[i], s) if (AnimJoints.ik_limits and AnimJoints.is_limb[i] == 1) else (q0[i] as Quaternion).slerp(q[i], s)
++			hips = (_cp.h0 as Vector3).lerp(hips, s)
++			curl = (_cp.c0 as Vector2).lerp(curl, s)
+ 
+ 
+ ## Flight locomotion (docs/animation/flight-locomotion.md; data/anim/locomotion.json). A free fighter moves with weight: an acceleration lean on a spring that overshoots (the shoulders lead, the pelvis, neck and head follow), a braking
+@@ -2423,6 +2475,13 @@ func on_launcher_close(text: String) -> void:
+ ## A wind-up the sim names (cue `windup`: text start with `source` the cell, `dur` the ticks, `n` the landing tick; text end with `k` how it ended: 1 thrown, 2 stopped by a blow, 3 lost, 4 a miss). The body
+ ## already winds up from the blow's beat; the cue is kept for VFX and the tools, and a wind-up that ended stopped (2) or lost (3) lets go of its tell at once (the blow's layers end with the beat).
+ func on_windup(text: String, source: String, dur: float, n: int, k: int, T: float, tick: int = 0) -> void:
++	# an `end` on a planted charge says how it ended, on the tick it did: 2 the rival ended it (a launch, a beam, a catch, his blow's stagger), 3 lost with nobody's blow on it and 0 his own doing give way at once; 4 (met nothing) and 1 (thrown) ease away
++	if text == "end" and not _cp.is_empty():
++		_cp["drop"] = "reach" if (k == 1 or k == 4) else ""
++	# 0, a charge he ended himself by doing something else, stores nothing: the press pose, the snap's miss and the pre-strike pose hand over to a wind-up cue, and this one must not take them off the press that ended it
++	if text == "end" and k == 0:
++		debug["windup_end_k0"] = int(debug.get("windup_end_k0", 0)) + 1
++		return
+ 	windup_cue = {"text": text, "source": source, "dur": dur, "n": n, "k": k, "T": T, "tick": tick}
+ 	if text == "interject":
+ 		# a ring guard's interjection (Encounter's one-versus-many): he names the landing tick `n` and his wind-up's length `dur` in ticks; the guard shows it with his own tell, which `_waiting_layer` draws
+@@ -3218,7 +3277,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ ## Nothing is asking for a precise pose this tick.
+ func _idle(S: SimState, f) -> bool:
+ 	var ex = S.dirS.ex
+-	return _hs_ex == null and (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001
++	return _hs_ex == null and (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001 and (_cp.is_empty() or DirBrawl.inPlace(f))   # (a charge giving way is drawn every tick: two ticks is all a cut has)
+ 
+ 
+ ## A blow counts as heavy from the exchange kind, the strike's own weight (o.big) or its damage.
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index ce51974a8..a5086edd2 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -625,8 +625,10 @@ static func consume(S: SimState, events: Array) -> void:
+ 						if String(_ev(e, "source", "")) == "snap":
+ 							# the gravity well's snap: the same crouch, then the dart over the flight's own ticks (n)
+ 							fighter(S, S.fighters[who]).on_snap(int(roundf(float(_ev(e, "amount", 0.0)))), int(_ev(e, "n", 0)), t_cue)
++					elif kd == "charge_drop":
++						fighter(S, S.fighters[who]).on_charge_drop(String(e.text))
+ 					elif kd == "charge_plant":
+-						fighter(S, S.fighters[who]).on_charge_plant(String(e.text), t_cue)
++						fighter(S, S.fighters[who]).on_charge_plant(String(e.text), t_cue, String(_ev(e, "source", "")))
+ 					elif kd == "snap_miss":
+ 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
+ 					elif kd == "charge_in_place":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 429b42a46..dfa66705c 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -3645,6 +3645,193 @@ func _test_charge_plant() -> void:
+ 	print("charge plant: %s" % " | ".join(seen))
+ 
+ 
++## A held charge the sim hands on or takes (docs/animation/charge-plant.md), on the real sim with grabCharge forced on: slot `slot` holds B (`dir` 0) or the right stick `dir` in reach from tick 0 to `rel`. At `at` (not -1) the rival is put
++## 5.5 body heights past striking distance, so the brawl ends around the charge; 14 ticks later, `then`: "dodge", "guard" or "stagger". flip: the drawn side is swapped as the carry is told (does the planted pose follow it).
++func _held_probe(slot: int, dir: int, at: int, rel: int, then: String = "", on: bool = true, flip: bool = false) -> Dictionary:
++	DirInterrupt.setGrabChargeForce(1)
++	SimInputData.load_and_apply()
++	var level: String = DirAI.level
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true], "horde": false, "well": false})
++	var P = S.fighters[slot]
++	var C = S.fighters[1 - slot]
++	C.ai = null
++	for f in S.fighters:
++		f.hp = 100000.0
++		f.ki = 100.0
++	var side: float = 1.0 if slot == 0 else -1.0
++	C.x = SimWrap.wrap(P.x + side * float(DirData.contact().offset))
++	C.y = P.y
++	for _t in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	S.out.fx.clear()
++	S.out.feed.clear()
++	RenderAnim._fighters.clear()
++	RenderAnim.plant_poses = on
++	var res := {"carry": -1, "gone": -1, "samples": [], "cp": [], "side": [], "cpside": [], "nan": 0, "viol": 0, "hash": ""}
++	var was: bool = false
++	for t in range(rel + 30):
++		var toP: float = SimMathx.jsign(SimWrap.sdx(C.x, P.x))
++		var i := SimIntent.new()
++		if dir == 0:
++			i.sig = t == 0
++			i.sigHeld = t < rel
++		else:
++			i.rsStart = t == 0
++			i.rsHeld = t < rel
++			i.rsDir = SimStrikeRead.UP if dir == SimStrikeRead.UP else (SimStrikeRead.RIGHT if toP < 0.0 else SimStrikeRead.LEFT)
++			i.rsRelease = t == rel
++			i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
++		if t == at:
++			C.x = SimWrap.wrap(P.x - toP * (float(DirData.contact().offset) + 5.5 * DirInterrupt.BH))
++		if at >= 0 and t == at + 14:
++			i.dodge = then == "dodge"
++			i.guard = then == "guard"
++			i.guardPress = then == "guard"
++			if then == "stagger":
++				P.stunTicks = 30
++		var ij: Array = [SimIntent.new(), SimIntent.new()]
++		ij[slot] = i
++		SimCore.step(S, ij)
++		var a: AnimFighter = RenderAnim.fighter(S, P)
++		var told: bool = false
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "charge_plant" and int(e.actor) == slot and String(e.source) == "carried" and int(res.carry) < 0:
++				res.carry = t
++				told = true
++		if told and flip:
++			a._held_side = not a._held_side
++		var side_was: bool = a._held_side
++		RenderAnim.consume(S, S.out.fx)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		a = RenderAnim.solve(S, P)
++		RenderAnim.solve(S, C)
++		for b in range(AnimRig.N):
++			if is_nan(a.q[b].x) or is_nan(a.q[b].w):
++				res.nan += 1
++		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
++		res.samples.append([a.head_center() - a.socket("pelvis"), a.socket("pelvis"), a.socket("hand_r"), a.socket("hand_l")])
++		var held: bool = DirBrawl.inPlace(P)
++		if was and not held and int(res.gone) < 0:
++			res.gone = t
++		was = held
++		res.cp.append(not a._cp.is_empty())
++		res.side.append(side_was)
++		res.cpside.append(bool(a._cp.get("side", false)))
++	res.hash = str(SimHash.stateHash(S).gameplay)
++	SimCore.dispose(S)
++	DirAI.level = level
++	DirInterrupt.setGrabChargeForce(-1)
++	RenderAnim.plant_poses = true
++	return res
++
++
++func _held_dist(a: Array, b: Array) -> float:
++	var d: float = 0.0
++	for i in range(a.size()):
++		d += (a[i] as Vector3).distance_to(b[i] as Vector3)
++	return d
++
++
++## The tremble of a full charge: the mean distance of the pelvis along x, over ticks k0 to k1, from the same run drawn with the tremble set to nothing (the pose moves as it loads, so its own steps say nothing).
++func _held_shake(r: Dictionary, still: Dictionary, k0: int, k1: int) -> float:
++	var d: float = 0.0
++	for k in range(k0, k1 + 1):
++		d += absf((r.samples[k][1] as Vector3).x - (still.samples[k][1] as Vector3).x)
++	return d / float(maxi(k1 - k0 + 1, 1))
++
++
++func _test_charge_held() -> void:
++	AnimData.load_every_wave()
++	var bad: Array = []
++	var seen: Array = []
++	# the carry is Encounter's: on a tree whose sim can't carry the stick's charge, only a planted one is asked about
++	var tremble: float = float(AnimData.agency.charge_plant.tremble)
++	var sc: GDScript = load("res://sim/director/stick.gd")
++	var carry: bool = false
++	for m in sc.get_script_method_list():
++		if String(m.name) == "carryOut":
++			carry = true
++	for slot in [0, 1]:
++		for dir in [0, SimStrikeRead.UP, SimStrikeRead.RIGHT]:
++			var who: String = "%s %s" % ["P" if slot == 0 else "R", "B" if dir == 0 else ("stick up" if dir == SimStrikeRead.UP else "stick toward")]
++			# planted from a lunge: full, it trembles, B and the stick alike (the stick's flash has no cue: the sim's stage says it)
++			if dir != SimStrikeRead.UP:
++				var pl: Dictionary = _plant_probe(slot, dir != 0, 90, true)
++				AnimData.agency.charge_plant.tremble = 0.0
++				var pl0: Dictionary = _plant_probe(slot, dir != 0, 90, true)
++				AnimData.agency.charge_plant.tremble = tremble
++				var j0: float = _held_shake(pl, pl0, int(pl.plant) + 7, int(pl.plant) + 13)
++				var j1: float = _held_shake(pl, pl0, 50, 66)   # full at 44 (B) and 28 (the stick); in place it goes by itself at 70
++				if j1 < 0.1 or j0 > 0.01:
++					bad.append("%s planted: full, it trembles %.2f a tick against %.2f while loading" % [who, j1, j0])
++			if not carry:
++				continue
++			# B goes by itself at 70 ticks, so it is carried at 46 (full at 44) and let go at 66; a carried stick never goes by itself
++			var at: int = 46 if dir == 0 else 60
++			var rel: int = 66 if dir == 0 else 100
++			var on: Dictionary = _held_probe(slot, dir, at, rel)
++			var c: int = int(on.carry)
++			if c < 0:
++				bad.append("%s: the brawl ended around the charge and nothing said it was carried" % who)
++				continue
++			var off: Dictionary = _held_probe(slot, dir, at, rel, "", false)
++			if String(on.hash) != String(off.hash):
++				bad.append("%s: drawing it changes the sim" % who)
++			if int(on.nan) > 0 or int(on.viol) > int(off.viol):
++				bad.append("%s: nan %d, joints past a limit %d (without it %d)" % [who, int(on.nan), int(on.viol), int(off.viol)])
++			# no sag: from the brawl's pose straight to the charge's, never further off than it started
++			var goal: Array = on.samples[c + 14]
++			var start: float = _held_dist(on.samples[c - 1], goal)
++			var worst: float = 0.0
++			for k in range(c, c + 11):
++				worst = maxf(worst, _held_dist(on.samples[k], goal))
++			if worst > maxf(start, 6.0) + 6.0:
++				bad.append("%s: carried at %d, it strays %.0f units from the charge it goes to (it started %.0f off)" % [who, c, worst, start])
++			AnimData.agency.charge_plant.tremble = 0.0
++			var still: Dictionary = _held_probe(slot, dir, at, rel)
++			AnimData.agency.charge_plant.tremble = tremble
++			var j: float = _held_shake(on, still, c + 8, c + 18)
++			if j < 0.1:
++				bad.append("%s: full before the brawl ended, it trembles %.2f a tick after" % [who, j])
++			# the brawl's side
++			var fl: Dictionary = _held_probe(slot, dir, at, rel, "", true, true)
++			var mirror: float = _held_dist(on.samples[c + 14], fl.samples[c + 14])
++			if bool(on.cpside[c]) != bool(on.side[c]) or bool(fl.cpside[c]) != bool(fl.side[c]) or bool(on.cpside[c]) == bool(fl.cpside[c]) or mirror < 4.0:
++				bad.append("%s: the brawl drew side %s and %s swapped, the charge drew %s and %s (%.0f units apart)" % [who, str(on.side[c]), str(fl.side[c]), str(on.cpside[c]), str(fl.cpside[c]), mirror])
++			# what takes him gives way at once
++			var lost: Array = []
++			for then in ["stagger", "dodge", "guard"]:
++				var r: Dictionary = _held_probe(slot, dir, at, rel, then)
++				var g: int = int(r.gone)
++				if g < 0 or bool(r.cp[g + 2]):
++					bad.append("%s: %s at %d, the charge is gone from the sim at %d and still drawn 2 ticks on" % [who, then, at + 14, g])
++				lost.append("%s %d" % [then, g])
++			# let go, it eases away (it isn't cut)
++			var rg: int = int(on.gone)
++			if rg < rel or not bool(on.cp[rg + 2]):
++				bad.append("%s: let go at %d (the sim at %d), the charge is cut, not eased away" % [who, rel, rg])
++			seen.append("%s: carried %d, %.0f off at the start and %.0f at worst, trembles %.2f, sides %.0f apart, lost by %s" % [who, c, start, worst, j, mirror, ", ".join(lost)])
++	# the sim's word for how a charge ended (the wind-up's end): read directly, so it holds on a sim that doesn't send it for a planted charge yet
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"intro": false, "v2": [true, true], "horde": false, "well": false})
++	RenderAnim._fighters.clear()
++	var a: AnimFighter = RenderAnim.fighter(S, S.fighters[0])
++	var said: Array = []
++	for row in [[2, ""], [0, ""], [3, ""], [4, "reach"], [1, "reach"]]:   # 2, the rival ended it, is what a player meets most
++		a.windup_cue = {"text": "start", "T": 1.0}
++		a._cp = {"drop": "none"}
++		a.on_windup("end", "", 0.0, 0, int(row[0]), 2.0)
++		var kept: bool = float(a.windup_cue.T) == 1.0
++		if String(a._cp.drop) != String(row[1]) or kept != (int(row[0]) == 0):
++			said.append("end %d: the planted charge hears '%s', the wind-up cue %s" % [int(row[0]), String(a._cp.drop), "kept" if kept else "replaced"])
++	SimCore.dispose(S)
++	_expect(said.is_empty(), "how a charge ended reaches the planted pose, and a charge he ended himself leaves the press pose's cue alone: %s" % str(said))
++	_expect(bad.is_empty(), "a held charge handed on or taken: it goes straight from the brawl's pose on the brawl's side, trembles once full for either hand, gives way at once to a stagger, a dodge or a guard, eases away on a release: %s" % str(bad))
++	print("charge held: %s" % (" | ".join(seen) if carry else "planted only (this sim carries no stick charge)"))
++
++
+ ## The brawl's charged stick (docs/animation/brawl-charged-release.md), on the real sim: slot `slot` starts a brawl with a light and holds the right stick `dir` from tick 33 to 75. While held past the dwell the body is
+ ## nearer the charged piece's chamber than without the fix; on the damage tick of the release the striking hand is out at its contact (the blow sends the rival and ends the brawl on that tick); the sim is bit for bit
+ ## the same with the fix off.
+@@ -10200,6 +10387,7 @@ const SECTIONS := [
+ 	"_test_beam_shove",
+ 	"_test_snap_poses",
+ 	"_test_charge_plant",
++	"_test_charge_held",
+ 	"_test_brawl_charge",
+ 	"_test_brawl_enders",
+ 	"_test_stick_pre",
+@@ -10306,7 +10494,7 @@ const SECONDS := {
+ 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
+ 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
+ 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
+-	"_test_recoil": 66.2, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1,
++	"_test_recoil": 66.2, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0,
+ 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
+ 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
+ 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
+diff --git a/docs/animation/charge-plant.md b/docs/animation/charge-plant.md
+index 42b35c784..ff6fbdef4 100644
+--- a/docs/animation/charge-plant.md
++++ b/docs/animation/charge-plant.md
+@@ -6,10 +6,15 @@ For the grab-and-charges trial (`docs/design/grab-and-charges.md`, section 2d).
+ 
+ 1. B or the strike stick held in the mid band: the lunge's crouch, as today.
+ 2. He plants (B at tick 10, the stick at 12; Encounter's `charge_plant`). **The crouch stays 4 ticks more**, the same 4 that Controls holds the pad's pulse (`delay_ticks`, checked against `SimHaptics.PLANT_LOOK_TICKS`).
+-3. **Then the charge, as a held start** (the table below), loading on the charge's clock and trembling once it is full.
+-4. Let go, dropped, lost or taken into a brawl: it gives way over 6 ticks to whatever takes over.
++3. **Then the charge, as a held start** (the table below), loading on the charge's clock and trembling once it is full. Full is the sim's word for each hand: B's flash (44), the stick at the top stage he can reach (stage 2, 28 ticks, at base power). Stages between them don't change the body.
++4. Let go or taken into a brawl: it gives way over 6 ticks to whatever takes over. **Taken from him** (a stagger, a dodge, a guard, a burst, a grab): gone in 2 (`cut_ticks`).
++5. His rival's exchange doesn't stop it: while the sim says he is still charging, he is drawn charging.
+ 
+-A slow tap let go inside those 4 ticks shows no charge at all.
++## A charge that outlives its brawl
++
++Encounter's `charge_plant` with source `carried` (B or the stick; the brawl ended around the held charge). It never stopped, so there is no 4-tick wait: he eases over 6 ticks from the brawl's last drawn pose into the planted one, on the side the brawl drew it. B's pose changes there (the heavy's wind-up into the held coil); the stick keeps its chamber. A charge already full keeps trembling.
++
++A slow tap let go inside those 4 ticks shows no charge at all. (A carried charge has no wait.)
+ 
+ | | B | The stick, by its direction |
+ | :--- | :--- | :--- |
+@@ -28,4 +33,6 @@ The stick's crouch now stays down while the director holds him short of the stic
+ 
+ `anim_check` `_test_charge_plant`, on the real sim with the switch forced on, both fighters, B and the stick: the look comes on 4 to 12 ticks after the plant, 17 units or more off the stand, with the crouch held until then; a tap let go 2 ticks after the plant draws nothing; gone by tick 66 for a release at 60; with the switch off the bodies are bit for bit the same.
+ 
++`_test_charge_held` (2026-12-13): a carried charge goes from the brawl's pose to the planted one without straying, on the brawl's side, trembling; planted, both hands tremble at full; a stagger, a dodge or a guard removes it within 2 ticks; a release eases it away; the sim is unchanged by the drawing. The carried rows run only where the sim can carry the stick's charge.
++
+ Not checked: play by a person; the look beside the reference build; the aura (VFX's).

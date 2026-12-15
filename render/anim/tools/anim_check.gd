@@ -3621,8 +3621,9 @@ func _test_charge_plant() -> void:
 				bad.append("%s: nan %d, joints past a limit %d (without it %d)" % [who, int(on.nan), int(on.viol), int(off.viol)])
 			if shown < plant + delay or shown > plant + delay + 8 or peak < 10.0:
 				bad.append("%s: planted at %d, the charge shows at %d (%d to %d wanted), %.1f units at most" % [who, plant, shown, plant + delay, plant + delay + 8, peak])
-			if after < 0 or after > 74:
-				bad.append("%s: let go at 60, still drawn at tick %d" % [who, after])
+			var last: int = 74 if stick else 90   # B let go closes in with the loaded arm (about 16 ticks, and the blow's hit-stop holds the clock as it eases away); the stick's cell is thrown on the spot
+			if after < 0 or after > last:
+				bad.append("%s: let go at 60, still drawn at tick %d (wanted by %d)" % [who, after, last])
 			var row: Dictionary = AnimData.agency.charge_plant.stick.toward if stick else AnimData.agency.charge_plant.b
 			var want: String = String(row["protagonist" if slot == 0 else "antihero"])
 			if String(on.ks) != want:
@@ -3643,6 +3644,359 @@ func _test_charge_plant() -> void:
 				break
 	_expect(bad.is_empty(), "the charge planted in place: it shows 4 ticks after the plant with the crouch held under it, never for a slow tap, ends with the charge and draws nothing with the switch off: %s" % str(bad))
 	print("charge plant: %s" % " | ".join(seen))
+
+
+## A held charge the sim hands on or takes (docs/animation/charge-plant.md), on the real sim with grabCharge forced on: slot `slot` holds B (`dir` 0) or the right stick `dir` in reach from tick 0 to `rel`. At `at` (not -1) the rival is put
+## 5.5 body heights past striking distance, so the brawl ends around the charge; 14 ticks later, `then`: "dodge", "guard" or "stagger". flip: the drawn side is swapped as the carry is told (does the planted pose follow it).
+func _held_probe(slot: int, dir: int, at: int, rel: int, then: String = "", on: bool = true, flip: bool = false, high: float = 0.0) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(1)
+	SimInputData.load_and_apply()
+	var level: String = DirAI.level
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true], "horde": false, "well": false})
+	var P = S.fighters[slot]
+	var C = S.fighters[1 - slot]
+	C.ai = null
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	var side: float = 1.0 if slot == 0 else -1.0
+	C.x = SimWrap.wrap(P.x + side * float(DirData.contact().offset))
+	if high > 0.0:
+		P.y = WorldWater.floorAt(S, P.x, P.z) + high
+	C.y = P.y
+	for _t in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	RenderAnim._fighters.clear()
+	RenderAnim.plant_poses = on
+	var res := {"clock": [], "rush": [], "feet": [], "carry": -1, "gone": -1, "samples": [], "cp": [], "side": [], "cpside": [], "nan": 0, "viol": 0, "hash": ""}
+	var was: bool = false
+	for t in range(rel + 30):
+		var toP: float = SimMathx.jsign(SimWrap.sdx(C.x, P.x))
+		var i := SimIntent.new()
+		if dir == 0:
+			i.sig = t == 0
+			i.sigHeld = t < rel
+		else:
+			i.rsStart = t == 0
+			i.rsHeld = t < rel
+			i.rsDir = SimStrikeRead.UP if dir == SimStrikeRead.UP else (SimStrikeRead.RIGHT if toP < 0.0 else SimStrikeRead.LEFT)
+			i.rsRelease = t == rel
+			i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
+		if t == at:
+			C.x = SimWrap.wrap(P.x - toP * (float(DirData.contact().offset) + 5.5 * DirInterrupt.BH))
+		if at >= 0 and t == at + 14:
+			i.dodge = then == "dodge"
+			i.guard = then == "guard"
+			i.guardPress = then == "guard"
+			if then == "stagger":
+				P.stunTicks = 30
+		var ij: Array = [SimIntent.new(), SimIntent.new()]
+		ij[slot] = i
+		SimCore.step(S, ij)
+		var a: AnimFighter = RenderAnim.fighter(S, P)
+		var told: bool = false
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "charge_plant" and int(e.actor) == slot and String(e.source) == "carried" and int(res.carry) < 0:
+				res.carry = t
+				told = true
+		if told and flip:
+			a._held_side = not a._held_side
+		var side_was: bool = a._held_side
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		a = RenderAnim.solve(S, P)
+		RenderAnim.solve(S, C)
+		for b in range(AnimRig.N):
+			if is_nan(a.q[b].x) or is_nan(a.q[b].w):
+				res.nan += 1
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		res.samples.append([a.head_center() - a.socket("pelvis"), a.socket("pelvis"), a.socket("hand_r"), a.socket("hand_l")])
+		var held: bool = DirBrawl.inPlace(P)
+		if was and not held and int(res.gone) < 0:
+			res.gone = t
+		was = held
+		res.cp.append(not a._cp.is_empty())
+		res.side.append(side_was)
+		res.cpside.append(bool(a._cp.get("side", false)))
+		res.rush.append(P.rush != null)
+		res.clock.append(S.T)
+		res.feet.append([a.socket("foot_r") - a.socket("pelvis"), a.socket("foot_l") - a.socket("pelvis")])
+	res.hash = str(SimHash.stateHash(S).gameplay)
+	SimCore.dispose(S)
+	DirAI.level = level
+	DirInterrupt.setGrabChargeForce(-1)
+	RenderAnim.plant_poses = true
+	return res
+
+
+func _held_dist(a: Array, b: Array) -> float:
+	var d: float = 0.0
+	for i in range(a.size()):
+		d += (a[i] as Vector3).distance_to(b[i] as Vector3)
+	return d
+
+
+## The tremble of a full charge: the mean distance of the pelvis along x, over ticks k0 to k1, from the same run drawn with the tremble set to nothing (the pose moves as it loads, so its own steps say nothing).
+func _held_shake(r: Dictionary, still: Dictionary, k0: int, k1: int) -> float:
+	var d: float = 0.0
+	for k in range(k0, k1 + 1):
+		d += absf((r.samples[k][1] as Vector3).x - (still.samples[k][1] as Vector3).x)
+	return d / float(maxi(k1 - k0 + 1, 1))
+
+
+func _test_charge_held() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var seen: Array = []
+	# the carry is Encounter's: on a tree whose sim can't carry the stick's charge, only a planted one is asked about
+	var tremble: float = float(AnimData.agency.charge_plant.tremble)
+	var sc: GDScript = load("res://sim/director/stick.gd")
+	var carry: bool = false
+	for m in sc.get_script_method_list():
+		if String(m.name) == "carryOut":
+			carry = true
+	for slot in [0, 1]:
+		for dir in [0, SimStrikeRead.UP, SimStrikeRead.RIGHT]:
+			var who: String = "%s %s" % ["P" if slot == 0 else "R", "B" if dir == 0 else ("stick up" if dir == SimStrikeRead.UP else "stick toward")]
+			# planted from a lunge: full, it trembles, B and the stick alike (the stick's flash has no cue: the sim's stage says it)
+			if dir != SimStrikeRead.UP:
+				var pl: Dictionary = _plant_probe(slot, dir != 0, 90, true)
+				AnimData.agency.charge_plant.tremble = 0.0
+				var pl0: Dictionary = _plant_probe(slot, dir != 0, 90, true)
+				AnimData.agency.charge_plant.tremble = tremble
+				var j0: float = _held_shake(pl, pl0, int(pl.plant) + 7, int(pl.plant) + 13)
+				var j1: float = _held_shake(pl, pl0, 50, 66)   # full at 44 (B) and 28 (the stick); in place it goes by itself at 70
+				if j1 < 0.1 or j0 > 0.01:
+					bad.append("%s planted: full, it trembles %.2f a tick against %.2f while loading" % [who, j1, j0])
+			if not carry:
+				continue
+			# B goes by itself at 70 ticks, so it is carried at 46 (full at 44) and let go at 66; a carried stick never goes by itself
+			var at: int = 46 if dir == 0 else 60
+			var rel: int = 66 if dir == 0 else 100
+			var on: Dictionary = _held_probe(slot, dir, at, rel)
+			var c: int = int(on.carry)
+			if c < 0:
+				bad.append("%s: the brawl ended around the charge and nothing said it was carried" % who)
+				continue
+			var off: Dictionary = _held_probe(slot, dir, at, rel, "", false)
+			if String(on.hash) != String(off.hash):
+				bad.append("%s: drawing it changes the sim" % who)
+			if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+				bad.append("%s: nan %d, joints past a limit %d (without it %d)" % [who, int(on.nan), int(on.viol), int(off.viol)])
+			# no sag: from the brawl's pose straight to the charge's, never further off than it started
+			var goal: Array = on.samples[c + 14]
+			var start: float = _held_dist(on.samples[c - 1], goal)
+			var worst: float = 0.0
+			for k in range(c, c + 11):
+				worst = maxf(worst, _held_dist(on.samples[k], goal))
+			if worst > maxf(start, 6.0) + 6.0:
+				bad.append("%s: carried at %d, it strays %.0f units from the charge it goes to (it started %.0f off)" % [who, c, worst, start])
+			AnimData.agency.charge_plant.tremble = 0.0
+			var still: Dictionary = _held_probe(slot, dir, at, rel)
+			AnimData.agency.charge_plant.tremble = tremble
+			var j: float = _held_shake(on, still, c + 8, c + 18)
+			if j < 0.1:
+				bad.append("%s: full before the brawl ended, it trembles %.2f a tick after" % [who, j])
+			# the brawl's side
+			var fl: Dictionary = _held_probe(slot, dir, at, rel, "", true, true)
+			var mirror: float = _held_dist(on.samples[c + 14], fl.samples[c + 14])
+			if bool(on.cpside[c]) != bool(on.side[c]) or bool(fl.cpside[c]) != bool(fl.side[c]) or bool(on.cpside[c]) == bool(fl.cpside[c]) or mirror < 4.0:
+				bad.append("%s: the brawl drew side %s and %s swapped, the charge drew %s and %s (%.0f units apart)" % [who, str(on.side[c]), str(fl.side[c]), str(on.cpside[c]), str(fl.cpside[c]), mirror])
+			# what takes him gives way at once
+			var lost: Array = []
+			for then in ["stagger", "dodge", "guard"]:
+				var r: Dictionary = _held_probe(slot, dir, at, rel, then)
+				var g: int = int(r.gone)
+				if g < 0 or bool(r.cp[g + 2]):
+					bad.append("%s: %s at %d, the charge is gone from the sim at %d and still drawn 2 ticks on" % [who, then, at + 14, g])
+				lost.append("%s %d" % [then, g])
+			# let go, it eases away (it isn't cut)
+			var rg: int = int(on.gone)
+			if rg < rel or not bool(on.cp[rg + 2]):
+				bad.append("%s: let go at %d (the sim at %d), the charge is cut, not eased away" % [who, rel, rg])
+			seen.append("%s: carried %d, %.0f off at the start and %.0f at worst, trembles %.2f, sides %.0f apart, lost by %s" % [who, c, start, worst, j, mirror, ", ".join(lost)])
+	if carry:
+		for slot in [0, 1]:
+			var who: String = "P" if slot == 0 else "R"
+			# the closing flight: the loaded arm goes with him, and is gone within 2 ticks of arriving
+			var fr: Dictionary = _held_probe(slot, 0, 46, 66)
+			var k0: int = fr.rush.find(true, 66)
+			var k1: int = k0
+			while k0 >= 0 and k1 < fr.rush.size() and bool(fr.rush[k1]):
+				k1 += 1
+			if k0 < 0 or k1 - k0 < 3:
+				bad.append("%s: let go at 66 from 5.5 bh, no closing flight to look at (%d to %d)" % [who, k0, k1])
+				continue
+			var drift: float = 0.0
+			for k in range(k0 + 1, k1):
+				drift = maxf(drift, ((fr.samples[k][2] as Vector3) - (fr.samples[k][1] as Vector3)).distance_to((fr.samples[65][2] as Vector3) - (fr.samples[65][1] as Vector3)))
+			var kg: int = k1   # in the sim's own time: a blow's hit-stop holds the clock, and the charge eases away on it
+			while kg < fr.clock.size() - 1 and float(fr.clock[kg]) < float(fr.clock[k1 - 1]) + 3.0 * SimConst.DT - 0.00001:
+				kg += 1
+			if drift > 14.0 or not bool(fr.cp[k1 - 1]) or bool(fr.cp[kg]):
+				bad.append("%s: on the closing flight (%d to %d) the loaded hand moves %.0f units, or the charge isn't let go within 3 ticks of the sim's clock on arrival" % [who, k0, k1, drift])
+			# in the air the legs are the flight's and the arms the charge's
+			var up_on: Dictionary = _held_probe(slot, 0, 46, 66, "", true, false, 220.0)
+			var up_off: Dictionary = _held_probe(slot, 0, 46, 66, "", false, false, 220.0)
+			var feet: float = _held_dist(up_on.feet[60], up_off.feet[60])
+			var hands: float = _held_dist([up_on.samples[60][2], up_on.samples[60][3]], [up_off.samples[60][2], up_off.samples[60][3]])
+			if feet > 6.0 or hands < 8.0:
+				bad.append("%s: charging in the air, the feet are %.0f units off the flight's and the hands %.0f" % [who, feet, hands])
+			seen.append("%s: flight %d ticks, hand moves %.0f; in the air feet %.0f off flight, hands %.0f" % [who, k1 - k0, drift, feet, hands])
+	# the sim's word for how a charge ended (the wind-up's end): read directly, so it holds on a sim that doesn't send it for a planted charge yet
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"intro": false, "v2": [true, true], "horde": false, "well": false})
+	RenderAnim._fighters.clear()
+	var a: AnimFighter = RenderAnim.fighter(S, S.fighters[0])
+	var said: Array = []
+	for row in [[2, ""], [0, ""], [3, ""], [4, "reach"], [1, "reach"]]:   # 2, the rival ended it, is what a player meets most
+		a.windup_cue = {"text": "start", "T": 1.0}
+		a._cp = {"drop": "none"}
+		a.on_windup("end", "", 0.0, 0, int(row[0]), 2.0)
+		var kept: bool = float(a.windup_cue.T) == 1.0
+		if String(a._cp.drop) != String(row[1]) or kept != (int(row[0]) == 0):
+			said.append("end %d: the planted charge hears '%s', the wind-up cue %s" % [int(row[0]), String(a._cp.drop), "kept" if kept else "replaced"])
+	SimCore.dispose(S)
+	_expect(said.is_empty(), "how a charge ended reaches the planted pose, and a charge he ended himself leaves the press pose's cue alone: %s" % str(said))
+	_expect(bad.is_empty(), "a held charge handed on or taken: it goes straight from the brawl's pose on the brawl's side, trembles once full for either hand, gives way at once to a stagger, a dodge or a guard, eases away on a release: %s" % str(bad))
+	print("charge held: %s" % (" | ".join(seen) if carry else "planted only (this sim carries no stick charge)"))
+
+
+## A charge planted in the open that a brawl takes in (docs/animation/charge-plant.md), on the real sim with grabCharge forced on: slot `slot` holds B (`dir` 0) or the right stick `dir` from 8 body heights; at tick 30 the rival is put
+## at striking distance and throws a light, so a brawl starts and takes the charge. `from` is the tick it stops being in place. He lets go at tick 56.
+func _handin_probe(slot: int, dir: int, seed: int, press: bool = true) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(1)
+	SimInputData.load_and_apply()
+	var level: String = DirAI.level
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true], "horde": false, "well": false})
+	var P = S.fighters[slot]
+	var C = S.fighters[1 - slot]
+	C.ai = null
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	C.x = SimWrap.wrap(P.x + (1.0 if slot == 0 else -1.0) * (float(DirData.contact().offset) + 8.0 * DirInterrupt.BH))
+	C.y = P.y
+	for _t in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	RenderAnim._fighters.clear()
+	var res := {"from": -1, "plant": -1, "samples": [], "side": [], "cp": [], "nan": 0, "viol": 0, "brawl": false, "cp_side": false}
+	var was: bool = false
+	for t in range(72):
+		var toP: float = SimMathx.jsign(SimWrap.sdx(C.x, P.x))
+		var i := SimIntent.new()
+		if dir == 0:
+			i.sig = t == 0
+			i.sigHeld = t < 56
+		else:
+			i.rsStart = t == 0
+			i.rsHeld = t < 56
+			i.rsRelease = t == 56
+			i.rsDir = SimStrikeRead.UP if dir == SimStrikeRead.UP else (SimStrikeRead.RIGHT if toP < 0.0 else SimStrikeRead.LEFT)
+			i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
+		var j := SimIntent.new()
+		if t == 30:
+			C.x = SimWrap.wrap(P.x - toP * float(DirData.contact().offset))
+			C.y = P.y
+			j.light = press
+			S.dirS.exN += (seed - 11) * 3   # changes how soon the brawl starts, so the four seeds take both ways in: full, and before full
+		var ij: Array = [SimIntent.new(), SimIntent.new()]
+		ij[slot] = i
+		ij[1 - slot] = j
+		SimCore.step(S, ij)
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "charge_plant" and int(e.actor) == slot and int(res.plant) < 0:
+				res.plant = t
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		# the brawl names a blow's hand by its number in the string, and an even one is drawn mirrored: every blow of his is named so here, so the planted side has to be kept against it
+		if t >= 30 and S.dirS.ex != null:
+			for bt in S.dirS.ex.beats:
+				if not bt.done and bt.op == "strike" and bt.args != null and String(bt.args.get("a", "")) == ("A" if P == S.dirS.ex.A else "D"):
+					bt.args["hand"] = "l"
+		var a: AnimFighter = RenderAnim.solve(S, P)
+		RenderAnim.solve(S, C)
+		for b in range(AnimRig.N):
+			if is_nan(a.q[b].x) or is_nan(a.q[b].w):
+				res.nan += 1
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		res.samples.append([a.head_center() - a.socket("pelvis"), a.socket("pelvis"), a.socket("hand_r"), a.socket("hand_l")])
+		res.side.append(a._held_side)
+		res.cp.append(not a._cp.is_empty())
+		var held: bool = DirBrawl.inPlace(P)
+		if was and not held and int(res.from) < 0:
+			res.from = t
+			var ex = S.dirS.ex
+			res.brawl = ex != null and (ex.A == P or ex.D == P) and DirBrawl.isBrawl(ex)
+			res.cp_side = bool(a._cp.get("side", false))
+		was = held
+	SimCore.dispose(S)
+	DirAI.level = level
+	DirInterrupt.setGrabChargeForce(-1)
+	return res
+
+
+## The pose alone: head and hands from the pelvis, so the brawl's step toward the rival (which moves the whole body) isn't counted.
+func _pose_dist(a: Array, b: Array) -> float:
+	return (a[0] as Vector3).distance_to(b[0]) + ((a[2] as Vector3) - (a[1] as Vector3)).distance_to((b[2] as Vector3) - (b[1] as Vector3)) + ((a[3] as Vector3) - (a[1] as Vector3)).distance_to((b[3] as Vector3) - (b[1] as Vector3))
+
+
+func _test_charge_handin() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var seen: Array = []
+	var taken: int = 0
+	for slot in [0, 1]:
+		for dir in [0, SimStrikeRead.UP, SimStrikeRead.RIGHT]:
+			var who: String = "%s %s" % ["P" if slot == 0 else "R", "B" if dir == 0 else ("stick up" if dir == SimStrikeRead.UP else "stick toward")]
+			var line: Array = []
+			for seed in [11, 12, 13, 14]:
+				var r: Dictionary = _handin_probe(slot, dir, seed)
+				var h: int = int(r.from)
+				if h < 0 or not bool(r.brawl):
+					continue   # this sim doesn't hand it in (a stick charge, before stick-charge), or the light didn't start a brawl
+				taken += 1
+				var goal: Array = r.samples[h + 11]
+				var start: float = _held_dist(r.samples[h - 1], goal)
+				var worst: float = 0.0
+				for k in range(h, h + 11):
+					worst = maxf(worst, _held_dist(r.samples[k], goal))
+				var swapped: int = 0
+				for k in range(h, h + 12):
+					if bool(r.side[k]) != bool(r.cp_side):
+						swapped += 1
+				if swapped > 0:
+					bad.append("%s seed %d: handed in at %d, the brawl draws the other side on %d of 12 ticks" % [who, seed, h, swapped])
+				if dir != 0 and worst > maxf(start, 6.0) + 6.0:
+					bad.append("%s seed %d: handed in at %d, it strays %.0f units from the pose it goes to (it started %.0f off)" % [who, seed, h, worst, start])
+				if int(r.nan) > 0:
+					bad.append("%s seed %d: nan %d" % [who, seed, int(r.nan)])
+				# held on in the brawl, B looks as it did (it doesn't stand idle holding a full charge); let go, the pose is gone as the blow comes
+				if dir == 0:
+					# against the same run with no brawl, tick for tick (the charge is still loading, so the pose before the hand-over is not the one to hold to)
+					var ctrl: Dictionary = _handin_probe(slot, dir, seed, false)
+					var off: float = 0.0
+					for k in range(h, h + 12):
+						off = maxf(off, _pose_dist(r.samples[k], ctrl.samples[k]))
+					worst = off
+					if off > 14.0:   # the planted pose is laid at 0.95: a twentieth of the blow under it shows through
+						bad.append("%s seed %d: held in the brawl (from %d) he is %.0f units from the charge as it would be in the open" % [who, seed, h, off])
+				if bool(r.cp[63]):
+					bad.append("%s seed %d: let go at 56, the planted pose is still drawn at 63" % [who, seed])
+				line.append("%d at %d: %.0f then %.0f" % [seed, h, start, worst])
+			seen.append("%s: %s" % [who, ", ".join(line) if not line.is_empty() else "not handed in"])
+	if taken < 8:
+		bad.append("only %d hand-ins to look at" % taken)
+	_expect(bad.is_empty(), "a charge planted in the open that a brawl takes in stays on its side and goes straight to the brawl's pose: %s" % str(bad))
+	print("charge hand-in: %d taken | %s" % [taken, " | ".join(seen)])
 
 
 ## The brawl's charged stick (docs/animation/brawl-charged-release.md), on the real sim: slot `slot` starts a brawl with a light and holds the right stick `dir` from tick 33 to 75. While held past the dwell the body is
@@ -10200,6 +10554,8 @@ const SECTIONS := [
 	"_test_beam_shove",
 	"_test_snap_poses",
 	"_test_charge_plant",
+	"_test_charge_held",
+	"_test_charge_handin",
 	"_test_brawl_charge",
 	"_test_brawl_enders",
 	"_test_stick_pre",
@@ -10306,7 +10662,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1,
+	"_test_recoil": 66.2, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,

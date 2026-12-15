@@ -19,6 +19,7 @@
         "delay_ticks",
         "in_ticks",
         "out_ticks",
+        "cut_ticks",
         "weight",
         "tremble",
         "b",
@@ -36,6 +37,11 @@
           "minimum": 1
         },
         "out_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cut_ticks": {
+          "description": "The ticks a charge that was taken (a stagger, a dodge, a guard, a burst, a grab) is gone in.",
           "type": "integer",
           "minimum": 1
         },
