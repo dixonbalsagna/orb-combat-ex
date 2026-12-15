@@ -855,7 +855,8 @@ const CONTEST_TILT: float = 0.10     # ... minus this per minute past the contes
 
 
 ## W won a decisive exchange against L (why: launch, clash, guard_break, beam, beam_clash).
-static func decisive(S: SimState, ex, W, L, why: String, setup: String = "") -> void:
+## own: W won it with a blow by hand held to full (DirBrawl._send), which ends the match itself where his finisher would have started (ownEnding).
+static func decisive(S: SimState, ex, W, L, why: String, setup: String = "", own: bool = false) -> void:
 	if S.game.ko != null or ex == null:
 		return
 	DirCamIntent.decisive(S, W, L, why)   # the camera-intent feed: the decisive moment, told as it happens
@@ -869,9 +870,91 @@ static func decisive(S: SimState, ex, W, L, why: String, setup: String = "") -> 
 	if not L.brink or finisherPlanned(ex):
 		return
 	if S.game.timeCap or (L.brinkOpen and L.brinkEx != ex.n):
-		startFinisher(S, ex, W, L)
+		if own and ownEndingFor(W):
+			DirAlchemy.markFlow(W)   # his flow as it lands: it comes off the rival's chance, as it does as a finisher starts
+			ownWon = true
+		else:
+			startFinisher(S, ex, W, L)
 	elif not L.brinkOpen and (ex.startBrink & (1 << S.fighters.find(L))) != 0 and L.brinkEx != ex.n:
 		_setup(S, W, L, setup if setup != "" else why, ex.n)
+
+
+# ---------------------------------------------------------------- the player's own ending (Game Design, docs/design/finisher-choice.md, its smallest first version; interrupts.json ownEnding)
+# Against a rival who is open on the brink (or past the time cap), a person's blow by hand held to full, B or the right stick's top stage, needs no finisher: it lands, he flies the way it sent him, and it's the last blow of the match,
+# or he holds on at the one chance every ending has (finishers.json contest.struggle.person.chance, the same tilts, one draw) and the opening closes. Any other win starts the finisher, as ever. The computer never ends one this way.
+
+static var _ownForce: int = -1   # tools only: 1 on, 0 off, -1 the file's ownEnding.enabled
+static var ownWon: bool = false   # decisive's answer to DirBrawl._send, in one call stack: this blow is the ending. Set and read inside one beat, so it's never state
+
+
+static func setOwnForce(v: int) -> void:
+	_ownForce = v
+
+
+static func ownEnding() -> bool:
+	return bool(DirInterrupt.data().get("ownEnding", {}).get("enabled", false)) if _ownForce < 0 else _ownForce == 1
+
+
+static func ownEndingFor(W) -> bool:
+	return ownEnding() and W.ai == null
+
+
+## True when W's blow landing on L now would end the match its own way, were it one held to full: what decisive asks, asked ahead of the send (DirBrawl._bigLanded: the rally's daze gives way to it).
+static func ownEndingDue(S: SimState, ex, W, L) -> bool:
+	return ownEndingFor(W) and not S.hordeOn and S.game.ko == null and L.brink and not finisherPlanned(ex) and (S.game.timeCap or (L.brinkOpen and L.brinkEx != ex.n))
+
+
+## The blow has landed, he's on his way and the brawl has closed (DirBrawl._send): does he hold on?
+static func ownEnd(S: SimState, W, L) -> void:
+	if S.game.ko != null:
+		return
+	var cs: Dictionary = DirData.contest()
+	var late: float = SimMathx.jmax(0.0, (S.T - float(cs.tiltAfter)) / 60.0)
+	var base: float = float(DirData.struggle().get("person", {}).get("chance", cs.base))
+	var held: bool = _contest(S, W, L, base - float(cs.tiltPerMinute) * late, "his rival's own blow")
+	SimFx.cue(S, W, "own_ending", "held" if held else "ko", "")
+	if held:
+		_holdsOn(S, L)
+	else:
+		SimDamage.ko(S, L, W)   # he's flying already: the launch he was sent on is the one that stands
+		if S.game.ko == L:
+			_ownKoSet(L)   # (only once it has taken: a mark on a man still standing would shorten his next, ordinary K.O.)
+
+
+## True while f lies knocked out by his rival's own ending: from the tick of that K.O. for as long as it stands, so for the match-over card's wait (UI) and the flight's shot (Camera). It goes with the K.O. itself: when a rollback takes it
+## back, when the last two standing of a two-against-two match are paired (SimStage.rejoin), and in a new match. It's state, so a tick run again, a save, a restore and a replay all carry it, where the cue own_ending "ko" can be dropped.
+## It only reads, and must stay so: UI and Camera ask it on one PC, so no SimStage.enter here and nothing that can size his list (DirInterrupt.gi).
+static func ownKo(S: SimState, f) -> bool:
+	var i: int = DirHorde._tb()
+	if S.hordeOn or i >= f.act.dirI.size() or f.act.dirI[i] != 1:
+		return false
+	if S.stage == null:
+		return S.game.ko == f
+	for k in range(S.stage.fights.size()):   # f may be in the fight S doesn't hold
+		var here: bool = k == S.stage.cur
+		if (S.game if here else S.stage.fights[k].game).ko == f:
+			for o in (S.fighters if here else S.stage.fights[k].fighters):
+				if not o.out:
+					return true   # (two who are out, put together as the last two were paired: that K.O. is over)
+	return false
+
+
+## How long this fight's K.O. slows it, in seconds of fight time (SimCore, koT): KO_SLOW, and interrupts.json ownEnding.koSlowSec after an own ending (Game Design, docs/design/finisher-choice.md, "How the K.O. plays").
+const KO_SLOW: float = 2.2
+
+static func koSlow(S: SimState) -> float:
+	if not ownEnding():
+		return KO_SLOW   # (first, so nothing else is looked at with the switch off)
+	return float(DirInterrupt.data().get("ownEnding", {}).get("koSlowSec", KO_SLOW)) if ownKo(S, S.game.ko) else KO_SLOW
+
+
+## One slot at the end of the director's per-fighter integers (hashed, snapshotted), written by an own ending only, so nothing else's hash moves. The Pile-On's own block sits at the same place: it has no brink, and the two never meet.
+static func _ownKoSet(f) -> void:
+	DirPlane._size(f)
+	var i: int = DirHorde._tb()
+	if f.act.dirI.size() <= i:
+		f.act.dirI.resize(i + 1)
+	f.act.dirI[i] = 1
 
 
 ## A win by a fighter on the brink closes its opening and starts the set-up count against it over.
@@ -1028,6 +1111,8 @@ static func _openBrink(S: SimState, W, L) -> void:
 	L.brinkOpen = true
 	L.stunTicks = maxi(L.stunTicks, L.wd.staggerTicks)
 	SimFx.brinkOpen(S, L, W, DirData.finisherKind(W), DirData.finisherId(W))
+	if ownEndingFor(W):
+		SimFx.cue(S, W, "own_ending", "open", "")   # for the card's line (UI): a blow of his own, held to full, can end it too
 	SimEvents.feed(S, L.name + " IS OPEN", W.name + " can finish on the next decisive win")
 
 
@@ -1257,6 +1342,15 @@ static func _opContestBranch(S: SimState, ex, a) -> void:
 		chance = maxf(float(sc.get("floor", 0.0)), float(sc.base) + float(sc.perHit) * float(a.sHits) + float(sc.perMiss) * misses + float(sc.perStray) * float(a.sStrays)) - float(cs.tiltPerMinute) * late
 	else:
 		chance = float(cs.base) - float(cs.tiltPerMinute) * late
+	var survived: bool = _contest(S, W, L, chance, "finisher contest")
+	if survived:
+		_holdsOn(S, L)
+	DirData.scheduleOutcome(ex, W, not survived)
+
+
+## The rest of a contest, a finisher's or the player's own ending's: what comes off the chance, the one draw, and the word of it. True when L holds on.
+static func _contest(S: SimState, W, L, chance: float, what: String) -> bool:
+	var cs: Dictionary = DirData.contest()
 	# The Rally tilt (spec-wounds.md §1; contest.rallyPenalty): each Rally the fighter has used costs it 10 points.
 	chance -= float(cs.get("rallyPenalty", 0.0)) * float(L.rallies)
 	chance = flowCut(chance, W)   # sections 22 and 23: the flow the winner held as his finisher started
@@ -1266,12 +1360,14 @@ static func _opContestBranch(S: SimState, ex, a) -> void:
 		chance = 0.0   # Q10 (granted; spec-wounds.md section 5): no survival from the time cap; the draw is kept
 	var survived: bool = S.rng.next() < chance
 	SimFx.finisherContest(S, L, chance, survived)
-	SimEvents.feed(S, L.name + (" SURVIVES" if survived else " FALLS"), "finisher contest, survival chance " + SimMathx.jstr(SimMathx.jround(chance * 100.0)) + "%")
-	if survived:
-		SimFx.banner(S, L.name + " HOLDS ON", L.aura, 1.2, SimFx.slotOf(S, L))
-		_closeOnSurvival(S, L)
-		SimWounds.onContestSurvived(S, L)   # S4: Second Wind
-	DirData.scheduleOutcome(ex, W, not survived)
+	SimEvents.feed(S, L.name + (" SURVIVES" if survived else " FALLS"), what + ", survival chance " + SimMathx.jstr(SimMathx.jround(chance * 100.0)) + "%")
+	return survived
+
+
+static func _holdsOn(S: SimState, L) -> void:
+	SimFx.banner(S, L.name + " HOLDS ON", L.aura, 1.2, SimFx.slotOf(S, L))
+	_closeOnSurvival(S, L)
+	SimWounds.onContestSurvived(S, L)   # S4: Second Wind
 
 
 ## The brink chapter: surviving a finisher closes the opening; the rival needs a new set-up.

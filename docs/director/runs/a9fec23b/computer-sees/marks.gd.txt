@@ -1,0 +1,75 @@
+extends SceneTree
+## scratch: computer against computer, one-on-one; a hash every 300 ticks; how often a flight's "lands as B / as the full charge" mark is left on with no flight, and how often a brawl then reads it
+## -- <out> <first seed> <matches> <ticks> [level] ; first seed 0: one staged match, two people, where the mark is left on and read once (the counter's own control)
+func _init() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var out := FileAccess.open(a[0], FileAccess.WRITE)
+	var tot: Array = [0, 0, 0, 0, 0, 0]
+	var lv: String = a[4] if a.size() > 4 else ""
+	for sd in range(int(a[1]), int(a[1]) + int(a[2])):
+		var S := SimCore.createSim()
+		var staged: bool = sd == 0
+		if staged:
+			WorldPin.oldOpening()
+			DirInterrupt.setGrabChargeForce(1)
+			SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"horde": false, "intro": false, "v2": [true, true]})
+			S.fighters[0].ki = 100.0
+			S.fighters[1].x = SimWrap.wrap(S.fighters[0].x + float(DirData.contact().offset) + 8.0 * DirInterrupt.BH)
+			S.fighters[1].y = S.fighters[0].y
+			for _q in range(5):
+				SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+		else:
+			if lv != "":
+				DirAI.level = lv
+			SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"horde": false, "intro": false, "planet": [7, 12, 3][sd % 3], "touch": 2, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "v2": [true, true]})
+		var c: Array = [0, 0, 0, 0, 0, 0]   # (and: heavies that reached a charge, brawls that ended round one still held)   # charges let go and flying, marks left on with no flight, brawls begun inside 40 ticks by a fighter with one, charges that outlived a brawl
+		var was: Array = [0, 0]
+		var stale: Array = [false, false]
+		for t in range(int(a[3])):
+			for k in range(2):
+				was[k] = DirBrawl._hvG(S.fighters[k], DirBrawl.GC_IPK)
+			var ins: Array = [null, null]
+			if staged:
+				var i := SimIntent.new()
+				i.sig = t == 0
+				i.sigHeld = t < 50
+				i.dodge = t == 51
+				i.heavy = t == 60
+				i.heavyHeld = t == 60
+				ins = [i, SimIntent.new()]
+			SimCore.step(S, ins)
+			for e in S.out.fx:
+				if e.type == "cue" and String(e.kind) == "brawl_start":
+					var w: int = int(e.actor)
+					if w < 2 and stale[w] and (was[w] & DirBrawl.GC_BGO) != 0 and S.tick - ((was[w] >> 9) - 1) <= 40:
+						c[2] += 1
+				elif e.type == "cue" and String(e.kind) == "windup" and String(e.text) == "charge":
+					c[4] += 1
+				elif e.type == "cue" and String(e.kind) == "windup" and String(e.text) == "end" and int(e.k) == 3 and String(e.source) == "b":
+					c[5] += 1
+			for l in S.out.feed:
+				if String(l.tag).contains("CHARGE GOES ON") and String(l.sub).contains("the brawl ended"):
+					c[3] += 1
+			for k in range(2):
+				var f = S.fighters[k]
+				var m: int = DirBrawl._hvG(f, DirBrawl.GC_IPK)
+				var on: bool = (m & DirBrawl.GC_BGO) != 0 and DirBrawl._hvG(f, DirBrawl.GC_IP) == 0
+				if on and (was[k] & DirBrawl.GC_BGO) == 0:
+					c[0] += 1
+				var left: bool = on and not DirBands.pending(f)
+				if left and not stale[k]:
+					c[1] += 1
+				stale[k] = left
+			S.out.feed.clear()
+			S.out.fx.clear()
+			if t % 300 == 299:
+				out.store_line("%d %d %s" % [sd, S.tick, str(SimHash.stateHash(S).gameplay)])
+			if SimCore.ended(S):
+				break
+		for k in range(6):
+			tot[k] += c[k]
+		print("seed %d: %d ticks, outlived a brawl %d, let go and flying %d, marks left on %d, read by a later brawl %d, charges begun %d, B lost to a stagger or a brawl's end %d, hash %s" % [sd, S.tick, c[3], c[0], c[1], c[2], c[4], c[5], str(SimHash.stateHash(S).gameplay)])
+		SimCore.dispose(S)
+	print("ALL: outlived %d, flying %d, left on %d, read %d, charges begun %d, lost %d" % [tot[3], tot[0], tot[1], tot[2], tot[4], tot[5]])
+	out.close()
+	quit(0)

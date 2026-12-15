@@ -1,0 +1,13 @@
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 9aa2cd52c..f9c221952 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -442,7 +442,7 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
+ 		SimFlee.latch(S)   # F7 (a): each fighter's running spell as the tick begins, for the wear's fade
+ 	if S.game.ko != null:
+ 		S.game.koT += dt
+-		if S.game.koT > 2.2:
++		if S.game.koT > DirExchange.koSlow(S):   # 2.2 s of fight time, an own ending's less (the fight S holds: in two against two the other never slows)
+ 			S.game.ts = 1.0
+ 	var ord: Array = [0, 1] if S.rng.next() < 0.5 else [1, 0]
+ 	for k in range(2, S.fighters.size()):   # the bodies past the pair, after it, in slot order: one draw a tick, as with two

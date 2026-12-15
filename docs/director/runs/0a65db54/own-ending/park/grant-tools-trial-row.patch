@@ -1,0 +1,20 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8bc21a8c9..a22b8110d 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -209,6 +209,15 @@
+       "path": ["play", "entryEaseTicks"],
+       "from": 0,
+       "to": 8
++    },
++    {
++      "id": "own_ending",
++      "what": "When the other fighter is open to a finishing move, your B or right stick held to full is the knockout itself, with no finishing move. They fly the way you sent them, or they hold on (up to 35 times in 100). In two against two it puts that fighter out, and the match goes on until their partner is out too.",
++      "owner": "Encounter (Game Design's finisher-choice.md)",
++      "file": "data/director/interrupts.json",
++      "path": ["ownEnding", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

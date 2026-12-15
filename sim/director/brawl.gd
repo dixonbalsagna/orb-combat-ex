@@ -3789,13 +3789,19 @@ static func _send(S: SimState, ex, f, o, aim: int, why: String, mul: float, extr
 		var want: String = _sendOf(aim)
 		if want != "" and DirLaunch.SENDS.has(want):
 			la["sends"] = want   # the stick's kind is kept: the choreographer bends only inside it
+	la["own"] = why == "a heavy charged to full" or why == "the stick's full hold"   # held to full: against an open rival a person's ends the match itself (DirExchange.ownEnding)
+	DirExchange.ownWon = false
 	DirMelee.launchBeat(S, ex, f, o, float(cfg().heavy.force) * mul, false, la)
+	var won: bool = DirExchange.ownWon
+	DirExchange.ownWon = false
 	if S.dirS.ex != ex:
 		return
 	if _setPiece(ex):
 		over(S, ex, "finisher")   # the win finishes him: the finisher plays in this exchange
 		return
 	end(S, ex, "launch" if DirInterrupt.gi(ex.A, DirInterrupt.LAST_END) == DirInterrupt.END_LAUNCH else "knockback")
+	if won:
+		DirExchange.ownEnd(S, f, o)   # (once the brawl has closed: a KO ends the exchange too, and this one is still being worked through until here)
 
 
 ## f knocks o back: a heavy charged short of full, and the blast. A short send, decisive, and the brawl ends. bh: its
@@ -4572,7 +4578,7 @@ static func _bigLanded(S: SimState, ex, f, o, a) -> void:
 		if float(a.get("charge", 0.0)) >= 1.0:
 			if DirArc.heavyFull(S, ex, f, o, a):
 				return   # both at the top of their ladders: the curve
-			if not DirRally.daze(S, ex, f, o, "charged_heavy"):   # 23d 1: with the rally on, a clean full charge dazes
+			if DirExchange.ownEndingDue(S, ex, f, o) or not DirRally.daze(S, ex, f, o, "charged_heavy"):   # 23d 1: with the rally on, a clean full charge dazes (but not where it ends the match)
 				_send(S, ex, f, o, int(a.get("aim", 0)), "a heavy charged to full", 1.0)
 		else:
 			_knock(S, ex, f, o, 0.0, int(a.get("aim", 0)))

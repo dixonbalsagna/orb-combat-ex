@@ -545,4 +545,4 @@ static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool =
 	S.dirS.lastLaunch = r.best.name
 	DirInterrupt.si(ex.A, DirInterrupt.LAST_END, DirInterrupt.END_LAUNCH)
 	SimEvents.feed(S, "LAUNCH: " + r.best.name + (" (earned: " + why + ")" if gate.get("enabled", false) and not longOnly else ""), "  |  ".join(parts))
-	DirExchange.decisive(S, ex, att, tgt, "launch")
+	DirExchange.decisive(S, ex, att, tgt, "launch", "", args != null and bool(args.get("own", false)))   # own: a blow by hand held to full (DirBrawl._send)

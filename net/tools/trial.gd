@@ -71,6 +71,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirBeamSpace.setForce(v)
 			"grab_charge":
 				DirInterrupt.setGrabChargeForce(v)
+			"own_ending":
+				DirExchange.setOwnForce(v)
 			"landmark_swing":
 				DirSwing.setLmForce(v)
 			"ballistic_shots":

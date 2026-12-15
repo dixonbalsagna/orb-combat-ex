@@ -1,0 +1,13 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index c723a6f7c..7c19a0eac 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -66,6 +66,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirBeamSpace.setForce(v)
+ 			"grab_charge":
+ 				DirInterrupt.setGrabChargeForce(v)
++			"own_ending":
++				DirExchange.setOwnForce(v)
+ 			"landmark_swing":
+ 				DirSwing.setLmForce(v)
+ 			"ballistic_shots":

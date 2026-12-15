@@ -249717,6 +249717,70 @@
       "expect": null
     },
     {
+      "id": "director-interrupts-ownending-slow-missing",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "del": [
+            "/ownEnding/koSlowSec"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ownEnding"
+      }
+    },
+    {
+      "id": "director-interrupts-ownending-slow-negative",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/ownEnding/koSlowSec": -0.1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ownEnding/koSlowSec"
+      }
+    },
+    {
+      "id": "director-interrupts-ownending-slow-over",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/ownEnding/koSlowSec": 2.3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/ownEnding/koSlowSec"
+      }
+    },
+    {
+      "id": "director-interrupts-ownending-unknown-key",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/ownEnding/chance": 0.35
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/ownEnding/chance"
+      }
+    },
+    {
       "id": "audio-beat-cues-valid",
       "schema": "audio-beat-cues.schema.json",
       "mutate": [

@@ -913,6 +913,11 @@
     "riseTicks": 10,
     "_note": "Game Design's rulings-2026-10-26 row 6 (on 23b item 7): a fighter whose drop (the zip's knock-down) takes him under the water surfaces within surfaceTicks live ticks of going under, whatever he presses, rising over the last riseTicks; he counts as landed when he surfaces (a rally's end). A launched body is World's surfacing rule (data/biomes/water.json surface). Waded water is not under. A fighter who dives by himself is never brought up (sim/director/water.gd, DirWater)."
   },
+  "ownEnding": {
+    "enabled": false,
+    "koSlowSec": 0.6,
+    "_note": "The player picks how the match ends, its smallest first version (Game Design, docs/design/finisher-choice.md). On: against a rival who is open on the brink (or past the time cap), a person's blow by hand held to full, B or the right stick's top stage, starts no finisher. It lands, he flies the way it sent him, and it's the last blow; or he holds on at finishers.json contest.struggle.person.chance, with a finisher's own tilts and one draw, and the opening closes. Every other win starts the finisher. The computer never ends a match this way. koSlowSec: how long that K.O. slows its own fight, in seconds of fight time at the usual third of full speed (every other K.O.: 2.2). Off: as ever."
+  },
   "rally": {
     "enabled": false,
     "daze": {

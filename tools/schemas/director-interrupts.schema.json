@@ -5399,6 +5399,17 @@
       ],
       "additionalProperties": false
     },
+    "ownEnding": {
+      "type": "object",
+      "description": "The player picks how the match ends (docs/design/finisher-choice.md, its smallest first version): a person's blow by hand held to full ends it against an open rival, with no finisher.",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "koSlowSec": {"type": "number", "minimum": 0, "maximum": 2.2, "description": "The slow motion of an own ending's K.O., in seconds of fight time; every other K.O. has 2.2."}
+      },
+      "patternProperties": {"^_": true},
+      "required": ["enabled", "koSlowSec"],
+      "additionalProperties": false
+    },
     "target": {
       "type": "object",
       "description": "The kept target, Pile-On (the target spec's step 1; sim/director/horde.gd): a player keeps one target, or nobody, until they point at another, it falls, they fly past leashBh from it, or they escape. Distances in body heights.",

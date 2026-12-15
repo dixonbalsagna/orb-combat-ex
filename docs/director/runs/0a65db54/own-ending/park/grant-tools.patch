@@ -1,0 +1,109 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 8e6ed2aff..275583e70 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -249716,6 +249716,70 @@
+       ],
+       "expect": null
+     },
++    {
++      "id": "director-interrupts-ownending-slow-missing",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "del": [
++            "/ownEnding/koSlowSec"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/ownEnding"
++      }
++    },
++    {
++      "id": "director-interrupts-ownending-slow-negative",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "set": {
++            "/ownEnding/koSlowSec": -0.1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/ownEnding/koSlowSec"
++      }
++    },
++    {
++      "id": "director-interrupts-ownending-slow-over",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "set": {
++            "/ownEnding/koSlowSec": 2.3
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/ownEnding/koSlowSec"
++      }
++    },
++    {
++      "id": "director-interrupts-ownending-unknown-key",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "set": {
++            "/ownEnding/chance": 0.35
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/ownEnding/chance"
++      }
++    },
+     {
+       "id": "audio-beat-cues-valid",
+       "schema": "audio-beat-cues.schema.json",
+diff --git a/tools/fixtures/virtual/data/director/interrupts.json b/tools/fixtures/virtual/data/director/interrupts.json
+index 5e89ac5aa..0032768b3 100644
+--- a/tools/fixtures/virtual/data/director/interrupts.json
++++ b/tools/fixtures/virtual/data/director/interrupts.json
+@@ -154,6 +154,7 @@
+       "chargerEdge": 10
+     }
+   },
++  "ownEnding": {"enabled": false, "koSlowSec": 0.6},
+   "pace": {
+     "cooldown": {
+       "min": 0.25,
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index 51496c83d..9e60f356f 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -5399,6 +5399,17 @@
+       ],
+       "additionalProperties": false
+     },
++    "ownEnding": {
++      "type": "object",
++      "description": "The player picks how the match ends (docs/design/finisher-choice.md, its smallest first version): a person's blow by hand held to full ends it against an open rival, with no finisher.",
++      "properties": {
++        "enabled": {"type": "boolean"},
++        "koSlowSec": {"type": "number", "minimum": 0, "maximum": 2.2, "description": "The slow motion of an own ending's K.O., in seconds of fight time; every other K.O. has 2.2."}
++      },
++      "patternProperties": {"^_": true},
++      "required": ["enabled", "koSlowSec"],
++      "additionalProperties": false
++    },
+     "target": {
+       "type": "object",
+       "description": "The kept target, Pile-On (the target spec's step 1; sim/director/horde.gd): a player keeps one target, or nobody, until they point at another, it falls, they fly past leashBh from it, or they escape. Distances in body heights.",
