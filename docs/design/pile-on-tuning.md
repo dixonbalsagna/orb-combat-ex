@@ -40,7 +40,7 @@ The ring is the loop round the planet through you and your target. The swing is 
 
 **The rules (first values):**
 1. **The ring runs through you and your target** (the kept target, `target.enabled`). An enemy that isn't your target never tilts it, however close it gets or however often it swings at you.
-2. **A small drift doesn't tilt it.** Your target must stay more than 15° off the ring for half a second (30 ticks) first. Then the ring tilts at the brawl's slow rate (10° a second at its peak, on Camera's ramps) and rests once the target is back within 5°.
+2. **A small drift doesn't tilt it.** Your target must stay more than 15° off the ring for half a second (30 ticks) first. Then the ring tilts at the brawl's slow rate (10° a second at its peak, on Camera's ramps) and rests once the target is back within 5°. *(Withdrawn 2026-12-14: never built, and it couldn't fire, because every body stands on the ring. In its place the player turns their own path with the right stick while nobody is in reach: `rulings-2026-12-14.md` section 2.)*
 3. **A change of target doesn't swing the ring by itself.** The new target is judged by rule 2, the same as the old one. A string of knock-outs therefore never whips the ring round.
 4. **With nobody as your target, the ring holds still** until a press takes one.
 5. **Hold to go** (step 5) uses the chase's swing toward your target's arrival (45° a second), as in a one-on-one chase. It's your own flight.

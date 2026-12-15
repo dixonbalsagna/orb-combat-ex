@@ -2,7 +2,7 @@
 
 Owner: Game Design, by the EP's brief. Rulings for the turntable, 2026-10-31; nothing is built or measured by me. Every number is a first value, and the arithmetic is mine for World and Camera to check. Orb's words: "the angle the fighters fight along the surface of the planet should be ready to dynamically adjust and change determined by the fight choreographer and any other necessary game system", with the fighters "always on the same relative band". After trying the prototype: "the turntable approach in E and E2 seems to be closest to my vision." So **the world visibly swings round the fighters.**
 
-**This replaces my page of 2026-10-30,** which ruled a large step hidden at a launch and asked whether a visible swing was Orb's picture. It is. What stays from it: a launch is the best moment, every big move should arrive at something, and a player steers through the fight, never by a control.
+**This replaces my page of 2026-10-30,** which ruled a large step hidden at a launch and asked whether a visible swing was Orb's picture. It is. What stays from it: a launch is the best moment, every big move should arrive at something, and a player steers through the fight, never by a control. *(Amended 2026-12-14 for Pile-On: Orb couldn't turn their path, so with nobody in reach the right stick turns it, `docs/design/rulings-2026-12-14.md` section 2.)*
 
 ## The rules in short
 
@@ -72,7 +72,7 @@ A fighter at distance `r` from the pivot sees ground move at `r × rate` (over a
 
 ## 4. A held stick
 
-**It means exactly what it meant.** Stick right is screen right, along the line. **The rival stays on the same side of the screen,** always. A swing adds no velocity, no push and no drift, and his velocity along the line is untouched, so holding right through a swing carries him along a curve on the planet without his doing anything or feeling a tug. Altitude, the right stick and every aim read as before. **No control steers a swing:** the stick's kind still wins for a launch (`stickWins`), and where he drags or flees a fight still leans it.
+**It means exactly what it meant.** Stick right is screen right, along the line. **The rival stays on the same side of the screen,** always. A swing adds no velocity, no push and no drift, and his velocity along the line is untouched, so holding right through a swing carries him along a curve on the planet without his doing anything or feeling a tug. Altitude, the right stick and every aim read as before. **No control steers a swing:** the stick's kind still wins for a launch (`stickWins`), and where he drags or flees a fight still leans it. *(Amended 2026-12-14: in Pile-On, with nobody in reach, the right stick held up or down turns the ring at 30° a second, `docs/design/rulings-2026-12-14.md` section 2. A one-on-one is unchanged.)*
 
 ## 5. The relative band, and the depth ruling
 
