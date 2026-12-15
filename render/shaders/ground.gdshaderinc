@@ -48,7 +48,7 @@ uniform float furrow_wr = 0.3;       // RenderLook.FURROW_W_R and FURROW_W_MIN
 uniform float furrow_wmin = 20.0;
 uniform float z_band_back = -520.0;  // RenderLook: rows behind this are the far terrain ...
 uniform float far_blend = 900.0;     // ... which blends in from the band's heights over this depth
-uniform float rubble_edge = 240.0;   // RenderLook.RUBBLE_EDGE: a heap eases off over this depth past its range
+uniform vec2 rubble_fall = vec2(2.5667, 120.0);   // RenderLook.RUBBLE_FALL: a heap on the plane falls off in depth over x times its height, at least y
 uniform float shore_flood = 24.0;    // RenderLook.SHORE_FLOOD: dry land this shallow under the water beside it is drawn flooded
 uniform float meander_amp = 600.0;   // RenderLook.MEANDER: how far (in x) the far land's biomes wander with depth
 uniform vec4 biome_colors[7] : source_color;   // RenderLook.BIOME in ground_field.gd's BIOME_ORDER
@@ -126,21 +126,31 @@ float groove_half_at(int i) {
 	return w > 0.0 ? w : spread_w;
 }
 
-// A heap's share in depth and its slope: 1 on [lo, hi], easing to 0 over rubble_edge beyond (ground_field.gd heap()).
-vec2 heap_at(float z, float lo, float hi) {
-	float out_d = max(lo - z, z - hi);
-	if (out_d <= 0.0) {
-		return vec2(1.0, 0.0);
+// A heap's share at depth z and its slope in z (ground_field.gd heap()): the higher of two mounds of the sim's heap profile
+// (1 - u^2)^2, one on the plane (1 at z = 0) falling off over rubble_fall.x times its height r (at least rubble_fall.y), and
+// one over the fallen buildings' footprint [lo, hi] (none when hi <= lo), as far either side of its middle as it is deep and
+// no less far than the first falls off.
+vec2 heap_at(float z, float r, float lo, float hi) {
+	float L = max(rubble_fall.x * r, rubble_fall.y);
+	float u = min(abs(z) / L, 1.0);
+	float q = 1.0 - u * u;
+	vec2 h = vec2(q * q, -4.0 * q * u * sign(z) / L);
+	if (hi > lo) {
+		float d = max(hi - lo, L);
+		float zc = 0.5 * (lo + hi);
+		float v = min(abs(z - zc) / d, 1.0);
+		float qf = 1.0 - v * v;
+		if (qf * qf > h.x) {
+			h = vec2(qf * qf, -4.0 * qf * v * sign(z - zc) / d);
+		}
 	}
-	float u = clamp(out_d / rubble_edge, 0.0, 1.0);
-	float du = u < 1.0 ? 6.0 * u * (1.0 - u) / rubble_edge : 0.0;
-	return vec2(1.0 - u * u * (3.0 - 2.0 * u), z > hi ? -du : du);
+	return h;
 }
 
 // The heap's height at column i, depth z (for the rubble tint).
 float rubble_at(int i, float z) {
 	float r = gf(i, 17);
-	return r > 0.0 ? r * heap_at(z, gf(i, 18), gf(i, 19)).x : 0.0;
+	return r > 0.0 ? r * heap_at(z, r, gf(i, 18), gf(i, 19)).x : 0.0;
 }
 
 // (height offset added to base, d/dx, d/dz) at column i, world x xw, depth z; the height is not used on the
@@ -180,7 +190,7 @@ vec3 ground_offset4(int i, float xw, float z, out float closed) {
 		s += ck * op;
 		closed += ck.x * (1.0 - op);
 	}
-	// The residual less the heap, spread across the band; the heap as its own plateau in depth (ground_field.gd).
+	// The residual less the heap, spread across the band; the heap as its own mounds in depth (ground_field.gd).
 	int il = (i + nc - 1) % nc;
 	int ir = (i + 1) % nc;
 	float r = gf(i, 17);
@@ -195,7 +205,7 @@ vec3 ground_offset4(int i, float xw, float z, out float closed) {
 		s += vec3(g * t * t, (gr - g0) / col_w * t * t, -4.0 * g * t * z / (w * w));
 	}
 	if (r > 0.0) {
-		vec2 h = heap_at(z, gf(i, 18), gf(i, 19));
+		vec2 h = heap_at(z, r, gf(i, 18), gf(i, 19));
 		s += vec3(r * h.x, (gf(ir, 17) - gf(il, 17)) / (2.0 * col_w) * h.x, r * h.y);
 	}
 	return s;

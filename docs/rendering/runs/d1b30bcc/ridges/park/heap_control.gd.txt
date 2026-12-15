@@ -1,0 +1,125 @@
+extends SceneTree
+## SCRATCH control (Rendering, Orb's ridges): ground_check's heap rows run on the OLD drawing (the plateau from the plane to the far face, every fallen
+## building's range), to show the rows catch it.
+var main: Node
+var fails: Array = []
+func _initialize() -> void:
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	main.strip_ground = true
+	vpn.add_child(main)
+	_run.call_deferred()
+func _run() -> void:
+	await process_frame
+	_control()
+	for f in fails:
+		print("CONTROL FAIL  " + f)
+	print("control: %d row(s) failed on the old drawing" % fails.size())
+	quit(0)
+static func _old(z: float, lo: float, hi: float) -> float:
+	var out: float = maxf(lo - z, z - hi)
+	if out <= 0.0:
+		return 1.0
+	var u: float = clampf(out / 240.0, 0.0, 1.0)
+	return 1.0 - u * u * (3.0 - 2.0 * u)
+func _control() -> void:
+	main.start_match(3, {"p1": true, "p2": true})
+	var S: SimState = main.host.S
+	# a row-1 building with no other building of a heap-leaving row over its heap's columns, and a deeper one over them
+	# (a standing building of any row pins its columns, WorldStructures.pinned, so every one over them comes down first)
+	var b1 = null
+	var b2 = null
+	var over: Array = []
+	for a in S.buildings:
+		if not a.alive or a.row > WorldStructures.RUBBLE_ROW_MAX or a.row < 1.0:
+			continue
+		over.clear()
+		var near_row: bool = false
+		var deep = null
+		for o in S.buildings:
+			if o == a or not o.alive or absf(SimWrap.sdx(a.x, o.x)) > WorldStructures.RUBBLE_SPILL * a.w + 0.5 * o.w + 3.0 * SimConst.COL:
+				continue
+			if o.row <= WorldStructures.RUBBLE_ROW_MAX:
+				near_row = true
+				break
+			over.append(o)
+			if deep == null and absf(SimWrap.sdx(a.x, o.x)) < 0.5 * a.w:
+				deep = o
+		if not near_row and deep != null:
+			b1 = a
+			b2 = deep
+			break
+	if b1 == null:
+		fails.append("heaps: no row-1 building with a deeper one behind it and no other near one to stage on seed 3")
+		return
+	for o in over:
+		o.alive = false
+	b1.alive = false
+	WorldStructures._heapRow(S, b1, false)
+	S.out.fx.clear()
+	var olo := PackedFloat32Array()
+	var ohi := PackedFloat32Array()
+	olo.resize(SimConst.NC)
+	ohi.resize(SimConst.NC)
+	for b in S.buildings:
+		if b.alive:
+			continue
+		var half: float = WorldStructures.RUBBLE_SPILL * b.w
+		for c in range(int(floor((b.x - half) / SimConst.COL)), int(ceil((b.x + half) / SimConst.COL)) + 1):
+			var k: int = posmod(c, SimConst.NC)
+			if S.rubble[k] <= 0.0:
+				continue
+			olo[k] = minf(olo[k], b.z - b.d * 0.5)
+			ohi[k] = maxf(ohi[k], b.z + b.d * 0.5)
+	var lo1: float = b1.z - b1.d * 0.5
+	var hi1: float = b1.z + b1.d * 0.5
+	var cols: int = 0
+	var bad_range: int = 0
+	var worst_tall: float = 0.0
+	var worst_slope: float = 0.0
+	var worst_past: float = 0.0
+	var plane_off: int = 0
+	var worst_full: float = 0.0   # the depth over which a column's heap keeps 90% of its height, over what two mounds allow
+	var tallest: float = 0.0
+	var step: float = 4.0
+	for i in range(SimConst.NC):
+		var r: float = S.rubble[i]
+		if r <= 0.0:
+			continue
+		cols += 1
+		tallest = maxf(tallest, r)
+		var lo: float = olo[i]
+		var hi: float = ohi[i]
+		if absf(lo - lo1) > 0.01 or absf(hi - hi1) > 0.01:   # (the rows are 32-bit)
+			bad_range += 1
+		if _old(0.0, lo, hi) != 1.0:
+			plane_off += 1
+		var fall: float = maxf(RenderLook.RUBBLE_FALL.x * r, RenderLook.RUBBLE_FALL.y)
+		var reach: float = maxf(hi - lo, fall)
+		var full: float = 0.0
+		var prev: float = r * _old(-1500.0, lo, hi)
+		var z: float = -1500.0 + step
+		while z <= 1500.0:
+			var h: float = r * _old(z, lo, hi)
+			worst_tall = maxf(worst_tall, h - r)
+			worst_slope = maxf(worst_slope, absf(h - prev) / step)
+			if absf(z) >= fall and absf(z - 0.5 * (lo + hi)) >= reach:
+				worst_past = maxf(worst_past, h)
+			if h >= 0.9 * r:
+				full += step
+			prev = h
+			z += step
+		# a mound (1 - u^2)^2 keeps 90% of its height over 0.453 of its spread (each side's u <= 0.2265): a strip keeps it all the way
+		worst_full = maxf(worst_full, full / (0.46 * (reach + fall) + 2.0 * step))
+	print("heaps: row-1 building %d (z %.0f, d %.0f) with row-%d building %d behind it (%d deeper ones brought down): %d heap columns, tallest %.1f; ranges not its footprint %d, plane share not 1 %d; most over the plane's height %.4f, steepest in depth %.3f (limit %.2f), most past the mounds %.4f, longest full-height run %.2f of two mounds' (limit 1)" % [S.buildings.find(b1), b1.z, b1.d, int(b2.row), S.buildings.find(b2), over.size(), cols, tallest, bad_range, plane_off, worst_tall, worst_slope, WorldStructures.RUBBLE_SLOPE, worst_past, worst_full])
+	if cols == 0:
+		fails.append("heaps: the staged building left no heap")
+	if bad_range > 0:
+		fails.append("heaps: %d heap columns' depth range is not the row-1 footprint [%.0f, %.0f] (stretched to the plane, or by the deeper building)" % [bad_range, lo1, hi1])
+	if plane_off > 0:
+		fails.append("heaps: %d columns' heap share on the plane is not exactly 1" % plane_off)
+	if worst_tall > 0.0 or worst_slope > WorldStructures.RUBBLE_SLOPE * 1.02 or worst_past > 0.0 or worst_full > 1.0:
+		fails.append("heaps: drawn in depth, a heap rises %.4f over the plane's, climbs %.3f a unit (limit %.2f), stands %.4f past its mounds, or keeps its full height %.2f times as deep as two mounds would (a ridge)" % [worst_tall, worst_slope, WorldStructures.RUBBLE_SLOPE, worst_past, worst_full])

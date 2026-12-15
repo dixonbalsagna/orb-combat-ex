@@ -2224,7 +2224,7 @@ func _make_materials() -> void:
 		m.set_shader_parameter("fore_span", float(RenderLook.FORE_SPAN))
 		m.set_shader_parameter("fore_far", RenderLook.FORE_FAR)
 		m.set_shader_parameter("fore_strides", Vector3(RenderLook.STRIDES[0][0], RenderLook.STRIDES[1][0], RenderLook.STRIDES[2][0]))
-		m.set_shader_parameter("rubble_edge", RenderLook.RUBBLE_EDGE)
+		m.set_shader_parameter("rubble_fall", RenderLook.RUBBLE_FALL)
 		m.set_shader_parameter("shore_flood", RenderLook.SHORE_FLOOD)
 		mats.track(m)
 	_terrain_mat.set_shader_parameter("sea_floor", RenderLook.col(RenderLook.SEA_FLOOR))

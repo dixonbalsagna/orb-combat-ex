@@ -15,6 +15,11 @@ extends SceneTree
 ## 5. clock: both materials that draw the ground (terrain and water) hold this tick's match time, so a new crater opens
 ##    by its age in both, and RenderLook.CRATER_OPEN_S, the time it takes.
 ## Then, on a staged state, a crater on the wrap seam (x = 0) must be mirror-symmetric across it at every depth.
+## And rubble heaps in depth (Orb's ridges, 2026-12-14; docs/world/ridges.md), on a staged state with a fallen building of
+## each row: a heap's depth range is the footprint of the fallen buildings that leave one (rows up to
+## WorldStructures.RUBBLE_ROW_MAX), never a deeper row's and never stretched to the plane; at every depth row the drawn heap
+## is no taller than the plane's, no steeper in depth than WorldStructures.RUBBLE_SLOPE, and gone past its mounds (no
+## ridge); its share on the plane is exactly 1; and both ground materials hold RenderLook.RUBBLE_FALL.
 ## Also checks the mesh: every column has exactly one top-grid vertex on z = 0, flagged exact.
 ##   godot --headless --path . --script res://render/tools/ground_check.gd [-- --seeds=4,12345,7 --ticks=5400]
 
@@ -65,6 +70,7 @@ func _run() -> void:
 			if c.skid != 0.0:
 				furrows_seen += 1
 	_check_seam()
+	_check_heaps()
 	print("Ground check  %d checks over seeds %s" % [checks, seeds])
 	print("craters %d (furrows %d), most wet columns %d, most burnt columns %d" % [craters_seen, furrows_seen, wet_max, burnt_max])
 	print("slice: fighter-plane row = S.deform bit for bit; bowl formula at z = 0 within %.6f (limit %.2f)" % [worst_slice, SLICE_TOL])
@@ -174,3 +180,98 @@ func _check_seam() -> void:
 	print("seam crater: largest left/right difference in the bowl across the seam %.6f units" % worst)
 	if worst > 0.01:
 		fails.append("seam: a crater on x = 0 is %.4f asymmetric across the seam" % worst)
+
+
+## Rubble heaps in depth: a fallen row-1 building that leaves its heap, with a fallen deeper building over the same columns
+## that leaves none, on a staged state. Its range is its own footprint; the deeper building stretches nothing; at every
+## depth the heap is no taller than on the plane, no steeper than the sim's heap slope, and gone past its two mounds.
+func _check_heaps() -> void:
+	main.start_match(3, {"p1": true, "p2": true})
+	var S: SimState = main.host.S
+	# a row-1 building with no other building of a heap-leaving row over its heap's columns, and a deeper one over them
+	# (a standing building of any row pins its columns, WorldStructures.pinned, so every one over them comes down first)
+	var b1 = null
+	var b2 = null
+	var over: Array = []
+	for a in S.buildings:
+		if not a.alive or a.row > WorldStructures.RUBBLE_ROW_MAX or a.row < 1.0:
+			continue
+		over.clear()
+		var near_row: bool = false
+		var deep = null
+		for o in S.buildings:
+			if o == a or not o.alive or absf(SimWrap.sdx(a.x, o.x)) > WorldStructures.RUBBLE_SPILL * a.w + 0.5 * o.w + 3.0 * SimConst.COL:
+				continue
+			if o.row <= WorldStructures.RUBBLE_ROW_MAX:
+				near_row = true
+				break
+			over.append(o)
+			if deep == null and absf(SimWrap.sdx(a.x, o.x)) < 0.5 * a.w:
+				deep = o
+		if not near_row and deep != null:
+			b1 = a
+			b2 = deep
+			break
+	if b1 == null:
+		fails.append("heaps: no row-1 building with a deeper one behind it and no other near one to stage on seed 3")
+		return
+	for o in over:
+		o.alive = false
+	b1.alive = false
+	WorldStructures._heapRow(S, b1, false)
+	S.out.fx.clear()
+	var gfld := GroundField.new()
+	gfld.rebuild(S)
+	var lo1: float = b1.z - b1.d * 0.5
+	var hi1: float = b1.z + b1.d * 0.5
+	var cols: int = 0
+	var bad_range: int = 0
+	var worst_tall: float = 0.0
+	var worst_slope: float = 0.0
+	var worst_past: float = 0.0
+	var plane_off: int = 0
+	var worst_full: float = 0.0   # the depth over which a column's heap keeps 90% of its height, over what two mounds allow
+	var tallest: float = 0.0
+	var step: float = 4.0
+	for i in range(SimConst.NC):
+		var r: float = S.rubble[i]
+		if r <= 0.0:
+			continue
+		cols += 1
+		tallest = maxf(tallest, r)
+		var lo: float = gfld.rub_lo[i]
+		var hi: float = gfld.rub_hi[i]
+		if absf(lo - lo1) > 0.01 or absf(hi - hi1) > 0.01:   # (the rows are 32-bit)
+			bad_range += 1
+		if GroundField.heap(0.0, r, lo, hi) != 1.0:
+			plane_off += 1
+		var fall: float = maxf(RenderLook.RUBBLE_FALL.x * r, RenderLook.RUBBLE_FALL.y)
+		var reach: float = maxf(hi - lo, fall)
+		var full: float = 0.0
+		var prev: float = r * GroundField.heap(-1500.0, r, lo, hi)
+		var z: float = -1500.0 + step
+		while z <= 1500.0:
+			var h: float = r * GroundField.heap(z, r, lo, hi)
+			worst_tall = maxf(worst_tall, h - r)
+			worst_slope = maxf(worst_slope, absf(h - prev) / step)
+			if absf(z) >= fall and absf(z - 0.5 * (lo + hi)) >= reach:
+				worst_past = maxf(worst_past, h)
+			if h >= 0.9 * r:
+				full += step
+			prev = h
+			z += step
+		# a mound (1 - u^2)^2 keeps 90% of its height over 0.453 of its spread (each side's u <= 0.2265): a strip keeps it all the way
+		worst_full = maxf(worst_full, full / (0.46 * (reach + fall) + 2.0 * step))
+	print("heaps: row-1 building %d (z %.0f, d %.0f) with row-%d building %d behind it (%d deeper ones brought down): %d heap columns, tallest %.1f; ranges not its footprint %d, plane share not 1 %d; most over the plane's height %.4f, steepest in depth %.3f (limit %.2f), most past the mounds %.4f, longest full-height run %.2f of two mounds' (limit 1)" % [S.buildings.find(b1), b1.z, b1.d, int(b2.row), S.buildings.find(b2), over.size(), cols, tallest, bad_range, plane_off, worst_tall, worst_slope, WorldStructures.RUBBLE_SLOPE, worst_past, worst_full])
+	if cols == 0:
+		fails.append("heaps: the staged building left no heap")
+	if bad_range > 0:
+		fails.append("heaps: %d heap columns' depth range is not the row-1 footprint [%.0f, %.0f] (stretched to the plane, or by the deeper building)" % [bad_range, lo1, hi1])
+	if plane_off > 0:
+		fails.append("heaps: %d columns' heap share on the plane is not exactly 1" % plane_off)
+	if worst_tall > 0.0 or worst_slope > WorldStructures.RUBBLE_SLOPE * 1.02 or worst_past > 0.0 or worst_full > 1.0:
+		fails.append("heaps: drawn in depth, a heap rises %.4f over the plane's, climbs %.3f a unit (limit %.2f), stands %.4f past its mounds, or keeps its full height %.2f times as deep as two mounds would (a ridge)" % [worst_tall, worst_slope, WorldStructures.RUBBLE_SLOPE, worst_past, worst_full])
+	for m in [main.planet._terrain_mat, main.planet._water_mat]:
+		if Vector2(m.get_shader_parameter("rubble_fall")) != RenderLook.RUBBLE_FALL:
+			fails.append("heaps: a ground material's rubble fall is %s, not RenderLook.RUBBLE_FALL" % str(m.get_shader_parameter("rubble_fall")))
+			break

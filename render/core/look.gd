@@ -490,7 +490,9 @@ const GROUND_SPREAD: float = 60.0 * WS   # half width across the band of dents w
 ## and its glow together, in every match, where they came in one tick. The fighter plane's row opens with it, so the
 ## band has no step there; for those ticks the ground drawn under a fighter standing in it is above the sim's.
 const CRATER_OPEN_S: float = 0.4
-const RUBBLE_EDGE: float = 30.0 * WS     # a rubble heap eases off over this depth past the range it spans
+## A rubble heap in depth (GroundField.heap): on the fighter plane it falls off over x times its height (the sim's steepest heap
+## slope, WorldStructures.RUBBLE_CREST_K over RUBBLE_SLOPE), and over at least y units
+const RUBBLE_FALL := Vector2(WorldStructures.RUBBLE_CREST_K / WorldStructures.RUBBLE_SLOPE, 15.0 * WS)
 const RUBBLE_TINT_H: float = 20.0        # heap height at which the rubble tint is full
 const RUBBLE := "#6f675d"                # rubble: broken concrete and brick dust
 const SHORE_COLS: int = 16               # a land vertex this many columns from water (twice the band mesh's widest stride) keeps its level

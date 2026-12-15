@@ -4,12 +4,15 @@ extends RefCounted
 ## S.deform at the fighter plane); the band also has depth, where impacts must read as round bowls and beam trails as
 ## grooves. The band's height at world x and depth z is
 ##     base(x) + sum over nearby craters of WorldCrater.profile(sqrt(dx^2 + z^2) / r) + furrow(dx, z)
-##            + (G(x) - R(x)) * groove(z) + R(x) * heap(z)
+##            + (G(x) - R(x)) * groove(z) + R(x) * heap(z, R(x))
 ## where G(x) = deform(x) - (the same crater sum at z = 0) is the residual: scorch grooves (which have no records),
 ## dents of records the sim dropped, and clipping. R(x) is the rubble heap (S.rubble, part of S.deform): the sim's heap
-## lies on the fighter plane, and in depth it runs as a plateau from there back to the fallen building's far face (row
-## 0: forward to its near face), easing off over RenderLook.RUBBLE_EDGE beyond, so a levelled building's rubble fills
-## its footprint and the street in front of it. heap(0) = groove(0) = 1, so at z = 0 the formula gives deform(x) back,
+## lies on the fighter plane, and in depth it is two mounds of the sim's own heap profile, the higher of the two (heap()):
+## one on the plane, falling off behind and in front at no more than the sim's steepest heap slope, and one over the
+## footprint of the fallen buildings that left it (rows WorldStructures.RUBBLE_ROW_MAX and nearer), so a levelled
+## building's rubble lies where it stood. (Until 2026-12-14 it ran at full height from the plane to the building's far
+## face, and from a deeper row's that adds no rubble: a ridge running away from the camera, Orb's ridges, World's
+## docs/world/ridges.md.) heap(0) = groove(0) = 1, so at z = 0 the formula gives deform(x) back,
 ## and the mesh row that lies exactly on the fighter plane reads S.deform itself, so the slice the fighters stand on
 ## is the sim's, bit for bit.
 ##
@@ -18,7 +21,7 @@ extends RefCounted
 ## the far terrain's relief amplitude and base multiplier (static, per biome, smoothed across borders), 14 the
 ## column's biome (an index into BIOME_ORDER), 15 pavement cracks (S.crack), 16 the half width across the band of any
 ## knockback-slide trench through the column (from S.slides), 17 the rubble height (S.rubble), 18 and 19 the depth
-## range the column's heap spans (from the fallen buildings' z and d), 20 the shore level (the standing level of the
+## range of the footprints of the fallen buildings that left the column's heap (their z and d; 0 and 0 for none), 20 the shore level (the standing level of the
 ## nearest water within RenderLook.SHORE_COLS, NO_SHORE if none). Each data row of NC values is laid out as RPL texture
 ## rows of TW texels (TW at most 2,048, WebGL2's guaranteed minimum), so the bytes are the same either way. Crater
 ## records go to an RGBAF texture, a column per S.craters entry: (x, r, depth, rim) and (skid, sdepth, energy, t).
@@ -282,17 +285,23 @@ func offset_at(S: SimState, i: int, xw: float, z: float) -> float:
 	var j: int = (i + 1) % SimConst.NC
 	var rj: float = S.rubble[j] if j < S.rubble.size() else 0.0
 	var f: float = fposmod(xw, SimConst.COL) / SimConst.COL
-	return s + lerpf(g[i] - r, g[j] - rj, f) * t * t + r * heap(z, rub_lo[i], rub_hi[i])
+	return s + lerpf(g[i] - r, g[j] - rj, f) * t * t + r * heap(z, r, rub_lo[i], rub_hi[i])
 
 
-## The heap's share in depth (1 on its range, easing to 0 over RenderLook.RUBBLE_EDGE beyond): the CPU twin of
-## heap_at() in render/shaders/ground.gdshaderinc.
-static func heap(z: float, lo: float, hi: float) -> float:
-	var out: float = maxf(lo - z, z - hi)
-	if out <= 0.0:
-		return 1.0
-	var u: float = clampf(out / RenderLook.RUBBLE_EDGE, 0.0, 1.0)
-	return 1.0 - u * u * (3.0 - 2.0 * u)
+## The share at depth z of a column's heap of height r whose fallen buildings' footprints span [lo, hi] (none when hi
+## <= lo): the CPU twin of heap_at() in render/shaders/ground.gdshaderinc. The higher of two mounds of the sim's heap
+## profile (1 - u^2)^2 (WorldStructures._heapRow): one on the fighter plane, 1 at z = 0 and falling off over
+## RUBBLE_FALL.x times r (at least RUBBLE_FALL.y), so no steeper in depth than the sim lets a heap be across; one over the
+## footprint, as far either side of its middle as the footprint is deep (as the sim spreads a heap as far either side of
+## the building's middle as it is wide), and no less far than the first falls off.
+static func heap(z: float, r: float, lo: float, hi: float) -> float:
+	var fall: float = maxf(RenderLook.RUBBLE_FALL.x * r, RenderLook.RUBBLE_FALL.y)
+	var u: float = minf(absf(z) / fall, 1.0)
+	var p: float = (1.0 - u * u) * (1.0 - u * u)
+	if hi > lo:
+		var v: float = minf(absf(z - 0.5 * (lo + hi)) / maxf(hi - lo, fall), 1.0)
+		p = maxf(p, (1.0 - v * v) * (1.0 - v * v))
+	return p
 
 
 ## Is this match's ring a gen 2 planet's? (The hand-made world has no ring; 0 is the data's generation.)
@@ -436,26 +445,32 @@ func _shore_at(S: SimState, i: int) -> float:
 	return NO_SHORE
 
 
-## The depth range each column's heap spans: from the fighter plane (where the sim puts it) back to the far face of
-## the fallen building it came from (row 0: forward to its near face). Columns with no fallen building over them keep
-## [0, 0] (the heap is only the plane's ridge).
+## The depth range of the footprints of the fallen buildings over each column that leave a heap (rows up to
+## WorldStructures.RUBBLE_ROW_MAX, as _heapRow; a deeper row's adds none, so it doesn't spread another's): heap()'s
+## second mound. Columns with none keep [0, 0] (the heap is only the plane's mound).
 func _rubble_depths(S: SimState) -> void:
 	rub_lo.fill(0.0)
 	rub_hi.fill(0.0)
 	_rubble_seen = S.rubble.duplicate()
 	var nc: int = SimConst.NC
 	for b in S.buildings:
-		if b.alive:
+		if b.alive or (b.row > WorldStructures.RUBBLE_ROW_MAX and not S.depthOn):
 			continue
 		var half: float = WorldStructures.RUBBLE_SPILL * b.w
 		var c0: int = int(floor((b.x - half) / SimConst.COL))
 		var c1: int = int(ceil((b.x + half) / SimConst.COL))
+		var lo: float = b.z - b.d * 0.5
+		var hi: float = b.z + b.d * 0.5
 		for c in range(c0, c1 + 1):
 			var i: int = posmod(c, nc)
 			if S.rubble[i] <= 0.0:
 				continue
-			rub_lo[i] = minf(rub_lo[i], b.z - b.d * 0.5)
-			rub_hi[i] = maxf(rub_hi[i], b.z + b.d * 0.5)
+			if rub_hi[i] > rub_lo[i]:
+				rub_lo[i] = minf(rub_lo[i], lo)
+				rub_hi[i] = maxf(rub_hi[i], hi)
+			else:
+				rub_lo[i] = lo
+				rub_hi[i] = hi
 			dirty[i] = 1
 
 

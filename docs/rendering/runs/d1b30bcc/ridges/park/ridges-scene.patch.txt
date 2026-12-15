@@ -1,0 +1,107 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -34,10 +34,10 @@
+ const SEED: int = 12345
+ ## Film scenes (clips for people, not Tools' worst cases; tools/clips): not in SCENARIOS, so the flash check's lists stay as sources.json has them (tools/flash/selftest.js). Which slots are the AI's (true) in each.
+ ## `plain` is the match as the headless tools play it (AI against AI, nothing staged into it): the scene for showing in the web build what a headless tool found. Every other AI scene writes into its match.
+-const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false]}
++const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "ridges": [false, false]}
+ ## The Pile-On clips (docs/rendering/pending/pileon-clips; tools/flash/sources.json pileonClips): one player or two on a scripted pad, in the mode Orb plays. Page words: planet=N and touch=N (the fixed
+ ## first planet without them), sky=KEY (main's own). Read only in Orb's full state: a build without it is refused, or a pass would be a pass of another game. The rows the scene rests on, [file, keys]:
+-const PILEON: Array = ["pileon1", "pileon2"]
++const PILEON: Array = ["pileon1", "pileon2", "ridges"]
+ const PILEON_STATE: Array = [
+ 	["data/camera/swing.json", ["pieces", "pileOnCalm"]], ["data/director/interrupts.json", ["target", "enabled"]], ["data/fight/horde.json", ["flight", "enabled"]],
+ 	["data/biomes/roof.json", ["enabled"]], ["data/biomes/packland.json", ["enabled"]],
+@@ -291,7 +291,11 @@
+ 
+ 
+ ## A switch of the page's own URL (`budget=1`, `hold=1`). main.parse_args() keeps only the keys of main.URL_ARGS, so the hook reads location.search itself.
++var kv_test: Dictionary = {}   # SCRATCH: a headless probe's page words
++var _ridge_hold: Array = []      # SCRATCH: the ridges scene's lifted players' places
+ func _page_kv(key: String) -> String:
++	if kv_test.has(key):
++		return str(kv_test[key])
+ 	for pair in str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?").split("&", false):
+ 		var kv: PackedStringArray = pair.split("=", true, 1)
+ 		if kv[0] == key and kv.size() > 1:
+@@ -389,6 +393,16 @@
+ 	match sc:
+ 		"pileon1", "pileon2":      # the Pile-On clips: each player on his own scripted pad (PadMix)
+ 			main.host.film_in = [_pad_intent(S, _pads[0], t), _pad_intent(S, _pads[1], t) if _pads.size() > 1 else null]
++		"ridges":
++			if t == 0:
++				_stage_ridges(S)
++			elif not _ridge_hold.is_empty():   # held in the air where staged (page word rlift)
++				for i in range(2):
++					var f = S.fighters[i]
++					f.x = _ridge_hold[i].x
++					f.y = _ridge_hold[i].y
++					f.vx = 0.0
++					f.vy = 0.0
+ 		"beamduel":     # Camera's film scene: both charge, a signature, the answer, the beam struggle (_duel)
+ 			_duel(t, S)
+ 		"mash":         # both human, walking into reach and mashing light, with a heavy now and then
+@@ -801,12 +815,61 @@
+ 
+ # ------------------------------------------------------------------ the Pile-On clips and the two page words that find a reading's cause
+ 
++## SCRATCH (Rendering, Orb's ridges): World's staging (docs/world/runs/ridges/probe.gd.txt): the densest row-1 street near the start, a crater in it and
++## the area's damage twice, as a heavy send's landing does; then both players set down in the bowl, p1 `rdx` units (page word, default 300) past its middle,
++## p2 400 further on, standing.
++func _stage_ridges(S: SimState) -> void:
++	var A = S.fighters[0]
++	var bx: float = A.x
++	var most: int = 0
++	for b in S.buildings:
++		if b.alive and b.row <= 1.0 and absf(SimWrap.sdx(A.x, b.x)) < 9000.0:
++			var n: int = 0
++			for o in S.buildings:
++				if o.alive and absf(SimWrap.sdx(b.x, o.x)) < 1200.0:
++					n += 1
++			if n > most:
++				most = n
++				bx = b.x
++	WorldCrater.dig(S, bx, WorldCrater.impactEnergy(3200.0, 3.0, S), A, "impact", 0.0, 1.0, false)
++	if _page_kv("rone") != "":
++		# page word rone=K: bring down only the K row-1 buildings nearest the crater (the rest of the block stands), not the blasts
++		var picked: Array = []
++		for k in range(int(_page_kv("rone"))):
++			var best = null
++			for b in S.buildings:
++				if b.alive and b.row >= 1.0 and b.row <= 1.0 and not picked.has(b) and (best == null or absf(SimWrap.sdx(bx, b.x)) < absf(SimWrap.sdx(bx, best.x))):
++					best = b
++			if best != null:
++				picked.append(best)
++				for h in range(6):
++					if best.alive:
++						WorldStructures.damageBuilding(S, best, 1.0e9, A)
++	else:
++		var rb: float = float(_page_kv("rblast")) if _page_kv("rblast") != "" else 1400.0   # page word rblast=R: the blasts' radius
++		WorldStructures.damageArea(S, bx, WorldTerrain.groundY(S, bx) + 100.0, rb, 1.0e6, A)
++		WorldStructures.damageArea(S, bx, WorldTerrain.groundY(S, bx) + 100.0, rb, 1.0e6, A)
++	var dx: float = float(_page_kv("rdx")) if _page_kv("rdx") != "" else 300.0
++	for i in range(2):
++		var f = S.fighters[i]
++		f.x = SimWrap.wrap(bx + dx + (float(_page_kv("rgap")) if _page_kv("rgap") != "" else 400.0) * float(i))
++		f.y = WorldTerrain.groundY(S, f.x) + 10.0 + (float(_page_kv("rlift")) if _page_kv("rlift") != "" else 0.0)   # page words rgap (p2 past p1) and rlift (both in the air)
++		f.vx = 0.0
++		f.vy = 0.0
++	if _page_kv("rlift") != "":
++		_ridge_hold = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
++	print("RIDGES staged: street x %.0f (%d buildings within 16 bh), players at %.0f and %.0f" % [bx, most, S.fighters[0].x, S.fighters[1].x])
++
++
+ ## The match the Pile-On menu starts, on the fixed first planet or the page's own, and a pad a player. A player's pad is keyed by the clip's seed, so the same seed is the same fight at any picture size.
+ func _pileon_setup(sc: String, seed: int) -> Dictionary:
+ 	var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed, true)
+ 	if _page_kv("planet") != "":
+ 		su["planet"] = int(_page_kv("planet"))
+ 		su["touch"] = int(_page_kv("touch")) if _page_kv("touch") != "" else 3
++	if sc == "ridges":   # SCRATCH (Rendering, Orb's ridges): Orb's small planet, no pack, both players standing
++		su["planetSize"] = "small"
++		su["horde"] = false
+ 	_pads = [PadMix.new(0, seed * 31)]
+ 	if sc == "pileon2":
+ 		_pads.append(PadMix.new(1, seed * 31 + 7))
