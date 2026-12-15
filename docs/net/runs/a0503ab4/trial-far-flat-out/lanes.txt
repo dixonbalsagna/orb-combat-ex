@@ -1,0 +1,10 @@
+trial-far-flat-out: the runs (Netcode, 2026-12-14). Scratch archives of main a0503ab47 + Encounter's grant-tools.patch and grant-horde-data.patch + Tools'
+trial-row.patch, each run through tools/godot-run.sh --fresh, headless, below normal, one Godot run of mine at a time (other sessions' runs filled the PC, so no
+time here is a measurement). 0 SCRIPT ERROR lines in every run. In-memory links only.
+
+Tree B: + trial-far-flat-out.patch (the net/ part).
+  patch1-pileon-rows-and-control.txt    lan_check's _pileOnRows and _pileOnControl alone: 0 failed (far flat out refused at the hello: "files")
+Tree A: + both patches + Encounter's working sim/director/horde.gd (not yet parked by them; DirHorde.circlePush with play.farBh).
+  first-cut-rows-bots-never-flew-off.txt  a first cut of patch 2 (the far count in every Pile-On row): 2 fail, no body ever beyond farBh, so the rows were redone
+  patch2-pileon-far-rows-and-control.txt  _pileOnRows, _farRows and _pileOnControl: 0 failed
+  patch2-rollback_check-pileon.txt        --setup=pileon --seeds=2 --ticks=1200 --hash-every=30 --profiles=lan,p120: PASS, 160 comparisons

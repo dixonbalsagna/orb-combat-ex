@@ -13,6 +13,8 @@ extends RefCounted
 ## With brawler set (the checks' Pile-On trial), it keeps near where the match starts (its moves come in short pushes, each back toward there) and
 ## throws heavies on a stream of its own: a plain bot flies away from the start's town and hardly ever fells a body with a heavy, so nothing is ever
 ## sent down into a roof. Its other presses are the plain bot's.
+## With roam set (the checks' far flat out rows), in each window of its own ticks it flies flat out one way, away from the pack, and presses nothing,
+## so the pack is left more than play.farBh behind. No stream of its own: with roam empty every other bot is what it was.
 
 var r: SimRng
 var mx: float = 0.0
@@ -45,21 +47,24 @@ var sumY: int = 0
 static var flyer: bool = false
 static var trial: bool = false   # a check's --setup=trial: more A presses, so grabs happen
 static var brawler: bool = false   # the checks' Pile-On trial: near the start, with heavies, so roof sends happen
+static var roam: Array = []   # [from, to] windows of the bot's own ticks in which it flies flat out away (the far flat out rows)
+var slot: int = 0
 
 const STEER: Array = [-1.0, 0.0, 1.0]
 const MASKS: Array = [0, 1, 2, 4, 8]
 
 
-func _init(seed: int, slot: int) -> void:
-	r = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbot%d" % slot))
+func _init(seed: int, slot_: int) -> void:
+	slot = slot_
+	r = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbot%d" % slot_))
 	if SimInputData.right_stick_on():
-		r2 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotword%d" % slot))
+		r2 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotword%d" % slot_))
 	if flyer:
-		r3 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotfly%d" % slot))
+		r3 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotfly%d" % slot_))
 	if trial:
-		r4 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbottrial%d" % slot))
+		r4 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbottrial%d" % slot_))
 	if brawler:
-		r5 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotbrawl%d" % slot))
+		r5 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotbrawl%d" % slot_))
 
 
 ## The right-hand switch in this process, in memory (a check's --right-stick; data/input/timing.json says off).
@@ -132,7 +137,18 @@ func next() -> int:
 		i.context = true
 	if r5 != null:
 		_brawl(i)
+	for w in roam:
+		if tick >= int(w[0]) and tick < int(w[1]):
+			_roam(i)
 	return SimIntent.pack(i)
+
+
+## Flat out one way (the first slot one way, the second the other), presses dropped: the pack falls behind, past play.farBh.
+func _roam(i: SimIntent) -> void:
+	var keep := SimIntent.new()
+	keep.mx = 1.0 if slot == 0 else -1.0
+	keep.dash = true
+	SimIntent.applyIntent(i, keep)
 
 
 ## Near the start, with heavies: pushes of 6 to 15 ticks with rests between, each turned back toward the start once its pushes add up to PUSH_FAR

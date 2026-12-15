@@ -1,0 +1,122 @@
+diff --git a/docs/net/trial-setup.md b/docs/net/trial-setup.md
+index 394ccf3..0be5508 100644
+--- a/docs/net/trial-setup.md
++++ b/docs/net/trial-setup.md
+@@ -12,7 +12,7 @@
+   - `DirSwing.setLmForce(1)` (landmark_swing);
+   - `SimShots.ballisticOverride = 1` (ballistic_shots).
+ - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
+-- **Pile-On only:** kept_target (2026-12-09), roof_send, pack_landing and fall_flight (2026-12-11). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the four is turned on and tried there. The Pile-On trial (below) turns them on.
++- **Pile-On only:** kept_target (2026-12-09), roof_send, pack_landing and fall_flight (2026-12-11), far_flat_out (2026-12-14). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the five is turned on and tried there. The Pile-On trial (below) turns them on.
+   - **The kept target** is read in the sim only in a Pile-On, so it changes nothing here; the trial's straight run is the same tick for tick with it on.
+   - **The roof send** (World's `data/biomes/roof.json`): only the horde's felling send asks the launch planner for a roof, and the start by a town and the fold run in a Pile-On alone.
+   - **The pack landing** (World's `data/biomes/packland.json`): the rule holds back only a felled pack body's landing.
+@@ -20,6 +20,7 @@
+   - Either one on is part of World's data hash, so of every match's, a one-on-one's too. Two PCs whose builds differ in it refuse each other at the hello.
+   - **The fall flight** (Simulation's `data/fight/horde.json` `flight.enabled`): a match copies the switch as it starts, and only a Pile-On gets the flight slots. With it on, the one-on-one trial's straight runs at the same three seeds are the same at every checkpoint.
+   - `horde.json` is not in World's data hash. It has its own (`SimHorde.dataHash`), and `SimReplay.dataHash` folds that in for a Pile-On only. So two PCs whose builds differ in the fall flight alone refuse each other's Pile-On, and play a one-on-one, where it does nothing.
++  - **The far flat out** (the same file's `play.farFlatOut`, Encounter's `DirHorde.circlePush`): a circling pack body more than `play.farBh` (19 bh) from its player flies flat out. Only that push reads it, so a one-on-one never does, and the same hash holds it. `lan_check`'s far rows have the bots fly flat out away from the pack twice (`NetBot.roam`), since the Pile-On rows' bots stay near the start and never leave the pack that far behind.
+ - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
+ - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
+ - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 5fe51cf..b678cb5 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -1609,7 +1609,7 @@ func _pileOnRows() -> void:
+ 			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, r.flights[0].crossed, r.flights[1].crossed,
+ 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
+ 		_close(r)
+-	for row in _buildSwitches():
++	for row in _buildSwitches() + _hashOnly():
+ 		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_BREAK_FROM)
+ 		var ha: NetHandshake = r.lans[0].net.hs
+ 		var hb: NetHandshake = r.lans[1].net.hs
+@@ -1634,6 +1634,12 @@ static func _buildSwitches() -> Array:
+ 			func() -> void: DirHorde.noCarryForTests = true, func() -> void: DirHorde.noCarryForTests = false]]
+ 
+ 
++## The Pile-On trial switches whose build difference the hello must refuse, with no row of _pileOnControl yet: [name, off, on]. The far flat out (its
++## reader, DirHorde.circlePush, comes with Encounter's own patch; until then nothing a match plays reads it, so only its hash can tell two builds apart).
++static func _hashOnly() -> Array:
++	return [["the far flat out", func() -> void: NetTrial.farFlatOut(false), func() -> void: NetTrial.farFlatOut(true)]]
++
++
+ ## The Pile-On rows' negative control: a trial switch off on the second PC alone must put the PCs out of step, the kept target (read only
+ ## in a Pile-On), the ballistic shots (a trial row of every match), then _buildSwitches' (Pile-On only too), off from PILE_ON_BREAK_FROM. No
+ ## report saved (the out-of-step save has its own rows).
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index c723a6f..d4d586d 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -21,7 +21,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
+                          # effect) and writes none of it. UI's
+                          # planet map and Where you flew (ui/data/features.json planet_map, planet_map_over): the HUD's globe and the match-over card's, fed from the sim read
+                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone
+-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: SETUP names no "horde" and data/fight/horde.json is off. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -30,8 +30,9 @@ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_f
+                          # (World's data/biomes/packland.json enabled): WorldBrunt.packScope holds back only a felled pack body's landing, behind S.hordeOn. Either one on is part of
+                          # WorldBrunt.dataHash, so of every match's data hash: two PCs whose builds differ in it refuse each other's hello, a one-on-one's too. The fall flight
+                          # (Simulation's data/fight/horde.json flight.enabled): SimCore.newMatch copies it into S.fallOn behind S.hordeOn, so a one-on-one has no flight slot. Its file
+-                         # is in the data hash of a Pile-On alone (SimHorde.dataHash), so builds that differ in it refuse each other's Pile-On, and play a one-on-one. If these
+-                         # matches play Pile-On, apply() fails each of them: it must then be turned on and tried
++                         # is in the data hash of a Pile-On alone (SimHorde.dataHash), so builds that differ in it refuse each other's Pile-On, and play a one-on-one. The far flat out
++                         # (the same file's play.farFlatOut): only a circling pack body's push reads it (DirHorde.circlePush), so a one-on-one never does, and the same
++                         # hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), and felled bodies that flew on in a flight slot (the fall flight's). A Pile-On has no exchange, so no grab
+@@ -92,7 +93,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ ## (data/director/interrupts.json target.enabled; its only reader in the sim is DirHorde.targetOn()) has no tool force, so the
+ ## data's dictionary is set, as Encounter's horde_check and Controls' target_tap_test do; its other keys (the pad's tap, the
+ ## camera's frame, the Settings rows) are no match's. The roof send and the pack landing have World's: WorldBrunt.setRoof, setPackLand.
+-## The fall flight is fallFlight below.
++## The fall flight is fallFlight below, the far flat out farFlatOut.
+ static func pileOnSwitch(id: String, on: bool) -> bool:
+ 	if id == "kept_target":
+ 		var tc: Dictionary = DirInterrupt.data().get("target", {})
+@@ -103,6 +104,8 @@ static func pileOnSwitch(id: String, on: bool) -> bool:
+ 		WorldBrunt.setPackLand(_held(id, on, WorldBrunt.packLandOn()))
+ 	elif id == "fall_flight":
+ 		fallFlight(_held(id, on, SimHorde.data().flight.enabled == true))
++	elif id == "far_flat_out":
++		farFlatOut(_held(id, on, SimHorde.data().play.get("farFlatOut", false) == true))
+ 	else:
+ 		return false
+ 	return true
+@@ -115,9 +118,21 @@ static func fallFlight(on: bool) -> void:
+ 	var d: Dictionary = SimHorde.data()
+ 	d.flight["enabled"] = on
+ 	SimHorde.flightOn_ = on
++	_hordeHash()
++
++
++## The far flat out's switch (data/fight/horde.json play.farFlatOut: a circling pack body beyond play.farBh of its mark flies flat out) on or off in this
++## process as in a build whose file says so: the data, which DirHorde reads on every push, and the file's hash, as for the fall flight.
++static func farFlatOut(on: bool) -> void:
++	SimHorde.data().play["farFlatOut"] = on
++	_hordeHash()
++
++
++## data/fight/horde.json's hash made again from the data in this process, as SimHorde._ensure makes it from the file.
++static func _hordeHash() -> void:
+ 	var h := SimHash.Hasher.new()
+ 	h.text("fight/horde.json")
+-	FighterData._canon(h, d)
++	FighterData._canon(h, SimHorde.data())
+ 	SimHorde._hash = h.hex()
+ 
+ 
+@@ -175,7 +190,7 @@ static func _held(id: String, on: bool, now: bool) -> bool:
+ static func line(pileOn: bool = false) -> String:
+ 	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
+ 		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
+-		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
++		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+ 
+ 
+ ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams

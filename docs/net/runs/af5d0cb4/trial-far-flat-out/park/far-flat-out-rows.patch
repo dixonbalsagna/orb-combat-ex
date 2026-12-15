@@ -1,0 +1,169 @@
+diff --git a/net/bot.gd b/net/bot.gd
+index 1cb0163..02ca9da 100644
+--- a/net/bot.gd
++++ b/net/bot.gd
+@@ -13,6 +13,8 @@ extends RefCounted
+ ## With brawler set (the checks' Pile-On trial), it keeps near where the match starts (its moves come in short pushes, each back toward there) and
+ ## throws heavies on a stream of its own: a plain bot flies away from the start's town and hardly ever fells a body with a heavy, so nothing is ever
+ ## sent down into a roof. Its other presses are the plain bot's.
++## With roam set (the checks' far flat out rows), in each window of its own ticks it flies flat out one way, away from the pack, and presses nothing,
++## so the pack is left more than play.farBh behind. No stream of its own: with roam empty every other bot is what it was.
+ 
+ var r: SimRng
+ var mx: float = 0.0
+@@ -45,21 +47,24 @@ var sumY: int = 0
+ static var flyer: bool = false
+ static var trial: bool = false   # a check's --setup=trial: more A presses, so grabs happen
+ static var brawler: bool = false   # the checks' Pile-On trial: near the start, with heavies, so roof sends happen
++static var roam: Array = []   # [from, to] windows of the bot's own ticks in which it flies flat out away (the far flat out rows)
++var slot: int = 0
+ 
+ const STEER: Array = [-1.0, 0.0, 1.0]
+ const MASKS: Array = [0, 1, 2, 4, 8]
+ 
+ 
+-func _init(seed: int, slot: int) -> void:
+-	r = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbot%d" % slot))
++func _init(seed: int, slot_: int) -> void:
++	slot = slot_
++	r = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbot%d" % slot_))
+ 	if SimInputData.right_stick_on():
+-		r2 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotword%d" % slot))
++		r2 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotword%d" % slot_))
+ 	if flyer:
+-		r3 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotfly%d" % slot))
++		r3 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotfly%d" % slot_))
+ 	if trial:
+-		r4 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbottrial%d" % slot))
++		r4 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbottrial%d" % slot_))
+ 	if brawler:
+-		r5 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotbrawl%d" % slot))
++		r5 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotbrawl%d" % slot_))
+ 
+ 
+ ## The right-hand switch in this process, in memory (a check's --right-stick; data/input/timing.json says off).
+@@ -132,9 +137,20 @@ func next() -> int:
+ 		i.context = true
+ 	if r5 != null:
+ 		_brawl(i)
++	for w in roam:
++		if tick >= int(w[0]) and tick < int(w[1]):
++			_roam(i)
+ 	return SimIntent.pack(i)
+ 
+ 
++## Flat out one way (the first slot one way, the second the other), presses dropped: the pack falls behind, past play.farBh.
++func _roam(i: SimIntent) -> void:
++	var keep := SimIntent.new()
++	keep.mx = 1.0 if slot == 0 else -1.0
++	keep.dash = true
++	SimIntent.applyIntent(i, keep)
++
++
+ ## Near the start, with heavies: pushes of 6 to 15 ticks with rests between, each turned back toward the start once its pushes add up to PUSH_FAR
+ ## ticks one way; no flat-out flight and no charge. About one tick in sixteen, B with no stance and no guard held, the Pile-On's heavy.
+ const PUSH_FAR: int = 20
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index b678cb5..35e8a9d 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -91,6 +91,9 @@ extends SceneTree
+ ## two are part of World's data hash, the fall flight of horde.json's, which a Pile-On's data hash folds. --negative-control: with the kept target
+ ## off on the second PC alone (its ticks run with the data's switch off, as a PC whose build differs), then the ballistic shots, then the roof send,
+ ## the pack landing and the fall flight once the match is running, the row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES).
++## The far flat out (Encounter's DirHorde.circlePush): the same Pile-On with the bots flying flat out away from the pack twice (NetBot.roam), on lan and
++## p120: the digests and the full SimHash match at every checkpoint, and a circling body was beyond play.farBh (so the switch acted). --negative-control:
++## with it off on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
+ ## Verdict line: LAN: N check(s) failed
+ 
+ var fails: int = 0
+@@ -99,6 +102,9 @@ const PILE_ON_SEED: int = 2       # the Pile-On rows' match and bots: in a strai
+ const PILE_ON_FRAMES: int = 1320  # 1,200 ticks of play and the hello's frames before them
+ const PILE_ON_CONTROL_FRAMES: int = 360   # the control's: its breaks put the PCs out of step well before the end
+ const PILE_ON_BREAK_FROM: int = 60        # the frame the control turns the last three switches off at: past the hello, which refuses them off from the start
++const FAR_ROAM: Array = [[200, 440], [700, 940]]   # the far flat out rows: the bots' flights away, 4 s each, in their own ticks (NetBot.roam)
++const FAR_FRAMES: int = 1100              # ... the rows' frames: both flights and the pack's return after the second
++const FAR_CONTROL_FRAMES: int = 520       # ... the control's: past the first flight
+ 
+ 
+ ## The second PC's transport playing a broken or hostile peer (CD-10): a huge delay in its hello, one packet handing a slot that doesn't exist to
+@@ -1350,6 +1356,7 @@ func _init() -> void:
+ 	_rematchRows()
+ 	_takenBackRows()
+ 	_pileOnRows()
++	_farRows()
+ 	print("LAN: %d check(s) failed" % fails)
+ 	quit(0 if fails == 0 else 1)
+ 
+@@ -1634,6 +1641,30 @@ static func _buildSwitches() -> Array:
+ 			func() -> void: DirHorde.noCarryForTests = true, func() -> void: DirHorde.noCarryForTests = false]]
+ 
+ 
++## The far flat out over the link (Encounter's DirHorde.circlePush, data/fight/horde.json play.farFlatOut): the Pile-On trial with the bots flying flat out away
++## from the pack twice (FAR_ROAM), on lan and p120. Both PCs agree at every checkpoint, and a circling body was beyond play.farBh, so the switch acted.
++func _farRows() -> void:
++	NetTrial.apply(true, true)
++	NetBot.trial = true
++	NetBot.brawler = true
++	NetBot.roam = FAR_ROAM
++	for pname in ["lan", "p120"]:
++		var r := _pileOnRun(pname, {}, FAR_FRAMES)
++		var sa: NetSession = r.lans[0].net.session
++		var sb: NetSession = r.lans[1].net.session
++		var hz: Array = _fullHashes(sa, sb)
++		var far: int = int(r.tally.get("far", 0))
++		print("  %s far flat out: ticks %d and %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d; %d ticks of a body circling beyond farBh" % [pname, sa.frame if sa != null else -1, sb.frame if sb != null else -1,
++			sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, far])
++		ok(sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched >= 15 and hz[0] >= 15 and hz[1] == 0 and far > 0,
++			"%s, far flat out: the bots fly off and the pack follows flat out; both PCs agree at every checkpoint, the digest and the full SimHash (%d ticks beyond farBh)" % [pname, far])
++		_close(r)
++	NetBot.roam = []
++	NetBot.trial = false
++	NetBot.brawler = false
++	NetTrial.apply(false, true)
++
++
+ ## The Pile-On trial switches whose build difference the hello must refuse, with no row of _pileOnControl yet: [name, off, on]. The far flat out (its
+ ## reader, DirHorde.circlePush, comes with Encounter's own patch; until then nothing a match plays reads it, so only its hash can tell two builds apart).
+ static func _hashOnly() -> Array:
+@@ -1653,8 +1684,11 @@ func _pileOnControl() -> void:
+ 		["the ballistic shots", func() -> void: SimShots.ballisticOverride = 0, func() -> void: SimShots.ballisticOverride = 1]]
+ 	for row in _buildSwitches():
+ 		rows.append([row[0], row[3], row[4], PILE_ON_BREAK_FROM])
++	rows.append(["the far flat out", func() -> void: SimHorde.data().play["farFlatOut"] = false, func() -> void: SimHorde.data().play["farFlatOut"] = true, PILE_ON_BREAK_FROM, FAR_ROAM])
+ 	for row in rows:
+-		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3] if row.size() > 3 else 0}}, PILE_ON_CONTROL_FRAMES)
++		NetBot.roam = row[4] if row.size() > 4 else []
++		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3] if row.size() > 3 else 0}}, FAR_CONTROL_FRAMES if row.size() > 4 else PILE_ON_CONTROL_FRAMES)
++		NetBot.roam = []
+ 		var sa: NetSession = r.lans[0].net.session
+ 		var sb: NetSession = r.lans[1].net.session
+ 		var hz: Array = _fullHashes(sa, sb)
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index d4d586d..342c89a 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -200,7 +200,13 @@ static func line(pileOn: bool = false) -> String:
+ ## felled bodies that left their places and flew on (the horde_carry cue).
+ static func tally(S: SimState, c: Dictionary) -> void:
+ 	if not c.has("_seen"):
+-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0})
++		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0})
++	if S.hordeOn and S.horde != null and SimHorde.data().play.get("farFlatOut", false) == true:
++		var farBh: float = float(SimHorde.data().play.get("farBh", 19.0)) * DirBands.BH
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # a circling pack body beyond farBh of its mark: one that flies flat out this tick (DirHorde.circlePush)
++			var f = S.fighters[k]
++			if not f.out and f.hd != null and f.hd.kind != 0 and f.hd.phase == 2 and DirBands.dist(f, S.fighters[S.horde.mark[k]]) > farBh:
++				c.far += 1
+ 	for b in S.beams:
+ 		var id: int = b.get_instance_id()
+ 		if c._seen.has(id):
+@@ -236,7 +242,7 @@ static func tally(S: SimState, c: Dictionary) -> void:
+ static func summary(c: Dictionary, pileOn: bool = false) -> String:
+ 	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s" % [
+ 		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
+-		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0))]) if pileOn else ""]
++		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places, %d ticks of a body circling beyond farBh" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0)), int(c.get("far", 0))]) if pileOn else ""]
+ 
+ 
+ ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.

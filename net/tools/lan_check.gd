@@ -91,6 +91,12 @@ extends SceneTree
 ## two are part of World's data hash, the fall flight of horde.json's, which a Pile-On's data hash folds. --negative-control: with the kept target
 ## off on the second PC alone (its ticks run with the data's switch off, as a PC whose build differs), then the ballistic shots, then the roof send,
 ## the pack landing and the fall flight once the match is running, the row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES).
+## The far flat out (Encounter's DirHorde.circlePush): the same Pile-On with the bots flying flat out away from the pack twice (NetBot.roam), on lan and
+## p120: the digests and the full SimHash match at every checkpoint, and a circling body was beyond play.farBh (so the switch acted). --negative-control:
+## with it off on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
+## The eased entrance (Encounter's DirHorde._easeIn, play.entryEaseTicks at Tools' row's value) is on in every Pile-On row: on lan, arriving bodies eased their
+## stops (NetTrial.NEEDS_PILE_ON's "eased"), and on p120 a rollback restored a state with a body in its eased entrance (NetTrial.Flights.eased). A PC whose
+## build has it at 0 is refused at the hello. --negative-control: with it at 0 on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -99,6 +105,10 @@ const PILE_ON_SEED: int = 2       # the Pile-On rows' match and bots: in a strai
 const PILE_ON_FRAMES: int = 1320  # 1,200 ticks of play and the hello's frames before them
 const PILE_ON_CONTROL_FRAMES: int = 360   # the control's: its breaks put the PCs out of step well before the end
 const PILE_ON_BREAK_FROM: int = 60        # the frame the control turns the last three switches off at: past the hello, which refuses them off from the start
+const FAR_ROAM: Array = [[200, 440], [700, 940]]   # the far flat out rows: the bots' flights away, 4 s each, in their own ticks (NetBot.roam)
+const FAR_FRAMES: int = 1100              # ... the rows' frames: both flights and the pack's return after the second
+const FAR_CONTROL_FRAMES: int = FAR_FRAMES   # ... the control's: both flights, as the rows (with the eased entrance on, the first flight alone left no body
+                                          # beyond farBh: the arrivals come later, and the switch never acted)
 
 
 ## The second PC's transport playing a broken or hostile peer (CD-10): a huge delay in its hello, one packet handing a slot that doesn't exist to
@@ -1350,6 +1360,7 @@ func _init() -> void:
 	_rematchRows()
 	_takenBackRows()
 	_pileOnRows()
+	_farRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -1605,11 +1616,13 @@ func _pileOnRows() -> void:
 			ok(miss.is_empty(), "lan, Pile-On trial: every kind of NetTrial.NEEDS_PILE_ON happened (none of %s)" % ", ".join(miss))
 		else:
 			ok(r.flights[0].crossed + r.flights[1].crossed >= 1, "%s, Pile-On trial: a flying body crossed a rollback (%d and %d rollbacks, none through a flight)" % [pname, r.flights[0].rollbacks, r.flights[1].rollbacks])
+			ok(r.flights[0].eased + r.flights[1].eased >= 1, "%s, Pile-On trial: a rollback restored a body in its eased entrance (%d and %d rollbacks, none in one)" % [pname, r.flights[0].rollbacks, r.flights[1].rollbacks])
+			print("  %-5s Pile-On trial: %d and %d rollbacks restored a body in its eased entrance" % [pname, r.flights[0].eased, r.flights[1].eased])
 		print("  %-5s Pile-On trial: ticks %d and %d, wave %d, felled %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d, a flying body through %d and %d of them; %s" % [pname, fa, fb,
 			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, r.flights[0].crossed, r.flights[1].crossed,
 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
 		_close(r)
-	for row in _buildSwitches():
+	for row in _buildSwitches() + _hashOnly():
 		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_BREAK_FROM)
 		var ha: NetHandshake = r.lans[0].net.hs
 		var hb: NetHandshake = r.lans[1].net.hs
@@ -1634,6 +1647,37 @@ static func _buildSwitches() -> Array:
 			func() -> void: DirHorde.noCarryForTests = true, func() -> void: DirHorde.noCarryForTests = false]]
 
 
+## The far flat out over the link (Encounter's DirHorde.circlePush, data/fight/horde.json play.farFlatOut): the Pile-On trial with the bots flying flat out away
+## from the pack twice (FAR_ROAM), on lan and p120. Both PCs agree at every checkpoint, and a circling body was beyond play.farBh, so the switch acted.
+func _farRows() -> void:
+	NetTrial.apply(true, true)
+	NetBot.trial = true
+	NetBot.brawler = true
+	NetBot.roam = FAR_ROAM
+	for pname in ["lan", "p120"]:
+		var r := _pileOnRun(pname, {}, FAR_FRAMES)
+		var sa: NetSession = r.lans[0].net.session
+		var sb: NetSession = r.lans[1].net.session
+		var hz: Array = _fullHashes(sa, sb)
+		var far: int = int(r.tally.get("far", 0))
+		print("  %s far flat out: ticks %d and %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d; %d ticks of a body circling beyond farBh" % [pname, sa.frame if sa != null else -1, sb.frame if sb != null else -1,
+			sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, far])
+		ok(sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched >= 15 and hz[0] >= 15 and hz[1] == 0 and far > 0,
+			"%s, far flat out: the bots fly off and the pack follows flat out; both PCs agree at every checkpoint, the digest and the full SimHash (%d ticks beyond farBh)" % [pname, far])
+		_close(r)
+	NetBot.roam = []
+	NetBot.trial = false
+	NetBot.brawler = false
+	NetTrial.apply(false, true)
+
+
+## The Pile-On trial switches in data/fight/horde.json alone, whose build difference the hello must refuse: [name, off, on]. The far flat out and the eased
+## entrance (at 0, and back at Tools' row's value); their rows in _pileOnControl turn them off in a running match.
+static func _hashOnly() -> Array:
+	return [["the far flat out", func() -> void: NetTrial.farFlatOut(false), func() -> void: NetTrial.farFlatOut(true)],
+		["the eased entrance", func() -> void: NetTrial.entryEase(0), func() -> void: NetTrial.entryEase(int(NetTrial.trialValue("entry_ease")))]]
+
+
 ## The Pile-On rows' negative control: a trial switch off on the second PC alone must put the PCs out of step, the kept target (read only
 ## in a Pile-On), the ballistic shots (a trial row of every match), then _buildSwitches' (Pile-On only too), off from PILE_ON_BREAK_FROM. No
 ## report saved (the out-of-step save has its own rows).
@@ -1647,8 +1691,12 @@ func _pileOnControl() -> void:
 		["the ballistic shots", func() -> void: SimShots.ballisticOverride = 0, func() -> void: SimShots.ballisticOverride = 1]]
 	for row in _buildSwitches():
 		rows.append([row[0], row[3], row[4], PILE_ON_BREAK_FROM])
+	rows.append(["the far flat out", func() -> void: SimHorde.data().play["farFlatOut"] = false, func() -> void: SimHorde.data().play["farFlatOut"] = true, PILE_ON_BREAK_FROM, FAR_ROAM])
+	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(NetTrial.trialValue("entry_ease")), PILE_ON_BREAK_FROM])
 	for row in rows:
-		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3] if row.size() > 3 else 0}}, PILE_ON_CONTROL_FRAMES)
+		NetBot.roam = row[4] if row.size() > 4 else []
+		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3] if row.size() > 3 else 0}}, FAR_CONTROL_FRAMES if row.size() > 4 else PILE_ON_CONTROL_FRAMES)
+		NetBot.roam = []
 		var sa: NetSession = r.lans[0].net.session
 		var sb: NetSession = r.lans[1].net.session
 		var hz: Array = _fullHashes(sa, sb)

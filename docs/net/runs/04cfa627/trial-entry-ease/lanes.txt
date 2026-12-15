@@ -1,0 +1,24 @@
+trial-entry-ease: the runs (Netcode, 2026-12-15). Scratch archives of main 04cfa6272, each run through tools/godot-run.sh --fresh, headless, below normal,
+one Godot run of mine at a time (other sessions' runs were on the PC too, so no time here is a measurement). 0 SCRIPT ERROR lines in every run. In-memory links only.
+
+The tree, in this order:
+  Encounter's far-flat-out park (grant-horde-data, grant-tools, far-flat-out.patch), then its entry-ease park (grant-horde-data, grant-tools, entry-ease.patch);
+  Tools' far_flat_out row (docs/tools/pending/far-flat-out-row/trial-row.patch);
+  a stand-in for Tools' entry_ease row, not yet parked by Tools: id entry_ease, data/fight/horde.json play.entryEaseTicks, 0 -> 8 (scratch only);
+  Netcode's trial-far-flat-out.patch and far-flat-out-rows.patch (docs/net/pending/trial-far-flat-out), then trial-entry-ease.patch.
+  "Main's data": horde.json as on main plus the parks' keys. "Orb's copy data": the same plus Game Design's circling.patch and arrival.patch
+  (docs/design/pending/pile-on-speed): the pack's speedMul 0.35 / 0.3 / 0.35, respawn.ticks 30, respawn.speedMul 2.0.
+  trial-switches --check on the tree: 22 rows ok. trial-switches-selftest: 17 checks ok.
+
+The rows script is lan_check.gd with _init calling _pileOnRows, _farRows and _pileOnControl only (the Pile-On rows, the far rows, the control).
+
+Main's data:
+  main-data-rows-first-cut-far-control-too-short.txt  first cut: 1 FAIL, the far flat out's control (520 frames, one flight) found no parting:
+                                                      with the eased entrance on, no body was beyond farBh in the first flight (0 far ticks on
+                                                      the first PC), so the switch never acted. Every eased entrance row passed. Hence the control
+                                                      now runs both flights (FAR_CONTROL_FRAMES = FAR_FRAMES, 1,100)
+  main-data-pileon-rows-and-control.txt               with that: LAN: 0 check(s) failed
+  main-data-rollback_check-pileon.txt                 --setup=pileon --seeds=2 --ticks=1200 --hash-every=30 --profiles=lan,p120: PASS, 160 comparisons
+Orb's copy data:
+  orb-copy-data-pileon-rows-and-control.txt           LAN: 0 check(s) failed (run with the control fix in)
+  orb-copy-data-rollback_check-pileon.txt             the same arguments: PASS, 160 comparisons

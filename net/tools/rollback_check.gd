@@ -20,7 +20,8 @@ extends SceneTree
 ## keys and "horde": true), with every trial switch on, the Pile-On only ones too (the kept target, the roof send, the pack landing, the
 ## fall flight), and the bots brawl near the start (NetBot.brawler). It counts the kept-target changes, ballistic shots, roof sends, the houses they
 ## went into, the felled bodies' landings and the ones that flew on outside their places in the straight runs and fails if a kind never happened (a
-## Pile-On has no grab and no beam stream). It fails too if the sessions rolled back and no flying body ever crossed a rollback (NetTrial.Flights).
+## Pile-On has no grab and no beam stream). It fails too if the sessions rolled back and no flying body ever crossed a rollback (NetTrial.Flights), or
+## no rollback restored a body in its eased entrance (Flights.eased: with the eased entrance on, its arrival tick and the rush's end come back from the snapshot).
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
 ## run's replay and in its playback.
 ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
@@ -108,7 +109,7 @@ var aiMode: bool = false    # --ai: the fighter AI drives every slot, to a KO
 var trialOn: bool = false   # --setup=trial or pileon
 var pileOn: bool = false    # --setup=pileon
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
-var flightsRolled: Array = [0, 0]   # --setup=pileon: the sessions' rollbacks, and the ones a flying body crossed (NetTrial.Flights)
+var flightsRolled: Array = [0, 0, 0]   # --setup=pileon: the sessions' rollbacks, the ones a flying body crossed and the ones that restored an eased entrance (NetTrial.Flights)
 var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 var aiLevel: String = ""     # --ai-level: the computer's level, in the match setup as the start menu puts it
@@ -319,6 +320,9 @@ func _trialVerdict() -> int:
 	var miss: Array = NetTrial.missing(trialCount, pileOn)
 	if miss.is_empty() and flightsRolled[0] > 0 and flightsRolled[1] == 0:
 		print("FAIL  --setup=pileon tested no fall flight across a rollback: %d rollbacks, and no body flew through one" % flightsRolled[0])
+		return 1
+	if miss.is_empty() and flightsRolled[0] > 0 and flightsRolled[2] == 0:
+		print("FAIL  --setup=pileon tested no eased entrance across a rollback: %d rollbacks, and none restored a body in one" % flightsRolled[0])
 		return 1
 	if miss.is_empty():
 		return 0
@@ -595,9 +599,10 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 							res.err = "peer %d: confirmed input of slot %d at tick %d differs" % [k, slot, t]
 	res.turns = _turnLine(recs, [0, 1], PackedInt32Array())
 	if pileOn:
-		res.turns += "  a flying body crossed %d and %d rollbacks" % [flights[0].crossed, flights[1].crossed]
+		res.turns += "  a flying body crossed %d and %d rollbacks, %d and %d restored an eased entrance" % [flights[0].crossed, flights[1].crossed, flights[0].eased, flights[1].eased]
 		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
 		flightsRolled[1] += flights[0].crossed + flights[1].crossed
+		flightsRolled[2] += flights[0].eased + flights[1].eased
 	L.close()
 	return res
 

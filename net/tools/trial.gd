@@ -21,7 +21,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # effect) and writes none of it. UI's
                          # planet map and Where you flew (ui/data/features.json planet_map, planet_map_over): the HUD's globe and the match-over card's, fed from the sim read
                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone
-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: SETUP names no "horde" and data/fight/horde.json is off. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
@@ -30,15 +30,19 @@ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_f
                          # (World's data/biomes/packland.json enabled): WorldBrunt.packScope holds back only a felled pack body's landing, behind S.hordeOn. Either one on is part of
                          # WorldBrunt.dataHash, so of every match's data hash: two PCs whose builds differ in it refuse each other's hello, a one-on-one's too. The fall flight
                          # (Simulation's data/fight/horde.json flight.enabled): SimCore.newMatch copies it into S.fallOn behind S.hordeOn, so a one-on-one has no flight slot. Its file
-                         # is in the data hash of a Pile-On alone (SimHorde.dataHash), so builds that differ in it refuse each other's Pile-On, and play a one-on-one. If these
-                         # matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+                         # is in the data hash of a Pile-On alone (SimHorde.dataHash), so builds that differ in it refuse each other's Pile-On, and play a one-on-one. The far flat out
+                         # (the same file's play.farFlatOut): only a circling pack body's push reads it (DirHorde.circlePush), so a one-on-one never does, and the same
+                         # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                         # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
 const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
-const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
-                         # they went into, felled bodies that landed (the pack landing's), and felled bodies that flew on in a flight slot (the fall flight's). A Pile-On has no exchange, so no grab
+const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                         # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+                         # body in its eased end (the eased entrance's: every refill arrives, so every run has them). A Pile-On has no exchange, so no grab
                          # (DirGrapple.press refuses it, "horde_grab") and no beam stream; the bots' 1,300 ticks of seeds 1 to 6 had none of either. Roof sends need
                          # the bots to brawl near the start (NetBot.brawler): plain bots fly away from the town and had none in 1,500 ticks of seeds 2 and 3
 
 static var _was: Dictionary = {}   # a Pile-On only switch's id -> the data's value before apply(true, true) turned it on; empty while none is on by apply
+static var _to: Dictionary = {}    # a row's id -> the value a trial build gives its key (tools/trial-switches.json "to"), from the last apply()
 
 
 ## The Pile-On trial's match, as Orb's build plays Pile-On over the network: the LAN folder's setup (NetLan.SETUP), the trial's
@@ -61,6 +65,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 	var v: int = 1 if on else -1
 	for r in doc.rows:
 		var id: String = String(r.get("id", ""))
+		_to[id] = r.get("to")
 		match id:
 			"beam_trial":
 				DirBeamSpace.setForce(v)
@@ -77,7 +82,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 						unknown.append(id + " (its setup key isn't in SETUP)")
 				elif PILE_ON_ONLY.has(id):
 					if pileOn:
-						if not pileOnSwitch(id, on):
+						if not pileOnSwitch(id, on, r.get("to", true)):
 							unknown.append(id + " (Pile-On only: pileOnSwitch() doesn't turn it on)")
 					elif SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
 						unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
@@ -92,8 +97,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 ## (data/director/interrupts.json target.enabled; its only reader in the sim is DirHorde.targetOn()) has no tool force, so the
 ## data's dictionary is set, as Encounter's horde_check and Controls' target_tap_test do; its other keys (the pad's tap, the
 ## camera's frame, the Settings rows) are no match's. The roof send and the pack landing have World's: WorldBrunt.setRoof, setPackLand.
-## The fall flight is fallFlight below.
-static func pileOnSwitch(id: String, on: bool) -> bool:
+## The fall flight is fallFlight below, the far flat out farFlatOut, the eased entrance entryEase (to: the row's value, its ticks).
+static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
 	if id == "kept_target":
 		var tc: Dictionary = DirInterrupt.data().get("target", {})
 		tc["enabled"] = _held(id, on, bool(tc.get("enabled", false)))
@@ -103,6 +108,15 @@ static func pileOnSwitch(id: String, on: bool) -> bool:
 		WorldBrunt.setPackLand(_held(id, on, WorldBrunt.packLandOn()))
 	elif id == "fall_flight":
 		fallFlight(_held(id, on, SimHorde.data().flight.enabled == true))
+	elif id == "far_flat_out":
+		farFlatOut(_held(id, on, SimHorde.data().play.get("farFlatOut", false) == true))
+	elif id == "entry_ease":
+		var now: int = int(SimHorde.data().play.get("entryEaseTicks", 0))
+		if on and not _was.has(id):
+			_was[id] = now
+		entryEase(int(to) if on else int(_was.get(id, now)))
+		if not on:
+			_was.erase(id)
 	else:
 		return false
 	return true
@@ -115,9 +129,33 @@ static func fallFlight(on: bool) -> void:
 	var d: Dictionary = SimHorde.data()
 	d.flight["enabled"] = on
 	SimHorde.flightOn_ = on
+	_hordeHash()
+
+
+## The far flat out's switch (data/fight/horde.json play.farFlatOut: a circling pack body beyond play.farBh of its mark flies flat out) on or off in this
+## process as in a build whose file says so: the data, which DirHorde reads on every push, and the file's hash, as for the fall flight.
+static func farFlatOut(on: bool) -> void:
+	SimHorde.data().play["farFlatOut"] = on
+	_hordeHash()
+
+
+## The eased entrance (the same file's play.entryEaseTicks: an arriving pack body slows evenly to its stop over its last so many ticks; 0, a straight
+## rush) at ticks in this process, as in a build whose file says so: the data, which DirHorde reads on every arriving tick, and the file's hash.
+static func entryEase(ticks: int) -> void:
+	SimHorde.data().play["entryEaseTicks"] = float(ticks)   # as the file's JSON gives a number
+	_hordeHash()
+
+
+## The value the last apply() found for a row's key in a trial build (its "to"); null for a row it never read.
+static func trialValue(id: String):
+	return _to.get(id)
+
+
+## data/fight/horde.json's hash made again from the data in this process, as SimHorde._ensure makes it from the file.
+static func _hordeHash() -> void:
 	var h := SimHash.Hasher.new()
 	h.text("fight/horde.json")
-	FighterData._canon(h, d)
+	FighterData._canon(h, SimHorde.data())
 	SimHorde._hash = h.hex()
 
 
@@ -131,6 +169,17 @@ static func flying(S: SimState) -> int:
 	return m
 
 
+## The pack bodies in their eased entrance (DirHorde._easeIn: an arriving body whose arrival tick, hd.t, is fixed), one bit a fighter: 0 with the ease off.
+static func easing(S: SimState) -> int:
+	var m: int = 0
+	if S.hordeOn and S.horde != null and DirHorde.entryEase() > 0:
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			var f = S.fighters[k]
+			if not f.out and f.hd != null and f.hd.kind != 0 and f.hd.phase == 1 and f.hd.t != 0:
+				m |= 1 << k
+	return m
+
+
 ## One session's rollbacks that a flying body crossed: the same flight slot had a body in it in every tick the rollback took back, in the state it
 ## restored and before every tick it ran again, up to the one it came from. A check calls rolledBack from
 ## the session's onRollback and before from its beforeTick.
@@ -138,6 +187,7 @@ class Flights:
 	extends RefCounted
 	var rollbacks: int = 0
 	var crossed: int = 0          # the rollbacks a flying body crossed
+	var eased: int = 0            # the rollbacks whose restored state held a body in its eased entrance (easing): its arrival tick and the rush's end came back from the snapshot
 	var _last: Dictionary = {}    # tick -> the flight slots in use before it, on its latest run
 	var _upTo: int = -1           # the tick the rollback in hand came from; -1 none
 	var _still: int = 0           # the flight slots in use all through it so far
@@ -145,6 +195,7 @@ class Flights:
 	func rolledBack(S: SimState, s: int, frame: int) -> void:
 		rollbacks += 1
 		_upTo = frame
+		eased += 1 if NetTrial.easing(S) != 0 else 0
 		_still = NetTrial.flying(S)
 		for t in range(s, frame):
 			_still &= int(_last.get(t, 0))
@@ -175,7 +226,7 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 static func line(pileOn: bool = false) -> String:
 	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
 		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
-		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 
 ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams
@@ -185,7 +236,17 @@ static func line(pileOn: bool = false) -> String:
 ## felled bodies that left their places and flew on (the horde_carry cue).
 static func tally(S: SimState, c: Dictionary) -> void:
 	if not c.has("_seen"):
-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0})
+		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0})
+	if S.hordeOn and S.horde != null and SimHorde.data().play.get("farFlatOut", false) == true:
+		var farBh: float = float(SimHorde.data().play.get("farBh", 19.0)) * DirBands.BH
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # a circling pack body beyond farBh of its mark: one that flies flat out this tick (DirHorde.circlePush)
+			var f = S.fighters[k]
+			if not f.out and f.hd != null and f.hd.kind != 0 and f.hd.phase == 2 and DirBands.dist(f, S.fighters[S.horde.mark[k]]) > farBh:
+				c.far += 1
+	var ez: int = easing(S)   # an arriving body in its eased end, a tick each
+	while ez != 0:
+		c.eased += ez & 1
+		ez >>= 1
 	for b in S.beams:
 		var id: int = b.get_instance_id()
 		if c._seen.has(id):
@@ -221,7 +282,7 @@ static func tally(S: SimState, c: Dictionary) -> void:
 static func summary(c: Dictionary, pileOn: bool = false) -> String:
 	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s" % [
 		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
-		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0))]) if pileOn else ""]
+		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places, %d ticks of a body circling beyond farBh, %d ticks of an eased entrance" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0)), int(c.get("far", 0)), int(c.get("eased", 0))]) if pileOn else ""]
 
 
 ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
