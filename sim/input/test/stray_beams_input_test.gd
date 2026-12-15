@@ -48,6 +48,7 @@ func _fresh(hub: SimInputHub, dist: float) -> SimState:
 	var su: Dictionary = hub.setup()
 	su["intro"] = false
 	var S := SimCore.createSim()
+	su["horde"] = false   # a duel check: Pile-On (on in Orb's state) has no beam, approach or ack
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
 	S.fighters[1].x = SimWrap.wrap(S.fighters[0].x + dist)
 	S.fighters[1].y = S.fighters[0].y

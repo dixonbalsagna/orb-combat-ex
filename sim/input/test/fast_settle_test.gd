@@ -164,7 +164,7 @@ func _live() -> void:
 	hub.take_joins()
 	hub.set_humans(true, false)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup())
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup().merged({"horde": false}))
 	var a = S.fighters[0]
 	var b = S.fighters[1]
 	b.x = SimWrap.wrap(a.x + 110.0)

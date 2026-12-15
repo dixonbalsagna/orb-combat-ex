@@ -1,0 +1,122 @@
+diff --git a/sim/input/test/b_no_beam_test.gd b/sim/input/test/b_no_beam_test.gd
+index 6b3438f..b723efc 100644
+--- a/sim/input/test/b_no_beam_test.gd
++++ b/sim/input/test/b_no_beam_test.gd
+@@ -62,6 +62,7 @@ func _run(pre: Array, hold_b: bool, dist: float = 212.0, stick: bool = false, le
+ 	var su: Dictionary = hub.setup()
+ 	su["intro"] = false
+ 	var S := SimCore.createSim()
++	su["horde"] = false   # a duel check: Pile-On (on in Orb's state) has no beam, approach or ack
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+ 	var a = S.fighters[0]
+ 	var b = S.fighters[1]
+diff --git a/sim/input/test/t1_latency_test.gd b/sim/input/test/t1_latency_test.gd
+index f9b8bad..16363e2 100644
+--- a/sim/input/test/t1_latency_test.gd
++++ b/sim/input/test/t1_latency_test.gd
+@@ -58,6 +58,7 @@ func _case(dev: String, code: String, what: String, dist: float, hold: bool) ->
+ 	var su: Dictionary = hub.setup()
+ 	su["intro"] = false
+ 	var S := SimCore.createSim()
++	su["horde"] = false   # a duel check: Pile-On (on in Orb's state) has no beam, approach or ack
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+ 	var a = S.fighters[0]
+ 	var b = S.fighters[1]
+diff --git a/sim/input/test/stray_beams_input_test.gd b/sim/input/test/stray_beams_input_test.gd
+index c74cf12..0b1b901 100644
+--- a/sim/input/test/stray_beams_input_test.gd
++++ b/sim/input/test/stray_beams_input_test.gd
+@@ -48,6 +48,7 @@ func _fresh(hub: SimInputHub, dist: float) -> SimState:
+ 	var su: Dictionary = hub.setup()
+ 	su["intro"] = false
+ 	var S := SimCore.createSim()
++	su["horde"] = false   # a duel check: Pile-On (on in Orb's state) has no beam, approach or ack
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+ 	S.fighters[1].x = SimWrap.wrap(S.fighters[0].x + dist)
+ 	S.fighters[1].y = S.fighters[0].y
+diff --git a/sim/input/test/beam_aim_test.gd b/sim/input/test/beam_aim_test.gd
+index 3a9db6a..95fd1a9 100644
+--- a/sim/input/test/beam_aim_test.gd
++++ b/sim/input/test/beam_aim_test.gd
+@@ -262,7 +262,7 @@ func _strike_key_let_go() -> void:
+ 	var hub := SimInputHub.new()
+ 	hub.set_humans(true, true)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
++	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
+ 	for _t in range(5):
+ 		SimCore.step(S, [null, null])
+ 	var A = S.fighters[0]
+diff --git a/sim/input/test/hub_test.gd b/sim/input/test/hub_test.gd
+index b0e392a..9427075 100644
+--- a/sim/input/test/hub_test.gd
++++ b/sim/input/test/hub_test.gd
+@@ -181,7 +181,7 @@ func _devices() -> void:
+ 
+ func _match(hub: SimInputHub) -> SimState:
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup())
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup().merged({"horde": false}))
+ 	return S
+ 
+ 
+@@ -309,7 +309,7 @@ func _determinism() -> void:
+ 		var hub := SimInputHub.new()
+ 		hub.set_humans(true, false)
+ 		var S: SimState = SimCore.createSim()
+-		SimCore.newMatch(S, 9, {"p1": false, "p2": true}, hub.setup())
++		SimCore.newMatch(S, 9, {"p1": false, "p2": true}, hub.setup().merged({"horde": false}))
+ 		for n in range(900):
+ 			var c: int = n % 150
+ 			match c:
+diff --git a/sim/input/test/fast_settle_test.gd b/sim/input/test/fast_settle_test.gd
+index 4d708b7..26a3d4e 100644
+--- a/sim/input/test/fast_settle_test.gd
++++ b/sim/input/test/fast_settle_test.gd
+@@ -164,7 +164,7 @@ func _live() -> void:
+ 	hub.take_joins()
+ 	hub.set_humans(true, false)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup())
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup().merged({"horde": false}))
+ 	var a = S.fighters[0]
+ 	var b = S.fighters[1]
+ 	b.x = SimWrap.wrap(a.x + 110.0)
+diff --git a/sim/input/test/impact_haptics_test.gd b/sim/input/test/impact_haptics_test.gd
+index 082af20..966fb57 100644
+--- a/sim/input/test/impact_haptics_test.gd
++++ b/sim/input/test/impact_haptics_test.gd
+@@ -135,7 +135,7 @@ func _matches() -> void:
+ 	var ticks: int = 0
+ 	for seed_v in [3, 11]:
+ 		var S: SimState = SimCore.createSim()
+-		SimCore.newMatch(S, seed_v, {}, {"intro": false})
++		SimCore.newMatch(S, seed_v, {}, {"intro": false, "horde": false})
+ 		var t: int = 0
+ 		while t < 5400 and S.game.ko == null:
+ 			SimCore.step(S)
+diff --git a/sim/input/test/quick_read_test.gd b/sim/input/test/quick_read_test.gd
+index dd8e6b8..481f439 100644
+--- a/sim/input/test/quick_read_test.gd
++++ b/sim/input/test/quick_read_test.gd
+@@ -38,6 +38,7 @@ func _sw(right: bool, quick: bool) -> void:
+ 	var sw: Dictionary = SimInputData.timing.get("switches", {})
+ 	sw["rightStick"] = right
+ 	sw["quickRead"] = quick
++	sw["fastSettle"] = false   # this file reads a flick a tick sooner only without fast settle (on in Orb's state)
+ 	SimInputData.timing["switches"] = sw
+ 	SimInputData.clear_overrides()
+ 	SimInputData.invalidate()
+diff --git a/sim/input/test/target_tap_test.gd b/sim/input/test/target_tap_test.gd
+index ce69db1..bff80ae 100644
+--- a/sim/input/test/target_tap_test.gd
++++ b/sim/input/test/target_tap_test.gd
+@@ -344,7 +344,7 @@ func _switch_off() -> void:
+ 	SimInputData.pin_switches_off()
+ 	ok(SimInputData.haptic_target_on() == false and SimHaptics.event_requests(_cue(0, "point", 1, 0, 100)).is_empty(), "switch: pin_switches_off puts it off with the others")
+ 	SimInputData.load_and_apply()
+-	ok(SimInputData.haptic_target_on() == false, "switch: the shipped data has it off")
++	ok(SimInputData.haptic_target_on() == bool(SimInputData.timing.get("switches", {}).get("hapticTarget", false)), "switch: it reads the data's own value (off on main, on in Orb's state)")
+ 	_switches(true)
+ 
+ 

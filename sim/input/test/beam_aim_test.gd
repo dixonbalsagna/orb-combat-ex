@@ -262,7 +262,7 @@ func _strike_key_let_go() -> void:
 	var hub := SimInputHub.new()
 	hub.set_humans(true, true)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})
 	for _t in range(5):
 		SimCore.step(S, [null, null])
 	var A = S.fighters[0]

@@ -344,7 +344,7 @@ func _switch_off() -> void:
 	SimInputData.pin_switches_off()
 	ok(SimInputData.haptic_target_on() == false and SimHaptics.event_requests(_cue(0, "point", 1, 0, 100)).is_empty(), "switch: pin_switches_off puts it off with the others")
 	SimInputData.load_and_apply()
-	ok(SimInputData.haptic_target_on() == false, "switch: the shipped data has it off")
+	ok(SimInputData.haptic_target_on() == bool(SimInputData.timing.get("switches", {}).get("hapticTarget", false)), "switch: it reads the data's own value (off on main, on in Orb's state)")
 	_switches(true)
 
 

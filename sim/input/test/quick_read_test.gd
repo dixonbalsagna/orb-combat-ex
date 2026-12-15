@@ -38,6 +38,7 @@ func _sw(right: bool, quick: bool) -> void:
 	var sw: Dictionary = SimInputData.timing.get("switches", {})
 	sw["rightStick"] = right
 	sw["quickRead"] = quick
+	sw["fastSettle"] = false   # this file reads a flick a tick sooner only without fast settle (on in Orb's state)
 	SimInputData.timing["switches"] = sw
 	SimInputData.clear_overrides()
 	SimInputData.invalidate()

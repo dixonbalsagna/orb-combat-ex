@@ -181,7 +181,7 @@ func _devices() -> void:
 
 func _match(hub: SimInputHub) -> SimState:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup())
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, hub.setup().merged({"horde": false}))
 	return S
 
 
@@ -309,7 +309,7 @@ func _determinism() -> void:
 		var hub := SimInputHub.new()
 		hub.set_humans(true, false)
 		var S: SimState = SimCore.createSim()
-		SimCore.newMatch(S, 9, {"p1": false, "p2": true}, hub.setup())
+		SimCore.newMatch(S, 9, {"p1": false, "p2": true}, hub.setup().merged({"horde": false}))
 		for n in range(900):
 			var c: int = n % 150
 			match c:

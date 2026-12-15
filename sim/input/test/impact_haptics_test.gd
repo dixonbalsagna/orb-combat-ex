@@ -135,7 +135,7 @@ func _matches() -> void:
 	var ticks: int = 0
 	for seed_v in [3, 11]:
 		var S: SimState = SimCore.createSim()
-		SimCore.newMatch(S, seed_v, {}, {"intro": false})
+		SimCore.newMatch(S, seed_v, {}, {"intro": false, "horde": false})
 		var t: int = 0
 		while t < 5400 and S.game.ko == null:
 			SimCore.step(S)

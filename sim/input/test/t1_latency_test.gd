@@ -58,6 +58,7 @@ func _case(dev: String, code: String, what: String, dist: float, hold: bool) -> 
 	var su: Dictionary = hub.setup()
 	su["intro"] = false
 	var S := SimCore.createSim()
+	su["horde"] = false   # a duel check: Pile-On (on in Orb's state) has no beam, approach or ack
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
 	var a = S.fighters[0]
 	var b = S.fighters[1]
