@@ -268,6 +268,8 @@ func _run() -> void:
 	UiText.size_mult = 1.0
 	# The option: a Settings row that cycles the three steps, applied to UiText, saved with the options, restored by a new HUD, and a value the data does not list snaps to the nearest step.
 	UiPrefs.path = "user://ui_prefs_test_textsize.json"   # a file of its own: the player's saved choices are not touched
+	UiPrefs.background = false   # written at once, so nothing lands after the file is deleted
+	UiPrefs.forget()
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
@@ -302,6 +304,7 @@ func _run() -> void:
 	hud2.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiText.size_mult = 1.0
 	print("\ntext_size_check: %d checks, %d failed" % [checks, fails])
 	quit(0 if fails == 0 else 1)

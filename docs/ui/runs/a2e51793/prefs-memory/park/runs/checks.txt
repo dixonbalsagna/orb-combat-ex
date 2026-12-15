@@ -1,0 +1,3 @@
+plain state: hud_check: 9232 checks, 0 failed
+Orb state: hud_check: 9232 checks, 0 failed
+plain state: text_size_check: 2702 checks, 0 failed

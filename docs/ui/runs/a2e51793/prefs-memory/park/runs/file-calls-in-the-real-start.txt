@@ -1,0 +1,7 @@
+The real-start rule (hud_check _horde_real_start_rules: the game's own scene, two players from the first tick over four starts, one player, a second player who joins, leaves and comes back; Orb's state off, worker thread ON), with a print added to UiPrefs._read_file and _write_file in a scratch copy:
+
+  1 file read   (frame 0, the first question of the run)
+ 23 file writes (every one on the worker thread: the caller was not the main thread)
+  0 on the main thread after frame 0
+
+For comparison Performance measured about 140 reads and 7 main-thread writes in 45 s on a fresh folder (docs/perf/runs/e86c642b/join-hitch/).

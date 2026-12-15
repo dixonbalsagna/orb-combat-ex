@@ -42,6 +42,7 @@ func _set_controls_switches(on: bool) -> void:
 
 
 func _run() -> void:
+	UiPrefs.background = false   # the file is written at once, so a rule can read it back or delete it with nothing in flight (_prefs_memory_rules tests the worker thread)
 	_set_controls_switches(false)
 	_terms()
 	UiData.set_feature("guide_column", false)   # on as shipped: the older rules look at the column as it was (the speaker's portrait docked, the globe in the opening); _guide_column_rules turns it on
@@ -56,6 +57,7 @@ func _run() -> void:
 	_scenarios()
 	await _draw_smoke()
 	await _layer_rules()
+	await _prefs_memory_rules()
 	await _split_rules()
 	await _split_cost()
 	_chip_dodge()
@@ -1147,6 +1149,60 @@ func _legend_shift_rules() -> void:
 	UiData.set_feature("legend_clear", was_clear)
 
 
+# --- UiPrefs: the preferences are read once and written off the HUD's tick (Performance: the 1 to 2 s hitch after player two joins) -----------------------------------------------
+
+func _prefs_memory_rules() -> void:
+	var was_path: String = UiPrefs.path
+	var was_bg: bool = UiPrefs.background
+	UiPrefs.path = "user://ui_prefs_test_memory.json"
+	UiPrefs.background = false
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	# Answers come from memory: with the file gone from the disk, what was set is still answered, until the memory is forgotten.
+	UiPrefs.set_value("a", 1)
+	UiPrefs.set_bool("seen", true)
+	var on_disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiPrefs.path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	var from_memory: bool = int(UiPrefs.get_value("a", 0)) == 1 and UiPrefs.get_bool("seen") and not FileAccess.file_exists(UiPrefs.path)
+	UiPrefs.forget()
+	var forgot: bool = int(UiPrefs.get_value("a", 0)) == 0 and not UiPrefs.get_bool("seen")
+	_ok(int(on_disk.get("a", 0)) == 1 and on_disk.get("seen", false) == true and on_disk.size() == 2 and from_memory and forgot, "prefs: a write reaches the file, a read is answered from memory (the file deleted, it still answers) and forget() makes the next read go to the file (%s)" % str(on_disk))
+	# A path change reads the other file; a changed copy does not change what is remembered.
+	UiPrefs.set_value("menu", {"players": 2})
+	var got: Dictionary = UiPrefs.get_value("menu", {})
+	got["players"] = 9
+	var copy_ok: bool = int(UiPrefs.get_value("menu", {}).get("players", 0)) == 2
+	UiPrefs.path = "user://ui_prefs_test_memory_b.json"
+	var other_ok: bool = UiPrefs.get_value("menu", null) == null
+	UiPrefs.path = "user://ui_prefs_test_memory.json"
+	var back_ok: bool = int(UiPrefs.get_value("menu", {}).get("players", 0)) == 2
+	_ok(copy_ok and other_ok and back_ok, "prefs: what a caller changes is not what is remembered (%s), another path reads its own file (%s), and the first one is back when the path is (%s)" % [str(copy_ok), str(other_ok), str(back_ok)])
+	# The worker thread: a burst of writes ends with the last text in the file, the writer is joined within a few frames with no flush, and nothing is left waiting.
+	UiPrefs.background = true
+	for k in range(40):
+		UiPrefs.set_value("n", k)
+	var answered: bool = int(UiPrefs.get_value("n", -1)) == 39   # at once, whatever the file has
+	for k in range(8):
+		await process_frame
+	var settled: bool = UiPrefs._thread == null and UiPrefs._queued_path == ""
+	var last: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiPrefs.path))
+	_ok(answered and settled and int(last.get("n", -1)) == 39 and last.has("menu"), "prefs: a burst of 40 writes is answered at once, joined by the worker within 8 frames and the last one is in the file (n %s, thread gone %s)" % [str(last.get("n", "-")), str(settled)])
+	UiPrefs.set_value("n", 100)
+	UiPrefs.forget()   # finishes the write first
+	_ok(int(UiPrefs.get_value("n", -1)) == 100 and UiPrefs._thread == null, "prefs: forget() finishes a write that is in flight, so what was set is in the file and nothing lands after it")
+	UiPrefs.background = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	UiPrefs.path = "user://ui_prefs_test_memory_b.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	UiPrefs.path = was_path
+	UiPrefs.background = was_bg
+
+
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
 
 func _legend_clear_rules() -> void:
@@ -1304,6 +1360,7 @@ func _lan_flash_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_lanrf.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiData.set_feature("menu_modes", true)
 	UiData.set_feature("menus_rail", true)
 	UiData.set_feature("lock_reduce_flashing", false)
@@ -1373,6 +1430,7 @@ func _lan_flash_rules() -> void:
 	UiData.set_feature("menus_rail", rail_before)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = prefs_before
 
 
@@ -1667,6 +1725,7 @@ func _horde_ui_rules() -> void:
 	UiData.set_feature("menus_rail", rail_before)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = prefs_before
 
 
@@ -1771,6 +1830,7 @@ func _lan_card_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_lan.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiData.set_feature("menu_modes", true)
 	UiData.set_feature("menus_rail", true)
 	# The words are Legal's, word for word, and the code's letters Netcode's.
@@ -2021,6 +2081,7 @@ func _lan_card_rules() -> void:
 	UiData.set_feature("menus_rail", rail_before)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = prefs_before
 
 # --- The beam answer alert (docs/ui/beam-answer-alert.md): cues, settings, sets, the line and the caption, behind the feature answer_alert ---------------------------
@@ -3009,6 +3070,7 @@ func _keyboard_words_rules() -> void:
 	await process_frame
 	UiSettings.keys_for = ["", ""]
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiPrefs.path = was_path
 	sw["rightStick"] = was_rs
 	SimInputData.timing["switches"] = sw
@@ -3919,6 +3981,7 @@ func _slam_hint_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_slam.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiData.set_feature("beam_teach", null)
 	UiData.set_feature("slam_hint", null)   # the shipped state (on since A1: the hint ships with the stick's slam)
 	var shipped_on: bool = UiData.feature("slam_hint")
@@ -3950,6 +4013,7 @@ func _slam_hint_rules() -> void:
 	UiData.set_feature("beam_teach", null)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 
 
 # --- Encounter's refusal reasons (docs/director/pending/refusal-reasons): a word for what holds a press ----------------------------------------------------------------------------------------
@@ -5331,6 +5395,7 @@ func _howto_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
 	hud.size = Vector2(1920, 1080)
 	root.add_child(hud)
@@ -5398,6 +5463,7 @@ func _howto_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -7668,6 +7734,7 @@ func _touch_feel_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_touch.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	root.size = Vector2i(2532, 1170)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
 	hud.size = Vector2(2532, 1170)
@@ -7765,6 +7832,7 @@ func _touch_feel_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -7837,6 +7905,7 @@ func _settings_access_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_sound.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var mix: Dictionary = AudioBank.load_json("res://audio/data/mix.json")
 	AudioVoices.setup_buses(mix)
 	var buses: Array = ["Master", "Sfx", "SfxMuffled", "Alert", "Ambience", "Voice", "VoiceMuffled", "Music"]
@@ -7884,6 +7953,7 @@ func _settings_access_rules() -> void:
 	hud2.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	# The pseudo-locale: off in a plain run; when on, a ui/data file with a pseudo twin is read from localization/pseudo/, one without stays.
 	_ok(UiData.pseudo_locale == 0 and UiData._locale_path("res://ui/data/terms.json") == "res://ui/data/terms.json", "settings access: the pseudo-locale is off unless the game is started with -- --pseudo-locale")
@@ -8040,6 +8110,7 @@ func _settings_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_settings.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	root.size = Vector2i(1920, 1080)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
 	hud.size = Vector2(1920, 1080)
@@ -9582,6 +9653,7 @@ func _rf_lock_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_rflock.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	_ok(not UiData.rf_locked(), "rf lock: the flag is off in the tree (the toggle is shown until the interim build turns it on)")
 	var keys := PackedStringArray()
 	for r in UiSettings.rows():
@@ -9658,6 +9730,7 @@ func _rf_lock_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 
 
 ## The start menu (docs/ui/start-menu.md): the first card of a session, with the notice, radio buttons and checkboxes and one Start, and the way back after a match.
@@ -9665,6 +9738,7 @@ func _menu_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_menu.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	# The words: the notice is the placeholder until Legal's text comes, with the state of Reduce flashing in it.
 	const LEGAL_MENU := "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version."
 	_ok(UiMenu.notice({"reduce_flashing": true}) == LEGAL_MENU and UiMenu.notice({"reduce_flashing": false}) == LEGAL_MENU, "menu: the notice is Legal's words, exactly (RL-136), whatever the boxes say")
@@ -9848,6 +9922,7 @@ func _menu_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	root.size = Vector2i(1280, 720)
 
@@ -10221,6 +10296,7 @@ func _minimal_teach_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_teach.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiData.set_feature("minimal_hud", true)
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
@@ -10340,6 +10416,7 @@ func _minimal_teach_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -10553,6 +10630,7 @@ func _launch_marks_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_launch.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
 	hud.size = Vector2(1280, 720)
@@ -10641,6 +10719,7 @@ func _launch_marks_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -11095,6 +11174,7 @@ func _damage_facts_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path)) if FileAccess.file_exists(UiPrefs.path) else null
+	UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -11129,6 +11209,7 @@ func _report_this_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_report.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	for k in ["report_this", "save_match", "beam_teach", "refusal_words"]:
 		UiData.set_feature(k, null)
 	var hud := UiHud.new()
@@ -11261,6 +11342,7 @@ func _report_this_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	_live_on()
 
@@ -12125,6 +12207,7 @@ func _captions_box_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_capbox.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var cfg := {"players": 1, "p1": "kb", "p2": "kb", "ai_level": "medium", "intros": true, "reduce_flashing": true, "shake": true, "edge_captions": false, "captions": true, "guide": true, "p1_fighter": "PROTAGONIST", "p2_fighter": "RIVAL"}
 	var single: Array = UiMenu.rows(cfg, false)
 	var setup: Array = UiMenu.rows_page("setup", cfg, false, false)
@@ -12221,6 +12304,7 @@ func _captions_box_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = keep_path
 	UiData.set_feature("menus_rail", false)
 	UiData.set_feature("menu_modes", false)
@@ -12445,6 +12529,7 @@ func _menu_keeps_settings_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_menukeep.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 800)
 	root.add_child(hud)
@@ -12475,6 +12560,7 @@ func _menu_keeps_settings_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -12511,6 +12597,7 @@ func _window_row_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_window.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
@@ -12537,6 +12624,7 @@ func _window_row_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -12572,6 +12660,7 @@ func _music_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	UiData.music_override = null
 
@@ -13792,6 +13881,7 @@ func _menus_rail_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_rail.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
@@ -13885,6 +13975,7 @@ func _pause_clock_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_pause_clock.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiData.set_feature("menus_rail", true)
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
@@ -14046,6 +14137,7 @@ func _menus_a1_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_a1.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
@@ -14263,6 +14355,7 @@ func _menus_a1_extra_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_a1x.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 800)
 	root.add_child(hud)
@@ -14307,6 +14400,7 @@ func _save_reason_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_save_reason.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
@@ -14354,6 +14448,7 @@ func _boot_load_menu_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_bootload.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 800)
 	root.add_child(hud)
@@ -14398,6 +14493,7 @@ func _report_where_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_where.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 800)
 	root.add_child(hud)
@@ -14451,6 +14547,7 @@ func _report_where_rules() -> void:
 	_ok(bad.is_empty(), "report where: the Windows sentence fits on the pause card and the panel's saved state at five sizes, Rail on and off (%d bad %s)" % [bad.size(), str(bad.slice(0, 3))])
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -14524,6 +14621,7 @@ func _focus_pause_rules() -> void:
 	UiData.set_feature("menu_modes", was.get("menu_modes"))
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -14609,6 +14707,7 @@ func _dead_touch_rows() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -14629,6 +14728,7 @@ func _unplug_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_unplug.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var solo_words := "Controller disconnected, reconnect to carry on"
 	var back_words := "Controller connected, press any button on it to carry on"
 	for rail in [false, true]:
@@ -14750,6 +14850,7 @@ func _unplug_rules() -> void:
 	_ok(bad.is_empty(), "unplug: the longest line fits on the pause card and is said, five sizes, Rail on and off, with the join and save lines (%d bad %s)" % [bad.size(), str(bad.slice(0, 3))])
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -15060,6 +15161,7 @@ func _menus_world_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_world.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 800)
 	root.add_child(hud)
@@ -15189,6 +15291,7 @@ func _menu_sound_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_menusound.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var spy := _MenuSoundSpy.new()
 	root.add_child(spy)
 	await process_frame
@@ -15271,6 +15374,7 @@ func _menu_sound_rules() -> void:
 	_ok(not AudioVoices.ui("move"), "menu sounds: with no audio node the call is safe and plays nothing")
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	UiData.set_feature("menus_rail", false)
 	UiData.set_feature("menu_modes", false)
@@ -15301,6 +15405,7 @@ func _beam_detail_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_beamdetail.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	# The row is for the trial's beams, so it is listed only with the beam trial on, and is gone with it off.
 	UiData.beam_trial_override = false
 	var off_listed: bool = UiSettings.rows().any(func(r): return str(r["key"]) == "beam_detail")
@@ -15365,6 +15470,7 @@ func _beam_detail_rules() -> void:
 	UiData.beam_trial_override = null
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 
 
@@ -15373,6 +15479,7 @@ func _split_line_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_splitline.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var hud: UiHud = await _split_line_hud()
 	_ok(od["default"] == "standard" and od["choices"] == ["later", "standard", "sooner"] and od["group"] == "display" and hud.opts["camera_split_line"] == "standard", "split screen: Later, Standard or Sooner, Standard by default")
 	# On main (A-CODE-01): the data itself offers the row, it reads Standard until chosen, and Standard is the split as it was.
@@ -15419,6 +15526,7 @@ func _split_line_rules() -> void:
 	await process_frame
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	UiData.set_feature("split_line_choice", null)
 
@@ -15446,6 +15554,7 @@ func _pad_tip_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_padtip.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	# The first visit, no controller: the line is there, once.
 	var hud: UiHud = await _pad_tip_hud(0)
 	hud.show_start_menu(false)
@@ -15468,6 +15577,7 @@ func _pad_tip_rules() -> void:
 	await process_frame
 	# With a controller plugged in: never, and the menu opens with its button hints.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	var padded: UiHud = await _pad_tip_hud(1)
 	padded.show_start_menu(false)
 	_ok(_pad_tip_text(padded) == "" and str(padded.menu_plan()["device"]) == "pad", "pad tip: with a controller plugged in it is not shown, and the menu opens with the controller's hints (%s)" % str(padded.menu_plan()["device"]))
@@ -15476,6 +15586,7 @@ func _pad_tip_rules() -> void:
 	await process_frame
 	# The hints follow the device last used; a plugged-in controller during the line hides it.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
 	var h: UiHud = await _pad_tip_hud(0)
 	h.show_start_menu(false)
 	_ok(str(h.menu_plan()["device"]) == "kbd" and _pad_tip_text(h) == words, "pad tip: with no controller the menu opens with the keys' hints and the line")
@@ -15511,6 +15622,7 @@ func _pad_tip_rules() -> void:
 	_ok(bad.is_empty() and shown.has("1280x800") and shown.has("1920x1080") and shown.has("1280x720"), "pad tip: it never changes whether the list fits, and is shown at 1280x720, 1280x800 and 1920x1080 (shown at %s; changed at %s)" % [str(shown), str(bad)])
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = "user://ui_prefs.json"
 	UiData.set_feature("menus_rail", false)
 	UiData.set_feature("menu_modes", false)
@@ -15626,6 +15738,7 @@ func _target_tap_row_rules() -> void:
 	UiPrefs.path = "user://ui_prefs_test_tap.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var od: Dictionary = UiData.options()
 	var o: Dictionary = od.get(TAP_KEY, {})
 	var o2: Dictionary = od.get(TAP_KEY + "_p2", {})
@@ -15708,6 +15821,7 @@ func _target_tap_row_rules() -> void:
 	UiData.set_feature("target_tap_live", null)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = prefs_before
 	UiData.set_feature("target_tap_live", tap_was)
 
@@ -16708,6 +16822,7 @@ func _mode_list_fit_rules() -> void:
 	UiData.set_feature("menus_rail", rail_before)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = prefs_before
 
 
@@ -16813,6 +16928,7 @@ func _horde_real_start_rules() -> void:
 	UiPrefs.path = "user://hud_check_real_start.cfg"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	var main: Node = load("res://render/main.tscn").instantiate()
 	root.add_child(main)
 	for i in range(20):
@@ -17040,6 +17156,7 @@ func _horde_real_start_rules() -> void:
 	UiData.set_feature("legend_clear", was_clear)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
 	UiPrefs.path = was_path
 
 

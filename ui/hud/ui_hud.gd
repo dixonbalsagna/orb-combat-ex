@@ -3088,6 +3088,11 @@ func toggle_pause_menu() -> void:
 var match_online := false
 
 
+## A preference write that is still waiting is finished when the HUD leaves the tree (UiPrefs writes from a worker thread).
+func _exit_tree() -> void:
+	UiPrefs.flush()
+
+
 ## The game's window lost focus (Alt-Tab, a click on another window): Godot tells every node, so the HUD hears it itself and the host needs no hook (docs/ui/focus-pause.md). Desktop systems
 ## say it as the application's focus, a browser as the window's, so both are heard; the second to arrive finds the card up and does nothing. A local match with a person playing then pauses with the usual pause card; the player presses Resume to carry on.
 func _notification(what: int) -> void:
