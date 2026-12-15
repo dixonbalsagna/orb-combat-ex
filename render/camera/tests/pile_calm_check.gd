@@ -92,6 +92,7 @@ var neg: bool = false      # --negative-control
 var angle_old: bool = false   # --angle-old: the jump to an angled shot's height taken as pace again
 var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
 var two_old: bool = false     # --two-old: no calm shared view for two
+var one_old: bool = false     # --one-old: the flat sum for one player (curve-one off)
 var two_halves: bool = false  # --two-halves: no calm halves
 var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
 var carried: int = 0       # Encounter's carries over a --flight run
@@ -818,6 +819,7 @@ func _two_rows(kept: bool) -> void:
 	_two_bolt()
 	_two_flight()
 	_two_ground()
+	_one_high()
 
 
 ## Two players standing apart (the sim held): the split must settle, whatever the distance and whichever way they came.
@@ -1208,7 +1210,8 @@ func _two_flight() -> void:
 
 
 ## The curve is only where the world is drawn round (docs/camera/curve.md): with two players on the globe ground the camera's own sum is the drawn place; on the
-## old strip ground, where main.gd turns the switch off, and with one player in, it is the flat sum to the last digit, 100 body heights up too.
+## old strip ground, where main.gd turns the switch off, it is the flat sum to the last digit, 100 body heights up too. One player: the drawn place too since
+## curve-one, and the flat sum with its switch off.
 func _two_ground() -> void:
 	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
 	var S := SimCore.createSim()
@@ -1222,9 +1225,10 @@ func _two_ground() -> void:
 	S.fighters[1].x = SimWrap.wrap(float(f.x) + 8.0 * CamParams.BODY_H)
 	S.fighters[1].y = f.y
 	var said: PackedStringArray = PackedStringArray()
-	for c in [["two on the globe", true, false, true], ["two on the strip ground", false, false, false], ["one player", true, true, false]]:
+	for c in [["two on the globe", true, false, true], ["two on the strip ground", false, false, false], ["one player", true, true, true], ["one player on the strip ground", false, true, false], ["one player, curve-one off", true, true, false]]:
 		var rig: SplitRig = _rig(S, true)
 		rig.curve = bool(c[1])
+		rig.curve_one = rig.curve_one and String(c[0]) != "one player, curve-one off" and not one_old
 		var was: bool = S.fighters[1].out
 		S.fighters[1].out = bool(c[2])
 		rig.reset(S, VW, VH)
@@ -1233,9 +1237,10 @@ func _two_ground() -> void:
 		S.fighters[1].out = was
 		var fr: SplitFrame = rig.current()
 		var y: float = float(f.y) + CamParams.CHEST
-		var own: Vector2 = fr.screen_pos(0, f.x, y, 0.0)
-		var flat := Vector2(SimWrap.sdx(float(fr.cam_x[0]), float(f.x)) * float(fr.cam_z[0]) + VW * 0.5, VH * CamParams.PLANE_Y - (y - float(fr.cam_y[0])) * float(fr.cam_z[0]))
-		var drawn: Vector2 = fr.drawn_pos(0, f.x, y, 0.0, SimField.R)
+		var px: float = float(S.fighters[1].x)   # (a point 8 body heights aside, where the curve and the flat sum differ even with one player at the middle)
+		var own: Vector2 = fr.screen_pos(0, px, y, 0.0)
+		var flat := Vector2(SimWrap.sdx(float(fr.cam_x[0]), px) * float(fr.cam_z[0]) + VW * 0.5, VH * CamParams.PLANE_Y - (y - float(fr.cam_y[0])) * float(fr.cam_z[0]))
+		var drawn: Vector2 = fr.drawn_pos(0, px, y, 0.0, SimField.R)
 		var want: Vector2 = drawn if c[3] else flat
 		if (fr.globe > 0.0) != bool(c[3]) or (fr.pitch == 0.0 and own != want) or (c[3] and (drawn - flat).length() < 5.0):
 			said.append("%s: globe %.0f, own %s, flat %s, drawn %s" % [c[0], fr.globe, str(own), str(flat), str(drawn)])
@@ -1243,7 +1248,7 @@ func _two_ground() -> void:
 	var wired: bool = FileAccess.get_file_as_string("res://render/core/main.gd").contains("split_rig.curve = split_rig.curve and RenderTileGround.on")
 	if not wired:
 		said.append("main.gd doesn't turn it off on the strip ground")
-	ok(said.is_empty(), "two, the ground: the curve is in the sum with two players on the globe, and the flat sum stands on the strip ground and with one player in%s" % ["" if said.is_empty() else ": NOT " + "; ".join(said)])
+	ok(said.is_empty(), "two, the ground: the curve is in the sum on the globe, with two players and with one, and the flat sum stands on the strip ground%s" % ["" if said.is_empty() else ": NOT " + "; ".join(said)])
 
 
 # --dials: Orb's two dials, each setting beside today on the same matches: [name, lunge_gentle, pile_top_speed]
@@ -1441,6 +1446,52 @@ func _reveal_rows() -> void:
 			ok(wmax == 0.0 and pmax == 0.0 and smin >= CamParams.R_READ * 0.95, "reveal-high, %s: no reveal (opened to %.2f), level (tilted %.1f degrees), the fighter %.1f%% of the height at least (the line %.1f%%)" % [run[0], wmax, pmax, 100.0 * smin, 95.0 * CamParams.R_READ])
 		else:
 			ok(w_at > 0.0 and same, "reveal-high, %s: a reveal under way as he passes %d body heights (%.2f open there) plays out as it does without the ceiling, every tick of it %s" % [run[0], int(CamParams.REVEAL_HIGH), w_at, "the same" if same else "NOT the same"])
+	SimCore.dispose(S)
+
+
+## curve-one: one player flown high (the sim held) at 50, 100 and 150 body heights on the small planet, drifting about his box, a dash each way, and a climb.
+## The camera's own sum is where he is drawn (within a pixel), he is never drawn off the picture, and he is drawn in the middle 70% by 75% as often as low down.
+## --one-old puts the flat sum back (it must fail).
+func _one_high() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	su["planetSize"] = "small"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": true}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var A = S.fighters[0]
+	var x0: float = float(A.x)
+	var g0: float = WorldTerrain.groundY(S, x0)
+	for up in HIGH:
+		var rig: SplitRig = _rig(S, true)
+		rig.curve_one = rig.curve_one and not one_old
+		var miss := 0.0
+		var off := 0
+		var mid := 0
+		var n := 0
+		for i in range(900):
+			var dash: float = 12.0 * (smoothstep(300.0, 330.0, float(i)) - smoothstep(560.0, 600.0, float(i)))
+			A.x = SimWrap.wrap(x0 + (6.0 * sin(float(i) / 40.0) + dash) * CamParams.BODY_H)
+			A.y = g0 + (up + 3.0 * sin(float(i) / 29.0)) * CamParams.BODY_H
+			A.vx = 0.0
+			A.vy = 0.0
+			if i == 0:
+				rig.reset(S, VW, VH)
+			rig.step(S, VW, VH, [])
+			if i < 60:
+				continue
+			var fr: SplitFrame = rig.current()
+			var y: float = float(A.y) + CamParams.CHEST
+			var d: Vector2 = fr.drawn_pos(0, A.x, y, float(A.z), SimField.R)
+			miss = maxf(miss, (fr.screen_pos(0, A.x, y, float(A.z)) - d).length())
+			n += 1
+			if d.x < 0.0 or d.x > VW or d.y < 0.0 or d.y > VH:
+				off += 1
+			if d.x >= 0.15 * VW and d.x <= 0.85 * VW and d.y >= 0.125 * VH and d.y <= 0.875 * VH:
+				mid += 1
+		ok(miss <= 1.0 and off == 0 and mid >= n * 98 / 100, "one, high up: at %d body heights on the small planet, the camera's sum misses where he's drawn by %.1f px (at most 1), off the picture %d ticks, in the middle %d of %d" % [int(up), miss, off, mid, n])
 	SimCore.dispose(S)
 
 
@@ -1865,6 +1916,13 @@ func _init() -> void:
 				cb = int(x.substr(5))
 		_dials(ca, cb, 3600)
 		quit(0)
+		return
+	one_old = OS.get_cmdline_user_args().has("--one-old")
+	if OS.get_cmdline_user_args().has("--one") or one_old:
+		_one_high()
+		_two_ground()
+		print("pile_calm_check: one rows %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(0 if fails == 0 else 1)
 		return
 	if OS.get_cmdline_user_args().has("--reveal") or OS.get_cmdline_user_args().has("--reveal-old"):
 		_reveal_rows()

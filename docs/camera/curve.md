@@ -17,9 +17,9 @@ Near the middle of the screen that's `1 + y / r` times further out:
 
 ## Where the curve is in the sum now
 
-**Only in a Pile-On with two players in it,** whatever the picture is doing. There the rig, its frame (`SplitFrame.globe`) and everything that asks the frame for a place use the true one, the interface's anchor (`hud_anchor`) and the marks for fighters off the screen included. `CamParams.POC_CURVE` turns it off.
+**Only in a Pile-On, with two players in it or one (curve-one, 2026-12-14; `CamParams.POC_CURVE_ONE`),** whatever the picture is doing. There the rig, its frame (`SplitFrame.globe`) and everything that asks the frame for a place use the true one, the interface's anchor (`hud_anchor`) and the marks for fighters off the screen included. `CamParams.POC_CURVE` turns it off.
 
-**Everywhere else the flat sum stands:** a duel, two against two, and a Pile-On with one player. Their pictures would move, so each needs its own look gate. What it costs them is in `docs/camera/pending/calm-panes/README.md`.
+**Everywhere else the flat sum stands:** a duel and two against two. Their pictures would move, so each needs its own look gate. What it costs them is in `docs/camera/pending/calm-panes/README.md`.
 
 ## For a check or a tool
 

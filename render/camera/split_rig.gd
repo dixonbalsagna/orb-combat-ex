@@ -4736,10 +4736,10 @@ func _cam_from_focus(i: int, z: float, p: Vector2, fz: float = 0.0) -> Vector3:
 	return _cam_at(_fx[i], _fy[i], fz, z, p)
 
 
-## The planet's radius the rig places bodies on now (docs/camera/curve.md): the true globe Rendering draws, in a Pile-On with two players in it; 0, the flat
-## sum, everywhere else, as before (a duel's picture and the one-player one are their own step), and on the old strip ground, where main.gd turns `curve` off.
+## The planet's radius the rig places bodies on now (docs/camera/curve.md): the true globe Rendering draws, in a Pile-On with two players in it, and with one
+## (curve-one, 2026-12-14); 0, the flat sum, everywhere else, as before (a duel's picture is its own step), and on the old strip ground, where main.gd turns `curve` off.
 func _globe_of(S: SimState) -> float:
-	if not curve or not _poc_two() or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
+	if not curve or not (_poc_two() or (curve_one and _poc_on())) or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
 		return 0.0
 	return float(SimField.R)
 
@@ -4986,6 +4986,7 @@ var _poc_at: Dictionary = {}          # ... where each kept body was last tick, 
 var pane_open_hold: bool = CamParams.POC_PANE_OPEN_HOLD   # calm-panes: while the split opens a half holds him in his box with no lag (a read puts the follower back)
 var pane_up: float = CamParams.POC_PANE_UP   # calm-panes: a half's box up and down, of the height each way (a read puts the old POC_PANE_ALONG back)
 var curve: bool = CamParams.POC_CURVE    # curve: with two players in a Pile-On, bodies are placed as they are drawn, on the planet's curve (a check puts the flat sum back)
+var curve_one: bool = CamParams.POC_CURVE_ONE   # curve-one: one player's calm picture places him as he is drawn too (a check puts the flat sum back)
 var _globe: float = 0.0                # ... the radius now, 0 for the flat sum (_globe_of)
 var calm_two: bool = CamParams.POC_TWO   # calm-two: the calm one view with both players in (a check puts today's back)
 var wind_moves: int = 0               # ... the moves made for one

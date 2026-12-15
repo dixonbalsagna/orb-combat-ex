@@ -627,6 +627,7 @@ const POC_TWO_MELT: float = 10.0      # ... ... what the picture was off its aim
 const POC_TWO_MELT_V: float = 0.5     # ... ... from at most this speed of its own, widths a second
 const POC_TWO_OUT: float = 2.5        # ... ... and goes out at most this fast for it, e-folds a second
 const POC_CURVE: bool = true          # ... curve: whether a two-player Pile-On places bodies where the planet's curve draws them (docs/camera/curve.md). Off: where a flat world would
+const POC_CURVE_ONE: bool = true      # ... and one player's too (curve-one, 2026-12-14: on the small planet 150 body heights up he was drawn 1.9 times as far from the middle as the flat sum had him). Off: the flat sum for one player
 const POC_PANES: bool = true          # ... calm-panes: whether each half of a two-player Pile-On's split is a calm follower of its own player (step 4 of the same plan)
 const POC_PANE_ACROSS: float = 0.09   # ... ... his box about his anchor, across the divider (a share of the width, or of the height), each way ...
 const POC_PANE_ALONG: float = 0.20    # ... ... ... and along it
