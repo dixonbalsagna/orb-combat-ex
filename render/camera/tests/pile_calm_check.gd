@@ -1376,6 +1376,74 @@ func _dials(a: int, b: int, ticks: int) -> void:
 		print("DIAL " + JSON.stringify({"name": DIALS[i][0], "min": m, "hard_did": o.hard[0] / m, "hard_not": o.hard[1] / m, "violent": o.violent / m, "snaps": o.snap / m, "off": o.off, "far_pct": 100.0 * o.far / o.n, "target": 100.0 * o.tin / maxf(o.tn, 1), "blows": o.blows, "never": o.never, "still": 100.0 * o.still / o.n, "turns": o.turn / m, "travel": o.trav / m, "fight_pct": 100.0 * o.fn / o.n, "fight_p50": q.call(0.5), "fight_p90": q.call(0.9), "fight_p99": q.call(0.99), "fight_max": q.call(1.0), "fight_over1": over.call(1.0), "fight_over2": over.call(2.0)}))
 
 
+## reveal-high: one player flown fast (the sim held) over the ground, at 8 body heights, at 60, and climbing from 8 to 60. Low, the reveal opens out as it always
+## has; high, it never does, the picture keeps its size and stays level; climbing past REVEAL_HIGH a reveal on ends, eased (no step). --reveal-old puts the old way back (it must fail).
+func _reveal_rows() -> void:
+	var old: bool = OS.get_cmdline_user_args().has("--reveal-old")
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": true}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var A = S.fighters[0]
+	var x0: float = float(A.x)
+	var v: float = 5000.0
+	var ghi: float = -1.0e9
+	for j in range(1000):
+		ghi = maxf(ghi, WorldTerrain.groundY(S, SimWrap.wrap(x0 + v * float(j) / 60.0)))
+	for run in [["level at 8 body heights", 8.0, 8.0], ["level at 60 body heights", 60.0, 60.0], ["climbing from 8 to 60 body heights", 8.0, 60.0]]:
+		var rig: SplitRig = _rig(S, true)
+		rig.reveal_high = not old
+		var ref: SplitRig = _rig(S, true)
+		ref.reveal_high = false
+		var same := true
+		var wmax := 0.0
+		var pmax := 0.0
+		var smin := 1.0
+		var step := 0.0
+		var rw_prev: float = -1.0
+		var w_hi := 0.0   # the most the reveal is open once he is past REVEAL_HIGH, climbing
+		var w_at := -1.0
+		for j in range(600):
+			var h: float = lerpf(float(run[1]), float(run[2]), smoothstep(100.0, 220.0, float(j)))
+			A.x = SimWrap.wrap(x0 + v * float(j) / 60.0)
+			A.y = WorldTerrain.groundY(S, float(A.x)) + h * CamParams.BODY_H   # (over the ground under him: his height is the reveal's own measure)
+			A.vx = v
+			A.vy = 0.0
+			A.face = 1.0
+			if j == 0:
+				rig.reset(S, VW, VH)
+				ref.reset(S, VW, VH)
+			rig.step(S, VW, VH, [])
+			ref.step(S, VW, VH, [])
+			if ref.reveal_shots <= 1 and absf(rig.reveal_w - ref.reveal_w) > 1e-9:
+				same = false   # (the first reveal: with the ceiling off a second one starts high up 8 s later, which is the point)
+			var fr: SplitFrame = rig.current()
+			wmax = maxf(wmax, rig.reveal_w)
+			pmax = maxf(pmax, absf(float(fr.pitch)))
+			var hd: float = (float(A.y) - WorldTerrain.groundY(S, float(A.x))) / CamParams.BODY_H
+			if hd > CamParams.REVEAL_HIGH:
+				if w_at < 0.0:
+					w_at = rig.reveal_w
+				w_hi = maxf(w_hi, rig.reveal_w)
+			if j > 60 and h > 40.0:
+				var feet: Vector2 = fr.drawn_pos(0, float(A.x), float(A.y), float(A.z), SimField.R)
+				var head: Vector2 = fr.drawn_pos(0, float(A.x), float(A.y) + CamParams.BODY_H, float(A.z), SimField.R)
+				smin = minf(smin, (feet - head).length() / VH)
+			if rw_prev >= 0.0 and not fr.cut:
+				step = maxf(step, absf(rig.reveal_w - rw_prev))
+			rw_prev = rig.reveal_w
+		if int(run[1]) == 8 and int(run[2]) == 8:
+			ok(wmax > 0.9, "reveal-high, %s: the reveal opens as it always has (opened to %.2f, tilted %.1f degrees)" % [run[0], wmax, pmax])
+		elif int(run[1]) == 60:
+			ok(wmax == 0.0 and pmax == 0.0 and smin >= CamParams.R_READ * 0.95, "reveal-high, %s: no reveal (opened to %.2f), level (tilted %.1f degrees), the fighter %.1f%% of the height at least (the line %.1f%%)" % [run[0], wmax, pmax, 100.0 * smin, 95.0 * CamParams.R_READ])
+		else:
+			ok(w_at > 0.0 and same, "reveal-high, %s: a reveal under way as he passes %d body heights (%.2f open there) plays out as it does without the ceiling, every tick of it %s" % [run[0], int(CamParams.REVEAL_HIGH), w_at, "the same" if same else "NOT the same"])
+	SimCore.dispose(S)
+
+
 ## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
 ## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
 func _refocus_row() -> void:
@@ -1797,6 +1865,11 @@ func _init() -> void:
 				cb = int(x.substr(5))
 		_dials(ca, cb, 3600)
 		quit(0)
+		return
+	if OS.get_cmdline_user_args().has("--reveal") or OS.get_cmdline_user_args().has("--reveal-old"):
+		_reveal_rows()
+		print("pile_calm_check: reveal rows %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(0 if fails == 0 else 1)
 		return
 	if OS.get_cmdline_user_args().has("--refocus"):
 		_refocus_row()

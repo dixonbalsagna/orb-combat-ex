@@ -367,6 +367,7 @@ var flight_reveal: bool = false            # a long flight opens out in its midd
 var reveal_shots: int = 0
 var reveal_w: float = 0.0                  # 0..1, how far it's in
 var _rv_fly: Array = [0.0, 0.0]            # how long each has been flying fast
+var _rv_go: Array = [0.0, 0.0]             # ... and fast at any height (reveal-high: what keeps a reveal under way going)
 var _rv_slot: int = -1
 var _rv_t: float = -1.0
 var _rv_last: float = -1.0e9
@@ -803,6 +804,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_rv_last = -1.0e9
 	_rv_ang = 0.0
 	_rv_fly = [0.0, 0.0]
+	_rv_go = [0.0, 0.0]
 	reveal_w = 0.0
 	_pk_prev_state = ["", ""]
 	peak_width = 0.0
@@ -4952,6 +4954,7 @@ var _poc_cand_n: Array = [0, 0]
 var _poc_push_t: float = -100.0  # ... the last blow push it let through
 var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
 var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
+var reveal_high: bool = CamParams.REVEAL_HIGH_ON   # reveal-high: no reveal above CamParams.REVEAL_HIGH (a check puts the old way back)
 var pitch_ease: bool = CamParams.POC_PITCH_EASE   # pitch-ease: with one player too, the jump to an angled shot's height isn't taken as pace (a check puts the old way back)
 var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
 var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
@@ -7248,7 +7251,10 @@ func _peak_reduced(S: SimState) -> void:
 func _reveal_tick(S: SimState) -> void:
 	for i in range(2):
 		var f = _F[i]
-		var fast: bool = _body_speed(f) >= CamParams.REVEAL_SPEED and float(f.y) - WorldTerrain.groundY(S, f.x) > CamParams.REVEAL_LOW
+		var up: float = float(f.y) - WorldTerrain.groundY(S, f.x)
+		var going: bool = _body_speed(f) >= CamParams.REVEAL_SPEED and up > CamParams.REVEAL_LOW
+		var fast: bool = going and (not reveal_high or up < CamParams.REVEAL_HIGH * CamParams.BODY_H)   # (reveal-high: above it no ground is in the picture, so no reveal starts there; one already under way plays out as before, so the picture doesn't come back in on him mid-climb: Rendering's staged climb, 2026-12-15)
+		_rv_go[i] = float(_rv_go[i]) + DT if going else 0.0
 		_rv_fly[i] = float(_rv_fly[i]) + DT if fast else 0.0
 	if _rv_t < 0.0:
 		reveal_w = maxf(0.0, reveal_w - DT / CamParams.REVEAL_OUT)
@@ -7263,7 +7269,7 @@ func _reveal_tick(S: SimState) -> void:
 				break
 		return
 	_rv_t += DT
-	var running: bool = float(_rv_fly[_rv_slot]) > 0.0 and _pk_phase == "" and _sw_ticks < CamParams.SWING_SHOT_TICKS and not (e_slot == 1 - _rv_slot and e > 0.001)
+	var running: bool = float(_rv_go[_rv_slot]) > 0.0 and _pk_phase == "" and _sw_ticks < CamParams.SWING_SHOT_TICKS and not (e_slot == 1 - _rv_slot and e > 0.001)
 	if running and _rv_t < CamParams.REVEAL_IN + CamParams.REVEAL_HOLD:
 		reveal_w = minf(1.0, reveal_w + DT / CamParams.REVEAL_IN)
 	else:
