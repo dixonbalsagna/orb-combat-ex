@@ -1,0 +1,23 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -7,15 +7,15 @@
+   "places": 3,
+   "_places": "two seats and three places: five bodies, SimRoster.MAX_BODIES, with nothing lifted",
+   "pack": {
+-    "fodder":    {"fighter": "REFERENCE", "worth": 3, "speedMul": 0.8,
++    "fodder":    {"fighter": "REFERENCE", "worth": 3, "speedMul": 0.35,
+                   "blow": {"reachBh": 1.5, "windup": 14, "damage": 2, "flinchTicks": 6}, "guarded": {"reboundTicks": 4}},
+-    "bruiser":   {"fighter": "REFERENCE", "worth": 6, "speedMul": 0.7,
++    "bruiser":   {"fighter": "REFERENCE", "worth": 6, "speedMul": 0.3,
+                   "blow": {"reachBh": 1.5, "windup": 18, "damage": 4, "flinchTicks": 10}, "guarded": {"reboundTicks": 4}},
+-    "speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 1.0,
++    "speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 0.35,
+                   "blow": {"reachBh": 4.0, "windup": 12, "damage": 2, "flinchTicks": 8}, "guarded": {"reboundTicks": 4}},
+     "twoPlayers": {"toughMul": 1.0, "gapMul": 0.8}
+   },
+-  "_pack": "the page's kinds in two grades: fodder, and the grunt as a bruiser or a speedster. fighter: a bench or roster id (the training fighter until Art's weak-fighter body). worth: toughness. speedMul: of flat-out flight, in the fight (slower than the player). blow.damage: before the ordinary hit's stance rule (the trial's ruled arm: 2, 4, 2). windup: never shortened by the level. flinchTicks: how long the flinch's picture plays; the sim gates nothing with it (the picture's number). twoPlayers: with both seats played and up, each body's toughness x toughMul and the lane gap x gapMul",
++  "_pack": "the page's kinds in two grades: fodder, and the grunt as a bruiser or a speedster. fighter: a bench or roster id (the training fighter until Art's weak-fighter body). worth: toughness. speedMul: of flat-out flight, in the fight (slower than the player). At most 0.35: the body steers by a full push of this size, so above it the push passes the kick's 0.5 (kick.json stickOn) and every move starts at 80% of flat out, which made the circle a jitter at 30 to 40 bh a second; at 0.35 it keeps to its circle's own pace, a turn in about 4 s (Game Design, rulings-2026-12-14.md section 1; was 0.8, 0.7 and 1.0). blow.damage: before the ordinary hit's stance rule (the trial's ruled arm: 2, 4, 2). windup: never shortened by the level. flinchTicks: how long the flinch's picture plays; the sim gates nothing with it (the picture's number). twoPlayers: with both seats played and up, each body's toughness x toughMul and the lane gap x gapMul",
+   "play": {
+     "perPlayer": {"easy": 2, "medium": 3, "hard": 3},
+     "gapTicks": {"easy": 170, "medium": 125, "hard": 68},
