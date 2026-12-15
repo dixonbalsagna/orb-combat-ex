@@ -13,6 +13,7 @@
     { "check": "full_send_check", "plan": "keep", "nov": 8, "why": "the stick's full send (stick.json fullSend, on)" },
     { "check": "location_check", "plan": "keep", "nov": 10, "why": "where the computer leads the fight reads the line as it is now" },
     { "check": "morning_fixes_check", "plan": "keep", "nov": 6, "why": "the only check that a request which runs out says so (queue_expired); also what a fire-back costs" },
+    { "check": "own_ending_check", "plan": "keep", "nov": 90, "limit": 600, "why": "with the own-ending switch on, a person's full B or full right stick against an open rival ends the match with no finisher, or he holds on at the one chance; every other win, the computer's and the switch off start the finisher; over a network too" },
     { "check": "pace_check", "plan": "keep", "nov": 6, "why": "the computer matches the player's pace (paceMatch, on for Easy and Medium)" },
     { "check": "phrase_check", "plan": "keep", "nov": 9, "why": "the only check of DirPhrase (phrases.json, on)" },
     { "check": "press_answers_check", "plan": "keep", "nov": 6, "why": "the power and transform presses say what happened" },
