@@ -1,0 +1,43 @@
+diff --git a/sim/input/test/dash_handover_test.gd b/sim/input/test/dash_handover_test.gd
+index 482bc4e..58c7c45 100644
+--- a/sim/input/test/dash_handover_test.gd
++++ b/sim/input/test/dash_handover_test.gd
+@@ -18,6 +18,7 @@ func ok(c: bool, what: String) -> void:
+ func _init() -> void:
+ 	SimInputData.load_and_apply()
+ 	SimInputData.pin_switches_off()
++	SimShots.ballisticOverride = 0   # these rows are the energy model alone: Orb's state turns the ballistic model on, which moves a tap's carry
+ 	_sw(true)
+ 	_on()
+ 	_sim(true)
+@@ -25,6 +26,7 @@ func _init() -> void:
+ 	_off()
+ 	_sim(false)
+ 	_nine()
++	SimShots.ballisticOverride = -1
+ 	SimInputData.pin_switches_off()
+ 	print("dash_handover_test: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+@@ -170,6 +172,7 @@ func _carry(release_at: int, nine: bool = false) -> float:
+ 	hub.set_humans(true, false)
+ 	var su: Dictionary = hub.setup()
+ 	su["intro"] = false
++	su["horde"] = false   # one-on-one: a Pile-On (on in Orb's state) has a pack in the way
+ 	su["power"] = true
+ 	su["travel"] = 1.5
+ 	su["dash"] = nine
+diff --git a/sim/input/test/touch_glue_test.gd b/sim/input/test/touch_glue_test.gd
+index c06f939..655fabd 100644
+--- a/sim/input/test/touch_glue_test.gd
++++ b/sim/input/test/touch_glue_test.gd
+@@ -18,6 +18,10 @@ func ok(c: bool, what: String) -> void:
+ 
+ 
+ func _init() -> void:
++	# These rows are a one-on-one with the strike on B's cell as it ships on main: Orb's state plays Pile-On (a tap is a lunge at the pack) and turns the grab-and-charges trial on (B is a charge). This process puts both back (memory only).
++	SimHorde.data()
++	SimHorde.on_ = false
++	DirInterrupt.data()["grabCharge"] = {"enabled": false}
+ 	# Window 9b (World's opening band) puts the default planet's pair on a slope, past the middle band, where a tap is a taunt. The
+ 	# attack rows were written for a pair standing level, so this process keeps the opening they were written on (memory only).
+ 	# hub_test holds the rows for the opening the data ships.

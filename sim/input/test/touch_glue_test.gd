@@ -18,6 +18,10 @@ func ok(c: bool, what: String) -> void:
 
 
 func _init() -> void:
+	# These rows are a one-on-one with the strike on B's cell as it ships on main: Orb's state plays Pile-On (a tap is a lunge at the pack) and turns the grab-and-charges trial on (B is a charge). This process puts both back (memory only).
+	SimHorde.data()
+	SimHorde.on_ = false
+	DirInterrupt.data()["grabCharge"] = {"enabled": false}
 	# Window 9b (World's opening band) puts the default planet's pair on a slope, past the middle band, where a tap is a taunt. The
 	# attack rows were written for a pair standing level, so this process keeps the opening they were written on (memory only).
 	# hub_test holds the rows for the opening the data ships.

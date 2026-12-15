@@ -18,6 +18,7 @@ func ok(c: bool, what: String) -> void:
 func _init() -> void:
 	SimInputData.load_and_apply()
 	SimInputData.pin_switches_off()
+	SimShots.ballisticOverride = 0   # these rows are the energy model alone: Orb's state turns the ballistic model on, which moves a tap's carry
 	_sw(true)
 	_on()
 	_sim(true)
@@ -25,6 +26,7 @@ func _init() -> void:
 	_off()
 	_sim(false)
 	_nine()
+	SimShots.ballisticOverride = -1
 	SimInputData.pin_switches_off()
 	print("dash_handover_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -170,6 +172,7 @@ func _carry(release_at: int, nine: bool = false) -> float:
 	hub.set_humans(true, false)
 	var su: Dictionary = hub.setup()
 	su["intro"] = false
+	su["horde"] = false   # one-on-one: a Pile-On (on in Orb's state) has a pack in the way
 	su["power"] = true
 	su["travel"] = 1.5
 	su["dash"] = nine

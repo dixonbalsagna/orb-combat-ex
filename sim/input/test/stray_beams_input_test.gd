@@ -124,7 +124,13 @@ func _window() -> void:
 
 
 ## A stage 1 stick hold, let go while the target is held: it waits. `press` (north: Y, east: B, "": nothing) is pressed 8 ticks after the release.
-func _release_wait(press: String, drop_on_press: bool) -> Dictionary:
+func _release_wait(press: String, drop_on_press: bool, space: bool = false) -> Dictionary:
+	var bp: Dictionary = DirBeamPlay.data()   # the beam in space (beamPlays.space) has no wait to drop: these rows pin it, so they pass whatever the data says
+	var had_space: bool = bp.has("space")
+	var was_space = bp.get("space")
+	var sp_cfg: Dictionary = (was_space as Dictionary).duplicate() if was_space is Dictionary else {}
+	sp_cfg["enabled"] = space
+	bp["space"] = sp_cfg
 	var om: Dictionary = DirBeamMove.cfg()
 	var was = om.get("dropOnPress", false)
 	om["dropOnPress"] = drop_on_press
@@ -153,6 +159,10 @@ func _release_wait(press: String, drop_on_press: bool) -> Dictionary:
 	DirBeamPlay.setFrontForce(-1)
 	DirStick.setForce(-1)
 	om["dropOnPress"] = was
+	if had_space:
+		bp["space"] = was_space
+	else:
+		bp.erase("space")
 	SimCore.dispose(S)
 	after["_waiting"] = waiting
 	return after
@@ -166,3 +176,6 @@ func _released() -> void:
 	ok(none["_waiting"] and _beam(none) and not none.has("refused:replaced"), "released: with nothing pressed it still fires once the target is free: %s" % str(none.keys()))
 	var off: Dictionary = _release_wait("north", false)
 	ok(off["_waiting"] and not off.has("refused:replaced"), "released (control, dropOnPress off): the Y press drops nothing, as before: %s" % str(off.keys()))
+	# The beam in space: no wait (it fires releaseTell after the release, 6 ticks, before a press 8 ticks later), so there is nothing to drop and nothing is replaced.
+	var sp: Dictionary = _release_wait("north", true, true)
+	ok(_beam(sp) and not sp.has("refused:replaced"), "released (the beam in space): the beam fires on its own tell and the later Y press replaces nothing: %s" % str(sp.keys()))
