@@ -249454,6 +249454,70 @@
       }
     },
     {
+      "id": "director-ai-grabcharge-sees-missing",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "del": [
+            "/grabCharge/sees"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/grabCharge"
+      }
+    },
+    {
+      "id": "director-ai-grabcharge-sees-level-number",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/grabCharge/sees/medium": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/grabCharge/sees/medium"
+      }
+    },
+    {
+      "id": "director-ai-grabcharge-sees-stick-zero",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/grabCharge/sees/stickFromTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/grabCharge/sees/stickFromTicks"
+      }
+    },
+    {
+      "id": "director-ai-grabcharge-sees-unknown-level",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/grabCharge/sees/expert": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/grabCharge/sees/expert"
+      }
+    },
+    {
       "id": "director-ai-brinkhunt-close-wrong-type",
       "schema": "director-ai.schema.json",
       "mutate": [

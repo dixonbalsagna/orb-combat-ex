@@ -314,6 +314,19 @@ static func spendCharge(f) -> void:
 	_clear(f)
 
 
+## The charge of the stick's that shows on o in this brawl, for the computer's answer (DirBrawl._aiVsHold): {start (the live tick of its request), let (let go, and not landed yet, at stage 2 or more)}, or {}.
+static func showing(ex, o) -> Dictionary:
+	if not on():
+		return {}
+	var st: int = _g(o, ST_ON)
+	if st == 1 or st == 2:
+		return {"start": _g(o, ST_AT) - 1, "let": o.input == null or not o.input.rsHeld or o.input.rsRelease}
+	var b = _beat(ex, o)
+	if b != null and int(b.args.get("stickL", 0)) >= 2 and DirBrawl._g(o, DirBrawl.LINE) == 1:
+		return {"start": _g(o, ST_AT) - 1, "let": true}
+	return {}
+
+
 ## How long this hold has run, in live ticks.
 static func heldFor(S: SimState, o) -> int:
 	return DirBrawl._now(S) - (_g(o, ST_AT) - 1)

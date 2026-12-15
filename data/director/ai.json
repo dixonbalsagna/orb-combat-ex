@@ -50,7 +50,11 @@
     "holdGrab": {"closeIn": false, "share": 0.35, "notTwiceRunning": true},
     "holdOther": {
       "_note": "the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands",
-      "easy": [0.5, 0.3, 0.2], "medium": [0.55, 0.3, 0.15], "hard": [0.6, 0.3, 0.1]
+      "easy": [0.5, 0.3, 0.2], "medium": [1, 0, 0], "hard": [0.6, 0.3, 0.1]
+    },
+    "sees": {
+      "_note": "The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl",
+      "easy": false, "medium": true, "hard": true, "stickFromTicks": 28
     }
   },
   "idleDummy": {"roles": ["reference"], "skips": ["holdAnswer", "perfectVsHeavy"], "_note": "The idle training dummy (Game Design, docs/design/gauntlet-plan.md, 2026-11-23; sim/director/brawl.gd idleDummy): a computer body whose fighter role is listed in roles, against a player, skips the answers listed in skips: holdAnswer (it never draws, notes, grabs or slips against a visible hold) and perfectVsHeavy (it never perfect-blocks a B heavy, so a held charge always connects in practice; blocking a full charge is learned against the standard-AI dummy or a guard toggle). An idle dummy is there to be hit, to practise holds, launches and charges, and for Tools' dummy scenes. Against another computer (Tools' AI pairings) the reference fighter is the yardstick and plays as the fighters do. Only the dummy set to \"standard AI\" (modes.md's training toggles) answers a player, at its level's numbers; Training's setup names that dummy when the mode is built. Empty roles: no idle dummy"},

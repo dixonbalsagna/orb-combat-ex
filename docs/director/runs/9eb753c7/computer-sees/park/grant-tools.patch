@@ -1,0 +1,104 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 84bfab218..8e6ed2aff 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -249453,6 +249453,70 @@
+         "pointer": "/levels/easy/brinkHunt/close"
+       }
+     },
++    {
++      "id": "director-ai-grabcharge-sees-missing",
++      "schema": "director-ai.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/ai.json",
++          "del": [
++            "/grabCharge/sees"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/grabCharge"
++      }
++    },
++    {
++      "id": "director-ai-grabcharge-sees-level-number",
++      "schema": "director-ai.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/ai.json",
++          "set": {
++            "/grabCharge/sees/medium": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/grabCharge/sees/medium"
++      }
++    },
++    {
++      "id": "director-ai-grabcharge-sees-stick-zero",
++      "schema": "director-ai.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/ai.json",
++          "set": {
++            "/grabCharge/sees/stickFromTicks": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/grabCharge/sees/stickFromTicks"
++      }
++    },
++    {
++      "id": "director-ai-grabcharge-sees-unknown-level",
++      "schema": "director-ai.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/ai.json",
++          "set": {
++            "/grabCharge/sees/expert": true
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/grabCharge/sees/expert"
++      }
++    },
+     {
+       "id": "director-ai-brinkhunt-close-wrong-type",
+       "schema": "director-ai.schema.json",
+diff --git a/tools/fixtures/virtual/data/director/ai.json b/tools/fixtures/virtual/data/director/ai.json
+index 7c33ef2c8..489b51413 100644
+--- a/tools/fixtures/virtual/data/director/ai.json
++++ b/tools/fixtures/virtual/data/director/ai.json
+@@ -11,6 +11,7 @@
+   "beamAnswer": 0.35,
+   "_beamAnswer": "kept for readers of the old shape: the medium level's value. The director reads levels.<level>.beamAnswer",
+   "sigPick": 0.025,
++  "grabCharge": {"set": {}, "holdGrab": {"closeIn": false, "share": 0.35, "notTwiceRunning": true}, "holdOther": {"easy": [0.5, 0.3, 0.2], "medium": [1, 0, 0], "hard": [0.6, 0.3, 0.1]}, "sees": {"easy": false, "medium": true, "hard": true, "stickFromTicks": 28}},
+   "reactTicks": 12,
+   "answerTicks": 12,
+   "brawlExit": {
+diff --git a/tools/schemas/director-ai.schema.json b/tools/schemas/director-ai.schema.json
+index 3a35d426c..d4d018b59 100644
+--- a/tools/schemas/director-ai.schema.json
++++ b/tools/schemas/director-ai.schema.json
+@@ -2182,9 +2182,10 @@
+       "properties": {
+         "set": {"type": "object", "propertyNames": {"pattern": "^(_.*|[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+)$"}},
+         "holdGrab": {"type": "object", "properties": {"closeIn": {"type": "boolean"}, "share": {"type": "number", "minimum": 0, "maximum": 1}, "notTwiceRunning": {"type": "boolean"}}, "required": ["closeIn", "share", "notTwiceRunning"], "patternProperties": {"^_": true}, "additionalProperties": false},
+-        "holdOther": {"type": "object", "properties": {"easy": {"$ref": "#/$defs/three"}, "medium": {"$ref": "#/$defs/three"}, "hard": {"$ref": "#/$defs/three"}}, "required": ["easy", "medium", "hard"], "patternProperties": {"^_": true}, "additionalProperties": false}
++        "holdOther": {"type": "object", "properties": {"easy": {"$ref": "#/$defs/three"}, "medium": {"$ref": "#/$defs/three"}, "hard": {"$ref": "#/$defs/three"}}, "required": ["easy", "medium", "hard"], "patternProperties": {"^_": true}, "additionalProperties": false},
++        "sees": {"type": "object", "description": "The levels at which the computer sees every charge, either hand, in a brawl or out of one (rulings-2026-12-13.md section 8); stickFromTicks: the live ticks from which the right stick's hold counts as one.", "properties": {"easy": {"type": "boolean"}, "medium": {"type": "boolean"}, "hard": {"type": "boolean"}, "stickFromTicks": {"type": "integer", "minimum": 1}}, "required": ["easy", "medium", "hard", "stickFromTicks"], "patternProperties": {"^_": true}, "additionalProperties": false}
+       },
+-      "required": ["set", "holdGrab", "holdOther"],
++      "required": ["set", "holdGrab", "holdOther", "sees"],
+       "patternProperties": {"^_": true},
+       "additionalProperties": false
+     },

@@ -991,6 +991,94 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 		ok(float(tapped.dmg) == 0.0 and not (tapped.ends as Array).is_empty() and int(tapped.ends[0][1]) == 3 and String(tapped.ends[0][2]) == "brawl left", "%s, he leaves: lost with the brawl, as ever (%s)" % [tp[3], str(tapped.ends)])
 
 
+## Section 8: one charge held by `hand` to `rel` against the computer at `level`, its chance of an answer set to `chance`: "brawl" (in reach from the start), "planted" (from 8 bh), "carried" (in a brawl that ends at 30, 2.8 bh apart at the
+## release). Whether the charge was still his to let go, whether the blow hurt it, and what it did: [whole, hurt, slips, slips with no frames, what it noted of him on that hand].
+func _seen(seed: int, hand: String, where: String, level: String, chance: float, rel: int) -> Array:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(seed, 8.0 if where == "planted" else 0.0, true, level)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var bl: Dictionary = DirAI.lv().brawl
+	var was = bl.holdAnswer
+	bl["holdAnswer"] = chance
+	var r := {"whole": false}
+	_play(S, rel + 50, func(t, S2, r2):
+		var i := SimIntent.new()
+		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+		if hand == "b":
+			i.sig = t == 0
+			i.sigHeld = t < rel
+		else:
+			i.rsStart = t == 0
+			i.rsHeld = t < rel
+			i.rsRelease = t == rel
+			i.rsDir = SimStrikeRead.RIGHT if toC >= 0.0 else SimStrikeRead.LEFT
+			i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
+		if where == "carried" and t == 30 and DirBrawl.exOf(S2) != null and DirBrawl.isBrawl(DirBrawl.exOf(S2)):
+			DirBrawl.end(S2, DirBrawl.exOf(S2), "apart")
+		if where == "carried" and t == rel - 1:
+			C.x = SimWrap.wrap(P.x + toC * (float(DirData.contact().offset) + 2.8 * DirInterrupt.BH))
+		if t == rel - 1:
+			r2["whole"] = DirBrawl.inPlace(P) or (DirBrawl.exOf(S2) != null and (not DirBrawl.winding(S2, P).is_empty() or DirStick.holding(P)))
+		return [i, null], r)
+	var hurt: float = 0.0
+	var slips: int = 0
+	var bare: int = 0
+	for e in r.ev:
+		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and String(e[2]) != "guard" and int(e[0]) >= rel:
+			hurt += float(e[7])
+		elif String(e[1]) == "cue" and String(e[2]) == "hold_dodge" and int(e[4]) == 1:
+			slips += 1
+			bare += 1 if String(e[3]) == "slip_no_frames" else 0
+	var noted: int = DirBrawl._seeG(P, DirBrawl.SEE_STICK) if hand == "stick" else DirBrawl._hvG(P, 0)
+	bl["holdAnswer"] = was
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return [bool(r.whole), hurt > 0.0, slips, bare, noted]
+
+
+func _seenRows(tries: int) -> void:
+	for c in [["b", "planted", 50], ["stick", "planted", 50], ["b", "carried", 50], ["stick", "carried", 50], ["stick", "brawl", 34]]:
+		for chance in [1.0, 0.0]:
+			var whole: int = 0
+			var hurt: int = 0
+			var slips: int = 0
+			var bare: int = 0
+			for sd in range(1, tries + 1):
+				var x: Array = _seen(sd, c[0], c[1], "medium", chance, c[2])
+				if not bool(x[0]):
+					continue   # it took the charge from him first, in its own play
+				whole += 1
+				hurt += 1 if bool(x[1]) and int(x[3]) == 0 else 0
+				slips += 1 if int(x[2]) > 0 else 0
+				bare += int(x[3])
+			if chance == 1.0:
+				ok(whole * 4 >= tries and hurt == 0 and slips > 0, "Medium, always answering: %s let go %s, %d of %d tries still his to let go: it meets nothing (%d hurt it, %d slips, %d past the slip's own rule)" % [c[0], c[1], whole, tries, hurt, slips, bare])
+			else:
+				ok(whole * 4 >= tries and slips == 0 and hurt > 0, "... never answering: no slip (%d), and it hurts in %d of %d" % [slips, hurt, whole])
+	var early: int = 0
+	for sd in range(1, tries + 1):
+		var y: Array = _seen(sd, "stick", "brawl", "medium", 1.0, 20)
+		early += 1 if int(y[2]) > 0 or int(y[4]) != 0 else 0
+	ok(early == 0, "the stick let go before stage 2 is never slipped or counted (%d of %d)" % [early, tries])
+	var easy: int = 0
+	for sd in range(1, tries + 1):
+		for h in ["b", "stick"]:
+			var z: Array = _seen(sd, h, "planted", "easy", 1.0, 50)
+			easy += 1 if int(z[2]) > 0 or (h == "stick" and int(z[4]) != 0) else 0
+	ok(easy == 0, "Easy is as it was: a charge planted at range is never answered (%d of %d)" % [easy, 2 * tries])
+	# the hands counted apart
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(11, 0.0, true, "medium")
+	var P = S.fighters[0]
+	var by: Dictionary = {"windowTicks": 300, "byCount": [0.1, 0.2, 0.3]}
+	var got: Array = [DirBrawl._seeShare(P, false, 100, by), DirBrawl._seeShare(P, true, 150, by), DirBrawl._seeShare(P, true, 200, by), DirBrawl._seeShare(P, false, 250, by), DirBrawl._seeShare(P, true, 250, by), DirBrawl._seeShare(P, true, 700, by)]
+	ok(str(got) == str([0.1, 0.1, 0.2, 0.2, 0.3, 0.1]) and DirBrawl._seeSame(P, true, 709) == 700 and DirBrawl._seeSame(P, true, 730) == 730, "each hand's holds are counted apart, and one hold read on two clocks is one hold (%s)" % str(got))
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	DirAI.level = ""
+
+
 ## The stick's hold in reach, his energy enough for its first stage only (so it is full there), and the rival's medium at `mAt`.
 func _stickFull(gcOn: int, mAt: int) -> Dictionary:
 	DirInterrupt.setGrabChargeForce(gcOn)
@@ -1418,6 +1506,7 @@ func _init() -> void:
 			break
 	ok(met >= 0 and int(metR.ends[0][1]) == 2 and not bool(metR.left), "B let go and met on its way in by the rival's flight strike says so (pressed %d ticks before the release: %s)" % [met, str(metR.get("ends", []))])
 	_chasedRows(not quick and g7Off)
+	_seenRows(10 if quick or not g7Off else 50)
 	ok(_whyK(kX, 30) == "1 flight strike", "a stick's charge that meets a flight strike is thrown, not lost, and says what it met (%s)" % _whyK(kX, 30))
 	var bApart: Dictionary = _keepStick(1, "apart", 40, 80, "", true)
 	var bLeft: Dictionary = _keepStick(1, "left", 40, 80, "", true)

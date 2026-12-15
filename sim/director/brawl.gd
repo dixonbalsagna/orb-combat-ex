@@ -2615,12 +2615,21 @@ static func _aiVsHold(S: SimState, ex, f, o, i: SimIntent, bl: Dictionary, slot:
 		return false
 	if idleDummy(f, o, "holdAnswer"):
 		return false   # the idle training dummy is there to be hit: it never draws, notes or answers a hold
-	if not _windOn(o) or _g(o, KIND) != BIG or _g(o, FLAV) != 0:
+	var sees: bool = aiSees()
+	if sees and _aiArrived(S, ex, f, o, i):
+		return true   # a charge it weighed outside a brawl has come in on it
+	var fist: bool = _windOn(o) and _g(o, KIND) == BIG and _g(o, FLAV) == 0
+	if not fist and sees:
+		return _aiVsStick(S, ex, f, o, i, ha)
+	if not fist:
 		return false
 	var let: bool = _g(o, CHG) == 3 or not _down(o, BIG)   # let go: his blow is on its way, or goes as this tick plays
 	if DirGrapple.holds(f) or DirGrapple.holds(o):
 		return false   # a tell or a clinch is the grapple's
 	var oh: int = _g(o, HOLD_AT)
+	if sees:
+		oh = _seeSame(o, false, oh)   # (one carried out of a brawl and taken in by the next is the same hold, with the same draws)
+		slot = S.fighters.find(f) & 1
 	if _now(S) - oh < int(DirAI.skill().get("reactTicks", 14)):
 		return false
 	if _hvG(o, 0) != oh + 1 and let:
@@ -2654,6 +2663,185 @@ static func _aiVsHold(S: SimState, ex, f, o, i: SimIntent, bl: Dictionary, slot:
 	return true
 
 
+# ---------------------------------------------------------------- the computer sees every charge (Game Design, rulings-2026-12-13.md section 8; ai.json grabCharge.sees; behind grabCharge)
+# Until now it was asked about B, inside a brawl. At a level that sees, the same question is asked of either hand, and of a charge held outside a brawl (planted at range, planted beside it, or carried out of one): the same chances by how
+# many he's shown lately, each hand counted apart, one draw a hold. Outside a brawl nothing is done while he holds; what was drawn is done as the blow comes: a slip as it arrives, its step back or its guard while it's on its way.
+
+## Its record, a block at the end of the director's per-fighter integers, after the own ending's slot (DirExchange.ownKo): written only at a level that sees, with the switch on. (The Pile-On's block sits there too: it has no charge, so it never writes this.)
+const SEE_STICK: int = 0   # on him: the starts of his last three visible holds of the stick, newest first, plus 1 (B's are HV's)
+const SEE_OUT: int = 3     # on the computer: the hold outside a brawl it has weighed: its start, plus 1
+const SEE_ANS: int = 4     # ... and what it drew: 0 nothing, 1 slip, 2 give ground, 3 guard
+const SEE_GRAB: int = 5    # ... the start of the last hold of either hand it answered with a grab, plus 1
+const SEE_N: int = 6
+const SAME_HOLD: int = 14  # one hold's start, read again on another clock, is within this of itself (a hit-stop moves it; two holds never start this close)
+
+
+static func aiSees() -> bool:
+	if not DirInterrupt.grabChargeOn():
+		return false
+	return bool(DirAI.skill().get("grabCharge", {}).get("sees", {}).get(_aiLevel(), false))
+
+
+static func _aiLevel() -> String:
+	return DirAI.level if DirAI.level != "" else String(DirAI.skill().level)
+
+
+static func _seeB() -> int:
+	return DirHorde._tb() + 1
+
+
+static func _seeG(f, k: int) -> int:
+	var i: int = _seeB() + k
+	return f.act.dirI[i] if i < f.act.dirI.size() else 0
+
+
+static func _seeS(f, k: int, v: int) -> void:
+	DirPlane._size(f)
+	if f.act.dirI.size() < _seeB() + SEE_N:
+		f.act.dirI.resize(_seeB() + SEE_N)
+	f.act.dirI[_seeB() + k] = v
+
+
+static func _seeLast(o, stick: bool, k: int) -> int:
+	return (_seeG(o, SEE_STICK + k) if stick else _hvG(o, k)) - 1
+
+
+## The hold's start as it was first noted, when this is that hold still; else as given.
+static func _seeSame(o, stick: bool, start: int) -> int:
+	var last: int = _seeLast(o, stick, 0)
+	return last if last >= 0 and absi(start - last) <= SAME_HOLD else start
+
+
+## The chance of an answer to his hold `start` (its own, _seeSame), noting it on him first: its level's holdAnswer, by how many he's shown on this hand.
+static func _seeShare(o, stick: bool, start: int, ha) -> float:
+	if not stick:
+		return _holdShare(o, start, ha)
+	if _seeLast(o, true, 0) != start:
+		_seeS(o, SEE_STICK + 2, _seeG(o, SEE_STICK + 1))
+		_seeS(o, SEE_STICK + 1, _seeG(o, SEE_STICK))
+		_seeS(o, SEE_STICK, start + 1)
+	if not (ha is Dictionary):
+		return float(ha)
+	var by: Array = ha.get("byCount", [])
+	if by.is_empty():
+		return 0.0
+	var n: int = 0
+	for k in range(3):
+		var t: int = _seeLast(o, true, k)
+		n += 1 if t >= 0 and start - t < int(ha.get("windowTicks", 300)) else 0
+	return float(by[mini(n, by.size()) - 1])
+
+
+## Whether it answers his hold: one draw a hold, each hand's own.
+static func _seeDraws(S: SimState, o, stick: bool, start: int, slot: int, ha) -> bool:
+	var share: float = _seeShare(o, stick, start, ha)
+	return share > 0.0 and SimRng.keyed(int(S.game.seed), "brawl.holdAnswerStick" if stick else "brawl.holdAnswer", start * 2 + slot) < share
+
+
+## f answered his last hold of either hand before `start` with a grab.
+static func _seeGrabbedLast(f, o, start: int) -> bool:
+	var prev: int = -1
+	for stick in [false, true]:
+		for k in range(3):
+			var t: int = _seeLast(o, stick, k)
+			if t >= 0 and t < start - SAME_HOLD:
+				prev = maxi(prev, t)
+	return prev >= 0 and (_seeG(f, SEE_GRAB) == prev + 1 or _hvG(f, GC_GRAB) == prev + 1)
+
+
+## The stick's hold has reached its stage 2: by its clock (sees.stickFromTicks), and in his state too. (The computer's input comes before the
+## stick's own tick, so on the tick the clock gets there the stage, and whether it's full, are still the last tick's: a grab chosen then
+## met a charge full a moment later, and the grab lost.)
+static func _seeStage(S: SimState, o, start: int) -> bool:
+	return _now(S) - start >= int(DirAI.skill().get("grabCharge", {}).get("sees", {}).get("stickFromTicks", 28)) and DirBeamMove.stage(o) >= 2
+
+
+## The right stick's charge in a brawl, from its stage 2 (stickFromTicks): answered as B's is. Let go sooner it's a blow like any other, never drawn for or counted.
+static func _aiVsStick(S: SimState, ex, f, o, i: SimIntent, ha) -> bool:
+	var sh: Dictionary = DirStick.showing(ex, o)
+	if sh.is_empty() or DirGrapple.holds(f) or DirGrapple.holds(o):
+		return false
+	var start: int = _seeSame(o, true, int(sh.start))
+	if _seeLast(o, true, 0) != start and (bool(sh.let) or not _seeStage(S, o, int(sh.start))):
+		return false   # not seen yet: only a hold still held, at its stage 2
+	var slot: int = S.fighters.find(f) & 1
+	if not _seeDraws(S, o, true, start, slot, ha):
+		return false
+	_s(f, AI_GUARD, 0)
+	_s(f, AI_LEFT, 0)
+	_s(f, HELD_P, 0)
+	i.guard = false
+	return _aiHoldGC(S, ex, f, o, i, start, slot, bool(sh.let))
+
+
+## Each tick of the computer's input outside a brawl: it weighs a charge he holds there once its reaction has passed (B's reactTicks, the stick's stage 2), if he's holding it still. True when its answer has this tick's input: his blow is on its
+## way, and it guards, or steps back. A slip waits for the blow to arrive (_aiArrived).
+static func aiSeesOut(S: SimState, f, i: SimIntent) -> bool:
+	if not aiSees():
+		return false
+	var o = rivalOf(S, f)
+	var ha = DirAI.lv().get("brawl", {}).get("holdAnswer", 0.0)
+	if (not (ha is Dictionary) and float(ha) <= 0.0) or idleDummy(f, o, "holdAnswer"):
+		return false
+	var k: int = _hvG(o, GC_IPK)
+	if inPlace(o) and ((k & GC_BRAWL) == 0 or (k & GC_CHASE) == 0):   # (held there; not one let go in a brawl and about to go after it)
+		var stick: bool = (k & 3) == 2
+		var n: int = S.tick - (_hvG(o, GC_IP) - 1)
+		var sees: Dictionary = DirAI.skill().get("grabCharge", {}).get("sees", {})
+		if (not _seeStage(S, o, _now(S) - n) if stick else n < int(DirAI.skill().get("reactTicks", 14))) or not (o.input.rsHeld if stick else _down(o, BIG)):
+			return false
+		var start: int = _seeSame(o, stick, _now(S) - n)
+		if _seeG(f, SEE_OUT) != start + 1:
+			var slot: int = S.fighters.find(f) & 1
+			var ans: int = 0
+			if _seeDraws(S, o, stick, start, slot, ha):
+				var w: Array = DirAI.skill().get("grabCharge", {}).get("holdOther", {}).get(_aiLevel(), [1.0, 0.0, 0.0])
+				var r: float = SimRng.keyed(int(S.game.seed), "brawl.holdAnswerOther", start * 2 + slot) * (float(w[0]) + float(w[1]) + float(w[2]))
+				ans = 1 if r < float(w[0]) else (2 if r < float(w[0]) + float(w[1]) else 3)
+			_seeS(f, SEE_OUT, start + 1)
+			_seeS(f, SEE_ANS, ans)
+		return false
+	if _seeG(f, SEE_OUT) == 0:
+		return false
+	if inPlace(o) or (DirBands.pending(o) and ((k & GC_BGO) != 0 or DirStick.carried(o) or DirStick.pending(o))):
+		match _seeG(f, SEE_ANS):
+			2:
+				i.mx = -SimMathx.jsign(SimWrap.sdx(f.x, o.x))
+				f.ai.st = 0.0
+				return true
+			3:
+				i.guard = true
+				f.ai.st = 1.0
+				return true
+		return false
+	_seeS(f, SEE_OUT, 0)   # he let it go into nothing, or lost it
+	_seeS(f, SEE_ANS, 0)
+	return false
+
+
+## A charge it weighed outside a brawl has come in: his blow began this one, and it's on its way. What it drew: the slip as it lands (_aiHoldDodge, with the slip's own rule), its step back, or its guard, until the blow has landed. Once he has no
+## such blow the record goes.
+static func _aiArrived(S: SimState, ex, f, o, i: SimIntent) -> bool:
+	if _seeG(f, SEE_OUT) == 0 or inPlace(o):
+		return false
+	var ans: int = _seeG(f, SEE_ANS)
+	if ex.A != o or S.tick - _g(o, ARR_AT) > int(cfg().chargeClose.maxTicks) + int(cfg().heavy.charge.landTicks) or _g(o, LINE) == 0 or ans == 0:
+		_seeS(f, SEE_OUT, 0)
+		_seeS(f, SEE_ANS, 0)
+		return false
+	_s(f, AI_GUARD, 0)
+	_s(f, AI_LEFT, 0)
+	_s(f, HELD_P, 0)
+	i.guard = ans == 3
+	if ans == 1:
+		_aiHoldDodge(S, ex, f, o)
+	elif ans == 2:
+		_s(f, AI_GIVE, 1)
+	else:
+		f.ai.st = 1.0
+	return true
+
+
 ## The answer to a visible hold under grabCharge (Game Design's G7, grab-and-charges.md; ai.json grabCharge.holdGrab and .holdOther). It
 ## grabs only from inside the catch's reach and before the charge is full, at holdGrab.share (one keyed draw a hold, brawl.holdAnswerGrab),
 ## never answering two holds running (its catch path's grab on a heavy counts too, DirGrapple.aiInput), and with holdGrab.closeIn false it
@@ -2663,10 +2851,12 @@ static func _aiHoldGC(S: SimState, ex, f, o, i: SimIntent, oh: int, slot: int, l
 	var g: Dictionary = DirAI.skill().get("grabCharge", {})
 	var hg: Dictionary = g.get("holdGrab", {})
 	var seed: int = int(S.game.seed)
-	if not let and not chargeFull(S, o) and DirGrapple.canCatch(S, f, o) and SimRng.keyed(seed, "brawl.holdAnswerGrab", oh * 2 + slot) < float(hg.get("share", 0.0)) and not (bool(hg.get("notTwiceRunning", false)) and grabbedLastHold(f, o, oh)):
+	if not let and not chargeFull(S, o) and DirGrapple.canCatch(S, f, o) and SimRng.keyed(seed, "brawl.holdAnswerGrab", oh * 2 + slot) < float(hg.get("share", 0.0)) and not (bool(hg.get("notTwiceRunning", false)) and (_seeGrabbedLast(f, o, oh) if aiSees() else grabbedLastHold(f, o, oh))):
 		if DirGrapple.inReach(f, o):
 			if _free(S, f):
 				_hvGrab(f, oh + 1)
+				if aiSees():
+					_seeS(f, SEE_GRAB, oh + 1)
 				i.context = true   # the catch
 			return true
 		if bool(hg.get("closeIn", false)):

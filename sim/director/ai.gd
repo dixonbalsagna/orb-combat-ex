@@ -78,6 +78,8 @@ static func aiInput(S: SimState, f) -> void:
 	if DirZip.zipping(f):
 		DirZip.aiZipping(S, f, i)   # its own zip: LT stays down, and the stick is its exit
 		return
+	if DirBrawl.aiSeesOut(S, f, i):
+		return   # a charge on its way at it, and its answer has its input
 	# The stance numbers are data (ai.json stance); the constants below stand in when the block is missing.
 	var stn: Dictionary = skill().get("stance", {})
 	var cir: Dictionary = stn.get("circle", {})
