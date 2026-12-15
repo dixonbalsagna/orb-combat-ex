@@ -1,0 +1,26 @@
+diff --git a/render/tools/horde_draw_check.gd b/render/tools/horde_draw_check.gd
+--- a/render/tools/horde_draw_check.gd
++++ b/render/tools/horde_draw_check.gd
+@@ -10,7 +10,8 @@
+ ##    frames the empty seat parked straight up until Camera's horde part, so the ground is off the screen and no picture is asked for. A picture
+ ##    that has settled lies in Animation's lying pose (RenderAnim.lying_pose) on an upright pivot; with the horde poses off, laid on its side;
+ ## 5. the warm-up: every shader the horde's bodies and pictures draw is one a plain match draws, or one RenderWarmup draws at boot;
+-## 6. switch off: a match without the horde builds no pictures and has no away body.
++## 6. switch off: a match without the horde (named a Versus match: in Orb's full state one that names no mode is a Pile-On) builds no pictures
++##    and has no away body.
+ ## Runs: alone (seat 2 empty, away) for 2,400 ticks; two players for 1,800 ticks, seat 2 leaving at 600 and back at 1,000; two players with the
+ ## horde poses off (RenderAnim.horde_poses, as --no-horde-poses) for 900 ticks; two players on match seed 7 for 900 ticks, both seats throughout (of the
+ ## eleven seeds read over whole runs, the most fallen pictures in view at once: 46, at tick 634).
+@@ -175,8 +176,10 @@
+ 
+ func _run() -> void:
+ 	await process_frame
+-	# 6, and the plain match's shaders: a match without the horde
+-	main.start_match(4, {"p1": true, "p2": true})
++	# 6, and the plain match's shaders: a match without the horde, named so (in Orb's full state a match that names no mode is a Pile-On)
++	var plain_su: Dictionary = main._match_setup(4)
++	plain_su["horde"] = false
++	main.start_match(4, {"p1": true, "p2": true}, plain_su)
+ 	var plain: Dictionary = {}
+ 	for t in range(240):
+ 		main.frame(1.0 / 60.0)
