@@ -10648,6 +10648,8 @@ const SETS := {
 		"_test_target_body",     # the body turns and nods to Encounter's target, the part of Pile-On changing most
 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
+		"_test_pack_reel",       # a struck pack body's reels and
+		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
 		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
