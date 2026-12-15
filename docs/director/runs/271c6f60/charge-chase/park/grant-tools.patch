@@ -1,0 +1,88 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index e71aa3487..84bfab218 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -249591,6 +249591,54 @@
+         "pointer": "/brawl/flurry/runBy/heavy"
+       }
+     },
++    {
++      "id": "director-interrupts-chargeclose-left-negative",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "set": {
++            "/brawl/chargeClose/leftBh": -1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/brawl/chargeClose/leftBh"
++      }
++    },
++    {
++      "id": "director-interrupts-chargeclose-left-over",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "set": {
++            "/brawl/chargeClose/leftBh": 12.5
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/brawl/chargeClose/leftBh"
++      }
++    },
++    {
++      "id": "director-interrupts-chargeclose-unknown-key",
++      "schema": "director-interrupts.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/interrupts.json",
++          "set": {
++            "/brawl/chargeClose/awayBh": 3
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/brawl/chargeClose/awayBh"
++      }
++    },
+     {
+       "id": "director-interrupts-brawlr2-runby-underscore-key-ok",
+       "schema": "director-interrupts.schema.json",
+diff --git a/tools/fixtures/virtual/data/director/interrupts.json b/tools/fixtures/virtual/data/director/interrupts.json
+index a11316c86..5e89ac5aa 100644
+--- a/tools/fixtures/virtual/data/director/interrupts.json
++++ b/tools/fixtures/virtual/data/director/interrupts.json
+@@ -163,6 +163,7 @@
+   },
+   "brawl": {
+     "enabled": true,
++    "chargeClose": {"enabled": true, "firstBh": 3, "fullBh": 6, "leftBh": 3, "maxTicks": 12},
+     "interrupts": [
+       "perfect_block",
+       "reversal"
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index ef770095b..51496c83d 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -3518,6 +3518,12 @@
+               "type": "number",
+               "minimum": 0
+             },
++            "leftBh": {
++              "type": "number",
++              "minimum": 0,
++              "maximum": 12,
++              "description": "How far a charge let go reaches after a rival who paid to leave the brawl (a dodge or a boost, the stick away), in body heights, whatever its stage."
++            },
+             "maxTicks": {
+               "type": "integer",
+               "minimum": 1

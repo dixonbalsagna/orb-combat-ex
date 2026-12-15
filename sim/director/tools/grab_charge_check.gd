@@ -850,6 +850,147 @@ func _handTick(how: String, at: int, hand: int, off: int) -> Dictionary:
 	return r
 
 
+## A charge held in a brawl (hand "b" or "stick") and let go at `rel`, the rival 1.5 bh past striking distance then, so the blow has a way to go; `d` ticks later (or before) he goes by `how`: "apart" (put `bh` away, and the brawl ended as it ends
+## when they drift apart), "strike" (his flight strike X), "dodge" (LT, the stick away), "boost" (the boost, the stick away), "flat" (LT held as a pad sends it: the dodge, the boost and the dash), "burst", "" (he stays); he keeps the stick away. follow: the player flies at him from then on. What it landed, what he landed, how the player's wind-up ended, for how long
+## he was open, and how far off the rival was at the release.
+## tier: his own (at base the stick has two stages, so stage 3 is a higher tier's).
+func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(11, 0.0, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	P.tier = tier
+	var r := {"gap": 0.0}
+	_play(S, rel + 90, func(t, S2, r2):
+		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+		var i := SimIntent.new()
+		var j := SimIntent.new()
+		var place: Callable = func(far: float) -> void: C.x = SimWrap.wrap(P.x + toC * (float(DirData.contact().offset) + far * DirInterrupt.BH))
+		if hand == "b":
+			i.sig = t == 0
+			i.sigHeld = t < rel
+		else:
+			i.rsStart = t == 0
+			i.rsHeld = t < rel
+			i.rsRelease = t == rel
+			i.rsDir = SimStrikeRead.RIGHT if toC >= 0.0 else SimStrikeRead.LEFT
+			i.rsLevel = 3 if t >= 46 else (2 if t >= 28 else (1 if t >= 12 else 0))
+		if t == mini(rel, rel + d) - 1 and d >= 0:
+			place.call(1.5)
+		if t == rel - 1:
+			r2["gapWas"] = _gapBh(S2)
+		if t == rel:
+			r2["gap"] = _gapBh(S2)
+		if t == rel + d:
+			match how:
+				"apart":
+					place.call(bh)
+					if DirBrawl.exOf(S2) != null:
+						DirBrawl.end(S2, DirBrawl.exOf(S2), "apart")
+				"strike":
+					j.dodge = true
+					j.light = true
+					j.mx = -toC
+				"dodge", "flat":
+					j.dodge = true
+				"burst":
+					DirInterrupt.burst(S2, C)
+		if (how == "dodge" or how == "boost" or how == "flat") and t >= rel + d:
+			j.mx = toC
+			j.sprint = how != "dodge"
+			j.dash = how == "flat"
+			r2["gaps"] = (r2.get("gaps", []) as Array) + [_gapBh(S2)]
+		if follow and t >= rel + d:
+			i.mx = toC
+		if how == "strike" and t >= rel + d and t < rel + d + 40:
+			j.stanceMask = 8
+			j.dodgeHeld = true
+		return [i, j], r)
+	r["land"] = -1
+	r["dmg"] = 0.0
+	r["took"] = 0.0
+	r["ends"] = []
+	r["why"] = ""
+	r["open"] = 0
+	for e in r.ev:
+		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and int(r.land) < 0 and int(e[0]) >= rel:
+			r["land"] = int(e[0])
+			r["dmg"] = float(e[7])
+		elif String(e[1]) == "damage" and int(e[5]) == 1 and int(e[6]) == 0:
+			r["took"] = float(r.took) + float(e[7])
+		elif String(e[1]) == "cue" and String(e[2]) == "windup" and String(e[3]) == "end" and int(e[4]) == 0:
+			(r.ends as Array).append([int(e[0]), int(e[12]), String(e[10])])
+		elif String(e[1]) == "cue" and String(e[2]) == "brawl_end" and String(r.why) == "":
+			r["why"] = String(e[3])
+		elif String(e[1]) == "cue" and String(e[2]) == "miss" and String(e[3]) == "dodged" and int(e[4]) == 0:
+			r["open"] = int(e[8])
+	r["left"] = DirBrawl.inPlace(P) or DirStick.carried(P) or (DirBrawl._hvG(P, DirBrawl.GC_IPK) & DirBrawl.GC_BGO) != 0 or DirBrawl._hvG(P, DirBrawl.GC_LM) != 0
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return r
+
+
+func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and --quick: a few of them)
+	var one: Callable = func(x: Dictionary, k: int, why: String) -> bool: return (x.ends as Array).size() == 1 and int(x.ends[0][1]) == k and String(x.ends[0][2]) == why and not bool(x.left)
+	for h in [["b", 38, 3.0, "B at the first stage", 1.0], ["b", 50, 6.0, "B at full", 1.0], ["stick", 36, 3.0, "the stick at stage 2", 1.0], ["stick", 50, 6.0, "the stick at stage 3", 4.0]]:
+		var hand: String = h[0]
+		var rel: int = h[1]
+		var far: float = h[2]
+		var tier: float = h[4]
+		var stay: Dictionary = _chase(hand, rel, "", 0, 0.0, tier)
+		for d in [1, 2]:
+			var near: Dictionary = _chase(hand, rel, "apart", d, far - 0.6, tier)
+			ok(float(stay.dmg) > 0.0 and String(near.why) == "apart" and absf(float(near.dmg) - float(stay.dmg)) < 0.05 and int(near.land) > rel + d and int(near.land) <= rel + d + 16 and one.call(near, 1, ""), "%s, let go, and %d tick(s) later they drift apart: it goes after him and lands %.1f at %d, what it does if he stays (%.1f) (%s)" % [h[3], d, float(near.dmg), int(near.land), float(stay.dmg), str(near.ends)])
+		var past: Dictionary = _chase(hand, rel, "apart", 1, far + 0.6, tier)
+		ok(String(past.why) == "apart" and float(past.dmg) == 0.0 and one.call(past, 4, "reach"), "... past %d body heights it meets nothing, and says reach (%s)" % [int(far), str(past.ends)])
+		var last: int = int(stay.land) - rel   # (a blow that has landed is no longer on its way)
+		for d in range(0, mini(4, last)):
+			var fs: Dictionary = _chase(hand, rel, "strike", d, 0.0, tier)
+			ok(float(fs.dmg) > 0.0 and float(fs.took) == 0.0 and one.call(fs, 1, ""), "... he starts a flight strike %d tick(s) after: it lands in his wind-up (%.1f at %d, the brawl ended '%s') and his strike never comes (%.1f taken) (%s)" % [d, float(fs.dmg), int(fs.land), String(fs.why), float(fs.took), str(fs.ends)])
+		for way in ["dodge", "boost"]:
+			for d in range(0, mini(5, last)):
+				var lv: Dictionary = _chase(hand, rel, way, d, 0.0, tier)
+				ok(String(lv.why) == "left" and float(lv.dmg) == 0.0 and one.call(lv, 4, "dodged") and int(lv.open) == int(DirBrawl.cfg().heavy.recoverWhiff), "... he leaves by a %s %d tick(s) after: it misses, dodged, and the player's open %d ticks (the brawl ended '%s'; %s)" % [way, d, int(lv.open), String(lv.why), str(lv.ends)])
+		var bu: Dictionary = _chase(hand, rel, "burst", 1, 0.0, tier)
+		ok(float(bu.dmg) == 0.0 and one.call(bu, 2, "his burst"), "... his burst beats it, by name (%s)" % str(bu.ends))
+	# He paid to leave before it was let go: its reach is leftBh at either stage. Let go inside his dodge's protection, it's dodged; after it, and still in reach, it lands; past its reach, it says so.
+	var lb: float = float(DirBrawl.cfg().chargeClose.leftBh)
+	for h in [["b", 38, "B at the first stage", 1.0], ["b", 60, "B at full", 1.0], ["stick", 40, "the stick at stage 2", 1.0], ["stick", 60, "the stick at stage 3", 4.0]]:
+		for way in ["dodge", "boost", "flat"]:
+			var said: Array = []
+			var bad: int = 0
+			for d in (range(1, 31) if all else [5, 10, 12, 16, 20, 30]):
+				var b: Dictionary = _chase(h[0], h[1], way, -d, 0.0, h[3])
+				if String(b.why) != "left" or (b.ends as Array).size() != 1:
+					bad += 1
+					said.append("%d: '%s' %s" % [d, String(b.why), str(b.ends)])
+					continue
+				var got: String = "lands" if int(b.ends[0][1]) == 1 and float(b.dmg) > 0.0 else String(b.ends[0][2])
+				var since: int = (int(b.land) if got == "lands" else int(b.ends[0][0])) - (int(h[1]) - d)   # ticks from his leaving to its arrival
+				var step: float = maxf(0.0, float(b.gap) - float(b.gapWas)) + 0.05   # (he's read as the tick begins, and moves in it: at the very line, a tick's flight either way)
+				var right: bool = (got == "lands" and since >= SimAct.dodgeWindow and float(b.gap) <= lb) or (got == "dodged" and since < SimAct.dodgeWindow) or (got == "reach" and float(b.gap) + step > lb)
+				if (d == 12 and way == "dodge" and got != "lands") or (d == 20 and got != "reach") or bool(b.left):
+					right = false
+				bad += 0 if right else 1
+				said.append("%d: %.1f bh %s%s" % [d, float(b.gap), got, "" if right else " WRONG"])
+			print("      %s let go 1 to 30 ticks after he left by a %s: %s" % [h[2], way, ", ".join(said)])
+			ok(bad == 0, "%s, let go 1 to 30 ticks after he left by a %s: dodged inside his dodge, then it lands while he's within %.1f bh, then reach (%d wrong)" % [h[2], way, lb, bad])
+		var fol: Dictionary = _chase(h[0], maxi(int(h[1]), 44), "dodge", -30, 0.0, h[3], true)
+		ok(one.call(fol, 4, "reach") and float(fol.gap) > lb, "%s, let go 30 ticks after he left by a tap, the player flying after him all the way: reach (%.1f bh; %s)" % [h[2], float(fol.gap), str(fol.ends)])
+	var flat: Array = _chase("b", 60, "flat", -40).gaps
+	var tap: Array = _chase("b", 60, "dodge", -40).gaps
+	var boost: Array = _chase("b", 60, "boost", -40).gaps
+	for w in [["LT held as a pad sends it", flat], ["the boost alone", boost], ["a dodge tap", tap]]:
+		print("      how far off he is 4, 8, 12, 16, 20, 30 and 40 ticks after he leaves, %s: %s bh" % [w[0], ", ".join([4, 8, 12, 16, 20, 30, 40].map(func(q): return "%.1f" % float(w[1][q]) if q < (w[1] as Array).size() else "-"))])
+	ok(float(flat[SimAct.dodgeWindow]) > lb, "he leaves with LT held: past %.1f bh before his dodge runs out (%.1f at %d ticks)" % [lb, float(flat[SimAct.dodgeWindow]), SimAct.dodgeWindow])
+	var drift: Dictionary = _chase("b", 50, "apart", 1, 5.0)
+	ok(float(drift.dmg) > 0.0 and one.call(drift, 1, ""), "the same full B after the two of them drift apart still lands at 5 bh (%.1f)" % float(drift.dmg))
+	# a tapped B, and a stick let go before stage 2: nothing moves
+	for tp in [["b", 3, 2, "a tapped B"], ["stick", 20, 0, "the stick let go at stage 1"]]:
+		var tapped: Dictionary = _chase(tp[0], tp[1], "dodge", tp[2])
+		ok(float(tapped.dmg) == 0.0 and not (tapped.ends as Array).is_empty() and int(tapped.ends[0][1]) == 3 and String(tapped.ends[0][2]) == "brawl left", "%s, he leaves: lost with the brawl, as ever (%s)" % [tp[3], str(tapped.ends)])
+
+
 ## The stick's hold in reach, his energy enough for its first stage only (so it is full there), and the rival's medium at `mAt`.
 func _stickFull(gcOn: int, mAt: int) -> Dictionary:
 	DirInterrupt.setGrabChargeForce(gcOn)
@@ -1276,6 +1417,7 @@ func _init() -> void:
 			metR = ws
 			break
 	ok(met >= 0 and int(metR.ends[0][1]) == 2 and not bool(metR.left), "B let go and met on its way in by the rival's flight strike says so (pressed %d ticks before the release: %s)" % [met, str(metR.get("ends", []))])
+	_chasedRows(not quick and g7Off)
 	ok(_whyK(kX, 30) == "1 flight strike", "a stick's charge that meets a flight strike is thrown, not lost, and says what it met (%s)" % _whyK(kX, 30))
 	var bApart: Dictionary = _keepStick(1, "apart", 40, 80, "", true)
 	var bLeft: Dictionary = _keepStick(1, "left", 40, 80, "", true)

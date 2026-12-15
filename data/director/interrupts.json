@@ -415,8 +415,9 @@
       "enabled": true,
       "firstBh": 3,
       "fullBh": 6,
+      "leftBh": 3,
       "maxTicks": 12,
-      "_note": "A released charge closes the gap (docs/design/press-decides.md section 2): past the first flash it travels up to firstBh to him, at the full flash fullBh, over at most maxTicks; the stick from stage 2 and 3 likewise. Stepping back doesn't beat it; a dodge, a guard or a perfect block does."
+      "_note": "A released charge closes the gap (docs/design/press-decides.md section 2): past the first flash it travels up to firstBh to him, at the full flash fullBh, over at most maxTicks; the stick from stage 2 and 3 likewise. Stepping back doesn't beat it; a dodge, a guard or a perfect block does. leftBh (grabCharge): the most of either when he has paid to leave the brawl, by a dodge or a boost with the stick away (rulings-2026-12-13.md section 6; QA may bring it to 2.5)."
     },
     "stringLapseTicks": 30,
     "recoil": 1,

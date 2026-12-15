@@ -163,6 +163,7 @@
   },
   "brawl": {
     "enabled": true,
+    "chargeClose": {"enabled": true, "firstBh": 3, "fullBh": 6, "leftBh": 3, "maxTicks": 12},
     "interrupts": [
       "perfect_block",
       "reversal"

@@ -3518,6 +3518,12 @@
               "type": "number",
               "minimum": 0
             },
+            "leftBh": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 12,
+              "description": "How far a charge let go reaches after a rival who paid to leave the brawl (a dodge or a boost, the stick away), in body heights, whatever its stage."
+            },
             "maxTicks": {
               "type": "integer",
               "minimum": 1

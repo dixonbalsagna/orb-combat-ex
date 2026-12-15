@@ -861,6 +861,8 @@ static func _engage(S: SimState, f) -> void:
 	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
 	if (req & SNAP) != 0 and _snapMissed(S, f, req):
 		return
+	if DirBrawl.gcDodged(S, f):
+		return   # a charge that went after him, and his dodge beats it
 	if (req & CHARGE) != 0:
 		DirAlchemy.heldAt(f, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), req & 3)
 	DirExchange.planEntry = ((req >> 2) & 3) - 1

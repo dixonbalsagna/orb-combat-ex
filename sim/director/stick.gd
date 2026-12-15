@@ -39,6 +39,8 @@ const RECOV: int = 2048  # on ST_BUF (flickKeep): made while he was launched, do
 const LUNGE: int = 8192  # on ST_PEND: this request asked for the light lunge from the middle band (lungeLight)
 const CARRIED: int = 16384   # on ST_PEND: a charge that outlived its brawl (grabCharge C5, carryOut): its price is paid and its wind-up counts from its own request
 const PLANTED: int = 32768   # on ST_PEND: a charge planted at range that a brawl takes in (plantIn): its wind-up counts from its own request too
+const RL_PAID: int = 32   # ... let go in a brawl he then left (DirBrawl._gcLeft): its level is paid for, and it lands at that
+const RL_TOP: int = 64    # ... and it was his top stage
 const RL_SWEPT: int = 16  # on ST_RL: this strike is that swept hold, so its level counts from its own request
 
 const UP: int = 1
@@ -241,6 +243,26 @@ static func carryOut(ex, f) -> void:
 ## ... one planted at range and never in a brawl (DirBrawl.inPlaceStart): the brawl that has just begun takes it in.
 static func plantIn(f) -> void:
 	_s(f, ST_PEND, _g(f, ST_PEND) | PLANTED)
+
+
+## One let go on this very tick, at stage 2 or more, before its brawl has read it (DirBrawl._gcLetGo): what _release would make of it, its price paid here. {} when there's none.
+static func letGoNow(S: SimState, f) -> Dictionary:
+	if not on() or (_g(f, ST_ON) != 1 and _g(f, ST_ON) != 2) or f.input == null or not f.input.rsRelease:
+		return {}
+	var l: int = _payable(f, _strikeLvl(S, f, f.input))
+	if l < 2:
+		return {}
+	var c: Dictionary = cfg()
+	f.ki = maxf(0.0, f.ki - (float(c.levels[l].ki) - float(c.levels[0].ki)))
+	return {"stick": true, "full": l >= 3, "l": l, "top": _atTop(f, l), "dir": _g(f, ST_DIR), "mask": 0}
+
+
+## ... one he'd already let go, at stage 2 or more: its blow goes after the one who left, at the level it was let go at, paid.
+static func chaseOut(f, g: Dictionary) -> void:
+	_s(f, ST_PEND, int(g.dir) | ((int(g.mask) + 1) << 3) | CARRIED)
+	_s(f, ST_PAT, _g(f, ST_AT))
+	_s(f, ST_ON, 0)
+	_s(f, ST_RL, (int(g.l) + 1) | RL_PAID | (RL_TOP if bool(g.top) else 0))
 
 
 static func carried(f) -> bool:
@@ -809,11 +831,13 @@ static func _payable(f, lvl: int) -> int:
 static func _release(S: SimState, ex, f, b, lvl: int) -> void:
 	var c: Dictionary = cfg()
 	var dt: float = SimConst.DT
-	var l: int = _payable(f, lvl)
-	f.ki = maxf(0.0, f.ki - (float(c.levels[l].ki) - float(c.levels[0].ki)))
+	var paid: bool = (_g(f, ST_RL) & RL_PAID) != 0
+	var l: int = lvl if paid else _payable(f, lvl)
+	if not paid:
+		f.ki = maxf(0.0, f.ki - (float(c.levels[l].ki) - float(c.levels[0].ki)))
 	var lv: Dictionary = c.levels[l]
 	b.args["stickL"] = l
-	b.args["top"] = _atTop(f, l)   # held to his top stage: with fullSend it sends (slam-and-pace.md section 1)
+	b.args["top"] = (_g(f, ST_RL) & RL_TOP) != 0 if paid else _atTop(f, l)   # held to his top stage: with fullSend it sends (slam-and-pace.md section 1)
 	var dir: int = int(b.args.stick)
 	var dr: Dictionary = _dirRow(S, f, dir, l)
 	b.args["dmg"] = float(lv.worth) * DirBrawl._unit()

@@ -249592,6 +249592,54 @@
       }
     },
     {
+      "id": "director-interrupts-chargeclose-left-negative",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/brawl/chargeClose/leftBh": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/brawl/chargeClose/leftBh"
+      }
+    },
+    {
+      "id": "director-interrupts-chargeclose-left-over",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/brawl/chargeClose/leftBh": 12.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/brawl/chargeClose/leftBh"
+      }
+    },
+    {
+      "id": "director-interrupts-chargeclose-unknown-key",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/brawl/chargeClose/awayBh": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/brawl/chargeClose/awayBh"
+      }
+    },
+    {
       "id": "director-interrupts-brawlr2-runby-underscore-key-ok",
       "schema": "director-interrupts.schema.json",
       "mutate": [

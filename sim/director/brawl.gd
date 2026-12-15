@@ -269,7 +269,7 @@ static func starts(S: SimState, ex, kind: String, opn: int, fu: bool, dState: St
 		return false
 	if DirExchange.planDefStance >= 0 or DirExchange.planMeet or (DirExchange.planCharge and not _gcGoing(S, ex.A)) or DirData.contact().is_empty():
 		return false   # (grabCharge: a full charge let go outside a brawl arrives into one, which lets it go at 1)
-	return ex.D.stance <= 1.0 and ex.D.rush == null and DirBands.band(ex.A, ex.D) == DirBands.CLOSE
+	return (ex.D.stance <= 1.0 or _gcAfter(ex.A)) and ex.D.rush == null and DirBands.band(ex.A, ex.D) == DirBands.CLOSE   # (a charge let go that has caught him up lands as a blow, whichever way he's flying)
 
 
 ## The brawl begins with A's press (DirExchange._start, in place of the plan). An attacker who arrived by a lunge
@@ -316,7 +316,10 @@ static func begin(S: SimState, ex, kind: String) -> void:
 	e.amount = DirBands.dist(ex.A, ex.D)
 	SimEvents.feed(S, "BRAWL", ex.A.name + " and " + ex.D.name + " in reach: every press is a blow")
 	var fk: int = _hvG(ex.A, GC_IPK)
-	var fgo: bool = (fk & GC_BGO) != 0 and _hvG(ex.A, GC_IP) == 0 and S.tick - ((fk >> 9) - 1) <= 40 and kind == "heavy" and DirInterrupt.grabChargeOn()
+	var fgo: bool = (fk & GC_BGO) != 0 and _hvG(ex.A, GC_IP) == 0 and S.tick - ((fk >> 9) - 1) <= 40 and kind == "heavy" and DirInterrupt.grabChargeOn() and (fk & 3) != 2   # (not the stick's: its request says what it is)
+	var gone: int = -_hvG(ex.A, GC_LM) if (fk & GC_CHASE) != 0 and (fk & GC_BGO) != 0 else 0   # a B that went after him: its strength as it was let go, x 1000, plus 1
+	if _hvG(ex.A, GC_LM) < 0 and _hvG(ex.A, GC_IP) == 0:
+		_gcS(ex.A, GC_LM, 0)
 	if (fk & GC_BGO) != 0 and _hvG(ex.A, GC_IP) == 0:
 		_gcS(ex.A, GC_IPK, 0)
 	if fgo:
@@ -339,7 +342,13 @@ static func begin(S: SimState, ex, kind: String) -> void:
 	_s(ex.A, ARR_AT, S.tick)
 	_s(ex.A, ARR_MV, (1 << 20) if carried else int(ceil(pre * 16.0)))
 	_throw(S, ex.A, st, p, true, DirExchange.engaging)
-	if fgo and (fk & GC_BFULL) != 0 and _g(ex.A, LINE) != 0 and _g(ex.A, KIND) == BIG:
+	if fgo and gone > 0 and _g(ex.A, LINE) != 0 and _g(ex.A, KIND) == BIG:
+		var share: float = float(gone - 1) / 1000.0
+		_park(S, ex, ex.A)
+		_s(ex.A, HOLD_AT, _now(S) - int(round(lerpf(float(c.heavy.charge.fromTicks), float(c.heavy.charge.fullTicks), share))))
+		_s(ex.A, CHG, 2 if share >= 1.0 else 1)
+		_letGo(S, ex, ex.A, 2, share)   # he let it go long since: it lands as he arrives (2: the tick he arrives on leaves no room for his step in), at the strength it had then
+	elif fgo and (fk & GC_BFULL) != 0 and _g(ex.A, LINE) != 0 and _g(ex.A, KIND) == BIG:
 		_park(S, ex, ex.A)   # ... and a full one lands as the brawl's full release does
 		_s(ex.A, HOLD_AT, _now(S) - int(c.heavy.charge.fullTicks))
 		_s(ex.A, CHG, 2)
@@ -491,8 +500,10 @@ static func over(S: SimState, ex, why: String) -> void:
 	var carried: Array = []
 	for f in [ex.A, ex.D]:
 		if _gcCarry(S, f, why):
-			_gcCarryOut(S, ex, f)   # grabCharge C5: the charge goes on outside the brawl
+			_gcCarryOut(S, ex, f, why)   # grabCharge C5: the charge goes on outside the brawl
 			carried.append(f)
+		elif _gcLeft(S, ex, f, why):
+			carried.append(f)   # one he'd let go already: it goes after him, or says what beat it
 	for f in [ex.A, ex.D]:
 		if _windOn(f) and not carried.has(f):
 			_wEnd(S, f, _g(f, KIND), 3, "brawl " + why)   # his wind-up ends with the brawl
@@ -2709,6 +2720,8 @@ static func _ipEnd(f) -> void:
 static func _ipLost(S: SimState, f, how: int, why: String) -> void:
 	var kind: int = _hvG(f, GC_IPK) & 3
 	_ipEnd(f)
+	if _hvG(f, GC_LM) < 0:
+		_gcS(f, GC_LM, 0)
 	_chargeLost(S, f, kind != 1, how, why)
 
 
@@ -2796,6 +2809,9 @@ static func inPlaceTick(S: SimState, f) -> void:
 	var k: int = _hvG(f, GC_IPK)
 	var kind: int = k & 3
 	var pt: int = at - 1
+	if (k & GC_BRAWL) != 0 and (k & GC_CHASE) != 0:
+		_gcChaseGo(S, f, rivalOf(S, f), k, pt)
+		return
 	var entry: int = ((k >> 4) & 3) - 1
 	var o = rivalOf(S, f)
 	var ex = exOf(S)
@@ -2806,10 +2822,12 @@ static func inPlaceTick(S: SimState, f) -> void:
 		var live: bool = isBrawl(ex) and ex.branch == "" and (String(ex.tag) == "BRAWL" or outl)   # C5: a flight strike's quiet brawl (ZIP) takes it too
 		if live and kind == 1 and _free(S, f) and _g(f, LINE) == 0:   # held, or let go on this very tick: then it goes as if let go in the brawl (rulings-2026-12-13.md section 4; _windTick reads the button next)
 			_ipEnd(f)
+			_gcS(f, GC_LM, 0)
 			_gcHandIn(S, ex, f, pt, k)
 			return
 		if live and (kept or (kind == 2 and outl and DirStick.pending(f))) and (f.input.rsHeld or f.input.rsRelease) and _free(S, f) and _g(f, LINE) == 0:
 			_ipEnd(f)
+			_gcS(f, GC_LM, 0)
 			if not kept:
 				DirStick.plantIn(f)   # planted at range: wound already, and not paid for yet (its request was left to lapse as "late": QA's pilot)
 			_throw(S, f, 1, pt, kept, true)   # C5: the stick's goes on in the new brawl, on its own clock and stage (DirStick.overlay)
@@ -2870,10 +2888,10 @@ static func inPlaceTick(S: SimState, f) -> void:
 	if kind == 1 and not full and (k & 4) != 0:
 		f.ki += float(ch.ki) - float(cfg().heavy.ki)   # grabCharge (c): let go between the first flash and full, it goes as a tapped heavy, and the first flash's price comes back
 	if kept:
-		_gcStickRelease(S, f, o, pt)
+		_gcStickRelease(S, f, o, pt, k)
 		return
 	if (k & GC_BRAWL) != 0:
-		_gcCloseRelease(S, f, o, pt, full)   # C5: a brawl's charge keeps the brawl's release wherever he is
+		_gcCloseRelease(S, f, o, pt, full, k)   # C5: a brawl's charge keeps the brawl's release wherever he is
 		return
 	var weight: int = SimAct.HEAVY if kind == 1 else SimAct.LIGHT
 	var ip: Dictionary = DirInterrupt.gcCharge().get("inPlace", {})
@@ -2905,6 +2923,10 @@ const GC_KEEPS: Array = ["flight", "signature", "left", "burst", "apart", "walk"
 const GC_BRAWL: int = 64   # GC_IPK: a charge carried out of a brawl (its release is chargeClose's)
 const GC_BGO: int = 128     # GC_IPK, not in place: a B let go outside a brawl, on its way (the release tick plus 1 from bit 9)
 const GC_BFULL: int = 256   # ... let go full
+const GC_CHASE: int = 16    # GC_IPK, with GC_BRAWL (a charge in place from the middle band has its press-log entry there): let go in a brawl he then left, and it goes after him
+const GC_LEFT: int = 32     # ... and he left by a dodge
+const GC_CHASES: Array = ["flight", "left", "apart", "walk", "idle", "zip"]   # how he leaves, for a blow that goes after him
+const GC_BEATS: Dictionary = {"burst": "his burst", "signature": "his signature", "beam": "beam"}   # ... and what beats it as the brawl ends
 static var _gcHanding: bool = false   # a charge being handed in (_gcHandIn), for _throw, in one call stack
 
 
@@ -2952,16 +2974,17 @@ static func _gcCarry(S: SimState, f, why: String) -> bool:
 
 
 ## The charge leaves the brawl: the charge in place runs it on, on the press's clock, its price and flash kept, at half speed (R3).
-static func _gcCarryOut(S: SimState, ex, f) -> void:
+static func _gcCarryOut(S: SimState, ex, f, why: String) -> void:
+	_gcS(f, GC_LM, -(S.tick + 1) if why == "left" else 0)   # the tick he left by a dodge: let go soon enough, it's still beaten by it (gcDodged)
 	if DirStick.keeps(f):
 		_gcS(f, GC_IP, S.tick - DirStick.heldFor(S, f) + 1)
-		_gcS(f, GC_IPK, 2 | GC_BRAWL)
+		_gcS(f, GC_IPK, 2 | GC_BRAWL | (GC_LEFT if why == "left" else 0))
 		DirStick.carryOut(ex, f)
 		SimFx.cue(S, f, "charge_plant", "stick", "carried")   # he's charging in place now: the picture's and the pad's word for it, as when one plants (2d)
 		SimEvents.feed(S, f.name + "'S CHARGE GOES ON", "the brawl ended, the stick's charge didn't: same clock and stage; let go to close in")
 		return
 	var pt: int = S.tick - (_now(S) - _g(f, HOLD_AT))
-	var k: int = 1 | GC_BRAWL
+	var k: int = 1 | GC_BRAWL | (GC_LEFT if why == "left" else 0)
 	if _g(f, CHG) >= 1:
 		k |= 4   # its price is paid
 	if _g(f, CHG) >= 2:
@@ -2988,32 +3011,157 @@ static func _gcHandIn(S: SimState, ex, f, pt: int, k: int) -> void:
 
 ## C5: a brawl's charge let go outside a brawl closes in as chargeClose does (firstBh before full, fullBh at full, over at most maxTicks)
 ## and lands. Past that reach it meets nothing: he walked out of it.
-static func _gcCloseRelease(S: SimState, f, o, pt: int, full: bool) -> void:
+static func _gcCloseRelease(S: SimState, f, o, pt: int, full: bool, k: int) -> void:
 	var cc: Dictionary = cfg().get("chargeClose", {})
-	var bh: float = float(cc.get("fullBh" if full else "firstBh", 0.0))
+	var bh: float = _gcReach(float(cc.get("fullBh" if full else "firstBh", 0.0)), k)
 	var gap: float = DirBands.dist(f, o) - float(DirData.contact().offset)
 	if not bool(cc.get("enabled", false)) or o.state == "launched" or gap > bh * DirInterrupt.BH:
 		_wEnd(S, f, BIG, 4, "reach")
+		_gcS(f, GC_LM, 0)
 		SimFx.cue(S, f, "charge_drop", "reach", "")
 		SimEvents.feed(S, f.name + "'S CHARGE MEETS NOTHING", "let go out of its reach (" + SimMathx.fixed(gap / DirInterrupt.BH, 1) + " bh): he walked out of it")
 		return
 	var flight: Dictionary = {"speed": float(cc.fullBh) * DirInterrupt.BH / float(cc.maxTicks) * DirData.TICKS_PER_SEC, "minTicks": 1, "maxTicks": int(cc.maxTicks)}
 	DirBands.begin(S, f, o, SimAct.HEAVY, -1, pt, 0, false, flight, true)   # (no far-charge flag: it arrives into a brawl, which lets it go at its charge)
-	_gcS(f, GC_IPK, (GC_BFULL if full else 0) | GC_BGO | ((S.tick + 1) << 9))   # it arrives as B, at the full charge's worth when full
+	_gcS(f, GC_IPK, (GC_BFULL if full else 0) | (k & GC_LEFT) | GC_BRAWL | GC_BGO | ((S.tick + 1) << 9))   # it arrives as B, at the full charge's worth when full
 	SimEvents.feed(S, f.name + " LETS GO", "the brawl's charge closes in" + (" full" if full else ": before full, a tapped heavy"))
 
 
+## The charge f has let go in this brawl and not landed yet: {stick, full, and what it was let go at}, or {}. A tapped B, or a stick let go before stage 2, isn't one (Game Design, rulings-2026-12-13.md section 6).
+## One let go on this very tick counts too: the brawl ends before its own line reads the button (_windTick, DirStick.tick).
+static func _gcLetGo(S: SimState, ex, f) -> Dictionary:
+	if _g(f, LINE) == 0 or f.stunTicks > 0:
+		return {}
+	if _g(f, KIND) == BIG and _g(f, FLAV) == 0 and (_g(f, CHG) == 1 or _g(f, CHG) == 2) and not _down(f, BIG):
+		var now: float = DirArc.chargeShare(S, f, cfg().heavy.charge, _now(S) - _g(f, HOLD_AT))
+		return {"stick": false, "full": now >= 1.0, "share": now}
+	var at: Dictionary = DirStick.letGoNow(S, f)
+	if not at.is_empty():
+		for b in ex.beats:   # (its layer, for the piece it lands with)
+			if b.op == "strike" and b.args != null and b.args.has("stick") and String(b.args.get("a", "")) == ("A" if f == ex.A else "D"):
+				at["mask"] = int(b.args.get("stickMask", 0))
+		return at
+	if _g(f, LINE) != 1:
+		return {}
+	var role: String = "A" if f == ex.A else "D"
+	for n in range(ex.beats.size() - 1, -1, -1):   # his last: the one on its way, whether or not what ended the brawl has struck it out already
+		var b = ex.beats[n]
+		if b.op != "strike" or b.args == null or not b.args.get("brawl", false) or String(b.args.a) != role:
+			continue
+		var a: Dictionary = b.args
+		if a.has("stick"):
+			var l: int = int(a.get("stickL", 0))
+			if l < 2 or DirStick._g(f, DirStick.ST_ON) != 0:
+				return {}
+			return {"stick": true, "full": l >= 3, "l": l, "top": bool(a.get("top", false)), "dir": int(a.stick), "mask": int(a.get("stickMask", 0))}
+		if _g(f, CHG) != 3 or not bool(a.get("charged", false)):
+			return {}
+		return {"stick": false, "full": float(a.get("charge", 0.0)) >= 1.0, "share": clampf(float(a.get("charge", 0.0)), 0.0, 1.0)}
+	return {}
+
+
+## His brawl ends with a charge of his let go and not landed. True when it's been dealt with: it goes after the one who left (_gcChaseGo, from the next tick, once the brawl has closed), or it's beaten, by name. Not for an end of his own doing.
+static func _gcLeft(S: SimState, ex, f, why: String) -> bool:
+	if not DirInterrupt.gcOutlives() or S.game.ko != null or inPlace(f) or (_gcByS == S.get_instance_id() and _gcByT == S.tick and _gcByF == f.get_instance_id()):
+		return false
+	if not GC_CHASES.has(why) and not GC_BEATS.has(why):
+		return false
+	var g: Dictionary = _gcLetGo(S, ex, f)
+	if g.is_empty():
+		return false
+	if GC_BEATS.has(why):
+		_wEnd(S, f, _g(f, KIND), 2, String(GC_BEATS[why]))
+		return true
+	_gcS(f, GC_IP, S.tick - (_now(S) - _g(f, HOLD_AT)) + 1)
+	_gcS(f, GC_IPK, (2 if bool(g.stick) else 1) | GC_BRAWL | GC_CHASE | (GC_LEFT if why == "left" else 0) | (GC_BFULL if bool(g.full) else 0))
+	if bool(g.stick):
+		DirStick.chaseOut(f, g)
+	else:
+		_gcS(f, GC_LM, -(1 + int(round(float(g.share) * 1000.0))))
+	SimEvents.feed(S, f.name + "'S BLOW GOES AFTER HIM", "let go before he left (" + why + "): " + ("full" if bool(g.full) else "short of full"))
+	return true
+
+
+## ... and off it goes: up to chargeClose.firstBh, or fullBh when full, over at most maxTicks, from where he is. Past that it meets nothing.
+static func _gcChaseGo(S: SimState, f, o, k: int, pt: int) -> void:
+	var ex = S.dirS.ex
+	if ex != null and isBrawl(ex) and ex.branch != "" and S.game.ko == null and f.stunTicks <= 0:
+		return   # the brawl is still closing
+	var t: Array = _ipTook(S, f, f.state == "free" or f.state == "locked")
+	if t.is_empty():
+		var own: String = _ipOwn(S, f)
+		if own != "":
+			t = [0, own]
+	var cc: Dictionary = cfg().get("chargeClose", {})
+	var bh: float = _gcReach(float(cc.get("fullBh" if (k & GC_BFULL) != 0 else "firstBh", 0.0)), k)
+	if t.is_empty() and (not bool(cc.get("enabled", false)) or o.state == "launched" or DirBands.dist(f, o) - float(DirData.contact().offset) > bh * DirInterrupt.BH):
+		t = [4, "reach"]
+	if not t.is_empty():
+		_ipLost(S, f, t[0], t[1])
+		if int(t[0]) == 4:
+			SimFx.cue(S, f, "charge_drop", "reach", "")
+			SimEvents.feed(S, f.name + "'S CHARGE MEETS NOTHING", "he's out of its reach")
+		return
+	_ipEnd(f)
+	var flight: Dictionary = {"speed": float(cc.fullBh) * DirInterrupt.BH / float(cc.maxTicks) * DirData.TICKS_PER_SEC, "minTicks": 1, "maxTicks": int(cc.maxTicks)}
+	DirBands.begin(S, f, o, SimAct.HEAVY, -1, pt, 0, false, flight, true)
+	_gcS(f, GC_IPK, (k & (3 | GC_CHASE | GC_LEFT | GC_BFULL)) | GC_BRAWL | GC_BGO | ((S.tick + 1) << 9))
+
+
+## How far it reaches after him, in body heights: its own (bh), and after one who paid to leave no more than chargeClose.leftBh (it should pay to see a charge and leave in time).
+static func _gcReach(bh: float, k: int) -> float:
+	return minf(bh, float(cfg().get("chargeClose", {}).get("leftBh", bh))) if (k & GC_LEFT) != 0 else bh
+
+
+static func _gcChasing(f) -> bool:
+	var k: int = _hvG(f, GC_IPK)
+	return (k & GC_BGO) != 0 and (k & GC_BRAWL) != 0 and (k & GC_CHASE) != 0 and _hvG(f, GC_IP) == 0
+
+
+## ... that, or one held till after its brawl ended and let go then: either is the charge's own blow as it arrives, never a planned exchange, whatever he's doing (a dodge aside: gcDodged).
+static func _gcAfter(f) -> bool:
+	var k: int = _hvG(f, GC_IPK)
+	return (k & GC_BGO) != 0 and (k & GC_BRAWL) != 0 and _hvG(f, GC_IP) == 0
+
+
+## As a brawl's charge let go arrives (DirBands._engage), one that went after him or one held till after he'd left: a dodge still beats it, whichever way he left (a dodge tap or a boost, the stick away: the brawl's two ways out at the dodge's
+## price), for the ticks any dodge protects. True when it did: it meets nothing, and he's open as after any charge that's dodged.
+static func gcDodged(S: SimState, f) -> bool:
+	var k: int = _hvG(f, GC_IPK)
+	if not DirInterrupt.grabChargeOn() or (k & GC_BGO) == 0 or _hvG(f, GC_IP) != 0 or not _gcAfter(f):
+		return false
+	var o = rivalOf(S, f)
+	var left: int = -1000000   # the tick he left by a dodge
+	if (k & GC_LEFT) != 0:
+		left = ((k >> 9) - 1) if _gcChasing(f) else -_hvG(f, GC_LM) - 1
+	if S.tick - maxi(left, o.act.dodgeTick) >= SimAct.dodgeWindow:
+		return false
+	var open: int = int(cfg().heavy.recoverWhiff)
+	var stick: bool = (k & 3) == 2
+	_chargeLost(S, f, stick, 4, "dodged")
+	_s(f, FREE_AT, S.tick + open)
+	_s(f, OPEN_UNTIL, _now(S) + open)
+	var e = _ev(S, f, "miss", "dodged", _cellOf(1 if stick else 2))
+	e.target = float(S.fighters.find(o))
+	e.n = open
+	gcLanded(f)   # (said already: the drop says nothing more)
+	DirBands.drop(S, f, "he dodged it: open for " + str(open) + " ticks")
+	return true
+
+
 ## ... the stick's, as it does let go in a brawl: from stage 2 it closes in over chargeClose's ticks, below that only its own reach.
-static func _gcStickRelease(S: SimState, f, o, pt: int) -> void:
+static func _gcStickRelease(S: SimState, f, o, pt: int, k: int) -> void:
 	var gap: float = DirBands.dist(f, o) - float(DirData.contact().offset)
-	if o.state == "launched" or gap > DirStick.carryReach(S, f) * DirInterrupt.BH:
+	if o.state == "launched" or gap > _gcReach(DirStick.carryReach(S, f), k) * DirInterrupt.BH:
 		_chargeLost(S, f, true, 4, "reach")
+		_gcS(f, GC_LM, 0)
 		SimFx.cue(S, f, "charge_drop", "reach", "")
 		SimEvents.feed(S, f.name + "'S CHARGE MEETS NOTHING", "the stick let go out of its reach (" + SimMathx.fixed(gap / DirInterrupt.BH, 1) + " bh): he walked out of it")
 		return
 	var cc: Dictionary = cfg().get("chargeClose", {})
 	var flight: Dictionary = {"speed": float(cc.get("fullBh", 6.0)) * DirInterrupt.BH / float(cc.get("maxTicks", 12)) * DirData.TICKS_PER_SEC, "minTicks": 1, "maxTicks": int(cc.get("maxTicks", 12))}
 	DirBands.begin(S, f, o, SimAct.HEAVY, -1, pt, 0, false, flight, true)   # it arrives into a brawl as the stick's strike, at the stage it was let go at (DirStick.overlay, _release)
+	_gcS(f, GC_IPK, 2 | (k & GC_LEFT) | GC_BRAWL | GC_BGO | ((S.tick + 1) << 9))
 	SimEvents.feed(S, f.name + " LETS GO", "the stick's charge closes in")
 
 
@@ -3048,6 +3196,8 @@ static func _gcGoing(S: SimState, f) -> bool:
 static func gcLanded(f) -> void:
 	if not inPlace(f) and (_hvG(f, GC_IPK) & GC_BGO) != 0:
 		_gcS(f, GC_IPK, 0)
+		if _hvG(f, GC_LM) < 0:
+			_gcS(f, GC_LM, 0)
 
 
 ## 2d (inPlace.stickPlantAtDwell): at the lunge's crouch end, a stick still out but held under its strike dwell holds the crouch (no half
