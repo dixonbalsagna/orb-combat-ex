@@ -503,6 +503,7 @@ func _ko_match() -> Array:
 	hub.set_hold_style("guard", "toggle")
 	var su: Dictionary = hub.setup()
 	su["intro"] = false
+	su["horde"] = false   # a one-on-one KO: a Pile-On (on in Orb's state) has its own end
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
 	hub.intent(0)

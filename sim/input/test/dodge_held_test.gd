@@ -136,6 +136,16 @@ func _reading() -> void:
 	tl.set_hold_style("dodge", "toggle")
 	var t2: Array = _stream(tl, [[10, "t", "lt", 1.0], [14, "t", "lt", 0.0]], 24)
 	ok(t2[10][1] and t2[12][1] and not t2[15][1], "reading: a toggled dodge is read by the finger: down while pressed, not once let go though the toggle is on")
+	# a transform chord (the dodge and power controls together) owns its controls: while it counts or has been sent, they are not a dodge held, so a held chord and a toggled one (the fingers off) read the same
+	var chs: Array = _stream(_pad(), [[10, "t", "lt", 1.0], [12, "t", "rt", 1.0], [60, "t", "lt", 0.0], [60, "t", "rt", 0.0]], 70)
+	var ctl: SimLayout = _pad()
+	ctl.set_hold_style("transform", "toggle")
+	var cts: Array = _stream(ctl, [[10, "t", "lt", 1.0], [12, "t", "rt", 1.0], [14, "t", "lt", 0.0], [15, "t", "rt", 0.0]], 70)
+	var agree: bool = true
+	for tk in range(70):
+		agree = agree and chs[tk][1] == cts[tk][1]
+	ok(chs[10][1] and chs[11][1] and not chs[12][1] and not chs[30][1] and not chs[55][1], "chord: LT alone is a dodge held; with RT inside the window the chord owns it, held or sent, until the fingers are off")
+	ok(agree, "chord: a toggled chord (the fingers off at tick 14 and 15) reads dodgeHeld exactly as the held one on all 70 ticks")
 	# the swapped layout: the dodge control is on the other hand's trigger
 	var sw: Array = _stream(_pad(true), [[10, "t", "lt", 1.0], [20, "t", "lt", 0.0]], 30, true)
 	ok(sw[10][1] and sw[15][1] and not sw[20][1], "reading: the swapped layout reads its own dodge control")

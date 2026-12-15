@@ -1214,7 +1214,15 @@ func _pick_chord(i: SimIntent) -> void:
 ## Whether a control that is the dodge (LT, or a key) is physically down: the finger's own state, so a toggled dodge that is on with the finger up reads false, and a tap that came and went between two builds reads false.
 func _dodge_phys_down() -> bool:
 	for c in _held.get("dodge", []):
-		if _phys.get(c, false):
+		if _phys.get(c, false) and not _in_chord(c):
+			return true
+	return false
+
+
+## Whether a transform chord is on this control (counting, latched or sent, until the fingers are off): the chord owns its controls, so they are not a dodge held, whether the fingers are still on them (a hold) or not (a toggle).
+func _in_chord(c: String) -> bool:
+	for ch in _chords:
+		if ch["active"] and ch["controls"].has(c):
 			return true
 	return false
 
