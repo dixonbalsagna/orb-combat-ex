@@ -12,7 +12,15 @@ Owner: Controls. Park: `docs/controls/pending/beam-struggle-rumble/`. Switch: th
 | `beam_surge` text `countin` (the count-in teaches; it moves nothing) | the presser only | the old light push at 0.4 if the press was on the pulse (the cue's `k` > 0), nothing if it was off | |
 | `beam_end` `overwhelmed` | the loser | `struggle_lose`, unchanged | |
 
-**The slot-wide gap.** The beat, the hum and a surge all arrive within a few ticks of a pulse. `struggle_catch` and `struggle_hold` override the 80 ms slot gap (their own gaps, 200 and 480 ms, still hold), so a surge is never lost to the beat and the hum is not dropped for arriving with it. The hum starts 120 ms in, after the beat's thud has finished.
+**The slot-wide gap (80 ms).** The beat, the hum, both pushes and the end all arrive within a few ticks of each other, so none of the struggle's pulses is dropped for it (each kind's own gap still holds):
+
+- `struggle_catch`, `struggle_hold` and `struggle_lose` **override** it: they play at once. The hum starts 120 ms in, after the beat's thud. The loser's end replaces whatever was playing, and the launch on the same tick adds no second knock.
+- `struggle_beat`, `struggle_pushed` and `struggle_push` **follow** it: asked for inside the gap, they start when the gap ends (at most 80 ms late). So a push against you a tick after the beat is felt as thud, then push, and a beat a few ticks after a push still comes.
+- `struggle_push` is also **quiet**: a count-in press just before the pulse never shuts the beat out.
+
+Until 2026-12-13 only the catch and the hum overrode the gap: in traced struggles the loser's end never played and most pushes against a fighter were dropped (with the trial off too).
+
+**One limit left.** A surge of your own 5 to 7 ticks after the pulse, while you hold, is cut short when the hum starts.
 
 ## What it assumes
 

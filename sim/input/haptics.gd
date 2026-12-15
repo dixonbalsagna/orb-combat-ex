@@ -150,16 +150,20 @@ const DEFAULTS: Dictionary = {
 		"pad": [{"at": 0, "weak": 0.5, "strong": 0.1, "ms": 25}],
 		"handheld": [{"at": 0, "ms": 20}],
 		"gapMs": 100,
+		"follows": true,
+		"quiet": true,
 	},
 	"struggle_pushed": {
 		"pad": [{"at": 0, "weak": 0.0, "strong": 0.6, "ms": 40}],
 		"handheld": [{"at": 0, "ms": 30}],
 		"gapMs": 160,
+		"follows": true,
 	},
 	"struggle_lose": {
 		"pad": [{"at": 0, "weak": 0.4, "strong": 0.8, "ms": 60}],
 		"handheld": [{"at": 0, "ms": 40}],
 		"gapMs": 300,
+		"overrides": true,
 	},
 	# The beam-trial struggle (docs/controls/beam-struggle-rumble.md; read only while DirBeamPlay data space.enabled): the pulse is a thud on both pads, a caught surge is the strongest thing in the struggle,
 	# and holding the stick toward him is a low hum between the pulses (the one kind longer than 160 ms: it sustains; it starts 120 ms in, after the pulse's thud, and overrides the slot gap it shares with it).
@@ -167,6 +171,7 @@ const DEFAULTS: Dictionary = {
 		"pad": [{"at": 0, "weak": 0.1, "strong": 0.5, "ms": 45}],
 		"handheld": [{"at": 0, "ms": 27}],
 		"gapMs": 300,
+		"follows": true,
 	},
 	"struggle_catch": {
 		"pad": [{"at": 0, "weak": 0.35, "strong": 0.85, "ms": 55}, {"at": 70, "weak": 0.0, "strong": 0.4, "ms": 30}],
@@ -594,6 +599,12 @@ static func is_quiet(kind: String) -> bool:
 	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("quiet", false))
 
 
+## True for a kind that is never shut out by the slot-wide gap and never cuts what it arrived on top of: asked for inside the gap, it starts when the gap ends (plan delays its steps). The struggle's
+## pulses, which arrive within a few ticks of each other: the push against you a tick after the beat, the loser's end a tick after the push.
+static func follows_slot_gap(kind: String) -> bool:
+	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("follows", false))
+
+
 ## Per device (its joypad id, or -1 for a phone), the host time of the last pulse a quiet kind played there: plan reads it to tell the pad's clock was set by a tap. Presentation state only, host time, never read by the sim;
 ## a clock that runs backwards (a new run of the host) is not a tap's.
 static var _quiet_clock: Dictionary = {}
@@ -688,16 +699,20 @@ static func allow(last_ms: int, now_ms: int, gap_ms: int = -1) -> bool:
 ##   a pad:   {via: "pad", id, steps: [{at, weak, strong, seconds}]}   -> Input.start_joy_vibration(id, weak, strong, seconds)
 ##   a phone: {via: "handheld", steps: [{at, ms}]}                      -> Input.vibrate_handheld(ms)
 ## A keyboard, a slot nobody holds, an unknown kind, the option off, nothing left in the steps, a request too soon after the last or too
-## soon after the last of its own kind: {}.
+## soon after the last of its own kind: {}. A kind that follows (follows_slot_gap) is not dropped for the first of those: its steps start when the slot's gap ends.
 static func plan(kind: String, target: Dictionary, enabled: bool, last_ms: int, now_ms: int, scale: float = 1.0, last_kind_ms: int = -1000000) -> Dictionary:
 	if not enabled or not DEFAULTS.has(kind):
 		return {}
 	var key: String = _clock_key(target)
 	# A hit always wins: when the last pulse on this pad was a quiet tap, every other kind plays as if the slot had been free (its own gap still holds).
 	var tapped: bool = not is_quiet(kind) and _quiet_clock.has(key) and int(_quiet_clock[key]) == last_ms
-	if not allow(last_ms, now_ms, 0 if (overrides_slot_gap(kind) or tapped) else -1) or not allow(last_kind_ms, now_ms, kind_gap_ms(kind)):
+	var follows: bool = follows_slot_gap(kind)
+	if not allow(last_ms, now_ms, 0 if (overrides_slot_gap(kind) or follows or tapped) else -1) or not allow(last_kind_ms, now_ms, kind_gap_ms(kind)):
 		return {}
 	var played: Dictionary = _plan_steps(kind, target, scale)
+	if follows and not tapped and not played.is_empty() and not allow(last_ms, now_ms):
+		for s in played["steps"]:
+			s["at"] = int(s["at"]) + min_gap_ms() - (now_ms - last_ms)
 	if not played.is_empty() and is_quiet(kind):
 		_quiet_clock[key] = now_ms
 	return played

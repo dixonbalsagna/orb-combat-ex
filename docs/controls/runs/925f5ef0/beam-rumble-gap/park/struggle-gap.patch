@@ -1,0 +1,264 @@
+diff --git a/docs/controls/beam-struggle-rumble.md b/docs/controls/beam-struggle-rumble.md
+index 9ace70f..381e1c5 100644
+--- a/docs/controls/beam-struggle-rumble.md
++++ b/docs/controls/beam-struggle-rumble.md
+@@ -12,7 +12,15 @@ Owner: Controls. Park: `docs/controls/pending/beam-struggle-rumble/`. Switch: th
+ | `beam_surge` text `countin` (the count-in teaches; it moves nothing) | the presser only | the old light push at 0.4 if the press was on the pulse (the cue's `k` > 0), nothing if it was off | |
+ | `beam_end` `overwhelmed` | the loser | `struggle_lose`, unchanged | |
+ 
+-**The slot-wide gap.** The beat, the hum and a surge all arrive within a few ticks of a pulse. `struggle_catch` and `struggle_hold` override the 80 ms slot gap (their own gaps, 200 and 480 ms, still hold), so a surge is never lost to the beat and the hum is not dropped for arriving with it. The hum starts 120 ms in, after the beat's thud has finished.
++**The slot-wide gap (80 ms).** The beat, the hum, both pushes and the end all arrive within a few ticks of each other, so none of the struggle's pulses is dropped for it (each kind's own gap still holds):
++
++- `struggle_catch`, `struggle_hold` and `struggle_lose` **override** it: they play at once. The hum starts 120 ms in, after the beat's thud. The loser's end replaces whatever was playing, and the launch on the same tick adds no second knock.
++- `struggle_beat`, `struggle_pushed` and `struggle_push` **follow** it: asked for inside the gap, they start when the gap ends (at most 80 ms late). So a push against you a tick after the beat is felt as thud, then push, and a beat a few ticks after a push still comes.
++- `struggle_push` is also **quiet**: a count-in press just before the pulse never shuts the beat out.
++
++Until 2026-12-13 only the catch and the hum overrode the gap: in traced struggles the loser's end never played and most pushes against a fighter were dropped (with the trial off too).
++
++**One limit left.** A surge of your own 5 to 7 ticks after the pulse, while you hold, is cut short when the hum starts.
+ 
+ ## What it assumes
+ 
+diff --git a/docs/controls/haptics.md b/docs/controls/haptics.md
+index 03562c6..a3de000 100644
+--- a/docs/controls/haptics.md
++++ b/docs/controls/haptics.md
+@@ -17,7 +17,7 @@ Each is a few **steps** (a pulse and when it starts) with a floor under every le
+ | `struggle_pushed` | `beam_surge`: the other | a heavy low push (0 / 0.6, 40 ms); **scaled by the pusher's share** | 30 ms | 160 ms |
+ | `struggle_lose` | `beam_end` overwhelmed: the target | (0.4 / 0.8, 60 ms), once | 40 ms | 300 ms |
+ 
+-**The struggle is not on the beat** (Orb's pick). `struggle_pulse` and `struggle_surge` are retired; nothing rumbles at the 20-tick beat, a stray, the start or a detonation. It rumbles on a **surge**, and the strength follows who is pushing: the point runs 0 at the firer's hands to 1 at the other's, so a surge's scale is the pusher's **share** of it (`push_share`): a fighter with the point at his end, surging, hits hard and the other is pushed hard; a fighter fighting back from behind gives a light tick and a light push; a sharp surge (the window's first tick) adds `sharpBoost` (0.25). The pusher feels his own press as the bright tick, the other feels the same push as the heavy low one: two motors, so the two are never confused.
++**The struggle is not on the beat** (Orb's pick). `struggle_pulse` and `struggle_surge` are retired; nothing rumbles at the 20-tick beat, a stray, the start or a detonation. It rumbles on a **surge**, and the strength follows who is pushing: the point runs 0 at the firer's hands to 1 at the other's, so a surge's scale is the pusher's **share** of it (`push_share`): a fighter with the point at his end, surging, hits hard and the other is pushed hard; a fighter fighting back from behind gives a light tick and a light push; a sharp surge (the window's first tick) adds `sharpBoost` (0.25). The pusher feels his own press as the bright tick, the other feels the same push as the heavy low one: two motors, so the two are never confused. None of these is lost to the 80 ms slot gap (2026-12-13): a push asked for inside it starts when the gap ends, and the loser's end plays at once (`docs/controls/beam-struggle-rumble.md`, "The slot-wide gap").
+ 
+ **Scale** (0 to 1): a pad's motors are multiplied by `scaleMin` + (1 - `scaleMin`) x scale (0.35 at 0, 1 at 1) and raised to `padMinStrength` (0.15: below that a pad motor is not felt), a motor that was off stays off, and the **length is kept**; a phone has no strength, so a smaller scale is a **shorter** buzz (never under `handheldMinMs`). The clinch's scale is the catcher's grip over `gripSteps` (5).
+ 
+diff --git a/sim/input/haptics.gd b/sim/input/haptics.gd
+index c9c3bc4..c614c2a 100644
+--- a/sim/input/haptics.gd
++++ b/sim/input/haptics.gd
+@@ -150,16 +150,20 @@ const DEFAULTS: Dictionary = {
+ 		"pad": [{"at": 0, "weak": 0.5, "strong": 0.1, "ms": 25}],
+ 		"handheld": [{"at": 0, "ms": 20}],
+ 		"gapMs": 100,
++		"follows": true,
++		"quiet": true,
+ 	},
+ 	"struggle_pushed": {
+ 		"pad": [{"at": 0, "weak": 0.0, "strong": 0.6, "ms": 40}],
+ 		"handheld": [{"at": 0, "ms": 30}],
+ 		"gapMs": 160,
++		"follows": true,
+ 	},
+ 	"struggle_lose": {
+ 		"pad": [{"at": 0, "weak": 0.4, "strong": 0.8, "ms": 60}],
+ 		"handheld": [{"at": 0, "ms": 40}],
+ 		"gapMs": 300,
++		"overrides": true,
+ 	},
+ 	# The beam-trial struggle (docs/controls/beam-struggle-rumble.md; read only while DirBeamPlay data space.enabled): the pulse is a thud on both pads, a caught surge is the strongest thing in the struggle,
+ 	# and holding the stick toward him is a low hum between the pulses (the one kind longer than 160 ms: it sustains; it starts 120 ms in, after the pulse's thud, and overrides the slot gap it shares with it).
+@@ -167,6 +171,7 @@ const DEFAULTS: Dictionary = {
+ 		"pad": [{"at": 0, "weak": 0.1, "strong": 0.5, "ms": 45}],
+ 		"handheld": [{"at": 0, "ms": 27}],
+ 		"gapMs": 300,
++		"follows": true,
+ 	},
+ 	"struggle_catch": {
+ 		"pad": [{"at": 0, "weak": 0.35, "strong": 0.85, "ms": 55}, {"at": 70, "weak": 0.0, "strong": 0.4, "ms": 30}],
+@@ -594,6 +599,12 @@ static func is_quiet(kind: String) -> bool:
+ 	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("quiet", false))
+ 
+ 
++## True for a kind that is never shut out by the slot-wide gap and never cuts what it arrived on top of: asked for inside the gap, it starts when the gap ends (plan delays its steps). The struggle's
++## pulses, which arrive within a few ticks of each other: the push against you a tick after the beat, the loser's end a tick after the push.
++static func follows_slot_gap(kind: String) -> bool:
++	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("follows", false))
++
++
+ ## Per device (its joypad id, or -1 for a phone), the host time of the last pulse a quiet kind played there: plan reads it to tell the pad's clock was set by a tap. Presentation state only, host time, never read by the sim;
+ ## a clock that runs backwards (a new run of the host) is not a tap's.
+ static var _quiet_clock: Dictionary = {}
+@@ -688,16 +699,20 @@ static func allow(last_ms: int, now_ms: int, gap_ms: int = -1) -> bool:
+ ##   a pad:   {via: "pad", id, steps: [{at, weak, strong, seconds}]}   -> Input.start_joy_vibration(id, weak, strong, seconds)
+ ##   a phone: {via: "handheld", steps: [{at, ms}]}                      -> Input.vibrate_handheld(ms)
+ ## A keyboard, a slot nobody holds, an unknown kind, the option off, nothing left in the steps, a request too soon after the last or too
+-## soon after the last of its own kind: {}.
++## soon after the last of its own kind: {}. A kind that follows (follows_slot_gap) is not dropped for the first of those: its steps start when the slot's gap ends.
+ static func plan(kind: String, target: Dictionary, enabled: bool, last_ms: int, now_ms: int, scale: float = 1.0, last_kind_ms: int = -1000000) -> Dictionary:
+ 	if not enabled or not DEFAULTS.has(kind):
+ 		return {}
+ 	var key: String = _clock_key(target)
+ 	# A hit always wins: when the last pulse on this pad was a quiet tap, every other kind plays as if the slot had been free (its own gap still holds).
+ 	var tapped: bool = not is_quiet(kind) and _quiet_clock.has(key) and int(_quiet_clock[key]) == last_ms
+-	if not allow(last_ms, now_ms, 0 if (overrides_slot_gap(kind) or tapped) else -1) or not allow(last_kind_ms, now_ms, kind_gap_ms(kind)):
++	var follows: bool = follows_slot_gap(kind)
++	if not allow(last_ms, now_ms, 0 if (overrides_slot_gap(kind) or follows or tapped) else -1) or not allow(last_kind_ms, now_ms, kind_gap_ms(kind)):
+ 		return {}
+ 	var played: Dictionary = _plan_steps(kind, target, scale)
++	if follows and not tapped and not played.is_empty() and not allow(last_ms, now_ms):
++		for s in played["steps"]:
++			s["at"] = int(s["at"]) + min_gap_ms() - (now_ms - last_ms)
+ 	if not played.is_empty() and is_quiet(kind):
+ 		_quiet_clock[key] = now_ms
+ 	return played
+diff --git a/sim/input/test/beam_trial_rumble_test.gd b/sim/input/test/beam_trial_rumble_test.gd
+index d756ea0..380a0f7 100644
+--- a/sim/input/test/beam_trial_rumble_test.gd
++++ b/sim/input/test/beam_trial_rumble_test.gd
+@@ -28,6 +28,8 @@ func _init() -> void:
+ 	_trial(true)
+ 	_on()
+ 	_plan()
++	_gaps()
++	_live()
+ 	if _had:
+ 		data["space"] = _was
+ 	else:
+@@ -108,3 +110,147 @@ func _plan() -> void:
+ 	ok(hs.size() == 1 and float(hs[0]["strong"]) <= 0.25 and float(hs[0]["weak"]) == 0.0, "plan: the hum is low and on the low motor alone: %s" % str(hs))
+ 	# one hum never runs into the next pulse (500 ms apart, trial pulseTicks 30)
+ 	ok(int(hs[0]["at"]) + int(hs[0]["ms"]) < 500, "plan: the hum ends before the next pulse")
++
++
++## The struggle's pulses arrive within a few ticks of each other; none is lost to the 80 ms slot gap. Times are the host's milliseconds.
++func _gaps() -> void:
++	SimHaptics.reset_quiet_clock()
++	var pad: Dictionary = {"kind": "pad", "id": 2}
++	var pushed: Dictionary = SimHaptics.plan("struggle_pushed", pad, true, 1000, 1017, 1.0)
++	ok(not pushed.is_empty() and int(pushed["steps"][0]["at"]) == 63, "gap: a push against you a tick after the beat starts when the gap ends (63 ms later), not dropped: %s" % str(pushed))
++	var alone: Dictionary = SimHaptics.plan("struggle_pushed", pad, true, 1000, 1200, 1.0)
++	ok(int(alone["steps"][0]["at"]) == 0, "gap: and with the pad free it plays at once")
++	var tick: Dictionary = SimHaptics.plan("struggle_push", pad, true, 1000, 1017, 0.4)
++	ok(not tick.is_empty() and int(tick["steps"][0]["at"]) == 63, "gap: the count-in's tick for a press just after the pulse plays after the thud")
++	var early: Dictionary = SimHaptics.plan("struggle_push", pad, true, -100000, 2000, 0.4)
++	var beat: Dictionary = SimHaptics.plan("struggle_beat", pad, true, 2000, 2067, 1.0)
++	ok(not early.is_empty() and not beat.is_empty() and int(beat["steps"][0]["at"]) == 0, "gap: a press just before the pulse never shuts the beat out: %s" % str(beat))
++	var late: Dictionary = SimHaptics.plan("struggle_beat", pad, true, 3000, 3067, 1.0)
++	ok(not late.is_empty() and int(late["steps"][0]["at"]) == 13, "gap: a beat just after a push against you still comes (13 ms later), so the rhythm is never lost")
++	var lose: Dictionary = SimHaptics.plan("struggle_lose", pad, true, 4000, 4017)
++	ok(not lose.is_empty() and int(lose["steps"][0]["at"]) == 0, "gap: the loser's end plays at once, over whatever was playing: %s" % str(lose))
++	ok(SimHaptics.plan("launch_felt", pad, true, 4017, 4017).is_empty(), "gap: and the launch on the same tick adds no second knock")
++	ok(SimHaptics.plan("launch_open", pad, true, 5000, 5017).is_empty(), "gap (the control): any other kind inside 80 ms is still dropped")
++	var phone: Dictionary = SimHaptics.plan("struggle_pushed", {"kind": "touch", "id": -1}, true, 6000, 6017, 1.0)
++	ok(not phone.is_empty() and int(phone["steps"][0]["at"]) == 63, "gap: a phone's follows the same way")
++	var again: Dictionary = SimHaptics.plan("struggle_pushed", pad, true, 7000, 7017, 1.0)
++	ok(int(again["steps"][0]["at"]) == 63 and SimHaptics.steps("struggle_pushed", "pad")[0]["at"] == 0, "gap: the delay is the plan's own: the data's steps are untouched")
++
++
++## Real struggles through the live director, every cue and event handed to the pads as the host does (render/core/main.gd), on a tick clock.
++var _now: int = 0
++var _last: Array = [-100000, -100000]
++var _last_of: Array = [{}, {}]
++var _asked: Array = [{}, {}]
++var _played: Array = [{}, {}]
++var _firer: int = -1
++
++
++func _ask(slot: int, kind: String, scale: float) -> void:
++	if slot < 0 or slot > 1:
++		return
++	_asked[slot][kind] = int(_asked[slot].get(kind, 0)) + 1
++	var plan: Dictionary = SimHaptics.plan(kind, {"kind": "pad", "id": slot}, true, int(_last[slot]), _now, scale, int(_last_of[slot].get(kind, -1000000)))
++	if plan.is_empty():
++		return
++	_last[slot] = _now
++	_last_of[slot][kind] = _now
++	_played[slot][kind] = int(_played[slot].get(kind, 0)) + 1
++
++
++func _hand(S: SimState) -> String:
++	var ended: String = ""
++	for e in S.out.fx:
++		var name: String = String(e.kind) if String(e.type) == "cue" else String(e.type)
++		if name == "beam_window" or name == "launcher_open" or name == "transform_ready":
++			continue
++		if name == "beam_struggle":
++			_firer = int(e.actor)
++			continue
++		if name == "beam_end":
++			ended = String(e.text)
++		for r in SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), _firer, String(e.source)):
++			_ask(int(r["slot"]), String(r["kind"]), float(r["scale"]))
++		for r in SimHaptics.event_requests(e):
++			_ask(int(r["slot"]), String(r["kind"]), float(r["scale"]))
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return ended
++
++
++## Slot 0 flicks toward on the tick after each pulse; slot 1 does nothing, or (answers) flicks four ticks after it.
++func _struggle(seed: int, answers: bool) -> String:
++	_last = [-100000, -100000]
++	_last_of = [{}, {}]
++	_asked = [{}, {}]
++	_played = [{}, {}]
++	_firer = -1
++	SimHaptics.reset_quiet_clock()
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
++	var f: Array = [S.fighters[0], S.fighters[1]]
++	for x in f:
++		x.act.v2 = true
++		x.hp = 100000.0
++		x.ki = 100.0
++	f[1].x = SimWrap.wrap(f[0].x + 1500.0)
++	f[1].y = f[0].y
++	for _k in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	S.out.fx.clear()
++	var ex = DirExchange.newEx(f[0], f[1], "sig")
++	f[0].state = "locked"
++	f[1].state = "locked"
++	S.dirS.ex = ex
++	S.dirS.exN += 1
++	ex.n = S.dirS.exN
++	DirBeamSpace.meetMid = 0.5
++	DirBeam.startClash(S, ex, "", 0.0)
++	DirBeamSpace.meetMid = -1.0
++	_hand(S)
++	var right: bool = SimWrap.sdx(f[0].x, f[1].x) >= 0.0
++	var toward: Array = [SimStrikeRead.RIGHT if right else SimStrikeRead.LEFT, SimStrikeRead.LEFT if right else SimStrikeRead.RIGHT]
++	var flicks: Array = [{}, {}]
++	var ended: String = ""
++	for t in range(500):
++		_now = int(round((t + 1) * 1000.0 / 60.0))
++		var ins: Array = []
++		for slot in [0, 1]:
++			var a := SimIntent.new()
++			if slot == 0 or answers:
++				a.rsDir = toward[slot]
++				a.rsStart = flicks[slot].has(S.tick + 1)
++				a.rsHeld = a.rsStart
++			ins.append(a)
++		SimCore.step(S, ins)
++		for e in S.out.fx:
++			if String(e.type) == "cue" and String(e.kind) == "beam_pulse":
++				flicks[0][S.tick + 1] = true
++				flicks[1][S.tick + 4] = true
++		var got: String = _hand(S)
++		if got != "":
++			ended = got
++			break
++	SimCore.dispose(S)
++	return ended
++
++
++func _lost(slot: int, kind: String) -> int:
++	return int(_asked[slot].get(kind, 0)) - int(_played[slot].get(kind, 0))
++
++
++func _live() -> void:
++	var data: Dictionary = DirBeamPlay.data()
++	var space: Dictionary = (_was as Dictionary).duplicate(true) if _was is Dictionary else {}
++	space["enabled"] = true
++	data["space"] = space
++	var won: String = _struggle(3, false)
++	ok(won == "overwhelmed", "real: one side flicks and the other does nothing: the struggle ends overwhelmed (%s)" % won)
++	ok(int(_asked[1].get("struggle_lose", 0)) == 1 and _lost(1, "struggle_lose") == 0, "real: the loser's end reaches his pad: asked %d, played %d" % [int(_asked[1].get("struggle_lose", 0)), int(_played[1].get("struggle_lose", 0))])
++	ok(int(_asked[1].get("struggle_pushed", 0)) >= 3 and _lost(1, "struggle_pushed") == 0, "real: every push against him reaches his pad: asked %d, lost %d" % [int(_asked[1].get("struggle_pushed", 0)), _lost(1, "struggle_pushed")])
++	_struggle(3, true)
++	var lost: int = 0
++	for slot in [0, 1]:
++		for k in ["struggle_beat", "struggle_pushed", "struggle_catch", "struggle_hold"]:
++			lost += _lost(slot, k)
++	ok(int(_asked[0].get("struggle_pushed", 0)) >= 3 and lost == 0, "real: with both flicking, no beat, catch, hum or push is lost on either pad (%d lost)" % lost)

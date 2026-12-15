@@ -273,6 +273,12 @@ func _signatures() -> void:
 
 ## The mapper: who feels what for each cue.
 func _requests() -> void:
+	# The struggle rows below are the mapping with the beam trial off, so they set its switch themselves and pass whatever the data says (the trial's own rows: beam_trial_rumble_test.gd).
+	var bp: Dictionary = DirBeamPlay.data()
+	var had: bool = bp.has("space")
+	var was = bp.get("space")
+	bp["space"] = {"enabled": false}
+	ok(not SimHaptics.beam_trial_on(), "requests: the struggle rows run with the beam trial off")
 	var r: Array = SimHaptics.requests("launcher_open", 1, 0, "guard_break", 0.0)
 	ok(r.size() == 1 and r[0]["slot"] == 1 and r[0]["kind"] == "launch_open", "requests: the launcher alone (the cue's actor) feels the opening, not the staggered fighter")
 	r = SimHaptics.requests("transform_ready", 0, -1, "", 0.0)
@@ -311,3 +317,7 @@ func _requests() -> void:
 	var rq: Dictionary = SimHaptics.requests("beam_surge", 0, 1, "surge", 0.8, 0)[0]
 	var pp: Dictionary = SimHaptics.plan(rq["kind"], {"kind": "pad", "id": 4}, true, -10000, 1000, rq["scale"])
 	ok(pp.get("via", "") == "pad" and pp["id"] == 4 and absf(float(pp["steps"][0]["weak"]) - 0.5 * SimHaptics.scale_factor(0.8)) < 1e-9, "requests: a mapped surge plays on the pad scaled by its share")
+	if had:
+		bp["space"] = was
+	else:
+		bp.erase("space")

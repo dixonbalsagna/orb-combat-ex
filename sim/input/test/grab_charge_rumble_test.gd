@@ -169,7 +169,7 @@ func _fight(push: int) -> Dictionary:
 		hub.intent(0)
 		hub.consumed()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "horde": false})   # a one-on-one, whatever the data says (a pack in the way takes the lunge)
 	for _k in range(5):
 		SimCore.step(S, [null, null])
 	var A = S.fighters[0]
