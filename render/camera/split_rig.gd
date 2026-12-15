@@ -3981,11 +3981,19 @@ func _poc_focus_tick(S: SimState) -> void:
 func _poc_keep_list() -> Array:
 	var out: Array = []
 	var seen: Array = []
+	_lunge_aim = false
+	var one: bool = not _poc_two()
 	for s in range(mini(SimHorde.seats, 2)):
 		if s < _F.size() and not bool(_F_out[s]) and not seen.has(_F[s]):
-			out.append([_F[s], true])
-			seen.append(_F[s])
-	if _poc_two():
+			var P = _F[s]
+			if one and lunge_gentle > 0 and P.rush != null and P.rush.tgt != null:
+				out.append([{"x": SimWrap.wrap(float(P.rush.tgt.x) + float(P.rush.off)), "y": float(P.rush.tgt.y), "tier": P.tier}, true, false])
+				out.append([P, false, true])
+				_lunge_aim = true
+			else:
+				out.append([P, true])
+			seen.append(P)
+	if not one:
 		return out   # (calm-two: the two players, and no enemy)
 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
 		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
@@ -4020,23 +4028,23 @@ func _poc_roof_read(S: SimState, events: Array) -> void:
 
 ## pile-on-calm: the seats' still box up and down (opened to the keep box while a roof look holds).
 func _poc_sx0() -> float:
-	return CamParams.POC_TWO_X0 if _poc_two() else CamParams.POC_STILL_X0
+	return CamParams.POC_TWO_X0 if _poc_two() else (CamParams.LUNGE_BOX_X0 if lunge_gentle > 0 else CamParams.POC_STILL_X0)
 
 
 func _poc_sx1() -> float:
-	return CamParams.POC_TWO_X1 if _poc_two() else CamParams.POC_STILL_X1
+	return CamParams.POC_TWO_X1 if _poc_two() else (CamParams.LUNGE_BOX_X1 if lunge_gentle > 0 else CamParams.POC_STILL_X1)
 
 
 func _poc_sy0() -> float:
 	if _poc_two():
 		return CamParams.POC_TWO_Y0
-	return CamParams.POC_STILL_Y0 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
+	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
 
 
 func _poc_sy1() -> float:
 	if _poc_two():
 		return CamParams.POC_TWO_Y1
-	return CamParams.POC_STILL_Y1 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
+	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
 
 
 ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
@@ -4098,8 +4106,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	# the goal's zoom: what the kept bodies need (a seat near the middle, so a focus's distance counts twice), never tighter than a pair at
 	# POC_BASE_SPAN; not the aim's (that zooms for the whole pack and for speed)
 	var ad: float = CamParams.POC_TWO_SPAN if two else CamParams.POC_BASE_SPAN   # (two players: one size, whoever is near, so only the pair parting or coming together changes it)
+	var fight: bool = false
 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
 		if not two and _in_reach(S, k):
+			fight = true
 			ad = CamParams.POC_FIGHT_SPAN   # (a pack in the fight near you: the fight's size, held while it lasts, whoever is the focus)
 			break
 	var dyk: float = 0.0
@@ -4219,6 +4229,11 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
 	var gv_was: Vector3 = _poc_gv
 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
+	if lunge_gentle > 0 and not two:
+		# (the new lunge camera: the picture takes up a pace no faster than this a second, each second)
+		var dl := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length((CamParams.LUNGE_EASE if lunge_gentle == 1 else CamParams.LUNGE_EASE_GENTLE) * W * DT)
+		_poc_gv.x = gv_was.x + dl.x
+		_poc_gv.y = gv_was.y + dl.y
 	if two:
 		# (a lunge: the picture takes up his pace no faster than this, and no more of it: the edge still keeps him in)
 		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT)
@@ -4238,6 +4253,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var fy: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(b, SimWrap.sdx(_poc_pos.x, b.x))) * exp(_poc_pos.z) / vh
 		if fx < CamParams.POC_GIVE_BOX or fx > 1.0 - CamParams.POC_GIVE_BOX or fy < CamParams.POC_GIVE_BOX or fy > 1.0 - CamParams.POC_GIVE_BOX:
 			give = CamParams.POC_GIVE
+	if _lunge_aim:
+		give = CamParams.POC_GIVE   # (a lunge's early start: as sharply as near an edge, then eased by its pace's own limit)
 	var cap: float = CamParams.POC_ACC * Ws * give
 	var capz: float = CamParams.POC_ACC_Z * give
 	# the approach (the error the goal's own pace leaves), braked in time and capped; the goal's pace itself is kept, smoothed
@@ -4251,6 +4268,20 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		capz = maxf(capz, CamParams.POC_TWO_IN_ACC)
 	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
 	_poc_vel.z = clampf(_poc_vel.z, -vzm, vzm)   # (the zoom never faster than a fifth a second, but where a kept body is at his edge)
+	if pile_top_speed > 0.0 and not two:
+		# Orb's top speed: while a fight is on and everyone kept is clear of the edge, the picture moves no faster than this. It is brought down to it
+		# no faster than TOP_EASE a second each second (never a jolt of its own), and near the edge it gives way; the hard keep below still holds
+		var vt := Vector2(_poc_vel.x + _poc_gv.x, _poc_vel.y + _poc_gv.y)
+		if fight and give == 1.0:
+			var lim: float = maxf(pile_top_speed * Ws, _top_was - CamParams.TOP_EASE * Ws * DT)
+			if vt.length() > lim:
+				var k: float = lim / vt.length()
+				_poc_vel.x *= k
+				_poc_vel.y *= k
+				_poc_gv.x *= k
+				_poc_gv.y *= k
+				vt *= k
+		_top_was = vt.length()
 	_poc_pos = Vector3(SimWrap.wrap(_poc_pos.x + (_poc_vel.x + _poc_gv.x) * DT), _poc_pos.y + (_poc_vel.y + _poc_gv.y) * DT, _poc_pos.z + _poc_vel.z * DT)
 	if two:
 		# neither player is ever let out: wide enough for both first, then the same least move for each below
@@ -4262,7 +4293,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	# a seat is never let out: the least move that has his chest POC_HARD inside, the speed that way kept
 	var Wn: float = vw / exp(_poc_pos.z)
 	for kb in keep:
-		if not bool(kb[1]):
+		if not bool(kb[1] if kb.size() < 3 else kb[2]):
 			continue
 		var b = kb[0]
 		var iv2: Vector2 = _poc_span(SimWrap.sdx(_poc_pos.x, b.x), Wn / _gk(b), CamParams.POC_HARD, 1.0 - CamParams.POC_HARD)
@@ -4273,7 +4304,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			_poc_vel.x = maxf(_poc_vel.x, 0.0) if hx > 0.0 else minf(_poc_vel.x, 0.0)
 	var Hn: float = vh / exp(_poc_pos.z)
 	for kb in keep:
-		if not bool(kb[1]):
+		if not bool(kb[1] if kb.size() < 3 else kb[2]):
 			continue
 		var chy: float = _gy(kb[0], SimWrap.sdx(_poc_pos.x, kb[0].x))
 		var ylo: float = chy + (CamParams.POC_HARD - CamParams.PLANE_Y) * Hn
@@ -4901,6 +4932,10 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
 var _od_shown: Array = [false, false]
 var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
+var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
+var lunge_gentle: int = 0         # Orb's dial: the one-player calm picture's way with a lunge. 0 today; 1 the new one (docs/camera/runs/193f6d161/lunge: a roomier box, an early start toward the landing place, the start eased at CamParams.LUNGE_EASE); 2 the gentler start (LUNGE_EASE_GENTLE)
+var _top_was: float = 0.0          # (the top speed: the picture's speed last tick, units a second)
+var _lunge_aim: bool = false         # (this tick's keep list has a lunge's landing place in it)
 var pile_calm: bool = CamPlaces.piece("pileOnCalm")   # pile-on-calm: in a horde match's one view the picture belongs to the players: each frames his fighter and one focus enemy, holds still while they keep to their boxes, and moves as one eased follower (docs/camera/pile-on-camera.md fix 1; data/camera/swing.json pieces, off on main)
 var roof_look: bool = CamParams.POC_ROOF_LOOK   # pile-on-calm's roof look (a tool may turn it off)
 var _poc_roof_t: float = -100.0      # ... the last tick a roof look held

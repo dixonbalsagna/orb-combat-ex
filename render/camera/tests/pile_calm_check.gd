@@ -1246,6 +1246,136 @@ func _two_ground() -> void:
 	ok(said.is_empty(), "two, the ground: the curve is in the sum with two players on the globe, and the flat sum stands on the strip ground and with one player in%s" % ["" if said.is_empty() else ": NOT " + "; ".join(said)])
 
 
+# --dials: Orb's two dials, each setting beside today on the same matches: [name, lunge_gentle, pile_top_speed]
+const DIALS: Array = [["today", 0, 0.0], ["lunge 1", 1, 0.0], ["lunge 2", 2, 0.0], ["top 1.5", 0, 1.5], ["top 1.0", 0, 1.0], ["lunge 1, top 1.5", 1, 1.5], ["lunge 1, top 1.0", 1, 1.0]]
+
+
+static func _drawn_at(fr: SplitFrame, i: int, f) -> Vector2:
+	return fr.drawn_pos(i, f.x, f.y + CamParams.CHEST, float(f.z), SimField.R)
+
+
+func _dials(a: int, b: int, ticks: int) -> void:
+	var T: Array = []
+	for m in DIALS:
+		T.append({"n": 0, "hard": [0, 0], "violent": 0, "snap": 0, "off": 0, "far": 0, "tin": 0, "tn": 0, "still": 0, "blows": 0, "never": 0, "fsp": [], "fn": 0, "trav": 0.0, "turn": 0})
+	for sd in range(a, b):
+		var su: Dictionary = PLAYS.duplicate(true)
+		su["aiLevel"] = LEVELS[(sd - 1000) % 3]
+		su = WorldDefault.apply(su, sd, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": false, "p2": true}, su)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var pad := Pad.new()
+		pad.seed = sd * 31
+		var R: Array = []
+		var Q: Array = []
+		for m in DIALS:
+			var g: SplitRig = _rig(S, true)
+			g.lunge_gentle = int(m[1])
+			g.pile_top_speed = float(m[2])
+			R.append(g)
+			Q.append({"prev": null, "cutp": false, "v": Vector2.ZERO, "ht": -99, "big": false, "snap": -100.0, "ema": 0.0, "ds": 0, "seen": {}})
+		var last: int = -99
+		var ox: float = float(S.fighters[0].x)
+		var oy: float = float(S.fighters[0].y)
+		for t in range(ticks):
+			SimCore.step(S, [_intent(S, pad, t), null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			var P = S.fighters[0]
+			var sp: float = Vector2(SimWrap.sdx(ox, P.x), float(P.y) - oy).length() / VW * 60.0
+			ox = float(P.x)
+			oy = float(P.y)
+			if P.rush != null or (P.hd != null and int(P.hd.at) != 0) or (sp > 0.3 and (P.state == "free" or P.state == "charging")):
+				last = t
+			var d: int = 0 if t - last <= 15 else 1
+			var came := false
+			for e in ev:
+				if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_pack":
+					came = true
+			for i in range(R.size()):
+				var g: SplitRig = R[i]
+				var q: Dictionary = Q[i]
+				var o: Dictionary = T[i]
+				g.step(S, VW, VH, ev)
+				var fr: SplitFrame = g.current()
+				var z: float = float(fr.cam_z[0])
+				o.n += 1
+				var fight: bool = false
+				for k in range(SimHorde.seats, SimHorde.placeEnd()):
+					if g._in_reach(S, k):
+						fight = true
+						break
+				var c: Vector2 = _drawn_at(fr, 0, P)
+				if c.x < 0.0 or c.x > VW or c.y < 0.0 or c.y > VH:
+					o.off += 1
+				if c.x < 0.15 * VW or c.x > 0.85 * VW or c.y < 0.125 * VH or c.y > 0.875 * VH:
+					o.far += 1
+				var tg: int = int(S.horde.mark[0]) if DirHorde.hasTarget(P) else -1
+				if tg >= SimHorde.seats and not S.fighters[tg].out and absf(SimWrap.sdx(P.x, S.fighters[tg].x)) <= 30.0 * CamParams.BODY_H:
+					o.tn += 1
+					var qt: Vector2 = _drawn_at(fr, 0, S.fighters[tg])
+					if qt.x >= 0.0 and qt.x <= VW and qt.y >= 0.0 and qt.y <= VH:
+						o.tin += 1
+				for k in range(SimHorde.seats, SimHorde.placeEnd()):
+					var W = S.fighters[k]
+					var qw: Vector2 = _drawn_at(fr, 0, W)
+					var wi: bool = not W.out and qw.x >= 0.0 and qw.x <= VW and qw.y >= 0.0 and qw.y <= VH
+					if not W.out and int(W.hd.phase) == 3:
+						if not q.seen.has(k):
+							q.seen[k] = [0, 0]
+						q.seen[k] = [int(W.hd.at), int(q.seen[k][1]) + (1 if wi else 0)]
+					elif q.seen.has(k):
+						if came and int(q.seen[k][0]) <= S.tick:
+							o.blows += 1
+							if int(q.seen[k][1]) == 0 and not wi:
+								o.never += 1
+						q.seen.erase(k)
+				var v := Vector2.ZERO
+				if q.prev != null and not fr.cut and not bool(q.cutp):
+					v = Vector2(SimWrap.sdx(float(q.prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(q.prev.cam_y[0])) * z / VW * 60.0
+					var zs: float = absf(log(z / float(q.prev.cam_z[0])))
+					o.trav += v.length() / 60.0
+					if v.length() < 6e-4 and zs < 1e-6:
+						o.still += 1
+					if fight:
+						o.fn += 1
+						o.fsp.append(v.length())
+					q.ema += (v.x - float(q.ema)) * (1.0 - exp(-1.0 / 15.0))
+					if absf(float(q.ema)) > 0.03:
+						var sg: int = 1 if float(q.ema) > 0.0 else -1
+						if int(q.ds) != 0 and sg != int(q.ds):
+							o.turn += 1
+						q.ds = sg
+					var acc: float = (v - q.v).length()
+					if acc > 0.183:
+						if t - int(q.ht) > 10:
+							o.hard[d] += 1
+							q.big = false
+						if acc > 0.5 and not bool(q.big):
+							q.big = true
+							o.violent += 1
+						q.ht = t
+					if g.poc_snap_t > float(q.snap):
+						if g.poc_snap_t - float(q.snap) > 0.18:
+							o.snap += 1
+						q.snap = g.poc_snap_t
+				q.cutp = fr.cut
+				q.v = v
+				q.prev = fr.duplicate()
+		SimCore.dispose(S)
+	for i in range(DIALS.size()):
+		var o: Dictionary = T[i]
+		var m: float = o.n / 3600.0
+		var f: Array = o.fsp
+		f.sort()
+		var q := func(p: float) -> float: return 0.0 if f.is_empty() else float(f[clampi(int(p * float(f.size() - 1) + 0.5), 0, f.size() - 1)])
+		var over := func(x: float) -> float: return 0.0 if f.is_empty() else 100.0 * float(f.filter(func(s): return s > x).size()) / float(f.size())
+		print("DIAL " + JSON.stringify({"name": DIALS[i][0], "min": m, "hard_did": o.hard[0] / m, "hard_not": o.hard[1] / m, "violent": o.violent / m, "snaps": o.snap / m, "off": o.off, "far_pct": 100.0 * o.far / o.n, "target": 100.0 * o.tin / maxf(o.tn, 1), "blows": o.blows, "never": o.never, "still": 100.0 * o.still / o.n, "turns": o.turn / m, "travel": o.trav / m, "fight_pct": 100.0 * o.fn / o.n, "fight_p50": q.call(0.5), "fight_p90": q.call(0.9), "fight_p99": q.call(0.99), "fight_max": q.call(1.0), "fight_over1": over.call(1.0), "fight_over2": over.call(2.0)}))
+
+
 ## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
 ## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
 func _refocus_row() -> void:
@@ -1656,6 +1786,17 @@ func _init() -> void:
 		_angle_row()
 		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
 		quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--dials"):
+		var ca := 1000
+		var cb := 1012
+		for x in OS.get_cmdline_user_args():
+			if x.begins_with("--from="):
+				ca = int(x.substr(7))
+			if x.begins_with("--to="):
+				cb = int(x.substr(5))
+		_dials(ca, cb, 3600)
+		quit(0)
 		return
 	if OS.get_cmdline_user_args().has("--refocus"):
 		_refocus_row()

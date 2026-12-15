@@ -1,0 +1,351 @@
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index b5446b9..8bf63c2 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -1246,6 +1246,136 @@ func _two_ground() -> void:
+ 	ok(said.is_empty(), "two, the ground: the curve is in the sum with two players on the globe, and the flat sum stands on the strip ground and with one player in%s" % ["" if said.is_empty() else ": NOT " + "; ".join(said)])
+ 
+ 
++# --dials: Orb's two dials, each setting beside today on the same matches: [name, lunge_gentle, pile_top_speed]
++const DIALS: Array = [["today", 0, 0.0], ["lunge 1", 1, 0.0], ["lunge 2", 2, 0.0], ["top 1.5", 0, 1.5], ["top 1.0", 0, 1.0], ["lunge 1, top 1.5", 1, 1.5], ["lunge 1, top 1.0", 1, 1.0]]
++
++
++static func _drawn_at(fr: SplitFrame, i: int, f) -> Vector2:
++	return fr.drawn_pos(i, f.x, f.y + CamParams.CHEST, float(f.z), SimField.R)
++
++
++func _dials(a: int, b: int, ticks: int) -> void:
++	var T: Array = []
++	for m in DIALS:
++		T.append({"n": 0, "hard": [0, 0], "violent": 0, "snap": 0, "off": 0, "far": 0, "tin": 0, "tn": 0, "still": 0, "blows": 0, "never": 0, "fsp": [], "fn": 0, "trav": 0.0, "turn": 0})
++	for sd in range(a, b):
++		var su: Dictionary = PLAYS.duplicate(true)
++		su["aiLevel"] = LEVELS[(sd - 1000) % 3]
++		su = WorldDefault.apply(su, sd, true)
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, sd, {"p1": false, "p2": true}, su)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var pad := Pad.new()
++		pad.seed = sd * 31
++		var R: Array = []
++		var Q: Array = []
++		for m in DIALS:
++			var g: SplitRig = _rig(S, true)
++			g.lunge_gentle = int(m[1])
++			g.pile_top_speed = float(m[2])
++			R.append(g)
++			Q.append({"prev": null, "cutp": false, "v": Vector2.ZERO, "ht": -99, "big": false, "snap": -100.0, "ema": 0.0, "ds": 0, "seen": {}})
++		var last: int = -99
++		var ox: float = float(S.fighters[0].x)
++		var oy: float = float(S.fighters[0].y)
++		for t in range(ticks):
++			SimCore.step(S, [_intent(S, pad, t), null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			var P = S.fighters[0]
++			var sp: float = Vector2(SimWrap.sdx(ox, P.x), float(P.y) - oy).length() / VW * 60.0
++			ox = float(P.x)
++			oy = float(P.y)
++			if P.rush != null or (P.hd != null and int(P.hd.at) != 0) or (sp > 0.3 and (P.state == "free" or P.state == "charging")):
++				last = t
++			var d: int = 0 if t - last <= 15 else 1
++			var came := false
++			for e in ev:
++				if String(SplitRig._ef(e, "type", "")) == "cue" and String(SplitRig._ef(e, "kind", "")) == "horde_pack":
++					came = true
++			for i in range(R.size()):
++				var g: SplitRig = R[i]
++				var q: Dictionary = Q[i]
++				var o: Dictionary = T[i]
++				g.step(S, VW, VH, ev)
++				var fr: SplitFrame = g.current()
++				var z: float = float(fr.cam_z[0])
++				o.n += 1
++				var fight: bool = false
++				for k in range(SimHorde.seats, SimHorde.placeEnd()):
++					if g._in_reach(S, k):
++						fight = true
++						break
++				var c: Vector2 = _drawn_at(fr, 0, P)
++				if c.x < 0.0 or c.x > VW or c.y < 0.0 or c.y > VH:
++					o.off += 1
++				if c.x < 0.15 * VW or c.x > 0.85 * VW or c.y < 0.125 * VH or c.y > 0.875 * VH:
++					o.far += 1
++				var tg: int = int(S.horde.mark[0]) if DirHorde.hasTarget(P) else -1
++				if tg >= SimHorde.seats and not S.fighters[tg].out and absf(SimWrap.sdx(P.x, S.fighters[tg].x)) <= 30.0 * CamParams.BODY_H:
++					o.tn += 1
++					var qt: Vector2 = _drawn_at(fr, 0, S.fighters[tg])
++					if qt.x >= 0.0 and qt.x <= VW and qt.y >= 0.0 and qt.y <= VH:
++						o.tin += 1
++				for k in range(SimHorde.seats, SimHorde.placeEnd()):
++					var W = S.fighters[k]
++					var qw: Vector2 = _drawn_at(fr, 0, W)
++					var wi: bool = not W.out and qw.x >= 0.0 and qw.x <= VW and qw.y >= 0.0 and qw.y <= VH
++					if not W.out and int(W.hd.phase) == 3:
++						if not q.seen.has(k):
++							q.seen[k] = [0, 0]
++						q.seen[k] = [int(W.hd.at), int(q.seen[k][1]) + (1 if wi else 0)]
++					elif q.seen.has(k):
++						if came and int(q.seen[k][0]) <= S.tick:
++							o.blows += 1
++							if int(q.seen[k][1]) == 0 and not wi:
++								o.never += 1
++						q.seen.erase(k)
++				var v := Vector2.ZERO
++				if q.prev != null and not fr.cut and not bool(q.cutp):
++					v = Vector2(SimWrap.sdx(float(q.prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(q.prev.cam_y[0])) * z / VW * 60.0
++					var zs: float = absf(log(z / float(q.prev.cam_z[0])))
++					o.trav += v.length() / 60.0
++					if v.length() < 6e-4 and zs < 1e-6:
++						o.still += 1
++					if fight:
++						o.fn += 1
++						o.fsp.append(v.length())
++					q.ema += (v.x - float(q.ema)) * (1.0 - exp(-1.0 / 15.0))
++					if absf(float(q.ema)) > 0.03:
++						var sg: int = 1 if float(q.ema) > 0.0 else -1
++						if int(q.ds) != 0 and sg != int(q.ds):
++							o.turn += 1
++						q.ds = sg
++					var acc: float = (v - q.v).length()
++					if acc > 0.183:
++						if t - int(q.ht) > 10:
++							o.hard[d] += 1
++							q.big = false
++						if acc > 0.5 and not bool(q.big):
++							q.big = true
++							o.violent += 1
++						q.ht = t
++					if g.poc_snap_t > float(q.snap):
++						if g.poc_snap_t - float(q.snap) > 0.18:
++							o.snap += 1
++						q.snap = g.poc_snap_t
++				q.cutp = fr.cut
++				q.v = v
++				q.prev = fr.duplicate()
++		SimCore.dispose(S)
++	for i in range(DIALS.size()):
++		var o: Dictionary = T[i]
++		var m: float = o.n / 3600.0
++		var f: Array = o.fsp
++		f.sort()
++		var q := func(p: float) -> float: return 0.0 if f.is_empty() else float(f[clampi(int(p * float(f.size() - 1) + 0.5), 0, f.size() - 1)])
++		var over := func(x: float) -> float: return 0.0 if f.is_empty() else 100.0 * float(f.filter(func(s): return s > x).size()) / float(f.size())
++		print("DIAL " + JSON.stringify({"name": DIALS[i][0], "min": m, "hard_did": o.hard[0] / m, "hard_not": o.hard[1] / m, "violent": o.violent / m, "snaps": o.snap / m, "off": o.off, "far_pct": 100.0 * o.far / o.n, "target": 100.0 * o.tin / maxf(o.tn, 1), "blows": o.blows, "never": o.never, "still": 100.0 * o.still / o.n, "turns": o.turn / m, "travel": o.trav / m, "fight_pct": 100.0 * o.fn / o.n, "fight_p50": q.call(0.5), "fight_p90": q.call(0.9), "fight_p99": q.call(0.99), "fight_max": q.call(1.0), "fight_over1": over.call(1.0), "fight_over2": over.call(2.0)}))
++
++
+ ## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
+ ## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
+ func _refocus_row() -> void:
+@@ -1657,6 +1787,17 @@ func _init() -> void:
+ 		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
+ 		quit(1 if fails > 0 else 0)
+ 		return
++	if OS.get_cmdline_user_args().has("--dials"):
++		var ca := 1000
++		var cb := 1012
++		for x in OS.get_cmdline_user_args():
++			if x.begins_with("--from="):
++				ca = int(x.substr(7))
++			if x.begins_with("--to="):
++				cb = int(x.substr(5))
++		_dials(ca, cb, 3600)
++		quit(0)
++		return
+ 	if OS.get_cmdline_user_args().has("--refocus"):
+ 		_refocus_row()
+ 		print("pile_calm_check: refocus row %s" % ("passed" if fails == 0 else "FAILED"))
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index d993db1..b9336a7 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -3981,11 +3981,19 @@ func _poc_focus_tick(S: SimState) -> void:
+ func _poc_keep_list() -> Array:
+ 	var out: Array = []
+ 	var seen: Array = []
++	_lunge_aim = false
++	var one: bool = not _poc_two()
+ 	for s in range(mini(SimHorde.seats, 2)):
+ 		if s < _F.size() and not bool(_F_out[s]) and not seen.has(_F[s]):
+-			out.append([_F[s], true])
+-			seen.append(_F[s])
+-	if _poc_two():
++			var P = _F[s]
++			if one and lunge_gentle > 0 and P.rush != null and P.rush.tgt != null:
++				out.append([{"x": SimWrap.wrap(float(P.rush.tgt.x) + float(P.rush.off)), "y": float(P.rush.tgt.y), "tier": P.tier}, true, false])
++				out.append([P, false, true])
++				_lunge_aim = true
++			else:
++				out.append([P, true])
++			seen.append(P)
++	if not one:
+ 		return out   # (calm-two: the two players, and no enemy)
+ 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
+ 		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
+@@ -4020,23 +4028,23 @@ func _poc_roof_read(S: SimState, events: Array) -> void:
+ 
+ ## pile-on-calm: the seats' still box up and down (opened to the keep box while a roof look holds).
+ func _poc_sx0() -> float:
+-	return CamParams.POC_TWO_X0 if _poc_two() else CamParams.POC_STILL_X0
++	return CamParams.POC_TWO_X0 if _poc_two() else (CamParams.LUNGE_BOX_X0 if lunge_gentle > 0 else CamParams.POC_STILL_X0)
+ 
+ 
+ func _poc_sx1() -> float:
+-	return CamParams.POC_TWO_X1 if _poc_two() else CamParams.POC_STILL_X1
++	return CamParams.POC_TWO_X1 if _poc_two() else (CamParams.LUNGE_BOX_X1 if lunge_gentle > 0 else CamParams.POC_STILL_X1)
+ 
+ 
+ func _poc_sy0() -> float:
+ 	if _poc_two():
+ 		return CamParams.POC_TWO_Y0
+-	return CamParams.POC_STILL_Y0 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
++	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
+ 
+ 
+ func _poc_sy1() -> float:
+ 	if _poc_two():
+ 		return CamParams.POC_TWO_Y1
+-	return CamParams.POC_STILL_Y1 if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
++	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
+ 
+ 
+ ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
+@@ -4098,8 +4106,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	# the goal's zoom: what the kept bodies need (a seat near the middle, so a focus's distance counts twice), never tighter than a pair at
+ 	# POC_BASE_SPAN; not the aim's (that zooms for the whole pack and for speed)
+ 	var ad: float = CamParams.POC_TWO_SPAN if two else CamParams.POC_BASE_SPAN   # (two players: one size, whoever is near, so only the pair parting or coming together changes it)
++	var fight: bool = false
+ 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
+ 		if not two and _in_reach(S, k):
++			fight = true
+ 			ad = CamParams.POC_FIGHT_SPAN   # (a pack in the fight near you: the fight's size, held while it lasts, whoever is the focus)
+ 			break
+ 	var dyk: float = 0.0
+@@ -4219,6 +4229,11 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
+ 	var gv_was: Vector3 = _poc_gv
+ 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
++	if lunge_gentle > 0 and not two:
++		# (the new lunge camera: the picture takes up a pace no faster than this a second, each second)
++		var dl := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length((CamParams.LUNGE_EASE if lunge_gentle == 1 else CamParams.LUNGE_EASE_GENTLE) * W * DT)
++		_poc_gv.x = gv_was.x + dl.x
++		_poc_gv.y = gv_was.y + dl.y
+ 	if two:
+ 		# (a lunge: the picture takes up his pace no faster than this, and no more of it: the edge still keeps him in)
+ 		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT)
+@@ -4238,6 +4253,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		var fy: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(b, SimWrap.sdx(_poc_pos.x, b.x))) * exp(_poc_pos.z) / vh
+ 		if fx < CamParams.POC_GIVE_BOX or fx > 1.0 - CamParams.POC_GIVE_BOX or fy < CamParams.POC_GIVE_BOX or fy > 1.0 - CamParams.POC_GIVE_BOX:
+ 			give = CamParams.POC_GIVE
++	if _lunge_aim:
++		give = CamParams.POC_GIVE   # (a lunge's early start: as sharply as near an edge, then eased by its pace's own limit)
+ 	var cap: float = CamParams.POC_ACC * Ws * give
+ 	var capz: float = CamParams.POC_ACC_Z * give
+ 	# the approach (the error the goal's own pace leaves), braked in time and capped; the goal's pace itself is kept, smoothed
+@@ -4251,6 +4268,20 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		capz = maxf(capz, CamParams.POC_TWO_IN_ACC)
+ 	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
+ 	_poc_vel.z = clampf(_poc_vel.z, -vzm, vzm)   # (the zoom never faster than a fifth a second, but where a kept body is at his edge)
++	if pile_top_speed > 0.0 and not two:
++		# Orb's top speed: while a fight is on and everyone kept is clear of the edge, the picture moves no faster than this. It is brought down to it
++		# no faster than TOP_EASE a second each second (never a jolt of its own), and near the edge it gives way; the hard keep below still holds
++		var vt := Vector2(_poc_vel.x + _poc_gv.x, _poc_vel.y + _poc_gv.y)
++		if fight and give == 1.0:
++			var lim: float = maxf(pile_top_speed * Ws, _top_was - CamParams.TOP_EASE * Ws * DT)
++			if vt.length() > lim:
++				var k: float = lim / vt.length()
++				_poc_vel.x *= k
++				_poc_vel.y *= k
++				_poc_gv.x *= k
++				_poc_gv.y *= k
++				vt *= k
++		_top_was = vt.length()
+ 	_poc_pos = Vector3(SimWrap.wrap(_poc_pos.x + (_poc_vel.x + _poc_gv.x) * DT), _poc_pos.y + (_poc_vel.y + _poc_gv.y) * DT, _poc_pos.z + _poc_vel.z * DT)
+ 	if two:
+ 		# neither player is ever let out: wide enough for both first, then the same least move for each below
+@@ -4262,7 +4293,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	# a seat is never let out: the least move that has his chest POC_HARD inside, the speed that way kept
+ 	var Wn: float = vw / exp(_poc_pos.z)
+ 	for kb in keep:
+-		if not bool(kb[1]):
++		if not bool(kb[1] if kb.size() < 3 else kb[2]):
+ 			continue
+ 		var b = kb[0]
+ 		var iv2: Vector2 = _poc_span(SimWrap.sdx(_poc_pos.x, b.x), Wn / _gk(b), CamParams.POC_HARD, 1.0 - CamParams.POC_HARD)
+@@ -4273,7 +4304,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			_poc_vel.x = maxf(_poc_vel.x, 0.0) if hx > 0.0 else minf(_poc_vel.x, 0.0)
+ 	var Hn: float = vh / exp(_poc_pos.z)
+ 	for kb in keep:
+-		if not bool(kb[1]):
++		if not bool(kb[1] if kb.size() < 3 else kb[2]):
+ 			continue
+ 		var chy: float = _gy(kb[0], SimWrap.sdx(_poc_pos.x, kb[0].x))
+ 		var ylo: float = chy + (CamParams.POC_HARD - CamParams.PLANE_Y) * Hn
+@@ -4901,6 +4932,10 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
+ var _od_shown: Array = [false, false]
+ var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
+ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
++var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
++var lunge_gentle: int = 0         # Orb's dial: the one-player calm picture's way with a lunge. 0 today; 1 the new one (docs/camera/runs/193f6d161/lunge: a roomier box, an early start toward the landing place, the start eased at CamParams.LUNGE_EASE); 2 the gentler start (LUNGE_EASE_GENTLE)
++var _top_was: float = 0.0          # (the top speed: the picture's speed last tick, units a second)
++var _lunge_aim: bool = false         # (this tick's keep list has a lunge's landing place in it)
+ var pile_calm: bool = CamPlaces.piece("pileOnCalm")   # pile-on-calm: in a horde match's one view the picture belongs to the players: each frames his fighter and one focus enemy, holds still while they keep to their boxes, and moves as one eased follower (docs/camera/pile-on-camera.md fix 1; data/camera/swing.json pieces, off on main)
+ var roof_look: bool = CamParams.POC_ROOF_LOOK   # pile-on-calm's roof look (a tool may turn it off)
+ var _poc_roof_t: float = -100.0      # ... the last tick a roof look held
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 3479925..9369f04 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -573,6 +573,13 @@ const MANY_ASSIGN_BH: float = 4.0     # a body belongs to the second principal's
+ const MANY_PANE_PULL: float = 0.15    # a pane's focus is pulled toward the centre of its assigned bodies by at most this much of the pane's width
+ const MANY_PARTNER_BH: float = 1.0    # the partner is the nearest of the others to the one; another takes over only when this much nearer
+ const HORDE_REACH_BH: float = 8.0     # a horde match: a pack body in the fight this many body heights from the seat it fights is framed as the partner is (weight 1, down to the pixel floor)
++const LUNGE_BOX_X0: float = 0.30      # Orb's lunge dial (SplitRig.lunge_gentle, 1 or 2): the player's still box across ...
++const LUNGE_BOX_X1: float = 0.70
++const LUNGE_BOX_Y0: float = 0.47      # ... and up and down (docs/camera/runs/193f6d161/lunge, the recommended one) ...
++const LUNGE_BOX_Y1: float = 0.85
++const LUNGE_EASE: float = 16.0        # ... the most pace the picture takes up a second, each second, screen widths (1) ...
++const LUNGE_EASE_GENTLE: float = 10.0 # ... and the gentler one (2): below 16 the picture fell behind and snapped more (2.0 a minute against 0.7)
++const TOP_EASE: float = 6.0           # Orb's top-speed dial (SplitRig.pile_top_speed): the picture is brought down to it no faster than this, widths a second each second (0.1 a tick, under a hard start's 0.183)
+ const POC_STILL_X0: float = 0.38      # pile-on-calm: a seat's still box across the picture (shares of the width) ...
+ const POC_STILL_X1: float = 0.62
+ const POC_STILL_Y0: float = 0.55      # ... and up and down (shares of the height; the fighter plane is at PLANE_Y)
+diff --git a/docs/camera/orb-dials.md b/docs/camera/orb-dials.md
+new file mode 100644
+index 0000000..01fd171
+--- /dev/null
++++ b/docs/camera/orb-dials.md
+@@ -0,0 +1,31 @@
++# Orb's camera dials (Camera, 2026-12-14)
++
++Two settings on the split rig for Orb to try by hand on the dev keys (the stand-in's "fast but readable" note, `docs/ep/proposals/fast-but-readable-2026-12-14.md`). Tools' dials set them; the camera does the rest. Both act only on **the calm picture of one player in a Pile-On**. Two players, duels and the halves of a split are untouched. **At 0 both give today's picture, to the last digit.**
++
++## `SplitRig.lunge_gentle` (0, 1 or 2)
++
++How the picture follows the player's own lunges.
++
++- **0:** today.
++- **1, the recommended one** (`docs/camera/runs/193f6d161/lunge`):
++  - the player's box is roomier: 0.30 to 0.70 across and 0.47 to 0.85 down, against today's 0.38 to 0.62 and 0.55 to 0.82;
++  - on a lunge, the picture starts at once toward the place it will land;
++  - it takes up speed at most 16 screen widths a second, each second (`CamParams.LUNGE_EASE`).
++- **2, the gentler one:** the same, with 10 (`LUNGE_EASE_GENTLE`). It falls behind more often and snaps the player back from the edge.
++
++The player is never let out of the picture: the hard keep at the edge is the same in all three.
++
++## `SplitRig.pile_top_speed` (screen widths a second; 0 = no ceiling)
++
++While a fight is on (an enemy within reach), the picture moves no faster than this. Travelling between fights is not limited.
++
++- It is brought down to the ceiling gently, at most 0.1 of a width a second per tick (`CamParams.TOP_EASE`), so the ceiling makes no jolt of its own.
++- Near the edge of the picture it gives way, so the player is never let out.
++
++The steps offered: **1.5 and 1.0.** Today's picture, in a fight, goes up to 2.1 widths a second at 99 in 100 and 4.7 at the most (Orb's build state, 12 matches).
++
++**It is a weak lever.** Most of the picture's fast moves come with the player's own lunges near the edge, where it must give way. On its own, 1.0 halves the time over 1 width a second (6.4% of a fight to 3.7%). With the new lunge camera on, it changes nothing measurable, because that camera already keeps those moves gentle.
++
++## Checks
++
++`pile_calm_check --dials` plays every setting on the same 12 matches beside today. The whole check runs with both at 0.
