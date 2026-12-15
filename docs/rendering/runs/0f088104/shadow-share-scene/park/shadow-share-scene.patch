@@ -1,0 +1,45 @@
+diff --git a/render/tools/shadow_share_check.gd b/render/tools/shadow_share_check.gd
+--- a/render/tools/shadow_share_check.gd
++++ b/render/tools/shadow_share_check.gd
+@@ -41,17 +41,28 @@
+ 		fails += 1
+ 
+ 
+-## Apart for four seconds, together for four, striking.
+-func _pad(t: int, seat: int) -> SimIntent:
++## Apart for four seconds, striking, then four flying at each other. The meeting steers by where the other one is and strikes nothing (a press
++## lunges at the nearest pack body and takes the stick), so the players meet whatever the pack does, and the second view closes and opens again
++## (with the old blind turn and blows all the way, the slower pack of Game Design 2026-12-14 left them 2,300 units apart at best: it never closed).
++func _pad(t: int, seat: int, S: SimState) -> SimIntent:
+ 	var i := SimIntent.new()
+ 	i.mode = 0
+-	i.mx = (-1.0 if seat == 0 else 1.0) * (1.0 if t % 480 < 240 else -1.0)
++	if t % 480 < 240:
++		i.mx = -1.0 if seat == 0 else 1.0
++	else:
++		var dx: float = SimWrap.sdx(float(S.fighters[seat].x), float(S.fighters[1 - seat].x))
++		var dy: float = float(S.fighters[1 - seat].y) - float(S.fighters[seat].y)
++		var d: float = maxf(sqrt(dx * dx + dy * dy), 1.0)
++		i.mx = dx / d
++		i.my = dy / d
+ 	i.dash = t % 60 < 30
++	if t % 480 >= 240:   # no blows on the way in
++		return SimIntent.canon(i)
+ 	if t % 50 == 25:
+ 		i.heavy = true
+ 	elif t % 10 == 0:
+ 		i.light = true
+-	return i
++	return SimIntent.canon(i)
+ 
+ 
+ func _mark(S: SimState, rng: RandomNumberGenerator) -> void:
+@@ -88,7 +99,7 @@
+ 	var ver0: int = -1
+ 	var worst: String = ""
+ 	for t in range(ticks):
+-		main.host.film_in = [_pad(t, 0), _pad(t, 1)]
++		main.host.film_in = [_pad(t, 0, S), _pad(t, 1, S)]
+ 		if t > 30 and t % 20 == 0:
+ 			_mark(S, rng)
+ 		var r1: int = main.panes[1].shadow_reads
