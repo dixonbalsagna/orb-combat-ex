@@ -1,0 +1,72 @@
+rows-calmer-pack: proofs (Camera, 2026-12-15)
+
+Trees: archives of e86c642b6. Main's data (nw1) and Orb's state (nw2: tools/orb-state.mjs, 28 keys of 25 rows, 0 wrong).
+Then Game Design's refill 12 (docs/design/pending/refill-12, now on HEAD as 4042bd841): the trees' data/fight/horde.json equals HEAD's;
+the camera, camera tests and sim code equal HEAD's (HEAD's other changes since e86c642b6 are check scripts only).
+Every run headless through tools/godot-run.sh, own data folder, below normal priority, one at a time.
+
+== CI's red reproduced on e86c642b6 (refill 30), before the park
+  main's data, pile_calm_check --two:
+    FAIL  two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (3), turns 13.8 a minute (70.2), travel 15.7 widths a minute (34.8), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 2 (0), hard starts in an open split 2 (5)
+    FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 9.0% of the time (0.6%), an enemy in the fight under the interface 1.1% (0.1%), the fighters under 7% of the height while together for 0 ticks at the longest (0)
+  main's data, --refocus:
+    FAIL  refocus: of 4 target switches that move the picture (to 0.07 of its width), 0 start or stop harder than its limit (the most in a tick 0.166 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+  Orb's state, target_frame_check:
+    FAIL  quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 45) the picture on is the picture off (first difference -1; the off picture's chest down to 0.703)
+    FAIL  quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 45) the picture on is the picture off (first difference -1; the off picture's chest down to 0.703)
+  causes: old pack speed put back on main's data (--two, --refocus):
+    ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 22.8 a minute (93.0), travel 12.3 widths a minute (30.8), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0), hard starts in an open split 4 (9)
+    ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 4.6% of the time (1.4%), an enemy in the fight under the interface 1.1% (0.4%), the fighters under 7% of the height while together for 19 ticks at the longest (54)
+    ok    refocus: of 8 target switches that move the picture (to 0.08 of its width), 0 start or stop harder than its limit (the most in a tick 0.165 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+  Orb's state with entryEaseTicks 0 and farFlatOut off:
+    ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.833)
+    ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.833)
+
+== The park on refill 12 (HEAD's data)
+  main's data, whole pile_calm_check: pile_calm_check: 1 of 65 checks FAILED
+    ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (6), turns 12.6 a minute (97.8), travel 13.2 widths a minute (28.2), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 16 (0), hard starts in an open split 2 (5)
+    FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 6.9% of the time (1.4%), an enemy in the fight under the interface 2.1% (0.4%), the fighters under 7% of the height while together for 0 ticks at the longest (12)
+    ok    two, blows: of 46 pack blows at the players over both scenes, 0 came from an enemy never in a picture (at least 15 read)
+    ok    gate 1000: zoom: at most 2% in a second, at most 2 turns in any 10 s (where it gave way to keep a body at the edge, 2 times: at most 2% in a second)
+    ok    gate 1001: zoom: at most 1% in a second, at most 0 turns in any 10 s (where it gave way to keep a body at the edge, 2 times: at most 1% in a second)
+    ok    gate 1002: zoom: at most 18% in a second, at most 1 turns in any 10 s (where it gave way to keep a body at the edge, 1 times: at most 1% in a second)
+    ok    refocus: of 30 target switches that move the picture (to 0.11 of its width), 0 start or stop harder than its limit (the most in a tick 0.167 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+    ok    stand 1000: zoom: at most 0% in a second, at most 0 turns in any 10 s (where it gave way to keep a body at the edge, 0 times: at most 0% in a second)
+  Orb's state, whole pile_calm_check: pile_calm_check: 1 of 65 checks FAILED
+    ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 6.6 a minute (87.0), travel 5.5 widths a minute (22.1), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0), hard starts in an open split 0 (0)
+    FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 0.8% of the time (0.9%), an enemy in the fight under the interface 1.6% (0.5%), the fighters under 7% of the height while together for 0 ticks at the longest (0)
+    ok    two, blows: of 78 pack blows at the players over both scenes, 0 came from an enemy never in a picture (at least 15 read)
+    ok    gate 1000: zoom: at most 2% in a second, at most 2 turns in any 10 s (where it gave way to keep a body at the edge, 3 times: at most 21% in a second)
+    ok    gate 1001: zoom: at most 14% in a second, at most 1 turns in any 10 s (where it gave way to keep a body at the edge, 4 times: at most 19% in a second)
+    ok    gate 1002: zoom: at most 2% in a second, at most 1 turns in any 10 s (where it gave way to keep a body at the edge, 1 times: at most 2% in a second)
+    ok    refocus: of 39 target switches that move the picture (to 0.17 of its width), 0 start or stop harder than its limit (the most in a tick 0.167 widths a second, the limit 0.167), 0 not at rest in 1.5 s
+    ok    stand 1000: zoom: at most 0% in a second, at most 0 turns in any 10 s (where it gave way to keep a body at the edge, 0 times: at most 0% in a second)
+  target_frame_check, main's data: target_frame_check: 36 checks passed
+    ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 46; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.891)
+    ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 44; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.846)
+  target_frame_check, Orb's state: target_frame_check: 36 checks passed
+    ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 45) the picture on is the picture off (first difference -1; the off picture's chest down to 0.703)
+    ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 45) the picture on is the picture off (first difference -1; the off picture's chest down to 0.703)
+  (the only red left in both: "two, the middle", see two-middle-line)
+
+== The zoom row's trace (Orb's state, refill 12, gate 1000): the window of 60 ticks over 20% (z then, z 60 ticks before)
+    tick 440: zoom 1.027 (1.152 a second before), kept focus -1
+    tick 449: zoom 0.978 (1.152 a second before), kept focus -1
+    tick 459: zoom 0.964 (1.152 a second before), kept focus -1
+    tick 469: zoom 0.961 (1.152 a second before), kept focus -1
+    tick 479: zoom 0.960 (1.152 a second before), kept focus -1
+    tick 489: zoom 0.960 (1.151 a second before), kept focus 3
+    tick 840: zoom 1.021 (1.152 a second before), kept focus -1
+    tick 850: zoom 0.991 (1.152 a second before), kept focus -1
+    single ticks moved the zoom up to 0.0098 in log (0.59 e-folds a second) against POC_ZOOM_VMAX 0.18: the keep's give-way (POC_GIVE 4)
+
+== quiet, held: what the frame holds at tick 45 in Orb's state (a probe, refill 30)
+    OWN 39 t45 k2 phase 1 dist 4.5 bh hw 0.10 mark 0
+    HELD {"chest":0.817868126763238,"diff":45,"first":45,"most":0.0258147947257385,"own_t":45,"ticks":1500}
+    OWN 21 t45 k2 phase 1 dist 4.5 bh hw 0.10 mark 0
+    HELD {"chest":0.817868126763238,"diff":45,"first":45,"most":0.0258147947257385,"own_t":45,"ticks":1500}
+    the pictures with the frame on and off differ by at most 0.026 of the width over the 1500 ticks
+
+== A first quiet-held fix that was wrong (not parked): an arriving body counted as in reach; the pictures then differ from tick 45
+    FAIL  quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference 45; the off picture's chest down to 0.818)
+    FAIL  quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 45; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference 45; the off picture's chest down to 0.818)

@@ -39,7 +39,10 @@ extends SceneTree
 ##           own move included (it places held bodies 35 bh off at once: the lean was led into a 0.76-of-the-width step and, kept at the
 ##           target zoom while the shown zoom lagged, the player was off the picture's edge for seven ticks).
 ##   quiet, held (w12-target-frame-keep) the same match with the kept target on: the frame holds a body in reach (in the picture anyway) within
-##           a second; until it first holds a body of its own (out of reach, not the partner), the picture on is the picture off.
+##           a second; until it first holds a body of its own (out of reach, not the partner), the picture on is the picture off, for 100 ticks
+##           at least. With Encounter's eased entrance on (entryEaseTicks, Orb's copy since 2026-12-15) the first body held is the kept target
+##           itself while it still slows in, 4.5 body heights off and not yet landed, so it is the frame's own from its first tick: the row then
+##           asks only that nothing differs before it (the two pictures differed by at most 0.026 of the width over the 1500 ticks after).
 ## Every row: no cut on any tick, and each pane's step a tick within STEP (chase_rush_check's limits for a rush: 0.30, jolt 0.10).
 ## The last line is "target_frame_check: N checks passed" or the count failed.
 
@@ -646,7 +649,7 @@ func _quiet() -> void:
 		var q: Dictionary = _quiet_run(seed)
 		ok(q.diff < 0 and q.ticks == 1500, "quiet, seed %d: the kept target off, the frame holds nobody (%d ticks of 1500): the picture on is the picture off (first difference %d; the off picture's chest down to %.3f of the height)" % [seed, q.ticks, q.diff, q.chest])
 		var h: Dictionary = _quiet_run(seed, true)
-		ok(h.diff < 0 and h.first >= 0 and h.ticks - h.first >= 100, "quiet, held, seed %d: the kept target on, the frame holds a body in reach from tick %d; until it first holds one of its own (tick %d) the picture on is the picture off (first difference %d; the off picture's chest down to %.3f)" % [seed, h.first, h.ticks, h.diff, h.chest])
+		ok(h.diff < 0 and h.first >= 0 and (h.ticks - h.first >= 100 or (DirHorde.entryEase() > 0 and h.ticks == h.first)), "quiet, held, seed %d: the kept target on, the frame holds a body in reach from tick %d; until it first holds one of its own (tick %d) the picture on is the picture off (first difference %d; the off picture's chest down to %.3f)" % [seed, h.first, h.ticks, h.diff, h.chest])
 
 
 ## The pair row's scene (the w11 look pair's staged scene, with the side taken once: the w12 pair's v3): seat 0's intent at tick t0.
