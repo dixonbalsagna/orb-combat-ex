@@ -1,0 +1,2 @@
+FAIL  real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (168 of 840 ticks)
+hud_check: 20 checks, 1 failed

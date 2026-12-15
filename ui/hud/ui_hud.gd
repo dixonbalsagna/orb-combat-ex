@@ -206,6 +206,8 @@ const LEGEND_FADE := 1.0
 const LEGEND_CLEAR_HOLD := 0.6   # legend_clear: once a body has left the legend's box it stays hidden this long, so a fighter at its edge does not make it blink
 var _lc_on: Array = [false, false]
 var _lc_t: Array = [0.0, 0.0]
+var _lc_dx: Array = [0.0, 0.0]        # legend_clear: how far this player's legend has moved toward the middle to get off a body (0: at home)
+var _lc_hide: Array = [false, false]  # legend_clear: no clear place for it, so it is not drawn
 var _legend_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]   # the legend's own gate (asked for only on a keyboard or a pad, upright)
 var _you_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]      # and the YOU pill's and the touch captions' (asked for on every screen)
 var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
@@ -1170,7 +1172,7 @@ func _update_layers() -> void:
 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
 			_quiet_step(m)
 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
-			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
+			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
 	_join_step(hub.t_now - _join_prev_t, _dt)
 	_join_prev_t = hub.t_now
@@ -5472,38 +5474,95 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
 		var top: float = layout.form[slot].end.y + 12.0 * layout.s
 		hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
+	hr = Rect2(hr.position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), hr.size)   # legend_clear: off the body, toward the middle
 	UiHints.draw(ci, m, hr, layout.s, lo, _hint_alpha(m))
 
 
-## legend_clear: whether this player's legend would sit on a fighter's body. True from the first frame a body is under its box until LEGEND_CLEAR_HOLD seconds after the last. Nothing fades: the legend is drawn or it is not.
+## legend_clear: the legend is never drawn over a fighter's body. When a body is under its box the legend moves toward the middle of the screen, off every body, and stays clear of the plates, the centre
+## words and the other player's column; only when no such place exists is it not drawn. Returns whether it is not drawn; `_lc_dx` is how far it has moved. A change is a cut (never a slide or a fade),
+## and a body that leaves the legend's home box lets it go home only LEGEND_CLEAR_HOLD seconds later, so a fighter at its edge does not make it jump.
 func _legend_covers(m: UiFighterModel) -> bool:
 	var s: int = clampi(m.slot, 0, 1)
-	var over := false
+	var blocked := false
+	var shift: float = INF
 	var hr: Rect2 = layout.hints[s]
 	if anchor_fn.is_valid() and hr.size.y > 0.0:
 		if m.form_shown and layout.form[s].size.y > 0.0 and s != layout.lift_slot:
 			var top: float = layout.form[s].end.y + 12.0 * layout.s
 			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
 		var bodies: Array = []
+		var near := false
 		for i in range(mini(2, hub.models.size())):
 			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
-			if bb.size.x > 0.0 and bb.intersects(hr):   # a body outside the column cannot be under the box: the plan is built only for the rest
+			if bb.size.x > 0.0:
 				bodies.append(bb)
-		if not bodies.is_empty():
+				near = near or bb.intersects(hr)   # a body outside the column cannot be under the box: the plan is built only for the rest
+		if near:
 			var lo: Dictionary = _o()
 			lo["legend_compact"] = _legend_compact(m)
 			lo["legend_columns"] = _legend_columns(s)
 			var box: Rect2 = UiHints.screen_box(m, hr, layout.s, lo)
-			for bb2 in bodies:
-				over = over or (box.size.x > 0.0 and box.intersects(bb2))
-	if over:
+			if box.size.x > 0.0:
+				blocked = _legend_hits(box, bodies)
+				if blocked:
+					var cur: float = float(_lc_dx[s])
+					if cur != 0.0 and _legend_spot_ok(box, cur, bodies, s):
+						shift = cur   # the place it has is still clear: it stays (no creeping after a body)
+					else:
+						shift = _legend_shift(box, bodies, s)
+	if blocked:
 		_lc_on[s] = true
 		_lc_t[s] = 0.0
+		_lc_hide[s] = is_inf(shift)
+		_lc_dx[s] = 0.0 if is_inf(shift) else shift
 	elif bool(_lc_on[s]):
 		_lc_t[s] = float(_lc_t[s]) + _dt
 		if float(_lc_t[s]) >= LEGEND_CLEAR_HOLD:
 			_lc_on[s] = false
-	return bool(_lc_on[s])
+			_lc_hide[s] = false
+			_lc_dx[s] = 0.0
+	return bool(_lc_hide[s])
+
+
+## Whether a legend box meets any body (with a little room round it).
+func _legend_hits(box: Rect2, bodies: Array) -> bool:
+	var mg: float = 8.0 * layout.s
+	for bb in bodies:
+		if box.intersects((bb as Rect2).grow(mg)):
+			return true
+	return false
+
+
+## How far toward the middle the legend's box must move to be off every body (INF: it cannot).
+func _legend_shift(box: Rect2, bodies: Array, s: int) -> float:
+	var mg: float = 8.0 * layout.s
+	var dir: float = -1.0 if box.get_center().x > layout.vp.x * 0.5 else 1.0
+	var dx := 0.0
+	for _i in range(4):
+		var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
+		var hit := false
+		for bb in bodies:
+			var g: Rect2 = (bb as Rect2).grow(mg)
+			if moved.intersects(g):
+				hit = true
+				dx = minf(dx, g.position.x - box.end.x) if dir < 0.0 else maxf(dx, g.end.x - box.position.x)
+		if not hit:
+			return dx if _legend_spot_ok(box, dx, bodies, s) else INF
+	return INF
+
+
+## Whether the box moved by dx is off every body and clear of what else is on the screen there.
+func _legend_spot_ok(box: Rect2, dx: float, bodies: Array, s: int) -> bool:
+	var gap: float = 12.0 * layout.s
+	var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
+	if _legend_hits(moved, bodies):
+		return false
+	if (dx < 0.0 and moved.position.x < layout.plate[0].end.x + gap) or (dx > 0.0 and moved.end.x > layout.plate[1].position.x - gap):
+		return false   # no further than the plate of the column it is moving toward
+	for r in [layout.damage_chip, layout.world_card, layout.bark[0], layout.bark[1], layout.hints[1 - s]]:
+		if (r as Rect2).size.y > 0.0 and moved.intersects(r):
+			return false
+	return true
 
 
 ## Whether this fighter's legend is the compact one (only the rows that matter now): minimal_hud, after the first intro, not paused, Control hints not "always".

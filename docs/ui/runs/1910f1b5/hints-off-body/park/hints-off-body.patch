@@ -1,0 +1,304 @@
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -206,6 +206,8 @@
+ const LEGEND_CLEAR_HOLD := 0.6   # legend_clear: once a body has left the legend's box it stays hidden this long, so a fighter at its edge does not make it blink
+ var _lc_on: Array = [false, false]
+ var _lc_t: Array = [0.0, 0.0]
++var _lc_dx: Array = [0.0, 0.0]        # legend_clear: how far this player's legend has moved toward the middle to get off a body (0: at home)
++var _lc_hide: Array = [false, false]  # legend_clear: no clear place for it, so it is not drawn
+ var _legend_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]   # the legend's own gate (asked for only on a keyboard or a pad, upright)
+ var _you_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]      # and the YOU pill's and the touch captions' (asked for on every screen)
+ var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
+@@ -1170,7 +1172,7 @@
+ 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
+ 			_quiet_step(m)
+ 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
+-			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
++			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
+ 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
+ 	_join_step(hub.t_now - _join_prev_t, _dt)
+ 	_join_prev_t = hub.t_now
+@@ -5472,38 +5474,95 @@
+ 		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
+ 		var top: float = layout.form[slot].end.y + 12.0 * layout.s
+ 		hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
++	hr = Rect2(hr.position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), hr.size)   # legend_clear: off the body, toward the middle
+ 	UiHints.draw(ci, m, hr, layout.s, lo, _hint_alpha(m))
+ 
+ 
+-## legend_clear: whether this player's legend would sit on a fighter's body. True from the first frame a body is under its box until LEGEND_CLEAR_HOLD seconds after the last. Nothing fades: the legend is drawn or it is not.
++## legend_clear: the legend is never drawn over a fighter's body. When a body is under its box the legend moves toward the middle of the screen, off every body, and stays clear of the plates, the centre
++## words and the other player's column; only when no such place exists is it not drawn. Returns whether it is not drawn; `_lc_dx` is how far it has moved. A change is a cut (never a slide or a fade),
++## and a body that leaves the legend's home box lets it go home only LEGEND_CLEAR_HOLD seconds later, so a fighter at its edge does not make it jump.
+ func _legend_covers(m: UiFighterModel) -> bool:
+ 	var s: int = clampi(m.slot, 0, 1)
+-	var over := false
++	var blocked := false
++	var shift: float = INF
+ 	var hr: Rect2 = layout.hints[s]
+ 	if anchor_fn.is_valid() and hr.size.y > 0.0:
+ 		if m.form_shown and layout.form[s].size.y > 0.0 and s != layout.lift_slot:
+ 			var top: float = layout.form[s].end.y + 12.0 * layout.s
+ 			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
+ 		var bodies: Array = []
++		var near := false
+ 		for i in range(mini(2, hub.models.size())):
+ 			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
+-			if bb.size.x > 0.0 and bb.intersects(hr):   # a body outside the column cannot be under the box: the plan is built only for the rest
++			if bb.size.x > 0.0:
+ 				bodies.append(bb)
+-		if not bodies.is_empty():
++				near = near or bb.intersects(hr)   # a body outside the column cannot be under the box: the plan is built only for the rest
++		if near:
+ 			var lo: Dictionary = _o()
+ 			lo["legend_compact"] = _legend_compact(m)
+ 			lo["legend_columns"] = _legend_columns(s)
+ 			var box: Rect2 = UiHints.screen_box(m, hr, layout.s, lo)
+-			for bb2 in bodies:
+-				over = over or (box.size.x > 0.0 and box.intersects(bb2))
+-	if over:
++			if box.size.x > 0.0:
++				blocked = _legend_hits(box, bodies)
++				if blocked:
++					var cur: float = float(_lc_dx[s])
++					if cur != 0.0 and _legend_spot_ok(box, cur, bodies, s):
++						shift = cur   # the place it has is still clear: it stays (no creeping after a body)
++					else:
++						shift = _legend_shift(box, bodies, s)
++	if blocked:
+ 		_lc_on[s] = true
+ 		_lc_t[s] = 0.0
++		_lc_hide[s] = is_inf(shift)
++		_lc_dx[s] = 0.0 if is_inf(shift) else shift
+ 	elif bool(_lc_on[s]):
+ 		_lc_t[s] = float(_lc_t[s]) + _dt
+ 		if float(_lc_t[s]) >= LEGEND_CLEAR_HOLD:
+ 			_lc_on[s] = false
+-	return bool(_lc_on[s])
++			_lc_hide[s] = false
++			_lc_dx[s] = 0.0
++	return bool(_lc_hide[s])
++
++
++## Whether a legend box meets any body (with a little room round it).
++func _legend_hits(box: Rect2, bodies: Array) -> bool:
++	var mg: float = 8.0 * layout.s
++	for bb in bodies:
++		if box.intersects((bb as Rect2).grow(mg)):
++			return true
++	return false
++
++
++## How far toward the middle the legend's box must move to be off every body (INF: it cannot).
++func _legend_shift(box: Rect2, bodies: Array, s: int) -> float:
++	var mg: float = 8.0 * layout.s
++	var dir: float = -1.0 if box.get_center().x > layout.vp.x * 0.5 else 1.0
++	var dx := 0.0
++	for _i in range(4):
++		var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
++		var hit := false
++		for bb in bodies:
++			var g: Rect2 = (bb as Rect2).grow(mg)
++			if moved.intersects(g):
++				hit = true
++				dx = minf(dx, g.position.x - box.end.x) if dir < 0.0 else maxf(dx, g.end.x - box.position.x)
++		if not hit:
++			return dx if _legend_spot_ok(box, dx, bodies, s) else INF
++	return INF
++
++
++## Whether the box moved by dx is off every body and clear of what else is on the screen there.
++func _legend_spot_ok(box: Rect2, dx: float, bodies: Array, s: int) -> bool:
++	var gap: float = 12.0 * layout.s
++	var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
++	if _legend_hits(moved, bodies):
++		return false
++	if (dx < 0.0 and moved.position.x < layout.plate[0].end.x + gap) or (dx > 0.0 and moved.end.x > layout.plate[1].position.x - gap):
++		return false   # no further than the plate of the column it is moving toward
++	for r in [layout.damage_chip, layout.world_card, layout.bark[0], layout.bark[1], layout.hints[1 - s]]:
++		if (r as Rect2).size.y > 0.0 and moved.intersects(r):
++			return false
++	return true
+ 
+ 
+ ## Whether this fighter's legend is the compact one (only the rows that matter now): minimal_hud, after the first intro, not paused, Control hints not "always".
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -163,6 +163,7 @@
+ 	await _settings_plates_rules()
+ 	await _acc_rules()
+ 	await _legend_clear_rules()
++	await _legend_shift_rules()
+ 	await _answer_alert_rules()
+ 	await _lan_card_rules()
+ 	await _horde_ui_rules()
+@@ -1087,6 +1088,65 @@
+ 	_rh_switch(false)
+ 
+ 
++# --- legend_clear, the two-player Pile-On at the camera's calm place (Camera, 2026-12-15): both stand still 13 body heights apart, player two high on the right with his body under his legend. The legend moves off him, toward the middle.
++
++func _legend_shift_rules() -> void:
++	var was_clear: bool = UiData.feature("legend_clear")
++	UiData.set_feature("legend_clear", true)
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud.hub.model(0).ai = false
++	hud.hub.model(1).ai = false
++	hud.set_option("control_hints", "always")
++	var own: UiLayout = hud.layout
++	var m: UiFighterModel = hud.hub.model(1)
++	var blocked := 0
++	var tried := 0
++	var bad := PackedStringArray()
++	var worst := 0.0
++	var hidden_small := 0
++	for sz in [Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
++		for step in [1.0, 1.5]:
++			for hf in [0.12, 0.2, 0.3]:
++				UiText.size_mult = step
++				var lay := UiLayout.new()
++				lay.lift_slot = 1
++				lay.compute(sz)
++				hud.layout = lay
++				var bodies: Array = [
++					UiHints.body_box({"pos": Vector2(sz.x * 0.843, sz.y * 0.401), "h": sz.y * hf}, sz),
++					UiHints.body_box({"pos": Vector2(sz.x * 0.157, sz.y * 0.401), "h": sz.y * hf}, sz)]
++				var lo: Dictionary = hud._o()
++				lo["legend_compact"] = false
++				lo["legend_columns"] = 2
++				var box: Rect2 = UiHints.screen_box(m, lay.hints[1], lay.s, lo)
++				tried += 1
++				if box.size.x <= 0.0 or not hud._legend_hits(box, bodies):
++					continue
++				blocked += 1
++				var dx: float = hud._legend_shift(box, bodies, 1)
++				var tag := "%s x%.1f body %.2f" % [str(sz), step, hf]
++				if is_inf(dx):
++					if sz.x >= 1280.0:
++						bad.append("%s: nowhere to go" % tag)
++					else:
++						hidden_small += 1   # a window this narrow has no room for a 500 px legend between the plates and the bodies: it is not drawn there
++					continue
++				var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
++				worst = minf(worst, dx)
++				if hud._legend_hits(moved, bodies) or moved.intersects(lay.hints[0]) or moved.intersects(lay.plate[0]) or not Rect2(Vector2.ZERO, sz).encloses(moved):
++					bad.append("%s: the new place is not clear" % tag)
++	UiText.size_mult = 1.0
++	hud.layout = own
++	_ok(blocked >= 4 and bad.is_empty(), "legend shift: a lifted legend with a body under it moves toward the middle onto a clear place in every window (%d of %d cases had a body under it, %d of them at 960 by 540 had no clear place and are not drawn; furthest %.0f px) %s" % [blocked, tried, hidden_small, worst, str(bad.slice(0, 3))])
++	hud.queue_free()
++	await process_frame
++	UiData.set_feature("legend_clear", was_clear)
++
++
+ # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
+ 
+ func _legend_clear_rules() -> void:
+@@ -1100,9 +1160,10 @@
+ 	hud.hub.model(1).ai = false
+ 	hud.set_option("control_hints", "always")
+ 	var spot := [Vector2.ZERO, Vector2.ZERO]
++	var hs := [0.12]
+ 	var hr: Rect2 = hud.layout.hints[1]
+ 	hud.anchor_fn = func(slot: int) -> Dictionary:
+-		return {"pos": spot[slot], "h": hud.layout.vp.y * 0.12, "visible": true}
++		return {"pos": spot[slot], "h": hud.layout.vp.y * hs[0], "visible": true}
+ 	var mid: Vector2 = hud.layout.vp * 0.5
+ 	spot[0] = mid
+ 	spot[1] = mid + Vector2(40.0, 0.0)
+@@ -1118,13 +1179,26 @@
+ 	var flag_off: bool = hud._l_hints[1].sig != null
+ 	UiData.set_feature("legend_clear", true)
+ 	await step.call(4)
+-	var hidden_on: bool = hud._l_hints[1].sig == null
++	var dx1: float = float(hud._lc_dx[1])
++	var moved_box: Rect2 = UiHints.screen_box(hud.hub.model(1), Rect2(hr.position + Vector2(dx1, 0.0), hr.size), hud.layout.s, hud._o())
++	var body1: Rect2 = UiHints.body_box(hud.anchor_fn.call(1), hud.layout.vp)
++	var moved_on: bool = hud._l_hints[1].sig != null and dx1 < 0.0 and not moved_box.intersects(body1) and moved_box.position.x >= hud.layout.plate[0].end.x
+ 	var other_ok: bool = hud._l_hints[0].sig != null
+ 	spot[1] = mid + Vector2(40.0, 0.0)
+-	await step.call(20)   # 0.33 s clear: still held hidden
+-	var held: bool = hud._l_hints[1].sig == null
+-	await step.call(30)   # past 0.6 s: back
+-	var back: bool = hud._l_hints[1].sig != null
++	await step.call(20)   # 0.33 s clear: still held where it is
++	var held: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == dx1
++	await step.call(30)   # past 0.6 s: back home
++	var back: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == 0.0
++	# No clear place (a second body stands where the legend would have to go): it is not drawn, and comes back when they have gone.
++	hs[0] = 1.2   # fighters wider than the room between the plates
++	spot[1] = lbox.get_center()
++	await step.call(4)
++	var none_left: bool = hud._l_hints[1].sig == null
++	hs[0] = 0.12
++	spot[0] = mid
++	spot[1] = mid + Vector2(40.0, 0.0)
++	await step.call(40)
++	var none_back: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == 0.0
+ 	# The legend's comings and goings are cuts: no ramp in the intro's last seconds, in a stance's pop, or in the gate.
+ 	var mm: UiFighterModel = hud.hub.model(0)
+ 	UiData.set_feature("legend_clear", false)
+@@ -1144,8 +1218,9 @@
+ 	_ok(is_equal_approx(ramp_off, 0.5) and cut_ok and pop_on == 1.0 and pop_off == 0.0 and up_a == 1.0 and down_a == 0.0, "legend clear: with the switch on the legend is up for the intro and then gone, a stance's pop likewise, and the gate cuts instead of fading (off keeps the old ramp)")
+ 	UiData.set_feature("legend_clear", null)
+ 	_ok(flag_off, "legend clear: with the switch off the legend is as it was, over a body or not")
+-	_ok(hidden_on and other_ok, "legend clear: with the switch on a legend over a body is not drawn, and the other player's is untouched")
+-	_ok(held and back, "legend clear: it stays hidden until the body has been clear for 0.6 s, then comes back (no blinking, no fade)")
++	_ok(moved_on and other_ok, "legend clear: with the switch on a legend over a body moves toward the middle until it is off the body (moved %.0f), and the other player's is untouched" % dx1)
++	_ok(held and back, "legend clear: it stays where it moved until the body has been clear for 0.6 s, then goes home (no blinking, no fade)")
++	_ok(none_left and none_back, "legend clear: with no clear place for it the legend is not drawn, and it is back once the bodies are gone")
+ 	hud.queue_free()
+ 	await process_frame
+ 
+@@ -16863,6 +16938,7 @@
+ 	UiData.set_feature("legend_clear", true)
+ 	await start.call("menu two", 0)
+ 	var up := [0, 0]
++	var over14 := 0   # frames in which a drawn legend sat on a body
+ 	var guard14 := 0
+ 	var last_tick: int = main.host.S.tick
+ 	var from: int = last_tick
+@@ -16876,7 +16952,19 @@
+ 		last_tick = main.host.S.tick
+ 		up[0] += dt
+ 		up[1] += dt if hud._l_hints[1].sig != null else 0
++		for k in range(2):
++			if hud._l_hints[k].sig != null:
++				var mk: UiFighterModel = hud.hub.model(k)
++				var lok: Dictionary = hud._o()
++				lok["legend_compact"] = hud._legend_compact(mk)
++				lok["legend_columns"] = hud._legend_columns(k)
++				var hrk: Rect2 = hud.layout.hints[k]
++				var hbox: Rect2 = UiHints.screen_box(mk, Rect2(hrk.position + Vector2(float(hud._lc_dx[k]), 0.0), hrk.size), hud.layout.s, lok)
++				for j in range(2):
++					if hbox.intersects(UiHints.body_box(hud._anchor(j), hud.layout.vp)):
++						over14 += 1
+ 	_ok(up[0] >= 840 and up[1] * 10 >= up[0] * 9, "real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (%d of %d ticks)" % [up[1], up[0]])
++	_ok(over14 == 0, "real start: in those 14 seconds no control hints box is ever drawn on a fighter's body (%d frames)" % over14)
+ 	# GB-026: Play again keeps whoever is playing, on what they hold.
+ 	var again := func() -> void:
+ 		hud.show_pause_menu()
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1521,7 +1521,7 @@
+ ## 73. The legend gets out of the way of a fighter, and comes and goes as a cut (2026-11-01, the feature `legend_clear`, ON by the EP's ruling)
+ Orb's rule: nothing covers the fighters. VFX's still (`docs/vfx/img/clash-press/press-v7-230.png`) had the right-hand player's legend over the rival at the screen's edge.
+ - **When the legend is up for a human.** Only for a human, never the computer. Control hints Auto: the full list for the first 12 seconds of a match (the last 2 s fade) and in the first matches; then, under minimal_hud, only the rows that matter now (a held stance, a charge, a lit B, a refused press), which the clash staging raised. Always keeps the full list; Off hides it.
+-- **The rule.** With `legend_clear` on, a legend whose drawn box meets a fighter's torso (the anchor's drawn height by about one wide, the same box the distance chips use) is not drawn. A clean cut, no fade, no move: the legend is drawn or it is not. It comes back after the body has been clear of the box for 0.6 s (`LEGEND_CLEAR_HOLD`), so a fighter at its edge does not make it blink. It applies in Auto and in Always (nothing covers a fighter whatever the setting); Off is Off. The other player's legend is judged on its own.
++- **The rule.** With `legend_clear` on, a legend whose drawn box meets a fighter's torso (the anchor's drawn height by about one wide, the same box the distance chips use) is not drawn. A clean cut, no fade, no slide: the legend is drawn or it is not, and where it is drawn changes in one frame. **Where it goes (the EP, 2026-12-15, after the camera's calm place put player two's body under their two-column guide):** the legend does not just vanish, it moves toward the middle of the screen, as far as it takes to be off every body (with 8 px of room, `_legend_shift`), and is drawn there. It never moves past the plate of the column it moves toward, onto the damage chip or the centre words, the speech lanes or the other player's legend; if no such place exists it is not drawn, as before. A place it has found and that is still clear is kept (it does not creep after a body). It goes home, and comes back if it was hidden, after the body has been clear of its home box for 0.6 s (`LEGEND_CLEAR_HOLD`), so a fighter at its edge does not make it blink or jump. It applies in Auto and in Always (nothing covers a fighter whatever the setting); Off is Off. The other player's legend is judged on its own.
+ - **Cost.** The box is planned only while a body is inside the legend's column, so a fight in the middle of the screen costs two rectangle tests a frame.
+ - **Not done:** moving the legend to a free corner (the other player's legend holds the other side) and an option (the rule is the rule). The feature is off until the EP turns it on after a look.
+ - **EP rulings (2026-11-01):** `legend_clear` ships on, and Always does not keep the legend over a body. The legend's own fades are cuts too, under the same flag: the intro's last two seconds (`UiHints.visible_alpha`: up for 12 s, then gone), a stance change's pop and a refused press's pop (up for their time, then gone), and the legend gate (`_gate_step` with `cut`: on or off at once). The head marker (YOU) keeps its gate's fade; Orb's rule is about the legend here. With the flag off the old ramps return.
+@@ -1674,7 +1674,7 @@
+ With the sim's `struggle.pushMode` switched off (Game Design's data), the sim takes the face button for the struggle, but the HUD still teaches and shows the player's **Beam struggle push** option. It does not happen while the switch is on, as shipped. No fix yet (the EP, 2026-11-30); the fix would be for the HUD to read the switch and show the face buttons when it is off.
+ 
+ ## 91. Pile-On, two players: the second player's legend sits under their plate (the EP, 2026-12-12)
+-Under the cards, where a column's legend goes, the second player's own body appears beside the first player's, and a legend is never drawn over a body (section 73). While both seats of a Pile-On are played on this screen and Control hints are not Off, the second player's legend is **directly under their nameplate, in two columns**, right-aligned to the plate; their cards, prompt row and form chip start under it (`UiLayout.lift_slot`, set by `UiHud._lift_want`). It is anchored to the plate, so it does not depend on where the camera puts anyone. It keeps every row for `intro_seconds_lifted` (15, `ui/data/hints.json`) before going compact; the other column keeps `intro_seconds` (12). On a network match only the joiner has it (the host does not draw the friend's legend). Words that do not fit across step the text down, to the text floor; in the pseudo-locale the longest still run past the box at 1280 by 720. Unchanged: touch, portrait, Versus, one player, later matches (where no full legend shows). Checks: `_lifted_legend_rules` and `_horde_real_start_rules` in `hud_check`.
++Under the cards, where a column's legend goes, the second player's own body appears beside the first player's, and a legend is never drawn over a body (section 73). While both seats of a Pile-On are played on this screen and Control hints are not Off, the second player's legend is **directly under their nameplate, in two columns**, right-aligned to the plate; their cards, prompt row and form chip start under it (`UiLayout.lift_slot`, set by `UiHud._lift_want`). It is anchored to the plate; where the camera puts a body under it, the legend moves toward the middle off that body (section 73). It keeps every row for `intro_seconds_lifted` (15, `ui/data/hints.json`) before going compact; the other column keeps `intro_seconds` (12). On a network match only the joiner has it (the host does not draw the friend's legend). Words that do not fit across step the text down, to the text floor; in the pseudo-locale the longest still run past the box at 1280 by 720. Unchanged: touch, portrait, Versus, one player, later matches (where no full legend shows). Checks: `_lifted_legend_rules` and `_horde_real_start_rules` in `hud_check`.
+ 
+ ## 92. Joining, Play again and the first full list (the EP, 2026-12-13: GB-026, GB-028)
+ - **The join words name what works** (`UiHud._join_way`, following `sim/input/hub.gd`). Player one on the keyboard: "press any button on a controller to join" (the keyboard cannot add a second player in a match). Player one on a controller with another free: "press any button to join". Player one on the only controller: "press J on the keyboard to join", naming player two's own Light on a solo keyboard. "press T to join" is said only where the developer key works (`join_dev_keys`, the host's `dev_keys`), player one is on the keyboard and no controller is plugged in.

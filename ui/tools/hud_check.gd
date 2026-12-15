@@ -163,6 +163,7 @@ func _run() -> void:
 	await _settings_plates_rules()
 	await _acc_rules()
 	await _legend_clear_rules()
+	await _legend_shift_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
 	await _horde_ui_rules()
@@ -1087,6 +1088,65 @@ func _acc_rules() -> void:
 	_rh_switch(false)
 
 
+# --- legend_clear, the two-player Pile-On at the camera's calm place (Camera, 2026-12-15): both stand still 13 body heights apart, player two high on the right with his body under his legend. The legend moves off him, toward the middle.
+
+func _legend_shift_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	UiData.set_feature("legend_clear", true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	var own: UiLayout = hud.layout
+	var m: UiFighterModel = hud.hub.model(1)
+	var blocked := 0
+	var tried := 0
+	var bad := PackedStringArray()
+	var worst := 0.0
+	var hidden_small := 0
+	for sz in [Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		for step in [1.0, 1.5]:
+			for hf in [0.12, 0.2, 0.3]:
+				UiText.size_mult = step
+				var lay := UiLayout.new()
+				lay.lift_slot = 1
+				lay.compute(sz)
+				hud.layout = lay
+				var bodies: Array = [
+					UiHints.body_box({"pos": Vector2(sz.x * 0.843, sz.y * 0.401), "h": sz.y * hf}, sz),
+					UiHints.body_box({"pos": Vector2(sz.x * 0.157, sz.y * 0.401), "h": sz.y * hf}, sz)]
+				var lo: Dictionary = hud._o()
+				lo["legend_compact"] = false
+				lo["legend_columns"] = 2
+				var box: Rect2 = UiHints.screen_box(m, lay.hints[1], lay.s, lo)
+				tried += 1
+				if box.size.x <= 0.0 or not hud._legend_hits(box, bodies):
+					continue
+				blocked += 1
+				var dx: float = hud._legend_shift(box, bodies, 1)
+				var tag := "%s x%.1f body %.2f" % [str(sz), step, hf]
+				if is_inf(dx):
+					if sz.x >= 1280.0:
+						bad.append("%s: nowhere to go" % tag)
+					else:
+						hidden_small += 1   # a window this narrow has no room for a 500 px legend between the plates and the bodies: it is not drawn there
+					continue
+				var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
+				worst = minf(worst, dx)
+				if hud._legend_hits(moved, bodies) or moved.intersects(lay.hints[0]) or moved.intersects(lay.plate[0]) or not Rect2(Vector2.ZERO, sz).encloses(moved):
+					bad.append("%s: the new place is not clear" % tag)
+	UiText.size_mult = 1.0
+	hud.layout = own
+	_ok(blocked >= 4 and bad.is_empty(), "legend shift: a lifted legend with a body under it moves toward the middle onto a clear place in every window (%d of %d cases had a body under it, %d of them at 960 by 540 had no clear place and are not drawn; furthest %.0f px) %s" % [blocked, tried, hidden_small, worst, str(bad.slice(0, 3))])
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("legend_clear", was_clear)
+
+
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
 
 func _legend_clear_rules() -> void:
@@ -1100,9 +1160,10 @@ func _legend_clear_rules() -> void:
 	hud.hub.model(1).ai = false
 	hud.set_option("control_hints", "always")
 	var spot := [Vector2.ZERO, Vector2.ZERO]
+	var hs := [0.12]
 	var hr: Rect2 = hud.layout.hints[1]
 	hud.anchor_fn = func(slot: int) -> Dictionary:
-		return {"pos": spot[slot], "h": hud.layout.vp.y * 0.12, "visible": true}
+		return {"pos": spot[slot], "h": hud.layout.vp.y * hs[0], "visible": true}
 	var mid: Vector2 = hud.layout.vp * 0.5
 	spot[0] = mid
 	spot[1] = mid + Vector2(40.0, 0.0)
@@ -1118,13 +1179,26 @@ func _legend_clear_rules() -> void:
 	var flag_off: bool = hud._l_hints[1].sig != null
 	UiData.set_feature("legend_clear", true)
 	await step.call(4)
-	var hidden_on: bool = hud._l_hints[1].sig == null
+	var dx1: float = float(hud._lc_dx[1])
+	var moved_box: Rect2 = UiHints.screen_box(hud.hub.model(1), Rect2(hr.position + Vector2(dx1, 0.0), hr.size), hud.layout.s, hud._o())
+	var body1: Rect2 = UiHints.body_box(hud.anchor_fn.call(1), hud.layout.vp)
+	var moved_on: bool = hud._l_hints[1].sig != null and dx1 < 0.0 and not moved_box.intersects(body1) and moved_box.position.x >= hud.layout.plate[0].end.x
 	var other_ok: bool = hud._l_hints[0].sig != null
 	spot[1] = mid + Vector2(40.0, 0.0)
-	await step.call(20)   # 0.33 s clear: still held hidden
-	var held: bool = hud._l_hints[1].sig == null
-	await step.call(30)   # past 0.6 s: back
-	var back: bool = hud._l_hints[1].sig != null
+	await step.call(20)   # 0.33 s clear: still held where it is
+	var held: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == dx1
+	await step.call(30)   # past 0.6 s: back home
+	var back: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == 0.0
+	# No clear place (a second body stands where the legend would have to go): it is not drawn, and comes back when they have gone.
+	hs[0] = 1.2   # fighters wider than the room between the plates
+	spot[1] = lbox.get_center()
+	await step.call(4)
+	var none_left: bool = hud._l_hints[1].sig == null
+	hs[0] = 0.12
+	spot[0] = mid
+	spot[1] = mid + Vector2(40.0, 0.0)
+	await step.call(40)
+	var none_back: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == 0.0
 	# The legend's comings and goings are cuts: no ramp in the intro's last seconds, in a stance's pop, or in the gate.
 	var mm: UiFighterModel = hud.hub.model(0)
 	UiData.set_feature("legend_clear", false)
@@ -1144,8 +1218,9 @@ func _legend_clear_rules() -> void:
 	_ok(is_equal_approx(ramp_off, 0.5) and cut_ok and pop_on == 1.0 and pop_off == 0.0 and up_a == 1.0 and down_a == 0.0, "legend clear: with the switch on the legend is up for the intro and then gone, a stance's pop likewise, and the gate cuts instead of fading (off keeps the old ramp)")
 	UiData.set_feature("legend_clear", null)
 	_ok(flag_off, "legend clear: with the switch off the legend is as it was, over a body or not")
-	_ok(hidden_on and other_ok, "legend clear: with the switch on a legend over a body is not drawn, and the other player's is untouched")
-	_ok(held and back, "legend clear: it stays hidden until the body has been clear for 0.6 s, then comes back (no blinking, no fade)")
+	_ok(moved_on and other_ok, "legend clear: with the switch on a legend over a body moves toward the middle until it is off the body (moved %.0f), and the other player's is untouched" % dx1)
+	_ok(held and back, "legend clear: it stays where it moved until the body has been clear for 0.6 s, then goes home (no blinking, no fade)")
+	_ok(none_left and none_back, "legend clear: with no clear place for it the legend is not drawn, and it is back once the bodies are gone")
 	hud.queue_free()
 	await process_frame
 
@@ -16863,6 +16938,7 @@ func _horde_real_start_rules() -> void:
 	UiData.set_feature("legend_clear", true)
 	await start.call("menu two", 0)
 	var up := [0, 0]
+	var over14 := 0   # frames in which a drawn legend sat on a body
 	var guard14 := 0
 	var last_tick: int = main.host.S.tick
 	var from: int = last_tick
@@ -16876,7 +16952,19 @@ func _horde_real_start_rules() -> void:
 		last_tick = main.host.S.tick
 		up[0] += dt
 		up[1] += dt if hud._l_hints[1].sig != null else 0
+		for k in range(2):
+			if hud._l_hints[k].sig != null:
+				var mk: UiFighterModel = hud.hub.model(k)
+				var lok: Dictionary = hud._o()
+				lok["legend_compact"] = hud._legend_compact(mk)
+				lok["legend_columns"] = hud._legend_columns(k)
+				var hrk: Rect2 = hud.layout.hints[k]
+				var hbox: Rect2 = UiHints.screen_box(mk, Rect2(hrk.position + Vector2(float(hud._lc_dx[k]), 0.0), hrk.size), hud.layout.s, lok)
+				for j in range(2):
+					if hbox.intersects(UiHints.body_box(hud._anchor(j), hud.layout.vp)):
+						over14 += 1
 	_ok(up[0] >= 840 and up[1] * 10 >= up[0] * 9, "real start: with both standing still, player two's control hints are up for at least 9 in 10 of the first 14 seconds (%d of %d ticks)" % [up[1], up[0]])
+	_ok(over14 == 0, "real start: in those 14 seconds no control hints box is ever drawn on a fighter's body (%d frames)" % over14)
 	# GB-026: Play again keeps whoever is playing, on what they hold.
 	var again := func() -> void:
 		hud.show_pause_menu()
