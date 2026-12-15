@@ -5,18 +5,21 @@ extends SceneTree
 ##   the worst, under a bar each. A read that goes back inside a flight's steps, or is made again for each candidate, puts them over
 ## - every few ticks of the same fights a call is planned twice from one state, as shipped and with every read whole (DirLaunch.memoOff): every candidate the same, to the bit
 ## - World's flight to a building (WorldBrunt.flightTo) against the plain one, flown step by step with the water and the ground read at each: the same answer, to the bit, for the buildings round each plan
+##   and for six more round the planet in turn, flown at from just in front of the face (so some meet it wherever the fight is)
 ## - WorldContact.glide against moveAir, step for step: every number of the body the same
 ## --negative-control plans with every read whole: the count must go over its bar.
 ## Ends on the verdict line.
 
 const SETUP: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "v2": [true, true]}
 const TICKS: int = 4200
+const FRONT: float = 500.0   # how far in front of a face the turn's flights start
 const MEAN_MAX: float = 750.0   # 317 to 544 when written (one seat and two, main's data and Orb's state); the planner before it read about 2,400
 const WORST_MAX: int = 2600      # 653 to 1,744
-const EVERY: int = 37      # ticks between two planned calls of the twin rows
+const EVERY: int = 23      # ticks between two planned calls of the twin rows (37 until the calmer pack of 2026-12-14, when one seat in Orb's state made 37 of the 40)
 
 var failed: int = 0
 var negative: bool = false
+var turn: int = 0   # the next building of the whole planet's, in turn (_flights)
 
 
 func _init() -> void:
@@ -145,6 +148,31 @@ func _flights(S: SimState, A, M, n: Array) -> void:
 				n[0] += 1
 				n[1] += 1 if a.ok else 0
 				n[2] += 1 if var_to_str(a) != var_to_str(p) else 0
+	# Six more, in turn round the whole planet, each flown at from just in front of its face at half its height, on this fight's ground: wherever the fight
+	# has gone, some meet a face. (Since Game Design's calmer pack of 2026-12-14 the fights on main's data sit in the uplands, where the nearest houses stand
+	# below the ground round them, so no flight from the fight met their faces: 4 and 0 where 5 are needed.)
+	var k: int = 0
+	var tries: int = 0
+	while k < 6 and tries < S.buildings.size():
+		tries += 1
+		var b = S.buildings[turn % S.buildings.size()]
+		turn += 1
+		if not b.alive:
+			continue
+		k += 1
+		var dir: float = 1.0 if turn % 2 == 0 else -1.0
+		var fx: float = SimWrap.wrap(WorldBrunt.nearEdge(b, dir, WorldBrunt.faceZ(b)) - dir * FRONT)
+		var fy: float = maxf(WorldStructures.baseY(S, b) + 0.5 * WorldStructures.curH(b), WorldTerrain.groundY(S, fx) + 10.0)
+		for uy in WorldBrunt.AIM_UY + [0.0, 0.9]:
+			var trav: float = WorldSlide.launchTravel(dir, uy)
+			var vx: float = WorldSlide.launchVX(dir, uy, force)
+			var a: Dictionary = WorldBrunt.flightTo(S, fx, fy, vx, uy * force, trav, b, b.z)
+			SimField.far()
+			var p: Dictionary = _plainFlight(S, fx, fy, vx, uy * force, trav, b)
+			SimField.near()
+			n[0] += 1
+			n[1] += 1 if a.ok else 0
+			n[2] += 1 if var_to_str(a) != var_to_str(p) else 0
 
 
 ## flightTo as it's written down: every step flown, the water, the face and the ground asked at each (depth off).
