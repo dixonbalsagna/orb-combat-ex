@@ -1,0 +1,77 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 5d293bd..fcd551d 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6437,8 +6437,7 @@ func _fh_run(seq: String, gap: int, calm: bool = false) -> Dictionary:
+ 				af.on_half(int(P.hd.at))   # the cue the sim sends on the landing tick (the lunge may move it, so it is said again each tick until the blow lands)
+ 		main.frame(1.0 / 60.0)
+ 		var m: Dictionary = _hz_marks(S, 2)
+-		var sd: float = 1.0 if af.vface >= 0.0 else -1.0
+-		var now: Dictionary = {"head": Vector2((m.head.x - m.pelvis.x) * sd, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5}
++		var now: Dictionary = {"head": Vector2(m.head.x - m.pelvis.x, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5}   # the body's own space, as _pr_run reads it
+ 		if float(M.hd.worth) < worth:
+ 			pend = false
+ 			worth = float(M.hd.worth)
+@@ -6454,14 +6453,16 @@ func _fh_run(seq: String, gap: int, calm: bool = false) -> Dictionary:
+ 
+ 
+ func _fh_move(h: Dictionary) -> float:
+-	# how far the head goes from where it settles (13 ticks on), whichever way the body faces
++	# how far the head goes from the stance the blow found. Not from where it settles after: a struck body is held a moment and settles a few units further forward than it stood, which would count as the blow's move
+ 	var worst: float = 0.0
+ 	for i in range(1, 6):
+-		worst = maxf(worst, (Vector2(h.seen[i].head) - Vector2(h.seen[12].head)).length())
++		worst = maxf(worst, (Vector2(h.seen[i].head) - Vector2(h.before.head)).length())
+ 	return worst
+ 
+ 
+ func _test_flurry_half() -> void:
++	var was_hv: bool = RenderAnim.hit_variants
++	RenderAnim.hit_variants = false   # the generic hit reaction under a reel is drawn with variety (which blows came before picks it): off, so the rows read the reels
+ 	var was_m: bool = RenderAnim.reduced_motion
+ 	var was_p: bool = RenderAnim.horde_poses
+ 	RenderAnim.horde_poses = true
+@@ -6479,7 +6480,7 @@ func _test_flurry_half() -> void:
+ 		var hand_d: float = four.hits[3].seen[3].hand
+ 		var hand_b: float = four.hits[1].seen[3].hand
+ 		_expect(int(seq.reels) == 2 and int(seq.halves) == 1 and hand_a - hand_c >= 14.0, "flurry half: a half takes no turn of the two reels (whole, half, whole: %d reels, %d half; the first reel's hands at %.0f, the third light's at %.0f)" % [int(seq.reels), int(seq.halves), hand_a, hand_c])
+-		_expect(int(four.reels) == 3 and hand_d - hand_b >= 14.0 and absf(four.hits[0].seen[3].hand - hand_d) <= 8.0, "flurry half: whole, whole, half, whole: the last light is the third whole one, so it throws back again like the first (%d reels; hands: first %.0f, second %.0f, last %.0f)" % [int(four.reels), four.hits[0].seen[3].hand, hand_b, hand_d])
++		_expect(int(four.reels) == 3 and hand_d - hand_b >= 14.0 and absf(four.hits[0].seen[3].hand - hand_d) < absf(hand_d - hand_b), "flurry half: whole, whole, half, whole: the last light is the third whole one, so it throws back again like the first (nearer the first's hands than the second's) (%d reels; hands: first %.0f, second %.0f, last %.0f)" % [int(four.reels), four.hits[0].seen[3].hand, hand_b, hand_d])
+ 	else:
+ 		_expect(false, "flurry half: the staged lights landed (%d and %d of 3 and 4)" % [seq.hits.size(), four.hits.size()])
+ 	# a half on a winding grunt still shrugs, and the half adds nothing to it
+@@ -6511,6 +6512,7 @@ func _test_flurry_half() -> void:
+ 	var a2: AnimFighter = RenderAnim.fighter(S, S.fighters[2])
+ 	_expect(a3._hf_tick == S.tick and a2._hf_tick != S.tick, "flurry half: the cue's key finds the body it is said of (slot 3 told %s, slot 2 not %s)" % [str(a3._hf_tick == S.tick), str(a2._hf_tick != S.tick)])
+ 	RenderAnim.reduced_motion = was_m
++	RenderAnim.hit_variants = was_hv
+ 	RenderAnim.horde_poses = was_p
+ 
+ 
+@@ -6892,8 +6894,7 @@ func _pr_run(gap: int) -> Dictionary:
+ 			break
+ 		var af: AnimFighter = RenderAnim.fighter(S, M)
+ 		var m: Dictionary = _hz_marks(S, 2)
+-		var sd: float = 1.0 if af.vface >= 0.0 else -1.0
+-		var now: Dictionary = {"head": Vector2((m.head.x - m.pelvis.x) * sd, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5, "pelvis": m.pelvis.y}
++		var now: Dictionary = {"head": Vector2(m.head.x - m.pelvis.x, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5, "pelvis": m.pelvis.y}   # sockets are the body's own space (x ahead of it): no turn by the facing
+ 		if float(M.hd.worth) < worth:
+ 			worth = float(M.hd.worth)
+ 			out.hits.append({"at": t, "before": prev, "seen": []})
+@@ -6906,6 +6907,8 @@ func _pr_run(gap: int) -> Dictionary:
+ 
+ 
+ func _test_pack_reel() -> void:
++	var was_hv: bool = RenderAnim.hit_variants
++	RenderAnim.hit_variants = false   # the generic hit reaction under a reel is drawn with variety (which blows came before picks it): off, so the rows read the reels
+ 	var was_m: bool = RenderAnim.reduced_motion
+ 	var was_p: bool = RenderAnim.horde_poses
+ 	RenderAnim.horde_poses = true
+@@ -6960,6 +6963,7 @@ func _test_pack_reel() -> void:
+ 	_expect(n >= 15 and n <= 24 and worst < 0.001, "pack reel: the fall ends in the knock-out pose at %d ticks (worst bone %.4f rad off)" % [n, worst])
+ 	_expect(hip0 >= 24.0 and kick >= 10.0 and step <= 8.0, "pack reel: it starts on its feet (pelvis %.1f), the feet kick %.1f over the pelvis on the way down (10 wanted), and no tick moves the hips more than %.1f (8)" % [hip0, kick, step])
+ 	RenderAnim.reduced_motion = was_m
++	RenderAnim.hit_variants = was_hv
+ 	RenderAnim.horde_poses = was_p
+ 
+ 
