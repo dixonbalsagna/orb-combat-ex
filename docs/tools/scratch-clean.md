@@ -42,5 +42,6 @@ Every session's scratch, and the whole `orb-run-data\<session>` folder of each s
 
 - Deletion is Node's `fs.rmSync`, never a shell `rm`.
 - It reads the running programs' command lines once (PowerShell on Windows, `ps` elsewhere). A program whose folder is only its working folder shows no path there, so the 12 hours is the main protection: a running Godot or Chrome writes in its folder. Use `--keep` for a clone you are about to use again.
+- **The total counts only files with a single link.** Game run folders hold the export templates as hard links (one file, hundreds of links); deleting a link frees nothing until the last one goes, so such files are not counted in the bytes and are reported apart ("plus N hard-linked file(s) removed"). The total is then what the drive really gets back.
 - A first clean of a very old scratchpad reads every file it deletes, so it can take minutes.
-- `node tools/machine/scratch-clean.mjs --self-test`: a fake root, no Godot, no browser (26 rows).
+- `node tools/machine/scratch-clean.mjs --self-test`: a fake root, no Godot, no browser (28 rows).

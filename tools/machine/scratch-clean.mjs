@@ -16,7 +16,7 @@
 // <tmp>/orb-run-data/<session>/fresh-<name> (--all: the <session> folder), checked after the real path of its parent is resolved (a link in the way refuses it). A child that is itself a link, or holds
 // one anywhere inside, is left alone and reported (remove it by hand): a junction followed by a recursive delete is how a tool takes a real folder with it. Deletion is node's fs.rmSync only, never a shell.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -79,9 +79,9 @@ export function processLines() {
   } catch { return []; }
 }
 
-/** What a tree holds: bytes, files, whether anything in it is newer than the cutoff, and whether it holds a link. Never follows a link. */
+/** What a tree holds: bytes (of files with one link only), files, how many of them have other hard links, whether anything in it is newer than the cutoff, and whether it holds a link. Never follows a link. */
 export function walk(p, cutoff, { stopOnRecent = false } = {}) {
-  const out = { bytes: 0, files: 0, recent: false, link: false, newest: 0 };
+  const out = { bytes: 0, files: 0, linked: 0, recent: false, link: false, newest: 0 };
   const stack = [p];
   while (stack.length) {
     const cur = stack.pop();
@@ -94,7 +94,10 @@ export function walk(p, cutoff, { stopOnRecent = false } = {}) {
       let names = [];
       try { names = readdirSync(cur); } catch { continue; }
       for (const n of names) stack.push(join(cur, n));
-    } else { out.bytes += st.size; out.files++; }
+    } else {   // a file with other hard links (the export templates godot-run.sh links into every run folder) frees nothing until its last link goes: counted apart, never in the bytes
+      out.files++;
+      if (st.nlink > 1) out.linked++; else out.bytes += st.size;
+    }
   }
   return out;
 }
@@ -165,7 +168,7 @@ export function clean(opts) {
     items = [...scratchItems(L, null), ...runItems(L, null, true)];
   }
   const procs = (opts.procs ?? processLines()).map(norm);
-  const res = { code: 0, freed: 0, deleted: 0, kept: 0, errors: 0, lines };
+  const res = { code: 0, freed: 0, deleted: 0, linked: 0, kept: 0, errors: 0, lines };
   const reasons = {};
   const keepWhy = (why) => { res.kept++; reasons[why] = (reasons[why] || 0) + 1; };
   for (const it of items) {
@@ -181,17 +184,18 @@ export function clean(opts) {
     if (procs.some((l) => l.includes(needle))) { log(`left   ${it.path}: a running process names it`); keepWhy('a running process names it'); continue; }
     const full = w;   // not recent, so the walk above ran to the end: its sizes and its link answer are the whole tree's
     if (full.link) { log(`left   ${it.path}: it holds a link (a junction or a symlink); remove it by hand`); keepWhy('holds a link'); continue; }
-    const line = `${opts.dry ? 'would delete' : 'delete'} ${it.path}  ${fmtBytes(full.bytes)}, ${full.files} files, untouched ${fmtAge(now - full.newest)}`;
-    if (opts.dry) { log(line); res.freed += full.bytes; res.deleted++; continue; }
+    const line = `${opts.dry ? 'would delete' : 'delete'} ${it.path}  ${fmtBytes(full.bytes)}, ${full.files} files${full.linked ? ` (${full.linked} with other hard links: not counted)` : ''}, untouched ${fmtAge(now - full.newest)}`;
+    if (opts.dry) { log(line); res.freed += full.bytes; res.linked += full.linked; res.deleted++; continue; }
     try {
       rmSync(it.path, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
       log(line);
       res.freed += full.bytes;
+      res.linked += full.linked;
       res.deleted++;
     } catch (e) { log(`ERROR  ${it.path}: ${e.code || e.message}`); res.errors++; res.code = 1; }
   }
   const why = Object.entries(reasons).map(([k, v]) => `${v} ${k}`).join('; ');
-  log(`scratch-clean: ${opts.dry ? 'would free' : 'freed'} ${fmtBytes(res.freed)} in ${res.deleted} item(s); kept ${res.kept}${why ? ' (' + why + ')' : ''}; ${res.errors} error(s)`);
+  log(`scratch-clean: ${opts.dry ? 'would free' : 'freed'} ${fmtBytes(res.freed)} in ${res.deleted} item(s)${res.linked ? `, plus ${res.linked} hard-linked file(s) ${opts.dry ? 'to remove' : 'removed'} (their space is freed only as the last link goes: not counted)` : ''}; kept ${res.kept}${why ? ' (' + why + ')' : ''}; ${res.errors} error(s)`);
   return res;
 }
 
@@ -267,6 +271,10 @@ function selfTest() {
   put(join(padA, 'in-use', 'f.txt'), 'u');
   put(join(padA, 'part-new', 'old.txt'), 'o');
   put(join(padA, 'part-new', 'deep', 'fresh.txt'), 'n', NEW);   // one new file deep inside an old tree
+  put(join(L.run, A, 'fresh-20261201-aaa', 'tmpl.zip'), 'z'.repeat(100000));   // a template linked into a run folder
+  put(join(base, 'templates', 'tmpl.zip'), 'z'.repeat(100000));
+  rmSync(join(L.run, A, 'fresh-20261201-aaa', 'tmpl.zip'));
+  linkSync(join(base, 'templates', 'tmpl.zip'), join(L.run, A, 'fresh-20261201-aaa', 'tmpl.zip'));
   put(join(padB, 'b-old', 'f.txt'), 'b');
   put(join(L.run, A, 'fresh-20261201-aaa', 'd.bin'), 'r');
   put(join(L.run, A, 'fresh-20261215-bbb', 'd.bin'), 'r', NEW);
@@ -297,6 +305,7 @@ function selfTest() {
   const dry = clean({ ...base_opts, dry: true, log: (s) => lines.push(s) });
   ok('dry run: nothing is deleted', existsSync(join(padA, 'old-tree')) && existsSync(join(L.run, A, 'fresh-20261201-aaa')) && dry.code === 0);
   ok('dry run: it names the old tree, the old file and the old fresh run data, with sizes', lines.some((l) => l.includes('old-tree') && l.includes('would delete')) && lines.some((l) => l.includes('old-file.log')) && lines.some((l) => l.includes('fresh-20261201-aaa')) && dry.deleted === 3 && dry.freed >= 5000, `${dry.deleted} items, ${dry.freed} bytes`);
+  ok('dry run: a file with another hard link is counted apart: its 100,000 bytes are not in the total', dry.freed < 20000 && dry.linked === 1 && lines.some((l) => l.includes('1 with other hard links')) && lines.some((l) => /plus 1 hard-linked file\(s\) to remove/.test(l)), `${dry.freed} bytes, ${dry.linked} linked`);
 
   // the real run
   const run = clean(base_opts);
@@ -307,6 +316,7 @@ function selfTest() {
   ok('mine: the scratchpad itself, the session\'s kept data folder and a new fresh folder stay', existsSync(padA) && existsSync(join(L.run, A, 'default-data', 'planet.bin')) && existsSync(join(L.run, A, 'fresh-20261215-bbb', 'd.bin')));
   ok('mine: another session\'s scratch and run data are not touched', existsSync(join(padB, 'b-old', 'f.txt')) && existsSync(join(L.run, B, 'fresh-20261201-ccc', 'd.bin')) && existsSync(join(L.run, 'notes.txt')));
   const again = clean(base_opts);
+  ok('mine: the linked template outside the run folder is still there after the run (only the link went)', existsSync(join(base, 'templates', 'tmpl.zip')) && run.linked === 1 && run.freed < 20000);
   ok('mine: a second run finds nothing more', again.deleted === 0 && again.code === 0);
   ok('mine: a scratchpad that is not under the root is refused and nothing is done', clean({ ...base_opts, scratch: join(base, 'elsewhere', 'scratchpad') }).code === 2 && clean({ ...base_opts, scratch: join(L.claude, 'projx', A) }).code === 2);
 
