@@ -62,7 +62,7 @@ func _run() -> void:
 		if intro:
 			ok = await _intro_runs(seed) and ok
 			continue
-		var pure: Array = _pure(seed, _as_host(FIGHTS if fights else {}))
+		var pure: Array = _pure(seed, _as_host(_host_input(FIGHTS if fights else {})))
 		var n: int = pure.size() - 1
 		var last: int = pure[n][0]
 		var runs: Dictionary = {
@@ -102,6 +102,14 @@ func _intro_runs(seed: int) -> bool:
 		ok = ok and diff == ""
 		print("seed %d, %-12s intro %s: %d checkpoints to tick %d, %s" % [seed, w[0], str(su.get("intro")), pure.size(), pure[n][0], "same as the sim alone" if diff == "" else "DIFFERS: " + diff])
 	return ok
+
+
+## The host's input setup under su, as SimHost.new_match makes it (SimInputHub.setup: both slots v2, a Simple layout's assists): the sim alone must start
+## the match the scene starts. In a Pile-On the two runs part at tick 1 without it: the seats keep that v2 flag, and it's hashed.
+func _host_input(su: Dictionary) -> Dictionary:
+	var out: Dictionary = main.host.hub.setup()
+	out.merge(su, true)
+	return out
 
 
 ## A setup as the host sends it: with the globe ground on, the planet's keys too (RenderTileGround.setup_of, main.start_match).

@@ -1,0 +1,28 @@
+diff --git a/render/tools/determinism.gd b/render/tools/determinism.gd
+index a46160f..6686ff3 100644
+--- a/render/tools/determinism.gd
++++ b/render/tools/determinism.gd
+@@ -62,7 +62,7 @@ func _run() -> void:
+ 		if intro:
+ 			ok = await _intro_runs(seed) and ok
+ 			continue
+-		var pure: Array = _pure(seed, _as_host(FIGHTS if fights else {}))
++		var pure: Array = _pure(seed, _as_host(_host_input(FIGHTS if fights else {})))
+ 		var n: int = pure.size() - 1
+ 		var last: int = pure[n][0]
+ 		var runs: Dictionary = {
+@@ -104,6 +104,14 @@ func _intro_runs(seed: int) -> bool:
+ 	return ok
+ 
+ 
++## The host's input setup under su, as SimHost.new_match makes it (SimInputHub.setup: both slots v2, a Simple layout's assists): the sim alone must start
++## the match the scene starts. In a Pile-On the two runs part at tick 1 without it: the seats keep that v2 flag, and it's hashed.
++func _host_input(su: Dictionary) -> Dictionary:
++	var out: Dictionary = main.host.hub.setup()
++	out.merge(su, true)
++	return out
++
++
+ ## A setup as the host sends it: with the globe ground on, the planet's keys too (RenderTileGround.setup_of, main.start_match).
+ func _as_host(su: Dictionary) -> Dictionary:
+ 	return RenderTileGround.setup_of(su) if RenderTileGround.on else su
