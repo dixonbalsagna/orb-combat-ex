@@ -1,0 +1,9 @@
+run solo exit=0 wall=311s at 07:19
+run dials exit=0 wall=53s at 07:20
+run far exit=0 wall=116s at 07:22
+run far2 exit=0 wall=146s at 07:25
+run two exit=0 wall=500s at 07:34
+run two2 exit=0 wall=441s at 07:42
+run ai exit=0 wall=448s at 07:49
+run again1 exit=0 wall=55s at 07:50
+run again2 exit=0 wall=46s at 07:51
