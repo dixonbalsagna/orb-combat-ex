@@ -391,6 +391,12 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 
 **Status, 2026-12-15: fixed by `2e039c831`** (read, not just by Encounter's rows). QA's stick arms on `40c31e218` (360 matches) show "refused: late" still, but a 6-match trace of 10 held charges so labelled found 9 taken by the rival's blow ("something took him") and none met by a brawl; charge-causes (`35e32c600`) names them. The one left (a free fighter, no feed line) was not explained.
 
+### GB-031: Pile-On with two players, far-flat-out off: the calm picture lets the pair run ahead into a side third
+
+**Found by:** the EP's reading of the camera's pair read, entered by QA 2026-12-15 on the EP's figures (QA has not re-run them).
+**What:** two players together in Pile-On on main's data (`play.farFlatOut` off): the calm camera lets the pair run ahead of the picture into a side third of the screen for a moment. It happens 6.9% of the time, against 1.4% for the ordinary camera. Centred in Orb's state (far-flat-out on): 0.8%.
+**Severity:** S4 (a moment of framing, not a lost fight). **Owner:** **Camera** (a lead-room fix is owed). **Horizon:** main's data, two players; Orb's state reads fine. **Closing step:** with the fix, the pair runs ahead into a side third no more often than the ordinary camera does (about 1.4%) on main's data, and Orb's state stays at 0.8% or lower.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.
