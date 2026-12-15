@@ -1,0 +1,13 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index fcd551d8f..8d0778fc6 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -10650,6 +10650,8 @@ const SETS := {
+ 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
+ 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
+ 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
++		"_test_pack_reel",       # the reels under a player's blows on the pack, and the pack's own pace: they were red on main in Orb's state and no push ran them
++		"_test_flurry_half",     # the half blows of a flurry, from Encounter's cue: the same
+ 		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
+ 		"_scan_writes", "_test_beats", "_test_form", "_test_hunch", "_test_shapes",
+ 		"_test_entry", "_test_ground", "_test_intro", "_test_last_stand", "_test_heavy_arm",

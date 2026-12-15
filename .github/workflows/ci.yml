@@ -976,7 +976,7 @@ jobs:
   orb-state-anim:
     name: Orb's full state, animation check's push set
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; 363 s for the set on Animation's PC, about twice that on a runner, plus set-up: about 14
+    timeout-minutes: 30   # budget 20 min; 363 s for the set on Animation's PC, about twice that on a runner, plus set-up: about 14; with "pack reel" and "flurry half" (2026-12-15, about 82 s on Animation's PC): about 17
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -991,7 +991,7 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: "Animation check, the parts are the whole (every section once, no match played)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --parts-selftest'
-      - name: "Animation check, the push set, in Orb's state (about 12 min)"
+      - name: "Animation check, the push set, in Orb's state (about 15 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push'
 
   # A fourth job for Orb's full state (2026-12-13): orb-state-b ran 17 minutes of 30 and orb-state-c 18 to 23, and these two checks are about 15 more together. A new check in Orb's state goes here.
