@@ -36,6 +36,8 @@ extends SceneTree
 ##             the fight moves the matches. Lower it when the camera gets better; never raise it to pass
 ##   refocus   focus-ease: with the match held still and the player's target switched to another enemy, the picture's speed never changes by more
 ##             in a tick than the follower's own limit (POC_ACC x POC_GIVE), starting and stopping, and it comes to rest
+##   angle     pitch-ease: with the match held still, an angled shot comes in and goes again (8 degrees in 27 ticks, and back); the picture's speed up and
+##             down never changes by more in a tick than the follower's own limit, and the shot does move the picture (or the row shows nothing)
 ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
 ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
 ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
@@ -50,6 +52,7 @@ extends SceneTree
 ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
+## --angle: the angle row alone; --angle-old: with the old way put back (it must fail).
 ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
 ## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail); --two-halves: the ordinary halves under the
 ##   calm shared view (split up must fail).
@@ -86,6 +89,7 @@ var fails: int = 0
 var checks: int = 0
 var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
 var neg: bool = false      # --negative-control
+var angle_old: bool = false   # --angle-old: the jump to an angled shot's height taken as pace again
 var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
 var two_old: bool = false     # --two-old: no calm shared view for two
 var two_halves: bool = false  # --two-halves: no calm halves
@@ -258,6 +262,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
 	rig.calm_two = rig.calm_two and not two_old
 	rig.calm_panes = rig.calm_panes and not two_halves
 	rig.focus_ease = rig.focus_ease and not focus_old
+	rig.pitch_ease = rig.pitch_ease and not angle_old
 	rig.reset(S, VW, VH)
 	return rig
 
@@ -1308,6 +1313,60 @@ func _refocus_row() -> void:
 	ok(n >= 5 and hard == 0 and rest == 0, "refocus: of %d target switches that move the picture (to %.2f of its width), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f), %d not at rest in 1.5 s" % [n, far, hard, worst, lim, rest])
 
 
+## The angle row: one player, stopped every 300 ticks. With the sim held the picture is let come to rest, then an angled shot comes in and goes again.
+func _angle_row() -> void:
+	var n := 0          # shots that moved the picture up or down by over 1% of its height
+	var hard := 0       # ... with a tick over the limit
+	var worst := 0.0    # the most speed gained or lost in a tick, widths a second
+	var far := 0.0      # the furthest one moved the picture, of its height
+	var lim: float = CamParams.POC_ACC * CamParams.POC_GIVE / 60.0
+	for seed in [1000, 1004]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su["aiLevel"] = "medium"
+		su = WorldDefault.apply(su, seed, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+		var pad := Pad.new()
+		pad.seed = seed * 31
+		var rig: SplitRig = _rig(S, true)
+		for t in range(1501):
+			SimCore.step(S, [_intent(S, pad, t), null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			rig.step(S, VW, VH, ev)
+			if t == 0 or t % 300 != 0 or not rig._poc_ok or S.horde.over != 0:
+				continue
+			for way in [8.0, -8.0]:
+				for i in range(240):
+					rig.step(S, VW, VH, [])
+				var y0: float = float(rig.current().cam_y[0])
+				var py: float = y0
+				var v := 0.0
+				var most := 0.0
+				var d := 0.0
+				for i in range(240):
+					# in over 27 ticks, held for 93, out over 27
+					rig.pitch_deg = way * minf(clampf(float(i) / 27.0, 0.0, 1.0), clampf(float(147 - i) / 27.0, 0.0, 1.0))
+					rig.step(S, VW, VH, [])
+					var fr: SplitFrame = rig.current()
+					var z: float = float(fr.cam_z[0])
+					var v1: float = (float(fr.cam_y[0]) - py) * z / VW * 60.0
+					most = maxf(most, absf(v1 - v))
+					v = v1
+					py = float(fr.cam_y[0])
+					d = maxf(d, absf(py - y0) * z / VH)
+				rig.pitch_deg = 0.0
+				far = maxf(far, d)
+				if d > 0.01:
+					n += 1
+					worst = maxf(worst, most)
+					if most > lim * 1.05:
+						hard += 1
+		SimCore.dispose(S)
+	ok(n >= 4 and hard == 0, "angle: of %d angled shots that move the picture up or down (to %.2f of its height), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f)" % [n, far, hard, worst, lim])
+
+
 ## The wind-up and blows rows, over the three gate runs and 1011 (on main's data the three have no wind-up begun outside the picture).
 func _wind_rows(rs: Array) -> void:
 	var wind := 0
@@ -1592,6 +1651,12 @@ func _init() -> void:
 		quit(1 if fails > 0 else 0)
 		return
 	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
+	angle_old = OS.get_cmdline_user_args().has("--angle-old")
+	if OS.get_cmdline_user_args().has("--angle"):
+		_angle_row()
+		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--refocus"):
 		_refocus_row()
 		print("pile_calm_check: refocus row %s" % ("passed" if fails == 0 else "FAILED"))
@@ -1642,6 +1707,7 @@ func _init() -> void:
 	_wind_rows(rs)
 	_hard_rows(rs, kept)
 	_refocus_row()
+	_angle_row()
 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
 	_rows("stand 1000:", sc)

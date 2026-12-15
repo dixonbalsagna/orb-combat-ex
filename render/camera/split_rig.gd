@@ -4215,8 +4215,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		gv.x = clampf(gv.x, lo.x / DT, hi.x / DT)
 		if _pitch_now == 0.0:   # (pitched, its height is the shot's, not a box's)
 			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
-		elif two:
-			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (calm-two: the shot's own height moving, not the jump to it as the shot begins)
+		elif two or pitch_ease:
+			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
 	var gv_was: Vector3 = _poc_gv
 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
 	if two:
@@ -4917,6 +4917,7 @@ var _poc_cand_n: Array = [0, 0]
 var _poc_push_t: float = -100.0  # ... the last blow push it let through
 var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
 var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
+var pitch_ease: bool = CamParams.POC_PITCH_EASE   # pitch-ease: with one player too, the jump to an angled shot's height isn't taken as pace (a check puts the old way back)
 var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
 var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
 var _two_go: Array = [false, false]     # calm-two: the goal is on its way back to the pair's middle, across and up and down
@@ -4941,7 +4942,7 @@ var _mf_age: int = 0                  # calm-two: ... the ticks it has run since
 var _mf_on: bool = false               # calm-two: the momentum stage sat out the last tick ...
 var _mf_off: Array = [Vector2.ZERO, Vector2.ZERO]   # ... what each pane's picture is off its aim, melting
 var _mf_v: Array = [Vector2.ZERO, Vector2.ZERO]
-var _poc_pitched: bool = false         # calm-two: an angled shot was on last tick, and its aim's height then
+var _poc_pitched: bool = false         # an angled shot was on last tick, and its aim's height then
 var _poc_my: float = 0.0
 var _poc_at: Dictionary = {}          # ... where each kept body was last tick, by its instance id
 var pane_open_hold: bool = CamParams.POC_PANE_OPEN_HOLD   # calm-panes: while the split opens a half holds him in his box with no lag (a read puts the follower back)

@@ -638,6 +638,7 @@ const POC_PANE_BAND_IN: float = 0.05   # ... ... it comes in again when it may b
 const POC_PANE_OUT: float = 0.6      # ... ... ... and goes out at most this fast, e-folds a second
 const POC_PANE_ZIN: float = 2.0       # ... ... it comes in after wanting to for this long, s
 const POC_FOCUS_EASE: bool = true     # ... whether a jump of the goal (to a new focus, or as the zoom comes in) is eased as every other move. Off (until 2026-12-12): the jump was taken as the goal's pace, which has no limit, and the picture jolted (docs/camera/pile-on-camera.md)
+const POC_PITCH_EASE: bool = true     # ... whether the picture eases to an angled shot's height as the shot begins, with one player as with two. Off (until 2026-12-13): it took the jump to it as the player's own pace and went there in a few ticks
 const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
 const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
 const POC_FOCUS_KEEP_BH: float = 12.0  # ... and keeps it while he is in the fight within this many body heights

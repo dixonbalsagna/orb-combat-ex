@@ -186,7 +186,7 @@ While both players are in one view, the calm follower holds the two of them in a
 - **The shared view stays the follower's while the split opens and closes,** so it never changes hands on screen. What the picture was off its aim as the follower takes over melts away, and never pushes a player past the edge.
 - **The split may open at once** only when the two fill most of the view *and* are flying apart. Judged on distance alone, two players standing 18 body heights apart had the split open and shut every second and a half. While they fly apart, the zoom on the screen is what counts: it comes out no faster than the comfort limit, so it trails the view's own.
 - **A half's own aim can step in one tick** as the split opens or closes. The momentum used to hide that; now the picture keeps the pace it had, and what it is off melts.
-- **An angled shot's height** is eased to as it begins, not jumped to. (The one-player view still jumps there; it was left alone, as calm-two changes nothing for one player.)
+- **An angled shot's height** is eased to as it begins, not jumped to. The one-player view does the same since pitch-ease (2026-12-13); until then it took the jump as the player's own pace and went there in a few ticks. `CamParams.POC_PITCH_EASE` turns that off.
 - `CamParams.POC_TWO` turns it off.
 
 ## Each half of the split, 2026-12-13 (calm-panes: step 4 of `pile-on-two-players-plan.md`)

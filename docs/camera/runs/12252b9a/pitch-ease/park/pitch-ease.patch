@@ -1,0 +1,176 @@
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 7fde096..b5446b9 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -36,6 +36,8 @@ extends SceneTree
+ ##             the fight moves the matches. Lower it when the camera gets better; never raise it to pass
+ ##   refocus   focus-ease: with the match held still and the player's target switched to another enemy, the picture's speed never changes by more
+ ##             in a tick than the follower's own limit (POC_ACC x POC_GIVE), starting and stopping, and it comes to rest
++##   angle     pitch-ease: with the match held still, an angled shot comes in and goes again (8 degrees in 27 ticks, and back); the picture's speed up and
++##             down never changes by more in a tick than the follower's own limit, and the shot does move the picture (or the row shows nothing)
+ ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
+ ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
+ ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
+@@ -50,6 +52,7 @@ extends SceneTree
+ ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
+ ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
+ ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
++## --angle: the angle row alone; --angle-old: with the old way put back (it must fail).
+ ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
+ ## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail); --two-halves: the ordinary halves under the
+ ##   calm shared view (split up must fail).
+@@ -86,6 +89,7 @@ var fails: int = 0
+ var checks: int = 0
+ var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
+ var neg: bool = false      # --negative-control
++var angle_old: bool = false   # --angle-old: the jump to an angled shot's height taken as pace again
+ var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
+ var two_old: bool = false     # --two-old: no calm shared view for two
+ var two_halves: bool = false  # --two-halves: no calm halves
+@@ -258,6 +262,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
+ 	rig.calm_two = rig.calm_two and not two_old
+ 	rig.calm_panes = rig.calm_panes and not two_halves
+ 	rig.focus_ease = rig.focus_ease and not focus_old
++	rig.pitch_ease = rig.pitch_ease and not angle_old
+ 	rig.reset(S, VW, VH)
+ 	return rig
+ 
+@@ -1308,6 +1313,60 @@ func _refocus_row() -> void:
+ 	ok(n >= 5 and hard == 0 and rest == 0, "refocus: of %d target switches that move the picture (to %.2f of its width), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f), %d not at rest in 1.5 s" % [n, far, hard, worst, lim, rest])
+ 
+ 
++## The angle row: one player, stopped every 300 ticks. With the sim held the picture is let come to rest, then an angled shot comes in and goes again.
++func _angle_row() -> void:
++	var n := 0          # shots that moved the picture up or down by over 1% of its height
++	var hard := 0       # ... with a tick over the limit
++	var worst := 0.0    # the most speed gained or lost in a tick, widths a second
++	var far := 0.0      # the furthest one moved the picture, of its height
++	var lim: float = CamParams.POC_ACC * CamParams.POC_GIVE / 60.0
++	for seed in [1000, 1004]:
++		var su: Dictionary = PLAYS.duplicate(true)
++		su["aiLevel"] = "medium"
++		su = WorldDefault.apply(su, seed, true)
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++		var pad := Pad.new()
++		pad.seed = seed * 31
++		var rig: SplitRig = _rig(S, true)
++		for t in range(1501):
++			SimCore.step(S, [_intent(S, pad, t), null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			rig.step(S, VW, VH, ev)
++			if t == 0 or t % 300 != 0 or not rig._poc_ok or S.horde.over != 0:
++				continue
++			for way in [8.0, -8.0]:
++				for i in range(240):
++					rig.step(S, VW, VH, [])
++				var y0: float = float(rig.current().cam_y[0])
++				var py: float = y0
++				var v := 0.0
++				var most := 0.0
++				var d := 0.0
++				for i in range(240):
++					# in over 27 ticks, held for 93, out over 27
++					rig.pitch_deg = way * minf(clampf(float(i) / 27.0, 0.0, 1.0), clampf(float(147 - i) / 27.0, 0.0, 1.0))
++					rig.step(S, VW, VH, [])
++					var fr: SplitFrame = rig.current()
++					var z: float = float(fr.cam_z[0])
++					var v1: float = (float(fr.cam_y[0]) - py) * z / VW * 60.0
++					most = maxf(most, absf(v1 - v))
++					v = v1
++					py = float(fr.cam_y[0])
++					d = maxf(d, absf(py - y0) * z / VH)
++				rig.pitch_deg = 0.0
++				far = maxf(far, d)
++				if d > 0.01:
++					n += 1
++					worst = maxf(worst, most)
++					if most > lim * 1.05:
++						hard += 1
++		SimCore.dispose(S)
++	ok(n >= 4 and hard == 0, "angle: of %d angled shots that move the picture up or down (to %.2f of its height), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f)" % [n, far, hard, worst, lim])
++
++
+ ## The wind-up and blows rows, over the three gate runs and 1011 (on main's data the three have no wind-up begun outside the picture).
+ func _wind_rows(rs: Array) -> void:
+ 	var wind := 0
+@@ -1592,6 +1651,12 @@ func _init() -> void:
+ 		quit(1 if fails > 0 else 0)
+ 		return
+ 	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
++	angle_old = OS.get_cmdline_user_args().has("--angle-old")
++	if OS.get_cmdline_user_args().has("--angle"):
++		_angle_row()
++		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
++		quit(1 if fails > 0 else 0)
++		return
+ 	if OS.get_cmdline_user_args().has("--refocus"):
+ 		_refocus_row()
+ 		print("pile_calm_check: refocus row %s" % ("passed" if fails == 0 else "FAILED"))
+@@ -1642,6 +1707,7 @@ func _init() -> void:
+ 	_wind_rows(rs)
+ 	_hard_rows(rs, kept)
+ 	_refocus_row()
++	_angle_row()
+ 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
+ 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
+ 	_rows("stand 1000:", sc)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index c24b588..d993db1 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4215,8 +4215,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		gv.x = clampf(gv.x, lo.x / DT, hi.x / DT)
+ 		if _pitch_now == 0.0:   # (pitched, its height is the shot's, not a box's)
+ 			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
+-		elif two:
+-			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (calm-two: the shot's own height moving, not the jump to it as the shot begins)
++		elif two or pitch_ease:
++			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
+ 	var gv_was: Vector3 = _poc_gv
+ 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
+ 	if two:
+@@ -4917,6 +4917,7 @@ var _poc_cand_n: Array = [0, 0]
+ var _poc_push_t: float = -100.0  # ... the last blow push it let through
+ var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture, until it ends: a read (horde_view_read); it moves the picture only with wind_move
+ var wind_move: bool = CamParams.POC_WIND_MOVE   # ... (a check puts the old move back)
++var pitch_ease: bool = CamParams.POC_PITCH_EASE   # pitch-ease: with one player too, the jump to an angled shot's height isn't taken as pace (a check puts the old way back)
+ var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
+ var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
+ var _two_go: Array = [false, false]     # calm-two: the goal is on its way back to the pair's middle, across and up and down
+@@ -4941,7 +4942,7 @@ var _mf_age: int = 0                  # calm-two: ... the ticks it has run since
+ var _mf_on: bool = false               # calm-two: the momentum stage sat out the last tick ...
+ var _mf_off: Array = [Vector2.ZERO, Vector2.ZERO]   # ... what each pane's picture is off its aim, melting
+ var _mf_v: Array = [Vector2.ZERO, Vector2.ZERO]
+-var _poc_pitched: bool = false         # calm-two: an angled shot was on last tick, and its aim's height then
++var _poc_pitched: bool = false         # an angled shot was on last tick, and its aim's height then
+ var _poc_my: float = 0.0
+ var _poc_at: Dictionary = {}          # ... where each kept body was last tick, by its instance id
+ var pane_open_hold: bool = CamParams.POC_PANE_OPEN_HOLD   # calm-panes: while the split opens a half holds him in his box with no lag (a read puts the follower back)
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index f365594..3479925 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -638,6 +638,7 @@ const POC_PANE_BAND_IN: float = 0.05   # ... ... it comes in again when it may b
+ const POC_PANE_OUT: float = 0.6      # ... ... ... and goes out at most this fast, e-folds a second
+ const POC_PANE_ZIN: float = 2.0       # ... ... it comes in after wanting to for this long, s
+ const POC_FOCUS_EASE: bool = true     # ... whether a jump of the goal (to a new focus, or as the zoom comes in) is eased as every other move. Off (until 2026-12-12): the jump was taken as the goal's pace, which has no limit, and the picture jolted (docs/camera/pile-on-camera.md)
++const POC_PITCH_EASE: bool = true     # ... whether the picture eases to an angled shot's height as the shot begins, with one player as with two. Off (until 2026-12-13): it took the jump to it as the player's own pace and went there in a few ticks
+ const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
+ const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
+ const POC_FOCUS_KEEP_BH: float = 12.0  # ... and keeps it while he is in the fight within this many body heights
+diff --git a/docs/camera/pile-on-camera.md b/docs/camera/pile-on-camera.md
+index 9223ebd..d24b565 100644
+--- a/docs/camera/pile-on-camera.md
++++ b/docs/camera/pile-on-camera.md
+@@ -186,7 +186,7 @@ While both players are in one view, the calm follower holds the two of them in a
+ - **The shared view stays the follower's while the split opens and closes,** so it never changes hands on screen. What the picture was off its aim as the follower takes over melts away, and never pushes a player past the edge.
+ - **The split may open at once** only when the two fill most of the view *and* are flying apart. Judged on distance alone, two players standing 18 body heights apart had the split open and shut every second and a half. While they fly apart, the zoom on the screen is what counts: it comes out no faster than the comfort limit, so it trails the view's own.
+ - **A half's own aim can step in one tick** as the split opens or closes. The momentum used to hide that; now the picture keeps the pace it had, and what it is off melts.
+-- **An angled shot's height** is eased to as it begins, not jumped to. (The one-player view still jumps there; it was left alone, as calm-two changes nothing for one player.)
++- **An angled shot's height** is eased to as it begins, not jumped to. The one-player view does the same since pitch-ease (2026-12-13); until then it took the jump as the player's own pace and went there in a few ticks. `CamParams.POC_PITCH_EASE` turns that off.
+ - `CamParams.POC_TWO` turns it off.
+ 
+ ## Each half of the split, 2026-12-13 (calm-panes: step 4 of `pile-on-two-players-plan.md`)
