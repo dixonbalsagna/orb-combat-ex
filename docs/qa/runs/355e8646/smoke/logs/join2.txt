@@ -1,0 +1,18 @@
+Q start case=join data_in_scratch=true
+Q main after 6945 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 19939 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=25 keys=28 wrong=0 (read from the program's own pack)
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q slow 153ms T=0.1 tick=6 wave=0
+Q match mode=horde load_ms=2958 seed=257051 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q join joined=true now_T=2.03
+Q join_window_10s frames=590 worst_ms=28 over33=0 over100=0 worst_at=T=2.6 tick=159 wave=1
+Q pack join_30s seat=1 minutes=0.50 blows_landed=0 a_minute=0.0 a_minute_without_the_apart_flight=0.0 windups_a_minute=29.8 outcomes={"blocked":6,"miss":1} health_left=1600 of 1600 downs=0
+Q pack join_30s seat=2 minutes=0.50 blows_landed=2 a_minute=4.0 a_minute_without_the_apart_flight=4.0 windups_a_minute=31.8 outcomes={"blocked":5,"hit":2} health_left=1596 of 1600 downs=0
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"] humans=2 model_ai=[false, false, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[3704.3,"T=0.0 tick=0"],"menu":[37.2,"T=0.0 tick=0"],"play":[152.7,"T=0.1 tick=6 wave=0"]} play_frames=1930 over33=3 over100=1

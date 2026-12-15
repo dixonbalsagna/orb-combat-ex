@@ -1,0 +1,9 @@
+== probe_all: 8 seeds, run 6.24 min (6.11 to 6.38), over [1, 1, 1, 1, 1, 1, 1, 1], waves [8, 8, 8, 8, 8, 8, 8, 8]
+   felled 503.0 a run, 80.7 a minute
+   seat 1: blows landed 13.66 a min (10.28 to 15.76); wind-ups 45.1 a min; outcomes {'blocked': 6, 'dodged': 128, 'guarded': 331, 'hit': 681, 'miss': 92}; health lost 17% (14 to 20), downs [0, 0, 0, 0, 0, 0, 0, 0]
+           its bodies: <2 bh 52%, 2-4 44%, 4-8 4%, 8-19 0%, 19+ 0%; circling 49%, winding 20%, open 13%, reeling 18%; nobody in lunge reach 3% of wave time
+   seat 2: blows landed 12.21 a min (11.09 to 13.66); wind-ups 44.4 a min; outcomes {'blocked': 6, 'dodged': 108, 'guarded': 412, 'hit': 609, 'miss': 88}; health lost 17% (15 to 18), downs [0, 0, 0, 0, 0, 0, 0, 0]
+           its bodies: <2 bh 52%, 2-4 44%, 4-8 4%, 8-19 0%, 19+ 0%; circling 48%, winding 21%, open 13%, reeling 17%; nobody in lunge reach 3% of wave time
+   first 1.7 min, both seats: pack blows that came due [65, 63, 74, 77, 75, 81, 65, 76] (mean 72.0); wind-ups begun [151, 138, 145, 164, 147, 147, 146, 152]
+   seat 1 of wave time: nearest own body within 8 bh 69%; a lane free and no circling own body within 8 bh 43%; own body within 8 bh and no lane free 26%
+   seat 2 of wave time: nearest own body within 8 bh 68%; a lane free and no circling own body within 8 bh 45%; own body within 8 bh and no lane free 25%
