@@ -1,0 +1,32 @@
+import json,sys,os,statistics as st
+N=os.path.dirname(os.path.abspath(__file__))
+def runs(v,pad):
+    out=[]
+    for f in [f'{N}/log/s2-{v}-{pad}.log',f'{N}/log/s2-{v}-{pad}-orb.log']:
+        if os.path.exists(f): out+=[json.loads(l[5:]) for l in open(f,encoding='utf8',errors='replace') if l.startswith('PILE {')]
+    return out
+def p90(H,n):
+    c=0
+    for i,x in enumerate(H):
+        c+=x
+        if c>=0.9*n: return (i+0.5)*0.5
+    return float('nan')
+def pct(xs,q):
+    xs=sorted(xs); return xs[min(len(xs)-1,int(q*len(xs)))] if xs else float('nan')
+print('| Far flat out | Pad | Runs | Circling within 8 bh: mean, bh/s (90th) | Reversals /s within 8 bh | All circling: mean (90th) | Coin turns /s | Pack hits a run | Body lost mean (range) | Run, min mean (range) | Twelve fodder median s (in 8-16) | Back to two within 8 bh after a 3 s flight: median s (90th; never) | Arrival in picture before wind-up, median s (10th) | Fell to next thing, median s (10th) |')
+print('| :-- | :-- | --: | :-- | --: | :-- | --: | --: | :-- | :-- | :-- | :-- | :-- | :-- |')
+for v in ['before','both-far-off','both-far-on']:
+    for pad in ['roam','medium','mixed']:
+        R=runs(v,pad)
+        if not R: continue
+        H=[0]*241; HN=[0]*241; n=nn=0; sm=smn=0.0; revn=coin=0
+        for r in R:
+            for i,x in enumerate(r['hist']): H[i]+=x
+            for i,x in enumerate(r['histN']): HN[i]+=x
+            n+=r['spdN']; sm+=r['spdSum']; nn+=r['nearN']; smn+=r['nearSum']; revn+=r['revN']; coin+=r['coin']
+        lost=[r['lost'][0] for r in R]; rt=[r['runT']/3600 for r in R]; f12=[r['f12']/60 for r in R if r['f12']>=0]
+        hits=[r['pack'].get('hit',0) for r in R]; cat=sum([r['catch'] for r in R],[]); unc=sum(r['uncaught'] for r in R)
+        arr=sum([r['arrOn'] for r in R],[]); fg=sum([r['fellGap'] for r in R],[])
+        inb=sum(1 for x in f12 if 8<=x<=16)
+        cs=f"{st.median(cat):.2f} ({pct(cat,0.9):.2f}; {unc})" if cat else ('-' if pad!='roam' else f'none ({unc})')
+        print(f"| {'today (no change)' if v=='before' else ('on' if v.endswith('on') else 'off')} | {'X only' if pad=='medium' else pad} | {len(R)} | {smn/max(nn,1):.1f} ({p90(HN,nn):.1f}) | {revn/max(nn/60,1e-9):.2f} | {sm/max(n,1):.1f} ({p90(H,n):.1f}) | {coin/max(n/60,1e-9):.2f} | {st.mean(hits):.0f} | {100*st.mean(lost):.0f}% ({100*min(lost):.0f} to {100*max(lost):.0f}) | {st.mean(rt):.2f} ({min(rt):.2f} to {max(rt):.2f}) | {st.median(f12) if f12 else float('nan'):.1f} ({inb} of {len(f12)}) | {cs} | {st.median(arr):.2f} ({pct(arr,0.1):.2f}) | {st.median(fg):.2f} ({pct(fg,0.1):.2f}) |")

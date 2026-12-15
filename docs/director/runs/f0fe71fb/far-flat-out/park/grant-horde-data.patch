@@ -1,0 +1,19 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index d33312784..0b491a7ef 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -26,11 +26,13 @@
+     "reelTicks": 10,
+     "behindWindupMin": 20,
+     "seenBh": 8.0,
++    "farFlatOut": false,
++    "farBh": 19.0,
+     "leashBh": 30.0,
+     "crowdBh": [2.0, 4.0],
+     "dodgeAgainTicks": 30,
+     "perfectReelTicks": 20,
+-    "_play": "spacing: two pack blows never land on one player within this many ticks. settle: no wind-up this long after arriving. open: a body that has swung hangs open. behindWindupMin: a wind-up from behind is never shorter. seenBh: its mark within sight. leashBh: past it, a place re-marks to the nearest seat that is up. crowdBh: the circle round its mark. dodgeAgainTicks: a clean dodge tap has no other dodge tap this long before it. perfectReelTicks: a grunt's reel after a strong block"
++    "_play": "spacing: two pack blows never land on one player within this many ticks. settle: no wind-up this long after arriving. open: a body that has swung hangs open. behindWindupMin: a wind-up from behind is never shorter. seenBh: its mark within sight. farFlatOut: beyond farBh (past the lunge's reach) a circling body flies flat out, inside it at its speedMul (Game Design, rulings-2026-12-14.md sections 1 and 4; off: its speedMul everywhere, as before). leashBh: past it, a place re-marks to the nearest seat that is up. crowdBh: the circle round its mark. dodgeAgainTicks: a clean dodge tap has no other dodge tap this long before it. perfectReelTicks: a grunt's reel after a strong block"
+   },
+   "blow": {
+     "worth": {"light": 1, "medium": 2.5, "heavy": 6},

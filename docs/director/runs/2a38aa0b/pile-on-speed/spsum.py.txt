@@ -1,0 +1,38 @@
+import json,sys,glob,os,statistics as st
+N=os.path.dirname(os.path.abspath(__file__))
+def runs(v,pad):
+    out=[]
+    for f in [f'{N}/log/sp-{v}-{pad}.log',f'{N}/log/sp-{v}-{pad}-orb.log']:
+        if os.path.exists(f):
+            out+=[json.loads(l[5:]) for l in open(f,encoding='utf8',errors='replace') if l.startswith('PILE {')]
+    return out
+def pct(xs,q):
+    xs=sorted(xs); return xs[min(len(xs)-1,int(q*len(xs)))] if xs else float('nan')
+vs=sys.argv[1].split(',') if len(sys.argv)>1 else ['before','circling','arrival','both','both-gap135']
+print('| Data | Pad | Runs | Pack speed mean, bh/s | 90th pct | Reversals /s | Coin turns /s | Pack hits a run | Body lost mean (range) | Run, min mean (range) | Twelve fodder median s (in 8-16) | Arrival in picture before wind-up, median s (10th pct; share under 0.5 s) | Fell to next thing for the eye, median s (10th pct) |')
+print('| :-- | :-- | --: | --: | --: | --: | --: | --: | :-- | :-- | :-- | :-- | :-- |')
+res={}
+for v in vs:
+    for pad in ['medium','mixed']:
+        R=runs(v,pad)
+        if not R: continue
+        H=[0]*241; n=0; sm=0.0; rev=0; coin=0
+        for r in R:
+            for i,x in enumerate(r['hist']): H[i]+=x
+            n+=r['spdN']; sm+=r['spdSum']; rev+=r['rev']; coin+=r['coin']
+        c=0; p90=None
+        for i,x in enumerate(H):
+            c+=x
+            if p90 is None and c>=0.9*n: p90=(i+0.5)*0.5
+        bs=n/60.0
+        lost=[r['lost'][0] for r in R]; rt=[r['runT']/3600 for r in R]; f12=[r['f12']/60 for r in R if r['f12']>=0]
+        hits=[r['pack'].get('hit',0) for r in R]
+        arr=sum([r['arrOn'] for r in R],[]); fg=sum([r['fellGap'] for r in R],[])
+        inb=sum(1 for x in f12 if 8<=x<=16)
+        res[(v,pad)]=dict(lost=st.mean(lost),rt=st.mean(rt))
+        print(f"| {v} | {'X only' if pad=='medium' else 'mixed'} | {len(R)} | {sm/max(n,1):.1f} | {p90:.1f} | {rev/bs:.2f} | {coin/bs:.2f} | {st.mean(hits):.0f} | {100*st.mean(lost):.0f}% ({100*min(lost):.0f} to {100*max(lost):.0f}) | {st.mean(rt):.2f} ({min(rt):.2f} to {max(rt):.2f}) | {st.median(f12) if f12 else float('nan'):.1f} ({inb} of {len(f12)}) | {st.median(arr):.2f} ({pct(arr,0.1):.2f}; {100*sum(1 for x in arr if x<0.5)/max(1,len(arr)):.0f}%) | {st.median(fg):.2f} ({pct(fg,0.1):.2f}) |")
+print()
+for v in vs:
+    if (v,'medium') in res and (v,'mixed') in res:
+        a=res[(v,'medium')]; b=res[(v,'mixed')]
+        print(f"- {v}: the X-only pad loses {100*a['lost']:.0f}% against the mixed pad's {100*b['lost']:.0f}% ({'at least as much: yes' if a['lost']>=b['lost'] else 'less: NO'}); its run {a['rt']:.2f} min against {b['rt']:.2f} ({'no more than 20% faster: yes' if a['rt']>=b['rt']/1.2 else 'more than 20% faster: NO'})")

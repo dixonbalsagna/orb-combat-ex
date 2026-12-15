@@ -1,0 +1,12 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 270c41e32..bdb9d0e5e 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -45,6 +45,7 @@
+         "seenBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
+         "farFlatOut": { "type": "boolean" },
+         "farBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
++        "entryEaseTicks": { "type": "integer", "minimum": 0, "maximum": 60 },
+         "leashBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+         "crowdBh": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
+         "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },

@@ -1,0 +1,190 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a3b282744..4aca312d1 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -126,7 +126,11 @@ static func tick(S: SimState, dt: float) -> void:
+ 				_fly(S, f)   # the lunge's wind-up is over: the flight to the body
+ 		else:
+ 			f.power = 0.0   # a pack body's power stays at nothing: no tier, no form, no stronger blow
++			if h.phase == 1 and f.rush != null and entryEase() > 0:
++				_easeIn(S, f)   # the entrance's eased end
+ 			if h.phase == 1 and f.rush == null:
++				if entryEase() > 0:
++					h.t = 0   # (the eased entrance's arrival tick)
+ 				h.phase = 2   # arrived, 4 bh out: in the fight, free to wind up after the settle
+ 				h.ready = S.tick + int(_c().play.settleTicks)
+ 		if h.kind == 0 and h.at != 0 and h.t == 0 and f.rush != null:
+@@ -1506,6 +1510,36 @@ static func _enter(S: SimState, f, P) -> void:
+ 	f.rush = r
+ 
+ 
++## Game Design, rulings-2026-12-14.md section 1 (the EP's go of 14 December): the entrance's end eases. Over its last play.entryEaseTicks
++## ticks the streak slows evenly toward a stop 4 bh out, instead of stopping dead from full speed. 0 (main's): the straight rush, as before.
++static func entryEase() -> int:
++	return int(_c().play.get("entryEaseTicks", 0))
++
++
++## Each tick of an entrance: once what's left is within the ease's reach (full speed v slowing evenly to nothing over E ticks covers
++## v (E + 1) / 2), its arrival tick is fixed E ticks on (the body's hd.t, unused while it arrives), and each tick after it moves
++## 2L / (m + 1) of the L still to go with m ticks left: steps falling evenly to its stop, whatever its mark does meanwhile. A rush moves
++## after the clock: ending it at T + dt (1 + (m + 1) / 2) moves it 2L / (m + 1) this tick; on the last (m = 1) its end is already past, so
++## the rush's own end step puts it on its place whatever the clock's rounding.
++static func _easeIn(S: SimState, f) -> void:
++	var r = f.rush
++	var h = f.hd
++	if r == null or r.tgt == null:
++		return
++	var E: int = entryEase()
++	var L: float = SimDetMath.hypot(SimWrap.sdx(f.x, SimWrap.wrap(r.tgt.x + r.off)), r.tgt.y - f.y)
++	if h.t == 0 or h.t - S.tick > E:   # (not started: an arrival's hd.t is 0, and an ease never plans past E ticks)
++		var v: float = float(_c().respawn.speedMul) * SimFighter.flightSpeed(S, f, true) * SimConst.DT
++		if v <= 0.0 or L > v * float(E + 1) * 0.5:
++			return   # still at full speed
++		h.t = S.tick + E
++	var m: int = maxi(1, h.t - S.tick)
++	if m <= 1:
++		r.end = S.T + 0.5 * SimConst.DT   # its last tick: all that is left, the rush's own end step (an end worked out from the clock to the full step could land a rounding hair past it, and the body stood 4 bh out, still arriving, until the clock moved on)
++		return
++	r.end = S.T + SimConst.DT * (1.0 + 0.5 * float(m + 1))   # 2L / (m + 1) this tick
++
++
+ ## A pack body's blow comes due.
+ static func _strike(S: SimState, f) -> void:
+ 	var P = DirBrawl.rivalOf(S, f)   # its mark: a seat
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 1c94ad422..7dead0149 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -21,7 +21,7 @@ extends SceneTree
+ ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -42,11 +42,13 @@ func ok(c: bool, what: String) -> void:
+ func _ownRead() -> void:
+ 	own = {"roof": WorldBrunt.roofOn(), "pack": WorldBrunt.packLandOn(), "target": bool(DirInterrupt.data().target.enabled), "hold": bool(DirInterrupt.data().target.hold.enabled), "flurry": bool(SimHorde.data().blow.flurry.enabled)}
+ 	own["far"] = SimHorde.data().play.get("farFlatOut", false) == true
++	own["ease"] = int(SimHorde.data().play.get("entryEaseTicks", 0))
+ 
+ 
+ func _own() -> void:
+ 	SimHorde.data().blow.flurry.enabled = own.flurry
+ 	SimHorde.data().play["farFlatOut"] = own.far
++	SimHorde.data().play["entryEaseTicks"] = own.ease
+ 	WorldBrunt.setRoof(own.roof)
+ 	WorldBrunt.setPackLand(own.pack)
+ 	_tOn(own.target)
+@@ -4276,3 +4278,109 @@ func _t25() -> void:
+ 	SimCore.dispose(S2)
+ 	ok(float(SimHorde.data().play.farBh) > reachBh and got[0][0] == 1.0 and got[0][2] == sm and got[1][0] == sm and got[1][2] == sm and got[0][1] == 2 and got[0][3] == 2 and got[1][1] == 2 and got[1][3] == 2,
+ 		"T25 farFlatOut: on, a circling fodder 25 bh from its mark pushes %.2f (flat out, 1) and one 12 bh out %.2f (its speedMul %.2f; farBh %.1f, the lunge reaches %.1f); off, %.2f and %.2f, its speedMul at both (still circling: %s)" % [float(got[0][0]), float(got[0][2]), sm, float(SimHorde.data().play.farBh), reachBh, float(got[1][0]), float(got[1][2]), str([got[0][1], got[0][3], got[1][1], got[1][3]])])
++
++
++## T26 (Game Design, rulings-2026-12-14.md section 1; the EP's go of 14 December): with play.entryEaseTicks 8 an entrance from 40 bh flies
++## at full speed, then its last steps fall evenly to a stop 4 bh out, the last at most an eighth of full speed; at 0, the straight rush
++## as before: every step full but the last, a few ticks sooner.
++func _t26() -> void:
++	var got: Dictionary = {}
++	for E in [8, 0]:
++		SimHorde.data().play["entryEaseTicks"] = E
++		var S: SimState = _stage([[40.0, 0.0, 1]])
++		var A = S.fighters[0]
++		var f = S.fighters[SimHorde.seats]
++		f.hd.phase = 1
++		f.hd.t = 0   # as an arrival leaves it (SimHorde.clearBody)
++		DirHorde._enter(S, f, A)
++		var steps: Array = []
++		var px: float = f.x
++		var py: float = f.y
++		var n: int = 0
++		for _t in range(200):
++			SimCore.step(S, [SimIntent.new(), null, null, null, null])
++			n += 1
++			steps.append(SimDetMath.hypot(SimWrap.sdx(px, f.x), f.y - py))
++			px = f.x
++			py = f.y
++			if f.hd.phase != 1:
++				break
++		while steps.size() > 0 and float(steps[steps.size() - 1]) < 0.01:
++			steps.pop_back()   # (ticks it stood, its place reached)
++		got[E] = {"steps": steps, "phase": f.hd.phase, "t": f.hd.t, "out": absf(SimWrap.sdx(A.x, f.x)) / BHU, "ticks": n}
++		SimCore.dispose(S)
++	var v: float = float(got[0].steps[0])   # full speed: the straight rush's first step
++	var on: Array = got[8].steps
++	var off: Array = got[0].steps
++	var tail: Array = on.slice(maxi(0, on.size() - 8))
++	var falls: bool = true
++	for k in range(1, tail.size()):
++		falls = falls and float(tail[k]) <= float(tail[k - 1]) + 0.5
++	var fullOff: bool = true
++	for k in range(off.size() - 1):
++		fullOff = fullOff and absf(float(off[k]) - v) <= 0.01 * v
++	ok(falls and float(on[0]) >= 0.99 * v and float(tail[tail.size() - 1]) <= v / 8.0 + 1.0 and float(tail[0]) < 0.99 * v and on.size() - off.size() >= 2 and on.size() - off.size() <= 6 and int(got[8].t) == 0
++		and fullOff and int(got[8].phase) == 2 and int(got[0].phase) == 2 and absf(float(got[8].out) - float(got[0].out)) < 0.05,
++		"T26 entryEaseTicks: at 8 the entrance flies at full speed (%.0f a tick) and its last 8 steps fall evenly (%s), the last at most an eighth, arriving %d ticks later than at 0 (its hd.t back to 0: %d), %.2f bh out against %.2f; at 0 every step full but the last (%d steps)" % [v, str(tail.map(func(x): return int(round(x)))), on.size() - off.size(), int(got[8].t), float(got[8].out), float(got[0].out), off.size()])
++	# The late clock (a run's own, and its rounding): the eased entrance arrives on its tick whatever the clock reads. Its end, worked out
++	# from the clock each tick, once fell a rounding hair past the step's dt on the last tick for every clock from 256 s to 512 s (a run's
++	# clock moves by one rounded step there): with its mark drifting a little, the body stood 4 bh out, still arriving, until the clock
++	# passed 512 s (three bodies for 3.7 minutes in a Medium mixed run, a wave held up behind them).
++	SimHorde.data().play["entryEaseTicks"] = 8
++	var stuck: Array = []
++	var worst: int = 0
++	var clocks: Array = []   # a run's clock as the sim builds it, a tick's dt added at a time (its rounding is the run's own), every 700 ticks to 11.6 minutes
++	var acc: float = 0.0
++	for k in range(41701):
++		if k % 1400 == 300:
++			clocks.append(acc)
++		acc += SimConst.DT
++	for late in clocks:
++		var S2: SimState = _stage([[40.0, 0.0, 1]])
++		S2.T = late
++		var A2 = S2.fighters[0]
++		var g = S2.fighters[SimHorde.seats]
++		g.hd.phase = 1
++		g.hd.t = 0
++		DirHorde._enter(S2, g, A2)
++		var n2: int = 0
++		while n2 < 80 and g.hd.phase == 1:
++			A2.x = SimWrap.wrap(A2.x + 0.37)   # its mark never quite still (a player's own drift): its place moves a little every tick
++			SimCore.step(S2, [SimIntent.new(), null, null, null, null])
++			n2 += 1
++		worst = maxi(worst, n2)
++		if g.hd.phase == 1:
++			stuck.append(snappedf(late, 0.01))
++		SimCore.dispose(S2)
++	# ... and its last tick alone, on every clock of a run to 11.6 minutes (a tick's dt added at a time): with 0.37 left (its mark's drift
++	# after its step) and one tick to go, the end step puts it on its place and the rush is over. The end from the clock to the full step
++	# missed it on 16,392 of these clocks (all of 256 s to 512 s, and shorter spans before).
++	var S3: SimState = _stage([[6.0, 0.0, 1]])
++	var A3 = S3.fighters[0]
++	var b = S3.fighters[SimHorde.seats]
++	b.hd.phase = 1
++	var missed: int = 0
++	var firstMiss: float = -1.0
++	var clk: float = 0.0
++	var nClk: int = 41700
++	for _k in range(nClk):
++		DirHorde._enter(S3, b, A3)   # a fresh rush at its mark
++		var tx: float = SimWrap.wrap(A3.x + b.rush.off)
++		b.x = SimWrap.wrap(tx - 0.37)
++		b.y = A3.y
++		b.hd.t = S3.tick + 1   # its last tick
++		S3.T = clk
++		DirHorde._easeIn(S3, b)
++		S3.T = clk + SimConst.DT   # the sim's own next clock (S.T += dt), then the rush's step
++		SimFighter.stepRush(S3, b, SimConst.DT)
++		if b.rush != null or absf(SimWrap.sdx(b.x, tx)) > 1.0e-6:
++			missed += 1
++			if firstMiss < 0.0:
++				firstMiss = clk
++		b.rush = null
++		S3.out.fx.clear()
++		clk += SimConst.DT
++	SimCore.dispose(S3)
++	SimHorde.data().play["entryEaseTicks"] = 0
++	ok(missed == 0, "T26 entryEaseTicks, the last tick: on %d clocks of a run (to %.0f s), 0.37 left with one tick to go, the end step puts the body on its place (missed %d, the first at %.2f s)" % [nClk, clk, missed, firstMiss])
++	ok(stuck.is_empty() and worst <= int(got[8].ticks) + 1, "T26 entryEaseTicks, the late clock: at 8, %d entrances on a run's own clocks from 5 s to 11.6 minutes each arrive within %d ticks (the longest %d; still arriving after 80: %d, at %s s)" % [clocks.size(), int(got[8].ticks) + 1, worst, stuck.size(), str(stuck.slice(0, 8))])

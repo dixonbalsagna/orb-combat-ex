@@ -21,7 +21,7 @@ extends SceneTree
 ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26"]
 
 var fails: int = 0
 var checks: int = 0
@@ -41,10 +41,14 @@ func ok(c: bool, what: String) -> void:
 ## The data's own switches, read before anything is set; and put back.
 func _ownRead() -> void:
 	own = {"roof": WorldBrunt.roofOn(), "pack": WorldBrunt.packLandOn(), "target": bool(DirInterrupt.data().target.enabled), "hold": bool(DirInterrupt.data().target.hold.enabled), "flurry": bool(SimHorde.data().blow.flurry.enabled)}
+	own["far"] = SimHorde.data().play.get("farFlatOut", false) == true
+	own["ease"] = int(SimHorde.data().play.get("entryEaseTicks", 0))
 
 
 func _own() -> void:
 	SimHorde.data().blow.flurry.enabled = own.flurry
+	SimHorde.data().play["farFlatOut"] = own.far
+	SimHorde.data().play["entryEaseTicks"] = own.ease
 	WorldBrunt.setRoof(own.roof)
 	WorldBrunt.setPackLand(own.pack)
 	_tOn(own.target)
@@ -1916,7 +1920,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 	DirHorde.holdBlind = blind
 	_hp = [-1, -1]
 	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "",
-			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "wrongWay": 0, "tooFast": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
+			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "fellLate": 0, "wrongWay": 0, "tooFast": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
 			"holdHits": 0, "lockTicks": 0, "arrivals": 0, "secondBlows": 0, "stops": {}, "firstHold": ""}
 	var su: Dictionary = PLAYS.duplicate(true)
 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
@@ -2023,7 +2027,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 
 
 ## Hold to go over a seeded run, one seat's tick (T16): the flights started (none with a body within tradeBh); the chase ticks, each with the
-## attack held, after the flier's own target, toward it and never faster than flat out (from a flight's second tick: its first follows the
+## attack held, after the flier's own target (one that falls later in the same tick, after the step, still counts: the hold ends on the next),
+## toward it and never faster than flat out (from a flight's second tick: its first follows the
 ## player's own flight of that tick); no chase tick after a hit landed in a hold until the button is let go or pressed again; no blow after an
 ## arrival's while the button stays held with no new press; each fresh swing at the air (the latest press) still held hold.ticks later, with
 ## nothing that ends a hold (a release, a dodge, a guard, escape, a hit, the fighter not free, a blow of their own, a change of target) and a
@@ -2057,7 +2062,14 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, 
 			r.chaseNoHold += 1
 		var ht: int = DirHorde._tg(A, DirHorde.T_HT) - 1
 		if not has or mk != ht:
-			r.notOwn += 1
+			var fellLate: bool = false   # its target fell later in the tick, after the flight's step went after it (to the partner, a shot): the hold ends "fell" on the next tick
+			for e in S.out.fx:
+				if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_target" and String(e.text) == "fall":
+					fellLate = true
+			if fellLate:
+				r.fellLate += 1
+			else:
+				r.notOwn += 1
 		if int(w[8]) == 1:
 			var dx: float = SimWrap.sdx(float(w[6]), A.x)
 			var dy: float = A.y - float(w[7])
@@ -2992,7 +3004,7 @@ func _t16runs() -> void:
 		print("  seed %d%s, wave %d, hold on, the release blind %s" % [c[0], " (two)" if c[1] else "", c[2], str(bb)])
 		b.chaseNoHold += int(bb.chaseNoHold)
 	ok(on.chaseNoHold == 0 and on.chaseTicks > 0 and b.chaseNoHold > 0, "T16 runs: 0 chase ticks without the attack held, over %d chase ticks in %d flights (the control, the release blind: %d)" % [on.chaseTicks, on.flights, b.chaseNoHold])
-	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d)" % [on.notOwn, on.wrongWay, on.tooFast])
+	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d; its target fell later in the same tick, after the step: %d)" % [on.notOwn, on.wrongWay, on.tooFast, on.fellLate])
 	ok(on.nowhere == 0 and on.holdsDue > 0, "T16 runs: 0 holds that go nowhere: each of %d presses that found nobody, held %d ticks with nothing ending it and a body in the fight, flies or lunges %s" % [on.holdsDue, int(DirInterrupt.data().target.hold.ticks), on.firstHold])
 	ok(on.unexplained == 0 and on.silent == 0, "T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take %d, an enemy on him at the hold's tick %d, pointed %d, fell %d, the leash %d, escape %d, a press %d) %s" % [on.hold, on.onYou, on.point, on.fall, on.leash, on.escape, on.press + on.pressFar, on.first])
 	ok(on.startNear == 0, "T16 runs: every flight starts with nobody within tradeBh (%d flights; started with an enemy on him: %d)" % [on.flights, on.startNear])
@@ -3724,15 +3736,19 @@ func _t22() -> void:
 	ok(st[1][0] and st[1][1] == SimHorde.seats + 2, "T22 staged, the negative control (the carry tried once at the fall): the third keeps its place (%d)" % st[1][1])
 	# seeded: an X X B pad from wave 3, with flight on. The control goes first and takes seeds until a flier lands on a refused carry's tick (about
 	# one seed in two: 20 seeds read 9 in about 800 refused, QA's re-read 15 in 788), so a change in timing can't leave it with nothing to find;
-	# the rule then plays the same seeds
+	# the rule then plays the same seeds. With Game Design's slower refill (respawn.ticks 30, rulings-2026-12-14.md) it's about one seed in six
+	# (4 in 763 refused over 17 seeds, the first at seed 50), so the control may take up to 40 seeds; it stops at its first
 	var res: Array = [[0, 0, 0], [0, 0, 0]]
 	var seeds: Array = []
+	var order: Array = [48, 45, 41, 42, 43, 44, 46, 47]
+	for k in range(49, 81):
+		order.append(k)
 	for retry in [false, true]:
 		DirHorde.noCarryRetryForTests = not retry
 		var missed: int = 0
 		var kept: int = 0
 		var carried: int = 0
-		for seed in ([48, 45, 41, 42, 43, 44, 46, 47] if not retry else seeds.duplicate()):
+		for seed in (order if not retry else seeds.duplicate()):
 			if not retry:
 				if missed > 0:
 					break
@@ -3751,7 +3767,7 @@ func _t22() -> void:
 		res[0 if retry else 1] = [missed, kept, carried]
 	DirHorde.noCarryRetryForTests = false
 	ok(res[0][0] == 0 and res[0][2] > 0, "T22 seeded (seeds %s): %d falls kept their place while their seat had a flight slot free at the tick's end (0); %d kept it with both busy; %d carried" % [str(seeds), res[0][0], res[0][1], res[0][2]])
-	ok(res[1][0] > 0, "T22 seeded, the negative control: %d falls kept their place while their seat had a flight slot free at the tick's end (%d kept in all, %d carried)" % [res[1][0], res[1][1], res[1][2]])
+	ok(res[1][0] > 0, "T22 seeded, the negative control: %d falls kept their place while their seat had a flight slot free at the tick's end (%d kept in all, %d carried; %d seeds of up to %d)" % [res[1][0], res[1][1], res[1][2], seeds.size(), order.size()])
 
 
 ## One seeded T22 run: 9,000 ticks of X X B; its counts as metadata on the state (missed, kept, carried).
@@ -4235,3 +4251,136 @@ func _init() -> void:
 		call("_" + String(nm))
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## T25 (Game Design, rulings-2026-12-14.md sections 1 and 4, the follow-up to the calm circling): with play.farFlatOut on, a circling body
+## beyond play.farBh (19 bh, past the lunge's reach) of its mark pushes full (flat out), and one inside it pushes its speedMul (12 bh: past
+## seenBh, inside farBh); off, its speedMul at both.
+func _t25() -> void:
+	var got: Array = []
+	for on in [true, false]:
+		SimHorde.data().play["farFlatOut"] = on
+		var S: SimState = _stage([[25.0, 0.0, 1], [12.0, 0.0, 1]])
+		var row: Array = []
+		for n in range(2):
+			var f = S.fighters[SimHorde.seats + n]
+			f.hd.phase = 2
+			f.hd.ready = S.tick + 100000
+			var i := SimIntent.new()
+			DirHorde.aiInput(S, f, i)
+			row.append(snappedf(maxf(absf(i.mx), absf(i.my)), 0.01))
+			row.append(f.hd.phase)
+		got.append(row)
+		SimCore.dispose(S)
+	var sm: float = snappedf(float(SimHorde.packCfg(1).speedMul), 0.01)
+	var S2: SimState = _stage([])
+	var reachBh: float = DirHorde.lungeReach(S2) / BHU
+	SimCore.dispose(S2)
+	ok(float(SimHorde.data().play.farBh) > reachBh and got[0][0] == 1.0 and got[0][2] == sm and got[1][0] == sm and got[1][2] == sm and got[0][1] == 2 and got[0][3] == 2 and got[1][1] == 2 and got[1][3] == 2,
+		"T25 farFlatOut: on, a circling fodder 25 bh from its mark pushes %.2f (flat out, 1) and one 12 bh out %.2f (its speedMul %.2f; farBh %.1f, the lunge reaches %.1f); off, %.2f and %.2f, its speedMul at both (still circling: %s)" % [float(got[0][0]), float(got[0][2]), sm, float(SimHorde.data().play.farBh), reachBh, float(got[1][0]), float(got[1][2]), str([got[0][1], got[0][3], got[1][1], got[1][3]])])
+
+
+## T26 (Game Design, rulings-2026-12-14.md section 1; the EP's go of 14 December): with play.entryEaseTicks 8 an entrance from 40 bh flies
+## at full speed, then its last steps fall evenly to a stop 4 bh out, the last at most an eighth of full speed; at 0, the straight rush
+## as before: every step full but the last, a few ticks sooner.
+func _t26() -> void:
+	var got: Dictionary = {}
+	for E in [8, 0]:
+		SimHorde.data().play["entryEaseTicks"] = E
+		var S: SimState = _stage([[40.0, 0.0, 1]])
+		var A = S.fighters[0]
+		var f = S.fighters[SimHorde.seats]
+		f.hd.phase = 1
+		f.hd.t = 0   # as an arrival leaves it (SimHorde.clearBody)
+		DirHorde._enter(S, f, A)
+		var steps: Array = []
+		var px: float = f.x
+		var py: float = f.y
+		var n: int = 0
+		for _t in range(200):
+			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+			n += 1
+			steps.append(SimDetMath.hypot(SimWrap.sdx(px, f.x), f.y - py))
+			px = f.x
+			py = f.y
+			if f.hd.phase != 1:
+				break
+		while steps.size() > 0 and float(steps[steps.size() - 1]) < 0.01:
+			steps.pop_back()   # (ticks it stood, its place reached)
+		got[E] = {"steps": steps, "phase": f.hd.phase, "t": f.hd.t, "out": absf(SimWrap.sdx(A.x, f.x)) / BHU, "ticks": n}
+		SimCore.dispose(S)
+	var v: float = float(got[0].steps[0])   # full speed: the straight rush's first step
+	var on: Array = got[8].steps
+	var off: Array = got[0].steps
+	var tail: Array = on.slice(maxi(0, on.size() - 8))
+	var falls: bool = true
+	for k in range(1, tail.size()):
+		falls = falls and float(tail[k]) <= float(tail[k - 1]) + 0.5
+	var fullOff: bool = true
+	for k in range(off.size() - 1):
+		fullOff = fullOff and absf(float(off[k]) - v) <= 0.01 * v
+	ok(falls and float(on[0]) >= 0.99 * v and float(tail[tail.size() - 1]) <= v / 8.0 + 1.0 and float(tail[0]) < 0.99 * v and on.size() - off.size() >= 2 and on.size() - off.size() <= 6 and int(got[8].t) == 0
+		and fullOff and int(got[8].phase) == 2 and int(got[0].phase) == 2 and absf(float(got[8].out) - float(got[0].out)) < 0.05,
+		"T26 entryEaseTicks: at 8 the entrance flies at full speed (%.0f a tick) and its last 8 steps fall evenly (%s), the last at most an eighth, arriving %d ticks later than at 0 (its hd.t back to 0: %d), %.2f bh out against %.2f; at 0 every step full but the last (%d steps)" % [v, str(tail.map(func(x): return int(round(x)))), on.size() - off.size(), int(got[8].t), float(got[8].out), float(got[0].out), off.size()])
+	# The late clock (a run's own, and its rounding): the eased entrance arrives on its tick whatever the clock reads. Its end, worked out
+	# from the clock each tick, once fell a rounding hair past the step's dt on the last tick for every clock from 256 s to 512 s (a run's
+	# clock moves by one rounded step there): with its mark drifting a little, the body stood 4 bh out, still arriving, until the clock
+	# passed 512 s (three bodies for 3.7 minutes in a Medium mixed run, a wave held up behind them).
+	SimHorde.data().play["entryEaseTicks"] = 8
+	var stuck: Array = []
+	var worst: int = 0
+	var clocks: Array = []   # a run's clock as the sim builds it, a tick's dt added at a time (its rounding is the run's own), every 700 ticks to 11.6 minutes
+	var acc: float = 0.0
+	for k in range(41701):
+		if k % 1400 == 300:
+			clocks.append(acc)
+		acc += SimConst.DT
+	for late in clocks:
+		var S2: SimState = _stage([[40.0, 0.0, 1]])
+		S2.T = late
+		var A2 = S2.fighters[0]
+		var g = S2.fighters[SimHorde.seats]
+		g.hd.phase = 1
+		g.hd.t = 0
+		DirHorde._enter(S2, g, A2)
+		var n2: int = 0
+		while n2 < 80 and g.hd.phase == 1:
+			A2.x = SimWrap.wrap(A2.x + 0.37)   # its mark never quite still (a player's own drift): its place moves a little every tick
+			SimCore.step(S2, [SimIntent.new(), null, null, null, null])
+			n2 += 1
+		worst = maxi(worst, n2)
+		if g.hd.phase == 1:
+			stuck.append(snappedf(late, 0.01))
+		SimCore.dispose(S2)
+	# ... and its last tick alone, on every clock of a run to 11.6 minutes (a tick's dt added at a time): with 0.37 left (its mark's drift
+	# after its step) and one tick to go, the end step puts it on its place and the rush is over. The end from the clock to the full step
+	# missed it on 16,392 of these clocks (all of 256 s to 512 s, and shorter spans before).
+	var S3: SimState = _stage([[6.0, 0.0, 1]])
+	var A3 = S3.fighters[0]
+	var b = S3.fighters[SimHorde.seats]
+	b.hd.phase = 1
+	var missed: int = 0
+	var firstMiss: float = -1.0
+	var clk: float = 0.0
+	var nClk: int = 41700
+	for _k in range(nClk):
+		DirHorde._enter(S3, b, A3)   # a fresh rush at its mark
+		var tx: float = SimWrap.wrap(A3.x + b.rush.off)
+		b.x = SimWrap.wrap(tx - 0.37)
+		b.y = A3.y
+		b.hd.t = S3.tick + 1   # its last tick
+		S3.T = clk
+		DirHorde._easeIn(S3, b)
+		S3.T = clk + SimConst.DT   # the sim's own next clock (S.T += dt), then the rush's step
+		SimFighter.stepRush(S3, b, SimConst.DT)
+		if b.rush != null or absf(SimWrap.sdx(b.x, tx)) > 1.0e-6:
+			missed += 1
+			if firstMiss < 0.0:
+				firstMiss = clk
+		b.rush = null
+		S3.out.fx.clear()
+		clk += SimConst.DT
+	SimCore.dispose(S3)
+	SimHorde.data().play["entryEaseTicks"] = 0
+	ok(missed == 0, "T26 entryEaseTicks, the last tick: on %d clocks of a run (to %.0f s), 0.37 left with one tick to go, the end step puts the body on its place (missed %d, the first at %.2f s)" % [nClk, clk, missed, firstMiss])
+	ok(stuck.is_empty() and worst <= int(got[8].ticks) + 1, "T26 entryEaseTicks, the late clock: at 8, %d entrances on a run's own clocks from 5 s to 11.6 minutes each arrive within %d ticks (the longest %d; still arriving after 80: %d, at %s s)" % [clocks.size(), int(got[8].ticks) + 1, worst, stuck.size(), str(stuck.slice(0, 8))])

@@ -126,7 +126,11 @@ static func tick(S: SimState, dt: float) -> void:
 				_fly(S, f)   # the lunge's wind-up is over: the flight to the body
 		else:
 			f.power = 0.0   # a pack body's power stays at nothing: no tier, no form, no stronger blow
+			if h.phase == 1 and f.rush != null and entryEase() > 0:
+				_easeIn(S, f)   # the entrance's eased end
 			if h.phase == 1 and f.rush == null:
+				if entryEase() > 0:
+					h.t = 0   # (the eased entrance's arrival tick)
 				h.phase = 2   # arrived, 4 bh out: in the fight, free to wind up after the settle
 				h.ready = S.tick + int(_c().play.settleTicks)
 		if h.kind == 0 and h.at != 0 and h.t == 0 and f.rush != null:
@@ -1460,6 +1464,19 @@ static func blockTicks() -> int:
 const CIRCLE_RATE: float = 1.5   # radians a second: never standing still (a turn in about four seconds)
 
 
+## Game Design, rulings-2026-12-14.md sections 1 and 4 (the follow-up to the pack's calm circling): beyond play.farBh of its mark (19 bh,
+## past the lunge's reach of about 18, so a player who flies off is out of every body's reach until the pack closes again) a circling body
+## flies flat out (a full push), so it keeps up; inside it, at its own speedMul. Off (play.farFlatOut false, main's), the push is its
+## speedMul at any distance, as it was.
+static func farFlatOut() -> bool:
+	return _c().play.get("farFlatOut", false) == true
+
+
+## A circling body's push: its speedMul, or a full one beyond farBh while farFlatOut.
+static func circlePush(f, P, sm: float) -> float:
+	return 1.0 if farFlatOut() and DirBands.dist(f, P) > float(_c().play.get("farBh", 19.0)) * DirBands.BH else sm
+
+
 static func _crowdR() -> float:
 	return 0.5 * (float(_c().play.crowdBh[0]) + float(_c().play.crowdBh[1])) * DirBands.BH   # across, the middle of 2 to 4 bh
 
@@ -1491,6 +1508,36 @@ static func _enter(S: SimState, f, P) -> void:
 	r.off = SimMathx.jsign(SimWrap.sdx(P.x, f.x)) * outer
 	r.end = S.T + float(maxi(1, int(ceil(d / (sp * SimConst.DT))))) * SimConst.DT
 	f.rush = r
+
+
+## Game Design, rulings-2026-12-14.md section 1 (the EP's go of 14 December): the entrance's end eases. Over its last play.entryEaseTicks
+## ticks the streak slows evenly toward a stop 4 bh out, instead of stopping dead from full speed. 0 (main's): the straight rush, as before.
+static func entryEase() -> int:
+	return int(_c().play.get("entryEaseTicks", 0))
+
+
+## Each tick of an entrance: once what's left is within the ease's reach (full speed v slowing evenly to nothing over E ticks covers
+## v (E + 1) / 2), its arrival tick is fixed E ticks on (the body's hd.t, unused while it arrives), and each tick after it moves
+## 2L / (m + 1) of the L still to go with m ticks left: steps falling evenly to its stop, whatever its mark does meanwhile. A rush moves
+## after the clock: ending it at T + dt (1 + (m + 1) / 2) moves it 2L / (m + 1) this tick; on the last (m = 1) its end is already past, so
+## the rush's own end step puts it on its place whatever the clock's rounding.
+static func _easeIn(S: SimState, f) -> void:
+	var r = f.rush
+	var h = f.hd
+	if r == null or r.tgt == null:
+		return
+	var E: int = entryEase()
+	var L: float = SimDetMath.hypot(SimWrap.sdx(f.x, SimWrap.wrap(r.tgt.x + r.off)), r.tgt.y - f.y)
+	if h.t == 0 or h.t - S.tick > E:   # (not started: an arrival's hd.t is 0, and an ease never plans past E ticks)
+		var v: float = float(_c().respawn.speedMul) * SimFighter.flightSpeed(S, f, true) * SimConst.DT
+		if v <= 0.0 or L > v * float(E + 1) * 0.5:
+			return   # still at full speed
+		h.t = S.tick + E
+	var m: int = maxi(1, h.t - S.tick)
+	if m <= 1:
+		r.end = S.T + 0.5 * SimConst.DT   # its last tick: all that is left, the rush's own end step (an end worked out from the clock to the full step could land a rounding hair past it, and the body stood 4 bh out, still arriving, until the clock moved on)
+		return
+	r.end = S.T + SimConst.DT * (1.0 + 0.5 * float(m + 1))   # 2L / (m + 1) this tick
 
 
 ## A pack body's blow comes due.
@@ -1589,8 +1636,9 @@ static func aiInput(S: SimState, f, i) -> bool:
 		sx = fs * absf(sx)   # the fold: this place's circle on the side of the player facing the nearest houses (never the player moved)
 	var cx: float = SimWrap.sdx(f.x, P.x + _crowdR() * sx)
 	var cy: float = _circleY(S, P, fs != 0.0, ph) - f.y   # the lean down: a folded place over the town sits level with the player down to 2 bh below
-	i.mx = SimMathx.jsign(cx) * sm if absf(cx) > 20.0 else 0.0
-	i.my = SimMathx.jsign(cy) * sm if absf(cy) > 20.0 else 0.0
+	var push: float = circlePush(f, P, sm)
+	i.mx = SimMathx.jsign(cx) * push if absf(cx) > 20.0 else 0.0
+	i.my = SimMathx.jsign(cy) * push if absf(cy) > 20.0 else 0.0
 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1
 	if ln >= 0:
 		h.phase = 3
