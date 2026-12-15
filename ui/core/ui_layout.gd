@@ -49,7 +49,9 @@ var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
 var lift_slot: int = -1                      # the slot whose control legend sits directly under its nameplate, the rest of its column below (the second player of a two-player Pile-On, whose body appears where the legend otherwise goes); -1: none. The HUD sets it before compute. Landscape, not touch
 const LIFT_ROWS := 6                         # the legend's room there, in rows of its two columns (twelve controls)
-const LIFT_WIDE := 1.6                       # ... and the most it may take across, in columns: two side by side reach inward of the plate (the box is only as wide as its words)
+const LIFT_WIDE := 1.6                       # ... and the room it is always given across, in columns: two side by side reach inward of the plate (the box is only as wide as its words), and on a small window a little past that player's half of the screen when the words need it
+const LIFT_SPAN := 0.55                       # ... or of the screen's width, if that is more: the longer test language at 960 by 540 needs a few pixels more than half
+const LIFT_REACH := 32.0                     # about how wide it draws, in text sizes: where that is under the banner's words, the column starts below them
 var form: Array = [Rect2(), Rect2()]         # each column's form-ready chip (UiFormPrompt): top of the legend's space under the prompt row, or empty where it does not fit (portrait, a cramped touch screen)
 var swapped := false                         # slot 0 is on the right: the fighter on the left of the screen is slot 1
 var touch_grid := false                      # touch: the stance ring is a 2 by 2 grid because the column is too narrow for four targets in a row
@@ -473,7 +475,7 @@ func _landscape() -> void:
 		if _lifted(i):
 			var fs_l: int = UiText.px(18.0, s)
 			var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs_l) * 1.4) + 4.0 * s
-			var wide: float = col_w * LIFT_WIDE
+			var wide: float = maxf(col_w * LIFT_WIDE, safe.size.x * LIFT_SPAN)   # 1.6 columns cut the words off the screen at 960 by 540, and at 1280 by 720 in a longer language
 			hints[i] = Rect2(p.position.x if left else p.end.x - wide, col_top, wide, float(LIFT_ROWS) * row_h + 2.0 * maxf(8.0 * s, 5.0) + 1.0)   # (a pixel over: the rows are counted back from this height)
 			col_top = hints[i].end.y + gap
 		var sil_x: float = p.position.x if left else p.end.x - sil_w
@@ -512,6 +514,16 @@ func _landscape() -> void:
 		# The button sits beside the damage chip and reaches below it: the slot narrows to the damage_chip's width so a centred line never meets it.
 		var half: float = absf(pause_btn.get_center().x - vp.x * 0.5) - pause_btn.size.x * 0.5 - gap
 		read_slot = Rect2(vp.x * 0.5 - half, rs_y, 2.0 * half, read_slot.size.y)
+	# The lifted legend can reach in under the banner's words (a narrow window, a large Text size): that column then starts just below them.
+	if lift_slot >= 0 and not touch_ui and hints[lift_slot].size.y > 0.0:
+		var words_end: float = banner_c.x + UiCenter.banner_box(self, s, UiData.t("prompt.horde_last")).size.x * 0.5
+		var under: float = UiCenter.banner_box(self, s, UiData.t("prompt.horde_last")).end.y + 1.0 - hints[lift_slot].position.y
+		var reach: float = LIFT_REACH * float(UiText.px(18.0, s))
+		var inner: float = hints[lift_slot].end.x - reach if lift_slot == 1 else vp.x - (hints[lift_slot].position.x + reach)
+		if under > 0.0 and inner < words_end:
+			for arr in [hints, silhouette, cards, prompts]:
+				if (arr[lift_slot] as Rect2).size.y > 0.0:
+					arr[lift_slot].position.y += under
 	world_card = Rect2(vp.x * 0.5 - 200.0 * s, banner_c.y - 26.0 * s, 400.0 * s, 52.0 * s)
 	var strip_h: float = maxf(20.0 * s, 14.0)
 	var strip_w: float = minf(safe.size.x * 0.46, 900.0 * s)

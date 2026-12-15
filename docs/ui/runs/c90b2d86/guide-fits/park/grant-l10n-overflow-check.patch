@@ -1,0 +1,83 @@
+--- a/tools/l10n/overflow_check.gd
++++ b/tools/l10n/overflow_check.gd
+@@ -83,8 +83,9 @@
+ 	_fonts()
+ 	await _screens()
+ 	_cards_and_banner()
++	await _guides()
+ 	lines.append("")
+-	lines.append("Not checked here (no plan() to call without a live fighter model): the nameplates and their chips (UiPlate cuts a long name with an ellipsis), the control legend (UiHints.plan), the prompt row and the How to play stances table's cells.")
++	lines.append("Not checked here (no plan() to call without a live fighter model): the nameplates and their chips (UiPlate cuts a long name with an ellipsis), the prompt row and the How to play stances table's cells.")
+ 	for nc in not_checked:
+ 		lines.append("Not checked (no plan to ask): %s" % nc)
+ 	lines.append("overflow_check: %d screen layouts fit in English but not in the pseudo-locale" % newly_bad)
+@@ -396,6 +397,69 @@
+ 	lines.append("")
+ 
+ 
++## The control guide of each player, at each landscape window: the words of every row end inside its box, and the box is on the screen. Two players, against each other (one column each) and in Pile-On
++## (player two's lies in two columns under the plate). 960 by 540 is added to the sizes: it is where the two columns ran off the screen.
++func _guides() -> void:
++	var results: Dictionary = {}
++	for which in [0, 1]:
++		_use(src if which == 0 else pseudo)
++		var sizes: Array = CASES.duplicate()
++		sizes.append([Vector2(960, 540), 1.0])
++		for cs in sizes:
++			var sz: Vector2 = cs[0]
++			if sz.y > sz.x or not await _size_hud(sz, cs[1], false):
++				continue
++			var vt := "%dx%d dp %.1f" % [int(sz.x), int(sz.y), cs[1]]
++			for pile_on in [false, true]:
++				hud.set_option("control_hints", "always")
++				for slot in 2:
++					hud.hub.model(slot).ai = false
++				hud.hub.set_horde_in([pile_on, pile_on])
++				for i in range(3):
++					hud.advance(1.0 / 60.0)
++				for slot in 2:
++					var ok := true
++					var m: UiFighterModel = hud.hub.model(slot)
++					for dev in ["kbd", "pad0"]:
++						m.device = dev
++						var o: Dictionary = hud._o()
++						o["legend_columns"] = hud._legend_columns(slot)
++						var rect: Rect2 = hud.layout.hints[slot]
++						var p: Dictionary = UiHints.plan(m, rect, hud.layout.s, o)
++						if (p["rows"] as Array).is_empty():
++							continue
++						laid_out += 1
++						var box: Rect2 = p["box"]
++						var shown: Rect2 = UiHints.screen_box(m, rect, hud.layout.s, o)
++						ok = ok and Rect2(Vector2.ZERO, sz).encloses(shown)
++						for r in p["rows"]:
++							var words: String = str(r["label"]) + (("  " + str(r["note"])) if str(r.get("note", "")) != "" else "")
++							ok = ok and float(r["lx"]) + UiText.width(words, int(p["fs"])) <= box.end.x + 0.5
++					_put(results, "control guide, %s, player %d" % ["Pile-On" if pile_on else "versus", slot + 1], vt, which, {"fits": ok}, "")
++	hud.hub.set_horde_in([false, false])
++	lines.append("Control guides: fits in English / fits in the pseudo-locale")
++	var names: Array = results.keys()
++	names.sort()
++	for scr in names:
++		var bad_en: PackedStringArray = []
++		var bad_ps: PackedStringArray = []
++		for vt in results[scr]:
++			var r: Array = results[scr][vt]
++			if not r[0]:
++				bad_en.append(vt)
++				_found(str(scr), str(vt), true)
++			if not r[1]:
++				bad_ps.append(vt)
++				if r[0]:
++					newly_bad += 1
++					_found(str(scr), str(vt), false)
++		var verdict: String = "fits everywhere" if bad_ps.is_empty() else "OVERFLOWS at %s" % ", ".join(bad_ps)
++		if not bad_en.is_empty():
++			verdict += "  (English already fails at %s)" % ", ".join(bad_en)
++		lines.append("  %-34s %s" % [scr, verdict])
++	lines.append("")
++
++
+ func _put(results: Dictionary, screen: String, vt: String, which: int, p: Dictionary, extra: String) -> void:
+ 	if not results.has(screen):
+ 		results[screen] = {}

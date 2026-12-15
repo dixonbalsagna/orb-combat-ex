@@ -1,0 +1,34 @@
+# The new checks on main's code (they fail)
+FAIL  lifted legend: every row's words end inside its box (["(960.0, 540.0) 1.0 keys auto: Energy (hold) by 38 px", "(960.0, 540.0) 1.0 keys auto: Power (hold) by 35 px", "(960.0, 540.0) 1.0 keys auto: Dodge, sprint by 40 px", "(960.0, 540.0) 1.0 keys auto: Specials  not yet by 59 px"])
+hud_check: 5 checks, 1 failed
+  control guide, Pile-On, player 1   OVERFLOWS at 1280x720 dp 1.0, 1280x800 dp 1.0
+  control guide, Pile-On, player 2   OVERFLOWS at 1280x720 dp 1.0, 1280x800 dp 1.0, 1024x576 dp 1.0, 2400x1080 dp 2.6, 2532x1170 dp 3.0, 960x540 dp 1.0  (English already fails at 1024x576 dp 1.0, 2400x1080 dp 2.6, 2532x1170 dp 3.0, 960x540 dp 1.0)
+  control guide, versus, player 1    OVERFLOWS at 1280x720 dp 1.0, 1280x800 dp 1.0
+  control guide, versus, player 2    OVERFLOWS at 1280x720 dp 1.0, 1280x800 dp 1.0
+overflow_check: 24 screen layouts fit in English but not in the pseudo-locale
+  control guide, Pile-On, player 2 | 1024x576 dp 1.0 | english
+  control guide, Pile-On, player 1 | 1280x720 dp 1.0 | longer
+  control guide, Pile-On, player 1 | 1280x800 dp 1.0 | longer
+  control guide, Pile-On, player 2 | 1280x720 dp 1.0 | longer
+  control guide, Pile-On, player 2 | 1280x800 dp 1.0 | longer
+  control guide, versus, player 1 | 1280x720 dp 1.0 | longer
+  control guide, versus, player 1 | 1280x800 dp 1.0 | longer
+  control guide, versus, player 2 | 1280x720 dp 1.0 | longer
+  control guide, versus, player 2 | 1280x800 dp 1.0 | longer
+  control guide, Pile-On, player 2 | 2400x1080 dp 2.6 | english
+  control guide, Pile-On, player 2 | 2532x1170 dp 3.0 | english
+  control guide, Pile-On, player 2 | 960x540 dp 1.0 | english
+  NEW overflow, not on the list: control guide, Pile-On, player 1 | 1280x720 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, Pile-On, player 1 | 1280x800 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, Pile-On, player 2 | 1024x576 dp 1.0 | english
+  NEW overflow, not on the list: control guide, Pile-On, player 2 | 1280x720 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, Pile-On, player 2 | 1280x800 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, Pile-On, player 2 | 2400x1080 dp 2.6 | english
+  NEW overflow, not on the list: control guide, Pile-On, player 2 | 2532x1170 dp 3.0 | english
+  NEW overflow, not on the list: control guide, Pile-On, player 2 | 960x540 dp 1.0 | english
+  NEW overflow, not on the list: control guide, versus, player 1 | 1280x720 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, versus, player 1 | 1280x800 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, versus, player 2 | 1280x720 dp 1.0 | longer
+  NEW overflow, not on the list: control guide, versus, player 2 | 1280x800 dp 1.0 | longer
+overflow_check: 39 overflows recorded, 51 found, 12 new, 0 fixed and still listed
+OVERFLOW: 12 failed

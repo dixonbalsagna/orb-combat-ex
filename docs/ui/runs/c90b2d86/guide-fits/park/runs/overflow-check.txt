@@ -1,0 +1,7 @@
+  control guide, Pile-On, player 1   fits everywhere
+  control guide, Pile-On, player 2   fits everywhere
+  control guide, versus, player 1    fits everywhere
+  control guide, versus, player 2    fits everywhere
+overflow_check: 16 screen layouts fit in English but not in the pseudo-locale
+overflow_check: 39 overflows recorded, 39 found, 0 new, 0 fixed and still listed
+OVERFLOW: 0 failed

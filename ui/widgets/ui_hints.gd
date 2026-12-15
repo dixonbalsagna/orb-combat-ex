@@ -415,7 +415,7 @@ static func _row_width(specs: Array, gh: float, gap: float) -> float:
 
 ## A teaching line (beam_teach) is a sentence, longer than a column: it wraps to the column's width, its glyphs on the first line and the words of the next lines under the first's. A line that
 ## teaches for a moment with nothing held leaves only itself and Guard's row; held, it goes first; the beam row (held Energy) wraps where it stands. The other rows keep their order.
-static func _wrap_teach(m: UiFighterModel, all: Array, avail: float, fs: int, gh: float, gap: float, preset: String, style: String) -> Array:
+static func _wrap_teach(m: UiFighterModel, all: Array, avail: float, fs: int, gh: float, gap: float, preset: String, style: String, one_column: bool = false) -> Array:
 	var first: Array = []
 	var rest: Array = []
 	if m.stance_kind == 0:
@@ -428,19 +428,27 @@ static func _wrap_teach(m: UiFighterModel, all: Array, avail: float, fs: int, gh
 	block = minf(block, avail * 0.6)
 	for r in all:
 		var teach: bool = bool(r.get("teach", false))
-		if not teach and not bool(r.get("wrap", false)):
+		var note: String = str(r.get("note", ""))
+		var words: String = str(r["label"]) + (("  " + note) if note != "" else "")
+		# In one column a row whose words would run past the column wraps too (a longer language, long key names): it was cut off at the screen's edge.
+		var long: bool = one_column and not teach and UiText.width(words, fs) > avail - block - gap
+		if not teach and not long and not bool(r.get("wrap", false)):
 			rest.append(r)
 			continue
 		var into: Array = first if teach else rest
-		var lines: PackedStringArray = UiText.wrap(str(r["label"]), fs, maxf(avail - block - gap, 40.0))
+		var lines: PackedStringArray = UiText.wrap(words if long else str(r["label"]), fs, maxf(avail - block - gap, 40.0))
 		if lines.size() <= 1:
 			into.append(r)
 			continue
 		for i in range(lines.size()):
 			var rr: Dictionary = (r as Dictionary).duplicate()
 			rr["label"] = lines[i]
+			if long:
+				rr["note"] = ""   # already in the words
 			if i > 0:
 				rr["acts"] = []
+				rr["cell"] = ""   # no glyph on this line: nothing to ring or mark
+				rr["held"] = false
 			into.append(rr)
 	return first + rest
 
@@ -467,7 +475,7 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	var all: Array = rows(m, preset, energy_style(m, o), styles(m, o))
 	if bool(o.get("legend_compact", false)):
 		all = compact_rows(m, all)
-	all = _wrap_teach(m, all, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style)
+	all = _wrap_teach(m, all, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style, int(o.get("legend_columns", 1)) != 2)
 	var cols: int = 2 if int(o.get("legend_columns", 1)) == 2 and all.size() > 4 else 1
 	for r0 in all:
 		if bool(r0.get("teach", false)):

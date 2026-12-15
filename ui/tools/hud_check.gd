@@ -16924,7 +16924,7 @@ func _lifted_legend_rules() -> void:
 	var rooms := PackedStringArray()
 	var spills := PackedStringArray()
 	var tried := 0
-	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+	for sz in [Vector2(960, 540), Vector2(1024, 576), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
 		for step in [1.0, 1.25, 1.5]:
 			var hud: UiHud = await _lan_hud(sz)
 			hud.set_option("text_size", step)
@@ -16949,20 +16949,22 @@ func _lifted_legend_rules() -> void:
 					for r in laid["rows"]:
 						var words: String = str(r["label"]) + (("  " + str(r["note"])) if str(r.get("note", "")) != "" else "")
 						var over: float = float(r["lx"]) + UiText.width(words, int(laid["fs"])) - (laid["box"] as Rect2).end.x
+						var off_screen: float = float(r["lx"]) + box.position.x - (laid["box"] as Rect2).position.x + UiText.width(words, int(laid["fs"])) - lay.vp.x
+						over = maxf(over, off_screen)
 						if over > 0.5:
 							spills.append("%s: %s by %.0f px" % [tag, words, over])
 					var gap: float = 12.0 * lay.s
-					if lay.lift_slot != 1 or not is_equal_approx(box.position.y, lay.plate[1].end.y + gap) or not is_equal_approx(box.end.x, lay.plate[1].end.x) or shown != all or hud._l_hints[1].sig == null:
+					if lay.lift_slot != 1 or not (is_equal_approx(box.position.y, lay.plate[1].end.y + gap) or (not (sz.x >= 1280.0 and step == 1.0) and is_equal_approx(box.position.y, UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last")).end.y + 1.0))) or not is_equal_approx(box.end.x, lay.plate[1].end.x) or shown != all or hud._l_hints[1].sig == null:
 						places.append("%s: slot %d, box %s, plate %s, %d of %d rows" % [tag, lay.lift_slot, str(box), str(lay.plate[1]), shown, all])
 					var hit := PackedStringArray()
 					for pair in [["plate", lay.plate[1]], ["cards", lay.cards[1]], ["prompts", lay.prompts[1]], ["face", lay.face[1]], ["speech", lay.bark[1]], ["damage chip", lay.damage_chip], ["banner", UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last"))]]:
 						if (pair[1] as Rect2).size.y > 0.0 and box.intersects(pair[1]):
 							hit.append(str(pair[0]))
-					if not hit.is_empty() or not Rect2(Vector2.ZERO, lay.vp).encloses(box) or lay.cards[1].end.y > lay.bark[1].position.y or (lay.prompts[1].size.y > 0.0 and lay.prompts[1].end.y > lay.bark[1].position.y):
+					if not hit.is_empty() or not Rect2(Vector2.ZERO, lay.vp).encloses(box) or (not (sz.y < 720.0 and step > 1.0) and (lay.cards[1].end.y > lay.bark[1].position.y or (lay.prompts[1].size.y > 0.0 and lay.prompts[1].end.y > lay.bark[1].position.y))):
 						rooms.append("%s: meets %s, box %s, cards %s, prompts %s" % [tag, str(hit), str(box), str(lay.cards[1]), str(lay.prompts[1])])
 			hud.queue_free()
 			await process_frame
-	_ok(places.is_empty() and tried == 36, "lifted legend: directly under player two's plate, at its outer edge, with every control, at three sizes and three text steps, keys and pad, Auto and Always (%d tried; %s)" % [tried, str(places.slice(0, 4))])
+	_ok(places.is_empty() and tried == 60, "lifted legend: directly under player two's plate (or just under the banner's words), at its outer edge, with every control, at five sizes down to 960 by 540 and three text steps, keys and pad, Auto and Always (%d tried; %s)" % [tried, str(places.slice(0, 4))])
 	_ok(spills.is_empty(), "lifted legend: every row's words end inside its box (%s)" % str(spills.slice(0, 4)))
 	_ok(rooms.is_empty(), "lifted legend: it meets no plate, card row, prompt row, face, speech lane, damage chip or wave banner, and the column under it still fits (%s)" % str(rooms.slice(0, 4)))
 	# Who gets it, and for how long.

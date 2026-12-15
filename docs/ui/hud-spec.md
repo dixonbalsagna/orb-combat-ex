@@ -1692,3 +1692,10 @@ All of it is behind `interrupts.json` `ownEnding.enabled` (off on main); with it
 - **How to play** says the same in its brink line whenever the switch is on (`text_own_ending`, `UiData.own_ending`): the page has no opening to read.
 - **The match-over card** after such a K.O. opens 2 s after the body lands, or 11 s after the K.O. at the latest (`ui/data/hints.json` `over_card`; seconds on screen). Every other ending keeps 3 s. It is read from the state (`DirExchange.ownKo`, asked for only when the sim has it), so both PCs agree and a taken-back K.O. takes it with it. In 2v2 the first one out opens no card. No skipping press yet.
 Checks: `_own_ending_rules` in `hud_check`.
+
+## 95. The control guide stays inside its panel on a small window or a longer language (2026-12-13)
+
+- **Player two's two-column guide** (two-player Pile-On) is given up to 55% of the screen's width (`UiLayout.LIFT_SPAN`), not only 1.6 columns: at 960 by 540 its words ran 40 to 60 pixels off the screen. The box is still only as wide as its words.
+- Where it would reach under the banner's words on a narrow window, that column starts just below them (`LIFT_REACH`).
+- **A one-column guide** wraps a row whose words would run past the column (a longer language, long key names), as the teaching lines do.
+- **Held by** `hud_check` (the lifted guide at 960 by 540 and 1024 by 576 too) and `overflow_check` (every player's guide at every landscape window and 960 by 540, both languages).
