@@ -11,9 +11,12 @@ extends SceneTree
 ##             third at most TWO_EDGE of the time, an enemy in the fight under the interface no more than with the ordinary camera (and 1 in 100),
 ##             and the fighters never under TWO_SMALL of the height for longer than TWO_EASE ticks while they're within 6 body heights.
 ##             The size (the sim held): the two part and come back, from 10 to 26 body heights; 2 s later the fighters are the size they were (within 8 in 100); and never under TWO_SMALL with one up to 6 over the other.
-##             Split up on purpose (10 to 40 body heights apart and back, _roam): off the picture no more than with the ordinary camera, half
-##             the turns or less, and the split opening at most a quarter more often (over wider reads it's level: where it opens more here, the ordinary
-##             camera lost a player instead). Standing apart: the sim held, the two put 10 to 30 body heights apart
+##             Split up on purpose (10 to 40 body heights apart and back, _roam; calm-panes, step 4): neither player ever off the picture either,
+##             half the turns or less, nothing violent when both did nothing, at most SPLIT_HARD of the hard starts while the split is open, and the split opening at most a quarter more often (over wider reads it's level: where it opens more here, the ordinary
+##             camera lost a player instead). The line: the split opening on two who stand on one side of it, no start over OPEN_JUMP. A cut: in the middle of an opening and of a closing,
+##             no picture goes faster than CUT_AFTER straight after. High up (50, 100 and 150 body heights): neither player ever drawn off his picture,
+##             on the planet's curve (docs/camera/curve.md), as every "off the picture" here is read. Bolting apart just after they flew past each other,
+##             and as one's climb has the low angle: the same, and no start over OPEN_JUMP. Standing apart: the sim held, the two put 10 to 30 body heights apart
 ##             (coming from split and from together), the split settles: at most one change, and none after 3 s
 ##   off       never off the picture, and in the middle 70% by 75% at least 98% of the time
 ##   focus     changes of the focus you didn't cause that move the picture (the new focus outside his keep box, the old one still in the fight)
@@ -48,7 +51,8 @@ extends SceneTree
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
 ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
-## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail).
+## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail); --two-halves: the ordinary halves under the
+##   calm shared view (split up must fail).
 ## --wind: the wind-up, blows and hard rows alone; --wind-move: with the old move put back (the wind-up row must fail where one is begun outside the picture).
 ## --idle: the idle row alone. --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
 ## The last line is "pile_calm_check: N checks passed" or the count failed.
@@ -68,6 +72,14 @@ const TWO_SMALL: float = 0.07  # ... the least the fighters' height may be while
 const TWO_EASE: int = 60       # ... ... but for the ease back in, ticks (main: 57 in Rendering's read)
 const UI_MAP := Vector3(123.0, 199.0, 70.0)   # ... the interface's left column at 1280 by 720, as Rendering read it off the screen: the planet map (its middle, its radius) ...
 const UI_BOXES: Array = [Rect2(50, 32, 256, 68), Rect2(50, 388, 188, 182)]   # ... the plate, the buttons and the help card
+const CUT_AFTER: float = 4.0    # two, a cut: ... the fastest a picture may go in the 10 ticks after it, widths a second (2.8 on 2026-12-13; 17.9 with the cut read as pace)
+const LINE_PACE: float = 45.0    # two, the line: ... how fast the two fly, units a tick
+const OPEN_JUMP: float = 2.5    # two, the line: ... the most the picture may gain or lose in a tick as the split opens there, widths a second (1.5 and 0.8 on 2026-12-13, main 2.3; with the edge at full strength at once, 14 and 6)
+const FLY_SWEEP: float = 1.4     # two, a long fast flight: ... the most the scenery may cross a half in a second, widths
+const FLY_LEAST: float = 0.045   # ... ... the least a fighter may be drawn for it, of the height ...
+const FLY_BACK: float = 0.94     # ... ... and at least this much of what a camera that never saw the flight has there, 10 s after
+const HIGH: Array = [50.0, 100.0, 150.0]   # two, high up: ... the heights, body heights over the ground
+const SPLIT_HARD: float = 0.85   # two, split up: ... the most hard starts while the split is open, of the ordinary halves' on the same matches
 const SEEN_TICKS: int = 12   # --roof: a roof contact is seen if its point is in the picture on its tick or within this many after (Game Design 8c)
 
 var fails: int = 0
@@ -76,6 +88,7 @@ var flight: bool = false   # --flight: the flight slots on, Encounter's real car
 var neg: bool = false      # --negative-control
 var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
 var two_old: bool = false     # --two-old: no calm shared view for two
+var two_halves: bool = false  # --two-halves: no calm halves
 var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
 var carried: int = 0       # Encounter's carries over a --flight run
 
@@ -243,6 +256,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
 	rig.pile_calm = calm
 	rig.wind_move = rig.wind_move or wind_back
 	rig.calm_two = rig.calm_two and not two_old
+	rig.calm_panes = rig.calm_panes and not two_halves
 	rig.focus_ease = rig.focus_ease and not focus_old
 	rig.reset(S, VW, VH)
 	return rig
@@ -644,7 +658,7 @@ static func _roam(S: SimState, pads: Array, st: Dictionary, t: int, sd: int) -> 
 static func _drawn(fr: SplitFrame, i: int, f) -> bool:
 	if not fr.shows(i):
 		return false
-	var p: Vector2 = fr.screen_pos(i, f.x, f.y + CamParams.CHEST, float(f.z))
+	var p: Vector2 = fr.drawn_pos(i, f.x, f.y + CamParams.CHEST, float(f.z), SimField.R)   # (where the planet's curve draws him, whatever the camera's own sum)
 	if p.x < 0.0 or p.x > VW or p.y < 0.0 or p.y > VH:
 		return false
 	var w: float = fr.weight1(p)
@@ -677,8 +691,8 @@ func _two_run(roam: bool, seed: int, ticks: int) -> Array:
 		var g: SplitRig = _rig(S, true)
 		g.calm_two = g.calm_two and c == 1
 		R.append(g)
-		O.append({"n": 0, "off": 0, "turns": 0, "travel": 0.0, "opens": 0, "violent": 0, "blows": 0, "never": 0, "one": 0, "edge": 0, "foe": 0, "small": 0})
-		Q.append({"prev": null, "v": Vector2.ZERO, "ema": 0.0, "ds": 0, "split": false, "seen": {}})
+		O.append({"n": 0, "off": 0, "turns": 0, "travel": 0.0, "opens": 0, "violent": 0, "blows": 0, "never": 0, "one": 0, "edge": 0, "foe": 0, "small": 0, "hard": 0, "split": 0})
+		Q.append({"prev": null, "hv": [null, null], "ht": [-99, -99], "v": Vector2.ZERO, "ema": 0.0, "ds": 0, "split": false, "seen": {}})
 	var acted: int = -99
 	var at: Array = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
 	for t in range(ticks):
@@ -738,6 +752,19 @@ func _two_run(roam: bool, seed: int, ticks: int) -> Array:
 						if int(q.seen[k][1]) == 0 and not vis:
 							o.never += 1
 					q.seen.erase(k)
+			if fr.sep > 0.5:
+				o.split += 1
+			for i in range(2):
+				# each half's hard starts while the split is open (the hard row's count)
+				if q.prev == null or fr.cut or fr.sep < 0.999 or q.prev.sep < 0.999:
+					q.hv[i] = null
+					continue
+				var hv := Vector2(SimWrap.sdx(float(q.prev.cam_x[i]), float(fr.cam_x[i])), float(fr.cam_y[i]) - float(q.prev.cam_y[i])) * float(fr.cam_z[i]) / VW * 60.0
+				if q.hv[i] != null and (hv - Vector2(q.hv[i])).length() > CamParams.POC_ACC * CamParams.POC_GIVE / 60.0 * 1.1:
+					if t - int(q.ht[i]) > 10:
+						o.hard += 1
+					q.ht[i] = t
+				q.hv[i] = hv
 			if q.prev != null and not fr.cut:
 				var v := Vector2(SimWrap.sdx(float(q.prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(q.prev.cam_y[0])) * float(fr.cam_z[0]) / VW * 60.0
 				o.travel += v.length() / 60.0
@@ -767,9 +794,9 @@ func _two_rows(kept: bool) -> void:
 				a[k] = maxi(a.get(k, 0), O[0][k]) if k == "small" else a.get(k, 0) + O[0][k]
 				b[k] = maxi(b.get(k, 0), O[1][k]) if k == "small" else b.get(k, 0) + O[1][k]
 		var m: float = float(a.n) / 3600.0
-		var said: String = "(%.1f minutes; the ordinary camera in brackets): off the picture %d ticks (%d), turns %.1f a minute (%.1f), travel %.1f widths a minute (%.1f), the split opens %d times (%d), violent with both idle %d (%d), blows from an enemy never in a picture %d of %d (%d)" % [m, b.off, a.off, b.turns / m, a.turns / m, b.travel / m, a.travel / m, b.opens, a.opens, b.violent, a.violent, b.never, b.blows, a.never]
+		var said: String = "(%.1f minutes; the ordinary camera in brackets): off the picture %d ticks (%d), turns %.1f a minute (%.1f), travel %.1f widths a minute (%.1f), the split opens %d times (%d), violent with both idle %d (%d), blows from an enemy never in a picture %d of %d (%d), hard starts in an open split %d (%d)" % [m, b.off, a.off, b.turns / m, a.turns / m, b.travel / m, a.travel / m, b.opens, a.opens, b.violent, a.violent, b.never, b.blows, a.never, b.hard, a.hard]
 		if roam:
-			ok(b.off <= a.off and b.turns * 2 <= a.turns and float(b.opens) <= 1.25 * float(a.opens) and b.never == 0, "two, split up " + said)
+			ok(b.off == 0 and b.violent == 0 and float(b.hard) <= SPLIT_HARD * float(a.hard) and b.turns * 2 <= a.turns and float(b.opens) <= 1.25 * float(a.opens) and b.never == 0, "two, split up " + said)
 		else:
 			ok(b.off == 0 and b.turns * 4 <= a.turns and b.travel * 2.0 <= a.travel and b.opens <= a.opens and b.violent == 0 and b.never == 0 and b.blows >= 20, "two, together " + said)
 			var eb: float = float(b.edge) / maxf(b.one, 1)
@@ -779,6 +806,13 @@ func _two_rows(kept: bool) -> void:
 	DirInterrupt.data().target.enabled = false
 	_two_stand()
 	_two_size()
+	_two_line()
+	_two_cut()
+	_two_high()
+	_two_open()
+	_two_bolt()
+	_two_flight()
+	_two_ground()
 
 
 ## Two players standing apart (the sim held): the split must settle, whatever the distance and whichever way they came.
@@ -877,6 +911,334 @@ func _two_size() -> void:
 			bad.append("one %.1f bh over the other: %.1f%%" % [up, 100.0 * tall])
 	SimCore.dispose(S)
 	ok(bad.is_empty() and least < 0.93 * first, "two, the size: they part and come back, and 2 s later the fighters are their size again (%.1f%% of the height; as small as %.1f%% between) in all %d cases%s" % [100.0 * first, 100.0 * least, n, "" if bad.is_empty() else ": NOT " + "; ".join(bad)])
+
+
+## The split opening on two players who both stand on one side of the new line (the sim held): together, flying the same way, then one flies straight
+## up until it opens, either way round. The picture must not be thrown across to put the other on his own side.
+func _two_line() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	var y0: float = float(S.fighters[0].y)
+	var jump := 0.0
+	var opened := 0
+	var far := 0.0     # the furthest past the line a player stood as the split began to open, of the width
+	for d in [1.0, -1.0]:
+		for who in [0, 1]:
+			var rig: SplitRig = _rig(S, true)
+			var A = S.fighters[1 - who]   # he stays ...
+			var B = S.fighters[who]       # ... and he flies up
+			var prev: SplitFrame = null
+			var v := Vector2.ZERO
+			for i in range(700):
+				var walk: float = maxf(float(i - 400), 0.0) * LINE_PACE * d   # (both flying the same way: the picture trails them)
+				A.x = SimWrap.wrap(x0 + walk)
+				B.x = SimWrap.wrap(x0 + walk + 0.3 * d * CamParams.BODY_H)
+				A.y = y0
+				B.y = y0 + (3.0 + clampf(float(i - 412) / 45.0, 0.0, 1.0) * 22.0) * CamParams.BODY_H
+				if i == 0:
+					rig.reset(S, VW, VH)
+				rig.step(S, VW, VH, [])
+				var fr: SplitFrame = rig.current()
+				if prev != null and not fr.cut and i > 412:
+					var nv := Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(prev.cam_y[0])) * float(fr.cam_z[0]) / VW * 60.0
+					if fr.sep > 0.0 and fr.sep < 1.0 and rig.split_wanted:
+						jump = maxf(jump, (nv - v).length())
+					if fr.sep > 0.0 and prev.sep <= 0.0:
+						opened += 1
+						for s in range(2):
+							var q: Vector2 = prev.screen_pos(0, S.fighters[s].x, S.fighters[s].y + CamParams.CHEST, float(S.fighters[s].z))
+							far = maxf(far, -(1.0 if s == 1 else -1.0) * (q - fr.c).dot(fr.n) / VW)
+					v = nv
+				prev = fr.duplicate()
+	SimCore.dispose(S)
+	ok(opened == 4 and far > 0.04 and jump <= OPEN_JUMP, "two, the line: the split opened %d times of 4 with a player up to %.2f of the width past its line; the sharpest start %.2f widths a second, at most %.1f" % [opened, far, jump, OPEN_JUMP])
+
+
+## A cut in the middle of a split opening and of one closing (the sim held; both players moved to another place at once, which cuts the picture): the
+## ticks after it go on quietly. The easing of a half's aim once read the cut itself as that aim's pace, and threw the half across.
+func _two_cut() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	S.fighters[1].y = S.fighters[0].y
+	var cuts: Array = [0, 0]
+	var worst: Array = [0.0, 0.0]   # the fastest a picture goes in the 10 ticks after, widths a second: [opening, closing]
+	for shut in [0, 1]:
+		for d in [1.0, -1.0]:
+			var rig: SplitRig = _rig(S, true)
+			S.fighters[0].x = x0
+			S.fighters[1].x = SimWrap.wrap(x0 + 2.0 * d * CamParams.BODY_H)
+			rig.reset(S, VW, VH)
+			var at: int = -1
+			var off := 0.0
+			var prev: SplitFrame = null
+			for i in range(900):
+				# apart to 40 body heights in 0.7 s; back together after 3 s
+				var g: float = smoothstep(200.0, 242.0, float(i)) * (1.0 - smoothstep(422.0, 464.0, float(i)))
+				var ev: Array = []
+				if at < 0 and prev != null and prev.sep > 0.3 and prev.sep < 0.7 and rig.split_wanted == (shut == 0):
+					at = i
+					off = 6000.0 * d
+					ev.append({"type": "relocate"})
+				S.fighters[0].x = SimWrap.wrap(x0 + off)
+				S.fighters[1].x = SimWrap.wrap(x0 + off + (2.0 + 38.0 * g) * d * CamParams.BODY_H)
+				rig.step(S, VW, VH, ev)
+				var fr: SplitFrame = rig.current()
+				if i == at and fr.cut:
+					cuts[shut] += 1
+				if at >= 0 and i > at and i <= at + 10:
+					for k in range(2):
+						if fr.shows(k) and prev.shows(k):
+							worst[shut] = maxf(worst[shut], Vector2(SimWrap.sdx(float(prev.cam_x[k]), float(fr.cam_x[k])), float(fr.cam_y[k]) - float(prev.cam_y[k])).length() * float(fr.cam_z[k]) / VW * 60.0)
+				prev = fr.duplicate()
+	SimCore.dispose(S)
+	ok(cuts == [2, 2] and maxf(worst[0], worst[1]) <= CUT_AFTER, "two, a cut: in the middle of a split opening (%d of 2) and closing (%d of 2); in the 10 ticks after, a picture goes at most %.1f and %.1f widths a second, at most %.1f" % [cuts[0], cuts[1], worst[0], worst[1], CUT_AFTER])
+
+
+## Two players high up (the sim held), at each of HIGH's heights: together, apart to 44 body heights, drifting about there with a dash outward, and back.
+## The planet's curve draws a body further from the middle the higher he is, 1 + height / radius: neither may ever be drawn off his picture.
+func _two_high() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	var g0: float = WorldTerrain.groundY(S, x0)
+	for up in HIGH:
+		var off := 0
+		var n := 0
+		var split := 0
+		var worst := 1.0   # the nearest a chest is drawn to the screen's edge across, of the width
+		for d in [1.0, -1.0]:
+			var rig: SplitRig = _rig(S, true)
+			for i in range(1100):
+				var g: float = smoothstep(200.0, 242.0, float(i)) * (1.0 - smoothstep(800.0, 842.0, float(i)))
+				var dash: float = 15.0 * smoothstep(500.0, 520.0, float(i)) * g
+				for s in range(2):
+					var f = S.fighters[s]
+					var out: float = (-0.5 if s == 0 else 0.5) * (2.0 + 42.0 * g) + (-dash if s == 0 else dash)
+					f.x = SimWrap.wrap(x0 + (out * d + 5.0 * sin(float(i) / 25.0 + float(s))) * CamParams.BODY_H)
+					f.y = g0 + (up + 4.0 * sin(float(i) / 31.0 + 2.0 * float(s))) * CamParams.BODY_H
+				if i == 0:
+					rig.reset(S, VW, VH)
+				rig.step(S, VW, VH, [])
+				if i < 60:
+					continue
+				var fr: SplitFrame = rig.current()
+				split += 1 if fr.sep >= 1.0 else 0
+				for s in range(2):
+					n += 1
+					if not (_drawn(fr, 0, S.fighters[s]) or _drawn(fr, 1, S.fighters[s])):
+						off += 1
+		ok(off == 0 and split > 300, "two, high up: at %d body heights, neither drawn off his picture: %d of %d ticks (the split open for %d)" % [int(up), off, n, split])
+	SimCore.dispose(S)
+
+
+## Two players who part as the camera is busy with something else (the sim held): just after they have flown past each other, so each half would be the
+## other's; and while one's fast climb has the low angle (the reveal). Neither is ever drawn off his picture, and the split opens without a throw.
+## Two players part, one of them climbing as he goes (Rendering's wander-off clip, 2026-12-15; the sim held): while the split opens, his half keeps him
+## within OPEN_UP of its own place for him up and down (its anchor), so the opening's blend shows his picture, not the one view's wide, low one. --open-old: the old
+## opening (a follower that lagged behind him) must fail.
+const OPEN_UP: float = 0.20
+func _two_open() -> void:
+	var old: bool = OS.get_cmdline_user_args().has("--open-old")
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	var y0: float = float(S.fighters[0].y) + 20.0 * CamParams.BODY_H
+	var worst := 0.0
+	var opens := 0
+	for d in [1.0, -1.0]:
+		var rig: SplitRig = _rig(S, true)
+		if old:
+			rig.pane_open_hold = false
+			rig.pane_up = CamParams.POC_PANE_ALONG
+		var was := 0.0
+		for i in range(420):
+			var g: float = smoothstep(60.0, 160.0, float(i))
+			var A = S.fighters[0]
+			var B = S.fighters[1]
+			A.x = SimWrap.wrap(x0 - 25.0 * g * d * CamParams.BODY_H)
+			B.x = SimWrap.wrap(x0 + (3.0 + 25.0 * g) * d * CamParams.BODY_H)
+			A.y = y0
+			B.y = y0 + 12.0 * g * CamParams.BODY_H
+			if i == 0:
+				rig.reset(S, VW, VH)
+			rig.step(S, VW, VH, [])
+			var fr: SplitFrame = rig.current()
+			if fr.sep > 0.0 and was <= 0.0:
+				opens += 1
+			was = fr.sep
+			if fr.sep >= 0.5 and fr.sep < 1.0:
+				for s in range(2):
+					var q: Vector2 = fr.drawn_pos(s, S.fighters[s].x, float(S.fighters[s].y) + CamParams.CHEST, float(S.fighters[s].z), SimField.R)
+					worst = maxf(worst, absf(q.y - Vector2(fr.anchor[s]).y) / VH)
+	ok(opens >= 2 and worst <= OPEN_UP, "two, the opening: as two part with one climbing, while the split opens each half keeps its player within %.2f of the height of his place up and down (at most %.2f; the split opened %d times)" % [worst, OPEN_UP, opens])
+	SimCore.dispose(S)
+
+
+func _two_bolt() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	var y0: float = float(S.fighters[0].y)
+	for climb in [false, true]:
+		var off := 0
+		var run := 0
+		var longest := 0
+		var jump := 0.0
+		var opens := 0
+		var low := 0      # ticks the low angle was in as they parted
+		for d in [1.0, -1.0]:
+			var rig: SplitRig = _rig(S, true)
+			var prev: SplitFrame = null
+			var v: Array = [null, null]
+			for i in range(520):
+				# from 4 body heights to one side past him to the other and back again, each way in 0.2 s; then both away, 44 apart in 0.7 s
+				var side: float = -4.0 + (8.0 * (smoothstep(200.0, 212.0, float(i)) - smoothstep(224.0, 236.0, float(i))) if not climb else 0.0)
+				var g: float = smoothstep(240.0, 282.0, float(i))
+				var A = S.fighters[0]
+				var B = S.fighters[1]
+				A.x = SimWrap.wrap(x0 + 20.0 * g * d * CamParams.BODY_H)
+				B.x = SimWrap.wrap(x0 + (side - 20.0 * g) * d * CamParams.BODY_H)
+				A.y = y0 + 30.0 * CamParams.BODY_H
+				B.y = A.y
+				if climb and i >= 225 and i < 300:
+					rig.reveal_w = 1.0   # (held in: the shot itself needs a real climb)
+				if i == 0:
+					rig.reset(S, VW, VH)
+				rig.step(S, VW, VH, [])
+				var fr: SplitFrame = rig.current()
+				if i < 200:
+					prev = fr.duplicate()
+					continue
+				low += 1 if rig.reveal_w > 0.0 and i >= 240 else 0
+				opens += 1 if fr.sep > 0.0 and prev.sep <= 0.0 else 0
+				for s in range(2):
+					if not (_drawn(fr, 0, S.fighters[s]) or _drawn(fr, 1, S.fighters[s])):
+						off += 1
+						run += 1
+					elif s == 1:
+						run = 0
+					longest = maxi(longest, run)
+				for k in range(2):
+					if not (fr.shows(k) and prev.shows(k)) or fr.cut:
+						v[k] = null
+						continue
+					var nv := Vector2(SimWrap.sdx(float(prev.cam_x[k]), float(fr.cam_x[k])), float(fr.cam_y[k]) - float(prev.cam_y[k])) * float(fr.cam_z[k]) / VW * 60.0
+					if v[k] != null and fr.sep > 0.0 and fr.sep < 1.0:
+						jump = maxf(jump, (nv - Vector2(v[k])).length())
+					v[k] = nv
+				prev = fr.duplicate()
+		var what: String = "as the low angle of a climb is in (%d ticks)" % low if climb else "just after they flew past each other"
+		ok(off == 0 and opens >= 2 and jump <= OPEN_JUMP and (low > 0 or not climb), "two, bolting apart %s: drawn in no picture for %d ticks, the split opened %d times of 2, the sharpest start %.2f widths a second, at most %.1f" % [what, off, opens, jump, OPEN_JUMP])
+	SimCore.dispose(S)
+
+
+## Two players in a long fast flight, each his own way (the sim held): each half pulls back so the scenery doesn't sweep past at full size, never under
+## FLY_LEAST of the height, and he is his size again once he has stopped.
+func _two_flight() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var x0: float = float(S.fighters[0].x)
+	S.fighters[1].y = S.fighters[0].y
+	var rig: SplitRig = _rig(S, true)
+	var x: float = 0.0
+	var prev: SplitFrame = null
+	var swept: Array = [0.0, 0.0]   # in the flight's last second, widths
+	var least := 1.0
+	var back := 0.0
+	var was := 0.0      # the size a camera that never saw the flight has there
+	for i in range(1100):
+		x += 58.0 * smoothstep(200.0, 215.0, float(i)) * (1.0 - smoothstep(440.0, 455.0, float(i)))   # 3,500 units a second, for 4 s
+		S.fighters[0].x = SimWrap.wrap(x0 + x)
+		S.fighters[1].x = SimWrap.wrap(x0 - 150.0 - x)
+		if i == 0:
+			rig.reset(S, VW, VH)
+		rig.step(S, VW, VH, [])
+		var fr: SplitFrame = rig.current()
+		for k in range(2):
+			if prev != null and fr.sep >= 1.0 and prev.sep >= 1.0:
+				least = minf(least, CamParams.BODY_H * float(fr.cam_z[k]) / VH)
+				if i >= 380 and i < 440:
+					swept[k] += Vector2(SimWrap.sdx(float(prev.cam_x[k]), float(fr.cam_x[k])), float(fr.cam_y[k]) - float(prev.cam_y[k])).length() * float(fr.cam_z[k]) / VW
+		if i == 1099:
+			back = CamParams.BODY_H * minf(float(fr.cam_z[0]), float(fr.cam_z[1])) / VH
+		prev = fr.duplicate()
+	rig = _rig(S, true)
+	for i in range(400):
+		rig.step(S, VW, VH, [])
+	was = CamParams.BODY_H * minf(float(rig.current().cam_z[0]), float(rig.current().cam_z[1])) / VH
+	SimCore.dispose(S)
+	ok(maxf(swept[0], swept[1]) <= FLY_SWEEP and least >= FLY_LEAST and back >= FLY_BACK * was, "two, a long fast flight: the scenery crosses the halves by %.2f and %.2f widths in a second, at most %.2f; the fighters never under %.1f%% of the height, and %.1f%% 10 s after (%.1f%% for a camera that never saw it)" % [swept[0], swept[1], FLY_SWEEP, 100.0 * least, 100.0 * back, 100.0 * was])
+
+
+## The curve is only where the world is drawn round (docs/camera/curve.md): with two players on the globe ground the camera's own sum is the drawn place; on the
+## old strip ground, where main.gd turns the switch off, and with one player in, it is the flat sum to the last digit, 100 body heights up too.
+func _two_ground() -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1000, {"p1": false, "p2": false}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var f = S.fighters[0]
+	f.y = WorldTerrain.groundY(S, f.x) + 100.0 * CamParams.BODY_H
+	S.fighters[1].x = SimWrap.wrap(float(f.x) + 8.0 * CamParams.BODY_H)
+	S.fighters[1].y = f.y
+	var said: PackedStringArray = PackedStringArray()
+	for c in [["two on the globe", true, false, true], ["two on the strip ground", false, false, false], ["one player", true, true, false]]:
+		var rig: SplitRig = _rig(S, true)
+		rig.curve = bool(c[1])
+		var was: bool = S.fighters[1].out
+		S.fighters[1].out = bool(c[2])
+		rig.reset(S, VW, VH)
+		for i in range(30):
+			rig.step(S, VW, VH, [])
+		S.fighters[1].out = was
+		var fr: SplitFrame = rig.current()
+		var y: float = float(f.y) + CamParams.CHEST
+		var own: Vector2 = fr.screen_pos(0, f.x, y, 0.0)
+		var flat := Vector2(SimWrap.sdx(float(fr.cam_x[0]), float(f.x)) * float(fr.cam_z[0]) + VW * 0.5, VH * CamParams.PLANE_Y - (y - float(fr.cam_y[0])) * float(fr.cam_z[0]))
+		var drawn: Vector2 = fr.drawn_pos(0, f.x, y, 0.0, SimField.R)
+		var want: Vector2 = drawn if c[3] else flat
+		if (fr.globe > 0.0) != bool(c[3]) or (fr.pitch == 0.0 and own != want) or (c[3] and (drawn - flat).length() < 5.0):
+			said.append("%s: globe %.0f, own %s, flat %s, drawn %s" % [c[0], fr.globe, str(own), str(flat), str(drawn)])
+	SimCore.dispose(S)
+	var wired: bool = FileAccess.get_file_as_string("res://render/core/main.gd").contains("split_rig.curve = split_rig.curve and RenderTileGround.on")
+	if not wired:
+		said.append("main.gd doesn't turn it off on the strip ground")
+	ok(said.is_empty(), "two, the ground: the curve is in the sum with two players on the globe, and the flat sum stands on the strip ground and with one player in%s" % ["" if said.is_empty() else ": NOT " + "; ".join(said)])
 
 
 ## The refocus row: a Pile-On with the kept target on, stopped every 45 ticks. With the sim held, the picture is let come to rest, the player's mark
@@ -1223,6 +1585,7 @@ func _init() -> void:
 		return
 	wind_back = OS.get_cmdline_user_args().has("--wind-move")
 	two_old = OS.get_cmdline_user_args().has("--two-old")
+	two_halves = OS.get_cmdline_user_args().has("--two-halves")
 	if OS.get_cmdline_user_args().has("--two"):
 		_two_rows(kept)
 		print("pile_calm_check: two rows %s" % ("passed" if fails == 0 else "FAILED"))

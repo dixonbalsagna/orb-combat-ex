@@ -178,7 +178,7 @@ The follower does two things: it eases toward where the picture should be (its *
 
 ## Two players, 2026-12-12 (calm-two: step 1 of `pile-on-two-players-plan.md`)
 
-While both players are in one view, the calm follower holds the two of them in a shared middle box (0.35 to 0.67 across, 0.34 to 0.76 down), and nothing else moves it: no enemy, not even the one either is fighting. The split is still today's, decided by how far apart they are, and so is each half while it is open.
+While both players are in one view, the calm follower holds the two of them in a shared middle box (0.35 to 0.67 across, 0.34 to 0.76 down), and nothing else moves it: no enemy, not even the one either is fighting. The split is still today's, decided by how far apart they are. Each half has its own calm follower (calm-panes, below).
 
 - **It lands in the middle.** While both stay in the box the picture rests. Once one leaves it, the picture goes on until the pair is back in the middle, not just inside the box's edge. While neither has gone anywhere for 0.6 s it drifts to the middle, slowly. The first version stopped at the edge, so the fight sat in an outer third 40% of the time, with enemies under the planet map (Rendering, `docs/rendering/runs/fac7f3815/calm-two/`).
 - **It comes in when they do.** They are drawn at one size, about 8.9% of the height, whoever is near. The picture pulls back as they part and comes in again, eased, as soon as they are together. The first version waited, as the one-player view does, and could stay too wide for 14 seconds.
@@ -188,3 +188,16 @@ While both players are in one view, the calm follower holds the two of them in a
 - **A half's own aim can step in one tick** as the split opens or closes. The momentum used to hide that; now the picture keeps the pace it had, and what it is off melts.
 - **An angled shot's height** is eased to as it begins, not jumped to. (The one-player view still jumps there; it was left alone, as calm-two changes nothing for one player.)
 - `CamParams.POC_TWO` turns it off.
+
+## Each half of the split, 2026-12-13 (calm-panes: step 4 of `pile-on-two-players-plan.md`)
+
+While the split opens, is open and closes, each half follows its own player the way the one view follows the pair, and nothing else moves it: no enemy, no speed.
+
+- **A box round his place in the half** (0.09 of the screen's width each way across the divider, 0.20 along it). While he stays in it the half rests. When he leaves it the half moves only as far as brings him back to its edge.
+- **One size,** 7.8% of the height for a fighter at tier 1 near the ground, a little smaller high up. A lunge doesn't change it. **In a long fast flight the half pulls back,** until the scenery crosses it no faster than 1.1 widths a second or he is 4.8% of the height, and comes in again after. At one size the houses swept past faster than before (Rendering's clip of a parting).
+- **He never leaves his half,** nor comes nearer the divider than 4% of the width. As the split opens that line comes in gradually, from wherever he stands: taken at once, it threw the picture across when he stood on its far side. As it closes the line lets go, since the two pictures become one.
+- **He's placed where he is drawn,** on the planet's curve (`curve.md`), in the one view and in the halves. High up he is drawn further from the middle than a flat world would have him.
+- **The sides follow the pair at once in the one view,** where nobody can see which half is whose. They used to wait a second, so two players who had just flown past each other were carried across the screen as the split opened.
+- **The split opens through the low angle of a climb** when the one view can't hold the two. It used to wait for that shot to end.
+- **The opening runs at one speed.** It used to start fast, for a player on his way out, and slow down halfway, and the picture jerked with it. Now it takes 0.28 s all the way for a player on his way out, and the ordinary 0.45 s otherwise.
+- `CamParams.POC_PANES` turns it off.

@@ -71,3 +71,9 @@ Built with step 2's handover, which it turned out to need. The first version (20
 - **Split up on purpose, it beats today but misses lines:** a player is still off the picture at times, hard starts are above the one-player camera's, and direction changes are above a quarter of today's.
 - **What is left is in the halves of the split** while they open and once they are open. Step 1 leaves those as they are.
 - **Step 4 comes next** (the EP, 2026-12-12): a calm follower in each half.
+
+## Step 4, done (2026-12-13)
+
+Built straight after step 1, as every line still missed was in the halves. Split up on purpose, it meets all of them: the figures are in `docs/camera/pending/calm-panes/`. Steps 2 and 3 aren't needed: the handover was built with step 1, and the split opens and closes no more than on main.
+
+**The opening, 2026-12-15.** Rendering's look gate held the second version: in the wander-off clip each half's picture stayed on the one view's wide, low view of the hillside while the split opened, because its calm follower lagged behind a climbing player. Now, while the split opens, each half holds its player's height in his box with no lag, and the opening's own blend does the easing (`CamParams.POC_PANE_OPEN_HOLD`). Across, the half's calm follower works as ever: held there too, a lunge in the opening went straight into the picture. A half's box up and down is 7% of the height, not 20% (`POC_PANE_UP`). Row: `two, the opening`.

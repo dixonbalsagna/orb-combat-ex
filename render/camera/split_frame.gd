@@ -45,6 +45,7 @@ var slam: bool = false               # true on the one frame the slam closes
 var many_off: Array = []             # one versus many (docs/camera/one-v-many.md): the bodies outside the frame, each [slot, side (-1 left, +1 right, 0 above)]: UI's markers; empty with two bodies
 var cut: bool = true                 # a hard cut: do not interpolate into this frame
 var peak_launch: bool = false        # the peak launch's shot has the screen: UI's chips go off (split_record's peak_launch)
+var globe: float = 0.0               # the planet's radius where this frame's places are taken as drawn, on the curve (docs/camera/curve.md); 0: the flat sum, as before
 var place: PackedFloat64Array = PackedFloat64Array()   # the turntable: the frame the world is drawn in (CamPlaces.frame_of), empty when none
 
 
@@ -53,6 +54,7 @@ func duplicate() -> SplitFrame:
 	f.vw = vw
 	f.vh = vh
 	f.place = place
+	f.globe = globe
 	f.peak_launch = peak_launch
 	f.mode = mode
 	f.sep = sep
@@ -126,20 +128,37 @@ func weight1(p: Vector2) -> float:
 ## out from the camera's axis (docs/camera/depth-and-chains.md section 2), d being the camera's distance to the plane.
 func screen_pos(i: int, wx: float, wy: float, wz: float = 0.0) -> Vector2:
 	wz -= focus_z[i]   # the pane's camera stands at the focus plane's depth (the dolly): a point is placed by its depth from it
-	if pitch == 0.0 and wz == 0.0:
+	if pitch == 0.0 and wz == 0.0 and globe == 0.0:
 		return Vector2(SimWrap.sdx(cam_x[i], wx) * cam_z[i] + vw * 0.5, vh * CamParams.PLANE_Y - (wy - cam_y[i]) * cam_z[i])
-	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz)
+	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz, globe, focus_z[i])
+
+
+## The same point as it is drawn on a planet of radius r, whatever this frame's own sum is (the checks read every camera with it).
+func drawn_pos(i: int, wx: float, wy: float, wz: float, r: float) -> Vector2:
+	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz - focus_z[i], r, focus_z[i])
 
 
 ## The pinhole projection of CameraRig (render/camera/camera_rig.gd): the camera orbits the fighter-plane point at the
 ## screen's centre (plane y = cam_y + 0.2 vh / zoom) by `pitch_deg`, at the distance that gives `zoom` pixels per unit there.
 ## wz is the point's depth from the plane, positive toward the camera. At pitch 0 and wz 0 it is the closed form above.
-static func project(cx: float, cy: float, zoom: float, pitch_deg: float, vw_: float, vh_: float, wx: float, wy: float, wz: float) -> Vector2:
+## r: the planet's radius, 0 for a flat world. Rendering draws on the true globe (render/shaders/bend.gdshaderinc, globe_place): a point x along from the
+## camera at height y stands at (r + y) sin(x / r) across and (r + y) cos(x / r) - r up. So a body high up is drawn further from the middle than its
+## place along the line says, by 1 + y / r: 15 in 100 at 50 body heights, 40 at 130.
+static func project(cx: float, cy: float, zoom: float, pitch_deg: float, vw_: float, vh_: float, wx: float, wy: float, wz: float, r: float = 0.0, fz: float = 0.0) -> Vector2:
 	var p: float = deg_to_rad(pitch_deg)
 	var dist: float = vh_ / (2.0 * zoom * CamParams.TAN_HALF_FOV)
 	var yc: float = cy + 0.2 * vh_ / zoom + dist * sin(p)
 	var zc: float = dist * cos(p)
 	var vx: float = SimWrap.sdx(cx, wx)
+	if r > 0.0:
+		# as the shaders stand it on the globe (bend.gdshaderinc globe_place; render/tools/drawn_place.gd): its depth from the
+		# plane (wz + fz; fz is the focus depth, already taken off) is an angle round the planet too, as its place along the line is
+		var a: float = vx / r
+		var b: float = (wz + fz) / r
+		var h: float = r + wy
+		vx = h * cos(b) * sin(a)
+		wy = h * cos(b) * cos(a) - r
+		wz = h * sin(b) - fz
 	var vy: float = wy - yc
 	var vz: float = wz - zc
 	var dz: float = maxf(-vy * sin(p) - vz * cos(p), 1.0)     # along the view direction (0, -sin p, -cos p)

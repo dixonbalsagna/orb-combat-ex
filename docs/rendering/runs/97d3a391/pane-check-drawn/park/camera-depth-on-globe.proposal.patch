@@ -1,0 +1,44 @@
+diff --git a/render/camera/split_frame.gd b/render/camera/split_frame.gd
+--- a/render/camera/split_frame.gd
++++ b/render/camera/split_frame.gd
+@@ -130,12 +130,12 @@
+ 	wz -= focus_z[i]   # the pane's camera stands at the focus plane's depth (the dolly): a point is placed by its depth from it
+ 	if pitch == 0.0 and wz == 0.0 and globe == 0.0:
+ 		return Vector2(SimWrap.sdx(cam_x[i], wx) * cam_z[i] + vw * 0.5, vh * CamParams.PLANE_Y - (wy - cam_y[i]) * cam_z[i])
+-	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz, globe)
++	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz, globe, focus_z[i])
+ 
+ 
+ ## The same point as it is drawn on a planet of radius r, whatever this frame's own sum is (the checks read every camera with it).
+ func drawn_pos(i: int, wx: float, wy: float, wz: float, r: float) -> Vector2:
+-	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz - focus_z[i], r)
++	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz - focus_z[i], r, focus_z[i])
+ 
+ 
+ ## The pinhole projection of CameraRig (render/camera/camera_rig.gd): the camera orbits the fighter-plane point at the
+@@ -144,17 +144,21 @@
+ ## r: the planet's radius, 0 for a flat world. Rendering draws on the true globe (render/shaders/bend.gdshaderinc, globe_place): a point x along from the
+ ## camera at height y stands at (r + y) sin(x / r) across and (r + y) cos(x / r) - r up. So a body high up is drawn further from the middle than its
+ ## place along the line says, by 1 + y / r: 15 in 100 at 50 body heights, 40 at 130.
+-static func project(cx: float, cy: float, zoom: float, pitch_deg: float, vw_: float, vh_: float, wx: float, wy: float, wz: float, r: float = 0.0) -> Vector2:
++static func project(cx: float, cy: float, zoom: float, pitch_deg: float, vw_: float, vh_: float, wx: float, wy: float, wz: float, r: float = 0.0, fz: float = 0.0) -> Vector2:
+ 	var p: float = deg_to_rad(pitch_deg)
+ 	var dist: float = vh_ / (2.0 * zoom * CamParams.TAN_HALF_FOV)
+ 	var yc: float = cy + 0.2 * vh_ / zoom + dist * sin(p)
+ 	var zc: float = dist * cos(p)
+ 	var vx: float = SimWrap.sdx(cx, wx)
+ 	if r > 0.0:
++		# as the shaders stand it on the globe (bend.gdshaderinc globe_place; render/tools/drawn_place.gd): its depth from the
++		# plane (wz + fz; fz is the focus depth, already taken off) is an angle round the planet too, as its place along the line is
+ 		var a: float = vx / r
+-		vx = (r + wy) * sin(a)
+-		wz *= (r + wy) / r
+-		wy = (r + wy) * cos(a) - r
++		var b: float = (wz + fz) / r
++		var h: float = r + wy
++		vx = h * cos(b) * sin(a)
++		wy = h * cos(b) * cos(a) - r
++		wz = h * sin(b) - fz
+ 	var vy: float = wy - yc
+ 	var vz: float = wz - zc
+ 	var dz: float = maxf(-vy * sin(p) - vz * cos(p), 1.0)     # along the view direction (0, -sin p, -cos p)

@@ -1,0 +1,102 @@
+calm-panes, third version (v3b; Camera, 2026-12-15): the record. Patch on main 04cfa6272; checks on main 2a3163453, both data states (Orb's build state: tools/orb-state.mjs on a scratch copy; main's data: a plain copy). One Godot job at a time, below normal.
+
+== The queue
+b_two_nuo exit 0 03:42 pile_calm_check: two rows passed
+b_open_old_nuo exit 1 03:45 pile_calm_check: two rows FAILED
+b_two_num exit 0 03:47 pile_calm_check: two rows passed
+b_open_old_num exit 1 03:50 pile_calm_check: two rows FAILED
+b_scatter exit 0 03:52 
+b_apart exit 0 03:54 
+b_at4 exit 0 03:54 
+b_full_nuo exit 0 04:05 pile_calm_check: 60 checks passed
+b_tfc_nuo exit 0 04:07 target_frame_check: 36 checks passed
+b_svc_nuo exit 0 04:08 split_vision_check: 1303 checks passed
+b_full_num exit 0 04:18 pile_calm_check: 60 checks passed
+b_tfc_num exit 0 04:19 target_frame_check: 36 checks passed
+b_svc_num exit 0 04:20 split_vision_check: 1303 checks passed
+b_hvr exit 0 04:22 horde_view_read: 72 checks passed
+b_dg_nuo exit 0 04:24 
+calm-panes v3b, one player vs main nuo: identical
+b_dg_num exit 0 04:26 
+calm-panes v3b, one player vs main num: identical
+v3b done 04:26
+
+== pile_calm_check whole, nuo
+pile_calm_check: 60 checks passed
+== --two --open-old, nuo
+FAIL  two, the opening: as two part with one climbing, while the split opens each half keeps its player within 0.24 of the height of his place up and down (at most 0.20; the split opened 2 times)
+pile_calm_check: two rows FAILED
+
+== pile_calm_check whole, num
+pile_calm_check: 60 checks passed
+== --two --open-old, num
+FAIL  two, the opening: as two part with one climbing, while the split opens each half keeps its player within 0.33 of the height of his place up and down (at most 0.20; the split opened 2 times)
+pile_calm_check: two rows FAILED
+
+== Rendering's two_player_read.gd: pileon2scatter 1-16, pileon2apart 1-8 (this one, then calm_panes+curve off = main's places)
+b_scatter.log:two players, pileon2scatter, planet 7, seeds 1 to 16, 1920 ticks each, a Pile-On in every one
+b_scatter.log:as it ships: ticks [3301, 1215, 26204], the split opens 33 times
+b_scatter.log:   off [19, 17, 0], longest 6 | by the camera's own sum [19, 17, 0]
+b_scatter.log:   by height, open: 0 to 40: 0.0% of 2903 | 40 to 70: 0.0% of 8716 | 70 to 100: 0.0% of 6160 | 100 to 130: 0.0% of 9045 | 130 to 170: 0.0% of 12403 | 170 to 400: 0.0% of 13181
+b_scatter.log:   out: the camera's sum misses a drawn body by 1 px at most, nine tenths under 1
+b_scatter.log:   size: one view 8.8, 6.5, 3.5; a half 5.0, 4.8, 4.5 | together, under 7%: 5.1%, longest 39
+b_scatter.log:   covered: one view 18.4%; player one in his half 3.8%, player two 0.6% | still: one view 6%, a half 7%
+b_scatter.log:   jolts, one view over 0.5, 1, 2: [6, 3, 0], sharpest 1.53 seed 3 t657 half 1
+b_scatter.log:   jolts, opening  over 0.5, 1, 2: [198, 20, 6], sharpest 4.43 seed 11 t1443 half 1
+b_scatter.log:   jolts, open     over 0.5, 1, 2: [136, 15, 2], sharpest 2.59 seed 4 t289 half 1
+b_scatter.log:without calm_panes+curve: ticks [3947, 1298, 25475], the split opens 34 times
+b_scatter.log:   off [434, 280, 3718], longest 261 | by the camera's own sum [17, 63, 0]
+b_scatter.log:   by height, open: 0 to 40: 0.8% of 2440 | 40 to 70: 0.4% of 8293 | 70 to 100: 0.5% of 5966 | 100 to 130: 1.6% of 8993 | 130 to 170: 3.1% of 12344 | 170 to 400: 24.0% of 12914
+b_scatter.log:   out: the camera's sum misses a drawn body by 315 px at most, nine tenths under 196
+b_scatter.log:   size: one view 8.6, 4.5, 2.6; a half 4.6, 4.4, 3.8 | together, under 7%: 4.9%, longest 32
+b_scatter.log:   covered: one view 18.6%; player one in his half 15.3%, player two 0.5% | still: one view 5%, a half 0%
+b_scatter.log:   jolts, one view over 0.5, 1, 2: [10, 3, 1], sharpest 2.17 seed 11 t1458 half 1
+b_scatter.log:   jolts, opening  over 0.5, 1, 2: [394, 85, 10], sharpest 4.41 seed 3 t1062 half 1
+b_scatter.log:   jolts, open     over 0.5, 1, 2: [248, 94, 26], sharpest 6.83 seed 13 t1323 half 1
+b_apart.log:two players, pileon2apart, planet 7, seeds 1 to 8, 1920 ticks each, a Pile-On in every one
+b_apart.log:as it ships: ticks [4639, 1536, 9185], the split opens 32 times
+b_apart.log:   off [0, 0, 0], longest 0 | by the camera's own sum [0, 0, 0]
+b_apart.log:   by height, open: 0 to 40: 0.0% of 2594 | 40 to 70: 0.0% of 13664 | 70 to 100: 0.0% of 2112
+b_apart.log:   out: the camera's sum misses a drawn body by 1 px at most, nine tenths under 1
+b_apart.log:   size: one view 8.9, 8.0, 6.3; a half 5.1, 4.9, 4.8 | together, under 7%: 1.6%, longest 28
+b_apart.log:   covered: one view 5.1%; player one in his half 13.4%, player two 4.7% | still: one view 31%, a half 11%
+b_apart.log:   jolts, one view over 0.5, 1, 2: [4, 2, 0], sharpest 1.93 seed 4 t1904 half 1
+b_apart.log:   jolts, opening  over 0.5, 1, 2: [326, 66, 7], sharpest 3.23 seed 7 t1462 half 1
+b_apart.log:   jolts, open     over 0.5, 1, 2: [8, 2, 0], sharpest 1.46 seed 4 t110 half 2
+b_apart.log:without calm_panes+curve: ticks [4683, 1600, 9077], the split opens 32 times
+b_apart.log:   off [0, 548, 137], longest 28 | by the camera's own sum [0, 173, 11]
+b_apart.log:   by height, open: 0 to 40: 1.5% of 2520 | 40 to 70: 0.7% of 13530 | 70 to 100: 0.4% of 2104
+b_apart.log:   out: the camera's sum misses a drawn body by 124 px at most, nine tenths under 78
+b_apart.log:   size: one view 8.9, 7.9, 6.3; a half 5.0, 4.5, 4.4 | together, under 7%: 1.4%, longest 19
+b_apart.log:   covered: one view 5.2%; player one in his half 73.4%, player two 0.2% | still: one view 32%, a half 0%
+b_apart.log:   jolts, one view over 0.5, 1, 2: [4, 2, 0], sharpest 1.93 seed 4 t1904 half 1
+b_apart.log:   jolts, opening  over 0.5, 1, 2: [384, 90, 19], sharpest 6.47 seed 4 t1470 half 2
+b_apart.log:   jolts, open     over 0.5, 1, 2: [39, 10, 3], sharpest 4.88 seed 2 t1486 half 1
+
+== at_ticks.gd, seed 1
+seed 1 tick 786, camera 1, player 1, 49 body heights up: the camera's sum 28% across 41% down, drawn 28% across 41% down, in his picture
+seed 1 tick 786, camera 1, player 2, 52 body heights up: the camera's sum 73% across 53% down, drawn 73% across 53% down, in his picture
+seed 1 tick 786, camera 2, player 1, 49 body heights up: the camera's sum 28% across 65% down, drawn 25% across 65% down, in his picture
+seed 1 tick 786, camera 2, player 2, 52 body heights up: the camera's sum 73% across 67% down, drawn 77% across 68% down, in his picture
+seed 1 tick 810, camera 1, player 1, 53 body heights up: the camera's sum 22% across 61% down, drawn 22% across 61% down, in his picture
+seed 1 tick 810, camera 1, player 2, 53 body heights up: the camera's sum 72% across 54% down, drawn 72% across 54% down, in his picture
+seed 1 tick 810, camera 2, player 1, 53 body heights up: the camera's sum 28% across 63% down, drawn 25% across 64% down, in his picture
+seed 1 tick 810, camera 2, player 2, 53 body heights up: the camera's sum 69% across 62% down, drawn 72% across 63% down, in his picture
+seed 1 tick 840, camera 1, player 1, 53 body heights up: the camera's sum 19% across 56% down, drawn 19% across 56% down, in his picture
+seed 1 tick 840, camera 1, player 2, 53 body heights up: the camera's sum 80% across 57% down, drawn 80% across 57% down, in his picture
+seed 1 tick 840, camera 2, player 1, 53 body heights up: the camera's sum 28% across 62% down, drawn 25% across 63% down, in his picture
+seed 1 tick 840, camera 2, player 2, 53 body heights up: the camera's sum 82% across 62% down, drawn 87% across 63% down, in his picture
+seed 1 tick 890, camera 1, player 1, 53 body heights up: the camera's sum 50% across 65% down, drawn 50% across 65% down, in his picture
+seed 1 tick 890, camera 1, player 2, 53 body heights up: the camera's sum 60% across 63% down, drawn 60% across 63% down, in his picture
+seed 1 tick 890, camera 2, player 1, 53 body heights up: the camera's sum 50% across 65% down, drawn 50% across 65% down, in his picture
+seed 1 tick 890, camera 2, player 2, 53 body heights up: the camera's sum 59% across 63% down, drawn 61% across 63% down, in his picture
+
+== horde_view_read --calm
+horde_view_read: 72 checks passed
+
+== split-up reads (PAIR lines; probe.gd --pairs --new-only)
+PAIR {"blows":394,"cam":"new","edge":6.75922427905805,"en_max":10,"en_over":0.0,"en_pct":0.0767510928688224,"en_side":{"below":18,"side":18,"split":10},"flips":0.666666666666667,"gap_med":1.05994472689383,"gap_p90":3.22370747506386,"hand":0.777777777777778,"hand_max":1.5480260848999,"hard_did":38.6666666666667,"hard_not":0.0,"hb":{"0":[460,0]},"hs":{"closing":4,"one view":338,"open":4,"opening":2},"idle":18.6635802469136,"jn":1,"jr":1.5480260848999,"min":9.0,"never":0,"off":0,"off_spells":0,"off_worst":0,"open_gap":6.96748457702808,"out3":1.1081727742098,"outp":0.67686689333837,"oy":0.292784284095202,"pair":"together","psize":0.0669487689324804,"size":0.0880700043936829,"sm":1.03261553960458,"small":0.0454783067107201,"smw":62,"snaps":0.777777777777778,"split_pct":0.709876543209877,"still":41.5679012345679,"trav_did":7.13852752267515,"trav_not":0.0986609547228708,"turn_did":11.7777777777778,"turn_not":0.111111111111111,"ui":0.309100736436727,"uimap":0.0118235254374704,"viol_did":0.222222222222222,"viol_not":0.0,"vs":{"closing":1,"opening":1},"where":{},"why":{"?":3},"zoom":1.74505160781375}
+PAIR {"blows":459,"cam":"new","edge":11.9353010869005,"en_max":13,"en_over":0.0,"en_pct":0.67593504347681,"en_side":{"below":11,"side":38,"split":356},"flips":13.0,"gap_med":2.42463107936007,"gap_p90":35.5839832517008,"hand":9.88888888888889,"hand_max":1.70618462562561,"hard_did":57.7777777777778,"hard_not":0.0,"hb":{"0":[20824,0]},"hs":{"closing":51,"one view":290,"open":157,"opening":22},"idle":13.966049382716,"jn":8,"jr":3.34621667861938,"min":9.0,"never":0,"off":0,"off_spells":0,"off_worst":0,"open_gap":26.0731707881182,"out3":1.26204090042755,"outp":0.710863854118374,"oy":0.41209498789471,"pair":"split up","psize":0.0627979064864963,"size":0.0809875051005374,"sm":1.53505382990779,"small":0.0393759955962499,"smw":57,"snaps":10.0,"split_pct":32.1358024691358,"still":20.4043209876543,"trav_did":15.1107239941152,"trav_not":0.253798022942385,"turn_did":24.7777777777778,"turn_not":0.222222222222222,"ui":0.655664695548903,"uimap":0.0544325407625504,"viol_did":2.22222222222222,"viol_not":0.0,"vs":{"closing":7,"open":2,"opening":11},"where":{},"why":{"?":59},"zoom":8.3156912414153}
+PAIR {"blows":408,"cam":"new","edge":7.36217614945249,"en_max":6,"en_over":0.0,"en_pct":0.0631134880167417,"en_side":{"below":18,"side":20},"flips":0.666666666666667,"gap_med":0.936339360183726,"gap_p90":3.17374523503124,"hand":1.0,"hand_max":0.874183773994446,"hard_did":38.3333333333333,"hard_not":0.0,"hb":{"0":[488,0]},"hs":{"closing":4,"one view":334,"open":5,"opening":2},"idle":18.2746913580247,"jn":0,"jr":0.910786151885986,"min":9.0,"never":0,"off":0,"off_spells":0,"off_worst":0,"open_gap":9.77797095086891,"out3":1.19599861150557,"outp":0.804695635709552,"oy":0.236675186973398,"pair":"together","psize":0.0637419277703419,"size":0.0869624780198059,"sm":1.01928113856543,"small":0.0450226664543152,"smw":62,"snaps":0.333333333333333,"split_pct":0.753086419753086,"still":42.4907407407407,"trav_did":7.26231912127205,"trav_not":0.109916332431557,"turn_did":12.8888888888889,"turn_not":0.333333333333333,"ui":0.526492851135408,"uimap":0.0521446593776283,"viol_did":0.444444444444444,"viol_not":0.0,"vs":{"closing":2,"open":1,"opening":1},"where":{},"why":{"?":3},"zoom":1.82834001089191}
+PAIR {"blows":423,"cam":"new","edge":10.1022750991442,"en_max":16,"en_over":0.111111111111111,"en_pct":0.891244535219351,"en_side":{"below":25,"side":36,"split":467},"flips":13.6666666666667,"gap_med":2.43232694281692,"gap_p90":37.9810966486476,"hand":12.0,"hand_max":2.1198205947876,"hard_did":58.2222222222222,"hard_not":0.0,"hb":{"0":[21378,0]},"hs":{"closing":58,"one view":305,"open":145,"opening":16},"idle":13.7098765432099,"jn":14,"jr":2.92322540283203,"min":9.0,"never":0,"off":0,"off_spells":0,"off_worst":0,"open_gap":26.513784858846,"out3":1.16364015863077,"outp":0.464412439991651,"oy":0.459194322688374,"pair":"split up","psize":0.0620117067270209,"size":0.0805872010600593,"sm":2.22813608849927,"small":0.034195352345705,"smw":55,"snaps":10.1111111111111,"split_pct":32.9907407407407,"still":18.320987654321,"trav_did":15.4549434390303,"trav_not":0.319034447890112,"turn_did":23.8888888888889,"turn_not":0.111111111111111,"ui":0.672156356962151,"uimap":0.0198422540800635,"viol_did":1.77777777777778,"viol_not":0.0,"vs":{"closing":7,"open":1,"opening":8},"where":{},"why":{"?":62},"zoom":9.27409410556235}
+PAIR {"blows":600,"cam":"new","edge":10.3640776699029,"en_max":17,"en_over":0.0833333333333333,"en_pct":0.901521237392092,"en_side":{"below":33,"side":32,"split":642},"flips":7.91666666666667,"gap_med":5.44535743585943,"gap_p90":41.0847966774879,"hand":6.25,"hand_max":0.896322846412659,"hard_did":58.0833333333333,"hard_not":0.0,"hb":{"0":[5509,0],"1":[22092,0],"2":[18841,7],"3":[9328,6],"4":[2428,0],"5":[24,0]},"hs":{"closing":52,"one view":218,"open":426,"opening":1},"idle":12.8888888888889,"jn":20,"jr":7.17426061630249,"min":12.0,"never":0,"off":33,"off_spells":4,"off_worst":10,"open_gap":24.1755639573617,"out3":1.13268608414239,"outp":0.436893203883495,"oy":0.622977346278317,"pair":"split up","psize":0.0533863776723135,"size":0.0647675478675529,"sm":2.18446601941748,"small":0.0397381683190664,"smw":41,"snaps":9.66666666666667,"split_pct":67.3865740740741,"still":9.62037037037037,"trav_did":16.5497638958053,"trav_not":0.491713291855405,"turn_did":21.5,"turn_not":0.0833333333333333,"ui":0.857404161268196,"uimap":0.0876457587074156,"viol_did":1.58333333333333,"viol_not":0.0,"vs":{"closing":16,"open":3},"where":{"closing":20,"opening":13},"why":{"?":52},"zoom":5.92534628444646}

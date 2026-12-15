@@ -275,6 +275,7 @@ func _ready() -> void:
 	# they stay off.
 	split_rig.swing_view = CamPlaces.piece("swingView") and RenderTileGround.on
 	split_rig.peak_launch = CamPlaces.piece("peakLaunch") and RenderTileGround.on
+	split_rig.curve = split_rig.curve and RenderTileGround.on   # (the strip ground is flat: docs/camera/curve.md)
 	split_rig.launch_director = CamPlaces.piece("launchDirector")
 	split_rig.close_brawl = CamPlaces.piece("closeBrawl")
 	split_rig.readable = CamPlaces.piece("readable")
