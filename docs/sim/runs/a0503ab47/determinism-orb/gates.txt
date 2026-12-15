@@ -1,0 +1,87 @@
+determinism.gd in Orb's full state (docs/sim/pending/determinism-host-input), 2026-12-14.
+Trees of a0503ab47. m: main's data. o: Orb's full state (tools/orb-state.mjs: 26 keys of 23 rows). oh: o with the Pile-On row (data/fight/horde.json enabled) back to false.
+fo, fm: o and m with the patch. Headless, below normal, a new data folder each, 1 to 3 processes, on a PC other sessions were using.
+
+== The check as it is, in Orb's full state (o_det)
+seed 12345: 5 checkpoints to tick 300, final 762a46d066098a4c
+  60 Hz        DIFFERS: first at tick 60 (840bf0c5df4b6f1f vs 173df5ffad542447)
+  144 Hz       DIFFERS: first at tick 60 (840bf0c5df4b6f1f vs 173df5ffad542447)
+  jitter       DIFFERS: first at tick 60 (840bf0c5df4b6f1f vs 173df5ffad542447)
+  jitter again DIFFERS: first at tick 60 (840bf0c5df4b6f1f vs 173df5ffad542447)
+determinism FAILED
+gate: bash --seeds=12345 --ticks=300: no SCRIPT ERROR lines
+
+== The probe of the two starts (scripts/det_probe.gd.txt)
+-- o_probe
+PURE setup {"planet":7,"planetGen":3,"touch":3}, who {}
+HOST setup {"assists":[[],[]],"planet":7,"planetGen":3,"touch":3,"v2":[true,true]}
+PURE flags: horde true, fighters 9 ["ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai"], planetGen 3, stage false, powerOn true, fleeOn true, wellOn true, kickOn true, flightOn false, v2 [false, false, false, false, false, false, false, false, false]
+HOST flags: horde true, fighters 9 ["ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai"], planetGen 3, stage false, powerOn true, fleeOn true, wellOn true, kickOn true, flightOn false, v2 [true, true, false, false, false, false, false, false, false]
+PART at tick 1 (host 1): 24210 and 24210 numbers, first differing at 217: false against true; around: [0.0, 0.0, 0.0, false, -1.0, 0.0, false, -1, -100000, 0] | [0.0, 0.0, 0.0, false, -1.0, 0.0, true, -1, -100000, 0]
+  fighter 0: pure x 76350.000 y 30000.000 free hp 1600.00 | host x 76350.000 y 30000.000 free hp 1600.00
+PROBE: parted at tick 1
+-- o_probe_host
+PURE setup {"assists":[[],[]],"planet":7,"planetGen":3,"touch":3,"v2":[true,true]}, who {"p1":true,"p2":true}
+HOST setup {"assists":[[],[]],"planet":7,"planetGen":3,"touch":3,"v2":[true,true]}
+PURE flags: horde true, fighters 9 ["ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai"], planetGen 3, stage false, powerOn true, fleeOn true, wellOn true, kickOn true, flightOn false, v2 [true, true, false, false, false, false, false, false, false]
+HOST flags: horde true, fighters 9 ["ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai", "ai"], planetGen 3, stage false, powerOn true, fleeOn true, wellOn true, kickOn true, flightOn false, v2 [true, true, false, false, false, false, false, false, false]
+PROBE: the same for 200 ticks
+-- m_probe
+PURE setup {"planet":7,"planetGen":3,"touch":3}, who {}
+HOST setup {"assists":[[],[]],"planet":7,"planetGen":3,"touch":3,"v2":[true,true]}
+PURE flags: horde false, fighters 2 ["ai", "ai"], planetGen 3, stage false, powerOn true, fleeOn false, wellOn false, kickOn true, flightOn false, v2 [false, false]
+HOST flags: horde false, fighters 2 ["ai", "ai"], planetGen 3, stage false, powerOn true, fleeOn false, wellOn false, kickOn true, flightOn false, v2 [true, true]
+PROBE: the same for 200 ticks
+
+== The Pile-On row back off, the check as it is (oh_det)
+seed 12345: 5 checkpoints to tick 300, final 447edc24eef0cf3d
+  60 Hz        same as the sim alone
+  144 Hz       same as the sim alone
+  jitter       same as the sim alone
+  jitter again same as the sim alone
+determinism passed
+gate: bash --seeds=12345 --ticks=300: no SCRIPT ERROR lines
+
+== With the patch
+-- fo_det
+seed 12345: 90 checkpoints to tick 5400, final 636b428607f1caa4
+  60 Hz        same as the sim alone
+  144 Hz       same as the sim alone
+  jitter       same as the sim alone
+  jitter again same as the sim alone
+seed 4: 90 checkpoints to tick 5400, final 07e0c12fa5380c6a
+  60 Hz        same as the sim alone
+  144 Hz       same as the sim alone
+  jitter       same as the sim alone
+  jitter again same as the sim alone
+determinism passed
+gate: bash res://render/tools/determinism.gd --: no SCRIPT ERROR lines
+-- fm_det
+seed 12345: 90 checkpoints to tick 5400, final 3281c6876088adea
+  60 Hz        same as the sim alone
+  144 Hz       same as the sim alone
+  jitter       same as the sim alone
+  jitter again same as the sim alone
+seed 4: 90 checkpoints to tick 5400, final 88b4ebd6b45ece89
+  60 Hz        same as the sim alone
+  144 Hz       same as the sim alone
+  jitter       same as the sim alone
+  jitter again same as the sim alone
+determinism passed
+gate: bash res://render/tools/determinism.gd --: no SCRIPT ERROR lines
+-- fo_neg
+seed 12345: 10 checkpoints to tick 600, final db4841f2836e0474
+  60 Hz        DIFFERS: first at tick 360 (0d703afa18ef7e98 vs 5ef49e03744129db)
+  144 Hz       DIFFERS: first at tick 180 (9aaf476444d137e7 vs 16e3c0a91668ca6b)
+  jitter       DIFFERS: first at tick 480 (8e38e9e43bb77f83 vs 528d4b7961bae26c)
+  jitter again DIFFERS: first at tick 480 (8e38e9e43bb77f83 vs 528d4b7961bae26c)
+determinism FAILED
+gate: bash --seeds=12345 --ticks=600: no SCRIPT ERROR lines
+o_det: exit 1 in 83 s; FAIL 0; script errors 0; 
+o_probe: exit 0 in 51 s; FAIL 0; script errors 0; 
+o_probe_host: exit 0 in 62 s; FAIL 0; script errors 0; 
+m_probe: exit 0 in 61 s; FAIL 0; script errors 0; 
+fo_det: exit 0 in 602 s; FAIL 0; script errors 0; 
+fm_det: exit 0 in 576 s; FAIL 0; script errors 0; 
+oh_det: exit 0 in 89 s; FAIL 0; script errors 0; 
+fo_neg: exit 1 in 101 s; FAIL 0; script errors 0; 
