@@ -1,0 +1,13 @@
+import sys
+p='<tree>/data/fight/horde.json'
+s=open(p,encoding='utf8',newline='').read()
+L={
+ 'refill':[('"respawn": {"ticks": 30, "spawnBh": 40, "speedMul": 2.0,','"respawn": {"ticks": 2, "spawnBh": 40, "speedMul": 3.2,')],
+ 'push':[('"worth": 3, "speedMul": 0.35,','"worth": 3, "speedMul": 0.8,'),('"worth": 6, "speedMul": 0.3,','"worth": 6, "speedMul": 0.7,'),('"worth": 4, "speedMul": 0.35,','"worth": 4, "speedMul": 1.0,')],
+ 'ticks2':[('"respawn": {"ticks": 30, "spawnBh": 40, "speedMul": 2.0,','"respawn": {"ticks": 2, "spawnBh": 40, "speedMul": 2.0,')],
+ 'ticks12':[('"respawn": {"ticks": 30, "spawnBh": 40, "speedMul": 2.0,','"respawn": {"ticks": 12, "spawnBh": 40, "speedMul": 2.0,')],
+ 'gap':[('"twoPlayers": {"toughMul": 1.0, "gapMul": 0.8}','"twoPlayers": {"toughMul": 1.0, "gapMul": 0.5}')],
+}
+for a,b in L[sys.argv[1]]:
+    assert s.count(a)==1, a; s=s.replace(a,b)
+open(p,'w',encoding='utf8',newline='').write(s); print('lever', sys.argv[1], 'on the new pack')

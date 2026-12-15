@@ -1,0 +1,37 @@
+import json, sys, statistics as st
+N='<log dir>/'
+def load(name):
+    out=[]
+    for line in open(N+name+'.log',encoding='utf8',errors='replace'):
+        if line.startswith('PILE {'):
+            out.append(json.loads(line[5:]))
+    return out
+def pct(a,b): return 100.0*a/b if b else 0.0
+for name in sys.argv[1:]:
+    rs=load(name)
+    if not rs: print(name,'no runs'); continue
+    mins=[r['runT']/3600.0 for r in rs]
+    print('== %s: %d seeds, run %.2f min (%.2f to %.2f), over %s, waves %s' % (name,len(rs),st.mean(mins),min(mins),max(mins),[r['over'] for r in rs],[r['wave'] for r in rs]))
+    fel=[r['felled'] for r in rs]
+    print('   felled %.1f a run, %.1f a minute' % (st.mean(fel), st.mean([r['felled']/(r['runT']/3600.0) for r in rs])))
+    for s in range(2):
+        hit=[r['packS'][s].get('hit',0)/(r['runT']/3600.0) for r in rs]
+        allo={}
+        for r in rs:
+            for k,v in r['packS'][s].items(): allo[k]=allo.get(k,0)+v
+        wind=[r['windS'][s]/(r['runT']/3600.0) for r in rs]
+        lost=[r['lost'][s] for r in rs]
+        downs=[r['downs'][s] for r in rs]
+        d=[sum(r['distS'][s][i] for r in rs) for i in range(5)]; dt=sum(d)
+        ph=[sum(r['phaseS'][s][i] for r in rs) for i in range(4)]; pt=sum(ph)
+        nr=sum(r['noReachS'][s] for r in rs); wt=sum(r['waveT'] for r in rs)
+        print('   seat %d: blows landed %.2f a min (%.2f to %.2f); wind-ups %.1f a min; outcomes %s; health lost %.0f%% (%.0f to %.0f), downs %s' % (s+1,st.mean(hit),min(hit),max(hit),st.mean(wind),dict(sorted(allo.items())),100*st.mean(lost),100*min(lost),100*max(lost),downs))
+        print('           its bodies: <2 bh %.0f%%, 2-4 %.0f%%, 4-8 %.0f%%, 8-19 %.0f%%, 19+ %.0f%%; circling %.0f%%, winding %.0f%%, open %.0f%%, reeling %.0f%%; nobody in lunge reach %.0f%% of wave time' % tuple([pct(x,dt) for x in d]+[pct(x,pt) for x in ph]+[pct(nr,wt)]))
+    if 'early' in rs[0]:
+        e=[r['early'][0]+r['early'][1] for r in rs]; w=[r['earlyWind'][0]+r['earlyWind'][1] for r in rs]
+        print('   first 1.7 min, both seats: pack blows that came due %s (mean %.1f); wind-ups begun %s' % (e, st.mean(e), w))
+    if 'near8S' in rs[0]:
+        wt=sum(r['waveT'] for r in rs)
+        for s in range(2):
+            a=sum(r['near8S'][s] for r in rs); b=sum(r['freeNoneS'][s] for r in rs); c=sum(r['nearNoLaneS'][s] for r in rs)
+            print('   seat %d of wave time: nearest own body within 8 bh %.0f%%; a lane free and no circling own body within 8 bh %.0f%%; own body within 8 bh and no lane free %.0f%%' % (s+1, pct(a,wt), pct(b,wt), pct(c,wt)))

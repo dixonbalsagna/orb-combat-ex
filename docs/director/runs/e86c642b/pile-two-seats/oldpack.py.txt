@@ -1,0 +1,11 @@
+import re
+p='<tree>/data/fight/horde.json'
+s=open(p,encoding='utf8',newline='').read()
+rep=[('"fodder":    {"fighter": "REFERENCE", "worth": 3, "speedMul": 0.35,','"fodder":    {"fighter": "REFERENCE", "worth": 3, "speedMul": 0.8,'),
+('"bruiser":   {"fighter": "REFERENCE", "worth": 6, "speedMul": 0.3,','"bruiser":   {"fighter": "REFERENCE", "worth": 6, "speedMul": 0.7,'),
+('"speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 0.35,','"speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 1.0,'),
+('"farFlatOut": true,','"farFlatOut": false,'),('"entryEaseTicks": 8,','"entryEaseTicks": 0,'),
+('"respawn": {"ticks": 30, "spawnBh": 40, "speedMul": 2.0,','"respawn": {"ticks": 2, "spawnBh": 40, "speedMul": 3.2,')]
+for a,b in rep:
+    assert s.count(a)==1, a; s=s.replace(a,b)
+open(p,'w',encoding='utf8',newline='').write(s); print('old pack in ci1 (Orb state otherwise)')
