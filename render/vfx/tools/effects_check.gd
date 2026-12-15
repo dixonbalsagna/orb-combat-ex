@@ -234,6 +234,7 @@ func _run() -> void:
 	_beam_detail()
 	_beam_carry()
 	_horde_fx()
+	_arrival_streak()
 	_mark_heading()
 	_horde_half()
 	_horde_carry()
@@ -9379,6 +9380,7 @@ func _horde_carry() -> void:
 	h2.reset(S, 5)
 	h2.press_enabled = true
 	h2.horde.on_events(S, [cue.call("horde_arrive", "fodder", 2, 0)], false, null)
+	S.fighters[5].hd.phase = 1      # an arriving body: its streak follows the entrance, which ends when the phase leaves 1
 	_tick(S, h2, evs)
 	_check(h2.horde.arrivals.size() == 1 and h2.horde.arrivals[0].slot == 5, "from the sim's cue the hub moves it: the entrance streak runs on at slot 5")
 	view.update(hub, host, 1.0, S.fighters[5].x, 0.7, 4000.0)
@@ -9574,6 +9576,59 @@ func _mark_heading() -> void:
 		f.x = SimWrap.wrap(f.x - step_per_tick)
 		_tick(S, hub, [])
 	_check(absf(ts.hdir.dot(Vector2(-1.0, 0.0))) > 0.98, "after a reversal it runs along the new heading")
+
+
+## The entrance streak follows the entrance: a slower arrival is drawn to its end, not for the design's 16 ticks.
+func _arrival_streak() -> void:
+	print("horde: the entrance streak follows the entrance")
+	var run := func(speed_mul: float) -> Array:
+		var keep: float = float(SimHorde.data().respawn.speedMul)
+		SimHorde.data().respawn.speedMul = speed_mul
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+		var hub := VfxHub.new()
+		hub.reset(S, 3)
+		var k: int = -1
+		var born: int = -1
+		var last_streak: int = -1
+		var ended_phase: int = -1
+		for t in range(900):
+			SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+			var evs: Array = S.out.fx.duplicate()
+			hub.consume(S, evs)
+			for e in evs:
+				if k < 0 and String(e.type) == "cue" and String(e.kind) == "horde_arrive":
+					k = int(e.actor)
+					born = t
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if k >= 0:
+				var live: bool = false
+				for a in hub.horde.arrivals:
+					if a.slot == k:
+						live = true
+				if live:
+					last_streak = t
+				elif t > born + 2:
+					ended_phase = int(S.fighters[k].hd.phase)
+					break
+		SimHorde.data().respawn.speedMul = keep
+		return [last_streak - born, ended_phase, born]
+	var fast: Array = run.call(3.2)
+	var slow: Array = run.call(1.6)
+	_check(fast[2] >= 0 and slow[2] >= 0, "an entrance is made in both runs (ticks %d and %d)" % [fast[2], slow[2]])
+	_check(slow[0] > fast[0] + 8 and slow[0] > 16, "a slower entrance is followed longer: %d ticks, against %d at the data's speed" % [slow[0], fast[0]])
+	_check(slow[1] != 1 and fast[1] != 1, "and it ends when the body has stopped arriving (its phase is %d, then %d)" % [slow[1], fast[1]])
+	_check(slow[0] < VfxHorde.ARRIVE_MAX_TICKS, "within the ceiling (%d of %d ticks)" % [slow[0], int(VfxHorde.ARRIVE_MAX_TICKS)])
+	# a body with no horde state (a mock) keeps the design's 16 ticks
+	var S2 := SimCore.createSim()
+	SimCore.newMatch(S2, 4, {"p1": true, "p2": true}, {"horde": false})
+	var h2 := VfxHorde.new()
+	var cue := VfxMock.ev("cue", {"kind": "horde_arrive", "text": "fodder", "actor": 1.0})
+	h2.on_events(S2, [cue], false, null)
+	for t in range(20):
+		h2.step(S2, false)
+	_check(h2.arrivals.is_empty(), "a body with no horde state keeps the design's 16 ticks")
 
 
 func _horde_fx() -> void:

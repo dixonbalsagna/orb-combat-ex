@@ -1,0 +1,14 @@
+arrival-streak run record (VFX, 2026-12-14). Base 04cfa6272 (re-cut of the c90b2d86 record: the effects_check call moved so it sits beside the landed speed-lines-heading rows). Patch docs/vfx/pending/arrival-streak/apply.patch, sha1 prefix e0f2c97c, no CRLF.
+git apply --check: passes. Godot 4.7.2 headless through tools/godot-run.sh, scratch copies, one run at a time.
+
+effects_check, clean tree of main plus the patch: exit 0, 1396 ok, 0 FAIL, 0 script errors (1391 before; 5 new rows).
+New section "horde: the entrance streak follows the entrance", on the real sim (respawn.speedMul set for the run and put back): an entrance is made in both runs; at speedMul 1.6 the streak is followed 27 ticks, at the data's 3.2 it is 13; it ends when the body's phase leaves 1; within the 90-tick ceiling; a body with no horde state keeps the design's 16 ticks.
+One landed row, carry-fx's "from the sim's cue the hub moves it: the entrance streak runs on at slot 5", fed an arrival for a body in phase 6; the streak now ends with the entrance, so the row sets that body's phase to 1 (an arriving body).
+Control (the entrance rule off, the 16 ticks as before), the new section only: 2 FAIL (followed longer: 15 against 15; ends when it stops arriving: phase 1).
+
+Still pair, web builds of main with and without the change, scratch capture scenario, one player Pile-On from the start, seed 12345, 960x540, HUD hidden, respawn.speedMul 1.6 in both scratch copies (Game Design's slower arrival is not on main):
+  8 of 130 frames differ in each mode (ticks 49 to 88): the bands behind an arriving body, where the old streak had already gone. At the data's speed the two builds differ by the same bands in the last 3 ticks only.
+  Stills show fighters and are not in the repo.
+
+Flash readings (tools/flash/analyse-frames.js --dips, 960x540 clips read at 480x270), before and after, both modes: general 2.5, red 0, area 2.5, 2 s memory 0.5, dips 0: PASS, identical before and after (the clip is the Pile-On's opening; the change adds two thin bands).
+Legal's sentence: an automated flash check based on WCAG 2.3.1, run on recorded gameplay, found no failure; this is not a clearance.

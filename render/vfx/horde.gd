@@ -27,8 +27,15 @@ class Arrival:
 	var sx: float = 0.0          # where it came in (world x, y at the cue)
 	var sy: float = 0.0
 	var age: float = 0.0
-	var life: float = 16.0
+	var life: float = 16.0       # the design's 16 ticks: the whole entrance when the body has no horde state (a mock); for a horde body the entrance itself rules, up to ARRIVE_MAX_TICKS
 	var col: Color = Color.WHITE
+	var px: float = 0.0          # where the body was last tick (x, y), for its speed
+	var py: float = 0.0
+	var spd: float = 0.0         # units it moved in the last tick
+	var peak: float = 0.0        # the most it has moved in a tick: the entrance's cruising speed
+
+## The longest an entrance is followed (a horde body that is still arriving): well past the design's 16 ticks, so a slower arrival is drawn to its end.
+const ARRIVE_MAX_TICKS: float = 90.0
 
 ## One fall's marks.
 class Fall:
@@ -120,7 +127,18 @@ func step(S: SimState, frozen: bool) -> void:
 		var a: Arrival = arrivals[i]
 		a.age += 1.0
 		var gone: bool = a.slot < 0 or a.slot >= S.fighters.size() or S.fighters[a.slot].get("out") == true
-		if a.age >= a.life or gone:
+		var over: bool = a.age >= a.life
+		if not gone:
+			var b = S.fighters[a.slot]
+			var hd = b.get("hd")
+			if hd != null:
+				# A horde body is arriving while its phase is 1 (sim/director/horde.gd): the streak follows the entrance, whatever its speed, and ends when the body stops arriving.
+				over = int(hd.phase) != 1 or a.age >= ARRIVE_MAX_TICKS
+			a.spd = Vector2(SimWrap.sdx(a.px, float(b.x)), float(b.y) - a.py).length()
+			a.peak = maxf(a.peak, a.spd)
+			a.px = float(b.x)
+			a.py = float(b.y)
+		if over or gone:
 			arrivals.remove_at(i)
 		else:
 			i += 1
@@ -149,6 +167,8 @@ func on_events(S: SimState, events: Array, reduced: bool, debris) -> void:
 					a.slot = slot
 					a.sx = float(S.fighters[slot].x)
 					a.sy = float(S.fighters[slot].y)
+					a.px = a.sx
+					a.py = a.sy
 					a.life = p("arrive", "life")
 					a.col = VfxPress.lane_of(S, slot)
 					arrivals.append(a)

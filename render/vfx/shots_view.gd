@@ -1649,6 +1649,8 @@ func _horde(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float,
 			continue
 		var back: Vector2 = -dv / dist
 		var slow: float = smoothstep(0.65, 1.0, u)      # the entrance slows at its end: the bands shorten and fade only then, so they are at full strength when the body comes into the picture
+		if ar.peak > 1.0:
+			slow = 1.0 - smoothstep(0.35, 0.8, ar.spd / ar.peak)      # a horde body: by its own speed, not by the clock, so a slower entrance is drawn all the way in
 		var ln: float = minf(dist, VfxHorde.p("arrive", "trail_bh") * bh) * (1.0 - 0.5 * slow)
 		var az: float = host.fighter_z(ar.slot, a) + Z_FX - 12.0
 		var col: Color = ar.col.lightened(0.12)
