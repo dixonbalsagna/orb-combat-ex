@@ -47,6 +47,6 @@ A throwaway tree of main with the stick-charge patches, put in Orb's full state 
 
 Resumable: a STOP file in the out folder ends it (its children are stopped by their own ids), and the same line goes on. Start with one match an arm.
 
-## A gap in my two older readers
+## The gap in my two older readers: closed
 
-With `grab_charge` on, a charge carried out of a brawl can end with no wind-up end: a dodge or guard (B sends only `charge_drop`), "something took him" (no cue), a burst or an exchange of his own (no cue). `combat_core.gd` and `charge_trace.gd` then drop that charge or leave it open. **So the interrupted share of the 28 November batch may be low.** It does not affect these players' tables. To fix in the two readers after Encounter's grant has landed.
+With `grab_charge` on, a charge carried out of a brawl can end with no wind-up end. `combat_core.gd` now reads those (a `charge_drop` cue, or nothing left in the sim's state for 3 ticks); the 28 November batch read again gives 8.0% and 9.4% interrupted, not 5.3% and 6.6%: [charge-reread-2026-11-28.md](charge-reread-2026-11-28.md). `charge_trace.gd` got the `charge_drop` end with Encounter's earlier grant; it still reads no state-only ends.

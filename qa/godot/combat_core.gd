@@ -17,6 +17,7 @@ var _charge: Array = [null, null]       # the heavy charge each side has up: its
 var _gather: Array = [null, null]       # the stick beam gather each side has up
 var _acts: Array = [[], []]             # what each side did to the other of late: [tick, what]
 var _prev: Array = [null, null]         # each fighter's last position, for the second count of flying away (from positions, not velocity)
+var _gone: Array = [0, 0]               # ticks a side's open charge has been nowhere in the sim's state (not winding, in place or closing in): a charge that ended with no cue
 
 
 func start() -> void:
@@ -26,6 +27,7 @@ func start() -> void:
 	_gather = [null, null]
 	_acts = [[], []]
 	_prev = [null, null]
+	_gone = [0, 0]
 
 
 func _gap(S: SimState, a, b) -> Vector3:
@@ -87,6 +89,8 @@ func feed(S: SimState) -> void:
 				_charge[who].flash = true
 			elif k == "windup" and x == "end" and _charge[who] != null:
 				ends.append([who, int(e.k), String(e.reason)])
+			elif k == "charge_drop" and _charge[who] != null:
+				ends.append([who, 5 if x == "reach" else 6, ""])   # a charge carried out of a brawl ends with this cue and no wind-up end (the November reader dropped these)
 			elif k == "beam_charge" and x == "start":
 				_gather[who] = {"side": who, "t": t, "fired": false}
 			elif k == "beam_charge" and x == "end" and _gather[who] != null:
@@ -103,12 +107,29 @@ func feed(S: SimState) -> void:
 				_m.struggles.append({"by": who, "t": t, "winner": -2, "how": ""})
 		elif e.type == "beam_outcome":
 			_m.beamOut.append([int(e.actor), str(e.kind)])
+	# a charge that is nowhere in the sim's state for 3 ticks and was ended by no cue (taken by a blow, a burst or an exchange of the rival's): the other way a carried charge ends silently
+	for i in range(2):
+		if _charge[i] == null:
+			_gone[i] = 0
+			continue
+		var ended: bool = false
+		for en in ends:
+			ended = ended or en[0] == i
+		if ended:
+			continue
+		var fi = S.fighters[i]
+		if not DirBrawl.winding(S, fi).is_empty() or DirBrawl.inPlace(fi) or DirBands.pending(fi):
+			_gone[i] = 0
+		else:
+			_gone[i] += 1
+			if _gone[i] >= 3:
+				ends.append([i, 3, "no cue"])
 	for en in ends:
 		var who: int = en[0]
 		var how: int = en[1]
 		var c: Dictionary = _charge[who]
 		c.end = t
-		c.how = ["dropped himself (%s)" % String(en[2]), "released", "stopped by a blow" + ((" (%s)" % String(en[2])) if String(en[2]) != "" else ""), "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed"][how] if how >= 0 and how <= 4 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
+		c.how = ["dropped himself (%s)" % String(en[2]), "released", "stopped by a blow" + ((" (%s)" % String(en[2])) if String(en[2]) != "" else ""), "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed", "let go out of reach outside the brawl", "dropped by his own dodge or guard outside the brawl"][how] if how >= 0 and how <= 6 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"
 		var cause: String = ""
 		for a in _acts[1 - who]:
 			if int(a[0]) >= t - CAUSE_WINDOW:
@@ -116,6 +137,8 @@ func feed(S: SimState) -> void:
 				if cause == "grab":
 					break
 		c.cause = cause if cause != "" else "nothing of the rival's seen"
+		if how == 3 and String(en[2]) == "no cue":
+			c.silent = true   # seen only in the sim's state, no cue named it
 		_m.charges.append(c)
 		_charge[who] = null
 	for i in range(2):
