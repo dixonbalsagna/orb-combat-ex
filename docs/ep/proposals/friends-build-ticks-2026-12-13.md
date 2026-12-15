@@ -1,12 +1,12 @@
 # What your friends' build carries: a new draft for Orb's ticks
 
-**From Orb's stand-in, 13 December 2026, for the EP.** Made with AI assistance. It replaces Game Design's page of 9 December, which listed 13 switches; today there are 20, plus the three a home-network copy adds. The EP places it; I don't write to homework.
+**From Orb's stand-in, 13 December 2026, for the EP. Rows 12 and 14 to 21 redrafted on 14 December, after Orb played Pile-On alone.** Made with AI assistance. It replaces Game Design's page of 9 December, which listed 13 switches; today there are 20, plus the three a home-network copy adds. The EP places it; I don't write to homework.
 
 **How I built it:**
 - One plain line for each of the 20 rows in `tools/trial-switches.json`, from each row's own "what" line, plus Pile-On, the planet dials and network play.
 - Grouped as Orb meets them, not by owner.
 - "You and it" says whether Orb has played it and what Orb said, with the date, from `docs/ep/vision.md`. Where I found nothing, it says so.
-- Every guess is mine and is marked as a guess. Rows that tonight's play decides say "after tonight".
+- Every guess is mine and is marked as a guess. Rows that waited on Orb's play now carry Orb's words of 14 December.
 - To fit ten minutes, Orb answers only where they disagree with the guess.
 
 **For you to check before placing it:**
@@ -49,31 +49,31 @@ Your own copies of the game have a lot switched on that the plain game doesn't. 
 | ---: | :--- | :--- | :--- |
 | 9 | **A calmer chase.** When a fighter flies from a big hit, the picture follows at an easy pace and never loses anyone | 22 October: you asked that every camera move be smooth. On in your copies; nothing from you on it | **Keep** |
 | 10 | **A calmer screen.** The split and the close-up strips change at most once a second | On in your copies; nothing from you on it | **Keep** |
-| 11 | **The heavier hit sounds** | 16 October: you asked for brawl sounds that are lower and chunkier, not tinny. These are in the copy you play. Tonight's "Listen" covers three of them | **Keep**, after tonight's listen |
-| 12 | **Music** | You heard it for the first time on 13 December, in the copy you play: a placeholder, made with AI, until there's a real track. Nothing from you on it yet | **After tonight.** This is number 3 on "three quick choices": no music, tonight's placeholder, or wait for a real track |
+| 11 | **The heavier hit sounds** | 16 October: you asked for brawl sounds that are lower and chunkier, not tinny. These are in the copy you play. The "Listen" page covers three of them, and it is still open | **Keep.** Your "Listen" answers can change those three afterwards |
+| 12 | **Music** | 14 December: "music is catchy." What you heard is a placeholder, made with AI, until there's a real track | **Keep,** the placeholder. Say if you'd rather your friends had no music, or waited for a real track |
 | 13 | **The glow you found in the energy toy,** worn by your fighter | 27 November, of the toy's version: "extremely satisfied". Not judged in the game | **Keep.** This is number 1 on "three quick choices" |
 
 ## Pile-On
 
-These wait for tonight. If tonight's answers are good, the guess for all six is **keep**.
+You played Pile-On alone on 14 December and came away pleased, with one large reservation: it was too fast to follow. So the guess is that Pile-On goes to your friends once the speed is tuned and you've said you can follow it, and that everything else in this table goes with it.
 
 | # | What your friend would feel | You and it | Guess |
 | ---: | :--- | :--- | :--- |
-| 14 | **Pile-On itself,** for one player | 10 December: you liked it, above all knocking weak enemies into buildings with heavies (as the EP relayed it; not your exact words) | **After tonight** |
-| 15 | **You keep your target** until you change it | New since you last played. Tonight's question 2 | **After tonight** |
-| 16 | **The calm picture,** one player | 10 December, of the old one: "absolutely untenable". This is the answer to that. Tonight's question 1 | **After tonight** |
-| 17 | **Rooftop smashes** | New since you last played. Tonight's question 6 | **After tonight** |
-| 18 | **Towns last longer** | New since you last played | **After tonight** |
-| 19 | **The field stays full** | New since you last played. Tonight's question 5 | **After tonight** |
+| 14 | **Pile-On itself,** for one player | 14 December: "I had a big grin on my face just beating down the hordes of enemies". And: "right now its cool but just way too fast and hard to tell what's going on" | **Wait,** for the speed only. **Keep** as soon as you've played a copy where you can tell what's going on |
+| 15 | **You keep your target** until you change it | 7 December: you asked for no surprise targets. It was on when you played on 14 December, and you didn't mention it | **Keep,** with Pile-On |
+| 16 | **The calm picture,** one player | 14 December: "the camera is WAY better than last time but still needs a lot of tuning", most of all when you fly high | **Keep,** with Pile-On. Without it your friends get the picture you called "absolutely untenable". The tuning goes on top |
+| 17 | **Rooftop smashes** | 10 December: you liked knocking weak enemies into buildings (as the EP relayed it; not your exact words). They were on when you played on 14 December, and you didn't mention them | **Keep,** with Pile-On |
+| 18 | **Towns last longer** | On when you played on 14 December. You didn't mention it | **Keep,** with Pile-On |
+| 19 | **The field stays full** | Nothing from you by name. But it is part of "too fast": a new enemy arrives the instant one falls. The next copy gives each knock-down a breath | **Wait,** with row 14. It goes in at the pace you settle on |
 
-Pile-On for two on one screen stays out until the calm picture for two is ready.
+Pile-On for two on one screen stays out until you and Orb 2 have played the calm picture for two, and nobody is drawn off the picture when the screen splits.
 
 ## The small globe
 
 | # | What your friend would feel | You and it | Guess |
 | ---: | :--- | :--- | :--- |
-| 20 | **The globe at the top left,** with your flight in red | 10 December: "it looked so cool I'd like players to have it as a reference during a match" | **Keep** |
-| 21 | **"Where you flew",** on two globes when a match ends | New. You'll see it tonight | **Keep** |
+| 20 | **The globe at the top left,** with your flight in red | 14 December: "the minimap looks great", but you couldn't get the path to change. The path is being worked on; the globe is as you saw it | **Keep** |
+| 21 | **"Where you flew",** on two globes when a match ends | New. Nothing from you on it yet | **Keep** |
 
 ## Your own copies only
 
@@ -89,5 +89,5 @@ The extra keys for trying things out are in your copies only and are never in a 
 
 - A **keep** turns that switch on in main, and the kept ones go in together before the next safety reading that counts.
 - A **wait** needs a play page of its own. Rows 3, 5, 6 and 7 are all in one match against the computer, so one fifteen-minute page covers them, and rows 1, 2 and 4 with them.
-- Rows 12 and 13 are answered by "three quick choices" (numbers 3 and 1), so Orb isn't asked twice. For row 12: "no music" is off, "tonight's placeholder" is a keep, and "wait for a real track" is off for the first build, unless Orb meant the build itself should wait. Ask which, if that is the answer.
-- Rows 14 to 19 should be filled in by you from tonight's answers, and shown to Orb as filled in, not asked again.
+- Row 13 is answered by number 1 on "three quick choices", so Orb isn't asked twice. Row 12's guess is now a keep of the placeholder, on "music is catchy" (14 December). That is a remark, not an answer: if Orb answers number 3 on "three quick choices", that answer wins. "Wait for a real track" would be off for the first build, unless Orb meant the build itself should wait. Ask which, if that is the answer.
+- Rows 14 to 21 are filled in from Orb's words of 14 December (`docs/ep/reviews/orb-playtest-2026-12-14.md`). Orb answered none of the six numbered questions, so rows 15, 17 and 18 rest on nothing said: an evening's play without a complaint. Rows 14 and 19 wait on the speed work (`fast-but-readable-2026-12-14.md`), and turn to keep on Orb's word after a tuned copy.
