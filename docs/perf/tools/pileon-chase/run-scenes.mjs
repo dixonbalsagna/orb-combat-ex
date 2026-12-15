@@ -17,6 +17,7 @@ const opts = (n) => argv.flatMap((x, i) => (x === n ? [argv[i + 1]] : []));
 const opt = (n, d) => { const v = opts(n); return v.length ? v[0] : d; };
 const VARIANTS = opts('--variant').map((v) => { const [n, f] = v.split('='); return [n, resolve(f)]; });
 const OUT = opt('--out'), REPS = Number(opt('--reps', 2)), SECONDS = Number(opt('--seconds', 120)), BRAWL_SECONDS = Number(opt('--brawl-seconds', 180));   // the brawl runs longer: its roof contacts and houses down are the events
+const EXTRA = opt('--extra', '').split(',').filter(Boolean);   // more arguments for the program, comma between (--extra=--join,--join-after=90)
 const SCENES = opt('--scenes', 'fly-1p,fly-2p,brawl-1p,brawl-2p').split(',');
 if (!VARIANTS.length || !OUT) { console.error('usage: run-scenes.mjs --variant A=<folder> ... --out <new folder>'); process.exit(2); }
 // --below-normal: for work done while others run (the programs inherit it); never for a timing that is to be quoted
@@ -61,7 +62,7 @@ for (let i = 1; i <= REPS; i++) {
     for (const [name, folder] of order) {
       const file = join(OUT, `${name}-${scene}-r${i}.csv`);
       if (existsSync(file)) continue;
-      run(`${name}-${scene}-r${i}`, folder, [`--out=${fwd(file)}`, `--seconds=${mode === 'brawl' ? BRAWL_SECONDS : SECONDS}`, `--mode=${mode}`, ...(seats === '2p' ? ['--lan'] : [])]);
+      run(`${name}-${scene}-r${i}`, folder, [`--out=${fwd(file)}`, `--seconds=${mode === 'brawl' ? BRAWL_SECONDS : SECONDS}`, `--mode=${mode}`, ...(seats === '2p' ? ['--lan'] : []), ...EXTRA]);
     }
   }
 }

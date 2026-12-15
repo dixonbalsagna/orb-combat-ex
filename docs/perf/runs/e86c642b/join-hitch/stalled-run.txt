@@ -1,0 +1,51 @@
+# the run that stalled (j4/c3): the preferences-file calls and the HUD's reads, in frame order; the join was pressed in frame 89
+join_frame 89
+f0 prefs_set_read howto_seen 95 us
+f0 prefs_set_open howto_seen 160251 us
+f0 prefs_set_write_close howto_seen 115 us
+f122 prefs_get taught_chase_n 1036 us
+f122 prefs_set_read taught_chase_n 334 us
+f122 prefs_set_open taught_chase_n 258 us
+f122 prefs_set_write_close taught_chase_n 87 us
+f122 hudev cue chase_ready 0.0 1774 us
+f122 hud_consume 2073 us
+f214 prefs_get taught_chase_n 150893 us
+f214 prefs_set_read taught_chase_n 272 us
+f214 prefs_set_open taught_chase_n 300 us
+f214 prefs_set_write_close taught_chase_n 90 us
+f214 hudev cue chase_ready 0.0 151616 us
+f214 hud_consume 151959 us
+f236 prefs_get taught_chase_n 215 us
+f236 prefs_set_read taught_chase_n 167 us
+f236 prefs_set_open taught_chase_n 237 us
+f236 prefs_set_write_close taught_chase_n 83 us
+f236 hud_consume 1020 us
+f261 prefs_get taught_chase_n 252 us
+f342 prefs_set_read taught_report_n 188 us
+f342 prefs_set_open taught_report_n 233 us
+f342 prefs_set_write_close taught_report_n 111 us
+f362 prefs_get taught_chase_n 906 us
+f362 hud_consume 1134 us
+f524 prefs_get taught_chase_n 238 us
+f577 prefs_get taught_chase_n 267 us
+f600 prefs_get taught_chase_n 236 us
+f652 prefs_get taught_chase_n 318 us
+f1013 prefs_get taught_chase_n 284 us
+f1326 prefs_get taught_chase_n 282 us
+f1404 prefs_get taught_chase_n 240 us
+f1476 prefs_get taught_chase_n 329 us
+f1662 prefs_get taught_chase_n 333 us
+f1681 prefs_get taught_chase_n 237 us
+f1703 prefs_get taught_chase_n 280 us
+f2020 prefs_get taught_chase_n 268 us
+f2040 prefs_get taught_chase_n 275 us
+f2226 prefs_get taught_chase_n 291 us
+f2559 prefs_set_read taught_beam_nudge 142 us
+f2559 prefs_set_open taught_beam_nudge 208 us
+f2559 prefs_set_write_close taught_beam_nudge 80 us
+
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 215 (+126 from join) tick 344 f_all 170.0 ms | pre 0.0 adv 162.4 (sim 5.5 drained 154.7 vfx 1.3) view 5.6 hud 1.9 | wall 173
+  frame 216 (+127 from join) tick 350 f_all 33.0 ms | pre 0.1 adv 26.0 (sim 9.1 drained 9.4 vfx 5.5) view 5.7 hud 1.3 | wall 34
+  frame 2442 (+2353 from join) tick 2576 f_all 23.0 ms | pre 0.1 adv 14.5 (sim 7.1 drained 2.4 vfx 4.0) view 7.9 hud 0.5 | wall 24
+  frame 1704 (+1615 from join) tick 1838 f_all 22.9 ms | pre 5.9 adv 9.2 (sim 4.0 drained 2.9 vfx 1.2) view 7.4 hud 0.4 | wall 23

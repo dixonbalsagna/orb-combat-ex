@@ -1,0 +1,50 @@
+## j1/ctl
+J-brawl-1p-r1.csv: 2699 frames, join at frame -1
+  frame 1063 (+1064 from join) tick 1193 f_all 24.5 ms | pre 0.1 adv 14.1 (sim 7.1 drained 2.2 vfx 4.2) view 10.0 hud 0.4 | wall 25
+  frame 368 (+369 from join) tick 498 f_all 24.1 ms | pre 0.1 adv 16.9 (sim 7.0 drained 7.4 vfx 1.5) view 6.0 hud 1.1 | wall 25
+  frame 866 (+867 from join) tick 996 f_all 24.0 ms | pre 0.1 adv 13.5 (sim 6.5 drained 2.4 vfx 3.8) view 10.0 hud 0.4 | wall 25
+## j1/ctl
+J-brawl-1p-r2.csv: 2699 frames, join at frame -1
+  frame 2235 (+2236 from join) tick 2364 f_all 22.6 ms | pre 0.1 adv 13.2 (sim 6.1 drained 2.3 vfx 4.0) view 8.9 hud 0.4 | wall 23
+  frame 311 (+312 from join) tick 440 f_all 20.3 ms | pre 5.8 adv 6.3 (sim 2.9 drained 1.9 vfx 1.2) view 7.3 hud 1.0 | wall 21
+  frame 404 (+405 from join) tick 533 f_all 20.1 ms | pre 6.0 adv 5.8 (sim 1.8 drained 1.9 vfx 1.4) view 7.4 hud 0.9 | wall 20
+## j1/a90
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 1063 (+974 from join) tick 1193 f_all 25.4 ms | pre 0.1 adv 14.3 (sim 7.1 drained 2.2 vfx 4.3) view 10.5 hud 0.5 | wall 26
+  frame 1897 (+1808 from join) tick 2027 f_all 24.1 ms | pre 0.1 adv 14.1 (sim 7.7 drained 2.0 vfx 3.6) view 9.6 hud 0.3 | wall 24
+  frame 866 (+777 from join) tick 996 f_all 22.8 ms | pre 0.1 adv 11.8 (sim 5.1 drained 2.4 vfx 3.7) view 10.6 hud 0.3 | wall 23
+## j1/a90
+J-brawl-1p-r2.csv: 2699 frames, join at frame 89
+  frame 1063 (+974 from join) tick 1193 f_all 24.6 ms | pre 0.1 adv 13.9 (sim 7.1 drained 2.2 vfx 4.0) view 10.2 hud 0.4 | wall 25
+  frame 866 (+777 from join) tick 996 f_all 24.2 ms | pre 0.1 adv 13.2 (sim 6.4 drained 2.4 vfx 3.7) view 10.5 hud 0.3 | wall 25
+  frame 2046 (+1957 from join) tick 2176 f_all 21.6 ms | pre 6.1 adv 9.4 (sim 4.5 drained 2.8 vfx 1.0) view 5.7 hud 0.5 | wall 22
+## j2/a90
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 2235 (+2146 from join) tick 2364 f_all 22.2 ms | pre 0.1 adv 13.6 (sim 6.6 drained 2.3 vfx 3.9) view 8.2 hud 0.3 | wall 22
+  frame 2447 (+2358 from join) tick 2576 f_all 21.9 ms | pre 0.1 adv 14.0 (sim 6.9 drained 2.4 vfx 3.8) view 7.5 hud 0.4 | wall 23
+  frame 123 (+34 from join) tick 252 f_all 20.5 ms | pre 0.1 adv 11.8 (sim 5.3 drained 4.4 vfx 1.1) view 6.8 hud 1.9 | wall 23
+## j2/a90
+J-brawl-1p-r2.csv: 2699 frames, join at frame 89
+  frame 1897 (+1808 from join) tick 2027 f_all 23.3 ms | pre 0.1 adv 13.7 (sim 7.5 drained 2.0 vfx 3.4) view 9.1 hud 0.4 | wall 24
+  frame 368 (+279 from join) tick 498 f_all 23.2 ms | pre 0.1 adv 16.0 (sim 5.1 drained 8.5 vfx 1.4) view 5.9 hud 1.2 | wall 24
+  frame 866 (+777 from join) tick 996 f_all 22.7 ms | pre 0.1 adv 12.3 (sim 5.9 drained 2.2 vfx 3.5) view 10.0 hud 0.3 | wall 23
+## j3/b1
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 1063 (+974 from join) tick 1193 f_all 23.5 ms | pre 0.1 adv 13.6 (sim 6.9 drained 2.1 vfx 3.9) view 9.4 hud 0.4 | wall 24
+  frame 866 (+777 from join) tick 996 f_all 23.4 ms | pre 0.1 adv 12.7 (sim 6.1 drained 2.1 vfx 3.7) view 10.3 hud 0.3 | wall 24
+  frame 1596 (+1507 from join) tick 1726 f_all 21.7 ms | pre 0.1 adv 11.4 (sim 4.1 drained 2.3 vfx 3.9) view 9.7 hud 0.6 | wall 22
+## j4/c1
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 866 (+777 from join) tick 996 f_all 21.1 ms | pre 0.1 adv 12.7 (sim 6.1 drained 2.3 vfx 3.5) view 8.1 hud 0.2 | wall 22
+  frame 123 (+34 from join) tick 253 f_all 21.1 ms | pre 0.1 adv 12.9 (sim 6.2 drained 4.6 vfx 1.1) view 6.3 hud 1.9 | wall 24
+  frame 2046 (+1957 from join) tick 2176 f_all 20.7 ms | pre 4.7 adv 10.1 (sim 5.4 drained 2.7 vfx 1.0) view 5.5 hud 0.3 | wall 21
+## j4/c2
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 2235 (+2146 from join) tick 2364 f_all 24.6 ms | pre 0.1 adv 14.0 (sim 7.1 drained 2.2 vfx 3.9) view 10.1 hud 0.4 | wall 25
+  frame 123 (+34 from join) tick 252 f_all 23.3 ms | pre 0.1 adv 14.0 (sim 6.6 drained 4.9 vfx 1.2) view 7.2 hud 1.9 | wall 26
+  frame 1 (+-88 from join) tick 130 f_all 21.2 ms | pre 6.1 adv 6.1 (sim 2.3 drained 2.4 vfx 1.0) view 7.2 hud 1.8 | wall 22
+## j4/c3
+J-brawl-1p-r1.csv: 2699 frames, join at frame 89
+  frame 215 (+126 from join) tick 344 f_all 170.0 ms | pre 0.0 adv 162.4 (sim 5.5 drained 154.7 vfx 1.3) view 5.6 hud 1.9 | wall 173
+  frame 216 (+127 from join) tick 350 f_all 33.0 ms | pre 0.1 adv 26.0 (sim 9.1 drained 9.4 vfx 5.5) view 5.7 hud 1.3 | wall 34
+  frame 2442 (+2353 from join) tick 2576 f_all 23.0 ms | pre 0.1 adv 14.5 (sim 7.1 drained 2.4 vfx 4.0) view 7.9 hud 0.5 | wall 24

@@ -67,6 +67,10 @@ if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame
     const k = spawnSync('node', [join(here, 'hook-sim.mjs'), tree, ...more], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-sim failed: ' + k.stderr);
   }
+  if (argv.includes('--join')) {   // a second player joining, and the pose bake's timers (hook-join.mjs)
+    const k = spawnSync('node', [join(here, 'hook-join.mjs'), tree], { encoding: 'utf8' });
+    if (k.status) throw new Error('hook-join failed: ' + k.stderr);
+  }
   if (argv.includes('--stall')) {   // the stall hook: HUD and audio split three ways, cue ids, sounds rendered on first play (hook-stall.mjs)
     const k = spawnSync('node', [join(here, 'hook-stall.mjs'), tree], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-stall failed: ' + k.stderr);
