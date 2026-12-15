@@ -23,6 +23,7 @@ var speed: float = 0.0             # world units a second over the last unfrozen
 var speed_bh: float = 0.0
 var sspeed: float = 0.0            # speed that decays instead of dropping, so a stopping fighter's ribbon fades out
 var dir := Vector2(1.0, 0.0)       # unit direction of the last displacement
+var hdir := Vector2(1.0, 0.0)      # the heading the wind marks are drawn along: dir, smoothed (VfxLook.MARK_TURN_TAU) and held while he is slower than V_ON
 var marks: Array = []              # Mark
 var spawned: int = 0               # counters for the tests
 var max_marks_seen: int = 0
@@ -47,6 +48,7 @@ func reset() -> void:
 	speed_bh = 0.0
 	sspeed = 0.0
 	dir = Vector2(1.0, 0.0)
+	hdir = Vector2(1.0, 0.0)
 	_has_prev = false
 	ring_age = 99.0
 	rings = 0
@@ -88,6 +90,8 @@ func step(S: SimState, f, dt: float, rng: SimRng, quality: int, reduced: bool) -
 	sspeed = maxf(speed, sspeed * exp(-dt / down_tau))
 	if d > 1e-6:
 		dir = Vector2(dx / d, dy / d)
+		if speed_bh >= VfxLook.V_ON:
+			hdir = hdir.slerp(dir, 1.0 - exp(-dt / VfxLook.MARK_TURN_TAU)).normalized()
 	var target: float = smoothstep(VfxLook.V_ON, VfxLook.V_FULL, speed_bh)
 	if f.state == "down" or f.hidden:
 		target = 0.0

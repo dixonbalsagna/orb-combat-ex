@@ -51,6 +51,10 @@ const MARK_LIFE_MAX: float = 0.80
 const MARK_W_BH: float = 0.09           # thin
 const MARK_MIN_PX: float = 1.5
 const MARK_A: float = 0.60
+## A wind mark runs along the fighter's heading NOW, not the heading it was made on. A mark lives up to MARK_LIFE_MAX and is fixed in the world, so after a climb, a dive or a turn the old marks stood
+## across the new line of flight (a climb leaves vertical dashes hanging while he flies on level) and read as distortion, most of all high up where there is nothing else on the screen. The heading the
+## marks are drawn on follows the displacement with this time constant and holds while he is slower than V_ON.
+const MARK_TURN_TAU: float = 0.06
 const Z_MARK_MIN: float = -30.0
 const Z_MARK_MAX: float = -8.0
 

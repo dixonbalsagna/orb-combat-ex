@@ -1,0 +1,141 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index e9ecb16..15aeab6 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -234,6 +234,7 @@ func _run() -> void:
+ 	_beam_detail()
+ 	_beam_carry()
+ 	_horde_fx()
++	_mark_heading()
+ 	_horde_half()
+ 	_horde_carry()
+ 	_horde_fell_where()
+@@ -9525,6 +9526,56 @@ func _horde_half() -> void:
+ 		_check(ns.size() == 3 and ns[0] == 9 and ns[1] < 9 and ns[2] == 9, "in the real sim (the flurry rule on): a light, then one 5 ticks on, then one 20 on throw sparks of %s bits" % str(ns))
+ 
+ 
++## A wind mark runs the way its body moves now: a climb, then level flight, leaves no dash standing across the new line of flight.
++func _mark_heading() -> void:
++	print("wind marks run along the heading now")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
++	var hub := VfxHub.new()
++	hub.reset(S, 4)
++	var f = S.fighters[0]
++	f.y = 5000.0
++	var bh: float = VfxLook.BH
++	var step_per_tick: float = 110.0 * bh * SimConst.DT          # 110 body heights a second: full trail
++	var ts: VfxTrailState = hub.trails[0]
++	var up_ticks: int = 40
++	var hold_ang: float = 0.0
++	var worst_after: float = 0.0
++	var made_up: int = 0
++	var stale: int = 0
++	var rows: Array = []
++	for t in range(up_ticks + 40):
++		if t < up_ticks:
++			f.y += step_per_tick
++		else:
++			f.x = SimWrap.wrap(f.x + step_per_tick)
++		_tick(S, hub, [])
++		if t == up_ticks - 1:
++			for m in ts.marks:
++				if absf(m.dy) > 0.9:
++					made_up += 1
++		if t >= up_ticks + 12:          # 12 ticks (0.2 s) after the turn: the marks are drawn along the new heading
++			var heading := Vector2(1.0, 0.0)
++			for m in ts.marks:
++				worst_after = maxf(worst_after, absf(rad_to_deg(VfxTrailView.mark_dir(ts, m).angle_to(heading))))
++				if absf(m.dy) > 0.9:
++					stale += 1          # a mark still holding its climbing heading: what the old drawing showed
++	_check(made_up >= 1, "the climb makes marks that run straight up (%d alive at its end)" % made_up)
++	_check(stale >= 1, "and some are still alive after the turn, holding the climbing heading (%d mark-ticks): the old way drew them across the flight" % stale)
++	_check(worst_after < 8.0, "from 0.2 s after the turn every mark is drawn within %.1f degrees of the new heading" % worst_after)
++	# held while slow: a body that stops keeps the last heading, so the marks that are left do not swing about
++	var before := Vector2(ts.hdir.x, ts.hdir.y)
++	for t in range(20):
++		_tick(S, hub, [])
++	_check(ts.hdir.is_equal_approx(before), "a body that has stopped holds its heading (no swinging of what is left)")
++	# a reversal does not spin the line through odd angles: it is a line, so the heading may turn either way
++	f.x = SimWrap.wrap(f.x)
++	for t in range(30):
++		f.x = SimWrap.wrap(f.x - step_per_tick)
++		_tick(S, hub, [])
++	_check(absf(ts.hdir.dot(Vector2(-1.0, 0.0))) > 0.98, "after a reversal it runs along the new heading")
++
++
+ func _horde_fx() -> void:
+ 	print("horde, first size: the entrance streak, the worn read and the fall")
+ 	VfxHorde._loaded = false
+diff --git a/render/vfx/trail_state.gd b/render/vfx/trail_state.gd
+index e74ad3e..98772b5 100644
+--- a/render/vfx/trail_state.gd
++++ b/render/vfx/trail_state.gd
+@@ -23,6 +23,7 @@ var speed: float = 0.0             # world units a second over the last unfrozen
+ var speed_bh: float = 0.0
+ var sspeed: float = 0.0            # speed that decays instead of dropping, so a stopping fighter's ribbon fades out
+ var dir := Vector2(1.0, 0.0)       # unit direction of the last displacement
++var hdir := Vector2(1.0, 0.0)      # the heading the wind marks are drawn along: dir, smoothed (VfxLook.MARK_TURN_TAU) and held while he is slower than V_ON
+ var marks: Array = []              # Mark
+ var spawned: int = 0               # counters for the tests
+ var max_marks_seen: int = 0
+@@ -47,6 +48,7 @@ func reset() -> void:
+ 	speed_bh = 0.0
+ 	sspeed = 0.0
+ 	dir = Vector2(1.0, 0.0)
++	hdir = Vector2(1.0, 0.0)
+ 	_has_prev = false
+ 	ring_age = 99.0
+ 	rings = 0
+@@ -88,6 +90,8 @@ func step(S: SimState, f, dt: float, rng: SimRng, quality: int, reduced: bool) -
+ 	sspeed = maxf(speed, sspeed * exp(-dt / down_tau))
+ 	if d > 1e-6:
+ 		dir = Vector2(dx / d, dy / d)
++		if speed_bh >= VfxLook.V_ON:
++			hdir = hdir.slerp(dir, 1.0 - exp(-dt / VfxLook.MARK_TURN_TAU)).normalized()
+ 	var target: float = smoothstep(VfxLook.V_ON, VfxLook.V_FULL, speed_bh)
+ 	if f.state == "down" or f.hidden:
+ 		target = 0.0
+diff --git a/render/vfx/trail_view.gd b/render/vfx/trail_view.gd
+index d183953..c25ee0f 100644
+--- a/render/vfx/trail_view.gd
++++ b/render/vfx/trail_view.gd
+@@ -101,8 +101,9 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
+ 				al *= 0.5
+ 			var w: float = maxf(VfxLook.MARK_W_BH * VfxLook.BH, VfxLook.MARK_MIN_PX / zoom)
+ 			# A darker rim under the pale core, so a mark reads on a light sky as well as on dark ground.
+-			_put(n, Vector2(vx, m.y), Vector2(m.dx, m.dy), mlen * 1.06, w * 2.0, m.z - 0.5, Color(rim, al * 0.35), 1.0, 0.0, 1.0)
+-			_put(n + 1, Vector2(vx, m.y), Vector2(m.dx, m.dy), mlen, w, m.z, Color(col, al), 1.0, 0.0, 1.0)
++			var md: Vector2 = mark_dir(ts, m)
++			_put(n, Vector2(vx, m.y), md, mlen * 1.06, w * 2.0, m.z - 0.5, Color(rim, al * 0.35), 1.0, 0.0, 1.0)
++			_put(n + 1, Vector2(vx, m.y), md, mlen, w, m.z, Color(col, al), 1.0, 0.0, 1.0)
+ 			n += 2
+ 			mark_count += 1
+ 	# The break ring: one thin arc at the front of a fighter that has just reached full speed.
+@@ -172,6 +173,11 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
+ 		multimesh.buffer = _buf
+ 
+ 
++## The way a wind mark is drawn: along the fighter's heading now (VfxTrailState.hdir), whatever heading the mark was made on, so a line always runs the way its body moves in the picture.
++static func mark_dir(ts: VfxTrailState, _m) -> Vector2:
++	return ts.hdir
++
++
+ ## One quad: centre c (camera-relative x, world y), unit direction dir (tail to head), length l, width w, depth z.
+ func _put(i: int, c: Vector2, dir: Vector2, l: float, w: float, z: float, col: Color, hw_head: float, hw_tail: float, shape: float) -> void:
+ 	var o: int = i * STRIDE
+diff --git a/render/vfx/vfx_look.gd b/render/vfx/vfx_look.gd
+index 231ab66..b29183d 100644
+--- a/render/vfx/vfx_look.gd
++++ b/render/vfx/vfx_look.gd
+@@ -51,6 +51,10 @@ const MARK_LIFE_MAX: float = 0.80
+ const MARK_W_BH: float = 0.09           # thin
+ const MARK_MIN_PX: float = 1.5
+ const MARK_A: float = 0.60
++## A wind mark runs along the fighter's heading NOW, not the heading it was made on. A mark lives up to MARK_LIFE_MAX and is fixed in the world, so after a climb, a dive or a turn the old marks stood
++## across the new line of flight (a climb leaves vertical dashes hanging while he flies on level) and read as distortion, most of all high up where there is nothing else on the screen. The heading the
++## marks are drawn on follows the displacement with this time constant and holds while he is slower than V_ON.
++const MARK_TURN_TAU: float = 0.06
+ const Z_MARK_MIN: float = -30.0
+ const Z_MARK_MAX: float = -8.0
+ 

@@ -101,8 +101,9 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 				al *= 0.5
 			var w: float = maxf(VfxLook.MARK_W_BH * VfxLook.BH, VfxLook.MARK_MIN_PX / zoom)
 			# A darker rim under the pale core, so a mark reads on a light sky as well as on dark ground.
-			_put(n, Vector2(vx, m.y), Vector2(m.dx, m.dy), mlen * 1.06, w * 2.0, m.z - 0.5, Color(rim, al * 0.35), 1.0, 0.0, 1.0)
-			_put(n + 1, Vector2(vx, m.y), Vector2(m.dx, m.dy), mlen, w, m.z, Color(col, al), 1.0, 0.0, 1.0)
+			var md: Vector2 = mark_dir(ts, m)
+			_put(n, Vector2(vx, m.y), md, mlen * 1.06, w * 2.0, m.z - 0.5, Color(rim, al * 0.35), 1.0, 0.0, 1.0)
+			_put(n + 1, Vector2(vx, m.y), md, mlen, w, m.z, Color(col, al), 1.0, 0.0, 1.0)
 			n += 2
 			mark_count += 1
 	# The break ring: one thin arc at the front of a fighter that has just reached full speed.
@@ -170,6 +171,11 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 	multimesh.visible_instance_count = n
 	if n > 0:
 		multimesh.buffer = _buf
+
+
+## The way a wind mark is drawn: along the fighter's heading now (VfxTrailState.hdir), whatever heading the mark was made on, so a line always runs the way its body moves in the picture.
+static func mark_dir(ts: VfxTrailState, _m) -> Vector2:
+	return ts.hdir
 
 
 ## One quad: centre c (camera-relative x, world y), unit direction dir (tail to head), length l, width w, depth z.

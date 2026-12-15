@@ -1,0 +1,17 @@
+speed-lines-heading run record (VFX, 2026-12-14). Base 58891e15 (render/vfx identical to Orb's build f53caca6). Patch docs/vfx/pending/speed-lines-heading/apply.patch, no CRLF.
+git apply --check: passes. Godot 4.7.2 headless through tools/godot-run.sh, scratch copies, one run at a time.
+
+The fault, measured on the web build of f53caca6 in Orb's full state (tools/orb-state.mjs on a scratch tree), seed 11762653, one player Pile-On, 960x540, tier 4 (Orb's match was six minutes in), a scratch capture scenario that climbs for 12, 30, 55 or 90 ticks and then flies flat out right:
+  steady level flight, dashes against level, at about 20, 45, 90 and 150 body heights up: 0.0 to 0.5 degrees. The planet's curve does not tilt them (hypothesis ruled out).
+  after the climb that reached 142 body heights: at ticks 126 to 134 three to five dashes stand 70 to 90 degrees off a fighter flying right and level; gone by about tick 145. Tier 1 flat out is 47 body heights a second, under the marks' threshold (40 to 110), so the fault needs a fast fighter.
+  Why: VfxTrailState marks keep the dx, dy they were made with for their whole life (up to 0.8 s) and trail_view drew every mark on it.
+
+effects_check, clean tree of main plus the patch: exit 0, 1391 ok, 0 FAIL, 0 script errors (1386 before; 5 new rows).
+New section "wind marks run along the heading now": the climb makes marks that run straight up (6 alive); some are still alive after the turn holding the climbing heading (10 mark-ticks); from 0.2 s after the turn every mark is drawn within 2.4 degrees of the new heading; a stopped body holds its heading; after a reversal it runs along the new heading.
+Control (mark_dir returns the mark's own heading), the new section only: 1 FAIL (every mark within 90.0 degrees), the others pass because they read the state.
+The same build in the Orb-state scratch tree fails 36 rows of effects_check unrelated to this (crack sets, aura in three minutes, played intro, zip, beam: Orb's trial data turns off what those rows assume); the new rows pass there too. Not a gate.
+
+Stills (VFX scratch folder, not in the repo: they show a fighter): before and after at ticks 126, 130 and 134 of the 90-tick climb: before, three to five vertical dashes left across the flight; after, every dash along the heading, swinging round with the turn.
+
+Flash readings (tools/flash/analyse-frames.js --dips, 960x540 clips read at 480x270, 200 frames), before and after, both modes: general 0, red 0, area 0, 2 s memory 0, dips 0: PASS in all four (full flashing, and the default look with Reduce flashing on and Reduced motion off).
+Legal's sentence: an automated flash check based on WCAG 2.3.1, run on recorded gameplay, found no failure; this is not a clearance.

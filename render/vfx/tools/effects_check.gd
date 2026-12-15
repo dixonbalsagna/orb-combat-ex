@@ -234,6 +234,7 @@ func _run() -> void:
 	_beam_detail()
 	_beam_carry()
 	_horde_fx()
+	_mark_heading()
 	_horde_half()
 	_horde_carry()
 	_horde_fell_where()
@@ -9523,6 +9524,56 @@ func _horde_half() -> void:
 					ns.append(int(e.n))
 					break
 		_check(ns.size() == 3 and ns[0] == 9 and ns[1] < 9 and ns[2] == 9, "in the real sim (the flurry rule on): a light, then one 5 ticks on, then one 20 on throw sparks of %s bits" % str(ns))
+
+
+## A wind mark runs the way its body moves now: a climb, then level flight, leaves no dash standing across the new line of flight.
+func _mark_heading() -> void:
+	print("wind marks run along the heading now")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var hub := VfxHub.new()
+	hub.reset(S, 4)
+	var f = S.fighters[0]
+	f.y = 5000.0
+	var bh: float = VfxLook.BH
+	var step_per_tick: float = 110.0 * bh * SimConst.DT          # 110 body heights a second: full trail
+	var ts: VfxTrailState = hub.trails[0]
+	var up_ticks: int = 40
+	var hold_ang: float = 0.0
+	var worst_after: float = 0.0
+	var made_up: int = 0
+	var stale: int = 0
+	var rows: Array = []
+	for t in range(up_ticks + 40):
+		if t < up_ticks:
+			f.y += step_per_tick
+		else:
+			f.x = SimWrap.wrap(f.x + step_per_tick)
+		_tick(S, hub, [])
+		if t == up_ticks - 1:
+			for m in ts.marks:
+				if absf(m.dy) > 0.9:
+					made_up += 1
+		if t >= up_ticks + 12:          # 12 ticks (0.2 s) after the turn: the marks are drawn along the new heading
+			var heading := Vector2(1.0, 0.0)
+			for m in ts.marks:
+				worst_after = maxf(worst_after, absf(rad_to_deg(VfxTrailView.mark_dir(ts, m).angle_to(heading))))
+				if absf(m.dy) > 0.9:
+					stale += 1          # a mark still holding its climbing heading: what the old drawing showed
+	_check(made_up >= 1, "the climb makes marks that run straight up (%d alive at its end)" % made_up)
+	_check(stale >= 1, "and some are still alive after the turn, holding the climbing heading (%d mark-ticks): the old way drew them across the flight" % stale)
+	_check(worst_after < 8.0, "from 0.2 s after the turn every mark is drawn within %.1f degrees of the new heading" % worst_after)
+	# held while slow: a body that stops keeps the last heading, so the marks that are left do not swing about
+	var before := Vector2(ts.hdir.x, ts.hdir.y)
+	for t in range(20):
+		_tick(S, hub, [])
+	_check(ts.hdir.is_equal_approx(before), "a body that has stopped holds its heading (no swinging of what is left)")
+	# a reversal does not spin the line through odd angles: it is a line, so the heading may turn either way
+	f.x = SimWrap.wrap(f.x)
+	for t in range(30):
+		f.x = SimWrap.wrap(f.x - step_per_tick)
+		_tick(S, hub, [])
+	_check(absf(ts.hdir.dot(Vector2(-1.0, 0.0))) > 0.98, "after a reversal it runs along the new heading")
 
 
 func _horde_fx() -> void:
