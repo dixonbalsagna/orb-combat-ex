@@ -54,6 +54,7 @@ uniform vec3 tone_k = vec3(1.06, 1.0, 0.86);
 // or its cap in relative luminance after the world's light. A: the ground's steps around its biome's own mid tone; B: the snow over the lit rock;
 // C: a crater's colours around the ground's mid tone, and no lit lip.
 uniform float calm_step = 0.0;
+uniform float calm_part = 1.0;   // how much of A is on: 1 all of it; less while the split screen opens or closes (RenderLook.CALM_SPLIT_ON)
 uniform float calm_snow = 0.0;
 uniform float calm_crater = 0.0;
 // Biome rendering window 3: the far land's ridges (RenderLook.FAR_LADDER_*; RenderBiomeLook rows ladder_row to + 2).
@@ -227,7 +228,7 @@ void fragment() {
 	float calm_l = max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05);
 	vec3 calm_mid = mix(mix(biome_tone(v_ba, 1), biome_tone(v_bb, 1), zf), mix(biome_tone(v_ba, 4), biome_tone(v_bb, 4), zf), rs);
 	if (calm_step > 0.0) {
-		c = calm_hold(c, calm_mid, 0.5 * calm_step / calm_l);   // A: the facets, the rock, its strata and the depth steps within the cap of the mid tone
+		c = mix(c, calm_hold(c, calm_mid, 0.5 * calm_step / calm_l), calm_part);   // A: the facets, the rock, its strata and the depth steps within the cap of the mid tone
 	}
 	// The far land (window 3, Art's value ladder): past ladder_from of the far blend, its biome's three ridges by depth
 	// behind the fighter plane in hard steps, nearest the darkest, lit, mid and shade by the same light; hazed below by

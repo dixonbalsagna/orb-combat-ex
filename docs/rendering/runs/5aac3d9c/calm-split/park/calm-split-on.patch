@@ -1,0 +1,13 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 54efcbc..88f2e26 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -472,7 +472,7 @@ const CALM_STEP: float = 0.08
+ ## A while the split screen is open, and only then (2026-12-13; docs/rendering/calm-split.md): two players flying apart sweep each half over a hillside at 1 to 2 screen
+ ## widths a second, and its lit and shaded faces trading places is most of what the analyser counts. It comes and goes with the divider (SplitFrame.sep), never by itself:
+ ## eased by speed instead, the ground changed tone while the players fought. In one view the ground is drawn as ever.
+-const CALM_SPLIT_ON: bool = false
++const CALM_SPLIT_ON: bool = true
+ ## B, CALM_SNOW: the snow on the peaks at most this over the lit rock beside it, and a white accent on the cover (spruce snow, snow patches)
+ ## at most this over the cover's lit vegetation; its hue kept.
+ const CALM_SNOW_ON: bool = false

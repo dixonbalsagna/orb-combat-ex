@@ -311,6 +311,7 @@ func _ready() -> void:
 	SimHost.clash_sparks_at_knot = RenderLook.CLASH_SPARKS_AT_KNOT and not args.has("noclashsparks")   # the clash's sparks where the knot is drawn; --noclashsparks as before
 	PlanetView.cover_on = RenderLook.COVER_ON and not args.has("nocover")   # the biomes' cover: on; --nocover for the A/B (2026-10-23)
 	PlanetView.calm_step_on = RenderLook.CALM_STEP_ON or args.has("calmstep")   # the contrast knobs under Reduce flashing (off; G4, 2026-12-09): A, the ground's steps
+	PlanetView.calm_split_on = (RenderLook.CALM_SPLIT_ON or args.has("calmsplit")) and not args.has("nocalmsplit")   # ... A while the split screen is open
 	PlanetView.calm_snow_on = RenderLook.CALM_SNOW_ON or args.has("calmsnow")   # ... B, the snow
 	PlanetView.calm_crater_on = RenderLook.CALM_CRATER_ON or args.has("calmcrater")   # ... C, the craters
 	PlanetView.fill_on = RenderLook.WATER_FILL_ON and not args.has("nofill")   # the water fill's drama: on; --nofill for the A/B
@@ -969,6 +970,7 @@ func render_view(a: float) -> void:
 					j = Vector2.ZERO   # a film shot has no shake
 				panes[i].occlusion = occlusion
 				panes[i].cutaway = PaneWorld.request(cw[i] if cw is Array and i < cw.size() else ({"only": i} if two else {}), cl[i] if cl is Array and i < cl.size() else null)
+				panes[i].apart = smoothstep(0.0, 1.0, float(split_frame.sep)) if two else 0.0
 				panes[i].focus_z = float(fzs[i]) if fzs != null and i < fzs.size() else 0.0
 				panes[i].vis_plane = split_frame.visible_half_plane(i) if split_frame.has_method("visible_half_plane") else {}   # Camera's: the split's culling
 				panes[i].near_lobbies = bool(split_rig.get("depth_dolly")) if split_rig != null else false   # Camera's depth follow: its rule for a near tower goes with it
@@ -993,6 +995,7 @@ func render_view(a: float) -> void:
 		var vh: float = maxf(get_viewport().get_visible_rect().size.y, 1.0)
 		pane.occlusion = occlusion
 		pane.cutaway = {}
+		pane.apart = 0.0
 		pane.focus_z = 0.0
 		pane.near_lobbies = false
 		pane.render(host, a, host.camera_x(a), host.camera(a), PaneShake.capped(host.jitter, vh, _shake()), cam_pitch, _roll(a))
@@ -1905,8 +1908,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["calmstep", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of

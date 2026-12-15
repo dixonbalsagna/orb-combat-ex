@@ -161,7 +161,7 @@ func _run() -> void:
 	main.add_child(view)
 	view.attach(main)
 	for seed in seeds:
-		main.start_match(seed, {"p1": true, "p2": true})
+		main.start_match(seed, {"p1": true, "p2": true}, {"horde": false})
 		var reg: VfxFlashRegistry = host.vfx.flashes
 		var slams: int = 0
 		var slam_was: float = 0.0
@@ -184,7 +184,7 @@ func _run() -> void:
 	# under reduced flashing. Legal's ceilings (RL-122): a body is tinted at most 3 times in a second, the two together
 	# at most 4, and the tint is not pure white.
 	for reduced in [false, true]:
-		main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+		main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 		main.ui_hud.set_option("reduce_flashing", reduced)   # UI's option: main gives it to the register every frame
 		var S: SimState = host.S
 		var views: Array = [main.pane.fighter_views[0], main.pane.fighter_views[1]]
@@ -219,7 +219,7 @@ func _run() -> void:
 			_expect(_worst(tint_at[0]) <= RenderLook.HIT_TINT_BODY and _worst(tint_at[1]) <= RenderLook.HIT_TINT_BODY and _worst(both_at) <= RenderLook.HIT_TINT_ALL and not both_at.is_empty() and both_at.size() < hits, "a close brawl, %d hits in 4 seconds on two bodies: a body is tinted at most 3 times in a second (%d and %d) and the two together at most 4 (%d); %d tints in all" % [hits, _worst(tint_at[0]), _worst(tint_at[1]), _worst(both_at), both_at.size()])
 			_expect(edges > 0 and _within(w2, false) and (mix == 0.0 or is_equal_approx(mix, RenderLook.HIT_TINT)) and RenderLook.HIT_TINT < 1.0, "... every hit lights the outline (%d frames), a granted one tints the body %.0f%% of the way to white and no further, and the register's limits hold (weights %.2f, %d flashes in the worst second)" % [edges, 100.0 * RenderLook.HIT_TINT, w2[0], w2[3]])
 	# 4. The rule for Rendering's sources, on a fresh register.
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	main.frame(1.0 / 60.0)
 	_settle(host)   # on a steady camera: the opening can pull the zoom more than 5% in a frame
 	# A frame consumes its tick's events (where the register takes the scale) before its render sets the scale: the register holds the scale the
@@ -283,7 +283,7 @@ func _run() -> void:
 	fv._end()
 	fv.pulses_fn = main._flash_pulses
 	# 6. UI's Reduce flashing option puts the register in its reduced mode, and Rendering's sources obey it.
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	main.ui_hud.set_option("reduce_flashing", true)
 	for k in range(3):
 		main.frame(1.0 / 60.0)
@@ -309,7 +309,7 @@ func _run() -> void:
 	var pv6: PlanetView = main.pane.planet
 	var tm_old: ShaderMaterial = pv6._terrain_mat
 	pv6._built_nc = -1   # as a new arena length: the next build makes the ground's materials again
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	for k in range(3):
 		main.frame(1.0 / 60.0)
 	var tm_new: ShaderMaterial = main.pane.planet._terrain_mat
@@ -322,7 +322,7 @@ func _run() -> void:
 	# 6b. A flash's size off the plane: only in a match with depth on.
 	var area: float = PI * RenderLook.FLASH_HEAD_R * RenderLook.FLASH_HEAD_R
 	var flat: Array = [host.vfx.cam_dist, host.flash_px(area), host.flash_px(area, -1000.0), host.vfx.clear_query.is_valid()]
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "depth": true})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "depth": true, "horde": false})
 	for k in range(3):
 		main.frame(1.0 / 60.0)
 	_settle(host)   # the register's distance is the frame before's: on a steady camera it's within the 5%
@@ -334,12 +334,12 @@ func _run() -> void:
 	var share: float = pow(d_reg / (d_reg + 1012.0), 2.0)
 	_expect(flat[0] == 0.0 and flat[1] == flat[2] and not flat[3], "with depth off the camera's distance is not given, a flash off the plane is weighed as on it, and VFX's clear query is not set")
 	_expect(host.S.depthOn and d_cam > 100.0 and absf(d_reg - d_cam) < 0.05 * d_cam and absf(behind / on_plane - share) < 0.01 and front_px > on_plane and host.vfx.clear_query.is_valid(), "with depth on Rendering's flashes are weighed by the pixels they cover at their fighter's depth (the camera is %.0f units from the plane: a head flash in the middle street is %.2f of its size on the plane, one at the near kerb %.2f), and the clear query is set" % [d_cam, behind / on_plane, front_px / on_plane])
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	for k in range(3):
 		main.frame(1.0 / 60.0)
 	_expect(host.vfx.cam_dist == 0.0 and not host.vfx.clear_query.is_valid(), "... and both are unset again in the next match without depth")
 	# 7. The split divider's slam flash (UI draws it and asks once as a slam begins): the HUD's flash_fn is the host's.
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	main.frame(1.0 / 60.0)
 	var hf: Callable = main.ui_hud.flash_fn
 	var s_room: float = float(hf.call("divider_slam", 0.9, 0.02)) if hf.is_valid() else -1.0
@@ -378,7 +378,7 @@ func _run() -> void:
 		cs.append(BeamView.clash_strength(float(k) * SimConst.DT, 1.6))
 	_expect(_turns(bs) == 1 and is_equal_approx(bs.max(), 1.0) and bs[0] == 0.0 and bs[57] == 0.0 and bs[1] < 0.2, "a beam's strength rises once and falls once (%d turn, peak %.2f, %.2f on its first tick, nothing at its end)" % [_turns(bs), bs.max(), bs[1]])
 	_expect(_turns(cs) == 1 and is_equal_approx(cs.max(), 1.0) and cs[0] == 0.0 and cs[96] == 0.0, "a clash's flare and beams rise once and fall once (%d turn, peak %.2f)" % [_turns(cs), cs.max()])
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	main.frame(1.0 / 60.0)
 	var asked_normal: Array = _beam_asks(host)
 	main.ui_hud.set_option("reduce_flashing", true)
@@ -429,6 +429,30 @@ func _run() -> void:
 		pw._pan_haze(host, t, x, vp)
 	_expect(pw.pan_haze == 0.0, "... and with its switch off there is none")
 	PaneWorld.pan_haze_on = RenderLook.PAN_HAZE_DEFAULT
+	# 10a. The ground's steps held while the split screen is open (RenderLook.CALM_SPLIT_ON): only under Reduce flashing, as far as the split is, and none in one view.
+	var gm: ShaderMaterial = pw.planet._terrain_mat
+	var held: Callable = func() -> Array: return [float(gm.get_shader_parameter("calm_step")), float(gm.get_shader_parameter("calm_part"))]
+	var split_was: bool = PlanetView.calm_split_on
+	PlanetView.calm_split_on = true   # as --calmsplit
+	pw.planet.set_calm(true)
+	pw.planet.set_apart(0.0)
+	var one_view: Array = held.call()
+	pw.planet.set_apart(0.4)
+	var opening: Array = held.call()
+	pw.planet.set_apart(1.0)
+	var opened: Array = held.call()
+	pw.planet.set_calm(false)
+	var all_effects: Array = held.call()
+	pw.planet.set_calm(true)
+	PlanetView.calm_split_on = false
+	pw.planet.set_apart(1.0)
+	var switched_off: Array = held.call()
+	_expect(one_view[0] == 0.0 and is_equal_approx(opening[0], RenderLook.CALM_STEP) and is_equal_approx(opening[1], 0.4) and is_equal_approx(opened[0], RenderLook.CALM_STEP) and opened[1] == 1.0,
+		"the calm ground of the open split: none in one view (cap %.2f), as far as the split is while it opens (%.2f), whole once open (%.2f)" % [one_view[0], opening[1], opened[1]])
+	_expect(all_effects[0] == 0.0 and switched_off[0] == 0.0, "... and none with Reduce flashing off (cap %.2f) or with its switch off (%.2f)" % [all_effects[0], switched_off[0]])
+	PlanetView.calm_split_on = split_was
+	pw.planet.set_apart(0.0)
+	pw.planet.set_calm(PaneWorld.flash_calm)
 	# 10b. The whip haze (RenderLook.PAN_WHIP): off since 2026-10-18; when PAN_WHIP_ON brings it back, in every match, with
 	# the whole town's switch off.
 	for k in range(60):   # the camera stands: what the tests above left of it clears

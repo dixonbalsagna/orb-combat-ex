@@ -213,6 +213,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		water_mat.set_shader_parameter("tile_l0", float(_l0))
 	for wk in ["pv", "pv0", "hd", "sd", "hd0", "sd0", "pvp", "hdp", "sdp", "strip_x"]:
 		water_mat.set_shader_parameter(wk, mat.get_shader_parameter(wk))
+	for ck in ["calm_step", "calm_part"]:   # they come and go with the split (PlanetView.set_apart): every frame, not with the ground's copy every 30
+		mat.set_shader_parameter(ck, pane.planet._terrain_mat.get_shader_parameter(ck))
 	for k in ["wl_mul", "wl_add", "fore_cam"]:
 		mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
 		water_mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))

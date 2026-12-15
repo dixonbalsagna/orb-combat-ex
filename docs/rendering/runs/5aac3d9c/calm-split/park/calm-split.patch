@@ -1,0 +1,271 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index fdddf798..54efcbc5 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -469,6 +469,10 @@ const CHAR_CALM: float = 0.35
+ ## (the ground's, or the rock's where the slope makes rock). A step already under it is untouched, so at dusk and at night little changes.
+ const CALM_STEP_ON: bool = false
+ const CALM_STEP: float = 0.08
++## A while the split screen is open, and only then (2026-12-13; docs/rendering/calm-split.md): two players flying apart sweep each half over a hillside at 1 to 2 screen
++## widths a second, and its lit and shaded faces trading places is most of what the analyser counts. It comes and goes with the divider (SplitFrame.sep), never by itself:
++## eased by speed instead, the ground changed tone while the players fought. In one view the ground is drawn as ever.
++const CALM_SPLIT_ON: bool = false
+ ## B, CALM_SNOW: the snow on the peaks at most this over the lit rock beside it, and a white accent on the cover (spruce snow, snow patches)
+ ## at most this over the cover's lit vegetation; its hue kept.
+ const CALM_SNOW_ON: bool = false
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 650163e8..17ce8037 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -311,6 +311,7 @@ func _ready() -> void:
+ 	SimHost.clash_sparks_at_knot = RenderLook.CLASH_SPARKS_AT_KNOT and not args.has("noclashsparks")   # the clash's sparks where the knot is drawn; --noclashsparks as before
+ 	PlanetView.cover_on = RenderLook.COVER_ON and not args.has("nocover")   # the biomes' cover: on; --nocover for the A/B (2026-10-23)
+ 	PlanetView.calm_step_on = RenderLook.CALM_STEP_ON or args.has("calmstep")   # the contrast knobs under Reduce flashing (off; G4, 2026-12-09): A, the ground's steps
++	PlanetView.calm_split_on = (RenderLook.CALM_SPLIT_ON or args.has("calmsplit")) and not args.has("nocalmsplit")   # ... A while the split screen is open
+ 	PlanetView.calm_snow_on = RenderLook.CALM_SNOW_ON or args.has("calmsnow")   # ... B, the snow
+ 	PlanetView.calm_crater_on = RenderLook.CALM_CRATER_ON or args.has("calmcrater")   # ... C, the craters
+ 	PlanetView.fill_on = RenderLook.WATER_FILL_ON and not args.has("nofill")   # the water fill's drama: on; --nofill for the A/B
+@@ -969,6 +970,7 @@ func render_view(a: float) -> void:
+ 					j = Vector2.ZERO   # a film shot has no shake
+ 				panes[i].occlusion = occlusion
+ 				panes[i].cutaway = PaneWorld.request(cw[i] if cw is Array and i < cw.size() else ({"only": i} if two else {}), cl[i] if cl is Array and i < cl.size() else null)
++				panes[i].apart = smoothstep(0.0, 1.0, float(split_frame.sep)) if two else 0.0
+ 				panes[i].focus_z = float(fzs[i]) if fzs != null and i < fzs.size() else 0.0
+ 				panes[i].vis_plane = split_frame.visible_half_plane(i) if split_frame.has_method("visible_half_plane") else {}   # Camera's: the split's culling
+ 				panes[i].near_lobbies = bool(split_rig.get("depth_dolly")) if split_rig != null else false   # Camera's depth follow: its rule for a near tower goes with it
+@@ -993,6 +995,7 @@ func render_view(a: float) -> void:
+ 		var vh: float = maxf(get_viewport().get_visible_rect().size.y, 1.0)
+ 		pane.occlusion = occlusion
+ 		pane.cutaway = {}
++		pane.apart = 0.0
+ 		pane.focus_z = 0.0
+ 		pane.near_lobbies = false
+ 		pane.render(host, a, host.camera_x(a), host.camera(a), PaneShake.capped(host.jitter, vh, _shake()), cam_pitch, _roll(a))
+@@ -1905,8 +1908,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 4a8ec4af..7a8ed85f 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -85,6 +85,7 @@ static var sky_react_on: bool = false      # the clouds part for a fighter at ti
+ static var flash_calm: bool = false        # reduced flashing or reduced motion: the grooves' glow and char are drawn calm (main sets it)
+ static var pan_haze_on: bool = RenderLook.PAN_HAZE_DEFAULT   # the buildings melt toward the sky while this pane's camera travels fast (main's --panhaze and --nopanhaze)
+ var _tiles: RenderTileGround = null   # the tile ground (main's --tiles)
++var apart: float = 0.0                     # how far the split screen is open, 0 to 1, while both halves show (main sets it)
+ var pan_haze: float = 0.0                  # 0 to 1, this frame
+ var pan_whip: float = 0.0                  # 0 to 1, this frame: the whip haze (RenderLook.PAN_WHIP), in every match
+ var fore_low := Vector2(NAN, NAN)          # the fighter plane's lowest ground and top in this pane's view, eased (RenderLook.FORE_FAR)
+@@ -248,6 +249,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
+ 	planet.set_camera(cam_rig.position)
+ 	_fore_low(host, a, cam_x, vp)
+ 	planet.set_calm(flash_calm)
++	planet.set_apart(apart)
+ 	_view_cues(cam, vp)
+ 	if source == null and host.vfx.enabled and host.vfx.react_enabled:
+ 		planet.blow_windows(S, host.vfx.react.blowouts)   # the facades' windows go out with VFX's glass
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index c7914bd6..d95d36e2 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -109,6 +109,7 @@ var _water_cues: Array = []               # this frame's water cues, [event, T],
+ var _wf_sent: int = -1                    # the water_fill version this pane's water material has
+ static var fill_on: bool = RenderLook.WATER_FILL_ON   # the water window; main's --nofill turns it off
+ static var calm_step_on: bool = RenderLook.CALM_STEP_ON   # the contrast knobs under Reduce flashing (RenderLook.CALM_*; main's calmstep, calmsnow, calmcrater)
++static var calm_split_on: bool = RenderLook.CALM_SPLIT_ON   # ... A while the split screen is open (main's calmsplit)
+ static var calm_snow_on: bool = RenderLook.CALM_SNOW_ON
+ static var calm_crater_on: bool = RenderLook.CALM_CRATER_ON
+ static var ladder_on: bool = RenderLook.FAR_LADDER_ON   # biome rendering window 3; main's --noladder turns it off
+@@ -2154,6 +2155,7 @@ func _mm_child(parent: Node3D, n: String, mm: MultiMesh, mat: Material = null) -
+ 
+ 
+ var _calm: bool = false              # the grooves are drawn calm (set_calm)
++var _apart: float = 0.0              # how much of the ground's step cap the open split has on (set_apart)
+ var _drift_sent: float = 0.0         # the slow drift's tan last sent to the ground's materials (set_drift)
+ var _far_sent: int = -1              # the far land's version last sent to the ground's materials (set_far)
+ var _towns_on: bool = false          # the distant towns are drawn (set_far)
+@@ -2413,13 +2415,28 @@ func _calm_ground() -> void:
+ 	_terrain_mat.set_shader_parameter("heat_gain", RenderLook.HEAT_CALM if _calm else 1.0)
+ 	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if _calm else 1.0)
+ 	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if _calm else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
+-	_terrain_mat.set_shader_parameter("calm_step", RenderLook.CALM_STEP if _calm and calm_step_on else 0.0)
++	_calm_steps()
+ 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
+ 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
+ 	if _cover_mat != null:
+ 		_cover_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
+ 
+ 
++## Knob A as it stands: all of it by its own switch, or as much as the split is open (set_apart).
++func _calm_steps() -> void:
++	_terrain_mat.set_shader_parameter("calm_step", RenderLook.CALM_STEP if _calm and (calm_step_on or _apart > 0.0) else 0.0)
++	_terrain_mat.set_shader_parameter("calm_part", 1.0 if calm_step_on else _apart)
++
++
++## How far the split screen is open in this half, 0 to 1 (PaneWorld.apart): knob A's share there (RenderLook.CALM_SPLIT_ON). Sent only when it changes.
++func set_apart(part: float) -> void:
++	var v: float = part if calm_split_on else 0.0
++	if _terrain_mat == null or v == _apart:
++		return
++	_apart = v
++	_calm_steps()
++
++
+ ## The depth of this pane's focus plane (Camera's dolly; 0: the fighter plane): the rows' haze is measured from it.
+ ## Sent only when it changes, so nothing is set while it stays 0.
+ func set_focus(z: float) -> void:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 30de65df..ac80a06d 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -213,6 +213,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		water_mat.set_shader_parameter("tile_l0", float(_l0))
+ 	for wk in ["pv", "pv0", "hd", "sd", "hd0", "sd0", "pvp", "hdp", "sdp", "strip_x"]:
+ 		water_mat.set_shader_parameter(wk, mat.get_shader_parameter(wk))
++	for ck in ["calm_step", "calm_part"]:   # they come and go with the split (PlanetView.set_apart): every frame, not with the ground's copy every 30
++		mat.set_shader_parameter(ck, pane.planet._terrain_mat.get_shader_parameter(ck))
+ 	for k in ["wl_mul", "wl_add", "fore_cam"]:
+ 		mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
+ 		water_mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 87013c7f..32c4d604 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -54,6 +54,7 @@ uniform vec3 tone_k = vec3(1.06, 1.0, 0.86);
+ // or its cap in relative luminance after the world's light. A: the ground's steps around its biome's own mid tone; B: the snow over the lit rock;
+ // C: a crater's colours around the ground's mid tone, and no lit lip.
+ uniform float calm_step = 0.0;
++uniform float calm_part = 1.0;   // how much of A is on: 1 all of it; less while the split screen opens or closes (RenderLook.CALM_SPLIT_ON)
+ uniform float calm_snow = 0.0;
+ uniform float calm_crater = 0.0;
+ // Biome rendering window 3: the far land's ridges (RenderLook.FAR_LADDER_*; RenderBiomeLook rows ladder_row to + 2).
+@@ -227,7 +228,7 @@ void fragment() {
+ 	float calm_l = max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+ 	vec3 calm_mid = mix(mix(biome_tone(v_ba, 1), biome_tone(v_bb, 1), zf), mix(biome_tone(v_ba, 4), biome_tone(v_bb, 4), zf), rs);
+ 	if (calm_step > 0.0) {
+-		c = calm_hold(c, calm_mid, 0.5 * calm_step / calm_l);   // A: the facets, the rock, its strata and the depth steps within the cap of the mid tone
++		c = mix(c, calm_hold(c, calm_mid, 0.5 * calm_step / calm_l), calm_part);   // A: the facets, the rock, its strata and the depth steps within the cap of the mid tone
+ 	}
+ 	// The far land (window 3, Art's value ladder): past ladder_from of the far blend, its biome's three ridges by depth
+ 	// behind the fighter plane in hard steps, nearest the darkest, lit, mid and shade by the same light; hazed below by
+diff --git a/render/tools/flash_reg_check.gd b/render/tools/flash_reg_check.gd
+index fc2ee9c0..491574b6 100644
+--- a/render/tools/flash_reg_check.gd
++++ b/render/tools/flash_reg_check.gd
+@@ -161,7 +161,7 @@ func _run() -> void:
+ 	main.add_child(view)
+ 	view.attach(main)
+ 	for seed in seeds:
+-		main.start_match(seed, {"p1": true, "p2": true})
++		main.start_match(seed, {"p1": true, "p2": true}, {"horde": false})
+ 		var reg: VfxFlashRegistry = host.vfx.flashes
+ 		var slams: int = 0
+ 		var slam_was: float = 0.0
+@@ -184,7 +184,7 @@ func _run() -> void:
+ 	# under reduced flashing. Legal's ceilings (RL-122): a body is tinted at most 3 times in a second, the two together
+ 	# at most 4, and the tint is not pure white.
+ 	for reduced in [false, true]:
+-		main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++		main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 		main.ui_hud.set_option("reduce_flashing", reduced)   # UI's option: main gives it to the register every frame
+ 		var S: SimState = host.S
+ 		var views: Array = [main.pane.fighter_views[0], main.pane.fighter_views[1]]
+@@ -219,7 +219,7 @@ func _run() -> void:
+ 			_expect(_worst(tint_at[0]) <= RenderLook.HIT_TINT_BODY and _worst(tint_at[1]) <= RenderLook.HIT_TINT_BODY and _worst(both_at) <= RenderLook.HIT_TINT_ALL and not both_at.is_empty() and both_at.size() < hits, "a close brawl, %d hits in 4 seconds on two bodies: a body is tinted at most 3 times in a second (%d and %d) and the two together at most 4 (%d); %d tints in all" % [hits, _worst(tint_at[0]), _worst(tint_at[1]), _worst(both_at), both_at.size()])
+ 			_expect(edges > 0 and _within(w2, false) and (mix == 0.0 or is_equal_approx(mix, RenderLook.HIT_TINT)) and RenderLook.HIT_TINT < 1.0, "... every hit lights the outline (%d frames), a granted one tints the body %.0f%% of the way to white and no further, and the register's limits hold (weights %.2f, %d flashes in the worst second)" % [edges, 100.0 * RenderLook.HIT_TINT, w2[0], w2[3]])
+ 	# 4. The rule for Rendering's sources, on a fresh register.
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	main.frame(1.0 / 60.0)
+ 	_settle(host)   # on a steady camera: the opening can pull the zoom more than 5% in a frame
+ 	# A frame consumes its tick's events (where the register takes the scale) before its render sets the scale: the register holds the scale the
+@@ -283,7 +283,7 @@ func _run() -> void:
+ 	fv._end()
+ 	fv.pulses_fn = main._flash_pulses
+ 	# 6. UI's Reduce flashing option puts the register in its reduced mode, and Rendering's sources obey it.
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	main.ui_hud.set_option("reduce_flashing", true)
+ 	for k in range(3):
+ 		main.frame(1.0 / 60.0)
+@@ -309,7 +309,7 @@ func _run() -> void:
+ 	var pv6: PlanetView = main.pane.planet
+ 	var tm_old: ShaderMaterial = pv6._terrain_mat
+ 	pv6._built_nc = -1   # as a new arena length: the next build makes the ground's materials again
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	for k in range(3):
+ 		main.frame(1.0 / 60.0)
+ 	var tm_new: ShaderMaterial = main.pane.planet._terrain_mat
+@@ -322,7 +322,7 @@ func _run() -> void:
+ 	# 6b. A flash's size off the plane: only in a match with depth on.
+ 	var area: float = PI * RenderLook.FLASH_HEAD_R * RenderLook.FLASH_HEAD_R
+ 	var flat: Array = [host.vfx.cam_dist, host.flash_px(area), host.flash_px(area, -1000.0), host.vfx.clear_query.is_valid()]
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "depth": true})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "depth": true, "horde": false})
+ 	for k in range(3):
+ 		main.frame(1.0 / 60.0)
+ 	_settle(host)   # the register's distance is the frame before's: on a steady camera it's within the 5%
+@@ -334,12 +334,12 @@ func _run() -> void:
+ 	var share: float = pow(d_reg / (d_reg + 1012.0), 2.0)
+ 	_expect(flat[0] == 0.0 and flat[1] == flat[2] and not flat[3], "with depth off the camera's distance is not given, a flash off the plane is weighed as on it, and VFX's clear query is not set")
+ 	_expect(host.S.depthOn and d_cam > 100.0 and absf(d_reg - d_cam) < 0.05 * d_cam and absf(behind / on_plane - share) < 0.01 and front_px > on_plane and host.vfx.clear_query.is_valid(), "with depth on Rendering's flashes are weighed by the pixels they cover at their fighter's depth (the camera is %.0f units from the plane: a head flash in the middle street is %.2f of its size on the plane, one at the near kerb %.2f), and the clear query is set" % [d_cam, behind / on_plane, front_px / on_plane])
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	for k in range(3):
+ 		main.frame(1.0 / 60.0)
+ 	_expect(host.vfx.cam_dist == 0.0 and not host.vfx.clear_query.is_valid(), "... and both are unset again in the next match without depth")
+ 	# 7. The split divider's slam flash (UI draws it and asks once as a slam begins): the HUD's flash_fn is the host's.
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	main.frame(1.0 / 60.0)
+ 	var hf: Callable = main.ui_hud.flash_fn
+ 	var s_room: float = float(hf.call("divider_slam", 0.9, 0.02)) if hf.is_valid() else -1.0
+@@ -378,7 +378,7 @@ func _run() -> void:
+ 		cs.append(BeamView.clash_strength(float(k) * SimConst.DT, 1.6))
+ 	_expect(_turns(bs) == 1 and is_equal_approx(bs.max(), 1.0) and bs[0] == 0.0 and bs[57] == 0.0 and bs[1] < 0.2, "a beam's strength rises once and falls once (%d turn, peak %.2f, %.2f on its first tick, nothing at its end)" % [_turns(bs), bs.max(), bs[1]])
+ 	_expect(_turns(cs) == 1 and is_equal_approx(cs.max(), 1.0) and cs[0] == 0.0 and cs[96] == 0.0, "a clash's flare and beams rise once and fall once (%d turn, peak %.2f)" % [_turns(cs), cs.max()])
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	main.frame(1.0 / 60.0)
+ 	var asked_normal: Array = _beam_asks(host)
+ 	main.ui_hud.set_option("reduce_flashing", true)
+@@ -429,6 +429,30 @@ func _run() -> void:
+ 		pw._pan_haze(host, t, x, vp)
+ 	_expect(pw.pan_haze == 0.0, "... and with its switch off there is none")
+ 	PaneWorld.pan_haze_on = RenderLook.PAN_HAZE_DEFAULT
++	# 10a. The ground's steps held while the split screen is open (RenderLook.CALM_SPLIT_ON): only under Reduce flashing, as far as the split is, and none in one view.
++	var gm: ShaderMaterial = pw.planet._terrain_mat
++	var held: Callable = func() -> Array: return [float(gm.get_shader_parameter("calm_step")), float(gm.get_shader_parameter("calm_part"))]
++	var split_was: bool = PlanetView.calm_split_on
++	PlanetView.calm_split_on = true   # as --calmsplit
++	pw.planet.set_calm(true)
++	pw.planet.set_apart(0.0)
++	var one_view: Array = held.call()
++	pw.planet.set_apart(0.4)
++	var opening: Array = held.call()
++	pw.planet.set_apart(1.0)
++	var opened: Array = held.call()
++	pw.planet.set_calm(false)
++	var all_effects: Array = held.call()
++	pw.planet.set_calm(true)
++	PlanetView.calm_split_on = false
++	pw.planet.set_apart(1.0)
++	var switched_off: Array = held.call()
++	_expect(one_view[0] == 0.0 and is_equal_approx(opening[0], RenderLook.CALM_STEP) and is_equal_approx(opening[1], 0.4) and is_equal_approx(opened[0], RenderLook.CALM_STEP) and opened[1] == 1.0,
++		"the calm ground of the open split: none in one view (cap %.2f), as far as the split is while it opens (%.2f), whole once open (%.2f)" % [one_view[0], opening[1], opened[1]])
++	_expect(all_effects[0] == 0.0 and switched_off[0] == 0.0, "... and none with Reduce flashing off (cap %.2f) or with its switch off (%.2f)" % [all_effects[0], switched_off[0]])
++	PlanetView.calm_split_on = split_was
++	pw.planet.set_apart(0.0)
++	pw.planet.set_calm(PaneWorld.flash_calm)
+ 	# 10b. The whip haze (RenderLook.PAN_WHIP): off since 2026-10-18; when PAN_WHIP_ON brings it back, in every match, with
+ 	# the whole town's switch off.
+ 	for k in range(60):   # the camera stands: what the tests above left of it clears

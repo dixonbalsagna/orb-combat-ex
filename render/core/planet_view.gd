@@ -109,6 +109,7 @@ var _water_cues: Array = []               # this frame's water cues, [event, T],
 var _wf_sent: int = -1                    # the water_fill version this pane's water material has
 static var fill_on: bool = RenderLook.WATER_FILL_ON   # the water window; main's --nofill turns it off
 static var calm_step_on: bool = RenderLook.CALM_STEP_ON   # the contrast knobs under Reduce flashing (RenderLook.CALM_*; main's calmstep, calmsnow, calmcrater)
+static var calm_split_on: bool = RenderLook.CALM_SPLIT_ON   # ... A while the split screen is open (main's calmsplit)
 static var calm_snow_on: bool = RenderLook.CALM_SNOW_ON
 static var calm_crater_on: bool = RenderLook.CALM_CRATER_ON
 static var ladder_on: bool = RenderLook.FAR_LADDER_ON   # biome rendering window 3; main's --noladder turns it off
@@ -2154,6 +2155,7 @@ func _mm_child(parent: Node3D, n: String, mm: MultiMesh, mat: Material = null) -
 
 
 var _calm: bool = false              # the grooves are drawn calm (set_calm)
+var _apart: float = 0.0              # how much of the ground's step cap the open split has on (set_apart)
 var _drift_sent: float = 0.0         # the slow drift's tan last sent to the ground's materials (set_drift)
 var _far_sent: int = -1              # the far land's version last sent to the ground's materials (set_far)
 var _towns_on: bool = false          # the distant towns are drawn (set_far)
@@ -2413,11 +2415,26 @@ func _calm_ground() -> void:
 	_terrain_mat.set_shader_parameter("heat_gain", RenderLook.HEAT_CALM if _calm else 1.0)
 	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if _calm else 1.0)
 	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if _calm else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
-	_terrain_mat.set_shader_parameter("calm_step", RenderLook.CALM_STEP if _calm and calm_step_on else 0.0)
+	_calm_steps()
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
 	if _cover_mat != null:
 		_cover_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
+
+
+## Knob A as it stands: all of it by its own switch, or as much as the split is open (set_apart).
+func _calm_steps() -> void:
+	_terrain_mat.set_shader_parameter("calm_step", RenderLook.CALM_STEP if _calm and (calm_step_on or _apart > 0.0) else 0.0)
+	_terrain_mat.set_shader_parameter("calm_part", 1.0 if calm_step_on else _apart)
+
+
+## How far the split screen is open in this half, 0 to 1 (PaneWorld.apart): knob A's share there (RenderLook.CALM_SPLIT_ON). Sent only when it changes.
+func set_apart(part: float) -> void:
+	var v: float = part if calm_split_on else 0.0
+	if _terrain_mat == null or v == _apart:
+		return
+	_apart = v
+	_calm_steps()
 
 
 ## The depth of this pane's focus plane (Camera's dolly; 0: the fighter plane): the rows' haze is measured from it.
