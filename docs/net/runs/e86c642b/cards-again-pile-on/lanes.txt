@@ -1,0 +1,10 @@
+Netcode, 2026-12-15: the runs of docs/net/pending/cards-again-pile-on/, on scratch copies of e86c642b6 with cards-again.patch applied.
+Each run: headless, below normal priority, one Godot at a time, through tools/godot-run.sh --fresh --time-limit 3000 (a new run data folder each).
+orb-state-*: the copy put in Orb's full state first (node tools/orb-state.mjs <copy>: set and read back 28 keys of 25 rows, 0 wrong; --check: 0 not on).
+main-data-*: the copy as committed.
+
+run                                          exit  time  FAIL lines
+orb-state lan_cards_check                    0     66 s  0  (LAN CARDS: 0 check(s) failed)
+orb-state lan_cards_check --negative-control 0     27 s  10 (expected; PASS negative control)
+main-data lan_cards_check                    0     54 s  0  (LAN CARDS: 0 check(s) failed)
+main-data lan_cards_check --negative-control 0     24 s  10 (expected; PASS negative control)

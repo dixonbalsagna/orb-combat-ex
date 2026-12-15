@@ -1,0 +1,181 @@
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 24223d9..3f46cf3 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -10,15 +10,16 @@ extends SceneTree
+ ##         the match on both PCs, the tags;
+ ##   the six failures (no_answer, port, version, files, world, slow), each on the failure card with Legal's line;
+ ##   out of step: the card on both, and that a report was saved;
+-##   play again: the match-over card, the one who pressed waits, the other sees the friend wants to, both press, the rematch starts on both
+-##         and the card closes;
++##   play again, in a one-on-one and in a Pile-On (each named in its setup, so Orb's state, whose horde switch makes a match that names no mode a
++##         Pile-On, still plays both): the match-over card, the one who pressed waits, the other sees the friend wants to, both press, the rematch
++##         starts on both and the card closes. The one-on-one ends on a K.O.; the Pile-On on the run's own end, reached by the sim (_endHook);
+ ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
+ ##   Reduce flashing (Legal RL-362): a joining PC whose saved setting is off plays with it on and locked, and has its choice back on leaving.
+ ##   held at the cards (Orb's LAN test of fdc0ed4d, 2026-12-10): each stand-in game holds its sim as main.gd does from the HUD's signals (the
+ ##         start menu says it's open as How to play does; the pause menu, the match-over card with it), and a held game's frame goes to the
+ ##         link's idle(), as SimHost.advance does. The host, held at its waiting card, opens its link and runs no tick; a joiner reaches it
+ ##         (the host's card says its friend is here) with neither PC ticking, then both start, their cards close, their games run and agree;
+-##         and Play again pressed on both held match-over cards starts the next match on both.
++##         and Play again pressed on both held match-over cards starts the next match on both (a one-on-one and a Pile-On).
+ ##   an end corrected by a late press (docs/net/own-ending.md), in a one-on-one and in a Pile-On, with the HUDs shown the game as main.gd shows it (the new ticks' events,
+ ##         then the state): one PC goes quiet and the other's match ends on a guess; its result card comes up after its 3 seconds, holds its game, and Play again is
+ ##         pressed on it. The late press then undoes the end: the card closes by itself, the game runs on both, and nothing is left waiting. At the real end both cards
+@@ -37,6 +38,11 @@ const JOIN_AT: String = "192.168.1.7"
+ const NOBODY_AT: String = "192.168.1.99"
+ const BUILD_FRAMES: int = 20   # the stand-in game builds a match over this many frames, as a planet loads
+ const DIR: String = "user://lan_cards_check"
++## The two modes a row names (what the menus' mode adds to the host's setup). A setup that names none reads the horde switch (data/fight/horde.json),
++## so in Orb's state, where it is on, a row that named none would play a Pile-On and stage a one-on-one's end in it.
++const ONE_ON_ONE: Dictionary = {"horde": false}
++const PILE_ON: Dictionary = {"horde": true}
++const PILE_ON_END_FRAMES: int = 3600   # the most a Pile-On row waits for the pack to put both players down (60 s of the game)
+ 
+ var fails: int = 0
+ var clockMs: float = 0.0
+@@ -198,11 +204,13 @@ func _initialize() -> void:
+ 			["world", {"bend": true}], ["slow", {"tamper": "slow"}]]:
+ 		await _failureRow(String(r[0]), r[1])
+ 	await _outOfStepRow()
+-	await _againRow()
++	for mode in [ONE_ON_ONE, PILE_ON]:
++		await _againRow(mode)
+ 	await _heldHostRow()
+ 	await _heldJoinRow()
+-	await _heldAgainRow()
+-	for mode in [{}, {"horde": true}]:
++	for mode in [ONE_ON_ONE, PILE_ON]:
++		await _heldAgainRow(false, mode)
++	for mode in [ONE_ON_ONE, PILE_ON]:
+ 		await _undoneRow(false, mode)
+ 		await _undoneRow(true, mode)
+ 		await _missedRow(false, mode)
+@@ -458,22 +466,20 @@ func _outOfStepRow() -> void:
+ 	await _done([h, j])
+ 
+ 
+-func _againRow() -> void:
+-	var ko := func(S: SimState, t: int) -> void:
+-		if t == 100 and S.stage == null and S.game.ko == null:
+-			SimDamage.ko(S, S.fighters[1], S.fighters[0])
+-	var p: Array = await _inMatch(ko, ko)
++func _againRow(mode: Dictionary = ONE_ON_ONE) -> void:
++	var p: Array = await _inMatch(_endHook(mode), _endHook(mode), {"mode": mode})
+ 	var h: PC = p[0]
+ 	var j: PC = p[1]
+-	_frames([h, j], 200, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+-	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S)
++	var took: int = _frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
++	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S) and _endedAs(h, mode) and _endedAs(j, mode)
++	print("  (play again, %s: the match over on both %d frames after both were in it; %s)" % [_modeName(mode), took, _endWords(h)])
+ 	h.hud.show_pause_menu(true)
+ 	j.hud.show_pause_menu(true)
+ 	h.hud.pause_menu_choose("again")
+ 	_frames([h, j], 30)
+ 	var waiting: bool = h.hud.lan.over == "waiting" and str(h.hud.pause_menu_plan()["facts_lines"]).contains("press Play again")
+ 	var wants: bool = j.hud.lan.over == "wants" and str(j.hud.pause_menu_plan()["facts_lines"]).contains("wants to play again")
+-	ok(ended and waiting and wants, "play again: the match over on both; the PC that pressed waits for its friend, the other sees its friend wants to play again (%s %s %s)" % [ended, waiting, wants])
++	ok(ended and waiting and wants, "play again, %s: the match over on both; the PC that pressed waits for its friend, the other sees its friend wants to play again (%s %s %s)" % [_modeName(mode), ended, waiting, wants])
+ 	var built0: int = h.game.starts + j.game.starts
+ 	var old: Array = [h.link.lan.net, j.link.lan.net]
+ 	j.hud.pause_menu_choose("again")
+@@ -483,7 +489,7 @@ func _againRow() -> void:
+ 	_frames([h, j], 5)
+ 	var closed: bool = not h.hud.is_pause_menu_open() and not j.hud.is_pause_menu_open() and h.hud.lan.over == "" and j.hud.lan.over == "" and h.hud.lan.in_match and j.hud.lan.in_match
+ 	ok(again and closed and h.game.starts + j.game.starts == built0 + 2,
+-		"play again: both pressed, the next match built once on each PC and started on both, the card closed on both (%s %s, builds %d; pause %s %s, over '%s' '%s', in %s %s; host %s; joiner %s)" % [again, closed, h.game.starts + j.game.starts - built0,
++		"play again, %s: both pressed, the next match built once on each PC and started on both, the card closed on both (%s %s, builds %d; pause %s %s, over '%s' '%s', in %s %s; host %s; joiner %s)" % [_modeName(mode), again, closed, h.game.starts + j.game.starts - built0,
+ 		h.hud.is_pause_menu_open(), j.hud.is_pause_menu_open(), h.hud.lan.over, j.hud.lan.over, h.hud.lan.in_match, j.hud.lan.in_match, str(_names(h).slice(-6)), str(_names(j).slice(-6))])
+ 	await _done([h, j])
+ 
+@@ -532,16 +538,14 @@ func _heldJoinRow() -> void:
+ 
+ 
+ ## Play again on both held match-over cards (the pause menu holds the sim): the next match starts on both and the cards close. control:
+-## NetLan.quietBefore off from the match-over card on.
+-func _heldAgainRow(control: bool = false) -> void:
+-	var ko := func(S: SimState, t: int) -> void:
+-		if t == 100 and S.stage == null and S.game.ko == null:
+-			SimDamage.ko(S, S.fighters[1], S.fighters[0])
+-	var p: Array = await _inMatch(ko, ko, {"held": true})
++## NetLan.quietBefore off from the match-over card on (a one-on-one, so the control fails for its own reason in Orb's state too).
++func _heldAgainRow(control: bool = false, mode: Dictionary = ONE_ON_ONE) -> void:
++	var p: Array = await _inMatch(_endHook(mode), _endHook(mode), {"held": true, "mode": mode})
+ 	var h: PC = p[0]
+ 	var j: PC = p[1]
+-	_frames([h, j], 200, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+-	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S)
++	var took: int = _frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
++	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S) and _endedAs(h, mode) and _endedAs(j, mode)
++	print("  (held play again, %s: the match over on both %d frames after both were in it; %s)" % [_modeName(mode), took, _endWords(h)])
+ 	h.hud.show_pause_menu(true)
+ 	j.hud.show_pause_menu(true)
+ 	if control:
+@@ -561,11 +565,46 @@ func _heldAgainRow(control: bool = false) -> void:
+ 	var runs: bool = h.game.linkTicks > int(t0[0]) and j.game.linkTicks > int(t0[1]) and h.link.lan.net.session.frame > 0 and j.link.lan.net.session.frame > 0
+ 	var quiet: bool = not _names(h).slice(int(from[0])).has("paused_by_friend") and not _names(j).slice(int(from[1])).has("paused_by_friend")
+ 	ok(ended and held and again and closed and runs and quiet,
+-		"held play again: both match-over cards hold the game; both press, the next match starts on both, the cards close and the games run, never paused (%s %s %s %s %s %s; host %s; joiner %s)" % [
+-		ended, held, again, closed, runs, quiet, str(_names(h).slice(int(from[0]))), str(_names(j).slice(int(from[1])))])
++		"held play again, %s: both match-over cards hold the game; both press, the next match starts on both, the cards close and the games run, never paused (%s %s %s %s %s %s; host %s; joiner %s)" % [
++		_modeName(mode), ended, held, again, closed, runs, quiet, str(_names(h).slice(int(from[0]))), str(_names(j).slice(int(from[1])))])
+ 	await _done([h, j])
+ 
+ 
++## The Play again rows' end, a hook on both PCs' sessions (called after every run of a tick, re-runs too, so both PCs play the same end).
++## A one-on-one: a K.O. at tick 100. A Pile-On: the run's own end, as Orb and Orb 2 reach it. From tick 100 both players are on their last legs
++## (no body left) and press nothing, and the pack's next blow that lands unguarded on each puts him down (DirHorde._down, horde.json
++## down.onLastBlow); with both down the run is over ("down"). Nothing ends it but the sim. (A K.O. never ends a Pile-On: SimCore.ended.)
++static func _endHook(mode: Dictionary) -> Callable:
++	if bool(mode.get("horde", false)):
++		return func(S: SimState, t: int) -> void:
++			if t >= 100 and S.hordeOn and S.horde.over == 0:
++				for s in range(SimHorde.seats):
++					if S.fighters[s].hd.phase != 7:
++						S.fighters[s].hp = 0.0
++	return func(S: SimState, t: int) -> void:
++		if t == 100 and S.stage == null and S.game.ko == null:
++			SimDamage.ko(S, S.fighters[1], S.fighters[0])
++
++
++## Whether this PC's match is the mode the row named and ended as that mode ends: a Pile-On with both players down, or a one-on-one's K.O.
++static func _endedAs(pc: PC, mode: Dictionary) -> bool:
++	var S: SimState = pc.game.host.S
++	if bool(mode.get("horde", false)):
++		return S.hordeOn and S.horde.over == 2 and S.fighters[0].hd.phase == 7 and S.fighters[1].hd.phase == 7
++	return not S.hordeOn and S.game.ko != null
++
++
++static func _endWords(pc: PC) -> String:
++	var S: SimState = pc.game.host.S
++	if S.hordeOn:
++		return "a Pile-On, its run over: %d (2: both players down), %d pack blows landed on the players" % [S.horde.over, S.fighters[0].hd.taken + S.fighters[1].hd.taken]
++	return "a one-on-one, %s" % ("its K.O." if S.game.ko != null else "no K.O.")
++
++
++static func _modeName(mode: Dictionary) -> String:
++	return "Pile-On" if bool(mode.get("horde", false)) else "one-on-one"
++
++
+ ## A match of two held PCs whose end the late PC's player can turn: [the early PC, the late one]. From tick `T` (past every input the late PC has sent) the match is over
+ ## unless the late PC's player holds right on that tick (undone), or only if he does (missed). A rule of the tick's own input, as a dodge is, so the PC without it guesses.
+ func _corrected(hostLate: bool, mode: Dictionary, missed: bool) -> Array:
+@@ -602,7 +641,7 @@ static func _end(S: SimState) -> void:
+ 
+ 
+ ## An end the early PC played on a guess, undone by the late PC's press: the card, the Play again on it, and the real end after it.
+-func _undoneRow(hostLate: bool, mode: Dictionary = {}) -> void:
++func _undoneRow(hostLate: bool, mode: Dictionary = ONE_ON_ONE) -> void:
+ 	var p: Array = await _corrected(hostLate, mode, false)
+ 	var early: PC = p[0]
+ 	var late: PC = p[1]
+@@ -641,7 +680,7 @@ func _undoneRow(hostLate: bool, mode: Dictionary = {}) -> void:
+ 
+ 
+ ## An end only the corrected run has: the early PC's game is told of none, and its result card comes up all the same, as the late PC's does.
+-func _missedRow(hostLate: bool, mode: Dictionary = {}) -> void:
++func _missedRow(hostLate: bool, mode: Dictionary = ONE_ON_ONE) -> void:
+ 	var p: Array = await _corrected(hostLate, mode, true)
+ 	var early: PC = p[0]
+ 	var late: PC = p[1]
