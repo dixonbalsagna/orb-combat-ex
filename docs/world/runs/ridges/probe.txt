@@ -1,0 +1,5 @@
+NC 2560 depthOn false start x 33172.8346998652
+street at x 32927 (54 buildings within 16 bh), 14 brought down
+  stretched past the furthest row-1 face (so by a row-2 or row-3 house, which adds no rubble): 4 columns; furthest back z -1603, furthest forward z 0; tallest heap 38 units
+heap columns (20 units or more): 12; with a depth range over 4 bh: 12
+fallen buildings within 33 bh by row [count, furthest face z, nearest face z]: { "row 1": [8, -677.415512161677, 0.0], "row 2": [6, -1718.27875402741, 0.0] }

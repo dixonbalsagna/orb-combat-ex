@@ -1,0 +1,168 @@
+extends SceneTree
+## Scratch (World): the heap as the ground field carries it in depth, on Orb's seed. Args: out folder.
+
+const SEED: int = 11762653
+const BH: float = 75.0
+
+
+func _init() -> void:
+	var out: String = OS.get_cmdline_user_args()[0]
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetSize": "small", "touch": 3, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "v2": [true, true]})
+	print("NC ", SimConst.NC, " depthOn ", S.depthOn, " start x ", S.fighters[0].x)
+	var A = S.fighters[0]
+	# the densest row-1 street near the start, then a crater in it and the area's damage, as a heavy send's landing does
+	var bx: float = A.x
+	var most: int = 0
+	for b in S.buildings:
+		if b.alive and b.row <= 1.0 and absf(SimWrap.sdx(A.x, b.x)) < 9000.0:
+			var n: int = 0
+			for o in S.buildings:
+				if o.alive and absf(SimWrap.sdx(b.x, o.x)) < 1200.0:
+					n += 1
+			if n > most:
+				most = n
+				bx = b.x
+	var g0: float = WorldTerrain.groundY(S, bx)
+	var alive0: int = 0
+	for b in S.buildings:
+		alive0 += 1 if b.alive else 0
+	WorldCrater.dig(S, bx, WorldCrater.impactEnergy(3200.0, 3.0, S), A, "impact", 0.0, 1.0, false)
+	WorldStructures.damageArea(S, bx, WorldTerrain.groundY(S, bx) + 100.0, 1400.0, 1.0e6, A)
+	WorldStructures.damageArea(S, bx, WorldTerrain.groundY(S, bx) + 100.0, 1400.0, 1.0e6, A)
+	for t in range(600):
+		SimCore.step(S, [null, null, null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var alive1: int = 0
+	for b in S.buildings:
+		alive1 += 1 if b.alive else 0
+	print("street at x %.0f (%d buildings within 16 bh), %d brought down" % [bx, most, alive0 - alive1])
+
+	var gf := GroundField.new()
+	gf.rebuild(S)
+
+	# every column with a heap: how far its depth range runs, and which fallen building set it
+	var NC: int = SimConst.NC
+	var cols: int = 0
+	var long_: int = 0
+	var longNoRubble: int = 0
+	for i in range(NC):
+		if S.rubble[i] < 20.0:
+			continue
+		cols += 1
+		var span: float = gf.rub_hi[i] - gf.rub_lo[i]
+		if span > 300.0:
+			long_ += 1
+	var rows: Dictionary = {}
+	for b in S.buildings:
+		if b.alive or absf(SimWrap.sdx(bx, b.x)) > 2500.0:
+			continue
+		var k: String = "row %d" % int(b.row)
+		if not rows.has(k):
+			rows[k] = [0, 0.0, 0.0]
+		rows[k][0] += 1
+		rows[k][1] = minf(rows[k][1], b.z - b.d * 0.5)
+		rows[k][2] = maxf(rows[k][2], b.z + b.d * 0.5)
+	var deep: int = 0
+	var loMin: float = 0.0
+	var hiMax: float = 0.0
+	var tall: float = 0.0
+	for i in range(NC):
+		if S.rubble[i] < 20.0:
+			continue
+		deep += 1 if gf.rub_lo[i] < -700.0 else 0
+		loMin = minf(loMin, gf.rub_lo[i])
+		hiMax = maxf(hiMax, gf.rub_hi[i])
+		tall = maxf(tall, S.rubble[i])
+	print("  stretched past the furthest row-1 face (so by a row-2 or row-3 house, which adds no rubble): %d columns; furthest back z %.0f, furthest forward z %.0f; tallest heap %.0f units" % [deep, loMin, hiMax, tall])
+	print("heap columns (20 units or more): %d; with a depth range over 4 bh: %d" % [cols, long_])
+	print("fallen buildings within 33 bh by row [count, furthest face z, nearest face z]: ", rows)
+
+	# the pictures: the drawn band (|z| <= 520), 1,800 units either side of the crater
+	var W: int = 1200
+	var HALF: float = 1800.0
+	var s: float = float(W) / (2.0 * HALF)
+	var top := Image.create_empty(W, 360, false, Image.FORMAT_RGB8)
+	for X in range(W):
+		var x: float = SimWrap.wrap(bx - HALF + float(X) / s)
+		var i: int = int(floor(x / SimConst.COL)) % NC
+		for Y in range(360):
+			var z: float = -520.0 + 1040.0 * float(Y) / 359.0
+			var rub: float = S.rubble[i] * GroundField.heap(z, gf.rub_lo[i], gf.rub_hi[i])
+			var c := Color(0.42, 0.42, 0.42)
+			if rub > 0.01:
+				c = c.lerp(Color(0.72, 0.6, 0.42), clampf(rub / 20.0, 0.0, 1.0)) * clampf(0.75 + rub / 500.0, 0.75, 1.25)
+			if absf(z) < 2.0:
+				c = Color(0.1, 0.1, 0.1)
+			top.set_pixel(X, Y, c)
+	# footprints of the fallen: white for the rows that add a heap (0 and 1), red for those that add none
+	for b in S.buildings:
+		if b.alive:
+			continue
+		var dx: float = SimWrap.sdx(bx, b.x)
+		if absf(dx) > HALF:
+			continue
+		var col := Color(1, 1, 1) if b.row <= 1.0 else Color(0.9, 0.2, 0.2)
+		var x0: int = int((dx - b.w * 0.5 + HALF) * s)
+		var x1: int = int((dx + b.w * 0.5 + HALF) * s)
+		var y0: int = int((b.z - b.d * 0.5 + 520.0) / 1040.0 * 359.0)
+		var y1: int = int((b.z + b.d * 0.5 + 520.0) / 1040.0 * 359.0)
+		for X in range(maxi(x0, 0), mini(x1, W - 1) + 1):
+			for Y in [y0, y1]:
+				if Y >= 0 and Y < 360:
+					top.set_pixel(X, Y, col)
+		for Y in range(maxi(y0, 0), mini(y1, 359) + 1):
+			for X in [x0, x1]:
+				if X >= 0 and X < W:
+					top.set_pixel(X, Y, col)
+	top.save_png(out + "/top.png")
+	_oblique(S, gf, bx, false).save_png(out + "/today.png")
+	_oblique(S, gf, bx, true).save_png(out + "/mound.png")
+	SimCore.dispose(S)
+	quit(0)
+
+
+## The drawn band seen from the front and above (no fighters, no buildings), by columns: today's heap, or a mound that falls off from the plane at the sim's own steepest heap slope.
+func _oblique(S: SimState, gf: GroundField, bx: float, mound: bool) -> Image:
+	var W: int = 1200
+	var H: int = 560
+	var HALF: float = 1800.0
+	var s: float = float(W) / (2.0 * HALF)
+	var img := Image.create_empty(W, H, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.09, 0.11, 0.25))
+	var ref: float = WorldTerrain.baseAt(S, int(bx / SimConst.COL) % SimConst.NC)
+	for X in range(W):
+		var x: float = SimWrap.wrap(bx - HALF + float(X) / s)
+		var i: int = int(floor(x / SimConst.COL)) % SimConst.NC
+		var f: float = x / SimConst.COL - floor(x / SimConst.COL)
+		var floorY: int = H
+		var z: float = 520.0
+		while z >= -520.0:
+			var h: Array = []
+			var rub: float = 0.0
+			for q in [0, 1]:
+				var j: int = (i + q) % SimConst.NC
+				var xj: float = float(j) * SimConst.COL
+				var v: float = WorldTerrain.baseAt(S, j) + gf.offset_at(S, j, xj, z)
+				var r: float = S.rubble[j] * GroundField.heap(z, gf.rub_lo[j], gf.rub_hi[j])
+				if mound:
+					var m: float = maxf(0.0, S.rubble[j] - WorldStructures.RUBBLE_SLOPE * absf(z))
+					v += m - r
+					r = m
+				h.append(v)
+				rub += r * (1.0 - f if q == 0 else f)
+			var y: float = lerpf(h[0], h[1], f)
+			var slope: float = (h[1] - h[0]) / SimConst.COL
+			var Y: int = int(float(H) * 0.62 - (y - ref) * s * 0.9 + z * s * 0.55)
+			if Y < floorY:
+				var c := Color(0.45, 0.45, 0.45)
+				if rub > 0.01:
+					c = c.lerp(Color(0.62, 0.53, 0.40), clampf(rub / 20.0, 0.0, 1.0) * 0.9)
+				c = c * clampf(1.0 + slope * 0.45, 0.6, 1.4)
+				c = c * (0.86 + 0.14 * (z + 520.0) / 1040.0)
+				for yy in range(maxi(Y, 0), mini(floorY, H)):
+					img.set_pixel(X, yy, c)
+				floorY = Y
+			z -= 4.0
+	return img
