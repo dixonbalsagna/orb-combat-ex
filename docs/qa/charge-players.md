@@ -1,6 +1,6 @@
 # The charge players (Game Design, 2026-12-13 §1)
 
-Written 2026-12-13, **not yet run**: no Godot until Orb has finished playing. Scripts: [`qa/godot/charge_players.gd`](../../qa/godot/charge_players.gd) (the players), [`qa/charge-read.js`](../../qa/charge-read.js) (runs every arm and makes the tables; its own sums pass `--self-test`).
+Written 2026-12-13 and run 14 to 15 December: results in [charge-players-2026-12-15.md](charge-players-2026-12-15.md). Scripts: [`qa/godot/charge_players.gd`](../../qa/godot/charge_players.gd) (the players), [`qa/charge-read.js`](../../qa/charge-read.js) (runs every arm and makes the tables; its own sums pass `--self-test`).
 
 ## The arms
 
@@ -12,7 +12,7 @@ One pad against the computer that only charges: no guard, no dodge, no burst. It
 | `room` | Begins only 4 to 12 bh away, stands still while holding | Spacing |
 | `close` | Begins only inside 1 bh, stands still while holding | Spacing |
 
-Each is run with B and with the right stick, at Easy and Medium, 60 matches an arm: 12 arms, 720 matches. Even seeds swap the fighters' slots. The same seeds go to every arm.
+Each is run with B and with the right stick, at Easy and Medium, 60 matches an arm: 12 arms, 720 matches (two Godot processes, about 2.5 hours for each hand). `--levels=`, `--places=` and `--hands=` pick arms. Even seeds swap the fighters' slots. The same seeds go to every arm.
 
 ## Met a flight strike (rulings section 3)
 
@@ -33,6 +33,8 @@ A stick charge spent stopping a flight strike has its own line: landed, never st
 - **The stick is full** when the sim says so (`DirBeamMove.fullNow`), or at stage 2 where the stages are off.
 - **Stopped** means lost before the let-go. A cause is, in order: a grab in the last second, a blow in the last 3 ticks, then the sim's own word.
 - **A lost charge is seen from the sim's state,** not only from its cues: several ways of losing one send no cue (below).
+- **A hold answered at once by a planned exchange** (a feed line `<name> <KIND> vs <stance>` while the control is down) is no charge: counted as "spent", never as begun or stopped (rulings section 7's baseline).
+- **Easy has no line** (rulings section 8); the table still flags a pad that does no better at Easy than at Medium.
 
 ## To run it
 
@@ -40,10 +42,10 @@ A throwaway tree of main with the stick-charge patches, put in Orb's full state 
 
     node tools/orb-state.mjs <tree>
     bash tools/godot-run.sh --path <tree> --import
-    node qa/charge-read.js run --root=<tree> --out=<dir> --procs=2
+    node qa/charge-read.js run --root=<tree> --out=<dir> --procs=2 [--hands=stick] [--levels=medium]
     node qa/charge-read.js table <dir>
 
-First a pilot of one match per hand, since the script has never been parsed by the engine.
+Resumable: a STOP file in the out folder ends it (its children are stopped by their own ids), and the same line goes on. Start with one match an arm.
 
 ## A gap in my two older readers
 

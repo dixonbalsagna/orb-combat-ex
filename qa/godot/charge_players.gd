@@ -9,6 +9,7 @@ extends SceneTree
 ## at its top stage (where a release would have sent him).
 ## A blow already let go that the rival's signature drops (rulings section 4) is counted, in a brawl (the wind-up's end says "brawl signature") or on its way in (DirBands.drop, read from the feed). A cause of "let go" or "on the way"
 ## is a fault, counted apart.
+## A hold answered at once by a planned exchange (the sim's feed line "<name> <KIND> vs <stance>" while the control is still down) is no charge: its own count, "spent".
 ## One line a match, CHG <json>: the result for the pad (won, lost, draw, timeout) and, over its charges, how many began, reached full, were lost before the let-go (and to what, before and after full), and what the ones let go did.
 ## Read-only with respect to sim/: it presses on the input hub and calls the sim's read functions.
 const QaPlanet = preload("res://qa/godot/qa_planet.gd")
@@ -120,7 +121,7 @@ func _fresh(seed_: int) -> void:
 	met_until = -1
 	rest_rng.seed = seed_ * 7919 + 13
 	m = {"hand": hand, "place": place, "level": level, "seed": seed_, "tries": 0, "began": 0, "full": 0, "letGo": 0, "lost": 0, "lostAfterFull": 0,
-		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}}
+		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0}
 
 
 func _add(d: Dictionary, k: String) -> void:
@@ -193,7 +194,7 @@ func _drive(S: SimState, t: int) -> void:
 	elif t >= next_at and S.game.ko == null:
 		if ready and me.state == "free" and me.stunTicks <= 0:
 			_close("")
-			a = {"t0": t, "upAt": -1, "began": false, "full": false, "lost": false, "gone": 0, "side": side, "gap": _gap(S), "blow": "", "blowAt": -100, "grabAt": -100, "why": "", "stage": 0, "done": false, "met": false, "top": false, "thrown": false}
+			a = {"t0": t, "upAt": -1, "began": false, "full": false, "lost": false, "gone": 0, "side": side, "gap": _gap(S), "blow": "", "blowAt": -100, "grabAt": -100, "why": "", "stage": 0, "done": false, "met": false, "top": false, "thrown": false, "spent": false}
 			m.tries += 1
 			_down(true, side)
 		else:
@@ -225,12 +226,16 @@ func _cause(t: int, word: String) -> String:
 	return word
 
 
-func _lose(t: int, word: String) -> void:
+## noCue: the loss was seen only in the sim's state, no cue named it; counted on its own line whatever the cause works out to be.
+func _lose(t: int, word: String, noCue: bool = false) -> void:
 	if a == null or bool(a.lost) or bool(a.met) or int(a.upAt) >= 0 or not bool(a.began):
 		return
 	a.lost = true
 	var c: String = _cause(t, word)
 	m.lost += 1
+	if noCue:
+		m.noCue += 1
+		_add(m.noCueWhat, str(a.why) if str(a.why) != "" else "no word from the sim either")
 	_add(m.causes, c)
 	if bool(a.full):
 		m.lostAfterFull += 1
@@ -255,7 +260,7 @@ func _close(at_end: String) -> void:
 
 
 func _begin() -> void:
-	if not bool(a.began):
+	if not bool(a.began) and not bool(a.spent):
 		a.began = true
 		m.began += 1
 		m.gapSum += float(a.gap)
@@ -265,6 +270,14 @@ func _begin() -> void:
 func _tally(S: SimState, t: int) -> void:
 	var me = S.fighters[0]
 	for l in S.out.feed:
+		# A planned exchange of ours while the control is still held: the hold was answered at once and is no charge. Counted apart, never as begun or stopped.
+		if a != null and int(a.upAt) < 0 and not bool(a.spent) and not bool(a.met) and str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(" vs "):
+			a.spent = true
+			m.spent += 1
+			if bool(a.began):
+				a.began = false
+				m.began -= 1
+				m.gapSum -= float(a.gap)
 		if a != null and str(l.tag) == str(me.name) + "'S CHARGE IS LOST":
 			a.why = str(l.sub)   # the sim's word for a loss it sends no cue for
 		if a != null and bool(a.began) and int(a.upAt) >= 0 and str(l.tag) == str(me.name) + " APPROACH ENDS" and str(l.sub) == str(S.fighters[1].name) + "'s signature stops it" and not bool(a.done) and not bool(a.lost):
@@ -367,6 +380,6 @@ func _read(S: SimState, t: int) -> void:
 		else:
 			a.gone = int(a.gone) + 1
 			if int(a.gone) >= GONE:
-				_lose(t, str(a.why) if str(a.why) != "" else ("stunned" if me.stunTicks > 0 else "gone with no word from the sim"))
+				_lose(t, str(a.why) if str(a.why) != "" else ("stunned" if me.stunTicks > 0 else "gone with no word from the sim"), true)
 	if not holding and t > int(a.upAt) + AFTER:
 		_close("")
