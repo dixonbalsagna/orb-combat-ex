@@ -1,0 +1,45 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9178b5ee8..cf6ff25fb 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1016,6 +1016,28 @@ jobs:
+       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; about 9 min)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
+ 
++  # A fifth job for Orb's full state (2026-12-15): orb-state-d is at about 26 of its 30 minutes with render determinism, and Controls' input tests are about 4 more on a runner (Controls' own count: 294 s in all for 44 of them on their PC, 51 now, 3 at a time, so about 2 minutes there and about twice that here). A new check in Orb's state goes here.
++  orb-state-e:
++    name: Orb's full state 5 (Controls' input tests)
++    runs-on: ubuntu-24.04
++    timeout-minutes: 30   # budget 20 min; estimate, to be re-measured: about 4 for the 51 tests (3 at a time) plus set-up (checkout, Godot, import) about 4: about 8
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
++      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
++        run: node tools/orb-state.mjs .
++      - name: Orb's state is fully on (a second read, no key off)
++        run: node tools/orb-state.mjs . --check
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      # The same list and command as the Controls input tests in godot-sim (all of sim/input/test except b_no_beam_layouts_test, which stays in the landing gate and a nightly), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
++      - name: "Controls input tests, in Orb's state (all but the 245 s layout scan, 3 at a time; Controls)"
++        run: |
++          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
++
+   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
+   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
+   # Each check's last Godot line is its verdict (PASS or FAIL); tools/gate.mjs then adds its own line about SCRIPT ERROR lines.
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index 9c73ff2c8..074465d7a 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -26,6 +26,7 @@
+     "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "cancelled at 45 with anim_check (27 minutes of it, not ended); without it about 21 (the other steps were 18.4); anim_check's push set is orb-state-anim, the whole check runs nightly in parts", "runs": "49033167537" },
+     "orb-state-anim": { "limitMin": 30, "budgetMin": 20, "measuredMin": "new 2026-12-12: anim_check's self-test of its parts and its push set in Orb's state (363 s on Animation's PC): about 14 expected", "runs": "" },
+     "orb-state-d": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-13: grab_charge_check --ci --trial (4.6 to 6.4 on main's data, runs 49176900632 and 49171804882), about 7 expected; hud_check joins with UI's parks (about 8 on Orb's PC, about 10 expected here): about 17 with it; render determinism joins 2026-12-14 (Simulation's host-input fix, 1c54e14eb; 8.3 on main's data on run 45053322332, 576 to 602 s on Simulation's PC in this state): about 26 with it, so the next new Orb-state check needs a job of its own (orb-state-e)", "runs": "" },
++    "orb-state-e": { "limitMin": 30, "budgetMin": 20, "measuredMin": "new 2026-12-15: Controls' input tests in Orb's state (51 scripts, 3 at a time; 294 s in all for 44 on Controls' PC, so about 4 minutes wall on a runner) plus set-up: about 8 expected; the first run measures it", "runs": "" },
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 27.5 (takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9, swing pair 11.3); after the rebalance expected about 16", "runs": "45069273235" },
+     "net-5": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.2 on 30f9c097 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20", "runs": "47067731910" },
