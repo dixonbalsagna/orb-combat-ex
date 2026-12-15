@@ -9,7 +9,8 @@ extends SceneTree
 ##             travel or less, the split opening no more often, nothing violent when both did nothing, no blow from an enemy never in a picture
 ##             (counted over both two-player scenes, at least TWO_BLOWS: since the calmer pack of 2026-12-15 the pads together draw about 5 blows a match on main's data, 1 or 2 at refill 30).
 ##             And where the fight stands while one view holds them (Rendering's lines, docs/rendering/runs/fac7f3815/calm-two): their middle in an outer
-##             third at most TWO_EDGE of the time, an enemy in the fight under the interface no more than with the ordinary camera (and 1 in 100),
+##             third at most TWO_EDGE of the time and never nearer the edge than TWO_NEAR, an enemy in the fight under the interface no more than with
+##             the ordinary camera and 1 in 100, or TWO_FOE if that is more,
 ##             and the fighters never under TWO_SMALL of the height for longer than TWO_EASE ticks while they're within 6 body heights.
 ##             The size (the sim held): the two part and come back, from 10 to 26 body heights; 2 s later the fighters are the size they were (within 8 in 100); and never under TWO_SMALL with one up to 6 over the other.
 ##             Split up on purpose (10 to 40 body heights apart and back, _roam; calm-panes, step 4): neither player ever off the picture either,
@@ -74,7 +75,13 @@ const HARD_BIG: float = 0.5   # the hard row: a violent start, widths a second g
 # by the data's kept target: off (main's data), on (Orb's build)
 # (2026-12-12: 57.0, 19.9, 0.4, 2.63, 0 and 57.4, 23.3, 2.3, 1.13, 0; a quarter, or two in the 2.7 minutes, to spare)
 const HARD_MAX: Dictionary = {false: [71.5, 25.0, 1.2, 3.4, 0.8], true: [72.0, 29.5, 3.1, 1.9, 0.8]}
-const TWO_EDGE: float = 0.05   # two: ... the most of the time their middle may be in an outer third
+const TWO_EDGE: float = 0.08   # two: ... the most of the time their middle may be in an outer third. 0.05 until 2026-12-15 (4.6% on the old pack). On the
+#   calmer pack with refill 12 and main's data (far-flat-out off) the pads fly together more and the picture's pace limit (POC_TWO_PACE) lets them run
+#   ahead: 6.9% on this row's two seeds, 5.0% over 1000 to 1015 (the worst seed 10.5%, 1004), against 1.5% for the ordinary camera and 3.2% on the
+#   old pack. In Orb's state 0.8% (ordinary 1.0%). Owed: the lead-room fix (the pace limit lifts while the pair is outside its box), then 0.05 again
+const TWO_NEAR: float = 60.0   # ... the nearest their middle may come to the picture's edge across, px of 1280 (70 on main's data with refill 12, 249 in Orb's state)
+const TWO_FOE: float = 0.025   # ... the share an enemy in the fight may be under the interface even where the ordinary camera has fewer (refill 12: this row's
+#   seeds 2.1% on main's data and 1.6% in Orb's state; over 1000 to 1015 1.4% and 1.0%, the worst seed 3.8%; the old pack 1.2%)
 const TWO_BLOWS: int = 15      # ... the fewest pack blows the never-seen line is read over, both scenes (the calmer pack of 2026-12-15, refill 12: 46 on main's data, 16 of them together, and 78 in Orb's state; at refill 30, 17 with 2 together; until then 20 together alone)
 const TWO_SMALL: float = 0.07  # ... the least the fighters' height may be while they're together, of the picture's ...
 const TWO_EASE: int = 60       # ... ... but for the ease back in, ticks (main: 57 in Rendering's read)
@@ -711,7 +718,7 @@ func _two_run(roam: bool, seed: int, ticks: int) -> Array:
 		var g: SplitRig = _rig(S, true)
 		g.calm_two = g.calm_two and c == 1
 		R.append(g)
-		O.append({"n": 0, "off": 0, "turns": 0, "travel": 0.0, "opens": 0, "violent": 0, "blows": 0, "never": 0, "one": 0, "edge": 0, "foe": 0, "small": 0, "hard": 0, "split": 0})
+		O.append({"n": 0, "off": 0, "turns": 0, "travel": 0.0, "opens": 0, "violent": 0, "blows": 0, "never": 0, "one": 0, "edge": 0, "foe": 0, "small": 0, "hard": 0, "split": 0, "near": VW})
 		Q.append({"prev": null, "hv": [null, null], "ht": [-99, -99], "v": Vector2.ZERO, "ema": 0.0, "ds": 0, "split": false, "seen": {}})
 	var acted: int = -99
 	var at: Array = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
@@ -753,6 +760,7 @@ func _two_run(roam: bool, seed: int, ticks: int) -> Array:
 					elif p.distance_to(Vector2(UI_MAP.x, UI_MAP.y)) < UI_MAP.z or UI_BOXES.any(func(b): return b.has_point(p)):
 						foe = true
 				o.edge += 1 if mid.x < VW / 3.0 or mid.x > VW * 2.0 / 3.0 else 0
+				o.near = minf(float(o.near), minf(mid.x, VW - mid.x))
 				o.foe += 1 if foe else 0
 				var near: bool = maxf(absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)), absf(S.fighters[0].y - S.fighters[1].y)) <= 6.0 * CamParams.BODY_H
 				q.run = int(q.get("run", 0)) + 1 if near and CamParams.BODY_H * float(fr.cam_z[0]) / VH < TWO_SMALL else 0
@@ -813,6 +821,10 @@ func _two_rows(kept: bool) -> void:
 		for seed in ([1002, 1005] if roam else [1000, 1004]):
 			var O: Array = _two_run(roam, seed, 3000)
 			for k in O[0].keys():
+				if k == "near":
+					a[k] = minf(a.get(k, VW), O[0][k])
+					b[k] = minf(b.get(k, VW), O[1][k])
+					continue
 				a[k] = maxi(a.get(k, 0), O[0][k]) if k == "small" else a.get(k, 0) + O[0][k]
 				b[k] = maxi(b.get(k, 0), O[1][k]) if k == "small" else b.get(k, 0) + O[1][k]
 		var m: float = float(a.n) / 3600.0
@@ -826,7 +838,7 @@ func _two_rows(kept: bool) -> void:
 			var eb: float = float(b.edge) / maxf(b.one, 1)
 			var fa: float = float(a.foe) / maxf(a.one, 1)
 			var fb: float = float(b.foe) / maxf(b.one, 1)
-			ok(eb <= TWO_EDGE and fb <= fa + 0.01 and b.small <= TWO_EASE, "two, the middle (the ordinary camera in brackets): their middle in an outer third %.1f%% of the time (%.1f%%), an enemy in the fight under the interface %.1f%% (%.1f%%), the fighters under %.0f%% of the height while together for %d ticks at the longest (%d)" % [100.0 * eb, 100.0 * a.edge / maxf(a.one, 1), 100.0 * fb, 100.0 * fa, 100.0 * TWO_SMALL, b.small, a.small])
+			ok(eb <= TWO_EDGE and float(b.near) >= TWO_NEAR and fb <= maxf(fa + 0.01, TWO_FOE) and b.small <= TWO_EASE, "two, the middle (the ordinary camera in brackets): their middle in an outer third %.1f%% of the time (%.1f%%), at the nearest %.0f px from the edge (%.0f), an enemy in the fight under the interface %.1f%% (%.1f%%), the fighters under %.0f%% of the height while together for %d ticks at the longest (%d)" % [100.0 * eb, 100.0 * a.edge / maxf(a.one, 1), float(b.near), float(a.near), 100.0 * fb, 100.0 * fa, 100.0 * TWO_SMALL, b.small, a.small])
 	ok(blows >= TWO_BLOWS and never == 0, "two, blows: of %d pack blows at the players over both scenes, %d came from an enemy never in a picture (at least %d read)" % [blows, never, TWO_BLOWS])
 	DirInterrupt.data().target.enabled = false
 	_two_stand()

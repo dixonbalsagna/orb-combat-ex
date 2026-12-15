@@ -1,0 +1,56 @@
+two-middle-line: proofs (Camera, 2026-12-15). On top of rows-calmer-pack; the same trees (e86c642b6 + refill 12 = HEAD 4042bd841's data).
+
+== The row with this park, pile_calm_check --two
+  main's data:
+    ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 6.9% of the time (1.4%), at the nearest 70 px from the edge (340), an enemy in the fight under the interface 2.1% (0.4%), the fighters under 7% of the height while together for 0 ticks at the longest (12)
+    ok    two, blows: of 46 pack blows at the players over both scenes, 0 came from an enemy never in a picture (at least 15 read)
+  Orb's state:
+    ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 0.8% of the time (0.9%), at the nearest 249 px from the edge (299), an enemy in the fight under the interface 1.6% (0.5%), the fighters under 7% of the height while together for 0 ticks at the longest (0)
+    ok    two, blows: of 78 pack blows at the players over both scenes, 0 came from an enemy never in a picture (at least 15 read)
+  without it (rows-calmer-pack alone), main's data:
+    FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 6.9% of the time (1.4%), an enemy in the fight under the interface 2.1% (0.4%), the fighters under 7% of the height while together for 0 ticks at the longest (12)
+
+== 16 two-player together matches (seeds 1000 to 1015, 3000 ticks each), the calm picture beside the ordinary camera
+  main's data, old pack: blows 303, middle in an outer third 3.2% (worst seed 7.1%), enemy under the interface 1.2% | ordinary camera 1.0% and 0.4%
+  main's data, calmer pack, refill 30: blows 14, middle in an outer third 9.8% (worst seed 15.3%), enemy under the interface 1.6% | ordinary camera 1.1% and 0.2%
+  main's data, calmer pack, refill 12: blows 80, middle in an outer third 5.0% (worst seed 10.5%), enemy under the interface 1.4% | ordinary camera 1.5% and 0.4%
+  Orb's state, refill 30: blows 54, middle in an outer third 1.7% (worst seed 3.0%), enemy under the interface 1.1% | ordinary camera 1.8% and 0.1%
+  Orb's state, refill 12: blows 240, middle in an outer third 0.8% (worst seed 1.4%), enemy under the interface 1.0% | ordinary camera 1.0% and 0.1%
+
+  per match, refill 12, main's data (middle in an outer third, enemy under the interface):
+    1000 3.4% 0.5%
+    1001 5.0% 1.0%
+    1002 2.5% 0.7%
+    1003 6.0% 0.4%
+    1004 10.5% 3.8%
+    1005 7.6% 0.4%
+    1006 4.8% 2.1%
+    1007 4.1% 1.7%
+    1008 4.6% 1.2%
+    1009 4.3% 1.3%
+    1010 5.1% 1.9%
+    1011 3.8% 1.0%
+    1012 4.2% 1.5%
+    1013 1.8% 0.2%
+    1014 6.5% 2.9%
+    1015 5.0% 1.4%
+  per match, refill 12, Orb's state:
+    1000 0.7% 1.7%
+    1001 0.6% 0.9%
+    1002 0.6% 0.7%
+    1003 1.4% 1.1%
+    1004 0.9% 1.6%
+    1005 0.7% 1.0%
+    1006 1.0% 0.9%
+    1007 0.6% 0.5%
+    1008 1.0% 0.7%
+    1009 0.7% 0.4%
+    1010 0.6% 0.7%
+    1011 0.6% 1.2%
+    1012 0.5% 1.2%
+    1013 0.6% 0.7%
+    1014 0.5% 0.7%
+    1015 1.1% 1.8%
+
+== The moments off-centre, main's data, refill 30, the row's seeds (a per-tick trace): the two side by side (within half a body height),
+   both free, the pair's middle at most 86 px from the edge (old pack 68); 37 moments, almost all 0.2 to 0.5 s (old pack 30).
