@@ -1,0 +1,39 @@
+{
+  "schema": "dev.dials/1",
+  "_note": "Orb's three dials, for their own copy only (the developer keys, dev_keys on; tools/dev-dials park). Each dial has three steps; a press moves to the next, Shift goes back, the step shows on the screen and in the report's Settings line. 'start' is the step a match begins on. A dial that is never pressed changes nothing. Tools owns the file; the numbers are the owners': arrival (Game Design), top_speed and lunge (Camera).",
+  "dials": {
+    "arrival": {
+      "key": "F5",
+      "label": "ARRIVAL SPEED",
+      "start": 2,
+      "_arrival": "how a felled enemy's place refills (data/fight/horde.json respawn). A step with no numbers leaves the file's own. Step 1 is the pack as Orb played it on 13 December; step 2 is whatever horde.json says on the day; step 3 is slower still. Network matches: always the file's own.",
+      "steps": [
+        { "label": "as played on 13 December", "ticks": 2, "speedMul": 3.2 },
+        { "label": "the file's own" },
+        { "label": "slower", "ticks": 45, "speedMul": 1.0 }
+      ]
+    },
+    "top_speed": {
+      "key": "F12",
+      "label": "PICTURE TOP SPEED",
+      "start": 1,
+      "_top_speed": "the most the calm picture may move in a fight, in screen widths a second (split_rig.pile_top_speed); 0 is no ceiling, as today. Camera's numbers; every step at or under today's, so none is faster than today.",
+      "steps": [
+        { "label": "as today", "widths": 0 },
+        { "label": "one step under", "widths": 1.5 },
+        { "label": "two steps under", "widths": 1.0 }
+      ]
+    },
+    "lunge": {
+      "key": "Ctrl+F12",
+      "label": "LUNGE CAMERA",
+      "start": 1,
+      "_lunge": "split_rig.lunge_gentle: 0 is today's camera, 1 the recommended new one (box 0.30 to 0.70, start at most 16 widths a second, aim at the landing place), 2 the gentler one (start 10). Camera's.",
+      "steps": [
+        { "label": "today's", "mode": 0 },
+        { "label": "the new one", "mode": 1 },
+        { "label": "the gentler one", "mode": 2 }
+      ]
+    }
+  }
+}

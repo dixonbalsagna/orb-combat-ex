@@ -129,6 +129,7 @@ var flash_legacy: bool = false    # F8: the flashes' shapes before Legal's condi
 ## The developer keys (N, T, Y, F2 to F4, F6 to F11, the Alt flash keys): live only in a dev run and in a build whose dev_keys is on (dev_keys_on);
 ## off in the testers' package and on the site (Accessibility's G20 checklist, rows C15 and M3). --nodevkeys turns them off anywhere.
 var dev_keys: bool = false
+var dials := DevDials.new()   # Orb's three dials (F5, F12, Ctrl+F12; render/core/dev_dials.gd): the developer keys only; nothing is read or changed until one is pressed
 ## The developer keys that change what flashes or cut the picture: never while Reduce flashing is on or locked, the developer keys on or not (G20 C15).
 const FLASH_DEV_KEYS: Array = ["F2", "F6", "F7", "F8", "F9", "F10"]
 var flash_family: Array = RenderLook.FLASH_FAMILY.duplicate()   # each fighter's shape family (Alt+F cycles)
@@ -880,6 +881,9 @@ func frame(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_sync_split_options()
 	_sync_insets(vp)
+	if dev_keys:
+		dials.frame(self, delta)   # the dials hold across a new match and a network match; the report's Settings line names those off their start step
+		UiFeedback.extra_settings = dials.settings_parts()
 	host.vfx.note_frame(delta)
 	host.vfx.reduced_motion = bool(ui_hud.opts.get("reduced_motion", false))
 	host.vfx.reduced_flashing = bool(ui_hud.opts.get("reduce_flashing", false))   # UI's Reduce flashing: the register's reduced mode
@@ -1801,6 +1805,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					return   # the developer keys are off in this build (dev_keys_on): an F key or Alt does nothing
 				if (FLASH_DEV_KEYS.has(code) or e.alt_pressed or code == "Alt") and not _flash_keys_ok():
 					return   # under Reduce flashing nothing that changes what flashes or cuts the picture runs (G20 C15)
+			if dev_keys and not e.alt_pressed and dials.press(code, e.shift_pressed, e.ctrl_pressed, self):
+				return   # a dial's key
 			if code == "F3":
 				hud.show_perf = not hud.show_perf
 				return

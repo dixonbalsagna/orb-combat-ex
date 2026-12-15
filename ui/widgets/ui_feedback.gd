@@ -176,6 +176,10 @@ static func format_time(sec: float) -> String:
 	return "%02d:%02d" % [t / 60, t % 60]
 
 
+## What the developer keys add to the Settings line: "dial_arrival=3" for each of Orb's dials off its start step (render/core/dev_dials.gd). Empty in every build without the developer keys.
+static var extra_settings: PackedStringArray = []
+
+
 ## The player-facing options as "key=value", sorted: booleans as on or off, numbers to two places.
 ## Only the options changed from their defaults (the full list of about ninety no longer fits a GitHub link, which dropped the line whole); "defaults" when none is.
 static func settings_line(opts: Dictionary) -> String:
@@ -200,6 +204,7 @@ static func settings_line(opts: Dictionary) -> String:
 		else:
 			vs = str(v)
 		parts.append("%s=%s" % [k, vs])
+	parts.append_array(extra_settings)
 	return ", ".join(parts) if not parts.is_empty() else "defaults"
 
 

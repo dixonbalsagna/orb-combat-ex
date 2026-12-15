@@ -15,6 +15,8 @@ const SYSTEM_KEYS: Array = [
 	"F6 cracks (Shift: destruction, Ctrl: embers)", "F7 flashes", "F8 legacy shapes",
 	"F9 split (Alt: camera angle, Ctrl: hole or stubs)", "F10 split vs computer", "F11 reduced motion", "Shift+F7 press styles",
 ]
+## The dials' keys, listed with the rest while the developer keys are on (render/core/dev_dials.gd).
+const DEV_DIAL_KEYS: Array = ["F5 enemy arrival speed", "F12 picture top speed", "Ctrl+F12 lunge camera (Shift: step back)"]
 
 var main: Node       # the Main node (render/core/main.gd)
 var show_perf: bool = false
@@ -34,7 +36,7 @@ func _ready() -> void:
 func redraw_key() -> Array:
 	if main == null or main.host == null:
 		return []
-	if legacy or show_perf:
+	if legacy or show_perf or (main.dev_keys and main.dials.note_left > 0.0):
 		return [Engine.get_process_frames()]
 	if not key_help:
 		return [false]   # nothing to draw
@@ -51,6 +53,8 @@ func _draw() -> void:
 	var S: SimState = host.S
 	var vw: float = size.x
 	var vh: float = size.y
+	if main.dev_keys and main.dials.note_left > 0.0:
+		_text(main.dials.note_text, Vector2(vw * 0.5, 54.0), 16, RenderLook.col("#ffd45a"), 0)   # a dial's step, for a few seconds (render/core/dev_dials.gd)
 	if not legacy:
 		if key_help:
 			_prompt(host, vw, vh)
@@ -104,7 +108,7 @@ func _prompt(host: SimHost, vw: float, vh: float) -> void:
 		# The system and debug keys only (UI's legend and hints own the fighters' controls), wrapped to the screen's width.
 		# On a short or narrow screen the block would climb over the fighters, so it keeps to the screen's lowest fifth:
 		# lines go from the end (the debug keys first), the prompt never.
-		var lines: Array = _wrap(SYSTEM_KEYS, ",  ", 11, vw - 24.0)
+		var lines: Array = _wrap(SYSTEM_KEYS + (DEV_DIAL_KEYS if main.dev_keys else []), ",  ", 11, vw - 24.0)
 		var n_sys: int = lines.size()
 		lines.append_array(_wrap(_flash_items(), "   ", 11, vw - 24.0))
 		var room: int = help_room(vh)
@@ -304,6 +308,8 @@ func _perf(vw: float) -> void:
 		"draw calls %d   objects %d   particles %d" % [p.draws, p.objects, p.particles],
 		"renderer %s   %s" % [p.renderer, p.adapter],
 	]
+	if main.dev_keys:
+		lines.append(main.dials.line())
 	var y: float = 132.0
 	for l in lines:
 		_text(l, Vector2(14, y), 11, RenderLook.col("#9fe8ff"), -1)

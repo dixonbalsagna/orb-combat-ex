@@ -318302,6 +318302,86 @@
       }
     },
     {
+      "id": "dev-dials-unknown-key",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "dev-dials-start-over",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/dials/arrival/start": 4
+          },
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/dials/arrival/start"
+      }
+    },
+    {
+      "id": "dev-dials-lunge-mode-over",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/dials/lunge/steps/1/mode": 3
+          },
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/dials/lunge/steps/1/mode"
+      }
+    },
+    {
+      "id": "dev-dials-top-speed-negative",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/dials/top_speed/steps/1/widths": -1
+          },
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/dials/top_speed/steps/1/widths"
+      }
+    },
+    {
+      "id": "dev-dials-two-steps",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/dials/arrival/steps/2"
+          ],
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/dials/arrival/steps"
+      }
+    },
+    {
       "id": "camera-swing-peakrate-required",
       "schema": "camera-swing.schema.json",
       "mutate": [

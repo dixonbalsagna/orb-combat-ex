@@ -1,0 +1,257 @@
+diff --git a/data/dev/dials.json b/data/dev/dials.json
+new file mode 100644
+index 000000000..c6d240b18
+--- /dev/null
++++ b/data/dev/dials.json
+@@ -0,0 +1,39 @@
++{
++  "schema": "dev.dials/1",
++  "_note": "Orb's three dials, for their own copy only (the developer keys, dev_keys on; tools/dev-dials park). Each dial has three steps; a press moves to the next, Shift goes back, the step shows on the screen and in the report's Settings line. 'start' is the step a match begins on. A dial that is never pressed changes nothing. Tools owns the file; the numbers are the owners': arrival (Game Design), top_speed and lunge (Camera).",
++  "dials": {
++    "arrival": {
++      "key": "F5",
++      "label": "ARRIVAL SPEED",
++      "start": 2,
++      "_arrival": "how a felled enemy's place refills (data/fight/horde.json respawn). A step with no numbers leaves the file's own. Step 1 is the pack as Orb played it on 13 December; step 2 is whatever horde.json says on the day; step 3 is slower still. Network matches: always the file's own.",
++      "steps": [
++        { "label": "as played on 13 December", "ticks": 2, "speedMul": 3.2 },
++        { "label": "the file's own" },
++        { "label": "slower", "ticks": 45, "speedMul": 1.0 }
++      ]
++    },
++    "top_speed": {
++      "key": "F12",
++      "label": "PICTURE TOP SPEED",
++      "start": 1,
++      "_top_speed": "the most the calm picture may move in a fight, in screen widths a second (split_rig.pile_top_speed); 0 is no ceiling, as today. Camera's numbers; every step at or under today's, so none is faster than today.",
++      "steps": [
++        { "label": "as today", "widths": 0 },
++        { "label": "one step under", "widths": 1.5 },
++        { "label": "two steps under", "widths": 1.0 }
++      ]
++    },
++    "lunge": {
++      "key": "Ctrl+F12",
++      "label": "LUNGE CAMERA",
++      "start": 1,
++      "_lunge": "split_rig.lunge_gentle: 0 is today's camera, 1 the recommended new one (box 0.30 to 0.70, start at most 16 widths a second, aim at the landing place), 2 the gentler one (start 10). Camera's.",
++      "steps": [
++        { "label": "today's", "mode": 0 },
++        { "label": "the new one", "mode": 1 },
++        { "label": "the gentler one", "mode": 2 }
++      ]
++    }
++  }
++}
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index e71aa3487..47bc5cd4e 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318301,6 +318301,86 @@
+         "pointer": "/withRightStick/0"
+       }
+     },
++    {
++      "id": "dev-dials-unknown-key",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "dev-dials-start-over",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/dials/arrival/start": 4
++          },
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/dials/arrival/start"
++      }
++    },
++    {
++      "id": "dev-dials-lunge-mode-over",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/dials/lunge/steps/1/mode": 3
++          },
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/dials/lunge/steps/1/mode"
++      }
++    },
++    {
++      "id": "dev-dials-top-speed-negative",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/dials/top_speed/steps/1/widths": -1
++          },
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/dials/top_speed/steps/1/widths"
++      }
++    },
++    {
++      "id": "dev-dials-two-steps",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/dials/arrival/steps/2"
++          ],
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "minItems",
++        "pointer": "/dials/arrival/steps"
++      }
++    },
+     {
+       "id": "camera-swing-peakrate-required",
+       "schema": "camera-swing.schema.json",
+diff --git a/tools/schemas/dev-dials.schema.json b/tools/schemas/dev-dials.schema.json
+new file mode 100644
+index 000000000..28aee8f0e
+--- /dev/null
++++ b/tools/schemas/dev-dials.schema.json
+@@ -0,0 +1,100 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/dev-dials",
++  "title": "dev.dials/1",
++  "description": "data/dev/dials.json: the three dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "dials"],
++  "properties": {
++    "schema": { "const": "dev.dials/1" },
++    "dials": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["arrival", "top_speed", "lunge"],
++      "properties": {
++        "arrival": {
++          "type": "object",
++          "patternProperties": { "^_": {} },
++          "additionalProperties": false,
++          "required": ["key", "label", "start", "steps"],
++          "properties": {
++            "key": { "type": "string", "minLength": 1 },
++            "label": { "type": "string", "minLength": 1 },
++            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
++            "steps": {
++              "type": "array",
++              "minItems": 3,
++              "maxItems": 3,
++              "items": {
++                "type": "object",
++                "patternProperties": { "^_": {} },
++                "additionalProperties": false,
++                "required": ["label"],
++                "properties": {
++                  "label": { "type": "string", "minLength": 1 },
++                  "ticks": { "type": "integer", "minimum": 1, "maximum": 600 },
++                  "speedMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 }
++                }
++              }
++            }
++          }
++        },
++        "top_speed": {
++          "type": "object",
++          "patternProperties": { "^_": {} },
++          "additionalProperties": false,
++          "required": ["key", "label", "start", "steps"],
++          "properties": {
++            "key": { "type": "string", "minLength": 1 },
++            "label": { "type": "string", "minLength": 1 },
++            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
++            "steps": {
++              "type": "array",
++              "minItems": 3,
++              "maxItems": 3,
++              "items": {
++                "type": "object",
++                "patternProperties": { "^_": {} },
++                "additionalProperties": false,
++                "required": ["label", "widths"],
++                "properties": {
++                  "label": { "type": "string", "minLength": 1 },
++                  "widths": { "type": "number", "minimum": 0, "maximum": 20 }
++                }
++              }
++            }
++          }
++        },
++        "lunge": {
++          "type": "object",
++          "patternProperties": { "^_": {} },
++          "additionalProperties": false,
++          "required": ["key", "label", "start", "steps"],
++          "properties": {
++            "key": { "type": "string", "minLength": 1 },
++            "label": { "type": "string", "minLength": 1 },
++            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
++            "steps": {
++              "type": "array",
++              "minItems": 3,
++              "maxItems": 3,
++              "items": {
++                "type": "object",
++                "patternProperties": { "^_": {} },
++                "additionalProperties": false,
++                "required": ["label", "mode"],
++                "properties": {
++                  "label": { "type": "string", "minLength": 1 },
++                  "mode": { "type": "integer", "minimum": 0, "maximum": 2 }
++                }
++              }
++            }
++          }
++        }
++      }
++    }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 19dc8e094..d7cec89d8 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -431,6 +431,10 @@
+       "match": "data/camera/swing.json",
+       "schema": "camera-swing.schema.json"
+     },
++    {
++      "match": "data/dev/dials.json",
++      "schema": "dev-dials.schema.json"
++    },
+     {
+       "match": "data/director/location.json",
+       "schema": "director-location.schema.json"

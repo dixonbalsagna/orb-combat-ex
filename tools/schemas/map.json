@@ -432,6 +432,10 @@
       "schema": "camera-swing.schema.json"
     },
     {
+      "match": "data/dev/dials.json",
+      "schema": "dev-dials.schema.json"
+    },
+    {
       "match": "data/director/location.json",
       "schema": "director-location.schema.json"
     },

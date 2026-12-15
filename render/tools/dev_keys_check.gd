@@ -3,6 +3,7 @@ extends SceneTree
 ## the window sends it, in three states: (1) dev_keys off: every developer key changes nothing; (2) dev_keys on, Reduce flashing off: every key does what
 ## it did before (its own switch flips; N starts a new match; T and Y hand a fighter to or from the computer); (3) dev_keys on, Reduce flashing on: the
 ## keys that change what flashes or cut the picture (F2, F6 to F10 and their forms, the Alt flash keys) change nothing, and F3, F4, F11, T, Y and N work.
+## Orb's three dials (F5, F12, Ctrl+F12; render/core/dev_dials.gd) have their own rows at the end: off, they change nothing; on, each steps through its three and back, writes what its step says, names itself in the report's Settings line when off its start, and the arrival dial puts itself back in a network match.
 ## Headless; reads and presses only. Exit 0 when every row holds, 1 otherwise.
 ## Usage: godot --headless --path . --script res://render/tools/dev_keys_check.gd
 
@@ -160,5 +161,88 @@ func _run() -> void:
 	_phase("off", false, false)
 	_phase("on, Reduce flashing off", true, false)
 	_phase("on, Reduce flashing on", true, true)
+	_dials_rows()
 	print("%d rows, %d failed" % [rows, fails])
 	quit(0 if fails == 0 and rows > 0 else 1)
+
+
+## The dials (Tools, 2026-12-14): nothing with the developer keys off; with them on, under Reduce flashing off and on, the steps, the numbers each writes, the report's Settings line, the network match.
+func _dials_rows() -> void:
+	var D = main.dials
+	var r: Dictionary = SimHorde.data().respawn
+	var file_ticks = r.ticks
+	var file_mul = r.speedMul
+	var rig = main.split_rig
+	main.host.lan = null
+	main.ui_hud.opts["reduce_flashing"] = false
+	# off: three keys, nothing read, nothing written
+	main.dev_keys = false
+	_press(KEY_F5)
+	_press(KEY_F12)
+	_press(KEY_F12, false, true)
+	_row("dials, keys off", "F5 F12 Ctrl+F12", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
+	main.dev_keys = true
+	for reduced in [false, true]:
+		var ph: String = "dials, keys on, Reduce flashing " + ("on" if reduced else "off")
+		main.ui_hud.opts["reduce_flashing"] = reduced
+		D.reset(main)
+		# F5: arrival, three steps from the start step 2: Shift, none, up, up
+		var start: int = D.start_of("arrival")
+		_press(KEY_F5, true)
+		var s1: int = int(D.step.arrival)
+		var w1 := [r.ticks, r.speedMul]
+		_press(KEY_F5, true)
+		var s2: int = int(D.step.arrival)
+		var w2 := [r.ticks, r.speedMul]
+		_press(KEY_F5, false)
+		_press(KEY_F5, false)
+		var s3: int = int(D.step.arrival)
+		var w3 := [r.ticks, r.speedMul]
+		_row(ph, "F5", s1 == 1 and s2 == 3 and s3 == start and w1[0] == 2 and w1[1] == 3.2 and w2[0] == 45 and w2[1] == 1.0 and w3[0] == file_ticks and w3[1] == file_mul, "Shift: step 1 then 3 (as 13 December, slower), up twice: back to the file's own (%s, %s)" % [str(w1), str(w2)])
+		D.reset(main)
+		# F12 and Ctrl+F12: the step walks and the rig's variable, when the rig has one, follows
+		for k in [["F12", KEY_F12, false, "top_speed", "pile_top_speed", [0.0, 1.5, 1.0]], ["Ctrl+F12", KEY_F12, true, "lunge", "lunge_gentle", [0, 1, 2]]]:
+			var seen: Array = []
+			for i in range(3):
+				_press(k[1], false, k[2])
+				seen.append(int(D.step[k[3]]))
+			var back: bool = int(D.step[k[3]]) == D.start_of(k[3]) and seen == [2, 3, 1]
+			var has_var: bool = String(k[4]) in rig
+			var val_ok: bool = true
+			if has_var:
+				_press(k[1], false, k[2])   # step 2
+				val_ok = rig.get(k[4]) == k[5][1]
+				_press(k[1], false, k[2])
+				_press(k[1], false, k[2])
+			_row(ph, k[0], back and val_ok, "steps %s and back to the start; the rig %s (%s)" % [str(seen), "follows" if has_var else "has no such variable yet: the note says so", k[4]])
+		_row(ph, "note", D.note_left > 0.0 and D.note_text != "", "a note for the screen: " + D.note_text)
+		# the report's Settings line
+		D.reset(main)
+		main.frame(1.0 / 60.0)
+		var plain: String = UiFeedback.settings_line(UiData.option_defaults())
+		_press(KEY_F5, true)
+		var moved_line: String = UiFeedback.settings_line(UiData.option_defaults())
+		D.reset(main)
+		main.frame(1.0 / 60.0)
+		_row(ph, "Settings", plain == "defaults" and moved_line == "dial_arrival=1" and UiFeedback.settings_line(UiData.option_defaults()) == "defaults", "'%s' at the start, '%s' with the arrival moved, and back" % [plain, moved_line])
+	# the replay: off its start step, this match is not recorded
+	main.dev_keys = true
+	D.reset(main)
+	main.host.recorder.armed = true
+	_press(KEY_F5, true)
+	_row("dials", "replay", not main.host.recorder.armed, "the arrival moved: the match's replay is dropped")
+	# a network match: the key does nothing and the numbers go back at once
+	var stub := GDScript.new()   # the little a frame asks of a network match
+	stub.source_code = "extends RefCounted\nvar hubSlot = 0\nfunc view():\n\tpass\nfunc idle():\n\tpass\nfunc tick(_i):\n\treturn true\n"
+	stub.reload()
+	main.host.lan = stub.new()
+	main.frame(1.0 / 60.0)
+	var back_ok: bool = int(D.step.arrival) == D.start_of("arrival") and r.ticks == file_ticks and r.speedMul == file_mul
+	_press(KEY_F5)
+	_row("dials", "network", back_ok and int(D.step.arrival) == D.start_of("arrival") and r.ticks == file_ticks, "in a network match the arrival is the file's own, and F5 does nothing")
+	main.host.lan = null
+	D.reset(main)
+	main.frame(1.0 / 60.0)
+	_row("dials", "reset", r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "every dial back to its start, the file's numbers as they were")
+	main.dev_keys = false
+	UiFeedback.extra_settings = PackedStringArray()
