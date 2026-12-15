@@ -225,12 +225,26 @@ func _dials_rows() -> void:
 		D.reset(main)
 		main.frame(1.0 / 60.0)
 		_row(ph, "Settings", plain == "defaults" and moved_line == "dial_arrival=1" and UiFeedback.settings_line(UiData.option_defaults()) == "defaults", "'%s' at the start, '%s' with the arrival moved, and back" % [plain, moved_line])
-	# the replay: off its start step, this match is not recorded
+	# the replay: off its start step, the report is still written, its replay flagged not exact (F9 must give the player a file)
 	main.dev_keys = true
 	D.reset(main)
 	main.host.recorder.armed = true
 	_press(KEY_F5, true)
-	_row("dials", "replay", not main.host.recorder.armed, "the arrival moved: the match's replay is dropped")
+	_row("dials", "replay", main.host.recorder.armed and not main.host.recorder.exact, "the arrival moved: the match is still recorded and its replay is flagged not exact")
+	# F9's file: written, with the Settings line and the replay flagged (the player must get a file, and it must say where the dials were)
+	MatchRecorder.test_dir = "user://dev_keys_check_reports"
+	for _i in range(90):
+		main.frame(1.0 / 60.0)
+	var rf: String = main._record_report("", "", "report")
+	var rdoc: Dictionary = {}
+	if rf != "":
+		var rj = JSON.parse_string(FileAccess.get_file_as_string(MatchRecorder.test_dir + "/" + rf))
+		rdoc = rj if rj is Dictionary else {}
+		DirAccess.remove_absolute(MatchRecorder.test_dir + "/" + rf)
+	MatchRecorder.test_dir = ""
+	_row("dials", "report file", rf != "" and str(rdoc.get("settings", "")).contains("dial_arrival=1") and rdoc.get("replayExact", true) == false, "F9 with the arrival moved writes a file ('%s'), its Settings line says '%s', replayExact false" % [rf, str(rdoc.get("settings", ""))])
+	main.host.recorder.arm(1, {}, {})
+	_row("dials", "replay new", main.host.recorder.exact, "a new match starts exact again")
 	# a network match: the key does nothing and the numbers go back at once
 	var stub := GDScript.new()   # the little a frame asks of a network match
 	stub.source_code = "extends RefCounted\nvar hubSlot = 0\nfunc view():\n\tpass\nfunc idle():\n\tpass\nfunc tick(_i):\n\treturn true\n"

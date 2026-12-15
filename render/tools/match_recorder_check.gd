@@ -100,6 +100,16 @@ func _run() -> void:
 	var doc2: Dictionary = _read(name2)
 	_ok(name2 != "" and name2.ends_with("-save.json") and int(doc2.get("tick", -1)) == 480 and (doc2.get("marks", []) as Array).size() == 1, "'Save this match' later writes a second file with 480 ticks, still holding the one mark")
 	_ok(bool(SimReplay.play(doc2.get("replay", {})).ok), "and that replay verifies too")
+	_ok(not doc2.has("settings") and not doc2.has("replayExact"), "a file made with no settings line set and an exact replay has neither field")
+	# the file says where the settings and the dials were, and flags a replay made on other numbers (Tools' dev dials: the file is still written, so the F9 press gives a file)
+	host.recorder.settings = "dial_arrival=1"
+	host.recorder.exact = false
+	var name_dial: String = host.record_file("over")
+	_made.append(name_dial)
+	var doc_dial: Dictionary = _read(name_dial)
+	_ok(name_dial != "" and str(doc_dial.get("settings", "")) == "dial_arrival=1" and doc_dial.get("replayExact", true) == false and (doc_dial.get("replay", {}) as Dictionary).get("format", "") == SimReplay.FORMAT, "a match played off the data's numbers still writes its file, with the Settings line and replayExact false (%s)" % name_dial)
+	host.recorder.settings = ""
+	host.recorder.exact = true
 
 	# negative control: a replay that has lost the second half of its recorded presses does not verify (and one with a press's intent swapped for a heavy plus signature does not either)
 	var bad: Dictionary = (doc2.get("replay", {}) as Dictionary).duplicate(true)

@@ -2065,6 +2065,7 @@ static func _dist(v) -> String:
 ## The HUD's report and "Save this match" on a plain desktop build (A-UI-02, 2026-11-14): the match so far as a file in user://reports/ (SimHost.record_file, MatchRecorder). Nothing leaves the PC. The file's name, "" when
 ## there is nothing to save or the file could not be written (the HUD then says so).
 func _record_report(tags: String, note: String, reason: String = "report") -> String:
+	host.recorder.settings = UiFeedback.settings_line(ui_hud.opts)   # the file says where the settings (and, in Orb's copy, the dials) were, as the copied report does
 	var saved: String = host.record_file(reason, tags, note)   # reason "save" is the HUD's "Save this match" (a file the player chose to keep: the recorder never prunes it); F9 and the feedback panel stay "report"
 	if saved != "":
 		UiReportLogs.report_saved(MatchRecorder.DIR)   # X-28: the game's log goes beside the match file, cut to its last 200 KB and cleaned of folder paths and names

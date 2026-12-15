@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Off with the developer keys: main never makes a press reach here, and nothing here reads a file or touches anything until a dial is first pressed.
 ## A dial never pressed writes nothing. The arrival dial writes the pack's refill numbers into the loaded horde.json (SimHorde.data().respawn), so it is the one
-## dial that changes the fight and not only the picture: while it is off its start step the match's replay is not recorded (a saved replay would not play back),
+## dial that changes the fight and not only the picture: while it is off its start step the match's report file is still written but says "replayExact": false (its replay would not play back),
 ## and in a network match it is put back to the file's own at once (two PCs on different numbers would part). The two camera dials set a plain variable on the
 ## split rig (Camera's: pile_top_speed, lunge_gentle); a build whose rig has no such variable says so on the screen and does nothing.
 
@@ -80,7 +80,7 @@ func apply(main: Node) -> void:
 			step.arrival = start_of("arrival")   # a network match plays the file's own numbers, on both PCs
 		_apply_arrival(main)
 		if int(step.arrival) != start_of("arrival"):
-			main.host.recorder.armed = false   # a match with other refill numbers than the file's is not a replay
+			main.host.recorder.exact = false   # a match with other refill numbers than the file's is still reported, but its replay is flagged: it would not play back on the data
 	for n in RIG_VAR:
 		if _touched.has(n):
 			var v = float(_d[n].steps[int(step[n]) - 1].get("widths", 0.0)) if n == "top_speed" else int(_d[n].steps[int(step[n]) - 1].mode)
@@ -148,7 +148,7 @@ func _text(n: String, main: Node) -> String:
 		var r = SimHorde.data().get("respawn", {})
 		s += "  (refill after %d ticks, arrives at %.1f of flat out)" % [int(r.get("ticks", 0)), float(r.get("speedMul", 0.0))]
 		if int(step.arrival) != start_of("arrival"):
-			s += "  - this match is not saved as a replay"
+			s += "  - this match's replay is flagged not exact"
 	return s
 
 

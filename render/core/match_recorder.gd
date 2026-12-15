@@ -20,6 +20,8 @@ const MAX_TICKS: int = 60 * 60 * 30   # half an hour of match: a longer one stop
 var armed: bool = false
 var done: bool = false                # the match is over (a KO) or its record is full: nothing more is recorded
 var replay: Dictionary = {}
+var exact: bool = true                # false once the match was played with numbers other than the data's (Tools' dev dials, render/core/dev_dials.gd): the file is still written, flagged "replayExact": false, because its replay would not play back on the data
+var settings: String = ""             # the report's Settings line (UiFeedback.settings_line), set by the game just before a save, so the file says where the settings and the dials were; "" writes no field
 var marks: Array = []                 # [{tick, kind, tag, note, at}], one per report
 var _seed: int = 0
 var _su: Dictionary = {}
@@ -33,6 +35,7 @@ func arm(seed_: int, _ai: Dictionary, su_: Dictionary) -> void:
 	_su = su_.duplicate(true)
 	armed = true
 	done = false
+	exact = true
 	replay = {}
 	marks = []
 
@@ -135,6 +138,10 @@ func save(S: SimState, reason: String, tag: String, note: String, build: Diction
 	if DirAccess.make_dir_recursive_absolute(where) != OK:
 		return ""
 	var doc := {"kind": KIND, "pc": "main", "slot": 0, "mode": mode_of(S), "build": build, "reason": reason, "savedAt": Time.get_datetime_string_from_system(), "tick": int(rp.get("ticks", 0)), "marks": marks.duplicate(true), "replay": rp}
+	if settings != "":
+		doc["settings"] = settings
+	if not exact:
+		doc["replayExact"] = false
 	var f := FileAccess.open(where.path_join(fname), FileAccess.WRITE)
 	if f == null:
 		return ""
