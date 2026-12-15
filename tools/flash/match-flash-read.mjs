@@ -25,6 +25,7 @@ const V = createRequire(import.meta.url)('./verdict.js');
 /** The record of a saved match file's text (a match file, or the "match record:" line of a log). Throws when it is not one. Pure. */
 export function readRecord(text) {
   const j = JSON.parse(String(text).trim().replace(/^.*?match record: /s, ''));
+  if (j.replayExact === false) throw new Error(`it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: ${j.settings ?? '?'}`);
   const rp = j.replay || j;
   if (!(Number.isInteger(rp.seed) && Number.isInteger(rp.ticks) && Array.isArray(rp.inputs) && Array.isArray(rp.toggles) && rp.ai)) throw new Error('not a saved match: it needs seed, ticks, inputs, toggles and ai');
   return rp;

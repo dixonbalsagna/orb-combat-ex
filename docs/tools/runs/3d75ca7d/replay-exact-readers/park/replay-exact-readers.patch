@@ -1,0 +1,98 @@
+diff --git a/tools/feel/feel.gd b/tools/feel/feel.gd
+index 0b86e9d6e..396da60f6 100644
+--- a/tools/feel/feel.gd
++++ b/tools/feel/feel.gd
+@@ -53,6 +53,10 @@ func _init() -> void:
+ 	word2 = SimInputData.right_stick_on()
+ 	var f := FileAccess.open(pos[0], FileAccess.READ)
+ 	rp = JSON.parse_string(f.get_as_text())
++	if rp.get("replayExact", true) == false:
++		printerr("feel: it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(rp.get("settings", "?")))
++		quit(2)
++		return
+ 	if rp.has("replay"):
+ 		rp = rp.replay
+ 	raw = rp.inputs
+diff --git a/tools/flash/match-flash-read-selftest.mjs b/tools/flash/match-flash-read-selftest.mjs
+index 347e358e7..f8833ef41 100644
+--- a/tools/flash/match-flash-read-selftest.mjs
++++ b/tools/flash/match-flash-read-selftest.mjs
+@@ -27,6 +27,7 @@ check('a window the wrong way round, or before tick 1, is refused', [[0, 5, 1],
+ const rec = { seed: 5, ticks: 100, inputs: [], toggles: [], ai: { p1: false, p2: true }, build: '3c783a0 2026-12-01' };
+ check('a record is read from a match file, a bare record or the "match record:" line of a log; its commit is the build\'s', readRecord(JSON.stringify({ kind: 'orb-solo-match', replay: rec })).seed === 5 && readRecord(JSON.stringify(rec)).ticks === 100 && readRecord(`2026Z match record: ${JSON.stringify(rec)}`).seed === 5 && recordCommit(rec) === '3c783a0' && recordCommit({}) === '' && (() => { try { readRecord('{"seed":1}'); return false; } catch { return true; } })());
+ check('the check\'s line gives the state at the tick asked, and a replay that fails is an error with its words', checkedHash('x\nrecord check: replays to its final state; state at tick 90: 0abc\n', 90) === '0abc' && (() => { try { checkedHash('record check: DOES NOT REPLAY here (data, tick -1)', 90); return false; } catch (e) { return /DOES NOT REPLAY/.test(e.message); } })() && (() => { try { checkedHash('record check: replays to its final state; state at tick 9: 0abc', 90); return false; } catch { return true; } })());
++check('a match file made with the dev dials moved (replayExact false) is refused, with the settings it names', (() => { try { readRecord(JSON.stringify({ kind: 'orb-solo-match', replayExact: false, settings: 'dial_arrival=1', replay: rec })); return false; } catch (e) { return /dev dials/.test(e.message) && /dial_arrival=1/.test(e.message); } })() && readRecord(JSON.stringify({ kind: 'orb-solo-match', replayExact: true, replay: rec })).seed === 5);
+ const src = read('tools/flash/match-flash-read.mjs');
+ check('a capture whose state is not the replay\'s fails the run; Reduce flashing is on unless asked off; one browser at a time', /meta\.recordHash !== want\) throw/.test(src) && /const reduced = !argv\.includes\('--normal'\)/.test(src) && /for \(const size of /.test(src) && !/Promise\.all/.test(src));
+ {
+diff --git a/tools/flash/match-flash-read.mjs b/tools/flash/match-flash-read.mjs
+index 2e4fcc303..f3076de7c 100644
+--- a/tools/flash/match-flash-read.mjs
++++ b/tools/flash/match-flash-read.mjs
+@@ -25,6 +25,7 @@ const V = createRequire(import.meta.url)('./verdict.js');
+ /** The record of a saved match file's text (a match file, or the "match record:" line of a log). Throws when it is not one. Pure. */
+ export function readRecord(text) {
+   const j = JSON.parse(String(text).trim().replace(/^.*?match record: /s, ''));
++  if (j.replayExact === false) throw new Error(`it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: ${j.settings ?? '?'}`);
+   const rp = j.replay || j;
+   if (!(Number.isInteger(rp.seed) && Number.isInteger(rp.ticks) && Array.isArray(rp.inputs) && Array.isArray(rp.toggles) && rp.ai)) throw new Error('not a saved match: it needs seed, ticks, inputs, toggles and ai');
+   return rp;
+diff --git a/tools/flash/match_events.gd b/tools/flash/match_events.gd
+index 7dfc7bf09..38815d95d 100644
+--- a/tools/flash/match_events.gd
++++ b/tools/flash/match_events.gd
+@@ -99,6 +99,8 @@ static func read_file(path: String) -> Dictionary:
+ 	var j = JSON.parse_string(FileAccess.get_file_as_string(path))
+ 	if not (j is Dictionary):
+ 		return {"ok": false, "why": "not a match file"}
++	if j.get("replayExact", true) == false:
++		return {"ok": false, "why": "it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(j.get("settings", "?"))}
+ 	var rp: Dictionary = j.get("replay", j)
+ 	var played: Dictionary = SimReplay.play(rp, str(rp.get("build", "")) if rp.has("build") else null)
+ 	if not bool(played.get("ok", false)):
+@@ -232,6 +234,15 @@ func _self_test() -> int:
+ 	if bool(read_file(path).ok):
+ 		fails += 1
+ 		print("FAIL a file that does not reproduce is refused")
++	var inexact: Dictionary = {"kind": "orb-solo-match", "replayExact": false, "settings": "dial_arrival=1", "replay": rp}
++	f = FileAccess.open(path, FileAccess.WRITE)
++	f.store_string(JSON.stringify(inexact))
++	f.close()
++	var ri: Dictionary = read_file(path)
++	checks += 1
++	if bool(ri.ok) or not str(ri.why).contains("dev dials"):
++		fails += 1
++		print("FAIL a file made with the dev dials moved is refused, and says why (%s)" % str(ri))
+ 	print("match_events self-test: %d checks, %d failed; the short match (seed %d, %d ticks) showed %s" % [checks, fails, used, int(rp.ticks), ", ".join(PackedStringArray(live.keys()))])
+ 	print("MATCH EVENTS CHECK: %d check(s) failed" % fails)
+ 	return 1 if fails > 0 else 0
+diff --git a/tools/flash/record_check.gd b/tools/flash/record_check.gd
+index 46d00fa7d..e994305b4 100644
+--- a/tools/flash/record_check.gd
++++ b/tools/flash/record_check.gd
+@@ -18,6 +18,10 @@ func _init() -> void:
+ 		printerr("record_check: --file=<match file> --at=<tick>")
+ 		quit(2)
+ 		return
++	if j.get("replayExact", true) == false:
++		print("record check: NOT A REPLAY: it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(j.get("settings", "?")))
++		quit(2)
++		return
+ 	var rp: Dictionary = j.get("replay", j)
+ 	var played: Dictionary = SimReplay.play(rp, str(rp.get("build", "")) if rp.has("build") else null)
+ 	if not bool(played.get("ok", false)):
+diff --git a/tools/flash/stretch_causes.gd b/tools/flash/stretch_causes.gd
+index 5ce42bb13..537d8a198 100644
+--- a/tools/flash/stretch_causes.gd
++++ b/tools/flash/stretch_causes.gd
+@@ -109,6 +109,10 @@ func _init() -> void:
+ 		printerr("stretch_causes: not a match file")
+ 		quit(2)
+ 		return
++	if j.get("replayExact", true) == false:
++		printerr("stretch_causes: it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(j.get("settings", "?")))
++		quit(2)
++		return
+ 	rp = j.get("replay", j)
+ 	var played: Dictionary = SimReplay.play(rp, str(rp.get("build", "")) if rp.has("build") else null)
+ 	if not bool(played.get("ok", false)):

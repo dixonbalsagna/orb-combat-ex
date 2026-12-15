@@ -203,6 +203,8 @@ jobs:
         run: node tools/store/itch-push-selftest.mjs
       - name: 'Trial switches (the list of Orb trial build fits this tree, and the self-test of its read-back)'
         run: node tools/trial-switches-selftest.mjs && node tools/trial-switches.mjs --check && node tools/orb-state.mjs --self-test
+      - name: "Scratch clean-up self-test (a fake root: only a session's own old scratch goes; kept, new, in-use and linked things stay; no Godot, no browser)"
+        run: node tools/machine/scratch-clean.mjs --self-test
       - name: 'Trial clips (the clip files are well formed; the scene lines still fit the capture hook)'
         run: node tools/clips/trial-clips-selftest.mjs
       - name: "Other people's code (no unlisted copy of a listed snippet, so every package carries its notice)"

@@ -53,6 +53,10 @@ func _init() -> void:
 	word2 = SimInputData.right_stick_on()
 	var f := FileAccess.open(pos[0], FileAccess.READ)
 	rp = JSON.parse_string(f.get_as_text())
+	if rp.get("replayExact", true) == false:
+		printerr("feel: it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(rp.get("settings", "?")))
+		quit(2)
+		return
 	if rp.has("replay"):
 		rp = rp.replay
 	raw = rp.inputs

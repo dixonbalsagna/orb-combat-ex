@@ -18,6 +18,10 @@ func _init() -> void:
 		printerr("record_check: --file=<match file> --at=<tick>")
 		quit(2)
 		return
+	if j.get("replayExact", true) == false:
+		print("record check: NOT A REPLAY: it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(j.get("settings", "?")))
+		quit(2)
+		return
 	var rp: Dictionary = j.get("replay", j)
 	var played: Dictionary = SimReplay.play(rp, str(rp.get("build", "")) if rp.has("build") else null)
 	if not bool(played.get("ok", false)):

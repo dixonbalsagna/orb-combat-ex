@@ -109,6 +109,10 @@ func _init() -> void:
 		printerr("stretch_causes: not a match file")
 		quit(2)
 		return
+	if j.get("replayExact", true) == false:
+		printerr("stretch_causes: it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(j.get("settings", "?")))
+		quit(2)
+		return
 	rp = j.get("replay", j)
 	var played: Dictionary = SimReplay.play(rp, str(rp.get("build", "")) if rp.has("build") else null)
 	if not bool(played.get("ok", false)):

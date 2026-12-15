@@ -99,6 +99,8 @@ static func read_file(path: String) -> Dictionary:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not (j is Dictionary):
 		return {"ok": false, "why": "not a match file"}
+	if j.get("replayExact", true) == false:
+		return {"ok": false, "why": "it was made with Orb's dev dials moved (replayExact false), so it does not play back on the data; settings: %s" % str(j.get("settings", "?"))}
 	var rp: Dictionary = j.get("replay", j)
 	var played: Dictionary = SimReplay.play(rp, str(rp.get("build", "")) if rp.has("build") else null)
 	if not bool(played.get("ok", false)):
@@ -232,6 +234,15 @@ func _self_test() -> int:
 	if bool(read_file(path).ok):
 		fails += 1
 		print("FAIL a file that does not reproduce is refused")
+	var inexact: Dictionary = {"kind": "orb-solo-match", "replayExact": false, "settings": "dial_arrival=1", "replay": rp}
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(inexact))
+	f.close()
+	var ri: Dictionary = read_file(path)
+	checks += 1
+	if bool(ri.ok) or not str(ri.why).contains("dev dials"):
+		fails += 1
+		print("FAIL a file made with the dev dials moved is refused, and says why (%s)" % str(ri))
 	print("match_events self-test: %d checks, %d failed; the short match (seed %d, %d ticks) showed %s" % [checks, fails, used, int(rp.ticks), ", ".join(PackedStringArray(live.keys()))])
 	print("MATCH EVENTS CHECK: %d check(s) failed" % fails)
 	return 1 if fails > 0 else 0
