@@ -1,6 +1,6 @@
 # The ground, the speed, the view and the course
 
-From your stand-in, written the night of 15 December for your check-in on the 16th. It answers your playtest of copy 355e8646, and it is built on five reads the team wrote overnight: Rendering on the crater and the ground, Research on ways to draw damage, Camera on the view from height, VFX on speed effects, and Game Design on the course. Everything here is on paper. Nothing was run tonight. Numbers marked "measured" are the team's; the rest are arithmetic or my guess, and say so.
+From your stand-in, written the night of 15 December for your check-in on the 16th. It answers your playtest of copy 355e8646, and it is built on five reads the team wrote overnight: Rendering on the crater and the ground, Research on ways to draw damage, Camera on the view from height, VFX on speed effects, and Game Design on the course. Everything here is on paper and nothing in it is built. The one thing run was Rendering's test of the crater fault. Numbers marked "measured" are the team's; the rest are arithmetic or my guess, and say so.
 
 ## The short version
 
@@ -26,21 +26,17 @@ Earlier, on the same subjects: "pavement should crack and shatter differently fr
 
 ## What's wrong today
 
-This is Rendering's read of the code. A test run to confirm the order of the causes is still owed.
+This is Rendering's read of the code, and their test run has since measured it.
 
-- **Why the crater quivers.** So that nothing in front of the fighters hides the fight, the game presses all the ground in front of them down below the camera's line of sight. Your crater was in front. That line starts at the camera, so:
-  - every camera shake, and a heavy blow shakes it, moves the pressed ground up and down;
-  - the line is measured again at points that travel with the camera, so a still crater comes out a little different on most moving frames.
-- **Why the strips stretch.** Two things, and the test run will say how much each one is.
-  - The pale strips are the crater's rim colour. The colour stays on the same corners of the ground while the ground under it is pressed flat, so the strip bends and stretches as the line moves.
-  - The crack webs round a crater are thin ribbons laid just above the ground and made wider on screen so they don't vanish edge-on. The ground under them is drawn by different rules, so the two disagree by an amount that changes with the camera. The paving's crack pattern is also tied to the fight's line and not to the planet, so it slides when the line turns.
+- **Why the crater quivers.** So that nothing in front of the fighters hides the fight, the game presses all the ground in front of them down below the camera's line of sight. Your crater was in front. That line is measured again at points that travel with the camera, so a still crater comes out a little different on most moving frames. Measured: the worst point in front of the fighters moves about 3 pixels a frame as a rule and 18 at its worst. With the measuring points fixed to the planet, that falls to about half a pixel and 3, about five times less. The camera's shake turned out to matter very little.
+- **Why the strips stretch.** The test run settled it: the pale strips are the crack webs. They are thin ribbons laid on the ground before it is pressed down, so they are left floating above it, by up to nearly two body heights, and they slide as the pressed ground moves under them. They are also made wider on screen so they don't vanish edge-on. And the paving's crack pattern is tied to the fight's line and not to the planet, so it slides when the line turns.
 - **Why the ground is flat grey.** That same band in front of the fighters is lit flatter the more it is pressed, and pulled more than half way toward a single tone. Rendering calls it most of the grey in your screenshots. The rest: an almost even grey for city ground, no shading where things meet the ground beyond the fighters' own shadows, and no fine detail.
 
 The rule that fixes all three:
 
 **The ground's shape and marks depend only on the place and on what was done to it. Never on the camera.** Ground in front of the fight still has to stay out of the way, but by a rule fixed to the place.
 
-Rendering has three small fixes for the bug itself, each behind its own switch: take the shake out of the ground, fix the measuring points to the planet, and colour the ground as it is actually drawn. Those come first and don't wait for anything below.
+Rendering has three small fixes for the bug itself, each behind its own switch: take the shake out of the ground, fix the measuring points to the planet (the one that matters most), and press the crack ribbons down with the ground they lie on. Those come first and don't wait for anything below.
 
 ## Three ways to build the ground
 
@@ -77,7 +73,7 @@ I first put real pieces in the middle of this plan. Research's survey moved them
 
 | Step | What you'd see | Size |
 | :--- | :--- | :--- |
-| 0 | The crater stops quivering and its rim stops stretching (Rendering's three fixes) | Small |
+| 0 | The crater stops quivering and its cracks stop floating and sliding (Rendering's three fixes) | Small |
 | 1 | **Cracks in the ground's own pixels.** Spokes, rings, polygons or slab outlines by kind of ground, bigger with a harder blow, growing out from the centre by the tip advancing, never by fading in. Today's ribbons and sliding pattern are retired | Small to medium |
 | 2 | **Depth on healthy ground** (next section), together with step 1 if it can be. Every screenshot you sent changes | Small |
 | 3 | **A damage map near the fight,** once marks are many: wreckage that overlaps merges, long faults are kept, and craters beyond the nearest sixteen keep their marks | Medium |
@@ -95,7 +91,7 @@ All of it flat colour and hard edges, fixed to the planet so nothing crawls when
 4. **City ground in more than one grey.** Road, pavement and kerb as three related tones in large shapes.
 5. **Things of a known size.** Grass tufts, stones and kerbs carry on across the ground in front of the fighters, bigger toward you.
 
-Art wrote a crater look on 1 November that belongs with step 1 and is still switched off: a crater drawn as lit and shaded walls round a floor, where today the whole hole is one colour.
+The crater colours in your screenshots are already Art's crater look of 1 November, lit and shaded walls round a floor: it is on in your copy. So the crater's own colours are not what's missing. What's missing is everything round it.
 
 ## The view from up high (for Camera)
 
