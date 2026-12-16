@@ -322,6 +322,12 @@
             "mostInWindow": {"type": "integer", "minimum": 1, "maximum": 20}
           }
         },
+        "hordeLunge": {
+          "type": "object",
+          "description": "A Pile-On lunge's close (cue horde_lunge): the pad's close surge from minBh body heights up (3); a shorter lunge is felt by its hit alone.",
+          "additionalProperties": false,
+          "properties": {"minBh": {"type": "integer", "minimum": 1, "maximum": 20}}
+        },
         "sharpBoost": {
           "type": "number",
           "minimum": 0,

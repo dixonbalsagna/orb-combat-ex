@@ -1,0 +1,240 @@
+diff --git a/data/input/timing.json b/data/input/timing.json
+index f4057e6..38b5356 100644
+--- a/data/input/timing.json
++++ b/data/input/timing.json
+@@ -125,6 +125,7 @@
+       "windowTicks": 60,
+       "mostInWindow": 2
+     },
++    "hordeLunge": {"minBh": 3},
+     "launch_open": {
+       "pad": [
+         {
+diff --git a/docs/controls/haptics.md b/docs/controls/haptics.md
+index a3de000..cab593d 100644
+--- a/docs/controls/haptics.md
++++ b/docs/controls/haptics.md
+@@ -62,7 +62,7 @@ Game Design ruled pitches 1 and 3 of `rule-of-cool-pitches.md` in (`rule-of-cool
+ | `release_thump` | the throw of a charged strike or beam (level 1 or more; a flick throws none): the thrower | a low push (0.10 / 0.65, 40 ms) and a roll-off (0 / 0.25, 30 ms), scaled by the charge (0.6, 0.8, 1.0) | 30 ms, then 14 ms at 55 | 160 ms |
+ | `blow_land` | a blow lands (damage light, medium, heavy, bolt, blast, guard): the attacker | a short firm knock (0.15 / 0.6, 30 ms), scaled 0.3, 0.6, 1.0 by strength, a guarded blow 0.2 | 23 ms | 90 ms |
+ | `hit_taken` | the same blow: the one it hit | lower and a little longer (0.1 / 0.7, 40 ms) | 29 ms | 90 ms |
+-| `close_surge` | a `rush` (an attack carrying the fighter across the gap): the one closing | one short surge (0.3 / 0.25, 40 ms) | 24 ms | 200 ms |
++| `close_surge` | a `rush` (an attack carrying the fighter across the gap), or a Pile-On lunge of 3 body heights or more (`horde_lunge`, `haptics.hordeLunge.minBh`): the one closing | one short surge (0.3 / 0.25, 40 ms); never dropped for the 80 ms slot gap: asked inside it, it starts when the gap ends | 24 ms | 200 ms |
+ | `launch_felt` | a `launch`: the one sent (the launcher has `launch_open`) | a heavy push then a roll-off (0.2 / 0.8, 80 ms; 0 / 0.4, 60 ms at 100), scaled by speed | 42 ms, then 18 ms at 100 | 300 ms |
+ | `landing_thud` | a `land` (touchdown after a launch): the one landing | a thud and a tail (0.1 / 0.65, 50 ms; 0 / 0.25, 30 ms at 70), scaled by speed | 34 ms, then 16 ms at 70 | 200 ms |
+ | `building_break` | a `building_fall`: both pads | two low pushes (0.2 / 0.6, 70 ms; 0 / 0.4, 70 ms at 90), scaled by height | 45 ms, then 40 ms at 90 | 600 ms |
+diff --git a/docs/controls/impact-haptics.md b/docs/controls/impact-haptics.md
+index b9e670d..08a6c52 100644
+--- a/docs/controls/impact-haptics.md
++++ b/docs/controls/impact-haptics.md
+@@ -6,7 +6,7 @@ Orb's 2026-10-05 picks (docs/ep/vision.md, Q12): "every landed blow; closes, lau
+ | :--- | :--- | :--- | :--- | :--- | ---: |
+ | `blow_land` | `damage`, kind light, medium, heavy, bolt, blast or guard | the attacker | strength: 0.3, 0.6, 1.0 (bolt 0.3, blast 0.7, a guarded blow 0.2) | 0.15 / 0.6, 30 ms | 90 ms |
+ | `hit_taken` | the same `damage` | the one hit | the same | 0.1 / 0.7, 40 ms | 90 ms |
+-| `close_surge` | `rush` (an attack carrying the fighter across the gap) | the one closing | none | 0.3 / 0.25, 40 ms | 200 ms |
++| `close_surge` | `rush` (an attack carrying the fighter across the gap), or `horde_lunge` from 3 body heights (a Pile-On lunge; `haptics.hordeLunge.minBh`) | the one closing | none | 0.3 / 0.25, 40 ms | 200 ms |
+ | `launch_felt` | `launch` (actor is the one sent) | the one launched; the launcher keeps UI's `launch_open` | speed over 1,500, at least 0.3 | 0.2 / 0.8, 80 ms then 0 / 0.4, 60 ms at 100 | 300 ms |
+ | `landing_thud` | `land` | the one touching down | speed over 1,400, at least 0.25 | 0.1 / 0.65, 50 ms then 0 / 0.25, 30 ms at 70 | 200 ms |
+ | `building_break` | `building_fall` | both pads | height over 300, at least 0.3 | 0.2 / 0.6, 70 ms then 0 / 0.4, 70 ms at 90 | 600 ms |
+diff --git a/sim/input/haptics.gd b/sim/input/haptics.gd
+index c614c2a..ba932fb 100644
+--- a/sim/input/haptics.gd
++++ b/sim/input/haptics.gd
+@@ -66,11 +66,13 @@ const DEFAULTS: Dictionary = {
+ 		"handheld": [{"at": 0, "ms": 29}],
+ 		"gapMs": 90,
+ 	},
+-	# A close: an attack carries the fighter across the gap. One short surge on both motors.
++	# A close: an attack carries the fighter across the gap. One short surge on both motors. `follows`: a buffered press throws a Pile-On lunge on the tick after the last blow landed, inside the slot gap,
++	# so the surge waits out what is left of the gap (80 ms at most) instead of being dropped.
+ 	"close_surge": {
+ 		"pad": [{"at": 0, "weak": 0.3, "strong": 0.25, "ms": 40}],
+ 		"handheld": [{"at": 0, "ms": 24}],
+ 		"gapMs": 200,
++		"follows": true,
+ 	},
+ 	# Sent flying: the launched fighter's own pad. A heavy push, then a roll-off.
+ 	"launch_felt": {
+@@ -249,6 +251,7 @@ const TARGET_GAP_TICKS: int = 30
+ const TARGET_GAP_UNCAUSED_TICKS: int = 15
+ const TARGET_WINDOW_TICKS: int = 60
+ const TARGET_MOST_IN_WINDOW: int = 2
++const HORDE_LUNGE_MIN_BH: int = 3
+ const MAX_STEPS: int = 4
+ const MAX_AT_MS: int = 1000
+ 
+@@ -402,7 +405,7 @@ const BUILDING_H_REF: float = 300.0
+ ## The rumble for one sim event, read from the event itself (an SimState.FxEvent; docs/controls/impact-haptics.md). Orb's 2026-10-05 picks that were missing:
+ ##   damage (light, medium, heavy, bolt, blast, guard)  the attacker feels blow_land and the one hit feels hit_taken, scaled by the strength (a guarded blow is dull: 0.2); beams, impacts and
+ ##                                                     hazards (kind beam, impact, anything else) rumble nothing here: the struggle has its own kinds and a landing its own event
+-##   rush        actor = the fighter closing the gap     -> close_surge
++##   rush        actor = the fighter closing the gap     -> close_surge (a Pile-On lunge sends no rush: its cue horde_lunge asks for the same surge, in requests)
+ ##   launch      actor = the one sent, target = the launcher (the launcher's own cue is UI's launcher_open)  -> launch_felt on the sent one, scaled by speed
+ ##   land        actor = the one touching down, spd      -> landing_thud, scaled by the speed
+ ##   building_fall  (no fighter)                         -> building_break on both pads, scaled by the height
+@@ -600,7 +603,7 @@ static func is_quiet(kind: String) -> bool:
+ 
+ 
+ ## True for a kind that is never shut out by the slot-wide gap and never cuts what it arrived on top of: asked for inside the gap, it starts when the gap ends (plan delays its steps). The struggle's
+-## pulses, which arrive within a few ticks of each other: the push against you a tick after the beat, the loser's end a tick after the push.
++## pulses, which arrive within a few ticks of each other: the push against you a tick after the beat, the loser's end a tick after the push. And the close surge, asked for a tick after a blow in a mash.
+ static func follows_slot_gap(kind: String) -> bool:
+ 	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("follows", false))
+ 
+@@ -777,6 +780,14 @@ static func requests(name: String, actor: int, target: int, text: String, amount
+ 			if not SimInputData.refusal_cues_on() or actor < 0 or actor > 1:
+ 				return []
+ 			return [{"slot": actor, "kind": "stick_refused", "scale": 1.0, "reason": refusal_code(source if source != "" else text)}]
++		"horde_lunge":
++			# A Pile-On lunge across a gap (sim/director/horde.gd _throwAt): actor = the seat, text = the gap in whole body heights, said once, at the press. The same close a Versus rush says (close_surge,
++			# switches.hapticImpact), from haptics.hordeLunge.minBh body heights up: a shorter one is felt by its hit alone, so a mash in a crowd doesn't buzz on every press. A step in never says it, nor does the pack.
++			if not SimInputData.haptic_impact_on() or actor < 0 or actor > 1 or not text.is_valid_int():
++				return []
++			if int(text) < SimInputData.ti(["haptics", "hordeLunge", "minBh"], HORDE_LUNGE_MIN_BH):
++				return []
++			return [{"slot": actor, "kind": "close_surge", "scale": 1.0}]
+ 		"horde_down":
+ 			# The horde (sim/director/horde.gd, first size): a seat is put down. The seat's pad sags, as a lost charge does: no punch (the blow that did it has had its thud, hit_taken). A pack body (a slot over 1) has no pad.
+ 			if not SimInputData.haptic_impact_on() or actor < 0 or actor > 1:
+diff --git a/sim/input/test/haptics_test.gd b/sim/input/test/haptics_test.gd
+index 6c1486f..218ddb0 100644
+--- a/sim/input/test/haptics_test.gd
++++ b/sim/input/test/haptics_test.gd
+@@ -25,6 +25,8 @@ func _init() -> void:
+ 	_scale()
+ 	_signatures()
+ 	_requests()
++	_lunge()
++	_lunge_match()
+ 	_hub()
+ 	print("haptics_test: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+@@ -271,6 +273,128 @@ func _signatures() -> void:
+ 	ok(SimHaptics.kind_gap_ms("nonsense") == 0 and SimHaptics.kind_gap_ms("struggle_push") == 100, "signature: kind_gap_ms")
+ 
+ 
++## A Pile-On lunge (cue horde_lunge: actor = the seat, text = the gap in whole body heights) asks for the close surge a Versus rush does, from haptics.hordeLunge.minBh up.
++func _lunge() -> void:
++	ok(SimInputData.haptic_impact_on(), "lunge: the impact rumble is on in data")
++	var at3: Array = SimHaptics.requests("horde_lunge", 0, -1, "3", 0.0)
++	ok(at3.size() == 1 and at3[0]["slot"] == 0 and at3[0]["kind"] == "close_surge" and float(at3[0]["scale"]) == 1.0, "lunge: at 3 body heights the lunging seat gets one close surge")
++	var far: Array = SimHaptics.requests("horde_lunge", 1, -1, "11", 0.0)
++	ok(far.size() == 1 and far[0]["slot"] == 1 and far[0]["kind"] == "close_surge", "lunge: the second seat's lunge is the second seat's surge, and only that")
++	ok(SimHaptics.requests("horde_lunge", 0, -1, "2", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "1", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 1, -1, "0", 0.0).is_empty(), "lunge: under 3 body heights, nothing")
++	ok(SimHaptics.requests("horde_lunge", 2, -1, "8", 0.0).is_empty() and SimHaptics.requests("horde_lunge", -1, -1, "8", 0.0).is_empty(), "lunge: a pack body, or no actor, has no pad")
++	ok(SimHaptics.requests("horde_lunge", 0, -1, "", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "far", 0.0).is_empty(), "lunge: a text that is no number rumbles nothing")
++	var ev := SimState.FxEvent.new()
++	ev.type = "cue"
++	ev.kind = "horde_lunge"
++	ev.actor = 0
++	ev.text = "6"
++	ok(SimHaptics.event_requests(ev).is_empty(), "lunge: the host's second mapper (event_requests) adds nothing, so one cue is one surge")
++	var had: Dictionary = SimInputData.timing.get("haptics", {}).duplicate(true)
++	var with6: Dictionary = had.duplicate(true)
++	with6["hordeLunge"] = {"minBh": 6}
++	_with(with6, func():
++		ok(SimHaptics.requests("horde_lunge", 0, -1, "5", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "6", 0.0).size() == 1, "lunge: the floor is data (6 here)"))
++	_with(null, func():
++		ok(SimHaptics.requests("horde_lunge", 0, -1, "2", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "3", 0.0).size() == 1, "lunge: with no data the floor is 3"))
++	var sw: Dictionary = SimInputData.timing["switches"]
++	var was = sw.get("hapticImpact")
++	sw["hapticImpact"] = false
++	ok(SimHaptics.requests("horde_lunge", 0, -1, "6", 0.0).is_empty(), "lunge: the impact rumble off, nothing")
++	sw["hapticImpact"] = was
++	ok(int(SimInputData.t(["haptics", "hordeLunge", "minBh"], -1)) == 3, "lunge: timing.json says 3")
++	# A buffered press throws on the tick after the last blow landed: the surge waits out the slot gap, it is not dropped.
++	var pad: Dictionary = {"kind": "pad", "id": 7}
++	var held: Dictionary = SimHaptics.plan("close_surge", pad, true, 1000, 1017)
++	ok(not held.is_empty() and int(held["steps"][0]["at"]) == 63, "lunge: a surge asked 17 ms after a blow starts 63 ms later, when the 80 ms gap ends")
++	var free: Dictionary = SimHaptics.plan("close_surge", pad, true, 1000, 1080)
++	ok(not free.is_empty() and int(free["steps"][0]["at"]) == 0, "lunge: with the pad free it starts at once")
++	ok(SimHaptics.plan("close_surge", pad, true, 1100, 1199, 1.0, 1000).is_empty(), "lunge: its own 200 ms gap still holds, so two surges never run together")
++
++
++## A minute of a real two-seat Pile-On, both seats pressing: every cue goes through the two mappers and plan(), as the host sends it (render/core/main.gd _haptics_from_events and _on_haptic). Each horde_lunge of
++## 3 body heights or more is exactly one close surge on its own seat, on its tick, and it reaches that pad; a shorter one, a step in and the pack are none.
++func _lunge_match() -> void:
++	var su: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": false}, su)
++	var want: Array = [0, 0]
++	var got: Array = [0, 0]
++	var short: int = 0
++	var played: Array = [0, 0]
++	var last: Array = [-10000, -10000]
++	var last_kind: Array = [{}, {}]
++	var wrong: Array = []
++	var blows: int = 0
++	for t in range(3600):
++		for s in range(SimHorde.seats):
++			S.fighters[s].hp = S.fighters[s].maxhp
++		SimCore.step(S, [_hunter(S, 0, t), _hunter(S, 1, t + 7), null, null, null])
++		var lunged: Array = [0, 0]
++		var surged: Array = [0, 0]
++		for e in S.out.fx:
++			var name: String = String(e.kind) if String(e.type) == "cue" else String(e.type)
++			if name == "horde_blow" and String(e.text) == "start" and int(e.actor) < SimHorde.seats:
++				blows += 1
++			if name == "horde_lunge":
++				if int(e.actor) >= SimHorde.seats or int(e.actor) < 0:
++					wrong.append([S.tick, "from the pack", int(e.actor)])
++				elif int(String(e.text)) >= 3:
++					lunged[int(e.actor)] += 1
++				else:
++					short += 1
++			var reqs: Array = SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), -1, String(e.source))
++			reqs.append_array(SimHaptics.event_requests(e))
++			for r in reqs:
++				var k: String = String(r["kind"])
++				var sl: int = int(r["slot"])
++				if k == "close_surge":
++					surged[sl] += 1
++				var now: int = int(float(t) * 1000.0 / 60.0)
++				if SimHaptics.plan(k, {"kind": "pad", "id": sl}, true, int(last[sl]), now, float(r["scale"]), int(last_kind[sl].get(k, -1000000))).is_empty():
++					continue
++				last[sl] = now
++				last_kind[sl][k] = now
++				if k == "close_surge":
++					played[sl] += 1
++		for s in range(2):
++			want[s] += lunged[s]
++			got[s] += surged[s]
++			if lunged[s] != surged[s] or surged[s] > 1:
++				wrong.append([S.tick, s, lunged[s], surged[s]])
++		S.out.fx.clear()
++		S.out.feed.clear()
++	print("  lunge, a real two-seat minute: %s lunges of 3 bh or more by seat, %s surges, %s reach the pad, %d shorter lunges, %d blows started" % [str(want), str(got), str(played), short, blows])
++	ok(want == played, "lunge (a real match): every one of the surges reaches its pad through the gaps (%s of %s)" % [str(played), str(want)])
++	ok(want[0] > 0 and want[1] > 0 and want == got and wrong.is_empty(), "lunge (a real match): %s lunges of 3 bh or more by seat, %s surges, each on its own seat's tick; %d shorter lunges and %d blows started; wrong %s" % [str(want), str(got), short, blows, str(wrong.slice(0, 4))])
++	SimCore.dispose(S)
++
++
++## A scripted hunter for a seat: it flies toward the nearest pack body and presses X now and then when the lunge can reach it.
++func _hunter(S: SimState, s: int, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var a = S.fighters[s]
++	var best = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var M = S.fighters[k]
++		if M.out or M.hd.phase == 6:
++			continue
++		var d: float = DirBands.dist(a, M)
++		if d < bd:
++			bd = d
++			best = M
++	if best == null:
++		return i
++	var dx: float = SimWrap.sdx(a.x, best.x)
++	if bd > DirHorde.lungeReach(S) * 0.7:
++		i.mx = 1.0 if dx > 0.0 else -1.0
++		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
++		i.dash = absf(dx) > 1500.0
++	if bd <= DirHorde.lungeReach(S) and t % 15 == 0:
++		i.light = true
++	return i
++
++
+ ## The mapper: who feels what for each cue.
+ func _requests() -> void:
+ 	# The struggle rows below are the mapping with the beam trial off, so they set its switch themselves and pass whatever the data says (the trial's own rows: beam_trial_rumble_test.gd).

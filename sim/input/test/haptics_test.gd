@@ -25,6 +25,8 @@ func _init() -> void:
 	_scale()
 	_signatures()
 	_requests()
+	_lunge()
+	_lunge_match()
 	_hub()
 	print("haptics_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -269,6 +271,128 @@ func _signatures() -> void:
 	ok(not SimHaptics.plan("launch_open", pad, true, 1000, 1100, 1.0, -100000).is_empty(), "signature: a different kind 100 ms after a push plays (only the slot-wide 80 ms applies)")
 	ok(SimHaptics.plan("launch_open", pad, true, 1000, 1100, 1.0, 1000).is_empty() and SimHaptics.plan("clinch_pulse", pad, true, 0, 200, 1.0, 0).is_empty() and not SimHaptics.plan("clinch_pulse", pad, true, 0, 250, 1.0, 0).is_empty(), "signature: a kind's own gap holds (launch 300, clinch 250)")
 	ok(SimHaptics.kind_gap_ms("nonsense") == 0 and SimHaptics.kind_gap_ms("struggle_push") == 100, "signature: kind_gap_ms")
+
+
+## A Pile-On lunge (cue horde_lunge: actor = the seat, text = the gap in whole body heights) asks for the close surge a Versus rush does, from haptics.hordeLunge.minBh up.
+func _lunge() -> void:
+	ok(SimInputData.haptic_impact_on(), "lunge: the impact rumble is on in data")
+	var at3: Array = SimHaptics.requests("horde_lunge", 0, -1, "3", 0.0)
+	ok(at3.size() == 1 and at3[0]["slot"] == 0 and at3[0]["kind"] == "close_surge" and float(at3[0]["scale"]) == 1.0, "lunge: at 3 body heights the lunging seat gets one close surge")
+	var far: Array = SimHaptics.requests("horde_lunge", 1, -1, "11", 0.0)
+	ok(far.size() == 1 and far[0]["slot"] == 1 and far[0]["kind"] == "close_surge", "lunge: the second seat's lunge is the second seat's surge, and only that")
+	ok(SimHaptics.requests("horde_lunge", 0, -1, "2", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "1", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 1, -1, "0", 0.0).is_empty(), "lunge: under 3 body heights, nothing")
+	ok(SimHaptics.requests("horde_lunge", 2, -1, "8", 0.0).is_empty() and SimHaptics.requests("horde_lunge", -1, -1, "8", 0.0).is_empty(), "lunge: a pack body, or no actor, has no pad")
+	ok(SimHaptics.requests("horde_lunge", 0, -1, "", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "far", 0.0).is_empty(), "lunge: a text that is no number rumbles nothing")
+	var ev := SimState.FxEvent.new()
+	ev.type = "cue"
+	ev.kind = "horde_lunge"
+	ev.actor = 0
+	ev.text = "6"
+	ok(SimHaptics.event_requests(ev).is_empty(), "lunge: the host's second mapper (event_requests) adds nothing, so one cue is one surge")
+	var had: Dictionary = SimInputData.timing.get("haptics", {}).duplicate(true)
+	var with6: Dictionary = had.duplicate(true)
+	with6["hordeLunge"] = {"minBh": 6}
+	_with(with6, func():
+		ok(SimHaptics.requests("horde_lunge", 0, -1, "5", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "6", 0.0).size() == 1, "lunge: the floor is data (6 here)"))
+	_with(null, func():
+		ok(SimHaptics.requests("horde_lunge", 0, -1, "2", 0.0).is_empty() and SimHaptics.requests("horde_lunge", 0, -1, "3", 0.0).size() == 1, "lunge: with no data the floor is 3"))
+	var sw: Dictionary = SimInputData.timing["switches"]
+	var was = sw.get("hapticImpact")
+	sw["hapticImpact"] = false
+	ok(SimHaptics.requests("horde_lunge", 0, -1, "6", 0.0).is_empty(), "lunge: the impact rumble off, nothing")
+	sw["hapticImpact"] = was
+	ok(int(SimInputData.t(["haptics", "hordeLunge", "minBh"], -1)) == 3, "lunge: timing.json says 3")
+	# A buffered press throws on the tick after the last blow landed: the surge waits out the slot gap, it is not dropped.
+	var pad: Dictionary = {"kind": "pad", "id": 7}
+	var held: Dictionary = SimHaptics.plan("close_surge", pad, true, 1000, 1017)
+	ok(not held.is_empty() and int(held["steps"][0]["at"]) == 63, "lunge: a surge asked 17 ms after a blow starts 63 ms later, when the 80 ms gap ends")
+	var free: Dictionary = SimHaptics.plan("close_surge", pad, true, 1000, 1080)
+	ok(not free.is_empty() and int(free["steps"][0]["at"]) == 0, "lunge: with the pad free it starts at once")
+	ok(SimHaptics.plan("close_surge", pad, true, 1100, 1199, 1.0, 1000).is_empty(), "lunge: its own 200 ms gap still holds, so two surges never run together")
+
+
+## A minute of a real two-seat Pile-On, both seats pressing: every cue goes through the two mappers and plan(), as the host sends it (render/core/main.gd _haptics_from_events and _on_haptic). Each horde_lunge of
+## 3 body heights or more is exactly one close surge on its own seat, on its tick, and it reaches that pad; a shorter one, a step in and the pack are none.
+func _lunge_match() -> void:
+	var su: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 21, {"p1": false, "p2": false}, su)
+	var want: Array = [0, 0]
+	var got: Array = [0, 0]
+	var short: int = 0
+	var played: Array = [0, 0]
+	var last: Array = [-10000, -10000]
+	var last_kind: Array = [{}, {}]
+	var wrong: Array = []
+	var blows: int = 0
+	for t in range(3600):
+		for s in range(SimHorde.seats):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		SimCore.step(S, [_hunter(S, 0, t), _hunter(S, 1, t + 7), null, null, null])
+		var lunged: Array = [0, 0]
+		var surged: Array = [0, 0]
+		for e in S.out.fx:
+			var name: String = String(e.kind) if String(e.type) == "cue" else String(e.type)
+			if name == "horde_blow" and String(e.text) == "start" and int(e.actor) < SimHorde.seats:
+				blows += 1
+			if name == "horde_lunge":
+				if int(e.actor) >= SimHorde.seats or int(e.actor) < 0:
+					wrong.append([S.tick, "from the pack", int(e.actor)])
+				elif int(String(e.text)) >= 3:
+					lunged[int(e.actor)] += 1
+				else:
+					short += 1
+			var reqs: Array = SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), -1, String(e.source))
+			reqs.append_array(SimHaptics.event_requests(e))
+			for r in reqs:
+				var k: String = String(r["kind"])
+				var sl: int = int(r["slot"])
+				if k == "close_surge":
+					surged[sl] += 1
+				var now: int = int(float(t) * 1000.0 / 60.0)
+				if SimHaptics.plan(k, {"kind": "pad", "id": sl}, true, int(last[sl]), now, float(r["scale"]), int(last_kind[sl].get(k, -1000000))).is_empty():
+					continue
+				last[sl] = now
+				last_kind[sl][k] = now
+				if k == "close_surge":
+					played[sl] += 1
+		for s in range(2):
+			want[s] += lunged[s]
+			got[s] += surged[s]
+			if lunged[s] != surged[s] or surged[s] > 1:
+				wrong.append([S.tick, s, lunged[s], surged[s]])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	print("  lunge, a real two-seat minute: %s lunges of 3 bh or more by seat, %s surges, %s reach the pad, %d shorter lunges, %d blows started" % [str(want), str(got), str(played), short, blows])
+	ok(want == played, "lunge (a real match): every one of the surges reaches its pad through the gaps (%s of %s)" % [str(played), str(want)])
+	ok(want[0] > 0 and want[1] > 0 and want == got and wrong.is_empty(), "lunge (a real match): %s lunges of 3 bh or more by seat, %s surges, each on its own seat's tick; %d shorter lunges and %d blows started; wrong %s" % [str(want), str(got), short, blows, str(wrong.slice(0, 4))])
+	SimCore.dispose(S)
+
+
+## A scripted hunter for a seat: it flies toward the nearest pack body and presses X now and then when the lunge can reach it.
+func _hunter(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(a, M)
+		if d < bd:
+			bd = d
+			best = M
+	if best == null:
+		return i
+	var dx: float = SimWrap.sdx(a.x, best.x)
+	if bd > DirHorde.lungeReach(S) * 0.7:
+		i.mx = 1.0 if dx > 0.0 else -1.0
+		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = absf(dx) > 1500.0
+	if bd <= DirHorde.lungeReach(S) and t % 15 == 0:
+		i.light = true
+	return i
 
 
 ## The mapper: who feels what for each cue.

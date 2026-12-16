@@ -1,0 +1,12 @@
+seed 21, seats 2, second seat idle player, press every 15 ticks: blows 182, lunges under 3 bh 30, 3 bh or more 24
+seed 21, seats 2, second seat computer, press every 15 ticks: blows 196, lunges under 3 bh 40, 3 bh or more 2
+seed 3, seats 2, second seat idle player, press every 15 ticks: blows 184, lunges under 3 bh 28, 3 bh or more 19
+seed 3, seats 2, second seat computer, press every 15 ticks: blows 196, lunges under 3 bh 45, 3 bh or more 4
+seed 11, seats 2, second seat idle player, press every 15 ticks: blows 182, lunges under 3 bh 21, 3 bh or more 30
+seed 11, seats 2, second seat computer, press every 15 ticks: blows 196, lunges under 3 bh 32, 3 bh or more 6
+seed 21, seats 2, second seat idle player, press every 20 ticks: blows 168, lunges under 3 bh 26, 3 bh or more 20
+seed 21, seats 2, second seat computer, press every 20 ticks: blows 148, lunges under 3 bh 39, 3 bh or more 6
+seed 3, seats 2, second seat idle player, press every 20 ticks: blows 169, lunges under 3 bh 26, 3 bh or more 22
+seed 3, seats 2, second seat computer, press every 20 ticks: blows 147, lunges under 3 bh 37, 3 bh or more 7
+seed 11, seats 2, second seat idle player, press every 20 ticks: blows 173, lunges under 3 bh 28, 3 bh or more 22
+seed 11, seats 2, second seat computer, press every 20 ticks: blows 148, lunges under 3 bh 37, 3 bh or more 7

@@ -1,0 +1,6 @@
+FAIL  lunge: under 3 body heights, nothing
+FAIL  lunge: the floor is data (6 here)
+FAIL  lunge: with no data the floor is 3
+  lunge, a real two-seat minute: [35, 34] lunges of 3 bh or more by seat, [97, 98] surges, 126 shorter lunges, 357 blows started
+FAIL  lunge (a real match): [35, 34] lunges of 3 bh or more by seat, [97, 98] surges, each on its own seat's tick; 126 shorter lunges and 357 blows started; wrong [[76, 0, 0, 1], [99, 1, 0, 1], [121, 0, 0, 1], [144, 1, 0, 1]]
+haptics_test: 93 checks, 4 failed

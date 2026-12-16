@@ -66,11 +66,13 @@ const DEFAULTS: Dictionary = {
 		"handheld": [{"at": 0, "ms": 29}],
 		"gapMs": 90,
 	},
-	# A close: an attack carries the fighter across the gap. One short surge on both motors.
+	# A close: an attack carries the fighter across the gap. One short surge on both motors. `follows`: a buffered press throws a Pile-On lunge on the tick after the last blow landed, inside the slot gap,
+	# so the surge waits out what is left of the gap (80 ms at most) instead of being dropped.
 	"close_surge": {
 		"pad": [{"at": 0, "weak": 0.3, "strong": 0.25, "ms": 40}],
 		"handheld": [{"at": 0, "ms": 24}],
 		"gapMs": 200,
+		"follows": true,
 	},
 	# Sent flying: the launched fighter's own pad. A heavy push, then a roll-off.
 	"launch_felt": {
@@ -249,6 +251,7 @@ const TARGET_GAP_TICKS: int = 30
 const TARGET_GAP_UNCAUSED_TICKS: int = 15
 const TARGET_WINDOW_TICKS: int = 60
 const TARGET_MOST_IN_WINDOW: int = 2
+const HORDE_LUNGE_MIN_BH: int = 3
 const MAX_STEPS: int = 4
 const MAX_AT_MS: int = 1000
 
@@ -402,7 +405,7 @@ const BUILDING_H_REF: float = 300.0
 ## The rumble for one sim event, read from the event itself (an SimState.FxEvent; docs/controls/impact-haptics.md). Orb's 2026-10-05 picks that were missing:
 ##   damage (light, medium, heavy, bolt, blast, guard)  the attacker feels blow_land and the one hit feels hit_taken, scaled by the strength (a guarded blow is dull: 0.2); beams, impacts and
 ##                                                     hazards (kind beam, impact, anything else) rumble nothing here: the struggle has its own kinds and a landing its own event
-##   rush        actor = the fighter closing the gap     -> close_surge
+##   rush        actor = the fighter closing the gap     -> close_surge (a Pile-On lunge sends no rush: its cue horde_lunge asks for the same surge, in requests)
 ##   launch      actor = the one sent, target = the launcher (the launcher's own cue is UI's launcher_open)  -> launch_felt on the sent one, scaled by speed
 ##   land        actor = the one touching down, spd      -> landing_thud, scaled by the speed
 ##   building_fall  (no fighter)                         -> building_break on both pads, scaled by the height
@@ -600,7 +603,7 @@ static func is_quiet(kind: String) -> bool:
 
 
 ## True for a kind that is never shut out by the slot-wide gap and never cuts what it arrived on top of: asked for inside the gap, it starts when the gap ends (plan delays its steps). The struggle's
-## pulses, which arrive within a few ticks of each other: the push against you a tick after the beat, the loser's end a tick after the push.
+## pulses, which arrive within a few ticks of each other: the push against you a tick after the beat, the loser's end a tick after the push. And the close surge, asked for a tick after a blow in a mash.
 static func follows_slot_gap(kind: String) -> bool:
 	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("follows", false))
 
@@ -777,6 +780,14 @@ static func requests(name: String, actor: int, target: int, text: String, amount
 			if not SimInputData.refusal_cues_on() or actor < 0 or actor > 1:
 				return []
 			return [{"slot": actor, "kind": "stick_refused", "scale": 1.0, "reason": refusal_code(source if source != "" else text)}]
+		"horde_lunge":
+			# A Pile-On lunge across a gap (sim/director/horde.gd _throwAt): actor = the seat, text = the gap in whole body heights, said once, at the press. The same close a Versus rush says (close_surge,
+			# switches.hapticImpact), from haptics.hordeLunge.minBh body heights up: a shorter one is felt by its hit alone, so a mash in a crowd doesn't buzz on every press. A step in never says it, nor does the pack.
+			if not SimInputData.haptic_impact_on() or actor < 0 or actor > 1 or not text.is_valid_int():
+				return []
+			if int(text) < SimInputData.ti(["haptics", "hordeLunge", "minBh"], HORDE_LUNGE_MIN_BH):
+				return []
+			return [{"slot": actor, "kind": "close_surge", "scale": 1.0}]
 		"horde_down":
 			# The horde (sim/director/horde.gd, first size): a seat is put down. The seat's pad sags, as a lost charge does: no punch (the blow that did it has had its thud, hit_taken). A pack body (a slot over 1) has no pad.
 			if not SimInputData.haptic_impact_on() or actor < 0 or actor > 1:

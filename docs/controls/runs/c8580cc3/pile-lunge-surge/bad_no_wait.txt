@@ -1,0 +1,4 @@
+FAIL  lunge: a surge asked 17 ms after a blow starts 63 ms later, when the 80 ms gap ends
+  lunge, a real two-seat minute: [35, 34] lunges of 3 bh or more by seat, [35, 34] surges, [34, 32] reach the pad, 126 shorter lunges, 357 blows started
+FAIL  lunge (a real match): every one of the surges reaches its pad through the gaps ([34, 32] of [35, 34])
+haptics_test: 97 checks, 2 failed

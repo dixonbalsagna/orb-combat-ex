@@ -1,0 +1,2 @@
+  lunge, a real two-seat minute: [35, 34] lunges of 3 bh or more by seat, [35, 34] surges, [35, 34] reach the pad, 126 shorter lunges, 357 blows started
+haptics_test: 97 checks, 0 failed

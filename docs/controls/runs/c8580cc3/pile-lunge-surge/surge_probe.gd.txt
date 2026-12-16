@@ -1,0 +1,118 @@
+extends SceneTree
+## Scratch probe (never committed): of the lunge surges asked for in a Pile-On, how many reach the pad once plan() applies its gaps, as render/core/main.gd does.
+
+var _every: int = 15
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	SimInputData.clear_overrides()
+	for seed_v in [21, 3, 11]:
+		for two in [false, true]:
+			_run(seed_v, two)
+		_versus(seed_v)
+	quit(0)
+
+
+func _run(seed_v: int, two: bool) -> void:
+	var su: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed_v, {"p1": false, "p2": not two}, su)
+	var last: Array = [-10000, -10000]
+	var kind_last: Array = [{}, {}]
+	var asked: Array = [0, 0]
+	var played: Array = [0, 0]
+	var why: Dictionary = {}
+	var last_name: Array = ["", ""]
+	for t in range(3600):
+		for s in range(SimHorde.seats):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		SimCore.step(S, [_hunter(S, 0, t), _hunter(S, 1, t + 7) if two else null, null, null, null])
+		var now: int = int(float(t) * 1000.0 / 60.0)
+		for e in S.out.fx:
+			var name: String = String(e.kind) if String(e.type) == "cue" else String(e.type)
+			var reqs: Array = SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), -1, String(e.source))
+			reqs.append_array(SimHaptics.event_requests(e))
+			for r in reqs:
+				var k: String = String(r["kind"])
+				var sl: int = int(r["slot"])
+				if k == "close_surge":
+					asked[sl] += 1
+				var p: Dictionary = SimHaptics.plan(k, {"kind": "pad", "id": sl}, true, int(last[sl]), now, float(r["scale"]), int(kind_last[sl].get(k, -1000000)))
+				if p.is_empty():
+					if k == "close_surge":
+						var key: String = "%s %d ms before" % [last_name[sl], now - int(last[sl])]
+						why[key] = int(why.get(key, 0)) + 1
+					continue
+				if k == "close_surge":
+					played[sl] += 1
+				last[sl] = now
+				kind_last[sl][k] = now
+				last_name[sl] = k
+		S.out.fx.clear()
+		S.out.feed.clear()
+	print("seed %d, %s, press every %d ticks: surges asked %s, played %s; the held ones %s" % [seed_v, "two seats" if two else "one seat", _every, str(asked), str(played), str(why)])
+	SimCore.dispose(S)
+
+
+## A scripted hunter for a seat: it flies toward the nearest pack body and presses X now and then when the lunge can reach it.
+func _hunter(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(a, M)
+		if d < bd:
+			bd = d
+			best = M
+	if best == null:
+		return i
+	var dx: float = SimWrap.sdx(a.x, best.x)
+	if bd > DirHorde.lungeReach(S) * 0.7:
+		i.mx = 1.0 if dx > 0.0 else -1.0
+		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = absf(dx) > 1500.0
+	if bd <= DirHorde.lungeReach(S) and t % _every == 0:
+		i.light = true
+	return i
+
+
+
+## Versus, two computer fighters for a minute and a half: the rush closes asked and played, the same way.
+func _versus(seed_v: int) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed_v, {"p1": true, "p2": true}, {"v2": [true, true], "intro": false, "horde": false})
+	var last: Array = [-10000, -10000]
+	var kind_last: Array = [{}, {}]
+	var asked: int = 0
+	var played: int = 0
+	var late: int = 0
+	for t in range(5400):
+		SimCore.step(S, [null, null])
+		var now: int = int(float(t) * 1000.0 / 60.0)
+		for e in S.out.fx:
+			var name: String = String(e.kind) if String(e.type) == "cue" else String(e.type)
+			var reqs: Array = SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), -1, String(e.source))
+			reqs.append_array(SimHaptics.event_requests(e))
+			for r in reqs:
+				var k: String = String(r["kind"])
+				var sl: int = int(r["slot"])
+				if k == "close_surge":
+					asked += 1
+				var p: Dictionary = SimHaptics.plan(k, {"kind": "pad", "id": sl}, true, int(last[sl]), now, float(r["scale"]), int(kind_last[sl].get(k, -1000000)))
+				if p.is_empty():
+					continue
+				if k == "close_surge":
+					played += 1
+					if int(p["steps"][0]["at"]) > 0:
+						late += 1
+				last[sl] = now
+				kind_last[sl][k] = now
+		S.out.fx.clear()
+		S.out.feed.clear()
+	print("seed %d, Versus 90 s: rush surges asked %d, played %d (%d of them held back to the gap's end)" % [seed_v, asked, played, late])
+	SimCore.dispose(S)

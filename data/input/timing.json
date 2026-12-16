@@ -125,6 +125,7 @@
       "windowTicks": 60,
       "mostInWindow": 2
     },
+    "hordeLunge": {"minBh": 3},
     "launch_open": {
       "pad": [
         {

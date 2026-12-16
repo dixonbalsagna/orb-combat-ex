@@ -1,0 +1,69 @@
+extends SceneTree
+## Scratch probe (never committed): how far one player's Pile-On lunges go in a minute, by the second seat's kind and the press rate.
+
+var _every: int = 15
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	SimInputData.clear_overrides()
+	for every in [15, 20]:
+		_every = every
+		for seed_v in [21, 3, 11]:
+			for ai in [false, true]:
+				_run(seed_v, ai)
+	quit(0)
+
+
+func _run(seed_v: int, ai: bool) -> void:
+	var su: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed_v, {"p1": false, "p2": ai}, su)
+	var blows: int = 0
+	var near: int = 0
+	var far: int = 0
+	for t in range(3600):
+		for s in range(SimHorde.seats):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		SimCore.step(S, [_hunter(S, 0, t), null if ai else SimIntent.new(), null, null, null])
+		for e in S.out.fx:
+			if e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_blow" and String(e.text) == "start":
+				blows += 1
+			elif e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_lunge":
+				if int(String(e.text)) >= 3:
+					far += 1
+				else:
+					near += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+	print("seed %d, seats %d, second seat %s, press every %d ticks: blows %d, lunges under 3 bh %d, 3 bh or more %d" % [seed_v, SimHorde.seats, "computer" if ai else "idle player", _every, blows, near, far])
+	SimCore.dispose(S)
+
+
+## A scripted hunter for a seat: it flies toward the nearest pack body and presses X now and then when the lunge can reach it.
+func _hunter(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(a, M)
+		if d < bd:
+			bd = d
+			best = M
+	if best == null:
+		return i
+	var dx: float = SimWrap.sdx(a.x, best.x)
+	if bd > DirHorde.lungeReach(S) * 0.7:
+		i.mx = 1.0 if dx > 0.0 else -1.0
+		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = absf(dx) > 1500.0
+	if bd <= DirHorde.lungeReach(S) and t % _every == 0:
+		i.light = true
+	return i
+
+
+

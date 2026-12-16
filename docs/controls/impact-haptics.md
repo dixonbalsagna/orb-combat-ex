@@ -6,7 +6,7 @@ Orb's 2026-10-05 picks (docs/ep/vision.md, Q12): "every landed blow; closes, lau
 | :--- | :--- | :--- | :--- | :--- | ---: |
 | `blow_land` | `damage`, kind light, medium, heavy, bolt, blast or guard | the attacker | strength: 0.3, 0.6, 1.0 (bolt 0.3, blast 0.7, a guarded blow 0.2) | 0.15 / 0.6, 30 ms | 90 ms |
 | `hit_taken` | the same `damage` | the one hit | the same | 0.1 / 0.7, 40 ms | 90 ms |
-| `close_surge` | `rush` (an attack carrying the fighter across the gap) | the one closing | none | 0.3 / 0.25, 40 ms | 200 ms |
+| `close_surge` | `rush` (an attack carrying the fighter across the gap), or `horde_lunge` from 3 body heights (a Pile-On lunge; `haptics.hordeLunge.minBh`) | the one closing | none | 0.3 / 0.25, 40 ms | 200 ms |
 | `launch_felt` | `launch` (actor is the one sent) | the one launched; the launcher keeps UI's `launch_open` | speed over 1,500, at least 0.3 | 0.2 / 0.8, 80 ms then 0 / 0.4, 60 ms at 100 | 300 ms |
 | `landing_thud` | `land` | the one touching down | speed over 1,400, at least 0.25 | 0.1 / 0.65, 50 ms then 0 / 0.25, 30 ms at 70 | 200 ms |
 | `building_break` | `building_fall` | both pads | height over 300, at least 0.3 | 0.2 / 0.6, 70 ms then 0 / 0.4, 70 ms at 90 | 600 ms |

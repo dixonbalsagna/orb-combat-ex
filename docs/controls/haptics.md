@@ -62,7 +62,7 @@ Game Design ruled pitches 1 and 3 of `rule-of-cool-pitches.md` in (`rule-of-cool
 | `release_thump` | the throw of a charged strike or beam (level 1 or more; a flick throws none): the thrower | a low push (0.10 / 0.65, 40 ms) and a roll-off (0 / 0.25, 30 ms), scaled by the charge (0.6, 0.8, 1.0) | 30 ms, then 14 ms at 55 | 160 ms |
 | `blow_land` | a blow lands (damage light, medium, heavy, bolt, blast, guard): the attacker | a short firm knock (0.15 / 0.6, 30 ms), scaled 0.3, 0.6, 1.0 by strength, a guarded blow 0.2 | 23 ms | 90 ms |
 | `hit_taken` | the same blow: the one it hit | lower and a little longer (0.1 / 0.7, 40 ms) | 29 ms | 90 ms |
-| `close_surge` | a `rush` (an attack carrying the fighter across the gap): the one closing | one short surge (0.3 / 0.25, 40 ms) | 24 ms | 200 ms |
+| `close_surge` | a `rush` (an attack carrying the fighter across the gap), or a Pile-On lunge of 3 body heights or more (`horde_lunge`, `haptics.hordeLunge.minBh`): the one closing | one short surge (0.3 / 0.25, 40 ms); never dropped for the 80 ms slot gap: asked inside it, it starts when the gap ends | 24 ms | 200 ms |
 | `launch_felt` | a `launch`: the one sent (the launcher has `launch_open`) | a heavy push then a roll-off (0.2 / 0.8, 80 ms; 0 / 0.4, 60 ms at 100), scaled by speed | 42 ms, then 18 ms at 100 | 300 ms |
 | `landing_thud` | a `land` (touchdown after a launch): the one landing | a thud and a tail (0.1 / 0.65, 50 ms; 0 / 0.25, 30 ms at 70), scaled by speed | 34 ms, then 16 ms at 70 | 200 ms |
 | `building_break` | a `building_fall`: both pads | two low pushes (0.2 / 0.6, 70 ms; 0 / 0.4, 70 ms at 90), scaled by height | 45 ms, then 40 ms at 90 | 600 ms |

@@ -1,0 +1,9 @@
+seed 21, one seat, press every 15 ticks: surges asked [2, 0], played [2, 0]; the held ones {  }
+seed 21, two seats, press every 15 ticks: surges asked [59, 48], played [21, 15]; the held ones { "blow_land 17 ms before": 70, "incoming_low 50 ms before": 1 }
+seed 21, Versus 90 s: rush surges asked 4, played 4 (0 of them held back to the gap's end)
+seed 3, one seat, press every 15 ticks: surges asked [4, 0], played [4, 0]; the held ones {  }
+seed 3, two seats, press every 15 ticks: surges asked [54, 49], played [20, 15]; the held ones { "blow_land 17 ms before": 67, "blow_land 67 ms before": 1 }
+seed 3, Versus 90 s: rush surges asked 14, played 12 (0 of them held back to the gap's end)
+seed 11, one seat, press every 15 ticks: surges asked [6, 0], played [6, 0]; the held ones {  }
+seed 11, two seats, press every 15 ticks: surges asked [58, 49], played [18, 13]; the held ones { "blow_land 17 ms before": 75, "incoming_low 67 ms before": 1 }
+seed 11, Versus 90 s: rush surges asked 30, played 26 (0 of them held back to the gap's end)
