@@ -2,7 +2,7 @@
 //   node tools/world-checks.mjs --verify    every script in sim/world/tools/ is classified (run, or left out with a reason), and nothing listed is missing; exit 1 otherwise
 //   node tools/world-checks.mjs --list      the names to run, one per line (what the CI loop reads)
 //   node tools/world-checks.mjs --run       runs each through tools/gate.mjs --verdict (GODOT in the environment, or "godot" on the path), keeps going after a failure, names the failures, exit 1 if any
-//   --list and --run take --shard K/N (1-based): the K-th of N shares of the list, balanced by each check's measured time ("seconds" in the file); with no times, every N-th check from the K-th. The CI world job runs five side by side.
+//   --list and --run take --shard K/N (1-based): the K-th of N shares of the list, balanced by each check's measured time ("seconds" in the file); with no times, every N-th check from the K-th. The CI world job runs as many side by side as "shards" in the file.
 // A check that is slow or flaky is moved to "leaveOut" here with its reason, never dropped from the file.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -54,7 +54,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   const si = process.argv.indexOf('--shard');
   if (si >= 0) {
     const mm = /^(\d+)\/(\d+)$/.exec(process.argv[si + 1] || '');
-    const part = mm ? shardOf(list.run, Number(mm[1]), Number(mm[2]), list.seconds, Number(mm[2]) === 5 ? list.shardExtra : {}) : null;
+    const part = mm ? shardOf(list.run, Number(mm[1]), Number(mm[2]), list.seconds, Number(mm[2]) === list.shards ? list.shardExtra : {}) : null;
     if (!part) { console.error('world-checks: --shard wants K/N with 1 <= K <= N, for example --shard 2/3'); process.exit(2); }
     todo = part;
   }

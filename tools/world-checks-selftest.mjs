@@ -28,8 +28,8 @@ check('a check with no time counts as the middle one of those known', JSON.strin
 {
   const real = JSON.parse(readFileSync(new URL('./world-checks.json', import.meta.url), 'utf8'));
   const t = timesOf(real.run, real.seconds), of = (c) => t[real.run.indexOf(c)];
-  const sums = [1, 2, 3, 4, 5].map((k) => shardOf(real.run, k, 5, real.seconds, real.shardExtra).reduce((a, c) => a + of(c), Number(real.shardExtra[String(k)]) || 0));
-  check('the five shards of the real list are within a minute of each other by the measured times', Math.max(...sums) - Math.min(...sums) <= 60, sums.map(Math.round).join(' '));
+  const sums = Array.from({ length: real.shards }, (_, i) => i + 1).map((k) => shardOf(real.run, k, real.shards, real.seconds, real.shardExtra).reduce((a, c) => a + of(c), Number(real.shardExtra[String(k)]) || 0));
+  check('the CI shards of the real list are within a minute of each other by the measured times', Math.max(...sums) - Math.min(...sums) <= 60, sums.map(Math.round).join(' '));
 }
 
 const cli = (args) => spawnSync(process.execPath, [join(here, 'world-checks.mjs'), ...args], { encoding: 'utf8' });
@@ -42,7 +42,7 @@ check('--list without --shard is still the whole list', cli(['--list']).stdout.s
 const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const job = ci.slice(ci.indexOf('\n  world:\n'), ci.indexOf('\n  site:\n'));
 const matrix = (/shard: \[([\d, ]+)\]/.exec(job) || [])[1], of = (/--shard \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(job) || [])[1];
-check('the workflow\'s matrix runs every shard it splits into', Boolean(matrix && of) && matrix.split(',').map(Number).join() === Array.from({ length: Number(of) }, (_, i) => i + 1).join(), `matrix [${matrix}], --shard K/${of}`);
+check('the workflow\'s matrix runs every shard it splits into, as many as "shards" in the list', Boolean(matrix && of) && Number(of) === JSON.parse(readFileSync(new URL('./world-checks.json', import.meta.url), 'utf8')).shards && matrix.split(',').map(Number).join() === Array.from({ length: Number(of) }, (_, i) => i + 1).join(), `matrix [${matrix}], --shard K/${of}`);
 
 console.log(bad ? `world-checks self-test FAILED: ${bad} of ${n}` : `world-checks self-test ok: ${n} checks`);
 process.exit(bad ? 1 : 0);

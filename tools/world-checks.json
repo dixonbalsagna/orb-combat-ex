@@ -48,7 +48,8 @@
     "roof_send_check",
     "pack_land_check"
   ],
-  "_seconds": "what each check takes on a runner, the median of CI runs 49005532793, 49012049712, 49020680009, 49033167537 and 49039741222 (from their logs' group times). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. \"shardExtra\": seconds a shard of 5 spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps).",
+  "_seconds": "what each check takes on a runner, the median of CI runs 49005532793, 49012049712, 49020680009, 49033167537 and 49039741222 (from their logs' group times). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. \"shardExtra\": seconds a shard of the CI split (\"shards\") spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps).",
+  "shards": 7,
   "shardExtra": { "2": 60 },
   "seconds": {
     "burial_check": 92,

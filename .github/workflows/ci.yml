@@ -410,9 +410,9 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ballistic_check.gd'
 
   godot-parity-c:
-    name: Godot headless checks 1 of 3, c (fork, memos, chase, grab)
+    name: Godot headless checks 1 of 3, c (fork, memos, chase, fall flight)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; about 20: 13.5 on run 49033167537, and grab and charges (6.3) since
+    timeout-minutes: 45   # budget 30 min; 14.3 to 23.0 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 without grab and charges, which is in godot-grab since 2026-12-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -440,8 +440,20 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
       - name: "Fall flight, negative control (a flier nudged at the carry must differ from its flight in place)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
-      # Moved from godot-roll-render-c (3 of 3, c) on 2026-12-12: that job was at 35 minutes.
-      - name: 'Grab and charges (behind its switch: grab-charge, the answers to a hold, runners and the brink; CI size, about 3 min)'
+
+  # Grab and charges on its own (2026-12-15): godot-parity-c reached its 45 minute limit (run 49702701373) after this check's rows grew (9eb753c7a, afd590e97, 0a65db542: 454 to 953 s and more), so its time is read by itself.
+  godot-grab:
+    name: Godot headless check (grab and charges, on main's data)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; 13.9 to 22.4 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: 'Grab and charges (behind its switch: grab-charge, the answers to a hold, runners and the brink; CI size, 13 to 22 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci'
 
   # The camera checks, split from godot-parity-c on 2026-12-10 (the job ran 26.5 of its 30 minutes on run 48449406980, so the next camera check would have gone over its budget). A new camera check goes here.
@@ -938,7 +950,7 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
       - name: "Audio snap, in Orb's state (the well on and the horde named; about 2 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
-      # A new check in Orb's state goes to orb-state-e below.
+      # A new check in Orb's state goes to orb-state-c below.
 
   # Added 2026-12-12: the checks that pass in Orb's full state and did not fit the job above, and Encounter's director checks in that state.
   orb-state-c:
@@ -993,11 +1005,11 @@ jobs:
       - name: "Animation check, the push set, in Orb's state (about 15 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push'
 
-  # A fourth job for Orb's full state (2026-12-13): orb-state-b ran 17 minutes of 30 and orb-state-c 18 to 23, and these two checks are about 15 more together. A new check in Orb's state goes to orb-state-e below.
+  # A fourth job for Orb's full state (2026-12-13): orb-state-b ran 17 minutes of 30 and orb-state-c 18 to 23, and these two checks are about 15 more together. A new check in Orb's state goes to orb-state-c above.
   orb-state-d:
-    name: Orb's full state 4 (grab and charges, HUD)
+    name: Orb's full state 4 (grab and charges)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 25.8 on run 49724459585 (grab and charges 966 s, HUD 537 s); a slow runner can pass the budget: the same two took 1345 and 656 s on 49714549901, about 34
+    timeout-minutes: 45   # budget 30 min; 13.8 to 22.9 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 without the HUD check, which is in orb-state-e since 2026-12-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1012,14 +1024,12 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: "Grab and charges, in Orb's state (--trial: the switch is on in the data; CI size; Encounter; about 6 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci --trial'
-      - name: "HUD check, in Orb's state (every row sets the switch it is about; UI; about 10 min)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd'
 
-  # A fifth job for Orb's full state (2026-12-15): orb-state-d is at about 26 of its 30 minutes with render determinism, and Controls' input tests are about 4 more on a runner (Controls' own count: 294 s in all for 44 of them on their PC, 51 now, 3 at a time, so about 2 minutes there and about twice that here). A new check in Orb's state goes here.
+  # A fifth job for Orb's full state (2026-12-15): orb-state-d is at about 26 of its 30 minutes with render determinism, and Controls' input tests are about 4 more on a runner (Controls' own count: 294 s in all for 44 of them on their PC, 51 now, 3 at a time, so about 2 minutes there and about twice that here). A new check in Orb's state goes to orb-state-c.
   orb-state-e:
-    name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects)
+    name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects, HUD)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; 12.7 on run 49724459585 (input tests with the layout scan 375 s, LAN cards, VFX's effects check 291 s)
+    timeout-minutes: 45   # budget 30 min; 20.5 to 23.6: 12.7 on run 49724459585 and the HUD check (7.8 to 10.9 on runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1044,6 +1054,8 @@ jobs:
       # VFX's effects check again, here with every trial row and the three --lan rows on: in this state it once failed 35 rows from its own setup (615891976) with nothing to show it. 338 s in this state on Tools' PC at below-normal priority.
       - name: "VFX effects check, in Orb's state (the effects that have no picture test; VFX; about 5 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
+      - name: "HUD check, in Orb's state (every row sets the switch it is about; UI; 8 to 11 min)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd'
 
   # A sixth job for Orb's full state (2026-12-15): orb-state-c and orb-state-d ran over their 30 minutes (up to 36 and 33), so the longest check of each moved here. Nothing was dropped.
   orb-state-f:
@@ -1109,9 +1121,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
 
   net-b:
-    name: Network checks 2 of 6 (takeover, dropped peer, calm turn)
+    name: Network checks 2 of 6 (takeover, dropped peer, calm turn, the LAN side's control)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 27.5 on run 45069273235 with the swing pair (11.3, now net-5): takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9; about 16 without it
+    timeout-minutes: 45   # budget 30 min; 19.0 to 22.0 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 with the LAN side's control
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1133,6 +1145,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
       - name: Rollback check, the trial setup, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
+      # From net-3 on 2026-12-15 (it ran 32 of its 30 minutes on a slow runner); the check itself stays there, the two need nothing of each other.
+      - name: LAN game side check, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200 --negative-control'
 
   net-5:
     name: Network checks 6 of 6 (swing, the kick's desync, the LAN cards)
@@ -1203,7 +1218,7 @@ jobs:
   net-3:
     name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 17.9 on run 47067731910 (with the LAN parks); lan_check's Reduce flashing rows (three 600-tick runs) add about 1: about 19
+    timeout-minutes: 45   # budget 30 min; 15.7 to 23.5 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 without the LAN side's control
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1214,8 +1229,6 @@ jobs:
       # The private LAN test's game side, no socket (docs/net/lan-v1.md): a press goes once, a frozen tick doesn't eat it, the game gets its fx
       - name: LAN game side check
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200'
-      - name: LAN game side check, negative control
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200 --negative-control'
       - name: Rollback check on a field world, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       # The kick under rollback (docs/net/rollback.md section 16): flying bots, which must kick
@@ -1306,13 +1319,13 @@ jobs:
   # Four shards since 2026-11-28: 99 checks added up to 41.6 minutes (run 46207041160) and shard 1 of 3 had grown to 17.4, so one slow runner (2.3 times slower on every check of identical code, run 46210441996) cut it off at 30.
   # With four: 11.8, 7.1, 10.7 and 12.0 minutes; the two director checks moved to shard 2, the lightest.
   world:
-    name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 5
+    name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; the five shards are balanced by each check's measured time (tools/world-checks.json "seconds"): about 19 minutes each on a usual runner, 20.5 on the slowest of the five runs timed
+    timeout-minutes: 35   # budget 20 min; seven shards balanced by each check's measured time (tools/world-checks.json "seconds"): about 14 on a usual runner and 19 on a slow one, worked out from the five-shard runs 49657710694 to 49724459585 (the slowest shard took 17.2 to 26.5)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1325,7 +1338,7 @@ jobs:
       - name: World checks' shard self-test (the shards together run every listed check once; a bad shard is refused)
         run: node tools/world-checks-selftest.mjs
       - name: World checks, this shard (each through tools/gate.mjs --verdict)
-        run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/5
+        run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/7
       - name: A body under the lake and sea floor rises at most 7.5 a tick (floor on)
         if: matrix.shard == 2
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/floorlift_check.gd'
@@ -1417,7 +1430,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
