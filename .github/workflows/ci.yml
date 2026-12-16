@@ -500,7 +500,7 @@ jobs:
   godot-sim:
     name: Godot headless checks 2 of 3 (power, press, records, two fights, controls)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 15.3 to 24.4 on runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373; the layout scan joined 2026-12-15 (256 to 292 s on Controls' PC): about 2 to 4 more expected
+    timeout-minutes: 45   # budget 30 min; 18.9 on run 49724459585 with the layout scan (input tests 327 s); 15.3 to 24.4 on five runs without it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -638,7 +638,7 @@ jobs:
   godot-director:
     name: Godot headless checks, director checks, animation reads and UI
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; director 8.6, UI about 6.5 and animation about 1 on run 49033167537 (UI's were in godot-audio-vfx): about 18
+    timeout-minutes: 45   # budget 30 min; 22.3 on run 49724459585 (director checks 704 s, of which swing_legal_check 164); 14.9 to 22.8 on the last seven runs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -877,7 +877,7 @@ jobs:
   orb-state:
     name: Orb's full state 1 of 2 (the Pile-On horde check)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 15.9 to 21.5 (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373); horde_check is nearly all of it
+    timeout-minutes: 45   # budget 30 min; 15.9 to 33.5 on the last seven runs (17.5 on 49724459585; 33.5 on 49714549901, a slow runner); horde_check is nearly all of it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -897,7 +897,7 @@ jobs:
   orb-state-b:
     name: Orb's full state 2 of 2 (the flight, the build and the bodies)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 18.4 to 21.7 (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373)
+    timeout-minutes: 45   # budget 30 min; 18.4 to 28.1 on the last seven runs (28.1 on 49724459585, the highest: fall_flight 713 s against 362 to 584 before)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -944,7 +944,7 @@ jobs:
   orb-state-c:
     name: Orb's full state 3 (director checks, camera, co-op, UI)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 13.0 to 19.1 from the step times of runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373 (25.3 to 36.1 with the pile-on calm check, which is in orb-state-f since 2026-12-15)
+    timeout-minutes: 45   # budget 30 min; 14.4 on run 49724459585, without the pile-on calm check (director checks 544 s, of which swing_legal_check 161; it ran over 300 and was stopped on 5d9e362a6 before 04f1a20bf)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -975,7 +975,7 @@ jobs:
   orb-state-anim:
     name: Orb's full state, animation check's push set
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; measured 10.1 to 21.9 (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373; one of the five over the budget)
+    timeout-minutes: 30   # budget 20 min; 9.8 to 21.9 on the last seven runs (10.1 on 49724459585; one of the seven over the budget)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -997,7 +997,7 @@ jobs:
   orb-state-d:
     name: Orb's full state 4 (grab and charges, HUD)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 17.6 to 25.5 from the step times of runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373 (25.4 to 33.0 with render determinism, which is in orb-state-f since 2026-12-15); grab and charges is the part that moves (8.0 to 16.1)
+    timeout-minutes: 45   # budget 30 min; 25.8 on run 49724459585 (grab and charges 966 s, HUD 537 s); a slow runner can pass the budget: the same two took 1345 and 656 s on 49714549901, about 34
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1019,7 +1019,7 @@ jobs:
   orb-state-e:
     name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; measured 6.5 to 9.0 with the input tests and, from the fourth of those runs back, the LAN cards (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data) and the layout scan (about 2 to 4 more): about 18 at most
+    timeout-minutes: 30   # budget 20 min; 12.7 on run 49724459585 (input tests with the layout scan 375 s, LAN cards, VFX's effects check 291 s)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1049,7 +1049,7 @@ jobs:
   orb-state-f:
     name: Orb's full state 6 (pile-on calm, render determinism)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 20.2 to 25.4 from the step times of runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373: pile-on calm 12.2 to 17.1, render determinism 6.0 to 7.8, set-up under 1
+    timeout-minutes: 45   # budget 30 min; 20.0 on run 49724459585 (pile-on calm 718 s, render determinism 440 s)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
