@@ -2,7 +2,7 @@ extends SceneTree
 ## Legal's conditions on the swing (RL-213 to RL-216; encounter.md section 2's table): what it may read, what it may arrive at,
 ## what it may say. QA's batch (the band, the one-way rule) is QA's; this is the part that needs no batch.
 ##   godot --headless --path . --script res://sim/director/tools/swing_legal_check.gd
-## Plays on field worlds. Ends on the verdict line. A scratch copy with a term reading popAlive in _direction must fail it: that's
+## Plays one match on each of four field worlds, each world built once (a build takes seconds). Ends on the verdict line. A scratch copy with a term reading popAlive in _direction must fail it: that's
 ## the negative control.
 
 const FILES := ["res://sim/director/swing.gd"]
@@ -18,8 +18,7 @@ func _init() -> void:
 	DirSwing.setForce(1)
 	_lint()
 	for p in PLANETS:
-		_blind(p)
-		_oneMatch(p)
+		_onWorld(p)
 	_excluded()
 	DirSwing.setForce(-1)
 	print("SWING LEGAL: %d check(s) failed" % failed)
@@ -74,9 +73,9 @@ func _func(src: String, head: String) -> String:
 	return body.substr(0, i) if i > 0 else body
 
 
-## Blind to people: each ask scored twice from one state, the people zeroed in one and doubled in the other. Not a bit moves.
-func _blind(planet: int) -> void:
-	var S = _match(planet, 1800)
+## Blind to people: each ask scored twice from one state, the people zeroed in one and doubled in the other. Not a bit moves. On the world's
+## match at tick 1800; every value it changes is put back, so the match plays on as if it hadn't looked.
+func _blind(S, planet: int) -> void:
 	var fs = S.fighters
 	var askers := [fs[0], fs[1]]
 	for a in askers:
@@ -117,7 +116,6 @@ func _blind(planet: int) -> void:
 	S.mood.v = m1
 	_expect(b1 == b2, "planet %d: direction moved with the mood" % planet)
 	_nudgeSame(S, planet)
-	SimCore.dispose(S)
 
 
 ## The nudge's scorer is the same for every fighter: flip care and every toll-fed stat, and it doesn't move (RL-216).
@@ -184,12 +182,20 @@ func _people(S, mul: float, back: Array = []) -> Array:
 	return keep
 
 
-## Every ask of a match with the switch on: words, picks.
-func _oneMatch(planet: int) -> void:
+## One match on the world with the switch on: the excluded places read at tick 60 (_excludedOn), the blind reads at 1800 (_blind), and every
+## ask of the whole match read for its words and picks. A match over before 1800 gets the blind reads on one of their own.
+func _onWorld(planet: int) -> void:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, planet, {}, _setup(planet))
+	_expect(S.frame != null, "planet %d: no field world, so this reads nothing" % planet)
 	var asks: int = 0
+	var blind: bool = false
 	while S.tick < 18000 and S.game.ko == null:
+		if S.tick == 60:
+			_excludedOn(S, planet)
+		if S.tick == 1800:
+			_blind(S, planet)
+			blind = true
 		SimCore.step(S)
 		for l in S.out.feed:
 			if String(l.tag).begins_with("SWING "):
@@ -202,6 +208,10 @@ func _oneMatch(planet: int) -> void:
 		S.out.feed.clear()
 	_ok(asks > 0, "planet %d: %d asks read for their words and picks" % [planet, asks])
 	SimCore.dispose(S)
+	if not blind:
+		var B = _match(planet, 1800)
+		_blind(B, planet)
+		SimCore.dispose(B)
 
 
 func _words(t: String, planet: int) -> void:
@@ -211,45 +221,40 @@ func _words(t: String, planet: int) -> void:
 
 
 ## Excluded places (RL-214): a landmark marked noTarget is never a candidate. The chapel where it stands on a world, and WorldBrunt's own list.
+## Read on each world's match at tick 60 (_excludedOn), and put together here.
+var _seen: int = 0
+var _cands: int = 0
+var _places: int = -1   # the first world's place list, its length
+
+
+func _excludedOn(S, planet: int) -> void:
+	var near: Dictionary = {}
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		if WorldSettle.noTarget(b.landmark):
+			_seen += 1
+			near[i] = true
+	var o = S.fighters[1]
+	var keep: float = o.x
+	for i in near:
+		o.x = SimWrap.wrap(float(S.buildings[i].x) + 400.0)
+		for bi in WorldBrunt.candidates(S, o):
+			_cands += 1
+			_expect(not WorldSettle.noTarget(S.buildings[bi].landmark), "planet %d: WorldBrunt offers a noTarget landmark" % planet)
+	o.x = keep
+	if _places < 0:
+		_places = DirSwing.places(S, DirSwing._planet(S), DirSwing._frame(S, 0.0), 1.0e9).size()
+
+
 func _excluded() -> void:
-	var seen: int = 0
-	var cands: int = 0
-	for planet in PLANETS:
-		var S = _match(planet, 60)
-		var near: Dictionary = {}
-		for i in range(S.buildings.size()):
-			var b = S.buildings[i]
-			if WorldSettle.noTarget(b.landmark):
-				seen += 1
-				near[i] = true
-		var o = S.fighters[1]
-		var keep: float = o.x
-		for i in near:
-			o.x = SimWrap.wrap(float(S.buildings[i].x) + 400.0)
-			for bi in WorldBrunt.candidates(S, o):
-				cands += 1
-				_expect(not WorldSettle.noTarget(S.buildings[bi].landmark), "planet %d: WorldBrunt offers a noTarget landmark" % planet)
-		o.x = keep
-		SimCore.dispose(S)
-	_ok(true, "excluded kinds: %d stood on these worlds, %d candidates beside them read" % [seen, cands])
+	_ok(true, "excluded kinds: %d stood on these worlds, %d candidates beside them read" % [_seen, _cands])
 	var marked: bool = false
 	var lms: Array = WorldSettle.data().get("landmarks", [])
 	for k in range(lms.size()):
 		if String(lms[k].get("key", "")) == "hill_chapel":
 			marked = WorldSettle.noTarget(k + 1)
 	_expect(marked, "hill_chapel isn't marked noTarget")
-	_expect(not DirSwing.places(_probeS(), DirSwing._planet(_probeS()), DirSwing._frame(_probeS(), 0.0), 1.0e9).is_empty(), "the place list is empty")
-	if _s != null:
-		SimCore.dispose(_s)
-
-
-var _s = null
-
-
-func _probeS():
-	if _s == null:
-		_s = _match(7, 1)
-	return _s
+	_expect(_places > 0, "the place list is empty")
 
 
 func _setup(planet: int) -> Dictionary:
