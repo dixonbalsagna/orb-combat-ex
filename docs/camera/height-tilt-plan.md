@@ -1,6 +1,6 @@
 # Seeing the ground from up high: the height tilt (Camera, 2026-12-15, paper)
 
-Orb's playtest of 355e8646, item 6 (`docs/ep/reviews/orb-playtest-2026-12-15.md`): flying straight up, the ground leaves the picture too soon and there's no view from up high. The camera should adjust subtly to keep the ground in the shot. These are the camera's facts for the stand-in's spec. Nothing here is built, and no game was run for this page. The arithmetic in section 2 still needs one probe run when the PC is free.
+Orb's playtest of 355e8646, item 6 (`docs/ep/reviews/orb-playtest-2026-12-15.md`): flying straight up, the ground leaves the picture too soon and there's no view from up high. The camera should adjust subtly to keep the ground in the shot. These are the camera's facts for the stand-in's spec. Nothing here is built. The arithmetic in section 2 was checked by a probe run the same evening (`docs/camera/runs/bc84fe09b/horizon/`): the ground lasts about twice as high as the first arithmetic said, so sections 2 and 4 now carry the measured numbers.
 
 ## 1. How the picture works today
 
@@ -14,22 +14,24 @@ Orb's playtest of 355e8646, item 6 (`docs/ep/reviews/orb-playtest-2026-12-15.md`
 
 ## 2. Why the ground goes so soon: the horizon dips
 
-Rendering draws the ground on a true globe (`render/shaders/bend.gdshaderinc`, `globe_place`). From a height H over a planet of radius r, the horizon sits `acos(r / (r + H))` below level. The lower edge of a level picture is 15 degrees below level, so once the dip passes 15 degrees, no ground is left in the picture. In this arithmetic the eye sits about 1.7 body heights over the fighter at fight size.
+Rendering draws the ground on a true globe (`render/shaders/bend.gdshaderinc`, `globe_place`). From a height H over a planet of radius r, the horizon sits `acos(r / (r + H))` below level. The lower edge of a level picture is 15 degrees below level, so once the dip passes 15 degrees, no ground is left in the picture.
 
-| Planet | Horizon, standing | Ground leaves the picture at |
+**Corrected by the probe.** The camera stands about 1,170 units in front of the fighter at fight size, and in front is round the planet too. So the camera sits on a slope of the globe that tips its level view up by that distance over the radius: 5 degrees on the small planet, 2.7 on the standard one. The first arithmetic missed this and gave 4.5 and 10 body heights. With the camera where it really stands, the sum matches the drawn horizon (to 0.001 of the height on the standard planet, within 0.015 on the small one from 4 body heights up).
+
+| Planet | Horizon, standing | Ground leaves the picture at (measured) |
 | :--- | ---: | ---: |
-| Small (r 13,038) | 0.76 of the height | about 4.5 body heights |
-| Standard (r 24,446) | 0.69 of the height | about 10 body heights |
+| Small (r 13,038) | 0.65 of the height | about 8.5 body heights (main's data), 10 (Orb's state) |
+| Standard (r 24,446) | 0.65 of the height | about 14 (main's data), 15 (Orb's state) |
 
-This matches the 14 December probe on the small planet: ground 55% of the time from 0 to 5 body heights, other scenery 19% of the time from 5 to 20, and nothing above 20.
+In Orb's state a climbing player is held at 0.55 of the height, not 0.70, so the eye is lower and the ground lasts a little longer.
 
 **The horizon is an angle,** so zooming out or moving the fighter up the frame doesn't bring the ground back. Only two things do:
 - a downward tilt (Camera's);
 - a flatter drawn curve for the far land (Rendering's, with a trade-off: the ball look is a planet-scale cue).
 
-Holding the horizon where it sits standing would need a tilt equal to the full dip, which is not subtle:
-- small planet: 18 degrees at 20 body heights, 30 at 50;
-- standard planet: 11 degrees at 20, 21 at 50.
+Holding the horizon at 0.85 of the height all the way up is not subtle (measured, main's data):
+- small planet: 12.7 degrees at 20 body heights, 25 at 50;
+- standard planet: 7.5 degrees at 20, 17.5 at 50.
 
 ## 3. What pitch-ease and reveal-high already do (both landed today)
 
@@ -42,21 +44,21 @@ Holding the horizon where it sits standing would need a tilt equal to the full d
 A slow downward tilt that grows with the framed player's height over the ground below him and holds the horizon at a set place in the frame, up to a cap. Past the cap the ground sinks out gradually instead of at once. First values, to be set from stills on Orb's pick:
 
 - **The rule.** The tilt is just enough to hold the horizon at `HT_HORIZON` 0.85 of the height (the bottom 15% is ground), capped at `HT_CAP` 12 degrees. The tilt follows the drawn planet's radius, so it tilts sooner on a small planet. Near the ground the tilt is 0, so ground fights keep today's look unchanged.
-- **What that gives** (arithmetic):
+- **What that gives** (measured by the probe; main's data, Orb's state within a degree or two body heights):
 
 | | Small planet | Standard planet |
 | :--- | :--- | :--- |
-| Tilt starts at | 1.5 body heights | 4.5 body heights |
-| At 10 body heights | 9.8 degrees | 4.5 degrees |
-| At 20 body heights | 12 degrees (the cap) | 9.7 degrees |
-| Ground leaves the picture at | about 20 body heights (today 4.5) | about 38 (today 10) |
-| With a 15-degree cap, ground leaves at | about 25 | about 49 |
+| Tilt starts at | about 4 to 6 body heights | about 8 |
+| At 10 body heights | 5 to 6 degrees | 1.6 to 2.4 degrees |
+| At 20 body heights | 12 degrees (the cap) | 7 to 7.5 degrees |
+| Ground leaves the picture at | about 27 body heights (today 8.5 to 10) | about 46 (today 14 to 15) |
+| With a 15-degree cap, ground leaves at | about 34 | about 59 |
 
   A higher horizon (0.80) shows more ground and tilts more; 0.90 shows a thin band and tilts later. That and the cap are the two dials for the stand-in and Orb.
 - **The ease** (Orb's rule: camera moves always ease):
   - The height it follows is smoothed over about 0.8 s, with a dead band of about 2 body heights so bobbing doesn't nod the picture.
   - The tilt turns at most about 4 degrees a second (0.13 of the height a second), with a capped acceleration, so it never starts with a jolt. That is far under the 1 degree a tick that counts as a cut.
-  - On a fast climb the tilt lags: the ground drops briefly and comes back as the climb slows. On the way down it eases back to 0 before he lands.
+  - On a fast climb the tilt lags: the ground drops briefly and comes back as the climb slows. On the small planet the tilt needs about 0.7 degrees per body height from 10 to 20, so a cruising climb (20 body heights a second) would need 14 degrees a second; 4 is the trade between the ease and the ground. On the way down it eases back to 0 before he lands.
 - **With the shots:**
   - The tilt is the base the shots ride on. A low-angle shot lowers it by its own degrees.
   - A high-angle shot takes the larger of the two, so the angle shot's +5.5 doesn't stack to 17.

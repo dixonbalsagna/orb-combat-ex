@@ -1,0 +1,144 @@
+
+
+# ---- horizon probe (Camera, 2026-12-15): where the drawn horizon sits as one player is held at set heights in a one-player Pile-On ----
+# The camera's own frame (rig.current()) and Rendering's globe sum (bend.gdshaderinc globe_place: depth is an angle round the planet too,
+# and a point whose direction is under 0.05 is dropped). The ground is scanned straight back from three places across the picture.
+const HZ_H: Array = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 75.0, 100.0]
+const HZ_PER: int = 360          # ticks at each height: eased there over 150, read over the last 60
+const HZ_STEP: float = 25.0      # depth step of the scan, units
+
+## A ground point as the shaders draw it, on screen (y from the top, VH tall), or null when it is dropped or behind the camera.
+static func _hz_pt(fr: SplitFrame, x: float, y: float, z: float):
+	var r: float = SimField.R
+	var a: float = SimWrap.sdx(float(fr.cam_x[0]), x) / r
+	var b: float = z / r
+	if cos(b) * cos(a) < 0.05:
+		return null
+	var h: float = r + y
+	var w := Vector3(h * cos(b) * sin(a), h * cos(b) * cos(a) - r, h * sin(b))
+	var tt: float = CamParams.TAN_HALF_FOV
+	var zoom: float = float(fr.cam_z[0])
+	var d: float = VH / (2.0 * zoom * tt)
+	var p: float = deg_to_rad(float(fr.pitch))
+	var v := Vector3(w.x, w.y - (float(fr.cam_y[0]) + 0.2 * VH / zoom + d * sin(p)), w.z - (d * cos(p) + float(fr.focus_z[0])))
+	var depth: float = -v.y * sin(p) - v.z * cos(p)
+	if depth < 1.0:
+		return null
+	var f: float = VH * 0.5 / tt
+	return Vector2(VW * 0.5 + v.x * f / depth, VH * 0.5 - (v.y * cos(p) - v.z * sin(p)) * f / depth)
+
+## [the horizon's place (share of the height from the top, the highest ground point drawn), the depth it is at, whether any ground is in the picture].
+static func _hz_read(S: SimState, fr: SplitFrame) -> Array:
+	var best: float = 1.0e9
+	var bz: float = 0.0
+	var zoom: float = float(fr.cam_z[0])
+	var zmax: float = minf(RenderLook.FOG_FAR, SimField.R * acos(0.05))
+	for sx in [-0.4, 0.0, 0.4]:
+		var xs: float = SimWrap.wrap(float(fr.cam_x[0]) + sx * VW / zoom)
+		var g: float = WorldTerrain.groundY(S, xs)
+		var zd: float = 0.0
+		while zd < zmax:
+			var q = _hz_pt(fr, xs, g, -zd)
+			if q != null and q.x >= 0.0 and q.x <= VW and q.y < best:
+				best = q.y
+				bz = zd
+			zd += HZ_STEP * (1.0 + zd / 4000.0)
+	return [best / VH, bz, best <= VH]
+
+## The arithmetic of docs/camera/height-tilt-plan.md (the dip from the eye's height, as if the camera stood over the fighter plane), and the
+## exact sum: the camera stands `dist` in front of the plane, and in front is round the planet too, so it looks along a line that climbs
+## by dist / r against its own level. Both for the ground at the camera's middle. [eye, plan's dip, plan's place, exact place, the exact
+## tilt that would hold the horizon at 0.85].
+static func _hz_sum(S: SimState, fr: SplitFrame) -> Array:
+	var zoom: float = float(fr.cam_z[0])
+	var p: float = deg_to_rad(float(fr.pitch))
+	var d: float = VH / (2.0 * zoom * CamParams.TAN_HALF_FOV)
+	var g: float = WorldTerrain.groundY(S, float(fr.cam_x[0]))
+	var yc: float = float(fr.cam_y[0]) + 0.2 * VH / zoom + d * sin(p)
+	var zc: float = d * cos(p) + float(fr.focus_z[0])
+	var eye: float = yc - g
+	var r: float = SimField.R
+	var dip: float = acos(r / (r + maxf(eye, 0.0)))
+	var best: float = 1.0e9
+	var R2: float = r + g
+	var s: float = 0.0
+	while s < r * 1.5:
+		var b: float = -s / r
+		var a: float = atan2(yc - (R2 * cos(b) - r), zc - R2 * sin(b))
+		best = minf(best, a)
+		s += 10.0
+	var hold: float = rad_to_deg(best - atan(0.7 * CamParams.TAN_HALF_FOV))
+	return [eye, rad_to_deg(dip), 0.5 + 0.5 * tan(dip - p) / CamParams.TAN_HALF_FOV, 0.5 + 0.5 * tan(best - p) / CamParams.TAN_HALF_FOV, maxf(hold, 0.0)]
+
+## A flat place on land near x: the ground within 3,000 units either way is within 120 units of it, and no sea.
+static func _hz_flat(S: SimState, x: float) -> float:
+	for k in range(0, 4000):
+		for sg in [1.0, -1.0]:
+			var xs: float = SimWrap.wrap(x + sg * float(k) * 64.0)
+			var g: float = WorldTerrain.groundY(S, xs)
+			var ok_: bool = true
+			var j: float = -3000.0
+			while j <= 3000.0 and ok_:
+				var xj: float = SimWrap.wrap(xs + j)
+				if WorldTerrain.seaAt(S, xj) or absf(WorldTerrain.groundY(S, xj) - g) > 120.0:
+					ok_ = false
+				j += 100.0
+			if ok_:
+				return xs
+	return x
+
+func _hz_planet(size: String) -> void:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 11762653, false)
+	su["planetSize"] = size
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11762653, {"p1": false, "p2": true}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var A = S.fighters[0]
+	var x0: float = _hz_flat(S, float(A.x))
+	var g0: float = WorldTerrain.groundY(S, x0)
+	print("HZ planet %s: radius %.0f, columns %d, the player at x %.0f over ground %.0f" % [size, SimField.R, SimConst.PLANET_NC, x0, g0])
+	var rig: SplitRig = _rig(S, CamPlaces.piece("pileOnCalm"))
+	var hp: float = 0.0
+	var gone_at: float = -1.0
+	for k in range(HZ_H.size()):
+		var acc_: Array = []
+		for j in range(HZ_PER):
+			var H: float = lerpf(hp, float(HZ_H[k]), smoothstep(0.0, 150.0, float(j)))
+			A.x = x0
+			A.y = g0 + H * CamParams.BODY_H
+			A.vx = 0.0
+			A.vy = 0.0
+			A.face = 1.0
+			if k == 0 and j == 0:
+				rig.reset(S, VW, VH)
+			rig.step(S, VW, VH, [])
+			if j >= HZ_PER - 60:
+				var fr: SplitFrame = rig.current()
+				var m: Array = _hz_read(S, fr)
+				var s: Array = _hz_sum(S, fr)
+				var c: Vector2 = SplitFrame.project(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch), VW, VH, float(A.x), float(A.y) + CamParams.CHEST, float(A.z) - float(fr.focus_z[0]), SimField.R, float(fr.focus_z[0]))
+				var hd: Vector2 = SplitFrame.project(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch), VW, VH, float(A.x), float(A.y) + CamParams.BODY_H, float(A.z) - float(fr.focus_z[0]), SimField.R, float(fr.focus_z[0]))
+				var ft: Vector2 = SplitFrame.project(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch), VW, VH, float(A.x), float(A.y), float(A.z) - float(fr.focus_z[0]), SimField.R, float(fr.focus_z[0]))
+				acc_.append([m[0], m[1], m[2], s[0], s[1], s[2], c.y / VH, (ft - hd).length() / VH, float(fr.pitch), s[3], s[4]])
+		hp = float(HZ_H[k])
+		var e: Array = acc_[acc_.size() - 1]
+		var lo: float = 1.0e9
+		var hi: float = -1.0e9
+		for a in acc_:
+			lo = minf(lo, float(a[0]))
+			hi = maxf(hi, float(a[0]))
+		if not bool(e[2]) and gone_at < 0.0:
+			gone_at = float(HZ_H[k])
+		print("HZ %s | %5.1f bh | horizon drawn at %s of the height (%.0f units back; over the last second %.3f to %.3f) | the plan's arithmetic: eye %.0f units up, dip %.1f deg, at %.3f | the exact sum at %.3f, a hold at 0.85 needs %.1f deg | player chest at %.3f, size %.3f, pitch %.1f" % [
+			size, float(HZ_H[k]), ("%.3f" % float(e[0])) if float(e[0]) < 1.0e5 else "none", float(e[1]), lo, hi, float(e[3]), float(e[4]), float(e[5]), float(e[9]), float(e[10]), float(e[6]), float(e[7]), float(e[8])])
+	print("HZ %s: the ground first out of the picture at %s body heights (of those read)" % [size, ("%.0f" % gone_at) if gone_at >= 0.0 else "none"])
+	SimCore.dispose(S)
+
+func _init() -> void:
+	for size in ["small", "medium"]:
+		_hz_planet(size)
+	print("horizon_probe: done")
+	quit(0)
