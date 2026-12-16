@@ -6,7 +6,7 @@ From your stand-in, written the night of 15 December for your check-in on the 16
 
 1. **The ground: draw the damage in the ground's own pixels first, and break it into real slabs for the biggest blows later.** Cracks, fault lines and burns are drawn by the ground itself, fixed to the planet, so they can't stretch or slide. Real pieces that tip, sink and lift come last, for the top power tiers, on the desktop builds first. That is my pick of three ways, in the order Research recommends. It answers both of your questions: yes to dynamic texturing, as the core, and yes to a kind of tessellation, for big damage only.
 2. **Healthy ground shows faint seams, and those seams are where it breaks.** Together with un-greying the band in front of the fighters, that gives the ground its depth and tells you the camera's angle.
-3. **Flying up, the camera tips down a little to keep the ground.** A subtle tilt keeps ground in the picture about five times as high as today. To go higher there is a second lever to try: a wider lens up high.
+3. **Flying up, the camera tips down a little to keep the ground.** A subtle tilt keeps ground in the picture about three times as high as today. To go higher, the cheap lever is a steeper tilt at the very top, and you'd judge how far that can go before it stops being subtle.
 4. **A move too fast to see leaves a drawn record of itself.** You saw no after-images because in Pile-On your lunge has almost none. VFX's pick, which I back: solid copies of your real pose along the path, a hard tracer, a stretched body in flight, and a sharp stop.
 5. **The course turns four ways:** a big swing in each rest between waves, a small tip when a heavy fells an enemy, a slow lean while you travel so a lap never closes, and your own turn on the stick as a trial.
 
@@ -95,22 +95,23 @@ The crater colours in your screenshots are already Art's crater look of 1 Novemb
 
 ## The view from up high (for Camera)
 
-**Why the ground goes.** The planet is drawn as a true globe, so the horizon sinks as you climb. The picture only reaches 15 degrees below level. By Camera's arithmetic the last ground leaves the picture at about 4.5 body heights on the small planet you played, and about 10 on the standard one. The horizon is an angle, so zooming out or moving you up the frame doesn't bring it back. Only tipping the camera down does, or changing how the planet is drawn, and you've said to keep the world a true globe.
+**Why the ground goes.** The planet is drawn as a true globe, so the horizon sinks as you climb. The picture only reaches 15 degrees below level. Camera measured it: the last ground leaves the picture at about 8.5 to 10 body heights on the small planet you played, and about 14 to 15 on the standard one. The horizon is an angle, so zooming out or moving you up the frame doesn't bring it back. Only tipping the camera down does, or changing how the planet is drawn, and you've said to keep the world a true globe.
 
 **Camera's plan, which I back:** a slow downward tilt that grows with your height and holds the horizon near the bottom of the picture, up to a cap. Near the ground there is no tilt, so ground fights look as they do today. It follows your height smoothly and never turns faster than about 4 degrees a second. One-player Pile-On gets it first. A split screen's halves stay level until each half can tilt separately.
 
 | | Small planet | Standard planet |
 | :--- | ---: | ---: |
-| Ground leaves the picture today | about 4.5 body heights | about 10 |
-| With a tilt capped at 12 degrees | about 20 | about 38 |
-| With a tilt capped at 15 degrees | about 25 | about 49 |
+| Ground leaves the picture today | about 8.5 to 10 body heights | about 14 to 15 |
+| With a tilt capped at 12 degrees | about 24 | about 42 |
+| With a tilt capped at 15 degrees | about 29 | about 53 |
 
-**My picks on Camera's two dials:** hold the horizon at 0.85 of the picture's height, so the bottom 15% is ground, and cap the tilt at 15 degrees. You asked for subtle, and 15 is still a small tilt. Better still, both go on a developer key and you choose from the game itself, as with the arrival dial.
+**My picks on Camera's two dials:** hold the horizon at 0.85 of the picture's height, so the bottom 15% is ground, and start the cap at 15 degrees. You asked for subtle, and 15 is still a small tilt. Both go on a developer key and you choose from the game itself, as with the arrival dial.
 
-**The honest limit.** A subtle tilt can't keep the ground all the way up. Holding the horizon at 50 body heights on the small planet would take a 30-degree tilt, which is not subtle. So there is a choice, and it's yours (pick 3):
+**The honest limit.** A subtle tilt can't keep the ground all the way up. Holding the horizon at 50 body heights on the small planet would take a 25-degree tilt, which is not subtle. So there is a choice, and it's yours (pick 3):
 
-- **Subtle only.** The ground sinks out gradually past about 25 body heights, and above that it's sky.
-- **Subtle, plus a wider lens up high.** This is my idea and Camera hasn't judged it. High up, nothing is near enough to look bent by a wide lens, and a wide lens shows more below you and makes the planet's curve stronger. By my arithmetic it could carry the ground to about 40 body heights on the small planet. In October you noticed that zooming out toward the full globe "could give an illusion of extra scale to the fighter's speed and altitude". This is that idea, done with the lens.
+- **Subtle only.** The tilt stops at 15 degrees. On the small planet the ground sinks out gradually past about 29 body heights, and above that it's sky.
+- **The same tilt, allowed to go steeper at the very top.** Nothing changes low down: the tilt still grows slowly with your height, and it only gets past 15 degrees far up, where the ground would otherwise be gone. By Camera's sum, a cap of about 22 degrees holds the ground to about 88 body heights on the standard planet, against 53. Whether 22 degrees still reads as subtle is for your eye, so the cap goes on the developer key with three steps: 12, 15 and about 22. This is my pick.
+- **A wider lens up high, as a later trial.** This was my idea, and Camera has now judged it: it works, but it buys only what about 7.5 degrees more tilt buys, and it costs more. Either the fighters shrink to about two thirds of their size, or the camera moves in to keep them and the background swells as the lens changes in flight. It is also about a day's more building. So Camera's advice is the tilt first and the lens later, if at all, and I agree.
 
 **Why this belongs with the ground.** Camera tried a look-down shot in October and had to cut it back, because a flat brown ground filled half the frame. A view is only worth having if the ground has something to show. With seams, shadows and painted damage it does: from up high you look down on the crack webs, craters and scorch lines of the fight you just had.
 
@@ -182,7 +183,7 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 
 1. **The ground:** A painted only, **B paint first and real pieces for the biggest blows later (my pick)**, or C carved?
 2. **The course:** a big swing in each rest, a small tip when a heavy fells an enemy, and a slow lean while you travel. Right, too much, or too little?
-3. **The view:** a subtle tilt only (ground to about 25 body heights on the small planet), or **the tilt plus a wider lens up high, if Camera finds it works (my pick to try)**?
+3. **The view:** a subtle tilt only (ground to about 29 body heights on the small planet), **the same tilt allowed to go steeper at the very top, on a dial you set from the game (my pick)**, or also try a wider lens later?
 4. **Steering with the right stick:** try it in your own copy, or leave the right stick for attacks only?
 
 ## Notes for the builders (Orb can skip this)
@@ -194,5 +195,5 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 - **Step 4.** Tiles split one or two levels finer round tier 3 and 4 marks, every level giving the same shape. Only after the quiver is fixed, and only with the copy of the ground that feet and props follow carrying the same shape (or the sim's own crater profile, which moves the golden: World's call).
 - **Open questions from Research:** may a crack's edge be softened over one pixel so thin lines don't crawl (Art); what the per-pixel bowl loop costs on the Deck and in the browser (Performance); whether terraces and central rises go into the sim's profile (World); whether cracks that run toward the camera after a swing are acceptable (Art, VFX); who feeds each crater's material (World, or the renderer reads the ground's look at the centre).
 - **The foreground hold.** Fixed to the place (Rendering's second fix). Once it is, the pull toward one tone can come down.
-- **Lens.** If Camera tries the wider lens, the fighters' size is kept by moving the camera closer, and it only widens where nothing stands near the camera.
+- **Lens.** Not in this build. Camera's read: a wider lens up high buys what about 7.5 degrees more tilt buys, with the fighters at 0.65 of their size, or a swell of the background while the lens changes if the camera moves in to keep them. A later trial at most. The tilt's cap is the lever: `HT_CAP` on a developer key.
 - **Checks owed before any of it is on:** the side-by-side on Orb's places; the team's standing gates on any change to the picture, read again with the course swinging; a frame-time read on the desktop and browser builds.
