@@ -108,6 +108,7 @@ func _beam(preset: Dictionary, ctls: Array, b: String, hold_b: bool, dist: float
 	runs += 1
 	var layout := SimLayout.new(preset)
 	var su := {"v2": [true, true], "assists": [[], []], "intro": false}
+	su["horde"] = false   # a duel check: Pile-On (on in Orb's state) has no beam from B, so every row here was about nothing
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
 	var a = S.fighters[0]
