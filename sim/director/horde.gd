@@ -1498,6 +1498,43 @@ static func _lane(S: SimState, P) -> int:
 	return -1
 
 
+## Game Design, rulings-2026-12-13.md section 5 (the EP's go of 15 December): blows from behind are rare, and every one is warned. The rear
+## third is within play.rear.coneDeg of directly behind the way the mark faces, in the side view (above and below count as in front), and no
+## further than play.rear.bh. A wind-up from there takes at least play.rear.windupTicks and is warned; the next from there at the same player
+## waits for play.rear.gapTicks (by level) after it, kept on the seat's own `ready` tick, which a seat never used. A body held by it circles on
+## and may swing once it's out of the rear third. A wind-up from anywhere else past the back keeps behindWindupMin and isn't warned. Off
+## (play.rear.enabled false, main's): every wind-up past the back is warned and takes behindWindupMin, as before.
+static func rearOn() -> bool:
+	return _c().play.get("rear", {}).get("enabled", false) == true
+
+
+static func _rearCfg() -> Dictionary:
+	return _c().play.rear
+
+
+## The gap between two rear-third blows at one player, by the match's level.
+static func rearGap() -> int:
+	return int(_rearCfg().gapTicks[level()])
+
+
+## Is body f in P's rear third?
+static func inRear(f, P) -> bool:
+	var beh: float = SimWrap.sdx(f.x, P.x) * float(P.face)   # how far past P's back, along the way P faces
+	if beh <= 0.0:
+		return false
+	var dy: float = P.y - f.y
+	var c: float = SimDetMath.cos(float(_rearCfg().coneDeg) * SimMathx.PI / 180.0)
+	return beh * beh >= c * c * (beh * beh + dy * dy) and DirBands.dist(f, P) <= float(_rearCfg().bh) * DirBands.BH
+
+
+## A read for checks and probes: would pack body f, free to wind up now, be held back by its mark's rear-third gap?
+static func rearHeld(S: SimState, f) -> bool:
+	if not rearOn() or not S.hordeOn or S.horde.over != 0 or f.out or f.hd == null or f.hd.kind == 0 or f.hd.phase != 2:
+		return false
+	var P = DirBrawl.rivalOf(S, f)
+	return _mayWind(S, f, P, DirBands.dist(f, P)) and _lane(S, P) >= 0 and inRear(f, P) and S.tick < P.hd.ready
+
+
 static func _mayWind(S: SimState, f, P, d: float) -> bool:
 	return not P.out and P.hd.phase == 2 and S.tick >= f.hd.ready and d <= float(_c().play.seenBh) * DirBands.BH
 
@@ -1644,14 +1681,19 @@ static func aiInput(S: SimState, f, i) -> bool:
 	i.mx = SimMathx.jsign(cx) * push if absf(cx) > 20.0 else 0.0
 	i.my = SimMathx.jsign(cy) * push if absf(cy) > 20.0 else 0.0
 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1
+	var rear: bool = ln >= 0 and rearOn() and inRear(f, P)   # from its mark's rear third (play.rear; off on main)
+	if rear and S.tick < P.hd.ready:
+		ln = -1   # the mark's rear-third gap isn't over: it circles on, and may swing once it's out of the rear third
 	if ln >= 0:
 		h.phase = 3
 		h.ln = ln
 		var p: int = S.fighters.find(P)
 		S.horde.lane[p * SimHorde.places + ln] = -1   # the lane is taken until this blow is over
 		var behind: bool = dx * P.face > 0.0   # the mark faces away from this body
-		var wu: int = maxi(int(c.blow.windup), int(_c().play.behindWindupMin) if behind else 0)
+		var wu: int = maxi(int(c.blow.windup), int(_rearCfg().windupTicks) if rear else (int(_c().play.behindWindupMin) if behind else 0))
 		h.at = maxi(S.tick + wu, P.hd.due + int(_c().play.spacingTicks))   # never within the spacing of another pack blow on this player
 		P.hd.due = h.at
-		SimFx.cue(S, f, "horde_wind", String(P.keys), "behind" if behind else "")
+		if rear:
+			P.hd.ready = h.at + rearGap() - int(_rearCfg().windupTicks)   # the next from the rear third: warned a full gap after this one, landing a full gap after this one lands
+		SimFx.cue(S, f, "horde_wind", String(P.keys), "behind" if (rear if rearOn() else behind) else "")   # the warning: with play.rear on, the rear third's only
 	return true

@@ -1,0 +1,20 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 6c128ff12..2bd286e02 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -209,6 +209,15 @@
+       "path": ["play", "entryEaseTicks"],
+       "from": 0,
+       "to": 8
++    },
++    {
++      "id": "rear_third",
++      "what": "Pile-On's enemies rarely hit you from behind, and you always hear it coming: a blow from behind you comes at most once every 8 seconds at Medium, and the warning plays half a second before it lands.",
++      "owner": "Game Design (rulings 2026-12-13 section 5); Encounter (docs/director/pending/rear-third)",
++      "file": "data/fight/horde.json",
++      "path": ["play", "rear", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

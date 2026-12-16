@@ -42,6 +42,19 @@
         "openTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
         "reelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
         "behindWindupMin": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "rear": {
+          "type": "object",
+          "required": ["enabled", "coneDeg", "bh", "windupTicks", "gapTicks"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "coneDeg": { "type": "number", "exclusiveMinimum": 0, "maximum": 90 },
+            "bh": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
+            "windupTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+            "gapTicks": { "$ref": "#/$defs/byLevelInt" }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
         "seenBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
         "farFlatOut": { "type": "boolean" },
         "farBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },

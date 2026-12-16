@@ -21,7 +21,7 @@ extends SceneTree
 ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28"]
 
 var fails: int = 0
 var checks: int = 0
@@ -43,12 +43,15 @@ func _ownRead() -> void:
 	own = {"roof": WorldBrunt.roofOn(), "pack": WorldBrunt.packLandOn(), "target": bool(DirInterrupt.data().target.enabled), "hold": bool(DirInterrupt.data().target.hold.enabled), "flurry": bool(SimHorde.data().blow.flurry.enabled)}
 	own["far"] = SimHorde.data().play.get("farFlatOut", false) == true
 	own["ease"] = int(SimHorde.data().play.get("entryEaseTicks", 0))
+	own["rear"] = DirHorde.rearOn()
 
 
 func _own() -> void:
 	SimHorde.data().blow.flurry.enabled = own.flurry
 	SimHorde.data().play["farFlatOut"] = own.far
 	SimHorde.data().play["entryEaseTicks"] = own.ease
+	if SimHorde.data().play.has("rear"):
+		SimHorde.data().play.rear["enabled"] = own.rear
 	WorldBrunt.setRoof(own.roof)
 	WorldBrunt.setPackLand(own.pack)
 	_tOn(own.target)
@@ -4533,3 +4536,228 @@ func _t27run() -> void:
 		ok(lunges > 0 and lunges < starts and bad.is_empty() and pack == 0 and rush == 0,
 			"T27 seeded (%s): %d horde_lunge of %d blows started in a minute (the rest step in), each with its blow's start, 1 to %d bh (%s); wrong %s; from the pack %d; rush events from a seat %d" % [mix, lunges, starts, reachBh, ", ".join(hist), str(bad.slice(0, 4)), pack, rush])
 		SimCore.dispose(S)
+
+
+## T28 (Game Design, rulings-2026-12-13.md section 5; the EP's go of 15 December): blows from behind are rare and always warned. With
+## play.rear on, a pack wind-up from its mark's rear third (within coneDeg of directly behind the way the mark faces, above and below in front,
+## and within bh) takes at least windupTicks and is warned ("behind"); the next from there at that player waits for the level's gap, warning
+## to warning and blow to blow, and a body held back circles on. Elsewhere past the back: behindWindupMin and no warning. Off (main's): every
+## wind-up past the back is warned and takes behindWindupMin, as before.
+func _t28() -> void:
+	print("-- T28: blows from the rear third are rare and always warned (play.rear)")
+	var rc: Dictionary = SimHorde.data().play.rear
+	var lv: String = DirAI.level
+	var S: SimState = _t7match()
+	var f = null
+	for _t in range(900):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			if f == null and not S.fighters[k].out and S.fighters[k].hd.phase == 2:
+				f = S.fighters[k]
+		if f != null:
+			break
+		_t7step(S, 1)
+	ok(f != null, "T28: a pack body in the fight")
+	if f != null:
+		for on in [true, false]:
+			rc["enabled"] = on
+			_t28place(S, f, on)
+		rc["enabled"] = true
+		_t28gap(S, f)
+		for l in ["easy", "medium", "hard"]:
+			DirAI.level = l
+			var P = DirBrawl.rivalOf(S, f)
+			P.hd.ready = 0
+			var r: Array = _t28wind(S, f, 3.0, 0.0)
+			ok(r[0] and r[2] == "behind" and P.hd.ready - int(f.hd.at) == int(rc.gapTicks[l]) - int(rc.windupTicks),
+				"T28 %s: the next from the rear third may be warned %d ticks after this blow lands (the gap %d less the wind-up's %d; got %d)" % [l, int(rc.gapTicks[l]) - int(rc.windupTicks), int(rc.gapTicks[l]), int(rc.windupTicks), P.hd.ready - int(f.hd.at)])
+		DirAI.level = lv
+		_t28seats(S, f)
+	SimCore.dispose(S)
+	for two in [false, true]:
+		_t28run(true, two)
+	_t28run(false, false)
+
+
+## The body back to free and in the fight, at `bh` body heights from its mark at `deg` degrees from directly behind it (0 behind, 90 above,
+## 180 in front), the mark facing right, every lane free and no blow due; then the body's own input, once. [wound up, its wind-up's ticks,
+## the warning's source ("-" none), the mark's ready tick after]
+func _t28wind(S: SimState, f, bh: float, deg: float, held: Array = []) -> Array:
+	var P = DirBrawl.rivalOf(S, f)
+	SimHorde.clearBody(f.hd)
+	f.hd.kind = maxi(1, f.hd.kind)
+	f.hd.phase = 2
+	f.hd.ready = 0
+	P.face = 1.0
+	P.hd.due = -100000
+	for i in range(S.horde.lane.size()):
+		S.horde.lane[i] = 0
+	var a: float = deg * SimMathx.PI / 180.0
+	var hx: float = bh * BHU * SimDetMath.cos(a)
+	f.x = SimWrap.wrap(P.x - (0.0 if absf(hx) < 0.001 else hx))   # (straight above: on the mark's own x, neither side)
+	f.y = P.y - bh * BHU * SimDetMath.sin(a)
+	f.z = P.z
+	f.zT = P.zT
+	if not held.is_empty():
+		held[0] = DirHorde.rearHeld(S, f)
+	S.out.fx.clear()
+	DirHorde.aiInput(S, f, SimIntent.new())
+	var src: String = "-"
+	for e in S.out.fx:
+		if e.type == "cue" and String(e.kind) == "horde_wind" and int(e.actor) == S.fighters.find(f):
+			src = String(e.source)
+	S.out.fx.clear()
+	var wound: bool = f.hd.phase == 3
+	var wu: int = int(f.hd.at) - S.tick if wound else -1
+	if wound:
+		DirHorde._spoil(S, f)
+		f.hd.at = wu + S.tick   # (kept for the reader: the blow's tick)
+	return [wound, wu, src, P.hd.ready]
+
+
+## Where the body stands: in the rear third (straight behind at 3 bh; 50 degrees up and down) or not (70 up, behind; straight behind at 5 bh;
+## straight above; in front). On: the rear third's wind-up is the longer one and warned, and it sets the mark's gap; the rest of the half circle
+## keeps behindWindupMin, unwarned. Off: everything past the back warned with behindWindupMin, and no gap.
+func _t28place(S: SimState, f, on: bool) -> void:
+	var c: Dictionary = SimHorde.packCfg(f.hd.kind)
+	var bw: int = int(SimHorde.data().play.behindWindupMin)
+	var rw: int = int(SimHorde.data().play.rear.windupTicks)
+	var own: int = int(c.blow.windup)
+	for p in [["straight behind, 3 bh", 3.0, 0.0, "rear"], ["50 degrees up, 3 bh", 3.0, 50.0, "rear"], ["50 degrees down, 3 bh", 3.0, -50.0, "rear"],
+			["70 degrees up, 3 bh", 3.0, 70.0, "back"], ["straight behind, 5 bh", 5.0, 0.0, "back"], ["straight above, 3 bh", 3.0, 90.0, "front"], ["in front, 3 bh", 3.0, 180.0, "front"]]:
+		var r: Array = _t28wind(S, f, float(p[1]), float(p[2]))
+		var P = DirBrawl.rivalOf(S, f)
+		var want: Array
+		if p[3] == "rear" and on:
+			want = [maxi(own, rw), "behind", int(f.hd.at) + DirHorde.rearGap() - rw]
+		elif p[3] == "front":
+			want = [own, "", 0]
+		else:
+			want = [maxi(own, bw), "" if on else "behind", 0]
+		ok(r[0] and r[1] == want[0] and r[2] == want[1] and r[3] == want[2],
+			"T28 %s, %s: %s: winds up %d ticks (want %d), warning \"%s\" (want \"%s\"), the mark's gap to %d (want %d)" % ["on" if on else "off", p[0], String(p[3]), r[1], want[0], r[2], want[1], r[3] - S.tick if r[3] != 0 else 0, want[2] - S.tick if want[2] != 0 else 0])
+		P.hd.ready = 0
+
+
+## The gap: after a blow from the rear third, another body there is held (it circles on), one out of it (in front, or 70 degrees up) swings
+## unwarned, and once the gap is over the rear third swings again, warned.
+func _t28gap(S: SimState, f) -> void:
+	var r: Array = _t28wind(S, f, 3.0, 0.0)
+	var P = DirBrawl.rivalOf(S, f)
+	var gate: int = P.hd.ready
+	ok(r[0] and r[2] == "behind" and gate > S.tick, "T28 gap: a blow from the rear third sets the mark's gap (the next from there no sooner than tick +%d)" % (gate - S.tick))
+	var held: Array = [false]
+	r = _t28wind(S, f, 3.0, 0.0, held)
+	ok(not r[0] and r[2] == "-" and held[0] and P.hd.ready == gate, "T28 gap: inside it, a body in the rear third doesn't wind up and says nothing; rearHeld reads it (%s)" % str(held[0]))
+	r = _t28wind(S, f, 3.0, 180.0, held)
+	ok(r[0] and r[2] == "" and not held[0] and P.hd.ready == gate, "T28 gap: inside it, a body in front swings, unwarned, and the gap stands")
+	r = _t28wind(S, f, 3.0, 70.0, held)
+	ok(r[0] and r[2] == "" and r[1] == maxi(int(SimHorde.packCfg(f.hd.kind).blow.windup), int(SimHorde.data().play.behindWindupMin)) and not held[0] and P.hd.ready == gate,
+		"T28 gap: inside it, a body past the back outside the rear third (70 degrees up) swings with behindWindupMin, unwarned")
+	P.hd.ready = S.tick
+	r = _t28wind(S, f, 3.0, 0.0, held)
+	ok(r[0] and r[2] == "behind" and not held[0] and P.hd.ready > S.tick, "T28 gap: once it's over, the rear third swings again, warned")
+	P.hd.ready = 0
+
+
+## Each player has their own gap: a blow from seat 0's rear third holds the next there, and a body behind seat 1 swings at once, warned.
+func _t28seats(S: SimState, f) -> void:
+	var k: int = S.fighters.find(f)
+	var m0: int = S.horde.mark[k]
+	S.horde.mark[k] = 0
+	S.fighters[0].hd.ready = 0
+	S.fighters[1].hd.ready = 0
+	var r0: Array = _t28wind(S, f, 3.0, 0.0)
+	S.horde.mark[k] = 1
+	var r1: Array = _t28wind(S, f, 3.0, 0.0)
+	var g0: int = S.fighters[0].hd.ready
+	var g1: int = S.fighters[1].hd.ready
+	ok(r0[0] and r0[2] == "behind" and g0 > S.tick and r1[0] and r1[2] == "behind" and g1 > S.tick and S.fighters[1].hd.phase == 2,
+		"T28 two players: a blow from player 1's rear third holds player 1's next there (to tick +%d), and a body behind player 2 still swings at once, warned (player 2's gap to +%d)" % [g0 - S.tick, g1 - S.tick])
+	S.horde.mark[k] = m0
+	S.fighters[0].hd.ready = 0
+	S.fighters[1].hd.ready = 0
+
+
+## Three minutes of the hunter (X, Y and B) on each seat played, the seats kept up. Every wind-up is judged where the bodies stood when it began
+## (control runs before anything moves): on, a wind-up from the rear third and only one is warned, none lands sooner than windupTicks after its
+## warning, and at each player no two are closer than the gap, warning to warning or blow to blow. Off, the control: every wind-up past the
+## back is warned, none held.
+func _t28run(on: bool, two: bool) -> void:
+	SimHorde.data().play.rear["enabled"] = on
+	var tag: String = "T28 run %s, %s" % ["on" if on else "off", "two players" if two else "alone"]
+	var S: SimState = _horde(7, two)
+	var n: int = 2 if two else 1
+	var rw: int = int(SimHorde.data().play.rear.windupTicks)
+	var gap: int = DirHorde.rearGap()
+	var swings: Array = [0, 0]
+	var warned: Array = [0, 0]
+	var waited: Array = [0, 0]
+	var last: Array = [[-100000, -100000], [-100000, -100000]]
+	var wrong: Array = []
+	var short: Array = []
+	var close: Array = []
+	var holds: Dictionary = {}
+	for t in range(10800):
+		for s in range(n):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		var pre: Dictionary = {}
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var b = S.fighters[k]
+			if b.out or b.hd == null or b.hd.phase != 2:
+				continue
+			var P = DirBrawl.rivalOf(S, b)
+			pre[k] = [DirHorde.inRear(b, P) if on else SimWrap.sdx(b.x, P.x) * P.face > 0.0, S.fighters.find(P)]
+			S.tick += 1   # (as control will read it: the step counts the tick first)
+			if DirHorde.rearHeld(S, b):
+				holds[k] = true
+			S.tick -= 1
+		SimCore.step(S, [_hunter(S, 0, t, "xyb"), _hunter(S, 1, t, "xyb") if two else null, null, null, null])
+		var moved: Dictionary = {}   # GB-019 (Orb's state): a body felled and carried on the tick it wound up has this tick's events under its flight slot
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_carry":
+				moved[int(e.actor)] = int(e.text)   # (SimHorde._swap; the cue names the place it left)
+		for e in S.out.fx:
+			if e.type != "cue" or String(e.kind) != "horde_wind":
+				continue
+			var k: int = int(moved.get(int(e.actor), int(e.actor)))
+			var b = S.fighters[int(e.actor)]
+			var w: bool = String(e.source) == "behind"
+			if not pre.has(k):
+				wrong.append([S.tick, k, "not free before"])
+				continue
+			var s: int = int(pre[k][1])
+			if s >= n:
+				continue
+			swings[s] += 1
+			if holds.has(k):
+				waited[s] += 1
+				holds.erase(k)
+			if w != bool(pre[k][0]):
+				wrong.append([S.tick, k, s, w])
+			if w:
+				warned[s] += 1
+				var at: int = int(b.hd.at) if int(b.hd.at) != 0 else int(S.fighters[s].hd.ready) - gap + rw   # (felled the tick it wound up: the blow time its mark's gap was set from)
+				if on and int(b.hd.at) != 0 and int(b.hd.at) - S.tick < rw:
+					short.append([S.tick, k, int(b.hd.at) - S.tick])
+				if on and (S.tick - int(last[s][0]) < gap or at - int(last[s][1]) < gap):
+					close.append([S.tick, s, S.tick - int(last[s][0]), at - int(last[s][1])])
+				last[s] = [S.tick, at]
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var mins: float = 3.0
+	var per: Array = []
+	for s in range(n):
+		per.append("player %d: %d swings, %d warned (%.1f a minute), %d waited (%d%%)" % [s + 1, swings[s], warned[s], float(warned[s]) / mins, waited[s], int(round(100.0 * float(waited[s]) / maxf(1.0, float(swings[s]))))])
+	ok(wrong.is_empty(), "%s: every wind-up warned if and only if it began %s (%s); wrong %s" % [tag, "in the rear third" if on else "past the back", "; ".join(PackedStringArray(per)), str(wrong.slice(0, 4))])
+	if on:
+		var used: bool = true   # (alone: warned and held; with two the pack reaches each less, and the gap is each player's own, T28 two players)
+		for s in range(n):
+			used = used and warned[s] > 0 and (two or waited[s] > 0)
+		ok(short.is_empty() and close.is_empty() and used,
+			"%s: none sooner than %d ticks after its warning (%s), none closer than the gap of %d at one player, warning to warning or blow to blow (%s); each player warned%s at least once (%s)" % [tag, rw, str(short.slice(0, 4)), gap, str(close.slice(0, 4)), "" if two else " and held", str(used)])
+	else:
+		var hw: int = 0
+		for s in range(n):
+			hw += waited[s]
+		ok(hw == 0 and holds.is_empty(), "%s: the control: nothing held (%d)" % [tag, hw])
+	SimCore.dispose(S)

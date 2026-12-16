@@ -1,0 +1,13 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 8db5f532e..c8ac885f7 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -25,6 +25,8 @@
+     "openTicks": 24,
+     "reelTicks": 10,
+     "behindWindupMin": 20,
++    "rear": {"enabled": false, "coneDeg": 60, "bh": 4.0, "windupTicks": 30, "gapTicks": {"easy": 600, "medium": 480, "hard": 300}},
++    "_rear": "Game Design, rulings-2026-12-13.md section 5: blows from behind are rare, and every one is warned. The rear third: within coneDeg of directly behind the way the player faces, in the side view (above and below count as in front), and no further than bh. A wind-up from there takes at least windupTicks from its warning to its blow, and the next from there at the same player waits gapTicks (10, 8 and 5 s), warning to warning and blow to blow; a body held back circles on. Past the back but outside the rear third: behindWindupMin and no warning. Off (enabled false): every wind-up past the back is warned and takes behindWindupMin, as before",
+     "seenBh": 8.0,
+     "farFlatOut": false,
+     "farBh": 19.0,
