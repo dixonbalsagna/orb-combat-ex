@@ -1,10 +1,10 @@
 # The ground, the speed, the view and the course
 
-From your stand-in, written the night of 15 December for your check-in on the 16th. It answers your playtest of copy 355e8646, and it is built on four reads the team wrote the same night: Rendering on the crater and the ground, Camera on the view from height, VFX on speed effects, and Game Design on the course. Everything here is on paper. Nothing was run tonight. Numbers marked "measured" are the team's; the rest are arithmetic or my guess, and say so.
+From your stand-in, written the night of 15 December for your check-in on the 16th. It answers your playtest of copy 355e8646, and it is built on five reads the team wrote overnight: Rendering on the crater and the ground, Research on ways to draw damage, Camera on the view from height, VFX on speed effects, and Game Design on the course. Everything here is on paper. Nothing was run tonight. Numbers marked "measured" are the team's; the rest are arithmetic or my guess, and say so.
 
 ## The short version
 
-1. **The ground: paint the damage, and break the crust into pieces.** Cracks, fault lines and burns are painted per pixel from a damage map fixed to the planet. On top, near the fight, damaged ground carries real pieces: slabs and clods that tip, sink and lift. That is my pick of three ways, and it answers both of your questions: yes to dynamic texturing, and yes to a kind of tessellation.
+1. **The ground: draw the damage in the ground's own pixels first, and break it into real slabs for the biggest blows later.** Cracks, fault lines and burns are drawn by the ground itself, fixed to the planet, so they can't stretch or slide. Real pieces that tip, sink and lift come last, for the top power tiers, on the desktop builds first. That is my pick of three ways, in the order Research recommends. It answers both of your questions: yes to dynamic texturing, as the core, and yes to a kind of tessellation, for big damage only.
 2. **Healthy ground shows faint seams, and those seams are where it breaks.** Together with un-greying the band in front of the fighters, that gives the ground its depth and tells you the camera's angle.
 3. **Flying up, the camera tips down a little to keep the ground.** A subtle tilt keeps ground in the picture about five times as high as today. To go higher there is a second lever to try: a wider lens up high.
 4. **A move too fast to see leaves a drawn record of itself.** You saw no after-images because in Pile-On your lunge has almost none. VFX's pick, which I back: solid copies of your real pose along the path, a hard tracer, a stretched body in flight, and a sharp stop.
@@ -31,7 +31,9 @@ This is Rendering's read of the code. A test run to confirm the order of the cau
 - **Why the crater quivers.** So that nothing in front of the fighters hides the fight, the game presses all the ground in front of them down below the camera's line of sight. Your crater was in front. That line starts at the camera, so:
   - every camera shake, and a heavy blow shakes it, moves the pressed ground up and down;
   - the line is measured again at points that travel with the camera, so a still crater comes out a little different on most moving frames.
-- **Why the strips stretch.** The pale strips are the crater's rim colour. The colour stays on the same corners of the ground while the ground under it is pressed flat, so the strip bends and stretches as the line moves.
+- **Why the strips stretch.** Two things, and the test run will say how much each one is.
+  - The pale strips are the crater's rim colour. The colour stays on the same corners of the ground while the ground under it is pressed flat, so the strip bends and stretches as the line moves.
+  - The crack webs round a crater are thin ribbons laid just above the ground and made wider on screen so they don't vanish edge-on. The ground under them is drawn by different rules, so the two disagree by an amount that changes with the camera. The paving's crack pattern is also tied to the fight's line and not to the planet, so it slides when the line turns.
 - **Why the ground is flat grey.** That same band in front of the fighters is lit flatter the more it is pressed, and pulled more than half way toward a single tone. Rendering calls it most of the grey in your screenshots. The rest: an almost even grey for city ground, no shading where things meet the ground beyond the fighters' own shadows, and no fine detail.
 
 The rule that fixes all three:
@@ -42,41 +44,44 @@ Rendering has three small fixes for the bug itself, each behind its own switch: 
 
 ## Three ways to build the ground
 
-| | **A. Painted damage** | **B. Paint plus a broken crust** (my pick) | **C. Carved ground** |
+| | **A. Painted damage** | **B. Paint first, real pieces for the biggest blows** (my pick) | **C. Carved ground** |
 | :--- | :--- | :--- | :--- |
-| **What it is** | A damage map fixed to the planet. Cracks, fault lines, burns and bare earth are painted onto the ground from it, per pixel | A, and on top of it, where the ground near the fight is damaged, real pieces: slabs and clods lying on the ground that tip, sink and lift. Finer ground under fresh damage, so bowls have a true shape | The game re-cuts the ground finely wherever it's damaged and carves real grooves into it |
-| **What you'd see** | Crisp cracks that stay put and grow outward from a blow. Good from above and from afar. From the side and close, still flat: paint has no height | Heaved slabs round a crater, dark gaps between them, the ground's own skyline broken. It reads from the side, which is our view | The most lifelike holes and grooves |
-| **Cost to build** (my guess) | Small. Rendering calls it today's crack pattern done properly, with no new shapes to draw | Medium. Rendering and VFX, a sheet of looks from Art, a table of materials from World | Large, and it keeps costing |
-| **Cost to run** | Lowest | Moderate, and only near damage. Unmeasured | Highest, in bursts, on the processor |
-| **In the browser** | Fine. A coarser map on weak machines | Works with what the browser has. Weak machines get fewer, bigger pieces in a smaller circle, and paint beyond | Worst. The ground already costs a measured 4.6 thousandths of a second every frame there, and re-cutting adds bursts on top. It would fall back to A |
-| **Risk** | It doesn't fix "depthless" | Clutter, and pieces hiding feet: see below | Your quiver is this family of fault. More re-cutting means more chances of it |
+| **What it is** | Cracks, fault lines, burns and bare earth drawn by the ground itself, per pixel, from the game's own damage records. Each mark is fixed to the planet where the blow landed | All of A. Then, for the top power tiers and special blows, the ground near the mark is split finer and broken into real shapes: rifts, fault steps, tilted slabs | The game re-cuts the ground finely wherever it's damaged and carves real grooves into it |
+| **What you'd see** | Crisp cracks that stay put and grow outward from a blow, different on pavement, earth, rock and ice. Good from above, from afar and close up. A crack's depth is a dark throat with a lit far lip | The same, and after the biggest blows the ground's own skyline is broken: a rift you can see into, a step where the land dropped, slabs heaved up behind the fight | The most lifelike holes and grooves |
+| **Cost to build** (my guess) | Small. Rendering calls it today's crack pattern done properly, with no new shapes to draw. Research calls it the biggest look for the cost | A's cost, then a medium piece of work later: Rendering, with World for the fighters' footing | Large, and it keeps costing |
+| **Cost to run** | Lowest: arithmetic per pixel, no extra memory. Unmeasured | A's, plus about four times the ground detail just round a big mark. Unmeasured | Highest, in bursts, on the processor |
+| **In the browser** | The same drawing, so the same look | The paint is the same. The real shapes come to the desktop builds first. In the browser the same features are painted: a fault step as a lit band beside a shaded one | Worst. The ground already costs a measured 4.6 thousandths of a second every frame there, and re-cutting adds bursts on top. It would fall back to A |
+| **Risk** | Close up and side-on, a big crater's surroundings still lie flat | Fighters' feet: see below | Your quiver is this family of fault. More re-cutting means more chances of it |
 
 ### Your two questions
 
-**Can dynamic texturing create the illusion of cracks, fault lines and damaged ground?** Yes. Rendering says it fits our limits: cracks, fault lines and damage drawn per pixel from a damage field fixed to the planet, so they never travel with the camera. It should do all of that work wherever you look down on the ground or see it from afar. Close up and from the side it can't do it alone, because a painted crack has no height.
+**Can dynamic texturing create the illusion of cracks, fault lines and damaged ground?** Yes, and Research and Rendering both say it should be the core. Drawn by the ground itself and fixed to the planet, the marks are the ground's own pixels, so they can't stretch, slide or float. It is also the cheapest way and the one that looks the same in the browser. Depth inside a crack is faked with a dark throat and a lit far lip.
 
-**Would some form of tessellation work, combined with destructibility?** Yes, but not the kind a graphics card does by itself: the browser build doesn't have that. Ours comes in two parts. The ground is split finer in advance just around fresh damage, so a crater has real shape. And the crust is cut in advance into the pieces it will break into.
+**Would some form of tessellation work, combined with destructibility?** Not the kind a graphics card does by itself: our engine doesn't offer it, in the browser or anywhere. The equivalent is more ground detail where it's needed, which the game already does near the camera and could do near damage. Research's advice, which I take: that is worth it for big features, such as rifts, fault steps and tilted slabs at the top power tiers. It isn't needed for cracks, which are already as wide as the ground's finest detail.
 
 ### Why B
 
-- **It's emergent, as you asked.** Nobody draws a crack. The paint puts a crack wherever the recorded damage says the ground split, and the pieces lift wherever it was hit hard enough. Two craters that overlap jam their pieces into a ridge. A beam's groove drops a row of pieces and leaves a fault line. A knockback slide ploughs a trench of tipped slabs.
-- **It can't quiver or stretch.** A piece is rigid and fixed to the planet. Where it sits depends on the place and the damage, and nothing else.
-- **It suits the look you chose.** The game is flat-shaded hard planes. A tipped slab is exactly that, and it catches the light differently from its neighbours.
-- **It breaks by material.** Your "pavement should crack and shatter differently from dirt" becomes a table: big square slabs for pavement, uneven clods for earth, long shards for rock, floes for ice. Sand has no pieces: it slumps, and a beam glazes it.
-- **It gives your power-up picks a body.** Rubble floating upward is pieces lifting off the ground round a fighter who is powering up. Cracks spreading where they stand is a ring of pieces tipping outward.
-- **The sim doesn't change.** Paint and pieces are ways of drawing the damage the game already records. They read it and never write it, so replays, rollbacks and two PCs all agree.
+- **It's emergent, as you asked.** Nobody draws a crack by hand. Every mark grows from a blow's own record: how hard, how deep, what the ground is made of, what caused it. Research's rules for fault lines use only what the game already knows. A chase that leaves a line of craters links them into a rift. A big crater's wall collapses into steps. A fault runs out from a big rim along the grain of the land. A slide on paving breaks slabs along its path.
+- **Bigger power breaks more.** Low power tiers crack the ground near the blow. Only the top tiers and special blows throw faults across the land, and only they heave real slabs. So the ground itself shows how strong the fight has become.
+- **It can't stretch or slide.** A mark is drawn where the blow landed on the planet, and nothing else decides where it is.
+- **It suits the look you chose.** Flat colour and hard edges. A tilted slab is a hard plane that catches the light differently from its neighbours.
+- **It breaks by material.** Your "pavement should crack and shatter differently from dirt" is already written down as a table of crack styles, one per kind of ground: a star, rings, polygons, tilted slabs, roots, a glowing star. Nothing in the game draws from that table yet. This would.
+- **It gives your power-up picks a body.** Cracks spreading where a fighter stands is a web growing all the way round them as they power up. Rubble floating upward waits for the real pieces.
+- **The sim doesn't change for the paint.** It is a way of drawing the damage the game already records. It reads it and never writes it, so replays, rollbacks and two PCs all agree.
 
-**The feet rule.** Pieces never hide the fight. In front of the fighters they lie low, under ankle height. Behind the fighters they may heave up to the knee or higher. And they are few and bold, so Pile-On doesn't fill with rubble: only real damage makes them, and old damage settles flat into paint.
+**The feet rule, and why real pieces come last.** Fighters stand on the ground the game computes. If the picture shows a slab heaved up where the game thinks the ground is flat, feet sink into it. Research flagged this, and it is how the early clipping faults happened. So real shapes wait until the ground the feet follow carries them too, and that is World's and Rendering's work. Until then, on the fighters' own line the ground is drawn exactly as the game computes it, and nothing in front of the fighters rises high enough to hide them.
+
+I first put real pieces in the middle of this plan. Research's survey moved them to the end, and I think that's right: cracks don't need them, and the paint gives you most of the look in every build.
 
 ### How it arrives, in steps you can see
 
 | Step | What you'd see | Size |
 | :--- | :--- | :--- |
 | 0 | The crater stops quivering and its rim stops stretching (Rendering's three fixes) | Small |
-| 1 | **Depth on healthy ground** (next section). Every screenshot you sent changes | Small |
-| 2 | **Painted damage** replaces today's crack pattern: cracks and fault lines fixed to the planet, growing out from a blow by the tip advancing, never by fading in | Small to medium |
-| 3 | **Pieces on pavement**, in the city, near the fight. Craters with true shape, ringed with heaved slabs | Medium |
-| 4 | Earth, rock and ice get their own pieces. Fault lines from beams, trenches from slides, pieces lifting in a power-up | Medium |
+| 1 | **Cracks in the ground's own pixels.** Spokes, rings, polygons or slab outlines by kind of ground, bigger with a harder blow, growing out from the centre by the tip advancing, never by fading in. Today's ribbons and sliding pattern are retired | Small to medium |
+| 2 | **Depth on healthy ground** (next section), together with step 1 if it can be. Every screenshot you sent changes | Small |
+| 3 | **A damage map near the fight,** once marks are many: wreckage that overlaps merges, long faults are kept, and craters beyond the nearest sixteen keep their marks | Medium |
+| 4 | **Real shapes for the biggest blows,** desktop first: rifts, fault steps and tilted slabs at the top power tiers, with the fighters' footing carried along | Medium, later |
 
 Each step ships with a side-by-side against today's picture, on the same places as your screenshots.
 
@@ -85,7 +90,7 @@ Each step ships with a side-by-side against today's picture, on the same places 
 All of it flat colour and hard edges, fixed to the planet so nothing crawls when the camera moves.
 
 1. **Give the band in front of the fighters its ground back.** Once that ground is held by a rule fixed to the place, it no longer needs to be greyed toward one tone. This is the biggest single change to your first screenshot.
-2. **Seams.** The joints the ground would break along show faintly on unbroken ground: paving joints in a city, dry-earth polygons on plains, strata lines on rock, ripples on sand. Lines running away from you converge, and that is what tells you it's a floor and what angle you're seeing it from. **The pattern you see on healthy ground is the pattern it breaks along,** so a break never looks pasted on.
+2. **Seams and a ground pattern.** Research's reason the ground reads flat: level ground is one tone, so nothing on it shrinks or squashes with distance, and the eye has nothing to read the angle from. The fix is a pattern of a fixed real size, in hard flat steps, per kind of land: patches of a second tone, stones, tufts, field lines. With it, the joints the ground would break along show faintly on unbroken ground: paving joints in a city, dry-earth polygons on plains, strata lines on rock, ripples on sand. Lines running away from you converge, and that is what tells you it's a floor and what angle you're seeing it from. **The pattern you see on healthy ground is the pattern it breaks along,** so a break never looks pasted on.
 3. **Shade where things meet the ground.** Today only the fighters have it. Buildings and trees get a hard-edged dark foot, and by day a hard shadow across the ground. At night, lit windows throw pools of light on the pavement. A shadow that bends over a crater's rim shows the rim.
 4. **City ground in more than one grey.** Road, pavement and kerb as three related tones in large shapes.
 5. **Things of a known size.** Grass tufts, stones and kerbs carry on across the ground in front of the fighters, bigger toward you.
@@ -135,7 +140,7 @@ Your body is drawn on every frame. Everything sits behind the fighters, in your 
 
 Two things I'd add to their pick, and one I'd leave out:
 
-- **Add the ground's answer at the two ends only:** dust and, once the pieces exist, cracked slabs where you kicked off and where you stopped. That ties the speed to the ground without filling the air.
+- **Add the ground's answer at the two ends only:** dust and, once the new cracks are in, cracked ground where you kicked off and where you stopped. That ties the speed to the ground without filling the air.
 - **Add a line for the enemy who is lunging at you.** VFX gives pack enemies nothing new, to avoid clutter, and that's right for the pack as a whole. But the one body whose blow is aimed at you is doing something to you, and you said in October that lunges should be "easier to spot when they're being used against you". One tracer at a time, starting with its wind-up. This is for VFX and Game Design to judge.
 - **Leave out, for now,** the furrow torn along the whole path, the ring punched in the air and the kicked rubble. In Pile-On that is clutter.
 
@@ -170,7 +175,7 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 
 ## What must hold
 
-- The sim stays as it is. Everything about the ground is drawing only. The course's swing is the swing the game already has, asked for by new causes.
+- The sim stays as it is for everything painted. Real shapes for the biggest blows are the one part that touches where feet stand, which is why they come last and with World. The course's swing is the swing the game already has, asked for by new causes.
 - No dissolves, fades, slow wipes or blur. Things break, tip, pop off or catch up. Nothing melts.
 - Nothing drawn over the fighters, and nothing in front that hides them.
 - Every camera move eases.
@@ -179,7 +184,7 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 
 ## Four picks for you
 
-1. **The ground:** A painted only, **B paint plus a broken crust (my pick)**, or C carved?
+1. **The ground:** A painted only, **B paint first and real pieces for the biggest blows later (my pick)**, or C carved?
 2. **The course:** a big swing in each rest, a tip with each heavy send, and a slow lean while you travel. Right, too much, or too little?
 3. **The view:** a subtle tilt only (ground to about 25 body heights on the small planet), or **the tilt plus a wider lens up high, if Camera finds it works (my pick to try)**?
 4. **Steering with the right stick:** try it in your own copy, or leave the right stick for attacks only?
@@ -187,9 +192,11 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 ## Notes for the builders (Orb can skip this)
 
 - **Limits, from Rendering.** No tessellation, geometry or compute stages. Available and already used: table reads at the corners, instancing, number tables we filter ourselves. Drawing into a table is possible but the number format isn't guaranteed in the browser. Only 256 corner-stage constants are guaranteed and the bowls already use 32, so new damage data goes in tables.
-- **Paint.** One planet-keyed damage map near the fight: distance to the nearest crack line, depth, burn, bare earth. Rebuilt from the store's records when they change, not per frame. Crack growth is a threshold on stored distance. Seams are the same lattice at rest.
-- **Pieces.** Meshes of their own, not ground geometry (Rendering's advice; VFX's crack meshes are the starting point). Instances on a lattice fixed to the planet, spawned only where recorded damage passes a size. Each reads the damage once at its centre and moves rigidly. Pattern from a hash of the place, never the sim's random stream. Opening motion by the record's age, as bowls open today.
-- **Shape.** Today's finest ground cell is 32 units, so nothing narrower than about 64 can be shape. Tiles split finer only round fresh damage.
+- **Order and reasons:** Research's survey, `docs/research/ground-damage-techniques-2026-12-16.md`. Ruled out there: the engine's decal nodes, compute, parallax occlusion, a physical stress simulation.
+- **Step 1.** Procedural cracks in the tile ground's own shader, drawn in each store record's frame, styled from `data/biomes/craters.json` and scaled by energy. Integer hashes, never the sim's random stream. A minimum width that grows in place. Growth by the clock the bowls already open by. Seams are the same patterns at rest.
+- **Step 3.** One planet-keyed damage map near the fight, written on the processor when a record arrives, rebuilt from the store after a rollback.
+- **Step 4.** Tiles split one or two levels finer round tier 3 and 4 marks, every level giving the same shape. Only after the quiver is fixed, and only with the copy of the ground that feet and props follow carrying the same shape (or the sim's own crater profile, which moves the golden: World's call).
+- **Open questions from Research:** may a crack's edge be softened over one pixel so thin lines don't crawl (Art); what the per-pixel bowl loop costs on the Deck and in the browser (Performance); whether terraces and central rises go into the sim's profile (World); whether cracks that run toward the camera after a swing are acceptable (Art, VFX); who feeds each crater's material (World, or the renderer reads the ground's look at the centre).
 - **The foreground hold.** Fixed to the place (Rendering's second fix). Once it is, the pull toward one tone can come down.
 - **Lens.** If Camera tries the wider lens, the fighters' size is kept by moving the camera closer, and it only widens where nothing stands near the camera.
 - **Checks owed before any of it is on:** the side-by-side on Orb's places; the team's standing gates on any change to the picture, read again with the course swinging; a frame-time read on the desktop and browser builds.
