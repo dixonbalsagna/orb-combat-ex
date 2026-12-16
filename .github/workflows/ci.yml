@@ -500,7 +500,7 @@ jobs:
   godot-sim:
     name: Godot headless checks 2 of 3 (power, press, records, two fights, controls)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; about 17: 24.7 on run 49033167537 with cross and field static, now in godot-states
+    timeout-minutes: 45   # budget 30 min; 15.3 to 24.4 on runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373; the layout scan joined 2026-12-15 (256 to 292 s on Controls' PC): about 2 to 4 more expected
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -537,11 +537,12 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd'
       - name: Launch tier, negative control (the stamp cleared, the cap reads the live tier, and the tier-up sends must bounce)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd -- --negative-control'
-      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
+      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test, 3 at a time, here on main's data and in orb-state-e in Orb's state; each through tools/gate.mjs so a
       # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
-      - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)
+      # The layout scan (b_no_beam_layouts_test) is the long one: 256 s on Controls' PC, so it holds one of the three lanes while the others share two. No nightly runs it; the landing gate does too.
+      - name: Controls input tests (all of sim/input/test, 3 at a time)
         run: |
-          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
 
   # godot-roll-render is three jobs since 2026-11-22 (godot-roll-render, godot-roll-render-b, godot-roll-render-c): it took 42.5 of 45 minutes on GW1b (run 45053322332; the bark reads alone 18.6, 9.0 on the last green run).
   godot-sim-b:
@@ -1018,7 +1019,7 @@ jobs:
   orb-state-e:
     name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; measured 6.5 to 9.0 with the input tests and, from the fourth of those runs back, the LAN cards (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data): about 14 at most
+    timeout-minutes: 30   # budget 20 min; measured 6.5 to 9.0 with the input tests and, from the fourth of those runs back, the LAN cards (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data) and the layout scan (about 2 to 4 more): about 18 at most
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1031,10 +1032,10 @@ jobs:
         run: node tools/orb-state.mjs . --check
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      # The same list and command as the Controls input tests in godot-sim (all of sim/input/test except b_no_beam_layouts_test, which stays in the landing gate and a nightly), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
-      - name: "Controls input tests, in Orb's state (all but the 245 s layout scan, 3 at a time; Controls)"
+      # The same list and command as the Controls input tests in godot-sim (all of sim/input/test), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
+      - name: "Controls input tests, in Orb's state (all of sim/input/test, 3 at a time; Controls)"
         run: |
-          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
       # Netcode's cards check, the same two lines as in the network job, here with every trial row and the three --lan rows on (66 s in Orb's state on Netcode's PC): UI's network cards on NetLan's own states, in memory, no socket.
       - name: "LAN cards on the link, in Orb's state (host, join, the six failures, out of step, play again, cancel, Reduce flashing held on; Netcode)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'

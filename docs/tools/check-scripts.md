@@ -1,6 +1,6 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-16)
 
-359 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **325 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+364 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **332 run in CI**, 21 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -8,16 +8,16 @@
 | net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 4 | 0 | 1 | 0 |
 | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
-| render/tools | 30 | 10 | 20 | 0 | 0 |
+| render/tools | 31 | 11 | 20 | 0 | 0 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 27 | 27 | 0 | 0 | 0 |
-| sim/director/tools | 60 | 51 | 1 | 8 | 0 |
-| sim/input/test | 52 | 51 | 1 | 0 | 0 |
-| sim/world/tools | 116 | 116 | 0 | 0 | 0 |
+| sim/director/tools | 63 | 54 | 1 | 8 | 0 |
+| sim/input/test | 52 | 52 | 0 | 0 | 0 |
+| sim/world/tools | 117 | 117 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 1 | 0 | 0 | 0 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
-| ui/tools | 9 | 8 | 1 | 0 | 0 |
+| ui/tools | 9 | 9 | 0 | 0 | 0 |
 
 ## Every script
 
@@ -89,6 +89,7 @@
 | render/tools/depth_check.gd | GATE |  |
 | render/tools/dev_keys_check.gd | GATE |  |
 | render/tools/drawn_check.gd | GATE |  |
+| render/tools/drawn_place_check.gd | CI |  |
 | render/tools/feet_check.gd | GATE |  |
 | render/tools/flash_check.gd | GATE |  |
 | render/tools/flash_reg_check.gd | GATE |  |
@@ -153,6 +154,7 @@
 | sim/director/tools/beam_move_check.gd | CI |  |
 | sim/director/tools/beam_trial_check.gd | CI |  |
 | sim/director/tools/blur_loop_check.gd | CI |  |
+| sim/director/tools/brink_fair_check.gd | CI |  |
 | sim/director/tools/carry_round_check.gd | CI |  |
 | sim/director/tools/carryon_check.gd | CI |  |
 | sim/director/tools/chase_tap_check.gd | CI |  |
@@ -179,9 +181,11 @@
 | sim/director/tools/morning_fixes_check.gd | CI |  |
 | sim/director/tools/neutral_aim_check.gd | CI |  |
 | sim/director/tools/outside_check.gd | CI |  |
+| sim/director/tools/own_ending_check.gd | CI |  |
 | sim/director/tools/pace_check.gd | CI |  |
 | sim/director/tools/phrase_check.gd | CI |  |
 | sim/director/tools/plane_check.gd | CI |  |
+| sim/director/tools/planner_reads_check.gd | CI |  |
 | sim/director/tools/press_answers_check.gd | CI |  |
 | sim/director/tools/press_decides_check.gd | CI |  |
 | sim/director/tools/push_mode_check.gd | CI |  |
@@ -204,7 +208,7 @@
 | sim/director/tools/wave1_levers_check.gd | CI |  |
 | sim/input/test/agency_input_test.gd | CI + gate |  |
 | sim/input/test/aim_test.gd | CI + gate |  |
-| sim/input/test/b_no_beam_layouts_test.gd | GATE |  |
+| sim/input/test/b_no_beam_layouts_test.gd | CI + gate |  |
 | sim/input/test/b_no_beam_test.gd | CI + gate |  |
 | sim/input/test/beam_aim_test.gd | CI + gate |  |
 | sim/input/test/beam_trial_rumble_test.gd | CI + gate |  |
@@ -333,6 +337,7 @@
 | sim/world/tools/planet_cache_check.gd | CI |  |
 | sim/world/tools/planet_check.gd | CI + gate |  |
 | sim/world/tools/planet_world_check.gd | CI + gate |  |
+| sim/world/tools/planner_cost_rows_check.gd | CI |  |
 | sim/world/tools/power_world_check.gd | CI |  |
 | sim/world/tools/props_check.gd | CI + gate |  |
 | sim/world/tools/props_wet_check.gd | CI + gate |  |
@@ -376,7 +381,7 @@
 | ui/tools/bark_check.gd | CI |  |
 | ui/tools/difficulty_check.gd | CI |  |
 | ui/tools/frame_cost_check.gd | CI |  |
-| ui/tools/hud_check.gd | GATE |  |
+| ui/tools/hud_check.gd | CI + gate |  |
 | ui/tools/load_check.gd | CI |  |
 | ui/tools/pseudo_switch_check.gd | CI |  |
 | ui/tools/read_ahead_check.gd | CI |  |

@@ -17,10 +17,8 @@
   "ciGlobs": [
     {
       "glob": "sim/input/test/*_test.gd",
-      "except": [
-        "sim/input/test/b_no_beam_layouts_test.gd"
-      ],
-      "why": "Controls' answer (2026-11-14): 44 of the 45 run in CI, 3 at a time; the layout scan (245 s) stays in the landing gate and a nightly"
+      "except": [],
+      "why": "Controls' answer (2026-11-14), and 2026-12-15 (Tools): all of them run in CI, 3 at a time, in godot-sim on main's data and in orb-state-e in Orb's state; the layout scan is also in the landing gate, and no nightly runs it"
     }
   ]
 }

@@ -1,0 +1,180 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 09af87470..9e1f782ef 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -500,7 +500,7 @@ jobs:
+   godot-sim:
+     name: Godot headless checks 2 of 3 (power, press, records, two fights, controls)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; about 17: 24.7 on run 49033167537 with cross and field static, now in godot-states
++    timeout-minutes: 45   # budget 30 min; 15.3 to 24.4 on runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373; the layout scan joined 2026-12-15 (256 to 292 s on Controls' PC): about 2 to 4 more expected
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -537,11 +537,12 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd'
+       - name: Launch tier, negative control (the stamp cleared, the cap reads the live tier, and the tier-up sends must bounce)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd -- --negative-control'
+-      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
++      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test, 3 at a time, here on main's data and in orb-state-e in Orb's state; each through tools/gate.mjs so a
+       # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
+-      - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)
++      # The layout scan (b_no_beam_layouts_test) is the long one: 256 s on Controls' PC, so it holds one of the three lanes while the others share two. No nightly runs it; the landing gate does too.
++      - name: Controls input tests (all of sim/input/test, 3 at a time)
+         run: |
+-          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
++          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+ 
+   # godot-roll-render is three jobs since 2026-11-22 (godot-roll-render, godot-roll-render-b, godot-roll-render-c): it took 42.5 of 45 minutes on GW1b (run 45053322332; the bark reads alone 18.6, 9.0 on the last green run).
+   godot-sim-b:
+@@ -1018,7 +1019,7 @@ jobs:
+   orb-state-e:
+     name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 30   # budget 20 min; measured 6.5 to 9.0 with the input tests and, from the fourth of those runs back, the LAN cards (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data): about 14 at most
++    timeout-minutes: 30   # budget 20 min; measured 6.5 to 9.0 with the input tests and, from the fourth of those runs back, the LAN cards (runs 49629165416, 49657710694, 49668224694, 49682756234, 49702701373); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data) and the layout scan (about 2 to 4 more): about 18 at most
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -1031,10 +1032,10 @@ jobs:
+         run: node tools/orb-state.mjs . --check
+       - name: Import project
+         run: '"$GODOT" --headless --path . --import'
+-      # The same list and command as the Controls input tests in godot-sim (all of sim/input/test except b_no_beam_layouts_test, which stays in the landing gate and a nightly), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
+-      - name: "Controls input tests, in Orb's state (all but the 245 s layout scan, 3 at a time; Controls)"
++      # The same list and command as the Controls input tests in godot-sim (all of sim/input/test), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
++      - name: "Controls input tests, in Orb's state (all of sim/input/test, 3 at a time; Controls)"
+         run: |
+-          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
++          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+       # Netcode's cards check, the same two lines as in the network job, here with every trial row and the three --lan rows on (66 s in Orb's state on Netcode's PC): UI's network cards on NetLan's own states, in memory, no socket.
+       - name: "LAN cards on the link, in Orb's state (host, join, the six failures, out of step, play again, cancel, Reduce flashing held on; Netcode)"
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'
+diff --git a/docs/tools/check-scripts.md b/docs/tools/check-scripts.md
+index a1c8241b0..bd8eb2a8a 100644
+--- a/docs/tools/check-scripts.md
++++ b/docs/tools/check-scripts.md
+@@ -1,6 +1,6 @@
+-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-12)
++# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-16)
+ 
+-359 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **325 run in CI**, 23 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
++364 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **332 run in CI**, 21 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+ 
+ | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
+ | :--- | ---: | ---: | ---: | ---: | ---: |
+@@ -8,16 +8,16 @@
+ | net/tools | 13 | 13 | 0 | 0 | 0 |
+ | render/anim/tools | 5 | 4 | 0 | 1 | 0 |
+ | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
+-| render/tools | 30 | 10 | 20 | 0 | 0 |
++| render/tools | 31 | 11 | 20 | 0 | 0 |
+ | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
+ | sim/core/tools | 27 | 27 | 0 | 0 | 0 |
+-| sim/director/tools | 60 | 51 | 1 | 8 | 0 |
+-| sim/input/test | 52 | 51 | 1 | 0 | 0 |
+-| sim/world/tools | 116 | 116 | 0 | 0 | 0 |
++| sim/director/tools | 63 | 54 | 1 | 8 | 0 |
++| sim/input/test | 52 | 52 | 0 | 0 | 0 |
++| sim/world/tools | 117 | 117 | 0 | 0 | 0 |
+ | tools/flash | 1 | 0 | 0 | 1 | 0 |
+ | tools/l10n | 1 | 1 | 0 | 0 | 0 |
+ | tools/userdata | 1 | 1 | 0 | 0 | 0 |
+-| ui/tools | 9 | 8 | 1 | 0 | 0 |
++| ui/tools | 9 | 9 | 0 | 0 | 0 |
+ 
+ ## Every script
+ 
+@@ -89,6 +89,7 @@
+ | render/tools/depth_check.gd | GATE |  |
+ | render/tools/dev_keys_check.gd | GATE |  |
+ | render/tools/drawn_check.gd | GATE |  |
++| render/tools/drawn_place_check.gd | CI |  |
+ | render/tools/feet_check.gd | GATE |  |
+ | render/tools/flash_check.gd | GATE |  |
+ | render/tools/flash_reg_check.gd | GATE |  |
+@@ -153,6 +154,7 @@
+ | sim/director/tools/beam_move_check.gd | CI |  |
+ | sim/director/tools/beam_trial_check.gd | CI |  |
+ | sim/director/tools/blur_loop_check.gd | CI |  |
++| sim/director/tools/brink_fair_check.gd | CI |  |
+ | sim/director/tools/carry_round_check.gd | CI |  |
+ | sim/director/tools/carryon_check.gd | CI |  |
+ | sim/director/tools/chase_tap_check.gd | CI |  |
+@@ -179,9 +181,11 @@
+ | sim/director/tools/morning_fixes_check.gd | CI |  |
+ | sim/director/tools/neutral_aim_check.gd | CI |  |
+ | sim/director/tools/outside_check.gd | CI |  |
++| sim/director/tools/own_ending_check.gd | CI |  |
+ | sim/director/tools/pace_check.gd | CI |  |
+ | sim/director/tools/phrase_check.gd | CI |  |
+ | sim/director/tools/plane_check.gd | CI |  |
++| sim/director/tools/planner_reads_check.gd | CI |  |
+ | sim/director/tools/press_answers_check.gd | CI |  |
+ | sim/director/tools/press_decides_check.gd | CI |  |
+ | sim/director/tools/push_mode_check.gd | CI |  |
+@@ -204,7 +208,7 @@
+ | sim/director/tools/wave1_levers_check.gd | CI |  |
+ | sim/input/test/agency_input_test.gd | CI + gate |  |
+ | sim/input/test/aim_test.gd | CI + gate |  |
+-| sim/input/test/b_no_beam_layouts_test.gd | GATE |  |
++| sim/input/test/b_no_beam_layouts_test.gd | CI + gate |  |
+ | sim/input/test/b_no_beam_test.gd | CI + gate |  |
+ | sim/input/test/beam_aim_test.gd | CI + gate |  |
+ | sim/input/test/beam_trial_rumble_test.gd | CI + gate |  |
+@@ -333,6 +337,7 @@
+ | sim/world/tools/planet_cache_check.gd | CI |  |
+ | sim/world/tools/planet_check.gd | CI + gate |  |
+ | sim/world/tools/planet_world_check.gd | CI + gate |  |
++| sim/world/tools/planner_cost_rows_check.gd | CI |  |
+ | sim/world/tools/power_world_check.gd | CI |  |
+ | sim/world/tools/props_check.gd | CI + gate |  |
+ | sim/world/tools/props_wet_check.gd | CI + gate |  |
+@@ -376,7 +381,7 @@
+ | ui/tools/bark_check.gd | CI |  |
+ | ui/tools/difficulty_check.gd | CI |  |
+ | ui/tools/frame_cost_check.gd | CI |  |
+-| ui/tools/hud_check.gd | GATE |  |
++| ui/tools/hud_check.gd | CI + gate |  |
+ | ui/tools/load_check.gd | CI |  |
+ | ui/tools/pseudo_switch_check.gd | CI |  |
+ | ui/tools/read_ahead_check.gd | CI |  |
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index f5a5ffa00..974cfbafa 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -17,10 +17,8 @@
+   "ciGlobs": [
+     {
+       "glob": "sim/input/test/*_test.gd",
+-      "except": [
+-        "sim/input/test/b_no_beam_layouts_test.gd"
+-      ],
+-      "why": "Controls' answer (2026-11-14): 44 of the 45 run in CI, 3 at a time; the layout scan (245 s) stays in the landing gate and a nightly"
++      "except": [],
++      "why": "Controls' answer (2026-11-14), and 2026-12-15 (Tools): all of them run in CI, 3 at a time, in godot-sim on main's data and in orb-state-e in Orb's state; the layout scan is also in the landing gate, and no nightly runs it"
+     }
+   ]
+ }
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index da9faa93c..87e35c4d1 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -15,7 +15,7 @@
+     "godot-horde": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: the horde pair out of godot-sim-b (12.2 and 1.8): about 16 expected", "runs": "49033167537" },
+     "godot-states": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: two states (4.4 and 7.3), field static (3.6 and 0.8 and its second control) and cross (2.9): about 21 expected", "runs": "49033167537" },
+     "godot-director": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-12: director checks (8.6), animation's three (about 1) and UI's eight (about 6.5): about 18 expected", "runs": "49033167537" },
+-    "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "24.7 with cross and field static (about 8); they moved to godot-states on 2026-12-12: about 17 expected", "runs": "49033167537" },
++    "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "24.7 with cross and field static (about 8); they moved to godot-states on 2026-12-12: about 17 expected; the layout scan joined 2026-12-15: about 2 to 4 more (15.3 to 24.4 on runs 49629165416 to 49702701373 before it)", "runs": "49033167537" },
+     "godot-roll-render": { "limitMin": 45, "budgetMin": 30, "measuredMin": "22 on e3050aa0 (after ballistic, beam trial and grab charges moved to -c); 45+ and cancelled on 23f4848b before", "runs": "e3050aa0" },
+     "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "28.1; Animation's three went to godot-director, so this job is unchanged: about 28, near its budget, the next addition goes elsewhere", "runs": "49033167537" },
+     "godot-roll-render-c": { "limitMin": 60, "budgetMin": 30, "measuredMin": "34.7; ballistic shots went to godot-parity-b and grab and charges to godot-parity-c on 2026-12-12: about 22 expected (the bark reads alone have run 8 to 26)", "runs": "49033167537" },
+@@ -26,7 +26,7 @@
+     "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "13.0 to 19.1 from step times without the pile-on calm check (25.3 to 36.1 with it; it is in orb-state-f since 2026-12-15)", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373" },
+     "orb-state-anim": { "limitMin": 30, "budgetMin": 20, "measuredMin": "10.1 to 21.9 (one of five over the budget)", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373" },
+     "orb-state-d": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.6 to 25.5 from step times without render determinism (25.4 to 33.0 with it; it is in orb-state-f since 2026-12-15); grab and charges 8.0 to 16.1", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373" },
+-    "orb-state-e": { "limitMin": 30, "budgetMin": 20, "measuredMin": "6.5 to 9.0 with the input tests and the LAN cards (the oldest run had no LAN cards); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data): about 14 at most", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373" },
++    "orb-state-e": { "limitMin": 30, "budgetMin": 20, "measuredMin": "6.5 to 9.0 with the input tests and the LAN cards (the oldest run had no LAN cards); VFX's effects check joined 2026-12-15 (273 to 290 s on a runner on main's data): about 14 at most; the layout scan joined 2026-12-15: about 18 at most with both", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373" },
+     "orb-state-f": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-15: 20.2 to 25.4 from step times of the pile-on calm check (12.2 to 17.1) and render determinism (6.0 to 7.8) in orb-state-c and -d; the first run measures it", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373" },
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 27.5 (takeover pair 8.9, dropped peer pair 4.7, calm turn 1.9, swing pair 11.3); after the rebalance expected about 16", "runs": "45069273235" },
