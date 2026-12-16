@@ -1,0 +1,2 @@
+rear ON: pad warn_behind 9, sound horde.behind 9, same tick and seat 9, pad only 0, sound only 0, old low thuds 0 (three minutes, two seats)
+rear OFF: pad warn_behind 0, sound horde.behind 0, same tick and seat 0, pad only 0, sound only 0, old low thuds 21 (three minutes, two seats)

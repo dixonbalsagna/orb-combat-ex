@@ -1,0 +1,143 @@
+diff --git a/docs/controls/haptics.md b/docs/controls/haptics.md
+index cab593d..a9e3fa6 100644
+--- a/docs/controls/haptics.md
++++ b/docs/controls/haptics.md
+@@ -71,6 +71,8 @@ Game Design ruled pitches 1 and 3 of `rule-of-cool-pitches.md` in (`rule-of-cool
+ 
+ The ladder's pulses are not sim cues: `SimInputHub.take_haptics()` finds them as it builds each slot's intent (the level rises while the stick is held) and the host plays them (`stick-feel-host.patch`, two lines). The incoming cue is Encounter's `stick_start` (actor = the striker, text = its direction as the defender faces it); `SimHaptics.requests` turns it into the other slot's pulse, and the host's existing loop plays it. `stick_feel_test.gd` (52 checks) covers the ladder's ticks, the cancel, the second charge, the defender and striker slots, both switches off and the intents unchanged.
+ 
++**Pile-On's rear warning (2026-12-13, `warn_behind`; `docs/design/rulings-2026-12-13.md` section 5):** the warning for a blow from behind is to be rare (about 5 a minute) and every one felt. `incoming_low` cannot promise that: the pad plays one pulse per 80 ms, so a warning asked for just after another pulse is dropped. `warn_behind` is `incoming_low`'s knock twice (0.1 / 0.55, 30 ms, at 0 and 130 ms, where Audio's two knocks are; a phone 18 ms twice): it plays through the 80 ms gap (`overrides`) and does not take the pad's clock (`quiet`), so no other pulse drops it and it never shuts out the hit after it (its own gap stays 200 ms: two askings that close are one warning). A pad plays one effect at a time, so a hit on the same tick can take the motors from the first knock; the second is there for that. A warning cuts short whatever is playing, and a hit that lands during the second knock's wait is itself cut short by it at most by its own tail. **Nothing asks for this kind yet:** the one line that does (`horde_wind`, source `behind`) is parked beside it and goes in with the director's rear rule.
++
+ **The sixth kind, for GD's row 40 (beams that travel; parked in the same folder, `switches.hapticIncomingBeam`, off):** `incoming_beam` — one firm pulse on both motors (0.4 / 0.5, 40 ms; a phone 26 ms), own gap 100 ms. It is played many times, not once: Encounter's `beam_window` cue (text `start` or `end`, actor = the shooter, target = the receiver, `n` = the ticks from the hand to the front's arrival, `k` = the level, optional `dodge_from`) gives the receiver's pad a crescendo: `SimHaptics.beam_window` returns the pulses (one per 200 ms of the window, 1 to 5, evenly inside it, scale rising 0.3 to 1.0, the last well before arrival), and the host plays them on its timers and drops the ones still waiting when a later window or the end cue comes (`stick-feel-host.patch`). The shooter feels nothing. Not a sim read: it needs only the cue. The cue's shape is UI's contract as the EP gave it (2026-11-01).
+ 
+ **The change tap (2026-12-09, `switches.hapticTarget`, off; `docs/controls/target-tap.md`):** `target_tap` — one pulse on the low motor only (0 / 0.2, 30 ms; a phone 15 ms: clearly felt, never stronger than a light blow, `haptics.targetTap.strong` and `.ms` in data), on the pad of the player whose target changed, for a point or a press from one enemy to another and a fall someone else made; never for a change from nobody, an own fall, a leash or an escape. Its limits are in ticks (`haptics.targetTap`: one in 30, a fall one in 15, 2 in 60), read from Encounter's cue `horde_target` by `event_requests`; no host change. A tap never takes the pad's 80 ms clock: a hit (or any other kind) asked for right after it plays through (`plan`, `_quiet_clock`). The player's Target tap setting (options `target_tap`, `target_tap_p2`: off, soft, medium, strong; `SimInputHub.set_tap_level`) picks `target_tap_soft`, `target_tap` or `target_tap_strong`, or nothing.
+diff --git a/sim/input/haptics.gd b/sim/input/haptics.gd
+index ba932fb..43e1102 100644
+--- a/sim/input/haptics.gd
++++ b/sim/input/haptics.gd
+@@ -116,6 +116,16 @@ const DEFAULTS: Dictionary = {
+ 		"handheld": [{"at": 0, "ms": 18}],
+ 		"gapMs": 200,
+ 	},
++	# Pile-On's warning for a blow from behind, once it is rare and every one must be felt (docs/design/rulings-2026-12-13.md section 5; docs/controls/haptics.md). Nothing asks for it until the director's rear rule is in.
++	# incoming_low's own knock, twice, at Audio's own two knocks (audio/data/horde_cues.json horde.behind, 0 and 130 ms): the second is still felt when a hit took the motors on the first one's tick. `overrides`: the 80 ms slot gap never drops it.
++	# `quiet`: it does not take the pad's clock, so the hit after it is never shut out. Its own gapMs (200, incoming_low's) still holds: two askings that close are one warning, and the motor is never on more than half the time.
++	"warn_behind": {
++		"pad": [{"at": 0, "weak": 0.1, "strong": 0.55, "ms": 30}, {"at": 130, "weak": 0.1, "strong": 0.55, "ms": 30}],
++		"handheld": [{"at": 0, "ms": 18}, {"at": 130, "ms": 18}],
++		"gapMs": 200,
++		"overrides": true,
++		"quiet": true,
++	},
+ 	# A thump with a ring after it: the pluck and the head snap, then the ring (Audio's shape, 150 ms in all). The launcher only.
+ 	"launch_open": {
+ 		"pad": [{"at": 0, "weak": 0.3, "strong": 0.7, "ms": 80}, {"at": 90, "weak": 0.2, "strong": 0.0, "ms": 60}],
+diff --git a/sim/input/test/haptics_test.gd b/sim/input/test/haptics_test.gd
+index 218ddb0..aaad884 100644
+--- a/sim/input/test/haptics_test.gd
++++ b/sim/input/test/haptics_test.gd
+@@ -47,11 +47,11 @@ func _with(block, f: Callable) -> void:
+ 
+ func _data() -> void:
+ 	var ks: Array = SimHaptics.kinds()
+-	var want: Array = ["launch_open", "form_prompt", "brake_ready", "charge_full", "clinch_pulse", "struggle_push", "struggle_pushed", "struggle_lose", "ladder_1", "ladder_2", "ladder_3", "incoming_high", "incoming_low", "incoming_beam", "stick_refused", "release_thump", "full_send", "blow_land", "hit_taken", "close_surge", "launch_felt", "landing_thud", "building_break", "charge_broken", "charge_lapsed", "hold_short", "struggle_beat", "struggle_catch", "struggle_hold", "charge_plant", "target_tap", "target_tap_soft", "target_tap_strong"]
++	var want: Array = ["launch_open", "form_prompt", "brake_ready", "charge_full", "clinch_pulse", "struggle_push", "struggle_pushed", "struggle_lose", "ladder_1", "ladder_2", "ladder_3", "incoming_high", "incoming_low", "incoming_beam", "stick_refused", "release_thump", "full_send", "blow_land", "hit_taken", "close_surge", "launch_felt", "landing_thud", "building_break", "charge_broken", "charge_lapsed", "hold_short", "struggle_beat", "struggle_catch", "struggle_hold", "charge_plant", "target_tap", "target_tap_soft", "target_tap_strong", "warn_behind"]
+ 	var has_all: bool = ks.size() == want.size()
+ 	for w in want:
+ 		has_all = has_all and ks.has(w)
+-	ok(has_all, "data: the thirty-three kinds (the eight, and the strike stick's three ladder rungs and two incoming cues, and the beam window's, switches.hapticLadder, hapticIncoming and hapticIncomingBeam, and the three lost-charge kinds, switches.chargeLostCue, and the beam trial's three struggle kinds, and the grab-and-charges trial's plant tick, and the change tap, switches.hapticTarget, and its Soft and Strong, options target_tap)")
++	ok(has_all, "data: the thirty-four kinds (the eight, and the strike stick's three ladder rungs and two incoming cues, and the beam window's, switches.hapticLadder, hapticIncoming and hapticIncomingBeam, and the three lost-charge kinds, switches.chargeLostCue, and the beam trial's three struggle kinds, and the grab-and-charges trial's plant tick, and the change tap, switches.hapticTarget, and its Soft and Strong, options target_tap, and Pile-On's rear warning)")
+ 	ok(not ks.has("struggle_pulse") and not ks.has("struggle_surge"), "data: the beat-aligned struggle kinds are retired (Orb: not on the beat)")
+ 	ok(SimHaptics.min_gap_ms() == 80, "data: requests for one slot are at least 80 ms apart")
+ 	# The data file and the code defaults agree.
+diff --git a/sim/input/test/warn_behind_test.gd b/sim/input/test/warn_behind_test.gd
+new file mode 100644
+index 0000000..35d6857
+--- /dev/null
++++ b/sim/input/test/warn_behind_test.gd
+@@ -0,0 +1,78 @@
++extends SceneTree
++## Headless checks for warn_behind (docs/controls/haptics.md; docs/design/rulings-2026-12-13.md section 5): Pile-On's warning for a blow from behind, rare, and every one felt. Its shape (incoming_low's knock twice), that the
++## slot-wide gap never drops it, that it never takes the pad's clock (so the hit after it plays), and that the haptics option, a keyboard and incoming_low are as they were. The host's clock is mimicked as
++## render/core/main.gd keeps it: the last pulse of any kind on the slot, and the last of this kind. Nothing here is the director's: what asks for the kind is one line in SimHaptics.requests. From the repo root:
++##   godot --headless --path . --script res://sim/input/test/warn_behind_test.gd
++## Exit 0 if every check passes.
++
++var fails: int = 0
++var checks: int = 0
++const PAD: Dictionary = {"kind": "pad", "id": 4}
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++		print("FAIL  ", what)
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	_shape()
++	_never_dropped()
++	_never_in_the_way()
++	print("warn_behind_test: %d checks, %d failed" % [checks, fails])
++	quit(1 if fails > 0 else 0)
++
++
++func _plan(kind: String, last_ms: int, now_ms: int, last_kind_ms: int = -1000000, scale: float = 1.0) -> Dictionary:
++	return SimHaptics.plan(kind, PAD, true, last_ms, now_ms, scale, last_kind_ms)
++
++
++func _shape() -> void:
++	var w: Array = SimHaptics.steps("warn_behind", "pad")
++	var low: Array = SimHaptics.steps("incoming_low", "pad")
++	ok(w.size() == 2, "shape: two knocks (%d)" % w.size())
++	var same: bool = true
++	for s in w:
++		same = same and float(s["weak"]) == float(low[0]["weak"]) and float(s["strong"]) == float(low[0]["strong"]) and int(s["ms"]) == int(low[0]["ms"])
++	ok(same, "shape: each knock is incoming_low's (%s against %s)" % [str(w), str(low)])
++	ok(int(w[1]["at"]) > int(w[0]["at"]) + int(w[0]["ms"]) and int(w[1]["at"]) + int(w[1]["ms"]) <= 160, "shape: the second comes after the first has ended, and it is over within 160 ms")
++	ok(SimHaptics.steps("warn_behind", "handheld").size() == 2, "shape: a phone gets two")
++	ok(SimHaptics.plan("warn_behind", {"kind": "kb", "id": -1}, true, -1000000, 1000).is_empty(), "shape: a keyboard player has no rumble: nothing")
++	ok(SimHaptics.plan("warn_behind", PAD, false, -1000000, 1000).is_empty(), "shape: the haptics option off silences it")
++	ok(SimHaptics.plan("warn_behind", PAD, true, -1000000, 1000)["steps"].size() == 2, "shape: a pad plays both")
++
++
++func _never_dropped() -> void:
++	# Whatever played just before, on the same millisecond, 10, 33 and 79 ms before: the warning plays. (incoming_low, the kind it replaces here, is dropped.)
++	for before in ["blow_land", "hit_taken", "target_tap", "incoming_low", "charge_broken", "launch_felt", "stick_refused"]:
++		for ago in [0, 10, 33, 79]:
++			ok(not _plan("warn_behind", 1000, 1000 + int(ago)).is_empty(), "never dropped: %d ms after %s" % [ago, before])
++	ok(_plan("incoming_low", 1000, 1033).is_empty(), "never dropped: and incoming_low, which it takes over from, IS dropped 33 ms after another pulse: that is what this is for")
++	ok(_plan("warn_behind", 1000, 1010, 1000).is_empty(), "never dropped: its own second asking 10 ms on is the same warning, not a second one")
++	ok(not _plan("warn_behind", 9000, 9000, 1000).is_empty(), "never dropped: the next one, 8 s on, plays")
++
++
++func _never_in_the_way() -> void:
++	for after in ["blow_land", "hit_taken", "close_surge", "launch_felt", "landing_thud", "charge_broken", "incoming_high"]:
++		SimHaptics.reset_quiet_clock()
++		var warn: Dictionary = _plan("warn_behind", -1000000, 1000)
++		ok(not warn.is_empty(), "the hit after it: the warning plays first")
++		# the host now holds 1000 as the pad's last pulse
++		ok(not _plan(after, 1000, 1000, -1000000, 0.6).is_empty() and not _plan(after, 1000, 1033, -1000000, 0.6).is_empty(), "the hit after it: %s on the same millisecond and 33 ms on plays" % after)
++	# once a hit has played, the clock is the hit's again.
++	SimHaptics.reset_quiet_clock()
++	_plan("warn_behind", -1000000, 1000)
++	ok(not _plan("blow_land", 1000, 1033, -1000000, 0.3).is_empty(), "the hit after it: the blow plays through the warning")
++	ok(_plan("hit_taken", 1033, 1066, -1000000, 0.3).is_empty(), "the hit after it: a second pulse inside 80 ms of the blow is dropped as ever")
++	# the change tap does not push in on a warning.
++	SimHaptics.reset_quiet_clock()
++	_plan("warn_behind", -1000000, 2000)
++	ok(_plan("target_tap", 2000, 2033).is_empty(), "the hit after it: the change tap, a back-up, waits its 80 ms: the warning is not cut by it")
++	# another pad is untouched.
++	SimHaptics.reset_quiet_clock()
++	SimHaptics.plan("warn_behind", {"kind": "pad", "id": 5}, true, -1000000, 1000)
++	ok(_plan("hit_taken", 1000, 1033, -1000000, 0.3).is_empty(), "the hit after it: a warning on pad 5 does not open pad 4's clock")
++	SimHaptics.reset_quiet_clock()
+diff --git a/sim/input/test/warn_behind_test.gd.uid b/sim/input/test/warn_behind_test.gd.uid
+new file mode 100644
+index 0000000..9e0352f
+--- /dev/null
++++ b/sim/input/test/warn_behind_test.gd.uid
+@@ -0,0 +1 @@
++uid://c6lpcbk1kcwb4

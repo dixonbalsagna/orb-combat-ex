@@ -1,0 +1,73 @@
+extends SceneTree
+## The pad's rear warning against Audio's, on the same drained events: the tick each one is asked for, in real two-seat Pile-On minutes with play.rear on, and with it off.
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	sw["hapticIncoming"] = true
+	sw["hapticImpact"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
+	for on in [true, false]:
+		SimHorde.data().play.rear["enabled"] = on
+		var pad: Array = []
+		var low: Array = []
+		var snd: Array = []
+		for seed_ in [21, 22, 23]:
+			var su: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, seed_, {"p1": false, "p2": false}, su)
+			var audio := AudioCues.new()
+			audio.reset(seed_)
+			for t in range(3600):
+				for s in range(SimHorde.seats):
+					S.fighters[s].hp = S.fighters[s].maxhp
+				SimCore.step(S, [_hunter(S, 0, t), _hunter(S, 1, t + 7), null, null, null])
+				for c in audio.consume(S, S.out.fx):
+					var g: String = String(c.group)
+					if g.begins_with("horde.behind.p") and g.ends_with(".0"):
+						snd.append("%d:%d:%s" % [seed_, t, g.split(".")[2]])
+				for e in S.out.fx:
+					var name: String = String(e.kind) if String(e.type) == "cue" else String(e.type)
+					for r in SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), -1, String(e.source)):
+						if String(r["kind"]) == "warn_behind":
+							pad.append("%d:%d:p%d" % [seed_, t, int(r["slot"]) + 1])
+						elif String(r["kind"]) == "incoming_low" and name == "horde_wind":
+							low.append(t)
+				S.out.fx.clear()
+				S.out.feed.clear()
+			SimCore.dispose(S)
+		pad.sort()
+		snd.sort()
+		var only_pad: Array = pad.filter(func(x): return not x in snd)
+		var only_snd: Array = snd.filter(func(x): return not x in pad)
+		print("rear %s: pad warn_behind %d, sound horde.behind %d, same tick and seat %d, pad only %d, sound only %d, old low thuds %d (three minutes, two seats)" % ["ON" if on else "OFF", pad.size(), snd.size(), pad.size() - only_pad.size(), only_pad.size(), only_snd.size(), low.size()])
+		if only_pad.size() + only_snd.size() > 0:
+			print("  pad only %s | sound only %s" % [str(only_pad.slice(0, 6)), str(only_snd.slice(0, 6))])
+	quit(0)
+
+
+func _hunter(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[s]
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(a, M)
+		if d < bd:
+			bd = d
+			best = M
+	if best == null:
+		return i
+	var dx: float = SimWrap.sdx(a.x, best.x)
+	if bd > DirHorde.lungeReach(S) * 0.7:
+		i.mx = 1.0 if dx > 0.0 else -1.0
+		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = absf(dx) > 1500.0
+	if bd <= DirHorde.lungeReach(S) and t % 15 == 0:
+		i.light = true
+	return i

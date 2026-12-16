@@ -71,8 +71,16 @@ func _reads() -> void:
 	var d1: Array = _req("horde_down", 1, "", "")
 	ok(d1.size() == 1 and int(d1[0]["slot"]) == 1, "read: and only seat 1's pad for seat 1")
 	ok(_req("horde_down", 2, "", "").is_empty() and _req("horde_down", -1, "", "").is_empty(), "read: a pack body put down (a slot over 1) has no pad: nothing")
+	var rear: Dictionary = SimHorde.data().play.rear   # the director's rear rule: these rows set it themselves, both ways
+	var was = rear["enabled"]
+	rear["enabled"] = false
 	var w: Array = _req("horde_wind", 5, "p1", "behind")
-	ok(w.size() == 1 and w[0]["kind"] == "incoming_low" and int(w[0]["slot"]) == 0, "read: a pack blow winding up behind seat p1 is a low thud on pad 0: %s" % str(w))
+	ok(w.size() == 1 and w[0]["kind"] == "incoming_low" and int(w[0]["slot"]) == 0, "read: rear rule off, a pack blow winding up behind seat p1 is a low thud on pad 0: %s" % str(w))
+	rear["enabled"] = true
+	var r: Array = _req("horde_wind", 5, "p1", "behind")
+	ok(r.size() == 1 and r[0]["kind"] == "warn_behind" and int(r[0]["slot"]) == 0, "read: rear rule on, it is the rear warning on pad 0: %s" % str(r))
+	ok(_req("horde_wind", 5, "p1", "").is_empty(), "read: rear rule on, a blow not from the rear third (source empty) knocks nothing")
+	rear["enabled"] = was
 	var w2: Array = _req("horde_wind", 5, "p2", "behind")
 	ok(w2.size() == 1 and int(w2[0]["slot"]) == 1, "read: behind seat p2 is pad 1")
 	ok(_req("horde_wind", 5, "p1", "").is_empty(), "read: a blow in front of the seat (source empty) is on the screen: nothing")

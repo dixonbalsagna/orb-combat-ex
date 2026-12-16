@@ -116,6 +116,16 @@ const DEFAULTS: Dictionary = {
 		"handheld": [{"at": 0, "ms": 18}],
 		"gapMs": 200,
 	},
+	# Pile-On's warning for a blow from behind, once it is rare and every one must be felt (docs/design/rulings-2026-12-13.md section 5; docs/controls/haptics.md). Asked only while the director's rear rule is on (data/fight/horde.json play.rear).
+	# incoming_low's own knock, twice, at Audio's own two knocks (audio/data/horde_cues.json horde.behind, 0 and 130 ms): the second is still felt when a hit took the motors on the first one's tick. `overrides`: the 80 ms slot gap never drops it.
+	# `quiet`: it does not take the pad's clock, so the hit after it is never shut out. Its own gapMs (200, incoming_low's) still holds: two askings that close are one warning, and the motor is never on more than half the time.
+	"warn_behind": {
+		"pad": [{"at": 0, "weak": 0.1, "strong": 0.55, "ms": 30}, {"at": 130, "weak": 0.1, "strong": 0.55, "ms": 30}],
+		"handheld": [{"at": 0, "ms": 18}, {"at": 130, "ms": 18}],
+		"gapMs": 200,
+		"overrides": true,
+		"quiet": true,
+	},
 	# A thump with a ring after it: the pluck and the head snap, then the ring (Audio's shape, 150 ms in all). The launcher only.
 	"launch_open": {
 		"pad": [{"at": 0, "weak": 0.3, "strong": 0.7, "ms": 80}, {"at": 90, "weak": 0.2, "strong": 0.0, "ms": 60}],
@@ -794,12 +804,13 @@ static func requests(name: String, actor: int, target: int, text: String, amount
 				return []
 			return [{"slot": actor, "kind": "charge_lapsed", "scale": 1.0}]
 		"horde_wind":
-			# A pack body winds up a blow at a seat (actor = the pack body; text = the seat's keys, "p1" or "p2"; source "behind" when the seat faces away). Only the one the player cannot see is told: a low thud on that seat's pad, the
-			# incoming cue (switches.hapticIncoming). One in front is on the screen.
+			# A pack body winds up a blow at a seat (actor = the pack body; text = the seat's keys, "p1" or "p2"; source "behind" when the seat faces away). Only the one the player cannot see is told, on that seat's pad (switches.hapticIncoming); one in front is on the screen.
+			# With the director's rear rule on (play.rear), "behind" is the rear third within 4 body heights, rare, and takes the rear warning (warn_behind: never dropped, never shutting out the hit after it). Off, it is any blow past the
+			# back, about 25 a minute, and keeps the incoming cue's low thud.
 			var seat: int = _seat_of_keys(text)
 			if source != "behind" or seat < 0 or not SimInputData.haptic_incoming_on():
 				return []
-			return [{"slot": seat, "kind": "incoming_low", "scale": 1.0}]
+			return [{"slot": seat, "kind": "warn_behind" if DirHorde.rearOn() else "incoming_low", "scale": 1.0}]
 		"lunge_light", "lunge_heavy":
 			if actor >= 0 and actor <= 1:
 				_heard_lunge[actor] = true   # no pulse of its own here (the close's surge is event_requests'): the hub needs to know the press lunged
