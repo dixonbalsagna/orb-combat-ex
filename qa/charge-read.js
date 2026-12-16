@@ -14,13 +14,13 @@ const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k +
 const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + '%' : 'none');
 
 function sum(rows) {
-  const t = { n: rows.length, won: 0, lost_: 0, draw: 0, timeout: 0, tries: 0, began: 0, full: 0, letGo: 0, lost: 0, lostAfterFull: 0, causes: {}, causesAfterFull: {}, outcome: {}, gapSum: 0, waitTicks: 0, met: 0, metTop: 0, metBeforeFull: 0, metDmg: 0, dmg: 0, sigBrawl: 0, sigFlying: 0, faults: {}, noCue: 0, noCueWhat: {}, noCueRead: 0, spent: 0, spentRead: 0 };
+  const t = { n: rows.length, won: 0, lost_: 0, draw: 0, timeout: 0, tries: 0, began: 0, full: 0, letGo: 0, lost: 0, lostAfterFull: 0, causes: {}, causesAfterFull: {}, outcome: {}, gapSum: 0, waitTicks: 0, met: 0, metTop: 0, metBeforeFull: 0, metDmg: 0, dmg: 0, sigBrawl: 0, sigFlying: 0, faults: {}, noCue: 0, noCueWhat: {}, noCueRead: 0, spent: 0, spentRead: 0, chase: {} };
   for (const r of rows) {
     t[r.result === 'lost' ? 'lost_' : r.result]++;
     if (r.spent !== undefined) { t.spentRead++; t.spent += r.spent; }
     if (r.noCue !== undefined) { t.noCueRead++; t.noCue += r.noCue; for (const [c, v] of Object.entries(r.noCueWhat)) t.noCueWhat[c] = (t.noCueWhat[c] || 0) + v; }
     for (const k of ['tries', 'began', 'full', 'letGo', 'lost', 'lostAfterFull', 'gapSum', 'waitTicks', 'met', 'metTop', 'metBeforeFull', 'metDmg', 'dmg', 'sigBrawl', 'sigFlying']) t[k] += r[k];
-    for (const k of ['causes', 'causesAfterFull', 'outcome', 'faults']) for (const [c, v] of Object.entries(r[k])) t[k][c] = (t[k][c] || 0) + v;
+    for (const k of ['causes', 'causesAfterFull', 'outcome', 'faults', 'chase']) for (const [c, v] of Object.entries(r[k] || {})) t[k][c] = (t[k][c] || 0) + v;
   }
   return t;
 }
@@ -74,6 +74,8 @@ function tables(rows) {
   out.push('', '## Lost with no cue from the sim (seen only in its state; charge-causes is to name them)', '');
   for (const [k, t] of Object.entries(arm)) if (t.n) out.push(`- ${k}: ${t.noCueRead === t.n ? `${t.noCue} of ${t.began} charges begun (${pct(t.noCue, t.began)}). The sim's debug line: ${top(t.noCueWhat)}` : 'not counted on its own in this run'}.`);
   out.push('', '## Back to Game Design (rulings sections 3 and 4)', '', back.length ? back.map(x => '- ' + x).join('\n') : (all.n ? 'No trigger is met.' : 'Not read.'));
+  out.push('', '## Released charges that were dodged or fell short, and blows that went after a rival who left (rulings section 6)', '');
+  for (const [k, t] of Object.entries(arm)) if (t.n) out.push(`- ${k}: of ${t.letGo} let go, dodged ${t.outcome['missed: dodged'] || 0} (${pct(t.outcome['missed: dodged'] || 0, t.letGo)}), out of reach ${(t.outcome['missed: reach'] || 0) + (t.outcome['let go out of reach'] || 0)} (${pct((t.outcome['missed: reach'] || 0) + (t.outcome['let go out of reach'] || 0), t.letGo)}). Went after him (why he left / how it ended): ${top(t.chase)}.`);
   out.push('', '## What stopped them, and what the ones let go did', '');
   for (const [k, t] of Object.entries(arm)) if (t.n) out.push(`- **${k}.** Stopped by: ${top(t.causes)}. After full: ${top(t.causesAfterFull)}. Let go: ${top(t.outcome)}.`);
   return out.join('\n');

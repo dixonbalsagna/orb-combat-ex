@@ -1,0 +1,36 @@
+--- charge_players.gd
++++ spent_probe.gd
+@@ -25,6 +25,7 @@
+ var m: Dictionary = {}     # the running match's counts
+ var a = null               # the running charge
+ var next_at: int = 30
++var ring: Array = []
+ var met_until: int = -1    # the last tick a flight-strike counter's blow is waited for
+ var rest_rng := RandomNumberGenerator.new()
+ 
+@@ -271,11 +272,25 @@
+ ## Read every tick, a charge open or not: the pad's damage, and a flight strike met by the stick's charge.
+ func _tally(S: SimState, t: int) -> void:
+ 	var me = S.fighters[0]
++	if a != null and int(a.upAt) < 0:
++		var foe = S.fighters[1]
++		if t == int(a.t0):
++			ring = ["t0 ki %.0f gap %.2f foe %s stance %.0f heavyKi %.0f state %s" % [me.ki, _gap(S), str(foe.state), foe.stance, float(DirBrawl.cfg().heavy.ki), str(me.state)]]
++		for l in S.out.feed:
++			ring.append("+%d F %s | %s" % [t - int(a.t0), str(l.tag), str(l.sub)])
++		for e in S.out.fx:
++			if e.type == "cue" and int(e.actor) == 0:
++				ring.append("+%d C %s %s %s" % [t - int(a.t0), str(e.kind), str(e.text), str(e.source)])
++		if not bool(a.spent):
++			for l in S.out.feed:
++				if str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(" vs "):
++					print("RING seed %d ki now %.0f tick %d\n   " % [int(m.seed), me.ki, S.tick] + "\n   ".join(ring))
+ 	for l in S.out.feed:
+ 		# A planned exchange of ours while the control is still held: the hold was answered at once and is no charge. Counted apart, never as begun or stopped.
+ 		if a != null and int(a.upAt) < 0 and not bool(a.spent) and not bool(a.met) and str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(" vs "):
+ 			a.spent = true
+ 			m.spent += 1
++			print("SPENT seed %d tick %d held %d | %s | %s | began %s" % [int(m.seed), t, t - int(a.t0), str(l.tag), str(l.sub), str(a.began)])
+ 			if bool(a.began):
+ 				a.began = false
+ 				m.began -= 1

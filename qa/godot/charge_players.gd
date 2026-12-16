@@ -121,7 +121,7 @@ func _fresh(seed_: int) -> void:
 	met_until = -1
 	rest_rng.seed = seed_ * 7919 + 13
 	m = {"hand": hand, "place": place, "level": level, "seed": seed_, "tries": 0, "began": 0, "full": 0, "letGo": 0, "lost": 0, "lostAfterFull": 0,
-		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0}
+		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0, "chase": {}}
 
 
 func _add(d: Dictionary, k: String) -> void:
@@ -247,6 +247,8 @@ func _outcome(k: String) -> void:
 		return
 	a.done = true
 	_add(m.outcome, k)
+	if a.has("chased"):
+		_add(m.chase, "%s / %s" % [str(a.chased), k])
 
 
 func _close(at_end: String) -> void:
@@ -283,6 +285,9 @@ func _tally(S: SimState, t: int) -> void:
 		if a != null and bool(a.began) and int(a.upAt) >= 0 and str(l.tag) == str(me.name) + " APPROACH ENDS" and str(l.sub) == str(S.fighters[1].name) + "'s signature stops it" and not bool(a.done) and not bool(a.lost):
 			m.sigFlying += 1
 			_outcome("dropped by his signature")
+		# the blow goes after a rival who left (rulings section 6): why he left, kept for its outcome
+		if a != null and str(l.tag) == str(me.name) + "'S BLOW GOES AFTER HIM":
+			a.chased = str(l.sub).get_slice("(", 1).get_slice(")", 0)
 		if hand == "stick" and str(l.tag) == str(me.name) + " COUNTERS THE FLIGHT STRIKE" and str(l.sub) == "with a charged stick strike":
 			m.met += 1
 			met_until = t + 30
@@ -368,7 +373,7 @@ func _read(S: SimState, t: int) -> void:
 			_lose(t, why if why != "" else "lost, no reason given")
 		if not holding:
 			if how == 4:
-				_outcome("missed")
+				_outcome("missed: " + why if why == "dodged" or why == "reach" else "missed")
 			elif how == 3 and why == "brawl signature" and not bool(a.done) and not bool(a.lost) and bool(a.began):
 				m.sigBrawl += 1
 				_outcome("dropped by his signature")

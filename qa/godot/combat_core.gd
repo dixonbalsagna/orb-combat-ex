@@ -21,7 +21,7 @@ var _gone: Array = [0, 0]               # ticks a side's open charge has been no
 
 
 func start() -> void:
-	_m = {"len": 0.0, "grabs": [], "clinch": [0, 0], "charges": [], "approachStopped": [0, 0], "gathers": [], "beamFire": [0, 0], "beamOut": [], "struggles": [], "away": [0, 0], "awayByPos": [0, 0], "far": 0, "free": [0, 0], "ticks": 0, "trace": [],
+	_m = {"len": 0.0, "grabs": [], "clinch": [0, 0], "charges": [], "approachStopped": [0, 0], "gathers": [], "beamFire": [0, 0], "beamOut": [], "struggles": [], "away": [0, 0], "awayByPos": [0, 0], "far": 0, "free": [0, 0], "ticks": 0, "trace": [], "planned": [0, 0],
 		"feed": {"reaches": 0, "catchStopped": 0, "arrow": {}}}
 	_charge = [null, null]
 	_gather = [null, null]
@@ -44,6 +44,10 @@ func feed(S: SimState) -> void:
 			_m.feed.reaches += 1
 		elif s.contains("CATCH STOPPED"):
 			_m.feed.catchStopped += 1
+		# a planned exchange a fighter starts: the feed line "<name> <KIND> vs <stance>" (the rule charge_players.gd counts a spent hold by)
+		for i in range(2):
+			if str(l.tag).begins_with(str(S.fighters[i].name) + " ") and str(l.tag).contains(" vs "):
+				_m.planned[i] += 1
 		var at: int = s.find(" → ")
 		if at >= 0:
 			var k: String = s.substr(at + 3).get_slice(" ", 0)
@@ -127,6 +131,8 @@ func feed(S: SimState) -> void:
 	for en in ends:
 		var who: int = en[0]
 		var how: int = en[1]
+		if _charge[who] == null:
+			continue   # a second end for the same charge on the same tick: the first one stands
 		var c: Dictionary = _charge[who]
 		c.end = t
 		c.how = ["dropped himself (%s)" % String(en[2]), "released", "stopped by a blow" + ((" (%s)" % String(en[2])) if String(en[2]) != "" else ""), "lost (%s)" % (String(en[2]) if String(en[2]) != "" else "stagger or brawl end"), "missed", "let go out of reach outside the brawl", "dropped by his own dodge or guard outside the brawl"][how] if how >= 0 and how <= 6 else "?"   # the reason: "stagger", "brawl <how it ended>" or "taken back"

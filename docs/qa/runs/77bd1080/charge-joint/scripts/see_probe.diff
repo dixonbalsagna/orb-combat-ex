@@ -1,0 +1,38 @@
+--- charge_players.gd
++++ see_probe.gd
+@@ -25,6 +25,7 @@
+ var m: Dictionary = {}     # the running match's counts
+ var a = null               # the running charge
+ var next_at: int = 30
++var see: Dictionary = {}
+ var met_until: int = -1    # the last tick a flight-strike counter's blow is waited for
+ var rest_rng := RandomNumberGenerator.new()
+ 
+@@ -90,7 +91,8 @@
+ 		_close("the match ended")
+ 		m.result = result
+ 		m.sec = snappedf(float(S.tick) / 60.0, 0.1)
+-		print("CHG " + JSON.stringify(m))
++		print("SEE hand %s place %s seed %d tries %d began %d full %d letGo %d | %s | %s" % [hand, place, int(m.seed), int(m.tries), int(m.began), int(m.full), int(m.letGo), JSON.stringify(see), JSON.stringify(m.outcome)])
++		see = {}
+ 		for k in held.keys():
+ 			hub.pad_button(0, k, false)
+ 		SimCore.dispose(S)
+@@ -272,6 +274,8 @@
+ func _tally(S: SimState, t: int) -> void:
+ 	var me = S.fighters[0]
+ 	for l in S.out.feed:
++		if str(l.tag) == str(S.fighters[1].name) + " SLIPS THE RELEASE":
++			see["slip" if str(l.sub).ends_with("meets nothing") else "slip_no_frames"] = int(see.get("slip" if str(l.sub).ends_with("meets nothing") else "slip_no_frames", 0)) + 1
+ 		# A planned exchange of ours while the control is still held: the hold was answered at once and is no charge. Counted apart, never as begun or stopped.
+ 		if a != null and int(a.upAt) < 0 and not bool(a.spent) and not bool(a.met) and str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(" vs "):
+ 			a.spent = true
+@@ -301,6 +305,8 @@
+ 					m.metBeforeFull += 1
+ 				_add(m.outcome, "met a flight strike")
+ 	for e in S.out.fx:
++		if e.type == "cue" and int(e.actor) == 1 and str(e.kind) == "grapple_catch" and str(e.text) == "tell":
++			see["grab_tells"] = int(see.get("grab_tells", 0)) + 1
+ 		if e.type == "damage" and int(e.attacker) == 0 and int(e.victim) == 1:
+ 			m.dmg += float(e.amount)
+ 			if met_until >= t:   # the counter's own blow: it is sure, and lands within a tick or a hit freeze

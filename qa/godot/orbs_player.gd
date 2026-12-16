@@ -170,6 +170,7 @@ func _make(seed_: int, arm: String, solo: bool = false) -> SimState:
 	held = [{}, {}]
 	var su: Dictionary = QaPlanet.setup(seed_, hub.setup())
 	su["intro"] = false
+	su["horde"] = false   # one on one: in Orb's state a setup that names no mode plays a Pile-On
 	if ai_level != "":
 		su["aiLevel"] = ai_level
 	if flee_set != "":

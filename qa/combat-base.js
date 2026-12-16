@@ -43,6 +43,7 @@ row('computer grab tries begun while the player was winding or charging a heavy'
 row('... while the player was gathering a stick beam', (ms) => pct(grabs(ms, 1).filter((g) => g[4]).length, grabs(ms, 1).length));
 row('grab tries begun farther than 0.6 BH past contact (as the catch measures), both sides', (ms) => { const all = ms.flatMap((m) => m.grabs); return pct(all.filter((g) => g[2] > 0.6).length, all.length); });
 row('two tries by one fighter inside 180 ticks: computer', (ms) => { const s = spacing(ms, 1); return pct(s.filter((d) => d < 180).length, s.length) + (s.length ? `; shortest ${Math.min(...s)}` : ''); });
+row('planned exchanges a minute the scripted player starts / the computer starts', (ms) => (ms.every((m) => m.planned) ? `${rate(ms, (m) => m.planned[0])} / ${rate(ms, (m) => m.planned[1])}` : 'not counted'));
 row('**CHARGES** player heavies wound (a match)', (ms) => `${charges(ms, 0).length} (${(charges(ms, 0).length / ms.length).toFixed(1)})`);
 row('... reached the charge flash', (ms) => pct(charges(ms, 0).filter((c) => c.flash).length, charges(ms, 0).length));
 row('... released', (ms) => pct(charges(ms, 0).filter((c) => c.how === 'released').length, charges(ms, 0).length));
