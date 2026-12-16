@@ -1,0 +1,22 @@
+# python rear_sum.py <log> ...: the rear-third count from pile_rear.gd's PILE lines, a block per log (medians over the runs, a minute of run time)
+import sys, json, statistics as st
+def med(a): return st.median(a) if a else float('nan')
+for path in sys.argv[1:]:
+    rs = [json.loads(l[5:]) for l in open(path, encoding='utf-8', errors='replace') if l.startswith('PILE {')]
+    if not rs:
+        print(path, 'no runs'); continue
+    n = len(rs[0]['lost'])
+    mins = [r['runT'] / 3600.0 for r in rs]
+    print('== %s: %d runs, %s, run %.2f min (%.2f to %.2f), wave %s, body lost %s' % (path.split('/')[-1], len(rs), 'two players' if n == 2 else 'one player', med(mins), min(mins), max(mins),
+          sorted(r['wave'] for r in rs), ' / '.join('%d%%' % round(100 * med([r['lost'][s] for r in rs])) for s in range(n))))
+    for s in range(n):
+        row = {}
+        for k in ('all', 'cue', 'above', 'cone', 'rear', 'left5', 'left8', 'left10'):
+            v = [r['rear'][k][s] / m for r, m in zip(rs, mins)]
+            row[k] = (med(v), min(v), max(v))
+        print('  player %d a minute (median, range): swings %.1f; today\'s warning %.1f (%.1f of them above, below or beside); rear third %.1f; within 4 bh %.1f (%.1f to %.1f); left with a gap of 5 s %.1f, 8 s %.1f (%.1f to %.1f), 10 s %.1f'
+              % (s + 1, row['all'][0], row['cue'][0], row['above'][0], row['cone'][0], row['rear'][0], row['rear'][1], row['rear'][2], row['left5'][0], row['left8'][0], row['left8'][1], row['left8'][2], row['left10'][0]))
+        print('    share of time with a body in the rear third within 4 bh: %d%%' % round(100 * med([r['rear']['anyShare'][s] for r in rs])))
+    print('  a stay in the rear third within 4 bh, ticks (median of the runs\'): median %d, 75%% %d, 90%% %d, longest %d; stays a run %d' % (
+          med([r['rear']['stayMed'] for r in rs]), med([r['rear']['stay75'] for r in rs]), med([r['rear']['stay90'] for r in rs]), max(r['rear']['stayMax'] for r in rs), med([r['rear']['stays'] for r in rs])))
+    print('  rear-third swings\' distance, bh: median %.1f, 75%% %.1f, 90%% %.1f' % (med([r['rear']['dsMed'] for r in rs]), med([r['rear']['ds75'] for r in rs]), med([r['rear']['ds90'] for r in rs])))

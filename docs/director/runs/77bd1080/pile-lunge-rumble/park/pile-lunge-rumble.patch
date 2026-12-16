@@ -1,0 +1,175 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 4aca312d1..7e5a7d20f 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -670,13 +670,17 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
+ 	var d: float = DirBands.dist(A, M)
+ 	var lead: int = _lead(w)
+ 	A.hd.t = S.tick   # in reach: the step in at once, following the body, timed to land on the weight's own tick (a circling body moves 560 units in a medium's 12)
++	var gap: int = -1   # a lunge's gap in whole body heights (horde_lunge, below); -1, a step in
+ 	if d > _offset() * 1.5:
+ 		var fl: int = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), int(_lungeCfg().maxTicks))
+ 		A.hd.t = S.tick + _lungeWind(w)   # the lunge's wind-up, then the flight (_fly)
+ 		lead = _lungeWind(w) + fl
++		gap = int(d / DirBands.BH)
+ 	A.hd.at = S.tick + lead
+ 	A.hd.w = w
+ 	SimFx.cue(S, A, "horde_blow", "start", String(M.keys))
++	if gap >= 0:
++		SimFx.cue(S, A, "horde_lunge", str(gap), "")   # a lunge's close, said at the press as a Versus close is felt: Controls' pad surge (close_surge from haptics.hordeLunge.minBh). Not a "rush" event, which starts views and sounds a Pile-On lunge must not; the step in says nothing
+ 
+ 
+ ## The lunge's flight: a rush to beside its mark, on the side it came from, timed to land on the blow's tick.
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 95cb9b812..134efe808 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -21,7 +21,7 @@ extends SceneTree
+ ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -4397,3 +4397,139 @@ func _t26() -> void:
+ 	SimHorde.data().play["entryEaseTicks"] = 0
+ 	ok(missed == 0, "T26 entryEaseTicks, the last tick: on %d clocks of a run (to %.0f s), 0.37 left with one tick to go, the end step puts the body on its place (missed %d, the first at %.2f s)" % [nClk, clk, missed, firstMiss])
+ 	ok(stuck.is_empty() and worst <= int(got[8].ticks) + 1, "T26 entryEaseTicks, the late clock: at 8, %d entrances on a run's own clocks from 5 s to 11.6 minutes each arrive within %d ticks (the longest %d; still arriving after 80: %d, at %s s)" % [clocks.size(), int(got[8].ticks) + 1, worst, stuck.size(), str(stuck.slice(0, 8))])
++
++
++## T27 (Controls' spec, docs/controls/pending/pile-lunge-rumble/README.md; the EP's go of 15 December): a seat's lunge with a wind-up says
++## horde_lunge at the press, its text the gap in whole body heights, so the pad can surge as a Versus close does; a step in says nothing.
++## The lunge still sends no "rush" event (views and sounds read that one), and no pack body ever says horde_lunge.
++func _t27() -> void:
++	print("-- T27: a lunge's close is said at the press (horde_lunge)")
++	var S0: SimState = _t7match()
++	var reach: float = DirHorde.lungeReach(S0)   # (the data's, as a match reads it)
++	SimCore.dispose(S0)
++	for bh in [0.9, 2.0, 3.5, 6.0]:
++		if bh * BHU < reach:
++			_t27one(bh)
++	_t27run()
++
++
++## Seat 0 presses X once at a still body `bh` body heights ahead, through DirHorde._throw as the pad's press does.
++func _t27one(bh: float) -> void:
++	var tag: String = "T27 at %.1f bh" % bh
++	var S: SimState = _t7match()
++	var A = S.fighters[0]
++	var M = null
++	for _t in range(900):
++		for k in range(SimHorde.seats, S.fighters.size()):
++			if M == null and not S.fighters[k].out and S.fighters[k].hd.phase == 2:
++				M = S.fighters[k]
++		if M != null:
++			break
++		_t7step(S, 1)
++	ok(M != null, "%s: a pack body in the fight" % tag)
++	if M == null:
++		SimCore.dispose(S)
++		return
++	for k in range(SimHorde.seats, S.fighters.size()):
++		if S.fighters[k].hd.phase == 3:
++			DirHorde._spoil(S, S.fighters[k])
++	for i in range(S.horde.lane.size()):
++		S.horde.lane[i] = S.tick + 100000   # (the check's: no pack blow comes due on the seats, so none spoils the lunge)
++	M.hd.phase = 5   # still while the seat presses (reeling, no input)
++	M.hd.t = S.tick + 100000
++	M.vx = 0.0
++	M.vy = 0.0
++	M.rush = null
++	A.x = SimWrap.wrap(M.x - bh * BHU)
++	A.y = M.y
++	A.face = 1.0
++	A.vx = 0.0
++	A.vy = 0.0
++	A.state = "free"
++	A.rush = null
++	A.hd.at = 0
++	A.hd.buf = 0
++	S.out.fx.clear()
++	DirHorde._throw(S, A, 1)
++	M = DirBrawl.rivalOf(S, A)
++	var mi: int = S.fighters.find(M)
++	var d: float = DirBands.dist(A, M)
++	var lunge: bool = d > DirHorde._offset() * 1.5
++	var said: Array = []
++	var startAt: int = -1
++	for j in range(S.out.fx.size()):
++		var e = S.out.fx[j]
++		if e.type == "cue" and String(e.kind) == "horde_lunge":
++			said.append([int(e.actor), String(e.text), j])
++		elif e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "start" and int(e.actor) == 0:
++			startAt = j
++	S.out.fx.clear()
++	var later: int = 0
++	var rush: int = 0
++	var hit: bool = false
++	for _t in range(60):
++		A.hp = A.maxhp
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_lunge":
++				later += 1
++			elif e.type == "rush" and int(e.actor) == 0:
++				rush += 1
++			elif e.type == "damage" and int(e.victim) == mi and int(e.attacker) == 0:
++				hit = true
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if hit:
++			break
++	if lunge:
++		ok(said.size() == 1 and int(said[0][0]) == 0 and String(said[0][1]) == str(int(d / BHU)) and startAt >= 0 and int(said[0][2]) > startAt,
++			"%s: a lunge (%.0f u, past the step in's %.0f): horde_lunge said once at the press, seat 0's, text %s (the gap in whole body heights), after the blow's start (%s)" % [tag, d, DirHorde._offset() * 1.5, str(int(d / BHU)), str(said)])
++	else:
++		ok(said.is_empty() and startAt >= 0, "%s: a step in (%.0f u, inside %.0f): no horde_lunge (%s), the blow started" % [tag, d, DirHorde._offset() * 1.5, str(said)])
++	ok(later == 0 and rush == 0 and hit, "%s: nothing more said as it flies (horde_lunge %d), no rush event (%d), and the blow lands, a hit (%s)" % [tag, later, rush, str(hit)])
++	SimCore.dispose(S)
++
++
++## A minute of the scripted hunter on seat 0 (X, then X, Y and B): every horde_lunge comes with that seat's blow start on the same tick, its gap
++## at least 1 bh and inside the lunge's reach; no pack body says it; and no seat sends a rush event.
++func _t27run() -> void:
++	for mix in ["x", "xyb"]:
++		var S: SimState = _t7match()
++		var reachBh: int = int(DirHorde.lungeReach(S) / BHU)
++		var lunges: int = 0
++		var starts: int = 0
++		var bad: Array = []
++		var pack: int = 0
++		var rush: int = 0
++		var gaps: Dictionary = {}
++		for t in range(3600):
++			for s in range(SimHorde.seats):
++				S.fighters[s].hp = S.fighters[s].maxhp
++			SimCore.step(S, [_hunter(S, 0, t, mix), null if S.fighters[1].ai != null else SimIntent.new(), null, null, null])
++			var started: Dictionary = {}
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "start":
++					started[int(e.actor)] = true
++					if int(e.actor) == 0:
++						starts += 1
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_lunge":
++					var a: int = int(e.actor)
++					if a >= SimHorde.seats:
++						pack += 1
++						continue
++					lunges += 1
++					var g: int = int(String(e.text))
++					gaps[g] = int(gaps.get(g, 0)) + 1
++					if not started.has(a) or g < 1 or g > reachBh:
++						bad.append([S.tick, a, String(e.text)])
++				elif e.type == "rush" and int(e.actor) >= 0 and int(e.actor) < SimHorde.seats:
++					rush += 1
++			S.out.fx.clear()
++			S.out.feed.clear()
++		var ks: Array = gaps.keys()
++		ks.sort()
++		var hist: Array = ks.map(func(k): return "%d bh %d" % [k, int(gaps[k])])
++		ok(lunges > 0 and lunges < starts and bad.is_empty() and pack == 0 and rush == 0,
++			"T27 seeded (%s): %d horde_lunge of %d blows started in a minute (the rest step in), each with its blow's start, 1 to %d bh (%s); wrong %s; from the pack %d; rush events from a seat %d" % [mix, lunges, starts, reachBh, ", ".join(hist), str(bad.slice(0, 4)), pack, rush])
++		SimCore.dispose(S)

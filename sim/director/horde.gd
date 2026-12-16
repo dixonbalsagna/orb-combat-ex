@@ -670,13 +670,17 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
 	var d: float = DirBands.dist(A, M)
 	var lead: int = _lead(w)
 	A.hd.t = S.tick   # in reach: the step in at once, following the body, timed to land on the weight's own tick (a circling body moves 560 units in a medium's 12)
+	var gap: int = -1   # a lunge's gap in whole body heights (horde_lunge, below); -1, a step in
 	if d > _offset() * 1.5:
 		var fl: int = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), int(_lungeCfg().maxTicks))
 		A.hd.t = S.tick + _lungeWind(w)   # the lunge's wind-up, then the flight (_fly)
 		lead = _lungeWind(w) + fl
+		gap = int(d / DirBands.BH)
 	A.hd.at = S.tick + lead
 	A.hd.w = w
 	SimFx.cue(S, A, "horde_blow", "start", String(M.keys))
+	if gap >= 0:
+		SimFx.cue(S, A, "horde_lunge", str(gap), "")   # a lunge's close, said at the press as a Versus close is felt: Controls' pad surge (close_surge from haptics.hordeLunge.minBh). Not a "rush" event, which starts views and sounds a Pile-On lunge must not; the step in says nothing
 
 
 ## The lunge's flight: a rush to beside its mark, on the side it came from, timed to land on the blow's tick.
