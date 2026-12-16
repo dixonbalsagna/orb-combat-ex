@@ -1020,9 +1020,9 @@ jobs:
 
   # A fifth job for Orb's full state (2026-12-15): orb-state-d is at about 26 of its 30 minutes with render determinism, and Controls' input tests are about 4 more on a runner (Controls' own count: 294 s in all for 44 of them on their PC, 51 now, 3 at a time, so about 2 minutes there and about twice that here). A new check in Orb's state goes here.
   orb-state-e:
-    name: Orb's full state 5 (Controls' input tests, LAN cards)
+    name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; estimate, to be re-measured: about 4 for the 51 tests (3 at a time), about 3 for the LAN cards check and its control (66 s each way in Orb's state on Netcode's PC, so about twice that on a runner at most), plus set-up (checkout, Godot, import) about 4: about 11
+    timeout-minutes: 30   # budget 20 min; measured 7 with the input tests and the LAN cards (runs 49668224694, 49682756234, 49702701373); the VFX effects check joins 2026-12-15 (273 to 290 s on those runs on main's data, and about as long in Orb's state): about 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1044,6 +1044,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'
       - name: "LAN cards on the link, in Orb's state, negative control (the states held back, the cards must miss them)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd -- --negative-control'
+      # VFX's effects check again, here with every trial row and the three --lan rows on: in this state it once failed 35 rows from its own setup (615891976) with nothing to show it. 338 s in this state on Tools' PC at below-normal priority.
+      - name: "VFX effects check, in Orb's state (the effects that have no picture test; VFX; about 5 min)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
@@ -1395,7 +1398,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, net, net-b, net-2, net-3, net-4, net-5, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
