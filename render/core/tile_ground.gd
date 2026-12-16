@@ -35,12 +35,15 @@ static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles e
 static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
+static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
+static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
 
 const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
 const EASE: int = 20
 const HOLD: int = 40
 const MAX_TILES: int = 512
+const PLANET_LINE_N: int = 128         # F2: the sight line's points (64 about the camera without it)
 
 var pane: PaneWorld
 var field: RenderTileField
@@ -68,6 +71,8 @@ var _prof_at := PackedVector3Array()   # ... where its points were,
 var _prof_u: float = NAN               # ... the camera's place on the kept line (RenderLineMarks; NAN: the line was turning, and the store was asked),
 var _prof_half: float = 0.0            # ... how far it reached either side,
 var _prof_seq: int = -1                # ... and the last change of the line's ground it had
+var _prof_o: float = 0.0               # F2 (planet_line): the first point's place on the line, and the spacing (0: the points are about the camera, as before)
+var _prof_d: float = 0.0
 var line_reads: int = 0                # the times it was read (the checks)
 var _fill_at: int = 0
 var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
@@ -195,8 +200,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_turn_sent = turned
 		if pane._sky_mat != null:
 			pane._sky_mat.set_shader_parameter("sky_turn", deg_to_rad(turned))
-	var cam_d: float = pane.cam_rig.position.z
-	var cam_h: float = maxf(pane.cam_rig.position.y, 1.0)
+	var lens: Vector3 = pane.lens if steady_lens else pane.cam_rig.position   # F1: the tiles' choice without the shake too
+	var cam_d: float = lens.z
+	var cam_h: float = maxf(lens.y, 1.0)
 	mat.set_shader_parameter("pv", _pv)
 	mat.set_shader_parameter("pv0", _pv0)
 	mat.set_shader_parameter("pvp", _pvp)
@@ -249,6 +255,20 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 	var due: bool = _prof_wait <= 0 or along > RenderLook.TILE_PROFILE_MOVE
 	if not (S.swing != null and S.swing.active):
 		due = (due and not field.field_world) or along > RenderLook.FORE_PROFILE_STEP or absf(width - _prof_w) > RenderLook.FORE_PROFILE_ZOOM * width or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
+	# F2 (planet_line): the points are the planet's, a whole spacing apart from a snapped start, so the line is read again only when its window
+	# moves a whole spacing, its spacing changes, the heading turns or the ground changed (an edit after the camera has moved at all is read again,
+	# as before: a rollback's records in the same places are only seen that way). NAN: the points about the camera, as before (in a swing, or for
+	# the frame the kept line is laid again).
+	var lu: float = _line_u(S, cam_x) if planet_line and not (S.swing != null and S.swing.active) else NAN
+	if not is_nan(lu):
+		var step: float = _line_step(width)
+		var o: float = floor((lu - 1.4 * width) / step) * step
+		due = o != _prof_o or step != _prof_d or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
+		_prof_o = o
+		_prof_d = step
+	elif _prof_d > 0.0:
+		_prof_d = 0.0
+		due = true
 	if due:
 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
 		_prof_x = cam_x
@@ -256,7 +276,10 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_prof_n = int(S.storeN)
 		_prof_v = field.version
 		_prof_hd = _hd
-		_profile(S, cam_x, width)
+		_profile(S, cam_x, width, lu)
+	if _prof_d > 0.0:   # F2: the shader reads by where the camera is now
+		mat.set_shader_parameter("plane_o", _prof_o - lu)
+		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
 	_cull_chunks(cam_x, cam_h, reff)
 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
 	var hz: float = -tan(acos(reff / (reff + cam_h)))
@@ -791,20 +814,29 @@ func _line_edited(S: SimState, moved: bool) -> bool:
 
 
 ## The line's own ground in view, 64 points: the foreground rule's sight lines end on it.
-func _profile(S: SimState, cam_x: float, width: float) -> void:
+func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	var half: float = width * 1.4
 	var marks: bool = field.field_world and int(S.storeN) > 0
 	var u0: float = NAN
 	if field.field_world:
-		u0 = field.line.place(S, _pv, _hd)
+		u0 = lu if _prof_d > 0.0 else field.line.place(S, _pv, _hd)
 		field.line.room = RenderLook.FORE_PROFILE_FRESH
 	_prof_u = u0
 	_prof_half = half
+	var n: int = 64
+	if _prof_d > 0.0:   # F2: 128 points, never further apart than the 64 about the camera were; the window's middle and reach on the line, for _line_edited
+		n = PLANET_LINE_N
+		half = 0.5 * float(n - 1) * _prof_d
+		_prof_u = _prof_o + half if field.field_world else NAN
+		_prof_half = half
+	if _prof.size() != n:
+		_prof.resize(n)
+		_prof_rows.resize(n * 5)
 	_prof_seq = field.line.seq
-	_prof_at.resize(64)
+	_prof_at.resize(n)
 	line_reads += 1
-	for k in range(64):
-		var along: float = lerpf(-half, half, float(k) / 63.0)
+	for k in range(n):
+		var along: float = lerpf(-half, half, float(k) / 63.0) if _prof_d <= 0.0 else _prof_o + float(k) * _prof_d - lu
 		var a: float = along / field.R
 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
 		var h: float = field.height_at(pd)
@@ -818,21 +850,44 @@ func _profile(S: SimState, cam_x: float, width: float) -> void:
 			if not marks:
 				_prof[k] = h
 			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
-				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, u0 + along, pd), 0.0)
+				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 else u0 + along, pd), 0.0)
 		else:
 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
-	for k in range(64):
+	for k in range(n):
 		_prof_rows[k] = _prof[k]
 	for r in range(1, 5):
 		var w: int = 1 << (r - 1)
-		for k in range(64):
+		for k in range(n):
 			var lo: float = _prof[k]
-			for q in range(maxi(k - w, 0), mini(k + w, 63) + 1):
+			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
 				lo = minf(lo, _prof[q])
-			_prof_rows[r * 64 + k] = lo
-	_prof_img.set_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
-	_prof_tex.update(_prof_img)
+			_prof_rows[r * n + k] = lo
+	if _prof_img.get_width() != n:   # F2 on or off: the texture's size changes with the count
+		_prof_img = Image.create_from_data(n, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+		_prof_tex.set_image(_prof_img)
+	else:
+		_prof_img.set_data(n, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+		_prof_tex.update(_prof_img)
 	mat.set_shader_parameter("plane_span", half)
+	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
+	water_mat.set_shader_parameter("plane_d", _prof_d)
+
+
+## F2: the camera's place on the line the sight line's points are fixed to: the kept line's own (RenderLineMarks; NAN for the frame it's laid
+## again), or the strip's x off a field world.
+func _line_u(S: SimState, cam_x: float) -> float:
+	if field.field_world:
+		return field.line.place(S, _pv, _hd)
+	return cam_x
+
+
+## F2: the spacing of the line's points for a view this wide: a power of two that keeps the 64 points over 1.4 widths either side, kept while the
+## view needs more than RenderLook.PLANET_LINE_KEEP of it, so a zoom changes it only now and then.
+func _line_step(width: float) -> float:
+	var need: float = 2.8 * width / float(PLANET_LINE_N - 2)
+	if _prof_d > 0.0 and need <= _prof_d and need > _prof_d * RenderLook.PLANET_LINE_KEEP:
+		return _prof_d
+	return maxf(pow(2.0, ceil(log(need) / log(2.0))), RenderLineMarks.STEP)
 
 
 ## What the mesh draws at planet direction d (Camera's drawn-ground sampler, GW1c): the tile field's ground there under the foreground rule, from the
@@ -866,6 +921,9 @@ func fore_at(y: float, p: Vector2) -> float:
 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
 	var t: float = minf(p.y / fc.z, 0.95)
 	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
+	var pdv = mat.get_shader_parameter("plane_d")
+	if pdv != null and float(pdv) > 0.0:   # F2: the points fixed to the planet
+		pu = clampf((p.x / (1.0 - t) - float(mat.get_shader_parameter("plane_o"))) / float(pdv), 0.0, float(_prof.size() - 1))
 	var ua: int = int(pu)
-	var pl: float = lerpf(_prof[ua], _prof[mini(ua + 1, 63)], pu - float(ua))
+	var pl: float = lerpf(_prof[ua], _prof[mini(ua + 1, _prof.size() - 1)], pu - float(ua))
 	return minf(y, lerpf(pl, fc.y, t) - drop * p.y)

@@ -14,6 +14,8 @@ uniform vec3 sdp = vec3(0.0, 0.0, 1.0);
 uniform float strip_x = 0.0;
 uniform sampler2D plane_tex : filter_nearest, repeat_disable;
 uniform float plane_span = 3000.0;
+uniform float plane_o = 0.0;      // F2 (RenderTileGround.planet_line): the first point's place along the line from the camera, and the spacing; 0: about the camera over plane_span
+uniform float plane_d = 0.0;
 uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
 uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
 uniform vec4 cb_a[16];             // its planet direction, its radius
@@ -145,19 +147,20 @@ float tile_fore(float y, vec2 p) {
 		return y;
 	}
 	float t = min(p.y / fore_cam.z, 0.95);
-	float pu = clamp((p.x / (1.0 - t) + plane_span) / (2.0 * plane_span), 0.0, 1.0) * 63.0;
+	int um = plane_d > 0.0 ? textureSize(plane_tex, 0).x - 1 : 63;   // F2: 128 points
+	float pu = plane_d > 0.0 ? clamp((p.x / (1.0 - t) - plane_o) / plane_d, 0.0, float(um)) : clamp((p.x / (1.0 - t) + plane_span) / (2.0 * plane_span), 0.0, 1.0) * 63.0;
 	int ua = int(pu);
 	// near the lens a vertex's step spans many of the profile's points (the read is at p.x / (1 - t)): read the lowest within a window that
 	// grows with that spread (rows 1 to 4: 1, 2, 4, 8 points either side; RenderTileGround._profile), so neighbours agree and nothing folds
 	int pr = clamp(int(floor(log2(1.0 / (1.0 - t)) + 0.5)), 0, 4);
-	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), pr), 0).r, pu - float(ua));
+	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), pr), 0).r, pu - float(ua));
 	if (fore_relief > 0.5) {
 		// the window rows blended by depth, not one chosen: a mesh row and the next read one line, and the cap's edge doesn't fold into teeth
 		float lv = clamp(log2(1.0 / (1.0 - t)), 0.0, 4.0);
 		int r0 = int(floor(lv));
 		int r1 = min(r0 + 1, 4);
-		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), r0), 0).r, pu - float(ua));
-		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), r1), 0).r, pu - float(ua));
+		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r0), 0).r, pu - float(ua));
+		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r1), 0).r, pu - float(ua));
 		pl = mix(a0, a1, lv - float(r0));
 	}
 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever

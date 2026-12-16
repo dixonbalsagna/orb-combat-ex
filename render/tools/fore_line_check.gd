@@ -161,6 +161,7 @@ func _run() -> void:
 	# the camera still: the tiles' work in hand runs out first
 	_ok(_settle(tg), "the ground in hand settles with the camera still")
 	tg._prof_x += 64.0   # the line read where the camera stands: one that stopped within a step of the last read has it read again at the next edit, wherever that is (_line_edited)
+	tg._prof_o = NAN   # the same forced read with RenderTileGround.planet_line, whose line is read again by its window, not by travel
 	_again(tg, 1)
 	_ok(_again(tg, 60) == 0, "still: no read while nothing changes")
 	var pv: Vector3 = tg._pv
@@ -196,6 +197,7 @@ func _run() -> void:
 	_ok(got == 1 and e6 <= ERR_WORST, "again: the record that supersedes it gives the ground back at the next frame (%d read, worst %.3f units)" % [got, e6])
 	_settle(tg)
 	tg._prof_x += 64.0   # as the camera's next move would: the line read once more, so every column it stands on is kept
+	tg._prof_o = NAN   # the same forced read with RenderTileGround.planet_line, whose line is read again by its window, not by travel
 	_again(tg, 1)
 	S.store = keep
 	S.storeN = keep_n
@@ -204,13 +206,16 @@ func _run() -> void:
 	_crater(S, tg._prof_at[44], 140.0, 70.0)
 	var held: int = 0
 	tg.field.line.sync(S)
-	for k in range(64):
-		held += 0 if is_nan(tg.field.line._m[posmod(int(floor((tg._prof_u + lerpf(-tg._prof_half, tg._prof_half, float(k) / 63.0)) / RenderLineMarks.STEP)), tg.field.line._nc)]) else 1
+	var npts: int = tg._prof.size()   # 64 about the camera; 128 fixed to the planet with RenderTileGround.planet_line, read where they lie
+	for k in range(npts):
+		var uk: float = (tg._prof_o + float(k) * tg._prof_d) if tg._prof_d > 0.0 else tg._prof_u + lerpf(-tg._prof_half, tg._prof_half, float(k) / 63.0)
+		held += 0 if is_nan(tg.field.line._m[posmod(int(floor(uk / RenderLineMarks.STEP)), tg.field.line._nc)]) else 1
 	tg._prof_x += 64.0
+	tg._prof_o = NAN   # the same forced read with RenderTileGround.planet_line, whose line is read again by its window, not by travel
 	got = _again(tg, 1)
 	var e7: float = _worst(_errors(tg, S))
 	_ok(got == 1 and e7 <= ERR_WORST, "rollback: other records in the same places are read (worst %.3f units)" % e7)
-	_ok(held > 24 and held < 64, "rollback: ... and the line away from them is kept (%d of 64 points)" % held)
+	_ok(held > 24 and held < npts, "rollback: ... and the line away from them is kept (%d of %d points)" % [held, npts])
 	_settle(tg)
 	var fr = S.frame
 	var t2: Vector3 = (Vector3(fr.tx, fr.ty, fr.tz) * cos(0.3) + Vector3(fr.px, fr.py, fr.pz).cross(Vector3(fr.tx, fr.ty, fr.tz)) * sin(0.3)).normalized()

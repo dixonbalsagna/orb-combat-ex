@@ -4,6 +4,13 @@ Rendering, 2026-12-15. Orb's words are in `docs/ep/reviews/orb-playtest-2026-12-
 
 This read is from the code only. No Godot runs were allowed while Orb might still be playing, so the probe below is still owed and confirms the order of the causes.
 
+**Measured, the same night.** The park is `docs/rendering/pending/crater-still/`. The probe and its numbers are in its README. What it changed in this read:
+- Cause 2, the sight line sampled at points that travel with the camera, is the quiver. Fixing the points to the planet (F2) cuts a still crater's movement in front of the fighters from 3.1 px a frame at the median (18 px at 99 in 100) to 0.6 px (2.9 px).
+- Cause 1, the shake, is small near the fighters: 0.5 px.
+- Cause 4, the bowl list, never happened.
+- The pale strips are not the ground's own colour. VFX's crack strips stand off the ground in front of the fighters because of how they are draped (`render/vfx/crack_mesh.gd:46-50`). Holding them under the sight line changed nothing visible, so F3 is not in the park.
+- **Correction:** Art's crater look is **on** in Orb's build, not off as the F3 row below said. `main.gd:300` sets it on unless the word `nocraterlook` is given, and Orb's build is started with no words.
+
 ## The cause
 
 Orb's build draws the ground with the tile globe (`main.gd:271`: on unless `--notiles`). A dug crater on that ground is fixed to the planet: its bowl is worked out from where it lies (`tile_read.gdshaderinc` `tile_bowls`), and the strip's rows are keyed to world columns. Behind the fighter plane, nothing in the crater moves when the camera moves.

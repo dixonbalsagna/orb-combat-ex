@@ -18,6 +18,7 @@ const OCCL_STUB := 1     # the building cut down to a low stub
 
 var mats := RenderMats.new()
 var cam_rig := CameraRig.new()
+var lens := Vector3.ZERO          # the lens the ground's sight line starts from: the rig's, less the shake with RenderTileGround.steady_lens (F1)
 var env := WorldEnvironment.new()
 var planet := PlanetView.new()
 var fighters_root := Node3D.new()
@@ -246,7 +247,13 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	planet.set_crowd_near(S.depthOn)
 	_pan_haze(host, a, cam_x, vp)
 	_sky_drive(host, a, cam_x)
-	planet.set_camera(cam_rig.position)
+	lens = cam_rig.position
+	if RenderTileGround.steady_lens and jitter != Vector2.ZERO:
+		# F1: CameraRig.frame's shake offset taken back out: the ground's sight line (and the tiles' choice) from the lens the shake moves
+		var pr: float = deg_to_rad(pitch)
+		var oy: float = jitter.y / cam.z
+		lens -= Vector3(-jitter.x / cam.z, oy * cos(pr), -oy * sin(pr))
+	planet.set_camera(lens)
 	_fore_low(host, a, cam_x, vp)
 	planet.set_calm(flash_calm)
 	planet.set_apart(apart)

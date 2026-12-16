@@ -1,0 +1,578 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 960a52a..e2e1f5d 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -684,6 +684,17 @@ const FORE_RELIEF: bool = true
+ const FORE_TONE_K: float = 0.55
+ const FORE_TONE_RAMP: float = 240.0
+ const FORE_FLAT_SPAN: float = 60.0
++## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
++## Two fixes, each its own switch, off until the EP's word:
++## STEADY_LENS (F1, the word steadylens): the ground's sight line, and the tiles' choice, start from the lens without the screen shake: the shake
++## moves the picture, not the land.
++## PLANET_LINE (F2, planetline): the sight line's points are fixed to the planet: 128 of them (RenderTileGround.PLANET_LINE_N), a power of two
++## apart, never further than the 64 about the camera were (the spacing is kept until the view needs less than PLANET_LINE_KEEP of it), from a
++## start snapped to whole spacings along the line. A still crater draws the same from anywhere, and the line is read again only when its window
++## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
++const STEADY_LENS: bool = false
++const PLANET_LINE: bool = false
++const PLANET_LINE_KEEP: float = 0.45
+ ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
+ ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
+ ## inside a crater), hue kept. It removes the dark band a crater keeps at the cap's edge and the near-black band under dark legs. Off (or
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 74b2f9d..3c352d3 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -297,6 +297,8 @@ func _ready() -> void:
+ 	RenderTileGround.water_edge = RenderLook.TILE_WATER_EDGE and not args.has("nowateredge")   # the water's tiles without a skirt; --nowateredge, ?nowateredge=1 as before
+ 	RenderTileGround.street_dry = RenderLook.TILE_STREET_DRY and not args.has("nostreetdry")   # no street paint under the sea; --nostreetdry, ?nostreetdry=1 as before
+ 	RenderTileField.wet_deep = RenderLook.WET_DEEP and not args.has("nowetdeep")   # deep water at its own level; --nowetdeep, ?nowetdeep=1 as before
++	RenderTileGround.steady_lens = (RenderLook.STEADY_LENS or args.has("steadylens")) and not args.has("nosteadylens")   # F1 (docs/rendering/crater-quiver.md)
++	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+ 	host.stepped_start = not manual and not args.has("syncstart") and not args.has("flashcap")   # the match starts in pieces, the loading screen between them (docs/architecture/match-start.md); a tool's main starts it whole
+@@ -1912,8 +1914,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 7a8ed85..f79ed26 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -18,6 +18,7 @@ const OCCL_STUB := 1     # the building cut down to a low stub
+ 
+ var mats := RenderMats.new()
+ var cam_rig := CameraRig.new()
++var lens := Vector3.ZERO          # the lens the ground's sight line starts from: the rig's, less the shake with RenderTileGround.steady_lens (F1)
+ var env := WorldEnvironment.new()
+ var planet := PlanetView.new()
+ var fighters_root := Node3D.new()
+@@ -246,7 +247,13 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
+ 	planet.set_crowd_near(S.depthOn)
+ 	_pan_haze(host, a, cam_x, vp)
+ 	_sky_drive(host, a, cam_x)
+-	planet.set_camera(cam_rig.position)
++	lens = cam_rig.position
++	if RenderTileGround.steady_lens and jitter != Vector2.ZERO:
++		# F1: CameraRig.frame's shake offset taken back out: the ground's sight line (and the tiles' choice) from the lens the shake moves
++		var pr: float = deg_to_rad(pitch)
++		var oy: float = jitter.y / cam.z
++		lens -= Vector3(-jitter.x / cam.z, oy * cos(pr), -oy * sin(pr))
++	planet.set_camera(lens)
+ 	_fore_low(host, a, cam_x, vp)
+ 	planet.set_calm(flash_calm)
+ 	planet.set_apart(apart)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index ac80a06..a57f7f9 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -35,12 +35,15 @@ static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles e
+ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
+ static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+ static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
++static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
++static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
+ 
+ const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
+ const EASE: int = 20
+ const HOLD: int = 40
+ const MAX_TILES: int = 512
++const PLANET_LINE_N: int = 128         # F2: the sight line's points (64 about the camera without it)
+ 
+ var pane: PaneWorld
+ var field: RenderTileField
+@@ -68,6 +71,8 @@ var _prof_at := PackedVector3Array()   # ... where its points were,
+ var _prof_u: float = NAN               # ... the camera's place on the kept line (RenderLineMarks; NAN: the line was turning, and the store was asked),
+ var _prof_half: float = 0.0            # ... how far it reached either side,
+ var _prof_seq: int = -1                # ... and the last change of the line's ground it had
++var _prof_o: float = 0.0               # F2 (planet_line): the first point's place on the line, and the spacing (0: the points are about the camera, as before)
++var _prof_d: float = 0.0
+ var line_reads: int = 0                # the times it was read (the checks)
+ var _fill_at: int = 0
+ var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
+@@ -195,8 +200,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		_turn_sent = turned
+ 		if pane._sky_mat != null:
+ 			pane._sky_mat.set_shader_parameter("sky_turn", deg_to_rad(turned))
+-	var cam_d: float = pane.cam_rig.position.z
+-	var cam_h: float = maxf(pane.cam_rig.position.y, 1.0)
++	var lens: Vector3 = pane.lens if steady_lens else pane.cam_rig.position   # F1: the tiles' choice without the shake too
++	var cam_d: float = lens.z
++	var cam_h: float = maxf(lens.y, 1.0)
+ 	mat.set_shader_parameter("pv", _pv)
+ 	mat.set_shader_parameter("pv0", _pv0)
+ 	mat.set_shader_parameter("pvp", _pvp)
+@@ -249,6 +255,20 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 	var due: bool = _prof_wait <= 0 or along > RenderLook.TILE_PROFILE_MOVE
+ 	if not (S.swing != null and S.swing.active):
+ 		due = (due and not field.field_world) or along > RenderLook.FORE_PROFILE_STEP or absf(width - _prof_w) > RenderLook.FORE_PROFILE_ZOOM * width or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
++	# F2 (planet_line): the points are the planet's, a whole spacing apart from a snapped start, so the line is read again only when its window
++	# moves a whole spacing, its spacing changes, the heading turns or the ground changed (an edit after the camera has moved at all is read again,
++	# as before: a rollback's records in the same places are only seen that way). NAN: the points about the camera, as before (in a swing, or for
++	# the frame the kept line is laid again).
++	var lu: float = _line_u(S, cam_x) if planet_line and not (S.swing != null and S.swing.active) else NAN
++	if not is_nan(lu):
++		var step: float = _line_step(width)
++		var o: float = floor((lu - 1.4 * width) / step) * step
++		due = o != _prof_o or step != _prof_d or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
++		_prof_o = o
++		_prof_d = step
++	elif _prof_d > 0.0:
++		_prof_d = 0.0
++		due = true
+ 	if due:
+ 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
+ 		_prof_x = cam_x
+@@ -256,7 +276,10 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		_prof_n = int(S.storeN)
+ 		_prof_v = field.version
+ 		_prof_hd = _hd
+-		_profile(S, cam_x, width)
++		_profile(S, cam_x, width, lu)
++	if _prof_d > 0.0:   # F2: the shader reads by where the camera is now
++		mat.set_shader_parameter("plane_o", _prof_o - lu)
++		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
+ 	_cull_chunks(cam_x, cam_h, reff)
+ 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
+ 	var hz: float = -tan(acos(reff / (reff + cam_h)))
+@@ -791,20 +814,29 @@ func _line_edited(S: SimState, moved: bool) -> bool:
+ 
+ 
+ ## The line's own ground in view, 64 points: the foreground rule's sight lines end on it.
+-func _profile(S: SimState, cam_x: float, width: float) -> void:
++func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	var half: float = width * 1.4
+ 	var marks: bool = field.field_world and int(S.storeN) > 0
+ 	var u0: float = NAN
+ 	if field.field_world:
+-		u0 = field.line.place(S, _pv, _hd)
++		u0 = lu if _prof_d > 0.0 else field.line.place(S, _pv, _hd)
+ 		field.line.room = RenderLook.FORE_PROFILE_FRESH
+ 	_prof_u = u0
+ 	_prof_half = half
++	var n: int = 64
++	if _prof_d > 0.0:   # F2: 128 points, never further apart than the 64 about the camera were; the window's middle and reach on the line, for _line_edited
++		n = PLANET_LINE_N
++		half = 0.5 * float(n - 1) * _prof_d
++		_prof_u = _prof_o + half if field.field_world else NAN
++		_prof_half = half
++	if _prof.size() != n:
++		_prof.resize(n)
++		_prof_rows.resize(n * 5)
+ 	_prof_seq = field.line.seq
+-	_prof_at.resize(64)
++	_prof_at.resize(n)
+ 	line_reads += 1
+-	for k in range(64):
+-		var along: float = lerpf(-half, half, float(k) / 63.0)
++	for k in range(n):
++		var along: float = lerpf(-half, half, float(k) / 63.0) if _prof_d <= 0.0 else _prof_o + float(k) * _prof_d - lu
+ 		var a: float = along / field.R
+ 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
+ 		var h: float = field.height_at(pd)
+@@ -818,21 +850,44 @@ func _profile(S: SimState, cam_x: float, width: float) -> void:
+ 			if not marks:
+ 				_prof[k] = h
+ 			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
+-				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, u0 + along, pd), 0.0)
++				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 else u0 + along, pd), 0.0)
+ 		else:
+ 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
+-	for k in range(64):
++	for k in range(n):
+ 		_prof_rows[k] = _prof[k]
+ 	for r in range(1, 5):
+ 		var w: int = 1 << (r - 1)
+-		for k in range(64):
++		for k in range(n):
+ 			var lo: float = _prof[k]
+-			for q in range(maxi(k - w, 0), mini(k + w, 63) + 1):
++			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
+ 				lo = minf(lo, _prof[q])
+-			_prof_rows[r * 64 + k] = lo
+-	_prof_img.set_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+-	_prof_tex.update(_prof_img)
++			_prof_rows[r * n + k] = lo
++	if _prof_img.get_width() != n:   # F2 on or off: the texture's size changes with the count
++		_prof_img = Image.create_from_data(n, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
++		_prof_tex.set_image(_prof_img)
++	else:
++		_prof_img.set_data(n, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
++		_prof_tex.update(_prof_img)
+ 	mat.set_shader_parameter("plane_span", half)
++	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
++	water_mat.set_shader_parameter("plane_d", _prof_d)
++
++
++## F2: the camera's place on the line the sight line's points are fixed to: the kept line's own (RenderLineMarks; NAN for the frame it's laid
++## again), or the strip's x off a field world.
++func _line_u(S: SimState, cam_x: float) -> float:
++	if field.field_world:
++		return field.line.place(S, _pv, _hd)
++	return cam_x
++
++
++## F2: the spacing of the line's points for a view this wide: a power of two that keeps the 64 points over 1.4 widths either side, kept while the
++## view needs more than RenderLook.PLANET_LINE_KEEP of it, so a zoom changes it only now and then.
++func _line_step(width: float) -> float:
++	var need: float = 2.8 * width / float(PLANET_LINE_N - 2)
++	if _prof_d > 0.0 and need <= _prof_d and need > _prof_d * RenderLook.PLANET_LINE_KEEP:
++		return _prof_d
++	return maxf(pow(2.0, ceil(log(need) / log(2.0))), RenderLineMarks.STEP)
+ 
+ 
+ ## What the mesh draws at planet direction d (Camera's drawn-ground sampler, GW1c): the tile field's ground there under the foreground rule, from the
+@@ -866,6 +921,9 @@ func fore_at(y: float, p: Vector2) -> float:
+ 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
+ 	var t: float = minf(p.y / fc.z, 0.95)
+ 	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
++	var pdv = mat.get_shader_parameter("plane_d")
++	if pdv != null and float(pdv) > 0.0:   # F2: the points fixed to the planet
++		pu = clampf((p.x / (1.0 - t) - float(mat.get_shader_parameter("plane_o"))) / float(pdv), 0.0, float(_prof.size() - 1))
+ 	var ua: int = int(pu)
+-	var pl: float = lerpf(_prof[ua], _prof[mini(ua + 1, 63)], pu - float(ua))
++	var pl: float = lerpf(_prof[ua], _prof[mini(ua + 1, _prof.size() - 1)], pu - float(ua))
+ 	return minf(y, lerpf(pl, fc.y, t) - drop * p.y)
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 0921e19..1a11703 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -14,6 +14,8 @@ uniform vec3 sdp = vec3(0.0, 0.0, 1.0);
+ uniform float strip_x = 0.0;
+ uniform sampler2D plane_tex : filter_nearest, repeat_disable;
+ uniform float plane_span = 3000.0;
++uniform float plane_o = 0.0;      // F2 (RenderTileGround.planet_line): the first point's place along the line from the camera, and the spacing; 0: about the camera over plane_span
++uniform float plane_d = 0.0;
+ uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
+ uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
+ uniform vec4 cb_a[16];             // its planet direction, its radius
+@@ -145,19 +147,20 @@ float tile_fore(float y, vec2 p) {
+ 		return y;
+ 	}
+ 	float t = min(p.y / fore_cam.z, 0.95);
+-	float pu = clamp((p.x / (1.0 - t) + plane_span) / (2.0 * plane_span), 0.0, 1.0) * 63.0;
++	int um = plane_d > 0.0 ? textureSize(plane_tex, 0).x - 1 : 63;   // F2: 128 points
++	float pu = plane_d > 0.0 ? clamp((p.x / (1.0 - t) - plane_o) / plane_d, 0.0, float(um)) : clamp((p.x / (1.0 - t) + plane_span) / (2.0 * plane_span), 0.0, 1.0) * 63.0;
+ 	int ua = int(pu);
+ 	// near the lens a vertex's step spans many of the profile's points (the read is at p.x / (1 - t)): read the lowest within a window that
+ 	// grows with that spread (rows 1 to 4: 1, 2, 4, 8 points either side; RenderTileGround._profile), so neighbours agree and nothing folds
+ 	int pr = clamp(int(floor(log2(1.0 / (1.0 - t)) + 0.5)), 0, 4);
+-	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), pr), 0).r, pu - float(ua));
++	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), pr), 0).r, pu - float(ua));
+ 	if (fore_relief > 0.5) {
+ 		// the window rows blended by depth, not one chosen: a mesh row and the next read one line, and the cap's edge doesn't fold into teeth
+ 		float lv = clamp(log2(1.0 / (1.0 - t)), 0.0, 4.0);
+ 		int r0 = int(floor(lv));
+ 		int r1 = min(r0 + 1, 4);
+-		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), r0), 0).r, pu - float(ua));
+-		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), r1), 0).r, pu - float(ua));
++		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r0), 0).r, pu - float(ua));
++		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r1), 0).r, pu - float(ua));
+ 		pl = mix(a0, a1, lv - float(r0));
+ 	}
+ 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+new file mode 100644
+index 0000000..ed89f3e
+--- /dev/null
++++ b/render/tools/crater_still_check.gd
+@@ -0,0 +1,249 @@
++extends SceneTree
++## A still crater in front of the fighter plane stays still while the camera moves (docs/rendering/crater-quiver.md; Orb's playtest of 355e8646,
++## 2026-12-15): the tile ground's foreground rule, with F1 (RenderTileGround.steady_lens) and F2 (planet_line) on, headless. The drawn height is
++## the vertex stage's (tile_read.gdshaderinc tile_fore, with fore_relief), twinned here: the field's height and the drawn bowls, held under the
++## sight line, at 9 x 8 planet points over a crater dug at the camera's ground point every DIG ticks of a Pile-On the pads play.
++## 1. back: behind the plane nothing is held, and nothing moves: the twin reads the planet, not the camera (exact);
++## 2. still: in front, over the frames with no new record, the worst point's move a frame is at most STILL_MEDIAN px at the median and STILL_P99 px
++##    at 99 in 100 (with the line's points about the camera: about 5 and 23 px). What is left is the sight line itself following the camera;
++## 3. pan: the sim held and the camera panned 200 units in steps of 2, no point of the crater's front moves more than PAN_STEP units in one step
++##    (the sight line follows the camera smoothly; before F2 it jumped whenever the line was read again, every 8 units);
++## 4. shake: the screen shake moves no point (F1; at most SHAKE_MAX units, float rounding);
++## 5. off: with both switches off the line is the old one: 64 points about the camera, plane_d 0 (the shader's old path).
++##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
++## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3).
++
++const DIG: int = 150
++const R: float = 160.0
++const DEPTH: float = 70.0
++const STILL_MEDIAN: float = 1.5
++const STILL_P99: float = 6.0
++const PAN_STEP: float = 3.0
++const SHAKE_MAX: float = 0.001
++
++var main: Node
++var ticks: int = 1500
++var negative: bool = false
++var fails: int = 0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a == "--negative-control":
++			negative = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = 1.0 if t % 240 < 60 else (-1.0 if t % 240 >= 120 and t % 240 < 180 else 0.0)
++	if t % 50 == 0:
++		i.heavy = true
++	elif t % 8 == 0:
++		i.light = true
++	return i
++
++
++## tile_bowls' twin (tile_read.gdshaderinc).
++func _bowls(tg: RenderTileGround, d: Vector3) -> float:
++	var n: int = int(tg.mat.get_shader_parameter("cb_n"))
++	var s: float = 0.0
++	for k in range(n):
++		var a: Vector4 = tg._cb_a[k]
++		var b: Vector4 = tg._cb_b[k]
++		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * tg._reff / a.w
++		if u < 1.0 + WorldCrater.RIM_OUT:
++			var h: float = 0.0
++			if u < 1.0:
++				var t: float = 1.0 - u * u
++				h = -b.x * t * t
++				var lo: float = 1.0 - WorldCrater.RIM_IN
++				if u > lo:
++					var q: float = (u - lo) / WorldCrater.RIM_IN
++					h += b.y * q * q * (3.0 - 2.0 * q)
++			else:
++				var c: float = (u - 1.0) / WorldCrater.RIM_OUT
++				h = b.y * (1.0 - c * c * (3.0 - 2.0 * c))
++			var o: float = clampf((tg._clock - b.z) / RenderLook.TILE_BOWL_OPEN, 0.0, 1.0)
++			s += h * o * o * (3.0 - 2.0 * o)
++	return s
++
++
++## tile_fore's twin with fore_relief on (tile_read.gdshaderinc).
++func _fore(tg: RenderTileGround, y: float, p: Vector2) -> float:
++	if p.y <= 0.0:
++		return y
++	var fc: Vector3 = tg.mat.get_shader_parameter("fore_cam")
++	var fdv = tg.mat.get_shader_parameter("fore_drop")
++	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
++	var span: float = float(tg.mat.get_shader_parameter("plane_span"))
++	var t: float = minf(p.y / fc.z, 0.95)
++	var n: int = tg._prof.size()
++	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
++	var pdv = tg.mat.get_shader_parameter("plane_d")
++	if pdv != null and float(pdv) > 0.0:
++		pu = clampf((p.x / (1.0 - t) - float(tg.mat.get_shader_parameter("plane_o"))) / float(pdv), 0.0, float(n - 1))
++	var ua: int = int(pu)
++	var ub: int = mini(ua + 1, n - 1)
++	var lv: float = clampf(log(1.0 / (1.0 - t)) / log(2.0), 0.0, 4.0)
++	var r0: int = int(floor(lv))
++	var r1: int = mini(r0 + 1, 4)
++	var a0: float = lerpf(tg._prof_rows[r0 * n + ua], tg._prof_rows[r0 * n + ub], pu - float(ua))
++	var a1: float = lerpf(tg._prof_rows[r1 * n + ua], tg._prof_rows[r1 * n + ub], pu - float(ua))
++	return minf(y, lerpf(lerpf(a0, a1, lv - float(r0)), fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
++
++
++## 9 x 8 planet points over a crater at d0; no row on the line itself (there a float's sign decides held or not).
++func _grid(tg: RenderTileGround, d0: Vector3) -> Array:
++	var pv: Vector3 = d0.normalized()
++	var hd: Vector3 = (tg._hd - pv * tg._hd.dot(pv)).normalized()
++	var sd: Vector3 = pv.cross(hd).normalized()
++	if sd.dot(tg._sd) < 0.0:
++		sd = -sd
++	var out: Array = []
++	for i in range(9):
++		for j in range(8):
++			var x: float = (float(i) - 4.0) / 4.0 * 1.2 * R / tg.field.R
++			var z: float = (float(j) - 3.5) / 3.5 * 1.2 * R / tg.field.R
++			out.append((pv + hd * x + sd * z).normalized())
++	return out
++
++
++## The drawn heights at the points, and each point's pixels a unit (0 behind the plane).
++func _drawn(tg: RenderTileGround, pts: Array) -> Array:
++	var h := PackedFloat64Array()
++	var px := PackedFloat64Array()
++	var rig = main.pane.cam_rig
++	for d in pts:
++		var p: Vector2 = tg.chart(d)
++		h.append(_fore(tg, tg.field.height_at(d) + _bowls(tg, d), p))
++		px.append(rig.zoom * rig.dist / maxf(rig.dist - p.y, 1.0) if p.y > 0.0 else 0.0)
++	return [h, px]
++
++
++func _dig(S: SimState, tg: RenderTileGround) -> Vector3:
++	var q: Vector3 = tg._pv.normalized()
++	WorldStore.add(S, q.x, q.y, q.z, R, DEPTH, 0.2, 1.0, 0, 0, S.T, 0, -1)
++	return q
++
++
++func _cb_key(tg: RenderTileGround) -> String:
++	var s: String = ""
++	for k in range(int(tg.mat.get_shader_parameter("cb_n"))):
++		s += str(tg._cb_a[k]) + str(tg._cb_b[k])
++	return s
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	# 5. off first: the old line
++	RenderTileGround.steady_lens = false
++	RenderTileGround.planet_line = false
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var tg: RenderTileGround = main.pane._tiles
++	for t in range(120):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		main.frame(1.0 / 60.0)
++	var pdv = tg.mat.get_shader_parameter("plane_d")
++	_ok(tg._prof.size() == 64 and (pdv == null or float(pdv) == 0.0), "off: with both switches off the line is 64 points about the camera (%d, plane_d %s)" % [tg._prof.size(), str(pdv)])
++	RenderTileGround.steady_lens = not negative
++	RenderTileGround.planet_line = not negative
++
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var S: SimState = main.host.S
++	tg = main.pane._tiles
++	_ok(S.hordeOn and tg != null and tg.field.field_world, "a Pile-On on the planet's own ground (F1 and F2 %s)" % ("off: the negative control" if negative else "on"))
++	var pts: Array = []
++	var prev: Array = []
++	var dug_at: int = -1000
++	var n_prev: int = -1
++	var fv_prev: int = -1
++	var cb_prev: String = ""
++	var frames: int = 0
++	var moves := PackedFloat64Array()
++	var back: float = 0.0
++	for t in range(ticks):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		if t >= 60 and t % DIG == 60:
++			pts = _grid(tg, _dig(S, tg))
++			prev = []
++			dug_at = t
++		main.frame(1.0 / 60.0)
++		if S.horde.over != 0:
++			break
++		var cb: String = _cb_key(tg)
++		var fv: int = tg.field.version
++		if not pts.is_empty():
++			var now: Array = _drawn(tg, pts)
++			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev
++			if quiet and not prev.is_empty():
++				frames += 1
++				var worst: float = 0.0
++				for k in range(pts.size()):
++					var dh: float = absf(now[0][k] - prev[0][k])
++					if now[1][k] > 0.0 or prev[1][k] > 0.0:
++						worst = maxf(worst, dh * maxf(now[1][k], prev[1][k]))
++					else:
++						back = maxf(back, dh)
++				moves.append(worst)
++			prev = now
++		n_prev = int(S.storeN)
++		fv_prev = fv
++		cb_prev = cb
++	moves.sort()
++	var n: int = moves.size()
++	var med: float = moves[n / 2] if n > 0 else 1.0e9
++	var p99: float = moves[int(float(n) * 0.99)] if n > 0 else 1.0e9
++	_ok(frames > 300 and back == 0.0, "back: behind the plane no point of a still crater moved in %d frames (the worst %.4f units)" % [frames, back])
++	_ok(med <= STILL_MEDIAN and p99 <= STILL_P99, "still: in front the worst point moved %.2f px a frame at the median (at most %.1f) and %.2f at 99 in 100 (at most %.1f); the worst frame %.1f px" % [med, STILL_MEDIAN, p99, STILL_P99, moves[n - 1] if n > 0 else -1.0])
++	# 3. the pan, and 4. the shake: the sim held
++	var rig = main.pane.cam_rig
++	var x0: float = main.pane.view_cam_x
++	var z0: float = rig.zoom
++	var cy: float = rig.position.y - 0.2 * rig.view_h / z0 - rig.dist * sin(deg_to_rad(rig.pitch_deg))
++	pts = _grid(tg, _dig(S, tg))
++	for k in range(120):
++		tg.apply(main.host, x0, Vector2(1280, 720))
++	var base: Array = _drawn(tg, pts)
++	var worst_p: float = 0.0
++	var total_p: float = 0.0
++	var last: Array = base
++	for s in range(1, 101):
++		tg.apply(main.host, x0 + 2.0 * float(s), Vector2(1280, 720))
++		var now: Array = _drawn(tg, pts)
++		for k in range(pts.size()):
++			if now[1][k] > 0.0 or last[1][k] > 0.0:
++				worst_p = maxf(worst_p, absf(now[0][k] - last[0][k]))
++				total_p = maxf(total_p, absf(now[0][k] - base[0][k]))
++		last = now
++	_ok(worst_p <= PAN_STEP, "pan: over a still crater the camera panned 200 units in steps of 2; its front moved at most %.2f units in a step (at most %.1f), %.1f in all" % [worst_p, PAN_STEP, total_p])
++	for k in range(10):
++		tg.apply(main.host, x0, Vector2(1280, 720))
++	base = _drawn(tg, pts)
++	var worst_s: float = 0.0
++	for s in range(60):
++		var jit := Vector2(3.0 * cos(float(s) * 2.3), 6.0 * sin(float(s) * 1.7))
++		rig.frame(cy, z0, jit, rig.view_h, rig.pitch_deg, rig.focus_z)
++		main.pane.render(main.host, 0.0, x0, Vector3(0.0, cy, z0), jit, rig.pitch_deg)
++		var now: Array = _drawn(tg, pts)
++		for k in range(pts.size()):
++			worst_s = maxf(worst_s, absf(now[0][k] - base[0][k]))
++	_ok(worst_s <= SHAKE_MAX, "shake: 60 frames of shake moved no point of the crater (the worst %.4f units, at most %.3f)" % [worst_s, SHAKE_MAX])
++	print("CRATER STILL: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/fore_line_check.gd b/render/tools/fore_line_check.gd
+index df9152b..c57dd2d 100644
+--- a/render/tools/fore_line_check.gd
++++ b/render/tools/fore_line_check.gd
+@@ -161,6 +161,7 @@ func _run() -> void:
+ 	# the camera still: the tiles' work in hand runs out first
+ 	_ok(_settle(tg), "the ground in hand settles with the camera still")
+ 	tg._prof_x += 64.0   # the line read where the camera stands: one that stopped within a step of the last read has it read again at the next edit, wherever that is (_line_edited)
++	tg._prof_o = NAN   # the same forced read with RenderTileGround.planet_line, whose line is read again by its window, not by travel
+ 	_again(tg, 1)
+ 	_ok(_again(tg, 60) == 0, "still: no read while nothing changes")
+ 	var pv: Vector3 = tg._pv
+@@ -196,6 +197,7 @@ func _run() -> void:
+ 	_ok(got == 1 and e6 <= ERR_WORST, "again: the record that supersedes it gives the ground back at the next frame (%d read, worst %.3f units)" % [got, e6])
+ 	_settle(tg)
+ 	tg._prof_x += 64.0   # as the camera's next move would: the line read once more, so every column it stands on is kept
++	tg._prof_o = NAN   # the same forced read with RenderTileGround.planet_line, whose line is read again by its window, not by travel
+ 	_again(tg, 1)
+ 	S.store = keep
+ 	S.storeN = keep_n
+@@ -204,13 +206,16 @@ func _run() -> void:
+ 	_crater(S, tg._prof_at[44], 140.0, 70.0)
+ 	var held: int = 0
+ 	tg.field.line.sync(S)
+-	for k in range(64):
+-		held += 0 if is_nan(tg.field.line._m[posmod(int(floor((tg._prof_u + lerpf(-tg._prof_half, tg._prof_half, float(k) / 63.0)) / RenderLineMarks.STEP)), tg.field.line._nc)]) else 1
++	var npts: int = tg._prof.size()   # 64 about the camera; 128 fixed to the planet with RenderTileGround.planet_line, read where they lie
++	for k in range(npts):
++		var uk: float = (tg._prof_o + float(k) * tg._prof_d) if tg._prof_d > 0.0 else tg._prof_u + lerpf(-tg._prof_half, tg._prof_half, float(k) / 63.0)
++		held += 0 if is_nan(tg.field.line._m[posmod(int(floor(uk / RenderLineMarks.STEP)), tg.field.line._nc)]) else 1
+ 	tg._prof_x += 64.0
++	tg._prof_o = NAN   # the same forced read with RenderTileGround.planet_line, whose line is read again by its window, not by travel
+ 	got = _again(tg, 1)
+ 	var e7: float = _worst(_errors(tg, S))
+ 	_ok(got == 1 and e7 <= ERR_WORST, "rollback: other records in the same places are read (worst %.3f units)" % e7)
+-	_ok(held > 24 and held < 64, "rollback: ... and the line away from them is kept (%d of 64 points)" % held)
++	_ok(held > 24 and held < npts, "rollback: ... and the line away from them is kept (%d of %d points)" % [held, npts])
+ 	_settle(tg)
+ 	var fr = S.frame
+ 	var t2: Vector3 = (Vector3(fr.tx, fr.ty, fr.tz) * cos(0.3) + Vector3(fr.px, fr.py, fr.pz).cross(Vector3(fr.tx, fr.ty, fr.tz)) * sin(0.3)).normalized()

@@ -684,6 +684,17 @@ const FORE_RELIEF: bool = true
 const FORE_TONE_K: float = 0.55
 const FORE_TONE_RAMP: float = 240.0
 const FORE_FLAT_SPAN: float = 60.0
+## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
+## Two fixes, each its own switch, off until the EP's word:
+## STEADY_LENS (F1, the word steadylens): the ground's sight line, and the tiles' choice, start from the lens without the screen shake: the shake
+## moves the picture, not the land.
+## PLANET_LINE (F2, planetline): the sight line's points are fixed to the planet: 128 of them (RenderTileGround.PLANET_LINE_N), a power of two
+## apart, never further than the 64 about the camera were (the spacing is kept until the view needs less than PLANET_LINE_KEEP of it), from a
+## start snapped to whole spacings along the line. A still crater draws the same from anywhere, and the line is read again only when its window
+## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
+const STEADY_LENS: bool = false
+const PLANET_LINE: bool = false
+const PLANET_LINE_KEEP: float = 0.45
 ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
 ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
 ## inside a crater), hue kept. It removes the dark band a crater keeps at the cap's edge and the near-black band under dark legs. Off (or
