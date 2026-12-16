@@ -1,0 +1,15 @@
+effects-check-orb-state run record (VFX, 2026-12-15). Base 134de852. Patch docs/vfx/pending/effects-check-orb-state/apply.patch, sha1 prefix 37be9e01, no CRLF.
+git apply --check: passes. Godot 4.7.2 headless through tools/godot-run.sh, one run at a time at below-normal priority, fresh ORB_RUN_DATA for each. Trees made at c9b5254ca; main has moved by docs and qa files only since.
+
+Before the fix, tree in Orb's state (orb-state: 28 keys of 25 rows, 0 wrong): exit 1, 1333 ok, 35 FAIL, 521 script errors.
+With the horde pin and the ground-field build only: 1395 ok, 1 FAIL (the look-trial switch row), 0 script errors.
+With all three, Orb's state: exit 0, 1396 ok, 0 FAIL, 0 script errors.
+With all three, main's data: exit 0, 1396 ok, 0 FAIL, 0 script errors.
+
+Player-side check of the aura in a Pile-On (Orb's state, 3600 ticks, seat one driven by scripted presses that fly at the nearest enemy, three seeds):
+  seed 12345: a blow of its own on the way on 1344 ticks, aura shown on 1308 of them
+  seed 7:     1385 ticks, 1344 shown
+  seed 99:    1318 ticks, 1281 shown
+With both seats left to the computer, neither made a blow, a rush or a charge in 3600 ticks, so the check's three-minute rows saw nothing happen there.
+
+The same attack-press order (DirHorde.takes before DirChase and DirZip) is in Orb's copy, 355e8646, read from the source; the check was not run on that commit.

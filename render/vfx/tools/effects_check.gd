@@ -21,6 +21,10 @@ func _run() -> void:
 	# The old opening (World's window 8, planet.json touchClear): several rows below stand a case on a named place of the planet (an open sea, a block of buildings, a dry slope), and the clear opening moves the
 	# touch-down and with it what stands there. They test VFX behaviour, not the opening, so the whole check plays the opening those places were chosen on; hash_check plays the opening as it ships.
 	WorldPin.oldOpening()
+	# Every match here is the two-fighter fight unless it names the Pile-On ({"horde": true}). A match that names neither is read as data/fight/horde.json's switch, which Orb's build turns on: unpinned, the duel
+	# rows get a Pile-On there (no entrance craters, no zip, no second fight). Memory only.
+	SimHorde.enabled()      # loads the data, so the load can't write the switch back over the pin
+	SimHorde.on_ = false
 	# Palette.
 	print("palette")
 	_check(VfxPalette.glass("mid").to_html(false) == "9fd6e4", "glass mid comes from data/art/effects.json (9fd6e4)")
@@ -7648,6 +7652,7 @@ func _crack_heights() -> void:
 	for spike in [0.0, 5000.0, -9000.0, INF]:
 		var gf := SpikyGround.new()
 		gf.spike = spike
+		gf.rebuild(S)      # as the view does before any read: a field never built lists crater 0 in every column, and a match may have none
 		var m = VfxCrackMesh.new().build(S, gf, fx, lines, 0.0, "plains")
 		var up: float = -1e9
 		var down: float = 1e9
@@ -8383,8 +8388,10 @@ func _look_l3() -> void:
 	VfxLookProfile.reset_for_test()
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 4)
+	if VfxLookProfile.on():
+		VfxLookProfile.set_for_test("")      # Orb's build turns the switch on; main ships it off, and off is what this row reads
 	var off := VfxEnergyView.new()
-	_check(not VfxLookProfile.on() and off.get_child_count() == 0 and not VfxLookProfile.looked(S, 0), "the switch is off on main: the view makes nothing and no fighter is looked")
+	_check(not VfxLookProfile.on() and off.get_child_count() == 0 and not VfxLookProfile.looked(S, 0), "with the switch off (as main ships it) the view makes nothing and no fighter is looked")
 	off.free()
 	var counts: Array = []
 	for id in ["blue_jump_sparks", "black_plasma_waves", "golden_cloud_atom_rain", "orb_first_find"]:
