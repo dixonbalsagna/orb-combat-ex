@@ -8,7 +8,7 @@ From your stand-in, written the night of 15 December for your check-in on the 16
 2. **Healthy ground shows faint seams, and those seams are where it breaks.** Together with un-greying the band in front of the fighters, that gives the ground its depth and tells you the camera's angle.
 3. **Flying up, the camera tips down a little to keep the ground.** A subtle tilt keeps ground in the picture about five times as high as today. To go higher there is a second lever to try: a wider lens up high.
 4. **A move too fast to see leaves a drawn record of itself.** You saw no after-images because in Pile-On your lunge has almost none. VFX's pick, which I back: solid copies of your real pose along the path, a hard tracer, a stretched body in flight, and a sharp stop.
-5. **The course turns four ways:** a big swing in each rest between waves, a small tip with each heavy send, a slow lean while you travel so a lap never closes, and your own turn on the stick as a trial.
+5. **The course turns four ways:** a big swing in each rest between waves, a small tip when a heavy fells an enemy, a slow lean while you travel so a lap never closes, and your own turn on the stick as a trial.
 
 Four picks for you are at the end.
 
@@ -162,10 +162,10 @@ Game Design ruled the same night, and I back the shape:
 
 **The EP asked me one thing: is that enough for "during the fight"? I don't think so, and the test is your own screenshot.** A wave lasts most of a minute and a lap of the small planet takes about 16 seconds. So inside one wave you could still fly three laps on the same circle, unless you steer by hand. Two additions, both small enough not to muddy who is coming at you:
 
-- **Every heavy send tips the course,** not only one aimed at a building: a few degrees toward where the body flew. In Pile-On you land dozens a run, so the course wanders because of you. Recorded from you on 2 October: tilting the stick during a fight should choose which way an opponent is launched. Put together, you steer the planet with your fists.
-- **A slow lean while you travel.** Flying flat out with nobody in reach, the course leans toward the nearest town or new ground at the rate you called "fairly imperceptible" on 31 October. It never turns you back toward a place you steered away from, and your own turn beats it.
+- **Every heavy that fells an enemy may tip the course,** not only one aimed at a building: 3 to 8 degrees, at least 3 seconds apart. Game Design ruled this on the 15th with one correction to my first version. The tip goes toward the nearest town or ground you haven't crossed, not toward where the body flew, because in Pile-On every enemy stands on your line and a send has no side. So the course wanders because you are landing blows, though your blows don't choose the direction.
+- **A slow lean while you travel.** Flying flat out with nobody in reach, the course leans toward the nearest town or new ground at the rate you called "fairly imperceptible" on 31 October, up to 15 degrees for one place. It never runs in the rests, never turns you back toward a place you steered away from, and your own turn beats it. Game Design ruled this in too.
 
-**What "right" would be:** fly a full lap inside one wave, hands off the right stick, and the red line on the globe ends at least 20 degrees from where it began. Over a run it has crossed most of the planet. And you never once ask "why did my fighter just turn?"
+**What "right" would be:** fly a full lap inside one wave, hands off the right stick, and the red line on the globe ends at least 20 degrees from where it began. Game Design has made that a test the build must pass. Over a run it has crossed most of the planet. And you never once ask "why did my fighter just turn?"
 
 Game Design also holds a bigger slow swing in the middle of a wave in reserve. I'd leave it there. A big turn while three bodies circle you works against being able to tell what's going on, which you asked for first.
 
@@ -185,7 +185,7 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 ## Four picks for you
 
 1. **The ground:** A painted only, **B paint first and real pieces for the biggest blows later (my pick)**, or C carved?
-2. **The course:** a big swing in each rest, a tip with each heavy send, and a slow lean while you travel. Right, too much, or too little?
+2. **The course:** a big swing in each rest, a small tip when a heavy fells an enemy, and a slow lean while you travel. Right, too much, or too little?
 3. **The view:** a subtle tilt only (ground to about 25 body heights on the small planet), or **the tilt plus a wider lens up high, if Camera finds it works (my pick to try)**?
 4. **Steering with the right stick:** try it in your own copy, or leave the right stick for attacks only?
 
