@@ -9,6 +9,8 @@
 //   - a sequence item and a mapping key mixed at one level.
 //   and, for a workflow file (a top-level `jobs:`), what GitHub refuses at once although the text is fine YAML (run 45058728995, 2026-11-22: "Job 'deploy' depends on unknown job 'net-b-4'", a needs list a
 //   script had mangled): a `needs:` entry that names no job of the file, names the job itself, is listed twice, or closes a cycle; and a `matrix.` expression in a job that has no `strategy:`.
+//   And in a workflow with a job called `deploy`, every other job is in that job's own `needs`, so a red one cannot publish the site (2026-12-15: three jobs were not, and nothing said so). A job
+//   left out on purpose is written inside the deploy job as `    # not-waited-for <job>: <reason>`; such a line that names no job, names a job `needs` holds, or gives no reason is a problem too.
 // Block scalars (| and >) and their content are skipped; comments are stripped outside quotes. It is a lint for the way these files are written here, not a YAML parser: a file it passes can still be
 // refused by GitHub for a reason that is not syntax (an unknown key, a bad expression); a file it fails is wrong.
 //   node tools/check-workflows.mjs [<file or folder>...]     default: .github/workflows and .github/actions (every .yml and .yaml)
@@ -163,6 +165,22 @@ export function lintJobs(text) {
       seen.add(n);
     }
     needs.set(job.id, list.filter((n) => ids.has(n) && n !== job.id));
+  }
+  // deploy waits for every job, or says why not
+  const deploy = jobs.find((j) => j.id === 'deploy');
+  if (deploy) {
+    const waited = new Set(needs.get('deploy') || []);
+    const excused = new Set();
+    for (let i = deploy.from + 1; i < deploy.to; i++) {
+      const x = /^    # not-waited-for\b\s*([A-Za-z0-9_-]*)\s*:?\s*(.*)$/.exec(raw[i]);
+      if (!x) continue;
+      const [, id, reason] = x;
+      if (!ids.has(id) || id === 'deploy') err(i + 1, `not-waited-for names '${id}', which is no job deploy could wait for`);
+      else if (waited.has(id)) err(i + 1, `not-waited-for names '${id}', which deploy's needs does hold: take the line out`);
+      else if (!reason.trim()) err(i + 1, `not-waited-for ${id} gives no reason`);
+      excused.add(id);
+    }
+    for (const j of jobs) if (j.id !== 'deploy' && !waited.has(j.id) && !excused.has(j.id)) err(deploy.from + 1, `job ${j.id} is not in deploy's needs, so a red ${j.id} would still publish the site: add it, or write '# not-waited-for ${j.id}: <reason>' inside the deploy job`);
   }
   // a cycle: depth-first from every job
   const state = new Map();
