@@ -1,0 +1,718 @@
+extends SceneTree
+## Clips Orb judges, recorded off the game's own players: AudioVoices (its voice cap) into the Master's limiter, captured
+## after it, saved unscaled. Run in a scratch tree in Orb's state.
+##   --job=thud --old=<main's horde_cues.json> --out=<dir>   the five fell-vs-chunky clips (the tree has that patch applied)
+##   --job=cap  --out=<dir>                                  the capped sounds: confirm what is on the voices, then before
+##                                                           (as it plays) and after (cap = the layer count, in memory only)
+## Each half is taken twice, with the limiter on (the clip) and off (the numbers only).
+
+var out_dir: String = ""
+var old_path: String = ""
+var job: String = ""
+var mute: Array = []                       # [sound, cls] pairs a take does not play (their draws are still made)
+var only: String = ""                     # --only=<the start of a clip's name>: just that one
+var cap: AudioEffectCapture
+var rate: int = 44100
+var lim: int = -1
+var starved: String = ""                  # why the last take is no good, "" if it is
+var spoiled: int = 0
+var left_out: Array = []                   # looping beds the takes did not play
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out_dir = a.substr(6)
+		elif a.begins_with("--old="):
+			old_path = a.substr(6)
+		elif a.begins_with("--only="):
+			only = a.substr(7)
+		elif a.begins_with("--job="):
+			job = a.substr(6)
+	_run.call_deferred()
+
+
+# ---- a side: a bank, its players and its mapper
+
+func _side(bank: AudioBank, horde_cfg) -> Dictionary:
+	var v := AudioVoices.new(bank)
+	root.add_child(v)
+	await process_frame
+	if v.music != null:                        # the menu loop would play under every take; music is not what is judged
+		v.music.free()
+		v.music = null
+	var ac := AudioCues.new(bank)
+	if horde_cfg != null:
+		ac.horde.cfg = horde_cfg
+	ac.scene.cfg.wind["enabled"] = false      # the ambient wind is not what is being judged, and it would sit under both halves
+	return {"bank": bank, "voices": v, "cues": ac}
+
+
+## One take of a sequence [[seconds, events, label], ...], in real time, through the players. `report`: print what is made and
+## what is on the voices just after.
+func _take(side: Dictionary, S: SimState, cam_x: float, seq: Array, len_s: float, report: bool) -> PackedVector2Array:
+	var ac: AudioCues = side.cues
+	var v: AudioVoices = side.voices
+	var bank: AudioBank = side.bank
+	ac.reset(41)
+	for p in seq:                              # every sound made before the take, so none arrives late
+		S.tick = 100 + int(float(p[0]) * 60.0)
+		S.T = float(S.tick) / 60.0
+		for c in ac.consume(S, p[1]):
+			if c.sound != "" and bank.has_sound(c.sound):
+				bank.stream(c.sound, c.variant)
+				if side.has("shape") and side.shape.has("swap"):
+					for to in side.shape.swap.values():
+						bank.stream(to, 0)
+				if c.loop and not left_out.has(c.sound):
+					left_out.append(c.sound)
+	ac.reset(41)
+	await create_timer(1.5).timeout            # the last take's tails
+	cap.clear_buffer()
+	var still: int = 0
+	for k in range(v._pool.size()):
+		if v._busy(k):
+			still += 1
+	if still > 0:
+		print("     NOTE %d voice(s) still sounding at the start of a take" % still)
+	var got := PackedVector2Array()
+	var lost0: int = cap.get_discarded_frames()
+	var gap: float = 0.0
+	var last: float = 0.0
+	var late: float = 0.0
+	var t0: int = Time.get_ticks_usec()
+	var i: int = 0
+	while true:
+		var now: float = float(Time.get_ticks_usec() - t0) / 1.0e6
+		gap = maxf(gap, now - last)
+		last = now
+		while i < seq.size() and now >= float(seq[i][0]):
+			late = maxf(late, now - float(seq[i][0]))
+			S.tick = 100 + int(float(seq[i][0]) * 60.0)
+			S.T = float(S.tick) / 60.0
+			var made: Array = []
+			for c in ac.consume(S, seq[i][1]):
+				if c.music.is_empty() and not c.loop and not mute.has("%s|%s" % [c.sound, c.cls]):
+					if side.has("trim"):
+						c.gain_db += float(side.trim.get("%s|%s" % [c.sound, c.cls], 0.0))
+					if side.has("shape") and c.cls == "horde.behind":
+						var h: Dictionary = side.shape
+						c.gain_db += float(h.get("gain", 0.0))
+						c.pitch *= float(h.get("pitch", 1.0))
+						if h.has("swap") and h.swap.has(c.sound):
+							c.sound = h.swap[c.sound]
+							c.variant = 0
+						if h.has("duck"):
+							c.bus = "Alert"
+							c.duck = h.duck
+					v.play(c, cam_x, 1.0)
+					if c.sound != "":
+						made.append(c)
+			if report and not made.is_empty():
+				print("     %-22s made %s | on the voices %s" % [seq[i][2], made.map(func(c): return "%s(%s cap %d)" % [c.sound, c.cls, c.cap]), _on(v, bank, made)])
+			i += 1
+		var k: int = cap.get_frames_available()
+		if k > 0:
+			got.append_array(cap.get_buffer(k))
+		if now >= len_s:
+			break
+		await process_frame
+	# a starved machine shows as a long frame, a late blow, lost frames, or a mixer behind the clock
+	var ratio: float = float(got.size()) / (now_end(t0) * rate)
+	var lost: int = cap.get_discarded_frames() - lost0
+	starved = ""
+	if gap > 0.06 or late > 0.04 or lost > 0 or absf(ratio - 1.0) > 0.03:
+		starved = "longest frame %.0f ms, latest blow %.0f ms late, %d frames lost, mixer at %.3f of the clock" % [gap * 1000.0, late * 1000.0, lost, ratio]
+	return got
+
+
+func now_end(t0: int) -> float:
+	return float(Time.get_ticks_usec() - t0) / 1.0e6
+
+
+func _on(v: AudioVoices, bank: AudioBank, made: Array) -> Array:
+	var got: Array = []
+	for i in range(v._pool.size()):
+		if v._busy(i):
+			for c in made:
+				if v._pool[i].stream == bank.stream(c.sound, c.variant) and not got.has(c.sound):
+					got.append(c.sound)
+	return got
+
+
+# ---- numbers and the file
+
+func _db(x: float) -> float:
+	return linear_to_db(maxf(x, 1.0e-6))
+
+
+## [peak, rms of the first 250 ms] in dBFS, from `t` for `d` seconds.
+func _level(f: PackedVector2Array, t: float, d: float) -> Array:
+	var a: int = int(t * rate)
+	var b: int = mini(f.size(), int((t + d) * rate))
+	var r: int = mini(b, a + int(0.25 * rate))
+	var peak: float = 0.0
+	var sq: float = 0.0
+	for i in range(a, b):
+		peak = maxf(peak, maxf(absf(f[i].x), absf(f[i].y)))
+	for i in range(a, r):
+		sq += (f[i].x * f[i].x + f[i].y * f[i].y) * 0.5
+	return [_db(peak), _db(sqrt(sq / maxf(float(r - a), 1.0)))]
+
+
+func _table(seq: Array, takes: Dictionary) -> void:
+	print("     peak / first-250 ms RMS, dBFS        first: limiter on      off   |  second: limiter on      off")
+	for n in range(seq.size()):
+		var t: float = float(seq[n][0])
+		var d: float = minf(0.4, (float(seq[n + 1][0]) - t) if n + 1 < seq.size() else 0.4)
+		var row: String = "     %5.2f %-22s" % [t, seq[n][2]]
+		for k in ["a_on", "a_off", "b_on", "b_off"]:
+			var l: Array = _level(takes[k], t, d)
+			row += "  %6.1f/%6.1f" % [l[0], l[1]]
+		print(row)
+
+
+## The two halves with 1.2 s of silence between, stereo, at the level the game plays them.
+func _save(name: String, a: PackedVector2Array, b: PackedVector2Array) -> void:
+	var all := a.duplicate()
+	if not b.is_empty():
+		var gap := PackedVector2Array()
+		gap.resize(int(1.2 * rate))
+		all.append_array(gap)
+		all.append_array(b)
+	var data := PackedByteArray()
+	data.resize(all.size() * 4)
+	for i in range(all.size()):
+		data.encode_s16(i * 4, int(clampf(all[i].x, -1.0, 1.0) * 32767.0))
+		data.encode_s16(i * 4 + 2, int(clampf(all[i].y, -1.0, 1.0) * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.stereo = true
+	w.mix_rate = rate
+	w.data = data
+	var err: int = w.save_to_wav("%s/%s.wav" % [out_dir, name])
+	print("     wrote %s.wav (%.1f s, error %d)" % [name, float(all.size()) / rate, err])
+
+
+## Both halves, each with the limiter on and off; the clip is the limiter-on pair.
+func _pair(name: String, side_a: Dictionary, side_b: Dictionary, S: SimState, cam_x: float, seq: Array, report: bool) -> void:
+	print("  %s" % name)
+	var len_s: float = float(seq[-1][0]) + 2.0
+	var takes: Dictionary = {}
+	for row in [["a_on", side_a, true], ["b_on", side_b, true], ["a_off", side_a, false], ["b_off", side_b, false]]:
+		AudioServer.set_bus_effect_enabled(0, lim, row[2])
+		for attempt in range(4):
+			takes[row[0]] = await _take(row[1], S, cam_x, seq, len_s, report and row[2] and attempt == 0)
+			if starved == "":
+				break
+			print("     take %s thrown away: %s" % [row[0], starved])
+			await create_timer(3.0).timeout
+		if starved != "":
+			spoiled += 1
+			print("FAIL  %s: no clean take of %s, nothing saved" % [name, row[0]])
+			AudioServer.set_bus_effect_enabled(0, lim, true)
+			return
+	AudioServer.set_bus_effect_enabled(0, lim, true)
+	_table(seq, takes)
+	_save(name, takes.a_on, takes.b_on)
+	DirAccess.make_dir_recursive_absolute(out_dir + "/takes")
+	for k in takes:
+		_save("takes/%s.%s" % [name, k], takes[k], PackedVector2Array())
+
+
+func _run() -> void:
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var bank := AudioBank.new()
+	var new_side: Dictionary = await _side(bank, null)
+	lim = AudioVoices._effect_index(0, "AudioEffectHardLimiter")
+	Engine.max_fps = 250                       # a headless loop would otherwise spin a whole core
+	cap = AudioEffectCapture.new()
+	cap.buffer_length = 4.0
+	AudioServer.add_bus_effect(0, cap)         # after the limiter
+	rate = int(AudioServer.get_mix_rate())
+	print("chunk light on: %s | limiter at %d | mix rate %d" % [str(bank.chunk_on()), lim, rate])
+	if lim < 0:
+		print("FAIL  no limiter on the Master")
+		quit(1)
+		return
+	if job == "thud":
+		await _thud_job(new_side)
+	elif job == "cap":
+		await _cap_job(new_side)
+	elif job == "rear":
+		await _rear_job(new_side)
+	elif job == "behind":
+		await _behind()
+	elif job == "balance":
+		await _balance(new_side)
+	elif job == "measure":
+		await _measure(new_side)
+	elif job == "probe":
+		await _probe(new_side)
+	print("looping sounds left out: %s" % str(left_out))
+	print("done: %d clip(s) without a clean take" % spoiled)
+	quit(1 if spoiled > 0 else 0)
+
+
+# ---- the events
+
+func _ev(type: String, extra: Dictionary) -> SimState.FxEvent:
+	var e := SimState.FxEvent.new()
+	e.type = type
+	for k in extra:
+		e.set(k, extra[k])
+	return e
+
+
+func _blow(S: SimState, victim: int, kind: String = "light", amount: float = 29.7) -> SimState.FxEvent:
+	return _ev("damage", {"attacker": 0.0, "victim": float(victim), "kind": kind, "amount": amount, "region": "core", "x": S.fighters[victim].x, "y": S.fighters[victim].y})
+
+
+func _cue(kind: String, text: String, actor: int, source: String = "") -> SimState.FxEvent:
+	return _ev("cue", {"kind": kind, "text": text, "source": source, "actor": float(actor)})
+
+
+# ---- the five thud clips (the sequences Orb's first five used)
+
+func _thud_job(new_side: Dictionary) -> void:
+	var old = JSON.parse_string(FileAccess.get_file_as_string(old_path))
+	var old_bank := AudioBank.new()
+	old_bank.horde = old
+	var old_side: Dictionary = await _side(old_bank, old)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 41, {"p1": false, "p2": true}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
+	var v: int = SimHorde.seats
+	var keys: String = String(S.fighters[v].keys)
+	var x: float = S.fighters[v].x
+	var L := func(): return [_blow(S, v)]
+	var F := func(kind: String): return [_blow(S, v), _cue("horde_fall", "dropped", v, kind)]
+	var H := func(): return [_cue("horde_blow", "half", 0, keys), _blow(S, v)]
+	var K := func(): return [_cue("horde_target", "fall", 0, keys + "|1|0")]
+
+	var s1: Array = []
+	var t: float = 0.0
+	for k in ["fodder", "bruiser", "fodder"]:
+		s1.append([t, L.call(), "light"])
+		s1.append([t + 0.45, F.call(k), "light + thud " + k])
+		t += 1.6
+	var s2: Array = []
+	t = 0.0
+	for k in ["fodder", "bruiser"]:
+		s2.append([t, L.call(), "light"])
+		s2.append([t + 0.3, L.call(), "light"])
+		s2.append([t + 0.6, F.call(k), "light + thud " + k])
+		t += 1.8
+	var s3: Array = []
+	t = 0.0
+	for i in range(3):
+		s3.append([t, L.call(), "light"])
+		s3.append([t + 0.45, H.call(), "half"])
+		s3.append([t + 0.9, H.call(), "half"])
+		t += 1.9
+	var s4: Array = []
+	t = 0.0
+	for r in range(2):
+		s4.append([t, L.call(), "light"])
+		for i in range(1, 7):
+			s4.append([t + float(i) * 0.15, H.call(), "half"])
+		t += 2.4
+	var s5: Array = []
+	t = 0.0
+	for i in range(3):
+		s5.append([t, L.call(), "light"])
+		s5.append([t + 0.3, L.call(), "light"])
+		s5.append([t + 0.6, F.call("fodder"), "light + thud"])
+		s5.append([t + 0.75, K.call(), "knock"])
+		t += 2.0
+	for row in [["1-thud-after-a-light", s1], ["2-thud-in-a-three-light-fell", s2], ["3-half-after-a-light", s3], ["4-half-in-a-flurry", s4], ["5-knock-after-a-fell", s5]]:
+		await _pair(row[0], old_side, new_side, S, x, row[1], false)
+
+
+# ---- the knock-out's and the meteor's parts, each measured with the limiter off
+
+func _whole(f: PackedVector2Array) -> Array:
+	var a: int = 0
+	while a < f.size() and maxf(absf(f[a].x), absf(f[a].y)) < 0.002:
+		a += 1
+	return _level(f, float(a) / rate, 1.5)
+
+
+func _measure(now_side: Dictionary) -> void:
+	var all_side: Dictionary = await _side(AudioBank.new(), null)
+	var M: Dictionary = all_side.cues.moments.cfg
+	M.ko["cap"] = 2
+	M.meteor["cap"] = 2
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {}, {"horde": false})
+	S.fighters[0].x = 4000.0
+	S.fighters[1].x = 4080.0
+	var ko: Array = [[0.0, [_blow(S, 1)], "light"], [0.6, [_blow(S, 1, "heavy", 80.0), _ev("ko", {"winner": 0.0, "loser": 1.0})], "ko"]]
+	var me: Array = [[0.0, [_cue("arc_send", "meteor", 0)], "send"], [0.8, [_ev("crater", {"x": 4080.0, "y": 50.0, "energy": 20.0})], "landing"]]
+	var lead: Array = ["impact.light|hit.light", "voice.protagonist.effort.heavy|"]
+	var rows: Array = [
+		["ko: today", ko, now_side, lead],
+		["ko: every layer", ko, all_side, lead],
+		["ko: the last blow alone", ko, all_side, lead + ["impact.heavy|moment.ko", "impact.crater|moment.ko"]],
+		["ko: its heavy alone", ko, all_side, lead + ["impact.heavy|hit.heavy", "impact.crater|moment.ko"]],
+		["ko: its crater alone", ko, all_side, lead + ["impact.heavy|hit.heavy", "impact.heavy|moment.ko"]],
+		["meteor: today", me, now_side, []],
+		["meteor: every layer", me, all_side, []],
+		["meteor: ordinary crater alone", me, all_side, ["impact.crater|moment.meteor", "impact.heavy|moment.meteor"]],
+		["meteor: its crater alone", me, all_side, ["impact.crater|", "impact.heavy|moment.meteor"]],
+		["meteor: its heavy alone", me, all_side, ["impact.crater|", "impact.crater|moment.meteor"]],
+	]
+	AudioServer.set_bus_effect_enabled(0, lim, false)
+	print("  limiter off; peak / first-250 ms RMS, dBFS. Nothing is held at a peak of -6.0 or under.")
+	for row in rows:
+		mute = row[3]
+		var f: PackedVector2Array
+		for attempt in range(4):
+			f = await _take(row[2], S, 4040.0, row[1], 2.8, false)
+			if starved == "":
+				break
+		var l: Array = _whole(f)
+		print("     %-32s %6.1f / %6.1f %s" % [row[0], l[0], l[1], "STARVED" if starved != "" else ""])
+	mute = []
+	AudioServer.set_bus_effect_enabled(0, lim, true)
+
+
+# ---- now, every layer, every layer balanced: one file each
+
+func _moment(f: PackedVector2Array) -> Array:
+	var a: int = int(0.55 * rate)
+	while a < f.size() - 1 and maxf(absf(f[a].x), absf(f[a].y)) < 0.05:
+		a += 1
+	return _level(f, float(a) / rate, 0.6)
+
+
+func _join(parts: Array) -> PackedVector2Array:
+	var all := PackedVector2Array()
+	var gap := PackedVector2Array()
+	gap.resize(int(1.2 * rate))
+	for i in range(parts.size()):
+		if i > 0:
+			all.append_array(gap)
+		all.append_array(parts[i])
+	return all
+
+
+func _balance(now_side: Dictionary) -> void:
+	var all_side: Dictionary = await _side(AudioBank.new(), null)
+	var bal_side: Dictionary = await _side(AudioBank.new(), null)
+	for side in [all_side, bal_side]:
+		var M: Dictionary = side.cues.moments.cfg
+		M.ko["cap"] = 2
+		M.meteor["cap"] = 2
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {}, {"horde": false})
+	S.fighters[0].x = 4000.0
+	S.fighters[1].x = 4080.0
+	var rows: Array = [
+		["1-knock-out", [[0.0, [_blow(S, 1)], "light"], [0.6, [_blow(S, 1, "heavy", 80.0), _ev("ko", {"winner": 0.0, "loser": 1.0})], "ko"]], ["impact.heavy|hit.heavy", "impact.heavy|moment.ko", "impact.crater|moment.ko"], 9.5],
+		["3-meteor-landing", [[0.0, [_cue("arc_send", "meteor", 0)], "send"], [0.8, [_ev("crater", {"x": 4080.0, "y": 50.0, "energy": 20.0})], "landing"]], ["impact.crater|", "impact.crater|moment.meteor", "impact.heavy|moment.meteor"], 10.5],
+	]
+	for row in rows:
+		var trim: Dictionary = {}
+		for k in row[2]:
+			trim[k] = -float(row[3])
+		bal_side["trim"] = trim
+		print("  %s: balanced turns down %s by %.1f dB each" % [row[0], str(row[2]), float(row[3])])
+		var clips: Array = []
+		for v in [["now", now_side], ["every layer", all_side], ["balanced", bal_side]]:
+			var got: Dictionary = {}
+			for on in [true, false]:
+				AudioServer.set_bus_effect_enabled(0, lim, on)
+				for attempt in range(4):
+					got[on] = await _take(v[1], S, 4040.0, row[1], 3.0, false)
+					if starved == "":
+						break
+					print("     thrown away: %s" % starved)
+					await create_timer(3.0).timeout
+				if starved != "":
+					spoiled += 1
+			AudioServer.set_bus_effect_enabled(0, lim, true)
+			var a: Array = _moment(got[true])
+			var b: Array = _moment(got[false])
+			print("     %-12s as heard %6.1f / %6.1f | before the limiter %6.1f / %6.1f | held %.1f dB" % [v[0], a[0], a[1], b[0], b[1], maxf(0.0, b[0] + 5.0 - a[0])])
+			clips.append(got[true])
+		if spoiled == 0:
+			_save(row[0] + "-three-ways", _join(clips), PackedVector2Array())
+
+
+# ---- the warning of an attack from behind: alone, and under a busy fight
+
+func _behind() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 41, {"p1": false, "p2": true}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
+	var b: int = SimHorde.seats
+	var keys: String = String(S.fighters[0].keys)
+	for n in range(3):
+		S.fighters[b + n].x = S.fighters[0].x + [-220.0, 200.0, 260.0][n]
+		S.fighters[b + n].y = S.fighters[0].y
+		S.fighters[b + n].z = S.fighters[0].z
+	var x: float = S.fighters[0].x
+	var duck: Array = [{"bus": "Sfx", "db": -9.0, "ms": 350}, {"bus": "Music", "db": -9.0, "ms": 350}, {"bus": "Voice", "db": -6.0, "ms": 350}]
+	var kinds: Array = [
+		["two-knocks", 2, {"gain": 8.0, "pitch": 1.6, "duck": duck, "repeat": 0.13}],
+		["rising", 2, {"gain": 8.0, "pitch": 1.5, "duck": duck, "swap": {"windup.medium": "windup.heavy"}}],
+		["gather", 2, {"gain": 6.0, "duck": duck, "swap": {"windup.medium": "energy.gather"}}],
+		["now", 1, {}],
+		["every-layer", 2, {}],
+		["louder", 2, {"gain": 8.0}],
+		["ducked", 2, {"gain": 8.0, "duck": duck}],
+		["ducked-higher", 2, {"gain": 8.0, "pitch": 1.5, "duck": duck}],
+	]
+	var sides: Dictionary = {}
+	for k in kinds:
+		var side: Dictionary = await _side(AudioBank.new(), null)
+		side.cues.horde.cfg.cues.horde_wind["*/behind"]["cap"] = k[1]
+		side["shape"] = k[2]
+		sides[k[0]] = side
+	DirAccess.make_dir_recursive_absolute(out_dir + "/takes")
+	var warn: SimState.FxEvent = _cue("horde_wind", keys, b, "behind")
+	for k in kinds:                            # alone
+		var f: PackedVector2Array = await _take(sides[k[0]], S, x, _again([[0.2, [warn], "warning"]], 0, warn, k[2]), 1.4, false)
+		_save("takes/alone." + k[0], f, PackedVector2Array())
+		var l: Array = _whole(f)
+		print("     alone %-14s peak %6.1f, first 250 ms %6.1f dBFS%s" % [k[0], l[0], l[1], " STARVED" if starved != "" else ""])
+
+	var mus: AudioVoices = sides["now"].voices      # the fight loop, under everything from here
+	mus.add_music()
+	await process_frame
+	var go := AudioCues.Cue.new()
+	go.music = {"screen": "fight", "sting": "start"}
+	mus.play(go, x, 1.0)
+	var heat := AudioCues.Cue.new()
+	heat.music = {"intensity": 0.65}
+	mus.play(heat, x, 1.0)
+	await create_timer(7.0).timeout
+	var bed: Array = []
+	for i in range(18):                        # the player's own lights, about five a second, on the two in front
+		var ev: Array = [_blow(S, b + 1 + (i / 6) % 2)]
+		if i == 3 or i == 12:
+			ev.append(_cue("horde_wind", keys, b + 1, ""))
+		bed.append([float(i) * 0.2, ev, "fight"])
+	var with_warn: Array = bed.duplicate(true)
+	with_warn[8] = [1.6, [with_warn[8][1][0], warn], "warning"]
+	var base: PackedVector2Array
+	for attempt in range(4):
+		base = await _take(sides["every-layer"], S, x, bed, 3.8, false)
+		if starved == "":
+			break
+	_save("takes/bed", base, PackedVector2Array())
+	var clips: Dictionary = {}
+	for k in kinds:
+		for attempt in range(4):
+			clips[k[0]] = await _take(sides[k[0]], S, x, _again(with_warn.duplicate(true), 8, warn, k[2]), 3.8, false)
+			if starved == "":
+				break
+		if starved != "":
+			spoiled += 1
+		_save("takes/fight." + k[0], clips[k[0]], PackedVector2Array())
+	var gap := PackedVector2Array()
+	gap.resize(int(1.2 * rate))
+	var all := PackedVector2Array()
+	for i in range(3):
+		if i > 0:
+			all.append_array(gap)
+		all.append_array(clips[["now", "every-layer", "ducked"][i]])
+	_save("7-attack-from-behind-in-a-fight", all, PackedVector2Array())
+
+
+# the warning a second time, "repeat" seconds after the step at, for a shape that asks
+func _again(seq: Array, at: int, warn: SimState.FxEvent, shape: Dictionary) -> Array:
+	if shape.has("repeat"):
+		seq.insert(at + 1, [float(seq[at][0]) + float(shape.repeat), [warn], "warning again"])
+	return seq
+
+
+# ---- what is on each voice, one blow at a time (no capture)
+
+func _probe(a: Dictionary) -> void:
+	var b: Dictionary = await _side(AudioBank.new(), null)
+	var M: Dictionary = b.cues.moments.cfg
+	M.ko["cap"] = 2
+	M.meteor["cap"] = 2
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {}, {"horde": false})
+	S.fighters[0].x = 4000.0
+	S.fighters[1].x = 4080.0
+	var rows: Array = [
+		["knock-out", [[_blow(S, 1)], [_blow(S, 1, "heavy", 80.0), _ev("ko", {"winner": 0.0, "loser": 1.0})]]],
+		["meteor", [[_cue("arc_send", "meteor", 0)], [_ev("crater", {"x": 4080.0, "y": 50.0, "energy": 20.0})]]],
+	]
+	for row in rows:
+		for pair in [["as it plays", a], ["cap 2", b]]:
+			var side: Dictionary = pair[1]
+			var ac: AudioCues = side.cues
+			var v: AudioVoices = side.voices
+			ac.reset(41)
+			await create_timer(2.0).timeout
+			for i in range(row[1].size()):
+				S.tick = 100 + i * 36
+				S.T = float(S.tick) / 60.0
+				var made: Array = []
+				for c in ac.consume(S, row[1][i]):
+					if c.music.is_empty() and c.sound != "":
+						v.play(c, 4040.0, 1.0)
+						made.append(c)
+				print("  %s, %s, step %d" % [row[0], pair[0], i])
+				for c in made:
+					print("     made  %-34s take %d  gain %6.2f  pitch %.3f  data %d" % ["%s [%s]" % [c.sound, c.cls], c.variant, c.gain_db, c.pitch, hash(side.bank.stream(c.sound, c.variant).data)])
+				for k in range(v._pool.size()):
+					if v._busy(k):
+						var who: String = "?"
+						for c in made:
+							if v._pool[k].stream == side.bank.stream(c.sound, c.variant) and absf(v._pool[k].pitch_scale - c.pitch) < 0.0001:
+								who = c.sound
+						print("     voice %2d  %-24s [%s]  pitch %.3f" % [k, who, v._meta[k].cls, v._pool[k].pitch_scale])
+				await create_timer(0.6).timeout
+
+
+# ---- the capped sounds
+
+func _cap_job(now_side: Dictionary) -> void:
+	var fixed_side: Dictionary = await _side(AudioBank.new(), null)
+	var M: Dictionary = fixed_side.cues.moments.cfg
+	M.ko["cap"] = M.ko.layers.size()
+	M.decisive.kinds.beam["cap"] = M.decisive.kinds.beam.layers.size()
+	M.meteor["cap"] = M.meteor.layers.size()
+	var R: Dictionary = fixed_side.cues.horde.cfg.cues
+	for row in [["horde_down", "*"], ["horde_over", "cleared"], ["horde_over", "down"], ["horde_wind", "*/behind"]]:
+		R[row[0]][row[1]]["cap"] = R[row[0]][row[1]].layers.size()
+
+	var D := SimCore.createSim()               # one on one
+	SimCore.newMatch(D, 4, {}, {"horde": false})
+	D.fighters[0].x = 4000.0
+	D.fighters[1].x = 4080.0
+	var H := SimCore.createSim()               # a Pile-On run
+	SimCore.newMatch(H, 41, {"p1": false, "p2": true}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
+	var b: int = SimHorde.seats
+	var keys: String = String(H.fighters[0].keys)
+	H.fighters[b].x = H.fighters[0].x - 220.0   # the attacker behind him, as close as a swing is made from
+	H.fighters[b].y = H.fighters[0].y
+	H.fighters[b].z = H.fighters[0].z
+	var rows: Array = [
+		["1-knock-out", D, 4040.0, [[0.0, [_blow(D, 1)], "light"], [0.6, [_blow(D, 1, "heavy", 80.0), _ev("ko", {"winner": 0.0, "loser": 1.0})], "the last blow + K.O."]]],
+		["2-decisive-beam", D, 4040.0, [[0.0, [_blow(D, 1)], "light"], [0.6, [_ev("decisive", {"winner": 0.0, "loser": 1.0, "kind": "beam"})], "decisive beam"]]],
+		["3-meteor-landing", D, 4040.0, [[0.0, [_cue("arc_send", "meteor", 0)], "send"], [0.8, [_ev("crater", {"x": 4080.0, "y": 50.0, "energy": 20.0})], "landing"]]],
+		["4-pile-on-player-down", H, H.fighters[0].x, [[0.0, [_cue("horde_down", "", 0)], "down"]]],
+		["5-pile-on-run-lost", H, H.fighters[0].x, [[0.0, [_cue("horde_over", "down", -1)], "run lost"]]],
+		["6-pile-on-run-cleared", H, H.fighters[0].x, [[0.0, [_cue("horde_over", "cleared", -1)], "run cleared"]]],
+		["7-pile-on-attack-from-behind", H, H.fighters[0].x, [[0.0, [_cue("horde_wind", keys, b, "behind")], "wind behind"]]],
+	]
+	for row in rows:
+		if only != "" and not String(row[0]).begins_with(only):
+			continue
+		await _pair(row[0], now_side, fixed_side, row[1], row[2], row[3], true)
+
+
+# ---- the rear third's warning (2026-12-15): main's sound against the two knocks and the old warning louder, in a busy fight
+
+var rear_mus: AudioVoices = null
+
+func _rear_job(now_side: Dictionary) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 41, {"p1": false, "p2": true}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
+	var T := SimCore.createSim()
+	SimCore.newMatch(T, 41, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
+	var b: int = SimHorde.seats
+	for M in [S, T]:
+		for n in range(3):
+			M.fighters[b + n].x = M.fighters[0].x + [-220.0, 200.0, 260.0][n]
+			M.fighters[b + n].y = M.fighters[0].y
+			M.fighters[b + n].z = M.fighters[0].z
+	T.fighters[1].x = T.fighters[0].x + 150.0
+	T.fighters[1].y = T.fighters[0].y
+	var x: float = S.fighters[0].x
+	DirHorde.rearOn()
+	var rear: Dictionary = DirHorde._c().play.rear
+	var w1: SimState.FxEvent = _cue("horde_wind", String(S.fighters[0].keys), b, "behind")
+	var w2: SimState.FxEvent = _cue("horde_wind", String(T.fighters[1].keys), b, "behind")
+	DirAccess.make_dir_recursive_absolute(out_dir + "/takes")
+	var mus: AudioVoices = now_side.voices
+	mus.add_music()
+	await process_frame
+	var go := AudioCues.Cue.new()
+	go.music = {"screen": "fight", "sting": "start"}
+	mus.play(go, x, 1.0)
+	var heat := AudioCues.Cue.new()
+	heat.music = {"intensity": 0.65}
+	mus.play(heat, x, 1.0)
+	await create_timer(7.0).timeout
+	var bed: Array = []
+	for i in range(18):
+		var ev: Array = [_blow(S, b + 1 + (i / 6) % 2)]
+		bed.append([float(i) * 0.2, ev, "fight"])
+	# name, switch, pick, events at the warning
+	var kinds: Array = [["before", false, "knocks", [w1]], ["knocks", true, "knocks", [w1]], ["layers", true, "layers", [w1]]]
+	var sides: Dictionary = {}
+	for k in kinds + [["two-p2", true, "knocks", [w2]]]:
+		sides[k[0]] = await _side(AudioBank.new(), null)
+		sides[k[0]].cues.horde.cfg.rear["pick"] = k[2]
+	var alone: Array = kinds + [["two-p2", true, "knocks", [w2]]]
+	for k in alone:                              # the warning by itself, nothing playing under it
+		mus.music.set_process(false)
+		var was_db: float = AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))
+		AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
+		rear["enabled"] = k[1]
+		var M: SimState = T if k[0] == "two-p2" else S
+		var f: PackedVector2Array
+		for attempt in range(4):
+			f = await _take(sides[k[0]], M, x, [[0.2, k[3], "warning"]], 1.4, k[0] != "before")
+			if starved == "":
+				break
+		AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), false)
+		mus.music.set_process(true)
+		if starved != "":
+			spoiled += 1
+		_save("takes/alone." + k[0], f, PackedVector2Array())
+		var l: Array = _whole(f)
+		print("     alone %-8s peak %6.1f, first 250 ms %6.1f dBFS%s" % [k[0], l[0], l[1], " STARVED" if starved != "" else ""])
+	var clips: Dictionary = {}
+	rear["enabled"] = false
+	for attempt in range(4):
+		clips["bed"] = await _take(sides["before"], S, x, bed, 3.8, false)
+		if starved == "":
+			break
+	_save("takes/fight.bed", clips["bed"], PackedVector2Array())
+	for k in alone:
+		var M: SimState = T if k[0] == "two-p2" else S
+		var seq: Array = bed.duplicate(true)
+		seq[8] = [1.6, [seq[8][1][0]] + k[3], "warning"]
+		rear["enabled"] = k[1]
+		for attempt in range(4):
+			clips[k[0]] = await _take(sides[k[0]], M, x, seq, 3.8, false)
+			if starved == "":
+				break
+		if starved != "":
+			spoiled += 1
+		_save("takes/fight." + k[0], clips[k[0]], PackedVector2Array())
+	# the fight under the dip alone (the warning silent), for how far the warning stands clear
+	var mute_side: Dictionary = await _side(AudioBank.new(), null)
+	for L in mute_side.cues.horde.cfg.rear.options.knocks.layers:
+		L["gain_db"] = -80.0
+	rear["enabled"] = true
+	var dseq: Array = bed.duplicate(true)
+	dseq[8] = [1.6, [dseq[8][1][0], w1], "dip only"]
+	var d: PackedVector2Array
+	for attempt in range(4):
+		d = await _take(mute_side, S, x, dseq, 3.8, false)
+		if starved == "":
+			break
+	if starved != "":
+		spoiled += 1
+	_save("takes/fight.dip-only", d, PackedVector2Array())
+	var gap := PackedVector2Array()
+	gap.resize(int(1.2 * rate))
+	var all := PackedVector2Array()
+	for n in ["before", "knocks", "layers"]:
+		if not all.is_empty():
+			all.append_array(gap)
+		all.append_array(clips[n])
+	_save("1-rear-warning-before-knocks-layers", all, PackedVector2Array())
+	var two := PackedVector2Array()
+	two.append_array(clips["knocks"])
+	two.append_array(gap)
+	two.append_array(clips["two-p2"])
+	_save("2-player-one-then-player-two", two, PackedVector2Array())

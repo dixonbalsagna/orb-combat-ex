@@ -97,6 +97,20 @@ Game Design's rulings 2026-12-11 section 7 (Encounter's `gb020-flurry`; `data/fi
 
 Checked (`horde_sound_check`, "the flurry's half", and a real masher match with the flurry on): the rule and its sound; a half is one voice, smaller, duller and no longer than the plain light, over three seeds; a half for another body or another seat, a guarded light and a medium stay plain; one half lightens one hit; the cue alone is silent; a run of eight lights; the file's `enabled` false; and a masher's 76 halves in 409 grunt lights, each heard as one lighter hit.
 
+## A blow from the rear third (only with Pile-On's `play.rear` on)
+
+Game Design's rulings of 13 December, section 5: blows from the rear third are rare (about 5 a minute a player at Medium, never closer than 8 s at one player), and every one is warned 30 ticks ahead. The warning is made to be heard at that rate. With `play.rear` off the `*/behind` sound above plays exactly as before.
+
+| | |
+| :--- | :--- |
+| **Sound** | `horde.behind`: two short knocks, 0.13 s apart |
+| **Over the fight** | Its own bus (`Alert`); effects, voices, music and wind dip 9 dB for a third of a second (6 dB with two players) and are back before the blow |
+| **Whose** | With two players the second's is about five semitones higher. A voice each, so one never cuts the other's |
+| **Where** | The attacker's side, the pan held at 60%; never cut by distance |
+| **Caption** | `[attack from behind]`, class `horde.behind`, as before. It does not say which player |
+
+Everything is in `audio/data/horde_cues.json`, block `rear`. `pick` chooses the sound: `knocks` (the default) or `layers` (the old warning with both its layers, louder, the same dip). The choice between them is Orb's and is still open.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

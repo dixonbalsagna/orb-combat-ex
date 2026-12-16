@@ -1,0 +1,303 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index ee920360..525c1092 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319019,6 +319019,54 @@
+         "rule": "minimum",
+         "pointer": "/rest_secs"
+       }
++    },
++    {
++      "id": "audio-horde-cues-rear-unknown-pick",
++      "schema": "audio-horde-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/horde_cues.json",
++          "set": {
++            "/rear/pick": "horn"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "enum",
++        "pointer": "/rear/pick"
++      }
++    },
++    {
++      "id": "audio-horde-cues-rear-dip-past-the-blow",
++      "schema": "audio-horde-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/horde_cues.json",
++          "set": {
++            "/rear/options/knocks/dip_ms": 600
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/rear/options/knocks/dip_ms"
++      }
++    },
++    {
++      "id": "audio-horde-cues-rear-no-second-pitch",
++      "schema": "audio-horde-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/horde_cues.json",
++          "del": [
++            "/rear/seat_pitch/p2"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/rear/seat_pitch"
++      }
+     }
+   ],
+   "text": [
+diff --git a/tools/schemas/audio-horde-cues.schema.json b/tools/schemas/audio-horde-cues.schema.json
+index 288877a0..2ff6802a 100644
+--- a/tools/schemas/audio-horde-cues.schema.json
++++ b/tools/schemas/audio-horde-cues.schema.json
+@@ -177,6 +177,239 @@
+         ]
+       }
+     },
++    "rear": {
++      "type": "object",
++      "required": [
++        "pick",
++        "options",
++        "dip_buses",
++        "bus",
++        "priority",
++        "cls",
++        "cap",
++        "caption",
++        "seat_pitch",
++        "far"
++      ],
++      "properties": {
++        "pick": {
++          "enum": [
++            "knocks",
++            "layers"
++          ]
++        },
++        "options": {
++          "type": "object",
++          "required": [
++            "knocks",
++            "layers"
++          ],
++          "properties": {
++            "knocks": {
++              "type": "object",
++              "required": [
++                "layers",
++                "dip_db",
++                "dip_db_two",
++                "dip_ms"
++              ],
++              "properties": {
++                "layers": {
++                  "type": "array",
++                  "minItems": 1,
++                  "maxItems": 2,
++                  "items": {
++                    "type": "object",
++                    "required": [
++                      "sound",
++                      "gain_db",
++                      "pitch"
++                    ],
++                    "properties": {
++                      "sound": {
++                        "type": "string",
++                        "minLength": 1
++                      },
++                      "gain_db": {
++                        "type": "number",
++                        "maximum": 0
++                      },
++                      "pitch": {
++                        "type": "number",
++                        "exclusiveMinimum": 0
++                      }
++                    },
++                    "additionalProperties": false,
++                    "patternProperties": {
++                      "^_": true
++                    }
++                  }
++                },
++                "dip_db": {
++                  "type": "number",
++                  "maximum": 0
++                },
++                "dip_db_two": {
++                  "type": "number",
++                  "maximum": 0
++                },
++                "dip_ms": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 400
++                }
++              },
++              "additionalProperties": false,
++              "patternProperties": {
++                "^_": true
++              }
++            },
++            "layers": {
++              "type": "object",
++              "required": [
++                "layers",
++                "dip_db",
++                "dip_db_two",
++                "dip_ms"
++              ],
++              "properties": {
++                "layers": {
++                  "type": "array",
++                  "minItems": 1,
++                  "maxItems": 2,
++                  "items": {
++                    "type": "object",
++                    "required": [
++                      "sound",
++                      "gain_db",
++                      "pitch"
++                    ],
++                    "properties": {
++                      "sound": {
++                        "type": "string",
++                        "minLength": 1
++                      },
++                      "gain_db": {
++                        "type": "number",
++                        "maximum": 0
++                      },
++                      "pitch": {
++                        "type": "number",
++                        "exclusiveMinimum": 0
++                      }
++                    },
++                    "additionalProperties": false,
++                    "patternProperties": {
++                      "^_": true
++                    }
++                  }
++                },
++                "dip_db": {
++                  "type": "number",
++                  "maximum": 0
++                },
++                "dip_db_two": {
++                  "type": "number",
++                  "maximum": 0
++                },
++                "dip_ms": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 400
++                }
++              },
++              "additionalProperties": false,
++              "patternProperties": {
++                "^_": true
++              }
++            }
++          },
++          "additionalProperties": false,
++          "patternProperties": {
++            "^_": true
++          }
++        },
++        "dip_buses": {
++          "type": "array",
++          "minItems": 1,
++          "items": {
++            "type": "string",
++            "minLength": 1
++          }
++        },
++        "bus": {
++          "type": "string",
++          "minLength": 1
++        },
++        "priority": {
++          "type": "integer",
++          "minimum": 1
++        },
++        "cls": {
++          "type": "string",
++          "minLength": 1
++        },
++        "cap": {
++          "type": "integer",
++          "minimum": 1
++        },
++        "caption": {
++          "type": "string",
++          "minLength": 1
++        },
++        "seat_pitch": {
++          "type": "object",
++          "required": [
++            "p1",
++            "p2"
++          ],
++          "additionalProperties": {
++            "type": "number",
++            "exclusiveMinimum": 0
++          }
++        },
++        "far": {
++          "type": "object",
++          "required": [
++            "near",
++            "full",
++            "db",
++            "pan",
++            "skip_on_screen"
++          ],
++          "properties": {
++            "near": {
++              "type": "number",
++              "minimum": 0
++            },
++            "full": {
++              "type": "number",
++              "minimum": 0
++            },
++            "db": {
++              "type": "number",
++              "maximum": 0
++            },
++            "pan": {
++              "type": "number",
++              "exclusiveMinimum": 0,
++              "maximum": 1
++            },
++            "skip_on_screen": {
++              "type": "boolean"
++            }
++          },
++          "additionalProperties": false,
++          "patternProperties": {
++            "^_": true
++          }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
+     "target_limit": {
+       "type": "object",
+       "required": [

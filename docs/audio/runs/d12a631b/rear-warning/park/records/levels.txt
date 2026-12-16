@@ -1,0 +1,10 @@
+Rear warning, 2026-12-15, recorded in Orb's state off the game's players (dBFS after the limiter, unscaled).
+alone before   peak  -15.8, first 250 ms  -36.9 dBFS
+alone knocks   peak   -6.2, first 250 ms  -20.8 dBFS
+alone layers   peak   -7.5, first 250 ms  -28.9 dBFS
+alone two-p2   peak   -6.2, first 250 ms  -22.0 dBFS
+
+before   clear by 10 dB or more for   0 ms in some band | best 8 dB | by band (ms) 120-250: 0, 250-500: 0, 500-1000: 0, 1000-2000: 0, 2000-4000: 0
+knocks   clear by 10 dB or more for 140 ms in some band | best 36 dB | by band (ms) 120-250: 100, 250-500: 140, 500-1000: 100, 1000-2000: 70, 2000-4000: 20
+layers   clear by 10 dB or more for  40 ms in some band | best 27 dB | by band (ms) 120-250: 40, 250-500: 30, 500-1000: 10, 1000-2000: 10, 2000-4000: 10
+two-p2   clear by 10 dB or more for 110 ms in some band | best 38 dB | by band (ms) 120-250: 80, 250-500: 110, 500-1000: 90, 1000-2000: 80, 2000-4000: 20

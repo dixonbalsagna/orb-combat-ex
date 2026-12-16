@@ -1,0 +1,324 @@
+diff --git a/audio/audio_horde.gd b/audio/audio_horde.gd
+index 4459b692..26880b38 100644
+--- a/audio/audio_horde.gd
++++ b/audio/audio_horde.gd
+@@ -2,8 +2,8 @@ class_name AudioHorde
+ extends RefCounted
+ ## The sounds of the horde, first size (docs/audio/horde-sounds.md; the cues are Encounter's, sim/director/horde.gd). Reads the sim's cue
+ ## events and never writes the sim; created and called by AudioCues; every number is in data/horde_cues.json. With the horde off the sim sends
+-## no horde cue, so this does nothing. It names no horde class: the pack body's kind and the swing's weight are read off the body's own `hd`
+-## when the cue is for it (a build without the horde never gets that far).
++## no horde cue, so this does nothing. The pack body's kind and the swing's weight are read off the body's own `hd` when the cue is for it;
++## the one horde class it asks is DirHorde, for whether the rear-third rule is on.
+ ##
+ ## A rule is looked up by the cue's text, and by its source where the source says more (a wind-up from behind): "text/source", then "*/source",
+ ## then "text", then "*". A rule is sounds (layers of existing recipes, each at its own level and pitch) or `silent` with its reason.
+@@ -97,6 +97,9 @@ func on_cue(S: SimState, e, out: Array) -> void:
+ 			_fallen[a] = true
+ 	if kind == "horde_blow" and text == "half":
+ 		return      # the light's own hit is made lighter (take_half); the cue is not a sound
++	if kind == "horde_wind" and String(e.source) == "behind" and cfg.has("rear") and DirHorde.rearOn():
++		_rear(S, text, S.fighters[a] if a >= 0 and a < S.fighters.size() else S.fighters[0], out)
++		return
+ 	var rule: Dictionary = rule_for(kind, text, String(e.source))
+ 	if rule.is_empty() or rule.has("silent"):
+ 		return
+@@ -122,6 +125,37 @@ func on_cue(S: SimState, e, out: Array) -> void:
+ 	_emit(S, rule, f.x, f.y, db, pitch, out)
+ 
+ 
++# ---- a blow from the rear third (docs/design/rulings-2026-12-13.md section 5; behind data/fight/horde.json play.rear). With that switch on the
++# pack swings from behind rarely (about 5 a minute a player, never closer than 8 s at one player at Medium) and every such swing is warned, so
++# the warning is made to be heard: its own bus, the rest dipped for a third of a second. With the switch off, */behind as before.
++
++## One warning for one warned swing. `keys` is the warned seat ("p1", "p2"). Two seats in play share one set of speakers, so the second's
++## is higher (seat_pitch) and the dip shallower; a voice per seat, so one player's warning never cuts the other's. It comes from the
++## attacker's side, the pan held, and is never cut by distance.
++func _rear(S: SimState, keys: String, f, out: Array) -> void:
++	var R: Dictionary = cfg.rear
++	var O: Dictionary = R.options[String(R.pick)]
++	var two: bool = both_seats(S)
++	var pitch: float = float(R.seat_pitch.get(keys, 1.0)) if two else 1.0
++	var db: float = float(O.dip_db_two) if two else float(O.dip_db)
++	var duck: Array = []
++	if db < 0.0:
++		for bus in R.dip_buses:
++			duck.append({"bus": String(bus), "db": db, "ms": int(O.dip_ms)})
++	for i in range(O.layers.size()):
++		var L: Dictionary = O.layers[i]
++		var c = cues.make_cue(String(L.sound), f.x, f.y, float(L.gain_db), float(L.pitch) * pitch, int(R.priority), String(R.bus), String(R.cls), int(R.cap), String(R.caption), S)
++		c.far = R.far
++		c.group = "%s.%s.%d" % [String(R.cls), keys, i]
++		c.duck = duck
++		out.append(c)
++
++
++## Both seats have a player: a seat with nobody on it carries the computer's hand and is parked.
++static func both_seats(S: SimState) -> bool:
++	return S.fighters.size() > 1 and S.fighters[0].ai == null and S.fighters[1].ai == null
++
++
+ # ---- the roof send (docs/design/rulings-2026-12-11.md section 1; World's, behind data/biomes/roof.json): a felled body down through a house.
+ # Not a sim cue: AudioScene reads the building events and asks here, so these stand in for its plain hit and the holed house's crack.
+ 
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index fd7d8ed4..464d3779 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -4,6 +4,18 @@
+   "enabled": true,
+   "target_limit": {"gap_ticks": 30, "gap_uncaused_ticks": 15, "window_ticks": 60, "most_in_window": 2},
+   "_target_limit": "The change knock (cue horde_target), by player (the cue's actor), in sim ticks: at most one in gap_ticks; a change the player did not cause (a fall someone else made, or the target leaving: rules marked `uncaused`) skips that gap but never sounds within gap_uncaused_ticks of the last; and never more than most_in_window in any window_ticks (the stand-in's target-feel-spec.md section 4: no player hears more than 2 in a second). A change that is not heard still has its body cue; the sound is only ever the back-up.",
++  "rear": {
++    "_": "A pack wind-up from the rear third, only while data/fight/horde.json play.rear is on (rare, warned every time; rulings-2026-12-13 section 5). Off: cues.horde_wind */behind, as before. `pick` names the option that plays: 'knocks' (two short knocks, the recipe horde.behind) or 'layers' (the old warning, both its layers, louder). Which of the two it is is Orb's to pick. A voice per seat and layer: cap is layers times two seats.",
++    "pick": "knocks",
++    "options": {
++      "knocks": {"layers": [{"sound": "horde.behind", "gain_db": -1.0, "pitch": 1.0}], "dip_db": -9.0, "dip_db_two": -6.0, "dip_ms": 330},
++      "layers": {"layers": [{"sound": "windup.medium", "gain_db": -1.0, "pitch": 0.85}, {"sound": "beam.count", "gain_db": -1.0, "pitch": 0.8}], "dip_db": -9.0, "dip_db_two": -6.0, "dip_ms": 330}
++    },
++    "dip_buses": ["Sfx", "SfxMuffled", "Voice", "VoiceMuffled", "Music", "Ambience"],
++    "bus": "Alert", "priority": 66, "cls": "horde.behind", "cap": 4, "caption": "[attack from behind]",
++    "seat_pitch": {"p1": 1.0, "p2": 1.335},
++    "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}
++  },
+   "cues": {
+     "horde_wave": {
+       "*": {"layers": [{"sound": "horde.wave", "gain_db": -5.0, "pitch": 1.0}], "priority": 72, "cls": "horde.wave", "cap": 1, "ambient": true}
+@@ -148,6 +160,14 @@
+       {"type": "tone", "f": 58, "f_to": 108, "tau": 0.25, "attack": 0.04, "t60": 0.5, "gain": 1.0, "h2": 0.2},
+       {"type": "rumble", "lp": 150, "attack": 0.08, "t60": 0.5, "gain": 0.5},
+       {"type": "noise", "filter": "lp", "f": 220, "f_to": 380, "tau": 0.15, "q": 0.7, "attack": 0.05, "t60": 0.3, "gain": 0.18}
++    ]},
++    "horde.behind": {"rate": 32000, "variants": 1, "drive": 0.3, "peak_db": -6, "layers": [
++      {"type": "tone", "f": 430, "f_to": 330, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 1.0, "drive": 0.6, "h2": 0.3, "h3": 0.1},
++      {"type": "tone", "f": 215, "f_to": 165, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 0.6, "h2": 0.2},
++      {"type": "noise", "filter": "lp", "f": 1200, "q": 0.7, "attack": 0.001, "t60": 0.04, "gain": 0.3},
++      {"type": "tone", "f": 430, "f_to": 330, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 1.0, "drive": 0.6, "h2": 0.3, "h3": 0.1, "at": 0.13},
++      {"type": "tone", "f": 215, "f_to": 165, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 0.6, "h2": 0.2, "at": 0.13},
++      {"type": "noise", "filter": "lp", "f": 1200, "q": 0.7, "attack": 0.001, "t60": 0.04, "gain": 0.3, "at": 0.13}
+     ]}
+   }
+ }
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index 36843a3d..e39a214a 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -47,6 +47,7 @@ func _run() -> void:
+ 	_targets()
+ 	_holds()
+ 	_finish()
++	_rear_third()
+ 	_roof()
+ 	_off()
+ 	if horde:
+@@ -185,9 +186,16 @@ func _mapping() -> void:
+ 	print("     silent on purpose: " + ", ".join(quiet))
+ 	ok(_heard(ac, S, _event(S, 0, "horde_unknown", "x")).is_empty(), "a horde cue the data does not know makes no sound (and the real match below fails the check if it ever sends one)")
+ 
++	DirHorde.rearOn()
++	var play: Dictionary = DirHorde._c().play      # the old warning's rows are with the rear-third rule off; the section on it has the other
++	var rear_was = play.get("rear", {}).get("enabled", false)
++	if play.has("rear"):
++		play.rear["enabled"] = false
+ 	var plain: Array = _heard(ac, S, _event(S, 0, "horde_wind", "A"))
+ 	var behind: Array = _heard(ac, S, _event(S, 0, "horde_wind", "A", "behind"))
+ 	ok(plain.size() == 1 and behind.size() == 2 and behind[0].gain_db > plain[0].gain_db + 4.0 and behind[0].pitch < plain[0].pitch and behind[0].cls == "horde.behind" and int(behind[0].priority) > int(plain[0].priority), "a wind-up from behind is louder (%.1f over %.1f dB), lower and doubled, and ranks higher" % [behind[0].gain_db, plain[0].gain_db])
++	if play.has("rear"):
++		play.rear["enabled"] = rear_was
+ 	var wave: Array = _heard(ac, S, _event(S, -1, "horde_wave", "3", "12"))
+ 	ok(wave.size() == 1 and wave[0].ambient and wave[0].sound == "horde.wave", "the wave's horn is in the middle of the screen, from no one")
+ 	ok(ac.consume(S, _event(S, -1, "horde_wave", "1", "3")).any(func(c): return c.sound == "horde.wave"), "and the whole mapper hands it on")
+@@ -362,6 +370,168 @@ func _finish() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++# ---- a blow from the rear third (rulings-2026-12-13 section 5; data/fight/horde.json play.rear): rare, warned every time. Its warning
++# (data/horde_cues.json `rear`) plays only with that switch on; with it off the old */behind sound is exactly as it was.
++
++## Both warnings are pinned here whatever the build says, and the switch is put back.
++func _rear_third() -> void:
++	print("--- a blow from the rear third")
++	DirHorde.rearOn()      # the data is read
++	var play: Dictionary = DirHorde._c().play
++	if not play.has("rear") or not bank.horde.has("rear"):
++		ok(false, "data/fight/horde.json has play.rear and horde_cues.json has `rear`")
++		return
++	var was = play.rear.get("enabled", false)
++	var R: Dictionary = bank.horde.rear
++	var picked: String = String(R.pick)
++	var old: Dictionary = bank.horde.cues.horde_wind["*/behind"]
++	var S := _match({"horde": true, "assists": [[], []]}, true)      # one player: the second seat is the computer's hand, parked
++	var T := _match({"horde": true, "assists": [[], []]}, false)     # two
++	var b: int = SimHorde.seats
++	var k1: String = String(S.fighters[0].keys)
++	var k2: String = String(S.fighters[1].keys)
++	var ac := AudioCues.new(bank)
++	ok(not AudioHorde.both_seats(S) and AudioHorde.both_seats(T), "one player is one seat in play, two are two")
++
++	play.rear["enabled"] = false
++	var same: bool = true
++	for M in [S, T]:
++		for keys in [k1, k2]:
++			ac.reset(41)
++			var got: Array = _heard(ac, M, _event(M, b, "horde_wind", keys, "behind"))
++			same = same and got.size() == old.layers.size()
++			for i in range(mini(got.size(), old.layers.size())):
++				var c = got[i]
++				same = same and c.sound == String(old.layers[i].sound) and absf(c.gain_db - float(old.layers[i].gain_db)) < 1.6 and absf(c.pitch / float(old.layers[i].pitch) - 1.0) < 0.07 \
++					and c.bus == "Sfx" and c.cls == String(old.cls) and c.cap == int(old.cap) and c.priority == int(old.priority) and c.duck.is_empty() and c.group == "" and c.far.is_empty()
++	ok(same, "with play.rear off a wind-up from behind sounds as before: */behind's layers on Sfx, no dip, no group, one player or two")
++
++	play.rear["enabled"] = true
++	for pick in ["knocks", "layers"]:
++		R["pick"] = pick
++		ac.horde.cfg.rear["pick"] = pick      # the mapper keeps its own copy of the data
++		var O: Dictionary = R.options[pick]
++		var whole: bool = true
++		var shape: String = ""
++		for row in [[S, k1, 1.0, float(O.dip_db)], [T, k1, float(R.seat_pitch[k1]), float(O.dip_db_two)], [T, k2, float(R.seat_pitch[k2]), float(O.dip_db_two)]]:
++			ac.reset(41)
++			var got: Array = _heard(ac, row[0], _event(row[0], b, "horde_wind", row[1], "behind"))
++			var good: bool = got.size() == O.layers.size()
++			for i in range(mini(got.size(), O.layers.size())):
++				var c = got[i]
++				good = good and c.sound == String(O.layers[i].sound) and absf(c.pitch / (float(O.layers[i].pitch) * float(row[2])) - 1.0) < 0.07 and c.bus == "Alert" and c.cls == "horde.behind" \
++					and c.priority == int(R.priority) and c.caption == String(R.caption) and c.duck.size() == R.dip_buses.size() and c.group == "horde.behind.%s.%d" % [row[1], i] and not c.far.is_empty()
++				for d in c.duck:
++					good = good and absf(float(d.db) - float(row[3])) < 0.01 and int(d.ms) == int(O.dip_ms) and String(d.bus) != "Alert"
++			if not good:
++				whole = false
++				shape += " [%s: %d cue(s)]" % [row[1], got.size()]
++		ok(whole, "%s: one warning for one warned swing, on Alert, captioned, the rest dipped %.0f dB alone and %.0f with two for %d ms%s" % [pick, float(O.dip_db), float(O.dip_db_two), int(O.dip_ms), shape])
++		ok(float(R.seat_pitch[k2]) / float(R.seat_pitch[k1]) >= 1.25 and float(O.dip_ms) + 80.0 < 500.0, "%s: the second player's is %.2f times the first's pitch, and the dip has lifted before the blow (30 ticks)" % [pick, float(R.seat_pitch[k2]) / float(R.seat_pitch[k1])])
++		_rear_voices(S, T, pick)
++	R["pick"] = picked
++	ac.horde.cfg.rear["pick"] = picked
++
++	ac.reset(41)
++	var front: Array = _heard(ac, S, _event(S, b, "horde_wind", k1, ""))
++	ok(front.size() == 1 and front[0].bus == "Sfx" and front[0].duck.is_empty(), "a wind-up from the front is the plain one, with the rear rule on")
++
++	# the recipe: two knocks, 0.13 s apart
++	var buf: PackedFloat32Array = bank.buffer("horde.behind", 0)
++	var rate: int = bank.rate_of("horde.behind")
++	var lv: Array = []
++	for span in [[0.0, 0.05], [0.095, 0.128], [0.13, 0.18]]:
++		var sum: float = 0.0
++		var n: int = 0
++		for i in range(int(span[0] * rate), mini(int(span[1] * rate), buf.size())):
++			sum += buf[i] * buf[i]
++			n += 1
++		lv.append(10.0 * log(maxf(sum / float(maxi(n, 1)), 1e-12)) / log(10.0))
++	ok(lv[0] - lv[1] >= 8.0 and lv[2] - lv[1] >= 8.0 and absf(lv[0] - lv[2]) < 2.0 and buf.size() > int(0.2 * rate) and buf.size() < int(0.45 * rate), "horde.behind is two knocks: %.1f dB, a gap at %.1f, %.1f again (%.2f s)" % [lv[0], lv[1], lv[2], float(buf.size()) / rate])
++	ok(bank.extra_ids().has("horde.behind"), "and the warm-up renders it before it is needed")
++	_rear_match(true)
++	_rear_match(false)
++	play.rear["enabled"] = was
++	SimCore.dispose(S)
++	SimCore.dispose(T)
++
++
++## On real voices: every layer of the warning takes one, though the pool is full of a fight; both players' warnings sound at once; the dip
++## holds the other buses and not the warning's; it sounds from across the planet.
++func _rear_voices(S: SimState, T: SimState, pick: String) -> void:
++	var vo := AudioVoices.new(bank)
++	root.add_child(vo)
++	var ac := AudioCues.new(bank)
++	ac.reset(41)
++	ac.horde.cfg.rear["pick"] = pick
++	var x: float = S.fighters[0].x
++	for i in range(int(vo.mix.voices)):
++		vo.play(ac.make_cue("impact.heavy", x, S.fighters[0].y, -6.0, 1.0, 60, "Sfx", "", 0, "", S), x, 1.0)
++	var b: int = SimHorde.seats
++	var want: int = bank.horde.rear.options[pick].layers.size()
++	var played: int = 0
++	for row in [[T, String(T.fighters[0].keys)], [T, String(T.fighters[1].keys)]]:
++		for c in _heard(ac, row[0], _event(row[0], b, "horde_wind", row[1], "behind")):
++			if vo.play(c, x, 1.0):
++				played += 1
++	var voices: Dictionary = {}
++	for i in range(vo._pool.size()):
++		if vo._meta[i].cls == "horde.behind" and vo._pool[i].playing:
++			voices[vo._meta[i].group] = true
++	var dip: float = float(bank.horde.rear.options[pick].dip_db_two)
++	var held: bool = absf(vo.duck_db("Sfx") - dip) < 0.5 and absf(vo.duck_db("Music") - dip) < 0.5 and vo.duck_db("Alert") == 0.0
++	ok(played == 2 * want and voices.size() == 2 * want and held, "%s on real voices, all %d taken by a fight: both players' warnings sound at once (%d of %d voices), the rest held %.0f dB" % [pick, int(vo.mix.voices), voices.size(), 2 * want, vo.duck_db("Sfx")])
++	var again: Array = _heard(ac, T, _event(T, b, "horde_wind", String(T.fighters[0].keys), "behind"))
++	for c in again:
++		vo.play(c, x + 4800.0, 1.0)
++	var count: int = 0
++	for i in range(vo._pool.size()):
++		if vo._meta[i].cls == "horde.behind" and vo._pool[i].playing:
++			count += 1
++	ok(count == 2 * want and again.size() == want, "%s: the same player's next one replaces their own and not the other's, and is played from half the planet away" % pick)
++	for p in vo._pool:
++		p.stop()
++	vo.queue_free()
++
++
++## A real Pile-On with the rule on: each warned swing the sim sends is one warning, whole, and no other wind-up is one.
++func _rear_match(alone: bool) -> void:
++	var sim: int = 0
++	var heard: int = 0
++	var other: int = 0
++	var ticks: int = 0
++	var by: Dictionary = {}
++	for sd in [41, 42]:
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, sd, {"p1": false, "p2": alone}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
++		var ac := AudioCues.new(bank)
++		ac.reset(sd)
++		var ins: Array = []
++		for i in range(S.fighters.size()):
++			ins.append(null)
++		for t in range(3600):
++			SimCore.step(S, ins)
++			ticks += 1
++			var warned: int = 0
++			for e in S.out.fx:
++				if String(e.type) == "cue" and String(e.kind) == "horde_wind" and String(e.source) == "behind":
++					warned += 1
++					by[String(e.text)] = int(by.get(String(e.text), 0)) + 1
++			sim += warned
++			var made: int = 0
++			for c in ac.consume(S, S.out.fx):
++				if c.cls == "horde.behind":
++					made += 1
++					if c.bus != "Alert":
++						other += 1
++			heard += made / maxi(ac.horde.cfg.rear.options[String(ac.horde.cfg.rear.pick)].layers.size(), 1)
++			S.out.fx.clear()      # the host's part: each tick's events are read once
++			if SimCore.ended(S):
++				break
++		SimCore.dispose(S)
++	ok(sim >= 2 and heard == sim and other == 0, "real matches, %s: %d warned swings, %d warnings (%.1f a minute over %.1f min%s)" % ["one player" if alone else "two", sim, heard, float(sim) * 3600.0 / float(maxi(ticks, 1)), float(ticks) / 3600.0, "" if alone else ", by seat %s" % str(by)])
++
++
+ # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for
+ # that house's plain hit and crack; a house brought down keeps the buildings' collapse. Staged as sim/world/tools/roof_send_check.gd stages it.
+ 
+diff --git a/docs/audio/horde-sounds.md b/docs/audio/horde-sounds.md
+index ae058f33..81856398 100644
+--- a/docs/audio/horde-sounds.md
++++ b/docs/audio/horde-sounds.md
+@@ -97,6 +97,20 @@ Game Design's rulings 2026-12-11 section 7 (Encounter's `gb020-flurry`; `data/fi
+ 
+ Checked (`horde_sound_check`, "the flurry's half", and a real masher match with the flurry on): the rule and its sound; a half is one voice, smaller, duller and no longer than the plain light, over three seeds; a half for another body or another seat, a guarded light and a medium stay plain; one half lightens one hit; the cue alone is silent; a run of eight lights; the file's `enabled` false; and a masher's 76 halves in 409 grunt lights, each heard as one lighter hit.
+ 
++## A blow from the rear third (only with Pile-On's `play.rear` on)
++
++Game Design's rulings of 13 December, section 5: blows from the rear third are rare (about 5 a minute a player at Medium, never closer than 8 s at one player), and every one is warned 30 ticks ahead. The warning is made to be heard at that rate. With `play.rear` off the `*/behind` sound above plays exactly as before.
++
++| | |
++| :--- | :--- |
++| **Sound** | `horde.behind`: two short knocks, 0.13 s apart |
++| **Over the fight** | Its own bus (`Alert`); effects, voices, music and wind dip 9 dB for a third of a second (6 dB with two players) and are back before the blow |
++| **Whose** | With two players the second's is about five semitones higher. A voice each, so one never cuts the other's |
++| **Where** | The attacker's side, the pan held at 60%; never cut by distance |
++| **Caption** | `[attack from behind]`, class `horde.behind`, as before. It does not say which player |
++
++Everything is in `audio/data/horde_cues.json`, block `rear`. `pick` chooses the sound: `knocks` (the default) or `layers` (the old warning with both its layers, louder, the same dip). The choice between them is Orb's and is still open.
++
+ ## Captions (to agree with UI through the EP)
+ 
+ The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

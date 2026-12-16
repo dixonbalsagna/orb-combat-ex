@@ -2,8 +2,8 @@ class_name AudioHorde
 extends RefCounted
 ## The sounds of the horde, first size (docs/audio/horde-sounds.md; the cues are Encounter's, sim/director/horde.gd). Reads the sim's cue
 ## events and never writes the sim; created and called by AudioCues; every number is in data/horde_cues.json. With the horde off the sim sends
-## no horde cue, so this does nothing. It names no horde class: the pack body's kind and the swing's weight are read off the body's own `hd`
-## when the cue is for it (a build without the horde never gets that far).
+## no horde cue, so this does nothing. The pack body's kind and the swing's weight are read off the body's own `hd` when the cue is for it;
+## the one horde class it asks is DirHorde, for whether the rear-third rule is on.
 ##
 ## A rule is looked up by the cue's text, and by its source where the source says more (a wind-up from behind): "text/source", then "*/source",
 ## then "text", then "*". A rule is sounds (layers of existing recipes, each at its own level and pitch) or `silent` with its reason.
@@ -97,6 +97,9 @@ func on_cue(S: SimState, e, out: Array) -> void:
 			_fallen[a] = true
 	if kind == "horde_blow" and text == "half":
 		return      # the light's own hit is made lighter (take_half); the cue is not a sound
+	if kind == "horde_wind" and String(e.source) == "behind" and cfg.has("rear") and DirHorde.rearOn():
+		_rear(S, text, S.fighters[a] if a >= 0 and a < S.fighters.size() else S.fighters[0], out)
+		return
 	var rule: Dictionary = rule_for(kind, text, String(e.source))
 	if rule.is_empty() or rule.has("silent"):
 		return
@@ -120,6 +123,37 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	if rule.has("weight_pitch"):
 		pitch *= float(rule.weight_pitch.get(str(_weight_of(f)), 1.0))
 	_emit(S, rule, f.x, f.y, db, pitch, out)
+
+
+# ---- a blow from the rear third (docs/design/rulings-2026-12-13.md section 5; behind data/fight/horde.json play.rear). With that switch on the
+# pack swings from behind rarely (about 5 a minute a player, never closer than 8 s at one player at Medium) and every such swing is warned, so
+# the warning is made to be heard: its own bus, the rest dipped for a third of a second. With the switch off, */behind as before.
+
+## One warning for one warned swing. `keys` is the warned seat ("p1", "p2"). Two seats in play share one set of speakers, so the second's
+## is higher (seat_pitch) and the dip shallower; a voice per seat, so one player's warning never cuts the other's. It comes from the
+## attacker's side, the pan held, and is never cut by distance.
+func _rear(S: SimState, keys: String, f, out: Array) -> void:
+	var R: Dictionary = cfg.rear
+	var O: Dictionary = R.options[String(R.pick)]
+	var two: bool = both_seats(S)
+	var pitch: float = float(R.seat_pitch.get(keys, 1.0)) if two else 1.0
+	var db: float = float(O.dip_db_two) if two else float(O.dip_db)
+	var duck: Array = []
+	if db < 0.0:
+		for bus in R.dip_buses:
+			duck.append({"bus": String(bus), "db": db, "ms": int(O.dip_ms)})
+	for i in range(O.layers.size()):
+		var L: Dictionary = O.layers[i]
+		var c = cues.make_cue(String(L.sound), f.x, f.y, float(L.gain_db), float(L.pitch) * pitch, int(R.priority), String(R.bus), String(R.cls), int(R.cap), String(R.caption), S)
+		c.far = R.far
+		c.group = "%s.%s.%d" % [String(R.cls), keys, i]
+		c.duck = duck
+		out.append(c)
+
+
+## Both seats have a player: a seat with nobody on it carries the computer's hand and is parked.
+static func both_seats(S: SimState) -> bool:
+	return S.fighters.size() > 1 and S.fighters[0].ai == null and S.fighters[1].ai == null
 
 
 # ---- the roof send (docs/design/rulings-2026-12-11.md section 1; World's, behind data/biomes/roof.json): a felled body down through a house.

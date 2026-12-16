@@ -319019,6 +319019,54 @@
         "rule": "minimum",
         "pointer": "/rest_secs"
       }
+    },
+    {
+      "id": "audio-horde-cues-rear-unknown-pick",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/rear/pick": "horn"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/rear/pick"
+      }
+    },
+    {
+      "id": "audio-horde-cues-rear-dip-past-the-blow",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/rear/options/knocks/dip_ms": 600
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/rear/options/knocks/dip_ms"
+      }
+    },
+    {
+      "id": "audio-horde-cues-rear-no-second-pitch",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "del": [
+            "/rear/seat_pitch/p2"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/rear/seat_pitch"
+      }
     }
   ],
   "text": [

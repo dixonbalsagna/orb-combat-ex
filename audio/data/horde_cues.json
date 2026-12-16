@@ -4,6 +4,18 @@
   "enabled": true,
   "target_limit": {"gap_ticks": 30, "gap_uncaused_ticks": 15, "window_ticks": 60, "most_in_window": 2},
   "_target_limit": "The change knock (cue horde_target), by player (the cue's actor), in sim ticks: at most one in gap_ticks; a change the player did not cause (a fall someone else made, or the target leaving: rules marked `uncaused`) skips that gap but never sounds within gap_uncaused_ticks of the last; and never more than most_in_window in any window_ticks (the stand-in's target-feel-spec.md section 4: no player hears more than 2 in a second). A change that is not heard still has its body cue; the sound is only ever the back-up.",
+  "rear": {
+    "_": "A pack wind-up from the rear third, only while data/fight/horde.json play.rear is on (rare, warned every time; rulings-2026-12-13 section 5). Off: cues.horde_wind */behind, as before. `pick` names the option that plays: 'knocks' (two short knocks, the recipe horde.behind) or 'layers' (the old warning, both its layers, louder). Which of the two it is is Orb's to pick. A voice per seat and layer: cap is layers times two seats.",
+    "pick": "knocks",
+    "options": {
+      "knocks": {"layers": [{"sound": "horde.behind", "gain_db": -1.0, "pitch": 1.0}], "dip_db": -9.0, "dip_db_two": -6.0, "dip_ms": 330},
+      "layers": {"layers": [{"sound": "windup.medium", "gain_db": -1.0, "pitch": 0.85}, {"sound": "beam.count", "gain_db": -1.0, "pitch": 0.8}], "dip_db": -9.0, "dip_db_two": -6.0, "dip_ms": 330}
+    },
+    "dip_buses": ["Sfx", "SfxMuffled", "Voice", "VoiceMuffled", "Music", "Ambience"],
+    "bus": "Alert", "priority": 66, "cls": "horde.behind", "cap": 4, "caption": "[attack from behind]",
+    "seat_pitch": {"p1": 1.0, "p2": 1.335},
+    "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}
+  },
   "cues": {
     "horde_wave": {
       "*": {"layers": [{"sound": "horde.wave", "gain_db": -5.0, "pitch": 1.0}], "priority": 72, "cls": "horde.wave", "cap": 1, "ambient": true}
@@ -148,6 +160,14 @@
       {"type": "tone", "f": 58, "f_to": 108, "tau": 0.25, "attack": 0.04, "t60": 0.5, "gain": 1.0, "h2": 0.2},
       {"type": "rumble", "lp": 150, "attack": 0.08, "t60": 0.5, "gain": 0.5},
       {"type": "noise", "filter": "lp", "f": 220, "f_to": 380, "tau": 0.15, "q": 0.7, "attack": 0.05, "t60": 0.3, "gain": 0.18}
+    ]},
+    "horde.behind": {"rate": 32000, "variants": 1, "drive": 0.3, "peak_db": -6, "layers": [
+      {"type": "tone", "f": 430, "f_to": 330, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 1.0, "drive": 0.6, "h2": 0.3, "h3": 0.1},
+      {"type": "tone", "f": 215, "f_to": 165, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 0.6, "h2": 0.2},
+      {"type": "noise", "filter": "lp", "f": 1200, "q": 0.7, "attack": 0.001, "t60": 0.04, "gain": 0.3},
+      {"type": "tone", "f": 430, "f_to": 330, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 1.0, "drive": 0.6, "h2": 0.3, "h3": 0.1, "at": 0.13},
+      {"type": "tone", "f": 215, "f_to": 165, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 0.6, "h2": 0.2, "at": 0.13},
+      {"type": "noise", "filter": "lp", "f": 1200, "q": 0.7, "attack": 0.001, "t60": 0.04, "gain": 0.3, "at": 0.13}
     ]}
   }
 }
