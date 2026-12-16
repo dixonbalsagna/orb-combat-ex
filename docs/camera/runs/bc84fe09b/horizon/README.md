@@ -21,7 +21,7 @@ The exact sum, with the camera where it really stands, matches the drawn horizon
 
 ## What it means for the height tilt
 
-The tilt that holds the horizon at 0.85 of the height (main's data, then Orb's state):
+The tilt that would hold the horizon at 0.85 of the height for a level camera (main's data, then Orb's state):
 
 | Height, body heights | 10 | 20 | 30 | 50 |
 | :--- | ---: | ---: | ---: | ---: |
@@ -29,12 +29,13 @@ The tilt that holds the horizon at 0.85 of the height (main's data, then Orb's s
 | Standard planet, degrees | 2.4, 1.6 | 7.5, 7.0 | 11.5, 11.0 | 17.5, 17.2 |
 
 - **Where the tilt starts:** at about 4 to 6 body heights on the small planet and about 8 on the standard one. Below that the camera stays level, as today.
-- **Where the ground leaves with a cap** (past the cap the horizon sinks, and the ground leaves once the horizon passes the bottom edge):
+- **The camera rises as it tilts.** It swings round the fighter, so the tilt actually needed is a little more than the table above, which reads a level camera. With the swing in the sum (same geometry, one ground height), it's 7.6 degrees at 10 body heights and 15.1 at 20 on the small planet, and 2.9 and 8.6 on the standard one. The build will measure it.
+- **Where the ground leaves with a cap** (past the cap the horizon sinks, and the ground leaves once the horizon passes the bottom edge; the swing included):
 
 | Cap | Small planet | Standard planet |
 | :--- | :--- | :--- |
-| 12 degrees | about 27 body heights | about 46 |
-| 15 degrees | about 34 | about 59 |
+| 12 degrees | about 24 body heights | about 42 |
+| 15 degrees | about 29 | about 53 |
 
 - **Today without a tilt:** 8.5 to 10 on the small planet, and 14 to 15 on the standard one.
 

@@ -44,15 +44,17 @@ Holding the horizon at 0.85 of the height all the way up is not subtle (measured
 A slow downward tilt that grows with the framed player's height over the ground below him and holds the horizon at a set place in the frame, up to a cap. Past the cap the ground sinks out gradually instead of at once. First values, to be set from stills on Orb's pick:
 
 - **The rule.** The tilt is just enough to hold the horizon at `HT_HORIZON` 0.85 of the height (the bottom 15% is ground), capped at `HT_CAP` 12 degrees. The tilt follows the drawn planet's radius, so it tilts sooner on a small planet. Near the ground the tilt is 0, so ground fights keep today's look unchanged.
-- **What that gives** (measured by the probe; main's data, Orb's state within a degree or two body heights):
+- **What that gives** (the probe's exact sum, with the tilt's swing; Orb's state within a degree or two body heights):
 
 | | Small planet | Standard planet |
 | :--- | :--- | :--- |
 | Tilt starts at | about 4 to 6 body heights | about 8 |
-| At 10 body heights | 5 to 6 degrees | 1.6 to 2.4 degrees |
-| At 20 body heights | 12 degrees (the cap) | 7 to 7.5 degrees |
-| Ground leaves the picture at | about 27 body heights (today 8.5 to 10) | about 46 (today 14 to 15) |
-| With a 15-degree cap, ground leaves at | about 34 | about 59 |
+| At 10 body heights | about 7.5 degrees | about 3 degrees |
+| At 20 body heights | 12 degrees (the cap) | about 8.5 degrees |
+| Ground leaves the picture at | about 24 body heights (today 8.5 to 10) | about 42 (today 14 to 15) |
+| With a 15-degree cap, ground leaves at | about 29 | about 53 |
+
+  (The camera swings round the fighter as it tilts, so it rises a little and needs slightly more tilt than a level reading says; these figures include that.)
 
   A higher horizon (0.80) shows more ground and tilts more; 0.90 shows a thin band and tilts later. That and the cap are the two dials for the stand-in and Orb.
 - **The ease** (Orb's rule: camera moves always ease):
