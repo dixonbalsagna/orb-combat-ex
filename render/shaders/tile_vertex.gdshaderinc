@@ -10,6 +10,7 @@ varying float v_h0;
 varying vec2 v_pv;
 varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WET_STEP)
 varying vec2 v_dg;       // a crater's own slope here, without the land's: which way its wall faces
+uniform float crack_planet = 0.0;   // F5 (RenderTileGround.crack_planet): the paving cracks keyed to the planet, not the strip
 varying vec3 v_q;        // the planet's direction, in nodes: what a border's wander is keyed to, so it stays with the land
 
 // A straight-sided wave, -1 to 1: a border wanders in straight runs, as the flat look draws an edge.

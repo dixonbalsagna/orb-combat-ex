@@ -306,6 +306,15 @@ void fragment() {
 	}
 	if (v_crack > 0.01) {
 		vec2 q = v_px / 70.0;
+#ifdef TILE_GROUND
+		if (crack_planet > 0.5) {
+			// F5: the pattern keyed to the planet, as the rubble's stones are: the planet direction (v_q, in 128s) on the cube face its
+			// normal is nearest. v_px is the strip's frame, so in a swing the cracks slid across the pavement (Research, 2026-12-16).
+			vec3 an = abs(v_q);
+			vec3 p3 = v_q * (128.0 / 70.0);
+			q = an.x >= an.y && an.x >= an.z ? p3.yz : (an.y >= an.z ? p3.xz : p3.xy);
+		}
+#endif
 		vec2 cell = floor(q);
 		vec2 f = fract(q);
 		float h1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);

@@ -36,6 +36,7 @@ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint und
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
+static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
 
@@ -513,6 +514,7 @@ func _make_tiles() -> void:
 	_prof_img = Image.create_from_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
 	_prof_tex = ImageTexture.create_from_image(_prof_img)
 	mat.set_shader_parameter("plane_tex", _prof_tex)
+	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	_copy_to(water_mat, pane.planet._water_mat)

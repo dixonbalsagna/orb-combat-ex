@@ -694,6 +694,10 @@ const FORE_FLAT_SPAN: float = 60.0
 ## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
 const STEADY_LENS: bool = false
 const PLANET_LINE: bool = false
+## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
+## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
+## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
+const CRACK_PLANET: bool = false
 const PLANET_LINE_KEEP: float = 0.45
 ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
 ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's

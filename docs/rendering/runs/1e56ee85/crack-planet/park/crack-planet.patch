@@ -1,0 +1,90 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index e2e1f5d..8677dc1 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -694,6 +694,10 @@ const FORE_FLAT_SPAN: float = 60.0
+ ## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
+ const STEADY_LENS: bool = false
+ const PLANET_LINE: bool = false
++## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
++## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
++## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
++const CRACK_PLANET: bool = false
+ const PLANET_LINE_KEEP: float = 0.45
+ ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
+ ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 3c352d3..4b28c84 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -299,6 +299,7 @@ func _ready() -> void:
+ 	RenderTileField.wet_deep = RenderLook.WET_DEEP and not args.has("nowetdeep")   # deep water at its own level; --nowetdeep, ?nowetdeep=1 as before
+ 	RenderTileGround.steady_lens = (RenderLook.STEADY_LENS or args.has("steadylens")) and not args.has("nosteadylens")   # F1 (docs/rendering/crater-quiver.md)
+ 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
++	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+ 	host.stepped_start = not manual and not args.has("syncstart") and not args.has("flashcap")   # the match starts in pieces, the loading screen between them (docs/architecture/match-start.md); a tool's main starts it whole
+@@ -1914,8 +1915,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 60fe204..b1d204e 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -36,6 +36,7 @@ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint und
+ static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+ static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
+ static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
++static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
+ 
+@@ -513,6 +514,7 @@ func _make_tiles() -> void:
+ 	_prof_img = Image.create_from_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+ 	_prof_tex = ImageTexture.create_from_image(_prof_img)
+ 	mat.set_shader_parameter("plane_tex", _prof_tex)
++	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
+ 	water_mat = ShaderMaterial.new()
+ 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
+ 	_copy_to(water_mat, pane.planet._water_mat)
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 32c4d60..6b7ca13 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -306,6 +306,15 @@ void fragment() {
+ 	}
+ 	if (v_crack > 0.01) {
+ 		vec2 q = v_px / 70.0;
++#ifdef TILE_GROUND
++		if (crack_planet > 0.5) {
++			// F5: the pattern keyed to the planet, as the rubble's stones are: the planet direction (v_q, in 128s) on the cube face its
++			// normal is nearest. v_px is the strip's frame, so in a swing the cracks slid across the pavement (Research, 2026-12-16).
++			vec3 an = abs(v_q);
++			vec3 p3 = v_q * (128.0 / 70.0);
++			q = an.x >= an.y && an.x >= an.z ? p3.yz : (an.y >= an.z ? p3.xz : p3.xy);
++		}
++#endif
+ 		vec2 cell = floor(q);
+ 		vec2 f = fract(q);
+ 		float h1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index 6308fca..4b8aada 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -10,6 +10,7 @@ varying float v_h0;
+ varying vec2 v_pv;
+ varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WET_STEP)
+ varying vec2 v_dg;       // a crater's own slope here, without the land's: which way its wall faces
++uniform float crack_planet = 0.0;   // F5 (RenderTileGround.crack_planet): the paving cracks keyed to the planet, not the strip
+ varying vec3 v_q;        // the planet's direction, in nodes: what a border's wander is keyed to, so it stays with the land
+ 
+ // A straight-sided wave, -1 to 1: a border wanders in straight runs, as the flat look draws an edge.
