@@ -9,7 +9,10 @@ extends SceneTree
 ## at its top stage (where a release would have sent him).
 ## A blow already let go that the rival's signature drops (rulings section 4) is counted, in a brawl (the wind-up's end says "brawl signature") or on its way in (DirBands.drop, read from the feed). A cause of "let go" or "on the way"
 ## is a fault, counted apart.
-## A hold answered at once by a planned exchange (the sim's feed line "<name> <KIND> vs <stance>" while the control is still down) is no charge: its own count, "spent".
+## A hold answered at once by a planned exchange (the sim's feed line "<name> <KIND> vs <stance>" while the control is still down) is no charge: its own count, "spent", by kind: meeting a rival returning from a send (cue return_met),
+## answering his taunt (cue challenge_answered alone), flying in at a downed rival ("FLIES IN"), a lunge, a queued press with nothing earlier to account for it, other.
+## An exchange that an EARLIER press began is not this hold's: when the hold's press was queued (cue press_ack "queued") and an earlier press of the pad, already let go, is still on its way (AFTER ticks), the line is that press's,
+## counted apart as "earlier" and never as spent (Game Design rulings section 7, the third kind; Encounter's finding on the 7 "queued" holds).
 ## One line a match, CHG <json>: the result for the pad (won, lost, draw, timeout) and, over its charges, how many began, reached full, were lost before the let-go (and to what, before and after full), and what the ones let go did.
 ## Read-only with respect to sim/: it presses on the input hub and calls the sim's read functions.
 const QaPlanet = preload("res://qa/godot/qa_planet.gd")
@@ -24,6 +27,7 @@ var place: String = "plain"
 var level: String = "medium"
 var m: Dictionary = {}     # the running match's counts
 var a = null               # the running charge
+var prev = null            # the press before it, if it was let go and its blow may still be on its way
 var next_at: int = 30
 var met_until: int = -1    # the last tick a flight-strike counter's blow is waited for
 var rest_rng := RandomNumberGenerator.new()
@@ -117,11 +121,12 @@ func _make(seed_: int) -> SimState:
 
 func _fresh(seed_: int) -> void:
 	a = null
+	prev = null
 	next_at = 30
 	met_until = -1
 	rest_rng.seed = seed_ * 7919 + 13
 	m = {"hand": hand, "place": place, "level": level, "seed": seed_, "tries": 0, "began": 0, "full": 0, "letGo": 0, "lost": 0, "lostAfterFull": 0,
-		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0, "chase": {}}
+		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0, "spentKinds": {}, "earlier": 0, "chase": {}}
 
 
 func _add(d: Dictionary, k: String) -> void:
@@ -193,8 +198,9 @@ func _drive(S: SimState, t: int) -> void:
 			_down(true, float(a.side))   # the stick stays where it was pushed, even if they cross
 	elif t >= next_at and S.game.ko == null:
 		if ready and me.state == "free" and me.stunTicks <= 0:
+			prev = a if a != null and int(a.upAt) >= 0 and not bool(a.spent) else null
 			_close("")
-			a = {"t0": t, "upAt": -1, "began": false, "full": false, "lost": false, "gone": 0, "side": side, "gap": _gap(S), "blow": "", "blowAt": -100, "grabAt": -100, "why": "", "stage": 0, "done": false, "met": false, "top": false, "thrown": false, "spent": false}
+			a = {"t0": t, "upAt": -1, "began": false, "full": false, "lost": false, "gone": 0, "side": side, "gap": _gap(S), "blow": "", "blowAt": -100, "grabAt": -100, "why": "", "stage": 0, "done": false, "met": false, "top": false, "thrown": false, "spent": false, "queued": false, "returner": false, "taunt": false, "flew": false, "lunge": false}
 			m.tries += 1
 			_down(true, side)
 		else:
@@ -269,13 +275,39 @@ func _begin() -> void:
 
 
 ## Read every tick, a charge open or not: the pad's damage, and a flight strike met by the stick's charge.
+## What the press that began this hold did, from the cues and the feed of every tick it is held: queued behind something, met a returner, answered a taunt, flew in, lunged.
+func _marks(S: SimState) -> void:
+	var me = S.fighters[0]
+	if a == null:
+		return
+	for e in S.out.fx:
+		if e.type == "cue" and int(e.actor) == 0:
+			var k: String = str(e.kind)
+			if k == "return_met":
+				a.returner = true
+			elif k == "challenge_answered":
+				a.taunt = true
+			elif k == "press_ack" and str(e.text) == "queued" and int(a.upAt) < 0:
+				a.queued = true
+	for l in S.out.feed:
+		if str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(": FLIES IN"):
+			a.flew = true
+		if str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(": LUNGE"):
+			a.lunge = true
+
+
 func _tally(S: SimState, t: int) -> void:
 	var me = S.fighters[0]
+	_marks(S)
 	for l in S.out.feed:
 		# A planned exchange of ours while the control is still held: the hold was answered at once and is no charge. Counted apart, never as begun or stopped.
 		if a != null and int(a.upAt) < 0 and not bool(a.spent) and not bool(a.met) and str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(" vs "):
+			if bool(a.queued) and prev != null and t - int(prev.upAt) <= AFTER:
+				m.earlier += 1   # the line of the press before this one, let go and still on its way: not a hold that was spent
+				continue
 			a.spent = true
 			m.spent += 1
+			_add(m.spentKinds, "meeting a rival returning from a send" if bool(a.returner) else ("answering his taunt" if bool(a.taunt) else ("flying in at a downed rival" if bool(a.flew) else ("a lunge" if bool(a.lunge) else ("a queued press, nothing earlier to account for it" if bool(a.queued) else "other")))))
 			if bool(a.began):
 				a.began = false
 				m.began -= 1
