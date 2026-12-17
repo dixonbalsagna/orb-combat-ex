@@ -1,0 +1,76 @@
+World's landmarks in a replay's data hash (docs/sim/pending/landmarks-hash), 2026-12-17.
+Trees of 58584b237. m: main's data. o: Orb's full state (tools/orb-state.mjs: 30 keys of 27 rows, 0 not on).
+Headless, one Godot process at a time, below normal, a new data folder each, on a PC other sessions were using.
+
+== SimReplay.dataHash before and after (scripts/lm_probe.gd.txt; first 16 hex)
+main  before: switches: horde false, landmark swing false, swing true, world mode arena  |  after: switches: horde false, landmark swing false, swing true, world mode arena
+main  before: no setup                     94504f7cc412c89e  |  after: no setup                     94504f7cc412c89e
+main  before: intro false                  94504f7cc412c89e  |  after: intro false                  94504f7cc412c89e
+main  before: duel, field world            94504f7cc412c89e  |  after: duel, field world            94504f7cc412c89e
+main  before: duel, field world, touch 2   94504f7cc412c89e  |  after: duel, field world, touch 2   94504f7cc412c89e
+main  before: duel, arena                  8513d9d88cbff466  |  after: duel, arena                  8513d9d88cbff466
+main  before: Pile-On, field world         e4dfc052cd2cb2b9  |  after: Pile-On, field world         0b11787917f68799
+main  before: Pile-On, arena               9c35cef272924e47  |  after: Pile-On, arena               9c35cef272924e47
+main  before: field world, horde unnamed   94504f7cc412c89e  |  after: field world, horde unnamed   94504f7cc412c89e
+main  before: planet 12 gen 3, duel        b525417aabebfd06  |  after: planet 12 gen 3, duel        b525417aabebfd06
+main  before: planet 4242 gen 2, duel      0f91ac9f736d91f3  |  after: planet 4242 gen 2, duel      0f91ac9f736d91f3
+Orb   before: switches: horde true, landmark swing true, swing true, world mode arena  |  after: switches: horde true, landmark swing true, swing true, world mode arena
+Orb   before: no setup                     0708796f0f1c44d9  |  after: no setup                     2e8e3672bee47615
+Orb   before: intro false                  0708796f0f1c44d9  |  after: intro false                  2e8e3672bee47615
+Orb   before: duel, field world            6e4a711bd10ba12c  |  after: duel, field world            7656085e8edbd25e
+Orb   before: duel, field world, touch 2   6e4a711bd10ba12c  |  after: duel, field world, touch 2   7656085e8edbd25e
+Orb   before: duel, arena                  a59248530f731ed4  |  after: duel, arena                  a59248530f731ed4
+Orb   before: Pile-On, field world         0708796f0f1c44d9  |  after: Pile-On, field world         2e8e3672bee47615
+Orb   before: Pile-On, arena               3de6de57dca4c5ef  |  after: Pile-On, arena               3de6de57dca4c5ef
+Orb   before: field world, horde unnamed   0708796f0f1c44d9  |  after: field world, horde unnamed   2e8e3672bee47615
+Orb   before: planet 12 gen 3, duel        2e611eb17a753bfc  |  after: planet 12 gen 3, duel        28c8afb44dfc3c84
+Orb   before: planet 4242 gen 2, duel      f7f47a2430dc7860  |  after: planet 4242 gen 2, duel      f7f47a2430dc7860
+-> main's data: only a Pile-On on a field world moves (e4dfc052 to 0b117879); every duel and the arena as before.
+-> Orb's state: a field world's duels move too (the landmark swing is on there and reads inView); the arena and gen 2 as before.
+
+== parity's new row, run in both states by lm_probe2 (the row's two functions copied from the patched parity.gd)
+main: LMP row: ok
+Orb:  LMP row: ok
+
+== Runs, in order
+imp_o: exit 0 in 13 s
+imp_m: exit 0 in 13 s
+m_before: exit 0 in 15 s; FAIL 0
+o_before: exit 0 in 14 s; FAIL 0
+m_after: exit 0 in 18 s; FAIL 0
+o_after: exit 0 in 19 s; FAIL 0
+m_xproc: exit 0 in 108 s; FAIL 0
+o_xproc: exit 1 in 102 s; FAIL 2
+m_xproc_neg: exit 0 in 136 s; FAIL 0
+m_parity: exit 0 in 772 s; FAIL 0
+o2_xproc: exit 0 in 91 s; FAIL 0
+o2_xproc_neg: exit 0 in 121 s; FAIL 0
+m2_xproc: exit 0 in 96 s; FAIL 0
+m2_xproc_neg: exit 0 in 131 s; FAIL 0
+
+== parity on main's data (the patched tree)
+Orb Combat EX golden check   Godot 4.7.2-stable (official)   res://sim/core/test/golden.json
+ok    World's landmarks are in the header of a match that reads them, and of no other
+golden check passed
+rows: 90 ok, 0 FAIL
+
+== replay_xproc_check, Orb's state, as it is (o_xproc: its matches name no horde, so they are Pile-Ons)
+FAIL: the levels' matches are not all different (the level does not reach the match): finals Hard d6f6d804ecc0157c, Easy d6f6d804ecc0157c, Medium d6f6d804ecc0157c
+FAIL 1 failure(s)
+== replay_xproc_check with horde named (replay-xproc-horde.patch), both states, and its negative control
+-- o2_xproc
+PASS  6 replays from 2 recording processes, each played in a fresh process: Hard f7fac06b03daa3b2, Easy d04e25a22466bd2a, Medium 7656085e8edbd25e (600 ticks, 83.6 s)
+-- m2_xproc
+PASS  6 replays from 2 recording processes, each played in a fresh process: Hard 0ab1a7d5f766bc8e, Easy 030aadec406b8a81, Medium 94504f7cc412c89e (600 ticks, 88.5 s)
+-- o2_xproc_neg
+-- break nolevel (the header leaves the level out): caught: the levels' headers are not all different: Hard 7656085e8edbd25e, Easy 7656085e8edbd25e, Medium 7656085e8edbd25e
+-- break firstmatch (the header takes the level of the process's first match): caught: Hard's header depends on what the process ran first: f7fac06b03daa3b2 as its first match, d04e25a22466bd2a after 
+-- break dropplay (the playback drops the level): caught: r1_0 (hard, recorded in r1) was refused as other data in a fresh process: header f7fac06b03daa3b2, the process's 7656085e8edbd25e
+-- break runmedium (the match runs at the data's own level under its setup's header): caught: the levels' matches are not all different (the level does not reach the match): finals Hard b5b48ed8cc6b05
+PASS negative control: 4 of 4 breaks caught (113.8 s)
+-- m2_xproc_neg
+-- break nolevel (the header leaves the level out): caught: the levels' headers are not all different: Hard 94504f7cc412c89e, Easy 94504f7cc412c89e, Medium 94504f7cc412c89e
+-- break firstmatch (the header takes the level of the process's first match): caught: Hard's header depends on what the process ran first: 0ab1a7d5f766bc8e as its first match, 030aadec406b8a81 after 
+-- break dropplay (the playback drops the level): caught: r1_0 (hard, recorded in r1) was refused as other data in a fresh process: header 0ab1a7d5f766bc8e, the process's 94504f7cc412c89e
+-- break runmedium (the match runs at the data's own level under its setup's header): caught: the levels' matches are not all different (the level does not reach the match): finals Hard 5478d869db9758
+PASS negative control: 4 of 4 breaks caught (122.7 s)

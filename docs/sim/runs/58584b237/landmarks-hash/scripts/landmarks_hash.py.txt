@@ -1,0 +1,84 @@
+import sys, pathlib
+# landmarks_hash.py <tree>: World's landmarks (data/biomes/landmarks.json) join a replay's data hash where they shape play: on a field world, in a
+# Pile-On (the rest swing, tips and shown list read WorldLandmarks) or with the launch's landmark swing on (DirSwing.lmOn), in any match.
+# And parity's row that a changed file moves such a match's header and no other.
+T = pathlib.Path(sys.argv[1])
+
+def load(rel):
+    p = T / rel
+    s = p.read_bytes().decode("utf-8")
+    assert "\r" not in s, rel
+    return p, s
+
+def rep(s, a, b, n=1, name=""):
+    c = s.count(a)
+    assert c == n, "%s: %r found %d times, want %d" % (name, a[:70], c, n)
+    return s.replace(a, b)
+
+p, s = load("sim/core/replay.gd")
+s = rep(s, '''			h.text(SimField.dataHash())
+			h.text(SimField.keyHash(int(setup.planet), gen))
+''', '''			h.text(SimField.dataHash())
+			h.text(SimField.keyHash(int(setup.planet), gen))
+			if setup.get("horde", SimHorde.enabled()) == true or DirSwing.lmOn():   # World's landmarks in sight (data/biomes/landmarks.json: WorldLandmarks' sight, peaks and lens) shape play on a field world:
+				h.text("landmarks")                                              # Pile-On's rest swing, tips and shown list, and the launch's landmark swing in any match. A duel with that swing off reads none of it
+				FighterData._canon(h, WorldLandmarks.data())
+''', name=p.name)
+p.write_bytes(s.encode("utf-8"))
+
+p, s = load("sim/core/tools/parity.gd")
+s = rep(s, '''	check("a replay of the default world names its planet", _replayWorld())
+''', '''	check("a replay of the default world names its planet", _replayWorld())
+	check("World's landmarks are in the header of a match that reads them, and of no other", _replayLandmarks())
+''', name=p.name)
+s = rep(s, '''## World's planet sizes (A1): a replay of a match on a tiny planet,''', '''## World's landmarks (data/biomes/landmarks.json) shape play on a field world once a reader runs: Pile-On's rest swing, tips and shown list, and the
+## launch's landmark swing (DirSwing.lmOn) in any match. A changed file moves the header of such a match and of no other: a duel with the landmark
+## swing off, and any match off a field world, hash as before. A Pile-On's replay on a field world plays back. The row sets the landmark switch each
+## way itself (it is on in Orb's state) and puts it back.
+func _replayLandmarks() -> String:
+	var r: String = _replayLandmarksRun()
+	DirSwing.setLmForce(-1)
+	WorldLandmarks.data().erase("probe")
+	return r
+
+
+func _replayLandmarksRun() -> String:
+	var field := {"planet": 7, "touch": 1, "planetGen": 3, "intro": false}
+	var arena := {"world": "arena", "intro": false}
+	var cases: Array = [   # what, the setup, the landmark switch (0 off, 1 on), whether the file is in its header
+		["a duel on a field world, the landmark swing off", field.merged({"horde": false}), 0, false],
+		["a duel on a field world, the landmark swing on", field.merged({"horde": false}), 1, true],
+		["a Pile-On on a field world", field.merged({"horde": true}), 0, true],
+		["a Pile-On in the arena", arena.merged({"horde": true}), 1, false],
+		["a duel in the arena, the landmark swing on", arena.merged({"horde": false}), 1, false]]
+	var d: Dictionary = WorldLandmarks.data()
+	for c in cases:
+		DirSwing.setLmForce(int(c[2]))
+		var h0: String = SimReplay.dataHash(c[1])
+		d["probe"] = 1
+		var moved: bool = SimReplay.dataHash(c[1]) != h0
+		d.erase("probe")
+		if moved != bool(c[3]):
+			return "%s: a changed landmarks.json %s its header" % [String(c[0]), "moves" if moved else "doesn't move"]
+	DirSwing.setLmForce(0)
+	var su: Dictionary = field.merged({"horde": true})
+	var S := SimCore.createSim()
+	var rec := SimReplay.recorder(S, 5, {"p1": false, "p2": true}, su)
+	for t in range(60):
+		rec.step([null, null])
+	var rp: Dictionary = rec.finish()
+	SimCore.dispose(S)
+	var pr: Dictionary = SimReplay.play(rp)
+	if not pr.ok:
+		return "a Pile-On's replay on a field world: %s at tick %d" % [pr.reason, int(pr.firstBadTick)]
+	d["probe"] = 1
+	var refused: String = String(SimReplay.play(rp).reason)
+	d.erase("probe")
+	if refused != "data":
+		return "a Pile-On's replay played with a changed landmarks.json is refused as '%s', not as other data" % refused
+	return ""
+
+
+## World's planet sizes (A1): a replay of a match on a tiny planet,''', name=p.name)
+p.write_bytes(s.encode("utf-8"))
+print("edited replay.gd and parity.gd")

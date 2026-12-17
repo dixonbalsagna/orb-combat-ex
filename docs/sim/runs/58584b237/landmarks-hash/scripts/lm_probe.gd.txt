@@ -1,0 +1,22 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-17): a replay's data hash (SimReplay.dataHash) for the usual setups, run before and after the landmarks
+## change in both states, to say which headers move. Prints the data's switches it depends on.
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	print("LMP switches: horde %s, landmark swing %s, swing %s, world mode %s" % [str(SimHorde.enabled()), str(DirSwing.lmOn()), str(DirSwing.enabled()), str(WorldDefault.K_MODE)])
+	var field := {"planet": 7, "touch": 1, "planetGen": 3, "intro": false}
+	var cases: Array = [
+		["no setup", {}],
+		["intro false", {"intro": false}],
+		["duel, field world", field.merged({"horde": false})],
+		["duel, field world, touch 2", {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false}],
+		["duel, arena", {"world": "arena", "intro": false, "horde": false}],
+		["Pile-On, field world", field.merged({"horde": true})],
+		["Pile-On, arena", {"world": "arena", "intro": false, "horde": true}],
+		["field world, horde unnamed", field],
+		["planet 12 gen 3, duel", {"planet": 12, "touch": 1, "planetGen": 3, "intro": false, "horde": false}],
+		["planet 4242 gen 2, duel", {"planet": 4242, "planetGen": 2, "intro": false, "horde": false}]]
+	for c in cases:
+		print("LMP %-28s %s" % [String(c[0]), SimReplay.dataHash(c[1]).substr(0, 16)])
+	quit(0)

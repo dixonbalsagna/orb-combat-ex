@@ -34,7 +34,6 @@
     "render/camera/tests/swing_real_check.gd",
     "render/camera/tests/swing_shot_check.gd",
     "render/vfx/tools/hash_check.gd",
-    "sim/core/tools/replay_xproc_check.gd",
     "sim/director/tools/ai_inputs_check.gd",
     "sim/director/tools/aim_throw_check.gd",
     "sim/director/tools/bark_reads_check.gd",

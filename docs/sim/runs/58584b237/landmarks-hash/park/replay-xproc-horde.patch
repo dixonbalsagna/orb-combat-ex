@@ -1,0 +1,30 @@
+diff --git a/sim/core/tools/replay_xproc_check.gd b/sim/core/tools/replay_xproc_check.gd
+--- a/sim/core/tools/replay_xproc_check.gd
++++ b/sim/core/tools/replay_xproc_check.gd
+@@ -161,7 +161,7 @@
+ 	var replays: Array = []
+ 	for k in range(levels.size()):
+ 		var lv: String = levels[k]
+-		var su: Dictionary = {} if lv == "none" else {"aiLevel": lv}
++		var su: Dictionary = {"horde": false} if lv == "none" else {"horde": false, "aiLevel": lv}   # one on one: in Orb's state the data's default is a Pile-On, where the level doesn't reach the match
+ 		var R := SimCore.createSim()
+ 		var rec := SimReplay.recorder(R, SEED, {"p1": true, "p2": true}, su)
+ 		if brk == "runmedium":
+@@ -178,7 +178,7 @@
+ 			rp.data = SimReplay.dataHash(_noLevel(su))
+ 			DirAI.level = keep
+ 		elif brk == "firstmatch":
+-			rp.data = SimReplay.dataHash({} if levels[0] == "none" else {"aiLevel": levels[0]})   # the break: the first match's level
++			rp.data = SimReplay.dataHash({"horde": false} if levels[0] == "none" else {"horde": false, "aiLevel": levels[0]})   # the break: the first match's level
+ 		_save("%s_%d.json" % [name, k], rp)
+ 		replays.append({"level": lv, "data": rp.data, "final": rp.final})
+ 	_save(name + ".out.json", {"replays": replays})
+@@ -188,7 +188,7 @@
+ ## A playing process: a fresh Godot that plays one replay.
+ func _play(name: String) -> int:
+ 	var rp = _load(name + ".json")
+-	var fresh: String = SimReplay.dataHash({})   # this fresh process's hash for a setup with no level
++	var fresh: String = SimReplay.dataHash({"horde": false})   # this fresh process's hash for a setup with no level (one on one, as the recordings)
+ 	if brk == "dropplay":
+ 		(rp.setup as Dictionary).erase("aiLevel")   # the break: the playback drops the level
+ 	elif brk == "nolevel" and rp.data == SimReplay.dataHash(_noLevel(rp.setup)):

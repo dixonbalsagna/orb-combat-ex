@@ -1,0 +1,21 @@
+import sys, pathlib
+# xproc_horde.py <tree>: replay_xproc_check's matches name "horde": false. They test the computer's level reaching a duel; in Orb's state the
+# data's default is a Pile-On, where Hard, Easy and Medium end the same in 600 ticks. Its matches start through SimReplay.recorder, which the
+# horde-default lint doesn't count, so the script was never on its list.
+p = pathlib.Path(sys.argv[1]) / "sim/core/tools/replay_xproc_check.gd"
+s = p.read_bytes().decode("utf-8")
+assert "\r" not in s
+
+def rep(a, b):
+    global s
+    assert s.count(a) == 1, a[:70]
+    s = s.replace(a, b)
+
+rep('\t\tvar su: Dictionary = {} if lv == "none" else {"aiLevel": lv}\n',
+    '\t\tvar su: Dictionary = {"horde": false} if lv == "none" else {"horde": false, "aiLevel": lv}   # one on one: in Orb\'s state the data\'s default is a Pile-On, where the level doesn\'t reach the match\n')
+rep('rp.data = SimReplay.dataHash({} if levels[0] == "none" else {"aiLevel": levels[0]})   # the break: the first match\'s level',
+    'rp.data = SimReplay.dataHash({"horde": false} if levels[0] == "none" else {"horde": false, "aiLevel": levels[0]})   # the break: the first match\'s level')
+rep('\tvar fresh: String = SimReplay.dataHash({})   # this fresh process\'s hash for a setup with no level\n',
+    '\tvar fresh: String = SimReplay.dataHash({"horde": false})   # this fresh process\'s hash for a setup with no level (one on one, as the recordings)\n')
+p.write_bytes(s.encode("utf-8"))
+print("edited", p.name)

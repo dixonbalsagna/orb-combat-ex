@@ -1,0 +1,74 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-17): a replay's data hash (SimReplay.dataHash) for the usual setups, run before and after the landmarks
+## change in both states, to say which headers move. Prints the data's switches it depends on.
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	print("LMP switches: horde %s, landmark swing %s, swing %s, world mode %s" % [str(SimHorde.enabled()), str(DirSwing.lmOn()), str(DirSwing.enabled()), str(WorldDefault.K_MODE)])
+	var field := {"planet": 7, "touch": 1, "planetGen": 3, "intro": false}
+	var cases: Array = [
+		["no setup", {}],
+		["intro false", {"intro": false}],
+		["duel, field world", field.merged({"horde": false})],
+		["duel, field world, touch 2", {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false}],
+		["duel, arena", {"world": "arena", "intro": false, "horde": false}],
+		["Pile-On, field world", field.merged({"horde": true})],
+		["Pile-On, arena", {"world": "arena", "intro": false, "horde": true}],
+		["field world, horde unnamed", field],
+		["planet 12 gen 3, duel", {"planet": 12, "touch": 1, "planetGen": 3, "intro": false, "horde": false}],
+		["planet 4242 gen 2, duel", {"planet": 4242, "planetGen": 2, "intro": false, "horde": false}]]
+	for c in cases:
+		print("LMP %-28s %s" % [String(c[0]), SimReplay.dataHash(c[1]).substr(0, 16)])
+	var r: String = _replayLandmarks()
+	print("LMP row: %s" % ("ok" if r == "" else "FAIL " + r))
+	quit(0)
+
+
+## World's landmarks (data/biomes/landmarks.json) shape play on a field world once a reader runs: Pile-On's rest swing, tips and shown list, and the
+## launch's landmark swing (DirSwing.lmOn) in any match. A changed file moves the header of such a match and of no other: a duel with the landmark
+## swing off, and any match off a field world, hash as before. A Pile-On's replay on a field world plays back. The row sets the landmark switch each
+## way itself (it is on in Orb's state) and puts it back.
+func _replayLandmarks() -> String:
+	var r: String = _replayLandmarksRun()
+	DirSwing.setLmForce(-1)
+	WorldLandmarks.data().erase("probe")
+	return r
+
+
+func _replayLandmarksRun() -> String:
+	var field := {"planet": 7, "touch": 1, "planetGen": 3, "intro": false}
+	var arena := {"world": "arena", "intro": false}
+	var cases: Array = [   # what, the setup, the landmark switch (0 off, 1 on), whether the file is in its header
+		["a duel on a field world, the landmark swing off", field.merged({"horde": false}), 0, false],
+		["a duel on a field world, the landmark swing on", field.merged({"horde": false}), 1, true],
+		["a Pile-On on a field world", field.merged({"horde": true}), 0, true],
+		["a Pile-On in the arena", arena.merged({"horde": true}), 1, false],
+		["a duel in the arena, the landmark swing on", arena.merged({"horde": false}), 1, false]]
+	var d: Dictionary = WorldLandmarks.data()
+	for c in cases:
+		DirSwing.setLmForce(int(c[2]))
+		var h0: String = SimReplay.dataHash(c[1])
+		d["probe"] = 1
+		var moved: bool = SimReplay.dataHash(c[1]) != h0
+		d.erase("probe")
+		if moved != bool(c[3]):
+			return "%s: a changed landmarks.json %s its header" % [String(c[0]), "moves" if moved else "doesn't move"]
+	DirSwing.setLmForce(0)
+	var su: Dictionary = field.merged({"horde": true})
+	var S := SimCore.createSim()
+	var rec := SimReplay.recorder(S, 5, {"p1": false, "p2": true}, su)
+	for t in range(60):
+		rec.step([null, null])
+	var rp: Dictionary = rec.finish()
+	SimCore.dispose(S)
+	var pr: Dictionary = SimReplay.play(rp)
+	if not pr.ok:
+		return "a Pile-On's replay on a field world: %s at tick %d" % [pr.reason, int(pr.firstBadTick)]
+	d["probe"] = 1
+	var refused: String = String(SimReplay.play(rp).reason)
+	d.erase("probe")
+	if refused != "data":
+		return "a Pile-On's replay played with a changed landmarks.json is refused as '%s', not as other data" % refused
+	return ""
+
+
