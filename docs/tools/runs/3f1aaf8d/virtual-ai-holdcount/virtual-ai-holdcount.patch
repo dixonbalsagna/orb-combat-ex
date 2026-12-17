@@ -1,0 +1,13 @@
+diff --git a/tools/fixtures/virtual/data/director/ai.json b/tools/fixtures/virtual/data/director/ai.json
+index 489b51413..cf1b8ef79 100644
+--- a/tools/fixtures/virtual/data/director/ai.json
++++ b/tools/fixtures/virtual/data/director/ai.json
+@@ -11,7 +11,7 @@
+   "beamAnswer": 0.35,
+   "_beamAnswer": "kept for readers of the old shape: the medium level's value. The director reads levels.<level>.beamAnswer",
+   "sigPick": 0.025,
+-  "grabCharge": {"set": {}, "holdGrab": {"closeIn": false, "share": 0.35, "notTwiceRunning": true}, "holdOther": {"easy": [0.5, 0.3, 0.2], "medium": [1, 0, 0], "hard": [0.6, 0.3, 0.1]}, "sees": {"easy": false, "medium": true, "hard": true, "stickFromTicks": 28}},
++  "grabCharge": {"set": {}, "holdGrab": {"closeIn": false, "share": 0.35, "notTwiceRunning": true}, "holdOther": {"easy": [0.5, 0.3, 0.2], "medium": [0.67, 0.33, 0], "hard": [0.6, 0.3, 0.1]}, "sees": {"easy": false, "medium": true, "hard": true, "stickFromTicks": 28}, "holdCount": {"easy": "window", "medium": "since", "hard": "since"}},
+   "reactTicks": 12,
+   "answerTicks": 12,
+   "brawlExit": {
