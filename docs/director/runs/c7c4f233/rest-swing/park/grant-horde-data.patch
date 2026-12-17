@@ -1,0 +1,15 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index c8ac885f7..0cca6c9b6 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -62,8 +62,8 @@
+     {"fodder": 26, "bruiser": 15, "speedster": 11}
+   ],
+   "_waves": "eight waves, 334 bodies alone, shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
+-  "rest": {"ticks": 600, "backBody": 0},
+-  "_rest": "ten seconds between waves in which nothing arrives and nothing is paused. backBody: body given back to a player still up at each breather; 0, nothing refills in a run",
++  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0}},
++  "_rest": "ten seconds between waves in which nothing arrives and nothing is paused. backBody: body given back to a player still up at each breather; 0, nothing refills in a run. swing: the rest swing (Game Design, rulings-2026-12-15.md section 1.1; DirSwing.atRest): once in each rest, after the last fall's flight has ended, the fight's bearing swings minDeg to maxDeg, chosen by the swing's own score plus moment, pivoting on the player (with two, the swing law's pivot), at the core cause's rate (form: 30 deg/s, in over 20 ticks and out over 10), at rest settleSec before the next wave; its own variety marks down a size within sizeBand of the last swing's by sameSize, the same side by sameSide. Here, not in data/director/swing.json, so a duel's data hash stays main's. Off: no rest swing",
+   "down": {"onLastBlow": true, "backAtWaveEnd": true, "backBody": 400, "bodyShare": 1.0},
+   "_down": "onLastBlow: on their last legs (the body spent, or the core broken) the next pack blow that lands unguarded puts a player down. backAtWaveEnd (Orb's question 2): a downed partner is up when the wave is cleared, with backBody of the body. bodyShare: the share of a pack blow's damage that reaches the body whatever the struck part's stage, read when A3's body rule lands (nothing reads it before: today a hit takes its damage from the body in full)",
+   "two": {"countMul": 1.5, "lone": true},

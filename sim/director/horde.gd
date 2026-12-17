@@ -218,6 +218,7 @@ static func _run(S: SimState) -> void:
 		_end(S, 3)
 		return
 	if R.rest > 0:
+		DirSwing.atRest(S, R.rest, int(_c().rest.ticks))   # the rest swing (horde.json rest.swing; off on main)
 		R.rest -= 1
 		if R.rest == 0:
 			_wave(S)

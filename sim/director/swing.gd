@@ -46,7 +46,7 @@ const W_SENDS: int = 23   # sends into a building in this town (game-design.md s
 const W_SENT: int = 24    # the live tick of the last one, plus 1
 const W_N: int = 25
 
-const CAUSES: Array = ["launch", "chase", "flee", "form", "brawl", "story", "jolt", "nudge", "slam"]   # (slam last: the others keep their numbers)
+const CAUSES: Array = ["launch", "chase", "flee", "form", "brawl", "story", "jolt", "nudge", "slam", "rest"]   # (slam, then rest, last: the others keep their numbers)
 
 static var _d = null
 static var _text: String = ""
@@ -927,6 +927,78 @@ static func atPause(S: SimState, A) -> void:
 	if not on(S):
 		return
 	_offer(S, "form", A, DirBrawl.rivalOf(S, A), float(c.form.sec), float(c.form.reach), false)
+
+
+## The rest swing (Game Design, rulings-2026-12-15.md section 1.1; data/fight/horde.json rest.swing, off on main): once in each rest between Pile-On waves the
+## fight's bearing swings 45 to 135 degrees, by the swing's own score with the rest's moment, so a run crosses the planet and doesn't loop it. Asked
+## each tick of the rest (DirHorde.tick, `left` its ticks still to run of `ticks`) until it runs: once the last fall's flight has ended (no body
+## launched or flying), and only as big as can turn and come to rest settleSec before the next wave (the core cause's ramps: SimSwing.mostFor).
+## The pivot is the player, or with two the swing law's own. Swing motion "off" and a beam refuse it in the core, as every swing.
+static var _restForce: int = -1   # tools: -1 the data's rest switch, 0 off, 1 on (net/tools/trial.gd's rest_swing row)
+static func restOn() -> bool:
+	return bool(_restCfg().get("enabled", false)) if _restForce < 0 else _restForce == 1
+
+
+## The rest swing's data: data/fight/horde.json rest.swing (Pile-On's own file, hashed only in a Pile-On match; data/director/swing.json is in
+## every duel's data hash, DirData, so a key there would move main's replays with the switch off).
+static func _restCfg() -> Dictionary:
+	return SimHorde.data().get("rest", {}).get("swing", {})
+
+
+static func setRestForce(v: int) -> void:
+	_restForce = v
+
+
+static func atRest(S: SimState, left: int, ticks: int) -> void:
+	if not restOn() or not on(S) or restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
+		return   # (the core refuses it with swing motion off or a beam out: it isn't asked, so the feed says nothing each tick)
+	var c: Dictionary = _restCfg()
+	if _g(S, W_LAST) - 1 >= DirBrawl._now(S) - (ticks - left):
+		return   # one a rest: a big swing has run since it began
+	var seats: Array = []
+	for k in range(S.fighters.size()):
+		var f = S.fighters[k]
+		if k < SimHorde.seats:
+			if not f.out:
+				seats.append(f)
+		elif not f.out and (f.state == "launched" or f.rush != null):
+			return   # a fall's flight still going
+	if seats.is_empty():
+		return
+	var settle: int = int(round(float(c.settleSec) * DirData.TICKS_PER_SEC)) + 3   # (3 ticks for the ramps' rounding)
+	var cap: float = minf(float(c.maxDeg), SimSwing.mostFor(float(left - settle) / DirData.TICKS_PER_SEC, String(c.cause)))
+	if cap < float(c.minDeg):
+		return
+	var A = seats[0]
+	var pv: float = float(A.x) if seats.size() == 1 else SimSwing._pivot(S)
+	var best = null
+	var all: Array = []
+	var last: bool = _g(S, W_LAST) > 0
+	for side in [1, -1]:
+		for e in scored(S, "rest", A, null, pv, side, cap, float(c.reach), cap):
+			if absf(float(e.turn)) < float(c.minDeg):
+				continue
+			e["s"] = float(e.s) + float(c.moment)   # the rest's moment (timing.moment has none: see _restCfg)
+			(e.parts as Array).append(["moment", float(c.moment)])
+			var v: float = 0.0   # the rest's own variety (section 1.3): a size near the last swing's, or its side again, marked down
+			if last and absf(absf(float(e.turn)) - float(_g(S, W_SIZE))) < float(c.sizeBand):
+				v -= float(c.sameSize)
+			if last and signf(float(e.turn)) == float(_g(S, W_SIDE)):
+				v -= float(c.sameSide)
+			if v != 0.0:
+				e["s"] = float(e.s) + v
+				(e.parts as Array).append(["rest variety", v])
+			all.append(e)
+			if best == null or float(e.s) > float(best.s):
+				best = e
+	if best == null:
+		return   # nothing to turn to in reach this tick
+	all.sort_custom(func(a, b): return float(a.s) > float(b.s))
+	_explain(S, "rest", all, true, "fighter" if seats.size() == 1 else "pair", 0)
+	var spec: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+	if seats.size() == 1:
+		spec["pivotX"] = pv
+	_take(S, "rest", A, best, spec, "fighter" if seats.size() == 1 else "pair")
 
 
 ## The core's cause and its rate for one of ours: a flight an AI chose runs as a chase.

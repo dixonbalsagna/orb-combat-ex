@@ -1,0 +1,31 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index ef4225b8a..cacb57823 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -201,7 +201,25 @@
+       "required": ["ticks", "backBody"],
+       "properties": {
+         "ticks": { "type": "integer", "minimum": 1, "maximum": 36000 },
+-        "backBody": { "type": "number", "minimum": 0, "maximum": 100000 }
++        "backBody": { "type": "number", "minimum": 0, "maximum": 100000 },
++        "swing": {
++          "type": "object",
++          "description": "The rest swing (rulings-2026-12-15.md section 1.1; DirSwing.atRest).",
++          "required": ["enabled", "minDeg", "maxDeg", "settleSec", "reach", "cause", "moment", "sameSize", "sizeBand", "sameSide"],
++          "properties": {
++            "enabled": { "type": "boolean" },
++            "minDeg": { "type": "number", "minimum": 0, "maximum": 180 },
++            "maxDeg": { "type": "number", "minimum": 0, "maximum": 180 },
++            "settleSec": { "type": "number", "minimum": 0 },
++            "reach": { "type": "number", "exclusiveMinimum": 0 },
++            "cause": { "type": "string", "enum": ["launch", "chase", "form", "brawl"] },
++            "moment": { "type": "number" },
++            "sameSize": { "type": "number", "minimum": 0 },
++            "sizeBand": { "type": "number", "minimum": 0, "maximum": 180 },
++            "sameSide": { "type": "number", "minimum": 0 }
++          },
++          "additionalProperties": false
++        }
+       },
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }

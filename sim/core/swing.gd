@@ -203,7 +203,12 @@ static func _standing(S: SimState, f) -> bool:
 ## Game Design's pivot: a standing fighter if exactly one stands, the midpoint if both or neither; a swing with an arrival keeps its point until it rests.
 ## The bodies a swing answers to: its pivot, its law, who stays on the floor as it turns, whose marks and poses it keeps.
 static func _pair(S: SimState) -> Array:
-	return SimStage.bodies(S) if S.stage != null else [S.fighters[0], S.fighters[1]]
+	if S.stage != null:
+		return SimStage.bodies(S)
+	if S.hordeOn and S.fighters[0].out != S.fighters[1].out:
+		var f = S.fighters[1] if S.fighters[0].out else S.fighters[0]
+		return [f, f]   # Pile-On with one player: the empty seat is parked far away and is no body of the fight (Encounter's rest swing)
+	return [S.fighters[0], S.fighters[1]]
 
 
 static func _pivot(S: SimState) -> float:

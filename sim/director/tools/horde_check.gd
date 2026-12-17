@@ -21,7 +21,7 @@ extends SceneTree
 ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t30"]
 
 var fails: int = 0
 var checks: int = 0
@@ -4576,6 +4576,113 @@ func _t28() -> void:
 	for two in [false, true]:
 		_t28run(true, two)
 	_t28run(false, false)
+
+
+## T30 (Game Design, rulings-2026-12-15.md sections 1.1 and 1.3; horde.json rest.swing, off on main): the rest swing. Whole runs alone with the
+## hunter, the switch on, three seeds: every rest swings once, 45 to 135 degrees, on the player; none before the last fall's flight has
+## ended, each at rest 2 s before the next wave; across them no 30 degrees hold more than half the sizes and neither side more than 65%;
+## the runs cross clearly more of the planet than the same seeds with it off (20-degree cells of the globe under the player, and the biomes
+## met there, a read a second), and last about as long. Off, and with swing motion "off": none.
+func _t30() -> void:
+	print("-- T30: the rest swing (horde.json rest.swing)")
+	var rc: Dictionary = SimHorde.data().rest.swing
+	var keep: bool = bool(rc.enabled)
+	var all: Array = []
+	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the three seeds on
+	var offS: Array = [0, 0, 0]
+	for sd in [7, 11, 23]:
+		rc["enabled"] = true
+		var r: Dictionary = _t30run(sd, {}, 99)
+		onS = [int(onS[0]) + int(r.cells), int(onS[1]) + int(r.biomes), int(onS[2]) + int(r.len)]
+		var sizes: Array = []
+		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1)
+		for w in r.swings:
+			sizes.append(float(w[1]))
+			all.append(float(w[1]))
+		ok(once and sizes.all(func(d): return absf(d) >= 45.0 - 0.01 and absf(d) <= 135.0 + 0.01) and (r.bad as Array).is_empty(),
+			"T30 seed %d: %d rests, swings in each %s, sizes %s; none before a flight ended or later than 2 s before the next wave, every one on the player (%s)" % [sd, int(r.rests), str(r.perRest), str(sizes.map(func(d): return int(round(d)))), str((r.bad as Array).slice(0, 3))])
+	var most: int = 0
+	for lo in range(-135, 136):
+		var n: int = 0
+		for d in all:
+			n += 1 if absf(float(d)) >= float(lo) and absf(float(d)) < float(lo) + 30.0 else 0
+		most = maxi(most, n)
+	var right: int = 0
+	for d in all:
+		right += 1 if float(d) > 0.0 else 0
+	var share: float = float(right) / maxf(1.0, float(all.size()))
+	ok(all.size() > 0 and most * 2 <= all.size() and share <= 0.65 and share >= 0.35, "T30 the batch: %d swings, at most %d in any 30 degrees (half %d); %d%% one way" % [all.size(), most, all.size() / 2, int(round(100.0 * share))])
+	rc["enabled"] = false
+	var offN: int = 0
+	for sd in [7, 11, 23]:
+		var o: Dictionary = _t30run(sd, {}, 99)
+		offN += (o.swings as Array).size()
+		offS = [int(offS[0]) + int(o.cells), int(offS[1]) + int(o.biomes), int(offS[2]) + int(o.len)]
+	ok(offN == 0 and float(onS[0]) >= 1.25 * float(offS[0]) and int(onS[1]) >= int(offS[1]) and absf(float(onS[2]) - float(offS[2])) <= 0.05 * float(offS[2]),
+		"T30 the three seeds against the switch off: no rest swing off (%d); the globe's 20-degree cells under the player %d on, %d off; biomes met %d on, %d off; the runs %.2f min on, %.2f off" % [offN, int(onS[0]), int(offS[0]), int(onS[1]), int(offS[1]), float(onS[2]) / 3600.0, float(offS[2]) / 3600.0])
+	rc["enabled"] = true
+	var still: Dictionary = _t30run(7, {"swing": "off"}, 1)
+	ok((still.swings as Array).is_empty() and int(still.rests) >= 1, "T30 swing motion \"off\": no rest swing in the first rest (%d)" % (still.swings as Array).size())
+	rc["enabled"] = keep
+
+
+## A run alone with the hunter (the seat kept up), to its end or to `maxRests` rests ended: its rests, each rest's swings, every rest swing as
+## [tick, degrees, its end tick], what broke the rules, the biomes under the player (one read a second), and its length in ticks.
+func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
+	var S: SimState = _horde(seed, false, more)
+	var P = S.fighters[0]
+	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0}
+	var seen: Dictionary = {}
+	var cells: Dictionary = {}
+	var restAt: int = -1
+	var open = null
+	for t in range(40000):
+		P.hp = P.maxhp
+		SimCore.step(S, [_hunter(S, 0, t, "xyb"), null, null, null, null])
+		if t % 60 == 0:
+			seen[SimField.biomeAt(S, P.x)] = true
+			var M: Array = DirSwing._frame(S, P.x).M
+			cells[str(int(floor(rad_to_deg(asin(clampf(float(M[2]), -1.0, 1.0))) / 20.0))) + "," + str(int(floor(rad_to_deg(atan2(float(M[1]), float(M[0]))) / 20.0)))] = true
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_rest":
+				r.rests += 1
+				r.perRest.append(0)
+				restAt = S.tick
+			elif e.type == "cue" and String(e.kind) == "horde_wave" and restAt >= 0:
+				for w in r.swings:
+					if int(w[0]) >= restAt and (int(w[2]) < 0 or int(w[2]) > S.tick - 120):
+						r.bad.append(["not at rest 2 s before the wave", int(w[0]), int(w[2]), S.tick])
+				restAt = -1
+				if int(r.rests) >= maxRests:
+					r["len"] = S.horde.t
+			elif e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "rest":
+				if restAt < 0:
+					r.bad.append(["outside a rest", S.tick])
+				else:
+					r.perRest[r.perRest.size() - 1] += 1
+				for k in range(SimHorde.seats, S.fighters.size()):
+					var b = S.fighters[k]
+					if not b.out and (b.state == "launched" or b.rush != null):
+						r.bad.append(["a flight going", S.tick, k])
+				if absf(SimWrap.sdx(float(e.x), P.x)) > 1.0:
+					r.bad.append(["pivot off the player", S.tick, float(e.x), P.x])
+				open = [S.tick, float(e.amount), -1]
+				r.swings.append(open)
+			elif e.type == "swing_rest" and open != null and int(open[2]) < 0:
+				open[2] = S.tick
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if S.horde.over != 0 or (int(r.rests) >= maxRests and restAt < 0 and int(r.len) > 0):
+			break
+	if int(r.len) == 0:
+		r["len"] = S.horde.t
+	for w in r.swings:
+		if int(w[2]) < 0:
+			r.bad.append(["never came to rest", int(w[0])])
+	r["biomes"] = seen.size()
+	r["cells"] = cells.size()
+	SimCore.dispose(S)
+	return r
 
 
 ## The body back to free and in the fight, at `bh` body heights from its mark at `deg` degrees from directly behind it (0 behind, 90 above,
