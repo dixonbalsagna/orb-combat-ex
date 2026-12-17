@@ -676,6 +676,10 @@
       "schema": "vfx-meteor.schema.json"
     },
     {
+      "match": "data/vfx/dash.json",
+      "schema": "vfx-dash.schema.json"
+    },
+    {
       "match": "data/vfx/catastrophe.json",
       "schema": "vfx-catastrophe.schema.json"
     },

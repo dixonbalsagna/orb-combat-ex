@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-dash",
+  "title": "vfx fast-move record (version 1)",
+  "description": "data/vfx/dash.json: the solid copies and tracers a fast move leaves (docs/vfx/speed-effects-options.md). Presentation only: read by render/vfx/dash.gd and dash_view.gd, never by the sim. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": ["version", "switches", "dash"],
+  "additionalProperties": false,
+  "patternProperties": {"^_": true},
+  "properties": {
+    "version": {"const": 1},
+    "switches": {
+      "type": "object",
+      "required": ["copies", "tracer", "threat"],
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {"copies": {"type": "boolean"}, "tracer": {"type": "boolean"}, "threat": {"type": "boolean"}}
+    },
+    "dash": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "copies": {"type": "integer", "minimum": 1, "maximum": 3},
+        "mark_2": {"type": "number", "minimum": 0, "maximum": 1},
+        "mark_3": {"type": "number", "minimum": 0, "maximum": 1},
+        "short_bh": {"type": "number", "minimum": 0},
+        "wait_max": {"type": "integer", "minimum": 1},
+        "hold": {"type": "integer", "minimum": 0, "maximum": 30},
+        "pop_step": {"type": "integer", "minimum": 1, "maximum": 30},
+        "retract": {"type": "integer", "minimum": 1, "maximum": 30},
+        "keep_back": {"type": "number", "minimum": 16},
+        "copy_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "older_dark": {"type": "number", "minimum": 0, "maximum": 0.3},
+        "tracer_w": {"type": "number", "exclusiveMinimum": 0},
+        "tracer_tail_w": {"type": "number", "minimum": 0},
+        "tracer_core": {"type": "number", "minimum": 0, "maximum": 1},
+        "tracer_lighten": {"type": "number", "minimum": 0, "maximum": 1},
+        "tracer_y": {"type": "number"},
+        "tracer_min_bh": {"type": "number", "minimum": 0},
+        "threat_w": {"type": "number", "exclusiveMinimum": 0},
+        "threat_tail_w": {"type": "number", "minimum": 0},
+        "threat_min_bh": {"type": "number", "minimum": 0},
+        "threat_y": {"type": "number"}
+      }
+    }
+  }
+}

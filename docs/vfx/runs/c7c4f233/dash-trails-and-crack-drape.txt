@@ -1,0 +1,27 @@
+VFX, 2026-12-16, on HEAD c7c4f233a (patches cut on b8cb321a1, applied to nothing, checked with git apply --check). Scratch trees only; one Godot job and one capture at a time, below normal priority.
+
+dash-trails (docs/vfx/pending/dash-trails)
+  effects_check main data: 1413 ok, 0 failed, 0 script errors (again after the data change to copy_dark 0.35, tracer core)
+  effects_check Orb's state (tools/orb-state.mjs on a scratch copy): 1413 ok, 0 failed, 0 script errors
+  hash_check (default seeds) passed; after_check, determinism, drawn_place_check, capsule_check, match_recorder_check passed
+  tools/validate.js 0 errors; --self-test 10609 of 10609 (with the grant patch)
+  flash, 960x540 full size (general / area-15%): noon normal 1.5 / 1.5; noon reduced 1.5 / 1.5; night normal 1.5 / 2; night reduced 1.5 / 1.5 (half size: 2 or 1.5 general, 2 area at most)
+  first build, noon reduced: 2.5 (limit); one variant per change in the park README
+
+crack-drape (docs/vfx/pending/crack-drape)
+  effects_check alone: 1400 ok in main's data and in Orb's state; stacked after dash-trails: 1417 ok in both
+  hash_check, after_check, determinism, drawn_place_check, capsule_check, match_recorder_check, tile_check, ground_check on the stack: passed
+  measure (probe, Orb's settings, seeds 1 and 4, 900 ticks): see the park README table
+  flash noon 960x540: normal 1.5 / 1.5, reduce flashing 1.5 / 2, same as before the park
+
+Both load figures are of a PC shared with other sessions: ratios only.
+
+crack-drape, switched (2026-12-17): behind VfxLook.CRACK_DRAPE_DEFAULT false
+  effects_check alone: 1402 ok in Orb's state; stacked after dash-trails 1419 ok in main's data and in Orb's state, 0 failed, 0 script errors
+  night flash, planet 7, 960x540 full / half, switch off then on: normal 2/2 and 1/2, then 2/2 and 2/3; reduced 1/1 and 1/2, then 1/1 and 1/2. Planet 3 night reduced: off 2/2 and 1.5/2, on 2/2 and 1.5/2
+  (the hash and render checks of the first cut were run on the stack before the switch was added; the switch does not touch them: rerun owed to the EP's gate)
+
+2026-12-17 later
+  dash-trails, after the determinism fix (DirZip.read sized fighters' hashed integers): determinism --intro --seeds=2 --ticks=900 passed; --intro --seeds=12345,4,2 passed; plain --seeds=12345,4 passed; effects_check 1414 ok in main's settings and in Orb's; stacked on the crack work 1420 ok in both
+  crack-drape, planet-fixed through a swing: effects_check 1406 ok (Orb's settings, crack alone), 1424 ok (stacked, main's settings); determinism --intro --seeds=12345,4,2 --ticks=900 passed on the stack
+  flash over the first rest swing (tick 1951 to 2250, seed 12345, Orb's settings): reduced off 0.5 (half size 1) on 0.5; normal off 0.5 on 0.5; all pass

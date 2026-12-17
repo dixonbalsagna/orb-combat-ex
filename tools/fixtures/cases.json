@@ -319067,6 +319067,67 @@
         "rule": "required",
         "pointer": "/rear/seat_pitch"
       }
+    },
+    {
+      "id": "vfx-dash-valid",
+      "schema": "vfx-dash.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/dash.json",
+          "set": {
+            "/switches/threat": false
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-dash-switches-required",
+      "schema": "vfx-dash.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/dash.json",
+          "del": [
+            "/switches"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-dash-unknown-key",
+      "schema": "vfx-dash.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/dash.json",
+          "set": {
+            "/dash/fade": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/dash/fade"
+      }
+    },
+    {
+      "id": "vfx-dash-too-many-copies",
+      "schema": "vfx-dash.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/dash.json",
+          "set": {
+            "/dash/copies": 4
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/dash/copies"
+      }
     }
   ],
   "text": [

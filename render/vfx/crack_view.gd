@@ -14,6 +14,7 @@ var built_frame: int = -1          # for the tests
 var visible_count: int = 0
 var built_now: int = 0
 var _items: Dictionary = {}        # set key -> MeshInstance3D
+var _frame: int = 0                # this view's own count of frames, for following the ground
 
 
 func _init() -> void:
@@ -42,11 +43,14 @@ func attach(p_mats: RenderMats, p_ground: GroundField) -> void:
 
 ## cam_x: this pane's wrapped camera x; half_w: half the visible width at the fighter plane (world units); zoom: pixels per unit there.
 func update(hub: VfxHub, S: SimState, cam_x: float, half_w: float, zoom: float) -> void:
-	if RenderTileGround.on and S.frame != null and S.swing != null and S.swing.active and not hub.crack_sets.is_empty():
+	if RenderTileGround.on and S.frame != null and S.swing != null and S.swing.active and not hub.crack_drape and not hub.crack_sets.is_empty():
 		hub.crack_sets.clear()   # the tile ground: a set lies on the strip, not the planet, so it goes as the line moves off it (no fade: the EP's ruling)
 	visible_count = 0
 	built_now = 0
 	mat.set_shader_parameter("now", hub.fx_now(S))
+	mat.set_shader_parameter("clip_front", 1.0 if hub.crack_drape else 0.0)
+	for sm in stand_mats:
+		sm.set_shader_parameter("clip_front", 1.0 if hub.crack_drape else 0.0)
 	for i in range(stand_mats.size()):
 		stand_mats[i].set_shader_parameter("now", hub.fx_now(S))
 		stand_mats[i].set_shader_parameter("fade", hub.react.level[i])
@@ -71,13 +75,15 @@ func update(hub: VfxHub, S: SimState, cam_x: float, half_w: float, zoom: float) 
 	for cs in hub.crack_sets:
 		if cs.mesh == null:
 			continue
-		var vx: float = SimWrap.sdx(cam_x, cs.x)
+		var pl: Array = cs.laid.placement(S, ground, cs.x) if (hub.crack_drape and cs.laid != null and ground != null) else []
+		var vx: float = SimWrap.sdx(cam_x, float(pl[0]) if not pl.is_empty() else cs.x)
 		var near: float = absf(vx) - cs.reach
 		if near > half_w * 1.3:
 			continue
-		cand.append([near, vx, cs])
+		cand.append([near, vx, cs, pl])
 	cand.sort_custom(func(a, b): return a[0] < b[0])
 	var seen: Dictionary = {}
+	var shown: Array = []
 	for i in range(mini(cand.size(), VfxLook.CRACK_VISIBLE_MAX)):
 		var cs = cand[i][2]
 		var mi: MeshInstance3D = _items.get(cs.id)
@@ -88,13 +94,32 @@ func update(hub: VfxHub, S: SimState, cam_x: float, half_w: float, zoom: float) 
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			_items[cs.id] = mi
+		if mi.mesh != cs.mesh:
+			mi.mesh = cs.mesh     # laid again (this pane's doing or another's)
 		mi.visible = true
-		mi.position = Vector3(cand[i][1], 0.0, 0.0)
+		var pl2: Array = cand[i][3]
+		if pl2.is_empty():
+			mi.position = Vector3(cand[i][1], 0.0, 0.0)
+			mi.basis = Basis.IDENTITY
+		else:
+			# the line has turned: the set stays on its place on the planet (moved and turned as the line has)
+			mi.position = Vector3(cand[i][1], 0.0, pl2[1])
+			mi.basis = Basis(Vector3(pl2[2], 0.0, pl2[4]), Vector3.UP, Vector3(pl2[3], 0.0, pl2[5]))
+		shown.append(cs)
 		seen[cs.id] = true
 		visible_count += 1
 	for k in _items:
 		if not seen.has(k):
 			_items[k].visible = false
+	# The ground goes on changing under a laid set (finer tiles stream in; a later blow digs across it). Every visible set is glanced at, one in turn is checked after a dig, and at most one is laid again a frame.
+	_frame += 1
+	if hub.crack_drape and ground != null and built == 0 and not shown.is_empty():
+		for k in range(shown.size()):
+			var at: int = (_frame + k) % shown.size()
+			var cs = shown[at]
+			if hub.follow_ground(S, ground, cs, _frame, _frame, k == 0):
+				_items[cs.id].mesh = cs.mesh
+				break
 
 
 func clear() -> void:

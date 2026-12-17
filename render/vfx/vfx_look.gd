@@ -124,6 +124,12 @@ const CRACK_GROW_S: float = 0.45        # seconds for the web to reach its full 
 const CRACK_UP_MAX: float = 400.0       # a crack vertex is at most this far above the ground the fighters stand on at its x (a drawn height far above it is a wrong read, and stood the strip up as a column)
 const CRACK_DOWN_MAX: float = 1500.0    # ... and this far below it (a deep bowl's wall is a long way down)
 const CRACK_SEG: float = 40.0           # strips are cut into pieces this long so they follow the ground under them
+const CRACK_DRAPE_DEFAULT: bool = false   # crack strips follow the ground (crack_mesh.gd): laid again when it moves, none in front of the fighters' line. Off: today's strips, laid once. `?crackdrape=1` / `--crackdrape=1` turns it on where the game honours its bypass words
+const CRACK_FRONT_Z: float = -2.0         # a strip point is never nearer the camera than this (in front of the line the drawn ground is held down under the sight line)
+const CRACK_STALE: float = 4.0            # a set is laid again when the ground under it has moved this far (its strips ride 6 over it)
+const CRACK_GLANCES: int = 6              # each frame every visible set has the tile read again under this many of its points, in turn along it
+const CRACK_DUG_SAMPLES: int = 5          # after the sim digs or heaps, each set's ground is read in full at this many points, one set a frame
+const CRACK_RELAY_GAP: int = 1            # a set is laid again at most this often (frames)
 const CRACK_CORE_PX: float = 4.4        # least on-screen thickness of a crack line, in pixels (the ground is seen at a grazing angle)
 const CRACK_EDGE_PX: float = 8.4        # the broken edges around it
 const CRACK_LIP_PX: float = 2.2         # the lit lip of a fissure

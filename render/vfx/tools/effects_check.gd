@@ -243,6 +243,9 @@ func _run() -> void:
 	_horde_half()
 	_horde_carry()
 	_horde_fell_where()
+	_crack_follow()
+	_crack_planet()
+	_dash()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -4960,6 +4963,7 @@ func _zip_real() -> void:
 		var h := VfxHub.new()
 		h.press_enabled = true
 		h.reset(S, 6)
+		h.dash.set_switches("off")     # these rows test zip.gd's own smear and bands, which the solid copies and tracer stand in for (rows: fast moves)
 		var A = S.fighters[0]
 		var D = S.fighters[1]
 		A.ai = null
@@ -10259,3 +10263,360 @@ class FakeClash:
 	var dur: float = 0.0
 	var aw: bool = false
 	var mid: float = -1.0
+
+
+# ---------------------------------------------------------------- what a fast move leaves (dash.gd, dash_view.gd)
+
+class FakeCaps:
+	var anchor := Vector3.ZERO
+	var seg := PackedVector4Array()
+	var rad := PackedFloat32Array()
+
+
+## A stand-in body for dash_view: two capsules at the fighter's own place.
+func _fake_body(S: SimState, slot: int, cam_x: float) -> FakeCaps:
+	var f = S.fighters[slot]
+	var c := FakeCaps.new()
+	c.anchor = Vector3(SimWrap.sdx(cam_x, f.x), f.y + 40.0, f.z)
+	c.seg = PackedVector4Array([Vector4(0.0, 0.0, 0.0, 30.0), Vector4(0.0, 0.0, 12.0, -36.0)])
+	c.rad = PackedFloat32Array([13.0, 6.0])
+	return c
+
+
+func _dash_pad(S: SimState, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[0]
+	var best = null
+	var d: float = 1e18
+	for k in range(2, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out:
+			continue
+		var x: float = DirBands.dist(a, f)
+		if x < d:
+			d = x
+			best = f
+	if best == null:
+		return i
+	var dx: float = SimWrap.sdx(a.x, best.x)
+	if d > DirHorde.lungeReach(S) * 0.7:
+		i.mx = 1.0 if dx > 0.0 else -1.0
+		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
+	elif t % 40 == 0:
+		if (t / 40) % 3 == 2:
+			i.heavy = true
+		else:
+			i.light = true
+	return i
+
+
+func _dash() -> void:
+	print("fast moves: solid copies, the tracer and the incoming blow")
+	VfxDash._loaded = false
+	VfxDash._data = {}
+	var d := VfxDash.new()
+	d.reset()
+	_check(d.copies_on and d.tracer_on and d.threat_on, "all three switches are on in data/vfx/dash.json")
+	d.set_switches("off")
+	_check(not d.on(), "the word off turns all three off")
+	d.set_switches("tracer")
+	_check(d.tracer_on and not d.copies_on and not d.threat_on, "each has its own switch: the word tracer leaves the other two off")
+	d.set_switches("")
+	_check(VfxDash.marks(0.8 * VfxLook.BH).size() == 1 and VfxDash.marks(10.0 * VfxLook.BH).size() == 3, "a very short move leaves the take-off copy alone; a long one three")
+	var m10: PackedFloat32Array = VfxDash.marks(1000.0)
+	_check(m10[0] == 0.0 and is_equal_approx(m10[1], 360.0) and is_equal_approx(m10[2], 680.0), "the copies stand at the take-off, about a third and two thirds of the way")
+	# A Pile-On with one scripted player: the lunges as the sim makes them.
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": true}, {"horde": true})
+	var h := VfxHub.new()
+	h.press_enabled = true          # as the game plays it: the ghost tally runs
+	h.reset(S, 12345)
+	var host := FakeHost.new()
+	host.S = S
+	var view := VfxDashView.new()
+	root.add_child(view)
+	var cam: Array = [0.0]
+	view.source = func(slot: int): return _fake_body(S, slot, cam[0])
+	var lunges: int = 0
+	var most_up: int = 0
+	var full: int = 0
+	var order_ok: bool = true
+	var gone_ok: bool = true
+	var tracer_ok: bool = true
+	var tracer_seen: int = 0
+	var muted: int = 0
+	var most_q: int = 0
+	var drew_copies: int = 0
+	var threats: int = 0
+	var threat_ok: bool = true
+	var over: int = 0
+	var prev_up := PackedInt32Array()
+	var prev_id: int = -1
+	var prev_done: int = 0
+	var span_tail: float = -1.0
+	for t in range(3600):
+		SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
+		var evs: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var shown: Array = h.reference_events(evs)
+		for e in evs:
+			if h.dash.mutes(e) and not shown.has(e):
+				muted += 1
+		h.consume(S, evs)
+		cam[0] = S.fighters[0].x
+		view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
+		most_q = maxi(most_q, view.count)
+		drew_copies = maxi(drew_copies, view.copies_drawn)
+		var seen: Dictionary = {}
+		for l in h.dash.legs:
+			if l.kind == "threat":
+				seen[l.at_slot] = int(seen.get(l.at_slot, 0)) + 1
+				var ends: Array = h.dash.threat_ends(S, l)
+				var head: Vector3 = ends[1]
+				var tail: Vector3 = ends[0]
+				var away: float = SimWrap.sdx(S.fighters[l.at_slot].x, head.x)
+				if Vector2(tail.x - head.x, tail.y - head.y).length() < VfxDash.p("threat_min_bh") * VfxLook.BH - 0.5 or (absf(away) > 20.0 and signf(tail.x - head.x) != signf(away)):
+					threat_ok = false
+				if int(l.f.hd.phase) != 3:
+					threat_ok = false
+		for k in seen:
+			over = maxi(over, int(seen[k]))
+		var leg = h.dash.of(0)
+		if leg == null:
+			prev_id = -1
+			continue
+		if leg.id != prev_id:
+			lunges += 1
+			prev_id = leg.id
+			prev_up = PackedInt32Array()
+			prev_done = 0
+			span_tail = -1.0
+		var up: PackedInt32Array = h.dash.copies_up(leg)
+		most_up = maxi(most_up, up.size())
+		if up.size() == 3:
+			full += 1
+		var span: PackedFloat32Array = h.dash.tracer_span(leg, false)
+		if leg.state == "fly" and leg.length() > VfxLook.BH:
+			tracer_seen += 1
+			if span.size() != 2 or span[0] != 0.0 or not is_equal_approx(span[1], leg.length()):
+				tracer_ok = false
+		if leg.state == "done":
+			# the copies go oldest first: what is left is always the newest of what was there
+			if up.size() > prev_up.size():
+				pass
+			elif prev_done > 0:
+				for i in range(up.size()):
+					if up[i] != prev_up[prev_up.size() - up.size() + i]:
+						order_ok = false
+			if span.size() == 2:
+				if span[0] < span_tail - 0.001:
+					tracer_ok = false
+				span_tail = span[0]
+			if float(leg.age) >= VfxDash.p("hold") + 2.0 * VfxDash.p("pop_step") and not up.is_empty():
+				gone_ok = false
+			if float(leg.age) >= VfxDash.p("retract") and not span.is_empty():
+				tracer_ok = false
+			prev_done = maxi(leg.age, 1)
+		prev_up = up
+	threats = int(h.dash.made.get("threat", 0))
+	print("    lunges %d, most copies %d (ticks with three: %d), outline after-images muted %d, threats %d, most quads %d" % [lunges, most_up, full, muted, threats, most_q])
+	_check(lunges >= 10 and int(h.dash.made.get("lunge", 0)) >= 10, "each lunge starts a record (%d)" % lunges)
+	_check(most_up == 3 and full > 0 and drew_copies >= 3, "three solid copies along a long lunge, drawn from the body (%d)" % drew_copies)
+	_check(order_ok and gone_ok, "after arrival they pop one at a time, back to front, and all are gone by the last step")
+	_check(tracer_ok and tracer_seen > 0, "the tracer runs from the take-off to the body and is pulled into him after he arrives")
+	var dh := VfxDash.new()
+	dh.reset()
+	var hl: VfxDash.Leg = dh._new_leg(0, S.fighters[0], "lunge")
+	hl.state = "done"
+	hl.age = 2
+	dh.step(S, [], true)
+	var held: int = hl.age
+	dh.step(S, [], false)
+	_check(held == 2 and hl.age == 3, "a hit-stop holds the record still with the meeting")
+	_check(muted > 0, "the thin outline after-images of a lunge are not drawn as well (%d left out)" % muted)
+	_check(threats > 0 and over == 1 and threat_ok, "one incoming tracer a player at most, behind the body, away from the player, only while it winds up (%d)" % threats)
+	_check(h.ghosts.body_peak[0] >= 3 and h.ghosts.body_peak[0] <= VfxGhostTally.BUDGET and most_q < VfxDashView.CAP, "no more than five whole-figure ghosts of a fighter (%d), %d quads at most" % [h.ghosts.body_peak[0], most_q])
+	view.queue_free()
+	# A pack body rushing in trails its own after-images: they take nothing from a player's five.
+	var pk: int = -1
+	for k in range(2, S.fighters.size()):
+		if String(S.fighters[k].aura) != String(S.fighters[0].aura):
+			pk = k
+			break
+	var pe := SimState.FxEvent.new()
+	pe.type = "after"
+	pe.col = S.fighters[pk].aura
+	pe.x = S.fighters[pk].x
+	pe.y = S.fighters[pk].y
+	var me := SimState.FxEvent.new()
+	me.type = "after"
+	me.col = S.fighters[0].aura
+	me.x = S.fighters[0].x
+	me.y = S.fighters[0].y
+	_check(pk >= 2 and VfxGhostTally.slot_of(S, pe) == -1 and VfxGhostTally.slot_of(S, me) == 0, "a pack body's after-images are not charged to a player's ghost budget")
+	# The view writes nothing the sim hashes: a fresh match whose zip integers the sim has not sized is consumed with the trails on, and its hash does not move (DirZip.read would size them).
+	var SH := SimCore.createSim()
+	SimCore.newMatch(SH, 12345, {"p1": false, "p2": true}, {"horde": false})
+	for f in SH.fighters:
+		f.act.dirI = PackedInt32Array()
+	var hh0: String = str(SimHash.stateHash(SH).gameplay)
+	var hh := VfxHub.new()
+	hh.reset(SH, 12345)
+	hh.consume(SH, [])
+	var sized: int = SH.fighters[0].act.dirI.size()
+	_check(sized == 0 and str(SimHash.stateHash(SH).gameplay) == hh0, "consuming a tick with the trails on does not size a fighter's zip integers or move the sim's hash (%d)" % sized)
+	# Off: nothing is made and nothing is muted.
+	var h0 := VfxHub.new()
+	h0.reset(S, 12345)
+	h0.dash.set_switches("off")
+	var ev := SimState.FxEvent.new()
+	ev.type = "cue"
+	ev.kind = "horde_lunge"
+	ev.actor = 0.0
+	h0.consume(S, [ev])
+	_check(h0.dash.legs.is_empty(), "switched off, a lunge makes nothing")
+	# The Versus zip: its way in and way out are each a leg, and the old smear gives way.
+	var SV := SimCore.createSim()
+	SimCore.newMatch(SV, 6)
+	var plains: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var g: float = WorldTerrain.groundY(SV, plains)
+	var hv := VfxHub.new()
+	hv.press_enabled = true
+	hv.reset(SV, 6)
+	var A = SV.fighters[0]
+	var D = SV.fighters[1]
+	A.ai = null
+	D.ai = null
+	A.x = plains
+	A.y = g
+	D.x = SimWrap.wrap(plains + 6.0 * VfxLook.BH)
+	D.y = g
+	A.ki = 100.0
+	for k in range(4):
+		SimCore.step(SV)
+		hv.consume(SV, SV.out.fx.duplicate())
+		SV.out.fx.clear()
+	DirZip.start(SV, A, D, false, SV.tick)
+	var covered: int = 0
+	for t in range(160):
+		SimCore.step(SV)
+		hv.consume(SV, SV.out.fx.duplicate())
+		SV.out.fx.clear()
+		if hv.dash.covers_copies(0):
+			covered += 1
+	_check(int(hv.dash.made.get("zip_in", 0)) == 1 and int(hv.dash.made.get("zip_out", 0)) == 1 and covered > 0, "a real zip leaves one record on its way in and one on its way out")
+	_check(hv.dash.legs.is_empty(), "and both are gone after it")
+
+
+# ---------------------------------------------------------------- crack strips follow the ground (crack_mesh.gd)
+
+func _crack_follow() -> void:
+	print("crack strips follow the ground")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6, {}, {"horde": false})
+	var x: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var ground := GroundField.new()
+	ground.rebuild(S)
+	var h := VfxHub.new()
+	h.cracks_enabled = true
+	h.reset(S, 6)
+	_check(not VfxLook.CRACK_DRAPE_DEFAULT and not h.crack_drape, "the strips follow the ground only with their own switch: off by default")
+	# Off, as shipped: a set is built once and nothing lays it again.
+	S.out.fx.clear()
+	var A = S.fighters[0]
+	WorldCrater.dig(S, x, 14.0, A, "impact", 0.3, 1.0)
+	h.consume(S, S.out.fx.duplicate())
+	S.out.fx.clear()
+	h.ticks += 10
+	ground.rebuild(S)
+	var gd0: int = 0
+	while not h.crack_pending.is_empty() and gd0 < 20:
+		h.build_next_crack(S, ground)
+		gd0 += 1
+	var cs0 = h.crack_sets[0] if not h.crack_sets.is_empty() else null
+	_check(cs0 != null and cs0.mesh != null and cs0.laid == null and cs0.lines.is_empty() and not h.follow_ground(S, ground, cs0, 100, 1, true) and h.crack_relays == 0, "with the switch off a set is built as it always was: the lines are let go, nothing is kept and nothing is laid again")
+	# On.
+	var S1 := SimCore.createSim()
+	SimCore.newMatch(S1, 6, {}, {"horde": false})
+	S = S1
+	ground = GroundField.new()
+	ground.rebuild(S)
+	h = VfxHub.new()
+	h.cracks_enabled = true
+	h.reset(S, 6)
+	h.crack_drape = true
+	A = S.fighters[0]
+	WorldCrater.dig(S, x, 14.0, A, "impact", 0.3, 1.0)
+	h.consume(S, S.out.fx.duplicate())
+	S.out.fx.clear()
+	h.ticks += 10
+	ground.rebuild(S)
+	var guard: int = 0
+	while not h.crack_pending.is_empty() and guard < 20:
+		h.build_next_crack(S, ground)
+		guard += 1
+	var cs = h.crack_sets[0] if not h.crack_sets.is_empty() else null
+	_check(cs != null and cs.mesh != null and cs.laid != null and cs.laid.centre.size() > 4 and not cs.lines.is_empty(), "a crater's cracks are built and keep what they were built from")
+	if cs == null or cs.laid == null:
+		return
+	var front: float = -1e30
+	for q in cs.laid.centre:
+		front = maxf(front, q.z)
+	_check(front <= VfxLook.CRACK_FRONT_Z, "no strip point lies in front of the fighters' line, where the drawn ground is held down (nearest %.1f)" % front)
+	var m0: ArrayMesh = cs.mesh
+	_check(not h.follow_ground(S, ground, cs, 100, 1, true) and cs.mesh == m0, "with the ground as it was, nothing is laid again")
+	WorldCrater.dig(S, SimWrap.wrap(x + 250.0), 40.0, A, "impact", 0.3, 1.0)     # (a small one beside the first is refused as too shallow)
+	S.out.fx.clear()
+	ground.rebuild(S)
+	var moved: bool = h.follow_ground(S, ground, cs, 200, 1, true)
+	var worst: float = 0.0
+	for q in cs.laid.centre:
+		var wx: float = SimWrap.wrap(cs.x + q.x)
+		worst = maxf(worst, absf(q.y - clampf(ground.ground_at(S, wx, q.z), WorldTerrain.groundY(S, wx) - VfxLook.CRACK_DOWN_MAX, WorldTerrain.groundY(S, wx) + VfxLook.CRACK_UP_MAX)))
+	_check(moved and cs.mesh != m0 and h.crack_relays == 1 and worst <= VfxLook.CRACK_STALE, "a later dig across a set lays it again on the new ground (off by %.1f at most)" % worst)
+
+
+## A set stays on its place on the planet when the line turns: the inverse of the strip's place, and the way its local axes turn, on a made-up line.
+func _crack_planet() -> void:
+	print("crack sets fixed to the planet through a turn of the line")
+	var tf := RenderTileField.new()
+	tf.R = 24446.0
+	var fa = SimState.Frame.new()
+	fa.px = 0.0; fa.py = 0.0; fa.pz = 1.0
+	fa.tx = 1.0; fa.ty = 0.0; fa.tz = 0.0
+	fa.x0 = 5000.0
+	var ground := GroundField.new()
+	ground.tile_field = tf
+	var S := SimCore.createSim()
+	var m := VfxCrackMesh.new()
+	var ox: float = 5600.0
+	m.drape = true
+	var fb: Array = tf.frame_at(ox, fa)
+	m.frame_b = fa.copy()
+	m.o_dir = fb[0]
+	m.ex_b = fb[1]
+	m.ez_b = fb[2]
+	S.frame = fa.copy()
+	_check(m.placement(S, ground, ox).is_empty(), "on the line it was built on, a set lies where it was built")
+	# the line turns 40 degrees about its point at x0 (the heading swings round the pivot)
+	var fn = fa.copy()
+	var a: float = deg_to_rad(40.0)
+	var p := Vector3(fa.px, fa.py, fa.pz)
+	var t := Vector3(fa.tx, fa.ty, fa.tz)
+	var t2: Vector3 = t * cos(a) + p.cross(t) * sin(a)
+	fn.tx = t2.x; fn.ty = t2.y; fn.tz = t2.z
+	S.frame = fn
+	var xz: Vector2 = VfxCrackMesh.strip_of(tf, fn, m.o_dir)
+	var back: Vector3 = tf.dir_at(xz.x, xz.y, fn)
+	_check((back - m.o_dir).length() * tf.R < 0.5, "a planet point's place on the turned line reads back to the same point (%.3f units off)" % ((back - m.o_dir).length() * tf.R))
+	var pl: Array = m.placement(S, ground, ox)
+	_check(pl.size() == 6 and absf(float(pl[1])) > 100.0, "the set's origin is across the turned line now (z %.0f)" % (float(pl[1]) if pl.size() == 6 else 0.0))
+	var worst: float = 0.0
+	for off in [Vector2(120.0, 0.0), Vector2(0.0, 80.0), Vector2(-90.0, 140.0), Vector2(200.0, -60.0)]:
+		var d: Vector3 = (m.o_dir * tf.R + m.ex_b * off.x + m.ez_b * off.y).normalized()
+		var at: Vector2 = VfxCrackMesh.strip_of(tf, fn, d)
+		var px: float = float(pl[0]) + float(pl[2]) * off.x + float(pl[3]) * off.y
+		var pz: float = float(pl[1]) + float(pl[4]) * off.x + float(pl[5]) * off.y
+		worst = maxf(worst, Vector2(SimWrap.sdx(px, at.x), pz - at.y).length())
+	_check(worst < 3.0, "a point 100 to 200 units from the set's origin lands where the turn puts it (off by %.2f units at most)" % worst)

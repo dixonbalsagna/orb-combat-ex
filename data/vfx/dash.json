@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "_note": "What a fast move leaves behind (render/vfx/dash.gd; docs/vfx/speed-effects-options.md, option A). For a player's Pile-On lunge and the Versus zip: solid copies of the body's real pose along the path, popping off back to front, and a tapered tracer pulled in on arrival. For the one pack body whose blow is aimed at a player: a short tracer from its wind-up. Each part has its own switch. Sizes in world units (a fighter is 75), times in ticks.",
+  "switches": {"copies": true, "tracer": true, "threat": true},
+  "dash": {
+    "copies": 3, "mark_2": 0.36, "mark_3": 0.68, "short_bh": 1.2, "wait_max": 40,
+    "hold": 4, "pop_step": 3, "retract": 6, "keep_back": 28, "copy_dark": 0.35, "older_dark": 0.14,
+    "tracer_w": 17, "tracer_tail_w": 2, "tracer_core": 0.2, "tracer_lighten": 0, "tracer_y": 40, "tracer_min_bh": 0.6,
+    "threat_w": 13, "threat_tail_w": 1.5, "threat_min_bh": 1.6, "threat_y": 40
+  }
+}

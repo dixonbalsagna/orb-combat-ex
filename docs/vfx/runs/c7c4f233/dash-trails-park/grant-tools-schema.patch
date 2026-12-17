@@ -1,0 +1,87 @@
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index d7cec89..7997dae 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -675,6 +675,10 @@
+       "match": "data/vfx/meteor.json",
+       "schema": "vfx-meteor.schema.json"
+     },
++    {
++      "match": "data/vfx/dash.json",
++      "schema": "vfx-dash.schema.json"
++    },
+     {
+       "match": "data/vfx/catastrophe.json",
+       "schema": "vfx-catastrophe.schema.json"
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 525c109..cf6534d 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319067,6 +319067,67 @@
+         "rule": "required",
+         "pointer": "/rear/seat_pitch"
+       }
++    },
++    {
++      "id": "vfx-dash-valid",
++      "schema": "vfx-dash.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/dash.json",
++          "set": {
++            "/switches/threat": false
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-dash-switches-required",
++      "schema": "vfx-dash.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/dash.json",
++          "del": [
++            "/switches"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-dash-unknown-key",
++      "schema": "vfx-dash.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/dash.json",
++          "set": {
++            "/dash/fade": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/dash/fade"
++      }
++    },
++    {
++      "id": "vfx-dash-too-many-copies",
++      "schema": "vfx-dash.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/dash.json",
++          "set": {
++            "/dash/copies": 4
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/dash/copies"
++      }
+     }
+   ],
+   "text": [

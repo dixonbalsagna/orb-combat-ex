@@ -21,8 +21,10 @@ uniform float max_px = 14.0;          // the most a vertex is stretched on scree
 uniform float fade_from = 2500.0;     // cracks fade out with depth behind the fighter plane, gone by fade_to (they are only detail up close)
 uniform float fade_to = 7000.0;
 uniform float fade = 1.0;             // a standing set's own fade in and out (react.gd), 1 for every other set
+uniform float clip_front = 0.0;       // 1 (crack-drape): nothing is drawn in front of the fighters' line: a set that a turn of the line has carried across it ends there (the ground in front is held down)
 
 varying vec4 v_col;
+varying float v_z;
 
 vec4 clip_at(vec3 v, mat4 model, mat4 view, mat4 proj) {
 	return proj * (view * bent_world(model, v));
@@ -50,11 +52,15 @@ void vertex() {
 		p0.xy += dn * want * wf / half_vp * p0.w;
 	}
 	POSITION = p0;
-	float back = max(-(MODEL_MATRIX * vec4(VERTEX, 1.0)).z, 0.0);
+	v_z = (MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
+	float back = max(-v_z, 0.0);
 	v_col = vec4(COLOR.rgb, COLOR.a * fade * (1.0 - smoothstep(fade_from, fade_to, back)));
 }
 
 void fragment() {
+	if (clip_front > 0.5 && v_z > 0.0) {
+		discard;
+	}
 	ALBEDO = v_col.rgb;
 	ALPHA = v_col.a;
 }

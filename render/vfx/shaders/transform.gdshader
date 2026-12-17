@@ -6,6 +6,7 @@
 //   4 hexagon: x = rim share, y = fill alpha; a regular hexagon with flat top and bottom, its points at the left and right edges of the quad
 //     (so the quad's height is 0.866 of its width), a flat fill and a rim line (the mines' plates)
 //   5 diamond: x = rim share, y = fill alpha; a square turned on its corner, its points at the four edges of the quad (the timed blow's contact mark)
+//   6 wedge: x = half-width at the head (UV.x = 1), y = at the tail, hard-edged and even along its length (dash_view.gd: the copies' limbs and the tracers)
 //   3 aura: x = lobes (0 none, 1 shoulders, 2 shoulders and a low round crest, 3 shoulders, crest and hips), y = fill alpha; a cel body: a flat fill and a
 //     rim line, every tip round (nothing pointed, nothing flame-shaped)
 // COLOR is the colour, alpha the step. Cel style: hard edges with a one-pixel anti-aliased edge, except the soft discs.
@@ -44,6 +45,12 @@ void fragment() {
 	} else if (v_custom.z < 2.5) {
 		float r = length(p);
 		a = pow(max(1.0 - r, 0.0), max(v_custom.x, 0.1));
+	} else if (v_custom.z > 5.5) {
+		float v = UV.y * 2.0 - 1.0;
+		float hw = mix(v_custom.y, v_custom.x, UV.x);
+		float aa = max(fwidth(v) * 0.75, 0.002);
+		hw = max(hw, aa);
+		a = 1.0 - smoothstep(hw - aa, hw + aa, abs(v));
 	} else if (v_custom.z > 4.5) {
 		float d = abs(p.x) + abs(p.y) - 1.0;
 		float aa = max(fwidth(d), 0.002);

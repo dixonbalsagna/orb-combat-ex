@@ -1480,6 +1480,8 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
 		if z.stopped and age >= z.t2():
 			continue
 		var style: String = z.style
+		var own_copies: bool = hub.dash.covers_copies(z.slot)     # dash_view.gd draws this leg's solid copies and its tracer in their place
+		var own_tracer: bool = hub.dash.covers_tracer(z.slot)
 		if out_phase and style == "heavy":
 			style = "speed"                  # a heavy leaves as a speed zip
 		if style == "tech":
@@ -1492,7 +1494,7 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
 				var ep: Array = VfxZip.echo_points(p0, cur, ne)
 				var shown_z: int = 0
 				for g in range(ne):
-					if red and g != ne - 1:
+					if own_copies or (red and g != ne - 1):
 						continue
 					var zw: Vector2 = VfxZip.echo_window(g)
 					if tt >= zw.y or tt < zw.x:
@@ -1506,7 +1508,8 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
 					n = _figure(n, fp, look, 12.0, fp + Vector2(look * 24.0, 50.0), ec, true, zb + 0.2 * float(g), minpx)
 				var lc: Color = col.darkened(0.3)
 				lc.a = al * 0.6 * (1.0 - clampf(tt / 10.0, 0.0, 1.0))
-				n = _line(n, p0 + Vector2(0.0, 74.0), cur + Vector2(0.0, 74.0), maxf(1.3, minpx * 1.2), zb - 0.1, lc)
+				if not own_tracer:
+					n = _line(n, p0 + Vector2(0.0, 74.0), cur + Vector2(0.0, 74.0), maxf(1.3, minpx * 1.2), zb - 0.1, lc)
 			continue
 		if not (in_phase or out_phase):
 			continue
@@ -1522,9 +1525,10 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
 			oldest = gp2
 			var gc: Color = col
 			gc.a = al * VfxZip.p("ghost_alpha") * (1.0 - float(g) / float(ng))
-			n = _figure(n, gp2, look, 16.0 if heavy else 8.0, gp2 + Vector2(look * 30.0, 56.0), gc, false, zb + 0.1 * float(ng - g), minpx, 1.5 if heavy else 1.0)
+			if not own_copies:
+				n = _figure(n, gp2, look, 16.0 if heavy else 8.0, gp2 + Vector2(look * 30.0, 56.0), gc, false, zb + 0.1 * float(ng - g), minpx, 1.5 if heavy else 1.0)
 		var d: Vector2 = cur - oldest
-		if d.length() > 4.0:
+		if d.length() > 4.0 and not own_tracer:
 			var bc: Color = col
 			bc.a = al * 0.30
 			if heavy:

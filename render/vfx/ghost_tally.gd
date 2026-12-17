@@ -74,20 +74,21 @@ func reset() -> void:
 	worst = {}
 
 
-## Whose an after-image is: the fighter whose aura colour it stands in, the nearer one if both share it, else the nearest fighter (ParticleView's own rule).
+## Whose an after-image is: the fighter whose aura colour it stands in, the nearer one if both share it, else the nearest fighter (ParticleView's own rule, over every fighter). -1 when it is
+## neither player's (a Pile-On's pack body rushing in trails its own, which take nothing from a player's five).
 static func slot_of(S: SimState, e) -> int:
 	var best: int = 0
 	var best_d: float = INF
 	var own_found: bool = false
 	var col: String = String(e.col).to_lower()
-	for i in range(mini(2, S.fighters.size())):
+	for i in range(S.fighters.size()):
 		var own: bool = String(S.fighters[i].aura).to_lower() == col
 		var d: float = absf(SimWrap.sdx(S.fighters[i].x, float(e.x)))
 		if (own and not own_found) or (own == own_found and d < best_d):
 			best = i
 			best_d = d
 			own_found = own
-	return best
+	return best if best < 2 else -1
 
 
 ## How far from his fighter an after-image stands (units): ParticleView draws it only as far as he has moved off it (smoothstep from AFTER_CLEAR.x to AFTER_CLEAR.y).
@@ -98,7 +99,7 @@ static func away_of(S: SimState, slot: int, x: float, y: float) -> float:
 
 
 ## Once per consume(), after the blows of this tick's events are made (and the press's counter has run again).
-func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool, red: bool) -> void:
+func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool, red: bool, dash: VfxDash = null) -> void:
 	var life: int = after_ticks()
 	if fx_src != null:
 		# Exact by construction (GW1b, Rendering's find): ParticleView draws the parts of type "after" whose age is under min(life, AFTER_LIFE), and the fx view ages them by dt in play and by dt * 0.1 in a hitstop, so a countdown
@@ -110,7 +111,9 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 			var shown_life: float = minf(float(p.life), RenderLook.AFTER_LIFE)
 			if float(p.age) >= shown_life:
 				continue
-			after.append([slot_of(S, p), maxi(1, int(ceil((shown_life - float(p.age)) / SimConst.DT - 0.001))), float(p.x), float(p.y), S.tick])
+			var ps: int = slot_of(S, p)
+			if ps >= 0:
+				after.append([ps, maxi(1, int(ceil((shown_life - float(p.age)) / SimConst.DT - 0.001))), float(p.x), float(p.y), S.tick])
 	elif not frozen:
 		var i: int = 0
 		while i < after.size():
@@ -120,7 +123,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 			else:
 				i += 1
 		for e in events:
-			if e.type == "after":
+			if e.type == "after" and slot_of(S, e) >= 0:
 				after.append([slot_of(S, e), life, float(e.x), float(e.y), S.tick])
 	ticks += 1
 	if record:
@@ -163,7 +166,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 					ech[e.slot] += u
 					tech_fx.append([e, u])
 	for z: VfxZip.Zip in zip.zips:
-		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style != "tech":
+		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style != "tech" or (dash != null and dash.covers_copies(z.slot)):
 			continue
 		var tt: float = (z.age - z.t1()) if z.age < z.t3() else (z.age - z.t3())
 		if tt >= 0.0 and tt < 12.0:
@@ -193,7 +196,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 		if e.style == "heavy" and not red and e.slot >= 0 and e.slot < 2 and e.age < VfxPress.p("ghost_life"):
 			heavies.append(e)
 	for z: VfxZip.Zip in zip.zips:
-		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style == "tech":
+		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style == "tech" or (dash != null and dash.covers_copies(z.slot)):
 			continue
 		var out_phase: bool = z.age >= z.t3() and z.age < z.t4() and not z.stopped
 		if (z.age < z.t2() or out_phase) and not (z.stopped and z.age >= z.t2()):
@@ -207,6 +210,15 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 	for s in range(2):
 		asked[s] = int(aft[s]) + int(ech[s]) + int(heavy_want[s]) + int(want_fly[s]) + int(want_zip[s])
 		var left: int = maxi(0, BUDGET - int(aft[s])) if enforce else 99
+		# A fast move's solid copies (dash.gd) come first: they are the record of the move.
+		var dc: int = 0
+		if dash != null:
+			dash.copies_cap[s] = mini(3, left)
+			dc = dash.copies_alive(s)
+			left -= dc
+		asked[s] += dc
+		if record and dc > 0:
+			detail[s].append({"source": "fast-move copies x%d (VFX)" % dc, "age": 0, "alpha": 1.0, "dx": 0.0, "dy": 0.0})
 		# Echoes first (they are the blow itself), the press's tech blows newest first, then his zip legs'.
 		var egiven: int = 0
 		for i in range(tech_fx.size() - 1, -1, -1):
@@ -254,7 +266,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 			for g in range(tpts.size()):
 				var tp: Vector2 = tpts[g]
 				detail[s].append({"source": "zip smear ghost %d of %d (VFX)" % [g + 1, tpts.size()], "age": 0, "alpha": snappedf(VfxZip.p("ghost_alpha") * (1.0 - float(g) / float(maxi(zg, 1))), 0.001), "dx": snappedf(SimWrap.sdx(S.fighters[s].x, tp.x), 0.1), "dy": snappedf(tp.y - S.fighters[s].y, 0.1)})
-		body[s] = int(aft[s]) + gh
+		body[s] = int(aft[s]) + gh + dc
 	limb_total = 0
 	var one: int = 0
 	for k in limb_now:

@@ -17,7 +17,10 @@ class CrackSet:
 	var key: int = 0
 	var x: float = 0.0            # origin, wrapped world x
 	var born: float = 0.0         # sim time the record was made
-	var lines: Array = []         # VfxCrackGen.Line, until the mesh is built
+	var lines: Array = []         # VfxCrackGen.Line, kept while the set lives (a full rebuild after a dig uses them again)
+	var laid: VfxCrackMesh = null  # what the mesh was built from, to lay it again when the ground under it moves
+	var laid_at: int = 0          # the frame it was last laid
+	var dug_seen: int = 0         # the count of the sim's digs it was last checked against
 	var mesh: ArrayMesh = null
 	var reach: float = 1.0
 	var tris: int = 0
@@ -78,6 +81,7 @@ var beamplay := VfxBeamPlay.new()
 var glare_enabled: bool = VfxLook.GLARE_DEFAULT   # the rival's glasses glare (glare.gd, drawn by shots_view.gd)
 var glare := VfxGlare.new()
 var press_enabled: bool = VfxLook.PRESS_DEFAULT   # the melee press styles (press.gd, drawn by shots_view.gd)
+var dash := VfxDash.new()      # what a fast move leaves behind (dash.gd, drawn by dash_view.gd); its three switches are data/vfx/dash.json
 var stages_enabled: bool = VfxLook.STAGES_DEFAULT   # building stages (stages.gd)
 var stages := VfxStages.new()
 var press := VfxPress.new()
@@ -146,6 +150,8 @@ var ticks: int = 0                  # unfrozen ticks consumed (for the tests)
 var crack_sets: Array = []          # CrackSet, oldest first
 var crack_pending: Array = []       # CrackSet waiting for a mesh
 var crack_builds: int = 0           # meshes built (for the tests and the bench)
+var crack_relays: int = 0           # ... and laid again because the ground under them had moved
+var crack_drape: bool = VfxLook.CRACK_DRAPE_DEFAULT   # the strips follow the ground (crack_mesh.gd, crack-drape): off by default
 var crack_build_usec: int = 0       # total time spent building them
 var _rng_trail: SimRng
 var _rng_hole: SimRng
@@ -191,6 +197,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	press.reset()
 	stages.reset()
 	zip.reset()
+	dash.reset()
 	inreach.reset()
 	horde.reset()
 	tremor.reset()
@@ -229,6 +236,10 @@ func reset(S: SimState, p_seed: int) -> void:
 	crack_sets.clear()
 	crack_pending.clear()
 	crack_builds = 0
+	crack_relays = 0
+	var drape_w: String = VfxCrackMesh.drape_word()
+	if drape_w != "":
+		crack_drape = drape_w != "0"
 	crack_build_usec = 0
 	_last_crater = null
 	_last_slide = null
@@ -486,6 +497,8 @@ func _consume(S: SimState, events: Array) -> void:
 	if horde_enabled:
 		horde.step(S, frozen)
 		horde.on_events(S, events, reduced_motion, debris)
+	if not is_other:
+		dash.step(S, events, frozen)     # on its own switches, not the press styles'
 	if press_enabled:
 		press.beat_glint = beat_glint_enabled
 		press.step(S, frozen)
@@ -506,7 +519,7 @@ func _consume(S: SimState, events: Array) -> void:
 			struggle_trial.reset()
 		press.regrant()
 		ghosts.fx_src = fx_view
-		ghosts.step(S, events, press, zip, frozen, reduced_motion)
+		ghosts.step(S, events, press, zip, frozen, reduced_motion, dash)
 	if destruction_enabled or cracks_enabled or embers_enabled or water_enabled or react_enabled or earth_enabled or rocks_enabled or blast_enabled or shots_enabled or beamplay_enabled or stages_enabled:
 		debris.quality = quality
 		debris.reduced = reduced_motion
@@ -960,17 +973,54 @@ func build_next_crack(S: SimState, ground: GroundField) -> void:
 	var cs: CrackSet = crack_pending.pop_front()
 	var t0: int = Time.get_ticks_usec()
 	var b := VfxCrackMesh.new()
+	b.drape = crack_drape
 	cs.mesh = b.build(S, ground, cs.x, cs.lines, cs.born, cs.biome)
 	cs.reach = b.reach
 	cs.tris = b.tris
 	for ln in cs.lines:
 		if ln.fissure:
 			cs.fissures += 1
-	cs.lines = []
+	if crack_drape:
+		cs.laid = b
+		cs.dug_seen = dig_count(S)
+	else:
+		cs.lines = []        # (kept only to lay the set again)
 	crack_builds += 1
 	crack_build_usec += Time.get_ticks_usec() - t0
 	if cs.mesh == null:
 		crack_sets.erase(cs)
+
+
+static func dig_count(S: SimState) -> int:
+	return int(S.storeN) + S.craters.size() + S.slides.size()
+
+
+## A set whose ground has moved is laid again. After a dig the ground is read in full at a few of its points and the set is built again if they disagree; otherwise only the tile is read (cheap).
+## `from` and `step` pick which points are glanced at. True when the mesh changed.
+func follow_ground(S: SimState, ground: GroundField, cs: CrackSet, frame: int, turn: int, check_dug: bool) -> bool:
+	if not crack_drape or cs.mesh == null or cs.laid == null or frame - cs.laid_at < VfxLook.CRACK_RELAY_GAP:
+		return false
+	var t0: int = Time.get_ticks_usec()
+	var m: ArrayMesh = null
+	if check_dug and cs.dug_seen != dig_count(S):
+		cs.dug_seen = dig_count(S)
+		if cs.laid.dug(S, ground, cs.x):
+			var b := VfxCrackMesh.new()
+			b.drape = true
+			m = b.build(S, ground, cs.x, cs.lines, cs.born, cs.biome)
+			if m != null:
+				cs.laid = b
+	if m == null:
+		var step: int = maxi(cs.laid.centre.size() / VfxLook.CRACK_GLANCES, 1)
+		if cs.laid.tile_moved(S, ground, cs.x, turn % step, step):
+			m = cs.laid.relay(S, ground, cs.x)
+	if m == null:
+		return false
+	cs.mesh = m
+	cs.laid_at = frame
+	crack_relays += 1
+	crack_build_usec += Time.get_ticks_usec() - t0
+	return true
 
 
 ## Dust jets along a fresh fissure, one where the crack's front reaches each few points, so the split breathes as it opens.
@@ -1138,6 +1188,14 @@ func _small_rings(events: Array) -> Array:
 func reference_events(events: Array) -> Array:
 	if enabled and horde_enabled:
 		events = VfxHorde.lighten(events)      # a flurry's half is drawn as a lighter hit (horde.gd `lighten`): copies, and only when the sim said "half"
+	if enabled and dash.on():
+		var quiet: bool = false
+		for e in events:
+			if dash.mutes(e):
+				quiet = true
+				break
+		if quiet:
+			events = events.filter(func(ev): return not dash.mutes(ev))   # a move that leaves solid copies sends no outline after-images as well
 	if enabled and rings_small_enabled:
 		events = _small_rings(events)
 	if not (enabled and earth_enabled):

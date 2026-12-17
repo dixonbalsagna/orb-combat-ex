@@ -1,0 +1,559 @@
+diff --git a/render/vfx/crack_mesh.gd b/render/vfx/crack_mesh.gd
+index 15b1c15..8cdb7fc 100644
+--- a/render/vfx/crack_mesh.gd
++++ b/render/vfx/crack_mesh.gd
+@@ -16,6 +16,19 @@ var reach: float = 1.0       # the farthest a line goes from the origin (world u
+ var tris: int = 0
+ var lines_used: int = 0
+ var aabb := AABB()
++var drape: bool = false               # the crack-drape switch (vfx_hub.gd `crack_drape`): off, a set is built as it always was, once; on, it is kept and laid again when the ground under it moves
++# Kept to lay the strips again when the ground under them moves (the drawn ground goes on changing: finer tiles stream in, and a later blow digs across a set):
++var centre := PackedVector3Array()    # every line's points: (x from the origin, the ground's full read there, z)
++var tile0 := PackedFloat32Array()     # ... the tile's own height under each when it was read (empty off the tile ground)
++var tile_now := PackedFloat32Array()  # ... and under each as the strips lie now
++var lim := PackedVector2Array()       # ... and how low and high a strip may lie there
++var vert_at := PackedInt32Array()     # per vertex, its point
++var _arrays: Array = []
++# Fixed to the planet (a field world's line turns in a swing; the set must stay where its crater is):
++var frame_b = null                    # the sim's frame (a copy) when the set was built: the line its local x and z belong to
++var o_dir := Vector3.ZERO             # the planet direction of the set's origin
++var ex_b := Vector3.ZERO              # ... and, there, the direction of the strip's x and of its z when it was built
++var ez_b := Vector3.ZERO
+ 
+ 
+ ## origin_x: the set's origin (wrapped world x). lines: Array of VfxCrackGen.Line. born: sim time the set began.
+@@ -30,50 +43,169 @@ func build(S: SimState, ground: GroundField, origin_x: float, lines: Array, born
+ 	var cust := PackedFloat32Array()
+ 	var uvs := PackedVector2Array()
+ 	var idx := PackedInt32Array()
+-	var lo := Vector3(1e30, 1e30, 1e30)
+-	var hi := Vector3(-1e30, -1e30, -1e30)
+ 	var core: Color = Color(VfxPalette.crack(biome), VfxLook.CRACK_A_CORE)
+ 	var edge: Color = Color(VfxPalette.dust(biome, "shadow"), VfxLook.CRACK_A_EDGE)
+ 	var lip: Color = Color(VfxPalette.lip(biome), VfxLook.CRACK_A_LIP)
+ 	lines_used = 0
++	if drape and ground.tile_field != null and S.frame != null:
++		frame_b = S.frame.copy()
++		var fb: Array = ground.tile_field.frame_at(origin_x, frame_b)
++		o_dir = fb[0]
++		ex_b = fb[1]
++		ez_b = fb[2]
+ 	for ln in lines:
+ 		var pts: PackedVector2Array = _dry_part(S, origin_x, _subdivide(ln.pts, VfxLook.CRACK_SEG))
+ 		if pts.size() < 2:
+ 			continue
++		if drape:
++			# Nothing is laid in front of the fighters' line: there the drawn ground is held down under the camera's sight line, by far more than a strip can follow (and it moves with the camera).
++			# A few units of depth can't be seen at this angle, so the part of a line that runs toward the camera lies just behind the line, where the ground is drawn as it is.
++			for i in range(pts.size()):
++				pts[i] = Vector2(pts[i].x, minf(pts[i].y, VfxLook.CRACK_FRONT_Z))
+ 		lines_used += 1
+ 		# Height along the line, once: the strips share the centre line.
+ 		var hs := PackedFloat32Array()
++		var first: int = centre.size()
+ 		for p in pts:
+ 			var wx: float = SimWrap.wrap(origin_x + p.x)
+ 			var g0: float = WorldTerrain.groundY(S, wx)      # the ground the fighters stand on here: the drawn height is kept near it
+ 			var h: float = ground.ground_at(S, wx, p.y)
+-			hs.append(clampf(h, g0 - VfxLook.CRACK_DOWN_MAX, g0 + VfxLook.CRACK_UP_MAX) if is_finite(h) else g0)
++			if not is_finite(h):
++				h = g0
++			var span := Vector2(g0 - VfxLook.CRACK_DOWN_MAX, g0 + VfxLook.CRACK_UP_MAX)
++			hs.append(clampf(h, span.x, span.y))
++			if drape:
++				centre.append(Vector3(p.x, h, p.y))
++				lim.append(span)
++				if ground.tile_field != null:
++					tile0.append(tile_at(S, ground, wx, p.y, frame_b))
+ 		# Broken edges under the throat under the lip, so the order of drawing is the order of the strips.
+ 		_strip(verts, cols, cust, uvs, idx, pts, hs, ln.w0 * (1.9 if ln.fissure else 1.7), 0.0, edge, VfxLook.CRACK_EDGE_PX, born, reach)
+ 		_strip(verts, cols, cust, uvs, idx, pts, hs, ln.w0, 0.0, core, VfxLook.CRACK_CORE_PX, born, reach)
+ 		if ln.fissure:
+ 			_strip(verts, cols, cust, uvs, idx, pts, hs, ln.w0 * 0.22, -ln.w0 * 0.42, lip, VfxLook.CRACK_LIP_PX, born, reach)
++		while drape and vert_at.size() < verts.size():     # each strip is two vertices a point, in the line's order
++			vert_at.append(first + ((vert_at.size() - verts.size()) % (pts.size() * 2) + pts.size() * 2) % (pts.size() * 2) / 2)
+ 	if verts.is_empty():
+ 		return null
++	tris = idx.size() / 3
++	tile_now = tile0.duplicate()
++	_arrays.resize(Mesh.ARRAY_MAX)
++	_arrays[Mesh.ARRAY_VERTEX] = verts
++	_arrays[Mesh.ARRAY_COLOR] = cols
++	_arrays[Mesh.ARRAY_CUSTOM0] = cust
++	_arrays[Mesh.ARRAY_TEX_UV] = uvs
++	_arrays[Mesh.ARRAY_INDEX] = idx
++	var m: ArrayMesh = _mesh()
++	if not drape:
++		_arrays = []     # nothing lays it again: the arrays are not kept
++	return m
++
++
++## The crack-drape switch's words: `--crackdrape=1` on the command line, `?crackdrape=1` on a page (0 turns it off), only where the game honours its bypass words (UiHud.bypass_allowed).
++## "" when there is none.
++static func drape_word() -> String:
++	if not UiHud.bypass_allowed():
++		return ""
++	if OS.has_feature("web"):
++		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('crackdrape') || ''", true))
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--crackdrape="):
++			return a.substr(13)
++	return ""
++
++
++func _mesh() -> ArrayMesh:
++	var verts: PackedVector3Array = _arrays[Mesh.ARRAY_VERTEX]
++	var lo: Vector3 = verts[0]
++	var hi: Vector3 = verts[0]
+ 	for v in verts:
+ 		lo = lo.min(v)
+ 		hi = hi.max(v)
+ 	var w: float = reach * 0.6 + 400.0
+ 	aabb = AABB(Vector3(lo.x - w, lo.y - 400.0, lo.z - 2500.0), Vector3(hi.x - lo.x + 2.0 * w, hi.y - lo.y + 800.0, hi.z - lo.z + 5000.0))
+-	tris = idx.size() / 3
+-	var arrays: Array = []
+-	arrays.resize(Mesh.ARRAY_MAX)
+-	arrays[Mesh.ARRAY_VERTEX] = verts
+-	arrays[Mesh.ARRAY_COLOR] = cols
+-	arrays[Mesh.ARRAY_CUSTOM0] = cust
+-	arrays[Mesh.ARRAY_TEX_UV] = uvs
+-	arrays[Mesh.ARRAY_INDEX] = idx
+ 	var m := ArrayMesh.new()
+-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, FLAGS)
++	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], {}, FLAGS)
+ 	m.custom_aabb = aabb
+ 	return m
+ 
+ 
++## The tile's own height under a point (the tile ground's finest loaded tile there): cheap, and the part of the ground that goes on changing by itself.
++static func tile_at(S: SimState, ground: GroundField, wx: float, z: float, fr = null) -> float:
++	return ground.tile_field.height_at(ground.tile_field.dir_at(wx, z, fr if fr != null else S.frame))
++
++
++## Whether two frames are the same line.
++static func same_frame(a, b) -> bool:
++	if a == null or b == null:
++		return a == b
++	return a.px == b.px and a.py == b.py and a.pz == b.pz and a.tx == b.tx and a.ty == b.ty and a.tz == b.tz and a.x0 == b.x0
++
++
++## A planet direction's place on a line (tile_field.dir_at's inverse): strip x along it and z across it, in units.
++static func strip_of(tf, fr, d: Vector3) -> Vector2:
++	var p0 := Vector3(fr.px, fr.py, fr.pz)
++	var t0 := Vector3(fr.tx, fr.ty, fr.tz)
++	var x: float = SimWrap.wrap(fr.x0 + atan2(d.dot(t0), d.dot(p0)) * tf.R)
++	var f: Array = tf.frame_at(x, fr)
++	return Vector2(x, asin(clampf(d.dot(f[2]), -1.0, 1.0)) * tf.R)
++
++
++## Where this set lies in the sim's frame as it is now, when the line has turned since it was built (a swing): [x, z of its origin, then the four numbers that turn its local x and z into the line's],
++## so the set stays on its place on the planet. Empty while the line is the one it was built on (then it lies where it was built), and off the tile ground.
++func placement(S: SimState, ground: GroundField, origin_x: float) -> Array:
++	if frame_b == null or S.frame == null or ground.tile_field == null or same_frame(frame_b, S.frame):
++		return []
++	var tf = ground.tile_field
++	var fr = S.frame
++	var xz: Vector2 = strip_of(tf, fr, o_dir)
++	var x: float = xz.x
++	var f: Array = tf.frame_at(x, fr)
++	var zr: float = xz.y / tf.R
++	var exn: Vector3 = f[1]
++	var ezn: Vector3 = (-(f[0] as Vector3) * sin(zr) + (f[2] as Vector3) * cos(zr)).normalized()
++	return [x, zr * tf.R, ex_b.dot(exn), ez_b.dot(exn), ex_b.dot(ezn), ez_b.dot(ezn)]
++
++
++## Whether the tile under any of a few points (every `step`th from `from`) has moved CRACK_STALE since the strips were laid.
++func tile_moved(S: SimState, ground: GroundField, origin_x: float, from: int, step: int) -> bool:
++	if tile_now.size() != centre.size():
++		return false
++	for k in range(from, centre.size(), maxi(step, 1)):
++		if absf(tile_at(S, ground, SimWrap.wrap(origin_x + centre[k].x), centre[k].z, frame_b) - tile_now[k]) > VfxLook.CRACK_STALE:
++			return true
++	return false
++
++
++## Whether a full read of the ground at a few points disagrees with where the strips lie: what a later blow's dig does (the tile's own moves apart).
++func dug(S: SimState, ground: GroundField, origin_x: float) -> bool:
++	if frame_b != null and not same_frame(frame_b, S.frame):
++		return false      # the line has turned since: a read of the ground here would be on the new line (a later dig is not looked for)
++	var step: int = maxi(centre.size() / VfxLook.CRACK_DUG_SAMPLES, 1)
++	for k in range(0, centre.size(), step):
++		var wx: float = SimWrap.wrap(origin_x + centre[k].x)
++		var was: float = centre[k].y + ((tile_at(S, ground, wx, centre[k].z) - tile0[k]) if tile0.size() == centre.size() else 0.0)
++		var now: float = ground.ground_at(S, wx, centre[k].z)
++		if is_finite(now) and absf(now - was) > VfxLook.CRACK_STALE:
++			return true
++	return false
++
++
++## The strips laid again on the tile as it is now (the same points, the rest of the read as it was): no full read of the ground.
++func relay(S: SimState, ground: GroundField, origin_x: float) -> ArrayMesh:
++	var hs := PackedFloat32Array()
++	hs.resize(centre.size())
++	for k in range(centre.size()):
++		var t: float = tile_at(S, ground, SimWrap.wrap(origin_x + centre[k].x), centre[k].z, frame_b)
++		tile_now[k] = t
++		hs[k] = clampf(centre[k].y + t - tile0[k], lim[k].x, lim[k].y)
++	var verts: PackedVector3Array = _arrays[Mesh.ARRAY_VERTEX]
++	for v in range(verts.size()):
++		verts[v].y = hs[vert_at[v]]
++	_arrays[Mesh.ARRAY_VERTEX] = verts
++	return _mesh()
++
++
+ ## The part of a line from its source that stays on dry ground (a crack does not run across a lake).
+ static func _dry_part(S: SimState, origin_x: float, pts: PackedVector2Array) -> PackedVector2Array:
+ 	for i in range(pts.size()):
+diff --git a/render/vfx/crack_view.gd b/render/vfx/crack_view.gd
+index 1a55954..8ee4aa6 100644
+--- a/render/vfx/crack_view.gd
++++ b/render/vfx/crack_view.gd
+@@ -14,6 +14,7 @@ var built_frame: int = -1          # for the tests
+ var visible_count: int = 0
+ var built_now: int = 0
+ var _items: Dictionary = {}        # set key -> MeshInstance3D
++var _frame: int = 0                # this view's own count of frames, for following the ground
+ 
+ 
+ func _init() -> void:
+@@ -42,11 +43,14 @@ func attach(p_mats: RenderMats, p_ground: GroundField) -> void:
+ 
+ ## cam_x: this pane's wrapped camera x; half_w: half the visible width at the fighter plane (world units); zoom: pixels per unit there.
+ func update(hub: VfxHub, S: SimState, cam_x: float, half_w: float, zoom: float) -> void:
+-	if RenderTileGround.on and S.frame != null and S.swing != null and S.swing.active and not hub.crack_sets.is_empty():
++	if RenderTileGround.on and S.frame != null and S.swing != null and S.swing.active and not hub.crack_drape and not hub.crack_sets.is_empty():
+ 		hub.crack_sets.clear()   # the tile ground: a set lies on the strip, not the planet, so it goes as the line moves off it (no fade: the EP's ruling)
+ 	visible_count = 0
+ 	built_now = 0
+ 	mat.set_shader_parameter("now", hub.fx_now(S))
++	mat.set_shader_parameter("clip_front", 1.0 if hub.crack_drape else 0.0)
++	for sm in stand_mats:
++		sm.set_shader_parameter("clip_front", 1.0 if hub.crack_drape else 0.0)
+ 	for i in range(stand_mats.size()):
+ 		stand_mats[i].set_shader_parameter("now", hub.fx_now(S))
+ 		stand_mats[i].set_shader_parameter("fade", hub.react.level[i])
+@@ -71,13 +75,15 @@ func update(hub: VfxHub, S: SimState, cam_x: float, half_w: float, zoom: float)
+ 	for cs in hub.crack_sets:
+ 		if cs.mesh == null:
+ 			continue
+-		var vx: float = SimWrap.sdx(cam_x, cs.x)
++		var pl: Array = cs.laid.placement(S, ground, cs.x) if (hub.crack_drape and cs.laid != null and ground != null) else []
++		var vx: float = SimWrap.sdx(cam_x, float(pl[0]) if not pl.is_empty() else cs.x)
+ 		var near: float = absf(vx) - cs.reach
+ 		if near > half_w * 1.3:
+ 			continue
+-		cand.append([near, vx, cs])
++		cand.append([near, vx, cs, pl])
+ 	cand.sort_custom(func(a, b): return a[0] < b[0])
+ 	var seen: Dictionary = {}
++	var shown: Array = []
+ 	for i in range(mini(cand.size(), VfxLook.CRACK_VISIBLE_MAX)):
+ 		var cs = cand[i][2]
+ 		var mi: MeshInstance3D = _items.get(cs.id)
+@@ -88,13 +94,32 @@ func update(hub: VfxHub, S: SimState, cam_x: float, half_w: float, zoom: float)
+ 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ 			add_child(mi)
+ 			_items[cs.id] = mi
++		if mi.mesh != cs.mesh:
++			mi.mesh = cs.mesh     # laid again (this pane's doing or another's)
+ 		mi.visible = true
+-		mi.position = Vector3(cand[i][1], 0.0, 0.0)
++		var pl2: Array = cand[i][3]
++		if pl2.is_empty():
++			mi.position = Vector3(cand[i][1], 0.0, 0.0)
++			mi.basis = Basis.IDENTITY
++		else:
++			# the line has turned: the set stays on its place on the planet (moved and turned as the line has)
++			mi.position = Vector3(cand[i][1], 0.0, pl2[1])
++			mi.basis = Basis(Vector3(pl2[2], 0.0, pl2[4]), Vector3.UP, Vector3(pl2[3], 0.0, pl2[5]))
++		shown.append(cs)
+ 		seen[cs.id] = true
+ 		visible_count += 1
+ 	for k in _items:
+ 		if not seen.has(k):
+ 			_items[k].visible = false
++	# The ground goes on changing under a laid set (finer tiles stream in; a later blow digs across it). Every visible set is glanced at, one in turn is checked after a dig, and at most one is laid again a frame.
++	_frame += 1
++	if hub.crack_drape and ground != null and built == 0 and not shown.is_empty():
++		for k in range(shown.size()):
++			var at: int = (_frame + k) % shown.size()
++			var cs = shown[at]
++			if hub.follow_ground(S, ground, cs, _frame, _frame, k == 0):
++				_items[cs.id].mesh = cs.mesh
++				break
+ 
+ 
+ func clear() -> void:
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index af718f2..a6e404c 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -17,7 +17,10 @@ class CrackSet:
+ 	var key: int = 0
+ 	var x: float = 0.0            # origin, wrapped world x
+ 	var born: float = 0.0         # sim time the record was made
+-	var lines: Array = []         # VfxCrackGen.Line, until the mesh is built
++	var lines: Array = []         # VfxCrackGen.Line, kept while the set lives (a full rebuild after a dig uses them again)
++	var laid: VfxCrackMesh = null  # what the mesh was built from, to lay it again when the ground under it moves
++	var laid_at: int = 0          # the frame it was last laid
++	var dug_seen: int = 0         # the count of the sim's digs it was last checked against
+ 	var mesh: ArrayMesh = null
+ 	var reach: float = 1.0
+ 	var tris: int = 0
+@@ -147,6 +150,8 @@ var ticks: int = 0                  # unfrozen ticks consumed (for the tests)
+ var crack_sets: Array = []          # CrackSet, oldest first
+ var crack_pending: Array = []       # CrackSet waiting for a mesh
+ var crack_builds: int = 0           # meshes built (for the tests and the bench)
++var crack_relays: int = 0           # ... and laid again because the ground under them had moved
++var crack_drape: bool = VfxLook.CRACK_DRAPE_DEFAULT   # the strips follow the ground (crack_mesh.gd, crack-drape): off by default
+ var crack_build_usec: int = 0       # total time spent building them
+ var _rng_trail: SimRng
+ var _rng_hole: SimRng
+@@ -231,6 +236,10 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	crack_sets.clear()
+ 	crack_pending.clear()
+ 	crack_builds = 0
++	crack_relays = 0
++	var drape_w: String = VfxCrackMesh.drape_word()
++	if drape_w != "":
++		crack_drape = drape_w != "0"
+ 	crack_build_usec = 0
+ 	_last_crater = null
+ 	_last_slide = null
+@@ -964,19 +973,56 @@ func build_next_crack(S: SimState, ground: GroundField) -> void:
+ 	var cs: CrackSet = crack_pending.pop_front()
+ 	var t0: int = Time.get_ticks_usec()
+ 	var b := VfxCrackMesh.new()
++	b.drape = crack_drape
+ 	cs.mesh = b.build(S, ground, cs.x, cs.lines, cs.born, cs.biome)
+ 	cs.reach = b.reach
+ 	cs.tris = b.tris
+ 	for ln in cs.lines:
+ 		if ln.fissure:
+ 			cs.fissures += 1
+-	cs.lines = []
++	if crack_drape:
++		cs.laid = b
++		cs.dug_seen = dig_count(S)
++	else:
++		cs.lines = []        # (kept only to lay the set again)
+ 	crack_builds += 1
+ 	crack_build_usec += Time.get_ticks_usec() - t0
+ 	if cs.mesh == null:
+ 		crack_sets.erase(cs)
+ 
+ 
++static func dig_count(S: SimState) -> int:
++	return int(S.storeN) + S.craters.size() + S.slides.size()
++
++
++## A set whose ground has moved is laid again. After a dig the ground is read in full at a few of its points and the set is built again if they disagree; otherwise only the tile is read (cheap).
++## `from` and `step` pick which points are glanced at. True when the mesh changed.
++func follow_ground(S: SimState, ground: GroundField, cs: CrackSet, frame: int, turn: int, check_dug: bool) -> bool:
++	if not crack_drape or cs.mesh == null or cs.laid == null or frame - cs.laid_at < VfxLook.CRACK_RELAY_GAP:
++		return false
++	var t0: int = Time.get_ticks_usec()
++	var m: ArrayMesh = null
++	if check_dug and cs.dug_seen != dig_count(S):
++		cs.dug_seen = dig_count(S)
++		if cs.laid.dug(S, ground, cs.x):
++			var b := VfxCrackMesh.new()
++			b.drape = true
++			m = b.build(S, ground, cs.x, cs.lines, cs.born, cs.biome)
++			if m != null:
++				cs.laid = b
++	if m == null:
++		var step: int = maxi(cs.laid.centre.size() / VfxLook.CRACK_GLANCES, 1)
++		if cs.laid.tile_moved(S, ground, cs.x, turn % step, step):
++			m = cs.laid.relay(S, ground, cs.x)
++	if m == null:
++		return false
++	cs.mesh = m
++	cs.laid_at = frame
++	crack_relays += 1
++	crack_build_usec += Time.get_ticks_usec() - t0
++	return true
++
++
+ ## Dust jets along a fresh fissure, one where the crack's front reaches each few points, so the split breathes as it opens.
+ ## Only for a set that is fresh (a rebuild after a seek draws none), and only if the debris pool is running.
+ func _add_vents(S: SimState, cs: CrackSet) -> void:
+diff --git a/render/vfx/vfx_look.gd b/render/vfx/vfx_look.gd
+index b29183d..5cfc217 100644
+--- a/render/vfx/vfx_look.gd
++++ b/render/vfx/vfx_look.gd
+@@ -124,6 +124,12 @@ const CRACK_GROW_S: float = 0.45        # seconds for the web to reach its full
+ const CRACK_UP_MAX: float = 400.0       # a crack vertex is at most this far above the ground the fighters stand on at its x (a drawn height far above it is a wrong read, and stood the strip up as a column)
+ const CRACK_DOWN_MAX: float = 1500.0    # ... and this far below it (a deep bowl's wall is a long way down)
+ const CRACK_SEG: float = 40.0           # strips are cut into pieces this long so they follow the ground under them
++const CRACK_DRAPE_DEFAULT: bool = false   # crack strips follow the ground (crack_mesh.gd): laid again when it moves, none in front of the fighters' line. Off: today's strips, laid once. `?crackdrape=1` / `--crackdrape=1` turns it on where the game honours its bypass words
++const CRACK_FRONT_Z: float = -2.0         # a strip point is never nearer the camera than this (in front of the line the drawn ground is held down under the sight line)
++const CRACK_STALE: float = 4.0            # a set is laid again when the ground under it has moved this far (its strips ride 6 over it)
++const CRACK_GLANCES: int = 6              # each frame every visible set has the tile read again under this many of its points, in turn along it
++const CRACK_DUG_SAMPLES: int = 5          # after the sim digs or heaps, each set's ground is read in full at this many points, one set a frame
++const CRACK_RELAY_GAP: int = 1            # a set is laid again at most this often (frames)
+ const CRACK_CORE_PX: float = 4.4        # least on-screen thickness of a crack line, in pixels (the ground is seen at a grazing angle)
+ const CRACK_EDGE_PX: float = 8.4        # the broken edges around it
+ const CRACK_LIP_PX: float = 2.2         # the lit lip of a fissure
+diff --git a/render/vfx/shaders/crack.gdshader b/render/vfx/shaders/crack.gdshader
+index 7762db3..622db6e 100644
+--- a/render/vfx/shaders/crack.gdshader
++++ b/render/vfx/shaders/crack.gdshader
+@@ -21,8 +21,10 @@ uniform float max_px = 14.0;          // the most a vertex is stretched on scree
+ uniform float fade_from = 2500.0;     // cracks fade out with depth behind the fighter plane, gone by fade_to (they are only detail up close)
+ uniform float fade_to = 7000.0;
+ uniform float fade = 1.0;             // a standing set's own fade in and out (react.gd), 1 for every other set
++uniform float clip_front = 0.0;       // 1 (crack-drape): nothing is drawn in front of the fighters' line: a set that a turn of the line has carried across it ends there (the ground in front is held down)
+ 
+ varying vec4 v_col;
++varying float v_z;
+ 
+ vec4 clip_at(vec3 v, mat4 model, mat4 view, mat4 proj) {
+ 	return proj * (view * bent_world(model, v));
+@@ -50,11 +52,15 @@ void vertex() {
+ 		p0.xy += dn * want * wf / half_vp * p0.w;
+ 	}
+ 	POSITION = p0;
+-	float back = max(-(MODEL_MATRIX * vec4(VERTEX, 1.0)).z, 0.0);
++	v_z = (MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
++	float back = max(-v_z, 0.0);
+ 	v_col = vec4(COLOR.rgb, COLOR.a * fade * (1.0 - smoothstep(fade_from, fade_to, back)));
+ }
+ 
+ void fragment() {
++	if (clip_front > 0.5 && v_z > 0.0) {
++		discard;
++	}
+ 	ALBEDO = v_col.rgb;
+ 	ALPHA = v_col.a;
+ }
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 95ff795..a2d68c2 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -243,6 +243,8 @@ func _run() -> void:
+ 	_horde_half()
+ 	_horde_carry()
+ 	_horde_fell_where()
++	_crack_follow()
++	_crack_planet()
+ 	_dash()
+ 	_meteor()
+ 	_flight_lines()
+@@ -10505,3 +10507,116 @@ func _dash() -> void:
+ 			covered += 1
+ 	_check(int(hv.dash.made.get("zip_in", 0)) == 1 and int(hv.dash.made.get("zip_out", 0)) == 1 and covered > 0, "a real zip leaves one record on its way in and one on its way out")
+ 	_check(hv.dash.legs.is_empty(), "and both are gone after it")
++
++
++# ---------------------------------------------------------------- crack strips follow the ground (crack_mesh.gd)
++
++func _crack_follow() -> void:
++	print("crack strips follow the ground")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6, {}, {"horde": false})
++	var x: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var ground := GroundField.new()
++	ground.rebuild(S)
++	var h := VfxHub.new()
++	h.cracks_enabled = true
++	h.reset(S, 6)
++	_check(not VfxLook.CRACK_DRAPE_DEFAULT and not h.crack_drape, "the strips follow the ground only with their own switch: off by default")
++	# Off, as shipped: a set is built once and nothing lays it again.
++	S.out.fx.clear()
++	var A = S.fighters[0]
++	WorldCrater.dig(S, x, 14.0, A, "impact", 0.3, 1.0)
++	h.consume(S, S.out.fx.duplicate())
++	S.out.fx.clear()
++	h.ticks += 10
++	ground.rebuild(S)
++	var gd0: int = 0
++	while not h.crack_pending.is_empty() and gd0 < 20:
++		h.build_next_crack(S, ground)
++		gd0 += 1
++	var cs0 = h.crack_sets[0] if not h.crack_sets.is_empty() else null
++	_check(cs0 != null and cs0.mesh != null and cs0.laid == null and cs0.lines.is_empty() and not h.follow_ground(S, ground, cs0, 100, 1, true) and h.crack_relays == 0, "with the switch off a set is built as it always was: the lines are let go, nothing is kept and nothing is laid again")
++	# On.
++	var S1 := SimCore.createSim()
++	SimCore.newMatch(S1, 6, {}, {"horde": false})
++	S = S1
++	ground = GroundField.new()
++	ground.rebuild(S)
++	h = VfxHub.new()
++	h.cracks_enabled = true
++	h.reset(S, 6)
++	h.crack_drape = true
++	A = S.fighters[0]
++	WorldCrater.dig(S, x, 14.0, A, "impact", 0.3, 1.0)
++	h.consume(S, S.out.fx.duplicate())
++	S.out.fx.clear()
++	h.ticks += 10
++	ground.rebuild(S)
++	var guard: int = 0
++	while not h.crack_pending.is_empty() and guard < 20:
++		h.build_next_crack(S, ground)
++		guard += 1
++	var cs = h.crack_sets[0] if not h.crack_sets.is_empty() else null
++	_check(cs != null and cs.mesh != null and cs.laid != null and cs.laid.centre.size() > 4 and not cs.lines.is_empty(), "a crater's cracks are built and keep what they were built from")
++	if cs == null or cs.laid == null:
++		return
++	var front: float = -1e30
++	for q in cs.laid.centre:
++		front = maxf(front, q.z)
++	_check(front <= VfxLook.CRACK_FRONT_Z, "no strip point lies in front of the fighters' line, where the drawn ground is held down (nearest %.1f)" % front)
++	var m0: ArrayMesh = cs.mesh
++	_check(not h.follow_ground(S, ground, cs, 100, 1, true) and cs.mesh == m0, "with the ground as it was, nothing is laid again")
++	WorldCrater.dig(S, SimWrap.wrap(x + 250.0), 40.0, A, "impact", 0.3, 1.0)     # (a small one beside the first is refused as too shallow)
++	S.out.fx.clear()
++	ground.rebuild(S)
++	var moved: bool = h.follow_ground(S, ground, cs, 200, 1, true)
++	var worst: float = 0.0
++	for q in cs.laid.centre:
++		var wx: float = SimWrap.wrap(cs.x + q.x)
++		worst = maxf(worst, absf(q.y - clampf(ground.ground_at(S, wx, q.z), WorldTerrain.groundY(S, wx) - VfxLook.CRACK_DOWN_MAX, WorldTerrain.groundY(S, wx) + VfxLook.CRACK_UP_MAX)))
++	_check(moved and cs.mesh != m0 and h.crack_relays == 1 and worst <= VfxLook.CRACK_STALE, "a later dig across a set lays it again on the new ground (off by %.1f at most)" % worst)
++
++
++## A set stays on its place on the planet when the line turns: the inverse of the strip's place, and the way its local axes turn, on a made-up line.
++func _crack_planet() -> void:
++	print("crack sets fixed to the planet through a turn of the line")
++	var tf := RenderTileField.new()
++	tf.R = 24446.0
++	var fa = SimState.Frame.new()
++	fa.px = 0.0; fa.py = 0.0; fa.pz = 1.0
++	fa.tx = 1.0; fa.ty = 0.0; fa.tz = 0.0
++	fa.x0 = 5000.0
++	var ground := GroundField.new()
++	ground.tile_field = tf
++	var S := SimCore.createSim()
++	var m := VfxCrackMesh.new()
++	var ox: float = 5600.0
++	m.drape = true
++	var fb: Array = tf.frame_at(ox, fa)
++	m.frame_b = fa.copy()
++	m.o_dir = fb[0]
++	m.ex_b = fb[1]
++	m.ez_b = fb[2]
++	S.frame = fa.copy()
++	_check(m.placement(S, ground, ox).is_empty(), "on the line it was built on, a set lies where it was built")
++	# the line turns 40 degrees about its point at x0 (the heading swings round the pivot)
++	var fn = fa.copy()
++	var a: float = deg_to_rad(40.0)
++	var p := Vector3(fa.px, fa.py, fa.pz)
++	var t := Vector3(fa.tx, fa.ty, fa.tz)
++	var t2: Vector3 = t * cos(a) + p.cross(t) * sin(a)
++	fn.tx = t2.x; fn.ty = t2.y; fn.tz = t2.z
++	S.frame = fn
++	var xz: Vector2 = VfxCrackMesh.strip_of(tf, fn, m.o_dir)
++	var back: Vector3 = tf.dir_at(xz.x, xz.y, fn)
++	_check((back - m.o_dir).length() * tf.R < 0.5, "a planet point's place on the turned line reads back to the same point (%.3f units off)" % ((back - m.o_dir).length() * tf.R))
++	var pl: Array = m.placement(S, ground, ox)
++	_check(pl.size() == 6 and absf(float(pl[1])) > 100.0, "the set's origin is across the turned line now (z %.0f)" % (float(pl[1]) if pl.size() == 6 else 0.0))
++	var worst: float = 0.0
++	for off in [Vector2(120.0, 0.0), Vector2(0.0, 80.0), Vector2(-90.0, 140.0), Vector2(200.0, -60.0)]:
++		var d: Vector3 = (m.o_dir * tf.R + m.ex_b * off.x + m.ez_b * off.y).normalized()
++		var at: Vector2 = VfxCrackMesh.strip_of(tf, fn, d)
++		var px: float = float(pl[0]) + float(pl[2]) * off.x + float(pl[3]) * off.y
++		var pz: float = float(pl[1]) + float(pl[4]) * off.x + float(pl[5]) * off.y
++		worst = maxf(worst, Vector2(SimWrap.sdx(px, at.x), pz - at.y).length())
++	_check(worst < 3.0, "a point 100 to 200 units from the set's origin lands where the turn puts it (off by %.2f units at most)" % worst)

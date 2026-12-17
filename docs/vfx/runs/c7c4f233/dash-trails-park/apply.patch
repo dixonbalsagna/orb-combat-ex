@@ -1,0 +1,1300 @@
+diff --git a/render/vfx/dash.gd b/render/vfx/dash.gd
+new file mode 100644
+index 0000000..4802fe2
+--- /dev/null
++++ b/render/vfx/dash.gd
+@@ -0,0 +1,426 @@
++class_name VfxDash
++extends RefCounted
++## A move too fast to see leaves a drawn record of where it went, and the record outlasts the move (docs/vfx/speed-effects-options.md, option A; Orb's playtest of 15 December, item 1; the
++## stand-in's spec, docs/ep/proposals/ground-speed-view-2026-12-16.md). For a player's Pile-On lunge and the Versus zip's way in and way out:
++##   copies   solid copies of the body's real pose, left along the path (where he took off, then about a third and two thirds of the way), popping off back to front after he arrives
++##   tracer   one hard tapered line from where he left to where he is, pulled into him after he arrives
++## and for the one pack body whose blow is aimed at a player, from its wind-up:
++##   threat   one short tracer behind it, pointing the way it is coming
++## This file keeps the paths and the timing and reads the sim only; dash_view.gd draws them from the body as it is actually drawn. Each of the three has its own switch (data/vfx/dash.json,
++## and the words --dash= / ?dash= where the game honours its bypass words). Presentation only: it draws no random number and writes nothing.
++
++const DEFAULTS: Dictionary = {
++	"switches": {"copies": true, "tracer": true, "threat": true},
++	"dash": {"copies": 3.0, "mark_2": 0.36, "mark_3": 0.68, "short_bh": 1.2, "wait_max": 40.0, "hold": 4.0, "pop_step": 3.0, "retract": 6.0, "keep_back": 28.0,
++		"copy_dark": 0.18, "older_dark": 0.14, "tracer_w": 17.0, "tracer_tail_w": 2.0, "tracer_core": 0.34, "tracer_lighten": 0.25, "tracer_y": 40.0, "tracer_min_bh": 0.6,
++		"threat_w": 13.0, "threat_tail_w": 1.5, "threat_min_bh": 1.6, "threat_y": 40.0},
++}
++const WARN_TICKS: int = 90       # a threat that never ends on its own (a body carried away) is dropped
++
++class Leg:
++	var slot: int = 0               # the fighter who moves (a player), or the pack body's slot for a threat
++	var at_slot: int = -1           # a threat: the player its blow is aimed at
++	var kind: String = "lunge"      # lunge, zip_in, zip_out or threat
++	var state: String = "wait"      # wait (winding up), fly, done
++	var f: Object = null            # the fighter (SimState.Fighter; a stub in the tests)
++	var id: int = 0                 # rises with every leg, for the view's kept copies
++	var age: int = 0                # ticks in this state
++	var path: PackedVector3Array = PackedVector3Array()   # one point a tick from the take-off: (wrapped x, y, z)
++	var run: PackedFloat32Array = PackedFloat32Array()    # the distance along the path at each point
++	var plan: float = 0.0           # the distance it set out to cover
++	var due: int = 0                # a threat: the tick its blow lands
++
++	func length() -> float:
++		return run[run.size() - 1] if run.size() > 0 else 0.0
++
++var legs: Array = []                # Leg: at most one player leg a slot, and one threat a player
++var made: Dictionary = {}           # counters by kind, for the tests
++var copies_on: bool = true
++var tracer_on: bool = true
++var threat_on: bool = true
++var copies_cap: Array = [3, 3]      # per player slot: how many of the copies the ghost budget leaves (ghost_tally.gd)
++var _next_id: int = 1
++
++static var _data: Dictionary = {}
++static var _loaded: bool = false
++
++
++static func warm() -> void:
++	if _loaded:
++		return
++	_loaded = true
++	var path := "res://data/vfx/dash.json"
++	if FileAccess.file_exists(path):
++		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
++		if v is Dictionary:
++			_data = v
++
++
++static func p(key: String) -> float:
++	warm()
++	var g = _data.get("dash")
++	if g is Dictionary and g.has(key):
++		return float(g[key])
++	return float(DEFAULTS["dash"][key])
++
++
++static func switch_data(key: String) -> bool:
++	warm()
++	var g = _data.get("switches")
++	if g is Dictionary and g.has(key):
++		return bool(g[key])
++	return bool(DEFAULTS["switches"][key])
++
++
++## The words for trying it (`--dash=` on the command line, `?dash=` on a page), only where the game honours its bypass words (UiHud.bypass_allowed): "off", "all", or a list of copies,
++## tracer and threat. "" when there is no word.
++static func word() -> String:
++	if not UiHud.bypass_allowed():
++		return ""
++	if OS.has_feature("web"):
++		var v = JavaScriptBridge.eval("new URLSearchParams(location.search).get('dash') || ''", true)
++		return str(v)
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--dash="):
++			return a.substr(7)
++	return ""
++
++
++## The three switches from the data, then from a word if there is one.
++func set_switches(w: String = "") -> void:
++	copies_on = switch_data("copies")
++	tracer_on = switch_data("tracer")
++	threat_on = switch_data("threat")
++	if w == "":
++		return
++	var list: PackedStringArray = w.to_lower().split(",", false)
++	copies_on = list.has("copies") or list.has("all")
++	tracer_on = list.has("tracer") or list.has("all")
++	threat_on = list.has("threat") or list.has("all")
++
++
++func on() -> bool:
++	return copies_on or tracer_on or threat_on
++
++
++func reset() -> void:
++	legs.clear()
++	made = {}
++	copies_cap = [3, 3]
++	_next_id = 1
++	warm()
++	set_switches(word())
++
++
++## The player leg of a slot, or null.
++func of(slot: int) -> Leg:
++	for l: Leg in legs:
++		if l.kind != "threat" and l.slot == slot:
++			return l
++	return null
++
++
++## The threat aimed at a player, or null.
++func threat_at(player: int) -> Leg:
++	for l: Leg in legs:
++		if l.kind == "threat" and l.at_slot == player:
++			return l
++	return null
++
++
++## Whether this slot's Versus zip travel is drawn here (so zip.gd's own smear, wire echoes and bands are not drawn as well).
++func covers_copies(slot: int) -> bool:
++	if not copies_on:
++		return false
++	var l: Leg = of(slot)
++	return l != null and (l.kind == "zip_in" or l.kind == "zip_out")
++
++
++func covers_tracer(slot: int) -> bool:
++	if not tracer_on:
++		return false
++	var l: Leg = of(slot)
++	return l != null and (l.kind == "zip_in" or l.kind == "zip_out")
++
++
++## Rendering's thin outline after-images of a fighter whose move leaves solid copies are not drawn as well (the ghost budget is five a fighter, and the outlines alone are five): the
++## fx `after` events of a moving leg, told from other after-images by the colour and the place.
++func mutes(e) -> bool:
++	if not copies_on or String(e.type) != "after":
++		return false
++	for l: Leg in legs:
++		if l.kind == "threat" or l.state != "fly" or l.f == null:
++			continue
++		if String(e.col) == String(l.f.aura) and absf(SimWrap.sdx(float(e.x), float(l.f.x))) < 500.0 and absf(float(e.y) - float(l.f.y)) < 500.0:
++			return true
++	return false
++
++
++## Where along its path each copy stands: the take-off, then about a third and two thirds of the way. A move too short to show them leaves the take-off copy alone.
++static func marks(plan: float) -> PackedFloat32Array:
++	var out := PackedFloat32Array([0.0])
++	if plan >= p("short_bh") * VfxLook.BH:
++		out.append(plan * p("mark_2"))
++		out.append(plan * p("mark_3"))
++	var n: int = clampi(int(p("copies")), 1, 3)
++	while out.size() > n:
++		out.remove_at(out.size() - 1)
++	return out
++
++
++## Which of a leg's copies are up now (indexes into marks(), the oldest first): each once the body has passed its place, and after it arrives they go one at a time, back to front, the
++## first after `hold` ticks and then every `pop_step`.
++func copies_up(l: Leg) -> PackedInt32Array:
++	var out := PackedInt32Array()
++	if not copies_on or l.kind == "threat" or l.state == "wait":
++		return out
++	var m: PackedFloat32Array = marks(l.plan)
++	var cap: int = int(copies_cap[l.slot]) if l.slot >= 0 and l.slot < 2 else 3
++	for i in range(m.size()):
++		if l.length() < m[i] or l.length() <= 0.0:
++			continue
++		if l.state == "done" and float(l.age) >= p("hold") + float(i) * p("pop_step"):
++			continue
++		out.append(i)
++	while out.size() > cap:
++		out.remove_at(0)
++	return out
++
++
++## How many copies the ghost tally counts for a player's slot now.
++func copies_alive(slot: int) -> int:
++	var l: Leg = of(slot)
++	return copies_up(l).size() if l != null else 0
++
++
++## The stretch of a leg's path the tracer covers now, as distances along it: [tail, head]; empty when there is none. It reaches from the take-off to the body, and after he arrives its tail
++## is pulled into him over `retract` ticks (with reduced motion it stays and goes at once when those ticks are up).
++func tracer_span(l: Leg, reduced: bool) -> PackedFloat32Array:
++	if not tracer_on or l.kind == "threat" or l.state == "wait" or l.length() < p("tracer_min_bh") * VfxLook.BH:
++		return PackedFloat32Array()
++	var head: float = l.length()
++	if l.state != "done":
++		return PackedFloat32Array([0.0, head])
++	var u: float = float(l.age) / p("retract")
++	if u >= 1.0:
++		return PackedFloat32Array()
++	return PackedFloat32Array([0.0 if reduced else head * u, head])
++
++
++## The point a distance along a leg's path (x is unwrapped from the path's first point, so it can be compared with it).
++static func point_at(l: Leg, dist: float) -> Vector3:
++	if l.path.is_empty():
++		return Vector3.ZERO
++	var x0: float = l.path[0].x
++	var i: int = 1
++	while i < l.run.size() and l.run[i] < dist:
++		i += 1
++	if i >= l.run.size():
++		var e: Vector3 = l.path[l.path.size() - 1]
++		return Vector3(x0 + SimWrap.sdx(x0, e.x), e.y, e.z)
++	var a: Vector3 = l.path[i - 1]
++	var b: Vector3 = l.path[i]
++	var seg: float = maxf(l.run[i] - l.run[i - 1], 1e-6)
++	var t: float = clampf((dist - l.run[i - 1]) / seg, 0.0, 1.0)
++	var ax: float = x0 + SimWrap.sdx(x0, a.x)
++	return Vector3(ax + SimWrap.sdx(a.x, b.x) * t, lerpf(a.y, b.y, t), lerpf(a.z, b.z, t))
++
++
++static func _add(l: Leg, f) -> void:
++	var q := Vector3(float(f.x), float(f.y), float(f.z))
++	if l.path.is_empty():
++		l.path.append(q)
++		l.run.append(0.0)
++		return
++	var a: Vector3 = l.path[l.path.size() - 1]
++	var d: float = Vector2(SimWrap.sdx(a.x, q.x), q.y - a.y).length()
++	if d < 0.5:
++		return
++	l.path.append(q)
++	l.run.append(l.run[l.run.size() - 1] + d)
++
++
++func _new_leg(slot: int, f, kind: String) -> Leg:
++	for i in range(legs.size() - 1, -1, -1):
++		if legs[i].kind != "threat" and legs[i].slot == slot:
++			legs.remove_at(i)
++	var l := Leg.new()
++	l.slot = slot
++	l.f = f
++	l.kind = kind
++	l.id = _next_id
++	_next_id += 1
++	_add(l, f)
++	legs.append(l)
++	made[kind] = int(made.get(kind, 0)) + 1
++	return l
++
++
++## Once a tick, after the sim's step. `events` carry the two cues: horde_lunge (actor: the player who lunges) and horde_wind (actor: the pack body winding up; text: the keys of the player
++## it is aimed at).
++func step(S: SimState, events: Array, frozen: bool) -> void:
++	if not on():
++		legs.clear()
++		return
++	for e in events:
++		if String(e.type) != "cue":
++			continue
++		var kind: String = String(e.kind)
++		var slot: int = int(e.actor)
++		if slot < 0 or slot >= S.fighters.size():
++			continue
++		if kind == "horde_lunge" and slot < 2 and (copies_on or tracer_on):
++			_new_leg(slot, S.fighters[slot], "lunge")
++		elif kind == "horde_wind" and threat_on:
++			_threat(S, slot, String(e.text))
++	if copies_on or tracer_on:
++		_zips(S)
++	var i: int = 0
++	while i < legs.size():
++		var l: Leg = legs[i]
++		if not frozen:
++			l.age += 1
++		var gone: bool = false
++		match l.kind:
++			"threat":
++				gone = _step_threat(S, l)
++			"lunge":
++				gone = _step_lunge(l)
++			_:
++				if l.state == "done":
++					gone = _spent(l)
++		if gone:
++			legs.remove_at(i)
++		else:
++			i += 1
++
++
++## A finished leg with nothing left to draw.
++func _spent(l: Leg) -> bool:
++	return l.state == "done" and float(l.age) >= maxf(p("hold") + 2.0 * p("pop_step"), p("retract"))
++
++
++## A lunge: the wind-up (the place he stands is the take-off), the flight while he is in a rush, then done.
++func _step_lunge(l: Leg) -> bool:
++	var rushing: bool = l.f.rush != null
++	match l.state:
++		"wait":
++			if rushing:
++				var from: Vector3 = l.path[l.path.size() - 1]
++				var r = l.f.rush
++				var tx: float = float(r.tgt.x) + float(r.off) if r.tgt != null else float(l.f.x)
++				var ty: float = float(r.tgt.y) if r.tgt != null else float(l.f.y)
++				l.state = "fly"
++				l.age = 0
++				_add(l, l.f)
++				l.plan = Vector2(SimWrap.sdx(from.x, tx), ty - from.y).length()
++			else:
++				# still winding up: the take-off is wherever he is now
++				l.path[0] = Vector3(float(l.f.x), float(l.f.y), float(l.f.z))
++				return float(l.age) > p("wait_max")
++		"fly":
++			_add(l, l.f)
++			if not rushing:
++				l.state = "done"
++				l.age = 0
++		"done":
++			return _spent(l)
++	return false
++
++
++## The Versus zip: its way in and its way out are each a leg, read from the director (DirZip.read: tell, in, reach, out).
++func _zips(S: SimState) -> void:
++	for slot in range(mini(2, S.fighters.size())):
++		var f = S.fighters[slot]
++		# DirZip.read sizes the fighter's integers if the sim has not: a read here would change a hashed array (a view must not write the sim). A fighter whose array is not sized has never zipped.
++		if f.act.dirI.size() < DirZip.END:
++			continue
++		var r: Dictionary = DirZip.read(S, f)
++		var phase: String = String(r.get("phase", ""))
++		var l: Leg = of(slot)
++		var kind: String = "zip_out" if phase == "out" else "zip_in"
++		if phase == "tell":
++			if l == null or l.kind != "zip_in" or l.state == "done":
++				_new_leg(slot, f, "zip_in")
++			else:
++				l.path[0] = Vector3(float(f.x), float(f.y), float(f.z))
++		elif phase == "in" or phase == "out":
++			if l == null or l.kind != kind or l.state == "done":
++				l = _new_leg(slot, f, kind)
++			if l.state == "wait":
++				l.state = "fly"
++				l.age = 0
++			if l.plan <= 0.0:
++				l.plan = _zip_plan(S, l, r, kind)   # set once: the copies' places never move after
++			_add(l, f)
++		elif l != null and (l.kind == "zip_in" or l.kind == "zip_out") and l.state != "done":
++			if l.state == "wait":
++				legs.erase(l)
++			else:
++				_add(l, f)
++				l.state = "done"
++				l.age = 0
++
++
++## How far a zip's leg means to go: on the way in, to just short of the rival; on the way out, to the director's exit point when it has said one, else a short way.
++func _zip_plan(S: SimState, l: Leg, r: Dictionary, kind: String) -> float:
++	var from: Vector3 = l.path[0]
++	if kind == "zip_in" and S.fighters.size() > 1:
++		var o = S.fighters[1 - l.slot]
++		return maxf(Vector2(SimWrap.sdx(from.x, float(o.x)), float(o.y) - from.y).length() - VfxLook.BH * 0.6, 1.0)
++	if String(r.get("exit", "")) != "":
++		var d: float = Vector2(SimWrap.sdx(from.x, float(r.get("x", from.x))), float(r.get("y", from.y)) - from.y).length()
++		if d > 1.0:
++			return d
++	return 4.0 * VfxLook.BH
++
++
++## A pack body starts to wind up at a player: one tracer a player, on the blow that lands first.
++func _threat(S: SimState, slot: int, keys: String) -> void:
++	var player: int = -1
++	for i in range(mini(2, S.fighters.size())):
++		if String(S.fighters[i].keys) == keys:
++			player = i
++	var f = S.fighters[slot]
++	if player < 0 or slot < 2 or f.hd == null:
++		return
++	var due: int = int(f.hd.at)
++	var have: Leg = threat_at(player)
++	if have != null:
++		if have.state != "done" and have.due <= due:
++			return
++		legs.erase(have)
++	var l := Leg.new()
++	l.kind = "threat"
++	l.slot = slot
++	l.at_slot = player
++	l.f = f
++	l.id = _next_id
++	l.due = due
++	l.state = "fly"
++	_next_id += 1
++	_add(l, f)
++	legs.append(l)
++	made["threat"] = int(made.get("threat", 0)) + 1
++
++
++## True when the threat is over: the body left its wind-up (the blow landed, was spoiled, or it was felled), or it went too long.
++func _step_threat(S: SimState, l: Leg) -> bool:
++	if not threat_on or l.f.hd == null or int(l.f.hd.phase) != 3 or bool(l.f.out) or l.age > WARN_TICKS:
++		return true
++	_add(l, l.f)
++	return false
++
++
++## The threat tracer's two ends in the world, [tail, head]: behind the body on the line away from the player it is coming for, at least `threat_min_bh` long, longer if it has come further.
++func threat_ends(S: SimState, l: Leg) -> Array:
++	var f = l.f
++	var o = S.fighters[l.at_slot]
++	var head := Vector3(float(f.x), float(f.y), float(f.z))
++	var away := Vector2(SimWrap.sdx(float(o.x), float(f.x)), float(f.y) - float(o.y))
++	if away.length() < 1.0:
++		away = Vector2(1.0, 0.0)
++	away = away.normalized()
++	var came: float = l.length()
++	var ln: float = maxf(came, p("threat_min_bh") * VfxLook.BH)
++	return [Vector3(head.x + away.x * ln, head.y + away.y * ln, head.z), head]
+diff --git a/render/vfx/dash.gd.uid b/render/vfx/dash.gd.uid
+new file mode 100644
+index 0000000..9b9e579
+--- /dev/null
++++ b/render/vfx/dash.gd.uid
+@@ -0,0 +1 @@
++uid://k26u61fpr40e
+diff --git a/render/vfx/dash_view.gd b/render/vfx/dash_view.gd
+new file mode 100644
+index 0000000..b3ab8c1
+--- /dev/null
++++ b/render/vfx/dash_view.gd
+@@ -0,0 +1,239 @@
++class_name VfxDashView
++extends MultiMeshInstance3D
++## One pane's drawing of dash.gd: the solid copies of the body's pose, the tracer and the incoming blow's tracer. One MultiMesh of quads with the transformation's shader (a disc and a hard
++## tapered wedge); no light, no fade and no blend between pieces: everything is opaque, stands behind the fighter's depth and goes in a single step. A copy is the body's own ten capsules as
++## the pane drew them at that moment (AnimCapsules), so it is the pose he really had. Reads only. Made as a child of the layer (vfx_layer.gd), which updates it after the pane has placed its
++## fighters. It does not follow the picture's quality level: it shows at the lowest too.
++
++const CAP := 420
++const STRIDE := 20
++const SHAPE_DISC_FULL := 1.0      # the ring shape with its thickness the whole radius
++const SHAPE_WEDGE := 6.0
++
++var count: int = 0                # instances drawn last frame (the tests)
++var copies_drawn: int = 0         # copies drawn last frame
++var tracers_drawn: int = 0
++var threats_drawn: int = 0
++var source: Callable = Callable()  # tests set this: Callable(slot) -> an object with anchor, seg and rad, or null; unset it reads the pane's drawn body
++var kept: Dictionary = {}         # leg id -> {"wait": snapshot, mark index: snapshot}
++var _buf := PackedFloat32Array()
++var _caps: Array = []             # AnimCapsules.Caps per player slot
++var _pane = null
++
++
++func _init() -> void:
++	var q := QuadMesh.new()
++	q.size = Vector2.ONE
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.use_colors = true
++	mm.use_custom_data = true
++	mm.mesh = q
++	mm.instance_count = CAP
++	mm.visible_instance_count = 0
++	mm.custom_aabb = AABB(Vector3(-40000.0, -12000.0, -2000.0), Vector3(80000.0, 40000.0, 4000.0))
++	multimesh = mm
++	var m := ShaderMaterial.new()
++	m.shader = preload("res://render/vfx/shaders/transform.gdshader")
++	material_override = m
++	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	_buf.resize(CAP * STRIDE)
++
++
++func clear() -> void:
++	kept.clear()
++	count = 0
++	multimesh.visible_instance_count = 0
++
++
++## a: the frame's interpolation between the last two ticks. host: anything with .S and fighter_x / fighter_pose / fighter_z. pane: the PaneWorld, for the drawn body (null in the tests).
++func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: float, pane = null) -> void:
++	copies_drawn = 0
++	tracers_drawn = 0
++	threats_drawn = 0
++	_pane = pane
++	var dash: VfxDash = hub.dash
++	if dash.legs.is_empty():
++		kept.clear()
++		count = 0
++		multimesh.visible_instance_count = 0
++		return
++	var S: SimState = host.S
++	var n: int = 0
++	var minpx: float = 1.0 / maxf(zoom, 1e-6)
++	var live: Dictionary = {}
++	for l: VfxDash.Leg in dash.legs:
++		live[l.id] = true
++		if l.path.is_empty() or (absf(SimWrap.sdx(cam_x, l.path[l.path.size() - 1].x)) > half_w + 2000.0 and absf(SimWrap.sdx(cam_x, l.path[0].x)) > half_w + 2000.0):
++			continue
++		if l.kind == "threat":
++			n = _threat(n, S, dash, l, cam_x, minpx)
++			continue
++		if dash.copies_on:
++			n = _copies(n, S, host, dash, l, a, cam_x)
++		n = _tracer(n, S, hub, dash, l, host, a, cam_x, minpx)
++	for id in kept.keys():
++		if not live.has(id):
++			kept.erase(id)
++	count = n
++	multimesh.visible_instance_count = n
++	if n > 0:
++		multimesh.buffer = _buf
++
++
++## The body of a slot as this pane draws it now, held relative to its fighter's place so it can be set down anywhere; {} when there is no body to read.
++func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
++	var c = null
++	if source.is_valid():
++		c = source.call(slot)
++	elif _pane != null:
++		while _caps.size() <= slot:
++			_caps.append(AnimCapsules.Caps.new())
++		if AnimCapsules.read_slot(_pane, slot, _caps[slot]):
++			c = _caps[slot]
++	if c == null:
++		return {}
++	var here := Vector3(SimWrap.sdx(cam_x, host.fighter_x(slot, a)), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
++	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here}
++
++
++func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float, cam_x: float) -> int:
++	if not kept.has(l.id):
++		kept[l.id] = {}
++	var k: Dictionary = kept[l.id]
++	if l.state == "wait":
++		var w: Dictionary = _snapshot(host, l.slot, a, cam_x)
++		if not w.is_empty():
++			k["wait"] = w
++		return n
++	var up: PackedInt32Array = dash.copies_up(l)
++	if up.is_empty():
++		return n
++	var m: PackedFloat32Array = VfxDash.marks(l.plan)
++	var lane: Color = VfxPress.lane_of(S, l.slot)
++	for i in up:
++		if not k.has(i):
++			var s: Dictionary = k["wait"] if (i == 0 and k.has("wait")) else _snapshot(host, l.slot, a, cam_x)
++			if s.is_empty():
++				continue
++			var c2: Dictionary = s.duplicate()
++			c2["at"] = VfxDash.point_at(l, m[i])
++			k[i] = c2
++		var snap: Dictionary = k[i]
++		var at: Vector3 = snap["at"]
++		var base: Vector3 = Vector3(SimWrap.sdx(cam_x, SimWrap.wrap(at.x)), at.y, at.z) + (snap["off"] as Vector3)
++		var col: Color = lane.darkened(VfxDash.p("copy_dark") + VfxDash.p("older_dark") * float(maxi(m.size() - 1 - i, 0)))
++		col.a = 1.0
++		var z: float = base.z - VfxDash.p("keep_back") - 0.4 * float(m.size() - 1 - i)
++		var seg: PackedVector4Array = snap["seg"]
++		var rad: PackedFloat32Array = snap["rad"]
++		for j in range(seg.size()):
++			var pa := Vector2(base.x + seg[j].x, base.y + seg[j].y)
++			var pb := Vector2(base.x + seg[j].z, base.y + seg[j].w)
++			var r: float = rad[j]
++			n = _disc(n, pa, r, z, col)
++			n = _disc(n, pb, r, z, col)
++			n = _wedge(n, pa, pb, 2.0 * r, 2.0 * r, z, col)
++		copies_drawn += 1
++	return n
++
++
++func _tracer(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, host, a: float, cam_x: float, minpx: float) -> int:
++	var span: PackedFloat32Array = dash.tracer_span(l, hub.reduced_motion)
++	if span.is_empty():
++		return n
++	var t0: float = span[0]
++	var t1: float = span[1]
++	if t1 - t0 < 1.0:
++		return n
++	var cuts := PackedFloat32Array([t0])
++	for d in l.run:
++		if d > t0 and d < t1:
++			cuts.append(d)
++	cuts.append(t1)
++	var lane: Color = VfxPress.lane_of(S, l.slot)
++	lane.a = 1.0
++	var core: Color = lane.lightened(VfxDash.p("tracer_lighten"))
++	var wide: float = maxf(VfxDash.p("tracer_w"), minpx * 3.0)
++	var thin: float = maxf(VfxDash.p("tracer_tail_w"), minpx)
++	var rise: float = VfxDash.p("tracer_y")
++	var x0: float = l.path[0].x
++	var shift: float = SimWrap.sdx(cam_x, x0) - x0      # from the path's unwrapped x to this view's
++	var prev := Vector2.ZERO
++	var pw: float = 0.0
++	var pz: float = 0.0
++	for i in range(cuts.size()):
++		var q: Vector3 = VfxDash.point_at(l, cuts[i])
++		var at := Vector2(q.x + shift, q.y + rise)
++		var w: float = lerpf(thin, wide, clampf((cuts[i] - t0) / (t1 - t0), 0.0, 1.0))
++		var z: float = q.z - VfxDash.p("keep_back") + 2.0
++		if i > 0:
++			n = _wedge(n, prev, at, pw, w, pz, lane)
++			n = _wedge(n, prev, at, pw * VfxDash.p("tracer_core"), w * VfxDash.p("tracer_core"), pz + 0.3, core)
++		prev = at
++		pw = w
++		pz = z
++	tracers_drawn += 1
++	return n
++
++
++func _threat(n: int, S: SimState, dash: VfxDash, l: VfxDash.Leg, cam_x: float, minpx: float) -> int:
++	if not dash.threat_on or l.f == null or l.at_slot < 0 or l.at_slot >= S.fighters.size():
++		return n
++	var ends: Array = dash.threat_ends(S, l)
++	var head: Vector3 = ends[1]
++	var tail: Vector3 = ends[0]
++	var hx: float = SimWrap.sdx(cam_x, SimWrap.wrap(head.x))
++	var rise: float = VfxDash.p("threat_y")
++	var ph := Vector2(hx, head.y + rise)
++	var pt := Vector2(hx + (tail.x - head.x), tail.y + rise)
++	var col: Color = RenderLook.col(String(l.f.aura))
++	col.a = 1.0
++	var z: float = head.z - VfxDash.p("keep_back")
++	var w: float = maxf(VfxDash.p("threat_w"), minpx * 3.0)
++	var w0: float = maxf(VfxDash.p("threat_tail_w"), minpx)
++	n = _wedge(n, pt, ph, w0, w, z, col)
++	n = _wedge(n, pt, ph, w0 * VfxDash.p("tracer_core"), w * VfxDash.p("tracer_core"), z + 0.3, col.lightened(VfxDash.p("tracer_lighten")))
++	threats_drawn += 1
++	return n
++
++
++func _disc(n: int, c: Vector2, r: float, z: float, col: Color) -> int:
++	return _put(n, c, Vector2(1.0, 0.0), 2.0 * r, 2.0 * r, z, col, 1.0, 0.0, SHAPE_DISC_FULL)
++
++
++## A hard wedge from a to b, w0 wide at a and w1 at b.
++func _wedge(n: int, a: Vector2, b: Vector2, w0: float, w1: float, z: float, col: Color) -> int:
++	var d: Vector2 = b - a
++	var ln: float = d.length()
++	if ln < 0.01:
++		return n
++	var w: float = maxf(maxf(w0, w1), 0.01)
++	return _put(n, (a + b) * 0.5, d / ln, ln, w, z, col, w1 / w, w0 / w, SHAPE_WEDGE)
++
++
++func _put(n: int, c: Vector2, dir: Vector2, l: float, w: float, z: float, col: Color, cx: float, cy: float, shape: float) -> int:
++	if n >= CAP:
++		return n
++	var o: int = n * STRIDE
++	_buf[o] = dir.x * l
++	_buf[o + 1] = -dir.y * w
++	_buf[o + 2] = 0.0
++	_buf[o + 3] = c.x
++	_buf[o + 4] = dir.y * l
++	_buf[o + 5] = dir.x * w
++	_buf[o + 6] = 0.0
++	_buf[o + 7] = c.y
++	_buf[o + 8] = 0.0
++	_buf[o + 9] = 0.0
++	_buf[o + 10] = 1.0
++	_buf[o + 11] = z
++	_buf[o + 12] = col.r
++	_buf[o + 13] = col.g
++	_buf[o + 14] = col.b
++	_buf[o + 15] = col.a
++	_buf[o + 16] = cx
++	_buf[o + 17] = cy
++	_buf[o + 18] = shape
++	_buf[o + 19] = 0.0
++	return n + 1
+diff --git a/render/vfx/dash_view.gd.uid b/render/vfx/dash_view.gd.uid
+new file mode 100644
+index 0000000..7d8d4b8
+--- /dev/null
++++ b/render/vfx/dash_view.gd.uid
+@@ -0,0 +1 @@
++uid://b8iu525emprnh
+diff --git a/render/vfx/shaders/transform.gdshader b/render/vfx/shaders/transform.gdshader
+index 0f812b7..8a24147 100644
+--- a/render/vfx/shaders/transform.gdshader
++++ b/render/vfx/shaders/transform.gdshader
+@@ -6,6 +6,7 @@
+ //   4 hexagon: x = rim share, y = fill alpha; a regular hexagon with flat top and bottom, its points at the left and right edges of the quad
+ //     (so the quad's height is 0.866 of its width), a flat fill and a rim line (the mines' plates)
+ //   5 diamond: x = rim share, y = fill alpha; a square turned on its corner, its points at the four edges of the quad (the timed blow's contact mark)
++//   6 wedge: x = half-width at the head (UV.x = 1), y = at the tail, hard-edged and even along its length (dash_view.gd: the copies' limbs and the tracers)
+ //   3 aura: x = lobes (0 none, 1 shoulders, 2 shoulders and a low round crest, 3 shoulders, crest and hips), y = fill alpha; a cel body: a flat fill and a
+ //     rim line, every tip round (nothing pointed, nothing flame-shaped)
+ // COLOR is the colour, alpha the step. Cel style: hard edges with a one-pixel anti-aliased edge, except the soft discs.
+@@ -44,6 +45,12 @@ void fragment() {
+ 	} else if (v_custom.z < 2.5) {
+ 		float r = length(p);
+ 		a = pow(max(1.0 - r, 0.0), max(v_custom.x, 0.1));
++	} else if (v_custom.z > 5.5) {
++		float v = UV.y * 2.0 - 1.0;
++		float hw = mix(v_custom.y, v_custom.x, UV.x);
++		float aa = max(fwidth(v) * 0.75, 0.002);
++		hw = max(hw, aa);
++		a = 1.0 - smoothstep(hw - aa, hw + aa, abs(v));
+ 	} else if (v_custom.z > 4.5) {
+ 		float d = abs(p.x) + abs(p.y) - 1.0;
+ 		float aa = max(fwidth(d), 0.002);
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index 3cef01d..6371b27 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -11,6 +11,7 @@ var hub: VfxHub
+ var trail_view := VfxTrailView.new()
+ var transform_view := VfxTransformView.new()
+ var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/energy_view.gd; empty with the switch off)
++var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
+ var rocks_view := VfxRocksView.new()
+ var crack_view := VfxCrackView.new()
+ var hole_view := VfxHoleView.new()
+@@ -35,6 +36,8 @@ func _init() -> void:
+ 	add_child(transform_view)
+ 	energy_view.name = "Energy"
+ 	add_child(energy_view)
++	dash_view.name = "Dash"
++	add_child(dash_view)
+ 	add_child(rocks_view)
+ 
+ 
+@@ -43,6 +46,7 @@ func _init() -> void:
+ ## class refers to this one).
+ func build(_S: SimState) -> void:
+ 	crack_view.clear()
++	dash_view.clear()
+ 	trail_view.visible = true
+ 	var pw = get_parent()
+ 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
+@@ -66,6 +70,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 		transform_view.visible = false
+ 		rocks_view.visible = false
+ 		energy_view.visible = false
++		dash_view.visible = false
+ 		crack_view.visible = false
+ 		hole_view.visible = false
+ 		shard_view.visible = false
+@@ -87,6 +92,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 	if pw != null and pw.get("cam_rig") != null:
+ 		trail_view.cam_dist = pw.cam_rig.dist   # the camera's distance to the fighter plane (position.z is not once the camera pitches)
+ 	trail_view.update(hub, host, a, cam_x, zoom, half_w)
++	dash_view.visible = true
++	dash_view.update(hub, host, a, cam_x, zoom, half_w, pw as PaneWorld)
+ 	rocks_view.visible = hub.rocks_enabled
+ 	if hub.rocks_enabled:
+ 		rocks_view.update(hub, host, a, cam_x, half_w)
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 7bdcdc9..af718f2 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -78,6 +78,7 @@ var beamplay := VfxBeamPlay.new()
+ var glare_enabled: bool = VfxLook.GLARE_DEFAULT   # the rival's glasses glare (glare.gd, drawn by shots_view.gd)
+ var glare := VfxGlare.new()
+ var press_enabled: bool = VfxLook.PRESS_DEFAULT   # the melee press styles (press.gd, drawn by shots_view.gd)
++var dash := VfxDash.new()      # what a fast move leaves behind (dash.gd, drawn by dash_view.gd); its three switches are data/vfx/dash.json
+ var stages_enabled: bool = VfxLook.STAGES_DEFAULT   # building stages (stages.gd)
+ var stages := VfxStages.new()
+ var press := VfxPress.new()
+@@ -191,6 +192,7 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	press.reset()
+ 	stages.reset()
+ 	zip.reset()
++	dash.reset()
+ 	inreach.reset()
+ 	horde.reset()
+ 	tremor.reset()
+@@ -486,6 +488,8 @@ func _consume(S: SimState, events: Array) -> void:
+ 	if horde_enabled:
+ 		horde.step(S, frozen)
+ 		horde.on_events(S, events, reduced_motion, debris)
++	if not is_other:
++		dash.step(S, events, frozen)     # on its own switches, not the press styles'
+ 	if press_enabled:
+ 		press.beat_glint = beat_glint_enabled
+ 		press.step(S, frozen)
+@@ -506,7 +510,7 @@ func _consume(S: SimState, events: Array) -> void:
+ 			struggle_trial.reset()
+ 		press.regrant()
+ 		ghosts.fx_src = fx_view
+-		ghosts.step(S, events, press, zip, frozen, reduced_motion)
++		ghosts.step(S, events, press, zip, frozen, reduced_motion, dash)
+ 	if destruction_enabled or cracks_enabled or embers_enabled or water_enabled or react_enabled or earth_enabled or rocks_enabled or blast_enabled or shots_enabled or beamplay_enabled or stages_enabled:
+ 		debris.quality = quality
+ 		debris.reduced = reduced_motion
+@@ -1138,6 +1142,14 @@ func _small_rings(events: Array) -> Array:
+ func reference_events(events: Array) -> Array:
+ 	if enabled and horde_enabled:
+ 		events = VfxHorde.lighten(events)      # a flurry's half is drawn as a lighter hit (horde.gd `lighten`): copies, and only when the sim said "half"
++	if enabled and dash.on():
++		var quiet: bool = false
++		for e in events:
++			if dash.mutes(e):
++				quiet = true
++				break
++		if quiet:
++			events = events.filter(func(ev): return not dash.mutes(ev))   # a move that leaves solid copies sends no outline after-images as well
+ 	if enabled and rings_small_enabled:
+ 		events = _small_rings(events)
+ 	if not (enabled and earth_enabled):
+diff --git a/render/vfx/ghost_tally.gd b/render/vfx/ghost_tally.gd
+index 039faad..995b922 100644
+--- a/render/vfx/ghost_tally.gd
++++ b/render/vfx/ghost_tally.gd
+@@ -74,20 +74,21 @@ func reset() -> void:
+ 	worst = {}
+ 
+ 
+-## Whose an after-image is: the fighter whose aura colour it stands in, the nearer one if both share it, else the nearest fighter (ParticleView's own rule).
++## Whose an after-image is: the fighter whose aura colour it stands in, the nearer one if both share it, else the nearest fighter (ParticleView's own rule, over every fighter). -1 when it is
++## neither player's (a Pile-On's pack body rushing in trails its own, which take nothing from a player's five).
+ static func slot_of(S: SimState, e) -> int:
+ 	var best: int = 0
+ 	var best_d: float = INF
+ 	var own_found: bool = false
+ 	var col: String = String(e.col).to_lower()
+-	for i in range(mini(2, S.fighters.size())):
++	for i in range(S.fighters.size()):
+ 		var own: bool = String(S.fighters[i].aura).to_lower() == col
+ 		var d: float = absf(SimWrap.sdx(S.fighters[i].x, float(e.x)))
+ 		if (own and not own_found) or (own == own_found and d < best_d):
+ 			best = i
+ 			best_d = d
+ 			own_found = own
+-	return best
++	return best if best < 2 else -1
+ 
+ 
+ ## How far from his fighter an after-image stands (units): ParticleView draws it only as far as he has moved off it (smoothstep from AFTER_CLEAR.x to AFTER_CLEAR.y).
+@@ -98,7 +99,7 @@ static func away_of(S: SimState, slot: int, x: float, y: float) -> float:
+ 
+ 
+ ## Once per consume(), after the blows of this tick's events are made (and the press's counter has run again).
+-func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool, red: bool) -> void:
++func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool, red: bool, dash: VfxDash = null) -> void:
+ 	var life: int = after_ticks()
+ 	if fx_src != null:
+ 		# Exact by construction (GW1b, Rendering's find): ParticleView draws the parts of type "after" whose age is under min(life, AFTER_LIFE), and the fx view ages them by dt in play and by dt * 0.1 in a hitstop, so a countdown
+@@ -110,7 +111,9 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
+ 			var shown_life: float = minf(float(p.life), RenderLook.AFTER_LIFE)
+ 			if float(p.age) >= shown_life:
+ 				continue
+-			after.append([slot_of(S, p), maxi(1, int(ceil((shown_life - float(p.age)) / SimConst.DT - 0.001))), float(p.x), float(p.y), S.tick])
++			var ps: int = slot_of(S, p)
++			if ps >= 0:
++				after.append([ps, maxi(1, int(ceil((shown_life - float(p.age)) / SimConst.DT - 0.001))), float(p.x), float(p.y), S.tick])
+ 	elif not frozen:
+ 		var i: int = 0
+ 		while i < after.size():
+@@ -120,7 +123,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
+ 			else:
+ 				i += 1
+ 		for e in events:
+-			if e.type == "after":
++			if e.type == "after" and slot_of(S, e) >= 0:
+ 				after.append([slot_of(S, e), life, float(e.x), float(e.y), S.tick])
+ 	ticks += 1
+ 	if record:
+@@ -163,7 +166,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
+ 					ech[e.slot] += u
+ 					tech_fx.append([e, u])
+ 	for z: VfxZip.Zip in zip.zips:
+-		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style != "tech":
++		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style != "tech" or (dash != null and dash.covers_copies(z.slot)):
+ 			continue
+ 		var tt: float = (z.age - z.t1()) if z.age < z.t3() else (z.age - z.t3())
+ 		if tt >= 0.0 and tt < 12.0:
+@@ -193,7 +196,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
+ 		if e.style == "heavy" and not red and e.slot >= 0 and e.slot < 2 and e.age < VfxPress.p("ghost_life"):
+ 			heavies.append(e)
+ 	for z: VfxZip.Zip in zip.zips:
+-		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style == "tech":
++		if z.slot < 0 or z.slot > 1 or z.age < z.t1() or z.style == "tech" or (dash != null and dash.covers_copies(z.slot)):
+ 			continue
+ 		var out_phase: bool = z.age >= z.t3() and z.age < z.t4() and not z.stopped
+ 		if (z.age < z.t2() or out_phase) and not (z.stopped and z.age >= z.t2()):
+@@ -207,6 +210,15 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
+ 	for s in range(2):
+ 		asked[s] = int(aft[s]) + int(ech[s]) + int(heavy_want[s]) + int(want_fly[s]) + int(want_zip[s])
+ 		var left: int = maxi(0, BUDGET - int(aft[s])) if enforce else 99
++		# A fast move's solid copies (dash.gd) come first: they are the record of the move.
++		var dc: int = 0
++		if dash != null:
++			dash.copies_cap[s] = mini(3, left)
++			dc = dash.copies_alive(s)
++			left -= dc
++		asked[s] += dc
++		if record and dc > 0:
++			detail[s].append({"source": "fast-move copies x%d (VFX)" % dc, "age": 0, "alpha": 1.0, "dx": 0.0, "dy": 0.0})
+ 		# Echoes first (they are the blow itself), the press's tech blows newest first, then his zip legs'.
+ 		var egiven: int = 0
+ 		for i in range(tech_fx.size() - 1, -1, -1):
+@@ -254,7 +266,7 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
+ 			for g in range(tpts.size()):
+ 				var tp: Vector2 = tpts[g]
+ 				detail[s].append({"source": "zip smear ghost %d of %d (VFX)" % [g + 1, tpts.size()], "age": 0, "alpha": snappedf(VfxZip.p("ghost_alpha") * (1.0 - float(g) / float(maxi(zg, 1))), 0.001), "dx": snappedf(SimWrap.sdx(S.fighters[s].x, tp.x), 0.1), "dy": snappedf(tp.y - S.fighters[s].y, 0.1)})
+-		body[s] = int(aft[s]) + gh
++		body[s] = int(aft[s]) + gh + dc
+ 	limb_total = 0
+ 	var one: int = 0
+ 	for k in limb_now:
+diff --git a/render/vfx/shots_view.gd b/render/vfx/shots_view.gd
+index a2d97f0..ae8cae6 100644
+--- a/render/vfx/shots_view.gd
++++ b/render/vfx/shots_view.gd
+@@ -1480,6 +1480,8 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
+ 		if z.stopped and age >= z.t2():
+ 			continue
+ 		var style: String = z.style
++		var own_copies: bool = hub.dash.covers_copies(z.slot)     # dash_view.gd draws this leg's solid copies and its tracer in their place
++		var own_tracer: bool = hub.dash.covers_tracer(z.slot)
+ 		if out_phase and style == "heavy":
+ 			style = "speed"                  # a heavy leaves as a speed zip
+ 		if style == "tech":
+@@ -1492,7 +1494,7 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
+ 				var ep: Array = VfxZip.echo_points(p0, cur, ne)
+ 				var shown_z: int = 0
+ 				for g in range(ne):
+-					if red and g != ne - 1:
++					if own_copies or (red and g != ne - 1):
+ 						continue
+ 					var zw: Vector2 = VfxZip.echo_window(g)
+ 					if tt >= zw.y or tt < zw.x:
+@@ -1506,7 +1508,8 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
+ 					n = _figure(n, fp, look, 12.0, fp + Vector2(look * 24.0, 50.0), ec, true, zb + 0.2 * float(g), minpx)
+ 				var lc: Color = col.darkened(0.3)
+ 				lc.a = al * 0.6 * (1.0 - clampf(tt / 10.0, 0.0, 1.0))
+-				n = _line(n, p0 + Vector2(0.0, 74.0), cur + Vector2(0.0, 74.0), maxf(1.3, minpx * 1.2), zb - 0.1, lc)
++				if not own_tracer:
++					n = _line(n, p0 + Vector2(0.0, 74.0), cur + Vector2(0.0, 74.0), maxf(1.3, minpx * 1.2), zb - 0.1, lc)
+ 			continue
+ 		if not (in_phase or out_phase):
+ 			continue
+@@ -1522,9 +1525,10 @@ func _zip(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a
+ 			oldest = gp2
+ 			var gc: Color = col
+ 			gc.a = al * VfxZip.p("ghost_alpha") * (1.0 - float(g) / float(ng))
+-			n = _figure(n, gp2, look, 16.0 if heavy else 8.0, gp2 + Vector2(look * 30.0, 56.0), gc, false, zb + 0.1 * float(ng - g), minpx, 1.5 if heavy else 1.0)
++			if not own_copies:
++				n = _figure(n, gp2, look, 16.0 if heavy else 8.0, gp2 + Vector2(look * 30.0, 56.0), gc, false, zb + 0.1 * float(ng - g), minpx, 1.5 if heavy else 1.0)
+ 		var d: Vector2 = cur - oldest
+-		if d.length() > 4.0:
++		if d.length() > 4.0 and not own_tracer:
+ 			var bc: Color = col
+ 			bc.a = al * 0.30
+ 			if heavy:
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index affbafa..95ff795 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -243,6 +243,7 @@ func _run() -> void:
+ 	_horde_half()
+ 	_horde_carry()
+ 	_horde_fell_where()
++	_dash()
+ 	_meteor()
+ 	_flight_lines()
+ 	_perf_level()
+@@ -4960,6 +4961,7 @@ func _zip_real() -> void:
+ 		var h := VfxHub.new()
+ 		h.press_enabled = true
+ 		h.reset(S, 6)
++		h.dash.set_switches("off")     # these rows test zip.gd's own smear and bands, which the solid copies and tracer stand in for (rows: fast moves)
+ 		var A = S.fighters[0]
+ 		var D = S.fighters[1]
+ 		A.ai = null
+@@ -10259,3 +10261,247 @@ class FakeClash:
+ 	var dur: float = 0.0
+ 	var aw: bool = false
+ 	var mid: float = -1.0
++
++
++# ---------------------------------------------------------------- what a fast move leaves (dash.gd, dash_view.gd)
++
++class FakeCaps:
++	var anchor := Vector3.ZERO
++	var seg := PackedVector4Array()
++	var rad := PackedFloat32Array()
++
++
++## A stand-in body for dash_view: two capsules at the fighter's own place.
++func _fake_body(S: SimState, slot: int, cam_x: float) -> FakeCaps:
++	var f = S.fighters[slot]
++	var c := FakeCaps.new()
++	c.anchor = Vector3(SimWrap.sdx(cam_x, f.x), f.y + 40.0, f.z)
++	c.seg = PackedVector4Array([Vector4(0.0, 0.0, 0.0, 30.0), Vector4(0.0, 0.0, 12.0, -36.0)])
++	c.rad = PackedFloat32Array([13.0, 6.0])
++	return c
++
++
++func _dash_pad(S: SimState, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var a = S.fighters[0]
++	var best = null
++	var d: float = 1e18
++	for k in range(2, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out:
++			continue
++		var x: float = DirBands.dist(a, f)
++		if x < d:
++			d = x
++			best = f
++	if best == null:
++		return i
++	var dx: float = SimWrap.sdx(a.x, best.x)
++	if d > DirHorde.lungeReach(S) * 0.7:
++		i.mx = 1.0 if dx > 0.0 else -1.0
++		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
++	elif t % 40 == 0:
++		if (t / 40) % 3 == 2:
++			i.heavy = true
++		else:
++			i.light = true
++	return i
++
++
++func _dash() -> void:
++	print("fast moves: solid copies, the tracer and the incoming blow")
++	VfxDash._loaded = false
++	VfxDash._data = {}
++	var d := VfxDash.new()
++	d.reset()
++	_check(d.copies_on and d.tracer_on and d.threat_on, "all three switches are on in data/vfx/dash.json")
++	d.set_switches("off")
++	_check(not d.on(), "the word off turns all three off")
++	d.set_switches("tracer")
++	_check(d.tracer_on and not d.copies_on and not d.threat_on, "each has its own switch: the word tracer leaves the other two off")
++	d.set_switches("")
++	_check(VfxDash.marks(0.8 * VfxLook.BH).size() == 1 and VfxDash.marks(10.0 * VfxLook.BH).size() == 3, "a very short move leaves the take-off copy alone; a long one three")
++	var m10: PackedFloat32Array = VfxDash.marks(1000.0)
++	_check(m10[0] == 0.0 and is_equal_approx(m10[1], 360.0) and is_equal_approx(m10[2], 680.0), "the copies stand at the take-off, about a third and two thirds of the way")
++	# A Pile-On with one scripted player: the lunges as the sim makes them.
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 12345, {"p1": false, "p2": true}, {"horde": true})
++	var h := VfxHub.new()
++	h.press_enabled = true          # as the game plays it: the ghost tally runs
++	h.reset(S, 12345)
++	var host := FakeHost.new()
++	host.S = S
++	var view := VfxDashView.new()
++	root.add_child(view)
++	var cam: Array = [0.0]
++	view.source = func(slot: int): return _fake_body(S, slot, cam[0])
++	var lunges: int = 0
++	var most_up: int = 0
++	var full: int = 0
++	var order_ok: bool = true
++	var gone_ok: bool = true
++	var tracer_ok: bool = true
++	var tracer_seen: int = 0
++	var muted: int = 0
++	var most_q: int = 0
++	var drew_copies: int = 0
++	var threats: int = 0
++	var threat_ok: bool = true
++	var over: int = 0
++	var prev_up := PackedInt32Array()
++	var prev_id: int = -1
++	var prev_done: int = 0
++	var span_tail: float = -1.0
++	for t in range(3600):
++		SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
++		var evs: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var shown: Array = h.reference_events(evs)
++		for e in evs:
++			if h.dash.mutes(e) and not shown.has(e):
++				muted += 1
++		h.consume(S, evs)
++		cam[0] = S.fighters[0].x
++		view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
++		most_q = maxi(most_q, view.count)
++		drew_copies = maxi(drew_copies, view.copies_drawn)
++		var seen: Dictionary = {}
++		for l in h.dash.legs:
++			if l.kind == "threat":
++				seen[l.at_slot] = int(seen.get(l.at_slot, 0)) + 1
++				var ends: Array = h.dash.threat_ends(S, l)
++				var head: Vector3 = ends[1]
++				var tail: Vector3 = ends[0]
++				var away: float = SimWrap.sdx(S.fighters[l.at_slot].x, head.x)
++				if Vector2(tail.x - head.x, tail.y - head.y).length() < VfxDash.p("threat_min_bh") * VfxLook.BH - 0.5 or (absf(away) > 20.0 and signf(tail.x - head.x) != signf(away)):
++					threat_ok = false
++				if int(l.f.hd.phase) != 3:
++					threat_ok = false
++		for k in seen:
++			over = maxi(over, int(seen[k]))
++		var leg = h.dash.of(0)
++		if leg == null:
++			prev_id = -1
++			continue
++		if leg.id != prev_id:
++			lunges += 1
++			prev_id = leg.id
++			prev_up = PackedInt32Array()
++			prev_done = 0
++			span_tail = -1.0
++		var up: PackedInt32Array = h.dash.copies_up(leg)
++		most_up = maxi(most_up, up.size())
++		if up.size() == 3:
++			full += 1
++		var span: PackedFloat32Array = h.dash.tracer_span(leg, false)
++		if leg.state == "fly" and leg.length() > VfxLook.BH:
++			tracer_seen += 1
++			if span.size() != 2 or span[0] != 0.0 or not is_equal_approx(span[1], leg.length()):
++				tracer_ok = false
++		if leg.state == "done":
++			# the copies go oldest first: what is left is always the newest of what was there
++			if up.size() > prev_up.size():
++				pass
++			elif prev_done > 0:
++				for i in range(up.size()):
++					if up[i] != prev_up[prev_up.size() - up.size() + i]:
++						order_ok = false
++			if span.size() == 2:
++				if span[0] < span_tail - 0.001:
++					tracer_ok = false
++				span_tail = span[0]
++			if float(leg.age) >= VfxDash.p("hold") + 2.0 * VfxDash.p("pop_step") and not up.is_empty():
++				gone_ok = false
++			if float(leg.age) >= VfxDash.p("retract") and not span.is_empty():
++				tracer_ok = false
++			prev_done = maxi(leg.age, 1)
++		prev_up = up
++	threats = int(h.dash.made.get("threat", 0))
++	print("    lunges %d, most copies %d (ticks with three: %d), outline after-images muted %d, threats %d, most quads %d" % [lunges, most_up, full, muted, threats, most_q])
++	_check(lunges >= 10 and int(h.dash.made.get("lunge", 0)) >= 10, "each lunge starts a record (%d)" % lunges)
++	_check(most_up == 3 and full > 0 and drew_copies >= 3, "three solid copies along a long lunge, drawn from the body (%d)" % drew_copies)
++	_check(order_ok and gone_ok, "after arrival they pop one at a time, back to front, and all are gone by the last step")
++	_check(tracer_ok and tracer_seen > 0, "the tracer runs from the take-off to the body and is pulled into him after he arrives")
++	var dh := VfxDash.new()
++	dh.reset()
++	var hl: VfxDash.Leg = dh._new_leg(0, S.fighters[0], "lunge")
++	hl.state = "done"
++	hl.age = 2
++	dh.step(S, [], true)
++	var held: int = hl.age
++	dh.step(S, [], false)
++	_check(held == 2 and hl.age == 3, "a hit-stop holds the record still with the meeting")
++	_check(muted > 0, "the thin outline after-images of a lunge are not drawn as well (%d left out)" % muted)
++	_check(threats > 0 and over == 1 and threat_ok, "one incoming tracer a player at most, behind the body, away from the player, only while it winds up (%d)" % threats)
++	_check(h.ghosts.body_peak[0] >= 3 and h.ghosts.body_peak[0] <= VfxGhostTally.BUDGET and most_q < VfxDashView.CAP, "no more than five whole-figure ghosts of a fighter (%d), %d quads at most" % [h.ghosts.body_peak[0], most_q])
++	view.queue_free()
++	# A pack body rushing in trails its own after-images: they take nothing from a player's five.
++	var pk: int = -1
++	for k in range(2, S.fighters.size()):
++		if String(S.fighters[k].aura) != String(S.fighters[0].aura):
++			pk = k
++			break
++	var pe := SimState.FxEvent.new()
++	pe.type = "after"
++	pe.col = S.fighters[pk].aura
++	pe.x = S.fighters[pk].x
++	pe.y = S.fighters[pk].y
++	var me := SimState.FxEvent.new()
++	me.type = "after"
++	me.col = S.fighters[0].aura
++	me.x = S.fighters[0].x
++	me.y = S.fighters[0].y
++	_check(pk >= 2 and VfxGhostTally.slot_of(S, pe) == -1 and VfxGhostTally.slot_of(S, me) == 0, "a pack body's after-images are not charged to a player's ghost budget")
++	# The view writes nothing the sim hashes: a fresh match whose zip integers the sim has not sized is consumed with the trails on, and its hash does not move (DirZip.read would size them).
++	var SH := SimCore.createSim()
++	SimCore.newMatch(SH, 12345, {"p1": false, "p2": true}, {"horde": false})
++	for f in SH.fighters:
++		f.act.dirI = PackedInt32Array()
++	var hh0: String = str(SimHash.stateHash(SH).gameplay)
++	var hh := VfxHub.new()
++	hh.reset(SH, 12345)
++	hh.consume(SH, [])
++	var sized: int = SH.fighters[0].act.dirI.size()
++	_check(sized == 0 and str(SimHash.stateHash(SH).gameplay) == hh0, "consuming a tick with the trails on does not size a fighter's zip integers or move the sim's hash (%d)" % sized)
++	# Off: nothing is made and nothing is muted.
++	var h0 := VfxHub.new()
++	h0.reset(S, 12345)
++	h0.dash.set_switches("off")
++	var ev := SimState.FxEvent.new()
++	ev.type = "cue"
++	ev.kind = "horde_lunge"
++	ev.actor = 0.0
++	h0.consume(S, [ev])
++	_check(h0.dash.legs.is_empty(), "switched off, a lunge makes nothing")
++	# The Versus zip: its way in and way out are each a leg, and the old smear gives way.
++	var SV := SimCore.createSim()
++	SimCore.newMatch(SV, 6)
++	var plains: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var g: float = WorldTerrain.groundY(SV, plains)
++	var hv := VfxHub.new()
++	hv.press_enabled = true
++	hv.reset(SV, 6)
++	var A = SV.fighters[0]
++	var D = SV.fighters[1]
++	A.ai = null
++	D.ai = null
++	A.x = plains
++	A.y = g
++	D.x = SimWrap.wrap(plains + 6.0 * VfxLook.BH)
++	D.y = g
++	A.ki = 100.0
++	for k in range(4):
++		SimCore.step(SV)
++		hv.consume(SV, SV.out.fx.duplicate())
++		SV.out.fx.clear()
++	DirZip.start(SV, A, D, false, SV.tick)
++	var covered: int = 0
++	for t in range(160):
++		SimCore.step(SV)
++		hv.consume(SV, SV.out.fx.duplicate())
++		SV.out.fx.clear()
++		if hv.dash.covers_copies(0):
++			covered += 1
++	_check(int(hv.dash.made.get("zip_in", 0)) == 1 and int(hv.dash.made.get("zip_out", 0)) == 1 and covered > 0, "a real zip leaves one record on its way in and one on its way out")
++	_check(hv.dash.legs.is_empty(), "and both are gone after it")
+diff --git a/data/vfx/dash.json b/data/vfx/dash.json
+new file mode 100644
+index 0000000..ed15dd1
+--- /dev/null
++++ b/data/vfx/dash.json
+@@ -0,0 +1,11 @@
++{
++  "version": 1,
++  "_note": "What a fast move leaves behind (render/vfx/dash.gd; docs/vfx/speed-effects-options.md, option A). For a player's Pile-On lunge and the Versus zip: solid copies of the body's real pose along the path, popping off back to front, and a tapered tracer pulled in on arrival. For the one pack body whose blow is aimed at a player: a short tracer from its wind-up. Each part has its own switch. Sizes in world units (a fighter is 75), times in ticks.",
++  "switches": {"copies": true, "tracer": true, "threat": true},
++  "dash": {
++    "copies": 3, "mark_2": 0.36, "mark_3": 0.68, "short_bh": 1.2, "wait_max": 40,
++    "hold": 4, "pop_step": 3, "retract": 6, "keep_back": 28, "copy_dark": 0.35, "older_dark": 0.14,
++    "tracer_w": 17, "tracer_tail_w": 2, "tracer_core": 0.2, "tracer_lighten": 0, "tracer_y": 40, "tracer_min_bh": 0.6,
++    "threat_w": 13, "threat_tail_w": 1.5, "threat_min_bh": 1.6, "threat_y": 40
++  }
++}
+diff --git a/tools/schemas/vfx-dash.schema.json b/tools/schemas/vfx-dash.schema.json
+new file mode 100644
+index 0000000..f66acee
+--- /dev/null
++++ b/tools/schemas/vfx-dash.schema.json
+@@ -0,0 +1,48 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/vfx-dash",
++  "title": "vfx fast-move record (version 1)",
++  "description": "data/vfx/dash.json: the solid copies and tracers a fast move leaves (docs/vfx/speed-effects-options.md). Presentation only: read by render/vfx/dash.gd and dash_view.gd, never by the sim. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": ["version", "switches", "dash"],
++  "additionalProperties": false,
++  "patternProperties": {"^_": true},
++  "properties": {
++    "version": {"const": 1},
++    "switches": {
++      "type": "object",
++      "required": ["copies", "tracer", "threat"],
++      "additionalProperties": false,
++      "patternProperties": {"^_": true},
++      "properties": {"copies": {"type": "boolean"}, "tracer": {"type": "boolean"}, "threat": {"type": "boolean"}}
++    },
++    "dash": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {"^_": true},
++      "properties": {
++        "copies": {"type": "integer", "minimum": 1, "maximum": 3},
++        "mark_2": {"type": "number", "minimum": 0, "maximum": 1},
++        "mark_3": {"type": "number", "minimum": 0, "maximum": 1},
++        "short_bh": {"type": "number", "minimum": 0},
++        "wait_max": {"type": "integer", "minimum": 1},
++        "hold": {"type": "integer", "minimum": 0, "maximum": 30},
++        "pop_step": {"type": "integer", "minimum": 1, "maximum": 30},
++        "retract": {"type": "integer", "minimum": 1, "maximum": 30},
++        "keep_back": {"type": "number", "minimum": 16},
++        "copy_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
++        "older_dark": {"type": "number", "minimum": 0, "maximum": 0.3},
++        "tracer_w": {"type": "number", "exclusiveMinimum": 0},
++        "tracer_tail_w": {"type": "number", "minimum": 0},
++        "tracer_core": {"type": "number", "minimum": 0, "maximum": 1},
++        "tracer_lighten": {"type": "number", "minimum": 0, "maximum": 1},
++        "tracer_y": {"type": "number"},
++        "tracer_min_bh": {"type": "number", "minimum": 0},
++        "threat_w": {"type": "number", "exclusiveMinimum": 0},
++        "threat_tail_w": {"type": "number", "minimum": 0},
++        "threat_min_bh": {"type": "number", "minimum": 0},
++        "threat_y": {"type": "number"}
++      }
++    }
++  }
++}
