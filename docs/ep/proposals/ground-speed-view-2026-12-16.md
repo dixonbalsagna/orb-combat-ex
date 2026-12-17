@@ -151,28 +151,34 @@ Put it on a developer key: off, copies and tracer, the full pick. Then you choos
 
 **Why it never turned.** In the copy you played, nothing in Pile-On turned it. The pack never asked for a swing, a knocked-out enemy gave none, and the lean toward towns was switched off. A lap that closed on itself is what the rules produced. A one-on-one already swings 6 to 12 times a match.
 
-**Where it stands on 17 December.** The swing in each rest is built and switched on for your copy. The tips, the lean and your own turn are not built yet.
+**Where it stands on 17 December.** The swing in each rest is built and switched on for your copy. Its aim at a landmark (below), the tips, the lean and your own turn are not built yet.
 
 Game Design ruled the same night, and I back the shape:
 
-1. **A big swing in every rest between waves.** Seven a run, 45 to 135 degrees each, eased, turning the line so that land the run hasn't shown yet comes into view behind the fight. You keep your place and your speed while the world wheels round you, so the ground under you stays the same, and the trail on the globe bends. No marker, no cut.
+1. **A big swing in every rest between waves.** Seven a run, 45 to 135 degrees each, eased. It picks the size of turn that ends with a landmark in the picture behind the fight: one the run hasn't shown yet first, and a city before a town before a peak. The landmark then stays behind the fight for the whole next wave, so each wave gets a new backdrop. With no landmark in sight the swing still turns, and the world still wheels. You keep your place and your speed while it turns, so the ground under you stays the same, and the trail on the globe bends. No marker, no cut.
 2. **A small tip inside a wave** when a heavy sends a body at a building off your line: 3 to 8 degrees.
 3. **Your own turn** (hold LT, right stick up or down, while flying away from the fight), which always beats the rest swing.
 
 **The EP asked me one thing: is that enough for "during the fight"? I don't think so, and the test is your own screenshot.** A wave lasts most of a minute and a lap of the small planet takes about 16 seconds. So inside one wave you could still fly three laps on the same circle, unless you steer by hand. Two additions, both small enough not to muddy who is coming at you:
 
-- **Every heavy that fells an enemy may tip the course,** not only one aimed at a building: 3 to 8 degrees, at least 3 seconds apart. Game Design ruled this on the 15th with one correction to my first version. The tip goes toward the nearest town or ground you haven't crossed, not toward where the body flew, because in Pile-On every enemy stands on your line and a send has no side. So the course wanders because you are landing blows, though your blows don't choose the direction.
-- **A slow lean while you travel.** Flying flat out with nobody in reach, the course leans toward the nearest town or new ground at the rate you called "fairly imperceptible" on 31 October, up to 15 degrees for one place. It never runs in the rests, never turns you back toward a place you steered away from, and your own turn beats it. Game Design ruled this in too.
+- **Every heavy that fells an enemy may tip the course,** not only one aimed at a building: 3 to 8 degrees, at least 3 seconds apart. Game Design ruled this on the 15th with one correction to my first version. The tip doesn't go toward where the body flew, because in Pile-On every enemy stands on your line and a send has no side. It goes toward the best town or city the run hasn't shown yet, among those within 60 degrees of straight behind the fight and never one you steered away from, so a wave's tips bring it into the picture and then move on to the next. So the course wanders because you are landing blows, though your blows don't choose the direction.
+- **A slow lean while you travel.** Flying flat out with nobody in reach, the course leans toward the nearest town or land the run hasn't shown yet at the rate you called "fairly imperceptible" on 31 October, up to 15 degrees for one place. It never runs in the rests, never turns you back toward a place you steered away from, and your own turn beats it. Game Design ruled this in too.
 
 **The tips are built before the lean** (Game Design, 17 December). The tips fire all wave long, whenever a heavy fells a body. The lean needs you flying flat out with nobody in reach, and in Pile-On the pack comes to you, so it will rarely run inside a wave.
 
 **What "right" would be.** I had part of this wrong, and Game Design corrected it on 17 December. I wrote that over a run the course should cross most of the planet. It can't: the swing pivots on you, and in Pile-On the pack comes to you, so you hardly travel. Encounter measured a six-minute run staying within 1 to 4 of the globe's 20-degree patches, with the swing or without. What changes is the land behind the fight, which is what you asked to see. So the tests are:
 
-- **The rests:** at least half of a run's rest swings bring a town, a skyline, a range, a coast or a biome into view that the run hasn't shown before, and a run shows at least one and a half times as many of them as the same run with the swing off.
-- **Inside a wave:** how many waves end with something in view that they didn't start with. It is counted now and judged at the same half once the tips are in.
+- **The rests:** where a rest swing could end with a landmark in the picture, at least 4 in 5 do. Where one the run hasn't shown was on offer, at least 4 in 5 pick it. A run also shows at least one and a half times as many landmarks and biomes as the same run with the swing off.
+- **Inside a wave:** how many waves end with something in view that they didn't start with. It is counted now and judged once the tips are in.
 - **A lap, for the lean:** fly a full lap inside one wave, hands off the right stick, and the loop you end on is tilted at least 20 degrees from the one you started on.
 
 And you never once ask "why did my fighter just turn?"
+
+The first test asked that at least half of all rest swings bring something new. Encounter measured the swing as first built: 15 of 56 rest swings brought a new landmark into view, and one of the eight runs never showed any. The swing was aiming at ground not yet fought over, not at what the camera sees, which is why it now aims at the picture. The half was dropped because it judged the planet, not the swing: some rests have no landmark in sight at all. How many is reported, and if it is most of them, that goes back to Game Design and World before anything is tuned.
+
+**"New" means not yet shown in this run** (Game Design, 17 December). The game keeps one list of the landmarks that have been in the picture behind the fight, or that you flew close by. The rest swing, the tips, the lean and the tests all read that list. It starts empty each run.
+
+**One thing to watch when you play, and it is yours to call.** The rest swing gives a wave its backdrop, and the tips then turn the course toward the next town during that same wave. So a landmark may slide out of the picture sooner than you'd like. Game Design names this as its own risk. If you'd want the backdrop held longer, say so after you've played it.
 
 Game Design also holds a bigger slow swing in the middle of a wave in reserve. I'd leave it there. A big turn while three bodies circle you works against being able to tell what's going on, which you asked for first.
 
