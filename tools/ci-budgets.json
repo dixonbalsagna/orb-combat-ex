@@ -37,7 +37,7 @@
     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.2 on 15a1216a; with enet-trial's two rows (the trial setup over ENet and its control, seed 2, 900 ticks, about 5) and the discovery and log check pairs (under 1 with their set-up): expected about 23", "runs": "46817280107" },
     "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "37.6 on 30f9c097 with both profiles (the row 30.8, the control 6.1); the row on lan only since 2026-12-03, p120 in net-8: expected about 22", "runs": "47067731910" },
     "net-8": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-03: the trial desync row on p120, split from net-7 (30.8 for both profiles on 30f9c097): expected about 18", "runs": "47067731910" },
-    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "seven shards, measured on runs 49974360817, 49990815470, 50006471084: the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5; shards 2 and 3 are the long ones), so a runner slower than the third run's goes over the budget of 20", "runs": "49974360817, 49990815470, 50006471084" },
+    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "seven shards, balanced again on 2026-12-17 from the step times of runs 49974360817, 49990815470 and 50006471084 (tools/world-checks.json seconds): each shard 718 to 720 s of checks by the sums (12 minutes), so about 13 with the set-up; those runs, with the old split, took the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5); the first run on the new split measures it", "runs": "49974360817, 49990815470, 50006471084" },
     "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }
   }

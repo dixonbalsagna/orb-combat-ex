@@ -1336,7 +1336,7 @@ jobs:
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; seven shards, measured on runs 49974360817, 49990815470, 50006471084: the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5; shards 2 and 3 are the long ones), so a runner slower than the third run's goes over the budget of 20
+    timeout-minutes: 35   # budget 20 min; seven shards, balanced again on 2026-12-17 from the step times of runs 49974360817, 49990815470 and 50006471084 (tools/world-checks.json seconds): each shard 718 to 720 s of checks by the sums (12 minutes), so about 13 with the set-up; those runs, with the old split, took the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5); the first run on the new split measures it
     strategy:
       fail-fast: false
       matrix:
