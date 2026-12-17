@@ -40,7 +40,7 @@ func _init() -> void:
 	ok("store" in SimState.new() and "frame" in SimState.new(), "the state has the store's fields and a frame")
 	# gen 3, no frame: the crater is dug on the strip as ever and recorded in the store
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(20):
 		SimCore.step(S)
 	ok(S.storeN == 0, "a new gen 3 state starts with an empty store")
@@ -70,7 +70,7 @@ func _init() -> void:
 	S.frame = null
 	# the same hash twice
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(20):
 		SimCore.step(S2)
 	WorldCrater.dig(S2, x, 8.0, S2.fighters[0], "impact")
@@ -79,7 +79,7 @@ func _init() -> void:
 	ok(S2.storeHash == S.storeHash and S2.storeN == S.storeN, "the same digs make the same store hash")
 	# gen 2: the store is never touched
 	var G := SimCore.createSim()
-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	for t in range(20):
 		SimCore.step(G)
 	var gx: float = SimWrap.wrap(G.fighters[0].x + 600.0)

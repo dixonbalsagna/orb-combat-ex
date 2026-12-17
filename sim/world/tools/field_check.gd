@@ -163,7 +163,7 @@ func _init() -> void:
 	for gen in [2, 3]:
 		var S := SimCore.createSim()
 		var t1: int = Time.get_ticks_usec()
-		SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": gen, "intro": false})
+		SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": gen, "intro": false, "horde": false})
 		var ms: float = float(Time.get_ticks_usec() - t1) / 1000.0
 		res.append([S, ms])
 	var S2: SimState = res[0][0]
@@ -225,9 +225,9 @@ func _init() -> void:
 		ok(hc != hd, "control: keyed by column index, the backwards ring lays other trees")
 	# the same match twice: the same state
 	var Sa := SimCore.createSim()
-	SimCore.newMatch(Sa, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(Sa, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	var Sb := SimCore.createSim()
-	SimCore.newMatch(Sb, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(Sb, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(ticks):
 		SimCore.step(Sa)
 		SimCore.step(Sb)

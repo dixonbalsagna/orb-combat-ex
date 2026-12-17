@@ -15,7 +15,7 @@ func turn(k: int, total: bool, ahead: int, ticks: int, gen: int = 2) -> Dictiona
 	WorldClimate.useGen(gen)
 	WorldRingPick.cfg().turn["warmTotal"] = 1 if total else 0
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false, "horde": false})
 	for t in range(30):
 		SimCore.step(S)
 	S.T = 100.0

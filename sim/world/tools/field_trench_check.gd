@@ -27,7 +27,7 @@ func _init() -> void:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(10):
 		SimCore.step(S)
 	var P := WorldPlanet.make(planet)
@@ -53,7 +53,7 @@ func _init() -> void:
 	ok(absf(_sum(S, xc + 300.0, 500.0) - b2) < 1.0e-6, "with a frame the strip's groove is not dug (the store's trench is the ground)")
 	S.frame = null
 	var G := SimCore.createSim()
-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	WorldCrater.carveSegment(G, 1000.0, 1300.0, 9.0, true, 0.8)
 	ok(G.storeN == 0, "a gen 2 slide never touches the store")
 	print("FIELDTRENCH: %d check(s) failed" % fails)

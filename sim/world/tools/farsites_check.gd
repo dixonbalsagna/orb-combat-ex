@@ -99,9 +99,9 @@ func _init() -> void:
 	ok(f.has("s") and f.s.size() == f.h.size() and fm2.places(ring7, 30000.0).size() <= P7.n, "the map's field also returns the settlement under each sample (\"s\", same layout as \"h\"), and places() is farPlaces")
 	# --- the match's ring, in unhashed state
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	var Se := SimCore.createSim()
-	SimCore.newMatch(Se, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false})
+	SimCore.newMatch(Se, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})
 	var same: bool = S.epoch == null and Se.epoch != null and not S.planetRing.is_empty() and S.planetRing.cols == 2400 and S.planetRing.seed == 7
 	for k in range(3):
 		if S.planetRing.c[k] != Se.epoch.ring.c[k] or S.planetRing.t[k] != Se.epoch.ring.t[k]:
@@ -111,9 +111,9 @@ func _init() -> void:
 	S.planetRing = {}
 	ok(h0 == str(SimHash.stateHash(S).gameplay), "S.planetRing is not hashed")
 	var Sg := SimCore.createSim()
-	SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 4800}, "intro": false})
+	SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 4800}, "intro": false, "horde": false})
 	var Sh := SimCore.createSim()
-	SimCore.newMatch(Sh, 1, {}, {"intro": false})
+	SimCore.newMatch(Sh, 1, {}, {"intro": false, "horde": false})
 	ok(Sg.planetRing.cols == 4800 and Sh.planetRing.is_empty(), "a Whole ring's too (a great circle, 4,800 columns); the hand-made world has none")
 	# --- and it follows a turn
 	var before: Array = Se.epoch.ring.c.duplicate()

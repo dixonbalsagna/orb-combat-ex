@@ -31,7 +31,7 @@ func run(setup: Dictionary, ticks: int) -> String:
 
 func turn_match(extra: Dictionary) -> SimState:
 	var Se := SimCore.createSim()
-	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false}
+	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false}
 	setup.merge(extra)
 	SimCore.newMatch(Se, 1, {}, setup)
 	for t in range(30):
@@ -86,11 +86,11 @@ func _init() -> void:
 	ok(gentle, "the profiles follow climate.json's order; plains, forest, desert and mountains keep their old surfaces; grip/absorb/rough/furrow: %s" % ", ".join(named))
 
 	# --- generation 1 is bit for bit what it was (the same hashes as before this window)
-	var h7: String = run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false}, 180)
-	var h3: String = run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false}, 180)
-	var h25: String = run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false}, 120)
-	var h11: String = run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false}, 180)
-	var hh: String = run({"intro": false}, 180)
+	var h7: String = run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)
+	var h3: String = run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false, "horde": false}, 180)
+	var h25: String = run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false, "horde": false}, 120)
+	var h11: String = run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)
+	var hh: String = run({"intro": false, "horde": false}, 180)
 	var Ht := turn_match({})
 	var ht: String = "n=%d %s" % [int(Ht.epoch.n), str(SimHash.stateHash(Ht).gameplay)]
 	print("   gen 1 hashes (for a re-pin): planet7/2400 %s, planet3/1200 %s, planet25/4800 %s, planet11/2400 %s, handmade %s, turn %s" % [h7, h3, h25, h11, hh, ht])
@@ -104,7 +104,7 @@ func _init() -> void:
 	var pick: int = -1
 	for touch in range(0, 16):
 		var Sx := SimCore.createSim()
-		SimCore.newMatch(Sx, 1, {}, {"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+		SimCore.newMatch(Sx, 1, {}, {"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 		if Sx.trees.size() >= 25 and S2 == null:
 			S2 = Sx
 			pick = touch
@@ -128,7 +128,7 @@ func _init() -> void:
 	ok(trees_on_treed_ground(S2), "every tree stands on dry, treed ground of its column's fine biome, at a height inside that biome's range")
 	var hashA: String = str(SimHash.stateHash(S2).gameplay)
 	var S2b := SimCore.createSim()
-	SimCore.newMatch(S2b, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(S2b, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	ok(hashA == str(SimHash.stateHash(S2b).gameplay) and S2.trees.size() == S2b.trees.size(), "a gen 2 match is a pure function of its setup (the same hash and trees twice)")
 	for t in range(240):
 		SimCore.step(S2)
@@ -152,7 +152,7 @@ func _init() -> void:
 
 	# --- synthetic ground: one block of each fine biome, to read the multipliers out of contact and cover
 	var Sy := SimCore.createSim()
-	SimCore.newMatch(Sy, 1, {}, {"intro": false})   # the hand-made world, then its biome columns are replaced below
+	SimCore.newMatch(Sy, 1, {}, {"intro": false, "horde": false})   # the hand-made world, then its biome columns are replaced below
 	var NCy: int = SimConst.NC   # the hand-made world's 4,800 (the ring above had 2,400)
 	var pcs := PackedByteArray()
 	pcs.resize(NCy)
@@ -210,7 +210,7 @@ func _init() -> void:
 	var roughOk: bool = true
 	var roughNote: String = ""
 	var Sr := SimCore.createSim()
-	SimCore.newMatch(Sr, 1, {}, {"intro": false})
+	SimCore.newMatch(Sr, 1, {}, {"intro": false, "horde": false})
 	Sr.base.fill(120.0)
 	Sr.deform.fill(0.0)
 	Sr.rubble.fill(0.0)
@@ -280,15 +280,15 @@ func _init() -> void:
 	ok(nc != null and (nc.b == "forest" or nc.b == "mountains" or nc.b == "ocean"), "the cover finder on gen 2 ground names a forest, a mountain or the ocean from its cover profiles: %s" % str(nc))
 	# the stale-fine guard: a hand-made match after a gen 2 one has no fine ground
 	var Sh2 := SimCore.createSim()
-	SimCore.newMatch(Sh2, 1, {}, {"intro": false})
+	SimCore.newMatch(Sh2, 1, {}, {"intro": false, "horde": false})
 	ok(WorldBiomes.fineCols.size() == 0 and not WorldGround.live(), "a hand-made match built after a gen 2 one starts with no fine columns (newMatch clears them), so live() is false")
 	var Sg1 := SimCore.createSim()
-	SimCore.newMatch(Sg1, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "intro": false})
+	SimCore.newMatch(Sg1, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	ok(WorldBiomes.fineCols.size() == 0 and Sg1.trees.size() == 0 and WorldClimate.genNow() == 1, "a gen 1 planet match after a gen 2 one resets the fine columns, has no trees and the data's generation")
 
 	# --- trees and props are pure functions
 	var Sp := SimCore.createSim()
-	SimCore.newMatch(Sp, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(Sp, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	var fcp: PackedByteArray = WorldBiomes.fineCols
 	var pcp: PackedByteArray = WorldBiomes.planetCols
 	var ta: Array = WorldGround.layTrees(fcp, pcp, Sp.base, 12345)
@@ -317,7 +317,7 @@ func _init() -> void:
 
 	# --- what it does to a fight: the same two launches over flat ground of each fine biome in turn
 	var Sf := SimCore.createSim()
-	SimCore.newMatch(Sf, 1, {}, {"intro": false})
+	SimCore.newMatch(Sf, 1, {}, {"intro": false, "horde": false})
 	var NCf: int = SimConst.NC
 	Sf.base.fill(120.0)
 	Sf.deform.fill(0.0)

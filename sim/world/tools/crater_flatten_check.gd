@@ -12,7 +12,7 @@ extends "res://sim/world/tools/check_base.gd"
 # --clipped-floor puts the old limits back (the lift cut too): those rows must fail, as they do with --negative-control.
 var fails: int = 0
 var negative: bool = false
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
 
 
 func ok(c: bool, w: String) -> void:

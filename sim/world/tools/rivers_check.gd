@@ -15,7 +15,7 @@ func setup(sd: int, touch: int, turn: bool = false) -> Dictionary:
 	var arena: Dictionary = {"cols": 2400}
 	if turn:
 		arena["turn"] = true
-	return {"planet": sd, "touch": touch, "arena": arena, "planetGen": 2, "intro": false}
+	return {"planet": sd, "touch": touch, "arena": arena, "planetGen": 2, "intro": false, "horde": false}
 
 
 func fresh(setup_: Dictionary) -> SimState:

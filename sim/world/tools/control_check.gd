@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
 
 func world(fine: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	var nc: int = SimConst.NC
 	S.base.fill(120.0)
 	S.deform.fill(0.0)
@@ -86,7 +86,7 @@ func _init() -> void:
 	ok(same, "journeyControl is a pure function: the same twice on plains, ice and wetland")
 	# a hand-made gen 1 world: no profile, the reference run is the real one
 	var S1 := SimCore.createSim()
-	SimCore.newMatch(S1, 1, {}, {"intro": false})
+	SimCore.newMatch(S1, 1, {}, {"intro": false, "horde": false})
 	var h: Dictionary = WorldContact.journeyControl(S1, WorldContact.launchBody(30000.0, 400.0, 3000.0, -800.0, 1.0, 2.0))
 	ok(h.ctrl == h.ticks and absf(float(h.skate)) < 1.0e-9, "on a gen 1 world control returns at the stop, no skate (the same two runs)")
 	print("CONTROL: %d check(s) failed" % fails)

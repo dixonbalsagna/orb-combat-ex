@@ -60,7 +60,7 @@ func _init() -> void:
 		WorldClimate.useGen(3)
 		WorldPlanet.forget()
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 5, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+		SimCore.newMatch(S, 5, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 		S.out.fx.clear()
 		var NC: int = SimConst.NC
 		var coasts: Array = []   # [the land column next to the sea, +1 or -1 toward land]

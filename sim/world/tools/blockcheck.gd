@@ -8,7 +8,7 @@ func ok(c: bool, w: String) -> void:
 		fails += 1
 func fresh() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	S.out.fx.clear()
 	return S
 func isolate(S: SimState, b) -> void:

@@ -19,7 +19,7 @@ func ok(c: bool, what: String) -> void:
 
 func _match(setup: Dictionary) -> SimState:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"intro": false}
+	var su: Dictionary = {"intro": false, "horde": false}
 	su.merge(setup)
 	SimCore.newMatch(S, 1, {}, su)
 	S.out.fx.clear()

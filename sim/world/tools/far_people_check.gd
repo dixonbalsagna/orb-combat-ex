@@ -22,7 +22,7 @@ func _match(people: bool, anguish: bool) -> SimState:
 	d["plans"]["farReach"] = 100.0
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 1, "planetGen": 3})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
 	return S
 
 

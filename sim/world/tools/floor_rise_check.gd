@@ -18,7 +18,7 @@ func ok(cond: bool, what: String) -> void:
 
 func _match(dash: bool) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": 3, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "power": true, "dash": dash})
+	SimCore.newMatch(S, 1, {}, {"planet": 3, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false, "power": true, "dash": dash})
 	return S
 
 

@@ -28,11 +28,11 @@ func _play(planet: int) -> PackedFloat64Array:
 	WorldPlan._memo.clear()
 	WorldPlanet.forget()
 	var first := SimCore.createSim()
-	SimCore.newMatch(first, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(first, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	_step(first, 5)
 	SimCore.dispose(first)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 	for f in S.fighters:
 		f.y = 3000.0
 	_step(S, 10)

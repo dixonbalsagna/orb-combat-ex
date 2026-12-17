@@ -74,7 +74,7 @@ func _initialize() -> void:
 	WorldClimate.useGen(3)
 	for flat in [false, true]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3})
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
 		for t in range(5):
 			SimCore.step(S)
 		WorldCraters.setFlatten(flat)

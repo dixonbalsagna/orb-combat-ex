@@ -17,7 +17,7 @@ func _match(planet: int, touch: int) -> SimState:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	return S
 
 

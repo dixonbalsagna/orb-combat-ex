@@ -90,7 +90,7 @@ func _matchHash(gen: int) -> Array:
 	WorldField.forget()
 	WorldField.subGenOverride = gen
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3})
+	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
 	for t in range(900):
 		SimCore.step(S)
 	var F = WorldField.of(WorldPlanet.make(7))

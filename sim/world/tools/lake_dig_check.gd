@@ -38,7 +38,7 @@ func _read(planet: int, touch: int, spill: int, dig: int) -> Dictionary:
 	WorldWaterRec.digEdgeAliases = 0
 	var S := SimCore.createSim()
 	var t0: int = Time.get_ticks_msec()
-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
 	var ms: int = Time.get_ticks_msec() - t0
 	var P := WorldPlanet.make(planet)
 	var F: WorldField.Field = WorldField.of(P)
@@ -148,7 +148,7 @@ func _buildings(planet: int, touch: int, dig: int, trim: float = 8.0) -> Array:
 	WorldFieldCache.enabledOverride = 0
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
 	var wet: int = 0
 	var worst: float = 0.0
 	var n: int = 0

@@ -12,7 +12,7 @@ extends "res://sim/world/tools/check_base.gd"
 #   square     at a 0 degree turn every footprint is square and the reads give the square box's own sums, to the bit
 # --negative-control puts every footprint back to square after the turn: the turned rows must fail.
 
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "depth": true}   # depth on: the contact rule that stops a fighter at a face
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "depth": true}   # depth on: the contact rule that stops a fighter at a face
 const TURNS: Array = [30.0, 45.0, 90.0, -60.0]
 const BAND: float = 3000.0
 const PER: int = 14             # buildings tried a turn

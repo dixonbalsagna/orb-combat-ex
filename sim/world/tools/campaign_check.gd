@@ -261,7 +261,7 @@ func _init() -> void:
 	ok(share >= 0.40 and share <= 0.60, "the ring turns in %.0f%% of %d columns (both generations, 6 planets, 2 rings, columns 1 to 4): Game Design's target is 40 to 60%% (minGain %.2f, bonus %.2f)" % [100.0 * share, colsN, WorldCampaign.K_TURN_GAIN, WorldCampaign.K_TURN_BONUS])
 	WorldClimate.useGen(1)
 	# the planet's wounds: place state only
-	var S0 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
+	var S0 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	var pl: int = -1
 	var cnt: Dictionary = {}
 	for b in S0.buildings:
@@ -282,9 +282,9 @@ func _init() -> void:
 	ok(w1[str(pl)] == 3 and w1["999"] == 1 and WorldCampaign.mergeWear(w0, {})[str(pl)] == 2, "the run's place state keeps the worse band of each place and nothing is healed")
 	var stand: PackedByteArray = WorldCampaign.standingOf(P7, w1)
 	ok(stand[pl] == 0 and WorldCampaign.damagedOf(w1).has(pl) and stand.size() == P7.n and stand.count(0) == 1, "a fallen place (band 3) is not standing for the ring picker, and the hurt ones are listed")
-	var plain := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
-	var worn := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "wear": {str(pl): 2}})
-	var worn2 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "wear": {str(pl): 2}})
+	var plain := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+	var worn := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false, "wear": {str(pl): 2}})
+	var worn2 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false, "wear": {str(pl): 2}})
 	var fallen: int = 0
 	var hpDown: bool = true
 	for i in range(plain.buildings.size()):
@@ -302,12 +302,12 @@ func _init() -> void:
 	ok(worn.world.casualties == 0.0 and worn.world.structuresLost == 0.0 and worn.world.pop0 < plain.world.pop0 and worn.world.pop0 >= 1.0, "the wear is no casualty and no loss of the stage: the people who are gone leave the stage's count (%.0f of %.0f)" % [worn.world.pop0, plain.world.pop0])
 	ok(str(SimHash.stateHash(worn).gameplay) == str(SimHash.stateHash(worn2).gameplay) and str(SimHash.stateHash(worn).gameplay) != str(SimHash.stateHash(plain).gameplay), "the same wear lays the same stage, and a worn stage is not a fresh one")
 	WorldCampaign.setOn(false)
-	var off := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "wear": {str(pl): 2}})
+	var off := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false, "wear": {str(pl): 2}})
 	ok(str(SimHash.stateHash(off).gameplay) == str(SimHash.stateHash(worn).gameplay), "the setup is the switch: with World's own flag off a setup's wear is laid the same (the campaign's one switch is data/fight/campaign.json's, read by its host)")
 	WorldCampaign.setOn(true)
 	# the turn in a running sim: the campaign's bearing, the fight's machinery, no count against the fight's four
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})
 	for t in range(30):
 		SimCore.step(S)
 	var px: float = 0.5 * (S.fighters[0].x + S.fighters[1].x)

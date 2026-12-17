@@ -1,0 +1,2005 @@
+diff --git a/sim/world/tools/after_check.gd b/sim/world/tools/after_check.gd
+index faf6374d..3caf02ea 100644
+--- a/sim/world/tools/after_check.gd
++++ b/sim/world/tools/after_check.gd
+@@ -23,7 +23,7 @@ func fid(name: String) -> int:
+ ## A flat gen 2 world: the sea on columns 0 to 299 (floor at -300), plains at 30 from there on.
+ func world() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	var nc: int = SimConst.NC
+ 	S.base.fill(30.0)
+ 	for i in range(300):
+@@ -106,7 +106,7 @@ func _init() -> void:
+ 	WorldAfter.K_ON = true
+ 	ok(h(S0) == h0, "on, nothing laid: the same hash")
+ 	var Sz := SimCore.createSim()
+-	SimCore.newMatch(Sz, 1, {}, {"intro": false})
++	SimCore.newMatch(Sz, 1, {}, {"intro": false, "horde": false})
+ 	ok(Sz.aftermath.size() == SimConst.NC and Sz.aftermathT.size() == SimConst.NC and Sz.aftermathJobs.is_empty(), "on: a match's state is sized at its start (hand-made world), and no job runs")
+ 	var vz: Array = SimHash.collect(Sz, "gameplay")
+ 	ok(float(vz[vz.size() - 1]) == 0.0 and float(vz[vz.size() - 2]) == 0.0, "on, nothing set: the hash vector ends in two zeros")
+@@ -385,7 +385,7 @@ func _fire_hash() -> String:
+ 
+ func _play(seed: int, ticks: int) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	for t in range(ticks):
+ 		SimCore.step(S)
+ 		S.out.fx.clear()
+diff --git a/sim/world/tools/arena_check.gd b/sim/world/tools/arena_check.gd
+index d69af7bf..ec1c038b 100644
+--- a/sim/world/tools/arena_check.gd
++++ b/sim/world/tools/arena_check.gd
+@@ -124,12 +124,12 @@ func _init() -> void:
+ 	ok(latN >= 3 and latOk == latN, "a place's lateral offset from the ring is its distance to the ring (%d of %d places within 6,000 units)" % [latOk, latN])
+ 	SimConst.setArena(SimConst.PLANET_NC)
+ 	# --- a match on each size
+-	var base: Dictionary = play({"planet": 7, "touch": 3}, 1, 600)
+-	var whole: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": 4800}}, 1, 600)
++	var base: Dictionary = play({"planet": 7, "touch": 3, "horde": false}, 1, 600)
++	var whole: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)
+ 	ok(base.hash == whole.hash and whole.cols == 4800, "an arena of 4,800 columns plays the same as none (hash %s)" % base.hash.substr(0, 8))
+ 	for cols in [2400, 1600, 1200, 600]:
+-		var r1: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}}, 1, ticks)
+-		var r2: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}}, 1, ticks)
++		var r1: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)
++		var r2: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)
+ 		ok(r1.cols == cols and r1.base == cols and r1.deform == cols and r1.inside and r1.bld > 0 and r1.hash == r2.hash, "a %d-column match: %d buildings, %.0f people, every building and fighter inside the world, %d ticks played, the same hash twice (%s)" % [cols, r1.bld, r1.pop, r1.tick, r1.hash.substr(0, 8)])
+ 	# a default match after a small one is the default world again (no stale static)
+ 	var after: Dictionary = play({}, 1, 600)
+@@ -140,19 +140,19 @@ func _init() -> void:
+ 	var guard_ok: bool = true
+ 	for bad in [{"cols": 599}, {"cols": 4802}, {"cols": 1201}, {"cols": 1204}, {"cols": 2402}, {"cols": "2400"}, {"cols": 2400.5}, {}, 7]:
+ 		var Sg := SimCore.createSim()
+-		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": bad})
++		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": bad, "horde": false})
+ 		if Sg.arenaCols != 4800 or SimConst.NC != 4800:
+ 			guard_ok = false
+ 	var Sn := SimCore.createSim()
+-	SimCore.newMatch(Sn, 1, {}, {"arena": {"cols": 1200}})   # no planet: the hand-made world is 4,800
++	SimCore.newMatch(Sn, 1, {}, {"arena": {"cols": 1200}, "horde": false})   # no planet: the hand-made world is 4,800
+ 	if Sn.arenaCols != 4800 or SimConst.NC != 4800:
+ 		guard_ok = false
+ 	FighterData.quiet = quiet0
+ 	ok(guard_ok, "a bad arena (under 600, over 4,800, odd, even but not a multiple of 8, a string, a fraction, no columns, not a dictionary, or no planet) is the planet's own 4,800")
+ 	var SA := SimCore.createSim()
+-	SimCore.newMatch(SA, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
++	SimCore.newMatch(SA, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	var SB := SimCore.createSim()
+-	SimCore.newMatch(SB, 2, {}, {"intro": false})
++	SimCore.newMatch(SB, 2, {}, {"intro": false, "horde": false})
+ 	for r in range(6):
+ 		for t in range(100):
+ 			SimCore.step(SA)
+@@ -161,11 +161,11 @@ func _init() -> void:
+ 	var ha: String = str(SimHash.stateHash(SA).gameplay)
+ 	var hb: String = str(SimHash.stateHash(SB).gameplay)
+ 	var SA2 := SimCore.createSim()
+-	SimCore.newMatch(SA2, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
++	SimCore.newMatch(SA2, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	for t in range(600):
+ 		SimCore.step(SA2)
+ 	var SB2 := SimCore.createSim()
+-	SimCore.newMatch(SB2, 2, {}, {"intro": false})
++	SimCore.newMatch(SB2, 2, {}, {"intro": false, "horde": false})
+ 	for t in range(600):
+ 		SimCore.step(SB2)
+ 	ok(ha == str(SimHash.stateHash(SA2).gameplay) and hb == str(SimHash.stateHash(SB2).gameplay) and SA.arenaCols == 2400 and SB.arenaCols == 4800, "a 2,400-column match and a default one stepped alternately 100 ticks at a time play as each plays alone (%s, %s)" % [ha.substr(0, 8), hb.substr(0, 8)])
+diff --git a/sim/world/tools/beam_grid_check.gd b/sim/world/tools/beam_grid_check.gd
+index c934a1fc..b1b703b8 100644
+--- a/sim/world/tools/beam_grid_check.gd
++++ b/sim/world/tools/beam_grid_check.gd
+@@ -31,7 +31,7 @@ func _duel(planet: int, touch: int, x: float, gap: float, off: bool, plays: bool
+ 	DirBeamPlay.setFrontForce(1)
+ 	DirBeamPlay.data()["enabled"] = plays
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true
+@@ -87,7 +87,7 @@ func _init() -> void:
+ 	WorldPlanet.forget()
+ 	SimCore.dispose(SimCore.createSim())
+ 	var probe := SimCore.createSim()
+-	SimCore.newMatch(probe, 12345, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(probe, 12345, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	var x0: float = probe.fighters[0].x
+ 	var cands: Array = []
+ 	for b in probe.buildings:
+diff --git a/sim/world/tools/blastcheck.gd b/sim/world/tools/blastcheck.gd
+index 3eb2bc49..8bb94a92 100644
+--- a/sim/world/tools/blastcheck.gd
++++ b/sim/world/tools/blastcheck.gd
+@@ -6,7 +6,7 @@ func ok(c: bool, w: String) -> void:
+ 		fails += 1
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ func _init() -> void:
+diff --git a/sim/world/tools/blockcheck.gd b/sim/world/tools/blockcheck.gd
+index bf4cb733..5f3a2fad 100644
+--- a/sim/world/tools/blockcheck.gd
++++ b/sim/world/tools/blockcheck.gd
+@@ -8,7 +8,7 @@ func ok(c: bool, w: String) -> void:
+ 		fails += 1
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ func isolate(S: SimState, b) -> void:
+diff --git a/sim/world/tools/box_turn_world_check.gd b/sim/world/tools/box_turn_world_check.gd
+index 148619fd..ca94b0cf 100644
+--- a/sim/world/tools/box_turn_world_check.gd
++++ b/sim/world/tools/box_turn_world_check.gd
+@@ -12,7 +12,7 @@ extends "res://sim/world/tools/check_base.gd"
+ #   square     at a 0 degree turn every footprint is square and the reads give the square box's own sums, to the bit
+ # --negative-control puts every footprint back to square after the turn: the turned rows must fail.
+ 
+-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "depth": true}   # depth on: the contact rule that stops a fighter at a face
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "depth": true}   # depth on: the contact rule that stops a fighter at a face
+ const TURNS: Array = [30.0, 45.0, 90.0, -60.0]
+ const BAND: float = 3000.0
+ const PER: int = 14             # buildings tried a turn
+diff --git a/sim/world/tools/brunt_check.gd b/sim/world/tools/brunt_check.gd
+index 6c53a1df..dd468dff 100644
+--- a/sim/world/tools/brunt_check.gd
++++ b/sim/world/tools/brunt_check.gd
+@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/burial_check.gd b/sim/world/tools/burial_check.gd
+index 5af65202..3ba22f6f 100644
+--- a/sim/world/tools/burial_check.gd
++++ b/sim/world/tools/burial_check.gd
+@@ -13,14 +13,14 @@ func ok(c: bool, w: String) -> void:
+ 
+ func gen2_match(sd: int, touch: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	return S
+ 
+ 
+ ## A real slam on the hand-made world: a special launch straight down (3200) over x, the pair put on the floor there and the rival 400 off, followed 240 ticks of the full step. The most embedT he has, and where he ends.
+ func slam(x: float, on: bool) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "v2": [true, true]})
+ 	WorldFill.setSurface(on)
+ 	WorldFill.setFloor(on)
+ 	DirInterrupt.data()["water"]["enabled"] = on
+@@ -78,7 +78,7 @@ func _init() -> void:
+ 	var half: float = WorldFill.wadeBelow() * 0.5
+ 	WorldFill.setFloor(false)
+ 	var H := SimCore.createSim()
+-	SimCore.newMatch(H, 1, {}, {"intro": false})
++	SimCore.newMatch(H, 1, {}, {"intro": false, "horde": false})
+ 	ok(WorldWater.burialOK(H, 100.0) and WorldWater.burialOK(H, 40000.0), "the floor off: a burial can start everywhere (the sea's too)")
+ 	var rings: int = 0
+ 	var marsh: int = 0
+@@ -150,7 +150,7 @@ func _init() -> void:
+ 		ok(seen == [true, true, true, false, false, false], "a lake column: a burial can start to 37 deep and not from 38 (%s)" % str(seen))
+ 	# --- the sea (rows 7 and 11): a burial needs the bed, so the beach to 37.5 deep and not the sea beyond
+ 	var H2 := SimCore.createSim()
+-	SimCore.newMatch(H2, 1, {}, {"intro": false})
++	SimCore.newMatch(H2, 1, {}, {"intro": false, "horde": false})
+ 	WorldFill.setFloor(true)
+ 	var openAll: bool = true
+ 	var openN: int = 0
+diff --git a/sim/world/tools/bury_check.gd b/sim/world/tools/bury_check.gd
+index 2704c221..993e4fd9 100644
+--- a/sim/world/tools/bury_check.gd
++++ b/sim/world/tools/bury_check.gd
+@@ -8,7 +8,7 @@ extends "res://sim/world/tools/check_base.gd"
+ # (WorldContact.buryRefused false): the burying rows must then fail.
+ var fails: int = 0
+ var negative: bool = false
+-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
+ const E_HARD: float = 20.6   # the energy of a tier 3 slam at speed 4000 here: its crater is 725 across the radius and 159 deep, deep enough to bury (a body is 75)
+ 
+ 
+diff --git a/sim/world/tools/bystanders_check.gd b/sim/world/tools/bystanders_check.gd
+index 88c1a03f..2e68d391 100644
+--- a/sim/world/tools/bystanders_check.gd
++++ b/sim/world/tools/bystanders_check.gd
+@@ -23,7 +23,7 @@ func ok(c: bool, msg: String) -> void:
+ 
+ func fresh(seed_: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {}, {"intro": false})
++	SimCore.newMatch(S, seed_, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/cache_warm_check.gd b/sim/world/tools/cache_warm_check.gd
+index f639e14b..50db249f 100644
+--- a/sim/world/tools/cache_warm_check.gd
++++ b/sim/world/tools/cache_warm_check.gd
+@@ -28,11 +28,11 @@ func _play(planet: int) -> PackedFloat64Array:
+ 	WorldPlan._memo.clear()
+ 	WorldPlanet.forget()
+ 	var first := SimCore.createSim()
+-	SimCore.newMatch(first, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": 2, "planetGen": 3, "intro": false})
++	SimCore.newMatch(first, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
+ 	_step(first, 5)
+ 	SimCore.dispose(first)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
+ 	for f in S.fighters:
+ 		f.y = 3000.0
+ 	_step(S, 10)
+diff --git a/sim/world/tools/calm_read_check.gd b/sim/world/tools/calm_read_check.gd
+index 3c19801d..799bb3a4 100644
+--- a/sim/world/tools/calm_read_check.gd
++++ b/sim/world/tools/calm_read_check.gd
+@@ -15,7 +15,7 @@ func turn(k: int, total: bool, ahead: int, ticks: int, gen: int = 2) -> Dictiona
+ 	WorldClimate.useGen(gen)
+ 	WorldRingPick.cfg().turn["warmTotal"] = 1 if total else 0
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "planetGen": gen, "intro": false, "horde": false})
+ 	for t in range(30):
+ 		SimCore.step(S)
+ 	S.T = 100.0
+diff --git a/sim/world/tools/campaign_check.gd b/sim/world/tools/campaign_check.gd
+index cedb9d20..d2d2206d 100644
+--- a/sim/world/tools/campaign_check.gd
++++ b/sim/world/tools/campaign_check.gd
+@@ -261,7 +261,7 @@ func _init() -> void:
+ 	ok(share >= 0.40 and share <= 0.60, "the ring turns in %.0f%% of %d columns (both generations, 6 planets, 2 rings, columns 1 to 4): Game Design's target is 40 to 60%% (minGain %.2f, bonus %.2f)" % [100.0 * share, colsN, WorldCampaign.K_TURN_GAIN, WorldCampaign.K_TURN_BONUS])
+ 	WorldClimate.useGen(1)
+ 	# the planet's wounds: place state only
+-	var S0 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
++	var S0 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	var pl: int = -1
+ 	var cnt: Dictionary = {}
+ 	for b in S0.buildings:
+@@ -282,9 +282,9 @@ func _init() -> void:
+ 	ok(w1[str(pl)] == 3 and w1["999"] == 1 and WorldCampaign.mergeWear(w0, {})[str(pl)] == 2, "the run's place state keeps the worse band of each place and nothing is healed")
+ 	var stand: PackedByteArray = WorldCampaign.standingOf(P7, w1)
+ 	ok(stand[pl] == 0 and WorldCampaign.damagedOf(w1).has(pl) and stand.size() == P7.n and stand.count(0) == 1, "a fallen place (band 3) is not standing for the ring picker, and the hurt ones are listed")
+-	var plain := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
+-	var worn := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "wear": {str(pl): 2}})
+-	var worn2 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "wear": {str(pl): 2}})
++	var plain := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
++	var worn := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false, "wear": {str(pl): 2}})
++	var worn2 := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false, "wear": {str(pl): 2}})
+ 	var fallen: int = 0
+ 	var hpDown: bool = true
+ 	for i in range(plain.buildings.size()):
+@@ -302,12 +302,12 @@ func _init() -> void:
+ 	ok(worn.world.casualties == 0.0 and worn.world.structuresLost == 0.0 and worn.world.pop0 < plain.world.pop0 and worn.world.pop0 >= 1.0, "the wear is no casualty and no loss of the stage: the people who are gone leave the stage's count (%.0f of %.0f)" % [worn.world.pop0, plain.world.pop0])
+ 	ok(str(SimHash.stateHash(worn).gameplay) == str(SimHash.stateHash(worn2).gameplay) and str(SimHash.stateHash(worn).gameplay) != str(SimHash.stateHash(plain).gameplay), "the same wear lays the same stage, and a worn stage is not a fresh one")
+ 	WorldCampaign.setOn(false)
+-	var off := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "wear": {str(pl): 2}})
++	var off := fresh({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false, "wear": {str(pl): 2}})
+ 	ok(str(SimHash.stateHash(off).gameplay) == str(SimHash.stateHash(worn).gameplay), "the setup is the switch: with World's own flag off a setup's wear is laid the same (the campaign's one switch is data/fight/campaign.json's, read by its host)")
+ 	WorldCampaign.setOn(true)
+ 	# the turn in a running sim: the campaign's bearing, the fight's machinery, no count against the fight's four
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})
+ 	for t in range(30):
+ 		SimCore.step(S)
+ 	var px: float = 0.5 * (S.fighters[0].x + S.fighters[1].x)
+diff --git a/sim/world/tools/collateral_check.gd b/sim/world/tools/collateral_check.gd
+index dac961cb..2cc216e3 100644
+--- a/sim/world/tools/collateral_check.gd
++++ b/sim/world/tools/collateral_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/control_check.gd b/sim/world/tools/control_check.gd
+index 7b957fa4..ffc31262 100644
+--- a/sim/world/tools/control_check.gd
++++ b/sim/world/tools/control_check.gd
+@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func world(fine: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	var nc: int = SimConst.NC
+ 	S.base.fill(120.0)
+ 	S.deform.fill(0.0)
+@@ -86,7 +86,7 @@ func _init() -> void:
+ 	ok(same, "journeyControl is a pure function: the same twice on plains, ice and wetland")
+ 	# a hand-made gen 1 world: no profile, the reference run is the real one
+ 	var S1 := SimCore.createSim()
+-	SimCore.newMatch(S1, 1, {}, {"intro": false})
++	SimCore.newMatch(S1, 1, {}, {"intro": false, "horde": false})
+ 	var h: Dictionary = WorldContact.journeyControl(S1, WorldContact.launchBody(30000.0, 400.0, 3000.0, -800.0, 1.0, 2.0))
+ 	ok(h.ctrl == h.ticks and absf(float(h.skate)) < 1.0e-9, "on a gen 1 world control returns at the stop, no skate (the same two runs)")
+ 	print("CONTROL: %d check(s) failed" % fails)
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index 17ebf9c8..d5837e5a 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -12,7 +12,7 @@ extends "res://sim/world/tools/check_base.gd"
+ # --clipped-floor puts the old limits back (the lift cut too): those rows must fail, as they do with --negative-control.
+ var fails: int = 0
+ var negative: bool = false
+-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
+ 
+ 
+ func ok(c: bool, w: String) -> void:
+diff --git a/sim/world/tools/craters_check.gd b/sim/world/tools/craters_check.gd
+index b4eba299..1f507de8 100644
+--- a/sim/world/tools/craters_check.gd
++++ b/sim/world/tools/craters_check.gd
+@@ -24,7 +24,7 @@ func fid(name: String) -> int:
+ ## A flat gen 2 world, as after_check's: the sea on columns 0 to 299 (floor at -300), plains at 30 from there on.
+ func world() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	var nc: int = SimConst.NC
+ 	S.base.fill(30.0)
+ 	for i in range(300):
+@@ -115,7 +115,7 @@ func _run(model: bool) -> void:
+ 	region(So, 600, 760, fid("wetland"))
+ 	ok(WorldCraters.shapeAt(So, 680.5 * COL).is_empty(), "off: a slam in a wetland reads no shape (today's bowl)")
+ 	var quick: bool = OS.get_cmdline_user_args().has("--quick")
+-	var cases: Array = [["the hand-made world", {"intro": false}], ["a gen 1 planet", {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false}], ["a gen 2 planet", {"planet": 3, "touch": 0, "planetGen": 2, "arena": {"cols": 2400}, "intro": false}]]
++	var cases: Array = [["the hand-made world", {"intro": false, "horde": false}], ["a gen 1 planet", {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false, "horde": false}], ["a gen 2 planet", {"planet": 3, "touch": 0, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}]]
+ 	var off: Array = []
+ 	for k in range(cases.size()):
+ 		off.append(run(cases[k][1], 2400 if k == 2 else 900) if not quick else [])
+diff --git a/sim/world/tools/deepencheck.gd b/sim/world/tools/deepencheck.gd
+index 8d0e70aa..a9bf8fd4 100644
+--- a/sim/world/tools/deepencheck.gd
++++ b/sim/world/tools/deepencheck.gd
+@@ -7,7 +7,7 @@ func ok(c: bool, w: String) -> void:
+ 		fails += 1
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ func _run(model: bool) -> void:
+diff --git a/sim/world/tools/demostart_check.gd b/sim/world/tools/demostart_check.gd
+index 2c38f561..b20e92aa 100644
+--- a/sim/world/tools/demostart_check.gd
++++ b/sim/world/tools/demostart_check.gd
+@@ -12,10 +12,10 @@ func ok(c: bool, w: String) -> void:
+ func _init() -> void:
+ 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
+ 	var S0 := SimCore.createSim()
+-	SimCore.newMatch(S0, 3, {}, {"intro": false})
++	SimCore.newMatch(S0, 3, {}, {"intro": false, "horde": false})
+ 	ok(S0.fighters[0].x == SimConst.START_X and S0.fighters[1].x == SimConst.START_X + SimConst.START_GAP, "the default start is START_X (%.0f) and the gap as before" % S0.fighters[0].x)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 3, {}, {"intro": false, "start": "crossing"})
++	SimCore.newMatch(S, 3, {}, {"intro": false, "horde": false, "start": "crossing"})
+ 	var mid: float = (S.fighters[0].x + S.fighters[1].x) * 0.5
+ 	var c: Array = WorldLanes.crossingNear(S, mid, 0.0, 200.0)
+ 	ok(c.size() == 3, "a crossing lies within 200 units of the pair's middle (x %.0f, crossing %s)" % [mid, str(c)])
+diff --git a/sim/world/tools/density_check.gd b/sim/world/tools/density_check.gd
+index a405d141..2ee29dfc 100644
+--- a/sim/world/tools/density_check.gd
++++ b/sim/world/tools/density_check.gd
+@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func match_for(planet: int, touch: int, cols: int, gen: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": cols}, "planetGen": gen, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": cols}, "planetGen": gen, "intro": false, "horde": false})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/depthreads_check.gd b/sim/world/tools/depthreads_check.gd
+index 6d758560..207b927a 100644
+--- a/sim/world/tools/depthreads_check.gd
++++ b/sim/world/tools/depthreads_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ func _init() -> void:
+ 	WorldPin.arena()   # GW1b: this check tests the hand-made arena lanes (data/biomes/world.json mode is planet now: no crossing at x 46,599); WorldPin sets it in memory
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	var BH: float = 75.0
+ 	var rx: float = WorldLanes.body()[0]
+ 	var rz: float = WorldLanes.body()[2]
+diff --git a/sim/world/tools/dials_check.gd b/sim/world/tools/dials_check.gd
+index cb97b6c4..b2a82a1f 100644
+--- a/sim/world/tools/dials_check.gd
++++ b/sim/world/tools/dials_check.gd
+@@ -137,7 +137,7 @@ func _init() -> void:
+ 		WorldDials.use(_setup(cfg[0], cfg[1], cfg[2]))
+ 		WorldClimate.useGen(3)
+ 		var S := SimCore.createSim()
+-		var su: Dictionary = {"intro": false, "planet": CORNER_SEED, "touch": 0, "planetGen": 3, "arena": {"cols": 4800}}
++		var su: Dictionary = {"intro": false, "horde": false, "planet": CORNER_SEED, "touch": 0, "planetGen": 3, "arena": {"cols": 4800}}
+ 		su.merge(_setup(cfg[0], cfg[1], cfg[2]))
+ 		SimCore.newMatch(S, 1, {"p1": false, "p2": false}, su)
+ 		ok(S.planetRing.has("seed") and S.buildings.size() > 0, "corner %d,%d,%d: the match plays the planet, %d structures on its ring" % [cfg[0], cfg[1], cfg[2], S.buildings.size()])
+diff --git a/sim/world/tools/directcheck.gd b/sim/world/tools/directcheck.gd
+index 44d53cef..7e9a78df 100644
+--- a/sim/world/tools/directcheck.gd
++++ b/sim/world/tools/directcheck.gd
+@@ -7,7 +7,7 @@ func ok(c: bool, w: String) -> void:
+ 		fails += 1
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ func sig(b) -> float:
+diff --git a/sim/world/tools/epoch_check.gd b/sim/world/tools/epoch_check.gd
+index a1e6fa07..478b071e 100644
+--- a/sim/world/tools/epoch_check.gd
++++ b/sim/world/tools/epoch_check.gd
+@@ -15,7 +15,7 @@ func vclose(a: Array, b: Array, e: float = 1e-9) -> bool:
+ 
+ 
+ func setup(cols: int, turn: bool = true) -> Dictionary:
+-	return {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": turn}, "intro": false}
++	return {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": turn}, "intro": false, "horde": false}
+ 
+ 
+ func mid(S: SimState) -> float:
+@@ -115,7 +115,7 @@ func _init() -> void:
+ 	ok(geom and worstAngle < 0.02, "a turn keeps the pivot's column on the same point (a Whole, a Half and a Close ring) and turns the way the ring runs there by its bearing (worst error %.4f degrees); a Whole ring drifts its bearing" % worstAngle)
+ 	# --- the match
+ 	var S0 := SimCore.createSim()
+-	SimCore.newMatch(S0, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
++	SimCore.newMatch(S0, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	ok(S0.epoch == null, "with the turn off (the data's switch, no setup.arena.turn) there is no epoch")
+ 	var S := ready(2400)
+ 	ok(S.epoch != null and S.epoch.n == 0 and S.epoch.ring.cols == 2400, "setup.arena.turn gives the match an epoch on its ring")
+@@ -459,10 +459,10 @@ func _init() -> void:
+ 	# WorldWater.init is the water it was: the original laps, written out here, over a hand-made world and planet rings with and without sea
+ 	var waterOk: bool = true
+ 	var seaSeen: int = 0
+-	var cases: Array = [[{"intro": false}, 1]]
++	var cases: Array = [[{"intro": false, "horde": false}, 1]]
+ 	for pl2 in [1, 3, 5, 7, 11]:
+ 		for cc in [1200, 2400, 4800]:
+-			cases.append([{"planet": pl2, "touch": 3, "arena": {"cols": cc}, "intro": false}, pl2])
++			cases.append([{"planet": pl2, "touch": 3, "arena": {"cols": cc}, "intro": false, "horde": false}, pl2])
+ 	for cs in cases:
+ 		var Sw2 := SimCore.createSim()
+ 		SimCore.newMatch(Sw2, 1, {}, cs[0])
+diff --git a/sim/world/tools/everywhere_check.gd b/sim/world/tools/everywhere_check.gd
+index 1167db89..d3de33b6 100644
+--- a/sim/world/tools/everywhere_check.gd
++++ b/sim/world/tools/everywhere_check.gd
+@@ -18,7 +18,7 @@ func _match(planet: int, touch: int, on: bool) -> SimState:
+ 	WorldPlan.everywhereOverride = 1 if on else 0
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/far_people_check.gd b/sim/world/tools/far_people_check.gd
+index 0e3039a4..c8bcd89a 100644
+--- a/sim/world/tools/far_people_check.gd
++++ b/sim/world/tools/far_people_check.gd
+@@ -22,7 +22,7 @@ func _match(people: bool, anguish: bool) -> SimState:
+ 	d["plans"]["farReach"] = 100.0
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 1, "planetGen": 3})
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/far_streets_check.gd b/sim/world/tools/far_streets_check.gd
+index 9cdb63f1..9ab9e398 100644
+--- a/sim/world/tools/far_streets_check.gd
++++ b/sim/world/tools/far_streets_check.gd
+@@ -21,7 +21,7 @@ func _match(turned: bool) -> SimState:
+ 	WorldPlanet.forget()
+ 	WorldPlan.freeTurnOff = not turned
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/farsites_check.gd b/sim/world/tools/farsites_check.gd
+index 6bf5068a..f45b0403 100644
+--- a/sim/world/tools/farsites_check.gd
++++ b/sim/world/tools/farsites_check.gd
+@@ -99,9 +99,9 @@ func _init() -> void:
+ 	ok(f.has("s") and f.s.size() == f.h.size() and fm2.places(ring7, 30000.0).size() <= P7.n, "the map's field also returns the settlement under each sample (\"s\", same layout as \"h\"), and places() is farPlaces")
+ 	# --- the match's ring, in unhashed state
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	var Se := SimCore.createSim()
+-	SimCore.newMatch(Se, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false})
++	SimCore.newMatch(Se, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})
+ 	var same: bool = S.epoch == null and Se.epoch != null and not S.planetRing.is_empty() and S.planetRing.cols == 2400 and S.planetRing.seed == 7
+ 	for k in range(3):
+ 		if S.planetRing.c[k] != Se.epoch.ring.c[k] or S.planetRing.t[k] != Se.epoch.ring.t[k]:
+@@ -111,9 +111,9 @@ func _init() -> void:
+ 	S.planetRing = {}
+ 	ok(h0 == str(SimHash.stateHash(S).gameplay), "S.planetRing is not hashed")
+ 	var Sg := SimCore.createSim()
+-	SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 4800}, "intro": false})
++	SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 4800}, "intro": false, "horde": false})
+ 	var Sh := SimCore.createSim()
+-	SimCore.newMatch(Sh, 1, {}, {"intro": false})
++	SimCore.newMatch(Sh, 1, {}, {"intro": false, "horde": false})
+ 	ok(Sg.planetRing.cols == 4800 and Sh.planetRing.is_empty(), "a Whole ring's too (a great circle, 4,800 columns); the hand-made world has none")
+ 	# --- and it follows a turn
+ 	var before: Array = Se.epoch.ring.c.duplicate()
+diff --git a/sim/world/tools/field_check.gd b/sim/world/tools/field_check.gd
+index d3c8f495..b9cef73e 100644
+--- a/sim/world/tools/field_check.gd
++++ b/sim/world/tools/field_check.gd
+@@ -163,7 +163,7 @@ func _init() -> void:
+ 	for gen in [2, 3]:
+ 		var S := SimCore.createSim()
+ 		var t1: int = Time.get_ticks_usec()
+-		SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": gen, "intro": false})
++		SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": gen, "intro": false, "horde": false})
+ 		var ms: float = float(Time.get_ticks_usec() - t1) / 1000.0
+ 		res.append([S, ms])
+ 	var S2: SimState = res[0][0]
+@@ -225,9 +225,9 @@ func _init() -> void:
+ 		ok(hc != hd, "control: keyed by column index, the backwards ring lays other trees")
+ 	# the same match twice: the same state
+ 	var Sa := SimCore.createSim()
+-	SimCore.newMatch(Sa, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(Sa, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	var Sb := SimCore.createSim()
+-	SimCore.newMatch(Sb, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(Sb, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(ticks):
+ 		SimCore.step(Sa)
+ 		SimCore.step(Sb)
+diff --git a/sim/world/tools/field_crack_check.gd b/sim/world/tools/field_crack_check.gd
+index eae1f040..6dd6fd19 100644
+--- a/sim/world/tools/field_crack_check.gd
++++ b/sim/world/tools/field_crack_check.gd
+@@ -21,7 +21,7 @@ func _init() -> void:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(10):
+ 		SimCore.step(S)
+ 	var P := WorldPlanet.make(planet)
+@@ -61,7 +61,7 @@ func _init() -> void:
+ 	ok(S.crack[ca] < 0.01 or absf(SimWrap.sdx(float(ca) * SimConst.COL, float(mid2) * SimConst.COL)) < 600.0, "and the old line's columns no longer carry it in the air")
+ 	# the same cracks make the same hash
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(10):
+ 		SimCore.step(S2)
+ 	WorldCrater.carveSegment(S2, xa, xb, 6.0, true, 0.8)
+@@ -69,7 +69,7 @@ func _init() -> void:
+ 	ok(S2.storeHash == S.storeHash and S2.storeN == S.storeN, "the same slides make the same store hash")
+ 	# gen 2: never
+ 	var G := SimCore.createSim()
+-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	WorldCrater.carveSegment(G, 1000.0, 1300.0, 6.0, true, 0.8)
+ 	ok(G.storeN == 0, "a gen 2 slide never touches the store")
+ 	print("FIELDCRACK: %d check(s) failed" % fails)
+diff --git a/sim/world/tools/field_crater_check.gd b/sim/world/tools/field_crater_check.gd
+index 44936eb5..328745fe 100644
+--- a/sim/world/tools/field_crater_check.gd
++++ b/sim/world/tools/field_crater_check.gd
+@@ -40,7 +40,7 @@ func _init() -> void:
+ 	ok("store" in SimState.new() and "frame" in SimState.new(), "the state has the store's fields and a frame")
+ 	# gen 3, no frame: the crater is dug on the strip as ever and recorded in the store
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(20):
+ 		SimCore.step(S)
+ 	ok(S.storeN == 0, "a new gen 3 state starts with an empty store")
+@@ -70,7 +70,7 @@ func _init() -> void:
+ 	S.frame = null
+ 	# the same hash twice
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(20):
+ 		SimCore.step(S2)
+ 	WorldCrater.dig(S2, x, 8.0, S2.fighters[0], "impact")
+@@ -79,7 +79,7 @@ func _init() -> void:
+ 	ok(S2.storeHash == S.storeHash and S2.storeN == S.storeN, "the same digs make the same store hash")
+ 	# gen 2: the store is never touched
+ 	var G := SimCore.createSim()
+-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	for t in range(20):
+ 		SimCore.step(G)
+ 	var gx: float = SimWrap.wrap(G.fighters[0].x + 600.0)
+diff --git a/sim/world/tools/field_load_check.gd b/sim/world/tools/field_load_check.gd
+index 13cf79d6..efd27d0b 100644
+--- a/sim/world/tools/field_load_check.gd
++++ b/sim/world/tools/field_load_check.gd
+@@ -24,7 +24,7 @@ func _init() -> void:
+ 		if fn.ends_with(".wfc"):
+ 			DirAccess.remove_absolute(WorldFieldCache.dir() + fn)
+ 	WorldPlanet.forget()
+-	var setup := {"intro": false, "planet": planet, "planetGen": 3, "arena": {"cols": 2400}}
++	var setup := {"intro": false, "horde": false, "planet": planet, "planetGen": 3, "arena": {"cols": 2400}}
+ 	ok(not SimPlanetLoad.mayStart(setup), "a cold gen 3 planet may not start a match")
+ 	var was_strict: bool = SimPlanetLoad.strict
+ 	SimPlanetLoad.strict = true
+diff --git a/sim/world/tools/field_lot_check.gd b/sim/world/tools/field_lot_check.gd
+index de7548f2..71c8667b 100644
+--- a/sim/world/tools/field_lot_check.gd
++++ b/sim/world/tools/field_lot_check.gd
+@@ -38,7 +38,7 @@ func _init() -> void:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	var P := WorldPlanet.make(planet)
+ 	var R: float = P.R
+ 	var lots: Array = []
+diff --git a/sim/world/tools/field_plan_check.gd b/sim/world/tools/field_plan_check.gd
+index 7d4d418c..af30e638 100644
+--- a/sim/world/tools/field_plan_check.gd
++++ b/sim/world/tools/field_plan_check.gd
+@@ -122,7 +122,7 @@ func _init() -> void:
+ 			WorldPlan.alignOverride = 0 if on == 1 else -1
+ 			WorldPlanet.forget()
+ 			var M2 := SimCore.createSim()
+-			SimCore.newMatch(M2, 1, {}, {"planet": sp[0], "touch": sp[1], "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++			SimCore.newMatch(M2, 1, {}, {"planet": sp[0], "touch": sp[1], "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 			var pp: int = 0
+ 			for b in M2.buildings:
+ 				pp += int(b.pop)
+@@ -136,7 +136,7 @@ func _init() -> void:
+ 	for k in range(2):
+ 		WorldPlanet.forget()
+ 		var M := SimCore.createSim()
+-		SimCore.newMatch(M, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++		SimCore.newMatch(M, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 		for t in range(120):
+ 			SimCore.step(M)
+ 		hashes.append(str(SimHash.stateHash(M).gameplay))
+diff --git a/sim/world/tools/field_records_check.gd b/sim/world/tools/field_records_check.gd
+index bcfb9f5b..f89bea27 100644
+--- a/sim/world/tools/field_records_check.gd
++++ b/sim/world/tools/field_records_check.gd
+@@ -28,7 +28,7 @@ func _ring(planet: int, touch: int, rec: int) -> Dictionary:
+ 	WorldField.refineOverride = rec
+ 	var S := SimCore.createSim()
+ 	var t0: int = Time.get_ticks_usec()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+ 	var F: WorldField.Field = WorldField.of(WorldPlanet.make(planet))
+ 	return {"S": S, "F": F, "ms": ms}
+@@ -55,7 +55,7 @@ func _init() -> void:
+ 	# gen 2's exact ring
+ 	WorldPlanet.forget()
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	var NC: int = SimConst.NC
+ 	var exact: PackedFloat32Array = S2.base.duplicate()
+ 	var off: Dictionary = _ring(planet, touch, 0)
+diff --git a/sim/world/tools/field_scorch_check.gd b/sim/world/tools/field_scorch_check.gd
+index e42f14d7..a0b7ce87 100644
+--- a/sim/world/tools/field_scorch_check.gd
++++ b/sim/world/tools/field_scorch_check.gd
+@@ -30,7 +30,7 @@ func _init() -> void:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(10):
+ 		SimCore.step(S)
+ 	var P := WorldPlanet.make(planet)
+@@ -71,7 +71,7 @@ func _init() -> void:
+ 	var n: int = WorldStore.layScorch(S, func(xx: float) -> Array: return WorldPlan.pointAtX(P, circ2, xx, 0.0))
+ 	ok(n > 0 and S.scorch[SimConst.NC / 2] > 0.3, "after the turn the burn is under the new line where it was made (%d columns)" % n)
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(10):
+ 		SimCore.step(S2)
+ 	WorldCrater.scorch(S2, x, 3.0, "plain", S2.fighters[0], 0.0)
+@@ -82,7 +82,7 @@ func _init() -> void:
+ 	WorldCrater.scorch(S2, x2, 3.0, "plain", S2.fighters[0], 0.0)
+ 	ok(S2.storeHash == S.storeHash and S2.storeN == S.storeN, "the same beam makes the same store hash")
+ 	var G := SimCore.createSim()
+-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	WorldCrater.scorch(G, 1000.0, 3.0, "plain", G.fighters[0], 0.0)
+ 	ok(G.storeN == 0, "a gen 2 beam never touches the store")
+ 	print("FIELDSCORCH: %d check(s) failed" % fails)
+diff --git a/sim/world/tools/field_subcap_check.gd b/sim/world/tools/field_subcap_check.gd
+index b0751776..08fe11ec 100644
+--- a/sim/world/tools/field_subcap_check.gd
++++ b/sim/world/tools/field_subcap_check.gd
+@@ -90,7 +90,7 @@ func _matchHash(gen: int) -> Array:
+ 	WorldField.forget()
+ 	WorldField.subGenOverride = gen
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3})
++	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
+ 	for t in range(900):
+ 		SimCore.step(S)
+ 	var F = WorldField.of(WorldPlanet.make(7))
+diff --git a/sim/world/tools/field_trench_check.gd b/sim/world/tools/field_trench_check.gd
+index f59a0eb4..6da04e7e 100644
+--- a/sim/world/tools/field_trench_check.gd
++++ b/sim/world/tools/field_trench_check.gd
+@@ -27,7 +27,7 @@ func _init() -> void:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	for t in range(10):
+ 		SimCore.step(S)
+ 	var P := WorldPlanet.make(planet)
+@@ -53,7 +53,7 @@ func _init() -> void:
+ 	ok(absf(_sum(S, xc + 300.0, 500.0) - b2) < 1.0e-6, "with a frame the strip's groove is not dug (the store's trench is the ground)")
+ 	S.frame = null
+ 	var G := SimCore.createSim()
+-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	WorldCrater.carveSegment(G, 1000.0, 1300.0, 9.0, true, 0.8)
+ 	ok(G.storeN == 0, "a gen 2 slide never touches the store")
+ 	print("FIELDTRENCH: %d check(s) failed" % fails)
+diff --git a/sim/world/tools/field_water_check.gd b/sim/world/tools/field_water_check.gd
+index 0bfa595d..c62f8d27 100644
+--- a/sim/world/tools/field_water_check.gd
++++ b/sim/world/tools/field_water_check.gd
+@@ -16,7 +16,7 @@ func ok(cond: bool, what: String) -> void:
+ func _match(planet: int, touch: int) -> SimState:
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/fill_check.gd b/sim/world/tools/fill_check.gd
+index caa7dd51..ced2d430 100644
+--- a/sim/world/tools/fill_check.gd
++++ b/sim/world/tools/fill_check.gd
+@@ -21,7 +21,7 @@ func evs(S: SimState, type: String) -> Array:
+ ## A flat world: sea on columns 0 to 299 (the sea floor at -300), a plain at 30 from there on; the fine biome of every column `fine` (a gen 2 world), or none (the hand-made biomes).
+ func world(fine: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	var nc: int = SimConst.NC
+ 	S.base.fill(30.0)
+ 	for i in range(300):
+diff --git a/sim/world/tools/fire_check.gd b/sim/world/tools/fire_check.gd
+index ee46934e..ad51a0cb 100644
+--- a/sim/world/tools/fire_check.gd
++++ b/sim/world/tools/fire_check.gd
+@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/floor_check.gd b/sim/world/tools/floor_check.gd
+index 53f74359..5c3e5c8f 100644
+--- a/sim/world/tools/floor_check.gd
++++ b/sim/world/tools/floor_check.gd
+@@ -12,13 +12,13 @@ func ok(c: bool, w: String) -> void:
+ 
+ func gen2_match(sd: int, touch: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	return S
+ 
+ 
+ func hand_made() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/floor_rise_check.gd b/sim/world/tools/floor_rise_check.gd
+index 5a33f9ea..0dafd662 100644
+--- a/sim/world/tools/floor_rise_check.gd
++++ b/sim/world/tools/floor_rise_check.gd
+@@ -18,7 +18,7 @@ func ok(cond: bool, what: String) -> void:
+ 
+ func _match(dash: bool) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": 3, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "power": true, "dash": dash})
++	SimCore.newMatch(S, 1, {}, {"planet": 3, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false, "power": true, "dash": dash})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/gen2_state_check.gd b/sim/world/tools/gen2_state_check.gd
+index 4c932c8a..a6471833 100644
+--- a/sim/world/tools/gen2_state_check.gd
++++ b/sim/world/tools/gen2_state_check.gd
+@@ -38,11 +38,11 @@ func run_alone(setup: Dictionary, ticks: int) -> String:
+ func _init() -> void:
+ 	WorldPin.shipped(true)   # GW1a: the energy model and the dash stay on, as in Orb's build (this check passes with them on); the rest of the pin keeps the path main shipped before the data went on; docs/world/pins-and-the-model.md
+ 	# --- 1: the ring memo's key carries the generation. A gen 1 match on an explicit ring, a gen 2 match on the same ring, the gen 1 match again.
+-	var probe: SimState = mk({"planet": 7, "touch": 0, "arena": {"cols": 2400}, "intro": false})
++	var probe: SimState = mk({"planet": 7, "touch": 0, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	var ring: Dictionary = {"cols": 2400, "c": [hx(probe.planetRing.c[0]), hx(probe.planetRing.c[1]), hx(probe.planetRing.c[2])], "t": [hx(probe.planetRing.t[0]), hx(probe.planetRing.t[1]), hx(probe.planetRing.t[2])]}
+ 	WorldPlanet.forget()
+-	var g1: Dictionary = {"planet": 7, "arena": ring, "intro": false}
+-	var g2: Dictionary = {"planet": 7, "arena": ring, "planetGen": 2, "intro": false}
++	var g1: Dictionary = {"planet": 7, "arena": ring, "intro": false, "horde": false}
++	var g2: Dictionary = {"planet": 7, "arena": ring, "planetGen": 2, "intro": false, "horde": false}
+ 	var a0: String = run_alone(g1, 120)
+ 	var b0: String = run_alone(g2, 120)
+ 	var a1: String = run_alone(g1, 120)
+@@ -64,15 +64,15 @@ func _init() -> void:
+ 		SimCore.step(B2)
+ 		SimCore.step(A2)
+ 	ok(hash_of(A2) == a0 and hash_of(B2) == b0, "the same with the gen 2 built first and the other order of stepping")
+-	var T1: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
+-	var T0: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "intro": false})
++	var T1: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": false})
++	var T0: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})
+ 	ok(T1.planetGen == 2 and T0.planetGen == 0 and T1.fineCols.size() == SimConst.NC and T0.fineCols.size() == 0, "each match keeps its own generation and fine columns in its state (gen %d and %d)" % [T1.planetGen, T0.planetGen])
+ 	WorldClimate.useGen(0)
+ 
+ 	# --- 3: lakes
+ 	var L: SimState = null
+ 	for touch in [1, 0, 2]:
+-		var Sx: SimState = mk({"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++		var Sx: SimState = mk({"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 		if Sx.planetRing.get("lakes", []).size() > 0:
+ 			L = Sx
+ 			break
+@@ -131,7 +131,7 @@ func _init() -> void:
+ 				elif WorldTerrain.seaAt(L, xs6):
+ 					shallowNot = false
+ 		ok(deepSea and shallowNot, "in a gen 2 match a lake column deep enough to hide in is sea to WorldTerrain.seaAt, a shallower one is not")
+-		var Sg: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400}, "intro": false})
++		var Sg: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 		var anySea: bool = false
+ 		for i6 in range(SimConst.NC):
+ 			if WorldTerrain.seaAt(Sg, (float(i6) + 0.5) * SimConst.COL) and Sg.base[i6] >= WorldWater.RESERVOIR_BASE:
+@@ -156,7 +156,7 @@ func _init() -> void:
+ 			ok(SimHiding.lineOfSight(L, hun, tgt) or WorldTerrain.groundY(L, xt - 300.0) > hun.y + 40.0, "a fighter low in a deep lake is not out of sight because of the water (line of sight reads the ground only)")
+ 
+ 	# --- the turn keeps the lakes of the kept core
+-	var T: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
++	var T: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": false})
+ 	var before: Array = T.planetRing.lakes.duplicate(true)
+ 	var waterBefore: PackedFloat32Array = T.water.duplicate()
+ 	for t in range(30):
+@@ -205,7 +205,7 @@ func _init() -> void:
+ 	ok(intact, "every carried or planted lake is wet over all of its columns after the swap")
+ 
+ 	# --- the turn's preparation is spread: the largest step of the assembly, ticks to ready
+-	var T2: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
++	var T2: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": false})
+ 	for t in range(30):
+ 		SimCore.step(T2)
+ 	T2.T = 100.0
+diff --git a/sim/world/tools/globe_check.gd b/sim/world/tools/globe_check.gd
+index ad67c578..bb9a72ba 100644
+--- a/sim/world/tools/globe_check.gd
++++ b/sim/world/tools/globe_check.gd
+@@ -7,7 +7,7 @@ extends "res://sim/world/tools/check_base.gd"
+ # is behind its switch; and a peer that rolls back reads the same ground, column by column, as one that did not. --negative-control takes the shaft cap's relief away: the checks must then fail.
+ var fails: int = 0
+ var negative: bool = false
+-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
+ const E_BASE: float = (356.0 / 160.0) * (356.0 / 160.0)   # a base blow: its crater is 356 units across the radius
+ 
+ 
+diff --git a/sim/world/tools/ground_check.gd b/sim/world/tools/ground_check.gd
+index 3946ce7f..a5cdd1d0 100644
+--- a/sim/world/tools/ground_check.gd
++++ b/sim/world/tools/ground_check.gd
+@@ -31,7 +31,7 @@ func run(setup: Dictionary, ticks: int) -> String:
+ 
+ func turn_match(extra: Dictionary) -> SimState:
+ 	var Se := SimCore.createSim()
+-	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false}
++	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false}
+ 	setup.merge(extra)
+ 	SimCore.newMatch(Se, 1, {}, setup)
+ 	for t in range(30):
+@@ -86,11 +86,11 @@ func _init() -> void:
+ 	ok(gentle, "the profiles follow climate.json's order; plains, forest, desert and mountains keep their old surfaces; grip/absorb/rough/furrow: %s" % ", ".join(named))
+ 
+ 	# --- generation 1 is bit for bit what it was (the same hashes as before this window)
+-	var h7: String = run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false}, 180)
+-	var h3: String = run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false}, 180)
+-	var h25: String = run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false}, 120)
+-	var h11: String = run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false}, 180)
+-	var hh: String = run({"intro": false}, 180)
++	var h7: String = run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)
++	var h3: String = run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false, "horde": false}, 180)
++	var h25: String = run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false, "horde": false}, 120)
++	var h11: String = run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)
++	var hh: String = run({"intro": false, "horde": false}, 180)
+ 	var Ht := turn_match({})
+ 	var ht: String = "n=%d %s" % [int(Ht.epoch.n), str(SimHash.stateHash(Ht).gameplay)]
+ 	print("   gen 1 hashes (for a re-pin): planet7/2400 %s, planet3/1200 %s, planet25/4800 %s, planet11/2400 %s, handmade %s, turn %s" % [h7, h3, h25, h11, hh, ht])
+@@ -104,7 +104,7 @@ func _init() -> void:
+ 	var pick: int = -1
+ 	for touch in range(0, 16):
+ 		var Sx := SimCore.createSim()
+-		SimCore.newMatch(Sx, 1, {}, {"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++		SimCore.newMatch(Sx, 1, {}, {"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 		if Sx.trees.size() >= 25 and S2 == null:
+ 			S2 = Sx
+ 			pick = touch
+@@ -128,7 +128,7 @@ func _init() -> void:
+ 	ok(trees_on_treed_ground(S2), "every tree stands on dry, treed ground of its column's fine biome, at a height inside that biome's range")
+ 	var hashA: String = str(SimHash.stateHash(S2).gameplay)
+ 	var S2b := SimCore.createSim()
+-	SimCore.newMatch(S2b, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(S2b, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	ok(hashA == str(SimHash.stateHash(S2b).gameplay) and S2.trees.size() == S2b.trees.size(), "a gen 2 match is a pure function of its setup (the same hash and trees twice)")
+ 	for t in range(240):
+ 		SimCore.step(S2)
+@@ -152,7 +152,7 @@ func _init() -> void:
+ 
+ 	# --- synthetic ground: one block of each fine biome, to read the multipliers out of contact and cover
+ 	var Sy := SimCore.createSim()
+-	SimCore.newMatch(Sy, 1, {}, {"intro": false})   # the hand-made world, then its biome columns are replaced below
++	SimCore.newMatch(Sy, 1, {}, {"intro": false, "horde": false})   # the hand-made world, then its biome columns are replaced below
+ 	var NCy: int = SimConst.NC   # the hand-made world's 4,800 (the ring above had 2,400)
+ 	var pcs := PackedByteArray()
+ 	pcs.resize(NCy)
+@@ -210,7 +210,7 @@ func _init() -> void:
+ 	var roughOk: bool = true
+ 	var roughNote: String = ""
+ 	var Sr := SimCore.createSim()
+-	SimCore.newMatch(Sr, 1, {}, {"intro": false})
++	SimCore.newMatch(Sr, 1, {}, {"intro": false, "horde": false})
+ 	Sr.base.fill(120.0)
+ 	Sr.deform.fill(0.0)
+ 	Sr.rubble.fill(0.0)
+@@ -280,15 +280,15 @@ func _init() -> void:
+ 	ok(nc != null and (nc.b == "forest" or nc.b == "mountains" or nc.b == "ocean"), "the cover finder on gen 2 ground names a forest, a mountain or the ocean from its cover profiles: %s" % str(nc))
+ 	# the stale-fine guard: a hand-made match after a gen 2 one has no fine ground
+ 	var Sh2 := SimCore.createSim()
+-	SimCore.newMatch(Sh2, 1, {}, {"intro": false})
++	SimCore.newMatch(Sh2, 1, {}, {"intro": false, "horde": false})
+ 	ok(WorldBiomes.fineCols.size() == 0 and not WorldGround.live(), "a hand-made match built after a gen 2 one starts with no fine columns (newMatch clears them), so live() is false")
+ 	var Sg1 := SimCore.createSim()
+-	SimCore.newMatch(Sg1, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "intro": false})
++	SimCore.newMatch(Sg1, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	ok(WorldBiomes.fineCols.size() == 0 and Sg1.trees.size() == 0 and WorldClimate.genNow() == 1, "a gen 1 planet match after a gen 2 one resets the fine columns, has no trees and the data's generation")
+ 
+ 	# --- trees and props are pure functions
+ 	var Sp := SimCore.createSim()
+-	SimCore.newMatch(Sp, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(Sp, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	var fcp: PackedByteArray = WorldBiomes.fineCols
+ 	var pcp: PackedByteArray = WorldBiomes.planetCols
+ 	var ta: Array = WorldGround.layTrees(fcp, pcp, Sp.base, 12345)
+@@ -317,7 +317,7 @@ func _init() -> void:
+ 
+ 	# --- what it does to a fight: the same two launches over flat ground of each fine biome in turn
+ 	var Sf := SimCore.createSim()
+-	SimCore.newMatch(Sf, 1, {}, {"intro": false})
++	SimCore.newMatch(Sf, 1, {}, {"intro": false, "horde": false})
+ 	var NCf: int = SimConst.NC
+ 	Sf.base.fill(120.0)
+ 	Sf.deform.fill(0.0)
+diff --git a/sim/world/tools/ground_props_check.gd b/sim/world/tools/ground_props_check.gd
+index 6bc1e941..7fac18d0 100644
+--- a/sim/world/tools/ground_props_check.gd
++++ b/sim/world/tools/ground_props_check.gd
+@@ -287,13 +287,13 @@ func _init() -> void:
+ 
+ 	# --- a real gen 2 planet (seed 8, touch 3: berg cells, savanna and beach), and the worlds that have no fine ground
+ 	var S := SimState.new()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	WorldGround.K_PROVISIONAL = true
+ 	ok(WorldGround.propsNear(S, 1000.0, 400.0).is_empty(), "the hand-made world: propsNear is [] even with the switch on")
+-	SimCore.newMatch(S, 1, {}, {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false, "horde": false})
+ 	ok(WorldGround.propsNear(S, 1000.0, 400.0).is_empty(), "a gen 1 planet: propsNear is [] even with the switch on")
+ 	WorldGround.K_PROVISIONAL = false
+-	var setup: Dictionary = {"planet": 8, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false}
++	var setup: Dictionary = {"planet": 8, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
+ 	SimCore.newMatch(S, 1, {}, setup)
+ 	ok(WorldGround.propsNear(S, 1000.0, 4000.0).is_empty(), "gen 2 with the switch off: propsNear is []")
+ 	WorldGround.K_PROVISIONAL = true
+@@ -317,7 +317,7 @@ func _init() -> void:
+ 			cellsP += 1
+ 	ok(runs > 0 and cellsP == runs, "planet 8: %d berg cell(s) in the ring, %d berg(s) on them; %d bergs, %d lone trees, %d boulders in all" % [runs, cellsP, int(kinds.get("berg", 0)), int(kinds.get("lone_tree", 0)), int(kinds.get("boulder", 0))])
+ 	# planet 6, touch 2: open savanna, where the ring's trees leave room for lone trees
+-	setup = {"planet": 6, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false}
++	setup = {"planet": 6, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
+ 	SimCore.newMatch(S, 1, {}, setup)
+ 	fc = WorldBiomes.fineCols
+ 	pc = WorldBiomes.planetCols
+diff --git a/sim/world/tools/hover_start_check.gd b/sim/world/tools/hover_start_check.gd
+index 429c20ce..864a49a9 100644
+--- a/sim/world/tools/hover_start_check.gd
++++ b/sim/world/tools/hover_start_check.gd
+@@ -17,7 +17,7 @@ func ok(cond: bool, what: String) -> void:
+ 
+ func _open(planet: int, touch: int, size: String, intro = "skip") -> SimState:
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size, "intro": intro})
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size, "intro": intro, "horde": false})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/interior_check.gd b/sim/world/tools/interior_check.gd
+index 563e693b..b4ea803e 100644
+--- a/sim/world/tools/interior_check.gd
++++ b/sim/world/tools/interior_check.gd
+@@ -14,7 +14,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/isect_check.gd b/sim/world/tools/isect_check.gd
+index c9b03aa5..95f7b7e6 100644
+--- a/sim/world/tools/isect_check.gd
++++ b/sim/world/tools/isect_check.gd
+@@ -8,7 +8,7 @@ func ok(c: bool, w: String) -> void:
+ func _init() -> void:
+ 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	var lim: Array = WorldLanes.limits()
+ 	var st: Array = WorldLanes.streets()
+ 	ok(lim[0] > lim[1], "the band runs from z_front %.0f to z_back %.0f units (%.0f fighter heights deep)" % [lim[0], lim[1], (lim[0] - lim[1]) / 75.0])
+diff --git a/sim/world/tools/lake_dig_check.gd b/sim/world/tools/lake_dig_check.gd
+index 780e4ea0..d4dbb27e 100644
+--- a/sim/world/tools/lake_dig_check.gd
++++ b/sim/world/tools/lake_dig_check.gd
+@@ -38,7 +38,7 @@ func _read(planet: int, touch: int, spill: int, dig: int) -> Dictionary:
+ 	WorldWaterRec.digEdgeAliases = 0
+ 	var S := SimCore.createSim()
+ 	var t0: int = Time.get_ticks_msec()
+-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
+ 	var ms: int = Time.get_ticks_msec() - t0
+ 	var P := WorldPlanet.make(planet)
+ 	var F: WorldField.Field = WorldField.of(P)
+@@ -148,7 +148,7 @@ func _buildings(planet: int, touch: int, dig: int, trim: float = 8.0) -> Array:
+ 	WorldFieldCache.enabledOverride = 0
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
+ 	var wet: int = 0
+ 	var worst: float = 0.0
+ 	var n: int = 0
+diff --git a/sim/world/tools/lake_first_build_check.gd b/sim/world/tools/lake_first_build_check.gd
+index c8feef2c..9c841e7a 100644
+--- a/sim/world/tools/lake_first_build_check.gd
++++ b/sim/world/tools/lake_first_build_check.gd
+@@ -16,7 +16,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _recs(seed_: int, size: String) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "planetSize": size})
++	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planetSize": size})
+ 	var out: Array = []
+ 	for r in S.fieldRecs:
+ 		out.append(var_to_bytes(r))
+diff --git a/sim/world/tools/lake_places_check.gd b/sim/world/tools/lake_places_check.gd
+index bd6f0351..c1815218 100644
+--- a/sim/world/tools/lake_places_check.gd
++++ b/sim/world/tools/lake_places_check.gd
+@@ -22,7 +22,7 @@ func _read(planet: int, touch: int, lake_max: float) -> Array:
+ 	WorldFieldCache.enabledOverride = 0   # a kept place is restored as it was laid, so the check lays them cold
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
+ 	var wet: int = 0
+ 	var worst: float = 0.0
+ 	var n: int = 0
+diff --git a/sim/world/tools/lake_pool_check.gd b/sim/world/tools/lake_pool_check.gd
+index 8efb742f..e176e9e2 100644
+--- a/sim/world/tools/lake_pool_check.gd
++++ b/sim/world/tools/lake_pool_check.gd
+@@ -40,7 +40,7 @@ func _config(planet: int, size: String, touch: int) -> Dictionary:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
+ 	if S.frame == null or S.bDir.size() != S.buildings.size() * 3:   # no field world at this size (its ring is not one the field holds): the strip, with no lake records
+ 		var nf: Dictionary = {"field": false, "buildings": S.buildings.size()}
+ 		SimCore.dispose(S)
+diff --git a/sim/world/tools/lake_shore_check.gd b/sim/world/tools/lake_shore_check.gd
+index d86053c1..7e7a5bee 100644
+--- a/sim/world/tools/lake_shore_check.gd
++++ b/sim/world/tools/lake_shore_check.gd
+@@ -21,7 +21,7 @@ func _read(planet: int, touch: int, spill: int) -> Array:
+ 	WorldFieldCache.enabledOverride = 0
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
++	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
+ 	var F: WorldField.Field = WorldField.of(WorldPlanet.make(planet))
+ 	var s2: int = F.side * F.side
+ 	var lakes: int = 0
+diff --git a/sim/world/tools/lakes_check.gd b/sim/world/tools/lakes_check.gd
+index cb4091dc..d34f7833 100644
+--- a/sim/world/tools/lakes_check.gd
++++ b/sim/world/tools/lakes_check.gd
+@@ -15,7 +15,7 @@ func gen2_match(sd: int, touch: int, turn: bool) -> SimState:
+ 	if turn:
+ 		arena["turn"] = true
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": arena, "planetGen": 2, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": arena, "planetGen": 2, "intro": false, "horde": false})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/landmark_spare_check.gd b/sim/world/tools/landmark_spare_check.gd
+index e15991e2..76e4a0d0 100644
+--- a/sim/world/tools/landmark_spare_check.gd
++++ b/sim/world/tools/landmark_spare_check.gd
+@@ -18,7 +18,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/landmarks_check.gd b/sim/world/tools/landmarks_check.gd
+index 33526079..05c6839e 100644
+--- a/sim/world/tools/landmarks_check.gd
++++ b/sim/world/tools/landmarks_check.gd
+@@ -24,7 +24,7 @@ func _match(planet: int, size: String, touch: int) -> SimState:
+ 	WorldPlanet.forget()
+ 	WorldLandmarks.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
++	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
+ 	for t in range(3):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/lane_check.gd b/sim/world/tools/lane_check.gd
+index 5cb088f8..b0dfafaf 100644
+--- a/sim/world/tools/lane_check.gd
++++ b/sim/world/tools/lane_check.gd
+@@ -4,7 +4,7 @@ const BH: float = 75.0
+ func _init() -> void:
+ 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1)
++	SimCore.newMatch(S, 1, {}, {"horde": false})
+ 	var rows := {}
+ 	var street_hits: int = 0
+ 	var out_of_lane: int = 0
+diff --git a/sim/world/tools/lot_reach_check.gd b/sim/world/tools/lot_reach_check.gd
+index 16df19f2..b5624bfe 100644
+--- a/sim/world/tools/lot_reach_check.gd
++++ b/sim/world/tools/lot_reach_check.gd
+@@ -59,7 +59,7 @@ func _init() -> void:
+ 	WorldPlan.everywhereOverride = 1
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	var lots: Array = []
+ 	for rec in S.fieldRecs:
+ 		if String(rec.k) == "lot":
+diff --git a/sim/world/tools/memory_model_check.gd b/sim/world/tools/memory_model_check.gd
+index ad31a618..f0a3fec5 100644
+--- a/sim/world/tools/memory_model_check.gd
++++ b/sim/world/tools/memory_model_check.gd
+@@ -18,7 +18,7 @@ func ok(cond: bool, what: String) -> void:
+ 
+ func _match() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "power": true})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "power": true})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/meteor_crater_check.gd b/sim/world/tools/meteor_crater_check.gd
+index 8dbfab7e..42a0774a 100644
+--- a/sim/world/tools/meteor_crater_check.gd
++++ b/sim/world/tools/meteor_crater_check.gd
+@@ -17,7 +17,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/minecheck.gd b/sim/world/tools/minecheck.gd
+index 8616c4db..41f5d81b 100644
+--- a/sim/world/tools/minecheck.gd
++++ b/sim/world/tools/minecheck.gd
+@@ -7,7 +7,7 @@ func ok(c: bool, w: String) -> void:
+ 		fails += 1
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ func ends(S: SimState) -> String:
+diff --git a/sim/world/tools/node_warm_check.gd b/sim/world/tools/node_warm_check.gd
+index 7e23195c..566c3e8c 100644
+--- a/sim/world/tools/node_warm_check.gd
++++ b/sim/world/tools/node_warm_check.gd
+@@ -17,7 +17,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/overlap_check.gd b/sim/world/tools/overlap_check.gd
+index dc337afe..8e58f95c 100644
+--- a/sim/world/tools/overlap_check.gd
++++ b/sim/world/tools/overlap_check.gd
+@@ -23,7 +23,7 @@ func _match(planet: int, size: String, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	var su: Dictionary = {"intro": false}
++	var su: Dictionary = {"intro": false, "horde": false}
+ 	if planet >= 0:
+ 		su.merge({"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
+ 	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, su)
+@@ -142,7 +142,7 @@ func _init() -> void:
+ 	WorldPlan.overlapAllowed = negative
+ 	var A := SimCore.createSim()
+ 	WorldPin.arena()
+-	SimCore.newMatch(A, 1, {}, {"intro": false})
++	SimCore.newMatch(A, 1, {}, {"intro": false, "horde": false})
+ 	var r: Dictionary = _read(A)
+ 	ok(r.pairs == 0, "the arena place: %d overlapping pairs among %d buildings%s" % [r.pairs, r.n, "" if r.pairs == 0 else "; the worst " + r.text])
+ 	print("OVERLAP: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
+diff --git a/sim/world/tools/places_cache_check.gd b/sim/world/tools/places_cache_check.gd
+index 6034a223..d2811975 100644
+--- a/sim/world/tools/places_cache_check.gd
++++ b/sim/world/tools/places_cache_check.gd
+@@ -17,7 +17,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/planet_world_check.gd b/sim/world/tools/planet_world_check.gd
+index 8f6bc195..b9cb7981 100644
+--- a/sim/world/tools/planet_world_check.gd
++++ b/sim/world/tools/planet_world_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func planetMatch(seed: int, planet: int, touch: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false, "planet": planet, "touch": touch})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch})
+ 	S.out.fx.clear()
+ 	return S
+ 
+@@ -34,7 +34,7 @@ func _init() -> void:
+ 	var ticks: int = int(args[0]) if args.size() > 0 else 1800
+ 	# ---- the hand-made world is as it was
+ 	var S0 := SimCore.createSim()
+-	SimCore.newMatch(S0, 1, {}, {"intro": false})
++	SimCore.newMatch(S0, 1, {}, {"intro": false, "horde": false})
+ 	ok(S0.buildings.size() == 118 and WorldBiomes.planetCols.size() == 0 and WorldBiomes.biomeAt(50000.0) == "city", "the hand-made arena is today's world (118 buildings, the city at x 50,000): a set-up that names it, as the default is the planet now")
+ 	# ---- the planet world
+ 	var S := planetMatch(1, 7, 3)
+diff --git a/sim/world/tools/power_world_check.gd b/sim/world/tools/power_world_check.gd
+index 10e98974..8b573f6b 100644
+--- a/sim/world/tools/power_world_check.gd
++++ b/sim/world/tools/power_world_check.gd
+@@ -17,7 +17,7 @@ func _match(planet: int, touch: int, power: bool) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "power": power})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "power": power})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/props_wet_check.gd b/sim/world/tools/props_wet_check.gd
+index 60603f52..336f3a77 100644
+--- a/sim/world/tools/props_wet_check.gd
++++ b/sim/world/tools/props_wet_check.gd
+@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func gen2_match(sd: int, touch: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	return S
+ 
+ 
+diff --git a/sim/world/tools/relax_check.gd b/sim/world/tools/relax_check.gd
+index 65847cee..de3896cf 100644
+--- a/sim/world/tools/relax_check.gd
++++ b/sim/world/tools/relax_check.gd
+@@ -83,7 +83,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/relief_cap_check.gd b/sim/world/tools/relief_cap_check.gd
+index 571cc7d0..9ddd733a 100644
+--- a/sim/world/tools/relief_cap_check.gd
++++ b/sim/world/tools/relief_cap_check.gd
+@@ -51,7 +51,7 @@ func _ringMax(nm: String, gen: int) -> float:
+ 	for touch in [1, 3, 5, 7, 9]:
+ 		WorldClimate.useGen(gen)
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": touch, "planetGen": gen, "planetSize": nm})
++		SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": touch, "planetGen": gen, "planetSize": nm})
+ 		for i in range(S.base.size()):
+ 			hi = maxf(hi, float(S.base[i]))
+ 			if cap > 0.0 and float(S.base[i]) >= cap - 0.001:
+diff --git a/sim/world/tools/repeat_check.gd b/sim/world/tools/repeat_check.gd
+index ec2f7efa..4c4a2806 100644
+--- a/sim/world/tools/repeat_check.gd
++++ b/sim/world/tools/repeat_check.gd
+@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/ringpick_check.gd b/sim/world/tools/ringpick_check.gd
+index 2f5f597b..5c11551b 100644
+--- a/sim/world/tools/ringpick_check.gd
++++ b/sim/world/tools/ringpick_check.gd
+@@ -163,7 +163,7 @@ func _init() -> void:
+ 	var pick1: Dictionary = WorldRingPick.pick(PP7, claims.RIVAL, "close", 5, {"home": -1})
+ 	for r in range(2):
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 1, {}, {"planet": 7, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false})
++		SimCore.newMatch(S, 1, {}, {"planet": 7, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false, "horde": false})
+ 		for t in range(1200):
+ 			SimCore.step(S)
+ 		res.append("%d/%d/%s" % [S.base.size(), S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
+@@ -259,7 +259,7 @@ func _init() -> void:
+ 		fsteps += 1
+ 	ok(jf.spec.turned and bitsEq(jf.spec.c, fr3.c) and bitsEq(jf.spec.t, fr3.t) and fsteps >= 2 and jf.total == 13, "a stepped first ring (%d steps of 2, up to %d reads) is the one made at once, and the same twice" % [fsteps + 1, jf.total])
+ 	var S3 := SimCore.createSim()
+-	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false})
++	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false, "horde": false})
+ 	for t in range(120):
+ 		SimCore.step(S3)
+ 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")
+diff --git a/sim/world/tools/rivers_check.gd b/sim/world/tools/rivers_check.gd
+index 2c99ccc4..cedfcbc3 100644
+--- a/sim/world/tools/rivers_check.gd
++++ b/sim/world/tools/rivers_check.gd
+@@ -15,7 +15,7 @@ func setup(sd: int, touch: int, turn: bool = false) -> Dictionary:
+ 	var arena: Dictionary = {"cols": 2400}
+ 	if turn:
+ 		arena["turn"] = true
+-	return {"planet": sd, "touch": touch, "arena": arena, "planetGen": 2, "intro": false}
++	return {"planet": sd, "touch": touch, "arena": arena, "planetGen": 2, "intro": false, "horde": false}
+ 
+ 
+ func fresh(setup_: Dictionary) -> SimState:
+diff --git a/sim/world/tools/roof_send_check.gd b/sim/world/tools/roof_send_check.gd
+index c8885aec..e8270731 100644
+--- a/sim/world/tools/roof_send_check.gd
++++ b/sim/world/tools/roof_send_check.gd
+@@ -3,7 +3,7 @@ extends "res://sim/world/tools/check_base.gd"
+ #   godot --headless --path . --script res://sim/world/tools/roof_send_check.gd [-- --negative-control]
+ # The negative control flies each planned send with the roof mark taken off (an ordinary brunt): the street rows must fail.
+ 
+-const PLAY: Dictionary = {"planet": 7, "touch": 2, "planetGen": 3, "power": true, "intro": false}
++const PLAY: Dictionary = {"planet": 7, "touch": 2, "planetGen": 3, "power": true, "intro": false, "horde": false}
+ const BH: float = 75.0
+ 
+ var bad: int = 0
+@@ -78,7 +78,7 @@ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
+ ## Sends into nearest-row houses on the camera side of the line (b.z above 0), on planet 3, which has them, inside section 6's allowance (600 units off the line, bent up to 45 degrees): how many left the house's depth between the roof and the street.
+ func _frontSends(most: int) -> Dictionary:
+ 	var out: Dictionary = {"flown": 0, "out": 0, "landed": 0}
+-	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false}
++	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false, "horde": false}
+ 	var S: SimState = SimCore.createSim()
+ 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, play)
+ 	var last: float = -1.0e9
+@@ -404,7 +404,7 @@ func _init() -> void:
+ 	print("the start on each planet of the game's pool (landing 3)")
+ 	for planet in [7, 12, 3, 13, 17]:
+ 		var Sp: SimState = SimCore.createSim()
+-		SimCore.newMatch(Sp, 7, {"p1": false, "p2": false}, {"planet": planet, "touch": 3, "planetGen": 3, "power": true, "intro": false})
++		SimCore.newMatch(Sp, 7, {"p1": false, "p2": false}, {"planet": planet, "touch": 3, "planetGen": 3, "power": true, "intro": false, "horde": false})
+ 		var t0: int = Time.get_ticks_usec()
+ 		var sp: Dictionary = WorldBrunt.roofStart(Sp, Sp.fighters[0].x)
+ 		var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+diff --git a/sim/world/tools/sea_level_check.gd b/sim/world/tools/sea_level_check.gd
+index b7b49d76..1a249a46 100644
+--- a/sim/world/tools/sea_level_check.gd
++++ b/sim/world/tools/sea_level_check.gd
+@@ -60,7 +60,7 @@ func _init() -> void:
+ 		WorldClimate.useGen(3)
+ 		WorldPlanet.forget()
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 5, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++		SimCore.newMatch(S, 5, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 		S.out.fx.clear()
+ 		var NC: int = SimConst.NC
+ 		var coasts: Array = []   # [the land column next to the sea, +1 or -1 toward land]
+diff --git a/sim/world/tools/sea_rules_check.gd b/sim/world/tools/sea_rules_check.gd
+index 2545fdac..3260151e 100644
+--- a/sim/world/tools/sea_rules_check.gd
++++ b/sim/world/tools/sea_rules_check.gd
+@@ -15,7 +15,7 @@ func _init() -> void:
+ 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
+ 	# the hand-made world (no lake): seaTop is 0 over its sea and nothing elsewhere, as `y < 0 and seaAt` was
+ 	var S1 := SimCore.createSim()
+-	SimCore.newMatch(S1, 1, {}, {"intro": false})
++	SimCore.newMatch(S1, 1, {}, {"intro": false, "horde": false})
+ 	var seaOk: bool = true
+ 	var landOk: bool = true
+ 	var sea_x: float = -1.0
+@@ -39,7 +39,7 @@ func _init() -> void:
+ 	ok(absf(sp_in - 0.55 * sp_out) < 1.0e-9, "over the sea a fighter below 0 flies at 0.55 of his speed, above it at full (as before)")
+ 	# a gen 2 lake at altitude
+ 	var S2 := SimCore.createSim()
+-	SimCore.newMatch(S2, 1, {}, {"intro": false})
++	SimCore.newMatch(S2, 1, {}, {"intro": false, "horde": false})
+ 	var nc: int = SimConst.NC
+ 	S2.base.fill(800.0)
+ 	S2.deform.fill(0.0)
+diff --git a/sim/world/tools/shore_level_check.gd b/sim/world/tools/shore_level_check.gd
+index c70fc4a2..f2ca4fe2 100644
+--- a/sim/world/tools/shore_level_check.gd
++++ b/sim/world/tools/shore_level_check.gd
+@@ -19,7 +19,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _match(setup: Dictionary) -> SimState:
+ 	var S := SimCore.createSim()
+-	var su: Dictionary = {"intro": false}
++	var su: Dictionary = {"intro": false, "horde": false}
+ 	su.merge(setup)
+ 	SimCore.newMatch(S, 1, {}, su)
+ 	S.out.fx.clear()
+diff --git a/sim/world/tools/size_check.gd b/sim/world/tools/size_check.gd
+index d5ba57d9..302448c1 100644
+--- a/sim/world/tools/size_check.gd
++++ b/sim/world/tools/size_check.gd
+@@ -17,7 +17,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ 
+ func _setup(nm: String, planet: int = 7, touch: int = 1) -> Dictionary:
+-	return {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": nm}
++	return {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": nm}
+ 
+ 
+ func _match(setup: Dictionary, ticks: int) -> SimState:
+@@ -122,7 +122,7 @@ func _held_rows() -> void:
+ 	var tbl0: String = JSON.stringify(WorldPlanetSize.hashData())
+ 	var raw0: String = JSON.stringify(WorldPlanetSize.data())
+ 	var dh0: String = SimReplay.dataHash(_setup("medium"))
+-	var dhm0: String = SimReplay.dataHash({"intro": false, "planet": 7, "touch": 1, "planetGen": 3})
++	var dhm0: String = SimReplay.dataHash({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
+ 	for nm in ["tiny", "huge"]:
+ 		WorldPlanetSize.data().sizes[nm].offered = true
+ 	var flipped: bool = WorldPlanetSize.names(true).size() == 5 and WorldPlanetSize.nameOf(_setup("tiny")) == "tiny" and WorldPlanetSize.colsOf(_setup("tiny")) == 1280 and WorldPlanetSize.nameOf(_setup("huge")) == "huge" and WorldPlanetSize.colsOf(_setup("huge")) == 19200 and not WorldPlanetSize.isHeld(_setup("tiny")) and not WorldPlanetSize.isHeld(_setup("huge"))
+@@ -130,7 +130,7 @@ func _held_rows() -> void:
+ 	var hm1: String = str(SimHash.stateHash(Mh1).gameplay)
+ 	SimCore.dispose(Mh1)
+ 	ok(flipped, "flipping tiny and huge to offered in memory (the one data edit each) makes tiny play as tiny (1,280 columns) and huge as huge (19,200) without the way in, and the menu's list five")
+-	ok(hm1 == hm0 and JSON.stringify(WorldPlanetSize.hashData()) == tbl0 and SimReplay.dataHash(_setup("medium")) == dh0 and SimReplay.dataHash({"intro": false, "planet": 7, "touch": 1, "planetGen": 3}) == dhm0, "the flip moves no hash: a medium match's state hash at tick 120, the size table as a data hash reads it (hashData), and the replay data hash of a setup naming medium and of a setup naming no size are unchanged")
++	ok(hm1 == hm0 and JSON.stringify(WorldPlanetSize.hashData()) == tbl0 and SimReplay.dataHash(_setup("medium")) == dh0 and SimReplay.dataHash({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}) == dhm0, "the flip moves no hash: a medium match's state hash at tick 120, the size table as a data hash reads it (hashData), and the replay data hash of a setup naming medium and of a setup naming no size are unchanged")
+ 	ok(JSON.stringify(WorldPlanetSize.data()) != raw0, "control: the raw table does differ after the flip (so hashData, which leaves offered out, is what keeps the hash still)")
+ 	for nm in ["tiny", "huge"]:
+ 		WorldPlanetSize.data().sizes[nm].offered = false
+@@ -144,7 +144,7 @@ func _held_rows() -> void:
+ 	var tblg: String = JSON.stringify(WorldPlanetSize.hashData())
+ 	var rawg: String = JSON.stringify(WorldPlanetSize.data())
+ 	var dhg: String = SimReplay.dataHash(_setup("medium"))
+-	var dhgm: String = SimReplay.dataHash({"intro": false, "planet": 7, "touch": 1, "planetGen": 3})
++	var dhgm: String = SimReplay.dataHash({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
+ 	for nm in ["small", "big"]:
+ 		WorldPlanetSize.data().sizes[nm].offered = true
+ 	ok(heldAgain and hg == hm0 and tblg == tbl0 and dhg == dh0 and dhgm == dhm0, "small and big coming back moved no hash: with them held again (as GW1c shipped, medium alone) a medium match's state hash at tick 120, hashData and the replay data hash of a setup naming medium and of one naming none are what they are with them offered")
+@@ -185,7 +185,7 @@ func _init() -> void:
+ 		ok(SimHash.stateHash(S2).gameplay == hashes[nm], "%s: the same setup plays the same match (hash at tick 600)" % nm)
+ 		SimCore.dispose(S2)
+ 	print("medium")
+-	var Sm := _match({"intro": false, "planet": 7, "touch": 1, "planetGen": 3}, 120)
++	var Sm := _match({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}, 120)
+ 	var Sn := _match(_setup("medium"), 120)
+ 	ok(SimHash.stateHash(Sm).gameplay == SimHash.stateHash(Sn).gameplay, "medium named plays byte for byte the match medium unnamed plays (hash at tick 120)")
+ 	SimCore.dispose(Sm)
+diff --git a/sim/world/tools/skate_check.gd b/sim/world/tools/skate_check.gd
+index ba3e4788..666d160d 100644
+--- a/sim/world/tools/skate_check.gd
++++ b/sim/world/tools/skate_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func world(fine: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	if fine >= 0:
+ 		var nc: int = SimConst.NC
+ 		S.base.fill(120.0)
+diff --git a/sim/world/tools/stagecheck.gd b/sim/world/tools/stagecheck.gd
+index 12aafe43..a3744d49 100644
+--- a/sim/world/tools/stagecheck.gd
++++ b/sim/world/tools/stagecheck.gd
+@@ -7,7 +7,7 @@ func ok(c: bool, w: String) -> void:
+ 		fails += 1
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ func stages(S: SimState) -> Array:
+diff --git a/sim/world/tools/step_check.gd b/sim/world/tools/step_check.gd
+index 52ec12e8..ec6de3cd 100644
+--- a/sim/world/tools/step_check.gd
++++ b/sim/world/tools/step_check.gd
+@@ -88,7 +88,7 @@ func _init() -> void:
+ 		ok(same and memo, "touch %d: the ring read in steps of 250 units (%d calls, the longest %.1f ms) is sliceFor's slice, bit for bit, and sliceFor then returns it from the memo" % [touch, calls, worst])
+ 	WorldClimate.useGen(1)
+ 	# the host's load (Simulation's SimPlanetLoad) over World's stepped job and SliceJob: a touch-down's match after the load is the cold one
+-	var setup: Dictionary = {"planet": 13, "touch": 2, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
++	var setup: Dictionary = {"planet": 13, "touch": 2, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false}
+ 	WorldPlanet.forget()
+ 	WorldClimate.useGen(2)
+ 	var cold := SimCore.createSim()
+diff --git a/sim/world/tools/store_near_check.gd b/sim/world/tools/store_near_check.gd
+index bb527793..865017da 100644
+--- a/sim/world/tools/store_near_check.gd
++++ b/sim/world/tools/store_near_check.gd
+@@ -74,7 +74,7 @@ func _initialize() -> void:
+ 	WorldClimate.useGen(3)
+ 	for flat in [false, true]:
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3})
++		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
+ 		for t in range(5):
+ 			SimCore.step(S)
+ 		WorldCraters.setFlatten(flat)
+diff --git a/sim/world/tools/store_near_rows_check.gd b/sim/world/tools/store_near_rows_check.gd
+index 54ff5924..e7ad532b 100644
+--- a/sim/world/tools/store_near_rows_check.gd
++++ b/sim/world/tools/store_near_rows_check.gd
+@@ -33,7 +33,7 @@ func _point(q: Array, reach: float) -> Array:
+ 
+ func _match(size: String, flat: bool) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": size})
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": size})
+ 	for t in range(3):
+ 		SimCore.step(S)
+ 	WorldCraters.setFlatten(flat)
+diff --git a/sim/world/tools/street_axis_check.gd b/sim/world/tools/street_axis_check.gd
+index 3a7cf169..38b5cfd3 100644
+--- a/sim/world/tools/street_axis_check.gd
++++ b/sim/world/tools/street_axis_check.gd
+@@ -91,7 +91,7 @@ func _init() -> void:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 4, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 4, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S, null)
+ 	var n: int = mini(S.buildings.size(), S.bDir.size() / 3)
+@@ -165,7 +165,7 @@ func _init() -> void:
+ 	ok(a1.hash() == a2.hash(), "the same state answers the same")
+ 	# no frame, no lot, a bad index
+ 	var P := SimCore.createSim()
+-	SimCore.newMatch(P, 1, {}, {"intro": false})
++	SimCore.newMatch(P, 1, {}, {"intro": false, "horde": false})
+ 	var rp: Dictionary = WorldStructures.streetAxis(P, 5)
+ 	ok(not bool(rp.found) and float(rp.lineSin) == 1.0 and float(rp.alongSin) == 0.0, "a world with no frame answers as a street along the line (found %s)" % str(rp.found))
+ 	var rb: Dictionary = WorldStructures.streetAxis(S, -1)
+diff --git a/sim/world/tools/struggle_dir_check.gd b/sim/world/tools/struggle_dir_check.gd
+index bb4f2d1f..73a2098a 100644
+--- a/sim/world/tools/struggle_dir_check.gd
++++ b/sim/world/tools/struggle_dir_check.gd
+@@ -18,7 +18,7 @@ func ok(c: bool, msg: String) -> void:
+ ## One match to its first struggle's end (or the cap). Returns what the director did.
+ func _run(seed_: int, cap: int) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, false]})
++	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, false], "horde": false})
+ 	var r := {"ended": false, "rings": [], "end": null, "endTick": -1, "stopOk": true, "stopSeen": false, "stopped": 0, "craters0": 0, "cratersEnd": 0, "recR": -1.0, "newCr": [], "beamAtPoint": false, "how": "", "hash": ""}
+ 	while S.tick < cap and S.game.ko == null:
+ 		var c0: int = S.craters.size()
+diff --git a/sim/world/tools/struggle_meet_check.gd b/sim/world/tools/struggle_meet_check.gd
+index 117e7a19..646b2ebb 100644
+--- a/sim/world/tools/struggle_meet_check.gd
++++ b/sim/world/tools/struggle_meet_check.gd
+@@ -19,7 +19,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/surface_check.gd b/sim/world/tools/surface_check.gd
+index 735e57fb..46a34299 100644
+--- a/sim/world/tools/surface_check.gd
++++ b/sim/world/tools/surface_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh() -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/surface_follow_check.gd b/sim/world/tools/surface_follow_check.gd
+index 65872c99..10a153fb 100644
+--- a/sim/world/tools/surface_follow_check.gd
++++ b/sim/world/tools/surface_follow_check.gd
+@@ -26,7 +26,7 @@ func _init() -> void:
+ 	for planet in [7, 12]:
+ 		WorldClimate.useGen(3)
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
++		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
+ 		SimCore.step(S)
+ 		ok(S.frame != null, "planet %d is a field world" % planet)
+ 		var before := _codes(S)
+@@ -71,7 +71,7 @@ func _init() -> void:
+ 	# a world with no frame: the table is built at match build, from its own columns
+ 	WorldClimate.useGen(2)
+ 	var H := SimCore.createSim()
+-	SimCore.newMatch(H, 5, {}, {"intro": false})
++	SimCore.newMatch(H, 5, {}, {"intro": false, "horde": false})
+ 	ok(H.frame == null and WorldContact._colSurfKey == WorldBiomes.worldId, "a world with no frame has its table built at match build")
+ 	SimCore.dispose(H)
+ 	print("SURFFOLLOW: %d check(s) failed" % fails)
+diff --git a/sim/world/tools/switchon_check.gd b/sim/world/tools/switchon_check.gd
+index a87af1f7..2e05aee1 100644
+--- a/sim/world/tools/switchon_check.gd
++++ b/sim/world/tools/switchon_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func play(seed: int, ticks: int) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	var ic: int = 0
+ 	var ie: int = 0
+ 	var bad: int = 0
+diff --git a/sim/world/tools/through_check.gd b/sim/world/tools/through_check.gd
+index 5e1e81ff..cdf189aa 100644
+--- a/sim/world/tools/through_check.gd
++++ b/sim/world/tools/through_check.gd
+@@ -16,7 +16,7 @@ func ok(cond: bool, what: String) -> void:
+ func _init() -> void:
+ 	WorldClimate.useGen(1)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	var bi: int = -1
+ 	for i in range(S.buildings.size()):
+ 		if S.buildings[i].alive and S.buildings[i].h > 600.0 and (bi < 0 or S.buildings[i].maxhp > S.buildings[bi].maxhp):
+diff --git a/sim/world/tools/touch_clear_check.gd b/sim/world/tools/touch_clear_check.gd
+index e197ccb8..476c7146 100644
+--- a/sim/world/tools/touch_clear_check.gd
++++ b/sim/world/tools/touch_clear_check.gd
+@@ -79,7 +79,7 @@ func _init() -> void:
+ 			WorldPlanet.cfg()["touchClear"] = FLOOR
+ 			WorldClimate.useGen(3)
+ 			var S := SimCore.createSim()
+-			var setup: Dictionary = {"intro": false, "planet": planet, "touch": 0, "planetGen": 3}
++			var setup: Dictionary = {"intro": false, "horde": false, "planet": planet, "touch": 0, "planetGen": 3}
+ 			if sz != "medium":
+ 				setup["planetSize"] = sz
+ 			else:
+diff --git a/sim/world/tools/town_cache_key_check.gd b/sim/world/tools/town_cache_key_check.gd
+index 9f337dde..91b7a98d 100644
+--- a/sim/world/tools/town_cache_key_check.gd
++++ b/sim/world/tools/town_cache_key_check.gd
+@@ -19,7 +19,7 @@ func _match(size: String, touch: int) -> Array:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": touch, "planetGen": 3, "planetSize": size})
++	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": 7, "touch": touch, "planetGen": 3, "planetSize": size})
+ 	var out: Array = [str(SimHash.stateHash(S).gameplay), S.buildings.size()]
+ 	SimCore.dispose(S)
+ 	return out
+diff --git a/sim/world/tools/upper_floor_check.gd b/sim/world/tools/upper_floor_check.gd
+index 0e5b1e26..abda6e76 100644
+--- a/sim/world/tools/upper_floor_check.gd
++++ b/sim/world/tools/upper_floor_check.gd
+@@ -23,7 +23,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _match(seed: int) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/wall_check.gd b/sim/world/tools/wall_check.gd
+index d33d09ad..957d8fb4 100644
+--- a/sim/world/tools/wall_check.gd
++++ b/sim/world/tools/wall_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/sim/world/tools/wall_hold_check.gd b/sim/world/tools/wall_hold_check.gd
+index 94e384f8..cd547827 100644
+--- a/sim/world/tools/wall_hold_check.gd
++++ b/sim/world/tools/wall_hold_check.gd
+@@ -32,7 +32,7 @@ func _tower(S: SimState):
+ ## One slam at a tower, then 150 ticks: [freeze seconds at the hit, peak distance off the face while he is stunned, ticks until his depth is within 20 of the line, hash], or [] when it was not a wall.
+ func _slam(seed: int, tier: float, gap: float = 3000.0) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	var A = S.fighters[1]
+ 	var D = S.fighters[0]
+@@ -91,7 +91,7 @@ func _repeats(marks: int) -> int:
+ 	for sd in range(1, 13):
+ 		for tier in [1.0, 2.0]:
+ 			var S := SimCore.createSim()
+-			SimCore.newMatch(S, sd, {}, {"intro": false})
++			SimCore.newMatch(S, sd, {}, {"intro": false, "horde": false})
+ 			S.out.fx.clear()
+ 			WorldBrunt.cfg().heldMul = 2.0 if S.powerOn else 1.0   # Game Design's held hit (buildings.md section 9): with the model on, twice E over the mass
+ 			var tw = _tower(S)
+diff --git a/sim/world/tools/water_read_check.gd b/sim/world/tools/water_read_check.gd
+index 907ec3a1..56627116 100644
+--- a/sim/world/tools/water_read_check.gd
++++ b/sim/world/tools/water_read_check.gd
+@@ -25,7 +25,7 @@ func _init() -> void:
+ 	WorldPlan.everywhereOverride = 1
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	var recs: Array = S.fieldRecs
+ 	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
+ 	ok(recs.size() > 100, "the planet has %d records to look up" % recs.size())
+diff --git a/sim/world/tools/water_warm_check.gd b/sim/world/tools/water_warm_check.gd
+index a66c532d..2fd89333 100644
+--- a/sim/world/tools/water_warm_check.gd
++++ b/sim/world/tools/water_warm_check.gd
+@@ -18,7 +18,7 @@ func _match(planet: int, touch: int) -> SimState:
+ 	WorldClimate.useGen(3)
+ 	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
++	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
+ 	for i in range(30):
+ 		SimCore.step(S)
+ 	return S
+diff --git a/sim/world/tools/world_default_check.gd b/sim/world/tools/world_default_check.gd
+index b82a197f..d9727eee 100644
+--- a/sim/world/tools/world_default_check.gd
++++ b/sim/world/tools/world_default_check.gd
+@@ -6,7 +6,7 @@ extends "res://sim/world/tools/check_base.gd"
+ # planet; every planet in the pool, at every touch, generates and plays. --negative-control makes the draw ignore the seed: the spread check must then fail.
+ var fails: int = 0
+ var negative: bool = false
+-const SU: Dictionary = {"intro": false}
++const SU: Dictionary = {"intro": false, "horde": false}
+ 
+ 
+ func ok(c: bool, w: String) -> void:
+@@ -35,7 +35,7 @@ func _init() -> void:
+ 		ok(int(WorldDefault.apply({}, 5, true).get("planet", -1)) == 7, "the mode is planet (GW1b): a setup with no planet key plays the fixed planet 7 (the sim's hook asks for the fixed one)")
+ 	print("the planet default")
+ 	WorldDefault.setForTest("planet", false)
+-	var s: Dictionary = {"intro": false}
++	var s: Dictionary = {"intro": false, "horde": false}
+ 	var a: Dictionary = WorldDefault.apply(s, 5)
+ 	ok(int(a.planet) == 7 and int(a.touch) == 3 and int(a.planetGen) == 3 and a.intro == false, "a setup with no planet key gets the fixed planet (7, touch 3, generation 3)")
+ 	ok(not s.has("planet"), "... and the setup it was given is not changed")
+@@ -70,7 +70,7 @@ func _init() -> void:
+ 	ok(not A.planetRing.is_empty() and int(d.planet) == 7 and int(d.gen) == 3 and A.frame != null, "with the mode on planet a match with no planet key plays a generated planet (planet %d, generation %d, a frame), not the arena" % [d.planet, d.gen])
+ 	var B := _match(77, SU)
+ 	ok(SimHash.stateHash(A).gameplay == SimHash.stateHash(B).gameplay and WorldPlanet.dataHash(3) == WorldPlanet.dataHash(3), "the same seed plays the same planet twice: the match's hash is the same at tick 60")
+-	var Ar := _match(77, {"intro": false, "world": "arena"})
++	var Ar := _match(77, {"intro": false, "horde": false, "world": "arena"})
+ 	ok(Ar.planetRing.is_empty() and int(WorldDefault.describe(Ar).planet) == 0, "world: arena plays the hand-made arena (no planet ring)")
+ 	WorldDefault.setForTest(shipped, false)
+ 	var Sh := _match(77, SU)
+@@ -83,7 +83,7 @@ func _init() -> void:
+ 	var bad: int = 0
+ 	for pl in pool:
+ 		for tc in WorldDefault.K_TOUCHES:
+-			var M := _match(3, {"intro": false, "planet": pl, "touch": tc, "planetGen": 3}, 90)
++			var M := _match(3, {"intro": false, "horde": false, "planet": pl, "touch": tc, "planetGen": 3}, 90)
+ 			var f0 = M.fighters[0]
+ 			var f1 = M.fighters[1]
+ 			var fine: bool = M.tick >= 90 and is_finite(f0.x) and is_finite(f0.y) and is_finite(f1.x) and is_finite(f1.y) and int(M.planetRing.seed) == pl and M.frame != null
+diff --git a/sim/world/tools/wrecks_check.gd b/sim/world/tools/wrecks_check.gd
+index da358cb6..87e6e790 100644
+--- a/sim/world/tools/wrecks_check.gd
++++ b/sim/world/tools/wrecks_check.gd
+@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
+ 
+ func fresh(seed: int = 1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {}, {"intro": false})
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+ 	S.out.fx.clear()
+ 	return S
+ 
+diff --git a/tools/horde-default.json b/tools/horde-default.json
+index 31b75e34..b7b640ea 100644
+--- a/tools/horde-default.json
++++ b/tools/horde-default.json
+@@ -114,106 +114,6 @@
+     "sim/input/test/join_test.gd",
+     "sim/input/test/touch_full_test.gd",
+     "sim/input/test/touch_test.gd",
+-    "sim/world/tools/after_check.gd",
+-    "sim/world/tools/arena_check.gd",
+-    "sim/world/tools/beam_grid_check.gd",
+-    "sim/world/tools/blastcheck.gd",
+-    "sim/world/tools/blockcheck.gd",
+-    "sim/world/tools/box_turn_world_check.gd",
+-    "sim/world/tools/brunt_check.gd",
+-    "sim/world/tools/burial_check.gd",
+-    "sim/world/tools/bury_check.gd",
+-    "sim/world/tools/bystanders_check.gd",
+-    "sim/world/tools/cache_warm_check.gd",
+-    "sim/world/tools/calm_read_check.gd",
+-    "sim/world/tools/campaign_check.gd",
+-    "sim/world/tools/collateral_check.gd",
+-    "sim/world/tools/control_check.gd",
+-    "sim/world/tools/crater_flatten_check.gd",
+-    "sim/world/tools/craters_check.gd",
+-    "sim/world/tools/deepencheck.gd",
+-    "sim/world/tools/demostart_check.gd",
+-    "sim/world/tools/density_check.gd",
+-    "sim/world/tools/depthreads_check.gd",
+-    "sim/world/tools/dials_check.gd",
+-    "sim/world/tools/directcheck.gd",
+-    "sim/world/tools/epoch_check.gd",
+-    "sim/world/tools/everywhere_check.gd",
+-    "sim/world/tools/far_people_check.gd",
+-    "sim/world/tools/far_streets_check.gd",
+-    "sim/world/tools/farsites_check.gd",
+-    "sim/world/tools/field_check.gd",
+-    "sim/world/tools/field_crack_check.gd",
+-    "sim/world/tools/field_crater_check.gd",
+-    "sim/world/tools/field_load_check.gd",
+-    "sim/world/tools/field_lot_check.gd",
+-    "sim/world/tools/field_plan_check.gd",
+-    "sim/world/tools/field_records_check.gd",
+-    "sim/world/tools/field_scorch_check.gd",
+-    "sim/world/tools/field_subcap_check.gd",
+-    "sim/world/tools/field_trench_check.gd",
+-    "sim/world/tools/field_water_check.gd",
+-    "sim/world/tools/fill_check.gd",
+-    "sim/world/tools/fire_check.gd",
+-    "sim/world/tools/floor_check.gd",
+-    "sim/world/tools/floor_rise_check.gd",
+-    "sim/world/tools/gen2_state_check.gd",
+-    "sim/world/tools/globe_check.gd",
+-    "sim/world/tools/ground_check.gd",
+-    "sim/world/tools/ground_props_check.gd",
+-    "sim/world/tools/hover_start_check.gd",
+-    "sim/world/tools/interior_check.gd",
+-    "sim/world/tools/isect_check.gd",
+-    "sim/world/tools/lake_dig_check.gd",
+-    "sim/world/tools/lake_first_build_check.gd",
+-    "sim/world/tools/lake_places_check.gd",
+-    "sim/world/tools/lake_pool_check.gd",
+-    "sim/world/tools/lake_shore_check.gd",
+-    "sim/world/tools/lakes_check.gd",
+-    "sim/world/tools/landmark_spare_check.gd",
+-    "sim/world/tools/landmarks_check.gd",
+-    "sim/world/tools/lane_check.gd",
+-    "sim/world/tools/lot_reach_check.gd",
+-    "sim/world/tools/memory_model_check.gd",
+-    "sim/world/tools/meteor_crater_check.gd",
+-    "sim/world/tools/minecheck.gd",
+-    "sim/world/tools/node_warm_check.gd",
+-    "sim/world/tools/overlap_check.gd",
+-    "sim/world/tools/places_cache_check.gd",
+-    "sim/world/tools/planet_world_check.gd",
+-    "sim/world/tools/power_world_check.gd",
+-    "sim/world/tools/props_wet_check.gd",
+-    "sim/world/tools/relax_check.gd",
+-    "sim/world/tools/relief_cap_check.gd",
+-    "sim/world/tools/repeat_check.gd",
+-    "sim/world/tools/ringpick_check.gd",
+-    "sim/world/tools/rivers_check.gd",
+-    "sim/world/tools/roof_send_check.gd",
+-    "sim/world/tools/sea_level_check.gd",
+-    "sim/world/tools/sea_rules_check.gd",
+-    "sim/world/tools/shore_level_check.gd",
+-    "sim/world/tools/size_check.gd",
+-    "sim/world/tools/skate_check.gd",
+-    "sim/world/tools/stagecheck.gd",
+-    "sim/world/tools/step_check.gd",
+-    "sim/world/tools/store_near_check.gd",
+-    "sim/world/tools/store_near_rows_check.gd",
+-    "sim/world/tools/street_axis_check.gd",
+-    "sim/world/tools/struggle_dir_check.gd",
+-    "sim/world/tools/struggle_meet_check.gd",
+-    "sim/world/tools/surface_check.gd",
+-    "sim/world/tools/surface_follow_check.gd",
+-    "sim/world/tools/switchon_check.gd",
+-    "sim/world/tools/through_check.gd",
+-    "sim/world/tools/touch_clear_check.gd",
+-    "sim/world/tools/town_cache_key_check.gd",
+-    "sim/world/tools/upper_floor_check.gd",
+-    "sim/world/tools/wall_check.gd",
+-    "sim/world/tools/wall_hold_check.gd",
+-    "sim/world/tools/water_read_check.gd",
+-    "sim/world/tools/water_warm_check.gd",
+-    "sim/world/tools/world_default_check.gd",
+-    "sim/world/tools/wrecks_check.gd",
+     "tools/flash/record_check.gd",
+     "ui/tools/load_check.gd"
+   ]

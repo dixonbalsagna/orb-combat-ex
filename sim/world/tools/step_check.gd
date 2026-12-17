@@ -88,7 +88,7 @@ func _init() -> void:
 		ok(same and memo, "touch %d: the ring read in steps of 250 units (%d calls, the longest %.1f ms) is sliceFor's slice, bit for bit, and sliceFor then returns it from the memo" % [touch, calls, worst])
 	WorldClimate.useGen(1)
 	# the host's load (Simulation's SimPlanetLoad) over World's stepped job and SliceJob: a touch-down's match after the load is the cold one
-	var setup: Dictionary = {"planet": 13, "touch": 2, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
+	var setup: Dictionary = {"planet": 13, "touch": 2, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false}
 	WorldPlanet.forget()
 	WorldClimate.useGen(2)
 	var cold := SimCore.createSim()

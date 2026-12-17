@@ -24,7 +24,7 @@ func _init() -> void:
 		if fn.ends_with(".wfc"):
 			DirAccess.remove_absolute(WorldFieldCache.dir() + fn)
 	WorldPlanet.forget()
-	var setup := {"intro": false, "planet": planet, "planetGen": 3, "arena": {"cols": 2400}}
+	var setup := {"intro": false, "horde": false, "planet": planet, "planetGen": 3, "arena": {"cols": 2400}}
 	ok(not SimPlanetLoad.mayStart(setup), "a cold gen 3 planet may not start a match")
 	var was_strict: bool = SimPlanetLoad.strict
 	SimPlanetLoad.strict = true

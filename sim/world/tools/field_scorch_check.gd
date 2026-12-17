@@ -30,7 +30,7 @@ func _init() -> void:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(10):
 		SimCore.step(S)
 	var P := WorldPlanet.make(planet)
@@ -71,7 +71,7 @@ func _init() -> void:
 	var n: int = WorldStore.layScorch(S, func(xx: float) -> Array: return WorldPlan.pointAtX(P, circ2, xx, 0.0))
 	ok(n > 0 and S.scorch[SimConst.NC / 2] > 0.3, "after the turn the burn is under the new line where it was made (%d columns)" % n)
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(10):
 		SimCore.step(S2)
 	WorldCrater.scorch(S2, x, 3.0, "plain", S2.fighters[0], 0.0)
@@ -82,7 +82,7 @@ func _init() -> void:
 	WorldCrater.scorch(S2, x2, 3.0, "plain", S2.fighters[0], 0.0)
 	ok(S2.storeHash == S.storeHash and S2.storeN == S.storeN, "the same beam makes the same store hash")
 	var G := SimCore.createSim()
-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	WorldCrater.scorch(G, 1000.0, 3.0, "plain", G.fighters[0], 0.0)
 	ok(G.storeN == 0, "a gen 2 beam never touches the store")
 	print("FIELDSCORCH: %d check(s) failed" % fails)

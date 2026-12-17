@@ -124,12 +124,12 @@ func _init() -> void:
 	ok(latN >= 3 and latOk == latN, "a place's lateral offset from the ring is its distance to the ring (%d of %d places within 6,000 units)" % [latOk, latN])
 	SimConst.setArena(SimConst.PLANET_NC)
 	# --- a match on each size
-	var base: Dictionary = play({"planet": 7, "touch": 3}, 1, 600)
-	var whole: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": 4800}}, 1, 600)
+	var base: Dictionary = play({"planet": 7, "touch": 3, "horde": false}, 1, 600)
+	var whole: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)
 	ok(base.hash == whole.hash and whole.cols == 4800, "an arena of 4,800 columns plays the same as none (hash %s)" % base.hash.substr(0, 8))
 	for cols in [2400, 1600, 1200, 600]:
-		var r1: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}}, 1, ticks)
-		var r2: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}}, 1, ticks)
+		var r1: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)
+		var r2: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)
 		ok(r1.cols == cols and r1.base == cols and r1.deform == cols and r1.inside and r1.bld > 0 and r1.hash == r2.hash, "a %d-column match: %d buildings, %.0f people, every building and fighter inside the world, %d ticks played, the same hash twice (%s)" % [cols, r1.bld, r1.pop, r1.tick, r1.hash.substr(0, 8)])
 	# a default match after a small one is the default world again (no stale static)
 	var after: Dictionary = play({}, 1, 600)
@@ -140,19 +140,19 @@ func _init() -> void:
 	var guard_ok: bool = true
 	for bad in [{"cols": 599}, {"cols": 4802}, {"cols": 1201}, {"cols": 1204}, {"cols": 2402}, {"cols": "2400"}, {"cols": 2400.5}, {}, 7]:
 		var Sg := SimCore.createSim()
-		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": bad})
+		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": bad, "horde": false})
 		if Sg.arenaCols != 4800 or SimConst.NC != 4800:
 			guard_ok = false
 	var Sn := SimCore.createSim()
-	SimCore.newMatch(Sn, 1, {}, {"arena": {"cols": 1200}})   # no planet: the hand-made world is 4,800
+	SimCore.newMatch(Sn, 1, {}, {"arena": {"cols": 1200}, "horde": false})   # no planet: the hand-made world is 4,800
 	if Sn.arenaCols != 4800 or SimConst.NC != 4800:
 		guard_ok = false
 	FighterData.quiet = quiet0
 	ok(guard_ok, "a bad arena (under 600, over 4,800, odd, even but not a multiple of 8, a string, a fraction, no columns, not a dictionary, or no planet) is the planet's own 4,800")
 	var SA := SimCore.createSim()
-	SimCore.newMatch(SA, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
+	SimCore.newMatch(SA, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	var SB := SimCore.createSim()
-	SimCore.newMatch(SB, 2, {}, {"intro": false})
+	SimCore.newMatch(SB, 2, {}, {"intro": false, "horde": false})
 	for r in range(6):
 		for t in range(100):
 			SimCore.step(SA)
@@ -161,11 +161,11 @@ func _init() -> void:
 	var ha: String = str(SimHash.stateHash(SA).gameplay)
 	var hb: String = str(SimHash.stateHash(SB).gameplay)
 	var SA2 := SimCore.createSim()
-	SimCore.newMatch(SA2, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false})
+	SimCore.newMatch(SA2, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	for t in range(600):
 		SimCore.step(SA2)
 	var SB2 := SimCore.createSim()
-	SimCore.newMatch(SB2, 2, {}, {"intro": false})
+	SimCore.newMatch(SB2, 2, {}, {"intro": false, "horde": false})
 	for t in range(600):
 		SimCore.step(SB2)
 	ok(ha == str(SimHash.stateHash(SA2).gameplay) and hb == str(SimHash.stateHash(SB2).gameplay) and SA.arenaCols == 2400 and SB.arenaCols == 4800, "a 2,400-column match and a default one stepped alternately 100 ticks at a time play as each plays alone (%s, %s)" % [ha.substr(0, 8), hb.substr(0, 8)])

@@ -38,11 +38,11 @@ func run_alone(setup: Dictionary, ticks: int) -> String:
 func _init() -> void:
 	WorldPin.shipped(true)   # GW1a: the energy model and the dash stay on, as in Orb's build (this check passes with them on); the rest of the pin keeps the path main shipped before the data went on; docs/world/pins-and-the-model.md
 	# --- 1: the ring memo's key carries the generation. A gen 1 match on an explicit ring, a gen 2 match on the same ring, the gen 1 match again.
-	var probe: SimState = mk({"planet": 7, "touch": 0, "arena": {"cols": 2400}, "intro": false})
+	var probe: SimState = mk({"planet": 7, "touch": 0, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	var ring: Dictionary = {"cols": 2400, "c": [hx(probe.planetRing.c[0]), hx(probe.planetRing.c[1]), hx(probe.planetRing.c[2])], "t": [hx(probe.planetRing.t[0]), hx(probe.planetRing.t[1]), hx(probe.planetRing.t[2])]}
 	WorldPlanet.forget()
-	var g1: Dictionary = {"planet": 7, "arena": ring, "intro": false}
-	var g2: Dictionary = {"planet": 7, "arena": ring, "planetGen": 2, "intro": false}
+	var g1: Dictionary = {"planet": 7, "arena": ring, "intro": false, "horde": false}
+	var g2: Dictionary = {"planet": 7, "arena": ring, "planetGen": 2, "intro": false, "horde": false}
 	var a0: String = run_alone(g1, 120)
 	var b0: String = run_alone(g2, 120)
 	var a1: String = run_alone(g1, 120)
@@ -64,15 +64,15 @@ func _init() -> void:
 		SimCore.step(B2)
 		SimCore.step(A2)
 	ok(hash_of(A2) == a0 and hash_of(B2) == b0, "the same with the gen 2 built first and the other order of stepping")
-	var T1: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
-	var T0: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "intro": false})
+	var T1: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": false})
+	var T0: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})
 	ok(T1.planetGen == 2 and T0.planetGen == 0 and T1.fineCols.size() == SimConst.NC and T0.fineCols.size() == 0, "each match keeps its own generation and fine columns in its state (gen %d and %d)" % [T1.planetGen, T0.planetGen])
 	WorldClimate.useGen(0)
 
 	# --- 3: lakes
 	var L: SimState = null
 	for touch in [1, 0, 2]:
-		var Sx: SimState = mk({"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+		var Sx: SimState = mk({"planet": 7, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 		if Sx.planetRing.get("lakes", []).size() > 0:
 			L = Sx
 			break
@@ -131,7 +131,7 @@ func _init() -> void:
 				elif WorldTerrain.seaAt(L, xs6):
 					shallowNot = false
 		ok(deepSea and shallowNot, "in a gen 2 match a lake column deep enough to hide in is sea to WorldTerrain.seaAt, a shallower one is not")
-		var Sg: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400}, "intro": false})
+		var Sg: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400}, "intro": false, "horde": false})
 		var anySea: bool = false
 		for i6 in range(SimConst.NC):
 			if WorldTerrain.seaAt(Sg, (float(i6) + 0.5) * SimConst.COL) and Sg.base[i6] >= WorldWater.RESERVOIR_BASE:
@@ -156,7 +156,7 @@ func _init() -> void:
 			ok(SimHiding.lineOfSight(L, hun, tgt) or WorldTerrain.groundY(L, xt - 300.0) > hun.y + 40.0, "a fighter low in a deep lake is not out of sight because of the water (line of sight reads the ground only)")
 
 	# --- the turn keeps the lakes of the kept core
-	var T: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
+	var T: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": false})
 	var before: Array = T.planetRing.lakes.duplicate(true)
 	var waterBefore: PackedFloat32Array = T.water.duplicate()
 	for t in range(30):
@@ -205,7 +205,7 @@ func _init() -> void:
 	ok(intact, "every carried or planted lake is wet over all of its columns after the swap")
 
 	# --- the turn's preparation is spread: the largest step of the assembly, ticks to ready
-	var T2: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false})
+	var T2: SimState = mk({"planet": 7, "touch": 1, "arena": {"cols": 2400, "turn": true}, "planetGen": 2, "intro": false, "horde": false})
 	for t in range(30):
 		SimCore.step(T2)
 	T2.T = 100.0

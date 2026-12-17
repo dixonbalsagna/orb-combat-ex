@@ -17,7 +17,7 @@ func ok(c: bool, w: String) -> void:
 
 
 func _setup(nm: String, planet: int = 7, touch: int = 1) -> Dictionary:
-	return {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": nm}
+	return {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": nm}
 
 
 func _match(setup: Dictionary, ticks: int) -> SimState:
@@ -122,7 +122,7 @@ func _held_rows() -> void:
 	var tbl0: String = JSON.stringify(WorldPlanetSize.hashData())
 	var raw0: String = JSON.stringify(WorldPlanetSize.data())
 	var dh0: String = SimReplay.dataHash(_setup("medium"))
-	var dhm0: String = SimReplay.dataHash({"intro": false, "planet": 7, "touch": 1, "planetGen": 3})
+	var dhm0: String = SimReplay.dataHash({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
 	for nm in ["tiny", "huge"]:
 		WorldPlanetSize.data().sizes[nm].offered = true
 	var flipped: bool = WorldPlanetSize.names(true).size() == 5 and WorldPlanetSize.nameOf(_setup("tiny")) == "tiny" and WorldPlanetSize.colsOf(_setup("tiny")) == 1280 and WorldPlanetSize.nameOf(_setup("huge")) == "huge" and WorldPlanetSize.colsOf(_setup("huge")) == 19200 and not WorldPlanetSize.isHeld(_setup("tiny")) and not WorldPlanetSize.isHeld(_setup("huge"))
@@ -130,7 +130,7 @@ func _held_rows() -> void:
 	var hm1: String = str(SimHash.stateHash(Mh1).gameplay)
 	SimCore.dispose(Mh1)
 	ok(flipped, "flipping tiny and huge to offered in memory (the one data edit each) makes tiny play as tiny (1,280 columns) and huge as huge (19,200) without the way in, and the menu's list five")
-	ok(hm1 == hm0 and JSON.stringify(WorldPlanetSize.hashData()) == tbl0 and SimReplay.dataHash(_setup("medium")) == dh0 and SimReplay.dataHash({"intro": false, "planet": 7, "touch": 1, "planetGen": 3}) == dhm0, "the flip moves no hash: a medium match's state hash at tick 120, the size table as a data hash reads it (hashData), and the replay data hash of a setup naming medium and of a setup naming no size are unchanged")
+	ok(hm1 == hm0 and JSON.stringify(WorldPlanetSize.hashData()) == tbl0 and SimReplay.dataHash(_setup("medium")) == dh0 and SimReplay.dataHash({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}) == dhm0, "the flip moves no hash: a medium match's state hash at tick 120, the size table as a data hash reads it (hashData), and the replay data hash of a setup naming medium and of a setup naming no size are unchanged")
 	ok(JSON.stringify(WorldPlanetSize.data()) != raw0, "control: the raw table does differ after the flip (so hashData, which leaves offered out, is what keeps the hash still)")
 	for nm in ["tiny", "huge"]:
 		WorldPlanetSize.data().sizes[nm].offered = false
@@ -144,7 +144,7 @@ func _held_rows() -> void:
 	var tblg: String = JSON.stringify(WorldPlanetSize.hashData())
 	var rawg: String = JSON.stringify(WorldPlanetSize.data())
 	var dhg: String = SimReplay.dataHash(_setup("medium"))
-	var dhgm: String = SimReplay.dataHash({"intro": false, "planet": 7, "touch": 1, "planetGen": 3})
+	var dhgm: String = SimReplay.dataHash({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
 	for nm in ["small", "big"]:
 		WorldPlanetSize.data().sizes[nm].offered = true
 	ok(heldAgain and hg == hm0 and tblg == tbl0 and dhg == dh0 and dhgm == dhm0, "small and big coming back moved no hash: with them held again (as GW1c shipped, medium alone) a medium match's state hash at tick 120, hashData and the replay data hash of a setup naming medium and of one naming none are what they are with them offered")
@@ -185,7 +185,7 @@ func _init() -> void:
 		ok(SimHash.stateHash(S2).gameplay == hashes[nm], "%s: the same setup plays the same match (hash at tick 600)" % nm)
 		SimCore.dispose(S2)
 	print("medium")
-	var Sm := _match({"intro": false, "planet": 7, "touch": 1, "planetGen": 3}, 120)
+	var Sm := _match({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}, 120)
 	var Sn := _match(_setup("medium"), 120)
 	ok(SimHash.stateHash(Sm).gameplay == SimHash.stateHash(Sn).gameplay, "medium named plays byte for byte the match medium unnamed plays (hash at tick 120)")
 	SimCore.dispose(Sm)

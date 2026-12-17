@@ -91,7 +91,7 @@ func _init() -> void:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 4, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 4, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	for i in range(30):
 		SimCore.step(S, null)
 	var n: int = mini(S.buildings.size(), S.bDir.size() / 3)
@@ -165,7 +165,7 @@ func _init() -> void:
 	ok(a1.hash() == a2.hash(), "the same state answers the same")
 	# no frame, no lot, a bad index
 	var P := SimCore.createSim()
-	SimCore.newMatch(P, 1, {}, {"intro": false})
+	SimCore.newMatch(P, 1, {}, {"intro": false, "horde": false})
 	var rp: Dictionary = WorldStructures.streetAxis(P, 5)
 	ok(not bool(rp.found) and float(rp.lineSin) == 1.0 and float(rp.alongSin) == 0.0, "a world with no frame answers as a street along the line (found %s)" % str(rp.found))
 	var rb: Dictionary = WorldStructures.streetAxis(S, -1)

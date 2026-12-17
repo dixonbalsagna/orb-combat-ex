@@ -15,7 +15,7 @@ func _init() -> void:
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
 	# the hand-made world (no lake): seaTop is 0 over its sea and nothing elsewhere, as `y < 0 and seaAt` was
 	var S1 := SimCore.createSim()
-	SimCore.newMatch(S1, 1, {}, {"intro": false})
+	SimCore.newMatch(S1, 1, {}, {"intro": false, "horde": false})
 	var seaOk: bool = true
 	var landOk: bool = true
 	var sea_x: float = -1.0
@@ -39,7 +39,7 @@ func _init() -> void:
 	ok(absf(sp_in - 0.55 * sp_out) < 1.0e-9, "over the sea a fighter below 0 flies at 0.55 of his speed, above it at full (as before)")
 	# a gen 2 lake at altitude
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 1, {}, {"intro": false})
+	SimCore.newMatch(S2, 1, {}, {"intro": false, "horde": false})
 	var nc: int = SimConst.NC
 	S2.base.fill(800.0)
 	S2.deform.fill(0.0)

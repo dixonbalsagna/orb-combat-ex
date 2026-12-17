@@ -59,7 +59,7 @@ func _init() -> void:
 	WorldPlan.everywhereOverride = 1
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	var lots: Array = []
 	for rec in S.fieldRecs:
 		if String(rec.k) == "lot":

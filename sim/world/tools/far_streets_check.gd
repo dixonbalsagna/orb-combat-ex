@@ -21,7 +21,7 @@ func _match(turned: bool) -> SimState:
 	WorldPlanet.forget()
 	WorldPlan.freeTurnOff = not turned
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
 	return S
 
 

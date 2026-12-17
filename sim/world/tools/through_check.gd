@@ -16,7 +16,7 @@ func ok(cond: bool, what: String) -> void:
 func _init() -> void:
 	WorldClimate.useGen(1)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	var bi: int = -1
 	for i in range(S.buildings.size()):
 		if S.buildings[i].alive and S.buildings[i].h > 600.0 and (bi < 0 or S.buildings[i].maxhp > S.buildings[bi].maxhp):

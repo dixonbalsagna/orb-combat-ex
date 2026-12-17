@@ -26,7 +26,7 @@ func _init() -> void:
 	for planet in [7, 12]:
 		WorldClimate.useGen(3)
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 		SimCore.step(S)
 		ok(S.frame != null, "planet %d is a field world" % planet)
 		var before := _codes(S)
@@ -71,7 +71,7 @@ func _init() -> void:
 	# a world with no frame: the table is built at match build, from its own columns
 	WorldClimate.useGen(2)
 	var H := SimCore.createSim()
-	SimCore.newMatch(H, 5, {}, {"intro": false})
+	SimCore.newMatch(H, 5, {}, {"intro": false, "horde": false})
 	ok(H.frame == null and WorldContact._colSurfKey == WorldBiomes.worldId, "a world with no frame has its table built at match build")
 	SimCore.dispose(H)
 	print("SURFFOLLOW: %d check(s) failed" % fails)

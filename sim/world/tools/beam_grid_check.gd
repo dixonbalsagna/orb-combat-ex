@@ -31,7 +31,7 @@ func _duel(planet: int, touch: int, x: float, gap: float, off: bool, plays: bool
 	DirBeamPlay.setFrontForce(1)
 	DirBeamPlay.data()["enabled"] = plays
 	S = SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	for f in S.fighters:
 		f.ai = null
 		f.act.v2 = true
@@ -87,7 +87,7 @@ func _init() -> void:
 	WorldPlanet.forget()
 	SimCore.dispose(SimCore.createSim())
 	var probe := SimCore.createSim()
-	SimCore.newMatch(probe, 12345, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(probe, 12345, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	var x0: float = probe.fighters[0].x
 	var cands: Array = []
 	for b in probe.buildings:

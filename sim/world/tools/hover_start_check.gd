@@ -17,7 +17,7 @@ func ok(cond: bool, what: String) -> void:
 
 func _open(planet: int, touch: int, size: String, intro = "skip") -> SimState:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size, "intro": intro})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size, "intro": intro, "horde": false})
 	return S
 
 

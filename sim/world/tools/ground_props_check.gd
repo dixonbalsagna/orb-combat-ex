@@ -287,13 +287,13 @@ func _init() -> void:
 
 	# --- a real gen 2 planet (seed 8, touch 3: berg cells, savanna and beach), and the worlds that have no fine ground
 	var S := SimState.new()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	WorldGround.K_PROVISIONAL = true
 	ok(WorldGround.propsNear(S, 1000.0, 400.0).is_empty(), "the hand-made world: propsNear is [] even with the switch on")
-	SimCore.newMatch(S, 1, {}, {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	ok(WorldGround.propsNear(S, 1000.0, 400.0).is_empty(), "a gen 1 planet: propsNear is [] even with the switch on")
 	WorldGround.K_PROVISIONAL = false
-	var setup: Dictionary = {"planet": 8, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false}
+	var setup: Dictionary = {"planet": 8, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
 	SimCore.newMatch(S, 1, {}, setup)
 	ok(WorldGround.propsNear(S, 1000.0, 4000.0).is_empty(), "gen 2 with the switch off: propsNear is []")
 	WorldGround.K_PROVISIONAL = true
@@ -317,7 +317,7 @@ func _init() -> void:
 			cellsP += 1
 	ok(runs > 0 and cellsP == runs, "planet 8: %d berg cell(s) in the ring, %d berg(s) on them; %d bergs, %d lone trees, %d boulders in all" % [runs, cellsP, int(kinds.get("berg", 0)), int(kinds.get("lone_tree", 0)), int(kinds.get("boulder", 0))])
 	# planet 6, touch 2: open savanna, where the ring's trees leave room for lone trees
-	setup = {"planet": 6, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false}
+	setup = {"planet": 6, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
 	SimCore.newMatch(S, 1, {}, setup)
 	fc = WorldBiomes.fineCols
 	pc = WorldBiomes.planetCols

@@ -1,0 +1,106 @@
+World's 100 check scripts, 2026-12-17: each says "horde": false in every match it starts. Patched tree = HEAD 007439a92 plus world-horde.patch. Three lanes, nice 10, a new data folder each, main's data.
+
+overlap_check exit 0 in 234 s: OVERLAP: 0 check(s) failed
+wall_hold_check exit 0 in 189 s: WALLHOLD: 0 check(s) failed
+dials_check exit 0 in 145 s: DIALS: 0 check(s) failed
+interior_check exit 0 in 119 s: INTERIOR: 0 check(s) failed
+town_cache_key_check exit 0 in 125 s: TOWNCACHEKEY: 0 check(s) failed
+landmarks_check exit 0 in 96 s: LANDMARKS: 0 check(s) failed
+bystanders_check exit 0 in 67 s: BYSTANDERS: 0 check(s) failed
+struggle_dir_check exit 0 in 74 s: STRUGGLEDIR: 0 check(s) failed
+campaign_check exit 0 in 49 s: CAMPAIGN: 0 check(s) failed
+field_plan_check exit 0 in 46 s: FIELDPLAN: 0 check(s) failed
+stagecheck exit 0 in 45 s: STAGE: 0 check(s) failed
+arena_check exit 0 in 35 s: ARENA: 0 check(s) failed
+lake_shore_check exit 0 in 36 s: LAKESHORE: 0 check(s) failed
+field_check exit 0 in 21 s: FIELD: 0 check(s) failed
+everywhere_check exit 0 in 20 s: EVERYWHERE: 0 check(s) failed
+lake_places_check exit 0 in 18 s: LAKEPLACES: 0 check(s) failed
+field_subcap_check exit 0 in 19 s: SUBCAP: 0 check(s) failed
+rivers_check exit 0 in 17 s: RIVERS: 0 check(s) failed
+lot_reach_check exit 0 in 13 s: LOTREACH: 0 check(s) failed
+store_near_check exit 0 in 18 s: STORE NEAR: 0 check(s) failed
+wrecks_check exit 0 in 16 s: WRECKS: 0 check(s) failed
+ground_check exit 0 in 13 s: GROUND: 0 check(s) failed
+gen2_state_check exit 0 in 13 s: STATE: 0 check(s) failed
+far_people_check exit 0 in 14 s: FARPEOPLE: 0 check(s) failed
+field_scorch_check exit 0 in 13 s: FIELDSCORCH: 0 check(s) failed
+water_read_check exit 0 in 13 s: WATERREAD: 0 check(s) failed
+wall_check exit 0 in 11 s: WALL: 0 check(s) failed
+calm_read_check exit 0 in 10 s: CALMREAD: 0 check(s) failed
+field_water_check exit 0 in 11 s: FIELDWATER: 0 check(s) failed
+farsites_check exit 0 in 9 s: FARSITES: 0 check(s) failed
+memory_model_check exit 0 in 7 s: MEMORYMODEL: 0 check(s) failed
+fill_check exit 0 in 7 s: FILL: 0 check(s) failed
+deepencheck exit 0 in 7 s: DEEPEN: 0 check(s) failed
+sea_rules_check exit 0 in 7 s: SEARULES: 0 check(s) failed
+hover_start_check exit 0 in 317 s: HOVERSTART: 0 check(s) failed
+touch_clear_check exit 0 in 186 s: TOUCHCLEAR: 0 check(s) failed
+lake_dig_check exit 0 in 164 s: LAKEDIG: 0 check(s) failed
+size_check exit 0 in 129 s: SIZES: 0 check(s) failed
+relief_cap_check exit 0 in 101 s: RELIEFCAP: 0 check(s) failed
+burial_check exit 0 in 61 s: BURIAL: 0 check(s) failed
+world_default_check exit 0 in 89 s: WORLDDEFAULT: 0 check(s) failed
+beam_grid_check exit 0 in 62 s: BEAMGRID: 0 check(s) failed
+lake_first_build_check exit 0 in 58 s: LAKEFIRST: 0 check(s) failed
+crater_flatten_check exit 0 in 36 s: CRATERFLATTEN: 0 check(s) failed
+step_check exit 0 in 30 s: STEP: 0 check(s) failed
+brunt_check exit 0 in 27 s: BRUNT: 0 check(s) failed
+store_near_rows_check exit 0 in 40 s: STORE NEAR ROWS: 0 check(s) failed
+craters_check exit 0 in 23 s: 
+landmark_spare_check exit 0 in 26 s: LANDMARKSPARE: 0 check(s) failed
+blastcheck exit 0 in 26 s: BLAST: 0 check(s) failed
+meteor_crater_check exit 0 in 25 s: METEORCRATER: 0 check(s) failed
+lakes_check exit 0 in 17 s: LAKES: 0 check(s) failed
+upper_floor_check exit 0 in 19 s: UPPERFLOOR: 0 check(s) failed
+far_streets_check exit 0 in 16 s: FARSTREETS: 0 check(s) failed
+node_warm_check exit 0 in 14 s: NODEWARM: 0 check(s) failed
+surface_check exit 0 in 16 s: SURFACE: 0 check(s) failed
+power_world_check exit 0 in 11 s: POWERWORLD: 0 check(s) failed
+field_crater_check exit 0 in 12 s: FIELDCRATER: 0 check(s) failed
+depthreads_check exit 0 in 12 s: DEPTHREADS: 0 check(s) failed
+planet_world_check exit 0 in 13 s: PLANETWORLD: 0 check(s) failed
+through_check exit 0 in 12 s: THROUGH: 0 check(s) failed
+after_check exit 0 in 9 s: AFTER: 0 check(s) failed
+minecheck exit 0 in 12 s: MINE: 0 check(s) failed
+skate_check exit 0 in 7 s: SKATE: 0 check(s) failed
+control_check exit 0 in 7 s: CONTROL: 0 check(s) failed
+fire_check exit 0 in 7 s: FIRE: 0 check(s) failed
+isect_check exit 0 in 6 s: ISECT: 0 check(s) failed
+roof_send_check exit 0 in 209 s: ROOFSEND: 0 check(s) failed
+lake_pool_check exit 0 in 202 s: LAKEPOOL: 0 check(s) failed
+relax_check exit 0 in 191 s: RELAX: 0 check(s) failed
+ringpick_check exit 0 in 102 s: RINGPICK: 0 check(s) failed
+switchon_check exit 0 in 94 s: SWITCHON: 0 check(s) failed
+directcheck exit 0 in 72 s: DIRECT: 0 check(s) failed
+globe_check exit 0 in 83 s: GLOBE: 0 check(s) failed
+epoch_check exit 0 in 85 s: EPOCH: 0 check(s) failed
+places_cache_check exit 0 in 41 s: PLACESCACHE: 0 check(s) failed
+box_turn_world_check exit 0 in 50 s: BOXTURNWORLD: 0 check(s) failed
+bury_check exit 0 in 32 s: BURY: 0 check(s) failed
+sea_level_check exit 0 in 47 s: SEALEVEL: 0 check(s) failed
+floor_check exit 0 in 36 s: FLOOR: 0 check(s) failed
+struggle_meet_check exit 0 in 28 s: STRUGGLEMEET: 0 check(s) failed
+shore_level_check exit 0 in 21 s: SHORELEVEL: 0 check(s) failed
+density_check exit 0 in 22 s: DENSITY: 0 check(s) failed
+cache_warm_check exit 0 in 23 s: CACHEWARM: 0 check(s) failed
+water_warm_check exit 0 in 17 s: WATERWARM: 0 check(s) failed
+blockcheck exit 0 in 19 s: BLOCK: 0 check(s) failed
+surface_follow_check exit 0 in 21 s: SURFFOLLOW: 0 check(s) failed
+ground_props_check exit 0 in 19 s: GROUNDPROPS: 0 check(s) failed
+collateral_check exit 0 in 15 s: COLLATERAL: 0 check(s) failed
+props_wet_check exit 0 in 14 s: PROPSWET: 0 check(s) failed
+field_load_check exit 0 in 14 s: FIELDLOAD: 0 check(s) failed
+demostart_check exit 0 in 10 s: DEMOSTART: 0 check(s) failed
+field_records_check exit 0 in 15 s: FIELDRECORDS: 0 check(s) failed
+field_crack_check exit 0 in 12 s: FIELDCRACK: 0 check(s) failed
+street_axis_check exit 0 in 11 s: STREETAXIS: 0 check(s) failed
+field_trench_check exit 0 in 12 s: FIELDTRENCH: 0 check(s) failed
+floor_rise_check exit 0 in 8 s: FLOORRISE: 0 check(s) failed
+lane_check exit 0 in 7 s: LANES: 0 check(s) failed
+field_lot_check exit 0 in 9 s: FIELDLOT: 0 check(s) failed
+repeat_check exit 0 in 7 s: REPEAT: 0 check(s) failed
+
+lint after:
+horde-default lint ok: 94 of 345 scripts miss, all in the baseline (103); 9 baseline entries are clean now
+roof_send_check in Orb's full state (the 20 trial rows plus --lan's three, orb-state.mjs): roof_send_check in Orb's state: exit 0 in 208 s: ROOFSEND: 0 check(s) failed

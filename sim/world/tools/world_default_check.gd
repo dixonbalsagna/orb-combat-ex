@@ -6,7 +6,7 @@ extends "res://sim/world/tools/check_base.gd"
 # planet; every planet in the pool, at every touch, generates and plays. --negative-control makes the draw ignore the seed: the spread check must then fail.
 var fails: int = 0
 var negative: bool = false
-const SU: Dictionary = {"intro": false}
+const SU: Dictionary = {"intro": false, "horde": false}
 
 
 func ok(c: bool, w: String) -> void:
@@ -35,7 +35,7 @@ func _init() -> void:
 		ok(int(WorldDefault.apply({}, 5, true).get("planet", -1)) == 7, "the mode is planet (GW1b): a setup with no planet key plays the fixed planet 7 (the sim's hook asks for the fixed one)")
 	print("the planet default")
 	WorldDefault.setForTest("planet", false)
-	var s: Dictionary = {"intro": false}
+	var s: Dictionary = {"intro": false, "horde": false}
 	var a: Dictionary = WorldDefault.apply(s, 5)
 	ok(int(a.planet) == 7 and int(a.touch) == 3 and int(a.planetGen) == 3 and a.intro == false, "a setup with no planet key gets the fixed planet (7, touch 3, generation 3)")
 	ok(not s.has("planet"), "... and the setup it was given is not changed")
@@ -70,7 +70,7 @@ func _init() -> void:
 	ok(not A.planetRing.is_empty() and int(d.planet) == 7 and int(d.gen) == 3 and A.frame != null, "with the mode on planet a match with no planet key plays a generated planet (planet %d, generation %d, a frame), not the arena" % [d.planet, d.gen])
 	var B := _match(77, SU)
 	ok(SimHash.stateHash(A).gameplay == SimHash.stateHash(B).gameplay and WorldPlanet.dataHash(3) == WorldPlanet.dataHash(3), "the same seed plays the same planet twice: the match's hash is the same at tick 60")
-	var Ar := _match(77, {"intro": false, "world": "arena"})
+	var Ar := _match(77, {"intro": false, "horde": false, "world": "arena"})
 	ok(Ar.planetRing.is_empty() and int(WorldDefault.describe(Ar).planet) == 0, "world: arena plays the hand-made arena (no planet ring)")
 	WorldDefault.setForTest(shipped, false)
 	var Sh := _match(77, SU)
@@ -83,7 +83,7 @@ func _init() -> void:
 	var bad: int = 0
 	for pl in pool:
 		for tc in WorldDefault.K_TOUCHES:
-			var M := _match(3, {"intro": false, "planet": pl, "touch": tc, "planetGen": 3}, 90)
+			var M := _match(3, {"intro": false, "horde": false, "planet": pl, "touch": tc, "planetGen": 3}, 90)
 			var f0 = M.fighters[0]
 			var f1 = M.fighters[1]
 			var fine: bool = M.tick >= 90 and is_finite(f0.x) and is_finite(f0.y) and is_finite(f1.x) and is_finite(f1.y) and int(M.planetRing.seed) == pl and M.frame != null

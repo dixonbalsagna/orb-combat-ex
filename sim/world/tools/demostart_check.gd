@@ -12,10 +12,10 @@ func ok(c: bool, w: String) -> void:
 func _init() -> void:
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
 	var S0 := SimCore.createSim()
-	SimCore.newMatch(S0, 3, {}, {"intro": false})
+	SimCore.newMatch(S0, 3, {}, {"intro": false, "horde": false})
 	ok(S0.fighters[0].x == SimConst.START_X and S0.fighters[1].x == SimConst.START_X + SimConst.START_GAP, "the default start is START_X (%.0f) and the gap as before" % S0.fighters[0].x)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 3, {}, {"intro": false, "start": "crossing"})
+	SimCore.newMatch(S, 3, {}, {"intro": false, "horde": false, "start": "crossing"})
 	var mid: float = (S.fighters[0].x + S.fighters[1].x) * 0.5
 	var c: Array = WorldLanes.crossingNear(S, mid, 0.0, 200.0)
 	ok(c.size() == 3, "a crossing lies within 200 units of the pair's middle (x %.0f, crossing %s)" % [mid, str(c)])

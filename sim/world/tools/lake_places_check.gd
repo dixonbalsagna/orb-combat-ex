@@ -22,7 +22,7 @@ func _read(planet: int, touch: int, lake_max: float) -> Array:
 	WorldFieldCache.enabledOverride = 0   # a kept place is restored as it was laid, so the check lays them cold
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
 	var wet: int = 0
 	var worst: float = 0.0
 	var n: int = 0

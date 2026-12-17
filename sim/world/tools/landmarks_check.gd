@@ -24,7 +24,7 @@ func _match(planet: int, size: String, touch: int) -> SimState:
 	WorldPlanet.forget()
 	WorldLandmarks.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
+	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
 	for t in range(3):
 		SimCore.step(S)
 	return S

@@ -51,7 +51,7 @@ func _ringMax(nm: String, gen: int) -> float:
 	for touch in [1, 3, 5, 7, 9]:
 		WorldClimate.useGen(gen)
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": touch, "planetGen": gen, "planetSize": nm})
+		SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": touch, "planetGen": gen, "planetSize": nm})
 		for i in range(S.base.size()):
 			hi = maxf(hi, float(S.base[i]))
 			if cap > 0.0 and float(S.base[i]) >= cap - 0.001:

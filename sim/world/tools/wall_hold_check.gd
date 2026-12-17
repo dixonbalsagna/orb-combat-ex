@@ -32,7 +32,7 @@ func _tower(S: SimState):
 ## One slam at a tower, then 150 ticks: [freeze seconds at the hit, peak distance off the face while he is stunned, ticks until his depth is within 20 of the line, hash], or [] when it was not a wall.
 func _slam(seed: int, tier: float, gap: float = 3000.0) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {}, {"intro": false})
+	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
 	S.out.fx.clear()
 	var A = S.fighters[1]
 	var D = S.fighters[0]
@@ -91,7 +91,7 @@ func _repeats(marks: int) -> int:
 	for sd in range(1, 13):
 		for tier in [1.0, 2.0]:
 			var S := SimCore.createSim()
-			SimCore.newMatch(S, sd, {}, {"intro": false})
+			SimCore.newMatch(S, sd, {}, {"intro": false, "horde": false})
 			S.out.fx.clear()
 			WorldBrunt.cfg().heldMul = 2.0 if S.powerOn else 1.0   # Game Design's held hit (buildings.md section 9): with the model on, twice E over the mass
 			var tw = _tower(S)

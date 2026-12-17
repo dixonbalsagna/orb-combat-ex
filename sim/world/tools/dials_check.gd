@@ -137,7 +137,7 @@ func _init() -> void:
 		WorldDials.use(_setup(cfg[0], cfg[1], cfg[2]))
 		WorldClimate.useGen(3)
 		var S := SimCore.createSim()
-		var su: Dictionary = {"intro": false, "planet": CORNER_SEED, "touch": 0, "planetGen": 3, "arena": {"cols": 4800}}
+		var su: Dictionary = {"intro": false, "horde": false, "planet": CORNER_SEED, "touch": 0, "planetGen": 3, "arena": {"cols": 4800}}
 		su.merge(_setup(cfg[0], cfg[1], cfg[2]))
 		SimCore.newMatch(S, 1, {"p1": false, "p2": false}, su)
 		ok(S.planetRing.has("seed") and S.buildings.size() > 0, "corner %d,%d,%d: the match plays the planet, %d structures on its ring" % [cfg[0], cfg[1], cfg[2], S.buildings.size()])

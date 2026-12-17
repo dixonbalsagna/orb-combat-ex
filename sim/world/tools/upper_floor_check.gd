@@ -23,7 +23,7 @@ func ok(c: bool, what: String) -> void:
 
 func _match(seed: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {}, {"intro": false})
+	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
 	S.out.fx.clear()
 	return S
 

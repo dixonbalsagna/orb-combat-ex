@@ -7,7 +7,7 @@ extends "res://sim/world/tools/check_base.gd"
 # is behind its switch; and a peer that rolls back reads the same ground, column by column, as one that did not. --negative-control takes the shaft cap's relief away: the checks must then fail.
 var fails: int = 0
 var negative: bool = false
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
 const E_BASE: float = (356.0 / 160.0) * (356.0 / 160.0)   # a base blow: its crater is 356 units across the radius
 
 

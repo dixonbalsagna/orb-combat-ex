@@ -23,7 +23,7 @@ func fid(name: String) -> int:
 ## A flat gen 2 world: the sea on columns 0 to 299 (floor at -300), plains at 30 from there on.
 func world() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	var nc: int = SimConst.NC
 	S.base.fill(30.0)
 	for i in range(300):
@@ -106,7 +106,7 @@ func _init() -> void:
 	WorldAfter.K_ON = true
 	ok(h(S0) == h0, "on, nothing laid: the same hash")
 	var Sz := SimCore.createSim()
-	SimCore.newMatch(Sz, 1, {}, {"intro": false})
+	SimCore.newMatch(Sz, 1, {}, {"intro": false, "horde": false})
 	ok(Sz.aftermath.size() == SimConst.NC and Sz.aftermathT.size() == SimConst.NC and Sz.aftermathJobs.is_empty(), "on: a match's state is sized at its start (hand-made world), and no job runs")
 	var vz: Array = SimHash.collect(Sz, "gameplay")
 	ok(float(vz[vz.size() - 1]) == 0.0 and float(vz[vz.size() - 2]) == 0.0, "on, nothing set: the hash vector ends in two zeros")
@@ -385,7 +385,7 @@ func _fire_hash() -> String:
 
 func _play(seed: int, ticks: int) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {}, {"intro": false})
+	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
 	for t in range(ticks):
 		SimCore.step(S)
 		S.out.fx.clear()

@@ -23,7 +23,7 @@ func _match(planet: int, size: String, touch: int) -> SimState:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	var su: Dictionary = {"intro": false}
+	var su: Dictionary = {"intro": false, "horde": false}
 	if planet >= 0:
 		su.merge({"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
 	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, su)
@@ -142,7 +142,7 @@ func _init() -> void:
 	WorldPlan.overlapAllowed = negative
 	var A := SimCore.createSim()
 	WorldPin.arena()
-	SimCore.newMatch(A, 1, {}, {"intro": false})
+	SimCore.newMatch(A, 1, {}, {"intro": false, "horde": false})
 	var r: Dictionary = _read(A)
 	ok(r.pairs == 0, "the arena place: %d overlapping pairs among %d buildings%s" % [r.pairs, r.n, "" if r.pairs == 0 else "; the worst " + r.text])
 	print("OVERLAP: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])

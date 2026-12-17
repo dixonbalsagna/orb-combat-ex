@@ -33,7 +33,7 @@ func _point(q: Array, reach: float) -> Array:
 
 func _match(size: String, flat: bool) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": size})
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": size})
 	for t in range(3):
 		SimCore.step(S)
 	WorldCraters.setFlatten(flat)

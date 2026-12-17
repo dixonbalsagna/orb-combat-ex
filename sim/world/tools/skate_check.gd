@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
 
 func world(fine: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	if fine >= 0:
 		var nc: int = SimConst.NC
 		S.base.fill(120.0)

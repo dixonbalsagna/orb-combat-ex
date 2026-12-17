@@ -12,7 +12,7 @@ func ok(c: bool, w: String) -> void:
 
 func planetMatch(seed: int, planet: int, touch: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {}, {"intro": false, "planet": planet, "touch": touch})
+	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch})
 	S.out.fx.clear()
 	return S
 
@@ -34,7 +34,7 @@ func _init() -> void:
 	var ticks: int = int(args[0]) if args.size() > 0 else 1800
 	# ---- the hand-made world is as it was
 	var S0 := SimCore.createSim()
-	SimCore.newMatch(S0, 1, {}, {"intro": false})
+	SimCore.newMatch(S0, 1, {}, {"intro": false, "horde": false})
 	ok(S0.buildings.size() == 118 and WorldBiomes.planetCols.size() == 0 and WorldBiomes.biomeAt(50000.0) == "city", "the hand-made arena is today's world (118 buildings, the city at x 50,000): a set-up that names it, as the default is the planet now")
 	# ---- the planet world
 	var S := planetMatch(1, 7, 3)

@@ -21,7 +21,7 @@ func _init() -> void:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(10):
 		SimCore.step(S)
 	var P := WorldPlanet.make(planet)
@@ -61,7 +61,7 @@ func _init() -> void:
 	ok(S.crack[ca] < 0.01 or absf(SimWrap.sdx(float(ca) * SimConst.COL, float(mid2) * SimConst.COL)) < 600.0, "and the old line's columns no longer carry it in the air")
 	# the same cracks make the same hash
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	for t in range(10):
 		SimCore.step(S2)
 	WorldCrater.carveSegment(S2, xa, xb, 6.0, true, 0.8)
@@ -69,7 +69,7 @@ func _init() -> void:
 	ok(S2.storeHash == S.storeHash and S2.storeN == S.storeN, "the same slides make the same store hash")
 	# gen 2: never
 	var G := SimCore.createSim()
-	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(G, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	WorldCrater.carveSegment(G, 1000.0, 1300.0, 6.0, true, 0.8)
 	ok(G.storeN == 0, "a gen 2 slide never touches the store")
 	print("FIELDCRACK: %d check(s) failed" % fails)

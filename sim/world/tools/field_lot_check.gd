@@ -38,7 +38,7 @@ func _init() -> void:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	var P := WorldPlanet.make(planet)
 	var R: float = P.R
 	var lots: Array = []

@@ -122,7 +122,7 @@ func _init() -> void:
 			WorldPlan.alignOverride = 0 if on == 1 else -1
 			WorldPlanet.forget()
 			var M2 := SimCore.createSim()
-			SimCore.newMatch(M2, 1, {}, {"planet": sp[0], "touch": sp[1], "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+			SimCore.newMatch(M2, 1, {}, {"planet": sp[0], "touch": sp[1], "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 			var pp: int = 0
 			for b in M2.buildings:
 				pp += int(b.pop)
@@ -136,7 +136,7 @@ func _init() -> void:
 	for k in range(2):
 		WorldPlanet.forget()
 		var M := SimCore.createSim()
-		SimCore.newMatch(M, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+		SimCore.newMatch(M, 1, {}, {"planet": planet, "touch": 1, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 		for t in range(120):
 			SimCore.step(M)
 		hashes.append(str(SimHash.stateHash(M).gameplay))

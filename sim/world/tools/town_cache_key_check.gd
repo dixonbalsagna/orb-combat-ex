@@ -19,7 +19,7 @@ func _match(size: String, touch: int) -> Array:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": touch, "planetGen": 3, "planetSize": size})
+	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "horde": false, "planet": 7, "touch": touch, "planetGen": 3, "planetSize": size})
 	var out: Array = [str(SimHash.stateHash(S).gameplay), S.buildings.size()]
 	SimCore.dispose(S)
 	return out

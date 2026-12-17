@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
 
 func gen2_match(sd: int, touch: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	return S
 
 

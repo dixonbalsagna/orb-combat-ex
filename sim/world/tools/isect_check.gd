@@ -8,7 +8,7 @@ func ok(c: bool, w: String) -> void:
 func _init() -> void:
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	var lim: Array = WorldLanes.limits()
 	var st: Array = WorldLanes.streets()
 	ok(lim[0] > lim[1], "the band runs from z_front %.0f to z_back %.0f units (%.0f fighter heights deep)" % [lim[0], lim[1], (lim[0] - lim[1]) / 75.0])

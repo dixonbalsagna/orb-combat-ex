@@ -3,7 +3,7 @@ extends "res://sim/world/tools/check_base.gd"
 #   godot --headless --path . --script res://sim/world/tools/roof_send_check.gd [-- --negative-control]
 # The negative control flies each planned send with the roof mark taken off (an ordinary brunt): the street rows must fail.
 
-const PLAY: Dictionary = {"planet": 7, "touch": 2, "planetGen": 3, "power": true, "intro": false}
+const PLAY: Dictionary = {"planet": 7, "touch": 2, "planetGen": 3, "power": true, "intro": false, "horde": false}
 const BH: float = 75.0
 
 var bad: int = 0
@@ -78,7 +78,7 @@ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
 ## Sends into nearest-row houses on the camera side of the line (b.z above 0), on planet 3, which has them, inside section 6's allowance (600 units off the line, bent up to 45 degrees): how many left the house's depth between the roof and the street.
 func _frontSends(most: int) -> Dictionary:
 	var out: Dictionary = {"flown": 0, "out": 0, "landed": 0}
-	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false}
+	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false, "horde": false}
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, play)
 	var last: float = -1.0e9
@@ -404,7 +404,7 @@ func _init() -> void:
 	print("the start on each planet of the game's pool (landing 3)")
 	for planet in [7, 12, 3, 13, 17]:
 		var Sp: SimState = SimCore.createSim()
-		SimCore.newMatch(Sp, 7, {"p1": false, "p2": false}, {"planet": planet, "touch": 3, "planetGen": 3, "power": true, "intro": false})
+		SimCore.newMatch(Sp, 7, {"p1": false, "p2": false}, {"planet": planet, "touch": 3, "planetGen": 3, "power": true, "intro": false, "horde": false})
 		var t0: int = Time.get_ticks_usec()
 		var sp: Dictionary = WorldBrunt.roofStart(Sp, Sp.fighters[0].x)
 		var ms: float = (Time.get_ticks_usec() - t0) / 1000.0

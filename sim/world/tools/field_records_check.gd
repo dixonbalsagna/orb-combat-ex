@@ -28,7 +28,7 @@ func _ring(planet: int, touch: int, rec: int) -> Dictionary:
 	WorldField.refineOverride = rec
 	var S := SimCore.createSim()
 	var t0: int = Time.get_ticks_usec()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	var F: WorldField.Field = WorldField.of(WorldPlanet.make(planet))
 	return {"S": S, "F": F, "ms": ms}
@@ -55,7 +55,7 @@ func _init() -> void:
 	# gen 2's exact ring
 	WorldPlanet.forget()
 	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(S2, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	var NC: int = SimConst.NC
 	var exact: PackedFloat32Array = S2.base.duplicate()
 	var off: Dictionary = _ring(planet, touch, 0)

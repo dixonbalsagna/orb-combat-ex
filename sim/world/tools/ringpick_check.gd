@@ -163,7 +163,7 @@ func _init() -> void:
 	var pick1: Dictionary = WorldRingPick.pick(PP7, claims.RIVAL, "close", 5, {"home": -1})
 	for r in range(2):
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 1, {}, {"planet": 7, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false})
+		SimCore.newMatch(S, 1, {}, {"planet": 7, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false, "horde": false})
 		for t in range(1200):
 			SimCore.step(S)
 		res.append("%d/%d/%s" % [S.base.size(), S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
@@ -259,7 +259,7 @@ func _init() -> void:
 		fsteps += 1
 	ok(jf.spec.turned and bitsEq(jf.spec.c, fr3.c) and bitsEq(jf.spec.t, fr3.t) and fsteps >= 2 and jf.total == 13, "a stepped first ring (%d steps of 2, up to %d reads) is the one made at once, and the same twice" % [fsteps + 1, jf.total])
 	var S3 := SimCore.createSim()
-	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false})
+	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false, "horde": false})
 	for t in range(120):
 		SimCore.step(S3)
 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")

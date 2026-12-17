@@ -16,7 +16,7 @@ func ok(cond: bool, what: String) -> void:
 func _match(planet: int, touch: int) -> SimState:
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 3, "intro": false, "horde": false})
 	return S
 
 

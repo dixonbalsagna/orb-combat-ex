@@ -25,7 +25,7 @@ func _init() -> void:
 	WorldPlan.everywhereOverride = 1
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	var recs: Array = S.fieldRecs
 	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
 	ok(recs.size() > 100, "the planet has %d records to look up" % recs.size())

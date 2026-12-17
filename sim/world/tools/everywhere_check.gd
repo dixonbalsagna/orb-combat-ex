@@ -18,7 +18,7 @@ func _match(planet: int, touch: int, on: bool) -> SimState:
 	WorldPlan.everywhereOverride = 1 if on else 0
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3})
 	return S
 
 

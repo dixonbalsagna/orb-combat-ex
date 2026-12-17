@@ -18,7 +18,7 @@ func ok(c: bool, msg: String) -> void:
 ## One match to its first struggle's end (or the cap). Returns what the director did.
 func _run(seed_: int, cap: int) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, false]})
+	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, false], "horde": false})
 	var r := {"ended": false, "rings": [], "end": null, "endTick": -1, "stopOk": true, "stopSeen": false, "stopped": 0, "craters0": 0, "cratersEnd": 0, "recR": -1.0, "newCr": [], "beamAtPoint": false, "how": "", "hash": ""}
 	while S.tick < cap and S.game.ko == null:
 		var c0: int = S.craters.size()

@@ -13,14 +13,14 @@ func ok(c: bool, w: String) -> void:
 
 func gen2_match(sd: int, touch: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(S, 1, {}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	return S
 
 
 ## A real slam on the hand-made world: a special launch straight down (3200) over x, the pair put on the floor there and the rival 400 off, followed 240 ticks of the full step. The most embedT he has, and where he ends.
 func slam(x: float, on: bool) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "v2": [true, true]})
 	WorldFill.setSurface(on)
 	WorldFill.setFloor(on)
 	DirInterrupt.data()["water"]["enabled"] = on
@@ -78,7 +78,7 @@ func _init() -> void:
 	var half: float = WorldFill.wadeBelow() * 0.5
 	WorldFill.setFloor(false)
 	var H := SimCore.createSim()
-	SimCore.newMatch(H, 1, {}, {"intro": false})
+	SimCore.newMatch(H, 1, {}, {"intro": false, "horde": false})
 	ok(WorldWater.burialOK(H, 100.0) and WorldWater.burialOK(H, 40000.0), "the floor off: a burial can start everywhere (the sea's too)")
 	var rings: int = 0
 	var marsh: int = 0
@@ -150,7 +150,7 @@ func _init() -> void:
 		ok(seen == [true, true, true, false, false, false], "a lake column: a burial can start to 37 deep and not from 38 (%s)" % str(seen))
 	# --- the sea (rows 7 and 11): a burial needs the bed, so the beach to 37.5 deep and not the sea beyond
 	var H2 := SimCore.createSim()
-	SimCore.newMatch(H2, 1, {}, {"intro": false})
+	SimCore.newMatch(H2, 1, {}, {"intro": false, "horde": false})
 	WorldFill.setFloor(true)
 	var openAll: bool = true
 	var openN: int = 0

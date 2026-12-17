@@ -8,7 +8,7 @@ extends "res://sim/world/tools/check_base.gd"
 # (WorldContact.buryRefused false): the burying rows must then fail.
 var fails: int = 0
 var negative: bool = false
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
 const E_HARD: float = 20.6   # the energy of a tier 3 slam at speed 4000 here: its crater is 725 across the radius and 159 deep, deep enough to bury (a body is 75)
 
 

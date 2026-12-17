@@ -79,7 +79,7 @@ func _init() -> void:
 			WorldPlanet.cfg()["touchClear"] = FLOOR
 			WorldClimate.useGen(3)
 			var S := SimCore.createSim()
-			var setup: Dictionary = {"intro": false, "planet": planet, "touch": 0, "planetGen": 3}
+			var setup: Dictionary = {"intro": false, "horde": false, "planet": planet, "touch": 0, "planetGen": 3}
 			if sz != "medium":
 				setup["planetSize"] = sz
 			else:

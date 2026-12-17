@@ -21,7 +21,7 @@ func _read(planet: int, touch: int, spill: int) -> Array:
 	WorldFieldCache.enabledOverride = 0
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 4, {}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
 	var F: WorldField.Field = WorldField.of(WorldPlanet.make(planet))
 	var s2: int = F.side * F.side
 	var lakes: int = 0

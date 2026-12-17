@@ -24,7 +24,7 @@ func fid(name: String) -> int:
 ## A flat gen 2 world, as after_check's: the sea on columns 0 to 299 (floor at -300), plains at 30 from there on.
 func world() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	var nc: int = SimConst.NC
 	S.base.fill(30.0)
 	for i in range(300):
@@ -115,7 +115,7 @@ func _run(model: bool) -> void:
 	region(So, 600, 760, fid("wetland"))
 	ok(WorldCraters.shapeAt(So, 680.5 * COL).is_empty(), "off: a slam in a wetland reads no shape (today's bowl)")
 	var quick: bool = OS.get_cmdline_user_args().has("--quick")
-	var cases: Array = [["the hand-made world", {"intro": false}], ["a gen 1 planet", {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false}], ["a gen 2 planet", {"planet": 3, "touch": 0, "planetGen": 2, "arena": {"cols": 2400}, "intro": false}]]
+	var cases: Array = [["the hand-made world", {"intro": false, "horde": false}], ["a gen 1 planet", {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false, "horde": false}], ["a gen 2 planet", {"planet": 3, "touch": 0, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}]]
 	var off: Array = []
 	for k in range(cases.size()):
 		off.append(run(cases[k][1], 2400 if k == 2 else 900) if not quick else [])

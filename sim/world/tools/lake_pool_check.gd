@@ -40,7 +40,7 @@ func _config(planet: int, size: String, touch: int) -> Dictionary:
 	WorldClimate.useGen(3)
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
 	if S.frame == null or S.bDir.size() != S.buildings.size() * 3:   # no field world at this size (its ring is not one the field holds): the strip, with no lake records
 		var nf: Dictionary = {"field": false, "buildings": S.buildings.size()}
 		SimCore.dispose(S)

@@ -16,7 +16,7 @@ func ok(c: bool, what: String) -> void:
 
 func _recs(seed_: int, size: String) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "planetSize": size})
+	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planetSize": size})
 	var out: Array = []
 	for r in S.fieldRecs:
 		out.append(var_to_bytes(r))

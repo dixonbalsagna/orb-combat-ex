@@ -21,7 +21,7 @@ func evs(S: SimState, type: String) -> Array:
 ## A flat world: sea on columns 0 to 299 (the sea floor at -300), a plain at 30 from there on; the fine biome of every column `fine` (a gen 2 world), or none (the hand-made biomes).
 func world(fine: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {}, {"intro": false})
+	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false})
 	var nc: int = SimConst.NC
 	S.base.fill(30.0)
 	for i in range(300):
