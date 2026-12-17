@@ -1,0 +1,10 @@
+run join1 exit=0 wall=67s at 10:39
+run join2 exit=0 wall=66s at 10:40
+run join3 exit=0 wall=64s at 10:41
+run solo exit=0 wall=308s at 10:46
+run ai exit=0 wall=411s at 10:53
+run two exit=0 wall=438s at 11:01
+run dials exit=0 wall=49s at 11:01
+run again1 exit=0 wall=50s at 11:02
+run quick1 exit=0 wall=30s at 11:03
+run logs exit=0 wall=43s at 11:03
