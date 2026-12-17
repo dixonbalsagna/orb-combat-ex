@@ -147,6 +147,51 @@
   #strip button.on .cap { color:var(--text); }
   .fbNote { display:block; height:74px; margin:4px 0; font:13px/1.4 system-ui, Segoe UI, sans-serif; color:var(--text); }
   #fbOut { height:120px; margin-top:6px; }
+  #tabs { align-items:flex-end; border-bottom:1px solid var(--line); gap:10px; }
+  #tabList { display:flex; gap:2px; padding-left:6px; }
+  #tabs button { padding:8px 18px; background:transparent; border:1px solid transparent; border-bottom:none; border-radius:8px 8px 0 0; color:var(--dim); margin-bottom:-1px; }
+  #tabs button.on { background:var(--panel); border-color:var(--line); color:var(--text); box-shadow:inset 0 3px var(--acc); }
+  #tabs button:hover:not(:disabled) { color:var(--text); }
+  #tabs .hint { margin:0 0 8px 0; }
+  #left.pin #view { position:sticky; top:0; z-index:3; box-shadow:0 0 0 100vmax var(--bg); clip-path:inset(-8px -100vmax -8px -100vmax); }
+  @media (max-width: 1100px) { #left { overflow:visible; } }
+  #partTip { text-transform:none; letter-spacing:0; }
+  #hair, #lookCtl { display:block; }
+  #hair .fld, #lookCtl .fld { display:grid; grid-template-columns:112px minmax(0,1fr); gap:2px 10px; align-items:center; padding:4px 0 4px 6px; border-top:1px solid rgba(42,50,66,.6); }
+  .fld .lab b { display:block; color:var(--text); font-weight:600; }
+  .fld .why { grid-column:2; }
+  .fld.aim, .box.aim { box-shadow:inset 3px 0 var(--acc); } .fld.aim { background:rgba(127,196,255,.08); }
+  .opts { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .opts span { float:none; }
+  .opts button { padding:3px 10px; font-size:13px; border-radius:14px; }
+  .opts.step button { min-width:36px; padding:3px 0; border-radius:6px; text-align:center; }
+  .opts button.shut { opacity:.5; }
+  .opts.off button { opacity:.5; cursor:default; }
+  .opts button.dot { width:28px; height:28px; padding:0; border-radius:50%; position:relative; background:transparent; border:2px solid transparent; }
+  .opts button.dot i { position:absolute; inset:2px; border-radius:50%; border:1px solid rgba(255,255,255,.3); }
+  .opts button.dot.on { border-color:#fff; }
+  .opts button.dot .lk { position:absolute; right:-5px; bottom:-6px; font-size:12px; }
+  #venues button { padding:0; overflow:hidden; display:flex; flex-direction:column; align-items:stretch; }
+  #venues .pic { width:100%; aspect-ratio:12 / 5; height:auto; max-height:140px; display:block; flex:none; }
+  @media (max-width: 1100px) { #venues button { flex-direction:row; } #venues .pic { width:200px; max-height:none; } }
+  #venues .txt { display:block; padding:8px 12px 10px; } #venues .txt b { color:var(--text); }
+  .card .gl { display:flex; align-items:center; gap:8px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  .card .gl svg { flex:none; } svg.ticon { margin:0; }
+  .card .gl .sg { font-size:26px; font-weight:700; line-height:1; color:#fff; min-width:30px; text-align:center; }
+  .card .gl .wd { font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  .card .gl .ct { margin-left:auto; font-size:13px; font-weight:600; padding:2px 8px; border-radius:10px; border:1px solid var(--line); white-space:nowrap; }
+  .card .gl .ct.up { color:var(--warn); border-color:currentColor; } .card .gl .ct.down { color:#8fd6a0; border-color:currentColor; }
+  #map .node .rim { fill:none; }
+  #map .node .res circle { fill:#0d1118; stroke:#6fbf7f; stroke-width:2; } #map .node .res.lost circle { stroke:#c98080; }
+  #map .node .res text { font-size:17px; }
+  #left.moves { display:grid; grid-template-columns:260px minmax(0,1fr); grid-auto-flow:row dense; align-content:start; }
+  #left.moves > * { grid-column:1 / -1; }
+  #left.moves > #view { grid-column:2; align-self:start; justify-self:center; }
+  #left.moves > #playBox { grid-column:1; align-self:start; }
+  #left.moves #playBtns { flex-direction:column; flex-wrap:nowrap; }
+  #playBtns button { display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; }
+  .pm path { fill:var(--acc); }
+  @media (max-width: 1100px) { #left.moves { display:flex; } }
 </style>
 </head>
 <body>
@@ -171,7 +216,7 @@
     <li><b>The route:</b> the five stops are a cold open, a rise, a twist, an escalation and a climax. The fights lie in order round the planet, each stop one district on, and the boss waits on its home ground. A Dojo, a temple or a laboratory is where it is, off that order.</li>
     <li><b>Districts:</b> every place on the map sits in a district, shown by its small shape. Win a fight and your signature leaves its mark there: one that runs along the ground cuts it (a ground vent always does), a level one scorches, one angled up leaves none. On the Moves tab, pick a "Ground" and play your signature to see the mark it leaves there.</li>
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
-    <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
+    <li><b>The rival</b> (named on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
     <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before. Under <b>Appearance</b>, choose the skin tone and body shape, the face, the outfit, the stance and a title; some titles are earned.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
@@ -187,15 +232,16 @@
     <div id="howto"><span><b>Character Toy.</b> An early prototype, made with AI assistance. Click a lit place on the map; point at a card to see it on your fighter, then Take. <i>Every name, price and number is a placeholder.</i></span><span class="row"><button id="bHelp">How to play</button><button id="bFbOpen">Send feedback</button></span></div>
     <div id="guide" class="box" style="display:none"></div>
     <div id="tabs">
-      <button data-tab="campaign">Campaign</button><button data-tab="fighter">Fighter</button><button data-tab="play">Moves</button>
+      <div id="tabList" role="tablist" aria-label="Campaign, Fighter and Moves"><button role="tab" id="tabCampaign" data-tab="campaign" aria-controls="view">Campaign</button><button role="tab" id="tabFighter" data-tab="fighter" aria-controls="view">Fighter</button><button role="tab" id="tabPlay" data-tab="play" aria-controls="view">Moves</button></div>
       <span class="hint" id="tabNote"></span>
     </div>
-    <div id="view">
+    <div id="view" role="tabpanel">
       <div id="mapPane"><svg id="map" viewBox="0 0 1000 562" preserveAspectRatio="xMidYMid meet"></svg><div id="mapNote"></div></div>
       <div id="stage">
         <canvas id="c"></canvas>
         <canvas id="body"></canvas>
         <div class="tag" style="left:8px;top:8px">Aura</div>
+        <div class="tag" id="partTip" style="left:8px;top:34px">Click the hair, face, top or legs to change them</div>
         <div class="tag" style="left:calc(50% + 8px);top:8px">Beam</div>
         <div class="tag" style="left:calc(50% + 8px);top:calc(50% + 8px)">Blast</div>
         <div id="cap"></div>
@@ -232,7 +278,7 @@
       <div id="venues"></div>
     </div>
     <div id="playBox" class="box">
-      <header><span><b>Play a move</b> <span class="hint">Stick figures and a dummy act out what the sheet says. A change to a part changes what plays.</span></span><label class="hint"><input id="playSlow" type="checkbox"> Slow, to read each beat</label></header>
+      <header><span><b>Play a move</b> <span class="hint">Stick figures and a dummy act out what the sheet says. A change to a part changes what plays.</span></span><span class="row" style="margin:0"><label class="hint"><input id="playPlain" type="checkbox"> Plain figures</label><label class="hint"><input id="playSlow" type="checkbox"> Slow, to read each beat</label></span></header>
       <div id="playBtns"></div>
       <div id="groundBtns" class="row"></div>
     </div>
@@ -2825,18 +2871,39 @@ const thumbs = [];
 const LOOK_ROWS = [['Body', 'body', [['skin', 'Skin tone', 'skins'], ['shape', 'Body shape', 'shapes']]], ['Face', 'face', [['eyes', 'Eyes', 'eyes'], ['eyeColour', 'Eye colour', 'eyeColours'], ['brows', 'Brows', 'brows'], ['mouth', 'Mouth', 'mouths'], ['mark', 'Face mark', 'marks']]],
   ['Outfit', 'outfit', [['top', 'Top', 'tops'], ['legs', 'Legs', 'legs'], ['extra', 'Extra', 'extras'], ['main', 'Main colour', 'colours'], ['trim', 'Trim colour', 'colours']]],
   ['Stance and title', 'stance', [['pick', 'Stance', 'stances']]], [null, 'nameplate', [['title', 'Title', 'titles']]]];
+// One choice of a few, all of them in sight: a row of buttons with the chosen one lit. A colour is a round swatch, and the chosen
+// colour's name is written under the label, so colour is never the only sign. A locked choice can still be pressed: the toy then says how it is earned.
+function choiceRow(label, value, options, onPick, off, kind) {
+  const sw = options.some((o) => o.rgb), cur = options.find((o) => o.id === value);
+  const row = h('div', { class: 'opts' + (kind === 'step' ? ' step' : '') + (off ? ' off' : ''), role: 'group', 'aria-label': label });
+  for (const o of options) {
+    const on = o.id === value, b = h('button', { type: 'button', class: (o.rgb ? 'dot' : '') + (on ? ' on' : '') + (o.shut ? ' shut' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-disabled': o.shut || off ? 'true' : false, title: o.name + (o.shut ? '. ' + o.shut : ''), 'aria-label': o.name + (o.shut ? ', locked' : ''), 'data-id': o.id, onclick: () => { if (off) toast(off + '.'); else if (!on) onPick(o.id); } });
+    if (o.rgb) { const dot = h('i'); dot.style.background = `rgb(${o.rgb.join(',')})`; b.append(dot); if (o.shut) b.append(h('span', { class: 'lk' }, '\u{1F512}')); }
+    else b.textContent = o.name + (o.shut ? ' \u{1F512}' : '');
+    row.append(b);
+  }
+  return h('div', { class: 'fld' }, h('div', { class: 'lab' }, label, sw && cur ? h('b', null, cur.name) : null), row, off ? h('div', { class: 'hint why' }, off + '.') : null);
+}
+// A long list of words stays a list; a short one, or any list of colours, is laid out in sight.
+const LONG_LIST = 8;
+let aimAt = '';      // the part of the fighter last clicked on the stage: its controls are marked
 function renderLook() {
-  const box = $('lookCtl'), at = [...box.querySelectorAll('select')].indexOf(document.activeElement); box.textContent = '';
+  const box = $('lookCtl'), ctl = () => [...box.querySelectorAll('button, select')], at = ctl().indexOf(document.activeElement); box.textContent = '';
   const ap = E.appearanceOf(S.fighter);
   for (const [head, part, keys] of LOOK_ROWS) {
     if (head) box.append(h('div', { class: 'grp' }, head));
     for (const [key, label, listName] of keys) {
-      const sel = h('select', { onchange: (e) => editLook(part, key, e.target.value) }), cur = ap[part][key];
+      const cur = ap[part][key], list = TOY.appearance[listName], whyOf = (o) => (o.id !== cur && !E.isOpen(S.run, o.id) ? 'To earn: ' + E.lockedWhy(S.run, o.id) : '');
+      if (list.length <= LONG_LIST || list.some((o) => o.rgb)) {
+        const row = choiceRow(label, cur, list.map((o) => ({ id: o.id, name: o.name, rgb: o.rgb, shut: whyOf(o) })), (v) => editLook(part, key, v));
+        row.dataset.look = part + '.' + key; if (aimAt && row.dataset.look.startsWith(aimAt)) row.classList.add('aim'); box.append(row); continue;
+      }
+      const sel = h('select', { onchange: (e) => editLook(part, key, e.target.value) });
       for (const o of TOY.appearance[listName]) { const shut = o.id !== cur && !E.isOpen(S.run, o.id); sel.append(h('option', { value: o.id, disabled: shut, title: shut ? 'To earn: ' + E.lockedWhy(S.run, o.id) : '' }, o.name + (shut ? ' \u{1F512}' : ''))); }
-      sel.value = cur; box.append(h('label', { class: 'fld' }, label, sel));
+      sel.value = cur; const row = h('label', { class: 'fld' }, h('div', { class: 'lab' }, label), sel); row.dataset.look = part + '.' + key; box.append(row);
     }
   }
-  if (at >= 0 && box.querySelectorAll('select')[at]) box.querySelectorAll('select')[at].focus();
+  if (at >= 0 && ctl()[at]) ctl()[at].focus();
   showFullName();
 }
 function showFullName() { const full = E.fullName(S.fighter), nm = S.fighter.name; $('fullName').textContent = full === nm ? '' : nm === 'Unnamed fighter' ? 'Title: ' + full.slice(nm.length + 2) : full; }      // an unnamed fighter shows the title alone
@@ -2847,7 +2914,7 @@ function editLook(part, key, id) {
 }
 function rollLook() { if (busy()) return; snap = -1; snapshot(); E.rerollAppearance(S); render(); }
 function renderHair() {
-  const box = $('hair'), ctl = () => [...box.querySelectorAll('select, input')], at = ctl().indexOf(document.activeElement), wasTarget = box.dataset.target; box.textContent = '';
+  const box = $('hair'), ctl = () => [...box.querySelectorAll('button, select, input')], at = ctl().indexOf(document.activeElement), wasTarget = box.dataset.target; box.textContent = '';
   const HT = E.T.hair, hs = E.hairOf(S.fighter), st = E.byId(HT.styles, hs.picks.style), lv = hairTarget, run = S.run;
   const strip = $('strip');
   if (!thumbs.length) for (let i = 0; i <= E.T.formLevel.max; i++) {
@@ -2860,21 +2927,17 @@ function renderHair() {
     const w = i ? E.hairLevelWords(S.fighter, i) : '', flat = i && w.startsWith('hair: ') && JSON.parse(E.drawnHair(S.fighter))[i] && JSON.stringify(JSON.parse(E.drawnHair(S.fighter))[i]) === JSON.stringify(JSON.parse(E.drawnHair(S.fighter))[i - 1]);
     x.cap.textContent = i ? w.replace(/^hair: /, '+ ').replace(/^hair as at .*/, 'no change') + (flat ? ' (already at the most: nothing new to draw)' : '') : st.name;
   });
-  const optionEl = (o, value) => { const lockId = o.lockId || o.id, why = o.id !== value ? E.shutAt(run, lv, lockId, hs.picks.style) : ''; return h('option', { value: o.id, disabled: !!why, title: why ? 'To unlock: ' + why : '' }, o.name + (why ? ' \u{1F512}' : '')); };
-  const pickOne = (label, value, options, patchOf) => {
-    const sel = h('select', { onchange: (e) => editHair(patchOf(e.target.value)) });
-    for (const o of options) sel.append(optionEl(o, value));
-    sel.value = value; box.append(h('label', { class: 'fld' }, label, sel));
+  const lockOf = (o, value) => { const why = o.id !== value ? E.shutAt(run, lv, o.lockId || o.id, hs.picks.style) : ''; return why ? 'To unlock: ' + why : ''; };
+  const pickOne = (label, value, options, patchOf, off) => box.append(choiceRow(label, value, options.map((o) => ({ id: o.id, name: o.name, rgb: o.rgb, shut: lockOf(o, value) })), (v) => editHair(patchOf(v)), off));
+  const slide = (label, value, lo, hi, patchOf, show) => {      // a few steps to press, where a slider was: every step is in sight and says its number
+    const why = lv ? E.shutAt(run, lv, 'tune', hs.picks.style) : '', steps = [];
+    for (let v = lo; v <= hi; v++) steps.push({ id: String(v), name: show(v), shut: why && v !== value && !(value && v === 0) ? 'To unlock: ' + why : '' });
+    box.append(choiceRow(label, String(value), steps, (v) => editHair(patchOf(+v)), '', 'step'));
   };
-  const slide = (label, value, lo, hi, patchOf, show) => {
-    const val = h('span', null, show(value));
-    const why = lv ? E.shutAt(run, lv, 'tune', hs.picks.style) : '';
-    const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, disabled: !!why && !value, title: why ? 'To unlock: ' + why + (value ? '. It can be moved back to 0' : '') : '', oninput: (e) => { val.textContent = show(+e.target.value); }, onchange: (e) => editHair(patchOf(+e.target.value)) });
-    inp.value = value; box.append(h('label', { class: 'fld' }, label + (why ? ' \u{1F512}' : ''), val, inp));
-  };
+  $('hairBox').classList.toggle('aim', aimAt === 'hair');
   if (lv === 0) {
     pickOne('Style', hs.picks.style, HT.styles, (v) => ({ picks: { style: v } }));
-    pickOne('Parting', hs.picks.parting, HT.partings.filter((x) => st.partings.includes(x.id)), (v) => ({ picks: { parting: v } }));
+    pickOne('Parting', hs.picks.parting, HT.partings.filter((x) => st.partings.includes(x.id)), (v) => ({ picks: { parting: v } }), st.partings.length < 2 ? `${st.name} hair has no parting to choose` : '');
     pickOne('Colour', hs.picks.colour, HT.colours, (v) => ({ picks: { colour: v } }));
     for (const a of HT.attrs) if (st.opts[a.id]) slide(a.name, hs.tune[a.id], st.opts[a.id][0], st.opts[a.id][1], (v) => ({ tune: { [a.id]: v } }), String);
     pickOne('Highlight', hs.picks.highlight, [{ id: 'none', name: 'None' }].concat(HT.colours), (v) => ({ picks: { highlight: v } }));
@@ -2932,12 +2995,32 @@ function renderEnding() {
 }
 function renderVenues() {
   const box = $('venues'); box.textContent = '';
-  for (const v of TOY.venues) box.append(h('button', { class: venueNow === v.id && !pending ? 'on' : '', disabled: busy(), title: busy() ? 'Finish with the cards that are open first' : '', onclick: () => visit(v.id) }, h('b', null, v.name), h('span', null, `${v.place}. ${v.teaches}`)));
+  for (const v of TOY.venues) box.append(h('button', { class: venueNow === v.id && !pending ? 'on' : '', disabled: busy(), title: busy() ? 'Finish with the cards that are open first' : '', onclick: () => visit(v.id) }, picOf(v.id), h('span', { class: 'txt' }, h('b', null, v.name), h('span', null, `${v.place}. ${v.teaches}`))));
 }
 // A card's line: "what: before -> after" is drawn with the before struck through and the after in bold.
 function lineEl(l) {
   const m = l.match(/^(.*?: )?(.+) → (.+)$/); if (!m) return h('li', null, l);
   return h('li', null, m[1] || '', h('span', { class: 'was' }, m[2]), ' → ', h('b', null, m[3]));
+}
+// A card at a glance: one sign and one word for the kind of change, and what it does to the budget. Read off the card and the fighter as it would be after taking it.
+const GLANCE = { add: ['+1', 'New'], tech: ['+1', 'New'], glimpse: ['+1', 'New'], layer: ['+1', 'New'], size: ['+1', 'Bigger'], swap: ['⇄', 'Swap'], swapTech: ['⇄', 'Swap'], base: ['⇄', 'Swap'], frame: ['⇄', 'Swap'],
+  aura: ['⇄', 'Swap'], hairShape: ['⇄', 'Swap'], hairColour: ['⇄', 'Swap'], hairGlow: ['⇄', 'Swap'], hairMotion: ['⇄', 'Swap'], roll: ['↻', 'Re-roll'], lean: ['↗', 'Lean'], lock: ['\u{1F512}', 'Lock'],
+  never: ['✕', 'Never'], allow: ['✓', 'Allowed'], mutate: ['≈', 'Mutation'], look: ['◐', 'Look'], perk: ['★', 'Perk'], unlock: ['▲', 'Level up'], double: ['×2', 'Two changes'] };
+function glanceOf(c, now) {
+  const gl = c.track === 'formLooks' && c.kind === 'layer' ? GLANCE.swap : c.track === 'tree' && c.kind === 'size' ? GLANCE.size : GLANCE[c.kind] || ['⇄', 'Change'];
+  const d = c.next ? E.BUILD.reduce((a, t) => a + E.costOf(c.next.fighter, t) - E.costOf(now, t), 0) : 0, files = [c.track, c.track2].filter(Boolean).map((t) => (t === 'size' ? 'build' : (E.T[t] && E.T[t].file) || 'build'));
+  const cost = d > 0 ? `Budget +${d}` : d < 0 ? `Budget −${-d}` : files.every((x) => x === 'look') ? 'Look only' : files.includes('build') ? 'Budget ±0' : '';
+  return { sign: gl[0], word: gl[1], d, cost };
+}
+// A track's small sign, in the same pen as a district's.
+const TICON = { style: 'M-6,-4 h9 a3,3 0 0 1 3,3 v4 a4,4 0 0 1 -4,4 h-5 a3,3 0 0 1 -3,-3 z M-2,-4 v5 M2,-4 v5', grabs: 'M5,-7 a8,8 0 1 0 0,14 M5,-7 l-4,2 M5,7 l-4,-2', special: 'M0,-9 l2.5,6.5 l6.5,2.5 l-6.5,2.5 l-2.5,6.5 l-2.5,-6.5 l-6.5,-2.5 l6.5,-2.5 z',
+  signature: 'M-5,0 a2.5,2.5 0 1 0 -5,0 a2.5,2.5 0 1 0 5,0 M-3,-2.5 h12 M-3,2.5 h12', finisherEnergy: 'M0,-9 v4 M0,9 v-4 M-9,0 h4 M9,0 h-4 M-6.4,-6.4 l2.8,2.8 M6.4,6.4 l-2.8,-2.8 M-6.4,6.4 l2.8,-2.8 M6.4,-6.4 l-2.8,2.8 M3,0 a3,3 0 1 0 -6,0 a3,3 0 1 0 6,0',
+  finisherMelee: 'M-7,-8 l7,7 l7,-7 M-7,-1 l7,7 l7,-7', energy: 'M0,9 c-6,0 -8,-6 -3,-11 c0,3 2,4 3,2 c1,-3 0,-6 -1,-9 c7,4 9,9 7,13 c-1,3 -3,5 -6,5 z', formLooks: 'M-8,6 v-10 l4,5 l4,-8 l4,8 l4,-5 v10 z',
+  size: 'M-6,8 v-7 h4 v7 z M2,8 v-16 h4 v16 z', hair: 'M-8,-2 q4,-6 8,0 t8,0 M-8,5 q4,-6 8,0 t8,0', formLevel: 'M-7,1 l7,-7 l7,7 M-7,8 l7,-7 l7,7', tree: 'M0,9 v-8 M0,1 l-6,-7 M0,1 l6,-7 M0,1 v-9' };
+const iconOf = (tid) => { const el = svg('svg', { viewBox: '-13 -13 26 26', width: 34, height: 34, class: 'dglyph ticon', 'aria-hidden': 'true' }); el.append(svg('circle', { r: 12 }), svg('path', { d: TICON[tid] || TICON.tree })); return el; };
+function glanceEl(c) {
+  const gl = glanceOf(c, S.fighter);
+  return h('div', { class: 'gl' }, ...[c.track, c.track2].filter(Boolean).map(iconOf), h('b', { class: 'sg' }, gl.sign), h('b', { class: 'wd' }, gl.word), gl.cost ? h('b', { class: 'ct' + (gl.d > 0 ? ' up' : gl.d < 0 ? ' down' : '') }, gl.cost) : null);
 }
 function renderOffer() {
   const box = $('offer'), note = $('fightNote'); box.style.display = cards ? 'block' : 'none';
@@ -2958,7 +3041,7 @@ function renderOffer() {
   cards.forEach((c, i) => {
     const pills = [c.track, c.track2].filter(Boolean).map((t) => h('span', { class: 'pill ' + fileOf(t) }, E.T[t].name)), can = E.canTake(c);
     const card = h('div', { class: 'card', onmouseenter: () => point(i), onmouseleave: () => point(-1), onfocusin: () => point(i), onfocusout: () => point(-1) },
-      h('div', null, ...pills, c.wild ? h('span', { class: 'pill wild' }, 'wildcard') : null),
+      glanceEl(c), h('div', null, ...pills, c.wild ? h('span', { class: 'pill wild' }, 'wildcard') : null),
       h('h3', null, c.title), h('ul', null, ...c.lines.filter((l) => !(c.made && l.startsWith('Uses '))).map(lineEl)),
       c.note && can && !c.made ? h('div', { class: 'note' }, c.note) : null);
     if (c.choose) {      // a Perk branch: the player names the track
@@ -2985,6 +3068,33 @@ const MARK = { fight: 'F', boss: 'B', dojo: 'D', temple: 'T', lab: 'L' };
 // A district's small shape: each is its own outline, so it is told apart without colour.
 const GLYPH = { ocean: 'M-7,-2 q3.5,-4 7,0 t7,0 M-7,4 q3.5,-4 7,0 t7,0', village: 'M-6,6 v-7 l6,-5 l6,5 v7 z', plains: 'M-8,4 h16 M-5,4 v-4 M0,4 v-6 M5,4 v-4', city: 'M-7,6 v-10 h5 v10 M0,6 v-13 h6 v13 M-8,6 h16',
   forest: 'M0,-8 l6,9 h-12 z M0,1 v6', desert: 'M-8,5 q4,-9 8,-2 q3,-5 8,2 z M5,-6 a1.5,1.5 0 1 0 0.1,0', mountains: 'M-8,6 l5,-11 l4,7 l3,-5 l4,9 z' };
+// A small flat picture of a place: a hall, or the district a fight stands in. Still shapes in a 120 by 60 box, the toy's own, standing in for the game's art.
+// Each shape: its tag, where it is, its fill, and for a line its colour and width. The fill is written on the shape itself, so the map's own colours for a mark never repaint it.
+const PIC = {
+  ocean: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#2a3a63'], ['circle', { cx: 86, cy: 19, r: 9 }, '#f3c98a'], ['rect', { x: 0, y: 31, width: 120, height: 29 }, '#1f5d80'],
+    ['path', { d: 'M-4,41 q8,-6 16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0' }, 'none', '#9ad6ea', 2.5], ['path', { d: 'M-12,51 q8,-6 16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0' }, 'none', '#6fb4d2', 2.5]],
+  village: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#33406a'], ['path', { d: 'M0,42 q30,-14 60,-4 t60,-2 v24 h-120 z' }, '#3f6a4a'], ['rect', { x: 0, y: 48, width: 120, height: 12 }, '#2f5038'],
+    ['path', { d: 'M20,48 v-11 l10,-8 l10,8 v11 z' }, '#d7b48a'], ['path', { d: 'M50,48 v-15 l12,-10 l12,10 v15 z' }, '#c79a70'], ['path', { d: 'M84,48 v-10 l9,-7 l9,7 v10 z' }, '#d7b48a'],
+    ['path', { d: 'M17,38 l13,-10 l13,10 M47,34 l15,-12 l15,12 M81,39 l12,-9 l12,9' }, 'none', '#8a4a3a', 3], ['path', { d: 'M28,48 v-6 h4 v6 z M59,48 v-8 h6 v8 z M91,48 v-6 h4 v6 z' }, '#4a3428']],
+  plains: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#3a4a78'], ['circle', { cx: 30, cy: 17, r: 7 }, '#f1e2a8'], ['rect', { x: 0, y: 34, width: 120, height: 26 }, '#6d8f4a'], ['rect', { x: 0, y: 46, width: 120, height: 14 }, '#557a3c'],
+    ['path', { d: 'M70,60 q-14,-14 -2,-26' }, 'none', '#c9b98a', 3], ['path', { d: 'M12,46 l2,-7 M16,46 l-1,-8 M20,46 l3,-6 M44,54 l2,-7 M48,54 l-1,-8 M52,54 l3,-6 M92,48 l2,-7 M96,48 l-1,-8 M100,48 l3,-6' }, 'none', '#b6d27a', 2]],
+  city: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#2b3157'], ['path', { d: 'M0,60 v-24 h10 v-8 h10 v12 h8 v-18 h12 v14 h8 v-24 h12 v20 h8 v-12 h10 v-10 h12 v16 h10 v-8 h10 v-6 h10 v48 z' }, '#3b4670'],
+    ['path', { d: 'M0,60 v-14 h14 v-10 h12 v14 h10 v-18 h14 v12 h12 v-8 h12 v-12 h12 v20 h12 v-6 h12 v-4 h10 v26 z' }, '#52609a'],
+    ['path', { d: 'M18,42 h3 v3 h-3 z M40,36 h3 v3 h-3 z M40,44 h3 v3 h-3 z M46,36 h3 v3 h-3 z M78,28 h3 v3 h-3 z M78,36 h3 v3 h-3 z M84,44 h3 v3 h-3 z M102,48 h3 v3 h-3 z' }, '#ffd27a']],
+  forest: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#22324a'], ['path', { d: 'M4,52 l12,-30 l12,30 z M30,52 l12,-34 l12,34 z M58,52 l12,-30 l12,30 z M86,52 l12,-36 l12,36 z' }, '#2a5a44'],
+    ['path', { d: 'M-6,60 l14,-30 l14,30 z M18,60 l14,-34 l14,34 z M44,60 l14,-28 l14,28 z M70,60 l14,-34 l14,34 z M96,60 l14,-30 l14,30 z' }, '#3b7a55']],
+  desert: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#5a3d5e'], ['circle', { cx: 30, cy: 18, r: 10 }, '#f6c77a'], ['path', { d: 'M0,44 q30,-22 62,-6 q24,-14 58,2 v20 h-120 z' }, '#c48f58'], ['path', { d: 'M0,54 q36,-18 70,-4 q24,8 50,-6 v16 h-120 z' }, '#e0b072']],
+  mountains: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#2a3560'], ['path', { d: 'M-6,60 l26,-40 l18,26 l14,-20 l22,34 z' }, '#525f86'], ['path', { d: 'M30,60 l30,-48 l16,24 l12,-14 l32,38 z' }, '#6c7aa6'],
+    ['path', { d: 'M60,12 l-8,13 l6,-3 l4,4 l5,-5 z M20,20 l-6,9 l5,-2 l5,3 l2,-1 z' }, '#eef2fa']],
+  dojo: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#2f3a66'], ['rect', { x: 0, y: 47, width: 120, height: 13 }, '#3c4a3a'], ['rect', { x: 30, y: 29, width: 60, height: 19 }, '#c9b28a'], ['path', { d: 'M18,31 q12,-3 18,-13 h48 q6,10 18,13 z' }, '#7a3b34'],
+    ['rect', { x: 54, y: 35, width: 12, height: 13 }, '#4a3428'], ['path', { d: 'M36,31 v17 M84,31 v17' }, 'none', '#8a6a4a', 3]],
+  temple: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#3a3560'], ['circle', { cx: 96, cy: 14, r: 6 }, '#e8e2c8'], ['rect', { x: 12, y: 50, width: 96, height: 10 }, '#8d8fa6'], ['rect', { x: 22, y: 44, width: 76, height: 6 }, '#a3a6bd'],
+    ['path', { d: 'M30,44 v-22 h5 v22 z M44,44 v-22 h5 v22 z M58,44 v-22 h5 v22 z M72,44 v-22 h5 v22 z M86,44 v-22 h5 v22 z' }, '#d7d9e8'], ['rect', { x: 26, y: 17, width: 68, height: 5 }, '#b9bcd2'], ['path', { d: 'M26,17 l34,-10 l34,10 z' }, '#a3a6bd']],
+  lab: [['rect', { x: 0, y: 0, width: 120, height: 60 }, '#263154'], ['rect', { x: 0, y: 48, width: 120, height: 12 }, '#2e3a4a'], ['rect', { x: 22, y: 28, width: 54, height: 20 }, '#aeb9cc'], ['rect', { x: 26, y: 33, width: 46, height: 5 }, '#7fd0f0'],
+    ['path', { d: 'M76,48 v-10 a14,14 0 0 1 28,0 v10 z' }, '#d5dcea'], ['path', { d: 'M38,28 v-12' }, 'none', '#aeb9cc', 2], ['circle', { cx: 38, cy: 12, r: 4 }, 'none', '#ffcf5a', 2]],
+  who: [['circle', { cx: 60, cy: 22, r: 8 }, '#0d1118', '#eef3fb', 1.5], ['path', { d: 'M42,62 q0,-27 18,-27 q18,0 18,27 z' }, '#0d1118', '#eef3fb', 1.5]] };
+const picOf = (id, attrs, who) => { const el = svg('svg', Object.assign({ viewBox: '0 0 120 60', preserveAspectRatio: 'xMidYMid slice', class: 'pic', 'aria-hidden': 'true' }, attrs || {}));
+  for (const [t, a, fill, stroke, sw] of (PIC[id] || []).concat(who ? PIC.who : [])) { const part = svg(t, a); part.setAttribute('style', `fill:${fill};stroke:${stroke || 'none'};stroke-width:${sw || 0};stroke-linecap:round;stroke-linejoin:round`); el.append(part); } return el; };
 const glyphOf = (id) => { const s = svg('svg', { viewBox: '-13 -13 26 26', width: 28, height: 28, class: 'dglyph' }); s.append(svg('circle', { r: 12 }), svg('path', { d: GLYPH[id] })); return s; };
 function renderMap() {
   const el = $('map'); el.textContent = ''; const m = S.run.map, cols = m.cols, reach = busy() ? [] : E.reachable(S.run);
@@ -2999,9 +3109,15 @@ function renderMap() {
     const st = stepOf(nd.id), go = reach.includes(nd.id), venue = TOY.venues.find((v) => v.id === nd.type);
     const cls = 'node' + (go ? ' go' : '') + (st ? (st.result === 'lost' ? ' lost' : ' done') : '') + (m.at === nd.id ? ' at' : '');
     const g = svg('g', { class: cls, transform: `translate(${X(c)},${Y(nd, c)})`, onmouseenter: () => { $('mapNote').className = col.length > 1 && nd.row === 2 ? 'top' : ''; $('mapNote').textContent = E.nodeWords(S.run, nd.id, S.fighter, ending); }, onmouseleave: () => mapNote(), onclick: () => { if (go) enterNode(nd.id); } });
-    g.append(venue ? svg('rect', { x: -44, y: -34, width: 88, height: 68, rx: 12 }) : svg('circle', { r: nd.type === 'boss' ? 48 : 38 }));
-    const t1 = svg('text', { y: -3 }); t1.textContent = (nd.rival ? 'R' : MARK[nd.type]) + (st ? (st.result === 'won' ? ' ✓' : st.result === 'lost' ? ' ✗' : ' ✓') : ''); g.append(t1);
-    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Lab' }[venue.id] : go ? `${E.chanceAt(S, nd.id, ending).odds} in 100` : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
+    const R0 = nd.type === 'boss' ? 48 : 38, shape = () => (venue ? svg('rect', { x: -44, y: -34, width: 88, height: 68, rx: 12 }) : svg('circle', { r: R0 }));
+    g.append(shape());
+    // The place's picture fills the top of its mark: the hall for a hall, the district's scenery for a fight, with a plain figure standing in it for the rival and the boss. No letter.
+    const d0 = E.districtOf(nd), pid = venue ? venue.id : d0 ? d0.id : '';
+    if (pid) { const rim = shape(), x0 = Math.sqrt(R0 * R0 - 16).toFixed(2), cut = svg('path', { 'fill-rule': 'evenodd', d: venue ? 'M-46,-36 h92 v42 h-92 z M-44,6 v-28 a12,12 0 0 1 12,-12 h64 a12,12 0 0 1 12,12 v28 z' : `M${-R0 - 2},${-R0 - 2} h${2 * R0 + 4} v${R0 - 2} h${-2 * R0 - 4} z M${-x0},-4 A${R0},${R0} 0 0 1 ${x0},-4 z` });
+      cut.setAttribute('style', 'fill:#10141d;stroke:none'); rim.setAttribute('class', 'rim');      // the picture is a plain box; this covers its corners with the map's own ground, and the mark's edge is drawn again over it
+      g.append(picOf(pid, venue ? { x: -44, y: -34, width: 88, height: 40 } : { x: -R0, y: -R0, width: 2 * R0, height: R0 - 4 }, nd.rival || nd.type === 'boss'), cut, rim); }
+    if (st) { const off = venue ? [-44, -34] : [-Math.round(R0 * 0.72), -Math.round(R0 * 0.72)], bd = svg('g', { class: 'res' + (st.result === 'lost' ? ' lost' : ''), transform: `translate(${off[0]},${off[1]})` }), tx = svg('text', { y: 6 }); tx.textContent = st.result === 'lost' ? '✗' : '✓'; bd.append(svg('circle', { r: 12 }), tx); g.append(bd); }
+    const t2 = svg('text', { class: 'sub', y: venue ? 25 : nd.type === 'boss' ? 24 : 18 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Lab' }[venue.id] : go ? `${E.chanceAt(S, nd.id, ending).odds} in 100` : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
     const t3 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 68 : venue ? 54 : 58 }); t3.textContent = venue ? venue.place : nd.name; g.append(t3);
     const kd = E.kindOf(nd); if (kd) { const t4 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 86 : 76 }); t4.textContent = kd.name; g.append(t4); }
     const dd = E.districtOf(nd); if (dd) { const gl = svg('g', { class: 'dglyph', transform: `translate(${venue ? 44 : nd.type === 'boss' ? 42 : 34},${venue ? -34 : nd.type === 'boss' ? -36 : -30})` }); gl.append(svg('circle', { r: 12 }), svg('path', { d: GLYPH[dd.id] })); g.append(gl); }      // the district's shape, at the place's corner
@@ -3066,7 +3182,9 @@ function renderGuide() {
 function renderTabs() {
   if (watching && (!pending || !pending.fight)) { watching = false; play = null; }      // a fight is watched only while its note is up
   const on = paneNow();
-  for (const b of $('tabs').querySelectorAll('button')) { b.className = b.dataset.tab === tab ? 'on' : ''; b.disabled = !!cards; }
+  for (const b of $('tabs').querySelectorAll('button')) { b.className = b.dataset.tab === tab ? 'on' : ''; b.disabled = !!cards; b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'); b.tabIndex = b.dataset.tab === tab ? 0 : -1; if (b.dataset.tab === tab) $('view').setAttribute('aria-labelledby', b.id); }
+  $('left').className = (on === 'fighter' ? 'pin' : '') + (!cards && tab === 'play' ? ' moves' : '');      // the fighter stays in sight while its controls scroll; on Moves the list stands beside the stage
+  $('partTip').style.display = tab === 'fighter' && !busy() && snap < 0 ? '' : 'none';
   $('groundBtns').style.display = watching ? 'none' : '';      // a watched fight stands on its own district's ground, so the row is put away
   $('tabNote').textContent = watching ? 'The fight is playing back.' + (cards ? ' Your cards are still open.' : '') : cards ? 'Cards are open, so the fighter is on show.' : '';
   $('mapPane').className = on === 'campaign' ? 'on' : ''; $('stage').className = on === 'fighter' ? 'on' : ''; $('arenaPane').className = on === 'play' ? 'on' : '';
@@ -3076,6 +3194,27 @@ function renderTabs() {
   $('playBox').style.display = !cards && tab === 'play' ? 'block' : 'none';
 }
 for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; if (watching) stopWatching(); render(); };
+// As tabs do: Left and Right move along them, Home and End go to the ends, and the tab moved to is opened.
+$('tabList').onkeydown = (e) => { const bs = [...$('tabList').querySelectorAll('button')], i = bs.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1 }[e.key]; if (i < 0 || to === undefined || cards) return; e.preventDefault(); const b = bs[(to + bs.length) % bs.length]; b.focus(); b.click(); };
+// Click a part of the fighter to go to its controls. Only the place of the click is read; nothing on the stage is changed by it.
+function partAt(px, py, cw, ch) {
+  const asp = cw / ch, sc = FIG.s * figS, oy = FIG.y + FIG.feet * FIG.s * (figS - 1), fx = Math.abs(((px / cw - 0.25) * 2 * asp - FIG.x) / sc), fy = (((1 - py / ch) - 0.5) * 2 - oy) / sc;
+  if (fy >= 0.53) return fx < 0.3 && fy < 0.9 ? 'hair' : '';
+  if (fy >= 0.36) return fx < 0.11 ? 'face' : fx < 0.3 ? 'hair' : '';
+  if (fy >= 0) return fx < 0.34 ? 'top' : '';
+  return fy >= -0.56 && fx < 0.2 ? 'legs' : '';
+}
+function jumpTo(part) {
+  if (busy() || snap >= 0 || tab !== 'fighter') return;
+  aimAt = { hair: 'hair', face: 'face.', top: 'outfit.top', legs: 'outfit.legs' }[part] || ''; if (part === 'hair') hairTarget = 0; renderHair(); renderLook();
+  const el = part === 'hair' ? $('hairBox') : $('lookCtl').querySelector(`[data-look^="${aimAt}"]`); if (!el) return;
+  const L = $('left'), inside = L.scrollHeight > L.clientHeight + 1, d = el.getBoundingClientRect().top - ((inside ? L.getBoundingClientRect().top : 0) + $('view').offsetHeight + 10);      // to just under the pinned fighter, wherever the fighter stands now
+  if (inside) L.scrollTop += d; else window.scrollBy(0, d);
+  const first = el.querySelector('.opts button, select'); if (first) first.focus({ preventScroll: true });
+}
+const stagePart = (e) => { const r = $('body').getBoundingClientRect(); return busy() || snap >= 0 || tab !== 'fighter' ? '' : partAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height); };
+$('stage').addEventListener('click', (e) => { const part = stagePart(e); if (part) jumpTo(part); });
+$('stage').addEventListener('mousemove', (e) => { $('stage').style.cursor = stagePart(e) ? 'pointer' : ''; });
 $('bAuto1').onclick = () => autoRun('step'); $('bAutoP').onclick = () => autoRun('one'); $('bAutoN').onclick = () => autoRun('many');
 
 function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1); }
@@ -3472,6 +3611,7 @@ function figLook() {
     hair: hr, hairCol: css(hc), hairDark: css(dim(hc)), eye: paleSkin(skin) ? '#2a2230' : '#dfe6f5', kw: sp.arm / 0.09, kt: sp.tw / 0.23, level: v.level };
 }
 function drawFig(g, f, colour, shade, L) {     // a figure seen from the side. The practice dummy is two plain tones; the fighter's own figure (L) wears their skin, outfit and hair
+  if (L && $('playPlain').checked) L = undefined;      // "Plain figures": the fighter is drawn as plainly as the dummy, in its own lighter tone
   const p = f.pose, hy = hipY(f), sx = f.face * p.lean * 14, z = f.size || 1, kw = L ? L.kw : 1, kt = L ? L.kt : 1;
   const hip = figPoint(f, 0, hy), sh = figPoint(f, sx, hy - 30), head = figPoint(f, sx + f.face * p.lean * 4, hy - 43);
   const limb = (a, b, bend, col, w) => { const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * bend, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * bend; g.strokeStyle = col; g.lineWidth = w * z; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(mx, my); g.lineTo(b[0], b[1]); g.stroke(); };
@@ -3621,7 +3761,7 @@ function drawArena(dt) {
   glow.addColorStop(0, en(0.3 + 0.06 * L.level)); glow.addColorStop(1, en(0)); g.fillStyle = glow; g.beginPath(); g.arc(c0[0], c0[1], rad, 0, 6.2832); g.fill();
   for (let i = 0; i < 5; i++) { const ph = (time * (0.5 + 0.07 * i) + i * 0.37) % 1, wx = c0[0] + Math.sin(i * 2.4 + time) * rad * 0.45, wy = c0[1] + rad * 0.5 - ph * rad * 1.3; g.strokeStyle = en(0.5 * (1 - ph)); g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy - 9); g.stroke(); }
   drawFig(g, st.D, '#8a96ad', '#667086'); drawFig(g, st.F, '#eef3fb', '#b4bdd0', L);
-  $('arenaCap').textContent = play ? play.cap : 'Press a move below to see it acted out. Your fighter is on the left, in their own look; the practice dummy is on the right.';
+  $('arenaCap').textContent = play ? play.cap : 'Press a move to see it acted out. Your fighter is on the left, in their own look; the practice dummy is on the right.';
 }
 const partName = (slot, id) => E.byId(E.byId(E.T.grabs.slots, slot).parts, id).name;
 const hitMark = (k, st) => { const c = chest(st.D), dir = st.F.x <= st.D.x ? 1 : -1; st.fx.push({ t: 'tick', x: c[0] - dir * 4, y: c[1], k, dir }); };
@@ -3762,9 +3902,10 @@ function watchFight() {
   const step = S.run.map.steps[S.run.map.steps.length - 1]; snap = -1; hover = -1; watching = true;      // the stage shows the fighter who fought, not one looked back at
   startPlay(pending.name, taleSegs(S.fighter, step), step.district); play.after = step.mark ? E.markWords(step) : `${step.tale.length} of ${step.tale.length}. ` + E.taleWords(step).pop(); render();      // it ends on its last beat: the note below already holds them all
 }
+const playMark = () => { const el = svg('svg', { viewBox: '0 0 12 12', width: 12, height: 12, class: 'pm', 'aria-hidden': 'true' }); el.append(svg('path', { d: 'M2,1 L11,6 L2,11 z' })); return el; };
 function renderPlay() {
   const box = $('playBtns'); box.textContent = ''; const f = shown().fighter, pk = f.build.picks;
-  const add = (label, build) => box.append(h('button', { onclick: () => { const segs = [], after = build(segs); startPlay(label, segs); if (typeof after === 'string') play.after = after; } }, label));
+  const add = (label, build) => box.append(h('button', { onclick: () => { const segs = [], after = build(segs); startPlay(label, segs); if (typeof after === 'string') play.after = after; } }, label, playMark()));
   add('Fighting style', (s) => styleSegs(pk.style, s));
   pk.grabs.forEach((gr, i) => add(`Grab ${i + 1}`, (s) => grabSegs(gr, s)));
   add('Special energy attack', (s) => specialSegs(pk.special, s));

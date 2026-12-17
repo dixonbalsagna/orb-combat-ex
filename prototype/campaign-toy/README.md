@@ -31,6 +31,7 @@ The dashed bar marked TOY at the top of the campaign screen switches three thing
 - **Provisional, from Game Design's rulings of 10 December, and marked so in the toy:** one story for each fighter; player two joins as a guest who saves nothing; leaving an episode brings you back at the start of the fight you left; an episode starts where the last one ended.
 - **Names are not final.** They are Narrative's samples (`docs/narrative/place-name-samples.md`). Only planet 7's nine canon names are settled. Legal's strikes (RL-386) are applied to the rest; a check against real town names is owed before anything public. The toy says so on every map.
 - **Story length, provisional:** a side story runs one to four episodes (New story has a Length row; Toy settings has Story length). Rewards are looks in fixed slots that get showier deeper into a story, and a finale's promise is shown before you choose (Game Design's rulings of 10 December; the sums are in `tools/arc-rewards.mjs`). In the toy every length is open.
+- **The three looks you pick from are tiles** (16 December, after a friend who designs screens read the toys): each tile has as many marks as its look is showy and the word under them, and the showiest, which the toy takes, has the bright edge. They show on New story for every length, and after a won fight wherever the left-hand column has room; where it has none, and in a small window, the sentence stays as it was.
 - **No character art.** The posed figure on a card is a plain shape standing in for a fighter.
 
 ## The episode cards
@@ -48,6 +49,7 @@ Every card picture is built when it is drawn, from a short list of facts: the gr
 | `tools/time-tasks.mjs` | Counts the presses and screens a perfect run of each blind-test task costs |
 | `stills/art-read/` | Before and after pictures for Art's read of the cards and globe |
 | `stills/real-skylines/` | Before and after pictures of the flying screen and the card workshop, coarse map against fine map |
+| `stills/friend-read/` | The episode-over screen and New story before and after the picks became tiles |
 | `stills/flat-and-small/` | The flat map before and after Art's changes, one with a route crossing the edge, and the small-window layout at 800 by 600 and 640 by 480 |
 | `tools/make-map-sketches.mjs`, `sketches/` | Step 1's three map sketches (their names are older placeholders) |
 

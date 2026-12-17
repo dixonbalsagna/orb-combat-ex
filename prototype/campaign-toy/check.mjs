@@ -203,6 +203,26 @@ function playArc(key, choose, lossy) {
   return snap(T);
 }
 for (const key of DATA.order) for (const choose of ['fly', 'map']) { const a = playArc(key, choose, true), b = playArc(key, choose, true); ok(a === b, key + ' ' + choose + ': the same presses gave a different story'); }
+// 4c. The three looks you pick from are shown as tiles, not only as a sentence (a friend who designs screens read the toy, 16 December 2026):
+//     on New story for every length, and after a won fight wherever the rail has room. A tile's word must be the sentence's word, in the sentence's order.
+{ const TIERW = ['Plain', 'Fine', 'Rare', 'Showpiece'], seenAt = T => { const c = fakeCtx(); T.draw(c); return c.seen.text; }, tiles = texts => texts.filter(t => TIERW.includes(t));
+  for (const len of [1, 2, 3, 4]) { const T = make(); press(T, 'a'); toRow(T, 'campaign'); press(T, 'a'); toRow(T, 'new'); press(T, 'a'); toRow(T, 'nl'); while (T.S.newLen !== len) press(T, 'right');
+    const texts = seenAt(T), said = (texts.join(' ').match(/fights: ([A-Za-z, ]+)\./) || ['', ''])[1].split(', ');
+    ok(said.length === 3 && said.every(w => TIERW.includes(w)), '4c: New story of ' + len + ' no longer names its three picks: ' + said.join(', '));
+    ok(tiles(texts).join(', ') === said.join(', '), '4c: New story of ' + len + ' does not show its three picks as tiles: tiles ' + (tiles(texts).join(', ') || 'none') + ', words ' + said.join(', ')); }
+  const T = make(); T.S.opts.choose = 'map'; press(T, 'a', 'a'); let guard = 0, wins = 0, tiled = 0;
+  while (!T.save().arcDone && guard++ < 200) { const sv = T.save();
+    if (T.S.screen === 'planet') { T.S.focus.planet = sv.eps.length - 1; press(T, 'a'); }
+    else if (T.S.screen === 'pick') { press(T, 'a'); run(T, 4000); }
+    else if (T.S.screen === 'fight' || T.S.screen === 'over') { if (T.S.screen === 'fight') press(T, 'a'); else if (!sv.arcDone) press(T, 'a');
+      const m = T.S.note && T.S.note.match(/Your pick of three looks: ([A-Za-z, ]+)\./);
+      if (m) { wins++; const got = tiles(seenAt(T)); ok(T.S.notePick && T.S.notePick.map(t => TIERW[t]).join(', ') === m[1], '4c: the note about a won fight carries a different pick from the one it names');
+        if (got.length) { tiled++; ok(got.join(', ') === m[1], '4c: after a won fight the tiles say ' + got.join(', ') + ' and the note says ' + m[1]); ok(!seenAt(T).some(t => t.includes(m[1])), '4c: the picks are written out under their own tiles'); }
+        else ok(seenAt(T).join(' ').includes(m[1].split(', ')[2] + '.'), '4c: with no room for tiles the note no longer names the picks'); } }
+    else break; }
+  ok(wins >= 5 && tiled >= 3, '4c: too few won fights showed their picks as tiles to prove it: ' + tiled + ' of ' + wins);
+  console.log('picks as tiles: 4 story lengths, ' + tiled + ' of ' + wins + ' won fights (the rest had no room and kept the sentence)');
+}
 // 4b. stories of one to four episodes: the rows, the cards, a whole story each way, and what it pays
 const PAYS = { 1: [0, 5, 1, 0], 2: [0, 9, 3, 0], 3: [0, 13, 6, 0], 4: [0, 16, 8, 1] }; // Game Design's slots, every fight won: plain, fine, rare, showpiece
 for (const len of [1, 2, 3, 4]) for (const choose of ['fly', 'map']) {

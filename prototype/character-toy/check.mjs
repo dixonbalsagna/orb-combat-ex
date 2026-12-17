@@ -1120,5 +1120,84 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
     ok(canon(found.map((x) => x[0])) === canon(names), 'the right-hand column is no longer in a friend\'s order: ' + found.map((x) => x[0]).join(', '));
     ok(canon(found.map((x) => x[1])) === canon(open), 'the right-hand column\'s sections are not open and folded as they should be: ' + found.map((x) => (x[1] ? 'open ' : 'folded ') + x[0]).join(', ')); }
   console.log('sitting 9: 180 sheets drawn in a friend\'s order, the guide tried in 16 states, the column\'s eight sections'); }
+// 26. Sitting 10: a friend who designs screens for a living read the toy. Choices in sight (steps where sliders were, swatches for colours), a card read at a glance,
+//     a picture for every place and no letters on the map, tabs that are tabs, the fighter held in sight, a click on a part of the fighter, a list of moves beside the stage
+{ const cutOut = (from, to) => { const a = html.indexOf(from), b = a < 0 ? -1 : html.indexOf(to, a); return a >= 0 && b > a ? html.slice(a, b) : ''; };
+  let glanced = 0, pictured = 0; const kinds = new Set();
+  // a card at a glance: the page's own function, cut out and run on cards the engine deals. Every kind of card has a sign of its own, the budget shown is the budget's change, and a look says so
+  { const src = cutOut('const GLANCE = {', '// A track\'s small sign'), ti = cutOut('const TICON = {', 'const iconOf = '); ok(!!src && !!ti, 'the page no longer reads a card at a glance');
+    if (src && ti) { const G = new Function('E', src + '\nreturn { glanceOf, GLANCE };')(E), TICON = new Function(ti + '\nreturn TICON;')();
+      for (const seed of [3, 11, 58]) { const S = E.newRun(seed);
+        for (let i = 0; i < 150; i++) {
+          if (i === 30) { S.run.playthrough = 2; S.run.feat = true; } if (i === 70) S.run.playthrough = 3; if (i === 110) S.run.playthrough = 4;
+          const cards = E.offer(S, TOY.venues[(i * 7 + seed) % 3].id, []), where = `seed ${seed} step ${i}`;
+          for (const c of cards) { glanced++; kinds.add(c.track + ':' + c.kind); const g = G.glanceOf(c, S.fighter), d = E.BUILD.reduce((a, t) => a + E.costOf(c.next.fighter, t) - E.costOf(S.fighter, t), 0), look = [c.track, c.track2].filter(Boolean).every((t) => T[t].file === 'look');
+            ok(g.word !== 'Change' && typeof g.sign === 'string' && g.sign.length > 0 && g.sign.length <= 2, `${where}: no glance of its own for a ${c.track} card of kind ${c.kind}`);
+            ok(g.d === d && (d > 0 ? g.cost === 'Budget +' + d : d < 0 ? g.cost === 'Budget −' + -d : !/[+−]\d/.test(g.cost)), `${where}: "${c.title}" shows "${g.cost}" but changes the budget by ${d}`);
+            ok((g.cost === 'Look only') === (look && d === 0), `${where}: "${c.title}" is marked "${g.cost}", and is ${look ? '' : 'not '}a look`);
+            for (const t of [c.track, c.track2].filter(Boolean)) ok(typeof TICON[t] === 'string' && TICON[t].length > 10, `${where}: no sign for the track ${t}`); }
+          let c = cards.find((x) => x.track === 'formLevel') || cards.find((x) => x.track === 'tree') || cards[(i * 3 + seed) % cards.length];
+          if (c && !E.canTake(c)) { const st = c.next; let guard = 0; while (!E.fits(st.fighter) && guard++ < 30) { const tid = E.BUILD.find((t) => E.overOf(st.fighter, t) > TOY.strain.max), opts = E.roomOptions(st, tid); if (!opts.length) break; E.makeRoom(st, tid, opts[(i + guard) % opts.length].key); } }
+          if (c && E.canTake(c)) E.take(S, c);
+        } }
+      ok(glanced > 1200 && kinds.size >= 20 && kinds.has('formLevel:unlock') && [...kinds].some((k) => k.startsWith('tree:')) && [...kinds].some((k) => k.endsWith(':double')) && [...kinds].some((k) => k.startsWith('formLooks:')), `the walk met too few kinds of card to prove the glance: ${[...kinds].sort().join(' ')}`);
+      ok(html.includes("glanceEl(c), h('div', null, ...pills,") && html.includes("const gl = glanceOf(c, S.fighter);"), 'an offered card no longer opens with its glance'); } }
+  // a row of choices: the page's own function, cut out and run on a stand-in for the page
+  { const src = cutOut('function choiceRow(', '// A long list of words stays a list'); ok(!!src, 'the page no longer lays a choice out in a row');
+    if (src) { const toasts = [], picked = [];
+      class El { constructor(tag, attrs) { this.tag = tag; this.attrs = {}; this.kids = []; this.on = {}; this.style = {}; this.dataset = {}; this.text = ''; for (const k in (attrs || {})) { if (k.startsWith('on')) this.on[k.slice(2)] = attrs[k]; else if (attrs[k] !== false && attrs[k] !== undefined) this.attrs[k] = attrs[k]; } }
+        append(...k) { this.kids.push(...k); } set textContent(v) { this.text = v; } get textContent() { return this.text + this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); } }
+      const h = (tag, attrs, ...kids) => { const el = new El(tag, attrs); for (const k of kids) if (k !== null && k !== undefined && k !== false) el.append(k); return el; };
+      const choiceRow = new Function('h', 'toast', src + '\nreturn choiceRow;')(h, (m) => toasts.push(m));
+      const opts = [{ id: 'a', name: 'Amber', rgb: [1, 2, 3] }, { id: 'b', name: 'Blue', rgb: [4, 5, 6], shut: 'To earn: win a fight' }, { id: 'c', name: 'Clay', rgb: [7, 8, 9] }];
+      const row = choiceRow('Colour', 'c', opts, (v) => picked.push(v)), btns = row.kids[1].kids;
+      ok(btns.length === 3 && btns.filter((b) => b.attrs['aria-pressed'] === 'true').length === 1 && btns[2].attrs['aria-pressed'] === 'true', 'a row of choices does not mark the one chosen');
+      ok(/Clay/.test(row.kids[0].textContent) && !/Amber|Blue/.test(row.kids[0].textContent), 'a colour chosen by its swatch is not also named in words');
+      ok(btns.every((b, i) => b.kids[0] && b.kids[0].style.background === `rgb(${opts[i].rgb.join(',')})` && String(b.attrs['aria-label']).startsWith(opts[i].name)), 'a swatch is not its own colour, or has no name to be read out');
+      ok(btns[1].attrs['aria-disabled'] === 'true' && String(btns[1].attrs.title).includes('win a fight') && !btns[0].attrs['aria-disabled'], 'a locked choice does not say how it is earned');
+      btns[1].on.click(); btns[0].on.click(); btns[2].on.click(); ok(canon(picked) === canon(['b', 'a']), 'pressing a choice does not pick it (a locked one too, so the toy can say why), or the chosen one is picked again: ' + picked.join(' '));
+      const off = choiceRow('Parting', 'n', [{ id: 'n', name: 'No parting' }, { id: 'm', name: 'Made up' }], (v) => picked.push(v), 'Spiked hair has no parting to choose'), n0 = picked.length; off.kids[1].kids[1].on.click();
+      ok(picked.length === n0 && toasts.length === 1 && /no parting/.test(toasts[0]) && off.kids[1].attrs.class.includes('off') && off.kids.length === 3 && /no parting/.test(off.kids[2].textContent), 'a choice with nothing to choose is not switched off with its reason');
+      const steps = choiceRow('Length', '2', [0, 1, 2, 3].map((v) => ({ id: String(v), name: String(v) })), (v) => picked.push(v), '', 'step'); ok(steps.kids[1].attrs.class.includes('step') && steps.kids[1].kids.map((b) => b.text).join('') === '0123', 'a stepped choice does not show every step'); } }
+  // the hair: steps where the sliders were, few enough to sit in a row; a style with one parting has the row switched off
+  ok(!/type: 'range'/.test(html) && html.includes("for (let v = lo; v <= hi; v++) steps.push("), 'a slider is back on the page, or the hair\'s steps are gone');
+  { const H = T.hair; for (const st of H.styles) for (const a of H.attrs) if (st.opts[a.id]) ok(st.opts[a.id][1] - st.opts[a.id][0] + 1 <= 8, `${st.name}: ${a.name} has too many steps to lay out in a row`); ok(2 * H.delta + 1 <= 8, 'a level\'s change has too many steps to lay out in a row');
+    ok(H.styles.some((st) => st.partings.length === 1) && html.includes("st.partings.length < 2 ? `${st.name} hair has no parting to choose` : ''"), 'no style is left with one parting, or the page no longer switches the Parting row off for it'); }
+  // colours as swatches: every colour a control offers has its colour written down; only the titles stay a list of words
+  { const AP = TOY.appearance, rgbOk = (o) => Array.isArray(o.rgb) && o.rgb.length === 3 && o.rgb.every((x) => Number.isInteger(x) && x >= 0 && x <= 255);
+    for (const [nm, list] of [['hair colours', T.hair.colours], ['skin tones', AP.skins], ['eye colours', AP.eyeColours], ['outfit colours', AP.colours]]) ok(list.every(rgbOk), `the ${nm} cannot all be shown as swatches`);
+    const m = html.match(/const LOOK_ROWS = (\[[^;]*);/), lim = html.match(/const LONG_LIST = (\d+);/); ok(!!m && !!lim && html.includes("if (list.length <= LONG_LIST || list.some((o) => o.rgb)) {"), 'the page no longer lays a short list or a list of colours out in sight');
+    if (m && lim) { const stay = JSON.parse(m[1].replace(/'/g, '"')).flatMap((r) => r[2].map((k) => k[2])).filter((nm) => AP[nm].length > +lim[1] && !AP[nm].some((o) => o.rgb)); ok(canon(stay) === canon(['titles']), 'the appearance lists still drawn as a drop-down are not just the titles: ' + stay.join(', ')); } }
+  // a picture for every place: each district and each hall has its own, flat shapes only, nothing fetched; every place on every map has one; no letter over a place
+  { const src = cutOut('const PIC = {', 'const picOf = '), PIC = src ? new Function(src + '\nreturn PIC;')() : {}; ok(!!src, 'the page has no pictures of places');
+    const need = TOY.campaign.districts.list.map((d) => d.id).concat(TOY.venues.map((v) => v.id), ['who']);
+    for (const id of need) ok(Array.isArray(PIC[id]) && PIC[id].length >= 2, `no picture for ${id}`);
+    for (const id in PIC) for (const sh of PIC[id]) ok(['rect', 'circle', 'path'].includes(sh[0]) && /^(#[0-9a-f]{6}|none)$/.test(sh[2]) && (sh[3] === undefined || /^#[0-9a-f]{6}$/.test(sh[3])) && !(sh[2] === 'none' && !sh[3]), `the picture of ${id} has a shape that is not a plain flat shape`);
+    ok(new Set(need.map((id) => canon(PIC[id] || id))).size === need.length, 'two places share one picture');
+    for (let seed = 1; seed <= 30; seed++) { const S = E.newRun(seed); for (let pt = 0; pt < 6; pt++) { for (const nd of S.run.map.cols.flat()) { pictured++; const v = TOY.venues.find((x) => x.id === nd.type), d = E.districtOf(nd); ok(!!PIC[v ? v.id : d ? d.id : ''], `seed ${seed} playthrough ${pt + 1}: ${nd.name} has no picture on the map`); } E.autoPlaythrough(S); } }
+    const rm = cutOut('function renderMap() {', 'function mapNote() {');
+    ok(rm.includes('picOf(pid,') && !/MARK\[/.test(rm) && !/nd\.rival \? 'R'/.test(rm), 'the map writes a letter over a place again, or draws no picture in it');
+    ok(rm.includes("nd.rival || nd.type === 'boss'") && rm.includes("tx.textContent = st.result === 'lost' ? '✗' : '✓'"), 'the rival and the boss are not told from a plain fight on the map, or a place played no longer carries its tick or cross');
+    ok(!/R on the map/.test(html), 'the help still says the rival is an R on the map');
+    ok(!/url\(/.test(rm + src), 'a picture reaches for something by address');
+    ok(cutOut('function renderVenues() {', '// A card\'s line').includes('picOf(v.id)'), 'a place to try has no picture on its card'); }
+  // tabs that are tabs: three tabs over one panel, the open one said, the arrow keys moving along them (the page's own handler, cut out and pressed)
+  { const tl = html.match(/<div id="tabList" role="tablist"[^>]*>(.*?)<\/div>/), tabs = tl ? [...tl[1].matchAll(/<button role="tab" id="(\w+)" data-tab="(\w+)" aria-controls="view">([^<]+)<\/button>/g)] : [];
+    ok(tabs.length === 3 && canon(tabs.map((x) => x[2])) === canon(['campaign', 'fighter', 'play']) && html.includes('<div id="view" role="tabpanel">'), 'Campaign, Fighter and Moves are not three tabs over one panel');
+    ok(html.includes("b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'); b.tabIndex = b.dataset.tab === tab ? 0 : -1;"), 'the tabs do not say which one is open');
+    const kd = (html.match(/\$\('tabList'\)\.onkeydown = (\(e\) => \{[^\n]*\});\n/) || [])[1]; ok(!!kd, 'the arrow keys no longer move along the tabs');
+    if (kd) { const press = (at, key, cards) => { const clicked = [], bs = [0, 1, 2].map((i) => ({ focus() {}, click() { clicked.push(i); } })); new Function('$', 'document', 'cards', 'return ' + kd)(() => ({ querySelectorAll: () => bs }), { activeElement: bs[at] }, cards || null)({ key, preventDefault() {} }); return clicked.join(''); };
+      ok(press(0, 'ArrowRight') === '1' && press(2, 'ArrowRight') === '0' && press(0, 'ArrowLeft') === '2' && press(1, 'Home') === '0' && press(0, 'End') === '2' && press(1, 'a') === '' && press(1, 'ArrowRight', [1]) === '', 'the arrow keys do not move along the tabs as tabs do, or they move while cards are open'); } }
+  // the fighter held in sight, and a click on a part of it (the page's own reading of the click, cut out and tried at two sizes of fighter and two sizes of stage)
+  ok(/#left\.pin #view \{ position:sticky; top:0;/.test(html) && html.includes("$('left').className = (on === 'fighter' ? 'pin' : '') + (!cards && tab === 'play' ? ' moves' : '');"), 'the fighter is not held in sight while its controls scroll');
+  { const pa = cutOut('function partAt(', 'function jumpTo('), fm = html.match(/const FIG = (\{[^}]*\});/); ok(!!pa && !!fm, 'a click on the fighter is no longer read');
+    if (pa && fm) { const FIG = new Function('return ' + fm[1])(), at = (figS, fx, fy, cw, ch) => { const partAt = new Function('FIG', 'figS', pa + '\nreturn partAt;')(FIG, figS), asp = cw / ch, sc = FIG.s * figS, oy = FIG.y + FIG.feet * FIG.s * (figS - 1); return partAt(((FIG.x + fx * sc) / (2 * asp) + 0.25) * cw, (1 - ((oy + fy * sc) / 2 + 0.5)) * ch, cw, ch); };
+      for (const z of [1, 1.3]) for (const [cw, ch] of [[704, 396], [1000, 562]]) ok(at(z, 0, 0.6, cw, ch) === 'hair' && at(z, 0, 0.45, cw, ch) === 'face' && at(z, 0.2, 0.45, cw, ch) === 'hair' && at(z, 0, 0.2, cw, ch) === 'top' && at(z, -0.25, 0.2, cw, ch) === 'top' && at(z, 0.05, -0.3, cw, ch) === 'legs' && at(z, 0.6, 0.2, cw, ch) === '' && at(z, 0, -0.7, cw, ch) === '', `a click on the fighter (size ${z}, stage ${cw} wide) does not find the part under it`); }
+    ok(html.includes("aimAt = { hair: 'hair', face: 'face.', top: 'outfit.top', legs: 'outfit.legs' }[part] || '';") && html.includes("if (busy() || snap >= 0 || tab !== 'fighter') return;"), 'a click on a part does not go to that part\'s controls, or goes there while cards are open or an old fighter is on show'); }
+  // Moves: a list beside the stage with a play mark on each; plain figures only when asked for
+  ok(html.includes('<input id="playPlain" type="checkbox"> Plain figures') && html.includes("if (L && $('playPlain').checked) L = undefined;"), 'the Moves stage has lost its plain figures, or they are on without being asked for');
+  ok(html.includes("}, label, playMark()));") && /#left\.moves \{ display:grid; grid-template-columns:260px minmax\(0,1fr\);/.test(html) && /#left\.moves #playBtns \{ flex-direction:column;/.test(html), 'the moves are not a list beside the stage, each with its play mark');
+  ok(!/Press a move below/.test(html), 'the Moves stage still says the moves are below it');
+  console.log(`sitting 10: ${glanced} cards read at a glance in ${kinds.size} kinds, ${pictured} places pictured on 180 maps, a row of choices pressed 7 ways, the tabs' keys 7 ways, a click on the fighter 32 ways`); }
 console.log(fails ? `${fails} FAILED` : 'all checks passed');
 process.exit(fails ? 1 : 0);

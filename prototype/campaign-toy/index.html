@@ -384,7 +384,7 @@ const MAP_ORDER = ['auto', 'A', 'B', 'C'];
 const flipMap = () => { S.opts.map = mapNow() === 'B' ? 'C' : 'B'; }; // the game's own choice: the globe, or the flat map that never moves
 const CARDS = ['auto', 'scenery', 'character', 'route', 'changed'], CARD_WORD = { auto: 'Auto', scenery: 'The scenery', character: 'A character', route: 'The route', changed: 'What changed' };
 const epState = (sv, i) => { const e = sv.eps[i]; return !e ? 'next' : !e.done ? 'now' : e.won ? 'aired' : 'lost'; };
-const say = text => { S.note = text; S.noteAt = S.now; };
+const say = (text, pick, short) => { S.note = text; S.noteAt = S.now; S.notePick = pick || null; S.noteShort = short || null; };
 
 function rows() {
   const sv = save(), e = curEp(sv);
@@ -449,7 +449,7 @@ function afterFight(won) {
   const sv = save(), f = S.fight;
   if (f.quick) { S.quick.winner = won ? FIGHTERS[S.quick.fighter] : (S.quick.against === 3 ? 'Player two' : 'The computer'); S.screen = 'matchover'; S.enter = S.now; S.focus.matchover = 0; return; }
   const e = curEp(sv), out = resolve(sv, f.site, won);
-  if (won) say('Won at ' + lower(out.site.name) + '.' + (out.state && out.state !== 'standing' ? ' ' + out.place.name + ' is ' + out.state + '.' : '') + ' Your pick of three looks: ' + out.pick.map(t => TIER[t]).join(', ') + '.');
+  if (won) { const head = 'Won at ' + lower(out.site.name) + '.' + (out.state && out.state !== 'standing' ? ' ' + out.place.name + ' is ' + out.state + '.' : '') + ' Your pick of three looks:'; say(head + ' ' + out.pick.map(t => TIER[t]).join(', ') + '.', out.pick, head); }
   else say(e.lives > 0 ? 'Lost that one. Lives left: ' + e.lives + '.' : 'Lost, and no lives left.');
   startColumn();
   if (e.done) { S.screen = 'over'; S.enter = S.now; S.focus.over = 0; return; }
@@ -1070,12 +1070,21 @@ function rail(o) {
     if (row.value) tx(valOf(row), under ? 40 : 346, ys[i] + (row.small ? 27 : 33) + extra(row), { size: vs, fill: lit ? '#3b4152' : C.dim, align: under ? 'left' : 'right' });
     hit(20, ys[i], 340, bh, () => { if (focusOf() === i) act('a'); else setFocus(i); });
   });
-  let noteY = 560;
-  if (o.info) { let iy = Math.max(yy + 26, 420); o.info.forEach((ln, i) => { if (i === 0) { tx(ln.toUpperCase(), 34, iy, { size: 14, weight: 600, fill: C.dim }); iy += 26; } else iy = wrap(ln, 34, iy, 312, 16, 23, { fill: i === 1 ? C.ink : C.dim }); }); noteY = Math.max(noteY, iy + 8); }
-  if (S.note) wrap(S.note, 34, noteY, 312, 14, 19, { fill: C.gold });
+  let noteY = 560, endY = yy + 26;
+  if (o.info) { let iy = Math.max(yy + 26, 420); o.info.forEach((ln, i) => { if (i === 0) { tx(ln.toUpperCase(), 34, iy, { size: 14, weight: 600, fill: C.dim }); iy += 26; } else iy = wrap(ln, 34, iy, 312, 16, 23, { fill: i === 1 ? C.ink : C.dim }); }); noteY = Math.max(noteY, iy + 8); endY = iy; }
+  const lhN = 19 * fs(14) / 14, tileY = Math.max(520, endY + 8), nShort = S.note && S.notePick && S.noteShort ? wrapLines(S.noteShort, 312, 14).length : 0;
+  if (nShort && tileY + (nShort - 1) * lhN + 7 + 36 <= 638) { const y2 = wrap(S.noteShort, 34, tileY, 312, 14, 19, { fill: C.gold }); pickTiles(34, y2 - lhN + 7, 312, 36, S.notePick); }
+  else if (S.note) wrap(S.note, 34, noteY, 312, 14, 19, { fill: C.gold });
   hints(o.hints || [], 34, 676, RAIL - 16);
   X.restore();
 }
+// A pick of three looks, read at a glance: three tiles, each with as many marks as its look is showy and the word under them. The showiest, which the toy takes, has the bright edge.
+// How showy is told by the count of marks and by the word, never by colour alone.
+const diamond = (cx, cy, r, col) => { X.beginPath(); X.moveTo(cx, cy - r); X.lineTo(cx + r, cy); X.lineTo(cx, cy + r); X.lineTo(cx - r, cy); X.closePath(); X.fillStyle = col; X.fill(); };
+function pickTiles(x, y, w, hgt, tiers) { const gap = 6, tw1 = (w - 2 * gap) / 3, top = Math.max(...tiers);
+  tiers.forEach((t, i) => { const x0 = x + i * (tw1 + gap); fillR(x0, y, tw1, hgt, 8, C.panel); strokeR(x0, y, tw1, hgt, 8, t === top ? C.gold : C.edge, t === top ? 2 : 1);
+    for (let k = 0; k <= t; k++) diamond(x0 + tw1 / 2 - t * 6 + k * 12, y + hgt * 0.3, 4, C.gold);
+    tx(TIER[t], x0 + tw1 / 2, y + hgt - 9, { size: 14, fill: C.ink, align: 'center' }); }); }
 function card(x, y, w, kick, lines) { const lh = 27 * fs(18) / 18, n = lines.reduce((a, ln) => a + wrapLines(ln, w - 56, 18).length, 0), h = 58 + n * lh; fillR(x, y, w, h, 18, C.panel); strokeR(x, y, w, h, 18, C.edge, 1); tx(kick.toUpperCase(), x + 28, y + 38, { size: 14, weight: 600, fill: C.dim }); let yy = y + 70; lines.forEach((ln, i) => { yy = wrap(ln, x + 28, yy, w - 56, 18, 27, { fill: i ? C.dim : C.ink }); }); }
 
 // --- the stand-in for the game itself: you fly along the ring, side-on, and the next fights lie to either side ---
@@ -1272,7 +1281,7 @@ function draw(ctx) {
     }
     case 'home': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign Toy', title: 'Home', hints: [['updown', 'Choose'], ['a', 'Select']] }); card(430, 56, 802, row.label, row.detail || ['']); if (row.id === 'continue' || row.id === 'campaign') { const v = viewOf(); globe(830, 440, 190, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 3000, dot: 3.6, ring: v.cur.ring, pair: true, homes: true }); tx(p.title, 830, 668, { size: 16, fill: C.dim, align: 'center' }); } break; }
     case 'story': { const r = rows(), row = r[focusOf()]; rail({ kicker: 'Campaign', title: 'Whose story?', sub: 'One story for each fighter. (Provisional.)', hints: [['updown', 'Choose'], ['a', 'Select'], ['b', 'Back']] }); if (row.save !== undefined) { const keep = S.cur; S.cur = row.save; const v = viewOf(); globe(830, 380, 230, norm(add(youAt(v), [0, 0, 0.2])), v, { n: 4000, dot: 4, ring: v.cur.ring, pair: true, homes: true }); tx(planet(save().planet).title + ' · episode ' + curEp(save()).n + ' of ' + save().episodes, 830, 648, { size: 17, fill: C.dim, align: 'center' }); S.cur = keep; } else card(430, 56, 802, 'New story', ['A new fighter, on a planet nobody has seen.', 'In the game the planet is made for you. In the toy you pick one of five.']); break; }
-    case 'newstory': { rail({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); const np = planet(DATA.order[S.newPlanet]), fake = { sv: { wear: {}, villainHome: np.cities[0].id, eps: [] }, p: np, cur: { ring: np.rings[0] }, e: null, live: false }; const keepX = S.fly.x; S.fly.x = 0; globe(830, 432, 196, norm(add(np.rings[0].T, [0, 0, 0.2])), fake, { n: 3400, dot: 3.7, ring: np.rings[0] }); S.fly.x = keepX; const lc = lenCard(S.newLen); card(430, 40, 802, lc[0], lc[1]); tx(np.title + ' · ' + np.d.size + ' · ' + np.places.length + ' cities and towns', 830, 648, { size: 17, fill: C.dim, align: 'center' }); tx('The line is the ring the story opens on.', 830, 674, { size: 14, fill: C.quiet, align: 'center' }); break; }
+    case 'newstory': { rail({ kicker: 'Campaign', title: 'New story', hints: [['updown', 'Choose'], ['change', 'Change'], ['a', 'Select'], ['b', 'Back']] }); const np = planet(DATA.order[S.newPlanet]), fake = { sv: { wear: {}, villainHome: np.cities[0].id, eps: [] }, p: np, cur: { ring: np.rings[0] }, e: null, live: false }; const keepX = S.fly.x; S.fly.x = 0; globe(830, 432, 196, norm(add(np.rings[0].T, [0, 0, 0.2])), fake, { n: 3400, dot: 3.7, ring: np.rings[0] }); S.fly.x = keepX; const lc = lenCard(S.newLen); card(430, 40, 802, lc[0], lc[1]); pickTiles(430 + 802 - 24 - 348, 50, 348, 42, slotsFor(S.newLen - 1, 0)); tx(np.title + ' · ' + np.d.size + ' · ' + np.places.length + ' cities and towns', 830, 648, { size: 17, fill: C.dim, align: 'center' }); tx('The line is the ring the story opens on.', 830, 674, { size: 14, fill: C.quiet, align: 'center' }); break; }
     case 'planet': { const row = rows()[focusOf()], now = row.state === 'now'; rail({ kicker: 'Campaign · ' + sv.fighter, title: p.title, sub: 'A side story of ' + lenWord(sv.episodes), info: info(), hints: (now || row.id === 'partner' || row.id === 'other' ? [['a', now ? (S.opts.choose === 'fly' ? 'Fly' : 'Choose a fight') : 'Select']] : []).concat([['b', 'Back']], mapHints()) }); drawMap(); break; }
     case 'pick': rail({ kicker: 'Episode ' + e.n + ' · fight ' + (e.col + 1) + ' of 5', title: e.col === 4 ? 'The last fight' : 'Choose a fight', sub: cap(ROLE_LOW[e.col]), info: info(), hints: [['updown', 'Choose'], ['a', 'Fly there'], ['b', 'Back']].concat(mapHints()) }); drawMap(); break;
     case 'travel': rail({ kicker: 'Episode ' + e.n, title: 'Flying…', sub: 'To ' + lower(curCol(sv).sites[S.travel ? S.travel.site : 0].name), info: info(), hints: [] }); drawMap(); break;
