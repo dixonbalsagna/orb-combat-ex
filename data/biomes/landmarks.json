@@ -11,6 +11,14 @@
     "farDraw": 120000.0,
     "topBound": 12000.0
   },
+  "coasts": {
+    "_about": "The coast kind (Game Design rulings-2026-12-15 section 6.3), WorldLandmarks.coasts: a point of the shore placed once for a world from the bake's nodes, where the ground crosses sea level between a land node (at or over 0) and a sea node (seaBelow or more under it); a headland before a straight stretch; none nearer than apart; at most max. footprint is the radius coastsInView reports, and the arc before the point where the picture test doesn't ask the ground. A coast's id is a planet's place count plus peaks.max plus its index. rise: how far over the shore point the picture test aims (0: at the water's edge; the shore is at sea level, which the curve and the frame's bottom edge hide soonest).",
+    "seaBelow": 20.0,
+    "apart": 2500.0,
+    "max": 32,
+    "footprint": 600.0,
+    "rise": 0.0
+  },
   "lens": {
     "_about": "The picture's lens as World can know it (Rendering's inview-check, 2026-12-17: 51 views, the camera of 53208ba72). back: how far toward the viewer the camera stands from the player's point, in units. rise: how far over the player's height. pitchDeg: the camera's axis, down is negative; vFovDeg: its frame's height. The frame's bottom edge is pitchDeg less half vFovDeg, and bottomMarginDeg is how far inside it a landmark's top must stand. clear: how far a sight line must stand over the ground it crosses. step: the distance between ground samples along it, maxSamples their most. Read by WorldLandmarks.sees and inSight only.",
     "back": 1400.0,

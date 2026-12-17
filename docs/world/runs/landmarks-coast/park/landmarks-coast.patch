@@ -1,0 +1,498 @@
+diff --git a/data/biomes/landmarks.json b/data/biomes/landmarks.json
+index aac2f20f..91e41a2f 100644
+--- a/data/biomes/landmarks.json
++++ b/data/biomes/landmarks.json
+@@ -11,6 +11,14 @@
+     "farDraw": 120000.0,
+     "topBound": 12000.0
+   },
++  "coasts": {
++    "_about": "The coast kind (Game Design rulings-2026-12-15 section 6.3), WorldLandmarks.coasts: a point of the shore placed once for a world from the bake's nodes, where the ground crosses sea level between a land node (at or over 0) and a sea node (seaBelow or more under it); a headland before a straight stretch; none nearer than apart; at most max. footprint is the radius coastsInView reports, and the arc before the point where the picture test doesn't ask the ground. A coast's id is a planet's place count plus peaks.max plus its index. rise: how far over the shore point the picture test aims (0: at the water's edge; the shore is at sea level, which the curve and the frame's bottom edge hide soonest).",
++    "seaBelow": 20.0,
++    "apart": 2500.0,
++    "max": 32,
++    "footprint": 600.0,
++    "rise": 0.0
++  },
+   "lens": {
+     "_about": "The picture's lens as World can know it (Rendering's inview-check, 2026-12-17: 51 views, the camera of 53208ba72). back: how far toward the viewer the camera stands from the player's point, in units. rise: how far over the player's height. pitchDeg: the camera's axis, down is negative; vFovDeg: its frame's height. The frame's bottom edge is pitchDeg less half vFovDeg, and bottomMarginDeg is how far inside it a landmark's top must stand. clear: how far a sight line must stand over the ground it crosses. step: the distance between ground samples along it, maxSamples their most. Read by WorldLandmarks.sees and inSight only.",
+     "back": 1400.0,
+diff --git a/docs/world/runs/landmarks-coast/coast-views.csv b/docs/world/runs/landmarks-coast/coast-views.csv
+new file mode 100644
+index 00000000..280c2261
+--- /dev/null
++++ b/docs/world/runs/landmarks-coast/coast-views.csv
+@@ -0,0 +1,51 @@
++seed,tick,view,coast_id,dM,dLens,lens_alt,phi_deg,shows,why,elev_deg
++11,1753,end,59,2052,3417,689,-73.6,no,ground,-18.6
++11,15891,end,59,2069,3428,561,-72.0,no,ground,-16.6
++11,16491,start,59,2069,3428,561,-72.0,no,ground,-16.6
++11,19213,end,59,2124,3461,563,-68.0,no,ground,-16.6
++11,19813,start,59,2124,3461,563,-68.0,no,ground,-16.6
++11,22964,end,59,2007,3391,660,-78.6,no,ground,-18.1
++23,1724,end,59,2156,3481,641,-66.0,no,ground,-17.8
++23,4963,start,58,2396,3795,788,-87.2,yes,,-19.7
++23,4273,end,59,2051,3417,537,-73.6,no,ground,-16.2
++23,4873,start,59,2051,3417,537,-73.6,no,ground,-16.2
++23,13158,end,59,1983,3376,1258,-82.9,no,frame,-26.9
++23,13758,start,59,1983,3376,1258,-82.9,no,frame,-26.9
++3,1803,end,59,1997,3385,757,-80.1,no,ground,-19.6
++3,20084,end,56,4183,5577,1080,-96.2,no,frame,-22.6
++3,7124,end,59,2062,3424,1147,-72.6,no,frame,-25.2
++3,7724,start,59,2062,3424,1147,-72.6,no,frame,-25.2
++3,10000,end,59,2058,3421,498,-73.0,no,ground,-15.6
++3,10600,start,59,2058,3421,498,-73.0,no,ground,-15.6
++3,13143,end,59,1995,3384,814,-80.5,no,frame,-20.5
++3,13743,start,59,1995,3384,814,-80.5,no,frame,-20.5
++3,16398,end,59,2036,3408,807,-75.2,no,frame,-20.4
++3,16998,start,59,2036,3408,807,-75.2,no,frame,-20.4
++5,1761,end,59,2064,3424,635,-72.5,no,ground,-17.7
++5,13603,start,58,1041,2383,702,-115.2,no,frame,-21.2
++5,16663,start,58,2546,3931,520,-79.9,no,ground,-16.0
++5,19364,end,58,2568,3946,628,-102.6,no,ground,-17.4
++5,4453,end,59,2007,3391,498,-78.6,no,ground,-15.6
++5,5053,start,59,2007,3391,498,-78.6,no,ground,-15.6
++13,13053,end,59,2089,3440,771,-70.4,no,ground,-19.8
++13,13653,start,59,2089,3440,771,-70.4,no,ground,-19.8
++17,10723,start,57,2330,3710,1055,-102.3,no,frame,-23.3
++17,23684,end,57,2906,4216,1398,-65.1,no,frame,-26.6
++17,4273,end,59,2024,3401,906,-76.5,no,frame,-21.8
++17,4873,start,59,2024,3401,906,-76.5,no,frame,-21.8
++17,7153,end,59,2023,3400,656,-76.6,no,ground,-18.1
++17,7753,start,59,2023,3400,656,-76.6,no,ground,-18.1
++17,13244,end,59,2028,3403,683,-76.0,no,ground,-18.5
++17,13844,start,59,2028,3403,683,-76.0,no,ground,-18.5
++17,16474,end,59,2152,3479,611,-66.2,no,ground,-17.3
++17,17074,start,59,2152,3479,611,-66.2,no,ground,-17.3
++19,1724,end,59,2082,3436,823,-70.9,no,frame,-20.6
++19,10083,end,58,3136,4447,650,-114.6,no,ground,-17.8
++19,16484,end,58,612,2009,1048,-96.4,no,frame,-31.0
++19,19895,end,58,476,1876,172,-90.0,no,ground,-9.3
++19,9903,end,59,2052,3418,626,-73.5,no,ground,-17.6
++19,10503,start,59,2052,3418,626,-73.5,no,ground,-17.6
++19,12974,end,59,2005,3389,1192,-78.9,no,frame,-25.9
++19,13574,start,59,2005,3389,1192,-78.9,no,frame,-25.9
++19,19573,end,59,2086,3438,687,-70.6,no,ground,-18.5
++19,20173,start,59,2086,3438,687,-70.6,no,ground,-18.5
+diff --git a/docs/world/runs/landmarks-coast/coasts.csv b/docs/world/runs/landmarks-coast/coasts.csv
+new file mode 100644
+index 00000000..09b53274
+--- /dev/null
++++ b/docs/world/runs/landmarks-coast/coasts.csv
+@@ -0,0 +1,33 @@
++id,qx,qy,qz
++48,-0.840153438,-0.515959436,0.167116909
++49,-0.894474512,0.141670845,-0.424081028
++50,-0.846260419,0.134034483,0.515633649
++51,-0.768060278,0.318140984,0.555760492
++52,-0.482254073,0.861126610,0.160909823
++53,-0.293377339,0.902922608,-0.314102692
++54,-0.129527456,0.900492827,-0.415132879
++55,-0.079613380,0.993752936,0.078210052
++56,0.117193704,0.990164602,0.076417907
++57,0.263920010,0.859415505,0.437894072
++58,0.429573868,0.858834204,-0.279052149
++59,0.516393064,0.850415843,-0.100653348
++60,-0.178224777,-0.858527172,-0.480798318
++61,0.095220984,-0.868531524,-0.486401024
++62,0.255434603,-0.905702784,-0.338312919
++63,-0.391861361,-0.863158807,-0.318436096
++64,-0.621494021,-0.781003887,-0.061466339
++65,-0.418383187,-0.901974897,0.106755764
++66,-0.600166300,-0.761307322,0.245380467
++67,-0.262523172,-0.917698864,0.298178436
++68,0.140252024,-0.885516427,0.442933435
++69,-0.127506380,-0.644147091,0.754199342
++70,-0.533916422,-0.506200490,0.677269753
++71,-0.003714277,-0.271438577,0.962448597
++72,-0.007033538,-0.078457155,0.996892674
++73,-0.651018759,0.234562947,-0.721910520
++74,-0.117282670,0.980871881,-0.155354844
++75,-0.781781084,0.000000000,-0.623552994
++76,-0.654264136,0.454049324,-0.604795546
++77,0.134682576,0.850352316,-0.508686093
++78,-0.369435346,-0.470455217,0.801367215
++79,-0.781674664,-0.616786243,-0.092517293
+diff --git a/sim/world/landmarks.gd b/sim/world/landmarks.gd
+index 01fdcc99..685fbc21 100644
+--- a/sim/world/landmarks.gd
++++ b/sim/world/landmarks.gd
+@@ -257,11 +257,14 @@ static func sees(S: SimState, M: Array, N: Array, eyeAlt: float, L: Dictionary)
+ 	var n: int = clampi(int(delta * R / float(c.get("step", 200.0))), 8, int(c.get("maxSamples", 80)))
+ 	var bx: float = rt * cd
+ 	var by: float = rt * sd
++	var own: float = float(L.get("own", 0.0)) / R   # the arc before the entry's own point where the ground isn't asked (a coast stands at the ground's level)
+ 	for k in range(1, n):
+ 		var t: float = float(k) / float(n)
+ 		var px: float = rl + t * (bx - rl)
+ 		var py: float = t * by
+ 		var al: float = WorldPlanet.atan2f(py, px)
++		if delta - al < own:
++			break
+ 		var w0: float = SimDetMath.sin(delta - al) / sd
+ 		var w1: float = SimDetMath.sin(al) / sd
+ 		var gx: float = lq[0] * w0 + q[0] * w1
+@@ -274,13 +277,123 @@ static func sees(S: SimState, M: Array, N: Array, eyeAlt: float, L: Dictionary)
+ 	return {"shows": true, "why": "", "elev": elev}
+ 
+ 
+-## inView's landmarks (asked from the player's point M, the pair's height) that the picture shows, each with its elevation from the lens added ("elev"), in inView's order.
+-static func inSight(S: SimState, M: Array, N: Array, eyeAlt: float) -> Array:
++## inView's landmarks (asked from the player's point M, the pair's height) that the picture shows, each with its elevation from the lens added ("elev"), in inView's order. withCoasts: the coasts the picture shows come last, in
++## their own order (coastsInView).
++static func inSight(S: SimState, M: Array, N: Array, eyeAlt: float, withCoasts: bool = false) -> Array:
+ 	var out: Array = []
+-	for L in inView(S, M, eyeAlt):
++	var all: Array = inView(S, M, eyeAlt)
++	if withCoasts:
++		all.append_array(coastsInView(S, M, eyeAlt))
++	for L in all:
+ 		var r: Dictionary = sees(S, M, N, eyeAlt, L)
+ 		if r.shows:
+ 			var e: Dictionary = L.duplicate()
+ 			e["elev"] = r.elev
+ 			out.append(e)
+ 	return out
++
++
++## ===== Coasts (Game Design rulings-2026-12-15 section 6.3: a kind after the cities, towns and peaks; land and sea both in the lens, never open sea, one point to a headland or a stretch of shore) =====
++## A coast is a point of the shore, placed once for a world from the field's bake nodes, as the peaks are: where the ground crosses sea level between a land node (at or over 0) and a sea node (seaBelow or more under it),
++## a headland (a land node with sea round it as well as land: not a one-node speck) before a straight stretch, and no two nearer than coasts.apart. At most coasts.max of them. Its id is P.n + peaks.max + its index, so the shown list's bit for a coast is
++## the same for the whole match and no peak or place shares it. The ground is the bake's: the sea's edge as the planet lays it, without a fight's marks.
++static var _csF = null
++static var _cs: Array = []
++
++
++## The planet's coasts, static for the world: [{"q": [x, y, z]}], the best first.
++static func coasts(P: WorldPlanet.Planet) -> Array:
++	var F: WorldField.Field = WorldField.of(P)
++	if _csF != null and is_same(_csF, F):
++		return _cs
++	var c: Dictionary = data().get("coasts", {})
++	var below: float = float(c.get("seaBelow", 20.0))
++	var N: int = F.N
++	var st: int = F.stride
++	var bs: int = N / st + 1
++	var found: Array = []   # [sea nodes round the land node, order, direction]
++	var key_seen: Dictionary = {}
++	for face in range(6):
++		var hs := PackedFloat32Array()
++		hs.resize(bs * bs)
++		for j in range(bs):
++			for i in range(bs):
++				hs[j * bs + i] = F.h[WorldField.ensure(F, face, i * st, j * st)]
++		for j in range(bs):
++			for i in range(bs):
++				for e in range(2):
++					var i2: int = i + 1 if e == 0 else i
++					var j2: int = j if e == 0 else j + 1
++					if i2 >= bs or j2 >= bs:
++						continue
++					var ha: float = hs[j * bs + i]
++					var hb: float = hs[j2 * bs + i2]
++					var landA: bool = ha >= 0.0 and hb <= -below
++					if not landA and not (hb >= 0.0 and ha <= -below):
++						continue
++					var hl: float = ha if landA else hb
++					var hsea: float = hb if landA else ha
++					var li: int = i if landA else i2
++					var lj: int = j if landA else j2
++					var t: float = hl / (hl - hsea)
++					var qa: Array = WorldField.dirOf(face, li * st, lj * st, N)
++					var qb: Array = WorldField.dirOf(face, (i2 if landA else i) * st, (j2 if landA else j) * st, N)
++					var x: float = qa[0] + (qb[0] - qa[0]) * t
++					var y: float = qa[1] + (qb[1] - qa[1]) * t
++					var z: float = qa[2] + (qb[2] - qa[2]) * t
++					var l: float = sqrt(x * x + y * y + z * z)
++					var q: Array = [x / l, y / l, z / l]
++					var key := Vector3i(int(round(q[0] * 1.0e5)), int(round(q[1] * 1.0e5)), int(round(q[2] * 1.0e5)))
++					if key_seen.has(key):
++						continue
++					key_seen[key] = true
++					var seaN: int = 0
++					var landN: int = 0
++					for dj in range(maxi(lj - 1, 0), mini(lj + 2, bs)):
++						for di in range(maxi(li - 1, 0), mini(li + 2, bs)):
++							if di == li and dj == lj:
++								continue
++							if hs[dj * bs + di] <= -below:
++								seaN += 1
++							elif hs[dj * bs + di] >= 0.0:
++								landN += 1
++					found.append([mini(landN, seaN) * 10 + seaN, ((face * bs + j) * bs + i) * 2 + e, q])   # land and sea both round it (a speck of land scores low), then more sea round it: a headland first
++	found.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
++	var near: float = SimDetMath.cos(float(c.get("apart", 2500.0)) / P.R)
++	var most: int = int(c.get("max", 32))
++	var out: Array = []
++	for k in found:
++		if out.size() >= most:
++			break
++		var q: Array = k[2]
++		var clear: bool = true
++		for o in out:
++			if q[0] * o.q[0] + q[1] * o.q[1] + q[2] * o.q[2] >= near:
++				clear = false
++				break
++		if clear:
++			out.append({"q": q})
++	_csF = F
++	_cs = out
++	return out
++
++
++## The coasts within sight of `eye` from `eyeAlt`, as inView lists a landmark (kind "coast", top 0, count 0, rad the data's footprint, `own` the arc before it where the picture test doesn't ask the ground). Empty off a field world.
++## Like inView's, a superset of what the picture shows: sees() cuts it.
++static func coastsInView(S: SimState, eye: Array, eyeAlt: float) -> Array:
++	var out: Array = []
++	if S.frame == null or S.bDir.size() != S.buildings.size() * 3:
++		return out
++	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
++	var R: float = P.R
++	var cap: float = float(data().get("sight", {}).get("farDraw", 120000.0))
++	var foot: float = float(data().get("coasts", {}).get("footprint", 600.0))
++	var base: int = P.n + int(data().get("peaks", {}).get("max", 32))
++	var seen: float = minf(horizon(R, eyeAlt), cap)
++	var cs: Array = coasts(P)
++	for k in range(cs.size()):
++		var q: Array = cs[k].q
++		var d: float = R * WorldPlanet.acosf(clampf(q[0] * eye[0] + q[1] * eye[1] + q[2] * eye[2], -1.0, 1.0))
++		if d <= seen or horizonOverride == 0:
++			out.append({"kind": "coast", "id": base + k, "q": [q[0], q[1], q[2]], "rad": foot, "count": 0, "top": float(data().get("coasts", {}).get("rise", 0.0)), "seenTo": seen, "own": foot})
++	return out
+diff --git a/sim/world/tools/landmarks_coast_check.gd b/sim/world/tools/landmarks_coast_check.gd
+new file mode 100644
+index 00000000..54256a1f
+--- /dev/null
++++ b/sim/world/tools/landmarks_coast_check.gd
+@@ -0,0 +1,146 @@
++extends "res://sim/world/tools/check_base.gd"
++## The coast kind (WorldLandmarks.coasts, coastsInView and inSight's withCoasts; Game Design rulings-2026-12-15 section 6.3). Ends on "LANDMARKS COAST: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/landmarks_coast_check.gd [-- --negative-control]
++## The world is the one Rendering's inview-check read (a small planet, generator 3), the views its lenses' (docs/world/runs/landmarks-sight/cases.csv). Rows: the coasts are placed once, apart, each a shore (land and sea
++## both within 700 units); their ids sit above every place and peak; coastsInView lists them as inView lists a landmark; inSight asks for them only when told to, last, and each one shown is one sees() shows; the picture
++## rule bites on them (some in range of a view are hidden). The negative control takes the ground test and the frame's edge out: the last row must fail.
++
++const CASES: String = "res://docs/world/runs/landmarks-sight/cases.csv"
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _views() -> Array:
++	var out: Array = []
++	var seen: Dictionary = {}
++	var lines: PackedStringArray = FileAccess.get_file_as_string(CASES).split("\n")
++	var head: PackedStringArray = lines[0].split(",")
++	for i in range(1, lines.size()):
++		if lines[i].strip_edges() == "":
++			continue
++		var f: PackedStringArray = lines[i].split(",")
++		var r: Dictionary = {}
++		for k in range(head.size()):
++			r[head[k]] = f[k]
++		var key: String = "%s|%s|%s" % [r.seed, r.tick, r.view]
++		if not seen.has(key):
++			seen[key] = true
++			out.append({"M": [float(r.Mx), float(r.My), float(r.Mz)], "N": [float(r.Nx), float(r.Ny), float(r.Nz)], "eye": float(r.eye_alt)})
++	return out
++
++
++func _arc(R: float, a: Array, b: Array) -> float:
++	return R * acos(clampf(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1.0, 1.0))
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "planetSize": "small"})
++	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
++	var R: float = P.R
++	var d: Dictionary = WorldLandmarks.data()
++	if control:
++		d.lens.clear = -1.0e9
++		d.lens.bottomMarginDeg = -90.0
++	var before: String = str(SimHash.stateHash(S).gameplay)
++	var cs: Array = WorldLandmarks.coasts(P)
++	var most: int = int(d.coasts.max)
++	var apart: float = float(d.coasts.apart)
++
++	var units: bool = true
++	var spread: float = 1.0e9
++	for i in range(cs.size()):
++		var q: Array = cs[i].q
++		units = units and absf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - 1.0) < 1.0e-9
++		for j in range(i):
++			spread = minf(spread, _arc(R, q, cs[j].q))
++	ok(cs.size() >= 8 and cs.size() <= most and units and spread >= apart - 1.0 and WorldLandmarks.coasts(P) == cs, "%d coasts (8 to %d), each a unit vector, no two nearer than %.0f (nearest %.0f), the same list on a second ask" % [cs.size(), most, apart, spread])
++
++	var shore: int = 0
++	var open_sea: int = 0
++	for cst in cs:
++		var q: Array = cst.q
++		var a: Array = [q[1], -q[0], 0.0]
++		if absf(q[2]) < 0.9 and (a[0] != 0.0 or a[1] != 0.0):
++			var l: float = sqrt(a[0] * a[0] + a[1] * a[1])
++			a = [a[0] / l, a[1] / l, 0.0]
++		else:
++			a = [0.0, q[2], -q[1]]
++			var l2: float = sqrt(a[1] * a[1] + a[2] * a[2])
++			a = [0.0, a[1] / l2, a[2] / l2]
++		var b: Array = [q[1] * a[2] - q[2] * a[1], q[2] * a[0] - q[0] * a[2], q[0] * a[1] - q[1] * a[0]]
++		var land: bool = false
++		var sea: bool = false
++		for k in range(16):
++			var ang: float = float(k % 8) * SimMathx.PI / 4.0
++			var t: float = (350.0 if k < 8 else 700.0) / R
++			var ca: float = SimDetMath.cos(ang) * SimDetMath.sin(t)
++			var sa: float = SimDetMath.sin(ang) * SimDetMath.sin(t)
++			var ct: float = SimDetMath.cos(t)
++			var p: Array = [q[0] * ct + a[0] * ca + b[0] * sa, q[1] * ct + a[1] * ca + b[1] * sa, q[2] * ct + a[2] * ca + b[2] * sa]
++			var h: float = WorldField.heightBake(P, p[0], p[1], p[2])
++			land = land or h >= 0.0
++			sea = sea or h <= -float(d.coasts.seaBelow) * 0.5
++		shore += 1 if land and sea else 0
++		open_sea += 0 if land else 1
++	ok(shore == cs.size() and open_sea == 0, "every coast is a shore: land and sea both within 700 units (a ring at 350 and one at 700) of %d of %d, none in open sea (%d)" % [shore, cs.size(), open_sea])
++
++	var base: int = P.n + int(d.peaks.max)
++	var ids_ok: bool = true
++	var views: Array = _views()
++	var listed: int = 0
++	var fields_ok: bool = true
++	var inRange: int = 0
++	var shown: int = 0
++	var rise: float = float(d.coasts.rise)
++	var order_ok: bool = true
++	var added_ok: bool = true
++	var plain_ok: bool = true
++	for v in views:
++		var eye: float = v.eye
++		var list: Array = WorldLandmarks.coastsInView(S, v.M, eye)
++		listed += list.size()
++		var inV: Array = WorldLandmarks.inView(S, v.M, eye)
++		for e in list:
++			fields_ok = fields_ok and e.keys() == ["kind", "id", "q", "rad", "count", "top", "seenTo", "own"] and e.kind == "coast" and absf(float(e.top) - rise) < 1.0e-9 and int(e.count) == 0
++			ids_ok = ids_ok and int(e.id) >= base and int(e.id) < base + cs.size()
++			for f in inV:
++				ids_ok = ids_ok and int(f.id) != int(e.id)
++			inRange += 1
++		var plain: Array = WorldLandmarks.inSight(S, v.M, v.N, eye)
++		var with: Array = WorldLandmarks.inSight(S, v.M, v.N, eye, true)
++		for e in plain:
++			plain_ok = plain_ok and e.kind != "coast"
++		var k: int = 0
++		for e in with:
++			if e.kind == "coast":
++				shown += 1
++				added_ok = added_ok and WorldLandmarks.sees(S, v.M, v.N, eye, e).shows
++				k += 1
++			else:
++				order_ok = order_ok and k == 0
++		order_ok = order_ok and with.size() == plain.size() + k
++		for i in range(plain.size()):
++			order_ok = order_ok and int(plain[i].id) == int(with[i].id)
++	ok(cs.size() > 0 and ids_ok and fields_ok, "coasts' ids are a planet's places (%d) plus the peaks' room (%d) plus their index, above every place and peak; coastsInView lists %d in all in the %d views as inView does (kind, top, count)" % [P.n, int(d.peaks.max), listed, views.size()])
++	ok(plain_ok and order_ok and added_ok, "inSight asks for coasts only when told to; told to, it is the same list with the coasts the picture shows added last (%d shown), each one sees() shows" % shown)
++	ok(inRange > 10 and shown > 0 and shown < inRange, "the picture rule bites on them: %d of the %d coasts in range of these views are shown" % [shown, inRange])
++
++	var h0: Array = WorldLandmarks.coastsInView(S, views[0].M, views[0].eye)
++	ok(str(SimHash.stateHash(S).gameplay) == before and WorldLandmarks.coastsInView(S, views[0].M, views[0].eye) == h0, "pure: the match's hash unmoved and the same list a second time")
++	SimCore.dispose(S)
++	WorldPin.arena()
++	var H := SimCore.createSim()
++	SimCore.newMatch(H, 1, {"p1": false, "p2": false}, {"horde": false, "intro": false})
++	ok(WorldLandmarks.coastsInView(H, views[0].M, 500.0).is_empty() and WorldLandmarks.inSight(H, views[0].M, views[0].N, 500.0, true).is_empty(), "the hand-made world has no coast")
++	SimCore.dispose(H)
++	print("LANDMARKS COAST: %d check(s) failed" % bad)
++	end_check(1 if bad > 0 else 0)
+diff --git a/sim/world/tools/landmarks_coast_check.gd.uid b/sim/world/tools/landmarks_coast_check.gd.uid
+new file mode 100644
+index 00000000..7221ff55
+--- /dev/null
++++ b/sim/world/tools/landmarks_coast_check.gd.uid
+@@ -0,0 +1 @@
++uid://bvc2rgdi66im5
+diff --git a/tools/schemas/biomes-landmarks.schema.json b/tools/schemas/biomes-landmarks.schema.json
+index 53c8623b..0f0d5b90 100644
+--- a/tools/schemas/biomes-landmarks.schema.json
++++ b/tools/schemas/biomes-landmarks.schema.json
+@@ -9,6 +9,7 @@
+     "_about",
+     "peaks",
+     "sight",
++    "coasts",
+     "lens"
+   ],
+   "additionalProperties": false,
+@@ -48,6 +49,45 @@
+         }
+       }
+     },
++    "coasts": {
++      "type": "object",
++      "required": [
++        "seaBelow",
++        "apart",
++        "max",
++        "footprint",
++        "rise"
++      ],
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": {
++          "type": "string"
++        }
++      },
++      "properties": {
++        "seaBelow": {
++          "type": "number",
++          "minimum": 0
++        },
++        "apart": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "max": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 64
++        },
++        "footprint": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "rise": {
++          "type": "number",
++          "minimum": 0
++        }
++      }
++    },
+     "lens": {
+       "type": "object",
+       "required": [
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 67175bd6..8fc3cb04 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -20,6 +20,7 @@
+     "size_check",
+     "landmarks_check",
+     "landmarks_sight_check",
++    "landmarks_coast_check",
+     "overlap_check",
+     "town_cache_key_check",
+     "crater_flatten_check",
+@@ -139,6 +140,7 @@
+     "size_check": 118,
+     "landmarks_check": 126,
+     "landmarks_sight_check": 40,
++    "landmarks_coast_check": 40,
+     "overlap_check": 245,
+     "town_cache_key_check": 133,
+     "crater_flatten_check": 33,

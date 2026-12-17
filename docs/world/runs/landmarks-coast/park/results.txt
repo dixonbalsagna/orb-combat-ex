@@ -1,0 +1,43 @@
+World's coast kind (2026-12-17). Scratch tree of HEAD 58584b237 plus landmarks-coast.patch. One Godot job at a time, nice 10, a new data folder each.
+
+== landmarks_coast_check
+  ok   32 coasts (8 to 32), each a unit vector, no two nearer than 2500 (nearest 2514), the same list on a second ask
+  ok   every coast is a shore: land and sea both within 700 units (a ring at 350 and one at 700) of 32 of 32, none in open sea (0)
+  ok   coasts' ids are a planet's places (16) plus the peaks' room (32) plus their index, above every place and peak; coastsInView lists 52 in all in the 38 views as inView does (kind, top, count)
+  ok   inSight asks for coasts only when told to; told to, it is the same list with the coasts the picture shows added last (4 shown), each one sees() shows
+  ok   the picture rule bites on them: 4 of the 52 coasts in range of these views are shown
+  ok   pure: the match's hash unmoved and the same list a second time
+  ok   the hand-made world has no coast
+LANDMARKS COAST: 0 check(s) failed
+
+== its negative control (the ground test and the frame's edge out)
+  ok   32 coasts (8 to 32), each a unit vector, no two nearer than 2500 (nearest 2514), the same list on a second ask
+  ok   every coast is a shore: land and sea both within 700 units (a ring at 350 and one at 700) of 32 of 32, none in open sea (0)
+  ok   coasts' ids are a planet's places (16) plus the peaks' room (32) plus their index, above every place and peak; coastsInView lists 52 in all in the 38 views as inView does (kind, top, count)
+  ok   inSight asks for coasts only when told to; told to, it is the same list with the coasts the picture shows added last (52 shown), each one sees() shows
+  FAIL the picture rule bites on them: 52 of the 52 coasts in range of these views are shown
+  ok   pure: the match's hash unmoved and the same list a second time
+  ok   the hand-made world has no coast
+LANDMARKS COAST: 1 check(s) failed
+
+== a fault in the data: apart (apart 0 / seaBelow 100000)
+  FAIL the picture rule bites on them: 0 of the 8 coasts in range of these views are shown
+LANDMARKS COAST: 1 check(s) failed
+
+== a fault in the data: sea (apart 0 / seaBelow 100000)
+  FAIL 0 coasts (8 to 32), each a unit vector, no two nearer than 2500 (nearest 1000000000), the same list on a second ask
+  FAIL coasts' ids are a planet's places (16) plus the peaks' room (32) plus their index, above every place and peak; coastsInView lists 0 in all in the 38 views as inView does (kind, top, count)
+  FAIL the picture rule bites on them: 0 of the 0 coasts in range of these views are shown
+LANDMARKS COAST: 3 check(s) failed
+
+== the 221 views of the view read through the picture rule, by the shore's rise and the frame's edge margin
+rise 0, margin 1: DUMP: 32 coasts; 221 views; a coast in the lens in 50, shown in 1
+rise 60, margin 0: DUMP: 32 coasts; 221 views; a coast in the lens in 50, shown in 4
+rise 150, margin 0: DUMP: 32 coasts; 221 views; a coast in the lens in 50, shown in 4
+rise 150, margin -2: DUMP: 32 coasts; 221 views; a coast in the lens in 50, shown in 8
+
+== other checks on the patched tree
+ LANDMARKS SIGHT: 0 check(s) failed
+ LANDMARKS: 0 check(s) failed
+parity.gd: parity exit 0
+world-checks --verify: ok; validate.js: 0 errors; horde lint: ok

@@ -257,11 +257,14 @@ static func sees(S: SimState, M: Array, N: Array, eyeAlt: float, L: Dictionary) 
 	var n: int = clampi(int(delta * R / float(c.get("step", 200.0))), 8, int(c.get("maxSamples", 80)))
 	var bx: float = rt * cd
 	var by: float = rt * sd
+	var own: float = float(L.get("own", 0.0)) / R   # the arc before the entry's own point where the ground isn't asked (a coast stands at the ground's level)
 	for k in range(1, n):
 		var t: float = float(k) / float(n)
 		var px: float = rl + t * (bx - rl)
 		var py: float = t * by
 		var al: float = WorldPlanet.atan2f(py, px)
+		if delta - al < own:
+			break
 		var w0: float = SimDetMath.sin(delta - al) / sd
 		var w1: float = SimDetMath.sin(al) / sd
 		var gx: float = lq[0] * w0 + q[0] * w1
@@ -274,13 +277,123 @@ static func sees(S: SimState, M: Array, N: Array, eyeAlt: float, L: Dictionary) 
 	return {"shows": true, "why": "", "elev": elev}
 
 
-## inView's landmarks (asked from the player's point M, the pair's height) that the picture shows, each with its elevation from the lens added ("elev"), in inView's order.
-static func inSight(S: SimState, M: Array, N: Array, eyeAlt: float) -> Array:
+## inView's landmarks (asked from the player's point M, the pair's height) that the picture shows, each with its elevation from the lens added ("elev"), in inView's order. withCoasts: the coasts the picture shows come last, in
+## their own order (coastsInView).
+static func inSight(S: SimState, M: Array, N: Array, eyeAlt: float, withCoasts: bool = false) -> Array:
 	var out: Array = []
-	for L in inView(S, M, eyeAlt):
+	var all: Array = inView(S, M, eyeAlt)
+	if withCoasts:
+		all.append_array(coastsInView(S, M, eyeAlt))
+	for L in all:
 		var r: Dictionary = sees(S, M, N, eyeAlt, L)
 		if r.shows:
 			var e: Dictionary = L.duplicate()
 			e["elev"] = r.elev
 			out.append(e)
+	return out
+
+
+## ===== Coasts (Game Design rulings-2026-12-15 section 6.3: a kind after the cities, towns and peaks; land and sea both in the lens, never open sea, one point to a headland or a stretch of shore) =====
+## A coast is a point of the shore, placed once for a world from the field's bake nodes, as the peaks are: where the ground crosses sea level between a land node (at or over 0) and a sea node (seaBelow or more under it),
+## a headland (a land node with sea round it as well as land: not a one-node speck) before a straight stretch, and no two nearer than coasts.apart. At most coasts.max of them. Its id is P.n + peaks.max + its index, so the shown list's bit for a coast is
+## the same for the whole match and no peak or place shares it. The ground is the bake's: the sea's edge as the planet lays it, without a fight's marks.
+static var _csF = null
+static var _cs: Array = []
+
+
+## The planet's coasts, static for the world: [{"q": [x, y, z]}], the best first.
+static func coasts(P: WorldPlanet.Planet) -> Array:
+	var F: WorldField.Field = WorldField.of(P)
+	if _csF != null and is_same(_csF, F):
+		return _cs
+	var c: Dictionary = data().get("coasts", {})
+	var below: float = float(c.get("seaBelow", 20.0))
+	var N: int = F.N
+	var st: int = F.stride
+	var bs: int = N / st + 1
+	var found: Array = []   # [sea nodes round the land node, order, direction]
+	var key_seen: Dictionary = {}
+	for face in range(6):
+		var hs := PackedFloat32Array()
+		hs.resize(bs * bs)
+		for j in range(bs):
+			for i in range(bs):
+				hs[j * bs + i] = F.h[WorldField.ensure(F, face, i * st, j * st)]
+		for j in range(bs):
+			for i in range(bs):
+				for e in range(2):
+					var i2: int = i + 1 if e == 0 else i
+					var j2: int = j if e == 0 else j + 1
+					if i2 >= bs or j2 >= bs:
+						continue
+					var ha: float = hs[j * bs + i]
+					var hb: float = hs[j2 * bs + i2]
+					var landA: bool = ha >= 0.0 and hb <= -below
+					if not landA and not (hb >= 0.0 and ha <= -below):
+						continue
+					var hl: float = ha if landA else hb
+					var hsea: float = hb if landA else ha
+					var li: int = i if landA else i2
+					var lj: int = j if landA else j2
+					var t: float = hl / (hl - hsea)
+					var qa: Array = WorldField.dirOf(face, li * st, lj * st, N)
+					var qb: Array = WorldField.dirOf(face, (i2 if landA else i) * st, (j2 if landA else j) * st, N)
+					var x: float = qa[0] + (qb[0] - qa[0]) * t
+					var y: float = qa[1] + (qb[1] - qa[1]) * t
+					var z: float = qa[2] + (qb[2] - qa[2]) * t
+					var l: float = sqrt(x * x + y * y + z * z)
+					var q: Array = [x / l, y / l, z / l]
+					var key := Vector3i(int(round(q[0] * 1.0e5)), int(round(q[1] * 1.0e5)), int(round(q[2] * 1.0e5)))
+					if key_seen.has(key):
+						continue
+					key_seen[key] = true
+					var seaN: int = 0
+					var landN: int = 0
+					for dj in range(maxi(lj - 1, 0), mini(lj + 2, bs)):
+						for di in range(maxi(li - 1, 0), mini(li + 2, bs)):
+							if di == li and dj == lj:
+								continue
+							if hs[dj * bs + di] <= -below:
+								seaN += 1
+							elif hs[dj * bs + di] >= 0.0:
+								landN += 1
+					found.append([mini(landN, seaN) * 10 + seaN, ((face * bs + j) * bs + i) * 2 + e, q])   # land and sea both round it (a speck of land scores low), then more sea round it: a headland first
+	found.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	var near: float = SimDetMath.cos(float(c.get("apart", 2500.0)) / P.R)
+	var most: int = int(c.get("max", 32))
+	var out: Array = []
+	for k in found:
+		if out.size() >= most:
+			break
+		var q: Array = k[2]
+		var clear: bool = true
+		for o in out:
+			if q[0] * o.q[0] + q[1] * o.q[1] + q[2] * o.q[2] >= near:
+				clear = false
+				break
+		if clear:
+			out.append({"q": q})
+	_csF = F
+	_cs = out
+	return out
+
+
+## The coasts within sight of `eye` from `eyeAlt`, as inView lists a landmark (kind "coast", top 0, count 0, rad the data's footprint, `own` the arc before it where the picture test doesn't ask the ground). Empty off a field world.
+## Like inView's, a superset of what the picture shows: sees() cuts it.
+static func coastsInView(S: SimState, eye: Array, eyeAlt: float) -> Array:
+	var out: Array = []
+	if S.frame == null or S.bDir.size() != S.buildings.size() * 3:
+		return out
+	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
+	var R: float = P.R
+	var cap: float = float(data().get("sight", {}).get("farDraw", 120000.0))
+	var foot: float = float(data().get("coasts", {}).get("footprint", 600.0))
+	var base: int = P.n + int(data().get("peaks", {}).get("max", 32))
+	var seen: float = minf(horizon(R, eyeAlt), cap)
+	var cs: Array = coasts(P)
+	for k in range(cs.size()):
+		var q: Array = cs[k].q
+		var d: float = R * WorldPlanet.acosf(clampf(q[0] * eye[0] + q[1] * eye[1] + q[2] * eye[2], -1.0, 1.0))
+		if d <= seen or horizonOverride == 0:
+			out.append({"kind": "coast", "id": base + k, "q": [q[0], q[1], q[2]], "rad": foot, "count": 0, "top": float(data().get("coasts", {}).get("rise", 0.0)), "seenTo": seen, "own": foot})
 	return out

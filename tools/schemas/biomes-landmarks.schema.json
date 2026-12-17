@@ -9,6 +9,7 @@
     "_about",
     "peaks",
     "sight",
+    "coasts",
     "lens"
   ],
   "additionalProperties": false,
@@ -45,6 +46,45 @@
         "footprint": {
           "type": "number",
           "exclusiveMinimum": 0
+        }
+      }
+    },
+    "coasts": {
+      "type": "object",
+      "required": [
+        "seaBelow",
+        "apart",
+        "max",
+        "footprint",
+        "rise"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "seaBelow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "apart": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "footprint": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rise": {
+          "type": "number",
+          "minimum": 0
         }
       }
     },
