@@ -19,7 +19,7 @@ const SEED_A: int = 77
 const SEED_B: int = 78
 const EVERY: int = 60
 const ASK_EVERY: int = 300
-const SETUP: Dictionary = {"v2": [true, true], "planet": 7, "touch": 3, "planetGen": 3}   # the preview's own, on the whole planet
+const SETUP: Dictionary = {"v2": [true, true], "planet": 7, "touch": 3, "planetGen": 3, "horde": false}   # the preview's own, on the whole planet; a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
 const HEADER_MUST: Array = ["format", "build", "godot", "proto", "data", "setup"]
 const SAMPLES: int = 24   # snapshot takes and restores timed at the end of a match
 

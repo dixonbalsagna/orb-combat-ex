@@ -1,0 +1,9 @@
+Orb Combat EX word check   Godot 4.7.2-stable (official)   600 ticks   protocol 10   negative control
+  control lost        lan   bad ticks 1165, first at 3
+  control lost        p120  bad ticks 1165, first at 3
+  control no rollback p120  bad ticks 1132, first at 13
+  control lost        far   bad ticks 1165, first at 3
+  control no rollback far   bad ticks 1134, first at 13
+word check passed: 9 checks, 0 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

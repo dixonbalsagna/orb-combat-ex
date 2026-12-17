@@ -1,0 +1,16 @@
+Orb Combat EX swing check   Godot 4.7.2-stable (official)   600 ticks   protocol 10   right stick true
+straight: swings asked 15, ticks with one running 555 of 600, store length at most 12
+  lan   rollbacks    0  deepest  0   line changed on    0 re-run ticks, on or off   0, reversed   0   at a rollback's end, degrees: moved 0 of 0, p50 0.000, p99 0.000, worst 0.000
+  p120  rollbacks  397  deepest  4   line changed on   19 re-run ticks, on or off   5, reversed   0   at a rollback's end, degrees: moved 13 of 397, p50 0.000, p99 0.067, worst 0.399
+  far   rollbacks  336  deepest 13   line changed on  266 re-run ticks, on or off  27, reversed   4   at a rollback's end, degrees: moved 35 of 336, p50 0.000, p99 1.994, worst 4.207
+  motion slow  far   rollbacks  336  deepest 13   swings 15, top rate 30.0, worst correction 2.500 degrees
+  motion off   far   rollbacks  336  deepest 13   swings 0, top rate 0.0, worst correction 0.000 degrees
+apart: a straight run has a swing on 283 ticks and the pairs apart on 279 of 600
+  apart lan   rollbacks    0, re-runs that landed on the other side of the rule   0
+  apart p120  rollbacks  236, re-runs that landed on the other side of the rule   2
+  apart far   rollbacks  219, re-runs that landed on the other side of the rule  11
+swing check passed: 315 checks, 0 failed
+WARNING: 88463 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 5 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

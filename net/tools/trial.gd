@@ -4,8 +4,11 @@ extends RefCounted
 ## trial switch in tools/trial-switches.json on. A switch with a setup key goes in SETUP, so it is on for that match and in
 ## its match key; the others have no setup key, so apply() turns them on in this process with their owners' tool forces,
 ## as a trial build's flipped data would. A sim switch this file doesn't know fails the check: a new trial switch must not
-## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one; the
-## Pile-On trial (pileOnSetup(), apply(on, true): lan_check's Pile-On rows and rollback_check --setup=pileon) turns it on too.
+## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) acts in no one-on-one match, and these are one-on-one: each
+## net check that plays SETUP names "horde": false where it picks its setup (rollback_check, desync_check, enet_check through
+## NetStraight.setupNamed), so its match is a duel in Orb's state too, where data/fight/horde.json is on. SETUP itself names no
+## "horde": Simulation's fall_flight_check and horde_body_check merge it into their own Pile-On setups. The Pile-On trial
+## (pileOnSetup(), apply(on, true): lan_check's Pile-On rows and rollback_check --setup=pileon) turns the Pile-On only switches on too.
 ## tally() counts what a check needs to see happen (streams, grabs, ballistic shots; in a Pile-On, kept-target changes, roof sends,
 ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
 
@@ -23,7 +26,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone
 const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
-                         # one-on-one match, and these are one-on-one: SETUP names no "horde" and data/fight/horde.json is off. Its other keys are no match's: the pad's tap
+                         # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
                          # pieces.hordeTargetFrame) and the Settings rows (ui/data/features.json target_tap_live). The roof send (World's data/biomes/roof.json enabled):
                          # only DirHorde's felling send asks the launch planner for a roof, and the start by a town and the fold run in a horde match alone. The pack landing
@@ -86,8 +89,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 					if pileOn:
 						if not pileOnSwitch(id, on, r.get("to", true)):
 							unknown.append(id + " (Pile-On only: pileOnSwitch() doesn't turn it on)")
-					elif SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
-						unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
+					# (not pileOn: the one-on-one trial's matches are named duels, where it never acts. It used to fail here once the data's
+					# horde switch was on, as in Orb's state, because SETUP names no "horde"; the checks now name it where they pick a setup)
 				elif not NOT_SIM.has(id):
 					unknown.append(id)
 	if not unknown.is_empty():

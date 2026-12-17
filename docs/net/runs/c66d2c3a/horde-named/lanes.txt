@@ -1,0 +1,69 @@
+Netcode, 2026-12-17: the runs of docs/net/pending/horde-named/ (net-horde-named.patch + grant-tools-horde-default.patch).
+Scratch copies of main c66d2c3ab: before = as committed, in Orb's state; after = both patches applied, in Orb's state and on main's data.
+Orb's state: node tools/orb-state.mjs <copy> (set and read back 29 keys of 26 rows, 0 wrong).
+Each run: headless, below normal priority, one Godot at a time, tools/godot-run.sh --fresh --time-limit 3000 (a new run data folder each).
+The command lines are CI's (.github/workflows/ci.yml). The machine was shared with other sessions' runs, so the times are not measurements.
+enet_check: parsed only (--check-only), never run here (CI only: a firewall prompt on Orb's PC).
+
+record                 copy                   exit   time  args
+before-orb-state-rb-trial.txt            before, Orb's state     1     8s  rollback_check --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+before-orb-state-rb-default.txt          before, Orb's state     0   137s  rollback_check --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+before-orb-state-ds-default.txt          before, Orb's state     0   232s  desync_check --seeds=1 --ticks=600 --profiles=lan,p120
+orb-state-rb-trial.txt                   after, Orb's state      0    43s  rollback_check --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+orb-state-rb-trial-neg.txt               after, Orb's state      0    52s  rollback_check --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+orb-state-ds-trial-lan.txt               after, Orb's state      0   120s  desync_check --setup=trial --seeds=auto --ticks=720 --profiles=lan
+orb-state-ds-trial-lan-neg.txt           after, Orb's state      0    84s  desync_check --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control
+orb-state-ds-trial-p120.txt              after, Orb's state      0   134s  desync_check --setup=trial --seeds=auto --ticks=720 --profiles=p120
+orb-state-rb-default.txt                 after, Orb's state      0   121s  rollback_check --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+orb-state-rb-default-neg.txt             after, Orb's state      0    46s  rollback_check --seeds=1 --ticks=240 --profiles=lan,p80j,p200 --negative-control
+orb-state-rb-field.txt                   after, Orb's state      0   109s  rollback_check --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far
+orb-state-rb-field-neg.txt               after, Orb's state      0    49s  rollback_check --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+orb-state-rb-ai.txt                      after, Orb's state      0    85s  rollback_check --ai --seeds=1 --ticks=600 --profiles=lan,p120,far
+orb-state-rb-ai-neg.txt                  after, Orb's state      0   153s  rollback_check --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+orb-state-rb-takeover.txt                after, Orb's state      0   172s  rollback_check --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+orb-state-rb-takeover-neg.txt            after, Orb's state      0   272s  rollback_check --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+orb-state-rb-drop.txt                    after, Orb's state      0   135s  rollback_check --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+orb-state-rb-drop-neg.txt                after, Orb's state      0   128s  rollback_check --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+orb-state-rb-calm.txt                    after, Orb's state      0    74s  rollback_check --setup=calm --turn-at=300 --seeds=1 --ticks=600 --profiles=lan,p120,far
+orb-state-rb-rstick.txt                  after, Orb's state      0   106s  rollback_check --right-stick --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+orb-state-rb-aisim.txt                   after, Orb's state      0    77s  rollback_check --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far
+orb-state-rb-aisim-neg.txt               after, Orb's state      0   137s  rollback_check --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+orb-state-rb-depth.txt                   after, Orb's state      0   108s  rollback_check --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far
+orb-state-rb-depth-neg.txt               after, Orb's state      0    43s  rollback_check --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+orb-state-rb-planet2.txt                 after, Orb's state      0    37s  rollback_check --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+orb-state-rb-planet2-neg.txt             after, Orb's state      0    20s  rollback_check --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+orb-state-rb-kick.txt                    after, Orb's state      0    97s  rollback_check --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far
+orb-state-rb-kick-neg.txt                after, Orb's state      0    44s  rollback_check --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+orb-state-ds-default.txt                 after, Orb's state      0   152s  desync_check --seeds=1 --ticks=600 --profiles=lan,p120
+orb-state-ds-default-neg.txt             after, Orb's state      0    64s  desync_check --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+orb-state-ds-aitimers.txt                after, Orb's state      0   114s  desync_check --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120
+orb-state-ds-aitimers-neg.txt            after, Orb's state      0    77s  desync_check --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+orb-state-ds-kick.txt                    after, Orb's state      0   308s  desync_check --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120
+orb-state-ds-kick-neg.txt                after, Orb's state      0   119s  desync_check --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+orb-state-ds-field.txt                   after, Orb's state      0   338s  desync_check --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120
+orb-state-ds-field-neg.txt               after, Orb's state      0   148s  desync_check --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+orb-state-spec.txt                       after, Orb's state      0    38s  spectator_check --seeds=1 --ticks=600 --profiles=lan,p120,far
+orb-state-spec-neg.txt                   after, Orb's state      0    48s  spectator_check --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+orb-state-delay.txt                      after, Orb's state      0     7s  delay_check
+orb-state-delay-neg.txt                  after, Orb's state      0     7s  delay_check --negative-control
+orb-state-transport.txt                  after, Orb's state      0    96s  transport_check
+orb-state-transport-neg.txt              after, Orb's state      0   104s  transport_check --negative-control
+orb-state-swing.txt                      after, Orb's state      0   225s  swing_check --right-stick
+orb-state-swing-neg.txt                  after, Orb's state      0   227s  swing_check --negative-control
+orb-state-word.txt                       after, Orb's state      0   183s  word_check
+orb-state-word-neg.txt                   after, Orb's state      0   265s  word_check --negative-control
+orb-state-twopc.txt                      after, Orb's state      0    43s  two_pc_check --self-test --ticks=900
+orb-state-twopc-neg.txt                  after, Orb's state      0    45s  two_pc_check --negative-control --ticks=900
+main-data-enet-parse.txt                 after, main's data      0     6s  --check-only enet_check
+main-data-rb-trial.txt                   after, main's data      0    37s  rollback_check --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+main-data-rb-default.txt                 after, main's data      0    89s  rollback_check --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+main-data-ds-default.txt                 after, main's data      0   136s  desync_check --seeds=1 --ticks=600 --profiles=lan,p120
+main-data-ds-trial-lan.txt               after, main's data      0   100s  desync_check --setup=trial --seeds=auto --ticks=720 --profiles=lan
+main-data-spec.txt                       after, main's data      0    36s  spectator_check --seeds=1 --ticks=600 --profiles=lan,p120,far
+main-data-transport.txt                  after, main's data      0   101s  transport_check
+main-data-swing.txt                      after, main's data      0   232s  swing_check --right-stick
+main-data-word.txt                       after, main's data      0   185s  word_check
+main-data-twopc.txt                      after, main's data      0    46s  two_pc_check --self-test --ticks=900
+main-data-delay.txt                      after, main's data      0     7s  delay_check
+
+The one exit 1 is the before run of --setup=trial: NetTrial.apply refused every Pile-On only switch ("these matches now play Pile-On").

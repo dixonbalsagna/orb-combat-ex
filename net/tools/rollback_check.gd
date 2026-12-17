@@ -231,6 +231,9 @@ func _init() -> void:
 		by = "owner" if aiMode else "both"
 	pileOn = setupName == "pileon"
 	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else SETUPS[setupName]
+	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel (the Pile-On is --setup=pileon)
+		setup = setup.duplicate(true)
+		setup["horde"] = false
 	if setupName == "trial" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
 		var why: String = NetTrial.apply(true, pileOn)
 		if why != "":

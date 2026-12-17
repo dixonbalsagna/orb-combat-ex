@@ -24,6 +24,8 @@ extends SceneTree
 const FRAME_MS: float = 1000.0 / 60.0
 const DEVICE_PAIRS: Array = [[1.0, 1.0], [1.0, 4.0], [4.0, 1.0], [2.0, 1.0]]
 
+const MATCH: Dictionary = {"horde": false}   # the match the hosts play and the straight run: a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
+
 var failures: int = 0
 var quiet: bool = false
 var pickLarger: bool = true
@@ -203,12 +205,12 @@ func _hosts(seed: int, ticks: int, pname: String, maxLead: int) -> void:
 	for k in range(2):
 		ls.append(NetLoopback.Link.new(float(prof.ping) * (skew if k == 0 else 1.0 - skew), float(prof.jitter), float(prof.loss), (seed * 3301 + k * 5009 + int(prof.ping)) & 0xFFFFFFFF))
 	var ai := {"p1": false, "p2": false}
-	var key: String = NetHandshake.keyOf(seed, ai, {})
+	var key: String = NetHandshake.keyOf(seed, ai, MATCH)
 	var hosts: Array = []
 	var digests: Array = [[], []]
 	for k in range(2):
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, seed, ai, {})
+		SimCore.newMatch(S, seed, ai, MATCH)
 		var h := NetHost.new(NetLinkTransport.new(ls[k], ls[1 - k], true), S, k, key, NetDelay.device(1.0), NetBot.new(seed, k))
 		h.sync.on = syncOn
 		var mine: Array = digests[k]
@@ -258,7 +260,7 @@ func _hosts(seed: int, ticks: int, pname: String, maxLead: int) -> void:
 		if err == "" and hosts[k].hs.failed != "":
 			err = "peer %d's handshake: %s" % [k, hosts[k].hs.failed]
 	var d: int = hosts[0].hs.delay
-	var ref: Dictionary = NetStraight.run(seed, {}, ticks, d, ticks) if err == "" else {}
+	var ref: Dictionary = NetStraight.run(seed, MATCH, ticks, d, ticks) if err == "" else {}
 	if err == "":
 		for k in range(2):
 			for t in range(ticks):

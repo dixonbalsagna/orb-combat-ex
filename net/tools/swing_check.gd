@@ -19,7 +19,7 @@ extends SceneTree
 ## --negative-control breaks it, and each must be caught: the swing's state or the line not restored by a rollback (the timeline being replaced is kept), the store not restored, late inputs ignored, a
 ## digest that leaves all of it out, the rate cap lifted, which must break the bound, a full peer and a slow peer past the handshake, and slow's cap lifted, and with four fighters a body of the other fight moved on one peer only.
 
-const SETUP: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3, "intro": false}
+const SETUP: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false}   # a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
 const SEED: int = 77
 const DELAY: int = 2
 const BOUND: float = 20.0   # degrees: rate x maxAhead, the most one timeline can run away (netcode.md section 3)

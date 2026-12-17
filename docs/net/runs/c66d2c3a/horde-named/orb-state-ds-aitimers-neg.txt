@@ -1,0 +1,14 @@
+Orb Combat EX desync check   Godot 4.7.2-stable (official)   setup default   600 ticks   checkpoint every 60   delay 2
+  caught blind ai_t    lan     divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_atk  lan     desync reported at 540 and 540, expected 240
+  caught blind ai_sT   lan     divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_sOff lan     divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_st   lan     divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_t    p120    divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_atk  p120    desync reported at 540 and 540, expected 240
+  caught blind ai_sT   p120    divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_sOff p120    divergence missed (peer 0 did not, peer 1 did not)
+  caught blind ai_st   p120    divergence missed (peer 0 did not, peer 1 did not)
+PASS  AI timers negative control: 10 break(s) caught, 0 missed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

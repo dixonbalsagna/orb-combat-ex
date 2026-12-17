@@ -61,8 +61,8 @@ func _init() -> void:
 			return
 		NetBot.trial = true
 		print(NetTrial.line())
-	print("Orb Combat EX ENet two-process check   Godot %s   seed %d   %d ticks   setup %s   devices x%s   %s%s" % [Engine.get_version_info().string,
-		o.seed, o.ticks, o.setup, " and x".join(o.slowdowns), "negative control" if o.negative else "hash every %d" % o.hashEvery,
+	print("Orb Combat EX ENet two-process check   Godot %s   seed %d   %d ticks   setup %s (horde %s)   devices x%s   %s%s" % [Engine.get_version_info().string,
+		o.seed, o.ticks, o.setup, str(NetStraight.setupNamed(o.setup).get("horde")), " and x".join(o.slowdowns), "negative control" if o.negative else "hash every %d" % o.hashEvery,
 		("   hitch " + o.hitch) if o.hitch != "" else ""])
 	var dir: String = OS.get_user_data_dir().path_join("enet_check")
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -85,7 +85,7 @@ func _init() -> void:
 			continue
 		var d: int = int(outs[0].get("delay", -1))
 		if not refs.has(d):
-			refs[d] = NetStraight.run(o.seed, NetStraight.SETUPS[o.setup], o.ticks, d, o.hashEvery)
+			refs[d] = NetStraight.run(o.seed, NetStraight.setupNamed(o.setup), o.ticks, d, o.hashEvery)
 		var err: String = _compare(outs, refs[d], o)
 		if err == "" and o.listenStall > 0 and int(outs[1].get("calls", 0)) < 2:
 			err = "the joiner called again %d time(s) before the host answered, so no dropped call was staged (at least 2)" % int(outs[1].get("calls", 0))

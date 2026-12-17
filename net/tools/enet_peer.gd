@@ -63,7 +63,7 @@ func _run(o: Dictionary) -> int:
 			push_error("enet_peer: " + why)
 			return 2
 		NetBot.trial = true
-	var setup: Dictionary = NetStraight.SETUPS[o.setup]
+	var setup: Dictionary = NetStraight.setupNamed(o.setup)   # as enet_check's straight run plays it: a one-on-one unless the setup names "horde"
 	var ai := {"p1": false, "p2": false}
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, o.seed, ai, setup)

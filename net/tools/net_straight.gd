@@ -11,6 +11,15 @@ const SETUPS: Dictionary = {   # rollback_check.gd's
 	"trial": NetTrial.SETUP,   # Orb's trial switches: the per-match ones here, the rest forced by NetTrial.apply in each process (enet_check, enet_peer)
 }
 
+## A setup of SETUPS by name, as enet_check's straight runs and both its peers (enet_peer) play it: a one-on-one unless it names
+## "horde", whatever the data's switch (in Orb's state a setup that names no "horde" is a Pile-On, and these test the duel).
+static func setupNamed(name: String) -> Dictionary:
+	var su: Dictionary = (SETUPS[name] as Dictionary).duplicate(true)
+	if not su.has("horde"):
+		su["horde"] = false
+	return su
+
+
 static var trialCount: Dictionary = {}   # with the trial on (NetBot.trial): its events in the straight runs (NetTrial.tally)
 
 

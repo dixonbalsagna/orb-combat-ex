@@ -1,0 +1,323 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ff2e02c..d7b5bc8 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -4,8 +4,11 @@ extends RefCounted
+ ## trial switch in tools/trial-switches.json on. A switch with a setup key goes in SETUP, so it is on for that match and in
+ ## its match key; the others have no setup key, so apply() turns them on in this process with their owners' tool forces,
+ ## as a trial build's flipped data would. A sim switch this file doesn't know fails the check: a new trial switch must not
+-## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one; the
+-## Pile-On trial (pileOnSetup(), apply(on, true): lan_check's Pile-On rows and rollback_check --setup=pileon) turns it on too.
++## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) acts in no one-on-one match, and these are one-on-one: each
++## net check that plays SETUP names "horde": false where it picks its setup (rollback_check, desync_check, enet_check through
++## NetStraight.setupNamed), so its match is a duel in Orb's state too, where data/fight/horde.json is on. SETUP itself names no
++## "horde": Simulation's fall_flight_check and horde_body_check merge it into their own Pile-On setups. The Pile-On trial
++## (pileOnSetup(), apply(on, true): lan_check's Pile-On rows and rollback_check --setup=pileon) turns the Pile-On only switches on too.
+ ## tally() counts what a check needs to see happen (streams, grabs, ballistic shots; in a Pile-On, kept-target changes, roof sends,
+ ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
+ 
+@@ -23,7 +26,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
+                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone
+ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+-                         # one-on-one match, and these are one-on-one: SETUP names no "horde" and data/fight/horde.json is off. Its other keys are no match's: the pad's tap
++                         # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+                          # pieces.hordeTargetFrame) and the Settings rows (ui/data/features.json target_tap_live). The roof send (World's data/biomes/roof.json enabled):
+                          # only DirHorde's felling send asks the launch planner for a roof, and the start by a town and the fold run in a horde match alone. The pack landing
+@@ -86,8 +89,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 					if pileOn:
+ 						if not pileOnSwitch(id, on, r.get("to", true)):
+ 							unknown.append(id + " (Pile-On only: pileOnSwitch() doesn't turn it on)")
+-					elif SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
+-						unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
++					# (not pileOn: the one-on-one trial's matches are named duels, where it never acts. It used to fail here once the data's
++					# horde switch was on, as in Orb's state, because SETUP names no "horde"; the checks now name it where they pick a setup)
+ 				elif not NOT_SIM.has(id):
+ 					unknown.append(id)
+ 	if not unknown.is_empty():
+diff --git a/net/tools/net_straight.gd b/net/tools/net_straight.gd
+index bca409e..f358b67 100644
+--- a/net/tools/net_straight.gd
++++ b/net/tools/net_straight.gd
+@@ -11,6 +11,15 @@ const SETUPS: Dictionary = {   # rollback_check.gd's
+ 	"trial": NetTrial.SETUP,   # Orb's trial switches: the per-match ones here, the rest forced by NetTrial.apply in each process (enet_check, enet_peer)
+ }
+ 
++## A setup of SETUPS by name, as enet_check's straight runs and both its peers (enet_peer) play it: a one-on-one unless it names
++## "horde", whatever the data's switch (in Orb's state a setup that names no "horde" is a Pile-On, and these test the duel).
++static func setupNamed(name: String) -> Dictionary:
++	var su: Dictionary = (SETUPS[name] as Dictionary).duplicate(true)
++	if not su.has("horde"):
++		su["horde"] = false
++	return su
++
++
+ static var trialCount: Dictionary = {}   # with the trial on (NetBot.trial): its events in the straight runs (NetTrial.tally)
+ 
+ 
+diff --git a/net/tools/enet_check.gd b/net/tools/enet_check.gd
+index 37c3b16..ef6c5de 100644
+--- a/net/tools/enet_check.gd
++++ b/net/tools/enet_check.gd
+@@ -61,8 +61,8 @@ func _init() -> void:
+ 			return
+ 		NetBot.trial = true
+ 		print(NetTrial.line())
+-	print("Orb Combat EX ENet two-process check   Godot %s   seed %d   %d ticks   setup %s   devices x%s   %s%s" % [Engine.get_version_info().string,
+-		o.seed, o.ticks, o.setup, " and x".join(o.slowdowns), "negative control" if o.negative else "hash every %d" % o.hashEvery,
++	print("Orb Combat EX ENet two-process check   Godot %s   seed %d   %d ticks   setup %s (horde %s)   devices x%s   %s%s" % [Engine.get_version_info().string,
++		o.seed, o.ticks, o.setup, str(NetStraight.setupNamed(o.setup).get("horde")), " and x".join(o.slowdowns), "negative control" if o.negative else "hash every %d" % o.hashEvery,
+ 		("   hitch " + o.hitch) if o.hitch != "" else ""])
+ 	var dir: String = OS.get_user_data_dir().path_join("enet_check")
+ 	DirAccess.make_dir_recursive_absolute(dir)
+@@ -85,7 +85,7 @@ func _init() -> void:
+ 			continue
+ 		var d: int = int(outs[0].get("delay", -1))
+ 		if not refs.has(d):
+-			refs[d] = NetStraight.run(o.seed, NetStraight.SETUPS[o.setup], o.ticks, d, o.hashEvery)
++			refs[d] = NetStraight.run(o.seed, NetStraight.setupNamed(o.setup), o.ticks, d, o.hashEvery)
+ 		var err: String = _compare(outs, refs[d], o)
+ 		if err == "" and o.listenStall > 0 and int(outs[1].get("calls", 0)) < 2:
+ 			err = "the joiner called again %d time(s) before the host answered, so no dropped call was staged (at least 2)" % int(outs[1].get("calls", 0))
+diff --git a/net/tools/enet_peer.gd b/net/tools/enet_peer.gd
+index 907a0f3..886504b 100644
+--- a/net/tools/enet_peer.gd
++++ b/net/tools/enet_peer.gd
+@@ -63,7 +63,7 @@ func _run(o: Dictionary) -> int:
+ 			push_error("enet_peer: " + why)
+ 			return 2
+ 		NetBot.trial = true
+-	var setup: Dictionary = NetStraight.SETUPS[o.setup]
++	var setup: Dictionary = NetStraight.setupNamed(o.setup)   # as enet_check's straight run plays it: a one-on-one unless the setup names "horde"
+ 	var ai := {"p1": false, "p2": false}
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, o.seed, ai, setup)
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+index 5c5723f..52de499 100644
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -231,6 +231,9 @@ func _init() -> void:
+ 		by = "owner" if aiMode else "both"
+ 	pileOn = setupName == "pileon"
+ 	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else SETUPS[setupName]
++	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel (the Pile-On is --setup=pileon)
++		setup = setup.duplicate(true)
++		setup["horde"] = false
+ 	if setupName == "trial" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+ 		var why: String = NetTrial.apply(true, pileOn)
+ 		if why != "":
+diff --git a/net/tools/desync_check.gd b/net/tools/desync_check.gd
+index 6555027..7807d5d 100644
+--- a/net/tools/desync_check.gd
++++ b/net/tools/desync_check.gd
+@@ -320,6 +320,9 @@ func _init() -> void:
+ 			NetBot.setRightStick(true)
+ 	DirAccess.make_dir_recursive_absolute(outDir)
+ 	var setup: Dictionary = SETUPS[setupName]
++	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel
++		setup = setup.duplicate(true)
++		setup["horde"] = false
+ 	if setupName == "trial":   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+ 		var why: String = NetTrial.apply(true)
+ 		if why != "":
+@@ -528,7 +531,7 @@ func _negativeEnd(caught: int, missed: int) -> void:
+ ## --ai-timers: P2 is the sim's AI, and each of its timers changes on the tick before a checkpoint.
+ func _aiTimers(seeds: Array, ticks: int, every: int, delay: int, profiles: Array, negative: bool) -> void:
+ 	aiFlags = {"p1": false, "p2": true}
+-	var setup: Dictionary = {"v2": [true, true]}
++	var setup: Dictionary = {"v2": [true, true], "horde": false}   # (a one-on-one in every state)
+ 	var x: int = (ticks / 3 / every) * every + every - 1
+ 	NetDesync.aiBlind = negative
+ 	var caught: int = 0
+diff --git a/net/tools/spectator_check.gd b/net/tools/spectator_check.gd
+index a03878a..0d5500d 100644
+--- a/net/tools/spectator_check.gd
++++ b/net/tools/spectator_check.gd
+@@ -53,6 +53,9 @@ func _init() -> void:
+ 		elif a == "--negative-control":
+ 			negative = true
+ 	var setup: Dictionary = SETUPS[setupName]
++	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel
++		setup = setup.duplicate(true)
++		setup["horde"] = false
+ 	print("Orb Combat EX spectator check   Godot %s   setup %s   %d ticks   lag %d   relay peer %d   delay %d   hash every %d" % [Engine.get_version_info().string, setupName, ticks, lag, relay, delay, hashEvery])
+ 	var objects0: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+ 	var caught: int = 0
+diff --git a/net/tools/swing_check.gd b/net/tools/swing_check.gd
+index e5f66cf..3a6dd1a 100644
+--- a/net/tools/swing_check.gd
++++ b/net/tools/swing_check.gd
+@@ -19,7 +19,7 @@ extends SceneTree
+ ## --negative-control breaks it, and each must be caught: the swing's state or the line not restored by a rollback (the timeline being replaced is kept), the store not restored, late inputs ignored, a
+ ## digest that leaves all of it out, the rate cap lifted, which must break the bound, a full peer and a slow peer past the handshake, and slow's cap lifted, and with four fighters a body of the other fight moved on one peer only.
+ 
+-const SETUP: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3, "intro": false}
++const SETUP: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false}   # a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
+ const SEED: int = 77
+ const DELAY: int = 2
+ const BOUND: float = 20.0   # degrees: rate x maxAhead, the most one timeline can run away (netcode.md section 3)
+diff --git a/net/tools/two_pc_check.gd b/net/tools/two_pc_check.gd
+index 3a55019..59ad86e 100644
+--- a/net/tools/two_pc_check.gd
++++ b/net/tools/two_pc_check.gd
+@@ -19,7 +19,7 @@ const SEED_A: int = 77
+ const SEED_B: int = 78
+ const EVERY: int = 60
+ const ASK_EVERY: int = 300
+-const SETUP: Dictionary = {"v2": [true, true], "planet": 7, "touch": 3, "planetGen": 3}   # the preview's own, on the whole planet
++const SETUP: Dictionary = {"v2": [true, true], "planet": 7, "touch": 3, "planetGen": 3, "horde": false}   # the preview's own, on the whole planet; a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
+ const HEADER_MUST: Array = ["format", "build", "godot", "proto", "data", "setup"]
+ const SAMPLES: int = 24   # snapshot takes and restores timed at the end of a match
+ 
+diff --git a/net/tools/transport_check.gd b/net/tools/transport_check.gd
+index fe4f55c..4eca753 100644
+--- a/net/tools/transport_check.gd
++++ b/net/tools/transport_check.gd
+@@ -24,6 +24,8 @@ extends SceneTree
+ const FRAME_MS: float = 1000.0 / 60.0
+ const DEVICE_PAIRS: Array = [[1.0, 1.0], [1.0, 4.0], [4.0, 1.0], [2.0, 1.0]]
+ 
++const MATCH: Dictionary = {"horde": false}   # the match the hosts play and the straight run: a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
++
+ var failures: int = 0
+ var quiet: bool = false
+ var pickLarger: bool = true
+@@ -203,12 +205,12 @@ func _hosts(seed: int, ticks: int, pname: String, maxLead: int) -> void:
+ 	for k in range(2):
+ 		ls.append(NetLoopback.Link.new(float(prof.ping) * (skew if k == 0 else 1.0 - skew), float(prof.jitter), float(prof.loss), (seed * 3301 + k * 5009 + int(prof.ping)) & 0xFFFFFFFF))
+ 	var ai := {"p1": false, "p2": false}
+-	var key: String = NetHandshake.keyOf(seed, ai, {})
++	var key: String = NetHandshake.keyOf(seed, ai, MATCH)
+ 	var hosts: Array = []
+ 	var digests: Array = [[], []]
+ 	for k in range(2):
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, seed, ai, {})
++		SimCore.newMatch(S, seed, ai, MATCH)
+ 		var h := NetHost.new(NetLinkTransport.new(ls[k], ls[1 - k], true), S, k, key, NetDelay.device(1.0), NetBot.new(seed, k))
+ 		h.sync.on = syncOn
+ 		var mine: Array = digests[k]
+@@ -258,7 +260,7 @@ func _hosts(seed: int, ticks: int, pname: String, maxLead: int) -> void:
+ 		if err == "" and hosts[k].hs.failed != "":
+ 			err = "peer %d's handshake: %s" % [k, hosts[k].hs.failed]
+ 	var d: int = hosts[0].hs.delay
+-	var ref: Dictionary = NetStraight.run(seed, {}, ticks, d, ticks) if err == "" else {}
++	var ref: Dictionary = NetStraight.run(seed, MATCH, ticks, d, ticks) if err == "" else {}
+ 	if err == "":
+ 		for k in range(2):
+ 			for t in range(ticks):
+diff --git a/net/tools/word_check.gd b/net/tools/word_check.gd
+index 30794c3..4c59971 100644
+--- a/net/tools/word_check.gd
++++ b/net/tools/word_check.gd
+@@ -12,6 +12,7 @@ extends SceneTree
+ ##   - off: the bots write no word, a word handed in reaches no hash and no digest, and every packet is kind 1.
+ ## --negative-control breaks it three ways, and each must be caught: words received are dropped; a late word doesn't roll back; the digest leaves the word out.
+ 
++const MATCH: Dictionary = {"horde": false}   # every match here: a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
+ const SEED: int = 11
+ const DELAY: int = 2
+ 
+@@ -42,7 +43,7 @@ static func reader(S: SimState, _t: int = 0) -> void:
+ 
+ func straight(ticks_: int) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
++	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
+ 	var bots: Array = [NetBot.new(SEED, 0), NetBot.new(SEED, 1)]
+ 	var hashes: Dictionary = {}
+ 	var digests: Dictionary = {}
+@@ -68,7 +69,7 @@ func straight(ticks_: int) -> Dictionary:
+ 
+ ## Two peers over the bytes of the wire, reading the word, in verify mode. break_: "" or "lost" or "norollback". {bad, first, rollbacks, words, bytes, ran}
+ func session(pname: String, ref: Dictionary, break_: String = "") -> Dictionary:
+-	var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES[pname], DELAY, SEED, 3, true)
++	var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES[pname], DELAY, SEED, 3, true)
+ 	var res := {"bad": 0, "first": -1, "ran": false}
+ 	for k in range(2):
+ 		var sess: NetSession = L.peers[k].session
+@@ -162,7 +163,7 @@ func prediction() -> void:
+ 	d.rsLag = 0
+ 	ok(NetSession.predictWord(SimIntent.pack2(d)) == (1 << 26), "after the strike's last tick LT held is still predicted, the rest is 0")
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
++	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
+ 	var sess := NetSession.new(S, 0, DELAY)
+ 	sess.addInput(1, DELAY, NetSession.NEUTRAL, held | 2)
+ 	for t in range(DELAY + 4):
+@@ -185,9 +186,9 @@ func digestRow(pname: String) -> void:
+ 	var at: int = 180   # a checkpoint; the change is on the tick before it, since the next tick's intent replaces it
+ 	for blind in [false, true]:
+ 		NetDesync.wordBlind = blind
+-		var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES[pname], DELAY, SEED, 5, true)
++		var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES[pname], DELAY, SEED, 5, true)
+ 		for k in range(2):
+-			L.peers[k].session.matchInfo = {"seed": SEED, "setup": {}, "ai": {"p1": false, "p2": false}}
++			L.peers[k].session.matchInfo = {"seed": SEED, "setup": MATCH, "ai": {"p1": false, "p2": false}}
+ 		L.peers[1].session.perturb = func(S: SimState, t: int) -> void:
+ 			if t == at - 1:
+ 				S.fighters[0].input.rsLag = (S.fighters[0].input.rsLag + 1) & 15
+@@ -210,9 +211,9 @@ func digestRow(pname: String) -> void:
+ 
+ 
+ func replayRow() -> void:
+-	var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES["p120"], DELAY, SEED, 7, true)
++	var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES["p120"], DELAY, SEED, 7, true)
+ 	var sess: NetSession = L.peers[0].session
+-	var info := {"seed": SEED, "setup": {}, "ai": {"p1": false, "p2": false}}
++	var info := {"seed": SEED, "setup": MATCH, "ai": {"p1": false, "p2": false}}
+ 	L.run(ticks)
+ 	var rp: Dictionary = NetDesync.replayOf(sess, info, ticks)
+ 	var five: int = 0
+@@ -256,7 +257,7 @@ func replayRow() -> void:
+ ## The sim's own run with no stand-in reader, to a tick, for the replay row.
+ func straightPlain(upto: int) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
++	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
+ 	var bots: Array = [NetBot.new(SEED, 0), NetBot.new(SEED, 1)]
+ 	for t in range(upto):
+ 		var ins: Array = []
+@@ -271,9 +272,9 @@ func straightPlain(upto: int) -> Dictionary:
+ 
+ 
+ func keyRow() -> void:
+-	var on: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, {})
++	var on: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, MATCH)
+ 	NetBot.setRightStick(false)
+-	var off: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, {})
++	var off: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, MATCH)
+ 	NetBot.setRightStick(true)
+ 	ok(on != off, "the match key says whether the switch is on")
+ 	var r: Dictionary = NetLoopback.agree("", NetLoopback.PROFILES["lan"], [NetDelay.device(1.0), NetDelay.device(1.0)], 9, [on, off])
+@@ -290,7 +291,7 @@ func offRow() -> void:
+ 		b.next()
+ 		any |= b.word
+ 	ok(any == 0, "off: a bot writes no word")
+-	var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES["p80j"], DELAY, SEED, 3, true)
++	var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES["p80j"], DELAY, SEED, 3, true)
+ 	L.run(120)
+ 	ok(L.peers[0].session.words[0].is_empty() and L.peers[0].session.words[1].is_empty() and L.peers[0].session.localSince(0)[2].is_empty(), "off: a session holds and sends no word")
+ 	L.close()
+@@ -298,7 +299,7 @@ func offRow() -> void:
+ 	var ds: Array = []
+ 	for w in [0, 1 | (3 << 4) | (2 << 7)]:
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
++		SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
+ 		var sess := NetSession.new(S, 0, DELAY)
+ 		for t in range(60):
+ 			sess.addInput(1, t + DELAY, NetSession.NEUTRAL, w)
+diff --git a/net/tools/delay_check.gd b/net/tools/delay_check.gd
+index b273a0a..41be57c 100644
+--- a/net/tools/delay_check.gd
++++ b/net/tools/delay_check.gd
+@@ -4,6 +4,7 @@ extends SceneTree
+ ## --negative-control runs the same properties against two broken choosers (one ignores the device, one reads only the
+ ## first sample) and passes only if the tests catch both.
+ ##   godot --headless --path . --script res://net/tools/delay_check.gd -- [--negative-control]
++# horde-default: no match is started here; NetLoopback is read only for its table of link profiles
+ 
+ var failures: int = 0
+ var chooser: Callable = NetDelay.choose

@@ -53,6 +53,9 @@ func _init() -> void:
 		elif a == "--negative-control":
 			negative = true
 	var setup: Dictionary = SETUPS[setupName]
+	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel
+		setup = setup.duplicate(true)
+		setup["horde"] = false
 	print("Orb Combat EX spectator check   Godot %s   setup %s   %d ticks   lag %d   relay peer %d   delay %d   hash every %d" % [Engine.get_version_info().string, setupName, ticks, lag, relay, delay, hashEvery])
 	var objects0: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var caught: int = 0

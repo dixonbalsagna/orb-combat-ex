@@ -320,6 +320,9 @@ func _init() -> void:
 			NetBot.setRightStick(true)
 	DirAccess.make_dir_recursive_absolute(outDir)
 	var setup: Dictionary = SETUPS[setupName]
+	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel
+		setup = setup.duplicate(true)
+		setup["horde"] = false
 	if setupName == "trial":   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
 		var why: String = NetTrial.apply(true)
 		if why != "":
@@ -528,7 +531,7 @@ func _negativeEnd(caught: int, missed: int) -> void:
 ## --ai-timers: P2 is the sim's AI, and each of its timers changes on the tick before a checkpoint.
 func _aiTimers(seeds: Array, ticks: int, every: int, delay: int, profiles: Array, negative: bool) -> void:
 	aiFlags = {"p1": false, "p2": true}
-	var setup: Dictionary = {"v2": [true, true]}
+	var setup: Dictionary = {"v2": [true, true], "horde": false}   # (a one-on-one in every state)
 	var x: int = (ticks / 3 / every) * every + every - 1
 	NetDesync.aiBlind = negative
 	var caught: int = 0

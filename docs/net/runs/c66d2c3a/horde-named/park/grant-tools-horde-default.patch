@@ -1,0 +1,19 @@
+diff --git a/tools/horde-default.json b/tools/horde-default.json
+index 329fb9d..4aeacc5 100644
+--- a/tools/horde-default.json
++++ b/tools/horde-default.json
+@@ -13,14 +13,6 @@
+     "qa/": "QA & Balance"
+   },
+   "known": [
+-    "net/tools/delay_check.gd",
+-    "net/tools/desync_check.gd",
+-    "net/tools/enet_check.gd",
+-    "net/tools/spectator_check.gd",
+-    "net/tools/swing_check.gd",
+-    "net/tools/transport_check.gd",
+-    "net/tools/two_pc_check.gd",
+-    "net/tools/word_check.gd",
+     "render/anim/tools/capsule_check.gd",
+     "render/anim/tools/water_tile_check.gd",
+     "render/camera/tests/chase_rush_check.gd",

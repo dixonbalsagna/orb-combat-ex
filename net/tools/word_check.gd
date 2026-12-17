@@ -12,6 +12,7 @@ extends SceneTree
 ##   - off: the bots write no word, a word handed in reaches no hash and no digest, and every packet is kind 1.
 ## --negative-control breaks it three ways, and each must be caught: words received are dropped; a late word doesn't roll back; the digest leaves the word out.
 
+const MATCH: Dictionary = {"horde": false}   # every match here: a one-on-one whatever the data's horde switch (in Orb's state a setup that names no "horde" is a Pile-On)
 const SEED: int = 11
 const DELAY: int = 2
 
@@ -42,7 +43,7 @@ static func reader(S: SimState, _t: int = 0) -> void:
 
 func straight(ticks_: int) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
 	var bots: Array = [NetBot.new(SEED, 0), NetBot.new(SEED, 1)]
 	var hashes: Dictionary = {}
 	var digests: Dictionary = {}
@@ -68,7 +69,7 @@ func straight(ticks_: int) -> Dictionary:
 
 ## Two peers over the bytes of the wire, reading the word, in verify mode. break_: "" or "lost" or "norollback". {bad, first, rollbacks, words, bytes, ran}
 func session(pname: String, ref: Dictionary, break_: String = "") -> Dictionary:
-	var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES[pname], DELAY, SEED, 3, true)
+	var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES[pname], DELAY, SEED, 3, true)
 	var res := {"bad": 0, "first": -1, "ran": false}
 	for k in range(2):
 		var sess: NetSession = L.peers[k].session
@@ -162,7 +163,7 @@ func prediction() -> void:
 	d.rsLag = 0
 	ok(NetSession.predictWord(SimIntent.pack2(d)) == (1 << 26), "after the strike's last tick LT held is still predicted, the rest is 0")
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
 	var sess := NetSession.new(S, 0, DELAY)
 	sess.addInput(1, DELAY, NetSession.NEUTRAL, held | 2)
 	for t in range(DELAY + 4):
@@ -185,9 +186,9 @@ func digestRow(pname: String) -> void:
 	var at: int = 180   # a checkpoint; the change is on the tick before it, since the next tick's intent replaces it
 	for blind in [false, true]:
 		NetDesync.wordBlind = blind
-		var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES[pname], DELAY, SEED, 5, true)
+		var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES[pname], DELAY, SEED, 5, true)
 		for k in range(2):
-			L.peers[k].session.matchInfo = {"seed": SEED, "setup": {}, "ai": {"p1": false, "p2": false}}
+			L.peers[k].session.matchInfo = {"seed": SEED, "setup": MATCH, "ai": {"p1": false, "p2": false}}
 		L.peers[1].session.perturb = func(S: SimState, t: int) -> void:
 			if t == at - 1:
 				S.fighters[0].input.rsLag = (S.fighters[0].input.rsLag + 1) & 15
@@ -210,9 +211,9 @@ func digestRow(pname: String) -> void:
 
 
 func replayRow() -> void:
-	var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES["p120"], DELAY, SEED, 7, true)
+	var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES["p120"], DELAY, SEED, 7, true)
 	var sess: NetSession = L.peers[0].session
-	var info := {"seed": SEED, "setup": {}, "ai": {"p1": false, "p2": false}}
+	var info := {"seed": SEED, "setup": MATCH, "ai": {"p1": false, "p2": false}}
 	L.run(ticks)
 	var rp: Dictionary = NetDesync.replayOf(sess, info, ticks)
 	var five: int = 0
@@ -256,7 +257,7 @@ func replayRow() -> void:
 ## The sim's own run with no stand-in reader, to a tick, for the replay row.
 func straightPlain(upto: int) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
 	var bots: Array = [NetBot.new(SEED, 0), NetBot.new(SEED, 1)]
 	for t in range(upto):
 		var ins: Array = []
@@ -271,9 +272,9 @@ func straightPlain(upto: int) -> Dictionary:
 
 
 func keyRow() -> void:
-	var on: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, {})
+	var on: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, MATCH)
 	NetBot.setRightStick(false)
-	var off: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, {})
+	var off: String = NetHandshake.keyOf(SEED, {"p1": false, "p2": false}, MATCH)
 	NetBot.setRightStick(true)
 	ok(on != off, "the match key says whether the switch is on")
 	var r: Dictionary = NetLoopback.agree("", NetLoopback.PROFILES["lan"], [NetDelay.device(1.0), NetDelay.device(1.0)], 9, [on, off])
@@ -290,7 +291,7 @@ func offRow() -> void:
 		b.next()
 		any |= b.word
 	ok(any == 0, "off: a bot writes no word")
-	var L := NetLoopback.make(SEED, {}, NetLoopback.PROFILES["p80j"], DELAY, SEED, 3, true)
+	var L := NetLoopback.make(SEED, MATCH, NetLoopback.PROFILES["p80j"], DELAY, SEED, 3, true)
 	L.run(120)
 	ok(L.peers[0].session.words[0].is_empty() and L.peers[0].session.words[1].is_empty() and L.peers[0].session.localSince(0)[2].is_empty(), "off: a session holds and sends no word")
 	L.close()
@@ -298,7 +299,7 @@ func offRow() -> void:
 	var ds: Array = []
 	for w in [0, 1 | (3 << 4) | (2 << 7)]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {})
+		SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, MATCH)
 		var sess := NetSession.new(S, 0, DELAY)
 		for t in range(60):
 			sess.addInput(1, t + DELAY, NetSession.NEUTRAL, w)

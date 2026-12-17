@@ -4,6 +4,7 @@ extends SceneTree
 ## --negative-control runs the same properties against two broken choosers (one ignores the device, one reads only the
 ## first sample) and passes only if the tests catch both.
 ##   godot --headless --path . --script res://net/tools/delay_check.gd -- [--negative-control]
+# horde-default: no match is started here; NetLoopback is read only for its table of link profiles
 
 var failures: int = 0
 var chooser: Callable = NetDelay.choose
