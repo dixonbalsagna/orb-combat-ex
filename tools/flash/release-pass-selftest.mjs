@@ -332,7 +332,7 @@ check('effective readings are the worse of the two captures', JSON.stringify(eff
     writeFileSync(record, JSON.stringify({ ...hashesAt(t, c), ...RECORD_LINES, rows: [] }));
     const run = (files) => { const build = join(t, 'b.pck'); writeFileSync(build, packStandin(files)); const report = {}; return { p: verify(t, c, record, { builds: [build], report }), report }; };
     const without = run(pileOnData(false)), withIt = run(pileOnData(true)), off = run(pileOnData(true, 'data/biomes/packland.json'));
-    check('verify on a build without Pile-On asks for none of its clips and lists them', !without.p.some((x) => /pileon/i.test(x)) && without.report.notRead.join() === 'pileon-a-reduced', without.p.join(' | '));
+    check('verify on a build without Pile-On asks for none of its clips and lists them', !without.p.some((x) => /pileon/i.test(x)) && without.report.notRead.join() === 'pileon-a-normal,pileon-a-reduced', without.p.join(' | '));
     check('verify on a build with Pile-On asks for them', withIt.p.some((x) => /no row for required clip pileon-a-reduced/.test(x)) && withIt.report.notRead.length === 0, withIt.p.join(' | '));
     check('verify on a build with Pile-On and a switch off refuses', off.p.some((x) => /^REFUSED: b\.pck/.test(x)) && off.report.notRead.length === 0, off.p.join(' | '));
 

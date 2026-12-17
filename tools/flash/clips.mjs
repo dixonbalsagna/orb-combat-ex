@@ -40,7 +40,12 @@ export function requiredClips(sources, roster) {
   // `nightClips` (CD-09 item 5, 2026-11-14): a scene of the list above played under other page words, both modes, one seed each. The beam clash under the night key of the sky (`sky=night`): the brightest
   // thing in the game against the darkest sky. Not in `scenarios`: the headless register run and check-log.js know scenes, not page words.
   for (const nc of src.nightClips || []) for (const reduced of [false, true]) jobs.push({ id: `${nc.id}-${reduced ? 'reduced' : 'normal'}`, scenario: nc.base, seed: nc.seed || 12345, reduced, ticks: nc.ticks, multi: false, slots: null, label: '', words: nc.words });
-  // `pileonClips` (QA, 2026-12-12): the Pile-On in Orb's full state, with Reduce flashing on only, the mode every player gets; each with its own seed and page words (the planet, the place, the sky's key).
-  for (const pc of src.pileonClips || []) jobs.push({ id: `${pc.id}-reduced`, scenario: pc.base, seed: pc.seed, reduced: true, ticks: pc.ticks, multi: false, slots: null, label: '', words: pc.words, pileOn: true });
+  // `pileonClips` (QA, 2026-12-12; both modes since 2026-12-17): the Pile-On in Orb's full state, each clip in BOTH modes like the duel clips (a player who turns Reduce flashing off meets the normal one, and it read FAIL on HEAD
+  // 3a3f3094c where nothing in CI looked); each with its own seed and page words (the planet, the place, the sky's key). `expect` and `owner` are what the clip read when it was made: the reduced mode's on the clip itself, the normal
+  // mode's in its `normal` object. They change no verdict (a clip over the line is FAIL); they say whose a failure is, and tools/flash/nightly-baseline.json records the value a night must not read worse than.
+  for (const pc of src.pileonClips || []) for (const reduced of [false, true]) {
+    const m = reduced ? pc : pc.normal || {};
+    jobs.push({ id: `${pc.id}-${reduced ? 'reduced' : 'normal'}`, scenario: pc.base, seed: pc.seed, reduced, ticks: pc.ticks, multi: false, slots: null, label: '', words: pc.words, pileOn: true, expect: m.expect, owner: m.owner });
+  }
   return jobs;
 }

@@ -187,6 +187,11 @@ jobs:
         run: node tools/flash/release-pass-selftest.mjs
       - name: 'Held-camera retake self-test (a failed clip stays failed, the retake words never make a reading, the Pile-On clips are listed; no browser)'
         run: node tools/flash/held-camera-selftest.mjs
+      # The Pile-On clips are read in both modes (tools/flash/clips.mjs) and each carries what it is expected to read (sources.json pileonClips: expect, owner, read); a failure is known when the list names it and its owner, and a NEW fail or a worse one is caught (docs/tools/flash-check.md)
+      - name: 'Known failures of the Pile-On clips (self-test: a new fail, a worse one and a clip not read are caught; no browser)'
+        run: node tools/flash/known-fails-selftest.mjs
+      - name: 'Known failures of the Pile-On clips (the list is whole: both modes of every clip marked, a failing one with its owner and its reading)'
+        run: node tools/flash/known-fails.mjs --check
       - name: 'Full safety read self-test (the reading order, the shards, a starved capture is no reading, the page; no browser)'
         run: node tools/flash/safety-read.mjs --self-test
       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.

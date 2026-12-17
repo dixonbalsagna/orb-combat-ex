@@ -243,13 +243,31 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
 
 ## The Pile-On clips, and whose a failed clip is (2026-12-12)
 
-Ten clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, one player's fast flight, picked because it fails (GB-025), and two players who part (`pileon2apart`, `pileon2scatter`; 2026-12-13). Those last two are the only clips the split screen opens in. They need an export made in Orb's full state:
+Ten clips in `sources.json` `pileonClips`, each read in both modes (Reduce flashing on and off: twenty ids, `-reduced` and `-normal`; 2026-12-17), 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, one player's fast flight, picked because it fails (GB-025), and two players who part (`pileon2apart`, `pileon2scatter`; 2026-12-13). Those last two are the only clips the split screen opens in. They need an export made in Orb's full state:
 
 1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
 2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2,pileon2apart,pileon2scatter --jobs 1`
 3. `node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <clips> --out <new folder>`
 
 Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. The camera is held, not the world: in a one-on-one the ground turns under it as the fighters fly apart. When a held reading stays over, the line says how far (**the world turned N degrees under the held camera: this may be the turn, not an effect**); that changes neither the route nor the verdict. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind, giving what it reads in the seconds the clip failed in and, apart from that, what it reads outside them (not this failure). It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` takes only these page words, in `--path` or in a clip's words: `flashcap`, `sky`, `planet`, `touch`, `meteor`, `tiles` (`READING_WORDS`, `tools/flash/clips.mjs`). Any other stops the run by name, before a capture, so a picture with something taken out, held still or staged differently can never be recorded as a clip's pass. A clip that needs a new word adds it to the list in the same change. `capture-web.mjs` takes any word: the retake, the clip kit and experiments call it.
+
+### Both modes, and the known failures (2026-12-17)
+
+Until 2026-12-17 the Pile-On clips were read with Reduce flashing on only ("the mode every player gets"), so a failure that shows only with it off was never seen: Rendering found `pileon-scatter-night-2p` FAILS in the normal mode on HEAD 3a3f3094c while the reduced mode read 1.5. `clips.mjs` now makes two jobs from each clip, like the duel clips. `--only pileon1,pileon2,pileon2apart,pileon2scatter` takes both. The release pass and the gate need every one, in both modes, when the build carries Pile-On; the full tester-safety read (`safety-read.mjs`) still reads the reduced mode only, on purpose.
+
+**What a clip is expected to read** is in `sources.json`: `expect` ("pass" or "fail") for each mode (the clip's own fields are the reduced mode's, its `normal` object the normal mode's), and for one marked fail its `owner` and `read`, the primary count when it was marked. `node tools/flash/known-fails.mjs <folder of summary.json files> [--partial]` judges a read against that, the GB-025 way:
+
+| expected | read | the run says |
+|---|---|---|
+| pass | pass | ok |
+| fail | fail | KNOWN, with its owner (a rise of more than 0.5 over `read` is WORSE and exits 1) |
+| pass | fail | NEW FAIL, exits 1 |
+| fail | pass | good news: take the mark off (a note) |
+| (not in the folder) | | NOT READ, exits 2 unless `--partial` |
+
+A clip over the line is FAIL whatever the list says: the mark names whose it is and catches a new one, it never turns a FAIL into a PASS. `known-fails.mjs --check` (the data job in CI, with `known-fails-selftest.mjs`) says the list is whole: every clip marked in both modes, each failing one with an owner and a `read`, no passing one with either.
+
+**Why CI does not read the pixels.** A pixel read needs headless Chrome and a Web export in Orb's full state: about 9 to 13 minutes a clip on this PC with hardware rendering (measured 2026-12-17 on c66d2c3ab: 607 to 775 s at both sizes), and hours with software rendering on a runner. So the clips are read by the gate (`run-pixels.mjs`, `release-pass.mjs`) and, if the EP chooses, the nightly; CI holds the list and its self-test.
 
 ## The Pile-On clips and a record (2026-12-12)
 

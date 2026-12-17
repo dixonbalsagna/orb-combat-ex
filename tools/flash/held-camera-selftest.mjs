@@ -128,10 +128,11 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
   rmSync(dir, { recursive: true, force: true });
 }
 
-// The ten Pile-On clips (QA, 2026-12-12): seven picked for the place, the players and the hour, the fast flight picked because it fails (GB-025), and two players who part, the only clips the split screen opens in (2026-12-13)
+// The ten Pile-On clips, each in both modes since 2026-12-17 (QA, 2026-12-12): seven picked for the place, the players and the hour, the fast flight picked because it fails (GB-025), and two players who part, the only clips the split screen opens in (2026-12-13)
 {
   const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
-  const want = {
+  const want = {};
+  const base = {
     'pileon-town-night-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=night'], 'pileon-town-night-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=night'],
     'pileon-town-noon-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=noon'], 'pileon-town-noon-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=noon'],
     'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
@@ -139,7 +140,8 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
     'pileon-flight-1p-reduced': ['pileon1', 6, 'planet=7&touch=3'],
     'pileon-apart-night-2p-reduced': ['pileon2apart', 1, 'planet=7&touch=3&sky=night'], 'pileon-scatter-night-2p-reduced': ['pileon2scatter', 3, 'planet=7&touch=3&sky=night'],
   };
-  check('the ten clips, Reduce flashing on, 1,500 ticks each', clips.length === 10 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
+  for (const [id, v] of Object.entries(base)) { want[id] = v; want[id.replace(/-reduced$/, '-normal')] = v; }
+  check('the ten clips, each in both modes (Reduce flashing on and off), 1,500 ticks each', clips.length === 20 && clips.every((c) => want[c.id] && c.reduced === /-reduced$/.test(c.id) && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
   const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
   const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
   check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
@@ -153,12 +155,12 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
   check('the rule asks for exactly the switches the capture hook asks for', rows.length > 0 && same(rows.map((e) => JSON.stringify(e)).sort(), NEEDS.map((e) => JSON.stringify(e)).sort()), JSON.stringify(rows));
   const sim = readFileSync(join(here, '..', '..', 'sim', 'core', 'horde.gd'), 'utf8');
   check('Pile-On is reached by the switch the sim reads', sim.includes('res://data/fight/horde.json') && /on_ = [^\n]*\.get\("enabled"\)/.test(sim) && CARRIES[0] === 'data/fight/horde.json' && CARRIES[1].join() === 'enabled');
-  check('every Pile-On clip of sources.json, and only they, are marked as Pile-On clips', requiredClips().filter((c) => c.pileOn).map((c) => c.id).join() === JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8')).pileonClips.map((c) => c.id + '-reduced').join());
+  check('every Pile-On clip of sources.json, and only they, are marked as Pile-On clips', requiredClips().filter((c) => c.pileOn).map((c) => c.id).join() === JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8')).pileonClips.flatMap((c) => [c.id + '-normal', c.id + '-reduced']).join());
   const nightly = /FLASH_WORDS: '([^']*)'/.exec(readFileSync(join(here, '..', '..', '.github', 'workflows', 'flash-nightly.yml'), 'utf8'));
   const used = new Set(['flashcap', ...[...requiredClips().map((c) => c.words), nightly && nightly[1]].flatMap((w) => String(w || '').split('&').filter(Boolean).map((s) => s.split('=')[0]))]);
   check('the list of page words is exactly what the required clips and the nightly use', !!nightly && same([...used].sort(), [...READING_WORDS].sort()), `used ${[...used].sort().join()}; listed ${[...READING_WORDS].sort().join()}`);
   const src = JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
-  check('a clip expected to fail names its owner, and no clip has an exception', src.pileonClips.every((c) => c.expect !== 'fail' || (typeof c.owner === 'string' && c.owner.length > 0)) && !JSON.stringify(src.pileonClips).match(/waive|except|skip/i));
+  check('a clip expected to fail, in either mode, names its owner, and no clip has an exception', src.pileonClips.every((c) => (c.expect !== 'fail' || (typeof c.owner === 'string' && c.owner.length > 0)) && (!c.normal || c.normal.expect !== 'fail' || (typeof c.normal.owner === 'string' && c.normal.owner.length > 0))) && !JSON.stringify(src.pileonClips).match(/waive|except|skip/i));
 }
 
 console.log(`held-camera self-test: ${ran - failed} of ${ran} checks passed`);

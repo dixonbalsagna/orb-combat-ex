@@ -1,0 +1,315 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index f0ef1a0ac..6db30a8fc 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -187,6 +187,11 @@ jobs:
+         run: node tools/flash/release-pass-selftest.mjs
+       - name: 'Held-camera retake self-test (a failed clip stays failed, the retake words never make a reading, the Pile-On clips are listed; no browser)'
+         run: node tools/flash/held-camera-selftest.mjs
++      # The Pile-On clips are read in both modes (tools/flash/clips.mjs) and each carries what it is expected to read (sources.json pileonClips: expect, owner, read); a failure is known when the list names it and its owner, and a NEW fail or a worse one is caught (docs/tools/flash-check.md)
++      - name: 'Known failures of the Pile-On clips (self-test: a new fail, a worse one and a clip not read are caught; no browser)'
++        run: node tools/flash/known-fails-selftest.mjs
++      - name: 'Known failures of the Pile-On clips (the list is whole: both modes of every clip marked, a failing one with its owner and its reading)'
++        run: node tools/flash/known-fails.mjs --check
+       - name: 'Full safety read self-test (the reading order, the shards, a starved capture is no reading, the page; no browser)'
+         run: node tools/flash/safety-read.mjs --self-test
+       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.
+diff --git a/docs/tools/flash-check.md b/docs/tools/flash-check.md
+index f48ea5ac7..6251a958c 100644
+--- a/docs/tools/flash-check.md
++++ b/docs/tools/flash-check.md
+@@ -243,7 +243,7 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
+ 
+ ## The Pile-On clips, and whose a failed clip is (2026-12-12)
+ 
+-Ten clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, one player's fast flight, picked because it fails (GB-025), and two players who part (`pileon2apart`, `pileon2scatter`; 2026-12-13). Those last two are the only clips the split screen opens in. They need an export made in Orb's full state:
++Ten clips in `sources.json` `pileonClips`, each read in both modes (Reduce flashing on and off: twenty ids, `-reduced` and `-normal`; 2026-12-17), 1,500 ticks, at both standard sizes: the first planet's town at night and at noon with one player and with two, the same town with another fight, pale towers, open sky as the control, one player's fast flight, picked because it fails (GB-025), and two players who part (`pileon2apart`, `pileon2scatter`; 2026-12-13). Those last two are the only clips the split screen opens in. They need an export made in Orb's full state:
+ 
+ 1. `node tools/orb-state.mjs <scratch tree>`, then the Web export of that tree. The capture hook refuses a build in any other state.
+ 2. `node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> --only pileon1,pileon2,pileon2apart,pileon2scatter --jobs 1`
+@@ -251,6 +251,24 @@ Ten clips in `sources.json` `pileonClips`, Reduce flashing on only, 1,500 ticks,
+ 
+ Step 3 takes each failed clip again as the same fight with the camera held, and names an owner: Camera when that reads 2.5 or less, the effect's owner first when it is still over, both when it fell by more than 1 and is still over. A clip that failed on a sensitivity run alone (its primary reading at 2.5 or under) is given to nobody: its line says **fails on sensitivity only: look by hand**. **The clip stays FAIL whatever it says**, and the command exits 1. The camera is held, not the world: in a one-on-one the ground turns under it as the fighters fly apart. When a held reading stays over, the line says how far (**the world turned N degrees under the held camera: this may be the turn, not an effect**); that changes neither the route nor the verdict. It lists the ticks where the held picture had lost a player, and takes the scenery alone for the first clip of each kind, giving what it reads in the seconds the clip failed in and, apart from that, what it reads outside them (not this failure). It takes a whole clip only (one read with `--skip`, `--variant` or `--ticks` is not routed), and `run-pixels.mjs` takes only these page words, in `--path` or in a clip's words: `flashcap`, `sky`, `planet`, `touch`, `meteor`, `tiles` (`READING_WORDS`, `tools/flash/clips.mjs`). Any other stops the run by name, before a capture, so a picture with something taken out, held still or staged differently can never be recorded as a clip's pass. A clip that needs a new word adds it to the list in the same change. `capture-web.mjs` takes any word: the retake, the clip kit and experiments call it.
+ 
++### Both modes, and the known failures (2026-12-17)
++
++Until 2026-12-17 the Pile-On clips were read with Reduce flashing on only ("the mode every player gets"), so a failure that shows only with it off was never seen: Rendering found `pileon-scatter-night-2p` FAILS in the normal mode on HEAD 3a3f3094c while the reduced mode read 1.5. `clips.mjs` now makes two jobs from each clip, like the duel clips. `--only pileon1,pileon2,pileon2apart,pileon2scatter` takes both. The release pass and the gate need every one, in both modes, when the build carries Pile-On; the full tester-safety read (`safety-read.mjs`) still reads the reduced mode only, on purpose.
++
++**What a clip is expected to read** is in `sources.json`: `expect` ("pass" or "fail") for each mode (the clip's own fields are the reduced mode's, its `normal` object the normal mode's), and for one marked fail its `owner` and `read`, the primary count when it was marked. `node tools/flash/known-fails.mjs <folder of summary.json files> [--partial]` judges a read against that, the GB-025 way:
++
++| expected | read | the run says |
++|---|---|---|
++| pass | pass | ok |
++| fail | fail | KNOWN, with its owner (a rise of more than 0.5 over `read` is WORSE and exits 1) |
++| pass | fail | NEW FAIL, exits 1 |
++| fail | pass | good news: take the mark off (a note) |
++| (not in the folder) | | NOT READ, exits 2 unless `--partial` |
++
++A clip over the line is FAIL whatever the list says: the mark names whose it is and catches a new one, it never turns a FAIL into a PASS. `known-fails.mjs --check` (the data job in CI, with `known-fails-selftest.mjs`) says the list is whole: every clip marked in both modes, each failing one with an owner and a `read`, no passing one with either.
++
++**Why CI does not read the pixels.** A pixel read needs headless Chrome and a Web export in Orb's full state: about 9 to 13 minutes a clip on this PC with hardware rendering (measured 2026-12-17 on c66d2c3ab: 607 to 775 s at both sizes), and hours with software rendering on a runner. So the clips are read by the gate (`run-pixels.mjs`, `release-pass.mjs`) and, if the EP chooses, the nightly; CI holds the list and its self-test.
++
+ ## The Pile-On clips and a record (2026-12-12)
+ 
+ The rule (`tools/flash/pileon-build.mjs`), two questions in this order, both answered from the build's **own packed data**, never from a list of switches:
+diff --git a/tools/flash/clips.mjs b/tools/flash/clips.mjs
+index 4fea22aa0..759820b97 100644
+--- a/tools/flash/clips.mjs
++++ b/tools/flash/clips.mjs
+@@ -40,7 +40,12 @@ export function requiredClips(sources, roster) {
+   // `nightClips` (CD-09 item 5, 2026-11-14): a scene of the list above played under other page words, both modes, one seed each. The beam clash under the night key of the sky (`sky=night`): the brightest
+   // thing in the game against the darkest sky. Not in `scenarios`: the headless register run and check-log.js know scenes, not page words.
+   for (const nc of src.nightClips || []) for (const reduced of [false, true]) jobs.push({ id: `${nc.id}-${reduced ? 'reduced' : 'normal'}`, scenario: nc.base, seed: nc.seed || 12345, reduced, ticks: nc.ticks, multi: false, slots: null, label: '', words: nc.words });
+-  // `pileonClips` (QA, 2026-12-12): the Pile-On in Orb's full state, with Reduce flashing on only, the mode every player gets; each with its own seed and page words (the planet, the place, the sky's key).
+-  for (const pc of src.pileonClips || []) jobs.push({ id: `${pc.id}-reduced`, scenario: pc.base, seed: pc.seed, reduced: true, ticks: pc.ticks, multi: false, slots: null, label: '', words: pc.words, pileOn: true });
++  // `pileonClips` (QA, 2026-12-12; both modes since 2026-12-17): the Pile-On in Orb's full state, each clip in BOTH modes like the duel clips (a player who turns Reduce flashing off meets the normal one, and it read FAIL on HEAD
++  // 3a3f3094c where nothing in CI looked); each with its own seed and page words (the planet, the place, the sky's key). `expect` and `owner` are what the clip read when it was made: the reduced mode's on the clip itself, the normal
++  // mode's in its `normal` object. They change no verdict (a clip over the line is FAIL); they say whose a failure is, and tools/flash/nightly-baseline.json records the value a night must not read worse than.
++  for (const pc of src.pileonClips || []) for (const reduced of [false, true]) {
++    const m = reduced ? pc : pc.normal || {};
++    jobs.push({ id: `${pc.id}-${reduced ? 'reduced' : 'normal'}`, scenario: pc.base, seed: pc.seed, reduced, ticks: pc.ticks, multi: false, slots: null, label: '', words: pc.words, pileOn: true, expect: m.expect, owner: m.owner });
++  }
+   return jobs;
+ }
+diff --git a/tools/flash/held-camera-selftest.mjs b/tools/flash/held-camera-selftest.mjs
+index 9a7373dbc..e6268ad25 100644
+--- a/tools/flash/held-camera-selftest.mjs
++++ b/tools/flash/held-camera-selftest.mjs
+@@ -128,10 +128,11 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+   rmSync(dir, { recursive: true, force: true });
+ }
+ 
+-// The ten Pile-On clips (QA, 2026-12-12): seven picked for the place, the players and the hour, the fast flight picked because it fails (GB-025), and two players who part, the only clips the split screen opens in (2026-12-13)
++// The ten Pile-On clips, each in both modes since 2026-12-17 (QA, 2026-12-12): seven picked for the place, the players and the hour, the fast flight picked because it fails (GB-025), and two players who part, the only clips the split screen opens in (2026-12-13)
+ {
+   const clips = requiredClips().filter((c) => c.id.startsWith('pileon-'));
+-  const want = {
++  const want = {};
++  const base = {
+     'pileon-town-night-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=night'], 'pileon-town-night-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=night'],
+     'pileon-town-noon-1p-reduced': ['pileon1', 1, 'planet=7&touch=3&sky=noon'], 'pileon-town-noon-2p-reduced': ['pileon2', 1, 'planet=7&touch=3&sky=noon'],
+     'pileon-towers-night-2p-reduced': ['pileon2', 1, 'planet=3&touch=1&sky=night'], 'pileon-sky-night-2p-reduced': ['pileon2', 1, 'planet=12&touch=3&sky=night'],
+@@ -139,7 +140,8 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+     'pileon-flight-1p-reduced': ['pileon1', 6, 'planet=7&touch=3'],
+     'pileon-apart-night-2p-reduced': ['pileon2apart', 1, 'planet=7&touch=3&sky=night'], 'pileon-scatter-night-2p-reduced': ['pileon2scatter', 3, 'planet=7&touch=3&sky=night'],
+   };
+-  check('the ten clips, Reduce flashing on, 1,500 ticks each', clips.length === 10 && clips.every((c) => want[c.id] && c.reduced && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
++  for (const [id, v] of Object.entries(base)) { want[id] = v; want[id.replace(/-reduced$/, '-normal')] = v; }
++  check('the ten clips, each in both modes (Reduce flashing on and off), 1,500 ticks each', clips.length === 20 && clips.every((c) => want[c.id] && c.reduced === /-reduced$/.test(c.id) && c.ticks === 1500 && same([c.scenario, c.seed, c.words], want[c.id])), clips.map((c) => c.id).join());
+   const hook = readFileSync(join(here, '..', '..', 'render', 'tools', 'flash_capture.gd'), 'utf8');
+   const kind = (id) => kindOf('Camera', clips.find((c) => c.id === `${id}-reduced`) || {});
+   check('noon, night and the other fight in the town are one kind of failure', new Set(['pileon-town-night-2p', 'pileon-town-noon-2p', 'pileon-town2-night-2p'].map(kind)).size === 1);
+@@ -153,12 +155,12 @@ check('a clip with no words, and a path with none', withWords('/index.html?flash
+   check('the rule asks for exactly the switches the capture hook asks for', rows.length > 0 && same(rows.map((e) => JSON.stringify(e)).sort(), NEEDS.map((e) => JSON.stringify(e)).sort()), JSON.stringify(rows));
+   const sim = readFileSync(join(here, '..', '..', 'sim', 'core', 'horde.gd'), 'utf8');
+   check('Pile-On is reached by the switch the sim reads', sim.includes('res://data/fight/horde.json') && /on_ = [^\n]*\.get\("enabled"\)/.test(sim) && CARRIES[0] === 'data/fight/horde.json' && CARRIES[1].join() === 'enabled');
+-  check('every Pile-On clip of sources.json, and only they, are marked as Pile-On clips', requiredClips().filter((c) => c.pileOn).map((c) => c.id).join() === JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8')).pileonClips.map((c) => c.id + '-reduced').join());
++  check('every Pile-On clip of sources.json, and only they, are marked as Pile-On clips', requiredClips().filter((c) => c.pileOn).map((c) => c.id).join() === JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8')).pileonClips.flatMap((c) => [c.id + '-normal', c.id + '-reduced']).join());
+   const nightly = /FLASH_WORDS: '([^']*)'/.exec(readFileSync(join(here, '..', '..', '.github', 'workflows', 'flash-nightly.yml'), 'utf8'));
+   const used = new Set(['flashcap', ...[...requiredClips().map((c) => c.words), nightly && nightly[1]].flatMap((w) => String(w || '').split('&').filter(Boolean).map((s) => s.split('=')[0]))]);
+   check('the list of page words is exactly what the required clips and the nightly use', !!nightly && same([...used].sort(), [...READING_WORDS].sort()), `used ${[...used].sort().join()}; listed ${[...READING_WORDS].sort().join()}`);
+   const src = JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
+-  check('a clip expected to fail names its owner, and no clip has an exception', src.pileonClips.every((c) => c.expect !== 'fail' || (typeof c.owner === 'string' && c.owner.length > 0)) && !JSON.stringify(src.pileonClips).match(/waive|except|skip/i));
++  check('a clip expected to fail, in either mode, names its owner, and no clip has an exception', src.pileonClips.every((c) => (c.expect !== 'fail' || (typeof c.owner === 'string' && c.owner.length > 0)) && (!c.normal || c.normal.expect !== 'fail' || (typeof c.normal.owner === 'string' && c.normal.owner.length > 0))) && !JSON.stringify(src.pileonClips).match(/waive|except|skip/i));
+ }
+ 
+ console.log(`held-camera self-test: ${ran - failed} of ${ran} checks passed`);
+diff --git a/tools/flash/known-fails-selftest.mjs b/tools/flash/known-fails-selftest.mjs
+new file mode 100644
+index 000000000..077c326b6
+--- /dev/null
++++ b/tools/flash/known-fails-selftest.mjs
+@@ -0,0 +1,38 @@
++// Self-test of tools/flash/known-fails.mjs (Tools, 2026-12-17): a new fail is caught, a known one is only named, a worse one fails, a clip not read is never a pass, good news is a note, and the list itself is held whole.
++import { judge, listOf, listProblems } from './known-fails.mjs';
++
++let fails = 0, n = 0;
++const ok = (c, what) => { n++; if (!c) { fails++; console.log('FAIL  ' + what); } };
++const row = (id, primary, verdict) => ({ id, result: { combined: { primary, verdict } } });
++const src = (extra = {}) => ({ pileonClips: [{ id: 'p-a', expect: 'pass', normal: { expect: 'fail', owner: 'Camera: x', read: 5 }, ...extra }, { id: 'p-b', expect: 'fail', owner: 'Camera: y', read: 3, normal: { expect: 'pass' } }] });
++const list = listOf(src());
++ok(list.map((c) => c.id).join() === 'p-a-normal,p-a-reduced,p-b-normal,p-b-reduced', 'both modes of every clip are listed, normal first');
++ok(listProblems(src()).length === 0, 'a whole list has no problems: ' + listProblems(src()).join('; '));
++
++const rows = (o) => [row('p-a-normal', o.an ?? 5, o.anv ?? 'FAIL'), row('p-a-reduced', o.ar ?? 2, o.arv ?? 'PASS'), row('p-b-normal', o.bn ?? 2, o.bnv ?? 'PASS'), row('p-b-reduced', o.br ?? 3, o.brv ?? 'FAIL')];
++let j = judge(rows({}), list);
++ok(j.code === 0 && j.notes.filter((x) => x.startsWith('known')).length === 2, 'two known failures: named, not failed');
++j = judge(rows({ ar: 4, arv: 'FAIL' }), list);
++ok(j.code === 1 && j.lines.some((l) => l.startsWith('NEW FAIL  p-a-reduced')), 'a clip expected to pass that fails is a NEW FAIL (the planted miss)');
++j = judge(rows({ an: 5.5 }), list);
++ok(j.code === 0, 'a known failure that reads half a count more is still known');
++j = judge(rows({ an: 6 }), list);
++ok(j.code === 1 && j.lines.some((l) => l.startsWith('WORSE  p-a-normal')), 'a known failure that reads worse than when it was marked fails the run');
++j = judge(rows({ an: 2, anv: 'PASS' }), list);
++ok(j.code === 0 && j.notes.some((x) => x.startsWith('good news  p-a-normal')), 'a known failure that now passes is good news, a note');
++j = judge(rows({}).slice(0, 3), list);
++ok(j.code === 2 && j.lines.some((l) => l.startsWith('NOT READ  p-b-reduced')), 'a clip that was not read fails the run (code 2)');
++ok(judge(rows({}).slice(0, 3), list, { partial: true }).code === 0, '--partial lets a subset be judged');
++j = judge([...rows({}).slice(0, 3), { id: 'p-b-reduced', error: 'starved' }], list);
++ok(j.code === 2, 'an error row is not read');
++j = judge([...rows({ ar: 4, arv: 'FAIL' }).slice(0, 2), ...rows({}).slice(2, 3)], list);
++ok(j.code === 1, 'a new fail outranks a clip not read');
++
++ok(listProblems({ pileonClips: [{ id: 'q', expect: 'fail', owner: 'Camera', read: 4, normal: { expect: 'fail', owner: 'Camera', read: 4 } }] }).length === 0, 'a failing clip with its owner and reading is whole');
++ok(listProblems({ pileonClips: [{ id: 'q', expect: 'fail', read: 4, normal: { expect: 'pass' } }] }).some((p) => /no owner/.test(p)), 'a failing clip with no owner is a problem');
++ok(listProblems({ pileonClips: [{ id: 'q', expect: 'fail', owner: 'C', normal: { expect: 'pass' } }] }).some((p) => /no `read`/.test(p)), 'a failing clip with no reading is a problem');
++ok(listProblems({ pileonClips: [{ id: 'q', expect: 'pass' }] }).some((p) => /q-normal: no expect/.test(p)), 'a mode with no mark is a problem: the normal mode must be said');
++ok(listProblems({ pileonClips: [{ id: 'q', expect: 'pass', owner: 'C', normal: { expect: 'pass' } }] }).some((p) => /so no owner/.test(p)), 'a passing clip names no owner');
++
++console.log(fails ? `known-fails self-test FAILED: ${fails} of ${n}` : `known-fails self-test ok: ${n} checks`);
++process.exit(fails ? 1 : 0);
+diff --git a/tools/flash/known-fails.mjs b/tools/flash/known-fails.mjs
+new file mode 100644
+index 000000000..414bffb1c
+--- /dev/null
++++ b/tools/flash/known-fails.mjs
+@@ -0,0 +1,103 @@
++// The Pile-On clips that are known to fail, and a new fail caught (Tools, 2026-12-17; the EP's brief after Rendering found the normal-mode Pile-On clips FAIL on HEAD with nothing in CI to see it).
++//
++//   node tools/flash/known-fails.mjs <folder with the run-pixels summary.json files, or one summary.json> [--partial] [--json]    judge a reading of the Pile-On clips against the list
++//   node tools/flash/known-fails.mjs --check                                                                                     the list itself is whole (CI, the data job)
++//
++// tools/flash/sources.json `pileonClips` says, for each clip and each mode, what it reads: `expect` ("pass" or "fail"), for a failing one its `owner`, and `read`, the worst reading's primary count when it was marked
++// (the reduced mode's on the clip itself, the normal mode's in its `normal` object). A clip over the line is FAIL whatever this says (the release pass and the gate never read it); this file says only whose a
++// failure is and whether it is NEW. The GB-025 way: a failure is known when the list names it and its owner.
++//   pass expected, pass read    ok
++//   fail expected, fail read    KNOWN: named with its owner, and not worse than `read` (a rise of more than 0.5 is WORSE and fails)
++//   pass expected, fail read    NEW FAIL: fails the run
++//   fail expected, pass read    GOOD NEWS: the list is out of date; take the mark off (a note, not a failure)
++//   not in the folder           NOT READ (fails the run unless --partial: a clip that was not read is never a pass)
++// Exit 0 ok / known / good news only, 1 a new fail or a worse one, 2 a clip not read or the list not whole. Node built-ins only.
++import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { requiredClips } from './clips.mjs';
++
++const here = dirname(fileURLToPath(import.meta.url));
++export const WORSE_BY = 0.5;   // a known failure may read this much more than when it was marked before it counts as worse
++
++/** The Pile-On clips of the set with what the list says of each: [{ id, reduced, expect ('pass' by default), owner, read }]. Pure given `sources`. */
++export function listOf(sources) {
++  const src = sources || JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
++  const out = [];
++  for (const pc of src.pileonClips || []) for (const reduced of [false, true]) {
++    const m = reduced ? pc : pc.normal || {};
++    out.push({ id: `${pc.id}-${reduced ? 'reduced' : 'normal'}`, reduced, expect: m.expect || 'pass', owner: m.owner || null, read: typeof m.read === 'number' ? m.read : null, marked: !!m.expect });
++  }
++  return out;
++}
++
++/** Problems with the list itself: every clip has both modes marked, a failing one names its owner and the number it read, a passing one names neither. Pure. */
++export function listProblems(sources) {
++  const out = [];
++  for (const c of listOf(sources)) {
++    if (!c.marked) out.push(`${c.id}: no expect (pass or fail) for this mode`);
++    else if (c.expect !== 'pass' && c.expect !== 'fail') out.push(`${c.id}: expect must be "pass" or "fail", not "${c.expect}"`);
++    else if (c.expect === 'fail' && !c.owner) out.push(`${c.id}: expected to fail and no owner named`);
++    else if (c.expect === 'fail' && c.read === null) out.push(`${c.id}: expected to fail and no \`read\` (the primary count when it was marked)`);
++    else if (c.expect === 'pass' && (c.owner || c.read !== null)) out.push(`${c.id}: expected to pass, so no owner and no \`read\``);
++  }
++  return out;
++}
++
++/** The judgement of a summary's rows ({ id, error?, result }) against the list. { code, lines, notes, rows }. Pure. */
++export function judge(rows, list, { partial = false } = {}) {
++  const by = new Map((rows || []).map((r) => [r && r.id, r]));
++  const out = { code: 0, lines: [], notes: [], rows: [] };
++  const worse = [], fresh = [], unread = [];
++  for (const c of list) {
++    const row = by.get(c.id);
++    if (!row) { if (!partial) unread.push(`${c.id}: no row in the summary`); continue; }
++    const cb = row.result && row.result.combined;
++    if (row.error || !cb || typeof cb.primary !== 'number') { unread.push(`${c.id}: ${row.error ? String(row.error).slice(0, 120) : 'the row holds no reading'}`); continue; }
++    const got = cb.verdict === 'PASS' ? 'pass' : 'fail';
++    const line = { id: c.id, expect: c.expect, got, primary: cb.primary, owner: c.owner, read: c.read };
++    out.rows.push(line);
++    if (c.expect === 'pass' && got === 'fail') fresh.push(`NEW FAIL  ${c.id}: expected to pass and reads ${cb.primary} (${cb.verdict})`);
++    else if (c.expect === 'fail' && got === 'fail') {
++      if (c.read !== null && cb.primary > c.read + WORSE_BY + 1e-9) worse.push(`WORSE  ${c.id}: known failure (${c.owner}) read ${c.read} when marked, reads ${cb.primary} now`);
++      else out.notes.push(`known  ${c.id}: ${cb.primary} (${c.owner}; marked at ${c.read})`);
++    } else if (c.expect === 'fail' && got === 'pass') out.notes.push(`good news  ${c.id}: expected to fail (${c.owner}) and reads ${cb.primary} (${cb.verdict}): take the mark off in tools/flash/sources.json`);
++  }
++  out.lines.push(...fresh, ...worse, ...unread.map((u) => `NOT READ  ${u}`));
++  out.code = fresh.length || worse.length ? 1 : unread.length ? 2 : 0;
++  if (fresh.length && unread.length) out.code = 1;
++  return out;
++}
++
++/** The rows of a folder of summary.json files (or one file). */
++export function readSummaries(where) {
++  const files = [];
++  const walk = (p) => {
++    if (!existsSync(p)) return;
++    if (statSync(p).isFile()) { if (/summary\.json$/.test(p)) files.push(p); return; }
++    for (const f of readdirSync(p)) walk(join(p, f));
++  };
++  walk(resolve(where));
++  const rows = [];
++  for (const f of files) { try { const j = JSON.parse(readFileSync(f, 'utf8')); rows.push(...(Array.isArray(j) ? j : j.rows || j.clips || [])); } catch { /* an unreadable file reads no rows */ } }
++  return rows;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  const argv = process.argv.slice(2);
++  if (argv.includes('--check')) {
++    const p = listProblems();
++    const ids = requiredClips().filter((c) => c.pileOn).map((c) => c.id);
++    const want = listOf().map((c) => c.id);
++    if (ids.join() !== want.join()) p.push('the clip set and the list disagree on the Pile-On clips');
++    for (const m of p) console.log(`FAIL  ${m}`);
++    console.log(p.length ? `known-fails list FAILED: ${p.length} problem(s)` : `known-fails list ok: ${want.length} Pile-On clips, ${listOf().filter((c) => c.expect === 'fail').length} expected to fail, each with its owner`);
++    process.exit(p.length ? 2 : 0);
++  }
++  const where = argv.find((a) => !a.startsWith('--'));
++  if (!where) { console.error('usage: node tools/flash/known-fails.mjs <folder with summary.json files> [--partial] [--json] | --check'); process.exit(2); }
++  const j = judge(readSummaries(where), listOf(), { partial: argv.includes('--partial') });
++  if (argv.includes('--json')) console.log(JSON.stringify(j, null, 1));
++  else { for (const l of [...j.lines, ...j.notes]) console.log(l); console.log(j.code === 0 ? `known-fails ok: ${j.rows.length} Pile-On clips read, ${j.notes.filter((n) => n.startsWith('known')).length} known failures` : `known-fails: exit ${j.code}`); }
++  process.exit(j.code);
++}
+diff --git a/tools/flash/release-pass-selftest.mjs b/tools/flash/release-pass-selftest.mjs
+index 99adc79fe..d02cbad66 100644
+--- a/tools/flash/release-pass-selftest.mjs
++++ b/tools/flash/release-pass-selftest.mjs
+@@ -332,7 +332,7 @@ check('effective readings are the worse of the two captures', JSON.stringify(eff
+     writeFileSync(record, JSON.stringify({ ...hashesAt(t, c), ...RECORD_LINES, rows: [] }));
+     const run = (files) => { const build = join(t, 'b.pck'); writeFileSync(build, packStandin(files)); const report = {}; return { p: verify(t, c, record, { builds: [build], report }), report }; };
+     const without = run(pileOnData(false)), withIt = run(pileOnData(true)), off = run(pileOnData(true, 'data/biomes/packland.json'));
+-    check('verify on a build without Pile-On asks for none of its clips and lists them', !without.p.some((x) => /pileon/i.test(x)) && without.report.notRead.join() === 'pileon-a-reduced', without.p.join(' | '));
++    check('verify on a build without Pile-On asks for none of its clips and lists them', !without.p.some((x) => /pileon/i.test(x)) && without.report.notRead.join() === 'pileon-a-normal,pileon-a-reduced', without.p.join(' | '));
+     check('verify on a build with Pile-On asks for them', withIt.p.some((x) => /no row for required clip pileon-a-reduced/.test(x)) && withIt.report.notRead.length === 0, withIt.p.join(' | '));
+     check('verify on a build with Pile-On and a switch off refuses', off.p.some((x) => /^REFUSED: b\.pck/.test(x)) && off.report.notRead.length === 0, off.p.join(' | '));
+ 
+diff --git a/tools/flash/sources.json b/tools/flash/sources.json
+index e4c59dbd1..ab3cb0546 100644
+--- a/tools/flash/sources.json
++++ b/tools/flash/sources.json
+@@ -350,17 +350,17 @@
+   "nightClips": [
+     { "id": "clash-night", "base": "clash", "words": "sky=night", "ticks": 1500, "why": "CD-09 item 5 (the live pin shipped night by place with no night clip, audit AC-038): the beam clash with the sky held at its night key (the page word sky=night, render/core/main.gd _sky_args). A clip id is clash-night-normal or clash-night-reduced; run-pixels adds the words to the capture address." }
+   ],
+-  "_pileonClips": "The Pile-On as Orb plays it (QA, 2026-12-12; docs/rendering/runs/a7f20225/two-player-flash): Reduce flashing on only, on an export made in Orb's full state (node tools/orb-state.mjs <tree> before the export; the capture hook refuses any other). The base is a scene of render/tools/flash_capture.gd, not of `scenarios`: the headless register run has no Pile-On. `expect` is what was read when the clip was made and changes no verdict: a clip over the line is FAIL, with the owner named here, until it reads PASS. A failed one is taken again with the camera held to see whose it is (tools/flash/held-camera.mjs).",
++  "_pileonClips": "The Pile-On as Orb plays it (QA, 2026-12-12; docs/rendering/runs/a7f20225/two-player-flash), read in BOTH modes, Reduce flashing on and off, like the duel clips (Tools, 2026-12-17; the id ends -reduced or -normal), on an export made in Orb's full state (node tools/orb-state.mjs <tree> before the export; the capture hook refuses any other). The base is a scene of render/tools/flash_capture.gd, not of `scenarios`: the headless register run has no Pile-On. `expect` is what was read when the clip was made and changes no verdict: a clip over the line is FAIL, with the owner named here, until it reads PASS. The fields on the clip are the reduced mode's; the normal mode's are in its `normal` object. A clip marked fail names its `owner` and `read`, the primary count when it was marked; node tools/flash/known-fails.mjs <summary folder> tells a KNOWN failure from a NEW one or a worse one, and --check (CI, the data job) says the list is whole. A failed one is taken again with the camera held to see whose it is (tools/flash/held-camera.mjs). The reduced marks' `read` numbers are the worst readings quoted in each `why` (taken before 2026-12-17, not re-read on c66d2c3ab).",
+   "pileonClips": [
+-    { "id": "pileon-town-night-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "One player among pale houses, the calm camera on: read 2 at 1280x720 under the place's own sky." },
+-    { "id": "pileon-town-night-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players in the same town: read 3.5 at 960x540 and 5 at 1024x768 under the place's own sky, the camera panning over the houses." },
+-    { "id": "pileon-town-noon-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "pass", "why": "The same town at noon, one player. Not read before." },
+-    { "id": "pileon-town-noon-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "The same town at noon, two players: read 3.5 at 1280x720." },
+-    { "id": "pileon-towers-night-2p", "base": "pileon2", "seed": 1, "words": "planet=3&touch=1&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Two players between pale towers: read 4 at 1280x720 under the place's own sky." },
+-    { "id": "pileon-sky-night-2p", "base": "pileon2", "seed": 1, "words": "planet=12&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "The control: two players in mostly open sky read 2 at 1280x720. If this one fails, look at the fight before the town." },
+-    { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." },
+-    { "id": "pileon-flight-1p", "base": "pileon1", "seed": 6, "words": "planet=7&touch=3", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera following a fast flight (GB-025)", "why": "One player, the calm camera on, flying fast among pale houses under the place's own sky: reads 3 at 1024x768 at half scale (the worst second from tick 588) and 2 at full, 2.5 at 960x540; 1 with the camera held. Picked BECAUSE it fails: it watches one known fault and is no sample of one-player play (docs/rendering/runs/d2df50811/pileon-clips)." },
+-    { "id": "pileon-apart-night-2p", "base": "pileon2apart", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the halves of the split screen (docs/camera/pending/calm-panes)", "why": "Two players who part every eight seconds and come back, in the first town. Until 2026-12-13 no clip had ever read a parting: in the other two-player clips the split screen never opens. Reads 4 at 960x540 and 3 at 1024x768, with both halves following fast flight among pale houses (docs/rendering/runs/26180fe2f/calm-panes)." },
+-    { "id": "pileon-scatter-night-2p", "base": "pileon2scatter", "seed": 3, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "why": "Two players who wander off, each when he likes, and high up: the split screen open for most of the clip. Reads 1.5 at both sizes, 2.5 at half scale." }
++    { "id": "pileon-town-night-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "normal": { "expect": "pass" }, "why": "One player among pale houses, the calm camera on: read 2 at 1280x720 under the place's own sky." },
++    { "id": "pileon-town-night-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "read": 5, "normal": { "expect": "pass" }, "why": "Two players in the same town: read 3.5 at 960x540 and 5 at 1024x768 under the place's own sky, the camera panning over the houses." },
++    { "id": "pileon-town-noon-1p", "base": "pileon1", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "pass", "normal": { "expect": "pass" }, "why": "The same town at noon, one player. Not read before." },
++    { "id": "pileon-town-noon-2p", "base": "pileon2", "seed": 1, "words": "planet=7&touch=3&sky=noon", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "read": 3.5, "normal": { "expect": "pass" }, "why": "The same town at noon, two players: read 3.5 at 1280x720." },
++    { "id": "pileon-towers-night-2p", "base": "pileon2", "seed": 1, "words": "planet=3&touch=1&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "read": 4, "normal": { "expect": "pass" }, "why": "Two players between pale towers: read 4 at 1280x720 under the place's own sky." },
++    { "id": "pileon-sky-night-2p", "base": "pileon2", "seed": 1, "words": "planet=12&touch=3&sky=night", "ticks": 1500, "expect": "pass", "normal": { "expect": "pass" }, "why": "The control: two players in mostly open sky read 2 at 1280x720. If this one fails, look at the fight before the town." },
++    { "id": "pileon-town2-night-2p", "base": "pileon2", "seed": 2, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera for two players (docs/camera/pile-on-camera.md fix 2)", "read": 4, "normal": { "expect": "pass" }, "why": "Another fight in the first town: read 4 at 1280x720 under the place's own sky." },
++    { "id": "pileon-flight-1p", "base": "pileon1", "seed": 6, "words": "planet=7&touch=3", "ticks": 1500, "expect": "fail", "owner": "Camera: the calm camera following a fast flight (GB-025)", "read": 3, "normal": { "expect": "pass" }, "why": "One player, the calm camera on, flying fast among pale houses under the place's own sky: reads 3 at 1024x768 at half scale (the worst second from tick 588) and 2 at full, 2.5 at 960x540; 1 with the camera held. Picked BECAUSE it fails: it watches one known fault and is no sample of one-player play (docs/rendering/runs/d2df50811/pileon-clips)." },
++    { "id": "pileon-apart-night-2p", "base": "pileon2apart", "seed": 1, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "fail", "owner": "Camera: the halves of the split screen (docs/camera/pending/calm-panes)", "read": 4, "normal": { "expect": "fail", "owner": "Camera: the halves of the split screen (docs/camera/pending/calm-panes)", "read": 3, "why": "Reduce flashing off, on c66d2c3ab (Tools, 2026-12-17): OVER GATE, primary 3 at 1024x768 (the worst of four readings), area-15% 3, 2 s memory 2.5. The reduced mode reads 4 here." }, "why": "Two players who part every eight seconds and come back, in the first town. Until 2026-12-13 no clip had ever read a parting: in the other two-player clips the split screen never opens. Reads 4 at 960x540 and 3 at 1024x768, with both halves following fast flight among pale houses (docs/rendering/runs/26180fe2f/calm-panes)." },
++    { "id": "pileon-scatter-night-2p", "base": "pileon2scatter", "seed": 3, "words": "planet=7&touch=3&sky=night", "ticks": 1500, "expect": "pass", "normal": { "expect": "fail", "owner": "Camera: the split screen of two players who wander off, with Reduce flashing off (found by Rendering on 3a3f3094c)", "read": 5, "why": "Reduce flashing off, on c66d2c3ab (Tools, 2026-12-17): FAIL, primary 5 at both sizes, area-15% 5, 2 s memory 3. The reduced mode reads 1.5. Rendering found the same on 3a3f3094c." }, "why": "Two players who wander off, each when he likes, and high up: the split screen open for most of the clip. Reads 1.5 at both sizes, 2.5 at half scale." }
+   ]
+ }
