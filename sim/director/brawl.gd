@@ -2770,7 +2770,7 @@ static func _seeShare(o, stick: bool, start: int, ha) -> float:
 		_seeS(o, SEE_STICK, start + 1)
 	if not (ha is Dictionary):
 		return float(ha)
-	var by: Array = ha.get("byCount", [])
+	var by: Array = ha.get("byCountStick", ha.get("byCount", []))   # the stick's own chances where the level has them (Game Design, rulings-2026-12-13.md section 8's end, 17 December: Medium's stick 0/15/30, B's 0/30/60)
 	if by.is_empty():
 		return 0.0
 	var n: int = 0

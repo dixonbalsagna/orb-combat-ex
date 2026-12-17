@@ -45,7 +45,7 @@
     "_note": "Brief 1's computer side (Game Design, docs/design/grab-and-charges.md G7), read only while interrupts.json grabCharge.enabled is on: the set's paths replace the values they name in this file (DirAI.skill). holdGrab: the hold answer's grab (sim/director/brawl.gd _aiHoldGC): closeIn false (no step in: it grabs only from inside reach), share (of the answers drawn in reach and before full, how many are grabs), notTwiceRunning (never a grab answering two holds running, counting its grapple.catch path's grab on a heavy). holdOther: the answers that aren't a grab, [slip, giveGround, guard] by level, one keyed draw an answer",
     "set": {
       "levels.easy.brawl.holdAnswer": {"windowTicks": 420, "byCount": [0, 0.15, 0.4]},
-      "levels.medium.brawl.holdAnswer": {"windowTicks": 300, "byCount": [0, 0.3, 0.6]}
+      "levels.medium.brawl.holdAnswer": {"windowTicks": 300, "byCount": [0, 0.3, 0.6], "byCountStick": [0, 0.15, 0.3]}
     },
     "holdGrab": {"closeIn": false, "share": 0.35, "notTwiceRunning": true},
     "holdOther": {

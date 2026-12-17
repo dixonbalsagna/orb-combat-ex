@@ -1469,6 +1469,16 @@ func _countRows() -> void:
 	ok(int(lt[0]) > 0 and bool(lt[1]), "a light of his that lands in a brawl starts the count again (noted at live tick %d)" % (int(lt[0]) - 1))
 	ok(int(bt[0]) == 0 and bool(bt[1]), "... a full B charge's blow that lands doesn't (noted: %d)" % int(bt[0]))
 	ok(int(lo[0]) == 0 and bool(lo[1]), "... and with the switch off nothing is written (%d)" % int(lo[0]))
+	# The stick's own chances (Game Design, rulings-2026-12-13.md section 8's end, 17 December): Medium's data, the same count, stick 0/15/30, B 0/30/60
+	DirInterrupt.setGrabChargeForce(1)   # (the rows above end on the data's switch; the level's chances below are grabCharge's set)
+	var S3: SimState = _stage(11, 0.0, true, "medium")
+	var P3 = S3.fighters[0]
+	var ha = DirAI.lv().brawl.holdAnswer
+	var st: Array = [DirBrawl._seeShare(P3, true, 1000, ha), DirBrawl._seeShare(P3, true, 1600, ha), DirBrawl._seeShare(P3, true, 2200, ha)]
+	var bt2: Array = [DirBrawl._seeShare(P3, false, 1000, ha), DirBrawl._seeShare(P3, false, 1600, ha), DirBrawl._seeShare(P3, false, 2200, ha)]
+	ok(DirBrawl.holdCountSince() and str(st) == str([0.0, 0.15, 0.3]) and str(bt2) == str([0.0, 0.3, 0.6]), "Medium's data: three stick holds, nothing between, are answered at %s; three B holds on the same count at %s (stick 0/15/30, B 0/30/60)" % [str(st), str(bt2)])
+	SimCore.dispose(S3)
+	DirAI.level = ""
 	DirInterrupt.setGrabChargeForce(-1)
 
 
