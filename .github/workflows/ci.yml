@@ -412,7 +412,7 @@ jobs:
   godot-parity-c:
     name: Godot headless checks 1 of 3, c (fork, memos, chase, fall flight)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 14.3 to 23.0 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 without grab and charges, which is in godot-grab since 2026-12-15
+    timeout-minutes: 45   # budget 30 min; 14.0 to 20.1 on runs 49974360817, 49990815470, 50006471084 (fall flight 348 to 501 s, the longest step); grab and charges is in godot-grab
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -445,7 +445,7 @@ jobs:
   godot-grab:
     name: Godot headless check (grab and charges, on main's data)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 13.9 to 22.4 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585
+    timeout-minutes: 45   # budget 30 min; 16.1 to 23.1 on runs 49974360817, 49990815470, 50006471084 (grab_charge_check --ci 927 to 1348 s)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -560,7 +560,7 @@ jobs:
   godot-sim-b:
     name: Godot headless checks 2 of 3, b (flee, landmark swing, aim, dodge, wave 1, beam segments)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 10.9 to 16.9 on the five runs to 49735315010, and Rendering's crater still pair (2026-12-16, about 2 min) joined
+    timeout-minutes: 45   # budget 30 min; 12.0 to 15.1 on runs 49974360817, 49990815470, 50006471084, with Rendering's crater still pair (45 to 59 s a step); 10.9 to 16.9 on the five runs to 49735315010 before it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1019,7 +1019,7 @@ jobs:
   orb-state-d:
     name: Orb's full state 4 (grab and charges)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 13.8 to 22.9 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 without the HUD check, which is in orb-state-e since 2026-12-15
+    timeout-minutes: 45   # budget 30 min; 16.7 to 23.4 on runs 49974360817, 49990815470, 50006471084 (grab and charges in Orb's state 966 to 1364 s); the HUD check is in orb-state-e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1039,7 +1039,7 @@ jobs:
   orb-state-e:
     name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects, HUD)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 20.5 to 23.6: 12.7 on run 49724459585 and the HUD check (7.8 to 10.9 on runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585)
+    timeout-minutes: 45   # budget 30 min; 21.8 to 22.3 on runs 49974360817, 49990815470, 50006471084 (input tests 390 to 393 s, VFX's effects check 288 to 309 s, the HUD check 524 to 533 s)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1133,7 +1133,7 @@ jobs:
   net-b:
     name: Network checks 2 of 6 (takeover, dropped peer, calm turn, the LAN side's control)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 19.0 to 22.0 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 with the LAN side's control
+    timeout-minutes: 45   # budget 30 min; 17.4 to 24.6 on runs 49974360817, 49990815470, 50006471084 with the LAN side's control (305 to 404 s; the takeover pair 376 to 554 s)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1228,7 +1228,7 @@ jobs:
   net-3:
     name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 15.7 to 23.5 from the step times of runs 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585 without the LAN side's control
+    timeout-minutes: 45   # budget 30 min; 12.2 to 19.3 on runs 49974360817, 49990815470, 50006471084 without the LAN side's control (the LAN game side check 557 to 898 s)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1331,7 +1331,7 @@ jobs:
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; seven shards balanced by each check's measured time (tools/world-checks.json "seconds"): about 14 on a usual runner and 19 on a slow one, worked out from the five-shard runs 49657710694 to 49724459585 (the slowest shard took 17.2 to 26.5)
+    timeout-minutes: 35   # budget 20 min; seven shards, measured on runs 49974360817, 49990815470, 50006471084: the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5; shards 2 and 3 are the long ones), so a runner slower than the third run's goes over the budget of 20
     strategy:
       fail-fast: false
       matrix:
