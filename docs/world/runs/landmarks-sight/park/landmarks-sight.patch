@@ -1,0 +1,389 @@
+diff --git a/data/biomes/landmarks.json b/data/biomes/landmarks.json
+index 6f010b1..aac2f20 100644
+--- a/data/biomes/landmarks.json
++++ b/data/biomes/landmarks.json
+@@ -10,5 +10,16 @@
+   "sight": {
+     "farDraw": 120000.0,
+     "topBound": 12000.0
++  },
++  "lens": {
++    "_about": "The picture's lens as World can know it (Rendering's inview-check, 2026-12-17: 51 views, the camera of 53208ba72). back: how far toward the viewer the camera stands from the player's point, in units. rise: how far over the player's height. pitchDeg: the camera's axis, down is negative; vFovDeg: its frame's height. The frame's bottom edge is pitchDeg less half vFovDeg, and bottomMarginDeg is how far inside it a landmark's top must stand. clear: how far a sight line must stand over the ground it crosses. step: the distance between ground samples along it, maxSamples their most. Read by WorldLandmarks.sees and inSight only.",
++    "back": 1400.0,
++    "rise": 105.0,
++    "pitchDeg": -6.0,
++    "vFovDeg": 30.0,
++    "bottomMarginDeg": 1.0,
++    "clear": 40.0,
++    "step": 200.0,
++    "maxSamples": 80
+   }
+ }
+diff --git a/docs/world/runs/landmarks-sight/cases.csv b/docs/world/runs/landmarks-sight/cases.csv
+new file mode 100644
+index 0000000..6fafba8
+--- /dev/null
++++ b/docs/world/runs/landmarks-sight/cases.csv
+@@ -0,0 +1,52 @@
++seed,tick,view,kind,id,truth,why,dM,eye_alt,top,Mx,My,Mz,Nx,Ny,Nz,qx,qy,qz
++3,2403,start,town,14,hidden,ground,6873,652.397,1079.905,0.622530705,0.782472403,-0.013873034,0.350077133,-0.294286357,-0.889292719,0.459735898,0.747234345,0.479878877
++3,2403,start,town,4,shows,seen,438,652.397,972.933,0.622530705,0.782472403,-0.013873034,0.350077133,-0.294286357,-0.889292719,0.613192037,0.789739194,0.017536562
++3,4188,end,town,14,hidden,ground,7396,664.007,1080.893,0.537727864,0.840495190,-0.066457351,0.350077133,-0.294286357,-0.889292719,0.459735898,0.747234345,0.479878877
++3,7663,start,town,10,hidden,curve,9721,444.049,1831.281,0.546599249,0.836786727,0.031894111,-0.619270152,0.429565856,-0.657250070,0.896670223,0.279197874,0.343556485
++3,10008,end,town,10,hidden,curve,9895,556.275,1831.281,0.515730887,0.853716221,0.072043499,-0.619270152,0.429565856,-0.657250070,0.896670223,0.279197874,0.343556485
++3,10608,start,town,4,shows,seen,1679,556.275,1010.246,0.515730887,0.853716221,0.072043499,-0.852764665,0.503411435,0.139173819,0.613192037,0.789739194,0.017536562
++3,20684,start,town,10,hidden,curve,11305,975.177,1831.281,0.423286449,0.904961199,0.043287534,-0.584984801,0.309480429,-0.749676362,0.896670223,0.279197874,0.343556485
++5,5028,start,peak,23,hidden,curve,11564,689.396,2451.816,0.598800782,0.800826382,-0.010711171,-0.762765621,0.566162082,-0.312488567,0.840635692,0.167212836,0.515142215
++5,5028,start,town,10,hidden,ground,9287,689.396,1831.281,0.598800782,0.800826382,-0.010711171,-0.762765621,0.566162082,-0.312488567,0.896670223,0.279197874,0.343556485
++5,7124,end,peak,23,hidden,below-frame,11177,1297.470,2451.816,0.577941065,0.813614028,0.063374598,-0.762765621,0.566162082,-0.312488567,0.840635692,0.167212836,0.515142215
++5,7124,end,town,10,hidden,below-frame,9080,1297.470,1851.124,0.577941065,0.813614028,0.063374598,-0.762765621,0.566162082,-0.312488567,0.896670223,0.279197874,0.343556485
++5,7724,start,town,13,hidden,curve,9797,1297.470,895.813,0.577941065,0.813614028,0.063374598,0.430234688,-0.237780180,-0.870837929,0.075538710,0.797899531,0.598038663
++5,7724,start,town,14,shows,seen,5757,1297.470,1093.240,0.577941065,0.813614028,0.063374598,0.430234688,-0.237780180,-0.870837929,0.459735898,0.747234345,0.479878877
++5,23263,end,town,7,hidden,curve,11245,2100.921,867.065,0.588211703,0.786898543,-0.186541350,0.135311552,0.131649882,0.982017868,0.171702749,0.496678935,-0.850780936
++7,2361,start,town,4,shows,seen,315,555.625,972.425,0.603014443,0.796810711,0.038291933,-0.482643557,0.326196906,0.812804267,0.613192037,0.789739194,0.017536562
++7,4334,end,town,4,shows,seen,323,641.875,1023.368,0.598139150,0.800677248,0.033845253,-0.482643557,0.326196906,0.812804267,0.613192037,0.789739194,0.017536562
++7,4934,start,town,10,hidden,ground,8991,641.875,1831.281,0.598139150,0.800677248,0.033845253,-0.785512761,0.594129676,-0.173146269,0.896670223,0.279197874,0.343556485
++7,7068,end,peak,26,hidden,curve,11747,1558.794,1549.062,0.605411773,0.795750498,-0.016053985,-0.785512761,0.594129676,-0.173146269,0.980057878,0.038506579,0.194945633
++7,7068,end,town,10,hidden,below-frame,9234,1558.794,1844.305,0.605411773,0.795750498,-0.016053985,-0.785512761,0.594129676,-0.173146269,0.896670223,0.279197874,0.343556485
++7,7668,start,town,14,hidden,below-frame,6847,1558.794,1079.865,0.605411773,0.795750498,-0.016053985,0.407265473,-0.327053815,-0.852743008,0.459735898,0.747234345,0.479878877
++7,10004,end,town,14,hidden,ground,6757,672.386,1081.360,0.618755211,0.785562634,-0.005773865,0.407265473,-0.327053815,-0.852743008,0.459735898,0.747234345,0.479878877
++7,10004,end,town,4,shows,seen,317,672.386,1059.015,0.618755211,0.785562634,-0.005773865,0.407265473,-0.327053815,-0.852743008,0.613192037,0.789739194,0.017536562
++7,20504,start,town,14,hidden,ground,7470,468.320,1059.645,0.596787365,0.799690694,-0.065875912,0.380248592,-0.354151291,-0.854393277,0.459735898,0.747234345,0.479878877
++11,4929,start,peak,23,hidden,below-frame,10962,1082.587,2451.816,0.629276829,0.777027768,0.015444085,-0.738582341,0.604090284,-0.299284236,0.840635692,0.167212836,0.515142215
++11,4929,start,town,10,hidden,ground,8679,1082.587,1831.281,0.629276829,0.777027768,0.015444085,-0.738582341,0.604090284,-0.299284236,0.896670223,0.279197874,0.343556485
++11,6933,end,town,10,hidden,ground,9009,1059.746,1831.281,0.647053511,0.759824976,-0.063148704,-0.738582341,0.604090284,-0.299284236,0.896670223,0.279197874,0.343556485
++11,7533,start,town,14,hidden,below-frame,7598,1059.746,1110.039,0.647053511,0.759824976,-0.063148704,0.347545587,-0.367652283,-0.862579772,0.459735898,0.747234345,0.479878877
++11,7533,start,town,4,shows,seen,1206,1059.746,975.133,0.647053511,0.759824976,-0.063148704,0.347545587,-0.367652283,-0.862579772,0.613192037,0.789739194,0.017536562
++11,9673,end,town,14,hidden,ground,8086,572.011,1110.039,0.570514317,0.812963340,-0.116636278,0.347545587,-0.367652283,-0.862579772,0.459735898,0.747234345,0.479878877
++11,10273,start,town,4,shows,seen,1862,572.011,972.448,0.570514317,0.812963340,-0.116636278,-0.488374962,0.221635716,-0.844018664,0.613192037,0.789739194,0.017536562
++11,16483,start,town,14,shows,seen,5540,640.372,1082.477,0.551671070,0.830519440,0.076788610,0.294679432,-0.107952864,-0.949478916,0.459735898,0.747234345,0.479878877
++11,19393,end,town,14,shows,seen,5747,542.202,1082.477,0.508060875,0.859229540,0.059989537,0.294679432,-0.107952864,-0.949478916,0.459735898,0.747234345,0.479878877
++13,2324,start,town,4,shows,seen,567,417.613,972.277,0.595982028,0.801052612,0.055858166,-0.478537462,0.298448012,0.825790943,0.613192037,0.789739194,0.017536562
++13,12794,end,town,4,shows,seen,2041,457.526,934.208,0.482595696,0.875529421,0.023444128,-0.836865938,0.453057305,0.307236846,0.613192037,0.789739194,0.017536562
++17,7814,start,peak,23,hidden,curve,10713,491.046,2451.816,0.590036131,0.801288749,0.098963151,-0.542152727,0.484048785,-0.686853110,0.840635692,0.167212836,0.515142215
++17,7814,start,town,10,hidden,ground,8673,491.046,1831.281,0.590036131,0.801288749,0.098963151,-0.542152727,0.484048785,-0.686853110,0.896670223,0.279197874,0.343556485
++17,10123,end,peak,23,hidden,curve,11617,949.938,2451.816,0.386003160,0.869525854,0.308101200,-0.542152727,0.484048785,-0.686853110,0.840635692,0.167212836,0.515142215
++17,10123,end,town,12,hidden,curve,8865,949.938,1245.383,0.386003160,0.869525854,0.308101200,-0.542152727,0.484048785,-0.686853110,0.535828118,0.391324419,0.748166711
++17,10123,end,town,14,shows,seen,2919,949.938,1059.645,0.386003160,0.869525854,0.308101200,-0.542152727,0.484048785,-0.686853110,0.459735898,0.747234345,0.479878877
++17,10723,start,town,13,shows,seen,5661,949.938,889.408,0.386003160,0.869525854,0.308101200,0.776116021,-0.125572819,-0.617960669,0.075538710,0.797899531,0.598038663
++17,13203,end,town,13,hidden,ground,5543,166.228,889.408,0.416241183,0.838165763,0.352450608,0.776116021,-0.125572819,-0.617960669,0.075538710,0.797899531,0.598038663
++17,16477,end,peak,23,hidden,below-frame,10612,985.832,2451.816,0.313424262,0.754586811,0.576510170,-0.841778481,0.501761292,-0.199109505,0.840635692,0.167212836,0.515142215
++17,16477,end,town,10,hidden,below-frame,10556,985.832,1859.861,0.313424262,0.754586811,0.576510170,-0.841778481,0.501761292,-0.199109505,0.896670223,0.279197874,0.343556485
++17,16477,end,town,12,shows,seen,6041,985.832,1245.383,0.313424262,0.754586811,0.576510170,-0.841778481,0.501761292,-0.199109505,0.535828118,0.391324419,0.748166711
++17,17077,start,town,14,shows,seen,2291,985.832,1059.645,0.313424262,0.754586811,0.576510170,-0.882878797,0.007984585,0.469533041,0.459735898,0.747234345,0.479878877
++17,19904,end,town,10,hidden,below-frame,10032,1265.202,1831.281,0.342436245,0.695140840,0.632073279,-0.882878797,0.007984585,0.469533041,0.896670223,0.279197874,0.343556485
++17,20504,start,town,13,shows,seen,3768,1265.202,876.888,0.342436245,0.695140840,0.632073279,0.779799934,-0.585536974,0.221491570,0.075538710,0.797899531,0.598038663
++23,2324,start,town,4,shows,seen,109,535.868,971.277,0.608659170,0.793076162,0.023753212,-0.506587200,0.365399117,0.780930787,0.613192037,0.789739194,0.017536562
++23,13754,start,town,10,hidden,below-frame,10003,668.189,1872.577,0.576201995,0.814273130,-0.070360002,-0.726825473,0.471138810,-0.499752892,0.896670223,0.279197874,0.343556485
++23,16998,start,town,4,shows,seen,1628,306.358,974.435,0.514859808,0.855339223,0.057569012,-0.821282491,0.472876523,0.319190951,0.613192037,0.789739194,0.017536562
++23,23594,end,peak,22,hidden,curve,12401,1090.277,2453.454,0.522022556,0.851812439,-0.043680890,0.671380452,-0.378781605,0.637002971,-0.222449502,0.788746437,-0.573057830
+diff --git a/sim/world/landmarks.gd b/sim/world/landmarks.gd
+index 4bf1c6a..01fdcc9 100644
+--- a/sim/world/landmarks.gd
++++ b/sim/world/landmarks.gd
+@@ -214,3 +214,73 @@ static func inView(S: SimState, eye: Array, eyeAlt: float) -> Array:
+ 		if d <= seen or horizonOverride == 0:
+ 			out.append({"kind": "peak", "id": P.n + k, "q": [q[0], q[1], q[2]], "rad": foot, "count": 0, "top": h, "seenTo": seen})
+ 	return out
++
++
++## ===== The picture's sight (World, 2026-12-17; Game Design rulings-2026-12-15 section 4.3: World's sight is brought to the picture) =====
++## inView asks from the player's point, about the bearing, at the player's height. The picture is taken from a lens: toward the viewer from the fight and a little over it, 30 degrees tall, looking a little down. So a landmark
++## the picture shows is one whose top is over the ground and the curve from the lens and inside the frame's bottom edge. sees() asks that; inSight() is inView's list cut by it. Pure reads, nothing written, no RNG.
++## The ground is the bake's (WorldField.heightBake) with the sea at 0: the drawn ground without a fight's marks. Numbers: data/biomes/landmarks.json "lens".
++
++
++## The lens: its point on the planet (a unit vector) and its height over sea level, for the player's point M, the line's normal N (toward the viewer; DirSwing._frame's) and the pair's height.
++static func lens(R: float, M: Array, N: Array, eyeAlt: float) -> Dictionary:
++	var c: Dictionary = data().get("lens", {})
++	var a: float = float(c.get("back", 1400.0)) / R
++	var ca: float = SimDetMath.cos(a)
++	var sa: float = SimDetMath.sin(a)
++	return {"q": [M[0] * ca + N[0] * sa, M[1] * ca + N[1] * sa, M[2] * ca + N[2] * sa], "alt": maxf(eyeAlt, 0.0) + float(c.get("rise", 105.0))}
++
++
++## Does the picture show landmark L (an inView entry: q and top)? {"shows": bool, "why": "" when it shows, else "frame" (below the frame's bottom edge) or "ground" (the ground or the curve between hides its top), "elev": degrees}.
++## Tests the top's elevation from the lens against the frame's bottom edge, then the straight line from the lens to the top against the ground along the great circle between.
++static func sees(S: SimState, M: Array, N: Array, eyeAlt: float, L: Dictionary) -> Dictionary:
++	if S.frame == null:
++		return {"shows": false, "why": "ground", "elev": 0.0}
++	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
++	var R: float = P.R
++	var c: Dictionary = data().get("lens", {})
++	var ln: Dictionary = lens(R, M, N, eyeAlt)
++	var lq: Array = ln.q
++	var q: Array = L.q
++	var rl: float = R + float(ln.alt)
++	var rt: float = R + float(L.top)
++	var delta: float = WorldPlanet.acosf(clampf(lq[0] * q[0] + lq[1] * q[1] + lq[2] * q[2], -1.0, 1.0))
++	if delta < 1.0e-5:
++		return {"shows": true, "why": "", "elev": 90.0}
++	var cd: float = SimDetMath.cos(delta)
++	var sd: float = SimDetMath.sin(delta)
++	var elev: float = WorldPlanet.atan2f(rt * cd - rl, rt * sd) * 180.0 / SimMathx.PI
++	var bottom: float = float(c.get("pitchDeg", -6.0)) - float(c.get("vFovDeg", 30.0)) * 0.5 + float(c.get("bottomMarginDeg", 1.0))
++	if elev < bottom:
++		return {"shows": false, "why": "frame", "elev": elev}
++	var clear: float = float(c.get("clear", 40.0))
++	var n: int = clampi(int(delta * R / float(c.get("step", 200.0))), 8, int(c.get("maxSamples", 80)))
++	var bx: float = rt * cd
++	var by: float = rt * sd
++	for k in range(1, n):
++		var t: float = float(k) / float(n)
++		var px: float = rl + t * (bx - rl)
++		var py: float = t * by
++		var al: float = WorldPlanet.atan2f(py, px)
++		var w0: float = SimDetMath.sin(delta - al) / sd
++		var w1: float = SimDetMath.sin(al) / sd
++		var gx: float = lq[0] * w0 + q[0] * w1
++		var gy: float = lq[1] * w0 + q[1] * w1
++		var gz: float = lq[2] * w0 + q[2] * w1
++		var gl: float = sqrt(gx * gx + gy * gy + gz * gz)
++		var g: float = maxf(WorldField.heightBake(P, gx / gl, gy / gl, gz / gl), 0.0)
++		if sqrt(px * px + py * py) - R < g + clear:
++			return {"shows": false, "why": "ground", "elev": elev}
++	return {"shows": true, "why": "", "elev": elev}
++
++
++## inView's landmarks (asked from the player's point M, the pair's height) that the picture shows, each with its elevation from the lens added ("elev"), in inView's order.
++static func inSight(S: SimState, M: Array, N: Array, eyeAlt: float) -> Array:
++	var out: Array = []
++	for L in inView(S, M, eyeAlt):
++		var r: Dictionary = sees(S, M, N, eyeAlt, L)
++		if r.shows:
++			var e: Dictionary = L.duplicate()
++			e["elev"] = r.elev
++			out.append(e)
++	return out
+diff --git a/sim/world/tools/landmarks_sight_check.gd b/sim/world/tools/landmarks_sight_check.gd
+new file mode 100644
+index 0000000..e1b9f9a
+--- /dev/null
++++ b/sim/world/tools/landmarks_sight_check.gd
+@@ -0,0 +1,126 @@
++extends "res://sim/world/tools/check_base.gd"
++## The picture's sight (WorldLandmarks.sees and inSight; Game Design rulings-2026-12-15 section 4.3; Rendering's inview-check): does World's test agree with the picture on whether a landmark shows? Ends on "LANDMARKS SIGHT: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/landmarks_sight_check.gd [-- --negative-control]
++## The truth is Rendering's 51 in-lens entries of the 128 replayed views (docs/rendering/runs/53208ba72/inview-check/tally.txt, with Encounter's views.csv), copied with their inputs into docs/world/runs/landmarks-sight/cases.csv:
++## 19 show in the picture; 11 are hidden by the curve, 11 by the ground between and 10 by the frame's bottom edge. Rows: at least 90% agree with no false "shows"; every near landmark shows; raising a top never hides it
++## and lowering a hidden one never shows it; a call writes nothing and answers the same twice; inSight is inView's list cut by sees.
++## The negative control takes the ground test and the frame's edge out: the agreement row must fail.
++
++const CASES: String = "res://docs/world/runs/landmarks-sight/cases.csv"
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _load() -> Array:
++	var out: Array = []
++	var lines: PackedStringArray = FileAccess.get_file_as_string(CASES).split("\n")
++	var head: PackedStringArray = lines[0].split(",")
++	for i in range(1, lines.size()):
++		if lines[i].strip_edges() == "":
++			continue
++		var f: PackedStringArray = lines[i].split(",")
++		var r: Dictionary = {}
++		for k in range(head.size()):
++			r[head[k]] = f[k]
++		out.append(r)
++	return out
++
++
++func _ask(S: SimState, r: Dictionary, dTop: float = 0.0) -> Dictionary:
++	return WorldLandmarks.sees(S, [float(r.Mx), float(r.My), float(r.Mz)], [float(r.Nx), float(r.Ny), float(r.Nz)], float(r.eye_alt), {"q": [float(r.qx), float(r.qy), float(r.qz)], "top": float(r.top) + dTop})
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	var cases: Array = _load()
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "planetSize": "small"})
++	if control:
++		var c: Dictionary = WorldLandmarks.data().lens
++		c.clear = -1.0e9
++		c.bottomMarginDeg = -90.0
++	var before: String = str(SimHash.stateHash(S).gameplay)
++
++	print("the picture's 51 entries (%d read)" % cases.size())
++	var agree: int = 0
++	var falseShow: int = 0
++	var nearN: int = 0
++	var nearShown: int = 0
++	var shows: int = 0
++	var byWhy: Dictionary = {}
++	var first: Array = []
++	for r in cases:
++		var got: Dictionary = _ask(S, r)
++		first.append(got.shows)
++		var truth: bool = r.truth == "shows"
++		shows += 1 if truth else 0
++		if got.shows == truth:
++			agree += 1
++		elif got.shows:
++			falseShow += 1
++			print("      FALSE SHOW: seed %s tick %s %s %s %s (the picture: %s), %.1f degrees" % [r.seed, r.tick, r.view, r.kind, r.id, r.why, got.elev])
++		else:
++			print("      hidden but shown in the picture: seed %s tick %s %s %s %s, %s (%.1f degrees)" % [r.seed, r.tick, r.view, r.kind, r.id, got.why, got.elev])
++		if float(r.dM) < 3000.0:
++			nearN += 1
++			nearShown += 1 if got.shows else 0
++		if not truth:
++			byWhy[r.why] = int(byWhy.get(r.why, 0)) + (1 if not got.shows else 0)
++	ok(cases.size() == 51 and agree * 10 >= cases.size() * 9 and falseShow == 0, "agrees with the picture on %d of %d entries (at least 90%%), %d false shows; the hidden ones caught by what the picture says hid them: %s" % [agree, cases.size(), falseShow, str(byWhy)])
++	ok(nearN >= 10 and nearShown == nearN, "every landmark under 3,000 units from the player shows: %d of %d" % [nearShown, nearN])
++
++	var up: int = 0
++	var down: int = 0
++	var shown: int = 0
++	var hid: int = 0
++	for i in range(cases.size()):
++		var r: Dictionary = cases[i]
++		if first[i]:
++			shown += 1
++			up += 1 if _ask(S, r, 600.0).shows else 0
++		else:
++			hid += 1
++			down += 0 if _ask(S, r, -600.0).shows else 1
++	ok(shown > 10 and hid > 10 and up == shown and down == hid, "monotone in the top: raising a shown landmark by 600 shows it still (%d of %d), lowering a hidden one by 600 hides it still (%d of %d)" % [up, shown, down, hid])
++
++	var same: int = 0
++	for i in range(cases.size()):
++		same += 1 if _ask(S, cases[i]).shows == first[i] else 0
++	ok(same == cases.size() and str(SimHash.stateHash(S).gameplay) == before, "pure: the same answers a second time (%d of %d) and the match's hash unmoved by %d asks" % [same, cases.size(), 2 * cases.size() + 2 * (shown + hid)])
++
++	var r0: Dictionary = cases[1]
++	var M: Array = [float(r0.Mx), float(r0.My), float(r0.Mz)]
++	var N: Array = [float(r0.Nx), float(r0.Ny), float(r0.Nz)]
++	var all: Array = WorldLandmarks.inView(S, M, float(r0.eye_alt))
++	var cut: Array = WorldLandmarks.inSight(S, M, N, float(r0.eye_alt))
++	var ids: Dictionary = {}
++	var subset: bool = true
++	var hasElev: bool = true
++	for e in cut:
++		ids[e.id] = true
++		hasElev = hasElev and e.has("elev")
++	var agreeCut: bool = true
++	for e in all:
++		agreeCut = agreeCut and (WorldLandmarks.sees(S, M, N, float(r0.eye_alt), e).shows == ids.has(e.id))
++	for e in cut:
++		var found: bool = false
++		for f in all:
++			found = found or f.id == e.id
++		subset = subset and found
++	ok(not all.is_empty() and subset and hasElev and agreeCut and cut.size() <= all.size(), "inSight is inView's list cut by sees (%d of %d kept, each with its elevation)" % [cut.size(), all.size()])
++	SimCore.dispose(S)
++
++	WorldPin.arena()   # the hand-made arena: data/biomes/world.json plays a planet by default now; WorldPin sets the mode in memory
++	var H := SimCore.createSim()
++	SimCore.newMatch(H, 1, {"p1": false, "p2": false}, {"horde": false, "intro": false})
++	ok(not WorldLandmarks.sees(H, M, N, 500.0, {"q": [1.0, 0.0, 0.0], "top": 900.0}).shows and WorldLandmarks.inSight(H, M, N, 500.0).is_empty(), "the hand-made world has no planet to see over: nothing shows")
++	SimCore.dispose(H)
++	print("LANDMARKS SIGHT: %d check(s) failed" % bad)
++	end_check(1 if bad > 0 else 0)
+diff --git a/sim/world/tools/landmarks_sight_check.gd.uid b/sim/world/tools/landmarks_sight_check.gd.uid
+new file mode 100644
+index 0000000..c0b6ae4
+--- /dev/null
++++ b/sim/world/tools/landmarks_sight_check.gd.uid
+@@ -0,0 +1 @@
++uid://cmv6iijwl853w
+diff --git a/tools/schemas/biomes-landmarks.schema.json b/tools/schemas/biomes-landmarks.schema.json
+index 9e4e32f..53c8623 100644
+--- a/tools/schemas/biomes-landmarks.schema.json
++++ b/tools/schemas/biomes-landmarks.schema.json
+@@ -8,7 +8,8 @@
+     "schema",
+     "_about",
+     "peaks",
+-    "sight"
++    "sight",
++    "lens"
+   ],
+   "additionalProperties": false,
+   "properties": {
+@@ -47,6 +48,58 @@
+         }
+       }
+     },
++    "lens": {
++      "type": "object",
++      "required": [
++        "back",
++        "rise",
++        "pitchDeg",
++        "vFovDeg",
++        "bottomMarginDeg",
++        "clear",
++        "step",
++        "maxSamples"
++      ],
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": {
++          "type": "string"
++        }
++      },
++      "properties": {
++        "back": {
++          "type": "number",
++          "minimum": 0
++        },
++        "rise": {
++          "type": "number"
++        },
++        "pitchDeg": {
++          "type": "number",
++          "minimum": -90,
++          "maximum": 90
++        },
++        "vFovDeg": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 180
++        },
++        "bottomMarginDeg": {
++          "type": "number"
++        },
++        "clear": {
++          "type": "number"
++        },
++        "step": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "maxSamples": {
++          "type": "integer",
++          "minimum": 8
++        }
++      }
++    },
+     "sight": {
+       "type": "object",
+       "required": [
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 0c02249..67175bd 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -19,6 +19,7 @@
+     "lake_pool_check",
+     "size_check",
+     "landmarks_check",
++    "landmarks_sight_check",
+     "overlap_check",
+     "town_cache_key_check",
+     "crater_flatten_check",
+@@ -137,6 +138,7 @@
+     "lake_pool_check": 215,
+     "size_check": 118,
+     "landmarks_check": 126,
++    "landmarks_sight_check": 40,
+     "overlap_check": 245,
+     "town_cache_key_check": 133,
+     "crater_flatten_check": 33,

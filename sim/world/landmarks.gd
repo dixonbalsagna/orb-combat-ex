@@ -214,3 +214,73 @@ static func inView(S: SimState, eye: Array, eyeAlt: float) -> Array:
 		if d <= seen or horizonOverride == 0:
 			out.append({"kind": "peak", "id": P.n + k, "q": [q[0], q[1], q[2]], "rad": foot, "count": 0, "top": h, "seenTo": seen})
 	return out
+
+
+## ===== The picture's sight (World, 2026-12-17; Game Design rulings-2026-12-15 section 4.3: World's sight is brought to the picture) =====
+## inView asks from the player's point, about the bearing, at the player's height. The picture is taken from a lens: toward the viewer from the fight and a little over it, 30 degrees tall, looking a little down. So a landmark
+## the picture shows is one whose top is over the ground and the curve from the lens and inside the frame's bottom edge. sees() asks that; inSight() is inView's list cut by it. Pure reads, nothing written, no RNG.
+## The ground is the bake's (WorldField.heightBake) with the sea at 0: the drawn ground without a fight's marks. Numbers: data/biomes/landmarks.json "lens".
+
+
+## The lens: its point on the planet (a unit vector) and its height over sea level, for the player's point M, the line's normal N (toward the viewer; DirSwing._frame's) and the pair's height.
+static func lens(R: float, M: Array, N: Array, eyeAlt: float) -> Dictionary:
+	var c: Dictionary = data().get("lens", {})
+	var a: float = float(c.get("back", 1400.0)) / R
+	var ca: float = SimDetMath.cos(a)
+	var sa: float = SimDetMath.sin(a)
+	return {"q": [M[0] * ca + N[0] * sa, M[1] * ca + N[1] * sa, M[2] * ca + N[2] * sa], "alt": maxf(eyeAlt, 0.0) + float(c.get("rise", 105.0))}
+
+
+## Does the picture show landmark L (an inView entry: q and top)? {"shows": bool, "why": "" when it shows, else "frame" (below the frame's bottom edge) or "ground" (the ground or the curve between hides its top), "elev": degrees}.
+## Tests the top's elevation from the lens against the frame's bottom edge, then the straight line from the lens to the top against the ground along the great circle between.
+static func sees(S: SimState, M: Array, N: Array, eyeAlt: float, L: Dictionary) -> Dictionary:
+	if S.frame == null:
+		return {"shows": false, "why": "ground", "elev": 0.0}
+	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
+	var R: float = P.R
+	var c: Dictionary = data().get("lens", {})
+	var ln: Dictionary = lens(R, M, N, eyeAlt)
+	var lq: Array = ln.q
+	var q: Array = L.q
+	var rl: float = R + float(ln.alt)
+	var rt: float = R + float(L.top)
+	var delta: float = WorldPlanet.acosf(clampf(lq[0] * q[0] + lq[1] * q[1] + lq[2] * q[2], -1.0, 1.0))
+	if delta < 1.0e-5:
+		return {"shows": true, "why": "", "elev": 90.0}
+	var cd: float = SimDetMath.cos(delta)
+	var sd: float = SimDetMath.sin(delta)
+	var elev: float = WorldPlanet.atan2f(rt * cd - rl, rt * sd) * 180.0 / SimMathx.PI
+	var bottom: float = float(c.get("pitchDeg", -6.0)) - float(c.get("vFovDeg", 30.0)) * 0.5 + float(c.get("bottomMarginDeg", 1.0))
+	if elev < bottom:
+		return {"shows": false, "why": "frame", "elev": elev}
+	var clear: float = float(c.get("clear", 40.0))
+	var n: int = clampi(int(delta * R / float(c.get("step", 200.0))), 8, int(c.get("maxSamples", 80)))
+	var bx: float = rt * cd
+	var by: float = rt * sd
+	for k in range(1, n):
+		var t: float = float(k) / float(n)
+		var px: float = rl + t * (bx - rl)
+		var py: float = t * by
+		var al: float = WorldPlanet.atan2f(py, px)
+		var w0: float = SimDetMath.sin(delta - al) / sd
+		var w1: float = SimDetMath.sin(al) / sd
+		var gx: float = lq[0] * w0 + q[0] * w1
+		var gy: float = lq[1] * w0 + q[1] * w1
+		var gz: float = lq[2] * w0 + q[2] * w1
+		var gl: float = sqrt(gx * gx + gy * gy + gz * gz)
+		var g: float = maxf(WorldField.heightBake(P, gx / gl, gy / gl, gz / gl), 0.0)
+		if sqrt(px * px + py * py) - R < g + clear:
+			return {"shows": false, "why": "ground", "elev": elev}
+	return {"shows": true, "why": "", "elev": elev}
+
+
+## inView's landmarks (asked from the player's point M, the pair's height) that the picture shows, each with its elevation from the lens added ("elev"), in inView's order.
+static func inSight(S: SimState, M: Array, N: Array, eyeAlt: float) -> Array:
+	var out: Array = []
+	for L in inView(S, M, eyeAlt):
+		var r: Dictionary = sees(S, M, N, eyeAlt, L)
+		if r.shows:
+			var e: Dictionary = L.duplicate()
+			e["elev"] = r.elev
+			out.append(e)
+	return out

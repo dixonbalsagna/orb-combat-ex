@@ -1,0 +1,42 @@
+World's sight brought to the picture (2026-12-17). Scratch tree of HEAD cd2b3c3a1 plus landmarks-sight.patch. One Godot job at a time, nice 10, a new data folder each.
+
+== the check, with the numbers shipped (lens back 1400, rise 105, clear 40)
+  ok   agrees with the picture on 51 of 51 entries (at least 90%), 0 false shows; the hidden ones caught by what the picture says hid them: { "ground": 11, "curve": 11, "below-frame": 10 }
+  ok   every landmark under 3,000 units from the player shows: 13 of 13
+  ok   monotone in the top: raising a shown landmark by 600 shows it still (19 of 19), lowering a hidden one by 600 hides it still (32 of 32)
+  ok   pure: the same answers a second time (51 of 51) and the match's hash unmoved by 204 asks
+  ok   inSight is inView's list cut by sees (1 of 4 kept, each with its elevation)
+  ok   the hand-made world has no planet to see over: nothing shows
+LANDMARKS SIGHT: 0 check(s) failed
+
+== its negative control (the ground test and the frame's edge taken out)
+  FAIL agrees with the picture on 19 of 51 entries (at least 90%), 32 false shows; the hidden ones caught by what the picture says hid them: { "ground": 0, "curve": 0, "below-frame": 0 }
+  ok   every landmark under 3,000 units from the player shows: 13 of 13
+  FAIL monotone in the top: raising a shown landmark by 600 shows it still (51 of 51), lowering a hidden one by 600 hides it still (0 of 0)
+  ok   pure: the same answers a second time (51 of 51) and the match's hash unmoved by 204 asks
+  ok   inSight is inView's list cut by sees (4 of 4 kept, each with its elevation)
+  ok   the hand-made world has no planet to see over: nothing shows
+LANDMARKS SIGHT: 2 check(s) failed
+
+== a fault put back in the data, one at a time (rows that fail)
+-- clear
+  FAIL agrees with the picture on 36 of 51 entries (at least 90%), 15 false shows; the hidden ones caught by what the picture says hid them: { "ground": 0, "curve": 8, "below-frame": 9 }
+-- margin
+  FAIL agrees with the picture on 50 of 51 entries (at least 90%), 1 false shows; the hidden ones caught by what the picture says hid them: { "ground": 11, "curve": 11, "below-frame": 9 }
+-- back
+  FAIL agrees with the picture on 44 of 51 entries (at least 90%), 7 false shows; the hidden ones caught by what the picture says hid them: { "ground": 9, "curve": 10, "below-frame": 6 }
+(clear: -1e9, the ground test off; margin: -90, the frame's edge off; back: 0, the lens at the player)
+
+== the same 51 entries through the function by hand, other numbers (agree of 51, false shows):
+b1400_105_0: back 1400.0 rise 105.0 clear 0.0: 51 of 51 agree (100.0%), 0 false shows, 0 false hides
+b1400_105_100: back 1400.0 rise 105.0 clear 100.0: 50 of 51 agree (98.0%), 0 false shows, 1 false hides
+b1400_0_40: back 1400.0 rise 0.0 clear 40.0: 50 of 51 agree (98.0%), 0 false shows, 1 false hides
+b1400_250_40: back 1400.0 rise 250.0 clear 40.0: 51 of 51 agree (100.0%), 0 false shows, 0 false hides
+b1200_105_40: back 1200.0 rise 105.0 clear 40.0: 51 of 51 agree (100.0%), 0 false shows, 0 false hides
+b1400_105_40: back 1400.0 rise 105.0 clear 40.0: 51 of 51 agree (100.0%), 0 false shows, 0 false hides
+a1800: back 1800.0 rise 105.0 clear 40.0: 50 of 51 agree (98.0%), 0 false shows, 1 false hides
+a2200: back 2200.0 rise 105.0 clear 40.0: 49 of 51 agree (96.1%), 0 false shows, 2 false hides
+
+== warm cost: warm second pass (last seed only): 4 entries, 1.2 ms an entry (4 entries of the last seed)
+
+== world-checks --verify, validate.js, the horde lint, parity.gd (exit 0), landmarks_check (exit 0): run on the patched tree

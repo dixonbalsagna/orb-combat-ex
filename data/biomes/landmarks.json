@@ -10,5 +10,16 @@
   "sight": {
     "farDraw": 120000.0,
     "topBound": 12000.0
+  },
+  "lens": {
+    "_about": "The picture's lens as World can know it (Rendering's inview-check, 2026-12-17: 51 views, the camera of 53208ba72). back: how far toward the viewer the camera stands from the player's point, in units. rise: how far over the player's height. pitchDeg: the camera's axis, down is negative; vFovDeg: its frame's height. The frame's bottom edge is pitchDeg less half vFovDeg, and bottomMarginDeg is how far inside it a landmark's top must stand. clear: how far a sight line must stand over the ground it crosses. step: the distance between ground samples along it, maxSamples their most. Read by WorldLandmarks.sees and inSight only.",
+    "back": 1400.0,
+    "rise": 105.0,
+    "pitchDeg": -6.0,
+    "vFovDeg": 30.0,
+    "bottomMarginDeg": 1.0,
+    "clear": 40.0,
+    "step": 200.0,
+    "maxSamples": 80
   }
 }

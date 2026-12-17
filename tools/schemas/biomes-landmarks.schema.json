@@ -8,7 +8,8 @@
     "schema",
     "_about",
     "peaks",
-    "sight"
+    "sight",
+    "lens"
   ],
   "additionalProperties": false,
   "properties": {
@@ -44,6 +45,58 @@
         "footprint": {
           "type": "number",
           "exclusiveMinimum": 0
+        }
+      }
+    },
+    "lens": {
+      "type": "object",
+      "required": [
+        "back",
+        "rise",
+        "pitchDeg",
+        "vFovDeg",
+        "bottomMarginDeg",
+        "clear",
+        "step",
+        "maxSamples"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "back": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rise": {
+          "type": "number"
+        },
+        "pitchDeg": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "vFovDeg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180
+        },
+        "bottomMarginDeg": {
+          "type": "number"
+        },
+        "clear": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxSamples": {
+          "type": "integer",
+          "minimum": 8
         }
       }
     },
