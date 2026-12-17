@@ -1,0 +1,211 @@
+diff --git a/data/dev/dials.json b/data/dev/dials.json
+index c6d240b18..da2bd6f9f 100644
+--- a/data/dev/dials.json
++++ b/data/dev/dials.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "dev.dials/1",
+-  "_note": "Orb's three dials, for their own copy only (the developer keys, dev_keys on; tools/dev-dials park). Each dial has three steps; a press moves to the next, Shift goes back, the step shows on the screen and in the report's Settings line. 'start' is the step a match begins on. A dial that is never pressed changes nothing. Tools owns the file; the numbers are the owners': arrival (Game Design), top_speed and lunge (Camera).",
++  "_note": "Orb's five dials, for their own copy only (the developer keys, dev_keys on; tools/dev-dials park). Each dial has three steps; a press moves to the next, Shift goes back, the step shows on the screen and in the report's Settings line. 'start' is the step a match begins on. A dial that is never pressed changes nothing. Tools owns the file; the numbers are the owners': arrival (Game Design), top_speed, lunge, horizon and cap (Camera).",
+   "dials": {
+     "arrival": {
+       "key": "F5",
+@@ -34,6 +34,28 @@
+         { "label": "the new one", "mode": 1 },
+         { "label": "the gentler one", "mode": 2 }
+       ]
++    },
++    "horizon": {
++      "key": "Ctrl+F5",
++      "label": "TILT: GROUND KEPT",
++      "start": 2,
++      "_horizon": "split_rig.ht_horizon (Camera's height tilt, docs/camera/pending/height-tilt; it does nothing while data/camera/swing.json pieces.heightTilt is off): where the horizon is held, as a share of the picture's height measured from the top. A bigger number puts the horizon lower, so less ground stays at the bottom and the picture tips less. Camera's three: 0.80, 0.85 (where it starts), 0.90.",
++      "steps": [
++        { "label": "more ground (horizon at 0.80)", "value": 0.80 },
++        { "label": "as the tilt starts (horizon at 0.85)", "value": 0.85 },
++        { "label": "less ground (horizon at 0.90)", "value": 0.90 }
++      ]
++    },
++    "cap": {
++      "key": "Ctrl+F4",
++      "label": "TILT: MOST IT TIPS",
++      "start": 2,
++      "_cap": "split_rig.ht_cap (Camera's height tilt; it does nothing while pieces.heightTilt is off): the most the picture may tip down flying up, in degrees; 0 would turn the tilt off and is not a step. Camera's three: 12, 15 (where it starts), 22.5. A larger cap keeps ground in the picture higher up (the highest held height with ground in view: 25, 30 and 50 body heights on the small planet, 40, 50 and 80 on the standard one).",
++      "steps": [
++        { "label": "12 degrees", "degrees": 12 },
++        { "label": "15 degrees", "degrees": 15 },
++        { "label": "22.5 degrees", "degrees": 22.5 }
++      ]
+     }
+   }
+ }
+diff --git a/docs/tools/dev-dials.md b/docs/tools/dev-dials.md
+index d3ccb5655..a4cd5baf2 100644
+--- a/docs/tools/dev-dials.md
++++ b/docs/tools/dev-dials.md
+@@ -1,4 +1,4 @@
+-# Orb's three dials (for your own copy)
++# Orb's five dials (for your own copy)
+ 
+ Made with AI assistance. These work only in a copy that has the extra keys on (your own copy does). Press a key and the step shows at the top of the picture for a few seconds, in yellow. **Shift with the key goes one step back.** Each has three steps and goes round.
+ 
+@@ -7,9 +7,12 @@ Made with AI assistance. These work only in a copy that has the extra keys on (y
+ | **F5** | How fast a new enemy comes in after you knock one down, and how long the gap is | 1 as it was on 13 December (quick refill, a streak in) / **2 as the game's own file says** (where it starts) / 3 slower (a longer gap, a gentler entrance) |
+ | **F12** | The most the picture may move while a fight is on | **1 as it is now** (where it starts) / 2 one step lower / 3 two steps lower |
+ | **Ctrl + F12** | How the picture follows your lunge | **1 today's** (where it starts) / 2 the new one: it lets you travel further before it moves, then starts early and gently / 3 the gentler one |
++| **Ctrl + F5** | Flying up: how much ground the picture keeps along the bottom (the height tilt) | 1 more ground, about a fifth of the picture / **2 about a sixth** (where it starts) / 3 less ground, about a tenth, and the picture tips less |
++| **Ctrl + F4** | Flying up: the most the picture may tip down (the height tilt) | 1 a smaller tip, 12 degrees / **2 15 degrees** (where it starts) / 3 a bigger tip, 22.5 degrees: ground stays in the picture much higher up |
+ 
+-- **F3** shows all three at any time ("dials: ...").
++- **F3** shows all five at any time ("dials: ...").
+ - When you send in a report, its Settings line names every dial that is not on its starting step (for example `dial_arrival=3`), so we know what you were playing.
+ - **F5 changes the fight itself, not just the picture.** A match played with F5 off its starting step still gives its report file (F9, Save this match), but the file says `"replayExact": false`: its replay would not play back. Put F5 back to step 2 before a network test: in a network match it goes back by itself and does nothing.
+-- F12 and Ctrl + F12 only change the picture. If a step says "this build's camera has no such switch yet", that part of the game isn't in your copy yet and the key does nothing.
+-- None of the three makes the picture flash or cut, so they work with Reduce flashing on.
++- **The two tilt dials (Ctrl + F5, Ctrl + F4) do something only while the height tilt is on** (your own copy has it on). Fly up and watch the ground: each press changes where the picture settles. Ctrl + F4 took the place of a second way to press F4 (the feed), which did the same as F4 alone.
++- F12, Ctrl + F12, Ctrl + F5 and Ctrl + F4 only change the picture. If a step says "this build's camera has no such switch yet", that part of the game isn't in your copy yet and the key does nothing.
++- None of the five makes the picture flash or cut, so they work with Reduce flashing on.
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 525c10928..41cfcd267 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318525,6 +318525,38 @@
+         "pointer": "/dials/lunge/steps/1/mode"
+       }
+     },
++    {
++      "id": "dev-dials-horizon-value-over",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/dials/horizon/steps/2/value": 1.2
++          },
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/dials/horizon/steps/2/value"
++      }
++    },
++    {
++      "id": "dev-dials-cap-degrees-zero",
++      "schema": "dev-dials.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/dials/cap/steps/0/degrees": 0
++          },
++          "file": "data/dev/dials.json"
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/dials/cap/steps/0/degrees"
++      }
++    },
+     {
+       "id": "dev-dials-top-speed-negative",
+       "schema": "dev-dials.schema.json",
+diff --git a/tools/schemas/dev-dials.schema.json b/tools/schemas/dev-dials.schema.json
+index 28aee8f0e..d3cf99d97 100644
+--- a/tools/schemas/dev-dials.schema.json
++++ b/tools/schemas/dev-dials.schema.json
+@@ -2,7 +2,7 @@
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "$id": "meridian/dev-dials",
+   "title": "dev.dials/1",
+-  "description": "data/dev/dials.json: the three dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
++  "description": "data/dev/dials.json: the five dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+@@ -13,7 +13,7 @@
+       "type": "object",
+       "patternProperties": { "^_": {} },
+       "additionalProperties": false,
+-      "required": ["arrival", "top_speed", "lunge"],
++      "required": ["arrival", "top_speed", "lunge", "horizon", "cap"],
+       "properties": {
+         "arrival": {
+           "type": "object",
+@@ -93,6 +93,58 @@
+               }
+             }
+           }
++        },
++        "horizon": {
++          "type": "object",
++          "patternProperties": { "^_": {} },
++          "additionalProperties": false,
++          "required": ["key", "label", "start", "steps"],
++          "properties": {
++            "key": { "type": "string", "minLength": 1 },
++            "label": { "type": "string", "minLength": 1 },
++            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
++            "steps": {
++              "type": "array",
++              "minItems": 3,
++              "maxItems": 3,
++              "items": {
++                "type": "object",
++                "patternProperties": { "^_": {} },
++                "additionalProperties": false,
++                "required": ["label", "value"],
++                "properties": {
++                  "label": { "type": "string", "minLength": 1 },
++                  "value": { "type": "number", "minimum": 0.5, "maximum": 0.99 }
++                }
++              }
++            }
++          }
++        },
++        "cap": {
++          "type": "object",
++          "patternProperties": { "^_": {} },
++          "additionalProperties": false,
++          "required": ["key", "label", "start", "steps"],
++          "properties": {
++            "key": { "type": "string", "minLength": 1 },
++            "label": { "type": "string", "minLength": 1 },
++            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
++            "steps": {
++              "type": "array",
++              "minItems": 3,
++              "maxItems": 3,
++              "items": {
++                "type": "object",
++                "patternProperties": { "^_": {} },
++                "additionalProperties": false,
++                "required": ["label", "degrees"],
++                "properties": {
++                  "label": { "type": "string", "minLength": 1 },
++                  "degrees": { "type": "number", "minimum": 1, "maximum": 45 }
++                }
++              }
++            }
++          }
+         }
+       }
+     }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 6c128ff12..160fae49b 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -146,6 +146,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "height_tilt",
++      "what": "Flying up, the picture tips down a little at a time so the ground and the town stay along the bottom instead of dropping out of the picture; near the ground nothing changes, and coming down it levels out again. One player, two players in one picture, and a duel. Two keys in your own copy set how much ground it keeps (Ctrl+F5) and how far it may tip (Ctrl+F4).",
++      "owner": "Camera (docs/camera/pending/height-tilt)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "heightTilt"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "planet_map",
+       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",

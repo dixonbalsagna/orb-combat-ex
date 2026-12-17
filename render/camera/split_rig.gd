@@ -94,6 +94,13 @@ var _impact_evt: Array = [false, false]
 var _last_pitch: float = 0.0
 var _pitch_now: float = 0.0              # the pitch in use: the player's plus a shot's (the transformation's low break)
 var _shot_pitch: float = 0.0
+var _pitch_shot: float = 0.0             # the pitch in use less the height tilt's: a shot's (and the player's), what makes "the height is the shot's"
+var height_tilt: bool = CamPlaces.piece("heightTilt")   # the height tilt (CamParams.HT_*; data/camera/swing.json pieces, off on main)
+var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
+var ht_cap: float = CamParams.HT_CAP           # ... and the most it tips, degrees (0: off)
+var ht: float = 0.0                      # ... the tilt now, degrees (read by the checks)
+var _ht_goal: float = 0.0                # ... the tilt it aims at, smoothed
+var _ht_v: float = 0.0                   # ... its speed, degrees a second
 var _tf_ver: String = ""                 # the transformation shot's version: full, short ("" for a bare cinematic)
 var _tf_phase: String = ""               # gather, break or settle
 var _tf_g: int = 0                       # the beats in ticks (docs/design/moveset-rules.md 10.8)
@@ -758,6 +765,9 @@ func _target_any(S: SimState, k: int) -> float:
 # ---------------------------------------------------------------------------------------------------- public
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+	ht = 0.0   # (the height tilt starts level)
+	_ht_goal = 0.0
+	_ht_v = 0.0
 	_poc_ok = false   # (pile-on-calm: a new match starts the follower from the picture)
 	_poc_push_t = -100.0
 	_poc_focus = [-1, -1]
@@ -1067,7 +1077,11 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 		_push = [0.0, 0.0]   # the beam struggle opens with the tier push's shape: in, hold, out
 	_clash_prev = clash_now
 	# (a shot's own low angle and the swing's: the lower, which meets its ease at 0; a high angle takes the swing's on top)
-	_pitch_now = pitch_deg + (_shot_pitch + swing_angle if _shot_pitch > 0.0 else minf(_shot_pitch, minf(swing_angle, _rv_ang)))
+	var shot_p: float = _shot_pitch + swing_angle if _shot_pitch > 0.0 else minf(_shot_pitch, minf(swing_angle, _rv_ang))
+	_ht_tick(S)
+	_pitch_shot = pitch_deg + shot_p
+	# (the height tilt is the base the shots ride on: a low angle lowers it by its own degrees, a high angle takes the larger of the two)
+	_pitch_now = pitch_deg + (maxf(ht, shot_p) if shot_p > 0.0 else ht + shot_p)
 	var d_pitch: float = absf(_pitch_now - _last_pitch)
 	if d_pitch > 0.01:
 		if d_pitch > CamParams.PITCH_CUT_DEG:
@@ -3618,7 +3632,7 @@ func _merged_target(S: SimState) -> Vector3:
 		_tgf_pf = maxf(_tgf_vpf(z), _tgf_pf - DT / CamParams.TARGET_KEEP_RELEASE)   # w12-target-frame-keep: in at once, out over a second
 	else:
 		_tgf_pf = 0.0
-	if _pitch_now == 0.0 and vkeep:
+	if _pitch_shot == 0.0 and vkeep:   # (the height tilt alone: the keep as level; its few hundredths of the height are the band's room)
 		# The pair's midpoint sits at 0.7 of the height, and the zoom may be held closer than the fit (the readable size, a push): then a
 		# pair far apart in height put the lower one at 0.93, a hair from the edge that opens the split at once (0.96), and a 39-unit
 		# settle as he landed opened it 19 ticks after it merged (chase_rush_check, the energy model). Both chests are kept inside
@@ -3645,7 +3659,7 @@ func _merged_target(S: SimState) -> Vector3:
 		var my_min: float = ch_hi - (CamParams.PLANE_Y - CamParams.VKEEP_TOP - v_in) * vh / maxf(z_v, 0.001)
 		var my_k: float = clampf(my, my_min, my_max) if my_min <= my_max else (my_min + my_max) * 0.5
 		my = clampf(my_k, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
-	if _pitch_now != 0.0:
+	if _pitch_shot != 0.0:
 		# Put the pair's chest midpoint at 0.7 of the height, as the straight-on camera does: a few Newton steps on cam_y.
 		var cwx: float = SimWrap.wrap(mx)
 		var chest_y: float = y_mid + CamParams.CHEST
@@ -3715,6 +3729,59 @@ func _two_strained() -> bool:
 	if _cur != null and _cur.sep < 0.5:
 		z = maxf(z, float(_cur.cam_z[0]))
 	return need * z > CamParams.POC_TWO_STRAIN
+
+
+## The height tilt (CamParams.HT_*): flying up, the one view tips down just enough to hold the horizon at ht_horizon of the height, never more than
+## ht_cap degrees. The horizon is where a sight line from the camera grazes the planet (Rendering's true globe, radius SimField.R): the camera stands
+## `dist` in front of the fighter plane and is raised by the tilt as it swings round the plane's middle (CameraRig), both in the sum (the probe's exact
+## sum: docs/camera/runs/bc84fe09b/horizon). From the eye of the picture as it stands (the last frame's camera, over the ground or the sea under it),
+## going down read HT_LEAD ahead by the lowest player's fall. The aim is smoothed (HT_TAU as it grows, HT_TAU_BACK as it falls), and the tilt follows it at
+## most HT_RATE down and HT_RATE_BACK back, eased (HT_ACC, HT_ACC_BACK). It eases back to level in a split, a solo shot, the intro, on the strip ground
+## (flat: no horizon to hold) and with the switch or the cap at 0.
+func _ht_tick(S: SimState) -> void:
+	var want: float = 0.0
+	if height_tilt and ht_cap > 0.0 and curve and sep <= 0.001 and solo_kind == "" and not intro_active and _cur != null and _cur.cam_z.size() > 0:
+		var z: float = float(_cur.cam_z[0])
+		var cx: float = float(_cur.cam_x[0])
+		var eye: float = float(_cur.cam_y[0]) + 0.2 * vh / z - maxf(WorldTerrain.groundY(S, cx), WorldWater.SEA_LEVEL)
+		var fall: float = 0.0
+		var lo: float = 1.0e18
+		for k in range(mini(SimHorde.seats if _horde else 2, _F.size())):
+			var f = _F[k]
+			if f == null or f.out:
+				continue
+			if float(f.y) < lo:
+				lo = float(f.y)
+				fall = minf(float(f.vy), 0.0)
+		if lo < 1.0e17:
+			want = _ht_want(eye + fall * CamParams.HT_LEAD, z)
+	_ht_goal += (want - _ht_goal) * (1.0 - exp(-DT / (CamParams.HT_TAU if want > _ht_goal else CamParams.HT_TAU_BACK)))
+	var err: float = _ht_goal - ht
+	var acc: float = CamParams.HT_ACC if err > 0.0 else CamParams.HT_ACC_BACK
+	var vw_: float = signf(err) * minf(CamParams.HT_RATE if err > 0.0 else CamParams.HT_RATE_BACK, sqrt(2.0 * acc * absf(err)))   # (braked in time)
+	var dv: float = (CamParams.HT_ACC if vw_ > _ht_v and _ht_v >= 0.0 else CamParams.HT_ACC_BACK) * DT
+	_ht_v += clampf(vw_ - _ht_v, -dv, dv)
+	ht = maxf(ht + _ht_v * DT, 0.0)
+	if ht == 0.0 and want == 0.0 and _ht_goal < 0.01:
+		_ht_v = 0.0
+		_ht_goal = 0.0
+
+
+## The height tilt for a level eye e units over the ground at zoom z: the least tilt that holds the horizon at ht_horizon of the height (0 when it is
+## already higher), at most ht_cap. A few fixed-point steps: the tilt raises the camera, which lowers the horizon a little.
+func _ht_want(e: float, z: float) -> float:
+	var t: float = CamParams.TAN_HALF_FOV
+	var dist: float = vh / (2.0 * z * t)
+	var h0: float = maxf(e, 0.0)
+	var r: float = SimField.R
+	var a: float = atan((2.0 * ht_horizon - 1.0) * t)
+	var p: float = 0.0
+	for _k in range(4):
+		var hc: float = h0 + dist * sin(p)
+		var zc: float = dist * cos(p)
+		var dep: float = atan2(r + hc, zc) - asin(clampf(r / Vector2(r + hc, zc).length(), -1.0, 1.0))
+		p = clampf(dep - a, 0.0, deg_to_rad(ht_cap))
+	return rad_to_deg(p)
 
 
 ## calm-two: the goal's step this tick along one way (0 across, 1 up and down), from the least step `s` that has both players in their box (`lo` to
@@ -4073,7 +4140,7 @@ func _poc_fits(keep: Array, lz: float) -> bool:
 		var ch: float = float(b.y) + CamParams.CHEST
 		ylo = maxf(ylo, ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H)
 		yhi = minf(yhi, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H)
-	return lo <= hi and (ylo <= yhi or _pitch_now != 0.0)
+	return lo <= hi and (ylo <= yhi or _pitch_shot != 0.0)
 
 
 ## pile-on-calm: the interval of shifts of a picture's centre x (world units, at W units a width) that puts a body at dx from it inside
@@ -4217,7 +4284,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	if two:
 		sx = _two_centre(0, sx, s_lo, s_hi, (CamParams.POC_TWO_X1 - CamParams.POC_TWO_X0) * W, W)
 	gx = SimWrap.wrap(gx + sx)
-	if _pitch_now == 0.0:
+	if _pitch_shot == 0.0:   # (the height tilt alone keeps the boxes: they are a few hundredths of the height off as drawn, inside their room)
 		var sy: float = 0.0
 		if y_lo <= y_hi:
 			var b_lo: float = maxf(y_lo, q_lo)
@@ -4258,7 +4325,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		# the goal's pace is only what the bodies it follows moved themselves: where it jumps (to a new focus, or as the zoom comes in and the
 		# boxes shrink with it), the jump is the capped approach's, eased
 		gv.x = clampf(gv.x, lo.x / DT, hi.x / DT)
-		if _pitch_now == 0.0:   # (pitched, its height is the shot's, not a box's)
+		if _pitch_shot == 0.0:   # (pitched by a shot, its height is the shot's, not a box's)
 			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
 		elif two or pitch_ease:
 			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
@@ -4275,7 +4342,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var g2: Vector2 = (Vector2(gv_was.x, gv_was.y) + dg).limit_length(CamParams.POC_TWO_PACE * W)
 		_poc_gv.x = g2.x
 		_poc_gv.y = g2.y
-	_poc_pitched = _pitch_now != 0.0
+	_poc_pitched = _pitch_shot != 0.0
 	_poc_my = mt.y
 	_poc_goal = Vector3(gx, gy, zg)
 	# the follower

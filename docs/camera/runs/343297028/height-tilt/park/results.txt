@@ -1,0 +1,231 @@
+height-tilt, Camera 2026-12-16 and 17. Built and checked on main a9b9c8b84 + curve-one-fade (landed since as c7c4f233a) + lead-room + this patch; main's data and Orb's state (node tools/orb-state.mjs: 28 keys of 25 rows; heightTilt switched on by hand there, as a trial-switches row would). Headless Godot through tools/godot-run.sh, one job at a time, below normal.
+
+== 1. pile_calm_check, the whole file (65 rows, the curve-one-fade row, the 10 tilt rows) ==
+main's data: pile_calm_check: 76 checks passed
+Orb's state, the tilt on: pile_calm_check: 76 checks passed
+-- then the cap's steps were added to the tilt rows (two more rows); --tilt, every tilt row:
+-- hm1 (main's data)
+ok    tilt, small planet (radius 13038): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.660, chest 0.704; 2 bh: tilt 0.0, horizon 0.686, chest 0.551; 4 bh: tilt 0.0, horizon 0.779, chest 0.551; 6 bh: tilt 0.8, horizon 0.838, chest 0.551; 8 bh: tilt 3.6, horizon 0.840, chest 0.551; 10 bh: tilt 5.8, horizon 0.841, chest 0.551; 15 bh: tilt 10.3, horizon 0.843, chest 0.550; 20 bh: tilt 13.9, horizon 0.843, chest 0.549; 25 bh: tilt 15.0, horizon 0.896, chest 0.548; 30 bh: tilt 15.0, horizon 0.972, chest 0.548; 40 bh: tilt 15.0, horizon 1.108, chest 0.548; 50 bh: tilt 15.0, horizon 1.229, chest 0.548
+ok    tilt, small planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, small planet: ground still in the picture at 25 body heights and below
+ok    tilt, small planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, medium planet (radius 24446): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.649, chest 0.703; 2 bh: tilt 0.0, horizon 0.668, chest 0.551; 4 bh: tilt 0.0, horizon 0.737, chest 0.551; 6 bh: tilt 0.0, horizon 0.795, chest 0.551; 8 bh: tilt 0.0, horizon 0.846, chest 0.551; 10 bh: tilt 1.5, horizon 0.850, chest 0.550; 15 bh: tilt 4.9, horizon 0.850, chest 0.550; 20 bh: tilt 7.7, horizon 0.850, chest 0.550; 25 bh: tilt 10.0, horizon 0.850, chest 0.549; 30 bh: tilt 12.0, horizon 0.850, chest 0.549; 40 bh: tilt 15.0, horizon 0.866, chest 0.548; 50 bh: tilt 15.0, horizon 0.957, chest 0.548
+ok    tilt, medium planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, medium planet: ground still in the picture at 45 body heights and below
+ok    tilt, medium planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 15.0 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.0 a second each second; 0 cuts; the player off the picture 0 ticks; 8.8 degrees at the landing, level (under 0.5) 47 ticks after it
+ok    tilt, small planet, the cap's steps: cap 12.0: ground to 25 body heights (height and horizon: 5 0.82, 10 0.84, 15 0.84, 20 0.90, 25 0.98, 30 1.06, 35 1.13, 40 1.20, 50 1.33, 60 1.45, 70 1.55, 80 1.65, 90 1.75, 100 1.84, 120 2.00); cap 15.0: ground to 30 body heights (height and horizon: 5 0.82, 10 0.84, 15 0.84, 20 0.84, 25 0.90, 30 0.97, 35 1.04, 40 1.11, 50 1.23, 60 1.34, 70 1.44, 80 1.53, 90 1.62, 100 1.70, 120 1.86); cap 22.5: ground to 50 body heights (height and horizon: 5 0.82, 10 0.84, 15 0.84, 20 0.84, 25 0.84, 30 0.84, 35 0.84, 40 0.88, 50 0.99, 60 1.09, 70 1.18, 80 1.26, 90 1.33, 100 1.40, 120 1.53) (at least [20.0, 25.0, 40.0])
+ok    tilt, medium planet, the cap's steps: cap 12.0: ground to 40 body heights (height and horizon: 5 0.77, 10 0.85, 15 0.85, 20 0.85, 25 0.85, 30 0.85, 35 0.91, 40 0.96, 50 1.05, 60 1.14, 70 1.22, 80 1.29, 90 1.36, 100 1.43, 120 1.55); cap 15.0: ground to 50 body heights (height and horizon: 5 0.77, 10 0.85, 15 0.85, 20 0.85, 25 0.85, 30 0.85, 35 0.85, 40 0.87, 50 0.96, 60 1.04, 70 1.12, 80 1.19, 90 1.25, 100 1.32, 120 1.43); cap 22.5: ground to 90 body heights (height and horizon: 5 0.77, 10 0.85, 15 0.85, 20 0.85, 25 0.85, 30 0.85, 35 0.85, 40 0.85, 50 0.85, 60 0.85, 70 0.87, 80 0.94, 90 1.00, 100 1.06, 120 1.16) (at least [35.0, 45.0, 70.0])
+ok    tilt, off: with the switch off the picture is level at every height, and with the cap at 0 it is the same picture to the digit (4320 ticks)
+pile_calm_check: tilt rows passed
+-- ht2 (Orb's state)
+ok    tilt, small planet (radius 13038): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.663, chest 0.704; 2 bh: tilt 0.0, horizon 0.701, chest 0.551; 4 bh: tilt 0.0, horizon 0.796, chest 0.551; 6 bh: tilt 1.4, horizon 0.842, chest 0.551; 8 bh: tilt 4.0, horizon 0.843, chest 0.551; 10 bh: tilt 6.3, horizon 0.844, chest 0.551; 15 bh: tilt 10.7, horizon 0.845, chest 0.550; 20 bh: tilt 14.2, horizon 0.845, chest 0.549; 25 bh: tilt 15.0, horizon 0.906, chest 0.548; 30 bh: tilt 15.0, horizon 0.983, chest 0.548; 40 bh: tilt 15.0, horizon 1.121, chest 0.548; 50 bh: tilt 15.0, horizon 1.243, chest 0.548
+ok    tilt, small planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, small planet: ground still in the picture at 25 body heights and below
+ok    tilt, small planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, medium planet (radius 24446): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.646, chest 0.704; 2 bh: tilt 0.0, horizon 0.675, chest 0.551; 4 bh: tilt 0.0, horizon 0.745, chest 0.551; 6 bh: tilt 0.0, horizon 0.804, chest 0.551; 8 bh: tilt 0.2, horizon 0.850, chest 0.551; 10 bh: tilt 1.8, horizon 0.850, chest 0.551; 15 bh: tilt 5.2, horizon 0.850, chest 0.550; 20 bh: tilt 7.9, horizon 0.850, chest 0.550; 25 bh: tilt 10.2, horizon 0.850, chest 0.549; 30 bh: tilt 12.2, horizon 0.850, chest 0.549; 40 bh: tilt 15.0, horizon 0.870, chest 0.548; 50 bh: tilt 15.0, horizon 0.962, chest 0.548
+ok    tilt, medium planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, medium planet: ground still in the picture at 45 body heights and below
+ok    tilt, medium planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 15.0 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.0 a second each second; 0 cuts; the player off the picture 0 ticks; 8.8 degrees at the landing, level (under 0.5) 47 ticks after it
+ok    tilt, small planet, the cap's steps: cap 12.0: ground to 25 body heights (height and horizon: 5 0.84, 10 0.84, 15 0.84, 20 0.91, 25 0.99, 30 1.07, 35 1.15, 40 1.22, 50 1.35, 60 1.46, 70 1.57, 80 1.67, 90 1.77, 100 1.86, 120 2.02); cap 15.0: ground to 30 body heights (height and horizon: 5 0.84, 10 0.84, 15 0.84, 20 0.84, 25 0.91, 30 0.98, 35 1.05, 40 1.12, 50 1.24, 60 1.35, 70 1.45, 80 1.55, 90 1.64, 100 1.72, 120 1.87); cap 22.5: ground to 50 body heights (height and horizon: 5 0.84, 10 0.84, 15 0.84, 20 0.84, 25 0.84, 30 0.85, 35 0.84, 40 0.89, 50 1.00, 60 1.10, 70 1.19, 80 1.27, 90 1.35, 100 1.42, 120 1.55) (at least [20.0, 25.0, 40.0])
+ok    tilt, medium planet, the cap's steps: cap 12.0: ground to 40 body heights (height and horizon: 5 0.78, 10 0.85, 15 0.85, 20 0.85, 25 0.85, 30 0.86, 35 0.91, 40 0.96, 50 1.06, 60 1.15, 70 1.23, 80 1.30, 90 1.37, 100 1.44, 120 1.56); cap 15.0: ground to 50 body heights (height and horizon: 5 0.78, 10 0.85, 15 0.85, 20 0.85, 25 0.85, 30 0.85, 35 0.85, 40 0.87, 50 0.96, 60 1.05, 70 1.12, 80 1.19, 90 1.26, 100 1.32, 120 1.44); cap 22.5: ground to 80 body heights (height and horizon: 5 0.78, 10 0.85, 15 0.85, 20 0.85, 25 0.85, 30 0.85, 35 0.85, 40 0.85, 50 0.85, 60 0.85, 70 0.88, 80 0.94, 90 1.00, 100 1.06, 120 1.16) (at least [35.0, 45.0, 70.0])
+ok    tilt, off: with the switch off the picture is level at every height, and with the cap at 0 it is the same picture to the digit (4320 ticks)
+pile_calm_check: tilt rows passed
+
+== 2. target_frame_check ==
+main's data: target_frame_check: 36 checks passed; Orb's state, the tilt on: target_frame_check: 36 checks passed
+
+== 3. The other camera checks in Orb's state with the tilt on (CI runs only target_frame_check and pile_calm_check in Orb's state), before the crash, on 316f90190 + lead-room + the tilt ==
+ho_pcc exit 0 23:50 | pile_calm_check: 75 checks passed
+ho_tfc exit 0 23:54 | target_frame_check: 36 checks passed
+ho_chase_rush_check exit 1 00:06 | chase_rush_check: 132 checks, 132 failed
+ho_cross_ko_check exit 0 00:07 | cross_ko_check: 0 checks passed
+ho_cut_register_check exit 1 00:13 | cut_register_check: 73 checks, 15 failed
+ho_flight_shots_check exit 1 00:15 | flight_shots_check: 12 of 677 checks FAILED
+ho_launch_shots_check exit 1 00:17 | launch_shots_check: 7 of 754 checks FAILED
+ho_own_pane_check exit 1 00:22 | own_pane_check: 4 of 12 checks FAILED
+ho_peak_retry_check exit 0 00:22 | peak_retry_check: 1 check passed
+ho_peak_shot_check exit 0 00:23 | peak_shot_check: 24 checks passed
+ho_reduced_pan_cap_check exit 1 00:29 | reduced_pan_cap_check: 1 checks, 1 failed
+ho_reset_frame_check exit 1 00:30 | reset_frame_check: 2 of 8 checks FAILED
+ho_split_share_check exit 1 00:31 | split_share_check: 26 checks, 1 failed
+ho_split_vision_check exit 0 00:32 | split_vision_check: 1303 checks passed
+ho_struggle_far_check exit 1 00:34 | struggle_far_check: 5 of 11 checks FAILED
+ho_struggle_view_check exit 0 00:35 | struggle_view_check: 17 checks passed
+ho_swing_fight_check exit 1 00:37 | swing_fight_check: 1 of 10 checks FAILED
+ho_swing_places_check exit 0 00:37 | swing_places_check: 33 checks passed
+ho_swing_read_check exit 0 00:39 | swing_read_check: 14420 checks passed
+ho_swing_real_check exit 1 00:40 | swing_real_check: 2 of 48 checks FAILED
+ho_swing_shot_check exit 0 00:40 | swing_shot_check: 164 checks passed
+ho_shadow_share exit 0 00:43 | 
+ho_split_sweep exit 127 01:02 | 
+(ho_split_sweep was stopped by hand: it flooded 'Invalid access of index 9' in SplitRig._many_pane_tick, a function this work does not touch)
+-- whose failures: the eleven that failed, on one build (a9b9c8b84 + fade + lead-room + tilt, Orb's state) with the tilt on (ht2) and off (wv0):
+  chase_rush_check: on 132 checks, 132 failed; off 132 checks, 132 failed; the same failure lines on and off
+  cut_register_check: on 73 checks, 15 failed; off 73 checks, 15 failed; the same failure lines on and off
+  flight_shots_check: on 12 of 677 checks FAILED; off 12 of 677 checks FAILED; the same failure lines on and off
+  launch_shots_check: on 7 of 754 checks FAILED; off 7 of 754 checks FAILED; the same failure lines on and off
+  own_pane_check: on 4 of 12 checks FAILED; off 4 of 12 checks FAILED; the same failure lines on and off
+  reduced_pan_cap_check: on 1 checks, 1 failed; off 1 checks, 1 failed; the same failure lines on and off
+  reset_frame_check: on 2 of 8 checks FAILED; off 2 of 8 checks FAILED; the same failure lines on and off
+  split_share_check: on 26 checks, 1 failed; off 26 checks, 1 failed; the same failure lines on and off
+  struggle_far_check: on 5 of 11 checks FAILED; off 5 of 11 checks FAILED; the same failure lines on and off
+  swing_fight_check: on 1 of 10 checks FAILED; off 1 of 10 checks FAILED; the same failure lines on and off
+  swing_real_check: on 2 of 48 checks FAILED; off 2 of 48 checks FAILED; the same failure lines on and off
+
+== 4. The look gate: web exports of Orb's state (tilt off, the 15-degree cap, the 22.5-degree cap) with two scratch scenes in render/tools/flash_capture.gd (not in the patch) ==
+pileon1climb: one player fights 4 s, climbs straight up 2.5 s, hovers 5 s, dives back and fights on. pileon1high: the same with a dash straight up (1.2 s) and a dash dive. Seed 1, planet 7, touch 3, 1280x720, 1200 ticks.
+-- share of the picture that differs (any channel by more than 8), tilt off against each cap:
+  climb, off vs 15:
+    tick 120: 0.0% of 1280x720 differ
+    tick 330: 16.3% of 1280x720 differ
+    tick 450: 38.7% of 1280x720 differ
+    tick 600: 38.2% of 1280x720 differ
+    tick 700: 33.2% of 1280x720 differ
+    tick 760: 1.0% of 1280x720 differ
+    tick 900: 0.0% of 1280x720 differ
+  climb, off vs 22.5:
+    tick 120: 0.0% of 1280x720 differ
+    tick 330: 16.3% of 1280x720 differ
+    tick 450: 38.7% of 1280x720 differ
+    tick 600: 38.2% of 1280x720 differ
+    tick 700: 33.2% of 1280x720 differ
+    tick 760: 1.0% of 1280x720 differ
+    tick 900: 0.0% of 1280x720 differ
+  high, off vs 15:
+    tick 120: 0.0% of 1280x720 differ
+    tick 330: 0.1% of 1280x720 differ
+    tick 450: 6.4% of 1280x720 differ
+    tick 600: 12.3% of 1280x720 differ
+    tick 700: 37.4% of 1280x720 differ
+    tick 760: 0.9% of 1280x720 differ
+    tick 900: 0.0% of 1280x720 differ
+  high, off vs 22.5:
+    tick 120: 0.0% of 1280x720 differ
+    tick 330: 0.1% of 1280x720 differ
+    tick 450: 6.4% of 1280x720 differ
+    tick 600: 28.1% of 1280x720 differ
+    tick 700: 50.5% of 1280x720 differ
+    tick 760: 6.0% of 1280x720 differ
+    tick 900: 0.0% of 1280x720 differ
+-- stills in docs/camera/img/height-tilt/ (left blue, right orange; the label is the cap): climb-off-vs-15-t450, climb-off-vs-15-t900-landed, high-15-vs-22-t600, high-off-vs-22-t600, high-off-vs-22-t760-landing
+
+== 5. Flash (tools/flash/analyse-frames.js at its default scale, 640x360, and at full scale) ==
+clip / frames / size / general / red / area-15% / 2 s memory / margin / dips / verdict
+  cv_wv0_reduced (reduced) 1200 640x360 2.5 0 2.5 2.5 1/5 0 PASS
+  cv_wv0_reduced (reduced) 1200 1280x720 2.5 0 2.5 2 1/5 0 PASS
+  cv_wv0_normal 1200 640x360 2.5 0 2.5 2.5 2/5 0 PASS
+  cv_wv0_normal 1200 1280x720 2.5 0 2.5 2.5 2/5 0 PASS
+  cv_wv15_reduced (reduced) 1200 640x360 1.5 0 2.5 1.5 0/3 0 PASS
+  cv_wv15_reduced (reduced) 1200 1280x720 1.5 0 2 1 0/3 0 PASS
+  cv_wv15_normal 1200 640x360 1.5 0 1.5 1.5 0/3 0 PASS
+  cv_wv15_normal 1200 1280x720 1.5 0 2.5 1 0/3 0 PASS
+  cv_wv22_reduced (reduced) 1200 640x360 1.5 0 2.5 1.5 0/3 0 PASS
+  cv_wv22_reduced (reduced) 1200 1280x720 1.5 0 2 1 0/3 0 PASS
+  cv_wv22_normal 1200 640x360 1.5 0 1.5 1.5 0/3 0 PASS
+  cv_wv22_normal 1200 1280x720 1.5 0 2.5 1 0/3 0 PASS
+  ch_wv0_reduced (reduced) 1200 640x360 4.5 0 4.5 3.5 1/9 0 FAIL
+  ch_wv0_reduced (reduced) 1200 1280x720 4.5 0 4.5 2.5 1/9 0 FAIL
+  ch_wv0_normal 1200 640x360 4.5 0 4.5 3.5 1/9 0 FAIL
+  ch_wv0_normal 1200 1280x720 4.5 0 4.5 2.5 1/9 0 FAIL
+  ch_wv15_reduced (reduced) 1200 640x360 4.5 0 4.5 4.5 1/9 0 FAIL
+  ch_wv15_reduced (reduced) 1200 1280x720 4.5 0 4.5 3.5 1/9 0 FAIL
+  ch_wv15_normal 1200 640x360 4.5 0 4.5 4.5 1/9 0 FAIL
+  ch_wv15_normal 1200 1280x720 4.5 0 4.5 3.5 1/9 0 FAIL
+  ch_wv22_reduced (reduced) 1200 640x360 4 0 4 3.5 0/8 0 FAIL
+  ch_wv22_reduced (reduced) 1200 1280x720 4 0 4 4 0/8 0 FAIL
+  ch_wv22_normal 1200 640x360 4 0 4 3.5 0/8 0 FAIL
+  ch_wv22_normal 1200 1280x720 3 0 4 4 0/6 0 FAIL
+-- the high scene's worst second, in every build: the dash dive into the town (the general reading's window starts at tick 750 tilt off, 755 with the 22.5 cap; the dive is ticks 642 to about 760)
+-- the machine's load (% of all cores) at each capture's start and end:
+  tilt_progress.txt:export wv0 exit 0 tmpproject:0 22:18
+  tilt_progress.txt:export wv15 exit 0 tmpproject:0 22:19
+  tilt_progress.txt:export wv22 exit 0 tmpproject:0 22:19
+  tilt_progress.txt:probe start load 45 22:25
+  tilt_progress.txt:probe exit 0 22:26
+  tilt_progress.txt:capture wv15 reduced start load 65 22:28
+  tilt_progress.txt:capture wv15 reduced exit 0 end load 64 22:32
+  tilt_progress.txt:capture wv0 reduced start load 35 22:37
+  tilt_progress.txt:capture wv0 reduced exit 0 end load 62 22:41
+  tilt_progress.txt:capture wv22 reduced start load 44 22:51
+  tilt_progress.txt:capture wv22 reduced exit 0 end load 74 22:55
+  tilt_progress.txt:capture wv15 normal start load 41 23:08
+  tilt_progress.txt:capture wv15 normal exit 0 end load 57 23:11
+  tilt_progress.txt:capture wv0 normal start load 54 23:16
+  tilt_progress.txt:capture wv0 normal exit 0 end load 42 23:20
+  tilt_progress.txt:capture wv22 normal start load 51 23:40
+  tilt_progress.txt:capture wv22 normal exit 0 end load 36 23:44
+  high_progress.txt:export wv0 exit 0 tmpproject:0 00:51
+  high_progress.txt:export wv15 exit 0 tmpproject:0 00:51
+  high_progress.txt:export wv22 exit 0 tmpproject:0 00:51
+  high_progress.txt:capture wv22 reduced start load 12 00:52
+  high_progress.txt:capture wv22 reduced exit 0 end load 9 00:55
+  high_progress.txt:capture wv15 reduced start load 12 00:59
+  high_progress.txt:capture wv15 reduced exit 0 end load 18 01:02
+  high_progress.txt:capture wv0 reduced start load 10 01:07
+  high_progress.txt:capture wv0 reduced exit 0 end load 8 01:10
+  high_progress.txt:capture wv22 normal start load 3 01:15
+  high_progress.txt:capture wv22 normal exit 0 end load 56 01:18
+  high_progress.txt:capture wv15 normal start load 13 01:29
+  high_progress.txt:capture wv15 normal exit 0 end load 8 01:32
+  high_progress.txt:capture wv0 normal start load 5 01:36
+  high_progress.txt:capture wv0 normal exit 0 end load 1 01:39
+
+== 6. The patch ==
+applies with git apply to an archive of HEAD 649279c16 (curve-one-fade landed) after lead-room.patch, and the five files then match the tested ones byte for byte. tools/schemas/camera-swing.schema.json is Tools' file (one line: pieces.heightTilt).
+
+== RE-BASED, 2026-12-17, on main 3a3f3094c (curve-one-fade and swing-poc-still landed) + the re-cut lead-room.patch (sha1 dc2cfc2b); Orb's state now has the rest swing on (29 keys of 26 rows), with heightTilt switched on by hand ==
+-- pile_calm_check: main's data pile_calm_check: 78 checks passed; Orb's state pile_calm_check: 78 checks passed
+-- target_frame_check: main's data target_frame_check: 36 checks passed; Orb's state target_frame_check: 36 checks passed
+-- the tilt rows, Orb's state:
+ok    tilt, small planet (radius 13038): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.662, chest 0.704; 2 bh: tilt 0.0, horizon 0.687, chest 0.551; 4 bh: tilt 0.0, horizon 0.780, chest 0.551; 6 bh: tilt 0.8, horizon 0.839, chest 0.551; 8 bh: tilt 3.5, horizon 0.841, chest 0.551; 10 bh: tilt 5.8, horizon 0.842, chest 0.551; 15 bh: tilt 10.3, horizon 0.843, chest 0.550; 20 bh: tilt 13.9, horizon 0.844, chest 0.549; 25 bh: tilt 15.0, horizon 0.896, chest 0.548; 30 bh: tilt 15.0, horizon 0.972, chest 0.548; 40 bh: tilt 15.0, horizon 1.109, chest 0.548; 50 bh: tilt 15.0, horizon 1.230, chest 0.548
+ok    tilt, small planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, small planet: ground still in the picture at 25 body heights and below
+ok    tilt, small planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, medium planet (radius 24446): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.649, chest 0.703; 2 bh: tilt 0.0, horizon 0.668, chest 0.551; 4 bh: tilt 0.0, horizon 0.737, chest 0.551; 6 bh: tilt 0.0, horizon 0.795, chest 0.551; 8 bh: tilt 0.0, horizon 0.846, chest 0.551; 10 bh: tilt 1.5, horizon 0.850, chest 0.550; 15 bh: tilt 4.9, horizon 0.850, chest 0.550; 20 bh: tilt 7.7, horizon 0.850, chest 0.550; 25 bh: tilt 10.0, horizon 0.850, chest 0.549; 30 bh: tilt 12.0, horizon 0.850, chest 0.549; 40 bh: tilt 15.0, horizon 0.866, chest 0.548; 50 bh: tilt 15.0, horizon 0.957, chest 0.548
+ok    tilt, medium planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, medium planet: ground still in the picture at 45 body heights and below
+ok    tilt, medium planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 15.0 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.0 a second each second; 0 cuts; the player off the picture 0 ticks; 8.8 degrees at the landing, level (under 0.5) 47 ticks after it
+ok    tilt, small planet, the cap's steps: cap 12.0: ground to 25 body heights; cap 15.0: ground to 30 body heights; cap 22.5: ground to 50 body heights (at least [20.0, 25.0, 40.0])
+ok    tilt, medium planet, the cap's steps: cap 12.0: ground to 40 body heights; cap 15.0: ground to 50 body heights; cap 22.5: ground to 90 body heights (at least [35.0, 45.0, 70.0])
+ok    tilt, off: with the switch off the picture is level at every height, and with the cap at 0 it is the same picture to the digit (4320 ticks)
+-- the patch: applies with git apply (no offsets) to an archive of HEAD 3a3f3094c after lead-room.patch, and the five files match the tested ones byte for byte. The look gate's captures and flash reads above were taken on the earlier base (a9b9c8b84 + curve-one-fade + the first lead-room); nothing in the tilt changed.
+
+== RE-BASED AGAIN, 2026-12-17, on plain main 25a792e72 WITHOUT lead-room (the EP: the tilt no longer waits on lead-room's look gate); Orb's state with the rest swing on and heightTilt switched on by hand ==
+-- pile_calm_check: main's data pile_calm_check: 78 checks passed; Orb's state pile_calm_check: 78 checks passed
+-- target_frame_check: main's data target_frame_check: 36 checks passed; Orb's state target_frame_check: 36 checks passed
+-- the tilt rows, Orb's state:
+ok    tilt, small planet (radius 13038): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.662, chest 0.704; 2 bh: tilt 0.0, horizon 0.687, chest 0.551; 4 bh: tilt 0.0, horizon 0.780, chest 0.551; 6 bh: tilt 0.8, horizon 0.839, chest 0.551; 8 bh: tilt 3.5, horizon 0.841, chest 0.551; 10 bh: tilt 5.8, horizon 0.842, chest 0.551; 15 bh: tilt 10.3, horizon 0.843, chest 0.550; 20 bh: tilt 13.9, horizon 0.844, chest 0.549; 25 bh: tilt 15.0, horizon 0.896, chest 0.548; 30 bh: tilt 15.0, horizon 0.972, chest 0.548; 40 bh: tilt 15.0, horizon 1.109, chest 0.548; 50 bh: tilt 15.0, horizon 1.230, chest 0.548
+ok    tilt, small planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, small planet: ground still in the picture at 25 body heights and below
+ok    tilt, small planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, medium planet (radius 24446): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.649, chest 0.703; 2 bh: tilt 0.0, horizon 0.668, chest 0.551; 4 bh: tilt 0.0, horizon 0.737, chest 0.551; 6 bh: tilt 0.0, horizon 0.795, chest 0.551; 8 bh: tilt 0.0, horizon 0.846, chest 0.551; 10 bh: tilt 1.5, horizon 0.850, chest 0.550; 15 bh: tilt 4.9, horizon 0.850, chest 0.550; 20 bh: tilt 7.7, horizon 0.850, chest 0.550; 25 bh: tilt 10.0, horizon 0.850, chest 0.549; 30 bh: tilt 12.0, horizon 0.850, chest 0.549; 40 bh: tilt 15.0, horizon 0.866, chest 0.548; 50 bh: tilt 15.0, horizon 0.957, chest 0.548
+ok    tilt, medium planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, medium planet: ground still in the picture at 45 body heights and below
+ok    tilt, medium planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 15.0 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.0 a second each second; 0 cuts; the player off the picture 0 ticks; 8.8 degrees at the landing, level (under 0.5) 47 ticks after it
+ok    tilt, small planet, the cap's steps: cap 12.0: ground to 25 body heights; cap 15.0: ground to 30 body heights; cap 22.5: ground to 50 body heights (at least [20.0, 25.0, 40.0])
+ok    tilt, medium planet, the cap's steps: cap 12.0: ground to 40 body heights; cap 15.0: ground to 50 body heights; cap 22.5: ground to 90 body heights (at least [35.0, 45.0, 70.0])
+ok    tilt, off: with the switch off the picture is level at every height, and with the cap at 0 it is the same picture to the digit (4320 ticks)
+-- the patch: built from the same edits on plain main; applies with git apply to an archive of HEAD 668ff5dac (no lead-room), and the five files match the tested ones byte for byte. If lead-room lands first, this patch needs re-basing again (one hunk in split_rig.gd sits beside lead-room's).
+
+== RE-BASED A THIRD TIME, 2026-12-17 pm, on main 58584b237 (calm-sweep landed, 07d28a60c; still without lead-room). Same tilt, line for line; only the data anchors moved (heightTilt after calmSweep) ==
+-- pile_calm_check: main's data pile_calm_check: 80 checks passed; Orb's state (calm-sweep on, the rest swing on, the tilt on by hand) pile_calm_check: 80 checks passed
+-- target_frame_check: main's data target_frame_check: 36 checks passed; Orb's state target_frame_check: 36 checks passed
+-- the tilt rows and calm-sweep's row, Orb's state:
+ok    sweep: after a dash dive into a town (landed at tick 717), the picture went up or down faster than 2.0 heights a second on 2 ticks, against 15 with the switch off (at most 50% of them; the fastest 2.23 and 3.86); he was drawn at least 0.049 of the height (at least 0.048); off the picture 0 ticks
+ok    sweep, off: with the switch off the governor never acted
+ok    tilt, small planet (radius 13038): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.662, chest 0.704; 2 bh: tilt 0.0, horizon 0.687, chest 0.551; 4 bh: tilt 0.0, horizon 0.780, chest 0.551; 6 bh: tilt 0.8, horizon 0.839, chest 0.551; 8 bh: tilt 3.5, horizon 0.841, chest 0.551; 10 bh: tilt 5.8, horizon 0.842, chest 0.551; 15 bh: tilt 10.3, horizon 0.843, chest 0.550; 20 bh: tilt 13.9, horizon 0.844, chest 0.549; 25 bh: tilt 15.0, horizon 0.896, chest 0.548; 30 bh: tilt 15.0, horizon 0.972, chest 0.548; 40 bh: tilt 15.0, horizon 1.109, chest 0.548; 50 bh: tilt 15.0, horizon 1.230, chest 0.548
+ok    tilt, small planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, small planet: ground still in the picture at 25 body heights and below
+ok    tilt, small planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, medium planet (radius 24446): level at 0 and 2 body heights | 0 bh: tilt 0.0, horizon 0.649, chest 0.703; 2 bh: tilt 0.0, horizon 0.668, chest 0.551; 4 bh: tilt 0.0, horizon 0.737, chest 0.551; 6 bh: tilt 0.0, horizon 0.795, chest 0.551; 8 bh: tilt 0.0, horizon 0.846, chest 0.551; 10 bh: tilt 1.5, horizon 0.850, chest 0.550; 15 bh: tilt 4.9, horizon 0.850, chest 0.550; 20 bh: tilt 7.7, horizon 0.850, chest 0.550; 25 bh: tilt 10.0, horizon 0.850, chest 0.549; 30 bh: tilt 12.0, horizon 0.850, chest 0.549; 40 bh: tilt 15.0, horizon 0.866, chest 0.548; 50 bh: tilt 15.0, horizon 0.957, chest 0.548
+ok    tilt, medium planet: the horizon held at 0.85 of the height, within 0.03, wherever the tilt is under its cap of 15
+ok    tilt, medium planet: ground still in the picture at 45 body heights and below
+ok    tilt, medium planet: the player's chest inside his still box, 0.05 of room, at every height
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 15.0 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.0 a second each second; 0 cuts; the player off the picture 0 ticks; 8.8 degrees at the landing, level (under 0.5) 47 ticks after it
+ok    tilt, small planet, the cap's steps: cap 12.0: ground to 25 body heights; cap 15.0: ground to 30 body heights; cap 22.5: ground to 50 body heights (at least [20.0, 25.0, 40.0])
+ok    tilt, medium planet, the cap's steps: cap 12.0: ground to 40 body heights; cap 15.0: ground to 50 body heights; cap 22.5: ground to 90 body heights (at least [35.0, 45.0, 70.0])
+ok    tilt, off: with the switch off the picture is level at every height, and with the cap at 0 it is the same picture to the digit (4320 ticks)

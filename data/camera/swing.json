@@ -20,7 +20,9 @@
     "followThrough": true,
     "flightReveal": true,
     "calmSweep": false,
-    "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height"
+    "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height",
+    "heightTilt": false,
+    "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.85 of the height, at most 15 degrees, eased; Orb's dev-key dials set the horizon and the cap (docs/camera/pending/height-tilt)"
   },
   "_pieces": "the camera Orb played on 9 November (A-CAMERA-01), each on at a plain start: the swing with the turning world (docs/camera/swing-view.md), the peak launch shot, the launch director (docs/camera/launch-director.md), the close brawl, the readable size, the follow-through and the flight reveal. Until A-CAMERA-01 they rode on the tile-ground start word. swingView and peakLaunch also need the globe ground drawn (render/core/main.gd): the peak shot's widest view needs the globe, so on the flat ground they stay off whatever this says",
   "flatMode": "wide",

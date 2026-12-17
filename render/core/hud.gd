@@ -16,7 +16,7 @@ const SYSTEM_KEYS: Array = [
 	"F9 split (Alt: camera angle, Ctrl: hole or stubs)", "F10 split vs computer", "F11 reduced motion", "Shift+F7 press styles",
 ]
 ## The dials' keys, listed with the rest while the developer keys are on (render/core/dev_dials.gd).
-const DEV_DIAL_KEYS: Array = ["F5 enemy arrival speed", "F12 picture top speed", "Ctrl+F12 lunge camera (Shift: step back)"]
+const DEV_DIAL_KEYS: Array = ["F5 enemy arrival speed", "F12 picture top speed", "Ctrl+F12 lunge camera (Shift: step back)", "Ctrl+F5 height tilt: ground kept", "Ctrl+F4 height tilt: most it tips"]
 
 var main: Node       # the Main node (render/core/main.gd)
 var show_perf: bool = false

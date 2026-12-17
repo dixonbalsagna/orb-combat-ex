@@ -1,20 +1,21 @@
 class_name DevDials
 extends RefCounted
-## Orb's three dials, for their own copy only (Tools, 2026-12-14; data/dev/dials.json; docs/tools/dev-dials.md). The developer keys' (render/core/main.gd dev_keys)
+## Orb's five dials, for their own copy only (Tools, 2026-12-14; data/dev/dials.json; docs/tools/dev-dials.md). The developer keys' (render/core/main.gd dev_keys)
 ## newest members: F5 how fast a felled enemy's place refills and the new body arrives, F12 the calm picture's top speed in a fight, Ctrl+F12 the lunge camera,
-## old or new. Each has three steps; a press goes to the next, Shift goes back. The step shows on the screen for a few seconds (HudView) and in the F3 readout,
+## old or new, and (2026-12-17, Camera's height tilt) Ctrl+F5 how much ground the picture keeps at the bottom when flying up, Ctrl+F4 how far it may tip down. Each has three steps; a press goes to the next, Shift goes back. The step shows on the screen for a few seconds (HudView) and in the F3 readout,
 ## and a dial off its start step prints in the report's Settings line (UiFeedback.extra_settings), so a report says where the dials ended up.
 ##
 ## Off with the developer keys: main never makes a press reach here, and nothing here reads a file or touches anything until a dial is first pressed.
 ## A dial never pressed writes nothing. The arrival dial writes the pack's refill numbers into the loaded horde.json (SimHorde.data().respawn), so it is the one
 ## dial that changes the fight and not only the picture: while it is off its start step the match's report file is still written but says "replayExact": false (its replay would not play back),
-## and in a network match it is put back to the file's own at once (two PCs on different numbers would part). The two camera dials set a plain variable on the
-## split rig (Camera's: pile_top_speed, lunge_gentle); a build whose rig has no such variable says so on the screen and does nothing.
+## and in a network match it is put back to the file's own at once (two PCs on different numbers would part). The four camera dials set a plain variable on the
+## split rig (Camera's: pile_top_speed, lunge_gentle, ht_horizon, ht_cap); a build whose rig has no such variable says so on the screen and does nothing.
 
 const FILE: String = "res://data/dev/dials.json"
 const NOTE_S: float = 3.0
-const NAMES: Array = ["arrival", "top_speed", "lunge"]
-const RIG_VAR: Dictionary = {"top_speed": "pile_top_speed", "lunge": "lunge_gentle"}
+const NAMES: Array = ["arrival", "top_speed", "lunge", "horizon", "cap"]
+const RIG_VAR: Dictionary = {"top_speed": "pile_top_speed", "lunge": "lunge_gentle", "horizon": "ht_horizon", "cap": "ht_cap"}
+const RIG_VALUE: Dictionary = {"top_speed": "widths", "lunge": "mode", "horizon": "value", "cap": "degrees"}   # the key of a step that holds the number the rig variable is set to
 
 var step: Dictionary = {}        # dial name to its step, 1 to 3
 var note_text: String = ""
@@ -52,8 +53,10 @@ func start_of(n: String) -> int:
 ## A key press (main's _unhandled_input, developer keys on, no Alt). True when the key is a dial's, handled here.
 func press(code: String, shift: bool, ctrl: bool, main: Node) -> bool:
 	var n: String = ""
-	if code == "F5" and not ctrl:
-		n = "arrival"
+	if code == "F5":
+		n = "horizon" if ctrl else "arrival"
+	elif code == "F4" and ctrl:
+		n = "cap"   # Ctrl+F4 did what F4 does (the feed); no key of its own, so the dial takes it
 	elif code == "F12":
 		n = "lunge" if ctrl else "top_speed"
 	else:
@@ -83,7 +86,8 @@ func apply(main: Node) -> void:
 			main.host.recorder.exact = false   # a match with other refill numbers than the file's is still reported, but its replay is flagged: it would not play back on the data
 	for n in RIG_VAR:
 		if _touched.has(n):
-			var v = float(_d[n].steps[int(step[n]) - 1].get("widths", 0.0)) if n == "top_speed" else int(_d[n].steps[int(step[n]) - 1].mode)
+			var raw = _d[n].steps[int(step[n]) - 1].get(RIG_VALUE[n], 0)
+			var v = int(raw) if n == "lunge" else float(raw)
 			var rig = main.split_rig
 			if RIG_VAR[n] in rig and rig.get(RIG_VAR[n]) != v:
 				rig.set(RIG_VAR[n], v)
@@ -117,7 +121,7 @@ func moved(n: String) -> bool:
 ## The report's Settings parts: "dial_arrival=3" for each dial off its start step, in name order.
 func settings_parts() -> PackedStringArray:
 	var out := PackedStringArray()
-	for n in ["arrival", "lunge", "top_speed"]:
+	for n in ["arrival", "cap", "horizon", "lunge", "top_speed"]:
 		if moved(n):
 			out.append("dial_%s=%d" % [n, int(step[n])])
 	return out

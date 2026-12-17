@@ -147,6 +147,15 @@
       "to": true
     },
     {
+      "id": "height_tilt",
+      "what": "Flying up, the picture tips down a little at a time so the ground and the town stay along the bottom instead of dropping out of the picture; near the ground nothing changes, and coming down it levels out again. One player, two players in one picture, and a duel. Two keys in your own copy set how much ground it keeps (Ctrl+F5) and how far it may tip (Ctrl+F4).",
+      "owner": "Camera (docs/camera/pending/height-tilt)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "heightTilt"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",

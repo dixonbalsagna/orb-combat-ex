@@ -3,7 +3,7 @@ extends SceneTree
 ## the window sends it, in three states: (1) dev_keys off: every developer key changes nothing; (2) dev_keys on, Reduce flashing off: every key does what
 ## it did before (its own switch flips; N starts a new match; T and Y hand a fighter to or from the computer); (3) dev_keys on, Reduce flashing on: the
 ## keys that change what flashes or cut the picture (F2, F6 to F10 and their forms, the Alt flash keys) change nothing, and F3, F4, F11, T, Y and N work.
-## Orb's three dials (F5, F12, Ctrl+F12; render/core/dev_dials.gd) have their own rows at the end: off, they change nothing; on, each steps through its three and back, writes what its step says, names itself in the report's Settings line when off its start, and the arrival dial puts itself back in a network match.
+## Orb's five dials (F5, F12, Ctrl+F12, and Camera's height tilt Ctrl+F5 and Ctrl+F4; render/core/dev_dials.gd) have their own rows at the end: off, they change nothing; on, each steps through its three and back, writes what its step says, names itself in the report's Settings line when off its start, and the arrival dial puts itself back in a network match.
 ## Headless; reads and presses only. Exit 0 when every row holds, 1 otherwise.
 ## Usage: godot --headless --path . --script res://render/tools/dev_keys_check.gd
 
@@ -180,7 +180,9 @@ func _dials_rows() -> void:
 	_press(KEY_F5)
 	_press(KEY_F12)
 	_press(KEY_F12, false, true)
-	_row("dials, keys off", "F5 F12 Ctrl+F12", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
+	_press(KEY_F5, false, true)
+	_press(KEY_F4, false, true)
+	_row("dials, keys off", "F5 F12 Ctrl+F12 Ctrl+F5 Ctrl+F4", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
 	main.dev_keys = true
 	for reduced in [false, true]:
 		var ph: String = "dials, keys on, Reduce flashing " + ("on" if reduced else "off")
@@ -200,18 +202,20 @@ func _dials_rows() -> void:
 		var w3 := [r.ticks, r.speedMul]
 		_row(ph, "F5", s1 == 1 and s2 == 3 and s3 == start and w1[0] == 2 and w1[1] == 3.2 and w2[0] == 45 and w2[1] == 1.0 and w3[0] == file_ticks and w3[1] == file_mul, "Shift: step 1 then 3 (as 13 December, slower), up twice: back to the file's own (%s, %s)" % [str(w1), str(w2)])
 		D.reset(main)
-		# F12 and Ctrl+F12: the step walks and the rig's variable, when the rig has one, follows
-		for k in [["F12", KEY_F12, false, "top_speed", "pile_top_speed", [0.0, 1.5, 1.0]], ["Ctrl+F12", KEY_F12, true, "lunge", "lunge_gentle", [0, 1, 2]]]:
+		# The camera dials (F12, Ctrl+F12, Ctrl+F5, Ctrl+F4): the step walks from its own start and the rig's variable, when the rig has one, follows
+		for k in [["F12", KEY_F12, false, "top_speed", "pile_top_speed", [0.0, 1.5, 1.0]], ["Ctrl+F12", KEY_F12, true, "lunge", "lunge_gentle", [0, 1, 2]], ["Ctrl+F5", KEY_F5, true, "horizon", "ht_horizon", [0.80, 0.85, 0.90]], ["Ctrl+F4", KEY_F4, true, "cap", "ht_cap", [12.0, 15.0, 22.5]]]:
 			var seen: Array = []
+			var s0: int = D.start_of(k[3])
+			var want: Array = [s0 % 3 + 1, (s0 + 1) % 3 + 1, s0]
 			for i in range(3):
 				_press(k[1], false, k[2])
 				seen.append(int(D.step[k[3]]))
-			var back: bool = int(D.step[k[3]]) == D.start_of(k[3]) and seen == [2, 3, 1]
+			var back: bool = int(D.step[k[3]]) == s0 and seen == want
 			var has_var: bool = String(k[4]) in rig
 			var val_ok: bool = true
 			if has_var:
-				_press(k[1], false, k[2])   # step 2
-				val_ok = rig.get(k[4]) == k[5][1]
+				_press(k[1], false, k[2])   # the next step after the start
+				val_ok = rig.get(k[4]) == k[5][int(want[0]) - 1]
 				_press(k[1], false, k[2])
 				_press(k[1], false, k[2])
 			_row(ph, k[0], back and val_ok, "steps %s and back to the start; the rig %s (%s)" % [str(seen), "follows" if has_var else "has no such variable yet: the note says so", k[4]])

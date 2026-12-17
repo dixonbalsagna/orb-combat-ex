@@ -1,6 +1,6 @@
 {
   "schema": "dev.dials/1",
-  "_note": "Orb's three dials, for their own copy only (the developer keys, dev_keys on; tools/dev-dials park). Each dial has three steps; a press moves to the next, Shift goes back, the step shows on the screen and in the report's Settings line. 'start' is the step a match begins on. A dial that is never pressed changes nothing. Tools owns the file; the numbers are the owners': arrival (Game Design), top_speed and lunge (Camera).",
+  "_note": "Orb's five dials, for their own copy only (the developer keys, dev_keys on; tools/dev-dials park). Each dial has three steps; a press moves to the next, Shift goes back, the step shows on the screen and in the report's Settings line. 'start' is the step a match begins on. A dial that is never pressed changes nothing. Tools owns the file; the numbers are the owners': arrival (Game Design), top_speed, lunge, horizon and cap (Camera).",
   "dials": {
     "arrival": {
       "key": "F5",
@@ -33,6 +33,28 @@
         { "label": "today's", "mode": 0 },
         { "label": "the new one", "mode": 1 },
         { "label": "the gentler one", "mode": 2 }
+      ]
+    },
+    "horizon": {
+      "key": "Ctrl+F5",
+      "label": "TILT: GROUND KEPT",
+      "start": 2,
+      "_horizon": "split_rig.ht_horizon (Camera's height tilt, docs/camera/pending/height-tilt; it does nothing while data/camera/swing.json pieces.heightTilt is off): where the horizon is held, as a share of the picture's height measured from the top. A bigger number puts the horizon lower, so less ground stays at the bottom and the picture tips less. Camera's three: 0.80, 0.85 (where it starts), 0.90.",
+      "steps": [
+        { "label": "more ground (horizon at 0.80)", "value": 0.80 },
+        { "label": "as the tilt starts (horizon at 0.85)", "value": 0.85 },
+        { "label": "less ground (horizon at 0.90)", "value": 0.90 }
+      ]
+    },
+    "cap": {
+      "key": "Ctrl+F4",
+      "label": "TILT: MOST IT TIPS",
+      "start": 2,
+      "_cap": "split_rig.ht_cap (Camera's height tilt; it does nothing while pieces.heightTilt is off): the most the picture may tip down flying up, in degrees; 0 would turn the tilt off and is not a step. Camera's three: 12, 15 (where it starts), 22.5. A larger cap keeps ground in the picture higher up (the highest held height with ground in view: 25, 30 and 50 body heights on the small planet, 40, 50 and 80 on the standard one).",
+      "steps": [
+        { "label": "12 degrees", "degrees": 12 },
+        { "label": "15 degrees", "degrees": 15 },
+        { "label": "22.5 degrees", "degrees": 22.5 }
       ]
     }
   }

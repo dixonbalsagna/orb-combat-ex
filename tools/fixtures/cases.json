@@ -318526,6 +318526,38 @@
       }
     },
     {
+      "id": "dev-dials-horizon-value-over",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/dials/horizon/steps/2/value": 1.2
+          },
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/dials/horizon/steps/2/value"
+      }
+    },
+    {
+      "id": "dev-dials-cap-degrees-zero",
+      "schema": "dev-dials.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/dials/cap/steps/0/degrees": 0
+          },
+          "file": "data/dev/dials.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/dials/cap/steps/0/degrees"
+      }
+    },
+    {
       "id": "dev-dials-top-speed-negative",
       "schema": "dev-dials.schema.json",
       "mutate": [

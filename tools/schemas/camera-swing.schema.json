@@ -26,7 +26,8 @@
         "readable": { "type": "boolean" },
         "followThrough": { "type": "boolean" },
         "flightReveal": { "type": "boolean" },
-        "calmSweep": { "type": "boolean" }
+        "calmSweep": { "type": "boolean" },
+        "heightTilt": { "type": "boolean" }
       }
     },
     "flatMode": { "enum": ["", "wide", "hold"] },

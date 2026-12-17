@@ -59,9 +59,17 @@ extends SceneTree
 ##             about 75 body heights, hovers, dashes down into the town and fights on (the pack is still up in the air, so the fight is a run of lunges up and down).
 ##             From the landing on, the picture goes up or down faster than SWEEP_FAST heights a second on at most SWEEP_SHARE of the ticks it does with the switch off;
 ##             he is never drawn under POC_SWEEP_R of the height, and never off the picture. With the switch off the governor never acts.
+##   tilt      the height tilt (CamParams.HT_*, switched on for these rows whatever the data says; docs/camera/pending/height-tilt): one player held still
+##             at 0 to 50 body heights on the small and the standard planet. Level at 0 and 2 body heights; the horizon (where a sight line grazes the
+##             drawn globe) held at HT_HORIZON, within 0.03, wherever the tilt is under its cap; ground still in the picture at 25 body heights on the small
+##             planet and 45 on the standard (the plan: about 29 and 53); the player's chest inside his still box (0.05 of room). A climb to 50 at 20 body
+##             heights a second and a dive back at 66: the tilt never faster than HT_RATE down and HT_RATE_BACK up, nor gathering faster than HT_ACC, no cut,
+##             the player always drawn, level again within 1.5 s of the landing. Switch off, or the cap at 0: level at every height, the same picture to the digit.
+##             The cap dial's steps (12, 15, 22.5): ground in the picture against height, held at 5 to 120 body heights on both planets, at least TILT_CAP_GROUND.
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
 ## --sweep: the sweep rows alone.
+## --tilt: the tilt rows alone.
 ## --angle: the angle row alone; --angle-old: with the old way put back (it must fail).
 ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
 ## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail); --two-halves: the ordinary halves under the
@@ -2020,6 +2028,11 @@ func _init() -> void:
 		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
 		quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--tilt"):
+		_tilt_rows()
+		print("pile_calm_check: tilt rows %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--dials"):
 		var ca := 1000
 		var cb := 1012
@@ -2096,6 +2109,7 @@ func _init() -> void:
 	_refocus_row()
 	_angle_row()
 	_sweep_rows()
+	_tilt_rows()
 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
 	_rows("stand 1000:", sc)
@@ -2184,3 +2198,201 @@ func _sweep_rows() -> void:
 	ok(int(on[4]) > 0 and int(no[5]) > 0 and float(int(on[5])) <= SWEEP_SHARE * float(int(no[5])) and float(on[1]) >= CamParams.POC_SWEEP_R - 0.002 and int(on[2]) == 0 and bool(on[3]),
 		"sweep: after a dash dive into a town (landed at tick %d), the picture went up or down faster than %.1f heights a second on %d ticks, against %d with the switch off (at most %.0f%% of them; the fastest %.2f and %.2f); he was drawn at least %.3f of the height (at least %.3f); off the picture %d ticks" % [int(on[4]), SWEEP_FAST, int(on[5]), int(no[5]), 100.0 * SWEEP_SHARE, float(on[0]), float(no[0]), float(on[1]), CamParams.POC_SWEEP_R, int(on[2])])
 	ok(not bool(no[3]), "sweep, off: with the switch off the governor never acted")
+
+
+# ---- the height tilt (CamParams.HT_*): one player held at set heights, and a climb and a dive ----
+const TILT_HEIGHTS: Array = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0]
+const TILT_GROUND: Dictionary = {"small": 25.0, "medium": 45.0}   # ground still in the picture this high with the 15-degree cap (the plan: about 29 and 53)
+const TILT_CAPS: Array = [12.0, 15.0, 22.5]   # the cap dial's steps (the stand-in's spec, 2026-12-16)
+const TILT_CAP_HEIGHTS: Array = [5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 120.0]
+const TILT_CAP_GROUND: Dictionary = {"small": [20.0, 25.0, 40.0], "medium": [35.0, 45.0, 70.0]}   # ... ground still in the picture at least this high at each step (the plan's sum: about 24, 29, 48 and 42, 53, 88)
+
+## A ground point as Rendering's globe draws it on pane 0 (bend.gdshaderinc globe_place: depth is an angle round the planet too; a point
+## whose direction is under 0.05 is dropped), or null.
+static func _tilt_pt(fr: SplitFrame, x: float, y: float, z: float):
+	var R: float = SimField.R
+	var a: float = SimWrap.sdx(float(fr.cam_x[0]), x) / R
+	var b: float = z / R
+	if cos(b) * cos(a) < 0.05:
+		return null
+	var q: Vector2 = SplitFrame.project(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch), VW, VH, x, y, z - float(fr.focus_z[0]), R, float(fr.focus_z[0]))
+	return q
+
+## The horizon: the highest drawn ground point straight back from three places across the picture, a share of the height from the top (over 1: none in it).
+static func _tilt_horizon(S: SimState, fr: SplitFrame) -> float:
+	var best: float = 1.0e9
+	var zoom: float = float(fr.cam_z[0])
+	var zmax: float = minf(RenderLook.FOG_FAR, SimField.R * acos(0.05))
+	for sx in [-0.4, 0.0, 0.4]:
+		var xs: float = SimWrap.wrap(float(fr.cam_x[0]) + sx * VW / zoom)
+		var g: float = maxf(WorldTerrain.groundY(S, xs), WorldWater.SEA_LEVEL)
+		var zd: float = 0.0
+		while zd < zmax:
+			var q = _tilt_pt(fr, xs, g, -zd)
+			if q != null and q.x >= 0.0 and q.x <= VW and q.y < best:
+				best = q.y
+			zd += 25.0 * (1.0 + zd / 4000.0)
+	return best / VH
+
+## A flat place on land near x: the ground within 3,000 units either way is within 120 units of it, and no sea.
+static func _tilt_flat(S: SimState, x: float) -> float:
+	for k in range(0, 4000):
+		for sg in [1.0, -1.0]:
+			var xs: float = SimWrap.wrap(x + sg * float(k) * 64.0)
+			var g: float = WorldTerrain.groundY(S, xs)
+			var good: bool = true
+			var j: float = -3000.0
+			while j <= 3000.0 and good:
+				var xj: float = SimWrap.wrap(xs + j)
+				if WorldTerrain.seaAt(S, xj) or absf(WorldTerrain.groundY(S, xj) - g) > 120.0:
+					good = false
+				j += 100.0
+			if good:
+				return xs
+	return x
+
+## One player held at each of TILT_HEIGHTS (eased there over 150 ticks, read on the last of 360), or flown on a path (h of the tick), with the tilt on
+## or off and the cap given. Returns {per height or per tick readings, frames}.
+func _tilt_run(size: String, on: bool, cap: float, path: Callable = Callable(), heights: Array = TILT_HEIGHTS) -> Dictionary:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 11762653, false)
+	su["planetSize"] = size
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11762653, {"p1": false, "p2": true}, su)
+	for t in range(240):
+		SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var A = S.fighters[0]
+	var x0: float = _tilt_flat(S, float(A.x))
+	var g0: float = WorldTerrain.groundY(S, x0)
+	var rig: SplitRig = _rig(S, true)
+	rig.height_tilt = on
+	rig.ht_cap = cap
+	rig.reset(S, VW, VH)
+	var out: Dictionary = {"held": [], "ticks": [], "cams": [], "R": SimField.R}
+	var n: int = heights.size() * 360 if path.is_null() else int(path.call(-1))
+	var hp: float = 0.0
+	for j in range(n):
+		var H: float
+		if path.is_null():
+			var k: int = j / 360
+			H = lerpf(hp, float(heights[k]), smoothstep(0.0, 150.0, float(j % 360)))
+			if j % 360 == 359:
+				hp = float(heights[k])
+		else:
+			H = float(path.call(j))
+		A.x = x0
+		A.vy = (g0 + H * CamParams.BODY_H - float(A.y)) * 60.0 if j > 0 else 0.0
+		A.y = g0 + H * CamParams.BODY_H
+		A.vx = 0.0
+		A.face = 1.0
+		rig.step(S, VW, VH, [])
+		var fr: SplitFrame = rig.current()
+		out.cams.append([float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch)])
+		var ch: Vector2 = SplitFrame.project(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.pitch), VW, VH, float(A.x), float(A.y) + CamParams.CHEST, float(A.z) - float(fr.focus_z[0]), SimField.R, float(fr.focus_z[0]))
+		if path.is_null():
+			if j % 360 == 359:
+				out.held.append({"h": float(heights[j / 360]), "ht": rig.ht, "pitch": float(fr.pitch), "hz": _tilt_horizon(S, fr), "chest": ch.y / VH,
+					"box": [rig._poc_sy0(), rig._poc_sy1()]})
+		else:
+			out.ticks.append({"h": H, "ht": rig.ht, "pitch": float(fr.pitch), "cut": fr.cut, "chest": ch / Vector2(VW, VH)})
+	SimCore.dispose(S)
+	return out
+
+## The climb and the dive: 2 s on the ground, up to 50 body heights at 20 a second, 5 s there, down at 66 a second, 5 s on the ground.
+static func _tilt_path(j: int) -> float:
+	if j < 0:
+		return 120.0 + 150.0 + 300.0 + 46.0 + 300.0
+	if j < 120:
+		return 0.0
+	if j < 270:
+		return 50.0 * float(j - 120) / 150.0
+	if j < 570:
+		return 50.0
+	if j < 616:
+		return maxf(50.0 - 66.0 * float(j - 570) / 60.0, 0.0)
+	return 0.0
+
+func _tilt_rows() -> void:
+	for size in ["small", "medium"]:
+		var o: Dictionary = _tilt_run(size, true, CamParams.HT_CAP)
+		var lines: Array = []
+		var level := true
+		var held := true
+		var boxed := true
+		var ground := true
+		for e in o.held:
+			lines.append("%.0f bh: tilt %.1f, horizon %.3f, chest %.3f" % [e.h, e.ht, e.hz, e.chest])
+			if e.h <= 2.0 and (e.ht != 0.0 or e.pitch != 0.0):
+				level = false
+			if e.ht > 0.0 and e.ht < CamParams.HT_CAP - 0.5 and absf(e.hz - CamParams.HT_HORIZON) > 0.03:
+				held = false
+			if e.ht == 0.0 and e.hz > CamParams.HT_HORIZON + 0.03:
+				held = false
+			if e.h <= float(TILT_GROUND[size]) and e.hz > 1.0:
+				ground = false
+			if e.chest < float(e.box[0]) - 0.05 or e.chest > float(e.box[1]) + 0.05:
+				boxed = false
+		var said: String = "; ".join(lines)
+		ok(level, "tilt, %s planet (radius %.0f): level at 0 and 2 body heights | %s" % [size, o.R, said])
+		ok(held, "tilt, %s planet: the horizon held at %.2f of the height, within 0.03, wherever the tilt is under its cap of %.0f" % [size, CamParams.HT_HORIZON, CamParams.HT_CAP])
+		ok(ground, "tilt, %s planet: ground still in the picture at %.0f body heights and below" % [size, float(TILT_GROUND[size])])
+		ok(boxed, "tilt, %s planet: the player's chest inside his still box, 0.05 of room, at every height" % size)
+	# the climb and the dive, on the small planet
+	var c: Dictionary = _tilt_run("small", true, CamParams.HT_CAP, _tilt_path)
+	var top := 0.0
+	var vdn := 0.0
+	var vup := 0.0
+	var acc := 0.0
+	var cuts := 0
+	var off := 0
+	var at_land := 0.0
+	var back := -1
+	var prev_v := 0.0
+	for j in range(1, c.ticks.size()):
+		var e: Dictionary = c.ticks[j]
+		var v: float = (float(e.ht) - float(c.ticks[j - 1].ht)) * 60.0
+		top = maxf(top, float(e.ht))
+		vdn = maxf(vdn, v)
+		vup = maxf(vup, -v)
+		if j > 1:
+			acc = maxf(acc, absf(v - prev_v) * 60.0)
+		prev_v = v
+		if bool(e.cut):
+			cuts += 1
+		var q: Vector2 = e.chest
+		if q.x < 0.0 or q.x > 1.0 or q.y < 0.0 or q.y > 1.0:
+			off += 1
+		if j == 616:
+			at_land = float(e.ht)
+		if j > 616 and back < 0 and float(e.ht) < 0.5:
+			back = j - 616
+	ok(vdn <= CamParams.HT_RATE + 0.05 and vup <= CamParams.HT_RATE_BACK + 0.05 and acc <= CamParams.HT_ACC_BACK * 1.02 + 0.05 and cuts == 0 and off == 0 and back >= 0 and back <= 90,
+		"tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to %.1f degrees, tipping at most %.1f a second down and %.1f back up, its speed changing at most %.1f a second each second; %d cuts; the player off the picture %d ticks; %.1f degrees at the landing, level (under 0.5) %d ticks after it" % [top, vdn, vup, acc, cuts, off, at_land, back])
+	# ground in the picture against height at each step of the cap dial, both planets: the highest held height with ground in it
+	for size in ["small", "medium"]:
+		var tops: Array = []
+		var said: PackedStringArray = PackedStringArray()
+		for cap in TILT_CAPS:
+			var o: Dictionary = _tilt_run(size, true, cap, Callable(), TILT_CAP_HEIGHTS)
+			var gtop := 0.0
+			var row: PackedStringArray = PackedStringArray()
+			for e in o.held:
+				if float(e.hz) <= 1.0:
+					gtop = maxf(gtop, float(e.h))
+				row.append("%.0f %.2f" % [e.h, e.hz])
+			tops.append(gtop)
+			said.append("cap %.1f: ground to %.0f body heights (height and horizon: %s)" % [cap, gtop, ", ".join(row)])
+		var good: bool = true
+		for k in range(TILT_CAPS.size()):
+			if float(tops[k]) < float(TILT_CAP_GROUND[size][k]) or (k > 0 and float(tops[k]) < float(tops[k - 1])):
+				good = false
+		ok(good, "tilt, %s planet, the cap's steps: %s (at least %s)" % [size, "; ".join(said), str(TILT_CAP_GROUND[size])])
+	# switch off, and the cap at 0: level, and the same picture to the digit
+	var f0: Dictionary = _tilt_run("small", false, CamParams.HT_CAP)
+	var f1: Dictionary = _tilt_run("small", true, 0.0)
+	var flat := true
+	for e in f0.held:
+		if float(e.pitch) != 0.0:
+			flat = false
+	ok(flat and f0.cams == f1.cams, "tilt, off: with the switch off the picture is level at every height, and with the cap at 0 it is the same picture to the digit (%d ticks)" % f0.cams.size())

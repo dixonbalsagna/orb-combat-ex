@@ -660,6 +660,22 @@ const POC_SWEEP_LOW: float = 20.0     # ... only within this many body heights o
 const POC_SWEEP_TAU_UP: float = 0.15  # ... his speed up or down smoothed over this as it rises, s ...
 const POC_SWEEP_TAU_DOWN: float = 0.8 # ... and over this as it falls (a run of lunges holds the picture out)
 const POC_SWEEP_OUT: float = 1.5      # ... it eases out at most this fast, e-folds a second
+# The height tilt (docs/camera/height-tilt-plan.md; Orb's playtest of 2026-12-15, item 6: "the ground disappears too quickly"). The ground is drawn on a
+# true globe, so the horizon sinks as the camera climbs, and a level picture loses all its ground past about 8.5 to 10 body heights on the small planet
+# and 14 to 15 on the standard one (docs/camera/runs/bc84fe09b/horizon). Flying up, the one view tips down just enough to hold the horizon at HT_HORIZON
+# of the height (the bottom of the picture is ground), never more than HT_CAP degrees; past the cap the ground sinks out gradually. Near the ground the
+# sum asks for no tilt, so ground fights are today's picture. Shots ride on it: a low angle lowers it by its own degrees, a high angle takes the larger.
+# Only the one view (one player, or both players in one picture, or a duel's): the halves of a split ease back to level. Switch: data/camera/swing.json
+# pieces.heightTilt (off on main); the horizon and the cap are Orb's dev-key dials (SplitRig.ht_horizon, ht_cap; 0 turns it off).
+const HT_HORIZON: float = 0.85        # where the horizon is held, of the height from the top (the stand-in's pick, 2026-12-16)
+const HT_CAP: float = 15.0            # the most it tips, degrees (the stand-in's pick; the dial's steps 12, 15 and 22.5)
+const HT_TAU: float = 0.8             # the tilt it aims at is smoothed over this as it grows, s (bobbing up and down does not nod the picture) ...
+const HT_TAU_BACK: float = 0.25       # ... and over this as it falls
+const HT_LEAD: float = 0.5            # going down, it reads the height this far ahead, s (a dive lands sooner than a climb tops out)
+const HT_RATE: float = 4.0            # it tips down at most this fast, degrees a second (0.13 of the height a second) ...
+const HT_RATE_BACK: float = 12.0      # ... and comes back up at most this fast
+const HT_ACC: float = 10.0            # ... gathering and losing speed at most this, degrees a second squared, tipping down (no start with a jolt) ...
+const HT_ACC_BACK: float = 24.0       # ... and coming back
 const POC_PITCH_EASE: bool = true     # ... whether the picture eases to an angled shot's height as the shot begins, with one player as with two. Off (until 2026-12-13): it took the jump to it as the player's own pace and went there in a few ticks
 const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
 const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
