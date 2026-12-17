@@ -14,10 +14,10 @@ const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k +
 const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + '%' : 'none');
 
 function sum(rows) {
-  const t = { n: rows.length, won: 0, lost_: 0, draw: 0, timeout: 0, tries: 0, began: 0, full: 0, letGo: 0, lost: 0, lostAfterFull: 0, causes: {}, causesAfterFull: {}, outcome: {}, gapSum: 0, waitTicks: 0, met: 0, metTop: 0, metBeforeFull: 0, metDmg: 0, dmg: 0, sigBrawl: 0, sigFlying: 0, faults: {}, noCue: 0, noCueWhat: {}, noCueRead: 0, spent: 0, spentRead: 0, spentKinds: {}, earlier: 0, chase: {} };
+  const t = { n: rows.length, won: 0, lost_: 0, draw: 0, timeout: 0, tries: 0, began: 0, full: 0, letGo: 0, lost: 0, lostAfterFull: 0, causes: {}, causesAfterFull: {}, outcome: {}, gapSum: 0, waitTicks: 0, met: 0, metTop: 0, metBeforeFull: 0, metDmg: 0, dmg: 0, sigBrawl: 0, sigFlying: 0, faults: {}, noCue: 0, noCueWhat: {}, noCueRead: 0, spent: 0, spentRead: 0, spentKinds: {}, earlier: 0, selfFull: 0, slipped: 0, chase: {} };
   for (const r of rows) {
     t[r.result === 'lost' ? 'lost_' : r.result]++;
-    if (r.spent !== undefined) { t.spentRead++; t.spent += r.spent; t.earlier += r.earlier || 0; for (const [c, v] of Object.entries(r.spentKinds || {})) t.spentKinds[c] = (t.spentKinds[c] || 0) + v; }
+    if (r.spent !== undefined) { t.spentRead++; t.spent += r.spent; t.earlier += r.earlier || 0; t.selfFull += r.selfFull || 0; t.slipped += r.slipped || 0; for (const [c, v] of Object.entries(r.spentKinds || {})) t.spentKinds[c] = (t.spentKinds[c] || 0) + v; }
     if (r.noCue !== undefined) { t.noCueRead++; t.noCue += r.noCue; for (const [c, v] of Object.entries(r.noCueWhat)) t.noCueWhat[c] = (t.noCueWhat[c] || 0) + v; }
     for (const k of ['tries', 'began', 'full', 'letGo', 'lost', 'lostAfterFull', 'gapSum', 'waitTicks', 'met', 'metTop', 'metBeforeFull', 'metDmg', 'dmg', 'sigBrawl', 'sigFlying']) t[k] += r[k];
     for (const k of ['causes', 'causesAfterFull', 'outcome', 'faults', 'chase']) for (const [c, v] of Object.entries(r[k] || {})) t[k][c] = (t[k][c] || 0) + v;
@@ -70,7 +70,7 @@ function tables(rows) {
   if (every.letGo && sig / every.letGo > 0.02) back.push(`${pct(sig, every.letGo)} of released charges were dropped by a signature starting (over 1 in 50)`);
   out.push('', Object.keys(every.faults).length ? `**Faults to flag** (no charge should end this way): ${top(every.faults)}.` : 'No "let go" or "on the way" cause was seen.');
   out.push('', '## Holds answered at once by a planned exchange (no charge: not counted as begun or stopped above)', '');
-  for (const [k, t] of Object.entries(arm)) if (t.n) out.push(`- ${k}: ${t.spentRead === t.n ? `${t.spent} of ${t.tries} holds tried (${pct(t.spent, t.tries)}). By kind: ${top(t.spentKinds)}. Exchanges of an earlier press, not counted: ${t.earlier}` : 'not counted on its own in this run'}.`);
+  for (const [k, t] of Object.entries(arm)) if (t.n) out.push(`- ${k}: ${t.spentRead === t.n ? `${t.spent} of ${t.tries} holds tried (${pct(t.spent, t.tries)}). By kind: ${top(t.spentKinds)}. Exchanges of an earlier press, not counted: ${t.earlier}. Apart, not spent: a full charge that went by itself at its limit ${t.selfFull}; a snap he slipped with a dodge ${t.slipped}` : 'not counted on its own in this run'}.`);
   out.push('', '## Lost with no cue from the sim (seen only in its state; charge-causes is to name them)', '');
   for (const [k, t] of Object.entries(arm)) if (t.n) out.push(`- ${k}: ${t.noCueRead === t.n ? `${t.noCue} of ${t.began} charges begun (${pct(t.noCue, t.began)}). The sim's debug line: ${top(t.noCueWhat)}` : 'not counted on its own in this run'}.`);
   out.push('', '## Back to Game Design (rulings sections 3 and 4)', '', back.length ? back.map(x => '- ' + x).join('\n') : (all.n ? 'No trigger is met.' : 'Not read.'));

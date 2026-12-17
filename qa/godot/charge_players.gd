@@ -11,6 +11,7 @@ extends SceneTree
 ## is a fault, counted apart.
 ## A hold answered at once by a planned exchange (the sim's feed line "<name> <KIND> vs <stance>" while the control is still down) is no charge: its own count, "spent", by kind: meeting a rival returning from a send (cue return_met),
 ## answering his taunt (cue challenge_answered alone), flying in at a downed rival ("FLIES IN"), a lunge, a queued press with nothing earlier to account for it, other.
+## Two more are counted apart, not as spent (EP, 17 December): a full B charge that reached its own maxTicks and went by itself with the button still down (feed "LETS GO FULL": by design), and a snap the rival slipped with a dodge (a lunge whose exchange is the rival's DODGE one; rulings section 7, "A snap he slipped": the snap was the blow). Any other lunge stays spent.
 ## An exchange that an EARLIER press began is not this hold's: when the hold's press was queued (cue press_ack "queued") and an earlier press of the pad, already let go, is still on its way (AFTER ticks), the line is that press's,
 ## counted apart as "earlier" and never as spent (Game Design rulings section 7, the third kind; Encounter's finding on the 7 "queued" holds).
 ## One line a match, CHG <json>: the result for the pad (won, lost, draw, timeout) and, over its charges, how many began, reached full, were lost before the let-go (and to what, before and after full), and what the ones let go did.
@@ -126,7 +127,7 @@ func _fresh(seed_: int) -> void:
 	met_until = -1
 	rest_rng.seed = seed_ * 7919 + 13
 	m = {"hand": hand, "place": place, "level": level, "seed": seed_, "tries": 0, "began": 0, "full": 0, "letGo": 0, "lost": 0, "lostAfterFull": 0,
-		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0, "spentKinds": {}, "earlier": 0, "chase": {}}
+		"causes": {}, "causesAfterFull": {}, "outcome": {}, "gapSum": 0.0, "waitTicks": 0, "met": 0, "metTop": 0, "metBeforeFull": 0, "metDmg": 0.0, "dmg": 0.0, "sigBrawl": 0, "sigFlying": 0, "faults": {}, "noCue": 0, "noCueWhat": {}, "spent": 0, "spentKinds": {}, "earlier": 0, "selfFull": 0, "slipped": 0, "chase": {}}
 
 
 func _add(d: Dictionary, k: String) -> void:
@@ -200,7 +201,7 @@ func _drive(S: SimState, t: int) -> void:
 		if ready and me.state == "free" and me.stunTicks <= 0:
 			prev = a if a != null and int(a.upAt) >= 0 and not bool(a.spent) else null
 			_close("")
-			a = {"t0": t, "upAt": -1, "began": false, "full": false, "lost": false, "gone": 0, "side": side, "gap": _gap(S), "blow": "", "blowAt": -100, "grabAt": -100, "why": "", "stage": 0, "done": false, "met": false, "top": false, "thrown": false, "spent": false, "queued": false, "returner": false, "taunt": false, "flew": false, "lunge": false}
+			a = {"t0": t, "upAt": -1, "began": false, "full": false, "lost": false, "gone": 0, "side": side, "gap": _gap(S), "blow": "", "blowAt": -100, "grabAt": -100, "why": "", "stage": 0, "done": false, "met": false, "top": false, "thrown": false, "spent": false, "queued": false, "returner": false, "taunt": false, "flew": false, "lunge": false, "selfFull": false}
 			m.tries += 1
 			_down(true, side)
 		else:
@@ -294,6 +295,8 @@ func _marks(S: SimState) -> void:
 			a.flew = true
 		if str(l.tag).begins_with(str(me.name) + " ") and str(l.tag).contains(": LUNGE"):
 			a.lunge = true
+		if a != null and str(l.tag) == str(me.name) + " LETS GO FULL":
+			a.selfFull = true
 
 
 func _tally(S: SimState, t: int) -> void:
@@ -306,8 +309,17 @@ func _tally(S: SimState, t: int) -> void:
 				m.earlier += 1   # the line of the press before this one, let go and still on its way: not a hold that was spent
 				continue
 			a.spent = true
-			m.spent += 1
-			_add(m.spentKinds, "meeting a rival returning from a send" if bool(a.returner) else ("answering his taunt" if bool(a.taunt) else ("flying in at a downed rival" if bool(a.flew) else ("a lunge" if bool(a.lunge) else ("a queued press, nothing earlier to account for it" if bool(a.queued) else "other")))))
+			var apart: String = ""
+			if bool(a.selfFull):
+				apart = "selfFull"   # a full charge that went by itself at maxTicks: by design, not a spend
+			elif bool(a.lunge) and not (bool(a.returner) or bool(a.taunt) or bool(a.flew)) and str(l.sub).begins_with("DODGE"):
+				apart = "slipped"    # the rival slipped the snap with a dodge: his exchange wins, the snap was the blow
+			if apart != "":
+				m[apart] += 1
+			else:
+				m.spent += 1
+			if apart == "":
+				_add(m.spentKinds, "meeting a rival returning from a send" if bool(a.returner) else ("answering his taunt" if bool(a.taunt) else ("flying in at a downed rival" if bool(a.flew) else ("a lunge" if bool(a.lunge) else ("a queued press, nothing earlier to account for it" if bool(a.queued) else "other")))))
 			if bool(a.began):
 				a.began = false
 				m.began -= 1
