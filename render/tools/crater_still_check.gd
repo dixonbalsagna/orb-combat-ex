@@ -100,9 +100,12 @@ func _fore(tg: RenderTileGround, y: float, p: Vector2) -> float:
 		pu = clampf((p.x / (1.0 - t) - float(tg.mat.get_shader_parameter("plane_o"))) / float(pdv), 0.0, float(n - 1))
 	var ua: int = int(pu)
 	var ub: int = mini(ua + 1, n - 1)
-	var lv: float = clampf(log(1.0 / (1.0 - t)) / log(2.0), 0.0, 4.0)
+	var f2: bool = pdv != null and float(pdv) > 0.0
+	var rm: int = 5 if f2 else 4
+	var lk: float = float(tg.mat.get_shader_parameter("plane_k")) if f2 else 0.0
+	var lv: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + lk, 0.0, float(rm))
 	var r0: int = int(floor(lv))
-	var r1: int = mini(r0 + 1, 4)
+	var r1: int = mini(r0 + 1, rm)
 	var a0: float = lerpf(tg._prof_rows[r0 * n + ua], tg._prof_rows[r0 * n + ub], pu - float(ua))
 	var a1: float = lerpf(tg._prof_rows[r1 * n + ua], tg._prof_rows[r1 * n + ub], pu - float(ua))
 	return minf(y, lerpf(lerpf(a0, a1, lv - float(r0)), fc.y, t) - drop * minf(p.y, 0.95 * fc.z))

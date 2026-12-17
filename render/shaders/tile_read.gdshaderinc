@@ -16,6 +16,7 @@ uniform sampler2D plane_tex : filter_nearest, repeat_disable;
 uniform float plane_span = 3000.0;
 uniform float plane_o = 0.0;      // F2 (RenderTileGround.planet_line): the first point's place along the line from the camera, and the spacing; 0: about the camera over plane_span
 uniform float plane_d = 0.0;
+uniform float plane_k = 0.0;      // F2: log2 of today's spacing over this one: the window row a point reads is picked by distance, as before
 uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
 uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
 uniform vec4 cb_a[16];             // its planet direction, its radius
@@ -152,13 +153,15 @@ float tile_fore(float y, vec2 p) {
 	int ua = int(pu);
 	// near the lens a vertex's step spans many of the profile's points (the read is at p.x / (1 - t)): read the lowest within a window that
 	// grows with that spread (rows 1 to 4: 1, 2, 4, 8 points either side; RenderTileGround._profile), so neighbours agree and nothing folds
-	int pr = clamp(int(floor(log2(1.0 / (1.0 - t)) + 0.5)), 0, 4);
+	int rm = plane_d > 0.0 ? 5 : 4;   // F2: a fifth window row
+	float lk = plane_d > 0.0 ? plane_k : 0.0;
+	int pr = clamp(int(floor(log2(1.0 / (1.0 - t)) + lk + 0.5)), 0, rm);
 	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), pr), 0).r, pu - float(ua));
 	if (fore_relief > 0.5) {
 		// the window rows blended by depth, not one chosen: a mesh row and the next read one line, and the cap's edge doesn't fold into teeth
-		float lv = clamp(log2(1.0 / (1.0 - t)), 0.0, 4.0);
+		float lv = clamp(log2(1.0 / (1.0 - t)) + lk, 0.0, float(rm));
 		int r0 = int(floor(lv));
-		int r1 = min(r0 + 1, 4);
+		int r1 = min(r0 + 1, rm);
 		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r0), 0).r, pu - float(ua));
 		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r1), 0).r, pu - float(ua));
 		pl = mix(a0, a1, lv - float(r0));

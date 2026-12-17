@@ -86,7 +86,7 @@ var _world_mats: Array = []
 var _chunks: Array = []
 var _chunk_x: float = 1.0e18
 var _prof := PackedFloat32Array()
-var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window)
+var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
 var _prof_img: Image
 var _prof_tex: ImageTexture
 var _q := PackedFloat32Array()
@@ -277,9 +277,12 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_prof_v = field.version
 		_prof_hd = _hd
 		_profile(S, cam_x, width, lu)
-	if _prof_d > 0.0:   # F2: the shader reads by where the camera is now
+	if _prof_d > 0.0:   # F2: the shader reads by where the camera is now, and picks its window by distance: today's points were 2.8 widths / 63 apart
+		var pk: float = log(2.8 * width / 63.0 / _prof_d) / log(2.0)
 		mat.set_shader_parameter("plane_o", _prof_o - lu)
 		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
+		mat.set_shader_parameter("plane_k", pk)
+		water_mat.set_shader_parameter("plane_k", pk)
 	_cull_chunks(cam_x, cam_h, reff)
 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
 	var hz: float = -tan(acos(reff / (reff + cam_h)))
@@ -829,9 +832,10 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		half = 0.5 * float(n - 1) * _prof_d
 		_prof_u = _prof_o + half if field.field_world else NAN
 		_prof_half = half
+	var nr: int = 6 if _prof_d > 0.0 else 5   # F2: a fifth window row (16 points either side): its points are up to twice as close
 	if _prof.size() != n:
 		_prof.resize(n)
-		_prof_rows.resize(n * 5)
+	_prof_rows.resize(n * nr)
 	_prof_seq = field.line.seq
 	_prof_at.resize(n)
 	line_reads += 1
@@ -855,18 +859,18 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
 	for k in range(n):
 		_prof_rows[k] = _prof[k]
-	for r in range(1, 5):
+	for r in range(1, nr):
 		var w: int = 1 << (r - 1)
 		for k in range(n):
 			var lo: float = _prof[k]
 			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
 				lo = minf(lo, _prof[q])
 			_prof_rows[r * n + k] = lo
-	if _prof_img.get_width() != n:   # F2 on or off: the texture's size changes with the count
-		_prof_img = Image.create_from_data(n, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+	if _prof_img.get_width() != n or _prof_img.get_height() != nr:   # F2 on or off: the texture's size changes with the count
+		_prof_img = Image.create_from_data(n, nr, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
 		_prof_tex.set_image(_prof_img)
 	else:
-		_prof_img.set_data(n, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+		_prof_img.set_data(n, nr, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
 		_prof_tex.update(_prof_img)
 	mat.set_shader_parameter("plane_span", half)
 	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
