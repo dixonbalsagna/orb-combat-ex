@@ -1585,6 +1585,7 @@ static func _easeIn(S: SimState, f) -> void:
 ## A pack body's blow comes due.
 static func _strike(S: SimState, f) -> void:
 	var P = DirBrawl.rivalOf(S, f)   # its mark: a seat
+	var warned: bool = rearOn() and P.hd != null and P.hd.ready == int(f.hd.at) + rearGap() - int(_rearCfg().windupTicks)   # (a warned swing set its mark's gap from this blow's tick, and none moves it before the blow lands: aiInput)
 	_spoil(S, f)
 	f.hd.phase = 4
 	f.hd.t = S.tick + int(_c().play.openTicks)
@@ -1595,6 +1596,10 @@ static func _strike(S: SimState, f) -> void:
 	var dodged: bool = S.tick - P.act.dodgeTick < SimAct.dodgeWindow and P.hd.dgOk == 1   # a clean tap only
 	if DirBands.dist(f, P) > float(c.blow.reachBh) * DirBands.BH or dodged:
 		SimFx.cue(S, f, "horde_pack", "dodged" if dodged else "miss", String(P.keys))
+		return
+	if rearOn() and not warned and inRear(f, P):
+		SimFx.cue(S, f, "horde_pack", "miss", String(P.keys))   # judged on arrival (Game Design, rulings-2026-12-13.md section 5, 15 December): no unwarned blow lands from the rear third.
+		S.out.fx[S.out.fx.size() - 1].reason = "rear"   # It's thrown and misses, touching nothing, and the body hangs open as after any miss
 		return
 	var guard: bool = P.act.guardSince >= 0
 	if guard and S.tick - P.act.guardSince <= blockTicks() and S.tick >= DirInterrupt.gi(P, DirInterrupt.PB_LOCK):   # the game's window for a blow and its lockout

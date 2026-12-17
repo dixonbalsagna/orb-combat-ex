@@ -53,15 +53,15 @@
   "_respawn": "ticks: from a fall to its place refilling. spawnBh and speedMul: the entrance streaks in from this far at this much of flat-out flight (23 ticks at 2.0). speedMul 2.0 since Game Design's rulings-2026-12-14.md section 1 (was 3.2). ticks 12 since section 5: the replacement comes into view about half a second after a fall (12 plus about 19 ticks of entrance to the picture's edge), the stand-in's breath, and two players keep their pack (at section 1's 30 each lost 9 to 10% and went without a body in reach 44% of a wave; were 2 before that). staggerTicks: between the three places at a wave's start. parkBh: an away body is kept this far straight up, clear of beams and thrown bodies",
   "waves": [
     {"fodder": 36, "bruiser": 0,  "speedster": 0},
-    {"fodder": 30, "bruiser": 6,  "speedster": 0},
-    {"fodder": 28, "bruiser": 6,  "speedster": 4},
-    {"fodder": 26, "bruiser": 8,  "speedster": 6},
-    {"fodder": 26, "bruiser": 10, "speedster": 6},
-    {"fodder": 24, "bruiser": 12, "speedster": 8},
-    {"fodder": 24, "bruiser": 13, "speedster": 9},
-    {"fodder": 26, "bruiser": 15, "speedster": 11}
+    {"fodder": 33, "bruiser": 6,  "speedster": 0},
+    {"fodder": 31, "bruiser": 6,  "speedster": 4},
+    {"fodder": 29, "bruiser": 8,  "speedster": 6},
+    {"fodder": 29, "bruiser": 10, "speedster": 6},
+    {"fodder": 27, "bruiser": 12, "speedster": 8},
+    {"fodder": 27, "bruiser": 13, "speedster": 9},
+    {"fodder": 31, "bruiser": 15, "speedster": 11}
   ],
-  "_waves": "eight waves, 334 bodies alone, shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
+  "_waves": "eight waves, 357 bodies alone (three more fodder in each of waves 2 to 7 and five more in wave 8, Game Design's rulings-2026-12-13.md section 5, 15 December: wave 8 back over 60 s), shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
   "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0}},
   "_rest": "ten seconds between waves in which nothing arrives and nothing is paused. backBody: body given back to a player still up at each breather; 0, nothing refills in a run. swing: the rest swing (Game Design, rulings-2026-12-15.md section 1.1; DirSwing.atRest): once in each rest, after the last fall's flight has ended, the fight's bearing swings minDeg to maxDeg, chosen by the swing's own score plus moment, pivoting on the player (with two, the swing law's pivot), at the core cause's rate (form: 30 deg/s, in over 20 ticks and out over 10), at rest settleSec before the next wave; its own variety marks down a size within sizeBand of the last swing's by sameSize, the same side by sameSide. Here, not in data/director/swing.json, so a duel's data hash stays main's. Off: no rest swing",
   "down": {"onLastBlow": true, "backAtWaveEnd": true, "backBody": 400, "bodyShare": 1.0},
