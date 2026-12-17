@@ -1,0 +1,52 @@
+swing-poc-still, Camera 2026-12-17. Main 649279c16 (render/camera unchanged at fcced3040) with the rest swing switched on in scratch: Orb's state through docs/director/runs/c7c4f233/rest-swing/park/grant-tools-trial-row.patch and grant-netcode.patch, then tools/orb-state.mjs (29 keys of 26 rows); main's data through data/fight/horde.json rest.swing.enabled true. Headless Godot through tools/godot-run.sh, below normal.
+
+== 1. pile_calm_check with the rest swing on ==
+-- main's data, before: pile_calm_check: 4 of 66 checks FAILED
+FAIL  two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (706), turns 28.8 a minute (91.8), travel 15.8 widths a minute (32.0), the split opens 14 times (14), violent with both idle 4 (0), blows from an enemy never in a pictu
+FAIL  gate 1000: still: after 5 s in the boxes the picture panned on 80 ticks
+FAIL  gate 1001: still: after 5 s in the boxes the picture panned on 80 ticks
+FAIL  gate 1002: still: after 5 s in the boxes the picture panned on 75 ticks
+-- Orb's state, before: pile_calm_check: 3 of 66 checks FAILED
+FAIL  gate 1000: still: after 5 s in the boxes the picture panned on 50 ticks
+FAIL  gate 1001: still: after 5 s in the boxes the picture panned on 53 ticks
+FAIL  gate 1002: still: after 5 s in the boxes the picture panned on 53 ticks
+-- the swing's shot alone taken out (first try): main's data pile_calm_check: 4 of 66 checks FAILED, Orb's state pile_calm_check: 3 of 66 checks FAILED; the still rows still panned (gate 1000: 54 ticks), the trace showing a -4 degree angle easing in and out after each swing with no swing running: the landscape shot
+-- the park (the shot and the landscape shot): gate 1000 alone, panned ticks: RS brk 0
+-- main's data, after: pile_calm_check: 1 of 66 checks FAILED
+FAIL  two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (875), turns 28.8 a minute (90.6), travel 15.7 widths a minute (31.5), the split opens 14 times (13), violent with both idle 3 (0), blows from an enemy never in a picture 0 of 26 (0), hard starts in an open split 23 (64)
+-- Orb's state, after: pile_calm_check: 66 checks passed
+-- target_frame_check, the park: main's data target_frame_check: 36 checks passed, Orb's state target_frame_check: 36 checks passed
+
+== 2. The open one: two, split up, violent with both idle (main's data), seed 1005, traced ==
+NEAR t 1651 v (-0.006563, -0.004571) | fighter 0 drawn (1044.986, 383.0202) (last frame's camera: (1044.822, 383.115)) | swing false rate 0.0000 restT -1 pivotHeld false | f0 76129.9 4213.1
+NEAR t 1652 v (-0.005625, -0.004082) | fighter 0 drawn (1045.224, 382.9371) (last frame's camera: (1045.084, 383.0218)) | swing false rate 0.0000 restT -1 pivotHeld false | f0 76130.0 4213.1
+NEAR t 1653 v (-0.600121, -0.224326) | fighter 0 drawn (1058.719, 378.8895) (last frame's camera: (1045.311, 382.9385)) | swing false rate 0.0000 restT -1 pivotHeld false | f0 76130.1 4213.1
+NEAR t 1654 v (-0.047244, -0.018952) | fighter 0 drawn (1056.642, 379.5038) (last frame's camera: (1058.796, 378.8908)) | swing false rate 0.0000 restT -1 pivotHeld false | f0 76130.2 4213.1
+NEAR t 1655 v (-0.123262, -0.047138) | fighter 0 drawn (1054.825, 380.0377) (last frame's camera: (1056.709, 379.5049)) | swing false rate 0.0000 restT -1 pivotHeld false | f0 76130.3 4213.1
+ONQ t 1652 | e 0.0000 pk 0.000 slam -1 lg -1 lgrel false cutnow false swing_t -1.00 ov '' solo '' 0.00 intro false fold false | cp_ok [true, true] sep 1.000 poc_two true
+ONQ t 1653 | e 0.0000 pk 0.000 slam -1 lg -1 lgrel false cutnow false swing_t -1.00 ov '' solo '' 0.00 intro false fold false | cp_ok [true, true] sep 1.000 poc_two true
+ONQ t 1654 | e 0.0000 pk 0.000 slam -1 lg -1 lgrel false cutnow false swing_t -1.00 ov '' solo '' 0.00 intro false fold false | cp_ok [true, true] sep 1.000 poc_two true
+(the calm half's own camera _cp_cam and the divider stay smooth through tick 1653; the frame's camera steps 13 px for one tick)
+
+== 3. The look gate: Orb's state, the rest swing on, pileon1 seed 12345, ticks 1951 to 2250 (--skip 1950), reduced, 1280x720; web exports of main + the grants before the fix (left) and with it (right) ==
+export rs2b exit 0 tmpproject:0 03:35
+export rs2 exit 0 tmpproject:0 03:36
+capture rs2b start load 8 03:37
+capture rs2b exit 0 end load 23 03:38
+capture rs2 start load 5 03:40
+capture rs2 exit 0 end load 9 03:41
+-- share of the picture that differs (frame n is tick 1950 + n):
+  frame 20: 0.0% of 1280x720 differ
+  frame 50: 0.0% of 1280x720 differ
+  frame 80: 0.0% of 1280x720 differ
+  frame 110: 22.3% of 1280x720 differ
+  frame 140: 58.5% of 1280x720 differ
+  frame 170: 63.6% of 1280x720 differ
+  frame 200: 61.3% of 1280x720 differ
+  frame 230: 53.2% of 1280x720 differ
+  frame 260: 50.6% of 1280x720 differ
+  frame 290: 46.0% of 1280x720 differ
+-- stills in docs/camera/img/swing-poc-still/ (left before, right after): rest-before-after-t2060, t2120, t2180. At t2120 the player's chest is at about 0.72 of the height before and 0.57 after (his calm place).
+
+== 4. The patch ==
+applies with git apply to an archive of HEAD fcced3040's render/camera, and the two files then match the tested ones byte for byte

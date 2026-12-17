@@ -485,6 +485,7 @@ const SWING_REST_HOLD: float = 0.35      # the shot holds this long after the wo
 const SWING_REST_END: float = 1.1        # the swing is over this long after the world rests
 const SWING_PITCH: float = -4.0          # the fighter plane goes low in the frame, and the far land against the sky
 const SWING_PITCH_TALL: float = -6.0     # ... lower with tall land in front: what comes round passes under his feet
+const SWING_POC_STILL: bool = true     # in a Pile-On's calm picture a swing has no shot of its own: no low angle, no lean; and the ground it turns into view is the swing's to show, so no landscape shot follows it (SCAPE_PEAK_GAP after it, as the scape rule meant) (Game Design's rest swing, rulings 2026-12-15 section 1.1: the player keeps their place and the world wheels round them). Off: the swing's shot as in a duel, which dropped the player about 80 px and panned a still picture (pile_calm_check, 3 rows)
 const SWING_LEAN: float = 0.04           # of the width, toward what's arriving
 const SWING_TALL: float = 1500.0         # land or a building above this, within the camera's distance, is "tall"
 const SWING_CORRECT: float = 1.047       # radians a second: a correction's ease, no faster than Game Design's 60 degrees a second

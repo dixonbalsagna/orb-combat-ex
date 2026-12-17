@@ -21,7 +21,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # effect) and writes none of it. UI's
                          # planet map and Where you flew (ui/data/features.json planet_map, planet_map_over): the HUD's globe and the match-over card's, fed from the sim read
                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone
-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: SETUP names no "horde" and data/fight/horde.json is off. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
@@ -99,7 +99,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 ## (data/director/interrupts.json target.enabled; its only reader in the sim is DirHorde.targetOn()) has no tool force, so the
 ## data's dictionary is set, as Encounter's horde_check and Controls' target_tap_test do; its other keys (the pad's tap, the
 ## camera's frame, the Settings rows) are no match's. The roof send and the pack landing have World's: WorldBrunt.setRoof, setPackLand.
-## The fall flight is fallFlight below, the far flat out farFlatOut, the eased entrance entryEase (to: the row's value, its ticks).
+## The fall flight is fallFlight below, the far flat out farFlatOut, the eased entrance entryEase (to: the row's value, its ticks). The rest swing
+## (data/fight/horde.json rest.swing.enabled; read only by DirSwing.atRest, from DirHorde.tick's rest) has the swing's own tool force, as landmark_swing.
 static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
 	if id == "kept_target":
 		var tc: Dictionary = DirInterrupt.data().get("target", {})
@@ -119,6 +120,8 @@ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
 		entryEase(int(to) if on else int(_was.get(id, now)))
 		if not on:
 			_was.erase(id)
+	elif id == "rest_swing":
+		DirSwing.setRestForce(1 if on else -1)
 	else:
 		return false
 	return true
@@ -228,7 +231,7 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 static func line(pileOn: bool = false) -> String:
 	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
 		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
-		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 
 ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams

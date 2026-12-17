@@ -1,0 +1,87 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index e70a9e9..58859b9 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -485,6 +485,7 @@ const SWING_REST_HOLD: float = 0.35      # the shot holds this long after the wo
+ const SWING_REST_END: float = 1.1        # the swing is over this long after the world rests
+ const SWING_PITCH: float = -4.0          # the fighter plane goes low in the frame, and the far land against the sky
+ const SWING_PITCH_TALL: float = -6.0     # ... lower with tall land in front: what comes round passes under his feet
++const SWING_POC_STILL: bool = true     # in a Pile-On's calm picture a swing has no shot of its own: no low angle, no lean; and the ground it turns into view is the swing's to show, so no landscape shot follows it (SCAPE_PEAK_GAP after it, as the scape rule meant) (Game Design's rest swing, rulings 2026-12-15 section 1.1: the player keeps their place and the world wheels round them). Off: the swing's shot as in a duel, which dropped the player about 80 px and panned a still picture (pile_calm_check, 3 rows)
+ const SWING_LEAN: float = 0.04           # of the width, toward what's arriving
+ const SWING_TALL: float = 1500.0         # land or a building above this, within the camera's distance, is "tall"
+ const SWING_CORRECT: float = 1.047       # radians a second: a correction's ease, no faster than Game Design's 60 degrees a second
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f936a28..7772329 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -261,6 +261,7 @@ var swing_view: bool = false               # the turntable's switch (docs/camera
+ var _pl: PackedFloat64Array = PackedFloat64Array()   # the sim's frame this tick (CamPlaces), empty with the switch off or no frame
+ var swing_deg: float = 0.0                 # the world's turn this tick, degrees a second, signed (swing-view.md): measured from the frame itself
+ var swing_gesture: float = 0.0             # 0..1, how far the swing's shot is in: the low angle and the lean
++var swing_poc_still: bool = CamParams.SWING_POC_STILL   # swing-poc-still: no swing shot in a Pile-On's calm picture (a check puts the shot back)
+ var swing_shown: float = 0.0               # radians between the shown frame and the sim's: an eased correction, or the motion setting's cut or still
+ var _sw_prev: PackedFloat64Array = PackedFloat64Array()
+ var _sw_ticks: int = 0                     # how long this swing has run
+@@ -318,6 +319,7 @@ var _lm_src: Array = []
+ var _lm_n: int = -1
+ var _lm_ends: Array = [null, null]
+ var _scape_busy_t: float = -1.0e9        # the last building to fall: destruction is not a calm moment for a landscape
++var _scape_swing_t: float = -1.0e9       # swing-poc-still: the last tick a swing ran
+ var _scape_mid: float = 0.0                 # the pair's middle last tick (a jump of more than half the view is a relocation: no shot)
+ var _ang_t: float = -1.0
+ var _ang_pitch: float = 0.0
+@@ -944,6 +946,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_scape_last_t = -1.0e9
+ 	_scape_seen = {}
+ 	_scape_busy_t = -1.0e9
++	_scape_swing_t = -1.0e9
+ 	_ang_last_family = ""
+ 	angle_now = ""
+ 	story_w = 0
+@@ -7014,6 +7017,11 @@ func _pitch_in_move() -> bool:
+ ## (SCAPE_WIDE, never a fighter under SCAPE_MIN_R), a slight low angle and a lean toward the new ground, held, and eased back. No cut.
+ func _scape_tick(S: SimState) -> void:
+ 	var mid: float = _pair_mid(S)
++	# swing-poc-still: in a Pile-On's calm picture, ground and landmarks a swing turns into view (while it runs and SCAPE_PEAK_GAP after) are the swing's to
++	# show: they are taken as seen and no landscape shot waits for them. Elsewhere (a duel) as before.
++	var by_swing: bool = swing_poc_still and pile_calm and _horde and (_sw_ticks > 0 or time - _scape_swing_t < CamParams.SCAPE_PEAK_GAP)
++	if by_swing and _sw_ticks > 0:
++		_scape_due = -1.0   # (one already waiting: the turn shows the ground in its place)
+ 	var bio: String = _biome_at(S, mid)
+ 	var half_w: float = 0.5 * vw / maxf(_mz, 0.001)
+ 	var jumped: bool = absf(SimWrap.sdx(_scape_mid, mid)) > half_w
+@@ -7028,7 +7036,7 @@ func _scape_tick(S: SimState) -> void:
+ 		if _scape_new_t >= CamParams.SCAPE_SETTLE:
+ 			_scape_biome = bio
+ 			_scape_new = ""
+-			_scape_due = time + CamParams.SCAPE_WINDOW
++			_scape_due = -1.0 if by_swing else time + CamParams.SCAPE_WINDOW
+ 			_scape_kind = "biome"
+ 			_scape_x = SimWrap.wrap(mid + (1500.0 if _biome_at(S, mid + 1500.0) == bio else -1500.0))   # the side the new ground goes on
+ 	else:
+@@ -7048,6 +7056,8 @@ func _scape_tick(S: SimState) -> void:
+ 			lm_x = SimWrap.wrap(mid + vb.x)
+ 		if in_frame:
+ 			_scape_seen[b.idx] = true
++			if by_swing:
++				continue
+ 			_scape_due = time + CamParams.SCAPE_WINDOW
+ 			_scape_kind = "landmark"
+ 			_scape_x = lm_x
+@@ -7468,6 +7478,7 @@ func _swing_tick(S: SimState) -> void:
+ 		_sw_rest = 0.0
+ 		_sw_ticks += 1
+ 		_scape_busy_t = time   # no landscape shot straight after: the swing has shown the ground
++		_scape_swing_t = time   # (swing-poc-still: and in a Pile-On's calm picture what it turned into view needs no shot)
+ 		if _sw_sign == 0.0 and d_rad != 0.0:
+ 			_sw_sign = signf(d_rad)
+ 	else:
+@@ -7483,7 +7494,7 @@ func _swing_tick(S: SimState) -> void:
+ 		_sw_tall = _swing_tall_near(S, dist)
+ 		_sw_pitch = 0.0
+ 	# the shot's angle and lean: in over the swing's first half second, out once it has rested (a landing's hold first)
+-	var want: bool = _sw_ticks >= CamParams.SWING_SHOT_TICKS and _sw_rest < CamParams.SWING_REST_HOLD and not _swing_cuts() and not intro_active and not fold_active
++	var want: bool = _sw_ticks >= CamParams.SWING_SHOT_TICKS and _sw_rest < CamParams.SWING_REST_HOLD and not _swing_cuts() and not intro_active and not fold_active and not (swing_poc_still and pile_calm and _horde)   # (swing-poc-still: a Pile-On's calm picture keeps the player's place)
+ 	swing_gesture = minf(1.0, swing_gesture + DT / CamParams.SWING_IN) if want else maxf(0.0, swing_gesture - DT / CamParams.SWING_OUT)
+ 	if want and _sw_pitch == 0.0:
+ 		_sw_tall = _sw_tall or _swing_tall_near(S, dist)

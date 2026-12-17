@@ -209,6 +209,15 @@
       "path": ["play", "entryEaseTicks"],
       "from": 0,
       "to": 8
+    },
+    {
+      "id": "rest_swing",
+      "what": "In Pile-On the way you fly turns between waves: in each rest the world swings round you, 45 to 135 degrees, toward ground you haven't fought over yet.",
+      "owner": "Game Design (rulings 2026-12-15 section 1.1); Encounter (docs/director/pending/rest-swing)",
+      "file": "data/fight/horde.json",
+      "path": ["rest", "swing", "enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
