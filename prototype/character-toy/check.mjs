@@ -1189,15 +1189,123 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
     if (kd) { const press = (at, key, cards) => { const clicked = [], bs = [0, 1, 2].map((i) => ({ focus() {}, click() { clicked.push(i); } })); new Function('$', 'document', 'cards', 'return ' + kd)(() => ({ querySelectorAll: () => bs }), { activeElement: bs[at] }, cards || null)({ key, preventDefault() {} }); return clicked.join(''); };
       ok(press(0, 'ArrowRight') === '1' && press(2, 'ArrowRight') === '0' && press(0, 'ArrowLeft') === '2' && press(1, 'Home') === '0' && press(0, 'End') === '2' && press(1, 'a') === '' && press(1, 'ArrowRight', [1]) === '', 'the arrow keys do not move along the tabs as tabs do, or they move while cards are open'); } }
   // the fighter held in sight, and a click on a part of it (the page's own reading of the click, cut out and tried at two sizes of fighter and two sizes of stage)
-  ok(/#left\.pin #view \{ position:sticky; top:0;/.test(html) && html.includes("$('left').className = (on === 'fighter' ? 'pin' : '') + (!cards && tab === 'play' ? ' moves' : '');"), 'the fighter is not held in sight while its controls scroll');
+  ok(/#left\.pin #view \{ position:sticky; top:0;/.test(html) && html.includes("$('left').className = (on === 'fighter' ? 'pin' : '') + (mid ? ' mid' : '') + (mid && seeEnergy ? ' energy' : '')"), 'the fighter is not held in sight while its controls scroll, or the page no longer puts it in the middle');
   { const pa = cutOut('function partAt(', 'function jumpTo('), fm = html.match(/const FIG = (\{[^}]*\});/); ok(!!pa && !!fm, 'a click on the fighter is no longer read');
     if (pa && fm) { const FIG = new Function('return ' + fm[1])(), at = (figS, fx, fy, cw, ch) => { const partAt = new Function('FIG', 'figS', pa + '\nreturn partAt;')(FIG, figS), asp = cw / ch, sc = FIG.s * figS, oy = FIG.y + FIG.feet * FIG.s * (figS - 1); return partAt(((FIG.x + fx * sc) / (2 * asp) + 0.25) * cw, (1 - ((oy + fy * sc) / 2 + 0.5)) * ch, cw, ch); };
       for (const z of [1, 1.3]) for (const [cw, ch] of [[704, 396], [1000, 562]]) ok(at(z, 0, 0.6, cw, ch) === 'hair' && at(z, 0, 0.45, cw, ch) === 'face' && at(z, 0.2, 0.45, cw, ch) === 'hair' && at(z, 0, 0.2, cw, ch) === 'top' && at(z, -0.25, 0.2, cw, ch) === 'top' && at(z, 0.05, -0.3, cw, ch) === 'legs' && at(z, 0.6, 0.2, cw, ch) === '' && at(z, 0, -0.7, cw, ch) === '', `a click on the fighter (size ${z}, stage ${cw} wide) does not find the part under it`); }
-    ok(html.includes("aimAt = { hair: 'hair', face: 'face.', top: 'outfit.top', legs: 'outfit.legs' }[part] || '';") && html.includes("if (busy() || snap >= 0 || tab !== 'fighter') return;"), 'a click on a part does not go to that part\'s controls, or goes there while cards are open or an old fighter is on show'); }
+    ok(html.includes("openCard({ hair: 'hair', face: 'face', top: 'outfit', legs: 'legs' }[part] || openPart);") && html.includes("if (busy() || snap >= 0 || tab !== 'fighter') return;\n  openCard("), 'a click on a part does not open that part\'s card, or opens it while cards are open or an old fighter is on show'); }
   // Moves: a list beside the stage with a play mark on each; plain figures only when asked for
   ok(html.includes('<input id="playPlain" type="checkbox"> Plain figures') && html.includes("if (L && $('playPlain').checked) L = undefined;"), 'the Moves stage has lost its plain figures, or they are on without being asked for');
   ok(html.includes("}, label, playMark()));") && /#left\.moves \{ display:grid; grid-template-columns:260px minmax\(0,1fr\);/.test(html) && /#left\.moves #playBtns \{ flex-direction:column;/.test(html), 'the moves are not a list beside the stage, each with its play mark');
   ok(!/Press a move below/.test(html), 'the Moves stage still says the moves are below it');
   console.log(`sitting 10: ${glanced} cards read at a glance in ${kinds.size} kinds, ${pictured} places pictured on 180 maps, a row of choices pressed 7 ways, the tabs' keys 7 ways, a click on the fighter 32 ways`); }
+// 27. Sitting 11: the fighter in the middle. Six cards beside the parts they change, one open at a time and the rest folded to a line; a line from each card to a point
+//     beside its part, never on the fighter; the row of levels under the fighter; the right-hand column behind buttons. The page's own functions, cut out and run.
+{ const cutOut = (from, to) => { const a = html.indexOf(from), b = a < 0 ? -1 : html.indexOf(to, a); return a >= 0 && b > a ? html.slice(a, b) : ''; };
+  class El { constructor(tag, attrs) { this.tag = tag; this.attrs = {}; this.kids = []; this.on = {}; this.style = {}; this.dataset = {}; this.text = ''; this.open = false; this.focused = 0; for (const k in (attrs || {})) { if (k.startsWith('on')) this.on[k.slice(2)] = attrs[k]; else if (attrs[k] !== false && attrs[k] !== undefined) this.attrs[k] = attrs[k]; } }
+    append(...k) { for (const x of k) { if (x && typeof x === 'object') x.parent = this; this.kids.push(x); } } remove() { if (this.parent) this.parent.kids = this.parent.kids.filter((x) => x !== this); }
+    set textContent(v) { this.text = v; this.kids = []; } get textContent() { return this.text + this.kids.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); }
+    querySelectorAll() { return []; } querySelector() { return this.sub || null; } getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; } scrollIntoView() {} focus() { this.focused++; } setAttribute(k, v) { this.attrs[k] = v; } }
+  const h = (tag, attrs, ...kids) => { const el = new El(tag, attrs); for (const k of kids) if (k !== null && k !== undefined && k !== false) el.append(k); return el; };
+  const A = cutOut('const LOOK_ROWS = ', '// One choice of a few'), B = cutOut('function choiceRow(', '// A long list of words stays a list'), C = cutOut('const LONG_LIST = ', 'function showFullName()'), D = cutOut('// A level is picked to dress it', 'const low1 = '), F = cutOut('function partAt(', 'const stagePart = '), fm = html.match(/const FIG = (\{[^}]*\});/);
+  ok(!!A && !!B && !!C && !!D && !!F && !!fm, 'the page no longer has the cards beside the fighter');
+  let ends = 0, widest = 0, drawn = 0;
+  if (A && B && C && D && F && fm) {
+    const FIG = new Function('return ' + fm[1])();
+    const page = (S, figS) => { const els = {}, env = { edits: [], renders: 0, tabsDrawn: 0, els }, $ = (id) => els[id] || (els[id] = new El('div', { id }));
+      const M = new Function('E', 'TOY', 'S', '$', 'h', 'svg', 'toast', 'document', 'env', 'FIG', 'figS', `let tab = 'fighter', cards = null, pending = null, snap = -1, hairTarget = 0, viewLevel = 0;
+        const low1 = (s) => s.charAt(0).toLowerCase() + s.slice(1), busy = () => !!cards || !!pending, shown = () => ({ fighter: S.fighter, level: 0 });
+        const editLook = (...a) => env.edits.push(['look', ...a]), editHair = (p) => env.edits.push(['hair', p]), showFullName = () => {}, renderTabs = () => { env.tabsDrawn++; }, render = () => { env.renders++; };
+        ${A}\n${B}\n${C}\n${D}\n${F}
+        return { renderLook, sumOf, pickLevel, jumpTo, midNow, lineEnd, hairWide, partPoint, partAt, PARTS, ROW_OF, get openPart() { return openPart; }, set openPart(v) { openPart = v; }, get seeEnergy() { return seeEnergy; }, set seeEnergy(v) { seeEnergy = v; },
+          get hairTarget() { return hairTarget; }, get viewLevel() { return viewLevel; }, set snap(v) { snap = v; }, set cards(v) { cards = v; }, set tab(v) { tab = v; }, set pending(v) { pending = v; } };`)(E, TOY, S, $, h, () => new El('svg'), () => {}, { activeElement: null }, env, FIG, figS);
+      return Object.assign(M, { env, els }); };
+    const AP = TOY.appearance, low1 = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+    // the six cards hold every row of the appearance once, the hair's card first; three stand on each side of the fighter
+    let shape = false;
+    { const M = page(E.newRun(1), 1), rows = M.PARTS.flatMap((P) => P.rows);
+      shape = M.PARTS.length === 6 && M.PARTS.filter((P) => P.side === 'L').length === 3 && M.PARTS.filter((P) => P.side === 'R').length === 3;
+      ok(M.PARTS.length === 6 && new Set(M.PARTS.map((P) => P.id)).size === 6 && M.PARTS[0].id === 'hair' && M.PARTS[0].rows.length === 0 && M.PARTS.filter((P) => P.side === 'L').length === 3 && M.PARTS.filter((P) => P.side === 'R').length === 3, 'the fighter\'s cards are not six, three on each side, the hair first');
+      ok(new Set(rows).size === rows.length && canon(rows.slice().sort()) === canon(Object.keys(M.ROW_OF).sort()) && rows.length === 14, 'a row of the appearance is in no card, or in two: ' + rows.join(' ')); }
+    if (shape) {
+    // a card's line ends beside its part, never on the fighter: where the page's own reading of a click finds no part, on the card's own side, and clear of the hair on show
+    for (const z of [1, 1.3]) { const M = page(E.newRun(1), z);
+      for (const [cw, ch] of [[860, 484], [1040, 585]]) for (const P of M.PARTS) for (const hw of [0.3, 0.45, 0.62]) { ends++; const at = M.lineEnd(P, hw), px = M.partPoint(at, cw, ch);
+        ok(M.partAt(px[0], px[1], cw, ch) === '', `${P.name}: its line ends on the fighter (size ${z}, hair ${hw} wide)`);
+        { const own = M.partPoint(P.at, cw, ch); ok(M.partAt(own[0], own[1], cw, ch) === '', `${P.name}: its own point is on the fighter, before the hair is counted (size ${z})`); }
+        ok(P.side === 'L' ? px[0] < cw / 4 : px[0] > cw / 4, `${P.name}: its line ends on the far side of the fighter`);
+        ok(at[1] <= 0 ? at[1] < -0.2 : Math.abs(at[0]) > hw, `${P.name}: its line ends inside hair ${hw} wide`);
+        if (z === 1 && hw === 0.3) ok(px[0] > 8 && px[0] < cw / 2 - 8 && px[1] > 8 && px[1] < ch - 8, `${P.name}: its line ends outside the picture`); } }
+    for (let seed = 1; seed <= 60; seed++) { const S = E.newRun(seed), M = page(S, 1); for (let lv = 0; lv <= T.formLevel.max; lv++) { const hw = M.hairWide(E.hairAt(S.fighter, lv)); widest = Math.max(widest, hw); ok(hw >= 0.3 && hw < 0.72, `seed ${seed} level ${lv}: the hair's width is read as ${hw}`);
+      for (const P of M.PARTS) if (P.at[1] > 0) ok(Math.abs(M.lineEnd(P, hw)[0]) >= hw + 0.05 - 1e-9, `seed ${seed} level ${lv}: ${P.name}'s line ends inside the hair`); } }
+    ok(widest > 0.42, 'no hair the toy makes is wider than a card\'s own point, so the lines were not tried against wide hair: ' + widest);
+    // one card open at a time, the rest folded to a line that says what is chosen; a click opens a card, and a click on the open one folds it
+    for (let seed = 1; seed <= 12; seed++) { const S = E.newRun(seed), M = page(S, 1), ap = E.appearanceOf(S.fighter);
+      for (const open of ['hair', 'outfit', 'legs', 'face', 'body', 'stance', '']) { M.openPart = open; M.renderLook(); drawn++; const L = M.els.partsL.kids, R = M.els.partsR.kids, all = L.concat(R), where = `seed ${seed}, ${open || 'no'} card open`;
+        ok(L.length === 3 && R.length === 3 && canon(L.map((c) => c.attrs['data-part'])) === canon(M.PARTS.filter((P) => P.side === 'L').map((P) => P.id)) && canon(R.map((c) => c.attrs['data-part'])) === canon(M.PARTS.filter((P) => P.side === 'R').map((P) => P.id)), `${where}: the cards are not three to the left and three to the right`);
+        ok(all.filter((c) => /\bon\b/.test(c.attrs.class)).length === (open ? 1 : 0) && all.filter((c) => c.kids[0].attrs['aria-expanded'] === 'true').length === (open ? 1 : 0), `${where}: not just that one card is open`);
+        for (const c of all) { const P = M.PARTS.find((x) => x.id === c.attrs['data-part']), isOpen = P.id === open, body = c.kids[1];
+          ok(c.kids[0].tag === 'button' && c.kids[0].textContent.startsWith(P.name) && c.kids[0].attrs['aria-expanded'] === (isOpen ? 'true' : 'false'), `${where}: the ${P.name} card's heading does not name it or say whether it is open`);
+          if (!isOpen) ok(body && body.attrs.class === 'sum' && body.textContent.length > 3 && !BADTEXT.test(body.textContent), `${where}: the folded ${P.name} card does not say what is chosen`);
+          else if (P.id === 'hair') ok(body && body.attrs.class === 'pb' && body.kids.length >= 4 && body.kids.every((r) => r.attrs.class === 'fld') && body.kids[0].kids[0].textContent.startsWith('Style'), `${where}: the open Hair card does not start with the style, or has something other than rows of choices at base`);
+          else ok(body && body.attrs.class === 'pb' && canon(body.kids.map((r) => r.dataset.look)) === canon(P.rows), `${where}: the open ${P.name} card does not hold its own rows`); } }
+      // pressing: a folded card's heading opens it (and brings the fighter back into the picture), the open one's folds it, a click anywhere on a folded card opens it
+      M.openPart = 'hair'; M.seeEnergy = true; M.renderLook(); M.els.partsR.kids[0].kids[0].on.click(); ok(M.openPart === 'face' && M.seeEnergy === false, `seed ${seed}: a press on a folded card's heading does not open it, or leaves the beam in the picture`);
+      M.els.partsR.kids[0].kids[0].on.click(); ok(M.openPart === '', `seed ${seed}: a press on the open card's heading does not fold it`);
+      M.els.partsL.kids[2].on.click({ target: { closest: () => null } }); ok(M.openPart === 'legs', `seed ${seed}: a click on a folded card does not open it`);
+      // a choice pressed in an open card changes that row and no other
+      M.openPart = 'outfit'; M.renderLook(); { const row = M.els.partsL.kids[1].kids[1].kids[0], b = row.kids[1].kids.find((x) => x.attrs['aria-pressed'] !== 'true'); b.on.click(); const e = M.env.edits[M.env.edits.length - 1];
+        ok(e && canon(e) === canon(['look', 'outfit', 'top', b.attrs['data-id']]) && b.attrs['data-id'] !== ap.outfit.top, `seed ${seed}: a choice pressed in the Outfit card does not change the top`); } }
+    // the folded line: the fighter's own picks, by name, and a colour's swatch beside its name
+    for (let seed = 1; seed <= 60; seed++) { const S = E.newRun(seed), M = page(S, 1), ap = E.appearanceOf(S.fighter), w = E.appearanceWords(S.fighter), of = (list, id) => AP[list].find((o) => o.id === id), rgb = (o) => `rgb(${o.rgb.join(',')})`;
+      const line = (id) => { const arr = M.sumOf(M.PARTS.find((P) => P.id === id), ap); return { txt: arr.map((k) => (typeof k === 'string' ? k : '')).join(''), sw: arr.filter((k) => typeof k !== 'string').map((k) => k.style.background) }; };
+      const hs = E.hairOf(S.fighter), st = T.hair.styles.find((x) => x.id === hs.picks.style), hc = T.hair.colours.find((x) => x.id === hs.picks.colour), hl = line('hair');
+      ok(hl.txt.startsWith(st.name) && hl.txt.endsWith(low1(hc.name)) && canon(hl.sw) === canon([rgb(hc)]) && (st.partings.length > 1) === hl.txt.includes(low1(T.hair.partings.find((x) => x.id === hs.picks.parting).name)), `seed ${seed}: the folded Hair card reads "${hl.txt}"`);
+      const o = ap.outfit, ol = line('outfit'), none = o.extra === AP.extras[0].id;
+      ok(ol.txt.startsWith(of('tops', o.top).name) && ol.txt.endsWith(`${low1(of('colours', o.main).name)} with ${low1(of('colours', o.trim).name)} trim`) && canon(ol.sw) === canon([rgb(of('colours', o.main)), rgb(of('colours', o.trim))]) && (none ? !/none/i.test(ol.txt) : ol.txt.includes(low1(of('extras', o.extra).name))), `seed ${seed}: the folded Outfit card reads "${ol.txt}"`);
+      ok(line('legs').txt === of('legs', o.legs).name && line('legs').sw.length === 0, `seed ${seed}: the folded Legs card does not name the legs`);
+      ok(line('face').txt === w.face && canon(line('face').sw) === canon([rgb(of('eyeColours', ap.face.eyeColour))]), `seed ${seed}: the folded Face card does not say the face, or its swatch is not the eyes' colour`);
+      ok(line('body').txt === w.body && canon(line('body').sw) === canon([rgb(of('skins', ap.body.skin))]), `seed ${seed}: the folded Body card does not say the body, or its swatch is not the skin tone`);
+      ok(line('stance').txt.includes(w.stance) && line('stance').txt.includes(w.title), `seed ${seed}: the folded Stance and title card does not say both`); }
+    // a level picked under the fighter: its hair's card opens, and the fighter shows that level only as far as the run has reached; looking back, nothing but the picked level changes
+    { const S = E.newRun(4), M = page(S, 1); S.run.level = 1; M.openPart = 'face'; M.seeEnergy = true; M.pickLevel(3);
+      ok(M.hairTarget === 3 && M.viewLevel === 1 && M.openPart === 'hair' && M.seeEnergy === false && M.env.renders === 1, 'picking a level does not open the hair\'s card, or shows a level the run has not reached');
+      const note = () => { const b = M.els.partsL.kids[0].kids[1], k = b && b.kids[0]; return k && typeof k === 'object' ? k : { textContent: '', attrs: {} }; };
+      M.renderLook(); ok(/not reached in this run yet/.test(note().textContent), 'the hair\'s card does not say that the level being dressed is not reached yet');
+      M.pickLevel(1); M.renderLook(); ok(M.viewLevel === 1 && note().attrs.class === 'hint' && !/not reached/.test(note().textContent), 'a reached level is said to be not reached, or the level\'s card has lost its note');
+      M.pickLevel(0); ok(M.viewLevel === 0 && M.hairTarget === 0, 'picking Base does not show the base');
+      M.snap = 0; M.openPart = 'face'; M.pickLevel(2); ok(M.hairTarget === 2 && M.openPart === 'face' && M.viewLevel === 0, 'looking back at an old fighter, a level picked moves today\'s cards'); }
+    // when the fighter stands in the middle: on the Fighter tab, with no cards open, no fight's note up and no old fighter on show
+    { const M = page(E.newRun(1), 1), is = (o) => { M.tab = o.tab || 'fighter'; M.cards = o.cards || null; M.pending = o.pending || null; M.snap = o.snap === undefined ? -1 : o.snap; return M.midNow(); };
+      ok(is({}) === true && is({ tab: 'campaign' }) === false && is({ tab: 'play' }) === false && is({ cards: [1] }) === false && is({ pending: { id: 1 } }) === false && is({ snap: 0 }) === false, 'the fighter is put in the middle at the wrong times'); }
+    // a click on a part of the fighter opens that part's card; not while cards are open, an old fighter is on show, or another tab is up
+    { const M = page(E.newRun(1), 1), go = (part, o) => { M.tab = (o && o.tab) || 'fighter'; M.cards = (o && o.cards) || null; M.snap = o && o.snap !== undefined ? o.snap : -1; M.openPart = 'body'; M.seeEnergy = true; M.jumpTo(part); return M.openPart + (M.seeEnergy ? '+beam' : ''); };
+      ok(go('hair') === 'hair' && go('face') === 'face' && go('top') === 'outfit' && go('legs') === 'legs' && go('') === 'body', 'a click on a part of the fighter does not open that part\'s card');
+      ok(go('face', { cards: [1] }) === 'body+beam' && go('face', { snap: 0 }) === 'body+beam' && go('face', { tab: 'play' }) === 'body+beam', 'a click on the fighter opens a card while cards are open, an old fighter is on show or another tab is up'); }
+    // the right-hand column as a drawer: opened at the section asked for only where the fighter is in the middle of a wide window; Close and Escape put it away and hand the keys back
+    { const src = cutOut('function openDrawer(', "$('bSheet').onclick"), esc = (html.match(/window\.addEventListener\('keydown', (\(e\) => \{ if \(e\.key !== 'Escape'\) return;[^\n]*\})\);\n/) || [])[1]; ok(!!src && !!esc, 'the right-hand column can no longer be opened from its buttons, or Escape no longer closes it');
+      if (src && esc) { const run = (mid, wide) => { const els = {}, $ = (id) => els[id] || (els[id] = Object.assign(new El('details', { id }), { sub: new El('summary') })), from = new El('button'), log = { tabs: 0, help: 0 };
+          const D = new Function('$', 'midNow', 'wideMid', 'renderTabs', 'help', `let drawer = false, drawerFrom = null;\n${src}\nconst key = ${esc};\nreturn { openDrawer, closeDrawer, key, get drawer() { return drawer; } };`)($, () => mid, () => wide, () => { log.tabs++; }, () => { log.help++; });
+          return { D, els, from, log, $ }; };
+        { const r = run(true, true); r.D.openDrawer('dRun', r.from); ok(r.D.drawer === true && r.els.dRun.open === true && r.els.dRun.sub.focused === 1 && r.log.tabs === 1, 'a button does not open the right-hand column at its section');
+          r.D.closeDrawer(); ok(r.D.drawer === false && r.from.focused === 1 && r.log.tabs === 2, 'Close does not put the column away, or does not hand the keys back to the button');
+          r.D.openDrawer('unlockBox', r.from); r.$('help').style.display = 'flex'; r.D.key({ key: 'Escape' }); ok(r.D.drawer === true && r.log.help === 1, 'Escape closes the column from behind the help');
+          r.$('help').style.display = 'none'; r.D.key({ key: 'a' }); ok(r.D.drawer === true, 'any key closes the column'); r.D.key({ key: 'Escape' }); ok(r.D.drawer === false, 'Escape does not close the column'); }
+        { const r = run(true, false); r.D.openDrawer('fbBox', r.from); ok(r.D.drawer === false && r.els.fbBox.open === true, 'in a narrow window the column is treated as a drawer, or its section does not open'); }
+        { const r = run(false, true); r.D.openDrawer('fbBox', r.from); ok(r.D.drawer === false && r.els.fbBox.open === true, 'off the Fighter tab the column is treated as a drawer'); } } }
+    }
+  }
+  // the layout, as the page writes it: the fighter held in the middle while the cards scroll, the picture cut to the fighter's half and slid to the beam's half,
+  // the row of levels under the fighter, the column put away behind three buttons, and no word left pointing at the boxes that are gone
+  ok(html.includes('#fighterRow, #midCol { display:contents; }') && /#left\.mid #midCol \{[^}]*position:sticky; top:0; \}/.test(html) && /#left\.mid #fighterRow \{ display:grid; grid-template-columns:minmax\(250px,430px\) var\(--stageW\) minmax\(250px,430px\);/.test(html), 'the fighter is not held in the middle between two columns of cards');
+  ok(/#left\.mid #view > #stage \{[^}]*width:200%;/.test(html) && html.includes('#left.mid.energy #view > #stage { transform:translateX(-50%); }') && /#left\.mid #view \{[^}]*aspect-ratio:8 \/ 9;[^}]*overflow:hidden;/.test(html), 'the picture in the middle is not cut to the fighter, or does not move to the beam and blast');
+  { const at = ['<div id="fighterRow"><div id="midCol">', '<div id="view" role="tabpanel">', '<div id="under">', 'id="bSeeFighter">Fighter</button><button type="button" id="bSeeEnergy">Beam and blast</button>', '<div id="nameMid"></div>', '<div id="strip"></div>', '<div id="partsL"></div>', '<div id="partsR"></div>', '<svg id="lines" aria-hidden="true"></svg>', '<div id="toast"></div>'].map((x) => html.indexOf(x));
+    ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), 'the fighter, what stands under it (the picture\'s switch, the name, the row of levels) and the two columns of cards are not laid out in that order: ' + at.join(' ')); }
+  ok(html.includes("if (ticks % 3 === 0) drawLines();") && html.includes("const p = partPoint(lineEnd(P, hw), B.width, B.height),") && html.includes('#left.mid #lines { display:block; position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;'), 'the lines from the cards are not drawn, do not follow the fighter, or can be clicked');
+  ok(/#app\.mid #side \{ display:none; position:fixed;/.test(html) && html.includes('#app.mid.drawer #side { display:block; }') && ['bSheet', 'bRun', 'bUnlocks'].every((id) => html.includes(`id="${id}" aria-controls="side"`)) && html.includes('<details open id="dSheet"><summary>The sheet</summary>') && html.includes('<div id="drawerTop"><button type="button" id="bDrawerClose">Close</button></div>'), 'the right-hand column is not put away behind its three buttons on the Fighter tab, or has no Close');
+  ok(html.includes("const home = mid && wideMid() ? $('nameMid') : $('nameHome'); if ($('nameRow').parentNode !== home) home.append($('nameRow'));") && html.includes('<div id="nameHome"><div id="nameRow">'), 'the fighter\'s name is not typed under the fighter when the fighter is in the middle');
+  ok(!/id="(hairBox|lookBox|hair|lookCtl)"/.test(html) && !/Under <b>Appearance<\/b>/.test(html) && html.includes('On this tab the sheet, the run and Unlocks are behind buttons at the top right.'), 'the help still points at boxes that are gone, or does not say where the column went');
+  ok(html.includes('<span class="long">Click the hair, face, top or legs to change them</span><span class="short">Click a part to change it</span>') && html.includes('#left.mid #partTip { left:auto !important; top:auto !important; right:calc(50% + 8px); bottom:8px; }'), 'the tip on the picture is not kept clear of the fighter\'s head');
+  console.log(`sitting 11: six cards drawn in ${drawn} states, ${ends} line ends tried against the fighter, 240 heads of hair measured (the widest ${widest.toFixed(2)}), 360 folded lines read, the drawer opened and closed 7 ways`); }
 console.log(fails ? `${fails} FAILED` : 'all checks passed');
 process.exit(fails ? 1 : 0);

@@ -26,10 +26,10 @@ The toy is one file, `index.html`. It can be sent to someone as it is: it opens 
 | Tab | What it shows | What you do there |
 | :--- | :--- | :--- |
 | **Campaign** | A branching route from the first mission to the boss, and a table of every playthrough so far | Click a lit place to go there, or let the toy play by its rule |
-| **Fighter** | Your fighter with their aura, a beam and a blast; the hair controls; three places to try freely | Change the hair; try cards outside the campaign; step through the transformation levels |
+| **Fighter** | Your fighter in the middle, with a card beside each part: hair, outfit and legs to the left, face, body, and stance and title to the right; the row of transformation levels under the fighter; three places to try freely | Open a card and change that part; pick a level to dress it; try cards outside the campaign |
 | **Moves** | Two stick figures and two buildings | Press a move to see it acted out on a dummy |
 
-The right-hand side is always there, in the order a newcomer needs it: the sheet (the fighter in plain words), how you end a fight, the run, the transformation ladder; then, folded until you open them, the unlocks, save and load, feedback, and the team's section.
+The right-hand side is there on Campaign and Moves, and whenever cards are open. On the Fighter tab in a wide window it waits behind three buttons at the top right (The sheet, The run, Unlocks), so the fighter can have the middle. It is in the order a newcomer needs it: the sheet (the fighter in plain words), how you end a fight, the run, the transformation ladder; then, folded until you open them, the unlocks, save and load, feedback, and the team's section.
 
 ## The first five minutes
 
@@ -53,13 +53,29 @@ A friend of Orb's who designs screens for a living tried the toy on 16 December 
 - **Tabs that are tabs.** Campaign, Fighter and Moves are drawn as tabs over one panel and behave as tabs: Left and Right move along them, Home and End go to the ends.
 - **Choices in sight.** Every hair slider is now a row of numbered steps. Every short list (a style, a parting, eyes, a top, a stance) is a row of buttons with the chosen one lit. Every colour is a round swatch, and the chosen colour's name is written under the label, so colour is never the only sign. Only the title, a list of ten, is still a drop-down. A locked choice shows a padlock and can still be pressed: the toy then says how it is earned.
 - **Parting.** A style with no parting to choose (Spiked) shows the Parting row switched off, with the reason under it.
-- **The fighter stays in sight.** On the Fighter tab the stage is pinned while the controls scroll under it. In a narrow window it pins to the top of the page.
-- **Click a part of the fighter.** A click on the hair, the face, the top or the legs goes to that part's controls and marks them. The stage says so in one line. Nothing is changed by the click itself.
+- **The fighter stays in sight.** On the Fighter tab the stage is pinned while the controls scroll under it. In a narrow window it pins to the top of the page. (Since the next sitting this is how a narrow window behaves; a wide one puts the fighter in the middle.)
+- **Click a part of the fighter.** A click on the hair, the face, the top or the legs goes to that part's controls (since the next sitting, it opens that part's card). The stage says so in one line. Nothing is changed by the click itself.
 - **A picture of every place.** The map draws a small flat picture in each stop and no letter: the hall for a Dojo, a temple or a laboratory, the district's scenery for a fight, with a plain figure standing in it for the rival and the boss. A stop that was played carries a tick or a cross at its corner. "Try a place" has the same pictures on its three cards. The pictures are the toy's own, drawn in code from flat shapes, and stand in for the game's art. The table under the map keeps its letters, with their key.
 - **A card at a glance.** Each offered card opens with one row: the sign of the track it changes, one large sign and one word for the kind of change (+1 New, a swap, a re-roll, a lock, a level up), and what it does to the budget (Budget +1, Budget −1, Budget ±0, or Look only). The words underneath are unchanged.
 - **Moves.** The moves are a list down the left with a play mark on each, and the stage stands beside it. "Plain figures" draws the fighter as plainly as the practice dummy; it is off unless ticked, so the fighter in its own look stays the default until Orb chooses.
 
-Not built, and why: turning the fighter round by dragging (the toy's fighter is a flat drawing, so there is nothing to turn; it belongs in the game's own editor); the fighter in the middle with its controls round it (a new layout, for Orb's eye first); the toy's name (the first-screen card is Legal's text word for word).
+Not built, and why: turning the fighter round by dragging (the toy's fighter is a flat drawing, so there is nothing to turn; it belongs in the game's own editor); the fighter in the middle with its controls round it (a new layout, for Orb's eye first; built in the next sitting, below); the toy's name (the first-screen card is Legal's text word for word).
+
+## The fighter in the middle (sitting 11)
+
+Orb looked at a sketch of this layout on 17 December 2026 and asked for it to be built in the toy, so that the game's own editor has something worked out to follow. It is the designer's biggest point from the sitting before. Nothing in the engine or the data changed, and the first-screen card is untouched.
+
+- **The fighter stands in the middle of the Fighter tab** and never leaves it. The picture is cut to the fighter and their aura. Two buttons under it, **Fighter** and **Beam and blast**, move the picture between the fighter and the beam and blast that stand beside it; the move is a short eased slide, and none at all if the computer asks for less motion.
+- **Six cards, each beside the part it changes.** Hair, Outfit and Legs stand to the left; Face, Body, and Stance and title to the right. One card is open at a time. The others fold to one line that says what is chosen, in the toy's own words, with a colour's swatch beside its name. Click a card to open it; click the open one's heading to fold it.
+- **A thin line runs from each card to a point beside its part.** Beside, never on: nothing is drawn over the fighter. The point follows the fighter as a transformation makes them bigger, and it moves out past the hair when the hair on show is wide (fanned spikes, lifted hair). The open card's line is the bright one.
+- **Click a part of the fighter** (hair, face, top, legs) and its card opens, as before.
+- **The row of levels is under the fighter:** Base and levels 1 to 3 as four small pictures. Pick one to dress its hair: the Hair card opens on that level, and the fighter in the middle shows that level as far as the run has reached. A level not reached yet can still be designed; its small picture shows it, and the card says so.
+- **The fighter's name is typed under the fighter,** and **Roll a new look** is there too.
+- **The sheet, the run and Unlocks are behind buttons** at the top right of this tab. A button opens the right-hand column over the right edge of the page at that section; Close, Escape or a click on the page beside it puts it away. "Send feedback" opens it at the notes.
+- **In a narrow window** (under 1,100 pixels) there is no room beside the fighter: the whole picture stays pinned to the top as before, the six cards stand under it in one column, there are no lines, and the right-hand column is under the page as before.
+- **When cards are open, or an old fighter is on show,** the page is as it was: the whole picture with the aura, the beam and the blast, and the right-hand column in sight.
+
+For the game's own editor, this is what the toy now shows working: a part's controls open beside that part and only one set at a time; what is chosen can be read without opening anything; the level being dressed is picked under the fighter and the fighter shows it; the figures and the build are a button away, not always on screen. What the toy cannot show: turning the fighter round by dragging (its fighter is a flat drawing), and a controller.
 
 ## Playing the campaign
 
@@ -230,7 +246,7 @@ Game Design's rules (`docs/design/character-toy-budget.md`) and Combat's parts a
 - **Energy:** one recipe draws the aura, the beam and the blast. A new aura can mean a new beam, unless you tick **Pin the beam**.
 - **Hair:** six styles (Spiked, Curls, Tied tail, Long and loose, Short crop, Braid). Each has its own options at base, and its own list of six shapes it can take at a transformation level.
 - **Hair levels stack.** A level's shape is a change laid on the level before, not on the base. Base, then "spikes stand taller" at level 1, then "sweep to one side" at level 2, gives tall spikes that are swept; "gather into one crest" at level 3 gathers those tall swept spikes. "Same shape" carries the level before on unchanged, and so do "As at level 1" for colour, glow and motion. Every shape composes with every other in any order, and each style has one shape that lowers and loosens what the others raised or gathered (spikes settle, curls drop, the tail is tied back, long hair is let down). That shape does not take back added length, volume, curl or spikes, and a lifting motion still lifts. The sliders at a level are steps against the level before. A number a style starts with never falls to nothing: spiked hair keeps a spike, curls keep a curl. When a level's change has nothing left to draw, because the hair is already at the most, the strip says so under that head.
-- **The strip of four heads** shows base to level 3 side by side, with what each level adds written under it. Click one to change that level.
+- **The row of four heads** under the fighter shows base to level 3 side by side. Click one to dress that level; what it adds is written under the row, and the fighter in the middle shows that level as far as the run has reached.
 - **Each transformation level** also has one change to the aura and up to three body pieces: glowing ki armour, crystals growing from the shoulders, forearms or brow, marks, shining eyes, a mantle, a broken ring behind the head.
 - **Size** is how big the last form gets: up to 15% bigger in three steps, each step adding half of what the one before did. **On screen only.** Size in the fight is possible and comes after the alpha.
 
@@ -261,7 +277,7 @@ Open from the start: all six styles; the common aura pieces (shapes, behaviours,
 
 ## Appearance: the body, the face, the outfit, the stance and a title
 
-On the Fighter tab, under the hair. All of it is look: drawn or shown, never in a fight.
+On the Fighter tab, in the cards beside the fighter. All of it is look: drawn or shown, never in a fight.
 
 - **Body:** a skin tone and a body shape. Ten skin tones run deep to light by plain colour words (Deep, Dark brown, Brown, Warm brown, Tan, Olive, Golden, Beige, Light, Very light), and one more, Slate, is the grey stand-in the toy used before. Six shapes (Slender, Lean, Medium, Broad-shouldered, Stocky, Heavyset) change only the widths of the shoulders, trunk, arms and legs; the height is the same for all, because size belongs to the transformations. Everything is open from the start. A random starter draws evenly from the ten skin tones (never Slate) and from the six shapes, and draws them last, so neither steers any other pick. Legal passed the words (RL-350) on those conditions, and no tone that is not a human skin tone is added without going back to Legal; checks hold each. Outfits, a level's body pieces and the aura's own figure all follow the shape.
 - **An earlier fighter keeps the grey stand-in:** a file with no body part loads as Slate at the Medium shape, so it looks as it did.
@@ -424,8 +440,15 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - Stills are in `img/` on Orb's PC only (git-ignored). They are procedural shapes, and are not for publishing.
 
 - **Sitting 10 (a designer's read):** 1,350 dealt cards read at a glance in 40 kinds, each with a sign of its own, the budget shown equal to the budget's change, and a look called a look; the page's own row of choices pressed seven ways on a stand-in page (the chosen one marked, a colour named in words, a locked choice still answering, a row with nothing to choose switched off with its reason); no slider left, and no hair setting with more than eight steps; every colour a control offers has its colour written down, and only the titles stay a drop-down; a picture for each of the seven districts and three halls, flat shapes only and nothing fetched, on all 1,980 places of 180 maps, with no letter written over a place; the tabs' keys pressed seven ways; a click on the fighter read at two sizes of fighter and two of stage. Each row was shown to fail on a page broken for it (27 breaks, all caught).
+- **Sitting 11 (the fighter in the middle):** the page's own drawing of the six cards run on a stand-in page in 84 states (one card open at a time, three to each side, every row of the appearance in exactly one card, a folded card saying what is chosen), and pressed (a heading opens and folds, a click on a folded card opens it, a choice changes its own row); 360 folded lines read against the fighter's own picks and colours; 72 line ends tried against the page's own reading of a click, at two sizes of fighter and three widths of hair, and 240 heads of hair measured so that no line ends inside the hair; a level picked under the fighter (the Hair card opens, the fighter shows no level the run has not reached, and looking back moves nothing); when the fighter is in the middle and when it is not; a click on a part; the right-hand column opened and closed seven ways. 51 deliberate breaks of the page were each answered by a failing row.
 
 ## Known rough edges
+
+- **The lines stay off the fighter by a sum, not by looking.** A line's end is placed outside the parts a click can find and outside the width the hair is reckoned to have. A body piece that sticks out further than the arms (shoulder crystals at the biggest size) could come close to a line's end.
+- **The right-hand column, opened from its buttons, lies over the cards on the right.** It is put away before those cards can be used.
+- **With the Hair card open on a level, the left column is taller than a small window:** the cards under it scroll, and the fighter and the row of levels stay where they are.
+- **The keyboard goes through the middle first** (the picture's two buttons, the name, the levels), then the left cards, then the right.
+- **The fighter-in-the-middle layout was looked at in Chrome only,** at 1,280 by 800, 1,920 by 1,000 and 1,000 by 800. Not Firefox, Safari, a touch screen or a controller.
 
 - **The guide is five prompts for the first playthrough.** It does not teach coins, the rival, opponents' kinds or transformations; How to play does.
 - **The unlocks are folded,** and with them the "Unlock everything (preview)" switch that some messages point to. It is one click away, under Unlocks.

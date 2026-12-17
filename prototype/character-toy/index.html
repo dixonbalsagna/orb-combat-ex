@@ -70,24 +70,22 @@
   .pill.rule { color:var(--warn); }
   .card li .was { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(138,150,173,.5); }
   .card li b { color:#fff; }
-  #hairBox { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
-  #hairBox header { margin-bottom:8px; }
-  #hairRow { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
-  #strip { display:flex; gap:6px; flex:none; flex-wrap:wrap; max-width:100%; }
-  #strip button { padding:4px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:12px; color:var(--dim); width:166px; }
+  #levelSay b { color:var(--text); }
+  #strip { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; min-width:0; }
+  #strip button { padding:5px 10px 5px 5px; display:flex; align-items:center; gap:10px; text-align:left; color:var(--dim); min-width:0; }
   #strip button.on { color:var(--text); }
-  #strip canvas { width:156px; height:172px; display:block; background:linear-gradient(#141a26, #1c2434); border-radius:4px; }
-  #hair { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px 12px; flex:1 1 340px; min-width:0; }
-  #lookCtl { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px 12px; } #lookCtl .grp { grid-column:1 / -1; font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+  #strip canvas { width:80px; height:88px; flex:none; display:block; background:linear-gradient(#141a26, #1c2434); border-radius:4px; }
+  #strip .txt { display:block; min-width:0; } #strip .txt b { display:block; font-size:14px; color:var(--text); }
+  #levelCap { display:none; min-height:17px; }
   #fullName { font-weight:600; color:var(--text); }
-  @media (max-width: 1100px) { #lookCtl { grid-template-columns:repeat(2, 1fr); } }
+  @media (max-width: 760px) { #strip { grid-template-columns:repeat(2, minmax(0,1fr)); } }
   .fld { display:block; font-size:12px; color:var(--dim); }
   .fld select { width:100%; padding:5px 6px; margin-top:2px; }
   .fld input[type=range] { width:100%; margin:6px 0 0; }
   .fld span { float:right; color:var(--text); }
   option:disabled { color:#6b7387; }
   #tabs { display:flex; gap:6px; align-items:center; }
-  #tabs button { padding:7px 16px; font-weight:600; }
+  #tabList button { padding:7px 16px; font-weight:600; }
   #tabs .hint { margin-left:8px; }
   .box { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
   .box > header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
@@ -143,24 +141,22 @@
   #howto { display:flex; gap:10px; align-items:center; justify-content:space-between; } #howto .row { margin:0; flex:none; }
   #unlocks div { font-size:12px; padding:3px 0; border-top:1px solid var(--line); color:#c5cfe2; } #unlocks div.got { color:#a6e3b3; }
   #unlocks b { font-weight:600; }
-  #strip .cap { font-size:12px; color:var(--dim); line-height:1.2; min-height:30px; text-align:center; }
+  #strip .cap { display:block; font-size:12px; color:var(--dim); line-height:1.25; }
   #strip button.on .cap { color:var(--text); }
   .fbNote { display:block; height:74px; margin:4px 0; font:13px/1.4 system-ui, Segoe UI, sans-serif; color:var(--text); }
   #fbOut { height:120px; margin-top:6px; }
   #tabs { align-items:flex-end; border-bottom:1px solid var(--line); gap:10px; }
   #tabList { display:flex; gap:2px; padding-left:6px; }
-  #tabs button { padding:8px 18px; background:transparent; border:1px solid transparent; border-bottom:none; border-radius:8px 8px 0 0; color:var(--dim); margin-bottom:-1px; }
-  #tabs button.on { background:var(--panel); border-color:var(--line); color:var(--text); box-shadow:inset 0 3px var(--acc); }
-  #tabs button:hover:not(:disabled) { color:var(--text); }
+  #tabList button { padding:8px 18px; background:transparent; border:1px solid transparent; border-bottom:none; border-radius:8px 8px 0 0; color:var(--dim); margin-bottom:-1px; }
+  #tabList button.on { background:var(--panel); border-color:var(--line); color:var(--text); box-shadow:inset 0 3px var(--acc); }
+  #tabList button:hover:not(:disabled) { color:var(--text); }
   #tabs .hint { margin:0 0 8px 0; }
   #left.pin #view { position:sticky; top:0; z-index:3; box-shadow:0 0 0 100vmax var(--bg); clip-path:inset(-8px -100vmax -8px -100vmax); }
   @media (max-width: 1100px) { #left { overflow:visible; } }
   #partTip { text-transform:none; letter-spacing:0; }
-  #hair, #lookCtl { display:block; }
-  #hair .fld, #lookCtl .fld { display:grid; grid-template-columns:112px minmax(0,1fr); gap:2px 10px; align-items:center; padding:4px 0 4px 6px; border-top:1px solid rgba(42,50,66,.6); }
+  .pb .fld { display:grid; grid-template-columns:78px minmax(0,1fr); gap:2px 8px; align-items:center; padding:4px 0 4px 6px; border-top:1px solid rgba(42,50,66,.6); }
   .fld .lab b { display:block; color:var(--text); font-weight:600; }
   .fld .why { grid-column:2; }
-  .fld.aim, .box.aim { box-shadow:inset 3px 0 var(--acc); } .fld.aim { background:rgba(127,196,255,.08); }
   .opts { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
   .opts span { float:none; }
   .opts button { padding:3px 10px; font-size:13px; border-radius:14px; }
@@ -186,12 +182,52 @@
   #map .node .res text { font-size:17px; }
   #left.moves { display:grid; grid-template-columns:260px minmax(0,1fr); grid-auto-flow:row dense; align-content:start; }
   #left.moves > * { grid-column:1 / -1; }
-  #left.moves > #view { grid-column:2; align-self:start; justify-self:center; }
+  #left.moves #view { grid-column:2; align-self:start; justify-self:center; }
   #left.moves > #playBox { grid-column:1; align-self:start; }
   #left.moves #playBtns { flex-direction:column; flex-wrap:nowrap; }
   #playBtns button { display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; }
   .pm path { fill:var(--acc); }
   @media (max-width: 1100px) { #left.moves { display:flex; } }
+  #fighterRow, #midCol { display:contents; }
+  #under, #partsL, #partsR, #lines, #drawerBtns, #drawerTop { display:none; }
+  #left.mid #under, #left.back #under { display:flex; flex-direction:column; gap:6px; }
+  #left.back #under > .row, #left.back #nameMid { display:none; }
+  #left.mid #partsL, #left.mid #partsR { display:flex; flex-direction:column; gap:8px; min-width:0; }
+  #under .row { margin:0; justify-content:space-between; }
+  #partTip .short { display:none; }
+  #nameRow .row { margin:0 0 2px; }
+  .pcard { border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+  .pcard.on { border-color:var(--acc); box-shadow:inset 3px 0 var(--acc); }
+  .pcard:not(.on) { cursor:pointer; } .pcard:not(.on):hover { border-color:var(--acc); }
+  .pcard .ph { display:flex; justify-content:space-between; align-items:baseline; gap:8px; width:100%; background:transparent; border:none; padding:8px 12px 3px; font-size:15px; text-align:left; }
+  .pcard .ph small { font-size:13px; color:var(--dim); font-weight:400; }
+  .pcard .sum { color:var(--dim); font-size:13px; padding:0 12px 9px; }
+  .pcard .sum i { display:inline-block; width:12px; height:12px; border-radius:50%; border:1px solid rgba(255,255,255,.3); margin:0 5px 0 1px; vertical-align:-1px; }
+  .pcard .pb { padding:2px 12px 8px 6px; }
+  .pcard .pb > .hint { padding:0 0 6px 6px; }
+  @media (min-width: 1101px) {
+    #app.mid { grid-template-columns:minmax(0,1fr); }
+    #app.mid #side { display:none; position:fixed; top:12px; right:12px; bottom:12px; width:440px; z-index:8; box-shadow:0 0 0 8px var(--bg); }
+    #app.mid.drawer #side { display:block; }
+    #app.mid #drawerTop { display:flex; justify-content:flex-end; position:sticky; top:-10px; z-index:2; background:var(--panel); padding:8px 0 6px; margin:-10px 0 0; }
+    #left.mid #drawerBtns { display:flex; gap:6px; margin:0 0 7px auto; }
+    #left.mid { --stageW:min(clamp(300px, calc((100vh - 400px) * 8 / 9), 520px), calc(100vw - 700px)); }
+    #left.mid #fighterRow { display:grid; grid-template-columns:minmax(250px,430px) var(--stageW) minmax(250px,430px); justify-content:center; gap:0 44px; align-items:start; position:relative; flex:none; }
+    #left.mid #midCol { display:flex; flex-direction:column; gap:8px; grid-column:2; grid-row:1; position:sticky; top:0; }
+    #left.mid #partsL { grid-column:1; grid-row:1; } #left.mid #partsR { grid-column:3; grid-row:1; }
+    #left.mid #view { position:relative; top:auto; z-index:auto; box-shadow:none; clip-path:none; width:100%; aspect-ratio:8 / 9; align-self:auto; overflow:hidden; border:1px solid var(--line); border-radius:10px; }
+    #left.mid #view > #stage { inset:0 auto 0 0; width:200%; border:none; border-radius:0; transition:transform .25s ease; }
+    #left.mid.energy #view > #stage { transform:translateX(-50%); }
+    #left.mid #lines { display:block; position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+    #left.mid #toast { left:50%; }
+    #left.mid #strip button { flex-direction:column; gap:2px; padding:5px 2px 4px; text-align:center; }
+    #left.mid #strip .cap { display:none; } #left.mid #strip .txt b { font-size:13px; }
+    #left.mid #levelCap { display:block; }
+    #left.mid #partTip { left:auto !important; top:auto !important; right:calc(50% + 8px); bottom:8px; }
+    #left.mid #partTip .long { display:none; } #left.mid #partTip .short { display:inline; }
+  }
+  @media (max-width: 1100px) { #under .opts { display:none; } }
+  @media (prefers-reduced-motion: reduce) { #left.mid #view > #stage { transition:none; } }
 </style>
 </head>
 <body>
@@ -218,7 +254,7 @@
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (named on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
-    <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before. Under <b>Appearance</b>, choose the skin tone and body shape, the face, the outfit, the stance and a title; some titles are earned.</li>
+    <li><b>Fighter:</b> your fighter stands in the middle with a card beside each part: the hair, the outfit, the legs, the face, the body, and the stance and title. Click a card, or the part of the fighter itself, to open it. The hair can be changed at base and at each transformation level. The levels stack: each one changes the level before. Some titles are earned. On this tab the sheet, the run and Unlocks are behind buttons at the top right.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
     <li><b>Unlocks</b> (on the right): some hair options, titles and aura tints are earned by playing. "Unlock everything (preview)" opens them all if you just want to try things.</li>
     <li><b>Send feedback</b> (on the right): type your notes, then save a small file or copy the text, and send it yourself.</li>
@@ -234,20 +270,34 @@
     <div id="tabs">
       <div id="tabList" role="tablist" aria-label="Campaign, Fighter and Moves"><button role="tab" id="tabCampaign" data-tab="campaign" aria-controls="view">Campaign</button><button role="tab" id="tabFighter" data-tab="fighter" aria-controls="view">Fighter</button><button role="tab" id="tabPlay" data-tab="play" aria-controls="view">Moves</button></div>
       <span class="hint" id="tabNote"></span>
+      <span id="drawerBtns"><button type="button" id="bSheet" aria-controls="side">The sheet</button><button type="button" id="bRun" aria-controls="side">The run</button><button type="button" id="bUnlocks" aria-controls="side">Unlocks</button></span>
     </div>
+    <div id="fighterRow"><div id="midCol">
     <div id="view" role="tabpanel">
       <div id="mapPane"><svg id="map" viewBox="0 0 1000 562" preserveAspectRatio="xMidYMid meet"></svg><div id="mapNote"></div></div>
       <div id="stage">
         <canvas id="c"></canvas>
         <canvas id="body"></canvas>
         <div class="tag" style="left:8px;top:8px">Aura</div>
-        <div class="tag" id="partTip" style="left:8px;top:34px">Click the hair, face, top or legs to change them</div>
+        <div class="tag" id="partTip" style="left:8px;top:34px"><span class="long">Click the hair, face, top or legs to change them</span><span class="short">Click a part to change it</span></div>
         <div class="tag" style="left:calc(50% + 8px);top:8px">Beam</div>
         <div class="tag" style="left:calc(50% + 8px);top:calc(50% + 8px)">Blast</div>
         <div id="cap"></div>
         <div id="fail"></div>
       </div>
       <div id="arenaPane"><canvas id="arena"></canvas><div id="arenaCap"></div></div>
+    </div>
+    <div id="under">
+      <div class="row"><div class="opts" role="group" aria-label="What the picture in the middle shows"><button type="button" id="bSeeFighter">Fighter</button><button type="button" id="bSeeEnergy">Beam and blast</button></div><button id="bRollLook" title="The toy rolls a new face, outfit and stance; your skin tone, body shape and title are kept. It does not touch the run's rolls, so fights and cards are as they would have been">Roll a new look</button></div>
+      <div id="nameMid"></div>
+      <div class="hint" id="levelSay"></div>
+      <div id="strip"></div>
+      <div class="hint" id="levelCap"></div>
+    </div>
+    </div>
+    <div id="partsL"></div>
+    <div id="partsR"></div>
+    <svg id="lines" aria-hidden="true"></svg>
     </div>
     <div id="toast"></div>
     <div id="fightNote"></div>
@@ -265,14 +315,7 @@
       <div class="hint" id="marksNote"></div>
       <div id="tlWrap"><table id="timeline"></table></div>
     </div>
-    <div id="hairBox" class="box">
-      <header><span><b>Hair</b> <span class="pill look">look</span> <span class="hint" id="hairHint"></span></span></header>
-      <div id="hairRow"><div id="strip"></div><div id="hair"></div></div>
-    </div>
-    <div id="lookBox" class="box">
-      <header><span><b>Appearance</b> <span class="pill look">look</span> <span class="hint">The body, the face, the outfit, the stance and a title. A look only: it changes nothing in a fight, and any mix is yours.</span></span><span class="row" style="margin:0"><button id="bRollLook" title="The toy rolls a new face, outfit and stance; your skin tone, body shape and title are kept. It does not touch the run's rolls, so fights and cards are as they would have been">Roll a new look</button></span></header>
-      <div id="lookCtl"></div>
-    </div>
+    <div class="hint" id="lookSay"><span class="pill look">look</span>The body, the face, the outfit, the stance and a title. A look only: it changes nothing in a fight, and any mix is yours. Turning the fighter round is for the game's own editor: the toy's fighter is a flat drawing.</div>
     <div id="venueBox" class="box">
       <header><span><b>Try a place</b> <span class="hint">Free practice: three cards at once, as often as you like, with no coins. A card you take here is kept and counts in fights, so it walks round the campaign's prices: it is here for trying things out.</span></span></header>
       <div id="venues"></div>
@@ -284,12 +327,13 @@
     </div>
   </div>
   <div id="side">
+    <div id="drawerTop"><button type="button" id="bDrawerClose">Close</button></div>
     <h1>Character Toy</h1>
     <div class="hint">A rough preview of a fighter that grows across campaign runs. Nothing here is the fight.</div>
-    <div class="row"><input id="name" type="text" maxlength="40" placeholder="Name your fighter" aria-label="Your fighter's name" style="flex:1"></div>
-    <div class="hint" id="fullName"></div>
+    <div id="nameHome"><div id="nameRow"><div class="row"><input id="name" type="text" maxlength="40" placeholder="Name your fighter" aria-label="Your fighter's name" style="flex:1"></div>
+    <div class="hint" id="fullName"></div></div></div>
 
-    <details open><summary>The sheet</summary>
+    <details open id="dSheet"><summary>The sheet</summary>
       <div class="hint"><span class="pill look">look</span>drawn only, never changes a fight. <span class="pill build">build</span>what the fighter can do, inside a budget.</div>
       <div class="row"><label><input id="pin" type="checkbox"> Pin the beam</label><select id="family" disabled></select></div>
       <div class="hint">Unpinned, the aura picks the beam: a new aura can mean a new beam. Pinned, the beam keeps its shape and only takes the new look.</div>
@@ -301,7 +345,7 @@
       <div class="hint" id="endingText"></div>
     </details>
 
-    <details open><summary>The run <span class="pill campaign">campaign</span></summary>
+    <details open id="dRun"><summary>The run <span class="pill campaign">campaign</span></summary>
       <div class="row">Playthrough <button id="bPtDown">&minus;</button><b id="pt"></b><button id="bPtUp">+</button>
         <label style="margin-left:10px"><input id="feat" type="checkbox"> Feat done</label></div>
       <div class="row">The feat is <select id="featRule" title="Two candidates for the feat that opens transformation level 1"></select></div>
@@ -2886,25 +2930,78 @@ function choiceRow(label, value, options, onPick, off, kind) {
 }
 // A long list of words stays a list; a short one, or any list of colours, is laid out in sight.
 const LONG_LIST = 8;
-let aimAt = '';      // the part of the fighter last clicked on the stage: its controls are marked
-function renderLook() {
-  const box = $('lookCtl'), ctl = () => [...box.querySelectorAll('button, select')], at = ctl().indexOf(document.activeElement); box.textContent = '';
-  const ap = E.appearanceOf(S.fighter);
-  for (const [head, part, keys] of LOOK_ROWS) {
-    if (head) box.append(h('div', { class: 'grp' }, head));
-    for (const [key, label, listName] of keys) {
-      const cur = ap[part][key], list = TOY.appearance[listName], whyOf = (o) => (o.id !== cur && !E.isOpen(S.run, o.id) ? 'To earn: ' + E.lockedWhy(S.run, o.id) : '');
-      if (list.length <= LONG_LIST || list.some((o) => o.rgb)) {
-        const row = choiceRow(label, cur, list.map((o) => ({ id: o.id, name: o.name, rgb: o.rgb, shut: whyOf(o) })), (v) => editLook(part, key, v));
-        row.dataset.look = part + '.' + key; if (aimAt && row.dataset.look.startsWith(aimAt)) row.classList.add('aim'); box.append(row); continue;
-      }
-      const sel = h('select', { onchange: (e) => editLook(part, key, e.target.value) });
-      for (const o of TOY.appearance[listName]) { const shut = o.id !== cur && !E.isOpen(S.run, o.id); sel.append(h('option', { value: o.id, disabled: shut, title: shut ? 'To earn: ' + E.lockedWhy(S.run, o.id) : '' }, o.name + (shut ? ' \u{1F512}' : ''))); }
-      sel.value = cur; const row = h('label', { class: 'fld' }, h('div', { class: 'lab' }, label), sel); row.dataset.look = part + '.' + key; box.append(row);
-    }
+let openPart = 'hair';      // the card that is open: one at a time, or none
+let seeEnergy = false;      // in a wide window the picture in the middle shows the fighter, or the beam and the blast that stand beside it
+let drawer = false, drawerFrom = null;      // on the Fighter tab in a wide window the right-hand column is put away behind buttons
+const LOCK = String.fromCodePoint(0x1F512);
+const midNow = () => tab === 'fighter' && !cards && !pending && snap < 0;      // the fighter in the middle, a card beside each part
+const wideMid = () => getComputedStyle($('drawerBtns')).display !== 'none';      // the page's own layout says whether the window is wide: nothing about the machine is read
+// The fighter's six parts, each a card beside the part it changes: three to the left of the fighter and three to the right. One card is open at a time and
+// the others fold to a line that says what is chosen. A card's line ends at `at`, in the figure's own measure: beside its part, never on the fighter.
+const PARTS = [
+  { id: 'hair', side: 'L', name: 'Hair', rows: [], at: [-0.37, 0.6] },
+  { id: 'outfit', side: 'L', name: 'Outfit', rows: ['outfit.top', 'outfit.extra', 'outfit.main', 'outfit.trim'], at: [-0.41, 0.2] },
+  { id: 'legs', side: 'L', name: 'Legs', rows: ['outfit.legs'], at: [-0.27, -0.3] },
+  { id: 'face', side: 'R', name: 'Face', rows: ['face.eyes', 'face.eyeColour', 'face.brows', 'face.mouth', 'face.mark'], at: [0.37, 0.45] },
+  { id: 'body', side: 'R', name: 'Body', rows: ['body.skin', 'body.shape'], at: [0.41, 0.27] },
+  { id: 'stance', side: 'R', name: 'Stance and title', rows: ['stance.pick', 'nameplate.title'], at: [0.41, 0.06] }];
+const ROW_OF = {}; for (const [, part, keys] of LOOK_ROWS) for (const [key, label, listName] of keys) ROW_OF[part + '.' + key] = [part, key, label, listName];
+// One row of a card. A short list, or any list of colours, is laid out in sight; a long list of words stays a list.
+function lookRow(ap, part, key, label, listName) {
+  const cur = ap[part][key], list = TOY.appearance[listName], whyOf = (o) => (o.id !== cur && !E.isOpen(S.run, o.id) ? 'To earn: ' + E.lockedWhy(S.run, o.id) : '');
+  if (list.length <= LONG_LIST || list.some((o) => o.rgb)) {
+    const row = choiceRow(label, cur, list.map((o) => ({ id: o.id, name: o.name, rgb: o.rgb, shut: whyOf(o) })), (v) => editLook(part, key, v));
+    row.dataset.look = part + '.' + key; return row;
   }
-  if (at >= 0 && ctl()[at]) ctl()[at].focus();
-  showFullName();
+  const sel = h('select', { onchange: (e) => editLook(part, key, e.target.value) });
+  for (const o of list) { const shut = !!whyOf(o); sel.append(h('option', { value: o.id, disabled: shut, title: whyOf(o) }, o.name + (shut ? ' ' + LOCK : ''))); }
+  sel.value = cur; const row = h('label', { class: 'fld' }, h('div', { class: 'lab' }, label), sel); row.dataset.look = part + '.' + key; return row;
+}
+// A folded card says what is chosen, in one line: the toy's own words for it, and a colour's swatch beside the colour's name.
+function sumOf(P, ap) {
+  const AP = TOY.appearance, w = E.appearanceWords(S.fighter), of = (list, id) => E.byId(AP[list], id), sw = (o) => { const i = h('i'); i.style.background = `rgb(${o.rgb.join(',')})`; return i; };
+  if (P.id === 'hair') { const HT = E.T.hair, hs = E.hairOf(S.fighter), st = E.byId(HT.styles, hs.picks.style), c = E.byId(HT.colours, hs.picks.colour); return [st.name + (st.partings.length > 1 ? ', ' + low1(E.byId(HT.partings, hs.picks.parting).name) : '') + ', ', sw(c), low1(c.name)]; }
+  if (P.id === 'outfit') { const o = ap.outfit, ex = of('extras', o.extra), m = of('colours', o.main), t = of('colours', o.trim); return [of('tops', o.top).name + (o.extra === AP.extras[0].id ? '' : ', ' + low1(ex.name)) + ', ', sw(m), low1(m.name) + ' with ', sw(t), low1(t.name) + ' trim']; }
+  if (P.id === 'legs') return [of('legs', ap.outfit.legs).name];
+  if (P.id === 'face') return [sw(of('eyeColours', ap.face.eyeColour)), w.face];
+  if (P.id === 'body') return [sw(of('skins', ap.body.skin)), w.body];
+  return [w.stance + '. ' + w.title];
+}
+function openCard(id) { openPart = id; seeEnergy = false; renderTabs(); renderLook(); }
+function renderLook() {
+  const cols = { L: $('partsL'), R: $('partsR') }, row = $('fighterRow'), ctl = () => [...row.querySelectorAll('.pb button, .pb select')], at = ctl().indexOf(document.activeElement), was = row.dataset.at, now = openPart + ':' + hairTarget;
+  cols.L.textContent = ''; cols.R.textContent = '';
+  const ap = E.appearanceOf(S.fighter);
+  for (const P of PARTS) {
+    const on = P.id === openPart, flip = () => { openCard(on ? '' : P.id); const hd = row.querySelector(`[data-part="${P.id}"] .ph`); if (hd) hd.focus({ preventScroll: true }); };
+    const card = h('section', { class: 'pcard' + (on ? ' on' : ''), 'data-part': P.id, onclick: (e) => { if (!on && !e.target.closest('.ph')) flip(); } });
+    card.append(h('button', { type: 'button', class: 'ph', 'aria-expanded': on ? 'true' : 'false', onclick: flip }, h('b', null, P.name), h('small', null, on ? 'open' : 'click to open')));
+    if (!on) card.append(h('div', { class: 'sum' }, ...sumOf(P, ap)));
+    else { const body = h('div', { class: 'pb' }); if (P.id === 'hair') hairRows(body); else for (const r of P.rows) body.append(lookRow(ap, ...ROW_OF[r])); card.append(body); }
+    cols[P.side].append(card);
+  }
+  row.dataset.at = now; if (at >= 0 && was === now && ctl()[at]) ctl()[at].focus({ preventScroll: true });      // a keyboard user stays on the control they were moving
+  showFullName(); drawLines();
+}
+// A thin line from each card to a point beside its part of the fighter, wherever the fighter's size puts that part. In a narrow window the cards stand under
+// the fighter and there are no lines.
+// How far the hair on show reaches to each side of the head, in the figure's measure: the sum the small pictures use to keep hair inside their frames.
+function hairWide(hr) { const d = hr.draw, lifted = d.up || hr.motion === 'motion_float' || hr.motion === 'motion_lift', sp = hr.spikes > 0 ? Math.min(0.46, (0.03 + 0.03 * Math.min(hr.spikes, 7)) * (d.up || hr.up ? 1.4 : 1) * (d.crest ? 1.9 : 1) * 1.2) : 0, vol = Math.min(hr.volume, 6);
+  return Math.max(0.3, sp ? 0.18 + sp * (d.fan ? 0.95 : d.sweep ? 0.75 : 0.6) : 0, lifted && hr.length >= 1 ? 0.34 + 0.03 * vol : 0, 0.2 + 0.02 * vol + 0.012 * Math.min(hr.length, 7)); }
+// Where a card's line ends: at its own point, moved out past the hair where the hair on show is wider than that. The legs' point is below any hair.
+const lineEnd = (P, hw) => [Math.sign(P.at[0]) * (P.at[1] > 0 ? Math.max(Math.abs(P.at[0]), hw + 0.05) : Math.abs(P.at[0])), P.at[1]];
+function partPoint(at, cw, ch) { const asp = cw / ch, sc = FIG.s * figS, oy = FIG.y + FIG.feet * FIG.s * (figS - 1); return [((FIG.x + at[0] * sc) / (2 * asp) + 0.25) * cw, (1 - ((oy + at[1] * sc) / 2 + 0.5)) * ch]; }
+function drawLines() {
+  const sv = $('lines'), row = $('fighterRow'), out = [];
+  if (S && midNow() && !seeEnergy) { const v = shown(), hw = hairWide(E.hairAt(v.fighter, v.level)), R = row.getBoundingClientRect(), V = $('view').getBoundingClientRect(), B = $('body').getBoundingClientRect();
+    if (B.width) for (const P of PARTS) { const el = row.querySelector(`[data-part="${P.id}"]`); if (!el) continue; const r = el.getBoundingClientRect(), left = P.side === 'L'; if (left ? r.right > V.left : r.left < V.right) continue;
+      const p = partPoint(lineEnd(P, hw), B.width, B.height), x2 = Math.max(V.left + 8, Math.min(V.right - 8, B.left + p[0])) - R.left, y2 = Math.max(V.top + 8, Math.min(V.bottom - 8, B.top + p[1])) - R.top, y1 = r.top + Math.min(r.height / 2, 20) - R.top;
+      out.push({ on: P.id === openPart, left, x1: (left ? r.right : r.left) - R.left, y1, x2, y2, low: y1 > V.bottom - R.top - 12, gx: 0, yb: V.bottom - R.top - 12 }); }
+    // a card that stands lower than the picture sends its line up the gap beside the picture first, so it crosses nothing that stands under the fighter
+    for (const left of [true, false]) { const lows = out.filter((o) => o.left === left && o.low); lows.forEach((o, i) => { const k = 14 + 12 * (lows.length - 1 - i); o.gx = (left ? V.left - k : V.right + k) - R.left; }); } }
+  const paths = out.map((o) => [o.on ? 1 : 0, `M${o.x1.toFixed(1)},${o.y1.toFixed(1)} ` + (o.low ? `H${o.gx.toFixed(1)} V${o.yb.toFixed(1)}` : `H${(o.x1 + (o.left ? 22 : -22)).toFixed(1)}`) + ` L${o.x2.toFixed(1)},${o.y2.toFixed(1)}`, o.x2.toFixed(1), o.y2.toFixed(1)]), key = JSON.stringify(paths);
+  if (key === drawLines.was) return; drawLines.was = key; sv.textContent = '';
+  for (const [on, d, cx, cy] of paths) { const c = on ? '#7fc4ff' : '#5a6680'; sv.append(svg('path', { d, fill: 'none', stroke: c, 'stroke-width': on ? 2.5 : 1.5, 'stroke-linejoin': 'round' }), svg('circle', { cx, cy, r: on ? 5 : 3.5, fill: c })); }
 }
 function showFullName() { const full = E.fullName(S.fighter), nm = S.fighter.name; $('fullName').textContent = full === nm ? '' : nm === 'Unnamed fighter' ? 'Title: ' + full.slice(nm.length + 2) : full; }      // an unnamed fighter shows the title alone
 function editLook(part, key, id) {
@@ -2914,19 +3011,26 @@ function editLook(part, key, id) {
 }
 function rollLook() { if (busy()) return; snap = -1; snapshot(); E.rerollAppearance(S); render(); }
 function renderHair() {
-  const box = $('hair'), ctl = () => [...box.querySelectorAll('button, select, input')], at = ctl().indexOf(document.activeElement), wasTarget = box.dataset.target; box.textContent = '';
-  const HT = E.T.hair, hs = E.hairOf(S.fighter), st = E.byId(HT.styles, hs.picks.style), lv = hairTarget, run = S.run;
-  const strip = $('strip');
+  const hs = E.hairOf(S.fighter), st = E.byId(E.T.hair.styles, hs.picks.style), lv = hairTarget, run = S.run, strip = $('strip');
   if (!thumbs.length) for (let i = 0; i <= E.T.formLevel.max; i++) {
-    const cv = h('canvas'), name = h('span'), cap = h('span', { class: 'cap' }), b = h('button', { onclick: () => { hairTarget = i; renderHair(); } }, cv, name, cap);
+    const cv = h('canvas'), name = h('b'), cap = h('span', { class: 'cap' }), b = h('button', { type: 'button', onclick: () => pickLevel(i) }, cv, h('span', { class: 'txt' }, name, cap));
     thumbs.push({ cv, b, name, cap }); strip.append(b);
   }
   thumbs.forEach((x, i) => {
-    x.b.className = i === lv ? 'on' : ''; x.b.title = i > run.level ? 'Not reached in this run yet, but you can design its hair now' : 'Change the hair at this level';
-    x.name.textContent = (i ? `Level ${i}` : 'Base') + (i > run.level ? ' \u{1F512}' : '');
+    x.b.className = i === lv ? 'on' : ''; x.b.setAttribute('aria-pressed', i === lv ? 'true' : 'false'); 
+    x.name.textContent = (i ? `Level ${i}` : 'Base') + (i > run.level ? ' ' + LOCK : '');
     const w = i ? E.hairLevelWords(S.fighter, i) : '', flat = i && w.startsWith('hair: ') && JSON.parse(E.drawnHair(S.fighter))[i] && JSON.stringify(JSON.parse(E.drawnHair(S.fighter))[i]) === JSON.stringify(JSON.parse(E.drawnHair(S.fighter))[i - 1]);
     x.cap.textContent = i ? w.replace(/^hair: /, '+ ').replace(/^hair as at .*/, 'no change') + (flat ? ' (already at the most: nothing new to draw)' : '') : st.name;
+    x.b.title = x.cap.textContent + '. ' + (i > run.level ? 'Not reached in this run yet, but you can design its hair now' : 'Change the hair at this level');
   });
+  const say = $('levelSay'); say.textContent = ''; if (snap >= 0) say.append('The hair at each level, as it was then.'); else say.append(h('b', null, 'The level you are dressing.'), ' Each level changes the one before.');
+  $('levelCap').textContent = (lv ? `Level ${lv}: ` : 'Base: ') + thumbs[lv].cap.textContent;
+}
+// A level is picked to dress it: its hair's controls open, and the fighter in the middle shows that level when the run has reached it.
+function pickLevel(i) { hairTarget = i; if (midNow()) { viewLevel = Math.min(i, S.run.level); openPart = 'hair'; seeEnergy = false; } render(); }
+// The hair's controls, in the Hair card. At base you pick the style and that style's own options; at a level, what that level changes.
+function hairRows(box) {
+  const HT = E.T.hair, hs = E.hairOf(S.fighter), st = E.byId(HT.styles, hs.picks.style), lv = hairTarget, run = S.run, say = h('div', { class: 'hint' }); box.append(say);
   const lockOf = (o, value) => { const why = o.id !== value ? E.shutAt(run, lv, o.lockId || o.id, hs.picks.style) : ''; return why ? 'To unlock: ' + why : ''; };
   const pickOne = (label, value, options, patchOf, off) => box.append(choiceRow(label, value, options.map((o) => ({ id: o.id, name: o.name, rgb: o.rgb, shut: lockOf(o, value) })), (v) => editHair(patchOf(v)), off));
   const slide = (label, value, lo, hi, patchOf, show) => {      // a few steps to press, where a slider was: every step is in sight and says its number
@@ -2934,14 +3038,13 @@ function renderHair() {
     for (let v = lo; v <= hi; v++) steps.push({ id: String(v), name: show(v), shut: why && v !== value && !(value && v === 0) ? 'To unlock: ' + why : '' });
     box.append(choiceRow(label, String(value), steps, (v) => editHair(patchOf(+v)), '', 'step'));
   };
-  $('hairBox').classList.toggle('aim', aimAt === 'hair');
   if (lv === 0) {
     pickOne('Style', hs.picks.style, HT.styles, (v) => ({ picks: { style: v } }));
     pickOne('Parting', hs.picks.parting, HT.partings.filter((x) => st.partings.includes(x.id)), (v) => ({ picks: { parting: v } }), st.partings.length < 2 ? `${st.name} hair has no parting to choose` : '');
     pickOne('Colour', hs.picks.colour, HT.colours, (v) => ({ picks: { colour: v } }));
     for (const a of HT.attrs) if (st.opts[a.id]) slide(a.name, hs.tune[a.id], st.opts[a.id][0], st.opts[a.id][1], (v) => ({ tune: { [a.id]: v } }), String);
     pickOne('Highlight', hs.picks.highlight, [{ id: 'none', name: 'None' }].concat(HT.colours), (v) => ({ picks: { highlight: v } }));
-    $('hairHint').textContent = `${st.name} has its own options. Click Level 1, 2 or 3 to change the hair at that level: the levels stack.`;
+    say.remove();      // at base the row of levels under the fighter says how the levels stack
   } else {
     const fm = hs.forms[lv - 1], sgn = (v) => (v > 0 ? '+' + v : String(v)), prev = lv > 1 ? 'level ' + (lv - 1) : 'base', before = { id: 'same', name: 'As at ' + prev };
     pickOne(`Shape: a change to ${prev}'s`, fm.shape, st.shapes, (v) => ({ form: { level: lv, shape: v } }));
@@ -2949,9 +3052,8 @@ function renderHair() {
     pickOne('Colour', fm.colour, [before].concat(HT.colours), (v) => ({ form: { level: lv, colour: v } }));
     for (const a of HT.attrs) if (st.opts[a.id]) slide(`${a.name}, against ${prev}`, fm.tune[a.id], -HT.delta, HT.delta, (v) => ({ form: { level: lv, tune: { [a.id]: v } } }), sgn);
     pickOne('Glow', String(fm.glow), [before].concat(HT.glows.map((g, i) => ({ id: String(i), name: g, lockId: 'glow_' + i }))), (v) => ({ form: { level: lv, glow: v === 'same' ? 'same' : +v } }));
-    $('hairHint').textContent = `Level ${lv} changes ${prev}'s hair` + (lv < E.T.formLevel.max ? ', and the levels above follow' : '') + '. A padlock means it is still to be earned: point at it, or see Unlocks.';
+    say.textContent = `Level ${lv} changes ${prev}'s hair` + (lv < E.T.formLevel.max ? ', and the levels above follow' : '') + '. A padlock means it is still to be earned: point at it, or see Unlocks.' + (lv > run.level ? ` Level ${lv} is not reached in this run yet, so the fighter in the middle does not show it: its small picture does.` : '');
   }
-  box.dataset.target = String(lv); if (at >= 0 && wasTarget === String(lv) && ctl()[at]) ctl()[at].focus();      // a keyboard user stays on the control they were moving
 }
 const low1 = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 function editHair(patch) {
@@ -3181,19 +3283,22 @@ function renderGuide() {
 }
 function renderTabs() {
   if (watching && (!pending || !pending.fight)) { watching = false; play = null; }      // a fight is watched only while its note is up
-  const on = paneNow();
-  for (const b of $('tabs').querySelectorAll('button')) { b.className = b.dataset.tab === tab ? 'on' : ''; b.disabled = !!cards; b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'); b.tabIndex = b.dataset.tab === tab ? 0 : -1; if (b.dataset.tab === tab) $('view').setAttribute('aria-labelledby', b.id); }
-  $('left').className = (on === 'fighter' ? 'pin' : '') + (!cards && tab === 'play' ? ' moves' : '');      // the fighter stays in sight while its controls scroll; on Moves the list stands beside the stage
+  const on = paneNow(), mid = midNow();
+  for (const b of $('tabList').querySelectorAll('button')) { b.className = b.dataset.tab === tab ? 'on' : ''; b.disabled = !!cards; b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'); b.tabIndex = b.dataset.tab === tab ? 0 : -1; if (b.dataset.tab === tab) $('view').setAttribute('aria-labelledby', b.id); }
+  $('left').className = (on === 'fighter' ? 'pin' : '') + (mid ? ' mid' : '') + (mid && seeEnergy ? ' energy' : '') + (on === 'fighter' && !cards && !pending && snap >= 0 ? ' back' : '') + (!cards && tab === 'play' ? ' moves' : '');      // the fighter stays in sight while its controls scroll; on Moves the list stands beside the stage
+  if (!mid) drawer = false; $('app').className = (mid ? 'mid' : '') + (mid && drawer ? ' drawer' : '');      // with the fighter in the middle the right-hand column waits behind its buttons
+  for (const id of ['bSheet', 'bRun', 'bUnlocks']) $(id).setAttribute('aria-expanded', drawer ? 'true' : 'false');
+  for (const [id, on2] of [['bSeeFighter', !seeEnergy], ['bSeeEnergy', seeEnergy]]) { $(id).className = on2 ? 'on' : ''; $(id).setAttribute('aria-pressed', on2 ? 'true' : 'false'); }
+  const home = mid && wideMid() ? $('nameMid') : $('nameHome'); if ($('nameRow').parentNode !== home) home.append($('nameRow'));      // the name is typed under the fighter when the fighter is in the middle
   $('partTip').style.display = tab === 'fighter' && !busy() && snap < 0 ? '' : 'none';
   $('groundBtns').style.display = watching ? 'none' : '';      // a watched fight stands on its own district's ground, so the row is put away
   $('tabNote').textContent = watching ? 'The fight is playing back.' + (cards ? ' Your cards are still open.' : '') : cards ? 'Cards are open, so the fighter is on show.' : '';
   $('mapPane').className = on === 'campaign' ? 'on' : ''; $('stage').className = on === 'fighter' ? 'on' : ''; $('arenaPane').className = on === 'play' ? 'on' : '';
   $('campBox').style.display = !cards && tab === 'campaign' ? 'block' : 'none';
-  $('hairBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none'; $('lookBox').style.display = !cards && tab === 'fighter' && !pending && snap < 0 ? 'block' : 'none'; $('venueBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none';
-  $('hair').style.display = snap >= 0 ? 'none' : '';      // looking back, the four heads show the old hair; its controls would change today's, so they are put away
+  $('lookSay').style.display = mid ? '' : 'none'; $('venueBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none';
   $('playBox').style.display = !cards && tab === 'play' ? 'block' : 'none';
 }
-for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; if (watching) stopWatching(); render(); };
+for (const b of $('tabList').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; if (watching) stopWatching(); render(); };
 // As tabs do: Left and Right move along them, Home and End go to the ends, and the tab moved to is opened.
 $('tabList').onkeydown = (e) => { const bs = [...$('tabList').querySelectorAll('button')], i = bs.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1 }[e.key]; if (i < 0 || to === undefined || cards) return; e.preventDefault(); const b = bs[(to + bs.length) % bs.length]; b.focus(); b.click(); };
 // Click a part of the fighter to go to its controls. Only the place of the click is read; nothing on the stage is changed by it.
@@ -3206,11 +3311,13 @@ function partAt(px, py, cw, ch) {
 }
 function jumpTo(part) {
   if (busy() || snap >= 0 || tab !== 'fighter') return;
-  aimAt = { hair: 'hair', face: 'face.', top: 'outfit.top', legs: 'outfit.legs' }[part] || ''; if (part === 'hair') hairTarget = 0; renderHair(); renderLook();
-  const el = part === 'hair' ? $('hairBox') : $('lookCtl').querySelector(`[data-look^="${aimAt}"]`); if (!el) return;
-  const L = $('left'), inside = L.scrollHeight > L.clientHeight + 1, d = el.getBoundingClientRect().top - ((inside ? L.getBoundingClientRect().top : 0) + $('view').offsetHeight + 10);      // to just under the pinned fighter, wherever the fighter stands now
-  if (inside) L.scrollTop += d; else window.scrollBy(0, d);
-  const first = el.querySelector('.opts button, select'); if (first) first.focus({ preventScroll: true });
+  openCard({ hair: 'hair', face: 'face', top: 'outfit', legs: 'legs' }[part] || openPart);
+  const el = $('fighterRow').querySelector('.pcard.on'); if (!el) return;
+  const r = el.getBoundingClientRect(), V = $('view').getBoundingClientRect();
+  if (r.right <= V.left || r.left >= V.right) el.scrollIntoView({ block: 'nearest' });
+  else { const L = $('left'), inside = L.scrollHeight > L.clientHeight + 1, d = r.top - ((inside ? L.getBoundingClientRect().top : 0) + $('view').offsetHeight + 10);      // in a narrow window: to just under the pinned fighter, wherever the fighter stands now
+    if (inside) L.scrollTop += d; else window.scrollBy(0, d); }
+  const first = el.querySelector('.pb button, .pb select'); if (first) first.focus({ preventScroll: true });
 }
 const stagePart = (e) => { const r = $('body').getBoundingClientRect(); return busy() || snap >= 0 || tab !== 'fighter' ? '' : partAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height); };
 $('stage').addEventListener('click', (e) => { const part = stagePart(e); if (part) jumpTo(part); });
@@ -3245,8 +3352,15 @@ function welcome(show) { $('welcome').style.display = show ? 'flex' : 'none'; $(
 $('bStart').onclick = () => welcome(false);
 function help(show) { $('help').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; (show ? $('bHelpClose') : $('bHelp')).focus(); }
 $('bHelp').onclick = () => help(true); $('bHelpClose').onclick = () => help(false);
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('help').style.display === 'flex') help(false); });
-$('bFbOpen').onclick = () => { $('fbBox').open = true; $('fbBox').scrollIntoView({ block: 'center' }); noteBoxes()[0].focus(); };
+window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if ($('help').style.display === 'flex') help(false); else if (drawer) closeDrawer(); });
+// The right-hand column as a drawer: a button opens it at the section asked for, and Close, Escape or a click on the page beside it puts it away.
+function openDrawer(id, from) { if (midNow() && wideMid()) { drawer = true; drawerFrom = from || null; renderTabs(); } const d = $(id); d.open = true; d.scrollIntoView({ block: 'start' }); const sm = d.querySelector('summary'); if (sm) sm.focus({ preventScroll: true }); }
+function closeDrawer() { if (!drawer) return; drawer = false; renderTabs(); if (drawerFrom) drawerFrom.focus(); drawerFrom = null; }
+$('bSheet').onclick = () => openDrawer('dSheet', $('bSheet')); $('bRun').onclick = () => openDrawer('dRun', $('bRun')); $('bUnlocks').onclick = () => openDrawer('unlockBox', $('bUnlocks')); $('bDrawerClose').onclick = closeDrawer;
+$('left').addEventListener('mousedown', () => closeDrawer());
+$('bSeeFighter').onclick = () => { seeEnergy = false; renderTabs(); drawLines(); }; $('bSeeEnergy').onclick = () => { seeEnergy = true; renderTabs(); drawLines(); };
+window.addEventListener('resize', () => { if (!S) return; renderTabs(); drawLines(); });
+$('bFbOpen').onclick = () => { openDrawer('fbBox', $('bFbOpen')); $('fbBox').scrollIntoView({ block: 'center' }); noteBoxes()[0].focus(); };
 $('preview').onchange = () => { if (busy()) { $('preview').checked = S.run.preview; return; } snapshot(); S.run.preview = $('preview').checked; render(); toast(S.run.preview ? 'Preview on: every hair option, title and aura tint is open to try. What you have earned is unchanged.' : 'Preview off: what you have not earned is locked again. Hair or a title that already uses one keeps it.'); };
 // Feedback: the notes live with the character. They leave only as a file the friend saves, or text the friend copies.
 const FBL = E.feedbackLimits, noteBoxes = () => [...$('fbList').querySelectorAll('textarea')];
@@ -3551,9 +3665,9 @@ function drawStrip() {
   const f = shown().fighter, looks = thumbs.map((x, lv) => E.hairAt(f, lv)); let above = 0.2, below = 0.2, wide = 0.3;
   for (const hr of looks) { const d = hr.draw, lifted = d.up || hr.motion === 'motion_float' || hr.motion === 'motion_lift';
     below = Math.max(below, d.crown || d.wound || lifted ? 0.2 : d.tail ? 0.2 + 0.07 * hr.length : 0.12 + 0.075 * hr.length);
-    const sp = hr.spikes > 0 ? Math.min(0.46, (0.03 + 0.03 * Math.min(hr.spikes, 7)) * (d.up || hr.up ? 1.4 : 1) * (d.crest ? 1.9 : 1) * 1.2) : 0, vol = Math.min(hr.volume, 6);
+    const sp = hr.spikes > 0 ? Math.min(0.46, (0.03 + 0.03 * Math.min(hr.spikes, 7)) * (d.up || hr.up ? 1.4 : 1) * (d.crest ? 1.9 : 1) * 1.2) : 0;
     above = Math.max(above, 0.17 + sp, d.crown ? 0.33 : 0, d.wound ? 0.22 : 0, lifted ? 0.27 : 0);
-    wide = Math.max(wide, sp ? 0.18 + sp * (d.fan ? 0.95 : d.sweep ? 0.75 : 0.6) : 0, lifted && hr.length >= 1 ? 0.34 + 0.03 * vol : 0, 0.2 + 0.02 * vol + 0.012 * Math.min(hr.length, 7)); }
+    wide = Math.max(wide, hairWide(hr)); }
   const ch0 = thumbs[0].cv.clientHeight || 172, pad = 6; let U = Math.max(ch0 * 0.9, Math.min(ch0 * 1.9, (ch0 - 2 * pad) / (above + below)));
   U = Math.min(U, ((thumbs[0].cv.clientWidth || 156) / 2 - 3) / wide);      // and sideways: fanned and swept hair stays inside the picture
   thumbs.forEach((x, lv) => {
@@ -4008,7 +4122,7 @@ function loop(now) {
   const ease = 1 - Math.exp(-dt * 9);
   if (Math.abs(figT - figS) > 0.0004) figS += (figT - figS) * ease; else figS = figT;
   const on = paneNow();
-  if (on === 'fighter') { drawBody(); if (ticks % 2 === 0) drawStrip(); if (glOK && recipe) frame(now, dt, ease); }
+  if (on === 'fighter') { drawBody(); if (ticks % 2 === 0) drawStrip(); if (ticks % 3 === 0) drawLines(); if (glOK && recipe) frame(now, dt, ease); }
   else if (on === 'play') drawArena(dt);
 }
 function frame(now, dt, ease) {
@@ -4081,7 +4195,7 @@ function startersSheet(from, count, cols) {
   document.body.append(box); return count;
 }
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, guide: () => { const g = guideNow(); return g ? g.text : ''; }, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: pickLevel, part: openCard, clickPart: jumpTo, see: (energy) => { seeEnergy = !!energy; renderTabs(); drawLines(); }, drawer: (id) => (id ? openDrawer(id, null) : closeDrawer()), visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, guide: () => { const g = guideNow(); return g ? g.text : ''; }, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); renderMap(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),
