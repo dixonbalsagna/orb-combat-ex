@@ -1,6 +1,6 @@
 # The ground, the speed, the view and the course
 
-From your stand-in, written the night of 15 December for your check-in on the 16th. It answers your playtest of copy 355e8646, and it is built on five reads the team wrote overnight: Rendering on the crater and the ground, Research on ways to draw damage, Camera on the view from height, VFX on speed effects, and Game Design on the course. Everything here is on paper and nothing in it is built. The one thing run was Rendering's test of the crater fault. Numbers marked "measured" are the team's; the rest are arithmetic or my guess, and say so.
+From your stand-in, written the night of 15 December for your check-in on the 16th. It answers your playtest of copy 355e8646, and it is built on five reads the team wrote overnight: Rendering on the crater and the ground, Research on ways to draw damage, Camera on the view from height, VFX on speed effects, and Game Design on the course. Everything here was on paper when I wrote it, and the one thing run was Rendering's test of the crater fault. Since then the swing in each rest has been built (17 December); the course section says where that stands. Numbers marked "measured" are the team's; the rest are arithmetic or my guess, and say so.
 
 ## The short version
 
@@ -149,11 +149,13 @@ Put it on a developer key: off, copies and tracer, the full pick. Then you choos
 
 > the first screenshot shows that I've gone a full circle around the planet without altering course, I want to see the direction change during the fight.
 
-**Why it never turned.** In Pile-On nothing turns it. The pack never asks for a swing, a knocked-out enemy gives none, and the lean toward towns was switched off. A lap that closes on itself is what the rules produce today. A one-on-one already swings 6 to 12 times a match.
+**Why it never turned.** In the copy you played, nothing in Pile-On turned it. The pack never asked for a swing, a knocked-out enemy gave none, and the lean toward towns was switched off. A lap that closed on itself is what the rules produced. A one-on-one already swings 6 to 12 times a match.
+
+**Where it stands on 17 December.** The swing in each rest is built and switched on for your copy. The tips, the lean and your own turn are not built yet.
 
 Game Design ruled the same night, and I back the shape:
 
-1. **A big swing in every rest between waves.** Seven a run, 45 to 135 degrees each, eased, toward new ground worth seeing. You keep your place and your speed while the world wheels round you, and the trail on the globe bends. No marker, no cut.
+1. **A big swing in every rest between waves.** Seven a run, 45 to 135 degrees each, eased, turning the line so that land the run hasn't shown yet comes into view behind the fight. You keep your place and your speed while the world wheels round you, so the ground under you stays the same, and the trail on the globe bends. No marker, no cut.
 2. **A small tip inside a wave** when a heavy sends a body at a building off your line: 3 to 8 degrees.
 3. **Your own turn** (hold LT, right stick up or down, while flying away from the fight), which always beats the rest swing.
 
@@ -162,7 +164,15 @@ Game Design ruled the same night, and I back the shape:
 - **Every heavy that fells an enemy may tip the course,** not only one aimed at a building: 3 to 8 degrees, at least 3 seconds apart. Game Design ruled this on the 15th with one correction to my first version. The tip goes toward the nearest town or ground you haven't crossed, not toward where the body flew, because in Pile-On every enemy stands on your line and a send has no side. So the course wanders because you are landing blows, though your blows don't choose the direction.
 - **A slow lean while you travel.** Flying flat out with nobody in reach, the course leans toward the nearest town or new ground at the rate you called "fairly imperceptible" on 31 October, up to 15 degrees for one place. It never runs in the rests, never turns you back toward a place you steered away from, and your own turn beats it. Game Design ruled this in too.
 
-**What "right" would be:** fly a full lap inside one wave, hands off the right stick, and the red line on the globe ends at least 20 degrees from where it began. Game Design has made that a test the build must pass. Over a run it has crossed most of the planet. And you never once ask "why did my fighter just turn?"
+**The tips are built before the lean** (Game Design, 17 December). The tips fire all wave long, whenever a heavy fells a body. The lean needs you flying flat out with nobody in reach, and in Pile-On the pack comes to you, so it will rarely run inside a wave.
+
+**What "right" would be.** I had part of this wrong, and Game Design corrected it on 17 December. I wrote that over a run the course should cross most of the planet. It can't: the swing pivots on you, and in Pile-On the pack comes to you, so you hardly travel. Encounter measured a six-minute run staying within 1 to 4 of the globe's 20-degree patches, with the swing or without. What changes is the land behind the fight, which is what you asked to see. So the tests are:
+
+- **The rests:** at least half of a run's rest swings bring a town, a skyline, a range, a coast or a biome into view that the run hasn't shown before, and a run shows at least one and a half times as many of them as the same run with the swing off.
+- **Inside a wave:** how many waves end with something in view that they didn't start with. It is counted now and judged at the same half once the tips are in.
+- **A lap, for the lean:** fly a full lap inside one wave, hands off the right stick, and the loop you end on is tilted at least 20 degrees from the one you started on.
+
+And you never once ask "why did my fighter just turn?"
 
 Game Design also holds a bigger slow swing in the middle of a wave in reserve. I'd leave it there. A big turn while three bodies circle you works against being able to tell what's going on, which you asked for first.
 
