@@ -35,7 +35,7 @@ func _run() -> void:
 	main.split_view.attach(main)
 	var fails: int = 0
 	for m in range(SEEDS.size()):
-		main.start_match(int(SEEDS[m]), {"p1": true, "p2": true})
+		main.start_match(int(SEEDS[m]), {"p1": true, "p2": true}, main._match_setup(int(SEEDS[m])).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		while main.host.loading():
 			main.frame(1.0 / 60.0)
 		if negative and m == 1 and main.panes.size() > 1 and main.panes[1] != null:

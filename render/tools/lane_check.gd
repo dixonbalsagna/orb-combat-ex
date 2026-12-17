@@ -39,7 +39,7 @@ func _expect(ok: bool, what: String) -> void:
 func _run() -> void:
 	await process_frame
 	main.started = true
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var host: SimHost = main.host
 	var S: SimState = host.S
 	for k in range(3):
@@ -77,7 +77,7 @@ func _run() -> void:
 		main.frame(1.0 / 60.0)
 	var v_off: FighterView = main.fighter_views[0]
 	_expect(RenderLook._lanes.is_empty() and v_off == v0 and v_off._aura_col == raw[0] and main.fighter_views[1]._aura_col == raw[1] and (v_off.anim_body == null or ((v_off._pal["accent"] as Color) == raw[0] and v_off.anim_body.mi.mesh == AnimRig.mesh_for(v_off._pal))), "off again: the sim's colours, to the bit, on the same views, and the body wears its own palette again")
-	main.start_match(7, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(7, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
 	var v_new: FighterView = main.fighter_views[0]
 	for k in range(3):
 		main.frame(1.0 / 60.0)

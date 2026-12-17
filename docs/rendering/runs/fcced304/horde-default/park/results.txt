@@ -1,0 +1,74 @@
+Rendering's 21 horde-default checks, one at a time, below normal priority, fresh run data, 2400 s limit each (tools/godot-run.sh).
+Columns: script | exit | FAIL lines | script errors | seconds | last verdict line
+
+== 1. Edited (this patch), main's data, on fcced3040
+hud_words exit 0 | FAIL lines 0 | script errors 0 | 16 s | hud words check passed
+stage exit 0 | FAIL lines 0 | script errors 0 | 28 s | stage check passed
+lane exit 0 | FAIL lines 0 | script errors 0 | 29 s | lane check passed
+patch exit 0 | FAIL lines 0 | script errors 0 | 20 s | patch check passed
+shape exit 0 | FAIL lines 0 | script errors 0 | 16 s | shape check passed
+open exit 0 | FAIL lines 0 | script errors 0 | 28 s | open check passed
+depth exit 0 | FAIL lines 0 | script errors 0 | 20 s | depth check passed
+sky exit 0 | FAIL lines 0 | script errors 0 | 19 s | sky check passed
+drawn exit 0 | FAIL lines 0 | script errors 0 | 30 s | drawn check passed
+ground_link exit 0 | FAIL lines 0 | script errors 0 | 35 s | ground link check passed
+match_recorder exit 0 | FAIL lines 0 | script errors 0 | 26 s | match_recorder_check: 27 checks, 0 failed
+lake_water exit 0 | FAIL lines 0 | script errors 0 | 24 s | lake water check passed
+cover_water exit 0 | FAIL lines 0 | script errors 0 | 24 s | cover water check passed
+props exit 0 | FAIL lines 0 | script errors 0 | 37 s | props check passed
+after exit 0 | FAIL lines 0 | script errors 0 | 25 s | after check passed
+cue exit 0 | FAIL lines 0 | script errors 0 | 168 s | cue check passed
+flash exit 0 | FAIL lines 0 | script errors 0 | 141 s | flash check passed
+flight exit 0 | FAIL lines 0 | script errors 0 | 182 s | flight check passed
+ground exit 0 | FAIL lines 0 | script errors 0 | 61 s | ground check passed
+sweep exit 0 | FAIL lines 0 | script errors 0 | 140 s | sweep check passed
+feet exit 0 | FAIL lines 0 | script errors 0 | 185 s | feet check passed
+RUNS DONE
+
+== 2. Edited (this patch), Orb's state (node tools/orb-state.mjs: 28 keys of 25 rows, horde enabled true), on fcced3040
+hud_words exit 0 | FAIL lines 0 | script errors 0 | 15 s | hud words check passed
+stage exit 0 | FAIL lines 0 | script errors 0 | 25 s | stage check passed
+lane exit 0 | FAIL lines 0 | script errors 0 | 28 s | lane check passed
+patch exit 0 | FAIL lines 0 | script errors 0 | 19 s | patch check passed
+shape exit 0 | FAIL lines 0 | script errors 0 | 16 s | shape check passed
+open exit 0 | FAIL lines 0 | script errors 0 | 28 s | open check passed
+depth exit 0 | FAIL lines 0 | script errors 0 | 20 s | depth check passed
+sky exit 0 | FAIL lines 0 | script errors 0 | 18 s | sky check passed
+drawn exit 0 | FAIL lines 0 | script errors 0 | 28 s | drawn check passed
+ground_link exit 0 | FAIL lines 0 | script errors 0 | 34 s | ground link check passed
+match_recorder exit 0 | FAIL lines 0 | script errors 0 | 25 s | match_recorder_check: 27 checks, 0 failed
+lake_water exit 0 | FAIL lines 0 | script errors 0 | 23 s | lake water check passed
+cover_water exit 0 | FAIL lines 0 | script errors 0 | 24 s | cover water check passed
+props exit 0 | FAIL lines 0 | script errors 0 | 38 s | props check passed
+after exit 0 | FAIL lines 0 | script errors 0 | 26 s | after check passed
+cue exit 0 | FAIL lines 0 | script errors 0 | 185 s | cue check passed
+flash exit 0 | FAIL lines 0 | script errors 0 | 138 s | flash check passed
+flight exit 0 | FAIL lines 0 | script errors 0 | 205 s | flight check passed
+ground exit 0 | FAIL lines 0 | script errors 0 | 65 s | ground check passed
+sweep exit 0 | FAIL lines 0 | script errors 0 | 143 s | sweep check passed
+feet exit 0 | FAIL lines 0 | script errors 0 | 194 s | feet check passed
+RUNS DONE
+
+== 3. Before: HEAD fcced3040's own 21, Orb's state (same data as 2)
+hud_words exit 0 | FAIL lines 7 | script errors 0 | 18 s | hud words check FAILED (7)
+stage exit 0 | FAIL lines 0 | script errors 0 | 29 s | stage check passed
+lane exit 0 | FAIL lines 0 | script errors 0 | 30 s | lane check passed
+patch exit 0 | FAIL lines 3 | script errors 0 | 22 s | patch check FAILED (3)
+shape exit 0 | FAIL lines 0 | script errors 0 | 17 s | shape check passed
+open exit 0 | FAIL lines 3 | script errors 0 | 38 s | open check FAILED: 3
+depth exit 0 | FAIL lines 0 | script errors 1 | 2401 s | 
+sky exit 0 | FAIL lines 5 | script errors 0 | 20 s | sky check FAILED (5)
+drawn exit 0 | FAIL lines 0 | script errors 0 | 30 s | drawn check passed
+ground_link exit 0 | FAIL lines 0 | script errors 0 | 37 s | ground link check passed
+match_recorder exit 0 | FAIL lines 0 | script errors 0 | 29 s | match_recorder_check: 27 checks, 0 failed
+lake_water exit 0 | FAIL lines 0 | script errors 0 | 25 s | lake water check passed
+cover_water exit 0 | FAIL lines 0 | script errors 0 | 26 s | cover water check passed
+props exit 0 | FAIL lines 0 | script errors 0 | 49 s | props check passed
+after exit 0 | FAIL lines 3 | script errors 0 | 78 s | after check FAILED (3)
+cue exit 0 | FAIL lines 0 | script errors 0 | 156 s | cue check passed
+flash exit 0 | FAIL lines 0 | script errors 0 | 128 s | flash check passed
+flight exit 0 | FAIL lines 1 | script errors 0 | 176 s | flight check FAILED (1)
+ground exit 0 | FAIL lines 0 | script errors 0 | 70 s | ground check passed
+sweep exit 0 | FAIL lines 1 | script errors 0 | 229 s | sweep check FAILED (1)
+feet exit 0 | FAIL lines 0 | script errors 0 | 225 s | feet check passed
+RUNS DONE

@@ -132,7 +132,7 @@ func _run() -> void:
 	await process_frame
 	main.started = true
 	# --- depth off
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var host: SimHost = main.host
 	var S: SimState = host.S
 	var P: PlanetView = main.planet
@@ -148,7 +148,7 @@ func _run() -> void:
 			off = off and not P.opens_floors(bi) and not P.stands_tall(bi) and t.g == 0.0 and t.b == PlanetView.OPEN_OFF and t.a == 0.0
 	_expect(not S.depthOn and not any and off, "depth off, a real match of 300 ticks: no building has a lobby, nothing opens, and every part of all %d buildings says so" % S.buildings.size())
 	# --- depth on
-	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true})
+	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true, "horde": false})
 	host = main.host
 	S = host.S
 	P = main.planet

@@ -1,0 +1,395 @@
+diff --git a/render/tools/after_check.gd b/render/tools/after_check.gd
+index d58e8e7..0330f04 100644
+--- a/render/tools/after_check.gd
++++ b/render/tools/after_check.gd
+@@ -76,7 +76,7 @@ func _run() -> void:
+ 	var reached_in: int = -1
+ 	for m in range(MATCHES):
+ 		var sd: int = seed_n + m
+-		main.start_match(sd, {"p1": true, "p2": true}, {"intro": "skip"})
++		main.start_match(sd, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 		host = main.host
+ 		S = host.S
+ 		host.vfx.auto_quality = false
+diff --git a/render/tools/cover_water_check.gd b/render/tools/cover_water_check.gd
+index 103aaa4..e2a463f 100644
+--- a/render/tools/cover_water_check.gd
++++ b/render/tools/cover_water_check.gd
+@@ -121,7 +121,7 @@ func _both(seed: int, setup: Dictionary) -> Dictionary:
+ 
+ 
+ func _start(seed: int, setup: Dictionary) -> SimState:
+-	main.start_match(seed, {"p1": true, "p2": true}, setup)
++	main.start_match(seed, {"p1": true, "p2": true}, setup.merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	while main.host.loading():
+ 		main.frame(1.0 / 60.0)
+ 	return main.host.S
+diff --git a/render/tools/cue_check.gd b/render/tools/cue_check.gd
+index d23300f..1b64a79 100644
+--- a/render/tools/cue_check.gd
++++ b/render/tools/cue_check.gd
+@@ -75,7 +75,7 @@ func _run() -> void:
+ 			rings = [0, 0]
+ 			var ring_starts: Array = [0, 0]
+ 			var last_ring: Array = [-1.0, -1.0]
+-			main.start_match(seed, {"p1": true, "p2": true})
++			main.start_match(seed, {"p1": true, "p2": true}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 			var S: SimState = main.host.S
+ 			while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+ 				main.frame(DT)
+diff --git a/render/tools/depth_check.gd b/render/tools/depth_check.gd
+index bc88211..f533358 100644
+--- a/render/tools/depth_check.gd
++++ b/render/tools/depth_check.gd
+@@ -86,7 +86,7 @@ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+ 	# --- depth off: nothing of this is drawn
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var host: SimHost = main.host
+ 	var set_any: bool = false
+ 	for k in range(300):
+@@ -156,7 +156,7 @@ func _run() -> void:
+ 	# --- depth on: the tool's own match, in normal mode (Reduce flashing is on by default since UI's start menu; its
+ 	# own checks below switch it on and off again)
+ 	main.ui_hud.set_option("reduce_flashing", false)
+-	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true})
++	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true, "horde": false})
+ 	host = main.host
+ 	var S: SimState = host.S
+ 	_expect(S.depthOn, "the tool's match has depth on")
+diff --git a/render/tools/drawn_check.gd b/render/tools/drawn_check.gd
+index fa6895e..90aa769 100644
+--- a/render/tools/drawn_check.gd
++++ b/render/tools/drawn_check.gd
+@@ -77,7 +77,7 @@ func _run() -> void:
+ 		print("drawn check FAILED: the tile ground is off (run with --tiles)")
+ 		quit(1)
+ 		return
+-	main.start_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "intro": "skip"})
++	main.start_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	while main.host.loading():
+ 		main.frame(1.0 / 60.0)
+ 	for k in range(240):
+diff --git a/render/tools/feet_check.gd b/render/tools/feet_check.gd
+index 305fd61..d972ca8 100644
+--- a/render/tools/feet_check.gd
++++ b/render/tools/feet_check.gd
+@@ -103,7 +103,7 @@ func _run() -> void:
+ 	for seed in seeds:
+ 		if SIZE != "":
+ 			WorldPlanetSize.heldOverride = true   # a size the data holds plays as named (a tool may; World's size_check)
+-		main.start_match(seed, {"p1": true, "p2": true}, {"planetSize": SIZE} if SIZE != "" else null)
++		main.start_match(seed, {"p1": true, "p2": true}, ({"planetSize": SIZE} if SIZE != "" else main._match_setup(seed)).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 		while main.host.loading():
+ 			main.frame(1.0 / 60.0)
+ 		var S: SimState = main.host.S
+diff --git a/render/tools/flash_check.gd b/render/tools/flash_check.gd
+index b91504f..604f026 100644
+--- a/render/tools/flash_check.gd
++++ b/render/tools/flash_check.gd
+@@ -205,7 +205,7 @@ func _run() -> void:
+ 		var hashes: Array = []
+ 		for on in [true, false]:
+ 			main.flashes_on = on
+-			main.start_match(seed, {"p1": true, "p2": true})
++			main.start_match(seed, {"p1": true, "p2": true}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 			var S: SimState = main.host.S
+ 			while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+ 				main.frame(DT)
+diff --git a/render/tools/flight_check.gd b/render/tools/flight_check.gd
+index bf965e6..ef7437e 100644
+--- a/render/tools/flight_check.gd
++++ b/render/tools/flight_check.gd
+@@ -54,7 +54,7 @@ func _run() -> void:
+ 	var sheltered: int = 0
+ 	for si in range(seeds.size()):
+ 		var seed: int = seeds[si]
+-		main.start_match(seed, {"p1": true, "p2": true})
++		main.start_match(seed, {"p1": true, "p2": true}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 		var S: SimState = main.host.S
+ 		while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+ 			main.frame(1.0 / 60.0)
+diff --git a/render/tools/ground_check.gd b/render/tools/ground_check.gd
+index eda3d5f..f0301ee 100644
+--- a/render/tools/ground_check.gd
++++ b/render/tools/ground_check.gd
+@@ -58,7 +58,7 @@ func _run() -> void:
+ 	await process_frame
+ 	_check_mesh()
+ 	for seed in seeds:
+-		main.start_match(seed, {"p1": true, "p2": true})
++		main.start_match(seed, {"p1": true, "p2": true}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 		var S: SimState = main.host.S
+ 		while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+ 			main.frame(1.0 / 60.0)
+@@ -163,7 +163,7 @@ func _check(S: SimState, label: String) -> void:
+ 
+ ## A crater dug exactly on the seam must read the same on both sides of it, at every depth of the band.
+ func _check_seam() -> void:
+-	main.start_match(3, {"p1": true, "p2": true})
++	main.start_match(3, {"p1": true, "p2": true}, main._match_setup(3).merged({"horde": false}))
+ 	var S: SimState = main.host.S
+ 	WorldCrater.dig(S, 0.0, 12.0, null, "impact", 0.0, 1.0)
+ 	S.out.fx.clear()
+@@ -186,7 +186,7 @@ func _check_seam() -> void:
+ ## that leaves none, on a staged state. Its range is its own footprint; the deeper building stretches nothing; at every
+ ## depth the heap is no taller than on the plane, no steeper than the sim's heap slope, and gone past its two mounds.
+ func _check_heaps() -> void:
+-	main.start_match(3, {"p1": true, "p2": true})
++	main.start_match(3, {"p1": true, "p2": true}, main._match_setup(3).merged({"horde": false}))
+ 	var S: SimState = main.host.S
+ 	# a row-1 building with no other building of a heap-leaving row over its heap's columns, and a deeper one over them
+ 	# (a standing building of any row pins its columns, WorldStructures.pinned, so every one over them comes down first)
+diff --git a/render/tools/ground_link_check.gd b/render/tools/ground_link_check.gd
+index df53576..110fe91 100644
+--- a/render/tools/ground_link_check.gd
++++ b/render/tools/ground_link_check.gd
+@@ -35,7 +35,7 @@ func _run() -> void:
+ 	main.split_view.attach(main)
+ 	var fails: int = 0
+ 	for m in range(SEEDS.size()):
+-		main.start_match(int(SEEDS[m]), {"p1": true, "p2": true})
++		main.start_match(int(SEEDS[m]), {"p1": true, "p2": true}, main._match_setup(int(SEEDS[m])).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 		while main.host.loading():
+ 			main.frame(1.0 / 60.0)
+ 		if negative and m == 1 and main.panes.size() > 1 and main.panes[1] != null:
+diff --git a/render/tools/hud_words_check.gd b/render/tools/hud_words_check.gd
+index 4762bf5..ffd3149 100644
+--- a/render/tools/hud_words_check.gd
++++ b/render/tools/hud_words_check.gd
+@@ -32,7 +32,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ func _initialize() -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var list: Array = [S.fighters[0], S.fighters[1]]
+ 	for id in ["SOMEONE", "SOMEONE_ELSE"]:
+ 		var s := Stand.new()
+diff --git a/render/tools/lake_water_check.gd b/render/tools/lake_water_check.gd
+index 64d66f9..bb27c2c 100644
+--- a/render/tools/lake_water_check.gd
++++ b/render/tools/lake_water_check.gd
+@@ -86,7 +86,7 @@ func _old_opening(on: bool) -> void:
+ 
+ 
+ func _start(seed: int, setup: Dictionary) -> SimState:
+-	main.start_match(seed, {"p1": true, "p2": true}, setup)
++	main.start_match(seed, {"p1": true, "p2": true}, setup.merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	while main.host.loading():
+ 		main.frame(1.0 / 60.0)
+ 	main.frame(1.0 / 60.0)
+diff --git a/render/tools/lane_check.gd b/render/tools/lane_check.gd
+index 0590a68..b86659a 100644
+--- a/render/tools/lane_check.gd
++++ b/render/tools/lane_check.gd
+@@ -39,7 +39,7 @@ func _expect(ok: bool, what: String) -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var host: SimHost = main.host
+ 	var S: SimState = host.S
+ 	for k in range(3):
+@@ -77,7 +77,7 @@ func _run() -> void:
+ 		main.frame(1.0 / 60.0)
+ 	var v_off: FighterView = main.fighter_views[0]
+ 	_expect(RenderLook._lanes.is_empty() and v_off == v0 and v_off._aura_col == raw[0] and main.fighter_views[1]._aura_col == raw[1] and (v_off.anim_body == null or ((v_off._pal["accent"] as Color) == raw[0] and v_off.anim_body.mi.mesh == AnimRig.mesh_for(v_off._pal))), "off again: the sim's colours, to the bit, on the same views, and the body wears its own palette again")
+-	main.start_match(7, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(7, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+ 	var v_new: FighterView = main.fighter_views[0]
+ 	for k in range(3):
+ 		main.frame(1.0 / 60.0)
+diff --git a/render/tools/match_recorder_check.gd b/render/tools/match_recorder_check.gd
+index 9c96b89..c059863 100644
+--- a/render/tools/match_recorder_check.gd
++++ b/render/tools/match_recorder_check.gd
+@@ -63,7 +63,7 @@ func _run() -> void:
+ 
+ 	# a solo match: person one against the computer
+ 	var host := SimHost.new()
+-	host.new_match(31, {"p1": false, "p2": true}, {"intro": false})
++	host.new_match(31, {"p1": false, "p2": true}, {"intro": false, "horde": false})   # a solo duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	_play(host, [0], 420)
+ 	var live_final: String = SimHash.stateHash(host.S).gameplay
+ 	var name: String = host.record_file("report", "tag-a", "a note")
+@@ -131,7 +131,7 @@ func _run() -> void:
+ 
+ 	# a couch match: two people
+ 	var host2 := SimHost.new()
+-	host2.new_match(52, {"p1": false, "p2": false}, {"intro": false})
++	host2.new_match(52, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+ 	_play(host2, [0, 1], 300)
+ 	var name3: String = host2.record_file("report")
+ 	_made.append(name3)
+@@ -141,7 +141,7 @@ func _run() -> void:
+ 
+ 	# an AI toggle (a person hands the body back, or takes it) is in the replay and the replay still verifies
+ 	var host3 := SimHost.new()
+-	host3.new_match(9, {"p1": false, "p2": true}, {"intro": false})
++	host3.new_match(9, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+ 	_play(host3, [0], 100)
+ 	host3.toggle_ai(1)
+ 	_play(host3, [0, 1], 100)
+@@ -180,7 +180,7 @@ func _run() -> void:
+ 
+ 	# the player's own "Save this match" file is never pruned (the EP's ruling on S-05 (b), 2026-11-21): it survives 25 automatic reports that are all NEWER than it, and the automatic ones are cut to the newest KEEP
+ 	var keep_host := SimHost.new()
+-	keep_host.new_match(77, {"p1": false, "p2": true}, {"intro": false})
++	keep_host.new_match(77, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+ 	_play(keep_host, [0], 30)
+ 	var kept: String = keep_host.record_file("save")
+ 	_ok(kept != "" and kept.ends_with("-save.json") and FileAccess.file_exists(SCRATCH + "/" + kept), "a saved match is written to the check's own folder (%s)" % kept)
+diff --git a/render/tools/open_check.gd b/render/tools/open_check.gd
+index a323520..a6db1ee 100644
+--- a/render/tools/open_check.gd
++++ b/render/tools/open_check.gd
+@@ -132,7 +132,7 @@ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+ 	# --- depth off
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var host: SimHost = main.host
+ 	var S: SimState = host.S
+ 	var P: PlanetView = main.planet
+@@ -148,7 +148,7 @@ func _run() -> void:
+ 			off = off and not P.opens_floors(bi) and not P.stands_tall(bi) and t.g == 0.0 and t.b == PlanetView.OPEN_OFF and t.a == 0.0
+ 	_expect(not S.depthOn and not any and off, "depth off, a real match of 300 ticks: no building has a lobby, nothing opens, and every part of all %d buildings says so" % S.buildings.size())
+ 	# --- depth on
+-	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true})
++	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true, "horde": false})
+ 	host = main.host
+ 	S = host.S
+ 	P = main.planet
+diff --git a/render/tools/patch_check.gd b/render/tools/patch_check.gd
+index 6591269..bb119b6 100644
+--- a/render/tools/patch_check.gd
++++ b/render/tools/patch_check.gd
+@@ -79,7 +79,7 @@ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+ 	# The data as it is: no foreground row.
+-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var host: SimHost = main.host
+ 	var S: SimState = host.S
+ 	var any: bool = false
+@@ -89,7 +89,7 @@ func _run() -> void:
+ 		any = any or not (main.pane.patch as Dictionary).is_empty()
+ 	_expect(not main.planet.has_row0() and not any and (main.planet._stub_hold as Dictionary).is_empty(), "the data as it is has no foreground row: no patch is made and nothing is lowered")
+ 	# A house in the foreground row (the tool's own state), a small skirmish behind it.
+-	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip"})
++	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "horde": false})
+ 	host = main.host
+ 	S = host.S
+ 	var house = null
+diff --git a/render/tools/props_check.gd b/render/tools/props_check.gd
+index 2cb5033..87ad79d 100644
+--- a/render/tools/props_check.gd
++++ b/render/tools/props_check.gd
+@@ -63,7 +63,7 @@ func _run() -> void:
+ 
+ 
+ static func _setup(sd: int, touch: int) -> Dictionary:
+-	return {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
++	return {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false}   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 
+ 
+ func _start(seed: int, ai: Dictionary, setup: Dictionary) -> SimState:
+diff --git a/render/tools/shape_check.gd b/render/tools/shape_check.gd
+index 0142cb8..b52f23a 100644
+--- a/render/tools/shape_check.gd
++++ b/render/tools/shape_check.gd
+@@ -81,7 +81,7 @@ static func _over(b, ps: Array) -> Vector3:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+-	main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip"})
++	main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var host: SimHost = main.host
+ 	var S: SimState = host.S
+ 	main.frame(1.0 / 60.0)
+diff --git a/render/tools/sky_check.gd b/render/tools/sky_check.gd
+index a4b5cb2..427698d 100644
+--- a/render/tools/sky_check.gd
++++ b/render/tools/sky_check.gd
+@@ -72,7 +72,7 @@ func _expect(ok: bool, what: String) -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+-	main.start_match(seed)
++	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	main.ui_hud.visible = false
+ 	main.hud.visible = false
+ 	# Only the sky is judged. Hidden: the fighters (their auras and streaks grow with the tier), VFX's effects, and the
+@@ -82,7 +82,7 @@ func _run() -> void:
+ 	var S: SimState = main.host.S
+ 	var vp: Vector2 = main.get_viewport().get_visible_rect().size
+ 	_dynamic(S)
+-	main.start_match(seed)
++	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	S = main.host.S
+ 	_numbers(S, vp)
+ 	if DisplayServer.get_name() == "headless":
+diff --git a/render/tools/stage_check.gd b/render/tools/stage_check.gd
+index 1d2f7ee..9bf6524 100644
+--- a/render/tools/stage_check.gd
++++ b/render/tools/stage_check.gd
+@@ -49,7 +49,7 @@ func _expect(ok: bool, what: String) -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+-	main.start_match(seed)
++	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var S: SimState = main.host.S
+ 	var P: PlanetView = main.pane.planet
+ 	for kind in ["house", "tower"]:
+diff --git a/render/tools/sweep_check.gd b/render/tools/sweep_check.gd
+index 7fe7520..992d9c6 100644
+--- a/render/tools/sweep_check.gd
++++ b/render/tools/sweep_check.gd
+@@ -95,7 +95,7 @@ func _on_drained(events: Array, _lines: Array) -> void:
+ func _scene(label: String, seed: int, setup, per: int, n_ticks: int, ctl: String) -> void:
+ 	for p in main.all_panes():
+ 		p.planet.writes.clear()   # the build writes every instance again, recorded
+-	var su: Dictionary = (setup as Dictionary).duplicate()
++	var su: Dictionary = (setup as Dictionary).merged({"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	var to_city: bool = bool(su.get("city", false))
+ 	su.erase("city")
+ 	main.start_match(seed, {"p1": true, "p2": true}, su)
+diff --git a/tools/horde-default.json b/tools/horde-default.json
+index 40e4a3c..329fb9d 100644
+--- a/tools/horde-default.json
++++ b/tools/horde-default.json
+@@ -41,27 +41,6 @@
+     "render/camera/tests/swing_read_check.gd",
+     "render/camera/tests/swing_real_check.gd",
+     "render/camera/tests/swing_shot_check.gd",
+-    "render/tools/after_check.gd",
+-    "render/tools/cover_water_check.gd",
+-    "render/tools/cue_check.gd",
+-    "render/tools/depth_check.gd",
+-    "render/tools/drawn_check.gd",
+-    "render/tools/feet_check.gd",
+-    "render/tools/flash_check.gd",
+-    "render/tools/flight_check.gd",
+-    "render/tools/ground_check.gd",
+-    "render/tools/ground_link_check.gd",
+-    "render/tools/hud_words_check.gd",
+-    "render/tools/lake_water_check.gd",
+-    "render/tools/lane_check.gd",
+-    "render/tools/match_recorder_check.gd",
+-    "render/tools/open_check.gd",
+-    "render/tools/patch_check.gd",
+-    "render/tools/props_check.gd",
+-    "render/tools/shape_check.gd",
+-    "render/tools/sky_check.gd",
+-    "render/tools/stage_check.gd",
+-    "render/tools/sweep_check.gd",
+     "render/vfx/tools/hash_check.gd",
+     "sim/core/tools/ballistic_check.gd",
+     "sim/core/tools/beam_segments_check.gd",

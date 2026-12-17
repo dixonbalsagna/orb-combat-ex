@@ -58,7 +58,7 @@ func _run() -> void:
 	await process_frame
 	_check_mesh()
 	for seed in seeds:
-		main.start_match(seed, {"p1": true, "p2": true})
+		main.start_match(seed, {"p1": true, "p2": true}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		var S: SimState = main.host.S
 		while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
 			main.frame(1.0 / 60.0)
@@ -163,7 +163,7 @@ func _check(S: SimState, label: String) -> void:
 
 ## A crater dug exactly on the seam must read the same on both sides of it, at every depth of the band.
 func _check_seam() -> void:
-	main.start_match(3, {"p1": true, "p2": true})
+	main.start_match(3, {"p1": true, "p2": true}, main._match_setup(3).merged({"horde": false}))
 	var S: SimState = main.host.S
 	WorldCrater.dig(S, 0.0, 12.0, null, "impact", 0.0, 1.0)
 	S.out.fx.clear()
@@ -186,7 +186,7 @@ func _check_seam() -> void:
 ## that leaves none, on a staged state. Its range is its own footprint; the deeper building stretches nothing; at every
 ## depth the heap is no taller than on the plane, no steeper than the sim's heap slope, and gone past its two mounds.
 func _check_heaps() -> void:
-	main.start_match(3, {"p1": true, "p2": true})
+	main.start_match(3, {"p1": true, "p2": true}, main._match_setup(3).merged({"horde": false}))
 	var S: SimState = main.host.S
 	# a row-1 building with no other building of a heap-leaving row over its heap's columns, and a deeper one over them
 	# (a standing building of any row pins its columns, WorldStructures.pinned, so every one over them comes down first)

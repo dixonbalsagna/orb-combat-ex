@@ -103,7 +103,7 @@ func _run() -> void:
 	for seed in seeds:
 		if SIZE != "":
 			WorldPlanetSize.heldOverride = true   # a size the data holds plays as named (a tool may; World's size_check)
-		main.start_match(seed, {"p1": true, "p2": true}, {"planetSize": SIZE} if SIZE != "" else null)
+		main.start_match(seed, {"p1": true, "p2": true}, ({"planetSize": SIZE} if SIZE != "" else main._match_setup(seed)).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		while main.host.loading():
 			main.frame(1.0 / 60.0)
 		var S: SimState = main.host.S

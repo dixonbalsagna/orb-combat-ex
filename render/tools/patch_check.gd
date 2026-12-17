@@ -79,7 +79,7 @@ func _run() -> void:
 	await process_frame
 	main.started = true
 	# The data as it is: no foreground row.
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var host: SimHost = main.host
 	var S: SimState = host.S
 	var any: bool = false
@@ -89,7 +89,7 @@ func _run() -> void:
 		any = any or not (main.pane.patch as Dictionary).is_empty()
 	_expect(not main.planet.has_row0() and not any and (main.planet._stub_hold as Dictionary).is_empty(), "the data as it is has no foreground row: no patch is made and nothing is lowered")
 	# A house in the foreground row (the tool's own state), a small skirmish behind it.
-	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip"})
+	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "horde": false})
 	host = main.host
 	S = host.S
 	var house = null

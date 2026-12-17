@@ -77,7 +77,7 @@ func _run() -> void:
 		print("drawn check FAILED: the tile ground is off (run with --tiles)")
 		quit(1)
 		return
-	main.start_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "intro": "skip"})
+	main.start_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	while main.host.loading():
 		main.frame(1.0 / 60.0)
 	for k in range(240):

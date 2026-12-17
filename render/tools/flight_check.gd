@@ -54,7 +54,7 @@ func _run() -> void:
 	var sheltered: int = 0
 	for si in range(seeds.size()):
 		var seed: int = seeds[si]
-		main.start_match(seed, {"p1": true, "p2": true})
+		main.start_match(seed, {"p1": true, "p2": true}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		var S: SimState = main.host.S
 		while main.host.ticks < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
 			main.frame(1.0 / 60.0)

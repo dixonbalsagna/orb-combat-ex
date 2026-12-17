@@ -32,7 +32,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 4)
+	SimCore.newMatch(S, 4, {}, {"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var list: Array = [S.fighters[0], S.fighters[1]]
 	for id in ["SOMEONE", "SOMEONE_ELSE"]:
 		var s := Stand.new()

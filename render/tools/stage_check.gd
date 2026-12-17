@@ -49,7 +49,7 @@ func _expect(ok: bool, what: String) -> void:
 func _run() -> void:
 	await process_frame
 	main.started = true
-	main.start_match(seed)
+	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var S: SimState = main.host.S
 	var P: PlanetView = main.pane.planet
 	for kind in ["house", "tower"]:

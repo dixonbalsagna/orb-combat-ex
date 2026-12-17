@@ -76,7 +76,7 @@ func _run() -> void:
 	var reached_in: int = -1
 	for m in range(MATCHES):
 		var sd: int = seed_n + m
-		main.start_match(sd, {"p1": true, "p2": true}, {"intro": "skip"})
+		main.start_match(sd, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		host = main.host
 		S = host.S
 		host.vfx.auto_quality = false

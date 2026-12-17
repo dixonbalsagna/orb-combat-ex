@@ -63,7 +63,7 @@ func _run() -> void:
 
 
 static func _setup(sd: int, touch: int) -> Dictionary:
-	return {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
+	return {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false}   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 
 
 func _start(seed: int, ai: Dictionary, setup: Dictionary) -> SimState:

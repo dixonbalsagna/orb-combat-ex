@@ -72,7 +72,7 @@ func _expect(ok: bool, what: String) -> void:
 func _run() -> void:
 	await process_frame
 	main.started = true
-	main.start_match(seed)
+	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	main.ui_hud.visible = false
 	main.hud.visible = false
 	# Only the sky is judged. Hidden: the fighters (their auras and streaks grow with the tier), VFX's effects, and the
@@ -82,7 +82,7 @@ func _run() -> void:
 	var S: SimState = main.host.S
 	var vp: Vector2 = main.get_viewport().get_visible_rect().size
 	_dynamic(S)
-	main.start_match(seed)
+	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S = main.host.S
 	_numbers(S, vp)
 	if DisplayServer.get_name() == "headless":

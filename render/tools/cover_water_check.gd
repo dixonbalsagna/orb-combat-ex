@@ -121,7 +121,7 @@ func _both(seed: int, setup: Dictionary) -> Dictionary:
 
 
 func _start(seed: int, setup: Dictionary) -> SimState:
-	main.start_match(seed, {"p1": true, "p2": true}, setup)
+	main.start_match(seed, {"p1": true, "p2": true}, setup.merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	while main.host.loading():
 		main.frame(1.0 / 60.0)
 	return main.host.S

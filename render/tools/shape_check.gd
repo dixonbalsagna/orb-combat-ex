@@ -81,7 +81,7 @@ static func _over(b, ps: Array) -> Vector3:
 func _run() -> void:
 	await process_frame
 	main.started = true
-	main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var host: SimHost = main.host
 	var S: SimState = host.S
 	main.frame(1.0 / 60.0)

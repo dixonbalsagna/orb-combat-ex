@@ -95,7 +95,7 @@ func _on_drained(events: Array, _lines: Array) -> void:
 func _scene(label: String, seed: int, setup, per: int, n_ticks: int, ctl: String) -> void:
 	for p in main.all_panes():
 		p.planet.writes.clear()   # the build writes every instance again, recorded
-	var su: Dictionary = (setup as Dictionary).duplicate()
+	var su: Dictionary = (setup as Dictionary).merged({"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var to_city: bool = bool(su.get("city", false))
 	su.erase("city")
 	main.start_match(seed, {"p1": true, "p2": true}, su)

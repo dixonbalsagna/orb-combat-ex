@@ -63,7 +63,7 @@ func _run() -> void:
 
 	# a solo match: person one against the computer
 	var host := SimHost.new()
-	host.new_match(31, {"p1": false, "p2": true}, {"intro": false})
+	host.new_match(31, {"p1": false, "p2": true}, {"intro": false, "horde": false})   # a solo duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	_play(host, [0], 420)
 	var live_final: String = SimHash.stateHash(host.S).gameplay
 	var name: String = host.record_file("report", "tag-a", "a note")
@@ -131,7 +131,7 @@ func _run() -> void:
 
 	# a couch match: two people
 	var host2 := SimHost.new()
-	host2.new_match(52, {"p1": false, "p2": false}, {"intro": false})
+	host2.new_match(52, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	_play(host2, [0, 1], 300)
 	var name3: String = host2.record_file("report")
 	_made.append(name3)
@@ -141,7 +141,7 @@ func _run() -> void:
 
 	# an AI toggle (a person hands the body back, or takes it) is in the replay and the replay still verifies
 	var host3 := SimHost.new()
-	host3.new_match(9, {"p1": false, "p2": true}, {"intro": false})
+	host3.new_match(9, {"p1": false, "p2": true}, {"intro": false, "horde": false})
 	_play(host3, [0], 100)
 	host3.toggle_ai(1)
 	_play(host3, [0, 1], 100)
@@ -180,7 +180,7 @@ func _run() -> void:
 
 	# the player's own "Save this match" file is never pruned (the EP's ruling on S-05 (b), 2026-11-21): it survives 25 automatic reports that are all NEWER than it, and the automatic ones are cut to the newest KEEP
 	var keep_host := SimHost.new()
-	keep_host.new_match(77, {"p1": false, "p2": true}, {"intro": false})
+	keep_host.new_match(77, {"p1": false, "p2": true}, {"intro": false, "horde": false})
 	_play(keep_host, [0], 30)
 	var kept: String = keep_host.record_file("save")
 	_ok(kept != "" and kept.ends_with("-save.json") and FileAccess.file_exists(SCRATCH + "/" + kept), "a saved match is written to the check's own folder (%s)" % kept)

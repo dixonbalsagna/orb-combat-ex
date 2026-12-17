@@ -86,7 +86,7 @@ func _run() -> void:
 	await process_frame
 	main.started = true
 	# --- depth off: nothing of this is drawn
-	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var host: SimHost = main.host
 	var set_any: bool = false
 	for k in range(300):
@@ -156,7 +156,7 @@ func _run() -> void:
 	# --- depth on: the tool's own match, in normal mode (Reduce flashing is on by default since UI's start menu; its
 	# own checks below switch it on and off again)
 	main.ui_hud.set_option("reduce_flashing", false)
-	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true})
+	main.start_match(4, {"p1": false, "p2": false}, {"intro": "skip", "depth": true, "horde": false})
 	host = main.host
 	var S: SimState = host.S
 	_expect(S.depthOn, "the tool's match has depth on")
