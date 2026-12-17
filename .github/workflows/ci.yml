@@ -560,7 +560,7 @@ jobs:
   godot-sim-b:
     name: Godot headless checks 2 of 3, b (flee, landmark swing, aim, dodge, wave 1, beam segments)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; about 12: 26.3 on run 49033167537 with the horde pair, now in godot-horde
+    timeout-minutes: 45   # budget 30 min; 10.9 to 16.9 on the five runs to 49735315010, and Rendering's crater still pair (2026-12-16, about 2 min) joined
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -599,6 +599,16 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
       - name: Horde jump row, negative control (rushes left homing on away bodies must make a body jump)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'
+      # Rendering's crater-still (docs/rendering/crater-quiver.md). It sets its own switches, so main's data does; here because this job had the most room. About 1 min a run on Orb's PC (59 and 55 s).
+      - name: 'Crater still (a still crater in front of the fighters stays still while the camera moves; about 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
+      - name: Crater still, negative control (with both switches off exactly 3 rows must fail)
+        run: |
+          out="${RUNNER_TEMP}/crater-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *CRATER STILL: 3 check\(s\) failed' "$out"
 
   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
   godot-horde:

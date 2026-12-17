@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-16)
 
-364 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **332 run in CI**, 21 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+366 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **334 run in CI**, 21 more run in the landing gate only, 11 are deliberately not run (reason given), **0 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -8,11 +8,11 @@
 | net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 4 | 0 | 1 | 0 |
 | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
-| render/tools | 31 | 11 | 20 | 0 | 0 |
+| render/tools | 32 | 12 | 20 | 0 | 0 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 27 | 27 | 0 | 0 | 0 |
 | sim/director/tools | 63 | 54 | 1 | 8 | 0 |
-| sim/input/test | 52 | 52 | 0 | 0 | 0 |
+| sim/input/test | 53 | 53 | 0 | 0 | 0 |
 | sim/world/tools | 117 | 117 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 1 | 0 | 0 | 0 |
@@ -85,6 +85,7 @@
 | render/camera/tests/target_frame_check.gd | CI |  |
 | render/tools/after_check.gd | GATE |  |
 | render/tools/cover_water_check.gd | CI |  |
+| render/tools/crater_still_check.gd | CI |  |
 | render/tools/cue_check.gd | GATE |  |
 | render/tools/depth_check.gd | GATE |  |
 | render/tools/dev_keys_check.gd | GATE |  |
@@ -258,6 +259,7 @@
 | sim/input/test/touch_full_test.gd | CI + gate |  |
 | sim/input/test/touch_glue_test.gd | CI + gate |  |
 | sim/input/test/touch_test.gd | CI + gate |  |
+| sim/input/test/warn_behind_test.gd | CI + gate |  |
 | sim/world/tools/after_check.gd | CI |  |
 | sim/world/tools/arena_check.gd | CI + gate |  |
 | sim/world/tools/b_check.gd | CI + gate |  |
