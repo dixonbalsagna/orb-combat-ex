@@ -1,0 +1,48 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index d7e004162..a747f1e77 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -938,7 +938,7 @@ static func _ts(f, k: int, v: int) -> void:
+ 	f.act.dirI[_tb() + k] = v
+ 
+ 
+-## The shown list (section 5.1): true once landmark `id` has been shown this run (seat 0's T_SHOWN bits; an id past the slots is never marked).
++## The shown list (section 5.1): true once landmark `id` has been shown this run (its keeper's T_SHOWN bits; an id past the slots is never marked).
+ static func shown(S: SimState, id: int) -> bool:
+ 	return _bit(S, T_SHOWN, id)
+ 
+@@ -960,19 +960,29 @@ static func setLensLast(S: SimState, ids: Array) -> void:
+ 		for id in ids:
+ 			if int(id) / 31 == k:
+ 				w |= 1 << (int(id) % 31)
+-		if _tg(S.fighters[0], T_LENS + k) != w:
+-			_ts(S.fighters[0], T_LENS + k, w)
++		if _tg(_keeper(S), T_LENS + k) != w:
++			_ts(_keeper(S), T_LENS + k, w)
+ 
+ 
+ static func _bit(S: SimState, base: int, id: int) -> bool:
+-	return id >= 0 and id / 31 < SHOWN_SLOTS and (_tg(S.fighters[0], base + id / 31) >> (id % 31)) & 1 == 1
++	return id >= 0 and id / 31 < SHOWN_SLOTS and (_tg(_keeper(S), base + id / 31) >> (id % 31)) & 1 == 1
+ 
+ 
+ static func _setBit(S: SimState, base: int, id: int, on: bool) -> void:
+ 	if id < 0 or id / 31 >= SHOWN_SLOTS:
+ 		return
+-	var w: int = _tg(S.fighters[0], base + id / 31)
+-	_ts(S.fighters[0], base + id / 31, (w | (1 << (id % 31))) if on else (w & ~(1 << (id % 31))))
++	var K = _keeper(S)
++	var w: int = _tg(K, base + id / 31)
++	_ts(K, base + id / 31, (w | (1 << (id % 31))) if on else (w & ~(1 << (id % 31))))
++
++
++## Whose slots keep the run's shown list: the run's first seat (KEEPER_SEAT), in the fight or away. It's the run's list, not a player's, so
++## it stays with that seat whoever plays it and however many seats the run has.
++const KEEPER_SEAT: int = 0
++
++
++static func _keeper(S: SimState):
++	return S.fighters[KEEPER_SEAT]
+ 
+ 
+ ## True while the seat has a target (its mark), not nobody.
