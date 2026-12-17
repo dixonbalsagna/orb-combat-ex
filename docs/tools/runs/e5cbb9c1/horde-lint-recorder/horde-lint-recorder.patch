@@ -1,0 +1,82 @@
+diff --git a/docs/tools/horde-default-lint.md b/docs/tools/horde-default-lint.md
+index dea52f585..5aa02a9b2 100644
+--- a/docs/tools/horde-default-lint.md
++++ b/docs/tools/horde-default-lint.md
+@@ -7,13 +7,13 @@ In Orb's state `data/fight/horde.json` is enabled, so a match whose setup does n
+ ## What counts
+ 
+ - **A check or test script:** every tracked `*_check.gd`, `*check.gd` and `*_test.gd` outside `docs/` (the same 366 as `docs/tools/check-scripts.md`).
+-- **Starts a match:** its code (comments cut out) calls `newMatch(`, `new_match(`, `start_match(` or `MatchJob`, or uses a helper class listed in `tools/horde-default.json` `helpers` (the four net helpers start a match for the caller).
++- **Starts a match:** its code (comments cut out) calls `newMatch(`, `new_match(`, `start_match(`, `SimReplay.recorder(` (it starts the match it records; counted from 2026-12-17, after Simulation found three recorder matches the lint passed) or `MatchJob`, or uses a helper class listed in `tools/horde-default.json` `helpers` (the four net helpers start a match for the caller).
+ - **Names horde:** its code has the word `horde` anywhere: a `"horde"` key in the setup, `SimHorde`, a read of horde.json. This does not prove the key is in that match's setup; it catches the scripts that never thought of it, which is every miss so far.
+ - **Opts out:** a comment line `# horde-default: <why>` (a reason of at least 3 characters) says the script means to follow the data's default, a Pile-On in Orb's state and a duel on main.
+ 
+ ## The ratchet
+ 
+-`tools/horde-default.json` `known` is today's list (203 of 366 on 2026-12-17). A script that misses and is not in it fails the job. A listed script that is clean now only warns: take it out with `node tools/lint-horde-default.mjs --write`. The list may only get shorter. A new check says `"horde": false` (or `true`) in its setup, or carries the opt-out comment.
++`tools/horde-default.json` `known` is today's list (51 of 366 on 2026-12-17: 203 when the lint landed, 50 after the checks fixed since, 51 with the recorder counted). A script that misses and is not in it fails the job. A listed script that is clean now only warns: take it out with `node tools/lint-horde-default.mjs --write`. The list may only get shorter. A new check says `"horde": false` (or `true`) in its setup, or carries the opt-out comment.
+ 
+ ## Reading it
+ 
+diff --git a/tools/horde-default.json b/tools/horde-default.json
+index c1006149f..31038e689 100644
+--- a/tools/horde-default.json
++++ b/tools/horde-default.json
+@@ -34,6 +34,7 @@
+     "render/camera/tests/swing_real_check.gd",
+     "render/camera/tests/swing_shot_check.gd",
+     "render/vfx/tools/hash_check.gd",
++    "sim/core/tools/replay_xproc_check.gd",
+     "sim/director/tools/ai_inputs_check.gd",
+     "sim/director/tools/aim_throw_check.gd",
+     "sim/director/tools/bark_reads_check.gd",
+diff --git a/tools/lint-horde-default-selftest.mjs b/tools/lint-horde-default-selftest.mjs
+index d74eebbf8..4899f4e3c 100644
+--- a/tools/lint-horde-default-selftest.mjs
++++ b/tools/lint-horde-default-selftest.mjs
+@@ -17,10 +17,12 @@ const files = {
+   'a/string_hash_check.gd': 'func _run():\n\tSimCore.newMatch(S, 4, {}, {"tag": "a#b", "horde": true})\n',
+   'a/host_check.gd': 'func _run():\n\tmain.start_match(4)\n',
+   'a/helper_check.gd': 'func _run():\n\tvar l = NetLoopback.new()\n\tl.start({})\n',
++  'a/recorder_check.gd': 'func _run():\n\tvar rec := SimReplay.recorder(S, 21, {"p1": false}, {"intro": false})\n',
++  'a/recorder_named_check.gd': 'func _run():\n\tvar rec := SimReplay.recorder(S, 21, {"p1": false}, {"horde": false})\n',
+   'a/helper_named_check.gd': 'func _run():\n\tvar l = NetLoopback.new()\n\tl.start({"horde": false})\n',
+ };
+ const miss = findMisses(files, ['NetLoopback']);
+-ok(JSON.stringify(miss) === JSON.stringify(['a/comment_check.gd', 'a/helper_check.gd', 'a/host_check.gd', 'a/optout_noreason_check.gd', 'a/planted_check.gd']), 'the planted misses, and only they, are found: ' + miss.join(', '));
++ok(JSON.stringify(miss) === JSON.stringify(['a/comment_check.gd', 'a/helper_check.gd', 'a/host_check.gd', 'a/optout_noreason_check.gd', 'a/planted_check.gd', 'a/recorder_check.gd']), 'the planted misses, and only they, are found: ' + miss.join(', '));
+ ok(!miss.includes('a/names_check.gd'), 'a setup that names horde passes');
+ ok(!miss.includes('a/optout_check.gd'), 'an opt-out comment with a reason passes');
+ ok(miss.includes('a/optout_noreason_check.gd'), 'an opt-out comment with no reason does not');
+@@ -28,6 +30,9 @@ ok(miss.includes('a/comment_check.gd'), 'the word horde in a comment names nothi
+ ok(!miss.includes('a/string_hash_check.gd'), 'a # inside a string does not cut the line, so the horde key after it is seen');
+ ok(!miss.includes('a/nomatch_check.gd'), 'a script that starts no match is not a miss');
+ ok(miss.includes('a/helper_check.gd') && !miss.includes('a/helper_named_check.gd'), 'a match started through a listed helper class counts');
++ok(miss.includes('a/recorder_check.gd') && !miss.includes('a/recorder_named_check.gd'), 'a match started by SimReplay.recorder( counts, and passes when its setup names horde');
++ok(!startsMatch(stripComments('# SimReplay.recorder(S, 1)\n')), 'a recorder call in a comment starts nothing');
++ok(!startsMatch(stripComments('var x = MySimReplay.recorderless(S)\n')), 'a name that only contains the word starts nothing');
+ ok(!startsMatch(stripComments('# SimCore.newMatch(S, 1)\n')), 'a call in a comment starts nothing');
+ 
+ const base = ['a/planted_check.gd', 'a/gone_check.gd'];
+diff --git a/tools/lint-horde-default.mjs b/tools/lint-horde-default.mjs
+index 876be0510..bf841f554 100644
+--- a/tools/lint-horde-default.mjs
++++ b/tools/lint-horde-default.mjs
+@@ -8,7 +8,7 @@
+ //   node tools/lint-horde-default.mjs --json     the list as JSON
+ //
+ // What it reads: the check and test scripts of tools/check-scripts-table.mjs (every tracked *_check.gd, *check.gd, *_test.gd outside docs/), with comments cut out.
+-//   starts a match  the code calls newMatch(, new_match(, start_match( or MatchJob, or uses one of the helper classes listed in tools/horde-default.json "helpers" (the net helpers start a match for the caller)
++//   starts a match  the code calls newMatch(, new_match(, start_match(, SimReplay.recorder( (it starts the match it records) or MatchJob, or uses one of the helper classes listed in tools/horde-default.json "helpers" (the net helpers start a match for the caller)
+ //   names horde     the code (not a comment) has the word horde anywhere: a "horde" key in the setup, SimHorde, HordeKit, a data read of horde.json. It does not prove the key is in THIS match's setup; it
+ //                   catches the scripts that never thought of it, which are all five of the misses so far
+ //   opt-out         a comment line `# horde-default: <why>` (a reason of at least 3 characters) says the script means to follow the data's default: a Pile-On in Orb's state, a duel on main
+@@ -22,7 +22,7 @@ import { listScripts, namedInWorkflows, namedByRunner } from './check-scripts-ta
+ 
+ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ const CFG = join(ROOT, 'tools', 'horde-default.json');
+-const START = /\bnewMatch\s*\(|\bnew_match\s*\(|\bstart_match\s*\(|\bMatchJob\b/;
++const START = /\bnewMatch\s*\(|\bnew_match\s*\(|\bstart_match\s*\(|\bMatchJob\b|\bSimReplay\.recorder\s*\(/;
+ const OPT_OUT = /^[ \t]*#[ \t]*horde-default:[ \t]*\S.{2,}$/m;
+ 
+ /** A GDScript source without its comments (a # outside a string cuts the rest of the line). Pure. */

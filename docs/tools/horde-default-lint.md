@@ -7,13 +7,13 @@ In Orb's state `data/fight/horde.json` is enabled, so a match whose setup does n
 ## What counts
 
 - **A check or test script:** every tracked `*_check.gd`, `*check.gd` and `*_test.gd` outside `docs/` (the same 366 as `docs/tools/check-scripts.md`).
-- **Starts a match:** its code (comments cut out) calls `newMatch(`, `new_match(`, `start_match(` or `MatchJob`, or uses a helper class listed in `tools/horde-default.json` `helpers` (the four net helpers start a match for the caller).
+- **Starts a match:** its code (comments cut out) calls `newMatch(`, `new_match(`, `start_match(`, `SimReplay.recorder(` (it starts the match it records; counted from 2026-12-17, after Simulation found three recorder matches the lint passed) or `MatchJob`, or uses a helper class listed in `tools/horde-default.json` `helpers` (the four net helpers start a match for the caller).
 - **Names horde:** its code has the word `horde` anywhere: a `"horde"` key in the setup, `SimHorde`, a read of horde.json. This does not prove the key is in that match's setup; it catches the scripts that never thought of it, which is every miss so far.
 - **Opts out:** a comment line `# horde-default: <why>` (a reason of at least 3 characters) says the script means to follow the data's default, a Pile-On in Orb's state and a duel on main.
 
 ## The ratchet
 
-`tools/horde-default.json` `known` is today's list (203 of 366 on 2026-12-17). A script that misses and is not in it fails the job. A listed script that is clean now only warns: take it out with `node tools/lint-horde-default.mjs --write`. The list may only get shorter. A new check says `"horde": false` (or `true`) in its setup, or carries the opt-out comment.
+`tools/horde-default.json` `known` is today's list (51 of 366 on 2026-12-17: 203 when the lint landed, 50 after the checks fixed since, 51 with the recorder counted). A script that misses and is not in it fails the job. A listed script that is clean now only warns: take it out with `node tools/lint-horde-default.mjs --write`. The list may only get shorter. A new check says `"horde": false` (or `true`) in its setup, or carries the opt-out comment.
 
 ## Reading it
 

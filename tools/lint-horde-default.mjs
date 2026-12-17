@@ -8,7 +8,7 @@
 //   node tools/lint-horde-default.mjs --json     the list as JSON
 //
 // What it reads: the check and test scripts of tools/check-scripts-table.mjs (every tracked *_check.gd, *check.gd, *_test.gd outside docs/), with comments cut out.
-//   starts a match  the code calls newMatch(, new_match(, start_match( or MatchJob, or uses one of the helper classes listed in tools/horde-default.json "helpers" (the net helpers start a match for the caller)
+//   starts a match  the code calls newMatch(, new_match(, start_match(, SimReplay.recorder( (it starts the match it records) or MatchJob, or uses one of the helper classes listed in tools/horde-default.json "helpers" (the net helpers start a match for the caller)
 //   names horde     the code (not a comment) has the word horde anywhere: a "horde" key in the setup, SimHorde, HordeKit, a data read of horde.json. It does not prove the key is in THIS match's setup; it
 //                   catches the scripts that never thought of it, which are all five of the misses so far
 //   opt-out         a comment line `# horde-default: <why>` (a reason of at least 3 characters) says the script means to follow the data's default: a Pile-On in Orb's state, a duel on main
@@ -22,7 +22,7 @@ import { listScripts, namedInWorkflows, namedByRunner } from './check-scripts-ta
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CFG = join(ROOT, 'tools', 'horde-default.json');
-const START = /\bnewMatch\s*\(|\bnew_match\s*\(|\bstart_match\s*\(|\bMatchJob\b/;
+const START = /\bnewMatch\s*\(|\bnew_match\s*\(|\bstart_match\s*\(|\bMatchJob\b|\bSimReplay\.recorder\s*\(/;
 const OPT_OUT = /^[ \t]*#[ \t]*horde-default:[ \t]*\S.{2,}$/m;
 
 /** A GDScript source without its comments (a # outside a string cuts the rest of the line). Pure. */

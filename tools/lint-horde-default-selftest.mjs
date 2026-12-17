@@ -17,10 +17,12 @@ const files = {
   'a/string_hash_check.gd': 'func _run():\n\tSimCore.newMatch(S, 4, {}, {"tag": "a#b", "horde": true})\n',
   'a/host_check.gd': 'func _run():\n\tmain.start_match(4)\n',
   'a/helper_check.gd': 'func _run():\n\tvar l = NetLoopback.new()\n\tl.start({})\n',
+  'a/recorder_check.gd': 'func _run():\n\tvar rec := SimReplay.recorder(S, 21, {"p1": false}, {"intro": false})\n',
+  'a/recorder_named_check.gd': 'func _run():\n\tvar rec := SimReplay.recorder(S, 21, {"p1": false}, {"horde": false})\n',
   'a/helper_named_check.gd': 'func _run():\n\tvar l = NetLoopback.new()\n\tl.start({"horde": false})\n',
 };
 const miss = findMisses(files, ['NetLoopback']);
-ok(JSON.stringify(miss) === JSON.stringify(['a/comment_check.gd', 'a/helper_check.gd', 'a/host_check.gd', 'a/optout_noreason_check.gd', 'a/planted_check.gd']), 'the planted misses, and only they, are found: ' + miss.join(', '));
+ok(JSON.stringify(miss) === JSON.stringify(['a/comment_check.gd', 'a/helper_check.gd', 'a/host_check.gd', 'a/optout_noreason_check.gd', 'a/planted_check.gd', 'a/recorder_check.gd']), 'the planted misses, and only they, are found: ' + miss.join(', '));
 ok(!miss.includes('a/names_check.gd'), 'a setup that names horde passes');
 ok(!miss.includes('a/optout_check.gd'), 'an opt-out comment with a reason passes');
 ok(miss.includes('a/optout_noreason_check.gd'), 'an opt-out comment with no reason does not');
@@ -28,6 +30,9 @@ ok(miss.includes('a/comment_check.gd'), 'the word horde in a comment names nothi
 ok(!miss.includes('a/string_hash_check.gd'), 'a # inside a string does not cut the line, so the horde key after it is seen');
 ok(!miss.includes('a/nomatch_check.gd'), 'a script that starts no match is not a miss');
 ok(miss.includes('a/helper_check.gd') && !miss.includes('a/helper_named_check.gd'), 'a match started through a listed helper class counts');
+ok(miss.includes('a/recorder_check.gd') && !miss.includes('a/recorder_named_check.gd'), 'a match started by SimReplay.recorder( counts, and passes when its setup names horde');
+ok(!startsMatch(stripComments('# SimReplay.recorder(S, 1)\n')), 'a recorder call in a comment starts nothing');
+ok(!startsMatch(stripComments('var x = MySimReplay.recorderless(S)\n')), 'a name that only contains the word starts nothing');
 ok(!startsMatch(stripComments('# SimCore.newMatch(S, 1)\n')), 'a call in a comment starts nothing');
 
 const base = ['a/planted_check.gd', 'a/gone_check.gd'];
