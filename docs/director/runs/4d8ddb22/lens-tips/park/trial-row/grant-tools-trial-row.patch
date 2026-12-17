@@ -1,0 +1,29 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 21bb5e573..02ee4865d 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -218,6 +218,24 @@
+       "path": ["rest", "swing", "enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "rest_lens",
++      "what": "In Pile-On the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one.",
++      "owner": "Game Design (rulings 2026-12-15 sections 4.1 and 5); Encounter (docs/director/pending/lens-tips)",
++      "file": "data/fight/horde.json",
++      "path": ["rest", "swing", "lens", "enabled"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "pile_on_tips",
++      "what": "In Pile-On a heavy blow that knocks an enemy out tips the course a few degrees toward a town or city behind the fight you haven't seen yet, at most once every 3 seconds.",
++      "owner": "Game Design (rulings 2026-12-15 sections 2.1 and 5.2); Encounter (docs/director/pending/lens-tips)",
++      "file": "data/fight/horde.json",
++      "path": ["tip", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

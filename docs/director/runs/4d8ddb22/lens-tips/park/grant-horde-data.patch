@@ -1,0 +1,30 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index c712439d1..30c283ae1 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -62,7 +62,24 @@
+     {"fodder": 31, "bruiser": 15, "speedster": 11}
+   ],
+   "_waves": "eight waves, 357 bodies alone (three more fodder in each of waves 2 to 7 and five more in wave 8, Game Design's rulings-2026-12-13.md section 5, 15 December: wave 8 back over 60 s), shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
+-  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0}},
++  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0, "lens": {"enabled": false, "unshown": 20.0, "kinds": {"city": 3.0, "town": 2.0, "peak": 1.0}, "centre": 1.0}}},
++  "tip": {
++    "_note": "Pile-On's tips (Game Design, rulings-2026-12-15.md sections 2.1 and 5; DirSwing.atFell): a heavy that fells a pack body may tip the course minDeg to maxDeg at the impact, at least minSec apart, toward the best town or city in sight within windowDeg of straight behind the fight that the run hasn't shown and wasn't steered away from (fewest tips to the lens among equals); a send at a building off the ring toward that building, up to roofDeg. With none, fallback \"direction\": the direction score's best in the window; \"none\": no tip. showEvery and showRuns: the shown list's samples (ticks apart, and how many running in the lens mark a landmark shown). Off on main.",
++    "enabled": false,
++    "minSec": 3.0,
++    "minDeg": 3.0,
++    "maxDeg": 8.0,
++    "roofDeg": 8.0,
++    "windowDeg": 60.0,
++    "fallback": "direction",
++    "showEvery": 30,
++    "showRuns": 2
++  },
++  "lean": {
++    "_note": "The lean's pick in Pile-On (rulings-2026-12-15.md section 2.2): places within aimDeg of the heading; it gives up past giveUpDeg. The tips read the pick now; the lean's own motion comes later.",
++    "aimDeg": 20.0,
++    "giveUpDeg": 25.0
++  },
+   "_rest": "ten seconds between waves in which nothing arrives and nothing is paused. backBody: body given back to a player still up at each breather; 0, nothing refills in a run. swing: the rest swing (Game Design, rulings-2026-12-15.md section 1.1; DirSwing.atRest): once in each rest, after the last fall's flight has ended, the fight's bearing swings minDeg to maxDeg, chosen by the swing's own score plus moment, pivoting on the player (with two, the swing law's pivot), at the core cause's rate (form: 30 deg/s, in over 20 ticks and out over 10), at rest settleSec before the next wave; its own variety marks down a size within sizeBand of the last swing's by sameSize, the same side by sameSide. Here, not in data/director/swing.json, so a duel's data hash stays main's. Off: no rest swing",
+   "down": {"onLastBlow": true, "backAtWaveEnd": true, "backBody": 400, "bodyShare": 1.0},
+   "_down": "onLastBlow: on their last legs (the body spent, or the core broken) the next pack blow that lands unguarded puts a player down. backAtWaveEnd (Orb's question 2): a downed partner is up when the wave is cleared, with backBody of the body. bodyShare: the share of a pack blow's damage that reaches the body whatever the struck part's stage, read when A3's body rule lands (nothing reads it before: today a hit takes its damage from the body in full)",

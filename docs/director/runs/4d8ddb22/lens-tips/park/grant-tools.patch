@@ -1,0 +1,61 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index cacb57823..f383310b5 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -216,7 +216,19 @@
+             "moment": { "type": "number" },
+             "sameSize": { "type": "number", "minimum": 0 },
+             "sizeBand": { "type": "number", "minimum": 0, "maximum": 180 },
+-            "sameSide": { "type": "number", "minimum": 0 }
++            "sameSide": { "type": "number", "minimum": 0 },
++            "lens": {
++              "type": "object",
++              "description": "The rest swing aims at the lens (rulings-2026-12-15.md section 4.1): among its sizes, the one that ends with the best landmark in view behind the fight. Off on main.",
++              "required": ["enabled", "unshown", "kinds", "centre"],
++              "properties": {
++                "enabled": { "type": "boolean" },
++                "unshown": { "type": "number", "minimum": 0 },
++                "kinds": { "type": "object", "required": ["city", "town", "peak"], "properties": { "city": { "type": "number" }, "town": { "type": "number" }, "peak": { "type": "number" } }, "additionalProperties": false },
++                "centre": { "type": "number", "minimum": 0 }
++              },
++              "additionalProperties": false
++            }
+           },
+           "additionalProperties": false
+         }
+@@ -224,6 +236,35 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "tip": {
++      "type": "object",
++      "description": "Pile-On's tips (Game Design, rulings-2026-12-15.md section 2.1; DirSwing.atFell): a heavy that fells a pack body may tip the course at the impact. Off on main.",
++      "required": ["enabled", "minSec", "minDeg", "maxDeg", "roofDeg", "windowDeg", "fallback", "showEvery", "showRuns"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "minSec": { "type": "number", "minimum": 0, "maximum": 60 },
++        "minDeg": { "type": "number", "minimum": 0, "maximum": 45 },
++        "maxDeg": { "type": "number", "minimum": 0, "maximum": 45 },
++        "roofDeg": { "type": "number", "minimum": 0, "maximum": 45 },
++        "windowDeg": { "type": "number", "minimum": 0, "maximum": 180 },
++        "fallback": { "enum": ["direction", "none"] },
++        "showEvery": { "type": "integer", "minimum": 1, "maximum": 600 },
++        "showRuns": { "enum": [1, 2] }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
++    "lean": {
++      "type": "object",
++      "description": "The lean's pick in Pile-On (rulings-2026-12-15.md section 2.2): places within aimDeg of the heading, given up past giveUpDeg.",
++      "required": ["aimDeg", "giveUpDeg"],
++      "properties": {
++        "aimDeg": { "type": "number", "minimum": 0, "maximum": 90 },
++        "giveUpDeg": { "type": "number", "minimum": 0, "maximum": 90 }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "down": {
+       "type": "object",
+       "required": ["onLastBlow", "backAtWaveEnd", "backBody", "bodyShare"],

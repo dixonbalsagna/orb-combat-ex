@@ -46,7 +46,7 @@ const W_SENDS: int = 23   # sends into a building in this town (game-design.md s
 const W_SENT: int = 24    # the live tick of the last one, plus 1
 const W_N: int = 25
 
-const CAUSES: Array = ["launch", "chase", "flee", "form", "brawl", "story", "jolt", "nudge", "slam", "rest"]   # (slam, then rest, last: the others keep their numbers)
+const CAUSES: Array = ["launch", "chase", "flee", "form", "brawl", "story", "jolt", "nudge", "slam", "rest", "tip"]   # (slam, then rest, then tip, last: the others keep their numbers)
 
 static var _d = null
 static var _text: String = ""
@@ -949,6 +949,256 @@ static func setRestForce(v: int) -> void:
 	_restForce = v
 
 
+# ---- Pile-On's tips and the lean's pick (Game Design, rulings-2026-12-15.md sections 2.1 to 2.3) ------------------------------
+
+static var _tipForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+## The tips' switch: data/fight/horde.json tip (Pile-On's own file, hashed only in a Pile-On match, as the rest swing's).
+static func tipOn() -> bool:
+	return bool(_tipCfg().get("enabled", false)) if _tipForce < 0 else _tipForce == 1
+
+
+static func _tipCfg() -> Dictionary:
+	return SimHorde.data().get("tip", {})
+
+
+static func _leanCfg() -> Dictionary:
+	return SimHorde.data().get("lean", {})
+
+
+static func setTipForce(v: int) -> void:
+	_tipForce = v
+
+
+static var _lensForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+## The rest swing's lens (section 4.1): data/fight/horde.json rest.swing.lens.
+static func lensOn() -> bool:
+	return bool(_lensCfg().get("enabled", false)) if _lensForce < 0 else _lensForce == 1
+
+
+static func _lensCfg() -> Dictionary:
+	return _restCfg().get("lens", {})
+
+
+static func setLensForce(v: int) -> void:
+	_lensForce = v
+
+
+## The shown list is kept (section 5.1) while the tips or the rest swing's lens are on, in Pile-On (DirHorde sizes its slots by it).
+static func showOn() -> bool:
+	return tipOn() or lensOn()
+
+
+static func _wrap180(a: float) -> float:
+	while a > 180.0:
+		a -= 360.0
+	while a <= -180.0:
+		a += 360.0
+	return a
+
+
+## A unit vector's bearing in a frame: 0 along the line forward, +90 toward the camera, -90 straight behind the fight.
+static func _phi(q: Array, fr: Dictionary) -> float:
+	var T: Array = fr.T
+	var N: Array = fr.N
+	return WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
+
+
+## The lean's pick for fighter f flying the way `side` says (section 2.2's numbers in Pile-On): the nudge's own score (structures and land,
+## never people, the same pull for everyone) over the places between nudge.nearD and nudge.farD within lean.aimDeg of the heading, leaving
+## out a place steered away from (the nudge's off list, one list with the lean) and one this run has shown (DirHorde.shown, section 5.1). Best first;
+## {} for none. Pure.
+static func leanPick(S: SimState, f, side: int) -> Dictionary:
+	var c: Dictionary = cfg().nudge
+	var aim: float = float(_leanCfg().get("aimDeg", 20.0))
+	var best: Dictionary = {}
+	for pl in places(S, _planet(S), _frame(S, float(f.x)), float(c.farD)):
+		if float(pl.d) < float(c.nearD) or _isOff(S, int(pl.id)) or (S.hordeOn and DirHorde.shown(S, int(pl.id))):
+			continue
+		var t: float = _turnFor(float(pl.phi), side)
+		if absf(t) > aim:
+			continue
+		var sc: float = float(cfg().placeBuildings.get(pl.kind, 0.0)) / float(cfg().direction.buildingRef) - absf(t) * float(c.deg)
+		if best.is_empty() or sc > float(best.s) or (sc == float(best.s) and int(pl.id) < int(best.id)):
+			best = {"id": int(pl.id), "kind": String(pl.kind), "turn": t, "d": float(pl.d), "s": sc}
+	return best
+
+
+## A heavy that fells a pack body (DirHorde._fell, a seat's send): the course may tip tip.minDeg to tip.maxDeg at the impact, as a duel's jolt
+## does, at least tip.minSec apart (the small class's slot, W_JOLT), by the jolt's score. Toward a building off the ring the send is aimed at,
+## up to tip.roofDeg; else at the lens (_tipAim, section 5.2). It pivots on the seat. A standing partner's sweep limit clips it, and under
+## jolt.leastDeg it's refused. It runs under the landmark switch too (section 2.3: in Pile-On the rest swing is the event).
+static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
+	if not tipOn() or not S.hordeOn or not on(S) or restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
+		return
+	var c: Dictionary = _tipCfg()
+	var j: Dictionary = cfg().jolt
+	var now: int = DirBrawl._now(S)
+	var last: int = _g(S, W_JOLT)
+	var since: float = float(now - (last - 1)) / DirData.TICKS_PER_SEC if last > 0 else 1.0e9
+	if since < float(c.minSec):
+		SimEvents.feed(S, "SWING tip", _n(since) + " s since the last, under " + _n(float(c.minSec)) + "; not taken")
+		return
+	var score: float = float(j.base) + float(j.weightW) - (float(j.recency) * SimDetMath.exp(-since / float(j.recencySec)) if last > 0 else 0.0)
+	if score <= 0.0:
+		SimEvents.feed(S, "SWING tip", "score " + _n(score) + "; not taken")
+		return
+	var side: int = 1 if float(A.face) >= 0.0 else -1
+	var pv: float = float(A.x)
+	var what: String = ""
+	var turn: float = 0.0
+	var cap: float = float(c.maxDeg)
+	var bi: int = int(best.brunt.b) if best.has("brunt") else -1
+	if bi >= 0 and bi < S.buildings.size() and S.bDir.size() == S.buildings.size() * 3:
+		var fr: Dictionary = _frame(S, pv)
+		var T: Array = fr.T
+		var N: Array = fr.N
+		var q0: float = S.bDir[3 * bi]
+		var q1: float = S.bDir[3 * bi + 1]
+		var q2: float = S.bDir[3 * bi + 2]
+		var bt: float = _turnFor(WorldPlanet.atan2f(q0 * N[0] + q1 * N[1] + q2 * N[2], q0 * T[0] + q1 * T[1] + q2 * T[2]) * 180.0 / SimMathx.PI, side)
+		if absf(bt) >= float(c.minDeg):
+			turn = bt   # a building off the ring has a side; one on it doesn't, and the pick decides
+			cap = float(c.roofDeg)
+			what = "building"
+	if what == "":
+		var aim: Dictionary = _tipAim(S, A, pv)
+		if not aim.is_empty():
+			turn = float(aim.turn)
+			what = String(aim.kind)
+	if what == "":
+		SimEvents.feed(S, "SWING tip", "no place to tip toward; not taken")
+		return
+	var size: float = minf(absf(turn), cap)
+	if size < float(c.minDeg):
+		SimEvents.feed(S, "SWING tip", "the " + what + " is " + _n(absf(turn)) + " deg off: on course already; not taken")
+		return
+	for q in range(SimHorde.seats):
+		var Q = S.fighters[q]
+		if Q != A and not Q.out:
+			var d: float = absf(SimWrap.sdx(A.x, Q.x))
+			var allow: float = float(cfg().sweep.smallStanding) if SimSwing._standing(S, Q) else float(cfg().sweep.smallAirborne)
+			if d > 1.0:
+				size = minf(size, allow / d * 180.0 / SimMathx.PI)   # the partner may slide no further than the sweep limit (section 2.1, two players)
+	if size < float(j.leastDeg):
+		SimEvents.feed(S, "SWING tip", _n(size) + " deg the partner allows; not taken")
+		return
+	var deg: float = signf(turn) * size
+	if not SimSwing.ask(S, {"deg": deg, "cause": "small", "blow": true, "pivotX": pv}):
+		return
+	_s(S, W_JOLT, now + 1)
+	_s(S, W_NCAUSE, CAUSES.find("tip") + 1)
+	_s(S, W_FULL, int(round(deg * 4096.0)))
+	_s(S, W_SCORE, int(round(score * 64.0)))
+	SimEvents.feed(S, "SWING tip", _sign(deg) + _n(deg) + " deg toward the " + what + " " + _n(score) + "; pivot the seat")
+	_cue(S, A, "tip", what, deg, 0, pv, "launcher")
+
+
+## Where a tip aims (section 5.2): the best town or city in sight within tip.windowDeg of straight behind the fight, either side, that this run
+## hasn't shown and that isn't steered away from: a city before a town, then the one fewer tips bring into the lens, then the nearer the middle.
+## Its turn brings it straight behind. With none, tip.fallback "direction": the direction score's best in the window. {} for none.
+static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
+	var c: Dictionary = _tipCfg()
+	var win: float = float(c.get("windowDeg", 60.0))
+	var half: float = float(cfg().landmark.viewHalfDeg)
+	var fr: Dictionary = _frame(S, pv)
+	var best: Dictionary = {}
+	for L in WorldLandmarks.inView(S, fr.M, maxf(0.0, float(A.y))):
+		var k: String = String(L.kind)
+		var id: int = int(L.id)
+		if (k != "city" and k != "town") or _isOff(S, id) or DirHorde.shown(S, id):
+			continue
+		var d: float = _wrap180(_phi(L.q, fr) + 90.0)   # the turn that brings it straight behind
+		if absf(d) > win or absf(d) < float(c.minDeg):
+			continue
+		var rank: int = 2 if k == "city" else 1
+		var tips: int = int(ceil(maxf(0.0, absf(d) - half) / maxf(1.0, float(c.maxDeg))))
+		if best.is_empty() or rank > int(best.rank) or (rank == int(best.rank) and (tips < int(best.tips) or (tips == int(best.tips) and (absf(d) < absf(float(best.turn)) or (absf(d) == absf(float(best.turn)) and id < int(best.id)))))):
+			best = {"id": id, "kind": k, "turn": d, "rank": rank, "tips": tips}
+	if not best.is_empty() or String(c.get("fallback", "none")) != "direction":
+		return best
+	var side: int = 1 if float(A.face) >= 0.0 else -1
+	var reach: float = float(cfg().jolt.leanReach)
+	var sb: float = -INF
+	for cn in candidates(S, pv, side, 180.0, reach):
+		var d2: float = _wrap180((float(cn.turn) if side > 0 else float(cn.turn) + 180.0) + 90.0)
+		if absf(d2) > win or absf(d2) < float(c.minDeg):
+			continue
+		var sc: float = float(_direction(S, cn, A, side, reach, absf(float(cn.turn)), null, fr).s)
+		if sc > sb:
+			sb = sc
+			best = {"id": int(cn.get("id", -1)), "kind": "direction", "turn": d2}
+	return best
+
+
+## The shown list's sample (section 5.1), every tip.showEvery live ticks in Pile-On while it's kept: a landmark within nudge.closeD of a seat
+## is shown; one in the lens behind the fight (inView, within landmark.viewHalfDeg of straight behind) at tip.showRuns samples running is
+## shown. With two seats, either seat's view counts.
+static func _showTick(S: SimState) -> void:
+	if not S.hordeOn or not showOn() or DirBrawl._now(S) % int(_tipCfg().get("showEvery", 30)) != 0:
+		return
+	_showSample(S)
+
+
+## One sample of the list, whatever the tick (_showTick's schedule; horde_check calls it directly).
+static func _showSample(S: SimState) -> void:
+	var half: float = float(cfg().landmark.viewHalfDeg)
+	var close: float = float(cfg().nudge.closeD)
+	var runs: int = int(_tipCfg().get("showRuns", 2))
+	var lens: Array = []
+	for k in range(SimHorde.seats):
+		var f = S.fighters[k]
+		if f.out:
+			continue
+		var fr: Dictionary = _frame(S, float(f.x))
+		var M: Array = fr.M
+		for L in WorldLandmarks.inView(S, M, maxf(0.0, float(f.y))):
+			var id: int = int(L.id)
+			var q: Array = L.q
+			if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R <= close:
+				DirHorde.setShown(S, id)   # flown by: it was on screen
+				continue
+			var phi: float = _phi(q, fr)
+			if phi < 0.0 and absf(phi + 90.0) <= half:
+				if runs <= 1 or DirHorde.lensLast(S, id):
+					DirHorde.setShown(S, id)
+				if not lens.has(id):
+					lens.append(id)
+	DirHorde.setLensLast(S, lens)
+
+
+## The rest swing's lens picks (section 4.1): for each landmark in sight from the pivot, the size between lo and hi either way that ends with
+## it nearest straight behind the fight, if that's inside the lens: scored by rest.swing.lens (not yet shown, its kind, how near the middle).
+static var lensBlindForTests: bool = false   # tests only (horde_check T32): no landmark in reach, as on a seed with nothing in sight
+
+
+static func _lensPicks(S: SimState, A, pv: float, lo: float, hi: float) -> Array:
+	if lensBlindForTests:
+		return []
+	var lc: Dictionary = _lensCfg()
+	var half: float = float(cfg().landmark.viewHalfDeg)
+	var fr: Dictionary = _frame(S, pv)
+	var out: Array = []
+	for L in WorldLandmarks.inView(S, fr.M, maxf(0.0, float(A.y))):
+		var d0: float = _wrap180(_phi(L.q, fr) + 90.0)
+		var got = null
+		for base in [d0, d0 - 360.0, d0 + 360.0]:
+			for sg in [1.0, -1.0]:
+				var x: float = clampf(base, lo if sg > 0.0 else -hi, hi if sg > 0.0 else -lo)
+				if absf(x - base) <= half and (got == null or absf(x - base) < float(got[1])):
+					got = [x, absf(x - base)]
+		if got == null:
+			continue
+		var un: float = 0.0 if (S.hordeOn and DirHorde.shown(S, int(L.id))) else float(lc.unshown)
+		var kd: float = float(lc.kinds.get(String(L.kind), 0.0))
+		var ce: float = -float(lc.centre) * float(got[1]) / maxf(1.0, half)
+		out.append({"turn": float(got[0]), "id": int(L.id), "kind": String(L.kind), "s": un + kd + ce, "parts": [["unshown", un], ["kind", kd], ["centre", ce]]})
+	return out
+
+
 static func atRest(S: SimState, left: int, ticks: int) -> void:
 	if not restOn() or not on(S) or restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
 		return   # (the core refuses it with swing motion off or a beam out: it isn't asked, so the feed says nothing each tick)
@@ -974,6 +1224,28 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 	var best = null
 	var all: Array = []
 	var last: bool = _g(S, W_LAST) > 0
+	if lensOn():
+		for e in _lensPicks(S, A, pv, float(c.minDeg), cap):   # section 4.1: a size that ends with a landmark in the lens; variety's soft costs choose among them
+			var v: float = 0.0
+			if last and absf(absf(float(e.turn)) - float(_g(S, W_SIZE))) < float(c.sizeBand):
+				v -= float(c.sameSize)
+			if last and signf(float(e.turn)) == float(_g(S, W_SIDE)):
+				v -= float(c.sameSide)
+			if v != 0.0:
+				e["s"] = float(e.s) + v
+				(e.parts as Array).append(["rest variety", v])
+			all.append(e)
+			if best == null or float(e.s) > float(best.s):
+				best = e
+		if best != null:
+			all.sort_custom(func(a, b): return float(a.s) > float(b.s))
+			_explain(S, "rest", all, true, "fighter" if seats.size() == 1 else "pair", 0)
+			var ls: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+			if seats.size() == 1:
+				ls["pivotX"] = pv
+			_take(S, "rest", A, best, ls, "fighter" if seats.size() == 1 else "pair")
+			return
+		all = []   # no size shows one: today's score
 	for side in [1, -1]:
 		for e in scored(S, "rest", A, null, pv, side, cap, float(c.reach), cap):
 			if absf(float(e.turn)) < float(c.minDeg):
@@ -1356,6 +1628,7 @@ static func tick(S: SimState, dt: float) -> void:
 		elif ex != null and DirBrawl.isBrawl(ex) and sw.cause != "small" and sw.cause != "brawl" and float(sw.rate) > float(SimSwing.data().causes.brawl.peak):
 			SimSwing.ask(S, {"deg": float(sw.left), "cause": "brawl"})   # a swing the pair has caught up with comes down to a brawl's rate
 	_impacts(S)
+	_showTick(S)
 	_nudgeTick(S)
 	_fleeTick(S)
 	_brawlTick(S)

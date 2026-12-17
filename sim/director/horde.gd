@@ -338,8 +338,10 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 	else:
 		M.hd.phase = 6
 		M.rush = null
-		_send(S, A, M)
+		var sent: Dictionary = _send(S, A, M)
 		SimFx.cue(S, M, "horde_fall", "launched", SimHorde.KINDS[M.hd.kind])
+		if A != null and A.hd != null and A.hd.kind == 0:
+			DirSwing.atFell(S, A, M, sent)   # the tips (horde.json tip, off on main): a heavy that fells a body may tip the course at the impact
 	if w >= 2 and A != null and not noCarryForTests and S.fallOn:
 		if SimHorde.carry(S, k, S.fighters.find(A)) >= 0:
 			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # GB-019: the sent body flies on in its seat's flight slot (horde.json flight); its place refills now
@@ -353,7 +355,7 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 ## It offers what a fight's launch is offered, a building in the blow's cone among it (BUILDING SMASH: through it and on, by World's
 ## flight; the world's rule for who is inside), and never the knock-back: a fall is a send. The stick plays no part (no tilt). The force
 ## is the knock-out fallback's, as the draft's plain launch had it. Its draws are keyed on the run's falls, never the match's stream (G5).
-static func _send(S: SimState, A, M) -> void:
+static func _send(S: SimState, A, M) -> Dictionary:
 	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
 	var seat: bool = roofOn() and A != null and A.hd != null and A.hd.kind == 0
 	var ready: bool = seat and _roofReady(S, A)
@@ -377,6 +379,7 @@ static func _send(S: SimState, A, M) -> void:
 		_ts(A, T_ROOF, S.tick + 1)   # the ration: this seat's next roof send waits roof.rationTicks
 		sendF = force * mul   # a roof send flies at the force it was aimed with (roof.forceMul; every other fall keeps the knock-out force)
 	DirLaunch.doLaunch(S, A, M, r.best, sendF, false, S.horde.felled)
+	return r.best
 
 
 ## A place goes away: its wind-up spoiled, parked straight up, out; it refills after respawn.ticks while the wave has bodies to send.
@@ -775,6 +778,11 @@ const T_RPLACE: int = 11 # every seat alike: the start town's place id, plus 1; 
 const T_RX: int = 12     # every seat alike: World's start spot by the town, whole units, plus 1
 const T_RHOUSE: int = 13 # every seat alike: the start town's houses standing (within roof reach of the start spot), read every roof.fold.everyTicks (the town's ration)
 const T_RN: int = 14     # the block's size with the roof send on (the hold's slots inside it stay 0 with the hold off)
+const T_SHOWN: int = 14  # the shown list (Game Design, rulings-2026-12-15.md section 5.1; with the tips or the rest swing's lens on), seat 0 only: the landmarks
+                         # this run has shown, one bit a landmark (WorldLandmarks' id), 31 to a slot, SHOWN_SLOTS slots
+const T_LENS: int = 19   # ... the landmarks in the lens behind the fight at the last sample, the same way (two samples running mark one shown)
+const SHOWN_SLOTS: int = 5
+const T_TN: int = 24     # the block's size with the shown list on (the roof's and the hold's slots inside it stay 0 with theirs off)
 
 static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
 
@@ -924,10 +932,47 @@ static func _tg(f, k: int) -> int:
 
 static func _ts(f, k: int, v: int) -> void:
 	DirPlane._size(f)
-	var n: int = T_RN if roofOn() else (T_HN if holdOn() else T_N)
+	var n: int = T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N))
 	if f.act.dirI.size() < _tb() + n:
 		f.act.dirI.resize(_tb() + n)
 	f.act.dirI[_tb() + k] = v
+
+
+## The shown list (section 5.1): true once landmark `id` has been shown this run (seat 0's T_SHOWN bits; an id past the slots is never marked).
+static func shown(S: SimState, id: int) -> bool:
+	return _bit(S, T_SHOWN, id)
+
+
+static func setShown(S: SimState, id: int) -> void:
+	if not shown(S, id):
+		_setBit(S, T_SHOWN, id, true)
+
+
+## ... in the lens at the last sample.
+static func lensLast(S: SimState, id: int) -> bool:
+	return _bit(S, T_LENS, id)
+
+
+## ... the lens's set for the next sample: `ids` in it, every other cleared.
+static func setLensLast(S: SimState, ids: Array) -> void:
+	for k in range(SHOWN_SLOTS):
+		var w: int = 0
+		for id in ids:
+			if int(id) / 31 == k:
+				w |= 1 << (int(id) % 31)
+		if _tg(S.fighters[0], T_LENS + k) != w:
+			_ts(S.fighters[0], T_LENS + k, w)
+
+
+static func _bit(S: SimState, base: int, id: int) -> bool:
+	return id >= 0 and id / 31 < SHOWN_SLOTS and (_tg(S.fighters[0], base + id / 31) >> (id % 31)) & 1 == 1
+
+
+static func _setBit(S: SimState, base: int, id: int, on: bool) -> void:
+	if id < 0 or id / 31 >= SHOWN_SLOTS:
+		return
+	var w: int = _tg(S.fighters[0], base + id / 31)
+	_ts(S.fighters[0], base + id / 31, (w | (1 << (id % 31))) if on else (w & ~(1 << (id % 31))))
 
 
 ## True while the seat has a target (its mark), not nobody.
