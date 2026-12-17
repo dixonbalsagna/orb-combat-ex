@@ -685,15 +685,15 @@ const FORE_TONE_K: float = 0.55
 const FORE_TONE_RAMP: float = 240.0
 const FORE_FLAT_SPAN: float = 60.0
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
-## Two fixes, each its own switch, off until the EP's word:
+## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):
 ## STEADY_LENS (F1, the word steadylens): the ground's sight line, and the tiles' choice, start from the lens without the screen shake: the shake
 ## moves the picture, not the land.
 ## PLANET_LINE (F2, planetline): the sight line's points are fixed to the planet: 128 of them (RenderTileGround.PLANET_LINE_N), a power of two
 ## apart, never further than the 64 about the camera were (the spacing is kept until the view needs less than PLANET_LINE_KEEP of it), from a
 ## start snapped to whole spacings along the line. A still crater draws the same from anywhere, and the line is read again only when its window
 ## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
-const STEADY_LENS: bool = false
-const PLANET_LINE: bool = false
+const STEADY_LENS: bool = true
+const PLANET_LINE: bool = true
 ## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
 ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
 ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).

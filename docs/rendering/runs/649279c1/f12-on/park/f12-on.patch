@@ -1,0 +1,163 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 8677dc1..3e127f8 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -685,15 +685,15 @@ const FORE_TONE_K: float = 0.55
+ const FORE_TONE_RAMP: float = 240.0
+ const FORE_FLAT_SPAN: float = 60.0
+ ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
+-## Two fixes, each its own switch, off until the EP's word:
++## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):
+ ## STEADY_LENS (F1, the word steadylens): the ground's sight line, and the tiles' choice, start from the lens without the screen shake: the shake
+ ## moves the picture, not the land.
+ ## PLANET_LINE (F2, planetline): the sight line's points are fixed to the planet: 128 of them (RenderTileGround.PLANET_LINE_N), a power of two
+ ## apart, never further than the 64 about the camera were (the spacing is kept until the view needs less than PLANET_LINE_KEEP of it), from a
+ ## start snapped to whole spacings along the line. A still crater draws the same from anywhere, and the line is read again only when its window
+ ## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
+-const STEADY_LENS: bool = false
+-const PLANET_LINE: bool = false
++const STEADY_LENS: bool = true
++const PLANET_LINE: bool = true
+ ## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
+ ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
+ ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index b1d204e..f9e80b4 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -912,8 +912,10 @@ func chart(d: Vector3) -> Vector2:
+ 	return Vector2(x, z) * k * _reff
+ 
+ 
+-## tile_fore's twin (tile_read.gdshaderinc): ground y at chart point p, held at or under the sight line from the lens to the line's own ground when it
+-## lies in front of the fighter plane. A uniform this material doesn't hold reads as the shader's default.
++## tile_fore's twin (tile_read.gdshaderinc), exactly: ground y at chart point p, held at or under the sight line from the lens to the line's own ground
++## when it lies in front of the fighter plane. The profile's window rows as the texture holds them (_prof_rows), blended by depth with fore_relief;
++## with F2 (plane_d > 0) the points fixed to the planet, the row picked by distance (plane_k) and a fifth row. A uniform this material doesn't hold
++## reads as the shader's default.
+ func fore_at(y: float, p: Vector2) -> float:
+ 	if p.y <= 0.0 or mat == null:
+ 		return y
+@@ -925,11 +927,35 @@ func fore_at(y: float, p: Vector2) -> float:
+ 	var span: float = float(spv) if spv != null else 3000.0
+ 	var fdv = mat.get_shader_parameter("fore_drop")
+ 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
+-	var t: float = minf(p.y / fc.z, 0.95)
+-	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
++	var frv = mat.get_shader_parameter("fore_relief")
++	var relief: float = float(frv) if frv != null else 1.0
+ 	var pdv = mat.get_shader_parameter("plane_d")
+-	if pdv != null and float(pdv) > 0.0:   # F2: the points fixed to the planet
+-		pu = clampf((p.x / (1.0 - t) - float(mat.get_shader_parameter("plane_o"))) / float(pdv), 0.0, float(_prof.size() - 1))
++	var pd: float = float(pdv) if pdv != null else 0.0
++	var pov = mat.get_shader_parameter("plane_o")
++	var pkv = mat.get_shader_parameter("plane_k")
++	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
++
++
++## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2).
++## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation.
++static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int) -> float:
++	if p.y <= 0.0:
++		return y
++	var t: float = minf(p.y / fc.z, 0.95)
++	var um: int = n - 1 if pd > 0.0 else 63
++	var pu: float = clampf((p.x / (1.0 - t) - po) / pd, 0.0, float(um)) if pd > 0.0 else clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
+ 	var ua: int = int(pu)
+-	var pl: float = lerpf(_prof[ua], _prof[mini(ua + 1, _prof.size() - 1)], pu - float(ua))
+-	return minf(y, lerpf(pl, fc.y, t) - drop * p.y)
++	var ub: int = mini(ua + 1, um)
++	var rm: int = 5 if pd > 0.0 else 4
++	var lk: float = pk if pd > 0.0 else 0.0
++	var l2: float = log(1.0 / (1.0 - t)) / log(2.0)
++	var pr: int = clampi(int(floor(l2 + lk + 0.5)), 0, rm)
++	var pl: float = lerpf(rows[pr * n + ua], rows[pr * n + ub], pu - float(ua))
++	if relief > 0.5:
++		var lv: float = clampf(l2 + lk, 0.0, float(rm))
++		var r0: int = int(floor(lv))
++		var r1: int = mini(r0 + 1, rm)
++		var a0: float = lerpf(rows[r0 * n + ua], rows[r0 * n + ub], pu - float(ua))
++		var a1: float = lerpf(rows[r1 * n + ua], rows[r1 * n + ub], pu - float(ua))
++		pl = lerpf(a0, a1, lv - float(r0))
++	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+diff --git a/render/tools/drawn_check.gd b/render/tools/drawn_check.gd
+index 5fd8b6a..fa6895e 100644
+--- a/render/tools/drawn_check.gd
++++ b/render/tools/drawn_check.gd
+@@ -2,7 +2,8 @@ extends SceneTree
+ ## drawn_at (RenderTileGround, Camera's drawn-ground sampler) against the foreground rule as the mesh's vertex stage applies it: on a gen 3 match through the
+ ## game's main with the tile ground, at points round the pane's camera (in front of the fighter plane, at the lens and past it, and behind the plane):
+ ##   twin      drawn_at equals tile_chart and tile_fore (render/shaders/tile_read.gdshaderinc) evaluated on the material's own uniforms: the frame (hd, sd,
+-##             pv), the camera (fore_cam), plane_span, fore_drop, the profile as the image the texture was made from (float32) and globe_r, within TOL;
++##             pv), the camera (fore_cam), plane_span, fore_drop, fore_relief, F2's plane_o, plane_d and plane_k, the profile as the image the texture was
++##             made from (float32, every window row) and globe_r, within TOL. The row says which line it read: F2's or the one about the camera;
+ ##   behind    behind the fighter plane the ground is the field's, untouched;
+ ##   under     nowhere is the drawn ground above the field's (the rule only lowers);
+ ##   lowered   the rule lowers every point in front of the fighter plane that is set above the eye and the profile, and twin holds there too. The point's own ground is often
+@@ -36,15 +37,37 @@ static func _chart(d: Vector3, h: Vector3, s: Vector3, p: Vector3, globe_r: floa
+ 	return Vector2(x, z) * k * globe_r
+ 
+ 
+-## tile_fore, transcribed from the shader's text.
++static var _pn: int = 64          # the profile texture: points a row (64, or 128 with F2), and the material's numbers tile_fore reads
++static var _relief: float = 1.0
++static var _pd: float = 0.0
++static var _po: float = 0.0
++static var _pk: float = 0.0
++
++
++## tile_fore, transcribed from the shader's text, on the numbers read here from the material and the texture's image (its own transcription, not
++## RenderTileGround's): the window rows, fore_relief's blend, and with F2 the points fixed to the planet (plane_o, plane_d), the row picked by distance
++## (plane_k) and a fifth row.
+ static func _fore(y: float, p: Vector2, fc: Vector3, span: float, drop: float, prof: PackedFloat32Array) -> float:
+ 	if p.y <= 0.0:
+ 		return y
++	var n: int = _pn
+ 	var t: float = minf(p.y / fc.z, 0.95)
+-	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
++	var f2: bool = _pd > 0.0
++	var um: int = n - 1 if f2 else 63
++	var pu: float = clampf((p.x / (1.0 - t) - _po) / _pd, 0.0, float(um)) if f2 else clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
+ 	var ua: int = int(pu)
+-	var pl: float = lerpf(prof[ua], prof[mini(ua + 1, 63)], pu - float(ua))
+-	return minf(y, lerpf(pl, fc.y, t) - drop * p.y)
++	var rm: int = 5 if f2 else 4
++	var lk: float = _pk if f2 else 0.0
++	var pr: int = clampi(int(floor(log(1.0 / (1.0 - t)) / log(2.0) + lk + 0.5)), 0, rm)
++	var pl: float = lerpf(prof[pr * n + ua], prof[pr * n + mini(ua + 1, um)], pu - float(ua))
++	if _relief > 0.5:
++		var lv: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + lk, 0.0, float(rm))
++		var r0: int = int(floor(lv))
++		var r1: int = mini(r0 + 1, rm)
++		var a0: float = lerpf(prof[r0 * n + ua], prof[r0 * n + mini(ua + 1, um)], pu - float(ua))
++		var a1: float = lerpf(prof[r1 * n + ua], prof[r1 * n + mini(ua + 1, um)], pu - float(ua))
++		pl = lerpf(a0, a1, lv - float(r0))
++	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+ 
+ 
+ func _run() -> void:
+@@ -77,6 +100,15 @@ func _run() -> void:
+ 	var fdv = m.get_shader_parameter("fore_drop")
+ 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
+ 	var prof: PackedFloat32Array = tg._prof_img.get_data().to_float32_array()
++	_pn = tg._prof_img.get_width()
++	var frv = m.get_shader_parameter("fore_relief")
++	_relief = float(frv) if frv != null else 1.0
++	var pdv = m.get_shader_parameter("plane_d")
++	_pd = float(pdv) if pdv != null else 0.0
++	var pov = m.get_shader_parameter("plane_o")
++	_po = float(pov) if pov != null else 0.0
++	var pkv = m.get_shader_parameter("plane_k")
++	_pk = float(pkv) if pkv != null else 0.0
+ 	var gr: float = tg._reff
+ 	var fc_ind: Vector3 = fc + (Vector3(0.0, 200.0, 0.0) if negative else Vector3.ZERO)
+ 	var fr = RenderTileGround._shown_frame(S)
+@@ -114,7 +146,7 @@ func _run() -> void:
+ 				if twin_up < high - 0.5:
+ 					lifted += 1
+ 	var ok_twin: bool = worst <= TOL
+-	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points (each at its ground and lifted), worst %.4f units (at most %.2f)%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, " [negative control: the eye read 200 higher]" if negative else ""])
++	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points (each at its ground and lifted), worst %.4f units (at most %.2f); the line: %s%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, ("%d points fixed to the planet, %.0f apart (F2)" % [_pn, _pd]) if _pd > 0.0 else "64 points about the camera", " [negative control: the eye read 200 higher]" if negative else ""])
+ 	print("%s behind: behind the fighter plane the ground is the field's (%d off)" % ["ok  " if behind_bad == 0 else "FAIL", behind_bad])
+ 	print("%s under: the drawn ground is never above the field's (%d above)" % ["ok  " if above == 0 else "FAIL", above])
+ 	var ok_low: bool = front > 0 and lifted == front

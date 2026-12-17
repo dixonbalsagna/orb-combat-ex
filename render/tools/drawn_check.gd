@@ -2,7 +2,8 @@ extends SceneTree
 ## drawn_at (RenderTileGround, Camera's drawn-ground sampler) against the foreground rule as the mesh's vertex stage applies it: on a gen 3 match through the
 ## game's main with the tile ground, at points round the pane's camera (in front of the fighter plane, at the lens and past it, and behind the plane):
 ##   twin      drawn_at equals tile_chart and tile_fore (render/shaders/tile_read.gdshaderinc) evaluated on the material's own uniforms: the frame (hd, sd,
-##             pv), the camera (fore_cam), plane_span, fore_drop, the profile as the image the texture was made from (float32) and globe_r, within TOL;
+##             pv), the camera (fore_cam), plane_span, fore_drop, fore_relief, F2's plane_o, plane_d and plane_k, the profile as the image the texture was
+##             made from (float32, every window row) and globe_r, within TOL. The row says which line it read: F2's or the one about the camera;
 ##   behind    behind the fighter plane the ground is the field's, untouched;
 ##   under     nowhere is the drawn ground above the field's (the rule only lowers);
 ##   lowered   the rule lowers every point in front of the fighter plane that is set above the eye and the profile, and twin holds there too. The point's own ground is often
@@ -36,15 +37,37 @@ static func _chart(d: Vector3, h: Vector3, s: Vector3, p: Vector3, globe_r: floa
 	return Vector2(x, z) * k * globe_r
 
 
-## tile_fore, transcribed from the shader's text.
+static var _pn: int = 64          # the profile texture: points a row (64, or 128 with F2), and the material's numbers tile_fore reads
+static var _relief: float = 1.0
+static var _pd: float = 0.0
+static var _po: float = 0.0
+static var _pk: float = 0.0
+
+
+## tile_fore, transcribed from the shader's text, on the numbers read here from the material and the texture's image (its own transcription, not
+## RenderTileGround's): the window rows, fore_relief's blend, and with F2 the points fixed to the planet (plane_o, plane_d), the row picked by distance
+## (plane_k) and a fifth row.
 static func _fore(y: float, p: Vector2, fc: Vector3, span: float, drop: float, prof: PackedFloat32Array) -> float:
 	if p.y <= 0.0:
 		return y
+	var n: int = _pn
 	var t: float = minf(p.y / fc.z, 0.95)
-	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
+	var f2: bool = _pd > 0.0
+	var um: int = n - 1 if f2 else 63
+	var pu: float = clampf((p.x / (1.0 - t) - _po) / _pd, 0.0, float(um)) if f2 else clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
 	var ua: int = int(pu)
-	var pl: float = lerpf(prof[ua], prof[mini(ua + 1, 63)], pu - float(ua))
-	return minf(y, lerpf(pl, fc.y, t) - drop * p.y)
+	var rm: int = 5 if f2 else 4
+	var lk: float = _pk if f2 else 0.0
+	var pr: int = clampi(int(floor(log(1.0 / (1.0 - t)) / log(2.0) + lk + 0.5)), 0, rm)
+	var pl: float = lerpf(prof[pr * n + ua], prof[pr * n + mini(ua + 1, um)], pu - float(ua))
+	if _relief > 0.5:
+		var lv: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + lk, 0.0, float(rm))
+		var r0: int = int(floor(lv))
+		var r1: int = mini(r0 + 1, rm)
+		var a0: float = lerpf(prof[r0 * n + ua], prof[r0 * n + mini(ua + 1, um)], pu - float(ua))
+		var a1: float = lerpf(prof[r1 * n + ua], prof[r1 * n + mini(ua + 1, um)], pu - float(ua))
+		pl = lerpf(a0, a1, lv - float(r0))
+	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
 
 
 func _run() -> void:
@@ -77,6 +100,15 @@ func _run() -> void:
 	var fdv = m.get_shader_parameter("fore_drop")
 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
 	var prof: PackedFloat32Array = tg._prof_img.get_data().to_float32_array()
+	_pn = tg._prof_img.get_width()
+	var frv = m.get_shader_parameter("fore_relief")
+	_relief = float(frv) if frv != null else 1.0
+	var pdv = m.get_shader_parameter("plane_d")
+	_pd = float(pdv) if pdv != null else 0.0
+	var pov = m.get_shader_parameter("plane_o")
+	_po = float(pov) if pov != null else 0.0
+	var pkv = m.get_shader_parameter("plane_k")
+	_pk = float(pkv) if pkv != null else 0.0
 	var gr: float = tg._reff
 	var fc_ind: Vector3 = fc + (Vector3(0.0, 200.0, 0.0) if negative else Vector3.ZERO)
 	var fr = RenderTileGround._shown_frame(S)
@@ -114,7 +146,7 @@ func _run() -> void:
 				if twin_up < high - 0.5:
 					lifted += 1
 	var ok_twin: bool = worst <= TOL
-	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points (each at its ground and lifted), worst %.4f units (at most %.2f)%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, " [negative control: the eye read 200 higher]" if negative else ""])
+	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points (each at its ground and lifted), worst %.4f units (at most %.2f); the line: %s%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, ("%d points fixed to the planet, %.0f apart (F2)" % [_pn, _pd]) if _pd > 0.0 else "64 points about the camera", " [negative control: the eye read 200 higher]" if negative else ""])
 	print("%s behind: behind the fighter plane the ground is the field's (%d off)" % ["ok  " if behind_bad == 0 else "FAIL", behind_bad])
 	print("%s under: the drawn ground is never above the field's (%d above)" % ["ok  " if above == 0 else "FAIL", above])
 	var ok_low: bool = front > 0 and lifted == front

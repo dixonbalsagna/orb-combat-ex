@@ -912,8 +912,10 @@ func chart(d: Vector3) -> Vector2:
 	return Vector2(x, z) * k * _reff
 
 
-## tile_fore's twin (tile_read.gdshaderinc): ground y at chart point p, held at or under the sight line from the lens to the line's own ground when it
-## lies in front of the fighter plane. A uniform this material doesn't hold reads as the shader's default.
+## tile_fore's twin (tile_read.gdshaderinc), exactly: ground y at chart point p, held at or under the sight line from the lens to the line's own ground
+## when it lies in front of the fighter plane. The profile's window rows as the texture holds them (_prof_rows), blended by depth with fore_relief;
+## with F2 (plane_d > 0) the points fixed to the planet, the row picked by distance (plane_k) and a fifth row. A uniform this material doesn't hold
+## reads as the shader's default.
 func fore_at(y: float, p: Vector2) -> float:
 	if p.y <= 0.0 or mat == null:
 		return y
@@ -925,11 +927,35 @@ func fore_at(y: float, p: Vector2) -> float:
 	var span: float = float(spv) if spv != null else 3000.0
 	var fdv = mat.get_shader_parameter("fore_drop")
 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
-	var t: float = minf(p.y / fc.z, 0.95)
-	var pu: float = clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
+	var frv = mat.get_shader_parameter("fore_relief")
+	var relief: float = float(frv) if frv != null else 1.0
 	var pdv = mat.get_shader_parameter("plane_d")
-	if pdv != null and float(pdv) > 0.0:   # F2: the points fixed to the planet
-		pu = clampf((p.x / (1.0 - t) - float(mat.get_shader_parameter("plane_o"))) / float(pdv), 0.0, float(_prof.size() - 1))
+	var pd: float = float(pdv) if pdv != null else 0.0
+	var pov = mat.get_shader_parameter("plane_o")
+	var pkv = mat.get_shader_parameter("plane_k")
+	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
+
+
+## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2).
+## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation.
+static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int) -> float:
+	if p.y <= 0.0:
+		return y
+	var t: float = minf(p.y / fc.z, 0.95)
+	var um: int = n - 1 if pd > 0.0 else 63
+	var pu: float = clampf((p.x / (1.0 - t) - po) / pd, 0.0, float(um)) if pd > 0.0 else clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
 	var ua: int = int(pu)
-	var pl: float = lerpf(_prof[ua], _prof[mini(ua + 1, _prof.size() - 1)], pu - float(ua))
-	return minf(y, lerpf(pl, fc.y, t) - drop * p.y)
+	var ub: int = mini(ua + 1, um)
+	var rm: int = 5 if pd > 0.0 else 4
+	var lk: float = pk if pd > 0.0 else 0.0
+	var l2: float = log(1.0 / (1.0 - t)) / log(2.0)
+	var pr: int = clampi(int(floor(l2 + lk + 0.5)), 0, rm)
+	var pl: float = lerpf(rows[pr * n + ua], rows[pr * n + ub], pu - float(ua))
+	if relief > 0.5:
+		var lv: float = clampf(l2 + lk, 0.0, float(rm))
+		var r0: int = int(floor(lv))
+		var r1: int = mini(r0 + 1, rm)
+		var a0: float = lerpf(rows[r0 * n + ua], rows[r0 * n + ub], pu - float(ua))
+		var a1: float = lerpf(rows[r1 * n + ua], rows[r1 * n + ub], pu - float(ua))
+		pl = lerpf(a0, a1, lv - float(r0))
+	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
