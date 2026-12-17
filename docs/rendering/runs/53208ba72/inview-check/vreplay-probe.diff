@@ -1,0 +1,202 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 0fc3b6b68..c4836bb52 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -34,7 +34,7 @@ const SCENARIOS: Array = ["mash", "mashcity", "clash", "signature", "signatureci
+ const SEED: int = 12345
+ ## Film scenes (clips for people, not Tools' worst cases; tools/clips): not in SCENARIOS, so the flash check's lists stay as sources.json has them (tools/flash/selftest.js). Which slots are the AI's (true) in each.
+ ## `plain` is the match as the headless tools play it (AI against AI, nothing staged into it): the scene for showing in the web build what a headless tool found. Every other AI scene writes into its match.
+-const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "pileon2apart": [false, false], "pileon2scatter": [false, false]}
++const FILM_SCENES: Dictionary = {"beamduel": [false, false], "chase": [false, true], "chargehold": [false, true], "towers": [false, true], "plain": [true, true], "pileon1": [false, true], "pileon2": [false, false], "pileon2apart": [false, false], "pileon2scatter": [false, false], "vreplay": [false, true]}
+ ## The Pile-On clips (docs/rendering/pending/pileon-clips; tools/flash/sources.json pileonClips): one player or two on a scripted pad, in the mode Orb plays. Page words: planet=N and touch=N (the fixed
+ ## first planet without them), sky=KEY (main's own). Read only in Orb's full state: a build without it is refused, or a pass would be a pass of another game. The rows the scene rests on, [file, keys]:
+ const PILEON: Array = ["pileon1", "pileon2", "pileon2apart", "pileon2scatter"]   # the last two: two players who part (_part), so the split screen opens; in pileon2 it never does
+@@ -47,6 +47,15 @@ const FORM_TICKS: Array = [300, 1500]
+ const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true]}
+ 
+ var main: Node
++# scratch (Rendering, the inView check): a SimReplay of Encounter's view read (docs/director/runs/c66d2c3a/view-read) played back as the scene "vreplay"
++var _vr: Dictionary = {}
++var _vr_packed: Array = []
++var _vr_cur: Array = [null, null]
++var _vr_ii: int = 0
++var _vr_cp: Dictionary = {}
++var _vr_cmp: int = 0
++var _vr_bad: int = -1
++var _vr_ff: int = 0
+ var scenario: String = ""
+ var _clear_data: float = -1.0   # planet.json touchClear as the data has it (_stage_opening)
+ var steps: int = 0               # ticks stepped since the page loaded
+@@ -100,6 +109,18 @@ func poll() -> void:
+ 				main.frame(SimConst.DT)   # a slice of the load (main.frame steps it and returns; the match is built the frame its planet is made)
+ 			return
+ 		_finish_begin()
++	if scenario == "vreplay":   # scratch (Rendering): window.__vr_ff ticks run without a picture, as begin()'s skip does, up to 240 a frame
++		_vr_ff += int(JavaScriptBridge.eval("(() => { const n = window.__vr_ff | 0; window.__vr_ff = 0; return n; })()", true))
++		var chunk: int = mini(_vr_ff, 240)
++		for i in range(chunk):
++			drive(scenario, host.ticks, host.S)
++			host.acc = SimConst.DT * 0.9999
++			main.frame(SimConst.DT)
++		_vr_ff -= chunk
++		JavaScriptBridge.eval("window.__vr_at = %d; window.__vr_left = %d; window.__vr_cmp = %d; window.__vr_bad = %d;" % [host.ticks, _vr_ff, _vr_cmp, _vr_bad], true)
++		var rq = JavaScriptBridge.eval("(() => { const r = window.__vproj_req || ''; window.__vproj_req = ''; return r; })()", true)
++		if String(rq) != "":
++			JavaScriptBridge.eval("window.__vproj = " + JSON.stringify(_vr_project(JSON.parse_string(String(rq)))) + ";", true)
+ 	if int(st.get("pending", 0)) > 0:
+ 		step()
+ 
+@@ -130,6 +151,13 @@ func begin(sc: String, reduced: bool, seed: int = 0, skip: int = 0, variant: int
+ 	if PILEON.has(sc):
+ 		su = _pileon_setup(sc, seed if seed != 0 else SEED)
+ 		err = _pileon_state()
++	if sc == "vreplay":   # scratch (Rendering): the replay's setup as the recorder had it (no v2, no assists: the hub would add them) and its seed
++		_vr_load()
++		su = (_vr.get("setup", {}) as Dictionary).duplicate(true)
++		su["v2"] = [false, false]
++		su["assists"] = [[], []]
++		ai_set = {"p1": false, "p2": true}
++		seed = int(_vr.get("seed", 0))
+ 	_stage_opening(sc)
+ 	main.start_match(seed if seed != 0 else SEED, ai_set, su)   # its own setup: no intro, not filed; empty unless a film word is in the address
+ 	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai}
+@@ -211,7 +239,7 @@ func _finish_begin() -> void:
+ 	if _page_flag("nohud"):          # clip kit: the HUD layer and the take-over prompt hidden: a picture of the world and the fighters (film only; the sim is untouched)
+ 		main.get_node("HUD").visible = false
+ 	host.vfx.auto_quality = false
+-	host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT if PILEON.has(sc) else true   # (the Pile-On clips are the game as Orb plays it, not a worst case of every effect)
++	host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT if (PILEON.has(sc) or sc == "vreplay") else true   # scratch (Rendering): the replay is Pile-On as Orb plays it   # (the Pile-On clips are the game as Orb plays it, not a worst case of every effect)
+ 	host.vfx.force_reduced = reduced
+ 	_held.clear()
+ 	host.release_all()
+@@ -387,6 +415,8 @@ func _walk(S: SimState, near: float) -> void:
+ ## The inputs and the staging for tick t of a scenario.
+ func drive(sc: String, t: int, S: SimState) -> void:
+ 	match sc:
++		"vreplay":
++			_vr_drive(t, S)
+ 		"pileon1", "pileon2", "pileon2apart", "pileon2scatter":      # the Pile-On clips: each player on his own scripted pad (PadMix)
+ 			main.host.film_in = _pileon_in(S, sc, t)
+ 		"beamduel":     # Camera's film scene: both charge, a signature, the answer, the beam struggle (_duel)
+@@ -1034,3 +1064,121 @@ func _pad_intent(S: SimState, p: PadMix, t: int) -> SimIntent:
+ 		else:
+ 			i.sig = true
+ 	return i
++
++
++## Scratch (Rendering, the inView check): the replay from window.__replay (a SimReplay dictionary as JSON text), its intents unpacked as SimReplay.play does.
++func _vr_load() -> void:
++	var rp = JSON.parse_string(str(JavaScriptBridge.eval("window.__replay || ''", true)))
++	_vr = rp if rp is Dictionary else {}
++	_vr_packed = []
++	for inp in _vr.get("inputs", []):
++		var p: int = SimReplay.join(inp[2], inp[3])
++		var it = SimIntent.unpack(p) if p >= 0 else null
++		if it != null and inp.size() == 5:
++			SimIntent.unpack2(int(inp[4]), it)
++		_vr_packed.append(it)
++	_vr_cur = [null, null]
++	_vr_ii = 0
++	_vr_cp = {}
++	for c in _vr.get("checkpoints", []):
++		if int(c[0]) % 600 == 0:
++			_vr_cp[int(c[0])] = String(c[1])
++	_vr_cmp = 0
++	_vr_bad = -1
++	_vr_ff = 0
++
++
++## Tick t of the replay: its recorded intents for the next step (film_in), and the read's one write outside them: slot 0's hp to its maxhp before
++## every step (docs/director/runs/c66d2c3a/view-read/README.md). Every 600 ticks the state's gameplay hash is compared with the recorded checkpoint.
++func _vr_drive(t: int, S: SimState) -> void:
++	if t > 0 and _vr_cp.has(t):
++		_vr_cmp += 1
++		if SimHash.stateHash(S).gameplay != String(_vr_cp[t]) and _vr_bad < 0:
++			_vr_bad = t
++	var ins: Array = _vr.get("inputs", [])
++	while _vr_ii < ins.size() and int(ins[_vr_ii][0]) == t:
++		var k: int = int(ins[_vr_ii][1])
++		if k < 2:
++			_vr_cur[k] = _vr_packed[_vr_ii]
++		_vr_ii += 1
++	main.host.film_in = [_vr_cur[0], _vr_cur[1]]
++	S.fighters[0].hp = S.fighters[0].maxhp
++
++
++## scratch (Rendering, the inView check): every landmark of the planet (WorldLandmarks.inView with horizonOverride 0, a pure read) projected
++## through this frame's camera on the tile ground's true globe (tile_vertex.gdshaderinc: (R + h) along the view's hd, pv, sd, less R in y):
++## [label, x, y, behind, distance from the lens, lowest height of the sight line over the sea-level sphere] for its top and its sea-level foot.
++func _vr_project(req) -> Array:
++	var out: Array = []
++	var pw = main.pane
++	var tg = pw._tiles
++	if tg == null or not (req is Dictionary):
++		return [["none", tg == null]]
++	var S: SimState = main.host.S
++	var R: float = tg._reff if tg._reff > 0.0 else tg.field.R
++	var cam: Camera3D = pw.cam_rig
++	var C: Vector3 = cam.global_position
++	var ctr := Vector3(0.0, -R, 0.0)
++	var vp: Vector2 = cam.get_viewport().get_visible_rect().size
++	out.append(["cam", C.x, C.y, C.z, vp.x, vp.y, R, cam.fov, int(cam.keep_aspect)])
++	var M: Array = req.get("M", [0.0, 1.0, 0.0])
++	WorldLandmarks.horizonOverride = 0
++	var all: Array = WorldLandmarks.inView(S, M, 0.0)
++	WorldLandmarks.horizonOverride = -1
++	var pts: Array = [["M", M, 0.0]]
++	for L in all:
++		pts.append([str(L.kind)[0] + str(L.id) + ":top", L.q, float(L.top)])
++		pts.append([str(L.kind)[0] + str(L.id) + ":sea", L.q, 0.0])
++	for it in pts:
++		var qa: Array = it[1]
++		var q := Vector3(float(qa[0]), float(qa[1]), float(qa[2])).normalized()
++		var rr: float = R + float(it[2])
++		var p := Vector3(rr * q.dot(tg._hd), rr * q.dot(tg._pv) - R, rr * q.dot(tg._sd))
++		var d: Vector3 = p - C
++		var t: float = clampf((ctr - C).dot(d) / maxf(d.length_squared(), 1e-9), 0.0, 1.0)
++		var low: float = (C + d * t - ctr).length() - R
++		var bh: bool = cam.is_position_behind(p)
++		var s: Vector2 = Vector2(-1.0, -1.0) if bh else cam.unproject_position(p)
++		var row: Array = [it[0], snappedf(s.x, 0.1), snappedf(s.y, 0.1), bh, snappedf(d.length(), 1.0), snappedf(low, 1.0)]
++		if str(it[0]).ends_with(":top") and not bh and s.x > -400.0 and s.x < vp.x + 400.0:
++			# the drawn ground between: how far it rises over the sight line to the top (negative: clear), and the lowest height of the landmark seen over it
++			var ct: float = _vr_clear(tg, C, q, float(it[2]), R)
++			var hv: float = -1.0
++			var yv: float = -1.0
++			if ct <= 0.0:
++				var lo: float = 0.0
++				var hi: float = float(it[2])
++				if _vr_clear(tg, C, q, lo, R) <= 0.0:
++					hi = lo
++				for k in range(12):
++					var mid: float = (lo + hi) * 0.5
++					if _vr_clear(tg, C, q, mid, R) <= 0.0:
++						hi = mid
++					else:
++						lo = mid
++				hv = hi
++				var rv: float = R + hv
++				yv = cam.unproject_position(Vector3(rv * q.dot(tg._hd), rv * q.dot(tg._pv) - R, rv * q.dot(tg._sd))).y
++			row.append_array([snappedf(ct, 1.0), snappedf(hv, 1.0), snappedf(yv, 0.1), snappedf(maxf(tg.field.height_at(q), 0.0), 1.0)])
++		out.append(row)
++	for fv in pw.fighters_root.get_children():
++		if fv is Node3D and (fv as Node3D).visible:
++			var g: Vector3 = (fv as Node3D).global_position
++			var s2: Vector2 = cam.unproject_position(g)
++			out.append(["fv", snappedf(s2.x, 0.1), snappedf(s2.y, 0.1), cam.is_position_behind(g), snappedf(g.x, 0.1), snappedf(g.y, 0.1), snappedf(g.z, 0.1)])
++	return out
++
++
++## scratch (Rendering): the most the drawn ground (or the sea's top) rises over the straight sight line from the lens C to the point at height h over
++## planet direction q, sampled 240 times short of the point itself (tile_field.height_at: the mesh's own triangles). Negative: the line is clear.
++func _vr_clear(tg, C: Vector3, q: Vector3, h: float, R: float) -> float:
++	var ctr := Vector3(0.0, -R, 0.0)
++	var rr: float = R + h
++	var P := Vector3(rr * q.dot(tg._hd), rr * q.dot(tg._pv) - R, rr * q.dot(tg._sd))
++	var worst: float = -1.0e9
++	for i in range(1, 237):
++		var v: Vector3 = C + (P - C) * (float(i) / 240.0) - ctr
++		var r: float = v.length()
++		var qq: Vector3 = (tg._hd * v.x + tg._pv * v.y + tg._sd * v.z) / r
++		worst = maxf(worst, maxf(tg.field.height_at(qq), 0.0) - (r - R))
++	return worst

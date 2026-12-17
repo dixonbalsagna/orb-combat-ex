@@ -1,0 +1,56 @@
+s3   t2403   start t14  dM 6873   phi -105.1 top 1080  camY 761   dLens 8626   x 329   top_y 622   ground      px 0    ground 180 curve 269
+s3   t2403   start t4   dM 438    phi -96.6  top 973   camY 761   dLens 1882   x 551   top_y 214   seen        px 416  ground -384 curve 832
+s3   t4188   end   t14  dM 7396   phi -115.3 top 1081  camY 744   dLens 9009   x 135   top_y 659   ground      px 0    ground 100 curve 197
+s3   t7663   start t10  dM 9721   phi -102.9 top 1831  camY 632   dLens 11813  x 354   top_y 692   curve       px 0    ground 695 curve -69
+s3   t10008  end   t10  dM 9895   phi -106.1 top 1831  camY 693   dLens 11913  x 316   top_y 708   curve       px 0    ground 604 curve -51
+s3   t10608  start t4   dM 1679   phi -106.9 top 1010  camY 693   dLens 3153   x 488   top_y 271   seen        px 265  ground -534 curve 755
+s3   t20684  start t10  dM 11305  phi -114.2 top 1831  camY 1068  dLens 13368  x 116   top_y 870   curve       px 0    ground 663 curve -163
+s5   t5028   start p23  dM 11564  phi -65.9  top 2452  camY 759   dLens 13676  x 1182  top_y 804   curve       px 0    ground 615 curve -156
+s5   t5028   start t10  dM 9287   phi -75.7  top 1831  camY 759   dLens 11143  x 944   top_y 682   ground      px 0    ground 629 curve 139
+s5   t7124   end   p23  dM 11177  phi -69.4  top 2452  camY 1446  dLens 13500  x 1091  top_y 839   below frame px 0    ground 62 curve 335
+s5   t7124   end   t10  dM 9080   phi -80.8  top 1851  camY 1446  dLens 11121  x 825   top_y 747   below frame px 0    ground 80 curve 573
+s5   t7724   start t13  dM 9797   phi -83.3  top 896   camY 1447  dLens 11498  x 772   top_y 904   curve       px 0    ground 35 curve -36
+s5   t7724   start t14  dM 5757   phi -111.4 top 1093  camY 1447  dLens 7366   x 188   top_y 701   seen        px 19   ground -480 curve 792
+s5   t23263  end   t7   dM 11245  phi -100.5 top 867   camY 2201  dLens 13472  x 411   top_y 1068  curve       px 0    ground 483 curve -150
+s7   t2361   start t4   dM 315    phi -94.8  top 972   camY 803   dLens 1756   x 485   top_y 233   seen        px 454  ground -467 curve 873
+s7   t4334   end   t4   dM 323    phi -76.8  top 1023  camY 714   dLens 1785   x 851   top_y 126   seen        px 502  ground -518 curve 785
+s7   t4934   start t10  dM 8991   phi -70.0  top 1831  camY 717   dLens 11076  x 1080  top_y 664   ground      px 0    ground 510 curve 139
+s7   t7068   end   p26  dM 11747  phi -84.8  top 1549  camY 1636  dLens 14017  x 758   top_y 951   curve       px 0    ground 1104 curve -158
+s7   t7068   end   t10  dM 9234   phi -66.8  top 1844  camY 1636  dLens 11535  x 1152  top_y 805   below frame px 0    ground 253 curve 603
+s7   t7668   start t14  dM 6847   phi -111.5 top 1080  camY 1634  dLens 8706   x 223   top_y 769   below frame px 0    ground -357 curve 683
+s7   t10004  end   t14  dM 6757   phi -109.7 top 1081  camY 795   dLens 8529   x 213   top_y 630   ground      px 0    ground 134 curve 305
+s7   t10004  end   t4   dM 317    phi -104.9 top 1059  camY 795   dLens 1774   x 413   top_y 161   seen        px 543  ground -424 curve 866
+s7   t20504  start t14  dM 7470   phi -112.8 top 1060  camY 607   dLens 9094   x 184   top_y 642   ground      px 0    ground 344 curve 93
+s11  t4929   start p23  dM 10962  phi -64.8  top 2452  camY 1158  dLens 13349  x 1189  top_y 794   below frame px 0    ground 320 curve 202
+s11  t4929   start t10  dM 8679   phi -75.0  top 1831  camY 1158  dLens 10808  x 939   top_y 685   ground      px 0    ground 300 curve 468
+s11  t6933   end   t10  dM 9009   phi -69.4  top 1831  camY 1179  dLens 11127  x 1071  top_y 719   ground      px 0    ground 530 curve 417
+s11  t7533   start t14  dM 7598   phi -106.1 top 1110  camY 1178  dLens 9463   x 307   top_y 725   below frame px 0    ground 101 curve 367
+s11  t7533   start t4   dM 1206   phi -90.9  top 975   camY 1178  dLens 2708   x 603   top_y 491   seen        px 229  ground -556 curve 975
+s11  t9673   end   t14  dM 8086   phi -114.5 top 1110  camY 724   dLens 9749   x 134   top_y 697   ground      px 0    ground 330 curve 69
+s11  t10273  start t4   dM 1862   phi -78.0  top 972   camY 724   dLens 3388   x 837   top_y 318   seen        px 235  ground -376 curve 761
+s11  t16483  start t14  dM 5540   phi -103.5 top 1082  camY 745   dLens 7267   x 364   top_y 537   seen        px 65   ground -147 curve 460
+s11  t19393  end   t14  dM 5747   phi -110.0 top 1082  camY 756   dLens 7462   x 225   top_y 558   seen        px 59   ground -194 curve 440
+s13  t2324   start t4   dM 567    phi -96.0  top 972   camY 656   dLens 1799   x 611   top_y 130   seen        px 443  ground -396 curve 705
+s13  t12794  end   t4   dM 2041   phi -74.2  top 934   camY 741   dLens 3541   x 858   top_y 351   seen        px 209  ground -485 curve 752
+s17  t7814   start p23  dM 10713  phi -95.7  top 2452  camY 626   dLens 12899  x 506   top_y 698   curve       px 0    ground 382 curve -62
+s17  t7814   start t10  dM 8673   phi -108.0 top 1831  camY 626   dLens 10516  x 239   top_y 631   ground      px 0    ground 393 curve 171
+s17  t10123  end   p23  dM 11617  phi -110.5 top 2452  camY 725   dLens 13949  x 197   top_y 785   curve       px 0    ground 464 curve -232
+s17  t10123  end   t12  dM 8865   phi -78.0  top 1245  camY 725   dLens 10696  x 891   top_y 711   curve       px 0    ground 352 curve -48
+s17  t10123  end   t14  dM 2919   phi -78.0  top 1060  camY 725   dLens 4514   x 847   top_y 366   seen        px 220  ground -510 curve 721
+s17  t10723  start t13  dM 5661   phi -102.2 top 889   camY 1025  dLens 7365   x 414   top_y 629   seen        px 91   ground -419 curve 495
+s17  t13203  end   t13  dM 5543   phi -94.5  top 889   camY 443   dLens 7175   x 583   top_y 509   ground      px 0    ground 214 curve 208
+s17  t16477  end   p23  dM 10612  phi -92.5  top 2452  camY 1056  dLens 13121  x 591   top_y 727   below frame px 0    ground 474 curve 190
+s17  t16477  end   t10  dM 10556  phi -109.4 top 1860  camY 1056  dLens 12690  x 229   top_y 802   below frame px 0    ground 220 curve 12
+s17  t16477  end   t12  dM 6041   phi -64.6  top 1245  camY 1056  dLens 7800   x 1162  top_y 609   seen        px 111  ground -425 curve 638
+s17  t17077  start t14  dM 2291   phi -92.8  top 1060  camY 1061  dLens 3868   x 614   top_y 436   seen        px 264  ground -605 curve 960
+s17  t19904  end   t10  dM 10032  phi -64.5  top 1831  camY 1270  dLens 12087  x 1173  top_y 804   below frame px 0    ground 17 curve 266
+s17  t20504  start t13  dM 3768   phi -104.6 top 877   camY 1341  dLens 5411   x 414   top_y 625   seen        px 95   ground -602 curve 815
+s23  t2324   start t4   dM 109    phi -86.5  top 971   camY 669   dLens 1327   x 798   top_y 45    seen        px 610  ground -431 curve 718
+s23  t13754  start t10  dM 10003  phi -85.4  top 1873  camY 937   dLens 12174  x 721   top_y 731   below frame px 0    ground 803 curve 65
+s23  t16998  start t4   dM 1628   phi -89.9  top 974   camY 482   dLens 3173   x 713   top_y 197   seen        px 241  ground -510 curve 554
+s23  t23594  end   p22  dM 12401  phi -87.3  top 2453  camY 1147  dLens 14948  x 709   top_y 859   curve       px 0    ground 224 curve -224
+all 51 Counter({'seen': 19, 'ground': 11, 'curve': 11, 'below frame': 10})
+near (<3000 from the player) 13 Counter({'seen': 13})
+far (>=3000) 38 Counter({'ground': 11, 'curve': 11, 'below frame': 10, 'seen': 6})
+views with a far landmark in the lens 29 of which a far one seen 6
+views with any in the lens 38 with one seen 19
