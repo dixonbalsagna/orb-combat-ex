@@ -1,0 +1,20 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 21bb5e573..fab81f766 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -218,6 +218,15 @@
+       "path": ["rest", "swing", "enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "calm_sweep",
++      "what": "In a fast up-and-down fight near the ground (a dive into a town, then darting up and down), the picture eases back so the town doesn't rush through it: you're drawn smaller for a moment, with the enemies around you in view, and the picture comes back in at the calm camera's usual slow pace. One player; higher up, going slowly, or with two players nothing changes.",
++      "owner": "Camera (docs/camera/pending/calm-sweep)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "calmSweep"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

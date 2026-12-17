@@ -1,0 +1,94 @@
+calm-sweep, Camera 2026-12-17. Main c66d2c3ab (render/camera unchanged at 25a792e72); Orb's state (29 keys of 26 rows) with pieces.calmSweep switched on by hand, as a trial row would. Headless Godot through tools/godot-run.sh, below normal; web exports and captures through the project's tools, one at a time, each after a quiet minute (load under 50%).
+
+== 1. Whose: the dive scene (Camera's scratch scene pileon1high in render/tools/flash_capture.gd: fight, a dash straight up to about 75 body heights, hover, a dash dive, fight on), main 649279c16, Orb's state ==
+  c_plain_reduced (flash): 1200 640x360 4.5 0 4.5 3.5 1/9 0 FAIL:
+  c_plain_reduced (flash_full): 1200 1280x720 4.5 0 4.5 2.5 1/9 0 FAIL:
+  d_held690_reduced (flash): 1200 640x360 1.5 0 1.5 0.5 0/3 0 PASS
+  d_held690_reduced (flash_full): 1200 1280x720 1.5 0 1.5 0.5 0/3 0 PASS
+  d_scenery_reduced (flash): 1200 640x360 3.5 0 3.5 3.5 1/7 0 FAIL:
+  d_scenery_reduced (flash_full): 1200 1280x720 4.5 0 4.5 2.5 1/9 0 FAIL:
+  d_plain_normal (flash): 1200 640x360 4.5 0 4.5 3.5 1/9 0 FAIL:
+  d_plain_normal (flash_full): 1200 1280x720 4.5 0 4.5 2.5 1/9 0 FAIL:
+  d_held690_normal (flash): 1200 640x360 1.5 0 1.5 0.5 0/3 0 PASS
+  d_held690_normal (flash_full): 1200 1280x720 1.5 0 1.5 0.5 0/3 0 PASS
+  d_scenery_normal (flash): 1200 640x360 3.5 0 3.5 3.5 1/7 0 FAIL:
+  d_scenery_normal (flash_full): 1200 1280x720 4.5 0 4.5 2.5 1/9 0 FAIL:
+  (held: the camera held from tick 690, a second before the worst stretch; scenery: bodies, effects and interface off, the camera moving as it does. By tools/flash/held-camera.mjs's route: held at or under the gate, Camera's)
+-- headless trace of the same fight: the worst second is after the landing, a run of lunges up and down at 25 to 40 body heights a second next to the town (the pack is still up in the air), followed at 2 to 4 screen heights a second; the top-speed dial (off, 1.5, 1.0, 0.6) and the lunge camera (1, 2) leave it at 3.8 to 4.4
+  TOP 0.60: after the landing (ticks 730 to 900) the picture up and down at most 3.78 heights a second; the chest between 0.19 and 0.90 of the height
+  TOP 0.00: after the landing (ticks 730 to 900) the picture up and down at most 4.44 heights a second; the chest between 0.38 and 0.95 of the height
+  TOP 1.00: after the landing (ticks 730 to 900) the picture up and down at most 4.38 heights a second; the chest between 0.29 and 0.95 of the height
+  TOP 1.50: after the landing (ticks 730 to 900) the picture up and down at most 4.44 heights a second; the chest between 0.37 and 0.95 of the height
+  TOP 0.00 lunge 1: after the landing (ticks 730 to 900) the picture up and down at most 4.44 heights a second; the chest between 0.36 and 0.95 of the height
+  TOP 1.00 lunge 1: after the landing (ticks 730 to 900) the picture up and down at most 4.44 heights a second; the chest between 0.36 and 0.95 of the height
+  TOP 0.00 lunge 2: after the landing (ticks 730 to 900) the picture up and down at most 4.23 heights a second; the chest between 0.35 and 0.95 of the height
+
+== 2. The governor, the tries ==
+-- first cut (1.5 heights a second, the zoom out at 1.5 e-folds a second whenever the cap was there): the dive 2.5 PASS, but the Pile-On set rose (town-night 960x540 1.5 to 2.5, town-noon half scale 1.5 to 2.5): it sped up the calm zoom's ordinary moves near the ground
+  tune: Va dive start load 50 07:55
+  tune: Va dive full: 1200 1280x720 2.5 0 2.5 1.5 1/5 0 PASS | half: 1200 640x360 2.5 0 2.5 1.5 1/5 0 PASS | end load 59 08:03
+  tune: Va towns start load 40 08:09
+  tune: Va towns: town-night s1 2.5, s2 2.5 | town-noon s1 2.5, s2 2.5 | end load 51 08:18
+-- second cut (only while the cap binds, read as the cap below the goal): the towns back to off, but the governor seldom acted (the goal sits at the cap once reached)
+  trace: SWEEP true TOP 0.00 lunge 0: smallest he was drawn 0.049 of the height; up and down at most 4.69 heights a second from tick 300; after the landing (ticks 730 to 900) the picture up and down at most 3.09 heights a second; the chest between 0.43 and 0.95 of the height
+  F export exit 0 tmpproject:0 08:23
+  F dive start load 67 08:24
+  F dive full: 1200 1280x720 2.5 0 3 1.5 0/5 0 PASS | half: 1200 640x360 2.5 0 3 2.5 0/5 0 PASS | end load 28 08:31
+  F towns start load 37 08:32
+  F towns: town-night s1 1.5, s2 1.5 | town-noon s1 2.5, s2 1.5 | end load 15 08:41
+  DONE
+-- the park (the goal is the cap's and the picture is still tighter): see 3 to 5
+
+== 3. Rows, the park ==
+  pile_calm_check: main's data pile_calm_check: 68 checks passed; Orb's state pile_calm_check: 68 checks passed
+  main's data: ok    sweep: after a dash dive into a town (landed at tick 716), the picture went up or down faster than 2.0 heights a second on 10 ticks, against 23 with the switch off (at most 50% of them; the fastest 2.30 and 4.53); he was drawn at least 0.049 of the height (at least 0.048); off the picture 0 ticks
+  main's data: ok    sweep, off: with the switch off the governor never acted
+  Orb's state: ok    sweep: after a dash dive into a town (landed at tick 717), the picture went up or down faster than 2.0 heights a second on 2 ticks, against 15 with the switch off (at most 50% of them; the fastest 2.23 and 3.86); he was drawn at least 0.049 of the height (at least 0.048); off the picture 0 ticks
+  Orb's state: ok    sweep, off: with the switch off the governor never acted
+  target_frame_check: main's data target_frame_check: 36 checks passed; Orb's state target_frame_check: 36 checks passed
+
+== 4. Flash, the park, main c66d2c3ab, Orb's state; the same base with the governor off beside it ==
+-- the dive scene, 1280x720 (full scale, then half):
+  off,reduced: full 1200 1280x720 3 0 3 2.5 1/6 0 OVER | half 1200 640x360 3 0 4.5 2.5 1/6 0 FAIL:
+  on,reduced: full 1200 1280x720 2.5 0 2.5 1 0/5 0 PASS | half 1200 640x360 2.5 0 2.5 1 0/5 0 PASS
+  off,normal: full 1200 1280x720 3 0 3 2.5 1/6 0 OVER | half 1200 640x360 3 0 4.5 2.5 1/6 0 FAIL:
+  on,normal: full 1200 1280x720 2.5 0 2.5 1 0/5 0 PASS | half 1200 640x360 1.5 0 2.5 1 0/3 0 PASS
+-- the one-player Pile-On clips (run-pixels, reduced as defined, all readings):
+  off pileon-flight-1p-reduced: 960x540 scale 1 2; 960x540 scale 2 2; 1024x768 scale 1 2; 1024x768 scale 2 2.5
+  off pileon-town-night-1p-reduced: 960x540 scale 1 1.5; 960x540 scale 2 1.5; 1024x768 scale 1 2; 1024x768 scale 2 2
+  off pileon-town-noon-1p-reduced: 960x540 scale 1 2.5; 960x540 scale 2 1.5; 1024x768 scale 1 1.5; 1024x768 scale 2 2
+  on pileon-flight-1p-reduced: 960x540 scale 1 2; 960x540 scale 2 2; 1024x768 scale 1 2; 1024x768 scale 2 2.5
+  on pileon-town-night-1p-reduced: 960x540 scale 1 1.5; 960x540 scale 2 1.5; 1024x768 scale 1 2; 1024x768 scale 2 2
+  on pileon-town-noon-1p-reduced: 960x540 scale 1 2.5; 960x540 scale 2 1.5; 1024x768 scale 1 1.5; 1024x768 scale 2 2
+-- loads:
+  flash_progress.txt:dive wsw1 reduced start load 48 06:04
+  5 0 PASS | end load 29 06:10
+  flash_progress.txt:dive wsw0 reduced start load 31 06:11
+  6 0 FAIL: | end load 37 06:18
+  flash_progress.txt:dive wsw1 normal start load 37 06:19
+  5 0 PASS | end load 43 06:25
+  flash_progress.txt:dive wsw0 normal start load 30 06:26
+  6 0 FAIL: | end load 41 06:33
+  flash_progress.txt:pileon set start load 48 06:34
+  flash_progress.txt:pileon set exit 0 end load 63 07:05
+  flash_progress.txt:pileon set (governor off) start load 14 07:07
+  flash_progress.txt:pileon set (governor off) exit 0 end load 49 07:41
+  final_progress.txt:G dive reduced start load 18 08:49
+  5 0 PASS | end load 3 08:55
+  final_progress.txt:G dive normal start load 5 08:56
+  3 0 PASS | end load 13 09:03
+  final_progress.txt:G set start load 11 09:04
+  final_progress.txt:G set exit 0 end load 42 09:34
+
+== 5. The look gate (the dive, reduced, off left and on right; share of the picture that differs) ==
+  tick 600: 0.0% of 1280x720 differ
+  tick 700: 0.6% of 1280x720 differ
+  tick 740: 51.2% of 1280x720 differ
+  tick 780: 51.1% of 1280x720 differ
+  tick 850: 48.5% of 1280x720 differ
+  tick 1000: 33.8% of 1280x720 differ
+  tick 1100: 3.5% of 1280x720 differ
+  identical before the dive; from the landing the governor's picture is out: at tick 850 he is about 5% of the height against 10%, with the town and the three bodies he fights in the picture (the level one shows two of them as edge markers); back to the level picture by about tick 1100. The stills show the fighter, so they are kept outside the repo.
+
+== 6. The patch ==
+applies with git apply to an archive of HEAD 25a792e72 (camera unchanged since c66d2c3ab); the five files match the tested ones byte for byte. tools/schemas/camera-swing.schema.json is Tools' file (one line: pieces.calmSweep).

@@ -55,8 +55,13 @@ extends SceneTree
 ##             matches are the same with the slots swapped back (both hold their refills, as fall_flight_check's row 3), and the matches
 ##             stay the same through the landing (after it they may part: a body stepped before the flier reads its crater a tick apart,
 ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
+##   sweep     calm-sweep (CamParams.POC_SWEEP_*, switched on for these rows whatever the data says): one player, seed 1 on planet 7, fights, dashes straight up to
+##             about 75 body heights, hovers, dashes down into the town and fights on (the pack is still up in the air, so the fight is a run of lunges up and down).
+##             From the landing on, the picture goes up or down faster than SWEEP_FAST heights a second on at most SWEEP_SHARE of the ticks it does with the switch off;
+##             he is never drawn under POC_SWEEP_R of the height, and never off the picture. With the switch off the governor never acts.
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
+## --sweep: the sweep rows alone.
 ## --angle: the angle row alone; --angle-old: with the old way put back (it must fail).
 ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
 ## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail); --two-halves: the ordinary halves under the
@@ -2005,6 +2010,11 @@ func _init() -> void:
 		return
 	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
 	angle_old = OS.get_cmdline_user_args().has("--angle-old")
+	if OS.get_cmdline_user_args().has("--sweep"):
+		_sweep_rows()
+		print("pile_calm_check: sweep rows %s" % ("passed" if fails == 0 else "FAILED"))
+		quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--angle"):
 		_angle_row()
 		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
@@ -2085,6 +2095,7 @@ func _init() -> void:
 	_hard_rows(rs, kept)
 	_refocus_row()
 	_angle_row()
+	_sweep_rows()
 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
 	_rows("stand 1000:", sc)
@@ -2101,3 +2112,75 @@ func _init() -> void:
 	else:
 		print("pile_calm_check: %d of %d checks FAILED" % [fails, checks])
 	quit(1 if fails > 0 else 0)
+
+
+# ---- calm-sweep: a dash dive into a town and the up-and-down fight after it ----
+const SWEEP_FAST: float = 2.0    # the row counts the ticks from the landing on that the picture goes up or down faster than this, heights a second ...
+const SWEEP_SHARE: float = 0.5   # ... and with the governor they are at most this share of the switch-off run's (the landing tick itself is the dive's own follow, as fast either way)
+
+## One run: [the most the picture went up or down from the landing on, heights a second; the smallest he was drawn, of the height; ticks he was off the picture; whether the governor ever acted].
+func _sweep_run(on: bool) -> Array:
+	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1, true)
+	su["planet"] = 7
+	su["touch"] = 3
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1, {"p1": false, "p2": true}, su)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var pad := Pad.new()
+	pad.seat = 0
+	pad.seed = 31
+	var g: SplitRig = _rig(S, true)
+	g.calm_sweep = on
+	var A = S.fighters[0]
+	var prev: SplitFrame = null
+	var landed: int = -1
+	var vmax := 0.0
+	var fast := 0
+	var rmin := 1.0
+	var off := 0
+	var acted := false
+	for t in range(1100):
+		var i: SimIntent = _intent(S, pad, t)
+		var h: float = (float(A.y) - WorldTerrain.groundY(S, A.x)) / CamParams.BODY_H
+		if not A.out and t >= 240:
+			if t < 312:
+				i = SimIntent.new()
+				i.my = 1.0
+				i.dash = true
+			elif t < 642:
+				i = SimIntent.new()
+				i.mx = 0.25
+			elif h > 1.5 and landed < 0:
+				i = SimIntent.new()
+				i.my = -1.0
+				i.dash = true
+			elif landed < 0:
+				landed = t
+		SimCore.step(S, [i, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		g.step(S, VW, VH, ev)
+		var fr: SplitFrame = g.current()
+		acted = acted or g._poc_sweeping
+		if prev != null and t >= 300 and not fr.cut:
+			rmin = minf(rmin, CamParams.BODY_H * float(fr.cam_z[0]) / VH)
+			var q: Vector2 = fr.drawn_pos(0, A.x, A.y + CamParams.CHEST, float(A.z), SimField.R)
+			if q.x < 0.0 or q.x > VW or q.y < 0.0 or q.y > VH:
+				off += 1
+			if landed >= 0:
+				var vv: float = absf(float(fr.cam_y[0]) - float(prev.cam_y[0])) * float(fr.cam_z[0]) / VH * 60.0
+				vmax = maxf(vmax, vv)
+				if vv > SWEEP_FAST:
+					fast += 1
+		prev = fr.duplicate()
+	SimCore.dispose(S)
+	return [vmax, rmin, off, acted, landed, fast]
+
+func _sweep_rows() -> void:
+	var on: Array = _sweep_run(true)
+	var no: Array = _sweep_run(false)
+	ok(int(on[4]) > 0 and int(no[5]) > 0 and float(int(on[5])) <= SWEEP_SHARE * float(int(no[5])) and float(on[1]) >= CamParams.POC_SWEEP_R - 0.002 and int(on[2]) == 0 and bool(on[3]),
+		"sweep: after a dash dive into a town (landed at tick %d), the picture went up or down faster than %.1f heights a second on %d ticks, against %d with the switch off (at most %.0f%% of them; the fastest %.2f and %.2f); he was drawn at least %.3f of the height (at least %.3f); off the picture %d ticks" % [int(on[4]), SWEEP_FAST, int(on[5]), int(no[5]), 100.0 * SWEEP_SHARE, float(on[0]), float(no[0]), float(on[1]), CamParams.POC_SWEEP_R, int(on[2])])
+	ok(not bool(no[3]), "sweep, off: with the switch off the governor never acted")

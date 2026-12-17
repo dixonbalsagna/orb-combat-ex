@@ -1,0 +1,239 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 58859b9..bf4b51d 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -651,6 +651,15 @@ const POC_PANE_BAND_IN: float = 0.05   # ... ... it comes in again when it may b
+ const POC_PANE_OUT: float = 0.6      # ... ... ... and goes out at most this fast, e-folds a second
+ const POC_PANE_ZIN: float = 2.0       # ... ... it comes in after wanting to for this long, s
+ const POC_FOCUS_EASE: bool = true     # ... whether a jump of the goal (to a new focus, or as the zoom comes in) is eased as every other move. Off (until 2026-12-12): the jump was taken as the goal's pace, which has no limit, and the picture jolted (docs/camera/pile-on-camera.md)
++# calm-sweep (Orb's copy, 2026-12-17: a dash dive into a town and the up-and-down fight after it read 4.5 on the flash gate, the camera's own move; held, 1.5):
++# near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than POC_SWEEP_V, never drawing him
++# smaller than POC_SWEEP_R; it comes back in at the calm zoom's own pace. Switch: data/camera/swing.json pieces.calmSweep (off on main; a trial row turns it on in Orb's copy).
++const POC_SWEEP_V: float = 1.5        # ... the fastest the ground may cross the picture up or down, screen heights a second
++const POC_SWEEP_R: float = 0.048      # ... he is never drawn smaller than this for it, of the height (35 px at 720p; the halves' own sweep rule's floor)
++const POC_SWEEP_LOW: float = 20.0     # ... only within this many body heights of the ground or the sea (higher up there is little to sweep)
++const POC_SWEEP_TAU_UP: float = 0.15  # ... his speed up or down smoothed over this as it rises, s ...
++const POC_SWEEP_TAU_DOWN: float = 0.8 # ... and over this as it falls (a run of lunges holds the picture out)
++const POC_SWEEP_OUT: float = 1.5      # ... it eases out at most this fast, e-folds a second
+ const POC_PITCH_EASE: bool = true     # ... whether the picture eases to an angled shot's height as the shot begins, with one player as with two. Off (until 2026-12-13): it took the jump to it as the player's own pace and went there in a few ticks
+ const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
+ const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 7772329..295b5b6 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4089,6 +4089,28 @@ static func _poc_span(dx: float, W: float, b0: float, b1: float) -> Vector2:
+ ## damped (POC_OMEGA), its acceleration capped at POC_ACC of the width a second squared, more (POC_GIVE) when a kept body is near his
+ ## picture's edge, and a seat is never let out (POC_HARD). Not in a split, a shot, a cut-in, the intro, the fold or a swing: there the one
+ ## view is the ease's, and the follower starts again from it after.
++## calm-sweep (CamParams.POC_SWEEP_*): the log zoom at which one player's fast flight up or down, near the ground, carries the ground across his calm picture
++## no faster than POC_SWEEP_V screen heights a second, never under POC_SWEEP_R of the height for him; 1e9 (no cap) high up or going slowly. His speed up or down is
++## what he moved a tick, smoothed (up fast, down slowly, so a run of lunges holds the picture out); a set-down step of the sim isn't a flight.
++func _poc_sweep_cap(S: SimState) -> float:
++	var f = null
++	for s in range(mini(SimHorde.seats, _F.size())):
++		if _F[s] != null and not _F[s].out:
++			f = _F[s]
++			break
++	if f == null:
++		_csw_vy = 0.0
++		_csw_py = 1.0e18
++		return 1.0e9
++	var vy: float = 0.0 if _csw_py > 1.0e17 else minf(absf(float(f.y) - _csw_py) / DT, CamParams.ONSET_MAX_Y)
++	_csw_py = float(f.y)
++	_csw_vy += (vy - _csw_vy) * (1.0 - exp(-DT / (CamParams.POC_SWEEP_TAU_UP if vy > _csw_vy else CamParams.POC_SWEEP_TAU_DOWN)))
++	var h: float = (float(f.y) - maxf(WorldTerrain.groundY(S, f.x), WorldWater.SEA_LEVEL)) / CamParams.BODY_H
++	if h > CamParams.POC_SWEEP_LOW or _csw_vy < 1.0:
++		return 1.0e9
++	return log(maxf(CamParams.POC_SWEEP_V * vh / _csw_vy, CamParams.POC_SWEEP_R * vh_s / CamParams.BODY_H))
++
++
+ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	_poc_focus_tick(S)
+ 	var two: bool = _poc_two()
+@@ -4132,6 +4154,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	var z_read: float = log(CamParams.R_READ * _m() * vh_s / CamParams.BODY_H * (1.0 - CamParams.REF_TIER * (tier - 1.0)))   # (never smaller than one on one's readable size: past it the focus leaves the picture)
+ 	if two:
+ 		z_read = log(CamParams.R_FLOOR * vh_s / CamParams.BODY_H)   # (two players: as small as any picture may draw one; the split opens long before)
++	var z_sw: float = _poc_sweep_cap(S) if (calm_sweep and not two) else 1.0e9   # (calm-sweep: the zoom at which the ground crosses no faster than POC_SWEEP_V)
++	_poc_sweeping = false   # (only while the cap binds, below)
++	if z_sw < 1.0e8:
++		z_read = minf(z_read, z_sw)
+ 	var zd: float = maxf(log(zoom_u(vw, vh, ad, dyk, tier, _m(), true)), z_read)
+ 	if two:
+ 		# (one over the other: they may fill this much of the height. The ordinary view's room for it had them at 6% of it, 5 body heights apart)
+@@ -4147,6 +4173,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			_poc_zin = 0
+ 	else:
+ 		_poc_zin = 0
++	if z_sw < zg:
++		zg = z_sw   # (calm-sweep: out until the ground crosses slowly enough)
++		_poc_zin = 0
++	_poc_sweeping = z_sw < 1.0e8 and zg <= z_sw + 1.0e-6 and z_sw < _poc_pos.z   # (the goal is the sweep's and the picture is still tighter: only then does the zoom go out at the sweep's pace; the calm zoom's other moves keep their own)
+ 	var z_use: float = exp(maxf(zg, _poc_pos.z))   # (the tighter of the goal's zoom and the shown: a box that holds at both)
+ 	var W: float = vw / z_use
+ 	var H: float = vh / z_use
+@@ -4271,6 +4301,9 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	elif two:
+ 		vzm = maxf(vzm, CamParams.POC_TWO_IN)
+ 		capz = maxf(capz, CamParams.POC_TWO_IN_ACC)
++	if _poc_sweeping and err.z < 0.0:
++		vzm = maxf(vzm, CamParams.POC_SWEEP_OUT)   # (calm-sweep: out fast enough to matter, eased)
++		capz = maxf(capz, CamParams.POC_SWEEP_OUT * 6.0)
+ 	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
+ 	_poc_vel.z = clampf(_poc_vel.z, -vzm, vzm)   # (the zoom never faster than a fifth a second, but where a kept body is at his edge)
+ 	if pile_top_speed > 0.0 and not two:
+@@ -4946,6 +4979,10 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
+ var _od_shown: Array = [false, false]
+ var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
+ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
++var calm_sweep: bool = CamPlaces.piece("calmSweep")   # calm-sweep (CamParams.POC_SWEEP_*; data/camera/swing.json pieces, off on main)
++var _poc_sweeping: bool = false       # ... its cap binds this tick: the goal's zoom is the sweep's
++var _csw_vy: float = 0.0               # ... his speed up or down, smoothed, units a second
++var _csw_py: float = 1.0e18            # ... his height last tick
+ var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
+ var lunge_gentle: int = 0         # Orb's dial: the one-player calm picture's way with a lunge. 0 today; 1 the new one (docs/camera/runs/193f6d161/lunge: a roomier box, an early start toward the landing place, the start eased at CamParams.LUNGE_EASE); 2 the gentler start (LUNGE_EASE_GENTLE)
+ var _top_was: float = 0.0          # (the top speed: the picture's speed last tick, units a second)
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 52d15a1..2b164b8 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -55,8 +55,13 @@ extends SceneTree
+ ##             matches are the same with the slots swapped back (both hold their refills, as fall_flight_check's row 3), and the matches
+ ##             stay the same through the landing (after it they may part: a body stepped before the flier reads its crater a tick apart,
+ ##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
++##   sweep     calm-sweep (CamParams.POC_SWEEP_*, switched on for these rows whatever the data says): one player, seed 1 on planet 7, fights, dashes straight up to
++##             about 75 body heights, hovers, dashes down into the town and fights on (the pack is still up in the air, so the fight is a run of lunges up and down).
++##             From the landing on, the picture goes up or down faster than SWEEP_FAST heights a second on at most SWEEP_SHARE of the ticks it does with the switch off;
++##             he is never drawn under POC_SWEEP_R of the height, and never off the picture. With the switch off the governor never acts.
+ ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
+ ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
++## --sweep: the sweep rows alone.
+ ## --angle: the angle row alone; --angle-old: with the old way put back (it must fail).
+ ## --refocus: the refocus row alone; --refocus-old: with the old way put back (it must fail).
+ ## --two: the two rows alone; --two-old: the ordinary camera in the calm one's place (both must fail); --two-halves: the ordinary halves under the
+@@ -2005,6 +2010,11 @@ func _init() -> void:
+ 		return
+ 	focus_old = OS.get_cmdline_user_args().has("--refocus-old")
+ 	angle_old = OS.get_cmdline_user_args().has("--angle-old")
++	if OS.get_cmdline_user_args().has("--sweep"):
++		_sweep_rows()
++		print("pile_calm_check: sweep rows %s" % ("passed" if fails == 0 else "FAILED"))
++		quit(1 if fails > 0 else 0)
++		return
+ 	if OS.get_cmdline_user_args().has("--angle"):
+ 		_angle_row()
+ 		print("pile_calm_check: angle row %s" % ("passed" if fails == 0 else "FAILED"))
+@@ -2085,6 +2095,7 @@ func _init() -> void:
+ 	_hard_rows(rs, kept)
+ 	_refocus_row()
+ 	_angle_row()
++	_sweep_rows()
+ 	var so: Dictionary = _run(1000, "stand", kept, false, TICKS)
+ 	var sc: Dictionary = _run(1000, "stand", kept, true, TICKS)
+ 	_rows("stand 1000:", sc)
+@@ -2101,3 +2112,75 @@ func _init() -> void:
+ 	else:
+ 		print("pile_calm_check: %d of %d checks FAILED" % [fails, checks])
+ 	quit(1 if fails > 0 else 0)
++
++
++# ---- calm-sweep: a dash dive into a town and the up-and-down fight after it ----
++const SWEEP_FAST: float = 2.0    # the row counts the ticks from the landing on that the picture goes up or down faster than this, heights a second ...
++const SWEEP_SHARE: float = 0.5   # ... and with the governor they are at most this share of the switch-off run's (the landing tick itself is the dive's own follow, as fast either way)
++
++## One run: [the most the picture went up or down from the landing on, heights a second; the smallest he was drawn, of the height; ticks he was off the picture; whether the governor ever acted].
++func _sweep_run(on: bool) -> Array:
++	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1, true)
++	su["planet"] = 7
++	su["touch"] = 3
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": true}, su)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	var pad := Pad.new()
++	pad.seat = 0
++	pad.seed = 31
++	var g: SplitRig = _rig(S, true)
++	g.calm_sweep = on
++	var A = S.fighters[0]
++	var prev: SplitFrame = null
++	var landed: int = -1
++	var vmax := 0.0
++	var fast := 0
++	var rmin := 1.0
++	var off := 0
++	var acted := false
++	for t in range(1100):
++		var i: SimIntent = _intent(S, pad, t)
++		var h: float = (float(A.y) - WorldTerrain.groundY(S, A.x)) / CamParams.BODY_H
++		if not A.out and t >= 240:
++			if t < 312:
++				i = SimIntent.new()
++				i.my = 1.0
++				i.dash = true
++			elif t < 642:
++				i = SimIntent.new()
++				i.mx = 0.25
++			elif h > 1.5 and landed < 0:
++				i = SimIntent.new()
++				i.my = -1.0
++				i.dash = true
++			elif landed < 0:
++				landed = t
++		SimCore.step(S, [i, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		g.step(S, VW, VH, ev)
++		var fr: SplitFrame = g.current()
++		acted = acted or g._poc_sweeping
++		if prev != null and t >= 300 and not fr.cut:
++			rmin = minf(rmin, CamParams.BODY_H * float(fr.cam_z[0]) / VH)
++			var q: Vector2 = fr.drawn_pos(0, A.x, A.y + CamParams.CHEST, float(A.z), SimField.R)
++			if q.x < 0.0 or q.x > VW or q.y < 0.0 or q.y > VH:
++				off += 1
++			if landed >= 0:
++				var vv: float = absf(float(fr.cam_y[0]) - float(prev.cam_y[0])) * float(fr.cam_z[0]) / VH * 60.0
++				vmax = maxf(vmax, vv)
++				if vv > SWEEP_FAST:
++					fast += 1
++		prev = fr.duplicate()
++	SimCore.dispose(S)
++	return [vmax, rmin, off, acted, landed, fast]
++
++func _sweep_rows() -> void:
++	var on: Array = _sweep_run(true)
++	var no: Array = _sweep_run(false)
++	ok(int(on[4]) > 0 and int(no[5]) > 0 and float(int(on[5])) <= SWEEP_SHARE * float(int(no[5])) and float(on[1]) >= CamParams.POC_SWEEP_R - 0.002 and int(on[2]) == 0 and bool(on[3]),
++		"sweep: after a dash dive into a town (landed at tick %d), the picture went up or down faster than %.1f heights a second on %d ticks, against %d with the switch off (at most %.0f%% of them; the fastest %.2f and %.2f); he was drawn at least %.3f of the height (at least %.3f); off the picture %d ticks" % [int(on[4]), SWEEP_FAST, int(on[5]), int(no[5]), 100.0 * SWEEP_SHARE, float(on[0]), float(no[0]), float(on[1]), CamParams.POC_SWEEP_R, int(on[2])])
++	ok(not bool(no[3]), "sweep, off: with the switch off the governor never acted")
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 67c6a43..e53ba9a 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -18,7 +18,9 @@
+     "closeBrawl": true,
+     "readable": true,
+     "followThrough": true,
+-    "flightReveal": true
++    "flightReveal": true,
++    "calmSweep": false,
++    "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height"
+   },
+   "_pieces": "the camera Orb played on 9 November (A-CAMERA-01), each on at a plain start: the swing with the turning world (docs/camera/swing-view.md), the peak launch shot, the launch director (docs/camera/launch-director.md), the close brawl, the readable size, the follow-through and the flight reveal. Until A-CAMERA-01 they rode on the tile-ground start word. swingView and peakLaunch also need the globe ground drawn (render/core/main.gd): the peak shot's widest view needs the globe, so on the flat ground they stay off whatever this says",
+   "flatMode": "wide",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 6830f65..5a3b3da 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -25,7 +25,8 @@
+         "closeBrawl": { "type": "boolean" },
+         "readable": { "type": "boolean" },
+         "followThrough": { "type": "boolean" },
+-        "flightReveal": { "type": "boolean" }
++        "flightReveal": { "type": "boolean" },
++        "calmSweep": { "type": "boolean" }
+       }
+     },
+     "flatMode": { "enum": ["", "wide", "hold"] },

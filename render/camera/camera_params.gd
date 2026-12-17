@@ -651,6 +651,15 @@ const POC_PANE_BAND_IN: float = 0.05   # ... ... it comes in again when it may b
 const POC_PANE_OUT: float = 0.6      # ... ... ... and goes out at most this fast, e-folds a second
 const POC_PANE_ZIN: float = 2.0       # ... ... it comes in after wanting to for this long, s
 const POC_FOCUS_EASE: bool = true     # ... whether a jump of the goal (to a new focus, or as the zoom comes in) is eased as every other move. Off (until 2026-12-12): the jump was taken as the goal's pace, which has no limit, and the picture jolted (docs/camera/pile-on-camera.md)
+# calm-sweep (Orb's copy, 2026-12-17: a dash dive into a town and the up-and-down fight after it read 4.5 on the flash gate, the camera's own move; held, 1.5):
+# near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than POC_SWEEP_V, never drawing him
+# smaller than POC_SWEEP_R; it comes back in at the calm zoom's own pace. Switch: data/camera/swing.json pieces.calmSweep (off on main; a trial row turns it on in Orb's copy).
+const POC_SWEEP_V: float = 1.5        # ... the fastest the ground may cross the picture up or down, screen heights a second
+const POC_SWEEP_R: float = 0.048      # ... he is never drawn smaller than this for it, of the height (35 px at 720p; the halves' own sweep rule's floor)
+const POC_SWEEP_LOW: float = 20.0     # ... only within this many body heights of the ground or the sea (higher up there is little to sweep)
+const POC_SWEEP_TAU_UP: float = 0.15  # ... his speed up or down smoothed over this as it rises, s ...
+const POC_SWEEP_TAU_DOWN: float = 0.8 # ... and over this as it falls (a run of lunges holds the picture out)
+const POC_SWEEP_OUT: float = 1.5      # ... it eases out at most this fast, e-folds a second
 const POC_PITCH_EASE: bool = true     # ... whether the picture eases to an angled shot's height as the shot begins, with one player as with two. Off (until 2026-12-13): it took the jump to it as the player's own pace and went there in a few ticks
 const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
 const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s

@@ -4089,6 +4089,28 @@ static func _poc_span(dx: float, W: float, b0: float, b1: float) -> Vector2:
 ## damped (POC_OMEGA), its acceleration capped at POC_ACC of the width a second squared, more (POC_GIVE) when a kept body is near his
 ## picture's edge, and a seat is never let out (POC_HARD). Not in a split, a shot, a cut-in, the intro, the fold or a swing: there the one
 ## view is the ease's, and the follower starts again from it after.
+## calm-sweep (CamParams.POC_SWEEP_*): the log zoom at which one player's fast flight up or down, near the ground, carries the ground across his calm picture
+## no faster than POC_SWEEP_V screen heights a second, never under POC_SWEEP_R of the height for him; 1e9 (no cap) high up or going slowly. His speed up or down is
+## what he moved a tick, smoothed (up fast, down slowly, so a run of lunges holds the picture out); a set-down step of the sim isn't a flight.
+func _poc_sweep_cap(S: SimState) -> float:
+	var f = null
+	for s in range(mini(SimHorde.seats, _F.size())):
+		if _F[s] != null and not _F[s].out:
+			f = _F[s]
+			break
+	if f == null:
+		_csw_vy = 0.0
+		_csw_py = 1.0e18
+		return 1.0e9
+	var vy: float = 0.0 if _csw_py > 1.0e17 else minf(absf(float(f.y) - _csw_py) / DT, CamParams.ONSET_MAX_Y)
+	_csw_py = float(f.y)
+	_csw_vy += (vy - _csw_vy) * (1.0 - exp(-DT / (CamParams.POC_SWEEP_TAU_UP if vy > _csw_vy else CamParams.POC_SWEEP_TAU_DOWN)))
+	var h: float = (float(f.y) - maxf(WorldTerrain.groundY(S, f.x), WorldWater.SEA_LEVEL)) / CamParams.BODY_H
+	if h > CamParams.POC_SWEEP_LOW or _csw_vy < 1.0:
+		return 1.0e9
+	return log(maxf(CamParams.POC_SWEEP_V * vh / _csw_vy, CamParams.POC_SWEEP_R * vh_s / CamParams.BODY_H))
+
+
 func _poc_stage(S: SimState, mt: Vector3) -> void:
 	_poc_focus_tick(S)
 	var two: bool = _poc_two()
@@ -4132,6 +4154,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	var z_read: float = log(CamParams.R_READ * _m() * vh_s / CamParams.BODY_H * (1.0 - CamParams.REF_TIER * (tier - 1.0)))   # (never smaller than one on one's readable size: past it the focus leaves the picture)
 	if two:
 		z_read = log(CamParams.R_FLOOR * vh_s / CamParams.BODY_H)   # (two players: as small as any picture may draw one; the split opens long before)
+	var z_sw: float = _poc_sweep_cap(S) if (calm_sweep and not two) else 1.0e9   # (calm-sweep: the zoom at which the ground crosses no faster than POC_SWEEP_V)
+	_poc_sweeping = false   # (only while the cap binds, below)
+	if z_sw < 1.0e8:
+		z_read = minf(z_read, z_sw)
 	var zd: float = maxf(log(zoom_u(vw, vh, ad, dyk, tier, _m(), true)), z_read)
 	if two:
 		# (one over the other: they may fill this much of the height. The ordinary view's room for it had them at 6% of it, 5 body heights apart)
@@ -4147,6 +4173,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			_poc_zin = 0
 	else:
 		_poc_zin = 0
+	if z_sw < zg:
+		zg = z_sw   # (calm-sweep: out until the ground crosses slowly enough)
+		_poc_zin = 0
+	_poc_sweeping = z_sw < 1.0e8 and zg <= z_sw + 1.0e-6 and z_sw < _poc_pos.z   # (the goal is the sweep's and the picture is still tighter: only then does the zoom go out at the sweep's pace; the calm zoom's other moves keep their own)
 	var z_use: float = exp(maxf(zg, _poc_pos.z))   # (the tighter of the goal's zoom and the shown: a box that holds at both)
 	var W: float = vw / z_use
 	var H: float = vh / z_use
@@ -4271,6 +4301,9 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	elif two:
 		vzm = maxf(vzm, CamParams.POC_TWO_IN)
 		capz = maxf(capz, CamParams.POC_TWO_IN_ACC)
+	if _poc_sweeping and err.z < 0.0:
+		vzm = maxf(vzm, CamParams.POC_SWEEP_OUT)   # (calm-sweep: out fast enough to matter, eased)
+		capz = maxf(capz, CamParams.POC_SWEEP_OUT * 6.0)
 	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
 	_poc_vel.z = clampf(_poc_vel.z, -vzm, vzm)   # (the zoom never faster than a fifth a second, but where a kept body is at his edge)
 	if pile_top_speed > 0.0 and not two:
@@ -4946,6 +4979,10 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
 var _od_shown: Array = [false, false]
 var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
+var calm_sweep: bool = CamPlaces.piece("calmSweep")   # calm-sweep (CamParams.POC_SWEEP_*; data/camera/swing.json pieces, off on main)
+var _poc_sweeping: bool = false       # ... its cap binds this tick: the goal's zoom is the sweep's
+var _csw_vy: float = 0.0               # ... his speed up or down, smoothed, units a second
+var _csw_py: float = 1.0e18            # ... his height last tick
 var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
 var lunge_gentle: int = 0         # Orb's dial: the one-player calm picture's way with a lunge. 0 today; 1 the new one (docs/camera/runs/193f6d161/lunge: a roomier box, an early start toward the landing place, the start eased at CamParams.LUNGE_EASE); 2 the gentler start (LUNGE_EASE_GENTLE)
 var _top_was: float = 0.0          # (the top speed: the picture's speed last tick, units a second)
