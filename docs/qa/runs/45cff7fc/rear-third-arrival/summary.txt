@@ -1,0 +1,64 @@
+
+## Alone, 16 seeds (1001 to 1016), both arms
+### switch off
+run, minutes: 7.51 (7.32 to 7.62); reached wave 8: 16 of 16; runs over: [1]
+wave 8, s: median 64.1, mean 64.7, 57.7 to 75.1; 60 s or more: 15 of 16
+player 1: pack swings a minute 63.6 (62.9 to 64.1); warned a minute 23.1 (20.1 to 25.1); runs outside 3 to 7: 16 of 16
+  body lost %: median 38, mean 38.5, 35 to 44; runs under 20: 0, over 45: 0
+  held back, body-seconds a minute: 0.0 (0.0 to 0.0)
+  misses the rule causes (unwarned, judged on arrival, reason rear), a minute: 0.0 (0.0 to 0.0); runs over 6: 0 of 16; Encounter's count of touches from the rear third with no warning: 244 (rule is 0)
+blows arriving from the rear third, every outcome: 7.6 a minute per player; warned 647, not warned 268 (29%)
+blows arriving from the rear third, that touched (hit, guarded, blocked): 5.7 a minute per player; warned 493, not warned 186 (27%)
+unmatched blow events: 0
+### switch on
+run, minutes: 7.41 (7.11 to 7.81); reached wave 8: 16 of 16; runs over: [1]
+wave 8, s: median 63.4, mean 63.8, 60.0 to 68.7; 60 s or more: 16 of 16
+player 1: pack swings a minute 62.8 (62.3 to 63.6); warned a minute 5.0 (4.5 to 5.5); runs outside 3 to 7: 0 of 16
+  body lost %: median 33, mean 32.7, 29 to 36; runs under 20: 0, over 45: 0
+  held back, body-seconds a minute: 1.9 (1.4 to 2.2)
+  misses the rule causes (unwarned, judged on arrival, reason rear), a minute: 3.6 (2.5 to 4.9); runs over 6: 0 of 16; Encounter's count of touches from the rear third with no warning: 0 (rule is 0)
+longest one body was held without a break: 1.1 s; holds over 2 s: 0
+warned blows that resolved: 506; shortest warning to blow 30 ticks; under 30: 0 (Encounter's count of wind-ups planned under 30: 0)
+closest two warnings at one player: 480 ticks; closest two warned blows: 480 ticks; gap 480 (Encounter's count of too-close pairs: 0)
+at the wind-up: warned from outside the rear third 1; from inside it and not warned 0
+blows arriving from the rear third, every outcome: 4.8 a minute per player; warned 103, not warned 463 (82%)
+blows arriving from the rear third, that touched (hit, guarded, blocked): 0.7 a minute per player; warned 81, not warned 0 (0%)
+the unwarned ones (switch on): the player faced another way than at the wind-up 122; same facing, one of them had moved 341
+unmatched blow events: 0
+paired, on minus off: player 1 body lost -5.8 points (mean); wave 8 -0.9 s (mean), -1.1 (median)
+
+## Two players, 8 seeds (1001 to 1008), both arms
+### switch off
+run, minutes: 6.61 (6.38 to 6.69); reached wave 8: 8 of 8; runs over: [1]
+wave 8, s: median 53.9, mean 53.9, 50.8 to 56.6; 60 s or more: 0 of 8
+player 1: pack swings a minute 44.8 (40.6 to 48.2); warned a minute 14.6 (11.8 to 17.5); runs outside 3 to 7: 8 of 8
+  body lost %: median 18, mean 17.0, 12 to 20; runs under 20: 8, over 45: 0
+  held back, body-seconds a minute: 0.0 (0.0 to 0.0)
+  misses the rule causes (unwarned, judged on arrival, reason rear), a minute: 0.0 (0.0 to 0.0); runs over 6: 0 of 8; Encounter's count of touches from the rear third with no warning: 38 (rule is 0)
+player 2: pack swings a minute 45.4 (42.2 to 47.6); warned a minute 14.4 (11.8 to 17.2); runs outside 3 to 7: 8 of 8
+  body lost %: median 19, mean 18.5, 16 to 20; runs under 20: 7, over 45: 0
+  held back, body-seconds a minute: 0.0 (0.0 to 0.0)
+  misses the rule causes (unwarned, judged on arrival, reason rear), a minute: 0.0 (0.0 to 0.0); runs over 6: 0 of 8; Encounter's count of touches from the rear third with no warning: 46 (rule is 0)
+blows arriving from the rear third, every outcome: 3.3 a minute per player; warned 277, not warned 73 (21%)
+blows arriving from the rear third, that touched (hit, guarded, blocked): 2.5 a minute per player; warned 210, not warned 58 (22%)
+unmatched blow events: 0
+### switch on
+run, minutes: 6.54 (6.37 to 6.69); reached wave 8: 8 of 8; runs over: [1]
+wave 8, s: median 53.0, mean 53.7, 50.6 to 58.9; 60 s or more: 0 of 8
+player 1: pack swings a minute 41.9 (36.7 to 44.1); warned a minute 4.1 (3.5 to 4.6); runs outside 3 to 7: 0 of 8
+  body lost %: median 12, mean 12.9, 11 to 16; runs under 20: 8, over 45: 0
+  held back, body-seconds a minute: 1.2 (1.0 to 1.6)
+  misses the rule causes (unwarned, judged on arrival, reason rear), a minute: 1.4 (1.1 to 3.1); runs over 6: 0 of 8; Encounter's count of touches from the rear third with no warning: 0 (rule is 0)
+player 2: pack swings a minute 44.5 (41.3 to 48.0); warned a minute 4.0 (3.9 to 4.4); runs outside 3 to 7: 0 of 8
+  body lost %: median 15, mean 15.1, 11 to 18; runs under 20: 8, over 45: 0
+  held back, body-seconds a minute: 1.3 (0.8 to 1.6)
+  misses the rule causes (unwarned, judged on arrival, reason rear), a minute: 1.4 (1.2 to 1.7); runs over 6: 0 of 8; Encounter's count of touches from the rear third with no warning: 0 (rule is 0)
+longest one body was held without a break: 1.8 s; holds over 2 s: 0
+warned blows that resolved: 204; shortest warning to blow 30 ticks; under 30: 0 (Encounter's count of wind-ups planned under 30: 0)
+closest two warnings at one player: 480 ticks; closest two warned blows: 480 ticks; gap 480 (Encounter's count of too-close pairs: 0)
+at the wind-up: warned from outside the rear third 2; from inside it and not warned 0
+blows arriving from the rear third, every outcome: 1.9 a minute per player; warned 37, not warned 159 (81%)
+blows arriving from the rear third, that touched (hit, guarded, blocked): 0.3 a minute per player; warned 29, not warned 0 (0%)
+the unwarned ones (switch on): the player faced another way than at the wind-up 42; same facing, one of them had moved 117
+unmatched blow events: 0
+paired, on minus off: player 1 body lost -4.1 points (mean); wave 8 -0.2 s (mean), +0.3 (median)
