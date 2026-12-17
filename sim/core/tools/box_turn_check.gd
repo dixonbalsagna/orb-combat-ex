@@ -15,7 +15,7 @@ extends SceneTree
 ## 7. In a street lane after a swing, a fighter walking into a turned wall stops at the drawn wall (with World's box-turn-world park).
 ## Ends on the verdict line.
 
-const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3}
+const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3}   # one on one, as written: in Orb's state the data's default is a Pile-On
 const TURNS: Array = [15.0, 30.0, 45.0, 90.0, -60.0]
 const BAND: float = 3000.0          # the fight's band in depth: the buildings a fight reads
 const CORNER_TOL: float = 0.01      # of its longer side: the footprint is the map's at its centre, and across a big one far round the planet the curve bends the drawn one by a few units

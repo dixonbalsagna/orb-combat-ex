@@ -17,7 +17,7 @@ func ok(c: bool, what: String) -> void:
 ## Two human fighters, sep apart at one height, still, the well on.
 func _mk(sep: float, more: Dictionary = {}) -> SimState:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"well": true, "intro": false}
+	var su: Dictionary = {"well": true, "intro": false, "horde": false}   # one on one, as written: in Orb's state the data's default is a Pile-On
 	su.merge(more, true)
 	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, su)
 	var a = S.fighters[0]
@@ -50,7 +50,7 @@ func _step(S: SimState, mx0: float = 0.0, mx1: float = 0.0, guard0: bool = false
 
 func _data() -> void:
 	ok(SimWell.errors().is_empty(), "well.json loads: " + str(SimWell.errors()))
-	ok(not SimWell.enabled(), "the switch is off in data (main)")
+	print("the well's switch in the data: %s (main's is off; Orb's state turns it on, the trial row)" % ("on" if SimWell.enabled() else "off"))
 	ok(SimWell.drawArm({}) == SimWell.DRAW_REST and SimWell.drawArm({"wellDraw": "capped"}) == SimWell.DRAW_CAPPED \
 		and SimWell.drawArm({"wellDraw": "off"}) == SimWell.DRAW_OFF and SimWell.drawArm({"wellDraw": "nonsense"}) == SimWell.DRAW_REST,
 		"the draw's arms: the data's \"rest\", a setup's \"capped\" and \"off\", and an unknown name reads the data's")
@@ -112,7 +112,7 @@ func _data() -> void:
 
 func _run(setup_: Dictionary, ticks: int, rollAt: int = -1) -> Dictionary:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"intro": false}
+	var su: Dictionary = {"intro": false, "horde": false}
 	su.merge(setup_, true)
 	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, su)
 	var snap: NetSnapshot = null
@@ -149,6 +149,8 @@ func _run(setup_: Dictionary, ticks: int, rollAt: int = -1) -> Dictionary:
 
 
 func _switch() -> void:
+	var dataOn: bool = SimWell.enabled()
+	SimWell.on_ = false   # the data's switch held off, as on main (Orb's state turns it on): a match that says nothing follows it
 	var off: Dictionary = _run({"well": false}, 600)
 	var dflt: Dictionary = _run({}, 600)
 	ok(off.h == dflt.h and off.wel == null and dflt.wel == null, "off: the same as a match with no word of it, and no well state")
@@ -156,6 +158,10 @@ func _switch() -> void:
 	ok(off2.h == dflt.h, "off: a draw arm named with the well off changes nothing")
 	var on: Dictionary = _run({"well": true}, 600)
 	ok(on.on and on.wel != null, "on: each fighter has a well")
+	SimWell.on_ = true
+	var dOn: Dictionary = _run({}, 600)
+	SimWell.on_ = false
+	ok(dOn.on and dOn.h == on.h, "with the data's switch on, a match that says nothing is the same as one that names it on")
 	print("well: AI against AI, 600 ticks, ticks the first slot stood in the rival's well: %d" % on["in"])
 	var S := _mk(900.0)
 	_step(S)
@@ -168,6 +174,7 @@ func _switch() -> void:
 	SimCore.dispose(S)
 	ok(SimReplay.dataHash({"well": true}) != SimReplay.dataHash({"well": false}), "the replay's key folds well.json with the well on")
 	ok(SimReplay.dataHash({"well": false}) == SimReplay.dataHash({}), "... and not with it off")
+	SimWell.on_ = dataOn
 
 
 func _zones() -> void:
@@ -304,7 +311,7 @@ func _charge() -> void:
 	ok(S.fighters[0].wel.chg == 0 and S.fighters[0].wel.r == r0, "... falling back in 15 ticks once it stops (chg %d)" % S.fighters[0].wel.chg)
 	SimCore.dispose(S)
 	var N := SimCore.createSim()
-	SimCore.newMatch(N, 77, {"p1": false, "p2": false}, {"well": false, "intro": false})
+	SimCore.newMatch(N, 77, {"p1": false, "p2": false}, {"well": false, "intro": false, "horde": false})
 	SimWell.charged(N.fighters[0])
 	SimWell.sent(N.fighters[0])
 	ok(N.fighters[0].wel == null and SimWell.drawX(N, N.fighters[0]) == 0.0, "with the well off, the director's hooks are no-ops")
@@ -350,7 +357,7 @@ func _latchSnap() -> void:
 	var qt: int = int(SimWell.cfg().draw.quietTicks)
 	for c in [["capped, it misses", 2.5, false], ["capped, it's caught", 1.9, false], ["committed by his dodge", 1.0, true]]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "well": true, "wellDraw": "off"})
+		SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false, "well": true, "wellDraw": "off", "horde": false})
 		var feed: Array = []
 		for _k in range(5):
 			_snapStep(S, null, null, feed)
@@ -438,7 +445,7 @@ func _drawSlots() -> void:
 
 ## A recorded match with a human slot and the computer, replayed from its file.
 func _replay(arm: String) -> Dictionary:
-	var su: Dictionary = {"intro": false, "well": true, "wellDraw": arm}
+	var su: Dictionary = {"intro": false, "well": true, "wellDraw": arm, "horde": false}
 	var R := SimCore.createSim()
 	var rec := SimReplay.recorder(R, 63, {"p1": false, "p2": true}, su)
 	for t in range(1800):

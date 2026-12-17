@@ -60,7 +60,7 @@ func _breakCore(S: SimState, f) -> bool:
 ## A quiet match to 20 s, the rival's core broken, then 60 ticks. preTop: the act raised to its top first (three region-break beats).
 func _scene(preTop: bool = false) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"world": "arena", "intro": false})
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"world": "arena", "intro": false, "horde": false})
 	_quietSteps(S, 1200)
 	var before: Array = []
 	if preTop:
@@ -80,6 +80,7 @@ func _match(seed_: int) -> Dictionary:
 	var hub := SimInputHub.new()
 	var su: Dictionary = hub.setup().duplicate()
 	su["intro"] = false
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	su["aiLevel"] = "medium"
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, su)

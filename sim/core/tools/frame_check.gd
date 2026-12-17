@@ -56,7 +56,7 @@ func _noHover(row: Callable):
 
 
 func setup3(seed: int = 7) -> Dictionary:
-	return {"planet": seed, "touch": 1, "planetGen": 3, "intro": false}
+	return {"planet": seed, "touch": 1, "planetGen": 3, "intro": false, "horde": false}   # one on one, as written: in Orb's state the data's default is a Pile-On
 
 
 func start3(seed: int = 7) -> SimState:
@@ -107,14 +107,14 @@ func _init() -> void:
 
 func _off() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"world": "arena"})   # off a field world: the hand-made arena, named (GW1b)
+	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"world": "arena", "horde": false})   # off a field world: the hand-made arena, named (GW1b)
 	ok(S.frame == null and S.swing == null and S.bX.is_empty(), "off: no frame, no swing, no poses")
 	ok(not SimSwing.ask(S, {"deg": 30.0}), "off: a swing is refused")
 	step(S, 60)
 	ok(SimField.cur == null, "off: nothing reads the field")
 	SimCore.dispose(S)
 	var H := SimCore.createSim()
-	SimCore.newMatch(H, 5, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "arena": {"cols": 2400}, "intro": false})
+	SimCore.newMatch(H, 5, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	ok(H.frame == null, "a ring that isn't a great circle has no frame: S.base is its ground")
 	step(H, 30)
 	SimCore.dispose(H)
@@ -533,7 +533,7 @@ func _poses() -> void:
 ## A building's base is its own point's ground, its pad's, and a swing doesn't move it.
 func _bases() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	var worst: float = 0.0
 	var off: int = 0
 	var n: int = mini(S.buildings.size(), 200)
@@ -577,12 +577,12 @@ func _bases() -> void:
 ## A rush rides over the ground, and the stretch's ceiling holds over a real fight's every column, ground and sea.
 func _ceilAndRush() -> void:
 	var off := SimCore.createSim()
-	SimCore.newMatch(off, 5, {"p1": true, "p2": true}, {"world": "arena"})   # off a field world: the hand-made arena, named (GW1b)
+	SimCore.newMatch(off, 5, {"p1": true, "p2": true}, {"world": "arena", "horde": false})   # off a field world: the hand-made arena, named (GW1b)
 	ok(SimField.groundCeilAt(off, 100) == INF, "ceil: infinity off a field world")
 	SimCore.dispose(off)
 	for row in [[3, 2, 22], [7, 2, 11]]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, row[2], {"p1": true, "p2": true}, {"planet": row[0], "touch": row[1], "planetGen": 3, "intro": false})
+		SimCore.newMatch(S, row[2], {"p1": true, "p2": true}, {"planet": row[0], "touch": row[1], "planetGen": 3, "intro": false, "horde": false})
 		var under: int = 0
 		var bad: int = 0
 		var margin: float = 1.0e18
@@ -652,11 +652,12 @@ func _ceilAndRush() -> void:
 
 
 ## Camera's case: the same swing each way on the same ground takes the same ticks, a standing fighter stays on his floor down as well as up, and the rate holds to the law on the way out.
+## The well off: with it on (Orb's state) the two standing fighters drift together and move the swing's pivot, so the ticks part (245 and 250).
 func _bothWays() -> void:
 	var ticks_: Array = []
 	for way in [40.0, -40.0, 40.0, -40.0]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false, "well": false})
 		for t in range(5):
 			SimCore.step(S)
 			S.out.fx.clear()
@@ -746,7 +747,7 @@ func _waterHold() -> void:
 ## A flight aimed at a building meets its face in depth, though a swing moved it in flight.
 func _aimFollow() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": true, "p2": true}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 11, {"p1": true, "p2": true}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	var f = S.fighters[0]
 	for g in S.fighters:
 		g.y = 3000.0
@@ -853,7 +854,7 @@ func _warm() -> void:
 		d["warmN"] = n
 		d["warmB"] = b
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"planet": 12, "touch": 1, "planetGen": 3, "intro": false})
+		SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"planet": 12, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 		var out: Array = []
 		var snap: NetSnapshot = null
 		for t in range(1500):

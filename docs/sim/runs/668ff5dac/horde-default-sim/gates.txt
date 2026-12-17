@@ -1,0 +1,201 @@
+Simulation's 15 horde-default checks + fall_flight's trial scenario (docs/sim/pending/horde-default-sim), 2026-12-17.
+Trees of 668ff5dac. m: main's data. o: Orb's full state (tools/orb-state.mjs: 29 keys of 26 rows, 0 not on).
+Headless, one Godot process at a time, below normal, a new data folder each, on a PC other sessions were using; seconds are wall time here.
+Rounds: 1 = horde named + fall_flight apply(true, true) (scripts/name_horde.py.txt); 2 = the recorder matches + the switch rows (name_horde2); 3 = frame's well, flee's and the replay's seed sweeps (name_horde3).
+
+== Every run, in order (FAIL counts the FAIL lines; a negative control prints its planted FAILs and exits 0)
+imp_o: exit 0 in 13 s
+imp_m: exit 0 in 14 s
+o_brink_act: exit 0 in 64 s; FAIL 0
+o_fork: exit 0 in 112 s; FAIL 0
+o_launch_tier: exit 0 in 28 s; FAIL 0
+o_rec: exit 0 in 63 s; FAIL 0
+o_places: exit 0 in 34 s; FAIL 0
+o_size_host: exit 0 in 68 s; FAIL 0
+o_box_turn: exit 0 in 26 s; FAIL 0
+o_kick: exit 0 in 79 s; FAIL 0
+o_field_static: exit 0 in 211 s; FAIL 0
+o_well: exit 1 in 175 s; FAIL 4
+o_beam_segments: exit 1 in 57 s; FAIL 3
+o_power: exit 0 in 252 s; FAIL 0
+o_frame: exit 1 in 111 s; FAIL 2
+o_flee: exit 1 in 171 s; FAIL 2
+o_ballistic: exit 1 in 304 s; FAIL 1
+o_fall_flight: exit 0 in 523 s; FAIL 0
+o_box_turn_neg: exit 0 in 16 s; FAIL 5
+o_field_static_neg: exit 0 in 59 s; FAIL 0
+o_field_static_negceil: exit 0 in 22 s; FAIL 0
+o_fork_neg: exit 0 in 102 s; FAIL 0
+o_frame_neg: exit 0 in 15 s; FAIL 0
+o_launch_tier_neg: exit 0 in 22 s; FAIL 0
+o_power_neg: exit 0 in 110 s; FAIL 25
+o_rec_neg: exit 0 in 14 s; FAIL 0
+o_fall_flight_neg: exit 0 in 121 s; FAIL 0
+m_brink_act: exit 0 in 51 s; FAIL 0
+m_fork: exit 0 in 96 s; FAIL 0
+m_launch_tier: exit 0 in 26 s; FAIL 0
+m_rec: exit 0 in 65 s; FAIL 0
+m_places: exit 0 in 33 s; FAIL 0
+m_size_host: exit 0 in 67 s; FAIL 0
+m_box_turn: exit 0 in 26 s; FAIL 0
+m_kick: exit 0 in 77 s; FAIL 0
+m_field_static: exit 0 in 229 s; FAIL 0
+m_well: exit 0 in 184 s; FAIL 0
+m_beam_segments: exit 0 in 60 s; FAIL 0
+m_power: exit 0 in 284 s; FAIL 0
+m_frame: exit 0 in 97 s; FAIL 0
+m_flee: exit 0 in 142 s; FAIL 0
+m_ballistic: exit 0 in 248 s; FAIL 0
+m_fall_flight: exit 0 in 409 s; FAIL 0
+probe: exit 3 in 3 s; FAIL 0; script errors 4; 
+o2_well: exit 0 in 165 s; FAIL 0
+o2_beam_segments: exit 1 in 53 s; FAIL 1
+o2_ballistic: exit 0 in 275 s; FAIL 0
+m2_well: exit 0 in 162 s; FAIL 0
+m2_beam_segments: exit 0 in 51 s; FAIL 0
+m2_ballistic: exit 0 in 250 s; FAIL 0
+o3_frame: exit 0 in 100 s; FAIL 0
+o3_flee: exit 0 in 157 s; FAIL 0
+o3_beam_segments: exit 0 in 59 s; FAIL 0
+o3_frame_neg: exit 0 in 15 s; FAIL 0
+m3_frame: exit 0 in 93 s; FAIL 0
+m3_flee: exit 0 in 138 s; FAIL 0
+m3_beam_segments: exit 0 in 47 s; FAIL 0
+(probe: hz_probe.gd named a function _set, which clashes with Object._set; it did not compile and the launcher stopped it. Re-run as probe2.)
+
+== Round 1 failures in Orb's state (none on main's data)
+-- o_well
+FAIL  the switch is off in data (main)
+FAIL  off: the same as a match with no word of it, and no well state
+FAIL  off: a draw arm named with the well off changes nothing
+FAIL  ... and not with it off
+-- o_beam_segments
+FAIL  the stream is off on main (data/fight/beamseg.json enabled false); cap 60, turn 24 and 12 degrees a second
+FAIL  the stream follows the beam trial: trial on, a match with no setup key has it (true), its own false keeps it off (false); trial off, off (true), its own true on (true); the replay header reads the same (false)
+FAIL  a computer match with the stream on replays bit for bit through text (seed 71: replays, 0 stream beams)
+-- o_frame
+FAIL  both ways: the same ticks each way ([245, 250, 245, 250])
+FAILED
+-- o_flee
+FAIL  main's data has the flee rules off (vitals.json flee.enabled false)
+FAIL  SL: in the running exchange he never opens the gap, so a slip's flight never counts (0 slips, 712 ticks in an exchange, opening on 0)
+-- o_ballistic
+FAIL  8: a computer match with the model on replays bit for bit through text (0 shots ended in it)
+
+== Probe 2 (scripts/hz_probe2.gd.txt), Orb's state: each scene as is, then with one trial switch put back off
+PROBE data: well true, flee true, beamseg true, ballistic true, horde true
+PROBE slip  as is            slips 0, in exchange 712, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 8 }
+PROBE both  as is            [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE beam  as is            beams 0, stream 0, ticks 3600, beam cues { "beam_aim": 9 }
+PROBE slip  well off         slips 2, in exchange 516, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 6, "PURSUIT — TARGET SLIPS AWAY": 2 }
+PROBE both  well off         [[105, 0.0, false, true], [55, 0.0, false, true], [105, 0.0, false, true], [55, 0.0, false, true]]
+PROBE beam  well off         beams 0, stream 0, ticks 3600, beam cues { "beam_aim": 9 }
+PROBE slip  beamSeg off      slips 0, in exchange 712, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 8 }
+PROBE both  beamSeg off      [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE slip  ballistic off    slips 3, in exchange 661, opening 0, ticks 3600, attacks on him { "PURSUIT — TARGET SLIPS AWAY": 3, "PURSUIT — CAUGHT": 6 }
+PROBE both  ballistic off    [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE beam  ballistic off    beams 3, stream 3, ticks 3600, beam cues { "beam_aim": 9, "beam_stage": 3, "beam_fire": 3, "beam_coming": 3, "beam_touch": 2, "beam_inside": 72 }
+PROBE slip  grab charge off  slips 1, in exchange 658, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 7, "PURSUIT — TARGET SLIPS AWAY": 1 }
+PROBE both  grab charge off  [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE beam  grab charge off  beams 0, stream 0, ticks 3600, beam cues { "beam_aim": 3 }
+PROBE slip  beam trial off   slips 0, in exchange 656, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 7, "RIVAL.SIG over ocean (HORIZON CLEAVE)": 1 }
+PROBE both  beam trial off   [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE beam  beam trial off   beams 1, stream 0, ticks 3600, beam cues { "beam_charge": 2, "beam_shove": 1, "beam_window": 2, "beam_fire": 1 }
+PROBE slip  landmark off     slips 0, in exchange 712, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 8 }
+PROBE both  landmark off     [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE beam  landmark off     beams 0, stream 0, ticks 3600, beam cues { "beam_aim": 9 }
+PROBE slip  own ending off   slips 0, in exchange 712, opening 0, ticks 3600, attacks on him { "PURSUIT — CAUGHT": 8 }
+PROBE both  own ending off   [[103, 21.6, true, true], [55, 9.4, true, true], [103, 21.6, true, true], [55, 9.4, true, true]]
+PROBE beam  own ending off   beams 0, stream 0, ticks 3600, beam cues { "beam_aim": 9 }
+PROBE both  flee off         [[103, 21.6, true, false], [55, 9.4, true, false], [103, 21.6, true, false], [55, 9.4, true, false]]
+PROBE beam  flee off         beams 0, stream 0, ticks 3600, beam cues { "beam_aim": 9 }
+
+== Probe 3 (scripts/hz_probe3.gd.txt), Orb's state: frame's both-ways swing as the check runs it (openingHoverDy 0): [ticks, moved x, moved y, well, flee]; the seed sweeps: slip [slips, caught], beam [beams, stream]
+PROBE3 both  as is              [[245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true], [245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true]]
+PROBE3 both  well off           [[258, 0.0, 117.5, false, true], [258, 0.0, 25.6, false, true], [258, 0.0, 117.5, false, true], [258, 0.0, 25.6, false, true]]
+PROBE3 both  flee off           [[245, 73.3, 111.5, true, false], [250, 36.8, 20.0, true, false], [245, 73.3, 111.5, true, false], [250, 36.8, 20.0, true, false]]
+PROBE3 both  well and flee off  [[258, 0.0, 117.5, false, false], [258, 0.0, 25.6, false, false], [258, 0.0, 117.5, false, false], [258, 0.0, 25.6, false, false]]
+PROBE3 both  beamSeg off        [[245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true], [245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true]]
+PROBE3 both  ballistic off      [[245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true], [245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true]]
+PROBE3 both  grab charge off    [[245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true], [245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true]]
+PROBE3 both  beam trial off     [[245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true], [245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true]]
+PROBE3 both  landmark off       [[245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true], [245, 73.3, 111.5, true, true], [250, 36.8, 20.0, true, true]]
+PROBE3 slip  seed 47: [0, 8]
+PROBE3 slip  seed 48: [2, 8]
+PROBE3 slip  seed 49: [1, 7]
+PROBE3 slip  seed 50: [1, 8]
+PROBE3 slip  seed 51: [2, 6]
+PROBE3 slip  seed 52: [3, 8]
+PROBE3 slip  seed 53: [1, 6]
+PROBE3 slip  seed 54: [4, 3]
+PROBE3 beam  seed 71: [0, 0]
+PROBE3 beam  seed 72: [2, 2]
+PROBE3 beam  seed 73: [2, 2]
+PROBE3 beam  seed 74: [1, 1]
+PROBE3 beam  seed 75: [2, 2]
+PROBE3 beam  seed 76: [0, 0]
+PROBE3 beam  seed 77: [2, 2]
+PROBE3 beam  seed 78: [1, 1]
+
+== The final rows that changed, in both states
+-- o3_flee
+ok    SL: in the running exchange he never opens the gap, so a slip's flight never counts (2 slips, 1441 ticks in an exchange, opening on 0; seeds [47, 48])
+-- m3_flee
+ok    SL: in the running exchange he never opens the gap, so a slip's flight never counts (2 slips, 731 ticks in an exchange, opening on 0; seeds [47])
+-- o3_beam_segments
+the stream's own switch in the data: on (main's is off; Orb's state turns it on, the trial row); cap 60, turn 24 and 12 degrees a second
+ok    a computer match with the stream on replays bit for bit through text (seed 71: replays, 0 stream beams; seed 72: replays, 2 stream beams)
+-- m3_beam_segments
+the stream's own switch in the data: off (main's is off; Orb's state turns it on, the trial row); cap 60, turn 24 and 12 degrees a second
+ok    a computer match with the stream on replays bit for bit through text (seed 71: replays, 1 stream beams)
+-- o3_frame
+both ways: [258, 258, 258, 258] ticks
+-- m3_frame
+both ways: [258, 258, 258, 258] ticks
+-- o2_well
+the well's switch in the data: on (main's is off; Orb's state turns it on, the trial row)
+-- m2_well
+the well's switch in the data: off (main's is off; Orb's state turns it on, the trial row)
+-- o_fall_flight
+ok    trial: 1 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "SMASH ACROSS": 1 }; 0 craters); the whole match byte for byte to the landing in 1
+-- m_fall_flight
+ok    trial: 1 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans { "SMASH ACROSS": 1 }; 0 craters); the whole match byte for byte to the landing in 1
+
+== Final verdict lines (the last run of each check with its final code)
+o_brink_act        BRINK ACT: 0 check(s) failed
+o_fork             FORK: 0 check(s) failed
+o_launch_tier      LAUNCH TIER: 0 check(s) failed
+o_rec              REC: 0 check(s) failed
+o_places           PLACES: 0 check(s) failed
+o_size_host        SIZE HOST: 0 check(s) failed
+o_box_turn         BOX TURN: 0 check(s) failed
+o_kick             KICK: 0 check(s) failed
+o_field_static     FIELDSTATIC: 0 check(s) failed
+o2_well            WELL: 0 check(s) failed
+o3_beam_segments   BEAM SEGMENTS: 0 check(s) failed
+o_power            POWER: 0 check(s) failed
+o3_frame           PASS
+o3_flee            FLEE: 0 check(s) failed
+o2_ballistic       BALLISTIC: 0 check(s) failed
+o_fall_flight      FALL FLIGHT: 0 check(s) failed
+m_brink_act        BRINK ACT: 0 check(s) failed
+m_fork             FORK: 0 check(s) failed
+m_launch_tier      LAUNCH TIER: 0 check(s) failed
+m_rec              REC: 0 check(s) failed
+m_places           PLACES: 0 check(s) failed
+m_size_host        SIZE HOST: 0 check(s) failed
+m_box_turn         BOX TURN: 0 check(s) failed
+m_kick             KICK: 0 check(s) failed
+m_field_static     FIELDSTATIC: 0 check(s) failed
+m2_well            WELL: 0 check(s) failed
+m3_beam_segments   BEAM SEGMENTS: 0 check(s) failed
+m_power            POWER: 0 check(s) failed
+m3_frame           PASS
+m3_flee            FLEE: 0 check(s) failed
+m2_ballistic       BALLISTIC: 0 check(s) failed
+m_fall_flight      FALL FLIGHT: 0 check(s) failed
+
+== The lint (the m tree, its .gd files tracked in a scratch index so git ls-files lists them as the repo does: 1033 both)
+before --write: horde-default lint ok: 50 of 366 scripts miss, all in the baseline (65); 15 baseline entries are clean now
+after --write, final files: horde-default lint ok: 50 of 366 scripts miss, all in the baseline (50); 0 baseline entries are clean now
+self-test: horde-default lint self-test ok: 16 checks

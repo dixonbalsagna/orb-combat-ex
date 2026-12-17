@@ -29,7 +29,7 @@ func _one(planet: int, touch: int, everywhere: int, negative: bool) -> int:
 	WorldPlanet.forget()
 	WorldField.bakeStep(WorldField.of(WorldPlanet.make(planet)), 1 << 40)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3, "horde": false})
 	var bad: int = 0
 	var n: int = 0
 	var sumNear: int = 0
@@ -93,7 +93,7 @@ func _init() -> void:
 		# the break: an empty coarse grid. A big record is then missing from the read
 		var S := SimCore.createSim()
 		WorldPlan.everywhereOverride = 1
-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3})
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 3, "planetGen": 3, "horde": false})
 		WorldWaterRec.near(S, 1.0, 0.0, 0.0)
 		var ent: Dictionary = WorldWaterRec._index(S)
 		ent.bgrid.clear()   # World's coarse grid ...

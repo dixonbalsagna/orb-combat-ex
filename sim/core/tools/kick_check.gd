@@ -13,7 +13,7 @@ func ok(c: bool, what: String) -> void:
 
 func _mk(sep: float, on: bool = true, more: Dictionary = {}) -> SimState:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"kick": on, "intro": false}
+	var su: Dictionary = {"kick": on, "intro": false, "horde": false}   # one on one, as written: in Orb's state the data's default is a Pile-On
 	su.merge(more)
 	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, su)
 	var a = S.fighters[0]
@@ -69,7 +69,7 @@ func _keep() -> void:
 	var run := func(keep: bool, sep: float, dir: float) -> Array:
 		SimKick.keepTop = keep
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"kick": true, "intro": false, "dash": false})   # keepTop against the traversal's old fall: that ramp exists only with the dash at any range off (power.json's dash, on in the data since A1)
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"kick": true, "intro": false, "dash": false, "horde": false})   # keepTop against the traversal's old fall: that ramp exists only with the dash at any range off (power.json's dash, on in the data since A1)
 		var f = S.fighters[0]
 		var o = S.fighters[1]
 		f.x = 40000.0
@@ -238,7 +238,7 @@ func _noInvul() -> void:
 ## AI fights with the kick on: flat-out flights, kicks and plants all through.
 func _run(on, ticks: int, rollAt: int = -1) -> Dictionary:
 	var S := SimCore.createSim()
-	var setup: Dictionary = {"intro": false}
+	var setup: Dictionary = {"intro": false, "horde": false}
 	if on != null:
 		setup["kick"] = on
 	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, setup)
@@ -278,7 +278,7 @@ func _run(on, ticks: int, rollAt: int = -1) -> Dictionary:
 ## A pad's flips: flat out, the stick over one way then the other, and let go now and then. The rival keeps still.
 func _flips() -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"kick": true, "intro": false})
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"kick": true, "intro": false, "horde": false})
 	var stick := func(t: int) -> Array:
 		var a := SimIntent.new()
 		var b := SimIntent.new()
@@ -344,7 +344,7 @@ func _whole() -> void:
 func _init() -> void:
 	ok(SimKick.errors().is_empty(), "the data loads: %s" % str(SimKick.errors()))
 	var N := SimCore.createSim()
-	SimCore.newMatch(N, 5, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(N, 5, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 	ok(N.kickOn == SimKick.enabled(), "a match with no word takes the data's switch (%s)" % str(SimKick.enabled()))   # off on main, on in the 9 November data
 	SimCore.dispose(N)
 	ok(not SimKick.overOn, "the overspeed's switch is off")

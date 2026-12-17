@@ -42,7 +42,7 @@ func _ok(cond: bool, what: String) -> void:
 
 func _sim(seed: int = 41) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"world": "arena", "intro": false})
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"world": "arena", "intro": false, "horde": false})
 	return S
 
 
@@ -328,6 +328,7 @@ func _hubMatch(slots: Array, extra: Dictionary = {}) -> Array:
 	var su: Dictionary = hub.setup()
 	su["intro"] = false
 	su["world"] = "arena"
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	if not slots.is_empty():
 		su["slots"] = slots
 	for k in extra:
@@ -784,7 +785,7 @@ func _batch() -> void:
 			break
 		matches += 1
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"intro": false})
+		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"intro": false, "horde": false})
 		var last: Dictionary = {}
 		for t in range(3000):
 			SimCore.step(S)
@@ -1259,7 +1260,7 @@ func _row7() -> void:
 
 func _row8() -> void:
 	var R := SimCore.createSim()
-	var rec := SimReplay.recorder(R, 61, {"p1": true, "p2": true}, {"world": "arena"})
+	var rec := SimReplay.recorder(R, 61, {"p1": true, "p2": true}, {"world": "arena", "horde": false})
 	var ended: int = 0
 	for t in range(3000):
 		rec.step([null, null])

@@ -18,8 +18,10 @@ func near(a: float, b: float, by: float) -> bool:
 
 
 func _new(su: Dictionary, ai: bool = false, seed: int = 77) -> SimState:
+	var one: Dictionary = su.duplicate()
+	one["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, su)
+	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, one)
 	return S
 
 

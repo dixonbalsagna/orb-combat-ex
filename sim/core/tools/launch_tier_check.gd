@@ -28,7 +28,7 @@ func _sends(tier0: float, tierUp: float) -> Array:
 	var after: float = 0.0
 	for k in range(8):
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 31 + k, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+		SimCore.newMatch(S, 31 + k, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": false})
 		for i in range(30):
 			SimCore.step(S)
 		var A = S.fighters[0]

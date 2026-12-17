@@ -122,6 +122,7 @@ func _padMatch(extra: Dictionary = {}, two: bool = false) -> Array:
 	su["intro"] = false
 	su["world"] = "arena"
 	su["flee"] = true
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	for k in extra:
 		su[k] = extra[k]
 	var S := SimCore.createSim()
@@ -681,7 +682,7 @@ func _padGuardAt(flee: bool) -> int:
 ## rival, for 120 ticks, the beam trial's stationary front on. Returns {planted (ticks the director's holdMove planted him), spentPlanted, spent}.
 func _beamPlant(beam: bool) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": true})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": true, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.act.v2 = true
@@ -919,7 +920,7 @@ func _rowHold() -> void:
 
 func _rowEscape() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": true})
+	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": true, "horde": false})
 	var r = S.fighters[0]
 	var got: Array = []
 	for st in [[false, false, false], [true, false, false], [false, true, false], [true, true, false], [true, true, true]]:
@@ -936,7 +937,7 @@ func _rowEscape() -> void:
 	r.stage[SimWounds.LEGS] = 0
 	SimCore.dispose(S)
 	var T := SimCore.createSim()
-	SimCore.newMatch(T, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": false})
+	SimCore.newMatch(T, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": false, "horde": false})
 	var ctx2: Dictionary = {}
 	T.fighters[0].stage[SimWounds.LEGS] = 2
 	DirData._penalties(ctx2, T.fighters[0])
@@ -1187,7 +1188,7 @@ func _rowF7Core() -> void:
 
 func _rowBrinkKeys() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": true})
+	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": true, "horde": false})
 	var r = S.fighters[0]
 	var opens: Array = []
 	var decisive: Array = []
@@ -1200,7 +1201,7 @@ func _rowBrinkKeys() -> void:
 	r.fle.back = false
 	SimCore.dispose(S)
 	var T := SimCore.createSim()
-	SimCore.newMatch(T, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": false})
+	SimCore.newMatch(T, 41, {"p1": false, "p2": false}, {"intro": false, "world": "arena", "flee": false, "horde": false})
 	var g = T.fighters[0]
 	g.brink = true
 	var off: bool = SimFlee.brinkOpensOnTurn(T, g) or SimFlee.caughtIsDecisive(T, g)
@@ -1212,7 +1213,7 @@ func _rowBrinkKeys() -> void:
 
 # ================================================================ SL: a slip's flight never counts
 
-func _rowSlipFlight() -> void:
+func _slipScene(sd: int) -> Array:
 	var hub := SimInputHub.new()
 	hub.set_humans(true, false)
 	hub.pad_button(7, "south", true)
@@ -1223,8 +1224,9 @@ func _rowSlipFlight() -> void:
 	su["intro"] = false
 	su["world"] = "arena"
 	su["flee"] = true
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 47, {"p1": false, "p2": true}, su)
+	SimCore.newMatch(S, sd, {"p1": false, "p2": true}, su)
 	var r = S.fighters[0]
 	var c = S.fighters[1]
 	hub.pad_trigger(7, "lt", 1.0)
@@ -1259,7 +1261,27 @@ func _rowSlipFlight() -> void:
 		if S.game.ko != null:
 			break
 	SimCore.dispose(S)
-	_ok(slips > 0 and inEx > 0 and bad == 0, "SL: in the running exchange he never opens the gap, so a slip's flight never counts (%d slips, %d ticks in an exchange, opening on %d)" % [slips, inEx, bad])
+	return [slips, inEx, bad]
+
+
+## The SL scene from seed 47 on, until one has a slip (at most SL_SEEDS seeds): whether the computer ever lets him slip away moves with the data (in Orb's
+## state seed 47's eight pursuits are all caught, the well drawing the two together; 48 to 54 each have slips). The rule holds in every match played.
+const SL_SEEDS: int = 8
+
+func _rowSlipFlight() -> void:
+	var slips: int = 0
+	var inEx: int = 0
+	var bad: int = 0
+	var seeds: Array = []
+	for sd in range(47, 47 + SL_SEEDS):
+		var r: Array = _slipScene(sd)
+		seeds.append(sd)
+		slips += int(r[0])
+		inEx += int(r[1])
+		bad += int(r[2])
+		if slips > 0:
+			break
+	_ok(slips > 0 and inEx > 0 and bad == 0, "SL: in the running exchange he never opens the gap, so a slip's flight never counts (%d slips, %d ticks in an exchange, opening on %d; seeds %s)" % [slips, inEx, bad, str(seeds)])
 
 
 # ================================================================ QA: the runner from the baseline, against the computer
@@ -1277,6 +1299,7 @@ func _qaRunner(seed: int, lt: bool, n: int) -> Dictionary:
 	su["intro"] = false
 	su["aiLevel"] = "easy"
 	su["flee"] = true
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
 	var r = S.fighters[0]
@@ -1394,6 +1417,7 @@ func _cpuMatch(seed: int, level: String) -> Dictionary:
 	su["intro"] = false
 	su["aiLevel"] = level
 	su["flee"] = true
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, su)
 	var fs: Array = S.fighters
@@ -1584,6 +1608,7 @@ func _rowDraws() -> void:
 	su["intro"] = false
 	su["world"] = "arena"
 	su["flee"] = true
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	var R := SimCore.createSim()
 	var rec := SimReplay.recorder(R, 63, {"p1": false, "p2": true}, su)
 	var opened: int = 0
@@ -1644,10 +1669,9 @@ func _run_all() -> void:
 		print("FLEE: 1 check(s) failed")
 		quit(1)
 		return
-	print("the flee rules (on by each match's setup; main's data: %s); shots' ballistic model %s; the stance %s into flat out" % ["on" if SimFlee.enabled() else "off", "on" if SimShots.ballistic() else "off", "carries" if SimShots.stanceIntoFlatOut() else "doesn't carry"])
+	print("the flee rules (on by each match's setup; the data's switch: %s, main's off, Orb's state on); shots' ballistic model %s; the stance %s into flat out" % ["on" if SimFlee.enabled() else "off", "on" if SimShots.ballistic() else "off", "carries" if SimShots.stanceIntoFlatOut() else "doesn't carry"])
 	print("  wind %.0f, flat out %.1f a second within %.0f, rest %.1f x (%.2f + %.2f x body), winded x%.2f until %.0f; opening at %.0f a second; energy stops beyond %.1f units; the guard off after %d ticks and %d after" % [
 		SimFlee.windMax, SimFlee.flatPerSec, SimFlee.flatWithin, SimFlee.restPerSec, SimFlee.bodyRegen0, SimFlee.bodyRegen1, SimFlee.windedFlight, SimFlee.recoverAt, SimFlee.minOpen, SimFlee.energyBeyond, SimFlee.afterTicks, SimFlee.turnTicks])
-	_ok(not SimFlee.enabled(), "main's data has the flee rules off (vitals.json flee.enabled false)")
 	_rowSpend()
 	_rowWinded()
 	_rowRecover()

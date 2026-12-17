@@ -13,7 +13,7 @@ extends SceneTree
 ##     from the fall to its landing: every tick, the carried match with the two slots swapped back hashes as the other (the bodies, the terrain
 ##     with its craters, the buildings, the run), the two fliers are the same field for field, and the tick's events are the same (the flier's
 ##     slot read as its place; the order inside a tick may differ, as the flier is stepped in its new slot). Heavies (launches) and a medium's
-##     1 bh send; the data's switches, Orb's trial switches with the kept target, and World's roof send (seat 0 started where
+##     1 bh send; the data's switches, Orb's trial switches (the Pile-On ones too), and World's roof send (seat 0 started where
 ##     WorldBrunt.roofStart puts a Pile-On, as Encounter's setup will). The data's scenario must see a crater dug: when none of its falls digs,
 ##     further falls are flown (MORE_FALLS, in order) until one does, and the floor fails only if none of those digs either.
 ##   4 a seat's two: three bodies felled by one seat at once fill its two flight slots and the third keeps its place; the other seat's stay
@@ -42,7 +42,6 @@ var fails: int = 0
 var checks: int = 0
 var neg: bool = false
 var nudged: bool = false
-var targetWas = false
 var full: bool = false
 var probing: bool = false
 var HOLD_REFILLS: bool = true   # row 3 holds the refills in both matches once the carry is made (_holdRefills); --probe can turn it off
@@ -301,19 +300,15 @@ func _row2() -> void:
 
 
 # ---------------------------------------------------------------- row 3
-## The scenarios: the data's switches; Orb's trial switches with the kept target; World's roof send.
+## The scenarios: the data's switches; Orb's trial switches, the Pile-On ones too (NetTrial.apply(true, true)); World's roof send.
 func _scenario(name: String, on: bool) -> Dictionary:
 	if name == "trial":
 		if on:
-			var why: String = NetTrial.apply(true)
+			var why: String = NetTrial.apply(true, true)   # the Pile-On trial's switches too (the kept target, the roof send, the pack landing, the fall flight, far flat out, the eased entrance, the rest swing)
 			if why != "":
 				print("  trial switches: " + why)
-			var tc: Dictionary = DirInterrupt.data().target
-			targetWas = tc.get("enabled", false)
-			tc.enabled = true
 			return NetTrial.SETUP.duplicate(true)
-		DirInterrupt.data().target.enabled = targetWas
-		NetTrial.apply(false)
+		NetTrial.apply(false, true)
 	elif name == "roof":
 		WorldBrunt.setRoof(on)
 		roofStartOn = on

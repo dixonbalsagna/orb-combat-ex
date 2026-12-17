@@ -1,0 +1,149 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-17): frame_check's both-ways swing as the check runs it (inside _noHover: WorldPlanet.cfg's
+## openingHoverDy 0), with "horde": false, in Orb's full state, and with one per-match or global trial switch put back off at a time.
+## Each way: ticks, how far fighter 0 moved in x and in y, and the well/flee flags.
+
+const VARIANTS: Array = ["as is", "well off", "flee off", "well and flee off", "beamSeg off", "ballistic off", "grab charge off", "beam trial off", "landmark off"]
+
+
+func _variant(v: String, on: bool) -> Dictionary:
+	var f: int = 0 if on else -1
+	match v:
+		"well off":
+			return {"well": false} if on else {}
+		"flee off":
+			return {"flee": false} if on else {}
+		"well and flee off":
+			return {"well": false, "flee": false} if on else {}
+		"beamSeg off":
+			return {"beamSeg": false} if on else {}
+		"ballistic off":
+			SimShots.ballistic()
+			SimShots.ballisticOverride = f
+		"grab charge off":
+			DirInterrupt.setGrabChargeForce(f)
+		"beam trial off":
+			DirBeamSpace.setForce(f)
+		"landmark off":
+			DirSwing.setLmForce(f)
+	return {}
+
+
+func _both(extra: Dictionary) -> Array:
+	var cfg: Dictionary = WorldPlanet.cfg()
+	var had: bool = cfg.has("openingHoverDy")
+	var was = cfg.get("openingHoverDy", 0.0)
+	cfg["openingHoverDy"] = 0.0
+	var ticks_: Array = []
+	for way in [40.0, -40.0, 40.0, -40.0]:
+		var S := SimCore.createSim()
+		var su: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false}
+		su.merge(extra, true)
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, su)
+		for t in range(5):
+			SimCore.step(S)
+			S.out.fx.clear()
+			S.out.feed.clear()
+		var a = S.fighters[0]
+		var ax: float = a.x
+		var ay: float = a.y
+		SimSwing.ask(S, {"deg": way, "cause": "launch"})
+		var n: int = 0
+		var mx: float = 0.0
+		var my: float = 0.0
+		while S.swing.active and n < 3000:
+			SimCore.step(S)
+			S.out.fx.clear()
+			S.out.feed.clear()
+			n += 1
+			mx = maxf(mx, absf(SimWrap.sdx(ax, a.x)))
+			my = maxf(my, absf(a.y - ay))
+		ticks_.append([n, snappedf(mx, 0.1), snappedf(my, 0.1), S.wellOn, S.fleeOn])
+		SimCore.dispose(S)
+	if had:
+		cfg["openingHoverDy"] = was
+	else:
+		cfg.erase("openingHoverDy")
+	return ticks_
+
+
+## flee_check's SL scene on seed sd (as there: a pad runner flat out away from the computer, the flee rules on), as is.
+func _slip(sd: int) -> Array:
+	var hub := SimInputHub.new()
+	hub.set_humans(true, false)
+	hub.pad_button(7, "south", true)
+	hub.pad_button(7, "south", false)
+	hub.take_joins()
+	hub.set_humans(true, false)
+	var su: Dictionary = hub.setup()
+	su["intro"] = false
+	su["world"] = "arena"
+	su["flee"] = true
+	su["horde"] = false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, sd, {"p1": false, "p2": true}, su)
+	var r = S.fighters[0]
+	var c = S.fighters[1]
+	hub.pad_trigger(7, "lt", 1.0)
+	var slips: int = 0
+	var caught: int = 0
+	for t in range(3600):
+		hub.pad_stick(7, -signf(SimWrap.sdx(r.x, c.x)), 0.0)
+		var pausing: bool = S.pause.left > 0
+		var live: bool = SimCore.step(S, [hub.intent(0), null])
+		if live:
+			hub.consumed()
+		elif pausing:
+			if S.pause.left > 0:
+				hub.drop_edges()
+			else:
+				hub.resume()
+		if live:
+			for e in S.out.fx:
+				if e.type == "attack" and int(e.target) == 0:
+					if String(e.template).contains("SLIPS"):
+						slips += 1
+					elif String(e.template).contains("CAUGHT"):
+						caught += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if S.game.ko != null:
+			break
+	SimCore.dispose(S)
+	return [slips, caught]
+
+
+## beam_segments_check's computer match on seed sd, as is: beams fired, stream ones.
+func _stream(sd: int) -> Array:
+	var R := SimCore.createSim()
+	SimCore.newMatch(R, sd, {"p1": true, "p2": true}, {"world": "arena", "intro": false, "beamSeg": true, "horde": false})
+	var ids := {}
+	var seg: int = 0
+	for t in range(3600):
+		SimCore.step(R, [null, null])
+		for b in R.beams:
+			if not ids.has(b.get_instance_id()):
+				ids[b.get_instance_id()] = true
+				if b.segOn:
+					seg += 1
+		R.out.fx.clear()
+		R.out.feed.clear()
+		if R.game.ko != null and R.game.koT > 3.0:
+			break
+	SimCore.dispose(R)
+	return [ids.size(), seg]
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	for v in VARIANTS:
+		var ex: Dictionary = _variant(v, true)
+		print("PROBE3 both  %-18s %s" % [v, str(_both(ex))])
+		_variant(v, false)
+	for sd in range(47, 55):
+		print("PROBE3 slip  seed %d: %s" % [sd, str(_slip(sd))])
+	DirBeamSpace.setForce(1)   # as the check has it at its replay row (the row before it forces the trial on)
+	for sd in range(71, 79):
+		print("PROBE3 beam  seed %d: %s" % [sd, str(_stream(sd))])
+	DirBeamSpace.setForce(-1)
+	quit(0)

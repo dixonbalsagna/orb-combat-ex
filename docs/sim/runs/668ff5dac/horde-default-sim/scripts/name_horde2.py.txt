@@ -1,0 +1,80 @@
+import sys, pathlib
+# name_horde2.py <tree>: after name_horde.py. (1) The three recorded matches (SimReplay.recorder, which the lint doesn't count as a start) name
+# "horde": false too. (2) The rows that read a data switch Orb's state turns on (the well, the beam stream, the flee rules) hold it as on main,
+# or print it, instead of asserting main's value.
+T = pathlib.Path(sys.argv[1]) / "sim/core/tools"
+
+def load(name):
+    p = T / name
+    s = p.read_bytes().decode("utf-8")
+    assert "\r" not in s, name
+    return p, s
+
+def rep(s, a, b, n=1, name=""):
+    c = s.count(a)
+    assert c == n, "%s: %r found %d times, want %d" % (name, a[:70], c, n)
+    return s.replace(a, b)
+
+files = {}
+
+# ballistic: row 8's recorded match
+p, s = load("ballistic_check.gd")
+s = rep(s, 'var rec := SimReplay.recorder(R, 61, {"p1": true, "p2": true}, {"world": "arena"})',
+        'var rec := SimReplay.recorder(R, 61, {"p1": true, "p2": true}, {"world": "arena", "horde": false})', name=p.name)
+files[p] = s
+
+# beam_segments: the recorded matches; the stream's data switch held off where a row is about main's default
+p, s = load("beam_segments_check.gd")
+s = rep(s, 'var rec := SimReplay.recorder(R, seed, {"p1": true, "p2": true}, {"world": "arena", "intro": false, "beamSeg": true})',
+        'var rec := SimReplay.recorder(R, seed, {"p1": true, "p2": true}, {"world": "arena", "intro": false, "beamSeg": true, "horde": false})', name=p.name)
+s = rep(s, '''func _followsTrial() -> void:
+	var got: Array = []
+''', '''func _followsTrial() -> void:
+	var dataOn: bool = SimBeamSeg.enabled()   # (loads the data first)
+	SimBeamSeg.on_ = false   # the stream's own switch held off, as on main: in Orb's state its trial row turns it on, and a match then has it whatever the beam trial says
+	var got: Array = []
+''', name=p.name)
+s = rep(s, '''	var hSeg: String = str(SimReplay.dataHash({"intro": false, "beamSeg": true}))
+''', '''	var hSeg: String = str(SimReplay.dataHash({"intro": false, "beamSeg": true}))
+	SimBeamSeg.on_ = dataOn
+''', name=p.name)
+s = rep(s, '''	ok(not SimBeamSeg.enabled(), "the stream is off on main (data/fight/beamseg.json enabled false); cap %d, turn %.0f and %.0f degrees a second" % [SimBeamSeg.maxSeg, SimBeamSeg.turnPlain, SimBeamSeg.turnTop])''',
+        '''	print("the stream's own switch in the data: %s (main's is off; Orb's state turns it on, the trial row); cap %d, turn %.0f and %.0f degrees a second" % ["on" if SimBeamSeg.enabled() else "off", SimBeamSeg.maxSeg, SimBeamSeg.turnPlain, SimBeamSeg.turnTop])''', name=p.name)
+files[p] = s
+
+# well: the recorded match; the switch rows hold the data's switch off (a setup that says nothing follows it), then on, then put it back
+p, s = load("well_check.gd")
+s = rep(s, 'var su: Dictionary = {"intro": false, "well": true, "wellDraw": arm}', 'var su: Dictionary = {"intro": false, "well": true, "wellDraw": arm, "horde": false}', name=p.name)
+s = rep(s, '''	ok(not SimWell.enabled(), "the switch is off in data (main)")
+''', '''	print("the well's switch in the data: %s (main's is off; Orb's state turns it on, the trial row)" % ("on" if SimWell.enabled() else "off"))
+''', name=p.name)
+s = rep(s, '''func _switch() -> void:
+	var off: Dictionary = _run({"well": false}, 600)
+''', '''func _switch() -> void:
+	var dataOn: bool = SimWell.enabled()
+	SimWell.on_ = false   # the data's switch held off, as on main (Orb's state turns it on): a match that says nothing follows it
+	var off: Dictionary = _run({"well": false}, 600)
+''', name=p.name)
+s = rep(s, '''	ok(on.on and on.wel != null, "on: each fighter has a well")
+''', '''	ok(on.on and on.wel != null, "on: each fighter has a well")
+	SimWell.on_ = true
+	var dOn: Dictionary = _run({}, 600)
+	SimWell.on_ = false
+	ok(dOn.on and dOn.h == on.h, "with the data's switch on, a match that says nothing is the same as one that names it on")
+''', name=p.name)
+s = rep(s, '''	ok(SimReplay.dataHash({"well": false}) == SimReplay.dataHash({}), "... and not with it off")
+''', '''	ok(SimReplay.dataHash({"well": false}) == SimReplay.dataHash({}), "... and not with it off")
+	SimWell.on_ = dataOn
+''', name=p.name)
+files[p] = s
+
+# flee: the data's switch is printed (the line above it), not asserted
+p, s = load("flee_check.gd")
+s = rep(s, '''	_ok(not SimFlee.enabled(), "main's data has the flee rules off (vitals.json flee.enabled false)")
+''', '', name=p.name)
+s = rep(s, 'print("the flee rules (on by each match\'s setup; main\'s data: %s);', 'print("the flee rules (on by each match\'s setup; the data\'s switch: %s, main\'s off, Orb\'s state on);', name=p.name)
+files[p] = s
+
+for p, s in files.items():
+    p.write_bytes(s.encode("utf-8"))
+print("edited %d files" % len(files))

@@ -41,8 +41,10 @@ func _oldOpening(row: Callable):
 
 
 func _new(world: Dictionary) -> SimState:
+	var su: Dictionary = world.duplicate()
+	su["horde"] = false   # one on one, as written: in Orb's state the data's default is a Pile-On
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, world)
+	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, su)
 	return S
 
 
@@ -61,7 +63,7 @@ func _tableReady(S: SimState) -> bool:
 func _ceilFlat() -> Array:
 	var was: bool = WorldCraters.globeFlatten()
 	WorldCraters.setFlatten(true)
-	var fd: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+	var fd: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
 	var S0 := SimCore.createSim()
 	SimCore.newMatch(S0, 77, {"p1": false, "p2": false}, fd)
 	var cands: Array = []   # hilly places on the line: ground from 60 up, rising 260 or more within 2,000 units, 3,000 apart (World's crater_flatten_check picks them so)

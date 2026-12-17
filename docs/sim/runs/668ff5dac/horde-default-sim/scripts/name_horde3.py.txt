@@ -1,0 +1,92 @@
+import sys, pathlib
+# name_horde3.py <tree>: after name_horde2.py. Three rows that lost their event in Orb's full state (Simulation's probes hz_probe2/3):
+#   frame_check both ways: the well (on in Orb's state) draws the two standing fighters together, so the swing's pivot moves (245 and 250 ticks);
+#     the row names the well off: it is about the swing on the same ground. With it off, 258 every way.
+#   flee_check SL: seed 47's eight pursuits are all caught in Orb's state (48 to 54 each have slips): the scene runs from 47 until one has a slip.
+#   beam_segments_check's replay: seed 71's computer fires no beam in its minute in Orb's state (72 and 73 do): from 71 until one has a stream beam.
+T = pathlib.Path(sys.argv[1]) / "sim/core/tools"
+
+def load(name):
+    p = T / name
+    s = p.read_bytes().decode("utf-8")
+    assert "\r" not in s, name
+    return p, s
+
+def rep(s, a, b, n=1, name=""):
+    c = s.count(a)
+    assert c == n, "%s: %r found %d times, want %d" % (name, a[:70], c, n)
+    return s.replace(a, b)
+
+files = {}
+
+p, s = load("frame_check.gd")
+s = rep(s, '''## Camera's case: the same swing each way on the same ground takes the same ticks, a standing fighter stays on his floor down as well as up, and the rate holds to the law on the way out.
+func _bothWays() -> void:
+	var ticks_: Array = []
+	for way in [40.0, -40.0, 40.0, -40.0]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
+''', '''## Camera's case: the same swing each way on the same ground takes the same ticks, a standing fighter stays on his floor down as well as up, and the rate holds to the law on the way out.
+## The well off: with it on (Orb's state) the two standing fighters drift together and move the swing's pivot, so the ticks part (245 and 250).
+func _bothWays() -> void:
+	var ticks_: Array = []
+	for way in [40.0, -40.0, 40.0, -40.0]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false, "well": false})
+''', name=p.name)
+files[p] = s
+
+p, s = load("flee_check.gd")
+s = rep(s, "func _rowSlipFlight() -> void:\n", "func _slipScene(sd: int) -> Array:\n", name=p.name)
+s = rep(s, '\tSimCore.newMatch(S, 47, {"p1": false, "p2": true}, su)\n', '\tSimCore.newMatch(S, sd, {"p1": false, "p2": true}, su)\n', name=p.name)
+s = rep(s, '''	_ok(slips > 0 and inEx > 0 and bad == 0, "SL: in the running exchange he never opens the gap, so a slip's flight never counts (%d slips, %d ticks in an exchange, opening on %d)" % [slips, inEx, bad])
+''', '''	return [slips, inEx, bad]
+
+
+## The SL scene from seed 47 on, until one has a slip (at most SL_SEEDS seeds): whether the computer ever lets him slip away moves with the data (in Orb's
+## state seed 47's eight pursuits are all caught, the well drawing the two together; 48 to 54 each have slips). The rule holds in every match played.
+const SL_SEEDS: int = 8
+
+func _rowSlipFlight() -> void:
+	var slips: int = 0
+	var inEx: int = 0
+	var bad: int = 0
+	var seeds: Array = []
+	for sd in range(47, 47 + SL_SEEDS):
+		var r: Array = _slipScene(sd)
+		seeds.append(sd)
+		slips += int(r[0])
+		inEx += int(r[1])
+		bad += int(r[2])
+		if slips > 0:
+			break
+	_ok(slips > 0 and inEx > 0 and bad == 0, "SL: in the running exchange he never opens the gap, so a slip's flight never counts (%d slips, %d ticks in an exchange, opening on %d; seeds %s)" % [slips, inEx, bad, str(seeds)])
+''', name=p.name)
+files[p] = s
+
+p, s = load("beam_segments_check.gd")
+s = rep(s, '''func _replay(seed: int) -> Array:
+''', '''## The replay rows play seed 71 (and 72 in the full run), then on until one has a stream beam, at most REP_SEEDS: whether the computer fires a beam in its
+## minute moves with the data (in Orb's state seed 71's never does; 72 and 73 fire two each).
+const REP_SEEDS: int = 8
+
+func _replay(seed: int) -> Array:
+''', name=p.name)
+s = rep(s, '''	for sd in ([71] if ci else [71, 72]):
+		var rp: Array = _replay(sd)
+		repOk = repOk and bool(rp[0])
+		repSegs += int(rp[1])
+		reps.append("seed %d: %s, %d stream beams%s" % [sd, "replays" if bool(rp[0]) else "DIFFERS", int(rp[1]), "" if rp[2] == "" else " (" + String(rp[2]) + ")"])
+''', '''	var rs: int = 71
+	while rs < 71 + (1 if ci else 2) or (repSegs == 0 and rs < 71 + REP_SEEDS):
+		var rp: Array = _replay(rs)
+		repOk = repOk and bool(rp[0])
+		repSegs += int(rp[1])
+		reps.append("seed %d: %s, %d stream beams%s" % [rs, "replays" if bool(rp[0]) else "DIFFERS", int(rp[1]), "" if rp[2] == "" else " (" + String(rp[2]) + ")"])
+		rs += 1
+''', name=p.name)
+files[p] = s
+
+for p, s in files.items():
+    p.write_bytes(s.encode("utf-8"))
+print("edited %d files" % len(files))

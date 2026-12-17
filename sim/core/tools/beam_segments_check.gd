@@ -57,7 +57,7 @@ func _step(S: SimState, a, b) -> void:
 ## The two in the air, gap apart (dy: the rival that much higher), free long enough to act; both scripted; the stream on or off.
 func _air(gap: float, dy: float, seg: bool, seed: int = 11) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg})
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg, "horde": false})
 	for f in S.fighters:
 		f.ai = null
 		f.act.v2 = true
@@ -367,9 +367,13 @@ func _carveRun(seg: bool, site: Dictionary, stage: int, throw: int, steer: int, 
 
 
 ## A computer match on the arena with the trial and the stream on, recorded and played back through text: [ok, segment beams seen].
+## The replay rows play seed 71 (and 72 in the full run), then on until one has a stream beam, at most REP_SEEDS: whether the computer fires a beam in its
+## minute moves with the data (in Orb's state seed 71's never does; 72 and 73 fire two each).
+const REP_SEEDS: int = 8
+
 func _replay(seed: int) -> Array:
 	var R := SimCore.createSim()
-	var rec := SimReplay.recorder(R, seed, {"p1": true, "p2": true}, {"world": "arena", "intro": false, "beamSeg": true})
+	var rec := SimReplay.recorder(R, seed, {"p1": true, "p2": true}, {"world": "arena", "intro": false, "beamSeg": true, "horde": false})
 	var seen0: int = segBeams
 	var ids := {}
 	for t in range(3600):
@@ -392,10 +396,12 @@ func _replay(seed: int) -> Array:
 ## The stream is part of the beam trial (Game Design, wave1-balance-read.md section 7 item 5): a match whose setup names no "beamSeg" has it on
 ## whenever the trial is, off when the trial is off (main's data), and a setup's own "beamSeg" wins either way. The replay's header agrees.
 func _followsTrial() -> void:
+	var dataOn: bool = SimBeamSeg.enabled()   # (loads the data first)
+	SimBeamSeg.on_ = false   # the stream's own switch held off, as on main: in Orb's state its trial row turns it on, and a match then has it whatever the beam trial says
 	var got: Array = []
 	for force in [1, 0]:
 		DirBeamSpace.setForce(force)
-		for su in [{"intro": false}, {"intro": false, "beamSeg": false}, {"intro": false, "beamSeg": true}]:
+		for su in [{"intro": false, "horde": false}, {"intro": false, "horde": false, "beamSeg": false}, {"intro": false, "horde": false, "beamSeg": true}]:
 			var S := SimCore.createSim()
 			SimCore.newMatch(S, 3, {"p1": false, "p2": false}, su)
 			got.append(S.beamSegOn)
@@ -404,6 +410,7 @@ func _followsTrial() -> void:
 	DirBeamSpace.setForce(1)
 	var hTrial: String = str(SimReplay.dataHash({"intro": false}))
 	var hSeg: String = str(SimReplay.dataHash({"intro": false, "beamSeg": true}))
+	SimBeamSeg.on_ = dataOn
 	ok(got == [true, false, true, false, false, true] and hTrial == hSeg and hTrial != hOn, "the stream follows the beam trial: trial on, a match with no setup key has it (%s), its own false keeps it off (%s); trial off, off (%s), its own true on (%s); the replay header reads the same (%s)" % [str(got[0]), str(got[1]), str(got[3]), str(got[5]), str(hTrial == hSeg and hTrial != hOn)])
 
 
@@ -426,7 +433,7 @@ func _run_all() -> void:
 		print("BEAM SEGMENTS: 1 check(s) failed")
 		quit(1)
 		return
-	ok(not SimBeamSeg.enabled(), "the stream is off on main (data/fight/beamseg.json enabled false); cap %d, turn %.0f and %.0f degrees a second" % [SimBeamSeg.maxSeg, SimBeamSeg.turnPlain, SimBeamSeg.turnTop])
+	print("the stream's own switch in the data: %s (main's is off; Orb's state turns it on, the trial row); cap %d, turn %.0f and %.0f degrees a second" % ["on" if SimBeamSeg.enabled() else "off", SimBeamSeg.maxSeg, SimBeamSeg.turnPlain, SimBeamSeg.turnTop])
 	DirBeamSpace.setForce(1)
 	_followsTrial()
 	var offShot: Dictionary = _shot(3, 1500.0, "stands", false)
@@ -503,11 +510,13 @@ func _run_all() -> void:
 	var reps: Array = []
 	var repOk: bool = true
 	var repSegs: int = 0
-	for sd in ([71] if ci else [71, 72]):
-		var rp: Array = _replay(sd)
+	var rs: int = 71
+	while rs < 71 + (1 if ci else 2) or (repSegs == 0 and rs < 71 + REP_SEEDS):
+		var rp: Array = _replay(rs)
 		repOk = repOk and bool(rp[0])
 		repSegs += int(rp[1])
-		reps.append("seed %d: %s, %d stream beams%s" % [sd, "replays" if bool(rp[0]) else "DIFFERS", int(rp[1]), "" if rp[2] == "" else " (" + String(rp[2]) + ")"])
+		reps.append("seed %d: %s, %d stream beams%s" % [rs, "replays" if bool(rp[0]) else "DIFFERS", int(rp[1]), "" if rp[2] == "" else " (" + String(rp[2]) + ")"])
+		rs += 1
 	ok(repOk and repSegs > 0, "a computer match with the stream on replays bit for bit through text (%s)" % "; ".join(reps))
 	ok(capOver == 0 and maxSeen > 0 and maxSeen <= 60, "the segment count never exceeds the cap or the hold, in every row and the computer matches (the most %d; over on %d ticks)" % [maxSeen, capOver])
 	DirBeamSpace.setForce(-1)

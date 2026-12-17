@@ -80,11 +80,11 @@ func _step(S: SimState, n: int) -> void:
 
 func _child(planet: int, mode: String, nudge: bool, location: bool) -> int:
 	var first := SimCore.createSim()   # a rematch: another match came first in this process
-	SimCore.newMatch(first, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": 2, "planetGen": 3, "intro": false})
+	SimCore.newMatch(first, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
 	_step(first, 5)
 	SimCore.dispose(first)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 	for f in S.fighters:
 		f.y = 3000.0
 	var pivot: float = SimWrap.wrap(S.fighters[0].x + 9000.0)

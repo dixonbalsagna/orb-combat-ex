@@ -37,7 +37,7 @@ func _run() -> void:
 	_ok(cols.small != cols.medium and cols.big != cols.medium and cols.small != cols.big, "the three offered sizes have three column counts")
 
 	# key
-	var cold := {"intro": false, "planet": 4242, "planetGen": 2, "arena": {"cols": 2400}}
+	var cold := {"intro": false, "horde": false, "planet": 4242, "planetGen": 2, "arena": {"cols": 2400}}   # (one on one, as written; SimHost.planet_key never reads horde)
 	var k0: String = SimHost.planet_key(cold)
 	_ok(k0 != "" and k0 == SimHost.planet_key(_sized(cold, "medium")), "key: an unnamed size and medium are one key")
 	_ok(SimHost.planet_key(_sized(cold, "big")) != k0, "key: big is another key")
@@ -75,7 +75,8 @@ func _run() -> void:
 	_ok(d.loading() and d.load_job == made_big, "start: Start with big after big was made ahead takes up that work")
 	SimPlanetLoad.strict = was
 
-	# new match: the main scene (a tool's: strict stays off, so a cold planet is made inside the start)
+	# new match: the main scene (a tool's: strict stays off, so a cold planet is made inside the start). Its matches play what the game's New match plays, a Pile-On where the
+	# data's horde switch is on (Orb's state): the size is the same either way
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1280, 720)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS

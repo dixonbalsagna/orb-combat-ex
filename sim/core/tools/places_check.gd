@@ -16,7 +16,7 @@ func _start(on: bool, planet: int = 7) -> SimState:
 	WorldPlan.everywhereOverride = 1 if on else 0
 	WorldPlanet.forget()
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": 1, "planetGen": 3})
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": 1, "planetGen": 3, "horde": false})
 	for f in S.fighters:
 		f.y = 3000.0
 	return S
@@ -190,7 +190,7 @@ func _fight() -> String:
 	WorldClimate.useGen(3)
 	WorldPlan.everywhereOverride = 1
 	WorldPlanet.forget()
-	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": false})
 	var hs: Array = []
 	var snap: NetSnapshot = null
 	for t in range(1500):

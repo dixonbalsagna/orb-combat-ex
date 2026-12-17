@@ -1,0 +1,139 @@
+import sys, pathlib, re
+# name_horde.py <tree>: Simulation's 15 checks on Tools' horde-default list name "horde": false in every match they start (each is a one-on-one
+# check, written before Pile-On), and fall_flight_check's "trial" scenario turns the Pile-On trial switches on with NetTrial.apply(true, true).
+T = pathlib.Path(sys.argv[1]) / "sim/core/tools"
+NOTE = "# one on one, as written: in Orb's state the data's default is a Pile-On"
+
+def load(name):
+    p = T / name
+    s = p.read_bytes().decode("utf-8")
+    assert "\r" not in s, name
+    return p, s
+
+def rep(s, a, b, n=1, name=""):
+    c = s.count(a)
+    assert c == n, "%s: %r found %d times, want %d" % (name, a[:70], c, n)
+    return s.replace(a, b)
+
+def literals(s, name, want):
+    # every SimCore.newMatch( line whose setup is a dict literal (the line holds "})"): "horde": false before the literal's close
+    out = []
+    n = 0
+    for line in s.split("\n"):
+        if "SimCore.newMatch(" in line and '"horde"' not in line and "})" in line:
+            i = line.rfind("})")
+            line = line[:i] + ', "horde": false' + line[i:]
+            n += 1
+        out.append(line)
+    assert n == want, "%s: %d literal setups, want %d" % (name, n, want)
+    return "\n".join(out)
+
+files = {}
+
+# ballistic: _sim and the batch match by literal; _hub's setup from the input hub
+p, s = load("ballistic_check.gd")
+s = literals(s, p.name, 2)
+s = rep(s, '\tsu["world"] = "arena"\n\tif not slots.is_empty():', '\tsu["world"] = "arena"\n\tsu["horde"] = false   ' + NOTE + '\n\tif not slots.is_empty():', name=p.name)
+files[p] = s
+
+# beam_segments: _air by literal; _followsTrial's three setups
+p, s = load("beam_segments_check.gd")
+s = literals(s, p.name, 1)
+s = rep(s, 'for su in [{"intro": false}, {"intro": false, "beamSeg": false}, {"intro": false, "beamSeg": true}]:',
+        'for su in [{"intro": false, "horde": false}, {"intro": false, "horde": false, "beamSeg": false}, {"intro": false, "horde": false, "beamSeg": true}]:', name=p.name)
+files[p] = s
+
+# box_turn: both matches start from FIELD
+p, s = load("box_turn_check.gd")
+s = rep(s, 'const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 3, "planetGen": 3}', 'const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3}   ' + NOTE, name=p.name)
+files[p] = s
+
+# brink_act: _scene by literal; _match's setup from the input hub
+p, s = load("brink_act_check.gd")
+s = literals(s, p.name, 1)
+s = rep(s, '\tsu["intro"] = false\n\tsu["aiLevel"] = "medium"\n', '\tsu["intro"] = false\n\tsu["horde"] = false   ' + NOTE + '\n\tsu["aiLevel"] = "medium"\n', name=p.name)
+files[p] = s
+
+# field_static: _new(world) and the ceiling's fd
+p, s = load("field_static_check.gd")
+s = rep(s, 'func _new(world: Dictionary) -> SimState:\n\tvar S := SimCore.createSim()\n\tSimCore.newMatch(S, 77, {"p1": true, "p2": true}, world)\n',
+        'func _new(world: Dictionary) -> SimState:\n\tvar su: Dictionary = world.duplicate()\n\tsu["horde"] = false   ' + NOTE + '\n\tvar S := SimCore.createSim()\n\tSimCore.newMatch(S, 77, {"p1": true, "p2": true}, su)\n', name=p.name)
+s = rep(s, 'var fd: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}', 'var fd: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}', name=p.name)
+files[p] = s
+
+# flee: five literals; four setups from the input hub, each with "flee" true
+p, s = load("flee_check.gd")
+s = literals(s, p.name, 5)
+s = rep(s, '\tsu["flee"] = true\n', '\tsu["flee"] = true\n\tsu["horde"] = false   ' + NOTE + '\n', n=5, name=p.name)
+files[p] = s
+
+# fork, launch_tier, places, rec: literals only
+for name, n in [("fork_check.gd", 2), ("launch_tier_check.gd", 1), ("places_check.gd", 2), ("rec_check.gd", 2)]:
+    p, s = load(name)
+    files[p] = literals(s, name, n)
+
+# frame: setup3 (start3, the motion rows, the anchor), and seven literals
+p, s = load("frame_check.gd")
+s = literals(s, p.name, 8)
+s = rep(s, 'func setup3(seed: int = 7) -> Dictionary:\n\treturn {"planet": seed, "touch": 1, "planetGen": 3, "intro": false}\n',
+        'func setup3(seed: int = 7) -> Dictionary:\n\treturn {"planet": seed, "touch": 1, "planetGen": 3, "intro": false, "horde": false}   ' + NOTE + '\n', name=p.name)
+files[p] = s
+
+# kick: three literals; _match's su and _gaps' setup
+p, s = load("kick_check.gd")
+s = literals(s, p.name, 3)
+s = rep(s, 'var su: Dictionary = {"kick": on, "intro": false}', 'var su: Dictionary = {"kick": on, "intro": false, "horde": false}   ' + NOTE, name=p.name)
+s = rep(s, '\tvar setup: Dictionary = {"intro": false}\n\tif on != null:', '\tvar setup: Dictionary = {"intro": false, "horde": false}\n\tif on != null:', name=p.name)
+files[p] = s
+
+# power: every match through _new(su)
+p, s = load("power_check.gd")
+s = rep(s, 'func _new(su: Dictionary, ai: bool = false, seed: int = 77) -> SimState:\n\tvar S := SimCore.createSim()\n\tSimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, su)\n',
+        'func _new(su: Dictionary, ai: bool = false, seed: int = 77) -> SimState:\n\tvar one: Dictionary = su.duplicate()\n\tone["horde"] = false   ' + NOTE + '\n\tvar S := SimCore.createSim()\n\tSimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, one)\n', name=p.name)
+files[p] = s
+
+# well: two literals; _match's su and _hub's su
+p, s = load("well_check.gd")
+s = literals(s, p.name, 2)
+s = rep(s, 'var su: Dictionary = {"well": true, "intro": false}', 'var su: Dictionary = {"well": true, "intro": false, "horde": false}   ' + NOTE, name=p.name)
+s = rep(s, '\tvar su: Dictionary = {"intro": false}\n\tsu.merge(setup_, true)', '\tvar su: Dictionary = {"intro": false, "horde": false}\n\tsu.merge(setup_, true)', name=p.name)
+files[p] = s
+
+# size_host: the host's matches start from cold (SimHost.planet_key reads planet, generation, touch, arena, size and dials: never horde);
+# the main scene's New match plays what the game plays, so it follows the data's default
+p, s = load("size_host_check.gd")
+s = rep(s, 'var cold := {"intro": false, "planet": 4242, "planetGen": 2, "arena": {"cols": 2400}}',
+        'var cold := {"intro": false, "horde": false, "planet": 4242, "planetGen": 2, "arena": {"cols": 2400}}   # (one on one, as written; SimHost.planet_key never reads horde)', name=p.name)
+s = rep(s, '\t# new match: the main scene (a tool\'s: strict stays off, so a cold planet is made inside the start)\n',
+        '\t# new match: the main scene (a tool\'s: strict stays off, so a cold planet is made inside the start). Its matches play what the game\'s New match plays, a Pile-On where the\n\t# data\'s horde switch is on (Orb\'s state): the size is the same either way\n', name=p.name)
+files[p] = s
+
+# fall_flight: the "trial" scenario is Orb's trial switches, the Pile-On ones too (NetTrial.apply's pileOn), so the kept target is one of them
+p, s = load("fall_flight_check.gd")
+s = rep(s, '''		if on:
+			var why: String = NetTrial.apply(true)
+			if why != "":
+				print("  trial switches: " + why)
+			var tc: Dictionary = DirInterrupt.data().target
+			targetWas = tc.get("enabled", false)
+			tc.enabled = true
+			return NetTrial.SETUP.duplicate(true)
+		DirInterrupt.data().target.enabled = targetWas
+		NetTrial.apply(false)
+''', '''		if on:
+			var why: String = NetTrial.apply(true, true)   # the Pile-On trial's switches too (the kept target, the roof send, the pack landing, the fall flight, far flat out, the eased entrance, the rest swing)
+			if why != "":
+				print("  trial switches: " + why)
+			return NetTrial.SETUP.duplicate(true)
+		NetTrial.apply(false, true)
+''', name=p.name)
+s = rep(s, 'var targetWas = false\n', '', name=p.name)
+s = rep(s, "##     1 bh send; the data's switches, Orb's trial switches with the kept target, and World's roof send",
+        "##     1 bh send; the data's switches, Orb's trial switches (the Pile-On ones too), and World's roof send", name=p.name)
+s = rep(s, "## The scenarios: the data's switches; Orb's trial switches with the kept target; World's roof send.",
+        "## The scenarios: the data's switches; Orb's trial switches, the Pile-On ones too (NetTrial.apply(true, true)); World's roof send.", name=p.name)
+files[p] = s
+
+for p, s in files.items():
+    p.write_bytes(s.encode("utf-8"))
+print("edited %d files" % len(files))
