@@ -125,6 +125,11 @@ jobs:
         run: node tools/check-scripts-table-selftest.mjs
       - name: Check scripts table (no new script left unclassified; the ratchet only goes down)
         run: node tools/check-scripts-table.mjs --check
+      # The Pile-On default (docs/tools/horde-default-lint.md): in Orb's state horde.json is on, so a check that starts a match without naming horde is a Pile-On there. Five checks were caught by a red run; a new one now fails here, today's 203 are the baseline (tools/horde-default.json) and only go down
+      - name: Pile-On default lint (self-test)
+        run: node tools/lint-horde-default-selftest.mjs
+      - name: Pile-On default lint (a check or test script that starts a match names horde in its setup, or says why not; the ratchet only goes down)
+        run: node tools/lint-horde-default.mjs
       # The version number and the changelog (docs/tools/changelog.md; A-TOOLS-07): the counter in tools/version.json and the changelog's top entry agree
       - name: Version tool self-test
         run: node tools/version-selftest.mjs
