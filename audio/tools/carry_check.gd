@@ -71,7 +71,7 @@ func set_mid(m: float) -> void:
 
 func _run() -> void:
 	S = SimCore.createSim()
-	SimCore.newMatch(S, 4)
+	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the beam struggle is between fighters 0 and 1
 	S.fighters[0].x = 4000.0
 	S.fighters[1].x = 4100.0
 	S.fighters[0].y = 0.0

@@ -47,9 +47,10 @@ func _run() -> void:
 	print("warm(): %d clips in %.0f ms (the one-shots alone, as before: %d clips in %.0f ms; the flashes of the roster's voices and every voice's babble add %.0f ms)" % [cached, ms, b2._cache.size(), only_ids, ms - only_ids])
 	# 1. two seeded matches
 	var n_cues: int = 0
-	for sd in [4, 12345]:
+	for run in [[4, false], [12345, false], [4, true], [12345, true]]:      # two duels and two Pile-Ons: Orb's build plays the second, and either must have its sounds ready
+		var sd: int = run[0]
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, sd)
+		SimCore.newMatch(S, sd, {}, {"horde": run[1]})
 		cues.reset(sd)
 		var t: int = 0
 		while t < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):

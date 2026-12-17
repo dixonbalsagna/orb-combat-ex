@@ -122,7 +122,7 @@ func _run() -> void:
 
 	print("4. the launch in a match")
 	var M2 := SimCore.createSim()
-	SimCore.newMatch(M2, 7, {}, {})
+	SimCore.newMatch(M2, 7, {}, {"horde": false})      # a duel: the launch is staged at fighter 1
 	for pair in [[old, "rush.whoosh"], [new, "impact.launch"]]:
 		var cm := AudioCues.new(pair[0])
 		cm.reset(7)

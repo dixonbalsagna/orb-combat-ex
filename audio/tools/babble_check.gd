@@ -86,7 +86,7 @@ func _repro() -> void:
 	bab.reset(5)
 	var l := {"id": "x.1", "text": t, "mood": "hurt", "intensity": 1}
 	var s1 := SimCore.createSim()
-	SimCore.newMatch(s1, 5)
+	SimCore.newMatch(s1, 5, {}, {"horde": false})      # a duel: the lines are the roster's two fighters'
 	var p1: AudioBabble.Plan = bab.speak_line(s1, 0, l)
 	bab.reset(5)
 	var p2: AudioBabble.Plan = bab.speak_line(s1, 0, l)
@@ -187,7 +187,7 @@ func _director_schema() -> void:
 	var con := bab.plan("anti_hero", "I can't feel my arms. Help me.", "contemptuous", 1, [], 5)
 	ok(rat.emotion == "cracked" and con.emotion == "smug", "the Anti-hero's rattled mood is his cracked-facade voice (%s, and %s otherwise)" % [rat.emotion, con.emotion])
 	var s2 := SimCore.createSim()
-	SimCore.newMatch(s2, 5)
+	SimCore.newMatch(s2, 5, {}, {"horde": false})
 	bab.reset(5)
 	var line := {"id": "anti.callback.bridge.001", "kind": "thought", "text": t, "mood": "contemptuous", "cues": [], "display": {"style": "thought", "dur_s": 2.4}}
 	var P: AudioBabble.Plan = bab.speak_line(s2, 1, line)
@@ -204,7 +204,7 @@ func _new_ids() -> void:
 	var digests: Array = []
 	for label in [["PROTAGONIST", "RIVAL"], ["PROTAGONIST-A", "RIVAL-B"]]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 5)
+		SimCore.newMatch(S, 5, {}, {"horde": false})
 		ok(S.fighters[0].id == "PROTAGONIST" and S.fighters[1].id == "RIVAL", "the sim's roster ids are PROTAGONIST and RIVAL")
 		S.fighters[0].name = label[0]
 		S.fighters[1].name = label[1]
@@ -242,10 +242,15 @@ func _bank_cost() -> void:
 
 func _sim_untouched() -> void:
 	print("7. the sim is untouched")
+	for horde in [false, true]:      # a duel and a Pile-On: babbling reads the sim and writes none of it, in either
+		_untouched(horde)
+
+
+func _untouched(horde: bool) -> void:
 	var hashes: Array = []
 	for with_babble in [false, true]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 4)
+		SimCore.newMatch(S, 4, {}, {"horde": horde})
 		bab.reset(4)
 		for t in range(1200):
 			SimCore.step(S)
@@ -255,7 +260,7 @@ func _sim_untouched() -> void:
 			S.out.feed.clear()
 		hashes.append(SimHash.stateHash(S).gameplay)
 		SimCore.dispose(S)
-	ok(str(hashes[0]) == str(hashes[1]), "gameplay hash after 1200 ticks is the same with and without babbling (%s)" % str(hashes[0]))
+	ok(str(hashes[0]) == str(hashes[1]), "%s: gameplay hash after 1200 ticks is the same with and without babbling (%s)" % ["Pile-On" if horde else "duel", str(hashes[0])])
 
 
 func _ab_voices() -> void:

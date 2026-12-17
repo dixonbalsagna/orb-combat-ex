@@ -26,7 +26,7 @@ func ok(cond: bool, msg: String) -> void:
 
 func _run() -> void:
 	S = SimCore.createSim()
-	SimCore.newMatch(S, 4)
+	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the brawl's cues are staged at fighters 0 and 1 (in a Pile-On, slot 1 is a seat the horde parks)
 	_hits()
 	_flurry()
 	_mash()

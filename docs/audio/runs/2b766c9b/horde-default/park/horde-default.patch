@@ -1,0 +1,223 @@
+diff --git a/audio/tools/babble_check.gd b/audio/tools/babble_check.gd
+index 46f7dd0c..4ea17d59 100644
+--- a/audio/tools/babble_check.gd
++++ b/audio/tools/babble_check.gd
+@@ -86,7 +86,7 @@ func _repro() -> void:
+ 	bab.reset(5)
+ 	var l := {"id": "x.1", "text": t, "mood": "hurt", "intensity": 1}
+ 	var s1 := SimCore.createSim()
+-	SimCore.newMatch(s1, 5)
++	SimCore.newMatch(s1, 5, {}, {"horde": false})      # a duel: the lines are the roster's two fighters'
+ 	var p1: AudioBabble.Plan = bab.speak_line(s1, 0, l)
+ 	bab.reset(5)
+ 	var p2: AudioBabble.Plan = bab.speak_line(s1, 0, l)
+@@ -187,7 +187,7 @@ func _director_schema() -> void:
+ 	var con := bab.plan("anti_hero", "I can't feel my arms. Help me.", "contemptuous", 1, [], 5)
+ 	ok(rat.emotion == "cracked" and con.emotion == "smug", "the Anti-hero's rattled mood is his cracked-facade voice (%s, and %s otherwise)" % [rat.emotion, con.emotion])
+ 	var s2 := SimCore.createSim()
+-	SimCore.newMatch(s2, 5)
++	SimCore.newMatch(s2, 5, {}, {"horde": false})
+ 	bab.reset(5)
+ 	var line := {"id": "anti.callback.bridge.001", "kind": "thought", "text": t, "mood": "contemptuous", "cues": [], "display": {"style": "thought", "dur_s": 2.4}}
+ 	var P: AudioBabble.Plan = bab.speak_line(s2, 1, line)
+@@ -204,7 +204,7 @@ func _new_ids() -> void:
+ 	var digests: Array = []
+ 	for label in [["PROTAGONIST", "RIVAL"], ["PROTAGONIST-A", "RIVAL-B"]]:
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 5)
++		SimCore.newMatch(S, 5, {}, {"horde": false})
+ 		ok(S.fighters[0].id == "PROTAGONIST" and S.fighters[1].id == "RIVAL", "the sim's roster ids are PROTAGONIST and RIVAL")
+ 		S.fighters[0].name = label[0]
+ 		S.fighters[1].name = label[1]
+@@ -242,10 +242,15 @@ func _bank_cost() -> void:
+ 
+ func _sim_untouched() -> void:
+ 	print("7. the sim is untouched")
++	for horde in [false, true]:      # a duel and a Pile-On: babbling reads the sim and writes none of it, in either
++		_untouched(horde)
++
++
++func _untouched(horde: bool) -> void:
+ 	var hashes: Array = []
+ 	for with_babble in [false, true]:
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 4)
++		SimCore.newMatch(S, 4, {}, {"horde": horde})
+ 		bab.reset(4)
+ 		for t in range(1200):
+ 			SimCore.step(S)
+@@ -255,7 +260,7 @@ func _sim_untouched() -> void:
+ 			S.out.feed.clear()
+ 		hashes.append(SimHash.stateHash(S).gameplay)
+ 		SimCore.dispose(S)
+-	ok(str(hashes[0]) == str(hashes[1]), "gameplay hash after 1200 ticks is the same with and without babbling (%s)" % str(hashes[0]))
++	ok(str(hashes[0]) == str(hashes[1]), "%s: gameplay hash after 1200 ticks is the same with and without babbling (%s)" % ["Pile-On" if horde else "duel", str(hashes[0])])
+ 
+ 
+ func _ab_voices() -> void:
+diff --git a/audio/tools/brawl_check.gd b/audio/tools/brawl_check.gd
+index 0ebe7325..3c924176 100644
+--- a/audio/tools/brawl_check.gd
++++ b/audio/tools/brawl_check.gd
+@@ -26,7 +26,7 @@ func ok(cond: bool, msg: String) -> void:
+ 
+ func _run() -> void:
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the brawl's cues are staged at fighters 0 and 1 (in a Pile-On, slot 1 is a seat the horde parks)
+ 	_hits()
+ 	_flurry()
+ 	_mash()
+diff --git a/audio/tools/carry_check.gd b/audio/tools/carry_check.gd
+index f3ce2476..7c3deea7 100644
+--- a/audio/tools/carry_check.gd
++++ b/audio/tools/carry_check.gd
+@@ -71,7 +71,7 @@ func set_mid(m: float) -> void:
+ 
+ func _run() -> void:
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the beam struggle is between fighters 0 and 1
+ 	S.fighters[0].x = 4000.0
+ 	S.fighters[1].x = 4100.0
+ 	S.fighters[0].y = 0.0
+diff --git a/audio/tools/chunk_check.gd b/audio/tools/chunk_check.gd
+index f74aec44..1fe08cdd 100644
+--- a/audio/tools/chunk_check.gd
++++ b/audio/tools/chunk_check.gd
+@@ -122,7 +122,7 @@ func _run() -> void:
+ 
+ 	print("4. the launch in a match")
+ 	var M2 := SimCore.createSim()
+-	SimCore.newMatch(M2, 7, {}, {})
++	SimCore.newMatch(M2, 7, {}, {"horde": false})      # a duel: the launch is staged at fighter 1
+ 	for pair in [[old, "rush.whoosh"], [new, "impact.launch"]]:
+ 		var cm := AudioCues.new(pair[0])
+ 		cm.reset(7)
+diff --git a/audio/tools/scene_check.gd b/audio/tools/scene_check.gd
+index 892d4189..b556a08e 100644
+--- a/audio/tools/scene_check.gd
++++ b/audio/tools/scene_check.gd
+@@ -72,7 +72,7 @@ func _run() -> void:
+ 	ok(bank.ids().has("build.fall") and bank.ids().has("ui.move") and bank.extra_ids().has("amb.wind"), "the warm-up renders them ahead of a match")
+ 
+ 	var M := SimCore.createSim()
+-	SimCore.newMatch(M, 7, {}, {})
++	SimCore.newMatch(M, 7, {}, {"horde": false})      # a duel: the wind and the buildings are read from fighter 0's place
+ 	var here: float = M.fighters[0].x
+ 
+ 	print("2. the wind")
+@@ -165,7 +165,7 @@ func _run() -> void:
+ 	var total: int = 0
+ 	for sd in [301, 303, 305]:
+ 		var A := SimCore.createSim()
+-		SimCore.newMatch(A, sd, {}, {"power": true, "dash": true})
++		SimCore.newMatch(A, sd, {}, {"power": true, "dash": true, "horde": false})      # duels: the buildings' counts are a one-on-one fight's
+ 		var on := AudioCues.new(bank)
+ 		on.reset(sd)
+ 		var off := AudioCues.new(bank)
+diff --git a/audio/tools/sets_check.gd b/audio/tools/sets_check.gd
+index 0ae12ea2..39f77003 100644
+--- a/audio/tools/sets_check.gd
++++ b/audio/tools/sets_check.gd
+@@ -29,7 +29,7 @@ func ok(cond: bool, msg: String) -> void:
+ func _run() -> void:
+ 	var seeds: Array = [301, 302, 303, 304]
+ 	var ticks: int = 3600
+-	var setup: Dictionary = {}
++	var setup: Dictionary = {"horde": false}      # duels, as the sets were written for (--setup=horde makes them Pile-On)
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--seeds="):
+ 			seeds = []
+diff --git a/audio/tools/tug_check.gd b/audio/tools/tug_check.gd
+index 826a91a7..a4db78f3 100644
+--- a/audio/tools/tug_check.gd
++++ b/audio/tools/tug_check.gd
+@@ -54,7 +54,7 @@ func set_mid(m: float) -> void:
+ 
+ func _run() -> void:
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the beam struggle is between fighters 0 and 1
+ 	S.fighters[0].x = 4000.0
+ 	S.fighters[1].x = 4100.0
+ 	S.fighters[0].y = 0.0
+diff --git a/audio/tools/warm_check.gd b/audio/tools/warm_check.gd
+index 294515f4..a1c9027c 100644
+--- a/audio/tools/warm_check.gd
++++ b/audio/tools/warm_check.gd
+@@ -47,9 +47,10 @@ func _run() -> void:
+ 	print("warm(): %d clips in %.0f ms (the one-shots alone, as before: %d clips in %.0f ms; the flashes of the roster's voices and every voice's babble add %.0f ms)" % [cached, ms, b2._cache.size(), only_ids, ms - only_ids])
+ 	# 1. two seeded matches
+ 	var n_cues: int = 0
+-	for sd in [4, 12345]:
++	for run in [[4, false], [12345, false], [4, true], [12345, true]]:      # two duels and two Pile-Ons: Orb's build plays the second, and either must have its sounds ready
++		var sd: int = run[0]
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, sd)
++		SimCore.newMatch(S, sd, {}, {"horde": run[1]})
+ 		cues.reset(sd)
+ 		var t: int = 0
+ 		while t < max_ticks and not (S.game.ko != null and S.game.koT > 3.0):
+diff --git a/audio/tools/world_check.gd b/audio/tools/world_check.gd
+index 35b6c479..2834306a 100644
+--- a/audio/tools/world_check.gd
++++ b/audio/tools/world_check.gd
+@@ -86,7 +86,7 @@ func place(x: float, up: float = 5.0, vx: float = 0.0) -> void:
+ func _run() -> void:
+ 	WorldPin.arena()   # GW1b: the staged spots below are the hand-made arena's biomes; the default world is the round planet now (data/biomes/world.json mode), so this check pins the arena in memory, as World's checks do
+ 	S = SimCore.createSim()
+-	SimCore.newMatch(S, 4)
++	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the beds and surfaces are read at fighter 0's place
+ 	for x in range(0, int(SimConst.NC * SimConst.COL), int(SimConst.COL) * 8):
+ 		var b: String = WorldBiomes.biomeAt(float(x))
+ 		if not _xs.has(b):
+@@ -471,7 +471,7 @@ func _water() -> void:
+ 	var keep_on: bool = WorldFill.K_ON
+ 	WorldFill.K_ON = true
+ 	var Wd := SimCore.createSim()
+-	SimCore.newMatch(Wd, 1, {}, {"intro": false})
++	SimCore.newMatch(Wd, 1, {}, {"intro": false, "horde": false})
+ 	Wd.base.fill(30.0)
+ 	for i in range(300):
+ 		Wd.base[i] = -300.0
+@@ -709,7 +709,9 @@ func _matches() -> void:
+ 
+ func _run_match(sd: int, with_world: bool, setup: Dictionary = {}) -> Array:
+ 	var M := SimCore.createSim()
+-	SimCore.newMatch(M, sd, {}, setup)
++	var su: Dictionary = {"horde": false}      # duels, unless a caller's setup says otherwise
++	su.merge(setup, true)
++	SimCore.newMatch(M, sd, {}, su)
+ 	var c := AudioCues.new(bank)
+ 	c.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
+ 	c.world.cfg["enabled"] = with_world
+@@ -743,7 +745,7 @@ func _gen2() -> void:
+ 	print("9. a real generation 2 planet")
+ 	var W = cues.world
+ 	var G := SimCore.createSim()
+-	SimCore.newMatch(G, 1, {}, {"planet": 7, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
++	SimCore.newMatch(G, 1, {}, {"planet": 7, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
+ 	var seen: Dictionary = {}
+ 	for i in range(0, int(SimConst.NC), 4):
+ 		seen[W.biome_at(float(i) * SimConst.COL)] = true
+diff --git a/tools/horde-default.json b/tools/horde-default.json
+index 31b75e34..8a9abbe9 100644
+--- a/tools/horde-default.json
++++ b/tools/horde-default.json
+@@ -13,15 +13,6 @@
+     "qa/": "QA & Balance"
+   },
+   "known": [
+-    "audio/tools/babble_check.gd",
+-    "audio/tools/brawl_check.gd",
+-    "audio/tools/carry_check.gd",
+-    "audio/tools/chunk_check.gd",
+-    "audio/tools/scene_check.gd",
+-    "audio/tools/sets_check.gd",
+-    "audio/tools/tug_check.gd",
+-    "audio/tools/warm_check.gd",
+-    "audio/tools/world_check.gd",
+     "net/tools/delay_check.gd",
+     "net/tools/desync_check.gd",
+     "net/tools/enet_check.gd",

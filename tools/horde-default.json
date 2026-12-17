@@ -13,15 +13,6 @@
     "qa/": "QA & Balance"
   },
   "known": [
-    "audio/tools/babble_check.gd",
-    "audio/tools/brawl_check.gd",
-    "audio/tools/carry_check.gd",
-    "audio/tools/chunk_check.gd",
-    "audio/tools/scene_check.gd",
-    "audio/tools/sets_check.gd",
-    "audio/tools/tug_check.gd",
-    "audio/tools/warm_check.gd",
-    "audio/tools/world_check.gd",
     "net/tools/delay_check.gd",
     "net/tools/desync_check.gd",
     "net/tools/enet_check.gd",

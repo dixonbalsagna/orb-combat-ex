@@ -29,7 +29,7 @@ func ok(cond: bool, msg: String) -> void:
 func _run() -> void:
 	var seeds: Array = [301, 302, 303, 304]
 	var ticks: int = 3600
-	var setup: Dictionary = {}
+	var setup: Dictionary = {"horde": false}      # duels, as the sets were written for (--setup=horde makes them Pile-On)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = []

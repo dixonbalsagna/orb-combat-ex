@@ -72,7 +72,7 @@ func _run() -> void:
 	ok(bank.ids().has("build.fall") and bank.ids().has("ui.move") and bank.extra_ids().has("amb.wind"), "the warm-up renders them ahead of a match")
 
 	var M := SimCore.createSim()
-	SimCore.newMatch(M, 7, {}, {})
+	SimCore.newMatch(M, 7, {}, {"horde": false})      # a duel: the wind and the buildings are read from fighter 0's place
 	var here: float = M.fighters[0].x
 
 	print("2. the wind")
@@ -165,7 +165,7 @@ func _run() -> void:
 	var total: int = 0
 	for sd in [301, 303, 305]:
 		var A := SimCore.createSim()
-		SimCore.newMatch(A, sd, {}, {"power": true, "dash": true})
+		SimCore.newMatch(A, sd, {}, {"power": true, "dash": true, "horde": false})      # duels: the buildings' counts are a one-on-one fight's
 		var on := AudioCues.new(bank)
 		on.reset(sd)
 		var off := AudioCues.new(bank)

@@ -86,7 +86,7 @@ func place(x: float, up: float = 5.0, vx: float = 0.0) -> void:
 func _run() -> void:
 	WorldPin.arena()   # GW1b: the staged spots below are the hand-made arena's biomes; the default world is the round planet now (data/biomes/world.json mode), so this check pins the arena in memory, as World's checks do
 	S = SimCore.createSim()
-	SimCore.newMatch(S, 4)
+	SimCore.newMatch(S, 4, {}, {"horde": false})      # a duel: the beds and surfaces are read at fighter 0's place
 	for x in range(0, int(SimConst.NC * SimConst.COL), int(SimConst.COL) * 8):
 		var b: String = WorldBiomes.biomeAt(float(x))
 		if not _xs.has(b):
@@ -471,7 +471,7 @@ func _water() -> void:
 	var keep_on: bool = WorldFill.K_ON
 	WorldFill.K_ON = true
 	var Wd := SimCore.createSim()
-	SimCore.newMatch(Wd, 1, {}, {"intro": false})
+	SimCore.newMatch(Wd, 1, {}, {"intro": false, "horde": false})
 	Wd.base.fill(30.0)
 	for i in range(300):
 		Wd.base[i] = -300.0
@@ -709,7 +709,9 @@ func _matches() -> void:
 
 func _run_match(sd: int, with_world: bool, setup: Dictionary = {}) -> Array:
 	var M := SimCore.createSim()
-	SimCore.newMatch(M, sd, {}, setup)
+	var su: Dictionary = {"horde": false}      # duels, unless a caller's setup says otherwise
+	su.merge(setup, true)
+	SimCore.newMatch(M, sd, {}, su)
 	var c := AudioCues.new(bank)
 	c.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
 	c.world.cfg["enabled"] = with_world
@@ -743,7 +745,7 @@ func _gen2() -> void:
 	print("9. a real generation 2 planet")
 	var W = cues.world
 	var G := SimCore.createSim()
-	SimCore.newMatch(G, 1, {}, {"planet": 7, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(G, 1, {}, {"planet": 7, "touch": 0, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})
 	var seen: Dictionary = {}
 	for i in range(0, int(SimConst.NC), 4):
 		seen[W.biome_at(float(i) * SimConst.COL)] = true
