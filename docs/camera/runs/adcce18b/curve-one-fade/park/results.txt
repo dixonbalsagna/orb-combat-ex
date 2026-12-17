@@ -1,0 +1,62 @@
+curve-one-fade, Camera 2026-12-16. Main a9b9c8b84 (render/camera unchanged since bc84fe09b); main's data and Orb's state (node tools/orb-state.mjs: 28 keys of 25 rows). Headless Godot through tools/godot-run.sh, one job at a time, below normal.
+
+== 1. The probe: pileon-town-night-1p's own fight (flash_capture.gd's PadMix and setup copied into a scratch script: seed 1, planet 7, touch 3), two cameras on one match, curve-one on and off ==
+-- before the fix: the globe's sum on from tick 0 (no flip), the per-tick picture step (px, a ground point at the middle, as drawn) of the two, ticks 50 to 140
+(the probe's first run was overwritten by the second; its readings, from this session: FLIP tick 0 only; tick 62 on 20.2 off 20.5, tick 66 on 10.0 off 10.2, tick 100 on 29.1 off 30.0, tick 110 on 22.2 off 18.4, tick 120 on 6.7 off 5.1; the largest step after tick 5 66.6 px on, 65.7 off)
+-- with the fix: where the fade engages (FLIP lines: the radius used, R / k), and the steps
+FLIP tick 828: globe -1 -> 9319007 (curve-one on); step on 16.5 px, off 16.5 px
+FLIP tick 829: globe 9319007 -> 1863139 (curve-one on); step on 17.0 px, off 17.0 px
+FLIP tick 830: globe 1863139 -> 752710 (curve-one on); step on 17.0 px, off 16.9 px
+FLIP tick 832: globe 752710 -> 279082 (curve-one on); step on 18.1 px, off 18.1 px
+FLIP tick 911: globe 279082 -> 473118 (curve-one on); step on 2.9 px, off 2.9 px
+FLIP tick 913: globe 473118 -> 1014834 (curve-one on); step on 2.2 px, off 2.2 px
+FLIP tick 933: globe 1014834 -> 2346651 (curve-one on); step on 0.1 px, off 0.1 px
+FLIP tick 934: globe 2346651 -> 4197080 (curve-one on); step on 0.0 px, off 0.0 px
+FLIP tick 935: globe 4197080 -> 8998629 (curve-one on); step on 0.8 px, off 0.8 px
+FLIP tick 936: globe 8998629 -> 31430345 (curve-one on); step on 1.7 px, off 1.7 px
+FLIP tick 937: globe 31430345 -> 5537799250 (curve-one on); step on 3.2 px, off 3.2 px
+FLIP tick 938: globe 5537799250 -> 0 (curve-one on); step on 4.8 px, off 4.8 px
+under 10 body heights (ticks before 828): the largest difference between the two steps 0.0 px
+
+== 2. The rows ==
+-- --one (Orb's state)
+ok    one, high up: at 50 body heights on the small planet, the camera's sum misses where he's drawn by 0.0 px (at most 1), off the picture 0 ticks, in the middle 840 of 840
+ok    one, high up: at 100 body heights on the small planet, the camera's sum misses where he's drawn by 0.0 px (at most 1), off the picture 0 ticks, in the middle 840 of 840
+ok    one, high up: at 150 body heights on the small planet, the camera's sum misses where he's drawn by 0.0 px (at most 1), off the picture 0 ticks, in the middle 840 of 840
+ok    one, low down: under 10 body heights one player's picture is the flat sum's to the digit, curve-one on or off (3600 ticks of two matches); at 20 body heights the globe's comes in part way (radius 26105 against the planet's 13038)
+ok    two, the ground: the curve is in the sum on the globe, with two players and with one, and the flat sum stands on the strip ground
+pile_calm_check: one rows passed
+-- the whole pile_calm_check, main's data
+ok    one, low down: under 10 body heights one player's picture is the flat sum's to the digit, curve-one on or off (1829 ticks of two matches); at 20 body heights the globe's comes in part way (radius 27176 against the planet's 13038)
+pile_calm_check: 66 checks passed
+-- the whole pile_calm_check, Orb's state
+ok    one, low down: under 10 body heights one player's picture is the flat sum's to the digit, curve-one on or off (1901 ticks of two matches); at 20 body heights the globe's comes in part way (radius 26105 against the planet's 13038)
+pile_calm_check: 66 checks passed
+-- target_frame_check: main's data: target_frame_check: 36 checks passed; Orb's state: target_frame_check: 36 checks passed
+
+== 3. The clip, on a web export of cf1 (Orb's state, HEAD + this patch; export log: no tmpproject line) ==
+-- the machine's load (% of all cores) at each capture's start and end, and times:
+export ok, pck 13060700, tmpproject 0 (runner restarted with a load gate) 20:24
+export done? pck 13060700 20:25
+reduced start load 57 20:27
+reduced exit 0 end load 25 20:39
+normal 1024x768 start load 36 20:40
+normal capture 1024x768 exit 0 end load 27 20:44
+normal analysed 1024x768 20:47
+normal 960x540 start load 47 21:39
+normal capture 960x540 exit 0 end load 45 21:43
+normal analysed 960x540 21:45
+DONE
+-- reduced (tools/flash/run-pixels.mjs --clip pileon-town-night-1p-reduced --sizes 960x540,1024x768 --all-readings):
+  960x540 scale 1: primary 1.5, red 0, area-15% 1.5, PASS
+  960x540 scale 2: primary 1.5, red 0, area-15% 2, PASS
+  1024x768 scale 1: primary 2, red 0, area-15% 2, PASS
+  1024x768 scale 2: primary 2, red 0, area-15% 2, PASS
+-- normal (tools/flash/capture-web.mjs --scenario pileon1 --seed 1, words planet=7&touch=3&sky=night, 1500 ticks; tools/flash/analyse-frames.js at its default scale and at scale 1):
+  px_normal_1024x768: px_normal_1024x768 1500 512x384 2 0 2 1 2/4 0 PASS
+  px_normal_1024x768_full: px_normal_1024x768 1500 1024x768 2 0 2 1 2/4 0 PASS
+  px_normal_960x540: px_normal_960x540 1500 480x270 1.5 0 1.5 1 0/3 0 PASS
+  px_normal_960x540_full: px_normal_960x540 1500 960x540 2 0 2 1 1/4 0 PASS
+
+== 4. The patch ==
+applies with git apply to an archive of HEAD a9b9c8b84, and to HEAD + lead-room + height-tilt; HEAD + this + lead-room + height-tilt applies too; the three files match the tested ones (cf0, cf1) byte for byte

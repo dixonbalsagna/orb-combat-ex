@@ -851,6 +851,7 @@ func _two_rows(kept: bool) -> void:
 	_two_flight()
 	_two_ground()
 	_one_high()
+	_one_low()
 
 
 ## Two players standing apart (the sim held): the split must settle, whatever the distance and whichever way they came.
@@ -1480,6 +1481,77 @@ func _reveal_rows() -> void:
 	SimCore.dispose(S)
 
 
+## curve-one-fade: one player low down is the flat sum's picture to the digit, as before curve-one (a whole match's camera, every tick, with the switch on and
+## off, while he keeps under POC_CURVE_ONE_FROM body heights: the gates' pad, seed 1000, and pileon-town-night-1p's place, planet 7); and the fade is in: held at
+## 20 body heights the two differ. (pileon-town-night-1p read 3 at 1024x768 with the globe's sum low down, against 2 with the flat one: Tools' bisect.)
+func _one_low() -> void:
+	var bad: PackedStringArray = PackedStringArray()
+	var n := 0
+	for setup in [[1000, -1], [1, 7]]:
+		var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), int(setup[0]), true)
+		if int(setup[1]) > 0:
+			su["planet"] = int(setup[1])
+			su["touch"] = 3
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, int(setup[0]), {"p1": false, "p2": true}, su)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var pad := Pad.new()
+		pad.seat = 0
+		pad.seed = int(setup[0]) * 31
+		var R: Array = []
+		for on in [true, false]:
+			var g: SplitRig = _rig(S, true)
+			g.curve_one = on and not one_old
+			R.append(g)
+		for t in range(1800):
+			SimCore.step(S, [_intent(S, pad, t), null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			var c: Array = []
+			for g in R:
+				g.step(S, VW, VH, ev)
+				var fr: SplitFrame = g.current()
+				c.append([float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0]), float(fr.globe)])
+			var h: float = (float(S.fighters[0].y) - WorldTerrain.groundY(S, S.fighters[0].x)) / CamParams.BODY_H
+			if h < CamParams.POC_CURVE_ONE_FROM - 0.5 and not S.fighters[0].out:
+				n += 1
+				if c[0] != c[1] and bad.size() < 4:
+					bad.append("seed %d tick %d at %.1f body heights: %s against %s" % [int(setup[0]), t, h, str(c[0]), str(c[1])])
+			elif h >= CamParams.POC_CURVE_ONE_FROM - 0.5:
+				break
+		SimCore.dispose(S)
+	# held at 20 body heights, the fade is part way in: the two sums differ
+	var su2: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+	su2["planetSize"] = "small"
+	var S2 := SimCore.createSim()
+	SimCore.newMatch(S2, 1000, {"p1": false, "p2": true}, su2)
+	for t in range(240):
+		SimCore.step(S2, [null, null])
+		S2.out.fx.clear()
+		S2.out.feed.clear()
+	var A = S2.fighters[0]
+	var x0: float = float(A.x)
+	var g0: float = WorldTerrain.groundY(S2, x0)
+	var gl: Array = []
+	var cams: Array = []
+	for on in [true, false]:
+		var g: SplitRig = _rig(S2, true)
+		g.curve_one = on and not one_old
+		for i in range(300):
+			A.x = SimWrap.wrap(x0 + 6.0 * sin(float(i) / 40.0) * CamParams.BODY_H)
+			A.y = g0 + 20.0 * CamParams.BODY_H
+			if i == 0:
+				g.reset(S2, VW, VH)
+			g.step(S2, VW, VH, [])
+		gl.append(float(g.current().globe))
+		cams.append([float(g.current().cam_x[0]), float(g.current().cam_y[0])])
+	SimCore.dispose(S2)
+	var mid: bool = gl[0] > SimField.R * 1.01 and gl[1] == 0.0 and cams[0] != cams[1]
+	ok(n > 600 and bad.is_empty() and mid, "one, low down: under %.0f body heights one player's picture is the flat sum's to the digit, curve-one on or off (%d ticks of two matches)%s; at 20 body heights the globe's comes in part way (radius %.0f against the planet's %.0f)" % [CamParams.POC_CURVE_ONE_FROM, n, "" if bad.is_empty() else ": NOT " + "; ".join(bad), gl[0], SimField.R])
+
+
 ## curve-one: one player flown high (the sim held) at 50, 100 and 150 body heights on the small planet, drifting about his box, a dash each way, and a climb.
 ## The camera's own sum is where he is drawn (within a pixel), he is never drawn off the picture, and he is drawn in the middle 70% by 75% as often as low down.
 ## --one-old puts the flat sum back (it must fail).
@@ -1952,6 +2024,7 @@ func _init() -> void:
 	one_old = OS.get_cmdline_user_args().has("--one-old")
 	if OS.get_cmdline_user_args().has("--one") or one_old:
 		_one_high()
+		_one_low()
 		_two_ground()
 		print("pile_calm_check: one rows %s" % ("passed" if fails == 0 else "FAILED"))
 		quit(0 if fails == 0 else 1)

@@ -4741,7 +4741,16 @@ func _cam_from_focus(i: int, z: float, p: Vector2, fz: float = 0.0) -> Vector3:
 func _globe_of(S: SimState) -> float:
 	if not curve or not (_poc_two() or (curve_one and _poc_on())) or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
 		return 0.0
-	return float(SimField.R)
+	if _poc_two():
+		return float(SimField.R)
+	# curve-one-fade: one player's sum comes in with his height, from POC_CURVE_ONE_FROM to POC_CURVE_ONE_FULL body heights over the ground (the lowest seat in)
+	var lo: float = 1.0e18
+	for s in range(mini(SimHorde.seats, _F.size())):
+		var f = _F[s]
+		if f != null and not f.out:
+			lo = minf(lo, (float(f.y) - WorldTerrain.groundY(S, f.x)) / CamParams.BODY_H)
+	var k: float = smoothstep(CamParams.POC_CURVE_ONE_FROM, CamParams.POC_CURVE_ONE_FULL, lo) if lo < 1.0e17 else 0.0
+	return float(SimField.R) / k if k > 0.0 else 0.0
 
 
 func _proj(cx: float, cy: float, zoom: float, pitch_now: float, w: float, h: float, wx: float, wy: float, wz: float) -> Vector2:

@@ -80,3 +80,20 @@ A slow downward tilt that grows with the framed player's height over the ground 
   - With the switch off, the picture is the same as today.
 - **The look gate** with Rendering: a side-by-side of a staged climb to 5, 20 and 50 body heights on both planet sizes, and the flash clip in both modes.
 - **Cost:** about a day of build and checks, with one Godot run at a time.
+
+## 6. A wider lens up high (the stand-in's question, answered 2026-12-16)
+
+The stand-in asked whether a wider lens up high would keep more ground, since nothing up there is near enough to look bent by it. **It's sound, but it buys no more than a steeper tilt does, and it costs more.**
+
+- **What it buys** (the probe's exact sum):
+
+| | Small planet | Standard planet |
+| :--- | ---: | ---: |
+| The 30-degree lens, 15-degree tilt: ground to about | 29 body heights | 53 |
+| A 45-degree lens, 15-degree tilt: ground to about | 48 | 88 |
+| The 30-degree lens, 22.5-degree tilt: ground to about | 48 | 88 |
+
+  So the wider lens is worth about 7.5 more degrees of tilt. With the 45-degree lens the horizon holds at 0.85 to about 30 body heights on the small planet.
+- **What it costs.** To keep the fighters at fight size the camera must move from 1,166 to 754 units away. Things in front of or behind them then grow or shrink about 1.5 times as much, and the near ground rushes past faster. Changing the lens in flight while the fighter keeps his size is a dolly zoom: the world swells or shrinks round him, a strong effect that would need its own look gate and a reduced-motion answer. Keeping the distance instead makes the fighters 0.65 times the size (12% of the height down to 7.8%), close to the readable floors.
+- **Building it.** The lens is a constant in every camera sum today. Making it change means the frame carries the lens, along with Rendering's near and far planes and the foreground rule: about a day for Camera and Rendering, then the look gate.
+- **Advice.** The tilt first, with the cap on Orb's dev key (12, 15 and 22.5 degrees). The 22.5 step gives the same ground as the wider lens. The lens stays a later trial, if at all.
