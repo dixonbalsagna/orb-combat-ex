@@ -1,0 +1,123 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index cd9ecca..3a8953b 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -4265,6 +4265,23 @@ func _init() -> void:
+ 	_ownRead()
+ 	if trial:
+ 		_trialState()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--t30view="):
++			var t0: int = Time.get_ticks_msec()
++			for sd in Array(a.get_slice("=", 1).split(",")):
++				_own()
++				var rc: Dictionary = SimHorde.data().rest.swing
++				for on in [true, false]:
++					rc["enabled"] = on
++					var r: Dictionary = _t30run(int(sd), {"planetSize": "small", "aiLevel": "medium"}, 99)
++					var vr: Dictionary = _viewRead(r)
++					var vw: Array = []
++					for v in r.views:
++						vw.append("%s%d" % [String(v[1]).substr(0, 1), (v[2] as Array).size()])
++					print("T30VIEW %s %s rests %d swings %d new %d distinct %d waves %d newWaves %d len %.2f views %s" % [sd, "on" if on else "off", int(r.rests), int(vr.swings), int(vr.newSwings), int(vr.distinct), int(vr.waves), int(vr.newWaves), float(r.len) / 3600.0, " ".join(PackedStringArray(vw))])
++			print("T30VIEW took %d s" % ((Time.get_ticks_msec() - t0) / 1000))
++			quit(0)
++			return
+ 	for nm in run:
+ 		if not SECTIONS.has(String(nm)):
+ 			ok(false, "--only: no section %s" % String(nm))
+@@ -4637,12 +4654,75 @@ func _t30() -> void:
+ 	rc["enabled"] = keep
+ 
+ 
++## What's in the picture behind the fight now (Game Design, rulings-2026-12-15.md section 3.1): the landmarks World sees from the player (WorldLandmarks.inView,
++## from the player's height) inside Camera's lens, landmark.viewHalfDeg either side of straight behind, as the landmark swing reads them (DirSwing._landmarks),
++## each with its biome: "L<id>" and "B<biome>". Towns, skylines and ranges: land and buildings, never people.
++func _viewKeys(S: SimState) -> Array:
++	var out: Array = []
++	if S.frame == null:
++		return out
++	var P = S.fighters[0]
++	var fr: Dictionary = DirSwing._frame(S, float(P.x))
++	var M: Array = fr.M
++	var T: Array = fr.T
++	var N: Array = fr.N
++	var half: float = float(DirSwing.cfg().landmark.viewHalfDeg)
++	var Pl = SimField._planet(S.frame.seed, S.frame.gen)
++	for L in WorldLandmarks.inView(S, M, maxf(0.0, float(P.y))):
++		var q: Array = L.q
++		var phi: float = WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
++		if phi >= 0.0 or absf(phi + 90.0) > half:
++			continue   # in front of the fight (the camera's side), or outside the lens
++		out.append("L%d" % int(L.id))
++		var bn: String = String(WorldPlanetWorld.BIOME_NAME[WorldField.biome(Pl, float(q[0]), float(q[1]), float(q[2]))])
++		if not out.has("B" + bn):
++			out.append("B" + bn)
++	return out
++
++
++## The view read of a run (section 3.1): its rest swings that brought a landmark or biome no earlier view held, its distinct landmarks and biomes
++## in view, and its waves whose end view holds something their start view didn't. {"swings", "newSwings", "distinct", "waves", "newWaves"}.
++func _viewRead(r: Dictionary) -> Dictionary:
++	var held: Dictionary = {}
++	var out := {"swings": 0, "newSwings": 0, "distinct": 0, "waves": 0, "newWaves": 0}
++	var start = null
++	var lastEnd: int = -1
++	var vs: Array = r.views
++	for i in range(vs.size()):
++		var v: Array = vs[i]
++		var keys: Array = v[2]
++		if String(v[1]) == "start":
++			var swung: bool = false
++			for w in r.swings:
++				swung = swung or (lastEnd >= 0 and int(w[0]) >= lastEnd and int(w[0]) <= int(v[0]))   # a rest swing in the rest just ended
++			if swung:
++				out.swings += 1
++				var fresh: bool = false
++				for k in keys:
++					fresh = fresh or not held.has(k)
++				out.newSwings += 1 if fresh else 0
++			start = keys
++		else:
++			if start != null:
++				out.waves += 1
++				var fresh2: bool = false
++				for k in keys:
++					fresh2 = fresh2 or not (start as Array).has(k)
++				out.newWaves += 1 if fresh2 else 0
++				start = null
++			lastEnd = int(v[0])
++		for k in keys:
++			held[k] = true
++	out.distinct = held.size()
++	return out
++
++
+ ## A run alone with the hunter (the seat kept up), to its end or to `maxRests` rests ended: its rests, each rest's swings, every rest swing as
+ ## [tick, degrees, its end tick], what broke the rules, the biomes under the player (one read a second), and its length in ticks.
+ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
+ 	var S: SimState = _horde(seed, false, more)
+ 	var P = S.fighters[0]
+-	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0}
++	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": []}
+ 	var seen: Dictionary = {}
+ 	var cells: Dictionary = {}
+ 	var restAt: int = -1
+@@ -4655,6 +4735,8 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
+ 			var M: Array = DirSwing._frame(S, P.x).M
+ 			cells[str(int(floor(rad_to_deg(asin(clampf(float(M[2]), -1.0, 1.0))) / 20.0))) + "," + str(int(floor(rad_to_deg(atan2(float(M[1]), float(M[0]))) / 20.0)))] = true
+ 		for e in S.out.fx:
++			if e.type == "cue" and (String(e.kind) == "horde_rest" or String(e.kind) == "horde_wave"):
++				r.views.append([S.tick, "end" if String(e.kind) == "horde_rest" else "start", _viewKeys(S)])
+ 			if e.type == "cue" and String(e.kind) == "horde_rest":
+ 				r.rests += 1
+ 				r.perRest.append(0)
+@@ -4687,6 +4769,8 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
+ 			break
+ 	if int(r.len) == 0:
+ 		r["len"] = S.horde.t
++	if (r.views as Array).size() > 0 and String(r.views[r.views.size() - 1][1]) == "start":
++		r.views.append([S.tick, "end", _viewKeys(S)])   # the last wave's end: the run's
+ 	for w in r.swings:
+ 		if int(w[2]) < 0:
+ 			r.bad.append(["never came to rest", int(w[0])])

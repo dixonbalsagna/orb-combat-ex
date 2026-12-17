@@ -1,0 +1,77 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/vexport_probe.gd
+index 3a8953b5b..9f967e962 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/vexport_probe.gd
+@@ -4266,6 +4266,11 @@ func _init() -> void:
+ 	if trial:
+ 		_trialState()
+ 	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--vexport="):
++			var parts: PackedStringArray = a.get_slice("=", 1).split(":")
++			_vexport(Array(parts[0].split(",")), parts[1])
++			quit(0)
++			return
+ 		if a.begins_with("--t30view="):
+ 			var t0: int = Time.get_ticks_msec()
+ 			for sd in Array(a.get_slice("=", 1).split(",")):
+@@ -5120,3 +5125,60 @@ func _t28run(on: bool, two: bool) -> void:
+ 			hw += waited[s]
+ 		ok(hw == 0 and stale == 0, "%s: the control: nothing held (%d)" % [tag, hw])
+ 	SimCore.dispose(S)
++
++
++
++## The view read's export for Rendering (rulings-2026-12-15 section 3.1; the EP's ask of 17 December): T30's run on the small planet at Medium,
++## the swing on and off, recorded with SimReplay (the hunter pad's intents for slot 0; the pack is the computer), and every view's landmarks in sight.
++func _vexport(seeds: Array, out: String) -> void:
++	DirAccess.make_dir_recursive_absolute(out)
++	var csv := FileAccess.open(out + "/views.csv", FileAccess.WRITE)
++	csv.store_line("seed,swing,tick,view,wave,player_x,eye_alt,Mx,My,Mz,Tx,Ty,Tz,Nx,Ny,Nz,kind,id,qx,qy,qz,top,seenTo,count,phi_deg,off_behind_deg,in_lens,biome")
++	var half: float = float(DirSwing.cfg().landmark.viewHalfDeg)
++	for sd in seeds:
++		for on in [true, false]:
++			_own()
++			SimHorde.data().rest.swing["enabled"] = on
++			var su: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "planetSize": "small", "aiLevel": "medium"}
++			var S := SimCore.createSim()
++			var rec: SimReplay = SimReplay.recorder(S, int(sd), {"p1": false, "p2": true}, su)
++			var P = S.fighters[0]
++			var wave: int = 0
++			var Pl = SimField._planet(S.frame.seed, S.frame.gen)
++			for t in range(40000):
++				P.hp = P.maxhp   # (the hunter kept up, as T30: written before each step; a replay must do the same)
++				rec.step([_hunter(S, 0, t, "xyb"), null, null, null, null])
++				var ends: bool = S.horde.over != 0
++				for e in S.out.fx:
++					if e.type == "cue" and (String(e.kind) == "horde_wave" or String(e.kind) == "horde_rest") or (ends and e == S.out.fx[S.out.fx.size() - 1]):
++						var kind: String = "start" if String(e.kind) == "horde_wave" else "end"
++						if kind == "start":
++							wave += 1
++						var fr: Dictionary = DirSwing._frame(S, float(P.x))
++						var M: Array = fr.M
++						var T: Array = fr.T
++						var N: Array = fr.N
++						var alt: float = maxf(0.0, float(P.y))
++						var head: String = "%s,%s,%d,%s,%d,%.3f,%.3f,%.9f,%.9f,%.9f,%.9f,%.9f,%.9f,%.9f,%.9f,%.9f" % [str(sd), "on" if on else "off", S.tick, kind, wave, float(P.x), alt, M[0], M[1], M[2], T[0], T[1], T[2], N[0], N[1], N[2]]
++						var any: bool = false
++						for L in WorldLandmarks.inView(S, M, alt):
++							var q: Array = L.q
++							var phi: float = WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
++							var off: float = absf(phi + 90.0)
++							var inLens: bool = phi < 0.0 and off <= half
++							var bn: String = String(WorldPlanetWorld.BIOME_NAME[WorldField.biome(Pl, float(q[0]), float(q[1]), float(q[2]))])
++							csv.store_line(head + ",%s,%d,%.9f,%.9f,%.9f,%.3f,%.3f,%d,%.3f,%.3f,%s,%s" % [String(L.kind), int(L.id), float(q[0]), float(q[1]), float(q[2]), float(L.top), float(L.seenTo), int(L.count), phi, off, "1" if inLens else "0", bn])
++							any = true
++						if not any:
++							csv.store_line(head + ",,,,,,,,,,,,")
++				S.out.fx.clear()
++				S.out.feed.clear()
++				if ends:
++					break
++			var rp: Dictionary = rec.finish()
++			var f := FileAccess.open(out + "/replay-seed%s-swing-%s.json" % [str(sd), "on" if on else "off"], FileAccess.WRITE)
++			f.store_string(JSON.stringify(rp))
++			f.close()
++			print("VEXPORT seed %s swing %s ticks %d waves %d inputs %d" % [str(sd), "on" if on else "off", int(rp.ticks), wave, (rp.inputs as Array).size()])
++			SimCore.dispose(S)
++	csv.close()
