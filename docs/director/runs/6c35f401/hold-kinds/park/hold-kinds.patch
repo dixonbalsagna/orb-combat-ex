@@ -1,0 +1,574 @@
+diff --git a/sim/director/alchemy.gd b/sim/director/alchemy.gd
+index ee39c3150..fc4fe6a7c 100644
+--- a/sim/director/alchemy.gd
++++ b/sim/director/alchemy.gd
+@@ -401,6 +401,18 @@ static func at(f, tick: int) -> int:
+ 	return -1
+ 
+ 
++## True when he has pressed B (a press logged with BIG) after `tick`: a B held now isn't the press made then (DirBrawl.pressHeld).
++static func bigSince(f, tick: int) -> bool:
++	_size(f)
++	var n: int = f.act.dirI[COUNT]
++	for k in range(n - 1, maxi(-1, n - 1 - RING), -1):
++		if f.act.dirI[T0 + k % RING] <= tick:
++			return false
++		if (f.act.dirI[P0 + k % RING] & BIG) != 0:
++			return true
++	return false
++
++
+ ## The window: his last presses still alive, oldest first, as packed integers.
+ static func window(S: SimState, f) -> Array:
+ 	_size(f)
+diff --git a/sim/director/bands.gd b/sim/director/bands.gd
+index c2d50a1e9..cf6f046c9 100644
+--- a/sim/director/bands.gd
++++ b/sim/director/bands.gd
+@@ -35,6 +35,9 @@ const R_HEAVY: int = 4
+ 
+ 
+ const HOLD: int = 1 << 12     # APPR_REQ: no approach: a press beside his rival, still held, waits to be told a flick from a hold (DirBrawl.holdRead)
++const HOLD_MEET: int = 1 << 14   # APPR_REQ, with HOLD: the answer to the rival's taunt, still held (answerHold)
++const HOLD_RET: int = 1 << 16    # APPR_REQ, with HOLD: a press meeting the rival on his way back from a send, still held (returnHold)
++const HOLD_AT: int = 1 << 15     # APPR_REQ, with HOLD: its line is the tick in APPR_WIND, counted from his arrival (DirBrawl.holdAtArrival), not from the push
+ const HOLD_FU: int = 1 << 13  # APPR_REQ: ... and it's the free blow at a buried rival
+ 
+ 
+@@ -296,6 +299,8 @@ static func _snapMissed(S: SimState, A, req: int) -> bool:
+ 	var lim: float = (float(data().engageBh) + float(SimWell.cfg().snap.missSlackBh)) * BH
+ 	if d <= lim:
+ 		return false
++	DirBrawl.gcMissed(S, A, "dodged" if (req & COMMIT) != 0 else "reach")   # a charge let go on this snap met nothing: he slipped it, or he's out of its reach (QA's "on the way" fault, stick, seed 38)
++	DirBrawl.gcLanded(A)
+ 	drop(S, A, "the snap missed: " + D.name + " is " + SimMathx.fixed(d / BH, 1) + " bh away, past " + SimMathx.fixed(lim / BH, 1) + ("; he slipped it" if (req & COMMIT) != 0 else ("; he escaped it, flat out or on a run" if (_sg(A, SN_F) & SNF_ESC) != 0 else "; he drifted past what it follows")))
+ 	SimFx.cue(S, A, "snap_miss", "commit" if (req & COMMIT) != 0 else ("escape" if (_sg(A, SN_F) & SNF_ESC) != 0 else "drift"), "")
+ 	var e = S.out.fx[S.out.fx.size() - 1]
+@@ -601,6 +606,10 @@ static func hold(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn
+ 
+ ## ... each live tick of it. True when it's over: the exchange has started, or he's planted.
+ static func _holdRead(S: SimState, f, req: int) -> bool:
++	if (req & HOLD_RET) != 0:
++		return _returnRead(S, f, req)
++	if (req & HOLD_MEET) != 0:
++		return _answerRead(S, f, req)
+ 	var o = DirBrawl.rivalOf(S, f)
+ 	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
+ 	var fu: bool = (req & HOLD_FU) != 0
+@@ -609,7 +618,7 @@ static func _holdRead(S: SimState, f, req: int) -> bool:
+ 	if fu and DirBury.buried(o):   # the free blow's window stands still while his press is read: a flick never loses it to the wait
+ 		DirInterrupt.si(o, DirInterrupt.BURY_N, DirBury.since(o) - 1)
+ 		o.embedT += 1
+-	var h: int = DirBrawl.holdRead(S, f, o, DirExchange.KIND[req & 3], pt, (req >> 4) & 3, fu)
++	var h: int = DirBrawl.holdRead(S, f, o, DirExchange.KIND[req & 3], pt, (req >> 4) & 3, fu, DirInterrupt.gi(f, DirInterrupt.APPR_WIND) if (req & HOLD_AT) != 0 else -1)
+ 	if h == 1:
+ 		return false
+ 	if h == 2 and DirBrawl.plantClose(S, f, pt):
+@@ -626,6 +635,92 @@ static func _holdRead(S: SimState, f, req: int) -> bool:
+ 	return true
+ 
+ 
++## ... a hold that arrived by a flight in (DirBrawl.holdAtArrival): its line is `lineAt`, a tick counted from the arrival.
++static func holdFrom(f, lineAt: int) -> void:
++	DirInterrupt.si(f, DirInterrupt.APPR_REQ, DirInterrupt.gi(f, DirInterrupt.APPR_REQ) | HOLD_AT)
++	DirInterrupt.si(f, DirInterrupt.APPR_WIND, lineAt)
++
++
++## R's press answering T's taunt, a stick or a B still held, with grabCharge on (Game Design, rulings-2026-12-13.md section 7, 15 December):
++## it waits where he stands for the line between a flick and a hold (_answerRead), with T's taunt kept open meanwhile. True when it waits.
++static func answerHold(S: SimState, R, T, weight: int, entry: int, pressTick: int) -> bool:
++	if not DirInterrupt.grabChargeOn() or DirBrawl.pressHeld(S, R, pressTick, weight) == 0:
++		return false
++	hold(S, R, T, weight, entry, pressTick, 0, false)
++	DirInterrupt.si(R, DirInterrupt.APPR_REQ, DirInterrupt.gi(R, DirInterrupt.APPR_REQ) | HOLD_MEET)
++	return true
++
++
++## ... each live tick of it. Let go inside the line (the stick's dwell, B the lunge's crouch), the challenge is answered now, counted from the push,
++## even if the taunt has ended meanwhile. Still held at it, he plants and charges where he stands (DirBrawl.plantAnswer), and the taunt goes
++## unanswered: its taunter keeps its credit, as when it's ignored. False always (the meeting isn't an exchange yet).
++static func _answerRead(S: SimState, f, req: int) -> bool:
++	var T = SimRoster.opp(S, f)
++	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
++	var w: int = req & 3
++	f.vx = 0.0
++	f.vy = 0.0
++	var held: int = DirBrawl.pressHeld(S, f, pt, w)
++	var line: bool = (DirStick.heldFor(S, f) >= SimInputData.ti(["strike", "dwell"], 12)) if held == 2 else (S.tick - pt >= int(data().lunge.get("windupTicks", {}).get("heavy", 10)))
++	if held != 0 and not line:
++		return false
++	DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
++	DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
++	DirInterrupt.si(f, DirInterrupt.APPR_REQ, w)
++	if held == 0:
++		meet(S, f, T, w, ((req >> 2) & 3) - 1, pt)   # a flick: it answers him now
++	else:
++		endTaunt(S, T, false)
++		DirBrawl.plantAnswer(S, f, pt, held, (req >> 2) & 3)
++	return false
++
++
++## R's press meeting T on his way back from a send, a stick or a B still held, with grabCharge on (Game Design, rulings-2026-12-13.md section 7,
++## "A third kind", 17 December): the push claims the meeting (meetMinTicks was judged at it) and T flies on; it waits where R stands for the
++## line (_returnRead), and T, landing first, waits for it there (_claimed). True when it claims.
++static func returnHold(S: SimState, R, T, weight: int, entry: int, pressTick: int) -> bool:
++	if not DirInterrupt.grabChargeOn() or DirBrawl.pressHeld(S, R, pressTick, weight) == 0:
++		return false
++	hold(S, R, T, weight, entry, pressTick, 0, false)
++	DirInterrupt.si(R, DirInterrupt.APPR_REQ, DirInterrupt.gi(R, DirInterrupt.APPR_REQ) | HOLD_RET)
++	return true
++
++
++## ... each live tick of it. Let go inside the line: the meeting, on this tick, in the middle of what's left of the gap, or beside him if
++## he has landed (the cue return_met now). Still held at it: he charges where he stands, the meeting is off, and T comes in as if nothing
++## had been pressed. False always (a meeting isn't an exchange yet).
++static func _returnRead(S: SimState, f, req: int) -> bool:
++	var T = SimRoster.opp(S, f)
++	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
++	var w: int = req & 3
++	f.vx = 0.0
++	f.vy = 0.0
++	var held: int = DirBrawl.pressHeld(S, f, pt, w)
++	var line: bool = (DirStick.heldFor(S, f) >= SimInputData.ti(["strike", "dwell"], 12)) if held == 2 else (S.tick - pt >= int(data().lunge.get("windupTicks", {}).get("heavy", 10)))
++	if held != 0 and not line:
++		return false
++	DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
++	DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
++	DirInterrupt.si(f, DirInterrupt.APPR_REQ, w)
++	if held != 0:
++		DirBrawl.plantAnswer(S, f, pt, held, (req >> 2) & 3)
++	elif T != null and pending(T) and DirBrawl.returning(S, T):
++		_metReturn(S, f, T, w, ((req >> 2) & 3) - 1, pt)
++	return false
++
++
++## True while a press of T's rival claims the meeting with T on his way back (returnHold): T doesn't start his first blow yet.
++static func _claimed(S: SimState, T) -> bool:
++	var R = SimRoster.opp(S, T)
++	return R != null and pending(R) and (DirInterrupt.gi(R, DirInterrupt.APPR_REQ) & (HOLD | HOLD_RET)) == (HOLD | HOLD_RET)
++
++
++## True while T's taunt has an answer still held (answerHold).
++static func _answering(S: SimState, T) -> bool:
++	var R = SimRoster.opp(S, T)
++	return pending(R) and (DirInterrupt.gi(R, DirInterrupt.APPR_REQ) & (HOLD | HOLD_MEET)) == (HOLD | HOLD_MEET)
++
++
+ ## The start cue of a lunge or a charge, for Camera and VFX (docs/camera/lunge-framing.md). The cue's name gives the
+ ## kind and the weight (lunge_light, lunge_heavy, charge_light, charge_heavy). On the same event: text is the kind
+ ## (lunge or charge), target the rival's slot, amount the wind-up's ticks and n the ticks of the move after it.
+@@ -686,7 +781,8 @@ static func farPressNow(S: SimState, A, weight: int, entry: int) -> bool:
+ 		farPress(S, A, D, weight, entry, S.tick)
+ 		return true
+ 	if taunting(D):
+-		meet(S, A, D, weight, entry, S.tick)
++		if not answerHold(S, A, D, weight, entry, S.tick):
++			meet(S, A, D, weight, entry, S.tick)
+ 	elif DirBrawl.pursues(S, A, D) or DirRecoil.due(S, A) or DirWallKick.due(S, A) or DirFollow.due(S, A):
+ 		begin(S, A, D, weight, entry, S.tick)   # the first move is his: his press from afar flies in, where a tap would open a taunt
+ 	else:
+@@ -710,15 +806,22 @@ static func meetReturn(S: SimState, R, weight: int, entry: int) -> bool:
+ 		return false   # he is all but there: the press waits, as any
+ 	if (R.state != "free" and R.state != "charging") or R.stunTicks > 0:
+ 		return false
++	if returnHold(S, R, T, weight, entry, S.tick):
++		return true   # held: the push claims the meeting, and he flies on (_returnRead)
++	_metReturn(S, R, T, weight, entry, S.tick)
++	return true
++
++
++## The meeting with T on his way back: his approach ends, and the two meet in the middle of what's left of the gap.
++static func _metReturn(S: SimState, R, T, weight: int, entry: int, pressTick: int) -> void:
+ 	var tw: int = DirInterrupt.gi(T, DirInterrupt.APPR_REQ) & 3
+ 	DirInterrupt.si(T, DirInterrupt.APPR_LEFT, 0)
+ 	DirInterrupt.si(T, DirInterrupt.APPR_WIND, 0)
+ 	DirInterrupt.si(T, DirInterrupt.APPR_REQ, tw)
+ 	T.rush = null
+ 	DirBrawl.gcLanded(T)
+-	meet(S, R, T, weight, entry, S.tick)
++	meet(S, R, T, weight, entry, pressTick)
+ 	SimFx.cue(S, R, "return_met", "", "")
+-	return true
+ 
+ 
+ ## A's press from the far band (a v2 slot with no opening). It opens his taunt: the line and the gesture play for
+@@ -823,7 +926,7 @@ static func _tauntTick(S: SimState, f) -> void:
+ 			return
+ 		begin(S, f, o, w, ((req >> 2) & 3) - 1, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 0, true)   # it sends charge_light or charge_heavy (_startCue)
+ 		return
+-	if age >= int(c.taunt.windowTicks) and not held:
++	if age >= int(c.taunt.windowTicks) and not held and not _answering(S, f):   # (a press answering it, still held, keeps it open until it's told a flick from a hold)
+ 		endTaunt(S, f, false)
+ 		return
+ 	DirInterrupt.si(f, DirInterrupt.TAUNT_AGE, age + 1)
+@@ -888,11 +991,18 @@ static func tick(S: SimState) -> void:
+ 					continue
+ 				if DirInterrupt.grabChargeOn() and DirBrawl.inPlaceStart(S, f):
+ 					continue   # grabCharge R1: held past the crouch, he charges where he stands
++				if DirInterrupt.grabChargeOn() and DirBrawl.holdAtCrouch(S, f):
++					continue   # section 7: the crouch ended beside him, the press still held: it waits for the line there
+ 				_startRush(S, f, SimRoster.opp(S, f), left)
+ 				if (req & SNAP) != 0:
+ 					_snapAnchor(f, f.rush.tgt)
+ 			continue
+ 		if left == 0:
++			if DirInterrupt.grabChargeOn() and _claimed(S, f):
++				DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 1)
++				continue   # section 7's third kind: a held press claims the meeting with him; he waits on landing until it's told a flick from a hold
++			if DirInterrupt.grabChargeOn() and DirBrawl.holdAtArrival(S, f):
++				continue   # section 7: arrived with the press still held: it waits for the line, counted from here
+ 			_engage(S, f)
+ 			return
+ 		if (req & SNAP) != 0:
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index cd53f67f4..5e1be2a00 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -2997,7 +2997,7 @@ static func inPlaceStart(S: SimState, f) -> bool:
+ 
+ ## A hold is always a charge (Game Design, rulings-2026-12-13.md section 7). A player's press beside his rival that would start a planned exchange, and not a brawl, waits until the game can tell a flick from a hold: 0 the exchange (or a brawl)
+ ## starts now: he's let go, it was never a hold, or it's an ordinary brawl after all; 1 still out, and inside the line (the stick's dwell; B, the lunge's crouch); 2 still out past it: he plants and charges where he stands (plantClose).
+-static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: bool) -> int:
++static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: bool, lineAt: int = -1) -> int:
+ 	if f.ai != null or f.input == null or kind == "sig" or not DirInterrupt.gcOutlives() or inPlace(f):
+ 		return 0   # (one who's charging already: another press of his is another attack)
+ 	var stick: bool = _stickHeld(f)
+@@ -3005,11 +3005,67 @@ static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: boo
+ 		return 0
+ 	if _wouldBrawl(S, f, o, kind, opn, fu, o.state):
+ 		return 0
++	if lineAt >= 0:
++		return 2 if S.tick >= lineAt else 1   # a hold that arrived by a flight in: the line counts from the arrival (DirBands.holdFrom)
+ 	if stick:
+ 		return 2 if DirStick.heldFor(S, f) >= SimInputData.ti(["strike", "dwell"], 12) else 1
+ 	return 2 if S.tick - pt >= int(DirBands.data().lunge.get("windupTicks", {}).get("heavy", 10)) else 1
+ 
+ 
++## The press of tick `pt` (an approach's, weight `weight`) is still held, and it's the same press: 2 the stick's push, not let go and none since; 1 B,
++## down, with no B pressed since; 0 neither, or not a player's, or the switch off (rulings-2026-12-13.md section 7).
++static func pressHeld(S: SimState, f, pt: int, weight: int) -> int:
++	if f.ai != null or f.input == null or not DirInterrupt.gcOutlives() or inPlace(f):
++		return 0
++	if _stickHeld(f) and DirStick.heldFor(S, f) >= S.tick - pt:
++		return 2
++	if weight == SimAct.HEAVY and bigLunge(f, pt) and _down(f, BIG) and not DirAlchemy.bigSince(f, pt):
++		return 1
++	return 0
++
++
++## Section 7 on the way in (DirBands.tick): a lunge whose crouch ends beside its rival with the press still held waits there for the line, on the
++## press's clock, as a press made beside him does (QA's joint read on 77bd10806: a stick push 2.5 bh out lunged into a planned exchange).
++static func holdAtCrouch(S: SimState, f) -> bool:
++	return _holdOnWay(S, f, false)
++
++
++## ... and a flight in that arrives with it still held waits for the line counted from the arrival: the flight closes the gap and is no part of the
++## hold (Game Design, rulings-2026-12-13.md section 7, 15 December: flying in at a rival who's down). Let go before arriving, the exchange starts on
++## arrival; inside the line, as he lets go, its opening counted from the push; still held at it, he plants beside him and the opening passes.
++static func holdAtArrival(S: SimState, f) -> bool:
++	return _holdOnWay(S, f, true)
++
++
++static func _holdOnWay(S: SimState, f, arrived: bool) -> bool:
++	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
++	if (req & (DirBands.CHARGE | DirBands.MEET | DirBands.HOLD | (DirBands.SNAP if arrived else 0))) != 0:
++		return false   # (a charge's flight, a meeting, a hold already; a snap's arrival keeps its own catch)
++	var o = rivalOf(S, f)
++	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
++	var w: int = req & 3
++	var held: int = pressHeld(S, f, pt, w)
++	if held == 0 or o == null or (not arrived and DirBands.pressBand(S, f, o) != DirBands.CLOSE):
++		return false
++	var opn: int = (req >> 4) & 3
++	if _wouldBrawl(S, f, o, DirExchange.KIND[w], opn, false, o.state):
++		return false   # an ordinary brawl: the hold goes on in it
++	DirBands.hold(S, f, o, w, ((req >> 2) & 3) - 1, pt, opn, false)
++	if arrived:
++		DirBands.holdFrom(f, S.tick + (SimInputData.ti(["strike", "dwell"], 12) if held == 2 else int(DirBands.data().lunge.get("windupTicks", {}).get("heavy", 10))))
++	return true
++
++
++## The answer to his taunt, held past the line (DirBands._answerRead): he plants and charges where he stands, as the middle band's hold past the crouch
++## does (inPlaceStart), and let go it flies to him. kind 1 B, 2 the stick; entry1 the press's entry plus 1.
++static func plantAnswer(S: SimState, f, pt: int, kind: int, entry1: int) -> void:
++	f.rush = null
++	_gcS(f, GC_IP, pt + 1)
++	_gcS(f, GC_IPK, kind | (entry1 << 4))
++	SimEvents.feed(S, f.name + " HOLDS AND CHARGES IN PLACE", "held past the line: the challenge goes unanswered; let go to fly in")
++	SimFx.cue(S, f, "charge_plant", "b" if kind == 1 else "stick", "")
++
++
+ static func _stickHeld(f) -> bool:
+ 	return DirStick.pending(f) and f.input.rsHeld and not f.input.rsRelease
+ 
+@@ -3176,9 +3232,9 @@ static func gcStopped(S: SimState, f, cause: String = "") -> void:
+ 
+ 
+ ## ... or it arrived and he wasn't there to be hit: sent off, buried or gone (DirBands._engage couldn't start it).
+-static func gcMissed(S: SimState, f) -> void:
++static func gcMissed(S: SimState, f, why: String = "reach") -> void:
+ 	if _gcFlying(S, f):
+-		_gcFlownEnd(S, f, 4, "reach")
++		_gcFlownEnd(S, f, 4, why)
+ 
+ 
+ ## ... or it started a set piece and no brawl (a far charge's plan): the B is thrown, and its wind-up ends there, as one that lands in a brawl does.
+diff --git a/sim/director/exchange.gd b/sim/director/exchange.gd
+index f2980ee04..227fd674d 100644
+--- a/sim/director/exchange.gd
++++ b/sim/director/exchange.gd
+@@ -332,7 +332,8 @@ static func _start(S: SimState, A, kind: String) -> int:
+ 		# The far taunt is a challenge: the rival's attack press while it plays answers it, and both rush to meet.
+ 		if DirBands.taunting(D) and opn == 0 and not DirBands.heldAwayIn(S, A, D):
+ 			if bd != DirBands.CLOSE:
+-				DirBands.meet(S, A, D, KIND.find(kind), planEntry, pt)
++				if not DirBands.answerHold(S, A, D, KIND.find(kind), planEntry, pt):
++					DirBands.meet(S, A, D, KIND.find(kind), planEntry, pt)
+ 				return APPROACH
+ 			DirBands.endTaunt(S, D, true)   # already in reach: the exchange itself is the answer
+ 		# A far press fires on its own tick (requestAttack): a taunt, an answer or a charge. A request that waited in the
+diff --git a/sim/director/tools/grab_charge_check.gd b/sim/director/tools/grab_charge_check.gd
+index 0de536b1e..ff8448079 100644
+--- a/sim/director/tools/grab_charge_check.gd
++++ b/sim/director/tools/grab_charge_check.gd
+@@ -1190,6 +1190,7 @@ func _besideRows(tries: int) -> void:
+ 		var bur: Dictionary = _beside(11, 1, hand, "buried", rel2)
+ 		var burOff: Dictionary = _beside(11, 0, hand, "buried", rel2)
+ 		ok(String(bur.tpl) == DirBury.TPL and String(burOff.tpl) == DirBury.TPL and int(bur.ex) == rel2 and float(bur.dmg) > 0.0, "%s flicked at a buried rival 34 ticks into his burial and let go at %d, past the window's 40: still the free blow (%s at %d, %.1f; with the switch off %.1f)" % [hand, rel2, String(bur.tpl), int(bur.ex), float(bur.dmg), float(burOff.dmg)])
++	_returnerRows()
+ 	for hand in ["x", "y"]:
+ 		for foe in ["dodging", "running"]:
+ 			var n1: Dictionary = _beside(11, 1, hand, foe, 60)
+@@ -1197,6 +1198,224 @@ func _besideRows(tries: int) -> void:
+ 			ok(int(n1.ex) == int(n0.ex) and int(n1.ex) >= 0 and String(n1.tpl) == String(n0.tpl) and int(n1.plant) < 0, "%s held beside a rival who's %s: nothing moves (%s at %d, %s at %d)" % [hand.to_upper(), foe, String(n1.tpl), int(n1.ex), String(n0.tpl), int(n0.ex)])
+ 
+ 
++## Section 7's other ways in (Game Design, rulings-2026-12-13.md section 7, 15 December; QA's joint read on 77bd10806): the player's intent for `hand`
++## ("stick" or "b") on tick t: pressed on 0 and held to `rel`; or, with `again`, let go at 4 and pressed again at `again`, held from there.
++func _kDrive(hand: String, t: int, rel: int, toC: float, again: int = -1) -> SimIntent:
++	var i := SimIntent.new()
++	var down: bool = (t < rel) if again < 0 else (t < 4 or t >= again)
++	var start: bool = t == 0 or t == again
++	var from: int = again if again >= 0 and t >= again else 0
++	match hand:
++		"stick":
++			i.rsStart = start
++			i.rsHeld = down
++			i.rsRelease = t == (rel if again < 0 else 4)
++			i.rsDir = SimStrikeRead.RIGHT if toC >= 0.0 else SimStrikeRead.LEFT
++			i.rsLevel = 0 if not down else (3 if t - from >= 46 else (2 if t - from >= 28 else (1 if t - from >= 12 else 0)))
++		"b":
++			i.sig = start
++			i.sigHeld = down
++	return i
++
++
++## His taunt answered: the rival (no brain) taunts from 30 bh `pre` ticks before the press. When the meeting started (challenge_answered), when he
++## planted, and what the taunt paid.
++func _answer(seed: int, gcOn: int, hand: String, rel: int, pre: int = 0) -> Dictionary:
++	DirInterrupt.setGrabChargeForce(gcOn)
++	var S: SimState = _stage(seed, 30.0, false)
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	DirBands.farPress(S, C, P, SimAct.LIGHT, 0, S.tick)
++	for _k in range(pre):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	var r := {"meet": -1, "plant": -1, "pays": "", "taunt0": DirBands.taunting(C)}
++	S.out.fx.clear()
++	S.out.feed.clear()
++	_play(S, 100, func(t, S2, r2):
++		if int(r2.plant) < 0 and DirBrawl.inPlace(P):
++			r2["plant"] = t - 1
++		return [_kDrive(hand, t, rel, SimMathx.jsign(SimWrap.sdx(P.x, C.x))), SimIntent.new()], r)
++	for e in r.ev:
++		if String(e[1]) == "cue" and String(e[2]) == "challenge_answered" and int(r.meet) < 0:
++			r["meet"] = int(e[0])
++		elif String(e[1]) == "cue" and String(e[2]).begins_with("taunt_credit_") and String(r.pays) == "":
++			r["pays"] = String(e[2]).substr(13)
++	SimCore.dispose(S)
++	DirInterrupt.setGrabChargeForce(-1)
++	return r
++
++
++## A flight in from 30 bh at a rival who's down (he sent him: a far press follows him, DirFollow). When his exchange started and what it was, when he
++## began to wait at the arrival, and when he planted.
++func _flyIn(seed: int, gcOn: int, hand: String, rel: int, again: int = -1) -> Dictionary:
++	DirInterrupt.setGrabChargeForce(gcOn)
++	DirFollow.setForce(1)
++	var S: SimState = _stage(seed, 30.0, false)
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	C.state = "down"
++	C.stateT = -1.5   # (down for 2.25 s)
++	C.y = WorldTerrain.groundY(S, C.x, C.z)
++	DirFollow.sent(S, P)
++	var r := {"ex": -1, "tpl": "", "plant": -1, "held": -1, "flies": false}
++	_play(S, 150, func(t, S2, r2):
++		var ex = S2.dirS.ex
++		if ex != null and int(r2.ex) < 0 and ex.A == P:
++			r2["ex"] = t - 1
++			r2["tpl"] = String(ex.tpl)
++		if int(r2.plant) < 0 and DirBrawl.inPlace(P):
++			r2["plant"] = t - 1
++		if int(r2.held) < 0 and DirBands.pending(P) and (DirInterrupt.gi(P, DirInterrupt.APPR_REQ) & DirBands.HOLD) != 0:
++			r2["held"] = t - 1
++		return [_kDrive(hand, t, rel, SimMathx.jsign(SimWrap.sdx(P.x, C.x)), again), SimIntent.new()], r)
++	for fd in r.feed:
++		if String(fd[1]).contains(": FLIES IN"):
++			r["flies"] = true
++	SimCore.dispose(S)
++	DirFollow.setForce(-1)
++	DirInterrupt.setGrabChargeForce(-1)
++	return r
++
++
++## A press 4 bh out that lunges, with the rival dodging (no brawl) and coming in beside him during the crouch: when an exchange of his started, and
++## when he planted.
++func _crouch(seed: int, gcOn: int, hand: String, rel: int) -> Dictionary:
++	DirInterrupt.setGrabChargeForce(gcOn)
++	var S: SimState = _stage(seed, 4.0, false)
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	var r := {"ex": -1, "tpl": "", "plant": -1, "lunge": false}
++	C.act.dodgeTick = S.tick
++	_play(S, 90, func(t, S2, r2):
++		var ex = S2.dirS.ex
++		if ex != null and int(r2.ex) < 0 and ex.A == P:
++			r2["ex"] = t - 1
++			r2["tpl"] = String(ex.tpl)
++		if int(r2.plant) < 0 and DirBrawl.inPlace(P):
++			r2["plant"] = t - 1
++		if t < 40:
++			C.act.dodgeTick = S2.tick   # in his dodge, again and again (as _beside's)
++		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
++		if t == 3:
++			C.x = SimWrap.wrap(P.x + toC * (float(DirData.contact().offset) + 0.3 * DirInterrupt.BH))   # he comes in beside him during the crouch
++		return [_kDrive(hand, t, rel, toC), SimIntent.new()], r)
++	for fd in r.feed:
++		if String(fd[1]).contains(": LUNGE"):
++			r["lunge"] = true
++	SimCore.dispose(S)
++	DirInterrupt.setGrabChargeForce(-1)
++	return r
++
++
++## The stick's charge let go and on its way in by a snap that misses him (DirBands._snapMissed): [missed, the wind-up's ends as [how, why]].
++func _snapMiss(gcOn: int, commit: bool) -> Array:
++	DirInterrupt.setGrabChargeForce(gcOn)
++	var S: SimState = _stage(11, 20.0, false)
++	var P = S.fighters[0]
++	DirInterrupt.si(P, DirInterrupt.APPR_REQ, SimAct.LIGHT | DirBands.SNAP | (DirBands.COMMIT if commit else 0))
++	DirInterrupt.si(P, DirInterrupt.APPR_TICK, S.tick - 20)
++	DirBrawl._gcS(P, DirBrawl.GC_IPK, 2 | DirBrawl.GC_BGO | ((S.tick - 4) << 9))   # let go 5 ticks ago
++	S.out.fx.clear()
++	var missed: bool = DirBands._snapMissed(S, P, DirInterrupt.gi(P, DirInterrupt.APPR_REQ))
++	var ends: Array = []
++	for e in _evs(S):
++		if String(e[0]) == "cue" and String(e[1]) == "windup" and String(e[2]) == "end":
++			ends.append([int(e[11]), String(e[9])])
++	SimCore.dispose(S)
++	DirInterrupt.setGrabChargeForce(-1)
++	return [missed, ends]
++
++
++func _kindsRows() -> void:
++	var line: Dictionary = {"stick": SimInputData.ti(["strike", "dwell"], 12), "b": int(DirBands.data().lunge.windupTicks.heavy)}
++	for hand in ["stick", "b"]:
++		var a6: Dictionary = _answer(11, 1, hand, 6)
++		var aHold: Dictionary = _answer(11, 1, hand, 60)
++		var aOff: Dictionary = _answer(11, 0, hand, 60)
++		var aLate: Dictionary = _answer(11, 1, hand, 8, 40)
++		ok(bool(a6.taunt0) and int(a6.meet) == 6 and String(a6.pays) == "full" and int(a6.plant) < 0, "%s answering his taunt, let go at 6: the meeting starts on that tick (%d), and his taunt pays in full (%s)" % [hand, int(a6.meet), String(a6.pays)])
++		ok(int(aHold.meet) < 0 and int(aHold.plant) == int(line[hand]) and String(aHold.pays) != "full" and String(aHold.pays) != "" and int(aOff.meet) == 0, "... held past the line: no meeting, he charges where he stands (planted at %d), and the taunt pays as ignored (%s); with the switch off the meeting starts on the push (%d)" % [int(aHold.plant), String(aHold.pays), int(aOff.meet)])
++		ok(int(aLate.meet) == 8 and String(aLate.pays) == "full", "... pushed 40 ticks into his taunt of 45 and let go at 8, after it would have ended: still answered (the meeting at %d, it pays %s)" % [int(aLate.meet), String(aLate.pays)])
++		var fOff: Dictionary = _flyIn(11, 0, hand, 140)
++		var fMid: Dictionary = _flyIn(11, 1, hand, 8)
++		var arr: int = int(fMid.ex)
++		var fIn: Dictionary = _flyIn(11, 1, hand, arr + 6)
++		var fHold: Dictionary = _flyIn(11, 1, hand, 140)
++		var fNew: Dictionary = _flyIn(11, 1, hand, 0, 20)
++		ok(bool(fMid.flies) and arr > 8 and arr == int(fOff.ex) and int(fMid.plant) < 0 and int(fMid.held) < 0, "%s flown in from 30 bh at a rival who's down, let go mid-flight: the exchange starts on arrival (%d, '%s'; with the switch off, held throughout, at %d)" % [hand, arr, String(fMid.tpl), int(fOff.ex)])
++		ok(int(fIn.ex) == arr + 6 and int(fIn.held) == arr and int(fIn.plant) < 0, "... let go 6 ticks after arriving, inside the line: it waited from the arrival (%d), and the exchange starts as he lets go (%d)" % [int(fIn.held), int(fIn.ex)])
++		ok((int(fHold.ex) < 0 or int(fHold.ex) > int(fHold.plant)) and int(fHold.held) == arr and int(fHold.plant) == arr + int(line[hand]), "... held through the arrival: no exchange; he charges beside him %d ticks after arriving, not after the push (planted at %d, arrived at %d; his first exchange %d: the charge's own blow, later)" % [int(line[hand]), int(fHold.plant), arr, int(fHold.ex)])
++		ok(int(fNew.ex) == arr and int(fNew.held) < 0, "... let go at 4 and pressed again at 20, held: that's another press, and the exchange starts on arrival (%d)" % int(fNew.ex))
++		var cHold: Dictionary = _crouch(11, 1, hand, 60)
++		var cOff: Dictionary = _crouch(11, 0, hand, 60)
++		ok(bool(cHold.lunge) and (int(cHold.ex) < 0 or int(cHold.ex) > int(cHold.plant)) and int(cHold.plant) >= 0 and int(cHold.plant) <= int(line[hand]) + 1 and int(cOff.ex) >= 0 and String(cOff.tpl) != "" and String(cOff.tpl) != "brawl", "%s pushed 4 bh out, lunging, the dodging rival beside him before the crouch ends: held, no planned exchange, he plants at %d (with the switch off: '%s' at %d)" % [hand, int(cHold.plant), String(cOff.tpl), int(cOff.ex)])
++		if hand == "stick":
++			var cRel: Dictionary = _crouch(11, 1, hand, 9)
++			ok(int(cRel.ex) == 9 and int(cRel.plant) < 0, "... let go at 9, inside the line: the exchange starts on that tick (%d)" % int(cRel.ex))
++	for commit in [false, true]:
++		var sm: Array = _snapMiss(1, commit)
++		var so: Array = _snapMiss(0, commit)
++		ok(bool(sm[0]) and (sm[1] as Array).size() == 1 and int(sm[1][0][0]) == 4 and String(sm[1][0][1]) == ("dodged" if commit else "reach") and (so[1] as Array).is_empty(), "the stick's charge let go, its snap missing him (%s): it met nothing, said once as '%s', never 'on the way' (%s; the switch off: %s)" % ["he slipped it" if commit else "out of its reach", "dodged" if commit else "reach", str(sm[1]), str(so[1])])
++
++
++## Section 7's third kind (Game Design, rulings-2026-12-13.md section 7, "A third kind", 17 December): the rival (no brain) flying back to the
++## player from a send, `out` ticks from arriving, past his crouch, as the player pushes `hand` and holds it to `rel`. When the meeting's cue
++## (return_met) came, when he planted, and when the rival's own exchange started ("none": nothing pressed, the control).
++func _returner(seed: int, gcOn: int, hand: String, out: int, rel: int) -> Dictionary:
++	DirInterrupt.setGrabChargeForce(gcOn)
++	var S: SimState = _stage(seed, 20.0, false)
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	DirBrawl._s(C, DirBrawl.RET_N, 1)
++	DirBrawl._s(C, DirBrawl.RET_AT, DirBrawl._now(S))
++	DirBands.begin(S, C, P, SimAct.LIGHT, 0, S.tick)   # his approach back (bands.return): its crouch, then the flight
++	var r := {"met": -1, "plant": -1, "cex": -1, "tell": false, "claim": false, "reached": false}
++	for _k in range(200):
++		if DirInterrupt.gi(C, DirInterrupt.APPR_WIND) == 0 and DirInterrupt.gi(C, DirInterrupt.APPR_LEFT) <= out:
++			r["reached"] = DirInterrupt.gi(C, DirInterrupt.APPR_LEFT) == out
++			break
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	S.out.fx.clear()
++	S.out.feed.clear()
++	_play(S, 90, func(t, S2, r2):
++		var ex = S2.dirS.ex
++		if ex != null and int(r2.cex) < 0 and ex.A == C:
++			r2["cex"] = t - 1
++		if int(r2.plant) < 0 and DirBrawl.inPlace(P):
++			r2["plant"] = t - 1
++		if t == 1:
++			r2["claim"] = DirBands.pending(P) and (DirInterrupt.gi(P, DirInterrupt.APPR_REQ) & DirBands.HOLD_RET) != 0
++		return [_kDrive(hand, t, rel, SimMathx.jsign(SimWrap.sdx(P.x, C.x))), SimIntent.new()], r)
++	for e in r.ev:
++		if String(e[1]) == "cue" and String(e[2]) == "return_met" and int(r.met) < 0:
++			r["met"] = int(e[0])
++		elif String(e[1]) == "cue" and String(e[2]) == "windup" and String(e[3]) == "return":
++			r["tell"] = true
++	SimCore.dispose(S)
++	DirInterrupt.setGrabChargeForce(-1)
++	return r
++
++
++func _returnerRows() -> void:
++	var line: Dictionary = {"stick": SimInputData.ti(["strike", "dwell"], 12), "b": int(DirBands.data().lunge.windupTicks.heavy)}
++	for hand in ["stick", "b"]:
++		var a: Dictionary = _returner(11, 1, hand, 30, 6)
++		ok(bool(a.reached) and bool(a.claim) and int(a.met) == 6 and int(a.plant) < 0 and (int(a.cex) < 0 or int(a.cex) > int(a.met)), "%s pushed with him 30 ticks out on his way back and let go at 6: the push claims the meeting (%s), and they meet on the tick it's let go (the cue at %d, not the push's), his own blow never first (%d)" % [hand, str(a.claim), int(a.met), int(a.cex)])
++		var b: Dictionary = _returner(11, 1, hand, 9, 11)
++		var bw: bool = hand == "stick"   # (B's line is 10: let go at 11 is past it, a charge; the stick's is 12)
++		if bw:
++			ok(bool(b.reached) and int(b.met) == 11 and (int(b.cex) < 0 or int(b.cex) > 11), "... 9 ticks out and let go at 11: he lands, waits, and they meet beside him as it's let go (the cue at %d); his first blow didn't start before it (%d)" % [int(b.met), int(b.cex)])
++		var b2: Dictionary = _returner(11, 1, hand, 9, 9)
++		ok(bool(b2.reached) and int(b2.met) == 9 and (int(b2.cex) < 0 or int(b2.cex) > 9), "... 9 ticks out and let go at 9, as he lands: they meet beside him on that tick (%d), his first blow not before (%d)" % [int(b2.met), int(b2.cex)])
++		var c: Dictionary = _returner(11, 1, hand, 30, 80)
++		var none: Dictionary = _returner(11, 1, "none", 30, 0)   # the control: nothing pressed
++		ok(bool(c.reached) and int(c.met) < 0 and int(c.plant) == int(line[hand]) and int(c.cex) >= 0 and int(c.cex) == int(none.cex), "... 30 ticks out and held past the line: he charges where he stands (planted at %d), there's no meeting and no cue, and the rival comes in as if nothing were pressed: his own exchange at %d, as with no press at all (%d)" % [int(c.plant), int(c.cex), int(none.cex)])
++		var d: Dictionary = _returner(11, 1, hand, 7, 80)
++		ok(bool(d.reached) and not bool(d.claim) and int(d.met) < 0, "... a push 7 ticks out, under meetMinTicks: no claim and no meeting; the press waits, as before (claim %s, cue %d)" % [str(d.claim), int(d.met)])
++		var o: Dictionary = _returner(11, 0, hand, 30, 80)
++		ok(int(o.met) == 0 and not bool(o.claim), "... with the switch off, held, they meet on the push as before (the cue at %d)" % int(o.met))
++
++
+ ## The stick's hold in reach, his energy enough for its first stage only (so it is full there), and the rival's medium at `mAt`.
+ func _stickFull(gcOn: int, mAt: int) -> Dictionary:
+ 	DirInterrupt.setGrabChargeForce(gcOn)
+@@ -1626,6 +1845,7 @@ func _init() -> void:
+ 	_chasedRows(not quick and g7Off)
+ 	_seenRows(10 if quick or not g7Off else 50)
+ 	_besideRows(10 if quick or not g7Off else 50)
++	_kindsRows()
+ 	ok(_whyK(kX, 30) == "1 flight strike", "a stick's charge that meets a flight strike is thrown, not lost, and says what it met (%s)" % _whyK(kX, 30))
+ 	var bApart: Dictionary = _keepStick(1, "apart", 40, 80, "", true)
+ 	var bLeft: Dictionary = _keepStick(1, "left", 40, 80, "", true)

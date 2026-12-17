@@ -401,6 +401,18 @@ static func at(f, tick: int) -> int:
 	return -1
 
 
+## True when he has pressed B (a press logged with BIG) after `tick`: a B held now isn't the press made then (DirBrawl.pressHeld).
+static func bigSince(f, tick: int) -> bool:
+	_size(f)
+	var n: int = f.act.dirI[COUNT]
+	for k in range(n - 1, maxi(-1, n - 1 - RING), -1):
+		if f.act.dirI[T0 + k % RING] <= tick:
+			return false
+		if (f.act.dirI[P0 + k % RING] & BIG) != 0:
+			return true
+	return false
+
+
 ## The window: his last presses still alive, oldest first, as packed integers.
 static func window(S: SimState, f) -> Array:
 	_size(f)

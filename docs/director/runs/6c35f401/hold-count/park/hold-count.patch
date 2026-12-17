@@ -1,0 +1,308 @@
+diff --git a/data/director/ai.json b/data/director/ai.json
+index bd3014a64..55b923ec9 100644
+--- a/data/director/ai.json
++++ b/data/director/ai.json
+@@ -50,12 +50,14 @@
+     "holdGrab": {"closeIn": false, "share": 0.35, "notTwiceRunning": true},
+     "holdOther": {
+       "_note": "the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands",
+-      "easy": [0.5, 0.3, 0.2], "medium": [1, 0, 0], "hard": [0.6, 0.3, 0.1]
++      "easy": [0.5, 0.3, 0.2], "medium": [0.67, 0.33, 0], "hard": [0.6, 0.3, 0.1]
+     },
+     "sees": {
+       "_note": "The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl",
+       "easy": false, "medium": true, "hard": true, "stickFromTicks": 28
+-    }
++    },
++    "holdCount": {"easy": "window", "medium": "since", "hard": "since",
++      "_note": "How the computer counts a player's holds on one hand for holdAnswer's byCount (Game Design, rulings-2026-12-13.md section 8, 15 December). window: the holds in the level's windowTicks, as before. since: the holds since his last blow that wasn't a charge and touched (it hit, was guarded or was blocked); a charge on either hand doesn't reset it, and a match starts at none. Read only while grabCharge is on. With it, Medium's holdOther is [0.67, 0.33, 0]: a third of the answers that aren't a grab give ground (rulings-2026-12-13.md section 8, the last part: the slips alone took walking in with B to 20%)"}
+   },
+   "idleDummy": {"roles": ["reference"], "skips": ["holdAnswer", "perfectVsHeavy"], "_note": "The idle training dummy (Game Design, docs/design/gauntlet-plan.md, 2026-11-23; sim/director/brawl.gd idleDummy): a computer body whose fighter role is listed in roles, against a player, skips the answers listed in skips: holdAnswer (it never draws, notes, grabs or slips against a visible hold) and perfectVsHeavy (it never perfect-blocks a B heavy, so a held charge always connects in practice; blocking a full charge is learned against the standard-AI dummy or a guard toggle). An idle dummy is there to be hit, to practise holds, launches and charges, and for Tools' dummy scenes. Against another computer (Tools' AI pairings) the reference fighter is the yardstick and plays as the fighters do. Only the dummy set to \"standard AI\" (modes.md's training toggles) answers a player, at its level's numbers; Training's setup names that dummy when the mode is built. Empty roles: no idle dummy"},
+   "_holdAnswer": "Per level, brawl.holdAnswer (Game Design, docs/design/gauntlet-plan.md, 2026-11-21; sim/director/brawl.gd _aiVsHold): the chance it answers a visible hold, the rival's B held on a fist's heavy: one draw a hold, read after reactTicks. In a light's reach it grabs (the catch beats the armour and stops the wind-up: a hold-break, interrupts.json grapple.throw.holdBreak); out of it, it closes in and grabs when it reaches that reach before the charge's first flash; otherwise it dodges the release at the dodge-cancel's price, so the blow meets nothing, and punishes him while he is open. It never guards or gives ground against a hold it answers. A number, or {windowTicks, byCount}, which reads repetition: the chance is byCount's entry for how many visible holds (B still down when its reaction time came) that fighter has started in the last windowTicks live ticks, this one included, the last entry for more. Easy {420, [0, 0.3, 0.65]} (a longer memory: the pad's real holds come about 187 live ticks apart) and Medium {300, [0, 0.4, 0.9]}: a lone hold isn't answered at either, a second at 0.3 or 0.4, a third or more at 0.65 or 0.9; Hard 0.95. Its dodge of a release is the slip: no energy, no cooldown, the slip's own third-in-3-s rule (holdSlip) (Game Design, gauntlet-plan.md, 2026-11-22, ending the X-06 loop). Absent or 0: nothing drawn",
+diff --git a/sim/director/bands.gd b/sim/director/bands.gd
+index cf6f046c9..958c33b6e 100644
+--- a/sim/director/bands.gd
++++ b/sim/director/bands.gd
+@@ -1032,9 +1032,12 @@ static func _engage(S: SimState, f) -> void:
+ 	DirExchange.planMeet = (req & MEET) != 0
+ 	DirExchange.planMeetEdge = float(data().meet.get("chargerEdge", 0.0)) / 100.0 if (req & CHARGED) != 0 else 0.0   # points off the attacker's chance
+ 	DirExchange.planCharge = (req & CHARGE) != 0
++	var flown: bool = DirInterrupt.grabChargeOn() and DirBrawl.gcFlown(S, f)   # a charge let go outside a brawl, arriving
+ 	DirExchange.engaging = true
+ 	var r: int = DirExchange._start(S, f, DirExchange.KIND[req & 3])
+ 	DirExchange.engaging = false
++	if flown and r == DirExchange.STARTED and S.dirS.ex != null and not DirBrawl.isBrawl(S.dirS.ex):
++		DirBrawl.noteChargeEx(f, S.dirS.ex)   # its planned exchange's blows are the charge's: they don't start the hold count again
+ 	DirExchange.planOpen = 0
+ 	DirExchange.planMeet = false
+ 	DirExchange.planCharge = false
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index 5e1be2a00..fe44b5d9b 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -1441,7 +1441,9 @@ static func contact(S: SimState, ex, b) -> void:
+ 		_shotHit(S, ex, f, o, dmg, a, ex.sD if o == ex.D else ex.sA)   # a point-blank shot is the blast's own hit, with no exchange
+ 	else:
+ 		DirMelee.weigh(S, a.o, DirRally.sellWeight(S, f, o, a, DirMash.name(S, f, weightOf(a))))   # hit-stop by weight: the blow names its weight (a mash's later blows light_flow)
++		_blowCharged = bool(a.get("charged", false)) or int(a.get("stickL", 0)) >= 2   # (for noteTouch: a charge's blow doesn't start the hold count again)
+ 		DirMelee.strike(S, ex, f, o, dmg, a.o)
++		_blowCharged = false
+ 	_inTick = was
+ 	f.ambush = false   # an ambush is its first blow
+ 	if S.dirS.ex != ex or ex.cancel or ex.branch != "" or S.game.ko != null:
+@@ -2676,7 +2678,9 @@ const SEE_STICK: int = 0   # on him: the starts of his last three visible holds
+ const SEE_OUT: int = 3     # on the computer: the hold outside a brawl it has weighed: its start, plus 1
+ const SEE_ANS: int = 4     # ... and what it drew: 0 nothing, 1 slip, 2 give ground, 3 guard
+ const SEE_GRAB: int = 5    # ... the start of the last hold of either hand it answered with a grab, plus 1
+-const SEE_N: int = 6
++const SEE_TOUCH: int = 6   # on him: the live tick of his last blow that wasn't a charge and touched his rival, plus 1 (noteTouch)
++const SEE_CHGEX: int = 7   # on him: the exchange a charge of his let go outside a brawl began on its arrival, its number plus 1 (noteChargeEx)
++const SEE_N: int = 8
+ const SAME_HOLD: int = 14  # one hold's start, read again on another clock, is within this of itself (a hit-stop moves it; two holds never start this close)
+ 
+ 
+@@ -2716,6 +2720,46 @@ static func _seeSame(o, stick: bool, start: int) -> int:
+ 	return last if last >= 0 and absi(start - last) <= SAME_HOLD else start
+ 
+ 
++## grabCharge's count (ai.json grabCharge.holdCount, Game Design, rulings-2026-12-13.md section 8, 15 December): true at a level that counts a
++## player's holds since his last blow that wasn't a charge and touched, not in a window of time.
++static func holdCountSince() -> bool:
++	return DirInterrupt.grabChargeOn() and String(DirAI.skill().get("grabCharge", {}).get("holdCount", {}).get(_aiLevel(), "window")) == "since"
++
++
++## His holds on this hand since his last blow that wasn't a charge and touched (none yet: since the match began), counting the hold `start`
++## itself: 1 at least.
++static func _holdsSince(o, stick: bool, start: int) -> int:
++	var touch: int = _seeG(o, SEE_TOUCH) - 1
++	var n: int = 0
++	for k in range(3):
++		var t: int = _seeLast(o, stick, k)
++		n += 1 if t >= 0 and t > touch and t <= start else 0
++	return maxi(1, n)
++
++
++## f's blow touched o (it hit, was guarded or was blocked: DirMelee.strike). With grabCharge on, a player's blow on his rival that wasn't a charge
++## starts his count of holds again (holdCountSince): a brawl's blow says whether it was one (_blowCharged); a planned exchange's is a charge's when
++## a charge of his began it (a far charge's arrival, CHG_N; one let go outside a brawl, SEE_CHGEX).
++static var _blowCharged: bool = false
++static func noteTouch(S: SimState, ex, f, o) -> void:
++	if not DirInterrupt.grabChargeOn() or f.ai != null or f.input == null or o != SimRoster.opp(S, f):
++		return
++	if _blowCharged if isBrawl(ex) else (_g(f, CHG_N) == ex.n or _seeG(f, SEE_CHGEX) == ex.n + 1):
++		return
++	_seeS(f, SEE_TOUCH, _now(S) + 1)
++
++
++## ... a charge of f's let go outside a brawl has begun this planned exchange on its arrival (DirBands._engage).
++static func noteChargeEx(f, ex) -> void:
++	if DirInterrupt.grabChargeOn() and f.ai == null and ex != null:
++		_seeS(f, SEE_CHGEX, ex.n + 1)
++
++
++## True while a charge of f's let go outside a brawl is on its way in (for DirBands._engage).
++static func gcFlown(S: SimState, f) -> bool:
++	return _gcFlying(S, f)
++
++
+ ## The chance of an answer to his hold `start` (its own, _seeSame), noting it on him first: its level's holdAnswer, by how many he's shown on this hand.
+ static func _seeShare(o, stick: bool, start: int, ha) -> float:
+ 	if not stick:
+@@ -2730,9 +2774,12 @@ static func _seeShare(o, stick: bool, start: int, ha) -> float:
+ 	if by.is_empty():
+ 		return 0.0
+ 	var n: int = 0
+-	for k in range(3):
+-		var t: int = _seeLast(o, true, k)
+-		n += 1 if t >= 0 and start - t < int(ha.get("windowTicks", 300)) else 0
++	if holdCountSince():
++		n = _holdsSince(o, true, start)
++	else:
++		for k in range(3):
++			var t: int = _seeLast(o, true, k)
++			n += 1 if t >= 0 and start - t < int(ha.get("windowTicks", 300)) else 0
+ 	return float(by[mini(n, by.size()) - 1])
+ 
+ 
+@@ -4337,7 +4384,7 @@ static func _holdShare(o, oh: int, ha) -> float:
+ 		var by: Array = ha.get("byCount", [])
+ 		if by.is_empty():
+ 			return 0.0
+-		return float(by[mini(holdsInWindow(o, oh, int(ha.get("windowTicks", 300))), by.size()) - 1])
++		return float(by[mini(_holdsSince(o, false, oh) if holdCountSince() else holdsInWindow(o, oh, int(ha.get("windowTicks", 300))), by.size()) - 1])
+ 	return float(ha)
+ 
+ 
+diff --git a/sim/director/melee.gd b/sim/director/melee.gd
+index 913d550c0..a7aa31531 100644
+--- a/sim/director/melee.gd
++++ b/sim/director/melee.gd
+@@ -289,6 +289,7 @@ static func strike(S: SimState, ex, a, d, dmg: float, o = null) -> void:
+ 	if a == ex.A and o.has("class"):
+ 		ex.windowStart = -1.0   # step 2b: the window serves the attacker's first strike after a wind beat, and no later one
+ 	if o.get("perfect", false):
++		DirBrawl.noteTouch(S, ex, a, d)   # blocked: it touched
+ 		DirInterrupt.perfectBlock(S, ex, a, d, o)   # step 3: the timed guard press landed in this strike's window
+ 		return
+ 	if a == ex.A and not o.get("noParry", false) and armed and d.lastAtkT >= winStart - early and not DirInterrupt.on():
+@@ -345,6 +346,8 @@ static func strike(S: SimState, ex, a, d, dmg: float, o = null) -> void:
+ 			# Section 22: flow adds damage, dmgPer for each point, on every strike of his.
+ 			dmg *= 1.0 + float(DirRecipe.cfg().get("flow", {}).get("dmgPer", 0.0)) * float(a.act.flow)
+ 	SimDamage.hit(S, ex, a, d, dmg, o)
++	if dmg > 0.0:
++		DirBrawl.noteTouch(S, ex, a, d)   # it hit or was guarded: it touched (grabCharge's hold count)
+ 	if bool(o.get("jolt", false)) and dmg > 0.0 and (ex.sD if d == ex.D else ex.sA) != 1.0:
+ 		DirSwing.atBlow(S, a, d, 0.3)   # a heavy that landed: the world jolts round it (game-design.md section 10)
+ 	if dmg > 0.0 and DirBlast.minesOn() and not S.shots.is_empty():
+diff --git a/sim/director/tools/grab_charge_check.gd b/sim/director/tools/grab_charge_check.gd
+index ff8448079..834742fcc 100644
+--- a/sim/director/tools/grab_charge_check.gd
++++ b/sim/director/tools/grab_charge_check.gd
+@@ -993,7 +993,7 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and
+ 
+ ## Section 8: one charge held by `hand` to `rel` against the computer at `level`, its chance of an answer set to `chance`: "brawl" (in reach from the start), "planted" (from 8 bh), "carried" (in a brawl that ends at 30, 2.8 bh apart at the
+ ## release), "beside" (in reach, the computer in its dodge as the press comes, so the hold plants there). Whether the charge was still his to let go, whether the blow hurt it, and what it did: [whole, hurt, slips, slips with no frames, what it noted of him on that hand].
+-func _seen(seed: int, hand: String, where: String, level: String, chance: float, rel: int) -> Array:
++func _seen(seed: int, hand: String, where: String, level: String, chance: float, rel: int, other: Array = []) -> Array:
+ 	DirInterrupt.setGrabChargeForce(1)
+ 	var S: SimState = _stage(seed, 8.0 if where == "planted" else 0.0, true, level)
+ 	var P = S.fighters[0]
+@@ -1001,6 +1001,10 @@ func _seen(seed: int, hand: String, where: String, level: String, chance: float,
+ 	var bl: Dictionary = DirAI.lv().brawl
+ 	var was = bl.holdAnswer
+ 	bl["holdAnswer"] = chance
++	var ho: Dictionary = DirAI.skill().grabCharge.holdOther
++	var hoWas = ho[level]
++	if not other.is_empty():
++		ho[level] = other   # (the answers that aren't a grab: [slip, give ground, guard])
+ 	var r := {"whole": false}
+ 	_play(S, rel + 50, func(t, S2, r2):
+ 		var i := SimIntent.new()
+@@ -1034,6 +1038,7 @@ func _seen(seed: int, hand: String, where: String, level: String, chance: float,
+ 			bare += 1 if String(e[3]) == "slip_no_frames" else 0
+ 	var noted: int = DirBrawl._seeG(P, DirBrawl.SEE_STICK) if hand == "stick" else DirBrawl._hvG(P, 0)
+ 	bl["holdAnswer"] = was
++	ho[level] = hoWas
+ 	SimCore.dispose(S)
+ 	DirInterrupt.setGrabChargeForce(-1)
+ 	return [bool(r.whole), hurt > 0.0, slips, bare, noted]
+@@ -1047,7 +1052,7 @@ func _seenRows(tries: int) -> void:
+ 			var slips: int = 0
+ 			var bare: int = 0
+ 			for sd in range(1, tries + 1):
+-				var x: Array = _seen(sd, c[0], c[1], "medium", chance, c[2])
++				var x: Array = _seen(sd, c[0], c[1], "medium", chance, c[2], [1.0, 0.0, 0.0])   # (the slip itself: every answer that isn't a grab a slip)
+ 				if not bool(x[0]):
+ 					continue   # it took the charge from him first, in its own play
+ 				whole += 1
+@@ -1055,9 +1060,27 @@ func _seenRows(tries: int) -> void:
+ 				slips += 1 if int(x[2]) > 0 else 0
+ 				bare += int(x[3])
+ 			if chance == 1.0:
+-				ok(whole * 4 >= tries and hurt == 0 and slips > 0, "Medium, always answering: %s let go %s, %d of %d tries still his to let go: it meets nothing (%d hurt it, %d slips, %d past the slip's own rule)" % [c[0], c[1], whole, tries, hurt, slips, bare])
++				ok(whole * 4 >= tries and hurt == 0 and slips > 0, "Medium, always answering, every answer but a grab a slip: %s let go %s, %d of %d tries still his to let go: it meets nothing (%d hurt it, %d slips, %d past the slip's own rule)" % [c[0], c[1], whole, tries, hurt, slips, bare])
+ 			else:
+ 				ok(whole * 4 >= tries and slips == 0 and hurt > 0, "... never answering: no slip (%d), and it hurts in %d of %d" % [slips, hurt, whole])
++	# the data's own mix at Medium (ai.json grabCharge.holdOther.medium, [0.67, 0.33, 0]: Game Design's ruling of the 20%): always answering,
++	# a slip still meets nothing, and about a third of the answers step back instead
++	var mixW: int = 0
++	var mixSlip: int = 0
++	var mixSlipHurt: int = 0
++	var mixBack: int = 0
++	for c in [["b", "planted", 50], ["b", "beside", 50], ["stick", "planted", 50]]:
++		for sd in range(1, tries + 1):
++			var x: Array = _seen(sd, c[0], c[1], "medium", 1.0, c[2])
++			if not bool(x[0]):
++				continue
++			mixW += 1
++			if int(x[2]) > 0:
++				mixSlip += 1
++				mixSlipHurt += 1 if bool(x[1]) and int(x[3]) == 0 else 0
++			else:
++				mixBack += 1
++	ok(mixW > 0 and mixSlip > 0 and mixSlipHurt == 0 and mixBack > 0, "Medium, always answering, with the data's mix (%s): of %d charges still his to let go, %d slipped and none of those hurt it (%d); %d were answered another way (stepping back or a grab)" % [str(DirAI.skill().grabCharge.holdOther.medium), mixW, mixSlip, mixSlipHurt, mixBack])
+ 	var early: int = 0
+ 	for sd in range(1, tries + 1):
+ 		var y: Array = _seen(sd, "stick", "brawl", "medium", 1.0, 20)
+@@ -1074,7 +1097,11 @@ func _seenRows(tries: int) -> void:
+ 	var S: SimState = _stage(11, 0.0, true, "medium")
+ 	var P = S.fighters[0]
+ 	var by: Dictionary = {"windowTicks": 300, "byCount": [0.1, 0.2, 0.3]}
++	var hc: Dictionary = DirAI.skill().grabCharge.holdCount
++	var hcWas = hc.medium
++	hc["medium"] = "window"   # (this row reads the window's count; the count since a blow has its own rows, _countRows)
+ 	var got: Array = [DirBrawl._seeShare(P, false, 100, by), DirBrawl._seeShare(P, true, 150, by), DirBrawl._seeShare(P, true, 200, by), DirBrawl._seeShare(P, false, 250, by), DirBrawl._seeShare(P, true, 250, by), DirBrawl._seeShare(P, true, 700, by)]
++	hc["medium"] = hcWas
+ 	ok(str(got) == str([0.1, 0.1, 0.2, 0.2, 0.3, 0.1]) and DirBrawl._seeSame(P, true, 709) == 700 and DirBrawl._seeSame(P, true, 730) == 730, "each hand's holds are counted apart, and one hold read on two clocks is one hold (%s)" % str(got))
+ 	SimCore.dispose(S)
+ 	DirInterrupt.setGrabChargeForce(-1)
+@@ -1416,6 +1443,61 @@ func _returnerRows() -> void:
+ 		ok(int(o.met) == 0 and not bool(o.claim), "... with the switch off, held, they meet on the push as before (the cue at %d)" % int(o.met))
+ 
+ 
++## The hold count (Game Design, rulings-2026-12-13.md section 8, 15 December): at Medium (ai.json grabCharge.holdCount "since") a hold counts the
++## holds on its hand since the player's last blow that wasn't a charge and touched, however far apart; Easy keeps its window.
++func _countRows() -> void:
++	DirInterrupt.setGrabChargeForce(1)
++	var by: Dictionary = {"windowTicks": 300, "byCount": [0.1, 0.2, 0.3]}
++	var S: SimState = _stage(11, 0.0, true, "medium")
++	var P = S.fighters[0]
++	var since: bool = DirBrawl.holdCountSince()
++	var a: Array = [DirBrawl._seeShare(P, false, 1000, by), DirBrawl._seeShare(P, false, 1600, by), DirBrawl._seeShare(P, false, 2200, by)]
++	ok(since and str(a) == str([0.1, 0.2, 0.3]), "Medium counts holds since his last other blow: three B holds 10 s apart, nothing between, are the first, second and third (%s; the window would read each alone)" % str(a))
++	DirBrawl._seeS(P, DirBrawl.SEE_TOUCH, 2300 + 1)   # a blow of his touched at 2300
++	var b: Array = [DirBrawl._seeShare(P, true, 2400, by), DirBrawl._seeShare(P, false, 2500, by), DirBrawl._seeShare(P, false, 2600, by)]
++	ok(str(b) == str([0.1, 0.1, 0.2]), "... a blow that touched at 2300 starts it again: the stick's hold at 2400 is its own hand's first, and B's at 2500 and 2600 the first and second (%s)" % str(b))
++	SimCore.dispose(S)
++	var S2: SimState = _stage(11, 0.0, true, "easy")
++	var P2 = S2.fighters[0]
++	var e: Array = [DirBrawl._seeShare(P2, false, 1000, by), DirBrawl._seeShare(P2, false, 1600, by), DirBrawl._seeShare(P2, false, 1700, by)]
++	ok(not DirBrawl.holdCountSince() and str(e) == str([0.1, 0.1, 0.2]), "Easy keeps its window: B holds at 1000, 1600 and 1700 read as the first, the first and the second (%s)" % str(e))
++	SimCore.dispose(S2)
++	DirAI.level = ""
++	var lt: Array = _touchBy("light", 1)
++	var bt: Array = _touchBy("charge", 1)
++	var lo: Array = _touchBy("light", 0)
++	ok(int(lt[0]) > 0 and bool(lt[1]), "a light of his that lands in a brawl starts the count again (noted at live tick %d)" % (int(lt[0]) - 1))
++	ok(int(bt[0]) == 0 and bool(bt[1]), "... a full B charge's blow that lands doesn't (noted: %d)" % int(bt[0]))
++	ok(int(lo[0]) == 0 and bool(lo[1]), "... and with the switch off nothing is written (%d)" % int(lo[0]))
++	DirInterrupt.setGrabChargeForce(-1)
++
++
++## The player's blow in reach of a rival with no brain: a light tapped on tick 0, or B held to 60 (full) and let go. [the count's touch slot after, a
++## blow of his landed]
++func _touchBy(how: String, gcOn: int) -> Array:
++	DirInterrupt.setGrabChargeForce(gcOn)
++	var S: SimState = _stage(11, 0.2, false)
++	var P = S.fighters[0]
++	var r := {}
++	_play(S, 120, func(t, S2, r2):
++		var i := SimIntent.new()
++		if how == "light":
++			i.light = t == 0
++			i.lightHeld = t < 3
++		else:
++			i.sig = t == 0
++			i.sigHeld = t < 60
++		return [i, SimIntent.new()], r)
++	var landed: bool = false
++	for e in r.ev:
++		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and float(e[7]) > 0.0:
++			landed = true
++	var noted: int = DirBrawl._seeG(P, DirBrawl.SEE_TOUCH)
++	SimCore.dispose(S)
++	DirInterrupt.setGrabChargeForce(-1)
++	return [noted, landed]
++
++
+ ## The stick's hold in reach, his energy enough for its first stage only (so it is full there), and the rival's medium at `mAt`.
+ func _stickFull(gcOn: int, mAt: int) -> Dictionary:
+ 	DirInterrupt.setGrabChargeForce(gcOn)
+@@ -1846,6 +1928,7 @@ func _init() -> void:
+ 	_seenRows(10 if quick or not g7Off else 50)
+ 	_besideRows(10 if quick or not g7Off else 50)
+ 	_kindsRows()
++	_countRows()
+ 	ok(_whyK(kX, 30) == "1 flight strike", "a stick's charge that meets a flight strike is thrown, not lost, and says what it met (%s)" % _whyK(kX, 30))
+ 	var bApart: Dictionary = _keepStick(1, "apart", 40, 80, "", true)
+ 	var bLeft: Dictionary = _keepStick(1, "left", 40, 80, "", true)

@@ -1,0 +1,17 @@
+diff --git a/tools/schemas/director-ai.schema.json b/tools/schemas/director-ai.schema.json
+index d4d018b59..7016c48b7 100644
+--- a/tools/schemas/director-ai.schema.json
++++ b/tools/schemas/director-ai.schema.json
+@@ -2183,9 +2183,10 @@
+         "set": {"type": "object", "propertyNames": {"pattern": "^(_.*|[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+)$"}},
+         "holdGrab": {"type": "object", "properties": {"closeIn": {"type": "boolean"}, "share": {"type": "number", "minimum": 0, "maximum": 1}, "notTwiceRunning": {"type": "boolean"}}, "required": ["closeIn", "share", "notTwiceRunning"], "patternProperties": {"^_": true}, "additionalProperties": false},
+         "holdOther": {"type": "object", "properties": {"easy": {"$ref": "#/$defs/three"}, "medium": {"$ref": "#/$defs/three"}, "hard": {"$ref": "#/$defs/three"}}, "required": ["easy", "medium", "hard"], "patternProperties": {"^_": true}, "additionalProperties": false},
+-        "sees": {"type": "object", "description": "The levels at which the computer sees every charge, either hand, in a brawl or out of one (rulings-2026-12-13.md section 8); stickFromTicks: the live ticks from which the right stick's hold counts as one.", "properties": {"easy": {"type": "boolean"}, "medium": {"type": "boolean"}, "hard": {"type": "boolean"}, "stickFromTicks": {"type": "integer", "minimum": 1}}, "required": ["easy", "medium", "hard", "stickFromTicks"], "patternProperties": {"^_": true}, "additionalProperties": false}
++        "sees": {"type": "object", "description": "The levels at which the computer sees every charge, either hand, in a brawl or out of one (rulings-2026-12-13.md section 8); stickFromTicks: the live ticks from which the right stick's hold counts as one.", "properties": {"easy": {"type": "boolean"}, "medium": {"type": "boolean"}, "hard": {"type": "boolean"}, "stickFromTicks": {"type": "integer", "minimum": 1}}, "required": ["easy", "medium", "hard", "stickFromTicks"], "patternProperties": {"^_": true}, "additionalProperties": false},
++        "holdCount": {"type": "object", "description": "How the computer counts a player's holds on one hand for holdAnswer's byCount, by level (rulings-2026-12-13.md section 8, 15 December): window, the holds in the level's windowTicks; since, the holds since his last blow that wasn't a charge and touched (DirBrawl.holdCountSince).", "properties": {"easy": {"type": "string", "enum": ["window", "since"]}, "medium": {"type": "string", "enum": ["window", "since"]}, "hard": {"type": "string", "enum": ["window", "since"]}}, "required": ["easy", "medium", "hard"], "patternProperties": {"^_": true}, "additionalProperties": false}
+       },
+-      "required": ["set", "holdGrab", "holdOther", "sees"],
++      "required": ["set", "holdGrab", "holdOther", "sees", "holdCount"],
+       "patternProperties": {"^_": true},
+       "additionalProperties": false
+     },

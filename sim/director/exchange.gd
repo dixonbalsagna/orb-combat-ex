@@ -332,7 +332,8 @@ static func _start(S: SimState, A, kind: String) -> int:
 		# The far taunt is a challenge: the rival's attack press while it plays answers it, and both rush to meet.
 		if DirBands.taunting(D) and opn == 0 and not DirBands.heldAwayIn(S, A, D):
 			if bd != DirBands.CLOSE:
-				DirBands.meet(S, A, D, KIND.find(kind), planEntry, pt)
+				if not DirBands.answerHold(S, A, D, KIND.find(kind), planEntry, pt):
+					DirBands.meet(S, A, D, KIND.find(kind), planEntry, pt)
 				return APPROACH
 			DirBands.endTaunt(S, D, true)   # already in reach: the exchange itself is the answer
 		# A far press fires on its own tick (requestAttack): a taunt, an answer or a charge. A request that waited in the

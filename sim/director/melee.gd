@@ -289,6 +289,7 @@ static func strike(S: SimState, ex, a, d, dmg: float, o = null) -> void:
 	if a == ex.A and o.has("class"):
 		ex.windowStart = -1.0   # step 2b: the window serves the attacker's first strike after a wind beat, and no later one
 	if o.get("perfect", false):
+		DirBrawl.noteTouch(S, ex, a, d)   # blocked: it touched
 		DirInterrupt.perfectBlock(S, ex, a, d, o)   # step 3: the timed guard press landed in this strike's window
 		return
 	if a == ex.A and not o.get("noParry", false) and armed and d.lastAtkT >= winStart - early and not DirInterrupt.on():
@@ -345,6 +346,8 @@ static func strike(S: SimState, ex, a, d, dmg: float, o = null) -> void:
 			# Section 22: flow adds damage, dmgPer for each point, on every strike of his.
 			dmg *= 1.0 + float(DirRecipe.cfg().get("flow", {}).get("dmgPer", 0.0)) * float(a.act.flow)
 	SimDamage.hit(S, ex, a, d, dmg, o)
+	if dmg > 0.0:
+		DirBrawl.noteTouch(S, ex, a, d)   # it hit or was guarded: it touched (grabCharge's hold count)
 	if bool(o.get("jolt", false)) and dmg > 0.0 and (ex.sD if d == ex.D else ex.sA) != 1.0:
 		DirSwing.atBlow(S, a, d, 0.3)   # a heavy that landed: the world jolts round it (game-design.md section 10)
 	if dmg > 0.0 and DirBlast.minesOn() and not S.shots.is_empty():

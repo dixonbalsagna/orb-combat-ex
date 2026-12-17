@@ -1441,7 +1441,9 @@ static func contact(S: SimState, ex, b) -> void:
 		_shotHit(S, ex, f, o, dmg, a, ex.sD if o == ex.D else ex.sA)   # a point-blank shot is the blast's own hit, with no exchange
 	else:
 		DirMelee.weigh(S, a.o, DirRally.sellWeight(S, f, o, a, DirMash.name(S, f, weightOf(a))))   # hit-stop by weight: the blow names its weight (a mash's later blows light_flow)
+		_blowCharged = bool(a.get("charged", false)) or int(a.get("stickL", 0)) >= 2   # (for noteTouch: a charge's blow doesn't start the hold count again)
 		DirMelee.strike(S, ex, f, o, dmg, a.o)
+		_blowCharged = false
 	_inTick = was
 	f.ambush = false   # an ambush is its first blow
 	if S.dirS.ex != ex or ex.cancel or ex.branch != "" or S.game.ko != null:
@@ -2676,7 +2678,9 @@ const SEE_STICK: int = 0   # on him: the starts of his last three visible holds 
 const SEE_OUT: int = 3     # on the computer: the hold outside a brawl it has weighed: its start, plus 1
 const SEE_ANS: int = 4     # ... and what it drew: 0 nothing, 1 slip, 2 give ground, 3 guard
 const SEE_GRAB: int = 5    # ... the start of the last hold of either hand it answered with a grab, plus 1
-const SEE_N: int = 6
+const SEE_TOUCH: int = 6   # on him: the live tick of his last blow that wasn't a charge and touched his rival, plus 1 (noteTouch)
+const SEE_CHGEX: int = 7   # on him: the exchange a charge of his let go outside a brawl began on its arrival, its number plus 1 (noteChargeEx)
+const SEE_N: int = 8
 const SAME_HOLD: int = 14  # one hold's start, read again on another clock, is within this of itself (a hit-stop moves it; two holds never start this close)
 
 
@@ -2716,6 +2720,46 @@ static func _seeSame(o, stick: bool, start: int) -> int:
 	return last if last >= 0 and absi(start - last) <= SAME_HOLD else start
 
 
+## grabCharge's count (ai.json grabCharge.holdCount, Game Design, rulings-2026-12-13.md section 8, 15 December): true at a level that counts a
+## player's holds since his last blow that wasn't a charge and touched, not in a window of time.
+static func holdCountSince() -> bool:
+	return DirInterrupt.grabChargeOn() and String(DirAI.skill().get("grabCharge", {}).get("holdCount", {}).get(_aiLevel(), "window")) == "since"
+
+
+## His holds on this hand since his last blow that wasn't a charge and touched (none yet: since the match began), counting the hold `start`
+## itself: 1 at least.
+static func _holdsSince(o, stick: bool, start: int) -> int:
+	var touch: int = _seeG(o, SEE_TOUCH) - 1
+	var n: int = 0
+	for k in range(3):
+		var t: int = _seeLast(o, stick, k)
+		n += 1 if t >= 0 and t > touch and t <= start else 0
+	return maxi(1, n)
+
+
+## f's blow touched o (it hit, was guarded or was blocked: DirMelee.strike). With grabCharge on, a player's blow on his rival that wasn't a charge
+## starts his count of holds again (holdCountSince): a brawl's blow says whether it was one (_blowCharged); a planned exchange's is a charge's when
+## a charge of his began it (a far charge's arrival, CHG_N; one let go outside a brawl, SEE_CHGEX).
+static var _blowCharged: bool = false
+static func noteTouch(S: SimState, ex, f, o) -> void:
+	if not DirInterrupt.grabChargeOn() or f.ai != null or f.input == null or o != SimRoster.opp(S, f):
+		return
+	if _blowCharged if isBrawl(ex) else (_g(f, CHG_N) == ex.n or _seeG(f, SEE_CHGEX) == ex.n + 1):
+		return
+	_seeS(f, SEE_TOUCH, _now(S) + 1)
+
+
+## ... a charge of f's let go outside a brawl has begun this planned exchange on its arrival (DirBands._engage).
+static func noteChargeEx(f, ex) -> void:
+	if DirInterrupt.grabChargeOn() and f.ai == null and ex != null:
+		_seeS(f, SEE_CHGEX, ex.n + 1)
+
+
+## True while a charge of f's let go outside a brawl is on its way in (for DirBands._engage).
+static func gcFlown(S: SimState, f) -> bool:
+	return _gcFlying(S, f)
+
+
 ## The chance of an answer to his hold `start` (its own, _seeSame), noting it on him first: its level's holdAnswer, by how many he's shown on this hand.
 static func _seeShare(o, stick: bool, start: int, ha) -> float:
 	if not stick:
@@ -2730,9 +2774,12 @@ static func _seeShare(o, stick: bool, start: int, ha) -> float:
 	if by.is_empty():
 		return 0.0
 	var n: int = 0
-	for k in range(3):
-		var t: int = _seeLast(o, true, k)
-		n += 1 if t >= 0 and start - t < int(ha.get("windowTicks", 300)) else 0
+	if holdCountSince():
+		n = _holdsSince(o, true, start)
+	else:
+		for k in range(3):
+			var t: int = _seeLast(o, true, k)
+			n += 1 if t >= 0 and start - t < int(ha.get("windowTicks", 300)) else 0
 	return float(by[mini(n, by.size()) - 1])
 
 
@@ -2997,7 +3044,7 @@ static func inPlaceStart(S: SimState, f) -> bool:
 
 ## A hold is always a charge (Game Design, rulings-2026-12-13.md section 7). A player's press beside his rival that would start a planned exchange, and not a brawl, waits until the game can tell a flick from a hold: 0 the exchange (or a brawl)
 ## starts now: he's let go, it was never a hold, or it's an ordinary brawl after all; 1 still out, and inside the line (the stick's dwell; B, the lunge's crouch); 2 still out past it: he plants and charges where he stands (plantClose).
-static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: bool) -> int:
+static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: bool, lineAt: int = -1) -> int:
 	if f.ai != null or f.input == null or kind == "sig" or not DirInterrupt.gcOutlives() or inPlace(f):
 		return 0   # (one who's charging already: another press of his is another attack)
 	var stick: bool = _stickHeld(f)
@@ -3005,9 +3052,65 @@ static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: boo
 		return 0
 	if _wouldBrawl(S, f, o, kind, opn, fu, o.state):
 		return 0
+	if lineAt >= 0:
+		return 2 if S.tick >= lineAt else 1   # a hold that arrived by a flight in: the line counts from the arrival (DirBands.holdFrom)
 	if stick:
 		return 2 if DirStick.heldFor(S, f) >= SimInputData.ti(["strike", "dwell"], 12) else 1
 	return 2 if S.tick - pt >= int(DirBands.data().lunge.get("windupTicks", {}).get("heavy", 10)) else 1
+
+
+## The press of tick `pt` (an approach's, weight `weight`) is still held, and it's the same press: 2 the stick's push, not let go and none since; 1 B,
+## down, with no B pressed since; 0 neither, or not a player's, or the switch off (rulings-2026-12-13.md section 7).
+static func pressHeld(S: SimState, f, pt: int, weight: int) -> int:
+	if f.ai != null or f.input == null or not DirInterrupt.gcOutlives() or inPlace(f):
+		return 0
+	if _stickHeld(f) and DirStick.heldFor(S, f) >= S.tick - pt:
+		return 2
+	if weight == SimAct.HEAVY and bigLunge(f, pt) and _down(f, BIG) and not DirAlchemy.bigSince(f, pt):
+		return 1
+	return 0
+
+
+## Section 7 on the way in (DirBands.tick): a lunge whose crouch ends beside its rival with the press still held waits there for the line, on the
+## press's clock, as a press made beside him does (QA's joint read on 77bd10806: a stick push 2.5 bh out lunged into a planned exchange).
+static func holdAtCrouch(S: SimState, f) -> bool:
+	return _holdOnWay(S, f, false)
+
+
+## ... and a flight in that arrives with it still held waits for the line counted from the arrival: the flight closes the gap and is no part of the
+## hold (Game Design, rulings-2026-12-13.md section 7, 15 December: flying in at a rival who's down). Let go before arriving, the exchange starts on
+## arrival; inside the line, as he lets go, its opening counted from the push; still held at it, he plants beside him and the opening passes.
+static func holdAtArrival(S: SimState, f) -> bool:
+	return _holdOnWay(S, f, true)
+
+
+static func _holdOnWay(S: SimState, f, arrived: bool) -> bool:
+	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
+	if (req & (DirBands.CHARGE | DirBands.MEET | DirBands.HOLD | (DirBands.SNAP if arrived else 0))) != 0:
+		return false   # (a charge's flight, a meeting, a hold already; a snap's arrival keeps its own catch)
+	var o = rivalOf(S, f)
+	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
+	var w: int = req & 3
+	var held: int = pressHeld(S, f, pt, w)
+	if held == 0 or o == null or (not arrived and DirBands.pressBand(S, f, o) != DirBands.CLOSE):
+		return false
+	var opn: int = (req >> 4) & 3
+	if _wouldBrawl(S, f, o, DirExchange.KIND[w], opn, false, o.state):
+		return false   # an ordinary brawl: the hold goes on in it
+	DirBands.hold(S, f, o, w, ((req >> 2) & 3) - 1, pt, opn, false)
+	if arrived:
+		DirBands.holdFrom(f, S.tick + (SimInputData.ti(["strike", "dwell"], 12) if held == 2 else int(DirBands.data().lunge.get("windupTicks", {}).get("heavy", 10))))
+	return true
+
+
+## The answer to his taunt, held past the line (DirBands._answerRead): he plants and charges where he stands, as the middle band's hold past the crouch
+## does (inPlaceStart), and let go it flies to him. kind 1 B, 2 the stick; entry1 the press's entry plus 1.
+static func plantAnswer(S: SimState, f, pt: int, kind: int, entry1: int) -> void:
+	f.rush = null
+	_gcS(f, GC_IP, pt + 1)
+	_gcS(f, GC_IPK, kind | (entry1 << 4))
+	SimEvents.feed(S, f.name + " HOLDS AND CHARGES IN PLACE", "held past the line: the challenge goes unanswered; let go to fly in")
+	SimFx.cue(S, f, "charge_plant", "b" if kind == 1 else "stick", "")
 
 
 static func _stickHeld(f) -> bool:
@@ -3176,9 +3279,9 @@ static func gcStopped(S: SimState, f, cause: String = "") -> void:
 
 
 ## ... or it arrived and he wasn't there to be hit: sent off, buried or gone (DirBands._engage couldn't start it).
-static func gcMissed(S: SimState, f) -> void:
+static func gcMissed(S: SimState, f, why: String = "reach") -> void:
 	if _gcFlying(S, f):
-		_gcFlownEnd(S, f, 4, "reach")
+		_gcFlownEnd(S, f, 4, why)
 
 
 ## ... or it started a set piece and no brawl (a far charge's plan): the B is thrown, and its wind-up ends there, as one that lands in a brawl does.
@@ -4281,7 +4384,7 @@ static func _holdShare(o, oh: int, ha) -> float:
 		var by: Array = ha.get("byCount", [])
 		if by.is_empty():
 			return 0.0
-		return float(by[mini(holdsInWindow(o, oh, int(ha.get("windowTicks", 300))), by.size()) - 1])
+		return float(by[mini(_holdsSince(o, false, oh) if holdCountSince() else holdsInWindow(o, oh, int(ha.get("windowTicks", 300))), by.size()) - 1])
 	return float(ha)
 
 
