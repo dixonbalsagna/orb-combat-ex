@@ -1,0 +1,55 @@
+diff --git a/sim/director/tools/flight_strike_check.gd b/sim/director/tools/flight_strike_check.gd
+index ef9c67e8c..aeb76180e 100644
+--- a/sim/director/tools/flight_strike_check.gd
++++ b/sim/director/tools/flight_strike_check.gd
+@@ -45,6 +45,7 @@ func _init() -> void:
+ 	_stances()
+ 	_ai()
+ 	_straightSpeed()
++	_readPure()
+ 	DirZip.setFsForce(0)
+ 	_off()
+ 	DirZip.setFsForce(-1)
+@@ -52,6 +53,29 @@ func _init() -> void:
+ 	quit(1 if failed > 0 else 0)
+ 
+ 
++## DirZip.read is a view's (Animation's anim_zip, VFX's zip): it writes nothing. A fighter whose slots were never sized reads {} and
++## stays unsized, the state's hash the same (VFX, 16 December: a read had grown the hashed f.act.dirI, and the hash moved from tick 60 of
++## determinism --intro, seed 2); a zipping one reads the same twice, the hash the same.
++func _readPure() -> void:
++	var S := _pair(6.0)
++	var f = S.fighters[1]
++	f.act.dirI = PackedInt32Array()   # (never sized)
++	var h0: String = str(SimHash.stateHash(S))
++	var r0: Dictionary = DirZip.read(S, f)
++	var h1: String = str(SimHash.stateHash(S))
++	_expect(r0.is_empty() and f.act.dirI.size() == 0 and h0 == h1, "a read of a fighter whose slots were never sized: %s, its slots %d long after it, the state's hash the same: %s" % [str(r0), f.act.dirI.size(), str(h0 == h1)])
++	SimCore.dispose(S)
++	var S2 := _pair(6.0)
++	_step(S2, _press("x", 0.0, 0.0), null)
++	var z = S2.fighters[0]
++	var a: Dictionary = DirZip.read(S2, z)
++	var h2: String = str(SimHash.stateHash(S2))
++	var b: Dictionary = DirZip.read(S2, z)
++	var h3: String = str(SimHash.stateHash(S2))
++	_expect(not a.is_empty() and str(a) == str(b) and h2 == h3, "a zipping fighter reads the same twice (%s, its %s), and the state's hash the same" % [String(a.get("phase", "-")), String(a.get("btn", "-"))])
++	SimCore.dispose(S2)
++
++
+ func _expect(ok: bool, what: String) -> void:
+ 	print(("ok    " if ok else "FAIL  ") + what)
+ 	if not ok:
+diff --git a/sim/director/zip.gd b/sim/director/zip.gd
+index dfcbd0208..5d7266875 100644
+--- a/sim/director/zip.gd
++++ b/sim/director/zip.gd
+@@ -1403,6 +1403,8 @@ static func shot(S: SimState, f, sh) -> String:
+ 
+ ## The truth for the body (docs/animation/zip.md sections 9 and 12): empty when f is not zipping.
+ static func read(S: SimState, f) -> Dictionary:
++	if f.act.dirI.size() < END:
++		return {}   # never sized: not zipping. A read writes nothing (_g sizes the hashed slots: a view's read moved the state's hash, VFX, 16 December)
+ 	var ph: int = _g(f, PH)
+ 	if ph == 0:
+ 		return {}

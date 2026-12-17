@@ -1403,6 +1403,8 @@ static func shot(S: SimState, f, sh) -> String:
 
 ## The truth for the body (docs/animation/zip.md sections 9 and 12): empty when f is not zipping.
 static func read(S: SimState, f) -> Dictionary:
+	if f.act.dirI.size() < END:
+		return {}   # never sized: not zipping. A read writes nothing (_g sizes the hashed slots: a view's read moved the state's hash, VFX, 16 December)
 	var ph: int = _g(f, PH)
 	if ph == 0:
 		return {}
