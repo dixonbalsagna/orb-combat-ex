@@ -249,7 +249,8 @@
         "windowDeg": { "type": "number", "minimum": 0, "maximum": 180 },
         "fallback": { "enum": ["direction", "none"] },
         "showEvery": { "type": "integer", "minimum": 1, "maximum": 600 },
-        "showRuns": { "enum": [1, 2] }
+        "showRuns": { "enum": [1, 2] },
+        "sightD": { "type": "number", "minimum": 0, "maximum": 40000, "description": "Pile-On's shown list, tips, rest swing lens and view read count only landmarks within this many units of the player (rulings-2026-12-15.md section 6.1: a cap until World's sight matched the picture). 0: no cap." }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

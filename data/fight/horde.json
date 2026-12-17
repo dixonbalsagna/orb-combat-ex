@@ -64,7 +64,7 @@
   "_waves": "eight waves, 357 bodies alone (three more fodder in each of waves 2 to 7 and five more in wave 8, Game Design's rulings-2026-12-13.md section 5, 15 December: wave 8 back over 60 s), shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
   "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0, "lens": {"enabled": false, "unshown": 20.0, "kinds": {"city": 3.0, "town": 2.0, "peak": 1.0}, "centre": 1.0}}},
   "tip": {
-    "_note": "Pile-On's tips (Game Design, rulings-2026-12-15.md sections 2.1 and 5; DirSwing.atFell): a heavy that fells a pack body may tip the course minDeg to maxDeg at the impact, at least minSec apart, toward the best town or city in sight within windowDeg of straight behind the fight that the run hasn't shown and wasn't steered away from (fewest tips to the lens among equals); a send at a building off the ring toward that building, up to roofDeg. With none, fallback \"direction\": the direction score's best in the window; \"none\": no tip. showEvery and showRuns: the shown list's samples (ticks apart, and how many running in the lens mark a landmark shown). Off on main.",
+    "_note": "Pile-On's tips (Game Design, rulings-2026-12-15.md sections 2.1 and 5; DirSwing.atFell): a heavy that fells a pack body may tip the course minDeg to maxDeg at the impact, at least minSec apart, toward the best town or city in sight within windowDeg of straight behind the fight that the run hasn't shown and wasn't steered away from (fewest tips to the lens among equals); a send at a building off the ring toward that building, up to roofDeg. With none, fallback \"direction\": the direction score's best in the window; \"none\": no tip. showEvery and showRuns: the shown list's samples (ticks apart, and how many running in the lens mark a landmark shown). sightD (section 6.1, until World's sight matches the picture): the shown list, the tips, the rest swing's lens and the view read count only landmarks within sightD units of the player (DirSwing.inSight); a launch's landmark swing doesn't read it; 0, no cap. Off on main.",
     "enabled": false,
     "minSec": 3.0,
     "minDeg": 3.0,
@@ -73,7 +73,8 @@
     "windowDeg": 60.0,
     "fallback": "direction",
     "showEvery": 30,
-    "showRuns": 2
+    "showRuns": 2,
+    "sightD": 6000.0
   },
   "lean": {
     "_note": "The lean's pick in Pile-On (rulings-2026-12-15.md section 2.2): places within aimDeg of the heading; it gives up past giveUpDeg. The tips read the pick now; the lean's own motion comes later.",

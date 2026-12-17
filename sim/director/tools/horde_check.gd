@@ -21,7 +21,7 @@ extends SceneTree
 ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33"]
 
 var fails: int = 0
 var checks: int = 0
@@ -4271,6 +4271,8 @@ func _init() -> void:
 				DirSwing.setTipForce(1)
 				DirSwing.setLensForce(1)
 			var t0: int = Time.get_ticks_msec()
+			var j42: Array = [0, 0, 0, 0, 0, 0]   # section 4.2, the swing on: rests, could show, did; an unshown there, picked one; rests ending with one in the lens
+			var blind: Array = []
 			for sd in Array(a.get_slice("=", 1).split(",")):
 				_own()
 				var rc: Dictionary = SimHorde.data().rest.swing
@@ -4282,6 +4284,35 @@ func _init() -> void:
 					for v in r.views:
 						vw.append("%s%d" % [String(v[1]).substr(0, 1), (v[2] as Array).size()])
 					print("T30VIEW %s %s rests %d swings %d new %d distinct %d waves %d newWaves %d len %.2f tips %d views %s" % [sd, "on" if on else "off", int(r.rests), int(vr.swings), int(vr.newSwings), int(vr.distinct), int(vr.waves), int(vr.newWaves), float(r.len) / 3600.0, int(r.get("tips", 0)), " ".join(PackedStringArray(vw))])
+					if on and not (r.lens as Array).is_empty():
+						var c42: Array = [0, 0, 0, 0, 0, 0]
+						for ln in r.lens:
+							var end: Array = ln.end if ln.end != null else []
+							c42[0] += 1
+							c42[5] += 1 if not end.is_empty() else 0
+							if not (ln.could as Array).is_empty():
+								c42[1] += 1
+								c42[2] += 1 if not end.is_empty() else 0
+							if not (ln.un as Array).is_empty():
+								c42[3] += 1
+								var got: bool = false
+								for id in ln.un:
+									got = got or end.has(int(id))
+								c42[4] += 1 if got else 0
+						for i in range(6):
+							j42[i] += int(c42[i])
+						if int(c42[1]) == 0:
+							blind.append(sd)
+						print("T30LENS %s rests %d could %d did %d unshown %d picked %d ended-in-lens %d %s" % [sd, int(c42[0]), int(c42[1]), int(c42[2]), int(c42[3]), int(c42[4]), int(c42[5]), str((r.lens as Array).map(func(x): return [x.could, x.un, x.end]))])
+			if int(j42[0]) > 0:
+				# Game Design, rulings-2026-12-15.md section 4.2, inside section 6.1's cap: of the rests where some size could end with a landmark in
+				# the lens, at least 4 in 5 do; of those where an unshown one was there, at least 4 in 5 pick it. Reported: the share of all rests
+				# ending with one in the lens, and the seeds with nothing in sight.
+				var a1: bool = int(j42[2]) * 5 >= int(j42[1]) * 4 and int(j42[1]) > 0
+				var a2: bool = int(j42[4]) * 5 >= int(j42[3]) * 4 and int(j42[3]) > 0
+				print("T30JUDGE 4.2 %s: %d of %d rests where a size could show a landmark end with one in the lens (4 in 5: %d)" % ["PASS" if a1 else "FAIL", int(j42[2]), int(j42[1]), (int(j42[1]) * 4 + 4) / 5])
+				print("T30JUDGE 4.2 %s: %d of %d rests with an unshown one in reach end with one of those in the lens (4 in 5: %d)" % ["PASS" if a2 else "FAIL", int(j42[4]), int(j42[3]), (int(j42[3]) * 4 + 4) / 5])
+				print("T30JUDGE reported: %d of %d rests end with a landmark in the lens; seeds with nothing a size could show: %s" % [int(j42[5]), int(j42[0]), str(blind)])
 			print("T30VIEW took %d s" % ((Time.get_ticks_msec() - t0) / 1000))
 			quit(0)
 			return
@@ -4671,7 +4702,7 @@ func _viewKeys(S: SimState) -> Array:
 	var N: Array = fr.N
 	var half: float = float(DirSwing.cfg().landmark.viewHalfDeg)
 	var Pl = SimField._planet(S.frame.seed, S.frame.gen)
-	for L in WorldLandmarks.inView(S, M, maxf(0.0, float(P.y))):
+	for L in DirSwing.inSight(S, M, maxf(0.0, float(P.y))):   # (section 6.1: within tip.sightD only, as every reader of the shown list)
 		var q: Array = L.q
 		var phi: float = WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
 		if phi >= 0.0 or absf(phi + 90.0) > half:
@@ -4725,7 +4756,9 @@ func _viewRead(r: Dictionary) -> Dictionary:
 func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 	var S: SimState = _horde(seed, false, more)
 	var P = S.fighters[0]
-	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": []}
+	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": [], "lens": []}
+	var rcs: Dictionary = SimHorde.data().rest.swing
+	var openLens = null
 	var seen: Dictionary = {}
 	var cells: Dictionary = {}
 	var restAt: int = -1
@@ -4764,10 +4797,28 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 					r.bad.append(["pivot off the player", S.tick, float(e.x), P.x])
 				open = [S.tick, float(e.amount), -1]
 				r.swings.append(open)
+				if DirSwing.lensOn():
+					# section 4.2's record of the rest: what a size from minDeg to maxDeg could have ended with in the lens (the swing's own lens
+					# picks, read on its tick), which of those the run hadn't shown, and (at its end) what the lens holds
+					var could: Array = []
+					var un: Array = []
+					for pk in DirSwing._lensPicks(S, P, float(e.x), float(rcs.minDeg), float(rcs.maxDeg)):
+						could.append(int(pk.id))
+						if not DirHorde.shown(S, int(pk.id)):
+							un.append(int(pk.id))
+					openLens = {"could": could, "un": un, "end": null}
+					r.lens.append(openLens)
 			elif e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "tip":
 				r["tips"] = int(r.get("tips", 0)) + 1
 			elif e.type == "swing_rest" and open != null and int(open[2]) < 0:
 				open[2] = S.tick
+				if openLens != null:
+					var ids: Array = []
+					for kk in _viewKeys(S):
+						if String(kk).begins_with("L"):
+							ids.append(int(String(kk).substr(1)))
+					openLens["end"] = ids
+					openLens = null
 		S.out.fx.clear()
 		S.out.feed.clear()
 		if S.horde.over != 0 or (int(r.rests) >= maxRests and restAt < 0 and int(r.len) > 0):
@@ -5300,6 +5351,147 @@ func _t32() -> void:
 	SimCore.dispose(S)
 
 
+## T33 (Game Design, rulings-2026-12-15.md section 6.1): until World's sight matches the picture, every reader of the shown list counts the
+## landmarks within tip.sightD of the player only. An unshown city in sight about 8,000 units out isn't marked shown from the lens, isn't
+## named by the view read, gets no tip toward it and no rest swing to it. Each part is staged where, with the cap off (sightD 0), the same
+## city is marked, named, aimed at and swung to, so the staging is proved.
+func _t33() -> void:
+	print("-- T33: the sight cap (horde.json tip.sightD)")
+	var tc: Dictionary = SimHorde.data().tip
+	var rc: Dictionary = SimHorde.data().rest.swing
+	var cap: float = float(tc.get("sightD", 0.0))
+	var half: float = float(DirSwing.cfg().landmark.viewHalfDeg)
+	var S: SimState = null
+	var A = null
+	DirSwing.setTipForce(1)
+	DirSwing.setLensForce(1)
+	DirSwing.setRestForce(1)
+	print("T33: the cap %.0f units" % cap)
+	# the shown list and the view read: a city in the lens
+	var inLens := func(S_: SimState, A_) -> Array:
+		var fr: Dictionary = DirSwing._frame(S_, float(A_.x))
+		var ids: Array = []
+		for L in WorldLandmarks.inView(S_, fr.M, A_.y):
+			if String(L.kind) == "city" and absf(DirSwing._wrap180(DirSwing._phi(L.q, fr) + 90.0)) <= half - 1.0 and DirSwing._phi(L.q, fr) < 0.0:
+				ids.append(int(L.id))
+		return ids
+	var g1: Array = _t33stage(inLens)
+	var s1: Array = [] if g1.is_empty() else g1[2]
+	ok(not s1.is_empty(), "T33: a spot with a city in the lens 7,000 to 9,500 units out (%s)" % str(g1.slice(2)))
+	if not s1.is_empty():
+		S = g1[0]
+		A = g1[1]
+		var id1: int = int(s1[1])
+		var got: Array = []
+		for sd in [cap, 0.0]:
+			tc["sightD"] = sd
+			DirHorde._setBit(S, DirHorde.T_SHOWN, id1, false)
+			DirHorde.setLensLast(S, [])
+			DirSwing._showSample(S)
+			DirSwing._showSample(S)
+			got.append([DirHorde.shown(S, id1), _viewKeys(S).has("L%d" % id1)])
+		tc["sightD"] = cap
+		DirHorde._setBit(S, DirHorde.T_SHOWN, id1, false)
+		DirHorde.setLensLast(S, [])
+		ok(not bool(got[0][0]) and not bool(got[0][1]) and bool(got[1][0]) and bool(got[1][1]),
+			"T33: an unshown city in the lens %.0f units out isn't marked shown in two samples (%s) or named by the view read (%s); with the cap off it is (%s, %s)" % [float(s1[2]), str(got[0][0]), str(got[0][1]), str(got[1][0]), str(got[1][1])])
+		SimCore.dispose(S)
+	# the tips: a city the tip would aim at
+	var tipsAt := func(S_: SimState, A_) -> Array:
+		var aim: Dictionary = DirSwing._tipAim(S_, A_, float(A_.x))
+		return [int(aim.id)] if String(aim.get("kind", "")) == "city" else []
+	var g2: Array = _t33stage(tipsAt)
+	var s2: Array = [] if g2.is_empty() else g2[2]
+	ok(not s2.is_empty(), "T33: a spot where, uncapped, the tip aims at a city 7,000 to 9,500 units out (%s)" % str(g2.slice(2)))
+	if not s2.is_empty():
+		S = g2[0]
+		A = g2[1]
+		var id2: int = int(s2[1])
+		var on2: Dictionary = _t31tip(S, A, {}, 1000)
+		tc["sightD"] = 0.0
+		var off2: Dictionary = _t31tip(S, A, {}, 1000)
+		tc["sightD"] = cap
+		ok(String(on2.aimId) != str(id2) and String(off2.aimId) == str(id2),
+			"T33: an unshown city %.0f units out gets no tip toward it (aimed at %s: %s); with the cap off the tip goes its way (%s)" % [float(s2[2]), String(on2.aimId), str(on2.cues), str(off2.cues)])
+		SimCore.dispose(S)
+	# the rest swing: a city its lens would pick
+	var swingsTo := func(S_: SimState, A_) -> Array:
+		var bp = null
+		for pk in DirSwing._lensPicks(S_, A_, float(A_.x), float(rc.minDeg), float(rc.maxDeg)):
+			if bp == null or float(pk.s) > float(bp.s):
+				bp = pk
+		return [int(bp.id)] if bp != null and String(bp.kind) == "city" else []
+	var g3: Array = _t33stage(swingsTo)
+	var s3: Array = [] if g3.is_empty() else g3[2]
+	ok(not s3.is_empty(), "T33: a spot where, uncapped, the rest swing's lens picks a city 7,000 to 9,500 units out (%s)" % str(g3.slice(2)))
+	if not s3.is_empty():
+		S = g3[0]
+		A = g3[1]
+		var id3: int = int(s3[1])
+		var picks: Array = DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg))
+		var on3: Dictionary = _t32rest(S, A, 1)
+		tc["sightD"] = 0.0
+		var turn: float = NAN
+		for pk in DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg)):
+			if int(pk.id) == id3:
+				turn = float(pk.turn)
+		var off3: Dictionary = _t32rest(S, A, 1)
+		tc["sightD"] = cap
+		ok(not picks.any(func(pk): return int(pk.id) == id3) and absf(float(off3.deg) - turn) < 0.01 and absf(float(on3.deg) - turn) >= 0.01,
+			"T33: an unshown city %.0f units out isn't among the rest swing's picks (%s) and the swing turns %.1f deg; with the cap off it turns %.1f to it (its turn %.1f)" % [float(s3[2]), str(picks.map(func(pk): return [int(pk.id), String(pk.kind)])), float(on3.deg), float(off3.deg), turn])
+		SimCore.dispose(S)
+	DirSwing.setTipForce(-1)
+	DirSwing.setLensForce(-1)
+	DirSwing.setRestForce(-1)
+
+
+## The planets T33 stages on, in turn, until one has a spot: [size, planet]. Medium first (what most matches play); on the small planet
+## 8,000 units is most of the way round, so a city that far is seldom in the lens there.
+const T33_STAGES: Array = [["medium", 7], ["medium", 3], ["medium", 11], ["big", 7], ["big", 3], ["small", 7]]
+
+
+## A staged match (400 live ticks in) with a _t33spot for want: [S, A, the spot, "size planet"], [] for none on any of T33_STAGES. The
+## match is the caller's to dispose; the others are disposed here.
+func _t33stage(want: Callable) -> Array:
+	for st in T33_STAGES:
+		var S: SimState = _horde(7, false, {"planetSize": String(st[0]), "planet": int(st[1]), "aiLevel": "medium"})
+		var A = S.fighters[0]
+		_t31live(S, 400)
+		var spot: Array = _t33spot(S, A, want)
+		if not spot.is_empty():
+			return [S, A, spot, "%s planet %d" % [String(st[0]), int(st[1])]]
+		SimCore.dispose(S)
+	return []
+
+
+## A spot for the seat where want(S, A), with the cap off, names an unshown city in sight 7,000 to 9,500 units from the seat: the one nearest
+## 8,000 on the ring, searched in 1 bh steps. [x, id, its distance], [] for none; the seat is left there (the cap as the data has it).
+func _t33spot(S: SimState, A, want: Callable) -> Array:
+	var tc: Dictionary = SimHorde.data().tip
+	var cap: float = float(tc.get("sightD", 0.0))
+	tc["sightD"] = 0.0
+	var best: Array = []
+	for k in range(int(SimConst.W / DirBands.BH)):
+		A.x = SimWrap.wrap(float(k) * DirBands.BH)
+		A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
+		var ids: Array = want.call(S, A)
+		if ids.is_empty():
+			continue
+		var M: Array = DirSwing._frame(S, float(A.x)).M
+		for L in WorldLandmarks.inView(S, M, A.y):
+			if not ids.has(int(L.id)) or String(L.kind) != "city" or DirHorde.shown(S, int(L.id)):
+				continue
+			var q: Array = L.q
+			var d: float = WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R
+			if d >= 7000.0 and d <= 9500.0 and (best.is_empty() or absf(d - 8000.0) < absf(float(best[2]) - 8000.0)):
+				best = [A.x, int(L.id), d]
+	tc["sightD"] = cap
+	if not best.is_empty():
+		A.x = float(best[0])
+		A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
+	return best
+
+
 ## Steps a staged match n live ticks with nobody pressing, the seat kept up (so the live clock is past the tips' gaps).
 func _t31live(S: SimState, n: int) -> void:
 	for t in range(n):
@@ -5316,7 +5508,7 @@ func _t31spot(S: SimState, A, lo: float, hi: float, notId: int = -1) -> Array:
 		A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
 		var fr: Dictionary = DirSwing._frame(S, float(A.x))
 		var M: Array = fr.M
-		for L in WorldLandmarks.inView(S, M, A.y):
+		for L in DirSwing.inSight(S, M, A.y):
 			var o: float = absf(DirSwing._wrap180(DirSwing._phi(L.q, fr) + 90.0))
 			var far: bool = WorldPlanet.acosf(clampf(float(L.q[0]) * M[0] + float(L.q[1]) * M[1] + float(L.q[2]) * M[2], -1.0, 1.0)) * SimField.R > float(DirSwing.cfg().nudge.closeD) + 500.0   # (not flown by)
 			if far and (String(L.kind) == "city" or String(L.kind) == "town") and int(L.id) != notId and not DirHorde.shown(S, int(L.id)) and o >= lo and o <= hi:

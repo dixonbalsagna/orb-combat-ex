@@ -992,6 +992,23 @@ static func showOn() -> bool:
 	return tipOn() or lensOn()
 
 
+## World's landmarks in sight from the eye M at eyeAlt (WorldLandmarks.inView), only those within tip.sightD of the eye along the ground
+## (Game Design, rulings-2026-12-15.md section 6.1: until World's sight matches the picture, past about 6,000 units it mostly doesn't).
+## Every reader of the shown list takes it: the rest swing's lens picks, the tips, the shown list itself and horde_check's view read.
+## A launch's landmark swing doesn't (_landmarks). tip.sightD 0: no cap.
+static func inSight(S: SimState, M: Array, eyeAlt: float) -> Array:
+	var all: Array = WorldLandmarks.inView(S, M, eyeAlt)
+	var cap: float = float(_tipCfg().get("sightD", 0.0))
+	if cap <= 0.0:
+		return all
+	var out: Array = []
+	for L in all:
+		var q: Array = L.q
+		if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R <= cap:
+			out.append(L)
+	return out
+
+
 static func _wrap180(a: float) -> float:
 	while a > 180.0:
 		a -= 360.0
@@ -1106,7 +1123,7 @@ static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
 	var half: float = float(cfg().landmark.viewHalfDeg)
 	var fr: Dictionary = _frame(S, pv)
 	var best: Dictionary = {}
-	for L in WorldLandmarks.inView(S, fr.M, maxf(0.0, float(A.y))):
+	for L in inSight(S, fr.M, maxf(0.0, float(A.y))):
 		var k: String = String(L.kind)
 		var id: int = int(L.id)
 		if (k != "city" and k != "town") or _isOff(S, id) or DirHorde.shown(S, id):
@@ -1155,7 +1172,7 @@ static func _showSample(S: SimState) -> void:
 			continue
 		var fr: Dictionary = _frame(S, float(f.x))
 		var M: Array = fr.M
-		for L in WorldLandmarks.inView(S, M, maxf(0.0, float(f.y))):
+		for L in inSight(S, M, maxf(0.0, float(f.y))):
 			var id: int = int(L.id)
 			var q: Array = L.q
 			if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R <= close:
@@ -1182,7 +1199,7 @@ static func _lensPicks(S: SimState, A, pv: float, lo: float, hi: float) -> Array
 	var half: float = float(cfg().landmark.viewHalfDeg)
 	var fr: Dictionary = _frame(S, pv)
 	var out: Array = []
-	for L in WorldLandmarks.inView(S, fr.M, maxf(0.0, float(A.y))):
+	for L in inSight(S, fr.M, maxf(0.0, float(A.y))):
 		var d0: float = _wrap180(_phi(L.q, fr) + 90.0)
 		var got = null
 		for base in [d0, d0 - 360.0, d0 + 360.0]:
