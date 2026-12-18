@@ -28,9 +28,9 @@ It replaces "You and a friend against waves of weaker fighters." (which hides th
 |---|---|---:|
 | Each wave begins | **WAVE {n} OF 8** | 13 |
 | The last wave begins | **LAST WAVE** | 9 |
-| A rest begins (after waves 1 to 7) | **WAVE {n} CLEARED** | 16 |
+| A break begins (after waves 1 to 7) | **WAVE {n} CLEARED** | 16 |
 
-Capitals, like the other banners ("NEARLY BEATEN"). Nothing says how many are left to beat; the banner only says where you are. "WAVE {n} CLEARED" is the one UI's first-five-small park shows at the start of each rest (Legal RL-410). After the eighth wave there is no rest: the result card's "Wave 8 cleared" takes its place (section 4).
+Capitals, like the other banners ("NEARLY BEATEN"). Nothing says how many are left to beat; the banner only says where you are. "WAVE {n} CLEARED" is the one UI's first-five-small park shows at the start of each break (Legal RL-410). After the eighth wave there is no break: the result card's "Wave 8 cleared" takes its place (section 4).
 
 ## 4. The result card for each ending
 
@@ -54,3 +54,5 @@ The card's other lines (the time, hits taken for each player, the town's buildin
 
 - **Legal:** read the headlines and lines for any word that could be taken as a death word or as scoring harm (none, by my check: "down", "knocked out", "cleared", "done"); screen the three names; say whether the mode label "Horde" has to change.
 - **Orb:** pick the name (A, B or C, or your own), and say whether the cleared card should say more than it does (a "well done" line is easy to add; I kept it plain, and a downed partner never reads as the one who lost).
+
+**The word is "break"** (Narrative, 2026-12-18; Legal RL-413): the pause between waves is always called a break, never a rest, on the banner, the Pile-On page and QA's guide. "Rest" is also a noun for "the remainder" ("the rest of the wave"), so it can mislead a first-time reader.
