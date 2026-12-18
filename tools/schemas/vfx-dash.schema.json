@@ -4,17 +4,45 @@
   "title": "vfx fast-move record (version 1)",
   "description": "data/vfx/dash.json: the solid copies and tracers a fast move leaves (docs/vfx/speed-effects-options.md). Presentation only: read by render/vfx/dash.gd and dash_view.gd, never by the sim. Policy: closed except keys starting with an underscore.",
   "type": "object",
-  "required": ["version", "switches", "dash"],
+  "required": ["version", "switches", "dash", "full"],
   "additionalProperties": false,
   "patternProperties": {"^_": true},
   "properties": {
     "version": {"const": 1},
     "switches": {
       "type": "object",
-      "required": ["copies", "tracer", "threat"],
+      "required": ["copies", "tracer", "threat", "full", "smear", "lines", "burst", "dust"],
       "additionalProperties": false,
       "patternProperties": {"^_": true},
-      "properties": {"copies": {"type": "boolean"}, "tracer": {"type": "boolean"}, "threat": {"type": "boolean"}}
+      "properties": {"copies": {"type": "boolean"}, "tracer": {"type": "boolean"}, "threat": {"type": "boolean"}, "full": {"type": "boolean"}, "smear": {"type": "boolean"}, "lines": {"type": "boolean"}, "burst": {"type": "boolean"}, "dust": {"type": "boolean"}}
+    },
+    "full": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "smear_ticks": {"type": "number", "exclusiveMinimum": 0, "maximum": 6},
+        "smear_max_bh": {"type": "number", "minimum": 0, "maximum": 6},
+        "smear_min": {"type": "number", "minimum": 0},
+        "smear_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "smear_taper": {"type": "number", "minimum": 0, "maximum": 1},
+        "lines": {"type": "integer", "minimum": 0, "maximum": 8},
+        "line_w": {"type": "number", "exclusiveMinimum": 0},
+        "line_min_bh": {"type": "number", "minimum": 0},
+        "line_max_bh": {"type": "number", "minimum": 0},
+        "line_spread_bh": {"type": "number", "minimum": 0},
+        "line_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "burst_ticks": {"type": "integer", "minimum": 1, "maximum": 6},
+        "burst_start": {"type": "integer", "minimum": 0, "maximum": 1},
+        "burst_r_bh": {"type": "number", "exclusiveMinimum": 0, "maximum": 4},
+        "burst_rays": {"type": "integer", "minimum": 0, "maximum": 16},
+        "burst_ray_w": {"type": "number", "exclusiveMinimum": 0},
+        "burst_ring": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "burst_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "burst_y": {"type": "number"},
+        "ground_bh": {"type": "number", "minimum": 0},
+        "dust_n": {"type": "integer", "minimum": 0, "maximum": 6}
+      }
     },
     "dash": {
       "type": "object",

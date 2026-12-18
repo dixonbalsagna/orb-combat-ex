@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
 ## the pane drew them at that moment (AnimCapsules), so it is the pose he really had. Reads only. Made as a child of the layer (vfx_layer.gd), which updates it after the pane has placed its
 ## fighters. It does not follow the picture's quality level: it shows at the lowest too.
 
-const CAP := 420
+const CAP := 640
 const STRIDE := 20
 const SHAPE_DISC_FULL := 1.0      # the ring shape with its thickness the whole radius
 const SHAPE_WEDGE := 6.0
@@ -14,6 +14,9 @@ var count: int = 0                # instances drawn last frame (the tests)
 var copies_drawn: int = 0         # copies drawn last frame
 var tracers_drawn: int = 0
 var threats_drawn: int = 0
+var smears_drawn: int = 0         # the full pick's pieces drawn last frame (the tests)
+var lines_drawn: int = 0
+var bursts_drawn: int = 0
 var source: Callable = Callable()  # tests set this: Callable(slot) -> an object with anchor, seg and rad, or null; unset it reads the pane's drawn body
 var kept: Dictionary = {}         # leg id -> {"wait": snapshot, mark index: snapshot}
 var _buf := PackedFloat32Array()
@@ -51,6 +54,9 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
 	copies_drawn = 0
 	tracers_drawn = 0
 	threats_drawn = 0
+	smears_drawn = 0
+	lines_drawn = 0
+	bursts_drawn = 0
 	_pane = pane
 	var dash: VfxDash = hub.dash
 	if dash.legs.is_empty():
@@ -72,6 +78,8 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
 		if dash.copies_on:
 			n = _copies(n, S, host, dash, l, a, cam_x)
 		n = _tracer(n, S, hub, dash, l, host, a, cam_x, minpx)
+		if dash.full_on:
+			n = _full(n, S, hub, dash, l, host, a, cam_x, minpx)
 	for id in kept.keys():
 		if not live.has(id):
 			kept.erase(id)
@@ -94,7 +102,7 @@ func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
 	if c == null:
 		return {}
 	var here := Vector3(SimWrap.sdx(cam_x, host.fighter_x(slot, a)), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
-	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here}
+	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here, "anchor": c.anchor as Vector3}
 
 
 func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float, cam_x: float) -> int:
@@ -174,6 +182,99 @@ func _tracer(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, ho
 		pw = w
 		pz = z
 	tracers_drawn += 1
+	return n
+
+
+## The full pick's own pieces for one leg (dash.gd, docs/vfx/speed-pick.md): the pose smeared back along the flight, the speed lines running with it, and the two bursts.
+func _full(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, host, a: float, cam_x: float, minpx: float) -> int:
+	var lane: Color = VfxPress.lane_of(S, l.slot)
+	lane.a = 1.0
+	if l.state == "fly" or dash.lines_up(l):
+		var sm: Dictionary = dash.smear(l)
+		var ln: float = float(sm["len"])
+		var dir: Vector2 = sm["dir"]
+		if ln <= 0.0 and dash.lines_up(l):
+			var mv: Vector2 = dash.heading(l)      # the lines need only the way it is going, not a smear long enough to draw
+			ln = 0.0
+			dir = mv
+		var snap: Dictionary = _snapshot(host, l.slot, a, cam_x) if (ln > 0.0 or dash.lines_up(l)) else {}
+		if not snap.is_empty():
+			var anchor: Vector3 = snap["anchor"]
+			if ln > 0.0:
+				n = _smear(n, lane, snap, anchor, dir, ln)
+			if dash.lines_up(l) and dir != Vector2.ZERO:
+				n = _lines(n, lane, anchor, dir, l.age, minpx)
+	var t0: int = dash.burst(l, 0)
+	if t0 >= 0:
+		n = _burst(n, lane, l, 0, t0, cam_x, minpx)
+	var t1: int = dash.burst(l, 1)
+	if t1 >= 0:
+		n = _burst(n, lane, l, 1, t1, cam_x, minpx)
+	return n
+
+
+## The body's limbs swept back along the heading: from each end and the middle of every capsule, a hard wedge back to a tail a little narrower. Solid, in the fighter's colour a step darker, behind the body, which is drawn whole on top.
+func _smear(n: int, lane: Color, snap: Dictionary, anchor: Vector3, h: Vector2, ln: float) -> int:
+	var seg: PackedVector4Array = snap["seg"]
+	var rad: PackedFloat32Array = snap["rad"]
+	var col: Color = lane.darkened(VfxDash.fp("smear_dark"))
+	col.a = 1.0
+	var z: float = anchor.z - VfxDash.p("keep_back") + 0.5
+	var bk: Vector2 = -h * ln
+	var taper: float = VfxDash.fp("smear_taper")
+	for j in range(seg.size()):
+		var pa := Vector2(anchor.x + seg[j].x, anchor.y + seg[j].y)
+		var pb := Vector2(anchor.x + seg[j].z, anchor.y + seg[j].w)
+		var w: float = 2.0 * rad[j]
+		for q in [pa, (pa + pb) * 0.5, pb]:
+			n = _wedge(n, q + bk, q, w * taper, w, z, col)
+	smears_drawn += 1
+	return n
+
+
+const LINE_ACROSS: Array = [-0.9, 0.35, -0.3, 0.8, -0.65, 0.1, 0.55, -0.15]
+const LINE_LEN: Array = [0.7, 0.4, 1.0, 0.55, 0.85, 0.3, 0.95, 0.6]
+const LINE_PHASE: Array = [0.0, 0.37, 0.71, 0.13, 0.53, 0.89, 0.29, 0.61]
+
+
+## A few hard thin lines behind the body, along the way it is going, each one stepping on a little every tick so they read as running with it. Fixed offsets, no random numbers.
+func _lines(n: int, lane: Color, anchor: Vector3, h: Vector2, age: int, minpx: float) -> int:
+	var col: Color = lane.darkened(VfxDash.fp("line_dark"))
+	col.a = 1.0
+	var z: float = anchor.z - VfxDash.p("keep_back") - 1.0
+	var perp := Vector2(-h.y, h.x)
+	var spread: float = VfxDash.fp("line_spread_bh") * VfxLook.BH
+	var lo: float = VfxDash.fp("line_min_bh") * VfxLook.BH
+	var hi: float = VfxDash.fp("line_max_bh") * VfxLook.BH
+	var w: float = maxf(VfxDash.fp("line_w"), minpx * 1.5)
+	var cnt: int = clampi(int(VfxDash.fp("lines")), 0, LINE_ACROSS.size())
+	for k in range(cnt):
+		var run: float = fposmod(float(age) * 0.9 + float(LINE_PHASE[k]), 1.0) * 1.2 * VfxLook.BH
+		var head: Vector2 = Vector2(anchor.x, anchor.y) - h * (0.5 * VfxLook.BH + run) + perp * (float(LINE_ACROSS[k]) * spread)
+		var tail: Vector2 = head - h * lerpf(lo, hi, float(LINE_LEN[k]))
+		n = _wedge(n, tail, head, 0.0, w, z, col)
+		lines_drawn += 1
+	return n
+
+
+## A small hard-edged burst: one thin ring and a ring of short rays, grown over `burst_ticks` ticks and gone in a step (no fade). at 0 where he left, 1 at the contact.
+func _burst(n: int, lane: Color, l: VfxDash.Leg, at: int, t: int, cam_x: float, minpx: float) -> int:
+	var pt: Vector3 = l.path[0] if at == 0 else l.path[l.path.size() - 1]
+	var c := Vector2(SimWrap.sdx(cam_x, SimWrap.wrap(pt.x)), pt.y + VfxDash.fp("burst_y"))
+	var z: float = pt.z - VfxDash.p("keep_back") + 1.0
+	var col: Color = lane.darkened(VfxDash.fp("burst_dark"))
+	col.a = 1.0
+	var steps: float = maxf(VfxDash.fp("burst_ticks"), 1.0)
+	var g: float = lerpf(0.55, 1.0, clampf(float(t) / maxf(steps - 1.0, 1.0), 0.0, 1.0))
+	var r: float = VfxDash.fp("burst_r_bh") * VfxLook.BH * g
+	n = _put(n, c, Vector2(1.0, 0.0), 2.0 * r, 2.0 * r, z, col, VfxDash.fp("burst_ring"), 0.0, 1.0)
+	var rays: int = clampi(int(VfxDash.fp("burst_rays")), 0, 16)
+	var w: float = maxf(VfxDash.fp("burst_ray_w"), minpx * 2.0)
+	for k in range(rays):
+		var ang: float = TAU * (float(k) + 0.5) / float(maxi(rays, 1))
+		var d := Vector2(cos(ang), sin(ang))
+		n = _wedge(n, c + d * (r * 0.5), c + d * (r * 1.25), w, w * 0.15, z + 0.2, col)
+	bursts_drawn += 1
 	return n
 
 

@@ -15,7 +15,6 @@
   "known": [
     "render/anim/tools/capsule_check.gd",
     "render/anim/tools/water_tile_check.gd",
-    "render/vfx/tools/hash_check.gd",
     "sim/director/tools/ai_inputs_check.gd",
     "sim/director/tools/aim_throw_check.gd",
     "sim/director/tools/bark_reads_check.gd",

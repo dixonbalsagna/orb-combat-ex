@@ -46,6 +46,17 @@
         { "label": "less ground (horizon at 0.90)", "value": 0.90 }
       ]
     },
+    "speed": {
+      "key": "Ctrl+F3",
+      "label": "SPEED EFFECTS",
+      "start": 2,
+      "_speed": "VFX's record a fast move leaves (render/vfx/dash.gd, docs/vfx/speed-pick.md), through VfxHub.set_speed_pick: 0 nothing, 1 the solid copies and tracers a lunge or zip leaves and the tracer of the one blow aimed at you (on in Orb's copy today), 2 the full pick: also the body smeared along its flight with speed lines, a small burst where it left and where it came down, dust at both ends, and the flight lines of a fighter at top speed. A view setting only: it changes nothing the sim hashes and the replay stays exact.",
+      "steps": [
+        { "label": "off", "level": 0 },
+        { "label": "copies and tracers (as the game plays)", "level": 1 },
+        { "label": "the full pick, and top-speed lines", "level": 2 }
+      ]
+    },
     "cap": {
       "key": "Ctrl+F4",
       "label": "TILT: MOST IT TIPS",

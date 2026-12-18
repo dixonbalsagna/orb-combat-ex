@@ -1,7 +1,7 @@
 class_name DevDials
 extends RefCounted
-## Orb's five dials, for their own copy only (Tools, 2026-12-14; data/dev/dials.json; docs/tools/dev-dials.md). The developer keys' (render/core/main.gd dev_keys)
-## newest members: F5 how fast a felled enemy's place refills and the new body arrives, F12 the calm picture's top speed in a fight, Ctrl+F12 the lunge camera,
+## Orb's six dials, for their own copy only (Tools, 2026-12-14; data/dev/dials.json; docs/tools/dev-dials.md). The developer keys' (render/core/main.gd dev_keys)
+## newest members: Ctrl+F3 the speed effects (VFX: off, the copies and tracers the game plays, the full pick with the flight lines; a view setting that does not touch the replay), F5 how fast a felled enemy's place refills and the new body arrives, F12 the calm picture's top speed in a fight, Ctrl+F12 the lunge camera,
 ## old or new, and (2026-12-17, Camera's height tilt) Ctrl+F5 how much ground the picture keeps at the bottom when flying up, Ctrl+F4 how far it may tip down. Each has three steps; a press goes to the next, Shift goes back. The step shows on the screen for a few seconds (HudView) and in the F3 readout,
 ## and a dial off its start step prints in the report's Settings line (UiFeedback.extra_settings), so a report says where the dials ended up.
 ##
@@ -13,7 +13,7 @@ extends RefCounted
 
 const FILE: String = "res://data/dev/dials.json"
 const NOTE_S: float = 3.0
-const NAMES: Array = ["arrival", "top_speed", "lunge", "horizon", "cap"]
+const NAMES: Array = ["arrival", "top_speed", "lunge", "horizon", "cap", "speed"]
 const RIG_VAR: Dictionary = {"top_speed": "pile_top_speed", "lunge": "lunge_gentle", "horizon": "ht_horizon", "cap": "ht_cap"}
 const RIG_VALUE: Dictionary = {"top_speed": "widths", "lunge": "mode", "horizon": "value", "cap": "degrees"}   # the key of a step that holds the number the rig variable is set to
 
@@ -59,6 +59,8 @@ func press(code: String, shift: bool, ctrl: bool, main: Node) -> bool:
 		n = "cap"   # Ctrl+F4 did what F4 does (the feed); no key of its own, so the dial takes it
 	elif code == "F12":
 		n = "lunge" if ctrl else "top_speed"
+	elif code == "F3" and ctrl:
+		n = "speed"   # the speed effects (VFX's dash trails and the rest of the pick); plain F3 stays the frame readout
 	else:
 		return false
 	if not load_data():
@@ -84,6 +86,10 @@ func apply(main: Node) -> void:
 		_apply_arrival(main)
 		if int(step.arrival) != start_of("arrival"):
 			main.host.recorder.exact = false   # a match with other refill numbers than the file's is still reported, but its replay is flagged: it would not play back on the data
+	if _touched.has("speed"):
+		var hub = main.host.vfx
+		if hub != null and hub.has_method("set_speed_pick"):
+			hub.set_speed_pick(int(_d.speed.steps[int(step.speed) - 1].get("level", 1)))   # a view setting only: nothing the sim hashes, so a replay is still exact
 	for n in RIG_VAR:
 		if _touched.has(n):
 			var raw = _d[n].steps[int(step[n]) - 1].get(RIG_VALUE[n], 0)
@@ -121,7 +127,7 @@ func moved(n: String) -> bool:
 ## The report's Settings parts: "dial_arrival=3" for each dial off its start step, in name order.
 func settings_parts() -> PackedStringArray:
 	var out := PackedStringArray()
-	for n in ["arrival", "cap", "horizon", "lunge", "top_speed"]:
+	for n in ["arrival", "cap", "horizon", "lunge", "speed", "top_speed"]:
 		if moved(n):
 			out.append("dial_%s=%d" % [n, int(step[n])])
 	return out

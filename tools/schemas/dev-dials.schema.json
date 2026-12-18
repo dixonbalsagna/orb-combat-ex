@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "meridian/dev-dials",
   "title": "dev.dials/1",
-  "description": "data/dev/dials.json: the five dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
+  "description": "data/dev/dials.json: the six dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
@@ -13,7 +13,7 @@
       "type": "object",
       "patternProperties": { "^_": {} },
       "additionalProperties": false,
-      "required": ["arrival", "top_speed", "lunge", "horizon", "cap"],
+      "required": ["arrival", "top_speed", "lunge", "horizon", "cap", "speed"],
       "properties": {
         "arrival": {
           "type": "object",
@@ -115,6 +115,32 @@
                 "properties": {
                   "label": { "type": "string", "minLength": 1 },
                   "value": { "type": "number", "minimum": 0.5, "maximum": 0.99 }
+                }
+              }
+            }
+          }
+        },
+        "speed": {
+          "type": "object",
+          "patternProperties": { "^_": {} },
+          "additionalProperties": false,
+          "required": ["key", "label", "start", "steps"],
+          "properties": {
+            "key": { "type": "string", "minLength": 1 },
+            "label": { "type": "string", "minLength": 1 },
+            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
+            "steps": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "patternProperties": { "^_": {} },
+                "additionalProperties": false,
+                "required": ["label", "level"],
+                "properties": {
+                  "label": { "type": "string", "minLength": 1 },
+                  "level": { "type": "integer", "minimum": 0, "maximum": 2 }
                 }
               }
             }

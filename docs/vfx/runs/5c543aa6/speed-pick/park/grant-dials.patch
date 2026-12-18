@@ -1,0 +1,174 @@
+diff --git a/data/dev/dials.json b/data/dev/dials.json
+index da2bd6f..24d5328 100644
+--- a/data/dev/dials.json
++++ b/data/dev/dials.json
+@@ -46,6 +46,17 @@
+         { "label": "less ground (horizon at 0.90)", "value": 0.90 }
+       ]
+     },
++    "speed": {
++      "key": "Ctrl+F3",
++      "label": "SPEED EFFECTS",
++      "start": 2,
++      "_speed": "VFX's record a fast move leaves (render/vfx/dash.gd, docs/vfx/speed-pick.md), through VfxHub.set_speed_pick: 0 nothing, 1 the solid copies and tracers a lunge or zip leaves and the tracer of the one blow aimed at you (on in Orb's copy today), 2 the full pick: also the body smeared along its flight with speed lines, a small burst where it left and where it came down, dust at both ends, and the flight lines of a fighter at top speed. A view setting only: it changes nothing the sim hashes and the replay stays exact.",
++      "steps": [
++        { "label": "off", "level": 0 },
++        { "label": "copies and tracers (as the game plays)", "level": 1 },
++        { "label": "the full pick, and top-speed lines", "level": 2 }
++      ]
++    },
+     "cap": {
+       "key": "Ctrl+F4",
+       "label": "TILT: MOST IT TIPS",
+diff --git a/render/core/dev_dials.gd b/render/core/dev_dials.gd
+index 8a8e7e0..e71690f 100644
+--- a/render/core/dev_dials.gd
++++ b/render/core/dev_dials.gd
+@@ -1,7 +1,7 @@
+ class_name DevDials
+ extends RefCounted
+-## Orb's five dials, for their own copy only (Tools, 2026-12-14; data/dev/dials.json; docs/tools/dev-dials.md). The developer keys' (render/core/main.gd dev_keys)
+-## newest members: F5 how fast a felled enemy's place refills and the new body arrives, F12 the calm picture's top speed in a fight, Ctrl+F12 the lunge camera,
++## Orb's six dials, for their own copy only (Tools, 2026-12-14; data/dev/dials.json; docs/tools/dev-dials.md). The developer keys' (render/core/main.gd dev_keys)
++## newest members: Ctrl+F3 the speed effects (VFX: off, the copies and tracers the game plays, the full pick with the flight lines; a view setting that does not touch the replay), F5 how fast a felled enemy's place refills and the new body arrives, F12 the calm picture's top speed in a fight, Ctrl+F12 the lunge camera,
+ ## old or new, and (2026-12-17, Camera's height tilt) Ctrl+F5 how much ground the picture keeps at the bottom when flying up, Ctrl+F4 how far it may tip down. Each has three steps; a press goes to the next, Shift goes back. The step shows on the screen for a few seconds (HudView) and in the F3 readout,
+ ## and a dial off its start step prints in the report's Settings line (UiFeedback.extra_settings), so a report says where the dials ended up.
+ ##
+@@ -13,7 +13,7 @@ extends RefCounted
+ 
+ const FILE: String = "res://data/dev/dials.json"
+ const NOTE_S: float = 3.0
+-const NAMES: Array = ["arrival", "top_speed", "lunge", "horizon", "cap"]
++const NAMES: Array = ["arrival", "top_speed", "lunge", "horizon", "cap", "speed"]
+ const RIG_VAR: Dictionary = {"top_speed": "pile_top_speed", "lunge": "lunge_gentle", "horizon": "ht_horizon", "cap": "ht_cap"}
+ const RIG_VALUE: Dictionary = {"top_speed": "widths", "lunge": "mode", "horizon": "value", "cap": "degrees"}   # the key of a step that holds the number the rig variable is set to
+ 
+@@ -59,6 +59,8 @@ func press(code: String, shift: bool, ctrl: bool, main: Node) -> bool:
+ 		n = "cap"   # Ctrl+F4 did what F4 does (the feed); no key of its own, so the dial takes it
+ 	elif code == "F12":
+ 		n = "lunge" if ctrl else "top_speed"
++	elif code == "F3" and ctrl:
++		n = "speed"   # the speed effects (VFX's dash trails and the rest of the pick); plain F3 stays the frame readout
+ 	else:
+ 		return false
+ 	if not load_data():
+@@ -84,6 +86,10 @@ func apply(main: Node) -> void:
+ 		_apply_arrival(main)
+ 		if int(step.arrival) != start_of("arrival"):
+ 			main.host.recorder.exact = false   # a match with other refill numbers than the file's is still reported, but its replay is flagged: it would not play back on the data
++	if _touched.has("speed"):
++		var hub = main.host.vfx
++		if hub != null and hub.has_method("set_speed_pick"):
++			hub.set_speed_pick(int(_d.speed.steps[int(step.speed) - 1].get("level", 1)))   # a view setting only: nothing the sim hashes, so a replay is still exact
+ 	for n in RIG_VAR:
+ 		if _touched.has(n):
+ 			var raw = _d[n].steps[int(step[n]) - 1].get(RIG_VALUE[n], 0)
+@@ -121,7 +127,7 @@ func moved(n: String) -> bool:
+ ## The report's Settings parts: "dial_arrival=3" for each dial off its start step, in name order.
+ func settings_parts() -> PackedStringArray:
+ 	var out := PackedStringArray()
+-	for n in ["arrival", "cap", "horizon", "lunge", "top_speed"]:
++	for n in ["arrival", "cap", "horizon", "lunge", "speed", "top_speed"]:
+ 		if moved(n):
+ 			out.append("dial_%s=%d" % [n, int(step[n])])
+ 	return out
+diff --git a/render/tools/dev_keys_check.gd b/render/tools/dev_keys_check.gd
+index 1f4be7a..8f05551 100644
+--- a/render/tools/dev_keys_check.gd
++++ b/render/tools/dev_keys_check.gd
+@@ -182,7 +182,8 @@ func _dials_rows() -> void:
+ 	_press(KEY_F12, false, true)
+ 	_press(KEY_F5, false, true)
+ 	_press(KEY_F4, false, true)
+-	_row("dials, keys off", "F5 F12 Ctrl+F12 Ctrl+F5 Ctrl+F4", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
++	_press(KEY_F3, false, true)
++	_row("dials, keys off", "F5 F12 Ctrl+F12 Ctrl+F5 Ctrl+F4 Ctrl+F3", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
+ 	main.dev_keys = true
+ 	for reduced in [false, true]:
+ 		var ph: String = "dials, keys on, Reduce flashing " + ("on" if reduced else "off")
+@@ -220,6 +221,18 @@ func _dials_rows() -> void:
+ 				_press(k[1], false, k[2])
+ 			_row(ph, k[0], back and val_ok, "steps %s and back to the start; the rig %s (%s)" % [str(seen), "follows" if has_var else "has no such variable yet: the note says so", k[4]])
+ 		_row(ph, "note", D.note_left > 0.0 and D.note_text != "", "a note for the screen: " + D.note_text)
++		# Ctrl+F3, the speed effects (VFX): from step 2 (the copies and tracers) up to the full pick, round to off, and back; the hub follows and the replay stays exact
++		D.reset(main)
++		var hub = main.host.vfx
++		var sp_exact: bool = main.host.recorder.exact      # whatever the earlier rows left it: the speed dial must not change it
++		var sp_seen: Array = []
++		var sp_lv: Array = []
++		for i in range(3):
++			_press(KEY_F3, false, true)
++			main.frame(1.0 / 60.0)
++			sp_seen.append(int(D.step.speed))
++			sp_lv.append(hub.dash.level())
++		_row(ph, "Ctrl+F3", sp_seen == [3, 1, 2] and sp_lv == [2, 0, 1] and main.host.recorder.exact == sp_exact and not D.moved("speed"), "steps %s, the hub's level %s, the replay's exactness untouched, back at the start" % [str(sp_seen), str(sp_lv)])
+ 		# the report's Settings line
+ 		D.reset(main)
+ 		main.frame(1.0 / 60.0)
+diff --git a/tools/horde-default.json b/tools/horde-default.json
+index e640226..e7d4af2 100644
+--- a/tools/horde-default.json
++++ b/tools/horde-default.json
+@@ -15,7 +15,6 @@
+   "known": [
+     "render/anim/tools/capsule_check.gd",
+     "render/anim/tools/water_tile_check.gd",
+-    "render/vfx/tools/hash_check.gd",
+     "sim/director/tools/ai_inputs_check.gd",
+     "sim/director/tools/aim_throw_check.gd",
+     "sim/director/tools/bark_reads_check.gd",
+diff --git a/tools/schemas/dev-dials.schema.json b/tools/schemas/dev-dials.schema.json
+index d3cf99d..6fec996 100644
+--- a/tools/schemas/dev-dials.schema.json
++++ b/tools/schemas/dev-dials.schema.json
+@@ -2,7 +2,7 @@
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "$id": "meridian/dev-dials",
+   "title": "dev.dials/1",
+-  "description": "data/dev/dials.json: the five dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
++  "description": "data/dev/dials.json: the six dials of Orb's own copy (render/core/dev_dials.gd; the developer keys only). Policy: closed except keys starting with an underscore.",
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+@@ -13,7 +13,7 @@
+       "type": "object",
+       "patternProperties": { "^_": {} },
+       "additionalProperties": false,
+-      "required": ["arrival", "top_speed", "lunge", "horizon", "cap"],
++      "required": ["arrival", "top_speed", "lunge", "horizon", "cap", "speed"],
+       "properties": {
+         "arrival": {
+           "type": "object",
+@@ -120,6 +120,32 @@
+             }
+           }
+         },
++        "speed": {
++          "type": "object",
++          "patternProperties": { "^_": {} },
++          "additionalProperties": false,
++          "required": ["key", "label", "start", "steps"],
++          "properties": {
++            "key": { "type": "string", "minLength": 1 },
++            "label": { "type": "string", "minLength": 1 },
++            "start": { "type": "integer", "minimum": 1, "maximum": 3 },
++            "steps": {
++              "type": "array",
++              "minItems": 3,
++              "maxItems": 3,
++              "items": {
++                "type": "object",
++                "patternProperties": { "^_": {} },
++                "additionalProperties": false,
++                "required": ["label", "level"],
++                "properties": {
++                  "label": { "type": "string", "minLength": 1 },
++                  "level": { "type": "integer", "minimum": 0, "maximum": 2 }
++                }
++              }
++            }
++          }
++        },
+         "cap": {
+           "type": "object",
+           "patternProperties": { "^_": {} },

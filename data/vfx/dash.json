@@ -1,11 +1,18 @@
 {
   "version": 1,
   "_note": "What a fast move leaves behind (render/vfx/dash.gd; docs/vfx/speed-effects-options.md, option A). For a player's Pile-On lunge and the Versus zip: solid copies of the body's real pose along the path, popping off back to front, and a tapered tracer pulled in on arrival. For the one pack body whose blow is aimed at a player: a short tracer from its wind-up. Each part has its own switch. Sizes in world units (a fighter is 75), times in ticks.",
-  "switches": {"copies": true, "tracer": true, "threat": true},
+  "switches": {"copies": true, "tracer": true, "threat": true, "full": false, "smear": true, "lines": true, "burst": true, "dust": true},
   "dash": {
     "copies": 3, "mark_2": 0.36, "mark_3": 0.68, "short_bh": 1.2, "wait_max": 40,
     "hold": 4, "pop_step": 3, "retract": 6, "keep_back": 28, "copy_dark": 0.35, "older_dark": 0.14,
     "tracer_w": 17, "tracer_tail_w": 2, "tracer_core": 0.2, "tracer_lighten": 0, "tracer_y": 40, "tracer_min_bh": 0.6,
     "threat_w": 13, "threat_tail_w": 1.5, "threat_min_bh": 1.6, "threat_y": 40
+  },
+  "_full": "The rest of the speed pick (docs/vfx/speed-pick.md), behind the `full` switch (off here; Orb's speed dial turns it on at its third step). smear: the body's limbs swept back along a flight, smear_ticks ticks of travel long, at most smear_max_bh body heights, at least smear_min units, tail smear_taper as wide. lines: hard thin lines running with the body. burst: a thin ring and rays, burst_ticks ticks. dust_n puffs where a move took off or came down within ground_bh body heights of the ground.",
+  "full": {
+    "smear_ticks": 2, "smear_max_bh": 2.5, "smear_min": 12, "smear_dark": 0.35, "smear_taper": 0.35,
+    "lines": 4, "line_w": 3, "line_min_bh": 2.5, "line_max_bh": 5, "line_spread_bh": 1.1, "line_dark": 0.3,
+    "burst_ticks": 2, "burst_start": 0, "burst_r_bh": 0.9, "burst_rays": 6, "burst_ray_w": 6, "burst_ring": 0.14, "burst_dark": 0, "burst_y": 40,
+    "ground_bh": 1, "dust_n": 3
   }
 }

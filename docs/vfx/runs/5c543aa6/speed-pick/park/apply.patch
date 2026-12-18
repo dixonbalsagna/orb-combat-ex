@@ -1,0 +1,681 @@
+diff --git a/data/vfx/dash.json b/data/vfx/dash.json
+index ed15dd1..f26ffc8 100644
+--- a/data/vfx/dash.json
++++ b/data/vfx/dash.json
+@@ -1,11 +1,18 @@
+ {
+   "version": 1,
+   "_note": "What a fast move leaves behind (render/vfx/dash.gd; docs/vfx/speed-effects-options.md, option A). For a player's Pile-On lunge and the Versus zip: solid copies of the body's real pose along the path, popping off back to front, and a tapered tracer pulled in on arrival. For the one pack body whose blow is aimed at a player: a short tracer from its wind-up. Each part has its own switch. Sizes in world units (a fighter is 75), times in ticks.",
+-  "switches": {"copies": true, "tracer": true, "threat": true},
++  "switches": {"copies": true, "tracer": true, "threat": true, "full": false, "smear": true, "lines": true, "burst": true, "dust": true},
+   "dash": {
+     "copies": 3, "mark_2": 0.36, "mark_3": 0.68, "short_bh": 1.2, "wait_max": 40,
+     "hold": 4, "pop_step": 3, "retract": 6, "keep_back": 28, "copy_dark": 0.35, "older_dark": 0.14,
+     "tracer_w": 17, "tracer_tail_w": 2, "tracer_core": 0.2, "tracer_lighten": 0, "tracer_y": 40, "tracer_min_bh": 0.6,
+     "threat_w": 13, "threat_tail_w": 1.5, "threat_min_bh": 1.6, "threat_y": 40
++  },
++  "_full": "The rest of the speed pick (docs/vfx/speed-pick.md), behind the `full` switch (off here; Orb's speed dial turns it on at its third step). smear: the body's limbs swept back along a flight, smear_ticks ticks of travel long, at most smear_max_bh body heights, at least smear_min units, tail smear_taper as wide. lines: hard thin lines running with the body. burst: a thin ring and rays, burst_ticks ticks. dust_n puffs where a move took off or came down within ground_bh body heights of the ground.",
++  "full": {
++    "smear_ticks": 2, "smear_max_bh": 2.5, "smear_min": 12, "smear_dark": 0.35, "smear_taper": 0.35,
++    "lines": 4, "line_w": 3, "line_min_bh": 2.5, "line_max_bh": 5, "line_spread_bh": 1.1, "line_dark": 0.3,
++    "burst_ticks": 2, "burst_start": 0, "burst_r_bh": 0.9, "burst_rays": 6, "burst_ray_w": 6, "burst_ring": 0.14, "burst_dark": 0, "burst_y": 40,
++    "ground_bh": 1, "dust_n": 3
+   }
+ }
+diff --git a/render/vfx/dash.gd b/render/vfx/dash.gd
+index 4802fe2..452b836 100644
+--- a/render/vfx/dash.gd
++++ b/render/vfx/dash.gd
+@@ -6,14 +6,20 @@ extends RefCounted
+ ##   tracer   one hard tapered line from where he left to where he is, pulled into him after he arrives
+ ## and for the one pack body whose blow is aimed at a player, from its wind-up:
+ ##   threat   one short tracer behind it, pointing the way it is coming
++## and, behind a fourth switch (`full`, the speed pick's third step: docs/vfx/speed-pick.md), the rest of the pick:
++##   cross    the body's pose smeared back along its flight (a solid hard-edged sweep of its own limbs, behind the real body, which is still drawn whole) and a few hard speed lines running with it
++##   leave    a small hard-edged burst where he took off, and dust where that is on the ground
++##   land     a small hard-edged burst at the contact for a few ticks, and dust where that is on the ground; `land_hook` is the place Rendering's cracked ground will hang
+ ## This file keeps the paths and the timing and reads the sim only; dash_view.gd draws them from the body as it is actually drawn. Each of the three has its own switch (data/vfx/dash.json,
+ ## and the words --dash= / ?dash= where the game honours its bypass words). Presentation only: it draws no random number and writes nothing.
+ 
+ const DEFAULTS: Dictionary = {
+-	"switches": {"copies": true, "tracer": true, "threat": true},
++	"switches": {"copies": true, "tracer": true, "threat": true, "full": false, "smear": true, "lines": true, "burst": true, "dust": true},
+ 	"dash": {"copies": 3.0, "mark_2": 0.36, "mark_3": 0.68, "short_bh": 1.2, "wait_max": 40.0, "hold": 4.0, "pop_step": 3.0, "retract": 6.0, "keep_back": 28.0,
+ 		"copy_dark": 0.18, "older_dark": 0.14, "tracer_w": 17.0, "tracer_tail_w": 2.0, "tracer_core": 0.34, "tracer_lighten": 0.25, "tracer_y": 40.0, "tracer_min_bh": 0.6,
+ 		"threat_w": 13.0, "threat_tail_w": 1.5, "threat_min_bh": 1.6, "threat_y": 40.0},
++	"full": {"smear_ticks": 2.0, "smear_max_bh": 2.5, "smear_min": 12.0, "smear_dark": 0.35, "smear_taper": 0.35, "lines": 4, "line_w": 3.0, "line_min_bh": 2.5, "line_max_bh": 5.0, "line_spread_bh": 1.1,
++		"line_dark": 0.3, "burst_ticks": 2, "burst_start": 0, "burst_r_bh": 0.9, "burst_rays": 6, "burst_ray_w": 6.0, "burst_ring": 0.14, "burst_dark": 0.0, "burst_y": 40.0, "ground_bh": 1.0, "dust_n": 3},
+ }
+ const WARN_TICKS: int = 90       # a threat that never ends on its own (a body carried away) is dropped
+ 
+@@ -38,6 +44,13 @@ var made: Dictionary = {}           # counters by kind, for the tests
+ var copies_on: bool = true
+ var tracer_on: bool = true
+ var threat_on: bool = true
++var full_on: bool = false           # the rest of the pick (smear, speed lines, bursts, dust); off in the data until Orb has chosen by feel
++var smear_on: bool = true           # its four parts, each with a switch of its own (they count only while full_on is)
++var lines_on: bool = true
++var burst_on: bool = true
++var dust_on: bool = true
++var asks: Array = []                # dust the hub is to lay this tick: {x, y, z, slot, col} where y is the ground (the hub empties it)
++var land_hook: Callable = Callable()   # called as (x, ground_y, z, slot, kind) when a move ends on the ground; Rendering's cracked ground hangs here. Nothing is bound today
+ var copies_cap: Array = [3, 3]      # per player slot: how many of the copies the ghost budget leaves (ghost_tally.gd)
+ var _next_id: int = 1
+ 
+@@ -64,6 +77,15 @@ static func p(key: String) -> float:
+ 	return float(DEFAULTS["dash"][key])
+ 
+ 
++## A number of the full pick.
++static func fp(key: String) -> float:
++	warm()
++	var g = _data.get("full")
++	if g is Dictionary and g.has(key):
++		return float(g[key])
++	return float(DEFAULTS["full"][key])
++
++
+ static func switch_data(key: String) -> bool:
+ 	warm()
+ 	var g = _data.get("switches")
+@@ -91,20 +113,46 @@ func set_switches(w: String = "") -> void:
+ 	copies_on = switch_data("copies")
+ 	tracer_on = switch_data("tracer")
+ 	threat_on = switch_data("threat")
++	full_on = switch_data("full")
++	smear_on = switch_data("smear")
++	lines_on = switch_data("lines")
++	burst_on = switch_data("burst")
++	dust_on = switch_data("dust")
+ 	if w == "":
+ 		return
+ 	var list: PackedStringArray = w.to_lower().split(",", false)
+-	copies_on = list.has("copies") or list.has("all")
+-	tracer_on = list.has("tracer") or list.has("all")
+-	threat_on = list.has("threat") or list.has("all")
++	copies_on = list.has("copies") or list.has("all") or list.has("pick")
++	tracer_on = list.has("tracer") or list.has("all") or list.has("pick")
++	threat_on = list.has("threat") or list.has("all") or list.has("pick")
++	full_on = list.has("full") or list.has("pick")
++	# "-smear", "-lines", "-burst", "-dust" leave one part of the full pick out (the words that tell which part a reading comes from)
++	smear_on = not list.has("-smear")
++	lines_on = not list.has("-lines")
++	burst_on = not list.has("-burst")
++	dust_on = not list.has("-dust")
++
++
++## The speed pick's three steps (Orb's dial): 0 off, 1 copies, tracer and the incoming blow's tracer (the game as it plays today), 2 the full pick.
++func set_level(n: int) -> void:
++	copies_on = n >= 1
++	tracer_on = n >= 1
++	threat_on = n >= 1
++	full_on = n >= 2
++
++
++func level() -> int:
++	if full_on:
++		return 2
++	return 1 if (copies_on or tracer_on or threat_on) else 0
+ 
+ 
+ func on() -> bool:
+-	return copies_on or tracer_on or threat_on
++	return copies_on or tracer_on or threat_on or full_on
+ 
+ 
+ func reset() -> void:
+ 	legs.clear()
++	asks = []
+ 	made = {}
+ 	copies_cap = [3, 3]
+ 	_next_id = 1
+@@ -269,11 +317,11 @@ func step(S: SimState, events: Array, frozen: bool) -> void:
+ 		var slot: int = int(e.actor)
+ 		if slot < 0 or slot >= S.fighters.size():
+ 			continue
+-		if kind == "horde_lunge" and slot < 2 and (copies_on or tracer_on):
++		if kind == "horde_lunge" and slot < 2 and (copies_on or tracer_on or full_on):
+ 			_new_leg(slot, S.fighters[slot], "lunge")
+ 		elif kind == "horde_wind" and threat_on:
+ 			_threat(S, slot, String(e.text))
+-	if copies_on or tracer_on:
++	if copies_on or tracer_on or full_on:
+ 		_zips(S)
+ 	var i: int = 0
+ 	while i < legs.size():
+@@ -285,7 +333,7 @@ func step(S: SimState, events: Array, frozen: bool) -> void:
+ 			"threat":
+ 				gone = _step_threat(S, l)
+ 			"lunge":
+-				gone = _step_lunge(l)
++				gone = _step_lunge(S, l)
+ 			_:
+ 				if l.state == "done":
+ 					gone = _spent(l)
+@@ -297,11 +345,14 @@ func step(S: SimState, events: Array, frozen: bool) -> void:
+ 
+ ## A finished leg with nothing left to draw.
+ func _spent(l: Leg) -> bool:
+-	return l.state == "done" and float(l.age) >= maxf(p("hold") + 2.0 * p("pop_step"), p("retract"))
++	var keep: float = maxf(p("hold") + 2.0 * p("pop_step"), p("retract"))
++	if full_on:
++		keep = maxf(keep, fp("burst_ticks") + 2.0)
++	return l.state == "done" and float(l.age) >= keep
+ 
+ 
+ ## A lunge: the wind-up (the place he stands is the take-off), the flight while he is in a rush, then done.
+-func _step_lunge(l: Leg) -> bool:
++func _step_lunge(S: SimState, l: Leg) -> bool:
+ 	var rushing: bool = l.f.rush != null
+ 	match l.state:
+ 		"wait":
+@@ -314,6 +365,7 @@ func _step_lunge(l: Leg) -> bool:
+ 				l.age = 0
+ 				_add(l, l.f)
+ 				l.plan = Vector2(SimWrap.sdx(from.x, tx), ty - from.y).length()
++				_took_off(S, l)
+ 			else:
+ 				# still winding up: the take-off is wherever he is now
+ 				l.path[0] = Vector3(float(l.f.x), float(l.f.y), float(l.f.z))
+@@ -323,11 +375,95 @@ func _step_lunge(l: Leg) -> bool:
+ 			if not rushing:
+ 				l.state = "done"
+ 				l.age = 0
++				_landed(S, l)
+ 		"done":
+ 			return _spent(l)
+ 	return false
+ 
+ 
++## The ground's height under a point when the point is within `ground_bh` body heights of it, else -1e9.
++static func ground_under(S: SimState, p: Vector3) -> float:
++	var g: float = WorldTerrain.groundY(S, p.x)
++	return g if p.y - g <= fp("ground_bh") * VfxLook.BH else -1e9
++
++
++func _took_off(S: SimState, l: Leg) -> void:
++	if not (full_on and dust_on):
++		return
++	var at: Vector3 = l.path[0]
++	var g: float = ground_under(S, at)
++	if g > -1e8:
++		asks.append({"x": at.x, "y": g, "z": at.z, "slot": l.slot, "col": String(l.f.aura)})
++
++
++func _landed(S: SimState, l: Leg) -> void:
++	if l.path.is_empty() or l.kind == "threat":
++		return
++	var at: Vector3 = l.path[l.path.size() - 1]
++	var g: float = ground_under(S, at)
++	if g < -1e8:
++		return
++	if full_on and dust_on:
++		asks.append({"x": at.x, "y": g, "z": at.z, "slot": l.slot, "col": String(l.f.aura)})
++	if land_hook.is_valid():
++		land_hook.call(at.x, g, at.z, l.slot, l.kind)
++
++
++## The smear of a body in flight: the way it is going (the last tick of its path) and how far its limbs are swept back, in units; len 0 when there is none.
++func smear(l: Leg) -> Dictionary:
++	var out := {"dir": Vector2(1.0, 0.0), "len": 0.0}
++	if not (full_on and smear_on) or l.kind == "threat" or l.state != "fly" or l.path.size() < 2:
++		return out
++	var a: Vector3 = l.path[l.path.size() - 2]
++	var b: Vector3 = l.path[l.path.size() - 1]
++	var d := Vector2(SimWrap.sdx(a.x, b.x), b.y - a.y)
++	var step_len: float = d.length()
++	if step_len <= 0.0:
++		return out
++	var ln: float = clampf(step_len * fp("smear_ticks"), 0.0, fp("smear_max_bh") * VfxLook.BH)
++	if ln >= fp("smear_min"):
++		out["dir"] = d / step_len
++		out["len"] = ln
++	return out
++
++
++## The way a leg is going now: the unit direction of its last tick of travel, or zero when it moved less than `smear_min` units (the speed lines need no more than this).
++func heading(l: Leg) -> Vector2:
++	if l.path.size() < 2:
++		return Vector2.ZERO
++	var a: Vector3 = l.path[l.path.size() - 2]
++	var b: Vector3 = l.path[l.path.size() - 1]
++	var d := Vector2(SimWrap.sdx(a.x, b.x), b.y - a.y)
++	return d.normalized() if d.length() >= fp("smear_min") else Vector2.ZERO
++
++
++## The burst a leg shows: `at` 0 for the take-off, 1 for the contact. Returns the tick into it, or -1 when there is none. Each is `burst_ticks` ticks, the contact's held still through a hit-stop (the leg's clock does).
++func burst(l: Leg, at: int) -> int:
++	if not (full_on and burst_on) or l.kind == "threat":
++		return -1
++	var n: float = fp("burst_ticks")
++	if at == 0:
++		if fp("burst_start") < 0.5:
++			return -1
++		return l.age if (l.state == "fly" and float(l.age) < n and l.length() > 0.0) else -1
++	return l.age if (l.state == "done" and float(l.age) < n) else -1
++
++
++## Whether the speed lines run with this move: while it flies and for one tick after.
++func lines_up(l: Leg) -> bool:
++	if not (full_on and lines_on) or l.kind == "threat":
++		return false
++	return l.state == "fly" or (l.state == "done" and l.age < 1)
++
++
++## A leg that has just come to rest, as the braced pose's cue: the ticks since he stopped (Animation reads it to hold a braced pose for a few ticks; docs/vfx/speed-pick.md). -1 when the slot has no such leg.
++func braced_ticks(slot: int) -> int:
++	var l: Leg = of(slot)
++	if l == null or l.state != "done" or l.kind == "threat":
++		return -1
++	return l.age
++
++
+ ## The Versus zip: its way in and its way out are each a leg, read from the director (DirZip.read: tell, in, reach, out).
+ func _zips(S: SimState) -> void:
+ 	for slot in range(mini(2, S.fighters.size())):
+@@ -350,6 +486,7 @@ func _zips(S: SimState) -> void:
+ 			if l.state == "wait":
+ 				l.state = "fly"
+ 				l.age = 0
++				_took_off(S, l)
+ 			if l.plan <= 0.0:
+ 				l.plan = _zip_plan(S, l, r, kind)   # set once: the copies' places never move after
+ 			_add(l, f)
+@@ -360,6 +497,7 @@ func _zips(S: SimState) -> void:
+ 				_add(l, f)
+ 				l.state = "done"
+ 				l.age = 0
++				_landed(S, l)
+ 
+ 
+ ## How far a zip's leg means to go: on the way in, to just short of the rival; on the way out, to the director's exit point when it has said one, else a short way.
+diff --git a/render/vfx/dash_view.gd b/render/vfx/dash_view.gd
+index b3ab8c1..d7c1ee5 100644
+--- a/render/vfx/dash_view.gd
++++ b/render/vfx/dash_view.gd
+@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
+ ## the pane drew them at that moment (AnimCapsules), so it is the pose he really had. Reads only. Made as a child of the layer (vfx_layer.gd), which updates it after the pane has placed its
+ ## fighters. It does not follow the picture's quality level: it shows at the lowest too.
+ 
+-const CAP := 420
++const CAP := 640
+ const STRIDE := 20
+ const SHAPE_DISC_FULL := 1.0      # the ring shape with its thickness the whole radius
+ const SHAPE_WEDGE := 6.0
+@@ -14,6 +14,9 @@ var count: int = 0                # instances drawn last frame (the tests)
+ var copies_drawn: int = 0         # copies drawn last frame
+ var tracers_drawn: int = 0
+ var threats_drawn: int = 0
++var smears_drawn: int = 0         # the full pick's pieces drawn last frame (the tests)
++var lines_drawn: int = 0
++var bursts_drawn: int = 0
+ var source: Callable = Callable()  # tests set this: Callable(slot) -> an object with anchor, seg and rad, or null; unset it reads the pane's drawn body
+ var kept: Dictionary = {}         # leg id -> {"wait": snapshot, mark index: snapshot}
+ var _buf := PackedFloat32Array()
+@@ -51,6 +54,9 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
+ 	copies_drawn = 0
+ 	tracers_drawn = 0
+ 	threats_drawn = 0
++	smears_drawn = 0
++	lines_drawn = 0
++	bursts_drawn = 0
+ 	_pane = pane
+ 	var dash: VfxDash = hub.dash
+ 	if dash.legs.is_empty():
+@@ -72,6 +78,8 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
+ 		if dash.copies_on:
+ 			n = _copies(n, S, host, dash, l, a, cam_x)
+ 		n = _tracer(n, S, hub, dash, l, host, a, cam_x, minpx)
++		if dash.full_on:
++			n = _full(n, S, hub, dash, l, host, a, cam_x, minpx)
+ 	for id in kept.keys():
+ 		if not live.has(id):
+ 			kept.erase(id)
+@@ -94,7 +102,7 @@ func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
+ 	if c == null:
+ 		return {}
+ 	var here := Vector3(SimWrap.sdx(cam_x, host.fighter_x(slot, a)), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
+-	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here}
++	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here, "anchor": c.anchor as Vector3}
+ 
+ 
+ func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float, cam_x: float) -> int:
+@@ -177,6 +185,99 @@ func _tracer(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, ho
+ 	return n
+ 
+ 
++## The full pick's own pieces for one leg (dash.gd, docs/vfx/speed-pick.md): the pose smeared back along the flight, the speed lines running with it, and the two bursts.
++func _full(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, host, a: float, cam_x: float, minpx: float) -> int:
++	var lane: Color = VfxPress.lane_of(S, l.slot)
++	lane.a = 1.0
++	if l.state == "fly" or dash.lines_up(l):
++		var sm: Dictionary = dash.smear(l)
++		var ln: float = float(sm["len"])
++		var dir: Vector2 = sm["dir"]
++		if ln <= 0.0 and dash.lines_up(l):
++			var mv: Vector2 = dash.heading(l)      # the lines need only the way it is going, not a smear long enough to draw
++			ln = 0.0
++			dir = mv
++		var snap: Dictionary = _snapshot(host, l.slot, a, cam_x) if (ln > 0.0 or dash.lines_up(l)) else {}
++		if not snap.is_empty():
++			var anchor: Vector3 = snap["anchor"]
++			if ln > 0.0:
++				n = _smear(n, lane, snap, anchor, dir, ln)
++			if dash.lines_up(l) and dir != Vector2.ZERO:
++				n = _lines(n, lane, anchor, dir, l.age, minpx)
++	var t0: int = dash.burst(l, 0)
++	if t0 >= 0:
++		n = _burst(n, lane, l, 0, t0, cam_x, minpx)
++	var t1: int = dash.burst(l, 1)
++	if t1 >= 0:
++		n = _burst(n, lane, l, 1, t1, cam_x, minpx)
++	return n
++
++
++## The body's limbs swept back along the heading: from each end and the middle of every capsule, a hard wedge back to a tail a little narrower. Solid, in the fighter's colour a step darker, behind the body, which is drawn whole on top.
++func _smear(n: int, lane: Color, snap: Dictionary, anchor: Vector3, h: Vector2, ln: float) -> int:
++	var seg: PackedVector4Array = snap["seg"]
++	var rad: PackedFloat32Array = snap["rad"]
++	var col: Color = lane.darkened(VfxDash.fp("smear_dark"))
++	col.a = 1.0
++	var z: float = anchor.z - VfxDash.p("keep_back") + 0.5
++	var bk: Vector2 = -h * ln
++	var taper: float = VfxDash.fp("smear_taper")
++	for j in range(seg.size()):
++		var pa := Vector2(anchor.x + seg[j].x, anchor.y + seg[j].y)
++		var pb := Vector2(anchor.x + seg[j].z, anchor.y + seg[j].w)
++		var w: float = 2.0 * rad[j]
++		for q in [pa, (pa + pb) * 0.5, pb]:
++			n = _wedge(n, q + bk, q, w * taper, w, z, col)
++	smears_drawn += 1
++	return n
++
++
++const LINE_ACROSS: Array = [-0.9, 0.35, -0.3, 0.8, -0.65, 0.1, 0.55, -0.15]
++const LINE_LEN: Array = [0.7, 0.4, 1.0, 0.55, 0.85, 0.3, 0.95, 0.6]
++const LINE_PHASE: Array = [0.0, 0.37, 0.71, 0.13, 0.53, 0.89, 0.29, 0.61]
++
++
++## A few hard thin lines behind the body, along the way it is going, each one stepping on a little every tick so they read as running with it. Fixed offsets, no random numbers.
++func _lines(n: int, lane: Color, anchor: Vector3, h: Vector2, age: int, minpx: float) -> int:
++	var col: Color = lane.darkened(VfxDash.fp("line_dark"))
++	col.a = 1.0
++	var z: float = anchor.z - VfxDash.p("keep_back") - 1.0
++	var perp := Vector2(-h.y, h.x)
++	var spread: float = VfxDash.fp("line_spread_bh") * VfxLook.BH
++	var lo: float = VfxDash.fp("line_min_bh") * VfxLook.BH
++	var hi: float = VfxDash.fp("line_max_bh") * VfxLook.BH
++	var w: float = maxf(VfxDash.fp("line_w"), minpx * 1.5)
++	var cnt: int = clampi(int(VfxDash.fp("lines")), 0, LINE_ACROSS.size())
++	for k in range(cnt):
++		var run: float = fposmod(float(age) * 0.9 + float(LINE_PHASE[k]), 1.0) * 1.2 * VfxLook.BH
++		var head: Vector2 = Vector2(anchor.x, anchor.y) - h * (0.5 * VfxLook.BH + run) + perp * (float(LINE_ACROSS[k]) * spread)
++		var tail: Vector2 = head - h * lerpf(lo, hi, float(LINE_LEN[k]))
++		n = _wedge(n, tail, head, 0.0, w, z, col)
++		lines_drawn += 1
++	return n
++
++
++## A small hard-edged burst: one thin ring and a ring of short rays, grown over `burst_ticks` ticks and gone in a step (no fade). at 0 where he left, 1 at the contact.
++func _burst(n: int, lane: Color, l: VfxDash.Leg, at: int, t: int, cam_x: float, minpx: float) -> int:
++	var pt: Vector3 = l.path[0] if at == 0 else l.path[l.path.size() - 1]
++	var c := Vector2(SimWrap.sdx(cam_x, SimWrap.wrap(pt.x)), pt.y + VfxDash.fp("burst_y"))
++	var z: float = pt.z - VfxDash.p("keep_back") + 1.0
++	var col: Color = lane.darkened(VfxDash.fp("burst_dark"))
++	col.a = 1.0
++	var steps: float = maxf(VfxDash.fp("burst_ticks"), 1.0)
++	var g: float = lerpf(0.55, 1.0, clampf(float(t) / maxf(steps - 1.0, 1.0), 0.0, 1.0))
++	var r: float = VfxDash.fp("burst_r_bh") * VfxLook.BH * g
++	n = _put(n, c, Vector2(1.0, 0.0), 2.0 * r, 2.0 * r, z, col, VfxDash.fp("burst_ring"), 0.0, 1.0)
++	var rays: int = clampi(int(VfxDash.fp("burst_rays")), 0, 16)
++	var w: float = maxf(VfxDash.fp("burst_ray_w"), minpx * 2.0)
++	for k in range(rays):
++		var ang: float = TAU * (float(k) + 0.5) / float(maxi(rays, 1))
++		var d := Vector2(cos(ang), sin(ang))
++		n = _wedge(n, c + d * (r * 0.5), c + d * (r * 1.25), w, w * 0.15, z + 0.2, col)
++	bursts_drawn += 1
++	return n
++
++
+ func _threat(n: int, S: SimState, dash: VfxDash, l: VfxDash.Leg, cam_x: float, minpx: float) -> int:
+ 	if not dash.threat_on or l.f == null or l.at_slot < 0 or l.at_slot >= S.fighters.size():
+ 		return n
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index a2d68c2..68e00e9 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -246,6 +246,7 @@ func _run() -> void:
+ 	_crack_follow()
+ 	_crack_planet()
+ 	_dash()
++	_dash_full()
+ 	_meteor()
+ 	_flight_lines()
+ 	_perf_level()
+@@ -10511,6 +10512,104 @@ func _dash() -> void:
+ 
+ # ---------------------------------------------------------------- crack strips follow the ground (crack_mesh.gd)
+ 
++## The rest of the speed pick (Orb's speed dial, its third step; docs/vfx/speed-pick.md): the body's smear, the speed lines, the bursts, the dust and the flight lines, all behind the fourth switch.
++func _dash_full() -> void:
++	print("the full pick: smear, speed lines, bursts, dust")
++	VfxDash._loaded = false
++	VfxDash._data = {}
++	var d := VfxDash.new()
++	d.reset()
++	_check(not d.full_on and d.level() == 1, "the full pick is off in data/vfx/dash.json and the dial's second step is the game as it plays")
++	d.set_level(2)
++	_check(d.full_on and d.copies_on and d.tracer_on and d.threat_on and d.level() == 2, "the third step turns everything on")
++	d.set_level(0)
++	_check(not d.on() and d.level() == 0, "the first step turns everything off")
++	d.set_switches("full")
++	_check(d.full_on and not d.copies_on, "the word full turns the fourth switch on alone")
++	d.set_switches("pick")
++	_check(d.full_on and d.copies_on and d.tracer_on and d.threat_on, "the word pick is the third step")
++	var hp := VfxHub.new()
++	var fl0: bool = hp.flight_enabled
++	hp.set_speed_pick(2)
++	_check(hp.flight_enabled and hp.meteor_enabled and hp.dash.full_on, "the third step also lays the flight lines of a fighter at top speed")
++	hp.set_speed_pick(1)
++	_check(hp.flight_enabled == fl0 and not hp.dash.full_on and hp.dash.copies_on, "the second step puts the flight lines back as they were")
++	# A Pile-On, full pick on: the same lunges as the trails run, and the rest is drawn from them.
++	var seen: Dictionary = {}
++	var runs: Array = []
++	for lvl in [2, 1]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 12345, {"p1": false, "p2": true}, {"horde": true})
++		var h := VfxHub.new()
++		h.press_enabled = true
++		h.earth_enabled = true
++		h.reset(S, 12345)
++		h.set_speed_pick(lvl)
++		var host := FakeHost.new()
++		host.S = S
++		var view := VfxDashView.new()
++		root.add_child(view)
++		var cam: Array = [0.0]
++		view.source = func(slot: int): return _fake_body(S, slot, cam[0])
++		var hooked: Array = [0]
++		h.dash.land_hook = func(_x, _y, _z, _slot, _kind): hooked[0] += 1
++		var most_q: int = 0
++		var smears: int = 0
++		var lines: int = 0
++		var b0: int = 0
++		var b1: int = 0
++		var longest0: int = 0
++		var longest1: int = 0
++		var run0: int = 0
++		var run1: int = 0
++		var dust0: int = 0
++		var len_ok: bool = true
++		var braced: int = -1
++		for t in range(3600):
++			SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
++			var evs: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			h.consume(S, evs)
++			cam[0] = S.fighters[0].x
++			view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
++			most_q = maxi(most_q, view.count)
++			smears += view.smears_drawn
++			lines += view.lines_drawn
++			var l = h.dash.of(0)
++			if l != null:
++				var sm: Dictionary = h.dash.smear(l)
++				if float(sm["len"]) > VfxDash.fp("smear_max_bh") * VfxLook.BH + 0.01:
++					len_ok = false
++				braced = maxi(braced, h.dash.braced_ticks(0))
++				if h.dash.burst(l, 0) >= 0:
++					run0 += 1
++					longest0 = maxi(longest0, run0)
++					b0 += 1
++				else:
++					run0 = 0
++				if h.dash.burst(l, 1) >= 0:
++					run1 += 1
++					longest1 = maxi(longest1, run1)
++					b1 += 1
++				else:
++					run1 = 0
++		dust0 = h.earth.dust_made
++		print("    step %d: smears %d, lines %d, take-off bursts %d, contact bursts %d, dust puffs %d, hooks %d, most quads %d" % [lvl, smears, lines, b0, b1, dust0, hooked[0], most_q])
++		if lvl == 2:
++			_check(smears > 0 and lines > 0, "a body in flight is smeared back and has speed lines (%d, %d)" % [smears, lines])
++			_check(len_ok, "the smear is never longer than smear_max_bh body heights")
++			_check(b1 > 0 and (b0 > 0) == (VfxDash.fp("burst_start") >= 0.5) and longest0 <= int(VfxDash.fp("burst_ticks")) and longest1 <= int(VfxDash.fp("burst_ticks")), "a burst at the contact (and at the take-off where the data says), each at most %d ticks (%d, %d)" % [int(VfxDash.fp("burst_ticks")), longest0, longest1])
++			_check(dust0 > 0 and h.dash.asks.is_empty(), "dust where a move took off or came down on the ground, and nothing left waiting (%d puffs)" % dust0)
++			_check(hooked[0] > 0 and braced >= 0, "the contact hook is called (%d) and the braced pose has its cue (%d)" % [hooked[0], braced])
++			_check(most_q < VfxDashView.CAP, "no more than %d quads (%d)" % [VfxDashView.CAP, most_q])
++		else:
++			_check(smears == 0 and lines == 0 and b0 == 0 and b1 == 0 and dust0 == 0 and h.dash.asks.is_empty(), "the second step draws none of it")
++		runs.append(str(SimHash.stateHash(S).gameplay))
++		seen[lvl] = most_q
++		view.queue_free()
++	_check(runs[0] == runs[1], "the full pick writes nothing the sim hashes: the same match ends on the same hash with it on and off")
++
+ func _crack_follow() -> void:
+ 	print("crack strips follow the ground")
+ 	var S := SimCore.createSim()
+diff --git a/render/vfx/tools/hash_check.gd b/render/vfx/tools/hash_check.gd
+index 2b25767..8797423 100644
+--- a/render/vfx/tools/hash_check.gd
++++ b/render/vfx/tools/hash_check.gd
+@@ -112,6 +112,7 @@ func _pure(seed: int) -> Array:
+ 	var S := SimCore.createSim()
+ 	var su: Dictionary = SimInputHub.new().setup()      # the game starts every match with its input hub's setup (both seats on the stick's act path): in a horde match the seats begin away and no computer turns it on for them, so a plain sim without it hashes differently
+ 	su.merge(RenderTileGround.setup_of({}) if RenderTileGround.on else {}, true)
++	su["horde"] = false   # a duel, as the scene run below plays it: the check wants the trails to reach full strength, and in a Pile-On (Orb's state) the player never flies far enough
+ 	SimCore.newMatch(S, seed, {}, su)   # the setup the host sends: with the globe ground on, its planet keys (as Rendering's determinism tool, _as_host)
+ 	var V := SimFxView.new(seed)
+ 	var out: Array = []
+@@ -135,7 +136,9 @@ func _pure(seed: int) -> Array:
+ ## The VFX scene driving the same match with frame times from dt_of(frame index), up to the same last tick.
+ func _rendered(seed: int, last: int, dt_of: Callable, reduced: bool = false) -> Array:
+ 	var out: Array = []
+-	main.start_match(seed, {"p1": true, "p2": true})
++	var su: Dictionary = main._match_setup(seed)   # what the scene would play, with the horde named off: a duel in Orb's state as on main
++	su["horde"] = false
++	main.start_match(seed, {"p1": true, "p2": true}, su)
+ 	main.host.vfx.force_reduced = reduced
+ 	main.host.vfx.ghosts.record = true
+ 	cur_seed = seed
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index a6e404c..edf3ce9 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -198,6 +198,9 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	stages.reset()
+ 	zip.reset()
+ 	dash.reset()
++	if dash.full_on:      # the full pick (the data's switch or the word `--dash=pick`) lays the flight lines too, as the dial's third step does
++		flight_enabled = true
++		meteor_enabled = true
+ 	inreach.reset()
+ 	horde.reset()
+ 	tremor.reset()
+@@ -499,6 +502,7 @@ func _consume(S: SimState, events: Array) -> void:
+ 		horde.on_events(S, events, reduced_motion, debris)
+ 	if not is_other:
+ 		dash.step(S, events, frozen)     # on its own switches, not the press styles'
++		_dash_dust()
+ 	if press_enabled:
+ 		press.beat_glint = beat_glint_enabled
+ 		press.step(S, frozen)
+@@ -661,6 +665,23 @@ func _consume(S: SimState, events: Array) -> void:
+ 		meteor.step(S, dt, quality, reduced_motion or reduced_flashing)
+ 
+ 
++## The full pick's dust: a puff of the ground's own colour where a move took off or came down on the ground (dash.gd `asks`), the ground's answer at the two ends only. Always emptied, so nothing waits when the earth effects are off.
++func _dash_dust() -> void:
++	if dash.asks.is_empty():
++		return
++	if earth_enabled:
++		for k in dash.asks:
++			earth.on_dust({"n": int(VfxDash.fp("dust_n")), "x": float(k.x), "y": float(k.y), "z": float(k.z), "col": "#888888"}, 1.0)
++	dash.asks = []
++
++
++## Orb's speed dial (render/core/dev_dials.gd): 0 nothing, 1 the copies and the tracers (as the game plays today), 2 the full pick, which also lays the flight lines of a fighter at top speed (docs/vfx/speed-pick.md).
++func set_speed_pick(step: int) -> void:
++	dash.set_level(step)
++	flight_enabled = step >= 2 or VfxLook.FLIGHT_DEFAULT or VfxMeteor.flight_word() != ""
++	meteor_enabled = meteor_burn_enabled or flight_enabled
++
++
+ ## A felled pack body left place `from` for flight slot `to` and is the same body in mid-flight. Every effect that holds a slot number and follows that body takes the new one. `to` held an away body until this
+ ## tick, so an effect still pointing at it belongs to an earlier flier and is over (it would otherwise jump to the fresh body that refills `from`). The motion trails, the aura, the rocks and the other slot-sized
+ ## state are the two players' only, so a seat never moves and nothing of theirs is touched. Effects laid at a point in the world (the fall's dust, speed lines, landings) hold no slot and need nothing.
+diff --git a/tools/schemas/vfx-dash.schema.json b/tools/schemas/vfx-dash.schema.json
+index f66acee..5a6295d 100644
+--- a/tools/schemas/vfx-dash.schema.json
++++ b/tools/schemas/vfx-dash.schema.json
+@@ -4,17 +4,45 @@
+   "title": "vfx fast-move record (version 1)",
+   "description": "data/vfx/dash.json: the solid copies and tracers a fast move leaves (docs/vfx/speed-effects-options.md). Presentation only: read by render/vfx/dash.gd and dash_view.gd, never by the sim. Policy: closed except keys starting with an underscore.",
+   "type": "object",
+-  "required": ["version", "switches", "dash"],
++  "required": ["version", "switches", "dash", "full"],
+   "additionalProperties": false,
+   "patternProperties": {"^_": true},
+   "properties": {
+     "version": {"const": 1},
+     "switches": {
+       "type": "object",
+-      "required": ["copies", "tracer", "threat"],
++      "required": ["copies", "tracer", "threat", "full", "smear", "lines", "burst", "dust"],
+       "additionalProperties": false,
+       "patternProperties": {"^_": true},
+-      "properties": {"copies": {"type": "boolean"}, "tracer": {"type": "boolean"}, "threat": {"type": "boolean"}}
++      "properties": {"copies": {"type": "boolean"}, "tracer": {"type": "boolean"}, "threat": {"type": "boolean"}, "full": {"type": "boolean"}, "smear": {"type": "boolean"}, "lines": {"type": "boolean"}, "burst": {"type": "boolean"}, "dust": {"type": "boolean"}}
++    },
++    "full": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {"^_": true},
++      "properties": {
++        "smear_ticks": {"type": "number", "exclusiveMinimum": 0, "maximum": 6},
++        "smear_max_bh": {"type": "number", "minimum": 0, "maximum": 6},
++        "smear_min": {"type": "number", "minimum": 0},
++        "smear_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
++        "smear_taper": {"type": "number", "minimum": 0, "maximum": 1},
++        "lines": {"type": "integer", "minimum": 0, "maximum": 8},
++        "line_w": {"type": "number", "exclusiveMinimum": 0},
++        "line_min_bh": {"type": "number", "minimum": 0},
++        "line_max_bh": {"type": "number", "minimum": 0},
++        "line_spread_bh": {"type": "number", "minimum": 0},
++        "line_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
++        "burst_ticks": {"type": "integer", "minimum": 1, "maximum": 6},
++        "burst_start": {"type": "integer", "minimum": 0, "maximum": 1},
++        "burst_r_bh": {"type": "number", "exclusiveMinimum": 0, "maximum": 4},
++        "burst_rays": {"type": "integer", "minimum": 0, "maximum": 16},
++        "burst_ray_w": {"type": "number", "exclusiveMinimum": 0},
++        "burst_ring": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
++        "burst_dark": {"type": "number", "minimum": 0, "maximum": 0.5},
++        "burst_y": {"type": "number"},
++        "ground_bh": {"type": "number", "minimum": 0},
++        "dust_n": {"type": "integer", "minimum": 0, "maximum": 6}
++      }
+     },
+     "dash": {
+       "type": "object",

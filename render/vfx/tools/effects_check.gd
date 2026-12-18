@@ -246,6 +246,7 @@ func _run() -> void:
 	_crack_follow()
 	_crack_planet()
 	_dash()
+	_dash_full()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -10510,6 +10511,104 @@ func _dash() -> void:
 
 
 # ---------------------------------------------------------------- crack strips follow the ground (crack_mesh.gd)
+
+## The rest of the speed pick (Orb's speed dial, its third step; docs/vfx/speed-pick.md): the body's smear, the speed lines, the bursts, the dust and the flight lines, all behind the fourth switch.
+func _dash_full() -> void:
+	print("the full pick: smear, speed lines, bursts, dust")
+	VfxDash._loaded = false
+	VfxDash._data = {}
+	var d := VfxDash.new()
+	d.reset()
+	_check(not d.full_on and d.level() == 1, "the full pick is off in data/vfx/dash.json and the dial's second step is the game as it plays")
+	d.set_level(2)
+	_check(d.full_on and d.copies_on and d.tracer_on and d.threat_on and d.level() == 2, "the third step turns everything on")
+	d.set_level(0)
+	_check(not d.on() and d.level() == 0, "the first step turns everything off")
+	d.set_switches("full")
+	_check(d.full_on and not d.copies_on, "the word full turns the fourth switch on alone")
+	d.set_switches("pick")
+	_check(d.full_on and d.copies_on and d.tracer_on and d.threat_on, "the word pick is the third step")
+	var hp := VfxHub.new()
+	var fl0: bool = hp.flight_enabled
+	hp.set_speed_pick(2)
+	_check(hp.flight_enabled and hp.meteor_enabled and hp.dash.full_on, "the third step also lays the flight lines of a fighter at top speed")
+	hp.set_speed_pick(1)
+	_check(hp.flight_enabled == fl0 and not hp.dash.full_on and hp.dash.copies_on, "the second step puts the flight lines back as they were")
+	# A Pile-On, full pick on: the same lunges as the trails run, and the rest is drawn from them.
+	var seen: Dictionary = {}
+	var runs: Array = []
+	for lvl in [2, 1]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 12345, {"p1": false, "p2": true}, {"horde": true})
+		var h := VfxHub.new()
+		h.press_enabled = true
+		h.earth_enabled = true
+		h.reset(S, 12345)
+		h.set_speed_pick(lvl)
+		var host := FakeHost.new()
+		host.S = S
+		var view := VfxDashView.new()
+		root.add_child(view)
+		var cam: Array = [0.0]
+		view.source = func(slot: int): return _fake_body(S, slot, cam[0])
+		var hooked: Array = [0]
+		h.dash.land_hook = func(_x, _y, _z, _slot, _kind): hooked[0] += 1
+		var most_q: int = 0
+		var smears: int = 0
+		var lines: int = 0
+		var b0: int = 0
+		var b1: int = 0
+		var longest0: int = 0
+		var longest1: int = 0
+		var run0: int = 0
+		var run1: int = 0
+		var dust0: int = 0
+		var len_ok: bool = true
+		var braced: int = -1
+		for t in range(3600):
+			SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
+			var evs: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			h.consume(S, evs)
+			cam[0] = S.fighters[0].x
+			view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
+			most_q = maxi(most_q, view.count)
+			smears += view.smears_drawn
+			lines += view.lines_drawn
+			var l = h.dash.of(0)
+			if l != null:
+				var sm: Dictionary = h.dash.smear(l)
+				if float(sm["len"]) > VfxDash.fp("smear_max_bh") * VfxLook.BH + 0.01:
+					len_ok = false
+				braced = maxi(braced, h.dash.braced_ticks(0))
+				if h.dash.burst(l, 0) >= 0:
+					run0 += 1
+					longest0 = maxi(longest0, run0)
+					b0 += 1
+				else:
+					run0 = 0
+				if h.dash.burst(l, 1) >= 0:
+					run1 += 1
+					longest1 = maxi(longest1, run1)
+					b1 += 1
+				else:
+					run1 = 0
+		dust0 = h.earth.dust_made
+		print("    step %d: smears %d, lines %d, take-off bursts %d, contact bursts %d, dust puffs %d, hooks %d, most quads %d" % [lvl, smears, lines, b0, b1, dust0, hooked[0], most_q])
+		if lvl == 2:
+			_check(smears > 0 and lines > 0, "a body in flight is smeared back and has speed lines (%d, %d)" % [smears, lines])
+			_check(len_ok, "the smear is never longer than smear_max_bh body heights")
+			_check(b1 > 0 and (b0 > 0) == (VfxDash.fp("burst_start") >= 0.5) and longest0 <= int(VfxDash.fp("burst_ticks")) and longest1 <= int(VfxDash.fp("burst_ticks")), "a burst at the contact (and at the take-off where the data says), each at most %d ticks (%d, %d)" % [int(VfxDash.fp("burst_ticks")), longest0, longest1])
+			_check(dust0 > 0 and h.dash.asks.is_empty(), "dust where a move took off or came down on the ground, and nothing left waiting (%d puffs)" % dust0)
+			_check(hooked[0] > 0 and braced >= 0, "the contact hook is called (%d) and the braced pose has its cue (%d)" % [hooked[0], braced])
+			_check(most_q < VfxDashView.CAP, "no more than %d quads (%d)" % [VfxDashView.CAP, most_q])
+		else:
+			_check(smears == 0 and lines == 0 and b0 == 0 and b1 == 0 and dust0 == 0 and h.dash.asks.is_empty(), "the second step draws none of it")
+		runs.append(str(SimHash.stateHash(S).gameplay))
+		seen[lvl] = most_q
+		view.queue_free()
+	_check(runs[0] == runs[1], "the full pick writes nothing the sim hashes: the same match ends on the same hash with it on and off")
 
 func _crack_follow() -> void:
 	print("crack strips follow the ground")

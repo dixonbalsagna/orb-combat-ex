@@ -112,6 +112,7 @@ func _pure(seed: int) -> Array:
 	var S := SimCore.createSim()
 	var su: Dictionary = SimInputHub.new().setup()      # the game starts every match with its input hub's setup (both seats on the stick's act path): in a horde match the seats begin away and no computer turns it on for them, so a plain sim without it hashes differently
 	su.merge(RenderTileGround.setup_of({}) if RenderTileGround.on else {}, true)
+	su["horde"] = false   # a duel, as the scene run below plays it: the check wants the trails to reach full strength, and in a Pile-On (Orb's state) the player never flies far enough
 	SimCore.newMatch(S, seed, {}, su)   # the setup the host sends: with the globe ground on, its planet keys (as Rendering's determinism tool, _as_host)
 	var V := SimFxView.new(seed)
 	var out: Array = []
@@ -135,7 +136,9 @@ func _pure(seed: int) -> Array:
 ## The VFX scene driving the same match with frame times from dt_of(frame index), up to the same last tick.
 func _rendered(seed: int, last: int, dt_of: Callable, reduced: bool = false) -> Array:
 	var out: Array = []
-	main.start_match(seed, {"p1": true, "p2": true})
+	var su: Dictionary = main._match_setup(seed)   # what the scene would play, with the horde named off: a duel in Orb's state as on main
+	su["horde"] = false
+	main.start_match(seed, {"p1": true, "p2": true}, su)
 	main.host.vfx.force_reduced = reduced
 	main.host.vfx.ghosts.record = true
 	cur_seed = seed

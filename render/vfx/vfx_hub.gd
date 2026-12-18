@@ -198,6 +198,9 @@ func reset(S: SimState, p_seed: int) -> void:
 	stages.reset()
 	zip.reset()
 	dash.reset()
+	if dash.full_on:      # the full pick (the data's switch or the word `--dash=pick`) lays the flight lines too, as the dial's third step does
+		flight_enabled = true
+		meteor_enabled = true
 	inreach.reset()
 	horde.reset()
 	tremor.reset()
@@ -499,6 +502,7 @@ func _consume(S: SimState, events: Array) -> void:
 		horde.on_events(S, events, reduced_motion, debris)
 	if not is_other:
 		dash.step(S, events, frozen)     # on its own switches, not the press styles'
+		_dash_dust()
 	if press_enabled:
 		press.beat_glint = beat_glint_enabled
 		press.step(S, frozen)
@@ -659,6 +663,23 @@ func _consume(S: SimState, events: Array) -> void:
 		meteor.flight_on = flight_enabled
 		meteor.burn_on = meteor_burn_enabled or not flight_enabled
 		meteor.step(S, dt, quality, reduced_motion or reduced_flashing)
+
+
+## The full pick's dust: a puff of the ground's own colour where a move took off or came down on the ground (dash.gd `asks`), the ground's answer at the two ends only. Always emptied, so nothing waits when the earth effects are off.
+func _dash_dust() -> void:
+	if dash.asks.is_empty():
+		return
+	if earth_enabled:
+		for k in dash.asks:
+			earth.on_dust({"n": int(VfxDash.fp("dust_n")), "x": float(k.x), "y": float(k.y), "z": float(k.z), "col": "#888888"}, 1.0)
+	dash.asks = []
+
+
+## Orb's speed dial (render/core/dev_dials.gd): 0 nothing, 1 the copies and the tracers (as the game plays today), 2 the full pick, which also lays the flight lines of a fighter at top speed (docs/vfx/speed-pick.md).
+func set_speed_pick(step: int) -> void:
+	dash.set_level(step)
+	flight_enabled = step >= 2 or VfxLook.FLIGHT_DEFAULT or VfxMeteor.flight_word() != ""
+	meteor_enabled = meteor_burn_enabled or flight_enabled
 
 
 ## A felled pack body left place `from` for flight slot `to` and is the same body in mid-flight. Every effect that holds a slot number and follows that body takes the new one. `to` held an away body until this

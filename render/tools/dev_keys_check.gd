@@ -182,7 +182,8 @@ func _dials_rows() -> void:
 	_press(KEY_F12, false, true)
 	_press(KEY_F5, false, true)
 	_press(KEY_F4, false, true)
-	_row("dials, keys off", "F5 F12 Ctrl+F12 Ctrl+F5 Ctrl+F4", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
+	_press(KEY_F3, false, true)
+	_row("dials, keys off", "F5 F12 Ctrl+F12 Ctrl+F5 Ctrl+F4 Ctrl+F3", D.step.is_empty() and r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "nothing read, nothing written")
 	main.dev_keys = true
 	for reduced in [false, true]:
 		var ph: String = "dials, keys on, Reduce flashing " + ("on" if reduced else "off")
@@ -220,6 +221,18 @@ func _dials_rows() -> void:
 				_press(k[1], false, k[2])
 			_row(ph, k[0], back and val_ok, "steps %s and back to the start; the rig %s (%s)" % [str(seen), "follows" if has_var else "has no such variable yet: the note says so", k[4]])
 		_row(ph, "note", D.note_left > 0.0 and D.note_text != "", "a note for the screen: " + D.note_text)
+		# Ctrl+F3, the speed effects (VFX): from step 2 (the copies and tracers) up to the full pick, round to off, and back; the hub follows and the replay stays exact
+		D.reset(main)
+		var hub = main.host.vfx
+		var sp_exact: bool = main.host.recorder.exact      # whatever the earlier rows left it: the speed dial must not change it
+		var sp_seen: Array = []
+		var sp_lv: Array = []
+		for i in range(3):
+			_press(KEY_F3, false, true)
+			main.frame(1.0 / 60.0)
+			sp_seen.append(int(D.step.speed))
+			sp_lv.append(hub.dash.level())
+		_row(ph, "Ctrl+F3", sp_seen == [3, 1, 2] and sp_lv == [2, 0, 1] and main.host.recorder.exact == sp_exact and not D.moved("speed"), "steps %s, the hub's level %s, the replay's exactness untouched, back at the start" % [str(sp_seen), str(sp_lv)])
 		# the report's Settings line
 		D.reset(main)
 		main.frame(1.0 / 60.0)
