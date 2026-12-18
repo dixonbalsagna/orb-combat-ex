@@ -34,6 +34,7 @@
   },
   "properties": {
     "schema": { "const": "render.ground-depth/1" },
+    "enabled": { "type": "boolean" },
     "octaveBy": { "enum": ["pixels", "distance"] },
     "cellMinPx": { "type": "number", "exclusiveMinimum": 0, "maximum": 400 },
     "octaveStart": { "type": "number", "exclusiveMinimum": 0 },

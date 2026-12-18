@@ -303,7 +303,7 @@ func _ready() -> void:
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
 	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
-	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2
+	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare

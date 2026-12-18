@@ -1,0 +1,32 @@
+diff --git a/tools/schemas/render-ground-depth.schema.json b/tools/schemas/render-ground-depth.schema.json
+index 0bdc700..a644838 100644
+--- a/tools/schemas/render-ground-depth.schema.json
++++ b/tools/schemas/render-ground-depth.schema.json
+@@ -34,6 +34,7 @@
+   },
+   "properties": {
+     "schema": { "const": "render.ground-depth/1" },
++    "enabled": { "type": "boolean" },
+     "octaveBy": { "enum": ["pixels", "distance"] },
+     "cellMinPx": { "type": "number", "exclusiveMinimum": 0, "maximum": 400 },
+     "octaveStart": { "type": "number", "exclusiveMinimum": 0 },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 584aa47..32e4b0b 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -164,6 +164,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "ground_depth",
++      "what": "The ground stops looking flat and grey: each kind of land has a pattern of a fixed real size (patches, stones, joints) that shrinks and squashes with distance, and slopes take a lit or a shaded tone, so you can tell the ground's angle and how far away it is.",
++      "owner": "Rendering (docs/rendering/runs/798254b7/ground-depth; Art's targets docs/art/ground-depth.md)",
++      "file": "data/render/ground-depth.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "planet_map",
+       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",

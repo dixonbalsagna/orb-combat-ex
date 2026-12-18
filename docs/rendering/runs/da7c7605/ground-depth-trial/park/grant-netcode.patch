@@ -1,0 +1,23 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 0b32fec..b6dcba7 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -15,7 +15,7 @@ extends RefCounted
+ const LIST: String = "res://tools/trial-switches.json"
+ const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
+ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well"}   # switch id -> its setup key (SimCore.newMatch reads it)
+-const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+@@ -24,7 +24,8 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
+                          # effect) and writes none of it. UI's
+                          # planet map and Where you flew (ui/data/features.json planet_map, planet_map_over): the HUD's globe and the match-over card's, fed from the sim read
+                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone. Rendering's swing line (data/render/sight-line.json swingLine): how often the tile
+-                         # ground reads its sight line through a swing, read by render/core/tile_ground.gd alone
++                         # ground reads its sight line through a swing, read by render/core/tile_ground.gd alone. Its ground depth (data/render/ground-depth.json
++                         # enabled): the healthy ground's pattern and slope steps, read by render/core/ground_depth.gd and the tile ground's shader alone
+ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap

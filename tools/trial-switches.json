@@ -165,6 +165,15 @@
       "to": true
     },
     {
+      "id": "ground_depth",
+      "what": "The ground stops looking flat and grey: each kind of land has a pattern of a fixed real size (patches, stones, joints) that shrinks and squashes with distance, and slopes take a lit or a shaded tone, so you can tell the ground's angle and how far away it is.",
+      "owner": "Rendering (docs/rendering/runs/798254b7/ground-depth; Art's targets docs/art/ground-depth.md)",
+      "file": "data/render/ground-depth.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",
