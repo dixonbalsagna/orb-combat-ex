@@ -1,0 +1,47 @@
+# The case added to the smoke probe (docs/qa/runs/454c53c0/smoke/scripts/q_probe.gd, with the walk cases of docs/qa/runs/454c53c0/first-five-minutes/scripts/q_probe.gd); run with run.sh <log> partner <data folder> 900
+
+## RL-413's promise "If your friend is down at the end, you both still win.": two players in Pile-On, both bots playing; five seconds into wave 8 player two is put down by the sim's own call (the one a landed pack blow makes: DirHorde._down) and stays down, since a downed partner gets up only at a wave's end and the last wave ends the run; then play on to the end of the run and read the end state and the result card's words.
+func _case_partner() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	var S = _main.host.S
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q partner joined=%s humans=%d" % [str(joined), int(_ui._humans())])
+	if not joined:
+		return _finish(1)
+	_bots = [0, 1]
+	var t0: int = Time.get_ticks_msec()
+	var wave_tick: int = -1
+	var downed: bool = false
+	var up_cues: int = 0
+	var over_tick: int = -1
+	while Time.get_ticks_msec() - t0 < 600000:
+		await get_tree().process_frame
+		if not _ready_match():
+			continue
+		S = _main.host.S
+		if int(S.horde.over) != 0 and over_tick < 0:
+			over_tick = int(S.tick)
+			print("Q partner RUN OVER at tick %d: over=%d (1 cleared, 2 down, 3 time) wave=%d felled=%d" % [over_tick, int(S.horde.over), int(S.horde.wave), int(S.horde.felled)])
+			for k in range(2):
+				print("Q partner seat %d at the end: phase=%d (7 is down) downs=%d hp=%.0f out=%s" % [k, int(S.fighters[k].hd.phase), int(S.fighters[k].hd.downs), float(S.fighters[k].hp), str(S.fighters[k].out)])
+			break
+		if int(S.horde.wave) >= 8:
+			if wave_tick < 0:
+				wave_tick = int(S.tick)
+				print("Q partner wave 8 begins at tick %d: seats phase=%s" % [wave_tick, str([S.fighters[0].hd.phase, S.fighters[1].hd.phase])])
+			if not downed and int(S.tick) - wave_tick >= 300 and S.fighters[0].hd.phase != 7:
+				downed = true
+				DirHorde._down(S, S.fighters[1])
+				print("Q partner player two put down at tick %d: phase=%d downs=%d; seat 0 phase=%d hp=%.0f" % [int(S.tick), int(S.fighters[1].hd.phase), int(S.fighters[1].hd.downs), int(S.fighters[0].hd.phase), float(S.fighters[0].hp)])
+	await _frames(120)
+	var how: String = "ended" if _ended() else "not ended"
+	_result("partner", how)
+	print("Q partner result card: head='%s' line='%s' ended=%s" % [str(_ui.hub.horde_head()), str(_ui.hub.horde_line()), str(_ended())])
+	print("Q partner partner phase after the run: %d (still 7: not got up)" % int(_main.host.S.fighters[1].hd.phase))
+	_finish(0)
+

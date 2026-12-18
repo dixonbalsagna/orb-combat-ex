@@ -1,0 +1,28 @@
+Q start case=partner data_in_scratch=true
+Q main after 9260 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 23721 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q slow 196ms T=0.1 tick=6 wave=0
+Q match mode=horde load_ms=3667 seed=3951903 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q partner joined=true humans=2
+Q slow 126ms T=307.1 tick=18427 wave=7
+Q slow 111ms T=307.2 tick=18433 wave=7
+Q slow 116ms T=307.3 tick=18439 wave=7
+Q slow 110ms T=307.4 tick=18445 wave=7
+Q slow 106ms T=307.5 tick=18451 wave=7
+Q partner wave 8 begins at tick 18939: seats phase=[2, 2]
+Q partner player two put down at tick 19239: phase=7 downs=1; seat 0 phase=2 hp=1507
+Q partner RUN OVER at tick 22491: over=1 (1 cleared, 2 down, 3 time) wave=8 felled=497
+Q partner seat 0 at the end: phase=2 (7 is down) downs=0 hp=1438 out=false
+Q partner seat 1 at the end: phase=7 (7 is down) downs=1 hp=1488 out=false
+Q result partner how=ended T=376.8 ticks=22611 wave=8 felled=497 horde_t=374.9 over=1 hp=[1438.0, 1488.0] downs=[0, 1] head='Wave 8 cleared' line='Loupe was down, and shares the win.'
+Q partner result card: head='Wave 8 cleared' line='Loupe was down, and shares the win.' ended=true
+Q partner partner phase after the run: 7 (still 7: not got up)
+Q frames worst={"loading":[4157.2,"T=0.0 tick=0"],"menu":[44.2,"T=0.0 tick=0"],"play":[195.5,"T=0.1 tick=6 wave=0"]} play_frames=21127 over33=180 over100=6
+Q tilt max_deg=8.48 frames_over_0.05=13516 feed_lines={}
+Q end code=0
