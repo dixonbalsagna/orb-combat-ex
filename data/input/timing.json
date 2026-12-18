@@ -62,7 +62,12 @@
     "hapticStages": true,
     "dodgeHeld": true,
     "webRumble": true,
-    "hapticTarget": false
+    "hapticTarget": false,
+    "targetActions": false
+  },
+  "target": {
+    "_note": "The four target actions (switches.targetActions; docs/controls/target-actions.md). keepStickTicks: a press of a target action from a pad keeps the move stick's last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter).",
+    "keepStickTicks": 6
   },
   "strike": {
     "_note": "Pitch 4a (Orb, 2026-10-30): directional-charge strikes on the right stick, their own class. Read only while switches.rightStick is on (docs/controls/right-hand-attacks.md). Every value is a first value; the ladder and the lockouts are Game Design's and the capture tool's to move.",
@@ -120,6 +125,7 @@
         "soft": {"strong": 0.15, "ms": 22},
         "strong": {"strong": 0.3, "ms": 30}
       },
+      "chosen": {"gapTicks": 8, "mostInWindow": 4},
       "gapTicks": 30,
       "gapUncausedTicks": 15,
       "windowTicks": 60,

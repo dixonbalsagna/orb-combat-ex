@@ -7,6 +7,16 @@
       "device": "pad",
       "players": 1,
       "default": true,
+      "targetBindings": [
+        { "controls": ["pad:dpad_left"], "action": "target_prev" },
+        { "controls": ["pad:dpad_right"], "action": "target_next" },
+        { "controls": ["pad:dpad_down"], "action": "target_partner" },
+        { "controls": ["pad:dpad_up"], "action": "target_call" },
+        { "controls": ["pad:back", "pad:dpad_left"], "action": "target_prev" },
+        { "controls": ["pad:back", "pad:dpad_right"], "action": "target_next" },
+        { "controls": ["pad:back", "pad:dpad_down"], "action": "target_partner" },
+        { "controls": ["pad:back", "pad:dpad_up"], "action": "target_call" }
+      ],
       "bindings": [
         {
           "controls": [
@@ -151,6 +161,12 @@
         "autoBurst": true,
         "specialPick": "auto"
       },
+      "targetBindings": [
+        { "controls": ["pad:dpad_left"], "action": "target_prev" },
+        { "controls": ["pad:dpad_right"], "action": "target_next" },
+        { "controls": ["pad:dpad_down"], "action": "target_partner" },
+        { "controls": ["pad:dpad_up"], "action": "target_call" }
+      ],
       "bindings": [
         {
           "controls": [
@@ -248,6 +264,12 @@
       "device": "kb",
       "players": 1,
       "default": true,
+      "targetBindings": [
+        { "controls": ["kb:KeyU"], "action": "target_prev" },
+        { "controls": ["kb:KeyO"], "action": "target_next" },
+        { "controls": ["kb:KeyH"], "action": "target_partner" },
+        { "controls": ["kb:KeyM"], "action": "target_call" }
+      ],
       "bindings": [
         {
           "controls": [
@@ -385,6 +407,12 @@
       "device": "kb",
       "players": 1,
       "hand": "swapped",
+      "targetBindings": [
+        { "controls": ["kb:KeyJ"], "action": "target_prev" },
+        { "controls": ["kb:KeyL"], "action": "target_next" },
+        { "controls": ["kb:KeyK"], "action": "target_partner" },
+        { "controls": ["kb:KeyI"], "action": "target_call" }
+      ],
       "bindings": [
         {
           "controls": [
@@ -527,6 +555,12 @@
       "device": "kb",
       "players": 2,
       "pair": "kb-shared-p2",
+      "targetBindings": [
+        { "controls": ["kb:Digit1"], "action": "target_prev" },
+        { "controls": ["kb:KeyC"], "action": "target_next" },
+        { "controls": ["kb:Tab"], "action": "target_partner" },
+        { "controls": ["kb:Digit2"], "action": "target_call" }
+      ],
       "bindings": [
         {
           "controls": [
@@ -654,6 +688,12 @@
       "device": "kb",
       "players": 2,
       "pair": "kb-shared-p1",
+      "targetBindings": [
+        { "controls": ["kb:Digit8"], "action": "target_prev" },
+        { "controls": ["kb:Digit9"], "action": "target_next" },
+        { "controls": ["kb:Digit0"], "action": "target_partner" },
+        { "controls": ["kb:Digit7"], "action": "target_call" }
+      ],
       "bindings": [
         {
           "controls": [

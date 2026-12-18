@@ -1,0 +1,203 @@
+diff --git a/data/input/timing.json b/data/input/timing.json
+index c39a72b..a20156d 100644
+--- a/data/input/timing.json
++++ b/data/input/timing.json
+@@ -125,6 +125,7 @@
+         "soft": {"strong": 0.15, "ms": 22},
+         "strong": {"strong": 0.3, "ms": 30}
+       },
++      "chosen": {"gapTicks": 8, "mostInWindow": 4},
+       "gapTicks": 30,
+       "gapUncausedTicks": 15,
+       "windowTicks": 60,
+diff --git a/docs/controls/target-tap.md b/docs/controls/target-tap.md
+index 590b9d7..3850f91 100644
+--- a/docs/controls/target-tap.md
++++ b/docs/controls/target-tap.md
+@@ -53,6 +53,14 @@ Plumbing, the way the other per-player options reach the hub: the host's `_on_op
+ 
+ **Each player's own.** The row is one per player (`target_tap` and `target_tap_p2`, as the D-pad setting has its `_p2`), kept in the player's own settings on their own PC. It is never in the match record, the hash, the replay or a network packet, so the two PCs of a network match can differ and a saved match plays the same at every setting (a test runs the same horde matches at Soft, Strong and Off and gets the same state hash). UI's row shows only while its flag `target_tap_live` is on: that flag should flip with `switches.hapticTarget` (the setting does nothing without it), so Tools' kept-target trial row sets both.
+ 
++## A change the player chose (the D-pad's previous and next: window 12, step 4)
++
++The limits above (one in 30 ticks, 2 in 60) were set for changes nobody asked for. A change the player chose is answered every time, first by the fighter's turn (which is never rationed) and the sound, and the tap is the back-up for a player who has the tap on. The cue is `horde_target` with the text **`step`** (Encounter's step-4 cue; the source is `keys|had|own` as always, and neither `had` nor `own` matters: a press from nobody taps too). Its own rule, counted apart from the unchosen ones so a run of presses never uses their budget nor they the presses':
++
++- **a tap for a press at least 8 ticks (0.13 s) after the last tap, and never more than 4 in any 60 ticks** (`haptics.targetTap.chosen.gapTicks` and `.mostInWindow`; `windowTicks` is shared). A quick second press (within 8 ticks) and one on its heels is the fighter's turn alone; a steady run of presses taps on every one 8 ticks or more apart, up to 4, then waits for the window.
++- The setting applies as for the rest: Soft, Medium or Strong sets the pulse, **Off sends nothing and the fighter's turn answers alone**.
++- **With nobody to switch to** the existing refusal knock is the answer: the director's `press_refused` with the source **`no_target`**, which plays `stick_refused` on that player's pad (one more row in `SimHaptics.REFUSALS`, owner Encounter, with the suggested word "No one else" for UI and Legal).
++
+ ## A hit always wins (the pad's one-pulse-per-80-ms clock)
+ 
+ The pad plays one pulse per 80 ms, first come first served (`SimHaptics.plan`; the host keeps the clock, `render/core/main.gd` `_on_haptic`). A tap used to set that clock, so a light blow landing two ticks after a press-tap (or after a partner's knock-out tap) was dropped and the faint tap played in its place. Now `target_tap` is `quiet`: `plan` notes the millisecond a tap played on a device (`_quiet_clock`, per joypad id; host time, presentation only, nothing the sim reads), and any other kind asked for on that device while the pad's clock is still that tap's plays as if the clock were free (its own `gapMs` still holds). So `blow_land`, `hit_taken` and every other kind play through a tap; a tap just after another pulse is dropped as before (the hit wins that way too); and once a hit has played the clock is the hit's, so nothing buzzes twice in 80 ms. No host change: the host's own clock is read unchanged.
+@@ -66,7 +74,7 @@ The pad plays one pulse per 80 ms, first come first served (`SimHaptics.plan`; t
+ 
+ `SimHaptics.event_requests` (the host already passes every sim event to it, `render/core/main.gd` `_haptics_from_events`) reads the cue `horde_target`: actor the player, text the cause, source `keys|had|own`, and the event's tick. The only state is each player's last taps (`_tap_ticks`), view side, never read by the sim; a tick that runs backwards (a new match) starts them fresh. The switch is `switches.hapticTarget` (off). With it off, or with the director's own target switch off (no cue is sent), nothing changes. Nothing here is in the hash: the test runs a real horde match with the taps asked for and not asked for and gets the same state hash.
+ 
+-## What the test shows (`sim/input/test/target_tap_test.gd`, 141 checks)
++## What the test shows (`sim/input/test/target_tap_test.gd`, 151 checks)
+ 
+ The shape and the pad (one low pulse, under 60 ms, at most a light blow's strength and weight, at least 0.2 for 30 ms, the three trial steps, the right pad, nothing on a keyboard or with the haptics option off); a hit always wins (a blow, a hit, a close, a launch or a landing asked for 33 ms or on the same millisecond after a tap plays; a tap does not open another pad's clock or another kind's; the blow still shuts out a second pulse inside 80 ms; the cue path for a tap at tick 100 and a light blow at tick 102; a partner's knock-out tap before your blow); every cause above on both pads; the limits (0, 10, 29, 30; a tap that didn't play; a fall at 9 and 16; the window of 2 in 60; two players; a new match; the numbers as data) and a storm of 1,100 changes (311 taps, the most in any 60 ticks 2); the switch off; and, with Encounter's park applied, two real horde matches (alone, and with two players; 3,000 ticks each, a pad that leans every way, mashes, flicks, dodges and escapes) in which every tap is one eligible cue on its own pad, the quiet causes play nothing, the limits hold, the hash is the same with the taps asked for or not, and with the director's switch off no cue and no tap. The setting (window 12): Medium is the default and plays `target_tap`; Soft and Strong play their own kinds on the seat that chose them and the other seat is unaffected; Off sends nothing for any cause and counts nothing; a new match keeps the setting; an unknown word is Medium; the hub's setter; the three pulses (one low pulse under 60 ms, none above a light blow, each felt more than the one before, the numbers as data); a hit wins over every strength. Broken on purpose (records): a tap on an own fall, a tap from nobody, no window, a tap that takes the clock, a tap at 0.45 and a clock mark that ignores the pad each fail rows.
+ 
+diff --git a/sim/input/haptics.gd b/sim/input/haptics.gd
+index a576a7e..402a9bf 100644
+--- a/sim/input/haptics.gd
++++ b/sim/input/haptics.gd
+@@ -261,6 +261,9 @@ const TARGET_GAP_TICKS: int = 30
+ const TARGET_GAP_UNCAUSED_TICKS: int = 15
+ const TARGET_WINDOW_TICKS: int = 60
+ const TARGET_MOST_IN_WINDOW: int = 2
++## A change the player chose (the D-pad's previous or next target; the cue horde_target, text "step"): every one is answered, so it is rationed far more lightly than the unchosen ones above.
++const STEP_GAP_TICKS: int = 8
++const STEP_MOST_IN_WINDOW: int = 4
+ const HORDE_LUNGE_MIN_BH: int = 3
+ const MAX_STEPS: int = 4
+ const MAX_AT_MS: int = 1000
+@@ -376,6 +379,7 @@ const REFUSALS: Dictionary = {
+ 	"too_close": {"word": "Too close", "owner": "encounter", "what": "a quick RB flick in a brawl: the heavy blast can't go in an exchange he is in (stick_refused source close)"},
+ 	"cooling": {"word": "Cooling", "owner": "encounter", "what": "the stick's beam met the signature's wait (stick_refused source cooling)"},
+ 	"soon": {"word": "Soon", "owner": "encounter", "what": "the beam is waiting for its target to be free to act, up to maxWaitTicks (stick_refused source soon)"},
++	"no_target": {"word": "No one else", "owner": "encounter", "what": "a previous or next target press with nobody else to switch to (press_refused, source no_target): the existing refusal knock, and the fighter's turn is the answer to every press that did switch"},
+ 	"horde_sig": {"word": "Not now", "owner": "encounter", "what": "the signature, or the stick's beam, pressed in a horde match: refused in its first size (press_refused, or stick_refused, source horde_sig)"},
+ 	"horde_grab": {"word": "Not now", "owner": "encounter", "what": "the grab pressed in a horde match: refused in its first size (press_refused, source horde_grab)"},
+ 	"other": {"word": "Not now", "owner": "controls", "what": "a refusal whose text this table does not know"},
+@@ -491,10 +495,12 @@ static func charge_lost_requests(e) -> Array:
+ ## gapUncausedTicks (15) of the last; never more than mostInWindow (2) in any windowTicks (60). Counted only when it plays. A tap not played still had its body cue; this is only ever the back-up.
+ ## The only state is each player's last taps, so a tick that runs backwards (a new match) starts them fresh: presentation only, never read by the sim.
+ static var _tap_ticks: Array = [[], []]
++static var _step_ticks: Array = [[], []]   # the same for the changes the player chose: counted apart, so a run of presses never uses the unchosen changes' budget, nor they the presses'
+ 
+ 
+ static func reset_target_state() -> void:
+ 	_tap_ticks = [[], []]
++	_step_ticks = [[], []]
+ 
+ 
+ ## Each player's Target tap setting (UI's options target_tap and target_tap_p2: off, soft, medium, strong; medium until told). The host's option change reaches it through SimInputHub.set_tap_level. A setting, not match state:
+@@ -525,7 +531,10 @@ static func target_tap_requests(e) -> Array:
+ 	var had: bool = f.size() > 1 and f[1] == "1"
+ 	var own: bool = f.size() > 2 and f[2] == "1"
+ 	var uncaused: bool = false
++	var chosen: bool = false
+ 	match String(e.text):
++		"step":
++			chosen = true   # D-pad previous or next that moved the target: the player asked for it, so no `had` or `own` condition
+ 		"point", "press":
+ 			if not had:
+ 				return []
+@@ -536,7 +545,7 @@ static func target_tap_requests(e) -> Array:
+ 		_:
+ 			return []
+ 	var now: int = int(e.tick)
+-	var played: Array = _tap_ticks[slot]
++	var played: Array = _step_ticks[slot] if chosen else _tap_ticks[slot]
+ 	if not played.is_empty() and int(played.back()) > now:
+ 		played = []   # the tick went backwards: a new match
+ 	var window: int = SimInputData.ti(["haptics", "targetTap", "windowTicks"], TARGET_WINDOW_TICKS)
+@@ -544,13 +553,20 @@ static func target_tap_requests(e) -> Array:
+ 	for t in played:
+ 		if now - int(t) < window:
+ 			keep.append(int(t))
+-	var gap: int = SimInputData.ti(["haptics", "targetTap", "gapUncausedTicks" if uncaused else "gapTicks"], TARGET_GAP_UNCAUSED_TICKS if uncaused else TARGET_GAP_TICKS)
++	var gap: int = SimInputData.ti(["haptics", "targetTap", "chosen", "gapTicks"], STEP_GAP_TICKS) if chosen else SimInputData.ti(["haptics", "targetTap", "gapUncausedTicks" if uncaused else "gapTicks"], TARGET_GAP_UNCAUSED_TICKS if uncaused else TARGET_GAP_TICKS)
++	var most: int = SimInputData.ti(["haptics", "targetTap", "chosen", "mostInWindow"], STEP_MOST_IN_WINDOW) if chosen else SimInputData.ti(["haptics", "targetTap", "mostInWindow"], TARGET_MOST_IN_WINDOW)
+ 	var last: int = int(keep.back()) if not keep.is_empty() else -1000000
+-	if now - last < gap or keep.size() >= SimInputData.ti(["haptics", "targetTap", "mostInWindow"], TARGET_MOST_IN_WINDOW):
+-		_tap_ticks[slot] = keep
++	if now - last < gap or keep.size() >= most:
++		if chosen:
++			_step_ticks[slot] = keep
++		else:
++			_tap_ticks[slot] = keep
+ 		return []
+ 	keep.append(now)
+-	_tap_ticks[slot] = keep
++	if chosen:
++		_step_ticks[slot] = keep
++	else:
++		_tap_ticks[slot] = keep
+ 	return [{"slot": slot, "kind": String(TAP_KINDS.get(str(_tap_level[slot]), "target_tap")), "scale": 1.0}]
+ 
+ 
+diff --git a/sim/input/test/target_tap_test.gd b/sim/input/test/target_tap_test.gd
+index bff80ae..be2d1aa 100644
+--- a/sim/input/test/target_tap_test.gd
++++ b/sim/input/test/target_tap_test.gd
+@@ -3,7 +3,7 @@ extends SceneTree
+ ## motor of the pad of the player whose target changed. Rows: its shape (one low pulse, under 60 ms, clearly felt and never stronger than a light blow's strength and weight, the right pad only; two numbers as data); each cause the spec names (the knock for a point or a press
+ ## from one enemy to another and a fall someone else made; quiet for a point or a press from nobody, your own fall, a leash, an escape and a dropped kept press); Audio's limits in ticks; a hit always wins (a tap never shuts a blow's or a hit's thump out of the pad, and never takes its clock); the switch off; and a real horde match
+ ## with the director's target switch on (it needs Encounter's w11-kept-target and skips, said, without it): every tap is one eligible cue, the quiet causes play nothing, the limits hold, and the sim's hash is the same
+-## whether or not the taps are asked for; and the player's Target tap setting (off, light, medium, strong: the kind each asks for, the numbers in data, off sends and counts nothing, the hub's setter). From the repo root:
++## whether or not the taps are asked for; a change the player chose (the D-pad's previous or next target, the cue's text step) with its own lighter limits; and the player's Target tap setting (off, light, medium, strong: the kind each asks for, the numbers in data, off sends and counts nothing, the hub's setter). From the repo root:
+ ##   godot --headless --path . --script res://sim/input/test/target_tap_test.gd
+ ## Exit 0 if every check passes.
+ 
+@@ -28,6 +28,7 @@ func _init() -> void:
+ 	_limits()
+ 	_hit_wins()
+ 	_levels()
++	_chosen()
+ 	_switch_off()
+ 	_real_match()
+ 	print("target_tap_test: %d checks, %d failed" % [checks, fails])
+@@ -260,6 +261,61 @@ func _hit_wins() -> void:
+ 	SimHaptics.reset_quiet_clock()
+ 
+ 
++## A change the player chose: the cue horde_target with the text "step" (the D-pad's previous or next target that moved the target). Every one is answered by the fighter's turn; the tap is the back-up, rationed apart from the unchosen ones
++## and far more lightly: one in 8 ticks, 4 in 60 (haptics.targetTap.chosen). With the setting Off, nothing; with no one to switch to the existing refusal knock (press_refused, source no_target).
++func _chosen() -> void:
++	SimHaptics.set_tap_level(-1, "medium")
++	var r: Array = []
++	SimHaptics.reset_target_state()
++	for t in [0, 5, 9, 12, 17, 30, 40, 61]:
++		r.append(SimHaptics.event_requests(_cue(0, "step", 0, 0, t)).size() == 1)
++	ok(r == [true, false, true, false, true, true, false, true], "chosen: presses at 0, 5, 9, 12, 17, 30, 40, 61: the quick second (5) and the one on its heels (12) are the fighter's turn alone, the rest tap, never 5 in 60 (the fourth at 30 is the last until 61): %s" % str(r))
++	# no "had" or "own" condition: a chosen change from nobody (the D-pad with no target yet) and one onto an enemy both tap.
++	SimHaptics.reset_target_state()
++	ok(SimHaptics.event_requests(_cue(0, "step", 0, 0, 100)).size() == 1 and SimHaptics.event_requests(_cue(1, "step", 1, 1, 100)).size() == 1, "chosen: from nobody or from an enemy, either seat: a tap")
++	# counted apart from the unchosen ones, both ways.
++	SimHaptics.reset_target_state()
++	var a1: int = SimHaptics.event_requests(_cue(0, "point", 1, 0, 200)).size()
++	var a2: int = SimHaptics.event_requests(_cue(0, "step", 1, 0, 201)).size()
++	var a3: int = SimHaptics.event_requests(_cue(0, "point", 1, 0, 210)).size()
++	ok(a1 == 1 and a2 == 1 and a3 == 0, "chosen: a press at 201 taps though an unchosen change tapped at 200 (apart), and the unchosen one at 210 still waits its 30 (%d %d %d)" % [a1, a2, a3])
++	# the setting: Off silences them (the turn answers alone), the kind follows Soft, Medium, Strong.
++	for lv in ["soft", "medium", "strong"]:
++		SimHaptics.set_tap_level(-1, lv)
++		SimHaptics.reset_target_state()
++		var g: Array = SimHaptics.event_requests(_cue(0, "step", 0, 0, 300))
++		ok(g.size() == 1 and g[0]["kind"] == {"soft": "target_tap_soft", "medium": "target_tap", "strong": "target_tap_strong"}[lv], "chosen: a press is a tap at %s's strength" % lv)
++	SimHaptics.set_tap_level(-1, "off")
++	SimHaptics.reset_target_state()
++	ok(SimHaptics.event_requests(_cue(0, "step", 0, 0, 400)).is_empty(), "chosen: Off: nothing (the fighter's turn answers alone)")
++	SimHaptics.set_tap_level(-1, "medium")
++	# the numbers are data.
++	SimInputData.timing["haptics"]["targetTap"]["chosen"]["gapTicks"] = 3
++	SimInputData.timing["haptics"]["targetTap"]["chosen"]["mostInWindow"] = 6
++	SimInputData.invalidate()
++	SimHaptics.reset_target_state()
++	var d: Array = []
++	for t in [0, 2, 3, 6, 9, 12, 15, 18]:
++		d.append(SimHaptics.event_requests(_cue(0, "step", 0, 0, t)).size() == 1)
++	ok(d == [true, false, true, true, true, true, true, false], "chosen: gapTicks and mostInWindow are data (3 and 6): %s" % str(d))
++	SimInputData.timing["haptics"]["targetTap"]["chosen"]["gapTicks"] = 8
++	SimInputData.timing["haptics"]["targetTap"]["chosen"]["mostInWindow"] = 4
++	SimInputData.invalidate()
++	SimHaptics.reset_target_state()
++	# With nobody to switch to: the refusal knock that exists, with a reason of its own.
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	var had_ref = sw.get("hapticRefused", false)
++	sw["hapticRefused"] = true
++	SimInputData.timing["switches"] = sw
++	SimInputData.invalidate()
++	var k: Array = SimHaptics.requests("press_refused", 0, -1, "", 0.0, -1, "no_target")
++	ok(k.size() == 1 and k[0]["kind"] == "stick_refused" and k[0]["reason"] == "no_target" and int(k[0]["slot"]) == 0, "chosen: nobody to switch to is the refusal knock on that pad, reason no_target: %s" % str(k))
++	ok(SimHaptics.refusal_word("no_target") != "Not now" and SimHaptics.REFUSALS["no_target"]["owner"] == "encounter", "chosen: and the reason has a word of its own for UI (%s)" % SimHaptics.refusal_word("no_target"))
++	sw["hapticRefused"] = had_ref
++	SimInputData.timing["switches"] = sw
++	SimInputData.invalidate()
++
++
+ ## The player's setting (options target_tap, target_tap_p2; SimInputHub.set_tap_level): off, soft, medium (the default), strong.
+ func _levels() -> void:
+ 	SimHaptics.set_tap_level(-1, "medium")

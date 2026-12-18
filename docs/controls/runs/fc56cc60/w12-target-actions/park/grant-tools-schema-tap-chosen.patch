@@ -1,0 +1,20 @@
+diff --git a/tools/schemas/input-timing.schema.json b/tools/schemas/input-timing.schema.json
+index ae190fd..0d4c123 100644
+--- a/tools/schemas/input-timing.schema.json
++++ b/tools/schemas/input-timing.schema.json
+@@ -316,6 +316,15 @@
+                 "strong": {"type": "object", "additionalProperties": false, "properties": {"strong": {"type": "number", "minimum": 0.15, "maximum": 0.33}, "ms": {"type": "integer", "minimum": 20, "maximum": 59}}}
+               }
+             },
++            "chosen": {
++              "type": "object",
++              "description": "The same two limits for a change the player chose (the D-pad's previous or next target, the cue horde_target text step): a player gets at most one in gapTicks (8) and never more than mostInWindow (4) in any windowTicks (60), counted apart from the unchosen ones.",
++              "additionalProperties": false,
++              "properties": {
++                "gapTicks": {"type": "integer", "minimum": 1, "maximum": 600},
++                "mostInWindow": {"type": "integer", "minimum": 1, "maximum": 20}
++              }
++            },
+             "gapTicks": {"type": "integer", "minimum": 1, "maximum": 600},
+             "gapUncausedTicks": {"type": "integer", "minimum": 1, "maximum": 600},
+             "windowTicks": {"type": "integer", "minimum": 1, "maximum": 3600},

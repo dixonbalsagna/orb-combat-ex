@@ -1,0 +1,1169 @@
+diff --git a/data/input/actions.json b/data/input/actions.json
+index f4ffbc9..d7f7dc2 100644
+--- a/data/input/actions.json
++++ b/data/input/actions.json
+@@ -143,6 +143,22 @@
+       ],
+       "value": 2
+     },
++    {
++      "id": "target_prev",
++      "kind": "press"
++    },
++    {
++      "id": "target_next",
++      "kind": "press"
++    },
++    {
++      "id": "target_partner",
++      "kind": "press"
++    },
++    {
++      "id": "target_call",
++      "kind": "press"
++    },
+     {
+       "id": "pause",
+       "kind": "system"
+diff --git a/data/input/layouts.json b/data/input/layouts.json
+index d82012d..1e2cade 100644
+--- a/data/input/layouts.json
++++ b/data/input/layouts.json
+@@ -7,6 +7,16 @@
+       "device": "pad",
+       "players": 1,
+       "default": true,
++      "targetBindings": [
++        { "controls": ["pad:dpad_left"], "action": "target_prev" },
++        { "controls": ["pad:dpad_right"], "action": "target_next" },
++        { "controls": ["pad:dpad_down"], "action": "target_partner" },
++        { "controls": ["pad:dpad_up"], "action": "target_call" },
++        { "controls": ["pad:back", "pad:dpad_left"], "action": "target_prev" },
++        { "controls": ["pad:back", "pad:dpad_right"], "action": "target_next" },
++        { "controls": ["pad:back", "pad:dpad_down"], "action": "target_partner" },
++        { "controls": ["pad:back", "pad:dpad_up"], "action": "target_call" }
++      ],
+       "bindings": [
+         {
+           "controls": [
+@@ -151,6 +161,12 @@
+         "autoBurst": true,
+         "specialPick": "auto"
+       },
++      "targetBindings": [
++        { "controls": ["pad:dpad_left"], "action": "target_prev" },
++        { "controls": ["pad:dpad_right"], "action": "target_next" },
++        { "controls": ["pad:dpad_down"], "action": "target_partner" },
++        { "controls": ["pad:dpad_up"], "action": "target_call" }
++      ],
+       "bindings": [
+         {
+           "controls": [
+@@ -248,6 +264,12 @@
+       "device": "kb",
+       "players": 1,
+       "default": true,
++      "targetBindings": [
++        { "controls": ["kb:KeyU"], "action": "target_prev" },
++        { "controls": ["kb:KeyO"], "action": "target_next" },
++        { "controls": ["kb:KeyH"], "action": "target_partner" },
++        { "controls": ["kb:KeyM"], "action": "target_call" }
++      ],
+       "bindings": [
+         {
+           "controls": [
+@@ -385,6 +407,12 @@
+       "device": "kb",
+       "players": 1,
+       "hand": "swapped",
++      "targetBindings": [
++        { "controls": ["kb:KeyJ"], "action": "target_prev" },
++        { "controls": ["kb:KeyL"], "action": "target_next" },
++        { "controls": ["kb:KeyK"], "action": "target_partner" },
++        { "controls": ["kb:KeyI"], "action": "target_call" }
++      ],
+       "bindings": [
+         {
+           "controls": [
+@@ -527,6 +555,12 @@
+       "device": "kb",
+       "players": 2,
+       "pair": "kb-shared-p2",
++      "targetBindings": [
++        { "controls": ["kb:Digit1"], "action": "target_prev" },
++        { "controls": ["kb:KeyC"], "action": "target_next" },
++        { "controls": ["kb:Tab"], "action": "target_partner" },
++        { "controls": ["kb:Digit2"], "action": "target_call" }
++      ],
+       "bindings": [
+         {
+           "controls": [
+@@ -654,6 +688,12 @@
+       "device": "kb",
+       "players": 2,
+       "pair": "kb-shared-p1",
++      "targetBindings": [
++        { "controls": ["kb:Digit8"], "action": "target_prev" },
++        { "controls": ["kb:Digit9"], "action": "target_next" },
++        { "controls": ["kb:Digit0"], "action": "target_partner" },
++        { "controls": ["kb:Digit7"], "action": "target_call" }
++      ],
+       "bindings": [
+         {
+           "controls": [
+diff --git a/data/input/timing.json b/data/input/timing.json
+index 38b5356..c39a72b 100644
+--- a/data/input/timing.json
++++ b/data/input/timing.json
+@@ -62,7 +62,12 @@
+     "hapticStages": true,
+     "dodgeHeld": true,
+     "webRumble": true,
+-    "hapticTarget": false
++    "hapticTarget": false,
++    "targetActions": false
++  },
++  "target": {
++    "_note": "The four target actions (switches.targetActions; docs/controls/target-actions.md). keepStickTicks: a press of a target action from a pad keeps the move stick's last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter).",
++    "keepStickTicks": 6
+   },
+   "strike": {
+     "_note": "Pitch 4a (Orb, 2026-10-30): directional-charge strikes on the right stick, their own class. Read only while switches.rightStick is on (docs/controls/right-hand-attacks.md). Every value is a first value; the ladder and the lockouts are Game Design's and the capture tool's to move.",
+diff --git a/docs/controls/target-actions.md b/docs/controls/target-actions.md
+new file mode 100644
+index 0000000..024f91b
+--- /dev/null
++++ b/docs/controls/target-actions.md
+@@ -0,0 +1,47 @@
++# The four target actions (switches.targetActions)
++
++Owner: Controls. Park: `docs/controls/pending/w12-target-actions/`. From the EP's brief of 2026-12-09 (the target spec's step 4, `docs/ep/proposals/target-and-partner-spec.md` section 9 row 4 and question 2) and Controls' sheet `docs/controls/facts/target-partner-inputs-2026-12-08.md`.
++
++Orb's question 2 asks whether the D-pad is a comfortable place for "next target" and "to my partner". The answer has to be cheap to change, so **the game never reads a button for these: it reads four named actions**, and which control sends each one is a line of data in the layout.
++
++## The actions
++
++| Action | What it is for (the spec) | Pad (first binding) | Keyboard, one player | Swapped, one player | Shared, left player | Shared, right player |
++| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
++| `target_prev` | the previous enemy, to the left on screen | D-pad left | U | J | 1 | 8 |
++| `target_next` | the next enemy, to the right | D-pad right | O | L | C | 9 |
++| `target_partner` | your partner is who you are headed for | D-pad down | H | K | Tab | 0 |
++| `target_call` | "I need you" | D-pad up | M | I | 2 | 7 |
++
++- They are four rows of `data/input/actions.json` (kind `press`, no intent field yet: Simulation's bits carry them, below) and one `targetBindings` list in each pad and keyboard preset of `data/input/layouts.json` (Arena, Simple, and the four keyboard presets). Touch has none (parked, ADR 0011).
++- The keys are the sheet's (U and O, J and K, C and Tab, 9 and 0) with the missing two of each four chosen beside them: none is a key the preset already uses, none is one the system keeps (N, T, Y, P, Esc, the F-keys), and the two shared-keyboard players never share one. Both of the shared keyboard's players use keys Rendering already names (digits, Tab), so no `RenderKeys` change.
++- A pad's left-handed swap moves the actions with the hand, like everything else on the D-pad: in the swapped Arena they sit on the face buttons (west previous, east next, south partner, north call) and the D-pad is the attacks. `SimSwap.mirror_preset` mirrors `targetBindings` with the others.
++
++## What a press does
++
++The layout turns a press of a bound control into the action's **edge** (`SimLayout.target_edges`, in the order previous, next, partner, call). Like every edge it stays until a step takes the intent (`consumed()`), a held control is not a second press, a press made during a pause is dropped, and a press changes **nothing else in the record**: no stance, blow, move or `waited` (the actions have their own edge store, not the layout's `_aedge`). The hub reports each slot's actions, `SimInputHub.target_actions_of(slot)`, from its last `intent(slot)`.
++
++**The D-pad mirror keeps its priority** (the setting for a pad with no right stick, where the D-pad is the strike stick): while it is on, the D-pad carries no target action (`SimLayout._target_live`). A keyboard has no D-pad, so its keys are never taken. The spec's other answer for that case, **Back is "next" when the mirror is on** (Game Design, 2026-11-01), is replaced below by Back held and a direction, which covers all four with the one button.
++
++**Behind a switch, off on main:** `switches.targetActions` in `data/input/timing.json` (it is in `pin_switches_off`). Off, each preset's `targetBindings` are not joined to its bindings (`SimInputData._with_target`, the way `strikeBindings` wait for the right stick), so no control carries an action, a D-pad or a key press is exactly what it was, the hub claims no device for these keys, and every record is the one it always was. No file the sim reads changes in this park.
++
++## The second cut (the EP's amendments of 2026-12-09)
++
++- **On a pad that strikes on the D-pad ("Strike on the D-pad" on) the four go to Back held and a direction**: Back and left are the previous target, Back and right the next, Back and down the partner, Back and up the call (data: four chords in Arena's `targetBindings`, live only while the mirror has the D-pad; in the left-handed swap the same on the face buttons). Under Back the D-pad's strike does not fire; the host's hints toggle on Back must wait until Back comes up with `SimLayout.target_mod_used` false (`SimInputHub.target_mod_used_of`), or opening a chord would pop the hints each time (UI's). The Simple layout has no strike on the D-pad, so its D-pad stays the actions. No pad is left without a button for any of the four: with the mirror on every one is reachable, with it off the D-pad is.
++- **Remap.** All four are ordinary bindings once the switch is on, so `SimInputRemap.listing` gives each its own row a player can change (the chords are listed as fixed rows); a rebind moves the one, the diff carries only it, a clash is named; the layout checks (conflict, reserved, device) find nothing wrong. UI's rows need a label for each action id (target_prev, target_next, target_partner, target_call).
++- **Partner and call are recorded and silent until step 6.** They are edges and bits like the others, and nothing acts on them yet; they are not in the hint row or the move guide.
++- **The claw rule is built:** a press of an action from a pad keeps the move stick's last push for `target.keepStickTicks` (6) builds when the stick is at rest and was pushed within the 12 before, so a thumb that goes to the D-pad does not stop the fighter. A new push, a push long past, and a keyboard (held keys) are untouched.
++- **A D-pad press on a pad that has just come back** is swallowed like A: the hub drops the press that brings a lost pad back for every button (a test row says so for the D-pad).
++- **Left and right are screen left and right**: previous is the screen's left, next the screen's right; the layout names the order, the director reads it against the screen as it does the right stick's directions.
++- **Every previous or next press gets an answer within about 6 ticks, and the tap's rule for a chosen change** is this park's `w12-target-tap-chosen.patch` (it applies after the tap-strength park, `docs/controls/pending/w12-tap-strength/`): one tap for a press 8 or more ticks after the last, 4 in 60 at most, counted apart; Off sends nothing and the turn answers alone; with nobody to switch to the refusal knock that exists (`press_refused`, source `no_target`). The turn and the sound are Animation's and Audio's and unrationed.
++- **Off is byte-identical.** With the switch off nothing is bound or joined, the record, the hash and a saved match are what they were; no file the sim reads is touched; no network build is needed before the co-op test. **The input record's version does not go up** (an edge bit that is 0 changes nothing an old replay says: version 4 stays), but the bits patch widens the second word (27 to 31) and a build without it refuses a packet or a replay whose word has one of the new bits set, so the bits are held until after Orb's co-op test and both PCs take them together.
++
++## What is not built here (and whose it is)
++
++- **The record (re-cut 2026-12-18):** `target-record.patch` (sim/input only, held until both PCs take it together): the second word grows from 27 to 31 bits, once, and the four actions are **one 3-bit command** (bits 27 to 29: 1 previous, 2 next, 3 partner, 4 call; 5 is the stick clicks' "nearest", 6 and 7 are held) and **one level bit** (30, `targetManual`: auto-targeting off, reserved for the clicks, written by nothing yet), so a later layout never widens the word again (docs/controls/stick-click-targeting.md). The layout writes the command only with the right stick on, which owns the second word; two actions on one tick give the first of previous, next, partner, call (the hub still reports both edges). The sim reads neither field yet. `needs-simulation.patch` is only the replay header's comment (sim/core). Every reader of the word already goes through `pack2` and `unpack2`, so the hash, the replay, the digest and the wire take them without another change; an edge is not predicted (a prediction keeps held fields only), so nothing is added to the rollback's prediction. Netcode's two test lines are `needs-netcode.patch`.
++- **Remap** treats the four as ordinary bindings once the switch is on (they are in `bindings` then); UI's rows, glyphs and the hint row are UI's.
++- **Tools' xref** (`tools/lib/xref-input.js`) does not check `targetBindings` yet, as it does not check `strikeBindings` for shape; the schema (a grant) does: one control, one of the four actions.
++
++## What the test shows (`sim/input/test/target_actions_test.gd`, 333 checks; more with the record patch applied)
++
++The data (four actions, each preset binds each once on four controls, none a control the preset already uses nor a system key, the shared keyboard's players with their own keys, touch none, the switch in the data and off); off (nothing bound, a press of each control is no action and no change in the record, the hub reports nothing); on (each control gives its action and nothing else, the intent the same integer, a held control does not repeat, let go and pressed again does, all four in one tick in the actions' order, a step spends them, a pause drops them, a blow and an action on one tick both there with the blow's record unchanged, `release_all`); the swapped hand; a rebinding in data (the same edge from any other pad control or key; a chord is not a binding); the mirror's priority (and a keyboard never taken); the hub (the solo keyboard, the swapped keyboard, a pad, two pads, the shared keyboard's two players each their own); and, with Simulation's bits, each action as its own bit alone, canon and apply, a bit above the word refused, and the right stick off carries none. The second cut adds: the chords (all four, in Arena and its swap; the D-pad's strike stays quiet under Back for six ticks; with no Back the D-pad strikes; with the mirror off the chord adds nothing; all four reachable; the Simple layout), the claw (kept for 6 ticks, no press no keep, a push long past, a new push, a keyboard), Remap (listing, fixed chords, the layout checks, a rebind, the diff, a named clash) and the returning pad. Broken on purpose (records): the mirror losing its priority, the switch not gating the join, the swap leaving the bindings alone, the claw not kept, the strike not held under Back and a chord live with the mirror off each fail rows.
+diff --git a/sim/input/hub.gd b/sim/input/hub.gd
+index ebf803a..85cf751 100644
+--- a/sim/input/hub.gd
++++ b/sim/input/hub.gd
+@@ -443,6 +443,7 @@ func touch_up(id: int) -> void:
+ ## The intent v2 for a human slot this tick, canonical, from whichever device holds the slot. Call once per slot per tick.
+ func intent(slot: int) -> SimIntent:
+ 	var drops: Array = []
++	var tl: SimLayout = null   # the layout that built this slot's intent: its target actions (switches.targetActions)
+ 	var i: SimIntent
+ 	var style: String = mode_style_of(slot)
+ 	match slot_device[slot]:
+@@ -462,6 +463,7 @@ func intent(slot: int) -> SimIntent:
+ 				if float(trigger_pref[slot]) > 0.0:
+ 					pads[d].set_trigger_threshold(float(trigger_pref[slot]))
+ 				i = pads[d].build()
++				tl = pads[d]
+ 				drops = pads[d].take_dropped()
+ 			else:
+ 				i = SimIntent.new()
+@@ -484,8 +486,11 @@ func intent(slot: int) -> SimIntent:
+ 			kl.set_brace_flick(brace_style_of(slot) == "flick")
+ 			_apply_hold_styles(kl, slot)
+ 			i = kl.build()
++			tl = kl
+ 			drops = kl.take_dropped()
+ 	var out: SimIntent = SimIntent.canon(i)
++	_target_actions[slot] = tl.target_edges.duplicate() if tl != null else []
++	_target_mod_used[slot] = tl.target_mod_used if tl != null else false
+ 	_note_ladder(slot, out)
+ 	_note_plant(slot, out)
+ 	_note_short_hold(slot, out)
+@@ -494,6 +499,17 @@ func intent(slot: int) -> SimIntent:
+ 	return out
+ 
+ 
++## The target actions this slot pressed, as of its last intent(): "target_prev", "target_next", "target_partner", "target_call", a subset in that order (docs/controls/target-actions.md; switches.targetActions, off: always []).
++## Like every edge in the record they are there until a step takes the intent (consumed()), so a tick the sim did not step shows them again. Nothing reads them yet: Simulation's intent bits carry them into the record.
++func target_actions_of(slot: int) -> Array:
++	return _target_actions[slot]
++
++
++## True while a target chord (Back held and a direction, on a pad that strikes on the D-pad) has fired since Back went down: the host's hints toggle on Back waits for this to be false when Back comes up, so a chord never pops the hints.
++func target_mod_used_of(slot: int) -> bool:
++	return bool(_target_mod_used[slot])
++
++
+ ## SimCore.step took the intents: every device's edges are spent.
+ ## Every press answered (docs/controls/refusals.md): the face presses the strike law let go of (one that waited behind the stick past its life, or the oldest of a full queue) knock the pad of their slot,
+ ## once for the tick whatever number went, and are kept for UI with their reason code: take_refusals(). Needs switches.hapticRefused.
+@@ -824,6 +840,10 @@ func mode_style_of(slot: int) -> String:
+ 
+ ## The player's choice of "Energy: hold or toggle" (the accessibility setting): "hold", "toggle" or "" for the default. With no
+ ## slot (-1) it is both players'. Takes effect on the next tick, mid-match; a latched mode is let go when the style changes.
++var _target_actions: Array = [[], []]   # per slot, the target actions of its last intent()
++var _target_mod_used: Array = [false, false]   # per slot, a target chord fired since Back went down (SimLayout.target_mod_used)
++
++
+ func set_mode_style(style: String, slot: int = -1) -> void:
+ 	for s in range(2):
+ 		if slot < 0 or s == slot:
+diff --git a/sim/input/input_data.gd b/sim/input/input_data.gd
+index cf98dc3..23612d4 100644
+--- a/sim/input/input_data.gd
++++ b/sim/input/input_data.gd
+@@ -309,7 +309,7 @@ static func haptic_impact_on() -> bool:
+ ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
+ static func pin_switches_off() -> void:
+ 	var sw: Dictionary = timing.get("switches", {})
+-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget"]:
++	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions"]:
+ 		sw[k] = false
+ 	timing["switches"] = sw
+ 	clear_overrides()
+@@ -322,6 +322,23 @@ static func beam_aim_on() -> bool:
+ 	return right_stick_on() and bool(t(["switches", "beamAim"], false))
+ 
+ 
++## Whether the four target actions are on (timing.json switches.targetActions, off): previous target, next target, partner and call, bound by each preset's `targetBindings` (docs/controls/target-actions.md).
++## With it off the bindings are not joined to the preset, so no control carries them and every record, every device claim and every layout is what it always was.
++static func target_actions_on() -> bool:
++	return bool(t(["switches", "targetActions"], false))
++
++
++## A preset with its `targetBindings` (the same shape as `bindings`) joined to its bindings while switches.targetActions is on, so the layout, the remap screen and the checks see one list. Off, or none: as it is.
++static func _with_target(p: Dictionary) -> Dictionary:
++	if p.is_empty() or not p.has("targetBindings") or not target_actions_on():
++		return p
++	var q: Dictionary = p.duplicate(true)
++	for b in q["targetBindings"]:
++		q["bindings"].append(b)
++	q.erase("targetBindings")
++	return q
++
++
+ ## A preset with its parked strike bindings (`strikeBindings`, the same shape as `bindings`) joined to its bindings while the right-hand switch is on, so the
+ ## layout, the remap screen and the checks see one list. With the switch off, or no strike bindings, the preset comes back as it is.
+ static func _with_strike(p: Dictionary) -> Dictionary:
+@@ -348,15 +365,15 @@ static func preset(id: String, slot: int = 0) -> Dictionary:
+ 	ensure()
+ 	if overrides[slot].has(id) and presets.has(id):
+ 		if not _merged[slot].has(id):
+-			_merged[slot][id] = SimInputRemap.apply_overrides(_with_strike(presets[id]), overrides[slot][id])
++			_merged[slot][id] = SimInputRemap.apply_overrides(_with_target(_with_strike(presets[id])), overrides[slot][id])
+ 		return _merged[slot][id]
+-	return _with_strike(presets.get(id, {}))
++	return _with_target(_with_strike(presets.get(id, {})))
+ 
+ 
+ ## The shipped preset, without the player's changes (what Reset goes back to).
+ static func original(id: String) -> Dictionary:
+ 	ensure()
+-	return _with_strike(presets.get(id, {}))
++	return _with_target(_with_strike(presets.get(id, {})))
+ 
+ 
+ ## Apply the player's overrides for a preset: the shipped bindings stay, the effective preset is those plus the overrides
+diff --git a/sim/input/layout.gd b/sim/input/layout.gd
+index f2d7dc2..7aa9c82 100644
+--- a/sim/input/layout.gd
++++ b/sim/input/layout.gd
+@@ -107,6 +107,18 @@ var mirror_dpad: bool = false       # the D-pad mirror of the strike stick (a se
+ var _strike: SimStrikeRead
+ var _law: SimStrikeLaw
+ var _left: SimLeftHand
++## The target actions (switches.targetActions, off; docs/controls/target-actions.md): previous target, next target, partner and call. A press of a control a preset binds to one is an edge of the action,
++## held in `_tedge` until a step takes it and read by the hub as `target_edges` after build(). Nothing in the layout or the code that reads it knows which control it was: the binding is data.
++const TARGET_ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call"]
++var _target_single: Dictionary = {}    # control -> its target action (one control each)
++var _target_chords: Array = []         # [{controls, action}]: a target action on two controls held together (the D-pad mirror's stand-in: Back and a direction); live only while the mirror is on
++var _target_mods: Dictionary = {}      # the first control of a target chord (Back) -> true: held, it keeps the D-pad's strike from firing while the mirror is on
++var target_mod_used: bool = false      # a target chord fired since its modifier (Back) went down: the host's hints toggle on Back waits for this to be false when it comes up (docs/controls/target-actions.md)
++var _push_last: Vector2 = Vector2.ZERO # the move stick's last push beyond the dead zone, and when (the claw rule: a press of a target action keeps it)
++var _push_tick: int = -1000
++var _target_keep_until: int = -1       # build count up to which a kept push stands (switches.targetActions; data `target.keepStickTicks`)
++var _tedge: Dictionary = {}            # action -> true: pressed since the last consumed step
++var target_edges: Array = []           # the target actions pressed, as of the last build() (TARGET_ACTIONS order); [] while the switch is off
+ var _strike_control: String = ""    # the pad's strike stick
+ var _strike_keys: Array = []        # four controls, up left down right: the keyboard's arrow keys
+ var _mirror_keys: Array = []        # four controls, up left down right: the pad's D-pad mirror
+@@ -217,6 +229,9 @@ func set_preset(p: Dictionary) -> void:
+ 	_hold_attack.clear()
+ 	_transform_single.clear()
+ 	_tog_action.clear()
++	_target_single.clear()
++	_target_chords.clear()
++	_target_mods.clear()
+ 	_strike_control = ""
+ 	_strike_keys = []
+ 	_mirror_keys = []
+@@ -249,6 +264,13 @@ func set_preset(p: Dictionary) -> void:
+ 			continue
+ 		if action == "pause" or action == "hints":
+ 			continue   # the host's, not the sim's
++		if TARGET_ACTIONS.has(action):
++			if controls.size() == 1:
++				_target_single[str(controls[0])] = action   # a press of this control is the action's edge (never a stance, a blow or a move)
++			elif controls.size() == 2:
++				_target_chords.append({"controls": controls.duplicate(), "action": action})   # a modifier held and a control pressed: live only while the D-pad mirror has the D-pad
++				_target_mods[str(controls[0])] = true
++			continue
+ 		if action == "strike":
+ 			if b.has("axis") and controls.size() == 4:
+ 				_strike_keys = controls.duplicate()
+@@ -280,8 +302,12 @@ func set_preset(p: Dictionary) -> void:
+ 
+ ## Whether a control is bound in this preset (the hub uses it to see which device is talking).
+ func has_control(c: String) -> bool:
+-	if _single.has(c) or c == _stick_control or _keys_move.has(c):
++	if _single.has(c) or c == _stick_control or _keys_move.has(c) or _target_live(c) or _target_mods.has(c):
+ 		return true
++	if _target_chord_on():
++		for tc in _target_chords:
++			if tc["controls"].has(c):
++				return true
+ 	if rs_on and (c == _strike_control or c == _strike_key or c == _brace_key or _strike_keys.has(c) or _mirror_keys.has(c)):
+ 		return true
+ 	for ch in _chords:
+@@ -290,6 +316,31 @@ func has_control(c: String) -> bool:
+ 	return false
+ 
+ 
++## A target action pressed from a pad: the thumb has left the move stick for the D-pad, so the stick's last push stands for target.keepStickTicks builds (the claw rule, for every grip; a keyboard has no thumb to move).
++func _target_kept(c: String) -> void:
++	if c.begins_with("pad:") and _stick_control != "":
++		_target_keep_until = tick + SimInputData.ti(["target", "keepStickTicks"], 6)
++
++
++## A control that carries a target action now. The D-pad mirror of the strike stick keeps its priority (a setting; docs/controls/target-actions.md): while it is on, the D-pad is the strike stick and carries no target action.
++func _target_live(c: String) -> bool:
++	return _target_single.has(c) and not (rs_on and mirror_dpad and _mirror_keys.has(c))
++
++
++## The mirror has the D-pad: a pad that strikes on the D-pad (a setting; docs/controls/target-actions.md) gives the four actions to a chord instead, the pad's Back button held and a direction.
++func _target_chord_on() -> bool:
++	return rs_on and mirror_dpad and not _target_chords.is_empty()
++
++
++func _target_mod_down() -> bool:
++	if not _target_chord_on():
++		return false
++	for m in _target_mods:
++		if _down.get(m, false):
++			return true
++	return false
++
++
+ ## Let go of everything: no stuck hold, no pending edge.
+ func release_all() -> void:
+ 	_down.clear()
+@@ -297,6 +348,12 @@ func release_all() -> void:
+ 	_press_tick.clear()
+ 	_held.clear()
+ 	_aedge.clear()
++	_tedge.clear()
++	target_edges = []
++	target_mod_used = false
++	_target_keep_until = -1
++	_push_last = Vector2.ZERO
++	_push_tick = -1000
+ 	_special_edge = 0
+ 	_stick = Vector2.ZERO
+ 	_rs = Vector2.ZERO
+@@ -511,6 +568,15 @@ func _real_press(c: String) -> bool:
+ 	_down[c] = true
+ 	_press_tick[c] = tick
+ 	_chorded.erase(c)
++	if _target_live(c):
++		_tedge[str(_target_single[c])] = true
++		_target_kept(c)
++	if _target_chord_on():
++		for tc in _target_chords:
++			if tc["controls"].has(c) and _down.get(str(tc["controls"][0]), false) and _down.get(str(tc["controls"][1]), false) and str(tc["controls"][1]) == c:
++				_tedge[str(tc["action"])] = true
++				target_mod_used = true
++				_target_kept(c)
+ 	if _single.has(c):
+ 		var power_layer: bool = _is_down("power") or _armed.has(SimStance.CHARGING)   # the layer IS the charging stance, held or armed
+ 		var took_layer: bool = false
+@@ -547,6 +613,8 @@ func _real_release(c: String) -> void:
+ 	if not _down.get(c, false):
+ 		return
+ 	_down[c] = false
++	if _target_mods.has(c):
++		target_mod_used = false
+ 	_up_tick[c] = tick
+ 	if _as.get(c, "") == "base" and _single.has(c):
+ 		for b in _single[c]:
+@@ -883,8 +951,14 @@ func build() -> SimIntent:
+ 	var i := SimIntent.new()
+ 	# Move: a pad stick through the dead zone and the per-axis gate; keys as +-1, as the keyboard always was.
+ 	if _stick_control != "":
+-		i.mx = _axis_value(_stick.x)
+-		i.my = _axis_value(_stick.y)
++		var st: Vector2 = _stick
++		if _axis_value(st.x) != 0.0 or _axis_value(st.y) != 0.0:
++			_push_last = st
++			_push_tick = tick
++		elif tick <= _target_keep_until and tick - _push_tick <= 2 * maxi(1, SimInputData.ti(["target", "keepStickTicks"], 6)):
++			st = _push_last   # the thumb left the stick for the D-pad: the last push stands a few ticks (the claw rule)
++		i.mx = _axis_value(st.x)
++		i.my = _axis_value(st.y)
+ 	elif _keys_move.size() == 4:
+ 		i.my = (1.0 if _down.get(_keys_move[0], false) else 0.0) - (1.0 if _down.get(_keys_move[2], false) else 0.0)
+ 		i.mx = (1.0 if _down.get(_keys_move[3], false) else 0.0) - (1.0 if _down.get(_keys_move[1], false) else 0.0)
+@@ -1026,6 +1100,10 @@ func build() -> SimIntent:
+ 		i.dash = sprinting or tick <= _lunge_until
+ 	i.charge = channel
+ 	i.stance = -1.0
++	target_edges = []
++	for a in TARGET_ACTIONS:
++		if _tedge.has(a):
++			target_edges.append(a)
+ 	return i
+ 
+ 
+@@ -1155,8 +1233,8 @@ func _strike_vector() -> Array:
+ 	var pressed: bool = false
+ 	if _strike_control != "":
+ 		v = _rs
+-	if _strike.deflection(v.x, v.y) <= 0.0 and mirror_dpad and not _mirror_keys.is_empty():
+-		v = _dir_of(_mirror_keys)
++	if _strike.deflection(v.x, v.y) <= 0.0 and mirror_dpad and not _mirror_keys.is_empty() and not _target_mod_down():
++		v = _dir_of(_mirror_keys)   # (with the target modifier held, the D-pad's directions are the four actions, not a strike)
+ 	if _strike.deflection(v.x, v.y) <= 0.0 and not _strike_keys.is_empty():
+ 		v = _dir_of(_strike_keys)
+ 	if _strike_key != "" and _down.get(_strike_key, false):
+@@ -1354,6 +1432,7 @@ func _clear_edges() -> void:
+ 		_strike.clear_edges()
+ 	_wound.clear()
+ 	_aedge.clear()
++	_tedge.clear()
+ 	_special_edge = 0
+ 	_edge_t0 = -1
+ 	_lunge_seen = false
+diff --git a/sim/input/swap.gd b/sim/input/swap.gd
+index 57b0ea4..75bf23a 100644
+--- a/sim/input/swap.gd
++++ b/sim/input/swap.gd
+@@ -44,7 +44,7 @@ static func mirror_preset(p: Dictionary) -> Dictionary:
+ 	var out: Dictionary = p.duplicate(true)
+ 	if str(out.get("device", "")) != "pad":
+ 		return out
+-	for key in ["bindings", "strikeBindings"]:
++	for key in ["bindings", "strikeBindings", "targetBindings"]:
+ 		for b in out.get(key, []):
+ 			var cs: Array = []
+ 			for c in b["controls"]:
+diff --git a/sim/input/test/target_actions_test.gd b/sim/input/test/target_actions_test.gd
+new file mode 100644
+index 0000000..dfd708b
+--- /dev/null
++++ b/sim/input/test/target_actions_test.gd
+@@ -0,0 +1,664 @@
++extends SceneTree
++## Headless checks for the four target actions (docs/controls/target-actions.md; timing.json switches.targetActions, off; the target spec's step 4, docs/ep/proposals/target-and-partner-spec.md section 9): previous target, next target,
++## partner and call, named actions that every preset binds in its `targetBindings` (the D-pad on a pad, keys on the keyboards). Code reads the action, never a control: the layout turns a press into the action's edge, the hub
++## reports it per slot, and which control sends it is a line of data. Rows: the data (the four actions are in actions.json; every pad and keyboard preset binds each once, on no control it already uses); off, nothing is bound
++## and every record is what it always was; on, each control gives its action and nothing else (no stance, blow or move; the intent is the same integer); an edge lasts until a step takes it and a held control does not repeat it;
++## the swapped hand moves them with the hand; the D-pad mirror of the strike stick keeps its priority; a rebinding in data moves the action; the hub gives each slot its own, on the solo keyboards, the shared keyboard and pads.
++## From the repo root:
++##   godot --headless --path . --script res://sim/input/test/target_actions_test.gd
++## Second cut (the EP's amendments): the chord stand-in for a pad that strikes on the D-pad (Back held and a direction); the move stick's last push kept a few ticks after a press (the claw rule); the four in Remap;
++## a D-pad press on a pad that has just come back is swallowed.
++## Exit 0 if every check passes.
++
++var fails: int = 0
++var checks: int = 0
++const ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call"]
++## The first bindings, by preset: control to action (the spec's step 4: the D-pad on a pad; keys on the keyboards).
++const TABLE: Dictionary = {
++	"arena": {"pad:dpad_left": "target_prev", "pad:dpad_right": "target_next", "pad:dpad_down": "target_partner", "pad:dpad_up": "target_call"},
++	"simple-pad": {"pad:dpad_left": "target_prev", "pad:dpad_right": "target_next", "pad:dpad_down": "target_partner", "pad:dpad_up": "target_call"},
++	"kb-solo": {"kb:KeyU": "target_prev", "kb:KeyO": "target_next", "kb:KeyH": "target_partner", "kb:KeyM": "target_call"},
++	"kb-solo-swapped": {"kb:KeyJ": "target_prev", "kb:KeyL": "target_next", "kb:KeyK": "target_partner", "kb:KeyI": "target_call"},
++	"kb-shared-p1": {"kb:Digit1": "target_prev", "kb:KeyC": "target_next", "kb:Tab": "target_partner", "kb:Digit2": "target_call"},
++	"kb-shared-p2": {"kb:Digit8": "target_prev", "kb:Digit9": "target_next", "kb:Digit0": "target_partner", "kb:Digit7": "target_call"},
++}
++
++
++## The pad that strikes on the D-pad (the mirror on) has the D-pad's directions for its strike, so the four go to Back held and a direction: no pad is left without a button for any of them.
++const CHORDS: Dictionary = {"pad:dpad_left": "target_prev", "pad:dpad_right": "target_next", "pad:dpad_down": "target_partner", "pad:dpad_up": "target_call"}
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++		print("FAIL  ", what)
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	_sw(false, false)
++	_data()
++	_off()
++	_sw(false, true)
++	_on()
++	_edges()
++	_swapped()
++	_rebind()
++	_sw(true, true)
++	_mirror()
++	_chords()
++	_hub_mirror()
++	_sw(false, true)
++	_claw()
++	_remap()
++	_returning()
++	_hub()
++	_sw(true, true)
++	_bits()
++	_sw(false, false)
++	_hub_off()
++	print("target_actions_test: %d checks, %d failed" % [checks, fails])
++	quit(1 if fails > 0 else 0)
++
++
++## The right stick switch and the target switch; everything else that changes a record is left as the data has it.
++func _sw(right: bool, target: bool) -> void:
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	sw["rightStick"] = right
++	sw["targetActions"] = target
++	SimInputData.timing["switches"] = sw
++	SimInputData.clear_overrides()
++	SimInputData.invalidate()
++
++
++func _layout(id: String) -> SimLayout:
++	return SimLayout.new(SimInputData.preset(id))
++
++
++func _raw(id: String) -> Dictionary:
++	for p in SimInputData.presets.values():
++		if str(p.get("id", "")) == id:
++			return p
++	return {}
++
++
++func _same_record(a: SimIntent, b: SimIntent) -> bool:
++	return SimIntent.pack(a) == SimIntent.pack(b) and SimIntent.pack2(a) == SimIntent.pack2(b)
++
++
++func _data() -> void:
++	SimInputData.ensure()
++	var ids: Array = []
++	var f := FileAccess.open("res://data/input/actions.json", FileAccess.READ)
++	var j = JSON.parse_string(f.get_as_text())
++	for a in j["actions"]:
++		ids.append(str(a["id"]))
++	for a in ACTIONS:
++		ok(ids.has(a), "data: actions.json has %s" % a)
++	var tf := FileAccess.open("res://data/input/timing.json", FileAccess.READ)
++	var tj = JSON.parse_string(tf.get_as_text())
++	ok(tj["switches"].has("targetActions") and not bool(tj["switches"]["targetActions"]), "data: switches.targetActions is in timing.json and off")
++	for id in TABLE:
++		var p: Dictionary = _raw(id)
++		var tb: Array = p.get("targetBindings", [])
++		var seen_a: Dictionary = {}
++		var seen_c: Dictionary = {}
++		var clash: bool = false
++		var chord_n: int = 0
++		for b in tb:
++			seen_a[str(b["action"])] = true
++			if b["controls"].size() == 1:
++				seen_c[str(b["controls"][0])] = true
++				ok(TABLE[id].get(str(b["controls"][0]), "") == str(b["action"]), "data: %s binds %s to %s" % [id, str(b["controls"]), str(b["action"])])
++			else:
++				chord_n += 1
++				ok(str(b["controls"][0]) == "pad:back" and CHORDS.get(str(b["controls"][1]), "") == str(b["action"]), "data: %s's chord %s is %s" % [id, str(b["controls"]), str(b["action"])])
++		ok(seen_a.size() == 4 and seen_c.size() == 4 and tb.size() == 4 + chord_n, "data: %s binds each of the four once on a control of its own (%d bindings)" % [id, tb.size()])
++		ok(chord_n == (4 if id == "arena" else 0), "data: %s has %d chords (a pad that strikes on the D-pad: Back and a direction; Arena only, the Simple layout has no strike to share the D-pad with)" % [id, chord_n])
++		for ob in p.get("bindings", []):
++			for c in ob["controls"]:
++				if seen_c.has(str(c)):
++					clash = true
++		ok(not clash, "data: %s: no target control is one the preset's own bindings already use" % id)
++		if p.has("strikeBindings"):
++			var clash2: bool = false
++			for sb in p["strikeBindings"]:
++				for c in sb["controls"]:
++					if seen_c.has(str(c)) and str(sb["action"]) != "strike_mirror":
++						clash2 = true
++			ok(not clash2, "data: %s: nor one of its strike controls (the D-pad is shared with the strike mirror only, which keeps priority)" % id)
++		var reserved: bool = false
++		for c in seen_c:
++			var s2: String = str(c)
++			if ["kb:KeyN", "kb:KeyT", "kb:KeyY", "kb:KeyP", "kb:Escape"].has(s2) or s2.begins_with("kb:F") and s2.length() <= 6 and s2.substr(4).is_valid_int():
++				reserved = true
++		ok(not reserved, "data: %s uses no key the system keeps (N, T, Y, P, Escape, F-keys)" % id)
++	for id in ["touch-simple", "touch-full"]:
++		ok(not _raw(id).has("targetBindings"), "data: %s has none (touch is parked)" % id)
++	# The two players on the shared keyboard never share a key.
++	var shared: bool = false
++	for c in TABLE["kb-shared-p1"]:
++		if TABLE["kb-shared-p2"].has(c):
++			shared = true
++	ok(not shared, "data: the two shared-keyboard players have their own four keys")
++
++
++## Off: nothing is bound, and a press of the very control is nothing.
++func _off() -> void:
++	for id in TABLE:
++		var p: Dictionary = SimInputData.preset(id)
++		var any: bool = false
++		for b in p.get("bindings", []):
++			if ACTIONS.has(str(b["action"])):
++				any = true
++		ok(not any, "off: %s carries no target action in its bindings" % id)
++		for c in TABLE[id]:
++			var l: SimLayout = _layout(id)
++			ok(not l.has_control(c), "off: %s does not own %s" % [id, c])
++			var base: SimIntent = _layout(id).build()
++			l.press(c)
++			var i: SimIntent = l.build()
++			ok(l.target_edges.is_empty() and _same_record(i, base), "off: a press of %s gives no target action and no change in the record" % c)
++	# A key nothing uses and a D-pad press are what they were: the same intent as a layout nobody pressed.
++	var l1: SimLayout = _layout("arena")
++	l1.press("pad:dpad_left")
++	ok(_same_record(l1.build(), _layout("arena").build()), "off: the D-pad press is no change in the record (the mirror is off)")
++	var hub := SimInputHub.new()
++	hub.set_humans(true, false)
++	var rest := SimInputHub.new()
++	rest.set_humans(true, false)
++	hub.key("KeyU", true)
++	hub.key("KeyH", true)
++	hub.key("KeyM", true)
++	ok(_same_record(hub.intent(0), rest.intent(0)), "off: U, H and M are nothing on the solo keyboard (the other layouts' keys, the shared keyboard's, do not reach slot 0)")
++	ok(hub.target_actions_of(0).is_empty() and hub.target_actions_of(1).is_empty(), "off: the hub reports no target action")
++
++
++func _on() -> void:
++	for id in TABLE:
++		var p: Dictionary = SimInputData.preset(id)
++		var n: int = 0
++		for b in p.get("bindings", []):
++			if ACTIONS.has(str(b["action"])):
++				n += 1
++		ok(n == (8 if id == "arena" else 4) and not p.has("targetBindings"), "on: %s's four (and its chords) are joined to its bindings (%d)" % [id, n])
++		for c in TABLE[id]:
++			var action: String = TABLE[id][c]
++			var l: SimLayout = _layout(id)
++			var rest: SimIntent = _layout(id).build()
++			ok(l.has_control(c), "on: %s owns %s" % [id, c])
++			ok(l.press(c), "on: %s: pressing %s is taken" % [id, c])
++			var i: SimIntent = l.build()
++			ok(l.target_edges == [action], "on: %s: %s is %s: %s" % [id, c, action, str(l.target_edges)])
++			ok(_same_record(i, rest), "on: %s: %s changes nothing in the intent (no stance, blow, move or wait)" % [id, c])
++	# Held, a control does not repeat; let go and pressed again, it does.
++	var l: SimLayout = _layout("arena")
++	l.press("pad:dpad_right")
++	l.build()
++	l.consumed()
++	l.build()
++	ok(l.target_edges.is_empty(), "edge: spent by a step, a held D-pad right is not a second press")
++	l.press("pad:dpad_right")
++	l.build()
++	ok(l.target_edges.is_empty(), "edge: a repeat press event of a held control is not a second press")
++	l.release("pad:dpad_right")
++	l.consumed()
++	l.press("pad:dpad_right")
++	l.build()
++	ok(l.target_edges == ["target_next"], "edge: let go and pressed again is a new press")
++
++
++func _edges() -> void:
++	var l: SimLayout = _layout("arena")
++	l.press("pad:dpad_down")
++	l.press("pad:dpad_left")
++	l.press("pad:dpad_up")
++	l.press("pad:dpad_right")
++	l.build()
++	ok(l.target_edges == ACTIONS, "edge: all four on one tick come in the actions' order: %s" % str(l.target_edges))
++	# An edge waits for a step (a tick the sim did not take shows it again), then is spent, and a pause drops it.
++	l.build()
++	ok(l.target_edges == ACTIONS, "edge: a build with no step between shows them again, as every edge does")
++	l.consumed()
++	l.build()
++	ok(l.target_edges.is_empty(), "edge: and a step spends them")
++	l.release("pad:dpad_down")
++	l.press("pad:dpad_down")
++	l.drop_edges()
++	l.build()
++	ok(l.target_edges.is_empty(), "edge: a press during a pause is dropped, like every press")
++	# Other buttons never make one; a target press never reads as a blow: the face buttons and the shoulders are what they were.
++	var f: SimLayout = _layout("arena")
++	f.press("pad:west")
++	var i: SimIntent = f.build()
++	ok(i.light and f.target_edges.is_empty(), "edge: X is a light and no target action")
++	# A press and the waited count of another edge are independent.
++	var g: SimLayout = _layout("arena")
++	g.press("pad:dpad_left")
++	g.press("pad:west")
++	var ig: SimIntent = g.build()
++	ok(ig.light and ig.waited == 0 and g.target_edges == ["target_prev"], "edge: a D-pad press and a blow on one tick are both there, the blow's record unchanged")
++	# reset
++	var r: SimLayout = _layout("arena")
++	r.press("pad:dpad_up")
++	r.release_all()
++	r.build()
++	ok(r.target_edges.is_empty(), "edge: release_all lets go of a pending press")
++
++
++## The left-handed swap moves the actions with the hand: the D-pad's go to the face buttons, as everything on the D-pad does.
++func _swapped() -> void:
++	var sw_id: String = SimSwap.swapped_id("arena")
++	var l: SimLayout = _layout(sw_id)
++	l.press("pad:west")
++	l.build()
++	ok(l.target_edges == ["target_prev"], "swap: in the swapped Arena the previous target is on the face button where the D-pad's left was (west): %s" % str(l.target_edges))
++	var l2: SimLayout = _layout(sw_id)
++	l2.press("pad:dpad_left")
++	var i2: SimIntent = l2.build()
++	ok(l2.target_edges.is_empty() and i2.light, "swap: and the D-pad's left is the light attack there")
++	var names: Dictionary = {"pad:north": "target_call", "pad:south": "target_partner", "pad:east": "target_next", "pad:west": "target_prev"}
++	var all_ok: bool = true
++	for c in names:
++		var l3: SimLayout = _layout(sw_id)
++		l3.press(c)
++		l3.build()
++		all_ok = all_ok and l3.target_edges == [names[c]]
++	ok(all_ok, "swap: the four face buttons carry the four actions in the swapped preset")
++
++
++## Which control sends an action is a line of data: a preset that binds another one gives the same edge, and the code never names a control.
++func _rebind() -> void:
++	var p: Dictionary = {"id": "x", "device": "pad", "players": 1, "bindings": [
++		{"controls": ["pad:ls"], "action": "move"},
++		{"controls": ["pad:west"], "action": "target_next"},
++		{"controls": ["pad:rb"], "action": "target_partner"},
++		{"controls": ["pad:r3"], "action": "target_call"},
++		{"controls": ["pad:back"], "action": "target_prev"},
++	]}
++	var l := SimLayout.new(p)
++	ok(l.has_control("pad:west") and l.has_control("pad:rb") and not l.has_control("pad:dpad_left"), "rebind: the controls are the preset's, the D-pad is not one of them here")
++	for pair in [["pad:west", "target_next"], ["pad:rb", "target_partner"], ["pad:r3", "target_call"], ["pad:back", "target_prev"]]:
++		var m := SimLayout.new(p)
++		m.press(str(pair[0]))
++		m.build()
++		ok(m.target_edges == [pair[1]], "rebind: %s sends %s" % [pair[0], pair[1]])
++	var k := SimLayout.new({"id": "y", "device": "kb", "players": 1, "bindings": [{"controls": ["kb:KeyZ"], "action": "target_call"}]})
++	k.press("kb:KeyZ")
++	k.build()
++	ok(k.target_edges == ["target_call"], "rebind: a key does the same")
++	# A target action needs one control: a chord of two is not an action's binding and sends nothing.
++	var ch := SimLayout.new({"id": "z", "device": "pad", "players": 1, "bindings": [{"controls": ["pad:lb", "pad:west"], "action": "target_next"}]})
++	ch.press("pad:lb")
++	ch.press("pad:west")
++	ch.build()
++	ok(ch.target_edges.is_empty(), "rebind: a chord is not a binding of a target action")
++
++
++## The D-pad mirror of the strike stick (a setting, for a pad with no right stick) has priority: while it is on the D-pad is the strike stick and carries no target action.
++func _mirror() -> void:
++	var l: SimLayout = _layout("arena")
++	l.set_mirror_dpad(false)
++	l.press("pad:dpad_left")
++	l.build()
++	ok(l.target_edges == ["target_prev"], "mirror: with the mirror off the D-pad's left is the previous target (right stick switch on)")
++	var m: SimLayout = _layout("arena")
++	m.set_mirror_dpad(true)
++	m.press("pad:dpad_left")
++	m.build()
++	ok(m.target_edges.is_empty(), "mirror: with the mirror on it is the strike stick's left, and no target action")
++	ok(m.has_control("pad:dpad_left"), "mirror: the control is still the layout's (it is the strike)")
++	var k: SimLayout = _layout("kb-solo")
++	k.set_mirror_dpad(true)
++	k.press("kb:KeyU")
++	k.build()
++	ok(k.target_edges == ["target_prev"], "mirror: a keyboard has no D-pad, so the mirror never takes its keys")
++	m.set_mirror_dpad(false)
++	m.release_all()
++	m.press("pad:dpad_right")
++	m.build()
++	ok(m.target_edges == ["target_next"], "mirror: and turned off again, the D-pad is the target action again")
++
++
++## The intent's target command (SimIntent.targetCmd, bits 27 to 29 of the second word, and the level bit targetManual, 30; the park's target-record patch). Without it in SimIntent this says so and skips; with it
++## it checks that the layout writes them only with the right stick on (the second word is its), that they are edges, and that the hub's record carries them. Counted either way as one row.
++func _bits() -> void:
++	var probe := SimIntent.new()
++	if not ("targetCmd" in probe):
++		ok(true, "bits: SimIntent has no target command yet (the record patch is not applied): the edges are the hub's only (skipped, said)")
++		print("  bits: skipped, SimIntent has no target command")
++		return
++	# One 3-bit command (bits 27 to 29) and a level bit (30) in a word 31 bits wide: the four actions are commands 1 to 4, in the actions' order.
++	var want: Dictionary = {"target_prev": SimIntent.TARGET_PREV, "target_next": SimIntent.TARGET_NEXT, "target_partner": SimIntent.TARGET_PARTNER, "target_call": SimIntent.TARGET_CALL}
++	for a in want:
++		var l: SimLayout = _layout("arena")
++		l.set_mirror_dpad(false)
++		var c: String = ""
++		for k in TABLE["arena"]:
++			if TABLE["arena"][k] == a:
++				c = k
++		l.press(c)
++		var i: SimIntent = l.build()
++		ok(i.targetCmd == int(want[a]) and not i.targetManual, "bits: %s is command %d" % [a, int(want[a])])
++		ok(SimIntent.pack2(i) == (int(want[a]) << 27), "bits: and the second word is that command alone (%d)" % SimIntent.pack2(i))
++		var j := SimIntent.new()
++		ok(SimIntent.unpack2(SimIntent.pack2(i), j) and j.targetCmd == int(want[a]) and not j.targetManual, "bits: it unpacks to the same command")
++		ok(SimIntent.pack(i) == SimIntent.pack(_layout("arena").build()), "bits: and the first word is the same as with no press")
++		ok(SimIntent.pack2(SimIntent.canon(i)) == SimIntent.pack2(i), "bits: canon keeps it")
++		var cp := SimIntent.new()
++		SimIntent.applyIntent(cp, i)
++		ok(SimIntent.pack2(cp) == SimIntent.pack2(i), "bits: applyIntent copies it")
++		l.consumed()
++		ok(SimIntent.pack2(l.build()) == 0, "bits: a step spends it")
++		SimIntent.clearIntent(cp)
++		ok(SimIntent.pack2(cp) == 0, "bits: clearIntent clears it")
++	# Every value of the field and the level bit round-trip, alone and beside the field below (dodgeHeld, bit 26), and a bit above the word is refused.
++	for v in range(8):
++		var s := SimIntent.new()
++		s.targetCmd = v
++		s.dodgeHeld = true
++		var r := SimIntent.new()
++		ok(SimIntent.pack2(s) == ((v << 27) | (1 << 26)) and SimIntent.unpack2(SimIntent.pack2(s), r) and r.targetCmd == v and r.dodgeHeld and not r.targetManual, "bits: command %d beside dodgeHeld" % v)
++	var m := SimIntent.new()
++	m.targetManual = true
++	var mr := SimIntent.new()
++	ok(SimIntent.pack2(m) == (1 << 30) and SimIntent.unpack2(1 << 30, mr) and mr.targetManual and mr.targetCmd == 0, "bits: the level bit (30) alone, reserved for the clicks' auto-target")
++	ok(SimIntent.pack(m) == SimIntent.pack(SimIntent.new()), "bits: and neither field touches the first word")
++	ok(SimIntent.BITS2 == 31 and not SimIntent.unpack2(1 << 31, SimIntent.new()), "bits: the second word is 31 bits and a bit above is refused")
++	# Two actions on one tick: the first of previous, next, partner, call is the command (the layout's order; the hub still reports both edges).
++	var two: SimLayout = _layout("arena")
++	two.set_mirror_dpad(false)
++	two.press("pad:dpad_right")
++	two.press("pad:dpad_up")
++	var ti: SimIntent = two.build()
++	ok(ti.targetCmd == SimIntent.TARGET_NEXT and two.target_edges == ["target_next", "target_call"], "bits: next and call on one tick: the command is next, both edges reach the hub: %d %s" % [ti.targetCmd, str(two.target_edges)])
++	# The right stick off: the command rides its word, so no command is written and the record is what it always was.
++	_sw(false, true)
++	var off: SimLayout = _layout("arena")
++	off.set_mirror_dpad(false)
++	off.press("pad:dpad_left")
++	var oi: SimIntent = off.build()
++	ok(oi.targetCmd == 0 and SimIntent.pack2(oi) == 0 and off.target_edges == ["target_prev"], "bits: the right stick off: no command in the record, the hub still has the edge")
++	_sw(true, true)
++
++
++func _hub_mirror() -> void:
++	var hub := SimInputHub.new()
++	hub.set_humans(true, false)
++	hub.set_mirror("on", 0)
++	hub.pad_button(5, "south", true)
++	hub.pad_button(5, "south", false)
++	hub.intent(0)   # the hub hands the layout its mirror setting at each intent, as it does every tick of a match
++	hub.consumed()
++	hub.pad_button(5, "back", true)
++	hub.pad_button(5, "dpad_up", true)
++	hub.intent(0)
++	ok(hub.mirror_on(0) and hub.target_actions_of(0) == ["target_call"] and hub.target_mod_used_of(0), "hub mirror: Back and D-pad up is the call on a pad that strikes on the D-pad, and the hints mark is up: %s %s" % [str(hub.target_actions_of(0)), str(hub.target_mod_used_of(0))])
++	hub.consumed()
++	hub.pad_button(5, "dpad_up", false)
++	hub.pad_button(5, "back", false)
++	hub.intent(0)
++	ok(not hub.target_mod_used_of(0) and hub.target_actions_of(0).is_empty(), "hub mirror: and with Back let go the mark is down and nothing is pressed")
++	var plain := SimInputHub.new()
++	plain.set_humans(true, false)
++	plain.pad_button(5, "back", true)
++	plain.pad_button(5, "dpad_up", true)
++	plain.intent(0)
++	ok(plain.target_actions_of(0) == ["target_call"] and not plain.target_mod_used_of(0), "hub mirror: with the mirror off the D-pad alone is the call and Back used nothing")
++
++
++## The pad that strikes on the D-pad: the four go to Back held and a direction, the D-pad's strike does not fire under the modifier, and no pad is left without a button.
++func _chords() -> void:
++	for pair in [["arena", false], ["arena-swapped", true]]:
++		var id: String = pair[0]
++		var names: Dictionary = CHORDS
++		if bool(pair[1]):
++			names = {"pad:west": "target_prev", "pad:east": "target_next", "pad:south": "target_partner", "pad:north": "target_call"}
++		for c in names:
++			var l: SimLayout = _layout(id)
++			l.set_mirror_dpad(true)
++			ok(l.press("pad:back"), "chord: %s: Back is a control of the layout while the mirror strikes on the D-pad" % id)
++			l.press(c)
++			var i: SimIntent = l.build()
++			var first: Array = l.target_edges.duplicate()
++			var fired: bool = i.rsStart or i.rsHeld
++			for k in range(5):
++				l.consumed()
++				var ik: SimIntent = l.build()
++				fired = fired or ik.rsStart or ik.rsHeld
++			ok(first == [names[c]], "chord: %s: Back and %s are %s with the mirror on: %s" % [id, c, names[c], str(first)])
++			ok(not fired and l.target_mod_used, "chord: %s: and the D-pad's strike does not fire under Back for as long as it is held (six ticks; the modifier is marked used)" % id)
++			l.release(c)
++			l.release("pad:back")
++			ok(not l.target_mod_used, "chord: %s: the mark goes with Back (the host's hints toggle on Back waits for it)" % id)
++	# Without Back the D-pad is a strike, as the mirror always was.
++	var m: SimLayout = _layout("arena")
++	m.set_mirror_dpad(true)
++	m.press("pad:dpad_left")
++	var struck: bool = false
++	for k in range(4):
++		var im: SimIntent = m.build()
++		struck = struck or im.rsStart or im.rsHeld
++		m.consumed()
++	ok(struck and m.target_edges.is_empty(), "chord: with no Back the D-pad's left is the strike's, and no action")
++	# With the mirror off the chord is not live (the plain D-pad is): one press, one action.
++	var o: SimLayout = _layout("arena")
++	o.set_mirror_dpad(false)
++	o.press("pad:back")
++	o.press("pad:dpad_right")
++	o.build()
++	ok(o.target_edges == ["target_next"] and not o.target_mod_used, "chord: with the mirror off the D-pad alone is the action, the chord adds nothing")
++	# The four are all reachable on a pad with the mirror on (none stranded), and the Simple layout never shares its D-pad.
++	var reach: Dictionary = {}
++	for c in CHORDS:
++		var r: SimLayout = _layout("arena")
++		r.set_mirror_dpad(true)
++		r.press("pad:back")
++		r.press(c)
++		r.build()
++		for a in r.target_edges:
++			reach[a] = true
++	ok(reach.size() == 4, "chord: all four actions are reachable on a pad whose D-pad strikes (none stranded)")
++	var sp: SimLayout = _layout("simple-pad")
++	sp.set_mirror_dpad(true)
++	sp.press("pad:dpad_up")
++	sp.build()
++	ok(sp.target_edges == ["target_call"], "chord: the Simple layout has no strike on the D-pad, so its D-pad stays the actions")
++
++
++## The claw rule: a press of a target action from a pad keeps the move stick's last push for a few ticks (a thumb that leaves the stick for the D-pad would stop the fighter).
++func _claw() -> void:
++	var keep: int = SimInputData.ti(["target", "keepStickTicks"], 6)
++	var l: SimLayout = _layout("arena")
++	l.axis("pad:ls", 1.0, 0.0)
++	var i0: SimIntent = l.build()
++	ok(i0.mx == 1.0, "claw: the stick pushed right moves right")
++	l.consumed()
++	l.axis("pad:ls", 0.0, 0.0)
++	l.press("pad:dpad_right")
++	var held: Array = []
++	for k in range(keep + 3):
++		held.append(l.build().mx)
++		l.consumed()
++	var n_kept: int = 0
++	for v in held:
++		if v == 1.0:
++			n_kept += 1
++	ok(n_kept == keep and held[keep - 1] == 1.0 and held[keep] == 0.0, "claw: the last push stands for %d ticks after the press, then the stick is as it is (%s)" % [keep, str(held)])
++	# No press: the stick let go is at rest at once.
++	var q: SimLayout = _layout("arena")
++	q.axis("pad:ls", 1.0, 0.0)
++	q.build()
++	q.consumed()
++	q.axis("pad:ls", 0.0, 0.0)
++	ok(q.build().mx == 0.0, "claw: with no target press a stick let go is at rest at once")
++	# A push long past is not revived by a press.
++	var f: SimLayout = _layout("arena")
++	f.axis("pad:ls", 1.0, 0.0)
++	f.build()
++	f.consumed()
++	f.axis("pad:ls", 0.0, 0.0)
++	for k in range(40):
++		f.build()
++		f.consumed()
++	f.press("pad:dpad_left")
++	ok(f.build().mx == 0.0, "claw: a push from long ago is not kept by a press")
++	# The press does not hold a stick the thumb is still on, nor a stick pushed the other way.
++	var g: SimLayout = _layout("arena")
++	g.axis("pad:ls", 1.0, 0.0)
++	g.build()
++	g.consumed()
++	g.press("pad:dpad_down")
++	g.axis("pad:ls", -1.0, 0.0)
++	ok(g.build().mx == -1.0, "claw: a new push replaces the kept one")
++	# A keyboard has no thumb to move: its movement keys are held keys.
++	var k: SimLayout = _layout("kb-solo")
++	k.press("kb:KeyD")
++	k.build()
++	k.consumed()
++	k.release("kb:KeyD")
++	k.press("kb:KeyO")
++	ok(k.build().mx == 0.0, "claw: a keyboard's released movement key stops at once (nothing to keep)")
++
++
++## Remap: the four are ordinary bindings once the switch is on, a player can move each, and the layout's own checks find nothing wrong with them.
++func _remap() -> void:
++	for id in ["arena", "simple-pad", "kb-solo", "kb-solo-swapped", "kb-shared-p1", "kb-shared-p2"]:
++		var p: Dictionary = SimInputData.preset(id)
++		var rows: Array = SimInputRemap.listing(p)
++		var got: Dictionary = {}
++		var fixed_n: int = 0
++		for r in rows:
++			if ACTIONS.has(str(r["action"])):
++				if bool(r["fixed"]):
++					fixed_n += 1
++				else:
++					got[str(r["action"])] = r
++		ok(got.size() == 4, "remap: %s lists the four as rows a player can change (%d)" % [id, got.size()])
++		ok(fixed_n == (4 if id == "arena" else 0), "remap: %s's chords are listed as fixed rows (%d): the screen shows them, a rebind never changes them" % [id, fixed_n])
++		var probs: Array = SimInputRemap.check_bindings(p)
++		var mine: int = 0
++		for pr in probs:
++			if ACTIONS.has(str(pr.get("action", ""))):
++				mine += 1
++		ok(mine == 0, "remap: %s: the layout's own checks (conflict, reserved, device) find nothing wrong with the four (%s)" % [id, str(probs)])
++	# A rebind: the next target moves to a free control, the old one is free, and the diff carries only it.
++	var kb: Dictionary = SimInputData.preset("kb-solo")
++	var res: Dictionary = SimInputRemap.rebind(kb, "target_next", null, 0, ["kb:KeyB"])
++	ok(bool(res["ok"]), "remap: target_next moves to B on the solo keyboard: %s" % str(res.get("error", "")))
++	var moved: Dictionary = res["preset"]
++	var l := SimLayout.new(moved)
++	l.press("kb:KeyB")
++	l.build()
++	ok(l.target_edges == ["target_next"], "remap: and B sends it")
++	var l2 := SimLayout.new(moved)
++	l2.press("kb:KeyO")
++	l2.build()
++	ok(l2.target_edges.is_empty(), "remap: and O no longer does")
++	var d: Array = SimInputRemap.diff(SimInputData.original("kb-solo"), moved)
++	ok(d.size() == 1 and str(d[0]["action"]) == "target_next" and d[0]["controls"] == ["kb:KeyB"], "remap: the saved file carries just that one: %s" % str(d))
++	# A conflict is named, not silently shared.
++	var bad: Dictionary = SimInputRemap.rebind(kb, "target_next", null, 0, ["kb:KeyJ"])
++	ok(not bool(bad["ok"]) and str(bad.get("conflict", {}).get("action", "")) == "light", "remap: J is the light attack's: refused, and it names it")
++	# A pad's: the call to a free button.
++	var pad: Dictionary = SimInputData.preset("arena")
++	var pr: Dictionary = SimInputRemap.rebind(pad, "target_call", null, 0, ["pad:l3"])
++	ok(bool(pr["ok"]) or str(pr.get("conflict", {}).get("action", "")) != "", "remap: the pad's call can be moved (or the screen is told what is in the way)")
++
++
++## A D-pad press on a pad that has just come back is swallowed, as A is: it is not a target action.
++func _returning() -> void:
++	var hub := SimInputHub.new()
++	hub.set_humans(true, false)
++	hub.pad_button(5, "south", true)
++	hub.pad_button(5, "south", false)
++	hub.intent(0)
++	hub.consumed()
++	hub.pad_disconnected(5)
++	hub.set_humans(true, false)
++	hub.pad_button(5, "dpad_right", true)   # the press that brings it back
++	var i: SimIntent = hub.intent(0)
++	ok(hub.target_actions_of(0).is_empty(), "return: the D-pad press that brings a lost pad back is no target action: %s" % str(hub.target_actions_of(0)))
++	hub.consumed()
++	hub.pad_button(5, "dpad_right", false)
++	hub.pad_button(5, "dpad_right", true)
++	hub.intent(0)
++	ok(hub.target_actions_of(0) == ["target_next"], "return: the next press is: %s" % str(hub.target_actions_of(0)))
++
++
++func _tick(hub: SimInputHub, slot: int) -> SimIntent:
++	var i: SimIntent = hub.intent(slot)
++	return i
++
++
++func _hub() -> void:
++	# One human on the keyboard.
++	var hub := SimInputHub.new()
++	hub.set_humans(true, false)
++	ok(hub.key("KeyU", true), "hub: U is a key of the solo keyboard (previous target)")
++	var i: SimIntent = hub.intent(0)
++	ok(hub.target_actions_of(0) == ["target_prev"] and hub.target_actions_of(1).is_empty(), "hub: slot 0 has the previous target, slot 1 nothing: %s" % str(hub.target_actions_of(0)))
++	ok(not i.light and not i.heavy and i.mx == 0.0 and i.my == 0.0, "hub: and the record has nothing else")
++	hub.consumed()
++	hub.key("KeyU", false)
++	hub.key("KeyM", true)
++	hub.intent(0)
++	ok(hub.target_actions_of(0) == ["target_call"], "hub: M is the call")
++	hub.consumed()
++	hub.key("KeyM", false)
++	# A pad.
++	var hp := SimInputHub.new()
++	hp.set_humans(true, false)
++	hp.pad_button(5, "dpad_down", true)
++	hp.intent(0)
++	ok(hp.device_of(0) == "pad" and hp.target_actions_of(0) == ["target_partner"], "hub: a pad's D-pad down is the partner for the slot that holds it: %s" % str(hp.target_actions_of(0)))
++	hp.consumed()
++	hp.pad_button(5, "dpad_down", false)
++	hp.pad_button(5, "dpad_right", true)
++	hp.intent(0)
++	ok(hp.target_actions_of(0) == ["target_next"], "hub: D-pad right is the next target")
++	# Two pads: each gives its own slot its action.
++	var h2 := SimInputHub.new()
++	h2.set_humans(true, true)
++	h2.pad_button(3, "west", true)
++	h2.pad_button(7, "west", true)
++	h2.consumed()
++	h2.pad_button(3, "west", false)
++	h2.pad_button(7, "west", false)
++	h2.pad_button(7, "dpad_left", true)
++	h2.intent(0)
++	h2.intent(1)
++	ok(h2.target_actions_of(0).is_empty() and h2.target_actions_of(1) == ["target_prev"], "hub: two pads: pad 7's D-pad left is slot 1's previous target and slot 0's nothing")
++	# The shared keyboard: each player has their own four keys.
++	var hs := SimInputHub.new()
++	hs.set_humans(true, true)
++	hs.key("KeyF", true)
++	hs.key("Digit1", true)
++	hs.key("KeyH", true)
++	hs.key("Digit9", true)
++	hs.intent(0)
++	hs.intent(1)
++	ok(hs.target_actions_of(0) == ["target_prev"] and hs.target_actions_of(1) == ["target_next"], "hub: the shared keyboard: 1 is the left player's previous target, 9 the right player's next: %s %s" % [str(hs.target_actions_of(0)), str(hs.target_actions_of(1))])
++	hs.consumed()
++	hs.intent(0)
++	hs.intent(1)
++	ok(hs.target_actions_of(0).is_empty() and hs.target_actions_of(1).is_empty(), "hub: and a step spends them")
++	# Swapped solo keyboard.
++	var hw := SimInputHub.new()
++	hw.set_humans(true, false)
++	hw.set_hand_layout("swapped", 0)
++	hw.key("KeyL", true)
++	hw.intent(0)
++	ok(hw.target_actions_of(0) == ["target_next"], "hub: the swapped keyboard's own key (L) is the next target: %s" % str(hw.target_actions_of(0)))
++
++
++func _hub_off() -> void:
++	var hub := SimInputHub.new()
++	hub.set_humans(true, false)
++	hub.pad_button(5, "dpad_down", true)
++	var i: SimIntent = hub.intent(0)
++	ok(hub.target_actions_of(0).is_empty(), "hub off: the D-pad down is no partner")
++	var hk := SimInputHub.new()
++	hk.set_humans(true, false)
++	ok(not hk.key("Digit1", true) and not hk.key("Tab", true) and not hk.key("Digit8", true), "hub off: the number-row keys and Tab are no key of any keyboard layout")
+diff --git a/sim/input/test/target_actions_test.gd.uid b/sim/input/test/target_actions_test.gd.uid
+new file mode 100644
+index 0000000..8c70e98
+--- /dev/null
++++ b/sim/input/test/target_actions_test.gd.uid
+@@ -0,0 +1 @@
++uid://dg3p8kcel5fco

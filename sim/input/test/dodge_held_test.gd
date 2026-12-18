@@ -47,7 +47,7 @@ func _pad(swapped: bool = false) -> SimLayout:
 
 
 func _word() -> void:
-	ok(SimIntent.BITS2 == 27, "word: the second word is 27 bits")
+	ok(SimIntent.BITS2 == 31, "word: the second word is 31 bits")
 	var i := SimIntent.new()
 	i.dodgeHeld = true
 	var p: int = SimIntent.pack2(i)

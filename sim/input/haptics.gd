@@ -261,6 +261,9 @@ const TARGET_GAP_TICKS: int = 30
 const TARGET_GAP_UNCAUSED_TICKS: int = 15
 const TARGET_WINDOW_TICKS: int = 60
 const TARGET_MOST_IN_WINDOW: int = 2
+## A change the player chose (the D-pad's previous or next target; the cue horde_target, text "step"): every one is answered, so it is rationed far more lightly than the unchosen ones above.
+const STEP_GAP_TICKS: int = 8
+const STEP_MOST_IN_WINDOW: int = 4
 const HORDE_LUNGE_MIN_BH: int = 3
 const MAX_STEPS: int = 4
 const MAX_AT_MS: int = 1000
@@ -376,6 +379,7 @@ const REFUSALS: Dictionary = {
 	"too_close": {"word": "Too close", "owner": "encounter", "what": "a quick RB flick in a brawl: the heavy blast can't go in an exchange he is in (stick_refused source close)"},
 	"cooling": {"word": "Cooling", "owner": "encounter", "what": "the stick's beam met the signature's wait (stick_refused source cooling)"},
 	"soon": {"word": "Soon", "owner": "encounter", "what": "the beam is waiting for its target to be free to act, up to maxWaitTicks (stick_refused source soon)"},
+	"no_target": {"word": "No one else", "owner": "encounter", "what": "a previous or next target press with nobody else to switch to (press_refused, source no_target): the existing refusal knock, and the fighter's turn is the answer to every press that did switch"},
 	"horde_sig": {"word": "Not now", "owner": "encounter", "what": "the signature, or the stick's beam, pressed in a horde match: refused in its first size (press_refused, or stick_refused, source horde_sig)"},
 	"horde_grab": {"word": "Not now", "owner": "encounter", "what": "the grab pressed in a horde match: refused in its first size (press_refused, source horde_grab)"},
 	"other": {"word": "Not now", "owner": "controls", "what": "a refusal whose text this table does not know"},
@@ -491,10 +495,12 @@ static func charge_lost_requests(e) -> Array:
 ## gapUncausedTicks (15) of the last; never more than mostInWindow (2) in any windowTicks (60). Counted only when it plays. A tap not played still had its body cue; this is only ever the back-up.
 ## The only state is each player's last taps, so a tick that runs backwards (a new match) starts them fresh: presentation only, never read by the sim.
 static var _tap_ticks: Array = [[], []]
+static var _step_ticks: Array = [[], []]   # the same for the changes the player chose: counted apart, so a run of presses never uses the unchosen changes' budget, nor they the presses'
 
 
 static func reset_target_state() -> void:
 	_tap_ticks = [[], []]
+	_step_ticks = [[], []]
 
 
 ## Each player's Target tap setting (UI's options target_tap and target_tap_p2: off, soft, medium, strong; medium until told). The host's option change reaches it through SimInputHub.set_tap_level. A setting, not match state:
@@ -525,7 +531,10 @@ static func target_tap_requests(e) -> Array:
 	var had: bool = f.size() > 1 and f[1] == "1"
 	var own: bool = f.size() > 2 and f[2] == "1"
 	var uncaused: bool = false
+	var chosen: bool = false
 	match String(e.text):
+		"step":
+			chosen = true   # D-pad previous or next that moved the target: the player asked for it, so no `had` or `own` condition
 		"point", "press":
 			if not had:
 				return []
@@ -536,7 +545,7 @@ static func target_tap_requests(e) -> Array:
 		_:
 			return []
 	var now: int = int(e.tick)
-	var played: Array = _tap_ticks[slot]
+	var played: Array = _step_ticks[slot] if chosen else _tap_ticks[slot]
 	if not played.is_empty() and int(played.back()) > now:
 		played = []   # the tick went backwards: a new match
 	var window: int = SimInputData.ti(["haptics", "targetTap", "windowTicks"], TARGET_WINDOW_TICKS)
@@ -544,13 +553,20 @@ static func target_tap_requests(e) -> Array:
 	for t in played:
 		if now - int(t) < window:
 			keep.append(int(t))
-	var gap: int = SimInputData.ti(["haptics", "targetTap", "gapUncausedTicks" if uncaused else "gapTicks"], TARGET_GAP_UNCAUSED_TICKS if uncaused else TARGET_GAP_TICKS)
+	var gap: int = SimInputData.ti(["haptics", "targetTap", "chosen", "gapTicks"], STEP_GAP_TICKS) if chosen else SimInputData.ti(["haptics", "targetTap", "gapUncausedTicks" if uncaused else "gapTicks"], TARGET_GAP_UNCAUSED_TICKS if uncaused else TARGET_GAP_TICKS)
+	var most: int = SimInputData.ti(["haptics", "targetTap", "chosen", "mostInWindow"], STEP_MOST_IN_WINDOW) if chosen else SimInputData.ti(["haptics", "targetTap", "mostInWindow"], TARGET_MOST_IN_WINDOW)
 	var last: int = int(keep.back()) if not keep.is_empty() else -1000000
-	if now - last < gap or keep.size() >= SimInputData.ti(["haptics", "targetTap", "mostInWindow"], TARGET_MOST_IN_WINDOW):
-		_tap_ticks[slot] = keep
+	if now - last < gap or keep.size() >= most:
+		if chosen:
+			_step_ticks[slot] = keep
+		else:
+			_tap_ticks[slot] = keep
 		return []
 	keep.append(now)
-	_tap_ticks[slot] = keep
+	if chosen:
+		_step_ticks[slot] = keep
+	else:
+		_tap_ticks[slot] = keep
 	return [{"slot": slot, "kind": String(TAP_KINDS.get(str(_tap_level[slot]), "target_tap")), "scale": 1.0}]
 
 

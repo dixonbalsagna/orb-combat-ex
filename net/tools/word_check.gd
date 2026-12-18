@@ -112,15 +112,15 @@ func wire() -> void:
 	var da = NetTransport.decode(NetTransport.encode(withAi))
 	ok(da != null and da.words == withW.words and da.ai == [[1, 44]], "words and a takeover in one packet")
 	var high: PackedByteArray = b.duplicate()
-	high[1 + 1 + 4 + 4 + 4 + 1 + 16 + 4 + 3] = 0x08   # the second word's top byte: bit 27
-	ok(NetTransport.decode(high) == null, "a word past 27 bits on the wire is refused")
+	high[1 + 1 + 4 + 4 + 4 + 1 + 16 + 4 + 3] = 0x80   # the second word's top byte: bit 31
+	ok(NetTransport.decode(high) == null, "a word past 31 bits on the wire is refused")
 	ok(NetTransport.decode(b.slice(0, b.size() - 30)) == null, "a truncated kind 3 packet is refused")
 	var kind1: PackedByteArray = b.duplicate()
 	kind1[0] = 1
 	ok(NetTransport.decode(kind1) == null, "kind 1 with kind 3's body is refused")
 	var over: Dictionary = pk.duplicate()
 	over["words"] = PackedInt32Array([0, 1 << SimIntent.BITS2])
-	ok(NetTransport.encode(over)[0] == 2, "a word past 27 bits isn't a game packet")
+	ok(NetTransport.encode(over)[0] == 2, "a word past 31 bits isn't a game packet")
 	var short: Dictionary = pk.duplicate()
 	short["words"] = PackedInt32Array([1])
 	ok(NetTransport.encode(short)[0] == 2, "words and inputs of different lengths aren't a game packet")
@@ -141,8 +141,10 @@ func prediction() -> void:
 	i.rsLag = 15
 	i.brace = true
 	i.braceDir = 4
+	i.targetCmd = 7
+	i.targetManual = true
 	var all: int = SimIntent.pack2(i)
-	ok(all == (1 << SimIntent.BITS2) - 1 or all == held | 2 | 4 | 8 | (15 << 18) | (1 << 22) | (4 << 23), "every field of the word is set here, so a new one would show")
+	ok(all == (1 << SimIntent.BITS2) - 1 or all == held | 2 | 4 | 8 | (15 << 18) | (1 << 22) | (4 << 23) | (7 << 27) | (1 << 30), "every field of the word is set here, so a new one would show")
 	ok(NetSession.predictWord(all) == held, "a prediction drops every edge")
 	i.rsHeld = false
 	ok(NetSession.predictWord(SimIntent.pack2(i)) == 0, "after a throw's last tick, the next is 0")

@@ -44,7 +44,7 @@ static func mirror_preset(p: Dictionary) -> Dictionary:
 	var out: Dictionary = p.duplicate(true)
 	if str(out.get("device", "")) != "pad":
 		return out
-	for key in ["bindings", "strikeBindings"]:
+	for key in ["bindings", "strikeBindings", "targetBindings"]:
 		for b in out.get(key, []):
 			var cs: Array = []
 			for c in b["controls"]:

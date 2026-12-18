@@ -316,6 +316,15 @@
                 "strong": {"type": "object", "additionalProperties": false, "properties": {"strong": {"type": "number", "minimum": 0.15, "maximum": 0.33}, "ms": {"type": "integer", "minimum": 20, "maximum": 59}}}
               }
             },
+            "chosen": {
+              "type": "object",
+              "description": "The same two limits for a change the player chose (the D-pad's previous or next target, the cue horde_target text step): a player gets at most one in gapTicks (8) and never more than mostInWindow (4) in any windowTicks (60), counted apart from the unchosen ones.",
+              "additionalProperties": false,
+              "properties": {
+                "gapTicks": {"type": "integer", "minimum": 1, "maximum": 600},
+                "mostInWindow": {"type": "integer", "minimum": 1, "maximum": 20}
+              }
+            },
             "gapTicks": {"type": "integer", "minimum": 1, "maximum": 600},
             "gapUncausedTicks": {"type": "integer", "minimum": 1, "maximum": 600},
             "windowTicks": {"type": "integer", "minimum": 1, "maximum": 3600},
@@ -1068,6 +1077,10 @@
           "type": "boolean",
           "description": "A change of target that could surprise the player is one small tap on the low motor of the pad of the player whose target changed (docs/controls/target-tap.md; the target spec's step 2): a point or a press from one enemy to another and a fall someone else made, never a point or a press from nobody, an own fall, a leash or an escape. Needs the director's target switch (data/director/interrupts.json target.enabled), which sends the cue. Independent of the other haptic switches. Off."
         },
+        "targetActions": {
+          "type": "boolean",
+          "description": "The four target actions (previous target, next target, partner, call) are bound: each preset's targetBindings (the D-pad on a pad, keys on the keyboards) are joined to its bindings, and a press of one is an edge the hub reports (SimInputHub.target_actions_of). The D-pad mirror of the strike stick keeps its priority. The input record carries a press as a 3-bit command (SimIntent.targetCmd) only once the park's target-record patch is in, and nothing in the sim reads it yet (docs/controls/target-actions.md). Off."
+        },
         "hapticStages": {
           "type": "boolean",
           "description": "The charge rumble from the director's stages (docs/controls/stage-pulses.md; needs hapticLadder and rightStick): a pulse at every stage of Encounter's stick_stage cue (a base fighter's two stages are two pulses, the last the thud), and the hub's own three rungs step aside. Flip with beam-move and strike-stages: with them off no cue comes and a hold is silent. Off."
@@ -1621,6 +1634,15 @@
       "patternProperties": {
         "^_": true
       }
+    },
+    "target": {
+      "type": "object",
+      "description": "The four target actions (switches.targetActions; docs/controls/target-actions.md).",
+      "properties": {
+        "keepStickTicks": {"type": "integer", "minimum": 0, "maximum": 30, "description": "A press of a target action from a pad keeps the move stick last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter) (6)."}
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^_": true}
     },
     "hitstopTicks": {
       "type": "object",

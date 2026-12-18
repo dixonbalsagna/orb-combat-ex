@@ -107,6 +107,18 @@ var mirror_dpad: bool = false       # the D-pad mirror of the strike stick (a se
 var _strike: SimStrikeRead
 var _law: SimStrikeLaw
 var _left: SimLeftHand
+## The target actions (switches.targetActions, off; docs/controls/target-actions.md): previous target, next target, partner and call. A press of a control a preset binds to one is an edge of the action,
+## held in `_tedge` until a step takes it and read by the hub as `target_edges` after build(). Nothing in the layout or the code that reads it knows which control it was: the binding is data.
+const TARGET_ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call"]
+var _target_single: Dictionary = {}    # control -> its target action (one control each)
+var _target_chords: Array = []         # [{controls, action}]: a target action on two controls held together (the D-pad mirror's stand-in: Back and a direction); live only while the mirror is on
+var _target_mods: Dictionary = {}      # the first control of a target chord (Back) -> true: held, it keeps the D-pad's strike from firing while the mirror is on
+var target_mod_used: bool = false      # a target chord fired since its modifier (Back) went down: the host's hints toggle on Back waits for this to be false when it comes up (docs/controls/target-actions.md)
+var _push_last: Vector2 = Vector2.ZERO # the move stick's last push beyond the dead zone, and when (the claw rule: a press of a target action keeps it)
+var _push_tick: int = -1000
+var _target_keep_until: int = -1       # build count up to which a kept push stands (switches.targetActions; data `target.keepStickTicks`)
+var _tedge: Dictionary = {}            # action -> true: pressed since the last consumed step
+var target_edges: Array = []           # the target actions pressed, as of the last build() (TARGET_ACTIONS order); [] while the switch is off
 var _strike_control: String = ""    # the pad's strike stick
 var _strike_keys: Array = []        # four controls, up left down right: the keyboard's arrow keys
 var _mirror_keys: Array = []        # four controls, up left down right: the pad's D-pad mirror
@@ -217,6 +229,9 @@ func set_preset(p: Dictionary) -> void:
 	_hold_attack.clear()
 	_transform_single.clear()
 	_tog_action.clear()
+	_target_single.clear()
+	_target_chords.clear()
+	_target_mods.clear()
 	_strike_control = ""
 	_strike_keys = []
 	_mirror_keys = []
@@ -249,6 +264,13 @@ func set_preset(p: Dictionary) -> void:
 			continue
 		if action == "pause" or action == "hints":
 			continue   # the host's, not the sim's
+		if TARGET_ACTIONS.has(action):
+			if controls.size() == 1:
+				_target_single[str(controls[0])] = action   # a press of this control is the action's edge (never a stance, a blow or a move)
+			elif controls.size() == 2:
+				_target_chords.append({"controls": controls.duplicate(), "action": action})   # a modifier held and a control pressed: live only while the D-pad mirror has the D-pad
+				_target_mods[str(controls[0])] = true
+			continue
 		if action == "strike":
 			if b.has("axis") and controls.size() == 4:
 				_strike_keys = controls.duplicate()
@@ -280,12 +302,41 @@ func set_preset(p: Dictionary) -> void:
 
 ## Whether a control is bound in this preset (the hub uses it to see which device is talking).
 func has_control(c: String) -> bool:
-	if _single.has(c) or c == _stick_control or _keys_move.has(c):
+	if _single.has(c) or c == _stick_control or _keys_move.has(c) or _target_live(c) or _target_mods.has(c):
 		return true
+	if _target_chord_on():
+		for tc in _target_chords:
+			if tc["controls"].has(c):
+				return true
 	if rs_on and (c == _strike_control or c == _strike_key or c == _brace_key or _strike_keys.has(c) or _mirror_keys.has(c)):
 		return true
 	for ch in _chords:
 		if ch["controls"].has(c):
+			return true
+	return false
+
+
+## A target action pressed from a pad: the thumb has left the move stick for the D-pad, so the stick's last push stands for target.keepStickTicks builds (the claw rule, for every grip; a keyboard has no thumb to move).
+func _target_kept(c: String) -> void:
+	if c.begins_with("pad:") and _stick_control != "":
+		_target_keep_until = tick + SimInputData.ti(["target", "keepStickTicks"], 6)
+
+
+## A control that carries a target action now. The D-pad mirror of the strike stick keeps its priority (a setting; docs/controls/target-actions.md): while it is on, the D-pad is the strike stick and carries no target action.
+func _target_live(c: String) -> bool:
+	return _target_single.has(c) and not (rs_on and mirror_dpad and _mirror_keys.has(c))
+
+
+## The mirror has the D-pad: a pad that strikes on the D-pad (a setting; docs/controls/target-actions.md) gives the four actions to a chord instead, the pad's Back button held and a direction.
+func _target_chord_on() -> bool:
+	return rs_on and mirror_dpad and not _target_chords.is_empty()
+
+
+func _target_mod_down() -> bool:
+	if not _target_chord_on():
+		return false
+	for m in _target_mods:
+		if _down.get(m, false):
 			return true
 	return false
 
@@ -297,6 +348,12 @@ func release_all() -> void:
 	_press_tick.clear()
 	_held.clear()
 	_aedge.clear()
+	_tedge.clear()
+	target_edges = []
+	target_mod_used = false
+	_target_keep_until = -1
+	_push_last = Vector2.ZERO
+	_push_tick = -1000
 	_special_edge = 0
 	_stick = Vector2.ZERO
 	_rs = Vector2.ZERO
@@ -511,6 +568,15 @@ func _real_press(c: String) -> bool:
 	_down[c] = true
 	_press_tick[c] = tick
 	_chorded.erase(c)
+	if _target_live(c):
+		_tedge[str(_target_single[c])] = true
+		_target_kept(c)
+	if _target_chord_on():
+		for tc in _target_chords:
+			if tc["controls"].has(c) and _down.get(str(tc["controls"][0]), false) and _down.get(str(tc["controls"][1]), false) and str(tc["controls"][1]) == c:
+				_tedge[str(tc["action"])] = true
+				target_mod_used = true
+				_target_kept(c)
 	if _single.has(c):
 		var power_layer: bool = _is_down("power") or _armed.has(SimStance.CHARGING)   # the layer IS the charging stance, held or armed
 		var took_layer: bool = false
@@ -547,6 +613,8 @@ func _real_release(c: String) -> void:
 	if not _down.get(c, false):
 		return
 	_down[c] = false
+	if _target_mods.has(c):
+		target_mod_used = false
 	_up_tick[c] = tick
 	if _as.get(c, "") == "base" and _single.has(c):
 		for b in _single[c]:
@@ -883,8 +951,14 @@ func build() -> SimIntent:
 	var i := SimIntent.new()
 	# Move: a pad stick through the dead zone and the per-axis gate; keys as +-1, as the keyboard always was.
 	if _stick_control != "":
-		i.mx = _axis_value(_stick.x)
-		i.my = _axis_value(_stick.y)
+		var st: Vector2 = _stick
+		if _axis_value(st.x) != 0.0 or _axis_value(st.y) != 0.0:
+			_push_last = st
+			_push_tick = tick
+		elif tick <= _target_keep_until and tick - _push_tick <= 2 * maxi(1, SimInputData.ti(["target", "keepStickTicks"], 6)):
+			st = _push_last   # the thumb left the stick for the D-pad: the last push stands a few ticks (the claw rule)
+		i.mx = _axis_value(st.x)
+		i.my = _axis_value(st.y)
 	elif _keys_move.size() == 4:
 		i.my = (1.0 if _down.get(_keys_move[0], false) else 0.0) - (1.0 if _down.get(_keys_move[2], false) else 0.0)
 		i.mx = (1.0 if _down.get(_keys_move[3], false) else 0.0) - (1.0 if _down.get(_keys_move[1], false) else 0.0)
@@ -1026,6 +1100,12 @@ func build() -> SimIntent:
 		i.dash = sprinting or tick <= _lunge_until
 	i.charge = channel
 	i.stance = -1.0
+	target_edges = []
+	for a in TARGET_ACTIONS:
+		if _tedge.has(a):
+			target_edges.append(a)
+	if SimInputData.right_stick_on() and not target_edges.is_empty():   # the command rides the second word, which is the right stick's: with it off the record is what it always was
+		i.targetCmd = TARGET_ACTIONS.find(target_edges[0]) + SimIntent.TARGET_PREV   # two on one tick: the first of previous, next, partner, call
 	return i
 
 
@@ -1155,8 +1235,8 @@ func _strike_vector() -> Array:
 	var pressed: bool = false
 	if _strike_control != "":
 		v = _rs
-	if _strike.deflection(v.x, v.y) <= 0.0 and mirror_dpad and not _mirror_keys.is_empty():
-		v = _dir_of(_mirror_keys)
+	if _strike.deflection(v.x, v.y) <= 0.0 and mirror_dpad and not _mirror_keys.is_empty() and not _target_mod_down():
+		v = _dir_of(_mirror_keys)   # (with the target modifier held, the D-pad's directions are the four actions, not a strike)
 	if _strike.deflection(v.x, v.y) <= 0.0 and not _strike_keys.is_empty():
 		v = _dir_of(_strike_keys)
 	if _strike_key != "" and _down.get(_strike_key, false):
@@ -1354,6 +1434,7 @@ func _clear_edges() -> void:
 		_strike.clear_edges()
 	_wound.clear()
 	_aedge.clear()
+	_tedge.clear()
 	_special_edge = 0
 	_edge_t0 = -1
 	_lunge_seen = false

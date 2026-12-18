@@ -16,7 +16,15 @@ const VERSION: int = 4
 ## pack(): bit widths, least significant first.
 const BITS: int = 53
 ## pack2(): the second word's width.
-const BITS2: int = 27
+const BITS2: int = 31
+## The target command (pack2 bits 27 to 29): one edge a tick, as the layout read it (switches.targetActions with rightStick; docs/controls/target-actions.md). 5 is the clicks' "nearest" and 6 and 7 are held for the sim, all
+## unwritten until the clicks are built (docs/controls/stick-click-targeting.md): the word is widened once, now, so a later layout never changes its width again.
+const TARGET_NONE: int = 0
+const TARGET_PREV: int = 1
+const TARGET_NEXT: int = 2
+const TARGET_PARTNER: int = 3
+const TARGET_CALL: int = 4
+const TARGET_NEAREST: int = 5
 
 var mx: float = 0.0          # the stick, -1 to 1; canonical values are k / 127 (canon())
 var my: float = 0.0
@@ -64,6 +72,8 @@ var rsAim: int = 0           # the stick's sector now, 0 to 31 (the beam's sweep
 var rsLag: int = 0           # 0 to 15: ticks the oldest strike edge waited, because the sim was frozen
 var brace: bool = false      # edge: LB and a left flick set a read (the old v2 read, on the left thumb)
 var braceDir: int = 0        # which read: 1 up (his heavy), 2 down (his flurry), 3 and 4 the two sides (his grab / his shot, by facing)
+var targetCmd: int = 0       # edge, 0 to 7: the target action pressed this tick (TARGET_*; bits 27 to 29); two at once, the first of previous, next, partner, call
+var targetManual: bool = false   # held (bit 30): auto-targeting is off for this player. Reserved for the stick clicks: nothing writes it yet, and the sim reads nothing of either
 var dodgeHeld: bool = false  # held: the dodge control (LT) is physically down this tick (switches.dodgeHeld, off); the flight strike's take-back needs LT still held at the face press (Game Design, playable-build.md section 1)
 # Today's fields, until I3:
 var dash: bool = false
@@ -117,6 +127,8 @@ static func clear2(i: SimIntent) -> void:
 	i.brace = false
 	i.braceDir = 0
 	i.dodgeHeld = false
+	i.targetCmd = 0
+	i.targetManual = false
 
 
 ## Overwrite every field of dst from src, as humanInput overwrote f.in for a human fighter.
@@ -160,6 +172,8 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
 	dst.brace = src.brace
 	dst.braceDir = src.braceDir
 	dst.dodgeHeld = src.dodgeHeld
+	dst.targetCmd = src.targetCmd
+	dst.targetManual = src.targetManual
 
 
 ## The whole record as one integer (53 bits; the sim keeps it as one integer and only the replay's JSON splits it): mx and my as 8 bits each (k + 127 for k / 127), mode + 1 in
@@ -242,8 +256,8 @@ static func unpack(p: int) -> SimIntent:
 	return i
 
 
-## The second word as one integer (27 bits): rsHeld, rsStart, rsRelease, rsCancel in bits 0 to 3, rsDir in 4 to 6, rsLevel in 7 and 8, rsMask in
-## 9 to 12, rsAim in 13 to 17, rsLag in 18 to 21, brace in 22, braceDir in 23 to 25, dodgeHeld in 26. 0 for a record with none of it, which is every record while
+## The second word as one integer (31 bits): rsHeld, rsStart, rsRelease, rsCancel in bits 0 to 3, rsDir in 4 to 6, rsLevel in 7 and 8, rsMask in
+## 9 to 12, rsAim in 13 to 17, rsLag in 18 to 21, brace in 22, braceDir in 23 to 25, dodgeHeld in 26, targetCmd in 27 to 29, targetManual in 30. 0 for a record with none of it, which is every record while
 ## switches.rightStick is off.
 static func pack2(i: SimIntent) -> int:
 	var p: int = 0
@@ -265,6 +279,9 @@ static func pack2(i: SimIntent) -> int:
 	p |= clampi(i.braceDir, 0, 4) << 23
 	if i.dodgeHeld:
 		p |= 1 << 26
+	p |= clampi(i.targetCmd, 0, 7) << 27
+	if i.targetManual:
+		p |= 1 << 30
 	return p
 
 
@@ -288,6 +305,8 @@ static func unpack2(p: int, i: SimIntent) -> bool:
 	i.brace = ((p >> 22) & 1) != 0
 	i.braceDir = bd
 	i.dodgeHeld = ((p >> 26) & 1) != 0
+	i.targetCmd = (p >> 27) & 7
+	i.targetManual = ((p >> 30) & 1) != 0
 	return true
 
 

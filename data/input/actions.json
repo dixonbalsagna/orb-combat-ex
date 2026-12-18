@@ -144,6 +144,22 @@
       "value": 2
     },
     {
+      "id": "target_prev",
+      "kind": "press"
+    },
+    {
+      "id": "target_next",
+      "kind": "press"
+    },
+    {
+      "id": "target_partner",
+      "kind": "press"
+    },
+    {
+      "id": "target_call",
+      "kind": "press"
+    },
+    {
       "id": "pause",
       "kind": "system"
     },

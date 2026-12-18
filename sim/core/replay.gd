@@ -15,7 +15,7 @@ extends RefCounted
 ##                integer for the whole record, written as two numbers (split: its low 32 bits, and the bits above
 ##                them), because a JSON number is exact only below 2^53 and the record may grow past that. Both are null
 ##                for no intent. With switches.rightStick on, an entry whose second word is not 0 carries it as a fifth number
-##                (SimIntent.pack2, 27 bits), and the header's data says the switch was on. Off, no entry has one.
+##                (SimIntent.pack2, 31 bits), and the header's data says the switch was on. Off, no entry has one.
 ##   toggles      [tick, slot]: toggleAI before that tick
 ##   checkpoints  [tick, gameplay hash] every CHECK_EVERY ticks; final: the gameplay hash at the end
 ## Intents, not raw keys, are recorded, so a replay does not depend on the key mapping or the layout. The recorder steps

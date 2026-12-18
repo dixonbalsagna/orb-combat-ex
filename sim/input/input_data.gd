@@ -309,7 +309,7 @@ static func haptic_impact_on() -> bool:
 ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
 static func pin_switches_off() -> void:
 	var sw: Dictionary = timing.get("switches", {})
-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget"]:
+	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions"]:
 		sw[k] = false
 	timing["switches"] = sw
 	clear_overrides()
@@ -320,6 +320,23 @@ static func pin_switches_off() -> void:
 ## not the zero of a stick that has already sprung home. Needs the right-hand switch (switches.beamAim, off); off, every record is the one it always was.
 static func beam_aim_on() -> bool:
 	return right_stick_on() and bool(t(["switches", "beamAim"], false))
+
+
+## Whether the four target actions are on (timing.json switches.targetActions, off): previous target, next target, partner and call, bound by each preset's `targetBindings` (docs/controls/target-actions.md).
+## With it off the bindings are not joined to the preset, so no control carries them and every record, every device claim and every layout is what it always was.
+static func target_actions_on() -> bool:
+	return bool(t(["switches", "targetActions"], false))
+
+
+## A preset with its `targetBindings` (the same shape as `bindings`) joined to its bindings while switches.targetActions is on, so the layout, the remap screen and the checks see one list. Off, or none: as it is.
+static func _with_target(p: Dictionary) -> Dictionary:
+	if p.is_empty() or not p.has("targetBindings") or not target_actions_on():
+		return p
+	var q: Dictionary = p.duplicate(true)
+	for b in q["targetBindings"]:
+		q["bindings"].append(b)
+	q.erase("targetBindings")
+	return q
 
 
 ## A preset with its parked strike bindings (`strikeBindings`, the same shape as `bindings`) joined to its bindings while the right-hand switch is on, so the
@@ -348,15 +365,15 @@ static func preset(id: String, slot: int = 0) -> Dictionary:
 	ensure()
 	if overrides[slot].has(id) and presets.has(id):
 		if not _merged[slot].has(id):
-			_merged[slot][id] = SimInputRemap.apply_overrides(_with_strike(presets[id]), overrides[slot][id])
+			_merged[slot][id] = SimInputRemap.apply_overrides(_with_target(_with_strike(presets[id])), overrides[slot][id])
 		return _merged[slot][id]
-	return _with_strike(presets.get(id, {}))
+	return _with_target(_with_strike(presets.get(id, {})))
 
 
 ## The shipped preset, without the player's changes (what Reset goes back to).
 static func original(id: String) -> Dictionary:
 	ensure()
-	return _with_strike(presets.get(id, {}))
+	return _with_target(_with_strike(presets.get(id, {})))
 
 
 ## Apply the player's overrides for a preset: the shipped bindings stay, the effective preset is those plus the overrides

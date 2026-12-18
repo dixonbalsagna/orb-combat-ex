@@ -3,7 +3,7 @@ extends SceneTree
 ## motor of the pad of the player whose target changed. Rows: its shape (one low pulse, under 60 ms, clearly felt and never stronger than a light blow's strength and weight, the right pad only; two numbers as data); each cause the spec names (the knock for a point or a press
 ## from one enemy to another and a fall someone else made; quiet for a point or a press from nobody, your own fall, a leash, an escape and a dropped kept press); Audio's limits in ticks; a hit always wins (a tap never shuts a blow's or a hit's thump out of the pad, and never takes its clock); the switch off; and a real horde match
 ## with the director's target switch on (it needs Encounter's w11-kept-target and skips, said, without it): every tap is one eligible cue, the quiet causes play nothing, the limits hold, and the sim's hash is the same
-## whether or not the taps are asked for; and the player's Target tap setting (off, light, medium, strong: the kind each asks for, the numbers in data, off sends and counts nothing, the hub's setter). From the repo root:
+## whether or not the taps are asked for; a change the player chose (the D-pad's previous or next target, the cue's text step) with its own lighter limits; and the player's Target tap setting (off, light, medium, strong: the kind each asks for, the numbers in data, off sends and counts nothing, the hub's setter). From the repo root:
 ##   godot --headless --path . --script res://sim/input/test/target_tap_test.gd
 ## Exit 0 if every check passes.
 
@@ -28,6 +28,7 @@ func _init() -> void:
 	_limits()
 	_hit_wins()
 	_levels()
+	_chosen()
 	_switch_off()
 	_real_match()
 	print("target_tap_test: %d checks, %d failed" % [checks, fails])
@@ -258,6 +259,61 @@ func _hit_wins() -> void:
 	SimHaptics.plan("target_tap", pad, true, -1000000, 8000)
 	ok(not SimHaptics.plan("blow_land", pad, true, 8000, 8033, 0.3).is_empty(), "hit: your blow two ticks after a partner's knock-out tap plays")
 	SimHaptics.reset_quiet_clock()
+
+
+## A change the player chose: the cue horde_target with the text "step" (the D-pad's previous or next target that moved the target). Every one is answered by the fighter's turn; the tap is the back-up, rationed apart from the unchosen ones
+## and far more lightly: one in 8 ticks, 4 in 60 (haptics.targetTap.chosen). With the setting Off, nothing; with no one to switch to the existing refusal knock (press_refused, source no_target).
+func _chosen() -> void:
+	SimHaptics.set_tap_level(-1, "medium")
+	var r: Array = []
+	SimHaptics.reset_target_state()
+	for t in [0, 5, 9, 12, 17, 30, 40, 61]:
+		r.append(SimHaptics.event_requests(_cue(0, "step", 0, 0, t)).size() == 1)
+	ok(r == [true, false, true, false, true, true, false, true], "chosen: presses at 0, 5, 9, 12, 17, 30, 40, 61: the quick second (5) and the one on its heels (12) are the fighter's turn alone, the rest tap, never 5 in 60 (the fourth at 30 is the last until 61): %s" % str(r))
+	# no "had" or "own" condition: a chosen change from nobody (the D-pad with no target yet) and one onto an enemy both tap.
+	SimHaptics.reset_target_state()
+	ok(SimHaptics.event_requests(_cue(0, "step", 0, 0, 100)).size() == 1 and SimHaptics.event_requests(_cue(1, "step", 1, 1, 100)).size() == 1, "chosen: from nobody or from an enemy, either seat: a tap")
+	# counted apart from the unchosen ones, both ways.
+	SimHaptics.reset_target_state()
+	var a1: int = SimHaptics.event_requests(_cue(0, "point", 1, 0, 200)).size()
+	var a2: int = SimHaptics.event_requests(_cue(0, "step", 1, 0, 201)).size()
+	var a3: int = SimHaptics.event_requests(_cue(0, "point", 1, 0, 210)).size()
+	ok(a1 == 1 and a2 == 1 and a3 == 0, "chosen: a press at 201 taps though an unchosen change tapped at 200 (apart), and the unchosen one at 210 still waits its 30 (%d %d %d)" % [a1, a2, a3])
+	# the setting: Off silences them (the turn answers alone), the kind follows Soft, Medium, Strong.
+	for lv in ["soft", "medium", "strong"]:
+		SimHaptics.set_tap_level(-1, lv)
+		SimHaptics.reset_target_state()
+		var g: Array = SimHaptics.event_requests(_cue(0, "step", 0, 0, 300))
+		ok(g.size() == 1 and g[0]["kind"] == {"soft": "target_tap_soft", "medium": "target_tap", "strong": "target_tap_strong"}[lv], "chosen: a press is a tap at %s's strength" % lv)
+	SimHaptics.set_tap_level(-1, "off")
+	SimHaptics.reset_target_state()
+	ok(SimHaptics.event_requests(_cue(0, "step", 0, 0, 400)).is_empty(), "chosen: Off: nothing (the fighter's turn answers alone)")
+	SimHaptics.set_tap_level(-1, "medium")
+	# the numbers are data.
+	SimInputData.timing["haptics"]["targetTap"]["chosen"]["gapTicks"] = 3
+	SimInputData.timing["haptics"]["targetTap"]["chosen"]["mostInWindow"] = 6
+	SimInputData.invalidate()
+	SimHaptics.reset_target_state()
+	var d: Array = []
+	for t in [0, 2, 3, 6, 9, 12, 15, 18]:
+		d.append(SimHaptics.event_requests(_cue(0, "step", 0, 0, t)).size() == 1)
+	ok(d == [true, false, true, true, true, true, true, false], "chosen: gapTicks and mostInWindow are data (3 and 6): %s" % str(d))
+	SimInputData.timing["haptics"]["targetTap"]["chosen"]["gapTicks"] = 8
+	SimInputData.timing["haptics"]["targetTap"]["chosen"]["mostInWindow"] = 4
+	SimInputData.invalidate()
+	SimHaptics.reset_target_state()
+	# With nobody to switch to: the refusal knock that exists, with a reason of its own.
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var had_ref = sw.get("hapticRefused", false)
+	sw["hapticRefused"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
+	var k: Array = SimHaptics.requests("press_refused", 0, -1, "", 0.0, -1, "no_target")
+	ok(k.size() == 1 and k[0]["kind"] == "stick_refused" and k[0]["reason"] == "no_target" and int(k[0]["slot"]) == 0, "chosen: nobody to switch to is the refusal knock on that pad, reason no_target: %s" % str(k))
+	ok(SimHaptics.refusal_word("no_target") != "Not now" and SimHaptics.REFUSALS["no_target"]["owner"] == "encounter", "chosen: and the reason has a word of its own for UI (%s)" % SimHaptics.refusal_word("no_target"))
+	sw["hapticRefused"] = had_ref
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
 
 
 ## The player's setting (options target_tap, target_tap_p2; SimInputHub.set_tap_level): off, soft, medium (the default), strong.

@@ -443,6 +443,7 @@ func touch_up(id: int) -> void:
 ## The intent v2 for a human slot this tick, canonical, from whichever device holds the slot. Call once per slot per tick.
 func intent(slot: int) -> SimIntent:
 	var drops: Array = []
+	var tl: SimLayout = null   # the layout that built this slot's intent: its target actions (switches.targetActions)
 	var i: SimIntent
 	var style: String = mode_style_of(slot)
 	match slot_device[slot]:
@@ -462,6 +463,7 @@ func intent(slot: int) -> SimIntent:
 				if float(trigger_pref[slot]) > 0.0:
 					pads[d].set_trigger_threshold(float(trigger_pref[slot]))
 				i = pads[d].build()
+				tl = pads[d]
 				drops = pads[d].take_dropped()
 			else:
 				i = SimIntent.new()
@@ -484,14 +486,28 @@ func intent(slot: int) -> SimIntent:
 			kl.set_brace_flick(brace_style_of(slot) == "flick")
 			_apply_hold_styles(kl, slot)
 			i = kl.build()
+			tl = kl
 			drops = kl.take_dropped()
 	var out: SimIntent = SimIntent.canon(i)
+	_target_actions[slot] = tl.target_edges.duplicate() if tl != null else []
+	_target_mod_used[slot] = tl.target_mod_used if tl != null else false
 	_note_ladder(slot, out)
 	_note_plant(slot, out)
 	_note_short_hold(slot, out)
 	_note_refusal(slot, out)
 	_note_drops(slot, drops)
 	return out
+
+
+## The target actions this slot pressed, as of its last intent(): "target_prev", "target_next", "target_partner", "target_call", a subset in that order (docs/controls/target-actions.md; switches.targetActions, off: always []).
+## Like every edge in the record they are there until a step takes the intent (consumed()), so a tick the sim did not step shows them again. Nothing reads them yet: Simulation's intent bits carry them into the record.
+func target_actions_of(slot: int) -> Array:
+	return _target_actions[slot]
+
+
+## True while a target chord (Back held and a direction, on a pad that strikes on the D-pad) has fired since Back went down: the host's hints toggle on Back waits for this to be false when Back comes up, so a chord never pops the hints.
+func target_mod_used_of(slot: int) -> bool:
+	return bool(_target_mod_used[slot])
 
 
 ## SimCore.step took the intents: every device's edges are spent.
@@ -824,6 +840,10 @@ func mode_style_of(slot: int) -> String:
 
 ## The player's choice of "Energy: hold or toggle" (the accessibility setting): "hold", "toggle" or "" for the default. With no
 ## slot (-1) it is both players'. Takes effect on the next tick, mid-match; a latched mode is let go when the style changes.
+var _target_actions: Array = [[], []]   # per slot, the target actions of its last intent()
+var _target_mod_used: Array = [false, false]   # per slot, a target chord fired since Back went down (SimLayout.target_mod_used)
+
+
 func set_mode_style(style: String, slot: int = -1) -> void:
 	for s in range(2):
 		if slot < 0 or s == slot:
