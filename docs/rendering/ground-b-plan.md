@@ -25,11 +25,13 @@ Each park carries its own switch in `RenderLook`, off by default, plus a page wo
 | :--- | :--- | :--- | :--- |
 | **G0 Plumbing** | `GROUND_MARKS` (`gmarks`) | Nothing changes. This is the data the shader reads, and a place chart | Nothing; starts now |
 | **G1 Cracks** | `GROUND_CRACKS` (`gcracks`) | Cracks in the ground's pixels, by material, growing out from the blow. Today's ribbons and sliding pattern go | G0. The stand-in's toy (the pattern rules) and the World and VFX items below |
+| **G1c See-into grooves (H2)** | `GROUND_GROOVES` (`ggrooves`) | A crack wide enough to see into is drawn as a box trench in the ground's own pixels, its walls and floor by closed-form interior mapping, for the nearest 8 segments | G1's crack cells |
+| **G1d Broken pieces (H1)** | `GROUND_PIECES` (`gpieces`) | Real slabs for the big marks, built once per mark in planet coordinates, seated behind the fighters' band and sunk 10 to 20 units, popping off when a swing brings the band over them | G1's crack cells |
 | **G2a Pattern and slope** | `GROUND_DEPTH` (`gdepth`) | Art's cues 1 and 2: a fixed-size pattern per biome with octaves and jittered corners, and three-step slope shading | G0's chart |
 | **G2b Haze, details, land** | the same switch, with sub-dials for the look gate | Cues 3 to 5: five-step haze, sized details with a contact foot under 2,400 units, and strata, ripples and paving | G2a |
 | **G2c The near band's colour** | `FORE_TONE_K` 0.55 to about 0.15 on healthy ground | The band in front of the fighters keeps the ground's colour | G2a; flash in both modes |
 
-G1 and G2a can be built side by side once G0 is in. G1's seams at rest (the same pattern, unbroken, as faint joints) come with G2a, so a break never looks pasted on.
+G1 and G2a can be built side by side once G0 is in. G1c and G1d come after G1's crack cells, each behind its own switch: pieces before the cells read as pasted on. They are Research's C-hybrid ([ground-hybrids-2026-12-18.md](../research/ground-hybrids-2026-12-18.md), the EP's acceptance of 18 December): about +0.4 to 0.5 ms for H2 and +0.1 ms for H1 on the integrated GPU, by Research's estimate. H2's long faults and their index wait for step 3's map, and H3 is held. Performance re-benches in a quiet window before any of them ships. G1's seams at rest (the same pattern, unbroken, as faint joints) come with G2a, so a break never looks pasted on.
 
 ### G0: plumbing
 
