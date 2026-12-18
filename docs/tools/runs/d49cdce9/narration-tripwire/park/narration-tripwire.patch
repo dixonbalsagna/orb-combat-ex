@@ -1,0 +1,226 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ebcab720b..dbf51a758 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -135,6 +135,11 @@ jobs:
+         run: node tools/lint-city-ai-selftest.mjs
+       - name: 'City-AI lint (no new read of care, role, the meters, the towns or a wreck with plain_fight on, none of a building, swing or the shown list in the computer input; the ratchet only goes down)'
+         run: node tools/lint-city-ai.mjs
++      # The narration tripwire (docs/tools/narration-tripwire.md; Legal RL-410 (d)): nothing in ui/, render/ or audio/ may call tts_speak or any accessibility_* until the setup page speaks the flashing notice in full first and holds "I understand, start" until it finishes
++      - name: 'Narration tripwire (self-test)'
++        run: node tools/lint-narration-selftest.mjs
++      - name: 'Narration tripwire (no tts_speak or accessibility_* in ui/, render/ or audio/: narration must speak the flashing notice in full first and hold I understand, start until it finishes; Legal RL-410 (d))'
++        run: node tools/lint-narration.mjs
+       # The version number and the changelog (docs/tools/changelog.md; A-TOOLS-07): the counter in tools/version.json and the changelog's top entry agree
+       - name: Version tool self-test
+         run: node tools/version-selftest.mjs
+diff --git a/docs/tools/narration-tripwire.md b/docs/tools/narration-tripwire.md
+new file mode 100644
+index 000000000..d3f244259
+--- /dev/null
++++ b/docs/tools/narration-tripwire.md
+@@ -0,0 +1,23 @@
++# The narration tripwire (Tools, 2026-12-18)
++
++**The rule.** Narration on the setup page must speak the flashing notice in full first, and hold "I understand, start" until it finishes (Legal RL-410 condition (d); Accessibility's note).
++
++Nothing in the game speaks or names anything for a screen reader today (Accessibility searched at 2db78dae0 and found nothing; this check found nothing either). So the rule has nothing to hold yet. The tripwire makes the day somebody adds speech or accessibility names a deliberate one, not a quiet one.
++
++`node tools/lint-narration.mjs` fails if `tts_speak`, or any `accessibility_*` call or property (`accessibility_name`, `accessibility_description`, `accessibility_live`, `accessibility_role`, `set_accessibility_name` and the like), appears in `ui/`, `render/` or `audio/`. It runs in CI's `data` job, with its self-test, as two steps and no new job. The failure message names the rule.
++
++## What it reads
++
++- The text files of `ui/`, `render/` and `audio/`: `.gd`, `.tscn`, `.tres`, `.cfg`, `.json`, `.gdshader`, `.gdshaderinc`. Tracked files and files not yet tracked, so a developer sees it before the commit.
++- GDScript comments are cut out (a `#` outside a string); a line of a `.tscn`, `.tres` or `.cfg` starting with `;` is a comment. A hit inside a string still counts, because `set("accessibility_name", ...)` is a call.
++- A near word (`accessible`, `tts`, `speak`, `a11y_name`) is not a hit.
++
++## When narration is meant to land
++
++The file's owner adds it to `allow` in `tools/narration-tripwire.json` as `{ "path": "ui/...", "reason": "..." }`, on the EP's word. The reason says how the setup page meets the rule: the flashing notice is spoken in full first, and "I understand, start" is held until it finishes. An entry with no reason fails. An entry whose file has no hit now only warns (take it out).
++
++## Reading it
++
++- `--list`: every hit as `path:line  word  text`, allowed or not.
++- `--json`: the same as data.
++- Self-test (`node tools/lint-narration-selftest.mjs`, 25 checks): each of the words, a scene and a resource file, a call through a string, a comment, files outside the three folders, the allow list with and without a reason, the near words, and the real tree clean.
+diff --git a/tools/lint-narration-selftest.mjs b/tools/lint-narration-selftest.mjs
+new file mode 100644
+index 000000000..e3edf6ab4
+--- /dev/null
++++ b/tools/lint-narration-selftest.mjs
+@@ -0,0 +1,50 @@
++// Self-test of tools/lint-narration.mjs (Tools, 2026-12-18): the tripwire finds tts_speak and each accessibility_* call or property in ui/, render/ and audio/ (GDScript, scene and resource files, a call made
++// through a string), ignores a comment, a file outside the three folders and a file type it does not read, and an allow entry with a reason lets its file through while one with no reason fails. Then it runs on the
++// real tree and expects it clean. Node only.
++import { findHits, inScope, judge, readAllow, stripComments } from './lint-narration.mjs';
++import { spawnSync } from 'node:child_process';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++let fails = 0;
++let n = 0;
++const ok = (c, what) => { n++; if (!c) { fails++; console.log('FAIL  ' + what); } };
++const words = (files) => findHits(files).map((h) => `${h.path}:${h.line}:${h.word}`);
++
++ok(JSON.stringify(words({ 'ui/a.gd': 'func f():\n\tDisplayServer.tts_speak("hello", voice)\n' })) === '["ui/a.gd:2:tts_speak"]', 'tts_speak is found, with its line');
++for (const w of ['accessibility_name', 'accessibility_description', 'accessibility_live', 'accessibility_role', 'accessibility_update_if_active']) {
++  ok(words({ 'ui/a.gd': `func f():\n\tbtn.${w} = "x"\n` }).length === 1, `${w} is found`);
++}
++ok(words({ 'render/a.gd': 'btn.set_accessibility_name("Start")' }).length === 1, 'a setter named set_accessibility_name is found');
++ok(words({ 'audio/a.gd': 'btn.set("accessibility_name", "Start")' }).length === 1, 'a call made through a string is found');
++ok(words({ 'ui/a.tscn': '[node name="B" type="Button"]\naccessibility_name = "Start"\n' }).join() === 'ui/a.tscn:2:accessibility_name', 'a scene property is found');
++ok(words({ 'ui/a.tres': 'accessibility_live = 1\n' }).length === 1, 'a resource property is found');
++ok(words({ 'ui/a.gd': 'x = 1  # tts_speak is not used here\n# accessibility_name later\n## accessibility_live docs\n' }).length === 0, 'a comment names nothing');
++ok(words({ 'ui/a.gd': 'var s = "a#b"; btn.accessibility_name = s\n' }).length === 1, 'a # inside a string does not cut the line');
++ok(words({ 'ui/a.tscn': '; accessibility_name = "x"\n' }).length === 0, 'a ; comment in a scene names nothing');
++ok(words({ 'ui/a.gd': 'tts_speak accessibility_name\n' }).length === 2, 'two hits on one line are both found');
++ok(words({ 'sim/a.gd': 'tts_speak()', 'tools/a.mjs': 'tts_speak', 'docs/a.md': 'accessibility_name', 'ui/README.md': 'accessibility_name', 'ui/a.wav': 'tts_speak', 'ui/a.gd.uid': 'tts_speak' }).length === 0, 'files outside ui/, render/, audio/ and types it does not read are not read');
++ok(inScope('ui/menus/x.gd') && inScope('render/core/x.gdshader') && inScope('audio/x.json') && !inScope('user/x.gd') && !inScope('ui/x.md'), 'scope: the three folders, the text types');
++ok(words({ 'ui/a.gd': 'var accessible = 1\nvar tts = true\nvar speak = false\nvar a11y_name = "x"\n' }).length === 0, 'near words (accessible, tts, speak, a11y) are not hits');
++
++const hit = findHits({ 'ui/a.gd': 'tts_speak("x")' });
++let j = judge(hit, { allow: [] });
++ok(j.fresh.length === 1, 'a hit with an empty allow list fails');
++j = judge(hit, { allow: [{ path: 'ui/a.gd', reason: 'the notice is spoken first and Start waits for it' }] });
++ok(j.fresh.length === 0 && j.problems.length === 0, 'an allow entry with a reason lets its file through');
++j = judge(hit, { allow: [{ path: 'ui/a.gd', reason: '' }] });
++ok(j.fresh.length === 1 && j.problems.length === 1, 'an allow entry with no reason does not, and is reported');
++j = judge(hit, { allow: [{ path: 'ui/b.gd', reason: 'another file entirely' }] });
++ok(j.fresh.length === 1 && j.unused.join() === 'ui/b.gd', 'an allow entry for another file does not cover this one, and is reported unused');
++ok(readAllow({ allow: [{ reason: 'no path at all' }] }).problems.length === 1 && readAllow({}).ok.size === 0 && readAllow(null).problems.length === 0, 'a malformed or missing allow list is read without a crash');
++ok(stripComments('a = 1 # c\n', 'x.gd') === 'a = 1 \n', 'stripComments cuts a GDScript comment');
++
++const here = dirname(fileURLToPath(import.meta.url));
++const r = spawnSync(process.execPath, [join(resolve(here), 'lint-narration.mjs')], { encoding: 'utf8' });
++ok(r.status === 0 && /narration tripwire ok/.test(r.stdout), 'the real tree is clean (exit ' + r.status + ')');
++const tripped = spawnSync(process.execPath, ['-e', `
++  import('${'file:///' + resolve(here).replace(/\\/g, '/')}/lint-narration.mjs').then((m) => { const h = m.findHits({ 'ui/x.gd': 'tts_speak(1)' }); console.log(m.RULE); process.exit(h.length === 1 ? 0 : 1); });`], { encoding: 'utf8' });
++ok(tripped.status === 0 && /flashing notice in full first/.test(tripped.stdout) && /I understand, start/.test(tripped.stdout), 'the rule text names the flashing notice and the start button');
++
++console.log(fails ? `narration tripwire self-test FAILED: ${fails} of ${n}` : `narration tripwire self-test ok: ${n} checks`);
++process.exit(fails ? 1 : 0);
+diff --git a/tools/lint-narration.mjs b/tools/lint-narration.mjs
+new file mode 100644
+index 000000000..0d916c484
+--- /dev/null
++++ b/tools/lint-narration.mjs
+@@ -0,0 +1,109 @@
++// The narration tripwire (Tools, 2026-12-18; the EP's brief, Accessibility's suggestion for Legal RL-410 condition (d)).
++//
++// The rule: narration on the setup page must speak the flashing notice in full first, and hold "I understand, start" until it finishes (Legal RL-410 (d); Accessibility's note). Nothing in the game speaks
++// or names anything for a screen reader today, so the rule has nothing to hold. This check is the tripwire that makes the day someone adds speech or accessibility names to the game a deliberate one:
++// it fails if `tts_speak`, or any `accessibility_*` call or property (accessibility_name, accessibility_description, accessibility_live, accessibility_role, set_accessibility_name and the like), appears in
++// ui/, render/ or audio/. Accessibility searched at 2db78dae0 and found none.
++//
++//   node tools/lint-narration.mjs            the check (CI, the data job): any hit outside the allow list of tools/narration-tripwire.json fails
++//   node tools/lint-narration.mjs --list     every hit (path:line text), allowed or not
++//   node tools/lint-narration.mjs --json     the hits as JSON
++//
++// What it reads: the text files of ui/, render/ and audio/ (.gd, .tscn, .tres, .cfg, .json, .gdshader, .gdshaderinc), tracked or not yet tracked, with GDScript comments cut out (a # outside a string cuts the
++// rest of the line; a line of a .tscn, .tres or .cfg starting with ; is a comment). A hit in a string still counts: set("accessibility_name", ...) is a call.
++// When narration is meant to land, its owner puts the file in "allow" of tools/narration-tripwire.json, with a reason that says how the setup page meets the rule, on the EP's word. Node built-ins and git only.
++import { execFileSync } from 'node:child_process';
++import { existsSync, readFileSync } from 'node:fs';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
++const CFG = join(ROOT, 'tools', 'narration-tripwire.json');
++export const DIRS = ['ui/', 'render/', 'audio/'];
++export const EXTS = ['.gd', '.tscn', '.tres', '.cfg', '.json', '.gdshader', '.gdshaderinc'];
++const HIT = /tts_speak|accessibility_[a-z_]+/g;
++export const RULE = 'Narration on the setup page must speak the flashing notice in full first and hold "I understand, start" until it finishes (Legal RL-410 (d); Accessibility\'s note).';
++
++/** A source without its comments: GDScript # (outside a string), and ; at the start of a .tscn, .tres or .cfg line. Pure. */
++export function stripComments(text, path = 'x.gd') {
++  const semi = /\.(tscn|tres|cfg)$/.test(path);
++  const hash = /\.(gd|gdshader|gdshaderinc)$/.test(path);
++  return text.split('\n').map((line) => {
++    if (semi && /^\s*;/.test(line)) return '';
++    if (!hash) return line;
++    let q = '';
++    for (let i = 0; i < line.length; i++) {
++      const c = line[i];
++      if (q) { if (c === '\\') i++; else if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '#') return line.slice(0, i);
++    }
++    return line;
++  }).join('\n');
++}
++
++/** Whether a path is one this check reads: under ui/, render/ or audio/ and a text extension. Pure. */
++export function inScope(path) {
++  return DIRS.some((d) => path.startsWith(d)) && EXTS.some((e) => path.endsWith(e));
++}
++
++/** Every hit as { path, line, text, word }, from { path: text }. Pure. */
++export function findHits(files) {
++  const out = [];
++  for (const path of Object.keys(files).sort()) {
++    if (!inScope(path)) continue;
++    stripComments(files[path], path).split('\n').forEach((line, i) => {
++      for (const m of line.matchAll(HIT)) out.push({ path, line: i + 1, text: line.trim().slice(0, 120), word: m[0] });
++    });
++  }
++  return out;
++}
++
++/** The allow list: the entries ({ path, reason }) that are well formed (a path and a reason of at least 3 characters), and the problems with the rest. Pure. */
++export function readAllow(cfg) {
++  const ok = new Set();
++  const problems = [];
++  for (const e of (cfg && cfg.allow) || []) {
++    if (!e || typeof e.path !== 'string' || !e.path) problems.push('an allow entry has no path');
++    else if (typeof e.reason !== 'string' || e.reason.trim().length < 3) problems.push(`${e.path}: the allow entry needs a reason (how the setup page meets the rule)`);
++    else ok.add(e.path);
++  }
++  return { ok, problems };
++}
++
++/** { fresh: hits not allowed (fail), unused: allowed paths with no hit (warn), problems } . Pure. */
++export function judge(hits, cfg) {
++  const { ok, problems } = readAllow(cfg);
++  const hitPaths = new Set(hits.map((h) => h.path));
++  return { fresh: hits.filter((h) => !ok.has(h.path)), unused: [...ok].filter((p) => !hitPaths.has(p)).sort(), problems };
++}
++
++function readTree() {
++  const names = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...DIRS], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter(Boolean);
++  const files = {};
++  for (const p of [...new Set(names)]) if (inScope(p) && existsSync(join(ROOT, p))) files[p] = readFileSync(join(ROOT, p), 'utf8');
++  return files;
++}
++
++export function run(argv) {
++  const files = readTree();
++  const cfg = existsSync(CFG) ? JSON.parse(readFileSync(CFG, 'utf8')) : {};
++  const hits = findHits(files);
++  const { fresh, unused, problems } = judge(hits, cfg);
++  if (argv.includes('--json')) { console.log(JSON.stringify(hits, null, 1)); return 0; }
++  if (argv.includes('--list')) {
++    for (const h of hits) console.log(`${h.path}:${h.line}  ${h.word}  ${h.text}`);
++    console.log(`${hits.length} hit(s) in ${Object.keys(files).length} files of ui/, render/, audio/; ${fresh.length} not allowed`);
++    return 0;
++  }
++  for (const p of unused) console.log(`note  ${p} is in the allow list of tools/narration-tripwire.json but has no hit now: take it out`);
++  for (const p of problems) console.log(`FAIL  tools/narration-tripwire.json: ${p}`);
++  for (const h of fresh) console.log(`FAIL  ${h.path}:${h.line}: ${h.word} (${h.text})`);
++  if (fresh.length || problems.length) {
++    console.log(`narration tripwire FAILED: ${fresh.length} hit(s) of tts_speak or accessibility_* in ui/, render/ or audio/.`);
++    console.log(`The rule: ${RULE} If narration is meant to land, its owner adds the file to "allow" in tools/narration-tripwire.json with the reason the setup page meets the rule, on the EP's word (docs/tools/narration-tripwire.md).`);
++    return 1;
++  }
++  console.log(`narration tripwire ok: no tts_speak or accessibility_* in ${Object.keys(files).length} files of ui/, render/, audio/ (${hits.length} hit(s), all allowed)`);
++  return 0;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(run(process.argv.slice(2)));
+diff --git a/tools/narration-tripwire.json b/tools/narration-tripwire.json
+new file mode 100644
+index 000000000..b765d3b5a
+--- /dev/null
++++ b/tools/narration-tripwire.json
+@@ -0,0 +1,4 @@
++{
++  "_about": "The narration tripwire (tools/lint-narration.mjs, Tools, 2026-12-18). `allow`: files of ui/, render/ or audio/ that may hold tts_speak or an accessibility_* call or property, each { path, reason } with the reason saying how the setup page meets the rule (the flashing notice is spoken in full first, and \"I understand, start\" is held until it finishes: Legal RL-410 (d)). Added only on the EP's word. Empty today: nothing in the game speaks or names anything for a screen reader.",
++  "allow": []
++}

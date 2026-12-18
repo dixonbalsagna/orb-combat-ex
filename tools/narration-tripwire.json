@@ -1,0 +1,4 @@
+{
+  "_about": "The narration tripwire (tools/lint-narration.mjs, Tools, 2026-12-18). `allow`: files of ui/, render/ or audio/ that may hold tts_speak or an accessibility_* call or property, each { path, reason } with the reason saying how the setup page meets the rule (the flashing notice is spoken in full first, and \"I understand, start\" is held until it finishes: Legal RL-410 (d)). Added only on the EP's word. Empty today: nothing in the game speaks or names anything for a screen reader.",
+  "allow": []
+}

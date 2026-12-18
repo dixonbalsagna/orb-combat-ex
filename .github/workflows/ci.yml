@@ -135,6 +135,11 @@ jobs:
         run: node tools/lint-city-ai-selftest.mjs
       - name: 'City-AI lint (no new read of care, role, the meters, the towns or a wreck with plain_fight on, none of a building, swing or the shown list in the computer input; the ratchet only goes down)'
         run: node tools/lint-city-ai.mjs
+      # The narration tripwire (docs/tools/narration-tripwire.md; Legal RL-410 (d)): nothing in ui/, render/ or audio/ may call tts_speak or any accessibility_* until the setup page speaks the flashing notice in full first and holds "I understand, start" until it finishes
+      - name: 'Narration tripwire (self-test)'
+        run: node tools/lint-narration-selftest.mjs
+      - name: 'Narration tripwire (no tts_speak or accessibility_* in ui/, render/ or audio/: narration must speak the flashing notice in full first and hold I understand, start until it finishes; Legal RL-410 (d))'
+        run: node tools/lint-narration.mjs
       # The version number and the changelog (docs/tools/changelog.md; A-TOOLS-07): the counter in tools/version.json and the changelog's top entry agree
       - name: Version tool self-test
         run: node tools/version-selftest.mjs
