@@ -620,7 +620,13 @@ func _off() -> void:
 	var n: int = A.act.dirI.size()
 	_tap(S, "light")
 	_expect(not DirChase.chasing(A), "off: a tap is what it was")
-	_expect(A.act.dirI.size() <= n or A.act.dirI.size() < DirChaseTap._b() + DirChaseTap.T_N, "off: no slot is sized (%d)" % A.act.dirI.size())
+	# With the grab-charge switch on (Orb's copy), any press of his is noted for the stick's push it came from (DirBrawl.notePress), in a
+	# block past the chase tap's, so his slots are sized: then the row reads the chase tap's own slots instead, which nothing may write.
+	var noted: bool = DirInterrupt.gcOutlives()
+	for k in range(DirChaseTap.T_N):
+		noted = noted and DirChaseTap._g(A, k) == 0
+	_expect(A.act.dirI.size() <= n or A.act.dirI.size() < DirChaseTap._b() + DirChaseTap.T_N or noted,
+			"off: no slot is sized (%d)%s" % [A.act.dirI.size(), ", but the press note's: the chase tap's own are all 0" if noted else ""])
 	SimCore.dispose(S)
 	if pm:
 		mp["enabled"] = true

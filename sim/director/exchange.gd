@@ -317,6 +317,7 @@ static func _start(S: SimState, A, kind: String) -> int:
 	# A hold is always a charge (rulings-2026-12-13.md section 7): beside his rival, a press still held waits for the line between a flick and a hold before a planned exchange starts, or plants.
 	if kind != "sig" and not engaging and not ownBeam and DirBands.on() and (fu or DirBands.pressBand(S, A, D) == DirBands.CLOSE):
 		var hp: int = planTick if planTick >= 0 else S.tick
+		DirBrawl.notePress(A, hp)
 		var hr: int = DirBrawl.holdRead(S, A, D, kind, hp, opn, fu)
 		if hr == 2 and DirBrawl.plantClose(S, A, hp):
 			return APPROACH

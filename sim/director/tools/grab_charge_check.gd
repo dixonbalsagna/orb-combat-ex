@@ -1218,6 +1218,7 @@ func _besideRows(tries: int) -> void:
 		var burOff: Dictionary = _beside(11, 0, hand, "buried", rel2)
 		ok(String(bur.tpl) == DirBury.TPL and String(burOff.tpl) == DirBury.TPL and int(bur.ex) == rel2 and float(bur.dmg) > 0.0, "%s flicked at a buried rival 34 ticks into his burial and let go at %d, past the window's 40: still the free blow (%s at %d, %.1f; with the switch off %.1f)" % [hand, rel2, String(bur.tpl), int(bur.ex), float(bur.dmg), float(burOff.dmg)])
 	_returnerRows()
+	_pushClockRows()
 	for hand in ["x", "y"]:
 		for foe in ["dodging", "running"]:
 			var n1: Dictionary = _beside(11, 1, hand, foe, 60)
@@ -1383,6 +1384,41 @@ func _kindsRows() -> void:
 		var sm: Array = _snapMiss(1, commit)
 		var so: Array = _snapMiss(0, commit)
 		ok(bool(sm[0]) and (sm[1] as Array).size() == 1 and int(sm[1][0][0]) == 4 and String(sm[1][0][1]) == ("dodged" if commit else "reach") and (so[1] as Array).is_empty(), "the stick's charge let go, its snap missing him (%s): it met nothing, said once as '%s', never 'on the way' (%s; the switch off: %s)" % ["he slipped it" if commit else "out of its reach", "dodged" if commit else "reach", str(sm[1]), str(so[1])])
+
+
+## The stick's "still held" on one clock (QA's charge gate on c66d2c3ab: 7 fly-ins and a taunt answer spent): a push held through a hit-stop
+## (sim ticks pass, the live clock doesn't) is still the same push; a push let go and pushed again isn't. The rival (no brain) 20 bh off, so the
+## push flies in; the freeze is staged by moving the sim's tick alone, as a hit-stop does.
+func _pushClockRows() -> void:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _stage(11, 20.0, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var to: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
+	for t in range(4):
+		SimCore.step(S, [_kDrive("stick", t, 200, to), SimIntent.new()])
+	var pt: int = DirInterrupt.gi(P, DirInterrupt.APPR_TICK)
+	var w: int = DirInterrupt.gi(P, DirInterrupt.APPR_REQ) & 3
+	var h0: int = DirBrawl.pressHeld(S, P, pt, w)
+	S.tick += 8   # a hit-stop's eight ticks: the sim's count moves, the live clock (S.T) doesn't
+	var h1: int = DirBrawl.pressHeld(S, P, pt, w)
+	var tk: int = DirBrawl._gcG(P, DirBrawl.GC_PTK)
+	DirBrawl._gcS(P, DirBrawl.GC_PTK, 0)   # the old reading, by the clocks alone (the negative control)
+	var h2: int = DirBrawl.pressHeld(S, P, pt, w)
+	DirBrawl._gcS(P, DirBrawl.GC_PTK, tk)
+	S.tick -= 8
+	ok(pt > 0 and h0 == 2 and h1 == 2 and h2 == 0, "a stick push flying in, held through a hit-stop's 8 ticks: still the same press (%d, then %d); by the clocks alone it read as let go (%d)" % [h0, h1, h2])
+	var r := SimIntent.new()
+	r.rsRelease = true
+	r.rsDir = SimStrikeRead.RIGHT if to >= 0.0 else SimStrikeRead.LEFT
+	SimCore.step(S, [r, SimIntent.new()])
+	SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	for t in range(3):
+		SimCore.step(S, [_kDrive("stick", t, 200, to), SimIntent.new()])
+	var h3: int = DirBrawl.pressHeld(S, P, pt, w)
+	ok(h3 == 0, "... let go and pushed again: the first press isn't held (%d)" % h3)
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
 
 
 ## Section 7's third kind (Game Design, rulings-2026-12-13.md section 7, "A third kind", 17 December): the rival (no brain) flying back to the

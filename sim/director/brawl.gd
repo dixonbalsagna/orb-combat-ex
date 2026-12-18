@@ -3064,11 +3064,38 @@ static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: boo
 static func pressHeld(S: SimState, f, pt: int, weight: int) -> int:
 	if f.ai != null or f.input == null or not DirInterrupt.gcOutlives() or inPlace(f):
 		return 0
-	if _stickHeld(f) and DirStick.heldFor(S, f) >= S.tick - pt:
+	if _stickHeld(f) and _samePush(S, f, pt):
 		return 2
 	if weight == SimAct.HEAVY and bigLunge(f, pt) and _down(f, BIG) and not DirAlchemy.bigSince(f, pt):
 		return 1
 	return 0
+
+
+## The stick held now is the push the press of tick pt came from: the push noted at the press (notePress) is the one still down. Asked by the
+## push's own record, not by comparing its live ticks with the press's sim ticks: a hit-stop or a freeze in between stops the one clock and not the
+## other, so a stick held through a beam's hit read as let go (QA's charge gate on c66d2c3ab: 7 fly-ins and a taunt answer spent). A press with no
+## push noted falls back to the clocks.
+static func _samePush(S: SimState, f, pt: int) -> bool:
+	var at: int = _gcG(f, GC_PST)
+	if at > 0 and _gcG(f, GC_PTK) == pt + 1:
+		return DirStick._g(f, DirStick.ST_AT) == at
+	return DirStick.heldFor(S, f) >= S.tick - pt
+
+
+## A press of tick pt, noted as its approach or its hold records it (DirBands) or as a press beside the rival is first read (DirExchange): the
+## stick's push it came from, or 0. Only with the switch on (the block is written only then).
+static func notePress(f, pt: int) -> void:
+	if f.ai != null or f.input == null or not DirInterrupt.gcOutlives():
+		return
+	if _gcG(f, GC_PTK) == pt + 1:
+		return   # noted already: the push it came from doesn't change
+	_gcS(f, GC_PST, DirStick._g(f, DirStick.ST_AT) if (DirStick.pending(f) and f.input.rsHeld) else 0)
+	_gcS(f, GC_PTK, pt + 1)
+
+
+static func _gcG(f, k: int) -> int:
+	var i: int = _hvB() + k
+	return f.act.dirI[i] if i < f.act.dirI.size() else 0
 
 
 ## Section 7 on the way in (DirBands.tick): a lunge whose crouch ends beside its rival with the press still held waits there for the line, on the
@@ -4353,7 +4380,9 @@ const GC_GRAB: int = HV_N + SL_N
 const GC_IP: int = HV_N + SL_N + 1
 const GC_IPK: int = HV_N + SL_N + 2
 const GC_LM: int = HV_N + SL_N + 3
-const GC_N: int = 4
+const GC_PST: int = HV_N + SL_N + 4   # the right stick's push the last noted press came from (its DirStick ST_AT, the push's live tick plus 1); 0 for another hand (notePress)
+const GC_PTK: int = HV_N + SL_N + 5   # ... that press's sim tick, plus 1
+const GC_N: int = 6
 
 
 static func _gcS(f, k: int, v: int) -> void:

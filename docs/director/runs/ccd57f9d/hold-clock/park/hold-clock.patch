@@ -1,0 +1,178 @@
+diff --git a/sim/director/bands.gd b/sim/director/bands.gd
+index 958c33b6e..f755ac0c6 100644
+--- a/sim/director/bands.gd
++++ b/sim/director/bands.gd
+@@ -570,6 +570,7 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
+ 		DirInterrupt.si(A, DirInterrupt.FREE_UNTIL, 0)
+ 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | (CHARGE if charge else 0) | (FREE if free else 0) | (SNAP if snap else 0))
+ 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
++	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
+ 	if snap:
+ 		_ss(A, SN_F, (SNF_LT if _ltDown(D) else 0) | (SNF_ESC if escaping(S, D) else 0))   # LT held as he presses is no slip; flat out or on a run already, his escape
+ 		if wind == 0:
+@@ -599,6 +600,7 @@ static func hold(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn
+ 	DirInterrupt.si(A, DirInterrupt.APPR_LEFT, 2)
+ 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | HOLD | (HOLD_FU if fu else 0))
+ 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
++	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
+ 	if opn != 0:
+ 		DirInterrupt.si(A, DirInterrupt.OPEN_UNTIL, 0)
+ 	SimEvents.feed(S, A.name + " " + String(DirExchange.KIND[weight]).to_upper() + ": HELD", "a flick or a hold? the exchange waits for the release, or he plants")
+@@ -833,6 +835,7 @@ static func farPress(S: SimState, A, D, weight: int, entry: int, pressTick: int)
+ 	DirInterrupt.si(A, DirInterrupt.TAUNT_AGE, 1)
+ 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2))
+ 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
++	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
+ 	SimFx.cue(S, A, "taunt_start", "", "")
+ 	SimEvents.feed(S, A.name + " TAUNTS", "far band, " + SimMathx.jstr(SimMathx.jround(dist(A, D) / BH)) + " bh: a challenge for " + str(int(data().taunt.windowTicks)) + " ticks; holding the button makes it a charge")
+ 	# The AI rival answers by its level's rate, after its reaction time (one or two draws).
+@@ -898,6 +901,7 @@ static func meet(S: SimState, R, T, weight: int, entry: int, pressTick: int) ->
+ 	DirInterrupt.si(R, DirInterrupt.APPR_LEFT, n)
+ 	DirInterrupt.si(R, DirInterrupt.APPR_REQ, w | ((entry + 1) << 2) | MEET | (CHARGED if charged else 0))
+ 	DirInterrupt.si(R, DirInterrupt.APPR_TICK, pressTick)
++	DirBrawl.notePress(R, pressTick)
+ 	SimFx.cue(S, R, "challenge_answered", "", "")
+ 	SimEvents.feed(S, R.name + " ANSWERS THE CHALLENGE", "both rush and meet in the middle in " + str(n) + " ticks: " + ("a clash" if w == SimAct.HEAVY else "a trade") + ("; " + T.name + " was charging and enters it with the edge" if charged else ""))
+ 
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index fe44b5d9b..125f33f65 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -3064,13 +3064,40 @@ static func holdRead(S: SimState, f, o, kind: String, pt: int, opn: int, fu: boo
+ static func pressHeld(S: SimState, f, pt: int, weight: int) -> int:
+ 	if f.ai != null or f.input == null or not DirInterrupt.gcOutlives() or inPlace(f):
+ 		return 0
+-	if _stickHeld(f) and DirStick.heldFor(S, f) >= S.tick - pt:
++	if _stickHeld(f) and _samePush(S, f, pt):
+ 		return 2
+ 	if weight == SimAct.HEAVY and bigLunge(f, pt) and _down(f, BIG) and not DirAlchemy.bigSince(f, pt):
+ 		return 1
+ 	return 0
+ 
+ 
++## The stick held now is the push the press of tick pt came from: the push noted at the press (notePress) is the one still down. Asked by the
++## push's own record, not by comparing its live ticks with the press's sim ticks: a hit-stop or a freeze in between stops the one clock and not the
++## other, so a stick held through a beam's hit read as let go (QA's charge gate on c66d2c3ab: 7 fly-ins and a taunt answer spent). A press with no
++## push noted falls back to the clocks.
++static func _samePush(S: SimState, f, pt: int) -> bool:
++	var at: int = _gcG(f, GC_PST)
++	if at > 0 and _gcG(f, GC_PTK) == pt + 1:
++		return DirStick._g(f, DirStick.ST_AT) == at
++	return DirStick.heldFor(S, f) >= S.tick - pt
++
++
++## A press of tick pt, noted as its approach or its hold records it (DirBands) or as a press beside the rival is first read (DirExchange): the
++## stick's push it came from, or 0. Only with the switch on (the block is written only then).
++static func notePress(f, pt: int) -> void:
++	if f.ai != null or f.input == null or not DirInterrupt.gcOutlives():
++		return
++	if _gcG(f, GC_PTK) == pt + 1:
++		return   # noted already: the push it came from doesn't change
++	_gcS(f, GC_PST, DirStick._g(f, DirStick.ST_AT) if (DirStick.pending(f) and f.input.rsHeld) else 0)
++	_gcS(f, GC_PTK, pt + 1)
++
++
++static func _gcG(f, k: int) -> int:
++	var i: int = _hvB() + k
++	return f.act.dirI[i] if i < f.act.dirI.size() else 0
++
++
+ ## Section 7 on the way in (DirBands.tick): a lunge whose crouch ends beside its rival with the press still held waits there for the line, on the
+ ## press's clock, as a press made beside him does (QA's joint read on 77bd10806: a stick push 2.5 bh out lunged into a planned exchange).
+ static func holdAtCrouch(S: SimState, f) -> bool:
+@@ -4353,7 +4380,9 @@ const GC_GRAB: int = HV_N + SL_N
+ const GC_IP: int = HV_N + SL_N + 1
+ const GC_IPK: int = HV_N + SL_N + 2
+ const GC_LM: int = HV_N + SL_N + 3
+-const GC_N: int = 4
++const GC_PST: int = HV_N + SL_N + 4   # the right stick's push the last noted press came from (its DirStick ST_AT, the push's live tick plus 1); 0 for another hand (notePress)
++const GC_PTK: int = HV_N + SL_N + 5   # ... that press's sim tick, plus 1
++const GC_N: int = 6
+ 
+ 
+ static func _gcS(f, k: int, v: int) -> void:
+diff --git a/sim/director/exchange.gd b/sim/director/exchange.gd
+index 227fd674d..84217959c 100644
+--- a/sim/director/exchange.gd
++++ b/sim/director/exchange.gd
+@@ -317,6 +317,7 @@ static func _start(S: SimState, A, kind: String) -> int:
+ 	# A hold is always a charge (rulings-2026-12-13.md section 7): beside his rival, a press still held waits for the line between a flick and a hold before a planned exchange starts, or plants.
+ 	if kind != "sig" and not engaging and not ownBeam and DirBands.on() and (fu or DirBands.pressBand(S, A, D) == DirBands.CLOSE):
+ 		var hp: int = planTick if planTick >= 0 else S.tick
++		DirBrawl.notePress(A, hp)
+ 		var hr: int = DirBrawl.holdRead(S, A, D, kind, hp, opn, fu)
+ 		if hr == 2 and DirBrawl.plantClose(S, A, hp):
+ 			return APPROACH
+diff --git a/sim/director/tools/chase_tap_check.gd b/sim/director/tools/chase_tap_check.gd
+index 535ae3d5d..feeb4a5f3 100644
+--- a/sim/director/tools/chase_tap_check.gd
++++ b/sim/director/tools/chase_tap_check.gd
+@@ -620,7 +620,13 @@ func _off() -> void:
+ 	var n: int = A.act.dirI.size()
+ 	_tap(S, "light")
+ 	_expect(not DirChase.chasing(A), "off: a tap is what it was")
+-	_expect(A.act.dirI.size() <= n or A.act.dirI.size() < DirChaseTap._b() + DirChaseTap.T_N, "off: no slot is sized (%d)" % A.act.dirI.size())
++	# With the grab-charge switch on (Orb's copy), any press of his is noted for the stick's push it came from (DirBrawl.notePress), in a
++	# block past the chase tap's, so his slots are sized: then the row reads the chase tap's own slots instead, which nothing may write.
++	var noted: bool = DirInterrupt.gcOutlives()
++	for k in range(DirChaseTap.T_N):
++		noted = noted and DirChaseTap._g(A, k) == 0
++	_expect(A.act.dirI.size() <= n or A.act.dirI.size() < DirChaseTap._b() + DirChaseTap.T_N or noted,
++			"off: no slot is sized (%d)%s" % [A.act.dirI.size(), ", but the press note's: the chase tap's own are all 0" if noted else ""])
+ 	SimCore.dispose(S)
+ 	if pm:
+ 		mp["enabled"] = true
+diff --git a/sim/director/tools/grab_charge_check.gd b/sim/director/tools/grab_charge_check.gd
+index 834742fcc..b811196cb 100644
+--- a/sim/director/tools/grab_charge_check.gd
++++ b/sim/director/tools/grab_charge_check.gd
+@@ -1218,6 +1218,7 @@ func _besideRows(tries: int) -> void:
+ 		var burOff: Dictionary = _beside(11, 0, hand, "buried", rel2)
+ 		ok(String(bur.tpl) == DirBury.TPL and String(burOff.tpl) == DirBury.TPL and int(bur.ex) == rel2 and float(bur.dmg) > 0.0, "%s flicked at a buried rival 34 ticks into his burial and let go at %d, past the window's 40: still the free blow (%s at %d, %.1f; with the switch off %.1f)" % [hand, rel2, String(bur.tpl), int(bur.ex), float(bur.dmg), float(burOff.dmg)])
+ 	_returnerRows()
++	_pushClockRows()
+ 	for hand in ["x", "y"]:
+ 		for foe in ["dodging", "running"]:
+ 			var n1: Dictionary = _beside(11, 1, hand, foe, 60)
+@@ -1385,6 +1386,41 @@ func _kindsRows() -> void:
+ 		ok(bool(sm[0]) and (sm[1] as Array).size() == 1 and int(sm[1][0][0]) == 4 and String(sm[1][0][1]) == ("dodged" if commit else "reach") and (so[1] as Array).is_empty(), "the stick's charge let go, its snap missing him (%s): it met nothing, said once as '%s', never 'on the way' (%s; the switch off: %s)" % ["he slipped it" if commit else "out of its reach", "dodged" if commit else "reach", str(sm[1]), str(so[1])])
+ 
+ 
++## The stick's "still held" on one clock (QA's charge gate on c66d2c3ab: 7 fly-ins and a taunt answer spent): a push held through a hit-stop
++## (sim ticks pass, the live clock doesn't) is still the same push; a push let go and pushed again isn't. The rival (no brain) 20 bh off, so the
++## push flies in; the freeze is staged by moving the sim's tick alone, as a hit-stop does.
++func _pushClockRows() -> void:
++	DirInterrupt.setGrabChargeForce(1)
++	var S: SimState = _stage(11, 20.0, false)
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	var to: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
++	for t in range(4):
++		SimCore.step(S, [_kDrive("stick", t, 200, to), SimIntent.new()])
++	var pt: int = DirInterrupt.gi(P, DirInterrupt.APPR_TICK)
++	var w: int = DirInterrupt.gi(P, DirInterrupt.APPR_REQ) & 3
++	var h0: int = DirBrawl.pressHeld(S, P, pt, w)
++	S.tick += 8   # a hit-stop's eight ticks: the sim's count moves, the live clock (S.T) doesn't
++	var h1: int = DirBrawl.pressHeld(S, P, pt, w)
++	var tk: int = DirBrawl._gcG(P, DirBrawl.GC_PTK)
++	DirBrawl._gcS(P, DirBrawl.GC_PTK, 0)   # the old reading, by the clocks alone (the negative control)
++	var h2: int = DirBrawl.pressHeld(S, P, pt, w)
++	DirBrawl._gcS(P, DirBrawl.GC_PTK, tk)
++	S.tick -= 8
++	ok(pt > 0 and h0 == 2 and h1 == 2 and h2 == 0, "a stick push flying in, held through a hit-stop's 8 ticks: still the same press (%d, then %d); by the clocks alone it read as let go (%d)" % [h0, h1, h2])
++	var r := SimIntent.new()
++	r.rsRelease = true
++	r.rsDir = SimStrikeRead.RIGHT if to >= 0.0 else SimStrikeRead.LEFT
++	SimCore.step(S, [r, SimIntent.new()])
++	SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	for t in range(3):
++		SimCore.step(S, [_kDrive("stick", t, 200, to), SimIntent.new()])
++	var h3: int = DirBrawl.pressHeld(S, P, pt, w)
++	ok(h3 == 0, "... let go and pushed again: the first press isn't held (%d)" % h3)
++	SimCore.dispose(S)
++	DirInterrupt.setGrabChargeForce(-1)
++
++
+ ## Section 7's third kind (Game Design, rulings-2026-12-13.md section 7, "A third kind", 17 December): the rival (no brain) flying back to the
+ ## player from a send, `out` ticks from arriving, past his crouch, as the player pushes `hand` and holds it to `rel`. When the meeting's cue
+ ## (return_met) came, when he planted, and when the rival's own exchange started ("none": nothing pressed, the control).

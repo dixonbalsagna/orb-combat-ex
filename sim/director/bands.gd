@@ -570,6 +570,7 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 		DirInterrupt.si(A, DirInterrupt.FREE_UNTIL, 0)
 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | (CHARGE if charge else 0) | (FREE if free else 0) | (SNAP if snap else 0))
 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
+	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
 	if snap:
 		_ss(A, SN_F, (SNF_LT if _ltDown(D) else 0) | (SNF_ESC if escaping(S, D) else 0))   # LT held as he presses is no slip; flat out or on a run already, his escape
 		if wind == 0:
@@ -599,6 +600,7 @@ static func hold(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn
 	DirInterrupt.si(A, DirInterrupt.APPR_LEFT, 2)
 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | HOLD | (HOLD_FU if fu else 0))
 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
+	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
 	if opn != 0:
 		DirInterrupt.si(A, DirInterrupt.OPEN_UNTIL, 0)
 	SimEvents.feed(S, A.name + " " + String(DirExchange.KIND[weight]).to_upper() + ": HELD", "a flick or a hold? the exchange waits for the release, or he plants")
@@ -833,6 +835,7 @@ static func farPress(S: SimState, A, D, weight: int, entry: int, pressTick: int)
 	DirInterrupt.si(A, DirInterrupt.TAUNT_AGE, 1)
 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2))
 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
+	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
 	SimFx.cue(S, A, "taunt_start", "", "")
 	SimEvents.feed(S, A.name + " TAUNTS", "far band, " + SimMathx.jstr(SimMathx.jround(dist(A, D) / BH)) + " bh: a challenge for " + str(int(data().taunt.windowTicks)) + " ticks; holding the button makes it a charge")
 	# The AI rival answers by its level's rate, after its reaction time (one or two draws).
@@ -898,6 +901,7 @@ static func meet(S: SimState, R, T, weight: int, entry: int, pressTick: int) -> 
 	DirInterrupt.si(R, DirInterrupt.APPR_LEFT, n)
 	DirInterrupt.si(R, DirInterrupt.APPR_REQ, w | ((entry + 1) << 2) | MEET | (CHARGED if charged else 0))
 	DirInterrupt.si(R, DirInterrupt.APPR_TICK, pressTick)
+	DirBrawl.notePress(R, pressTick)
 	SimFx.cue(S, R, "challenge_answered", "", "")
 	SimEvents.feed(S, R.name + " ANSWERS THE CHALLENGE", "both rush and meet in the middle in " + str(n) + " ticks: " + ("a clash" if w == SimAct.HEAVY else "a trade") + ("; " + T.name + " was charging and enters it with the edge" if charged else ""))
 
