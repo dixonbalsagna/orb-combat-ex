@@ -43,6 +43,18 @@ All colours are from `data/art/biomes.json` (ground, vegetation, rock, sky_noon)
 - **Tundra:** large snow patches that shrink and merge with distance; the strongest value pattern, so it needs the least else.
 - **City:** three related greys in large shapes (road, pavement, kerb), paving tiles 84 to 90 wide with joints, a dashed centre line and lamps. A street's lines converge hardest of all six, so it reads even in the high view.
 
+## Ruling (18 December): haze counts distance along the ground from under the camera, not along the line of sight
+
+Asked by the stand-in's view preview (`prototype/view-toy/`, which chose ground distance and asked me to rule). **Ground distance, measured along the planet's surface from the point under the camera.** Reasons:
+- **Line of sight washes the view.** At 30 body heights up (2,250 units) the ground straight below is already 2,250 away along the sight line, so it takes the 12% step before any distance has built up; at 50 body heights (3,750) it takes 28%, and the whole high view goes pale together. Then near and far ground differ by too little to read as depth, which is what haze is for.
+- **The sheets were drawn this way.** All three views of the six sheets, the high one (2,400 up, 22 degrees) included, use ground distance. The ruling confirms them.
+- **It matches the other rules,** which are all by ground distance: the pattern's octaves, the detail cut at 2,400 units and the seam cut. One distance, one table.
+- **A landmark takes the haze of its foot's ground distance** (`docs/art/skylines.md`), so a tall tower is one tone from foot to top, not paler near the top.
+- **The picture's own high-view limit:** none needed. From 2,400 up, the nearest ground is crisp and the far ground reaches the 28% and 48% steps near the top of the ground, as the high-view sheets show.
+- **Exception, only if Orb asks for it:** a thicker haze that rises with camera height (for a dramatic high view) is a separate look, to be taken from the camera's height and shown on a sheet first. Not proposed.
+
+**Flat ground, a limit of these sheets.** They are drawn on a flat plane. On the planet the curve takes the far ground below the horizon sooner (World's measurement, `docs/world/skyline-heights.md`). The steps keep their meaning (ground distance is arc length along the surface); what changes is how much of the far ground is visible to be hazed, so the 12,000-unit step may never show on a small planet. Rendering's stills decide this; nothing in the table changes.
+
 ## Beyond the six
 
 - Beach and savanna follow desert and plains (sand ripples, tufts); taiga and highland follow tundra and mountains; wetland follows forest with water patches (`water.shallow`); jungle follows forest, darker; ice sheet and sea ice follow tundra with a pale base; volcanic follows mountains with dark rock and a faint ember tone in the shade patches. All pull their colours from the same fields in `biomes.json`.

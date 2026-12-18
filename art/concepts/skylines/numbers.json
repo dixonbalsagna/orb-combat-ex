@@ -1,6 +1,5 @@
 {
   "lens_px": 672,
-  "camera_height_u": 150,
   "haze_proposed": {
     "3000": 0.28,
     "4500": 0.36,
@@ -21,31 +20,60 @@
       0.7
     ]
   },
-  "visible_ceiling_u": {
-    "3000": 954,
-    "4500": 1356,
-    "6000": 1758
+  "ceiling_u_worlds_figures": {
+    "small": {
+      "3000": 1540,
+      "4500": 2370,
+      "6000": 3380
+    },
+    "medium": {
+      "3000": 1200,
+      "4500": 1750,
+      "6000": 2400
+    }
   },
   "landmarks": {
     "city": {
       "sizes": {
-        "3000": {
-          "tallest_u": 1292,
-          "px_360": 289,
-          "px_720": 579,
-          "clipped_at_top": true
+        "small": {
+          "3000": {
+            "tallest_u": 3910,
+            "top_edge_clears_u": 1540,
+            "tallest_shows_share": 0.39,
+            "px_360_whole": 876
+          },
+          "4500": {
+            "tallest_u": 3910,
+            "top_edge_clears_u": 2370,
+            "tallest_shows_share": 0.61,
+            "px_360_whole": 584
+          },
+          "6000": {
+            "tallest_u": 3910,
+            "top_edge_clears_u": 3380,
+            "tallest_shows_share": 0.86,
+            "px_360_whole": 438
+          }
         },
-        "4500": {
-          "tallest_u": 1292,
-          "px_360": 193,
-          "px_720": 386,
-          "clipped_at_top": false
-        },
-        "6000": {
-          "tallest_u": 1292,
-          "px_360": 145,
-          "px_720": 289,
-          "clipped_at_top": false
+        "medium": {
+          "3000": {
+            "tallest_u": 3910,
+            "top_edge_clears_u": 1200,
+            "tallest_shows_share": 0.31,
+            "px_360_whole": 876
+          },
+          "4500": {
+            "tallest_u": 3910,
+            "top_edge_clears_u": 1750,
+            "tallest_shows_share": 0.45,
+            "px_360_whole": 584
+          },
+          "6000": {
+            "tallest_u": 3910,
+            "top_edge_clears_u": 2400,
+            "tallest_shows_share": 0.61,
+            "px_360_whole": 438
+          }
         }
       },
       "contrast": [
@@ -77,23 +105,45 @@
     },
     "town": {
       "sizes": {
-        "3000": {
-          "tallest_u": 900,
-          "px_360": 202,
-          "px_720": 403,
-          "clipped_at_top": false
+        "small": {
+          "3000": {
+            "tallest_u": 900,
+            "top_edge_clears_u": 1540,
+            "tallest_shows_share": 1,
+            "px_360_whole": 202
+          },
+          "4500": {
+            "tallest_u": 900,
+            "top_edge_clears_u": 2370,
+            "tallest_shows_share": 1,
+            "px_360_whole": 134
+          },
+          "6000": {
+            "tallest_u": 900,
+            "top_edge_clears_u": 3380,
+            "tallest_shows_share": 1,
+            "px_360_whole": 101
+          }
         },
-        "4500": {
-          "tallest_u": 900,
-          "px_360": 134,
-          "px_720": 269,
-          "clipped_at_top": false
-        },
-        "6000": {
-          "tallest_u": 900,
-          "px_360": 101,
-          "px_720": 202,
-          "clipped_at_top": false
+        "medium": {
+          "3000": {
+            "tallest_u": 900,
+            "top_edge_clears_u": 1200,
+            "tallest_shows_share": 1,
+            "px_360_whole": 202
+          },
+          "4500": {
+            "tallest_u": 900,
+            "top_edge_clears_u": 1750,
+            "tallest_shows_share": 1,
+            "px_360_whole": 134
+          },
+          "6000": {
+            "tallest_u": 900,
+            "top_edge_clears_u": 2400,
+            "tallest_shows_share": 1,
+            "px_360_whole": 101
+          }
         }
       },
       "contrast": [
@@ -125,23 +175,45 @@
     },
     "harbour": {
       "sizes": {
-        "3000": {
-          "tallest_u": 1050,
-          "px_360": 235,
-          "px_720": 470,
-          "clipped_at_top": true
+        "small": {
+          "3000": {
+            "tallest_u": 1050,
+            "top_edge_clears_u": 1540,
+            "tallest_shows_share": 1,
+            "px_360_whole": 235
+          },
+          "4500": {
+            "tallest_u": 1050,
+            "top_edge_clears_u": 2370,
+            "tallest_shows_share": 1,
+            "px_360_whole": 157
+          },
+          "6000": {
+            "tallest_u": 1050,
+            "top_edge_clears_u": 3380,
+            "tallest_shows_share": 1,
+            "px_360_whole": 118
+          }
         },
-        "4500": {
-          "tallest_u": 1050,
-          "px_360": 157,
-          "px_720": 314,
-          "clipped_at_top": false
-        },
-        "6000": {
-          "tallest_u": 1050,
-          "px_360": 118,
-          "px_720": 235,
-          "clipped_at_top": false
+        "medium": {
+          "3000": {
+            "tallest_u": 1050,
+            "top_edge_clears_u": 1200,
+            "tallest_shows_share": 1,
+            "px_360_whole": 235
+          },
+          "4500": {
+            "tallest_u": 1050,
+            "top_edge_clears_u": 1750,
+            "tallest_shows_share": 1,
+            "px_360_whole": 157
+          },
+          "6000": {
+            "tallest_u": 1050,
+            "top_edge_clears_u": 2400,
+            "tallest_shows_share": 1,
+            "px_360_whole": 118
+          }
         }
       },
       "contrast": [
@@ -173,23 +245,45 @@
     },
     "ridge": {
       "sizes": {
-        "3000": {
-          "tallest_u": 1500,
-          "px_360": 336,
-          "px_720": 672,
-          "clipped_at_top": true
+        "small": {
+          "3000": {
+            "tallest_u": 3300,
+            "top_edge_clears_u": 1540,
+            "tallest_shows_share": 0.47,
+            "px_360_whole": 739
+          },
+          "4500": {
+            "tallest_u": 3300,
+            "top_edge_clears_u": 2370,
+            "tallest_shows_share": 0.72,
+            "px_360_whole": 493
+          },
+          "6000": {
+            "tallest_u": 3300,
+            "top_edge_clears_u": 3380,
+            "tallest_shows_share": 1,
+            "px_360_whole": 370
+          }
         },
-        "4500": {
-          "tallest_u": 1500,
-          "px_360": 224,
-          "px_720": 448,
-          "clipped_at_top": true
-        },
-        "6000": {
-          "tallest_u": 1500,
-          "px_360": 168,
-          "px_720": 336,
-          "clipped_at_top": false
+        "medium": {
+          "3000": {
+            "tallest_u": 3300,
+            "top_edge_clears_u": 1200,
+            "tallest_shows_share": 0.36,
+            "px_360_whole": 739
+          },
+          "4500": {
+            "tallest_u": 3300,
+            "top_edge_clears_u": 1750,
+            "tallest_shows_share": 0.53,
+            "px_360_whole": 493
+          },
+          "6000": {
+            "tallest_u": 3300,
+            "top_edge_clears_u": 2400,
+            "tallest_shows_share": 0.73,
+            "px_360_whole": 370
+          }
         }
       },
       "contrast": [
