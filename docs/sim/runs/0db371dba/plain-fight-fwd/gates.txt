@@ -1,0 +1,67 @@
+plain_fight through SimDir's forward (docs/sim/pending/plain-fight-fwd), 2026-12-18. A scratch copy of 0db371dba (main's data) with plain-fight-fwd.patch c9d30100. Headless, one Godot process at a time, below normal.
+
+== Runs
+imp: exit 0 in 24 s, no script errors
+ls: exit 0 in 9 s
+ls_neg: exit 0 in 9 s (its three FAIL lines are the planted breaks, each caught)
+rows: exit 0 in 16 s
+probe: exit 0 in 50 s
+
+== load_split.gd
+res://sim/core/act.gd                2407.0 ms   sim scripts loaded  85 of 167, the director's  0 of 55
+res://sim/core/shots.gd                 0.0 ms   sim scripts loaded  85 of 167, the director's  0 of 55
+res://sim/input/press_read.gd          27.8 ms   sim scripts loaded  86 of 167, the director's  0 of 55
+res://sim/input/aim.gd                 26.3 ms   sim scripts loaded  87 of 167, the director's  0 of 55
+res://sim/director/exchange.gd       3047.6 ms   sim scripts loaded 144 of 167, the director's 53 of 55
+res://sim/core/campaign.gd            425.1 ms   sim scripts loaded 153 of 167, the director's 54 of 55
+res://sim/input/hub.gd                185.5 ms   sim scripts loaded 159 of 167, the director's 54 of 55
+total 6119.4 ms
+SimDir's calls: 33, all found
+SimDir's forwards the core and the world call: 31 (approaching, arcStep, arrive, bandsWho, beamTrialOn, blastBy, blastHit, blastRules, brawlPayMul, brokenProps, calmAtReady, doLaunch, endEx, endingOn, endingWearMul, exOf, flightHook, formBreak, holdMove, outsideLanded, plainFight, pressInStun, propBroke, refillHeld, shotScale, transformSource, wallKickAt, wallKickMul, waterRiseTicks, waterUnder, zipping), all defined
+ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by name
+
+== load_split.gd --negative-control
+-- break 1: SimDir.flightHook calls DirLaunch.flightHookGone
+FAIL: SimDir calls flightHookGone in launch.gd with 2 arguments, which is not a static function of it that takes them
+-- break 2: SimDir defines no propBroke (WorldContact._smashProp calls it)
+FAIL: res://sim/world/contact.gd calls SimDir.propBroke, which res://sim/core/dir.gd does not define
+-- break 3: WorldContact.hookOf calls DirLaunch.flightHook by SimDir._d
+FAIL: res://sim/world/contact.gd calls the director by SimDir._d: give the call a named forward in res://sim/core/dir.gd
+PASS  negative control: 3 of 3 breaks caught
+
+== witness_rows_check
+ok    plain_fight on: a fighter with Witness and Trial (forms on)
+ok    plain_fight on: a guarded heavy fills Witness more than a guarded light (0.049 against 0.018)
+ok    plain_fight on: ... in proportion to the damage each would have done unguarded (2.667, want 2.667)
+ok    plain_fight on: a guard break fills nothing (0.000)
+ok    plain_fight on: a blow he doesn't guard fills nothing (0.000)
+ok    plain_fight on: a standing building to stand in for a wreck
+ok    plain_fight on: a building near him fills nothing (by his rival 0.000; by him 0.000)
+ok    plain_fight on: in a Witness form his care is 0.00 (want 0.00; step 2, witness)
+ok    plain_fight off: a fighter with Witness and Trial (forms on)
+ok    plain_fight off: guarded blows fill nothing, as today (0.000, 0.000, 0.000)
+ok    plain_fight off: a standing building to stand in for a wreck
+ok    plain_fight off: as today, a building near him fills by perMass (16.000, want 16.000) and his own costs ownMass (-32.000, want -32.000)
+ok    plain_fight off: in a Witness form his care is 0.50 (want 0.50; step 2, witness)
+WITNESS ROWS: 0 check(s) failed
+
+== rules probe (p8_probe, docs/sim/runs/74cd8da56/plain-fight/scripts)
+P7 ok   the loader reads the data's guardFill (Combat's 0.002)
+P7 ok   off: a wreck near him fills Witness as today; a guarded blow fills nothing
+P7 ok   on: no wreck fills Witness or takes from it; a guarded blow fills it at once by guardFill x its damage unguarded
+P7 ok   on: a guarded heavy fills more than a guarded light, in proportion
+P7 ok   on: a blow that ignores the stance (a guard break) and an unguarded blow fill nothing
+P7 ok   on: guardFill 0, no fill
+P7 ok   on: a guard_break cue naming him (its actor) takes his last guarded blow's fill back at the tick's end, once; the rival's, an old one or none takes nothing
+P7 ok   AI matches, forms on, switch on: where the real brawl or zip broke his guard after one guarded blow, Witness didn't rise
+P7 ok   a Witness form adds care off, none on
+P7 ok   menace and composure reach a hit off, not on
+P7 ok   the casualty impulse fires off, not on
+P7 ok   an AI match with forms on: Witness fills from guarding with the switch on
+P7 rows: 12 ok, 0 FAIL
+
+== The data job
+DATA JOB: 41 steps, 0 failed
+determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read.gd, sim/world/campaign.gd, sim/world/settlements.gd)
+two-fighter ratchet ok: 361 against a baseline of 365 (4 below it: run --write to take it back)
+city-ai lint ok: 15 unannotated reads in 1 of 56 files, none over the baseline; 0 below it

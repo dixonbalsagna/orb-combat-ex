@@ -393,7 +393,7 @@ static func _pick(S: SimState, f, from: int) -> bool:
 		fs.witness = 0.0
 	else:
 		fs.trial = 0.0
-	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" and not DirPlainFight.on() else 0.0)
+	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" and not SimDir.plainFight() else 0.0)
 	return cross
 
 
@@ -405,7 +405,7 @@ static func _pick(S: SimState, f, from: int) -> bool:
 ## The lived-in buildings his opponent empties wait on World's lived-in flag. With plain_fight on, no wreck fills
 ## Witness or takes from it (rulings-2026-12-18 section 6): a guarded blow fills it (guarded).
 static func wrecked(S: SimState, b, cause) -> void:
-	if b == null or cause == null or DirPlainFight.on():
+	if b == null or cause == null or SimDir.plainFight():
 		return
 	var m: float = WorldBrunt.massOf(b)
 	if m <= 0.0:
@@ -430,7 +430,7 @@ static func wrecked(S: SimState, b, cause) -> void:
 ## fight (ADR 0014 and its amendment): with plain_fight on, no wreck feeds Witness (wrecked) and a Witness form adds no
 ## care (_pick); damage.gd and mood.gd drop the meters' and the casualty reads.
 static func guarded(S: SimState, f, full: float) -> void:
-	if full > 0.0 and has(S, f) and f.fd.wGuardFill > 0.0 and DirPlainFight.on():
+	if full > 0.0 and has(S, f) and f.fd.wGuardFill > 0.0 and SimDir.plainFight():
 		var add: float = full * f.fd.wGuardFill
 		f.form.witness += add
 		_guarded.append([f, add, S.out.fx.size(), S.tick])

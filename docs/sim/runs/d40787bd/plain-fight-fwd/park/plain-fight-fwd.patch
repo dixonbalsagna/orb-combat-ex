@@ -1,0 +1,75 @@
+diff --git a/sim/core/dir.gd b/sim/core/dir.gd
+--- a/sim/core/dir.gd
++++ b/sim/core/dir.gd
+@@ -180,3 +180,9 @@
+ ## DirBeamSpace.on: whether the beam trial is on (its switch, or a check's force). SimBeamSeg.defaultOn reads it: the stream is part of the trial.
+ static func beamTrialOn() -> bool:
+ 	return _d("beam_space.gd").on()
++
++
++## DirPlainFight.on: the plain fight's switch (Game Design's rulings-2026-12-18.md section 1; ADR 0014), or a check's force.
++## SimForms (Witness's fill, the Witness form's care), SimDamage (the meters' reads) and SimMood (the casualty impulse) read it.
++static func plainFight() -> bool:
++	return _d("plain_fight.gd").on()
+diff --git a/sim/core/forms.gd b/sim/core/forms.gd
+--- a/sim/core/forms.gd
++++ b/sim/core/forms.gd
+@@ -393,7 +393,7 @@
+ 		fs.witness = 0.0
+ 	else:
+ 		fs.trial = 0.0
+-	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" and not DirPlainFight.on() else 0.0)
++	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" and not SimDir.plainFight() else 0.0)
+ 	return cross
+ 
+ 
+@@ -405,7 +405,7 @@
+ ## The lived-in buildings his opponent empties wait on World's lived-in flag. With plain_fight on, no wreck fills
+ ## Witness or takes from it (rulings-2026-12-18 section 6): a guarded blow fills it (guarded).
+ static func wrecked(S: SimState, b, cause) -> void:
+-	if b == null or cause == null or DirPlainFight.on():
++	if b == null or cause == null or SimDir.plainFight():
+ 		return
+ 	var m: float = WorldBrunt.massOf(b)
+ 	if m <= 0.0:
+@@ -430,7 +430,7 @@
+ ## fight (ADR 0014 and its amendment): with plain_fight on, no wreck feeds Witness (wrecked) and a Witness form adds no
+ ## care (_pick); damage.gd and mood.gd drop the meters' and the casualty reads.
+ static func guarded(S: SimState, f, full: float) -> void:
+-	if full > 0.0 and has(S, f) and f.fd.wGuardFill > 0.0 and DirPlainFight.on():
++	if full > 0.0 and has(S, f) and f.fd.wGuardFill > 0.0 and SimDir.plainFight():
+ 		var add: float = full * f.fd.wGuardFill
+ 		f.form.witness += add
+ 		_guarded.append([f, add, S.out.fx.size(), S.tick])
+diff --git a/sim/core/damage.gd b/sim/core/damage.gd
+--- a/sim/core/damage.gd
++++ b/sim/core/damage.gd
+@@ -54,14 +54,14 @@
+ 	if o == null:
+ 		o = {}
+ 	var m: float = A.dmgMul * SimForms.damageMul(S, A)   # the tier's step (with forms: his own steps, by the coil's factor on his form)
+-	if A.hasMenace and not DirPlainFight.on():   # (plain_fight: a hit reads no meter, rulings-2026-12-18 section 1)
++	if A.hasMenace and not SimDir.plainFight():   # (plain_fight: a hit reads no meter, rulings-2026-12-18 section 1)
+ 		m *= 1.0 + A.md.menaceDmgCap * (A.menace / 100.0)   # 0 in data since Orb's decision 6 (2026-11-13): the old meters change nothing (the code goes after Alpha)
+ 	# Comeback (GD-B09; Orb's decision 6, 2026-11-13: a rule for every fighter, not his meter's): stronger the closer he is
+ 	# to the brink (S2: wounds replace hp / maxhp). A fighter whose data names none has 0, and nothing changes for him.
+ 	if A.md.comeback != 0.0:
+ 		m *= 1.0 + A.md.comeback * SimDetMath.pow(1.0 - SimWounds.vitality(A), 2.0)
+ 	# Composure (balance-targets.md section 9, S0 fallback): the hero hits harder while collateral has not rattled him.
+-	if A.hasAnguish and A.anguish < A.md.composureBelow and not DirPlainFight.on():
++	if A.hasAnguish and A.anguish < A.md.composureBelow and not SimDir.plainFight():
+ 		m *= 1.0 + A.md.composureBonus
+ 	m *= 1.0 + 0.12 * ((ex.combo if ex != null else 1.0) - 1.0)
+ 	if A.ambush:
+diff --git a/sim/core/mood.gd b/sim/core/mood.gd
+--- a/sim/core/mood.gd
++++ b/sim/core/mood.gd
+@@ -429,7 +429,7 @@
+ 	if combo > m.lastCombo and m.lastCombo >= 1 and ex.tpl != "brawl":   # (a brawl's earned beat is its flurry's close)
+ 		add += _imp(fs, "chainLink", fs.find(ex.A))
+ 	m.lastCombo = combo
+-	if S.world != null and S.world.pop0 > 0.0 and not DirPlainFight.on():   # (plain_fight: no casualty impulse, rulings-2026-12-18 section 1)
++	if S.world != null and S.world.pop0 > 0.0 and not SimDir.plainFight():   # (plain_fight: no casualty impulse, rulings-2026-12-18 section 1)
+ 		var target: int = int(floor(float(mood.cas_perPerson) * float(mood.cas_popRef) * S.world.casualties / WorldCollateral.normPeople(S)))
+ 		if target > m.casGiven:
+ 			add += mini(mood.cas_capPerTick, target - m.casGiven)

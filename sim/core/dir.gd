@@ -180,3 +180,9 @@ static func wallKickMul() -> float:
 ## DirBeamSpace.on: whether the beam trial is on (its switch, or a check's force). SimBeamSeg.defaultOn reads it: the stream is part of the trial.
 static func beamTrialOn() -> bool:
 	return _d("beam_space.gd").on()
+
+
+## DirPlainFight.on: the plain fight's switch (Game Design's rulings-2026-12-18.md section 1; ADR 0014), or a check's force.
+## SimForms (Witness's fill, the Witness form's care), SimDamage (the meters' reads) and SimMood (the casualty impulse) read it.
+static func plainFight() -> bool:
+	return _d("plain_fight.gd").on()

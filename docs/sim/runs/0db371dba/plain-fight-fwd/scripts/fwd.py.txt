@@ -1,0 +1,30 @@
+"""fwd.py <tree>: plain_fight through SimDir's named forward, so the core's load doesn't compile the director (load_split).
+sim/core/dir.gd gains SimDir.plainFight(); forms.gd, damage.gd and mood.gd call it instead of DirPlainFight.on()."""
+import sys
+T = sys.argv[1].rstrip("/") + "/"
+def edit(path, pairs, count=None):
+    p = T + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for old, new, n in pairs:
+        k = s.count(old)
+        if k != n:
+            sys.exit("%s: %d matches for %r (want %d)" % (path, k, old[:70], n))
+        s = s.replace(old, new)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("edited", path)
+edit("sim/core/dir.gd", [(
+    "## DirBeamSpace.on: whether the beam trial is on (its switch, or a check's force). SimBeamSeg.defaultOn reads it: the stream is part of the trial.\n"
+    "static func beamTrialOn() -> bool:\n"
+    "\treturn _d(\"beam_space.gd\").on()\n",
+    "## DirBeamSpace.on: whether the beam trial is on (its switch, or a check's force). SimBeamSeg.defaultOn reads it: the stream is part of the trial.\n"
+    "static func beamTrialOn() -> bool:\n"
+    "\treturn _d(\"beam_space.gd\").on()\n"
+    "\n"
+    "\n"
+    "## DirPlainFight.on: the plain fight's switch (Game Design's rulings-2026-12-18.md section 1; ADR 0014), or a check's force.\n"
+    "## SimForms (Witness's fill, the Witness form's care), SimDamage (the meters' reads) and SimMood (the casualty impulse) read it.\n"
+    "static func plainFight() -> bool:\n"
+    "\treturn _d(\"plain_fight.gd\").on()\n", 1)])
+edit("sim/core/forms.gd", [("DirPlainFight.on()", "SimDir.plainFight()", 3)])
+edit("sim/core/damage.gd", [("DirPlainFight.on()", "SimDir.plainFight()", 2)])
+edit("sim/core/mood.gd", [("DirPlainFight.on()", "SimDir.plainFight()", 1)])
