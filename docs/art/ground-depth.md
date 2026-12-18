@@ -55,6 +55,28 @@ Asked by the stand-in's view preview (`prototype/view-toy/`, which chose ground 
 
 **Flat ground, a limit of these sheets.** They are drawn on a flat plane. On the planet the curve takes the far ground below the horizon sooner (World's measurement, `docs/world/skyline-heights.md`). The steps keep their meaning (ground distance is arc length along the surface); what changes is how much of the far ground is visible to be hazed, so the 12,000-unit step may never show on a small planet. Rendering's stills decide this; nothing in the table changes.
 
+## Rulings on Rendering's first G2a stills (18 December)
+
+Read in place (they show fighters, so not copied here): the hill behind a village, the same hill with distance-picked octaves, a coastal town at night. Three rulings.
+
+**1. The octave is picked by on-screen size: `octaveBy: "pixels"`.** The aim of the rule was always a cell 34 to 68 px across; ground distance only stood in for that on a flat plane. A steep camera-facing hill has a ground distance far larger than the size it shows on screen, which is why distance drew cells 3 to 4 times too big. Exact rule:
+- Measure the finest cell's **local pixel width** where it is drawn (the surface's own screen footprint, not the distance).
+- Pick the smallest octave **k >= 0** whose cell is at least **34 px** wide. Never go below k = 0: the nearest cells keep their real size (s0 units), and may be wider than 68 px close up. That is the fixed-real-size rule.
+- Doubling nests: each coarser cell's edges are the finer cell's edges, so a change of octave adds no new line, it only drops some.
+- Details (tufts, ferns, stones): only where the finest cell is **at least 17 px** wide (the same as "under 2,400 units" on flat ground). Seams: only where the drawn cell is at least 7 px wide. Unchanged.
+- Octave steps are hard edges in planet space, no blend and no dither.
+
+**2. The light's z.** My z points **away from the camera, into the scene**; the vector (-0.51, 0.81, -0.30) is the direction **toward the light**. So the light is to the left, above, and slightly on the **viewer's side** (behind the camera), and the sheet lights faces that look a little toward the camera. Rendering's +0.30 with z toward the viewer is the same direction. Confirmed. (The same vector is the crack lip's sun, `docs/art/crack-tones.md`.)
+
+**3. Patch contrast: lower it.** On the hill it reads as a checkerboard laid over the slope shading, which also steps; the two stack. Numbers:
+- **Patch tone = base mixed 55% toward the sheet's patch tone** (so the base-to-patch step falls from about 10 to 14 L* to about 6 to 8 L*). Share of cells unchanged.
+- **Where a slope step is lit or shade, scale the patch step to 35%** (about 4 L*), so slope plus patch together stay under about 14 L* from the plain base.
+- **No two touching cells differ by more than 8 L*.**
+- On healthy flat ground the 55% still carries the depth; the pattern's convergence and the haze do the rest.
+- **Also: the hill's cells in the first still are clean parallelograms.** The 26% sideways corner jitter of the sheets (same value for both neighbours, rows kept level) seems not to be applied in that still, and it is what takes the checkerboard look away; the distance-octave still, with its irregular polygons, shows it works. Turn it on there.
+
+**The coastal town at night** reads right: the low-contrast flat cells, the haze and the lit windows. No change.
+
 ## Beyond the six
 
 - Beach and savanna follow desert and plains (sand ripples, tufts); taiga and highland follow tundra and mountains; wetland follows forest with water patches (`water.shallow`); jungle follows forest, darker; ice sheet and sea ice follow tundra with a pale base; volcanic follows mountains with dark rock and a faint ember tone in the shade patches. All pull their colours from the same fields in `biomes.json`.
