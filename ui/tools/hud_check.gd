@@ -47,6 +47,8 @@ func _run() -> void:
 	_terms()
 	UiData.set_feature("guide_column", false)   # on as shipped: the older rules look at the column as it was (the speaker's portrait docked, the globe in the opening); _guide_column_rules turns it on
 	UiData.set_feature("minimal_hud", false)   # minimal_hud is on as shipped (features.json); the older rules look at the full HUD, and _minimal_hud_rules runs the shipped default and the rest explicitly
+	UiData.set_feature("pile_on_teaching", false)   # on in Orb's state (the trial row): the older rules look at the legend and the Controls page as they were; _pile_on_teaching_rules turns it on itself
+	UiData.set_name_mode("")
 	_live_on()
 	_layouts()
 	await _reference_name_rules()
@@ -1325,6 +1327,7 @@ func _horde_rest_banner_rules() -> void:
 	UiData.horde_waves_override = -1
 	hud.queue_free()
 	await process_frame
+	UiData.set_name_mode("")   # the Pile-On above named the mode; a rule after this one is written for a plain start
 
 
 # --- Pile-On's own teaching (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md): a page, no refused rows, a line for a swing from behind --------------------------------------
@@ -1333,7 +1336,7 @@ func _pile_on_teaching_rules() -> void:
 	var bad := PackedStringArray()
 	var was_mode: String = UiData.name_mode
 	# Switch off, or another mode: the pages and the rows are exactly as they were.
-	UiData.set_feature("pile_on_teaching", null)
+	UiData.set_feature("pile_on_teaching", false)   # (false, not null: in Orb's state the data says true)
 	UiData.set_name_mode("horde")
 	var off_first: Array = []
 	for pg in UiHowto.pages_for(true):
@@ -1460,7 +1463,7 @@ func _pile_on_teaching_rules() -> void:
 		bad.append("behind: told with the switch off")
 	hud.queue_free()
 	await process_frame
-	UiData.set_feature("pile_on_teaching", null)
+	UiData.set_feature("pile_on_teaching", false)   # back to what the run's head set for the older rules
 	UiData.set_name_mode(was_mode)
 	_ok(bad.is_empty(), "pile-on teaching: with the switch on a Pile-On's first run opens on its page then Controls, the full card lists it first, the Controls page and the legend leave out what the mode refuses (the grab and the beam; the big blow stays), every page fits at four windows and two text sizes, and the first three swings from behind in a run say what to do; off, or in another mode, nothing changes %s" % str(bad.slice(0, 3)))
 
