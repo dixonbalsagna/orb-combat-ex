@@ -1,0 +1,246 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index d305c67cc..b54569373 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1104,7 +1104,7 @@ static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
+ 		SimEvents.feed(S, "SWING tip", _n(size) + " deg the partner allows; not taken")
+ 		return
+ 	var deg: float = signf(turn) * size
+-	if not SimSwing.ask(S, {"deg": deg, "cause": "small", "blow": true, "pivotX": pv}):
++	if not SimSwing.ask(S, tipAsk(deg, pv)):
+ 		return
+ 	_s(S, W_JOLT, now + 1)
+ 	_s(S, W_NCAUSE, CAUSES.find("tip") + 1)
+@@ -1114,9 +1114,22 @@ static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
+ 	_cue(S, A, "tip", what, deg, 0, pv, "launcher")
+ 
+ 
++## A tip's ask of the turntable (Orb's rule: camera moves ease in). tip.easeTicks above 0: the small class's smootherstep (SimSwing's SMOOTH),
++## its rate rising to the peak over at least easeTicks ticks and falling over as many. The rate asked only lowers the peak, so the flash
++## governor and the size ceiling still hold, and a turn they slow eases in longer. 0: the jolt's blow shape, full speed on the blow
++## (0.96 degrees the first tick of an 8-degree tip), as the tips were built.
++static func tipAsk(deg: float, pv: float) -> Dictionary:
++	var e: float = float(_tipCfg().get("easeTicks", 0))
++	if e <= 0.0:
++		return {"deg": deg, "cause": "small", "blow": true, "pivotX": pv}
++	var shape: float = float(SimSwing.data().small.smoothShape)   # the curve's peak over its mean: a turn of 2e ticks peaks at shape x deg / 2e a tick
++	return {"deg": deg, "cause": "small", "pivotX": pv, "rate": shape * absf(deg) / (2.0 * e) * DirData.TICKS_PER_SEC}
++
++
+ ## Where a tip aims (section 5.2): the best town or city in sight within tip.windowDeg of straight behind the fight, either side, that this run
+ ## hasn't shown and that isn't steered away from: a city before a town, then the one fewer tips bring into the lens, then the nearer the middle.
+-## Its turn brings it straight behind. With none, tip.fallback "direction": the direction score's best in the window. {} for none.
++## Its turn brings it straight behind. With none, tip.fallback: "none" (the data's, rulings-2026-12-15.md section 7.1: nothing in reach, no
++## tip) or "direction" (the direction score's best in the window, as the tips were built). {} for none.
+ static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
+ 	var c: Dictionary = _tipCfg()
+ 	var win: float = float(c.get("windowDeg", 60.0))
+@@ -1151,7 +1164,9 @@ static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
+ 	return best
+ 
+ 
+-## The shown list's sample (section 5.1), every tip.showEvery live ticks in Pile-On while it's kept: a landmark within nudge.closeD of a seat
++## The shown list's sample (section 5.1), every tip.showEvery live ticks in Pile-On while it's kept: a town or city within nudge.closeD of a
++## seat, measured to its edge (its distance less its radius: rulings-2026-12-15.md section 7.2, a place the fight stands at is on screen), or
++## a peak within closeD of its point,
+ ## is shown; one in the lens behind the fight (inView, within landmark.viewHalfDeg of straight behind) at tip.showRuns samples running is
+ ## shown. With two seats, either seat's view counts.
+ static func _showTick(S: SimState) -> void:
+@@ -1175,8 +1190,9 @@ static func _showSample(S: SimState) -> void:
+ 		for L in inSight(S, M, maxf(0.0, float(f.y))):
+ 			var id: int = int(L.id)
+ 			var q: Array = L.q
+-			if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R <= close:
+-				DirHorde.setShown(S, id)   # flown by: it was on screen
++			var edge: float = float(L.rad) if String(L.kind) == "city" or String(L.kind) == "town" else 0.0   # (section 7.2: a place to its edge, a peak to its point)
++			if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R - edge <= close:
++				DirHorde.setShown(S, id)   # flown by, or stood at: it was on screen
+ 				continue
+ 			var phi: float = _phi(q, fr)
+ 			if phi < 0.0 and absf(phi + 90.0) <= half:
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index dd5099e12..c68bceb70 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -5219,7 +5219,20 @@ func _t28run(on: bool, two: bool) -> void:
+ ## small-planet match (DirSwing.atFell). A heavy that fells a pack body tips the course tip.minDeg to tip.maxDeg toward the best town or city in
+ ## sight within tip.windowDeg of straight behind the fight that the run hasn't shown and isn't steered away from; a send at a building off the
+ ## ring toward the building (up to tip.roofDeg); at least tip.minSec apart; a standing partner past the sweep limit refuses it; a duel, nothing.
++## Section 7 (17 December): with neither an unshown town or city in reach nor a building send, no tip (7.1); a place the fight stands inside
++## the edge of is shown (7.2); and the tip's start eases (tip.easeTicks).
++## T31 stages its spots with the sight cap off (tip.sightD 0): it tests where a tip aims, and T33 tests the cap. With the cap measured to a
++## place's point and closeD to its edge (7.2), only a place whose radius is under sightD less closeD can be a tip's target, and only near the
++## cap's edge: seed 7's small planet has none 35 to 45 degrees off straight behind.
+ func _t31() -> void:
++	var tc: Dictionary = SimHorde.data().tip
++	var cap = tc.get("sightD", 0.0)
++	tc["sightD"] = 0.0
++	_t31staged()
++	tc["sightD"] = cap
++
++
++func _t31staged() -> void:
+ 	print("-- T31: the tips (horde.json tip) and the shown list")
+ 	var tc: Dictionary = SimHorde.data().tip
+ 	var half: float = float(DirSwing.cfg().landmark.viewHalfDeg)
+@@ -5280,16 +5293,6 @@ func _t31() -> void:
+ 		DirSwing._showSample(S)   # and again: two running
+ 		var two: bool = DirHorde.shown(S, int(fl[1]))
+ 		ok(not is_nan(outX) and not mid and not gone and not back and two, "T31: a %s in the lens, out, in: not marked (%s, %s, %s); in two samples running, marked (%s)" % [String(fl[2]), str(mid), str(gone), str(back), str(two)])
+-	# nothing within the window: the direction score's best, or with fallback none no tip
+-	var fb: String = String(tc.fallback)
+-	var w0: float = float(tc.windowDeg)
+-	tc["windowDeg"] = 0.0
+-	var rd: Dictionary = _t31tip(S, A, {}, 1000)
+-	tc["fallback"] = "none"
+-	var rn: Dictionary = _t31tip(S, A, {}, 1000)
+-	tc["fallback"] = fb
+-	tc["windowDeg"] = w0
+-	ok(rn.cues.is_empty() and not bool(rn.asked) and (rd.cues.is_empty() or String(rd.cues[0][0]) == "direction"), "T31: nothing in the window: the direction score's best or nothing (%s); with fallback none, no tip (%s)" % [str(rd.cues), str(rn.cues)])
+ 	# at least tip.minSec apart
+ 	var g1: Dictionary = _t31tip(S, A, {}, 60)
+ 	var g2: Dictionary = _t31tip(S, A, {}, int(float(tc.minSec) * 60.0) + 1)
+@@ -5301,6 +5304,52 @@ func _t31() -> void:
+ 		var rb: Dictionary = _t31tip(S, A, {"brunt": {"b": int(bf[0])}}, 1000)
+ 		var wb: float = signf(float(bf[1])) * minf(absf(float(bf[1])), float(tc.roofDeg))
+ 		ok(rb.cues.size() == 1 and String(rb.cues[0][0]) == "building" and absf(float(rb.cues[0][1]) - wb) < 0.01, "T31: a send at a building off the ring tips toward it, at most %s deg (%s, want %.2f)" % [str(tc.roofDeg), str(rb.cues), wb])
++	# the tip's start eases (Orb's rule: camera moves ease; tip.easeTicks): slow first ticks, the rate rising over easeTicks or more, never past the
++	# flash governor; at 0, the blow's start (full speed on the blow, the shape the look gate saw)
++	var e0: float = float(tc.get("easeTicks", 0))
++	var flash: float = float(SimSwing.data().flashRate) / DirData.TICKS_PER_SEC
++	var ez: Array = []
++	var fb0: String = String(tc.fallback)
++	tc["fallback"] = "direction"   # (any tip will do: the shape is measured, not the aim)
++	for e in [e0, 0.0]:
++		tc["easeTicks"] = e
++		ez.append(_t31ease(S, A))
++	tc["easeTicks"] = e0
++	tc["fallback"] = fb0
++	var ea: Dictionary = ez[0]
++	var eb: Dictionary = ez[1]
++	ok(e0 >= 6.0 and float(ea.size) >= float(tc.minDeg) and float(ea.first) <= 0.1 * float(ea.peak) and int(ea.rise) >= int(e0) - 1 and float(ea.peak) <= flash + 0.000001 and absf(float(ea.turned) - float(ea.size)) < 0.02,
++		"T31 ease: easeTicks %d: a %.2f-degree tip turns %.3f the first tick, rises %d ticks to %.3f a tick (the governor %.3f), and turns %.2f in %d ticks (%s)" % [int(e0), float(ea.size), float(ea.first), int(ea.rise), float(ea.peak), flash, float(ea.turned), ea.steps.size(), str(ea.steps)])
++	ok(float(eb.size) >= float(tc.minDeg) and float(eb.first) >= 0.8 * float(eb.peak) and int(eb.rise) == 0,
++		"T31 ease: easeTicks 0: the blow's start, %.3f the first tick of a %.2f-degree tip (%s)" % [float(eb.first), float(eb.size), str(eb.steps)])
++	# section 7.2: a place the fight stands at is shown: nudge.closeD to its edge, so inside a city's edge, past closeD of its point, one sample marks it
++	var close: float = float(DirSwing.cfg().nudge.closeD)
++	var st: Array = _t31stand(S, A)
++	ok(not st.is_empty(), "T31 (section 7.2): a spot inside a town's or city's edge, past closeD %.0f of its point (%s)" % [close, str(st)])
++	if not st.is_empty():
++		A.x = float(st[0])
++		A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
++		DirHorde._setBit(S, DirHorde.T_SHOWN, int(st[1]), false)
++		DirHorde.setLensLast(S, [])
++		DirSwing._showSample(S)
++		ok(DirHorde.shown(S, int(st[1])), "T31 (section 7.2): the fight %.0f units inside a %s's edge, %.0f from its point (radius %.0f, closeD %.0f): shown at one sample" % [float(st[5]), String(st[2]), float(st[3]), float(st[4]), close])
++	# section 7.1: no unshown town or city in reach and no building send: no tip (the data's fallback none); the switch's "direction" would have tipped
++	var cs3: Array = _t31spot(S, A, float(tc.minDeg), float(tc.windowDeg))
++	if not cs3.is_empty():
++		A.x = float(cs3[0])
++	A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
++	var marked: Array = []
++	for L in DirSwing.inSight(S, DirSwing._frame(S, float(A.x)).M, A.y):
++		if (String(L.kind) == "city" or String(L.kind) == "town") and not DirHorde.shown(S, int(L.id)):
++			DirHorde.setShown(S, int(L.id))
++			marked.append(int(L.id))
++	var rn: Dictionary = _t31tip(S, A, {}, 1000)
++	var fb1: String = String(tc.fallback)
++	tc["fallback"] = "direction"
++	var rd: Dictionary = _t31tip(S, A, {}, 1000)
++	tc["fallback"] = fb1
++	ok(fb1 == "none" and not cs3.is_empty() and rn.cues.is_empty() and not bool(rn.asked) and (rd.cues.is_empty() or String(rd.cues[0][0]) == "direction"),
++		"T31 (section 7.1): the unshown towns and cities in reach marked shown (%s), no building send: the data's fallback %s, no tip (%s); with fallback direction, the direction score's best or nothing (%s)" % [str(marked), fb1, str(rn.cues), str(rd.cues)])
+ 	SimCore.dispose(S)
+ 	# two players: a standing partner past the sweep limit refuses it
+ 	var S2: SimState = _horde(7, true, {"planetSize": "small", "aiLevel": "medium"})
+@@ -5538,7 +5587,9 @@ func _t31live(S: SimState, n: int) -> void:
+ 	S.out.feed.clear()
+ 
+ 
+-## A spot for the seat where an unshown town or city in sight is lo to hi degrees off straight behind: [x, id, kind, off], [] for none.
++## A spot for the seat where an unshown town or city in sight is lo to hi degrees off straight behind: [x, id, kind, off], [] for none. Not
++## flown by: more than nudge.closeD and 50 units from its edge (section 7.2). In sight is to its point, within tip.sightD, so only a place
++## whose radius is under sightD less closeD can be one, and only near the cap's edge.
+ func _t31spot(S: SimState, A, lo: float, hi: float, notId: int = -1) -> Array:
+ 	for k in range(int(SimConst.W / DirBands.BH)):
+ 		A.x = SimWrap.wrap(float(k) * DirBands.BH)
+@@ -5547,12 +5598,36 @@ func _t31spot(S: SimState, A, lo: float, hi: float, notId: int = -1) -> Array:
+ 		var M: Array = fr.M
+ 		for L in DirSwing.inSight(S, M, A.y):
+ 			var o: float = absf(DirSwing._wrap180(DirSwing._phi(L.q, fr) + 90.0))
+-			var far: bool = WorldPlanet.acosf(clampf(float(L.q[0]) * M[0] + float(L.q[1]) * M[1] + float(L.q[2]) * M[2], -1.0, 1.0)) * SimField.R > float(DirSwing.cfg().nudge.closeD) + 500.0   # (not flown by)
++			var far: bool = WorldPlanet.acosf(clampf(float(L.q[0]) * M[0] + float(L.q[1]) * M[1] + float(L.q[2]) * M[2], -1.0, 1.0)) * SimField.R - float(L.rad) > float(DirSwing.cfg().nudge.closeD) + 50.0
+ 			if far and (String(L.kind) == "city" or String(L.kind) == "town") and int(L.id) != notId and not DirHorde.shown(S, int(L.id)) and o >= lo and o <= hi:
+ 				return [A.x, int(L.id), String(L.kind), o]
+ 	return []
+ 
+ 
++## A spot on the ring inside a town's or city's edge, past nudge.closeD of its point and inside tip.sightD (the cap is to the point): the one
++## nearest 500 units inside the edge. [x, id, kind, distance to the point, radius, how far inside the edge], [] for none.
++func _t31stand(S: SimState, A) -> Array:
++	var close: float = float(DirSwing.cfg().nudge.closeD)
++	var cap: float = float(SimHorde.data().tip.get("sightD", 0.0))
++	WorldLandmarks.horizonOverride = 0
++	var all: Array = WorldLandmarks.inView(S, DirSwing._frame(S, float(A.x)).M, 0.0)
++	WorldLandmarks.horizonOverride = -1
++	var best: Array = []
++	for k in range(int(SimConst.W / 50.0)):
++		var x: float = SimWrap.wrap(float(k) * 50.0)
++		var M: Array = DirSwing._frame(S, x).M
++		for L in all:
++			if String(L.kind) != "city" and String(L.kind) != "town":
++				continue
++			var d: float = WorldPlanet.acosf(clampf(float(L.q[0]) * M[0] + float(L.q[1]) * M[1] + float(L.q[2]) * M[2], -1.0, 1.0)) * SimField.R
++			var inside: float = float(L.rad) - d
++			if d <= close + 50.0 or inside < 0.0 or (cap > 0.0 and d > cap - 50.0):
++				continue
++			if best.is_empty() or absf(inside - 500.0) < absf(float(best[5]) - 500.0):
++				best = [x, int(L.id), String(L.kind), d, float(L.rad), inside]
++	return best
++
++
+ ## How far landmark id is off straight behind the fight from the seat now, degrees.
+ func _t31off(S: SimState, A, id: int) -> float:
+ 	var fr: Dictionary = DirSwing._frame(S, float(A.x))
+@@ -5607,6 +5682,41 @@ func _t31tip(S: SimState, A, best: Dictionary, ago: int, run: bool = false) -> D
+ 	return {"asked": asked, "cues": cues, "aimId": str(int(aim.get("id", -1))) if not aim.is_empty() else "none"}
+ 
+ 
++## One tip asked on the staged match (tip forced on by the caller) and run to rest: its size, the degrees each tick turned (from S.swing.left,
++## so as the rate law ran it), the first tick's, the peak, the ticks before the peak (the rise) and the whole turned.
++func _t31ease(S: SimState, A) -> Dictionary:
++	S.swing.active = false
++	DirSwing._s(S, DirSwing.W_JOLT, maxi(1, DirBrawl._now(S) - 1000 + 1))
++	S.out.fx.clear()
++	DirSwing.atFell(S, A, null, {})
++	S.out.fx.clear()
++	var steps: Array = []
++	var size: float = absf(S.swing.left) if S.swing.active else 0.0
++	var prev: float = size
++	for t in range(600):
++		if not S.swing.active:
++			break
++		S.fighters[0].hp = S.fighters[0].maxhp
++		var x: float = A.x
++		SimCore.step(S, [null, null, null, null, null])
++		A.x = x
++		var now: float = absf(S.swing.left) if S.swing.active else 0.0
++		steps.append(snappedf(prev - now, 0.001))
++		prev = now
++	S.out.fx.clear()
++	S.out.feed.clear()
++	S.swing.active = false
++	var peak: float = 0.0
++	var rise: int = 0
++	var turned: float = 0.0
++	for i in range(steps.size()):
++		turned += float(steps[i])
++		if float(steps[i]) > peak + 0.0005:
++			peak = float(steps[i])
++			rise = i
++	return {"size": size, "steps": steps, "first": float(steps[0]) if not steps.is_empty() else 0.0, "peak": peak, "rise": rise, "turned": turned}
++
++
+ ## A rest swing asked on the staged match (rest.swing on), the lens forced `lens`: whether it was asked and its size; put back at rest after.
+ func _t32rest(S: SimState, A, lens: int) -> Dictionary:
+ 	DirSwing.setLensForce(lens)

@@ -1,0 +1,12 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 519f0615b..cdbb6c3aa 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -246,6 +246,7 @@
+         "minDeg": { "type": "number", "minimum": 0, "maximum": 45 },
+         "maxDeg": { "type": "number", "minimum": 0, "maximum": 45 },
+         "roofDeg": { "type": "number", "minimum": 0, "maximum": 45 },
++        "easeTicks": { "type": "integer", "minimum": 0, "maximum": 60, "description": "A tip's turn eases in over at least this many ticks and out over as many (Orb's rule that camera moves ease). 0: the blow's start, full speed on the blow." },
+         "windowDeg": { "type": "number", "minimum": 0, "maximum": 180 },
+         "fallback": { "enum": ["direction", "none"] },
+         "showEvery": { "type": "integer", "minimum": 1, "maximum": 600 },

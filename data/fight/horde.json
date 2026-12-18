@@ -70,8 +70,11 @@
     "minDeg": 3.0,
     "maxDeg": 8.0,
     "roofDeg": 8.0,
+    "easeTicks": 8,
+    "_easeTicks": "ticks: a tip's turn eases in over at least this many and out over as many (DirSwing.tipAsk; Orb's rule that camera moves ease). 0: the blow's start, full speed on the blow",
     "windowDeg": 60.0,
-    "fallback": "direction",
+    "fallback": "none",
+    "_fallback": "none (rulings-2026-12-15.md section 7.1): with no unshown town or city in reach and no building send, no tip. direction: the direction score's best in the window, as the tips were built",
     "showEvery": 30,
     "showRuns": 2,
     "sightD": 6000.0

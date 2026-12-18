@@ -1104,7 +1104,7 @@ static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
 		SimEvents.feed(S, "SWING tip", _n(size) + " deg the partner allows; not taken")
 		return
 	var deg: float = signf(turn) * size
-	if not SimSwing.ask(S, {"deg": deg, "cause": "small", "blow": true, "pivotX": pv}):
+	if not SimSwing.ask(S, tipAsk(deg, pv)):
 		return
 	_s(S, W_JOLT, now + 1)
 	_s(S, W_NCAUSE, CAUSES.find("tip") + 1)
@@ -1114,9 +1114,22 @@ static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
 	_cue(S, A, "tip", what, deg, 0, pv, "launcher")
 
 
+## A tip's ask of the turntable (Orb's rule: camera moves ease in). tip.easeTicks above 0: the small class's smootherstep (SimSwing's SMOOTH),
+## its rate rising to the peak over at least easeTicks ticks and falling over as many. The rate asked only lowers the peak, so the flash
+## governor and the size ceiling still hold, and a turn they slow eases in longer. 0: the jolt's blow shape, full speed on the blow
+## (0.96 degrees the first tick of an 8-degree tip), as the tips were built.
+static func tipAsk(deg: float, pv: float) -> Dictionary:
+	var e: float = float(_tipCfg().get("easeTicks", 0))
+	if e <= 0.0:
+		return {"deg": deg, "cause": "small", "blow": true, "pivotX": pv}
+	var shape: float = float(SimSwing.data().small.smoothShape)   # the curve's peak over its mean: a turn of 2e ticks peaks at shape x deg / 2e a tick
+	return {"deg": deg, "cause": "small", "pivotX": pv, "rate": shape * absf(deg) / (2.0 * e) * DirData.TICKS_PER_SEC}
+
+
 ## Where a tip aims (section 5.2): the best town or city in sight within tip.windowDeg of straight behind the fight, either side, that this run
 ## hasn't shown and that isn't steered away from: a city before a town, then the one fewer tips bring into the lens, then the nearer the middle.
-## Its turn brings it straight behind. With none, tip.fallback "direction": the direction score's best in the window. {} for none.
+## Its turn brings it straight behind. With none, tip.fallback: "none" (the data's, rulings-2026-12-15.md section 7.1: nothing in reach, no
+## tip) or "direction" (the direction score's best in the window, as the tips were built). {} for none.
 static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
 	var c: Dictionary = _tipCfg()
 	var win: float = float(c.get("windowDeg", 60.0))
@@ -1151,7 +1164,9 @@ static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
 	return best
 
 
-## The shown list's sample (section 5.1), every tip.showEvery live ticks in Pile-On while it's kept: a landmark within nudge.closeD of a seat
+## The shown list's sample (section 5.1), every tip.showEvery live ticks in Pile-On while it's kept: a town or city within nudge.closeD of a
+## seat, measured to its edge (its distance less its radius: rulings-2026-12-15.md section 7.2, a place the fight stands at is on screen), or
+## a peak within closeD of its point,
 ## is shown; one in the lens behind the fight (inView, within landmark.viewHalfDeg of straight behind) at tip.showRuns samples running is
 ## shown. With two seats, either seat's view counts.
 static func _showTick(S: SimState) -> void:
@@ -1175,8 +1190,9 @@ static func _showSample(S: SimState) -> void:
 		for L in inSight(S, M, maxf(0.0, float(f.y))):
 			var id: int = int(L.id)
 			var q: Array = L.q
-			if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R <= close:
-				DirHorde.setShown(S, id)   # flown by: it was on screen
+			var edge: float = float(L.rad) if String(L.kind) == "city" or String(L.kind) == "town" else 0.0   # (section 7.2: a place to its edge, a peak to its point)
+			if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R - edge <= close:
+				DirHorde.setShown(S, id)   # flown by, or stood at: it was on screen
 				continue
 			var phi: float = _phi(q, fr)
 			if phi < 0.0 and absf(phi + 90.0) <= half:
