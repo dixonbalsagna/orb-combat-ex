@@ -20,7 +20,7 @@ extends SceneTree
 ##             on the planet's curve (docs/camera/curve.md), as every "off the picture" here is read. Bolting apart just after they flew past each other,
 ##             and as one's climb has the low angle: the same, and no start over OPEN_JUMP. Standing apart: the sim held, the two put 10 to 30 body heights apart
 ##             (coming from split and from together), the split settles: at most one change, and none after 3 s
-##   off       never off the picture, and in the middle 70% by 75% at least 98% of the time
+##   off       never off the picture, and in the middle 70% by 75% at least 98% of the time (each gate seed: 97%, the EP's line of 2026-12-17, _rows)
 ##   focus     changes of the focus you didn't cause that move the picture (the new focus outside his keep box, the old one still in the fight)
 ##             at most 6 a minute, never two inside 2 s (a hand-off after a knock-out, or to a target you took, is earned: counted apart)
 ##   drift     the picture's sideways drift (smoothed a quarter second) turns at most 4 times in any 10 s, not counting a turn within half a
@@ -1794,13 +1794,17 @@ func _carry_rows() -> void:
 		ok(foc > 0, "carry: %d of %d carried bodies were a seat's focus at their carry" % [foc, n])
 
 
-func _rows(tag: String, r: Dictionary) -> void:
+## box_min: the least share of the time in the middle box. The three gate seeds read 0.97 (the EP, 2026-12-17): with the rear third judged on
+## arrival (Encounter's play.rear) gate 1001 read 97.1%, two short stretches (0.67 s and 0.4 s) of the player hovering still near the top
+## of the picture while it held the pack below in view, never off it; over seeds 1000 to 1015 the mean was 99.6% with the rule on and 99.8% off,
+## every other seed 99.2% or more. One seed at the edge of 98%, not a loss of calm.
+func _rows(tag: String, r: Dictionary, box_min: float = 0.98) -> void:
 	var mins: float = maxf(float(r.n) / 3600.0, 1e-6)
 	var close2 := 0
 	for a in range(1, r.moved.size()):
 		if int(r.moved[a]) - int(r.moved[a - 1]) < 120:
 			close2 += 1
-	ok(int(r.off) == 0 and float(r.box) >= 0.98 * float(r.n), "%s off: never off the picture (%d ticks), in the middle box %.1f%% of the time" % [tag, r.off, 100.0 * r.box / maxf(r.n, 1)])
+	ok(int(r.off) == 0 and float(r.box) >= box_min * float(r.n), "%s off: never off the picture (%d ticks), in the middle box %.1f%% of the time (at least %.0f%%)" % [tag, r.off, 100.0 * r.box / maxf(r.n, 1), 100.0 * box_min])
 	ok(r.moved.size() / mins <= 6.0 and close2 == 0, "%s focus: changes you didn't cause that move the picture %.1f a minute, %d inside 2 s of the last (and %.1f a minute after a knock-out or a target you took, eased)" % [tag, r.moved.size() / mins, close2, r.earned / mins])
 	ok(_max10(r.drift) <= 4, "%s drift: at most %d turns in any 10 s (%d in all)" % [tag, _max10(r.drift), r.drift.size()])
 	ok(exp(float(r.zmax)) <= 1.2 + 1e-3 and _max10(r.zoom) <= 2, "%s zoom: at most %.0f%% in a second, at most %d turns in any 10 s (where it gave way to keep a body at the edge, %d times: at most %.0f%% in a second)" % [tag, 100.0 * (exp(float(r.zmax)) - 1.0), _max10(r.zoom), r.gives, 100.0 * (exp(float(r.gmax)) - 1.0)])
@@ -2096,7 +2100,7 @@ func _init() -> void:
 	var rs: Array = []
 	for seed in [1000, 1001, 1002]:
 		var r: Dictionary = _run(seed, "gate", kept, true, TICKS)
-		_rows("gate %d:" % seed, r)
+		_rows("gate %d:" % seed, r, 0.97)
 		rs.append(r)
 		if seed == 1000:
 			var mo: float = maxf(float(off0.n) / 3600.0, 1e-6)

@@ -1,0 +1,16 @@
+box-line on HEAD 675ff57c0, pile_calm_check, main's data and Orb's state (node tools/orb-state.mjs; play.rear.enabled in that state: False)
+main's data: pile_calm_check: 80 checks passed
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 99.6% of the time (at least 97%)
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.9% of the time (at least 97%)
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 100.0% of the time (at least 97%)
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.7% of the time (at least 98%)
+Orb's state: pile_calm_check: 80 checks passed
+ok    gate 1000: off: never off the picture (0 ticks), in the middle box 99.8% of the time (at least 97%)
+ok    gate 1001: off: never off the picture (0 ticks), in the middle box 99.8% of the time (at least 97%)
+ok    gate 1002: off: never off the picture (0 ticks), in the middle box 99.9% of the time (at least 97%)
+ok    stand 1000: off: never off the picture (0 ticks), in the middle box 99.8% of the time (at least 98%)
+
+The 16-seed run behind the line (Orb's state on HEAD 148aa9816, the gate's middle box, play.rear switched in memory):
+BOXSUM rear false mean 99.76% worst 99.17%
+BOXSUM rear true mean 99.60% worst 97.13%
+Seed 1001, the rule on, ticks out of the box: 233-235, 832-871, 1017, 1730, 1772-1795; the rule off: 442-444, 1290-1291, 1367
