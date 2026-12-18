@@ -183,6 +183,15 @@
       "to": true
     },
     {
+      "id": "pile_on_teaching",
+      "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",
+      "owner": "UI (docs/ui/pile-on-teaching.md; Legal RL-413; QA's record docs/qa/runs/27e84805/pile-on-page)",
+      "file": "ui/data/features.json",
+      "path": ["features", "pile_on_teaching"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",
