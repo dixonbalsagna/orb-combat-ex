@@ -1,0 +1,340 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 109ed5d09..ebcab720b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -130,10 +130,10 @@ jobs:
+         run: node tools/lint-horde-default-selftest.mjs
+       - name: Pile-On default lint (a check or test script that starts a match names horde in its setup, or says why not; the ratchet only goes down)
+         run: node tools/lint-horde-default.mjs
+-      # The city-AI lint (docs/tools/city-ai-lint.md; ADR 0014, Game Design rulings 2026-12-18 section 1.1): nothing in sim/director may read a fighter's care, role or meters or the ground's lived-in count near a town, and the computer's input reads no swing target or shown list. Today's reads are the baseline (tools/city-ai.json) and only go down
++      # The city-AI lint (docs/tools/city-ai-lint.md; ADR 0014, Game Design rulings 2026-12-18 section 1.1): with the switch plain_fight on, nothing in sim/director may read a fighter's care, role or meters or the ground's lived-in count near a town, the computer's input reads no building, swing target or shown list, and Witness takes no fill from a wreck. Reads on the switch's off path are the old game; today's others are the baseline (tools/city-ai.json) and only go down
+       - name: 'City-AI lint (self-test)'
+         run: node tools/lint-city-ai-selftest.mjs
+-      - name: 'City-AI lint (no new read of care, role, the meters or the towns in sim/director, none of a swing or the shown list in the computer input; the ratchet only goes down)'
++      - name: 'City-AI lint (no new read of care, role, the meters, the towns or a wreck with plain_fight on, none of a building, swing or the shown list in the computer input; the ratchet only goes down)'
+         run: node tools/lint-city-ai.mjs
+       # The version number and the changelog (docs/tools/changelog.md; A-TOOLS-07): the counter in tools/version.json and the changelog's top entry agree
+       - name: Version tool self-test
+diff --git a/docs/tools/city-ai-lint.md b/docs/tools/city-ai-lint.md
+index 7ea42f284..dc2933469 100644
+--- a/docs/tools/city-ai-lint.md
++++ b/docs/tools/city-ai-lint.md
+@@ -1,28 +1,34 @@
+ # The city-AI lint (Tools, 2026-12-18)
+ 
+-ADR 0014 and Game Design's rulings of 2026-12-18 (section 1.1): with the city-AI switch on, no fighter's input, AI choice or per-fighter score reads nearness to towns, a fighter's `care`, a hero or villain role, the meters, a swing's target or the shown list. This lint is the static half of that gate. It runs in CI's `data` job (`node tools/lint-city-ai.mjs`, with its self-test `node tools/lint-city-ai-selftest.mjs`). QA's duel read and Encounter's rows are the other half: this proves no NEW read creeps in and that every read left is named, not what a match does with the switch on.
++ADR 0014 and Game Design's rulings of 2026-12-18 (section 1.1): **with the switch `plain_fight` on** (`data/director/plain_fight.json`, read through `DirPlainFight.on()`), nothing in `sim/director` reads a fighter's `care`, role or meters, `popHist`, `livedNear`, `livedMass` or `DirLocation`; the computer's input reads no building, town, swing place or shown list; and `forms.gd` takes no fill from a wreck. This lint is the static half of that gate. It runs in CI's `data` job (`node tools/lint-city-ai.mjs`, with its self-test `node tools/lint-city-ai-selftest.mjs`). QA's duel read and Encounter's rows are the other half: the lint proves no NEW read creeps in, that every read left is named, and that a read the switch turns off sits on the old path.
+ 
+ ## What it reads
+ 
+-Every tracked `sim/director/**/*.gd` outside `tools/` and `test/` (the `.js` files are the parity oracle), comments cut out. Five kinds of read:
++Every tracked `sim/director/**/*.gd` outside `tools/` and `test/` (the `.js` files are the parity oracle), plus the function `wrecked` of `sim/core/forms.gd`. Comments are cut out. Kinds of read:
+ 
+ | Kind | What counts |
+ |---|---|
+ | care | the word `care` and what is built on it: `care`, `careW`, `CARE_W`, `CARE_R` |
+-| role | `.role`, `.get("role"`, and the words `"hero"`, `"villain"`, `"rival"` |
++| role | `.role`, `.get("role"`, `_persOf` (a fighter's personality, from care), and the words `"hero"`, `"villain"`, `"rival"` |
+ | meters | `menace` and `anguish` (and `hasMenace`, `hasAnguish`) |
+ | towns | `popHist`, `DirLocation`, `livedNear`, `livedMass` |
+-| backdrop | **only in the computer's input** (all of `ai.gd`, and every function named `ai*`, `_ai*` or `aiInput` in any file): `DirSwing`, `S.swing`, `DirHorde.shown`, `T_SHOWN`, `T_LENS`, `WorldLandmarks`, `nudgeList`, `leanPick` |
+-
+-`livedNear` stays allowed in a score that is the same for everyone (the open-ground gate, the visit): such a line carries the comment below.
++| backdrop | **the computer's input only** (all of `ai.gd`, and every function named `ai*`, `_ai*` or `aiInput` in any file): `DirSwing`, `S.swing`, `DirHorde.shown`, `T_SHOWN`, `T_LENS`, `WorldLandmarks`, `nudgeList`, `leanPick` |
++| buildings | **the computer's input only:** `S.buildings`, `WorldStructures`, `WorldCollateral`, `WorldBrunt`, `DirWalk`, `_read(`, `wall(` |
++| wreck | every line of `SimForms.wrecked` (Witness's fill from a wreck) |
+ 
+ ## What allows a read
+ 
+-1. **The comment `# city-ai: <why>`** (a reason of 3 characters or more) on the line or the line above: the read is reachable only with the switch OFF (the old path, deleted after Alpha), or it is the same for every fighter.
+-2. **The baseline** `tools/city-ai.json` `known`: today's count of unannotated reads per file and kind (the ratchet). A count over it fails; under it warns. `node tools/lint-city-ai.mjs --write` takes the count down after a fix.
++1. **The switch's off path.** A read reachable only with `plain_fight` off is the old path and is not counted. The forms the lint knows (`sw` is `DirPlainFight.on()` or a local name for it, `var plain := DirPlainFight.on()`):
++   - inside `if not sw:` (and `elif not sw:`), or `if not sw and ...:` (its condition too); inside `if x and not sw:` the body only
++   - the `else:` of a plain `if sw:`
++   - the rest of a block (a function included) after `if sw:` whose body returns: `if sw: return ...` is a guard clause
++   - a ternary: `a if not sw else b` (a), `a if sw else b` (b)
++   Anything else (`if x or sw:`, a switch read through another call) is not understood; use the comment.
++2. **The comment `# city-ai: <why>`** (3 characters or more) on the line or the line above: the read is the same for every fighter (the open-ground gate's `livedNear`, the visit), or off for a reason the forms above can't say.
++3. **The baseline** `tools/city-ai.json` `known`: today's count of reads that are neither of those, per file and kind (the ratchet). A count over it fails; under it warns; `node tools/lint-city-ai.mjs --write` takes it down after a fix.
+ 
+-`--list` prints every read by owner, file, kind and line (`ok` marks an annotated one); `--json` the same as data.
++`--list` prints every read by owner, file, kind and line (`off` marks one on the old path, `ok` an annotated one); `--json` the same as data.
+ 
+-## Today (2026-12-18, main df8020ccd)
++## Today (2026-12-18)
+ 
+-63 unannotated reads in 13 of 54 files, all Encounter's: `launch.gd` 20, `brawl.gd` 12, `location.gd` 6 (the whole file goes with the roam), `sigafter.gd` 5, `swing.gd` 6, `beam.gd` 3, `beam_space.gd` 3, `beamplay.gd` 2, `grapple.gd` 2, `relief.gd` 1, `ai.gd` 1 (`DirLocation.roam`), `data.gd` 1, `exchange.gd` 1. **The computer's input reads no swing target and no shown list today** (the backdrop kind is 0), so that half of the rule is already kept; the wall lean (`walk.gd` `aiLean`) reads only a standing building. Two reads are not role in the hero or villain sense and are for Encounter to annotate or move: `brawl.gd` `idleDummy` (`f.role`, the training dummy's skip list) and the meters in `beam.gd` and `beam_space.gd` (zeroed since Orb's decision 6, code to go after Alpha).
++The switch is not in the code yet, so nothing is guarded: **88 reads in 15 of 55 files**, 63 of them as the first run counted (care, role, meters, towns), 10 of the computer's input reading buildings (`brawl.gd` 4, `grapple.gd` 1, `walk.gd` 1 with `aiLean`'s `_read`, and the rest `livedNear` through `WorldStructures`), 3 more `_persOf` role reads, and `forms.gd`'s `wrecked` 15 lines. All Encounter's except `forms.gd` (Simulation's, with a grant). The computer's input reads no swing target and no shown list. Two reads are not hero-or-villain in spirit and are Encounter's to annotate or move: brawl.gd's `idleDummy` (`f.role`, the training dummy's skip list) and the meters in beam.gd, beam_space.gd and beamplay.gd (zeroed since Orb's decision 6; code goes after Alpha). When Encounter lands the switch, each old-path read goes behind one of the forms above and the baseline is written down; the list only gets shorter.
+diff --git a/tools/city-ai.json b/tools/city-ai.json
+index 4265fe7f5..a8947c314 100644
+--- a/tools/city-ai.json
++++ b/tools/city-ai.json
+@@ -2,6 +2,9 @@
+   "_about": "The city-AI lint baseline (tools/lint-city-ai.mjs, Tools, 2026-12-18; ADR 0014, Game Design rulings-2026-12-18.md section 1.1). `known`: for each sim/director file, how many unannotated reads of each kind (care, role, meters, towns, backdrop) it has TODAY. A count over it fails; a count under it only warns (take it out with --write). A read the switch makes unreachable, or one that is the same for every fighter, carries the comment `# city-ai: <why>` on its line or the line above instead of a baseline count. See docs/tools/city-ai-lint.md.",
+   "ownerFallbacks": {},
+   "known": {
++    "sim/core/forms.gd": {
++      "wreck": 15
++    },
+     "sim/director/ai.gd": {
+       "towns": 1
+     },
+@@ -17,7 +20,8 @@
+     "sim/director/brawl.gd": {
+       "care": 4,
+       "role": 5,
+-      "towns": 3
++      "towns": 3,
++      "buildings": 4
+     },
+     "sim/director/data.gd": {
+       "towns": 1
+@@ -27,12 +31,13 @@
+     },
+     "sim/director/grapple.gd": {
+       "towns": 1,
++      "buildings": 1,
+       "care": 1
+     },
+     "sim/director/launch.gd": {
+       "care": 13,
+       "towns": 4,
+-      "role": 3
++      "role": 6
+     },
+     "sim/director/location.gd": {
+       "towns": 3,
+@@ -51,6 +56,10 @@
+       "meters": 2,
+       "care": 2,
+       "towns": 2
++    },
++    "sim/director/walk.gd": {
++      "role": 1,
++      "buildings": 1
+     }
+   }
+ }
+diff --git a/tools/lint-city-ai-selftest.mjs b/tools/lint-city-ai-selftest.mjs
+index 6afa3d256..0e528f814 100644
+--- a/tools/lint-city-ai-selftest.mjs
++++ b/tools/lint-city-ai-selftest.mjs
+@@ -1,6 +1,6 @@
+ // Self-test of tools/lint-city-ai.mjs (Tools, 2026-12-18): planted reads of each kind are found, an annotation or a baseline count allows one, a new read over the baseline fails, and the computer's
+ // input is the only place the backdrop kind is read. No Godot, no Chrome. Run: node tools/lint-city-ai-selftest.mjs
+-import { counts, inScope, ratchet, readsOf } from './lint-city-ai.mjs';
++import { counts, inScope, offLines, ratchet, readsOf, segments } from './lint-city-ai.mjs';
+ 
+ let n = 0, fails = 0;
+ const ok = (c, what) => { n++; if (!c) { fails++; console.log('FAIL  ' + what); } };
+@@ -20,7 +20,9 @@ ok(kinds('sim/director/a.gd', 'func f(S):\n\tx = "care# not a comment"\n') === '
+ // the computer's input
+ ok(kinds('sim/director/a.gd', 'func aiInput(S, f):\n\tvar t = DirSwing.places(S, 1, {}, 5.0)\n') === 'backdrop', 'the computer\'s input reading a swing\'s places is a backdrop read');
+ ok(kinds('sim/director/a.gd', 'static func _aiNudge(S, f):\n\tif DirHorde.shown(S, 3):\n\t\tpass\n') === 'backdrop', 'a function named _ai* reading the shown list is a backdrop read');
+-ok(kinds('sim/director/walk.gd', 'static func aiLean(S, f, o, i):\n\tvar w = wall(S, o, 1.0)\n') === '', 'the wall lean reading a standing building is allowed');
++ok(kinds('sim/director/walk.gd', 'static func aiLean(S, f, o, i):\n\tvar w = wall(S, o, 1.0)\n') === 'buildings', 'the wall lean reading a standing building is a building read in the computer\'s input (rulings 12-18 section 1.1)');
++ok(kinds('sim/director/walk.gd', 'static func wall(S, att, side):\n\tvar w = S.buildings\n') === '', 'a function that is not the computer\'s input may read a building');
++ok(kinds('sim/director/a.gd', 'static func aiLean(S, f):\n\tvar p = _persOf(f)\n') === 'role', 'asking a fighter\'s personality is a role read');
+ ok(kinds('sim/director/a.gd', 'func exchangeStep(S):\n\tvar t = DirSwing.places(S, 1, {}, 5.0)\n') === '', 'a function that is not the computer\'s input may read a swing');
+ ok(kinds('sim/director/ai.gd', 'func whatever(S):\n\tvar t = S.swing.active\n') === 'backdrop', 'everything in ai.gd is the computer\'s input');
+ ok(kinds('sim/director/a.gd', 'func aiInput(S, f):\n\treturn aiNameless(S)\n') === '', 'a call to a function named ai* is not a read');
+@@ -40,5 +42,32 @@ ok(ratchet({ ...now, 'sim/director/b.gd': { towns: 1, meters: 1 } }, now).fresh.
+ ok(ratchet({ ...now, 'sim/director/new.gd': { role: 1 } }, now).fresh.length === 1, 'a read in a file not in the baseline fails');
+ ok(ratchet({ 'sim/director/a.gd': { care: 1 } }, now).stale.length === 2 && ratchet({ 'sim/director/a.gd': { care: 1 } }, now).fresh.length === 0, 'fewer reads than the baseline only warn');
+ 
++
++// the switch: DirPlainFight.on()
++const off = (src, names) => [...offLines(src.split('\n'), names)].sort((a, b) => a - b).join(',');
++const R = (src) => readsOf('sim/director/a.gd', src);
++ok(R('func f(A):\n\tif not DirPlainFight.on():\n\t\tx = A.care\n\ty = A.care\n').map((r) => r.off).join() === 'true,false', 'a read inside `if not DirPlainFight.on():` is the old path; the one after it is not');
++ok(R('func f(A):\n\tif DirPlainFight.on():\n\t\tx = 1\n\telse:\n\t\tx = A.care\n').every((r) => r.off), 'the else of `if DirPlainFight.on():` is the old path');
++ok(R('func f(A):\n\tif DirPlainFight.on():\n\t\tx = A.care\n\telse:\n\t\tx = 1\n').every((r) => !r.off), 'the body of `if DirPlainFight.on():` is the new path, so a read there is not allowed');
++ok(R('func f(A):\n\tif DirPlainFight.on():\n\t\treturn 0.0\n\treturn A.care\n').every((r) => r.off), 'after a guard clause `if DirPlainFight.on(): return` the function is the old path');
++ok(R('func f(A):\n\tif DirPlainFight.on(): return 0.0\n\treturn A.care\n').every((r) => r.off), 'the one-line guard clause counts too');
++ok(R('func f(A):\n\tif not DirPlainFight.on():\n\t\treturn 0.0\n\treturn A.care\n').every((r) => !r.off), 'a guard clause the other way leaves the rest on the new path');
++ok(R('func f(A):\n\tif DirPlainFight.on():\n\t\treturn 0.0\n\treturn A.care\nfunc g(A):\n\treturn A.care\n').map((r) => r.off).join() === 'true,false', 'a guard clause covers its own function only');
++ok(R('func f(A):\n\tif x and not DirPlainFight.on():\n\t\ty = A.care\n').every((r) => r.off) && R('func f(A):\n\tif not DirPlainFight.on() and A.care > 0.0:\n\t\ty = 1\n').every((r) => r.off), 'a condition that needs the switch off, with another term, is the old path');
++ok(R('func f(A):\n\tif x or DirPlainFight.on():\n\t\treturn 0\n\treturn A.care\n').every((r) => !r.off), 'an or with the switch is no guard');
++ok(R('func f(A):\n\tif not DirPlainFight.on():\n\t\tif x:\n\t\t\ty = A.care\n').every((r) => r.off), 'a nested block inside the old path is the old path');
++ok(R('func f(A):\n\tvar plain := DirPlainFight.on()\n\tif not plain:\n\t\ty = A.care\n\tz = A.care\n').map((r) => r.off).join() === 'true,false', 'a local name for the switch works');
++ok(R('func f(A):\n\tvar k = (-A.care) if not DirPlainFight.on() else 0.0\n').every((r) => r.off) && R('func f(A):\n\tvar k = 0.0 if DirPlainFight.on() else A.care\n').every((r) => r.off), 'a ternary: the branch the switch turns off is the old path');
++ok(R('func f(A):\n\tvar k = A.care if DirPlainFight.on() else 0.0\n').every((r) => !r.off), 'a ternary: the branch the switch turns on is not');
++ok(R('func f(A):\n\tif not DirPlainFight.on():\n\t\ty = 1\n\tz = A.care\n').every((r) => !r.off), 'the end of the old-path block ends it');
++ok(segments('var x = 1').length === 1 && segments('if DirPlainFight.on(): pass').length === 1, 'a statement `if` is no ternary');
++const gc = counts({ 'sim/director/a.gd': 'func f(A):\n\tif not DirPlainFight.on():\n\t\tx = A.care\n\ty = A.care\n' });
++ok(JSON.stringify(gc) === JSON.stringify({ 'sim/director/a.gd': { care: 1 } }), 'a read on the old path is not counted, the one on the new path is');
++// forms.gd: no fill from a wreck with the switch on
++const wk = (src) => readsOf('sim/core/forms.gd', src).filter((r) => r.kind === 'wreck');
++ok(inScope('sim/core/forms.gd') && !inScope('sim/core/state.gd'), 'forms.gd is read, no other sim/core file');
++ok(wk('static func wrecked(S, b, cause) -> void:\n\tvar x = 1\n\tf.fill += 2\nstatic func other():\n\tpass\n').length === 2, 'every line of wrecked() is a fill from a wreck unless guarded');
++ok(wk('static func wrecked(S, b, cause) -> void:\n\tif DirPlainFight.on():\n\t\treturn\n\tvar x = 1\n\tf.fill += 2\n').filter((r) => !r.off).length === 2, 'a guard clause at the top of wrecked() clears the lines after it (the guard and its return are the two left)');
++
+ console.log(fails ? `city-ai lint self-test FAILED: ${fails} of ${n}` : `city-ai lint self-test ok: ${n} checks`);
+ process.exit(fails ? 1 : 0);
+diff --git a/tools/lint-city-ai.mjs b/tools/lint-city-ai.mjs
+index f4db41cc2..7435cb687 100644
+--- a/tools/lint-city-ai.mjs
++++ b/tools/lint-city-ai.mjs
+@@ -1,20 +1,17 @@
+-// The city-AI lint (Tools, 2026-12-18; ADR 0014 and Game Design's rulings-2026-12-18.md section 1.1): with the city-AI switch on, nothing in sim/director may read a fighter's care, role or meters,
+-// the lived-in count near a town, or DirLocation, and the computer's input may not read a swing's places or the shown list. This is the static half of that gate, a ratchet like the Pile-On default lint.
++// The city-AI lint (Tools, 2026-12-18; ADR 0014 and Game Design's rulings-2026-12-18.md section 1.1): with the switch plain_fight on (data/director/plain_fight.json, DirPlainFight.on()), nothing in sim/director may
++// read a fighter's care, role or meters, the lived-in count near a town, or DirLocation; the computer's input may not read a building, a swing's places or the shown list; and SimForms.wrecked takes no fill from a wreck.
++// This is the static half of that gate, a ratchet like the Pile-On default lint.
+ //
+-//   node tools/lint-city-ai.mjs            the check (CI, the data job): a read of one of the five kinds below that is not annotated and is over the baseline fails
++//   node tools/lint-city-ai.mjs            the check (CI, the data job): a read of one of the kinds below that is not on the switch's off path or annotated, and is over the baseline, fails
+ //   node tools/lint-city-ai.mjs --list     every read by kind, file and owner, with the lines
+ //   node tools/lint-city-ai.mjs --write    rewrites the baseline (tools/city-ai.json "known") to today's counts; only to take reads OUT of it (a fixed file) or to start it
+ //   node tools/lint-city-ai.mjs --json     the reads as JSON
+ //
+-// What it reads: every tracked sim/director/**/*.gd outside tools/ and test/, comments cut out (the JS files are the parity oracle and are not read). The five kinds:
+-//   care       the word care and what is built on it (care, careW, CARE_W, CARE_R): a fighter's `care` and the data keys named for it
+-//   role       .role, .get("role"), "hero", "villain", "rival": a fighter's role as a word. (The exchange's "A" and "D" are not roles in this sense and are not read)
+-//   meters     menace and anguish: the meters (zeroed since Orb's decision 6; their code goes after Alpha)
+-//   towns      popHist, DirLocation, livedNear, livedMass: how lived-in the ground near a place is. livedNear stays allowed in a score the same for everyone (the open-ground gate, the visit)
+-//   backdrop   (the computer's input only: ai.gd, and every function named ai*, _ai* or aiInput in any file) DirSwing, S.swing, DirHorde.shown, T_SHOWN, T_LENS, WorldLandmarks, nudgeList, leanPick:
+-//              a swing's places and the shown list are a backdrop, never an input
+-// A read is allowed by one of two things. (1) The comment `# city-ai: <why>` on its line or the line above, for a read that is reachable only with the switch OFF (the old path, deleted after Alpha) or one
+-// that is the same for every fighter (a neutral term). (2) The baseline "known" of tools/city-ai.json: today's count of unannotated reads in each file and kind (the ratchet). A count over the baseline fails;
++// What it reads: every tracked sim/director/**/*.gd outside tools/ and test/, comments cut out (the JS files are the parity oracle and are not read), and the function wrecked of sim/core/forms.gd. The kinds: care,
++//   role (.role, get("role"), _persOf, "hero", "villain", "rival"),
++//   meters (menace, anguish), towns (popHist, DirLocation, livedNear, livedMass), and in the computer's input only (ai.gd, and every function named ai*, _ai* or aiInput) backdrop (a swing's places, the shown list)
++//   and buildings (S.buildings, WorldStructures, DirWalk, wall(, _read(), and wreck (every line of SimForms.wrecked: Witness's fill from a wreck). docs/tools/city-ai-lint.md has the table.
++// A read is allowed by one of three things. (0) The switch plain_fight (DirPlainFight.on()): a read only its OFF path reaches (if not sw:, the else of if sw:, after a guard clause if sw: return, a ternary) is the old path. (1) The comment `# city-ai: <why>` on its line or the line above, for a read that is the same for every fighter (a neutral term) or off for a reason (0) cannot say. (2) The baseline "known" of tools/city-ai.json: today's count of unannotated reads in each file and kind (the ratchet). A count over the baseline fails;
+ // a count under it only warns (take it out with --write). The switch does not exist yet; when Encounter lands it, each old path carries the comment or leaves the baseline, and the list only gets shorter.
+ // It proves only that no NEW read creeps in and that every read that is left is named; the switch-on behaviour itself is Encounter's rows (a launch, a throw and a swing score the same whichever
+ // fighter attacks) and QA's duel read. Node built-ins and git only.
+@@ -29,24 +26,73 @@ const CFG = join(ROOT, 'tools', 'city-ai.json');
+ 
+ export const KINDS = {
+   care: /\bcare\w*|\bCARE_\w+/g,
+-  role: /\.role\b|\.get\("role"|"hero"|"villain"|"rival"/g,
++  role: /\.role\b|\.get\("role"|"hero"|"villain"|"rival"|\b_persOf\b/g,
+   meters: /menace\w*|anguish\w*|\bhasMenace\b|\bhasAnguish\b/gi,
+   towns: /\bpopHist\b|\bDirLocation\b|\blivedNear\b|\blivedMass\b/g,
++  // the computer's input only:
+   backdrop: /\bDirSwing\b|\bS\.swing\b|\bDirHorde\.shown\b|\bshown\s*\(|\bT_SHOWN\b|\bT_LENS\b|\bWorldLandmarks\b|\bnudgeList\b|\bleanPick\b/g,
++  buildings: /\bS\.buildings\b|\bWorldStructures\b|\bWorldCollateral\b|\bWorldBrunt\b|\bDirWalk\b|\b_read\s*\(|\bwall\s*\(/g,
+ };
++const INPUT_ONLY = new Set(['backdrop', 'buildings']);
++// Files outside sim/director that the lint also reads, and what: { path: { fn: the one function read, kind } }. forms.gd's `wrecked` is where Witness takes its fill from a wreck (rulings 12-18 section 1.1).
++export const EXTRA = { 'sim/core/forms.gd': { fn: 'wrecked', kind: 'wreck' } };
++export const SWITCH = 'DirPlainFight.on';   // the city-AI switch (Encounter: data/director/plain_fight.json, read through DirPlainFight.on())
+ const ANNOTATION = /#[ \t]*city-ai:[ \t]*\S.{2,}$/;
+ const FUNC = /^(?:static\s+)?func\s+(\w+)/;
+ const AI_FUNC = /^(?:_?ai[A-Z_]\w*|_ai|aiInput)$/;
+ 
+-/** Whether a path is one the lint reads: a GDScript file under sim/director that is neither a tool nor a test. Pure. */
++/** Whether a path is one the lint reads: a GDScript file under sim/director that is neither a tool nor a test, or one of EXTRA. Pure. */
+ export function inScope(path) {
+-  return /^sim\/director\/.+\.gd$/.test(path) && !/\/(tools|test)\//.test(path);
++  return (/^sim\/director\/.+\.gd$/.test(path) && !/\/(tools|test)\//.test(path)) || path in EXTRA;
+ }
+ 
+-/** The reads of one file: [{ kind, line, text, annotated }], in order. `inInput` says which lines are the computer's input (the whole file for ai.gd, else the functions named ai*). Pure. */
++const indentOf = (l) => /^[ \t]*/.exec(l)[0].length;
++const blank = (l) => /^\s*$/.test(l);
++
++/** The lines that are reachable only with the switch OFF (so a read there is the old path, allowed): inside `if not sw:` (also `if not sw and ...`), the `else` of a plain `if sw:`, the rest of a block after `if sw:` whose body
++ *  returns, and the lines of a function after a guard clause. `names` are local names for the switch (`var plain := DirPlainFight.on()`). Returns a Set of 0-based line numbers. Pure. */
++export function offLines(code, names = []) {
++  const sw = `(?:${SWITCH.replace('.', '\\.')}\\s*\\(\\s*\\)${names.map((n) => `|\\b${n}\\b`).join('')})`;
++  const NOT = new RegExp(`^\\s*(?:el)?if\\s+(?:not\\s+${sw}|\\(?\\s*not\\s+${sw}\\s*\\)?\\s+and\\s+.+|.+\\s+and\\s+not\\s+${sw})\\s*:\\s*(.*)$`);
++  const FIRST = new RegExp(`^\\s*(?:el)?if\\s+\\(?\\s*not\\s+${sw}\\s*\\)?\\s+and\\s`);   // `not sw and X`: X is read only with the switch off
++  const PLAIN = new RegExp(`^\\s*(?:el)?if\\s+${sw}\\s*:\\s*(.*)$`);
++  const off = new Set();
++  const bodyEnd = (i) => { const ind = indentOf(code[i]); let j = i + 1, last = i; for (; j < code.length; j++) { if (blank(code[j])) continue; if (indentOf(code[j]) <= ind) break; last = j; } return last; };
++  const markBody = (i) => { const e = bodyEnd(i); for (let j = i + 1; j <= e; j++) off.add(j); return e; };
++  for (let i = 0; i < code.length; i++) {
++    const l = code[i];
++    let m = NOT.exec(l);
++    if (m) { if (m[1].trim() || FIRST.test(l)) off.add(i); markBody(i); continue; }
++    m = PLAIN.exec(l);
++    if (!m) continue;
++    const ind = indentOf(l);
++    // the else of a plain `if sw:` is the old path
++    const e = bodyEnd(i);
++    let k = e + 1; while (k < code.length && blank(code[k])) k++;
++    if (k < code.length && indentOf(code[k]) === ind && /^\s*else\s*:/.test(code[k])) { off.add(k); markBody(k); }
++    // a body that returns leaves the rest of the block to the old path
++    let returns = /^\s*return\b/.test(m[1]);
++    for (let j = i + 1; j <= e && !returns; j++) if (!blank(code[j]) && indentOf(code[j]) === indentOf(code[i + 1] || '') && /^\s*return\b/.test(code[j])) returns = true;
++    if (returns) for (let j = e + 1; j < code.length; j++) { if (!blank(code[j]) && indentOf(code[j]) < ind) break; off.add(j); }
++  }
++  return off;
++}
++
++/** A line split at a ternary on the switch: [{ text, off }] (`a if not sw else b`: a is the old path; `a if sw else b`: b is). The whole line when there is none. Pure. */
++export function segments(line, names = []) {
++  const sw = `(?:${SWITCH.replace('.', '\\.')}\\s*\\(\\s*\\)${names.map((n) => `|\\b${n}\\b`).join('')})`;
++  const m = new RegExp(`^(\\s*(?!(?:el)?if\\b).*?)\\s+if\\s+(not\\s+)?${sw}\\s+else\\s+(.*)$`).exec(line);
++  if (!m) return [{ text: line, off: false }];
++  return m[2] ? [{ text: m[1], off: true }, { text: m[3], off: false }] : [{ text: m[1], off: false }, { text: m[3], off: true }];
++}
++
++/** The reads of one file: [{ kind, line, fn, text, annotated, off }], in order. `off` is a read only the switch's off path reaches; `annotated` has the `# city-ai:` comment. Pure. */
+ export function readsOf(path, text) {
+   const raw = text.split('\n');
+   const code = stripComments(text).split('\n');
++  const names = [...new Set([...text.matchAll(/^\s*(?:var\s+)?(\w+)\s*(?::\s*\w+\s*)?:?=\s*DirPlainFight\.on\s*\(/gm)].map((m) => m[1]))];
++  const offs = offLines(code, names);
++  const extra = EXTRA[path];
+   const out = [];
+   let fn = '';
+   for (let i = 0; i < code.length; i++) {
+@@ -54,21 +100,28 @@ export function readsOf(path, text) {
+     if (f) fn = f[1];
+     const input = /(^|\/)ai\.gd$/.test(path) || AI_FUNC.test(fn);
+     const annotated = ANNOTATION.test(raw[i]) || (i > 0 && ANNOTATION.test(raw[i - 1]) && /^\s*#/.test(raw[i - 1]));
++    const segs = segments(code[i], names);
++    if (extra) {
++      if (fn === extra.fn && !f && !blank(code[i])) out.push({ kind: extra.kind, line: i + 1, fn, text: raw[i].trim().slice(0, 140), annotated, off: offs.has(i) });
++      continue;
++    }
+     for (const [kind, re] of Object.entries(KINDS)) {
+-      if (kind === 'backdrop' && !input) continue;
+-      re.lastIndex = 0;
+-      if (re.test(code[i])) out.push({ kind, line: i + 1, fn, text: raw[i].trim().slice(0, 140), annotated });
++      if (INPUT_ONLY.has(kind) && !input) continue;
++      for (const s of segs) {
++        re.lastIndex = 0;
++        if (re.test(s.text)) { out.push({ kind, line: i + 1, fn, text: raw[i].trim().slice(0, 140), annotated, off: s.off || offs.has(i) }); break; }
++      }
+     }
+   }
+   return out;
+ }
+ 
+-/** The counts of unannotated reads, { file: { kind: n } }, from { path: text }. Pure. */
++/** The counts of reads that are neither annotated nor on the switch's off path, { file: { kind: n } }, from { path: text }. Pure. */
+ export function counts(files) {
+   const out = {};
+   for (const [path, text] of Object.entries(files)) {
+     if (!inScope(path)) continue;
+-    for (const r of readsOf(path, text)) if (!r.annotated) { out[path] ||= {}; out[path][r.kind] = (out[path][r.kind] || 0) + 1; }
++    for (const r of readsOf(path, text)) if (!r.annotated && !r.off) { out[path] ||= {}; out[path][r.kind] = (out[path][r.kind] || 0) + 1; }
+   }
+   return out;
+ }
+@@ -89,7 +142,7 @@ export function ratchet(now, known) {
+ }
+ 
+ function trackedFiles() {
+-  return execFileSync('git', ['ls-files', 'sim/director'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(inScope);
++  return execFileSync('git', ['ls-files', 'sim/director', ...Object.keys(EXTRA)], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(inScope);
+ }
+ 
+ function run(argv) {
+@@ -111,9 +164,9 @@ function run(argv) {
+       for (const p of Object.keys(by[o]).sort()) {
+         const rs = by[o][p];
+         const k = {};
+-        for (const r of rs) { total++; if (r.annotated) ann++; else k[r.kind] = (k[r.kind] || 0) + 1; }
++        for (const r of rs) { total++; if (r.annotated || r.off) ann++; else k[r.kind] = (k[r.kind] || 0) + 1; }
+         console.log(`  ${p}: ${Object.entries(k).map(([a, b]) => `${a} ${b}`).join(', ') || 'all annotated'}`);
+-        for (const r of rs) console.log(`      ${r.annotated ? 'ok ' : '   '} ${String(r.line).padStart(5)} ${r.kind.padEnd(8)} ${r.fn}: ${r.text}`);
++        for (const r of rs) console.log(`      ${r.off ? 'off' : r.annotated ? 'ok ' : '   '} ${String(r.line).padStart(5)} ${r.kind.padEnd(8)} ${r.fn}: ${r.text}`);
+       }
+     }
+     console.log(`${total} reads in ${paths.length} files, ${ann} annotated, ${total - ann} counted against the baseline`);

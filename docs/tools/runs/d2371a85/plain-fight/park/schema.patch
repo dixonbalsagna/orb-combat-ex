@@ -1,0 +1,171 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 8a3dd5f7d..1df507de2 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319160,6 +319160,112 @@
+         "rule": "maximum",
+         "pointer": "/dash/copies"
+       }
++    },
++    {
++      "id": "director-plain-fight-valid",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "set": {
++            "/enabled": true
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "director-plain-fight-enabled-required",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "del": [
++            "/enabled"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "director-plain-fight-enabled-type",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "set": {
++            "/enabled": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
++    {
++      "id": "director-plain-fight-unknown-key",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "set": {
++            "/swing": true
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/swing"
++      }
++    },
++    {
++      "id": "director-plain-fight-note-ok",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "set": {
++            "/_note": "a comment"
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "director-plain-fight-schema-const",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "set": {
++            "/schema": "director.plain_fight/2"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "const",
++        "pointer": "/schema"
++      }
++    },
++    {
++      "id": "director-plain-fight-schema-required",
++      "schema": "director-plain-fight.schema.json",
++      "mutate": [
++        {
++          "file": "data/director/plain_fight.json",
++          "del": [
++            "/schema"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
+     }
+   ],
+   "text": [
+diff --git a/tools/fixtures/virtual/data/director/plain_fight.json b/tools/fixtures/virtual/data/director/plain_fight.json
+new file mode 100644
+index 000000000..33b8072dc
+--- /dev/null
++++ b/tools/fixtures/virtual/data/director/plain_fight.json
+@@ -0,0 +1,4 @@
++{
++  "schema": "director.plain_fight/1",
++  "enabled": false
++}
+diff --git a/tools/schemas/director-plain-fight.schema.json b/tools/schemas/director-plain-fight.schema.json
+new file mode 100644
+index 000000000..3588a1441
+--- /dev/null
++++ b/tools/schemas/director-plain-fight.schema.json
+@@ -0,0 +1,23 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/director-plain-fight",
++  "title": "director.plain_fight/1",
++  "description": "data/director/plain_fight.json, the city-AI switch (ADR 0014 and its amendment; Game Design rulings-2026-12-18.md section 1.1; Encounter's DirPlainFight.on()). Off is today's game; on switches the fight's care, role, town and wreck terms off (they stay in code and data for the campaign's events). Policy: `schema` (the version, which every data file carries) and `enabled` are the only keys; keys starting with an underscore are comments. A grant of Tools for Encounter's park: if the file carries more, the park's schema replaces this one.",
++  "type": "object",
++  "patternProperties": {
++    "^_": {}
++  },
++  "additionalProperties": false,
++  "required": [
++    "enabled",
++    "schema"
++  ],
++  "properties": {
++    "schema": {
++      "const": "director.plain_fight/1"
++    },
++    "enabled": {
++      "type": "boolean"
++    }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 7997daebd..32812f57e 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -455,6 +455,10 @@
+       "match": "data/director/stick.json",
+       "schema": "director-stick.schema.json"
+     },
++    {
++      "match": "data/director/plain_fight.json",
++      "schema": "director-plain-fight.schema.json"
++    },
+     {
+       "match": "data/director/swing.json",
+       "schema": "director-swing.schema.json"

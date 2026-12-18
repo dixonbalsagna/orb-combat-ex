@@ -319160,6 +319160,112 @@
         "rule": "maximum",
         "pointer": "/dash/copies"
       }
+    },
+    {
+      "id": "director-plain-fight-valid",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "set": {
+            "/enabled": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-plain-fight-enabled-required",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "director-plain-fight-enabled-type",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "set": {
+            "/enabled": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "director-plain-fight-unknown-key",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "set": {
+            "/swing": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/swing"
+      }
+    },
+    {
+      "id": "director-plain-fight-note-ok",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "set": {
+            "/_note": "a comment"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-plain-fight-schema-const",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "set": {
+            "/schema": "director.plain_fight/2"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "director-plain-fight-schema-required",
+      "schema": "director-plain-fight.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/plain_fight.json",
+          "del": [
+            "/schema"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
     }
   ],
   "text": [

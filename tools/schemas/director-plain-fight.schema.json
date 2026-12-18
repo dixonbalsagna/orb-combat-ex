@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/director-plain-fight",
+  "title": "director.plain_fight/1",
+  "description": "data/director/plain_fight.json, the city-AI switch (ADR 0014 and its amendment; Game Design rulings-2026-12-18.md section 1.1; Encounter's DirPlainFight.on()). Off is today's game; on switches the fight's care, role, town and wreck terms off (they stay in code and data for the campaign's events). Policy: `schema` (the version, which every data file carries) and `enabled` are the only keys; keys starting with an underscore are comments. A grant of Tools for Encounter's park: if the file carries more, the park's schema replaces this one.",
+  "type": "object",
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "required": [
+    "enabled",
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": "director.plain_fight/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  }
+}

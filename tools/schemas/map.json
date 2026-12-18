@@ -456,6 +456,10 @@
       "schema": "director-stick.schema.json"
     },
     {
+      "match": "data/director/plain_fight.json",
+      "schema": "director-plain-fight.schema.json"
+    },
+    {
       "match": "data/director/swing.json",
       "schema": "director-swing.schema.json"
     },

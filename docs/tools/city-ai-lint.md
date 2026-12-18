@@ -1,28 +1,34 @@
 # The city-AI lint (Tools, 2026-12-18)
 
-ADR 0014 and Game Design's rulings of 2026-12-18 (section 1.1): with the city-AI switch on, no fighter's input, AI choice or per-fighter score reads nearness to towns, a fighter's `care`, a hero or villain role, the meters, a swing's target or the shown list. This lint is the static half of that gate. It runs in CI's `data` job (`node tools/lint-city-ai.mjs`, with its self-test `node tools/lint-city-ai-selftest.mjs`). QA's duel read and Encounter's rows are the other half: this proves no NEW read creeps in and that every read left is named, not what a match does with the switch on.
+ADR 0014 and Game Design's rulings of 2026-12-18 (section 1.1): **with the switch `plain_fight` on** (`data/director/plain_fight.json`, read through `DirPlainFight.on()`), nothing in `sim/director` reads a fighter's `care`, role or meters, `popHist`, `livedNear`, `livedMass` or `DirLocation`; the computer's input reads no building, town, swing place or shown list; and `forms.gd` takes no fill from a wreck. This lint is the static half of that gate. It runs in CI's `data` job (`node tools/lint-city-ai.mjs`, with its self-test `node tools/lint-city-ai-selftest.mjs`). QA's duel read and Encounter's rows are the other half: the lint proves no NEW read creeps in, that every read left is named, and that a read the switch turns off sits on the old path.
 
 ## What it reads
 
-Every tracked `sim/director/**/*.gd` outside `tools/` and `test/` (the `.js` files are the parity oracle), comments cut out. Five kinds of read:
+Every tracked `sim/director/**/*.gd` outside `tools/` and `test/` (the `.js` files are the parity oracle), plus the function `wrecked` of `sim/core/forms.gd`. Comments are cut out. Kinds of read:
 
 | Kind | What counts |
 |---|---|
 | care | the word `care` and what is built on it: `care`, `careW`, `CARE_W`, `CARE_R` |
-| role | `.role`, `.get("role"`, and the words `"hero"`, `"villain"`, `"rival"` |
+| role | `.role`, `.get("role"`, `_persOf` (a fighter's personality, from care), and the words `"hero"`, `"villain"`, `"rival"` |
 | meters | `menace` and `anguish` (and `hasMenace`, `hasAnguish`) |
 | towns | `popHist`, `DirLocation`, `livedNear`, `livedMass` |
-| backdrop | **only in the computer's input** (all of `ai.gd`, and every function named `ai*`, `_ai*` or `aiInput` in any file): `DirSwing`, `S.swing`, `DirHorde.shown`, `T_SHOWN`, `T_LENS`, `WorldLandmarks`, `nudgeList`, `leanPick` |
-
-`livedNear` stays allowed in a score that is the same for everyone (the open-ground gate, the visit): such a line carries the comment below.
+| backdrop | **the computer's input only** (all of `ai.gd`, and every function named `ai*`, `_ai*` or `aiInput` in any file): `DirSwing`, `S.swing`, `DirHorde.shown`, `T_SHOWN`, `T_LENS`, `WorldLandmarks`, `nudgeList`, `leanPick` |
+| buildings | **the computer's input only:** `S.buildings`, `WorldStructures`, `WorldCollateral`, `WorldBrunt`, `DirWalk`, `_read(`, `wall(` |
+| wreck | every line of `SimForms.wrecked` (Witness's fill from a wreck) |
 
 ## What allows a read
 
-1. **The comment `# city-ai: <why>`** (a reason of 3 characters or more) on the line or the line above: the read is reachable only with the switch OFF (the old path, deleted after Alpha), or it is the same for every fighter.
-2. **The baseline** `tools/city-ai.json` `known`: today's count of unannotated reads per file and kind (the ratchet). A count over it fails; under it warns. `node tools/lint-city-ai.mjs --write` takes the count down after a fix.
+1. **The switch's off path.** A read reachable only with `plain_fight` off is the old path and is not counted. The forms the lint knows (`sw` is `DirPlainFight.on()` or a local name for it, `var plain := DirPlainFight.on()`):
+   - inside `if not sw:` (and `elif not sw:`), or `if not sw and ...:` (its condition too); inside `if x and not sw:` the body only
+   - the `else:` of a plain `if sw:`
+   - the rest of a block (a function included) after `if sw:` whose body returns: `if sw: return ...` is a guard clause
+   - a ternary: `a if not sw else b` (a), `a if sw else b` (b)
+   Anything else (`if x or sw:`, a switch read through another call) is not understood; use the comment.
+2. **The comment `# city-ai: <why>`** (3 characters or more) on the line or the line above: the read is the same for every fighter (the open-ground gate's `livedNear`, the visit), or off for a reason the forms above can't say.
+3. **The baseline** `tools/city-ai.json` `known`: today's count of reads that are neither of those, per file and kind (the ratchet). A count over it fails; under it warns; `node tools/lint-city-ai.mjs --write` takes it down after a fix.
 
-`--list` prints every read by owner, file, kind and line (`ok` marks an annotated one); `--json` the same as data.
+`--list` prints every read by owner, file, kind and line (`off` marks one on the old path, `ok` an annotated one); `--json` the same as data.
 
-## Today (2026-12-18, main df8020ccd)
+## Today (2026-12-18)
 
-63 unannotated reads in 13 of 54 files, all Encounter's: `launch.gd` 20, `brawl.gd` 12, `location.gd` 6 (the whole file goes with the roam), `sigafter.gd` 5, `swing.gd` 6, `beam.gd` 3, `beam_space.gd` 3, `beamplay.gd` 2, `grapple.gd` 2, `relief.gd` 1, `ai.gd` 1 (`DirLocation.roam`), `data.gd` 1, `exchange.gd` 1. **The computer's input reads no swing target and no shown list today** (the backdrop kind is 0), so that half of the rule is already kept; the wall lean (`walk.gd` `aiLean`) reads only a standing building. Two reads are not role in the hero or villain sense and are for Encounter to annotate or move: `brawl.gd` `idleDummy` (`f.role`, the training dummy's skip list) and the meters in `beam.gd` and `beam_space.gd` (zeroed since Orb's decision 6, code to go after Alpha).
+The switch is not in the code yet, so nothing is guarded: **88 reads in 15 of 55 files**, 63 of them as the first run counted (care, role, meters, towns), 10 of the computer's input reading buildings (`brawl.gd` 4, `grapple.gd` 1, `walk.gd` 1 with `aiLean`'s `_read`, and the rest `livedNear` through `WorldStructures`), 3 more `_persOf` role reads, and `forms.gd`'s `wrecked` 15 lines. All Encounter's except `forms.gd` (Simulation's, with a grant). The computer's input reads no swing target and no shown list. Two reads are not hero-or-villain in spirit and are Encounter's to annotate or move: brawl.gd's `idleDummy` (`f.role`, the training dummy's skip list) and the meters in beam.gd, beam_space.gd and beamplay.gd (zeroed since Orb's decision 6; code goes after Alpha). When Encounter lands the switch, each old-path read goes behind one of the forms above and the baseline is written down; the list only gets shorter.
