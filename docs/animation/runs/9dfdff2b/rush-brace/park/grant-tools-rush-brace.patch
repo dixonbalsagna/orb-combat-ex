@@ -1,0 +1,96 @@
+diff --git a/tools/schemas/anim-agency.schema.json b/tools/schemas/anim-agency.schema.json
+index da7e6a9..1d97a41 100644
+--- a/tools/schemas/anim-agency.schema.json
++++ b/tools/schemas/anim-agency.schema.json
+@@ -784,6 +784,91 @@
+       "patternProperties": {
+         "^_": true
+       }
++    },
++    "rush_brace": {
++      "type": "object",
++      "description": "The braced stop at the end of a rush (a lunge or a zip that ends at a blow or a stop; AnimFighter._brace_layer, docs/animation/rush-brace.md): the listed bones take the fighter's own braced pose on the arrival tick, hold under the blow's contact and let go. Render only.",
++      "required": [
++        "enter_ticks",
++        "hold_ticks",
++        "exit_ticks",
++        "w",
++        "bones",
++        "fighters"
++      ],
++      "properties": {
++        "enter_ticks": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 6,
++          "description": "Ticks the stop takes to come on (1: sharp)."
++        },
++        "hold_ticks": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 12,
++          "description": "Ticks it holds after the arrival."
++        },
++        "exit_ticks": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 12,
++          "description": "Ticks it lets go over."
++        },
++        "w": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The share of the pose mixed in."
++        },
++        "hips_w": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The share of the pose's hips taken (the sink)."
++        },
++        "min_ticks": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 30,
++          "description": "A rush shorter than this is not a travel to brace from."
++        },
++        "pose": {
++          "type": "string",
++          "description": "The pose for a fighter with no row of its own."
++        },
++        "bones": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          },
++          "minItems": 1,
++          "description": "The bones that take the pose; the arms stay the blow's."
++        },
++        "fighters": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "object",
++            "required": [
++              "ground",
++              "air"
++            ],
++            "properties": {
++              "ground": {
++                "type": "string",
++                "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
++              },
++              "air": {
++                "type": "string",
++                "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
++              }
++            },
++            "additionalProperties": false
++          },
++          "description": "By roster id (PROTAGONIST, RIVAL): the pose on the ground and the pose in the air (the air brake's plant)."
++        }
++      },
++      "additionalProperties": false
+     }
+   },
+   "additionalProperties": false,

@@ -1,0 +1,259 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index a5a6b44..0d13130 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -65,7 +65,7 @@ var _zblend: Dictionary = {}           # the carry from the last zip pose into t
+ var _zq: Array[Quaternion] = []        # the last zip pose (solved each tick of a live zip)
+ var _zh0 := Vector3.ZERO
+ var _zc0 := Vector2(0.5, 0.5)
+-var press_ring: Array = []             # the last solved poses while a styled blow plays or a rush flies, newest last: {T, q, hips, root_off, pos, vface}: the afterimages (press_pose)
++var press_ring: Array = []             # the last solved poses while a styled blow plays or a rush flies, newest last: {T, tick, q, hips, curl, root_off, pos, vface}: the afterimages (press_pose; `AnimCapsules.read_kept` reads one as capsules)
+ var press_path: Array = []             # the striking limb's tip over the same solves (model space, root_off included), newest last: {T, tip}
+ var _ci_latch: Array = [Vector2.ZERO, Vector2.ZERO]   # the contact point a styled blow landed on (the first limb, the second), kept through the hold
+ var _ci_latch_tc: Array = [-1.0, -1.0]
+@@ -3228,7 +3228,10 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	if RenderAnim.joint_audit:
+ 		audit = {"A": AnimJoints.violations(q, _rd.shape_key)}
+ 	if RenderAnim.rush_brace and _rb_end > 0.0:
+-		_brace_layer(_rb_end, _rb_dur, T)
++		_brace_layer(_rb_end, _rb_dur, T, S.tick)
++	elif not brace.is_empty() and bool(brace.on):
++		brace.on = false
++		brace.w = 0.0
+ 	# 5b. the striking limb reaches the defender (the contact solve)
+ 	if _ci_w > 0.001 or _ci_wb > 0.001:
+ 		_contact_ik(S, f)
+@@ -3339,7 +3342,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	AnimPose.fk_chain(q, hips, gq, gp, SOCKET_CHAIN)
+ 	_full_fk = false
+ 	if RenderAnim.press_styles:
+-		_press_record(T, f)
++		_press_record(T, f, S.tick)
+ 	if is_nan(q[0].x) or is_nan(q[5].w):
+ 		debug["nan"] += 1
+ 		q[0] = Quaternion.IDENTITY
+@@ -4913,13 +4916,13 @@ func _press_body(row: Dictionary, style: String, ul: float, dtc: float, sn: floa
+ 
+ ## What VFX reads (after a solve, while `press` is not empty and for a moment after): the afterimages are `press_pose(k)`, the pose k
+ ## solves back (0 is the newest), and the smear wedge runs along `press_path` (the striking limb's tip at each of those solves).
+-func _press_record(T: float, f = null) -> void:
++func _press_record(T: float, f = null, tick: int = -1) -> void:
+ 	if not press.is_empty() or not zip.is_empty() or (RenderAnim.rush_ring and (_rushing or (f != null and f.rush != null))):   # (a lunge or a rush keeps its poses too: VFX's copies along the path are real poses, not only during a styled blow)
+ 		var snap: Array[Quaternion] = q.duplicate()
+ 		var wp := Vector2.ZERO
+ 		if f != null:
+ 			wp = Vector2(f.x, f.y)
+-		press_ring.append({"T": T, "q": snap, "hips": hips, "root_off": root_off, "pos": wp, "vface": vface})
++		press_ring.append({"T": T, "tick": tick, "q": snap, "hips": hips, "curl": curl, "root_off": root_off, "pos": wp, "vface": vface})
+ 		press_path.append({"T": T, "tip": socket(String(press.get("bone", zip.get("bone", "hand_r"))))})
+ 		if not zip.is_empty():
+ 			zip_path.append({"T": T, "x": wp.x, "y": wp.y, "phase": String(zip.get("phase", ""))})
+@@ -4990,8 +4993,9 @@ func _beat_layers(ex, role: String, t0: float, T: float) -> void:
+ 
+ ## The braced stop at the end of a rush (a lunge or a zip that ends at a blow or a stop; docs/animation/rush-brace.md; data/anim/agency.json `rush_brace`): the legs, the pelvis and the lower back go to the fighter's own braced pose
+ ## on the arrival tick (`enter_ticks`, 1: a sharp stop), hold for `hold_ticks` under the blow's own contact, and let go over `exit_ticks`. The arms stay as they are: the blow's own limb is the contact solve's. `end` is the rush's
+-## last tick, `dur` its length (a rush shorter than `min_ticks` is not a travel to brace from). Render only.
+-func _brace_layer(end: float, dur: float, T: float) -> void:
++## last tick, `dur` its length (a rush shorter than `min_ticks` is not a travel to brace from). `brace` is what VFX reads (Land's burst): `on`, `w`, `end` (the rush's end, seconds) and `tick` (the sim tick of the arrival, -1 until it has come). Render only.
++var brace: Dictionary = {}
++func _brace_layer(end: float, dur: float, T: float, tick: int = -1) -> void:
+ 	var C: Dictionary = AnimData.agency.get("rush_brace", {})
+ 	if C.is_empty() or dur < float(C.get("min_ticks", 4)) * DT:
+ 		return
+@@ -4999,6 +5003,9 @@ func _brace_layer(end: float, dur: float, T: float) -> void:
+ 	var hold: float = float(C.get("hold_ticks", 4)) * DT
+ 	var out: float = maxf(float(C.get("exit_ticks", 4)), 1.0) * DT
+ 	if T < end - en - 0.0001 or T > end + hold + out:
++		if not brace.is_empty() and bool(brace.on):
++			brace.on = false
++			brace.w = 0.0
+ 		return
+ 	var w: float = (smoothstep(end - en, end, T) if en > 0.0 else (1.0 if T >= end - 0.0001 else 0.0)) * (1.0 - smoothstep(end + hold, end + hold + out, T)) * float(C.get("w", 0.8))
+ 	if w <= 0.001:
+@@ -5007,6 +5014,12 @@ func _brace_layer(end: float, dur: float, T: float) -> void:
+ 	var id: String = String((row as Dictionary).get("air" if _air_w > 0.3 else "ground", C.get("pose", ""))) if row is Dictionary else String(row)
+ 	if not AnimData.pose_exists(id):
+ 		return
++	if brace.is_empty() or not is_equal_approx(float(brace.end), end):
++		brace = {"on": true, "end": end, "tick": -1, "w": w}   # a new stop: its arrival tick is the first frame at or after the rush's end
++	brace.on = true
++	brace.w = w
++	if int(brace.tick) < 0 and T >= end - 0.0001:
++		brace.tick = tick
+ 	var p: AnimPose = AnimData.pose(id)
+ 	for bn in C.get("bones", []):
+ 		var i: int = AnimRig.index[String(bn)]
+diff --git a/render/anim/anim_capsules.gd b/render/anim/anim_capsules.gd
+index 4c54b3f..100c079 100644
+--- a/render/anim/anim_capsules.gd
++++ b/render/anim/anim_capsules.gd
+@@ -45,6 +45,8 @@ class Caps:
+ 
+ 
+ ## SPEC unpacked once, so a read does no lookups by name: bone indices, offsets, half-widths.
++static var _kgq: Array[Quaternion] = _kept_q()
++static var _kgp := PackedVector3Array()
+ static var _bone_a := PackedInt32Array()
+ static var _bone_b := PackedInt32Array()
+ static var _off_a := PackedVector3Array()
+@@ -75,11 +77,22 @@ static func read_slot(pane: PaneWorld, slot: int, out: Caps) -> bool:
+ 
+ 
+ ## The capsules of one view (a staged match's other bodies have views too). `cam_basis` is the camera's, `globe_r` the tile ground's radius (0 on the strip ground).
+-static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps) -> bool:
++static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps, kept: Dictionary = {}) -> bool:
+ 	out.ok = view != null and view.is_inside_tree() and view.visible
+ 	if not out.ok:
+ 		return false
+ 	_setup()
++	var use_kept: bool = not kept.is_empty()
++	if use_kept:
++		if _kgp.size() != AnimRig.N:
++			_kgp.resize(AnimRig.N)
++		var kq: Array[Quaternion] = (kept.q as Array[Quaternion]).duplicate()
++		var kcurl: Vector2 = kept.get("curl", Vector2.ZERO)
++		var fl: int = int(AnimRig.index["fingers_l"])
++		var fr: int = int(AnimRig.index["fingers_r"])
++		kq[fl] = kq[fl] * Quaternion(Vector3(0, 0, 1), kcurl.x)   # the hands' curl is written to the fingers' bones as the skeleton gets it (AnimBody.apply)
++		kq[fr] = kq[fr] * Quaternion(Vector3(0, 0, 1), kcurl.y)
++		AnimPose.fk(kq, kept.hips, _kgq, _kgp)   # a kept pose (AnimFighter.press_pose): the body's own bone transforms as they were solved, in model space, then put through this view's transform below
+ 	var body: AnimBody = view.anim_body
+ 	var skel: Skeleton3D = body.skel if body != null else null
+ 	# model space to the pane's world: position, depth and sag, the launch spin, the turn and the mirror, the body's yaw
+@@ -101,8 +114,8 @@ static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps)
+ 	for i in range(N):
+ 		var ia: int = _bone_a[i]
+ 		var ib: int = _bone_b[i]
+-		var ta: Transform3D = last_t if ia == last else (skel.get_bone_global_pose(ia) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ia]))
+-		var tb: Transform3D = ta if ib == ia else (skel.get_bone_global_pose(ib) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ib]))
++		var ta: Transform3D = last_t if ia == last else (Transform3D(Basis(_kgq[ia]), _kgp[ia] + kept.root_off) if use_kept else (skel.get_bone_global_pose(ia) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ia])))
++		var tb: Transform3D = ta if ib == ia else (Transform3D(Basis(_kgq[ib]), _kgp[ib] + kept.root_off) if use_kept else (skel.get_bone_global_pose(ib) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ib])))
+ 		last = ib
+ 		last_t = tb
+ 		var wa: Vector3 = xf * (ta * _off_a[i])
+@@ -137,6 +150,16 @@ static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps)
+ 	return true
+ 
+ 
++## A kept pose as capsules (docs/animation/rush-brace.md, "The kept poses"): `entry` is one of AnimFighter.press_pose(0 to 4) (newest first: {T, tick, q, hips, curl, root_off, pos, vface}). The same read as `read`, with this view's own transform and anchor, the
++## bones as that tick solved them: `seg` and `rad` are offsets from `out.anchor` in the camera's right and up, as the body stood in that pose. Place the copy where it was by moving it from the current anchor by the entry's `pos` less the
++## fighter's now (VFX's own mapping, as for the copies today). False when there is no body or no entry. The entry's `vface` against the fighter's now (`AnimFighter.vface`) is the caller's to compare: a copy that faced the other way (a turn in flight) is mirrored on the body's own axis, so skip it.
++static func read_kept(view: FighterView, entry: Dictionary, cam_basis: Basis, globe_r: float, out: Caps) -> bool:
++	if entry.is_empty() or view == null:
++		out.ok = false
++		return false
++	return read(view, cam_basis, globe_r, out, entry)
++
++
+ ## The CPU twin of ortho_clip's `d` (render/shaders/ortho.gdshaderinc): where a point of a fighter is drawn, as an offset from his anchor in the camera's right and up, in world units at the anchor's own scale.
+ static func project(w: Vector3, anchor: Vector3, cam_basis: Basis, globe_r: float) -> Vector2:
+ 	var d: Vector3 = w - anchor
+@@ -147,3 +170,9 @@ static func project(w: Vector3, anchor: Vector3, cam_basis: Basis, globe_r: floa
+ 
+ static func _globe_sag(w: Vector3, r: float) -> float:
+ 	return r * (1.0 - cos(w.x / r) * cos(w.z / r))
++
++
++static func _kept_q() -> Array[Quaternion]:
++	var r: Array[Quaternion] = []
++	r.resize(AnimRig.N)
++	return r
+diff --git a/render/anim/tools/capsule_check.gd b/render/anim/tools/capsule_check.gd
+index 7227609..702837b 100644
+--- a/render/anim/tools/capsule_check.gd
++++ b/render/anim/tools/capsule_check.gd
+@@ -197,6 +197,16 @@ func _pane() -> void:
+ 		for i in range(AnimCapsules.N):
+ 			nan = nan or is_nan(caps.seg[i].x) or is_nan(caps.seg[i].w) or not (caps.rad[i] > 1.0)
+ 		_expect(not nan, "pane, slot %d: a capsule is NaN or has no radius" % slot)
++		# a kept pose (AnimFighter.press_pose) read as capsules: the entry made of the pose he has now must give the capsules the skeleton gives (the bones as solved, through the same view and anchor)
++		var af: AnimFighter = RenderAnim.fighter(S, S.fighters[slot])
++		var entry: Dictionary = {"T": S.T, "tick": S.tick, "q": af.q.duplicate(), "hips": af.hips, "curl": af.curl, "root_off": af.root_off, "pos": Vector2(S.fighters[slot].x, S.fighters[slot].y), "vface": af.vface}
++		var kc := AnimCapsules.Caps.new()
++		var kok: bool = AnimCapsules.read_kept(v, entry, pane.cam_rig.global_transform.basis, pane.mats.globe_r(), kc)
++		var worst: float = 0.0
++		for i in range(AnimCapsules.N):
++			worst = maxf(worst, maxf((kc.seg[i] - caps.seg[i]).length(), absf(kc.rad[i] - caps.rad[i])))
++		_expect(kok and kc.anchor.is_equal_approx(caps.anchor) and worst < 0.05, "pane, slot %d: a kept pose of the pose he has now reads as the skeleton does (worst %.3f units apart; 0.05 allowed)" % [slot, worst])
++		_expect(not AnimCapsules.read_kept(v, {}, pane.cam_rig.global_transform.basis, pane.mats.globe_r(), kc), "pane, slot %d: no entry reads as not ok" % slot)
+ 		line.append("slot %d box %s at %s, globe_r %.0f" % [slot, str(size.round()), str(mid.round()), pane.mats.globe_r()])
+ 	_expect(str(SimHash.stateHash(S).gameplay) == h0, "pane: reading changed the sim hash")
+ 	_expect(not AnimCapsules.read_slot(pane, 9, caps) and not caps.ok, "pane: a slot that is not there reads as ok")
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 88dc619..8e9ac07 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -11433,7 +11433,7 @@ func _rb_run(on: bool) -> Dictionary:
+ 	S.horde.mark[0] = 2
+ 	DirHorde._throwAt(S, P, 1, 2)
+ 	var land: int = int(P.hd.at)
+-	var out: Dictionary = {"before": 0.0, "low": 999.0, "late": 0.0, "braces": 0, "ci_w": -1.0, "rush": false}
++	var out: Dictionary = {"before": 0.0, "low": 999.0, "late": 0.0, "braces": 0, "ci_w": -1.0, "rush": false, "btick": -99, "bon": false, "bon9": true, "land": land}
+ 	for t in range(40):
+ 		if int(P.hd.at) != 0:
+ 			land = int(P.hd.at)
+@@ -11451,8 +11451,13 @@ func _rb_run(on: bool) -> Dictionary:
+ 			out.low = minf(float(out.low), py)
+ 		if dt == 0:
+ 			out.ci_w = af._ci_w
++			out.land = main.host.ticks
++		if dt >= 1 and dt <= 3 and int(af.brace.get("tick", -1)) >= 0:
++			out.btick = int(af.brace.tick)
++			out.bon = bool(af.brace.on)
+ 		if dt == 9:
+ 			out.late = py
++			out.bon9 = bool(af.brace.get("on", false))
+ 	out.braces = int(af.debug.get("braces", 0))
+ 	return out
+ 
+@@ -11474,6 +11479,7 @@ func _test_rush_brace() -> void:
+ 	_expect(int(on.braces) >= 5 and sink >= 4.0, "rush brace: on, the pelvis sinks %.1f units on the arrival (4 wanted; %d frames braced)" % [sink, int(on.braces)])
+ 	_expect(absf(float(on.late) - float(off.late)) <= 1.5, "rush brace: it has let go by 9 ticks after the landing (the pelvis %.1f units from the run with the switch off; 1.5 allowed)" % absf(float(on.late) - float(off.late)))
+ 	_expect(float(on.ci_w) >= 0.99 and float(off.ci_w) >= 0.99, "rush brace: the contact solve is whole on the landing tick either way (%.2f on, %.2f off)" % [float(on.ci_w), float(off.ci_w)])
++	_expect(bool(on.bon) and absi(int(on.btick) - int(on.land)) <= 1 and not bool(on.bon9), "rush brace: the cue VFX reads (AnimFighter.brace) is on at the arrival with its tick (%d, the blow lands on %d; 1 allowed) and is off by 9 ticks after (on %s, off %s)" % [int(on.btick), int(on.land), str(on.bon), str(not bool(on.bon9))])
+ 	RenderAnim.rush_brace = was_b
+ 	RenderAnim.horde_strikes = was_s
+ 	RenderAnim.horde_poses = was_p
+@@ -11565,7 +11571,7 @@ func _rr_run(on: bool) -> Dictionary:
+ 	M.hd.worth = 999.0
+ 	S.horde.mark[0] = 2
+ 	DirHorde._throwAt(S, P, 1, 2)
+-	var out: Dictionary = {"flew": 0, "five": 0, "ordered": true, "moved": 0, "real": true, "kept": 0}
++	var out: Dictionary = {"flew": 0, "five": 0, "ordered": true, "moved": 0, "real": true, "kept": 0, "ticked": true}
+ 	for t in range(40):
+ 		M.hd.worth = 999.0
+ 		for q in range(2, 5):
+@@ -11583,6 +11589,8 @@ func _rr_run(on: bool) -> Dictionary:
+ 						continue
+ 					if float(e.T) <= last_t:
+ 						out.ordered = false
++					if int(e.get("tick", -1)) < 0 or not e.has("curl"):
++						out.ticked = false
+ 					last_t = float(e.T)
+ 				var span: float = absf(SimWrap.sdx(float(af.press_pose(4).pos.x), float(af.press_pose(0).pos.x)))
+ 				if span >= 4.0:
+@@ -11603,6 +11611,7 @@ func _test_rush_ring() -> void:
+ 	_expect(int(on.flew) >= 6, "rush ring: the staged lunge flies for %d ticks (6 or more)" % int(on.flew))
+ 	_expect(int(on.five) >= int(on.flew) - 5 and bool(on.real), "rush ring: five poses are kept from the sixth tick of the flight (%d of %d ticks, every one a full pose)" % [int(on.five), int(on.flew)])
+ 	_expect(bool(on.ordered) and int(on.moved) * 2 >= int(on.five), "rush ring: press_pose(4) to (0) run forward in time and the copies are strung along the path (ordered %s; the five span 4 units or more on %d of %d ticks)" % [str(on.ordered), int(on.moved), int(on.five)])
++	_expect(bool(on.ticked), "rush ring: every kept pose carries the tick it was solved on and the hands' curl (VFX's capsule read needs both)")
+ 	_expect(int(off.five) <= 2 and int(off.five) < int(on.five), "rush ring: with the switch off the flight keeps next to nothing (%d ticks with five, against %d on)" % [int(off.five), int(on.five)])
+ 	RenderAnim.rush_ring = was_r
+ 	RenderAnim.horde_strikes = was_s
+diff --git a/docs/animation/rush-brace.md b/docs/animation/rush-brace.md
+index b32d661..e8b28cd 100644
+--- a/docs/animation/rush-brace.md
++++ b/docs/animation/rush-brace.md
+@@ -29,6 +29,12 @@ Measured on a staged lunge of the first seat at a body 300 units off, on the gro
+ 
+ `press_pose(back)` handed VFX the last solved poses only while a styled blow played or a zip flew, so a lunge in Pile-On (a rush with no zip) had none, and VFX's copies along the path had nothing real to draw. The ring (`press_ring`, 12 poses or 0.4 s) is now filled during any rush too: each entry is the solved `q`, `hips`, `root_off`, the fighter's world position `pos` and `vface`. `press_pose(0)` is the newest, `press_pose(4)` the fifth back: five real poses a tick apart. It costs one copy of the 27 bones a tick while a rush flies. `_test_rush_ring` (push set): five poses are kept from the sixth tick of a lunge's flight, in time order, strung along the path (the oldest and newest 4 units or more apart on at least half the ticks); with the switch off a flight keeps next to nothing.
+ 
++## What VFX reads (2026-12-18, VFX's three asks)
++
++- **The kept poses as capsules.** `AnimCapsules.read_kept(view, entry, cam_basis, globe_r, out)`, `entry` one of `RenderAnim.fighter(S, f).press_pose(0)` to `(4)` (newest first; `press_ring.size()` says how many there are). It fills the same `Caps` as `read_slot`: `anchor`, `seg[10]` (ax, ay, bx, by, offsets from the anchor in the camera's right and up), `rad[10]`, `box`, `a[10]`, `b[10]`. The offsets are the body as that tick solved it, through the view's own transform: place the copy by moving it from `out.anchor` by the entry's `pos` less the fighter's now (VFX's own mapping, as the copies use today). The entry also carries `tick` (the sim tick it was solved on; -1 only if recorded by a caller that did not pass one), `T` (seconds), `vface` (compare with `AnimFighter.vface`: a copy that faced the other way is mirrored, skip it), `q`, `hips`, `curl`, `root_off`. Checked: an entry made of the pose he has now reads within 0.05 units of `read_slot` (`capsule_check.gd`).
++- **The brace cue.** `RenderAnim.fighter(S, f).brace`: `on` (true from the arrival until the stop has let go), `w` (the share now), `end` (the rush's end, seconds) and `tick` (the sim tick of the arrival, -1 until it has come). `tick` is the blow's landing tick (`_test_rush_brace`: within a tick). `{}` before the first brace.
++- **The switches.** `RenderAnim.rush_brace` and `RenderAnim.rush_ring` (static, default true; `--no-rush-brace`, `--no-rush-ring`). Present and on: `"rush_brace" in RenderAnim` is not valid for static vars in GDScript, so read the variable under `RenderAnim.get_script().get_script_property_list()`, or simply read `RenderAnim.rush_brace` once both parks have landed. With `rush_ring` off, `press_ring` is filled as before (styled blows and zips only).
++
+ ## Not done
+ 
+ - A braced pose of its own. The brake's poses were authored for a brake; if the stills do not read, a wave with a dedicated stop is the next step.

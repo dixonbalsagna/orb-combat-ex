@@ -1,0 +1,245 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 2624308..1c46078 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -125,6 +125,8 @@ const RISE_HOLD: int = 5                  # ... and ticks the reach is held befo
+ const ENDER_RISE: Dictionary = {"protagonist": "sn.ender_p", "antihero": "sn.ender_r"}   # a launcher's arm blow as it ends the brawl (a sequence: the hit, then carried up)
+ const ENDER_KICK: Dictionary = {"protagonist": "pu.su_ball_heave", "antihero": "ru.su_knee"}   # ... and its leg blow (a key set that already reads as a rising strike)
+ var _ci_back: bool = false              # ... and the body is set back for it rather than the limb folded (not the charged stick's, whose look is brawl-aim's)
++var _rb_end: float = -1.0                # the end of the last rush beat seen and its length: the braced stop (`_brace_layer`)
++var _rb_dur: float = 0.0
+ var _ci_at_spark: bool = false          # ... and the hit is aimed at the blow's spark, not at a region of him (`_ci_spark`: forward and up from this body, latched on the hit)
+ var _ci_spark: Vector2 = Vector2.ZERO
+ var _ci_landed: bool = false            # this tick's contact solve is for such a blow: the point he is hit at is latched, as a styled blow's held beat is
+@@ -3223,6 +3225,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 			debug["feet_n"] += 1
+ 	if RenderAnim.joint_audit:
+ 		audit = {"A": AnimJoints.violations(q, _rd.shape_key)}
++	if RenderAnim.rush_brace and _rb_end > 0.0:
++		_brace_layer(_rb_end, _rb_dur, T)
+ 	# 5b. the striking limb reaches the defender (the contact solve)
+ 	if _ci_w > 0.001 or _ci_wb > 0.001:
+ 		_contact_ik(S, f)
+@@ -3719,6 +3723,12 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
+ 			_mix_pose(AnimData.pose("move.dash"), fly)
+ 			var off: float = 1.0 - smoothstep(0.0, minf(4.0 * DT / dur, 0.3), p)
+ 			_mix_pose(AnimData.pose("approach.launch"), off * 0.9)
++	if RenderAnim.rush_brace:
++		for r in rushes:
++			var rd: float = maxf(float(r[1]), DT)
++			if float(r[0]) + rd >= _rb_end:
++				_rb_end = float(r[0]) + rd   # (the blow's own pose keys are laid after this, so the brace is put on just before the contact solve: `_brace_layer`)
++				_rb_dur = rd
+ 	_beat_layers(ex, role, t0, T)
+ 	# a wound blow the sim is holding past its landing tick (the button still down at the wind-up's end: the tap rule's wait, the heavy's charge): the body stays in its chamber and loads, it does not throw the blow
+ 	if _held_layer(S, f, T):
+@@ -4976,6 +4986,33 @@ func _beat_layers(ex, role: String, t0: float, T: float) -> void:
+ 				_window_pose("clash.push", T - bt, 0.05, 0.2, 0.4)
+ 
+ 
++## The braced stop at the end of a rush (a lunge or a zip that ends at a blow or a stop; docs/animation/rush-brace.md; data/anim/agency.json `rush_brace`): the legs, the pelvis and the lower back go to the fighter's own braced pose
++## on the arrival tick (`enter_ticks`, 1: a sharp stop), hold for `hold_ticks` under the blow's own contact, and let go over `exit_ticks`. The arms stay as they are: the blow's own limb is the contact solve's. `end` is the rush's
++## last tick, `dur` its length (a rush shorter than `min_ticks` is not a travel to brace from). Render only.
++func _brace_layer(end: float, dur: float, T: float) -> void:
++	var C: Dictionary = AnimData.agency.get("rush_brace", {})
++	if C.is_empty() or dur < float(C.get("min_ticks", 4)) * DT:
++		return
++	var en: float = float(C.get("enter_ticks", 1)) * DT
++	var hold: float = float(C.get("hold_ticks", 4)) * DT
++	var out: float = maxf(float(C.get("exit_ticks", 4)), 1.0) * DT
++	if T < end - en - 0.0001 or T > end + hold + out:
++		return
++	var w: float = (smoothstep(end - en, end, T) if en > 0.0 else (1.0 if T >= end - 0.0001 else 0.0)) * (1.0 - smoothstep(end + hold, end + hold + out, T)) * float(C.get("w", 0.8))
++	if w <= 0.001:
++		return
++	var row = C.get("fighters", {}).get(_fid, {})
++	var id: String = String((row as Dictionary).get("air" if _air_w > 0.3 else "ground", C.get("pose", ""))) if row is Dictionary else String(row)
++	if not AnimData.pose_exists(id):
++		return
++	var p: AnimPose = AnimData.pose(id)
++	for bn in C.get("bones", []):
++		var i: int = AnimRig.index[String(bn)]
++		q[i] = q[i].slerp(p.q[i], w)
++	hips = hips.lerp(p.hips, w * float(C.get("hips_w", 1.0)))
++	debug["braces"] = int(debug.get("braces", 0)) + 1
++
++
+ ## A pose over the time since its beat: eased in over `rise`, held to `hold`, eased out by `end`.
+ func _window_pose(id: String, t: float, rise: float, hold: float, end: float) -> void:
+ 	if t < 0.0 or t > end:
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index a5086ed..d7fdaa5 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -64,6 +64,7 @@ static var grip_feed: bool = true            # the grip fed from the sim's grapp
+ static var shiver_by_weight: bool = true       # the struck body's shake follows the hit-stop's weight (2 ticks a little over half, 8 as before, 24 at 1.6) and a blow with no stop of its own (a mash's later blows) still shakes, small; --no-shiver-weight is the before
+ static var carry_solve: bool = true            # a listed blow's forward carry goes through the contact solve (the hand stays on the defender while the body drives on) and its striking arm's release is rate-limited (data/anim/follow_through.json); --no-carry-solve is the before
+ static var follow_through: bool = true        # a listed blow's body carries its weight on after the contact and settles (data/anim/follow_through.json), and a mashed string's next wind-up lets the last blow's contact solve go over a few ticks instead of in one; --no-follow-through is the before
++static var rush_brace: bool = true           # the braced stop at the end of a lunge or a zip (data/anim/agency.json rush_brace, docs/animation/rush-brace.md); --no-rush-brace is the before
+ static var lead_in: bool = true               # the body's lead-in to a listed blow (data/anim/lead_in.json): hips, spine, legs and the free arm ease toward the contact key over the last ticks, the striking limb still lands on the contact tick; --no-lead-in is the before
+ static var kick_retreat: bool = true          # a kick whose hips are past its target gives ground instead of swinging the thigh back through its limit (data sockets.json limbs.foot.min_fwd); false is the before
+ static var mash_press: bool = true            # a run of mashed blows leans in (data styles.<style>.press_run); false is the before
+@@ -196,6 +197,8 @@ static func _read_args() -> void:
+ 			lead_in = false
+ 		elif a == "--no-follow-through":
+ 			follow_through = false
++		elif a == "--no-rush-brace":
++			rush_brace = false
+ 		elif a == "--no-carry-solve":
+ 			carry_solve = false
+ 		elif a == "--no-flight-loco":
+diff --git a/data/anim/agency.json b/data/anim/agency.json
+index 594fe71..ee76681 100644
+--- a/data/anim/agency.json
++++ b/data/anim/agency.json
+@@ -14,6 +14,7 @@
+    "down": {"protagonist": "pz.plunge_blade", "antihero": "rz.hammer_drop"},
+    "toward": {"protagonist": "sn.charge_drive_p", "antihero": "rz.plate_ram"},
+    "away": {"protagonist": "pz.turning_edge", "antihero": "rz.swing_elbow"}}},
++ "rush_brace": {"enter_ticks": 1, "hold_ticks": 4, "exit_ticks": 4, "w": 1.0, "hips_w": 0.6, "min_ticks": 4, "bones": ["pelvis", "thigh_r", "shin_r", "foot_r", "thigh_l", "shin_l", "foot_l", "spine_1"], "fighters": {"PROTAGONIST": {"ground": "ax.land_p.hold", "air": "ax.plant_p.hold"}, "RIVAL": {"ground": "ax.land_r.hold", "air": "ax.plant_r.hold"}}},
+  "knockback": {
+   "slideShort": {
+    "hold": "ag.hold.kb_short",
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index d1b9d4d..8b4edbb 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -10599,6 +10599,7 @@ const SECTIONS := [
+ 	"_test_horde_poses",
+ 	"_test_horde_carry",
+ 	"_test_horde_strikes",
++	"_test_rush_brace",
+ 	"_test_horde_arrive",
+ 	"_test_target_body",
+ 	"_test_pack_reel",
+@@ -10646,6 +10647,7 @@ const SETS := {
+ 	"push": [
+ 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
+ 		"_test_target_body",     # the body turns and nods to Encounter's target, the part of Pile-On changing most
++		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
+ 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
+ 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
+ 		"_test_pack_reel",       # a struck pack body's reels and
+@@ -10687,7 +10689,7 @@ const SECONDS := {
+ 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
+ 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
+ 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
+-	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4,
++	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12,
+ 	"_test_horde_arrive": 12.3, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
+ 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
+ 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
+@@ -11399,3 +11401,75 @@ func _test_pieces23() -> void:
+ 				named_in.append("%s in %s" % [id, fn2])
+ 	_expect(named_in.is_empty(), "pieces23: no tell, victory, taunt, intro or moment names one of the 23 (%s)" % str(named_in.slice(0, 3)))
+ 	print("pieces23: 23 pieces resolve to their own key sets and are in no pick list; fist_drop, plate_hammer and palm_heave lower at once (highest hand %.0f from 6 ticks on, both styles); the palm rises are open hands with feet down; nothing names them as a tell or a taunt" % worst_hand)
++
++
++## The braced stop at the end of a rush (docs/animation/rush-brace.md): a staged lunge of the first seat at a pack body 300 units off, on the ground, read around the tick the blow lands. With the switch on the pelvis sinks at least 4 units
++## on the arrival and the blow's contact solve is whole on the landing tick as before; the stop has let go (the pelvis within 1.5 units of the run with it off) by 9 ticks after; with the switch off nothing changes from a run with the layer's data gone.
++func _rb_run(on: bool) -> Dictionary:
++	RenderAnim.rush_brace = on
++	_sm(7, {"p1": false, "p2": true}, {"horde": true})
++	var S: SimState = main.host.S
++	var P = S.fighters[0]
++	var ready: bool = false
++	while main.host.ticks < 600 and not ready:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			ready = true
++	var M = S.fighters[2]
++	P.y = WorldWater.floorAt(S, P.x, P.z)
++	var af: AnimFighter = RenderAnim.fighter(S, P)
++	M.x = SimWrap.wrap(P.x + 300.0 * P.face)
++	M.y = P.y
++	M.vx = 0.0
++	M.vy = 0.0
++	M.hd.phase = 2
++	M.hd.worth = 999.0
++	S.horde.mark[0] = 2
++	DirHorde._throwAt(S, P, 1, 2)
++	var land: int = int(P.hd.at)
++	var out: Dictionary = {"before": 0.0, "low": 999.0, "late": 0.0, "braces": 0, "ci_w": -1.0, "rush": false}
++	for t in range(40):
++		if int(P.hd.at) != 0:
++			land = int(P.hd.at)
++		M.hd.worth = 999.0
++		for q in range(2, 5):
++			S.fighters[q].hd.ready = S.tick + 600
++		main.frame(1.0 / 60.0)
++		var dt: int = main.host.ticks - land
++		var py: float = af.socket("pelvis").y
++		if af._rushing:
++			out.rush = true
++		if dt == -1:
++			out.before = py
++		if dt >= 0 and dt <= 4:
++			out.low = minf(float(out.low), py)
++		if dt == 0:
++			out.ci_w = af._ci_w
++		if dt == 9:
++			out.late = py
++	out.braces = int(af.debug.get("braces", 0))
++	return out
++
++
++func _test_rush_brace() -> void:
++	AnimData.load_every_wave()
++	var was_b: bool = RenderAnim.rush_brace
++	var was_s: bool = RenderAnim.horde_strikes
++	var was_p: bool = RenderAnim.horde_poses
++	var was_c: bool = RenderAnim.debug_checks
++	RenderAnim.horde_strikes = true
++	RenderAnim.horde_poses = true
++	RenderAnim.debug_checks = true
++	var off: Dictionary = _rb_run(false)
++	var on: Dictionary = _rb_run(true)
++	var sink: float = float(on.before) - float(on.low)
++	_expect(bool(on.rush) and bool(off.rush), "rush brace: the staged blow is a lunge (a rush drawn: on %s, off %s)" % [str(on.rush), str(off.rush)])
++	_expect(int(off.braces) == 0 and absf(float(off.before) - float(off.low)) < 2.5, "rush brace: switched off nothing is braced (%d braces, the pelvis moves %.1f units at the landing)" % [int(off.braces), float(off.before) - float(off.low)])
++	_expect(int(on.braces) >= 5 and sink >= 4.0, "rush brace: on, the pelvis sinks %.1f units on the arrival (4 wanted; %d frames braced)" % [sink, int(on.braces)])
++	_expect(absf(float(on.late) - float(off.late)) <= 1.5, "rush brace: it has let go by 9 ticks after the landing (the pelvis %.1f units from the run with the switch off; 1.5 allowed)" % absf(float(on.late) - float(off.late)))
++	_expect(float(on.ci_w) >= 0.99 and float(off.ci_w) >= 0.99, "rush brace: the contact solve is whole on the landing tick either way (%.2f on, %.2f off)" % [float(on.ci_w), float(off.ci_w)])
++	RenderAnim.rush_brace = was_b
++	RenderAnim.horde_strikes = was_s
++	RenderAnim.horde_poses = was_p
++	RenderAnim.debug_checks = was_c
+diff --git a/docs/animation/rush-brace.md b/docs/animation/rush-brace.md
+new file mode 100644
+index 0000000..c3896d4
+--- /dev/null
++++ b/docs/animation/rush-brace.md
+@@ -0,0 +1,32 @@
++# The braced stop at the end of a rush (Animation, 2026-12-18)
++
++Owner: Animation. From the EP's attack-polish brief (Orb's 15 December playtest: "more polish needed on attacks") and VFX's Land step (`docs/vfx/speed-effects-options.md`: "a sharp stop, a braced pose"). Render only: no sim state, no contact tick, no hash moves. Switch `RenderAnim.rush_brace`; `--no-rush-brace` is the before; data `data/anim/agency.json` `rush_brace`, schema in `tools/schemas/anim-agency.schema.json`.
++
++## What the player sees
++
++A lunge (the seat's press at a pack body or a rival from range, or a zip that ends at a blow) used to arrive in the blow's own pose with the legs where the flight left them. Now on the arrival tick the legs, the pelvis and the lower back snap to the fighter's own braced stop, hold for 4 ticks under the blow's contact and let go over 4:
++
++- on the ground, the skid-in pose of the air brake's landing (`ax.land_p.hold`, `ax.land_r.hold`): the lead foot dug in behind, the weight low over the bent knee;
++- in the air, the air brake's plant (`ax.plant_p.hold`, `ax.plant_r.hold`): the weight dropped, one leg thrown out ahead, the other knee bent behind it.
++
++No new pose was authored: both are the brake's, per fighter (the Protagonist's open blades, the Anti-hero's fists). The arms are not taken: the blow's own limb is the contact solve's.
++
++Measured on a staged lunge of the first seat at a body 300 units off, on the ground: the pelvis sinks 6 units (32 to 26, about a fifth of its height) on the arrival tick and is back by 9 ticks after. The contact solve is whole on the landing tick, as before.
++
++## How
++
++`AnimFighter._brace_layer(end, dur, T)`, called just before the contact solve (5b): the blow's own pose keys are laid before it, so a brace put on earlier was laid over by them. The rush beat's end is read in `_exchange_layers`' rush loop (`_rb_end`, `_rb_dur`); a rush shorter than `min_ticks` (4) is not a travel to brace from. The ground or air pose is picked by the hover weight (`_air_w` over 0.3).
++
++## Data (`agency.json` `rush_brace`)
++
++`enter_ticks` 1 (a sharp stop), `hold_ticks` 4, `exit_ticks` 4, `w` the share of the pose, `hips_w` the share of its hips (the sink), `min_ticks`, `bones` (pelvis, both legs, `spine_1`), `fighters` by roster id: `ground` and `air` pose ids.
++
++## Checks
++
++`_test_rush_brace` (push set): switched off nothing is braced; on, the pelvis sinks 4 units or more on the arrival; it has let go by 9 ticks after; the contact solve is whole on the landing tick either way; the staged blow is a lunge.
++
++## Not done
++
++- The kept last-5 solved poses during any rush, for VFX's copies (`press_pose(back)` runs only in a styled blow): its own park, with VFX's use.
++- A braced pose of its own. The brake's poses were authored for a brake; if the stills do not read, a wave with a dedicated stop is the next step.
++- Stills at the Pile-On camera show the stop small (the striker is about 100 px tall); it reads at the sink and the leg set, not as a new silhouette.

@@ -1,0 +1,173 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 1c46078..72dc08e 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -125,6 +125,8 @@ const RISE_HOLD: int = 5                  # ... and ticks the reach is held befo
+ const ENDER_RISE: Dictionary = {"protagonist": "sn.ender_p", "antihero": "sn.ender_r"}   # a launcher's arm blow as it ends the brawl (a sequence: the hit, then carried up)
+ const ENDER_KICK: Dictionary = {"protagonist": "pu.su_ball_heave", "antihero": "ru.su_knee"}   # ... and its leg blow (a key set that already reads as a rising strike)
+ var _ci_back: bool = false              # ... and the body is set back for it rather than the limb folded (not the charged stick's, whose look is brawl-aim's)
++var _ci_stl: Array = [0.0, 0.0]          # a blow's set-back as the contact tick set it, for the first and the second limb, kept through the hold and the follow (`RenderAnim.step_latch`)
++var _ci_stl_tc: Array = [-1.0, -1.0]     # the contact time each is for
+ var _rb_end: float = -1.0                # the end of the last rush beat seen and its length: the braced stop (`_brace_layer`)
+ var _rb_dur: float = 0.0
+ var _ci_at_spark: bool = false          # ... and the hit is aimed at the blow's spark, not at a region of him (`_ci_spark`: forward and up from this body, latched on the hit)
+@@ -5176,6 +5178,15 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
+ 				over = minf(over, maxf(sqrt(reach * reach - off2) - d5.x - 1.0, 0.0)) if off2 < reach * reach else 0.0
+ 			lunge = 0.0
+ 			step = -minf(over, LANDED_BACK) * _ci_wb
++	if RenderAnim.step_latch and S.T >= _ci_tc - 0.0001:
++		# a body set back to reach a defender stays set back from the contact on: the retreat is worked out from where the limb is, and the limb leaves its key for the follow, so the body hopped forward 13 to 16 units in one tick when the hold ended
++		var li: int = 1 if second else 0
++		if not is_equal_approx(float(_ci_stl_tc[li]), _ci_tc):
++			if _ci_wb > 0.99:
++				_ci_stl_tc[li] = _ci_tc
++				_ci_stl[li] = minf(step, 0.0)
++		elif float(_ci_stl[li]) < 0.0 and step > float(_ci_stl[li]) * _ci_wb:
++			step = float(_ci_stl[li]) * _ci_wb
+ 	_step_x = (_step_x + step) if second else step
+ 	var ik_t: Vector3 = tgt - Vector3(lunge + step + _pr_carry, 0.0, 0.0)   # the body drives on by the carry: the hand, held where it landed, is that much nearer the shoulder; the lunge was judged without it
+ 	var qa0: Quaternion = q[a]
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index d7fdaa5..f619e87 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -64,6 +64,7 @@ static var grip_feed: bool = true            # the grip fed from the sim's grapp
+ static var shiver_by_weight: bool = true       # the struck body's shake follows the hit-stop's weight (2 ticks a little over half, 8 as before, 24 at 1.6) and a blow with no stop of its own (a mash's later blows) still shakes, small; --no-shiver-weight is the before
+ static var carry_solve: bool = true            # a listed blow's forward carry goes through the contact solve (the hand stays on the defender while the body drives on) and its striking arm's release is rate-limited (data/anim/follow_through.json); --no-carry-solve is the before
+ static var follow_through: bool = true        # a listed blow's body carries its weight on after the contact and settles (data/anim/follow_through.json), and a mashed string's next wind-up lets the last blow's contact solve go over a few ticks instead of in one; --no-follow-through is the before
++static var step_latch: bool = true          # a body set back to reach a defender stays set back through the hold and the follow of the blow (it followed the limb home and hopped forward up to 16 units in one tick at the hold's end); --no-step-latch is the before
+ static var rush_brace: bool = true           # the braced stop at the end of a lunge or a zip (data/anim/agency.json rush_brace, docs/animation/rush-brace.md); --no-rush-brace is the before
+ static var lead_in: bool = true               # the body's lead-in to a listed blow (data/anim/lead_in.json): hips, spine, legs and the free arm ease toward the contact key over the last ticks, the striking limb still lands on the contact tick; --no-lead-in is the before
+ static var kick_retreat: bool = true          # a kick whose hips are past its target gives ground instead of swinging the thigh back through its limit (data sockets.json limbs.foot.min_fwd); false is the before
+@@ -197,6 +198,8 @@ static func _read_args() -> void:
+ 			lead_in = false
+ 		elif a == "--no-follow-through":
+ 			follow_through = false
++		elif a == "--no-step-latch":
++			step_latch = false
+ 		elif a == "--no-rush-brace":
+ 			rush_brace = false
+ 		elif a == "--no-carry-solve":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 8b4edbb..89d3250 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -10600,6 +10600,7 @@ const SECTIONS := [
+ 	"_test_horde_carry",
+ 	"_test_horde_strikes",
+ 	"_test_rush_brace",
++	"_test_setback_hop",
+ 	"_test_horde_arrive",
+ 	"_test_target_body",
+ 	"_test_pack_reel",
+@@ -10647,6 +10648,7 @@ const SETS := {
+ 	"push": [
+ 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
+ 		"_test_target_body",     # the body turns and nods to Encounter's target, the part of Pile-On changing most
++		"_test_setback_hop",       # a heavy blow's body no longer hops forward when its hold ends: Animation's own, about 60 s
+ 		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
+ 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
+ 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
+@@ -10689,7 +10691,7 @@ const SECONDS := {
+ 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
+ 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
+ 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
+-	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12,
++	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12, "_test_setback_hop": 60,
+ 	"_test_horde_arrive": 12.3, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
+ 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
+ 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
+@@ -11473,3 +11475,64 @@ func _test_rush_brace() -> void:
+ 	RenderAnim.horde_strikes = was_s
+ 	RenderAnim.horde_poses = was_p
+ 	RenderAnim.debug_checks = was_c
++
++
++## The body hop at a heavy blow's hold end (docs/animation/set-back-latch.md): a heavy thrown at a pack body 70 units off, the drawn pelvis read for 14 ticks after the contact. A body set back to reach the defender followed
++## the limb home, and when the hold ended it moved forward up to 16 units in one tick. With the latch on no tick after the contact moves it more than 10 (the worst of 16 heavies; 7.96 measured, 13.6 without it).
++func _sb_run(on: bool) -> float:
++	RenderAnim.step_latch = on
++	_sm(7, {"p1": false, "p2": true}, {"horde": true})
++	var S: SimState = main.host.S
++	var P = S.fighters[0]
++	var ready: bool = false
++	while main.host.ticks < 600 and not ready:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			ready = true
++	var M = S.fighters[2]
++	var af: AnimFighter = RenderAnim.fighter(S, P)
++	var worst: float = 0.0
++	for n in range(48):
++		var w: int = 1 + n / 16   # sixteen lights, sixteen mediums, then sixteen heavies: the piece a press plays follows the blow's number, and the hopping ones come up in this run
++		M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++		M.y = P.y
++		M.vx = 0.0
++		M.vy = 0.0
++		M.hd.phase = 2
++		M.hd.worth = 999.0
++		S.horde.mark[0] = 2
++		DirHorde._throwAt(S, P, w, 2)
++		var land: int = int(P.hd.at)
++		var last: float = 0.0
++		for t in range(48):
++			if int(P.hd.at) != 0:
++				M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++				M.y = P.y
++				land = int(P.hd.at)
++			M.hd.worth = 999.0
++			for q in range(2, 5):
++				S.fighters[q].hd.ready = S.tick + 600
++			main.frame(1.0 / 60.0)
++			var dt: int = main.host.ticks - land
++			var px: float = af.socket("pelvis").x
++			if w == 3 and dt >= 2 and dt <= 14:
++				worst = maxf(worst, absf(px - last))
++			last = px
++	return worst
++
++
++func _test_setback_hop() -> void:
++	AnimData.load_every_wave()
++	var was_l: bool = RenderAnim.step_latch
++	var was_s: bool = RenderAnim.horde_strikes
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_strikes = true
++	RenderAnim.horde_poses = true
++	var off: float = _sb_run(false)
++	var on: float = _sb_run(true)
++	_expect(on <= 10.0, "set-back latch: after a heavy's contact no tick moves the drawn pelvis more than %.1f units (10 allowed)" % on)
++	_expect(off >= 11.0, "set-back latch: the control, with the latch off the body hops %.1f units in a tick (11 or more, or the row reads nothing)" % off)
++	RenderAnim.step_latch = was_l
++	RenderAnim.horde_strikes = was_s
++	RenderAnim.horde_poses = was_p
+diff --git a/docs/animation/set-back-latch.md b/docs/animation/set-back-latch.md
+new file mode 100644
+index 0000000..c148fb0
+--- /dev/null
++++ b/docs/animation/set-back-latch.md
+@@ -0,0 +1,23 @@
++# The set-back latch (Animation, 2026-12-18)
++
++Owner: Animation. From the attack-polish brief; found by tracing a heavy blow's pelvis tick by tick in Pile-On. Render only: no sim state, no contact tick, no hash moves. Switch `RenderAnim.step_latch`; `--no-step-latch` is the before. No data and no schema.
++
++## What was wrong
++
++A heavy thrown at a body 58 units off (a spinning kick, an uppercut, a roundhouse) is drawn from closer than its key was made for, so the contact solve sets the whole body back: 20 units for each limb the blow uses, 40 in all, held for the hold's ticks. The set-back is worked out from where the limb is now. When the hold ended and the limb left its key for the follow, the set-back shrank, and the drawn body hopped forward 13 to 16 units in one tick (5 of 11 heavy pieces in Pile-On: `pr.spinning_back_kick`, `pr.uppercut`, `pr.crescent_kick`, `pr.roundhouse`). That is about 20 pixels at the Pile-On camera.
++
++## What it does
++
++The set-back each limb had on the contact tick is kept from then on (never less than it was, scaled by the blow's weight as the contact solve lets go), so the body stays set back through the hold and the follow and comes forward with the solve's own release. Forward steps are not touched.
++
++## Measured (16 blows a weight, Pile-On, Orb's state)
++
++The largest one-tick pelvis step in the 14 ticks after the contact: heavy 13.6 before, 7.96 after; mean of the worst per blow 5.7 to 3.7. Mediums and lights unchanged (7.3 and 7.8).
++
++## Check
++
++`_test_setback_hop` (push set): with the latch on no tick after a heavy's contact moves the pelvis more than 10 units (16 heavies); with it off the same blows hop 11 or more (the control).
++
++## Not done
++
++- The body stays 20 to 40 units behind its sim place for the hold and the follow, as it was drawn at the contact already: the set-back itself (a heavy drawn from closer than its key) is a pose choice for the chambers park.

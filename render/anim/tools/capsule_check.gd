@@ -197,6 +197,16 @@ func _pane() -> void:
 		for i in range(AnimCapsules.N):
 			nan = nan or is_nan(caps.seg[i].x) or is_nan(caps.seg[i].w) or not (caps.rad[i] > 1.0)
 		_expect(not nan, "pane, slot %d: a capsule is NaN or has no radius" % slot)
+		# a kept pose (AnimFighter.press_pose) read as capsules: the entry made of the pose he has now must give the capsules the skeleton gives (the bones as solved, through the same view and anchor)
+		var af: AnimFighter = RenderAnim.fighter(S, S.fighters[slot])
+		var entry: Dictionary = {"T": S.T, "tick": S.tick, "q": af.q.duplicate(), "hips": af.hips, "curl": af.curl, "root_off": af.root_off, "pos": Vector2(S.fighters[slot].x, S.fighters[slot].y), "vface": af.vface}
+		var kc := AnimCapsules.Caps.new()
+		var kok: bool = AnimCapsules.read_kept(v, entry, pane.cam_rig.global_transform.basis, pane.mats.globe_r(), kc)
+		var worst: float = 0.0
+		for i in range(AnimCapsules.N):
+			worst = maxf(worst, maxf((kc.seg[i] - caps.seg[i]).length(), absf(kc.rad[i] - caps.rad[i])))
+		_expect(kok and kc.anchor.is_equal_approx(caps.anchor) and worst < 0.05, "pane, slot %d: a kept pose of the pose he has now reads as the skeleton does (worst %.3f units apart; 0.05 allowed)" % [slot, worst])
+		_expect(not AnimCapsules.read_kept(v, {}, pane.cam_rig.global_transform.basis, pane.mats.globe_r(), kc), "pane, slot %d: no entry reads as not ok" % slot)
 		line.append("slot %d box %s at %s, globe_r %.0f" % [slot, str(size.round()), str(mid.round()), pane.mats.globe_r()])
 	_expect(str(SimHash.stateHash(S).gameplay) == h0, "pane: reading changed the sim hash")
 	_expect(not AnimCapsules.read_slot(pane, 9, caps) and not caps.ok, "pane: a slot that is not there reads as ok")

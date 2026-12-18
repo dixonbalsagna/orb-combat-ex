@@ -14,6 +14,7 @@
    "down": {"protagonist": "pz.plunge_blade", "antihero": "rz.hammer_drop"},
    "toward": {"protagonist": "sn.charge_drive_p", "antihero": "rz.plate_ram"},
    "away": {"protagonist": "pz.turning_edge", "antihero": "rz.swing_elbow"}}},
+ "rush_brace": {"enter_ticks": 1, "hold_ticks": 4, "exit_ticks": 4, "w": 1.0, "hips_w": 0.6, "min_ticks": 4, "bones": ["pelvis", "thigh_r", "shin_r", "foot_r", "thigh_l", "shin_l", "foot_l", "spine_1"], "fighters": {"PROTAGONIST": {"ground": "ax.land_p.hold", "air": "ax.plant_p.hold"}, "RIVAL": {"ground": "ax.land_r.hold", "air": "ax.plant_r.hold"}}},
  "knockback": {
   "slideShort": {
    "hold": "ag.hold.kb_short",

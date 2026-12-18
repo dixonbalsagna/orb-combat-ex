@@ -1,0 +1,166 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 72dc08e..a5a6b44 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -65,7 +65,7 @@ var _zblend: Dictionary = {}           # the carry from the last zip pose into t
+ var _zq: Array[Quaternion] = []        # the last zip pose (solved each tick of a live zip)
+ var _zh0 := Vector3.ZERO
+ var _zc0 := Vector2(0.5, 0.5)
+-var press_ring: Array = []             # the last solved poses while a styled blow plays, newest last: {T, q, hips, root_off}: the afterimages (press_pose)
++var press_ring: Array = []             # the last solved poses while a styled blow plays or a rush flies, newest last: {T, q, hips, root_off, pos, vface}: the afterimages (press_pose)
+ var press_path: Array = []             # the striking limb's tip over the same solves (model space, root_off included), newest last: {T, tip}
+ var _ci_latch: Array = [Vector2.ZERO, Vector2.ZERO]   # the contact point a styled blow landed on (the first limb, the second), kept through the hold
+ var _ci_latch_tc: Array = [-1.0, -1.0]
+@@ -4914,7 +4914,7 @@ func _press_body(row: Dictionary, style: String, ul: float, dtc: float, sn: floa
+ ## What VFX reads (after a solve, while `press` is not empty and for a moment after): the afterimages are `press_pose(k)`, the pose k
+ ## solves back (0 is the newest), and the smear wedge runs along `press_path` (the striking limb's tip at each of those solves).
+ func _press_record(T: float, f = null) -> void:
+-	if not press.is_empty() or not zip.is_empty():
++	if not press.is_empty() or not zip.is_empty() or (RenderAnim.rush_ring and (_rushing or (f != null and f.rush != null))):   # (a lunge or a rush keeps its poses too: VFX's copies along the path are real poses, not only during a styled blow)
+ 		var snap: Array[Quaternion] = q.duplicate()
+ 		var wp := Vector2.ZERO
+ 		if f != null:
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index f619e87..db6c8b1 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -64,6 +64,7 @@ static var grip_feed: bool = true            # the grip fed from the sim's grapp
+ static var shiver_by_weight: bool = true       # the struck body's shake follows the hit-stop's weight (2 ticks a little over half, 8 as before, 24 at 1.6) and a blow with no stop of its own (a mash's later blows) still shakes, small; --no-shiver-weight is the before
+ static var carry_solve: bool = true            # a listed blow's forward carry goes through the contact solve (the hand stays on the defender while the body drives on) and its striking arm's release is rate-limited (data/anim/follow_through.json); --no-carry-solve is the before
+ static var follow_through: bool = true        # a listed blow's body carries its weight on after the contact and settles (data/anim/follow_through.json), and a mashed string's next wind-up lets the last blow's contact solve go over a few ticks instead of in one; --no-follow-through is the before
++static var rush_ring: bool = true            # the last solved poses are kept during any rush, not only a styled blow (press_pose, for VFX's copies along a lunge); --no-rush-ring is the before
+ static var step_latch: bool = true          # a body set back to reach a defender stays set back through the hold and the follow of the blow (it followed the limb home and hopped forward up to 16 units in one tick at the hold's end); --no-step-latch is the before
+ static var rush_brace: bool = true           # the braced stop at the end of a lunge or a zip (data/anim/agency.json rush_brace, docs/animation/rush-brace.md); --no-rush-brace is the before
+ static var lead_in: bool = true               # the body's lead-in to a listed blow (data/anim/lead_in.json): hips, spine, legs and the free arm ease toward the contact key over the last ticks, the striking limb still lands on the contact tick; --no-lead-in is the before
+@@ -198,6 +199,8 @@ static func _read_args() -> void:
+ 			lead_in = false
+ 		elif a == "--no-follow-through":
+ 			follow_through = false
++		elif a == "--no-rush-ring":
++			rush_ring = false
+ 		elif a == "--no-step-latch":
+ 			step_latch = false
+ 		elif a == "--no-rush-brace":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 89d3250..88dc619 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -10600,6 +10600,7 @@ const SECTIONS := [
+ 	"_test_horde_carry",
+ 	"_test_horde_strikes",
+ 	"_test_rush_brace",
++	"_test_rush_ring",
+ 	"_test_setback_hop",
+ 	"_test_horde_arrive",
+ 	"_test_target_body",
+@@ -10645,10 +10646,12 @@ const SECTIONS := [
+ ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+ ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
+ const SETS := {
++	"rr": ["_test_rush_ring", "_test_rush_brace"],
+ 	"push": [
+ 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
+ 		"_test_target_body",     # the body turns and nods to Encounter's target, the part of Pile-On changing most
+ 		"_test_setback_hop",       # a heavy blow's body no longer hops forward when its hold ends: Animation's own, about 60 s
++		"_test_rush_ring",        # the poses kept along a lunge for VFX's copies: Animation's own, about 12 s
+ 		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
+ 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
+ 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
+@@ -10691,7 +10694,7 @@ const SECONDS := {
+ 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
+ 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
+ 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
+-	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12, "_test_setback_hop": 60,
++	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
+ 	"_test_horde_arrive": 12.3, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
+ 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
+ 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
+@@ -11536,3 +11539,71 @@ func _test_setback_hop() -> void:
+ 	RenderAnim.step_latch = was_l
+ 	RenderAnim.horde_strikes = was_s
+ 	RenderAnim.horde_poses = was_p
++
++
++## The last solved poses kept during a rush (docs/animation/rush-brace.md, "The kept poses"): a staged lunge of the first seat at a pack body 300 units off. While it flies press_pose(0 to 4) hands VFX five real poses with
++## their world positions, each a tick apart and strung along the path; with the switch off only what a styled blow keeps remains.
++func _rr_run(on: bool) -> Dictionary:
++	RenderAnim.rush_ring = on
++	_sm(7, {"p1": false, "p2": true}, {"horde": true})
++	var S: SimState = main.host.S
++	var P = S.fighters[0]
++	var ready: bool = false
++	while main.host.ticks < 600 and not ready:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			ready = true
++	var M = S.fighters[2]
++	P.y = WorldWater.floorAt(S, P.x, P.z)
++	var af: AnimFighter = RenderAnim.fighter(S, P)
++	M.x = SimWrap.wrap(P.x + 300.0 * P.face)
++	M.y = P.y
++	M.vx = 0.0
++	M.vy = 0.0
++	M.hd.phase = 2
++	M.hd.worth = 999.0
++	S.horde.mark[0] = 2
++	DirHorde._throwAt(S, P, 1, 2)
++	var out: Dictionary = {"flew": 0, "five": 0, "ordered": true, "moved": 0, "real": true, "kept": 0}
++	for t in range(40):
++		M.hd.worth = 999.0
++		for q in range(2, 5):
++			S.fighters[q].hd.ready = S.tick + 600
++		main.frame(1.0 / 60.0)
++		if af._rushing:
++			out.flew += 1
++			if af.press_ring.size() >= 5:
++				out.five += 1
++				var last_t: float = -1.0
++				for b in range(4, -1, -1):
++					var e: Dictionary = af.press_pose(b)
++					if e.is_empty() or e.q.size() != AnimRig.N or not is_finite(float(e.hips.y)):
++						out.real = false
++						continue
++					if float(e.T) <= last_t:
++						out.ordered = false
++					last_t = float(e.T)
++				var span: float = absf(SimWrap.sdx(float(af.press_pose(4).pos.x), float(af.press_pose(0).pos.x)))
++				if span >= 4.0:
++					out.moved = int(out.moved) + 1
++	out.kept = af.press_ring.size()
++	return out
++
++
++func _test_rush_ring() -> void:
++	AnimData.load_every_wave()
++	var was_r: bool = RenderAnim.rush_ring
++	var was_s: bool = RenderAnim.horde_strikes
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_strikes = true
++	RenderAnim.horde_poses = true
++	var on: Dictionary = _rr_run(true)
++	var off: Dictionary = _rr_run(false)
++	_expect(int(on.flew) >= 6, "rush ring: the staged lunge flies for %d ticks (6 or more)" % int(on.flew))
++	_expect(int(on.five) >= int(on.flew) - 5 and bool(on.real), "rush ring: five poses are kept from the sixth tick of the flight (%d of %d ticks, every one a full pose)" % [int(on.five), int(on.flew)])
++	_expect(bool(on.ordered) and int(on.moved) * 2 >= int(on.five), "rush ring: press_pose(4) to (0) run forward in time and the copies are strung along the path (ordered %s; the five span 4 units or more on %d of %d ticks)" % [str(on.ordered), int(on.moved), int(on.five)])
++	_expect(int(off.five) <= 2 and int(off.five) < int(on.five), "rush ring: with the switch off the flight keeps next to nothing (%d ticks with five, against %d on)" % [int(off.five), int(on.five)])
++	RenderAnim.rush_ring = was_r
++	RenderAnim.horde_strikes = was_s
++	RenderAnim.horde_poses = was_p
+diff --git a/docs/animation/rush-brace.md b/docs/animation/rush-brace.md
+index c3896d4..b32d661 100644
+--- a/docs/animation/rush-brace.md
++++ b/docs/animation/rush-brace.md
+@@ -25,8 +25,11 @@ Measured on a staged lunge of the first seat at a body 300 units off, on the gro
+ 
+ `_test_rush_brace` (push set): switched off nothing is braced; on, the pelvis sinks 4 units or more on the arrival; it has let go by 9 ticks after; the contact solve is whole on the landing tick either way; the staged blow is a lunge.
+ 
++## The kept poses (for VFX's copies; `RenderAnim.rush_ring`, `--no-rush-ring` is the before)
++
++`press_pose(back)` handed VFX the last solved poses only while a styled blow played or a zip flew, so a lunge in Pile-On (a rush with no zip) had none, and VFX's copies along the path had nothing real to draw. The ring (`press_ring`, 12 poses or 0.4 s) is now filled during any rush too: each entry is the solved `q`, `hips`, `root_off`, the fighter's world position `pos` and `vface`. `press_pose(0)` is the newest, `press_pose(4)` the fifth back: five real poses a tick apart. It costs one copy of the 27 bones a tick while a rush flies. `_test_rush_ring` (push set): five poses are kept from the sixth tick of a lunge's flight, in time order, strung along the path (the oldest and newest 4 units or more apart on at least half the ticks); with the switch off a flight keeps next to nothing.
++
+ ## Not done
+ 
+-- The kept last-5 solved poses during any rush, for VFX's copies (`press_pose(back)` runs only in a styled blow): its own park, with VFX's use.
+ - A braced pose of its own. The brake's poses were authored for a brake; if the stills do not read, a wave with a dedicated stop is the next step.
+ - Stills at the Pile-On camera show the stop small (the striker is about 100 px tall); it reads at the sink and the leg set, not as a new silhouette.

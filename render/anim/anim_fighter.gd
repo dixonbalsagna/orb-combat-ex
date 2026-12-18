@@ -65,7 +65,7 @@ var _zblend: Dictionary = {}           # the carry from the last zip pose into t
 var _zq: Array[Quaternion] = []        # the last zip pose (solved each tick of a live zip)
 var _zh0 := Vector3.ZERO
 var _zc0 := Vector2(0.5, 0.5)
-var press_ring: Array = []             # the last solved poses while a styled blow plays, newest last: {T, q, hips, root_off}: the afterimages (press_pose)
+var press_ring: Array = []             # the last solved poses while a styled blow plays or a rush flies, newest last: {T, tick, q, hips, curl, root_off, pos, vface}: the afterimages (press_pose; `AnimCapsules.read_kept` reads one as capsules)
 var press_path: Array = []             # the striking limb's tip over the same solves (model space, root_off included), newest last: {T, tip}
 var _ci_latch: Array = [Vector2.ZERO, Vector2.ZERO]   # the contact point a styled blow landed on (the first limb, the second), kept through the hold
 var _ci_latch_tc: Array = [-1.0, -1.0]
@@ -125,6 +125,10 @@ const RISE_HOLD: int = 5                  # ... and ticks the reach is held befo
 const ENDER_RISE: Dictionary = {"protagonist": "sn.ender_p", "antihero": "sn.ender_r"}   # a launcher's arm blow as it ends the brawl (a sequence: the hit, then carried up)
 const ENDER_KICK: Dictionary = {"protagonist": "pu.su_ball_heave", "antihero": "ru.su_knee"}   # ... and its leg blow (a key set that already reads as a rising strike)
 var _ci_back: bool = false              # ... and the body is set back for it rather than the limb folded (not the charged stick's, whose look is brawl-aim's)
+var _ci_stl: Array = [0.0, 0.0]          # a blow's set-back as the contact tick set it, for the first and the second limb, kept through the hold and the follow (`RenderAnim.step_latch`)
+var _ci_stl_tc: Array = [-1.0, -1.0]     # the contact time each is for
+var _rb_end: float = -1.0                # the end of the last rush beat seen and its length: the braced stop (`_brace_layer`)
+var _rb_dur: float = 0.0
 var _ci_at_spark: bool = false          # ... and the hit is aimed at the blow's spark, not at a region of him (`_ci_spark`: forward and up from this body, latched on the hit)
 var _ci_spark: Vector2 = Vector2.ZERO
 var _ci_landed: bool = false            # this tick's contact solve is for such a blow: the point he is hit at is latched, as a styled blow's held beat is
@@ -3223,6 +3227,11 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			debug["feet_n"] += 1
 	if RenderAnim.joint_audit:
 		audit = {"A": AnimJoints.violations(q, _rd.shape_key)}
+	if RenderAnim.rush_brace and _rb_end > 0.0:
+		_brace_layer(_rb_end, _rb_dur, T, S.tick)
+	elif not brace.is_empty() and bool(brace.on):
+		brace.on = false
+		brace.w = 0.0
 	# 5b. the striking limb reaches the defender (the contact solve)
 	if _ci_w > 0.001 or _ci_wb > 0.001:
 		_contact_ik(S, f)
@@ -3333,7 +3342,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	AnimPose.fk_chain(q, hips, gq, gp, SOCKET_CHAIN)
 	_full_fk = false
 	if RenderAnim.press_styles:
-		_press_record(T, f)
+		_press_record(T, f, S.tick)
 	if is_nan(q[0].x) or is_nan(q[5].w):
 		debug["nan"] += 1
 		q[0] = Quaternion.IDENTITY
@@ -3719,6 +3728,12 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 			_mix_pose(AnimData.pose("move.dash"), fly)
 			var off: float = 1.0 - smoothstep(0.0, minf(4.0 * DT / dur, 0.3), p)
 			_mix_pose(AnimData.pose("approach.launch"), off * 0.9)
+	if RenderAnim.rush_brace:
+		for r in rushes:
+			var rd: float = maxf(float(r[1]), DT)
+			if float(r[0]) + rd >= _rb_end:
+				_rb_end = float(r[0]) + rd   # (the blow's own pose keys are laid after this, so the brace is put on just before the contact solve: `_brace_layer`)
+				_rb_dur = rd
 	_beat_layers(ex, role, t0, T)
 	# a wound blow the sim is holding past its landing tick (the button still down at the wind-up's end: the tap rule's wait, the heavy's charge): the body stays in its chamber and loads, it does not throw the blow
 	if _held_layer(S, f, T):
@@ -4901,13 +4916,13 @@ func _press_body(row: Dictionary, style: String, ul: float, dtc: float, sn: floa
 
 ## What VFX reads (after a solve, while `press` is not empty and for a moment after): the afterimages are `press_pose(k)`, the pose k
 ## solves back (0 is the newest), and the smear wedge runs along `press_path` (the striking limb's tip at each of those solves).
-func _press_record(T: float, f = null) -> void:
-	if not press.is_empty() or not zip.is_empty():
+func _press_record(T: float, f = null, tick: int = -1) -> void:
+	if not press.is_empty() or not zip.is_empty() or (RenderAnim.rush_ring and (_rushing or (f != null and f.rush != null))):   # (a lunge or a rush keeps its poses too: VFX's copies along the path are real poses, not only during a styled blow)
 		var snap: Array[Quaternion] = q.duplicate()
 		var wp := Vector2.ZERO
 		if f != null:
 			wp = Vector2(f.x, f.y)
-		press_ring.append({"T": T, "q": snap, "hips": hips, "root_off": root_off, "pos": wp, "vface": vface})
+		press_ring.append({"T": T, "tick": tick, "q": snap, "hips": hips, "curl": curl, "root_off": root_off, "pos": wp, "vface": vface})
 		press_path.append({"T": T, "tip": socket(String(press.get("bone", zip.get("bone", "hand_r"))))})
 		if not zip.is_empty():
 			zip_path.append({"T": T, "x": wp.x, "y": wp.y, "phase": String(zip.get("phase", ""))})
@@ -4974,6 +4989,43 @@ func _beat_layers(ex, role: String, t0: float, T: float) -> void:
 					_window_pose("def.guard_break", T - bt, 0.05, 0.25, 0.5)
 			"clashWave":
 				_window_pose("clash.push", T - bt, 0.05, 0.2, 0.4)
+
+
+## The braced stop at the end of a rush (a lunge or a zip that ends at a blow or a stop; docs/animation/rush-brace.md; data/anim/agency.json `rush_brace`): the legs, the pelvis and the lower back go to the fighter's own braced pose
+## on the arrival tick (`enter_ticks`, 1: a sharp stop), hold for `hold_ticks` under the blow's own contact, and let go over `exit_ticks`. The arms stay as they are: the blow's own limb is the contact solve's. `end` is the rush's
+## last tick, `dur` its length (a rush shorter than `min_ticks` is not a travel to brace from). `brace` is what VFX reads (Land's burst): `on`, `w`, `end` (the rush's end, seconds) and `tick` (the sim tick of the arrival, -1 until it has come). Render only.
+var brace: Dictionary = {}
+func _brace_layer(end: float, dur: float, T: float, tick: int = -1) -> void:
+	var C: Dictionary = AnimData.agency.get("rush_brace", {})
+	if C.is_empty() or dur < float(C.get("min_ticks", 4)) * DT:
+		return
+	var en: float = float(C.get("enter_ticks", 1)) * DT
+	var hold: float = float(C.get("hold_ticks", 4)) * DT
+	var out: float = maxf(float(C.get("exit_ticks", 4)), 1.0) * DT
+	if T < end - en - 0.0001 or T > end + hold + out:
+		if not brace.is_empty() and bool(brace.on):
+			brace.on = false
+			brace.w = 0.0
+		return
+	var w: float = (smoothstep(end - en, end, T) if en > 0.0 else (1.0 if T >= end - 0.0001 else 0.0)) * (1.0 - smoothstep(end + hold, end + hold + out, T)) * float(C.get("w", 0.8))
+	if w <= 0.001:
+		return
+	var row = C.get("fighters", {}).get(_fid, {})
+	var id: String = String((row as Dictionary).get("air" if _air_w > 0.3 else "ground", C.get("pose", ""))) if row is Dictionary else String(row)
+	if not AnimData.pose_exists(id):
+		return
+	if brace.is_empty() or not is_equal_approx(float(brace.end), end):
+		brace = {"on": true, "end": end, "tick": -1, "w": w}   # a new stop: its arrival tick is the first frame at or after the rush's end
+	brace.on = true
+	brace.w = w
+	if int(brace.tick) < 0 and T >= end - 0.0001:
+		brace.tick = tick
+	var p: AnimPose = AnimData.pose(id)
+	for bn in C.get("bones", []):
+		var i: int = AnimRig.index[String(bn)]
+		q[i] = q[i].slerp(p.q[i], w)
+	hips = hips.lerp(p.hips, w * float(C.get("hips_w", 1.0)))
+	debug["braces"] = int(debug.get("braces", 0)) + 1
 
 
 ## A pose over the time since its beat: eased in over `rise`, held to `hold`, eased out by `end`.
@@ -5139,6 +5191,15 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 				over = minf(over, maxf(sqrt(reach * reach - off2) - d5.x - 1.0, 0.0)) if off2 < reach * reach else 0.0
 			lunge = 0.0
 			step = -minf(over, LANDED_BACK) * _ci_wb
+	if RenderAnim.step_latch and S.T >= _ci_tc - 0.0001:
+		# a body set back to reach a defender stays set back from the contact on: the retreat is worked out from where the limb is, and the limb leaves its key for the follow, so the body hopped forward 13 to 16 units in one tick when the hold ended
+		var li: int = 1 if second else 0
+		if not is_equal_approx(float(_ci_stl_tc[li]), _ci_tc):
+			if _ci_wb > 0.99:
+				_ci_stl_tc[li] = _ci_tc
+				_ci_stl[li] = minf(step, 0.0)
+		elif float(_ci_stl[li]) < 0.0 and step > float(_ci_stl[li]) * _ci_wb:
+			step = float(_ci_stl[li]) * _ci_wb
 	_step_x = (_step_x + step) if second else step
 	var ik_t: Vector3 = tgt - Vector3(lunge + step + _pr_carry, 0.0, 0.0)   # the body drives on by the carry: the hand, held where it landed, is that much nearer the shoulder; the lunge was judged without it
 	var qa0: Quaternion = q[a]

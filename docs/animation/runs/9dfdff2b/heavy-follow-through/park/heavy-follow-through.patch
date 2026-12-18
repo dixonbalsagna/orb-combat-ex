@@ -1,0 +1,351 @@
+diff --git a/data/anim/follow_through.json b/data/anim/follow_through.json
+index eaed85c..e93c055 100644
+--- a/data/anim/follow_through.json
++++ b/data/anim/follow_through.json
+@@ -4,64 +4,109 @@
+  "handover_ticks": 5,
+  "pieces": {
+   "ph.body_hook": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "pr.axe_kick": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
++  },
++  "pr.body_ram": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "pr.crescent_kick": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
+   },
+   "pr.cross_arm_ram": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
++  "pr.double_hammer": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "pr.double_palm": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "pr.driving_knee": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "pr.drop_kick": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
++  },
++  "pr.dropping_elbow": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
++  "pr.hammer": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "pr.haymaker": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "pr.headbutt": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "pr.overhand": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "pr.palm_push": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "pr.rising_knee": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "pr.rising_palm": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "pr.roundhouse": {
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
+   },
+   "pr.spinning_back_kick": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
++  },
++  "pr.spinning_elbow": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "pr.spinning_heel": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
+   },
+   "pr.stomp": {
+    "drive": 2.6,
+@@ -69,9 +114,9 @@
+    "ticks": 10
+   },
+   "pr.uppercut": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "pu.su_ball_heave": {
+    "drive": 3.0,
+@@ -133,10 +178,30 @@
+    "dip": 2.2,
+    "ticks": 12
+   },
++  "rb.body_hook": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "rb.body_ram": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
+   "rb.rib_shot": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "rm.fist_rise": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "rm.heel_backhand": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "rq.su_fist_unwind": {
+    "drive": 3.5,
+@@ -193,55 +258,105 @@
+    "dip": 2.2,
+    "ticks": 12
+   },
++  "w1.axe_kick": {
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
++  },
++  "w1.axe_kick~b": {
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
++  },
++  "w1.body_ram": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
+   "w1.cross_arm_ram": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "w1.double_hammer": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "w1.double_palm": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "w1.double_palm~b": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "w1.driving_knee": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "w1.drop_kick": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
+   },
+   "w1.dropping_elbow": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "w1.hammer": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "w1.haymaker": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "w1.headbutt": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
++  "w1.headbutt~b": {
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
++  "w1.overhand": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   },
+   "w1.rising_knee": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
+   },
+   "w1.roundhouse": {
+-   "drive": 2.0,
+-   "dip": 1.8,
+-   "ticks": 10
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
++  },
++  "w1.roundhouse~b": {
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
+   },
+   "w1.spinning_elbow": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 3.0,
++   "dip": 2.6,
++   "ticks": 12
++  },
++  "w1.spinning_heel": {
++   "drive": 3.5,
++   "dip": 3.2,
++   "ticks": 12
+   },
+   "w1.stomp": {
+    "drive": 2.6,
+@@ -249,9 +364,14 @@
+    "ticks": 10
+   },
+   "w1.uppercut": {
+-   "drive": 1.5,
+-   "dip": 1.0,
+-   "ticks": 8
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
++  },
++  "w1.uppercut~b": {
++   "drive": 4.0,
++   "dip": 2.4,
++   "ticks": 12
+   }
+  },
+  "release_deg": 30

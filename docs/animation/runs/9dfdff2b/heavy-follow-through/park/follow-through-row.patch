@@ -1,0 +1,13 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index d1b9d4d..b3a2977 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -2159,7 +2159,7 @@ func _test_follow_through_run() -> void:
+ 		line.append("%s %.1f/%.1f" % [cs[2], step_on, step_off])
+ 	# one blow that is not listed, thrown alone: the same with it as without
+ 	var same: float = 0.0
+-	for pc in [["antihero", "medium", "double_palm"], ["protagonist", "medium", "spear_hand"]]:
++	for pc in [["antihero", "medium", "twin_spear"], ["protagonist", "medium", "spear_hand"]]:   # two light blows no follow-through row lists (double_palm was one until the heavy rows were added, 2026-12-18)
+ 		var off2: Array = _follow_run(S, pc[0], pc[1], pc[2], [44], false)
+ 		var on2: Array = _follow_run(S, pc[0], pc[1], pc[2], [44], true)
+ 		_expect(off2.size() == on2.size() and off2.size() > 0, "follow-through: %s was sampled both ways" % pc[2])

@@ -2159,7 +2159,7 @@ func _test_follow_through_run() -> void:
 		line.append("%s %.1f/%.1f" % [cs[2], step_on, step_off])
 	# one blow that is not listed, thrown alone: the same with it as without
 	var same: float = 0.0
-	for pc in [["antihero", "medium", "double_palm"], ["protagonist", "medium", "spear_hand"]]:
+	for pc in [["antihero", "medium", "twin_spear"], ["protagonist", "medium", "spear_hand"]]:   # two light blows no follow-through row lists (double_palm was one until the heavy rows were added, 2026-12-18)
 		var off2: Array = _follow_run(S, pc[0], pc[1], pc[2], [44], false)
 		var on2: Array = _follow_run(S, pc[0], pc[1], pc[2], [44], true)
 		_expect(off2.size() == on2.size() and off2.size() > 0, "follow-through: %s was sampled both ways" % pc[2])
@@ -10599,6 +10599,9 @@ const SECTIONS := [
 	"_test_horde_poses",
 	"_test_horde_carry",
 	"_test_horde_strikes",
+	"_test_rush_brace",
+	"_test_rush_ring",
+	"_test_setback_hop",
 	"_test_horde_arrive",
 	"_test_target_body",
 	"_test_pack_reel",
@@ -10643,9 +10646,13 @@ const SECTIONS := [
 ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
+	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
 		"_test_target_body",     # the body turns and nods to Encounter's target, the part of Pile-On changing most
+		"_test_setback_hop",       # a heavy blow's body no longer hops forward when its hold ends: Animation's own, about 60 s
+		"_test_rush_ring",        # the poses kept along a lunge for VFX's copies: Animation's own, about 12 s
+		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
 		"_test_pack_reel",       # a struck pack body's reels and
@@ -10687,7 +10694,7 @@ const SECONDS := {
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
-	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4,
+	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
 	"_test_horde_arrive": 12.3, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
@@ -11399,3 +11406,213 @@ func _test_pieces23() -> void:
 				named_in.append("%s in %s" % [id, fn2])
 	_expect(named_in.is_empty(), "pieces23: no tell, victory, taunt, intro or moment names one of the 23 (%s)" % str(named_in.slice(0, 3)))
 	print("pieces23: 23 pieces resolve to their own key sets and are in no pick list; fist_drop, plate_hammer and palm_heave lower at once (highest hand %.0f from 6 ticks on, both styles); the palm rises are open hands with feet down; nothing names them as a tell or a taunt" % worst_hand)
+
+
+## The braced stop at the end of a rush (docs/animation/rush-brace.md): a staged lunge of the first seat at a pack body 300 units off, on the ground, read around the tick the blow lands. With the switch on the pelvis sinks at least 4 units
+## on the arrival and the blow's contact solve is whole on the landing tick as before; the stop has let go (the pelvis within 1.5 units of the run with it off) by 9 ticks after; with the switch off nothing changes from a run with the layer's data gone.
+func _rb_run(on: bool) -> Dictionary:
+	RenderAnim.rush_brace = on
+	_sm(7, {"p1": false, "p2": true}, {"horde": true})
+	var S: SimState = main.host.S
+	var P = S.fighters[0]
+	var ready: bool = false
+	while main.host.ticks < 600 and not ready:
+		main.frame(1.0 / 60.0)
+		var G = S.fighters[2]
+		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
+			ready = true
+	var M = S.fighters[2]
+	P.y = WorldWater.floorAt(S, P.x, P.z)
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	M.x = SimWrap.wrap(P.x + 300.0 * P.face)
+	M.y = P.y
+	M.vx = 0.0
+	M.vy = 0.0
+	M.hd.phase = 2
+	M.hd.worth = 999.0
+	S.horde.mark[0] = 2
+	DirHorde._throwAt(S, P, 1, 2)
+	var land: int = int(P.hd.at)
+	var out: Dictionary = {"before": 0.0, "low": 999.0, "late": 0.0, "braces": 0, "ci_w": -1.0, "rush": false, "btick": -99, "bon": false, "bon9": true, "land": land}
+	for t in range(40):
+		if int(P.hd.at) != 0:
+			land = int(P.hd.at)
+		M.hd.worth = 999.0
+		for q in range(2, 5):
+			S.fighters[q].hd.ready = S.tick + 600
+		main.frame(1.0 / 60.0)
+		var dt: int = main.host.ticks - land
+		var py: float = af.socket("pelvis").y
+		if af._rushing:
+			out.rush = true
+		if dt == -1:
+			out.before = py
+		if dt >= 0 and dt <= 4:
+			out.low = minf(float(out.low), py)
+		if dt == 0:
+			out.ci_w = af._ci_w
+			out.land = main.host.ticks
+		if dt >= 1 and dt <= 3 and int(af.brace.get("tick", -1)) >= 0:
+			out.btick = int(af.brace.tick)
+			out.bon = bool(af.brace.on)
+		if dt == 9:
+			out.late = py
+			out.bon9 = bool(af.brace.get("on", false))
+	out.braces = int(af.debug.get("braces", 0))
+	return out
+
+
+func _test_rush_brace() -> void:
+	AnimData.load_every_wave()
+	var was_b: bool = RenderAnim.rush_brace
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_p: bool = RenderAnim.horde_poses
+	var was_c: bool = RenderAnim.debug_checks
+	RenderAnim.horde_strikes = true
+	RenderAnim.horde_poses = true
+	RenderAnim.debug_checks = true
+	var off: Dictionary = _rb_run(false)
+	var on: Dictionary = _rb_run(true)
+	var sink: float = float(on.before) - float(on.low)
+	_expect(bool(on.rush) and bool(off.rush), "rush brace: the staged blow is a lunge (a rush drawn: on %s, off %s)" % [str(on.rush), str(off.rush)])
+	_expect(int(off.braces) == 0 and absf(float(off.before) - float(off.low)) < 2.5, "rush brace: switched off nothing is braced (%d braces, the pelvis moves %.1f units at the landing)" % [int(off.braces), float(off.before) - float(off.low)])
+	_expect(int(on.braces) >= 5 and sink >= 4.0, "rush brace: on, the pelvis sinks %.1f units on the arrival (4 wanted; %d frames braced)" % [sink, int(on.braces)])
+	_expect(absf(float(on.late) - float(off.late)) <= 1.5, "rush brace: it has let go by 9 ticks after the landing (the pelvis %.1f units from the run with the switch off; 1.5 allowed)" % absf(float(on.late) - float(off.late)))
+	_expect(float(on.ci_w) >= 0.99 and float(off.ci_w) >= 0.99, "rush brace: the contact solve is whole on the landing tick either way (%.2f on, %.2f off)" % [float(on.ci_w), float(off.ci_w)])
+	_expect(bool(on.bon) and absi(int(on.btick) - int(on.land)) <= 1 and not bool(on.bon9), "rush brace: the cue VFX reads (AnimFighter.brace) is on at the arrival with its tick (%d, the blow lands on %d; 1 allowed) and is off by 9 ticks after (on %s, off %s)" % [int(on.btick), int(on.land), str(on.bon), str(not bool(on.bon9))])
+	RenderAnim.rush_brace = was_b
+	RenderAnim.horde_strikes = was_s
+	RenderAnim.horde_poses = was_p
+	RenderAnim.debug_checks = was_c
+
+
+## The body hop at a heavy blow's hold end (docs/animation/set-back-latch.md): a heavy thrown at a pack body 70 units off, the drawn pelvis read for 14 ticks after the contact. A body set back to reach the defender followed
+## the limb home, and when the hold ended it moved forward up to 16 units in one tick. With the latch on no tick after the contact moves it more than 10 (the worst of 16 heavies; 7.96 measured, 13.6 without it).
+func _sb_run(on: bool) -> float:
+	RenderAnim.step_latch = on
+	_sm(7, {"p1": false, "p2": true}, {"horde": true})
+	var S: SimState = main.host.S
+	var P = S.fighters[0]
+	var ready: bool = false
+	while main.host.ticks < 600 and not ready:
+		main.frame(1.0 / 60.0)
+		var G = S.fighters[2]
+		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
+			ready = true
+	var M = S.fighters[2]
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	var worst: float = 0.0
+	for n in range(48):
+		var w: int = 1 + n / 16   # sixteen lights, sixteen mediums, then sixteen heavies: the piece a press plays follows the blow's number, and the hopping ones come up in this run
+		M.x = SimWrap.wrap(P.x + 70.0 * P.face)
+		M.y = P.y
+		M.vx = 0.0
+		M.vy = 0.0
+		M.hd.phase = 2
+		M.hd.worth = 999.0
+		S.horde.mark[0] = 2
+		DirHorde._throwAt(S, P, w, 2)
+		var land: int = int(P.hd.at)
+		var last: float = 0.0
+		for t in range(48):
+			if int(P.hd.at) != 0:
+				M.x = SimWrap.wrap(P.x + 70.0 * P.face)
+				M.y = P.y
+				land = int(P.hd.at)
+			M.hd.worth = 999.0
+			for q in range(2, 5):
+				S.fighters[q].hd.ready = S.tick + 600
+			main.frame(1.0 / 60.0)
+			var dt: int = main.host.ticks - land
+			var px: float = af.socket("pelvis").x
+			if w == 3 and dt >= 2 and dt <= 14:
+				worst = maxf(worst, absf(px - last))
+			last = px
+	return worst
+
+
+func _test_setback_hop() -> void:
+	AnimData.load_every_wave()
+	var was_l: bool = RenderAnim.step_latch
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_p: bool = RenderAnim.horde_poses
+	RenderAnim.horde_strikes = true
+	RenderAnim.horde_poses = true
+	var off: float = _sb_run(false)
+	var on: float = _sb_run(true)
+	_expect(on <= 10.0, "set-back latch: after a heavy's contact no tick moves the drawn pelvis more than %.1f units (10 allowed)" % on)
+	_expect(off >= 11.0, "set-back latch: the control, with the latch off the body hops %.1f units in a tick (11 or more, or the row reads nothing)" % off)
+	RenderAnim.step_latch = was_l
+	RenderAnim.horde_strikes = was_s
+	RenderAnim.horde_poses = was_p
+
+
+## The last solved poses kept during a rush (docs/animation/rush-brace.md, "The kept poses"): a staged lunge of the first seat at a pack body 300 units off. While it flies press_pose(0 to 4) hands VFX five real poses with
+## their world positions, each a tick apart and strung along the path; with the switch off only what a styled blow keeps remains.
+func _rr_run(on: bool) -> Dictionary:
+	RenderAnim.rush_ring = on
+	_sm(7, {"p1": false, "p2": true}, {"horde": true})
+	var S: SimState = main.host.S
+	var P = S.fighters[0]
+	var ready: bool = false
+	while main.host.ticks < 600 and not ready:
+		main.frame(1.0 / 60.0)
+		var G = S.fighters[2]
+		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
+			ready = true
+	var M = S.fighters[2]
+	P.y = WorldWater.floorAt(S, P.x, P.z)
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	M.x = SimWrap.wrap(P.x + 300.0 * P.face)
+	M.y = P.y
+	M.vx = 0.0
+	M.vy = 0.0
+	M.hd.phase = 2
+	M.hd.worth = 999.0
+	S.horde.mark[0] = 2
+	DirHorde._throwAt(S, P, 1, 2)
+	var out: Dictionary = {"flew": 0, "five": 0, "ordered": true, "moved": 0, "real": true, "kept": 0, "ticked": true}
+	for t in range(40):
+		M.hd.worth = 999.0
+		for q in range(2, 5):
+			S.fighters[q].hd.ready = S.tick + 600
+		main.frame(1.0 / 60.0)
+		if af._rushing:
+			out.flew += 1
+			if af.press_ring.size() >= 5:
+				out.five += 1
+				var last_t: float = -1.0
+				for b in range(4, -1, -1):
+					var e: Dictionary = af.press_pose(b)
+					if e.is_empty() or e.q.size() != AnimRig.N or not is_finite(float(e.hips.y)):
+						out.real = false
+						continue
+					if float(e.T) <= last_t:
+						out.ordered = false
+					if int(e.get("tick", -1)) < 0 or not e.has("curl"):
+						out.ticked = false
+					last_t = float(e.T)
+				var span: float = absf(SimWrap.sdx(float(af.press_pose(4).pos.x), float(af.press_pose(0).pos.x)))
+				if span >= 4.0:
+					out.moved = int(out.moved) + 1
+	out.kept = af.press_ring.size()
+	return out
+
+
+func _test_rush_ring() -> void:
+	AnimData.load_every_wave()
+	var was_r: bool = RenderAnim.rush_ring
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_p: bool = RenderAnim.horde_poses
+	RenderAnim.horde_strikes = true
+	RenderAnim.horde_poses = true
+	var on: Dictionary = _rr_run(true)
+	var off: Dictionary = _rr_run(false)
+	_expect(int(on.flew) >= 6, "rush ring: the staged lunge flies for %d ticks (6 or more)" % int(on.flew))
+	_expect(int(on.five) >= int(on.flew) - 5 and bool(on.real), "rush ring: five poses are kept from the sixth tick of the flight (%d of %d ticks, every one a full pose)" % [int(on.five), int(on.flew)])
+	_expect(bool(on.ordered) and int(on.moved) * 2 >= int(on.five), "rush ring: press_pose(4) to (0) run forward in time and the copies are strung along the path (ordered %s; the five span 4 units or more on %d of %d ticks)" % [str(on.ordered), int(on.moved), int(on.five)])
+	_expect(bool(on.ticked), "rush ring: every kept pose carries the tick it was solved on and the hands' curl (VFX's capsule read needs both)")
+	_expect(int(off.five) <= 2 and int(off.five) < int(on.five), "rush ring: with the switch off the flight keeps next to nothing (%d ticks with five, against %d on)" % [int(off.five), int(on.five)])
+	RenderAnim.rush_ring = was_r
+	RenderAnim.horde_strikes = was_s
+	RenderAnim.horde_poses = was_p

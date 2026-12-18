@@ -45,6 +45,8 @@ class Caps:
 
 
 ## SPEC unpacked once, so a read does no lookups by name: bone indices, offsets, half-widths.
+static var _kgq: Array[Quaternion] = _kept_q()
+static var _kgp := PackedVector3Array()
 static var _bone_a := PackedInt32Array()
 static var _bone_b := PackedInt32Array()
 static var _off_a := PackedVector3Array()
@@ -75,11 +77,22 @@ static func read_slot(pane: PaneWorld, slot: int, out: Caps) -> bool:
 
 
 ## The capsules of one view (a staged match's other bodies have views too). `cam_basis` is the camera's, `globe_r` the tile ground's radius (0 on the strip ground).
-static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps) -> bool:
+static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps, kept: Dictionary = {}) -> bool:
 	out.ok = view != null and view.is_inside_tree() and view.visible
 	if not out.ok:
 		return false
 	_setup()
+	var use_kept: bool = not kept.is_empty()
+	if use_kept:
+		if _kgp.size() != AnimRig.N:
+			_kgp.resize(AnimRig.N)
+		var kq: Array[Quaternion] = (kept.q as Array[Quaternion]).duplicate()
+		var kcurl: Vector2 = kept.get("curl", Vector2.ZERO)
+		var fl: int = int(AnimRig.index["fingers_l"])
+		var fr: int = int(AnimRig.index["fingers_r"])
+		kq[fl] = kq[fl] * Quaternion(Vector3(0, 0, 1), kcurl.x)   # the hands' curl is written to the fingers' bones as the skeleton gets it (AnimBody.apply)
+		kq[fr] = kq[fr] * Quaternion(Vector3(0, 0, 1), kcurl.y)
+		AnimPose.fk(kq, kept.hips, _kgq, _kgp)   # a kept pose (AnimFighter.press_pose): the body's own bone transforms as they were solved, in model space, then put through this view's transform below
 	var body: AnimBody = view.anim_body
 	var skel: Skeleton3D = body.skel if body != null else null
 	# model space to the pane's world: position, depth and sag, the launch spin, the turn and the mirror, the body's yaw
@@ -101,8 +114,8 @@ static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps)
 	for i in range(N):
 		var ia: int = _bone_a[i]
 		var ib: int = _bone_b[i]
-		var ta: Transform3D = last_t if ia == last else (skel.get_bone_global_pose(ia) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ia]))
-		var tb: Transform3D = ta if ib == ia else (skel.get_bone_global_pose(ib) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ib]))
+		var ta: Transform3D = last_t if ia == last else (Transform3D(Basis(_kgq[ia]), _kgp[ia] + kept.root_off) if use_kept else (skel.get_bone_global_pose(ia) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ia])))
+		var tb: Transform3D = ta if ib == ia else (Transform3D(Basis(_kgq[ib]), _kgp[ib] + kept.root_off) if use_kept else (skel.get_bone_global_pose(ib) if skel != null else Transform3D(Basis.IDENTITY, AnimRig.rest_global[ib])))
 		last = ib
 		last_t = tb
 		var wa: Vector3 = xf * (ta * _off_a[i])
@@ -137,6 +150,16 @@ static func read(view: FighterView, cam_basis: Basis, globe_r: float, out: Caps)
 	return true
 
 
+## A kept pose as capsules (docs/animation/rush-brace.md, "The kept poses"): `entry` is one of AnimFighter.press_pose(0 to 4) (newest first: {T, tick, q, hips, curl, root_off, pos, vface}). The same read as `read`, with this view's own transform and anchor, the
+## bones as that tick solved them: `seg` and `rad` are offsets from `out.anchor` in the camera's right and up, as the body stood in that pose. Place the copy where it was by moving it from the current anchor by the entry's `pos` less the
+## fighter's now (VFX's own mapping, as for the copies today). False when there is no body or no entry. The entry's `vface` against the fighter's now (`AnimFighter.vface`) is the caller's to compare: a copy that faced the other way (a turn in flight) is mirrored on the body's own axis, so skip it.
+static func read_kept(view: FighterView, entry: Dictionary, cam_basis: Basis, globe_r: float, out: Caps) -> bool:
+	if entry.is_empty() or view == null:
+		out.ok = false
+		return false
+	return read(view, cam_basis, globe_r, out, entry)
+
+
 ## The CPU twin of ortho_clip's `d` (render/shaders/ortho.gdshaderinc): where a point of a fighter is drawn, as an offset from his anchor in the camera's right and up, in world units at the anchor's own scale.
 static func project(w: Vector3, anchor: Vector3, cam_basis: Basis, globe_r: float) -> Vector2:
 	var d: Vector3 = w - anchor
@@ -147,3 +170,9 @@ static func project(w: Vector3, anchor: Vector3, cam_basis: Basis, globe_r: floa
 
 static func _globe_sag(w: Vector3, r: float) -> float:
 	return r * (1.0 - cos(w.x / r) * cos(w.z / r))
+
+
+static func _kept_q() -> Array[Quaternion]:
+	var r: Array[Quaternion] = []
+	r.resize(AnimRig.N)
+	return r
