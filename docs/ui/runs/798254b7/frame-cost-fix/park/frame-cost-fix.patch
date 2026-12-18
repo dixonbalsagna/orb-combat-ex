@@ -1,0 +1,52 @@
+--- a/ui/core/ui_sim_bridge.gd
++++ b/ui/core/ui_sim_bridge.gd
+@@ -23,6 +23,7 @@
+ ## Readout profile ids and names for the current fighters, by roster id (f.id: the sim's name may be a mirror arm's label and, from the rename on,
+ ## is the id too). The name is the roster id; the HUD looks up the words a player reads (UiData.display_name).
+ static func fighters(S) -> Array:
++	UiData.set_name_mode("horde" if bool(S.hordeOn) else "")   # the names a player reads are the match's own: the pack's body is Pack fighter in a Pile-On, and a match never starts with the last match's mode
+ 	var ids: Array = []
+ 	var names: Array = []
+ 	for f in S.fighters:
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -660,7 +660,10 @@
+ 
+ 
+ func _advance(dt: float) -> void:
+-	UiData.set_name_mode("horde" if not hub.horde.is_empty() else str(_menu_cfg.get("mode", "")))   # which mode the names read for (the pack fighter is Pack fighter in Pile-On)
++	if is_start_menu_open():
++		UiData.set_name_mode(str(_menu_cfg.get("mode", "")))   # the menu's own mode, for its This match card; a match sets its own at its start (UiSimBridge.fighters), so no frame reads the last match's
++	elif not hub.horde.is_empty():
++		UiData.set_name_mode("horde")
+ 	_sync_lane_colors()
+ 	hub.keep_hints = bool(opts["keep_hints"])
+ 	for pm in hub.models:
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -1276,13 +1276,24 @@
+ 	root.add_child(hud)
+ 	await process_frame
+ 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud.show_start_menu(false)
+ 	hud._menu_cfg["mode"] = "horde"
+ 	hud.advance(1.0 / 60.0)
+ 	var in_menu: String = UiData.name_mode
+ 	hud._menu_cfg["mode"] = "solo"
+ 	hud.advance(1.0 / 60.0)
+ 	var after: String = UiData.name_mode
+-	_ok(in_menu == "horde" and after == "solo", "reference name: the HUD reads the mode from the menu's choice (%s, then %s)" % [in_menu, after])
++	_ok(in_menu == "horde" and after == "solo", "reference name: the start menu's own card reads the mode of its choice (%s, then %s)" % [in_menu, after])
++	# A match names its own mode when it starts, from the sim's state, whatever the last match was (the HUD-cost check plays a Pile-On twice and found the second start naming the first's mode).
++	var host := SimHost.new()
++	UiData.set_name_mode("")
++	host.new_match(4, {"p1": false, "p2": true}, {"horde": true})
++	UiSimBridge.fighters(host.S)
++	var by_horde: String = UiData.name_mode
++	host.new_match(4, {"p1": true, "p2": true}, {"horde": false})
++	UiSimBridge.fighters(host.S)
++	var by_versus: String = UiData.name_mode
++	_ok(by_horde == "horde" and by_versus == "", "reference name: a match sets its mode from the sim when it starts (Pile-On: %s, then a plain match: '%s')" % [by_horde, by_versus])
+ 	hud.queue_free()
+ 	await process_frame
+ 	UiData.set_name_mode(was)

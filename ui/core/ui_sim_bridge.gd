@@ -23,6 +23,7 @@ static func profile_id(roster_id) -> String:
 ## Readout profile ids and names for the current fighters, by roster id (f.id: the sim's name may be a mirror arm's label and, from the rename on,
 ## is the id too). The name is the roster id; the HUD looks up the words a player reads (UiData.display_name).
 static func fighters(S) -> Array:
+	UiData.set_name_mode("horde" if bool(S.hordeOn) else "")   # the names a player reads are the match's own: the pack's body is Pack fighter in a Pile-On, and a match never starts with the last match's mode
 	var ids: Array = []
 	var names: Array = []
 	for f in S.fighters:
