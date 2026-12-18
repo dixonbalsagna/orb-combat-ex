@@ -1,0 +1,91 @@
+layout-calm-normal, cut on f06369b88. Orb's state: node tools/orb-state.mjs with the grant's trial row (layoutCalmNormal and reducedLayoutCalm on); main's data as it is.
+
+== how it was found (HEAD+A, Orb's state, Reduce flashing off, the scatter clip's first 360 ticks; the window reproduces the clip, 2.5/4 at 960 and 3.5/4 at 1024) ==
+the camera's reduced limits forced on one at a time (line of split_rig.gd, flash_reduced -> true), everything else normal:
+B1 960x540 full: 960x540 2.5 0 3.5 2 0/5 0 | half: 480x270 4 0 4 3 2/8 0
+B1 1024x768 full: 1024x768 3.5 0 4 2 1/7 0 | half: 512x384 4 0 4 2 1/8 0
+B2 960x540 full: 960x540 1 0 1 2.5 0/2 0 | half: 480x270 2 0 2 2.5 0/4 0
+B2 1024x768 full: 1024x768 1.5 0 1.5 1.5 1/3 0 | half: 512x384 1.5 0 1.5 1.5 1/3 0
+B3 960x540 full: 960x540 2.5 0 3.5 2 0/5 0 | half: 480x270 4 0 4 3 2/8 0
+B3 1024x768 full: 1024x768 3.5 0 4 2 1/7 0 | half: 512x384 4 0 4 2 1/8 0
+B4 960x540 full: 960x540 2.5 0 3.5 2 0/5 0 | half: 480x270 4 0 4 3 2/8 0
+B4 1024x768 full: 1024x768 3.5 0 4 2 1/7 0 | half: 512x384 4 0 4 2 1/8 0
+B5 960x540 full: 960x540 2.5 0 3.5 2 0/5 0 | half: 480x270 4 0 4 3 2/8 0
+B5 1024x768 full: 1024x768 3.5 0 4 2 1/7 0 | half: 512x384 4 0 4 2 1/8 0
+B6 960x540 full: 960x540 2.5 0 3.5 2 0/5 0 | half: 480x270 4 0 4 3 2/8 0
+B6 1024x768 full: 1024x768 3.5 0 4 2 1/7 0 | half: 512x384 4 0 4 2 1/8 0
+B7 960x540 full: 960x540 2.5 0 3.5 2 0/5 0 | half: 480x270 4 0 4 3 2/8 0
+B7 1024x768 full: 1024x768 3.5 0 4 2 1/7 0 | half: 512x384 4 0 4 2 1/8 0
+B1 the flash bundle, B2 the layout calm (_lc_on), B3 the scroll limit, B4 the re-frame floor, B5 the pan cap, B6 the travel limit, B7 the divider feather
+
+== the scatter scene headless (render/tools/two_player_read.gd's scene and pads, scratch copy with Reduce flashing off), seeds 1 to 8, 1,500 ticks: divider swings and layout changes ==
+LC seed 1 cam as it ships: 1 changes, 0 closer than 1 s, lc true, holds 1131, divider swings 0
+LC seed 1 cam without layout_calm_normal: 1 changes, 0 closer than 1 s, lc false, holds 0, divider swings 4
+LC seed 2 cam as it ships: 5 changes, 0 closer than 1 s, lc true, holds 15, divider swings 0
+LC seed 2 cam without layout_calm_normal: 5 changes, 0 closer than 1 s, lc false, holds 0, divider swings 2
+LC seed 3 cam as it ships: 5 changes, 0 closer than 1 s, lc true, holds 452, divider swings 0
+LC seed 3 cam without layout_calm_normal: 5 changes, 0 closer than 1 s, lc false, holds 0, divider swings 2
+LC seed 4 cam as it ships: 1 changes, 0 closer than 1 s, lc true, holds 596, divider swings 0
+LC seed 4 cam without layout_calm_normal: 1 changes, 0 closer than 1 s, lc false, holds 0, divider swings 7
+LC seed 5 cam as it ships: 3 changes, 1 closer than 1 s, lc true, holds 395, divider swings 0
+LC seed 5 cam without layout_calm_normal: 3 changes, 1 closer than 1 s, lc false, holds 0, divider swings 5
+LC seed 6 cam as it ships: 1 changes, 0 closer than 1 s, lc true, holds 513, divider swings 0
+LC seed 6 cam without layout_calm_normal: 1 changes, 0 closer than 1 s, lc false, holds 0, divider swings 2
+LC seed 7 cam as it ships: 3 changes, 0 closer than 1 s, lc true, holds 542, divider swings 0
+LC seed 7 cam without layout_calm_normal: 3 changes, 0 closer than 1 s, lc false, holds 0, divider swings 2
+LC seed 8 cam as it ships: 1 changes, 0 closer than 1 s, lc true, holds 200, divider swings 0
+LC seed 8 cam without layout_calm_normal: 1 changes, 0 closer than 1 s, lc false, holds 0, divider swings 2
+-- with Reduce flashing on (seed 3): LC seed 3 cam as it ships: 5 changes, 0 closer than 1 s, lc true, holds 452, divider swings 0;LC seed 3 cam without layout_calm_normal: 5 changes, 0 closer than 1 s, lc true, holds 452, divider swings 0;
+-- the apart scene (seeds 1 to 4): the calm holds 0 or 1 times a match: the switch does not touch it
+
+== rows on f06369b88 ==
+ln_tfc_m exit 0 | target_frame_check: 36 checks passed
+ln_tfc_o exit 0 | target_frame_check: 36 checks passed
+ln_ss_o exit 0 | split sweep passed
+ln_pcc2_m exit 0 | pile_calm_check: 84 checks passed
+ln_pcc2_o exit 0 | pile_calm_check: 84 checks passed
+-- the new rows (pile_calm_check --lcn), main's data:
+      layout-calm-normal, the scatter scene, seed 3: divider swings 0 with the switch on (calm holds 25), 2 off; the split open 1041 ticks
+      layout-calm-normal, the scatter scene, seed 4: divider swings 0 with the switch on (calm holds 328), 6 off; the split open 1123 ticks
+ok    layout-calm-normal: in a two-player Pile-On with Reduce flashing off the calm acts with the switch on, and not off
+ok    layout-calm-normal: the scatter scene's open split never swings its divider with Reduce flashing off (0 swings over seeds 3 and 4, 2164 ticks open)
+ok    layout-calm-normal, negative control: with the switch off the divider swings (8)
+ok    layout-calm-normal: inert in a one-on-one: the same picture with the switch on as off, Reduce flashing off (1200 ticks)
+pile_calm_check: layout-calm-normal rows passed
+-- Orb's state:
+      layout-calm-normal, the scatter scene, seed 3: divider swings 0 with the switch on (calm holds 452), 2 off; the split open 1103 ticks
+      layout-calm-normal, the scatter scene, seed 4: divider swings 0 with the switch on (calm holds 596), 7 off; the split open 1104 ticks
+ok    layout-calm-normal: in a two-player Pile-On with Reduce flashing off the calm acts with the switch on, and not off
+ok    layout-calm-normal: the scatter scene's open split never swings its divider with Reduce flashing off (0 swings over seeds 3 and 4, 2207 ticks open)
+ok    layout-calm-normal, negative control: with the switch off the divider swings (9)
+ok    layout-calm-normal: inert in a one-on-one: the same picture with the switch on as off, Reduce flashing off (1200 ticks)
+pile_calm_check: layout-calm-normal rows passed
+-- CI's data job (the 37 run steps of ci.yml's data job) on f06369b88 with the three patches: 37 of 37 pass; node tools/trial-switches.mjs --check: 27 rows fit, Netcode's trial setup knows each
+
+== flash: the seven pileon-*-2p clips, run-pixels.mjs, 960x540 and 1024x768, full (s1) and half (s2) scale; main = f06369b88 in Orb's state, switch = the same with the three patches; one capture at a time after a quiet minute ==
+main   pileon-apart-night-2p-normal     960 s1 3 (area 4, 2s 2.5) FAIL | 960 s2 3.5 (area 3.5, 2s 3.5) FAIL | 1024 s1 3 (area 3, 2s 3) OVER GATE | 1024 s2 3 (area 3, 2s 3) OVER GATE
+main   pileon-scatter-night-2p-normal   960 s1 4 (area 5, 2s 4) FAIL | 960 s2 5 (area 5, 2s 3) FAIL | 1024 s1 3.5 (area 4, 2s 2) FAIL | 1024 s2 4 (area 4, 2s 2) FAIL
+main   pileon-sky-night-2p-normal       960 s1 0.5 (area 1, 2s 0.5) PASS | 960 s2 1 (area 1, 2s 0.5) PASS | 1024 s1 0.5 (area 0.5, 2s 0.5) PASS | 1024 s2 0.5 (area 0.5, 2s 0.5) PASS
+main   pileon-towers-night-2p-normal    960 s1 0.5 (area 1, 2s 1) PASS | 960 s2 0.5 (area 1, 2s 1) PASS | 1024 s1 0.5 (area 1, 2s 1) PASS | 1024 s2 0.5 (area 1, 2s 1) PASS
+main   pileon-town-night-2p-normal      960 s1 2 (area 2, 2s 1) PASS | 960 s2 2 (area 2, 2s 1) PASS | 1024 s1 1 (area 1.5, 2s 0.5) PASS | 1024 s2 1 (area 1.5, 2s 0.5) PASS
+main   pileon-town-noon-2p-normal       960 s1 2 (area 2, 2s 1) PASS | 960 s2 2 (area 2, 2s 2) PASS | 1024 s1 1.5 (area 1.5, 2s 0.5) PASS | 1024 s2 1.5 (area 1.5, 2s 1) PASS
+main   pileon-town2-night-2p-normal     960 s1 2 (area 2, 2s 1) PASS | 960 s2 1.5 (area 1.5, 2s 1) PASS | 1024 s1 1 (area 1, 2s 1.5) PASS | 1024 s2 1 (area 1, 2s 1.5) PASS
+switch pileon-apart-night-2p-normal     960 s1 3 (area 4, 2s 2.5) FAIL | 960 s2 3.5 (area 3.5, 2s 3.5) FAIL | 1024 s1 3 (area 3, 2s 3) OVER GATE | 1024 s2 3 (area 3, 2s 3) OVER GATE
+switch pileon-apart-night-2p-reduced    960 s1 1.5 (area 2, 2s 1.5) PASS | 960 s2 2 (area 2.5, 2s 1.5) PASS | 1024 s1 2 (area 2, 2s 1.5) PASS | 1024 s2 2 (area 3, 2s 1.5) PASS
+switch pileon-scatter-night-2p-normal   960 s1 1.5 (area 1.5, 2s 2.5) PASS | 960 s2 2 (area 2, 2s 2.5) PASS | 1024 s1 1.5 (area 1.5, 2s 1.5) PASS | 1024 s2 1.5 (area 1.5, 2s 1.5) PASS
+switch pileon-scatter-night-2p-reduced  960 s1 2 (area 2, 2s 0.5) PASS | 960 s2 2 (area 2, 2s 0.5) PASS | 1024 s1 2 (area 2, 2s 0.5) PASS | 1024 s2 2 (area 2, 2s 0.5) PASS
+switch pileon-sky-night-2p-normal       960 s1 0.5 (area 1, 2s 0.5) PASS | 960 s2 1 (area 1, 2s 0.5) PASS | 1024 s1 0.5 (area 0.5, 2s 0.5) PASS | 1024 s2 0.5 (area 0.5, 2s 0.5) PASS
+switch pileon-sky-night-2p-reduced      960 s1 0.5 (area 1, 2s 0.5) PASS | 960 s2 1 (area 1, 2s 0.5) PASS | 1024 s1 0.5 (area 0.5, 2s 0.5) PASS | 1024 s2 0.5 (area 0.5, 2s 0.5) PASS
+switch pileon-towers-night-2p-normal    960 s1 0.5 (area 1, 2s 1) PASS | 960 s2 0.5 (area 1, 2s 1) PASS | 1024 s1 0.5 (area 1, 2s 1) PASS | 1024 s2 0.5 (area 1, 2s 1) PASS
+switch pileon-towers-night-2p-reduced   960 s1 0.5 (area 1, 2s 1) PASS | 960 s2 1 (area 1, 2s 1) PASS | 1024 s1 0.5 (area 1, 2s 1) PASS | 1024 s2 0.5 (area 1, 2s 1) PASS
+switch pileon-town-night-2p-normal      960 s1 2 (area 2, 2s 1) PASS | 960 s2 2 (area 2, 2s 1) PASS | 1024 s1 1 (area 1.5, 2s 0.5) PASS | 1024 s2 1 (area 1.5, 2s 0.5) PASS
+switch pileon-town-night-2p-reduced     960 s1 2 (area 2, 2s 1) PASS | 960 s2 2 (area 2, 2s 1) PASS | 1024 s1 1 (area 1.5, 2s 0.5) PASS | 1024 s2 1 (area 1.5, 2s 0.5) PASS
+switch pileon-town-noon-2p-normal       960 s1 2 (area 2, 2s 1) PASS | 960 s2 2 (area 2, 2s 2) PASS | 1024 s1 1.5 (area 1.5, 2s 0.5) PASS | 1024 s2 1.5 (area 1.5, 2s 1) PASS
+switch pileon-town-noon-2p-reduced      960 s1 2 (area 2, 2s 1) PASS | 960 s2 2 (area 2, 2s 2) PASS | 1024 s1 1.5 (area 1.5, 2s 0.5) PASS | 1024 s2 1 (area 1.5, 2s 1) PASS
+switch pileon-town2-night-2p-normal     960 s1 2 (area 2, 2s 1) PASS | 960 s2 1.5 (area 1.5, 2s 1) PASS | 1024 s1 1 (area 1, 2s 1.5) PASS | 1024 s2 1 (area 1, 2s 1.5) PASS
+switch pileon-town2-night-2p-reduced    960 s1 1 (area 1.5, 2s 1) PASS | 960 s2 1.5 (area 1.5, 2s 1) PASS | 1024 s1 1 (area 1, 2s 1.5) PASS | 1024 s2 1 (area 1, 2s 1.5) PASS
+-- Reduce flashing on: the switch changes nothing there by construction (the calm already acts); the switch build's reduced reads are above, all pass.
+
+== the look gate: the scatter clip, 1280x720, Reduce flashing off, ticks 1 to 420, main against the switch ==
+the same picture to tick 130; from 132 the halves differ (36% at 132, 78% at 160, 68% at 250, 10% at 300, 0 from 410): on main the open split's divider swings across the screen to swap the players' sides, with the switch it stays and the sides swap once the panes are one view.
+the cost, as with Reduce flashing on today: while the sides stay, the left player flies toward his half's outer edge (x 56 to 230 of 1280 at ticks 272 to 300, against the middle on main); the other player's off-screen pointer sits just above him there (not over him). Nothing over a fighter, no cut, the move eased. Stills and GIFs in scratch only (they show the fighters).
