@@ -1,0 +1,24 @@
+Q start case=logs data_in_scratch=true
+Q main after 6855 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 19317 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q new height_tilt=true ht_horizon=0.85 ht_cap=15.0 HT_HORIZON=0.85 HT_CAP=15.0 calm_sweep=true
+Q new POC_TWO_PACE=0.7 POC_TWO_LEAD=true POC_TWO_LEAD_MAX=0.85 POC_TWO_LEAD_PART=300.0 POC_TWO_LEAD_PICK=3.0 POC_TWO_LEAD_IN=0.06
+Q new horde enabled=true play.rear={"bh":4.0,"coneDeg":60.0,"enabled":true,"gapTicks":{"easy":600.0,"hard":300.0,"medium":480.0},"windupTicks":30.0}
+Q new grabCharge_enabled=true set_medium={"byCount":[0.0,0.3,0.6],"byCountStick":[0.0,0.15,0.3],"windowTicks":300.0} holdOther={"_note":"the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands","easy":[0.5,0.3,0.2],"hard":[0.6,0.3,0.1],"medium":[0.67,0.33,0.0]} sees={"_note":"The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl","easy":false,"hard":true,"medium":true,"stickFromTicks":28.0} holdCount={"_note":"How the computer counts a player's holds on one hand for holdAnswer's byCount (G
+Q new dials_file horizon=[0.8,0.85,0.9] cap=[12.0,15.0,22.5]
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=solo rows=["p1", "f1", "ai", "f2", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q match mode=solo load_ms=2446 seed=14551205 hordeOn=false bodies=2 p1_ai=false p2_ai=true p2_out=false
+Q logs after_F9 reports=["log-this-run.log 2692 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261217-215942-report.json 4888"]
+Q one line on the error stream, which the engine flushes to its log
+Q log_len_after_an_error_line=2793
+Q copy_into again wrote ["log-this-run.log"]
+Q logs after_second_copy reports=["log-this-run.log 3005 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261217-215942-report.json 4888"]
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"] humans=1 model_ai=[false, true] drawn=["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[3414.9,"T=0.0 tick=0"],"menu":[31.3,"T=0.0 tick=0"],"play":[93.3,"T=0.0 tick=47"]} play_frames=992 over33=3 over100=0
+Q tilt max_deg=3.17 frames_over_0.05=901 feed_lines={}

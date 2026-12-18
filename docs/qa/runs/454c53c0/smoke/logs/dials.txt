@@ -1,0 +1,30 @@
+Q start case=dials data_in_scratch=true
+Q main after 6232 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 17636 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q new height_tilt=true ht_horizon=0.85 ht_cap=15.0 HT_HORIZON=0.85 HT_CAP=15.0 calm_sweep=true
+Q new POC_TWO_PACE=0.7 POC_TWO_LEAD=true POC_TWO_LEAD_MAX=0.85 POC_TWO_LEAD_PART=300.0 POC_TWO_LEAD_PICK=3.0 POC_TWO_LEAD_IN=0.06
+Q new horde enabled=true play.rear={"bh":4.0,"coneDeg":60.0,"enabled":true,"gapTicks":{"easy":600.0,"hard":300.0,"medium":480.0},"windupTicks":30.0}
+Q new grabCharge_enabled=true set_medium={"byCount":[0.0,0.3,0.6],"byCountStick":[0.0,0.15,0.3],"windowTicks":300.0} holdOther={"_note":"the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands","easy":[0.5,0.3,0.2],"hard":[0.6,0.3,0.1],"medium":[0.67,0.33,0.0]} sees={"_note":"The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl","easy":false,"hard":true,"medium":true,"stickFromTicks":28.0} holdCount={"_note":"How the computer counts a player's holds on one hand for holdAnswer's byCount (G
+Q new dials_file horizon=[0.8,0.85,0.9] cap=[12.0,15.0,22.5]
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q slow 135ms T=0.1 tick=6 wave=0
+Q match mode=horde load_ms=2652 seed=15377759 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q logs F9_no_dials reports=["log-this-run.log 2737 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261217-214328-report.json 5649"]
+Q slow 361ms T=17.4 tick=1042 wave=1
+Q logs F9_after_two_camera_dials reports=["log-this-run.log 2950 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261217-214328-report.json 5649", "solo-454c53c-main-20261217-214330-report.json 6361"]
+Q report_file solo-454c53c-main-20261217-214328-report.json reason=report tick=916.0 settings=defaults replayExact=(no field) replay_present=true
+Q report_file solo-454c53c-main-20261217-214330-report.json reason=report tick=1042.0 settings=dial_lunge=2, dial_top_speed=2 replayExact=(no field) replay_present=true
+Q logs F9_after_arrival_dial reports=["log-this-run.log 3583 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261217-214328-report.json 5649", "solo-454c53c-main-20261217-214330-report.json 6361", "solo-454c53c-main-20261217-214332-report.json 6996"]
+Q report_file solo-454c53c-main-20261217-214328-report.json reason=report tick=916.0 settings=defaults replayExact=(no field) replay_present=true
+Q report_file solo-454c53c-main-20261217-214330-report.json reason=report tick=1042.0 settings=dial_lunge=2, dial_top_speed=2 replayExact=(no field) replay_present=true
+Q report_file solo-454c53c-main-20261217-214332-report.json reason=report tick=1163.0 settings=dial_arrival=3, dial_lunge=2, dial_top_speed=2 replayExact=false replay_present=true
+Q dials replay_armed=true settings_now='dial_arrival=3, dial_lunge=2, dial_top_speed=2'
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"] humans=1 model_ai=[false, true, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[3211.6,"T=0.0 tick=0"],"menu":[33.3,"T=0.0 tick=0"],"play":[360.8,"T=17.4 tick=1042 wave=1"]} play_frames=1204 over33=4 over100=2
+Q tilt max_deg=0.00 frames_over_0.05=0 feed_lines={}

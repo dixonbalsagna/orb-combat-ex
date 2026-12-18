@@ -1,0 +1,1207 @@
+extends Node
+## QA smoke of the built desktop program (EP, 2026-12-17, the 454c53c0 copy; probe of the 4d8ddb22 smoke with the height tilt, calm sweep, lead-room, scatter pace, rear third, hold clock and stick chances added). Scratch only: an autoload named by an override.cfg beside an unzipped COPY of the build. The exe and its pack are untouched.
+## It presses simulated pad buttons (InputEventJoypadButton / Motion, devices 0 and 1) and reads the game; it never writes the sim. Headless only, and only in a scratch data folder.
+## After "--": --q-case=solo|two|join|dials|ai|again|quick --q-token=<part the user data dir must hold> --q-keys=<keys.json>
+
+var _case: String = ""
+var _token: String = ""
+var _keys_file: String = ""
+var _main: Node = null
+var _ui = null
+var _t0: int = 0
+var _last_usec: int = 0
+var _last_cat: String = "boot"
+var _worst: Dictionary = {}      # category -> [ms, note]
+var _over33: int = 0
+var _over100: int = 0
+var _play_frames: int = 0
+var _bots: Array = []            # seats driven now
+var _bot_state: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+var _frame: int = 0
+var _watch: Dictionary = {}      # plate / hint watch of the running match
+var _done: bool = false
+var _flee: Dictionary = {}      # seat -> [until frame, direction]: a bot flies off flat out, no blows
+var _obs: Dictionary = {}       # the pack observer
+var _modes: Array = []          # the camera rig's mode changes [T, name]
+var _mode_last: String = ""
+var _pk: Dictionary = {}        # pack blows per seat, from the host's own drained events
+var _htmax: float = 0.0
+var _ht_play: int = 0
+var _hold_bot: bool = false
+var _lines: Dictionary = {}
+var _jw: Dictionary = {}        # frame times in the 10 s after player two presses in
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--q-case="):
+			_case = a.substr(9)
+		elif a.begins_with("--q-token="):
+			_token = a.substr(10)
+		elif a.begins_with("--q-keys="):
+			_keys_file = a.substr(9)
+	var udir: String = OS.get_user_data_dir()
+	if DisplayServer.get_name() != "headless" or _token == "" or not udir.contains(_token):
+		print("Q refused display=%s scratch=%s" % [DisplayServer.get_name(), str(_token != "" and udir.contains(_token))])
+		_done = true
+		get_tree().quit(2)
+		return
+	print("Q start case=%s data_in_scratch=true" % _case)
+	Engine.set_meta("report_logs_headless", true)   # a headless run keeps no run marker or report logs unless a probe asks; a player's run does
+	_rng.seed = 7
+	get_window().size = Vector2i(1280, 720)
+	_t0 = Time.get_ticks_msec()
+	_run.call_deferred()
+
+
+# ------------------------------------------------------------------ frame clock
+
+func _cat() -> String:
+	if _main == null:
+		return "boot"
+	var h = _main.host
+	if h == null or h.S == null or h.match_job != null or h.load_job != null:
+		return "loading"
+	if _ui.is_start_menu_open() or _ui.is_pause_menu_open() or bool(h.paused):
+		return "menu"
+	return "play"
+
+
+func _process(_d: float) -> void:
+	_frame += 1
+	if _done:
+		return
+	var us: int = Time.get_ticks_usec()
+	var cat: String = _cat()
+	if not _jw.is_empty() and _last_usec > 0 and Time.get_ticks_msec() < int(_jw.until):
+		var jms: float = (us - _last_usec) / 1000.0
+		_jw.frames += 1
+		if jms > float(_jw.worst):
+			_jw.worst = jms
+			_jw.at = _where()
+		if jms > 33.4:
+			_jw.over33 += 1
+		if jms > 100.0:
+			_jw.over100 += 1
+	if _last_usec > 0:
+		var ms: float = (us - _last_usec) / 1000.0
+		var c: String = _last_cat
+		if cat == "loading" or _last_cat == "loading":
+			c = "loading"
+		elif _last_cat == "boot":
+			c = "boot"
+		if ms > 1500.0 and c != "loading" and c != "boot":
+			print("Q stall %.0fms cat=%s last=%s wall_s=%.0f %s" % [ms, cat, _last_cat, (Time.get_ticks_msec() - _t0) / 1000.0, _where()])
+		if not _worst.has(c) or ms > float(_worst[c][0]):
+			_worst[c] = [ms, _where()]
+		if c == "play":
+			_play_frames += 1
+			if ms > 33.4:
+				_over33 += 1
+			if ms > 100.0:
+				_over100 += 1
+				print("Q slow %.0fms %s" % [ms, _where()])
+	_last_usec = us
+	_last_cat = cat
+	if _main != null and cat == "play":
+		for s in _bots:
+			_bot(int(s))
+	_watch_hud()
+	_obs_step()
+	_mode_step()
+	if _main != null and _main.split_rig != null and cat == "play":
+		var htv: float = float(_main.split_rig.ht)
+		_htmax = maxf(_htmax, htv)
+		if htv > 0.05:
+			_ht_play += 1
+
+
+func _where() -> String:
+	if _main == null or _main.host == null or _main.host.S == null:
+		return "-"
+	var S = _main.host.S
+	var w: String = ""
+	if S.hordeOn and S.horde != null:
+		w = " wave=%d" % int(S.horde.wave)
+	return "T=%.1f tick=%d%s" % [float(S.T), int(_main.host.ticks), w]
+
+
+## Pack blows: the host hands each tick's events to `drained`; a "horde_pack" cue with text "hit" is one landed blow (Encounter's count).
+func _on_drained(events: Array, lines: Array) -> void:
+	for l in lines:
+		var ts: String = str(l)
+		for key in ["LETS GO FULL", "SLIPPED", "HOLD", "GRAB", "SNAP"]:
+			if ts.contains(key):
+				_lines[key] = int(_lines.get(key, 0)) + 1
+	if _pk.is_empty() or _main.host.S == null or not _main.host.S.hordeOn:
+		return
+	for e in events:
+		if String(e.type) != "cue":
+			continue
+		if String(e.kind) == "horde_pack":
+			var a: int = int(e.actor)
+			var seat: int = a if a < SimHorde.seats else (0 if String(e.source) == "p1" else 1)
+			if seat < 0 or seat > 1:
+				continue
+			var tx: String = String(e.text)
+			_pk.out[seat][tx] = int(_pk.out[seat].get(tx, 0)) + 1
+			if tx == "hit" and bool(_pk.fleeing):
+				_pk.flee_hit[seat] += 1
+		elif String(e.kind) == "horde_wind":
+			var m: int = int(_main.host.S.horde.mark[int(e.actor)])
+			if m >= 0 and m < 2:
+				_pk.wind[m] += 1
+
+
+func _pk_start() -> void:
+	var S = _main.host.S
+	_pk = {"t0": int(S.horde.t), "out": [{}, {}], "wind": [0, 0], "fleeing": false, "flee_hit": [0, 0], "flee_ticks": 0, "hp0": [float(S.fighters[0].hp), float(S.fighters[1].hp)]}
+
+
+func _pk_report(tag: String, seats: int) -> void:
+	if _pk.is_empty():
+		return
+	var S = _main.host.S
+	var ticks: int = int(S.horde.t) - int(_pk.t0)
+	var mins: float = ticks / 3600.0
+	if mins <= 0.0:
+		return
+	for k in range(seats):
+		var hit: int = int(_pk.out[k].get("hit", 0))
+		var calm_min: float = (ticks - int(_pk.flee_ticks)) / 3600.0
+		print("Q pack %s seat=%d minutes=%.2f blows_landed=%d a_minute=%.1f a_minute_without_the_apart_flight=%.1f windups_a_minute=%.1f outcomes=%s health_left=%.0f of %.0f downs=%s" % [tag, k + 1, mins, hit, hit / mins, (hit - int(_pk.flee_hit[k])) / calm_min, int(_pk.wind[k]) / mins, JSON.stringify(_pk.out[k]), float(S.fighters[k].hp), float(_pk.hp0[k]), str(S.fighters[k].hd.downs)])
+
+
+# ------------------------------------------------------------------ input
+
+func _press(dev: int, button: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = dev
+	e.button_index = button
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _axis(dev: int, axis: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = dev
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().process_frame
+
+
+func _tap(button: int, dev: int = 0) -> void:
+	_press(dev, button, true)
+	await _frames(3)
+	_press(dev, button, false)
+	await _frames(9)
+
+
+## The bot: flies at its target, presses light 60%, heavy 20%, special 20% about four times a second, guards half the wind-ups aimed at it.
+func _bot(s: int) -> void:
+	var h = _main.host
+	var S = h.S
+	if S.fighters.size() < 2:
+		return
+	var st: Dictionary = _bot_state.get(s, {"next": 0, "held": [], "guard": false, "seen": {}, "mx": 0.0, "my": 0.0})
+	_bot_state[s] = st
+	for i in range(st.held.size() - 1, -1, -1):
+		if _frame >= int(st.held[i][1]):
+			_press(s, int(st.held[i][0]), false)
+			st.held.remove_at(i)
+	var me = S.fighters[s]
+	if me.out:
+		return
+	if _flee.has(s):
+		var fl: Array = _flee[s]
+		if _frame < int(fl[0]):
+			if float(st.mx) != float(fl[1]):
+				st.mx = float(fl[1])
+				_axis(s, JOY_AXIS_LEFT_X, float(fl[1]))
+			if float(st.my) != 0.0:
+				st.my = 0.0
+				_axis(s, JOY_AXIS_LEFT_Y, 0.0)
+			if bool(st.guard):
+				st.guard = false
+				_press(s, JOY_BUTTON_LEFT_SHOULDER, false)
+			return
+		_flee.erase(s)
+		st.mx = 99.0
+		st.my = 99.0
+	var T = null
+	var guard: bool = false
+	if S.hordeOn:
+		var k: int = int(S.horde.mark[s])
+		if k >= SimHorde.seats and k < SimHorde.placeEnd() and k < S.fighters.size() and not S.fighters[k].out and S.fighters[k].hd.phase != 6:
+			T = S.fighters[k]
+		var bd: float = INF
+		for j in range(SimHorde.seats, mini(SimHorde.placeEnd(), S.fighters.size())):
+			var f = S.fighters[j]
+			if f.out or f.hd.phase == 6:
+				continue
+			if T == null or k < SimHorde.seats:
+				var d: float = DirBands.dist(me, f)
+				if d < bd:
+					bd = d
+					T = f
+			if f.hd.phase == 3 and int(S.horde.mark[j]) == s:
+				var key: int = j * 1000003 + int(f.hd.at)
+				if not st.seen.has(key):
+					st.seen[key] = _rng.randf() < 0.5
+				var due: int = int(f.hd.at) - int(S.tick)
+				if st.seen[key] and due <= 10 and due >= -2:
+					guard = true
+	else:
+		T = S.fighters[1 - s]
+	var mx: float = 0.0
+	var my: float = 0.0
+	if T != null:
+		var dx: float = SimWrap.sdx(me.x, T.x)
+		var dy: float = T.y - me.y
+		if absf(dx) > 140.0:
+			mx = 1.0 if dx > 0.0 else -1.0
+		if absf(dy) > 80.0:
+			my = -1.0 if dy > 0.0 else 1.0   # the pad's up is negative
+	if mx != float(st.mx):
+		st.mx = mx
+		_axis(s, JOY_AXIS_LEFT_X, mx)
+	if my != float(st.my):
+		st.my = my
+		_axis(s, JOY_AXIS_LEFT_Y, my)
+	if guard != bool(st.guard):
+		st.guard = guard
+		_press(s, JOY_BUTTON_LEFT_SHOULDER, guard)
+	if not guard and _frame >= int(st.next):
+		st.next = _frame + 15 + _rng.randi_range(0, 3)
+		var u: float = _rng.randf()
+		var b: int = JOY_BUTTON_X if u < 0.6 else (JOY_BUTTON_Y if u < 0.8 else JOY_BUTTON_B)
+		var hold_len: int = 3
+		if _hold_bot and not S.hordeOn and b == JOY_BUTTON_B:
+			hold_len = 50
+		_press(s, b, true)
+		st.held.append([b, _frame + hold_len])
+		if _hold_bot and not S.hordeOn and u > 0.9:
+			_axis(s, JOY_AXIS_RIGHT_X, 1.0 if _rng.randf() < 0.5 else -1.0)
+			st.rs_until = _frame + 45
+	if _hold_bot and st.has("rs_until") and _frame >= int(st.rs_until):
+		st.erase("rs_until")
+		_axis(s, JOY_AXIS_RIGHT_X, 0.0)
+
+
+func _bots_off() -> void:
+	for s in _bots:
+		var st: Dictionary = _bot_state.get(int(s), {})
+		if st.is_empty():
+			continue
+		for hd in st.held:
+			_press(int(s), int(hd[0]), false)
+		_press(int(s), JOY_BUTTON_LEFT_SHOULDER, false)
+		_axis(int(s), JOY_AXIS_LEFT_X, 0.0)
+		_axis(int(s), JOY_AXIS_LEFT_Y, 0.0)
+	_bot_state.clear()
+	_bots = []
+
+
+# ------------------------------------------------------------------ HUD watch
+
+func _watch_start(tag: String) -> void:
+	_watch = {"tag": tag, "frames": 0, "plate": [0, 0], "hints": [0, 0], "first_plate": [-1.0, -1.0], "first_hint": [-1.0, -1.0], "in_at": [-1.0, -1.0], "note": {}, "lastT": 0.0}
+
+
+func _watch_hud() -> void:
+	if _watch.is_empty() or _main == null or _cat() != "play":
+		return
+	var S = _main.host.S
+	if S.fighters.size() < 2 or float(S.T) > 3600.0:
+		return
+	_watch.frames += 1
+	var t: float = float(S.T)
+	for k in range(2):
+		if not S.fighters[k].out and float(_watch.in_at[k]) < 0.0:
+			_watch.in_at[k] = snappedf(t, 0.01)
+		if _ui._l_plate[k].sig != null:
+			_watch.plate[k] += 1
+			if float(_watch.first_plate[k]) < 0.0:
+				_watch.first_plate[k] = snappedf(t, 0.01)
+		if _ui._l_hints[k].sig != null:
+			_watch.hints[k] += 1
+			if float(_watch.first_hint[k]) < 0.0:
+				_watch.first_hint[k] = snappedf(t, 0.01)
+	var n: String = str(_ui.join_note())
+	if n != "":
+		_watch.note[n] = int(_watch.note.get(n, 0)) + 1
+
+
+func _watch_end() -> void:
+	if not _watch.is_empty():
+		print("Q watch " + JSON.stringify(_watch))
+	_watch = {}
+
+
+# ------------------------------------------------------------------ menus
+
+func _menu_rows() -> Array:
+	return _ui._menu_rows()
+
+
+func _pause_ids() -> Array:
+	return UiPause.ids(bool(_ui._pm_confirm), _ui._humans() >= 2, bool(_ui._pm_over), bool(_ui._pm_quit))
+
+
+## Who the HUD counts as a person, and what the pause card draws (the HUD's own list).
+func _people() -> String:
+	var ai: Array = []
+	for m in _ui.hub.models:
+		ai.append(bool(m.ai))
+	return "humans=%d model_ai=%s drawn=%s" % [int(_ui._humans()), str(ai), str(_ui._pm_ids())]
+
+
+func _lit() -> String:
+	if _ui.is_start_menu_open():
+		var rows: Array = _menu_rows()
+		return "" if rows.is_empty() else str(rows[clampi(int(_ui._menu_focus), 0, rows.size() - 1)])
+	if _ui.is_pause_menu_open():
+		var ids: Array = _pause_ids()
+		return str(ids[clampi(int(_ui.pause_menu_focus()), 0, ids.size() - 1)])
+	return ""
+
+
+## Light `want` in the open start-menu page with the d-pad and press A.
+func _choose(want: String) -> bool:
+	for i in range(40):
+		var rows: Array = _menu_rows()
+		var at: int = rows.find(want)
+		if at < 0:
+			print("Q FAIL no row %s in %s" % [want, str(rows)])
+			return false
+		if at == int(_ui._menu_focus):
+			await _tap(JOY_BUTTON_A)
+			return true
+		var fwd: int = (at - int(_ui._menu_focus) + rows.size()) % rows.size()
+		await _tap(JOY_BUTTON_DPAD_DOWN if fwd <= rows.size() - fwd else JOY_BUTTON_DPAD_UP)
+	print("Q FAIL could not light %s" % want)
+	return false
+
+
+## The same in the pause or match-over list (columns: ask UiPause where each d-pad press goes).
+func _choose_pause(want: String) -> bool:
+	for i in range(40):
+		if not _ui.is_pause_menu_open():
+			print("Q FAIL pause list closed while looking for %s" % want)
+			return false
+		var ids: Array = _pause_ids()
+		var goal: int = ids.find(want)
+		if goal < 0:
+			print("Q FAIL no entry %s in %s" % [want, str(ids)])
+			return false
+		var from: int = clampi(int(_ui.pause_menu_focus()), 0, ids.size() - 1)
+		if from == goal:
+			await _tap(JOY_BUTTON_A)
+			return true
+		var p: Dictionary = _ui.pause_menu_plan()
+		var dirs: Array = [[0, 1, JOY_BUTTON_DPAD_DOWN], [0, -1, JOY_BUTTON_DPAD_UP], [1, 0, JOY_BUTTON_DPAD_RIGHT], [-1, 0, JOY_BUTTON_DPAD_LEFT]]
+		var first: Dictionary = {from: -1}
+		var todo: Array = [from]
+		while not todo.is_empty():
+			var at: int = todo.pop_front()
+			for d in dirs:
+				var to: int = UiPause.moved(p, at, d[0], d[1])
+				if to == at or first.has(to):
+					continue
+				first[to] = d[2] if at == from else first[at]
+				todo.append(to)
+		if not first.has(goal):
+			print("Q FAIL no d-pad route to %s" % want)
+			return false
+		await _tap(int(first[goal]))
+	print("Q FAIL could not light %s" % want)
+	return false
+
+
+func _until(cond: Callable, secs: float) -> bool:
+	var t: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < secs * 1000.0:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _ready_match() -> bool:
+	var h = _main.host
+	return h != null and h.S != null and h.match_job == null and h.load_job == null and h.S.fighters.size() >= 2
+
+
+func _close_howto() -> void:
+	if bool(_ui._howto_open):
+		print("Q howto card shown; closing with B")
+		await _tap(JOY_BUTTON_B)
+
+
+func _open_modes_list() -> bool:
+	for i in range(12):
+		await _close_howto()
+		if _ui.is_start_menu_open():
+			return str(_ui._menu_page) == "modes"
+		if _ui.is_pause_menu_open():
+			if not await _choose_pause("menu"):
+				return false
+			await _frames(20)
+		else:
+			await _tap(JOY_BUTTON_START)
+			await _frames(10)
+	print("Q FAIL never reached the list of modes")
+	return false
+
+
+## Mode row -> setup page -> Start -> a new match ready. Nothing on the setup page is changed unless `easy`.
+func _start_mode(mode: String, easy: bool) -> bool:
+	if not await _open_modes_list():
+		return false
+	print("Q modes_list rows=%s" % str(_menu_rows()))
+	if not await _choose(mode):
+		return false
+	if str(_ui._menu_page) != "setup":
+		print("Q FAIL %s did not open a setup page (page %s)" % [mode, str(_ui._menu_page)])
+		return false
+	var cfg: Dictionary = _ui._menu_cfg
+	print("Q setup_page mode=%s rows=%s players=%s p1=%s ai_level=%s intros=%s" % [mode, str(_menu_rows()), str(cfg.get("players")), str(cfg.get("p1")), str(cfg.get("ai_level")), str(cfg.get("intros"))])
+	if easy:
+		for i in range(4):
+			if str(_ui._menu_cfg.get("ai_level")) == "easy":
+				break
+			var rows: Array = _menu_rows()
+			var at: int = rows.find("ai")
+			for j in range(30):
+				if int(_ui._menu_focus) == at:
+					break
+				await _tap(JOY_BUTTON_DPAD_DOWN)
+			await _tap(JOY_BUTTON_DPAD_LEFT)
+		print("Q setup ai_level now %s" % str(_ui._menu_cfg.get("ai_level")))
+	var at_p1: int = _menu_rows().find("p1")
+	for j in range(30):
+		if int(_ui._menu_focus) == at_p1:
+			break
+		await _tap(JOY_BUTTON_DPAD_DOWN)
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	print("Q setup p1 now %s" % str(_ui._menu_cfg.get("p1")))
+	var old: Array = _mark()
+	var t_press: int = Time.get_ticks_msec()
+	if not await _choose("start"):
+		return false
+	var ok: bool = await _until(func(): return not _ui.is_start_menu_open() and _ready_match() and _is_new(old), 90.0)
+	if not ok:
+		print("Q FAIL %s: no new match 90 s after Start" % mode)
+		return false
+	_give_pad_one()
+	var S = _main.host.S
+	print("Q match mode=%s load_ms=%d seed=%s hordeOn=%s bodies=%d p1_ai=%s p2_ai=%s p2_out=%s" % [mode, Time.get_ticks_msec() - t_press, str(_main.host.seed), str(S.hordeOn), S.fighters.size(), str(S.fighters[0].ai != null), str(S.fighters[1].ai != null), str(S.fighters[1].out)])
+	return true
+
+
+## The match now on screen: the sim object, its host tick count and its seed. A new match restarts the count (the host may keep the same object).
+func _mark() -> Array:
+	return [_main.host.S, int(_main.host.ticks), _main.host.seed]
+
+
+func _is_new(m: Array) -> bool:
+	return _main.host.S != m[0] or int(_main.host.ticks) < int(m[1]) or _main.host.seed != m[2]
+
+
+## No controller is connected to a headless run, so the game leaves player one on the keyboard and a first pad press would JOIN AS PLAYER TWO. With a controller plugged in the game itself
+## gives it to player one (main.gd _on_menu_started: slot_device "pad", slot_pad, claimed). The probe sets those three input-layer fields the same way; it writes nothing to the match.
+func _give_pad_one() -> void:
+	_main.host.hub.slot_device[0] = "pad"
+	_main.host.hub.slot_pad[0] = 0
+	_main.host.hub.claimed[0] = true
+
+
+func _seats() -> String:
+	var S = _main.host.S
+	var h = _main.host.hub
+	return "p1_ai=%s p2_ai=%s p1_out=%s p2_out=%s devices=%s claimed=%s" % [str(S.fighters[0].ai != null), str(S.fighters[1].ai != null), str(S.fighters[0].out), str(S.fighters[1].out), str([h.slot_device[0], h.slot_device[1]]), str([h.claimed[0], h.claimed[1]])]
+
+
+func _ended() -> bool:
+	return _ready_match() and SimCore.ended(_main.host.S)
+
+
+## Play to the end of the match or `cap` seconds of clock; prints each new wave.
+func _play_to_end(cap: float, stop_wave: int = 0) -> String:
+	var t: int = Time.get_ticks_msec()
+	var wave: int = 0
+	var paused_since: int = 0
+	while true:
+		await get_tree().process_frame
+		var el: float = (Time.get_ticks_msec() - t) / 1000.0
+		if _ended():
+			return "ended"
+		if el > cap:
+			return "cap"
+		if _ready_match():
+			var S = _main.host.S
+			if S.hordeOn and int(S.horde.wave) != wave:
+				wave = int(S.horde.wave)
+				print("Q wave %d at %.0f s felled=%d hp=%s downs=%s p2_out=%s" % [wave, el, int(S.horde.felled), str([snappedf(S.fighters[0].hp, 1), snappedf(S.fighters[1].hp, 1)]), str([S.fighters[0].hd.downs, S.fighters[1].hd.downs]), str(S.fighters[1].out)])
+				if stop_wave > 0 and wave >= stop_wave:
+					return "wave"
+		await _close_howto()
+		# the game must not pause itself under a player who is pressing buttons
+		if _ui.is_pause_menu_open() and not bool(_ui._pm_over) and not _ended():
+			if paused_since == 0:
+				paused_since = Time.get_ticks_msec()
+				print("Q unasked pause list at %.0f s: %s" % [el, str(_pause_ids())])
+			elif Time.get_ticks_msec() - paused_since > 3000:
+				await _choose_pause("resume")
+				paused_since = 0
+	return ""
+
+
+func _result(tag: String, how: String) -> void:
+	var S = _main.host.S
+	var line: String = "Q result %s how=%s T=%.1f ticks=%d" % [tag, how, float(S.T), int(_main.host.ticks)]
+	if S.hordeOn:
+		line += " wave=%d felled=%d horde_t=%.1f over=%s hp=%s downs=%s head='%s' line='%s'" % [int(S.horde.wave), int(S.horde.felled), float(S.horde.t) / 60.0, str(S.horde.over), str([snappedf(S.fighters[0].hp, 1), snappedf(S.fighters[1].hp, 1)]), str([S.fighters[0].hd.downs, S.fighters[1].hd.downs]), str(_ui.hub.horde_head()), str(_ui.hub.horde_line())]
+	else:
+		line += " ko=%s no_contest=%s winner=%d" % [str(S.game.ko != null), str(_ui.hub.no_contest), int(_ui.hub.winner)]
+	print(line)
+
+
+## Wait for the match-over list, then "Save this match".
+func _over_and_save() -> bool:
+	if not await _until(func(): return _ui.is_pause_menu_open() and bool(_ui._pm_over), 40.0):
+		print("Q FAIL no match-over list 40 s after the end")
+		return false
+	await _frames(60)
+	var ids: Array = _pause_ids()
+	print("Q over_list %s" % str(ids))
+	if ids.has("save"):
+		if not await _choose_pause("save"):
+			return false
+		await _frames(60)
+		print("Q save_status '%s'" % str(_ui._save_status))
+		_logs_now("after_save")
+	else:
+		print("Q no 'save' entry on the match-over list")
+	return true
+
+
+func _quit_from_list() -> void:
+	if not await _choose("quit"):
+		_finish(1)
+		return
+	print("Q quit_question rows=%s lit=%s" % [str(_menu_rows()), _lit()])
+	_report()
+	if not await _choose("quit_yes"):
+		_finish(1)
+		return
+	await _frames(600)
+	print("Q FAIL did not close within 10 s of Close the game")
+	_finish(1)
+
+
+func _quit_mid_match() -> void:
+	_bots_off()
+	await _frames(5)
+	await _tap(JOY_BUTTON_START)
+	if not await _until(func(): return _ui.is_pause_menu_open(), 5.0):
+		print("Q FAIL Start did not open the pause list mid-match")
+		_finish(1)
+		return
+	print("Q pause_list mid-match %s %s" % [str(_pause_ids()), _people()])
+	if not await _choose_pause("quit"):
+		_finish(1)
+		return
+	print("Q quit_question %s lit=%s" % [str(_pause_ids()), _lit()])
+	_report()
+	if not await _choose_pause("quit_yes"):
+		_finish(1)
+		return
+	await _frames(600)
+	print("Q FAIL did not close within 10 s of Close the game")
+	_finish(1)
+
+
+func _report() -> void:
+	var w: Dictionary = {}
+	for k in _worst:
+		w[k] = [snappedf(float(_worst[k][0]), 0.1), _worst[k][1]]
+	print("Q frames worst=%s play_frames=%d over33=%d over100=%d" % [JSON.stringify(w), _play_frames, _over33, _over100])
+	print("Q tilt max_deg=%.2f frames_over_0.05=%d feed_lines=%s" % [_htmax, _ht_play, JSON.stringify(_lines)])
+
+
+func _finish(code: int) -> void:
+	_done = true
+	_report()
+	print("Q end code=%d" % code)
+	get_tree().quit(code)
+
+
+func _check_switches() -> void:
+	if _keys_file == "":
+		return
+	var list = JSON.parse_string(FileAccess.get_file_as_string(_keys_file))
+	var wrong: int = 0
+	for k in list.keys:
+		var v = JSON.parse_string(FileAccess.get_file_as_string("res://" + str(k.file)))
+		for p in k.path:
+			v = v.get(p) if v is Dictionary else (v[int(p)] if v is Array else null)
+		if JSON.stringify(v) != JSON.stringify(k.to):
+			wrong += 1
+			print("Q switch WRONG %s %s %s is %s want %s" % [k.id, k.file, str(k.path), JSON.stringify(v), JSON.stringify(k.to)])
+	print("Q switches rows=%d keys=%d wrong=%d (read from the program's own pack)" % [int(list.rows), list.keys.size(), wrong])
+
+
+func _json(path: String):
+	return JSON.parse_string(FileAccess.get_file_as_string("res://" + path))
+
+
+## The new items read from the program's own pack and code (not the picture, not the feel).
+func _check_new() -> void:
+	var rig = _main.split_rig
+	print("Q new height_tilt=%s ht_horizon=%s ht_cap=%s HT_HORIZON=%s HT_CAP=%s calm_sweep=%s" % [str(rig.height_tilt), str(rig.ht_horizon), str(rig.ht_cap), str(CamParams.HT_HORIZON), str(CamParams.HT_CAP), str(rig.calm_sweep)])
+	print("Q new POC_TWO_PACE=%s POC_TWO_LEAD=%s POC_TWO_LEAD_MAX=%s POC_TWO_LEAD_PART=%s POC_TWO_LEAD_PICK=%s POC_TWO_LEAD_IN=%s" % [str(CamParams.POC_TWO_PACE), str(CamParams.POC_TWO_LEAD), str(CamParams.POC_TWO_LEAD_MAX), str(CamParams.POC_TWO_LEAD_PART), str(CamParams.POC_TWO_LEAD_PICK), str(CamParams.POC_TWO_LEAD_IN)])
+	var hd = SimHorde.data()
+	print("Q new horde enabled=%s play.rear=%s" % [str(hd.enabled), JSON.stringify(hd.play.get("rear"))])
+	var ai = _json("data/director/ai.json")
+	var it = _json("data/director/interrupts.json")
+	var gc = ai.get("grabCharge", {})
+	print("Q new grabCharge_enabled=%s set_medium=%s holdOther=%s sees=%s holdCount=%s" % [str(it.get("grabCharge", {}).get("enabled")), JSON.stringify(gc.get("set", {}).get("levels.medium.brawl.holdAnswer")), JSON.stringify(gc.get("holdOther")), JSON.stringify(gc.get("sees")), JSON.stringify(gc.get("holdCount")).substr(0, 90)])
+	print("Q new dials_file horizon=%s cap=%s" % [JSON.stringify(_json("data/dev/dials.json").dials.horizon.steps.map(func(x): return x.value)), JSON.stringify(_json("data/dev/dials.json").dials.cap.steps.map(func(x): return x.degrees))])
+
+
+# ------------------------------------------------------------------ the cases
+
+func _run() -> void:
+	if not await _until(func(): return get_tree().current_scene != null and "host" in get_tree().current_scene and get_tree().current_scene.ui_hud != null, 120.0):
+		print("Q FAIL no main scene in 120 s")
+		_finish(3)
+		return
+	_main = get_tree().current_scene
+	_ui = _main.ui_hud
+	_main.host.drained.connect(_on_drained)
+	print("Q main after %d ms" % (Time.get_ticks_msec() - _t0))
+	if not await _until(func(): return _ready_match(), 120.0):
+		print("Q FAIL no boot match in 120 s")
+		_finish(3)
+		return
+	await _frames(180)
+	print("Q boot_state T=%.2f ticks=%d paused=%s howto=%s start_menu=%s pause=%s notice=%s" % [float(_main.host.S.T), int(_main.host.ticks), str(_main.host.paused), str(_ui._howto_open), str(_ui.is_start_menu_open()), str(_ui.is_pause_menu_open()), str(_ui._notice_open)])
+	await _close_howto()
+	print("Q booted after %d ms, window=%s hud_screen=%s" % [Time.get_ticks_msec() - _t0, str(get_window().size), str(_ui.layout.vp)])
+	_check_switches()
+	_check_new()
+	await call("_case_" + _case)
+
+
+## Pile-On, one player, a few minutes with the new speed: the observer reads refill, entrance, circling and far bodies; one flight away from the pack; then the three dials and the report.
+func _case_solo() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_watch_start("solo")
+	_bots = [0]
+	_obs_start()
+	_pk_start()
+	var d = SimHorde.data()
+	print("Q horde_data respawn=%s farFlatOut=%s farBh=%s entryEaseTicks=%s enabled=%s" % [JSON.stringify(d.respawn), str(d.play.get("farFlatOut")), str(d.play.get("farBh")), str(d.play.get("entryEaseTicks")), str(d.enabled)])
+	var t0: int = Time.get_ticks_msec()
+	var how: String = ""
+	var fled: int = 0
+	while true:
+		how = await _play_to_end(25.0, 0)
+		if how == "ended":
+			break
+		var el: float = (Time.get_ticks_msec() - t0) / 1000.0
+		if el > 90.0 and fled == 0 and _ready_match() and int(_main.host.S.horde.wave) >= 1:
+			fled = 1
+			print("Q flee seat0 right 6 s at %.0f s %s" % [el, _where()])
+			_flee[0] = [_frame + 360, 1.0]
+		if el > 150.0 and fled == 1 and _ready_match():
+			fled = 2
+			print("Q flee seat0 left 6 s at %.0f s %s" % [el, _where()])
+			_flee[0] = [_frame + 360, -1.0]
+		if el > 270.0:
+			how = "cap"
+			break
+	_result("solo", how)
+	_pk_report("solo", 1)
+	_watch_end()
+	_obs_report()
+	await _dials_and_report()
+	await _quit_mid_match()
+
+
+## The pack observer: each sim tick, for the three places (slots 2 to 4).
+func _obs_start() -> void:
+	_obs = {"tick": -1, "prev": {}, "fall": {}, "delay": {}, "gap": [], "arr": {}, "arr_len": [], "arr_tail": [], "arr_max": [], "near": [], "far": [], "far_d": 0.0, "hold": 0, "ticks": 0, "dmax": 0.0, "pmax": 0.0, "mid": [], "far_ph": {}, "bins": {}, "pprev": null}
+
+
+func _obs_step() -> void:
+	if _obs.is_empty() or _main == null or not _ready_match() or _cat() != "play":
+		return
+	var S = _main.host.S
+	if not S.hordeOn or S.horde == null:
+		return
+	var tick: int = int(S.tick)
+	if tick == int(_obs.tick):
+		return
+	if tick < int(_obs.tick):
+		_obs.prev = {}
+	_obs.tick = tick
+	_obs.ticks += 1
+	var p0 = S.fighters[0]
+	if _obs.pprev != null and not p0.out:
+		_obs.pmax = maxf(float(_obs.pmax), sqrt(pow(SimWrap.sdx(_obs.pprev[0], p0.x), 2.0) + pow(float(p0.y) - float(_obs.pprev[1]), 2.0)) / float(DirBands.BH))
+	_obs.pprev = [float(p0.x), float(p0.y)]
+	var bh: float = float(DirBands.BH)
+	for k in range(SimHorde.seats, mini(SimHorde.placeEnd(), S.fighters.size())):
+		var f = S.fighters[k]
+		var pv = _obs.prev.get(k)
+		if pv != null:
+			if f.out and not pv.out:
+				_obs.fall[k] = tick
+				var dl: int = int(f.hd.t) - tick
+				_obs.delay[dl] = int(_obs.delay.get(dl, 0)) + 1
+			elif pv.out and not f.out:
+				if _obs.fall.has(k):
+					_obs.gap.append(tick - int(_obs.fall[k]))
+				_obs.arr[k] = []
+			if not f.out and not pv.out:
+				var step: float = sqrt(pow(SimWrap.sdx(pv.x, f.x), 2.0) + pow(float(f.y) - float(pv.y), 2.0))
+				if int(f.hd.phase) == 1 and _obs.arr.has(k):
+					_obs.arr[k].append(step / bh)
+				else:
+					if _obs.arr.has(k):
+						var a: Array = _obs.arr[k]
+						if a.size() > 8:
+							_obs.arr_len.append(a.size())
+							_obs.arr_max.append(snappedf(a.max(), 0.01))
+							_obs.arr_tail.append(a.slice(a.size() - 8).map(func(x): return snappedf(x, 0.01)))
+						_obs.arr.erase(k)
+					if int(f.hd.phase) == 2 and f.rush == null and int(f.hd.kind) != 0 and String(f.state) != "launched":
+						var m: int = int(S.horde.mark[k])
+						if m >= 0 and m < SimHorde.seats and not S.fighters[m].out:
+							var dd: float = DirBands.dist(f, S.fighters[m]) / bh
+							var full: float = SimFighter.flightSpeed(S, f, true) * SimConst.DT
+							if full > 0.0:
+								var r: float = step / full
+								if dd > 19.0:
+									_obs.far.append(snappedf(r, 0.01))
+									_obs.far_d = maxf(float(_obs.far_d), dd)
+								elif dd > 5.0:
+									_obs.near.append(snappedf(r, 0.01))
+								var bin: String = "0-5" if dd <= 5.0 else ("5-12" if dd <= 12.0 else ("12-19" if dd <= 19.0 else ">19"))
+								if not _obs.bins.has(bin):
+									_obs.bins[bin] = []
+								_obs.bins[bin].append(snappedf(r, 0.01))
+		if not f.out and int(f.hd.kind) != 0 and String(f.state) != "launched":
+			var m2: int = int(S.horde.mark[k])
+			if m2 >= 0 and m2 < SimHorde.seats and not S.fighters[m2].out:
+				var d2: float = DirBands.dist(f, S.fighters[m2]) / bh
+				_obs.dmax = maxf(float(_obs.dmax), d2)
+				if d2 > 19.0:
+					var ph: String = str(int(f.hd.phase))
+					_obs.far_ph[ph] = int(_obs.far_ph.get(ph, 0)) + 1
+		_obs.prev[k] = {"x": float(f.x), "y": float(f.y), "out": bool(f.out)}
+
+
+func _pct(a: Array, p: float) -> float:
+	if a.is_empty():
+		return -1.0
+	var b: Array = a.duplicate()
+	b.sort()
+	return float(b[mini(b.size() - 1, int(floor(p * b.size())))])
+
+
+func _obs_report() -> void:
+	var o: Dictionary = _obs
+	print("Q obs ticks=%d falls_seen=%s refill_delay_set(ticks:count)=%s" % [int(o.ticks), str(o.fall.size()), JSON.stringify(o.delay)])
+	var g: Array = o.gap
+	print("Q obs fall_to_next_arrival n=%d min=%s p50=%s p90=%s max=%s ticks (30 = half a second)" % [g.size(), str(_pct(g, 0.0)), str(_pct(g, 0.5)), str(_pct(g, 0.9)), str(_pct(g, 1.0))])
+	print("Q obs entrances n=%d length_ticks p50=%s max=%s; peak_step_bh_per_tick p50=%s" % [o.arr_len.size(), str(_pct(o.arr_len, 0.5)), str(_pct(o.arr_len, 1.0)), str(_pct(o.arr_max, 0.5))])
+	for i in range(mini(4, o.arr_tail.size())):
+		print("Q obs entrance_last8_steps_bh %s" % str(o.arr_tail[i]))
+	var falling: int = 0
+	for t in o.arr_tail:
+		var ok: bool = true
+		for i in range(1, 8):
+			if float(t[i]) > float(t[i - 1]) + 0.011:
+				ok = false
+		if ok:
+			falling += 1
+	print("Q obs entrances_last8_steps_nonincreasing=%d of %d" % [falling, o.arr_tail.size()])
+	for bn in o.bins:
+		print("Q obs circling_ratio_by_distance_bh %s n=%d p50=%s p90=%s max=%s" % [bn, o.bins[bn].size(), str(_pct(o.bins[bn], 0.5)), str(_pct(o.bins[bn], 0.9)), str(_pct(o.bins[bn], 1.0))])
+	print("Q obs circling_speed_vs_flat_out near(5..19bh) n=%d p50=%s p90=%s | far(>19bh) n=%d p50=%s p90=%s max_dist_bh=%s any_phase_max_dist_bh=%s player_peak_bh_per_tick=%s far_samples_by_phase=%s" % [o.near.size(), str(_pct(o.near, 0.5)), str(_pct(o.near, 0.9)), o.far.size(), str(_pct(o.far, 0.5)), str(_pct(o.far, 0.9)), str(snappedf(float(o.far_d), 0.1)), str(snappedf(float(o.dmax), 0.1)), str(snappedf(float(o.pmax), 0.01)), JSON.stringify(o.far_ph)])
+
+
+func _key(code: int, shift: bool = false, ctrl: bool = false) -> void:
+	for down in [true, false]:
+		var k := InputEventKey.new()
+		k.keycode = code
+		k.physical_keycode = code
+		k.shift_pressed = shift
+		k.ctrl_pressed = ctrl
+		k.pressed = down
+		Input.parse_input_event(k)
+		await _frames(6)
+
+
+func _dials_state(tag: String) -> void:
+	var D = _main.dials
+	var r = SimHorde.data().respawn
+	var rig = _main.split_rig
+	print("Q dials %s step=%s respawn=%s rig pile_top_speed=%s lunge_gentle=%s ht_horizon=%s ht_cap=%s extra_settings=%s dev_keys=%s" % [tag, JSON.stringify(D.step), JSON.stringify(r), str(rig.pile_top_speed), str(rig.lunge_gentle), str(rig.ht_horizon), str(rig.ht_cap), str(UiFeedback.extra_settings), str(_main.dev_keys)])
+	print("Q dials %s line='%s'" % [tag, D.line()])
+
+
+func _report_settings_line(tag: String) -> void:
+	var text: String = _ui.feedback_report()
+	var found: Array = []
+	for ln in text.split("\n"):
+		if ln.to_lower().contains("settings") or ln.contains("dial_"):
+			found.append(ln)
+	print("Q report %s settings_lines=%s" % [tag, JSON.stringify(found)])
+
+
+func _dials_and_report() -> void:
+	if not _ready_match():
+		return
+	_bots_off()
+	_dials_state("start")
+	_report_settings_line("start")
+	await _key(KEY_F5)
+	_dials_state("after_F5")
+	await _key(KEY_F12)
+	_dials_state("after_F12")
+	await _key(KEY_F12, false, true)
+	_dials_state("after_CtrlF12")
+	await _key(KEY_F5, false, true)
+	_dials_state("after_CtrlF5")
+	await _key(KEY_F5, false, true)
+	_dials_state("after_CtrlF5_twice")
+	await _key(KEY_F4, false, true)
+	_dials_state("after_CtrlF4")
+	await _key(KEY_F4, false, true)
+	_dials_state("after_CtrlF4_twice")
+	print("Q dials note_shown=%s '%s'" % [str(_main.dials.note_left > 0.0), str(_main.dials.note_text)])
+	_report_settings_line("after_three")
+	await _key(KEY_F9)
+	await _frames(30)
+	_logs_now("after_F9_with_dials")
+	_dump_dial_lines()
+	await _key(KEY_F5, true)
+	await _key(KEY_F12, true)
+	await _key(KEY_F12, true, true)
+	await _key(KEY_F5, true, true)
+	await _key(KEY_F5, true, true)
+	await _key(KEY_F4, true, true)
+	await _key(KEY_F4, true, true)
+	_dials_state("after_back_one_each")
+	print("Q dials replay_armed=%s" % str(_main.host.recorder.armed))
+
+
+func _mode_step() -> void:
+	if _main == null or _main.split_rig == null or not _ready_match():
+		return
+	var m: String = str(_main.split_rig._mode_name())
+	if m != _mode_last:
+		_mode_last = m
+		if _modes.size() < 400:
+			_modes.append([snappedf(float(_main.host.S.T), 0.1), m])
+
+
+## Pile-On, two on one PC: start as one, player two presses in on a second pad; to the end; Play again (both in from the first tick); quit mid-match.
+func _case_two() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	var S = _main.host.S
+	print("Q seats before_join %s" % _seats())
+	print("Q before_join joinable=%s p2_out=%s join_due=%s plate2=%s hint2=%s" % [str(_main.host.hub.joinable()), str(S.fighters[1].out), str(_ui.join_due()), str(_ui._l_plate[1].sig != null), str(_ui._l_hints[1].sig != null)])
+	_watch_start("join")
+	var t_join: float = float(S.T)
+	_jw = {"until": Time.get_ticks_msec() + 10000, "frames": 0, "worst": 0.0, "at": "-", "over33": 0, "over100": 0}
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q join pressed_at_T=%.2f joined=%s now_T=%.2f" % [t_join, str(joined), float(_main.host.S.T)])
+	if not joined:
+		print("Q FAIL player two did not join")
+		return _finish(1)
+	print("Q seats after_join %s" % _seats())
+	_bots = [0, 1]
+	_obs_start()
+	_pk_start()
+	await _frames(600)
+	await _until(func(): return Time.get_ticks_msec() >= int(_jw.until), 12.0)
+	_jw_report()
+	_watch_end()
+	_watch_start("first_run")
+	print("Q rig_mode_before_apart=%s" % str(_main.split_rig._mode_name()))
+	_flee[0] = [_frame + 420, -1.0]
+	_flee[1] = [_frame + 420, 1.0]
+	_pk.fleeing = true
+	var ft: int = int(_main.host.S.horde.t)
+	await _frames(480)
+	_pk.fleeing = false
+	_pk.flee_ticks = int(_main.host.S.horde.t) - ft
+	print("Q rig_mode_after_apart=%s modes=%s" % [str(_main.split_rig._mode_name()), JSON.stringify(_modes)])
+	print("Q rig reasons=%s" % JSON.stringify(_main.split_rig.mode_change_reasons().slice(-8)))
+	var how: String = await _play_to_end(480.0)
+	print("Q rig modes_all=%s" % JSON.stringify(_modes))
+	_obs_report()
+	_result("two", how)
+	_pk_report("two", 2)
+	_watch_end()
+	_bots_off()
+	if how == "ended":
+		if not await _over_and_save():
+			return _finish(1)
+		var old: Array = _mark()
+		if not await _choose_pause("again"):
+			return _finish(1)
+		if not await _until(func(): return not _ui.is_pause_menu_open() and _ready_match() and _is_new(old), 90.0):
+			print("Q FAIL Play again began no new match")
+			return _finish(1)
+		S = _main.host.S
+		print("Q again at_start_untouched hordeOn=%s %s pads=%s" % [str(S.hordeOn), _seats(), str([_main.host.hub.slot_pad[0], _main.host.hub.slot_pad[1]])])
+		if str(_main.host.hub.slot_device[0]) != "pad":
+			print("Q again p1 lost its pad")
+			_give_pad_one()
+		_watch_start("play_again")
+		_bots = [0, 1] if not S.fighters[1].out and S.fighters[1].ai == null else [0]
+		await _frames(600)
+		print("Q again after_10s_player_two_not_pressing %s plate2=%s hint2=%s join_due=%s" % [_seats(), str(_ui._l_plate[1].sig != null), str(_ui._l_hints[1].sig != null), str(_ui.join_due())])
+		_watch_end()
+		S = _main.host.S
+		if S.fighters[1].out or S.fighters[1].ai != null:
+			_watch_start("rejoin")
+			await _tap(JOY_BUTTON_A, 1)
+			await _until(func(): return not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+			print("Q again rejoin %s" % _seats())
+			await _frames(300)
+			_watch_end()
+		_bots = [0, 1]
+		await _play_to_end(150.0, 2)
+		var k := InputEventKey.new()
+		k.keycode = KEY_F9
+		k.physical_keycode = KEY_F9
+		k.pressed = true
+		Input.parse_input_event(k)
+		await _frames(30)
+		var u := InputEventKey.new()
+		u.keycode = KEY_F9
+		u.physical_keycode = KEY_F9
+		Input.parse_input_event(u)
+		print("Q report_key F9 pressed mid-match")
+		_logs_now("after_F9")
+	await _quit_mid_match()
+
+
+## One match against the computer at its default level, to its end; Save this match; Main menu; Quit from the menu.
+func _case_ai() -> void:
+	if not await _start_mode("solo", false):
+		return _finish(1)
+	_watch_start("ai")
+	_bots = [0]
+	var how: String = await _play_to_end(900.0)
+	_result("ai", how)
+	_watch_end()
+	_bots_off()
+	if how == "ended" and await _over_and_save():
+		if not await _choose_pause("menu"):
+			return _finish(1)
+		await _frames(30)
+	elif not await _open_modes_list():
+		return _finish(1)
+	await _quit_from_list()
+
+
+## A second start on the same data folder: set the computer to Easy (a change to remember), 20 s of play, quit mid-match. Run twice: the second reads it back.
+func _case_again() -> void:
+	if not await _start_mode("solo", true):
+		return _finish(1)
+	_bots = [0]
+	await _frames(1200)
+	await _quit_mid_match()
+
+
+## Is the game's log copied beside a saved report? Start a match, press F9 (the report key), and read what the game itself sees.
+func _case_logs() -> void:
+	if not await _start_mode("solo", false):
+		return _finish(1)
+	_bots = [0]
+	await _frames(900)
+	for down in [true, false]:
+		var k := InputEventKey.new()
+		k.keycode = KEY_F9
+		k.physical_keycode = KEY_F9
+		k.pressed = down
+		Input.parse_input_event(k)
+		await _frames(30)
+	_logs_now("after_F9")
+	printerr("Q one line on the error stream, which the engine flushes to its log")
+	await _frames(10)
+	print("Q log_len_after_an_error_line=%d" % FileAccess.get_file_as_string("user://logs/godot.log").length())
+	print("Q copy_into again wrote %s" % str(UiReportLogs.copy_into()))
+	_logs_now("after_second_copy")
+	await _quit_mid_match()
+
+
+func _logs_now(tag: String) -> void:
+	var out: Array = []
+	var user: String = OS.get_environment("USERNAME")
+	for n in DirAccess.get_files_at("user://reports"):
+		var t: String = FileAccess.get_file_as_string("user://reports/" + n)
+		var extra: String = ""
+		if n.begins_with("log-"):
+			extra = " has_this_runs_first_line=%s account_name_in_it=%d user_path_in_it=%s" % [str(t.contains("Q start case=" + _case)), t.countn(user), str(t.contains(":/Users/") or t.contains(":\\Users\\"))]
+		out.append("%s %d%s" % [n, t.length(), extra])
+	print("Q logs %s reports=%s" % [tag, str(out)])
+
+
+## Far bodies: one player, flights away from the pack from the first wave, to read what the pack does beyond 19 body heights.
+func _case_far() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	_obs_start()
+	await _frames(600)
+	for i in range(6):
+		_flee[0] = [_frame + 420, 1.0 if i % 2 == 0 else -1.0]
+		await _frames(420)
+		await _frames(300)
+	_obs_report()
+	await _quit_mid_match()
+
+
+## A duel against the computer (Medium) with held B and held right-stick pushes, so the hold answers (hold-clock, stick chances) run; to the end or a cap.
+func _case_duel() -> void:
+	if not await _start_mode("solo", false):
+		return _finish(1)
+	_watch_start("duel")
+	_hold_bot = true
+	_bots = [0]
+	var how: String = await _play_to_end(420.0)
+	_result("duel", how)
+	_watch_end()
+	_bots_off()
+	await _quit_mid_match()
+
+
+## The height tilt for real: one player in Pile-On flies straight up, then down, then the Ctrl+F4 cap steps (15, 22.5, 12) and the same climb each time.
+func _case_tilt() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	var rig = _main.split_rig
+	await _frames(300)
+	for pass_i in range(4):
+		if pass_i > 0:
+			await _key(KEY_F4, false, true)
+		var S = _main.host.S
+		_axis(0, JOY_AXIS_LEFT_Y, -1.0)
+		var peak: float = 0.0
+		var hmax: float = 0.0
+		for i in range(18):
+			await _frames(60)
+			var f = S.fighters[0]
+			var gy: float = float(WorldTerrain.groundY(S, float(f.x)))
+			hmax = maxf(hmax, float(f.y) - gy)
+			peak = maxf(peak, float(rig.ht))
+			if i % 6 == 5:
+				print("Q tilt pass=%d climb t=%ds height=%.0f tilt=%.2f" % [pass_i, i + 1, float(f.y) - gy, float(rig.ht)])
+		print("Q tilt pass=%d cap=%s horizon=%s climb_18s: height_max=%.0f units, tilt_peak=%.2f deg, mode=%s" % [pass_i, str(rig.ht_cap), str(rig.ht_horizon), hmax, peak, str(rig._mode_name())])
+		_axis(0, JOY_AXIS_LEFT_Y, 1.0)
+		for i in range(40):
+			await _frames(60)
+			var f2 = S.fighters[0]
+			var hh: float = float(f2.y) - float(WorldTerrain.groundY(S, float(f2.x)))
+			if i % 5 == 4 or hh < 150.0:
+				print("Q tilt pass=%d dive t=%ds height=%.0f tilt=%.2f" % [pass_i, i + 1, hh, float(rig.ht)])
+			if hh < 150.0:
+				break
+		_axis(0, JOY_AXIS_LEFT_Y, 0.0)
+		await _frames(60 * 4)
+		print("Q tilt pass=%d landed_4s_rest: tilt=%.2f deg" % [pass_i, float(rig.ht)])
+	await _quit_mid_match()
+
+
+## F9 with the dials: report files before and after each dial, and what the file's settings line says.
+func _case_dials() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _frames(900)
+	await _key(KEY_F9)
+	await _frames(30)
+	_logs_now("F9_no_dials")
+	await _key(KEY_F12)
+	await _key(KEY_F12, false, true)
+	await _frames(60)
+	await _key(KEY_F9)
+	await _frames(30)
+	_logs_now("F9_after_two_camera_dials")
+	_dump_dial_lines()
+	await _key(KEY_F5)
+	await _frames(60)
+	await _key(KEY_F9)
+	await _frames(30)
+	_logs_now("F9_after_arrival_dial")
+	_dump_dial_lines()
+	print("Q dials replay_armed=%s settings_now='%s'" % [str(_main.host.recorder.armed), UiFeedback.settings_line(_ui.opts)])
+	await _quit_mid_match()
+
+
+func _dump_dial_lines() -> void:
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://reports")):
+		print("Q report_dir none")
+		return
+	for n in DirAccess.get_files_at("user://reports"):
+		if not n.ends_with(".json"):
+			continue
+		var d = JSON.parse_string(FileAccess.get_file_as_string("user://reports/" + n))
+		if not (d is Dictionary):
+			print("Q report_file %s not readable" % n)
+			continue
+		print("Q report_file %s reason=%s tick=%s settings=%s replayExact=%s replay_present=%s" % [n, str(d.get("reason")), str(d.get("tick")), str(d.get("settings", "(no field)")), str(d.get("replayExact", "(no field)")), str(not (d.get("replay", {}) as Dictionary).is_empty())])
+
+
+## The hitch after player two joins: fresh data, one player into wave 1, pad two presses in, 30 s with both fighting.
+func _case_join() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	_jw = {"until": Time.get_ticks_msec() + 10000, "frames": 0, "worst": 0.0, "at": "-", "over33": 0, "over100": 0}
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q join joined=%s now_T=%.2f" % [str(joined), float(_main.host.S.T)])
+	if not joined:
+		return _finish(1)
+	_bots = [0, 1]
+	_pk_start()
+	await _frames(1800)
+	_jw_report()
+	_pk_report("join_30s", 2)
+	await _quit_mid_match()
+
+
+func _jw_report() -> void:
+	print("Q join_window_10s frames=%d worst_ms=%.0f over33=%d over100=%d worst_at=%s" % [int(_jw.frames), float(_jw.worst), int(_jw.over33), int(_jw.over100), str(_jw.at)])
+
+
+## Preferences now live in memory and are written on a worker thread: set the computer to Easy, start, and close the game at once. The next start must read Easy back.
+func _case_quick() -> void:
+	if not await _start_mode("solo", true):
+		return _finish(1)
+	await _quit_mid_match()

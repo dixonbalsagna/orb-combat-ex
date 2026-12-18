@@ -1,0 +1,13 @@
+run dials exit=0 wall=50s at 21:43
+run tilt exit=0 wall=175s at 21:46
+run tilt2 exit=0 wall=195s at 21:50
+run solo exit=0 wall=309s at 21:55
+run duel exit=0 wall=319s at 21:55
+run join1 exit=0 wall=61s at 21:56
+run join2 exit=0 wall=64s at 21:56
+run again1 exit=0 wall=52s at 21:57
+run again2 exit=0 wall=45s at 21:58
+run quick1 exit=0 wall=32s at 21:58
+run logs exit=0 wall=46s at 21:59
+run join3 exit=0 wall=64s at 22:00
+run two exit=0 wall=443s at 22:04
