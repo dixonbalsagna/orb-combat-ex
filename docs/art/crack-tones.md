@@ -58,6 +58,13 @@ The shade and lit sources: rock from its own `rock[2]` and `rock[0]`; soil from 
 3. **No crack is drawn on the line between the fighters and the camera darker than L* 14** (the floor above), and none brighter at the lip than the table's value. Cracks never become a marker or a lead-in to anything: ADR 0010's "no markers over the fighters". If one lies straight through the fighters' band the throat is the only part drawn there; its lip stops.
 4. **The same crack, seen again after the next turn from the side, shows its other face.** That is correct; it is one object in the planet, and nothing is regenerated.
 
+## 3a. A slide's trench floor differs from a crater's (18 December)
+
+**Yes, one step lighter.** A crater is a pit the blow punched, with a deep dark floor (the toy's `#2f2219`, lifted by the 0.88 ruling in `docs/art/crater-look.md`, about L* 15). A slide trench is a shallow scrape in the surface that stays open to the light, so its floor is the disturbed subsoil, not the pit's shadow.
+- **Trench floor = the biome's `subsoil` mixed 35% toward `#0d0f18`** (plains: `#4a3b2d`, about L* 26; rock and ice by the same formula from their own shade source in the table above). Crater floor unchanged.
+- **One wall step per side** (lit on the sun side, shade on the other, from the table's lip and throat tones), not the crater's two rings: a trench is a groove, not a hole.
+- **Never the beam scar's char** (`#262021`): a trench is earth, a scar is burn. Keep the 14 L* throat floor.
+
 ## 4. G2a's first stills
 
 Send them when ready. I will read them against the ground-depth sheets (`art/concepts/ground-depth/`) for: the pattern's real size and its convergence, the haze steps, slope shading and the details, and this page's tones, edge and lip. They were drawn from a camera model, so the look gate tunes them; where the game and a sheet differ I will say which should move.
