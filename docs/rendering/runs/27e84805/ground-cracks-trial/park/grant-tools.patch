@@ -1,0 +1,34 @@
+diff --git a/tools/schemas/render-ground-cracks.schema.json b/tools/schemas/render-ground-cracks.schema.json
+index 5c6acfe..87067c7 100644
+--- a/tools/schemas/render-ground-cracks.schema.json
++++ b/tools/schemas/render-ground-cracks.schema.json
+@@ -131,6 +131,9 @@
+     "schema": {
+       "const": "render.ground-cracks/1"
+     },
++    "enabled": {
++      "type": "boolean"
++    },
+     "eMin": {
+       "type": "number",
+       "minimum": 0
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index e6f92d6..fc9efad 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -173,6 +173,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "ground_cracks",
++      "what": "A heavy blow cracks the ground itself: cracks run out from the crater as you watch, paving lifts into tipped slabs and opens along its joints, rock splits into spokes, soil turns over and sand is wiped smooth. The old pale crack strips are gone, and the cracks stay put when the view moves.",
++      "owner": "Rendering (docs/rendering/runs/891c26f5/ground-cracks; Art's tones docs/art/crack-tones.md)",
++      "file": "data/render/ground-cracks.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "planet_map",
+       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",

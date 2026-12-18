@@ -131,6 +131,9 @@
     "schema": {
       "const": "render.ground-cracks/1"
     },
+    "enabled": {
+      "type": "boolean"
+    },
     "eMin": {
       "type": "number",
       "minimum": 0

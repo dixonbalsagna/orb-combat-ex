@@ -301,7 +301,7 @@ func _ready() -> void:
 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
-	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table)
+	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
 	if host != null:
 		host.vfx.ground_cracks = RenderGroundCracks.on   # VFX's ground-crack-gate: its crack strips are off while the ground draws its own
 	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or RenderGroundCracks.on or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
