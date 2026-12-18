@@ -14,6 +14,8 @@ It is the look target for Rendering: the rules each pattern follows are written 
 - **Growth by the tip advancing.** A crack runs outward from the blow, each line at its own pace, and widens behind its tip. Nothing fades in.
 - **Wreckage that merges, and long faults that are kept.** Blows near each other are linked by a rift, turned earth joins into one field, and a fault stays however many blows land after it.
 - **Depth on healthy ground** (step 2), as a switch: seams and a pattern of a fixed real size. The seams are where the ground breaks.
+- **A slide:** the trench a knocked-back body ploughs along the ground, with what each ground does beside it.
+- **A power-up:** cracks spreading in pulses where a fighter stands and charges.
 - **A look at a broken outline**, as a switch: the same pieces really lifted and tipped, as carved ground would show them.
 
 ## What to try
@@ -23,6 +25,8 @@ It is the look target for Rendering: the rules each pattern follows are written 
 3. Press "Three strengths side by side", then "A chase: four in a line", then "Two close together".
 4. Untick "Depth on healthy ground" to see the flat ground the game has today.
 5. Tick "Broken outline" at "Fight height" on pavement or rock.
+7. Choose "A slide" and click the ground, then press "A blow, then the body slides". Try it on each ground.
+8. Press "A power-up" with "Slow motion" ticked and watch the web go out in pulses.
 6. Move the Turn slider: the cracks stay where they are and some now run toward you.
 
 ## What is real and what is a guess
@@ -31,7 +35,9 @@ It is the look target for Rendering: the rules each pattern follows are written 
 - **From Art's crater look** (`docs/art/crater-look.md`): walls in rings by depth, each ring lit or shaded by which way it faces, a floor in flat stripes, earth tones.
 - **From Research's survey** (`docs/research/ground-damage-techniques-2026-12-16.md`): spokes as cells in angle, rings between spokes, networks as the edges between cells, whole-number hashes, a least width that grows in place, faults walked from the rim along the grain of the land, a rift between craters.
 - **My guesses, for Art, VFX and Rendering to correct:** every width, count, chance, length and speed below; every colour; the bowl's depth (22% of the radius) and rim (7%); the size of a paving slab; how a fault is walked.
-- **Soil and sand have no crack style in the data** ("none"). The toy draws what I think they should show: turned earth, thrown earth and clods on soil, with the dry-earth polygons opening only from a strong blow; on sand, ripples wiped smooth, a slumped wall and thrown sand, never a crack. That is a proposal, not the data.
+- **Soil and sand:** when the toy was first built the data gave them no crack style. It now names what the toy drew (`turned_earth` and `smoothed_ripples`): turned earth, thrown earth and clods on soil, with the dry-earth polygons opening only from a strong blow; on sand, ripples wiped smooth, a slumped wall and thrown sand, never a crack. The numbers behind them are still the toy's guesses.
+- **The slide** takes its half-width from the game's own rule and its spur spacing, spur angles, chances and end fan from VFX's rules for today's cracks (`docs/vfx/crack-rules-handover.md`). Its length, depth and time are the toy's guesses: in the game they come from how hard the body was sent. What soil and sand do beside a slide (thrown wedges, no cracks) is mine.
+- **The power-up** differs from a blow in five ways, all mine: almost no hole, growth in pulses for as long as the fighter charges, rings on every ground that cracks, no faults or links, and a further reach for its size. In the toy it always runs to its full reach; in the game it would stop when the charge stops.
 - **Not the game:** the ground here is a flat plane, not the globe; the camera is not the game's; there are no fighters, buildings or water; and the picture is worked out on the processor, a band at a time, so it is slow. The game would do the same sums on the graphics card.
 
 ## The rules every ground shares
@@ -49,6 +55,10 @@ It is the look target for Rendering: the rules each pattern follows are written 
 - Growth: a tip runs outward at 1.9 radii a second, each line 30% faster or slower and up to 0.14 s late, so no two tips keep pace. Behind the tip a line widens to its full width over 0.28 radii. Nothing fades in.
 - On screen a line is never thinner than 1 pixel, widened in place. A line under 5% of a pixel (a healthy seam under 30%) is left out whole.
 - Faults: 0 / 1 / 3 from a blow, 3 to 5 radii long for the strong blow and 5 to 8 for the biggest. A fault leaves the rim along the grain of the land and is walked in 90-unit steps, turning up to 17 degrees a step and easing back toward the grain. Every 5 steps it may fork (chance 0.25) at 40 degrees.
+- A slide (the trench a knocked-back body ploughs): half-width 80 / 105.8 / 128 units (56 + 24 x root of energy, the game's own rule), length 700 / 1200 / 1800, depth 24 / 42 / 60. The body covers the length in 0.7 / 1 / 1.3 s, fast at first and slowing to a stop, and every mark beside the trench starts as the body passes it.
+- The trench has a raised edge 25% of its depth high and a heap at the far end 55.00000000000001% high. Its walls take one flat tone for each 0.6 half-widths of its length.
+- A power-up (cracks spreading where a fighter stands): the same radius as a blow, but only a dish 12% as deep with a rim 25% as high, so the fighter is not left in a hole. No faults and no links.
+- A power-up grows in pulses for as long as the fighter charges: every 0.45 s the web runs 0.4 radii further in 0.12 s, then waits. It stops at 1.3 / 1.7 / 2.1 radii.
 - Links: a blow whose rim is within 1.6 times the two radii of an earlier crater is joined to it by a rift, to at most 2 earlier craters.
 
 ## The rules of each ground
@@ -62,16 +72,24 @@ It is the look target for Rendering: the rules each pattern follows are written 
 - Tipped slabs: a slab tips when its own number is under the damage at its middle. Its tone is the tone of a flat slab tilted by up to 6 / 14 / 22 units across its half-length, less far out.
 - Shards: a slab within 1.05 / 1.2 / 1.35 radii breaks across into pieces along up to 1 / 2 / 3 straight lines, each 0.06 s after the last. Each piece tips by itself.
 - A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band 12 units wide beside the lit lip.
+- Beside a slide on this ground: two splits along the trench's edges, 0.95 to 1.25 half-widths out, in pieces 4 half-widths long with gaps up to 35% of a piece.
+- A herringbone of spurs: a pair every 320 units, each spur there 85% of the time, angled 20 to 46 degrees forward and outward, 0.7 to 1.8 half-widths long, kinked once, run out in 0.25 s.
+- A fan of 3 / 5 / 8 cracks where the body stopped, spread 57 degrees each side of its heading, 1.2 to 2.8 half-widths long.
+- Slabs beside a slide tip, and their joints open, out to 2.4 half-widths: the damage is 1 at the trench's edge and 0 there. A tipped slab tilts 70% as far as beside a blow of the same strength.
+- A power-up's web on this ground: the spokes of a blow, starting 0.3 radii out, and rings of straight pieces between them at 0.6, 1 / 0.6, 1, 1.4 / 0.6, 1, 1.4, 1.8 radii, each piece there 90% of the time. Slabs tip half as far as beside a blow and none shatter.
 
 ### Dirt and soil
 
 - Crater radius: 160 / 331.8 / 480 units (160 x root of energy x 1 for this ground). A fighter is 75 units tall.
 - Bowl: depth 22% of the radius, rim crest 7%, wall rings 2 / 3 / 4.
 - Healthy: faint dry-earth polygons about 110 units across, patches of a second tone, grass tufts 5 to 10 units.
-- Break (the data row says no cracks): turned earth out to 1.12 radii with a ragged edge of 9 / 12 / 15 lobes, each 0.16 radii in or out. Two fields join into one shape where their edges come within about 0.6 radii: past its edge a field counts for 1 - distance / 0.6, and the ground is turned where the fields add up to 1.
+- Break (the data row says turned_earth, and soil never cracks from a light blow): turned earth out to 1.12 radii with a ragged edge of 9 / 12 / 15 lobes, each 0.16 radii in or out. Two fields join into one shape where their edges come within about 0.6 radii: past its edge a field counts for 1 - distance / 0.6, and the ground is turned where the fields add up to 1.
 - Thrown earth: 8 / 10 / 12 wedges (6 + 2 x root of energy) from 0.95 to between 1.3 and 2.2 radii, each ending in a point. Clods 4 to 9 units lie from 0.98 to 1.9 radii, thinning outward.
 - From the strong blow up, the polygons between 0.92 radii and the reach (1.25 / 1.5 / 1.8) open as cracks at half width.
 - A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band 12 units wide beside the lit lip.
+- Beside a slide on this ground there are no cracks. The spurs and the fan are wedges of thrown earth instead: a pair every 320 units, each there 70% of the time, 0.9 to 2.2 half-widths long and 0.44 half-widths wide at the root, ending in a point; and 3 / 5 / 8 at the far end.
+- The earth is turned out to 1.45 half-widths from the trench's middle, with an edge that wanders 0.2 half-widths in and out, and it joins other turned earth as blows do.
+- A power-up on soil: turned earth only out to 0.45 radii, and the dry-earth polygons open beyond it at any strength, out to where the pulses have reached. No thrown earth and no clods.
 
 ### Rock
 
@@ -84,16 +102,23 @@ It is the look target for Rendering: the rules each pattern follows are written 
 - A ring of straight pieces between spokes at 1.12 radii from the strong blow up, each piece there 55.00000000000001% of the time. Joints inside the reach (1.25 / 1.5 / 1.8 radii) open at 60% width.
 - Heaved plates: the ground between two spokes from 0.8 to 1.45 radii takes the tone of a plate lifted by up to 6 / 16 / 28 units at its inner edge.
 - A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band 12 units wide beside the lit lip.
+- Beside a slide on this ground: two splits along the trench's edges, 0.95 to 1.25 half-widths out, in pieces 4 half-widths long with gaps up to 35% of a piece.
+- A herringbone of spurs: a pair every 320 units, each spur there 55.00000000000001% of the time, angled 20 to 46 degrees forward and outward, 0.9 to 2.2 half-widths long, kinked once, run out in 0.25 s.
+- A fan of 3 / 5 / 8 cracks where the body stopped, spread 57 degrees each side of its heading, 1.2 to 2.8 half-widths long.
+- A power-up's web on this ground: the spokes of a blow, starting 0.3 radii out, and rings of straight pieces between them at 0.6, 1 / 0.6, 1, 1.4 / 0.6, 1, 1.4, 1.8 radii, each piece there 90% of the time.
 
 ### Sand
 
 - Crater radius: 208 / 431.3 / 624 units (160 x root of energy x 1.3 for this ground). A fighter is 75 units tall.
 - Bowl: depth 15.4% of the radius, rim crest 5.6%, wall rings 2 / 3 / 4.
 - Healthy: ripples 46 units apart across the wind, a lit crest (22% of the spacing) and a shaded lee, wandering by 14 units. Far off they give way to patches.
-- Break (the data row says no cracks): sand never cracks. The ripples are wiped smooth out to 1.08 radii with a scalloped edge of 10 / 13 / 16 lobes, and the wall slumps in 2 / 3 / 4 steps. Smooth patches near each other join as turned earth does on soil.
+- Break (the data row says smoothed_ripples): sand never cracks. The ripples are wiped smooth out to 1.08 radii with a scalloped edge of 10 / 13 / 16 lobes, and the wall slumps in 2 / 3 / 4 steps. Smooth patches near each other join as turned earth does on soil.
 - Round the rim, out to 1.55 radii, the ripples are pushed outward by up to 0.25 radii, so they bend round the crater.
 - Thrown sand: 14 / 18 / 22 pale wedges (10 + 4 x root of energy) from 1 to between 1.4 and 2.6 radii.
 - A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band 12 units wide beside the lit lip. On sand a fault is only that step, with no dark crack.
+- Beside a slide on this ground there are no cracks. The spurs and the fan are wedges of thrown sand instead: a pair every 320 units, each there 60% of the time, 1.1 to 2.6 half-widths long and 0.44 half-widths wide at the root, ending in a point; and 3 / 5 / 8 at the far end.
+- The ripples are wiped smooth out to 1.45 half-widths from the trench's middle and pushed outward, by up to 0.5 half-widths, from there to 2.2.
+- A power-up on sand: smooth out to 0.35 radii, and beyond that the ripples are pressed into rings round the fighter, out to where the pulses have reached. No thrown sand.
 
 ### Ice
 
@@ -105,6 +130,10 @@ It is the look target for Rendering: the rules each pattern follows are written 
 - A crack is white. From 6 units wide it shows dark water down its middle. The biggest blow breaks through: the floor is open water.
 - Floes: the pieces between spokes and rings from 0.45 to 1.25 radii tip by up to 3 / 8 / 14 units.
 - A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band 12 units wide beside the lit lip.
+- Beside a slide on this ground: two splits along the trench's edges, 0.95 to 1.25 half-widths out, in pieces 4 half-widths long with gaps up to 35% of a piece.
+- A herringbone of spurs: a pair every 320 units, each spur there 70% of the time, angled 20 to 46 degrees forward and outward, 1.2 to 2.9 half-widths long, kinked once, run out in 0.25 s.
+- A fan of 3 / 5 / 8 cracks where the body stopped, spread 57 degrees each side of its heading, 1.2 to 2.8 half-widths long.
+- A power-up's web on this ground: the spokes of a blow, starting 0.3 radii out, and rings of straight pieces between them at 0.6, 1 / 0.6, 1, 1.4 / 0.6, 1, 1.4, 1.8 radii, each piece there 90% of the time.
 
 ## For Rendering: where each rule lives in the toy
 
@@ -142,7 +171,7 @@ What a blow has to hand the drawing: its centre, radius, energy, a seed, the kin
 | :--- | :--- |
 | `index.html` | The whole toy: the rules, the drawing and the page, in one file |
 | `check.mjs` | Checks the toy with no browser. `--shots <folder>` also writes pictures of each ground |
-| `stills/` | Ten pictures of the page, taken in headless Chrome through the team's guarded launcher: three strengths on pavement and sand, rock, ice, two fields joined on soil, a chase linked on rock, pavement at fight height painted and with the broken outline, rock with depth off, and rock part-grown from above |
+| `stills/` | Fifteen pictures of the page (11 to 15 are slides and power-ups), taken in headless Chrome through the team's guarded launcher: three strengths on pavement and sand, rock, ice, two fields joined on soil, a chase linked on rock, pavement at fight height painted and with the broken outline, rock with depth off, and rock part-grown from above |
 
     node prototype/ground-toy/check.mjs
 
@@ -150,7 +179,9 @@ Run it after any change to the toy. It reads the rules above out of this page, s
 
 ## Checked
 
-- `check.mjs`: 325 rows pass. It reads the ground about 444,000 times over the growth of fifteen blows (five grounds, three strengths) and compares 4,680 places between the ground itself and two pictures of it from different cameras.
+- `check.mjs`: 677 rows pass. It reads the ground about 444,000 times over the growth of fifteen blows (five grounds, three strengths), about 294,000 times beside fifteen slides and about 893,000 times over fifteen power-ups as they grow, and compares places between the ground itself and pictures of it from two cameras.
 - What the rows hold: a crack outside the bowl never goes away once it is there; part-way through, the cracks reach different distances in different directions; the widest crack grows with the blow; sand never cracks and a light blow never cracks soil; a picture holds a short list of flat tones at every moment; healthy ground is one tone with depth off; a light blow throws no fault, and a fault keeps every piece after twenty more blows; two fields of turned earth join and two craters near each other are linked; the ground factors and style names equal the game's data; every rule on this page is the toy's own wording; the page loads nothing, keeps nothing and reads no clock.
-- Sixteen deliberate breaks of the toy were each caught by a failing row (a ring wiping outward, marks that follow the camera, a crack that goes away, one width for every blow, a gradient, and eleven more).
+- For a slide the rows hold: the trench has the rule's half-width, length and depth; half-way through it is half ploughed, and once dug it never fills back; no crack runs ahead of the body or goes away; soil and sand throw wedges and never crack; a slide throws no fault and no link; pavement slabs beside it tip.
+- For a power-up: the dish is the rule's share of a blow's bowl and never deeper than a quarter of a fighter's height; the web never draws back; it goes out in pulses with waits between; every ring is met in most directions; sand shows rings and no cracks; a power-up throws no fault and is never linked to a blow.
+- Twenty-four deliberate breaks of the toy were each caught by a failing row: the sixteen of the first build (a ring wiping outward, marks that follow the camera, a crack that goes away, a gradient and the rest), and eight for slides and power-ups (a trench that is there at once, one that fills back, sand that cracks beside a slide, a slide with no spurs, a power-up that digs a bowl, runs out in one go, throws faults, or has no rings).
 - Seen in headless Chrome only, at 1400 by 900.

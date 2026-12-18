@@ -51,9 +51,10 @@
       <div class="row" id="kinds"></div>
     </fieldset>
     <fieldset>
-      <legend>The blow</legend>
-      <div class="row" id="blows"></div>
-      <p class="hint">Click the ground to land one. Drag to move along the ground.</p>
+      <legend>What lands, and how hard</legend>
+      <div class="row" id="types"></div>
+      <div class="row" id="blows" style="margin-top:8px"></div>
+      <p class="hint">Click the ground to land one. A slide runs to the right from where you click. Drag to move along the ground.</p>
       <div class="row" style="margin-top:8px">
         <button id="bMid">Land one in the middle</button>
         <button id="bAgain">Play it again</button>
@@ -67,6 +68,8 @@
         <button id="sThree">Three strengths side by side</button>
         <button id="sTwo">Two close together</button>
         <button id="sChase">A chase: four in a line</button>
+        <button id="sSlide">A blow, then the body slides</button>
+        <button id="sPower">A power-up</button>
       </div>
     </fieldset>
     <fieldset>
@@ -141,6 +144,13 @@ var GT = (function () {
              branchEvery: 5, branchChance: 0.25, branchLen: 0.28, branchDeg: 40, stepDown: [0, 10, 22], stepWide: 160, band: 12 },
     link: { within: 1.6, step: 48, sway: 0.16, most: 2 },
     haze: [[5000, 0.2], [9000, 0.4], [16000, 0.6]],
+    /* a slide: the trench a knocked-back body ploughs. Half-width is the game's own rule (sim/world/slide.gd) */
+    slide: { halfBase: 56, halfPerRootE: 24, len: [700, 1200, 1800], depth: [24, 42, 60], time: [0.7, 1, 1.3], rim: 0.25, berm: 0.3,
+             spurStep: 320, spurLen: [0.9, 2.2], spurDeg: [20, 46], spurGrow: 0.25, fan: [3, 5, 8], fanLen: [1.2, 2.8], fanDeg: 57,
+             edgePiece: 4, edgeGap: 0.35, edgeAt: [0.95, 1.25], tipTo: 2.4, field: 1.45, fieldLobe: 0.2, bend: 0.5, bendTo: 2.2, wedge: 0.22 },
+    /* a power-up: cracks spreading where a fighter stands while they charge */
+    power: { dish: 0.12, rim: 0.25, rings: [[0.6, 1], [0.6, 1, 1.4], [0.6, 1, 1.4, 1.8]], step: 0.4, every: 0.45, run: 0.12, ringChance: 0.9,
+             from: 0.3, tilt: 0.5, soilBare: 0.45, sandSmooth: 0.35 },
     facet: [0.62, 0.8, 1, 1.09, 1.18],
     facetAt: [0.36, 0.56, 0.74, 0.86]
   };
@@ -152,17 +162,19 @@ var GT = (function () {
       base: '#8f9197', second: '#84868d', seam: '#6a6c73', throat: '#1d1e23', lip: '#cfd1d6',
       strata: [['#94704d', '#6f4d35', '#45301f'], ['#6e4d31', '#4a3424', '#32241a'], ['#5a4030', '#3e2c20', '#2b1f17']],
       floor: '#2f2219',
+      slideRule: { cracks: 1, chance: 0.85, mul: 0.8 },
       slab: [120, 80], altSlab: 5, tilt: [6, 14, 22],
       spokes: { base: 3, perRootE: 1.5, len: [1.1, 2.2], from: 0.9, wobble: 0.04, seg: 0.22 },
       branch: { chance: [0.2, 0.4, 0.6], deg: [20, 35], len: [0.6, 1.1], at: [0.45, 0.75], second: [0, 0, 0.3] }, shatterWithin: [1.05, 1.2, 1.35], shatterLines: [1, 2, 3], slabsFrom: 0.9
     },
     soil: {
-      name: 'Dirt and soil', row: 'soil', style: 'none',
+      name: 'Dirt and soil', row: 'soil', style: 'turned_earth',
       cls: { radius: 1, depth: 1, rim: 1, steep: 1 },
       base: '#8f7350', second: '#846a49', seam: '#75593c', throat: '#2a1d14', lip: '#b3926c',
       tuft: '#6f8040', bare: '#6c5038', lump: '#624834', thrown: '#5b4330', clod: '#463322',
       strata: [['#94704d', '#6f4d35', '#45301f'], ['#6e4d31', '#4a3424', '#32241a'], ['#5a4030', '#3e2c20', '#2b1f17']],
       floor: '#2f2219',
+      slideRule: { cracks: 0, chance: 0.7, mul: 1 },
       poly: 110, polyFromBlow: 1, bareTo: 1.12, bareLobe: 0.16, join: 0.6, joinShare: 1, lobes: [9, 12, 15],
       rays: { base: 6, perRootE: 2, len: [1.3, 2.2], from: 0.95, half: 0.07 },
       clods: { cell: 26, from: 0.98, to: 1.9, most: 0.5, size: [4, 9] }, lump: [0, 6, 12]
@@ -175,17 +187,18 @@ var GT = (function () {
       floor: '#3b3632',
       spokes: { base: 5, perRootE: 3, len: [0.9, 2.0], from: 0.35, wobble: 0.05, seg: 0.22 },
       branch: { chance: [0.35, 0.6, 0.85], deg: [20, 35], len: [0.6, 1.1], at: [0.45, 0.75], second: [0, 0, 0.5] },
-      ringsAt: [[], [1.12], [1.12]], ringChance: 0.55,
+      slideRule: { cracks: 1, chance: 0.55, mul: 1 }, ringsAt: [[], [1.12], [1.12]], ringChance: 0.55,
       joints: { spacing: 260, cross: 520, deg: 18, wave: 26, opens: 0.5 },
       plates: { from: 0.8, to: 1.45, tilt: [6, 16, 28] }
     },
     sand: {
-      name: 'Sand', row: 'sand', style: 'none',
+      name: 'Sand', row: 'sand', style: 'smoothed_ripples',
       cls: { radius: 1.3, depth: 0.7, rim: 0.8, steep: 0.6 },
       base: '#d6bb85', second: '#d0b47d', crest: '#e7d2a2', lee: '#bfa26e', smooth: '#dfc692', ray: '#efdcb1',
       throat: '#7a6344', lip: '#f1dfb4', seam: '#bfa26e',
       strata: [['#dcc38f', '#c2a673', '#a2875b'], ['#c9ad7a', '#ad9164', '#8d744e'], ['#b59a6b', '#997f57', '#7a6444']],
       floor: '#8f7652',
+      slideRule: { cracks: 0, chance: 0.6, mul: 1.2 },
       ripple: { spacing: 46, deg: 62, wave: 14, crest: 0.22, lee: 0.5, bend: 0.25, bendTo: 1.55 },
       smoothTo: 1.08, smoothLobe: 0.1, join: 0.6, joinShare: 1, lobes: [10, 13, 16],
       rays: { base: 10, perRootE: 4, len: [1.4, 2.6], from: 1.0, half: 0.045 }
@@ -199,7 +212,7 @@ var GT = (function () {
       spokes: { base: 6, perRootE: 4, len: [1.2, 2.6], from: 0.3, wobble: 0.015, seg: 0.3 },
       branch: { chance: [0.2, 0.35, 0.5], deg: [28, 50], len: [0.5, 0.9], at: [0.5, 0.8], second: [0, 0, 0.25] },
       ringsAt: [[0.6], [0.55, 0.95], [0.5, 0.85, 1.2]], ringChance: 0.8,
-      seamCell: 700, core: 6,
+      slideRule: { cracks: 1, chance: 0.7, mul: 1.3 }, seamCell: 700, core: 6,
       plates: { from: 0.45, to: 1.25, tilt: [3, 8, 14] }
     }
   };
@@ -220,16 +233,17 @@ var GT = (function () {
 
   /* ---------- a scene: the kind of ground and the blows that landed ---------- */
   var GRID = 128;
-  function newScene(kind) { return { kind: kind || 'paving', blows: [], marks: [], segs: [], grid: new Map(), hTop: 1, hBot: -1 }; }
+  function newScene(kind) { return { kind: kind || 'paving', blows: [], marks: [], slides: [], infl: [], segs: [], grid: new Map(), hTop: 1, hBot: -1 }; }
   function gkey(cx, cz) { return (cx + 4096) * 8192 + (cz + 4096); }
   function grainAt(k, x, z) {
     var base = (k.joints ? k.joints.deg : (k.ripple ? k.ripple.deg + 90 : 12)) * Math.PI / 180;
     return base + (vnoise2(x / 2500, z / 2500, 91) - 0.5) * 1.0;
   }
-  function addSeg(scene, ax, az, bx, bz, s0, wa, wb, mi, tStart, level) {
+  /* a kept line: it starts at tStart, its tip runs at v units a second, and it reaches full width `taper` units behind the tip */
+  function addSeg(scene, ax, az, bx, bz, wa, wb, tStart, v, taper, level, b) {
     var len = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
     if (len < 0.01) return;
-    var sg = { ax: ax, az: az, bx: bx, bz: bz, s0: s0, len: len, wa: wa, wb: wb, mi: mi, t0: tStart, level: level };
+    var sg = { ax: ax, az: az, bx: bx, bz: bz, len: len, wa: wa, wb: wb, t0: tStart, v: v, taper: taper, level: level, b: b };
     var idx = scene.segs.length; scene.segs.push(sg);
     var pad = RULES.fault.stepWide + 8;
     var x0 = Math.floor((Math.min(ax, bx) - pad) / GRID), x1 = Math.floor((Math.max(ax, bx) + pad) / GRID);
@@ -250,6 +264,8 @@ var GT = (function () {
       w0: RULES.width.base + RULES.width.perRootE * rootE, reach: RULES.reach[blow.b],
       N: 0, sp: null, chords: null, ext: 3.0
     };
+    var PW = RULES.power;
+    if (blow.type === 'power') { m.power = 1; m.D *= PW.dish; m.rimH *= PW.rim; m.ringR = PW.rings[blow.b]; m.reach = m.ringR[m.ringR.length - 1] + 0.3; }
     var G = RULES.grow, i, j;
     var spec = k.spokes || k.rays;
     if (spec) {
@@ -258,6 +274,7 @@ var GT = (function () {
       for (i = 0; i < N; i++) {
         var a = (i + 0.5 + 0.7 * (h01(i, 11, m.seed) - 0.5)) * TAU / N;
         var L = spec.len[0] + (spec.len[1] - spec.len[0]) * h01(i, 12, m.seed);
+        if (m.power) L = m.reach - 0.15 + 0.5 * h01(i, 12, m.seed);
         var s = { a: a, ca: Math.cos(a), sa: Math.sin(a), L: L, off: null, br: null, br2: null,
                   delay: G.delayMax * h01(i, 15, m.seed), speed: 1 + G.speedSpread * (2 * h01(i, 16, m.seed) - 1) };
         if (k.spokes) {
@@ -280,12 +297,12 @@ var GT = (function () {
         }
         m.sp.push(s);
       }
-      if (k.ringsAt) {
-        var rr = k.ringsAt[blow.b]; m.ringR = rr; m.chords = [];
+      if (k.ringsAt || (m.power && k.spokes)) {
+        var rr = m.power ? m.ringR : k.ringsAt[blow.b]; m.ringR = rr; m.chords = [];
         for (i = 0; i < N; i++) {
           var row = [], sA = m.sp[i], sB = m.sp[(i + 1) % N];
           for (j = 0; j < rr.length; j++) {
-            if (h01(i, 30 + j, m.seed) >= k.ringChance) { row.push(null); continue; }
+            if (h01(i, 30 + j, m.seed) >= (m.power ? PW.ringChance : k.ringChance)) { row.push(null); continue; }
             var ra = rr[j] * (1 + 0.1 * (h01(i, 40 + j, m.seed) - 0.5)), rb2 = rr[j] * (1 + 0.1 * (h01((i + 1) % N, 40 + j, m.seed) - 0.5));
             if (sA.L < ra || sB.L < rb2) { row.push(null); continue; }
             var oa = spokeOff(k, sA, ra), ob2 = spokeOff(k, sB, rb2);
@@ -307,7 +324,7 @@ var GT = (function () {
     return s.off[j] + (s.off[j + 1] - s.off[j]) * f;
   }
   function walkFaults(scene, m) {
-    var k = K[scene.kind], F = RULES.fault, n = F.count[m.b], f, i;
+    var k = K[scene.kind], F = RULES.fault, n = m.power ? 0 : F.count[m.b], f, i, fv = RULES.grow.tipSpeed * m.R, ft = RULES.grow.taper * m.R;
     for (f = 0; f < n; f++) {
       var g0 = grainAt(k, m.x, m.z) + (f === 1 ? Math.PI : 0) + (f === 2 ? Math.PI * (0.5 + 0.3 * (h01(f, 60, m.seed) - 0.5)) : 0)
                + (h01(f, 61, m.seed) - 0.5) * 0.5;
@@ -321,7 +338,7 @@ var GT = (function () {
         head += dh * F.follow + (h01(f * 256 + i, 63, m.seed) - 0.5) * 2 * F.turnDeg * Math.PI / 180;
         var nx = x + Math.cos(head) * F.step, nz = z + Math.sin(head) * F.step;
         var wa = m.w0 * 0.9 * (1 - (1 - RULES.width.tipShare) * i / steps), wb = m.w0 * 0.9 * (1 - (1 - RULES.width.tipShare) * (i + 1) / steps);
-        addSeg(scene, x, z, nx, nz, s, wa, wb, m.idx, tS, 0);
+        addSeg(scene, x, z, nx, nz, wa, wb, tS + (s - m.R) / fv, fv, ft, 0, m.b);
         if (i > 0 && i % F.branchEvery === 0 && h01(f * 256 + i, 64, m.seed) < F.branchChance) {
           var sg = h01(f * 256 + i, 65, m.seed) < 0.5 ? -1 : 1, bh = head + sg * F.branchDeg * Math.PI / 180;
           var bsteps = Math.max(2, Math.round((steps - i) * F.branchLen)), bx = nx, bz = nz, bs = s + F.step, q;
@@ -329,7 +346,7 @@ var GT = (function () {
             bh += (h01(f * 256 + i, 70 + q, m.seed) - 0.5) * 2 * F.turnDeg * Math.PI / 180;
             var cx = bx + Math.cos(bh) * F.step, cz = bz + Math.sin(bh) * F.step;
             var w1 = wb * RULES.width.branchShare * (1 - 0.6 * q / bsteps), w2 = wb * RULES.width.branchShare * (1 - 0.6 * (q + 1) / bsteps);
-            addSeg(scene, bx, bz, cx, cz, bs, w1, w2, m.idx, tS, 1);
+            addSeg(scene, bx, bz, cx, cz, w1, w2, tS + (bs - m.R) / fv, fv, ft, 1, m.b);
             bx = cx; bz = cz; bs += F.step;
           }
         }
@@ -339,8 +356,10 @@ var GT = (function () {
   }
   function walkLinks(scene, m) {
     var Lk = RULES.link, cands = [], i;
+    if (m.power) return;
     for (i = 0; i < m.idx; i++) {
-      var o = scene.marks[i], d = Math.sqrt((o.x - m.x) * (o.x - m.x) + (o.z - m.z) * (o.z - m.z));
+      var o = scene.marks[i]; if (o.power) continue;
+      var d = Math.sqrt((o.x - m.x) * (o.x - m.x) + (o.z - m.z) * (o.z - m.z));
       if (d < (o.R + m.R) * Lk.within && d > (o.R + m.R) * 1.02) cands.push([d, i]);
     }
     cands.sort(function (a, b) { return a[0] - b[0]; });
@@ -353,23 +372,100 @@ var GT = (function () {
       for (q = 1; q <= n; q++) {
         var f = q / n, sway = (q === n) ? 0 : (h01(q, 80 + cands[i][1], m.seed) - 0.5) * 2 * Lk.sway * gap * Math.sin(f * Math.PI);
         var qx = sx + (ex - sx) * f - uz * sway, qz = sz + (ez - sz) * f + ux * sway;
-        addSeg(scene, px, pz, qx, qz, s, w, w, m.idx, m.t0 + RULES.grow.faultDelay * 0.5, 2);
+        addSeg(scene, px, pz, qx, qz, w, w, m.t0 + RULES.grow.faultDelay * 0.5 + (s - m.R) / (RULES.grow.tipSpeed * m.R), RULES.grow.tipSpeed * m.R, RULES.grow.taper * m.R, 2, m.b);
         s += Math.sqrt((qx - px) * (qx - px) + (qz - pz) * (qz - pz)); px = qx; pz = qz;
       }
     }
   }
+  function slideFront(s, t) {   /* how far along its path the body has ploughed: fast at first, slowing to a stop */
+    var tau = t - s.t0; if (tau <= 0) return 0; if (tau >= s.T) return s.len;
+    var u = 1 - tau / s.T; return s.len * (1 - u * u);
+  }
+  function slideTime(s, d) { return s.t0 + s.T * (1 - Math.sqrt(1 - clamp(d / s.len, 0, 1))); }
+  var SDi = 0, SDb = 0, SDw = 0;
+  function slideDmg(scene, x, z, t) {   /* how broken the ground is beside a slide, 0 to 1: 1 at the trench's edge, 0 at tipTo half-widths */
+    var sl = scene.slides, best = 0, i, T2 = RULES.slide.tipTo;
+    for (i = 0; i < sl.length; i++) {
+      var s = sl[i]; if (t <= s.t0) continue;
+      var px = x - s.x, pz = z - s.z, al = px * s.dx + pz * s.dz, la = -px * s.dz + pz * s.dx;
+      if (la > T2 * s.hw || la < -T2 * s.hw) continue;
+      var fr = slideFront(s, t); if (al < -s.hw || al > fr + s.hw) continue;
+      var ca = al < 0 ? 0 : (al > fr ? fr : al), ex = al - ca, q = Math.sqrt(ex * ex + la * la) / s.hw;
+      var d = clamp((T2 - q) / (T2 - 1), 0, 1);
+      if (d > best) { best = d; SDi = i; SDb = s.b; SDw = s.w0; }
+    }
+    return best;
+  }
+  function buildSlide(scene, blow, n) {
+    var SL = RULES.slide, k = K[scene.kind], rootE = Math.sqrt(RULES.blows[blow.b].E), ang = blow.ang || 0;
+    var s = { x: blow.x, z: blow.z, dx: Math.cos(ang), dz: Math.sin(ang), len: SL.len[blow.b], hw: SL.halfBase + SL.halfPerRootE * rootE,
+              depth: SL.depth[blow.b], T: SL.time[blow.b], b: blow.b, t0: blow.t0, seed: hash3(Math.round(blow.x), Math.round(blow.z), 5003 + n),
+              w0: RULES.width.base + RULES.width.perRootE * rootE, spurs: 0, fan: 0 };
+    var R = k.slideRule, hw = s.hw, i, side, q, tip = RULES.width.tipShare;
+    function at(a, l) { return [s.x + s.dx * a - s.dz * l, s.z + s.dz * a + s.dx * l]; }
+    function run(a0, l0, dirA, dirL, length, w, tStart, level, id) {   /* one jagged line in two runs, kinked at the middle */
+      var kink = (h01(id, 4, s.seed) - 0.5) * 0.5, mA = a0 + dirA * length * 0.5 - dirL * length * 0.5 * kink, mL = l0 + dirL * length * 0.5 + dirA * length * 0.5 * kink;
+      var eA = a0 + dirA * length, eL = l0 + dirL * length, p0 = at(a0, l0), p1 = at(mA, mL), p2 = at(eA, eL), v = length / SL.spurGrow;
+      addSeg(scene, p0[0], p0[1], p1[0], p1[1], w, w * (1 + tip) / 2, tStart, v, length * 0.4, level, s.b);
+      addSeg(scene, p1[0], p1[1], p2[0], p2[1], w * (1 + tip) / 2, w * tip, tStart + SL.spurGrow * 0.5, v, length * 0.4, level, s.b);
+    }
+    if (R.cracks) {
+      /* two splits along the trench's edges, in pieces with gaps */
+      for (side = -1; side <= 1; side += 2) {
+        var d0 = 0, pc = 0;
+        while (d0 < s.len && pc < 24) {
+          var piece = SL.edgePiece * hw, l1 = Math.min(s.len, d0 + piece * (0.8 + 0.3 * h01(pc, 10 + side, s.seed)));
+          var nseg = Math.max(3, Math.floor((l1 - d0) / Math.max(hw * 0.6, 24))), prev = null, w = s.w0 * 0.7 * (0.8 + 0.5 * h01(pc, 12 + side, s.seed));
+          for (q = 0; q <= nseg; q++) {
+            var a = d0 + (l1 - d0) * q / nseg, l = side * hw * (SL.edgeAt[0] + (SL.edgeAt[1] - SL.edgeAt[0]) * h01(pc * 64 + q, 14 + side, s.seed)), pt = at(a, l);
+            if (prev) addSeg(scene, prev[0], prev[1], pt[0], pt[1], w, w, slideTime(s, prev[2]), s.len / s.T, hw, 3, s.b);
+            prev = [pt[0], pt[1], a];
+          }
+          d0 = l1 + piece * SL.edgeGap * h01(pc, 16 + side, s.seed); pc++;
+        }
+      }
+    }
+    /* a herringbone of spurs: a pair every spurStep, each there by chance, angled forward and outward */
+    var ns = clamp(Math.floor(s.len / SL.spurStep), 1, 60);
+    for (i = 0; i < ns; i++) {
+      var d = (i + 0.5) * s.len / ns;
+      for (side = -1; side <= 1; side += 2) {
+        var id = i * 4 + side + 1;
+        if (h01(id, 1, s.seed) > R.chance) continue;
+        var th = (SL.spurDeg[0] + (SL.spurDeg[1] - SL.spurDeg[0]) * h01(id, 2, s.seed)) * Math.PI / 180;
+        var length = hw * (SL.spurLen[0] + (SL.spurLen[1] - SL.spurLen[0]) * h01(id, 3, s.seed)) * R.mul;
+        run(d, side * hw * 1.05, Math.cos(th), side * Math.sin(th), length, R.cracks ? s.w0 * (0.7 + 0.4 * h01(id, 5, s.seed)) : hw * SL.wedge * 2, slideTime(s, d), R.cracks ? 3 : 4, id);
+        s.spurs++;
+      }
+    }
+    /* a fan where it stopped */
+    for (i = 0; i < SL.fan[s.b]; i++) {
+      var fa = (2 * (i + 0.5) / SL.fan[s.b] - 1 + (h01(i, 6, s.seed) - 0.5) * 0.3) * SL.fanDeg * Math.PI / 180;
+      var fl = hw * (SL.fanLen[0] + (SL.fanLen[1] - SL.fanLen[0]) * h01(i, 7, s.seed));
+      run(s.len + hw * 1.05 * Math.cos(fa), hw * 1.05 * Math.sin(fa), Math.cos(fa), Math.sin(fa), fl, R.cracks ? s.w0 * (0.9 + 0.5 * h01(i, 8, s.seed)) : hw * SL.wedge * 2, s.t0 + s.T, R.cracks ? 3 : 4, 900 + i);
+      s.fan++;
+    }
+    return s;
+  }
   function rebuild(scene) {
-    scene.marks = []; scene.segs = []; scene.grid = new Map(); PCs = null;
+    scene.marks = []; scene.slides = []; scene.infl = []; scene.segs = []; scene.grid = new Map(); PCs = null;
     var top = 1, bot = -1, i;
     for (i = 0; i < scene.blows.length; i++) {
-      var m = buildMark(scene, scene.blows[i], i);
-      scene.marks.push(m); walkFaults(scene, m); walkLinks(scene, m);
+      if (scene.blows[i].type === 'slide') {
+        var sl = buildSlide(scene, scene.blows[i], i); scene.slides.push(sl);
+        scene.infl.push({ x: sl.x + sl.dx * sl.len / 2, z: sl.z + sl.dz * sl.len / 2, R: (sl.len / 2 + 2 * sl.hw) / 1.3 });
+        if (sl.depth * (RULES.slide.rim + RULES.slide.berm) > top) top = sl.depth * (RULES.slide.rim + RULES.slide.berm); if (-sl.depth < bot) bot = -sl.depth;
+        continue;
+      }
+      var m = buildMark(scene, scene.blows[i], scene.marks.length);
+      scene.marks.push(m); scene.infl.push({ x: m.x, z: m.z, R: m.R }); walkFaults(scene, m); walkLinks(scene, m);
       if (m.rimH > top) top = m.rimH; if (-m.D < bot) bot = -m.D;
     }
     scene.hTop = top + 46; scene.hBot = bot - 26;
     return scene;
   }
-  function addBlow(scene, x, z, b, t0) { scene.blows.push({ x: x, z: z, b: b, t0: t0 || 0 }); return rebuild(scene); }
+  /* type: 'blow' (the default), 'slide' (ang: its heading in radians) or 'power' */
+  function addBlow(scene, x, z, b, t0, type, ang) { scene.blows.push({ x: x, z: z, b: b, t0: t0 || 0, type: type || 'blow', ang: ang || 0 }); return rebuild(scene); }
   function setKind(scene, kind) { scene.kind = kind; return rebuild(scene); }
 
   /* ---------- the bowl (the game already draws this as real shape) ---------- */
@@ -388,6 +484,19 @@ var GT = (function () {
       if (u > -1 && u < 1) { var q = 1 - u * u; b += m.rimH * q * q; }
       h += b * open;
     }
+    var sl = scene.slides;
+    for (i = 0; i < sl.length; i++) {
+      var s = sl[i]; if (t <= s.t0) continue;
+      var px = x - s.x, pz = z - s.z, al = px * s.dx + pz * s.dz, la = -px * s.dz + pz * s.dx, lim2 = 1.5 * s.hw;
+      if (la > lim2 || la < -lim2 || al < -lim2 || al > s.len + lim2) continue;
+      var fr = slideFront(s, t), ca = al < 0 ? 0 : (al > fr ? fr : al), ex = al - ca, q2 = Math.sqrt(ex * ex + la * la) / s.hw;
+      if (q2 >= 1.45) continue;
+      var ramp = clamp(0.35 + 0.65 * ca / (2 * s.hw), 0.35, 1), g = 0;
+      if (q2 < 1) g = -s.depth * ramp * (1 - q2 * q2);
+      var u2 = (q2 - 1.12) / 0.3;
+      if (u2 > -1 && u2 < 1) { var w2 = 1 - u2 * u2; g += s.depth * ramp * w2 * w2 * (al > fr ? RULES.slide.rim + RULES.slide.berm : RULES.slide.rim); }
+      h += g;
+    }
     return h;
   }
 
@@ -395,19 +504,27 @@ var GT = (function () {
   var PLon = 0, PLgx = 0, PLgz = 0, PLlift = 0, PLcx = 0, PLcz = 0, PLid = 0;
   var SW = 120, SH = 80;
   var PCs = null, PCi = 0, PCj = 0, PCt = -1, PCn = 0, PCbest = 0, PCbm = null, PCrho = 9;
+  function runOut(m, tau, mul) {   /* radii the break has run after tau seconds. A power-up runs in pulses: a quick run, then a wait */
+    var G = RULES.grow;
+    if (tau <= 0) return 0;
+    if (!m.power) return G.head + tau * G.tipSpeed * mul;
+    var P = RULES.power, n = Math.floor(tau / P.every), f = (tau - n * P.every) / P.run;
+    return P.step * (n + (f < 1 ? f : 1));
+  }
   function tipTime(m, rho, id) {   /* when the break reaches a piece at rho radii */
     var G = RULES.grow;
+    if (m.power) { var P = RULES.power, n = Math.floor(rho / P.step); return m.t0 + G.delayMax * h01(id, 5, m.seed) + n * P.every + (rho / P.step - n) * P.run; }
     return m.t0 + G.delayMax * h01(id, 5, m.seed) + Math.max(0, rho - G.head) / (G.tipSpeed * (1 + G.speedSpread * (2 * h01(id, 6, m.seed) - 1)));
   }
   function damage(m, rho) { return clamp((m.reach - rho) / (m.reach - 0.4), 0, 1); }
   function frontOf(m, t, id) {   /* how far out (in radii) the break has run along the line with this number */
     var G = RULES.grow, tau = t - m.t0 - G.delayMax * h01(id, 5, m.seed);
-    return tau <= 0 ? 0 : G.head + tau * G.tipSpeed * (1 + G.speedSpread * (2 * h01(id, 6, m.seed) - 1));
+    return runOut(m, tau, 1 + G.speedSpread * (2 * h01(id, 6, m.seed) - 1));
   }
   function plateAt(scene, x, z, t) {
     var k = K[scene.kind], ms = scene.marks, i, m, dx, dz, rho;
     PLon = 0; PLgx = 0; PLgz = 0; PLlift = 0; PLid = 0;
-    if (!ms.length) return 0;
+    if (!ms.length && !scene.slides.length) return 0;
     if (scene.kind === 'paving') {
       var j = Math.floor(z / SH), off = (j & 1) ? 0.5 : 0, u = x / SW + off, ci = Math.floor(u);
       var cx = (ci + 0.5 - off) * SW, cz = (j + 0.5) * SH, sid = hash3(ci, j, 101);
@@ -416,19 +533,23 @@ var GT = (function () {
       else {
         for (i = 0; i < ms.length; i++) {
           m = ms[i]; dx = cx - m.x; dz = cz - m.z; rho = Math.sqrt(dx * dx + dz * dz) / m.R;
-          if (rho > m.reach || rho < k.slabsFrom - 0.25) continue;
+          if (rho > m.reach || (!m.power && rho < k.slabsFrom - 0.25)) continue;
           var dm = damage(m, rho);
           if ((sid & 0xffff) / 65536 >= dm) continue;
           if (t < tipTime(m, rho, sid)) continue;
-          var amp = k.tilt[m.b] * clamp((1.5 - rho) / 0.6, 0.25, 1);
+          var amp = k.tilt[m.b] * clamp((1.5 - rho) / 0.6, 0.25, 1) * (m.power ? RULES.power.tilt : 1);
           if (amp > best) { best = amp; bm = m; brho = rho; }
+        }
+        if (scene.slides.length) {   /* slabs beside a slide tip too */
+          var sd = slideDmg(scene, cx, cz, t);
+          if (sd > 0 && (sid & 0xffff) / 65536 < sd && k.tilt[SDb] * 0.7 * sd > best) { best = k.tilt[SDb] * 0.7 * sd; bm = scene.slides[SDi]; brho = 9; }
         }
         PCs = scene; PCi = ci; PCj = j; PCt = t; PCn = ms.length; PCbest = best; PCbm = bm; PCrho = brho;
       }
       if (!bm) return 0;
       /* shards: straight breaks across the slab near the middle of the blow */
       var bits = 0, nl = 0;
-      if (brho < k.shatterWithin[bm.b]) {
+      if (brho < k.shatterWithin[bm.b] && !bm.power) {
         nl = Math.ceil(k.shatterLines[bm.b] * clamp((k.shatterWithin[bm.b] - brho) / 0.4, 0, 1) * (0.5 + 0.5 * h01(sid, 7, 3)));
         for (i = 0; i < nl; i++) {
           if (t < tipTime(bm, brho, sid) + RULES.grow.pop * (i + 1)) break;
@@ -498,8 +619,8 @@ var GT = (function () {
     if (!a) return 0;
     var G = RULES.grow, i;
     for (i = 0; i < a.length; i++) {
-      var s = scene.segs[a[i]], m = scene.marks[s.mi];
-      var grown = (t - s.t0) * G.tipSpeed * m.R - (s.s0 - m.R);   /* how far along this piece the tip has come */
+      var s = scene.segs[a[i]];
+      var grown = (t - s.t0) * s.v;   /* how far along this piece the tip has come */
       if (grown <= 0) continue;
       var ex = s.bx - s.ax, ez = s.bz - s.az, px = x - s.ax, pz = z - s.az;
       var u = clamp((px * ex + pz * ez) / (s.len * s.len), 0, Math.min(1, grown / s.len));
@@ -507,7 +628,7 @@ var GT = (function () {
       if (d < SGd) {
         SGd = d; SGseg = s; SGnx = -ez / s.len; SGnz = ex / s.len; SGside = (px * SGnx + pz * SGnz) >= 0 ? 1 : -1;
         var along = u * s.len, left = grown - along;
-        SGw = (s.wa + (s.wb - s.wa) * u) * clamp(left / (G.taper * m.R), 0.05, 1); SGs = s.s0 + along;
+        SGw = (s.wa + (s.wb - s.wa) * u) * clamp(left / s.taper, 0.05, 1);
       }
     }
     return SGseg ? 1 : 0;
@@ -519,7 +640,7 @@ var GT = (function () {
     if (!carve) return h;
     if (h > -1.5 && plateAt(scene, x, z, t)) h += PLlift + PLgx * (x - PLcx) + PLgz * (z - PLcz);
     if (scene.segs.length && nearSeg(scene, x, z, t) && SGseg.level === 0) {
-      var F = RULES.fault, st = F.stepDown[scene.marks[SGseg.mi].b];
+      var F = RULES.fault, st = F.stepDown[SGseg.b];
       if (SGside > 0 && SGd < F.stepWide) h -= st * (1 - SGd / F.stepWide);
     }
     return h;
@@ -578,9 +699,9 @@ var GT = (function () {
     var N = m.N, k0 = Math.floor(th / (TAU / N)), q, tau = t - m.t0;
     for (q = -1; q <= 1; q++) {
       var s = m.sp[(k0 + q + N) % N];
-      var along = dx * s.ca + dz * s.sa, rs = along / R, front = tau - s.delay <= 0 ? 0 : G.head + (tau - s.delay) * G.tipSpeed * s.speed;
+      var along = dx * s.ca + dz * s.sa, rs = along / R, front = runOut(m, tau - s.delay, s.speed);
       if (front <= 0) continue;
-      var from = k.spokes.from, end = Math.min(s.L, front);
+      var from = m.power ? RULES.power.from : k.spokes.from, end = Math.min(s.L, front);
       if (rs > from && rs < end) {
         var lat = -dx * s.sa + dz * s.ca - spokeOff(k, s, rs);
         var w = m.w0 * (1 - (1 - W.tipShare) * (rs - from) / (s.L - from)) * clamp((front - rs) / G.taper, 0.05, 1);
@@ -603,7 +724,7 @@ var GT = (function () {
         var row = m.chords[(k0 - 1 + g + N) % N], j;
         for (j = 0; j < row.length; j++) {
           var c = row[j]; if (!c) continue;
-          var cf = tau - c.delay <= 0 ? 0 : (G.head + (tau - c.delay) * G.tipSpeed - c.rho) * R; if (cf <= 0) continue;
+          var cf = (runOut(m, tau - c.delay, 1) - c.rho) * R; if (cf <= 0) continue;
           var cx = c.bx - c.ax, cz = c.bz - c.az, cl = Math.sqrt(cx * cx + cz * cz);
           var ppx = dx - c.ax, ppz = dz - c.az, cu = clamp((ppx * cx + ppz * cz) / cl, 0, Math.min(cl, cf));
           var fx = ppx - cx / cl * cu, fz = ppz - cz / cl * cu, cd = Math.sqrt(fx * fx + fz * fz);
@@ -646,11 +767,20 @@ var GT = (function () {
       MI[MC] = i; MDX[MC] = dx; MDZ[MC] = dz; MR[MC] = rho; MC++;
       if (rho < inRho) { inRho = rho; inI = i; }
     }
+    var SLi = -1, SLq = 9, SLal = 0, SLla = 0, sls = scene.slides;
+    for (i = 0; i < sls.length; i++) {
+      var sv = sls[i]; if (t <= sv.t0) continue;
+      var spx = x - sv.x, spz = z - sv.z, sal = spx * sv.dx + spz * sv.dz, sla = -spx * sv.dz + spz * sv.dx, far = 3.2 * sv.hw;
+      if (sla > far || sla < -far || sal < -far || sal > sv.len + far) continue;
+      var sfr = slideFront(sv, t), sca = sal < 0 ? 0 : (sal > sfr ? sfr : sal), sex = sal - sca, sq = Math.sqrt(sex * sex + sla * sla) / sv.hw;
+      if (sq < SLq) { SLq = sq; SLi = i; SLal = sal; SLla = sla; }
+    }
     var c = k.c_base, r = c[0], g = c[1], b = c[2];
-    var inside = (h < -1.5 && inI >= 0 && inRho < 1.02);
+    var inside = (h < -1.5 && inI >= 0 && inRho < 1.02 && !ms[inI].power);
+    var groove = (!inside && h < -1.5 && SLi >= 0 && SLq < 1.05);
     var gx = 0, gz = 0, plate = 0, q, e;
 
-    if (!inside) plate = plateAt(scene, x, z, t);
+    if (!inside && !groove) plate = plateAt(scene, x, z, t);
     if (riser) { gx = rgx; gz = rgz; }
     else {
       if (inI >= 0 && inRho < 1.34) {
@@ -666,13 +796,22 @@ var GT = (function () {
         }
         var fh = bowls(scene, qx0, qz0, t);
         gx = (bowls(scene, qx0 + 1.2, qz0, t) - fh) / 1.2; gz = (bowls(scene, qx0, qz0 + 1.2, t) - fh) / 1.2;
+      } else if (SLi >= 0 && SLq < 1.5) {
+        /* the trench in flat faces: its slope is read once for each short length of it */
+        var ss = sls[SLi], cl = ss.hw * 0.6, sa = (Math.floor(SLal / cl) + 0.5) * cl;
+        var sx0 = ss.x + ss.dx * sa - ss.dz * SLla, sz0 = ss.z + ss.dz * sa + ss.dx * SLla, sh = bowls(scene, sx0, sz0, t);
+        gx = (bowls(scene, sx0 + 1.2, sz0, t) - sh) / 1.2; gz = (bowls(scene, sx0, sz0 + 1.2, t) - sh) / 1.2;
       }
       if (plate) { gx += PLgx; gz += PLgz; }
     }
     var nl = Math.sqrt(gx * gx + 1 + gz * gz), lam = (-gx * SUN[0] + SUN[1] - gz * SUN[2]) / nl;
     var FA = RULES.facetAt, st = lam < FA[0] ? 0 : lam < FA[1] ? 1 : lam < FA[2] ? 2 : lam < FA[3] ? 3 : 4;
 
-    if (inside) {
+    if (groove) {
+      /* a trench: a wall lit or shaded by which way it faces, and a scraped floor */
+      c = (-h > sls[SLi].depth * 0.55) ? k.c_floor : k.c_strata[0][st >= 3 ? 0 : st === 2 ? 1 : 2];
+      r = c[0]; g = c[1]; b = c[2];
+    } else if (inside) {
       /* the bowl: walls in rings by depth, each ring lit or shaded by which way it faces, and a floor */
       m = ms[inI];
       var nb = RULES.rings[m.b], band = Math.min(nb - 1, Math.floor(-h / (m.D / nb * 0.98)));
@@ -709,6 +848,12 @@ var GT = (function () {
             if (MR[q] < fr2) { e = m.w0 * (0.35 + 0.65 * damage(m, MR[q])) * clamp((fr2 - MR[q]) / RULES.grow.taper, 0.05, 1); if (e > wh) wh = e; }
           }
         }
+        if (sls.length) {
+          var sdv = slideDmg(scene, vx, (pj + 0.5) * SH, t);
+          if (sdv > 0 && (idv & 0xffff) / 65536 < sdv * sdv) { e = SDw * (0.35 + 0.65 * sdv); if (e > wv) wv = e; }
+          var sdh = slideDmg(scene, (hseg + 0.5) * SW / 2, hj * SH, t);
+          if (sdh > 0 && (idh & 0xffff) / 65536 < sdh * sdh) { e = SDw * (0.35 + 0.65 * sdh); if (e > wh) wh = e; }
+        }
         if (wv > 0) line(dv, fu < 0.5 ? 1 : -1, 1, 0, wv, 0); else if (depthOn) line(dv, 1, 1, 0, RULES.width.seam, 1);
         if (wh > 0) line(dh, fv < 0.5 ? 1 : -1, 0, 1, wh, 0); else if (depthOn) line(dh, 1, 0, 1, RULES.width.seam, 1);
         /* shard breaks inside a broken slab */
@@ -717,7 +862,7 @@ var GT = (function () {
           for (q = 0; q < MC; q++) {
             m = ms[MI[q]];
             var sdx = cxs - m.x, sdz = czs - m.z, srho = Math.sqrt(sdx * sdx + sdz * sdz) / m.R;
-            if (srho >= k.shatterWithin[m.b]) continue;
+            if (srho >= k.shatterWithin[m.b] || m.power) continue;
             var nls = Math.ceil(k.shatterLines[m.b] * clamp((k.shatterWithin[m.b] - srho) / 0.4, 0, 1) * (0.5 + 0.5 * h01(sid, 7, 3))), li;
             for (li = 0; li < nls; li++) {
               if (t < tipTime(m, srho, sid) + RULES.grow.pop * (li + 1)) break;
@@ -782,10 +927,14 @@ var GT = (function () {
         for (q = 0; q < MC; q++) {
           m = ms[MI[q]];
           var th = Math.atan2(MDZ[q], MDX[q]); if (th < 0) th += TAU;
-          var edge = lobeEdge(m, th, k.bareTo, k.bareLobe, k.lobes[m.b]) * clamp((t - m.t0) / 0.35, 0, 1);
+          var edge = lobeEdge(m, th, m.power ? RULES.power.soilBare : k.bareTo, k.bareLobe, k.lobes[m.b]) * clamp((t - m.t0) / 0.35, 0, 1);
           var f1 = clamp(1 - (MR[q] - edge) / k.join, 0, 1);
           field += f1 >= 1 ? 1 : f1 * k.joinShare; if (f1 > fmax) fmax = f1;
-          if (rayCover(k, m, MDX[q], MDZ[q], MR[q], t)) thrown = 1;
+          if (!m.power && rayCover(k, m, MDX[q], MDZ[q], MR[q], t)) thrown = 1;
+        }
+        if (SLi >= 0) {   /* a furrow: turned earth beside the trench, with a ragged edge */
+          var fq = SLq - RULES.slide.fieldLobe * (2 * vnoise1(SLal / (sls[SLi].hw * 0.8), sls[SLi].seed & 1023) - 1);
+          field += clamp(1 - (fq - RULES.slide.field) / k.join, 0, 1);
         }
         var bare = field >= 1;
         if (!bare && MC) {
@@ -793,7 +942,7 @@ var GT = (function () {
           for (q = 0; q < MC; q++) {
             m = ms[MI[q]];
             var cdx = vAx - m.x, cdz = vAz - m.z, crho = Math.sqrt(cdx * cdx + cdz * cdz) / m.R;
-            if (crho < k.clods.from || crho > k.clods.to) continue;
+            if (m.power || crho < k.clods.from || crho > k.clods.to) continue;
             var dens = k.clods.most * clamp((k.clods.to - crho) / (k.clods.to - k.clods.from), 0, 1);
             var crad = k.clods.size[0] + (k.clods.size[1] - k.clods.size[0]) * ((vIa >>> 8) & 255) / 255;
             if ((vIa & 0xffff) / 65536 < dens && vF1 < crad && crad > 0.5 * Math.sqrt(FX * FZ) && t - m.t0 > 0.12 + (crho - 1) * 0.35) clod = 1;
@@ -803,8 +952,8 @@ var GT = (function () {
         voro(x, z, k.poly, 23);
         var pid = hash3(Math.min(vIa, vIb), Math.max(vIa, vIb), 25) >>> 0, wp = 0;
         for (q = 0; q < MC; q++) {
-          m = ms[MI[q]]; if (m.b < k.polyFromBlow) continue;
-          if (MR[q] > 0.92 && MR[q] < m.reach && (pid & 0xffff) / 65536 < damage(m, MR[q]) + 0.25) {
+          m = ms[MI[q]]; if (m.b < k.polyFromBlow && !m.power) continue;
+          if (MR[q] > (m.power ? RULES.power.soilBare : 0.92) && MR[q] < m.reach && (pid & 0xffff) / 65536 < damage(m, MR[q]) + 0.25) {
             var fr4 = frontOf(m, t, pid);
             if (MR[q] < fr4) { e = m.w0 * 0.5 * clamp((fr4 - MR[q]) / RULES.grow.taper, 0.05, 1); if (e > wp) wp = e; }
           }
@@ -815,22 +964,31 @@ var GT = (function () {
         else if (thrown) { c = k.c_thrown; tuft = 0; altTone = 0; }
         if (tuft) c = k.c_tuft;
       } else if (kind === 'sand') {
-        var Rp = k.ripple, smooth = 0, ray = 0, bend = 0;
+        var Rp = k.ripple, smooth = 0, ray = 0, bend = 0, PWr = -1, PWnx = 1, PWnz = 0;
         for (q = 0; q < MC; q++) {
           m = ms[MI[q]];
           var th2 = Math.atan2(MDZ[q], MDX[q]); if (th2 < 0) th2 += TAU;
-          var ed2 = lobeEdge(m, th2, k.smoothTo, k.smoothLobe, k.lobes[m.b]) * clamp((t - m.t0) / 0.35, 0, 1);
+          var ed2 = lobeEdge(m, th2, m.power ? RULES.power.sandSmooth : k.smoothTo, k.smoothLobe, k.lobes[m.b]) * clamp((t - m.t0) / 0.35, 0, 1);
           var f2 = clamp(1 - (MR[q] - ed2) / k.join, 0, 1);
           smooth += f2 >= 1 ? 1 : f2 * k.joinShare;
-          if (rayCover(k, m, MDX[q], MDZ[q], MR[q], t)) ray = 1;
-          var ub = (MR[q] - k.smoothTo) / (Rp.bendTo - k.smoothTo);
+          if (!m.power && rayCover(k, m, MDX[q], MDZ[q], MR[q], t)) ray = 1;
+          var ub = m.power ? -1 : (MR[q] - k.smoothTo) / (Rp.bendTo - k.smoothTo);
+          if (m.power && MR[q] < m.reach && MR[q] < frontOf(m, t, 7)) {   /* a power-up presses the ripples into rings round the fighter */
+            var pl = Math.sqrt(MDX[q] * MDX[q] + MDZ[q] * MDZ[q]) || 1; PWr = MR[q] * m.R; PWnx = MDX[q] / pl; PWnz = MDZ[q] / pl;
+          }
           if (ub > 0 && ub < 1) bend += m.R * Rp.bend * (1 - ub) * (1 - ub) * clamp((t - m.t0) / 0.35, 0, 1);
+        }
+        if (SLi >= 0) {   /* a furrow in sand: wiped smooth beside it, and the ripples pushed outward a little further out */
+          smooth += clamp(1 - (SLq - RULES.slide.field) / k.join, 0, 1);
+          var sb = (SLq - RULES.slide.field) / (RULES.slide.bendTo - RULES.slide.field);
+          if (sb > 0 && sb < 1) bend += (SLla >= 0 ? 1 : -1) * sls[SLi].hw * RULES.slide.bend * (1 - sb) * (1 - sb);
         }
         if (smooth >= 1) c = k.c_smooth;
         else if (ray) c = k.c_ray;
         else if (depthOn) {
           var ra = Rp.deg * Math.PI / 180, qq = x * Math.cos(ra) + z * Math.sin(ra) + bend + Rp.wave * (2 * vnoise1((-x * Math.sin(ra) + z * Math.cos(ra)) / 300, 61) - 1);
           var fp = foot(Math.cos(ra), Math.sin(ra));
+          if (PWr >= 0) { qq = PWr; fp = foot(PWnx, PWnz); }
           if (Rp.spacing > 2.2 * fp) {
             var ph = qq / Rp.spacing; ph -= Math.floor(ph);
             c = ph < Rp.crest ? k.c_crest : ph < Rp.lee ? k.c_lee : k.c_base;
@@ -844,14 +1002,17 @@ var GT = (function () {
 
     /* faults and links: kept for good, drawn the same way on every kind of ground */
     if (scene.segs.length && nearSeg(scene, x, z, t)) {
-      if (scene.kind === 'sand') {
+      if (SGseg.level === 4) {
+        /* soil and sand do not crack beside a slide: the spurs are wedges of thrown earth or sand */
+        if (SGd < SGw * 0.5 && !groove && !inside && SGw > foot(SGnx, SGnz) * 0.5) { c = scene.kind === 'sand' ? k.c_ray : k.c_thrown; r = c[0]; g = c[1]; b = c[2]; }
+      } else if (scene.kind === 'sand') {
         /* sand does not crack: a fault is a step, a lit band beside a shaded one */
         var fb = Math.max(SGw * 1.6, foot(SGnx, SGnz) * 1.2);
         if (SGd < fb) { c = SGside > 0 ? k.c_lee : k.c_crest; r = c[0]; g = c[1]; b = c[2]; }
       } else {
         line(SGd, SGside, SGnx, SGnz, SGw, 0);
         if (SGseg.level === 0 && !opts.carve && CR < 1 && SGside > 0) {
-          var bw = RULES.fault.band * (scene.marks[SGseg.mi].b === 2 ? 1 : 0.5);
+          var bw = RULES.fault.band * (SGseg.b === 2 ? 1 : 0.5);
           if (SGd < SGw * 0.5 + bw && bw > foot(SGnx, SGnz) * 0.7) { r *= 0.8; g *= 0.8; b *= 0.8; }
         }
       }
@@ -910,12 +1071,12 @@ var GT = (function () {
     if (dy > -1e-5) return 0;
     var t0 = cam.y / -dy, ms = scene.marks;
     HT = t0; HX = cam.x + dx * t0; HZ = cam.z + dz * t0; HH = 0;
-    if (!ms.length) return 1;
+    if (!scene.infl.length) return 1;
     var t1 = (cam.y - scene.hTop) / -dy, t2 = (cam.y - scene.hBot) / -dy;
     var ax = cam.x + dx * t1, az = cam.z + dz * t1, bx = cam.x + dx * t2, bz = cam.z + dz * t2;
     var ex = bx - ax, ez = bz - az, el2 = ex * ex + ez * ez, s0 = 2, s1 = -1, i;
-    for (i = 0; i < ms.length; i++) {
-      var m = ms[i], rad = m.R * (carve ? 1.55 : 1.32), px = ax - m.x, pz = az - m.z;
+    for (i = 0; i < scene.infl.length; i++) {
+      var m = scene.infl[i], rad = m.R * (carve ? 1.55 : 1.32), px = ax - m.x, pz = az - m.z;
       var bb = px * ex + pz * ez, cc = px * px + pz * pz - rad * rad, disc = bb * bb - el2 * cc;
       if (disc <= 0) continue;
       var sq = Math.sqrt(disc), u0 = (-bb - sq) / el2, u1 = (-bb + sq) / el2;
@@ -988,7 +1149,7 @@ var GT = (function () {
           VX = DIR[0] / vl; VZ = DIR[2] / vl; RX = VZ; RZ = -VX;
           FX = d / focal * step; FZ = FX / Math.max(0.02, -DIR[1] / dl);
           var riser = 0, hx = 0, hz = 0;
-          if (carve && scene.marks.length) {
+          if (carve && scene.infl.length) {
             var hc = height(scene, x, z, t, 1), cx2 = (height(scene, x + e, z, t, 1) - hc) / e, cz2 = (height(scene, x, z + e, t, 1) - hc) / e;
             if (cx2 * cx2 + cz2 * cz2 > 2.2) { riser = 1; hx = cx2; hz = cz2; }   /* the upright face of a broken piece */
           }
@@ -1024,11 +1185,12 @@ var GT = (function () {
   function growing(scene, t) {   /* is anything still growing at time t */
     var i, last = 0;
     for (i = 0; i < scene.marks.length; i++) {
-      var m = scene.marks[i], end = m.t0 + 3.2 / RULES.grow.tipSpeed + 0.6;
+      var m = scene.marks[i], end = m.power ? m.t0 + (m.reach / RULES.power.step + 1) * RULES.power.every + 0.5 : m.t0 + 3.2 / RULES.grow.tipSpeed + 0.6;
       if (end > last) last = end;
     }
+    for (i = 0; i < scene.slides.length; i++) { var sl = scene.slides[i]; if (sl.t0 + sl.T + 0.6 > last) last = sl.t0 + sl.T + 0.6; }
     for (i = 0; i < scene.segs.length; i++) {
-      var s = scene.segs[i], mm = scene.marks[s.mi], e2 = s.t0 + (s.s0 + s.len - mm.R) / (RULES.grow.tipSpeed * mm.R) + RULES.grow.taper / RULES.grow.tipSpeed + 0.1;
+      var s = scene.segs[i], e2 = s.t0 + (s.len + s.taper) / s.v + 0.1;
       if (e2 > last) last = e2;
     }
     return t < last ? last : 0;
@@ -1065,17 +1227,33 @@ var GT = (function () {
       out.push('Floes: the pieces between spokes and rings from ' + k.plates.from + ' to ' + k.plates.to + ' radii tip by up to ' + k.plates.tilt.join(' / ') + ' units.');
     } else if (kind === 'soil') {
       out.push('Healthy: faint dry-earth polygons about ' + k.poly + ' units across, patches of a second tone, grass tufts 5 to 10 units.');
-      out.push('Break (the data row says no cracks): turned earth out to ' + k.bareTo + ' radii with a ragged edge of ' + k.lobes.join(' / ') + ' lobes, each ' + k.bareLobe + ' radii in or out. Two fields join into one shape where their edges come within about ' + k.join + ' radii: past its edge a field counts for 1 - distance / ' + k.join + ', and the ground is turned where the fields add up to 1.');
+      out.push('Break (the data row says turned_earth, and soil never cracks from a light blow): turned earth out to ' + k.bareTo + ' radii with a ragged edge of ' + k.lobes.join(' / ') + ' lobes, each ' + k.bareLobe + ' radii in or out. Two fields join into one shape where their edges come within about ' + k.join + ' radii: past its edge a field counts for 1 - distance / ' + k.join + ', and the ground is turned where the fields add up to 1.');
       out.push('Thrown earth: ' + per(function (B, i, e) { return Math.round(k.rays.base + k.rays.perRootE * e); }) + ' wedges (6 + 2 x root of energy) from ' + k.rays.from + ' to between ' + k.rays.len.join(' and ') + ' radii, each ending in a point. Clods ' + k.clods.size.join(' to ') + ' units lie from ' + k.clods.from + ' to ' + k.clods.to + ' radii, thinning outward.');
       out.push('From the strong blow up, the polygons between 0.92 radii and the reach (' + RULES.reach.join(' / ') + ') open as cracks at half width.');
     } else if (kind === 'sand') {
       out.push('Healthy: ripples ' + k.ripple.spacing + ' units apart across the wind, a lit crest (' + k.ripple.crest * 100 + '% of the spacing) and a shaded lee, wandering by ' + k.ripple.wave + ' units. Far off they give way to patches.');
-      out.push('Break (the data row says no cracks): sand never cracks. The ripples are wiped smooth out to ' + k.smoothTo + ' radii with a scalloped edge of ' + k.lobes.join(' / ') + ' lobes, and the wall slumps in ' + RULES.rings.join(' / ') + ' steps. Smooth patches near each other join as turned earth does on soil.');
+      out.push('Break (the data row says smoothed_ripples): sand never cracks. The ripples are wiped smooth out to ' + k.smoothTo + ' radii with a scalloped edge of ' + k.lobes.join(' / ') + ' lobes, and the wall slumps in ' + RULES.rings.join(' / ') + ' steps. Smooth patches near each other join as turned earth does on soil.');
       out.push('Round the rim, out to ' + k.ripple.bendTo + ' radii, the ripples are pushed outward by up to ' + k.ripple.bend + ' radii, so they bend round the crater.');
       out.push('Thrown sand: ' + per(function (B, i, e) { return Math.round(k.rays.base + k.rays.perRootE * e); }) + ' pale wedges (10 + 4 x root of energy) from ' + k.rays.from + ' to between ' + k.rays.len.join(' and ') + ' radii.');
     }
     out.push('Faults: ' + F.count.join(' / ') + ' from a blow, ' + F.lenMin[1] + ' to ' + F.lenMax[1] + ' radii long for the strong blow and ' + F.lenMin[2] + ' to ' + F.lenMax[2] + ' for the biggest. A fault leaves the rim along the grain of the land and is walked in ' + F.step + '-unit steps, turning up to ' + F.turnDeg + ' degrees a step and easing back toward the grain. Every ' + F.branchEvery + ' steps it may fork (chance ' + F.branchChance + ') at ' + F.branchDeg + ' degrees.');
     out.push('A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band ' + F.band + ' units wide beside the lit lip.' + (kind === 'sand' ? ' On sand a fault is only that step, with no dark crack.' : ''));
+    var SL = RULES.slide, PW = RULES.power, R2 = k.slideRule;
+    out.push('A slide (the trench a knocked-back body ploughs): half-width ' + per(function (B, i, e) { return n1(SL.halfBase + SL.halfPerRootE * e); }) + ' units (56 + 24 x root of energy, the game\'s own rule), length ' + SL.len.join(' / ') + ', depth ' + SL.depth.join(' / ') + '. The body covers the length in ' + SL.time.join(' / ') + ' s, fast at first and slowing to a stop, and every mark beside the trench starts as the body passes it.');
+    out.push('The trench has a raised edge ' + SL.rim * 100 + '% of its depth high and a heap at the far end ' + (SL.rim + SL.berm) * 100 + '% high. Its walls take one flat tone for each ' + 0.6 + ' half-widths of its length.');
+    if (R2.cracks) {
+      out.push('Beside a slide on this ground: two splits along the trench\'s edges, ' + SL.edgeAt.join(' to ') + ' half-widths out, in pieces ' + SL.edgePiece + ' half-widths long with gaps up to ' + SL.edgeGap * 100 + '% of a piece.');
+      out.push('A herringbone of spurs: a pair every ' + SL.spurStep + ' units, each spur there ' + R2.chance * 100 + '% of the time, angled ' + SL.spurDeg.join(' to ') + ' degrees forward and outward, ' + n1(SL.spurLen[0] * R2.mul) + ' to ' + n1(SL.spurLen[1] * R2.mul) + ' half-widths long, kinked once, run out in ' + SL.spurGrow + ' s.');
+      out.push('A fan of ' + SL.fan.join(' / ') + ' cracks where the body stopped, spread ' + SL.fanDeg + ' degrees each side of its heading, ' + SL.fanLen.join(' to ') + ' half-widths long.');
+    } else {
+      out.push('Beside a slide on this ground there are no cracks. The spurs and the fan are wedges of thrown ' + (kind === 'sand' ? 'sand' : 'earth') + ' instead: a pair every ' + SL.spurStep + ' units, each there ' + R2.chance * 100 + '% of the time, ' + n1(SL.spurLen[0] * R2.mul) + ' to ' + n1(SL.spurLen[1] * R2.mul) + ' half-widths long and ' + SL.wedge * 2 + ' half-widths wide at the root, ending in a point; and ' + SL.fan.join(' / ') + ' at the far end.');
+      out.push(kind === 'sand' ? 'The ripples are wiped smooth out to ' + SL.field + ' half-widths from the trench\'s middle and pushed outward, by up to ' + SL.bend + ' half-widths, from there to ' + SL.bendTo + '.' : 'The earth is turned out to ' + SL.field + ' half-widths from the trench\'s middle, with an edge that wanders ' + SL.fieldLobe + ' half-widths in and out, and it joins other turned earth as blows do.');
+    }
+    if (kind === 'paving') out.push('Slabs beside a slide tip, and their joints open, out to ' + SL.tipTo + ' half-widths: the damage is 1 at the trench\'s edge and 0 there. A tipped slab tilts 70% as far as beside a blow of the same strength.');
+    out.push('A power-up (cracks spreading where a fighter stands): the same radius as a blow, but only a dish ' + PW.dish * 100 + '% as deep with a rim ' + PW.rim * 100 + '% as high, so the fighter is not left in a hole. No faults and no links.');
+    out.push('A power-up grows in pulses for as long as the fighter charges: every ' + PW.every + ' s the web runs ' + PW.step + ' radii further in ' + PW.run + ' s, then waits. It stops at ' + PW.rings.map(function (r) { return n1(r[r.length - 1] + 0.3); }).join(' / ') + ' radii.');
+    if (k.spokes) out.push('A power-up\'s web on this ground: the spokes of a blow, starting ' + PW.from + ' radii out, and rings of straight pieces between them at ' + PW.rings.map(function (r) { return r.join(', '); }).join(' / ') + ' radii, each piece there ' + PW.ringChance * 100 + '% of the time.' + (kind === 'paving' ? ' Slabs tip half as far as beside a blow and none shatter.' : ''));
+    else out.push(kind === 'sand' ? 'A power-up on sand: smooth out to ' + PW.sandSmooth + ' radii, and beyond that the ripples are pressed into rings round the fighter, out to where the pulses have reached. No thrown sand.' : 'A power-up on soil: turned earth only out to ' + PW.soilBare + ' radii, and the dry-earth polygons open beyond it at any strength, out to where the pulses have reached. No thrown earth and no clods.');
     out.push('Links: a blow whose rim is within ' + RULES.link.within + ' times the two radii of an earlier crater is joined to it by a rift, to at most ' + RULES.link.most + ' earlier craters.');
     return out;
   }
@@ -1084,7 +1262,7 @@ var GT = (function () {
     RULES: RULES, K: K, KINDS: KINDS, hash3: hash3, h01: h01,
     newScene: newScene, addBlow: addBlow, setKind: setKind, rebuild: rebuild,
     bowls: bowls, height: height, sample: sample, camera: camera, render: render, pick: pick, project: project,
-    post: post, growing: growing, describe: describe
+    post: post, growing: growing, describe: describe, slideFront: slideFront
   };
 })();
 </script>
@@ -1095,7 +1273,7 @@ var GT = (function () {
   var W = 960, H = 540, cv = $('c'), ctx = cv.getContext('2d');
   var img = ctx.createImageData(W, H), buf = img.data;
   var S = {
-    scene: GT.newScene('paving'), blow: 1, t: 0, playing: false, slow: false,
+    scene: GT.newScene('paving'), blow: 1, type: 'blow', t: 0, playing: false, slow: false,
     view: { tx: 0, tz: 0, dist: 1500, elev: 0.42, yaw: 0 },
     opts: { depth: 1, carve: 0, soft: 0 }, post: true,
     dirty: 2, row: 0, last: 0
@@ -1106,7 +1284,7 @@ var GT = (function () {
   function mark() { S.dirty = 2; S.row = 0; }
   function say() {
     var k = GT.K[S.scene.kind].name, n = S.scene.blows.length, busy = S.playing ? 'The cracks are running.' : (S.dirty ? 'Drawing.' : 'Still.');
-    $('say').textContent = k + '. ' + (n === 0 ? 'No blows yet.' : n === 1 ? 'One blow.' : n + ' blows.') + ' ' + busy;
+    $('say').textContent = k + '. ' + (n === 0 ? 'Nothing has landed yet.' : n === 1 ? 'One mark.' : n + ' marks.') + ' ' + busy;
   }
   function pressed(boxId, value) {
     Array.prototype.forEach.call($(boxId).children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(value) ? 'true' : 'false'); });
@@ -1120,7 +1298,8 @@ var GT = (function () {
   }
   function setKind(k) { GT.setKind(S.scene, k); pressed('kinds', k); rules(); mark(); }
   function setBlow(b) { S.blow = b; pressed('blows', b); }
-  function land(x, z, b, at) { GT.addBlow(S.scene, x, z, b, at === undefined ? S.t : at); S.playing = true; mark(); }
+  function setType(ty) { S.type = ty; pressed('types', ty); }
+  function land(x, z, b, at) { GT.addBlow(S.scene, x, z, b, at === undefined ? S.t : at, S.type, 0); S.playing = true; mark(); }
   function clear() { S.scene.blows = []; GT.rebuild(S.scene); S.t = 0; S.playing = false; mark(); }
   function again() {
     if (!S.scene.blows.length) return;
@@ -1134,12 +1313,14 @@ var GT = (function () {
     if (name === 'three') { v.tx = 0; v.tz = 300; v.dist = 2600; v.elev = 0.3; v.yaw = 0; [[-900, 300, 0], [-150, 300, 1], [900, 500, 2]].forEach(function (b) { S.scene.blows.push({ x: b[0], z: b[1], b: b[2], t0: 0 }); }); }
     if (name === 'two') { v.tx = 0; v.tz = 0; v.dist = 1700; v.elev = 0.5; v.yaw = 0; S.scene.blows.push({ x: -270, z: 0, b: 1, t0: 0 }, { x: 290, z: 60, b: 1, t0: 0.6 }); }
     if (name === 'chase') { v.tx = 0; v.tz = 80; v.dist = 2800; v.elev = 0.34; v.yaw = 0; [[-1100, 200], [-420, 60], [300, 120], [1000, -40]].forEach(function (b, i) { S.scene.blows.push({ x: b[0], z: b[1], b: 1, t0: i * 0.45 }); }); }
-    if (name === 'one') { v.tx = 0; v.tz = 0; S.scene.blows.push({ x: 0, z: 0, b: S.blow, t0: 0 }); }
+    if (name === 'one') { v.tx = 0; v.tz = 0; S.scene.blows.push({ x: S.type === 'slide' ? -500 : 0, z: 0, b: S.blow, t0: 0, type: S.type, ang: 0 }); }
+    if (name === 'slide') { v.tx = 150; v.tz = 0; v.dist = 2700; v.elev = 0.45; v.yaw = 0; S.scene.blows.push({ x: -700, z: 0, b: 1, t0: 0 }, { x: -330, z: 40, b: 1, t0: 0.25, type: 'slide', ang: 0.1 }); }
+    if (name === 'power') { v.tx = 0; v.tz = 0; v.dist = 1700; v.elev = 0.55; v.yaw = 0; S.scene.blows.push({ x: 0, z: 0, b: S.blow, t0: 0, type: 'power', ang: 0 }); }
     GT.rebuild(S.scene); S.playing = true; sliders(); mark();
   }
   function postAt() {
-    var m = S.scene.marks[0];
-    return m ? [m.x - m.R * 1.5, m.z] : [S.view.tx - 200, S.view.tz];
+    var m = S.scene.marks[0], sl = S.scene.slides[0];
+    return m ? [m.x - m.R * 1.5, m.z] : sl ? [sl.x - sl.hw * 2.2, sl.z] : [S.view.tx - 200, S.view.tz];
   }
   function frame(ts) {
     var dt = S.last ? Math.min(0.1, (ts - S.last) / 1000) : 0; S.last = ts;
@@ -1177,6 +1358,12 @@ var GT = (function () {
     var b = document.createElement('button'); b.textContent = B.name + ' (tier ' + B.tier + ')'; b.dataset.v = String(i);
     b.addEventListener('click', function () { setBlow(i); }); $('blows').appendChild(b);
   });
+  [['blow', 'A blow'], ['slide', 'A slide'], ['power', 'A power-up']].forEach(function (ty) {
+    var b = document.createElement('button'); b.textContent = ty[1]; b.dataset.v = ty[0];
+    b.addEventListener('click', function () { setType(ty[0]); }); $('types').appendChild(b);
+  });
+  $('sSlide').addEventListener('click', function () { preset('slide'); });
+  $('sPower').addEventListener('click', function () { preset('power'); });
   $('bMid').addEventListener('click', function () { land(S.view.tx, S.view.tz, S.blow); });
   $('bAgain').addEventListener('click', again);
   $('bClear').addEventListener('click', clear);
@@ -1221,12 +1408,12 @@ var GT = (function () {
   });
   cv.addEventListener('pointercancel', function () { drag = null; });
 
-  setBlow(1); pressed('kinds', 'paving'); rules(); sliders(); preset('one'); S.t = 99; S.playing = false; mark();
+  setBlow(1); setType('blow'); pressed('kinds', 'paving'); rules(); sliders(); preset('one'); S.t = 99; S.playing = false; mark();
   requestAnimationFrame(frame);
 
   /* for the team's checks and stills */
   window.__ground = {
-    state: S, kind: setKind, blow: setBlow, land: land, clear: clear, again: again, preset: preset,
+    state: S, kind: setKind, blow: setBlow, type: setType, land: land, clear: clear, again: again, preset: preset,
     look: function (o) { for (var n in o) { if (n === 'post') S.post = !!o[n]; else S.opts[n] = o[n] ? 1 : 0; } $('kDepth').checked = !!S.opts.depth; $('kCarve').checked = !!S.opts.carve; $('kSoft').checked = !!S.opts.soft; $('kPost').checked = S.post; mark(); },
     view: function (o) { for (var n in o) S.view[n] = o[n]; sliders(); mark(); },
     at: function (t) { S.t = t; S.playing = false; mark(); },

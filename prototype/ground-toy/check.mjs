@@ -17,7 +17,7 @@ let fails = 0, rows = 0;
 function ok(cond, what) { rows++; if (!cond) { fails++; console.log('FAIL ' + what); } }
 const key = (c) => c[0] << 16 | c[1] << 8 | c[2];
 const ON = { depth: 1, carve: 0, soft: 0 };
-function scene(kind, blows) { const s = GT.newScene(kind); for (const b of blows) GT.addBlow(s, b[0], b[1], b[2], b[3] || 0); return s; }
+function scene(kind, blows) { const s = GT.newScene(kind); for (const b of blows) GT.addBlow(s, b[0], b[1], b[2], b[3] || 0, b[4], b[5]); return s; }
 
 // 1. the page: nothing loaded, nothing kept, nothing read about the machine
 const BANNED = ['new Date', 'Math.random', 'localStorage', 'sessionStorage', 'fetch(', 'XMLHttpRequest', 'navigator.', 'location.', 'url(', 'http:', 'https:',
@@ -88,7 +88,7 @@ for (const kind of GT.KINDS) {
     ok(never === 0, kind + ' blow ' + b + ': ' + never + ' cracked points outside the bowl stopped being cracked later');
     if (kind === 'sand') ok(cracked === 0 || s.segs.length > 0 && cracked === 0, 'sand blow ' + b + ': sand cracked (' + cracked + ' points)');
     if (kind === 'soil' && b === 0) ok(cracked === 0, 'soil, light blow: it cracked, and the rule is turned earth only');
-    if (k.style !== 'none') {
+    if (k.spokes) {   // the three grounds that crack
       ok(cracked > 20, kind + ' blow ' + b + ': hardly any cracks (' + cracked + ' points)');
       // 5. tips advance, each at its own pace: part-way through, the reach differs a lot from one direction to the next
       const live = binsMid.filter((v) => v > 0);
@@ -165,6 +165,122 @@ for (const kind of GT.KINDS) {
   const chase = scene('paving', [[-1100, 200, 1, 0], [-420, 60, 1, 0.45], [300, 120, 1, 0.9], [1000, -40, 1, 1.35]]);
   ok(chase.segs.filter((g) => g.level === 2).length >= 6, 'a chase of four craters is not linked into a rift');
 }
+// 11b. a slide: the trench a knocked-back body ploughs
+let slideReads = 0, powerReads = 0;
+for (const kind of GT.KINDS) {
+  const k = GT.K[kind], SL = GT.RULES.slide;
+  for (let b = 0; b < 3; b++) {
+    const s = scene(kind, [[0, 0, b, 0, 'slide', 0]]), sl = s.slides[0], rootE = Math.sqrt(GT.RULES.blows[b].E), tag = kind + ' slide ' + b + ': ';
+    ok(Math.abs(sl.hw - (56 + 24 * rootE)) < 1e-9 && sl.len === SL.len[b] && sl.depth === SL.depth[b], tag + 'its half-width, length or depth is not the rule\'s');
+    ok(Math.abs(GT.bowls(s, sl.len / 2, 0, 99) + sl.depth) < 1e-6, tag + 'the trench is ' + (-GT.bowls(s, sl.len / 2, 0, 99)).toFixed(1) + ' deep at its middle, not ' + sl.depth);
+    ok(GT.bowls(s, sl.len / 2, sl.hw * 5, 99) === 0 && GT.bowls(s, sl.len + sl.hw * 4, 0, 99) === 0 && GT.bowls(s, -sl.hw * 4, 0, 99) === 0, tag + 'the ground is moved away from the trench');
+    // the body ploughs it: part-way through, the far end is untouched and the near end is dug; nothing ever fills back in
+    ok(GT.bowls(s, sl.len * 0.95, 0, sl.T / 2) === 0 && GT.bowls(s, sl.len * 0.3, 0, sl.T / 2) < -1, tag + 'half-way through, the trench is not half ploughed');
+    let refill = 0;   // the heap ahead of the body may lift a place before it is dug; once dug it stays dug
+    for (let i = 1; i < 20; i++) { let last = 0; for (let t = 0.05; t <= sl.T + 0.4; t += 0.05) { const h = GT.bowls(s, sl.len * i / 20, 0, t); if (last < -1 && h > last + 1e-9) refill++; last = Math.min(last, h); } }
+    ok(refill === 0, tag + 'the trench got shallower again in ' + refill + ' readings');
+    ok(s.segs.every((g) => g.level === 3 || g.level === 4), tag + 'a slide threw a fault or a link');
+    ok(sl.fan === SL.fan[b] && sl.spurs <= 2 * Math.floor(sl.len / SL.spurStep) && (b === 0 || sl.spurs > 0), tag + sl.spurs + ' spurs and a fan of ' + sl.fan);
+    ok(s.segs.every((g) => g.t0 >= 0 && g.t0 <= sl.T + SL.spurGrow), tag + 'a mark beside the trench starts before the slide or long after it');
+    // read the ground beside the trench over time
+    const pts = [], fat = sl.hw * 0.12;
+    for (let j = 0; j < 40; j++) for (let i = 0; i < 70; i++) pts.push([-sl.hw * 3 + (sl.len + sl.hw * 7) * i / 69 + 0.31, (j / 39 - 0.5) * sl.hw * 8 + 0.17]);
+    const thrown = new Set([k.c_thrown, k.c_ray].filter(Boolean).map((c) => c[0] << 16 | c[1] << 8 | c[2]));
+    let prev = null, gone = 0, cracked = 0, early = 0, lateEnd = 0, wedges = 0, wedgesAtStart = 0;
+    for (const t of [0.02, sl.T * 0.25, sl.T * 0.5, sl.T * 0.75, sl.T, sl.T + 0.3, 99]) {
+      const now = pts.map((p) => GT.sample(s, p[0], p[1], t, ON, fat));
+      slideReads += pts.length;
+      if (prev) now.forEach((q, i) => { if (prev[i].crack && !q.crack && q.height > -1) gone++; });
+      now.forEach((q, i) => {
+        if (t === sl.T * 0.5 && q.crack && pts[i][0] > GT.slideFront(sl, t) + sl.hw * 3.2) early++;
+        if (t === 99 && q.crack) { cracked++; if (pts[i][0] > sl.len * 0.8) lateEnd++; }
+        const c = q.colour[0] << 16 | q.colour[1] << 8 | q.colour[2];
+        if (thrown.has(c)) { if (t === 99) wedges++; if (t === 0.02) wedgesAtStart++; }
+      });
+      prev = now;
+    }
+    ok(gone === 0, tag + gone + ' cracked points beside the trench stopped being cracked');
+    if (k.slideRule.cracks) {
+      ok(cracked > 30 && lateEnd > 0, tag + 'hardly any cracks beside the trench (' + cracked + ', ' + lateEnd + ' near its end)');
+      ok(early === 0, tag + early + ' cracks ran ahead of the body');
+    } else {
+      ok(cracked === 0, tag + 'this ground cracked beside a slide (' + cracked + ' points); it should throw ' + (kind === 'sand' ? 'sand' : 'earth'));
+      ok(wedges > 10 && wedgesAtStart === 0, tag + wedges + ' points of thrown ' + (kind === 'sand' ? 'sand' : 'earth') + ' (' + wedgesAtStart + ' before the body moved)');
+    }
+    if (kind === 'paving') {
+      let tipped = 0;
+      for (let i = 0; i < 200; i++) { const x = sl.len * (0.1 + 0.8 * (i % 20) / 19), z = sl.hw * (1.15 + 0.4 * Math.floor(i / 20) / 9) * (i % 2 ? 1 : -1); if (Math.abs(GT.height(s, x, z, 99, 1) - GT.bowls(s, x, z, 99)) > 0.5) tipped++; }
+      ok(tipped > (b === 0 ? 0 : 10), tag + 'no slab beside the trench tipped (' + tipped + ' of 200 places moved)');
+    }
+  }
+  // 11c. a power-up: cracks spreading where a fighter stands
+  const PW = GT.RULES.power;
+  for (let b = 0; b < 3; b++) {
+    const s = scene(kind, [[0, 0, b, 0, 'power']]), m = s.marks[0], tag = kind + ' power-up ' + b + ': ';
+    const blowDeep = GT.RULES.depthShare * m.R * k.cls.depth;
+    ok(Math.abs(-GT.bowls(s, 0, 0, 99) - blowDeep * PW.dish) < 1e-6, tag + 'the dish is ' + (-GT.bowls(s, 0, 0, 99)).toFixed(1) + ' deep; a blow\'s bowl would be ' + blowDeep.toFixed(1) + ' and the rule is ' + PW.dish * 100 + '% of it');
+    ok(-GT.bowls(s, 0, 0, 99) < 75 / 4, tag + 'the dish is ' + (-GT.bowls(s, 0, 0, 99)).toFixed(1) + ' units deep, over a quarter of a fighter\'s height: the fighter is left standing in a hole');
+    ok(s.segs.length === 0, tag + 'a power-up threw a fault or a link');
+    const lines = 24, radii = 48, fat = m.R * 0.06, reachAt = [], final = [];
+    let cracksEver = 0, shrank = 0, lastReach = 0;
+    for (let t = 0.03; t <= m.reach / PW.step * PW.every + 1.2; t += 0.06) {
+      let far = 0, any = 0;
+      for (let a = 0; a < lines; a++) for (let q = 1; q <= radii; q++) {
+        const rho = (m.reach + 0.5) * q / radii, th = a / lines * Math.PI * 2 + 0.07;
+        if (GT.sample(s, Math.cos(th) * rho * m.R, Math.sin(th) * rho * m.R, t, ON, fat).crack) { any++; if (rho > far) far = rho; }
+      }
+      powerReads += lines * radii;
+      if (far < lastReach - 1e-9) shrank++;
+      lastReach = Math.max(lastReach, far); reachAt.push(far); cracksEver = Math.max(cracksEver, any);
+    }
+    ok(shrank === 0, tag + 'the web drew back ' + shrank + ' times');
+    if (kind === 'sand') {
+      ok(cracksEver === 0, tag + 'sand cracked under a power-up');
+      // the ripples are pressed into rings: all the way round at one distance, the sand is one tone
+      let tones = new Set();
+      for (let a = 0; a < 80; a++) { const th = a / 80 * Math.PI * 2, c = GT.sample(s, Math.cos(th) * m.R * 0.8, Math.sin(th) * m.R * 0.8, 99, ON).colour; tones.add(c[0] << 16 | c[1] << 8 | c[2]); }
+      ok(tones.size === 1, tag + 'round a circle inside the web the sand shows ' + tones.size + ' tones, so the ripples are not rings');
+    } else {
+      ok(cracksEver > 20, tag + 'hardly any cracks (' + cracksEver + ')');
+      // pulses: the reach climbs in steps and waits between them
+      let waits = 0, run = 1;
+      for (let i = 1; i < reachAt.length; i++) {
+        if (Math.abs(reachAt[i] - reachAt[i - 1]) < 1e-9 && reachAt[i] > 0 && reachAt[i] < lastReach - 0.05) { run++; if (run === 3) waits++; } else run = 1;
+      }
+      ok(waits >= 2, tag + 'the web ran out in one go (' + waits + ' waits), not in pulses');
+      ok(lastReach > m.reach - 0.75 && lastReach <= m.reach + 0.55, tag + 'the web reached ' + lastReach.toFixed(2) + ' radii; the rule stops it near ' + m.reach.toFixed(2));
+    }
+    if (k.spokes) {
+      ok(m.ringR.length === PW.rings[b].length, tag + 'the wrong number of rings');
+      // a ring is straight pieces between spokes, so it sags inward between them
+      for (const ring of PW.rings[b]) {
+        let met = 0;
+        for (let a = 0; a < 48; a++) { const th = a / 48 * Math.PI * 2 + 0.05; let hit = 0; for (let d = -(ring * (1 - Math.cos(Math.PI / m.N)) + 0.1); d <= 0.1; d += 0.015) if (GT.sample(s, Math.cos(th) * (ring + d) * m.R, Math.sin(th) * (ring + d) * m.R, 99, ON, m.R * 0.02).crack) hit = 1; met += hit; }
+        ok(met >= 28, tag + 'the ring at ' + ring + ' radii is met in only ' + met + ' of 48 directions');
+      }
+    }
+  }
+  // a power-up beside a blow is not linked to it
+  ok(!scene(kind, [[0, 0, 1, 0], [520, 0, 1, 0, 'power']]).segs.some((g) => g.level === 2) && !scene(kind, [[0, 0, 1, 0, 'power'], [520, 0, 1, 0]]).segs.some((g) => g.level === 2), kind + ': a power-up and a blow near each other are linked by a rift');
+}
+// a slide is fixed to the ground like everything else: the same place, the same colour, from two cameras
+{
+  const s = scene('rock', [[-300, 0, 1, 0, 'slide', 0.2]]);
+  for (const view of [MID, TURNED]) {
+    const W = 480, H = 270, cam = GT.camera(view), buf = new Uint8ClampedArray(W * H * 4);
+    GT.render(s, cam, buf, W, H, 99, ON, 0, H, 1);
+    let same = 0, n = 0;
+    for (let i = 0; i < 900; i++) {
+      const x = -700 + (i % 30) * 60 + 7, z = -500 + Math.floor(i / 30) * 34 + 3, q = GT.sample(s, x, z, 99, ON);
+      if (q.crack || q.lip || q.seam || q.height !== 0) continue;
+      const pr = GT.project(cam, x, 0, z, W, H);
+      if (!pr || pr[0] < 2 || pr[0] > W - 3 || pr[1] < 2 || pr[1] > H - 3) continue;
+      const o = (Math.floor(pr[1]) * W + Math.floor(pr[0])) * 4;
+      n++; if (Math.abs(buf[o] - q.colour[0]) <= 1 && Math.abs(buf[o + 1] - q.colour[1]) <= 1 && Math.abs(buf[o + 2] - q.colour[2]) <= 1) same++;
+    }
+    ok(n > 60 && same / n > 0.8, 'beside a slide, only ' + same + ' of ' + n + ' places have the ground\'s own colour in the picture');
+  }
+}
 // 12. the same picture twice
 {
   const s = scene('rock', [[0, 0, 2]]), a = small(s, MID, 0.6, ON), b = small(scene('rock', [[0, 0, 2]]), MID, 0.6, ON);
@@ -199,5 +315,6 @@ if (si > 0 && process.argv[si + 1]) {
 }
 
 console.log(fails ? fails + ' of ' + rows + ' checks FAILED' : 'all ' + rows + ' checks passed');
+console.log('slides and power-ups: ' + slideReads + ' readings beside fifteen slides, ' + powerReads + ' readings of fifteen power-ups as they grow');
 console.log('five grounds, three blows each: ' + grown + ' readings of the ground over time, ' + seen + ' places compared between the ground and two pictures of it, ' + widths + ' crack widths measured');
 process.exit(fails ? 1 : 0);
