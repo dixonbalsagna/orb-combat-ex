@@ -1,0 +1,40 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index a2d68c2..5165e0e 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -10575,6 +10575,16 @@ func _crack_follow() -> void:
+ 		var wx: float = SimWrap.wrap(cs.x + q.x)
+ 		worst = maxf(worst, absf(q.y - clampf(ground.ground_at(S, wx, q.z), WorldTerrain.groundY(S, wx) - VfxLook.CRACK_DOWN_MAX, WorldTerrain.groundY(S, wx) + VfxLook.CRACK_UP_MAX)))
+ 	_check(moved and cs.mesh != m0 and h.crack_relays == 1 and worst <= VfxLook.CRACK_STALE, "a later dig across a set lays it again on the new ground (off by %.1f at most)" % worst)
++	# Rendering's GROUND_CRACKS: while it is on, no crack sets are built or drawn; off keeps today's
++	var hg := VfxHub.new()
++	hg.cracks_enabled = true
++	_check(hg.cracks_enabled and not hg.ground_cracks, "the strips are on as the game asks while the ground draws none of its own")
++	hg.ground_cracks = true
++	_check(not hg.cracks_enabled, "with the ground's own cracks on, the strips are off for every reader")
++	hg.cracks_enabled = true      # a developer key (F6) presses them on
++	_check(not hg.cracks_enabled, "and a key cannot bring them back")
++	hg.ground_cracks = false
++	_check(hg.cracks_enabled, "with the ground's own cracks off again, what the game asked for is back")
+ 
+ 
+ ## A set stays on its place on the planet when the line turns: the inverse of the strip's place, and the way its local axes turn, on a made-up line.
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index a6e404c..2961331 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -50,7 +50,13 @@ var reduced_motion: bool = false:   # the player's option (main sets it every fr
+ 	set(v):
+ 		reduced_motion = v or force_reduced
+ 		_tell_register()
+-var cracks_enabled: bool = VfxLook.CRACKS_DEFAULT   # ground cracks: off in the live build until they are approved
++var ground_cracks: bool = false   # Rendering's GROUND_CRACKS (docs/rendering/ground-b-plan.md): the ground draws its own cracks, so this hub's crack sets are not built and not drawn. Off keeps today's. Rendering sets it: `host.vfx.ground_cracks = RenderLook.GROUND_CRACKS`
++var _cracks_asked: bool = VfxLook.CRACKS_DEFAULT
++var cracks_enabled: bool:   # ground cracks: off in the live build until they are approved; never on while ground_cracks is (every reader, the F6 key included, sees it off)
++	get:
++		return _cracks_asked and not ground_cracks
++	set(v):
++		_cracks_asked = v
+ var destruction_enabled: bool = VfxLook.DESTRUCTION_DEFAULT   # shrapnel, collapse dust and holes: off in the live build until approved
+ var embers_enabled: bool = VfxLook.EMBERS_DEFAULT   # scorch embers by beam variant: off until Rendering stops drawing its own
+ var sheet_splash_enabled: bool = true               # with World's floor on a body meeting the water is drawn as a landing on the sheet (water.slap), not a plunge; with the floor off nothing changes

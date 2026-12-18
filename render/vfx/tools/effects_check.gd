@@ -10674,6 +10674,16 @@ func _crack_follow() -> void:
 		var wx: float = SimWrap.wrap(cs.x + q.x)
 		worst = maxf(worst, absf(q.y - clampf(ground.ground_at(S, wx, q.z), WorldTerrain.groundY(S, wx) - VfxLook.CRACK_DOWN_MAX, WorldTerrain.groundY(S, wx) + VfxLook.CRACK_UP_MAX)))
 	_check(moved and cs.mesh != m0 and h.crack_relays == 1 and worst <= VfxLook.CRACK_STALE, "a later dig across a set lays it again on the new ground (off by %.1f at most)" % worst)
+	# Rendering's GROUND_CRACKS: while it is on, no crack sets are built or drawn; off keeps today's
+	var hg := VfxHub.new()
+	hg.cracks_enabled = true
+	_check(hg.cracks_enabled and not hg.ground_cracks, "the strips are on as the game asks while the ground draws none of its own")
+	hg.ground_cracks = true
+	_check(not hg.cracks_enabled, "with the ground's own cracks on, the strips are off for every reader")
+	hg.cracks_enabled = true      # a developer key (F6) presses them on
+	_check(not hg.cracks_enabled, "and a key cannot bring them back")
+	hg.ground_cracks = false
+	_check(hg.cracks_enabled, "with the ground's own cracks off again, what the game asked for is back")
 
 
 ## A set stays on its place on the planet when the line turns: the inverse of the strip's place, and the way its local axes turn, on a made-up line.

@@ -50,7 +50,13 @@ var reduced_motion: bool = false:   # the player's option (main sets it every fr
 	set(v):
 		reduced_motion = v or force_reduced
 		_tell_register()
-var cracks_enabled: bool = VfxLook.CRACKS_DEFAULT   # ground cracks: off in the live build until they are approved
+var ground_cracks: bool = false   # Rendering's GROUND_CRACKS (docs/rendering/ground-b-plan.md): the ground draws its own cracks, so this hub's crack sets are not built and not drawn. Off keeps today's. Rendering sets it: `host.vfx.ground_cracks = RenderLook.GROUND_CRACKS`
+var _cracks_asked: bool = VfxLook.CRACKS_DEFAULT
+var cracks_enabled: bool:   # ground cracks: off in the live build until they are approved; never on while ground_cracks is (every reader, the F6 key included, sees it off)
+	get:
+		return _cracks_asked and not ground_cracks
+	set(v):
+		_cracks_asked = v
 var destruction_enabled: bool = VfxLook.DESTRUCTION_DEFAULT   # shrapnel, collapse dust and holes: off in the live build until approved
 var embers_enabled: bool = VfxLook.EMBERS_DEFAULT   # scorch embers by beam variant: off until Rendering stops drawing its own
 var sheet_splash_enabled: bool = true               # with World's floor on a body meeting the water is drawn as a landing on the sheet (water.slap), not a plunge; with the floor off nothing changes
