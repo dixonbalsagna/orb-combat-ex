@@ -1,0 +1,304 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 7457e7b..3ab64b4 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -616,6 +616,7 @@ const TILE_OFF_COLS: int = 24              # the body offset's columns read a fr
+ const TILE_OFF_LATE: int = 120             # ... a new mark's own columns again once no re-bake waits, or this many frames on (RenderTileField._off_late)
+ const TILE_OFF_STALE_FRAMES: int = 8       # ... while the line turns, its table is read again from the feet out at most this often
+ const TILE_PROFILE_FRAMES: int = 4         # the sight line is read again at most this often while only the view turns,
++const LINE_EASE_FRAMES: int = 10           # swing-line: where the sight line changes its points (a swing's first and last frames), the old line eases into the new over this many frames
+ const TILE_PROFILE_MOVE: float = 128.0     # ... at once if the camera has moved this far along the line
+ const FORE_PROFILE_STEP: float = 8.0       # out of a turn, the sight line is read again once the camera has moved this far along the line
+ const FORE_PROFILE_FRESH: int = 32         # ... one reading of it fills at most this many columns of the kept marks (RenderLineMarks); past that a point asks the store itself, and the columns wait
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index a4dd767..e80621e 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -94,6 +94,27 @@ var _chunk_x: float = 1.0e18
+ var _prof := PackedFloat32Array()
+ var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
+ var _prof_img: Image
++# swing-line's ease (docs/rendering/pending/swing-ease): a swing's first frame swaps F2's 128 points fixed to the planet for 64 about the camera,
++# and its last swaps them back; the near ground jumped 32 to 55 px on that one frame, and 22 to 37 px where a zoom halved or doubled F2's
++# spacing (crater_still, 2026-12-18). The line the texture held is
++# kept as a second texture, and the shader mixes the two lines' heights (plane_mix) over RenderLook.LINE_EASE_FRAMES frames: on the frame the
++# points change the picture is the old line's. 64 points can't hold 128's crater front, so the mix is the shader's, not a re-read.
++var _line_n: int = 0                     # the line the texture holds: its points and rows, and its spacing (0: about the camera),
++var _line_nr: int = 0
++var _line_d: float = 0.0
++var _line_pv := Vector3.ZERO             # ... the great circle its points lie on: a0 + k * da radians from pv towards hd
++var _line_hd := Vector3.ZERO
++var _line_a0: float = 0.0
++var _line_da: float = 0.0
++var _ease_left: int = 0                  # frames left of the ease, and the old line: its great circle, its texture and (for the twins) its rows
++var _ease_pv := Vector3.ZERO
++var _ease_hd := Vector3.ZERO
++var _ease_a0: float = 0.0
++var _ease_da: float = 1.0
++var _old_tex: ImageTexture
++var _old_rows := PackedFloat32Array()
++var _old_n: int = 0
++var _mix: float = 1.0                    # plane_mix as set: 1 the line alone
+ var _prof_tex: ImageTexture
+ var _q := PackedFloat32Array()
+ var _copy_t: int = 0
+@@ -309,6 +330,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
+ 		mat.set_shader_parameter("plane_k", pk)
+ 		water_mat.set_shader_parameter("plane_k", pk)
++	_ease(width)
+ 	_cull_chunks(cam_x, cam_h, reff)
+ 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
+ 	var hz: float = -tan(acos(reff / (reff + cam_h)))
+@@ -539,6 +561,8 @@ func _make_tiles() -> void:
+ 	_prof_img = Image.create_from_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+ 	_prof_tex = ImageTexture.create_from_image(_prof_img)
+ 	mat.set_shader_parameter("plane_tex", _prof_tex)
++	_old_tex = ImageTexture.create_from_image(_prof_img)
++	mat.set_shader_parameter("plane_old_tex", _old_tex)
+ 	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
+ 	if ground_marks:
+ 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
+@@ -561,6 +585,7 @@ func _make_tiles() -> void:
+ 	water_mat.set_shader_parameter("hts", field.hts)
+ 	water_mat.set_shader_parameter("ids", field.ids)
+ 	water_mat.set_shader_parameter("plane_tex", _prof_tex)
++	water_mat.set_shader_parameter("plane_old_tex", _old_tex)
+ 	water_mat.set_shader_parameter("water_skirt", 0.0 if water_edge else 1.0)
+ 	pane.mats.track(water_mat)
+ 	mat.set_shader_parameter("fore_tone", 1.0 if fore_tone else 0.0)
+@@ -875,6 +900,17 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 		_prof_u = _prof_o + half if field.field_world else NAN
+ 		_prof_half = half
+ 	var nr: int = 6 if _prof_d > 0.0 else 5   # F2: a fifth window row (16 points either side): its points are up to twice as close
++	if swing_line and _line_n > 0 and _ease_left == 0 and _prof_d != _line_d:
++		# the points change (a swing's start or stop, or F2's spacing halved or doubled by a zoom): the line the texture holds becomes the old one (a second change while it eases, the frame the kept line is laid
++		# again, keeps the first old line and the ease's count, so the picture moves by the ease's share alone)
++		_old_rows = _prof_rows.duplicate()
++		_old_n = _line_n
++		_old_tex.set_image(Image.create_from_data(_line_n, _line_nr, false, Image.FORMAT_RF, _old_rows.to_byte_array()))
++		_ease_pv = _line_pv
++		_ease_hd = _line_hd
++		_ease_a0 = _line_a0
++		_ease_da = _line_da
++		_ease_left = RenderLook.LINE_EASE_FRAMES + 1
+ 	if _prof.size() != n:
+ 		_prof.resize(n)
+ 	_prof_rows.resize(n * nr)
+@@ -908,6 +944,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
+ 				lo = minf(lo, _prof[q])
+ 			_prof_rows[r * n + k] = lo
++	_line_n = n
++	_line_nr = nr
++	_line_d = _prof_d
++	_line_pv = _pv
++	_line_hd = _hd
++	_line_a0 = (-half if _prof_d <= 0.0 else _prof_o - lu) / field.R
++	_line_da = (2.0 * half / 63.0 if _prof_d <= 0.0 else _prof_d) / field.R
+ 	if _prof_img.get_width() != n or _prof_img.get_height() != nr:   # F2 on or off: the texture's size changes with the count
+ 		_prof_img = Image.create_from_data(n, nr, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+ 		_prof_tex.set_image(_prof_img)
+@@ -919,6 +962,31 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	water_mat.set_shader_parameter("plane_d", _prof_d)
+ 
+ 
++## swing-line's ease, each frame: the old line's place under the camera now (plane_old_o: its first point, units along the heading from the
++## camera; plane_old_d its spacing; plane_old_k its row offset as plane_k has it) and its share, 1 - plane_mix: all of it on the frame the points
++## changed, none after RenderLook.LINE_EASE_FRAMES. A cut off the old line, or the view turned round, takes the new line at once.
++func _ease(width: float) -> void:
++	var m: float = 1.0
++	if _ease_left > 0 and swing_line:
++		if _hd.dot(_ease_hd) > 0.0 and absf(_pv.dot(_ease_pv.cross(_ease_hd))) * field.R <= width:
++			m = float(RenderLook.LINE_EASE_FRAMES + 1 - _ease_left) / float(RenderLook.LINE_EASE_FRAMES)
++			var od: float = _ease_da * field.R
++			var oo: float = (_ease_a0 - atan2(_pv.dot(_ease_hd), _pv.dot(_ease_pv))) * field.R
++			var ok: float = log(2.8 * width / 63.0 / od) / log(2.0)
++			for mm in [mat, water_mat]:
++				mm.set_shader_parameter("plane_old_o", oo)
++				mm.set_shader_parameter("plane_old_d", od)
++				mm.set_shader_parameter("plane_old_k", ok)
++		_ease_left -= 1
++	if m >= 1.0:
++		m = 1.0
++		_ease_left = 0
++	if m != _mix:
++		_mix = m
++		mat.set_shader_parameter("plane_mix", m)
++		water_mat.set_shader_parameter("plane_mix", m)
++
++
+ ## F2: the camera's place on the line the sight line's points are fixed to: the kept line's own (RenderLineMarks; NAN for the frame it's laid
+ ## again), or the strip's x off a field world.
+ func _line_u(S: SimState, cam_x: float) -> float:
+@@ -973,12 +1041,16 @@ func fore_at(y: float, p: Vector2) -> float:
+ 	var pd: float = float(pdv) if pdv != null else 0.0
+ 	var pov = mat.get_shader_parameter("plane_o")
+ 	var pkv = mat.get_shader_parameter("plane_k")
++	if _mix < 1.0:
++		return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size(),
++				_old_rows, _old_n, float(mat.get_shader_parameter("plane_old_o")), float(mat.get_shader_parameter("plane_old_d")), float(mat.get_shader_parameter("plane_old_k")), _mix)
+ 	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
+ 
+ 
+ ## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2).
+ ## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation.
+-static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int) -> float:
++static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int,
++		old_rows := PackedFloat32Array(), old_n: int = 0, old_o: float = 0.0, old_d: float = 1.0, old_k: float = 0.0, mixv: float = 1.0) -> float:
+ 	if p.y <= 0.0:
+ 		return y
+ 	var t: float = minf(p.y / fc.z, 0.95)
+@@ -998,4 +1070,19 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
+ 		var a0: float = lerpf(rows[r0 * n + ua], rows[r0 * n + ub], pu - float(ua))
+ 		var a1: float = lerpf(rows[r1 * n + ua], rows[r1 * n + ub], pu - float(ua))
+ 		pl = lerpf(a0, a1, lv - float(r0))
++	if mixv < 1.0 and old_n > 0:   # swing-line's ease: the old line's height, mixed in (plane_mix)
++		var om: int = old_n - 1
++		var orm: int = old_rows.size() / old_n - 1
++		var ou: float = clampf((p.x / (1.0 - t) - old_o) / old_d, 0.0, float(om))
++		var oa: int = int(ou)
++		var ob: int = mini(oa + 1, om)
++		var ov: float = l2 + old_k
++		if relief <= 0.5:
++			ov = floor(ov + 0.5)
++		ov = clampf(ov, 0.0, float(orm))
++		var o0: int = int(floor(ov))
++		var o1: int = mini(o0 + 1, orm)
++		var b0: float = lerpf(old_rows[o0 * old_n + oa], old_rows[o0 * old_n + ob], ou - float(oa))
++		var b1: float = lerpf(old_rows[o1 * old_n + oa], old_rows[o1 * old_n + ob], ou - float(oa))
++		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, mixv)
+ 	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 881898c..e366f89 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -17,6 +17,11 @@ uniform float plane_span = 3000.0;
+ uniform float plane_o = 0.0;      // F2 (RenderTileGround.planet_line): the first point's place along the line from the camera, and the spacing; 0: about the camera over plane_span
+ uniform float plane_d = 0.0;
+ uniform float plane_k = 0.0;      // F2: log2 of today's spacing over this one: the window row a point reads is picked by distance, as before
++uniform sampler2D plane_old_tex : filter_nearest, repeat_disable;   // swing-line's ease (RenderTileGround._ease): the line before its points changed,
++uniform float plane_mix = 1.0;    // ... the new line's share of the height (1: the new line alone),
++uniform float plane_old_o = 0.0;  // ... and the old line's first point from the camera, its spacing and its row offset, as plane_o, plane_d and plane_k
++uniform float plane_old_d = 1.0;
++uniform float plane_old_k = 0.0;
+ uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
+ uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
+ uniform vec4 cb_a[16];             // its planet direction, its radius
+@@ -166,6 +171,23 @@ float tile_fore(float y, vec2 p) {
+ 		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r1), 0).r, pu - float(ua));
+ 		pl = mix(a0, a1, lv - float(r0));
+ 	}
++	if (plane_mix < 1.0) {
++		// swing-line's ease: the old line's height read the same way, its share falling to none over RenderLook.LINE_EASE_FRAMES
++		ivec2 osz = textureSize(plane_old_tex, 0);
++		float ou = clamp((p.x / (1.0 - t) - plane_old_o) / plane_old_d, 0.0, float(osz.x - 1));
++		int oa = int(ou);
++		int ob = min(oa + 1, osz.x - 1);
++		float ov = log2(1.0 / (1.0 - t)) + plane_old_k;
++		if (fore_relief <= 0.5) {
++			ov = floor(ov + 0.5);
++		}
++		ov = clamp(ov, 0.0, float(osz.y - 1));
++		int o0 = int(floor(ov));
++		int o1 = min(o0 + 1, osz.y - 1);
++		float b0 = mix(texelFetch(plane_old_tex, ivec2(oa, o0), 0).r, texelFetch(plane_old_tex, ivec2(ob, o0), 0).r, ou - float(oa));
++		float b1 = mix(texelFetch(plane_old_tex, ivec2(oa, o1), 0).r, texelFetch(plane_old_tex, ivec2(ob, o1), 0).r, ou - float(oa));
++		pl = mix(mix(b0, b1, ov - float(o0)), pl, plane_mix);
++	}
+ 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
+ 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
+ 	return min(y, mix(pl, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+index 1964e1e..50657ee 100644
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -14,8 +14,12 @@ extends SceneTree
+ ##    ask them (DirSwing.tipAsk: a small swing eased over tip.easeTicks), a crater dug every DIG ticks outside them; over the
+ ##    swing's frames the worst point moves at most SWING_MEAN px a frame on average and SWING_P95 at 95 in 100. With the line read only every
+ ##    TILE_PROFILE_FRAMES frames it sank and snapped back by up to 54 px every 4 frames (Orb's state: mean 11.3, 95 in 100 at 37).
++## 7. edges (swing-line's ease, docs/rendering/pending/swing-ease): over the frames at each swing's start and end (the rest swing's and the three tips',
++##    from the frame the swing starts or stops to RenderLook.LINE_EASE_FRAMES + 1 after it), the worst point moves at most EDGE_MAX px a frame. There
++##    the line swaps F2's points fixed to the planet for points about the camera and back; it jumped 32 to 55 px on that one frame.
+ ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
+-## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off: row 6 alone must fail (exactly 1).
++## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off (and its ease): rows 6 and 7 alone must
++## fail (exactly 2).
+ 
+ const DIG: int = 150
+ const R: float = 160.0
+@@ -27,6 +31,7 @@ const SHAKE_MAX: float = 0.001
+ const SWING_MEAN: float = 6.0
+ const SWING_P95: float = 12.0
+ const SWING_TICKS: int = 5000
++const EDGE_MAX: float = 12.0
+ 
+ var main: Node
+ var ticks: int = 1500
+@@ -118,7 +123,21 @@ func _fore(tg: RenderTileGround, y: float, p: Vector2) -> float:
+ 	var r1: int = mini(r0 + 1, rm)
+ 	var a0: float = lerpf(tg._prof_rows[r0 * n + ua], tg._prof_rows[r0 * n + ub], pu - float(ua))
+ 	var a1: float = lerpf(tg._prof_rows[r1 * n + ua], tg._prof_rows[r1 * n + ub], pu - float(ua))
+-	return minf(y, lerpf(lerpf(a0, a1, lv - float(r0)), fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
++	var pl: float = lerpf(a0, a1, lv - float(r0))
++	var mv = tg.mat.get_shader_parameter("plane_mix")
++	if mv != null and float(mv) < 1.0 and tg._old_n > 0:   # swing-line's ease: the old line's height mixed in, as the shader does
++		var on: int = tg._old_n
++		var orm: int = tg._old_rows.size() / on - 1
++		var ou: float = clampf((p.x / (1.0 - t) - float(tg.mat.get_shader_parameter("plane_old_o"))) / float(tg.mat.get_shader_parameter("plane_old_d")), 0.0, float(on - 1))
++		var oa: int = int(ou)
++		var ob: int = mini(oa + 1, on - 1)
++		var ov: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + float(tg.mat.get_shader_parameter("plane_old_k")), 0.0, float(orm))
++		var o0: int = int(floor(ov))
++		var o1: int = mini(o0 + 1, orm)
++		var b0: float = lerpf(tg._old_rows[o0 * on + oa], tg._old_rows[o0 * on + ob], ou - float(oa))
++		var b1: float = lerpf(tg._old_rows[o1 * on + oa], tg._old_rows[o1 * on + ob], ou - float(oa))
++		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, float(mv))
++	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+ 
+ 
+ ## 9 x 8 planet points over a crater at d0; no row on the line itself (there a float's sign decides held or not).
+@@ -285,6 +304,10 @@ func _swing_row() -> void:
+ 	var after: int = 0
+ 	var tips: int = 0
+ 	var tip_frames: int = 0
++	var was_on: bool = false
++	var edges: int = 0
++	var edge_age: int = 1000   # frames since a swing started or stopped
++	var edge_moves := PackedFloat64Array()
+ 	for t in range(SWING_TICKS):
+ 		main.host.film_in = [_pad(t), _pad(t + 4)]
+ 		if t >= 60 and t % DIG == 60 and not (S.swing != null and S.swing.active):
+@@ -299,11 +322,24 @@ func _swing_row() -> void:
+ 		var on: bool = S.swing != null and S.swing.active
+ 		if on:
+ 			swung += 1
++		if on != was_on:
++			edges += 1
++			edge_age = 0
++		else:
++			edge_age += 1
++		was_on = on
+ 		if not pts.is_empty():
+ 			var now: Array = _drawn(tg, pts)
+ 			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev
+ 			if quiet and not prev.is_empty() and on and after > 0:
+ 				tip_frames += 1
++			# 7. the edges: no new record, and the frames from a swing's start or stop until the ease is over (the line's own reads move nothing new)
++			if not prev.is_empty() and edge_age <= RenderLook.LINE_EASE_FRAMES + 1 and t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and int(S.storeN) == n_prev:
++				var ew: float = 0.0
++				for k in range(pts.size()):
++					if now[1][k] > 0.0 and prev[1][k] > 0.0:
++						ew = maxf(ew, absf(now[0][k] - prev[0][k]) * maxf(now[1][k], prev[1][k]))
++				edge_moves.append(ew)
+ 			if quiet and not prev.is_empty() and on:
+ 				var worst: float = 0.0
+ 				for k in range(pts.size()):
+@@ -333,3 +369,7 @@ func _swing_row() -> void:
+ 	moves.sort()
+ 	var p95: float = moves[int(float(n) * 0.95)] if n > 0 else 1.0e9
+ 	_ok(n >= 40 and tips == 3 and tip_frames >= 20 and mean <= SWING_MEAN and p95 <= SWING_P95, "swing: over %d frames of a rest swing and 3 tips (%d tips asked, %d of the frames theirs; swing-line %s) the still crater's front moved %.2f px a frame on average (at most %.1f) and %.2f at 95 in 100 (at most %.1f)" % [n, tips, tip_frames, "off: the negative control" if negative_swing else "on", mean, SWING_MEAN, p95, SWING_P95])
++	var e_worst: float = 0.0
++	for v in edge_moves:
++		e_worst = maxf(e_worst, v)
++	_ok(edges >= 8 and edge_moves.size() >= 24 and e_worst <= EDGE_MAX, "edges: over %d frames at %d swing starts and stops (the rest swing's and the tips'; swing-line %s) the still crater's front moved at most %.2f px a frame (at most %.1f)" % [edge_moves.size(), edges, "on" if not negative_swing else "off: the negative control", e_worst, EDGE_MAX])

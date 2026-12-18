@@ -94,6 +94,27 @@ var _chunk_x: float = 1.0e18
 var _prof := PackedFloat32Array()
 var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
 var _prof_img: Image
+# swing-line's ease (docs/rendering/pending/swing-ease): a swing's first frame swaps F2's 128 points fixed to the planet for 64 about the camera,
+# and its last swaps them back; the near ground jumped 32 to 55 px on that one frame, and 22 to 37 px where a zoom halved or doubled F2's
+# spacing (crater_still, 2026-12-18). The line the texture held is
+# kept as a second texture, and the shader mixes the two lines' heights (plane_mix) over RenderLook.LINE_EASE_FRAMES frames: on the frame the
+# points change the picture is the old line's. 64 points can't hold 128's crater front, so the mix is the shader's, not a re-read.
+var _line_n: int = 0                     # the line the texture holds: its points and rows, and its spacing (0: about the camera),
+var _line_nr: int = 0
+var _line_d: float = 0.0
+var _line_pv := Vector3.ZERO             # ... the great circle its points lie on: a0 + k * da radians from pv towards hd
+var _line_hd := Vector3.ZERO
+var _line_a0: float = 0.0
+var _line_da: float = 0.0
+var _ease_left: int = 0                  # frames left of the ease, and the old line: its great circle, its texture and (for the twins) its rows
+var _ease_pv := Vector3.ZERO
+var _ease_hd := Vector3.ZERO
+var _ease_a0: float = 0.0
+var _ease_da: float = 1.0
+var _old_tex: ImageTexture
+var _old_rows := PackedFloat32Array()
+var _old_n: int = 0
+var _mix: float = 1.0                    # plane_mix as set: 1 the line alone
 var _prof_tex: ImageTexture
 var _q := PackedFloat32Array()
 var _copy_t: int = 0
@@ -309,6 +330,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
 		mat.set_shader_parameter("plane_k", pk)
 		water_mat.set_shader_parameter("plane_k", pk)
+	_ease(width)
 	_cull_chunks(cam_x, cam_h, reff)
 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
 	var hz: float = -tan(acos(reff / (reff + cam_h)))
@@ -539,6 +561,8 @@ func _make_tiles() -> void:
 	_prof_img = Image.create_from_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
 	_prof_tex = ImageTexture.create_from_image(_prof_img)
 	mat.set_shader_parameter("plane_tex", _prof_tex)
+	_old_tex = ImageTexture.create_from_image(_prof_img)
+	mat.set_shader_parameter("plane_old_tex", _old_tex)
 	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
 	if ground_marks:
 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
@@ -561,6 +585,7 @@ func _make_tiles() -> void:
 	water_mat.set_shader_parameter("hts", field.hts)
 	water_mat.set_shader_parameter("ids", field.ids)
 	water_mat.set_shader_parameter("plane_tex", _prof_tex)
+	water_mat.set_shader_parameter("plane_old_tex", _old_tex)
 	water_mat.set_shader_parameter("water_skirt", 0.0 if water_edge else 1.0)
 	pane.mats.track(water_mat)
 	mat.set_shader_parameter("fore_tone", 1.0 if fore_tone else 0.0)
@@ -875,6 +900,17 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		_prof_u = _prof_o + half if field.field_world else NAN
 		_prof_half = half
 	var nr: int = 6 if _prof_d > 0.0 else 5   # F2: a fifth window row (16 points either side): its points are up to twice as close
+	if swing_line and _line_n > 0 and _ease_left == 0 and _prof_d != _line_d:
+		# the points change (a swing's start or stop, or F2's spacing halved or doubled by a zoom): the line the texture holds becomes the old one (a second change while it eases, the frame the kept line is laid
+		# again, keeps the first old line and the ease's count, so the picture moves by the ease's share alone)
+		_old_rows = _prof_rows.duplicate()
+		_old_n = _line_n
+		_old_tex.set_image(Image.create_from_data(_line_n, _line_nr, false, Image.FORMAT_RF, _old_rows.to_byte_array()))
+		_ease_pv = _line_pv
+		_ease_hd = _line_hd
+		_ease_a0 = _line_a0
+		_ease_da = _line_da
+		_ease_left = RenderLook.LINE_EASE_FRAMES + 1
 	if _prof.size() != n:
 		_prof.resize(n)
 	_prof_rows.resize(n * nr)
@@ -908,6 +944,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
 				lo = minf(lo, _prof[q])
 			_prof_rows[r * n + k] = lo
+	_line_n = n
+	_line_nr = nr
+	_line_d = _prof_d
+	_line_pv = _pv
+	_line_hd = _hd
+	_line_a0 = (-half if _prof_d <= 0.0 else _prof_o - lu) / field.R
+	_line_da = (2.0 * half / 63.0 if _prof_d <= 0.0 else _prof_d) / field.R
 	if _prof_img.get_width() != n or _prof_img.get_height() != nr:   # F2 on or off: the texture's size changes with the count
 		_prof_img = Image.create_from_data(n, nr, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
 		_prof_tex.set_image(_prof_img)
@@ -917,6 +960,31 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	mat.set_shader_parameter("plane_span", half)
 	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
 	water_mat.set_shader_parameter("plane_d", _prof_d)
+
+
+## swing-line's ease, each frame: the old line's place under the camera now (plane_old_o: its first point, units along the heading from the
+## camera; plane_old_d its spacing; plane_old_k its row offset as plane_k has it) and its share, 1 - plane_mix: all of it on the frame the points
+## changed, none after RenderLook.LINE_EASE_FRAMES. A cut off the old line, or the view turned round, takes the new line at once.
+func _ease(width: float) -> void:
+	var m: float = 1.0
+	if _ease_left > 0 and swing_line:
+		if _hd.dot(_ease_hd) > 0.0 and absf(_pv.dot(_ease_pv.cross(_ease_hd))) * field.R <= width:
+			m = float(RenderLook.LINE_EASE_FRAMES + 1 - _ease_left) / float(RenderLook.LINE_EASE_FRAMES)
+			var od: float = _ease_da * field.R
+			var oo: float = (_ease_a0 - atan2(_pv.dot(_ease_hd), _pv.dot(_ease_pv))) * field.R
+			var ok: float = log(2.8 * width / 63.0 / od) / log(2.0)
+			for mm in [mat, water_mat]:
+				mm.set_shader_parameter("plane_old_o", oo)
+				mm.set_shader_parameter("plane_old_d", od)
+				mm.set_shader_parameter("plane_old_k", ok)
+		_ease_left -= 1
+	if m >= 1.0:
+		m = 1.0
+		_ease_left = 0
+	if m != _mix:
+		_mix = m
+		mat.set_shader_parameter("plane_mix", m)
+		water_mat.set_shader_parameter("plane_mix", m)
 
 
 ## F2: the camera's place on the line the sight line's points are fixed to: the kept line's own (RenderLineMarks; NAN for the frame it's laid
@@ -973,12 +1041,16 @@ func fore_at(y: float, p: Vector2) -> float:
 	var pd: float = float(pdv) if pdv != null else 0.0
 	var pov = mat.get_shader_parameter("plane_o")
 	var pkv = mat.get_shader_parameter("plane_k")
+	if _mix < 1.0:
+		return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size(),
+				_old_rows, _old_n, float(mat.get_shader_parameter("plane_old_o")), float(mat.get_shader_parameter("plane_old_d")), float(mat.get_shader_parameter("plane_old_k")), _mix)
 	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
 
 
 ## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2).
 ## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation.
-static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int) -> float:
+static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int,
+		old_rows := PackedFloat32Array(), old_n: int = 0, old_o: float = 0.0, old_d: float = 1.0, old_k: float = 0.0, mixv: float = 1.0) -> float:
 	if p.y <= 0.0:
 		return y
 	var t: float = minf(p.y / fc.z, 0.95)
@@ -998,4 +1070,19 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
 		var a0: float = lerpf(rows[r0 * n + ua], rows[r0 * n + ub], pu - float(ua))
 		var a1: float = lerpf(rows[r1 * n + ua], rows[r1 * n + ub], pu - float(ua))
 		pl = lerpf(a0, a1, lv - float(r0))
+	if mixv < 1.0 and old_n > 0:   # swing-line's ease: the old line's height, mixed in (plane_mix)
+		var om: int = old_n - 1
+		var orm: int = old_rows.size() / old_n - 1
+		var ou: float = clampf((p.x / (1.0 - t) - old_o) / old_d, 0.0, float(om))
+		var oa: int = int(ou)
+		var ob: int = mini(oa + 1, om)
+		var ov: float = l2 + old_k
+		if relief <= 0.5:
+			ov = floor(ov + 0.5)
+		ov = clampf(ov, 0.0, float(orm))
+		var o0: int = int(floor(ov))
+		var o1: int = mini(o0 + 1, orm)
+		var b0: float = lerpf(old_rows[o0 * old_n + oa], old_rows[o0 * old_n + ob], ou - float(oa))
+		var b1: float = lerpf(old_rows[o1 * old_n + oa], old_rows[o1 * old_n + ob], ou - float(oa))
+		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, mixv)
 	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))

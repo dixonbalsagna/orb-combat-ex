@@ -17,6 +17,11 @@ uniform float plane_span = 3000.0;
 uniform float plane_o = 0.0;      // F2 (RenderTileGround.planet_line): the first point's place along the line from the camera, and the spacing; 0: about the camera over plane_span
 uniform float plane_d = 0.0;
 uniform float plane_k = 0.0;      // F2: log2 of today's spacing over this one: the window row a point reads is picked by distance, as before
+uniform sampler2D plane_old_tex : filter_nearest, repeat_disable;   // swing-line's ease (RenderTileGround._ease): the line before its points changed,
+uniform float plane_mix = 1.0;    // ... the new line's share of the height (1: the new line alone),
+uniform float plane_old_o = 0.0;  // ... and the old line's first point from the camera, its spacing and its row offset, as plane_o, plane_d and plane_k
+uniform float plane_old_d = 1.0;
+uniform float plane_old_k = 0.0;
 uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
 uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
 uniform vec4 cb_a[16];             // its planet direction, its radius
@@ -165,6 +170,23 @@ float tile_fore(float y, vec2 p) {
 		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r0), 0).r, pu - float(ua));
 		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r1), 0).r, pu - float(ua));
 		pl = mix(a0, a1, lv - float(r0));
+	}
+	if (plane_mix < 1.0) {
+		// swing-line's ease: the old line's height read the same way, its share falling to none over RenderLook.LINE_EASE_FRAMES
+		ivec2 osz = textureSize(plane_old_tex, 0);
+		float ou = clamp((p.x / (1.0 - t) - plane_old_o) / plane_old_d, 0.0, float(osz.x - 1));
+		int oa = int(ou);
+		int ob = min(oa + 1, osz.x - 1);
+		float ov = log2(1.0 / (1.0 - t)) + plane_old_k;
+		if (fore_relief <= 0.5) {
+			ov = floor(ov + 0.5);
+		}
+		ov = clamp(ov, 0.0, float(osz.y - 1));
+		int o0 = int(floor(ov));
+		int o1 = min(o0 + 1, osz.y - 1);
+		float b0 = mix(texelFetch(plane_old_tex, ivec2(oa, o0), 0).r, texelFetch(plane_old_tex, ivec2(ob, o0), 0).r, ou - float(oa));
+		float b1 = mix(texelFetch(plane_old_tex, ivec2(oa, o1), 0).r, texelFetch(plane_old_tex, ivec2(ob, o1), 0).r, ou - float(oa));
+		pl = mix(mix(b0, b1, ov - float(o0)), pl, plane_mix);
 	}
 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge

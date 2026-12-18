@@ -616,6 +616,7 @@ const TILE_OFF_COLS: int = 24              # the body offset's columns read a fr
 const TILE_OFF_LATE: int = 120             # ... a new mark's own columns again once no re-bake waits, or this many frames on (RenderTileField._off_late)
 const TILE_OFF_STALE_FRAMES: int = 8       # ... while the line turns, its table is read again from the feet out at most this often
 const TILE_PROFILE_FRAMES: int = 4         # the sight line is read again at most this often while only the view turns,
+const LINE_EASE_FRAMES: int = 10           # swing-line: where the sight line changes its points (a swing's first and last frames), the old line eases into the new over this many frames
 const TILE_PROFILE_MOVE: float = 128.0     # ... at once if the camera has moved this far along the line
 const FORE_PROFILE_STEP: float = 8.0       # out of a turn, the sight line is read again once the camera has moved this far along the line
 const FORE_PROFILE_FRESH: int = 32         # ... one reading of it fills at most this many columns of the kept marks (RenderLineMarks); past that a point asks the store itself, and the columns wait

@@ -14,8 +14,12 @@ extends SceneTree
 ##    ask them (DirSwing.tipAsk: a small swing eased over tip.easeTicks), a crater dug every DIG ticks outside them; over the
 ##    swing's frames the worst point moves at most SWING_MEAN px a frame on average and SWING_P95 at 95 in 100. With the line read only every
 ##    TILE_PROFILE_FRAMES frames it sank and snapped back by up to 54 px every 4 frames (Orb's state: mean 11.3, 95 in 100 at 37).
+## 7. edges (swing-line's ease, docs/rendering/pending/swing-ease): over the frames at each swing's start and end (the rest swing's and the three tips',
+##    from the frame the swing starts or stops to RenderLook.LINE_EASE_FRAMES + 1 after it), the worst point moves at most EDGE_MAX px a frame. There
+##    the line swaps F2's points fixed to the planet for points about the camera and back; it jumped 32 to 55 px on that one frame.
 ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
-## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off: row 6 alone must fail (exactly 1).
+## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off (and its ease): rows 6 and 7 alone must
+## fail (exactly 2).
 
 const DIG: int = 150
 const R: float = 160.0
@@ -27,6 +31,7 @@ const SHAKE_MAX: float = 0.001
 const SWING_MEAN: float = 6.0
 const SWING_P95: float = 12.0
 const SWING_TICKS: int = 5000
+const EDGE_MAX: float = 12.0
 
 var main: Node
 var ticks: int = 1500
@@ -118,7 +123,21 @@ func _fore(tg: RenderTileGround, y: float, p: Vector2) -> float:
 	var r1: int = mini(r0 + 1, rm)
 	var a0: float = lerpf(tg._prof_rows[r0 * n + ua], tg._prof_rows[r0 * n + ub], pu - float(ua))
 	var a1: float = lerpf(tg._prof_rows[r1 * n + ua], tg._prof_rows[r1 * n + ub], pu - float(ua))
-	return minf(y, lerpf(lerpf(a0, a1, lv - float(r0)), fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+	var pl: float = lerpf(a0, a1, lv - float(r0))
+	var mv = tg.mat.get_shader_parameter("plane_mix")
+	if mv != null and float(mv) < 1.0 and tg._old_n > 0:   # swing-line's ease: the old line's height mixed in, as the shader does
+		var on: int = tg._old_n
+		var orm: int = tg._old_rows.size() / on - 1
+		var ou: float = clampf((p.x / (1.0 - t) - float(tg.mat.get_shader_parameter("plane_old_o"))) / float(tg.mat.get_shader_parameter("plane_old_d")), 0.0, float(on - 1))
+		var oa: int = int(ou)
+		var ob: int = mini(oa + 1, on - 1)
+		var ov: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + float(tg.mat.get_shader_parameter("plane_old_k")), 0.0, float(orm))
+		var o0: int = int(floor(ov))
+		var o1: int = mini(o0 + 1, orm)
+		var b0: float = lerpf(tg._old_rows[o0 * on + oa], tg._old_rows[o0 * on + ob], ou - float(oa))
+		var b1: float = lerpf(tg._old_rows[o1 * on + oa], tg._old_rows[o1 * on + ob], ou - float(oa))
+		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, float(mv))
+	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
 
 
 ## 9 x 8 planet points over a crater at d0; no row on the line itself (there a float's sign decides held or not).
@@ -285,6 +304,10 @@ func _swing_row() -> void:
 	var after: int = 0
 	var tips: int = 0
 	var tip_frames: int = 0
+	var was_on: bool = false
+	var edges: int = 0
+	var edge_age: int = 1000   # frames since a swing started or stopped
+	var edge_moves := PackedFloat64Array()
 	for t in range(SWING_TICKS):
 		main.host.film_in = [_pad(t), _pad(t + 4)]
 		if t >= 60 and t % DIG == 60 and not (S.swing != null and S.swing.active):
@@ -299,11 +322,24 @@ func _swing_row() -> void:
 		var on: bool = S.swing != null and S.swing.active
 		if on:
 			swung += 1
+		if on != was_on:
+			edges += 1
+			edge_age = 0
+		else:
+			edge_age += 1
+		was_on = on
 		if not pts.is_empty():
 			var now: Array = _drawn(tg, pts)
 			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev
 			if quiet and not prev.is_empty() and on and after > 0:
 				tip_frames += 1
+			# 7. the edges: no new record, and the frames from a swing's start or stop until the ease is over (the line's own reads move nothing new)
+			if not prev.is_empty() and edge_age <= RenderLook.LINE_EASE_FRAMES + 1 and t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and int(S.storeN) == n_prev:
+				var ew: float = 0.0
+				for k in range(pts.size()):
+					if now[1][k] > 0.0 and prev[1][k] > 0.0:
+						ew = maxf(ew, absf(now[0][k] - prev[0][k]) * maxf(now[1][k], prev[1][k]))
+				edge_moves.append(ew)
 			if quiet and not prev.is_empty() and on:
 				var worst: float = 0.0
 				for k in range(pts.size()):
@@ -333,3 +369,7 @@ func _swing_row() -> void:
 	moves.sort()
 	var p95: float = moves[int(float(n) * 0.95)] if n > 0 else 1.0e9
 	_ok(n >= 40 and tips == 3 and tip_frames >= 20 and mean <= SWING_MEAN and p95 <= SWING_P95, "swing: over %d frames of a rest swing and 3 tips (%d tips asked, %d of the frames theirs; swing-line %s) the still crater's front moved %.2f px a frame on average (at most %.1f) and %.2f at 95 in 100 (at most %.1f)" % [n, tips, tip_frames, "off: the negative control" if negative_swing else "on", mean, SWING_MEAN, p95, SWING_P95])
+	var e_worst: float = 0.0
+	for v in edge_moves:
+		e_worst = maxf(e_worst, v)
+	_ok(edges >= 8 and edge_moves.size() >= 24 and e_worst <= EDGE_MAX, "edges: over %d frames at %d swing starts and stops (the rest swing's and the tips'; swing-line %s) the still crater's front moved at most %.2f px a frame (at most %.1f)" % [edge_moves.size(), edges, "on" if not negative_swing else "off: the negative control", e_worst, EDGE_MAX])
