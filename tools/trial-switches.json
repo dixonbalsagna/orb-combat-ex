@@ -254,6 +254,15 @@
       "path": ["play", "rear", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "layout_calm_normal",
+      "what": "With Reduce flashing off, two players in a Pile-On get the same calmer screen as with it on: the split and the divider change at most once a second, so two players flying apart over a bright hill at night don't flicker the picture.",
+      "owner": "Camera (docs/camera/pending/layout-calm-normal)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "layoutCalmNormal"],
+      "from": false,
+      "to": true
     }
   ]
 }

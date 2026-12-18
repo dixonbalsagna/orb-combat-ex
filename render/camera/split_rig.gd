@@ -197,6 +197,7 @@ var panel_mode: String = "full"          # the player's setting: "full", "still"
 var panel_flash_off: Array = []   # [] since 2026-10-19 (the strips play as in d3f1ca0e); ["signature"] was: the strips that do not open while Reduce flashing is on (CamParams.PANEL_KINDS names): a signature strip opens on the fire beat, so its opening and its closing are two whole-strip steps that bracket the beam's own in one second (docs/camera/panel-flash.md); [] is the player's setting alone
 var panels: int = 0                      # panel cut-ins started (counted for the tests and QA)
 var reduced_layout_calm: bool = CamPlaces.piece("reducedLayoutCalm")   # reduced-layout-calm: under Reduce flashing the layout changes at most once a second (off on main: a trial switch)
+var layout_calm_normal: bool = CamPlaces.piece("layoutCalmNormal")   # ... and in a Pile-On with Reduce flashing off too (off on main: a trial switch; docs/camera/pending/layout-calm-normal)
 var layout_calm_holds: int = 0             # ... what it held: strips kept open or not opened, swings waited, reopenings waited (counted for the tests)
 var _lc_last_t: float = -1.0e9             # ... the last layout change: the split's opening or closing, a strip's close
 var _lc_swap_ease: bool = false            # ... a held flip swapped in the one view this tick: the anchors ease, no cut
@@ -1428,9 +1429,11 @@ func _is_human(S: SimState, k: int) -> bool:
 	return _F[k].ai == null
 
 
-## reduced-layout-calm: on with its switch and Reduce flashing.
+## reduced-layout-calm: on with its switch and Reduce flashing, and (layout-calm-normal, its own switch) in a Pile-On with Reduce flashing off
+## too: there two players who scatter split and join over a bright hill against the night sky faster than the flash rule allows
+## (pileon-scatter-night-2p read 4 at both sizes with Reduce flashing off, 1.5 to 2 with this; the EP, 2026-12-17). Never in a one-on-one.
 func _lc_on() -> bool:
-	return reduced_layout_calm and flash_reduced
+	return reduced_layout_calm and (flash_reduced or (layout_calm_normal and _horde))
 
 
 func _set_split(want: bool, why: String = "trigger") -> void:

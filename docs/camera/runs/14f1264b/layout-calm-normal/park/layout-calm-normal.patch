@@ -1,0 +1,183 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index bb739d5..a1ed760 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -197,6 +197,7 @@ var panel_mode: String = "full"          # the player's setting: "full", "still"
+ var panel_flash_off: Array = []   # [] since 2026-10-19 (the strips play as in d3f1ca0e); ["signature"] was: the strips that do not open while Reduce flashing is on (CamParams.PANEL_KINDS names): a signature strip opens on the fire beat, so its opening and its closing are two whole-strip steps that bracket the beam's own in one second (docs/camera/panel-flash.md); [] is the player's setting alone
+ var panels: int = 0                      # panel cut-ins started (counted for the tests and QA)
+ var reduced_layout_calm: bool = CamPlaces.piece("reducedLayoutCalm")   # reduced-layout-calm: under Reduce flashing the layout changes at most once a second (off on main: a trial switch)
++var layout_calm_normal: bool = CamPlaces.piece("layoutCalmNormal")   # ... and in a Pile-On with Reduce flashing off too (off on main: a trial switch; docs/camera/pending/layout-calm-normal)
+ var layout_calm_holds: int = 0             # ... what it held: strips kept open or not opened, swings waited, reopenings waited (counted for the tests)
+ var _lc_last_t: float = -1.0e9             # ... the last layout change: the split's opening or closing, a strip's close
+ var _lc_swap_ease: bool = false            # ... a held flip swapped in the one view this tick: the anchors ease, no cut
+@@ -1428,9 +1429,11 @@ func _is_human(S: SimState, k: int) -> bool:
+ 	return _F[k].ai == null
+ 
+ 
+-## reduced-layout-calm: on with its switch and Reduce flashing.
++## reduced-layout-calm: on with its switch and Reduce flashing, and (layout-calm-normal, its own switch) in a Pile-On with Reduce flashing off
++## too: there two players who scatter split and join over a bright hill against the night sky faster than the flash rule allows
++## (pileon-scatter-night-2p read 4 at both sizes with Reduce flashing off, 1.5 to 2 with this; the EP, 2026-12-17). Never in a one-on-one.
+ func _lc_on() -> bool:
+-	return reduced_layout_calm and flash_reduced
++	return reduced_layout_calm and (flash_reduced or (layout_calm_normal and _horde))
+ 
+ 
+ func _set_split(want: bool, why: String = "trigger") -> void:
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index b3fec42..f82447e 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -119,6 +119,8 @@ var two_old: bool = false     # --two-old: no calm shared view for two
+ var lead_old: bool = false    # --lead-old: the pair's pace limit holds wherever their middle is (lead-room off)
+ var one_old: bool = false     # --one-old: the flat sum for one player (curve-one off)
+ var two_halves: bool = false  # --two-halves: no calm halves
++var normal_mode: bool = false   # the rig with Reduce flashing off (the layout-calm-normal rows)
++var lcn: int = -1               # layout-calm-normal for the rows: -1 the data's, 0 off, 1 on (and reducedLayoutCalm on for them)
+ var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
+ var carried: int = 0       # Encounter's carries over a --flight run
+ 
+@@ -282,7 +284,10 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
+ 	rig.follow_through = CamPlaces.piece("followThrough")
+ 	rig.flight_reveal = CamPlaces.piece("flightReveal")
+ 	rig.flat_mode = CamPlaces.flat_mode()
+-	rig.flash_reduced = true
++	rig.flash_reduced = not normal_mode
++	if lcn >= 0:
++		rig.reduced_layout_calm = true
++		rig.layout_calm_normal = lcn == 1
+ 	rig.pile_calm = calm
+ 	rig.wind_move = rig.wind_move or wind_back
+ 	rig.calm_two = rig.calm_two and not two_old
+@@ -503,6 +508,8 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 					r.zoom.append(t)
+ 				z_s = zs
+ 		prev = fr.duplicate()
++	r["changes"] = rig.mode_change_times().duplicate()
++	r["lc"] = rig._lc_on()
+ 	SimCore.dispose(S)
+ 	DirInterrupt.data().target.enabled = false
+ 	DirHorde.noCarryForTests = false
+@@ -1807,6 +1814,73 @@ func _carry_rows() -> void:
+ ## arrival (Encounter's play.rear) gate 1001 read 97.1%, two short stretches (0.67 s and 0.4 s) of the player hovering still near the top
+ ## of the picture while it held the pack below in view, never off it; over seeds 1000 to 1015 the mean was 99.6% with the rule on and 99.8% off,
+ ## every other seed 99.2% or more. One seed at the edge of 98%, not a loss of calm.
++## layout-calm-normal (SplitRig.layout_calm_normal): Reduce flashing off, reducedLayoutCalm on in both arms. In the flash clip's own scatter scene
++## (render/tools/flash_capture.gd pileon2scatter: its pads, planet 7, touch 3) the open split never swings its divider to swap the sides with the
++## switch on (they swap unseen once the panes are one view, as with Reduce flashing on); with it off it does (the negative control). The swing
++## across the bright hill and the night sky made pileon-scatter-night-2p read 4 with Reduce flashing off. And a one-on-one is the same picture
++## with the switch on as off.
++func _scatter_swings(seed: int, on: bool) -> Dictionary:
++	var hook := FlashCapture.new(null)
++	var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed, true)
++	su["planet"] = 7
++	su["touch"] = 3
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, RenderTileGround.setup_of(su))
++	S.out.fx.clear()
++	S.out.feed.clear()
++	hook._pads = [FlashCapture.PadMix.new(0, seed * 31), FlashCapture.PadMix.new(1, seed * 31 + 7)]
++	lcn = 1 if on else 0
++	var rig: SplitRig = _rig(S, true)
++	var swings := 0
++	var was := false
++	var opened := 0
++	for t in range(1500):
++		SimCore.step(S, hook._pileon_in(S, "pileon2scatter", t) + [null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		rig.step(S, VW, VH, ev)
++		var sw: bool = float(rig.swing_t) >= 0.0
++		if sw and not was:
++			swings += 1
++		was = sw
++		if rig.current().sep >= 0.999:
++			opened += 1
++		if S.horde.over != 0:
++			break
++	var r := {"swings": swings, "holds": rig.layout_calm_holds, "lc": rig._lc_on(), "open": opened, "horde": S.hordeOn}
++	SimCore.dispose(S)
++	return r
++
++
++func _lcn_rows(_kept: bool) -> void:
++	var was_n: bool = normal_mode
++	var was_l: int = lcn
++	normal_mode = true
++	var on_sw := 0
++	var off_sw := 0
++	var lc := true
++	var open := 0
++	for seed in [3, 4]:
++		var on: Dictionary = _scatter_swings(seed, true)
++		var off: Dictionary = _scatter_swings(seed, false)
++		lc = lc and bool(on.lc) and not bool(off.lc) and bool(on.horde)
++		on_sw += int(on.swings)
++		off_sw += int(off.swings)
++		open += int(on.open)
++		print("      layout-calm-normal, the scatter scene, seed %d: divider swings %d with the switch on (calm holds %d), %d off; the split open %d ticks" % [seed, on.swings, on.holds, off.swings, on.open])
++	ok(lc, "layout-calm-normal: in a two-player Pile-On with Reduce flashing off the calm acts with the switch on, and not off")
++	ok(open > 0 and on_sw == 0, "layout-calm-normal: the scatter scene's open split never swings its divider with Reduce flashing off (%d swings over seeds 3 and 4, %d ticks open)" % [on_sw, open])
++	ok(off_sw > 0, "layout-calm-normal, negative control: with the switch off the divider swings (%d)" % off_sw)
++	lcn = 1
++	var d_on: Dictionary = _run(1000, "", false, true, 1200, true)
++	lcn = 0
++	var d_off: Dictionary = _run(1000, "", false, true, 1200, true)
++	ok(d_on.frames == d_off.frames and not bool(d_on.lc), "layout-calm-normal: inert in a one-on-one: the same picture with the switch on as off, Reduce flashing off (1200 ticks)")
++	normal_mode = was_n
++	lcn = was_l
++
++
+ func _rows(tag: String, r: Dictionary, box_min: float = 0.98) -> void:
+ 	var mins: float = maxf(float(r.n) / 3600.0, 1e-6)
+ 	var close2 := 0
+@@ -2009,6 +2083,11 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
+ func _init() -> void:
+ 	var kept: bool = bool(DirInterrupt.data().target.enabled)   # the data's kept target, read before a run sets its own: the gate, stand and two-player rows play with it
+ 	flight = OS.get_cmdline_user_args().has("--flight")
++	if OS.get_cmdline_user_args().has("--lcn"):   # the layout-calm-normal rows alone
++		_lcn_rows(kept)
++		print("pile_calm_check: layout-calm-normal rows %s" % ("passed" if fails == 0 else "FAILED"))
++		quit(1 if fails > 0 else 0)
++		return
+ 	neg = OS.get_cmdline_user_args().has("--negative-control")
+ 	if OS.get_cmdline_user_args().has("--roof") or OS.get_cmdline_user_args().has("--roof-quick"):
+ 		if OS.get_cmdline_user_args().has("--roof-quick"):
+@@ -2106,6 +2185,7 @@ func _init() -> void:
+ 	two_old = two_was
+ 	ok(t_on.frames == t_off.frames, "inert: with calm-two off, a two-player Pile-On is the same picture with the switch on as off (1200 ticks)")
+ 	_two_rows(kept)
++	_lcn_rows(kept)
+ 	var off0: Dictionary = _run(1000, "gate", kept, false, TICKS)
+ 	var rs: Array = []
+ 	for seed in [1000, 1001, 1002]:
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index edc1e51..cba8094 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -22,7 +22,9 @@
+     "calmSweep": false,
+     "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height",
+     "heightTilt": false,
+-    "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.85 of the height, at most 15 degrees, eased; Orb's dev-key dials set the horizon and the cap (docs/camera/pending/height-tilt)"
++    "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.85 of the height, at most 15 degrees, eased; Orb's dev-key dials set the horizon and the cap (docs/camera/pending/height-tilt)",
++    "layoutCalmNormal": false,
++    "_layoutCalmNormal": "off on main; layout-calm-normal (docs/camera/pending/layout-calm-normal): in a Pile-On with Reduce flashing off, the layout changes at most once a second too, as reducedLayoutCalm does with it on (it acts only where reducedLayoutCalm is on); never in a one-on-one"
+   },
+   "_pieces": "the camera Orb played on 9 November (A-CAMERA-01), each on at a plain start: the swing with the turning world (docs/camera/swing-view.md), the peak launch shot, the launch director (docs/camera/launch-director.md), the close brawl, the readable size, the follow-through and the flight reveal. Until A-CAMERA-01 they rode on the tile-ground start word. swingView and peakLaunch also need the globe ground drawn (render/core/main.gd): the peak shot's widest view needs the globe, so on the flat ground they stay off whatever this says",
+   "flatMode": "wide",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index e83058f..a006f29 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -27,7 +27,8 @@
+         "followThrough": { "type": "boolean" },
+         "flightReveal": { "type": "boolean" },
+         "calmSweep": { "type": "boolean" },
+-        "heightTilt": { "type": "boolean" }
++        "heightTilt": { "type": "boolean" },
++        "layoutCalmNormal": { "type": "boolean" }
+       }
+     },
+     "flatMode": { "enum": ["", "wide", "hold"] },
