@@ -8,9 +8,9 @@ From your stand-in, written the night of 15 December for your check-in on the 16
 2. **Healthy ground shows faint seams, and those seams are where it breaks.** Together with un-greying the band in front of the fighters, that gives the ground its depth and tells you the camera's angle.
 3. **Flying up, the camera tips down a little to keep the ground.** A subtle tilt keeps ground in the picture about three times as high as today. To go higher, the cheap lever is a steeper tilt at the very top, and you'd judge how far that can go before it stops being subtle.
 4. **A move too fast to see leaves a drawn record of itself.** You saw no after-images because in Pile-On your lunge has almost none. VFX's pick, which I back: solid copies of your real pose along the path, a hard tracer, a stretched body in flight, and a sharp stop.
-5. **The course turns four ways:** a big swing in each rest between waves, a small tip when a heavy fells an enemy, a slow lean while you travel so a lap never closes, and your own turn on the stick as a trial.
+5. **The course turns three ways:** a big swing in each rest between waves, a small tip when a heavy fells an enemy, and, last and with care, a slow lean while you travel so a lap never closes. Your own turn on the stick is dropped: on 18 December you chose the right stick for attacks only.
 
-Four picks for you are at the end.
+The four picks are at the end, with your answers of 18 December.
 
 ## What you said
 
@@ -151,13 +151,13 @@ Put it on a developer key: off, copies and tracer, the full pick. Then you choos
 
 **Why it never turned.** In the copy you played, nothing in Pile-On turned it. The pack never asked for a swing, a knocked-out enemy gave none, and the lean toward towns was switched off. A lap that closed on itself is what the rules produced. A one-on-one already swings 6 to 12 times a match.
 
-**Where it stands on 17 December.** The swing in each rest is built and switched on for your copy. Its aim at a landmark (below), the tips, the lean and your own turn are not built yet.
+**Where it stands on 17 December.** The swing in each rest is built and switched on for your copy. Its aim at a landmark (below), the tips and the lean are not built yet. Your own turn on the stick is dropped (your answer of 18 December).
 
 Game Design ruled the same night, and I back the shape:
 
 1. **A big swing in every rest between waves.** Seven a run, 45 to 135 degrees each, eased. It picks the size of turn that ends with a landmark in the picture behind the fight: one the run hasn't shown yet first, and a city before a town before a peak. The landmark then stays behind the fight for the whole next wave, so each wave gets a new backdrop. With no landmark in sight the swing still turns, and the world still wheels. You keep your place and your speed while it turns, so the ground under you stays the same, and the trail on the globe bends. No marker, no cut.
 2. **A small tip inside a wave** when a heavy sends a body at a building off your line: 3 to 8 degrees.
-3. **Your own turn** (hold LT, right stick up or down, while flying away from the fight), which always beats the rest swing.
+3. **Your own turn** (hold LT, right stick up or down, while flying away from the fight), which always beats the rest swing. *Dropped on 18 December: you chose the right stick for attacks only.*
 
 **The EP asked me one thing: is that enough for "during the fight"? I don't think so, and the test is your own screenshot.** A wave lasts most of a minute and a lap of the small planet takes about 16 seconds. So inside one wave you could still fly three laps on the same circle, unless you steer by hand. Two additions, both small enough not to muddy who is coming at you:
 
@@ -182,7 +182,7 @@ The first test asked that at least half of all rest swings bring something new. 
 
 Game Design also holds a bigger slow swing in the middle of a wave in reserve. I'd leave it there. A big turn while three bodies circle you works against being able to tell what's going on, which you asked for first.
 
-**Your own turn on the stick.** You asked to see the course change. You haven't said yes to the right stick doing something other than attacking, and that is a rule you set on 28 October. So I'd build it as a trial in your own copy, off everywhere else, and ask you after you've flown with it (pick 4).
+**Your own turn on the stick: dropped.** You asked to see the course change, and you had never said yes to the right stick doing something other than attacking, a rule you set on 28 October. So I offered it only as a trial in your own copy (pick 4). On 18 December you answered: the right stick is for attacks only. Nothing is built for it, and where this section says your own turn beats a swing or the lean, that no longer applies.
 
 **With two players** the course is shared. The rest swing is the same for both. A send by either of you tips it, so the tip stays small, and the lean only runs when you're flying the same way. It needs its own read with two players.
 
@@ -201,6 +201,42 @@ Game Design also holds a bigger slow swing in the middle of a wave in reserve. I
 2. **The course:** a big swing in each rest, a small tip when a heavy fells an enemy, and a slow lean while you travel. Right, too much, or too little?
 3. **The view:** a subtle tilt only (ground to about 29 body heights on the small planet), **the same tilt allowed to go steeper at the very top, on a dial you set from the game (my pick)**, or also try a wider lens later?
 4. **Steering with the right stick:** try it in your own copy, or leave the right stick for attacks only?
+
+### Your answers (18 December)
+
+**1. The ground: B, and a cheap hybrid with C if there is a sound one.**
+
+> go with your recommendation, if there is an effective and reliable hybrid that can bring some of the qualities from C over while minimizing the extra costs that's better
+
+So B goes ahead in its steps. The hybrid is a question for Research and Rendering, through the Executive Producer: which of C's qualities (ground whose outline is really broken, grooves you can see into from the side) can come earlier or cheaper than step 4, without the quiver's family of faults and without fighters' feet sinking into the picture. I don't have that answer and won't guess one here.
+
+**2. The course: about right, and the lean with care.**
+
+> the slow lean while traveling should be cautiously approached but this sounds about right
+
+So the swing in each rest and the tips go ahead as ruled. The lean is already last in Game Design's order. I'd add one thing for them to rule: it stays off until you've played the swing and the tips, and is then switched on in your copy for you to judge by itself.
+
+**3. The view: you want to see the options first.**
+
+> I am really not experienced with this sort of thing so I'd like to see some approaches that best show off the landscape
+
+So there is no pick yet. Camera, with Rendering, owes you the same few places shown each way, side by side: the subtle tilt, the steeper tilt at the very top at each setting of the dial, a wider lens, and any other approach Camera thinks shows the land better. After that, the dial in your copy, so you can judge it moving as well as still.
+
+**4. The right stick: attacks only.**
+
+> Right stick for attacks only, perhaps clicking the right or left sticks could cycle through targeting enemies, or target the nearest enemy, or toggle auto targeting, or all three with clicking both sticks at the same time. this would require xbox or playstation controller but if we have robust control scheme settings this sort of thing could be approached reasonably well.
+
+So your own turn on the stick is dropped. The stick clicks for targeting go to Controls, to lay out for you to try, with the same choices reachable from the control settings on a keyboard.
+
+You said more in the same answer, and it reaches past this page:
+
+> the thing is I want to keep my fighting game distinct from franchises like [four 3D fighting series, named] where there are horizontal attacks and vertical attacks that come with dodging side to side. I don't necessarily want the fighter's side to side movement to become part of the tactics, though if it feels too restrictive I might loosen my stance against this. I dont want side stepping to dictate the direction of a fight, the fight philosophy should depict the fighters as either heading straight at their opponent or tactically retreating, with changes in direction largely determined by knockbacks and other emergent incidental opportunities. early in this game's development I wanted some win conditions based on destroying buildings or determining a fighter's AI by proximity to cities, I think at this stage I want to abandon that concept and focus on more balanced, straight-forward fights. different events on stages encountered in the campaign mode, however, could unlock opportunities for players to seek out specific buildings to demolish. lets circle back to this in the future.
+
+That is direction for the whole game, so it has gone to the Executive Producer word for word, to record and to route. Here is how I read it for this page, for Game Design to confirm:
+
+- The course turns because of the fight (the tips follow your blows) or between waves (the rest swing). It never turns because a fighter stepped sideways.
+- The towns that the swing, the tips and the lean aim at are a backdrop to look at. They are not a goal, they don't decide who wins, and no fighter behaves differently for being near one.
+- Seeking out a particular building to bring down is held for campaign events, and you said to come back to it later.
 
 ## Notes for the builders (Orb can skip this)
 
