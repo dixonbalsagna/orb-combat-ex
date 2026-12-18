@@ -160,7 +160,7 @@ static func _landmarks(S: SimState, A, D) -> Array:
 	var side: int = 1 if float(A.face) >= 0.0 else -1
 	var order: Array = c.get("order", ["city", "town", "peak"])
 	var out: Array = []
-	for L in WorldLandmarks.inView(S, M, maxf(0.0, maxf(float(A.y), float(D.y)))):
+	for L in WorldLandmarks.inSight(S, M, N, maxf(0.0, maxf(float(A.y), float(D.y)))):   # (what the picture shows from the lens: World 58584b237)
 		var q: Array = L.q
 		var phi: float = WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
 		if phi >= 0.0 or absf(phi + 90.0) > float(c.viewHalfDeg):
@@ -992,21 +992,44 @@ static func showOn() -> bool:
 	return tipOn() or lensOn()
 
 
-## World's landmarks in sight from the eye M at eyeAlt (WorldLandmarks.inView), only those within tip.sightD of the eye along the ground
-## (Game Design, rulings-2026-12-15.md section 6.1: until World's sight matches the picture, past about 6,000 units it mostly doesn't).
-## Every reader of the shown list takes it: the rest swing's lens picks, the tips, the shown list itself and horde_check's view read.
-## A launch's landmark swing doesn't (_landmarks). tip.sightD 0: no cap.
-static func inSight(S: SimState, M: Array, eyeAlt: float) -> Array:
-	var all: Array = WorldLandmarks.inView(S, M, eyeAlt)
+## The landmarks a reader of the shown list may count, from frame fr (_frame) at eyeAlt: World's in sight (WorldLandmarks.inView), within
+## tip.sightD of the player along the ground (Game Design, rulings-2026-12-15.md section 6.1; 0, no cap: since World's sight fix the picture's own
+## test decides). Whether the picture shows one is asked apart: showsAfter. The readers: the rest swing's lens picks, the tips, the shown list and
+## horde_check's view read. A launch's landmark swing reads WorldLandmarks.inSight itself, with no cap.
+static func reach(S: SimState, fr: Dictionary, eyeAlt: float) -> Array:
+	var all: Array = WorldLandmarks.inView(S, fr.M, eyeAlt)
 	var cap: float = float(_tipCfg().get("sightD", 0.0))
 	if cap <= 0.0:
 		return all
+	var M: Array = fr.M
 	var out: Array = []
 	for L in all:
 		var q: Array = L.q
 		if WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R <= cap:
 			out.append(L)
 	return out
+
+
+## Would the picture show landmark L (a reach entry) from the lens once the line has turned `turn` degrees, a landmark at phi then sitting at
+## phi - turn (0: the lens now)? World's test (WorldLandmarks.sees, 58584b237: the curve, the ground between, the frame's bottom edge), asked of the
+## turned frame's normal: T' = T cos + N sin, N' = N cos - T sin, about the same point M.
+static var sightAllForTests: bool = false   # tests only (horde_check T33): every landmark in reach shows, so the cap is tested alone
+
+
+static func showsAfter(S: SimState, fr: Dictionary, eyeAlt: float, L: Dictionary, turn: float) -> bool:
+	return sightAllForTests or bool(seesAfter(S, fr, eyeAlt, L, turn).shows)
+
+
+## ... World's whole answer ({"shows", "why", "elev"}), for the feed and the checks.
+static func seesAfter(S: SimState, fr: Dictionary, eyeAlt: float, L: Dictionary, turn: float) -> Dictionary:
+	var N: Array = fr.N
+	if turn != 0.0:
+		var a: float = turn * SimMathx.PI / 180.0
+		var ca: float = SimDetMath.cos(a)
+		var sa: float = SimDetMath.sin(a)
+		var T: Array = fr.T
+		N = [N[0] * ca - T[0] * sa, N[1] * ca - T[1] * sa, N[2] * ca - T[2] * sa]
+	return WorldLandmarks.sees(S, fr.M, N, eyeAlt, L)
 
 
 static func _wrap180(a: float) -> float:
@@ -1172,14 +1195,15 @@ static func _tipAim(S: SimState, A, pv: float) -> Dictionary:
 	var half: float = float(cfg().landmark.viewHalfDeg)
 	var fr: Dictionary = _frame(S, pv)
 	var best: Dictionary = {}
-	for L in inSight(S, fr.M, maxf(0.0, float(A.y))):
+	var eyeAlt: float = maxf(0.0, float(A.y))
+	for L in reach(S, fr, eyeAlt):
 		var k: String = String(L.kind)
 		var id: int = int(L.id)
 		if (k != "city" and k != "town") or _isOff(S, id) or DirHorde.shown(S, id):
 			continue
 		var d: float = _wrap180(_phi(L.q, fr) + 90.0)   # the turn that brings it straight behind
-		if absf(d) > win or absf(d) < float(c.minDeg):
-			continue
+		if absf(d) > win or absf(d) < float(c.minDeg) or not showsAfter(S, fr, eyeAlt, L, d):
+			continue   # (and one the picture wouldn't show there isn't aimed at)
 		var rank: int = 2 if k == "city" else 1
 		var tips: int = int(ceil(maxf(0.0, absf(d) - half) / maxf(1.0, float(c.maxDeg))))
 		if best.is_empty() or rank > int(best.rank) or (rank == int(best.rank) and (tips < int(best.tips) or (tips == int(best.tips) and (absf(d) < absf(float(best.turn)) or (absf(d) == absf(float(best.turn)) and id < int(best.id)))))):
@@ -1223,7 +1247,8 @@ static func _showSample(S: SimState) -> void:
 			continue
 		var fr: Dictionary = _frame(S, float(f.x))
 		var M: Array = fr.M
-		for L in inSight(S, M, maxf(0.0, float(f.y))):
+		var eyeAlt: float = maxf(0.0, float(f.y))
+		for L in reach(S, fr, eyeAlt):
 			var id: int = int(L.id)
 			var q: Array = L.q
 			var edge: float = float(L.rad) if String(L.kind) == "city" or String(L.kind) == "town" else 0.0   # (section 7.2: a place to its edge, a peak to its point)
@@ -1231,7 +1256,7 @@ static func _showSample(S: SimState) -> void:
 				DirHorde.setShown(S, id)   # flown by, or stood at: it was on screen
 				continue
 			var phi: float = _phi(q, fr)
-			if phi < 0.0 and absf(phi + 90.0) <= half:
+			if phi < 0.0 and absf(phi + 90.0) <= half and showsAfter(S, fr, eyeAlt, L, 0.0):   # (in the lens, and the picture shows it)
 				if runs <= 1 or DirHorde.lensLast(S, id):
 					DirHorde.setShown(S, id)
 				if not lens.has(id):
@@ -1253,7 +1278,8 @@ static func _lensPicks(S: SimState, A, pv: float, lo: float, hi: float) -> Array
 	var half: float = float(cfg().landmark.viewHalfDeg)
 	var fr: Dictionary = _frame(S, pv)
 	var out: Array = []
-	for L in inSight(S, fr.M, maxf(0.0, float(A.y))):
+	var eyeAlt: float = maxf(0.0, float(A.y))
+	for L in reach(S, fr, eyeAlt):
 		var d0: float = _wrap180(_phi(L.q, fr) + 90.0)
 		var got = null
 		for base in [d0, d0 - 360.0, d0 + 360.0]:
@@ -1261,13 +1287,21 @@ static func _lensPicks(S: SimState, A, pv: float, lo: float, hi: float) -> Array
 				var x: float = clampf(base, lo if sg > 0.0 else -hi, hi if sg > 0.0 else -lo)
 				if absf(x - base) <= half and (got == null or absf(x - base) < float(got[1])):
 					got = [x, absf(x - base)]
-		if got == null:
-			continue
+		if got == null or not showsAfter(S, fr, eyeAlt, L, float(got[0])):
+			continue   # (no size ends with it in the lens, or the picture wouldn't show it there)
 		var un: float = 0.0 if (S.hordeOn and DirHorde.shown(S, int(L.id))) else float(lc.unshown)
 		var kd: float = float(lc.kinds.get(String(L.kind), 0.0))
 		var ce: float = -float(lc.centre) * float(got[1]) / maxf(1.0, half)
 		out.append({"turn": float(got[0]), "id": int(L.id), "kind": String(L.kind), "s": un + kd + ce, "parts": [["unshown", un], ["kind", kd], ["centre", ce]]})
 	return out
+
+
+## The biggest rest swing that can turn and come to rest settleSec before the next wave, `left` ticks before it (maxDeg at most; under
+## minDeg: none fits). atRest's own cap, and what horde_check's section 4.2 record counts a rest could have shown.
+static func restMost(left: int) -> float:
+	var c: Dictionary = _restCfg()
+	var settle: int = int(round(float(c.settleSec) * DirData.TICKS_PER_SEC)) + 3   # (3 ticks for the ramps' rounding)
+	return minf(float(c.maxDeg), SimSwing.mostFor(float(left - settle) / DirData.TICKS_PER_SEC, String(c.cause)))
 
 
 static func atRest(S: SimState, left: int, ticks: int) -> void:
@@ -1286,8 +1320,7 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 			return   # a fall's flight still going
 	if seats.is_empty():
 		return
-	var settle: int = int(round(float(c.settleSec) * DirData.TICKS_PER_SEC)) + 3   # (3 ticks for the ramps' rounding)
-	var cap: float = minf(float(c.maxDeg), SimSwing.mostFor(float(left - settle) / DirData.TICKS_PER_SEC, String(c.cause)))
+	var cap: float = restMost(left)
 	if cap < float(c.minDeg):
 		return
 	var A = seats[0]
