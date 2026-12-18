@@ -77,6 +77,15 @@ Read in place (they show fighters, so not copied here): the hill behind a villag
 
 **The coastal town at night** reads right: the low-contrast flat cells, the haze and the lit windows. No change.
 
+### Second round (18 December, later): jitter, and what still reads as a checkerboard
+
+Read in place: the hill with the four rulings, the jitter proof and the town at night.
+- **Rows stay level; do not let the row lines wander.** The converging rows are the strongest depth cue, and wandering rows turn into wobbly lines that read as water or cloth, not ground.
+- **Raise `jitter` from 0.26 to 0.34** (data). Safe: two neighbouring corners on one row edge can each move 0.34 of a cell, so the least width left along the edge is 0.32 of a cell, so no cell folds. In my sheets the vertical sides are already slanted because each row boundary takes its own sideways shift (hash of column and row); keep that, it is what makes the sides lean differently row to row, not just the corners.
+- **Add a per-row sideways shift of the whole row, 0 to 1 cell by hash of the row** (data `rowShift`, on, not 0). Joints then do not line up from row to row, which is what makes the diamond lattice on the hill; a brick arrangement does not read as a chessboard. Rows stay level.
+- **The tone share is the other cause.** On the hill nearly every cell is a different tone from its neighbours, which reads as a chessboard however irregular the shapes. The sheets patch only about half the cells: plains 22% lit, 18% shade, 8% bright, 52% plain base. Keep each biome's shares from the table. Plain base cells in a row should outnumber patched ones.
+- **Match to the sheets:** the hill now has the slope steps, the haze and the lowered patch contrast of the rulings, and reads closer to the sheets, but the cells there are bigger and more even than the sheets' and the diamond lattice is still visible at the upper right; the two changes above should finish it. The town at night matches in spirit (flat, low-contrast cells, haze, lit windows); I have no night sheet to compare it with.
+
 ## Beyond the six
 
 - Beach and savanna follow desert and plains (sand ripples, tufts); taiga and highland follow tundra and mountains; wetland follows forest with water patches (`water.shallow`); jungle follows forest, darker; ice sheet and sea ice follow tundra with a pale base; volcanic follows mountains with dark rock and a faint ember tone in the shade patches. All pull their colours from the same fields in `biomes.json`.
