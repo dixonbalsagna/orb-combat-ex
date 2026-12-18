@@ -608,7 +608,8 @@ const POC_TWO_X1: float = 0.67
 const POC_TWO_Y0: float = 0.34        # ... ... and up and down (shares of the height)
 const POC_TWO_Y1: float = 0.76
 const POC_TWO_PICK: float = 10.0     # ... ... the picture takes up a player's own pace at most this sharply, widths a second squared ...
-const POC_TWO_PACE: float = 1.0      # ... ... ... and at most this much of it, widths a second
+const POC_TWO_PACE: float = 0.85     # ... ... ... and at most this much of it, widths a second (0.85 from 1.0 with scatter-pace, 2026-12-17: the pair
+#   flying together across the night town of pileon-scatter-night-2p at 1.0 read 3 at 1024x768 half scale, 2 at 0.85; docs/camera/pending/scatter-pace)
 const POC_TWO_STEP: float = 0.6      # ... ... as the split opens or closes, a half's aim that changes pace by more than this in a tick (widths a second) is eased, not followed
 const POC_TWO_SETTLE: float = 0.05   # ... ... once one leaves it the picture goes on until the pair's middle is this near the box's (a share of the width, or the height) ...
 const POC_TWO_SLOW: float = 260.0    # ... ... and while neither goes faster than this, units a second ...

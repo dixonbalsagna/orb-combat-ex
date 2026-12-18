@@ -1,0 +1,57 @@
+scatter-pace: pileon-scatter-night-2p (reduced, the default look), Orb's state, the camera of main (render/camera unchanged from c66d2c3ab to 668ff5dac; calm-sweep since, one player only)
+Each variant: one export (tools/godot-run.sh --export-release Web), then tools/flash/capture-web.mjs --scenario pileon2scatter --seed 3 --ticks 240 (the clip's worst is at tick 82-96;
+the full clip's main reading matches: 1024x768 2 and 3), then analyse-frames.js at scale 1 and 2. Below normal priority, each capture after a quiet minute (load under 50%).
+Columns after the size: main reading, -, area reading, -, over-gate count. The gate is 2.5; 3 is FAIL.
+
+== round 1: which part of the calm panes ==
+M0: main as it is (pace 1.0, panes on, open hold on)
+M1: > const POC_PANES: bool = false          # ... calm-panes: w
+M2: > const POC_TWO_PACE: float = 0.7      # ... ... ... and at 
+M3: > const POC_PANE_PACE: float = 1.0     # ... ... ... and at 
+M4: > const POC_PANE_OPEN_HOLD: bool = false  # ... ... while th
+M0 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 3 0 3 0.5 1/6 | end load 10 10:12
+M1 full: 240 1024x768 1.5 0 2.5 1.5 0/3 | half: 240 512x384 2.5 0 2.5 1.5 0/5 | end load 62 10:15
+M2 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 2 0 2 0.5 0/4 | end load 40 10:18
+M3 full: 240 1024x768 2 0 2 1.5 0/4 | half: 240 512x384 2.5 0 2.5 1.5 1/5 | end load 63 10:21
+M4 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 3 0 3 0.5 1/6 | end load 21 10:25
+
+== round 2: the pace's threshold, and lead-room with its lift capped ==
+N1: POC_TWO_PACE 0.8. N2: 0.85. N3: lead-room (pace 0.7, the lift while the pair is outside its box) with the lift capped at 0.85 widths a second. N4: the same capped at 0.7.
+Lead-room as parked (the lift uncapped), from its own results: 1024x768 scale 1 2, scale 2 3 OVER GATE.
+N1 1024x768 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 2 0 2 0.5 0/4 | end load 48 10:32
+N2 1024x768 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 2 0 2 0.5 0/4 | end load 31 10:48
+N3 1024x768 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 2 0 2 0.5 0/4 | end load 56 10:52
+N4 1024x768 full: 240 1024x768 2 0 2 0.5 0/4 | half: 240 512x384 2 0 2 0.5 0/4 | end load 43 10:57
+(and at 960x540) M2 960x540 full: 240 960x540 2 0 2 0.5 0/4 | half: 240 480x270 2.5 0 2 0.5 1/5 | end load 29 11:10
+(and at 960x540) M0 960x540 full: 240 960x540 2.5 0 2.5 0.5 1/5 | half: 240 480x270 2 0 2 0.5 0/4 | end load 38 11:15
+
+== the rows: the pair's middle in an outer third (pile_calm_check's two-player row; the 16-match sweep where noted) ==
+main today (pace 1.0): the row's two seeds 6.9%; 16 matches 5.0% (worst seed 10.5%). Lead-room as parked: 16 matches 1.5%.
+pace 0.85 alone: main's data outer third 7.4% of the time (limit 8%); Orb's state outer third 0.8% of the time; pile_calm_check: 66 checks passed / 66 checks passed
+lead-room, lift capped at 0.85: main's data outer third 2.9% of the time; Orb's state outer third 0.2% of the time; pile_calm_check: 66 checks passed / 66 checks passed
+  16 matches, main's data: middle in an outer third 2.1% (worst seed 4.1%), nearest 170 px, enemy under the interface 1.0% | turns 12.4/min travel 11.1 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+
+== A's gates (the EP's go, 2026-12-17 evening), A on 148aa9816 in Orb's state (calm-sweep on), one export ==
+target_frame_check: main's data target_frame_check: 36 checks passed; Orb's state target_frame_check: 36 checks passed
+pile_calm_check (earlier, 668ff5dac): 66 of 66 in both states
+-- flash: the seven pileon-*-2p clips, both modes, 960x540 and 1024x768, full (s1) and half (s2) scale; tools/flash/run-pixels.mjs --clip <id> --sizes 960x540,1024x768 --jobs 1, one at a time, each after a quiet minute
+   A's readings: primary (area at the threshold 15% lower), and the tick of the worst
+pileon-apart-night-2p-normal       960 s1 2.5 (area 2.5, 2s 2.5) t534 | 960 s2 2.5 (area 2.5, 2s 2.5) t539 | 1024 s1 3 (area 3, 2s 2) t541 | 1024 s2 1.5 (area 2.5, 2s 2) t64
+pileon-apart-night-2p-reduced      960 s1 3 (area 3, 2s 2) t544 | 960 s2 2 (area 3, 2s 2.5) t137 | 1024 s1 2 (area 3, 2s 2.5) t543 | 1024 s2 3 (area 4, 2s 2) t547
+pileon-town-noon-2p-normal         960 s1 1 (area 2, 2s 1) t129 | 960 s2 1 (area 1, 2s 1) t129 | 1024 s1 1 (area 1, 2s 0.5) t133 | 1024 s2 1 (area 1.5, 2s 1) t1304
+pileon-town-noon-2p-reduced        960 s1 1 (area 2, 2s 1) t129 | 960 s2 1 (area 1, 2s 1.5) t129 | 1024 s1 1 (area 1, 2s 1) t133 | 1024 s2 1 (area 1.5, 2s 1) t1304
+pileon-scatter-night-2p-normal     960 s1 2.5 (area 3.5, 2s 2) t123 | 960 s2 4 (area 4, 2s 3) t122 | 1024 s1 3.5 (area 4, 2s 2) t124 | 1024 s2 4 (area 4, 2s 2) t124
+pileon-scatter-night-2p-reduced    960 s1 2.5 (area 2.5, 2s 0.5) t95 | 960 s2 2 (area 2, 2s 0.5) t84 | 1024 s1 2 (area 2, 2s 0.5) t96 | 1024 s2 2 (area 2, 2s 0.5) t96
+pileon-sky-night-2p-normal         960 s1 0.5 (area 0.5, 2s 0.5) t112 | 960 s2 0.5 (area 0.5, 2s 0.5) t112 | 1024 s1 0.5 (area 0.5, 2s 0.5) t66 | 1024 s2 0.5 (area 0.5, 2s 0.5) t66
+pileon-sky-night-2p-reduced        960 s1 0.5 (area 0.5, 2s 0.5) t112 | 960 s2 0.5 (area 0.5, 2s 0.5) t112 | 1024 s1 0.5 (area 0.5, 2s 0.5) t66 | 1024 s2 0.5 (area 0.5, 2s 0.5) t66
+pileon-towers-night-2p-normal      960 s1 1 (area 2, 2s 1) t585 | 960 s2 0.5 (area 1, 2s 1) t65 | 1024 s1 1 (area 1, 2s 1) t458 | 1024 s2 1 (area 1, 2s 1) t458
+pileon-towers-night-2p-reduced     960 s1 1 (area 1, 2s 1) t585 | 960 s2 1 (area 1, 2s 1) t813 | 1024 s1 1 (area 1, 2s 1) t458 | 1024 s2 1 (area 1, 2s 1) t458
+pileon-town-night-2p-normal        960 s1 1 (area 1, 2s 1) t159 | 960 s2 1 (area 1, 2s 1) t159 | 1024 s1 2 (area 3, 2s 0.5) t237 | 1024 s2 2 (area 2, 2s 1.5) t229
+pileon-town-night-2p-reduced       960 s1 1 (area 1, 2s 1) t159 | 960 s2 1 (area 1, 2s 1) t159 | 1024 s1 1 (area 3, 2s 0.5) t160 | 1024 s2 2 (area 2, 2s 1.5) t229
+pileon-town2-night-2p-normal       960 s1 1 (area 1.5, 2s 1) t299 | 960 s2 1 (area 1, 2s 1.5) t174 | 1024 s1 1 (area 1, 2s 1) t408 | 1024 s2 1.5 (area 1.5, 2s 1) t1121
+pileon-town2-night-2p-reduced      960 s1 1 (area 1.5, 2s 1) t299 | 960 s2 1 (area 1.5, 2s 1.5) t176 | 1024 s1 1 (area 1, 2s 1) t873 | 1024 s2 1 (area 1, 2s 1) t874
+   HEAD's for comparison: Rendering's table (3a3f3094c, docs/rendering/runs/3a3f3094c/lead-recut/), and for town, where A reads higher, HEAD 148aa9816 captured here the same way:
+   HEAD pileon-town-night-2p-normal      960 s1 1 (area 1, 2s 1) t159 | 960 s2 1 (area 1, 2s 1) t159 | 1024 s1 1 (area 2, 2s 0.5) t160 | 1024 s2 2 (area 2, 2s 1.5) t232
+   HEAD pileon-town-night-2p-reduced     960 s1 1 (area 1, 2s 1) t159 | 960 s2 1 (area 1, 2s 1) t159 | 1024 s1 1 (area 2, 2s 0.5) t160 | 1024 s2 2 (area 2, 2s 1.5) t232
+-- the look gate: the scatter clip's first 240 ticks at 1024x768, reduced, main (1.0) against A (0.85), same scenario and seed: the halves differ on ticks 60 to 110 (8.8%, 10.7%, 5.2% of the pixels at 60, 70, 80), the same from 120 on.
+   At 0.85 the frame trails the pair flying together by a few pixels for about a second; nothing over the fighters, no cut, nothing worse. Stills and GIF in scratch only (they show the fighters).
