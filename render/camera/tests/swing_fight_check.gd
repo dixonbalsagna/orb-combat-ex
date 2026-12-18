@@ -21,7 +21,7 @@ func _ok(cond: bool, what: String) -> void:
 
 func _run(seed: int, ticks: int, reduced: bool) -> Dictionary:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": int(PLANETS[seed % PLANETS.size()]), "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": int(PLANETS[seed % PLANETS.size()]), "touch": 1, "planetGen": 3, "intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	var rig := SplitRig.new()
 	rig.swing_view = true

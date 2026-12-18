@@ -1,0 +1,98 @@
+horde-rows: Camera's checks play the duel they were written for ("horde": false), split_sweep's setups too, and a bounds guard in _many_pane_tick
+Runs on 668ff5dac (before calm-sweep landed), main's data and Orb's state (node tools/orb-state.mjs), each check alone, headless, through tools/godot-run.sh with its own run data.
+
+== on 668ff5dac: Orb's state (rfo) and main's data (rfm) ==
+rfo_chase_rush_check exit 0 | chase_rush_check: 254 checks passed
+rfm_chase_rush_check exit 0 | chase_rush_check: 254 checks passed
+rfo_cross_ko_check exit 0 | cross_ko_check: 21 checks passed
+rfm_cross_ko_check exit 0 | cross_ko_check: 21 checks passed
+rfo_cut_register_check exit 0 | cut_register_check: 73 checks passed
+rfm_cut_register_check exit 0 | cut_register_check: 73 checks passed
+rfo_launch_shots_check exit 1 | launch_shots_check: 1 of 1135 checks FAILED
+rfm_launch_shots_check exit 0 | launch_shots_check: 1271 checks passed
+rfo_own_pane_check exit 0 | own_pane_check: 12 checks passed
+rfm_own_pane_check exit 0 | own_pane_check: 12 checks passed
+rfo_peak_retry_check exit 0 | peak_retry_check: 1 check passed
+rfm_peak_retry_check exit 0 | peak_retry_check: 1 check passed
+rfo_peak_shot_check exit 0 | peak_shot_check: 24 checks passed
+rfm_peak_shot_check exit 0 | peak_shot_check: 24 checks passed
+rfo_reduced_pan_cap_check exit 0 | reduced_pan_cap_check: 141 checks passed
+rfm_reduced_pan_cap_check exit 0 | reduced_pan_cap_check: 141 checks passed
+rfo_reset_frame_check exit 0 | reset_frame_check: 8 checks passed
+rfm_reset_frame_check exit 0 | reset_frame_check: 8 checks passed
+rfo_split_share_check exit 0 | split_share_check: 26 checks passed
+rfm_split_share_check exit 0 | split_share_check: 26 checks passed
+rfo_split_vision_check exit 0 | split_vision_check: 1303 checks passed
+rfm_split_vision_check exit 0 | split_vision_check: 1303 checks passed
+rfo_struggle_far_check exit 0 | struggle_far_check: 11 checks passed
+rfm_struggle_far_check exit 0 | struggle_far_check: 11 checks passed
+rfo_struggle_view_check exit 0 | struggle_view_check: 17 checks passed
+rfm_struggle_view_check exit 0 | struggle_view_check: 17 checks passed
+rfo_swing_fight_check exit 0 | swing_fight_check: 10 checks passed
+rfm_swing_fight_check exit 0 | swing_fight_check: 10 checks passed
+rfo_swing_places_check exit 0 | swing_places_check: 33 checks passed
+rfm_swing_places_check exit 0 | swing_places_check: 33 checks passed
+rfo_swing_read_check exit 0 | swing_read_check: 14420 checks passed
+rfm_swing_read_check exit 0 | swing_read_check: 14420 checks passed
+rfo_swing_real_check exit 0 | swing_real_check: 48 checks passed
+rfm_swing_real_check exit 0 | swing_real_check: 48 checks passed
+rfo_swing_shot_check exit 0 | swing_shot_check: 164 checks passed
+rfm_swing_shot_check exit 0 | swing_shot_check: 164 checks passed
+rfo_split_sweep exit 1 | split sweep FAILED (3)
+rfm_split_sweep exit 0 | split sweep passed
+
+== what the duel showed in Orb's state, and the two check fixes ==
+launch_shots_check, Orb's state: 1 of 1135 FAILED, 'AI fight 1: a zoom jolt of 0.0477 (tick 2984 pane 0: merged, locked, zoom step 0.0055)'. A probe of ticks 2970-2990:
+LK t 2980 z0 0.7355 z1 0.6560 wp [-1, -1] slam 1 mode slam e 0.90 eslot 1 sep 0.10 shows true/true cut false why  solo / states free/free x0 76340 x1 
+LK t 2981 z0 0.7210 z1 0.6430 wp [-1, -1] slam 1 mode slam e 0.96 eslot 1 sep 0.04 shows true/true cut false why  solo / states free/free x0 76340 x1 
+LK t 2982 z0 0.7067 z1 0.6449 wp [-1, -1] slam 1 mode slam e 0.99 eslot 1 sep 0.01 shows true/true cut false why  solo / states free/free x0 76339 x1 
+LK t 2983 z0 0.6494 z1 0.6494 wp [-1, -1] slam -1 mode merged e 0.00 eslot -1 sep 0.00 shows true/false cut false why  solo / states locked/locked x0 
+LK t 2984 z0 0.6565 z1 0.6565 wp [-1, -1] slam -1 mode merged e 0.00 eslot -1 sep 0.00 shows true/false cut false why  solo / states locked/locked x0 
+LK t 2985 z0 0.6664 z1 0.6664 wp [-1, -1] slam -1 mode merged e 0.00 eslot -1 sep 0.00 shows true/false cut false why  solo / states locked/locked x0 
+LK t 2986 z0 0.6784 z1 0.6784 wp [-1, -1] slam -1 mode merged e 0.00 eslot -1 sep 0.00 shows true/false cut false why  solo / states locked/locked x0 
+  At 2982 pane 1 has 0.99 of the screen (a slam's end), pane 0 is a sliver; at 2983 the one view takes over. The check skips a sliver's camera, but the step stored at 2983
+  is the sliver's camera (0.7067) meeting the one view (0.6494); 2984's step is measured against it. On the screen the zoom stepped 0.6449, 0.6494, 0.6565: smooth.
+  Fix (the check): a step out of a sliver is fresh too. After it: Orb's state launch_shots_check: 1135 checks passed; main's data launch_shots_check: 1271 checks passed
+
+split_sweep, Orb's state: before, the Pile-On flood (S.horde.mark index); with the setups and the guard it runs to the end (11 min): 3 FAILED
+  gap 0.58 s at t=308.68: merge struggle (previous: split trigger)
+FAIL  real match 3 full (rig sees slot 0 as the human): 1 layout changes closer than 0.8 s
+FAIL  real match 3 full (rig sees two humans): 1 layout changes closer than 0.8 s
+FAIL  real match 3 pitch 49 full: no bounce in a full-length match ({ "land": 14, "journey_end": 8, "left_ground": 7, "tumble_end": 2 })
+  The two gaps: the beam trial's struggle joining an open split 0.58 s after it opened. That join is by design (the EP, 2026-11-28: one view while the struggle lasts, eased;
+  SplitRig.struggle_one_view with _beam_trial_on(), on in Orb's state). Fix (the check): the struggle join is exempt from the dwell, as a slam is. After it, Orb's state:
+FAIL  real match 3 pitch 49 full: no bounce in a full-length match ({ "land": 14, "journey_end": 8, "left_ground": 7, "tumble_end": 2 })
+  Main's data: split sweep passed (before the exemption, which can only drop failures).
+  Open: no bounce in Orb's state's full-length match 3 (14 landings, 0 bounces). The row needs the sim to bounce someone; in Orb's state this match never does. Not a camera fault;
+  it stays red in Orb's state until the EP says otherwise (another seed, or the row read in main's data only).
+
+== Tools' lint (tools/lint-horde-default.mjs) ==
+  With the fix every one of Camera's 18 baseline entries names horde; --write takes them out (Tools' file: grant needed). On HEAD 58584b237: baseline 51 to 33; the lint ok, 0 clean entries left; self-test 19 ok.
+
+== on HEAD 58584b237 (calm-sweep in; the patch as parked, its two check fixes included), Orb's state ==
+r3o_chase_rush_check exit 0 | chase_rush_check: 254 checks passed
+r3o_cross_ko_check exit 0 | cross_ko_check: 21 checks passed
+r3o_cut_register_check exit 0 | cut_register_check: 73 checks passed
+r3o_launch_shots_check exit 0 | launch_shots_check: 1135 checks passed
+r3o_own_pane_check exit 0 | own_pane_check: 12 checks passed
+r3o_peak_retry_check exit 0 | peak_retry_check: 1 check passed
+r3o_peak_shot_check exit 0 | peak_shot_check: 24 checks passed
+r3o_reduced_pan_cap_check exit 0 | reduced_pan_cap_check: 141 checks passed
+r3o_reset_frame_check exit 0 | reset_frame_check: 8 checks passed
+r3o_split_share_check exit 0 | split_share_check: 26 checks passed
+r3o_split_vision_check exit 0 | split_vision_check: 1303 checks passed
+r3o_struggle_far_check exit 0 | struggle_far_check: 11 checks passed
+r3o_struggle_view_check exit 0 | struggle_view_check: 17 checks passed
+r3o_swing_fight_check exit 0 | swing_fight_check: 10 checks passed
+r3o_swing_places_check exit 0 | swing_places_check: 33 checks passed
+r3o_swing_read_check exit 0 | swing_read_check: 14420 checks passed
+r3o_swing_real_check exit 0 | swing_real_check: 48 checks passed
+r3o_swing_shot_check exit 0 | swing_shot_check: 164 checks passed
+r3o_split_sweep exit 1 | split sweep FAILED (1)
+FAIL  real match 3 pitch 49 full: no bounce in a full-length match ({ "land": 14, "journey_end": 8, "left_ground": 7, "tumble_end": 2 })
+-- the patch applies to HEAD 343297028 (camera and tools/horde-default.json unchanged since 58584b237); git apply --numstat: 38 lines in, 53 out over 21 files
+
+== the bounce row reads the next seeds until one bounces (at most 8; the EP's ruling), HEAD 58584b237, Orb's state ==
+r3b_split_sweep exit 0 split sweep passed 13:51
+bounce row real match 3 pitch 49 full no bounce on seed 3; the row read seed 4: 1 bounces, 1 bounce pushes
+-- the lint on HEAD 45cff7fc0 with the patch: horde-default lint ok: 32 of 368 scripts miss, all in the baseline (32); 0 baseline entries are clean now

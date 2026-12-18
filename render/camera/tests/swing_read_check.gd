@@ -44,10 +44,10 @@ func _initialize() -> void:
 	for seed in range(1, seeds + 1):
 		# the read changes nothing and repeats exactly: the same match with it and without it, by the digest
 		var S: SimState = SimCore.createSim()
-		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {})
+		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		S.dt = SplitRig.DT
 		var S2: SimState = SimCore.createSim()
-		SimCore.newMatch(S2, seed, {"p1": true, "p2": true}, {})
+		SimCore.newMatch(S2, seed, {"p1": true, "p2": true}, {"horde": false})
 		S2.dt = SplitRig.DT
 		var rig := SplitRig.new()
 		rig.reset(S, 1280.0, 720.0)

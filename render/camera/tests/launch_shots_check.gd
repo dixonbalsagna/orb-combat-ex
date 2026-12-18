@@ -56,7 +56,7 @@ func _old_opening(on: bool) -> void:
 func _match(tier: float, ai: bool = false, seed: int = 77, planet: int = 7) -> SimState:
 	_old_opening(not ai)   # (window 8: a staged row plays the old opening, an AI row the opening as it ships)
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = DT
 	if tier > 0.0:
 		for f in S.fighters:
@@ -135,7 +135,9 @@ func _watch(S: SimState, rig: SplitRig, ticks: int, subject: Callable, stage: Ca
 		elif rig.cut_why == "":
 			rig.cut_why = why0
 		for i in range(2):
-			if f.cut or not f.shows(i) or not prev.shows(i) or (f.e > 0.5 and f.e_slot != i):   # (a sliver's camera isn't a picture anyone's reading)
+			if f.cut or not f.shows(i) or not prev.shows(i) or (f.e > 0.5 and f.e_slot != i) or (prev.e > 0.5 and prev.e_slot != i):   # (a sliver's camera isn't a picture anyone's reading,
+				# nor is the step out of one: a slam's end hands a pane that was a sliver to the one view, and that step is the sliver's camera meeting the picture, not a move
+				# on the screen; 0.0477 against it in Orb's state, AI fight 1 tick 2984, while the picture on the screen stepped 0.0035 then 0.0055)
 				fresh[i] = true
 				continue
 			var s: Vector3 = _steps(prev, f, i)

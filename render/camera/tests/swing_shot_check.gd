@@ -44,7 +44,7 @@ func _new_rig(S: SimState, reduced: bool = false) -> SplitRig:
 
 func _match() -> SimState:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {})
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	return S
 
 

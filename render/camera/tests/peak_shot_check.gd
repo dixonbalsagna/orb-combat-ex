@@ -20,7 +20,7 @@ func _ok(cond: bool, what: String) -> void:
 
 func _match(tier: float, su: Dictionary = {}) -> SimState:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su.merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	for f in S.fighters:
 		f.tier = tier

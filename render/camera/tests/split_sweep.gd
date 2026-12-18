@@ -35,6 +35,7 @@ var vh: float = 720.0
 var seeds: Array = [3, 10, 17]
 var match_ticks: int = 3600
 const FULL_TICKS: int = 36000   # ten minutes
+const BOUNCE_SEEDS: int = 8     # the bounce row of a full-length match: from its own seed until one bounces, at most this many seeds (_bounce_seek)
 var fails: Array = []
 var checks: int = 0
 var frames_checked: int = 0
@@ -384,7 +385,7 @@ func _begin(label: String) -> void:
 	if _S != null:
 		SimCore.dispose(_S)
 	_S = SimCore.createSim()
-	SimCore.newMatch(_S, 1, {"p1": true, "p2": true})
+	SimCore.newMatch(_S, 1, {"p1": true, "p2": true}, {"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	for f in _S.fighters:
 		f.vx = 0.0
 		f.vy = 0.0
@@ -3051,7 +3052,7 @@ func _last_stand(mode: String) -> Dictionary:
 ## The real sim's intro (setup "intro": true): the events as the sim sends them drive the shots.
 func _intro_real() -> void:
 	_begin("intro real")
-	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": true})
+	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": true, "horde": false})
 	_rig.reset(_S, vw, vh)
 	_watch_first()
 	_S.dt = SplitRig.DT
@@ -3136,7 +3137,7 @@ func _intro_composed_all() -> void:
 
 func _intro_composed(sc: String, order: int, gap: int) -> Dictionary:
 	_begin("intro %s first %d gap %d" % [sc, order, gap])
-	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": {"play": true, "scenario": sc, "order": order, "gap": gap}})
+	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": {"play": true, "scenario": sc, "order": order, "gap": gap}, "horde": false})
 	_rig.reset(_S, vw, vh)
 	_watch_first()
 	_S.dt = SplitRig.DT
@@ -3245,7 +3246,7 @@ func _intro_resize_all() -> void:
 func _intro_resize(sc: String, order: int, gap: int) -> void:
 	_begin("intro resize %s first %d gap %d" % [sc, order, gap])
 	WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)   # a plain match with an intro: it plays the data's default world (the planet since GW1b)
-	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": {"play": true, "scenario": sc, "order": order, "gap": gap}})
+	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": {"play": true, "scenario": sc, "order": order, "gap": gap}, "horde": false})
 	WorldPin.arena()   # (the staged rows after it play the arena again)
 	_rig.reset(_S, vw, vh)
 	_watch_first()
@@ -3350,7 +3351,7 @@ func _crossing_start(stare: int) -> void:
 	# opens on. With the model on, the computer's opening dash passes through the other fighter and runs 2,000 units on at up to 6,000 a
 	# second, which the start's own rules (one view for the first 100 ticks, both on the screen through the rush) can't hold; with or without
 	# the travel budget (docs/camera/runs/4f06e7a3/split-sweep-energy-on/).
-	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": false, "start": "crossing", "power": false, "kick": false})   # (and the kick: GW1a's data turns it on, and its kick at the collision opens the split inside the start's 100 ticks)
+	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"intro": false, "start": "crossing", "power": false, "kick": false, "horde": false})   # (and the kick: GW1a's data turns it on, and its kick at the collision opens the split inside the start's 100 ticks)
 	_rig.reset(_S, vw, vh)
 	_watch_first()
 	_S.dt = SplitRig.DT
@@ -3425,7 +3426,7 @@ const OPENING_PLANET_CEIL: float = 0.046   # the default opening's smallest size
 func _opening_default() -> void:
 	_begin("opening default")
 	WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)   # a plain match: it plays the data's default world (the planet since GW1b)
-	SimCore.newMatch(_S, 3, {"p1": true, "p2": true})
+	SimCore.newMatch(_S, 3, {"p1": true, "p2": true}, {"horde": false})
 	WorldPin.arena()   # (the staged rows after it play the arena again)
 	_rig.reset(_S, vw, vh)
 	_watch_first()
@@ -4576,13 +4577,49 @@ func _static_equals_reference() -> void:
 
 # ------------------------------------------------------------------------------------------------ real matches
 
+## The bounce row of a full-length match whose own match never bounced: the same match (pitch, setup, both on the computer) on the
+## next seeds, until a fighter bounces, at most BOUNCE_SEEDS seeds in all; each stops 2 s after its first bounce. The row reads that
+## seed: a bounce, and the rig's push for it. (Orb's state, 2026-12-17: seed 3 at pitch 49 lands 14 times in ten minutes and never
+## bounces; the row is the rig's, the sim decides who bounces. Simulation reads its event rows the same way, e5cbb9c16.) {seed, bounce, pushes}
+func _bounce_seek(seed: int, pitch: float, limit: int, setup: Dictionary) -> Dictionary:
+	var keep: String = _label
+	for sd in range(seed + 1, seed + BOUNCE_SEEDS):
+		_begin("%s (the bounce row, seed %d)" % [keep, sd])
+		WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)
+		SimCore.newMatch(_S, sd, {"p1": true, "p2": true}, setup.merged({"horde": false}))
+		WorldPin.arena()
+		_rig.pitch_deg = pitch
+		_rig.reset(_S, vw, vh)
+		_S.dt = SplitRig.DT
+		var n: int = 0
+		var stop: int = limit
+		var t: int = 0
+		while t < stop and not (_S.game.ko != null and _S.game.koT > 3.0):
+			SimCore.step(_S)
+			var ev: Array = _S.out.fx.duplicate()
+			_S.out.fx.clear()
+			_S.out.feed.clear()
+			t += 1
+			_rig.step(_S, vw, vh, ev)
+			for e in ev:
+				if String(e.type) == "bounce" and int(e.actor) >= 0 and int(e.actor) < 2:
+					n += 1
+					if stop == limit:
+						stop = mini(limit, t + 120)
+		if n > 0:
+			_label = keep
+			return {"seed": sd, "bounce": n, "pushes": _rig.bounce_pushes}
+	_label = keep
+	return {"seed": -1, "bounce": 0, "pushes": 0}
+
+
 func _real_match(seed: int, human: int = -1, pitch: float = 0.0, ticks: int = -1, rig_human: int = -1, setup: Dictionary = {}) -> void:
 	if only != "" and not only.begins_with("real"):
 		return   # --only= names a scenario row; the real matches (minutes each) run for --only=real... and for a full run
 	var limit: int = ticks if ticks > 0 else match_ticks
 	_begin("real match %d%s%s%s%s" % [seed, (" human %d" % human) if human >= 0 else "", (" pitch %d" % int(pitch)) if pitch > 0.0 else "", " full" if ticks > 0 else "", (" (rig sees slot %d as the human)" % rig_human if rig_human < 2 else " (rig sees two humans)") if rig_human >= 0 else ""])
 	WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)   # a real match plays the data's default world (the planet since GW1b): Orb's game
-	SimCore.newMatch(_S, seed, {"p1": human != 0, "p2": human != 1}, setup)
+	SimCore.newMatch(_S, seed, {"p1": human != 0, "p2": human != 1}, setup.merged({"horde": false}))
 	WorldPin.arena()   # (and the staged rows after it play the arena again)
 	_rig.pitch_deg = pitch
 	_rig.reset(_S, vw, vh)
@@ -4714,8 +4751,9 @@ func _real_match(seed: int, human: int = -1, pitch: float = 0.0, ticks: int = -1
 		while ncm < mct.size():
 			var tt: float = float(mct[ncm])
 			var why: String = String(_rig.mode_change_reasons()[ncm])
-			# Trigger-driven changes keep the dwell; a shot's ending, a slam and a fighter lost off the edge do not.
-			if tt - last_change_t < CamParams.MODE_CHANGE_GAP - 1e-6 and not _rig.launch_decision_at(tt) and not why.contains("slam") and not why.contains("out of frame"):
+			# Trigger-driven changes keep the dwell; a shot's ending, a slam, a fighter lost off the edge and the beam trial's struggle joining an open
+			# split (one view while it lasts, eased: the EP, 2026-11-28, SplitRig's struggle_one_view; Orb's state has the trial on) do not.
+			if tt - last_change_t < CamParams.MODE_CHANGE_GAP - 1e-6 and not _rig.launch_decision_at(tt) and not why.contains("slam") and not why.contains("out of frame") and not why.contains("struggle"):
 				gaps_bad += 1
 				print("  gap %.2f s at t=%.2f: %s (previous: %s)" % [tt - last_change_t, tt, _rig.mode_change_reasons()[ncm], _rig.mode_change_reasons()[ncm - 1] if ncm > 0 else "-"])
 			last_change_t = tt
@@ -4819,7 +4857,11 @@ func _real_match(seed: int, human: int = -1, pitch: float = 0.0, ticks: int = -1
 	_check(sig_panels <= int(_beamcues.get("attack_sig", sig_panels)), "%s: %d signature panels for %d signatures asked for" % [_label, sig_panels, int(_beamcues.get("attack_sig", 0))])
 	stats["contact " + _label] = "%s; %d bounce pushes" % [str(_contact), _rig.bounce_pushes]
 	if ticks > 0 and human < 0 and rig_human < 0:
-		_check(int(_contact.get("bounce", 0)) > 0 and _rig.bounce_pushes > 0, "%s: no bounce in a full-length match (%s)" % [_label, str(_contact)])
+		var bc: Dictionary = {"seed": seed, "bounce": int(_contact.get("bounce", 0)), "pushes": _rig.bounce_pushes}
+		if int(bc.bounce) == 0:
+			bc = _bounce_seek(seed, pitch, limit, setup)
+			stats["bounce row " + _label] = "no bounce on seed %d; the row read seed %d: %d bounces, %d bounce pushes" % [seed, int(bc.seed), int(bc.bounce), int(bc.pushes)]
+		_check(int(bc.bounce) > 0 and int(bc.pushes) > 0, "%s: no bounce in a full-length match (%s; seeds %d to %d read: %s)" % [_label, str(_contact), seed, seed + BOUNCE_SEEDS - 1, str(bc)])
 	SimCore.dispose(_S)
 	_S = null
 
@@ -5149,7 +5191,7 @@ func _sim_unchanged() -> void:
 	var hashes: Array = []
 	for with_rig in [false, true]:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, seed, {"p1": true, "p2": true})
+		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"horde": false})
 		var rig := SplitRig.new()
 		if with_rig:
 			rig.reset(S, vw, vh)

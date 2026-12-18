@@ -105,7 +105,7 @@ func _rig_same_at_rest() -> void:
 	var res: Array = []
 	for on in [false, true]:
 		var S: SimState = SimCore.createSim()
-		SimCore.newMatch(S, 7, {"p1": true, "p2": true}, {})
+		SimCore.newMatch(S, 7, {"p1": true, "p2": true}, {"horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 		S.dt = SplitRig.DT
 		var rig := SplitRig.new()
 		rig.swing_view = on
@@ -139,7 +139,7 @@ func _strip_biome(_S, x: float) -> String:
 ## Turned a quarter: what lay along the line now stands in depth, on the rig's own reads.
 func _rig_turned() -> void:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": true, "p2": true}, {})
+	SimCore.newMatch(S, 7, {"p1": true, "p2": true}, {"horde": false})
 	S.dt = SplitRig.DT
 	var rig := SplitRig.new()
 	rig.swing_view = true

@@ -43,7 +43,7 @@ func _old_opening(on: bool) -> void:
 func _run(share: float, human: int, side: float) -> Dictionary:
 	_old_opening(true)   # (window 8: two bodies flown 300 apart, 500 above the ground, must merge at the end; on the clear opening planet 7 touch 1 is a slope)
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	var rig := SplitRig.new()
 	rig.split_share = share
@@ -96,7 +96,7 @@ func _real() -> void:
 	var worst: Array = [0, 0]
 	for seed in [1, 2, 3]:
 		var S: SimState = SimCore.createSim()
-		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": [7, 3, 11, 25][seed % 4], "touch": 1, "planetGen": 3, "intro": false})
+		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": [7, 3, 11, 25][seed % 4], "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 		S.dt = SplitRig.DT
 		var rig := SplitRig.new()
 		rig.swing_view = true
@@ -129,7 +129,7 @@ func _real() -> void:
 ## A beam struggle: the line eases back to the middle, and out again after.
 func _even() -> void:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 	var rig := SplitRig.new()
 	rig.split_share = 0.7
 	rig.test_human_slot = 1

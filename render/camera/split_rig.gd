@@ -4581,7 +4581,7 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 			pw[k] = 0.0   # away (a horde match): no weight
 			continue
 		if _horde:
-			mine = int(S.horde.mark[k]) == i or _tgf_has(S, i, k)   # a horde match: a place goes with the seat it is fighting (w11-target-frame: and a seat's target with that seat, whoever it fights)
+			mine = (k < S.horde.mark.size() and int(S.horde.mark[k]) == i) or _tgf_has(S, i, k)   # a horde match: a place goes with the seat it is fighting (w11-target-frame: and a seat's target with that seat, whoever it fights)
 		elif i == 0:
 			mine = k == ps or absf(SimWrap.sdx(one.x, _F[k].x)) + CamParams.MANY_ASSIGN_BH * CamParams.BODY_H < absf(SimWrap.sdx(_F[1].x, _F[k].x))
 		else:

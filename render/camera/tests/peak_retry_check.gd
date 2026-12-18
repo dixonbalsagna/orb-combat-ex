@@ -4,7 +4,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	for f in S.fighters:
 		f.tier = 4.0

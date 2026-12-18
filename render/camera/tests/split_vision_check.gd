@@ -15,7 +15,7 @@ func _ok(c: bool, what: String) -> void:
 
 func _match(seed: int) -> SimState:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	return S
 

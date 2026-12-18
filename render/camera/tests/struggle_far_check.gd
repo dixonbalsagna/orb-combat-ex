@@ -122,7 +122,7 @@ func _run(gap: float, on: bool) -> Dictionary:
 	main._sync_split_options()
 	sv.attach(main)
 	main.host.vfx.auto_quality = false
-	main.start_match(12345, {"p1": false, "p2": false}, {"v2": [true, true]})
+	main.start_match(12345, {"p1": false, "p2": false}, {"v2": [true, true], "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	main.started = true
 	var host: SimHost = main.host
 	host.vfx.force_reduced = true

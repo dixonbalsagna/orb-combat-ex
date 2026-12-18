@@ -67,7 +67,7 @@ func _initialize() -> void:
 			VW = float(wh[0])
 			VH = float(wh[1])
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false})
+	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	var bp: Dictionary = DirBeamPlay.data()
 	var had = bp.get("space", null)

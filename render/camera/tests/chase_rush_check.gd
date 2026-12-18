@@ -85,7 +85,7 @@ func _make(sd: int, share: float) -> SimState:
 	if top:
 		su["startTier"] = 4
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
+	SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su.merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	S.fighters[1].ai = null
 	S.fighters[0].ki = 100.0

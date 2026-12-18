@@ -37,7 +37,7 @@ func _ok(c: bool, what: String) -> void:
 
 func _new(seed: int, cross: bool, ai: Array = [false, false, false, false]) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": ai[0], "p2": ai[1], "p3": ai[2], "p4": ai[3]}, {"intro": false, "fights": 2, "cross": cross})
+	SimCore.newMatch(S, seed, {"p1": ai[0], "p2": ai[1], "p3": ai[2], "p4": ai[3]}, {"intro": false, "fights": 2, "cross": cross, "horde": false})   # two against two, not a Pile-On: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	rig = SplitRig.new()
 	for k in ["swing_view", "peak_launch", "launch_director", "close_brawl", "readable", "follow_through", "flight_reveal"]:

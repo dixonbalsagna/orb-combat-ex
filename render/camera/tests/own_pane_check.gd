@@ -94,7 +94,7 @@ static func _in_pane(fr: SplitFrame, rig: SplitRig, f, p: int, share: float) -> 
 
 func _one(label: String, sc: String, seed: int, reduced: bool, total: int) -> void:
 	var ai: Array = AI_SLOTS[sc]
-	main.start_match(seed, {"p1": ai[0], "p2": ai[1]}, null)
+	main.start_match(seed, {"p1": ai[0], "p2": ai[1]}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	var host: SimHost = main.host
 	host.vfx.force_reduced = reduced
 	main.ui_hud.opts["reduce_flashing"] = reduced

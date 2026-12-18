@@ -44,7 +44,7 @@ func _row_for(reg: VfxFlashRegistry, from: int, why: String) -> bool:
 
 func _run(seed: int, reduced: bool, full: bool, motion: bool = false) -> Dictionary:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S.dt = SplitRig.DT
 	var rig := SplitRig.new()
 	for k in ["swing_view", "peak_launch", "launch_director", "close_brawl", "readable", "follow_through", "flight_reveal"]:
@@ -94,7 +94,7 @@ func _run(seed: int, reduced: bool, full: bool, motion: bool = false) -> Diction
 ## Every reason through the gate: granted with its row on an empty register, refused on a full one.
 func _reasons() -> void:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	SimCore.newMatch(S, 7, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
 	var rig := SplitRig.new()
 	var reg := VfxFlashRegistry.new()
 	_wire(rig, reg, S)
