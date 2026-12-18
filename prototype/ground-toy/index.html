@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ground Toy</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #17191d; color: #e6e8ec; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  #top h1 { font-size: 20px; margin: 0; }
+  #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+  #stageWrap { position: sticky; top: 8px; }
+  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; cursor: crosshair; touch-action: none; }
+  #say { font-size: 14px; color: #aeb4bd; margin: 6px 2px 0; min-height: 21px; }
+  #side { display: grid; gap: 12px; }
+  fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; }
+  legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; font-size: 15px; color: #e6e8ec; background: #262a31; border: 1px solid #454b55; border-radius: 5px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #2f343c; }
+  button[aria-pressed="true"] { background: #e6e8ec; color: #15171a; border-color: #e6e8ec; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  label.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; padding: 3px 0; }
+  label.ck input { margin-top: 4px; width: 16px; height: 16px; }
+  label.sl { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 8px; font-size: 15px; padding: 2px 0; }
+  input[type=range] { width: 100%; }
+  .hint { font-size: 14px; color: #aeb4bd; margin: 6px 0 0; }
+  details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
+  #rules li { margin: 0 0 6px; }
+  @media (max-width: 1040px) { #app { grid-template-columns: 1fr; } #stageWrap { position: static; } }
+</style>
+</head>
+<body>
+<noscript>The Ground Toy is not running yet: this page needs script. Open the file itself in Chrome, Edge or Firefox by double-click. It is a prototype made with AI assistance, it loads nothing and sends nothing.</noscript>
+<div id="top">
+  <h1>Ground Toy</h1>
+  <p>Made with AI assistance (Claude). A prototype for the team; not for a public page.</p>
+</div>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="c" width="960" height="540" aria-label="The ground. Click to land a blow; drag to move along the ground."></canvas>
+    <p id="say" aria-live="polite"></p>
+  </div>
+  <div id="side">
+    <fieldset>
+      <legend>The ground</legend>
+      <div class="row" id="kinds"></div>
+    </fieldset>
+    <fieldset>
+      <legend>The blow</legend>
+      <div class="row" id="blows"></div>
+      <p class="hint">Click the ground to land one. Drag to move along the ground.</p>
+      <div class="row" style="margin-top:8px">
+        <button id="bMid">Land one in the middle</button>
+        <button id="bAgain">Play it again</button>
+        <button id="bClear">Clear the ground</button>
+      </div>
+      <label class="ck" style="margin-top:6px"><input type="checkbox" id="kSlow"> Slow motion, to watch the cracks run</label>
+    </fieldset>
+    <fieldset>
+      <legend>Things to try</legend>
+      <div class="row">
+        <button id="sThree">Three strengths side by side</button>
+        <button id="sTwo">Two close together</button>
+        <button id="sChase">A chase: four in a line</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Looks to switch</legend>
+      <label class="ck"><input type="checkbox" id="kDepth" checked> Depth on healthy ground: seams and a pattern of a fixed size</label>
+      <label class="ck"><input type="checkbox" id="kCarve"> Broken outline: the pieces really lift and tip, as carved ground would (slower to draw)</label>
+      <label class="ck"><input type="checkbox" id="kSoft"> Soften line edges by one pixel</label>
+      <label class="ck"><input type="checkbox" id="kPost" checked> A post one fighter tall, for size</label>
+    </fieldset>
+    <fieldset>
+      <legend>The view</legend>
+      <div class="row">
+        <button id="vLow">Fight height</button>
+        <button id="vMid">Higher</button>
+        <button id="vTop">From above</button>
+      </div>
+      <label class="sl" style="margin-top:6px">Height <input type="range" id="rElev" min="8" max="80" step="1"></label>
+      <label class="sl">Distance <input type="range" id="rDist" min="500" max="5000" step="50"></label>
+      <label class="sl">Turn <input type="range" id="rYaw" min="-180" max="180" step="2"></label>
+    </fieldset>
+    <details id="rulesBox">
+      <summary>The rules this ground follows</summary>
+      <ol id="rules"></ol>
+    </details>
+  </div>
+</div>
+<script id="engine">
+/* Ground Toy engine. Pure functions: no page, no clock, no random numbers.
+   Everything drawn on the ground is a function of the place (x, z, in game units), the list of
+   blows and the time since each. The camera only sets a line's least width on screen. */
+var GT = (function () {
+  'use strict';
+  var TAU = 6.283185307179586;
+
+  /* ---------- integer hashes (the same on every machine) ---------- */
+  function hash3(a, b, c) {
+    var h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b1);
+    h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function h01(a, b, c) { return hash3(a, b, c) / 4294967296; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function vnoise1(u, seed) {
+    var i = Math.floor(u), f = u - i; f = f * f * (3 - 2 * f);
+    var a = h01(i, 0, seed), b = h01(i + 1, 0, seed);
+    return a + (b - a) * f;
+  }
+  function vnoise2(x, z, seed) {
+    var i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+    fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+    var a = h01(i, j, seed), b = h01(i + 1, j, seed), c = h01(i, j + 1, seed), d = h01(i + 1, j + 1, seed);
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+  }
+  function rgb(s) { return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]; }
+
+  /* ---------- the rules, as numbers ---------- */
+  var RULES = {
+    blows: [
+      { name: 'Light', tier: 1, E: 1 },
+      { name: 'Strong', tier: 3, E: 4.3 },
+      { name: 'Biggest', tier: 4, E: 9 }
+    ],
+    radiusK: 160,          /* crater radius = 160 x root(E) x the ground's own factor */
+    depthShare: 0.22,      /* bowl depth = this share of the radius x the ground's factor */
+    rimShare: 0.07,        /* rim crest = this share of the radius x the ground's factor */
+    rings: [2, 3, 4],      /* wall rings in the bowl, by blow: a deeper crater adds a ring */
+    grow: { head: 0.5, tipSpeed: 1.9, speedSpread: 0.3, delayMax: 0.14, taper: 0.28, bowlOpen: 0.2, faultDelay: 0.3, pop: 0.06 },
+    width: { base: 3, perRootE: 2.6, tipShare: 0.35, branchShare: 0.6, seam: 2.2, lip: 0.4 },
+    reach: [1.25, 1.5, 1.8],
+    minPx: 1, dropSeam: 0.3, dropCrack: 0.05, dropLip: 0.6,
+    fault: { count: [0, 1, 3], lenMin: [0, 3, 5], lenMax: [0, 5, 8], step: 90, turnDeg: 17, follow: 0.35,
+             branchEvery: 5, branchChance: 0.25, branchLen: 0.28, branchDeg: 40, stepDown: [0, 10, 22], stepWide: 160, band: 12 },
+    link: { within: 1.6, step: 48, sway: 0.16, most: 2 },
+    haze: [[5000, 0.2], [9000, 0.4], [16000, 0.6]],
+    facet: [0.62, 0.8, 1, 1.09, 1.18],
+    facetAt: [0.36, 0.56, 0.74, 0.86]
+  };
+
+  var K = {
+    paving: {
+      name: 'Pavement', row: 'paving', style: 'slabs_tilted',
+      cls: { radius: 1, depth: 1, rim: 1, steep: 1 },
+      base: '#8f9197', second: '#84868d', seam: '#6a6c73', throat: '#1d1e23', lip: '#cfd1d6',
+      strata: [['#94704d', '#6f4d35', '#45301f'], ['#6e4d31', '#4a3424', '#32241a'], ['#5a4030', '#3e2c20', '#2b1f17']],
+      floor: '#2f2219',
+      slab: [120, 80], altSlab: 5, tilt: [6, 14, 22],
+      spokes: { base: 3, perRootE: 1.5, len: [1.1, 2.2], from: 0.9, wobble: 0.04, seg: 0.22 },
+      branch: { chance: [0.2, 0.4, 0.6], deg: [20, 35], len: [0.6, 1.1], at: [0.45, 0.75], second: [0, 0, 0.3] }, shatterWithin: [1.05, 1.2, 1.35], shatterLines: [1, 2, 3], slabsFrom: 0.9
+    },
+    soil: {
+      name: 'Dirt and soil', row: 'soil', style: 'none',
+      cls: { radius: 1, depth: 1, rim: 1, steep: 1 },
+      base: '#8f7350', second: '#846a49', seam: '#75593c', throat: '#2a1d14', lip: '#b3926c',
+      tuft: '#6f8040', bare: '#6c5038', lump: '#624834', thrown: '#5b4330', clod: '#463322',
+      strata: [['#94704d', '#6f4d35', '#45301f'], ['#6e4d31', '#4a3424', '#32241a'], ['#5a4030', '#3e2c20', '#2b1f17']],
+      floor: '#2f2219',
+      poly: 110, polyFromBlow: 1, bareTo: 1.12, bareLobe: 0.16, join: 0.6, joinShare: 1, lobes: [9, 12, 15],
+      rays: { base: 6, perRootE: 2, len: [1.3, 2.2], from: 0.95, half: 0.07 },
+      clods: { cell: 26, from: 0.98, to: 1.9, most: 0.5, size: [4, 9] }, lump: [0, 6, 12]
+    },
+    rock: {
+      name: 'Rock', row: 'rock', style: 'star',
+      cls: { radius: 0.9, depth: 0.8, rim: 0.6, steep: 1.4 },
+      base: '#7f7972', second: '#756f68', seam: '#5b5650', throat: '#1b1917', lip: '#c2bbb1', stone: '#96908a',
+      strata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']],
+      floor: '#3b3632',
+      spokes: { base: 5, perRootE: 3, len: [0.9, 2.0], from: 0.35, wobble: 0.05, seg: 0.22 },
+      branch: { chance: [0.35, 0.6, 0.85], deg: [20, 35], len: [0.6, 1.1], at: [0.45, 0.75], second: [0, 0, 0.5] },
+      ringsAt: [[], [1.12], [1.12]], ringChance: 0.55,
+      joints: { spacing: 260, cross: 520, deg: 18, wave: 26, opens: 0.5 },
+      plates: { from: 0.8, to: 1.45, tilt: [6, 16, 28] }
+    },
+    sand: {
+      name: 'Sand', row: 'sand', style: 'none',
+      cls: { radius: 1.3, depth: 0.7, rim: 0.8, steep: 0.6 },
+      base: '#d6bb85', second: '#d0b47d', crest: '#e7d2a2', lee: '#bfa26e', smooth: '#dfc692', ray: '#efdcb1',
+      throat: '#7a6344', lip: '#f1dfb4', seam: '#bfa26e',
+      strata: [['#dcc38f', '#c2a673', '#a2875b'], ['#c9ad7a', '#ad9164', '#8d744e'], ['#b59a6b', '#997f57', '#7a6444']],
+      floor: '#8f7652',
+      ripple: { spacing: 46, deg: 62, wave: 14, crest: 0.22, lee: 0.5, bend: 0.25, bendTo: 1.55 },
+      smoothTo: 1.08, smoothLobe: 0.1, join: 0.6, joinShare: 1, lobes: [10, 13, 16],
+      rays: { base: 10, perRootE: 4, len: [1.4, 2.6], from: 1.0, half: 0.045 }
+    },
+    ice: {
+      name: 'Ice', row: 'ice', style: 'radial_rings',
+      cls: { radius: 1, depth: 0.6, rim: 0.4, steep: 1.5 },
+      base: '#bcd7e7', second: '#c9dfec', seam: '#9fc0d5', throat: '#1f3d5c', lip: '#ffffff', pale: '#f3fafd',
+      strata: [['#cfe3ee', '#a9c9dc', '#86aec8'], ['#a9c9dc', '#86aec8', '#6694b4'], ['#86aec8', '#6694b4', '#4c7da0']],
+      floor: '#55809f', water: '#1f3d5c',
+      spokes: { base: 6, perRootE: 4, len: [1.2, 2.6], from: 0.3, wobble: 0.015, seg: 0.3 },
+      branch: { chance: [0.2, 0.35, 0.5], deg: [28, 50], len: [0.5, 0.9], at: [0.5, 0.8], second: [0, 0, 0.25] },
+      ringsAt: [[0.6], [0.55, 0.95], [0.5, 0.85, 1.2]], ringChance: 0.8,
+      seamCell: 700, core: 6,
+      plates: { from: 0.45, to: 1.25, tilt: [3, 8, 14] }
+    }
+  };
+  var KINDS = ['paving', 'soil', 'rock', 'sand', 'ice'];
+  (function prep() {
+    for (var n in K) {
+      var k = K[n];
+      ['base', 'second', 'seam', 'throat', 'lip', 'floor', 'tuft', 'bare', 'lump', 'thrown', 'clod', 'stone', 'crest', 'lee', 'smooth', 'ray', 'pale', 'water']
+        .forEach(function (f) { if (k[f]) k['c_' + f] = rgb(k[f]); });
+      k.c_strata = k.strata.map(function (t) { return t.map(rgb); });
+    }
+  })();
+
+  var SKY = [rgb('#8fb9da'), rgb('#aacde6'), rgb('#c6deee')];
+  var HAZE = rgb('#cfdfe9');
+  var SUN = (function () { var x = -0.55, y = 0.66, z = -0.51, l = Math.sqrt(x * x + y * y + z * z); return [x / l, y / l, z / l]; })();
+  var SUNXZ = (function () { var l = Math.sqrt(SUN[0] * SUN[0] + SUN[2] * SUN[2]); return [SUN[0] / l, SUN[2] / l]; })();
+
+  /* ---------- a scene: the kind of ground and the blows that landed ---------- */
+  var GRID = 128;
+  function newScene(kind) { return { kind: kind || 'paving', blows: [], marks: [], segs: [], grid: new Map(), hTop: 1, hBot: -1 }; }
+  function gkey(cx, cz) { return (cx + 4096) * 8192 + (cz + 4096); }
+  function grainAt(k, x, z) {
+    var base = (k.joints ? k.joints.deg : (k.ripple ? k.ripple.deg + 90 : 12)) * Math.PI / 180;
+    return base + (vnoise2(x / 2500, z / 2500, 91) - 0.5) * 1.0;
+  }
+  function addSeg(scene, ax, az, bx, bz, s0, wa, wb, mi, tStart, level) {
+    var len = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+    if (len < 0.01) return;
+    var sg = { ax: ax, az: az, bx: bx, bz: bz, s0: s0, len: len, wa: wa, wb: wb, mi: mi, t0: tStart, level: level };
+    var idx = scene.segs.length; scene.segs.push(sg);
+    var pad = RULES.fault.stepWide + 8;
+    var x0 = Math.floor((Math.min(ax, bx) - pad) / GRID), x1 = Math.floor((Math.max(ax, bx) + pad) / GRID);
+    var z0 = Math.floor((Math.min(az, bz) - pad) / GRID), z1 = Math.floor((Math.max(az, bz) + pad) / GRID);
+    for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++) {
+      var key = gkey(cx, cz), a = scene.grid.get(key);
+      if (!a) { a = []; scene.grid.set(key, a); }
+      a.push(idx);
+    }
+  }
+  function buildMark(scene, blow, index) {
+    var k = K[scene.kind], B = RULES.blows[blow.b], rootE = Math.sqrt(B.E);
+    var R = RULES.radiusK * rootE * k.cls.radius;
+    var m = {
+      x: blow.x, z: blow.z, b: blow.b, E: B.E, R: R, idx: index, t0: blow.t0,
+      D: RULES.depthShare * R * k.cls.depth, rimH: RULES.rimShare * R * k.cls.rim, steep: k.cls.steep,
+      seed: hash3(Math.round(blow.x), Math.round(blow.z), 7919 + index),
+      w0: RULES.width.base + RULES.width.perRootE * rootE, reach: RULES.reach[blow.b],
+      N: 0, sp: null, chords: null, ext: 3.0
+    };
+    var G = RULES.grow, i, j;
+    var spec = k.spokes || k.rays;
+    if (spec) {
+      var N = Math.round(spec.base + spec.perRootE * rootE);
+      m.N = N; m.sp = [];
+      for (i = 0; i < N; i++) {
+        var a = (i + 0.5 + 0.7 * (h01(i, 11, m.seed) - 0.5)) * TAU / N;
+        var L = spec.len[0] + (spec.len[1] - spec.len[0]) * h01(i, 12, m.seed);
+        var s = { a: a, ca: Math.cos(a), sa: Math.sin(a), L: L, off: null, br: null, br2: null,
+                  delay: G.delayMax * h01(i, 15, m.seed), speed: 1 + G.speedSpread * (2 * h01(i, 16, m.seed) - 1) };
+        if (k.spokes) {
+          var nseg = Math.ceil(L / k.spokes.seg) + 2; s.off = [0];
+          for (j = 1; j <= nseg; j++) s.off.push((h01(i * 64 + j, 13, m.seed) - 0.5) * 2 * k.spokes.wobble * R * Math.min(1, j * k.spokes.seg / 0.5));
+          var bc = k.branch;
+          if (h01(i, 14, m.seed) < bc.chance[blow.b]) {
+            var rb = L * (bc.at[0] + (bc.at[1] - bc.at[0]) * h01(i, 17, m.seed));
+            var sgn = h01(i, 18, m.seed) < 0.5 ? -1 : 1;
+            var beta = (bc.deg[0] + (bc.deg[1] - bc.deg[0]) * h01(i, 19, m.seed)) * Math.PI / 180;
+            var ob = spokeOff(k, s, rb);
+            var sx = s.ca * rb * R - s.sa * ob, sz = s.sa * rb * R + s.ca * ob;
+            var ba = a + sgn * beta, bl = (L - rb) * R * (bc.len[0] + (bc.len[1] - bc.len[0]) * h01(i, 20, m.seed));
+            s.br = { sx: sx, sz: sz, dx: Math.cos(ba), dz: Math.sin(ba), len: bl, rb: rb };
+            if (h01(i, 21, m.seed) < bc.second[blow.b]) {
+              var a2 = ba - sgn * beta * 1.6;
+              s.br2 = { sx: sx + s.br.dx * bl * 0.5, sz: sz + s.br.dz * bl * 0.5, dx: Math.cos(a2), dz: Math.sin(a2), len: bl * 0.5, rb: rb + bl * 0.5 / R };
+            }
+          }
+        }
+        m.sp.push(s);
+      }
+      if (k.ringsAt) {
+        var rr = k.ringsAt[blow.b]; m.ringR = rr; m.chords = [];
+        for (i = 0; i < N; i++) {
+          var row = [], sA = m.sp[i], sB = m.sp[(i + 1) % N];
+          for (j = 0; j < rr.length; j++) {
+            if (h01(i, 30 + j, m.seed) >= k.ringChance) { row.push(null); continue; }
+            var ra = rr[j] * (1 + 0.1 * (h01(i, 40 + j, m.seed) - 0.5)), rb2 = rr[j] * (1 + 0.1 * (h01((i + 1) % N, 40 + j, m.seed) - 0.5));
+            if (sA.L < ra || sB.L < rb2) { row.push(null); continue; }
+            var oa = spokeOff(k, sA, ra), ob2 = spokeOff(k, sB, rb2);
+            row.push({ ax: sA.ca * ra * R - sA.sa * oa, az: sA.sa * ra * R + sA.ca * oa,
+                       bx: sB.ca * rb2 * R - sB.sa * ob2, bz: sB.sa * rb2 * R + sB.ca * ob2, rho: rr[j],
+                       delay: G.delayMax * h01(i, 50 + j, m.seed) });
+          }
+          m.chords.push(row);
+        }
+      }
+    }
+    return m;
+  }
+  function spokeOff(k, s, rho) {
+    if (!s.off) return 0;
+    var u = rho / k.spokes.seg, j = Math.floor(u), f = u - j;
+    if (j < 0) return 0;
+    if (j >= s.off.length - 1) return s.off[s.off.length - 1];
+    return s.off[j] + (s.off[j + 1] - s.off[j]) * f;
+  }
+  function walkFaults(scene, m) {
+    var k = K[scene.kind], F = RULES.fault, n = F.count[m.b], f, i;
+    for (f = 0; f < n; f++) {
+      var g0 = grainAt(k, m.x, m.z) + (f === 1 ? Math.PI : 0) + (f === 2 ? Math.PI * (0.5 + 0.3 * (h01(f, 60, m.seed) - 0.5)) : 0)
+               + (h01(f, 61, m.seed) - 0.5) * 0.5;
+      var x = m.x + Math.cos(g0) * m.R * 1.02, z = m.z + Math.sin(g0) * m.R * 1.02, head = g0;
+      var total = m.R * (F.lenMin[m.b] + (F.lenMax[m.b] - F.lenMin[m.b]) * h01(f, 62, m.seed));
+      var steps = Math.max(2, Math.round(total / F.step)), s = m.R;
+      var tS = m.t0 + RULES.grow.faultDelay;
+      for (i = 0; i < steps; i++) {
+        var want = grainAt(k, x, z) + (Math.cos(head - grainAt(k, x, z)) < 0 ? Math.PI : 0);
+        var dh = Math.atan2(Math.sin(want - head), Math.cos(want - head));
+        head += dh * F.follow + (h01(f * 256 + i, 63, m.seed) - 0.5) * 2 * F.turnDeg * Math.PI / 180;
+        var nx = x + Math.cos(head) * F.step, nz = z + Math.sin(head) * F.step;
+        var wa = m.w0 * 0.9 * (1 - (1 - RULES.width.tipShare) * i / steps), wb = m.w0 * 0.9 * (1 - (1 - RULES.width.tipShare) * (i + 1) / steps);
+        addSeg(scene, x, z, nx, nz, s, wa, wb, m.idx, tS, 0);
+        if (i > 0 && i % F.branchEvery === 0 && h01(f * 256 + i, 64, m.seed) < F.branchChance) {
+          var sg = h01(f * 256 + i, 65, m.seed) < 0.5 ? -1 : 1, bh = head + sg * F.branchDeg * Math.PI / 180;
+          var bsteps = Math.max(2, Math.round((steps - i) * F.branchLen)), bx = nx, bz = nz, bs = s + F.step, q;
+          for (q = 0; q < bsteps; q++) {
+            bh += (h01(f * 256 + i, 70 + q, m.seed) - 0.5) * 2 * F.turnDeg * Math.PI / 180;
+            var cx = bx + Math.cos(bh) * F.step, cz = bz + Math.sin(bh) * F.step;
+            var w1 = wb * RULES.width.branchShare * (1 - 0.6 * q / bsteps), w2 = wb * RULES.width.branchShare * (1 - 0.6 * (q + 1) / bsteps);
+            addSeg(scene, bx, bz, cx, cz, bs, w1, w2, m.idx, tS, 1);
+            bx = cx; bz = cz; bs += F.step;
+          }
+        }
+        x = nx; z = nz; s += F.step;
+      }
+    }
+  }
+  function walkLinks(scene, m) {
+    var Lk = RULES.link, cands = [], i;
+    for (i = 0; i < m.idx; i++) {
+      var o = scene.marks[i], d = Math.sqrt((o.x - m.x) * (o.x - m.x) + (o.z - m.z) * (o.z - m.z));
+      if (d < (o.R + m.R) * Lk.within && d > (o.R + m.R) * 1.02) cands.push([d, i]);
+    }
+    cands.sort(function (a, b) { return a[0] - b[0]; });
+    for (i = 0; i < cands.length && i < Lk.most; i++) {
+      var o2 = scene.marks[cands[i][1]], dd = cands[i][0];
+      var ux = (o2.x - m.x) / dd, uz = (o2.z - m.z) / dd;
+      var sx = m.x + ux * m.R, sz = m.z + uz * m.R, ex = o2.x - ux * o2.R, ez = o2.z - uz * o2.R;
+      var gap = dd - m.R - o2.R, n = Math.max(2, Math.round(gap / Lk.step)), px = sx, pz = sz, s = m.R, q;
+      var w = Math.max(m.w0, o2.w0) * 0.8;
+      for (q = 1; q <= n; q++) {
+        var f = q / n, sway = (q === n) ? 0 : (h01(q, 80 + cands[i][1], m.seed) - 0.5) * 2 * Lk.sway * gap * Math.sin(f * Math.PI);
+        var qx = sx + (ex - sx) * f - uz * sway, qz = sz + (ez - sz) * f + ux * sway;
+        addSeg(scene, px, pz, qx, qz, s, w, w, m.idx, m.t0 + RULES.grow.faultDelay * 0.5, 2);
+        s += Math.sqrt((qx - px) * (qx - px) + (qz - pz) * (qz - pz)); px = qx; pz = qz;
+      }
+    }
+  }
+  function rebuild(scene) {
+    scene.marks = []; scene.segs = []; scene.grid = new Map(); PCs = null;
+    var top = 1, bot = -1, i;
+    for (i = 0; i < scene.blows.length; i++) {
+      var m = buildMark(scene, scene.blows[i], i);
+      scene.marks.push(m); walkFaults(scene, m); walkLinks(scene, m);
+      if (m.rimH > top) top = m.rimH; if (-m.D < bot) bot = -m.D;
+    }
+    scene.hTop = top + 46; scene.hBot = bot - 26;
+    return scene;
+  }
+  function addBlow(scene, x, z, b, t0) { scene.blows.push({ x: x, z: z, b: b, t0: t0 || 0 }); return rebuild(scene); }
+  function setKind(scene, kind) { scene.kind = kind; return rebuild(scene); }
+
+  /* ---------- the bowl (the game already draws this as real shape) ---------- */
+  function bowls(scene, x, z, t) {
+    var h = 0, ms = scene.marks, i;
+    for (i = 0; i < ms.length; i++) {
+      var m = ms[i], dx = x - m.x, dz = z - m.z, d2 = dx * dx + dz * dz, lim = m.R * 1.3;
+      if (d2 >= lim * lim || t <= m.t0) continue;
+      var r = Math.sqrt(d2) / m.R, open = clamp((t - m.t0) / RULES.grow.bowlOpen, 0, 1), b = 0;
+      if (r < 1) {
+        b = -m.D * (1 - Math.pow(r, 2 * m.steep));
+        var keep = r < 0.9 ? 0 : (r - 0.9) * 10;
+        h *= 1 - open * (1 - keep);
+      }
+      var u = (r - 1) / 0.3;
+      if (u > -1 && u < 1) { var q = 1 - u * u; b += m.rimH * q * q; }
+      h += b * open;
+    }
+    return h;
+  }
+
+  /* ---------- plates: the piece of ground a point belongs to once it has broken ---------- */
+  var PLon = 0, PLgx = 0, PLgz = 0, PLlift = 0, PLcx = 0, PLcz = 0, PLid = 0;
+  var SW = 120, SH = 80;
+  var PCs = null, PCi = 0, PCj = 0, PCt = -1, PCn = 0, PCbest = 0, PCbm = null, PCrho = 9;
+  function tipTime(m, rho, id) {   /* when the break reaches a piece at rho radii */
+    var G = RULES.grow;
+    return m.t0 + G.delayMax * h01(id, 5, m.seed) + Math.max(0, rho - G.head) / (G.tipSpeed * (1 + G.speedSpread * (2 * h01(id, 6, m.seed) - 1)));
+  }
+  function damage(m, rho) { return clamp((m.reach - rho) / (m.reach - 0.4), 0, 1); }
+  function frontOf(m, t, id) {   /* how far out (in radii) the break has run along the line with this number */
+    var G = RULES.grow, tau = t - m.t0 - G.delayMax * h01(id, 5, m.seed);
+    return tau <= 0 ? 0 : G.head + tau * G.tipSpeed * (1 + G.speedSpread * (2 * h01(id, 6, m.seed) - 1));
+  }
+  function plateAt(scene, x, z, t) {
+    var k = K[scene.kind], ms = scene.marks, i, m, dx, dz, rho;
+    PLon = 0; PLgx = 0; PLgz = 0; PLlift = 0; PLid = 0;
+    if (!ms.length) return 0;
+    if (scene.kind === 'paving') {
+      var j = Math.floor(z / SH), off = (j & 1) ? 0.5 : 0, u = x / SW + off, ci = Math.floor(u);
+      var cx = (ci + 0.5 - off) * SW, cz = (j + 0.5) * SH, sid = hash3(ci, j, 101);
+      var best = 0, bm = null, brho = 9;
+      if (PCs === scene && PCi === ci && PCj === j && PCt === t && PCn === ms.length) { best = PCbest; bm = PCbm; brho = PCrho; }
+      else {
+        for (i = 0; i < ms.length; i++) {
+          m = ms[i]; dx = cx - m.x; dz = cz - m.z; rho = Math.sqrt(dx * dx + dz * dz) / m.R;
+          if (rho > m.reach || rho < k.slabsFrom - 0.25) continue;
+          var dm = damage(m, rho);
+          if ((sid & 0xffff) / 65536 >= dm) continue;
+          if (t < tipTime(m, rho, sid)) continue;
+          var amp = k.tilt[m.b] * clamp((1.5 - rho) / 0.6, 0.25, 1);
+          if (amp > best) { best = amp; bm = m; brho = rho; }
+        }
+        PCs = scene; PCi = ci; PCj = j; PCt = t; PCn = ms.length; PCbest = best; PCbm = bm; PCrho = brho;
+      }
+      if (!bm) return 0;
+      /* shards: straight breaks across the slab near the middle of the blow */
+      var bits = 0, nl = 0;
+      if (brho < k.shatterWithin[bm.b]) {
+        nl = Math.ceil(k.shatterLines[bm.b] * clamp((k.shatterWithin[bm.b] - brho) / 0.4, 0, 1) * (0.5 + 0.5 * h01(sid, 7, 3)));
+        for (i = 0; i < nl; i++) {
+          if (t < tipTime(bm, brho, sid) + RULES.grow.pop * (i + 1)) break;
+          var qx = cx + (h01(sid, 20 + i, 3) - 0.5) * SW * 0.5, qz = cz + (h01(sid, 30 + i, 3) - 0.5) * SH * 0.5;
+          var an = h01(sid, 40 + i, 3) * Math.PI, nx = Math.cos(an), nz = Math.sin(an);
+          if ((x - qx) * nx + (z - qz) * nz > 0) bits |= (1 << i);
+        }
+      }
+      var pid = hash3(sid, bits, 55);
+      PLon = 1; PLid = pid; PLcx = cx; PLcz = cz;
+      PLgx = best * (h01(pid, 1, 9) - 0.5) * 2 / 60; PLgz = best * (h01(pid, 2, 9) - 0.5) * 2 / 60; PLlift = best * 0.35 * h01(pid, 3, 9);
+      return 1;
+    }
+    if (scene.kind === 'rock' || scene.kind === 'ice') {
+      var P = k.plates, bestA = 0;
+      for (i = 0; i < ms.length; i++) {
+        m = ms[i]; dx = x - m.x; dz = z - m.z; rho = Math.sqrt(dx * dx + dz * dz) / m.R;
+        if (rho < P.from || rho > P.to || !m.N) continue;
+        var th = Math.atan2(dz, dx); if (th < 0) th += TAU;
+        var k0 = Math.floor(th / (TAU / m.N)), s0 = m.sp[k0 % m.N];
+        var lat = -dx * s0.sa + dz * s0.ca - spokeOff(k, s0, rho);
+        var gap = (lat > 0 ? k0 : k0 + m.N - 1) % m.N;
+        var band = 0;
+        if (scene.kind === 'ice') { for (var q = 0; q < m.ringR.length; q++) if (rho > m.ringR[q]) band = q + 1; }
+        var gid = hash3(gap, band, m.seed ^ 77);
+        if ((gid & 0xffff) / 65536 > 0.8) continue;
+        if (t < tipTime(m, rho < 1 ? rho : 1, gid)) continue;
+        var A = P.tilt[m.b]; if (A <= bestA) continue;
+        var sA = m.sp[gap], sB = m.sp[(gap + 1) % m.N], ga = sA.a + (((sB.a - sA.a) % TAU + TAU) % TAU) * 0.5;
+        var cg = Math.cos(ga), sgn = Math.sin(ga), hk = 0.35 + 0.65 * h01(gid, 1, 9), hl = h01(gid, 2, 9) - 0.5;
+        var span = (P.to - P.from) * m.R;
+        if (scene.kind === 'rock') {   /* heaved toward the crater: high at the inner edge, down to the land at the outer */
+          var gr = -A * hk / span, gl = A * 0.8 * hl / (m.R * Math.PI / m.N);
+          PLgx = gr * cg - gl * sgn; PLgz = gr * sgn + gl * cg;
+          PLcx = m.x + cg * P.to * m.R; PLcz = m.z + sgn * P.to * m.R; PLlift = 0;
+        } else {                       /* a floe: tipped a little either way about its own middle */
+          var mid = ((band === 0 ? P.from : m.ringR[band - 1]) + (band < m.ringR.length ? m.ringR[band] : P.to)) * 0.5 * m.R;
+          var g1 = A * (h01(gid, 3, 9) - 0.5) * 2 / (span * 0.5), g2 = A * hl * 2 / (m.R * Math.PI / m.N);
+          PLgx = g1 * cg - g2 * sgn; PLgz = g1 * sgn + g2 * cg;
+          PLcx = m.x + cg * mid; PLcz = m.z + sgn * mid; PLlift = A * 0.2 * (hk - 0.6);
+        }
+        PLon = 1; PLid = gid; bestA = A;
+      }
+      return PLon;
+    }
+    if (scene.kind === 'soil') {
+      var lift = 0, id = 0;
+      voro(x, z, k.poly, 23);
+      for (i = 0; i < ms.length; i++) {
+        m = ms[i]; dx = vAx - m.x; dz = vAz - m.z; rho = Math.sqrt(dx * dx + dz * dz) / m.R;
+        if (rho < 0.95 || rho > 1.5 || k.lump[m.b] <= 0) continue;
+        if (t < tipTime(m, 1, vIa)) continue;
+        var l2 = k.lump[m.b] * (0.2 + 0.8 * h01(vIa, 4, 9)) * clamp((1.5 - rho) / 0.3, 0, 1);
+        if (l2 > lift) { lift = l2; id = vIa; }
+      }
+      if (lift > 0) { PLon = 1; PLid = id; PLlift = lift; PLcx = vAx; PLcz = vAz; }
+      return PLon;
+    }
+    return 0;
+  }
+
+  /* ---------- lines kept past the nearest marks: faults and links ---------- */
+  var SGd = 0, SGside = 0, SGnx = 0, SGnz = 0, SGw = 0, SGs = 0, SGseg = null;
+  function nearSeg(scene, x, z, t) {   /* the nearest grown piece of a fault or link */
+    var a = scene.grid.get(gkey(Math.floor(x / GRID), Math.floor(z / GRID)));
+    SGseg = null; SGd = 1e9;
+    if (!a) return 0;
+    var G = RULES.grow, i;
+    for (i = 0; i < a.length; i++) {
+      var s = scene.segs[a[i]], m = scene.marks[s.mi];
+      var grown = (t - s.t0) * G.tipSpeed * m.R - (s.s0 - m.R);   /* how far along this piece the tip has come */
+      if (grown <= 0) continue;
+      var ex = s.bx - s.ax, ez = s.bz - s.az, px = x - s.ax, pz = z - s.az;
+      var u = clamp((px * ex + pz * ez) / (s.len * s.len), 0, Math.min(1, grown / s.len));
+      var qx = px - ex * u, qz = pz - ez * u, d = Math.sqrt(qx * qx + qz * qz);
+      if (d < SGd) {
+        SGd = d; SGseg = s; SGnx = -ez / s.len; SGnz = ex / s.len; SGside = (px * SGnx + pz * SGnz) >= 0 ? 1 : -1;
+        var along = u * s.len, left = grown - along;
+        SGw = (s.wa + (s.wb - s.wa) * u) * clamp(left / (G.taper * m.R), 0.05, 1); SGs = s.s0 + along;
+      }
+    }
+    return SGseg ? 1 : 0;
+  }
+
+  /* ---------- the ground's height. carve: also the broken shapes of the "carved" look ---------- */
+  function height(scene, x, z, t, carve) {
+    var h = bowls(scene, x, z, t);
+    if (!carve) return h;
+    if (h > -1.5 && plateAt(scene, x, z, t)) h += PLlift + PLgx * (x - PLcx) + PLgz * (z - PLcz);
+    if (scene.segs.length && nearSeg(scene, x, z, t) && SGseg.level === 0) {
+      var F = RULES.fault, st = F.stepDown[scene.marks[SGseg.mi].b];
+      if (SGside > 0 && SGd < F.stepWide) h -= st * (1 - SGd / F.stepWide);
+    }
+    return h;
+  }
+
+  /* ---------- cells (Worley): the two nearest points and the distance to the edge between cells ---------- */
+  var vE = 0, vNx = 0, vNz = 0, vAx = 0, vAz = 0, vBx = 0, vBz = 0, vIa = 0, vIb = 0, vF1 = 0;
+  var vpx = new Float64Array(9), vpz = new Float64Array(9), vph = new Uint32Array(9);
+  function voro(x, z, c, seed) {
+    var gx = Math.floor(x / c), gz = Math.floor(z / c), best = 1e30, bi = 0, n = 0, i, j;
+    for (j = -1; j <= 1; j++) for (i = -1; i <= 1; i++) {
+      var cx = gx + i, cz = gz + j, h = hash3(cx, cz, seed);
+      var px = (cx + 0.15 + 0.7 * ((h & 0xffff) / 65536)) * c, pz = (cz + 0.15 + 0.7 * ((h >>> 16) / 65536)) * c;
+      vpx[n] = px; vpz[n] = pz; vph[n] = h;
+      var d = (px - x) * (px - x) + (pz - z) * (pz - z);
+      if (d < best) { best = d; bi = n; }
+      n++;
+    }
+    vAx = vpx[bi]; vAz = vpz[bi]; vIa = vph[bi]; vF1 = Math.sqrt(best);
+    var be = 1e30;
+    for (n = 0; n < 9; n++) {
+      if (n === bi) continue;
+      var ex = vpx[n] - vAx, ez = vpz[n] - vAz, el = Math.sqrt(ex * ex + ez * ez);
+      var e = (((vAx + vpx[n]) * 0.5 - x) * ex + ((vAz + vpz[n]) * 0.5 - z) * ez) / el;
+      if (e < be) { be = e; vBx = vpx[n]; vBz = vpz[n]; vIb = vph[n]; vNx = ex / el; vNz = ez / el; }
+    }
+    vE = be;
+  }
+
+  /* ---------- one point of ground: its colour ---------- */
+  /* the pixel's footprint on the ground, set by the camera; all zero when asking about the ground itself */
+  var FX = 0, FZ = 0, VX = 0, VZ = 1, RX = 1, RZ = 0, SOFT = 0;
+  var CR = 0, CRq = 1, CRw = 0, SM = 0, LIP = 0;
+  function foot(nx, nz) {
+    var a = (nx * RX + nz * RZ) * FX, b = (nx * VX + nz * VZ) * FZ;
+    return Math.sqrt(a * a + b * b);
+  }
+  /* a line: dist from its middle, side (+1/-1 along the normal n), true width w. kind 0 a crack, 1 a seam */
+  function line(dist, side, nx, nz, w, kind) {
+    var f = foot(nx, nz);
+    if (w < f * (kind ? RULES.dropSeam : RULES.dropCrack)) return;
+    var hw = Math.max(w * 0.5, f * 0.5 * RULES.minPx);
+    var cov = SOFT && f > 0 ? clamp((hw - dist) / f + 0.5, 0, 1) : (dist <= hw ? 1 : 0);
+    if (kind) { if (cov > SM) SM = cov; return; }
+    if (cov > CR) { CR = cov; CRq = dist / hw; CRw = w; }
+    if (cov < 1 && w >= f * RULES.dropLip && dist <= hw + Math.max(w * RULES.width.lip, f * 0.9)) {
+      if (-side * (nx * SUNXZ[0] + nz * SUNXZ[1]) > 0.15) LIP = 1;   /* the wall on this side faces the sun */
+    }
+  }
+  var MI = new Int32Array(64), MDX = new Float64Array(64), MDZ = new Float64Array(64), MR = new Float64Array(64), MC = 0;
+  var OUT = [0, 0, 0];
+
+  function starLines(k, m, dx, dz, rho, t, asCracks) {
+    /* spokes are cells in angle: the spoke of this cell and of the one each side */
+    var G = RULES.grow, W = RULES.width, R = m.R, th = Math.atan2(dz, dx); if (th < 0) th += TAU;
+    var N = m.N, k0 = Math.floor(th / (TAU / N)), q, tau = t - m.t0;
+    for (q = -1; q <= 1; q++) {
+      var s = m.sp[(k0 + q + N) % N];
+      var along = dx * s.ca + dz * s.sa, rs = along / R, front = tau - s.delay <= 0 ? 0 : G.head + (tau - s.delay) * G.tipSpeed * s.speed;
+      if (front <= 0) continue;
+      var from = k.spokes.from, end = Math.min(s.L, front);
+      if (rs > from && rs < end) {
+        var lat = -dx * s.sa + dz * s.ca - spokeOff(k, s, rs);
+        var w = m.w0 * (1 - (1 - W.tipShare) * (rs - from) / (s.L - from)) * clamp((front - rs) / G.taper, 0.05, 1);
+        line(Math.abs(lat), lat >= 0 ? 1 : -1, -s.sa, s.ca, w, 0);
+      }
+      var bi, br;
+      for (bi = 0; bi < 2; bi++) {
+        br = bi ? s.br2 : s.br; if (!br) continue;
+        var bf = (front - br.rb) * R; if (bf <= 0) continue;
+        var px = dx - br.sx, pz = dz - br.sz, u = clamp(px * br.dx + pz * br.dz, 0, Math.min(br.len, bf));
+        var ex = px - br.dx * u, ez = pz - br.dz * u, d = Math.sqrt(ex * ex + ez * ez);
+        var sideB = (-px * br.dz + pz * br.dx) >= 0 ? 1 : -1;
+        var wb = m.w0 * W.branchShare * (bi ? W.branchShare : 1) * (1 - (1 - W.tipShare) * u / br.len) * clamp((bf - u) / (G.taper * R), 0.05, 1);
+        line(d, sideB, -br.dz, br.dx, wb, 0);
+      }
+    }
+    if (m.chords) {
+      var g;
+      for (g = 0; g < 2; g++) {
+        var row = m.chords[(k0 - 1 + g + N) % N], j;
+        for (j = 0; j < row.length; j++) {
+          var c = row[j]; if (!c) continue;
+          var cf = tau - c.delay <= 0 ? 0 : (G.head + (tau - c.delay) * G.tipSpeed - c.rho) * R; if (cf <= 0) continue;
+          var cx = c.bx - c.ax, cz = c.bz - c.az, cl = Math.sqrt(cx * cx + cz * cz);
+          var ppx = dx - c.ax, ppz = dz - c.az, cu = clamp((ppx * cx + ppz * cz) / cl, 0, Math.min(cl, cf));
+          var fx = ppx - cx / cl * cu, fz = ppz - cz / cl * cu, cd = Math.sqrt(fx * fx + fz * fz);
+          var cs = (-ppx * cz + ppz * cx) >= 0 ? 1 : -1;
+          line(cd, cs, -cz / cl, cx / cl, m.w0 * 0.7 * clamp((cf - cu) / (G.taper * R), 0.05, 1), 0);
+        }
+      }
+    }
+  }
+  function rayCover(k, m, dx, dz, rho, t) {   /* thrown earth or sand: wedges that end in a point */
+    var S = k.rays, th = Math.atan2(dz, dx); if (th < 0) th += TAU;
+    var N = m.N, k0 = Math.floor(th / (TAU / N)), q, tau = t - m.t0, G = RULES.grow;
+    for (q = -1; q <= 1; q++) {
+      var s = m.sp[(k0 + q + N) % N], along = dx * s.ca + dz * s.sa, rs = along / m.R;
+      var front = tau - s.delay <= 0 ? 0 : G.head + (tau - s.delay) * G.tipSpeed * 1.6 * s.speed, end = Math.min(s.L, front);
+      if (rs <= S.from || rs >= end) continue;
+      var lat = Math.abs(-dx * s.sa + dz * s.ca), half = S.half * m.R * (1 - (rs - S.from) / (s.L - S.from));
+      var f = foot(-s.sa, s.ca);
+      if (half * 2 < f * 0.5) continue;
+      if (lat <= half) return 1;
+    }
+    return 0;
+  }
+  function lobeEdge(m, th, base, lobe, n) {   /* a ragged edge: straight runs between hashed radii */
+    var u = th / TAU * n, i = Math.floor(u), f = u - i;
+    var a = h01(i % n, 90, m.seed), b = h01((i + 1) % n, 90, m.seed);
+    return base + lobe * (2 * (a + (b - a) * f) - 1);
+  }
+
+  function shade(scene, x, z, h, riser, rgx, rgz, t, opts) {
+    var k = K[scene.kind], ms = scene.marks, i, m, dx, dz, d2, rho;
+    var depthOn = opts.depth ? 1 : 0;
+    CR = 0; CRq = 1; CRw = 0; SM = 0; LIP = 0; MC = 0;
+    var inI = -1, inRho = 9;
+    for (i = 0; i < ms.length && MC < 64; i++) {
+      m = ms[i]; if (t <= m.t0) continue;
+      dx = x - m.x; dz = z - m.z; d2 = dx * dx + dz * dz;
+      var lim = m.R * m.ext; if (d2 >= lim * lim) continue;
+      rho = Math.sqrt(d2) / m.R;
+      MI[MC] = i; MDX[MC] = dx; MDZ[MC] = dz; MR[MC] = rho; MC++;
+      if (rho < inRho) { inRho = rho; inI = i; }
+    }
+    var c = k.c_base, r = c[0], g = c[1], b = c[2];
+    var inside = (h < -1.5 && inI >= 0 && inRho < 1.02);
+    var gx = 0, gz = 0, plate = 0, q, e;
+
+    if (!inside) plate = plateAt(scene, x, z, t);
+    if (riser) { gx = rgx; gz = rgz; }
+    else {
+      if (inI >= 0 && inRho < 1.34) {
+        /* flat faces, not a smooth bowl: the slope is read once for each slab, or once for each slice of the rim and wall */
+        var fm0 = ms[inI], qx0, qz0;
+        if (scene.kind === 'paving' && !inside) {
+          var sj = Math.floor(z / SH), so = (sj & 1) ? 0.5 : 0, si = Math.floor(x / SW + so);
+          qx0 = (si + 0.5 - so) * SW; qz0 = (sj + 0.5) * SH;
+        } else {
+          var fdx = x - fm0.x, fdz = z - fm0.z, fth = Math.atan2(fdz, fdx), ns = 12 + 4 * fm0.b, fd = TAU / ns;
+          var fts = (Math.floor(fth / fd) + 0.5) * fd, frr = Math.sqrt(fdx * fdx + fdz * fdz);
+          qx0 = fm0.x + Math.cos(fts) * frr; qz0 = fm0.z + Math.sin(fts) * frr;
+        }
+        var fh = bowls(scene, qx0, qz0, t);
+        gx = (bowls(scene, qx0 + 1.2, qz0, t) - fh) / 1.2; gz = (bowls(scene, qx0, qz0 + 1.2, t) - fh) / 1.2;
+      }
+      if (plate) { gx += PLgx; gz += PLgz; }
+    }
+    var nl = Math.sqrt(gx * gx + 1 + gz * gz), lam = (-gx * SUN[0] + SUN[1] - gz * SUN[2]) / nl;
+    var FA = RULES.facetAt, st = lam < FA[0] ? 0 : lam < FA[1] ? 1 : lam < FA[2] ? 2 : lam < FA[3] ? 3 : 4;
+
+    if (inside) {
+      /* the bowl: walls in rings by depth, each ring lit or shaded by which way it faces, and a floor */
+      m = ms[inI];
+      var nb = RULES.rings[m.b], band = Math.min(nb - 1, Math.floor(-h / (m.D / nb * 0.98)));
+      if (band >= nb - 1) {
+        c = (scene.kind === 'ice' && m.b === 2) ? k.c_water : k.c_floor;
+        var stripe = Math.floor((x * 0.94 + z * 0.34) / (m.R * 0.17));
+        var fs = (scene.kind === 'ice' && m.b === 2) ? 1 : (1 + 0.07 * ((hash3(stripe, 3, m.seed) % 3) - 1));
+        r = c[0] * fs; g = c[1] * fs; b = c[2] * fs;
+      } else {
+        c = k.c_strata[Math.min(band, 2)][st >= 3 ? 0 : st === 2 ? 1 : 2];
+        r = c[0]; g = c[1]; b = c[2];
+      }
+    } else {
+      /* healthy ground: one tone, or with "depth" its own pattern of a fixed real size */
+      var kind = scene.kind, altTone = 0;
+      if (kind === 'paving') {
+        var pj = Math.floor(z / SH), poff = (pj & 1) ? 0.5 : 0, pu = x / SW + poff, pi = Math.floor(pu), fu = pu - pi, fv = z / SH - pj;
+        if (depthOn && hash3(pi, pj, 102) % k.altSlab === 0 && SH > 3 * Math.sqrt(FX * FZ)) altTone = 1;
+        /* joints: where they are, and whether a blow has opened them */
+        var dv = (fu < 0.5 ? fu : 1 - fu) * SW, vi = pi + (fu < 0.5 ? 0 : 1), vx = (vi - poff) * SW;
+        var dh = (fv < 0.5 ? fv : 1 - fv) * SH, hj = pj + (fv < 0.5 ? 0 : 1), hseg = Math.floor(x / (SW / 2));
+        var idv = hash3(vi * 2 + (pj & 1), pj, 103), idh = hash3(hseg, hj, 104);
+        var wv = 0, wh = 0;
+        for (q = 0; q < MC; q++) {
+          m = ms[MI[q]];
+          var mvx = vx - m.x, mvz = (pj + 0.5) * SH - m.z, rv = Math.sqrt(mvx * mvx + mvz * mvz) / m.R;
+          if (rv < m.reach && (idv & 0xffff) / 65536 < damage(m, rv) * damage(m, rv)) {
+            var fr = frontOf(m, t, idv);
+            if (MR[q] < fr) { e = m.w0 * (0.35 + 0.65 * damage(m, MR[q])) * clamp((fr - MR[q]) / RULES.grow.taper, 0.05, 1); if (e > wv) wv = e; }
+          }
+          var mhx = (hseg + 0.5) * SW / 2 - m.x, mhz = hj * SH - m.z, rh = Math.sqrt(mhx * mhx + mhz * mhz) / m.R;
+          if (rh < m.reach && (idh & 0xffff) / 65536 < damage(m, rh) * damage(m, rh)) {
+            var fr2 = frontOf(m, t, idh);
+            if (MR[q] < fr2) { e = m.w0 * (0.35 + 0.65 * damage(m, MR[q])) * clamp((fr2 - MR[q]) / RULES.grow.taper, 0.05, 1); if (e > wh) wh = e; }
+          }
+        }
+        if (wv > 0) line(dv, fu < 0.5 ? 1 : -1, 1, 0, wv, 0); else if (depthOn) line(dv, 1, 1, 0, RULES.width.seam, 1);
+        if (wh > 0) line(dh, fv < 0.5 ? 1 : -1, 0, 1, wh, 0); else if (depthOn) line(dh, 1, 0, 1, RULES.width.seam, 1);
+        /* shard breaks inside a broken slab */
+        if (plate) {
+          var cxs = (pi + 0.5 - poff) * SW, czs = (pj + 0.5) * SH, sid = hash3(pi, pj, 101);
+          for (q = 0; q < MC; q++) {
+            m = ms[MI[q]];
+            var sdx = cxs - m.x, sdz = czs - m.z, srho = Math.sqrt(sdx * sdx + sdz * sdz) / m.R;
+            if (srho >= k.shatterWithin[m.b]) continue;
+            var nls = Math.ceil(k.shatterLines[m.b] * clamp((k.shatterWithin[m.b] - srho) / 0.4, 0, 1) * (0.5 + 0.5 * h01(sid, 7, 3))), li;
+            for (li = 0; li < nls; li++) {
+              if (t < tipTime(m, srho, sid) + RULES.grow.pop * (li + 1)) break;
+              var qx = cxs + (h01(sid, 20 + li, 3) - 0.5) * SW * 0.5, qz = czs + (h01(sid, 30 + li, 3) - 0.5) * SH * 0.5;
+              var an = h01(sid, 40 + li, 3) * Math.PI, lnx = Math.cos(an), lnz = Math.sin(an), sd = (x - qx) * lnx + (z - qz) * lnz;
+              line(Math.abs(sd), sd >= 0 ? 1 : -1, lnx, lnz, m.w0 * 0.55, 0);
+            }
+            break;
+          }
+        }
+        for (q = 0; q < MC; q++) { m = ms[MI[q]]; if (MR[q] < 2.4) starLines(k, m, MDX[q], MDZ[q], MR[q], t, 1); }
+      } else if (kind === 'rock') {
+        if (depthOn) {
+          voro(x, z, 420, 31); if ((vIa & 3) === 0) altTone = 1;
+          voro(x, z, 58, 32);
+          var srad = 4 + 6 * ((vIa >>> 8) & 255) / 255;
+          if (vIa % 6 === 0 && vF1 < srad && srad > 0.6 * Math.sqrt(FX * FZ)) altTone = 2;
+        }
+        /* joints: long lines along the grain, short ones across; the nearest blows open them */
+        var J = k.joints, ga = J.deg * Math.PI / 180, cga = Math.cos(ga), sga = Math.sin(ga);
+        var al = x * cga + z * sga, pq = -x * sga + z * cga;
+        var mj = Math.floor(pq / J.spacing), best1 = 1e9, bm1 = 0, bside = 1, bseg = 0;
+        for (q = 0; q <= 1; q++) {
+          var mm = mj + q, ql = (mm + 0.2 + 0.6 * h01(mm, 1, 41)) * J.spacing + J.wave * (2 * vnoise1(al / 600, 42 + mm) - 1);
+          var segi = Math.floor(al / 700 + h01(mm, 2, 41));
+          if (h01(mm, segi, 43) < 0.25) continue;
+          var dj = Math.abs(pq - ql);
+          if (dj < best1) { best1 = dj; bm1 = mm; bside = pq >= ql ? 1 : -1; bseg = segi; }
+        }
+        var wj = jointOpen(k, ms, t, hash3(bm1, bseg, 44), x, z);
+        if (best1 < 1e8) { if (wj > 0) line(best1, bside, -sga, cga, wj, 0); else if (depthOn) line(best1, 1, -sga, cga, RULES.width.seam, 1); }
+        var n2 = Math.floor(al / J.cross + h01(mj, 3, 41)), a2 = (n2 + 0.5 - h01(mj, 3, 41)) * J.cross;
+        if (h01(mj, n2, 45) < 0.5) {
+          var dc = Math.abs(al - a2), wc = jointOpen(k, ms, t, hash3(mj, n2, 46), x, z);
+          if (wc > 0) line(dc, al >= a2 ? 1 : -1, cga, sga, wc, 0); else if (depthOn) line(dc, 1, cga, sga, RULES.width.seam * 0.8, 1);
+        }
+        for (q = 0; q < MC; q++) { m = ms[MI[q]]; if (MR[q] < 2.4) starLines(k, m, MDX[q], MDZ[q], MR[q], t, 1); }
+      } else if (kind === 'ice') {
+        if (depthOn) { voro(x, z, 520, 51); if ((vIa & 3) === 0) altTone = 1; }
+        voro(x, z, k.seamCell, 52);
+        var eid = hash3(Math.min(vIa, vIb), Math.max(vIa, vIb), 53) >>> 0;
+        var wi = 0;
+        for (q = 0; q < MC; q++) {
+          m = ms[MI[q]];
+          if (MR[q] < m.reach + 0.4 && (eid & 0xffff) / 65536 < 0.7) {
+            var fr3 = frontOf(m, t, eid);
+            if (MR[q] < fr3) { e = m.w0 * 0.5 * clamp((fr3 - MR[q]) / RULES.grow.taper, 0.05, 1) * clamp((m.reach + 0.4 - MR[q]) / 0.4, 0.2, 1); if (e > wi) wi = e; }
+          }
+        }
+        if (wi > 0) line(vE, 1, vNx, vNz, wi, 0); else if (depthOn) line(vE, 1, vNx, vNz, RULES.width.seam, 1);
+        for (q = 0; q < MC; q++) { m = ms[MI[q]]; starLines(k, m, MDX[q], MDZ[q], MR[q], t, 1); }
+      } else if (kind === 'soil') {
+        var tuft = 0;
+        if (depthOn) {
+          voro(x, z, 380, 21); if ((vIa & 3) === 0) altTone = 1;
+          voro(x, z, 44, 22);
+          var trad = 5 + 5 * ((vIa >>> 8) & 255) / 255;
+          if (vIa % 3 === 0 && vF1 < trad && trad > 0.6 * Math.sqrt(FX * FZ)) tuft = 1;
+        }
+        /* turned earth: one field for all the blows near by, so wreckage that overlaps is one shape */
+        var field = 0, fmax = 0, thrown = 0, clod = 0;
+        for (q = 0; q < MC; q++) {
+          m = ms[MI[q]];
+          var th = Math.atan2(MDZ[q], MDX[q]); if (th < 0) th += TAU;
+          var edge = lobeEdge(m, th, k.bareTo, k.bareLobe, k.lobes[m.b]) * clamp((t - m.t0) / 0.35, 0, 1);
+          var f1 = clamp(1 - (MR[q] - edge) / k.join, 0, 1);
+          field += f1 >= 1 ? 1 : f1 * k.joinShare; if (f1 > fmax) fmax = f1;
+          if (rayCover(k, m, MDX[q], MDZ[q], MR[q], t)) thrown = 1;
+        }
+        var bare = field >= 1;
+        if (!bare && MC) {
+          voro(x, z, k.clods.cell, 24);
+          for (q = 0; q < MC; q++) {
+            m = ms[MI[q]];
+            var cdx = vAx - m.x, cdz = vAz - m.z, crho = Math.sqrt(cdx * cdx + cdz * cdz) / m.R;
+            if (crho < k.clods.from || crho > k.clods.to) continue;
+            var dens = k.clods.most * clamp((k.clods.to - crho) / (k.clods.to - k.clods.from), 0, 1);
+            var crad = k.clods.size[0] + (k.clods.size[1] - k.clods.size[0]) * ((vIa >>> 8) & 255) / 255;
+            if ((vIa & 0xffff) / 65536 < dens && vF1 < crad && crad > 0.5 * Math.sqrt(FX * FZ) && t - m.t0 > 0.12 + (crho - 1) * 0.35) clod = 1;
+          }
+        }
+        /* the dry-earth polygons: faint when healthy, opened by a strong blow near the rim */
+        voro(x, z, k.poly, 23);
+        var pid = hash3(Math.min(vIa, vIb), Math.max(vIa, vIb), 25) >>> 0, wp = 0;
+        for (q = 0; q < MC; q++) {
+          m = ms[MI[q]]; if (m.b < k.polyFromBlow) continue;
+          if (MR[q] > 0.92 && MR[q] < m.reach && (pid & 0xffff) / 65536 < damage(m, MR[q]) + 0.25) {
+            var fr4 = frontOf(m, t, pid);
+            if (MR[q] < fr4) { e = m.w0 * 0.5 * clamp((fr4 - MR[q]) / RULES.grow.taper, 0.05, 1); if (e > wp) wp = e; }
+          }
+        }
+        if (wp > 0) line(vE, 1, vNx, vNz, wp, 0); else if (depthOn && !bare) line(vE, 1, vNx, vNz, RULES.width.seam * 0.8, 1);
+        if (bare) { c = k.c_bare; altTone = 0; tuft = 0; if (plate && (PLid & 3) === 0) c = k.c_lump; }
+        else if (clod) { c = k.c_clod; tuft = 0; altTone = 0; }
+        else if (thrown) { c = k.c_thrown; tuft = 0; altTone = 0; }
+        if (tuft) c = k.c_tuft;
+      } else if (kind === 'sand') {
+        var Rp = k.ripple, smooth = 0, ray = 0, bend = 0;
+        for (q = 0; q < MC; q++) {
+          m = ms[MI[q]];
+          var th2 = Math.atan2(MDZ[q], MDX[q]); if (th2 < 0) th2 += TAU;
+          var ed2 = lobeEdge(m, th2, k.smoothTo, k.smoothLobe, k.lobes[m.b]) * clamp((t - m.t0) / 0.35, 0, 1);
+          var f2 = clamp(1 - (MR[q] - ed2) / k.join, 0, 1);
+          smooth += f2 >= 1 ? 1 : f2 * k.joinShare;
+          if (rayCover(k, m, MDX[q], MDZ[q], MR[q], t)) ray = 1;
+          var ub = (MR[q] - k.smoothTo) / (Rp.bendTo - k.smoothTo);
+          if (ub > 0 && ub < 1) bend += m.R * Rp.bend * (1 - ub) * (1 - ub) * clamp((t - m.t0) / 0.35, 0, 1);
+        }
+        if (smooth >= 1) c = k.c_smooth;
+        else if (ray) c = k.c_ray;
+        else if (depthOn) {
+          var ra = Rp.deg * Math.PI / 180, qq = x * Math.cos(ra) + z * Math.sin(ra) + bend + Rp.wave * (2 * vnoise1((-x * Math.sin(ra) + z * Math.cos(ra)) / 300, 61) - 1);
+          var fp = foot(Math.cos(ra), Math.sin(ra));
+          if (Rp.spacing > 2.2 * fp) {
+            var ph = qq / Rp.spacing; ph -= Math.floor(ph);
+            c = ph < Rp.crest ? k.c_crest : ph < Rp.lee ? k.c_lee : k.c_base;
+          } else { voro(x, z, 900, 62); if ((vIa & 3) === 0) altTone = 1; }
+        }
+      }
+      if (altTone === 1) c = k.c_second; else if (altTone === 2) c = k.c_stone;
+      var fm = RULES.facet[st];
+      r = c[0] * fm; g = c[1] * fm; b = c[2] * fm;
+    }
+
+    /* faults and links: kept for good, drawn the same way on every kind of ground */
+    if (scene.segs.length && nearSeg(scene, x, z, t)) {
+      if (scene.kind === 'sand') {
+        /* sand does not crack: a fault is a step, a lit band beside a shaded one */
+        var fb = Math.max(SGw * 1.6, foot(SGnx, SGnz) * 1.2);
+        if (SGd < fb) { c = SGside > 0 ? k.c_lee : k.c_crest; r = c[0]; g = c[1]; b = c[2]; }
+      } else {
+        line(SGd, SGside, SGnx, SGnz, SGw, 0);
+        if (SGseg.level === 0 && !opts.carve && CR < 1 && SGside > 0) {
+          var bw = RULES.fault.band * (scene.marks[SGseg.mi].b === 2 ? 1 : 0.5);
+          if (SGd < SGw * 0.5 + bw && bw > foot(SGnx, SGnz) * 0.7) { r *= 0.8; g *= 0.8; b *= 0.8; }
+        }
+      }
+    }
+
+    if (riser && !inside) {
+      c = k.c_strata[0][st >= 2 ? 0 : st === 1 ? 1 : 2];
+      OUT[0] = c[0]; OUT[1] = c[1]; OUT[2] = c[2];
+      return OUT;
+    }
+    if (SM > 0) { c = k.c_seam; r += (c[0] * (inside ? 0.8 : 1) - r) * SM * (inside ? 0 : 1); g += (c[1] - g) * SM * (inside ? 0 : 1); b += (c[2] - b) * SM * (inside ? 0 : 1); }
+    if (LIP && CR < 0.5) { c = scene.kind === 'ice' ? k.c_lip : k.c_lip; r = c[0]; g = c[1]; b = c[2]; }
+    if (CR > 0) {
+      c = k.c_throat;
+      if (scene.kind === 'ice' && !(CRw >= k.core && CRq < 0.45)) c = k.c_pale;
+      r += (c[0] - r) * CR; g += (c[1] - g) * CR; b += (c[2] - b) * CR;
+    }
+    OUT[0] = r > 255 ? 255 : r; OUT[1] = g > 255 ? 255 : g; OUT[2] = b > 255 ? 255 : b;
+    return OUT;
+  }
+  function jointOpen(k, ms, t, id, x, z) {   /* how wide a blow has opened this joint, here */
+    var w = 0, q, m, e;
+    for (q = 0; q < MC; q++) {
+      m = ms[MI[q]];
+      if (MR[q] < m.reach && MR[q] > 0.3 && (id & 0xffff) / 65536 < k.joints.opens * damage(m, MR[q]) + 0.2) {
+        var fr = frontOf(m, t, id);
+        if (MR[q] < fr) { e = m.w0 * 0.6 * (0.3 + 0.7 * damage(m, MR[q])) * clamp((fr - MR[q]) / RULES.grow.taper, 0.05, 1); if (e > w) w = e; }
+      }
+    }
+    return w;
+  }
+
+  /* ask the ground itself (no camera): what is at this place at this time */
+  function sample(scene, x, z, t, opts, fat) {
+    FX = fat || 0; FZ = fat || 0; VX = 0; VZ = 1; RX = 1; RZ = 0; SOFT = 0;
+    var o = opts || { depth: 1, carve: 0 };
+    var h = bowls(scene, x, z, t);
+    var c = shade(scene, x, z, h, 0, 0, 0, t, o);
+    return { crack: CR >= 1, seam: SM >= 1, lip: LIP === 1, width: CRw, colour: [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])], height: h };
+  }
+
+  /* ---------- the camera and the picture ---------- */
+  function camera(v) {
+    var yaw = v.yaw || 0, el = v.elev, dist = v.dist;
+    var dxz = [Math.sin(yaw), Math.cos(yaw)];
+    var cy = Math.max(95, dist * Math.sin(el)), back = dist * Math.cos(el);
+    var cx = v.tx - dxz[0] * back, cz = v.tz - dxz[1] * back;
+    var ax = v.tx + dxz[0] * dist * 0.22, az = v.tz + dxz[1] * dist * 0.22;
+    var fx = ax - cx, fy = -cy, fz = az - cz, fl = Math.sqrt(fx * fx + fy * fy + fz * fz); fx /= fl; fy /= fl; fz /= fl;
+    var rx = dxz[1], rz = -dxz[0];
+    var ux = fy * rz - fz * 0, uy = fz * rx - fx * rz, uz = fx * 0 - fy * rx;
+    return { x: cx, y: cy, z: cz, f: [fx, fy, fz], r: [rx, 0, rz], u: [ux, uy, uz], fov: (v.fov || 36) * Math.PI / 180 };
+  }
+  var HX = 0, HZ = 0, HH = 0, HT = 0;
+  function cast(scene, cam, dx, dy, dz, t, carve) {   /* where a ray from the camera meets the ground; 0 if it is sky */
+    if (dy > -1e-5) return 0;
+    var t0 = cam.y / -dy, ms = scene.marks;
+    HT = t0; HX = cam.x + dx * t0; HZ = cam.z + dz * t0; HH = 0;
+    if (!ms.length) return 1;
+    var t1 = (cam.y - scene.hTop) / -dy, t2 = (cam.y - scene.hBot) / -dy;
+    var ax = cam.x + dx * t1, az = cam.z + dz * t1, bx = cam.x + dx * t2, bz = cam.z + dz * t2;
+    var ex = bx - ax, ez = bz - az, el2 = ex * ex + ez * ez, s0 = 2, s1 = -1, i;
+    for (i = 0; i < ms.length; i++) {
+      var m = ms[i], rad = m.R * (carve ? 1.55 : 1.32), px = ax - m.x, pz = az - m.z;
+      var bb = px * ex + pz * ez, cc = px * px + pz * pz - rad * rad, disc = bb * bb - el2 * cc;
+      if (disc <= 0) continue;
+      var sq = Math.sqrt(disc), u0 = (-bb - sq) / el2, u1 = (-bb + sq) / el2;
+      if (u1 < 0 || u0 > 1) continue;
+      if (u0 < s0) s0 = u0; if (u1 > s1) s1 = u1;
+    }
+    if (carve && scene.segs.length) {
+      var n = Math.min(48, Math.ceil(Math.sqrt(el2) / 110)), j;
+      for (j = 0; j <= n; j++) {
+        var u = j / n;
+        if (scene.grid.has(gkey(Math.floor((ax + ex * u) / GRID), Math.floor((az + ez * u) / GRID)))) { if (u - 1 / n < s0) s0 = u - 1 / n; if (u + 1 / n > s1) s1 = u + 1 / n; }
+      }
+    }
+    if (s1 < 0) return 1;
+    s0 = clamp(s0, 0, 1); s1 = clamp(s1, 0, 1);
+    var ta = t1 + (t2 - t1) * s0, tb = t1 + (t2 - t1) * s1, N = carve ? 260 : 40, st = (tb - ta) / N;
+    var pt = ta, pf = cam.y + dy * ta - height(scene, cam.x + dx * ta, cam.z + dz * ta, t, carve);
+    if (pf < 0) { pt = t1; pf = 1; ta = t1; st = (tb - ta) / N; }
+    var hl = Math.sqrt(dx * dx + dz * dz), ct = ta, cf = pf;
+    for (i = 1; i <= N; i++) {
+      if (carve) {
+        /* step by the room above the ground, never less than a few units, so thin upright faces are not stepped over */
+        var least = Math.max(5, 0.004 * ct * hl) / hl;
+        ct += Math.min(70 / hl, Math.max(least, cf / (-dy + 0.9 * hl)));
+        if (ct > tb) ct = tb;
+      } else ct = ta + st * i;
+      cf = cam.y + dy * ct - height(scene, cam.x + dx * ct, cam.z + dz * ct, t, carve);
+      if (cf <= 0) {
+        var lo = pt, hi = ct, q;
+        for (q = 0; q < 6; q++) {
+          var mid = (lo + hi) * 0.5, mf = cam.y + dy * mid - height(scene, cam.x + dx * mid, cam.z + dz * mid, t, carve);
+          if (mf > 0) lo = mid; else hi = mid;
+        }
+        HT = hi; HX = cam.x + dx * hi; HZ = cam.z + dz * hi; HH = cam.y + dy * hi;
+        return 1;
+      }
+      pt = ct; pf = cf;
+      if (ct >= tb) break;
+    }
+    if (t0 < tb) { HT = tb; HX = cam.x + dx * tb; HZ = cam.z + dz * tb; HH = cam.y + dy * tb; }
+    return 1;
+  }
+  function rayDir(cam, px, py, W, H, out) {
+    var focal = (H / 2) / Math.tan(cam.fov / 2), sx = (px + 0.5 - W / 2) / focal, sy = -(py + 0.5 - H / 2) / focal;
+    out[0] = cam.f[0] + cam.r[0] * sx + cam.u[0] * sy; out[1] = cam.f[1] + cam.r[1] * sx + cam.u[1] * sy; out[2] = cam.f[2] + cam.r[2] * sx + cam.u[2] * sy;
+    return out;
+  }
+  var DIR = [0, 0, 0];
+  function pick(scene, cam, px, py, W, H, t, opts) {
+    rayDir(cam, px, py, W, H, DIR);
+    if (!cast(scene, cam, DIR[0], DIR[1], DIR[2], t, opts && opts.carve)) return null;
+    return { x: HX, z: HZ };
+  }
+  /* draw rows y0..y1 of the picture into buf (RGBA). step > 1 draws coarse blocks while things move */
+  function render(scene, cam, buf, W, H, t, opts, y0, y1, step) {
+    step = step || 1;
+    var focal = (H / 2) / Math.tan(cam.fov / 2), carve = opts.carve ? 1 : 0, px, py, e = 1.2;
+    SOFT = opts.soft ? 1 : 0;
+    for (py = y0; py < y1; py += step) {
+      for (px = 0; px < W; px += step) {
+        rayDir(cam, px + (step - 1) * 0.5, py + (step - 1) * 0.5, W, H, DIR);
+        var r, g, b;
+        if (!cast(scene, cam, DIR[0], DIR[1], DIR[2], t, carve)) {
+          var sv = py / H, c = sv < 0.16 ? SKY[0] : sv < 0.3 ? SKY[1] : SKY[2];
+          r = c[0]; g = c[1]; b = c[2];
+        } else {
+          var x = HX, z = HZ, h = HH, tt = HT;
+          var dl = Math.sqrt(DIR[0] * DIR[0] + DIR[1] * DIR[1] + DIR[2] * DIR[2]), d = tt * dl;
+          var vl = Math.sqrt(DIR[0] * DIR[0] + DIR[2] * DIR[2]) || 1;
+          VX = DIR[0] / vl; VZ = DIR[2] / vl; RX = VZ; RZ = -VX;
+          FX = d / focal * step; FZ = FX / Math.max(0.02, -DIR[1] / dl);
+          var riser = 0, hx = 0, hz = 0;
+          if (carve && scene.marks.length) {
+            var hc = height(scene, x, z, t, 1), cx2 = (height(scene, x + e, z, t, 1) - hc) / e, cz2 = (height(scene, x, z + e, t, 1) - hc) / e;
+            if (cx2 * cx2 + cz2 * cz2 > 2.2) { riser = 1; hx = cx2; hz = cz2; }   /* the upright face of a broken piece */
+          }
+          var col = shade(scene, x, z, h, riser, hx, hz, t, opts);
+          r = col[0]; g = col[1]; b = col[2];
+          var hz2 = RULES.haze, hm = d > hz2[2][0] ? hz2[2][1] : d > hz2[1][0] ? hz2[1][1] : d > hz2[0][0] ? hz2[0][1] : 0;
+          if (hm) { r += (HAZE[0] - r) * hm; g += (HAZE[1] - g) * hm; b += (HAZE[2] - b) * hm; }
+        }
+        var yy, xx, ye = Math.min(H, py + step), xe = Math.min(W, px + step);
+        for (yy = py; yy < ye; yy++) for (xx = px; xx < xe; xx++) {
+          var o = (yy * W + xx) * 4; buf[o] = r; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = 255;
+        }
+      }
+    }
+  }
+  function project(cam, x, y, z, W, H) {
+    var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+    var zf = dx * cam.f[0] + dy * cam.f[1] + dz * cam.f[2]; if (zf <= 1) return null;
+    var focal = (H / 2) / Math.tan(cam.fov / 2);
+    return [W / 2 + (dx * cam.r[0] + dz * cam.r[2]) / zf * focal, H / 2 - (dx * cam.u[0] + dy * cam.u[1] + dz * cam.u[2]) / zf * focal, zf];
+  }
+  /* a plain post one fighter tall (75), so widths can be judged. Not a fighter. */
+  function post(buf, W, H, cam, x, z, scene, t) {
+    var a = project(cam, x, bowls(scene, x, z, t), z, W, H), b = project(cam, x, bowls(scene, x, z, t) + 75, z, W, H);
+    if (!a || !b) return;
+    var wpx = Math.max(2, Math.round((a[1] - b[1]) * 0.07)), x0 = Math.round(a[0] - wpx / 2), yy, xx;
+    for (yy = Math.max(0, Math.round(b[1])); yy < Math.min(H, Math.round(a[1])); yy++) for (xx = x0; xx < x0 + wpx; xx++) {
+      if (xx < 0 || xx >= W) continue;
+      var o = (yy * W + xx) * 4, lit = xx < x0 + wpx / 2;
+      buf[o] = lit ? 236 : 150; buf[o + 1] = lit ? 232 : 60; buf[o + 2] = lit ? 220 : 52; buf[o + 3] = 255;
+    }
+  }
+  function growing(scene, t) {   /* is anything still growing at time t */
+    var i, last = 0;
+    for (i = 0; i < scene.marks.length; i++) {
+      var m = scene.marks[i], end = m.t0 + 3.2 / RULES.grow.tipSpeed + 0.6;
+      if (end > last) last = end;
+    }
+    for (i = 0; i < scene.segs.length; i++) {
+      var s = scene.segs[i], mm = scene.marks[s.mi], e2 = s.t0 + (s.s0 + s.len - mm.R) / (RULES.grow.tipSpeed * mm.R) + RULES.grow.taper / RULES.grow.tipSpeed + 0.1;
+      if (e2 > last) last = e2;
+    }
+    return t < last ? last : 0;
+  }
+
+  /* ---------- the rules in words, from the same numbers ---------- */
+  function n1(v) { return String(Math.round(v * 10) / 10); }
+  function per(f) { return RULES.blows.map(function (B, i) { return f(B, i, Math.sqrt(B.E)); }).join(' / '); }
+  function describe(kind) {
+    var k = K[kind], W = RULES.width, G = RULES.grow, F = RULES.fault, out = [];
+    out.push('Blows shown: ' + per(function (B) { return B.name + ' (tier ' + B.tier + ', energy ' + B.E + ')'; }) + '. Every figure below is in that order.');
+    out.push('Crater radius: ' + per(function (B, i, e) { return n1(RULES.radiusK * e * k.cls.radius); }) + ' units (160 x root of energy x ' + k.cls.radius + ' for this ground). A fighter is 75 units tall.');
+    out.push('Bowl: depth ' + n1(RULES.depthShare * k.cls.depth * 100) + '% of the radius, rim crest ' + n1(RULES.rimShare * k.cls.rim * 100) + '%, wall rings ' + RULES.rings.join(' / ') + '.');
+    out.push('Crack width at the root: ' + per(function (B, i, e) { return n1(W.base + W.perRootE * e); }) + ' units (3 + 2.6 x root of energy). It narrows to ' + W.tipShare * 100 + '% at the far end. A branch is ' + W.branchShare * 100 + '% of its parent.');
+    out.push('Growth: a tip runs outward at ' + G.tipSpeed + ' radii a second, each line ' + G.speedSpread * 100 + '% faster or slower and up to ' + G.delayMax + ' s late, so no two tips keep pace. Behind the tip a line widens to its full width over ' + G.taper + ' radii. Nothing fades in.');
+    out.push('On screen a line is never thinner than ' + RULES.minPx + ' pixel, widened in place. A line under ' + RULES.dropCrack * 100 + '% of a pixel (a healthy seam under ' + RULES.dropSeam * 100 + '%) is left out whole.');
+    if (kind === 'paving') {
+      out.push('Healthy: slabs ' + k.slab[0] + ' by ' + k.slab[1] + ' units in a running bond, joints ' + W.seam + ' units, one slab in ' + k.altSlab + ' a second tone.');
+      out.push('Break (the data row says slabs_tilted): joints open out to ' + RULES.reach.join(' / ') + ' radii. A joint opens if its own number is under the damage there (1 at 0.4 radii, 0 at the reach); its width is the root width x (0.35 + 0.65 x damage).');
+      out.push('Tipped slabs: a slab tips when its own number is under the damage at its middle. Its tone is the tone of a flat slab tilted by up to ' + k.tilt.join(' / ') + ' units across its half-length, less far out.');
+      out.push('Shards: a slab within ' + k.shatterWithin.join(' / ') + ' radii breaks across into pieces along up to ' + k.shatterLines.join(' / ') + ' straight lines, each ' + G.pop + ' s after the last. Each piece tips by itself.');
+    } else if (kind === 'rock') {
+      out.push('Healthy: joints along the grain (' + k.joints.deg + ' degrees) about ' + k.joints.spacing + ' units apart in runs of 700, short cross joints about ' + k.joints.cross + ' apart; patches of a second tone and stones 4 to 10 units.');
+      out.push('Break (the data row says star): ' + per(function (B, i, e) { return Math.round(k.spokes.base + k.spokes.perRootE * e); }) + ' spokes (5 + 3 x root of energy), one in each equal slice of the circle, placed within 70% of its slice. They run from ' + k.spokes.from + ' to between ' + k.spokes.len.join(' and ') + ' radii.');
+      out.push('A spoke is jagged: it steps sideways by up to ' + k.spokes.wobble * 100 + '% of the radius every ' + k.spokes.seg + ' radii, in straight runs.');
+      out.push('Branches: a spoke forks with chance ' + k.branch.chance.join(' / ') + ', between ' + k.branch.at[0] * 100 + '% and ' + k.branch.at[1] * 100 + '% of its length, at ' + k.branch.deg.join(' to ') + ' degrees. The biggest blow forks a branch again half the time.');
+      out.push('A ring of straight pieces between spokes at 1.12 radii from the strong blow up, each piece there ' + k.ringChance * 100 + '% of the time. Joints inside the reach (' + RULES.reach.join(' / ') + ' radii) open at 60% width.');
+      out.push('Heaved plates: the ground between two spokes from ' + k.plates.from + ' to ' + k.plates.to + ' radii takes the tone of a plate lifted by up to ' + k.plates.tilt.join(' / ') + ' units at its inner edge.');
+    } else if (kind === 'ice') {
+      out.push('Healthy: long straight pressure lines (the edges of cells about ' + k.seamCell + ' units across) and patches of a second tone.');
+      out.push('Break (the data row says radial_rings): ' + per(function (B, i, e) { return Math.round(k.spokes.base + k.spokes.perRootE * e); }) + ' spokes (6 + 4 x root of energy), nearly straight, from ' + k.spokes.from + ' to between ' + k.spokes.len.join(' and ') + ' radii.');
+      out.push('Rings: ' + k.ringsAt.map(function (a) { return a.join(', '); }).join(' / ') + ' radii, each a straight piece from spoke to spoke, there ' + k.ringChance * 100 + '% of the time, so the web has gaps.');
+      out.push('A crack is white. From ' + k.core + ' units wide it shows dark water down its middle. The biggest blow breaks through: the floor is open water.');
+      out.push('Floes: the pieces between spokes and rings from ' + k.plates.from + ' to ' + k.plates.to + ' radii tip by up to ' + k.plates.tilt.join(' / ') + ' units.');
+    } else if (kind === 'soil') {
+      out.push('Healthy: faint dry-earth polygons about ' + k.poly + ' units across, patches of a second tone, grass tufts 5 to 10 units.');
+      out.push('Break (the data row says no cracks): turned earth out to ' + k.bareTo + ' radii with a ragged edge of ' + k.lobes.join(' / ') + ' lobes, each ' + k.bareLobe + ' radii in or out. Two fields join into one shape where their edges come within about ' + k.join + ' radii: past its edge a field counts for 1 - distance / ' + k.join + ', and the ground is turned where the fields add up to 1.');
+      out.push('Thrown earth: ' + per(function (B, i, e) { return Math.round(k.rays.base + k.rays.perRootE * e); }) + ' wedges (6 + 2 x root of energy) from ' + k.rays.from + ' to between ' + k.rays.len.join(' and ') + ' radii, each ending in a point. Clods ' + k.clods.size.join(' to ') + ' units lie from ' + k.clods.from + ' to ' + k.clods.to + ' radii, thinning outward.');
+      out.push('From the strong blow up, the polygons between 0.92 radii and the reach (' + RULES.reach.join(' / ') + ') open as cracks at half width.');
+    } else if (kind === 'sand') {
+      out.push('Healthy: ripples ' + k.ripple.spacing + ' units apart across the wind, a lit crest (' + k.ripple.crest * 100 + '% of the spacing) and a shaded lee, wandering by ' + k.ripple.wave + ' units. Far off they give way to patches.');
+      out.push('Break (the data row says no cracks): sand never cracks. The ripples are wiped smooth out to ' + k.smoothTo + ' radii with a scalloped edge of ' + k.lobes.join(' / ') + ' lobes, and the wall slumps in ' + RULES.rings.join(' / ') + ' steps. Smooth patches near each other join as turned earth does on soil.');
+      out.push('Round the rim, out to ' + k.ripple.bendTo + ' radii, the ripples are pushed outward by up to ' + k.ripple.bend + ' radii, so they bend round the crater.');
+      out.push('Thrown sand: ' + per(function (B, i, e) { return Math.round(k.rays.base + k.rays.perRootE * e); }) + ' pale wedges (10 + 4 x root of energy) from ' + k.rays.from + ' to between ' + k.rays.len.join(' and ') + ' radii.');
+    }
+    out.push('Faults: ' + F.count.join(' / ') + ' from a blow, ' + F.lenMin[1] + ' to ' + F.lenMax[1] + ' radii long for the strong blow and ' + F.lenMin[2] + ' to ' + F.lenMax[2] + ' for the biggest. A fault leaves the rim along the grain of the land and is walked in ' + F.step + '-unit steps, turning up to ' + F.turnDeg + ' degrees a step and easing back toward the grain. Every ' + F.branchEvery + ' steps it may fork (chance ' + F.branchChance + ') at ' + F.branchDeg + ' degrees.');
+    out.push('A fault is a kept line: it stays however many blows land after it. One side is drawn a step down: a shaded band ' + F.band + ' units wide beside the lit lip.' + (kind === 'sand' ? ' On sand a fault is only that step, with no dark crack.' : ''));
+    out.push('Links: a blow whose rim is within ' + RULES.link.within + ' times the two radii of an earlier crater is joined to it by a rift, to at most ' + RULES.link.most + ' earlier craters.');
+    return out;
+  }
+
+  return {
+    RULES: RULES, K: K, KINDS: KINDS, hash3: hash3, h01: h01,
+    newScene: newScene, addBlow: addBlow, setKind: setKind, rebuild: rebuild,
+    bowls: bowls, height: height, sample: sample, camera: camera, render: render, pick: pick, project: project,
+    post: post, growing: growing, describe: describe
+  };
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var W = 960, H = 540, cv = $('c'), ctx = cv.getContext('2d');
+  var img = ctx.createImageData(W, H), buf = img.data;
+  var S = {
+    scene: GT.newScene('paving'), blow: 1, t: 0, playing: false, slow: false,
+    view: { tx: 0, tz: 0, dist: 1500, elev: 0.42, yaw: 0 },
+    opts: { depth: 1, carve: 0, soft: 0 }, post: true,
+    dirty: 2, row: 0, last: 0
+  };
+  var VIEWS = {
+    low: { dist: 1000, elev: 0.17 }, mid: { dist: 1500, elev: 0.42 }, top: { dist: 2300, elev: 1.25 }
+  };
+  function mark() { S.dirty = 2; S.row = 0; }
+  function say() {
+    var k = GT.K[S.scene.kind].name, n = S.scene.blows.length, busy = S.playing ? 'The cracks are running.' : (S.dirty ? 'Drawing.' : 'Still.');
+    $('say').textContent = k + '. ' + (n === 0 ? 'No blows yet.' : n === 1 ? 'One blow.' : n + ' blows.') + ' ' + busy;
+  }
+  function pressed(boxId, value) {
+    Array.prototype.forEach.call($(boxId).children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(value) ? 'true' : 'false'); });
+  }
+  function rules() {
+    var ol = $('rules'); ol.textContent = '';
+    GT.describe(S.scene.kind).forEach(function (line) { var li = document.createElement('li'); li.textContent = line; ol.appendChild(li); });
+  }
+  function sliders() {
+    $('rElev').value = Math.round(S.view.elev * 180 / Math.PI); $('rDist').value = S.view.dist; $('rYaw').value = Math.round(S.view.yaw * 180 / Math.PI);
+  }
+  function setKind(k) { GT.setKind(S.scene, k); pressed('kinds', k); rules(); mark(); }
+  function setBlow(b) { S.blow = b; pressed('blows', b); }
+  function land(x, z, b, at) { GT.addBlow(S.scene, x, z, b, at === undefined ? S.t : at); S.playing = true; mark(); }
+  function clear() { S.scene.blows = []; GT.rebuild(S.scene); S.t = 0; S.playing = false; mark(); }
+  function again() {
+    if (!S.scene.blows.length) return;
+    var first = S.scene.blows[0].t0;
+    S.scene.blows.forEach(function (b) { b.t0 -= first; });
+    GT.rebuild(S.scene); S.t = 0; S.playing = true; mark();
+  }
+  function preset(name) {
+    S.scene.blows = []; S.t = 0;
+    var v = S.view;
+    if (name === 'three') { v.tx = 0; v.tz = 300; v.dist = 2600; v.elev = 0.3; v.yaw = 0; [[-900, 300, 0], [-150, 300, 1], [900, 500, 2]].forEach(function (b) { S.scene.blows.push({ x: b[0], z: b[1], b: b[2], t0: 0 }); }); }
+    if (name === 'two') { v.tx = 0; v.tz = 0; v.dist = 1700; v.elev = 0.5; v.yaw = 0; S.scene.blows.push({ x: -270, z: 0, b: 1, t0: 0 }, { x: 290, z: 60, b: 1, t0: 0.6 }); }
+    if (name === 'chase') { v.tx = 0; v.tz = 80; v.dist = 2800; v.elev = 0.34; v.yaw = 0; [[-1100, 200], [-420, 60], [300, 120], [1000, -40]].forEach(function (b, i) { S.scene.blows.push({ x: b[0], z: b[1], b: 1, t0: i * 0.45 }); }); }
+    if (name === 'one') { v.tx = 0; v.tz = 0; S.scene.blows.push({ x: 0, z: 0, b: S.blow, t0: 0 }); }
+    GT.rebuild(S.scene); S.playing = true; sliders(); mark();
+  }
+  function postAt() {
+    var m = S.scene.marks[0];
+    return m ? [m.x - m.R * 1.5, m.z] : [S.view.tx - 200, S.view.tz];
+  }
+  function frame(ts) {
+    var dt = S.last ? Math.min(0.1, (ts - S.last) / 1000) : 0; S.last = ts;
+    var cam = GT.camera(S.view);
+    if (S.playing) {
+      S.t += dt * (S.slow ? 0.25 : 1);
+      if (!GT.growing(S.scene, S.t)) { S.playing = false; mark(); }
+      else {
+        GT.render(S.scene, cam, buf, W, H, S.t, S.opts, 0, H, S.opts.carve ? 4 : 2);
+        if (S.post) { var p = postAt(); GT.post(buf, W, H, cam, p[0], p[1], S.scene, S.t); }
+        ctx.putImageData(img, 0, 0); say();
+      }
+    }
+    if (!S.playing && S.dirty) {
+      if (S.dirty === 2) {         /* a quick rough picture first, then the full one a band at a time */
+        GT.render(S.scene, cam, buf, W, H, S.t, S.opts, 0, H, S.opts.carve ? 6 : 3);
+        S.dirty = 1; S.row = 0;
+      } else {
+        var rows = S.opts.carve ? 18 : 60, y1 = Math.min(H, S.row + rows);
+        GT.render(S.scene, cam, buf, W, H, S.t, S.opts, S.row, y1, 1);
+        S.row = y1; if (S.row >= H) S.dirty = 0;
+      }
+      if (S.post && S.dirty !== 1) { var p2 = postAt(); GT.post(buf, W, H, cam, p2[0], p2[1], S.scene, S.t); }
+      ctx.putImageData(img, 0, 0); say();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* the controls */
+  GT.KINDS.forEach(function (k) {
+    var b = document.createElement('button'); b.textContent = GT.K[k].name; b.dataset.v = k;
+    b.addEventListener('click', function () { setKind(k); }); $('kinds').appendChild(b);
+  });
+  GT.RULES.blows.forEach(function (B, i) {
+    var b = document.createElement('button'); b.textContent = B.name + ' (tier ' + B.tier + ')'; b.dataset.v = String(i);
+    b.addEventListener('click', function () { setBlow(i); }); $('blows').appendChild(b);
+  });
+  $('bMid').addEventListener('click', function () { land(S.view.tx, S.view.tz, S.blow); });
+  $('bAgain').addEventListener('click', again);
+  $('bClear').addEventListener('click', clear);
+  $('kSlow').addEventListener('change', function () { S.slow = this.checked; });
+  $('sThree').addEventListener('click', function () { preset('three'); });
+  $('sTwo').addEventListener('click', function () { preset('two'); });
+  $('sChase').addEventListener('click', function () { preset('chase'); });
+  $('kDepth').addEventListener('change', function () { S.opts.depth = this.checked ? 1 : 0; mark(); });
+  $('kCarve').addEventListener('change', function () { S.opts.carve = this.checked ? 1 : 0; mark(); });
+  $('kSoft').addEventListener('change', function () { S.opts.soft = this.checked ? 1 : 0; mark(); });
+  $('kPost').addEventListener('change', function () { S.post = this.checked; mark(); });
+  function setView(n) { S.view.dist = VIEWS[n].dist; S.view.elev = VIEWS[n].elev; sliders(); mark(); }
+  $('vLow').addEventListener('click', function () { setView('low'); });
+  $('vMid').addEventListener('click', function () { setView('mid'); });
+  $('vTop').addEventListener('click', function () { setView('top'); });
+  $('rElev').addEventListener('input', function () { S.view.elev = this.value * Math.PI / 180; mark(); });
+  $('rDist').addEventListener('input', function () { S.view.dist = +this.value; mark(); });
+  $('rYaw').addEventListener('input', function () { S.view.yaw = this.value * Math.PI / 180; mark(); });
+
+  /* click to land a blow, drag to move along the ground */
+  var drag = null;
+  function at(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+  cv.addEventListener('pointerdown', function (e) {
+    var p = at(e), g = GT.pick(S.scene, GT.camera(S.view), p[0], p[1], W, H, S.t, S.opts);
+    drag = { p: p, g: g, moved: false, tx: S.view.tx, tz: S.view.tz }; cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag || !drag.g) return;
+    var p = at(e);
+    if (!drag.moved && Math.abs(p[0] - drag.p[0]) + Math.abs(p[1] - drag.p[1]) < 6) return;
+    drag.moved = true;
+    S.view.tx = drag.tx; S.view.tz = drag.tz;
+    var g = GT.pick(GT.newScene(S.scene.kind), GT.camera(S.view), p[0], p[1], W, H, 0, {});
+    if (!g) return;
+    var g0 = GT.pick(GT.newScene(S.scene.kind), GT.camera(S.view), drag.p[0], drag.p[1], W, H, 0, {});
+    if (!g0) return;
+    S.view.tx = drag.tx - (g.x - g0.x); S.view.tz = drag.tz - (g.z - g0.z); mark();
+  });
+  cv.addEventListener('pointerup', function () {
+    if (drag && !drag.moved && drag.g) land(drag.g.x, drag.g.z, S.blow);
+    drag = null;
+  });
+  cv.addEventListener('pointercancel', function () { drag = null; });
+
+  setBlow(1); pressed('kinds', 'paving'); rules(); sliders(); preset('one'); S.t = 99; S.playing = false; mark();
+  requestAnimationFrame(frame);
+
+  /* for the team's checks and stills */
+  window.__ground = {
+    state: S, kind: setKind, blow: setBlow, land: land, clear: clear, again: again, preset: preset,
+    look: function (o) { for (var n in o) { if (n === 'post') S.post = !!o[n]; else S.opts[n] = o[n] ? 1 : 0; } $('kDepth').checked = !!S.opts.depth; $('kCarve').checked = !!S.opts.carve; $('kSoft').checked = !!S.opts.soft; $('kPost').checked = S.post; mark(); },
+    view: function (o) { for (var n in o) S.view[n] = o[n]; sliders(); mark(); },
+    at: function (t) { S.t = t; S.playing = false; mark(); },
+    busy: function () { return S.playing || S.dirty !== 0; }
+  };
+})();
+</script>
+</body>
+</html>
