@@ -271,7 +271,20 @@ static func _build_names() -> void:
 static func display_name(name: String) -> String:
 	if not _names_built:
 		_build_names()
-	return str(_names.get(name.to_upper(), name))
+	var up: String = name.to_upper()
+	if name_mode != "" and _names.has(up + "_" + name_mode.to_upper()):
+		return str(_names[up + "_" + name_mode.to_upper()])   # a row keyed <id>_<mode> (reference_horde: the pack's fighter in Pile-On) wins over the id's own row in that mode
+	return str(_names.get(up, name))
+
+
+## The mode whose name rows apply (fighter_names.json rows keyed <id>_<mode>): "horde" in a Pile-On, else the start menu's chosen mode, else "". The HUD sets it each frame; a change clears display_text's memo.
+static var name_mode: String = ""
+
+
+static func set_name_mode(mode: String) -> void:
+	if mode != name_mode:
+		name_mode = mode
+		_text_memo = {}
 
 
 ## A fighter's title for its roster id ("Martial Artist"), or "" when it has none.
@@ -302,14 +315,14 @@ static func display_text(text: String) -> String:
 	var at := 0
 	for mt in _sig_re.search_all(text):
 		var id: String = mt.get_string(1).to_upper()
-		out += text.substr(at, mt.get_start() - at) + str(_sigs.get(id, _names.get(id, mt.get_string(1))))
+		out += text.substr(at, mt.get_start() - at) + str(_sigs.get(id, display_name(id) if _names.has(id) else mt.get_string(1)))
 		at = mt.get_end()
 	text = out + text.substr(at)
 	out = ""
 	at = 0
 	var caps: bool = text.to_upper() == text   # a banner in capitals (K.O.  PROTAGONIST WINS) keeps its capitals; a sentence gets the name as written
 	for mt in _names_re.search_all(text):
-		var shown_name: String = str(_names.get(mt.get_string(1), mt.get_string(1)))
+		var shown_name: String = display_name(mt.get_string(1))
 		out += text.substr(at, mt.get_start() - at) + (shown_name.to_upper() if caps else shown_name)
 		at = mt.get_end()
 	var shown: String = out + text.substr(at)

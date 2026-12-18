@@ -18,6 +18,10 @@
     "mirror_pick": {
       "type": "boolean"
     },
+    "testers_first": {
+      "type": "string",
+      "description": "The id of the mode the testers' package lists first, and where its focus starts (features.json testers_package). Empty or absent: the list keeps its order."
+    },
     "modes": {
       "type": "array",
       "minItems": 1,

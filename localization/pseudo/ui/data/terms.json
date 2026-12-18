@@ -350,6 +350,7 @@
     "horde_detail": "[Çĺééááŕ ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. ~]",
     "horde_wave": "[ŴÅÅVÉÉ {n} ÖF {total}]",
     "horde_last": "[ĹÅÅŠŢ ŴÅÅVÉ]",
+    "horde_wave_cleared": "[ŴÅÅVÉÉ {n} ÇĹÉÅÅŔÉĎ]",
     "horde_cleared": "[Ŵáávéé {total} çĺéááŕéď]",
     "horde_cleared_alone": "[ÝÝööüü çĺééáŕééď ááĺĺ {words} ŵáávéš.]",
     "horde_cleared_together": "[ÝÝööüü çĺééáŕééď ááĺĺ {words} ţööĝééţĥéŕ.]",

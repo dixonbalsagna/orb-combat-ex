@@ -1,10 +1,13 @@
 {
   "schema": 1,
-  "note": "Every word a player reads about a fighter, keyed by roster id in lower case: its name, its title and the name of its signature move. The sim keeps ids and keys only (the signature's key is <ID>.SIG; docs/architecture/pending/fighter-split.md sections 9 and 10), so Orb's names (Grist, Loupe, Empress Orza, Bolus; RL-211) are rows here; the roster ids PROTAGONIST and RIVAL stay in the data. A fighter with no row shows its own id; a row with no title or sigName has none. A bare string row is just the name.",
+  "note": "Every word a player reads about a fighter, keyed by roster id in lower case: its name, its title and the name of its signature move. The sim keeps ids and keys only (the signature's key is <ID>.SIG; docs/architecture/pending/fighter-split.md sections 9 and 10), so Orb's names (Grist, Loupe, Empress Orza, Bolus; RL-211) are rows here; the roster ids PROTAGONIST and RIVAL stay in the data. A fighter with no row shows its own id; a row with no title or sigName has none. A bare string row is just the name. A row keyed <id>_<mode> is that fighter's name in that mode only (UiData.name_mode): `reference` is the body that plays the pack in Pile-On and the dummy in Practice, so it reads Opponent anywhere else, Pack fighter in Pile-On and Practice dummy in Practice (Legal RL-408).",
   "names": {
     "protagonist": { "name": "Grist", "title": "Martial Artist", "sigName": "Keeper's Lance" },
     "rival": { "name": "Loupe", "title": "Challenger", "sigName": "The Barrage" },
     "empress": { "name": "Empress Orza" },
-    "cyborg": { "name": "Bolus" }
+    "cyborg": { "name": "Bolus" },
+    "reference": { "name": "Opponent" },
+    "reference_horde": { "name": "Pack fighter" },
+    "reference_practice": { "name": "Practice dummy" }
   }
 }

@@ -49,6 +49,8 @@ func _run() -> void:
 	UiData.set_feature("minimal_hud", false)   # minimal_hud is on as shipped (features.json); the older rules look at the full HUD, and _minimal_hud_rules runs the shipped default and the rest explicitly
 	_live_on()
 	_layouts()
+	await _reference_name_rules()
+	await _horde_rest_banner_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -1251,6 +1253,63 @@ func _dead_meter_rules() -> void:
 	UiData.set_feature("destruction_meters", null)
 	UiData.set_feature("minimal_hud", was_min)
 	layer.queue_free()
+	await process_frame
+
+
+# --- the pack's body is not called REFERENCE (Legal RL-408): Pack fighter in Pile-On, Practice dummy in Practice, Opponent elsewhere -------------------------------------------------
+
+func _reference_name_rules() -> void:
+	var was: String = UiData.name_mode
+	var got := {}
+	for mode in ["", "solo", "horde", "practice"]:
+		UiData.set_name_mode(mode)
+		got[mode] = UiData.display_name("REFERENCE")
+	UiData.set_name_mode("horde")
+	var caption: String = UiData.display_text("REFERENCE: down")
+	UiData.set_name_mode("practice")
+	var caption_p: String = UiData.display_text("REFERENCE: down")
+	UiData.set_name_mode("")
+	_ok(got[""] == "Opponent" and got["solo"] == "Opponent" and got["horde"] == "Pack fighter" and got["practice"] == "Practice dummy" and caption == "Pack fighter: down" and caption_p == "Practice dummy: down" and UiData.display_name("PROTAGONIST") == "Grist", "reference name: the pack's body reads Pack fighter in Pile-On, Practice dummy in Practice and Opponent anywhere else, in a caption too, and Grist is still Grist (%s)" % str(got))
+	# The HUD sets the mode from the start menu's choice, so the setup card's This match list names the body the same way.
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud._menu_cfg["mode"] = "horde"
+	hud.advance(1.0 / 60.0)
+	var in_menu: String = UiData.name_mode
+	hud._menu_cfg["mode"] = "solo"
+	hud.advance(1.0 / 60.0)
+	var after: String = UiData.name_mode
+	_ok(in_menu == "horde" and after == "solo", "reference name: the HUD reads the mode from the menu's choice (%s, then %s)" % [in_menu, after])
+	hud.queue_free()
+	await process_frame
+	UiData.set_name_mode(was)
+
+
+# --- the rest between waves says so: WAVE n CLEARED (the first-five-minutes list, item 5) -----------------------------------------------------------------------------------------
+
+func _horde_rest_banner_rules() -> void:
+	UiData.horde_waves_override = 8
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "1", "source": "", "actor": -1})
+	var wave: String = str(hud.hub.banner.get("text", ""))
+	hud.hub.consume({"type": "cue", "kind": "horde_rest", "text": "1", "source": "", "actor": -1})
+	var one: Dictionary = hud.hub.banner.duplicate()
+	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "2", "source": "", "actor": -1})
+	hud.hub.consume({"type": "cue", "kind": "horde_rest", "text": "7", "source": "", "actor": -1})
+	var seven: String = str(hud.hub.banner.get("text", ""))
+	hud.hub.banner = {}
+	hud.hub.consume({"type": "cue", "kind": "horde_rest", "text": "8", "source": "", "actor": -1})
+	var last_none: bool = hud.hub.banner.is_empty()   # the last wave ends the run: its own result card, no rest banner
+	_ok(wave == "WAVE 1 OF 8" and str(one.get("text", "")) == "WAVE 1 CLEARED" and seven == "WAVE 7 CLEARED" and float(one.get("dur", 0.0)) >= 1.0 and bool(one.get("cover", false)) and last_none, "horde rest: each rest opens with a WAVE n CLEARED banner of the wave banner's own kind (up for %.1f s, giving way to a body, as WAVE n OF 8 does), and the last wave, which ends the run, has none (%s, %s)" % [float(one.get("dur", 0.0)), str(one.get("text", "")), seven])
+	UiData.horde_waves_override = -1
+	hud.queue_free()
 	await process_frame
 
 
@@ -5612,7 +5671,7 @@ func _report_setup_rules() -> void:
 		hud.hub.model(i).ai = i > 0
 	hud.hub.model(0).device = "xbox"
 	var versus: String = hud.report_setup()
-	_ok(versus == "Grist (player, xbox) vs Loupe (computer) vs REFERENCE (computer) vs REFERENCE (computer) vs REFERENCE (computer)", "report setup: outside a Pile-On every body is listed, as before (%s)" % versus)
+	_ok(versus == "Grist (player, xbox) vs Loupe (computer) vs Opponent (computer) vs Opponent (computer) vs Opponent (computer)", "report setup: outside a Pile-On every body is listed, as before, the pack's bodies as Opponent (Legal RL-408: never REFERENCE) (%s)" % versus)
 	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
 		hud.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
 	cue.call("horde_wave", "3")
@@ -8752,7 +8811,7 @@ func _names_in(lines: Array) -> PackedStringArray:
 ## The roster ids are PROTAGONIST and RIVAL and every name a player sees is looked up from them (fighter_names.json, the id as the
 ## fallback). The words are looked up, so the later rename only changes the keys there. A tracer on UiText.draw collects every drawn line.
 func _display_name_rules() -> void:
-	_ok(UiData.display_name("PROTAGONIST") == "Grist" and UiData.display_name("rival") == "Loupe" and UiData.display_name("EMPRESS") == "Empress Orza" and UiData.display_name("cyborg") == "Bolus" and UiData.display_name("REFERENCE") == "REFERENCE" and UiData.display_name("") == "", "display names: the roster ids (any case) map to Orb's names (RL-211: Grist, Loupe, Empress Orza, Bolus), any other name stays itself")
+	_ok(UiData.display_name("PROTAGONIST") == "Grist" and UiData.display_name("rival") == "Loupe" and UiData.display_name("EMPRESS") == "Empress Orza" and UiData.display_name("cyborg") == "Bolus" and UiData.display_name("REFERENCE") == "Opponent" and UiData.display_name("NOBODY") == "NOBODY" and UiData.display_name("") == "", "display names: the roster ids (any case) map to Orb's names (RL-211: Grist, Loupe, Empress Orza, Bolus), the reference body is Opponent (RL-408), any other name stays itself")
 	_ok(UiData.display_text("K.O.  PROTAGONIST WINS") == "K.O.  GRIST WINS" and UiData.display_text("RIVAL POWERS UP  TIER 2") == "LOUPE POWERS UP  TIER 2" and UiData.display_text("EMPRESS TAKES CYBORG") == "EMPRESS ORZA TAKES BOLUS" and UiData.display_text("RIVAL goes to ground") == "Loupe goes to ground" and UiData.display_text("PROTAGONIST! PROTAGONISTS RIVAL's") == "Grist! PROTAGONISTS Loupe's" and UiData.display_text("my rival, protagonist") == "my rival, protagonist" and UiData.display_text("no names here") == "no names here", "display names: names inside a sentence change by whole word and in capitals only (the English word rival and a mixed-case Kai are left alone)")
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
@@ -14127,7 +14186,20 @@ func _menus_a1_rules() -> void:
 	for m in UiModes.modes():
 		tester_ids.append(str((m as Dictionary)["id"]))
 	UiData.set_feature("testers_package", null)
-	_ok(not tester_ids.has("campaign") and not tester_ids.has("lan") and tester_ids.has("solo") and tester_ids.size() == all_n - 2 and UiModes.modes().size() == all_n, "a1 menus: in the testers' package the campaign and the network rows are left out, and only there")
+	_ok(tester_ids == ["solo", "versus"] and UiModes.modes().size() == all_n, "a1 menus: in the testers' package the list is only the rows that start a match (the campaign, the network and the Coming rows are left out, here with Pile-On off: %s), and only there" % str(tester_ids))
+	# Pile-On on: it is the first row of the testers' list (modes.json testers_first), and the focus starts on it; every row starts a match. Without the package the list is as it was.
+	UiData.horde_override = true
+	UiData.set_feature("testers_package", true)
+	var with_horde: Array = []
+	var all_ready := true
+	for m in UiModes.modes():
+		with_horde.append(str((m as Dictionary)["id"]))
+		all_ready = all_ready and UiModes.ready(str((m as Dictionary)["id"]))
+	var rows_first: String = str(UiMenu.rows_page(UiMenu.PAGE_MODES, {}, false, false)[0])
+	UiData.set_feature("testers_package", null)
+	var plain_n: int = UiModes.modes().size()
+	UiData.horde_override = false
+	_ok(with_horde == ["horde", "solo", "versus"] and all_ready and rows_first == "horde" and plain_n == all_n, "a1 menus: with Pile-On on, the testers' package lists Pile-On first with the focus on it, every row starts a match, and the list without the package is as before (%s, first row %s, %d rows)" % [str(with_horde), rows_first, plain_n])
 	var roster = JSON.parse_string(FileAccess.get_file_as_string("res://data/fighters/roster.json"))
 	var pick: Array = UiModes.fighters()
 	var no_ref := true

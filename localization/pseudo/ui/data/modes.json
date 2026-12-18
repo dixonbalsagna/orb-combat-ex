@@ -2,6 +2,7 @@
   "schema": 1,
   "note": "The start menu's list of modes (docs/ui/menus-a1.md), in the order the list shows them. A row appears when its mode lands: change its state from \"coming\" to \"ready\" and give it the number of people who play (players) and, when it needs one, the setup the match starts with. `testers` says whether the row is shown in the testers' package (features.json testers_package): the campaign and the network row are off for testers until Orb answers decisions 13 and 18. `mirror_pick` says whether two players may pick the same fighter: false until the two can be told apart on screen (a second colour, decision 17). Every label and line is for Orb to read before it is used.",
   "mirror_pick": false,
+  "testers_first": "horde",
   "modes": [
     {
       "id": "solo",

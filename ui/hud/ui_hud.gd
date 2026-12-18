@@ -660,6 +660,7 @@ func advance(dt: float) -> void:
 
 
 func _advance(dt: float) -> void:
+	UiData.set_name_mode("horde" if not hub.horde.is_empty() else str(_menu_cfg.get("mode", "")))   # which mode the names read for (the pack fighter is Pack fighter in Pile-On)
 	_sync_lane_colors()
 	hub.keep_hints = bool(opts["keep_hints"])
 	for pm in hub.models:

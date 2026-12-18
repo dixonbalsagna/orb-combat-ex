@@ -18,13 +18,22 @@ static func data() -> Dictionary:
 	return _data
 
 
-## The rows the list shows: every mode, except the ones the testers' package leaves out when features.json testers_package is on.
+## The rows the list shows: every mode, except the ones the testers' package leaves out when features.json testers_package is on. In the testers' package the list is also only the rows that start a
+## match (a friend who presses every row meets no "Coming"), with the mode modes.json `testers_first` names (Pile-On) at the top, where the focus starts. Without the package the list is as it was.
 static func modes() -> Array:
 	var out: Array = []
 	var testers: bool = UiData.feature("testers_package")
 	for m in data().get("modes", []):
 		if m is Dictionary and not (testers and not bool((m as Dictionary).get("testers", true))):
+			if testers and not ready(str((m as Dictionary).get("id", ""))):
+				continue
 			out.append(m)
+	var first: String = str(data().get("testers_first", ""))
+	if testers and first != "":
+		for i in range(out.size()):
+			if str((out[i] as Dictionary).get("id", "")) == first:
+				out.insert(0, out.pop_at(i))
+				break
 	return out
 
 

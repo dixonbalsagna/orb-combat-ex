@@ -1182,6 +1182,12 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
 			banner_cut = {}
 			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}   # Pile-On's one banner that gives way to a body (docs/ui/horde-ui.md)
+		"horde_rest":
+			# A wave is cleared and the breather starts (the last wave ends the run instead and has no rest): one banner in the wave banner's place and rules, so the quiet reads as a pause and not a stall.
+			var cleared: int = str(d.get("text", "0")).to_int()
+			if cleared > 0 and cleared < maxi(UiData.horde_waves(), cleared):
+				banner_cut = {}
+				banner = {"text": UiData.fmt("prompt.horde_wave_cleared", {"n": cleared}), "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}
 		"horde_carry":
 			var from: int = str(d.get("text", "")).to_int()
 			if not _carried:
