@@ -1,0 +1,43 @@
+{
+ "igpu": true,
+ "frames": 40,
+ "rounds": 3,
+ "loadBefore": 100,
+ "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "size": [
+  1280,
+  720
+ ],
+ "groundTris": 98304,
+ "pieces": {
+  "scene": 86,
+  "stress": 1401
+ },
+ "wallTris": 820,
+ "grooves": 8,
+ "ms": {
+  "scene|w0|game|paint": 1.717,
+  "scene|w0|game|h1": 1.77,
+  "scene|w0|game|h2": 2.718,
+  "scene|w0|game|h3": 2.677,
+  "scene|w0|game|h1h2": 2.46,
+  "scene|w96|game|paint": 9.067,
+  "scene|w96|game|h1": 9.05,
+  "scene|w96|game|h2": 9.717,
+  "scene|w96|game|h3": 9.78,
+  "scene|w96|game|h1h2": 9.642,
+  "stress|w0|game|paint": 1.695,
+  "stress|w0|game|h1": 1.72,
+  "stress|w0|game|h2": 2.445,
+  "stress|w0|game|h3": 2.417,
+  "stress|w0|game|h1h2": 2.462,
+  "stress|w96|game|paint": 8.73,
+  "stress|w96|game|h1": 8.797,
+  "stress|w96|game|h2": 9.355,
+  "stress|w96|game|h3": 9.383,
+  "stress|w96|game|h1h2": 9.365
+ },
+ "loadAfter": 83,
+ "valid": false,
+ "validity": "INVALID: the machine was saturated before or after the run"
+}

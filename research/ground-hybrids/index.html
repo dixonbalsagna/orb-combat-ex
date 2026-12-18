@@ -1,0 +1,394 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Ground hybrids sketch</title>
+<style>
+html,body{margin:0;background:#1b1d22;color:#ddd;font:13px system-ui,sans-serif}
+canvas{display:block}
+#ui{position:absolute;left:8px;top:8px;background:#000a;padding:6px 9px;line-height:1.6}
+#ui label{margin-right:10px}
+#note{position:absolute;left:8px;bottom:8px;background:#000a;padding:4px 8px;max-width:70em}
+</style></head>
+<body><canvas id="c"></canvas>
+<div id="ui"></div>
+<div id="note"></div>
+<script>
+// Research & Prototyping, 2026-12-18: three cheap hybrids that bring some of approach C's qualities (an outline that is really broken, grooves you
+// can see into from the side) to approach B's paint, for docs/research/ground-hybrids-2026-12-18.md. A sketch, not game code: one patch of ground
+// at the tile ground's finest spacing (32 units), two crater bowls in the sim's own profile shape, flat facet tones.
+//   H1 broken pieces: slabs and blocks, built once per record in planet coordinates, seated on the sim's ground, never in the fighters' band.
+//   H2 see-into grooves: the ground's own pixels intersect the view ray with a box trench in closed form (no sampling loop) and shade what it meets.
+//   H3 cut and wall: the ground discards its pixels over a groove and a wall-and-floor mesh, built once, stands below.
+// URL: ?cfg=paint|h1|h2|h3|h1h2|h1h3 &view=game|low|close|high &w=1280&h=720 &sweep=1. window.__bench() times each config off-screen.
+'use strict';
+const Q = new URLSearchParams(location.search);
+const W = +(Q.get('w') || innerWidth), Hh = +(Q.get('h') || innerHeight);
+const cv = document.getElementById('c'); cv.width = W; cv.height = Hh;
+const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+window.__ready = false;
+if (!gl) { document.body.innerHTML = '<p style="padding:2em">WebGL 2 is not available here.</p>'; throw new Error('no webgl2'); }
+
+// ---------------------------------------------------------------- the world (planet-fixed; same numbers in JS and GLSL)
+const BAND = 250;                      // the fighters' band in depth: nothing heaves or opens inside it (the lanes; the real width is Rendering's number)
+const CR = [ [0, -700, 450, 99], [1500, -600, 300, 66] ];   // craters: x, z, R, depth (0.22 R, the sim's DEPTH_RATIO)
+const SUN = norm([-0.5, 0.75, 0.35]);
+function norm(v) { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
+function hills(x, z) { return 60 * Math.sin(x * 0.0011 + 0.4) * Math.cos(z * 0.0013) + 25 * Math.sin(x * 0.0031 + z * 0.0023) + 12 * Math.sin(x * 0.0071 - z * 0.0057); }
+function bowl(x, z, c) {   // WorldCrater.profile's shape as tile_bowls draws it: RIM_IN 0.5, RIM_OUT 1.0, rim 0.3 of depth
+  const u = Math.hypot(x - c[0], z - c[1]) / c[2], D = c[3], rim = 0.3 * D;
+  if (u < 1) { const t = 1 - u * u; let h = -D * t * t; if (u > 0.5) { const a = (u - 0.5) / 0.5; h += rim * a * a * (3 - 2 * a); } return h; }
+  if (u < 2) { const b = u - 1; return rim * (1 - b * b * (3 - 2 * b)); }
+  return 0;
+}
+function H(x, z) { let h = hills(x, z); for (const c of CR) h += bowl(x, z, c); return h; }
+
+// integer hash (PCG), the same in JS and GLSL: exact on every GPU
+function pcg(v) { v = v >>> 0; const s = (Math.imul(v, 747796405) + 2891336453) >>> 0; const w = Math.imul(((s >>> ((s >>> 28) + 4)) ^ s) >>> 0, 277803737) >>> 0; return ((w >>> 22) ^ w) >>> 0; }
+function rnd(seed, i) { return pcg((seed * 9781 + i * 6271 + 17) >>> 0) / 4294967295; }
+
+// ---------------------------------------------------------------- grooves: a rift linking the two craters' rims, and three main spokes behind the band
+// A groove is a polyline with mitred joints: each segment's footprint is the band |c| <= w between its two mitre lines, so neighbours meet
+// exactly and the same footprint serves H2's pixels, H3's hole and H3's walls.
+// segment: [ax, az, bx, bz, halfWidth, depth, prevIndex, nextIndex, tAx, tAz, tBx, tBz]  (tA, tB: the mitre lines' normals; the segment's own
+// direction at a closed end)
+function buildGrooves() {
+  const segs = [];
+  const nz = (v) => { const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l]; };
+  const addLine = (pts, w, d) => {
+    const base = segs.length, n = pts.length - 1, dir = (i) => nz([pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]]);
+    for (let i = 0; i < n; i++) {
+      const di = dir(i), tA = i > 0 ? nz([dir(i - 1)[0] + di[0], dir(i - 1)[1] + di[1]]) : di, tB = i < n - 1 ? nz([di[0] + dir(i + 1)[0], di[1] + dir(i + 1)[1]]) : di;
+      segs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w, d, i > 0 ? base + i - 1 : -1, i < n - 1 ? base + i + 1 : -1, tA[0], tA[1], tB[0], tB[1]]);
+    }
+  };
+  // the rift: from crater 0's rim to crater 1's rim, a jagged polyline of 5 segments; a tier-4 rift, about a body height across
+  const a = [CR[0][0] + CR[0][2] * 0.98, CR[0][1] - 60], b = [CR[1][0] - CR[1][2] * 0.98, CR[1][1] - 40];
+  const n = 5, pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; const j = (i === 0 || i === n) ? 0 : (rnd(7, i) - 0.5) * 140; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + j]); }
+  addLine(pts, 40, 110);
+  // three spokes of crater 0, running away behind the band, from the rim outward
+  for (const ang of [-2.25, -1.55, -0.95]) {
+    const c = CR[0], r0 = c[2] * 0.95, r1 = c[2] * 1.85;
+    const p0 = [c[0] + Math.cos(ang) * r0, c[1] + Math.sin(ang) * r0], p1 = [c[0] + Math.cos(ang + 0.08) * r1, c[1] + Math.sin(ang + 0.08) * r1];
+    if (p0[1] > -BAND || p1[1] > -BAND) continue;
+    addLine([p0, p1], 22, 70);
+  }
+  return segs;
+}
+// a segment's lip at its start (end = 0) or end (end = 1), side +1 (left, +c) or -1: where the lip line meets the mitre line
+function lipEnd(g, end, side) {
+  const L = Math.hypot(g[2] - g[0], g[3] - g[1]), al = [(g[2] - g[0]) / L, (g[3] - g[1]) / L], ac = [-al[1], al[0]];
+  const t = end ? [g[10], g[11]] : [g[8], g[9]], m = [-t[1], t[0]], k = g[4] / (m[0] * ac[0] + m[1] * ac[1]);
+  const p = end ? [g[2], g[3]] : [g[0], g[1]];
+  return [p[0] + m[0] * k * side, p[1] + m[1] * k * side];
+}
+const GROOVES = buildGrooves();
+
+// ---------------------------------------------------------------- H1 pieces, built once from the records (planet coordinates)
+function buildPieces(stress) {
+  const out = [];   // per piece: base x,y,z ; r0, r1, r2 (rotation columns) ; size x,y,z ; tone
+  const add = (bx, bz, ax, az, len, wid, thick, tilt, yaw, tone) => {
+    if (bz > -BAND) return;                       // never in the fighters' band, never in front of it
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    let x = [ax * cy - az * sy, 0, ax * sy + az * cy];        // the slab's length axis, along the ground
+    let z = [-x[2], 0, x[0]];                                  // its width axis
+    const ct = Math.cos(tilt), st = Math.sin(tilt);            // heaved: rotate about the width axis, so one end lifts
+    const x2 = [x[0] * ct, st, x[2] * ct], y2 = [-x[0] * st, ct, -x[2] * st];
+    const sink = 10 + thick * 0.4;                             // seated into the ground so the drawn mesh's own error never shows a gap
+    out.push([bx, H(bx, bz) - sink, bz, ...x2, ...y2, ...z, len, thick, wid, tone]);
+  };
+  const reps = stress ? 6 : 1;
+  for (let r = 0; r < reps; r++) {
+    const ox = r * 3200;   // stress: the same marks repeated along the line, out of view
+    CR.forEach((c, ci) => {
+      const n = Math.round(14 + 0.05 * c[2]) * (r === 0 ? 1 : 4);
+      for (let j = 0; j < n; j++) {
+        const s = ci * 1000 + j;
+        const th = rnd(s, 1) * Math.PI * 2, u = 0.9 + rnd(s, 2) * 0.45, k = c[2] / 450;
+        const bx = c[0] + ox + Math.cos(th) * c[2] * u, bz = c[1] + Math.sin(th) * c[2] * u;
+        add(bx, bz, Math.cos(th), Math.sin(th), (40 + 80 * rnd(s, 3)) * k, (30 + 50 * rnd(s, 4)) * k, 10 + 16 * rnd(s, 5), 0.2 + 0.5 * rnd(s, 6), (rnd(s, 7) - 0.5) * 0.6, rnd(s, 8));
+      }
+    });
+    // along the rift: slabs heaved toward the groove on both sides
+    GROOVES.slice(0, 5).forEach((g, gi) => {
+      const L = Math.hypot(g[2] - g[0], g[3] - g[1]), al = [(g[2] - g[0]) / L, (g[3] - g[1]) / L], ac = [-al[1], al[0]];
+      for (let t = 30; t < L; t += 70) for (const side of [-1, 1]) {
+        const s = 5000 + gi * 100 + Math.round(t) + (side > 0 ? 50 : 0), off = g[4] + 14 + 30 * rnd(s, 1);
+        const bx = g[0] + ox + al[0] * t + ac[0] * off * side, bz = g[1] + al[1] * t + ac[1] * off * side;
+        add(bx, bz, -ac[0] * side, -ac[1] * side, 40 + 40 * rnd(s, 2), 50 + 40 * rnd(s, 3), 12 + 10 * rnd(s, 4), 0.25 + 0.4 * rnd(s, 5), (rnd(s, 6) - 0.5) * 0.4, rnd(s, 7));
+      }
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- shaders
+const COMMON = `#version 300 es
+precision highp float; precision highp int;
+uniform vec4 u_cr[2];
+float hills(vec2 p){ return 60.0*sin(p.x*0.0011+0.4)*cos(p.y*0.0013) + 25.0*sin(p.x*0.0031+p.y*0.0023) + 12.0*sin(p.x*0.0071-p.y*0.0057); }
+float bowl(vec2 p, vec4 c){ float u=length(p-c.xy)/c.z; float D=c.w; float rim=0.3*D;
+  if(u<1.0){ float t=1.0-u*u; float h=-D*t*t; if(u>0.5){ float a=(u-0.5)/0.5; h+=rim*a*a*(3.0-2.0*a);} return h; }
+  if(u<2.0){ float b=u-1.0; return rim*(1.0-b*b*(3.0-2.0*b)); } return 0.0; }
+float H(vec2 p){ return hills(p)+bowl(p,u_cr[0])+bowl(p,u_cr[1]); }
+uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+float h1(uint v){ return float(pcg(v))/4294967295.0; }
+`;
+const VS_GROUND = COMMON + `
+in vec2 a_xz; uniform mat4 u_vp; out vec3 v_p; out vec3 v_n;
+void main(){ vec2 p=a_xz; float h=H(p); float e=4.0;
+  v_n=normalize(vec3(-(H(p+vec2(e,0))-H(p-vec2(e,0)))/(2.0*e), 1.0, -(H(p+vec2(0,e))-H(p-vec2(0,e)))/(2.0*e)));
+  v_p=vec3(p.x,h,p.y); gl_Position=u_vp*vec4(v_p,1.0); }`;
+const FS_GROUND = COMMON + `
+in vec3 v_p; in vec3 v_n; out vec4 o;
+uniform vec3 u_eye; uniform vec3 u_sun; uniform int u_paint; uniform int u_h2; uniform int u_h3; uniform int u_weight;
+uniform vec4 u_gA[16]; uniform vec4 u_gB[16]; uniform vec4 u_gC[16]; uniform vec4 u_gD[16]; uniform int u_ng;   // A.xy B.xy | w, d, prev, next | tA.xy, tB.xy | bound: centre.xy, radius^2
+uniform int u_bound;   // 1: a pixel far from a segment is turned away by one distance test before the full footprint test
+int toneOf(vec3 n){ float lt=dot(n,u_sun)-u_sun.y; return lt>0.06?0:(lt<-0.06?2:1); }
+vec3 pick(int t, vec3 lit, vec3 mid, vec3 sh){ return t==0?lit:(t==1?mid:sh); }
+const vec3 E_LIT=vec3(0.580,0.439,0.302), E_MID=vec3(0.435,0.302,0.208), E_SH=vec3(0.271,0.188,0.122), E_FLOOR=vec3(0.184,0.133,0.098);
+bool inSeg(int i, vec2 X){ if(u_bound==1){ vec2 q=X-u_gD[i].xy; if(dot(q,q)>u_gD[i].z) return false; }
+  vec2 A=u_gA[i].xy, B=u_gA[i].zw; vec2 al=normalize(B-A); vec2 ac=vec2(-al.y,al.x);
+  return abs(dot(X-A,ac))<=u_gB[i].x && dot(X-A,u_gC[i].xy)>=0.0 && dot(X-B,u_gC[i].zw)<=0.0; }
+bool inGroove(vec3 P){ for(int i=0;i<16;i++){ if(i>=u_ng) break; if(inSeg(i,P.xz)) return true; } return false; }
+vec3 wallTone(vec3 nw, float dep, float d){ vec3 b=pick(toneOf(nw),E_LIT,E_MID,E_SH); return b*(dep>0.66*d?0.62:(dep>0.33*d?0.8:1.0)); }   // Art: depth by steps
+// H2: the ray from the eye through this ground point, continued below the surface into the trench: vertical walls at |c| = w in each segment's
+// frame, the floor d below the surface's tangent plane. Every plane is met in closed form; crossing a mitre line into an open neighbour carries on
+// in the neighbour's frame (at most 4 hops), so a bend is seamless. No sampling loop: this is not parallax occlusion.
+bool grooveShade(vec3 P, vec3 n, out vec3 col){
+  int seg=-1; for(int i=0;i<16;i++){ if(i>=u_ng) break; if(inSeg(i,P.xz)){ seg=i; break; } }
+  if(seg<0) return false;
+  vec3 V=normalize(P-u_eye); vec2 Vh=V.xz; vec2 g=vec2(-n.x/n.y,-n.z/n.y);
+  float den=dot(g,Vh)-V.y; if(den<=1e-5) return false;
+  float d=u_gB[seg].y; float tF=d/den;
+  for(int hop=0;hop<4;hop++){
+    vec2 A=u_gA[seg].xy, B=u_gA[seg].zw; vec2 al=normalize(B-A); vec2 ac=vec2(-al.y,al.x); float w=u_gB[seg].x;
+    float c0=dot(P.xz-A,ac), vc=dot(Vh,ac);
+    float tS = vc>1e-6?(w-c0)/vc:(vc<-1e-6?(-w-c0)/vc:1e9);
+    vec2 tA=u_gC[seg].xy, tB=u_gC[seg].zw; float vb=dot(Vh,tB), va=dot(Vh,tA);
+    float tEB = vb>1e-6? dot(B-P.xz,tB)/vb : 1e9; float tEA = va<-1e-6? dot(A-P.xz,tA)/va : 1e9;
+    bool toB = tEB<=tEA; float tE=min(tEB,tEA);
+    float t=min(tS,min(tE,tF));
+    if(t==tE){ int nb=int(toB?u_gB[seg].w:u_gB[seg].z); if(nb>=0){ seg=nb; continue; }
+      vec2 tn=toB?tB:tA; col=wallTone(-sign(dot(Vh,tn))*vec3(tn.x,0.0,tn.y), t*den, d); return true; }
+    if(t==tF){ vec2 X=P.xz+Vh*t; col=E_FLOOR*(0.9+0.15*step(0.5,h1(uint(abs(floor(dot(X,al)/23.0)))+7u))); return true; }
+    col=wallTone(-sign(vc)*vec3(ac.x,0.0,ac.y), t*den, d); return true; }
+  col=E_FLOOR; return true; }
+void main(){
+  vec3 n=normalize(v_n);
+  if(u_h3==1 && inGroove(v_p)) discard;
+  float acc=0.0; for(int i=0;i<256;i++){ if(i>=u_weight) break; acc+=h1(uint(i)+uint(gl_FragCoord.x)*131u); }   // a stand-in for the real ground shader's own work
+  int t=toneOf(n);
+  vec3 col=pick(t, vec3(0.50,0.54,0.42), vec3(0.42,0.46,0.36), vec3(0.31,0.35,0.28));
+  // inside a bowl: Art's earth tones by facing, the floor flat
+  for(int k=0;k<2;k++){ vec4 c=u_cr[k]; float u=length(v_p.xz-c.xy)/c.z; if(u<0.97){ col = u<0.42?E_FLOOR*1.25:pick(t,E_LIT,E_MID,E_SH); } }
+  // step 1's paint, for context: spokes round crater 0 in its own frame, integer-hashed, at least about a pixel wide where they stand
+  if(u_paint==1){ vec4 c=u_cr[0]; vec2 dv=v_p.xz-c.xy; float r=length(dv); float th=atan(dv.y,dv.x); const float N=16.0;
+    float s=(th+3.14159265)/(6.2831853)*N; float k0=floor(s);
+    float best=1e9; float reach=0.0;
+    for(int j=-1;j<=1;j++){ float k=mod(k0+float(j),N); uint ku=uint(k)+11u; float jit=0.2+0.6*h1(ku); float rk=c.z*(1.15+0.8*h1(ku*7u+3u));
+      float ang=(k+jit)/N*6.2831853-3.14159265 + 0.06*sin(r*0.018+k);
+      float da=abs(mod(th-ang+3.14159265,6.2831853)-3.14159265)*r; if(da<best){best=da; reach=rk;} }
+    float fw=fwidth(best);   // taken outside the branch: derivatives need every pixel of the quad
+    if(r>c.z*0.55 && r<reach){ float w=max(10.0*(1.0-(r-c.z*0.55)/(reach-c.z*0.55))+2.0, 0.75*fw);
+      if(best<w) col=vec3(0.11,0.09,0.08); else if(best<w*1.8) col*=0.82; } }
+  if(u_h2==1){ vec3 gc; if(grooveShade(v_p,n,gc)) col=gc; }
+  // the stepped haze by distance (the game's far steps), so the patch's end reads as distance
+  float dist=length(v_p-u_eye); float hz= dist>7000.0?0.45:(dist>4500.0?0.25:0.0);
+  col=mix(col, vec3(0.62,0.68,0.76), hz) + acc*1e-9;
+  o=vec4(col,1.0); }`;
+const VS_PIECE = COMMON + `
+in vec3 a_pos; in vec3 a_nrm; in vec3 i_base; in vec3 i_r0; in vec3 i_r1; in vec3 i_r2; in vec3 i_size; in float i_tone;
+uniform mat4 u_vp; out vec3 v_n; out float v_top; out float v_tone;
+void main(){ mat3 R=mat3(i_r0,i_r1,i_r2); vec3 lp=(a_pos-vec3(0.0,0.0,0.0))*i_size; vec3 wp=i_base+R*lp;
+  v_n=normalize(R*a_nrm); v_top=a_nrm.y>0.5?1.0:0.0; v_tone=i_tone; gl_Position=u_vp*vec4(wp,1.0); }`;
+const FS_PIECE = `#version 300 es
+precision highp float; in vec3 v_n; in float v_top; in float v_tone; out vec4 o; uniform vec3 u_sun;
+void main(){ vec3 n=normalize(v_n); float lt=dot(n,u_sun)-u_sun.y; int t=lt>0.06?0:(lt<-0.06?2:1);
+  vec3 top = v_tone<0.5 ? vec3(0.50,0.54,0.42) : vec3(0.47,0.50,0.40);              // the ground's own top: it was part of it
+  vec3 core = vec3(0.580,0.439,0.302);                                                 // the broken faces: earth
+  vec3 c = v_top>0.5 ? top : core;
+  c *= t==0?1.18:(t==1?0.95:0.66);
+  o=vec4(c,1.0); }`;
+const VS_WALL = COMMON + `
+in vec3 a_p; uniform mat4 u_vp; out vec3 v_p; out float v_d;
+in float a_d;
+void main(){ v_p=a_p; v_d=a_d; gl_Position=u_vp*vec4(a_p,1.0); }`;
+const FS_WALL = `#version 300 es
+precision highp float; in vec3 v_p; in float v_d; out vec4 o; uniform vec3 u_sun; uniform vec3 u_eye;
+void main(){ vec3 n=normalize(cross(dFdx(v_p),dFdy(v_p))); if(dot(n,u_eye-v_p)<0.0) n=-n;
+  vec3 c;
+  if(n.y>0.7) c=vec3(0.184,0.133,0.098);
+  else if(v_d<0.035) c=vec3(0.66,0.52,0.37);   // the skirt above the lip: the lit lip
+  else { float lt=dot(n,u_sun)-u_sun.y; int t=lt>0.06?0:(lt<-0.06?2:1);
+    c = t==0?vec3(0.580,0.439,0.302):(t==1?vec3(0.435,0.302,0.208):vec3(0.271,0.188,0.122));
+    c *= v_d>0.66?0.62:(v_d>0.33?0.8:1.0); }
+  o=vec4(c,1.0); }`;
+const VS_BOX = `#version 300 es
+precision highp float; in vec3 a_pos; in vec3 a_nrm; uniform mat4 u_vp; uniform vec3 u_at; uniform vec3 u_sz; out vec3 v_n;
+void main(){ v_n=a_nrm; gl_Position=u_vp*vec4(u_at+a_pos*u_sz,1.0); }`;
+const FS_BOX = `#version 300 es
+precision highp float; in vec3 v_n; out vec4 o; uniform vec3 u_sun; uniform vec3 u_col;
+void main(){ float lt=dot(normalize(v_n),u_sun)-u_sun.y; o=vec4(u_col*(lt>0.06?1.15:(lt<-0.06?0.65:0.95)),1.0); }`;
+
+function prog(vs, fs) {
+  const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o) + '\n' + s.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n')); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const U = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); U[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
+  return { p, U };
+}
+const PG = prog(VS_GROUND, FS_GROUND), PP = prog(VS_PIECE, FS_PIECE), PW = prog(VS_WALL, FS_WALL), PB = prog(VS_BOX, FS_BOX);
+
+// ---------------------------------------------------------------- geometry
+// ground: x -4096..4096, z -5120..1024 at 32 units (the tile ground's finest cell)
+const GX0 = -4096, GX1 = 4096, GZ0 = -5120, GZ1 = 1024, ST = 32;
+const NX = (GX1 - GX0) / ST + 1, NZ = (GZ1 - GZ0) / ST + 1;
+const gvao = gl.createVertexArray(); gl.bindVertexArray(gvao);
+{ const v = new Float32Array(NX * NZ * 2); let k = 0; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { v[k++] = GX0 + i * ST; v[k++] = GZ0 + j * ST; }
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(PG.p, 'a_xz'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const idx = new Uint32Array((NX - 1) * (NZ - 1) * 6); k = 0;
+  for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b2 = a + 1, c = a + NX, d = c + 1; idx.set([a, c, b2, b2, c, d], k); k += 6; }
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); }
+const GCOUNT = (NX - 1) * (NZ - 1) * 6;
+
+// a unit box: x -0.5..0.5, y 0..1, z -0.5..0.5, with flat normals (24 vertices)
+function boxGeom() { const P = [], N = [], I = [];
+  const f = (n, a, b, c, d) => { const o = P.length / 3; for (const q of [a, b, c, d]) P.push(...q); for (let i = 0; i < 4; i++) N.push(...n); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  const x0 = -0.5, x1 = 0.5, y0 = 0, y1 = 1, z0 = -0.5, z1 = 0.5;
+  f([0, 1, 0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]); f([0, -1, 0], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+  f([1, 0, 0], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]); f([-1, 0, 0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
+  f([0, 0, 1], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); f([0, 0, -1], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]);
+  return { P: new Float32Array(P), N: new Float32Array(N), I: new Uint16Array(I) }; }
+const BOX = boxGeom();
+function boxVao(p) { const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, BOX.P, gl.STATIC_DRAW);
+  let l = gl.getAttribLocation(p, 'a_pos'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
+  const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, BOX.N, gl.STATIC_DRAW);
+  l = gl.getAttribLocation(p, 'a_nrm'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, BOX.I, gl.STATIC_DRAW); return vao; }
+
+// H1: the pieces as one instanced draw
+let pieceVao = null, pieceCount = 0;
+function setPieces(stress) {
+  const pcs = buildPieces(stress); pieceCount = pcs.length;
+  pieceVao = boxVao(PP.p);
+  const data = new Float32Array(pcs.length * 16); pcs.forEach((p, i) => data.set(p, i * 16));
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const at = [['i_base', 3, 0], ['i_r0', 3, 3], ['i_r1', 3, 6], ['i_r2', 3, 9], ['i_size', 3, 12], ['i_tone', 1, 15]];
+  for (const [nm, sz, off] of at) { const l = gl.getAttribLocation(PP.p, nm); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, 64, off * 4); gl.vertexAttribDivisor(l, 1); }
+}
+setPieces(false);
+
+// H3: walls and floors under each groove, built once; tops on the sim's ground at the lip, every 16 units
+let wallVao = null, wallCount = 0;
+function setWalls() {
+  const P = [], D = [];
+  const SKIRT = 3;   // the wall's top stands this far above the sim's ground at the lip and is drawn as the lit lip, so the drawn mesh's own error shows no gap
+  const tri = (a, b, c) => { for (const q of [a, b, c]) { P.push(q[0], q[1], q[2]); D.push(q[3]); } };
+  for (const g of GROOVES) {
+    const d = g[5], L = Math.hypot(g[2] - g[0], g[3] - g[1]), steps = Math.max(1, Math.ceil(L / 16));
+    const lip = (k, s) => { const a = lipEnd(g, 0, s), b = lipEnd(g, 1, s), t = k / steps, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return [x, H(x, z), z]; };
+    const top = (p) => [p[0], p[1] + SKIRT, p[2], 0], bot = (p) => [p[0], p[1] - d, p[2], 1];
+    for (let k = 0; k < steps; k++) {
+      for (const s of [-1, 1]) { const a = lip(k, s), b = lip(k + 1, s); tri(top(a), top(b), bot(b)); tri(top(a), bot(b), bot(a)); }
+      const a = lip(k, -1), b = lip(k + 1, -1), c = lip(k + 1, 1), e = lip(k, 1);
+      tri(bot(a), bot(b), bot(c)); tri(bot(a), bot(c), bot(e));
+    }
+    for (const [nb, k] of [[g[6], 0], [g[7], steps]]) { if (nb >= 0) continue; const a = lip(k, -1), b = lip(k, 1); tri(top(a), top(b), bot(b)); tri(top(a), bot(b), bot(a)); }
+  }
+  wallCount = P.length / 3;
+  wallVao = gl.createVertexArray(); gl.bindVertexArray(wallVao);
+  const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P), gl.STATIC_DRAW);
+  let l = gl.getAttribLocation(PW.p, 'a_p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
+  const db = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, db); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(D), gl.STATIC_DRAW);
+  l = gl.getAttribLocation(PW.p, 'a_d'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 1, gl.FLOAT, false, 0, 0);
+}
+setWalls();
+const figVao = boxVao(PB.p);
+
+// ---------------------------------------------------------------- camera
+const VIEWS = {
+  game: { eye: [250, 250, 760], at: [250, 30, -450], fov: 40 },
+  low: { eye: [900, 105, -230], at: [900, 70, -1100], fov: 40 },
+  close: { eye: [760, 250, -320], at: [860, -40, -730], fov: 40 },
+  high: { eye: [300, 2300, 1300], at: [300, 0, -700], fov: 40 },
+};
+function look(eye, at, fov, aspect) {
+  const f = norm([at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]]), s = norm([f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0]);
+  const sx = norm([-f[2], 0, f[0]]); const u = [sx[1] * f[2] - sx[2] * f[1], sx[2] * f[0] - sx[0] * f[2], sx[0] * f[1] - sx[1] * f[0]];
+  const V = [sx[0], u[0], -f[0], 0, sx[1], u[1], -f[1], 0, sx[2], u[2], -f[2], 0, -(sx[0] * eye[0] + sx[1] * eye[1] + sx[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]), f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2], 1];
+  const n = 10, fa = 20000, t = 1 / Math.tan(fov * Math.PI / 360);
+  const P = [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  const M = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let x = 0; for (let k = 0; k < 4; k++) x += P[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = x; }
+  void s; return M;
+}
+
+// ---------------------------------------------------------------- draw
+const S = { paint: true, h1: false, h2: false, h3: false, weight: 0, view: Q.get('view') || 'game', sweep: Q.get('sweep') === '1', stress: false };
+function applyCfg(c) { S.h1 = /h1/.test(c); S.h2 = /h2/.test(c); S.h3 = /h3/.test(c); S.paint = true; }
+applyCfg(Q.get('cfg') || 'paint');
+const GA = new Float32Array(64), GB = new Float32Array(64), GC = new Float32Array(64), GD = new Float32Array(64);
+GROOVES.forEach((g, i) => { GA.set([g[0], g[1], g[2], g[3]], i * 4); GB.set([g[4], g[5], g[6], g[7]], i * 4); GC.set([g[8], g[9], g[10], g[11]], i * 4);
+  const r = Math.hypot(g[2] - g[0], g[3] - g[1]) / 2 + 3 * g[4]; GD.set([(g[0] + g[2]) / 2, (g[1] + g[3]) / 2, r * r, 0], i * 4); });
+const BOUND = Q.get('nobound') === '1' ? 0 : 1;
+const CRU = new Float32Array([...CR[0], ...CR[1]]);
+let sweepX = 0;
+function draw(vw, vh) {
+  const v = VIEWS[S.view]; const off = S.sweep ? sweepX : 0;
+  const eye = [v.eye[0] + off, v.eye[1], v.eye[2]], at = [v.at[0] + off, v.at[1], v.at[2]];
+  const VP = look(eye, at, v.fov, vw / vh);
+  gl.viewport(0, 0, vw, vh); gl.clearColor(0.62, 0.68, 0.76, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  gl.useProgram(PG.p); gl.bindVertexArray(gvao);
+  gl.uniformMatrix4fv(PG.U.u_vp, false, VP); gl.uniform4fv(PG.U.u_cr, CRU); gl.uniform3fv(PG.U.u_eye, eye); gl.uniform3fv(PG.U.u_sun, SUN);
+  gl.uniform1i(PG.U.u_paint, S.paint ? 1 : 0); gl.uniform1i(PG.U.u_h2, S.h2 && !S.h3 ? 1 : 0); gl.uniform1i(PG.U.u_h3, S.h3 ? 1 : 0); gl.uniform1i(PG.U.u_weight, S.weight);
+  gl.uniform4fv(PG.U.u_gA, GA); gl.uniform4fv(PG.U.u_gB, GB); gl.uniform4fv(PG.U.u_gC, GC); gl.uniform4fv(PG.U.u_gD, GD); gl.uniform1i(PG.U.u_bound, BOUND); gl.uniform1i(PG.U.u_ng, GROOVES.length);
+  gl.drawElements(gl.TRIANGLES, GCOUNT, gl.UNSIGNED_INT, 0);
+  if (S.h3) { gl.useProgram(PW.p); gl.bindVertexArray(wallVao); gl.uniformMatrix4fv(PW.U.u_vp, false, VP); gl.uniform3fv(PW.U.u_sun, SUN); gl.uniform3fv(PW.U.u_eye, eye); gl.drawArrays(gl.TRIANGLES, 0, wallCount); }
+  if (S.h1) { gl.useProgram(PP.p); gl.bindVertexArray(pieceVao); gl.uniformMatrix4fv(PP.U.u_vp, false, VP); gl.uniform3fv(PP.U.u_sun, SUN); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, pieceCount); }
+  // two stand-in fighters on the line (z = 0), 75 units tall, so the band and the scale read
+  gl.useProgram(PB.p); gl.bindVertexArray(figVao); gl.uniformMatrix4fv(PB.U.u_vp, false, VP); gl.uniform3fv(PB.U.u_sun, SUN);
+  for (const [x, c] of [[-260, [0.25, 0.45, 0.85]], [240, [0.85, 0.3, 0.25]]]) { gl.uniform3fv(PB.U.u_at, [x, H(x, 0), 0]); gl.uniform3fv(PB.U.u_sz, [28, 75, 20]); gl.uniform3fv(PB.U.u_col, c); gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0); }
+}
+
+// ---------------------------------------------------------------- bench: each config off-screen, interleaved rounds, the median
+window.__bench = (opts = {}) => {
+  const bw = opts.w || 1280, bh = opts.h || 720, frames = opts.frames || 240, rounds = opts.rounds || 5, weights = opts.weights || [0, 96];
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  const ct = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ct); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, bw, bh); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ct, 0);
+  const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, bw, bh); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  const px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const keep = Object.assign({}, S); const res = {};
+  const cfgs = opts.cfgs || ['paint', 'h1', 'h2', 'h3', 'h1h2'];
+  const views = opts.views || ['game', 'low'];
+  for (const stress of [false, true]) { setPieces(stress);
+    for (const wgt of weights) for (const view of views) {
+      const key = (c) => `${stress ? 'stress' : 'scene'}|w${wgt}|${view}|${c}`;
+      const ts = {}; for (const c of cfgs) ts[c] = [];
+      for (let r = 0; r < rounds; r++) for (const c of cfgs) {
+        applyCfg(c); S.view = view; S.weight = wgt; S.sweep = false;
+        for (let i = 0; i < 20; i++) draw(bw, bh); sync();
+        const t0 = performance.now(); for (let i = 0; i < frames; i++) { draw(bw, bh); if (i % 8 === 7) sync(); } sync();
+        ts[c].push((performance.now() - t0) / frames);
+      }
+      for (const c of cfgs) { const a = ts[c].slice().sort((x, y) => x - y); res[key(c)] = +a[a.length >> 1].toFixed(3); }
+    } }
+  setPieces(false); Object.assign(S, keep); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  return JSON.stringify({ renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), size: [bw, bh], frames, rounds,
+    groundTris: GCOUNT / 3, pieces: { scene: buildPieces(false).length, stress: buildPieces(true).length }, wallTris: wallCount / 3, grooves: GROOVES.length, ms: res });
+};
+
+// ---------------------------------------------------------------- UI
+const ui = document.getElementById('ui');
+ui.innerHTML = ['h1:H1 broken pieces', 'h2:H2 see-into grooves (pixels)', 'h3:H3 cut and wall', 'paint:step 1 paint', 'sweep:sweep the camera']
+  .map((s) => { const [k, t] = s.split(':'); return `<label><input type="checkbox" id="k_${k}"> ${t}</label>`; }).join('') +
+  ' <select id="view">' + Object.keys(VIEWS).map((v) => `<option>${v}</option>`).join('') + '</select>';
+for (const k of ['h1', 'h2', 'h3', 'paint', 'sweep']) { const el = document.getElementById('k_' + k); el.checked = S[k]; el.onchange = () => { S[k] = el.checked; }; }
+const vs = document.getElementById('view'); vs.value = S.view; vs.onchange = () => { S.view = vs.value; };
+document.getElementById('note').textContent = `A sketch: ground at 32-unit cells, ${GROOVES.length} groove segments, ${pieceCount} pieces, ${wallCount / 3} wall triangles. Fighters are the two boxes on the line; nothing heaves or opens within ${BAND} units of it. H2 and H3 draw the same grooves.`;
+if (Q.get('ui') === '0') { ui.style.display = 'none'; document.getElementById('note').style.display = 'none'; }
+function frame() { if (S.sweep) sweepX = 900 * Math.sin(performance.now() / 4000); gl.bindFramebuffer(gl.FRAMEBUFFER, null); draw(W, Hh); requestAnimationFrame(frame); }
+draw(W, Hh); window.__ready = true;
+if (Q.get('still') !== '1') requestAnimationFrame(frame);
+</script></body></html>
