@@ -99,7 +99,7 @@ const RAW = {
   },
   tundra: {
     name: 'Tundra', order: 10, line: 'open grey-green lichen ground, snow in the hollows, stunted scrub and boulders; no trees',
-    pal: { g: ['#7a9a59', '#738868', '#53664c'], sub: '#5a5448', r: ['#787878', '#6e6e74', '#4a4a52'], v: ['#768a55', '#5f7248', '#46563a'], v2: ['#c0c8a0', '#aeae7f', '#78825e'], t: '#4a3a2c', w: ['#3c7884', '#3b6276'], acc: '#e4ecf0', sky: ['#4a88c4', '#cadce8'] },
+    pal: { g: ['#7a9a59', '#738868', '#53664c'], sub: '#5a5448', r: ['#8c8270', '#777472', '#504d4e'], v: ['#768a55', '#5f7248', '#46563a'], v2: ['#c0c8a0', '#aeae7f', '#78825e'], t: '#4a3a2c', w: ['#3c7884', '#3b6276'], acc: '#e4ecf0', sky: ['#4a88c4', '#cadce8'] },
     profile: { kind: 'hummock', amp: 22, wave: 380 }, far: { kind: 'hills', amp: 60 },
     cover: [{ k: 'krummholz', n: 6, h: [30, 70] }, { k: 'snowpatch', n: 6, h: [8, 16] }, { k: 'boulder', n: 5, h: [24, 70] }, { k: 'tuft', n: 10, h: [10, 24] }, { k: 'shrub', n: 3, h: [20, 40] }],
     plume: { kind: 'snow', cols: ['#e4ecf0', '#a8bccb', '#6a7e90'], ej: ['#e4ecf0', '#4a3a2c'], h: 340, w: 220 },

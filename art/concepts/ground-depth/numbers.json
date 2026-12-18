@@ -1,0 +1,268 @@
+{
+  "views": [
+    {
+      "id": "low",
+      "label": "Low: 2 body heights up, no tilt",
+      "hC": 150,
+      "tilt": 0
+    },
+    {
+      "id": "mid",
+      "label": "Mid: 8 body heights up, tilted 8 degrees",
+      "hC": 600,
+      "tilt": 8
+    },
+    {
+      "id": "high",
+      "label": "High: 32 body heights up, tilted 22 degrees",
+      "hC": 2400,
+      "tilt": 22
+    }
+  ],
+  "haze_at_units": [
+    750,
+    2000,
+    5000,
+    12000
+  ],
+  "haze_mix": [
+    0,
+    0.12,
+    0.28,
+    0.48,
+    0.7
+  ],
+  "slope": {
+    "light": [
+      -0.51,
+      0.81,
+      -0.3
+    ],
+    "lit_above": 0.93,
+    "shade_below": 0.68
+  },
+  "octave_start_units": 600,
+  "lens_px": 672,
+  "biomes": {
+    "plains": {
+      "base": "#70a246",
+      "lit": "#8abd50",
+      "shade": "#4e7c36",
+      "patches": [
+        [
+          "#8abd50",
+          0.22
+        ],
+        [
+          "#4e7c36",
+          0.18
+        ],
+        [
+          "#86b04c",
+          0.08
+        ]
+      ],
+      "cell_units": 60,
+      "cell_x_factor": 1,
+      "details": [
+        {
+          "kind": "tuft",
+          "colour": "#3b7634",
+          "width": 14,
+          "height": 18,
+          "per_cell": 0.38
+        },
+        {
+          "kind": "stone",
+          "colour": "#7e7a6e",
+          "width": 16,
+          "height": 9,
+          "per_cell": 0.05
+        }
+      ],
+      "haze_colour": "#c4e0ee",
+      "haze_ramp": [
+        "#70a246",
+        "#7aa95a",
+        "#88b375",
+        "#98c097",
+        "#abcdbc"
+      ]
+    },
+    "desert": {
+      "base": "#d8b868",
+      "lit": "#ecd28c",
+      "shade": "#a88a44",
+      "patches": [
+        [
+          "#ecd28c",
+          0
+        ],
+        [
+          "#a88a44",
+          0
+        ]
+      ],
+      "cell_units": 44,
+      "cell_x_factor": 2.8,
+      "details": [
+        {
+          "kind": "stone",
+          "colour": "#b87a44",
+          "width": 20,
+          "height": 11,
+          "per_cell": 0.06
+        }
+      ],
+      "haze_colour": "#f0e4c0",
+      "haze_ramp": [
+        "#d8b868",
+        "#dbbd73",
+        "#dfc481",
+        "#e4cd92",
+        "#e9d7a6"
+      ]
+    },
+    "forest": {
+      "base": "#487a38",
+      "lit": "#5e9446",
+      "shade": "#335a2a",
+      "patches": [
+        [
+          "#335a2a",
+          0.3
+        ],
+        [
+          "#4e3a28",
+          0.14
+        ],
+        [
+          "#5e9446",
+          0.12
+        ]
+      ],
+      "cell_units": 54,
+      "cell_x_factor": 1,
+      "details": [
+        {
+          "kind": "fern",
+          "colour": "#327c3a",
+          "width": 20,
+          "height": 22,
+          "per_cell": 0.3
+        },
+        {
+          "kind": "stone",
+          "colour": "#6e6a5e",
+          "width": 14,
+          "height": 8,
+          "per_cell": 0.04
+        }
+      ],
+      "haze_colour": "#c0dce8",
+      "haze_ramp": [
+        "#487a38",
+        "#56864d",
+        "#6a9569",
+        "#82a98c",
+        "#9cbfb3"
+      ]
+    },
+    "mountains": {
+      "base": "#7e786c",
+      "lit": "#aea28a",
+      "shade": "#524e46",
+      "patches": [
+        [
+          "#aea28a",
+          0.2
+        ],
+        [
+          "#524e46",
+          0.18
+        ]
+      ],
+      "cell_units": 64,
+      "cell_x_factor": 1,
+      "details": [
+        {
+          "kind": "boulder",
+          "colour": "#524e46",
+          "width": 36,
+          "height": 26,
+          "per_cell": 0.22
+        }
+      ],
+      "haze_colour": "#c4daea",
+      "haze_ramp": [
+        "#7e786c",
+        "#86847b",
+        "#92938f",
+        "#a0a7a8",
+        "#afbdc4"
+      ]
+    },
+    "tundra": {
+      "base": "#738868",
+      "lit": "#7a9a59",
+      "shade": "#53664c",
+      "patches": [
+        [
+          "#e4ecf0",
+          0.32
+        ],
+        [
+          "#5a5448",
+          0.1
+        ],
+        [
+          "#7a9a59",
+          0.1
+        ]
+      ],
+      "cell_units": 58,
+      "cell_x_factor": 1,
+      "details": [
+        {
+          "kind": "tuft",
+          "colour": "#5f7248",
+          "width": 16,
+          "height": 14,
+          "per_cell": 0.3
+        },
+        {
+          "kind": "stone",
+          "colour": "#777472",
+          "width": 18,
+          "height": 10,
+          "per_cell": 0.07
+        }
+      ],
+      "haze_colour": "#cadce8",
+      "haze_ramp": [
+        "#738868",
+        "#7d9277",
+        "#8ba08c",
+        "#9db0a5",
+        "#b0c3c2"
+      ]
+    },
+    "city": {
+      "base": "#4b4f5c",
+      "lit": "#767a88",
+      "shade": "#3a3d48",
+      "patches": [],
+      "cell_units": 90,
+      "cell_x_factor": 1,
+      "details": [],
+      "haze_colour": "#c4daea",
+      "haze_ramp": [
+        "#4b4f5c",
+        "#5a606d",
+        "#6d7684",
+        "#8592a0",
+        "#a0b0bf"
+      ]
+    }
+  }
+}

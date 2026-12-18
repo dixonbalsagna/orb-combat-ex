@@ -1,0 +1,61 @@
+# Healthy ground that reads as depth: Art's targets (Art, 2026-12-18)
+
+Brief: the EP's, step 2 of `docs/ep/proposals/ground-speed-view-2026-12-16.md` ("Depth on healthy ground"), ground B. Orb, 15 December: "the flat, grey texture of the ground... it just looks flat and depthless even in motion." These are the look targets Rendering builds to. Sheets and numbers are in `art/concepts/ground-depth/` (six biomes, each in three views; `gen.mjs` rebuilds them; `numbers.json` holds every figure below). Rendered and read through the guarded launcher. Landscape only, no fighters; all flat colour and hard edges, fixed to the planet. Within the Compatibility renderer: flat polygons, no gradients, no blur, no texture sampling beyond what a tile shader already does.
+
+## What the three views are
+
+A 640 x 360 picture reaches 15 degrees below level (a lens of F = 672 pixels). **Low:** a camera 2 body heights up (150 units), no tilt. **Mid:** 8 body heights up (600), tilted 8 degrees. **High:** 32 body heights up (2,400), tilted 22 degrees (Camera's top cap). One scene per biome, drawn from all three, with the pattern the same real size in each, so only distance and angle change how it looks. Per biome, three sheets in one: `plains.svg` and the rest, with a `.png` beside each.
+
+## The five cues, and what each does (in order of how much it carries)
+
+1. **A pattern of one fixed real size.** Patches, tiles or ripples of a known size shrink and squash with distance, and their joints converge. This is the biggest cue. Size and tones per biome are in the table.
+2. **Slope shading.** The ground's facing, against a light from the left and above (direction -0.50, 0.80, -0.30), in three flat steps: facing score above **0.93** lightens the cell 12% toward `#fff4dc`; below **0.68** darkens it 20% toward `#171a30`; between, unchanged. Flat ground scores 0.81, so only slopes change colour.
+3. **Haze, in flat steps.** The ground mixes toward the sky's horizon colour by distance, in five steps with hard edges, not a ramp: ground distance under **750** units 0%, **750** to 2,000 12%, **2,000** to 5,000 28%, **5,000** to 12,000 48%, beyond **12,000** 70%. This also gives "value falloff": near is darkest, far lightest (the L* of each biome's base rises by 9 to 37 from near to far; see the ramps).
+4. **Things of a known size, with a hard contact shadow.** Tufts, ferns, stones, boulders, lamps: drawn only in the nearest two octaves. Each gets a dark foot: a quad on the ground, 1.3 times its width and half its width deep, on the right, in `mix(base, #171a30, 0.45)`.
+5. **Ground detail by kind of land:** ripples, strata, joints, patches (the table).
+
+## The rule for scale by distance
+
+The pattern's real size is fixed to the planet. For a ground distance z (units), the **octave** is `max(0, floor(log2(z / 600)))`, and the cell size is `s0 x 2^octave`. A cell is then **1 to 0.5 of its near size on screen** (67 px at the start of an octave, falling to 34 px at its end, then back to 67 for a plain 60-unit cell), so it never turns to dust and never balloons. Rules that go with it:
+- **Seams** (joints, a faint line 10% darker) only where a cell is 7 px or wider on screen.
+- **Details** only while the octave is 0 or 1 (ground distance under 2,400 units).
+- **No texture crawls:** everything is in planet coordinates; the camera changes only how much of it shows.
+- Jitter each shared cell corner sideways by up to 26% of the cell (the same value for both neighbours), so the cells read as dry-earth polygons, not a checkerboard. Rows stay level so their edges converge cleanly. A city street keeps straight edges.
+
+## The six biomes
+
+All colours are from `data/art/biomes.json` (ground, vegetation, rock, sky_noon) except the city's own greys. The haze ramp is the base tone through the five steps, toward the sky's horizon colour.
+
+| Biome | Base · lit · shade | Pattern (units) | Patches (share of cells) | Details (width x height, per cell) | Haze ramp, near to far |
+|---|---|---|---|---|---|
+| **Plains** | `#70a246` `#8abd50` `#4e7c36` | 60 | lit 22%, shade 18%, bright 8% (`#86b04c`) | tuft `#3b7634` 14x18, 38%; stone `#7e7a6e` 16x9, 5% | `#70a246` `#7aa95a` `#88b375` `#98c097` `#abcdbc` |
+| **Desert** | `#d8b868` `#ecd28c` `#a88a44` | 44 deep x 123 wide | ripples: three tones in rotation by row (`#d8b868`, `#ecd28c`, `#c4a456`) | rock `#b87a44` 20x11, 6% | `#d8b868` `#dbbd73` `#dfc481` `#e4cd92` `#e9d7a6` |
+| **Forest floor** | `#487a38` `#5e9446` `#335a2a` | 54 | shade 30%, soil `#4e3a28` 14%, moss 12% | fern `#327c3a` 20x22, 30%; stone 14x8, 4% | `#487a38` `#56864d` `#6a9569` `#82a98c` `#9cbfb3` |
+| **Mountains** | `#7e786c` `#aea28a` `#524e46` | 64 | lit 20%, shade 18% | boulder `#524e46` 36x26, 22%; strata by height | `#7e786c` `#86847b` `#92938f` `#a0a7a8` `#afbdc4` |
+| **Tundra** | `#738868` `#7a9a59` `#53664c` | 58 | snow `#e4ecf0` 32%, soil `#5a5448` 10%, lichen 10% | tussock `#5f7248` 16x14, 30%; stone 18x10, 7% | `#738868` `#7d9277` `#8ba08c` `#9db0a5` `#b0c3c2` |
+| **City street** | road `#4b4f5c`, pavement `#767a88`, plot `#3a3d48` | 90 | road patches `#454957`, `#51556a`; pavement `#6c7080`, `#80849a` | lamp 110 tall every 360; kerb `#9a9eab` 18 wide; dashes `#d8cfae` 14 wide, 50 long every 120 | `#4b4f5c` `#5a606d` `#6d7684` `#8592a0` `#a0b0bf` |
+
+**What carries depth in each**
+- **Plains:** the patch pattern and the tufts; its joints converge, and the hill shows lit and shaded sides.
+- **Desert:** rows of ripples (long, shallow), which read as a plane tilted away; dune slopes take the light.
+- **Forest floor:** the darkest ground (L* 46); the soil patches and ferns give scale. Keep trunks and canopy to the cover, not the ground.
+- **Mountains:** **strata**: a tone change every 20 units of height above 40, so bands trace the slope like contour lines. This is the pattern the ground breaks along.
+- **Tundra:** large snow patches that shrink and merge with distance; the strongest value pattern, so it needs the least else.
+- **City:** three related greys in large shapes (road, pavement, kerb), paving tiles 84 to 90 wide with joints, a dashed centre line and lamps. A street's lines converge hardest of all six, so it reads even in the high view.
+
+## Beyond the six
+
+- Beach and savanna follow desert and plains (sand ripples, tufts); taiga and highland follow tundra and mountains; wetland follows forest with water patches (`water.shallow`); jungle follows forest, darker; ice sheet and sea ice follow tundra with a pale base; volcanic follows mountains with dark rock and a faint ember tone in the shade patches. All pull their colours from the same fields in `biomes.json`.
+
+## For Rendering
+
+1. **The band in front of the fighters keeps its own colour.** The greying toward one tone is the largest part of the flat look in Orb's first screenshot. Once the ground is held by the rule fixed to the place, take the fore-tone share (`FORE_TONE_K`, 0.55) down to about 0.15 on healthy ground, and keep it for the flash gate only where the pattern would sweep.
+2. **Healthy ground gets all five cues.** Damaged ground keeps Art's crater and scar looks; their tones come from the same palette, so a crater floor stands out of this pattern.
+3. **Both looks.** The pattern and the haze steps are static, so they are the same in the reduced look. Details (tufts, ferns) never move.
+4. **Cost.** All of this is flat polygons per cell; the hard part is the per-cell hash and the octave step, not the colour. The jitter, the slope step and the haze step are each one comparison.
+
+## Notes on the files, and what I have not seen
+
+- **The uncommitted biome sheets:** the changes under `art/concepts/biomes/` (`spec.mjs` and the regenerated sheets) are mine and ready. They are the tundra rock change of 28 November (`data/art/biomes.json` is already committed with it), nothing else.
+- Seen: all six sheets rendered through the guarded launcher. Not seen: any of this drawn by the game's own shader; the haze steps in these pictures show as horizontal bands on large flat areas (the city and tundra), which is deliberate here and could be reduced to three steps if Orb finds them loud.
+- These are drawn from a model (a pitched camera over a plane with a hill), not captured from the game. The lens and the tilt caps come from `ground-speed-view-2026-12-16.md`.
