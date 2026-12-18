@@ -29,6 +29,7 @@ Change these two together with QA's `tester-guide-pile-on-first` patch, and only
 - **L2** (Legal's, in `docs/qa/tester-guide/sheet.md` and `docs/legal/tester-sheet-legal-rows.md`): "I chose **Pile-On** and, before any fight had been shown, read a flashing warning that says Reduce flashing cannot be turned off. (Do not choose **I understand, start** yet.)"
 - **L3** stays as it is: it names no mode.
 - **T3** (QA's row): "I chose **Pile-On**, saw the flashing warning, chose **I understand, start**, and a run began." (QA's call.)
+- With UI's start focus, QA's `guide-start-focus.patch` replaces the RL-409 "up once from the top, never twice" sentence (RL-411 words the first-look and step-2 lines); sheet L2 and T3 stay as above.
 
 ## Not to add
 
