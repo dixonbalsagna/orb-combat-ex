@@ -1,0 +1,29 @@
+Q start case=walk_stop_esc data_in_scratch=true
+Q main after 8418 ms
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q walk headless boot as it is: HOW TO PLAY card page 0
+Q walk windowed boot emulated (the calls ui_hud.setup and main.gd make): start menu page=modes lit=solo; card pending behind the menu=true; rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "quit"]
+Q walk COLD: start menu page=modes lit=solo
+Q walk COLD after 4 s, nothing pressed: start menu page=modes lit=solo (ticks=0)
+Q walk after the card: start menu page=modes lit=solo
+Q walk the list of modes: rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "quit"] lit=start menu page=modes lit=solo
+Q walk press 1  Down  (towards horde)  | start menu page=modes lit=solo  ->  start menu page=modes lit=versus | - -> -
+Q walk press 2  Down  (towards horde)  | start menu page=modes lit=versus  ->  start menu page=modes lit=couch_2v2 | - -> -
+Q walk press 3  Down  (towards horde)  | start menu page=modes lit=couch_2v2  ->  start menu page=modes lit=horde | - -> -
+Q walk press 4  Enter  (choose horde)  | start menu page=modes lit=horde  ->  start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium] | - -> notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup
+Q walk the setup page: start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium] rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup
+Q walk setup focus at arrival: row 0 of 12 (players)
+Q walk press 5  Up  (towards the start row)  | start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium]  ->  start menu page=setup lit=back [mode=horde players=1 p1=kb level=medium planet=medium] | notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup -> notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup
+Q walk press 6  Up  (towards the start row)  | start menu page=setup lit=back [mode=horde players=1 p1=kb level=medium planet=medium]  ->  start menu page=setup lit=start [mode=horde players=1 p1=kb level=medium planet=medium] | notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup -> notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup
+Q walk the start row is lit: notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup
+Q walk press 7  Enter  (I understand, start)  | start menu page=setup lit=start [mode=horde players=1 p1=kb level=medium planet=medium]  ->  HOW TO PLAY card page 0 | notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup -> -
+Q walk the first-run card opened after Start: HOW TO PLAY card page 0 (sim paused=true ticks=0) wall since Start 2883 ms
+Q slow 150ms T=0.0 tick=1 wave=0
+Q walk press 8  Esc  (close the How to play card)  | HOW TO PLAY card page 0  ->  match T=0.6 paused=false hordeOn=true | - -> -
+Q walk FIRST TICK of the run 3537 ms after the Start press (headless, indicative): match T=0.6 paused=false hordeOn=true
+Q walk the run: hordeOn=true seats=2 wave=1 p1_device=kb p1_ai=false
+Q walk TOTAL presses to the first tick: 8; dead presses (nothing changed): []
+Q walk press 9  Esc  (stop path: Esc over the running match)  | match T=10.6 paused=false hordeOn=true  ->  pause list lit=quit_no (quit question) | - -> -
+Q walk after Esc: pause list lit=quit_no (quit question) ids=["quit_yes", "quit_no"]
+Q walk press 10  Up  (towards quit_yes)  | pause list lit=quit_no (quit question)  ->  pause list lit=quit_yes (quit question) | - -> -
+Q walk press 11  Enter  on Close the game at ms=46202 since launch: the program should close now

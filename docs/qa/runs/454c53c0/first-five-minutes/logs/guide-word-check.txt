@@ -1,0 +1,59 @@
+MISSING                  This game has flashing effects and fast, bright scenes
+MISSING                  If you or anyone in your family has photosensitive epilepsy, please do not play
+contained                To stop
+exact                    Quit
+exact                    Close the game
+MISSING                  Adults only (18 or older)
+MISSING                  A first look
+exact                    Pile-On
+exact                    Back
+MISSING                  Do not choose I understand, start, and do not start a match
+MISSING                  A full test
+outside the game / key   Extract All
+outside the game / key   More info
+outside the game / key   Run anyway
+outside the game / key   Switch to Desktop
+outside the game / key   Extract
+outside the game / key   Add to Steam
+outside the game / key   Return to Gaming Mode
+outside the game / key   Non-Steam
+MISSING                  The first screen
+exact                    Against the computer
+exact                    A
+exact                    Coming
+exact                    B
+MISSING                  The second screen
+exact                    Players
+MISSING                  It does not start the match
+exact                    I understand, start
+exact                    Difficulty
+exact                    How to play
+MISSING                  8 presses
+contained                17
+MISSING                  One Pile-On run on Easy
+exact                    Not in this mode
+MISSING                  One Pile-On run on Medium
+exact                    Play again
+exact                    Main menu
+MISSING                  One match on Easy
+exact                    Hard
+exact                    Two players, one PC
+MISSING                  Pause, then Quit
+exact                    Stay
+MISSING                  11 presses
+MISSING                  On a keyboard, Esc
+MISSING                  From the first screen
+MISSING                  Orb's private report channel
+MISSING                  Three ways to keep what happened
+contained                View + RB
+contained                F9
+exact                    Save this match
+exact                    Send feedback
+exact                    SAVE REPORT
+exact                    COPY REPORT
+MISSING                  Find your files
+outside the game / key   Show hidden files
+MISSING                  Open a file and look before you send it
+MISSING                  On a Steam Deck, use SAVE REPORT
+MISSING                  What helps most
+missing: 23

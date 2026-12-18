@@ -1,0 +1,32 @@
+Q start case=walk data_in_scratch=true
+Q main after 9186 ms
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q walk COLD: HOW TO PLAY card page 0
+Q walk COLD after 4 s, nothing pressed: HOW TO PLAY card page 0 (ticks=0)
+Q walk press 1  B  (close the How to play card)  | HOW TO PLAY card page 0  ->  match T=0.0 paused=false hordeOn=false | - -> -
+Q walk after the card: match T=0.0 paused=false hordeOn=false
+Q walk press 2  Start (the menu button)  (open the pause screen)  | match T=0.0 paused=false hordeOn=false  ->  pause list lit=resume | - -> -
+Q walk press 3  d-pad down  (towards menu)  | pause list lit=resume  ->  pause list lit=howto | - -> -
+Q walk press 4  d-pad down  (towards menu)  | pause list lit=howto  ->  pause list lit=settings | - -> -
+Q walk press 5  d-pad down  (towards menu)  | pause list lit=settings  ->  pause list lit=feedback | - -> -
+Q walk press 6  d-pad down  (towards menu)  | pause list lit=feedback  ->  pause list lit=about | - -> -
+Q walk press 7  d-pad down  (towards menu)  | pause list lit=about  ->  pause list lit=menu | - -> -
+Q walk press 8  A  (choose menu)  | pause list lit=menu  ->  start menu page=modes lit=solo | - -> notice_words_in_plan=false fits=true
+Q walk the list of modes: rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"] lit=start menu page=modes lit=solo
+Q walk press 9  d-pad down  (towards horde)  | start menu page=modes lit=solo  ->  start menu page=modes lit=versus | notice_words_in_plan=false fits=true -> notice_words_in_plan=false fits=true
+Q walk press 10  d-pad down  (towards horde)  | start menu page=modes lit=versus  ->  start menu page=modes lit=couch_2v2 | notice_words_in_plan=false fits=true -> notice_words_in_plan=false fits=true
+Q walk press 11  d-pad down  (towards horde)  | start menu page=modes lit=couch_2v2  ->  start menu page=modes lit=horde | notice_words_in_plan=false fits=true -> notice_words_in_plan=false fits=true
+Q walk press 12  A  (choose horde)  | start menu page=modes lit=horde  ->  start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium] | notice_words_in_plan=false fits=true -> notice_words_in_plan=false fits=true
+Q walk the setup page: start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium] rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] notice_words_in_plan=false fits=true
+Q walk setup focus at arrival: row 0 of 12 (players)
+Q walk press 13  d-pad up  (towards the start row)  | start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium]  ->  start menu page=setup lit=back [mode=horde players=1 p1=kb level=medium planet=medium] | notice_words_in_plan=false fits=true -> notice_words_in_plan=false fits=true
+Q walk press 14  d-pad up  (towards the start row)  | start menu page=setup lit=back [mode=horde players=1 p1=kb level=medium planet=medium]  ->  start menu page=setup lit=start [mode=horde players=1 p1=kb level=medium planet=medium] | notice_words_in_plan=false fits=true -> notice_words_in_plan=false fits=true
+Q walk the start row is lit: notice_words_in_plan=false fits=true
+Q slow 179ms T=0.1 tick=6 wave=0
+Q walk press 15  A  (I understand, start)  | start menu page=setup lit=start [mode=horde players=1 p1=kb level=medium planet=medium]  ->  match T=0.6 paused=false hordeOn=true | notice_words_in_plan=false fits=true -> -
+Q walk FIRST TICK of the run 3185 ms after the Start press (headless, indicative): match T=0.6 paused=false hordeOn=true
+Q walk the run: hordeOn=true seats=2 wave=1 p1_device=kb p1_ai=false
+Q walk TOTAL presses to the first tick: 15; dead presses (nothing changed): []
+Q frames worst={"loading":[4288.9,"T=0.0 tick=0"],"menu":[39.1,"T=0.0 tick=0"],"play":[179.5,"T=0.1 tick=6 wave=0"]} play_frames=55 over33=3 over100=1
+Q tilt max_deg=0.00 frames_over_0.05=0 feed_lines={}
+Q end code=0

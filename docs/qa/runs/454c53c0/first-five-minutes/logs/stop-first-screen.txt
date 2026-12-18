@@ -1,0 +1,12 @@
+Q start case=walk_stop_menu data_in_scratch=true
+Q main after 8997 ms
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q walk headless boot as it is: HOW TO PLAY card page 0
+Q walk windowed boot emulated (the calls ui_hud.setup and main.gd make): start menu page=modes lit=solo; card pending behind the menu=true; rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "quit"]
+Q walk COLD: start menu page=modes lit=solo
+Q walk first screen: start menu page=modes lit=solo rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "quit"]
+Q walk press 1  d-pad up  (towards quit)  | start menu page=modes lit=solo  ->  start menu page=modes lit=quit | - -> -
+Q walk press 2  A  (choose quit)  | start menu page=modes lit=quit  ->  start menu page=quit lit=quit_no | - -> -
+Q walk quit page: start menu page=quit lit=quit_no rows=["quit_yes", "quit_no"]
+Q walk press 3  d-pad down  (towards quit_yes)  | start menu page=quit lit=quit_no  ->  start menu page=quit lit=quit_yes | - -> -
+Q walk press 4  A  on Close the game at ms=28573 since launch: the program should close now

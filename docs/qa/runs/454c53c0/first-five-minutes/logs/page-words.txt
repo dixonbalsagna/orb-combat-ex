@@ -1,0 +1,16 @@
+Q start case=walk_labels data_in_scratch=true
+Q main after 8385 ms
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q walk headless boot as it is: HOW TO PLAY card page 0
+Q walk windowed boot emulated (the calls ui_hud.setup and main.gd make): start menu page=modes lit=solo; card pending behind the menu=true; rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "quit"]
+Q walk labels modes page: [["solo","Against the computer"],["versus","Two players, one PC"],["couch_2v2","Two against two, one PC"],["horde","Pile-On"],["practice","Practice"],["custom_planet","Custom planet"],["lan","Play over a network"],["campaign","Campaign"],["quit","Quit"]] hints=[{"gw":62.64,"specs":[{"kind":"key","label":"Arrows"}],"w":119.24,"word":"Choose"},{"gw":50.64,"specs":[{"kind":"key","label":"Enter"}],"w":98.24,"word":"Select"}]
+Q walk press 1  d-pad down  (towards horde)  | start menu page=modes lit=solo  ->  start menu page=modes lit=versus | - -> -
+Q walk press 2  d-pad down  (towards horde)  | start menu page=modes lit=versus  ->  start menu page=modes lit=couch_2v2 | - -> -
+Q walk press 3  d-pad down  (towards horde)  | start menu page=modes lit=couch_2v2  ->  start menu page=modes lit=horde | - -> -
+Q walk press 4  A  (choose horde)  | start menu page=modes lit=horde  ->  start menu page=setup lit=players [mode=horde players=1 p1=kb level=medium planet=medium] | - -> notice: whole=true lines=3 card=[P: (486.4, 28.8), S: (742.4, 137.0)] screen=[P: (0.0, 0.0), S: (1280.0, 720.0)] inside=true fits=true rail=true mid=false tight=0 page=setup
+Q walk labels setup page: [["players","1","1"],["players","2","2"],["p1","Keyboard","kb"],["p1","Controller","pad"],["f1","","-1"],["f1","","1"],["f1","","1"],["f2","","-1"],["f2","","1"],["f2","","1"],["ai","Easy","easy"],["ai","Medium","medium"],["ai","Hard","hard"],["psize","","-1"],["psize","","1"],["psize","","1"],["intros","Intros",""],["shake","Screen shake",""],["edge_captions","Captions",""],["guide","Move guide",""],["start","I understand, start",""],["back","Back",""]] hints=[{"gw":24.64,"specs":[{"dir":"all","kind":"dpad","label":""}],"w":81.24,"word":"Choose"},{"gw":24.64,"specs":[{"kind":"face","label":"S","pos":"south"}],"w":72.24,"word":"Select"},{"gw":24.64,"specs":[{"kind":"face","label":"E","pos":"east"}],"w":64.24,"word":"Back"}]
+Q walk labels notice: ["This game contains flashing effects. Our own automated check found some scenes that go over the","recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has","been run. If you or someone in your family has photosensitive epilepsy, please do not play this version."]
+Q walk labels sub: ["Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the","flagged scenes."] ai_lines=[]
+Q frames worst={"loading":[4101.2,"T=0.0 tick=0"],"menu":[44.4,"T=0.0 tick=0"]} play_frames=0 over33=0 over100=0
+Q tilt max_deg=0.00 frames_over_0.05=0 feed_lines={}
+Q end code=0
