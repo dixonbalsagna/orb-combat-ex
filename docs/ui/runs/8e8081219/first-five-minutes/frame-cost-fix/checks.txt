@@ -1,0 +1,4 @@
+plain state, the Pile-On pair of frame_cost_check (900 frames, savings off and on): frame_cost_check: 7 checks, 0 failed
+Orb state, the same: frame_cost_check: 7 checks, 0 failed
+before the fix, the same pair on the head (60 frames): FAIL Pile-On: all 60 frames draw the same with the savings on (first difference: 0)
+hud_check rules touching the change (plain): 215 checks, 0 failed

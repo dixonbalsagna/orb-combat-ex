@@ -1,0 +1,5 @@
+The teaching stack (first-five-small, pile-on-teaching, start-focus) as gated by UI, 2026-12-18:
+plain tree, on the head c82eb9f68: hud_check 9240 checks, 0 failed; text_size_check 2702 checks, 0 failed.
+Orb state, on the previous head (before Narrative's break wording): hud_check 9240 checks, 0 failed.
+Orb state, on c82eb9f68: no verdict (the run, and a run of the head alone, had not finished after 50 minutes on a crowded PC; both were stopped). The EP's gates cover it.
+Data job (CI's 41 steps, scratch tree with no .git): identical results on main and on the stack.
