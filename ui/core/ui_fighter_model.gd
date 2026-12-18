@@ -36,6 +36,7 @@ var stance_armed: float = 0.0      # an armed stance (Full touch: a tap arms it 
 var teach: String = ""              # beam_teach: a line the legend says for a moment (Hold for a beam, Needs energy, fire back), with the actions whose glyphs go beside it
 var teach_acts: Array = []
 var teach_left: float = 0.0
+var teach_hold: float = 0.0   # seconds the teaching line now up cannot be replaced by another (the behind-you hint stays still for its time)
 var beat_rows: Array = []           # struggle_teach: while one of the first three beam struggles of a match is on, the rows that say what to press on the beat ({acts, label}); empty otherwise
 var in_beam_left: float = 0.0       # the beam trial: seconds the plate's IN THE BEAM chip stays (set by each beam_touch and beam_inside; sim time)
 var trial_push: String = ""         # the beam trial: how this fighter pushes in this struggle, "stick" or "face", from the push_mode cue ("" until told)
@@ -315,6 +316,7 @@ func advance(dt: float, sim_dt: float = -1.0) -> void:
 	in_beam_left = maxf(0.0, in_beam_left - sdt)
 	var ring_to: float = 1.0 if (not beat_rows.is_empty() and (beat_steady or beat_hold > 0.0)) else 0.0
 	beat_ring = move_toward(beat_ring, ring_to, sdt / BEAT_RAMP)   # a ramp of 0.1 s, the shortest Legal allows (RL-248): never a hard blink
+	teach_hold = maxf(0.0, teach_hold - sdt)
 	if teach_left > 0.0:
 		teach_left = maxf(0.0, teach_left - sdt)
 		if teach_left <= 0.0:

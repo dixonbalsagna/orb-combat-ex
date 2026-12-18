@@ -74,8 +74,12 @@ var banner: Dictionary = {}      # {text, col, dur, age} or empty; the wave bann
 var banner_covered := false      # set by the HUD each frame (a view fact, never the sim's): a player's body stands where the banner's words would be (or did a moment ago)
 var banner_cut: Dictionary = {}   # {text} of a wave banner a body has cut short: its slot stays held (no hint takes it) until the body has been clear for BANNER_CLEAR_HOLD
 const BANNER_READ_MIN := 1.0   # a wave banner is held back only until it has been shown for this long; once it has, a body in its place ends it
+const BEHIND_SECONDS := 1.5          # how long the behind-you hint stays, still, against every other line
+const BEHIND_COUNTS_AFTER := 1.0     # it counts toward the first three only once it has been up this long
 const BEHIND_TAUGHT := 3          # a run's first warned swings from behind that say what to do (first-five-minutes item 7)
 var _behind_n: Array = [0, 0]   # how many each seat has been taught this run
+var _behind_pending: Array = [false, false]   # a behind-you hint is up and not yet counted
+var _behind_up: Array = [0.0, 0.0]   # how long the pending hint has been up
 var horde: Dictionary = {}       # a horde run (Simulation's horde cues): {wave, present {slot: bool}, pack {slot: 1 in the fight | 2 flying}, down {slot: bool}, end "" | cleared | down | time}; empty in every other match
 var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
 var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
@@ -480,7 +484,7 @@ func consume(e) -> void:
 			elif lo != null:
 				lo.out = true
 				if not lo.ai:
-					_teach(lo, UiData.t("prompt.cross_out"), [], 3600.0)   # "You're out. Your partner fights on": in the legend for as long as the match goes on
+					_teach(lo, UiData.t("prompt.cross_out"), [], 3600.0, 0.0, true)   # "You're out. Your partner fights on": in the legend for as long as the match goes on
 					_world("out", UiData.t("prompt.cross_out"))
 			_cinematic(int(d.get("winner", -1)), "ko", _dur(d, 3.0))
 		"pause_start":
@@ -554,8 +558,8 @@ func consume(e) -> void:
 				if UiData.feature("beam_teach") and m != null and not m.ai:
 					var chases: int = int(UiPrefs.get_value("taught_chase_n", 0))
 					if chases < 3:
-						_teach(m, UiData.t("prompt.teach_chase"), ["light", "heavy", "signature"], 3.0)   # a send a press can chase (Encounter's chase-tap): the first three times, with the attack buttons beside it
-						UiPrefs.set_value("taught_chase_n", chases + 1)
+						if _teach(m, UiData.t("prompt.teach_chase"), ["light", "heavy", "signature"], 3.0):   # a send a press can chase (Encounter's chase-tap): the first three times, with the attack buttons beside it; it waits (and is not counted) while the behind-you hint holds the row
+							UiPrefs.set_value("taught_chase_n", chases + 1)
 			elif ck == "press_refused":
 				_refusal(m, str(d.get("source", "")))   # Encounter's director-side drops (docs/controls/refusals.md): source stun_limit, queue_expired or block_lockout
 			elif ck == "stick_refused":
@@ -1104,10 +1108,14 @@ func win_line() -> String:
 
 
 ## A line for the legend to say for a moment (beam_teach). The legend shows while it is up and puts it in a row with the glyphs of `acts`.
-func _teach(m: UiFighterModel, text: String, acts: Array, secs: float) -> void:
+func _teach(m: UiFighterModel, text: String, acts: Array, secs: float, hold: float = 0.0, force: bool = false) -> bool:
+	if m.teach_hold > 0.0 and m.teach != "" and not force:
+		return false   # a line that must stay up its time (the behind-you hint) is not replaced: the other waits, and a caller that counts its showing counts it only on true
 	m.teach = text
 	m.teach_acts = acts
 	m.teach_left = secs
+	m.teach_hold = hold
+	return true
 
 
 ## A plain line in the legend's teaching row for a moment (the HUD's own confirmations: a report saved). Read only for the sim.
@@ -1161,7 +1169,7 @@ func set_result(r: Dictionary) -> void:
 			m.teach = ""
 			m.teach_left = 0.0
 		elif now_out and not m.out and not m.ai:
-			_teach(m, UiData.t("prompt.cross_out"), [], 3600.0)
+			_teach(m, UiData.t("prompt.cross_out"), [], 3600.0, 0.0, true)
 		m.out = now_out
 	if not horde.is_empty() and r.has("horde_end"):
 		horde["end"] = str(r["horde_end"])
@@ -1194,9 +1202,11 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			# A pack body winds up a swing; "behind" says it comes from behind. The first BEHIND_TAUGHT of a run say what to do, in the legend's teaching row of the seat it is aimed at (text P1 or P2).
 			if str(d.get("source", "")) == "behind" and UiData.feature("pile_on_teaching"):
 				var seat: int = str(d.get("text", "")).substr(1).to_int() - 1
-				if seat >= 0 and seat < models.size() and seat < 2 and not models[seat].ai and int(_behind_n[seat]) < BEHIND_TAUGHT:
-					_behind_n[seat] = int(_behind_n[seat]) + 1
-					_teach(models[seat], UiData.t("prompt.horde_behind_hint"), ["dodge", "guard"], 1.5)
+				if seat >= 0 and seat < models.size() and seat < 2 and not models[seat].ai and int(_behind_n[seat]) < BEHIND_TAUGHT and not bool(_behind_pending[seat]):
+					# It holds the row for its whole time (BEHIND_SECONDS) against every other line, and counts as taught only once it has been up BEHIND_COUNTS_AFTER (Legal RL-413: still for a second or more).
+					if _teach(models[seat], UiData.t("prompt.horde_behind_hint"), ["dodge", "guard"], BEHIND_SECONDS, BEHIND_SECONDS):
+						_behind_pending[seat] = true
+						_behind_up[seat] = 0.0
 		"horde_carry":
 			var from: int = str(d.get("text", "")).to_int()
 			if not _carried:
@@ -1233,6 +1243,7 @@ func _horde_open() -> void:
 	if horde.is_empty():
 		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
 		_behind_n = [0, 0]
+		_behind_pending = [false, false]
 
 
 ## Which of a horde run's bodies are in it, by slot (the two seats, then the pack's places and flight slots), from the sim's own state (UiSimBridge, every patch). Cues mark only changes, so a run that starts with both players in sends
@@ -1873,6 +1884,16 @@ func advance(dt: float) -> void:
 			sim_pause_kind = ""
 			sdt = dt
 	t_now += sdt
+	for bs in range(2):
+		if bool(_behind_pending[bs]):
+			var bm: UiFighterModel = model(bs)
+			if bm != null and bm.teach == UiData.t("prompt.horde_behind_hint") and bm.teach_hold > 0.0:
+				_behind_up[bs] = float(_behind_up[bs]) + sdt
+				if float(_behind_up[bs]) >= BEHIND_COUNTS_AFTER:
+					_behind_n[bs] = int(_behind_n[bs]) + 1
+					_behind_pending[bs] = false
+			else:
+				_behind_pending[bs] = false   # it went before it had been up a second (a reset, a pause): not counted
 	damage_age += dt
 	_step_struggle(sdt)
 	if not telegraph.is_empty():

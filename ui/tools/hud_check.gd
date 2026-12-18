@@ -1413,12 +1413,36 @@ func _pile_on_teaching_rules() -> void:
 	var wind := {"type": "cue", "kind": "horde_wind", "text": "P1", "source": "behind", "actor": 2}
 	var told := 0
 	for k in range(5):
-		hud.hub.model(0).teach = ""
-		hud.hub.model(0).teach_left = 0.0
 		hud.hub.consume(wind)
 		if hud.hub.model(0).teach == UiData.t("prompt.horde_behind_hint"):
 			told += 1
+		for step in range(100):
+			hud.hub.advance(1.0 / 60.0)   # the hint's own 1.5 s, then it is gone
+	# Legal RL-413 (QA's first hint of a run): the hint stays still for its whole time against the chase line, and counts only once it has been up a second.
+	UiData.set_feature("beam_teach", true)
+	hud.hub._behind_n = [0, 0]
+	hud.hub._behind_pending = [false, false]
+	UiPrefs.set_value("taught_chase_n", 0)
+	hud.hub.consume(wind)
+	hud.hub.consume({"type": "cue", "kind": "chase_ready", "text": "", "source": "", "actor": 0})   # the chase line comes up at the same instant, as in QA's first run
+	var held_text: bool = hud.hub.model(0).teach == UiData.t("prompt.horde_behind_hint")
+	var chase_waits: bool = int(UiPrefs.get_value("taught_chase_n", 0)) == 0
+	for step in range(30):
+		hud.hub.advance(1.0 / 60.0)   # half a second in: still the hint, not yet counted
+	var still_half: bool = hud.hub.model(0).teach == UiData.t("prompt.horde_behind_hint") and int(hud.hub._behind_n[0]) == 0
+	for step in range(40):
+		hud.hub.advance(1.0 / 60.0)   # past a second: counted, still up
+	var counted: bool = int(hud.hub._behind_n[0]) == 1 and hud.hub.model(0).teach == UiData.t("prompt.horde_behind_hint")
+	for step in range(40):
+		hud.hub.advance(1.0 / 60.0)   # past 1.5 s: gone, and the chase line is free to come again
+	hud.hub.consume({"type": "cue", "kind": "chase_ready", "text": "", "source": "", "actor": 0})
+	var chase_after: bool = hud.hub.model(0).teach == UiData.t("prompt.teach_chase") and int(UiPrefs.get_value("taught_chase_n", 0)) == 1
+	UiData.set_feature("beam_teach", null)
+	UiPrefs.set_value("taught_chase_n", 0)
+	if not (held_text and chase_waits and still_half and counted and chase_after):
+		bad.append("behind hint hold: held against the chase line %s, the chase not counted %s, still at half a second %s, counted after a second %s, the chase free after %s" % [str(held_text), str(chase_waits), str(still_half), str(counted), str(chase_after)])
 	hud.hub.model(0).teach = ""
+	hud.hub.model(0).teach_hold = 0.0
 	hud.hub.consume({"type": "cue", "kind": "horde_wind", "text": "P2", "source": "behind", "actor": 2})
 	var cpu_told: bool = hud.hub.model(1).teach != ""
 	hud.hub.model(0).teach = ""
@@ -1428,7 +1452,9 @@ func _pile_on_teaching_rules() -> void:
 		bad.append("behind: told %d times (want 3), the computer told %s, a swing from the front told %s" % [told, str(cpu_told), str(front_told)])
 	UiData.set_feature("pile_on_teaching", false)
 	hud.hub.model(0).teach = ""
+	hud.hub.model(0).teach_hold = 0.0
 	hud.hub._behind_n = [0, 0]
+	hud.hub._behind_pending = [false, false]
 	hud.hub.consume(wind)
 	if hud.hub.model(0).teach != "":
 		bad.append("behind: told with the switch off")
