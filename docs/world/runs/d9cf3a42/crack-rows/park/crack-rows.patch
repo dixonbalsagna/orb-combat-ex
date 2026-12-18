@@ -1,0 +1,15 @@
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index b058d82..07c14d9 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -28,8 +28,8 @@
+   "classes": {
+     "paving": { "radius": 1.0, "depth": 1.0, "rim": 1.0, "steep": 1.0, "cracks": "slabs_tilted", "ejecta": "slab_chunks" },
+     "rock": { "radius": 0.9, "depth": 0.8, "rim": 0.6, "steep": 1.4, "cracks": "star", "ejecta": "blocks" },
+-    "soil": { "radius": 1.0, "depth": 1.0, "rim": 1.0, "steep": 1.0, "cracks": "none", "ejecta": "clods" },
+-    "sand": { "radius": 1.3, "depth": 0.7, "rim": 0.8, "steep": 0.6, "refill": 0.3, "refillTicks": 180, "embedMul": 1.2, "cracks": "none", "ejecta": "sand_fan" },
++    "soil": { "radius": 1.0, "depth": 1.0, "rim": 1.0, "steep": 1.0, "cracks": "turned_earth", "ejecta": "clods" },
++    "sand": { "radius": 1.3, "depth": 0.7, "rim": 0.8, "steep": 0.6, "refill": 0.3, "refillTicks": 180, "embedMul": 1.2, "cracks": "smoothed_ripples", "ejecta": "sand_fan" },
+     "rubble": { "radius": 1.0, "depth": 1.0, "rim": 1.2, "steep": 0.9, "cracks": "none", "ejecta": "debris" },
+     "ice": { "radius": 1.0, "depth": 0.6, "rim": 0.4, "steep": 1.5, "breakThrough": true, "cracks": "radial_rings", "ejecta": "shards" },
+     "snow": { "radius": 0.9, "depth": 1.4, "rim": 0.5, "steep": 1.3, "refill": 0.2, "refillTicks": 1200, "embedMul": 1.5, "cracks": "none", "ejecta": "powder_ring" },
