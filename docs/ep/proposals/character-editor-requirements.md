@@ -1,6 +1,6 @@
 # The fighter editor in the game: requirements from the character preview
 
-Orb's stand-in, second cut, 18 December 2026, for the EP and UI. **A proposal: nothing here is built, ruled or approved.** Made with AI assistance. Read, not run: the character preview as committed (`prototype/character-toy/`, sitting 11), the designer friend's fifteen points, `character-toy-to-game.md`, `style-screen-alpha.md`, ADR 0014, UI's read of the first cut (`docs/ui/character-editor-read.md`) and Legal's RL-405.
+Orb's stand-in, second cut, 18 December 2026, for the EP and UI. **A proposal: nothing here is built, ruled or approved.** Made with AI assistance. Read, not run: the character preview as committed (`prototype/character-toy/`, sitting 11), the designer friend's fifteen points, `character-toy-to-game.md`, `style-screen-alpha.md`, ADR 0014, UI's read of the first cut (`docs/ui/character-editor-read.md`), Legal's RL-405 and Game Design's rulings of 18 December, section 7.
 
 **Why now.** On 17 December Orb asked for the preview to be built out "so we know what to do in the game's editor". This page is what the preview has shown working, written as requirements UI can build against. **Whether the editor is in the alpha or after is Orb's to say, and Orb hasn't.** The team's standing plan is after.
 
@@ -33,7 +33,7 @@ UI's other finding stands above all six: **the long pole is not UI's.** A fighte
 | 1.2 | **A part's controls open beside that part.** Cards stand in a column each side of the fighter. In the preview: hair, outfit and legs to the left; face, body, and stance and title to the right | Shown |
 | 1.3 | **One card is open at a time.** Every other card is folded to one line that says what is chosen, in words, with a swatch beside a colour's name | Shown (84 states) |
 | 1.4 | **A thin line joins each card to a point beside its part.** Beside, never on: nothing is drawn over the fighter. The point moves out past wide hair and follows the fighter as a transformation makes them bigger | Shown (72 line ends tried against 240 heads of hair) |
-| 1.5 | **A middle column under the fighter** holds the row of transformation levels, the switch between the fighter and their beam and blast, which fighter is on show, and the backdrop | Shown for the first two; the other two are the Style page's |
+| 1.5 | **A middle column under the fighter** holds the row of transformation levels, the switch between the fighter and their beam and blast, a row to see the look on each fighter, and the backdrop. **The fighter on show is the one the player will wear:** opened from Set up the match, the fighter just picked; from the main menu, the fighter that player last played | Shown for the first two; the rest are the Style page's and Game Design's ruling of 18 December |
 | 1.6 | **Picking a level shows the fighter at that level.** Where a part can be dressed level by level (hair, later), the level picked is the one being dressed. For the energy look in the first cut the level row only previews: the game applies its own step to every look | Shown for hair |
 | 1.7 | **The switch between fighter and beam and blast** is short and eased, and a hard cut when the player has asked for less motion | Shown |
 | 1.8 | **The figures and the build are a button away, not always on screen** | Shown |
@@ -76,13 +76,13 @@ All New, and my proposal for Controls and UI to correct. UI's read found most of
 
 | # | Requirement | Mark |
 | ---: | :--- | :--- |
-| 4.1 | **The first cut saves looks, not fighters:** the Style page's eight looks, numbered 1 to 8, and which one each player wears. A look belongs to the player and is worn on whichever fighter they pick | The Style page's |
+| 4.1 | **The first cut saves looks, not fighters.** Looks and made fighters are two separate saves, eight of each to start (Game Design, 18 December). A look is the energy look a player wears on any fighter: eight slots numbered 1 to 8, and which one each player wears. A made fighter comes with the build, after the alpha, and keeps its own copy of its look, so changing a saved look never changes a made fighter | Game Design's ruling |
 | 4.2 | **Every change is written to the look being edited as it is made.** One row, "As it was when you came in", puts that look back the way it was when the screen opened. It is the answer to an experiment gone wrong that Back one step can't reach | New |
 | 4.3 | **What is earned sits in the campaign's save, never in the look.** In the alpha everything is open ("All unlocked for alpha", Orb, 28 November) | Shown for the split |
 | 4.4 | **A made fighter, look and build in one record, sent to a friend as a file** | Later. The preview does it; the Style page leaves sharing out of the alpha |
 | 4.5 | **No typed name in version one.** A title is picked from the screened list. A typed name can come later on Legal's conditions in RL-405 (kept on the player's own PC, never in a file that travels, never on another player's screen) | Legal's ruling |
 | 4.6 | **The editor is reached from the main menu and from Set up the match,** and returns to where it was opened from | New |
-| 4.7 | **Two players wearing the same look:** the second is drawn with its first two colours swapped, so the screen never shows two identical fighters. Nothing is refused | Game Design's, 9 December |
+| 4.7 | **Player two on one PC** picks any fighter and any of this PC's saved looks, player one's included, or that fighter's own default. If both wear the same look, player two's is drawn with its first two colours swapped, so the screen never shows two identical fighters. Nothing is refused | Game Design's ruling |
 
 ## 5. Rules it inherits
 
@@ -96,7 +96,7 @@ All New, and my proposal for Controls and UI to correct. UI's read found most of
 
 | Stage | What | Waits on |
 | :--- | :--- | :--- |
-| **A0** | **The frame with a plain stand-in figure.** The three columns, the folded and open cards, the energy card's second level, the foot hints and the whole pad walk, on UI's own demo feed behind a switch. No fighter | Nothing. It is UI's alone, and it is where the six clashes above get tested |
+| **A0** | **The frame with a plain stand-in figure,** a build step that never ships. The three columns, the folded and open cards, the energy card's second level, the foot hints and the whole pad walk, on UI's own demo feed behind a switch. No fighter | Nothing. It is UI's alone, and it is where the six clashes above get tested |
 | **A** | **The same frame round a real fighter:** standing powered up outside a match, idling, with a point beside each part. This is the Style screen in this layout, on the look data already behind its switch | **Rendering, Animation, VFX and Camera, for the fighter in a menu.** That is the long pole. Also Orb's word that the glow is a keeper |
 | **A+** | Turning the fighter round | The same four, after A |
 | **B** | Hair by level, on one fighter first | Art's and Animation's first hair pieces; Orb's word on whether a transformation changes the body |
@@ -115,8 +115,6 @@ If Orb wants an editor in the alpha, I think stages A0 and A are what that can h
 | The clear width the fighter keeps before the cards fold to one column | UI |
 | A fighter in a menu, and a point beside each part each frame | Rendering and Animation |
 | Which of a layer's ranges are worth having in sight | VFX |
-| How many made fighters a player keeps, once made fighters exist | Game Design. Not a stage A question: stage A keeps eight looks |
-| May player two wear one of player one's saved looks in a quick fight? | Game Design |
 
 ## 8. What the preview has not tried
 
