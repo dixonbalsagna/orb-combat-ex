@@ -1,0 +1,206 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index b54569373..3bf95459c 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1205,6 +1205,8 @@ static func _showSample(S: SimState) -> void:
+ 
+ ## The rest swing's lens picks (section 4.1): for each landmark in sight from the pivot, the size between lo and hi either way that ends with
+ ## it nearest straight behind the fight, if that's inside the lens: scored by rest.swing.lens (not yet shown, its kind, how near the middle).
++## The rest takes only a pick whose landmark the run hasn't shown (section 8.2): one already shown lifts nothing, and with no unshown one in
++## reach today's score runs, where variety's costs reach every size.
+ static var lensBlindForTests: bool = false   # tests only (horde_check T32): no landmark in reach, as on a seed with nothing in sight
+ 
+ 
+@@ -1259,6 +1261,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 	var last: bool = _g(S, W_LAST) > 0
+ 	if lensOn():
+ 		for e in _lensPicks(S, A, pv, float(c.minDeg), cap):   # section 4.1: a size that ends with a landmark in the lens; variety's soft costs choose among them
++			if S.hordeOn and DirHorde.shown(S, int(e.id)):
++				continue   # section 8.2: a landmark already shown lifts nothing (today's score counts it as it counts any skyline)
+ 			var v: float = 0.0
+ 			if last and absf(absf(float(e.turn)) - float(_g(S, W_SIZE))) < float(c.sizeBand):
+ 				v -= float(c.sameSize)
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index c68bceb70..77f0ec17d 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -4682,6 +4682,8 @@ func _t30() -> void:
+ 	var rc: Dictionary = SimHorde.data().rest.swing
+ 	var keep: bool = bool(rc.enabled)
+ 	var all: Array = []
++	var free: Array = []   # the sizes of the rests that took no unshown landmark (section 8.1)
++	var took: Dictionary = {"unshown": 0, "shown": 0, "score": 0}
+ 	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the three seeds on
+ 	var offS: Array = [0, 0, 0]
+ 	for sd in [7, 11, 23]:
+@@ -4689,23 +4691,25 @@ func _t30() -> void:
+ 		var r: Dictionary = _t30run(sd, {}, 99)
+ 		onS = [int(onS[0]) + int(r.cells), int(onS[1]) + int(r.biomes), int(onS[2]) + int(r.len)]
+ 		var sizes: Array = []
++		var kinds: Array = []   # what each took: u an unshown landmark, s a shown one, t today's score
+ 		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1)
+ 		for w in r.swings:
+ 			sizes.append(float(w[1]))
+ 			all.append(float(w[1]))
++			took[String(w[3])] += 1
++			kinds.append({"unshown": "u", "shown": "s", "score": "t"}[String(w[3])])
++			if String(w[3]) != "unshown":
++				free.append(float(w[1]))
+ 		ok(once and sizes.all(func(d): return absf(d) >= 45.0 - 0.01 and absf(d) <= 135.0 + 0.01) and (r.bad as Array).is_empty(),
+-			"T30 seed %d: %d rests, swings in each %s, sizes %s; none before a flight ended or later than 2 s before the next wave, every one on the player (%s)" % [sd, int(r.rests), str(r.perRest), str(sizes.map(func(d): return int(round(d)))), str((r.bad as Array).slice(0, 3))])
+-	var most: int = 0
+-	for lo in range(-135, 136):
+-		var n: int = 0
+-		for d in all:
+-			n += 1 if absf(float(d)) >= float(lo) and absf(float(d)) < float(lo) + 30.0 else 0
+-		most = maxi(most, n)
++			"T30 seed %d: %d rests, swings in each %s, sizes %s (took %s); none before a flight ended or later than 2 s before the next wave, every one on the player (%s)" % [sd, int(r.rests), str(r.perRest), str(sizes.map(func(d): return int(round(d)))), "".join(PackedStringArray(kinds)), str((r.bad as Array).slice(0, 3))])
++	var most: int = _t30most(free)
++	var mostAll: int = _t30most(all)
+ 	var right: int = 0
+ 	for d in all:
+ 		right += 1 if float(d) > 0.0 else 0
+ 	var share: float = float(right) / maxf(1.0, float(all.size()))
+-	ok(all.size() > 0 and most * 2 <= all.size() and share <= 0.65 and share >= 0.35, "T30 the batch: %d swings, at most %d in any 30 degrees (half %d); %d%% one way" % [all.size(), most, all.size() / 2, int(round(100.0 * share))])
++	ok(all.size() > 0 and most * 2 <= free.size() and share <= 0.65 and share >= 0.35, "T30 the batch (section 8.1): %d swings, %d took an unshown landmark; of the other %d (%d kept a shown one, %d today's score), at most %d in any 30 degrees (half %d); over all, %d%% one way" % [all.size(), int(took.unshown), free.size(), int(took.shown), int(took.score), most, free.size() / 2, int(round(100.0 * share))])
++	print("T30 read (not judged): over all %d swings, at most %d in any 30 degrees; %d took an unshown landmark" % [all.size(), mostAll, int(took.unshown)])
+ 	rc["enabled"] = false
+ 	var offN: int = 0
+ 	for sd in [7, 11, 23]:
+@@ -4788,8 +4792,19 @@ func _viewRead(r: Dictionary) -> Dictionary:
+ 	return out
+ 
+ 
++## The most of these sizes within any 30 degrees (by size, either side).
++func _t30most(sz: Array) -> int:
++	var most: int = 0
++	for lo in range(-135, 136):
++		var n: int = 0
++		for d in sz:
++			n += 1 if absf(float(d)) >= float(lo) and absf(float(d)) < float(lo) + 30.0 else 0
++		most = maxi(most, n)
++	return most
++
++
+ ## A run alone with the hunter (the seat kept up), to its end or to `maxRests` rests ended: its rests, each rest's swings, every rest swing as
+-## [tick, degrees, its end tick], what broke the rules, the biomes under the player (one read a second), and its length in ticks.
++## [tick, degrees, its end tick, what it took: "unshown" (a lens pick of a landmark not yet shown), "shown" (one already shown), "score"], what broke the rules, the biomes under the player (one read a second), and its length in ticks.
+ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
+ 	var S: SimState = _horde(seed, false, more)
+ 	var P = S.fighters[0]
+@@ -4832,9 +4847,12 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
+ 						r.bad.append(["a flight going", S.tick, k])
+ 				if absf(SimWrap.sdx(float(e.x), P.x)) > 1.0:
+ 					r.bad.append(["pivot off the player", S.tick, float(e.x), P.x])
+-				open = [S.tick, float(e.amount), -1]
++				open = [S.tick, float(e.amount), -1, "score"]
+ 				r.swings.append(open)
+ 				if DirSwing.lensOn():
++					for pk in DirSwing._lensPicks(S, P, float(e.x), float(rcs.minDeg), float(rcs.maxDeg)):   # the size it took is a pick's, of that landmark
++						if String(e.text) == "%s#%d" % [String(pk.kind), int(pk.id)] and absf(float(pk.turn) - float(e.amount)) < 0.01:
++							open[3] = "shown" if DirHorde.shown(S, int(pk.id)) else "unshown"
+ 					# section 4.2's record of the rest: what a size from minDeg to maxDeg could have ended with in the lens (the swing's own lens
+ 					# picks, read on its tick), which of those the run hadn't shown, and (at its end) what the lens holds
+ 					var could: Array = []
+@@ -5396,11 +5414,11 @@ func _t32() -> void:
+ 	for k in range(int(SimConst.W / DirBands.BH)):
+ 		A.x = SimWrap.wrap(float(k) * DirBands.BH)
+ 		A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
+-		picks = DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg))
++		picks = DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg)).filter(func(e): return not DirHorde.shown(S, int(e.id)))
+ 		if not picks.is_empty():
+ 			pickAt = A.x
+ 			break
+-	ok(not picks.is_empty(), "T32: a spot where a rest swing size can end with a landmark in the lens (%s)" % str(picks.slice(0, 2)))
++	ok(not picks.is_empty(), "T32: a spot where a rest swing size can end with an unshown landmark in the lens (%s)" % str(picks.slice(0, 2)))
+ 	if picks.is_empty():
+ 		SimCore.dispose(S)
+ 		return
+@@ -5427,6 +5445,7 @@ func _t32() -> void:
+ 	ok(absf(un - sh - float(rc.lens.unshown)) < 0.01, "T32: the same %s once shown scores %.2f less (%.2f, then %.2f)" % [String(best.kind), float(rc.lens.unshown), un, sh])
+ 	var off: Dictionary = _t32rest(S, A, 0)
+ 	ok(bool(off.asked), "T32: with the lens off the rest swing still turns by today's score (%.1f deg)" % float(off.deg))
++	_t32kept()
+ 	DirSwing.lensBlindForTests = true   # (on the small planet every spot has some landmark a size could show: nothing in reach is staged)
+ 	var a1: Dictionary = _t32rest(S, A, 1)
+ 	var a0: Dictionary = _t32rest(S, A, 0)
+@@ -5437,6 +5456,79 @@ func _t32() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## Section 8.2's row: a city already shown sits where a 45-degree turn keeps it in the lens, every other landmark in reach is shown, and the
++## last rest turned 45 degrees that way. The rest's size is today's score's, variety's costs and all: the same as with no landmark in reach
++## (lensBlindForTests). The staging: with the city unshown, the rest takes its 45. Staged with the sight cap off (tip.sightD 0), as T31 is,
++## on T33's planets in turn (medium first) until one has such a city: seed 7's small planet has none.
++func _t32kept() -> void:
++	var tc: Dictionary = SimHorde.data().tip
++	var cap = tc.get("sightD", 0.0)
++	tc["sightD"] = 0.0
++	DirSwing.setLensForce(1)   # (the shown list is kept, its slots sized, while the lens is on)
++	var rc: Dictionary = SimHorde.data().rest.swing
++	var lo: float = float(rc.minDeg)
++	var got: Array = []
++	for st in T33_STAGES:
++		var S: SimState = _horde(7, false, {"planetSize": String(st[0]), "planet": int(st[1]), "aiLevel": "medium"})
++		var A = S.fighters[0]
++		_t31live(S, 400)
++		var city = _t32city(S, A, lo, float(rc.maxDeg))
++		if city != null:
++			got = [S, A, city, "%s planet %d" % [String(st[0]), int(st[1])]]
++			break
++		SimCore.dispose(S)
++	ok(not got.is_empty(), "T32 (section 8.2): a spot where a %.0f-degree turn keeps a city in the lens (%s)" % [lo, str(got.slice(2))])
++	if not got.is_empty():
++		_t32keptStaged(got[0], got[1], got[2], lo)
++		SimCore.dispose(got[0])
++	tc["sightD"] = cap
++
++
++## The first spot on the ring, in 1 bh steps, where a lo-degree turn keeps a city in the lens: its pick, the seat left there; null for none.
++func _t32city(S: SimState, A, lo: float, hi: float):
++	for k in range(int(SimConst.W / DirBands.BH)):
++		A.x = SimWrap.wrap(float(k) * DirBands.BH)
++		A.y = SimFighter.floorFor(S, A, A.x, A.z) + 200.0
++		for e in DirSwing._lensPicks(S, A, float(A.x), lo, hi):
++			if String(e.kind) == "city" and absf(absf(float(e.turn)) - lo) < 0.01:
++				return e
++	return null
++
++
++func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
++	for L in DirSwing.inSight(S, DirSwing._frame(S, float(A.x)).M, maxf(0.0, float(A.y))):
++		DirHorde.setShown(S, int(L.id))
++	var side: int = 1 if float(city.turn) > 0.0 else -1
++	var kept: Dictionary = _t32after(S, A, lo, side)
++	DirSwing.lensBlindForTests = true
++	var score: Dictionary = _t32after(S, A, lo, side)
++	DirSwing.lensBlindForTests = false
++	DirHorde._setBit(S, DirHorde.T_SHOWN, int(city.id), false)
++	var fresh: Dictionary = _t32after(S, A, lo, side)
++	DirHorde.setShown(S, int(city.id))
++	ok(bool(kept.asked) and absf(float(kept.deg) - float(score.deg)) < 0.01 and absf(float(fresh.deg) - float(city.turn)) < 0.01,
++		"T32 (section 8.2): the city %d already shown, a %.0f-degree turn would keep it in the lens, the last rest %.0f that way: this rest turns %.1f, today's score's %.1f; unshown, it takes the city's %.1f (%.1f)" % [int(city.id), lo, lo * side, float(kept.deg), float(score.deg), float(city.turn), float(fresh.deg)])
++
++
++## A rest swing asked as _t32rest does (the lens on), after a last rest of `size` degrees to `side`, long since run.
++func _t32after(S: SimState, A, size: float, side: int) -> Dictionary:
++	DirSwing.setLensForce(1)
++	S.swing.active = false
++	DirSwing._s(S, DirSwing.W_LAST, 1)
++	DirSwing._s(S, DirSwing.W_SIZE, int(round(size)))
++	DirSwing._s(S, DirSwing.W_SIDE, side)
++	S.out.fx.clear()
++	DirSwing.atRest(S, 600, 600)
++	var deg: float = NAN
++	for e in S.out.fx:
++		if e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "rest":
++			deg = float(e.amount)
++	var asked: bool = S.swing.active
++	S.out.fx.clear()
++	S.swing.active = false
++	return {"asked": asked, "deg": deg}
++
++
+ ## T33 (Game Design, rulings-2026-12-15.md section 6.1): until World's sight matches the picture, every reader of the shown list counts the
+ ## landmarks within tip.sightD of the player only. An unshown city in sight about 8,000 units out isn't marked shown from the lens, isn't
+ ## named by the view read, gets no tip toward it and no rest swing to it. Each part is staged where, with the cap off (sightD 0), the same

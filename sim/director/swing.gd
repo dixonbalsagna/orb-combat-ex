@@ -1205,6 +1205,8 @@ static func _showSample(S: SimState) -> void:
 
 ## The rest swing's lens picks (section 4.1): for each landmark in sight from the pivot, the size between lo and hi either way that ends with
 ## it nearest straight behind the fight, if that's inside the lens: scored by rest.swing.lens (not yet shown, its kind, how near the middle).
+## The rest takes only a pick whose landmark the run hasn't shown (section 8.2): one already shown lifts nothing, and with no unshown one in
+## reach today's score runs, where variety's costs reach every size.
 static var lensBlindForTests: bool = false   # tests only (horde_check T32): no landmark in reach, as on a seed with nothing in sight
 
 
@@ -1259,6 +1261,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 	var last: bool = _g(S, W_LAST) > 0
 	if lensOn():
 		for e in _lensPicks(S, A, pv, float(c.minDeg), cap):   # section 4.1: a size that ends with a landmark in the lens; variety's soft costs choose among them
+			if S.hordeOn and DirHorde.shown(S, int(e.id)):
+				continue   # section 8.2: a landmark already shown lifts nothing (today's score counts it as it counts any skyline)
 			var v: float = 0.0
 			if last and absf(absf(float(e.turn)) - float(_g(S, W_SIZE))) < float(c.sizeBand):
 				v -= float(c.sameSize)
