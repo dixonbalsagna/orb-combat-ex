@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View Toy</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #17191d; color: #e6e8ec; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  #top h1 { font-size: 20px; margin: 0; }
+  #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+  #stageWrap { position: sticky; top: 8px; }
+  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; cursor: crosshair; touch-action: none; }
+  #say { font-size: 14px; color: #aeb4bd; margin: 6px 2px 0; min-height: 21px; }
+  #side { display: grid; gap: 12px; }
+  fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; }
+  legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; font-size: 15px; color: #e6e8ec; background: #262a31; border: 1px solid #454b55; border-radius: 5px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #2f343c; }
+  button[aria-pressed="true"] { background: #e6e8ec; color: #15171a; border-color: #e6e8ec; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  label.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; padding: 3px 0; }
+  label.ck input { margin-top: 4px; width: 16px; height: 16px; }
+  label.sl { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 8px; font-size: 15px; padding: 2px 0; }
+  input[type=range] { width: 100%; }
+  .hint { font-size: 14px; color: #aeb4bd; margin: 6px 0 0; }
+  details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
+  #rules li { margin: 0 0 6px; }
+  @media (max-width: 1040px) { #app { grid-template-columns: 1fr; } #stageWrap { position: static; } }
+</style>
+</head>
+<body>
+<noscript>The View Toy is not running yet: this page needs script. Open the file itself in Chrome, Edge or Firefox by double-click. It is a prototype made with AI assistance, it loads nothing and sends nothing.</noscript>
+<div id="top">
+  <h1>View Toy</h1>
+  <p>Made with AI assistance (Claude). A prototype for the team; not for a public page.</p>
+</div>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="c" width="960" height="540" aria-label="The view. Drag up to fly up and down to come down; drag sideways to fly along the ground."></canvas>
+    <p id="say" aria-live="polite"></p>
+  </div>
+  <div id="side">
+    <fieldset>
+      <legend>The camera</legend>
+      <div class="row" id="ways"></div>
+      <p class="hint" id="wayNote"></p>
+      <div id="ownBox" hidden>
+        <label class="sl" style="margin-top:6px">Most it tips <input type="range" id="rCap" min="0" max="45" step="0.5" value="30"></label>
+        <label class="sl">Lens up high <input type="range" id="rLens" min="30" max="60" step="1" value="30"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>How much ground the tilt keeps</legend>
+      <div class="row" id="holds"></div>
+    </fieldset>
+    <fieldset>
+      <legend>How high you are</legend>
+      <div class="row" id="heights"></div>
+      <label class="sl" style="margin-top:6px">Height <input type="range" id="rHigh" min="0" max="120" step="0.5" value="0"></label>
+      <div class="row" style="margin-top:8px">
+        <button id="bUp">Fly up</button>
+        <button id="bDown">Come down</button>
+      </div>
+      <p class="hint">Drag the picture up to fly up, down to come down, sideways to fly along the ground.</p>
+      <label class="ck"><input type="checkbox" id="kEase" checked> The tilt eases as in the game, so it lags a fast climb</label>
+    </fieldset>
+    <fieldset>
+      <legend>The planet</legend>
+      <div class="row" id="planets"></div>
+    </fieldset>
+    <fieldset>
+      <legend>To show or hide</legend>
+      <label class="ck"><input type="checkbox" id="kClouds" checked> Clouds</label>
+      <label class="ck"><input type="checkbox" id="kPost" checked> A post one fighter tall, where your fighter would be</label>
+    </fieldset>
+    <details id="rulesBox">
+      <summary>The numbers behind this</summary>
+      <ol id="rules"></ol>
+    </details>
+  </div>
+</div>
+<script id="engine">
+/* View Toy engine. Pure functions: no page, no clock, no random numbers.
+   A true globe with a made-up landscape on it, seen by the game's camera as Camera's height-tilt page describes it
+   (docs/camera/height-tilt-plan.md): a 30-degree lens, 1,166 units in front of the fighter, the fighter at 0.55 of the height. */
+var VT = (function () {
+  'use strict';
+  function hash3(a, b, c) {
+    var h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b1);
+    h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function h01(a, b, c) { return hash3(a, b, c) / 4294967296; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function sstep(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function vnoise1(u, seed) {
+    var i = Math.floor(u), f = u - i; f = f * f * (3 - 2 * f);
+    var a = h01(i, 0, seed), b = h01(i + 1, 0, seed);
+    return a + (b - a) * f;
+  }
+  function vnoise2(x, z, seed) {
+    var i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+    fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+    var a = h01(i, j, seed), b = h01(i + 1, j, seed), c = h01(i, j + 1, seed), d = h01(i + 1, j + 1, seed);
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+  }
+  function rgb(s) { return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]; }
+  var RAD = Math.PI / 180;
+
+  /* ---------- the camera's numbers (Camera's), and the look's (Art's) ---------- */
+  var RULES = {
+    bodyHeight: 75,
+    lens: 30,                 /* degrees, top to bottom */
+    distance: 1166,           /* units from the camera to the fighter */
+    place: { stand: 0.7, climb: 0.55, from: 1, to: 6 },   /* where the fighter sits, of the height from the top: standing, and climbing (between these body heights) */
+    planets: { small: 13038, standard: 24446 },
+    hold: [0.8, 0.85, 0.9],   /* where the tilt holds the horizon, of the height from the top */
+    caps: [12, 15, 22.5],
+    rate: { down: 4, back: 12, follow: 0.8 },   /* degrees a second tipping down and coming back; seconds the height is smoothed over */
+    wide: { lens: 45, from: 8, to: 30 },        /* the wider lens comes in between these body heights */
+    climb: 20,                /* body heights a second, a cruising climb */
+    top: 120,                 /* the highest the toy flies, body heights */
+    cloudAt: 2700,            /* units over the ground: 36 body heights */
+    haze: [[750, 0.12], [2000, 0.28], [5000, 0.48], [12000, 0.7]],
+    light: [-0.5, 0.8, -0.3], slopeLit: 0.93, slopeShade: 0.68,
+    heights: { city: 1290, town: 900, house: [180, 300], peak: [600, 1500] },
+    approaches: [
+      { id: 'level', name: 'Level', note: 'no tilt: the picture before 17 December', cap: 0, wide: 0 },
+      { id: 't12', name: 'Tilt to 12', note: 'the gentlest step of the dial', cap: 12, wide: 0 },
+      { id: 't15', name: 'Tilt to 15', note: 'where your copy starts', cap: 15, wide: 0 },
+      { id: 't22', name: 'Tilt to 22.5', note: 'the steepest step of the dial', cap: 22.5, wide: 0 },
+      { id: 'wide', name: 'Tilt to 15, wider lens up high', note: 'not built in the game; the fighter shrinks to about two thirds', cap: 15, wide: 1 }
+    ]
+  };
+  var TOP = 1650;   /* nothing on the land is taller than this */
+  function placeAt(height) { var P = RULES.place; return P.stand + (P.climb - P.stand) * sstep(P.from, P.to, height / RULES.bodyHeight); }
+
+  /* ---------- the land: a height and a kind for every place (flat units along and across the ring) ---------- */
+  var LH = 0, LK = 0, LB = 0, LS = 0, LC = 0;   /* height; kind; building part (0 none, 1 street, 2 roof); near a town; coast/sea depth */
+  var K_SEA = 0, K_BEACH = 1, K_PLAIN = 2, K_FOREST = 3, K_SAND = 4, K_ROCK = 5, K_SNOW = 6, K_CITY = 7, K_TOWN = 8;
+  var SITE = 4200, siteCache = new Map();
+  function site(i, j) {   /* the town or city of one cell of the land, if it has one */
+    var key = (i + 2048) * 4096 + (j + 2048), s = siteCache.get(key);
+    if (s !== undefined) return s;
+    var h = hash3(i, j, 911), kind = 0;
+    if (i === 0 && j === 0) kind = K_CITY;
+    else if (j >= 0 && j <= 1) { var q = (h & 255) / 255; kind = q < 0.26 ? K_CITY : q < 0.7 ? K_TOWN : 0; }
+    if (!kind) { siteCache.set(key, null); return null; }
+    var x = (i + 0.3 + 0.4 * ((h >>> 8) & 255) / 255) * SITE, z = 1500 + (j + 0.32 + 0.36 * ((h >>> 16) & 255) / 255) * SITE * 0.62;
+    if (i === 0 && j === 0) { x = 820; z = 3250; }
+    s = { x: x, z: z, R: kind === K_CITY ? 640 : 300, kind: kind, base: 0, ok: 1, seed: h };
+    siteCache.set(key, s);
+    base(x, z); s.base = LH; if (LK === K_SEA || LH > 260) s.ok = 0;
+    return s;
+  }
+  var WANT = 1;   /* 0 while a ray is only asking how high the land is */
+  function base(x, z) {   /* the land without its towns */
+    var flat = z <= 600 ? 0 : sstep(600, 2600, z), L = 1, cont = 1;
+    var near = 1 - Math.sqrt(x * x + (z - 1500) * (z - 1500)) / 12000;
+    LB = 0; LS = 0;
+    if (near < 0.5 || x < -5200) {
+      cont = 0.7 * vnoise2(x / 9000, z / 9000, 11) + 0.3 * vnoise2(x / 3300, z / 3300, 12);
+      if (near > cont) cont = near;
+      if (x < -5200) cont -= 0.55 * clamp((-x - 5200) / 2600, 0, 1) * clamp((9000 + x) / 2600, 0, 1);
+      L = sstep(0.36, 0.43, cont);
+    }
+    LC = cont;
+    if (L <= 0) { LH = 0; LK = K_SEA; return; }
+    var h = 15;
+    if (flat > 0) {
+      var ridgeLine = 6300 + 700 * (2 * vnoise1(x / 2600, 21) - 1);
+      var M = clamp(1 - Math.abs(z - ridgeLine) / 1300, 0, 1);
+      if (M > 0) M *= 0.55 + 0.45 * vnoise1(x / 1900, 22);
+      var M2 = sstep(0.62, 0.8, vnoise2(x / 8000 + 3.3, z / 8000, 23)) * sstep(6000, 10000, Math.abs(x) + Math.abs(z - 2000) * 0.6), mh = 0;
+      if (M > 0 || M2 > 0) { var rn = 1 - Math.abs(2 * vnoise2(x / 1150, z / 1150, 24) - 1); mh = M * (260 + 1180 * rn * rn) + M2 * 1050 * rn * rn; }
+      h += (130 * vnoise2(x / 1500, z / 1500, 25) + mh) * flat;
+    }
+    h *= L;
+    LH = h;
+    if (L < 0.3) { LK = K_BEACH; return; }
+    if (h > 400) {
+      if (WANT && h > 640 + 120 * vnoise2(x / 700, z / 700, 26)) { LK = K_SNOW; return; }
+      LK = K_ROCK; return;
+    }
+    if (vnoise2(x / 1700, z / 1700, 28) > 0.6 && z > 900) { LK = K_FOREST; LH = h + 26; return; }
+    if (WANT && vnoise2(x / 6000 + 7, z / 6000, 27) > 0.66) { LK = K_SAND; return; }
+    LK = K_PLAIN;
+  }
+  function land(x, z) {
+    var i = Math.floor(x / SITE), j = Math.floor((z - 1500) / (SITE * 0.62)), once;
+    for (once = 0; once < 1; once++) {   /* a town never reaches past its own cell of the land, so one look is enough */
+      var s = site(i, j);
+      if (!s || !s.ok) continue;
+      var u = x - s.x, v = z - s.z, d2 = u * u + v * v, R = s.R;
+      if (d2 > (R + 140) * (R + 140)) continue;
+      LS = 1;
+      if (d2 > R * R) { base(x, z); LS = 1; return; }
+      var d = Math.sqrt(d2), cell = s.kind === K_CITY ? 190 : 120;
+      var gi = Math.floor(u / cell), gj = Math.floor(v / cell), bh = hash3(gi, gj, s.seed);
+      var cu = u - (gi + 0.5) * cell, cv = v - (gj + 0.5) * cell;
+      LC = 1; LK = s.kind; LH = s.base; LB = 1;
+      var half = cell * (0.3 + 0.1 * ((bh >>> 8) & 255) / 255);
+      if ((bh & 255) / 255 < (s.kind === K_CITY ? 0.78 : 0.6) && Math.abs(cu) < half && Math.abs(cv) < half) {
+        var q = ((bh >>> 16) & 255) / 255, tall;
+        if (s.kind === K_CITY) {
+          tall = 140 + (RULES.heights.city - 140) * Math.pow(q, 2.4) * Math.pow(1 - d / R, 0.7);
+          if (gi === 0 && gj === 0) tall = RULES.heights.city;
+        } else {
+          tall = RULES.heights.house[0] + (RULES.heights.house[1] - RULES.heights.house[0]) * q;
+          if (gi === 0 && gj === 0) { tall = Math.abs(cu) < 30 && Math.abs(cv) < 30 ? RULES.heights.town : tall; }
+        }
+        LH = s.base + tall; LB = 2;
+      }
+      return;
+    }
+    base(x, z);
+  }
+
+  var BCELL = 2000, boundCache = new Map(), lastBi = 1e9, lastBj = 1e9, lastB = 0;
+  function bound(ci, cj) {
+    if (ci === lastBi && cj === lastBj) return lastB;
+    var key = (ci + 4096) * 8192 + (cj + 4096), v = boundCache.get(key);
+    if (v === undefined) {
+      var x0 = ci * BCELL - 1000, z0 = cj * BCELL - 1000, m = 0, a, b2, keep = WANT;
+      WANT = 0;
+      for (b2 = 0; b2 <= 16; b2++) for (a = 0; a <= 16; a++) { base(x0 + a * 250, z0 + b2 * 250); if (LH > m) m = LH; }
+      WANT = keep;
+      v = m * 1.2 + 60;
+      var i0 = Math.floor((x0 - 800) / SITE), i1 = Math.floor((x0 + 4800) / SITE), j0 = Math.floor((z0 - 800 - 1500) / (SITE * 0.62)), j1 = Math.floor((z0 + 4800 - 1500) / (SITE * 0.62)), i, j;
+      for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+        var st = site(i, j);
+        if (st && st.ok && st.x > x0 - st.R && st.x < x0 + 4000 + st.R && st.z > z0 - st.R && st.z < z0 + 4000 + st.R) {
+          var top = st.base + (st.kind === K_CITY ? RULES.heights.city : RULES.heights.town) + 10; if (top > v) v = top;
+        }
+      }
+      boundCache.set(key, v);
+    }
+    lastBi = ci; lastBj = cj; lastB = v;
+    return v;
+  }
+
+  /* ---------- colours ---------- */
+  var C = {
+    sea: [rgb('#3f6f9c'), rgb('#356088'), rgb('#2c5279')], foam: rgb('#dfeef5'), beach: rgb('#d9c48f'),
+    plain: [rgb('#7f9a4f'), rgb('#8ba658'), rgb('#b9ad63'), rgb('#74904a')], hedge: rgb('#5d7740'), tree: rgb('#4c6b3a'),
+    forest: [rgb('#4f6f3d'), rgb('#456338'), rgb('#587a45')], sand: [rgb('#d6bb85'), rgb('#cdb07a')],
+    rock: [rgb('#867f72'), rgb('#7a7367')], snow: rgb('#e6eef2'),
+    city: { lit: rgb('#586078'), shade: rgb('#363c52'), roof: rgb('#2a2e40'), street: rgb('#7d8089'), line: rgb('#666972') },
+    town: { lit: rgb('#6a5a58'), shade: rgb('#463c44'), roof: rgb('#33303e'), street: rgb('#8a7f6a'), line: rgb('#75694f') },
+    sky: [rgb('#c6deee'), rgb('#aacde6'), rgb('#8fb9da'), rgb('#6f9fcb')], space: rgb('#22355c'),
+    warm: rgb('#fff4dc'), cool: rgb('#171a30'), cloudTop: rgb('#f4f8fb'), cloudUnder: rgb('#dde6ee')
+  };
+  var LIGHT = (function () { var a = RULES.light, l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); return [a[0] / l, a[1] / l, a[2] / l]; })();
+  var vE = 0, vIa = 0, vF1 = 0;
+  function voro(x, z, c, seed) {
+    var gx = Math.floor(x / c), gz = Math.floor(z / c), best = 1e30, sec = 1e30, i, j;
+    for (j = -1; j <= 1; j++) for (i = -1; i <= 1; i++) {
+      var cx = gx + i, cz = gz + j, h = hash3(cx, cz, seed);
+      var px = (cx + 0.15 + 0.7 * ((h & 0xffff) / 65536)) * c, pz = (cz + 0.15 + 0.7 * ((h >>> 16) / 65536)) * c;
+      var d = (px - x) * (px - x) + (pz - z) * (pz - z);
+      if (d < best) { sec = best; best = d; vIa = h; } else if (d < sec) sec = d;
+    }
+    vF1 = Math.sqrt(best); vE = (Math.sqrt(sec) - vF1) * 0.5;
+  }
+  var OUT = [0, 0, 0];
+  /* the colour of a place. px: how many units one pixel covers there (details smaller than a pixel are left out) */
+  function colour(x, z, dist, px, gdist) {
+    WANT = 1;
+    land(x, z);
+    var h = LH, kind = LK, part = LB, cont = LC, e = Math.max(3, px * 0.75);
+    land(x + e, z); var hx = (LH - h) / e;
+    land(x, z + e); var hz = (LH - h) / e;
+    var steep = hx * hx + hz * hz, nl = Math.sqrt(steep + 1);
+    var score = (-hx * LIGHT[0] + LIGHT[1] - hz * LIGHT[2]) / nl;
+    var c, r, g, b, step = 1;
+    if (kind === K_SEA) {
+      c = cont > 0.33 ? C.sea[0] : cont > 0.27 ? C.sea[1] : C.sea[2];
+      if (cont > 0.35 && px < 60) c = C.foam;
+    } else if (kind === K_CITY || kind === K_TOWN) {
+      var P = kind === K_CITY ? C.city : C.town;
+      if (steep > 4) { c = (-hx * LIGHT[0] - hz * LIGHT[2]) > 0 ? P.lit : P.shade; step = 0; }
+      else if (part === 2) { c = P.roof; step = 0; }
+      else { c = P.street; step = 0; }
+    } else if (steep > 4) {
+      c = C.rock[1];
+    } else if (kind === K_BEACH) c = C.beach;
+    else if (kind === K_SNOW) c = C.snow;
+    else if (kind === K_ROCK) c = C.rock[(hash3(Math.floor(x / 260), Math.floor(z / 260), 31) & 1)];
+    else if (kind === K_SAND) c = C.sand[(Math.floor((x * 0.8 + z * 0.6) / 420) & 1)];
+    else if (kind === K_FOREST) {
+      if (px < 45) { voro(x, z, 120, 41); c = C.forest[vIa % 3]; } else c = C.forest[0];
+    } else {
+      /* fields: a patchwork of a fixed real size, with hedges and lone trees while they are big enough to see */
+      voro(x, z, 380, 42); c = C.plain[vIa & 3];
+      if (px < 9 && vE < 5) c = C.hedge;
+      else if (px < 14) { voro(x, z, 150, 43); if (vIa % 3 === 0 && vF1 < 16) c = C.tree; }
+    }
+    r = c[0]; g = c[1]; b = c[2];
+    if (step) {
+      if (score > RULES.slopeLit) { r += (C.warm[0] - r) * 0.12; g += (C.warm[1] - g) * 0.12; b += (C.warm[2] - b) * 0.12; }
+      else if (score < RULES.slopeShade) { r += (C.cool[0] - r) * 0.2; g += (C.cool[1] - g) * 0.2; b += (C.cool[2] - b) * 0.2; }
+    }
+    var hz2 = RULES.haze, hm = gdist > hz2[3][0] ? hz2[3][1] : gdist > hz2[2][0] ? hz2[2][1] : gdist > hz2[1][0] ? hz2[1][1] : gdist > hz2[0][0] ? hz2[0][1] : 0;
+    if (hm) { r += (C.sky[0][0] - r) * hm; g += (C.sky[0][1] - g) * hm; b += (C.sky[0][2] - b) * hm; }
+    OUT[0] = r; OUT[1] = g; OUT[2] = b;
+    return OUT;
+  }
+
+  /* ---------- the camera ---------- */
+  /* v: { radius, height (units over the ground), travel (units along the ring), pitch (degrees down), lens (degrees) } */
+  function camera(v) {
+    var r = v.radius, D = RULES.distance, a = D / r;
+    WANT = 1; land(v.travel || 0, 0); var h0 = LH;
+    var lens = (v.lens || RULES.lens) * RAD;
+    var drop = (placeAt(v.height) - 0.5) * 2 * Math.tan(RULES.lens * RAD / 2) * D;   /* the fighter sits this far under the middle of the picture */
+    var alt = h0 + v.height + drop + D * D / (2 * r);
+    var rr = r + alt, D0 = D; a = Math.asin(D / rr);   /* the camera keeps its distance from the fighter at any height */
+    var Ty = rr * Math.cos(a) - r, p = (v.pitch || 0) * RAD, fy = -Math.sin(p), fz = Math.cos(p);
+    return { x: 0, y: Ty - fy * D0, z: -fz * D0, f: [0, fy, fz], u: [0, fz, -fy], r: [1, 0, 0], lens: lens, radius: r, travel: v.travel || 0,
+             fighter: [0, h0 + v.height, 0], ground: h0 };
+  }
+  /* where the horizon sits in the middle of the picture, of the height from the top (over 1: below the picture) */
+  function horizonAt(v) {
+    var c = camera(v), r = c.radius, oy = c.y + r, oz = c.z, d = Math.sqrt(oy * oy + oz * oz);
+    var phiC = Math.atan2(-oy, -oz), beta = Math.asin(Math.min(1, r / d));
+    var delta = phiC + beta + (v.pitch || 0) * RAD;
+    return 0.5 - Math.tan(delta) / (2 * Math.tan(c.lens / 2));
+  }
+  /* the tilt that holds the horizon at `hold`, no more than `cap` degrees; 0 while the horizon is already that high */
+  function tiltFor(radius, height, cap, hold, lens) {
+    if (cap <= 0) return 0;
+    var v = { radius: radius, height: height, travel: 0, pitch: 0, lens: lens, flat: 1 };
+    if (horizonFlat(v) <= hold) return 0;
+    v.pitch = cap; if (horizonFlat(v) >= hold) return cap;
+    var lo = 0, hi = cap, i;
+    for (i = 0; i < 24; i++) { v.pitch = (lo + hi) / 2; if (horizonFlat(v) > hold) lo = v.pitch; else hi = v.pitch; }
+    return (lo + hi) / 2;
+  }
+  function horizonFlat(v) {   /* the same sum over level ground, so the tilt does not nod over hills */
+    var r = v.radius, D = RULES.distance, a = D / r, lens = (v.lens || RULES.lens) * RAD;
+    var drop = (placeAt(v.height) - 0.5) * 2 * Math.tan(RULES.lens * RAD / 2) * D;
+    var rr = r + 15 + v.height + drop + D * D / (2 * r), D0 = D, p = v.pitch * RAD; a = Math.asin(D / rr);
+    var oy = rr * Math.cos(a) + Math.sin(p) * D0, oz = -Math.cos(p) * D0, d = Math.sqrt(oy * oy + oz * oz);
+    var delta = Math.atan2(-oy, -oz) + Math.asin(Math.min(1, r / d)) + p;
+    return 0.5 - Math.tan(delta) / (2 * Math.tan(lens / 2));
+  }
+  function lensFor(height, wide) {
+    if (!wide) return RULES.lens;
+    var W = RULES.wide, bh = height / RULES.bodyHeight;
+    return RULES.lens + (W.lens - RULES.lens) * sstep(W.from, W.to, bh);
+  }
+  /* the highest a fighter can be with ground still in the picture, for a cap, in body heights */
+  function groundTo(radius, cap, hold, wide) {
+    var lo = 0, hi = 400 * RULES.bodyHeight, i;
+    for (i = 0; i < 40; i++) {
+      var m = (lo + hi) / 2, lens = lensFor(m, wide), p = tiltFor(radius, m, cap, hold, lens);
+      if (horizonFlat({ radius: radius, height: m, pitch: p, lens: lens }) < 1) lo = m; else hi = m;
+    }
+    return lo / RULES.bodyHeight;
+  }
+
+  /* ---------- the picture ---------- */
+  var HX = 0, HZ = 0, HT = 0;
+  function cast(cam, dx, dy, dz) {   /* where a ray meets the land (1) or 0 for sky */
+    var r = cam.radius, ox = cam.x, oy = cam.y + r, oz = cam.z;
+    var b = ox * dx + oy * dy + oz * dz, c0 = ox * ox + oy * oy + oz * oz;
+    var R1 = r + TOP, d1 = b * b - (c0 - R1 * R1);
+    if (d1 <= 0) return 0;
+    var s1 = Math.sqrt(d1), tA = -b - s1, tB = -b + s1;
+    if (tB <= 0) return 0; if (tA < 0) tA = 0;
+    var R0 = r - 3, d0 = b * b - (c0 - R0 * R0);
+    if (d0 > 0) { var tI = -b - Math.sqrt(d0); if (tI > 0 && tI < tB) tB = tI; }
+    var t = tA, pt = tA, i, gap = 1, first = 1;
+    WANT = 0;
+    for (i = 0; i < 400; i++) {
+      var px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t, rad = Math.sqrt(px * px + py * py + pz * pz);
+      var x = r * Math.atan2(px, py) + cam.travel, z = r * Math.asin(pz / rad);
+      land(x, z);
+      gap = rad - r - LH;
+      if (gap <= 0) {
+        if (first) { HX = x; HZ = z; HT = t; return 1; }
+        var lo = pt, hi = t, q;
+        for (q = 0; q < 7; q++) {
+          var m = (lo + hi) / 2;
+          px = ox + dx * m; py = oy + dy * m; pz = oz + dz * m; rad = Math.sqrt(px * px + py * py + pz * pz);
+          x = r * Math.atan2(px, py) + cam.travel; z = r * Math.asin(pz / rad);
+          land(x, z);
+          if (rad - r - LH > 0) lo = m; else hi = m;
+        }
+        px = ox + dx * hi; py = oy + dy * hi; pz = oz + dz * hi; rad = Math.sqrt(px * px + py * py + pz * pz);
+        HX = r * Math.atan2(px, py) + cam.travel; HZ = r * Math.asin(pz / rad); HT = hi;
+        return 1;
+      }
+      first = 0;
+      if (t >= tB) return 0;
+      var down = -(px * dx + py * dy + pz * dz) / rad;   /* how steeply the ray is coming down on the globe here */
+      var st = gap / ((down > 0 ? down : 0) + 0.35), least = Math.max(6, 0.012 * t), most = LS ? 30 : Math.max(220, 0.03 * t);
+      if (st < least) st = least; if (st > most) st = most;
+      var over = rad - r - bound(Math.floor(x / BCELL), Math.floor(z / BCELL));   /* above everything near here: a long stride is safe */
+      if (over > 0) { var far = down > 0.02 ? over / down : 1000; if (far > 1000) far = 1000; if (far > st) st = far; }
+      pt = t; t += st; if (t > tB) t = tB;
+    }
+    return 0;
+  }
+  function rayDir(cam, px, py, W, H, out) {
+    var focal = (H / 2) / Math.tan(cam.lens / 2), sx = (px + 0.5 - W / 2) / focal, sy = -(py + 0.5 - H / 2) / focal;
+    var x = cam.f[0] + cam.r[0] * sx + cam.u[0] * sy, y = cam.f[1] + cam.r[1] * sx + cam.u[1] * sy, z = cam.f[2] + cam.r[2] * sx + cam.u[2] * sy;
+    var l = Math.sqrt(x * x + y * y + z * z);
+    out[0] = x / l; out[1] = y / l; out[2] = z / l;
+    return out;
+  }
+  var DIR = [0, 0, 0];
+  function render(cam, buf, W, H, y0, y1, step, clouds) {
+    step = step || 1;
+    var RC = cam.radius + RULES.cloudAt;
+    var focal = (H / 2) / Math.tan(cam.lens / 2), r = cam.radius, px, py;
+    var oy = cam.y + r, od = Math.sqrt(cam.x * cam.x + oy * oy + cam.z * cam.z), ux = cam.x / od, uy = oy / od, uz = cam.z / od;
+    var dip = Math.acos(Math.min(1, r / od)), alt = od - r;
+    var dark = alt > 9000 ? 0.6 : alt > 6000 ? 0.4 : alt > 3500 ? 0.2 : 0;
+    for (py = y0; py < y1; py += step) {
+      for (px = 0; px < W; px += step) {
+        rayDir(cam, px + (step - 1) * 0.5, py + (step - 1) * 0.5, W, H, DIR);
+        var rr, g, b;
+        var hit = cast(cam, DIR[0], DIR[1], DIR[2]), cloud = 0;
+        if (clouds) {   /* one thin layer of cloud, flat white, at a fixed height round the globe */
+          var cb = cam.x * DIR[0] + oy * DIR[1] + cam.z * DIR[2], cd = cb * cb - (od * od - RC * RC);
+          if (cd > 0) {
+            var ct = od < RC ? -cb + Math.sqrt(cd) : -cb - Math.sqrt(cd);
+            if (ct > 0 && (!hit || ct < HT)) {
+              var qx = cam.x + DIR[0] * ct, qy = oy + DIR[1] * ct, qz = cam.z + DIR[2] * ct;
+              var cx = r * Math.atan2(qx, qy) + cam.travel, cz = r * Math.asin(qz / RC);
+              if (0.65 * vnoise2(cx / 2600, cz / 2600, 51) + 0.35 * vnoise2(cx / 800, cz / 800, 52) > 0.62) cloud = od < RC ? 1 : 2;
+            }
+          }
+        }
+        if (cloud) { var cc = cloud === 1 ? C.cloudUnder : C.cloudTop; rr = cc[0]; g = cc[1]; b = cc[2]; }
+        else if (hit) {
+          var gx = HX - cam.travel, gz = HZ + RULES.distance;
+          var col = colour(HX, HZ, HT, HT / focal * step, Math.sqrt(gx * gx + gz * gz));
+          rr = col[0]; g = col[1]; b = col[2];
+        } else {
+          var el = (Math.asin(clamp(DIR[0] * ux + DIR[1] * uy + DIR[2] * uz, -1, 1)) + dip) / RAD;
+          var c = el < 2.5 ? C.sky[0] : el < 8 ? C.sky[1] : el < 20 ? C.sky[2] : C.sky[3];
+          rr = c[0]; g = c[1]; b = c[2];
+          if (dark && el >= 2.5) { rr += (C.space[0] - rr) * dark; g += (C.space[1] - g) * dark; b += (C.space[2] - b) * dark; }
+        }
+        var yy, xx, ye = Math.min(H, py + step), xe = Math.min(W, px + step);
+        for (yy = py; yy < ye; yy++) for (xx = px; xx < xe; xx++) {
+          var o = (yy * W + xx) * 4; buf[o] = rr; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = 255;
+        }
+      }
+    }
+  }
+  function project(cam, x, y, z, W, H) {
+    var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+    var zf = dx * cam.f[0] + dy * cam.f[1] + dz * cam.f[2]; if (zf <= 1) return null;
+    var focal = (H / 2) / Math.tan(cam.lens / 2);
+    return [W / 2 + (dx * cam.r[0] + dy * cam.r[1] + dz * cam.r[2]) / zf * focal, H / 2 - (dx * cam.u[0] + dy * cam.u[1] + dz * cam.u[2]) / zf * focal, zf];
+  }
+  /* a plain post one fighter tall where the fighter would be. Not a fighter. */
+  function post(buf, W, H, cam) {
+    var F = cam.fighter, a = project(cam, F[0], F[1], F[2], W, H), b = project(cam, F[0], F[1] + RULES.bodyHeight, F[2], W, H);
+    if (!a || !b) return 0;
+    var tall = a[1] - b[1], wpx = Math.max(3, Math.round(tall * 0.12)), x0 = Math.round(a[0] - wpx / 2), yy, xx;
+    for (yy = Math.max(0, Math.round(b[1])); yy < Math.min(H, Math.round(a[1])); yy++) for (xx = x0; xx < x0 + wpx; xx++) {
+      if (xx < 0 || xx >= W) continue;
+      var o = (yy * W + xx) * 4, lit = xx < x0 + wpx / 2;
+      buf[o] = lit ? 244 : 170; buf[o + 1] = lit ? 238 : 62; buf[o + 2] = lit ? 224 : 50; buf[o + 3] = 255;
+    }
+    return tall / H;
+  }
+  function groundShare(cam, W, H) {   /* how much of the picture's middle column is land or sea, not sky */
+    var n = 0, y;
+    for (y = 0; y < H; y++) { rayDir(cam, W / 2, y, W, H, DIR); if (cast(cam, DIR[0], DIR[1], DIR[2])) n++; }
+    return n / H;
+  }
+
+  /* the tilt moves toward what it wants no faster than the game lets it */
+  function easeTilt(now, want, dt) {
+    var R = RULES.rate, d = want - now, most = (d > 0 ? R.down : R.back) * dt;
+    return Math.abs(d) <= most ? want : now + (d > 0 ? most : -most);
+  }
+  function n1(v) { return String(Math.round(v * 10) / 10); }
+  function describe() {
+    var R = RULES, out = [];
+    out.push('The camera: a ' + R.lens + '-degree lens top to bottom, ' + R.distance + ' units in front of the fighter, the fighter at ' + R.place.stand + ' of the height from the top standing and ' + R.place.climb + ' once climbing. A fighter is ' + R.bodyHeight + ' units tall.');
+    out.push('The planets: the small one has a radius of ' + R.planets.small + ' units, the standard one ' + R.planets.standard + '. Both are true globes, so the horizon sinks as you climb.');
+    out.push('The tilt: just enough to hold the horizon at ' + R.hold.join(', ') + ' of the height from the top (three steps), and never more than its cap. Near the ground it is 0.');
+    out.push('The tilt eases: it tips down at most ' + R.rate.down + ' degrees a second and comes back at most ' + R.rate.back + ', following your height smoothed over ' + R.rate.follow + ' s.');
+    out.push('The wider lens: from ' + R.lens + ' to ' + R.wide.lens + ' degrees between ' + R.wide.from + ' and ' + R.wide.to + ' body heights, with the camera kept where it is, so the fighter is drawn smaller.');
+    ['small', 'standard'].forEach(function (p) {
+      var r = R.planets[p];
+      out.push('On the ' + p + ' planet, with the horizon held at 0.85, ground stays in the picture up to about ' +
+        R.approaches.map(function (a) { return Math.round(groundTo(r, a.cap, 0.85, a.wide)) + ' body heights (' + a.name + ')'; }).join(', ') + '.');
+    });
+    out.push('Haze, in flat steps by distance: ' + R.haze.map(function (h) { return 'past ' + h[0] + ' units ' + Math.round(h[1] * 100) + '%'; }).join(', ') + ', toward the sky\'s horizon colour.');
+    out.push('Heights, from Art\'s skyline targets: a city\'s tallest tower ' + R.heights.city + ' units, a town\'s chimney ' + R.heights.town + ', peaks ' + R.heights.peak.join(' to ') + '.');
+    return out;
+  }
+
+  return { RULES: RULES, hash3: hash3, land: function (x, z) { WANT = 1; land(x, z); return { height: LH, kind: LK, part: LB }; },
+           camera: camera, horizonAt: horizonAt, horizonFlat: horizonFlat, tiltFor: tiltFor, lensFor: lensFor, groundTo: groundTo,
+           render: render, project: project, post: post, easeTilt: easeTilt, placeAt: placeAt, TOP: TOP, groundShare: groundShare, describe: describe, colours: C, n1: n1 };
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var W = 960, H = 540, cv = $('c'), ctx = cv.getContext('2d');
+  var img = ctx.createImageData(W, H), buf = img.data, R = VT.RULES, BH = R.bodyHeight;
+  var S = {
+    planet: 'small', way: 2, hold: 1, own: { cap: 30, lens: 30 },
+    high: 0, smooth: 0, tilt: 0, travel: 0, fly: 0, ease: true, clouds: true, post: true,
+    dirty: 2, row: 0, last: 0, step: 4, moving: false, dragging: false
+  };
+  var WAYS = R.approaches.concat([{ id: 'own', name: 'Your own', note: 'set the two sliders below', cap: 30, wide: 0 }]);
+  function mark() { S.dirty = 2; S.row = 0; }
+  function way() { return WAYS[S.way]; }
+  function capNow() { return way().id === 'own' ? S.own.cap : way().cap; }
+  function lensNow(h) {
+    if (way().id === 'own') return R.lens + (S.own.lens - R.lens) * Math.min(1, Math.max(0, (h / BH - R.wide.from) / (R.wide.to - R.wide.from)));
+    return VT.lensFor(h, way().wide);
+  }
+  function want() { return VT.tiltFor(R.planets[S.planet], S.smooth, capNow(), R.hold[S.hold], lensNow(S.smooth)); }
+  function cam() {
+    return VT.camera({ radius: R.planets[S.planet], height: S.high, travel: S.travel, pitch: S.tilt, lens: lensNow(S.smooth) });
+  }
+  function say() {
+    var lens = lensNow(S.smooth), hz = VT.horizonFlat({ radius: R.planets[S.planet], height: S.high, pitch: S.tilt, lens: lens });
+    var ground = Math.max(0, Math.round((1 - hz) * 100)), w = want();
+    var t = VT.n1(S.high / BH) + ' body heights up. Tilt ' + VT.n1(S.tilt) + ' degrees' + (Math.abs(w - S.tilt) > 0.05 ? ' (on its way to ' + VT.n1(w) + ')' : '') + '. ';
+    t += ground > 0 ? 'Level ground reaches ' + ground + '% of the way up the picture; hills and towers stand above that.' : 'No level ground in the picture, only what stands tall.';
+    if (Math.abs(lens - R.lens) > 0.5) t += ' Lens ' + Math.round(lens) + ' degrees: the fighter is drawn at ' + Math.round(Math.tan(R.lens * Math.PI / 360) / Math.tan(lens * Math.PI / 360) * 100) + '% of their size.';
+    $('say').textContent = t;
+  }
+  function pressed(boxId, value) {
+    Array.prototype.forEach.call($(boxId).children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(value) ? 'true' : 'false'); });
+  }
+  function buttons(boxId, list, label, pick) {
+    list.forEach(function (it, i) {
+      var b = document.createElement('button'); b.textContent = label(it, i); b.dataset.v = String(i);
+      b.addEventListener('click', function () { pick(i); }); $(boxId).appendChild(b);
+    });
+  }
+  function setWay(i) { S.way = i; pressed('ways', i); $('wayNote').textContent = way().note.charAt(0).toUpperCase() + way().note.slice(1) + '.'; $('ownBox').hidden = way().id !== 'own'; mark(); }
+  function setHold(i) { S.hold = i; pressed('holds', i); mark(); }
+  function setPlanet(p) { S.planet = p; pressed('planets', p === 'small' ? 0 : 1); mark(); }
+  function setHigh(bh, jump) { S.high = Math.max(0, Math.min(R.top, bh)) * BH; S.fly = 0; if (jump) { S.smooth = S.high; S.tilt = want(); } $('rHigh').value = S.high / BH; mark(); }
+
+  function frame(ts) {
+    var dt = S.last ? Math.min(0.25, (ts - S.last) / 1000) : 0; S.last = ts;
+    if (S.fly) {
+      S.high += S.fly * R.climb * BH * dt;
+      if (S.high >= R.top * BH) { S.high = R.top * BH; S.fly = 0; }
+      if (S.high <= 0) { S.high = 0; S.fly = 0; }
+      $('rHigh').value = S.high / BH;
+    }
+    if (S.ease) { var k = Math.min(1, dt / R.rate.follow); S.smooth += (S.high - S.smooth) * k; if (Math.abs(S.high - S.smooth) < 1) S.smooth = S.high; }
+    else S.smooth = S.high;
+    var w = want(), before = S.tilt;
+    S.tilt = S.ease ? VT.easeTilt(S.tilt, w, dt) : w;
+    var moving = S.fly !== 0 || S.dragging || Math.abs(S.tilt - before) > 1e-6 || Math.abs(S.high - S.smooth) > 1;
+    if (moving) {
+      /* while things move, a rough picture every frame; rougher if the frames come slowly */
+      if (dt > 0.11 && S.step < 8) S.step++; else if (dt < 0.05 && S.step > 3) S.step--;
+      var c = cam();
+      VT.render(c, buf, W, H, 0, H, S.step, S.clouds);
+      if (S.post) VT.post(buf, W, H, c);
+      ctx.putImageData(img, 0, 0); say(); S.dirty = 2; S.row = 0;
+    } else if (S.dirty) {
+      var c2 = cam();
+      if (S.dirty === 2) { VT.render(c2, buf, W, H, 0, H, 3, S.clouds); S.dirty = 1; S.row = 0; }
+      else { var y1 = Math.min(H, S.row + 36); VT.render(c2, buf, W, H, S.row, y1, 1, S.clouds); S.row = y1; if (S.row >= H) S.dirty = 0; }
+      if (S.post && S.dirty !== 1) VT.post(buf, W, H, c2);
+      ctx.putImageData(img, 0, 0); say();
+    }
+    S.moving = moving;
+    requestAnimationFrame(frame);
+  }
+
+  buttons('ways', WAYS, function (it) { return it.name; }, setWay);
+  buttons('holds', R.hold, function (h, i) { return ['More ground', 'As your copy starts', 'Less ground'][i] + ' (' + Math.round((1 - h) * 100) + '%)'; }, setHold);
+  buttons('planets', ['small', 'standard'], function (p) { return p === 'small' ? 'Small' : 'Standard'; }, function (i) { setPlanet(i ? 'standard' : 'small'); });
+  buttons('heights', [0, 10, 20, 30, 50, 100], function (b) { return b === 0 ? 'Ground' : String(b); }, function (i) { setHigh([0, 10, 20, 30, 50, 100][i], true); });
+  $('rHigh').addEventListener('input', function () { S.high = this.value * BH; S.fly = 0; mark(); });
+  $('rCap').addEventListener('input', function () { S.own.cap = +this.value; mark(); });
+  $('rLens').addEventListener('input', function () { S.own.lens = +this.value; mark(); });
+  $('bUp').addEventListener('click', function () { S.fly = 1; });
+  $('bDown').addEventListener('click', function () { S.fly = -1; });
+  $('kEase').addEventListener('change', function () { S.ease = this.checked; mark(); });
+  $('kClouds').addEventListener('change', function () { S.clouds = this.checked; mark(); });
+  $('kPost').addEventListener('change', function () { S.post = this.checked; mark(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    var n = '123456'.indexOf(e.key);
+    if (n >= 0) { setWay(n); e.preventDefault(); }
+  });
+
+  var drag = null;
+  function at(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+  cv.addEventListener('pointerdown', function (e) { var p = at(e); drag = { p: p, high: S.high, travel: S.travel }; S.dragging = true; S.fly = 0; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var p = at(e);
+    S.high = Math.max(0, Math.min(R.top * BH, drag.high + (drag.p[1] - p[1]) * 0.2 * BH * (1 + S.high / (20 * BH))));
+    S.travel = drag.travel - (p[0] - drag.p[0]) * (3 + S.high / 150);
+    $('rHigh').value = S.high / BH;
+  });
+  function drop() { drag = null; S.dragging = false; mark(); }
+  cv.addEventListener('pointerup', drop);
+  cv.addEventListener('pointercancel', drop);
+
+  VT.describe().forEach(function (line) { var li = document.createElement('li'); li.textContent = line; $('rules').appendChild(li); });
+  setWay(2); setHold(1); setPlanet('small'); pressed('heights', -1);
+  requestAnimationFrame(frame);
+
+  window.__view = {
+    state: S, way: setWay, hold: setHold, planet: setPlanet, high: setHigh,
+    set: function (o) { for (var n in o) S[n] = o[n]; $('kClouds').checked = S.clouds; $('kPost').checked = S.post; $('kEase').checked = S.ease; mark(); },
+    own: function (cap, lens) { S.own.cap = cap; S.own.lens = lens; $('rCap').value = cap; $('rLens').value = lens; mark(); },
+    busy: function () { return S.moving || S.dirty !== 0; }
+  };
+})();
+</script>
+</body>
+</html>
