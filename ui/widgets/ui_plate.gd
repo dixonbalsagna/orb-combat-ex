@@ -96,6 +96,12 @@ static func _elide(text: String, fs: int, room: float) -> String:
 	return text.substr(0, mini(5, text.length())) + "\u2026"
 
 
+## Whether this fighter's own meter is one that destruction fed (Menace, Anguish: the stand-in Protagonist's and the Rival's). Orb's decision 6 zeroed every feed to them, and the pillar 5 change of 18 December takes
+## destruction-fed meters out of fights, so the bar can never fill: it is not drawn, and Charge takes its row. The feature `destruction_meters` brings it back, for the campaign events these ideas return as.
+static func ego_dead(m: UiFighterModel) -> bool:
+	return not UiData.feature("destruction_meters") and (m.ego_name == "menace" or m.ego_name == "anguish")
+
+
 static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary, s: float, t: float, o: Dictionary) -> void:
 	_A = float(o.get("plate_alpha", 1.0))
 	UiText.no_outline = true
@@ -105,7 +111,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	var minimal: bool = UiData.feature("minimal_hud")   # docs/design/minimal-hud.md: the plate keeps the name, ki and the power pips (with SIGNATURE, the ready step); the stance chip, the state chips and the ego meter go
 	var reduced: bool = bool(o.get("reduced_motion", false))
 	# A light scrim: the plate is a quiet strip on the screen's edge, not a panel (Orb: nothing in the way of the fight).
-	var shown: Rect2 = Rect2(rect.position, Vector2(rect.size.x, float(pm["ego_y"]) + float(pm["ego_h"]) + pad * 0.6)) if minimal else rect   # the rows that go leave no empty band
+	var shown: Rect2 = Rect2(rect.position, Vector2(rect.size.x, float(pm["ego_y"]) + float(pm["ego_h"]) + pad * 0.6)) if (minimal or ego_dead(m)) else rect   # the rows that go leave no empty band
 	UiIcons.rrect(ci, shown, 10.0 * s, _c(UiLook.alpha(UiLook.SCRIM, UiLook.SCRIM_ALPHA)), _c(UiLook.alpha(UiLook.EDGE, 0.22)), maxf(1.0, 1.2 * s))
 	# Landscape plates are compact: the stance chip shares the name's row, and the state chips share the pips' row.
 	# Portrait plates (a narrow phone) keep separate rows.
@@ -466,19 +472,20 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	var bar_h: float = float(pm["bar_h"])
 	var shame_w: float = 0.0
 	var shame_max: int = int(m.profile.get("shame_max", 0))
-	if shame_max > 0 and not minimal:
+	var ego_row: bool = not minimal and not ego_dead(m)   # the meter's own row and bar: not in the minimal HUD, and not for a meter that destruction fed
+	if shame_max > 0 and ego_row:
 		shame_w = float(shame_max) * (bar_h + 4.0 * s) + 6.0 * s
 	var bw2: float = maxf(inner_w - label_w - shame_w, 20.0)
 	ry = rect.position.y + float(pm["ego_y"])
 	rh = float(pm["ego_h"])
-	if not minimal:
+	if ego_row:
 		UiText.draw(ci, ego_label, Vector2(x0 if left else x1, _base(ry, rh, efs)), efs, ink, -1 if left else 1, 1.5)
 	var bx: float = (x0 + label_w) if left else (x1 - label_w - bw2)
 	var by: float = ry + (rh - bar_h) * 0.5
 	var notch: float = float(m.profile.get("ego_notch", 0)) / 100.0
-	if not minimal:
+	if ego_row:
 		_bar(ci, Rect2(bx, by, bw2, bar_h), m.ego / 100.0, _c(UiLook.ego_col(m.ego_name)), left, notch if notch > 0.0 else -1.0, s)
-	if shame_max > 0 and not minimal:
+	if shame_max > 0 and ego_row:
 		var sq: float = bar_h
 		for i in range(shame_max):
 			var sxp: float = (bx + bw2 + 6.0 * s + float(i) * (sq + 4.0 * s)) if left else (bx - 6.0 * s - sq - float(i) * (sq + 4.0 * s))
@@ -487,8 +494,8 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 			if i < m.shame:
 				ci.draw_rect(r.grow(-2.0), ink)
 			ci.draw_rect(r, _c(UiLook.alpha(UiLook.INK, 0.8)), false, 1.2)
-	ry = rect.position.y + float(pm["ego_y" if minimal else "charge_y"])   # minimal: ki takes the ego meter's row
-	rh = float(pm["ego_h" if minimal else "charge_h"])
+	ry = rect.position.y + float(pm["charge_y" if ego_row else "ego_y"])   # minimal, or a meter nothing feeds: ki takes the ego meter's row
+	rh = float(pm["charge_h" if ego_row else "ego_h"])
 	UiText.draw(ci, charge_label, Vector2(x0 if left else x1, _base(ry, rh, efs)), efs, ink, -1 if left else 1, 1.5)
 	by = ry + (rh - bar_h) * 0.5
 	var ccol: Color = UiLook.col(UiLook.CHARGE_READY) if sig_ready else UiLook.col(UiLook.CHARGE)

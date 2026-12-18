@@ -57,6 +57,7 @@ func _run() -> void:
 	_scenarios()
 	await _draw_smoke()
 	await _layer_rules()
+	await _dead_meter_rules()
 	await _prefs_memory_rules()
 	await _split_rules()
 	await _split_cost()
@@ -1201,6 +1202,56 @@ func _prefs_memory_rules() -> void:
 	UiPrefs.forget()
 	UiPrefs.path = was_path
 	UiPrefs.background = was_bg
+
+
+# --- no dead meters: the Menace and Anguish bars (nothing feeds them since Orb's decision 6; pillar 5 of 18 December takes destruction-fed meters out of fights) are not drawn -----------
+
+func _dead_meter_rules() -> void:
+	var layer := UiLayer.new()
+	root.add_child(layer)
+	var lay := UiLayout.new()
+	lay.compute(Vector2(1920, 1080), false)
+	var was_min: bool = UiData.feature("minimal_hud")
+	var words := func(roster: String, minimal: bool, on) -> String:
+		UiData.set_feature("minimal_hud", minimal)
+		UiData.set_feature("destruction_meters", on)
+		var mm := UiFighterModel.new()
+		mm.setup(0, roster, roster.to_upper())
+		mm.ego = 60.0
+		UiText.trace = []
+		UiText.tracing = true
+		layer.painter = func(ci: CanvasItem) -> void:
+			UiPlate.draw(ci, mm, lay.plate[0], lay.pm, lay.s, 0.0, {})
+		layer.sig = [roster, minimal, str(on)]
+		layer.queue_redraw()
+		await process_frame
+		await process_frame
+		UiText.tracing = false
+		var got := " ".join(PackedStringArray(UiText.trace))
+		UiText.trace = []
+		return got
+	var bad := PackedStringArray()
+	# The full plate (older rules) with the switch off, as shipped: no Menace or Anguish bar, and Charge is there; the real fighters' own meters stay.
+	for pair in [["stand_in_protagonist", "ANGUISH"], ["rival", "MENACE"]]:
+		var w: String = await words.call(pair[0], false, null)
+		if w.contains(pair[1]) or not w.contains("CHARGE"):
+			bad.append("%s full plate, switch off: %s" % [pair[0], w])
+		var w_on: String = await words.call(pair[0], false, true)
+		if not w_on.contains(pair[1]) or not w_on.contains("CHARGE"):
+			bad.append("%s full plate, switch on: %s" % [pair[0], w_on])
+		var w_min: String = await words.call(pair[0], true, true)
+		if w_min.contains(pair[1]) or not w_min.contains("CHARGE"):
+			bad.append("%s minimal plate: %s" % [pair[0], w_min])
+	for pair in [["protagonist", "RESPECT"], ["anti_hero", "PRIDE"], ["empress", "WRATH"], ["cyborg", "HUNGER"]]:
+		var wr: String = await words.call(pair[0], false, null)
+		if not wr.contains(pair[1]):
+			bad.append("%s keeps its meter: %s" % [pair[0], wr])
+	_ok(bad.is_empty(), "dead meters: with the switch off the stand-ins' Anguish and Menace bars are not drawn (Charge takes the row), in the full plate and the minimal one; the real fighters' own meters are unchanged; the switch brings them back %s" % str(bad.slice(0, 2)))
+	_ok(not UiData.feature("destruction_meters"), "dead meters: the switch ships off")
+	UiData.set_feature("destruction_meters", null)
+	UiData.set_feature("minimal_hud", was_min)
+	layer.queue_free()
+	await process_frame
 
 
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
