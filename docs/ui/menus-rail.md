@@ -9,9 +9,9 @@ One frame for four screens: a dark rail down the left edge with the screen's nam
 | Screen | The rail holds | On the right |
 | :--- | :--- | :--- |
 | **Start** | Players, Player 1, Player 2 or Computer (the ways to play side by side on the row, the chosen one a pill), then Intros, Reduce flashing, Screen shake, Captions, Move guide as switches | Legal's notice word for word in its own card ("Read this first", not shown mid-match); a "This match" card (You, Against, the one-line help that was under the radios); Reduce flashing's line; **I understand, start** in gold; Not now (or Back to the match) quiet |
-| **Pause** | Resume, How to play, Settings, Send feedback, About, (Hand player two back), Main menu, New match (the keyboard letters P, F1, N only while the last device was the keyboard) | A "This match" card (buildings lost, craters, and on a LAN build where saved reports go); the join line as a chip |
+| **Pause** | Resume, How to play, Settings, Send feedback, About, (Hand player two back), Main menu, New match (the keyboard letters P, F1, N only while the last device was the keyboard), and **Quit** as the last row (with the start menu's mode list on, in a build that can close: not in the browser; it asks once, then Close the game; `UiPause.quit_listed`) | A "This match" card (buildings lost, craters, and on a LAN build where saved reports go); the join line as a chip |
 | **New match?** | Start a new match? with New match and Keep playing | nothing |
-| **Match over** | The result as the title, Play again, Save this match, Main menu, Send feedback | The two counts, what a save did, where saved reports go |
+| **Match over** | The result as the title, Play again, Save this match, Main menu, Send feedback, and Quit as the last row (same rule as the pause screen's) | The two counts, what a save did, where saved reports go |
 | **Options** | (no rail) tabs across the top, one per section, with LB and RB (Q and E) at its ends; the rows in a dark panel on the left | The focused row's name and words, then "Now: X. Default: Y."; a close cross at the top right |
 
 The hint strip draws the buttons of the device the player last used: a pad shows its own marks (the player's glyph style), a keyboard its caps, never both. Pause says Choose, Select and Resume; Start says Choose, Select and Not now; Options says Choose and change, Tabs and Back.
