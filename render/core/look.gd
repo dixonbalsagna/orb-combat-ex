@@ -707,6 +707,9 @@ const GROUND_MARKS_MAX_WEB: int = 32
 ## GROUND_DEPTH (ground B, G2; gdepth): depth on healthy ground, Art's cues from data/render/ground-depth.json (RenderGroundDepth,
 ## ground_depth.gdshaderinc): a fixed-size pattern per kind of land keyed to the planet, and the slope in three steps against one light.
 const GROUND_DEPTH: bool = false
+## GROUND_CRACKS (ground B, G1; gcracks): cracks in the ground's own pixels from G0's table (RenderGroundCracks, ground_cracks.gdshaderinc,
+## data/render/ground-cracks.json). It turns G0's table on with it, and VFX's crack strips off (VFX's ground-crack-gate).
+const GROUND_CRACKS: bool = false
 const PLANET_LINE_KEEP: float = 0.45
 ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
 ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's

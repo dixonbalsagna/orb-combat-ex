@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-ground-cracks",
+  "title": "render.ground-cracks/1",
+  "description": "data/render/ground-cracks.json: Rendering's numbers for cracks drawn in the ground's own pixels (ground B, G1; RenderGroundCracks; docs/rendering/ground-b-plan.md), from the stand-in's ground toy and Art's crack tones. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "eMin",
+    "grow",
+    "width",
+    "reach",
+    "lines",
+    "tones",
+    "light",
+    "styles",
+    "byPalette"
+  ],
+  "$defs": {
+    "num": {
+      "type": "number"
+    },
+    "pair": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number"
+      }
+    },
+    "three": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "hex": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "obj": {
+      "type": "object",
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": {
+        "type": [
+          "number",
+          "boolean",
+          "array",
+          "string"
+        ]
+      }
+    },
+    "style": {
+      "type": "object",
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "required": [
+        "lipShare"
+      ],
+      "properties": {
+        "lipShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "spokes": {
+          "$ref": "#/$defs/obj"
+        },
+        "branch": {
+          "$ref": "#/$defs/obj"
+        },
+        "rings": {
+          "$ref": "#/$defs/obj"
+        },
+        "plates": {
+          "$ref": "#/$defs/obj"
+        },
+        "rays": {
+          "$ref": "#/$defs/obj"
+        },
+        "tilt": {
+          "$ref": "#/$defs/three"
+        },
+        "slabsFrom": {
+          "type": "number"
+        },
+        "shatterWithin": {
+          "$ref": "#/$defs/three"
+        },
+        "shatterLines": {
+          "$ref": "#/$defs/three"
+        },
+        "openFrom": {
+          "type": "number"
+        },
+        "openWidth": {
+          "type": "number"
+        },
+        "openFromE": {
+          "type": "number"
+        },
+        "bareTo": {
+          "type": "number"
+        },
+        "smoothTo": {
+          "type": "number"
+        },
+        "lobe": {
+          "type": "number"
+        },
+        "lobes": {
+          "$ref": "#/$defs/three"
+        },
+        "join": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "render.ground-cracks/1"
+    },
+    "eMin": {
+      "type": "number",
+      "minimum": 0
+    },
+    "grow": {
+      "$ref": "#/$defs/obj"
+    },
+    "width": {
+      "$ref": "#/$defs/obj"
+    },
+    "reach": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "e",
+        "radii"
+      ],
+      "properties": {
+        "e": {
+          "$ref": "#/$defs/three"
+        },
+        "radii": {
+          "$ref": "#/$defs/three"
+        }
+      }
+    },
+    "lines": {
+      "$ref": "#/$defs/obj"
+    },
+    "tones": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "throatInk": {
+          "$ref": "#/$defs/hex"
+        },
+        "throatMix": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "lipLight": {
+          "$ref": "#/$defs/hex"
+        },
+        "seamMix": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "throatMinL": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "light": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+      }
+    },
+    "styles": {
+      "type": "object",
+      "patternProperties": {
+        "^_": {},
+        "^(star|star_glowing|radial_rings|slabs_tilted|polygons|roots|turned_earth|smoothed_ripples)$": {
+          "$ref": "#/$defs/style"
+        }
+      },
+      "additionalProperties": false
+    },
+    "byPalette": {
+      "type": "object",
+      "patternProperties": {
+        "^_": {},
+        "^[a-z_]+$": {
+          "enum": [
+            "none",
+            "star",
+            "star_glowing",
+            "radial_rings",
+            "slabs_tilted",
+            "polygons",
+            "roots",
+            "turned_earth",
+            "smoothed_ripples"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

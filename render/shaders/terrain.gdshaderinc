@@ -91,6 +91,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
 #include "res://render/shaders/tile_vertex.gdshaderinc"
 #include "res://render/shaders/ground_marks.gdshaderinc"
 #include "res://render/shaders/ground_depth.gdshaderinc"
+#include "res://render/shaders/ground_cracks.gdshaderinc"
 #else
 void vertex() {
 	int i = int(UV.x + 0.5) % nc;
@@ -188,7 +189,7 @@ void fragment() {
 		float gd_f = dot(nrm, gd_light);   // G2a, Art's cue 2: the facing against one planet-fixed light, in three flat steps
 		tone = gd_f > gd_slope.x ? 0 : (gd_f < gd_slope.y ? 2 : 1);
 	}
-	vec3 gd_place = gd_on > 0 ? gm_place(normalize(v_q)) : vec3(0.0);
+	vec3 gd_place = (gd_on > 0 || gc_on > 0) ? gm_place(normalize(v_q)) : vec3(0.0);
 	vec2 gd_fw = max(fwidth(gd_place.xy), vec2(1.0e-4));   // before any branch: derivatives need every pixel of the quad
 #endif
 	// The border zone (ground_field.gd zone_rows), read for this pixel's own column: the biomes either side (palette ids;
@@ -421,6 +422,16 @@ void fragment() {
 				c = mix(c, clamp(c * (nf_lm / max(nf_lc, 0.004)), vec3(0.0), vec3(1.0)), nf_w);
 			}
 		}
+	}
+#endif
+#ifdef TILE_GROUND
+	if (gc_on > 0 && v_s < 0.5) {
+		// G1: cracks in the ground's own pixels; their tones by Art's formula from this ground's own rows (rock, ground or subsoil by its style)
+		int gc_pid = zf < 0.5 ? v_ba : v_bb;
+		int gc_st = gc_style_of(gc_pid);
+		int gc_sh = gc_st <= 2 ? 5 : (gc_st <= 4 ? 2 : 8);
+		int gc_li = gc_st <= 2 ? 3 : (gc_st <= 4 || gc_st == 8 ? 0 : 6);
+		c = gc_apply(c, normalize(v_q), gd_place, gd_fw, max(gd_fw.x, gd_fw.y), v_pv.y, gc_pid, biome_tone(gc_pid, gc_sh), biome_tone(gc_pid, gc_li), biome_tone(gc_pid, 1), biome_tone(gc_pid, 7), biome_tone(gc_pid, 8), biome_tone(gc_pid, 0));
 	}
 #endif
 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed

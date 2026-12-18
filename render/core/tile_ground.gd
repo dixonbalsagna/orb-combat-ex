@@ -544,6 +544,13 @@ func _make_tiles() -> void:
 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
 		mat.set_shader_parameter("gm_tex", marks.tex)
 		mat.set_shader_parameter("gm_view", gm_view)
+	if RenderGroundCracks.on:
+		var cu: Dictionary = RenderGroundCracks.uniforms()
+		for k in cu:
+			mat.set_shader_parameter(k, cu[k])
+		var du: Dictionary = RenderGroundDepth.uniforms()   # the cracks open the healthy ground's own cells: its table, whether or not it draws
+		for k in ["gd_tex", "gd_k", "gd_oct", "gd_row"]:
+			mat.set_shader_parameter(k, du[k])
 	if RenderGroundDepth.on:
 		var gu: Dictionary = RenderGroundDepth.uniforms()
 		for k in gu:

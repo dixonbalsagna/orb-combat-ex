@@ -1,0 +1,850 @@
+diff --git a/data/render/ground-cracks.json b/data/render/ground-cracks.json
+new file mode 100644
+index 0000000..5f45424
+--- /dev/null
++++ b/data/render/ground-cracks.json
+@@ -0,0 +1,40 @@
++{
++  "schema": "render.ground-cracks/1",
++  "_about": "Rendering's numbers for cracks drawn in the ground's own pixels (ground B, G1; docs/rendering/ground-b-plan.md; RenderGroundCracks, ground_cracks.gdshaderinc), read at boot; drawn only with RenderLook.GROUND_CRACKS or the page word gcracks. The rules are the stand-in's ground toy's (prototype/ground-toy/README.md, the EP's approval of 2026-12-18 with six simplifications: networks are the healthy ground's own cells, opened by damage; spokes are tested in their own angle cell and its two neighbours; no faults or rifts until step 3's damage map), its numbers as the toy has them, for Art and VFX to retune here. Tones by Art's formula (docs/art/crack-tones.md): the throat is the material's shade mixed throatMix toward throatInk, the lip its lit tone mixed toward lipLight by the style's lipShare, a 1 px line the seam tone (the base mixed seamMix toward the throat). eMin: VFX's floor (CR_E_MIN): below it a blow cracks nothing. A mark's reach in radii, its spokes and widths grow with the root of its energy; growth runs by the clock the bowls open by (the made clock of G0's table), never a fade. byPalette: the style a palette column's ground cracks in (none: no cracks).",
++  "eMin": 0.5,
++  "grow": { "head": 0.5, "tipSpeed": 1.9, "speedSpread": 0.3, "delayMax": 0.14, "taper": 0.28 },
++  "width": { "base": 3, "perRootE": 2.6, "tipShare": 0.35, "branchShare": 0.6, "lip": 0.4 },
++  "reach": { "e": [1, 4.3, 9], "radii": [1.25, 1.5, 1.8] },
++  "lines": { "throatMinPx": 2, "minPx": 1, "dropCrack": 0.05, "dropLip": 0.6, "lipFacing": 0.15, "lipBySun": true, "aaCoverage": true, "bandNoLip": 150 },
++  "tones": { "throatInk": "#0d0f18", "throatMix": 0.55, "lipLight": "#fff4dc", "seamMix": 0.5, "throatMinL": 14 },
++  "light": [-0.51, 0.81, 0.3],
++  "styles": {
++    "star": { "lipShare": 0.35, "spokes": { "base": 5, "perRootE": 3, "len": [0.9, 2.0], "from": 0.35, "wobble": 0.05, "seg": 0.22 }, "branch": { "chance": [0.35, 0.6, 0.85], "deg": [20, 35], "len": [0.6, 1.1], "at": [0.45, 0.75] }, "rings": { "at": [0, 1.12, 1.12], "chance": 0.55 }, "plates": { "from": 0.8, "to": 1.45, "tilt": [6, 16, 28] } },
++    "star_glowing": { "lipShare": 0.35, "spokes": { "base": 5, "perRootE": 3, "len": [0.9, 2.0], "from": 0.35, "wobble": 0.05, "seg": 0.22 }, "branch": { "chance": [0.35, 0.6, 0.85], "deg": [20, 35], "len": [0.6, 1.1], "at": [0.45, 0.75] }, "rings": { "at": [0, 1.12, 1.12], "chance": 0.55 }, "plates": { "from": 0.8, "to": 1.45, "tilt": [6, 16, 28] } },
++    "radial_rings": { "lipShare": 0.6, "spokes": { "base": 6, "perRootE": 4, "len": [1.2, 2.6], "from": 0.3, "wobble": 0.015, "seg": 0.3 }, "branch": { "chance": [0.2, 0.35, 0.5], "deg": [28, 50], "len": [0.5, 0.9], "at": [0.5, 0.8] }, "rings": { "at": [0.6, 0.95, 1.2], "chance": 0.8 }, "plates": { "from": 0.45, "to": 1.25, "tilt": [3, 8, 14] } },
++    "slabs_tilted": { "lipShare": 0.35, "tilt": [6, 14, 22], "slabsFrom": 0.9, "shatterWithin": [1.05, 1.2, 1.35], "shatterLines": [1, 2, 3] },
++    "polygons": { "lipShare": 0.6, "openFrom": 0.92, "openWidth": 0.5 },
++    "roots": { "lipShare": 0.6, "openFrom": 0.92, "openWidth": 0.5 },
++    "turned_earth": { "lipShare": 0.6, "bareTo": 1.12, "lobe": 0.16, "lobes": [9, 12, 15], "join": 0.6, "rays": { "base": 6, "perRootE": 2, "len": [1.3, 2.2], "from": 0.95, "half": 0.07 }, "openFromE": 4.3, "openFrom": 0.92, "openWidth": 0.5 },
++    "smoothed_ripples": { "lipShare": 0.6, "smoothTo": 1.08, "lobe": 0.1, "lobes": [10, 13, 16], "join": 0.6, "rays": { "base": 10, "perRootE": 4, "len": [1.4, 2.6], "from": 1.0, "half": 0.045 } }
++  },
++  "byPalette": {
++    "city": "slabs_tilted",
++    "village": "slabs_tilted",
++    "mountains": "star",
++    "highland": "star",
++    "volcanic": "star_glowing",
++    "ice_sheet": "radial_rings",
++    "sea_ice": "radial_rings",
++    "tundra": "polygons",
++    "taiga": "polygons",
++    "forest": "roots",
++    "jungle": "roots",
++    "plains": "turned_earth",
++    "savanna": "turned_earth",
++    "wetland": "turned_earth",
++    "desert": "smoothed_ripples",
++    "beach": "smoothed_ripples",
++    "ocean": "none"
++  }
++}
+diff --git a/render/core/ground_cracks.gd b/render/core/ground_cracks.gd
+new file mode 100644
+index 0000000..ac4ec8c
+--- /dev/null
++++ b/render/core/ground_cracks.gd
+@@ -0,0 +1,128 @@
++class_name RenderGroundCracks
++extends RefCounted
++## Ground B, G1 (docs/rendering/ground-b-plan.md): cracks drawn in the ground's own pixels (ground_cracks.gdshaderinc), from Rendering's data
++## (data/render/ground-cracks.json) and G0's table of the store's marks. Drawn only with RenderLook.GROUND_CRACKS or the page word gcracks.
++## This builds the shader's table (W x 9 texels, 32-bit floats):
++##   row 0: the style of each palette column (RenderBiomeLook): column k's in texel k % W, channel k / W; 0 for none
++##   rows 1 to 8: a style's numbers, one row each in STYLES' order:
++##     0 spokes base, perRootE, len0, len1    1 from, wobble, seg, lipShare       2 branch chance by strength (3), deg0
++##     3 deg1, branch len0, len1, at0         4 at1, rings at (3)                  5 ring chance, plates from, to, tilt0
++##     6 tilt1, tilt2, opens from (radii), the opened joint's share of the width
++##     7 a field's edge (bareTo or smoothTo, radii), its lobes' reach (radii), the join (radii), a thrown ray's half width (radii)
++##     8 rays base, perRootE, len0, len1      9 rays from, lobes by strength (3)   10 shatter within (3), opens only from this energy
++##     11 shatter lines (3), 0
++## and the shader's uniforms (uniforms()).
++
++const PATH: String = "res://data/render/ground-cracks.json"
++const W: int = 12
++const STYLES: Array = ["star", "star_glowing", "radial_rings", "slabs_tilted", "polygons", "roots", "turned_earth", "smoothed_ripples"]
++
++static var on: bool = RenderLook.GROUND_CRACKS   # --gcracks, ?gcracks=1 on a local page
++static var _data: Dictionary = {}
++static var _tex: ImageTexture = null
++static var rows := PackedFloat32Array()   # the table's numbers as made (what ground_cracks_check reads: a headless texture keeps none)
++
++
++## The data, read once (empty when missing or broken: nothing is drawn then).
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var t: String = FileAccess.get_file_as_string(PATH)
++		var d = JSON.parse_string(t) if t != "" else null
++		_data = d if d is Dictionary else {}
++	return _data
++
++
++static func _v3(c: Color) -> Vector3:
++	return Vector3(c.r, c.g, c.b)
++
++
++static func _a(v, i: int, dflt: float = 0.0) -> float:
++	return float(v[i]) if v is Array and i < v.size() else dflt
++
++
++## The table, made once.
++static func texture() -> ImageTexture:
++	if _tex != null:
++		return _tex
++	var d: Dictionary = data()
++	rows = PackedFloat32Array()
++	rows.resize(W * 4 * (STYLES.size() + 1))
++	rows.fill(0.0)
++	var by: Dictionary = d.get("byPalette", {})
++	for k in range(RenderBiomeLook.COUNT):
++		var st: int = STYLES.find(str(by.get(RenderBiomeLook.name_of(k), "none"))) + 1
++		rows[(k % W) * 4 + k / W] = float(st)
++	var sts: Dictionary = d.get("styles", {})
++	for i in range(STYLES.size()):
++		var s = sts.get(STYLES[i], {})
++		if not (s is Dictionary):
++			continue
++		var o: int = (i + 1) * W * 4
++		var sp: Dictionary = s.get("spokes", {})
++		var br: Dictionary = s.get("branch", {})
++		var rg: Dictionary = s.get("rings", {})
++		var pl: Dictionary = s.get("plates", {})
++		var tilt = s.get("tilt", pl.get("tilt", []))
++		var v: Array = [
++			float(sp.get("base", 0.0)), float(sp.get("perRootE", 0.0)), _a(sp.get("len"), 0), _a(sp.get("len"), 1),
++			float(sp.get("from", 0.0)), float(sp.get("wobble", 0.0)), float(sp.get("seg", 1.0)), float(s.get("lipShare", 0.35)),
++			_a(br.get("chance"), 0), _a(br.get("chance"), 1), _a(br.get("chance"), 2), _a(br.get("deg"), 0),
++			_a(br.get("deg"), 1), _a(br.get("len"), 0), _a(br.get("len"), 1), _a(br.get("at"), 0),
++			_a(br.get("at"), 1), _a(rg.get("at"), 0), _a(rg.get("at"), 1), _a(rg.get("at"), 2),
++			float(rg.get("chance", 0.0)), float(pl.get("from", 0.0)), float(pl.get("to", 0.0)), _a(tilt, 0),
++			_a(tilt, 1), _a(tilt, 2), float(s.get("openFrom", float(s.get("slabsFrom", 0.9)) - 0.25 if s.has("slabsFrom") else 0.92)), float(s.get("openWidth", 1.0)),
++		]
++		for j in range(v.size()):
++			rows[o + j] = float(v[j])
++		var ry: Dictionary = s.get("rays", {})
++		var t7: int = o + 7 * 4
++		rows[t7] = float(s.get("bareTo", s.get("smoothTo", 0.0)))
++		rows[t7 + 1] = float(s.get("lobe", 0.0))
++		rows[t7 + 2] = float(s.get("join", 0.6))
++		rows[t7 + 3] = float(ry.get("half", 0.0))
++		rows[t7 + 4] = float(ry.get("base", 0.0))
++		rows[t7 + 5] = float(ry.get("perRootE", 0.0))
++		rows[t7 + 6] = _a(ry.get("len"), 0)
++		rows[t7 + 7] = _a(ry.get("len"), 1)
++		rows[t7 + 8] = float(ry.get("from", 1.0))
++		rows[t7 + 9] = _a(s.get("lobes"), 0, 10.0)
++		rows[t7 + 10] = _a(s.get("lobes"), 1, 12.0)
++		rows[t7 + 11] = _a(s.get("lobes"), 2, 14.0)
++		var t10: int = o + 10 * 4
++		rows[t10] = _a(s.get("shatterWithin"), 0)
++		rows[t10 + 1] = _a(s.get("shatterWithin"), 1)
++		rows[t10 + 2] = _a(s.get("shatterWithin"), 2)
++		rows[t10 + 3] = float(s.get("openFromE", 0.0))
++		var t11: int = o + 11 * 4
++		rows[t11] = _a(s.get("shatterLines"), 0)
++		rows[t11 + 1] = _a(s.get("shatterLines"), 1)
++		rows[t11 + 2] = _a(s.get("shatterLines"), 2)
++	var img := Image.create_from_data(W, STYLES.size() + 1, false, Image.FORMAT_RGBAF, rows.to_byte_array())
++	_tex = ImageTexture.create_from_image(img)
++	return _tex
++
++
++## The shader's uniforms, by name.
++static func uniforms() -> Dictionary:
++	var d: Dictionary = data()
++	var g: Dictionary = d.get("grow", {})
++	var w: Dictionary = d.get("width", {})
++	var r: Dictionary = d.get("reach", {})
++	var l: Dictionary = d.get("lines", {})
++	var t: Dictionary = d.get("tones", {})
++	var lv: Array = d.get("light", [-0.5, 0.8, 0.3])
++	return {
++		"gc_on": 1 if on and not d.is_empty() else 0,
++		"gc_tex": texture(),
++		"gc_grow": Vector4(float(g.get("head", 0.5)), float(g.get("tipSpeed", 1.9)), float(g.get("speedSpread", 0.3)), float(g.get("delayMax", 0.14))),
++		"gc_w": Vector4(float(w.get("base", 3.0)), float(w.get("perRootE", 2.6)), float(w.get("tipShare", 0.35)), float(w.get("branchShare", 0.6))),
++		"gc_w2": Vector4(float(w.get("lip", 0.4)), float(g.get("taper", 0.28)), float(d.get("eMin", 0.5)), float(l.get("bandNoLip", 150.0))),
++		"gc_reach": Vector4(_a(r.get("e"), 0, 1.0), _a(r.get("e"), 1, 4.3), _a(r.get("e"), 2, 9.0), 0.0),
++		"gc_reach_r": Vector4(_a(r.get("radii"), 0, 1.25), _a(r.get("radii"), 1, 1.5), _a(r.get("radii"), 2, 1.8), 0.0),
++		"gc_lines": Vector4(float(l.get("throatMinPx", 2.0)), float(l.get("minPx", 1.0)), float(l.get("dropCrack", 0.05)), float(l.get("dropLip", 0.6))),
++		"gc_lip": Vector4(float(l.get("lipFacing", 0.15)), 1.0 if bool(l.get("lipBySun", true)) else 0.0, 1.0 if bool(l.get("aaCoverage", true)) else 0.0, 0.0),
++		"gc_tone": Vector4(float(t.get("throatMix", 0.55)), float(t.get("seamMix", 0.5)), float(t.get("throatMinL", 14.0)), 0.0),
++		"gc_ink": _v3(Color(str(t.get("throatInk", "#0d0f18"))).srgb_to_linear()),
++		"gc_lipl": _v3(Color(str(t.get("lipLight", "#fff4dc"))).srgb_to_linear()),
++		"gc_light": Vector3(float(lv[0]), float(lv[1]), float(lv[2])).normalized(),
++	}
+diff --git a/render/core/ground_cracks.gd.uid b/render/core/ground_cracks.gd.uid
+new file mode 100644
+index 0000000..d6edb7c
+--- /dev/null
++++ b/render/core/ground_cracks.gd.uid
+@@ -0,0 +1 @@
++uid://dy5ra62mu5cm3
+diff --git a/render/core/look.gd b/render/core/look.gd
+index be08dbe..7457e7b 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -707,6 +707,9 @@ const GROUND_MARKS_MAX_WEB: int = 32
+ ## GROUND_DEPTH (ground B, G2; gdepth): depth on healthy ground, Art's cues from data/render/ground-depth.json (RenderGroundDepth,
+ ## ground_depth.gdshaderinc): a fixed-size pattern per kind of land keyed to the planet, and the slope in three steps against one light.
+ const GROUND_DEPTH: bool = false
++## GROUND_CRACKS (ground B, G1; gcracks): cracks in the ground's own pixels from G0's table (RenderGroundCracks, ground_cracks.gdshaderinc,
++## data/render/ground-cracks.json). It turns G0's table on with it, and VFX's crack strips off (VFX's ground-crack-gate).
++const GROUND_CRACKS: bool = false
+ const PLANET_LINE_KEEP: float = 0.45
+ ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
+ ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
+diff --git a/render/core/main.gd b/render/core/main.gd
+index db9a213..3baa205 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -301,7 +301,10 @@ func _ready() -> void:
+ 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
+ 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+-	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
++	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table)
++	if host != null:
++		host.vfx.ground_cracks = RenderGroundCracks.on   # VFX's ground-crack-gate: its crack strips are off while the ground draws its own
++	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or RenderGroundCracks.on or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
+ 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
+ 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
+ 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+@@ -1920,8 +1923,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 29be381..a4dd767 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -544,6 +544,13 @@ func _make_tiles() -> void:
+ 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
+ 		mat.set_shader_parameter("gm_tex", marks.tex)
+ 		mat.set_shader_parameter("gm_view", gm_view)
++	if RenderGroundCracks.on:
++		var cu: Dictionary = RenderGroundCracks.uniforms()
++		for k in cu:
++			mat.set_shader_parameter(k, cu[k])
++		var du: Dictionary = RenderGroundDepth.uniforms()   # the cracks open the healthy ground's own cells: its table, whether or not it draws
++		for k in ["gd_tex", "gd_k", "gd_oct", "gd_row"]:
++			mat.set_shader_parameter(k, du[k])
+ 	if RenderGroundDepth.on:
+ 		var gu: Dictionary = RenderGroundDepth.uniforms()
+ 		for k in gu:
+diff --git a/render/shaders/ground_cracks.gdshaderinc b/render/shaders/ground_cracks.gdshaderinc
+new file mode 100644
+index 0000000..812f901
+--- /dev/null
++++ b/render/shaders/ground_cracks.gdshaderinc
+@@ -0,0 +1,419 @@
++// Ground B, G1 (docs/rendering/ground-b-plan.md): cracks drawn in the ground's own pixels, from the store's marks near the camera (G0's
++// table, gm_tex) and data/render/ground-cracks.json (RenderGroundCracks). Off unless gc_on (RenderLook.GROUND_CRACKS, page word gcracks).
++// Every line is a pure function of the planet place, the mark's own numbers and its age by the bowls' clock: nothing slides, stretches or
++// floats, and a line reaches out by its tip advancing, never by fading in. The stand-in's toy rules (prototype/ground-toy) as the EP
++// approved them: spokes in the pixel's own angle cell and its two neighbours, their branches and the ring pieces between them; the
++// healthy ground's own cells (G2a's, ground_depth.gdshaderinc) open as joints and tip as slabs where the damage reaches; no faults yet.
++// Tones by Art's formula (docs/art/crack-tones.md): a throat 2 px or wider, a 1 px line in the seam tone, never thinner, its edge by
++// coverage over one pixel; a lit lip on the wall that faces the planet-fixed light, none along the light, none in the fighters' band.
++#ifndef GROUND_CRACKS
++#define GROUND_CRACKS
++
++uniform int gc_on = 0;
++uniform sampler2D gc_tex : filter_nearest, repeat_disable;   // RenderGroundCracks.texture(): row 0 the palette's style; rows 1+ each style's numbers
++uniform vec4 gc_grow = vec4(0.5, 1.9, 0.3, 0.14);   // head (radii), tip speed (radii a second), speed spread, the most a line starts late (s)
++uniform vec4 gc_w = vec4(3.0, 2.6, 0.35, 0.6);      // width at the root: base + perRootE x root(E); the tip's share; a branch's share
++uniform vec4 gc_w2 = vec4(0.4, 0.28, 0.5, 150.0);   // the lip's share of the width; the taper behind a tip (radii); eMin; no lip within this of the fighters' plane
++uniform vec4 gc_reach = vec4(1.0, 4.3, 9.0, 0.0);   // energies of the three strengths
++uniform vec4 gc_reach_r = vec4(1.25, 1.5, 1.8, 0.0);   // ... their reach in radii
++uniform vec4 gc_lines = vec4(2.0, 1.0, 0.05, 0.6);  // throat from this many px; never under this many; dropped under this share of a pixel; a lip from this share
++uniform vec4 gc_lip = vec4(0.15, 1.0, 1.0, 0.0);    // facing within this of the light: no lip; lip by the sun (1); coverage edge (1)
++uniform vec4 gc_tone = vec4(0.55, 0.5, 14.0, 0.0);  // throat mix toward the ink; seam mix toward the throat; the throat's L* floor
++uniform vec3 gc_ink = vec3(0.004, 0.005, 0.009);    // throatInk, linear
++uniform vec3 gc_lipl = vec3(1.0, 0.91, 0.72);       // lipLight, linear
++uniform vec3 gc_light = vec3(-0.5, 0.8, 0.3);       // the planet-fixed light in the land's frame (x along the line, y up, z toward the viewer)
++
++const float GC_TAU = 6.2831853;
++const int GC_SW = 12;   // texels a style row
++
++// Component i (0 to 3) of v.
++float gc_comp(vec4 v, int i) {
++	return i == 0 ? v.x : (i == 1 ? v.y : (i == 2 ? v.z : v.w));
++}
++
++// The style of palette column pid (row 0), 0 for none.
++int gc_style_of(int pid) {
++	return int(gc_comp(texelFetch(gc_tex, ivec2(pid % GC_SW, 0), 0), pid / GC_SW) + 0.5);
++}
++
++// Style row texel f of style st (1-based rows).
++vec4 gcs(int st, int f) {
++	return texelFetch(gc_tex, ivec2(f, st), 0);
++}
++
++// A hash of (a, b) and a mark's seed, 0 to 1.
++float gc_h(int a, int b, uint seed) {
++	return gm_u01(gm_hash(ivec3(a, b, 0), seed));
++}
++
++// The line in hand for this pixel: the most coverage of any line, whether that line is a throat (2 px or wider), and a lip.
++struct GcAcc {
++	float cov;
++	float wide;
++	float lip;
++};
++
++// A line: dist from its middle (units), side of it (+1 / -1 along n), n its normal in planet space, w its true width (units), f the pixel's
++// size on the ground (units), lit: the light's direction along the ground here (planet space, unit), lipw: the lip's share of the width.
++void gc_line(inout GcAcc a, float dist, float side, vec3 n, float w, float f, vec3 lit, bool lip_ok) {
++	if (w < f * gc_lines.z) {
++		return;
++	}
++	float hw = max(w * 0.5, f * 0.5 * gc_lines.y);
++	float cov = gc_lip.z > 0.5 ? clamp((hw - dist) / f + 0.5, 0.0, 1.0) : (dist <= hw ? 1.0 : 0.0);
++	if (cov > a.cov) {
++		a.cov = cov;
++		a.wide = w >= f * gc_lines.x ? 1.0 : 0.0;
++	}
++	if (lip_ok && cov < 1.0 && w >= f * gc_lines.w && dist <= hw + max(w * gc_w2.x, f * 0.9)) {
++		if (gc_lip.y < 0.5 || -side * dot(n, lit) > gc_lip.x) {
++			a.lip = 1.0;   // the wall on this side faces the light (Art: the sun, fixed to the planet)
++		}
++	}
++}
++
++// The distance from p to the segment a..b (2D, units), and which side of it p is (+1 / -1).
++vec2 gc_seg(vec2 p, vec2 a, vec2 b) {
++	vec2 ab = b - a;
++	float u = clamp(dot(p - a, ab) / max(dot(ab, ab), 1.0e-6), 0.0, 1.0);
++	vec2 e = p - a - ab * u;
++	return vec2(length(e), (ab.x * (p.y - a.y) - ab.y * (p.x - a.x)) >= 0.0 ? 1.0 : -1.0);
++}
++
++// A mark's strength: 0, 1 or 2 (the toy's light, strong and biggest), by the nearest of gc_reach's energies.
++int gc_tier(float e) {
++	return e < 0.5 * (gc_reach.x + gc_reach.y) ? 0 : (e < 0.5 * (gc_reach.y + gc_reach.z) ? 1 : 2);
++}
++
++// A mark's reach in radii by its energy, between the three strengths.
++float gc_reach_of(float e) {
++	if (e <= gc_reach.y) {
++		return mix(gc_reach_r.x, gc_reach_r.y, clamp((e - gc_reach.x) / max(gc_reach.y - gc_reach.x, 1.0e-3), 0.0, 1.0));
++	}
++	return mix(gc_reach_r.y, gc_reach_r.z, clamp((e - gc_reach.y) / max(gc_reach.z - gc_reach.y, 1.0e-3), 0.0, 1.0));
++}
++
++// Spoke i's sideways wobble at rs radii out: hashed offsets every seg radii, joined straight (the toy's jagged spoke).
++float gc_wob(int i, float rs, float seg, float wob, float R, uint seed) {
++	float u = max(rs, 0.0) / seg;
++	int j = int(floor(u));
++	float a = (gc_h(i * 64 + j, 13, seed) - 0.5) * 2.0 * wob * R * min(1.0, float(j) * seg / 0.5);
++	float b = (gc_h(i * 64 + j + 1, 13, seed) - 0.5) * 2.0 * wob * R * min(1.0, float(j + 1) * seg / 0.5);
++	return mix(a, b, u - float(j));
++}
++
++// Spokes, their branches and the ring pieces between them (star, star_glowing, radial_rings). p: the pixel in the mark's frame (units);
++// t1, t2: that frame's axes in planet space; tau: seconds since the mark was made.
++void gc_star(inout GcAcc acc, int st, vec2 p, vec3 t1, vec3 t2, float R, float me, float tau, uint seed, float f, vec3 lit, bool lip_ok) {
++	vec4 s0 = gcs(st, 0);   // spokes base, perRootE, len0, len1
++	vec4 s1 = gcs(st, 1);   // from, wobble, seg, lipShare
++	vec4 s2 = gcs(st, 2);   // branch chance by tier 0..2, deg0
++	vec4 s3 = gcs(st, 3);   // deg1, len0, len1, at0
++	vec4 s4 = gcs(st, 4);   // at1, rings at 0..2
++	vec4 s5 = gcs(st, 5);   // ring chance, plates from, to, tilt0
++	float re = sqrt(max(me, 0.0));
++	int N = max(int(round(s0.x + s0.y * re)), 3);
++	int tier = gc_tier(me);
++	float w0 = gc_w.x + gc_w.y * re;
++	float th = atan(p.y, p.x);
++	th = th < 0.0 ? th + GC_TAU : th;
++	int k0 = int(floor(th / (GC_TAU / float(N))));
++	for (int q = -1; q <= 1; q++) {
++		int i = (k0 + q + N) % N;
++		float a = (float(i) + 0.5 + 0.7 * (gc_h(i, 11, seed) - 0.5)) * GC_TAU / float(N);
++		float L = s0.z + (s0.w - s0.z) * gc_h(i, 12, seed);
++		float dl = gc_grow.w * gc_h(i, 15, seed);
++		float sp = 1.0 + gc_grow.z * (2.0 * gc_h(i, 16, seed) - 1.0);
++		float front = tau - dl <= 0.0 ? 0.0 : gc_grow.x + (tau - dl) * gc_grow.y * sp;
++		if (front <= 0.0) {
++			continue;
++		}
++		vec2 dir = vec2(cos(a), sin(a));
++		float rs = dot(p, dir) / R;
++		float end = min(L, front);
++		vec3 n3 = -dir.y * t1 + dir.x * t2;
++		if (rs > s1.x && rs < end) {
++			float lat = -p.x * dir.y + p.y * dir.x - gc_wob(i, rs, s1.z, s1.y, R, seed);
++			float w = w0 * (1.0 - (1.0 - gc_w.z) * (rs - s1.x) / max(L - s1.x, 1.0e-3)) * clamp((front - rs) / gc_w2.y, 0.05, 1.0);
++			gc_line(acc, abs(lat), lat >= 0.0 ? 1.0 : -1.0, n3, w, f, lit, lip_ok);
++		}
++		float bc = tier == 0 ? s2.x : (tier == 1 ? s2.y : s2.z);
++		if (gc_h(i, 14, seed) < bc) {
++			float rb = L * (s3.w + (s4.x - s3.w) * gc_h(i, 17, seed));
++			float sg = gc_h(i, 18, seed) < 0.5 ? -1.0 : 1.0;
++			float beta = (s2.w + (s3.x - s2.w) * gc_h(i, 19, seed)) * 0.0174533;
++			float ob = gc_wob(i, rb, s1.z, s1.y, R, seed);
++			vec2 bs = dir * rb * R + vec2(-dir.y, dir.x) * ob;
++			vec2 bd = vec2(cos(a + sg * beta), sin(a + sg * beta));
++			float bl = (L - rb) * R * (s3.y + (s3.z - s3.y) * gc_h(i, 20, seed));
++			float bf = (front - rb) * R;
++			if (bf > 0.0) {
++				float u = clamp(dot(p - bs, bd), 0.0, min(bl, bf));
++				vec2 e = p - bs - bd * u;
++				float side = (-(p.x - bs.x) * bd.y + (p.y - bs.y) * bd.x) >= 0.0 ? 1.0 : -1.0;
++				float wb = w0 * gc_w.w * (1.0 - (1.0 - gc_w.z) * u / max(bl, 1.0e-3)) * clamp((bf - u) / (gc_w2.y * R), 0.05, 1.0);
++				gc_line(acc, length(e), side, -bd.y * t1 + bd.x * t2, wb, f, lit, lip_ok);
++			}
++		}
++	}
++	// the ring pieces: straight from spoke to spoke at a ring's radius, in this angle cell and the one before
++	for (int g = 0; g < 2; g++) {
++		int i = (k0 - 1 + g + N) % N;
++		int i2 = (i + 1) % N;
++		float a1 = (float(i) + 0.5 + 0.7 * (gc_h(i, 11, seed) - 0.5)) * GC_TAU / float(N);
++		float a2 = (float(i2) + 0.5 + 0.7 * (gc_h(i2, 11, seed) - 0.5)) * GC_TAU / float(N);
++		float L1 = s0.z + (s0.w - s0.z) * gc_h(i, 12, seed);
++		float L2 = s0.z + (s0.w - s0.z) * gc_h(i2, 12, seed);
++		for (int j = 0; j < 3; j++) {
++			float rr = j == 0 ? s4.y : (j == 1 ? s4.z : s4.w);
++			if (rr <= 0.0 || (tier < j && st != 3) || gc_h(i, 30 + j, seed) >= s5.x || L1 < rr || L2 < rr) {
++				continue;   // star and its kin: a ring per strength; ice: every ring its strength reaches (data)
++			}
++			float cf = (tau - gc_grow.w * gc_h(i, 50 + j, seed) <= 0.0 ? 0.0 : gc_grow.x + (tau - gc_grow.w * gc_h(i, 50 + j, seed)) * gc_grow.y - rr) * R;
++			if (cf <= 0.0) {
++				continue;
++			}
++			vec2 A = vec2(cos(a1), sin(a1)) * rr * R;
++			vec2 B = vec2(cos(a2), sin(a2)) * rr * R;
++			vec2 ab = B - A;
++			float cl = length(ab);
++			float u = clamp(dot(p - A, ab / cl), 0.0, min(cl, cf));
++			vec2 e = p - A - ab / cl * u;
++			float side = (ab.x * (p.y - A.y) - ab.y * (p.x - A.x)) >= 0.0 ? 1.0 : -1.0;
++			vec2 nn = vec2(-ab.y, ab.x) / cl;
++			gc_line(acc, length(e), side, nn.x * t1 + nn.y * t2, w0 * 0.7 * clamp((cf - u) / (gc_w2.y * R), 0.05, 1.0), f, lit, lip_ok);
++		}
++	}
++}
++
++// G2a's cell at a place (the same cells as the healthy ground's pattern, so a break follows the seams: the toy's rule). Returns
++// vec4(units to the nearest edge, that edge's hash, the cell's hash, the side of that edge the place is on: +-1); en: that edge's normal
++// in planet space (a side edge: the chart's x axis; a row line: its y axis). pid: the palette column; fw: fwidth of place.xy.
++vec4 gc_cells(int pid, vec3 place, vec2 fw, vec3 d, out vec3 en) {
++	en = vec3(0.0);
++	vec4 t0 = texelFetch(gd_tex, ivec2(0, pid), 0);
++	if (t0.z < 0.5) {
++		return vec4(1.0e9, 1.0, 1.0, 0.0);
++	}
++	float oct = max(0.0, ceil(log2(gd_oct.y * min(fw.x, fw.y) / t0.x)));
++	float s = t0.x * exp2(oct);
++	float sx = s * t0.y;
++	vec2 q = vec2(place.x / sx, place.y / s);
++	float jr = floor(q.y);
++	float ty = q.y - jr;
++	int j = int(jr);
++	int face = int(place.z + 0.5);
++	uint salt = uint(pid) * 131u + uint(oct) * 7u + 1u;
++	q.x += gd_shift(j, face, salt);
++	int k0 = int(floor(q.x));
++	float eL = gd_edge(k0, j, ty, face, salt);
++	float eR = gd_edge(k0 + 1, j, ty, face, salt);
++	int ci = k0;
++	int kl = k0;
++	if (q.x < eL) {
++		ci = k0 - 1;
++		eR = eL;
++		eL = gd_edge(k0 - 1, j, ty, face, salt);
++		kl = k0 - 1;
++	} else if (q.x >= eR) {
++		ci = k0 + 1;
++		eL = eR;
++		eR = gd_edge(k0 + 2, j, ty, face, salt);
++		kl = k0 + 1;
++	}
++	float dxl = (q.x - eL) * sx;
++	float dxr = (eR - q.x) * sx;
++	float dy = min(ty, 1.0 - ty) * s;
++	// the chart's axes in planet space at this face (gm_place: +-x faces (y, z), +-y (z, x), +-z (x, y)), along the ground here
++	vec3 ax = face < 2 ? vec3(0.0, 1.0, 0.0) : (face < 4 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
++	vec3 ay = face < 2 ? vec3(0.0, 0.0, 1.0) : (face < 4 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0));
++	ax = normalize(ax - d * dot(ax, d));
++	ay = normalize(ay - d * dot(ay, d));
++	float ch = gm_u01(gm_hash(ivec3(ci, j, face), salt + 81u));
++	if (dy < min(dxl, dxr)) {
++		en = ay;
++		return vec4(dy, gm_u01(gm_hash(ivec3(ci, ty < 0.5 ? j : j + 1, face), salt + 401u)), ch, ty < 0.5 ? 1.0 : -1.0);
++	}
++	en = ax;
++	return vec4(min(dxl, dxr), gm_u01(gm_hash(ivec3(dxl < dxr ? kl : kl + 1, j, face), salt + 307u)), ch, dxl < dxr ? 1.0 : -1.0);
++}
++
++// A field's edge at angle th: its base reach and n lobes in and out by up to lobe, joined straight (the toy's ragged edge), in radii.
++float gc_lobe(float th, float base, float lobe, int n, uint seed) {
++	float u = th / GC_TAU * float(n);
++	int i = int(floor(u));
++	float a = gc_h(i % n, 90, seed);
++	float b = gc_h((i + 1) % n, 90, seed);
++	return base + lobe * (2.0 * mix(a, b, u - float(i)) - 1.0);
++}
++
++// Soft ground (turned earth, smoothed sand): this mark's share of the field here (1 inside its ragged edge, falling over the join past it, so
++// near fields add up into one shape), and whether a thrown wedge covers the place (.y 1).
++vec2 gc_field(int st, vec2 p, float R, float me, float tau, uint seed) {
++	vec4 f7 = gcs(st, 7);   // edge, lobe, join, ray half width
++	vec4 f8 = gcs(st, 8);   // rays base, perRootE, len0, len1
++	vec4 f9 = gcs(st, 9);   // rays from, lobes by strength
++	int tier = gc_tier(me);
++	float th = atan(p.y, p.x);
++	th = th < 0.0 ? th + GC_TAU : th;
++	float rho = length(p) / R;
++	float front = tau <= 0.0 ? 0.0 : gc_grow.x + tau * gc_grow.y;
++	float edge = min(gc_lobe(th, f7.x, f7.y, int(tier == 0 ? f9.y : (tier == 1 ? f9.z : f9.w)), seed), front);
++	float share = rho <= edge ? 1.0 : max(0.0, 1.0 - (rho - edge) / max(f7.z, 1.0e-3));
++	float thrown = 0.0;
++	int N = max(int(round(f8.x + f8.y * sqrt(max(me, 0.0)))), 3);
++	int k0 = int(floor(th / (GC_TAU / float(N))));
++	for (int q = -1; q <= 1; q++) {
++		int i = (k0 + q + N) % N;
++		float a = (float(i) + 0.5 + 0.7 * (gc_h(i, 11, seed) - 0.5)) * GC_TAU / float(N);
++		float L = f8.z + (f8.w - f8.z) * gc_h(i, 12, seed);
++		float dl = gc_grow.w * gc_h(i, 15, seed);
++		float fr = tau - dl <= 0.0 ? 0.0 : gc_grow.x + (tau - dl) * gc_grow.y * 1.6;
++		vec2 dir = vec2(cos(a), sin(a));
++		float rs = dot(p, dir) / R;
++		if (rs <= f9.x || rs >= min(L, fr)) {
++			continue;
++		}
++		float lat = abs(-p.x * dir.y + p.y * dir.x);
++		if (lat <= f7.w * R * (1.0 - (rs - f9.x) / max(L - f9.x, 1.0e-3))) {
++			thrown = 1.0;
++		}
++	}
++	return vec2(share, thrown);
++}
++
++// The light along the ground at planet direction d: the land's frame (hdp, the local up, sdp) as the slope shading has it.
++vec3 gc_lit(vec3 d) {
++	vec3 L3 = gc_light.x * hdp + gc_light.y * d + gc_light.z * sdp;
++	vec3 lt = L3 - d * dot(L3, d);
++	return lt / max(length(lt), 1.0e-6);
++}
++
++// A mark's frame: two planet-fixed tangents at its centre (no camera, no frame in them).
++void gc_frame(vec3 m, out vec3 t1, out vec3 t2) {
++	vec3 up = abs(m.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
++	t1 = normalize(cross(up, m));
++	t2 = cross(m, t1);
++}
++
++// The cracks at planet direction d: c the ground's colour here; f the pixel's size on the ground (units); pv_y the place's depth from the
++// fighters' plane (units); pid the ground's palette column; cell: G2a's cell here (x: distance to its nearest edge in units, y: that edge's
++// hash, z: the cell's hash, w: 1 when the nearest edge runs along the chart's x) and cn the edge's normal in planet space.
++// Returns the colour.
++vec3 gc_apply(vec3 c, vec3 d, vec3 place, vec2 fw, float f, float pv_y, int pid, vec3 throat_src, vec3 lit_src, vec3 base, vec3 sub_mid, vec3 sub_dark, vec3 ground_lit) {
++	GcAcc acc = GcAcc(0.0, 0.0, 0.0);
++	vec3 lit = gc_lit(d);
++	bool lip_ok = abs(pv_y) > gc_w2.w;   // Art: no lip in the fighters' band
++	float lip_share = 0.35;
++	// the network: this pixel's own cell of the healthy ground's pattern, opened by the strongest damage any mark brings here
++	vec3 en;
++	vec4 cell = gc_cells(pid, place, fw, d, en);
++	float net_dmg = 0.0;
++	float net_w = 0.0;
++	float net_open = 0.0;
++	float tip_amp = 0.0;
++	uint tip_seed = 0u;
++	float soil = 0.0;      // turned earth: the fields' sum here
++	float sand = 0.0;      // smoothed sand
++	float thrown_soil = 0.0;
++	float thrown_sand = 0.0;
++	for (int k = 0; k < gm_n; k++) {
++		vec4 m0 = gm(k, 0);
++		vec4 m2 = gm(k, 2);
++		if (abs(m2.x - 1.0) < 0.5) {
++			continue;   // a slide's crack: drawn by its own rule (not in this park)
++		}
++		float R = max(m0.w, 1.0);
++		float rho = length(d - m0.xyz) * globe_r / R;
++		if (rho > 3.0) {
++			continue;
++		}
++		vec4 m1 = gm(k, 1);
++		float me = m1.z;
++		if (me < gc_w2.z) {
++			continue;   // VFX's floor: a light blow cracks nothing
++		}
++		float tau = cb_now - m1.w;
++		if (tau <= 0.0) {
++			continue;
++		}
++		int st = gc_style_of(int(m2.y + 0.5));
++		if (st <= 0) {
++			continue;
++		}
++		uint seed = uint(gm(k, 3).x);
++		vec3 t1;
++		vec3 t2;
++		gc_frame(m0.xyz, t1, t2);
++		vec2 p = vec2(dot(d - m0.xyz, t1), dot(d - m0.xyz, t2)) * globe_r;
++		lip_share = gcs(st, 1).w;
++		if (st <= 3) {
++			gc_star(acc, st, p, t1, t2, R, me, tau, seed, f, lit, lip_ok);
++		} else if (st == 7 || st == 8) {
++			vec2 fl = gc_field(st, p, R, me, tau, seed);
++			if (st == 7) {
++				soil += fl.x;
++				thrown_soil = max(thrown_soil, fl.y);
++			} else {
++				sand += fl.x;
++				thrown_sand = max(thrown_sand, fl.y);
++			}
++		}
++		// the healthy ground's joints open where the damage reaches (1 inside 0.4 radii, 0 at the reach), once the break's front has run there
++		float reach = gc_reach_of(me);
++		vec4 n1 = gcs(st, 6);   // tilt1, tilt2, opens from (radii), the opened joint's share of the width
++		vec4 n0 = gcs(st, 5);   // ring chance, plates from, to, tilt0
++		vec4 n2 = gcs(st, 10);  // shatter within by tier, opens only from this energy
++		float dmg = clamp((reach - rho) / max(reach - 0.4, 1.0e-3), 0.0, 1.0);
++		float front = tau - gc_grow.w * cell.y <= 0.0 ? 0.0 : gc_grow.x + (tau - gc_grow.w * cell.y) * gc_grow.y * (1.0 + gc_grow.z * (2.0 * cell.z - 1.0));
++		bool opens = st >= 4 && st <= 7 && rho >= n1.z && front >= rho && me >= n2.w;
++		if (opens && dmg > net_dmg) {
++			net_dmg = dmg;
++			net_w = (gc_w.x + gc_w.y * sqrt(me)) * (0.35 + 0.65 * dmg) * (n1.w > 0.0 ? n1.w : 1.0);
++			net_open = 1.0;
++		}
++		if (st == 4 && rho >= n1.z && front >= rho && cell.z < dmg) {
++			int tier = gc_tier(me);
++			float amp = (tier == 0 ? n0.w : (tier == 1 ? n1.x : n1.y)) * clamp((1.5 - rho) / 0.6, 0.25, 1.0);
++			if (amp > tip_amp) {
++				tip_amp = amp;
++				tip_seed = seed;
++			}
++		}
++	}
++	// soft ground first, under any line: turned earth where the fields add up to 1, thrown earth on its wedges; sand wiped smooth and thrown pale
++	if (soil >= 1.0) {
++		c = sub_mid;
++	} else if (thrown_soil > 0.5) {
++		c = sub_dark;
++	}
++	if (sand >= 1.0) {
++		c = mix(c, ground_lit, 0.6);
++	} else if (thrown_sand > 0.5) {
++		c = mix(ground_lit, gc_lipl, 0.35);
++	}
++	if (net_open > 0.5 && cell.y < net_dmg) {
++		gc_line(acc, cell.x, cell.w, en, net_w, f, lit, lip_ok);
++	}
++	if (tip_amp > 0.0) {
++		// a tipped slab takes the tone of its tilt: a flat piece tipped by up to tip_amp units over its half length, facing the light in five steps
++		float ang = gm_u01(gm_hash(ivec3(int(cell.z * 65536.0), 3, 0), tip_seed)) * GC_TAU;
++		float sl = tip_amp / 45.0;
++		vec3 nrm = normalize(d + sl * (cos(ang) * en + sin(ang) * cross(d, en)));
++		float fc = dot(nrm, normalize(gc_light.x * hdp + gc_light.y * d + gc_light.z * sdp));
++		float k = fc < 0.36 ? 0.62 : (fc < 0.56 ? 0.8 : (fc < 0.74 ? 1.0 : (fc < 0.86 ? 1.09 : 1.18)));
++		c *= k;
++	}
++	if (acc.cov > 0.0) {
++		vec3 throat = mix(throat_src, gc_ink, gc_tone.x);
++		float tl = dot(throat, vec3(0.2126, 0.7152, 0.0722));
++		float floor_y = pow((gc_tone.z + 16.0) / 116.0, 3.0);   // L* 14 as luminance
++		throat = tl < floor_y ? throat * (floor_y / max(tl, 1.0e-4)) : throat;
++		vec3 seam = mix(base, throat, gc_tone.y);
++		c = mix(c, acc.wide > 0.5 ? throat : seam, acc.cov);
++	} else if (acc.lip > 0.5) {
++		c = mix(lit_src, gc_lipl, lip_share);
++	}
++	return c;
++}
++#endif
+diff --git a/render/shaders/ground_cracks.gdshaderinc.uid b/render/shaders/ground_cracks.gdshaderinc.uid
+new file mode 100644
+index 0000000..90b4229
+--- /dev/null
++++ b/render/shaders/ground_cracks.gdshaderinc.uid
+@@ -0,0 +1 @@
++uid://da4qbbybrgcej
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index f6a67ec..cb87538 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -91,6 +91,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
+ #include "res://render/shaders/tile_vertex.gdshaderinc"
+ #include "res://render/shaders/ground_marks.gdshaderinc"
+ #include "res://render/shaders/ground_depth.gdshaderinc"
++#include "res://render/shaders/ground_cracks.gdshaderinc"
+ #else
+ void vertex() {
+ 	int i = int(UV.x + 0.5) % nc;
+@@ -188,7 +189,7 @@ void fragment() {
+ 		float gd_f = dot(nrm, gd_light);   // G2a, Art's cue 2: the facing against one planet-fixed light, in three flat steps
+ 		tone = gd_f > gd_slope.x ? 0 : (gd_f < gd_slope.y ? 2 : 1);
+ 	}
+-	vec3 gd_place = gd_on > 0 ? gm_place(normalize(v_q)) : vec3(0.0);
++	vec3 gd_place = (gd_on > 0 || gc_on > 0) ? gm_place(normalize(v_q)) : vec3(0.0);
+ 	vec2 gd_fw = max(fwidth(gd_place.xy), vec2(1.0e-4));   // before any branch: derivatives need every pixel of the quad
+ #endif
+ 	// The border zone (ground_field.gd zone_rows), read for this pixel's own column: the biomes either side (palette ids;
+@@ -422,6 +423,16 @@ void fragment() {
+ 			}
+ 		}
+ 	}
++#endif
++#ifdef TILE_GROUND
++	if (gc_on > 0 && v_s < 0.5) {
++		// G1: cracks in the ground's own pixels; their tones by Art's formula from this ground's own rows (rock, ground or subsoil by its style)
++		int gc_pid = zf < 0.5 ? v_ba : v_bb;
++		int gc_st = gc_style_of(gc_pid);
++		int gc_sh = gc_st <= 2 ? 5 : (gc_st <= 4 ? 2 : 8);
++		int gc_li = gc_st <= 2 ? 3 : (gc_st <= 4 || gc_st == 8 ? 0 : 6);
++		c = gc_apply(c, normalize(v_q), gd_place, gd_fw, max(gd_fw.x, gd_fw.y), v_pv.y, gc_pid, biome_tone(gc_pid, gc_sh), biome_tone(gc_pid, gc_li), biome_tone(gc_pid, 1), biome_tone(gc_pid, 7), biome_tone(gc_pid, 8), biome_tone(gc_pid, 0));
++	}
+ #endif
+ 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
+ #ifdef TILE_GROUND
+diff --git a/render/tools/ground_cracks_check.gd b/render/tools/ground_cracks_check.gd
+new file mode 100644
+index 0000000..b95847c
+--- /dev/null
++++ b/render/tools/ground_cracks_check.gd
+@@ -0,0 +1,121 @@
++extends SceneTree
++## Ground B, G1 (docs/rendering/ground-b-plan.md; RenderGroundCracks, ground_cracks.gdshaderinc), headless. A headless run compiles no shader,
++## so what the pixels draw is the web build's (the park's stills and flash read); this holds what feeds them:
++## 1. off: with the switch off the tile ground's material has gc_on 0 and no crack table;
++## 2. on: gc_on 1, the crack table and the healthy ground's cell table are on the material, and G0's marks table is made (the cracks read it);
++## 3. table: every palette column's style is the data's (byPalette), and each style's row holds its numbers (spokes, branch, rings, plates, tilt,
++##    openFrom, shatter);
++## 4. uniforms: growth, widths, reach, lines, tones and the light are the data's;
++## 5. lint: no identifier in the ground's shader includes is one of the shading language's built-in constants (PI, TAU, E, SQRT2...): Godot
++##    refuses the redefinition, the tile ground's shader fails to compile on the web build and the ground is not drawn at all;
++## 6. place, not camera: the crack geometry (gc_star, gc_cells, gc_frame) reads no camera, frame or clock; only the light (gc_lit) reads the
++##    land's frame, as the slope shading does.
++##   godot --headless --path . --script res://render/tools/ground_cracks_check.gd [-- --negative-control]
++## --negative-control: one style number spoiled in the table and one palette column moved to another style: row 3 fails (exactly 1).
++
++var main: Node
++var negative: bool = false
++var fails: int = 0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a == "--negative-control":
++			negative = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _start() -> RenderTileGround:
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	for t in range(20):
++		main.frame(1.0 / 60.0)
++	return main.pane._tiles
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	var d: Dictionary = RenderGroundCracks.data()
++	# 1. off
++	RenderGroundCracks.on = false
++	RenderTileGround.ground_marks = false
++	var tg: RenderTileGround = _start()
++	var g0 = tg.mat.get_shader_parameter("gc_on")
++	_ok((g0 == null or int(g0) == 0) and tg.mat.get_shader_parameter("gc_tex") == null, "off: gc_on %s, no crack table" % str(g0))
++	# 2. on
++	RenderGroundCracks.on = true
++	RenderTileGround.ground_marks = true
++	tg = _start()
++	_ok(int(tg.mat.get_shader_parameter("gc_on")) == 1 and tg.mat.get_shader_parameter("gc_tex") != null and tg.mat.get_shader_parameter("gd_tex") != null and tg.marks != null, "on: gc_on 1, the crack table, the cells' table and G0's marks table")
++	# 3. table
++	RenderGroundCracks.texture()
++	var img: Image = Image.create_from_data(RenderGroundCracks.W, RenderGroundCracks.STYLES.size() + 1, false, Image.FORMAT_RGBAF, RenderGroundCracks.rows.to_byte_array())
++	if negative:
++		img.set_pixel(0, 1, Color(99.0, 0.0, 0.0, 0.0))
++		var c0: Color = img.get_pixel(1, 0)
++		img.set_pixel(1, 0, Color(c0.r + 1.0, c0.g, c0.b, c0.a))
++	var by: Dictionary = d.get("byPalette", {})
++	var bad_pal: int = 0
++	for k in range(RenderBiomeLook.COUNT):
++		var want: int = RenderGroundCracks.STYLES.find(str(by.get(RenderBiomeLook.name_of(k), "none"))) + 1
++		var px: Color = img.get_pixel(k % RenderGroundCracks.W, 0)
++		var got: float = [px.r, px.g, px.b, px.a][k / RenderGroundCracks.W]
++		if int(got + 0.5) != want:
++			bad_pal += 1
++	var bad_num: int = 0
++	var sts: Dictionary = d.get("styles", {})
++	for i in range(RenderGroundCracks.STYLES.size()):
++		var s = sts.get(RenderGroundCracks.STYLES[i], {})
++		if not (s is Dictionary):
++			continue
++		var sp: Dictionary = s.get("spokes", {})
++		var r0: Color = img.get_pixel(0, i + 1)
++		var r1: Color = img.get_pixel(1, i + 1)
++		if not is_equal_approx(r0.r, float(sp.get("base", 0.0))) or not is_equal_approx(r0.g, float(sp.get("perRootE", 0.0))) or not is_equal_approx(r1.a, float(s.get("lipShare", 0.35))):
++			bad_num += 1
++		var r6: Color = img.get_pixel(6, i + 1)
++		var want_open: float = float(s.get("openFrom", float(s.get("slabsFrom", 0.9)) - 0.25 if s.has("slabsFrom") else 0.92))
++		if not is_equal_approx(r6.b, want_open):
++			bad_num += 1
++	_ok(bad_pal == 0 and bad_num == 0, "table: %d palette columns take the data's style (%d wrong), %d style rows hold their numbers (%d wrong)" % [RenderBiomeLook.COUNT, bad_pal, RenderGroundCracks.STYLES.size(), bad_num])
++	# 4. uniforms
++	var u: Dictionary = RenderGroundCracks.uniforms()
++	var g: Dictionary = d.get("grow", {})
++	var lv: Array = d.get("light", [0, 1, 0])
++	var u_ok: bool = (u.gc_grow as Vector4).is_equal_approx(Vector4(float(g.head), float(g.tipSpeed), float(g.speedSpread), float(g.delayMax))) and is_equal_approx((u.gc_w2 as Vector4).z, float(d.eMin)) and (u.gc_light as Vector3).is_equal_approx(Vector3(float(lv[0]), float(lv[1]), float(lv[2])).normalized()) and is_equal_approx((u.gc_reach_r as Vector4).z, float(d.reach.radii[2]))
++	_ok(u_ok, "uniforms: growth, the energy floor (%s), the reach and the light are the data's" % str(d.eMin))
++	# 5. lint: the built-in constants
++	var clash: Array = []
++	for path in ["res://render/shaders/ground_cracks.gdshaderinc", "res://render/shaders/ground_depth.gdshaderinc", "res://render/shaders/ground_marks.gdshaderinc"]:
++		var src: String = FileAccess.get_file_as_string(path)
++		var re := RegEx.new()
++		re.compile("(?m)^(?!\\s*//).*?\\b(?:float|int|uint|vec[234]|ivec[234]|bool)\\s+(PI|TAU|E|SQRT2|INF|NAN)\\b")
++		for m in re.search_all(src):
++			clash.append(path.get_file() + ": " + m.get_string(1))
++	_ok(clash.is_empty(), "lint: no variable or parameter is named as a built-in constant %s" % str(clash))
++	# 6. place, not camera
++	var src2: String = FileAccess.get_file_as_string("res://render/shaders/ground_cracks.gdshaderinc")
++	var cam: Array = []
++	for fn in ["void gc_star(", "vec4 gc_cells(", "void gc_frame("]:
++		var a0: int = src2.find(fn)
++		var body: String = src2.substr(a0, src2.find("\n}\n", a0) - a0) if a0 >= 0 else ""
++		if a0 < 0:
++			cam.append(fn + " missing")
++		for w in ["VIEW", "CAMERA", "INV_", "v_pv", "v_px", "strip_x", "hdp", "sdp", "pv)", "cb_now", "TIME"]:
++			if body.find(w) >= 0:
++				cam.append(fn + " reads " + w)
++	_ok(cam.is_empty(), "place, not camera: the crack geometry reads no camera, frame or clock %s" % str(cam))
++	print("GROUND CRACKS: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/ground_cracks_check.gd.uid b/render/tools/ground_cracks_check.gd.uid
+new file mode 100644
+index 0000000..c9a9220
+--- /dev/null
++++ b/render/tools/ground_cracks_check.gd.uid
+@@ -0,0 +1 @@
++uid://daxvyv8tabepq
