@@ -3784,6 +3784,48 @@ func _ht_want(e: float, z: float) -> float:
 	return rad_to_deg(p)
 
 
+## calm-two: the most pace the picture takes up from the pair (POC_TWO_PACE), and lead-room (GB-031): while the pair's middle is outside the middle of
+## their box (POC_TWO_LEAD_IN) on the picture, along that way, all of the pace both players share (what the slower of them moved that way), until it is
+## back and they no longer fly together faster than the limit (_two_lead_on: the take-up and the return are sharper meanwhile). A lunge by one is still not
+## followed (the other shares none of it); a pair dashing together is kept nearer the middle. slo, shi: the least and the most each player moved this tick, each way.
+func _two_pace_cap(keep: Array, slo: Vector2, shi: Vector2, W: float) -> float:
+	var cap: float = CamParams.POC_TWO_PACE * W
+	if not two_lead or slo.x > shi.x or _sep_rate > CamParams.POC_TWO_LEAD_PART:   # (lead-room-part: not while they part)
+		_two_lead_on = [false, false]
+		return cap
+	var share := Vector2(slo.x if slo.x > 0.0 else (shi.x if shi.x < 0.0 else 0.0), slo.y if slo.y > 0.0 else (shi.y if shi.y < 0.0 else 0.0)) / DT
+	# the pair's middle on the picture as it is now (the follower's camera before this tick's move), shares of the width and the height
+	var Ws: float = vw / exp(_poc_pos.z)
+	var m := Vector2.ZERO
+	var n: int = 0
+	for kb in keep:
+		if kb[0] is Dictionary or not bool(kb[1]):
+			continue
+		var b = kb[0]
+		var dx: float = SimWrap.sdx(_poc_pos.x, b.x)
+		m += Vector2(0.5 + dx * _gk(b) / Ws, CamParams.PLANE_Y + (_poc_pos.y - _gy(b, dx)) * exp(_poc_pos.z) / vh)
+		n += 1
+	if n == 0:
+		return cap
+	m /= float(n)
+	var k: float = CamParams.POC_TWO_LEAD_IN
+	var out := [m.x < CamParams.POC_TWO_X0 + k or m.x > CamParams.POC_TWO_X1 - k, m.y < CamParams.POC_TWO_Y0 + k or m.y > CamParams.POC_TWO_Y1 - k]
+	var lift := Vector2.ZERO
+	for ax in range(2):
+		if bool(out[ax]):
+			_two_lead_on[ax] = true
+		elif absf(share[ax]) <= cap:
+			_two_lead_on[ax] = false
+		if bool(_two_lead_on[ax]):
+			lift[ax] = share[ax]
+	return maxf(cap, minf(lift.length(), CamParams.POC_TWO_LEAD_MAX * W))   # (never more than POC_TWO_LEAD_MAX)
+
+
+## lead-room: whether it is on now, either way.
+func _two_lead_now() -> bool:
+	return bool(_two_lead_on[0]) or bool(_two_lead_on[1])
+
+
 ## calm-two: the goal's step this tick along one way (0 across, 1 up and down), from the least step `s` that has both players in their box (`lo` to
 ## `hi`: the steps that do). Once one has left the box the goal goes on until the pair is back in the middle of it (POC_TWO_SETTLE), or the fight would
 ## stay parked at the box's edge; and while neither player goes anywhere (POC_TWO_QUIET) it drifts there, slowly.
@@ -4192,6 +4234,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_goal = _poc_pos
 		_poc_at.clear()
 		_two_go = [false, false]
+		_two_lead_on = [false, false]
 		_two_still = 0.0
 		_poc_zin = 0
 		_poc_ok = true
@@ -4304,6 +4347,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
 	var lo := Vector2.ZERO
 	var hi := Vector2.ZERO
+	var slo := Vector2(1.0e18, 1.0e18)   # (lead-room: what each player moved, the least and the most, each way)
+	var shi := Vector2(-1.0e18, -1.0e18)
 	var at: Dictionary = {}
 	for kb in keep:
 		if kb[0] is Dictionary:
@@ -4314,6 +4359,9 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			var mv := Vector2(SimWrap.sdx(float(_poc_at[id].x), float(kb[0].x)), float(kb[0].y) - float(_poc_at[id].y))
 			lo = Vector2(minf(lo.x, mv.x), minf(lo.y, mv.y))
 			hi = Vector2(maxf(hi.x, mv.x), maxf(hi.y, mv.y))
+			if bool(kb[1]):
+				slo = Vector2(minf(slo.x, mv.x), minf(slo.y, mv.y))
+				shi = Vector2(maxf(shi.x, mv.x), maxf(shi.y, mv.y))
 	_poc_at = at
 	_two_still = _two_still + DT if maxf(maxf(-lo.x, hi.x), maxf(-lo.y, hi.y)) / DT < CamParams.POC_TWO_SLOW else 0.0
 	if not _poc_roof.is_empty() and not two:
@@ -4338,8 +4386,9 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_gv.y = gv_was.y + dl.y
 	if two:
 		# (a lunge: the picture takes up his pace no faster than this, and no more of it: the edge still keeps him in)
-		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT)
-		var g2: Vector2 = (Vector2(gv_was.x, gv_was.y) + dg).limit_length(CamParams.POC_TWO_PACE * W)
+		var pace: float = _two_pace_cap(keep, slo, shi, W)
+		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT * (CamParams.POC_TWO_LEAD_PICK if _two_lead_now() else 1.0))
+		var g2: Vector2 = (Vector2(gv_was.x, gv_was.y) + dg).limit_length(pace)
 		_poc_gv.x = g2.x
 		_poc_gv.y = g2.y
 	_poc_pitched = _pitch_shot != 0.0
@@ -4355,6 +4404,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var fy: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(b, SimWrap.sdx(_poc_pos.x, b.x))) * exp(_poc_pos.z) / vh
 		if fx < CamParams.POC_GIVE_BOX or fx > 1.0 - CamParams.POC_GIVE_BOX or fy < CamParams.POC_GIVE_BOX or fy > 1.0 - CamParams.POC_GIVE_BOX:
 			give = CamParams.POC_GIVE
+	if two and _two_lead_now():
+		give = CamParams.POC_GIVE   # (lead-room: the pair's middle outside their box brings the picture back as sharply as near an edge)
 	if _lunge_aim:
 		give = CamParams.POC_GIVE   # (a lunge's early start: as sharply as near an edge, then eased by its pace's own limit)
 	var cap: float = CamParams.POC_ACC * Ws * give
@@ -5075,6 +5126,8 @@ var pitch_ease: bool = CamParams.POC_PITCH_EASE   # pitch-ease: with one player 
 var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
 var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
 var _two_go: Array = [false, false]     # calm-two: the goal is on its way back to the pair's middle, across and up and down
+var two_lead: bool = CamParams.POC_TWO_LEAD   # lead-room (GB-031): the pace limit lifts while the pair's middle is outside their box (a check puts the old way back)
+var _two_lead_on: Array = [false, false]   # ... it is lifted now, across and up and down
 var _two_still: float = 0.0             # ... how long neither player has gone anywhere, s
 var calm_panes: bool = CamParams.POC_PANES   # calm-panes: each half of the split is a calm follower of its own player (a check puts today's back)
 var _cp_ok: Array = [false, false]            # ... each pane's follower is running ...

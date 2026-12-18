@@ -608,8 +608,13 @@ const POC_TWO_X1: float = 0.67
 const POC_TWO_Y0: float = 0.34        # ... ... and up and down (shares of the height)
 const POC_TWO_Y1: float = 0.76
 const POC_TWO_PICK: float = 10.0     # ... ... the picture takes up a player's own pace at most this sharply, widths a second squared ...
-const POC_TWO_PACE: float = 0.85     # ... ... ... and at most this much of it, widths a second (0.85 from 1.0 with scatter-pace, 2026-12-17: the pair
-#   flying together across the night town of pileon-scatter-night-2p at 1.0 read 3 at 1024x768 half scale, 2 at 0.85; docs/camera/pending/scatter-pace)
+const POC_TWO_PACE: float = 0.7      # ... ... ... and at most this much of it, widths a second ... (0.7 with lead-room, from scatter-pace's 0.85, 2026-12-17: lead-room takes up the rest of the pair's pace where they would run into a side third, up to POC_TWO_LEAD_MAX)
+const POC_TWO_LEAD: bool = true      # ... ... ... lead-room (GB-031): while the pair's middle is outside the middle of their box, the picture takes up all the pace both players share, POC_TWO_LEAD_PICK times as sharply, and comes back as sharply as near an edge (POC_GIVE). Off: a pair dashing together ran ahead into a side third 5.0% of the time on main's data (16 matches, 2026-12-15; the ordinary camera 1.5%)
+const POC_TWO_LEAD_IN: float = 0.06  # ... ... ... ... the middle of their box: the box drawn in by this each side (0.41 to 0.61 across, 0.40 to 0.70 up and down)
+const POC_TWO_LEAD_MAX: float = 0.85   # ... ... ... ... and the pace it takes up then is at most this, widths a second, as scatter-pace's limit: uncapped, the pair flying together
+#   across the night town of pileon-scatter-night-2p read 3 at 1024x768 half scale, 2 capped (docs/camera/pending/scatter-pace, part B)
+const POC_TWO_LEAD_PART: float = 300.0   # ... ... ... ... but never while the pair moves apart faster than this, units a second (_sep_rate): then the picture's catch-up swept the dark town as the two parted (pileon-scatter-night-2p went 2.5 to 3; Rendering's look gate, 2026-12-16)
+const POC_TWO_LEAD_PICK: float = 3.0 # ... ... ... ... (the take-up alone: 4.0%; the sharp return alone: 2.5%; both, on the whole box: 2.1%; both, on its middle: 1.4%)
 const POC_TWO_STEP: float = 0.6      # ... ... as the split opens or closes, a half's aim that changes pace by more than this in a tick (widths a second) is eased, not followed
 const POC_TWO_SETTLE: float = 0.05   # ... ... once one leaves it the picture goes on until the pair's middle is this near the box's (a share of the width, or the height) ...
 const POC_TWO_SLOW: float = 260.0    # ... ... and while neither goes faster than this, units a second ...
