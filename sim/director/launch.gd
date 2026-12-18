@@ -21,8 +21,8 @@ class_name DirLaunch
 ## Candidate order fixes the order of the noise draws.
 
 const NOISE: float = 8.0            # uniform noise added to every candidate
-const CARE_W: float = 34.0          # personality: -care x this x population near the landing point
-const CARE_R: float = 700.0 * SimConst.WS
+const CARE_W: float = 34.0          # personality: -care x this x population near the landing point   # city-ai: read only behind plain_fight
+const CARE_R: float = 700.0 * SimConst.WS   # city-ai: read only behind plain_fight
 const REPEAT_1: float = 20.0        # variety: the previous launch
 const REPEAT_2: float = 10.0        # variety: the one before
 const DIST_W: float = 12.0          # per 1000 units of predicted horizontal travel
@@ -301,6 +301,7 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 						k.s += float(town.get("stickWins", 0.0))   # the player's stick is a vote that wins: a building on the side he leans to is taken when a plan to it exists
 	var preferW: float = float(DirBrawl.la().get("fresh", {}).get("preferW", 0.0)) if DirBrawl.anywhere() else 0.0   # launch anywhere: a fresh kind is preferred
 	var ci: int = 0
+	var plain := DirPlainFight.on()   # the plain fight: no care or lived-in term, and no town gate (rulings-2026-12-18.md section 1)
 	for k in c:
 		if drawKey < 0:
 			k.s += S.rng.range_(0.0, NOISE)
@@ -311,7 +312,8 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 			k.s -= preferW * float(DirBrawl.freshMarks(S, D, DirBrawl.kindOfSend(k)))
 		if k.name == "KNOCK BACK":
 			# Holding back leaves the fight where it is: the same personality term, at the target's position.
-			k.s += (-A.care) * CARE_W * WorldStructures.livedNear(S, D.x, CARE_R, _lv if _gOn else null)
+			if not plain:
+				k.s += (-A.care) * CARE_W * WorldStructures.livedNear(S, D.x, CARE_R, _lv if _gOn else null)
 			continue
 		if k.has("brunt"):
 			# A brunt is scored by bruntScore; its flight is WorldBrunt's, so there is nothing to predict here.
@@ -355,8 +357,9 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 		k.p = p
 		var lx: float = k.land if k.has("land") else p.x
 		k.travel = absf(SimWrap.sdx(D.x, lx)) if k.has("land") else p.travel
-		var popL: float = WorldStructures.livedNear(S, lx, CARE_R, _lv if _gOn else null)
-		k.s += (-A.care) * CARE_W * popL
+		var popL: float = 0.0 if plain else WorldStructures.livedNear(S, lx, CARE_R, _lv if _gOn else null)   # (plain: the predictor stops a flight at the first standing building, so distance and new ground need no town gate)
+		if not plain:
+			k.s += (-A.care) * CARE_W * popL
 		k.s += DirVisit.cost(S, D, lx)
 		# Distance and new ground only count when the landing is open ground: long hauls carry the fight to empty land.
 		if popL <= OPEN_POP:
@@ -554,7 +557,7 @@ static func _biomeCands(S: SimState, A, D, c: Array, longOnly: bool, fwdOnly: bo
 
 static func _biomeCandsRead(S: SimState, A, D, c: Array, longOnly: bool, fwdOnly: bool, pf: float, fresh: bool = false) -> void:
 	var cd: Dictionary = biome().get("candidates", {})
-	var pers: String = _persOf(A)
+	var pers: String = _persOf(A)   # city-ai: "" with plain_fight on
 	var f: float = A.face
 	var g: float = _gy(S, D.x)
 	var alt: float = D.y - g
@@ -1002,11 +1005,13 @@ static func _insideAim(S: SimState, A, D, b, force: float, tierF: float, special
 ## villain or rival), as the AI's launcher aim reads it. The Anti-hero seeks the chain; the hero avoids it.
 static func _insideScore(A) -> float:
 	var sc: Dictionary = data().get("interiorAim", {}).get("score", {})
-	return float(sc.get(_persOf(A), 0.0))
+	return float(sc.get(_persOf(A), 0.0))   # city-ai: _persOf is "" with plain_fight on
 
 
 ## His personality for a flavour score: by his care's sign, or his role at care 0 (hero; villain or rival); "" for none.
-static func _persOf(A) -> String:
+static func _persOf(A) -> String:   # city-ai: "" with plain_fight on (its first lines)
+	if DirPlainFight.on():
+		return ""   # the plain fight: no personality, so no flavour, inside score or lean share
 	var pers: String = "hero" if A.care > 0.0 else ("villain" if A.care < 0.0 else "")
 	if pers == "":
 		var dd = FighterData.def(A.id)
@@ -1053,8 +1058,11 @@ static func _roofOffer(S: SimState, A, D, c: Array, force: float, tierF: float, 
 			if not row:
 				continue
 		stage = 3
-		var lived: float = WorldCollateral.livedMass(S, b)
-		keep.append([lived if A.care > 0.0 else (-lived if A.care < 0.0 else 0.0), i, bi, at])
+		var key: float = 0.0   # the plain fight: World's order, whoever sends
+		if not DirPlainFight.on():
+			var lived: float = WorldCollateral.livedMass(S, b)
+			key = lived if A.care > 0.0 else (-lived if A.care < 0.0 else 0.0)
+		keep.append([key, i, bi, at])
 		i += 1
 	keep.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	for e in keep:
@@ -1077,15 +1085,17 @@ static func bruntScore(S: SimState, A, plan: Dictionary) -> float:
 	var pers: float = 0.0
 	var drama: float = 0.0
 	var first = S.buildings[chain[0].b]
-	for i in range(chain.size()):
-		var cb = S.buildings[chain[i].b]
-		pers += (-A.care) * CARE_W * clampf(WorldCollateral.livedMass(S, cb) / WorldStructures.buildingMassRef(S), 0.0, 1.0)
-		if A.care < 0.0:
-			pers += (-A.care) * BRUNT_TALL_W * clampf(cb.h / SimConst.WS / 400.0, 0.0, 1.0)
-	if A.care > 0.0:
+	var plain := DirPlainFight.on()   # the plain fight: no lived mass by care, no tall or row bonus (rulings-2026-12-18.md section 1)
+	if not plain:
+		for i in range(chain.size()):
+			var cb = S.buildings[chain[i].b]
+			pers += (-A.care) * CARE_W * clampf(WorldCollateral.livedMass(S, cb) / WorldStructures.buildingMassRef(S), 0.0, 1.0)
+			if A.care < 0.0:
+				pers += (-A.care) * BRUNT_TALL_W * clampf(cb.h / SimConst.WS / 400.0, 0.0, 1.0)
+	if not plain and A.care > 0.0:
 		pers *= DirRelief.factor(S, A)   # RL-219: one factor, the same whoever's inside, and 1 with it off
 	drama += first.h / SimConst.WS / 32.0 + (BRUNT_FRESH if first.hp >= first.maxhp else 0.0)
-	if A.care < 0.0:
+	if not plain and A.care < 0.0:
 		drama += BRUNT_ROW_W * first.row
 	drama += BRUNT_CHAIN_DRAMA * float(chain.size() - 1)
 	var s: float = BRUNT_BASE + 3.0 * A.tier + pers + minf(drama, BRUNT_DRAMA_CAP) + BRUNT_RAMP * S.dirS.sinceBrunt
@@ -1540,7 +1550,7 @@ static func _wall(S: SimState, att, tgt, s: float, dist: float):
 	var walked: Array = DirWalk.wall(S, att, s)
 	if not (bool(w.get("enabled", false)) if _wallForce < 0 else _wallForce == 1) and walked.is_empty():
 		return null
-	var chance: float = float(w.base) - float(att.care) * float(w.care)
+	var chance: float = float(w.base) if DirPlainFight.on() else float(w.base) - float(att.care) * float(w.care)   # (plain: the same roll for every fighter)
 	if (walked.is_empty() or not DirWalk.reachWalked()) and chance < 1.0 and SimRng.keyed(int(S.game.seed), "knock.wall", S.dirS.exN * 64 + int(tgt.launchN)) >= chance:
 		return null   # (with walk.reachWalked a player who walked him there chose it, so his always reaches; off, the care roll stands: it can read people, RL-247)
 	if att.ai == null and S.dirS.ex != null:

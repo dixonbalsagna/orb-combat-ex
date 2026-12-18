@@ -516,12 +516,13 @@ static func _swatRead(S: SimState, b, A, D) -> void:
 	var ux: float = away * SimDetMath.cos(g)
 	var uy: float = -SimDetMath.sin(g)
 	var where: String = "into the ground"
-	if D.hasAnguish:
+	var plain := DirPlainFight.on()   # the plain fight: into the ground for both, by no role (rulings-2026-12-18.md section 1)
+	if not plain and D.hasAnguish:
 		var s: float = float(c.skyDeg) * SimMathx.PI / 180.0
 		ux = away * SimDetMath.cos(s)
 		uy = SimDetMath.sin(s)
 		where = "at the sky"
-	elif D.hasMenace:
+	elif not plain and D.hasMenace:
 		var best = null
 		var bestD: float = len
 		var nearBy: Array = WorldStructures.near(S, D.x, len)

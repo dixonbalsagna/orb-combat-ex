@@ -40,6 +40,8 @@ static func cfg() -> Dictionary:
 
 
 static func on() -> bool:
+	if DirPlainFight.on():
+		return false   # the plain fight: no relief (rulings-2026-12-18.md section 1)
 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
 
 
@@ -56,6 +58,8 @@ static func fired(f) -> int:
 
 ## The factor on A's mark-down now: 1 unless he's an AI with care, and short of his share of the sends.
 static func factor(S: SimState, A) -> float:
+	if DirPlainFight.on():
+		return 1.0
 	if not on() or A.ai == null or float(A.care) <= 0.0:
 		return 1.0
 	var c: Dictionary = cfg()

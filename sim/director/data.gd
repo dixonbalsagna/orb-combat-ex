@@ -41,7 +41,9 @@ static func _ensure() -> void:
 	var h := SimHash.Hasher.new()
 	h.text(tt)
 	h.text(ft)
-	h.text(DirLocation.dataText())   # data/director/location.json (location variety)
+	h.text(DirLocation.dataText())   # data/director/location.json (location variety)   # city-ai: the data hash keeps the roam's file while it's in the data
+	if DirPlainFight.on():
+		h.text(DirPlainFight.dataText())   # data/director/plain_fight.json, with the plain fight on
 	if DirPlane.rate() > 0.0:
 		h.text(DirPlane.dataText())   # data/combat/depth.json, for its planeEasePerTick (with depth on, the replay's own line has it)
 	if DirPhrase.on():

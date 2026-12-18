@@ -20,6 +20,8 @@ static func cfg() -> Dictionary:
 
 
 static func on() -> bool:
+	if DirPlainFight.on():
+		return false   # the plain fight: no visit (rulings-2026-12-18.md section 1)
 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
 
 

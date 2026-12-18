@@ -1,0 +1,5 @@
+{
+  "schema": "director.plain_fight/1",
+  "_about": "The plain fight (Game Design, rulings-2026-12-18.md section 1; ADR 0014 and its amendment). On: nothing in a fight reads a fighter's care, role or meters, or how lived-in a place is (the roam, the wall lean, the care and role terms of launches, throws and swings, the visit and the relief are off). Off is today's game; the old terms stay in code and data for the campaign's events. Read by DirPlainFight.on().",
+  "enabled": false
+}

@@ -44,6 +44,7 @@ class FormsDef:
 	var wDamage: float = 0.0      # in a Witness form: damage and launch force x (1 + these), his care + wCare
 	var wLaunch: float = 0.0
 	var wCare: float = 0.0
+	var wGuardFill: float = 0.0   # with plain_fight on: a blow he guards fills Witness by this a point of its damage unguarded
 	var tForm: float = 0.0        # Trial: the opponent takes a form while his tier is no higher ...
 	var tFormHeld: float = 0.0    # ... this instead when his own form was ready and he held it
 	var tPerSec: float = 0.0      # ... a second of fight time while the opponent's tier is above his
@@ -61,6 +62,9 @@ static var _on: bool = false     # data/fight/forms.json enabled
 static var _signalTicks: int = 0 # data/fight/forms.json hold.signalTicks
 static var _hash: String = ""
 static var _errors: Array = []
+## The blows guarded on this tick under plain_fight, [fighter, the fill it added, the tick's event count after the hit,
+## the tick], so a guard break on the same tick can take its blow's fill back (events). Emptied each tick; never hashed.
+static var _guarded: Array = []
 
 
 static func _ensure() -> void:
@@ -363,7 +367,8 @@ static func recoverAfter(S: SimState, f, t: float) -> float:
 ## The pick (hero-forms.md section 4): a release whose steps pass a branch step (II, IV) takes the branch with the higher
 ## fill; a tie goes to the branch he is on, and the first tie (no branch yet) to firstTie. A release is one transformation,
 ## so it picks once, however many branch steps it passes. Taking the form empties its branch's fill, and the other keeps
-## its own. A Witness form adds wCare to his care, so his launches lean further from people. True when the branch changed
+## its own. A Witness form adds wCare to his care, so his launches lean further from people (none with plain_fight on:
+## care is no fighter's term then, rulings-2026-12-18 section 1). True when the branch changed
 ## from one he was on: a cross.
 static func _pick(S: SimState, f, from: int) -> bool:
 	var fs = f.form
@@ -388,7 +393,7 @@ static func _pick(S: SimState, f, from: int) -> bool:
 		fs.witness = 0.0
 	else:
 		fs.trial = 0.0
-	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" else 0.0)
+	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" and not DirPlainFight.on() else 0.0)
 	return cross
 
 
@@ -397,9 +402,10 @@ static func _pick(S: SimState, f, from: int) -> bool:
 ## (Game Design's bystanders.md section 4; CD-05, Orb's "no civilian deaths going forward"): a fighter with branches
 ## fills it by the mass of what his opponent brings down within wRange of him, shortest arc (a guard's wreck is his
 ## principal's), at wPerMass a unit of mass (WorldBrunt.massOf); each unit he brings down himself takes wOwnMass off it.
-## The lived-in buildings his opponent empties wait on World's lived-in flag.
+## The lived-in buildings his opponent empties wait on World's lived-in flag. With plain_fight on, no wreck fills
+## Witness or takes from it (rulings-2026-12-18 section 6): a guarded blow fills it (guarded).
 static func wrecked(S: SimState, b, cause) -> void:
-	if b == null or cause == null:
+	if b == null or cause == null or DirPlainFight.on():
 		return
 	var m: float = WorldBrunt.massOf(b)
 	if m <= 0.0:
@@ -416,6 +422,41 @@ static func wrecked(S: SimState, b, cause) -> void:
 		c.form.witness = SimMathx.jmax(0.0, c.form.witness - m * c.fd.wOwnMass)
 
 
+## A blow f guards (SimDamage.hit: a hit on the guard's stance, not one that ignores it, whatever threw it; only while
+## forms are on), with plain_fight on: full is the damage it would have done unguarded (the hit's own multipliers, the
+## guard's stance multiplier taken out). Witness takes guardFill a point of it, at once (rulings-2026-12-18 section 6;
+## Combat's rate, section 6.1). A guard break fills nothing: a blow that ignores the stance never comes here, and a
+## blocked heavy that breaks the guard has its fill taken back at the tick's end (_takeBack). Pillar 5 out of the
+## fight (ADR 0014 and its amendment): with plain_fight on, no wreck feeds Witness (wrecked) and a Witness form adds no
+## care (_pick); damage.gd and mood.gd drop the meters' and the casualty reads.
+static func guarded(S: SimState, f, full: float) -> void:
+	if full > 0.0 and has(S, f) and f.fd.wGuardFill > 0.0 and DirPlainFight.on():
+		var add: float = full * f.fd.wGuardFill
+		f.form.witness += add
+		_guarded.append([f, add, S.out.fx.size(), S.tick])
+
+
+## A guard break fills nothing (rulings-2026-12-18 section 6): each guard_break cue on this tick (a blocked brawl heavy,
+## or a blocked zip heavy; its actor is the blocker, its target who broke the guard) takes back the fill of the
+## blocker's last guarded blow before it, once. A reversed heavy sends no cue and keeps its fill. The list is emptied.
+static func _takeBack(S: SimState) -> void:
+	var fx: Array = S.out.fx
+	for i in range(fx.size()):
+		var e = fx[i]
+		if e.type != "cue" or e.kind != "guard_break" or e.tick != S.tick:
+			continue
+		var best: int = -1
+		for k in range(_guarded.size()):
+			var g: Array = _guarded[k]
+			if int(g[3]) == S.tick and int(g[2]) <= i and float(g[1]) > 0.0 and float(S.fighters.find(g[0])) == e.actor:
+				best = k
+		if best >= 0 and has(S, _guarded[best][0]):
+			var h = _guarded[best][0]
+			h.form.witness = SimMathx.jmax(0.0, h.form.witness - float(_guarded[best][1]))
+			_guarded[best][1] = 0.0   # taken back once
+	_guarded.clear()
+
+
 ## This tick's events, for the Trial fill (SimCore.step, after the mood; only while forms are on):
 ##   tier_up        the opponent takes a form while his own tier is no higher: tForm, or tFormHeld when his own form was
 ##                  ready and he held it
@@ -423,6 +464,8 @@ static func wrecked(S: SimState, b, cause) -> void:
 ##   finisher_start, beam_outcome CLASH, brink_enter   the opponent commits fully: a finisher, a beam clash, fighting on at
 ##                  the brink: tCommit each
 static func events(S: SimState) -> void:
+	if not _guarded.is_empty():
+		_takeBack(S)   # plain_fight: a guard break on this tick takes its blow's Witness fill back
 	for h in S.fighters:
 		if not has(S, h):
 			continue
@@ -551,6 +594,7 @@ static func _branches(w: String, d: FormsDef, b) -> bool:
 	d.wDamage = _num(w + ": branches.witness.damage", wi.get("damage"), 0.0, 1.0)
 	d.wLaunch = _num(w + ": branches.witness.launch", wi.get("launch"), 0.0, 1.0)
 	d.wCare = _num(w + ": branches.witness.care", wi.get("care"), 0.0, 2.0)
+	d.wGuardFill = _num(w + ": branches.witness.guardFill", wi.get("guardFill", 0.0), 0.0, 100.0)   # Combat's rate (rulings-2026-12-18 section 6.1); none: a guard fills nothing
 	d.tForm = _num(w + ": branches.trial.opponentForm", tr.get("opponentForm"), 0.0, 100.0)
 	d.tFormHeld = _num(w + ": branches.trial.opponentFormHeld", tr.get("opponentFormHeld"), 0.0, 100.0)
 	d.tPerSec = _num(w + ": branches.trial.deficitPerSec", tr.get("deficitPerSec"), 0.0, 100.0)

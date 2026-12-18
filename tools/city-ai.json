@@ -4,62 +4,6 @@
   "known": {
     "sim/core/forms.gd": {
       "wreck": 15
-    },
-    "sim/director/ai.gd": {
-      "towns": 1
-    },
-    "sim/director/beam.gd": {
-      "meters": 3
-    },
-    "sim/director/beam_space.gd": {
-      "meters": 3
-    },
-    "sim/director/beamplay.gd": {
-      "meters": 2
-    },
-    "sim/director/brawl.gd": {
-      "care": 4,
-      "role": 5,
-      "towns": 3,
-      "buildings": 4
-    },
-    "sim/director/data.gd": {
-      "towns": 1
-    },
-    "sim/director/exchange.gd": {
-      "towns": 1
-    },
-    "sim/director/grapple.gd": {
-      "towns": 1,
-      "buildings": 1,
-      "care": 1
-    },
-    "sim/director/launch.gd": {
-      "care": 13,
-      "towns": 4,
-      "role": 6
-    },
-    "sim/director/location.gd": {
-      "towns": 3,
-      "meters": 2,
-      "care": 1
-    },
-    "sim/director/relief.gd": {
-      "care": 1
-    },
-    "sim/director/sigafter.gd": {
-      "care": 3,
-      "role": 1,
-      "towns": 1
-    },
-    "sim/director/swing.gd": {
-      "meters": 2,
-      "care": 2,
-      "towns": 2
-    },
-    "sim/director/walk.gd": {
-      "role": 1,
-      "buildings": 1
     }
   }
 }

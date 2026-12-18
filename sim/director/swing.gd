@@ -17,7 +17,7 @@ class_name DirSwing
 ## and _was hold nothing across a tick.
 
 const PATH: String = "res://data/director/swing.json"
-const TENSION: Array = ["f.anguish", "f.menace", "S.mood.v"]   # the scalars timing may read (RL-215), by name
+const TENSION: Array = ["f.anguish", "f.menace", "S.mood.v"]   # the scalars timing may read (RL-215), by name   # city-ai: names only; the meters are 0 for everyone since decision 6
 
 const W_LAST: int = 0     # the live tick of the last big swing, plus 1
 const W_JOLT: int = 1     # ... of the last small one
@@ -588,7 +588,7 @@ static func _direction(S: SimState, cand: Dictionary, A, side: int, reach: float
 			var dt: float = -float(bc.dry) * minf(1.0, dry / float(bc.dryRampSec))
 			s += dt
 			parts.append(["dry", dt])
-	if A != null:
+	if A != null and not DirPlainFight.on():   # the plain fight: no care or anguish term; standing buildings count alike above (rulings-2026-12-18.md section 1)
 		var b: float = float(cand.b) / float(sc.buildingRef)
 		var pers: float = -float(A.care) * float(sc.care) * b
 		if float(A.care) > 0.0:
@@ -630,7 +630,7 @@ static func _direction(S: SimState, cand: Dictionary, A, side: int, reach: float
 static func _biomeRoom(S: SimState, kind: String) -> float:
 	var m: Dictionary = cfg().get("kindBiome", {})
 	var b: String = String(m.get(kind, ""))
-	var i: int = DirLocation.BIOMES.find(b)
+	var i: int = DirLocation.BIOMES.find(b)   # city-ai: the biome list and the fight's time in each, the same for both fighters (section 4)
 	var t = S.dirS.biomeT
 	if i < 0 or t == null or i >= t.size():
 		return 0.0
@@ -639,7 +639,7 @@ static func _biomeRoom(S: SimState, kind: String) -> float:
 		total += float(v)
 	if total <= 0.0:
 		return 0.0
-	return clampf(1.0 / float(DirLocation.BIOMES.size()) - float(t[i]) / total, -1.0, 1.0)
+	return clampf(1.0 / float(DirLocation.BIOMES.size()) - float(t[i]) / total, -1.0, 1.0)   # city-ai: the same for both fighters
 
 
 ## How much a turn would bring tall land round in front of the plane: land over the line within the bound, on the near

@@ -183,6 +183,8 @@ static func _told(S: SimState, A, D, kind: String) -> void:
 ## planner's care radius above whenPopAbove) the carer (care > 0) takes hero's and the villain (care < 0) villain's.
 ## [1, 1] when off, for a fighter of no side, or where nobody is near.
 static func persMul(S: SimState, A, x: float) -> Array:
+	if DirPlainFight.on():
+		return [1.0, 1.0]   # the plain fight: the beam carves the same for both (rulings-2026-12-18.md section 1)
 	if not persOn() or A.care == 0.0:
 		return [1.0, 1.0]
 	var row: Dictionary = DirData.sigData().byPersonality.get("hero" if A.care > 0.0 else "villain", {})

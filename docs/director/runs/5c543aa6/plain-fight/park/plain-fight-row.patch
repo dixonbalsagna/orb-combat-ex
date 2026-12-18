@@ -1,0 +1,12 @@
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index 17a7c6aff..3fc56e111 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -35,6 +35,7 @@
+     { "check": "ending_team_check", "plan": "2v2", "nov": 7, "why": "the last event by team" },
+     { "check": "walk_check", "plan": "off", "nov": 22, "why": "the wall push (launch.json walk)" },
+     { "check": "city_push_check", "plan": "off", "nov": 10, "why": "the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam)" },
++    { "check": "plain_fight_check", "plan": "keep", "nov": 35, "why": "the plain fight (data/director/plain_fight.json; Game Design rulings-2026-12-18 section 1.1): a duel beside a town takes nothing from it, and a launch, a throw and a swing score the same whoever attacks; it forces the switch both ways" },
+     { "check": "knock_wall_check", "plan": "off", "nov": 9, "why": "a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit); the aimed sends' cone is launch_cone_check's, in CI" },
+     { "check": "launch_cuts_check", "plan": "off", "nov": 15, "why": "the launch cuts (launch.json aimCuts)" },
+     { "check": "relief_check", "plan": "off", "nov": 5, "why": "the hero's relief (launch.json relief); Legal's RL-219 conditions, so it runs before the switch is ever turned on" },

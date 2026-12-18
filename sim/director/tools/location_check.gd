@@ -8,7 +8,9 @@ var failed: int = 0
 
 
 func _init() -> void:
+	DirPlainFight.setForce(0)   # the roam's tables: the old path (with the plain fight on nothing roams; rulings-2026-12-18.md section 1)
 	_rows()
+	DirPlainFight.setForce(-1)
 	print("LOCATION: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
 

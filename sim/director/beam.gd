@@ -205,7 +205,7 @@ static func opBeamEscape(S: SimState, ex, _args) -> void:
 
 ## beam.js startClash sc(f): one draw per call, attacker first.
 static func _clashScore(S: SimState, f) -> float:
-	return f.tier * 10.0 + f.ki * 0.35 + S.rng.range_(0.0, 16.0) + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)   # D1b: meters.json beam_power; section 22: his flow
+	return f.tier * 10.0 + f.ki * 0.35 + S.rng.range_(0.0, 16.0) + (0.0 if DirPlainFight.on() else (f.menace * f.md.menaceBeam if f.hasMenace else 0.0)) + DirExchange.flowEdge(f)   # D1b: meters.json beam_power; section 22: his flow
 
 
 ## dAdd: added to the defender's score (an answering heavy blast clashes at -10).
@@ -263,8 +263,8 @@ static func _power(f, st: int = -1) -> float:
 	var pw = _bs().get("power", null)
 	if pw is Dictionary:
 		var stg: int = st if st >= 0 else DirBeamMove.fired(f)
-		return f.tier * float(pw.tier) + float(stg if stg > 0 else int(pw.get("noStage", 3))) * float(pw.stage) + f.ki * float(pw.kiLeft) + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)
-	return f.tier * 10.0 + f.ki * 0.35 + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)
+		return f.tier * float(pw.tier) + float(stg if stg > 0 else int(pw.get("noStage", 3))) * float(pw.stage) + f.ki * float(pw.kiLeft) + (0.0 if DirPlainFight.on() else (f.menace * f.md.menaceBeam if f.hasMenace else 0.0)) + DirExchange.flowEdge(f)
+	return f.tier * 10.0 + f.ki * 0.35 + (0.0 if DirPlainFight.on() else (f.menace * f.md.menaceBeam if f.hasMenace else 0.0)) + DirExchange.flowEdge(f)
 
 
 ## fireback-draws (Game Design's ruling (a), 2026-11-30): the struggle starting now came from a fire-back. Set by its caller around

@@ -2,6 +2,7 @@
   "_note": "Encounter's checks that no CI job ran on 2026-12-12, less follow_check, retired that day (docs/director/tools/README.md). plan: keep (tests what the game plays now), beam (tests the beam without the beam trial, which is what main plays; they switch the trial off themselves), 2v2 (two against two, which no build offers yet), off (its feature's switch is off on main and in Orb's full state), retire (nobody needs it), gate (too long for CI; run it when its code changes). nov: seconds on 2026-11-14, on a busy PC, with Godot's start. limit: this check's time limit in seconds, for the ones too long for CI. verdict false: it ends on its exit code, with no 'NAME: n check(s) failed' line.",
   "checks": [
     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+    { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },
     { "check": "brink_fair_check", "plan": "keep", "nov": 115, "limit": 600, "why": "a person on the brink holds on at 0.35 whatever they press (the computer's average), with the tilts, and over a network; the computer's side is as it was" },
     { "check": "arc_check", "plan": "keep", "nov": 11, "why": "the curved send (launch.json arc, on)" },
     { "check": "arrive_check", "plan": "keep", "nov": 25, "why": "LT's speed eases into striking distance (bands.arrive, on)" },
@@ -35,6 +36,7 @@
     { "check": "ending_team_check", "plan": "2v2", "nov": 7, "why": "the last event by team" },
     { "check": "walk_check", "plan": "off", "nov": 22, "why": "the wall push (launch.json walk)" },
     { "check": "city_push_check", "plan": "off", "nov": 10, "why": "the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam)" },
+    { "check": "plain_fight_check", "plan": "keep", "nov": 35, "why": "the plain fight (data/director/plain_fight.json; Game Design rulings-2026-12-18 section 1.1): a duel beside a town takes nothing from it, and a launch, a throw and a swing score the same whoever attacks; it forces the switch both ways" },
     { "check": "knock_wall_check", "plan": "off", "nov": 9, "why": "a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit); the aimed sends' cone is launch_cone_check's, in CI" },
     { "check": "launch_cuts_check", "plan": "off", "nov": 15, "why": "the launch cuts (launch.json aimCuts)" },
     { "check": "relief_check", "plan": "off", "nov": 5, "why": "the hero's relief (launch.json relief); Legal's RL-219 conditions, so it runs before the switch is ever turned on" },

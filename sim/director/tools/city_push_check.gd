@@ -4,10 +4,12 @@ extends SceneTree
 ## - a knock-back after a walked string reaches for its building whatever the attacker's care (the knock's own care roll is for an
 ##   unwalked one); B's launch counts the walked building among its candidates
 ## - the computer leans (walk.ai): its stick toward its rival when a standing building stands beyond him, by its personality's share, and
-##   the lean carries its blows like a player's; off, never
+##   the lean carries its blows like a player's; off, never. With the plain fight on (data/director/plain_fight.json; Game Design,
+##   rulings-2026-12-18.md section 1) it never leans, whatever its share: no stick toward him, no target
 ## - the turn on impact (swing.json slam): a slam into a building on a field world starts a big swing, cause slam, toward the street
-##   behind it, and when it's done the line runs nearer down the street; a lodge in the tick's events starts it too; off, nothing
-## Ends on the verdict line.
+##   behind it, and when it's done the line runs nearer down the street; a lodge in the tick's events starts it too; off, nothing. The
+##   same with the plain fight on: the turn reads standing buildings, the same for everyone
+## Each part runs with the plain fight off (today's game), then on. Ends on the verdict line.
 
 var failed: int = 0
 const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
@@ -15,8 +17,12 @@ const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen":
 
 func _init() -> void:
 	DirWalk.setForce(1)
-	_aiLean()
-	_turn()
+	for plain in [0, 1]:
+		DirPlainFight.setForce(plain)
+		print("-- the plain fight %s" % ("on" if plain == 1 else "off (today's game)"))
+		_aiLean(plain == 1)
+		_turn()
+	DirPlainFight.setForce(-1)
 	DirWalk.setForce(-1)
 	print("CITY PUSH: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
@@ -74,7 +80,7 @@ func _cityPair(su: Dictionary, ai: bool) -> Array:
 	return [S, pick]
 
 
-func _aiLean() -> void:
+func _aiLean(plain: bool) -> void:
 	var ai: Dictionary = DirWalk.cfg().ai
 	var r: Array = _cityPair(FIELD, true)
 	var S: SimState = r[0]
@@ -108,7 +114,10 @@ func _aiLean() -> void:
 	var off: bool = i3.mx == 0.0
 	ai["villain"] = keep
 	ai["hero"] = keepH
-	_expect(leaned, "with its share at all strings, the computer holds its stick toward its rival, a building beyond him its target")
+	if plain:
+		_expect(not leaned and DirWalk._g(A, DirWalk.W_TGT) == 0, "the plain fight: with its share at all strings, the computer never leans (no stick toward its rival, no target)")
+	else:
+		_expect(leaned, "with its share at all strings, the computer holds its stick toward its rival, a building beyond him its target")
 	_expect(never and off, "with its share at none it never leans, and off it never does")
 	SimCore.dispose(S)
 

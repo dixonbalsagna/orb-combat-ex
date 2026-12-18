@@ -754,7 +754,7 @@ static func dirUpdate(S: SimState, dt: float) -> void:
 
 
 static func _update(S: SimState, dt: float) -> void:
-	DirLocation.record(S, dt)   # location variety: the fight's time per biome
+	DirLocation.record(S, dt)   # location variety: the fight's time per biome   # city-ai: the fight's time in each biome, the same for both fighters (the swing's biome room, section 4)
 	# The time-cap stand-in (granted write): past contest.timeCapAt every decisive win against a fighter on the brink is a
 	# finisher (decisive()). The full 11:00 event is Game Design's and Simulation's.
 	var cap: float = DirData.timeCapAt()

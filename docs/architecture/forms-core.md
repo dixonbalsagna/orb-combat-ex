@@ -115,6 +115,20 @@ The second window: Game Design's section 3 and section 4's pick. Behind the same
 - **Game Design's row** (each branch taken in at least 25% of matches) **fails by its numbers, not by the build.** It needs Witness's `perPerson` about four times higher, or Trial's `commit` and `opponentForm` lower: theirs to rule. Each match played the same twice.
 - **Game Design ruled `perPerson` 4** (fda9b426). It is in the working rule's park (section 8).
 
+### 7b. A plain fight: pillar 5 out of the fight (2026-12-18)
+
+ADR 0014 and its amendment; Game Design's `docs/design/rulings-2026-12-18.md` sections 1 and 6. Encounter's switch `plain_fight` (`data/director/plain_fight.json`, read by `DirPlainFight.on()` in `sim/director/plain_fight.gd`; tests hold it with `DirPlainFight.setForce`) turns off every in-fight read of towns, buildings, people or destruction. Off is today's game. The core reads it in three files, as it reads `DirSwing.lmOn()`.
+
+| With it on | Where |
+| :--- | :--- |
+| **No wreck feeds Witness:** neither what his opponent brings down near him nor the cost of what he brings down himself | `SimForms.wrecked` returns at once |
+| **Witness fills from the blows he guards,** at once, by the damage each would have done unguarded (the hit's own multipliers, the guard's stance multiplier taken out), at `branches.witness.guardFill` a point: Combat's rate (0.002, rulings section 6.1), 0 when the key is absent. A guarded heavy fills more than a guarded light. **A guard break fills nothing:** a blow that ignores the stance isn't a guarded hit, and a blocked heavy that breaks the guard (a brawl heavy, or a zip heavy: the `guard_break` cue, whose actor is the blocker) has its fill taken back at the tick's end, once. A reversed heavy sends no cue and keeps its fill | `SimDamage.hit` passes every hit on the guard's stance (not ignoring it) to `SimForms.guarded`; `SimForms.events` takes a broken guard's fill back (`_takeBack`). The list is emptied every tick and never hashed |
+| **A Witness form adds no care** | `SimForms._pick` |
+| **The mood's casualty impulse is off** (it never fired: nobody dies) | `SimMood.tick` |
+| **A hit reads neither menace nor composure** (both 0 in data since decision 6) | `SimDamage.hit` |
+
+Unchanged with it on: the pick, the Witness form's damage and launch bonuses, Trial, and every other gain. Combat's `witness_rows_check` holds the rows. The switch's file is in a replay's and the LAN's data hash through Encounter's reader.
+
 ## 8. The working rule: the next single form is stronger (applied in c09c3bef)
 
 Game Design's rulings of 2026-10-18 (`rulings-2026-10-18b.md` item 2), the working rule until Narrative's lore paper. Behind the same switch, so with forms off nothing moves.

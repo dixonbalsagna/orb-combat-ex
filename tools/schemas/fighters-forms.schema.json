@@ -193,7 +193,8 @@
             "ownMass",
             "damage",
             "launch",
-            "care"
+            "care",
+            "guardFill"
           ],
           "properties": {
             "range": {
@@ -224,6 +225,12 @@
               "type": "number",
               "minimum": 0,
               "maximum": 2
+            },
+            "guardFill": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "With plain_fight on (Game Design rulings-2026-12-18 section 6): Witness's fill per point of a guarded blow's unguarded damage. Combat's value."
             }
           },
           "additionalProperties": false,

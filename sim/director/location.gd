@@ -1,4 +1,4 @@
-class_name DirLocation
+class_name DirLocation   # city-ai: the roam's class; with plain_fight on nothing calls it but the fight's time per biome (record)
 ## Location variety (docs/director/location-variety-plan.md; balance-targets.md section 14 C): where the AI leads the fight
 ## between exchanges. It replaces ai.gd's hero lure.
 ## - The hero leads away from population, as the lure did. It also moves on once the fight has overstayed a biome: the
@@ -52,7 +52,7 @@ static func _ensure() -> void:
 		_text = FileAccess.get_file_as_string(PATH)
 		_d = JSON.parse_string(_text)
 		if _d == null:
-			push_error("DirLocation: could not parse " + PATH)
+			push_error("DirLocation: could not parse " + PATH)   # city-ai: its own file's error
 			_d = {}
 	# the tables follow the arena's length and a planet's world: rebuilt when either changes (a match on the hand-made world keeps today's)
 	var key: String = "%s/%d" % [str(SimConst.W), WorldBiomes.worldId]
@@ -112,6 +112,8 @@ static func roam(S: SimState, f) -> float:
 
 
 static func _roamRead(S: SimState, f) -> float:
+	if DirPlainFight.on():
+		return 0.0   # the plain fight: no roam (rulings-2026-12-18.md section 1; ai.gd doesn't ask)
 	_ensure()
 	var hero: bool = f.hasAnguish and not f.hasMenace
 	if not hero and not f.hasMenace:
@@ -158,6 +160,8 @@ static func _search(S: SimState, f, hist: PackedFloat32Array, i0: int, cur: int,
 
 
 static func _searchRead(S: SimState, f, hist: PackedFloat32Array, i0: int, cur: int, bt: PackedFloat64Array, total: float, dest: Array, hero: bool, crowded: bool) -> float:
+	if DirPlainFight.on():
+		return 0.0   # the plain fight: no roam
 	var ref: float = WorldStructures.livedNearRef(S)
 	var popW: float = float(_d.popW) * f.care
 	var varW: float = float(_d.varietyW)

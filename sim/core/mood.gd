@@ -429,7 +429,7 @@ static func tick(S: SimState) -> void:
 	if combo > m.lastCombo and m.lastCombo >= 1 and ex.tpl != "brawl":   # (a brawl's earned beat is its flurry's close)
 		add += _imp(fs, "chainLink", fs.find(ex.A))
 	m.lastCombo = combo
-	if S.world != null and S.world.pop0 > 0.0:
+	if S.world != null and S.world.pop0 > 0.0 and not DirPlainFight.on():   # (plain_fight: no casualty impulse, rulings-2026-12-18 section 1)
 		var target: int = int(floor(float(mood.cas_perPerson) * float(mood.cas_popRef) * S.world.casualties / WorldCollateral.normPeople(S)))
 		if target > m.casGiven:
 			add += mini(mood.cas_capPerTick, target - m.casGiven)

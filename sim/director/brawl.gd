@@ -2369,6 +2369,8 @@ static func _aiLaunchInString(S: SimState, f, c: Dictionary) -> bool:
 ## choosing the set, or its role while its care is 0 (hero; villain or rival). A reference fighter doesn't aim (the
 ## planner's pick).
 static func _aiAim(S: SimState, f, o, i: SimIntent) -> void:
+	if DirPlainFight.on():
+		return   # the plain fight: no aim by personality or people; the planner's pick, as a reference fighter's (rulings-2026-12-18.md section 1)
 	var aw: Dictionary = la().get("aiAim", {})
 	if aw.is_empty():
 		return
@@ -3596,7 +3598,7 @@ static func idleDummy(f, o, what: String) -> bool:
 	if o == null or o.ai != null:
 		return false
 	var d = DirAI.skill().get("idleDummy", {})
-	return d is Dictionary and (d.get("roles", []) as Array).has(f.role) and (d.get("skips", []) as Array).has(what)
+	return d is Dictionary and (d.get("roles", []) as Array).has(f.role) and (d.get("skips", []) as Array).has(what)   # city-ai: the practice dummy's role list (ai.json idleDummy), not a personality
 
 
 ## Its slip, timed to the release of a hold it answered (_aiVsHold; Game Design, gauntlet-plan.md, 2026-11-22: the computer plays by the
@@ -4277,16 +4279,20 @@ static func _thrownApart(S: SimState, ex) -> void:
 ## nudgeShare it holds one until its next choice. A fighter who cares for people, or feeds on them (his `care`), takes
 ## the brawl away from the more peopled side, or toward it. Otherwise it presses forward as it attacks and gives
 ## ground as it guards.
+static var peopleNudgeForTests: int = 0   # tests only (plain_fight_check): nudges the people branch chose; the check resets it
+
+
 static func _aiNudge(S: SimState, ex, f, attack: bool) -> void:
 	var bl: Dictionary = DirAI.lv().get("brawl", {})
 	if SimRng.keyed(int(S.game.seed), "brawl.nudge", S.tick * 2 + (0 if f == ex.A else 1)) >= float(bl.get("nudgeShare", 0.0)):
 		_s(f, AI_NUDGE, 0)
 		return
-	if f.care != 0.0:
+	if not DirPlainFight.on() and f.care != 0.0:   # the plain fight: no people branch; it presses as it attacks and gives ground as it guards
 		var r: float = DirLaunch.CARE_R
 		var right: float = WorldStructures.livedNear(S, SimWrap.wrap(f.x + r), r)
 		var left: float = WorldStructures.livedNear(S, SimWrap.wrap(f.x - r), r)
 		if right != left:
+			peopleNudgeForTests += 1
 			var people: int = 3 if right > left else 4
 			_s(f, AI_NUDGE, people if f.care < 0.0 else 7 - people)
 			return
@@ -5247,7 +5253,8 @@ static func aiInput(S: SimState, f) -> void:
 		return   # the answer to a visible hold has its input
 	if DirGrapple.aiInput(S, ex, f, o, i):
 		return   # a catch's tell or a clinch is the grapple's, or it catches now
-	DirWalk.aiLean(S, f, o, i)   # the wall push, by its personality (walk.ai): its stick toward him when a building stands beyond him
+	if not DirPlainFight.on():   # the plain fight: no wall lean (rulings-2026-12-18.md section 1)
+		DirWalk.aiLean(S, f, o, i)   # the wall push, by its personality (walk.ai): its stick toward him when a building stands beyond him
 	# Giving ground, and following a rival who does (brawl-second-pass.md section 1). One draw for each wind-up: it
 	# backs off after its reaction time, hands down, until his blow has landed or missed.
 	var oh: int = _g(o, HOLD_AT)

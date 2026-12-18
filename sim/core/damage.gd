@@ -54,14 +54,14 @@ static func hit(S: SimState, ex, A, D, dmg: float, o = null) -> float:
 	if o == null:
 		o = {}
 	var m: float = A.dmgMul * SimForms.damageMul(S, A)   # the tier's step (with forms: his own steps, by the coil's factor on his form)
-	if A.hasMenace:
+	if A.hasMenace and not DirPlainFight.on():   # (plain_fight: a hit reads no meter, rulings-2026-12-18 section 1)
 		m *= 1.0 + A.md.menaceDmgCap * (A.menace / 100.0)   # 0 in data since Orb's decision 6 (2026-11-13): the old meters change nothing (the code goes after Alpha)
 	# Comeback (GD-B09; Orb's decision 6, 2026-11-13: a rule for every fighter, not his meter's): stronger the closer he is
 	# to the brink (S2: wounds replace hp / maxhp). A fighter whose data names none has 0, and nothing changes for him.
 	if A.md.comeback != 0.0:
 		m *= 1.0 + A.md.comeback * SimDetMath.pow(1.0 - SimWounds.vitality(A), 2.0)
 	# Composure (balance-targets.md section 9, S0 fallback): the hero hits harder while collateral has not rattled him.
-	if A.hasAnguish and A.anguish < A.md.composureBelow:
+	if A.hasAnguish and A.anguish < A.md.composureBelow and not DirPlainFight.on():
 		m *= 1.0 + A.md.composureBonus
 	m *= 1.0 + 0.12 * ((ex.combo if ex != null else 1.0) - 1.0)
 	if A.ambush:
@@ -128,6 +128,8 @@ static func hit(S: SimState, ex, A, D, dmg: float, o = null) -> float:
 	var st0: Array = D.stage.duplicate() if S.hitstopOn or S.hsAny else []
 	var n0: int = S.out.fx.size()
 	var region: int = hurt(S, D, dd, A, fam, kind, "#ffd45a" if o.get("ignoreStance", false) else "#ffffff", true, form, block, named, weight)
+	if fam == "guard" and S.formsOn:
+		SimForms.guarded(S, D, dmg * m)   # plain_fight: a blow he guards fills Witness by its damage unguarded (rulings-2026-12-18 section 6)
 	if S.hitstopOn:
 		SimHitstop.afterHit(S, D, st0)   # a blow that breaks a region holds decisive
 	elif S.hsAny:

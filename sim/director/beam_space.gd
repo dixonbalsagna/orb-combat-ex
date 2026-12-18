@@ -345,11 +345,12 @@ static func _guardMul(f) -> float:
 ## The attacker's own factors of SimDamage.hit (his tier and forms, menace, comeback, composure), for a beam whose front passed (M1).
 static func _scale(S: SimState, A) -> float:
 	var m: float = A.dmgMul * SimForms.damageMul(S, A)
-	if A.hasMenace:
+	var plain := DirPlainFight.on()   # the plain fight: no menace or composure factor (rulings-2026-12-18.md section 1; damage.gd's are Simulation's)
+	if not plain and A.hasMenace:
 		m *= 1.0 + A.md.menaceDmgCap * (A.menace / 100.0)
 	if A.md.comeback != 0.0:
 		m *= 1.0 + A.md.comeback * SimDetMath.pow(1.0 - SimWounds.vitality(A), 2.0)
-	if A.hasAnguish and A.anguish < A.md.composureBelow:
+	if not plain and A.hasAnguish and A.anguish < A.md.composureBelow:
 		m *= 1.0 + A.md.composureBonus
 	return m
 

@@ -5,6 +5,9 @@ class_name DirAI
 ## Timers count down by the fixed DT.
 
 
+static var roamLedForTests: int = 0   # tests only (plain_fight_check): ticks the roam led a computer's input; the check resets it
+
+
 ## True while f is the defender of a signature whose outcome is still to be decided at its fire beat (step 2b).
 static func _beamTell(S: SimState, f) -> bool:
 	var ex = S.dirS.ex
@@ -202,10 +205,13 @@ static func aiInput(S: SimState, f) -> void:
 	# a target it has lost (QA: the roam ran before the hunt, so a roaming hunter did not search). It yields on the brink too
 	# (Game Design, wave1-balance-read.md section 6 item 2): at the end a hurt hero fights where he stands, as F6 reads the brink,
 	# with the flee rules on or off; led away with the dash held, his turned back opened him at once.
-	var lure: float = DirLocation.roam(S, f) if st != 3.0 and not wantsCharge and not o.hidden and DirBands.who(S) < 0 and not f.brink else 0.0
+	var lure: float = 0.0
+	if not DirPlainFight.on():   # the plain fight: no roam (rulings-2026-12-18.md section 1)
+		lure = DirLocation.roam(S, f) if st != 3.0 and not wantsCharge and not o.hidden and DirBands.who(S) < 0 and not f.brink else 0.0
 	var sea: bool = WorldTerrain.seaAt(S, f.x)
 	var top: float = WorldWater.seaTop(S, f.x) if sea else 0.0   # the water's surface: 0 over the sea, a lake's own
 	if lure != 0.0:
+		roamLedForTests += 1
 		i.mx = lure
 		i.dash = true
 		i.my = 1.0 if sea and f.y < top + SURFACE_Y else 0.0

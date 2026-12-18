@@ -110,6 +110,8 @@ static func aiOn() -> bool:
 
 ## Each tick of the computer's brawl input (DirBrawl.aiInput): its lean, if this string has one.
 static func aiLean(S: SimState, f, o, i) -> void:
+	if DirPlainFight.on():
+		return   # the plain fight: no wall lean (rulings-2026-12-18.md section 1; the brawl doesn't ask)
 	if not aiOn() or f.ai == null:
 		return
 	var side: float = 1.0 if SimWrap.sdx(f.x, o.x) >= 0.0 else -1.0

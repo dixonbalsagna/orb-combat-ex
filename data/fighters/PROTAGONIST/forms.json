@@ -40,10 +40,12 @@
       "range": 3000.0,
       "perMass": 16.0,
       "ownMass": 32.0,
-      "_perMass": "CD-05 (Game Design's bystanders.md section 4): Witness fills by the mass of what his opponent brings down within range of him (a house 1, a low tower 5, a tall one 15: power.json absorb), never by the dead; each unit he brings down himself takes ownMass, twice its worth, off it. Calibrated to the old perPerson 4's fill",
+      "_perMass": "Read only with plain_fight off (rulings-2026-12-18 §1: nothing a building does feeds a fight with it on). Witness fills by the mass of what his opponent brings down within range of him (a house 1, a low tower 5, a tall one 15: power.json absorb); each unit he brings down himself takes ownMass, twice its worth, off it. Kept for the campaign's events (ADR 0014's amendment).",
       "damage": 0.04,
       "launch": 0.08,
-      "care": 0.5
+      "care": 0.5,
+      "guardFill": 0.002,
+      "_guardFill": "With plain_fight on (rulings-2026-12-18 §6): Witness's fill per point of a guarded blow's unguarded damage; a guard break adds nothing. Combat's value, on Trial's scale, rulings-2026-12-18 §6.1."
     },
     "trial": {
       "opponentForm": 15.0,
@@ -57,6 +59,6 @@
     },
     "firstTie": "trial"
   },
-  "_branches": "Game Design's hero-forms.md section 3, at the steps marked branch (II and IV). Witness fills by perPerson for each person his opponent kills within range of him (shortest arc; a guard's kills are his principal's), times 425 / pop0 as every gain a person, and each person he kills takes ownKill off it. Trial fills by opponentForm when the opponent takes a form while his tier is no higher (opponentFormHeld when his own form was ready and he held it), deficitPerSec a second of fight time while the opponent's tier is above his, blowUp for each blow of a medium or more he lands while it is, commit when the opponent commits fully (a finisher, a beam clash, fighting on at the brink), and every coil point. Neither decays. A release picks once, the higher fill (a tie to the branch he is on; the first tie to firstTie), and empties it. In a Witness form: damage x (1 + damage), launch force x (1 + launch), his care + care. In a Trial form: speed x (1 + speed), the perfect-block window block[level - 1] ticks wider and a perfect follow-up worth followUp more (the director reads these two)",
+  "_branches": "Game Design's hero-forms.md section 3, at the steps marked branch (II and IV). Witness: with plain_fight on (rulings-2026-12-18 §6), each blow he guards adds guardFill times the damage it would have done unguarded, and a guard break adds nothing; with plain_fight off it fills by perMass (see _perMass). Trial fills by opponentForm when the opponent takes a form while his tier is no higher (opponentFormHeld when his own form was ready and he held it), deficitPerSec a second of fight time while the opponent's tier is above his, blowUp for each blow of a medium or more he lands while it is, commit when the opponent commits fully (a finisher, a beam clash, fighting on at the brink), and every coil point. Neither decays. A release picks once, the higher fill (a tie to the branch he is on; the first tie to firstTie), and empties it. In a Witness form: damage x (1 + damage), launch force x (1 + launch), and with plain_fight off his care + care. In a Trial form: speed x (1 + speed), the perfect-block window block[level - 1] ticks wider and a perfect follow-up worth followUp more (the director reads these two).",
   "_release": "one step a transformation (Game Design's working rule, 2026-10-18): holding Transform takes the next step only, and the steps still ready stay ready. A coil of c (minCoil or more: a step taken at once carries a sliver, and stays plain) makes that one form stronger: its step gains x (1 + c x perPoint), at most maxMul, for as long as he is in it. The burst, the surge, its armour and the lasting gain are withdrawn, pending Narrative's lore paper"
 }

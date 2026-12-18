@@ -1,0 +1,177 @@
+diff --git a/sim/core/forms.gd b/sim/core/forms.gd
+--- a/sim/core/forms.gd
++++ b/sim/core/forms.gd
+@@ -44,6 +44,7 @@
+ 	var wDamage: float = 0.0      # in a Witness form: damage and launch force x (1 + these), his care + wCare
+ 	var wLaunch: float = 0.0
+ 	var wCare: float = 0.0
++	var wGuardFill: float = 0.0   # with plain_fight on: a blow he guards fills Witness by this a point of its damage unguarded
+ 	var tForm: float = 0.0        # Trial: the opponent takes a form while his tier is no higher ...
+ 	var tFormHeld: float = 0.0    # ... this instead when his own form was ready and he held it
+ 	var tPerSec: float = 0.0      # ... a second of fight time while the opponent's tier is above his
+@@ -61,6 +62,9 @@
+ static var _signalTicks: int = 0 # data/fight/forms.json hold.signalTicks
+ static var _hash: String = ""
+ static var _errors: Array = []
++## The blows guarded on this tick under plain_fight, [fighter, the fill it added, the tick's event count after the hit,
++## the tick], so a guard break on the same tick can take its blow's fill back (events). Emptied each tick; never hashed.
++static var _guarded: Array = []
+ 
+ 
+ static func _ensure() -> void:
+@@ -363,7 +367,8 @@
+ ## The pick (hero-forms.md section 4): a release whose steps pass a branch step (II, IV) takes the branch with the higher
+ ## fill; a tie goes to the branch he is on, and the first tie (no branch yet) to firstTie. A release is one transformation,
+ ## so it picks once, however many branch steps it passes. Taking the form empties its branch's fill, and the other keeps
+-## its own. A Witness form adds wCare to his care, so his launches lean further from people. True when the branch changed
++## its own. A Witness form adds wCare to his care, so his launches lean further from people (none with plain_fight on:
++## care is no fighter's term then, rulings-2026-12-18 section 1). True when the branch changed
+ ## from one he was on: a cross.
+ static func _pick(S: SimState, f, from: int) -> bool:
+ 	var fs = f.form
+@@ -388,7 +393,7 @@
+ 		fs.witness = 0.0
+ 	else:
+ 		fs.trial = 0.0
+-	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" else 0.0)
++	f.care = float(FighterData.def(f.id).care) + (f.fd.wCare if b == "witness" and not DirPlainFight.on() else 0.0)
+ 	return cross
+ 
+ 
+@@ -397,9 +402,10 @@
+ ## (Game Design's bystanders.md section 4; CD-05, Orb's "no civilian deaths going forward"): a fighter with branches
+ ## fills it by the mass of what his opponent brings down within wRange of him, shortest arc (a guard's wreck is his
+ ## principal's), at wPerMass a unit of mass (WorldBrunt.massOf); each unit he brings down himself takes wOwnMass off it.
+-## The lived-in buildings his opponent empties wait on World's lived-in flag.
++## The lived-in buildings his opponent empties wait on World's lived-in flag. With plain_fight on, no wreck fills
++## Witness or takes from it (rulings-2026-12-18 section 6): a guarded blow fills it (guarded).
+ static func wrecked(S: SimState, b, cause) -> void:
+-	if b == null or cause == null:
++	if b == null or cause == null or DirPlainFight.on():
+ 		return
+ 	var m: float = WorldBrunt.massOf(b)
+ 	if m <= 0.0:
+@@ -416,6 +422,41 @@
+ 		c.form.witness = SimMathx.jmax(0.0, c.form.witness - m * c.fd.wOwnMass)
+ 
+ 
++## A blow f guards (SimDamage.hit: a hit on the guard's stance, not one that ignores it, whatever threw it; only while
++## forms are on), with plain_fight on: full is the damage it would have done unguarded (the hit's own multipliers, the
++## guard's stance multiplier taken out). Witness takes guardFill a point of it, at once (rulings-2026-12-18 section 6;
++## Combat's rate, section 6.1). A guard break fills nothing: a blow that ignores the stance never comes here, and a
++## blocked heavy that breaks the guard has its fill taken back at the tick's end (_takeBack). Pillar 5 out of the
++## fight (ADR 0014 and its amendment): with plain_fight on, no wreck feeds Witness (wrecked) and a Witness form adds no
++## care (_pick); damage.gd and mood.gd drop the meters' and the casualty reads.
++static func guarded(S: SimState, f, full: float) -> void:
++	if full > 0.0 and has(S, f) and f.fd.wGuardFill > 0.0 and DirPlainFight.on():
++		var add: float = full * f.fd.wGuardFill
++		f.form.witness += add
++		_guarded.append([f, add, S.out.fx.size(), S.tick])
++
++
++## A guard break fills nothing (rulings-2026-12-18 section 6): each guard_break cue on this tick (a blocked brawl heavy,
++## or a blocked zip heavy; its actor is the blocker, its target who broke the guard) takes back the fill of the
++## blocker's last guarded blow before it, once. A reversed heavy sends no cue and keeps its fill. The list is emptied.
++static func _takeBack(S: SimState) -> void:
++	var fx: Array = S.out.fx
++	for i in range(fx.size()):
++		var e = fx[i]
++		if e.type != "cue" or e.kind != "guard_break" or e.tick != S.tick:
++			continue
++		var best: int = -1
++		for k in range(_guarded.size()):
++			var g: Array = _guarded[k]
++			if int(g[3]) == S.tick and int(g[2]) <= i and float(g[1]) > 0.0 and float(S.fighters.find(g[0])) == e.actor:
++				best = k
++		if best >= 0 and has(S, _guarded[best][0]):
++			var h = _guarded[best][0]
++			h.form.witness = SimMathx.jmax(0.0, h.form.witness - float(_guarded[best][1]))
++			_guarded[best][1] = 0.0   # taken back once
++	_guarded.clear()
++
++
+ ## This tick's events, for the Trial fill (SimCore.step, after the mood; only while forms are on):
+ ##   tier_up        the opponent takes a form while his own tier is no higher: tForm, or tFormHeld when his own form was
+ ##                  ready and he held it
+@@ -423,6 +464,8 @@
+ ##   finisher_start, beam_outcome CLASH, brink_enter   the opponent commits fully: a finisher, a beam clash, fighting on at
+ ##                  the brink: tCommit each
+ static func events(S: SimState) -> void:
++	if not _guarded.is_empty():
++		_takeBack(S)   # plain_fight: a guard break on this tick takes its blow's Witness fill back
+ 	for h in S.fighters:
+ 		if not has(S, h):
+ 			continue
+@@ -551,6 +594,7 @@
+ 	d.wDamage = _num(w + ": branches.witness.damage", wi.get("damage"), 0.0, 1.0)
+ 	d.wLaunch = _num(w + ": branches.witness.launch", wi.get("launch"), 0.0, 1.0)
+ 	d.wCare = _num(w + ": branches.witness.care", wi.get("care"), 0.0, 2.0)
++	d.wGuardFill = _num(w + ": branches.witness.guardFill", wi.get("guardFill", 0.0), 0.0, 100.0)   # Combat's rate (rulings-2026-12-18 section 6.1); none: a guard fills nothing
+ 	d.tForm = _num(w + ": branches.trial.opponentForm", tr.get("opponentForm"), 0.0, 100.0)
+ 	d.tFormHeld = _num(w + ": branches.trial.opponentFormHeld", tr.get("opponentFormHeld"), 0.0, 100.0)
+ 	d.tPerSec = _num(w + ": branches.trial.deficitPerSec", tr.get("deficitPerSec"), 0.0, 100.0)
+diff --git a/sim/core/damage.gd b/sim/core/damage.gd
+--- a/sim/core/damage.gd
++++ b/sim/core/damage.gd
+@@ -54,14 +54,14 @@
+ 	if o == null:
+ 		o = {}
+ 	var m: float = A.dmgMul * SimForms.damageMul(S, A)   # the tier's step (with forms: his own steps, by the coil's factor on his form)
+-	if A.hasMenace:
++	if A.hasMenace and not DirPlainFight.on():   # (plain_fight: a hit reads no meter, rulings-2026-12-18 section 1)
+ 		m *= 1.0 + A.md.menaceDmgCap * (A.menace / 100.0)   # 0 in data since Orb's decision 6 (2026-11-13): the old meters change nothing (the code goes after Alpha)
+ 	# Comeback (GD-B09; Orb's decision 6, 2026-11-13: a rule for every fighter, not his meter's): stronger the closer he is
+ 	# to the brink (S2: wounds replace hp / maxhp). A fighter whose data names none has 0, and nothing changes for him.
+ 	if A.md.comeback != 0.0:
+ 		m *= 1.0 + A.md.comeback * SimDetMath.pow(1.0 - SimWounds.vitality(A), 2.0)
+ 	# Composure (balance-targets.md section 9, S0 fallback): the hero hits harder while collateral has not rattled him.
+-	if A.hasAnguish and A.anguish < A.md.composureBelow:
++	if A.hasAnguish and A.anguish < A.md.composureBelow and not DirPlainFight.on():
+ 		m *= 1.0 + A.md.composureBonus
+ 	m *= 1.0 + 0.12 * ((ex.combo if ex != null else 1.0) - 1.0)
+ 	if A.ambush:
+@@ -128,6 +128,8 @@
+ 	var st0: Array = D.stage.duplicate() if S.hitstopOn or S.hsAny else []
+ 	var n0: int = S.out.fx.size()
+ 	var region: int = hurt(S, D, dd, A, fam, kind, "#ffd45a" if o.get("ignoreStance", false) else "#ffffff", true, form, block, named, weight)
++	if fam == "guard" and S.formsOn:
++		SimForms.guarded(S, D, dmg * m)   # plain_fight: a blow he guards fills Witness by its damage unguarded (rulings-2026-12-18 section 6)
+ 	if S.hitstopOn:
+ 		SimHitstop.afterHit(S, D, st0)   # a blow that breaks a region holds decisive
+ 	elif S.hsAny:
+diff --git a/sim/core/mood.gd b/sim/core/mood.gd
+--- a/sim/core/mood.gd
++++ b/sim/core/mood.gd
+@@ -429,7 +429,7 @@
+ 	if combo > m.lastCombo and m.lastCombo >= 1 and ex.tpl != "brawl":   # (a brawl's earned beat is its flurry's close)
+ 		add += _imp(fs, "chainLink", fs.find(ex.A))
+ 	m.lastCombo = combo
+-	if S.world != null and S.world.pop0 > 0.0:
++	if S.world != null and S.world.pop0 > 0.0 and not DirPlainFight.on():   # (plain_fight: no casualty impulse, rulings-2026-12-18 section 1)
+ 		var target: int = int(floor(float(mood.cas_perPerson) * float(mood.cas_popRef) * S.world.casualties / WorldCollateral.normPeople(S)))
+ 		if target > m.casGiven:
+ 			add += mini(mood.cas_capPerTick, target - m.casGiven)
+diff --git a/docs/architecture/forms-core.md b/docs/architecture/forms-core.md
+--- a/docs/architecture/forms-core.md
++++ b/docs/architecture/forms-core.md
+@@ -115,6 +115,20 @@
+ - **Game Design's row** (each branch taken in at least 25% of matches) **fails by its numbers, not by the build.** It needs Witness's `perPerson` about four times higher, or Trial's `commit` and `opponentForm` lower: theirs to rule. Each match played the same twice.
+ - **Game Design ruled `perPerson` 4** (fda9b426). It is in the working rule's park (section 8).
+ 
++### 7b. A plain fight: pillar 5 out of the fight (2026-12-18)
++
++ADR 0014 and its amendment; Game Design's `docs/design/rulings-2026-12-18.md` sections 1 and 6. Encounter's switch `plain_fight` (`data/director/plain_fight.json`, read by `DirPlainFight.on()` in `sim/director/plain_fight.gd`; tests hold it with `DirPlainFight.setForce`) turns off every in-fight read of towns, buildings, people or destruction. Off is today's game. The core reads it in three files, as it reads `DirSwing.lmOn()`.
++
++| With it on | Where |
++| :--- | :--- |
++| **No wreck feeds Witness:** neither what his opponent brings down near him nor the cost of what he brings down himself | `SimForms.wrecked` returns at once |
++| **Witness fills from the blows he guards,** at once, by the damage each would have done unguarded (the hit's own multipliers, the guard's stance multiplier taken out), at `branches.witness.guardFill` a point: Combat's rate (0.002, rulings section 6.1), 0 when the key is absent. A guarded heavy fills more than a guarded light. **A guard break fills nothing:** a blow that ignores the stance isn't a guarded hit, and a blocked heavy that breaks the guard (a brawl heavy, or a zip heavy: the `guard_break` cue, whose actor is the blocker) has its fill taken back at the tick's end, once. A reversed heavy sends no cue and keeps its fill | `SimDamage.hit` passes every hit on the guard's stance (not ignoring it) to `SimForms.guarded`; `SimForms.events` takes a broken guard's fill back (`_takeBack`). The list is emptied every tick and never hashed |
++| **A Witness form adds no care** | `SimForms._pick` |
++| **The mood's casualty impulse is off** (it never fired: nobody dies) | `SimMood.tick` |
++| **A hit reads neither menace nor composure** (both 0 in data since decision 6) | `SimDamage.hit` |
++
++Unchanged with it on: the pick, the Witness form's damage and launch bonuses, Trial, and every other gain. Combat's `witness_rows_check` holds the rows. The switch's file is in a replay's and the LAN's data hash through Encounter's reader.
++
+ ## 8. The working rule: the next single form is stronger (applied in c09c3bef)
+ 
+ Game Design's rulings of 2026-10-18 (`rulings-2026-10-18b.md` item 2), the working rule until Narrative's lore paper. Behind the same switch, so with forms off nothing moves.
