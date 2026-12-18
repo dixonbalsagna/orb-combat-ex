@@ -108,6 +108,7 @@ static func tick(S: SimState, dt: float) -> void:
 			continue
 		if h.kind == 0:
 			_worn(S, f)
+			_graceRead(S, f)
 			if f.input != null and f.input.escape and targetOn() and hasTarget(f):
 				_setTarget(S, f, -1, "escape")   # escape lets the target go (a dodge keeps it)
 			if f.act.dodgeTick != h.dg:   # a new dodge tap: clean when no other tap came in the again-time before it
@@ -436,9 +437,66 @@ static func _cleared(S: SimState) -> void:
 static func _stage(P) -> int:
 	if P.hp <= 0.0 or P.brink:
 		return 3
-	if P.hp <= 0.25 * P.maxhp:
+	var w: Dictionary = _c().get("worn", {})   # (rulings-2026-12-18.md section 8.1: the thresholds in data, unchanged)
+	if P.hp <= float(w.get("quarter", 0.25)) * P.maxhp:
 		return 2
-	return 1 if P.hp <= 0.5 * P.maxhp else 0
+	return 1 if P.hp <= float(w.get("half", 0.5)) * P.maxhp else 0
+
+
+## UI's plate (Game Design, rulings-2026-12-18.md section 8.1): a Pile-On seat's stage now, 0 over half, 1 half or less, 2 a quarter or less (WEARING DOWN),
+## 3 on its last legs, the body spent or the core broken (NEARLY BEATEN). The plate shows the stage it's in, so a rest's refill or a partner
+## getting up takes the word down with it. A read: it writes nothing and sizes nothing.
+static func stage(P) -> int:
+	return _stage(P)
+
+
+## ... and the grace's ticks left on the last legs (rulings-2026-12-18.md section 8.2): 0 with the grace off, off the last legs, or spent. A read.
+static func graceLeft(S: SimState, P) -> int:
+	if not graceOn():
+		return 0
+	var at: int = _tg(P, T_GRACE)
+	return 0 if at == 0 else maxi(0, graceTicks() - (S.tick - (at - 1)))
+
+
+static var _graceForce: int = -1   # tools and the trial: -1 the data's switch, 0 off, 1 on
+
+
+## The down's grace (Game Design, rulings-2026-12-18.md section 8.2): for down.lastGraceTicks from the tick a seat reaches its last legs, no blow can put it
+## down; one that lands then is an ordinary hit. After that the next unguarded blow puts it down, as before. Each seat has its own.
+static func graceOn() -> bool:
+	return bool(_c().down.get("lastGrace", false)) if _graceForce < 0 else _graceForce == 1
+
+
+static func setGraceForce(v: int) -> void:
+	_graceForce = v
+
+
+static func graceTicks() -> int:
+	return int(_c().down.get("lastGraceTicks", 120))
+
+
+## Each live tick, a seat's grace follows its body: it starts the tick the seat is first seen on its last legs, and clears once it's off them.
+static func _graceRead(S: SimState, P) -> void:
+	if not graceOn():
+		return
+	var last: bool = _stage(P) == 3
+	var at: int = _tg(P, T_GRACE)
+	if last and at == 0:
+		_ts(P, T_GRACE, S.tick + 1)
+	elif not last and at != 0:
+		_ts(P, T_GRACE, 0)
+
+
+## A blow on the last legs: true while the seat's grace holds. A seat on its last legs before this tick's read (a blow earlier this tick)
+## starts its grace now.
+static func _inGrace(S: SimState, P) -> bool:
+	if not graceOn():
+		return false
+	var at: int = _tg(P, T_GRACE)
+	if at == 0:
+		at = S.tick + 1
+		_ts(P, T_GRACE, at)
+	return S.tick - (at - 1) < graceTicks()
 
 
 ## A seat's body read (page section 4): the last legs said with a cue of their own (horde_last), and the two stages before it (horde_worn, half and
@@ -795,6 +853,9 @@ const T_TIPB: int = 30   # a building tip waiting for its sent body's flight to 
 const T_TIPF: int = 31   # ... the sent body's slot plus 1 (it follows the body into a flight slot; 0 for none, as horde_check stages it)
 const T_TIPS: int = 32   # ... the sending seat plus 1
 const T_TN: int = 33     # the block's size with the shown list on (the roof's, the hold's and the press ticks' slots inside it stay 0 with theirs off)
+const T_GRACE: int = 33  # the down's grace (Game Design, rulings-2026-12-18.md section 8.2; horde.json down.lastGrace, off on main), each seat its own: the tick its last
+                         # legs began, plus 1; 0 while it isn't on them
+const T_GN: int = 34     # the block's size with the grace on (every slot before it stays 0 with its own switch off)
 
 static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
 
@@ -944,7 +1005,7 @@ static func _tg(f, k: int) -> int:
 
 static func _ts(f, k: int, v: int) -> void:
 	DirPlane._size(f)
-	var n: int = T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N))
+	var n: int = T_GN if graceOn() else (T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N)))
 	if f.act.dirI.size() < _tb() + n:
 		f.act.dirI.resize(_tb() + n)
 	f.act.dirI[_tb() + k] = v
@@ -1715,7 +1776,7 @@ static func _strike(S: SimState, f) -> void:
 	var nb: int = P.hd.buf
 	P.hd.buf = 0
 	SimFx.cue(S, P, "horde_pack", "hit", String(f.keys))
-	if last and bool(_c().down.onLastBlow):
+	if last and bool(_c().down.onLastBlow) and not _inGrace(S, P):   # (rulings-2026-12-18.md section 8.2: within the grace it's an ordinary hit)
 		_down(S, P)
 	elif nb != 0:
 		_next(S, P, nb, B)   # their next press is untouched: a press kept behind the spoiled blow is thrown now, never lost unsaid

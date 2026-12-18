@@ -268,6 +268,17 @@
       "additionalProperties": false,
       "patternProperties": { "^_": true }
     },
+    "worn": {
+      "type": "object",
+      "description": "The body's stages (Game Design, rulings-2026-12-18.md section 8.1; DirHorde.stage): the shares of the body at which a seat is worn to half and to a quarter.",
+      "required": ["half", "quarter"],
+      "properties": {
+        "half": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "quarter": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "down": {
       "type": "object",
       "required": ["onLastBlow", "backAtWaveEnd", "backBody", "bodyShare"],
@@ -275,7 +286,9 @@
         "onLastBlow": { "type": "boolean" },
         "backAtWaveEnd": { "type": "boolean" },
         "backBody": { "type": "number", "minimum": 0, "maximum": 100000 },
-        "bodyShare": { "type": "number", "minimum": 0, "maximum": 1 }
+        "bodyShare": { "type": "number", "minimum": 0, "maximum": 1 },
+        "lastGrace": { "type": "boolean", "description": "Game Design, rulings-2026-12-18.md section 8.2: the grace on the last legs (DirHorde.graceOn). Off on main." },
+        "lastGraceTicks": { "type": "integer", "minimum": 0, "maximum": 600, "description": "The grace's length in ticks from the tick a seat reaches its last legs: no blow puts it down meanwhile." }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

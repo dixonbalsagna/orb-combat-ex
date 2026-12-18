@@ -1,0 +1,312 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index b1e645bd1..f2c4fcd14 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -108,6 +108,7 @@ static func tick(S: SimState, dt: float) -> void:
+ 			continue
+ 		if h.kind == 0:
+ 			_worn(S, f)
++			_graceRead(S, f)
+ 			if f.input != null and f.input.escape and targetOn() and hasTarget(f):
+ 				_setTarget(S, f, -1, "escape")   # escape lets the target go (a dodge keeps it)
+ 			if f.act.dodgeTick != h.dg:   # a new dodge tap: clean when no other tap came in the again-time before it
+@@ -436,9 +437,66 @@ static func _cleared(S: SimState) -> void:
+ static func _stage(P) -> int:
+ 	if P.hp <= 0.0 or P.brink:
+ 		return 3
+-	if P.hp <= 0.25 * P.maxhp:
++	var w: Dictionary = _c().get("worn", {})   # (rulings-2026-12-18.md section 8.1: the thresholds in data, unchanged)
++	if P.hp <= float(w.get("quarter", 0.25)) * P.maxhp:
+ 		return 2
+-	return 1 if P.hp <= 0.5 * P.maxhp else 0
++	return 1 if P.hp <= float(w.get("half", 0.5)) * P.maxhp else 0
++
++
++## UI's plate (Game Design, rulings-2026-12-18.md section 8.1): a Pile-On seat's stage now, 0 over half, 1 half or less, 2 a quarter or less (WEARING DOWN),
++## 3 on its last legs, the body spent or the core broken (NEARLY BEATEN). The plate shows the stage it's in, so a rest's refill or a partner
++## getting up takes the word down with it. A read: it writes nothing and sizes nothing.
++static func stage(P) -> int:
++	return _stage(P)
++
++
++## ... and the grace's ticks left on the last legs (rulings-2026-12-18.md section 8.2): 0 with the grace off, off the last legs, or spent. A read.
++static func graceLeft(S: SimState, P) -> int:
++	if not graceOn():
++		return 0
++	var at: int = _tg(P, T_GRACE)
++	return 0 if at == 0 else maxi(0, graceTicks() - (S.tick - (at - 1)))
++
++
++static var _graceForce: int = -1   # tools and the trial: -1 the data's switch, 0 off, 1 on
++
++
++## The down's grace (Game Design, rulings-2026-12-18.md section 8.2): for down.lastGraceTicks from the tick a seat reaches its last legs, no blow can put it
++## down; one that lands then is an ordinary hit. After that the next unguarded blow puts it down, as before. Each seat has its own.
++static func graceOn() -> bool:
++	return bool(_c().down.get("lastGrace", false)) if _graceForce < 0 else _graceForce == 1
++
++
++static func setGraceForce(v: int) -> void:
++	_graceForce = v
++
++
++static func graceTicks() -> int:
++	return int(_c().down.get("lastGraceTicks", 120))
++
++
++## Each live tick, a seat's grace follows its body: it starts the tick the seat is first seen on its last legs, and clears once it's off them.
++static func _graceRead(S: SimState, P) -> void:
++	if not graceOn():
++		return
++	var last: bool = _stage(P) == 3
++	var at: int = _tg(P, T_GRACE)
++	if last and at == 0:
++		_ts(P, T_GRACE, S.tick + 1)
++	elif not last and at != 0:
++		_ts(P, T_GRACE, 0)
++
++
++## A blow on the last legs: true while the seat's grace holds. A seat on its last legs before this tick's read (a blow earlier this tick)
++## starts its grace now.
++static func _inGrace(S: SimState, P) -> bool:
++	if not graceOn():
++		return false
++	var at: int = _tg(P, T_GRACE)
++	if at == 0:
++		at = S.tick + 1
++		_ts(P, T_GRACE, at)
++	return S.tick - (at - 1) < graceTicks()
+ 
+ 
+ ## A seat's body read (page section 4): the last legs said with a cue of their own (horde_last), and the two stages before it (horde_worn, half and
+@@ -795,6 +853,9 @@ const T_TIPB: int = 30   # a building tip waiting for its sent body's flight to
+ const T_TIPF: int = 31   # ... the sent body's slot plus 1 (it follows the body into a flight slot; 0 for none, as horde_check stages it)
+ const T_TIPS: int = 32   # ... the sending seat plus 1
+ const T_TN: int = 33     # the block's size with the shown list on (the roof's, the hold's and the press ticks' slots inside it stay 0 with theirs off)
++const T_GRACE: int = 33  # the down's grace (Game Design, rulings-2026-12-18.md section 8.2; horde.json down.lastGrace, off on main), each seat its own: the tick its last
++                         # legs began, plus 1; 0 while it isn't on them
++const T_GN: int = 34     # the block's size with the grace on (every slot before it stays 0 with its own switch off)
+ 
+ static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
+ 
+@@ -944,7 +1005,7 @@ static func _tg(f, k: int) -> int:
+ 
+ static func _ts(f, k: int, v: int) -> void:
+ 	DirPlane._size(f)
+-	var n: int = T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N))
++	var n: int = T_GN if graceOn() else (T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N)))
+ 	if f.act.dirI.size() < _tb() + n:
+ 		f.act.dirI.resize(_tb() + n)
+ 	f.act.dirI[_tb() + k] = v
+@@ -1715,7 +1776,7 @@ static func _strike(S: SimState, f) -> void:
+ 	var nb: int = P.hd.buf
+ 	P.hd.buf = 0
+ 	SimFx.cue(S, P, "horde_pack", "hit", String(f.keys))
+-	if last and bool(_c().down.onLastBlow):
++	if last and bool(_c().down.onLastBlow) and not _inGrace(S, P):   # (rulings-2026-12-18.md section 8.2: within the grace it's an ordinary hit)
+ 		_down(S, P)
+ 	elif nb != 0:
+ 		_next(S, P, nb, B)   # their next press is untouched: a press kept behind the spoiled blow is thrown now, never lost unsaid
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 47e4abcb1..2fd16415e 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -21,7 +21,7 @@ extends SceneTree
+ ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -58,11 +58,12 @@ func _own() -> void:
+ 	_hOn(own.hold)
+ 
+ 
+-## The shown list off while a row measures the target's block (its own slots sit past every other; T23 and T31 to T34 check them): the
+-## tips' and the lens's forces at 0, and false puts back the data's. In Orb's state the lens is on.
++## The shown list and the down's grace off while a row measures the target's block (their own slots sit past every other; T23, T31 to T34
++## and T35 check them): the tips', the lens's and the grace's forces at 0, and false puts back the data's. In Orb's state they're on.
+ func _showOff(off: bool) -> void:
+ 	DirSwing.setTipForce(0 if off else -1)
+ 	DirSwing.setLensForce(0 if off else -1)
++	DirHorde.setGraceForce(0 if off else -1)
+ 
+ 
+ ## A horde match's slots with the data's own flight switch: the seats and the places, five; with it on, two flight slots a seat more, nine.
+@@ -4319,6 +4320,11 @@ func _init() -> void:
+ 	if trial:
+ 		_trialState()
+ 	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--downline="):
++			_downLine(Array(a.get_slice("=", 1).split(",")))
++			print("HORDE: %d check(s), %d failed" % [checks, fails])
++			quit(1 if fails > 0 else 0)
++			return
+ 		if a.begins_with("--t30view="):
+ 			if OS.get_cmdline_user_args().has("--tips-lens"):
+ 				DirSwing.setTipForce(1)
+@@ -5671,6 +5677,162 @@ func _t33() -> void:
+ 	tc["sightD"] = keep
+ 
+ 
++## T35 (Game Design, rulings-2026-12-18.md section 8): how close a Pile-On seat is to going down.
++## - 8.1: the body's stages read horde.json worn.half and worn.quarter (0.5 and 0.25, as the code had them); DirHorde.stage, UI's plate read,
++##   writes and sizes nothing.
++## - 8.2: with the grace on (down.lastGrace; down.lastGraceTicks 120), two seats standing in the pack's reach, each put on its last legs a second
++##   apart: neither goes down until its own grace is spent, and a blow inside it lands as an ordinary hit. With it off, the first unguarded blow
++##   on the last legs puts a seat down, as before.
++func _t35() -> void:
++	print("-- T35: the down warning (horde.json worn, down.lastGrace)")
++	var w: Dictionary = SimHorde.data().worn
++	var S: SimState = _horde(5, true, {"aiLevel": "medium"})
++	var P = S.fighters[0]
++	var n0: int = P.act.dirI.size()
++	var q: float = float(w.quarter)
++	P.hp = 0.28 * P.maxhp
++	var s28: int = DirHorde.stage(P)
++	w["quarter"] = 0.3
++	var s28b: int = DirHorde.stage(P)
++	w["quarter"] = q
++	P.hp = 0.5 * P.maxhp
++	var sHalf: int = DirHorde.stage(P)
++	P.hp = 0.0
++	var sLast: int = DirHorde.stage(P)
++	var left: int = DirHorde.graceLeft(S, P)
++	ok(float(w.half) == 0.5 and q == 0.25 and s28 == 1 and s28b == 2 and sHalf == 1 and sLast == 3 and P.act.dirI.size() == n0 and left == 0,
++		"T35 (8.1): the stages read horde.json worn (half %.2f, quarter %.2f): 28%% of the body is stage %d, %d with the quarter at 0.3; half %d; spent %d; the reads sized nothing (%d slots, %d)" % [float(w.half), q, s28, s28b, sHalf, sLast, n0, P.act.dirI.size()])
++	SimCore.dispose(S)
++	var got: Array = []
++	for g in [0, 1]:
++		DirHorde.setGraceForce(g)
++		got.append(_t35grace())
++	DirHorde.setGraceForce(-1)
++	var off: Dictionary = got[0]
++	var on: Dictionary = got[1]
++	var gt: int = DirHorde.graceTicks()
++	ok(int(off.down[0]) > 0 and int(off.absorbed[0]) == 0 and int(off.down[1]) > 0 and int(off.absorbed[1]) == 0,
++		"T35 (8.2) the grace off: each seat down at its first unguarded blow on its last legs (seat 0 %d ticks after, seat 1 %d; blows before it %s)" % [int(off.down[0]) - int(off.start[0]), int(off.down[1]) - int(off.start[1]), str(off.absorbed)])
++	var each: bool = int(on.down[0]) > 0 and int(on.down[1]) > 0 and int(on.down[0]) - int(on.start[0]) >= gt and int(on.down[1]) - int(on.start[1]) >= gt
++	ok(each and int(on.absorbed[0]) + int(on.absorbed[1]) > 0,
++		"T35 (8.2) the grace on, %d ticks: each seat down only once its own grace is spent (seat 0 %d ticks after its last legs, seat 1 %d, a second later), and %s blows inside a grace landed as ordinary hits" % [gt, int(on.down[0]) - int(on.start[0]), int(on.down[1]) - int(on.start[1]), str(on.absorbed)])
++
++
++## Two seats, both players standing still in the pack's reach, full bodies until each is put on its last legs (seat 1 a second after seat 0);
++## until both are down: each one's tick on its last legs, its down, and the unguarded blows it took between them that didn't put it down.
++func _t35grace() -> Dictionary:
++	var S: SimState = _horde(5, true, {"aiLevel": "medium"})
++	var r := {"start": [-1, -1], "down": [-1, -1], "absorbed": [0, 0]}
++	var tk: Array = [0, 0]
++	for t in range(4000):
++		for k in range(2):
++			var P = S.fighters[k]
++			if int(r.start[k]) < 0:
++				if t == 400 + 60 * k:
++					P.hp = 0.0
++					r.start[k] = S.tick
++					tk[k] = int(P.hd.taken)
++				else:
++					P.hp = P.maxhp
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(2):
++			var P = S.fighters[k]
++			if int(r.start[k]) >= 0 and int(r.down[k]) < 0 and P.hd.phase == 7:
++				r.down[k] = S.tick
++				r.absorbed[k] = int(P.hd.taken) - int(tk[k]) - 1   # (the blow that put it down counts in taken)
++		if int(r.down[0]) >= 0 and int(r.down[1]) >= 0:
++			break
++	SimCore.dispose(S)
++	return r
++
++
++## Game Design, rulings-2026-12-18.md section 8.3's line (horde_check --trial --downline=<seeds> [--levels=medium,hard]): Encounter's fighting
++## pad (_hunter, a press every 15 ticks, never a guard; --pad=slow presses a quarter as often, so the body wears down) on seat 0, each seed at
++## each level, the grace off and on. The plate is read each tick as UI's is
++## (DirHorde.stage). Judged: with the grace on, every down at least 2 s after its seat's NEARLY BEATEN first showed; both ways, every seat whose
++## body passed a quarter showed WEARING DOWN before NEARLY BEATEN. Reported: downs a run with the grace and without, the time on the last legs.
++func _downLine(seeds: Array) -> void:
++	var levels: Array = ["medium", "hard"]
++	var pad: String = "hunter"
++	for b in OS.get_cmdline_user_args():
++		if b.begins_with("--levels="):
++			levels = Array(b.get_slice("=", 1).split(","))
++		if b.begins_with("--pad="):
++			pad = b.get_slice("=", 1)
++	var t0: int = Time.get_ticks_msec()
++	var two: int = int(2 * DirData.TICKS_PER_SEC)
++	for lv in levels:
++		for g in [0, 1]:
++			DirHorde.setGraceForce(g)
++			var c := {"runs": 0, "downs": 0, "early": 0, "skipped": 0, "lastT": 0, "passed": 0, "minGap": -1}
++			for sd in seeds:
++				var r: Dictionary = _downRun(int(sd), String(lv), two, pad)
++				for k in ["runs", "downs", "early", "skipped", "lastT", "passed"]:
++					c[k] = int(c[k]) + int(r[k])
++				if int(r.minGap) >= 0:
++					c["minGap"] = int(r.minGap) if int(c.minGap) < 0 else mini(int(c.minGap), int(r.minGap))
++			var runs: int = maxi(1, int(c.runs))
++			print("DOWNLINE %s pad, %s, grace %s: %d runs, %d downs (%.2f a run); %d under 2 s after NEARLY BEATEN (the closest %d ticks); %d of %d seats past a quarter skipped WEARING DOWN; %.1f s a run on the last legs" % [pad, lv, "on" if g == 1 else "off", int(c.runs), int(c.downs), float(c.downs) / runs, int(c.early), int(c.minGap), int(c.skipped), int(c.passed), float(c.lastT) / DirData.TICKS_PER_SEC / runs])
++			if g == 1:
++				ok(int(c.early) == 0, "8.3 %s pad, %s: every down at least 2 s after its seat's NEARLY BEATEN first showed (%d downs, the closest %d ticks)" % [pad, lv, int(c.downs), int(c.minGap)])
++			ok(int(c.skipped) == 0, "8.3 %s pad, %s, grace %s: every seat past a quarter showed WEARING DOWN before NEARLY BEATEN (%d of %d skipped it)" % [pad, lv, "on" if g == 1 else "off", int(c.skipped), int(c.passed)])
++	DirHorde.setGraceForce(-1)
++	print("DOWNLINE took %d s" % ((Time.get_ticks_msec() - t0) / 1000))
++
++
++## One run of the line: seat 0's pad until the run is over (or 40,000 ticks). A descent is the body from over a quarter to the last legs; WEARING DOWN
++## showed in it if any tick read stage 2 before the first that read 3.
++func _downRun(seed: int, level: String, two: int, pad: String = "hunter") -> Dictionary:
++	var S: SimState = _horde(seed, false, {"aiLevel": level})
++	var P = S.fighters[0]
++	var r := {"runs": 1, "downs": 0, "early": 0, "skipped": 0, "lastT": 0, "passed": 0, "minGap": -1}
++	var prev: int = DirHorde.stage(P)
++	var wear: bool = prev == 2
++	var lastAt: int = -1
++	var was: bool = false
++	var passed: bool = false
++	for t in range(40000):
++		if S.horde.over != 0:
++			break
++		var i: SimIntent = _hunter(S, 0, t, "xyb")
++		if pad == "slow" and (t / 15) % 4 != 0:
++			i.light = false   # (the slow pad: one press in four)
++			i.heavy = false
++			i.sig = false
++		SimCore.step(S, [i, null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var down: bool = P.hd.phase == 7
++		if down and not was:
++			r["downs"] = int(r.downs) + 1
++			var gap: int = S.tick - lastAt if lastAt >= 0 else -1
++			if gap < two:
++				r["early"] = int(r.early) + 1
++			r["minGap"] = gap if int(r.minGap) < 0 else mini(int(r.minGap), gap)
++		was = down
++		if down:
++			continue
++		var st: int = DirHorde.stage(P)
++		if st == 3:
++			r["lastT"] = int(r.lastT) + 1
++		if st >= 2 and not passed:
++			passed = true
++			r["passed"] = 1
++		if st == 2:
++			wear = true
++		if st == 3 and prev != 3:
++			lastAt = S.tick
++			if not wear:
++				r["skipped"] = int(r.skipped) + 1
++		if st < 2:
++			wear = false
++		prev = st
++	SimCore.dispose(S)
++	return r
++
++
+ ## T34 (World's sight fix, 58584b237; Game Design, rulings-2026-12-15.md section 4.3: World's sight is brought to the picture): every reader of
+ ## the shown list asks the picture. A landmark in inView's lens the picture doesn't show (the curve, the ground between, the frame's bottom edge)
+ ## isn't marked shown and isn't named by the view read; one the rest swing could turn into the lens, or the tips could bring straight behind, but
