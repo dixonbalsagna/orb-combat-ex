@@ -1,0 +1,5 @@
+{
+  "schema": "render.sight-line/1",
+  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline.",
+  "swingLine": false
+}

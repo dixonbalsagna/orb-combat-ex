@@ -4,14 +4,18 @@ extends SceneTree
 ## the vertex stage's (tile_read.gdshaderinc tile_fore, with fore_relief), twinned here: the field's height and the drawn bowls, held under the
 ## sight line, at 9 x 8 planet points over a crater dug at the camera's ground point every DIG ticks of a Pile-On the pads play.
 ## 1. back: behind the plane nothing is held, and nothing moves: the twin reads the planet, not the camera (exact);
-## 2. still: in front, over the frames with no new record, the worst point's move a frame is at most STILL_MEDIAN px at the median and STILL_P99 px
+## 2. still: in front, over the frames with no new record and no swing turning (nor in the two frames after one: row 6 is the swing's), the worst point's move a frame is at most STILL_MEDIAN px at the median and STILL_P99 px
 ##    at 99 in 100 (with the line's points about the camera: about 5 and 23 px). What is left is the sight line itself following the camera;
 ## 3. pan: the sim held and the camera panned 200 units in steps of 2, no point of the crater's front moves more than PAN_STEP units in one step
 ##    (the sight line follows the camera smoothly; before F2 it jumped whenever the line was read again, every 8 units);
 ## 4. shake: the screen shake moves no point (F1; at most SHAKE_MAX units, float rounding);
 ## 5. off: with both switches off the line is the old one: 64 points about the camera, plane_d 0 (the shader's old path).
+## 6. swing (swing-line, docs/rendering/pending/swing-line): a rest swing forced on (DirSwing.setRestForce), then three in-wave tips asked as the tips
+##    ask them (DirSwing.tipAsk: a small swing eased over tip.easeTicks), a crater dug every DIG ticks outside them; over the
+##    swing's frames the worst point moves at most SWING_MEAN px a frame on average and SWING_P95 at 95 in 100. With the line read only every
+##    TILE_PROFILE_FRAMES frames it sank and snapped back by up to 54 px every 4 frames (Orb's state: mean 11.3, 95 in 100 at 37).
 ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
-## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3).
+## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off: row 6 alone must fail (exactly 1).
 
 const DIG: int = 150
 const R: float = 160.0
@@ -20,10 +24,14 @@ const STILL_MEDIAN: float = 1.5
 const STILL_P99: float = 6.0
 const PAN_STEP: float = 3.0
 const SHAKE_MAX: float = 0.001
+const SWING_MEAN: float = 6.0
+const SWING_P95: float = 12.0
+const SWING_TICKS: int = 5000
 
 var main: Node
 var ticks: int = 1500
 var negative: bool = false
+var negative_swing: bool = false
 var fails: int = 0
 
 
@@ -33,6 +41,8 @@ func _initialize() -> void:
 			ticks = int(a.substr(8))
 		elif a == "--negative-control":
 			negative = true
+		elif a == "--negative-swing":
+			negative_swing = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -181,6 +191,7 @@ func _run() -> void:
 	var frames: int = 0
 	var moves := PackedFloat64Array()
 	var back: float = 0.0
+	var since_swing: int = 1000   # frames since a swing turned: row 6 measures the swing's frames; this row the camera that only moves
 	for t in range(ticks):
 		main.host.film_in = [_pad(t), _pad(t + 4)]
 		if t >= 60 and t % DIG == 60:
@@ -192,9 +203,10 @@ func _run() -> void:
 			break
 		var cb: String = _cb_key(tg)
 		var fv: int = tg.field.version
+		since_swing = 0 if S.swing != null and S.swing.active else since_swing + 1
 		if not pts.is_empty():
 			var now: Array = _drawn(tg, pts)
-			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev
+			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev and since_swing > 2
 			if quiet and not prev.is_empty():
 				frames += 1
 				var worst: float = 0.0
@@ -248,5 +260,76 @@ func _run() -> void:
 		for k in range(pts.size()):
 			worst_s = maxf(worst_s, absf(now[0][k] - base[0][k]))
 	_ok(worst_s <= SHAKE_MAX, "shake: 60 frames of shake moved no point of the crater (the worst %.4f units, at most %.3f)" % [worst_s, SHAKE_MAX])
+	_swing_row()
 	print("CRATER STILL: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## 6. The swing: a rest swing forced on, the line read every frame through it (swing-line), the still crater's front measured over its frames.
+func _swing_row() -> void:
+	DirSwing.setRestForce(1)
+	RenderTileGround.steady_lens = true
+	RenderTileGround.planet_line = true
+	RenderTileGround.swing_line = not negative_swing
+	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
+	var S: SimState = main.host.S
+	var tg: RenderTileGround = main.pane._tiles
+	var pts: Array = []
+	var prev: Array = []
+	var dug_at: int = -1000
+	var n_prev: int = -1
+	var fv_prev: int = -1
+	var cb_prev: String = ""
+	var moves := PackedFloat64Array()
+	var swung: int = 0
+	var after: int = 0
+	var tips: int = 0
+	var tip_frames: int = 0
+	for t in range(SWING_TICKS):
+		main.host.film_in = [_pad(t), _pad(t + 4)]
+		if t >= 60 and t % DIG == 60 and not (S.swing != null and S.swing.active):
+			pts = _grid(tg, _dig(S, tg))
+			prev = []
+			dug_at = t
+		main.frame(1.0 / 60.0)
+		if S.horde.over != 0:
+			break
+		var cb: String = _cb_key(tg)
+		var fv: int = tg.field.version
+		var on: bool = S.swing != null and S.swing.active
+		if on:
+			swung += 1
+		if not pts.is_empty():
+			var now: Array = _drawn(tg, pts)
+			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev
+			if quiet and not prev.is_empty() and on and after > 0:
+				tip_frames += 1
+			if quiet and not prev.is_empty() and on:
+				var worst: float = 0.0
+				for k in range(pts.size()):
+					if now[1][k] > 0.0 and prev[1][k] > 0.0:   # in front both frames: a point crossing the plane is the rule's own edge, not a quiver
+						worst = maxf(worst, absf(now[0][k] - prev[0][k]) * maxf(now[1][k], prev[1][k]))
+				moves.append(worst)
+			prev = now
+		n_prev = int(S.storeN)
+		fv_prev = fv
+		cb_prev = cb
+		if swung > 0 and not on:
+			after += 1
+			if after % 45 == 15 and tips < 3:
+				# then three of the in-wave tips' small swings, eased as they are asked (DirSwing.tipAsk), 8 degrees each way in turn
+				var pf = S.fighters[0]
+				if SimSwing.ask(S, DirSwing.tipAsk(8.0 if tips % 2 == 0 else -8.0, float(pf.x))):
+					tips += 1
+			if after > 45 * 3 + 30:
+				break
+	DirSwing.setRestForce(-1)
+	RenderTileGround.swing_line = false
+	var n: int = moves.size()
+	var mean: float = 0.0
+	for v in moves:
+		mean += v
+	mean = mean / float(maxi(n, 1))
+	moves.sort()
+	var p95: float = moves[int(float(n) * 0.95)] if n > 0 else 1.0e9
+	_ok(n >= 40 and tips == 3 and tip_frames >= 20 and mean <= SWING_MEAN and p95 <= SWING_P95, "swing: over %d frames of a rest swing and 3 tips (%d tips asked, %d of the frames theirs; swing-line %s) the still crater's front moved %.2f px a frame on average (at most %.1f) and %.2f at 95 in 100 (at most %.1f)" % [n, tips, tip_frames, "off: the negative control" if negative_swing else "on", mean, SWING_MEAN, p95, SWING_P95])

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-sight-line",
+  "title": "render.sight-line/1",
+  "description": "data/render/sight-line.json: Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/pending/swing-line). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "swingLine"],
+  "properties": {
+    "schema": { "const": "render.sight-line/1" },
+    "swingLine": { "type": "boolean" }
+  }
+}

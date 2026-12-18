@@ -318590,6 +318590,54 @@
       }
     },
     {
+      "id": "render-sight-line-swingline-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/swingLine"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-sight-line-unknown-key",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-sight-line-swingline-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/swingLine": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/swingLine"
+      }
+    },
+    {
       "id": "camera-swing-peakrate-required",
       "schema": "camera-swing.schema.json",
       "mutate": [

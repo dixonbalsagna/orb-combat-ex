@@ -156,6 +156,15 @@
       "to": true
     },
     {
+      "id": "swing_line",
+      "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
+      "owner": "Rendering (docs/rendering/pending/swing-line)",
+      "file": "data/render/sight-line.json",
+      "path": ["swingLine"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",

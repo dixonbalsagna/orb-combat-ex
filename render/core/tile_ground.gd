@@ -38,6 +38,8 @@ static var fore_tone: bool = true      # one tone in front of the plane: the fac
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
 static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+static var _sight: Dictionary = {}
+static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
 
 const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
@@ -114,6 +116,15 @@ var _tan: float = 0.5
 func _init(p: PaneWorld, f: RenderTileField) -> void:
 	pane = p
 	field = f
+
+
+## data/render/sight-line.json, read once (empty when missing): the sight line's switches (swingLine).
+static func sight_data() -> Dictionary:
+	if _sight.is_empty():
+		var t: String = FileAccess.get_file_as_string("res://data/render/sight-line.json")
+		var d = JSON.parse_string(t) if t != "" else null
+		_sight = d if d is Dictionary else {"_none": true}
+	return _sight
 
 
 ## The match's setup with the switch on: a Whole ring of a planet (the one great circle a strip can lie on).
@@ -269,6 +280,11 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_prof_d = step
 	elif _prof_d > 0.0:
 		_prof_d = 0.0
+		due = true
+	if swing_line and S.swing != null and S.swing.active:
+		# swing-line (docs/rendering/pending/swing-line): through a swing the heading turns every frame; a line read only every
+		# TILE_PROFILE_FRAMES was sampled along the old heading in between, so the ground in front of the fighters sank and snapped back by up
+		# to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). Read every frame while it turns.
 		due = true
 	if due:
 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES

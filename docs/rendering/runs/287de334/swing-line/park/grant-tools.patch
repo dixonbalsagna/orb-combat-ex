@@ -1,0 +1,114 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 1df507d..6796285 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318589,6 +318589,54 @@
+         "pointer": "/dials/arrival/steps"
+       }
+     },
++    {
++      "id": "render-sight-line-swingline-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/swingLine"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-sight-line-unknown-key",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-sight-line-swingline-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/swingLine": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/swingLine"
++      }
++    },
+     {
+       "id": "camera-swing-peakrate-required",
+       "schema": "camera-swing.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 32812f5..84a08fc 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -431,6 +431,10 @@
+       "match": "data/camera/swing.json",
+       "schema": "camera-swing.schema.json"
+     },
++    {
++      "match": "data/render/sight-line.json",
++      "schema": "render-sight-line.schema.json"
++    },
+     {
+       "match": "data/dev/dials.json",
+       "schema": "dev-dials.schema.json"
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+new file mode 100644
+index 0000000..474e87c
+--- /dev/null
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -0,0 +1,14 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-sight-line",
++  "title": "render.sight-line/1",
++  "description": "data/render/sight-line.json: Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/pending/swing-line). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "swingLine"],
++  "properties": {
++    "schema": { "const": "render.sight-line/1" },
++    "swingLine": { "type": "boolean" }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index afb28c6..911909e 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -155,6 +155,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "swing_line",
++      "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
++      "owner": "Rendering (docs/rendering/pending/swing-line)",
++      "file": "data/render/sight-line.json",
++      "path": ["swingLine"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "planet_map",
+       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",

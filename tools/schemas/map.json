@@ -432,6 +432,10 @@
       "schema": "camera-swing.schema.json"
     },
     {
+      "match": "data/render/sight-line.json",
+      "schema": "render-sight-line.schema.json"
+    },
+    {
       "match": "data/dev/dials.json",
       "schema": "dev-dials.schema.json"
     },

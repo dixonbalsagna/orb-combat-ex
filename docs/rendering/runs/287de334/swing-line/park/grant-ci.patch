@@ -1,0 +1,27 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index dbf51a7..9e749f9 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -619,7 +619,7 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
+       - name: Horde jump row, negative control (rushes left homing on away bodies must make a body jump)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'
+-      # Rendering's crater-still (docs/rendering/crater-quiver.md). It sets its own switches, so main's data does; here because this job had the most room. About 1 min a run on Orb's PC (59 and 55 s).
++      # Rendering's crater-still (docs/rendering/crater-quiver.md; its swing row: docs/rendering/pending/swing-line). It sets its own switches, so main's data does; here because this job had the most room. About 1 min a run on Orb's PC (59 and 55 s); the swing row adds about a minute.
+       - name: 'Crater still (a still crater in front of the fighters stays still while the camera moves; about 1 min)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
+       - name: Crater still, negative control (with both switches off exactly 3 rows must fail)
+@@ -629,6 +629,13 @@ jobs:
+           cat "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *CRATER STILL: 3 check\(s\) failed' "$out"
++      - name: Crater still, swing negative control (swing-line off, the swing row alone must fail)
++        run: |
++          out="${RUNNER_TEMP}/crater-swing-neg.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-swing > "$out" 2>&1; then cat "$out"; echo "the swing negative control passed: the swing row cannot fail"; exit 1; fi
++          cat "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *CRATER STILL: 1 check\(s\) failed' "$out"
+ 
+   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
+   godot-horde:
