@@ -681,7 +681,7 @@ func set_damage(structures: int, craters: int) -> void:
 		damage_age = 0.0
 
 
-const _PATCH_KEYS: Array = ["stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total"]
+const _PATCH_KEYS: Array = ["horde_stage", "stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total"]
 
 
 func patch(actor: int, d: Dictionary) -> void:

@@ -132,7 +132,9 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	var word: String = UiStance.word(m.stance_kind)   # the five stances (UiStance): the held buttons, for both fighters
 	if m.stance_armed > 0.0:
 		word = UiStance.armed_word()   # an armed stance is neither held nor latched: it is for the next blow only
-	var r1: Dictionary = row1_plan(inner_w, s, pm, m.name, tag_text, m.brink and combined, word, combined and not minimal)
+	var brink_on: bool = m.brink or m.horde_stage >= 3   # a Pile-On seat on its last legs says NEARLY BEATEN as a fighter on the brink does (the same mark and words, steady)
+	var worn_on: bool = m.horde_stage == 2 and not brink_on   # a quarter of the body left in a Pile-On: WEARING DOWN, in words only, in the place the brink's mark and words take
+	var r1: Dictionary = row1_plan(inner_w, s, pm, m.name, tag_text, (brink_on or worn_on) and combined, word, combined and not minimal)
 	var nw: float = UiText.draw(ci, str(r1["name"]), Vector2(x0 if left else x1, nb), fs, ink, -1 if left else 1, 2.0)
 	if str(r1["tag"]) != "":
 		var afs: int = int(pm["fs_state"])
@@ -158,17 +160,19 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 		var bcol2: Color = _c(Color(UiLook.col(UiLook.STAGE_BROKEN), 1.0 if (reduced or steady) else (0.6 + 0.4 * (0.5 + 0.5 * sin(t * UiLook.HZ_BRINK * TAU)))))
 		var isz2: float = float(r1["brink_sz"])
 		var bx2: float = (x0 + float(r1["brink_x"])) if left else (x1 - float(r1["brink_x"]) - isz2)
-		UiIcons.brink(ci, Vector2(bx2 + isz2 * 0.5, ry + rh * 0.5), isz2, bcol2)
-		if steady and minimal:
-			var bw2: String = UiData.t("state.brink")
+		if not worn_on:
+			UiIcons.brink(ci, Vector2(bx2 + isz2 * 0.5, ry + rh * 0.5), isz2, bcol2)
+		if (steady or worn_on) and minimal:
+			var bw2: String = UiData.t("state.worn") if worn_on else UiData.t("state.brink")
 			var bfs2: int = int(pm["fs_state"])
 			var tw2: float = UiText.width(bw2, bfs2)
-			var room2: float = (x1 - (bx2 + isz2 + 6.0 * s)) if left else ((bx2 - 6.0 * s) - x0)   # minimal has no stance badge: the rest of the row is free
+			var lead: float = 0.0 if worn_on else isz2 + 6.0 * s   # WEARING DOWN has no mark: its words take the mark's place
+			var room2: float = (x1 - (bx2 + lead)) if left else ((bx2 + (isz2 if worn_on else 0.0) - (0.0 if worn_on else 6.0 * s)) - x0)   # minimal has no stance badge: the rest of the row is free
 			if tw2 <= room2:
-				UiText.draw(ci, bw2, Vector2((bx2 + isz2 + 6.0 * s) if left else (bx2 - 6.0 * s), _base(ry, rh, bfs2)), bfs2, bcol2, -1 if left else 1, 1.5)
-			else:
+				UiText.draw(ci, bw2, Vector2((bx2 + lead) if left else (bx2 + isz2 if worn_on else bx2 - 6.0 * s), _base(ry, rh, bfs2)), bfs2, ink if worn_on else bcol2, -1 if left else 1, 1.5)
+			elif not worn_on:
 				brink_word_late = true
-	if m.brink and not combined:
+	if brink_on and not combined:
 		var bfs: int = int(pm["fs_state"])
 		var bt: String = UiData.t("state.brink")
 		var bw: float = UiText.width(bt, bfs)
@@ -399,7 +403,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	if not combined and pips_w + 12.0 * s + name_w + (sig_w + 8.0 * s if (sig_show or beam_on) else 0.0) <= inner_w:
 		var nx: float = (x0 + pips_w + 12.0 * s) if left else (x1 - pips_w - 12.0 * s)
 		UiText.draw(ci, tname, Vector2(nx, _base(ry, rh, tfs)), tfs, ink, -1 if left else 1)
-	if m.brink and minimal and UiData.feature("brink_read") and (not bool(r1["brink"]) or brink_word_late):
+	if brink_on and minimal and UiData.feature("brink_read") and (not bool(r1["brink"]) or brink_word_late):
 		# The narrowest plates drop the mark from the name's row (or keep it without its words); the brink read keeps it, on the pips' row between the pips and SIGNATURE: the words if they fit, the mark alone if not.
 		var kfs: int = int(pm["fs_state"])
 		var kword: String = UiData.t("state.brink")

@@ -24,6 +24,7 @@ var wear: Dictionary = {}          # region -> 0..100 or -1 when unknown (option
 var region_age: Dictionary = {}    # region -> seconds since its drawn stage last changed (animation)
 var region_dir: Dictionary = {}    # region -> +1 worsened, -1 mended, 0 none
 var brink: bool = false
+var horde_stage: int = 0   # a Pile-On seat's body now (DirHorde.stage, read each tick): 0 over half, 1 half or less, 2 a quarter or less (the plate says WEARING DOWN), 3 last legs (NEARLY BEATEN); 0 outside a Pile-On
 var brink_age: float = 0.0
 var pride_holds: bool = false      # Anti-hero: the Proud front is up, battered penalties are withheld
 var shame: int = 0                 # Anti-hero shame stacks, 0..3

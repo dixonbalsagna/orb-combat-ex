@@ -61,6 +61,7 @@ func _run() -> void:
 	await _draw_smoke()
 	await _layer_rules()
 	await _dead_meter_rules()
+	await _plate_stage_rules()
 	await _prefs_memory_rules()
 	await _split_rules()
 	await _split_cost()
@@ -1516,6 +1517,75 @@ func _start_focus_rules() -> void:
 	UiData.set_feature("testers_package", null)
 	UiData.horde_override = horde_was
 	_ok(bad.is_empty(), "start focus: in the testers' package the setup page opens on I understand, start with the notice whole at 1280 by 720 and 1280 by 800, Start takes no press in its first second (START_GUARD 1.0 s) and a fresh one after, Back leaves in one press; without the package the page is as it was %s" % str(bad.slice(0, 3)))
+
+
+# --- a Pile-On seat's plate says how worn its body is: WEARING DOWN, then NEARLY BEATEN (Game Design's rulings of 18 December section 8; the director's read DirHorde.stage) ---------------
+
+func _plate_stage_rules() -> void:
+	var bad := PackedStringArray()
+	var was_min: bool = UiData.feature("minimal_hud")
+	var layer := UiLayer.new()
+	root.add_child(layer)
+	# What the plate draws at each stage, as words (the shipped, minimal plate), at the usual windows.
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		var lay := UiLayout.new()
+		lay.compute(sz, false)
+		for stage in [0, 1, 2, 3]:
+			for on in [true, false]:
+				UiData.set_feature("minimal_hud", true)
+				UiData.set_feature("horde_plate_stage", on)
+				var mm := UiFighterModel.new()
+				mm.setup(0, "protagonist", "PROTAGONIST")
+				mm.horde_stage = stage if on else 0   # (the bridge reads the stage only with the switch on)
+				UiText.trace = []
+				UiText.tracing = true
+				layer.painter = func(ci: CanvasItem) -> void:
+					UiPlate.draw(ci, mm, lay.plate[0], lay.pm, lay.s, 0.0, {})
+				layer.sig = [str(sz), stage, on]
+				layer.queue_redraw()
+				await process_frame
+				await process_frame
+				UiText.tracing = false
+				var words := " ".join(PackedStringArray(UiText.trace))
+				UiText.trace = []
+				var worn: bool = words.contains("WEARING DOWN")
+				var beaten: bool = words.contains("NEARLY BEATEN")
+				var want_worn: bool = on and stage == 2
+				var want_beaten: bool = on and stage == 3
+				if worn != want_worn or beaten != want_beaten:
+					bad.append("%s stage %d switch %s: worn %s beaten %s" % [str(sz), stage, str(on), str(worn), str(beaten)])
+	UiData.set_feature("horde_plate_stage", null)
+	UiData.set_feature("minimal_hud", was_min)
+	layer.queue_free()
+	# The bridge reads the director: a Pile-On seat's body at 60, 40, 20 and 0 per cent is stage 0, 1, 2 and 3, and a plain match is 0.
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	var host := SimHost.new()
+	host.new_match(4, {"p1": false, "p2": true}, {"horde": true})
+	var f: Array = UiSimBridge.fighters(host.S)
+	hud.setup(f[0], f[1])
+	var got: Array = []
+	for frac in [0.6, 0.4, 0.2, 0.0]:
+		host.S.fighters[0].hp = float(host.S.fighters[0].maxhp) * frac
+		UiSimBridge.patch(hud, host.S, host.hub)
+		got.append(hud.hub.model(0).horde_stage)
+	if got != [0, 1, 2, 3]:
+		bad.append("the bridge read the stages %s, not [0, 1, 2, 3]" % str(got))
+	host.S.fighters[0].hp = float(host.S.fighters[0].maxhp) * 0.8   # a rest's refill (or a partner getting up) takes the stage down with it
+	UiSimBridge.patch(hud, host.S, host.hub)
+	if hud.hub.model(0).horde_stage != 0:
+		bad.append("a refilled body still reads stage %d" % hud.hub.model(0).horde_stage)
+	var plain := SimHost.new()
+	plain.new_match(4, {"p1": true, "p2": true}, {"horde": false})
+	UiSimBridge.patch(hud, plain.S, plain.hub)
+	if hud.hub.model(0).horde_stage != 0:
+		bad.append("a plain match reads a stage")
+	hud.queue_free()
+	await process_frame
+	UiData.set_name_mode("")   # the Pile-On above named the mode; the rules after this one are written for a plain start
+	_ok(bad.is_empty(), "plate stage: a Pile-On seat's plate says WEARING DOWN at a quarter of the body and NEARLY BEATEN on its last legs, in words, nothing at the other stages or with the switch off; the bridge reads the director's stage and a refill takes it down %s" % str(bad.slice(0, 12)))
 
 
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------

@@ -45,6 +45,7 @@
     "hidden": "HIDDEN",
     "lost_trail": "LOST SIGHT",
     "brink": "NEARLY BEATEN",
+    "worn": "WEARING DOWN",
     "charging": "CHARGING", "in_beam": "IN THE BEAM",
     "signature": "SIGNATURE",
     "last_stand": "LAST STAND {n}",

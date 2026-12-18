@@ -430,6 +430,8 @@ func _process(delta: float) -> void:
 			_horde_demo(str(args["horde"]))
 	if args.has("warn") and hud.hub.alert.has("until"):
 		hud.hub.alert["until"] = float(hud.hub.alert["age"]) + 1.0   # --warn holds the warning on for the still (in play it is held for 1.5 s)
+	if args.has("worn"):
+		hud.hub.model(0).horde_stage = int(args["worn"])   # --worn=2|3: the first plate as a Pile-On seat a quarter worn (WEARING DOWN) or on its last legs (NEARLY BEATEN), for a still
 	if args.has("stage"):
 		hud.hub.model(0).cstage_t = 0.0
 	if args.has("refuse"):

@@ -119,6 +119,13 @@ static func result(S) -> Dictionary:
 	return r
 
 
+## A Pile-On seat's body now, from the director's own read (DirHorde.stage: 0 over half, 1 half or less, 2 a quarter or less, 3 last legs), for the plate's words; 0 for a pack body, outside a Pile-On, or with the plate's steps off. A read: it writes nothing and sizes nothing.
+static func _horde_stage(S, i: int) -> int:
+	if not bool(S.hordeOn) or i >= SimHorde.seats or not UiData.feature("horde_plate_stage"):
+		return 0
+	return DirHorde.stage(S.fighters[i])
+
+
 ## Copy per-fighter state into the HUD. Call once per tick or per frame; it writes only to the HUD's models.
 static func patch(hud: UiHud, S, input_hub = null) -> void:
 	var move_names: Array = []
@@ -158,6 +165,7 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 			"charge": float(f.ki), "hidden": bool(f.hidden), "charging": str(f.state) == "charging",
 			"ego": ego, "aura": str(f.aura), "wear": wear,
 			# A form is ready while the sim says so (f.act.formReady, I2a): the prompt does not wait for, or depend on, the transform_ready event.
+			"horde_stage": _horde_stage(S, i),
 			"avail_transform": bool(f.act.formReady) if "act" in f else false,
 			# ... and it can be taken only between exchanges, on the ground or charging, with nobody out (SimExchange._transforms' own condition).
 			"last_stand_left": float(f.lastStandLeft) / 60.0 if "lastStandLeft" in f else 0.0,   # the sim's own count of live ticks left (SimFighter.sigFree), 60 to the second

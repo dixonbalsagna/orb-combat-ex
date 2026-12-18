@@ -1739,3 +1739,13 @@ Checks: `_own_ending_rules` in `hud_check`.
 - **Back and B leave in one press** from the page at once.
 - **The level next to Start.** In the package the Difficulty row sits just above Start, so choosing Easy is one Up, a left or right, and one Down (without the move it was six rows up: QA's count of presses to choose Easy was 19 with the focus on Start). Only the order of the rows changes; the Rail's row heights and the fit are unchanged.
 - **Held by** `_start_focus_rules` in `hud_check`.
+
+## 101. A Pile-On seat's plate says how worn it is: WEARING DOWN, then NEARLY BEATEN (the EP, 2026-12-18; Game Design's rulings of 18 December section 8; Legal RL-413's condition for the Pile-On page)
+
+- **What the plate says.** From the director's own read of the seat's body, `DirHorde.stage(P)` (Encounter's down warning, a pure read: it writes nothing and sizes nothing), read each tick by `UiSimBridge._horde_stage` into `UiFighterModel.horde_stage` (only for the two seats, only in a Pile-On, only while the feature `horde_plate_stage` is on):
+  - 0 and 1 (over a quarter of the body left): nothing on the plate. The body already shows its wear.
+  - 2 (a quarter or less): the words **WEARING DOWN** (`state.worn`), in the plate's ink, no mark, no colour of its own, no pulse.
+  - 3 (last legs): **NEARLY BEATEN** with the brink's mark and words, steady (the brink read), as a fighter on the brink in a duel shows it.
+- **Where.** On the name row after the YOU or AI tag, in the place the brink's mark takes; where the words do not fit the plate's width, WEARING DOWN is left out (NEARLY BEATEN falls back to the pips' row as before). A cut in and a cut out, never a fade; nothing is drawn on a fighter.
+- **It follows the stage, not the cues.** A rest's refill or a partner getting up takes the word down with the stage (`horde_worn` and `horde_last` fire once on the way down and are not used).
+- **Held by** `_plate_stage_rules` in `hud_check` (the plate's words at each stage with the switch on and off at three windows; the bridge's read at 60, 40, 20 and 0 per cent of the body, a refill, and a plain match).

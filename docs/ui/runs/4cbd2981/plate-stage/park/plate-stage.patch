@@ -1,0 +1,256 @@
+--- a/ui/core/ui_fighter_model.gd
++++ b/ui/core/ui_fighter_model.gd
+@@ -24,6 +24,7 @@
+ var region_age: Dictionary = {}    # region -> seconds since its drawn stage last changed (animation)
+ var region_dir: Dictionary = {}    # region -> +1 worsened, -1 mended, 0 none
+ var brink: bool = false
++var horde_stage: int = 0   # a Pile-On seat's body now (DirHorde.stage, read each tick): 0 over half, 1 half or less, 2 a quarter or less (the plate says WEARING DOWN), 3 last legs (NEARLY BEATEN); 0 outside a Pile-On
+ var brink_age: float = 0.0
+ var pride_holds: bool = false      # Anti-hero: the Proud front is up, battered penalties are withheld
+ var shame: int = 0                 # Anti-hero shame stacks, 0..3
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -681,7 +681,7 @@
+ 		damage_age = 0.0
+ 
+ 
+-const _PATCH_KEYS: Array = ["stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total"]
++const _PATCH_KEYS: Array = ["horde_stage", "stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total"]
+ 
+ 
+ func patch(actor: int, d: Dictionary) -> void:
+--- a/ui/core/ui_sim_bridge.gd
++++ b/ui/core/ui_sim_bridge.gd
+@@ -119,6 +119,13 @@
+ 	return r
+ 
+ 
++## A Pile-On seat's body now, from the director's own read (DirHorde.stage: 0 over half, 1 half or less, 2 a quarter or less, 3 last legs), for the plate's words; 0 for a pack body, outside a Pile-On, or with the plate's steps off. A read: it writes nothing and sizes nothing.
++static func _horde_stage(S, i: int) -> int:
++	if not bool(S.hordeOn) or i >= SimHorde.seats or not UiData.feature("horde_plate_stage"):
++		return 0
++	return DirHorde.stage(S.fighters[i])
++
++
+ ## Copy per-fighter state into the HUD. Call once per tick or per frame; it writes only to the HUD's models.
+ static func patch(hud: UiHud, S, input_hub = null) -> void:
+ 	var move_names: Array = []
+@@ -158,6 +165,7 @@
+ 			"charge": float(f.ki), "hidden": bool(f.hidden), "charging": str(f.state) == "charging",
+ 			"ego": ego, "aura": str(f.aura), "wear": wear,
+ 			# A form is ready while the sim says so (f.act.formReady, I2a): the prompt does not wait for, or depend on, the transform_ready event.
++			"horde_stage": _horde_stage(S, i),
+ 			"avail_transform": bool(f.act.formReady) if "act" in f else false,
+ 			# ... and it can be taken only between exchanges, on the ground or charging, with nobody out (SimExchange._transforms' own condition).
+ 			"last_stand_left": float(f.lastStandLeft) / 60.0 if "lastStandLeft" in f else 0.0,   # the sim's own count of live ticks left (SimFighter.sigFree), 60 to the second
+--- a/ui/widgets/ui_plate.gd
++++ b/ui/widgets/ui_plate.gd
+@@ -132,7 +132,9 @@
+ 	var word: String = UiStance.word(m.stance_kind)   # the five stances (UiStance): the held buttons, for both fighters
+ 	if m.stance_armed > 0.0:
+ 		word = UiStance.armed_word()   # an armed stance is neither held nor latched: it is for the next blow only
+-	var r1: Dictionary = row1_plan(inner_w, s, pm, m.name, tag_text, m.brink and combined, word, combined and not minimal)
++	var brink_on: bool = m.brink or m.horde_stage >= 3   # a Pile-On seat on its last legs says NEARLY BEATEN as a fighter on the brink does (the same mark and words, steady)
++	var worn_on: bool = m.horde_stage == 2 and not brink_on   # a quarter of the body left in a Pile-On: WEARING DOWN, in words only, in the place the brink's mark and words take
++	var r1: Dictionary = row1_plan(inner_w, s, pm, m.name, tag_text, (brink_on or worn_on) and combined, word, combined and not minimal)
+ 	var nw: float = UiText.draw(ci, str(r1["name"]), Vector2(x0 if left else x1, nb), fs, ink, -1 if left else 1, 2.0)
+ 	if str(r1["tag"]) != "":
+ 		var afs: int = int(pm["fs_state"])
+@@ -158,17 +160,19 @@
+ 		var bcol2: Color = _c(Color(UiLook.col(UiLook.STAGE_BROKEN), 1.0 if (reduced or steady) else (0.6 + 0.4 * (0.5 + 0.5 * sin(t * UiLook.HZ_BRINK * TAU)))))
+ 		var isz2: float = float(r1["brink_sz"])
+ 		var bx2: float = (x0 + float(r1["brink_x"])) if left else (x1 - float(r1["brink_x"]) - isz2)
+-		UiIcons.brink(ci, Vector2(bx2 + isz2 * 0.5, ry + rh * 0.5), isz2, bcol2)
+-		if steady and minimal:
+-			var bw2: String = UiData.t("state.brink")
++		if not worn_on:
++			UiIcons.brink(ci, Vector2(bx2 + isz2 * 0.5, ry + rh * 0.5), isz2, bcol2)
++		if (steady or worn_on) and minimal:
++			var bw2: String = UiData.t("state.worn") if worn_on else UiData.t("state.brink")
+ 			var bfs2: int = int(pm["fs_state"])
+ 			var tw2: float = UiText.width(bw2, bfs2)
+-			var room2: float = (x1 - (bx2 + isz2 + 6.0 * s)) if left else ((bx2 - 6.0 * s) - x0)   # minimal has no stance badge: the rest of the row is free
++			var lead: float = 0.0 if worn_on else isz2 + 6.0 * s   # WEARING DOWN has no mark: its words take the mark's place
++			var room2: float = (x1 - (bx2 + lead)) if left else ((bx2 + (isz2 if worn_on else 0.0) - (0.0 if worn_on else 6.0 * s)) - x0)   # minimal has no stance badge: the rest of the row is free
+ 			if tw2 <= room2:
+-				UiText.draw(ci, bw2, Vector2((bx2 + isz2 + 6.0 * s) if left else (bx2 - 6.0 * s), _base(ry, rh, bfs2)), bfs2, bcol2, -1 if left else 1, 1.5)
+-			else:
++				UiText.draw(ci, bw2, Vector2((bx2 + lead) if left else (bx2 + isz2 if worn_on else bx2 - 6.0 * s), _base(ry, rh, bfs2)), bfs2, ink if worn_on else bcol2, -1 if left else 1, 1.5)
++			elif not worn_on:
+ 				brink_word_late = true
+-	if m.brink and not combined:
++	if brink_on and not combined:
+ 		var bfs: int = int(pm["fs_state"])
+ 		var bt: String = UiData.t("state.brink")
+ 		var bw: float = UiText.width(bt, bfs)
+@@ -399,7 +403,7 @@
+ 	if not combined and pips_w + 12.0 * s + name_w + (sig_w + 8.0 * s if (sig_show or beam_on) else 0.0) <= inner_w:
+ 		var nx: float = (x0 + pips_w + 12.0 * s) if left else (x1 - pips_w - 12.0 * s)
+ 		UiText.draw(ci, tname, Vector2(nx, _base(ry, rh, tfs)), tfs, ink, -1 if left else 1)
+-	if m.brink and minimal and UiData.feature("brink_read") and (not bool(r1["brink"]) or brink_word_late):
++	if brink_on and minimal and UiData.feature("brink_read") and (not bool(r1["brink"]) or brink_word_late):
+ 		# The narrowest plates drop the mark from the name's row (or keep it without its words); the brink read keeps it, on the pips' row between the pips and SIGNATURE: the words if they fit, the mark alone if not.
+ 		var kfs: int = int(pm["fs_state"])
+ 		var kword: String = UiData.t("state.brink")
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -1027,7 +1027,7 @@
+ 		var full: bool = m.charge >= m.sig_cost
+ 		var pulse: int = int(_t * 8.0) if (not reduced and m.brink and not UiData.feature("brink_read")) else 0   # brink_read: the mark is steady, so the plate does not redraw to pulse it
+ 		_l_plate[m.slot].update_sig(null if (under_settings or hub.horde_away(m.slot)) else [m.name, m.ai, m.stance, m.tier, int(m.momentum), int(m.charge), int(m.ego), m.hidden, m.lost_trail,
+-			m.charging, m.chain_n if m.chain_t >= 0.0 else 0, m.brink, m.shame, full, _plate_alpha(m), pulse, m.you_label, m.in_beam_left > 0.0,
++			m.charging, m.chain_n if m.chain_t >= 0.0 else 0, m.brink, m.horde_stage, m.shame, full, _plate_alpha(m), pulse, m.you_label, m.in_beam_left > 0.0,
+ 			m.weight, (m.blow_kind if (UiStance.three() and m.blow_t < UiPlate.BLOW_HOLD) else ""), m.open_left > 0.0, (m.land_kind if m.land_t < UiPlate.LAND_HOLD else ""),
+ 			(m.run_n if m.run_t < UiPlate.RUN_HOLD else 0), m.launcher_known and m.launcher_ready, m.launcher_known and UiStance.launch_marks(), m.weight_fallback_t < 1.5, m.run_n >= m.run_to, (int(m.launcher_rest_left) if (m.launcher_known and not m.launcher_ready and UiStance.launch_marks()) else -1), m.sig_queued, m.sig_funded, int(m.sig_cap_t * 6.0) if m.sig_funded else 0, m.sig_note if m.sig_note_t < 1.4 else "",
+ 			0 if reduced else int(clampf(1.0 - m.stance_flash_t / 0.8, 0.0, 1.0) * 5.0), int(m.last_stand_left * 6.0), int(m.last_stand_dur), m.energy, m.stance_kind, int(clampf(m.stance_armed, 0.0, 1.0) * 12.0) if (m.stance_armed > 0.0 and not reduced) else (1 if m.stance_armed > 0.0 else 0)])
+--- a/ui/demo/hud_demo.gd
++++ b/ui/demo/hud_demo.gd
+@@ -430,6 +430,8 @@
+ 			_horde_demo(str(args["horde"]))
+ 	if args.has("warn") and hud.hub.alert.has("until"):
+ 		hud.hub.alert["until"] = float(hud.hub.alert["age"]) + 1.0   # --warn holds the warning on for the still (in play it is held for 1.5 s)
++	if args.has("worn"):
++		hud.hub.model(0).horde_stage = int(args["worn"])   # --worn=2|3: the first plate as a Pile-On seat a quarter worn (WEARING DOWN) or on its last legs (NEARLY BEATEN), for a still
+ 	if args.has("stage"):
+ 		hud.hub.model(0).cstage_t = 0.0
+ 	if args.has("refuse"):
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -45,6 +45,7 @@
+     "hidden": "HIDDEN",
+     "lost_trail": "LOST SIGHT",
+     "brink": "NEARLY BEATEN",
++    "worn": "WEARING DOWN",
+     "charging": "CHARGING", "in_beam": "IN THE BEAM",
+     "signature": "SIGNATURE",
+     "last_stand": "LAST STAND {n}",
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": 1,
+-  "note": "Feature flags for HUD code that is written but not part of the base game. hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. pile_on_teaching (off): a mode's own teaching (ui/data/mode_pages.json): in a Pile-On the first run's How to play opens on a Pile-On page then Controls, the full How to play lists the page first, the Controls page and the legend leave out what the mode refuses (the signature and the grab, and the beam line), and the first three warned swings from behind in a run say what to do (prompt.horde_behind_hint); off until Narrative and Legal have read the words (docs/ui/pile-on-teaching.md). legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch.",
++  "note": "Feature flags for HUD code that is written but not part of the base game. hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. pile_on_teaching (off): a mode's own teaching (ui/data/mode_pages.json): in a Pile-On the first run's How to play opens on a Pile-On page then Controls, the full How to play lists the page first, the Controls page and the legend leave out what the mode refuses (the signature and the grab, and the beam line), and the first three warned swings from behind in a run say what to do (prompt.horde_behind_hint); off until Narrative and Legal have read the words (docs/ui/pile-on-teaching.md). horde_plate_stage (on): a Pile-On seat's plate says how worn its body is, from the director's own read (DirHorde.stage, Game Design's rulings of 18 December section 8): a quarter of the body or less left, WEARING DOWN (state.worn); last legs, NEARLY BEATEN (the brink's mark and words); steady, in words, nothing on a fighter; a rest's refill or a partner getting up takes the word down. Off, the plate does not read the stage. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch.",
+   "features": {
+     "hiding": false,
+     "touch_full": true,
+@@ -22,6 +22,7 @@
+     "planet_map_over": false,
+     "swing": false,
+     "legend_clear": true,
++    "horde_plate_stage": true,
+     "pile_on_teaching": false,
+     "destruction_meters": false,
+     "guide_column": true,
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -88,6 +88,7 @@
+     "hidden": "HIDDEN",
+     "lost_trail": "[ĹÖÖŠŢ ŠÎÎĜĤŢ]",
+     "brink": "[ÑÉÉÅŔĹÝÝ BÉÅÅŢÉÑ]",
++    "worn": "[ŴÉÉÅÅŔÎÎÑĜ ĎÖŴÑ]",
+     "charging": "[ÇĤÅÅŔĜÎÑĜ]",
+     "in_beam": "[ÎÎÑ ŢĤÉ BÉÉÅM]",
+     "signature": "[ŠÎÎĜÑÅŢÜÜŔÉ]",
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -61,6 +61,7 @@
+ 	await _draw_smoke()
+ 	await _layer_rules()
+ 	await _dead_meter_rules()
++	await _plate_stage_rules()
+ 	await _prefs_memory_rules()
+ 	await _split_rules()
+ 	await _split_cost()
+@@ -1518,6 +1519,75 @@
+ 	_ok(bad.is_empty(), "start focus: in the testers' package the setup page opens on I understand, start with the notice whole at 1280 by 720 and 1280 by 800, Start takes no press in its first second (START_GUARD 1.0 s) and a fresh one after, Back leaves in one press; without the package the page is as it was %s" % str(bad.slice(0, 3)))
+ 
+ 
++# --- a Pile-On seat's plate says how worn its body is: WEARING DOWN, then NEARLY BEATEN (Game Design's rulings of 18 December section 8; the director's read DirHorde.stage) ---------------
++
++func _plate_stage_rules() -> void:
++	var bad := PackedStringArray()
++	var was_min: bool = UiData.feature("minimal_hud")
++	var layer := UiLayer.new()
++	root.add_child(layer)
++	# What the plate draws at each stage, as words (the shipped, minimal plate), at the usual windows.
++	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
++		var lay := UiLayout.new()
++		lay.compute(sz, false)
++		for stage in [0, 1, 2, 3]:
++			for on in [true, false]:
++				UiData.set_feature("minimal_hud", true)
++				UiData.set_feature("horde_plate_stage", on)
++				var mm := UiFighterModel.new()
++				mm.setup(0, "protagonist", "PROTAGONIST")
++				mm.horde_stage = stage if on else 0   # (the bridge reads the stage only with the switch on)
++				UiText.trace = []
++				UiText.tracing = true
++				layer.painter = func(ci: CanvasItem) -> void:
++					UiPlate.draw(ci, mm, lay.plate[0], lay.pm, lay.s, 0.0, {})
++				layer.sig = [str(sz), stage, on]
++				layer.queue_redraw()
++				await process_frame
++				await process_frame
++				UiText.tracing = false
++				var words := " ".join(PackedStringArray(UiText.trace))
++				UiText.trace = []
++				var worn: bool = words.contains("WEARING DOWN")
++				var beaten: bool = words.contains("NEARLY BEATEN")
++				var want_worn: bool = on and stage == 2
++				var want_beaten: bool = on and stage == 3
++				if worn != want_worn or beaten != want_beaten:
++					bad.append("%s stage %d switch %s: worn %s beaten %s" % [str(sz), stage, str(on), str(worn), str(beaten)])
++	UiData.set_feature("horde_plate_stage", null)
++	UiData.set_feature("minimal_hud", was_min)
++	layer.queue_free()
++	# The bridge reads the director: a Pile-On seat's body at 60, 40, 20 and 0 per cent is stage 0, 1, 2 and 3, and a plain match is 0.
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	var host := SimHost.new()
++	host.new_match(4, {"p1": false, "p2": true}, {"horde": true})
++	var f: Array = UiSimBridge.fighters(host.S)
++	hud.setup(f[0], f[1])
++	var got: Array = []
++	for frac in [0.6, 0.4, 0.2, 0.0]:
++		host.S.fighters[0].hp = float(host.S.fighters[0].maxhp) * frac
++		UiSimBridge.patch(hud, host.S, host.hub)
++		got.append(hud.hub.model(0).horde_stage)
++	if got != [0, 1, 2, 3]:
++		bad.append("the bridge read the stages %s, not [0, 1, 2, 3]" % str(got))
++	host.S.fighters[0].hp = float(host.S.fighters[0].maxhp) * 0.8   # a rest's refill (or a partner getting up) takes the stage down with it
++	UiSimBridge.patch(hud, host.S, host.hub)
++	if hud.hub.model(0).horde_stage != 0:
++		bad.append("a refilled body still reads stage %d" % hud.hub.model(0).horde_stage)
++	var plain := SimHost.new()
++	plain.new_match(4, {"p1": true, "p2": true}, {"horde": false})
++	UiSimBridge.patch(hud, plain.S, plain.hub)
++	if hud.hub.model(0).horde_stage != 0:
++		bad.append("a plain match reads a stage")
++	hud.queue_free()
++	await process_frame
++	UiData.set_name_mode("")   # the Pile-On above named the mode; the rules after this one are written for a plain start
++	_ok(bad.is_empty(), "plate stage: a Pile-On seat's plate says WEARING DOWN at a quarter of the body and NEARLY BEATEN on its last legs, in words, nothing at the other stages or with the switch off; the bridge reads the director's stage and a refill takes it down %s" % str(bad.slice(0, 12)))
++
++
+ # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
+ 
+ func _legend_clear_rules() -> void:
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1739,3 +1739,13 @@
+ - **Back and B leave in one press** from the page at once.
+ - **The level next to Start.** In the package the Difficulty row sits just above Start, so choosing Easy is one Up, a left or right, and one Down (without the move it was six rows up: QA's count of presses to choose Easy was 19 with the focus on Start). Only the order of the rows changes; the Rail's row heights and the fit are unchanged.
+ - **Held by** `_start_focus_rules` in `hud_check`.
++
++## 101. A Pile-On seat's plate says how worn it is: WEARING DOWN, then NEARLY BEATEN (the EP, 2026-12-18; Game Design's rulings of 18 December section 8; Legal RL-413's condition for the Pile-On page)
++
++- **What the plate says.** From the director's own read of the seat's body, `DirHorde.stage(P)` (Encounter's down warning, a pure read: it writes nothing and sizes nothing), read each tick by `UiSimBridge._horde_stage` into `UiFighterModel.horde_stage` (only for the two seats, only in a Pile-On, only while the feature `horde_plate_stage` is on):
++  - 0 and 1 (over a quarter of the body left): nothing on the plate. The body already shows its wear.
++  - 2 (a quarter or less): the words **WEARING DOWN** (`state.worn`), in the plate's ink, no mark, no colour of its own, no pulse.
++  - 3 (last legs): **NEARLY BEATEN** with the brink's mark and words, steady (the brink read), as a fighter on the brink in a duel shows it.
++- **Where.** On the name row after the YOU or AI tag, in the place the brink's mark takes; where the words do not fit the plate's width, WEARING DOWN is left out (NEARLY BEATEN falls back to the pips' row as before). A cut in and a cut out, never a fade; nothing is drawn on a fighter.
++- **It follows the stage, not the cues.** A rest's refill or a partner getting up takes the word down with the stage (`horde_worn` and `horde_last` fire once on the way down and are not used).
++- **Held by** `_plate_stage_rules` in `hud_check` (the plate's words at each stage with the switch on and off at three windows; the bridge's read at 60, 40, 20 and 0 per cent of the body, a refill, and a plain match).
