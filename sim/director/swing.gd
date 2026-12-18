@@ -1048,8 +1048,54 @@ static func leanPick(S: SimState, f, side: int) -> Dictionary:
 ## does, at least tip.minSec apart (the small class's slot, W_JOLT), by the jolt's score. Toward a building off the ring the send is aimed at,
 ## up to tip.roofDeg; else at the lens (_tipAim, section 5.2). It pivots on the seat. A standing partner's sweep limit clips it, and under
 ## jolt.leastDeg it's refused. It runs under the landmark switch too (section 2.3: in Pile-On the rest swing is the event).
-static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
-	if not tipOn() or not S.hordeOn or not on(S) or restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
+## A building send's tip waits for the sent body's flight to end, its impact (section 2.1's note, 17 December): a turn while it flies moves
+## the building off the line the flight was aimed along (the buildings are posed from their planet points every turning tick), and the body
+## missed it. DirHorde holds it (one at a time) and calls tipLanded at the landing; tip.minSec counts from that turn. No other tip turns while
+## one waits.
+static func atFell(S: SimState, A, M, best: Dictionary) -> void:
+	if not tipOn() or not S.hordeOn or not on(S):
+		return
+	var bi: int = int(best.brunt.b) if best.has("brunt") else -1
+	if not DirHorde.tipWaiting(S).is_empty():
+		SimEvents.feed(S, "SWING tip", "a building send is in flight; not taken")
+		return
+	if absf(_buildingTurn(S, A, bi)) >= float(_tipCfg().minDeg):
+		DirHorde.setTipWait(S, bi, S.fighters.find(M), S.fighters.find(A))
+		SimEvents.feed(S, "SWING tip", "toward the building once the body's flight ends")
+		return
+	_tipGo(S, A, -1)
+
+
+## The sent body in slot k has landed (DirHorde.tick, before it goes away): a building tip waiting for it turns now, by the rules of the turn.
+## k -1 fires one staged with no body (horde_check).
+static func tipLanded(S: SimState, k: int) -> void:
+	var w: Array = DirHorde.tipWaiting(S)
+	if w.is_empty() or int(w[1]) != k:
+		return
+	DirHorde.setTipWait(S, -1, -1, -1)
+	var s: int = int(w[2])
+	if not tipOn() or not S.hordeOn or not on(S) or s < 0 or s >= SimHorde.seats or S.fighters[s].out:
+		return
+	_tipGo(S, S.fighters[s], int(w[0]))
+
+
+## The turn that brings building bi off the ring straight onto it, from seat A's spot (A's facing picks the side for one on it); 0 for no
+## building.
+static func _buildingTurn(S: SimState, A, bi: int) -> float:
+	if bi < 0 or bi >= S.buildings.size() or S.bDir.size() != S.buildings.size() * 3:
+		return 0.0
+	var fr: Dictionary = _frame(S, float(A.x))
+	var T: Array = fr.T
+	var N: Array = fr.N
+	var q0: float = S.bDir[3 * bi]
+	var q1: float = S.bDir[3 * bi + 1]
+	var q2: float = S.bDir[3 * bi + 2]
+	return _turnFor(WorldPlanet.atan2f(q0 * N[0] + q1 * N[1] + q2 * N[2], q0 * T[0] + q1 * T[1] + q2 * T[2]) * 180.0 / SimMathx.PI, 1 if float(A.face) >= 0.0 else -1)
+
+
+## A tip by its rules, now: toward building bi (from a building send, once its flight ended), or with bi -1 at the lens.
+static func _tipGo(S: SimState, A, bi: int) -> void:
+	if restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
 		return
 	var c: Dictionary = _tipCfg()
 	var j: Dictionary = cfg().jolt
@@ -1063,25 +1109,15 @@ static func atFell(S: SimState, A, _M, best: Dictionary) -> void:
 	if score <= 0.0:
 		SimEvents.feed(S, "SWING tip", "score " + _n(score) + "; not taken")
 		return
-	var side: int = 1 if float(A.face) >= 0.0 else -1
 	var pv: float = float(A.x)
 	var what: String = ""
 	var turn: float = 0.0
 	var cap: float = float(c.maxDeg)
-	var bi: int = int(best.brunt.b) if best.has("brunt") else -1
-	if bi >= 0 and bi < S.buildings.size() and S.bDir.size() == S.buildings.size() * 3:
-		var fr: Dictionary = _frame(S, pv)
-		var T: Array = fr.T
-		var N: Array = fr.N
-		var q0: float = S.bDir[3 * bi]
-		var q1: float = S.bDir[3 * bi + 1]
-		var q2: float = S.bDir[3 * bi + 2]
-		var bt: float = _turnFor(WorldPlanet.atan2f(q0 * N[0] + q1 * N[1] + q2 * N[2], q0 * T[0] + q1 * T[1] + q2 * T[2]) * 180.0 / SimMathx.PI, side)
-		if absf(bt) >= float(c.minDeg):
-			turn = bt   # a building off the ring has a side; one on it doesn't, and the pick decides
-			cap = float(c.roofDeg)
-			what = "building"
-	if what == "":
+	if bi >= 0:
+		turn = _buildingTurn(S, A, bi)   # a building off the ring has a side; one on it doesn't (under minDeg, on course already)
+		cap = float(c.roofDeg)
+		what = "building"
+	else:
 		var aim: Dictionary = _tipAim(S, A, pv)
 		if not aim.is_empty():
 			turn = float(aim.turn)

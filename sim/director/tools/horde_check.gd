@@ -554,6 +554,9 @@ func _t6() -> void:
 	var went: int = 0
 	var struck: int = 0
 	var away: int = 0
+	var tipSends: int = 0   # with the tips on (section 2.1's note): building sends followed, the course tipped toward the building, and before its strike
+	var tipTurned: int = 0
+	var tipEarly: int = 0
 	var names: Dictionary = {}
 	var cas0: float = S.world.casualties
 	for k in range(40):
@@ -590,9 +593,16 @@ func _t6() -> void:
 		var b = S.buildings[bi]
 		var hp0: float = b.hp
 		went += 1
+		var tippedAt: int = -1
+		var struckAt: int = -1
 		for _t in range(900):
 			A.hp = A.maxhp   # (the check's: the seat stays up while the flight is followed)
 			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+			for ev in S.out.fx:
+				if tippedAt < 0 and ev.type == "cue" and String(ev.kind) == "swing_place" and String(ev.source) == "tip" and String(ev.text) == "building":
+					tippedAt = S.tick
+			if struckAt < 0 and (b.hp < hp0 or not b.alive):
+				struckAt = S.tick
 			S.out.fx.clear()
 			S.out.feed.clear()
 			if M.out:
@@ -601,11 +611,17 @@ func _t6() -> void:
 			struck += 1
 		if M.out:
 			away += 1
+		if DirSwing.tipOn():
+			tipSends += 1
+			tipTurned += 1 if tippedAt >= 0 else 0
+			tipEarly += 1 if tippedAt >= 0 and (struckAt < 0 or tippedAt < struckAt) else 0
 		M = _inFight(S, 900)
 	print("      T6: %d falls over the town, chosen: %s" % [tried, str(names)])
 	ok(tried == 40 and planned == tried and knock == 0, "T6: a heavy's fall is planned by the launch planner, never the knock-back (%d of %d planned, %d knock-backs)" % [planned, tried, knock])
 	ok(offered > 0 and chosen > 0, "T6: a building in the blow's cone is offered (%d of %d places over the town) and taken (%d)" % [offered, tried, chosen])
 	ok(went > 0 and struck == went and away == went, "T6: sent at a building, the body goes through it (%d of %d struck) and goes away once it has landed (%d)" % [struck, went, away])
+	if DirSwing.tipOn():
+		ok(tipTurned > 0 and tipEarly == 0, "T6 with the tips on (section 2.1's note): the course tipped toward the building after %d of %d sends, at the landing, never before the strike (%d early)" % [tipTurned, tipSends, tipEarly])
 	ok(S.world.casualties == cas0 and cas0 == 0.0, "T6: nobody dies (bystander deaths %.0f)" % S.world.casualties)
 	ok(drew == 0, "T6: a heavy's fall draws nothing from the match's stream (%d of %d drew)" % [drew, tried])
 	SimCore.dispose(S)
@@ -5319,9 +5335,26 @@ func _t31staged() -> void:
 	var bf: Array = _t31building(S, A)
 	ok(not bf.is_empty(), "T31: a spot with a building off the ring by the seat (%s)" % str(bf))
 	if not bf.is_empty():
+		# section 2.1's note (17 December): it waits for the sent body's flight to end, then turns; no other send tips meanwhile; the gap counts
+		# from the turn (T6 in Orb's state: the body strikes the building with the tips on)
 		var rb: Dictionary = _t31tip(S, A, {"brunt": {"b": int(bf[0])}}, 1000)
+		var waits: Array = DirHorde.tipWaiting(S)
+		var other: Dictionary = _t31tip(S, A, {}, 1000)
+		var rl: Dictionary = _t31land(S)
 		var wb: float = signf(float(bf[1])) * minf(absf(float(bf[1])), float(tc.roofDeg))
-		ok(rb.cues.size() == 1 and String(rb.cues[0][0]) == "building" and absf(float(rb.cues[0][1]) - wb) < 0.01, "T31: a send at a building off the ring tips toward it, at most %s deg (%s, want %.2f)" % [str(tc.roofDeg), str(rb.cues), wb])
+		ok(rb.cues.is_empty() and not bool(rb.asked) and waits.size() == 3 and int(waits[0]) == int(bf[0]) and other.cues.is_empty() and not bool(other.asked)
+				and rl.cues.size() == 1 and String(rl.cues[0][0]) == "building" and absf(float(rl.cues[0][1]) - wb) < 0.01 and DirHorde.tipWaiting(S).is_empty(),
+			"T31 (section 2.1's note): a send at a building off the ring doesn't turn at the blow (%s) but waits (%s); another send meanwhile, none (%s); at the landing it tips toward it, at most %s deg (%s, want %.2f)" % [str(rb.cues), str(waits), str(other.cues), str(tc.roofDeg), str(rl.cues), wb])
+		var turnAt: int = DirSwing._g(S, DirSwing.W_JOLT) - 1
+		var nowAt: int = DirBrawl._now(S)
+		S.swing.active = false
+		S.out.feed.clear()
+		DirSwing.atFell(S, A, null, {})
+		var held: bool = S.out.feed.any(func(l): return String(l.tag) == "SWING tip" and String(l.sub).contains("since the last"))
+		S.out.feed.clear()
+		S.out.fx.clear()
+		S.swing.active = false
+		ok(turnAt == nowAt and held, "T31 (section 2.1's note): tip.minSec counts from that turn (its tick %d, now %d): a send right after it, refused for the gap (%s)" % [turnAt, nowAt, str(held)])
 	# the tip's start eases (Orb's rule: camera moves ease; tip.easeTicks): slow first ticks, the rate rising over easeTicks or more, never past the
 	# flash governor; at 0, the blow's start (full speed on the blow, the shape the look gate saw)
 	var e0: float = float(tc.get("easeTicks", 0))
@@ -5772,6 +5805,20 @@ func _t31tip(S: SimState, A, best: Dictionary, ago: int, run: bool = false) -> D
 		S.out.feed.clear()
 	S.swing.active = false
 	return {"asked": asked, "cues": cues, "aimId": str(int(aim.get("id", -1))) if not aim.is_empty() else "none"}
+
+
+## A building tip staged with no body (atFell's M null) turns as its sent body's landing would turn it (DirSwing.tipLanded with slot -1).
+func _t31land(S: SimState) -> Dictionary:
+	S.swing.active = false
+	S.out.fx.clear()
+	DirSwing.tipLanded(S, -1)
+	var cues: Array = []
+	for e in S.out.fx:
+		if e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "tip":
+			cues.append([String(e.text), snappedf(float(e.amount), 0.01)])
+	var asked: bool = S.swing.active
+	S.out.fx.clear()
+	return {"asked": asked, "cues": cues}
 
 
 ## One tip asked on the staged match (tip forced on by the caller) and run to rest: its size, the degrees each tick turned (from S.swing.left,

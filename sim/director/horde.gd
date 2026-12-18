@@ -141,6 +141,7 @@ static func tick(S: SimState, dt: float) -> void:
 			else:
 				_strike(S, f)   # a pack body's
 		elif h.kind != 0 and h.phase == 6 and f.state != "launched" and f.rush == null:
+			DirSwing.tipLanded(S, k)   # a building tip waiting for this body turns now (section 2.1's note)
 			_away(S, k, "sent")   # a sent body has landed: its place goes away
 		elif h.kind != 0 and (h.phase == 4 or h.phase == 5) and S.tick >= h.t:
 			h.phase = 2   # open or reeling, over: back to the crowd, free to wind up when a lane is
@@ -160,7 +161,9 @@ static func _carryRetry(S: SimState) -> void:
 		return
 	for e in _retry:
 		var k: int = int(e[0])
-		if S.fighters[k] == e[2] and SimHorde.carry(S, k, int(e[1])) >= 0:
+		var j: int = SimHorde.carry(S, k, int(e[1])) if S.fighters[k] == e[2] else -1
+		if j >= 0:
+			tipCarried(S, k, j)
 			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # its place refills, as at the fall
 	_retry.clear()
 
@@ -343,7 +346,9 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 		if A != null and A.hd != null and A.hd.kind == 0:
 			DirSwing.atFell(S, A, M, sent)   # the tips (horde.json tip, off on main): a heavy that fells a body may tip the course at the impact
 	if w >= 2 and A != null and not noCarryForTests and S.fallOn:
-		if SimHorde.carry(S, k, S.fighters.find(A)) >= 0:
+		var j: int = SimHorde.carry(S, k, S.fighters.find(A))
+		if j >= 0:
+			tipCarried(S, k, j)
 			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # GB-019: the sent body flies on in its seat's flight slot (horde.json flight); its place refills now
 		else:
 			_retry.append([k, S.fighters.find(A), M])   # both slots busy: tried once more after this tick's landings (GB-023)
@@ -785,7 +790,11 @@ const T_SHOWN: int = 20  # the shown list (Game Design, rulings-2026-12-15.md se
                          # with the lens or the tips on read the list's bits as its press ticks
 const T_LENS: int = 25   # ... the landmarks in the lens behind the fight at the last sample, the same way (two samples running mark one shown)
 const SHOWN_SLOTS: int = 5
-const T_TN: int = 30     # the block's size with the shown list on (the roof's, the hold's and the press ticks' slots inside it stay 0 with theirs off)
+const T_TIPB: int = 30   # a building tip waiting for its sent body's flight to end (rulings-2026-12-15.md section 2.1's note, 17 December), seat 0's
+                         # only, with the list: the building's index plus 1, 0 none
+const T_TIPF: int = 31   # ... the sent body's slot plus 1 (it follows the body into a flight slot; 0 for none, as horde_check stages it)
+const T_TIPS: int = 32   # ... the sending seat plus 1
+const T_TN: int = 33     # the block's size with the shown list on (the roof's, the hold's and the press ticks' slots inside it stay 0 with theirs off)
 
 static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
 
@@ -982,6 +991,28 @@ static func _setBit(S: SimState, base: int, id: int, on: bool) -> void:
 ## Whose slots keep the run's shown list: the run's first seat (KEEPER_SEAT), in the fight or away. It's the run's list, not a player's, so
 ## it stays with that seat whoever plays it and however many seats the run has.
 const KEEPER_SEAT: int = 0
+
+
+## The waiting building tip (section 2.1's note): [building, sent body's slot, sending seat], each -1 for none; [] when none waits.
+static func tipWaiting(S: SimState) -> Array:
+	var K = _keeper(S)
+	var b: int = _tg(K, T_TIPB)
+	return [] if b == 0 else [b - 1, _tg(K, T_TIPF) - 1, _tg(K, T_TIPS) - 1]
+
+
+## A building tip waits (one at a time), or with b -1 none does.
+static func setTipWait(S: SimState, b: int, body: int, seat: int) -> void:
+	var K = _keeper(S)
+	for kv in [[T_TIPB, b + 1], [T_TIPF, body + 1 if b >= 0 else 0], [T_TIPS, seat + 1 if b >= 0 else 0]]:
+		if _tg(K, int(kv[0])) != int(kv[1]):
+			_ts(K, int(kv[0]), int(kv[1]))
+
+
+## A carry moved the sent body from place k to flight slot j: a building tip waiting for it follows it.
+static func tipCarried(S: SimState, k: int, j: int) -> void:
+	var w: Array = tipWaiting(S)
+	if not w.is_empty() and int(w[1]) == k:
+		setTipWait(S, int(w[0]), j, int(w[2]))
 
 
 static func _keeper(S: SimState):
