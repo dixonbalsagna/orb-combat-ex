@@ -1,6 +1,6 @@
 # Animation's parked patches
 
-Nothing of Animation's is parked unlanded (checked 2026-12-18 on 670a3fc52). Every park below is on main; the patch files went with the clean-up and, for the tracked ones, are in git history. New parks go in a folder here, with a README.
+Parked and not landed: `heavy-chambers/` only (below). Every other park listed is on main; the patch files went with the clean-up and, for the tracked ones, are in git history. New parks go in a folder here, with a README.
 
 ## Landed, by date
 
@@ -11,6 +11,7 @@ Nothing of Animation's is parked unlanded (checked 2026-12-18 on 670a3fc52). Eve
 | 2026-11-22 | step-up, gw1b-pins, water-tile-check | c4f580002, aebda66a5, 233134641 |
 | 2026-12-03 | snap-poses, charge-plant, drive-palm-chamber, brawl-charged-release, brawl-enders, spark-y-derive | 68f70b781, f0059cb5c, 5181c0e2b, ba80e849b, 655ada2b8, 514638f14 |
 | 2026-12-11 to 12-15 | pack-reel, grunt-shrug, flurry-half, carry-pose, charge-carried, charge-handin, charge-flight, anim-parts, loose-checks, orb-state-rows, nod-row, pack-speed-rows, pack-reel-rows, push-set-reels, zip-lead-cap, w9b-anim-pins | `git log --grep` the name |
+| 2026-12-18 | the attack polish: heavy-follow-through (49 rows + the follow-through row fix), rush-brace (+ Tools' grant), set-back-latch, rush-ring, kept-capsules | 23a3c1144 |
 
 ## Still open on the landed work
 
@@ -20,4 +21,5 @@ Nothing of Animation's is parked unlanded (checked 2026-12-18 on 670a3fc52). Eve
 
 ## Open work (2026-12-18, the attack polish for the alpha)
 
-Parks go here as they are made: `heavy-follow-through/` (data), then the rush brace, the heavy chambers and the post-contact hop.
+- `heavy-chambers/` (independent, applies on main; push set, whole anim_check, joint lint and flash rows clean): six heavy blows with a wind-up of their own, the old ones kept as twins (`--old-chambers`). Waits for Orb's look at the contact sheets (in Orb's homework).
+- Still to do, after Orb's word: the Anti-hero's chambers (rival2, rival4), `ph.body_hook` and the lights; the four quieter chambers pushed further if Orb asks.
