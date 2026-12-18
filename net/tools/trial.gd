@@ -25,7 +25,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # planet map and Where you flew (ui/data/features.json planet_map, planet_map_over): the HUD's globe and the match-over card's, fed from the sim read
                          # only (ui/core/ui_sim_bridge.gd), read by ui/ alone. Rendering's swing line (data/render/sight-line.json swingLine): how often the tile
                          # ground reads its sight line through a swing, read by render/core/tile_ground.gd alone
-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
@@ -128,6 +128,12 @@ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
 		DirSwing.setRestForce(1 if on else -1)
 	elif id == "rear_third":
 		rearThird(_held(id, on, DirHorde.rearOn()))
+	elif id == "pile_on_tips":
+		DirSwing.setTipForce(1 if on else -1)   # the tips and the shown list (tip; read only in a Pile-On: DirHorde._fell, DirSwing.tick behind S.hordeOn)
+	elif id == "rest_lens":
+		var lc: Dictionary = SimHorde.data().rest.swing.lens   # the data's switch, not the tool's force, so lens.minPlanet's gate stands (rulings-2026-12-18 section 9)
+		lc["enabled"] = _held(id, on, bool(lc.get("enabled", false)))
+		_hordeHash()
 	else:
 		return false
 	return true
@@ -244,7 +250,7 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 static func line(pileOn: bool = false) -> String:
 	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
 		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
-		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s, tips %s, rest lens %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn(), DirSwing.tipOn(), DirSwing.lensOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 
 ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams
