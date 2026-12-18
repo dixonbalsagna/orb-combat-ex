@@ -65,6 +65,21 @@ The shade and lit sources: rock from its own `rock[2]` and `rock[0]`; soil from 
 - **One wall step per side** (lit on the sun side, shade on the other, from the table's lip and throat tones), not the crater's two rings: a trench is a groove, not a hole.
 - **Never the beam scar's char** (`#262021`): a trench is earth, a scar is burn. Keep the 14 L* throat floor.
 
+## 5. Rendering's G1 cracks: keep, with three number changes (18 December)
+
+Read in place: the town stills at ticks 160, 200 and 262 (a big bowl in a night street), the rock crop and the village flight still. I could not play the GIF, so growth over time is read from the stills only.
+
+**Keep:** the tones (throat, lip, seam: they match section 1), the 1 px edge, the lip on the sun side and none along the light, the slabs and tipped plates on paving, the star spokes on rock (each reads as a break with a lit wall, not a drawn line), the cracks stopping at the bowl's rim and growing out by the tip, and the widths. The paving joints with lit lips are the look Orb asked for.
+
+**Rendering's risk is real: at the largest blow the street goes busy.** At tick 262 the whole lower third of the picture is dark lines, across the full width, and the throats are the darkest thing on the ground, so the fighters' dark legs compete with them. Numbers to change (all in `data/render/ground-cracks.json`):
+1. **`reach.radii`: [1.25, 1.5, 1.8] to [1.2, 1.35, 1.5]** (the top tier from about 860 to about 720 units at energy 9). The crack still outruns the bowl's rim by half a radius, which is what makes it read as a break, but stops short of the buildings.
+2. **`slabs_tilted.shatterLines`: [1, 2, 3] to [1, 2, 2]**: the third line is the one that makes the foreground a mesh.
+3. **`lines.bandNoLip`: 150 to 220:** no lip within 220 units of a fighter, throat only, so the lit edges never sit behind a fighter's silhouette.
+
+**Do not change:** `throatMinL` 14, `throatMix` 0.55, `lipShare`; lowering the contrast would only turn a crack into a stain. If it is still busy after the three changes, cap the number of crack lines drawn in the nearest fifth of the picture (below the fighters) rather than thinning the lines: the near lines are the widest and carry the most weight.
+
+**Verdict:** go into Orb's copy once the three numbers are in and Rendering's both-modes flash check has passed (growth is by the tip, no fade, so I expect it to).
+
 ## 4. G2a's first stills
 
 Send them when ready. I will read them against the ground-depth sheets (`art/concepts/ground-depth/`) for: the pattern's real size and its convergence, the haze steps, slope shading and the details, and this page's tones, edge and lip. They were drawn from a camera model, so the look gate tunes them; where the game and a sheet differ I will say which should move.
