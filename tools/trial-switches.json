@@ -290,6 +290,24 @@
       "path": ["rest", "swing", "lens", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "plain_fight",
+      "what": "Fights read no towns, care or hero and villain roles: the computer heads at its rival or backs off by its own rules, without leading the fight to or from towns or leaning at walls, and a launch, a throw, a swing and a beam score the same whoever attacks.",
+      "owner": "Game Design (rulings 2026-12-18 section 1; ADR 0014 and its amendment); Encounter (docs/director/runs/5c543aa6/plain-fight, docs/director/pending/plain-grace-rows); QA's duel read (f469ecb7d) and Game Design's addendum (801babcea)",
+      "file": "data/director/plain_fight.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "down_grace",
+      "what": "In Pile-On, once your plate says NEARLY BEATEN you have two seconds before a blow can put you down: a blow that lands then is an ordinary hit. Each player has their own two seconds.",
+      "owner": "Game Design (rulings 2026-12-18 section 8); Encounter (docs/director/pending/down-warning, docs/director/pending/plain-grace-rows)",
+      "file": "data/fight/horde.json",
+      "path": ["down", "lastGrace"],
+      "from": false,
+      "to": true
     }
   ]
 }
