@@ -125,7 +125,7 @@ const RISE_HOLD: int = 5                  # ... and ticks the reach is held befo
 const ENDER_RISE: Dictionary = {"protagonist": "sn.ender_p", "antihero": "sn.ender_r"}   # a launcher's arm blow as it ends the brawl (a sequence: the hit, then carried up)
 const ENDER_KICK: Dictionary = {"protagonist": "pu.su_ball_heave", "antihero": "ru.su_knee"}   # ... and its leg blow (a key set that already reads as a rising strike)
 var _ci_back: bool = false              # ... and the body is set back for it rather than the limb folded (not the charged stick's, whose look is brawl-aim's)
-var _ci_stl: Array = [0.0, 0.0]          # a blow's set-back as the contact tick set it, for the first and the second limb, kept through the hold and the follow (`RenderAnim.step_latch`)
+var _ci_stl: Array = [0.0, 0.0]          # the step the last solve gave, for the first and the second limb: the next one after the contact may differ by STEP_EASE (`RenderAnim.step_latch`)
 var _ci_stl_tc: Array = [-1.0, -1.0]     # the contact time each is for
 var _rb_end: float = -1.0                # the end of the last rush beat seen and its length: the braced stop (`_brace_layer`)
 var _rb_dur: float = 0.0
@@ -3235,6 +3235,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	# 5b. the striking limb reaches the defender (the contact solve)
 	if _ci_w > 0.001 or _ci_wb > 0.001:
 		_contact_ik(S, f)
+	else:
+		_ci_stl_tc = [-1.0, -1.0]   # no contact solve in force: the next blow's set-back is its own (a latch is for one blow)
 	if RenderAnim.joint_audit:
 		audit["B"] = AnimJoints.violations(q, _rd.shape_key)
 	# 5c. the active ragdoll: the body's own motion on top of the pose (the pose is in charge while a blow is thrown)
@@ -5078,6 +5080,7 @@ func _contact_ik(S: SimState, f) -> void:
 
 
 const LANDED_BACK: float = 40.0         # the furthest the body is set back for such a blow (model units)
+const STEP_EASE: float = 4.0           # the most the body's step toward or from a defender changes in one solve after the contact (model units): no hop when a hold ends (`RenderAnim.step_latch`)
 const MAKEUP_ALLOW: float = 2.5         # how far short of an in-reach target a hand or foot may end before the body makes it up (model units; anim_check allows 3)
 const MAKEUP_MAX: float = 12.0          # the furthest the body moves to make that up (model units)
 const MAKEUP_FROM: float = 0.75         # the contact weight the make-up starts at; it is whole at 1
@@ -5191,15 +5194,15 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 				over = minf(over, maxf(sqrt(reach * reach - off2) - d5.x - 1.0, 0.0)) if off2 < reach * reach else 0.0
 			lunge = 0.0
 			step = -minf(over, LANDED_BACK) * _ci_wb
-	if RenderAnim.step_latch and S.T >= _ci_tc - 0.0001:
-		# a body set back to reach a defender stays set back from the contact on: the retreat is worked out from where the limb is, and the limb leaves its key for the follow, so the body hopped forward 13 to 16 units in one tick when the hold ended
+	if RenderAnim.step_latch:
+		# a body set back to reach a defender is not let hop: the retreat is worked out from where the limb is, and the limb leaves its key for the follow, so the body moved forward 13 to 16 units in one tick when the hold ended.
+		# After the contact the step changes by at most STEP_EASE a solve (the contact tick itself, and the hit-stop frames of it, are the solve's: a blow lands where the solve puts it, socket_check); a step that is wanted still comes, over a few ticks
 		var li: int = 1 if second else 0
 		if not is_equal_approx(float(_ci_stl_tc[li]), _ci_tc):
-			if _ci_wb > 0.99:
-				_ci_stl_tc[li] = _ci_tc
-				_ci_stl[li] = minf(step, 0.0)
-		elif float(_ci_stl[li]) < 0.0 and step > float(_ci_stl[li]) * _ci_wb:
-			step = float(_ci_stl[li]) * _ci_wb
+			_ci_stl_tc[li] = _ci_tc
+		elif S.T > _ci_tc + DT * 0.5:
+			step = clampf(step, float(_ci_stl[li]) - STEP_EASE, float(_ci_stl[li]) + STEP_EASE)
+		_ci_stl[li] = step
 	_step_x = (_step_x + step) if second else step
 	var ik_t: Vector3 = tgt - Vector3(lunge + step + _pr_carry, 0.0, 0.0)   # the body drives on by the carry: the hand, held where it landed, is that much nearer the shoulder; the lunge was judged without it
 	var qa0: Quaternion = q[a]

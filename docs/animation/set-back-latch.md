@@ -21,3 +21,7 @@ The largest one-tick pelvis step in the 14 ticks after the contact: heavy 13.6 b
 ## Not done
 
 - The body stays 20 to 40 units behind its sim place for the hold and the follow, as it was drawn at the contact already: the set-back itself (a heavy drawn from closer than its key) is a pose choice for the chambers park.
+
+## Fixed after CI (2026-12-18): it eases, it does not hold
+
+The first version held each limb's contact-tick set-back and refused anything less. socket_check (main's data) failed with it ("hand_r does not reach the chest at 58 u"): a held set-back also overrode a forward step the target then needed (a target that moves off after the contact is never followed). It now lets the step change by at most `STEP_EASE` (4 model units) a solve after the contact, in either direction, and leaves the contact tick and its hit-stop frames to the solve, which is what socket_check reads. The hop is still gone (the drawn pelvis never moves more than 10 units in a tick after a heavy's contact; `_test_setback_hop`, and its control with `--no-step-latch` still hops 11 or more), and a wanted forward step comes over a few ticks. The switch keeps its name (`RenderAnim.step_latch`).

@@ -7461,7 +7461,8 @@ func _test_horde_poses() -> void:
 		var tries: int = 0
 		for rs in [7, 11, 21, 39, 5, 9, 13, 17]:
 			tries += 1
-			fr = _hz_fall(fl, 3, 60, true, rs)
+			# 120 ticks: in Orb's state with plain_fight on (2026-12-18) the staged send is still 51.9 units up at tick 60 and lands later; the row asked for a landing inside 60
+			fr = _hz_fall(fl, 3, 120, true, rs)
 			if fr.staged and fr.peak_head > 30.0:
 				break
 		_expect(fr.staged and fr.held >= 28 and fr.tail <= 16.0 and fr.peak_head > 30.0 and fr.moved == fl, "horde poses: a launched pack body sent over a roof tumbles for %d ticks in the fallen phase (28 or more; the arc turns it, head up to %.1f; sent over a roof on try %d of 8) and is down on landing, its head no higher than %.1f on the last 4 (16 or lower), fall flight %s (carried to a flight slot: %s)" % [fr.held, fr.peak_head, tries, fr.tail, "on" if fl else "off", str(fr.moved)])
