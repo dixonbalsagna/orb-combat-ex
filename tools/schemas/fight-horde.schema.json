@@ -223,6 +223,7 @@
               "required": ["enabled", "unshown", "kinds", "centre"],
               "properties": {
                 "enabled": { "type": "boolean" },
+                "minPlanet": { "type": "string", "description": "The smallest planet size (data/biomes/sizes.json) the lens acts on (Game Design, rulings-2026-12-18.md section 9: shelved on the small planet). Empty: any size; a size sizes.json doesn't name: none." },
                 "unshown": { "type": "number", "minimum": 0 },
                 "kinds": { "type": "object", "required": ["city", "town", "peak"], "properties": { "city": { "type": "number" }, "town": { "type": "number" }, "peak": { "type": "number" } }, "additionalProperties": false },
                 "centre": { "type": "number", "minimum": 0 }

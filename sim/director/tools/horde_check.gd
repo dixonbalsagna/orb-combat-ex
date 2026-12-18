@@ -4326,12 +4326,17 @@ func _init() -> void:
 			var t0: int = Time.get_ticks_msec()
 			var j42: Array = [0, 0, 0, 0, 0, 0]   # section 4.2, the swing on: rests, could show, did; an unshown there, picked one; rests ending with one in the lens
 			var blind: Array = []
+			var size: String = "small"   # --t30size=<size>: the planet the view reads (Game Design's count on the small planet; section 9 of 12-18 reads medium)
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--t30size="):
+					size = b.get_slice("=", 1)
+			print("T30VIEW on the %s planet" % size)
 			for sd in Array(a.get_slice("=", 1).split(",")):
 				_own()
 				var rc: Dictionary = SimHorde.data().rest.swing
 				for on in [true, false]:
 					rc["enabled"] = on
-					var r: Dictionary = _t30run(int(sd), {"planetSize": "small", "aiLevel": "medium"}, 99)
+					var r: Dictionary = _t30run(int(sd), {"planetSize": size, "aiLevel": "medium"}, 99)
 					var vr: Dictionary = _viewRead(r)
 					var vw: Array = []
 					for v in r.views:
@@ -5495,6 +5500,32 @@ func _t32() -> void:
 	DirSwing.setRestForce(-1)
 	DirSwing.setLensForce(-1)
 	SimCore.dispose(S)
+	_t32planet()
+
+
+## Game Design, rulings-2026-12-18.md section 9: the lens is shelved on the small planet. With the lens on in the data (no tool's force) it acts on a
+## planet of at least lens.minPlanet's size: not on the small planet, on medium and big. With minPlanet "" it acts on any; with a size
+## sizes.json doesn't name, on none. Each is a match of that size: the planet is the setup's choice (SimConst.NC).
+func _t32planet() -> void:
+	var lc: Dictionary = SimHorde.data().rest.swing.lens
+	var keep: Dictionary = lc.duplicate(true)
+	DirSwing.setLensForce(-1)
+	lc["enabled"] = true
+	var got: Dictionary = {}
+	for size in ["small", "medium", "big"]:
+		var S: SimState = _horde(7, false, {"planetSize": size, "aiLevel": "medium"})
+		got[size] = DirSwing.lensOn()
+		if size == "small":
+			lc["minPlanet"] = ""
+			got["small, minPlanet none"] = DirSwing.lensOn()
+			lc["minPlanet"] = "nowhere"
+			got["small, minPlanet unknown"] = DirSwing.lensOn()
+			lc["minPlanet"] = keep.get("minPlanet", "")
+		SimCore.dispose(S)
+	for k in keep:
+		lc[k] = keep[k]
+	ok(String(keep.get("minPlanet", "")) == "medium" and not bool(got.small) and bool(got.medium) and bool(got.big) and bool(got["small, minPlanet none"]) and not bool(got["small, minPlanet unknown"]),
+		"T32 (12-18 section 9): with the lens on in the data, lens.minPlanet %s: it acts by planet %s" % [str(keep.get("minPlanet", "")), str(got)])
 
 
 ## Section 8.2's row: a city already shown sits where a 45-degree turn keeps it in the lens, every other landmark in reach is shown, and the

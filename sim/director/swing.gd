@@ -976,7 +976,20 @@ static var _lensForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
 
 ## The rest swing's lens (section 4.1): data/fight/horde.json rest.swing.lens.
 static func lensOn() -> bool:
-	return bool(_lensCfg().get("enabled", false)) if _lensForce < 0 else _lensForce == 1
+	if _lensForce >= 0:
+		return _lensForce == 1
+	return bool(_lensCfg().get("enabled", false)) and _lensPlanetOk()
+
+
+## Game Design, rulings-2026-12-18.md section 9: the lens is shelved on the small planet. It acts only on a planet of at least lens.minPlanet's
+## columns (data/biomes/sizes.json), and the planet is the match's setup choice (SimConst.NC, set at the match's start), so it's the same on
+## every machine. "" or absent: any size; a size sizes.json doesn't name: never. A tool's force (setLensForce) stands over it.
+static func _lensPlanetOk() -> bool:
+	var m: String = String(_lensCfg().get("minPlanet", ""))
+	if m == "":
+		return true
+	var row = WorldPlanetSize.data().get("sizes", {}).get(m, null)
+	return row is Dictionary and SimConst.NC >= int(row.get("cols", 0))
 
 
 static func _lensCfg() -> Dictionary:
