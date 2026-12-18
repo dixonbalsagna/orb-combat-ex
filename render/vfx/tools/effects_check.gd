@@ -10534,6 +10534,13 @@ func _dash_full() -> void:
 	_check(hp.flight_enabled and hp.meteor_enabled and hp.dash.full_on, "the third step also lays the flight lines of a fighter at top speed")
 	hp.set_speed_pick(1)
 	_check(hp.flight_enabled == fl0 and not hp.dash.full_on and hp.dash.copies_on, "the second step puts the flight lines back as they were")
+	var tbl := VfxDash.new()
+	var tbs := SimCore.createSim()
+	SimCore.newMatch(tbs, 12345, {"p1": false, "p2": true}, {"horde": true})
+	var tbleg: VfxDash.Leg = tbl._new_leg(0, tbs.fighters[0], "lunge")
+	tbleg.path = PackedVector3Array([Vector3(0, 0, 0), Vector3(100, 0, 0), Vector3(200, 0, 0), Vector3(300, 0, 0), Vector3(400, 0, 0), Vector3(500, 0, 0)])
+	tbleg.run = PackedFloat32Array([0.0, 100.0, 200.0, 300.0, 400.0, 500.0])
+	_check(tbl.ticks_back(tbleg, 250.0) == 2 and tbl.ticks_back(tbleg, 500.0) == 0 and tbl.ticks_back(tbleg, 900.0) == 0 and tbl.ticks_back(tbleg, 100.0) == 4, "a mark's kept pose is the one a path point back: 250 of 500 is two ticks ago, the end none, the first mark four")
 	# A Pile-On, full pick on: the same lunges as the trails run, and the rest is drawn from them.
 	var seen: Dictionary = {}
 	var runs: Array = []
@@ -10551,6 +10558,7 @@ func _dash_full() -> void:
 		root.add_child(view)
 		var cam: Array = [0.0]
 		view.source = func(slot: int): return _fake_body(S, slot, cam[0])
+		view.kept_source = func(slot: int, _back: int): return _fake_body(S, slot, cam[0])     # Animation's kept poses, as a stub
 		var hooked: Array = [0]
 		h.dash.land_hook = func(_x, _y, _z, _slot, _kind): hooked[0] += 1
 		var most_q: int = 0
@@ -10565,6 +10573,9 @@ func _dash_full() -> void:
 		var dust0: int = 0
 		var len_ok: bool = true
 		var braced: int = -1
+		var probed: int = 0
+		var brace_on_ok: bool = true
+		var brace_stale_ok: bool = true
 		for t in range(3600):
 			SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
 			var evs: Array = S.out.fx.duplicate()
@@ -10577,6 +10588,20 @@ func _dash_full() -> void:
 			smears += view.smears_drawn
 			lines += view.lines_drawn
 			var l = h.dash.of(0)
+			if l != null and lvl == 2 and l.state == "fly" and probed < 6 and h.dash.burst(l, 1) < 0:
+				# Animation's brace says the arrival came this tick while the leg still flies (it is late): the burst shows on the brace's tick. A brace from long ago shows nothing.
+				probed += 1
+				view.brace_source = func(_slot: int): return {"on": true, "w": 1.0, "end": 0.0, "tick": S.tick}
+				view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
+				var late_burst: int = view.bursts_drawn
+				var used0: int = view.brace_used
+				view.brace_source = func(_slot: int): return {"on": true, "w": 1.0, "end": 0.0, "tick": S.tick - 50}
+				view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
+				if late_burst < 1 or used0 < 1:
+					brace_on_ok = false
+				if view.bursts_drawn != 0:
+					brace_stale_ok = false
+				view.brace_source = Callable()
 			if l != null:
 				var sm: Dictionary = h.dash.smear(l)
 				if float(sm["len"]) > VfxDash.fp("smear_max_bh") * VfxLook.BH + 0.01:
@@ -10603,6 +10628,8 @@ func _dash_full() -> void:
 			_check(dust0 > 0 and h.dash.asks.is_empty(), "dust where a move took off or came down on the ground, and nothing left waiting (%d puffs)" % dust0)
 			_check(hooked[0] > 0 and braced >= 0, "the contact hook is called (%d) and the braced pose has its cue (%d)" % [hooked[0], braced])
 			_check(most_q < VfxDashView.CAP, "no more than %d quads (%d)" % [VfxDashView.CAP, most_q])
+			_check(probed > 0 and brace_on_ok and brace_stale_ok, "the contact burst sits on Animation's brace tick when the leg is late, and shows nothing for a brace from long ago (%d probes)" % probed)
+			_check(view.kept_used > 0, "the copies along the path stand in Animation's kept poses (%d)" % view.kept_used)
 		else:
 			_check(smears == 0 and lines == 0 and b0 == 0 and b1 == 0 and dust0 == 0 and h.dash.asks.is_empty(), "the second step draws none of it")
 		runs.append(str(SimHash.stateHash(S).gameplay))

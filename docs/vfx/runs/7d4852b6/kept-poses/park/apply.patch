@@ -1,0 +1,195 @@
+diff --git a/render/vfx/dash.gd b/render/vfx/dash.gd
+index 452b836..5663cdf 100644
+--- a/render/vfx/dash.gd
++++ b/render/vfx/dash.gd
+@@ -437,6 +437,14 @@ func heading(l: Leg) -> Vector2:
+ 	return d.normalized() if d.length() >= fp("smear_min") else Vector2.ZERO
+ 
+ 
++## How many ticks ago the body was at the place `dist` along the leg's path (0 the newest point): the path has a point a tick, so this is the kept pose that stands at that mark (Animation's press_pose(back)).
++func ticks_back(l: Leg, dist: float) -> int:
++	var j: int = 1
++	while j < l.run.size() and l.run[j] < dist:
++		j += 1
++	return maxi(l.path.size() - 1 - mini(j, l.path.size() - 1), 0)
++
++
+ ## The burst a leg shows: `at` 0 for the take-off, 1 for the contact. Returns the tick into it, or -1 when there is none. Each is `burst_ticks` ticks, the contact's held still through a hit-stop (the leg's clock does).
+ func burst(l: Leg, at: int) -> int:
+ 	if not (full_on and burst_on) or l.kind == "threat":
+diff --git a/render/vfx/dash_view.gd b/render/vfx/dash_view.gd
+index d7c1ee5..41045d5 100644
+--- a/render/vfx/dash_view.gd
++++ b/render/vfx/dash_view.gd
+@@ -19,6 +19,11 @@ var lines_drawn: int = 0
+ var bursts_drawn: int = 0
+ var source: Callable = Callable()  # tests set this: Callable(slot) -> an object with anchor, seg and rad, or null; unset it reads the pane's drawn body
+ var kept: Dictionary = {}         # leg id -> {"wait": snapshot, mark index: snapshot}
++var kept_source: Callable = Callable()    # tests: Callable(slot, back) -> an object with anchor, seg and rad, or null: the kept pose `back` solves ago (0 newest)
++var brace_source: Callable = Callable()   # tests: Callable(slot) -> Animation's brace dictionary ({on, w, end, tick})
++var kept_used: int = 0            # copies made from a kept pose, and bursts timed from the brace, since the last clear (the tests)
++var brace_used: int = 0
++var _kcaps = null
+ var _buf := PackedFloat32Array()
+ var _caps: Array = []             # AnimCapsules.Caps per player slot
+ var _pane = null
+@@ -44,6 +49,8 @@ func _init() -> void:
+ 
+ 
+ func clear() -> void:
++	kept_used = 0
++	brace_used = 0
+ 	kept.clear()
+ 	count = 0
+ 	multimesh.visible_instance_count = 0
+@@ -90,9 +97,17 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
+ 
+ 
+ ## The body of a slot as this pane draws it now, held relative to its fighter's place so it can be set down anywhere; {} when there is no body to read.
+-func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
++## With `back` 0 to 4 and Animation's kept poses on (RenderAnim.rush_ring), the body is the pose he had `back` solves ago, as AnimCapsules.read_kept gives it (docs/animation/rush-brace.md, "What VFX reads"); with
++## them off, or none kept, or the fighter facing the other way now, it is the drawn body as before.
++func _snapshot(host, slot: int, a: float, cam_x: float, S: SimState = null, back: int = -1) -> Dictionary:
+ 	var c = null
+-	if source.is_valid():
++	if back >= 0:
++		c = _kept_caps(S, slot, back)
++		if c != null:
++			kept_used += 1
++	if c != null:
++		pass
++	elif source.is_valid():
+ 		c = source.call(slot)
+ 	elif _pane != null:
+ 		while _caps.size() <= slot:
+@@ -105,6 +120,46 @@ func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
+ 	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here, "anchor": c.anchor as Vector3}
+ 
+ 
++func _kept_caps(S: SimState, slot: int, back: int):
++	if kept_source.is_valid():
++		return kept_source.call(slot, back)
++	if _pane == null or S == null or not RenderAnim.rush_ring or slot < 0 or slot >= _pane.fighter_views.size() or slot >= S.fighters.size():
++		return null
++	var af: AnimFighter = RenderAnim.fighter(S, S.fighters[slot])
++	var e: Dictionary = af.press_pose(back)
++	if e.is_empty() or not is_equal_approx(float(e.get("vface", 1.0)), af.vface):     # one that faced the other way is mirrored: skip it
++		return null
++	if _kcaps == null:
++		_kcaps = AnimCapsules.Caps.new()
++	if AnimCapsules.read_kept(_pane.fighter_views[slot], e, _pane.cam_rig.global_transform.basis, _pane.mats.globe_r(), _kcaps):
++		return _kcaps
++	return null
++
++
++## Animation's brace cue for a slot: {on, w, end, tick}, {} when the switch is off (RenderAnim.rush_brace) or there is none.
++func _brace_of(S: SimState, slot: int) -> Dictionary:
++	if brace_source.is_valid():
++		return brace_source.call(slot)
++	if _pane == null or not RenderAnim.rush_brace or slot < 0 or slot >= S.fighters.size():
++		return {}
++	return RenderAnim.fighter(S, S.fighters[slot]).brace
++
++
++## The contact burst's tick. The move's own clock stands whenever it shows the burst (it is held through a hit-stop, which the sim's tick count runs through): the leg's end and Animation's brace are the same arrival, the
++## rush's end. Only when the leg has not shown it and has not ended (it is late) and Animation's brace says the arrival came within `burst_ticks` ticks does the brace's tick show it, so the burst sits on the brace.
++func _land_tick(S: SimState, l: VfxDash.Leg, t: int) -> int:
++	if t >= 0 or l.state == "done":
++		return t
++	var b: Dictionary = _brace_of(S, l.slot)
++	if b.is_empty() or int(b.get("tick", -1)) < 0:
++		return t
++	var since: int = S.tick - int(b["tick"])
++	if since >= 0 and since < int(VfxDash.fp("burst_ticks")):
++		brace_used += 1
++		return since
++	return t
++
++
+ func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float, cam_x: float) -> int:
+ 	if not kept.has(l.id):
+ 		kept[l.id] = {}
+@@ -121,7 +176,7 @@ func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float,
+ 	var lane: Color = VfxPress.lane_of(S, l.slot)
+ 	for i in up:
+ 		if not k.has(i):
+-			var s: Dictionary = k["wait"] if (i == 0 and k.has("wait")) else _snapshot(host, l.slot, a, cam_x)
++			var s: Dictionary = k["wait"] if (i == 0 and k.has("wait")) else _snapshot(host, l.slot, a, cam_x, S, (dash.ticks_back(l, m[i]) if i > 0 else -1))
+ 			if s.is_empty():
+ 				continue
+ 			var c2: Dictionary = s.duplicate()
+@@ -207,7 +262,7 @@ func _full(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, host
+ 	var t0: int = dash.burst(l, 0)
+ 	if t0 >= 0:
+ 		n = _burst(n, lane, l, 0, t0, cam_x, minpx)
+-	var t1: int = dash.burst(l, 1)
++	var t1: int = _land_tick(S, l, dash.burst(l, 1)) if (dash.full_on and dash.burst_on and l.kind != "threat") else -1
+ 	if t1 >= 0:
+ 		n = _burst(n, lane, l, 1, t1, cam_x, minpx)
+ 	return n
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 46ff61c..5dbe88c 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -10534,6 +10534,13 @@ func _dash_full() -> void:
+ 	_check(hp.flight_enabled and hp.meteor_enabled and hp.dash.full_on, "the third step also lays the flight lines of a fighter at top speed")
+ 	hp.set_speed_pick(1)
+ 	_check(hp.flight_enabled == fl0 and not hp.dash.full_on and hp.dash.copies_on, "the second step puts the flight lines back as they were")
++	var tbl := VfxDash.new()
++	var tbs := SimCore.createSim()
++	SimCore.newMatch(tbs, 12345, {"p1": false, "p2": true}, {"horde": true})
++	var tbleg: VfxDash.Leg = tbl._new_leg(0, tbs.fighters[0], "lunge")
++	tbleg.path = PackedVector3Array([Vector3(0, 0, 0), Vector3(100, 0, 0), Vector3(200, 0, 0), Vector3(300, 0, 0), Vector3(400, 0, 0), Vector3(500, 0, 0)])
++	tbleg.run = PackedFloat32Array([0.0, 100.0, 200.0, 300.0, 400.0, 500.0])
++	_check(tbl.ticks_back(tbleg, 250.0) == 2 and tbl.ticks_back(tbleg, 500.0) == 0 and tbl.ticks_back(tbleg, 900.0) == 0 and tbl.ticks_back(tbleg, 100.0) == 4, "a mark's kept pose is the one a path point back: 250 of 500 is two ticks ago, the end none, the first mark four")
+ 	# A Pile-On, full pick on: the same lunges as the trails run, and the rest is drawn from them.
+ 	var seen: Dictionary = {}
+ 	var runs: Array = []
+@@ -10551,6 +10558,7 @@ func _dash_full() -> void:
+ 		root.add_child(view)
+ 		var cam: Array = [0.0]
+ 		view.source = func(slot: int): return _fake_body(S, slot, cam[0])
++		view.kept_source = func(slot: int, _back: int): return _fake_body(S, slot, cam[0])     # Animation's kept poses, as a stub
+ 		var hooked: Array = [0]
+ 		h.dash.land_hook = func(_x, _y, _z, _slot, _kind): hooked[0] += 1
+ 		var most_q: int = 0
+@@ -10565,6 +10573,9 @@ func _dash_full() -> void:
+ 		var dust0: int = 0
+ 		var len_ok: bool = true
+ 		var braced: int = -1
++		var probed: int = 0
++		var brace_on_ok: bool = true
++		var brace_stale_ok: bool = true
+ 		for t in range(3600):
+ 			SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
+ 			var evs: Array = S.out.fx.duplicate()
+@@ -10577,6 +10588,20 @@ func _dash_full() -> void:
+ 			smears += view.smears_drawn
+ 			lines += view.lines_drawn
+ 			var l = h.dash.of(0)
++			if l != null and lvl == 2 and l.state == "fly" and probed < 6 and h.dash.burst(l, 1) < 0:
++				# Animation's brace says the arrival came this tick while the leg still flies (it is late): the burst shows on the brace's tick. A brace from long ago shows nothing.
++				probed += 1
++				view.brace_source = func(_slot: int): return {"on": true, "w": 1.0, "end": 0.0, "tick": S.tick}
++				view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
++				var late_burst: int = view.bursts_drawn
++				var used0: int = view.brace_used
++				view.brace_source = func(_slot: int): return {"on": true, "w": 1.0, "end": 0.0, "tick": S.tick - 50}
++				view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
++				if late_burst < 1 or used0 < 1:
++					brace_on_ok = false
++				if view.bursts_drawn != 0:
++					brace_stale_ok = false
++				view.brace_source = Callable()
+ 			if l != null:
+ 				var sm: Dictionary = h.dash.smear(l)
+ 				if float(sm["len"]) > VfxDash.fp("smear_max_bh") * VfxLook.BH + 0.01:
+@@ -10603,6 +10628,8 @@ func _dash_full() -> void:
+ 			_check(dust0 > 0 and h.dash.asks.is_empty(), "dust where a move took off or came down on the ground, and nothing left waiting (%d puffs)" % dust0)
+ 			_check(hooked[0] > 0 and braced >= 0, "the contact hook is called (%d) and the braced pose has its cue (%d)" % [hooked[0], braced])
+ 			_check(most_q < VfxDashView.CAP, "no more than %d quads (%d)" % [VfxDashView.CAP, most_q])
++			_check(probed > 0 and brace_on_ok and brace_stale_ok, "the contact burst sits on Animation's brace tick when the leg is late, and shows nothing for a brace from long ago (%d probes)" % probed)
++			_check(view.kept_used > 0, "the copies along the path stand in Animation's kept poses (%d)" % view.kept_used)
+ 		else:
+ 			_check(smears == 0 and lines == 0 and b0 == 0 and b1 == 0 and dust0 == 0 and h.dash.asks.is_empty(), "the second step draws none of it")
+ 		runs.append(str(SimHash.stateHash(S).gameplay))

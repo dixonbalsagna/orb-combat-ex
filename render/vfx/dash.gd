@@ -437,6 +437,14 @@ func heading(l: Leg) -> Vector2:
 	return d.normalized() if d.length() >= fp("smear_min") else Vector2.ZERO
 
 
+## How many ticks ago the body was at the place `dist` along the leg's path (0 the newest point): the path has a point a tick, so this is the kept pose that stands at that mark (Animation's press_pose(back)).
+func ticks_back(l: Leg, dist: float) -> int:
+	var j: int = 1
+	while j < l.run.size() and l.run[j] < dist:
+		j += 1
+	return maxi(l.path.size() - 1 - mini(j, l.path.size() - 1), 0)
+
+
 ## The burst a leg shows: `at` 0 for the take-off, 1 for the contact. Returns the tick into it, or -1 when there is none. Each is `burst_ticks` ticks, the contact's held still through a hit-stop (the leg's clock does).
 func burst(l: Leg, at: int) -> int:
 	if not (full_on and burst_on) or l.kind == "threat":

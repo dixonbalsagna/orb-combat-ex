@@ -19,6 +19,11 @@ var lines_drawn: int = 0
 var bursts_drawn: int = 0
 var source: Callable = Callable()  # tests set this: Callable(slot) -> an object with anchor, seg and rad, or null; unset it reads the pane's drawn body
 var kept: Dictionary = {}         # leg id -> {"wait": snapshot, mark index: snapshot}
+var kept_source: Callable = Callable()    # tests: Callable(slot, back) -> an object with anchor, seg and rad, or null: the kept pose `back` solves ago (0 newest)
+var brace_source: Callable = Callable()   # tests: Callable(slot) -> Animation's brace dictionary ({on, w, end, tick})
+var kept_used: int = 0            # copies made from a kept pose, and bursts timed from the brace, since the last clear (the tests)
+var brace_used: int = 0
+var _kcaps = null
 var _buf := PackedFloat32Array()
 var _caps: Array = []             # AnimCapsules.Caps per player slot
 var _pane = null
@@ -44,6 +49,8 @@ func _init() -> void:
 
 
 func clear() -> void:
+	kept_used = 0
+	brace_used = 0
 	kept.clear()
 	count = 0
 	multimesh.visible_instance_count = 0
@@ -90,9 +97,17 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
 
 
 ## The body of a slot as this pane draws it now, held relative to its fighter's place so it can be set down anywhere; {} when there is no body to read.
-func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
+## With `back` 0 to 4 and Animation's kept poses on (RenderAnim.rush_ring), the body is the pose he had `back` solves ago, as AnimCapsules.read_kept gives it (docs/animation/rush-brace.md, "What VFX reads"); with
+## them off, or none kept, or the fighter facing the other way now, it is the drawn body as before.
+func _snapshot(host, slot: int, a: float, cam_x: float, S: SimState = null, back: int = -1) -> Dictionary:
 	var c = null
-	if source.is_valid():
+	if back >= 0:
+		c = _kept_caps(S, slot, back)
+		if c != null:
+			kept_used += 1
+	if c != null:
+		pass
+	elif source.is_valid():
 		c = source.call(slot)
 	elif _pane != null:
 		while _caps.size() <= slot:
@@ -103,6 +118,46 @@ func _snapshot(host, slot: int, a: float, cam_x: float) -> Dictionary:
 		return {}
 	var here := Vector3(SimWrap.sdx(cam_x, host.fighter_x(slot, a)), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
 	return {"seg": (c.seg as PackedVector4Array).duplicate(), "rad": (c.rad as PackedFloat32Array).duplicate(), "off": (c.anchor as Vector3) - here, "anchor": c.anchor as Vector3}
+
+
+func _kept_caps(S: SimState, slot: int, back: int):
+	if kept_source.is_valid():
+		return kept_source.call(slot, back)
+	if _pane == null or S == null or not RenderAnim.rush_ring or slot < 0 or slot >= _pane.fighter_views.size() or slot >= S.fighters.size():
+		return null
+	var af: AnimFighter = RenderAnim.fighter(S, S.fighters[slot])
+	var e: Dictionary = af.press_pose(back)
+	if e.is_empty() or not is_equal_approx(float(e.get("vface", 1.0)), af.vface):     # one that faced the other way is mirrored: skip it
+		return null
+	if _kcaps == null:
+		_kcaps = AnimCapsules.Caps.new()
+	if AnimCapsules.read_kept(_pane.fighter_views[slot], e, _pane.cam_rig.global_transform.basis, _pane.mats.globe_r(), _kcaps):
+		return _kcaps
+	return null
+
+
+## Animation's brace cue for a slot: {on, w, end, tick}, {} when the switch is off (RenderAnim.rush_brace) or there is none.
+func _brace_of(S: SimState, slot: int) -> Dictionary:
+	if brace_source.is_valid():
+		return brace_source.call(slot)
+	if _pane == null or not RenderAnim.rush_brace or slot < 0 or slot >= S.fighters.size():
+		return {}
+	return RenderAnim.fighter(S, S.fighters[slot]).brace
+
+
+## The contact burst's tick. The move's own clock stands whenever it shows the burst (it is held through a hit-stop, which the sim's tick count runs through): the leg's end and Animation's brace are the same arrival, the
+## rush's end. Only when the leg has not shown it and has not ended (it is late) and Animation's brace says the arrival came within `burst_ticks` ticks does the brace's tick show it, so the burst sits on the brace.
+func _land_tick(S: SimState, l: VfxDash.Leg, t: int) -> int:
+	if t >= 0 or l.state == "done":
+		return t
+	var b: Dictionary = _brace_of(S, l.slot)
+	if b.is_empty() or int(b.get("tick", -1)) < 0:
+		return t
+	var since: int = S.tick - int(b["tick"])
+	if since >= 0 and since < int(VfxDash.fp("burst_ticks")):
+		brace_used += 1
+		return since
+	return t
 
 
 func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float, cam_x: float) -> int:
@@ -121,7 +176,7 @@ func _copies(n: int, S: SimState, host, dash: VfxDash, l: VfxDash.Leg, a: float,
 	var lane: Color = VfxPress.lane_of(S, l.slot)
 	for i in up:
 		if not k.has(i):
-			var s: Dictionary = k["wait"] if (i == 0 and k.has("wait")) else _snapshot(host, l.slot, a, cam_x)
+			var s: Dictionary = k["wait"] if (i == 0 and k.has("wait")) else _snapshot(host, l.slot, a, cam_x, S, (dash.ticks_back(l, m[i]) if i > 0 else -1))
 			if s.is_empty():
 				continue
 			var c2: Dictionary = s.duplicate()
@@ -207,7 +262,7 @@ func _full(n: int, S: SimState, hub: VfxHub, dash: VfxDash, l: VfxDash.Leg, host
 	var t0: int = dash.burst(l, 0)
 	if t0 >= 0:
 		n = _burst(n, lane, l, 0, t0, cam_x, minpx)
-	var t1: int = dash.burst(l, 1)
+	var t1: int = _land_tick(S, l, dash.burst(l, 1)) if (dash.full_on and dash.burst_on and l.kind != "threat") else -1
 	if t1 >= 0:
 		n = _burst(n, lane, l, 1, t1, cam_x, minpx)
 	return n
