@@ -264,6 +264,8 @@ var _menu_t0 := -99.0                 # the HUD clock when the start menu opened
 var _menu_seen := 0                   # the focus the Rail last saw, to notice a move
 var _menu_prev := -1                  # the row the lit bar is coming from
 var _menu_bar_t0 := -99.0             # the HUD clock when the focus last moved
+var _menu_page_t0 := -99.0            # the HUD clock when the page last changed (the testers' package takes no Start press for START_GUARD seconds after it)
+const START_GUARD := 1.0               # seconds the setup page must have been up before a Start press counts (the testers' package; Legal RL-410: the press that chose the mode, a held button or a repeat must not start a match)
 var _menu_cfg: Dictionary = {}
 var _menu_mid := false                # the menu was opened mid-match (from the pause menu): Back returns to the match
 var _menu_last_cfg: Dictionary = {}   # what Start last sent (Play again sends it again)
@@ -2197,11 +2199,23 @@ func _menu_go(page: String, focus: int) -> void:
 	if page != UiMenu.PAGE_MODES:
 		_menu_tip = false   # the line is for the first visit: once the player goes on, it does not come back
 	_menu_page = page
+	_menu_page_t0 = _ut
 	_menu_focus = focus
 	_menu_seen = focus
 	_menu_prev = -1
 	_menu_bar_t0 = -99.0
 	_menu_invalidate()
+
+
+## The testers' package opens the setup page with the focus on I understand, start (first-five-minutes item 6; Legal RL-410): the page's notice is on screen in full from its first frame, and a Start press takes
+## effect only once the page has been up START_GUARD seconds. Back and B still leave in one press. Without the package the focus starts on the first row, as it always has.
+func _menu_arrive_start() -> void:
+	if not UiData.feature("testers_package") or str(_menu_cfg.get("mode", "")).begins_with("lan"):
+		return
+	var at: int = _menu_rows().find("start")
+	if at >= 0:
+		_menu_focus = at
+		_menu_seen = at
 
 
 func _menu_fighter_step(row: String, d: int) -> void:
@@ -2233,6 +2247,7 @@ func _menu_activate(row: String) -> void:
 			_menu_cfg["mode"] = row
 			_menu_fix_pair()
 			_menu_go(UiMenu.PAGE_SETUP, 0)
+			_menu_arrive_start()
 		return   # a mode that is not built yet says so in its card and cannot be started
 	match row:
 		"quit":
@@ -2254,6 +2269,8 @@ func _menu_activate(row: String) -> void:
 		"not_now":
 			_menu_not_now()
 		"start":
+			if UiData.feature("testers_package") and _ut - _menu_page_t0 < START_GUARD:
+				return   # a Start press in the first second of the page does nothing: the press that chose the mode cannot start it
 			_menu_start()
 		"players":
 			_menu_cfg["players"] = 2 if int(_menu_cfg.get("players", 1)) == 1 else 1

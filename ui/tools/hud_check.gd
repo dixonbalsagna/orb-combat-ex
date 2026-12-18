@@ -51,6 +51,7 @@ func _run() -> void:
 	_layouts()
 	await _reference_name_rules()
 	await _horde_rest_banner_rules()
+	await _pile_on_teaching_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -112,6 +113,7 @@ func _run() -> void:
 	await _menus_rail_rules()
 	await _pause_clock_rules()
 	await _menus_a1_rules()
+	await _start_focus_rules()
 	await _menus_a1_extra_rules()
 	await _menus_world_rules()
 	await _pad_tip_rules()
@@ -1322,6 +1324,198 @@ func _horde_rest_banner_rules() -> void:
 	UiData.horde_waves_override = -1
 	hud.queue_free()
 	await process_frame
+
+
+# --- Pile-On's own teaching (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md): a page, no refused rows, a line for a swing from behind --------------------------------------
+
+func _pile_on_teaching_rules() -> void:
+	var bad := PackedStringArray()
+	var was_mode: String = UiData.name_mode
+	# Switch off, or another mode: the pages and the rows are exactly as they were.
+	UiData.set_feature("pile_on_teaching", null)
+	UiData.set_name_mode("horde")
+	var off_first: Array = []
+	for pg in UiHowto.pages_for(true):
+		off_first.append(str((pg as Dictionary).get("id", "")))
+	var off_all: int = UiHowto.pages_for(false).size()
+	var off_about: int = UiHowto.page_index("about")
+	UiData.set_feature("pile_on_teaching", true)
+	UiData.set_name_mode("solo")
+	var solo_first: Array = []
+	for pg in UiHowto.pages_for(true):
+		solo_first.append(str((pg as Dictionary).get("id", "")))
+	if off_first != solo_first or off_first.has("pile_on") or UiHowto.pages_for(false).size() != off_all:
+		bad.append("switch off or another mode changed the pages: %s %s" % [str(off_first), str(solo_first)])
+	# In a Pile-On: the first run opens on its page, then Controls; the full card lists it first; the Controls page leaves out what the mode refuses.
+	UiData.set_name_mode("horde")
+	var first: Array = []
+	for pg in UiHowto.pages_for(true):
+		first.append(str((pg as Dictionary).get("id", "")))
+	var all_pages: Array = UiHowto.pages_for(false)
+	if first != ["pile_on", "controls"] or str((all_pages[0] as Dictionary).get("id", "")) != "pile_on" or all_pages.size() != off_all + 1 or UiHowto.page_index("about") != off_about + 1:
+		bad.append("the pages in a Pile-On: %s, %d (was %d)" % [str(first), all_pages.size(), off_all])
+	var controls: Dictionary = {}
+	for pg in UiData.howto().get("pages", []):
+		if str((pg as Dictionary).get("id", "")) == "controls":
+			controls = pg
+	var kept: Array = UiHowto.allowed_items(controls.get("items", []))
+	var gone := 0
+	for it in controls.get("items", []):
+		if not kept.has(it):
+			gone += 1
+			if not (str(it.get("action", "")) == "context" or str(it.get("icon", "")) == "rh_beam"):
+				bad.append("a Controls line left that is not refused: %s" % str(it.get("text", "")))
+	if gone != 2:
+		bad.append("the Controls page lost %d lines, not 2 (Action, Beam)" % gone)
+	var big_kept := false
+	for it in kept:
+		big_kept = big_kept or str(it.get("action", "")) == "signature"
+	if not big_kept:
+		bad.append("the Controls page lost Big blow, which a Pile-On does not refuse")
+	# The legend: no Big blow or Action row in a Pile-On, both elsewhere.
+	var m := UiFighterModel.new()
+	m.setup(0, "protagonist", "PROTAGONIST")
+	var labels_in := func() -> Array:
+		var out: Array = []
+		for r in UiHints.rows(m, "arena"):
+			out.append(str(r.get("label", "")))
+		return out
+	var in_horde: Array = labels_in.call()
+	UiData.set_name_mode("solo")
+	var in_solo: Array = labels_in.call()
+	if in_horde.has("Action") or not in_horde.has("Big blow") or not in_solo.has("Action") or in_horde.size() >= in_solo.size():
+		bad.append("the legend: %s against %s" % [str(in_horde), str(in_solo)])
+	# Every page fits at the usual windows and text sizes.
+	UiData.set_name_mode("horde")
+	for sz in [Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		for step in [1.0, 1.5]:
+			if sz.x < 1000.0 and step > 1.0:
+				continue   # the existing pages do not claim the larger text on the smallest window either
+			UiText.size_mult = step
+			var lay := UiLayout.new()
+			lay.compute(sz, false)
+			for fr in [true, false]:
+				for pi in range(UiHowto.page_count(fr)):
+					var pl: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, pi, "xbox", 0, "arena", "neutral", {"first_run": fr})
+					if not bool(pl.get("fits", false)):
+						bad.append("%s x%.1f page %d (first run %s) does not fit" % [str(sz), step, pi, str(fr)])
+	UiText.size_mult = 1.0
+	# The line for a swing from behind: the first three of a run, in the aimed seat's teaching row, never for the computer; off, none.
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = true
+	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "1", "source": "", "actor": -1})
+	var wind := {"type": "cue", "kind": "horde_wind", "text": "P1", "source": "behind", "actor": 2}
+	var told := 0
+	for k in range(5):
+		hud.hub.model(0).teach = ""
+		hud.hub.model(0).teach_left = 0.0
+		hud.hub.consume(wind)
+		if hud.hub.model(0).teach == UiData.t("prompt.horde_behind_hint"):
+			told += 1
+	hud.hub.model(0).teach = ""
+	hud.hub.consume({"type": "cue", "kind": "horde_wind", "text": "P2", "source": "behind", "actor": 2})
+	var cpu_told: bool = hud.hub.model(1).teach != ""
+	hud.hub.model(0).teach = ""
+	hud.hub.consume({"type": "cue", "kind": "horde_wind", "text": "P1", "source": "", "actor": 2})
+	var front_told: bool = hud.hub.model(0).teach != ""
+	if told != 3 or cpu_told or front_told or UiData.t("prompt.horde_behind_hint") != "Behind you. Dodge or guard.":
+		bad.append("behind: told %d times (want 3), the computer told %s, a swing from the front told %s" % [told, str(cpu_told), str(front_told)])
+	UiData.set_feature("pile_on_teaching", false)
+	hud.hub.model(0).teach = ""
+	hud.hub._behind_n = [0, 0]
+	hud.hub.consume(wind)
+	if hud.hub.model(0).teach != "":
+		bad.append("behind: told with the switch off")
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("pile_on_teaching", null)
+	UiData.set_name_mode(was_mode)
+	_ok(bad.is_empty(), "pile-on teaching: with the switch on a Pile-On's first run opens on its page then Controls, the full card lists it first, the Controls page and the legend leave out what the mode refuses (the grab and the beam; the big blow stays), every page fits at four windows and two text sizes, and the first three swings from behind in a run say what to do; off, or in another mode, nothing changes %s" % str(bad.slice(0, 3)))
+
+
+# --- the testers' package opens the setup page on Start (first-five-minutes item 6; Legal RL-410) ----------------------------------------------------------------------------------
+
+func _start_focus_rules() -> void:
+	var horde_was = UiData.horde_override
+	UiData.horde_override = true
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("menu_modes", true)
+	var bad := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1280, 800)]:
+		for pkg in [true, false]:
+			UiData.set_feature("testers_package", true if pkg else null)
+			var hud: UiHud = await _lan_hud(sz)
+			var started: Array = []
+			hud.menu_started.connect(func(c): started.append(c))
+			hud.show_start_menu(false)
+			var rows: Array = hud._menu_rows()
+			var tag := "%s package %s" % [str(sz), str(pkg)]
+			hud._menu_focus = rows.find("horde") if pkg else rows.find("solo")
+			hud.menu_action("accept")
+			var arrived: String = _lan_focused(hud)
+			if hud._menu_page != UiMenu.PAGE_SETUP or (arrived == "start") != pkg:
+				bad.append("%s: arrived on %s" % [tag, arrived])
+			# (a) the page is complete on its first frame: it fits and the notice is there word for word.
+			var p: Dictionary = hud.menu_plan()
+			if not bool(p["fits"]) or " ".join(p.get("notice_lines", [])) != UiMenu.notice(hud._menu_cfg):
+				bad.append("%s: the page does not show the notice whole (fits %s)" % [tag, str(p.get("fits"))])
+			if pkg:
+				# The level is the row above Start, one press from where the focus opens (down again is Start).
+				var ids: Array = hud._menu_rows()
+				if ids.find("ai") != ids.find("start") - 1:
+					bad.append("%s: the level is not next to Start (%s)" % [tag, str(ids)])
+				hud.menu_action("up")
+				var up_row: String = _lan_focused(hud)
+				hud.menu_action("down")
+				if up_row != "ai" or _lan_focused(hud) != "start":
+					bad.append("%s: Up from Start is %s" % [tag, up_row])
+				# The page with the level moved still fits, every control a target, none overlapping.
+				var pm: Dictionary = hud.menu_plan()
+				var hits_ok := bool(pm["fits"])
+				for it in pm["items"]:
+					var hh: Dictionary = UiMenu.hit(pm, (it["rect"] as Rect2).get_center())
+					if str(hh.get("row", "")) != str(it["row"]) or not Rect2(Vector2.ZERO, sz).encloses(it["rect"]):
+						hits_ok = false
+				for i1 in range((pm["items"] as Array).size()):
+					for j1 in range(i1 + 1, (pm["items"] as Array).size()):
+						if (pm["items"][i1]["rect"] as Rect2).intersects(pm["items"][j1]["rect"]):
+							hits_ok = false
+				if not hits_ok:
+					bad.append("%s: the reordered page does not fit or a control is off its target" % tag)
+				# (b) Start takes no press in the first second: the one that chose the mode, a quick second one, even at 0.9 s.
+				hud.menu_action("accept")
+				for i in range(54):   # 0.9 s
+					hud.advance(1.0 / 60.0)
+				hud.menu_action("accept")
+				if not started.is_empty() or hud._menu_page != UiMenu.PAGE_SETUP:
+					bad.append("%s: a press inside the first second started the match" % tag)
+				for i in range(12):   # past 1 s
+					hud.advance(1.0 / 60.0)
+				hud.menu_action("accept")
+				if started.size() != 1:
+					bad.append("%s: a fresh press after a second did not start (%d)" % [tag, started.size()])
+				# (c) Back leaves in one press, at once, from a fresh page.
+				hud.show_start_menu(false)
+				hud._menu_focus = hud._menu_rows().find("horde")
+				hud.menu_action("accept")
+				hud.menu_action("back")
+				if hud._menu_page != UiMenu.PAGE_MODES:
+					bad.append("%s: Back did not leave in one press" % tag)
+			else:
+				# Without the package nothing changed: Start answers at once, as the older rules rely on.
+				_lan_row(hud, "start")
+				if started.size() != 1:
+					bad.append("%s: Start no longer answers at once" % tag)
+			hud.queue_free()
+			await process_frame
+	UiData.set_feature("testers_package", null)
+	UiData.horde_override = horde_was
+	_ok(bad.is_empty(), "start focus: in the testers' package the setup page opens on I understand, start with the notice whole at 1280 by 720 and 1280 by 800, Start takes no press in its first second (START_GUARD 1.0 s) and a fresh one after, Back leaves in one press; without the package the page is as it was %s" % str(bad.slice(0, 3)))
 
 
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------

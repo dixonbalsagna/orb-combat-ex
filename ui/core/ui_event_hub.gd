@@ -74,6 +74,8 @@ var banner: Dictionary = {}      # {text, col, dur, age} or empty; the wave bann
 var banner_covered := false      # set by the HUD each frame (a view fact, never the sim's): a player's body stands where the banner's words would be (or did a moment ago)
 var banner_cut: Dictionary = {}   # {text} of a wave banner a body has cut short: its slot stays held (no hint takes it) until the body has been clear for BANNER_CLEAR_HOLD
 const BANNER_READ_MIN := 1.0   # a wave banner is held back only until it has been shown for this long; once it has, a body in its place ends it
+const BEHIND_TAUGHT := 3          # a run's first warned swings from behind that say what to do (first-five-minutes item 7)
+var _behind_n: Array = [0, 0]   # how many each seat has been taught this run
 var horde: Dictionary = {}       # a horde run (Simulation's horde cues): {wave, present {slot: bool}, pack {slot: 1 in the fight | 2 flying}, down {slot: bool}, end "" | cleared | down | time}; empty in every other match
 var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
 var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
@@ -1188,6 +1190,13 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			if cleared > 0 and cleared < maxi(UiData.horde_waves(), cleared):
 				banner_cut = {}
 				banner = {"text": UiData.fmt("prompt.horde_wave_cleared", {"n": cleared}), "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}
+		"horde_wind":
+			# A pack body winds up a swing; "behind" says it comes from behind. The first BEHIND_TAUGHT of a run say what to do, in the legend's teaching row of the seat it is aimed at (text P1 or P2).
+			if str(d.get("source", "")) == "behind" and UiData.feature("pile_on_teaching"):
+				var seat: int = str(d.get("text", "")).substr(1).to_int() - 1
+				if seat >= 0 and seat < models.size() and seat < 2 and not models[seat].ai and int(_behind_n[seat]) < BEHIND_TAUGHT:
+					_behind_n[seat] = int(_behind_n[seat]) + 1
+					_teach(models[seat], UiData.t("prompt.horde_behind_hint"), ["dodge", "guard"], 1.5)
 		"horde_carry":
 			var from: int = str(d.get("text", "")).to_int()
 			if not _carried:
@@ -1223,6 +1232,7 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 func _horde_open() -> void:
 	if horde.is_empty():
 		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
+		_behind_n = [0, 0]
 
 
 ## Which of a horde run's bodies are in it, by slot (the two seats, then the pack's places and flight slots), from the sim's own state (UiSimBridge, every patch). Cues mark only changes, so a run that starts with both players in sends

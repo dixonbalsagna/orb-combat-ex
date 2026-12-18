@@ -1,0 +1,482 @@
+--- a/ui/core/ui_data.gd
++++ b/ui/core/ui_data.gd
+@@ -281,6 +281,29 @@
+ static var name_mode: String = ""
+ 
+ 
++const MODE_PAGES_PATH := "res://ui/data/mode_pages.json"
++static var _mode_pages: Dictionary = {}
++
++
++## What the mode in `name_mode` adds to the teaching (ui/data/mode_pages.json), or {} while features.json pile_on_teaching is off or the mode has none.
++static func mode_teaching() -> Dictionary:
++	if name_mode == "" or not feature("pile_on_teaching"):
++		return {}
++	if _mode_pages.is_empty():
++		_mode_pages = _read(MODE_PAGES_PATH)
++	return ((_mode_pages.get("modes", {}) as Dictionary).get(name_mode, {}) as Dictionary)
++
++
++## The how-to page the mode adds ({} when none).
++static func mode_page() -> Dictionary:
++	return mode_teaching().get("page", {})
++
++
++## What the mode refuses, as action ids (kind "actions") or icon names (kind "icons"): the legend and the Controls page leave them out. [] when none.
++static func refused(kind: String) -> Array:
++	return mode_teaching().get("refused_" + kind, [])
++
++
+ static func set_name_mode(mode: String) -> void:
+ 	if mode != name_mode:
+ 		name_mode = mode
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -74,6 +74,8 @@
+ var banner_covered := false      # set by the HUD each frame (a view fact, never the sim's): a player's body stands where the banner's words would be (or did a moment ago)
+ var banner_cut: Dictionary = {}   # {text} of a wave banner a body has cut short: its slot stays held (no hint takes it) until the body has been clear for BANNER_CLEAR_HOLD
+ const BANNER_READ_MIN := 1.0   # a wave banner is held back only until it has been shown for this long; once it has, a body in its place ends it
++const BEHIND_TAUGHT := 3          # a run's first warned swings from behind that say what to do (first-five-minutes item 7)
++var _behind_n: Array = [0, 0]   # how many each seat has been taught this run
+ var horde: Dictionary = {}       # a horde run (Simulation's horde cues): {wave, present {slot: bool}, pack {slot: 1 in the fight | 2 flying}, down {slot: bool}, end "" | cleared | down | time}; empty in every other match
+ var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
+ var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
+@@ -1188,6 +1190,13 @@
+ 			if cleared > 0 and cleared < maxi(UiData.horde_waves(), cleared):
+ 				banner_cut = {}
+ 				banner = {"text": UiData.fmt("prompt.horde_wave_cleared", {"n": cleared}), "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}
++		"horde_wind":
++			# A pack body winds up a swing; "behind" says it comes from behind. The first BEHIND_TAUGHT of a run say what to do, in the legend's teaching row of the seat it is aimed at (text P1 or P2).
++			if str(d.get("source", "")) == "behind" and UiData.feature("pile_on_teaching"):
++				var seat: int = str(d.get("text", "")).substr(1).to_int() - 1
++				if seat >= 0 and seat < models.size() and seat < 2 and not models[seat].ai and int(_behind_n[seat]) < BEHIND_TAUGHT:
++					_behind_n[seat] = int(_behind_n[seat]) + 1
++					_teach(models[seat], UiData.t("prompt.horde_behind_hint"), ["dodge", "guard"], 1.5)
+ 		"horde_carry":
+ 			var from: int = str(d.get("text", "")).to_int()
+ 			if not _carried:
+@@ -1223,6 +1232,7 @@
+ func _horde_open() -> void:
+ 	if horde.is_empty():
+ 		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
++		_behind_n = [0, 0]
+ 
+ 
+ ## Which of a horde run's bodies are in it, by slot (the two seats, then the pack's places and flight slots), from the sim's own state (UiSimBridge, every patch). Cues mark only changes, so a run that starts with both players in sends
+--- a/ui/widgets/ui_howto.gd
++++ b/ui/widgets/ui_howto.gd
+@@ -19,6 +19,13 @@
+ ## The pages the card shows: all of them, or for the first run only the gameplay pages (they come first, so the page indexes are the same).
+ static func pages_for(first_run: bool) -> Array:
+ 	var pages: Array = UiData.howto().get("pages", [])
++	var mp: Dictionary = UiData.mode_page()   # a mode's own page (a Pile-On's), while features.json pile_on_teaching is on
++	if not mp.is_empty():
++		if first_run:
++			for pg in pages:
++				if str((pg as Dictionary).get("id", "")) == "controls":
++					return [mp, pg]   # the first run of that mode: its page, then Controls (the one-on-one's pages are not its game)
++		pages = [mp] + pages
+ 	if not first_run:
+ 		return pages
+ 	var out: Array = []
+@@ -28,6 +35,20 @@
+ 	return out
+ 
+ 
++## A page's lines less what the mode refuses (UiData.refused): a Pile-On's Controls page has no Big blow, Action or Beam line.
++static func allowed_items(items: Array) -> Array:
++	var acts: Array = UiData.refused("actions")
++	var icons: Array = UiData.refused("icons")
++	if acts.is_empty() and icons.is_empty():
++		return items
++	var out: Array = []
++	for it in items:
++		if acts.has(str((it as Dictionary).get("action", "~none~"))) or icons.has(str((it as Dictionary).get("icon", "~none~"))):
++			continue
++		out.append(it)
++	return out
++
++
+ static func page_count(first_run: bool = false) -> int:
+ 	return pages_for(first_run).size()
+ 
+@@ -54,7 +75,7 @@
+ 
+ ## The index of the page with this id (the About page is "about"), or -1.
+ static func page_index(id: String) -> int:
+-	var pages: Array = UiData.howto().get("pages", [])
++	var pages: Array = pages_for(false)
+ 	for i in range(pages.size()):
+ 		if str((pages[i] as Dictionary).get("id", "")) == id:
+ 			return i
+@@ -142,7 +163,7 @@
+ 	for i in range(n):
+ 		dots.append(Vector2(footer.position.x + footer.size.x * 0.5 + (float(i) - float(n - 1) * 0.5) * dot_gap, footer.position.y + btn_h * 0.5))
+ 	# The items, in columns. Two columns when the body is wide; items carry their own column in the data (col 0 or 1).
+-	var items: Array = page.get("items", [])
++	var items: Array = allowed_items(page.get("items", []))
+ 	if touch and page.has("touch_items"):
+ 		items = page["touch_items"]
+ 	var stances_page: bool = str(page.get("id", "")) == "stances"   # its items are the page's notes; the table is laid out below
+--- a/ui/widgets/ui_hints.gd
++++ b/ui/widgets/ui_hints.gd
+@@ -296,6 +296,8 @@
+ 			continue
+ 		if not press_live(acts):
+ 			continue
++		if UiData.refused("actions").has(str(acts[0])):
++			continue   # a press this mode refuses ("Not in this mode"): no row for it
+ 		if not UiGlyphs.bound(scheme, str(acts[0]), m.slot):
+ 			continue
+ 		if (str(acts[0]) == "strike_mirror" and not mirror_on) or (str(acts[0]) == "strike" and mirror_on and UiGlyphs.bound(scheme, "strike_mirror", m.slot)):
+@@ -564,7 +566,7 @@
+ 	var ack_step: int = 0 if m.press_ack_kind == "" or m.press_ack_t >= ACK_SECONDS else (1 if reduced else 1 + int(m.press_ack_t / ACK_SECONDS * 6.0))
+ 	var cf: float = charge_frac(m, reduced)
+ 	return [m.teach, m.teach_acts.size(), m.beat_rows.size() + 100 * m.beat_stage, m.trial_push, int(m.beat_ring * 10.0), m.out, m.cstage, m.device, m.slot, int(alpha * 10.0), preset, m.avail["transform"], m.left_side, m.form_shown, energy, m.stance_kind, m.press_ack_kind, m.press_ack_cell, ack_step,
+-		int(cf * 8.0) if cf >= 0.0 else -1, m.charge_cell if m.charge_on else "", lit_b(m), UiStance.three(), m.punish_left > 0.0, m.flurry_dots, UiStance.launch_marks() and m.gauge_full, compact, str(styles.get("guard", "hold")) + str(styles.get("dodge", "hold")) + str(styles.get("power", "hold")) + str(styles.get("strike", "")) + str(styles.get("_mirror", ""))]
++		int(cf * 8.0) if cf >= 0.0 else -1, m.charge_cell if m.charge_on else "", lit_b(m), UiStance.three(), m.punish_left > 0.0, m.flurry_dots, UiStance.launch_marks() and m.gauge_full, compact, str(styles.get("guard", "hold")) + str(styles.get("dodge", "hold")) + str(styles.get("power", "hold")) + str(styles.get("strike", "")) + str(styles.get("_mirror", "")), UiData.refused("actions").size()]
+ 
+ 
+ ## Where the legend's box is on the screen when it is drawn in `rect` (empty when it draws nothing): the box of the plan, on its own side of the rect.
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": 1,
+-  "note": "Feature flags for HUD code that is written but not part of the base game. hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch.",
++  "note": "Feature flags for HUD code that is written but not part of the base game. hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. pile_on_teaching (off): a mode's own teaching (ui/data/mode_pages.json): in a Pile-On the first run's How to play opens on a Pile-On page then Controls, the full How to play lists the page first, the Controls page and the legend leave out what the mode refuses (the signature and the grab, and the beam line), and the first three warned swings from behind in a run say what to do (prompt.horde_behind_hint); off until Narrative and Legal have read the words (docs/ui/pile-on-teaching.md). legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch.",
+   "features": {
+     "hiding": false,
+     "touch_full": true,
+@@ -22,6 +22,7 @@
+     "planet_map_over": false,
+     "swing": false,
+     "legend_clear": true,
++    "pile_on_teaching": false,
+     "destruction_meters": false,
+     "guide_column": true,
+     "brink_read": true,
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -90,7 +90,7 @@
+   },
+   "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
+     "full_light": "LIGHT", "full_heavy": "HEAVY", "full_signature": "SIGNATURE", "full_context": "ACTION", "full_mode": "ENERGY", "full_transform": "TRANSFORM", "full_dodge": "DODGE",
+-    "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_sig_chord": "Signature (hold)", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_level": "Difficulty", "menu_against_pack": "Waves of weaker fighters", "card_brink_sub_short": "A finisher or a full charge can end it.", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "over_map_off": "Off also hides the map after a match.", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_wave_cleared": "WAVE {n} CLEARED", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
++    "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_sig_chord": "Signature (hold)", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_level": "Difficulty", "menu_against_pack": "Waves of weaker fighters", "card_brink_sub_short": "A finisher or a full charge can end it.", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "over_map_off": "Off also hides the map after a match.", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_behind_hint": "Behind you. Dodge or guard.", "horde_wave_cleared": "WAVE {n} CLEARED", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+     "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "join_pad": "P2: press any button on a controller to join", "join_pad_short": "P2: press a controller button", "join_pad_tiny": "P2: use a controller", "join_board": "P2: press {key} on the keyboard to join", "join_board_short": "P2: press {key} to join", "join_board_tiny": "P2: press {key}", "form_hold": "Hold", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press View + RB to report a problem", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "pause_p2_join": "Player two: press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: press T to join", "pause_p2_join_pad": "Player two: press any button on a controller to join", "pause_p2_join_board": "Player two: press {key} on the keyboard to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the manoeuvre stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the manoeuvre stance: boost, and the attack keys zip in and out. Press again to stop." },
+   "planet": "EVERHOLD",
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -350,6 +350,7 @@
+     "horde_detail": "[Çĺééááŕ ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. ~]",
+     "horde_wave": "[ŴÅÅVÉÉ {n} ÖF {total}]",
+     "horde_last": "[ĹÅÅŠŢ ŴÅÅVÉ]",
++    "horde_behind_hint": "[Bééĥííñď ýýööüü. Ďööďĝéé ööŕ ĝüüáŕď.]",
+     "horde_wave_cleared": "[ŴÅÅVÉÉ {n} ÇĹÉÅÅŔÉĎ]",
+     "horde_cleared": "[Ŵáávéé {total} çĺéááŕéď]",
+     "horde_cleared_alone": "[ÝÝööüü çĺééáŕééď ááĺĺ {words} ŵáávéš.]",
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -51,6 +51,7 @@
+ 	_layouts()
+ 	await _reference_name_rules()
+ 	await _horde_rest_banner_rules()
++	await _pile_on_teaching_rules()
+ 	_bark_timing()
+ 	_hub_rules()
+ 	_crown_rules()
+@@ -1313,6 +1314,118 @@
+ 	await process_frame
+ 
+ 
++# --- Pile-On's own teaching (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md): a page, no refused rows, a line for a swing from behind --------------------------------------
++
++func _pile_on_teaching_rules() -> void:
++	var bad := PackedStringArray()
++	var was_mode: String = UiData.name_mode
++	# Switch off, or another mode: the pages and the rows are exactly as they were.
++	UiData.set_feature("pile_on_teaching", null)
++	UiData.set_name_mode("horde")
++	var off_first: Array = []
++	for pg in UiHowto.pages_for(true):
++		off_first.append(str((pg as Dictionary).get("id", "")))
++	var off_all: int = UiHowto.pages_for(false).size()
++	var off_about: int = UiHowto.page_index("about")
++	UiData.set_feature("pile_on_teaching", true)
++	UiData.set_name_mode("solo")
++	var solo_first: Array = []
++	for pg in UiHowto.pages_for(true):
++		solo_first.append(str((pg as Dictionary).get("id", "")))
++	if off_first != solo_first or off_first.has("pile_on") or UiHowto.pages_for(false).size() != off_all:
++		bad.append("switch off or another mode changed the pages: %s %s" % [str(off_first), str(solo_first)])
++	# In a Pile-On: the first run opens on its page, then Controls; the full card lists it first; the Controls page leaves out what the mode refuses.
++	UiData.set_name_mode("horde")
++	var first: Array = []
++	for pg in UiHowto.pages_for(true):
++		first.append(str((pg as Dictionary).get("id", "")))
++	var all_pages: Array = UiHowto.pages_for(false)
++	if first != ["pile_on", "controls"] or str((all_pages[0] as Dictionary).get("id", "")) != "pile_on" or all_pages.size() != off_all + 1 or UiHowto.page_index("about") != off_about + 1:
++		bad.append("the pages in a Pile-On: %s, %d (was %d)" % [str(first), all_pages.size(), off_all])
++	var controls: Dictionary = {}
++	for pg in UiData.howto().get("pages", []):
++		if str((pg as Dictionary).get("id", "")) == "controls":
++			controls = pg
++	var kept: Array = UiHowto.allowed_items(controls.get("items", []))
++	var gone := 0
++	for it in controls.get("items", []):
++		if not kept.has(it):
++			gone += 1
++			if not (str(it.get("action", "")) == "context" or str(it.get("icon", "")) == "rh_beam"):
++				bad.append("a Controls line left that is not refused: %s" % str(it.get("text", "")))
++	if gone != 2:
++		bad.append("the Controls page lost %d lines, not 2 (Action, Beam)" % gone)
++	var big_kept := false
++	for it in kept:
++		big_kept = big_kept or str(it.get("action", "")) == "signature"
++	if not big_kept:
++		bad.append("the Controls page lost Big blow, which a Pile-On does not refuse")
++	# The legend: no Big blow or Action row in a Pile-On, both elsewhere.
++	var m := UiFighterModel.new()
++	m.setup(0, "protagonist", "PROTAGONIST")
++	var labels_in := func() -> Array:
++		var out: Array = []
++		for r in UiHints.rows(m, "arena"):
++			out.append(str(r.get("label", "")))
++		return out
++	var in_horde: Array = labels_in.call()
++	UiData.set_name_mode("solo")
++	var in_solo: Array = labels_in.call()
++	if in_horde.has("Action") or not in_horde.has("Big blow") or not in_solo.has("Action") or in_horde.size() >= in_solo.size():
++		bad.append("the legend: %s against %s" % [str(in_horde), str(in_solo)])
++	# Every page fits at the usual windows and text sizes.
++	UiData.set_name_mode("horde")
++	for sz in [Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
++		for step in [1.0, 1.5]:
++			if sz.x < 1000.0 and step > 1.0:
++				continue   # the existing pages do not claim the larger text on the smallest window either
++			UiText.size_mult = step
++			var lay := UiLayout.new()
++			lay.compute(sz, false)
++			for fr in [true, false]:
++				for pi in range(UiHowto.page_count(fr)):
++					var pl: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, pi, "xbox", 0, "arena", "neutral", {"first_run": fr})
++					if not bool(pl.get("fits", false)):
++						bad.append("%s x%.1f page %d (first run %s) does not fit" % [str(sz), step, pi, str(fr)])
++	UiText.size_mult = 1.0
++	# The line for a swing from behind: the first three of a run, in the aimed seat's teaching row, never for the computer; off, none.
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud.hub.model(0).ai = false
++	hud.hub.model(1).ai = true
++	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "1", "source": "", "actor": -1})
++	var wind := {"type": "cue", "kind": "horde_wind", "text": "P1", "source": "behind", "actor": 2}
++	var told := 0
++	for k in range(5):
++		hud.hub.model(0).teach = ""
++		hud.hub.model(0).teach_left = 0.0
++		hud.hub.consume(wind)
++		if hud.hub.model(0).teach == UiData.t("prompt.horde_behind_hint"):
++			told += 1
++	hud.hub.model(0).teach = ""
++	hud.hub.consume({"type": "cue", "kind": "horde_wind", "text": "P2", "source": "behind", "actor": 2})
++	var cpu_told: bool = hud.hub.model(1).teach != ""
++	hud.hub.model(0).teach = ""
++	hud.hub.consume({"type": "cue", "kind": "horde_wind", "text": "P1", "source": "", "actor": 2})
++	var front_told: bool = hud.hub.model(0).teach != ""
++	if told != 3 or cpu_told or front_told or UiData.t("prompt.horde_behind_hint") != "Behind you. Dodge or guard.":
++		bad.append("behind: told %d times (want 3), the computer told %s, a swing from the front told %s" % [told, str(cpu_told), str(front_told)])
++	UiData.set_feature("pile_on_teaching", false)
++	hud.hub.model(0).teach = ""
++	hud.hub._behind_n = [0, 0]
++	hud.hub.consume(wind)
++	if hud.hub.model(0).teach != "":
++		bad.append("behind: told with the switch off")
++	hud.queue_free()
++	await process_frame
++	UiData.set_feature("pile_on_teaching", null)
++	UiData.set_name_mode(was_mode)
++	_ok(bad.is_empty(), "pile-on teaching: with the switch on a Pile-On's first run opens on its page then Controls, the full card lists it first, the Controls page and the legend leave out what the mode refuses (the grab and the beam; the big blow stays), every page fits at four windows and two text sizes, and the first three swings from behind in a run say what to do; off, or in another mode, nothing changes %s" % str(bad.slice(0, 3)))
++
++
+ # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
+ 
+ func _legend_clear_rules() -> void:
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1722,3 +1722,11 @@
+ - **The rest banner.** When a wave is cleared and the rest begins (the sim's `horde_rest` cue), the wave banner's place says WAVE {n} CLEARED (`prompt.horde_wave_cleared`), once, still for its 2.4 s (at least a second), a cut in and a cut out, no blink, pulse or sweep, and it gives way to a body as WAVE n OF 8 does (`cover`). The last wave ends the run and has no rest banner; the result card is its own.
+ - **The pack's name.** The body that plays the pack is never called REFERENCE: `fighter_names.json` has rows `reference` (Opponent), `reference_horde` (Pack fighter) and `reference_practice` (Practice dummy), a row keyed `<id>_<mode>` being that fighter's name in that mode only. `UiData.name_mode` is "horde" while a Pile-On runs and otherwise the start menu's chosen mode; the HUD sets it every frame. Captions, the setup card's This match list and the report's Setup line all read it through `UiData.display_name` and `display_text`.
+ - **Held by** `hud_check`: `_menus_a1_rules` (the testers' list, Pile-On on and off), `_horde_rest_banner_rules`, `_reference_name_rules`, and the two older rows that named REFERENCE.
++
++## 99. Pile-On's own teaching: its page, no refused rows, a line for a swing from behind (the EP, 2026-12-18; first-five-minutes items 2 and 7; `docs/ui/pile-on-teaching.md`)
++
++- **Behind the feature `pile_on_teaching` (off).** The words are Narrative's and Legal's to read first; with the feature off nothing changes, and in any mode but Pile-On nothing changes.
++- **The page.** `ui/data/mode_pages.json` holds a How to play page for a mode (`UiData.name_mode`, "horde" in a Pile-On). The first run's card opens on it and then Controls; the full How to play lists it first. The one-on-one's pages (idea, stances, reading the fight) are not in a Pile-On's first run.
++- **What the mode refuses.** The same file names the action (`context`: the grab, A) and the icon (`rh_beam`: the beam line) a Pile-On refuses (Controls: exactly the beam, with the energy family held or on the right stick, and the grab; B with no stance held is the heavy blow and stays). The legend (`UiHints.rows`) and the Controls page (`UiHowto.allowed_items`) leave those out.
++- **The warned swing from behind.** The sim's `horde_wind` cue with source "behind" and text P1 or P2 (the seat it is aimed at): the first three per seat per run say `prompt.horde_behind_hint` in the legend's teaching row, 1.5 s, with Dodge and Guard lit; never for the computer's seat; never over a fighter (the teaching row is the legend's).
++- **Held by** `_pile_on_teaching_rules` in `hud_check`.
+--- /dev/null
++++ b/ui/data/mode_pages.json
+@@ -0,0 +1,55 @@
++{
++  "schema": 1,
++  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
++  "modes": {
++    "horde": {
++      "refused_actions": [
++        "context"
++      ],
++      "refused_icons": [
++        "rh_beam"
++      ],
++      "page": {
++        "id": "pile_on",
++        "title": "Pile-On",
++        "items": [
++          {
++            "icon": "plan",
++            "col": 0,
++            "text": "Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win."
++          },
++          {
++            "icon": "auto",
++            "col": 0,
++            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying."
++          },
++          {
++            "icon": "stance_1",
++            "col": 0,
++            "text": "A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard."
++          },
++          {
++            "icon": "body",
++            "col": 1,
++            "text": "There is no health bar. Your plate says WEARING DOWN, then NEARLY BEATEN."
++          },
++          {
++            "icon": "finisher",
++            "col": 1,
++            "text": "Down means out of the fight for now. If your friend is still up, you get up in the next break. If everyone is down, the run ends."
++          },
++          {
++            "icon": "plan",
++            "col": 1,
++            "text": "After each wave there is a ten-second break: WAVE 1 CLEARED, then the next wave."
++          },
++          {
++            "icon": "plan",
++            "col": 1,
++            "text": "If your friend is down at the end, you both still win."
++          }
++        ]
++      }
++    }
++  }
++}
+--- /dev/null
++++ b/localization/pseudo/ui/data/mode_pages.json
+@@ -0,0 +1,55 @@
++{
++  "schema": 1,
++  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
++  "modes": {
++    "horde": {
++      "refused_actions": [
++        "context"
++      ],
++      "refused_icons": [
++        "rh_beam"
++      ],
++      "page": {
++        "id": "pile_on",
++        "title": "[Pííĺé-Öñ]",
++        "items": [
++          {
++            "icon": "plan",
++            "col": 0,
++            "text": "[Pííĺéé-ÖÖñ: ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ééííĝĥţĥ ŵáávéé ţöö ŵííñ. ~~~~~]"
++          },
++          {
++            "icon": "auto",
++            "col": 0,
++            "text": "[Ĥííţ ţĥéém. ÅÅ ĺííĝĥţ bĺööŵ ďŕööpš áá ŵééááķ ööñéé ŵĥééŕéé ííţ šţááñďš; áá ĥééáávýý bĺööŵ šééñďš ííţ fĺýýííñĝ. ~~~~~~~]"
++          },
++          {
++            "icon": "stance_1",
++            "col": 0,
++            "text": "[ÅÅ fííĝĥţééŕ ţĥááţ šţéépš ííñ ááñď püüĺĺš ááñ ááŕm bááçķ ííš áábööüüţ ţöö šŵííñĝ. Ĥííţ ííţ fííŕšţ, ţááp ďööďĝéé, ööŕ ĥööĺď ĝüüááŕď. ~~~~~~~~~~~~]"
++          },
++          {
++            "icon": "body",
++            "col": 1,
++            "text": "[Ţĥééŕéé ííš ñöö ĥééááĺţĥ bááŕ. ÝÝööüüŕ pĺááţéé šááýýš ŴÉÉÅÅŔÎÎÑĜ ĎÖÖŴÑ, ţĥééñ ÑÉÉÅÅŔĹÝÝ BÉÉÅÅŢÉÉÑ. ~]"
++          },
++          {
++            "icon": "finisher",
++            "col": 1,
++            "text": "[Ďööŵñ mééááñš ööüüţ ööf ţĥéé fííĝĥţ fööŕ ñööŵ. ÎÎf ýýööüüŕ fŕííééñď ííš šţííĺĺ üüp, ýýööüü ĝééţ üüp ííñ ţĥéé ñééxţ bŕééááķ. ÎÎf éévééŕýýööñéé ííš ďööŵñ, ţĥéé ŕüüñ ééñďš. ~~~~~~~~~]"
++          },
++          {
++            "icon": "plan",
++            "col": 1,
++            "text": "[ÅÅfţééŕ ééááçĥ ŵáávéé ţĥééŕéé ííš áá ţééñ-šééçööñď bŕééááķ: ŴÅÅVÉÉ 1 ÇĹÉÉÅÅŔÉÉĎ, ţĥééñ ţĥéé ñééxţ ŵáávéé. ~~~~]"
++          },
++          {
++            "icon": "plan",
++            "col": 1,
++            "text": "[ÎÎf ýýööüüŕ fŕííééñď ííš ďööŵñ ááţ ţĥéé ééñď, ýýööüü bööţĥ šţííĺĺ ŵííñ. ~~]"
++          }
++        ]
++      }
++    }
++  }
++}
+--- /dev/null
++++ b/docs/ui/pile-on-teaching.md
+@@ -0,0 +1,41 @@
++# Pile-On's own teaching: the words for Narrative and Legal (UI & UX, 2026-12-18)
++
++First-five-minutes items 2 and 7 (`docs/ep/proposals/first-five-minutes.md`). **Paper for the words; the machinery is built behind `pile_on_teaching`, off.** Nothing here is shown to anyone until Narrative and Legal have read it and the EP turns the switch on. Made with AI assistance.
++
++## 1. The Pile-On page (the first run's card opens on it, then Controls)
++
++Title: **Pile-On**. Seven lines, in two columns (`ui/data/mode_pages.json`). Narrative's read of 2026-12-18 is folded in (lines 3, 4, 5 and 7), and its word for the pause between waves, "break", in line 6. Legal cleared these words (RL-413) on condition that the switch stays off until the plate shows WEARING DOWN and NEARLY BEATEN, that QA proves each promise in a run, and that the behind-you line is static, at least a second and never for the computer's seat.
++
++| Col | Line |
++| :-- | :--- |
++| 1 | Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win. |
++| 1 | Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying. |
++| 1 | A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard. |
++| 2 | There is no health bar. Your plate says WEARING DOWN, then NEARLY BEATEN. |
++| 2 | Down means out of the fight for now. If your friend is still up, you get up in the next break. If everyone is down, the run ends. |
++| 2 | After each wave there is a ten-second break: WAVE 1 CLEARED, then the next wave. |
++| 2 | If your friend is down at the end, you both still win. |
++
++Where each fact comes from: eight waves, the ten-second rest, "down" and the partner getting up, a light dropping a weak one and a heavy launching it: `docs/design/horde-first-size.md` sections 1 and 3; the shared win with a partner down at the end: section 3 ("a partner who is down at the end still wins"). The plate's two words: Game Design's ruling of 18 December section 8; **the plate does not show them yet** (it waits for Encounter's exact stage read), so line 4 stays out of the build until it does, and the switch stays off until then. Line 6's banner is real (first-five-small, Legal RL-410). **Open for Game Design:** whether "tap dodge, or hold guard" is the answer to a wind-up worth teaching in a first run.
++
++## 2. What a Pile-On's Controls page and legend leave out
++
++Controls' list (the sim refuses exactly three presses in a Pile-On, the same on pad and keyboard): **the beam** with the energy family held (the signature press on B, `horde_sig`), **the right stick's beam** (`stick_refused`, `horde_sig`), and **the grab** (A, `horde_grab`). B with no stance held is the heavy blow and is **not** refused: Big blow stays on the page and in the legend.
++
++| Leaves | Why (the sim's refusal) | Where it is now |
++| :--- | :--- | :--- |
++| **Action** (the grab and the throw, `context`) | `horde_grab`, "Not in this mode" | the legend's row and the Controls page's line |
++| **Beam: hold Energy, hold the strike stick, let go** (`rh_beam`) | the beam, `horde_sig` | the Controls page's line |
++
++**Open for Controls:** the legend's own beam wording while Energy is held (the strike stick's row reads Beam, hold to charge) is drawn by the legend's energy rows, not by a row of this list, and is not left out here. If it should go in a Pile-On, say so and it is a second small change.
++
++## 3. "Behind you" (item 7)
++
++The sim's warning for a wind-up from behind (`horde_wind`, source "behind") is two short knocks and a buzz. The line under the legend, the first three times per seat per run: **Behind you. Dodge or guard.** (Dodge and Guard lit.) Four words, naming two answers that work in a Pile-On. The warning's sound still waits on Orb's pick; this line does not.
++
++## 4. Acceptance
++
++- A Pile-On's first run: the card opens on the page, two presses reach the end, and Controls has no Action or Beam line and keeps Big blow. Any other mode: the card is as today.
++- The legend in a Pile-On has no Action row and keeps Big blow.
++- The line shows for the first three warned swings of a run, for a person's seat only.
++- `hud_check` `_pile_on_teaching_rules`; the pages fit at 960 by 540 (Normal text), 1280 by 720, 1280 by 800 and 1920 by 1080 (Normal and Larger).

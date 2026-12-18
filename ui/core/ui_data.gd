@@ -281,6 +281,29 @@ static func display_name(name: String) -> String:
 static var name_mode: String = ""
 
 
+const MODE_PAGES_PATH := "res://ui/data/mode_pages.json"
+static var _mode_pages: Dictionary = {}
+
+
+## What the mode in `name_mode` adds to the teaching (ui/data/mode_pages.json), or {} while features.json pile_on_teaching is off or the mode has none.
+static func mode_teaching() -> Dictionary:
+	if name_mode == "" or not feature("pile_on_teaching"):
+		return {}
+	if _mode_pages.is_empty():
+		_mode_pages = _read(MODE_PAGES_PATH)
+	return ((_mode_pages.get("modes", {}) as Dictionary).get(name_mode, {}) as Dictionary)
+
+
+## The how-to page the mode adds ({} when none).
+static func mode_page() -> Dictionary:
+	return mode_teaching().get("page", {})
+
+
+## What the mode refuses, as action ids (kind "actions") or icon names (kind "icons"): the legend and the Controls page leave them out. [] when none.
+static func refused(kind: String) -> Array:
+	return mode_teaching().get("refused_" + kind, [])
+
+
 static func set_name_mode(mode: String) -> void:
 	if mode != name_mode:
 		name_mode = mode

@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
+  "modes": {
+    "horde": {
+      "refused_actions": [
+        "context"
+      ],
+      "refused_icons": [
+        "rh_beam"
+      ],
+      "page": {
+        "id": "pile_on",
+        "title": "[Pííĺé-Öñ]",
+        "items": [
+          {
+            "icon": "plan",
+            "col": 0,
+            "text": "[Pííĺéé-ÖÖñ: ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ééííĝĥţĥ ŵáávéé ţöö ŵííñ. ~~~~~]"
+          },
+          {
+            "icon": "auto",
+            "col": 0,
+            "text": "[Ĥííţ ţĥéém. ÅÅ ĺííĝĥţ bĺööŵ ďŕööpš áá ŵééááķ ööñéé ŵĥééŕéé ííţ šţááñďš; áá ĥééáávýý bĺööŵ šééñďš ííţ fĺýýííñĝ. ~~~~~~~]"
+          },
+          {
+            "icon": "stance_1",
+            "col": 0,
+            "text": "[ÅÅ fííĝĥţééŕ ţĥááţ šţéépš ííñ ááñď püüĺĺš ááñ ááŕm bááçķ ííš áábööüüţ ţöö šŵííñĝ. Ĥííţ ííţ fííŕšţ, ţááp ďööďĝéé, ööŕ ĥööĺď ĝüüááŕď. ~~~~~~~~~~~~]"
+          },
+          {
+            "icon": "body",
+            "col": 1,
+            "text": "[Ţĥééŕéé ííš ñöö ĥééááĺţĥ bááŕ. ÝÝööüüŕ pĺááţéé šááýýš ŴÉÉÅÅŔÎÎÑĜ ĎÖÖŴÑ, ţĥééñ ÑÉÉÅÅŔĹÝÝ BÉÉÅÅŢÉÉÑ. ~]"
+          },
+          {
+            "icon": "finisher",
+            "col": 1,
+            "text": "[Ďööŵñ mééááñš ööüüţ ööf ţĥéé fííĝĥţ fööŕ ñööŵ. ÎÎf ýýööüüŕ fŕííééñď ííš šţííĺĺ üüp, ýýööüü ĝééţ üüp ííñ ţĥéé ñééxţ bŕééááķ. ÎÎf éévééŕýýööñéé ííš ďööŵñ, ţĥéé ŕüüñ ééñďš. ~~~~~~~~~]"
+          },
+          {
+            "icon": "plan",
+            "col": 1,
+            "text": "[ÅÅfţééŕ ééááçĥ ŵáávéé ţĥééŕéé ííš áá ţééñ-šééçööñď bŕééááķ: ŴÅÅVÉÉ 1 ÇĹÉÉÅÅŔÉÉĎ, ţĥééñ ţĥéé ñééxţ ŵáávéé. ~~~~]"
+          },
+          {
+            "icon": "plan",
+            "col": 1,
+            "text": "[ÎÎf ýýööüüŕ fŕííééñď ííš ďööŵñ ááţ ţĥéé ééñď, ýýööüü bööţĥ šţííĺĺ ŵííñ. ~~]"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,178 @@
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -264,6 +264,8 @@
+ var _menu_seen := 0                   # the focus the Rail last saw, to notice a move
+ var _menu_prev := -1                  # the row the lit bar is coming from
+ var _menu_bar_t0 := -99.0             # the HUD clock when the focus last moved
++var _menu_page_t0 := -99.0            # the HUD clock when the page last changed (the testers' package takes no Start press for START_GUARD seconds after it)
++const START_GUARD := 1.0               # seconds the setup page must have been up before a Start press counts (the testers' package; Legal RL-410: the press that chose the mode, a held button or a repeat must not start a match)
+ var _menu_cfg: Dictionary = {}
+ var _menu_mid := false                # the menu was opened mid-match (from the pause menu): Back returns to the match
+ var _menu_last_cfg: Dictionary = {}   # what Start last sent (Play again sends it again)
+@@ -2194,6 +2196,7 @@
+ 	if page != UiMenu.PAGE_MODES:
+ 		_menu_tip = false   # the line is for the first visit: once the player goes on, it does not come back
+ 	_menu_page = page
++	_menu_page_t0 = _ut
+ 	_menu_focus = focus
+ 	_menu_seen = focus
+ 	_menu_prev = -1
+@@ -2201,6 +2204,17 @@
+ 	_menu_invalidate()
+ 
+ 
++## The testers' package opens the setup page with the focus on I understand, start (first-five-minutes item 6; Legal RL-410): the page's notice is on screen in full from its first frame, and a Start press takes
++## effect only once the page has been up START_GUARD seconds. Back and B still leave in one press. Without the package the focus starts on the first row, as it always has.
++func _menu_arrive_start() -> void:
++	if not UiData.feature("testers_package") or str(_menu_cfg.get("mode", "")).begins_with("lan"):
++		return
++	var at: int = _menu_rows().find("start")
++	if at >= 0:
++		_menu_focus = at
++		_menu_seen = at
++
++
+ func _menu_fighter_step(row: String, d: int) -> void:
+ 	var slot: int = 0 if row == "f1" else 1
+ 	var pair: Array = UiModes.pair_step([str(_menu_cfg.get("p1_fighter", "")), str(_menu_cfg.get("p2_fighter", ""))], slot, d)
+@@ -2230,6 +2244,7 @@
+ 			_menu_cfg["mode"] = row
+ 			_menu_fix_pair()
+ 			_menu_go(UiMenu.PAGE_SETUP, 0)
++			_menu_arrive_start()
+ 		return   # a mode that is not built yet says so in its card and cannot be started
+ 	match row:
+ 		"quit":
+@@ -2251,6 +2266,8 @@
+ 		"not_now":
+ 			_menu_not_now()
+ 		"start":
++			if UiData.feature("testers_package") and _ut - _menu_page_t0 < START_GUARD:
++				return   # a Start press in the first second of the page does nothing: the press that chose the mode cannot start it
+ 			_menu_start()
+ 		"players":
+ 			_menu_cfg["players"] = 2 if int(_menu_cfg.get("players", 1)) == 1 else 1
+--- a/ui/widgets/ui_menu.gd
++++ b/ui/widgets/ui_menu.gd
+@@ -146,6 +146,9 @@
+ 			if UiModes.size_row():
+ 				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more
+ 			out.append_array(checks())
++			if UiData.feature("testers_package") and out.has("ai"):
++				out.erase("ai")
++				out.append("ai")   # the testers' package: the level sits next to Start, which is where the focus opens (QA's count of presses to choose Easy was 19 with the focus on Start and the level six rows up)
+ 			out.append_array(["start", "back"])
+ 	return out
+ 
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -113,6 +113,7 @@
+ 	await _menus_rail_rules()
+ 	await _pause_clock_rules()
+ 	await _menus_a1_rules()
++	await _start_focus_rules()
+ 	await _menus_a1_extra_rules()
+ 	await _menus_world_rules()
+ 	await _pad_tip_rules()
+@@ -1426,6 +1427,86 @@
+ 	_ok(bad.is_empty(), "pile-on teaching: with the switch on a Pile-On's first run opens on its page then Controls, the full card lists it first, the Controls page and the legend leave out what the mode refuses (the grab and the beam; the big blow stays), every page fits at four windows and two text sizes, and the first three swings from behind in a run say what to do; off, or in another mode, nothing changes %s" % str(bad.slice(0, 3)))
+ 
+ 
++# --- the testers' package opens the setup page on Start (first-five-minutes item 6; Legal RL-410) ----------------------------------------------------------------------------------
++
++func _start_focus_rules() -> void:
++	var horde_was = UiData.horde_override
++	UiData.horde_override = true
++	UiData.set_feature("menus_rail", true)
++	UiData.set_feature("menu_modes", true)
++	var bad := PackedStringArray()
++	for sz in [Vector2(1280, 720), Vector2(1280, 800)]:
++		for pkg in [true, false]:
++			UiData.set_feature("testers_package", true if pkg else null)
++			var hud: UiHud = await _lan_hud(sz)
++			var started: Array = []
++			hud.menu_started.connect(func(c): started.append(c))
++			hud.show_start_menu(false)
++			var rows: Array = hud._menu_rows()
++			var tag := "%s package %s" % [str(sz), str(pkg)]
++			hud._menu_focus = rows.find("horde") if pkg else rows.find("solo")
++			hud.menu_action("accept")
++			var arrived: String = _lan_focused(hud)
++			if hud._menu_page != UiMenu.PAGE_SETUP or (arrived == "start") != pkg:
++				bad.append("%s: arrived on %s" % [tag, arrived])
++			# (a) the page is complete on its first frame: it fits and the notice is there word for word.
++			var p: Dictionary = hud.menu_plan()
++			if not bool(p["fits"]) or " ".join(p.get("notice_lines", [])) != UiMenu.notice(hud._menu_cfg):
++				bad.append("%s: the page does not show the notice whole (fits %s)" % [tag, str(p.get("fits"))])
++			if pkg:
++				# The level is the row above Start, one press from where the focus opens (down again is Start).
++				var ids: Array = hud._menu_rows()
++				if ids.find("ai") != ids.find("start") - 1:
++					bad.append("%s: the level is not next to Start (%s)" % [tag, str(ids)])
++				hud.menu_action("up")
++				var up_row: String = _lan_focused(hud)
++				hud.menu_action("down")
++				if up_row != "ai" or _lan_focused(hud) != "start":
++					bad.append("%s: Up from Start is %s" % [tag, up_row])
++				# The page with the level moved still fits, every control a target, none overlapping.
++				var pm: Dictionary = hud.menu_plan()
++				var hits_ok := bool(pm["fits"])
++				for it in pm["items"]:
++					var hh: Dictionary = UiMenu.hit(pm, (it["rect"] as Rect2).get_center())
++					if str(hh.get("row", "")) != str(it["row"]) or not Rect2(Vector2.ZERO, sz).encloses(it["rect"]):
++						hits_ok = false
++				for i1 in range((pm["items"] as Array).size()):
++					for j1 in range(i1 + 1, (pm["items"] as Array).size()):
++						if (pm["items"][i1]["rect"] as Rect2).intersects(pm["items"][j1]["rect"]):
++							hits_ok = false
++				if not hits_ok:
++					bad.append("%s: the reordered page does not fit or a control is off its target" % tag)
++				# (b) Start takes no press in the first second: the one that chose the mode, a quick second one, even at 0.9 s.
++				hud.menu_action("accept")
++				for i in range(54):   # 0.9 s
++					hud.advance(1.0 / 60.0)
++				hud.menu_action("accept")
++				if not started.is_empty() or hud._menu_page != UiMenu.PAGE_SETUP:
++					bad.append("%s: a press inside the first second started the match" % tag)
++				for i in range(12):   # past 1 s
++					hud.advance(1.0 / 60.0)
++				hud.menu_action("accept")
++				if started.size() != 1:
++					bad.append("%s: a fresh press after a second did not start (%d)" % [tag, started.size()])
++				# (c) Back leaves in one press, at once, from a fresh page.
++				hud.show_start_menu(false)
++				hud._menu_focus = hud._menu_rows().find("horde")
++				hud.menu_action("accept")
++				hud.menu_action("back")
++				if hud._menu_page != UiMenu.PAGE_MODES:
++					bad.append("%s: Back did not leave in one press" % tag)
++			else:
++				# Without the package nothing changed: Start answers at once, as the older rules rely on.
++				_lan_row(hud, "start")
++				if started.size() != 1:
++					bad.append("%s: Start no longer answers at once" % tag)
++			hud.queue_free()
++			await process_frame
++	UiData.set_feature("testers_package", null)
++	UiData.horde_override = horde_was
++	_ok(bad.is_empty(), "start focus: in the testers' package the setup page opens on I understand, start with the notice whole at 1280 by 720 and 1280 by 800, Start takes no press in its first second (START_GUARD 1.0 s) and a fresh one after, Back leaves in one press; without the package the page is as it was %s" % str(bad.slice(0, 3)))
++
++
+ # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
+ 
+ func _legend_clear_rules() -> void:
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -1730,3 +1730,12 @@
+ - **What the mode refuses.** The same file names the action (`context`: the grab, A) and the icon (`rh_beam`: the beam line) a Pile-On refuses (Controls: exactly the beam, with the energy family held or on the right stick, and the grab; B with no stance held is the heavy blow and stays). The legend (`UiHints.rows`) and the Controls page (`UiHowto.allowed_items`) leave those out.
+ - **The warned swing from behind.** The sim's `horde_wind` cue with source "behind" and text P1 or P2 (the seat it is aimed at): the first three per seat per run say `prompt.horde_behind_hint` in the legend's teaching row, 1.5 s, with Dodge and Guard lit; never for the computer's seat; never over a fighter (the teaching row is the legend's).
+ - **Held by** `_pile_on_teaching_rules` in `hud_check`.
++
++## 100. The testers' package opens the setup page on Start (the EP, 2026-12-18; first-five-minutes item 6; Legal RL-410)
++
++- **Only in the testers' package** (`testers_package` on); main and Orb's own builds are exactly as before.
++- **The focus opens on I understand, start.** Choosing a mode on the list takes the player to its setup page with the lit row on Start (`UiHud._menu_arrive_start`), and the page's notice is in full on its first frame (`rail_plan` `fits`, the notice word for word, at 1280 by 720 and 1280 by 800).
++- **A fresh press only (`START_GUARD`, 1.0 s).** A Start press (a button, a key or a click) does nothing in the first second after the page appears, so the press that chose the mode cannot start the match. A key's repeat events are ignored by the menu already. After the second a fresh press starts.
++- **Back and B leave in one press** from the page at once.
++- **The level next to Start.** In the package the Difficulty row sits just above Start, so choosing Easy is one Up, a left or right, and one Down (without the move it was six rows up: QA's count of presses to choose Easy was 19 with the focus on Start). Only the order of the rows changes; the Rail's row heights and the fit are unchanged.
++- **Held by** `_start_focus_rules` in `hud_check`.

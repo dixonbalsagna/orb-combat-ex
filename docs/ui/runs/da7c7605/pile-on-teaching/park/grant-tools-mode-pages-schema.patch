@@ -1,0 +1,167 @@
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -172,6 +172,10 @@
+       "schema": "ui-modes.schema.json"
+     },
+     {
++      "match": "ui/data/mode_pages.json",
++      "schema": "ui-mode-pages.schema.json"
++    },
++    {
+       "match": "ui/data/report_clean.json",
+       "schema": "ui-report-clean.schema.json"
+     },
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319266,6 +319266,54 @@
+         "rule": "required",
+         "pointer": ""
+       }
++    },
++    {
++      "id": "ui-mode-pages-unknown-key",
++      "schema": "ui-mode-pages.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "ui/data/mode_pages.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "ui-mode-pages-no-schema-key",
++      "schema": "ui-mode-pages.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/schema"
++          ],
++          "file": "ui/data/mode_pages.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "ui-mode-pages-bad-refused",
++      "schema": "ui-mode-pages.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/modes/horde/refused_actions": "signature"
++          },
++          "file": "ui/data/mode_pages.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/modes/horde/refused_actions"
++      }
+     }
+   ],
+   "text": [
+--- /dev/null
++++ b/tools/schemas/ui-mode-pages.schema.json
+@@ -0,0 +1,94 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/ui-mode-pages",
++  "title": "ui mode pages (schema 1)",
++  "description": "ui/data/mode_pages.json: what a mode adds to the teaching and takes out of it (docs/ui/pile-on-teaching.md). Keyed by the mode's id. `page` is a How to play page like those of howto.json; `refused_actions` are legend and Controls-page action ids the mode refuses, `refused_icons` the icon names of lines it refuses. Policy: closed.",
++  "type": "object",
++  "required": [
++    "schema",
++    "modes"
++  ],
++  "additionalProperties": false,
++  "properties": {
++    "schema": {
++      "const": 1
++    },
++    "note": {
++      "type": "string"
++    },
++    "modes": {
++      "type": "object",
++      "minProperties": 1,
++      "propertyNames": {
++        "pattern": "^[a-z][a-z0-9_]*$"
++      },
++      "additionalProperties": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++          "refused_actions": {
++            "type": "array",
++            "items": {
++              "type": "string",
++              "minLength": 1
++            }
++          },
++          "refused_icons": {
++            "type": "array",
++            "items": {
++              "type": "string",
++              "minLength": 1
++            }
++          },
++          "page": {
++            "type": "object",
++            "required": [
++              "id",
++              "title",
++              "items"
++            ],
++            "additionalProperties": false,
++            "properties": {
++              "id": {
++                "type": "string",
++                "pattern": "^[a-z][a-z0-9_]*$"
++              },
++              "title": {
++                "type": "string",
++                "minLength": 1,
++                "maxLength": 24
++              },
++              "items": {
++                "type": "array",
++                "minItems": 1,
++                "items": {
++                  "type": "object",
++                  "additionalProperties": false,
++                  "required": [
++                    "col",
++                    "text"
++                  ],
++                  "properties": {
++                    "icon": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "col": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 1
++                    },
++                    "text": {
++                      "type": "string",
++                      "minLength": 1
++                    }
++                  }
++                }
++              }
++            }
++          }
++        }
++      }
++    }
++  }
++}

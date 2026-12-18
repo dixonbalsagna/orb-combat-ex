@@ -1722,3 +1722,20 @@ Checks: `_own_ending_rules` in `hud_check`.
 - **The rest banner.** When a wave is cleared and the rest begins (the sim's `horde_rest` cue), the wave banner's place says WAVE {n} CLEARED (`prompt.horde_wave_cleared`), once, still for its 2.4 s (at least a second), a cut in and a cut out, no blink, pulse or sweep, and it gives way to a body as WAVE n OF 8 does (`cover`). The last wave ends the run and has no rest banner; the result card is its own.
 - **The pack's name.** The body that plays the pack is never called REFERENCE: `fighter_names.json` has rows `reference` (Opponent), `reference_horde` (Pack fighter) and `reference_practice` (Practice dummy), a row keyed `<id>_<mode>` being that fighter's name in that mode only. `UiData.name_mode` is "horde" while a Pile-On runs and otherwise the start menu's chosen mode; the HUD sets it every frame. Captions, the setup card's This match list and the report's Setup line all read it through `UiData.display_name` and `display_text`.
 - **Held by** `hud_check`: `_menus_a1_rules` (the testers' list, Pile-On on and off), `_horde_rest_banner_rules`, `_reference_name_rules`, and the two older rows that named REFERENCE.
+
+## 99. Pile-On's own teaching: its page, no refused rows, a line for a swing from behind (the EP, 2026-12-18; first-five-minutes items 2 and 7; `docs/ui/pile-on-teaching.md`)
+
+- **Behind the feature `pile_on_teaching` (off).** The words are Narrative's and Legal's to read first; with the feature off nothing changes, and in any mode but Pile-On nothing changes.
+- **The page.** `ui/data/mode_pages.json` holds a How to play page for a mode (`UiData.name_mode`, "horde" in a Pile-On). The first run's card opens on it and then Controls; the full How to play lists it first. The one-on-one's pages (idea, stances, reading the fight) are not in a Pile-On's first run.
+- **What the mode refuses.** The same file names the action (`context`: the grab, A) and the icon (`rh_beam`: the beam line) a Pile-On refuses (Controls: exactly the beam, with the energy family held or on the right stick, and the grab; B with no stance held is the heavy blow and stays). The legend (`UiHints.rows`) and the Controls page (`UiHowto.allowed_items`) leave those out.
+- **The warned swing from behind.** The sim's `horde_wind` cue with source "behind" and text P1 or P2 (the seat it is aimed at): the first three per seat per run say `prompt.horde_behind_hint` in the legend's teaching row, 1.5 s, with Dodge and Guard lit; never for the computer's seat; never over a fighter (the teaching row is the legend's).
+- **Held by** `_pile_on_teaching_rules` in `hud_check`.
+
+## 100. The testers' package opens the setup page on Start (the EP, 2026-12-18; first-five-minutes item 6; Legal RL-410)
+
+- **Only in the testers' package** (`testers_package` on); main and Orb's own builds are exactly as before.
+- **The focus opens on I understand, start.** Choosing a mode on the list takes the player to its setup page with the lit row on Start (`UiHud._menu_arrive_start`), and the page's notice is in full on its first frame (`rail_plan` `fits`, the notice word for word, at 1280 by 720 and 1280 by 800).
+- **A fresh press only (`START_GUARD`, 1.0 s).** A Start press (a button, a key or a click) does nothing in the first second after the page appears, so the press that chose the mode cannot start the match. A key's repeat events are ignored by the menu already. After the second a fresh press starts.
+- **Back and B leave in one press** from the page at once.
+- **The level next to Start.** In the package the Difficulty row sits just above Start, so choosing Easy is one Up, a left or right, and one Down (without the move it was six rows up: QA's count of presses to choose Easy was 19 with the focus on Start). Only the order of the rows changes; the Rail's row heights and the fit are unchanged.
+- **Held by** `_start_focus_rules` in `hud_check`.

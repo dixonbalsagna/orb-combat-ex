@@ -19,12 +19,33 @@ const REFERENCE_PAGES: Array = ["about", "about_more", "licences"]
 ## The pages the card shows: all of them, or for the first run only the gameplay pages (they come first, so the page indexes are the same).
 static func pages_for(first_run: bool) -> Array:
 	var pages: Array = UiData.howto().get("pages", [])
+	var mp: Dictionary = UiData.mode_page()   # a mode's own page (a Pile-On's), while features.json pile_on_teaching is on
+	if not mp.is_empty():
+		if first_run:
+			for pg in pages:
+				if str((pg as Dictionary).get("id", "")) == "controls":
+					return [mp, pg]   # the first run of that mode: its page, then Controls (the one-on-one's pages are not its game)
+		pages = [mp] + pages
 	if not first_run:
 		return pages
 	var out: Array = []
 	for pg in pages:
 		if not REFERENCE_PAGES.has(str((pg as Dictionary).get("id", ""))):
 			out.append(pg)
+	return out
+
+
+## A page's lines less what the mode refuses (UiData.refused): a Pile-On's Controls page has no Big blow, Action or Beam line.
+static func allowed_items(items: Array) -> Array:
+	var acts: Array = UiData.refused("actions")
+	var icons: Array = UiData.refused("icons")
+	if acts.is_empty() and icons.is_empty():
+		return items
+	var out: Array = []
+	for it in items:
+		if acts.has(str((it as Dictionary).get("action", "~none~"))) or icons.has(str((it as Dictionary).get("icon", "~none~"))):
+			continue
+		out.append(it)
 	return out
 
 
@@ -54,7 +75,7 @@ static func privacy_kind() -> String:
 
 ## The index of the page with this id (the About page is "about"), or -1.
 static func page_index(id: String) -> int:
-	var pages: Array = UiData.howto().get("pages", [])
+	var pages: Array = pages_for(false)
 	for i in range(pages.size()):
 		if str((pages[i] as Dictionary).get("id", "")) == id:
 			return i
@@ -142,7 +163,7 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	for i in range(n):
 		dots.append(Vector2(footer.position.x + footer.size.x * 0.5 + (float(i) - float(n - 1) * 0.5) * dot_gap, footer.position.y + btn_h * 0.5))
 	# The items, in columns. Two columns when the body is wide; items carry their own column in the data (col 0 or 1).
-	var items: Array = page.get("items", [])
+	var items: Array = allowed_items(page.get("items", []))
 	if touch and page.has("touch_items"):
 		items = page["touch_items"]
 	var stances_page: bool = str(page.get("id", "")) == "stances"   # its items are the page's notes; the table is laid out below

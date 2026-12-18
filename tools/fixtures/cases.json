@@ -319362,6 +319362,54 @@
         "rule": "required",
         "pointer": ""
       }
+    },
+    {
+      "id": "ui-mode-pages-unknown-key",
+      "schema": "ui-mode-pages.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "ui/data/mode_pages.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "ui-mode-pages-no-schema-key",
+      "schema": "ui-mode-pages.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/schema"
+          ],
+          "file": "ui/data/mode_pages.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "ui-mode-pages-bad-refused",
+      "schema": "ui-mode-pages.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/modes/horde/refused_actions": "signature"
+          },
+          "file": "ui/data/mode_pages.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/modes/horde/refused_actions"
+      }
     }
   ],
   "text": [

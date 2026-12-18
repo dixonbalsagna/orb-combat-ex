@@ -146,6 +146,9 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 			if UiModes.size_row():
 				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more
 			out.append_array(checks())
+			if UiData.feature("testers_package") and out.has("ai"):
+				out.erase("ai")
+				out.append("ai")   # the testers' package: the level sits next to Start, which is where the focus opens (QA's count of presses to choose Easy was 19 with the focus on Start and the level six rows up)
 			out.append_array(["start", "back"])
 	return out
 

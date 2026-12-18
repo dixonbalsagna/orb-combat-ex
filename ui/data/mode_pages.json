@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
+  "modes": {
+    "horde": {
+      "refused_actions": [
+        "context"
+      ],
+      "refused_icons": [
+        "rh_beam"
+      ],
+      "page": {
+        "id": "pile_on",
+        "title": "Pile-On",
+        "items": [
+          {
+            "icon": "plan",
+            "col": 0,
+            "text": "Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win."
+          },
+          {
+            "icon": "auto",
+            "col": 0,
+            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying."
+          },
+          {
+            "icon": "stance_1",
+            "col": 0,
+            "text": "A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard."
+          },
+          {
+            "icon": "body",
+            "col": 1,
+            "text": "There is no health bar. Your plate says WEARING DOWN, then NEARLY BEATEN."
+          },
+          {
+            "icon": "finisher",
+            "col": 1,
+            "text": "Down means out of the fight for now. If your friend is still up, you get up in the next break. If everyone is down, the run ends."
+          },
+          {
+            "icon": "plan",
+            "col": 1,
+            "text": "After each wave there is a ten-second break: WAVE 1 CLEARED, then the next wave."
+          },
+          {
+            "icon": "plan",
+            "col": 1,
+            "text": "If your friend is down at the end, you both still win."
+          }
+        ]
+      }
+    }
+  }
+}
