@@ -130,6 +130,11 @@ jobs:
         run: node tools/lint-horde-default-selftest.mjs
       - name: Pile-On default lint (a check or test script that starts a match names horde in its setup, or says why not; the ratchet only goes down)
         run: node tools/lint-horde-default.mjs
+      # The city-AI lint (docs/tools/city-ai-lint.md; ADR 0014, Game Design rulings 2026-12-18 section 1.1): nothing in sim/director may read a fighter's care, role or meters or the ground's lived-in count near a town, and the computer's input reads no swing target or shown list. Today's reads are the baseline (tools/city-ai.json) and only go down
+      - name: 'City-AI lint (self-test)'
+        run: node tools/lint-city-ai-selftest.mjs
+      - name: 'City-AI lint (no new read of care, role, the meters or the towns in sim/director, none of a swing or the shown list in the computer input; the ratchet only goes down)'
+        run: node tools/lint-city-ai.mjs
       # The version number and the changelog (docs/tools/changelog.md; A-TOOLS-07): the counter in tools/version.json and the changelog's top entry agree
       - name: Version tool self-test
         run: node tools/version-selftest.mjs

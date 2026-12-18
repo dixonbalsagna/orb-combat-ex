@@ -1,0 +1,56 @@
+{
+  "_about": "The city-AI lint baseline (tools/lint-city-ai.mjs, Tools, 2026-12-18; ADR 0014, Game Design rulings-2026-12-18.md section 1.1). `known`: for each sim/director file, how many unannotated reads of each kind (care, role, meters, towns, backdrop) it has TODAY. A count over it fails; a count under it only warns (take it out with --write). A read the switch makes unreachable, or one that is the same for every fighter, carries the comment `# city-ai: <why>` on its line or the line above instead of a baseline count. See docs/tools/city-ai-lint.md.",
+  "ownerFallbacks": {},
+  "known": {
+    "sim/director/ai.gd": {
+      "towns": 1
+    },
+    "sim/director/beam.gd": {
+      "meters": 3
+    },
+    "sim/director/beam_space.gd": {
+      "meters": 3
+    },
+    "sim/director/beamplay.gd": {
+      "meters": 2
+    },
+    "sim/director/brawl.gd": {
+      "care": 4,
+      "role": 5,
+      "towns": 3
+    },
+    "sim/director/data.gd": {
+      "towns": 1
+    },
+    "sim/director/exchange.gd": {
+      "towns": 1
+    },
+    "sim/director/grapple.gd": {
+      "towns": 1,
+      "care": 1
+    },
+    "sim/director/launch.gd": {
+      "care": 13,
+      "towns": 4,
+      "role": 3
+    },
+    "sim/director/location.gd": {
+      "towns": 3,
+      "meters": 2,
+      "care": 1
+    },
+    "sim/director/relief.gd": {
+      "care": 1
+    },
+    "sim/director/sigafter.gd": {
+      "care": 3,
+      "role": 1,
+      "towns": 1
+    },
+    "sim/director/swing.gd": {
+      "meters": 2,
+      "care": 2,
+      "towns": 2
+    }
+  }
+}
