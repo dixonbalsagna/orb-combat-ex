@@ -15,3 +15,10 @@
 - The turn-on-the-stick trial (Game Design's rulings 2026-12-15 §2.5) is withdrawn; nothing was built.
 - Game Design rules what decision 3 changes in today's game: the launch planner's personality term (the hero avoids populated areas, the villain seeks them), the hero's luring of fights out of the city, the city-push check, and pillar 5's wording in CLAUDE.md. Pillar 5's meters (the villain fed by destruction, the hero pressured by collateral) are not withdrawn by these words; whether they stay is part of that ruling.
 - Any sim change that follows moves duel hashes and goldens, so it lands behind a switch with its own gate.
+
+## Amendment (Orb, 2026-12-18, to the EP)
+
+5. **Pillar 5 leaves the fight.** The villain feeding on destruction and the hero pressured to protect the city are no longer part of the fights themselves: no in-fight meters, rewards or behaviour from destruction, scrap, civilians or cities. Emergent, physics-driven energy fights come first. The game doesn't aim at competitive-level balance.
+6. **They come back as campaign events.** The same ideas are reworked into emergent events and levels in the campaign mode when that work starts. Until then they are switched off in fights, not deleted.
+
+This replaces the earlier consequence that pillar 5's meters stay. Game Design's ruling lists what is switched off.
