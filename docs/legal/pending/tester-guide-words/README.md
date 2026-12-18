@@ -22,6 +22,14 @@ The menu calls it **Pile-On**, a placeholder of three (RL-378); Orb has not pick
    The old item 5 becomes item 6.
 4. The candidate's flash reading (gate G4) must then include the Pile-On clips.
 
+## The tester sheet when the guide goes Pile-On first (RL-409)
+
+Change these two together with QA's `tester-guide-pile-on-first` patch, and only then; if Pile-On is not in the package, leave the sheet alone.
+
+- **L2** (Legal's, in `docs/qa/tester-guide/sheet.md` and `docs/legal/tester-sheet-legal-rows.md`): "I chose **Pile-On** and, before any fight had been shown, read a flashing warning that says Reduce flashing cannot be turned off. (Do not choose **I understand, start** yet.)"
+- **L3** stays as it is: it names no mode.
+- **T3** (QA's row): "I chose **Pile-On**, saw the flashing warning, chose **I understand, start**, and a run began." (QA's call.)
+
 ## Not to add
 
 No words about playing over a home network or about network saving: a testers' package has no network in it. If that changes, it needs a new ruling first (RL-339).
