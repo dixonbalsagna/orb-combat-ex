@@ -108,7 +108,7 @@
         "boss": "whole"
       },
       "why": "The wreckage is already there, so it is free fuel.",
-      "line": "Lots of wreckage out here. Free fuel!",
+      "line": "Lots of wreckage out here. My kind of ground!",
       "legal": "Hunger on wreckage only; nothing puts a living person on his menu."
     },
     "PROTAGONIST": {
@@ -143,8 +143,8 @@
         "mid": "half",
         "boss": "whole"
       },
-      "why": "He drags it to the water so nobody's roof breaks.",
-      "line": "Keep it over the water. Nobody's roof breaks!"
+      "why": "He drags it to the water, where there is room to swing.",
+      "line": "Keep it over the water. More room to swing!"
     }
   },
   "fallbacks": {

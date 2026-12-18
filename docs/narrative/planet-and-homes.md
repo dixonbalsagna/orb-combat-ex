@@ -58,7 +58,7 @@ Each home is tied to the fighter's **power foundation**. The foundation depends 
 > "Our province, rat. Do mind the banners!"
 
 ## The Cyborg
-> "Smells like old steel. My favourite kind of lunch!"
+> "Smells like old steel. Smells like home!"
 
 **What it asks of others.** **World:** four fixed set-piece place classes with their names, placed on every seed in a suitable biome (coast, mountainside, plains, dry coast or desert), never inside a polar outpost. **Art:** a look for each (concept sheets, later). **Game Design:** whether a home is where a run begins as that fighter, and whether it appears as an opponent's ground (and in versus, as a stage option). **Legal:** no school, hospital or place of worship at any home; the Cyborg's yard feeds on wreckage and never on people; the Empress's guards stay in the 3v1.
 

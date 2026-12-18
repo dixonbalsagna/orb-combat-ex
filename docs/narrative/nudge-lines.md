@@ -44,9 +44,9 @@ Each fighter has lines for the classes his claim suits (water and open ground fo
 4. **Who is nudged:** the player's fighter only, or an AI fighter too (an AI fighter's line is free colour).
 5. **Where the class comes from:** the landmark list the picker already scores (`encounter.md`), mapped to my tags, so I do not invent classes the game cannot report.
 
-## 6. Twenty-eight drafts for Orb to mark (six a fighter, ten for the Cyborg)
+## 6. Twenty-four drafts for Orb to mark (six a fighter)
 
-Mark **x** to keep, **alt** to ask for another (I will write one), or type your own. The last row for each fighter (`own`) is a neutral line that reads as his own choice, with no landmark named. Lint run: 28 lines, 0 failing, no repeats of any approved line.
+Mark **x** to keep, **alt** to ask for another (I will write one), or type your own. The last row for each fighter (`own`) is a neutral line that reads as his own choice, with no landmark named. Lint run: 24 lines, 0 failing, no repeats of any approved line.
 
 | id | Fighter | He sees (class) | Line | Mark |
 |---|---|---|---|---|
@@ -65,24 +65,20 @@ Mark **x** to keep, **alt** to ask for another (I will write one), or type your 
 | NL-13 | Empress | `road` | A straight road, insect! Run along it while we watch! | |
 | NL-14 | Empress | `home` | Our own plains are near! Come and bleed on them! | |
 | NL-15 | Empress | `coast` | That long straight coast is perfect for our beam, clown! Gahaha! | |
-| NL-16 | Cyborg | `wreck` | Wreckage ahead! Scrap straight into the grille! | |
-| NL-17 | Cyborg | `hulls` | Smells like scrap that way! Race me to those hulls! | |
-| NL-18 | Cyborg | `wear` | Broken steel ahead! Straight into the chest furnace it goes! | |
-| NL-19 | Cyborg | `home` | My scrapyard's close! Plenty of rust to burn through! | |
+| NL-16 | Cyborg | `wreck` | Wreckage ahead! Race me there! | |
+| NL-17 | Cyborg | `hulls` | Rusted hulls ahead! Race me to them! | |
+| NL-18 | Cyborg | `wear` | Broken steel ahead! Let's see who gets there first! | |
+| NL-19 | Cyborg | `home` | My yard's close! Try to keep up! | |
 | NL-20 | Cyborg | `cranes` | Rusty cranes ahead! My chassis is already humming! | |
 | NL-21 | Protagonist | `own` | I'll take the long way round! Try to keep up! | |
 | NL-22 | Rival | `own` | I'll pick the ground this time. Follow me. | |
 | NL-23 | Empress | `own` | We choose the road, insect! Follow, if you dare! | |
 | NL-24 | Cyborg | `own` | Sensors say there's metal east. I'm heading that way! | |
-| NL-25 | Cyborg | `lab` | Sensors say there's a sealed lab that way! Prime parts! | |
-| NL-26 | Cyborg | `lab` | The southern ice lab's got better parts than any wreck! | |
-| NL-27 | Cyborg | `lab` | Clean circuits, buried deep! I'm taking the long way. | |
-| NL-28 | Cyborg | `lab` | Lab ahead! My chassis wants real components! | |
 
 **Trusted most:** NL-01, NL-07, NL-16. **Weakest:** NL-05 (the Protagonist's longest) and NL-15 (the beam tie is a stretch).
 **For Legal to read closely:** the Cyborg's NL-16 to NL-20 and NL-24 and the lab lines NL-25 to NL-28 (feeding on scrap and parts through the grille or chest, as Orb's city example is turned into wreckage), and "bleed on them" in NL-14.
 
-## 7. The Cyborg's components (Orb, 2026-10-31; templates only)
+## 7. The Cyborg's components (Orb, 2026-10-31; templates only; PARKED for the campaign, see section 8)
 
 Orb: Bolus should gather tech components from ruined skyscrapers, and better ones from labs around the world, including one in the far south, so he stays a real threat while seeking destruction. Orb writes the universe, so this page only says what it does for the lines.
 
@@ -90,3 +86,10 @@ Orb: Bolus should gather tech components from ruined skyscrapers, and better one
 - **A new class, `lab`:** a sealed place with better parts, the pull that makes him leave the nearest wreck. Four drafts (NL-25 to NL-28). The lines name a place and parts only, never anyone inside it, and use no reward word. **Legal's conditions (via the EP):** no people as the draw; no real station, nation, company or conspiracy story (no hidden base, no expedition legend), so the far-south lab is only ever "the southern ice lab", an in-world name, and no line or note here names a real place.
 - **The line is still the licence** (section 1): a `lab` nudge needs its line, like any other.
 - **Two questions for Orb, not answered here:** (1) The southern ice lab would take a polar outpost, and `opponent-grounds.md` keeps the poles free for a later fighter; which wins? (2) Does a lab tie into where Bolus comes from (his working title in `identity.md` is a bio-mech experiment)? I have invented nothing: the lines say "a lab" and "better parts", not whose or why.
+
+## 8. Pillar 5 (Orb, 18 December): what changed on this page
+
+Inside a fight, no line promises a meter, a reward or power from destruction, scrap or cities. So:
+- **NL-16 to NL-19 are rewritten** to only notice what is ahead and dare the opponent to reach it; the Cyborg no longer feeds on anything in them.
+- **The four lab lines (NL-25 to NL-28) and section 7's "components" idea are parked for the campaign.** They promised parts (power) from a place. They return when the campaign has events that give the Cyborg something to find. The four lines were: "Sensors say there's a sealed lab that way! Prime parts!", "The southern ice lab's got better parts than any wreck!", "Clean circuits, buried deep! I'm taking the long way.", "Lab ahead! My chassis wants real components!"
+- The nudge itself (a gentle turn toward a landmark) is a question for Game Design under the same pillar; the lines only name what is ahead.

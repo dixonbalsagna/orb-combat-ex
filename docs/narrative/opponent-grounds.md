@@ -56,7 +56,7 @@ A claim has five parts:
 - **Avoids:** an untouched city or town. He does not choose a place with people in it to feed on, and nothing about his ground puts a living person on his menu (Legal's condition).
 - **Size:** half; close in the yard; whole on the boss stage.
 - **Under the lore ideas:** **Furnace**, slag heaps and open furnaces. **Tide**, a coast where the tide leaves hulls. **Regard**, a closed arena nobody watches.
-- **Why the fight goes there:** the wreckage is already there, so it is free fuel. **His line:** "Lots of wreckage out here. Free fuel!" (6 words)
+- **Why the fight goes there:** the wreckage is already there, so it is free fuel. **His line:** "Lots of wreckage out here. My kind of ground!" (8 words)
 
 ### 2.4 The Protagonist (when he is the opponent): the shore, so the fight can leave the town
 
@@ -67,7 +67,7 @@ A claim has five parts:
 - **Avoids:** a dense city centre with no way out (nowhere to take it).
 - **Size:** close round Mendquay; half along a coast; whole is fine.
 - **Under the lore ideas:** **Furnace**, an old foundry on the quay. **Tide**, the pier where the tide runs through. **Regard**, a sparring yard the town watches.
-- **Why the fight goes there:** he drags it to the water so nobody's roof breaks. **His line:** "Keep it over the water. Nobody's roof breaks!" (8 words)
+- **Why the fight goes there:** he drags it to the water, where there is room to swing. **His line:** "Keep it over the water. More room to swing!" (8 words)
 
 ## 3. The cases the claims do not cover
 
@@ -92,10 +92,10 @@ The line is said at the start of the fight (the touch-down intro, `intro_lines`)
 > "Wide open ground, insect. Nowhere to hide!"
 
 ## The Cyborg
-> "Lots of wreckage out here. Free fuel!"
+> "Lots of wreckage out here. My kind of ground!"
 
 ## The Protagonist
-> "Keep it over the water. Nobody's roof breaks!"
+> "Keep it over the water. More room to swing!"
 
 ## 5. The heavy's full-charge hint
 

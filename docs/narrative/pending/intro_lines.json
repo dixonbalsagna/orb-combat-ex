@@ -19,14 +19,14 @@
       "place": "city"
     },
     {
-      "id": "intro.002",
+      "id": "intro.002", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "touchdown",
       "who": "rival",
       "text": "Nice skyline. Shame about it.",
       "place": "city"
     },
     {
-      "id": "intro.003",
+      "id": "intro.003", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "touchdown",
       "who": "protagonist",
       "text": "Small town. Let's take it somewhere empty.",
@@ -68,7 +68,7 @@
       "place": "ocean"
     },
     {
-      "id": "intro.009",
+      "id": "intro.009", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "touchdown",
       "who": "protagonist",
       "text": "No buildings for miles. Perfect! Let's go!",
@@ -224,7 +224,7 @@
       "history": "flattened_city"
     },
     {
-      "id": "intro.030",
+      "id": "intro.030", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "first_sight",
       "who": "protagonist",
       "text": "Let's keep the buildings standing today.",
@@ -296,7 +296,7 @@
       "history": "after_win"
     },
     {
-      "id": "intro.039",
+      "id": "intro.039", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "first_sight",
       "who": "rival",
       "text": "That city was in my way. So are you.",
@@ -304,7 +304,7 @@
       "history": "flattened_city"
     },
     {
-      "id": "intro.040",
+      "id": "intro.040", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "first_sight",
       "who": "rival",
       "text": "You broke a city? Finally, some nerve.",
@@ -427,7 +427,7 @@
       "pair": "s_after_win"
     },
     {
-      "id": "intro.055",
+      "id": "intro.055", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "staredown",
       "who": "protagonist",
       "text": "Let's keep it off the streets, okay?",
@@ -436,7 +436,7 @@
       "pair": "s_city"
     },
     {
-      "id": "intro.056",
+      "id": "intro.056", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "staredown",
       "who": "rival",
       "text": "Streets are where the fight is.",
@@ -481,7 +481,7 @@
       "pair": "s_night"
     },
     {
-      "id": "intro.061",
+      "id": "intro.061", "parked": "pillar 5 (2026-12-18): a line about cities or the fight's ground; returns with the campaign events",
       "phase": "staredown",
       "who": "protagonist",
       "text": "No more broken cities, okay? Deal?",

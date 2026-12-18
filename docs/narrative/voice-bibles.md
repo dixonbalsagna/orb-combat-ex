@@ -85,3 +85,13 @@ Orb approved the mid-combat master (`voice-lab/mid-combat-lines.md`, 322 lines, 
 **In the lint** (`docs/narrative/line-lint.py`, `line-lint.json`): R1 is now 4 to 15 words, with a CHECK under 6 words; R10 (new, in `--live` mode) fails a rotation keyword said by one fighter in two neighbouring beats; R6 (no second person) stays a CHECK for a human, since a machine cannot judge aim; the banned list is unchanged. Eight Orb-approved lines that break a rule are waived by line id (`orb_approved_waivers`): six run 16 or 17 words (either the limit moves to 17 or Orb trims them) and two Cyborg lines use waiter words Orb banned earlier ("menu", "appetizer"); the question is open with the EP.
 
 **Provenance of the master:** drafted by Claude, rewritten and tightened by Google Gemini, reviewed and approved by Orb on 2026-10-30; recorded per line in `pending/provenance_mc.json` (ai01; disclosed under Orb's AI rule).
+
+## 12. Pillar 5 (Orb, 18 December 2026; ADR 0014 amendment)
+
+Inside a fight no fighter's line, name or tip promises a meter, a reward or power from destruction, civilians, scrap or cities, and no fighter's behaviour depends on them. Those ideas return later as campaign events, so lines are **parked, not deleted**.
+
+- **The Protagonist's concern for people** (section 1, rule 2: "That tower's full of people! Fight me over here!") is a campaign line now, not a fight line. In a fight he is the grinning brawler who wants room to swing.
+- **The Cyborg's hunger** stays a hunger for fighters (comic, no depicted bite). **Wreckage and scrap are no longer a fuel in a fight:** a Cyborg line may notice wreckage and dare the opponent to reach it, but not promise power from it ("free fuel", "scrap into the grille", "parts").
+- **The Rival's witness** (he wants to be seen) is a voice habit and stays; it is not a meter or a crowd read (Game Design to confirm for Pride).
+- **The Witness branch** keeps its id; its player-facing words change (`pillar5-words.md`).
+- The list of lines changed or parked is in `pillar5-words.md`.

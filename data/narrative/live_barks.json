@@ -6153,28 +6153,6 @@
               ]
             },
             "_sheet_id": "MC-256"
-          },
-          {
-            "id": "mc.257",
-            "text": "Scrap metal for the furnace and fresh protein for the gut—best two-for-one deal in town!",
-            "source": "ai01_gemini_rewrite_orb_reviewed_mc",
-            "hw": 30,
-            "cues": [
-              {
-                "at": 0,
-                "gesture": "growl",
-                "intensity": 2
-              }
-            ],
-            "lint_exempt_orb_own": false,
-            "lint": {
-              "hard": [],
-              "check": [
-                "R2 no contraction",
-                "R6 not said to the opponent"
-              ]
-            },
-            "_sheet_id": "MC-257"
           }
         ]
       }
@@ -7612,7 +7590,8 @@
     "hw11.06": "Protagonist, a rival through a shop wall: needs a building-hit event the bark director does not read yet (see NEEDS).",
     "hw11.14": "Rival, slammed through a wall: the same.",
     "hw11.22": "Empress, thrown through a wall: the same.",
-    "hw11.10": "Rival, struck in the face and his glasses slip: needs the glasses' damage state event."
+    "hw11.10": "Rival, struck in the face and his glasses slip: needs the glasses' damage state event.",
+    "mc.257": "Cyborg, 'Scrap metal for the furnace and fresh protein for the gut...': promises power from scrap in a fight. Parked for the campaign (pillar 5, ADR 0014 amendment, 2026-12-18); the line is kept in docs/narrative/mid-combat-lines.md (MC-257)."
   },
   "reads": {
     "_about": "The numbers of the three reads that have no marked lines yet (docs/director/bark-reads.md). Each is read from the sim's events alone. low_health_swing: a blow lands from a fighter whose region is at min_stage or worse (2 is battered; hp isn't health since the wounds, and it sits under 20% for most of a match). exchange_break: a brawl ends for one of whys after at least min_ticks; either fighter may speak. after_chain: a fighter's next landed blow within within_ticks of his chain_end.",
