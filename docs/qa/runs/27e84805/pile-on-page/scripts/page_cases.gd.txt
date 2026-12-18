@@ -1,0 +1,151 @@
+# The cases and observers added to the smoke probe (docs/qa/runs/454c53c0/smoke/scripts/q_probe.gd, with the walk cases of docs/qa/runs/454c53c0/first-five-minutes/scripts/q_probe.gd) as an autoload of a scratch tree of main. Run with run_one.mjs <repo> <tree> <log> page_alone|page_two|page_both_down <limit s> <data folder holding page-chk>
+
+## What the page talks about, read each frame and from the drained cues. Read only.
+func _page_events(events: Array) -> void:
+	var S = _main.host.S
+	if S == null or not S.hordeOn:
+		return
+	for e in events:
+		if String(e.type) != "cue":
+			continue
+		var k: String = String(e.kind)
+		if k in ["horde_rest", "horde_wave", "horde_up", "horde_down", "horde_over", "horde_wind"]:
+			if k == "horde_wind" and String(e.source) != "behind":
+				continue
+			_evlog.append({"k": k, "tick": int(S.tick), "T": snappedf(float(S.T), 0.01), "actor": int(e.actor), "text": String(e.text), "src": String(e.source)})
+
+
+func _page_obs(d: float) -> void:
+	if _main == null or _ui == null or not _ready_match() or _cat() != "play":
+		return
+	var S = _main.host.S
+	if not S.hordeOn:
+		return
+	var ms: Array = _ui.hub.models
+	for i in range(mini(2, ms.size())):
+		var m = ms[i]
+		var st: int = int(m.horde_stage)
+		if st != int(_last_stage[i]):
+			_last_stage[i] = st
+			var word: String = "" if st < 2 else (UiData.t("state.worn") if st == 2 else UiData.t("state.brink"))
+			_stage_log.append({"seat": i, "stage": st, "plate_word": word, "T": snappedf(float(S.T), 0.01), "tick": int(S.tick), "hp": snappedf(float(S.fighters[i].hp), 1), "maxhp": snappedf(float(S.fighters[i].maxhp), 1)})
+		var tx: String = str(m.teach)
+		var hint: bool = tx == UiData.t("prompt.horde_behind_hint")
+		var key: String = str(i)
+		if hint and not _teach_track.has(key):
+			_teach_track[key] = {"seat": i, "ai": bool(m.ai), "text": tx, "start_T": snappedf(float(S.T), 0.01), "left0": snappedf(float(m.teach_left), 0.01), "secs": 0.0, "changed": false}
+		elif _teach_track.has(key):
+			var tr: Dictionary = _teach_track[key]
+			if hint and float(m.teach_left) > 0.0:
+				tr.secs = float(tr.secs) + d
+			else:
+				tr.secs = snappedf(float(tr.secs), 0.01)
+				tr.changed = str(m.teach) != ""
+				tr.ended_with = str(m.teach)
+				_teach_log.append(tr)
+				_teach_track.erase(key)
+	var bn: Dictionary = _ui.hub.banner if _ui.hub.banner is Dictionary else {}
+	var bt: String = str(bn.get("text", ""))
+	if bt != _last_banner:
+		_last_banner = bt
+		if bt != "":
+			_banner_log.append({"text": bt, "T": snappedf(float(S.T), 0.01), "tick": int(S.tick), "dur": bn.get("dur"), "cover": bn.get("cover")})
+
+
+func _page_report(tag: String) -> void:
+	var S = _main.host.S
+	print("Q page %s waves_in_data=%d" % [tag, int(UiData.horde_waves())])
+	print("Q page %s cues=%s" % [tag, JSON.stringify(_evlog)])
+	print("Q page %s plate_stage=%s" % [tag, JSON.stringify(_stage_log)])
+	print("Q page %s banners=%s" % [tag, JSON.stringify(_banner_log)])
+	var still: Array = []
+	for k in _teach_track:
+		still.append(_teach_track[k])
+	print("Q page %s behind_hints=%s still_showing=%s" % [tag, JSON.stringify(_teach_log), JSON.stringify(still)])
+	var warned: Array = [0, 0]
+	for c in _evlog:
+		if c.k == "horde_wind" and (c.text == "p1" or c.text == "P1"):
+			warned[0] += 1
+		elif c.k == "horde_wind" and (c.text == "p2" or c.text == "P2"):
+			warned[1] += 1
+	print("Q page %s warned_swings_from_behind p1=%d p2=%d" % [tag, warned[0], warned[1]])
+	print("Q page %s end: over=%d wave=%d head='%s' line='%s' hp=%s seat_phases=%s downs=%s" % [tag, int(S.horde.over), int(S.horde.wave), str(_ui.hub.horde_head()), str(_ui.hub.horde_line()), str([snappedf(S.fighters[0].hp, 1), snappedf(S.fighters[1].hp, 1)]), str([S.fighters[0].hd.phase, S.fighters[1].hd.phase]), str([S.fighters[0].hd.downs, S.fighters[1].hd.downs])])
+	var humans: Array = []
+	for m in _ui.hub.models.slice(0, 2):
+		humans.append(not bool(m.ai))
+	print("Q page %s seats_human=%s horde_data: rest_ticks=%s backBody=%s waves=%s" % [tag, str(humans), str(SimHorde.data().rest.ticks), str(SimHorde.data().down.backBody), str(SimHorde.data().waves.size())])
+
+
+## One player alone: the bot plays waves 1 and 2, then the player stops defending and stands still until the pack puts it down: the plate's words on the way, the run's end.
+func _case_page_alone() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_give_pad_one()
+	_bots = [0]
+	var how: String = await _play_to_end(400.0, 3)
+	print("Q page alone: bot done at %s (%s)" % [_where(), how])
+	_bots_off()
+	var t0: int = Time.get_ticks_msec()
+	while not _ended() and Time.get_ticks_msec() - t0 < 2400000:
+		await get_tree().process_frame
+	await _frames(120)
+	_page_report("alone")
+	_result("alone", "ended" if _ended() else "cap")
+	_finish(0)
+
+
+## Two players: the bots play, player two is put down (the sim's own down call) in wave 2 with player one up, and must be up at the break; then on to the end of wave 8.
+func _case_page_two() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_give_pad_one()
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q page two joined=%s humans=%d" % [str(joined), int(_ui._humans())])
+	if not joined:
+		return _finish(1)
+	_bots = [0, 1]
+	var S = _main.host.S
+	var downed: bool = false
+	var w2_tick: int = -1
+	var t0: int = Time.get_ticks_msec()
+	while not _ended() and Time.get_ticks_msec() - t0 < 900000:
+		await get_tree().process_frame
+		if not _ready_match():
+			continue
+		S = _main.host.S
+		if int(S.horde.wave) == 2 and w2_tick < 0:
+			w2_tick = int(S.tick)
+		if w2_tick >= 0 and not downed and int(S.tick) - w2_tick >= 300 and S.fighters[0].hd.phase != 7:
+			downed = true
+			DirHorde._down(S, S.fighters[1])
+			print("Q page two: player two put down in wave 2 at tick %d (phase %d), player one phase %d" % [int(S.tick), int(S.fighters[1].hd.phase), int(S.fighters[0].hd.phase)])
+	await _frames(120)
+	_page_report("two")
+	_result("two", "ended" if _ended() else "cap")
+	_finish(0)
+
+
+## Two players, both stop defending from the first wave: the pack puts both down, the run ends.
+func _case_page_both_down() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_give_pad_one()
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q page both joined=%s humans=%d" % [str(joined), int(_ui._humans())])
+	_bots_off()
+	var t0: int = Time.get_ticks_msec()
+	while not _ended() and Time.get_ticks_msec() - t0 < 2400000:
+		await get_tree().process_frame
+	await _frames(120)
+	_page_report("both_down")
+	_result("both_down", "ended" if _ended() else "cap")
+	_finish(0)
+
