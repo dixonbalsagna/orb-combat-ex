@@ -119,7 +119,7 @@ This merges Narrative's character pitches (`docs/narrative/world-abilities.md`) 
 | | **Shelter Ridge** (Narrative) | Land | A stone wall rises between the fight and the nearest town. That town takes no collateral for the rest of the match, and the wall is a strong sight blocker. The rival can only take the fight to another town |
 | | **Heat Wave** (Game Design) | Climate | His blood heats the world. The sea partly boils into fog banks (sight blockers), and his heat cools half as fast. More power, and more of his own internal wear. It fits his heat-track transformation |
 | **Anti-hero** | **The Dais** (Narrative) | Land | Terraced steps rise, and he stands on the top. The fighter higher on the Dais gets +0.05 on outcome rolls: height is rank. The rival must take the high ground from him |
-| | **The Gallery** (Narrative) | Structure | Empty stone seats ring the fight, because he needs a witness. Inside it the mood gains ×1.5, and his Pride gains and losses ×1.5: dominance is witnessed, and so is humiliation. It cuts both ways |
+| | **The Gallery** (Narrative) | Structure | Empty stone seats ring the fight, because he needs a witness. Inside it the mood gains ×1.5, and his Pride gains and losses ×1.5: dominance is witnessed, and so is humiliation. It cuts both ways *(18 December: off in fights under `plain_fight`, since a structure feeds no meter; held for the campaign's events, rulings-2026-12-18 §1.)* |
 | | **The Mirror** (Narrative) | Water | He freezes the sea into a flat sheet of ice. There is no underwater slowdown and no skipping, and slides go ×1.5 further on the ice, making huge knockback skids. A duelling floor that suits his fast shed forms |
 | **Empress** | **Golden Hour** (Narrative) | Sky and light | She stops the sun low and gold. Long shadows break lock more easily for everyone, and her Wrath gains +25%, because she looks her best |
 | | **The Palace** (Narrative) | Structure | A symmetrical palace complex rises, uninhabited. In its grounds her Encore guard hit +25% and her guard's tag-ins are faster. It is also a huge brunt and chain set piece with no casualties |
@@ -249,7 +249,7 @@ This is one list per fighter. It merges §8 with Narrative's `docs/narrative/wor
 
 | Idea | Source | Mechanic |
 | :--- | :--- | :--- |
-| **Obelisk of Names** | Narrative | While the obelisk stands, his Pride can't fall below 40. It can be destroyed as a heavy set piece, and if it falls his Pride drops by 20: a witness that can be turned against him |
+| **Obelisk of Names** | Narrative | While the obelisk stands, his Pride can't fall below 40. It can be destroyed as a heavy set piece, and if it falls his Pride drops by 20: a witness that can be turned against him *(18 December: off in fights under `plain_fight`, since a structure feeds no meter; held for the campaign's events, rulings-2026-12-18 §1.)* |
 | **The Long Silence** | Narrative | The world goes still: clouds stop drifting, no new dust or smoke clouds form (no lock breaks from dust), and the mood stops decaying, so tension holds |
 | **The Circle** | Narrative | A circular chasm rings the fight, about 4,000 units across. Crossing it costs 20 ki (the world still wraps; leaving is only punished), bodies launched into it take a fall, and the ESCAPE slip chance is −0.15 inside |
 | **The Watch Fire** | Narrative | A bonfire the whole world can see: every moment counts as witnessed (Pride gains and humblings ×1.5), and the ridge burns as a hazard |
