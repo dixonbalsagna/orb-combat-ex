@@ -1,0 +1,58 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 0fc3b6b68..c7e241199 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -249,11 +249,18 @@ const LOG_TYPES: Array = ["launch", "crater", "building_fall", "ko", "exchange_e
+ 
+ 
+ var _ev_buf: Array = []
++var _swf_on: int = -1
++var _swf_buf: Array = []
++var _swf_hd = null
+ var _ev_hooked: bool = false
+ 
+ 
+ ## The host drains the tick's events and then clears them (SimHost.drained, before the clear): the hook listens there and keeps the types a clip is cut around.
+ func _on_drained(events: Array, _lines) -> void:
++	if _swf_on == 1:
++		for l in _lines:
++			if str(l.tag).begins_with("SWING"):
++				_swf_buf.append([main.host.ticks, str(l.tag), str(l.sub)])
+ 	for e in events:
+ 		if LOG_TYPES.has(e.type):
+ 			_ev_buf.append([int(e.tick), e.type, str(e.kind), snappedf(e.x, 1.0)])
+@@ -320,6 +327,7 @@ func step() -> void:
+ 	main.frame(SimConst.DT)
+ 	steps += 1
+ 	_log_events(host)
++	_swf_step(host)
+ 	if main.film_cam.is_valid():
+ 		_probe_shown(host)
+ 	if steps == 1:   # what main.frame copied from the option on the first tick: the register's flag and the look's, which capture-web.mjs checks against the clip's mode
+@@ -1034,3 +1042,26 @@ func _pad_intent(S: SimState, p: PadMix, t: int) -> SimIntent:
+ 		else:
+ 			i.sig = true
+ 	return i
++
++
++## SCRATCH probe (swfeed=1): the swing feed and the view's heading change each drawn tick. Read only.
++func _swf_step(host: SimHost) -> void:
++	if _swf_on < 0:
++		_swf_on = 1 if _page_flag("swfeed") else 0
++	if _swf_on != 1:
++		return
++	var tg = main.pane._tiles if main.pane != null else null
++	var dm: int = 0
++	if tg != null:
++		var hd: Vector3 = tg._hd
++		var pv: Vector3 = tg._pv
++		if _swf_hd != null:
++			var h0: Vector3 = _swf_hd
++			h0 = (h0 - pv * h0.dot(pv)).normalized()
++			dm = int(round(rad_to_deg(atan2(h0.cross(hd).dot(pv), h0.dot(hd))) * 1000.0))
++		_swf_hd = hd
++	var act: int = 1 if host.S.swing.active else 0
++	JavaScriptBridge.eval("(window.__swh = window.__swh || []).push([%d, %d, %d]);" % [host.ticks, dm, act], true)
++	if not _swf_buf.is_empty():
++		JavaScriptBridge.eval("(window.__swf = window.__swf || []).push(...%s);" % JSON.stringify(_swf_buf), true)
++		_swf_buf.clear()
