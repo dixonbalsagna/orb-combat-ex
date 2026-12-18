@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-ground-depth",
+  "title": "render.ground-depth/1",
+  "description": "data/render/ground-depth.json: Rendering's numbers for depth on healthy ground (ground B, G2; RenderGroundDepth; docs/rendering/ground-b-plan.md), from Art's targets (docs/art/ground-depth.md). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "octaveStart", "jitter", "seamMinPx", "seamShade", "slope", "biomes", "byPalette"],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "biome": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["cellUnits", "xFactor", "base", "patches"],
+      "properties": {
+        "cellUnits": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "xFactor": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "base": { "$ref": "#/$defs/hex" },
+        "patches": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [{ "$ref": "#/$defs/hex" }, { "type": "number", "minimum": 0, "maximum": 1 }]
+          }
+        },
+        "byRow": { "type": "boolean" }
+      }
+    }
+  },
+  "properties": {
+    "schema": { "const": "render.ground-depth/1" },
+    "octaveBy": { "enum": ["pixels", "distance"] },
+    "cellMinPx": { "type": "number", "exclusiveMinimum": 0, "maximum": 400 },
+    "octaveStart": { "type": "number", "exclusiveMinimum": 0 },
+    "jitter": { "type": "number", "minimum": 0, "maximum": 0.45 },
+    "rowShift": { "type": "number", "minimum": 0, "maximum": 1 },
+    "seamMinPx": { "type": "number", "minimum": 0 },
+    "seamShade": { "type": "number", "minimum": 0, "maximum": 1 },
+    "patchMix": { "type": "number", "minimum": 0, "maximum": 1 },
+    "patchMixSlope": { "type": "number", "minimum": 0, "maximum": 1 },
+    "neighbourMaxL": { "type": "number", "minimum": 0, "maximum": 100 },
+    "slope": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["light", "litAbove", "shadeBelow"],
+      "properties": {
+        "light": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": -1, "maximum": 1 } },
+        "litAbove": { "type": "number", "minimum": -1, "maximum": 1 },
+        "shadeBelow": { "type": "number", "minimum": -1, "maximum": 1 }
+      }
+    },
+    "biomes": {
+      "type": "object",
+      "patternProperties": { "^_": {}, "^[a-z_]+$": { "$ref": "#/$defs/biome" } },
+      "additionalProperties": false
+    },
+    "byPalette": {
+      "type": "object",
+      "patternProperties": { "^_": {}, "^[a-z_]+$": { "type": "string" } },
+      "additionalProperties": false
+    }
+  }
+}

@@ -318638,6 +318638,54 @@
       }
     },
     {
+      "id": "render-ground-depth-slope-required",
+      "schema": "render-ground-depth.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/slope"
+          ],
+          "file": "data/render/ground-depth.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-ground-depth-unknown-key",
+      "schema": "render-ground-depth.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/ground-depth.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-ground-depth-jitter-over",
+      "schema": "render-ground-depth.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/jitter": 0.6
+          },
+          "file": "data/render/ground-depth.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/jitter"
+      }
+    },
+    {
       "id": "camera-swing-peakrate-required",
       "schema": "camera-swing.schema.json",
       "mutate": [

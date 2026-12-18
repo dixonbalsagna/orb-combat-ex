@@ -90,6 +90,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
 #ifdef TILE_GROUND
 #include "res://render/shaders/tile_vertex.gdshaderinc"
 #include "res://render/shaders/ground_marks.gdshaderinc"
+#include "res://render/shaders/ground_depth.gdshaderinc"
 #else
 void vertex() {
 	int i = int(UV.x + 0.5) % nc;
@@ -182,6 +183,14 @@ void fragment() {
 	vec3 nrm = normalize(vec3(-v_grad.x, 1.0, -v_grad.y));
 	float lt = dot(nrm, sun_dir) - sun_dir.y;
 	int tone = lt > facet_slope ? 0 : (lt < -facet_slope ? 2 : 1);
+#ifdef TILE_GROUND
+	if (gd_on > 0) {
+		float gd_f = dot(nrm, gd_light);   // G2a, Art's cue 2: the facing against one planet-fixed light, in three flat steps
+		tone = gd_f > gd_slope.x ? 0 : (gd_f < gd_slope.y ? 2 : 1);
+	}
+	vec3 gd_place = gd_on > 0 ? gm_place(normalize(v_q)) : vec3(0.0);
+	vec2 gd_fw = max(fwidth(gd_place.xy), vec2(1.0e-4));   // before any branch: derivatives need every pixel of the quad
+#endif
 	// The border zone (ground_field.gd zone_rows), read for this pixel's own column: the biomes either side (palette ids;
 	// its own both sides outside one) and its place across the zone, stepped in five hard bands. Read here, not passed
 	// from the vertices: a flat varying costs the old GPUs a rewrite of every draw's index buffer (ANGLE's D3D11), and a
@@ -224,6 +233,12 @@ void fragment() {
 		float ln = (1.0 - smoothstep(0.0, fw * 1.2, abs(fract(sb + 0.5) - 0.5))) * (1.0 - smoothstep(0.12, 0.3, fw));   // none where the lines would crowd closer than a few pixels
 		c = mix(c, c * 0.62, ln);
 	}
+#ifdef TILE_GROUND
+	if (gd_on > 0 && v_s < 0.5) {
+		vec3 gd_top = mix(mix(biome_tone(v_ba, 0), biome_tone(v_bb, 0), zf), mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf), rs);
+		c = gd_pattern(c, zf < 0.5 ? v_ba : v_bb, gd_place, gd_fw, length(v_view.xz), gd_top, tone != 1);   // G2a, Art's cue 1: the healthy ground's pattern
+	}
+#endif
 	c *= mix(depth_step.x, depth_step.y, floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5);   // the band's value by depth, in three hard steps
 	// The contrast knobs' measure: the world's light on luminance (a cap after it, as a cap before it), and the biome's own mid tone here.
 	float calm_l = max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05);

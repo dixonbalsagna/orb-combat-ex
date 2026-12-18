@@ -1,0 +1,412 @@
+diff --git a/data/render/ground-depth.json b/data/render/ground-depth.json
+new file mode 100644
+index 0000000..4b7f8a9
+--- /dev/null
++++ b/data/render/ground-depth.json
+@@ -0,0 +1,45 @@
++{
++  "schema": "render.ground-depth/1",
++  "_about": "Rendering's numbers for depth on healthy ground (ground B, G2; docs/rendering/ground-b-plan.md), from Art's targets (docs/art/ground-depth.md; art/concepts/ground-depth/numbers.json, 2026-12-18). Read by RenderGroundDepth at boot; the tile ground draws them only with RenderLook.GROUND_DEPTH or the page word gdepth. A pattern of one fixed real size per kind of land, keyed to the planet (the place chart, ground_marks.gdshaderinc): cells cellUnits deep and cellUnits x xFactor along their rows, one octave up (twice the size) where it would be under cellMinPx pixels across on screen (octaveBy pixels: a cell is cellMinPx to twice that wide, on a slope facing the camera as on flat ground), or for each doubling of the ground distance past octaveStart units from under the camera (octaveBy distance, Art's rule as drawn, which on a steep slope facing the camera draws cells 3 to 4 times wider than on the flat). Rows stay level (Art's second round). Each row is moved sideways as a whole by up to rowShift of a cell, by a hash of the row, so joints don't line up row to row; and each corner of a cell is moved along its row by up to jitter of a cell (the same for the two cells of the row beside it). A cell takes one of its patches' tones by its own hash (the share of cells), else the ground's own (byRow: the rows take the base and then each patch in turn, as ripples, not by hash); a patch's tone is the base mixed patchMix of the way toward the patch's colour (patchMixSlope on a lit or shaded slope step: Art's rulings on the first G2a stills, about 6 to 8 L* and about 4), drawn as its colour over the biome's base so the world's light and the hour still act on it; no two cells that share an edge differ by more than neighbourMaxL in L* (where two would, the one with the higher hash keeps the base; by row, the patches are scaled down until neighbouring rows keep to it). seams: a line seamShade of the cell's tone, only where a cell is seamMinPx wide or more on screen. slope: the ground's facing against light (planet-fixed, the same light as the slope shading everywhere), above litAbove its lit tone, below shadeBelow its shade, between its mid (flat ground scores about 0.81). byPalette: which of Art's six a palette column (RenderBiomeLook) takes; a column not named takes none.",
++  "octaveBy": "pixels",
++  "cellMinPx": 34,
++  "octaveStart": 600,
++  "jitter": 0.34,
++  "rowShift": 1,
++  "seamMinPx": 7,
++  "seamShade": 0.9,
++  "patchMix": 0.55,
++  "patchMixSlope": 0.35,
++  "neighbourMaxL": 8,
++  "slope": {
++    "light": [-0.51, 0.81, 0.3],
++    "litAbove": 0.93,
++    "shadeBelow": 0.68
++  },
++  "biomes": {
++    "plains": { "cellUnits": 60, "xFactor": 1, "base": "#70a246", "patches": [["#8abd50", 0.22], ["#4e7c36", 0.18], ["#86b04c", 0.08]] },
++    "desert": { "cellUnits": 44, "xFactor": 2.8, "base": "#d8b868", "patches": [["#ecd28c", 0], ["#c4a456", 0]], "byRow": true },
++    "forest": { "cellUnits": 54, "xFactor": 1, "base": "#487a38", "patches": [["#335a2a", 0.3], ["#4e3a28", 0.14], ["#5e9446", 0.12]] },
++    "mountains": { "cellUnits": 64, "xFactor": 1, "base": "#7e786c", "patches": [["#aea28a", 0.2], ["#524e46", 0.18]] },
++    "tundra": { "cellUnits": 58, "xFactor": 1, "base": "#738868", "patches": [["#e4ecf0", 0.32], ["#5a5448", 0.1], ["#7a9a59", 0.1]] },
++    "city": { "cellUnits": 90, "xFactor": 1, "base": "#767a88", "patches": [["#6c7080", 0.2], ["#80849a", 0.2]] }
++  },
++  "byPalette": {
++    "plains": "plains",
++    "savanna": "plains",
++    "desert": "desert",
++    "beach": "desert",
++    "forest": "forest",
++    "jungle": "forest",
++    "wetland": "forest",
++    "mountains": "mountains",
++    "highland": "mountains",
++    "volcanic": "mountains",
++    "tundra": "tundra",
++    "taiga": "tundra",
++    "ice_sheet": "tundra",
++    "sea_ice": "tundra",
++    "city": "city",
++    "village": "city"
++  }
++}
+diff --git a/render/core/ground_depth.gd b/render/core/ground_depth.gd
+new file mode 100644
+index 0000000..ba77175
+--- /dev/null
++++ b/render/core/ground_depth.gd
+@@ -0,0 +1,113 @@
++class_name RenderGroundDepth
++extends RefCounted
++## Ground B, G2a (docs/rendering/ground-b-plan.md): depth on healthy ground, Art's cues 1 and 2 (docs/art/ground-depth.md), from Rendering's
++## data (data/render/ground-depth.json). The tile ground's pixels draw it (ground_depth.gdshaderinc) only with RenderLook.GROUND_DEPTH or the
++## page word gdepth. This builds what they read: a row per palette column (RenderBiomeLook, COUNT of them), four texels, 32-bit floats:
++##   0: the cell's depth in units, its width over its depth, 1 (the column has a pattern; 0: none), 1 when its patches go by row
++##   1 to 3: a patch's colour over the base (linear light, per channel), and the share of cells up to and including it (cumulative)
++##   4: the base itself (linear light): a patch is never drawn brighter than its own colour or the ground's lit tone there
++##   5: each patch's L* over the base at patchMix (patches 1 to 3), for the neighbour rule
++## and the numbers the shader takes as uniforms (uniforms()).
++
++const PATH: String = "res://data/render/ground-depth.json"
++const W: int = 6
++
++static var on: bool = RenderLook.GROUND_DEPTH   # --gdepth, ?gdepth=1 on a local page
++static var dbg: int = 0   # a developer's look (--gdepthdbg=1: each corner's jitter as grey); never in Orb's builds
++static var _data: Dictionary = {}
++static var _tex: ImageTexture = null
++
++
++## The data, read once (an empty Dictionary when the file is missing or broken: the switch then draws nothing).
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var t: String = FileAccess.get_file_as_string(PATH)
++		var d = JSON.parse_string(t) if t != "" else null
++		_data = d if d is Dictionary else {}
++	return _data
++
++
++## L* (CIE) of a linear colour.
++static func lstar(c: Color) -> float:
++	var y: float = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
++	return 116.0 * pow(y, 1.0 / 3.0) - 16.0 if y > 0.008856 else 903.3 * y
++
++
++## A colour's linear light.
++static func lin(hex: String) -> Color:
++	return Color(hex).srgb_to_linear()
++
++
++## The table, made once.
++static func texture() -> ImageTexture:
++	if _tex != null:
++		return _tex
++	var d: Dictionary = data()
++	var rows := PackedFloat32Array()
++	rows.resize(W * 4 * RenderBiomeLook.COUNT)
++	rows.fill(0.0)
++	var by: Dictionary = d.get("byPalette", {})
++	var bio: Dictionary = d.get("biomes", {})
++	for k in range(RenderBiomeLook.COUNT):
++		var nm: String = RenderBiomeLook.name_of(k)
++		var b = bio.get(str(by.get(nm, "")), null)
++		if not (b is Dictionary):
++			continue
++		var o: int = k * W * 4
++		rows[o] = float(b.get("cellUnits", 0.0))
++		rows[o + 1] = float(b.get("xFactor", 1.0))
++		rows[o + 2] = 1.0
++		rows[o + 3] = 1.0 if bool(b.get("byRow", false)) else 0.0
++		var base: Color = lin(str(b.get("base", "#808080")))
++		rows[o + 16] = base.r
++		rows[o + 17] = base.g
++		rows[o + 18] = base.b
++		var share: float = 0.0
++		var ps: Array = b.get("patches", [])
++		var mixk: float = float(d.get("patchMix", 1.0))
++		var lb: float = lstar(base)
++		var dl: Array = [0.0, 0.0, 0.0]
++		for p in range(3):
++			if p < ps.size():
++				dl[p] = lstar(base.lerp(lin(str(ps[p][0])), mixk)) - lb
++		var fit: float = 1.0
++		if bool(b.get("byRow", false)):   # by row: the base, then each patch, row after row; neighbouring rows keep within neighbourMaxL
++			var worst: float = maxf(absf(dl[0]), maxf(absf(dl[1]), absf(float(dl[0]) - float(dl[1]))))
++			if worst > float(d.get("neighbourMaxL", 1.0e9)):
++				fit = float(d.get("neighbourMaxL", 1.0e9)) / worst
++		for p in range(3):
++			var q: int = o + (p + 1) * 4
++			if p < ps.size():
++				var pc: Color = lin(str(ps[p][0]))
++				share += float(ps[p][1])
++				rows[q] = pc.r / maxf(base.r, 1.0e-4)
++				rows[q + 1] = pc.g / maxf(base.g, 1.0e-4)
++				rows[q + 2] = pc.b / maxf(base.b, 1.0e-4)
++			else:
++				rows[q] = 1.0
++				rows[q + 1] = 1.0
++				rows[q + 2] = 1.0
++			rows[q + 3] = share
++			rows[o + 20 + p] = float(dl[p]) * fit
++		rows[o + 23] = fit
++	var img := Image.create_from_data(W, RenderBiomeLook.COUNT, false, Image.FORMAT_RGBAF, rows.to_byte_array())
++	_tex = ImageTexture.create_from_image(img)
++	return _tex
++
++
++## The shader's uniforms, by name.
++static func uniforms() -> Dictionary:
++	var d: Dictionary = data()
++	var sl: Dictionary = d.get("slope", {})
++	var lv: Array = sl.get("light", [-0.5, 0.8, 0.3])
++	return {
++		"gd_on": 1 if on and not d.is_empty() else 0,
++		"gd_tex": texture(),
++		"gd_k": Vector4(float(d.get("octaveStart", 600.0)), float(d.get("jitter", 0.0)), float(d.get("seamMinPx", 7.0)), float(d.get("seamShade", 1.0))),
++		"gd_oct": Vector2(1.0 if str(d.get("octaveBy", "distance")) == "pixels" else 0.0, float(d.get("cellMinPx", 34.0))),
++		"gd_row": float(d.get("rowShift", 0.0)),
++		"gd_mix": Vector3(float(d.get("patchMix", 1.0)), float(d.get("patchMixSlope", 1.0)), float(d.get("neighbourMaxL", 1.0e9))),
++		"gd_dbg": dbg,
++		"gd_light": Vector3(float(lv[0]), float(lv[1]), float(lv[2])).normalized(),
++		"gd_slope": Vector2(float(sl.get("litAbove", 2.0)), float(sl.get("shadeBelow", -2.0))),
++	}
+diff --git a/render/core/ground_depth.gd.uid b/render/core/ground_depth.gd.uid
+new file mode 100644
+index 0000000..5f5cc59
+--- /dev/null
++++ b/render/core/ground_depth.gd.uid
+@@ -0,0 +1 @@
++uid://h4hd5m1v6r01
+diff --git a/render/core/look.gd b/render/core/look.gd
+index f275824..be08dbe 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -704,6 +704,9 @@ const CRACK_PLANET: bool = false
+ const GROUND_MARKS: bool = false
+ const GROUND_MARKS_MAX: int = 64
+ const GROUND_MARKS_MAX_WEB: int = 32
++## GROUND_DEPTH (ground B, G2; gdepth): depth on healthy ground, Art's cues from data/render/ground-depth.json (RenderGroundDepth,
++## ground_depth.gdshaderinc): a fixed-size pattern per kind of land keyed to the planet, and the slope in three steps against one light.
++const GROUND_DEPTH: bool = false
+ const PLANET_LINE_KEEP: float = 0.45
+ ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
+ ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
+diff --git a/render/core/main.gd b/render/core/main.gd
+index f40e714..cd861a3 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -303,6 +303,8 @@ func _ready() -> void:
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
+ 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
++	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2
++	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+ 	host.stepped_start = not manual and not args.has("syncstart") and not args.has("flashcap")   # the match starts in pieces, the loading screen between them (docs/architecture/match-start.md); a tool's main starts it whole
+@@ -1918,8 +1920,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index ba58511..29be381 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -544,6 +544,10 @@ func _make_tiles() -> void:
+ 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
+ 		mat.set_shader_parameter("gm_tex", marks.tex)
+ 		mat.set_shader_parameter("gm_view", gm_view)
++	if RenderGroundDepth.on:
++		var gu: Dictionary = RenderGroundDepth.uniforms()
++		for k in gu:
++			mat.set_shader_parameter(k, gu[k])
+ 	water_mat = ShaderMaterial.new()
+ 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
+ 	_copy_to(water_mat, pane.planet._water_mat)
+diff --git a/render/shaders/ground_depth.gdshaderinc b/render/shaders/ground_depth.gdshaderinc
+new file mode 100644
+index 0000000..951e84b
+--- /dev/null
++++ b/render/shaders/ground_depth.gdshaderinc
+@@ -0,0 +1,129 @@
++// Ground B, G2a (docs/rendering/ground-b-plan.md): depth on healthy ground, Art's cues 1 and 2 (docs/art/ground-depth.md), from
++// data/render/ground-depth.json (RenderGroundDepth). Off unless gd_on (RenderLook.GROUND_DEPTH, page word gdepth).
++// 1. A pattern of one fixed real size per kind of land, keyed to the planet by the place chart (gm_place): cells shrink and squash with
++//    distance and their edges converge, which is what tells the eye the ground's angle. An octave up (twice the size) for each doubling of
++//    the ground distance past gd_k.x, so a cell stays about 34 to 67 pixels across and never turns to dust.
++// 2. The ground's facing against one planet-fixed light, in three flat steps (the fragment's tone, terrain.gdshaderinc).
++#ifndef GROUND_DEPTH
++#define GROUND_DEPTH
++
++uniform sampler2D gd_tex : filter_nearest, repeat_disable;   // RenderGroundDepth.texture(): a row per palette column
++uniform int gd_on = 0;
++uniform vec4 gd_k = vec4(600.0, 0.26, 7.0, 0.9);   // the octave's start (units), the corners' jitter (of a cell), seams from this many px, the seam's shade
++uniform vec3 gd_light = vec3(-0.5, 0.8, 0.3);       // the planet-fixed light, unit length, in the land's frame (x along the line, z toward the viewer)
++uniform vec2 gd_slope = vec2(0.93, 0.68);           // facing above .x: lit; below .y: shade
++uniform vec3 gd_mix = vec3(1.0, 1.0, 1.0e9);         // a patch's share toward its colour; on a lit or shaded slope step; the most two touching cells differ (L*)
++uniform float gd_row = 0.0;                         // a whole row's sideways shift, up to this share of a cell, by a hash of the row
++uniform int gd_dbg = 0;                             // a developer's look (page word gdepthdbg): each corner's jitter as grey
++uniform vec2 gd_oct = vec2(0.0, 34.0);             // .x 1: the octave by the cell's size on screen, at least .y px across; 0: by the ground distance (gd_k.x)
++
++// A cell's patch, 0 (the base) to 3, and its hash: by its own hash against the patches' shares, or by its row in turn.
++int gd_patch_of(int ci, int j, int face, uint salt, int pid, bool by_row, out float u) {
++	u = gm_u01(gm_hash(ivec3(ci, j, face), salt + 81u));
++	if (by_row) {
++		return j - 3 * int(floor(float(j) / 3.0));
++	}
++	for (int p = 1; p <= 3; p++) {
++		if (u < texelFetch(gd_tex, ivec2(p, pid), 0).w) {
++			return p;
++		}
++	}
++	return 0;
++}
++
++// A patch's L* over the base (texel 5), 0 for the base.
++float gd_dl(int p, int pid) {
++	vec4 t5 = texelFetch(gd_tex, ivec2(5, pid), 0);
++	return p == 1 ? t5.x : (p == 2 ? t5.y : (p == 3 ? t5.z : 0.0));
++}
++
++// Whether a cell with patch L* dl and hash u yields to its neighbour (nx, ny): the neighbour has a patch more than gd_mix.z away and a lower hash.
++bool gd_yields(int nx, int ny, int face, uint salt, int pid, float dl, float u) {
++	float un;
++	int pn = gd_patch_of(nx, ny, face, salt, pid, false, un);
++	return pn > 0 && abs(dl - gd_dl(pn, pid)) > gd_mix.z && un < u;
++}
++
++// A shared corner's move along its row, -1 to 1: one hash for the corner, so both cells beside it agree.
++float gd_jit(int k, int j, int face, uint salt) {
++	return gm_u01(gm_hash(ivec3(k, j, face), salt)) * 2.0 - 1.0;
++}
++
++// The edge between cell k-1 and cell k of row j, at ty (0 to 1) across the row, in cells: its foot and its head each moved along the row by
++// their own corner's hash (a row's corners are its own: the row beside it is shifted).
++float gd_edge(int k, int j, float ty, int face, uint salt) {
++	return float(k) + gd_k.y * mix(gd_jit(k, 2 * j, face, salt), gd_jit(k, 2 * j + 1, face, salt), ty);
++}
++
++// Row j's sideways shift, in cells: 0 to gd_row, by a hash of the row.
++float gd_shift(int j, int face, uint salt) {
++	return gd_row * gm_u01(gm_hash(ivec3(-7, j, face), salt + 29u));
++}
++
++// The healthy ground's pattern (cue 1): c's tone in the cell this place falls in, and its seams. pid: the palette column; place: gm_place's;
++// fw: fwidth of place.xy, taken before any branch; zd: the ground distance from under the camera, in units; top: the ground's lit tone
++// here (a patch on a lit face is never drawn brighter than it or than the patch's own colour: a lit patch on a lit rock face would clip).
++vec3 gd_pattern(vec3 c, int pid, vec3 place, vec2 fw, float zd, vec3 top, bool on_step) {
++	vec4 t0 = texelFetch(gd_tex, ivec2(0, pid), 0);
++	if (t0.z < 0.5) {
++		return c;
++	}
++	float oct = gd_oct.x > 0.5 ? max(0.0, ceil(log2(gd_oct.y * min(fw.x, fw.y) / t0.x))) : max(0.0, floor(log2(max(zd, 1.0) / gd_k.x)));
++	float s = t0.x * exp2(oct);
++	float sx = s * t0.y;
++	vec2 q = vec2(place.x / sx, place.y / s);
++	float jr = floor(q.y);
++	float ty = q.y - jr;
++	int j = int(jr);
++	int face = int(place.z + 0.5);
++	uint salt = uint(pid) * 131u + uint(oct) * 7u + 1u;
++	float x0 = q.x;
++	q.x += gd_shift(j, face, salt);   // the row's own sideways shift: joints don't line up row to row
++	int k0 = int(floor(q.x));
++	float eL = gd_edge(k0, j, ty, face, salt);
++	float eR = gd_edge(k0 + 1, j, ty, face, salt);
++	int ci = k0;
++	if (q.x < eL) {
++		ci = k0 - 1;
++		eR = eL;
++		eL = gd_edge(k0 - 1, j, ty, face, salt);
++	} else if (q.x >= eR) {
++		ci = k0 + 1;
++		eL = eR;
++		eR = gd_edge(k0 + 2, j, ty, face, salt);
++	}
++	if (gd_dbg == 1) {
++		return vec3(gd_jit(k0, 2 * j, face, salt) * 0.5 + 0.5);   // the developer's look: the corner's jitter
++	}
++	if (gd_dbg == 2) {
++		return vec3(gm_u01(gm_hash(ivec3(ci, j, face), 999u)));   // ... 2: each cell, its corners moved, in its own grey
++	}
++	bool by_row = t0.w > 0.5;
++	float u;
++	int p = gd_patch_of(ci, j, face, salt, pid, by_row, u);
++	if (p > 0 && !by_row) {
++		// No two cells that share an edge differ by more than gd_mix.z in L*: where two would, the one with the higher hash keeps the base.
++		float dl = gd_dl(p, pid);
++		// the cells above and below: the ones over this place in their own shifted rows (their jitter left out)
++		int ka = int(floor(x0 + gd_shift(j + 1, face, salt)));
++		int kb = int(floor(x0 + gd_shift(j - 1, face, salt)));
++		if (gd_yields(ci - 1, j, face, salt, pid, dl, u) || gd_yields(ci + 1, j, face, salt, pid, dl, u) || gd_yields(kb, j - 1, face, salt, pid, dl, u) || gd_yields(ka, j + 1, face, salt, pid, dl, u)) {
++			p = 0;
++		}
++	}
++	vec3 mul = vec3(1.0);
++	if (p > 0) {
++		float k = (on_step ? gd_mix.y : gd_mix.x) * texelFetch(gd_tex, ivec2(5, pid), 0).w;   // the share toward the patch (by row, scaled to keep neighbours within gd_mix.z)
++		mul = mix(vec3(1.0), texelFetch(gd_tex, ivec2(p, pid), 0).rgb, k);
++	}
++	c = min(c * mul, max(c, max(top, texelFetch(gd_tex, ivec2(4, pid), 0).rgb * mul)));
++	// The seams: the cell's edges as a line about one pixel wide, its edge over one pixel by coverage (Art, crack-tones.md section 2), only
++	// where the cell is gd_k.z pixels or wider.
++	if (min(sx / fw.x, s / fw.y) >= gd_k.z) {
++		float dx = min(q.x - eL, eR - q.x) * sx / fw.x;
++		float dy = min(ty, 1.0 - ty) * s / fw.y;
++		c *= mix(1.0, gd_k.w, clamp(1.0 - min(dx, dy), 0.0, 1.0));
++	}
++	return c;
++}
++#endif
+diff --git a/render/shaders/ground_depth.gdshaderinc.uid b/render/shaders/ground_depth.gdshaderinc.uid
+new file mode 100644
+index 0000000..b38e0d3
+--- /dev/null
++++ b/render/shaders/ground_depth.gdshaderinc.uid
+@@ -0,0 +1 @@
++uid://bsfihd0rw4rrn
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 089ab51..f6a67ec 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -90,6 +90,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
+ #ifdef TILE_GROUND
+ #include "res://render/shaders/tile_vertex.gdshaderinc"
+ #include "res://render/shaders/ground_marks.gdshaderinc"
++#include "res://render/shaders/ground_depth.gdshaderinc"
+ #else
+ void vertex() {
+ 	int i = int(UV.x + 0.5) % nc;
+@@ -182,6 +183,14 @@ void fragment() {
+ 	vec3 nrm = normalize(vec3(-v_grad.x, 1.0, -v_grad.y));
+ 	float lt = dot(nrm, sun_dir) - sun_dir.y;
+ 	int tone = lt > facet_slope ? 0 : (lt < -facet_slope ? 2 : 1);
++#ifdef TILE_GROUND
++	if (gd_on > 0) {
++		float gd_f = dot(nrm, gd_light);   // G2a, Art's cue 2: the facing against one planet-fixed light, in three flat steps
++		tone = gd_f > gd_slope.x ? 0 : (gd_f < gd_slope.y ? 2 : 1);
++	}
++	vec3 gd_place = gd_on > 0 ? gm_place(normalize(v_q)) : vec3(0.0);
++	vec2 gd_fw = max(fwidth(gd_place.xy), vec2(1.0e-4));   // before any branch: derivatives need every pixel of the quad
++#endif
+ 	// The border zone (ground_field.gd zone_rows), read for this pixel's own column: the biomes either side (palette ids;
+ 	// its own both sides outside one) and its place across the zone, stepped in five hard bands. Read here, not passed
+ 	// from the vertices: a flat varying costs the old GPUs a rewrite of every draw's index buffer (ANGLE's D3D11), and a
+@@ -224,6 +233,12 @@ void fragment() {
+ 		float ln = (1.0 - smoothstep(0.0, fw * 1.2, abs(fract(sb + 0.5) - 0.5))) * (1.0 - smoothstep(0.12, 0.3, fw));   // none where the lines would crowd closer than a few pixels
+ 		c = mix(c, c * 0.62, ln);
+ 	}
++#ifdef TILE_GROUND
++	if (gd_on > 0 && v_s < 0.5) {
++		vec3 gd_top = mix(mix(biome_tone(v_ba, 0), biome_tone(v_bb, 0), zf), mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf), rs);
++		c = gd_pattern(c, zf < 0.5 ? v_ba : v_bb, gd_place, gd_fw, length(v_view.xz), gd_top, tone != 1);   // G2a, Art's cue 1: the healthy ground's pattern
++	}
++#endif
+ 	c *= mix(depth_step.x, depth_step.y, floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5);   // the band's value by depth, in three hard steps
+ 	// The contrast knobs' measure: the world's light on luminance (a cap after it, as a cap before it), and the biome's own mid tone here.
+ 	float calm_l = max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05);

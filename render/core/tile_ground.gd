@@ -544,6 +544,10 @@ func _make_tiles() -> void:
 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
 		mat.set_shader_parameter("gm_tex", marks.tex)
 		mat.set_shader_parameter("gm_view", gm_view)
+	if RenderGroundDepth.on:
+		var gu: Dictionary = RenderGroundDepth.uniforms()
+		for k in gu:
+			mat.set_shader_parameter(k, gu[k])
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	_copy_to(water_mat, pane.planet._water_mat)
