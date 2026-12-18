@@ -1,0 +1,262 @@
+diff --git a/render/camera/camera_params.gd m/render/camera/camera_params.gd
+index e4e9543..3b29861 100644
+--- a/render/camera/camera_params.gd
++++ m/render/camera/camera_params.gd
+@@ -608,8 +608,13 @@ const POC_TWO_X1: float = 0.67
+ const POC_TWO_Y0: float = 0.34        # ... ... and up and down (shares of the height)
+ const POC_TWO_Y1: float = 0.76
+ const POC_TWO_PICK: float = 10.0     # ... ... the picture takes up a player's own pace at most this sharply, widths a second squared ...
+-const POC_TWO_PACE: float = 0.85     # ... ... ... and at most this much of it, widths a second (0.85 from 1.0 with scatter-pace, 2026-12-17: the pair
+-#   flying together across the night town of pileon-scatter-night-2p at 1.0 read 3 at 1024x768 half scale, 2 at 0.85; docs/camera/pending/scatter-pace)
++const POC_TWO_PACE: float = 0.7      # ... ... ... and at most this much of it, widths a second ... (0.7 with lead-room, from scatter-pace's 0.85, 2026-12-17: lead-room takes up the rest of the pair's pace where they would run into a side third, up to POC_TWO_LEAD_MAX)
++const POC_TWO_LEAD: bool = true      # ... ... ... lead-room (GB-031): while the pair's middle is outside the middle of their box, the picture takes up all the pace both players share, POC_TWO_LEAD_PICK times as sharply, and comes back as sharply as near an edge (POC_GIVE). Off: a pair dashing together ran ahead into a side third 5.0% of the time on main's data (16 matches, 2026-12-15; the ordinary camera 1.5%)
++const POC_TWO_LEAD_IN: float = 0.06  # ... ... ... ... the middle of their box: the box drawn in by this each side (0.41 to 0.61 across, 0.40 to 0.70 up and down)
++const POC_TWO_LEAD_MAX: float = 0.85   # ... ... ... ... and the pace it takes up then is at most this, widths a second, as scatter-pace's limit: uncapped, the pair flying together
++#   across the night town of pileon-scatter-night-2p read 3 at 1024x768 half scale, 2 capped (docs/camera/pending/scatter-pace, part B)
++const POC_TWO_LEAD_PART: float = 300.0   # ... ... ... ... but never while the pair moves apart faster than this, units a second (_sep_rate): then the picture's catch-up swept the dark town as the two parted (pileon-scatter-night-2p went 2.5 to 3; Rendering's look gate, 2026-12-16)
++const POC_TWO_LEAD_PICK: float = 3.0 # ... ... ... ... (the take-up alone: 4.0%; the sharp return alone: 2.5%; both, on the whole box: 2.1%; both, on its middle: 1.4%)
+ const POC_TWO_STEP: float = 0.6      # ... ... as the split opens or closes, a half's aim that changes pace by more than this in a tick (widths a second) is eased, not followed
+ const POC_TWO_SETTLE: float = 0.05   # ... ... once one leaves it the picture goes on until the pair's middle is this near the box's (a share of the width, or the height) ...
+ const POC_TWO_SLOW: float = 260.0    # ... ... and while neither goes faster than this, units a second ...
+diff --git a/render/camera/split_rig.gd m/render/camera/split_rig.gd
+index f94109e..7e2070a 100644
+--- a/render/camera/split_rig.gd
++++ m/render/camera/split_rig.gd
+@@ -3784,6 +3784,48 @@ func _ht_want(e: float, z: float) -> float:
+ 	return rad_to_deg(p)
+ 
+ 
++## calm-two: the most pace the picture takes up from the pair (POC_TWO_PACE), and lead-room (GB-031): while the pair's middle is outside the middle of
++## their box (POC_TWO_LEAD_IN) on the picture, along that way, all of the pace both players share (what the slower of them moved that way), until it is
++## back and they no longer fly together faster than the limit (_two_lead_on: the take-up and the return are sharper meanwhile). A lunge by one is still not
++## followed (the other shares none of it); a pair dashing together is kept nearer the middle. slo, shi: the least and the most each player moved this tick, each way.
++func _two_pace_cap(keep: Array, slo: Vector2, shi: Vector2, W: float) -> float:
++	var cap: float = CamParams.POC_TWO_PACE * W
++	if not two_lead or slo.x > shi.x or _sep_rate > CamParams.POC_TWO_LEAD_PART:   # (lead-room-part: not while they part)
++		_two_lead_on = [false, false]
++		return cap
++	var share := Vector2(slo.x if slo.x > 0.0 else (shi.x if shi.x < 0.0 else 0.0), slo.y if slo.y > 0.0 else (shi.y if shi.y < 0.0 else 0.0)) / DT
++	# the pair's middle on the picture as it is now (the follower's camera before this tick's move), shares of the width and the height
++	var Ws: float = vw / exp(_poc_pos.z)
++	var m := Vector2.ZERO
++	var n: int = 0
++	for kb in keep:
++		if kb[0] is Dictionary or not bool(kb[1]):
++			continue
++		var b = kb[0]
++		var dx: float = SimWrap.sdx(_poc_pos.x, b.x)
++		m += Vector2(0.5 + dx * _gk(b) / Ws, CamParams.PLANE_Y + (_poc_pos.y - _gy(b, dx)) * exp(_poc_pos.z) / vh)
++		n += 1
++	if n == 0:
++		return cap
++	m /= float(n)
++	var k: float = CamParams.POC_TWO_LEAD_IN
++	var out := [m.x < CamParams.POC_TWO_X0 + k or m.x > CamParams.POC_TWO_X1 - k, m.y < CamParams.POC_TWO_Y0 + k or m.y > CamParams.POC_TWO_Y1 - k]
++	var lift := Vector2.ZERO
++	for ax in range(2):
++		if bool(out[ax]):
++			_two_lead_on[ax] = true
++		elif absf(share[ax]) <= cap:
++			_two_lead_on[ax] = false
++		if bool(_two_lead_on[ax]):
++			lift[ax] = share[ax]
++	return maxf(cap, minf(lift.length(), CamParams.POC_TWO_LEAD_MAX * W))   # (never more than POC_TWO_LEAD_MAX)
++
++
++## lead-room: whether it is on now, either way.
++func _two_lead_now() -> bool:
++	return bool(_two_lead_on[0]) or bool(_two_lead_on[1])
++
++
+ ## calm-two: the goal's step this tick along one way (0 across, 1 up and down), from the least step `s` that has both players in their box (`lo` to
+ ## `hi`: the steps that do). Once one has left the box the goal goes on until the pair is back in the middle of it (POC_TWO_SETTLE), or the fight would
+ ## stay parked at the box's edge; and while neither player goes anywhere (POC_TWO_QUIET) it drifts there, slowly.
+@@ -4192,6 +4234,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_poc_goal = _poc_pos
+ 		_poc_at.clear()
+ 		_two_go = [false, false]
++		_two_lead_on = [false, false]
+ 		_two_still = 0.0
+ 		_poc_zin = 0
+ 		_poc_ok = true
+@@ -4304,6 +4347,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
+ 	var lo := Vector2.ZERO
+ 	var hi := Vector2.ZERO
++	var slo := Vector2(1.0e18, 1.0e18)   # (lead-room: what each player moved, the least and the most, each way)
++	var shi := Vector2(-1.0e18, -1.0e18)
+ 	var at: Dictionary = {}
+ 	for kb in keep:
+ 		if kb[0] is Dictionary:
+@@ -4314,6 +4359,9 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			var mv := Vector2(SimWrap.sdx(float(_poc_at[id].x), float(kb[0].x)), float(kb[0].y) - float(_poc_at[id].y))
+ 			lo = Vector2(minf(lo.x, mv.x), minf(lo.y, mv.y))
+ 			hi = Vector2(maxf(hi.x, mv.x), maxf(hi.y, mv.y))
++			if bool(kb[1]):
++				slo = Vector2(minf(slo.x, mv.x), minf(slo.y, mv.y))
++				shi = Vector2(maxf(shi.x, mv.x), maxf(shi.y, mv.y))
+ 	_poc_at = at
+ 	_two_still = _two_still + DT if maxf(maxf(-lo.x, hi.x), maxf(-lo.y, hi.y)) / DT < CamParams.POC_TWO_SLOW else 0.0
+ 	if not _poc_roof.is_empty() and not two:
+@@ -4338,8 +4386,9 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_poc_gv.y = gv_was.y + dl.y
+ 	if two:
+ 		# (a lunge: the picture takes up his pace no faster than this, and no more of it: the edge still keeps him in)
+-		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT)
+-		var g2: Vector2 = (Vector2(gv_was.x, gv_was.y) + dg).limit_length(CamParams.POC_TWO_PACE * W)
++		var pace: float = _two_pace_cap(keep, slo, shi, W)
++		var dg := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length(CamParams.POC_TWO_PICK * W * DT * (CamParams.POC_TWO_LEAD_PICK if _two_lead_now() else 1.0))
++		var g2: Vector2 = (Vector2(gv_was.x, gv_was.y) + dg).limit_length(pace)
+ 		_poc_gv.x = g2.x
+ 		_poc_gv.y = g2.y
+ 	_poc_pitched = _pitch_shot != 0.0
+@@ -4355,6 +4404,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		var fy: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(b, SimWrap.sdx(_poc_pos.x, b.x))) * exp(_poc_pos.z) / vh
+ 		if fx < CamParams.POC_GIVE_BOX or fx > 1.0 - CamParams.POC_GIVE_BOX or fy < CamParams.POC_GIVE_BOX or fy > 1.0 - CamParams.POC_GIVE_BOX:
+ 			give = CamParams.POC_GIVE
++	if two and _two_lead_now():
++		give = CamParams.POC_GIVE   # (lead-room: the pair's middle outside their box brings the picture back as sharply as near an edge)
+ 	if _lunge_aim:
+ 		give = CamParams.POC_GIVE   # (a lunge's early start: as sharply as near an edge, then eased by its pace's own limit)
+ 	var cap: float = CamParams.POC_ACC * Ws * give
+@@ -5075,6 +5126,8 @@ var pitch_ease: bool = CamParams.POC_PITCH_EASE   # pitch-ease: with one player
+ var focus_ease: bool = CamParams.POC_FOCUS_EASE   # focus-ease: a jump of the goal isn't taken as its pace (a check puts the old way back)
+ var poc_snap_t: float = -100.0        # ... when a seat was last held inside the picture's edge (POC_HARD): a snap, read by the check
+ var _two_go: Array = [false, false]     # calm-two: the goal is on its way back to the pair's middle, across and up and down
++var two_lead: bool = CamParams.POC_TWO_LEAD   # lead-room (GB-031): the pace limit lifts while the pair's middle is outside their box (a check puts the old way back)
++var _two_lead_on: Array = [false, false]   # ... it is lifted now, across and up and down
+ var _two_still: float = 0.0             # ... how long neither player has gone anywhere, s
+ var calm_panes: bool = CamParams.POC_PANES   # calm-panes: each half of the split is a calm follower of its own player (a check puts today's back)
+ var _cp_ok: Array = [false, false]            # ... each pane's follower is running ...
+diff --git a/render/camera/tests/pile_calm_check.gd m/render/camera/tests/pile_calm_check.gd
+index 8f6da4a..eec859d 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ m/render/camera/tests/pile_calm_check.gd
+@@ -88,13 +88,12 @@ const HARD_BIG: float = 0.5   # the hard row: a violent start, widths a second g
+ # by the data's kept target: off (main's data), on (Orb's build)
+ # (2026-12-12: 57.0, 19.9, 0.4, 2.63, 0 and 57.4, 23.3, 2.3, 1.13, 0; a quarter, or two in the 2.7 minutes, to spare)
+ const HARD_MAX: Dictionary = {false: [71.5, 25.0, 1.2, 3.4, 0.8], true: [72.0, 29.5, 3.1, 1.9, 0.8]}
+-const TWO_EDGE: float = 0.08   # two: ... the most of the time their middle may be in an outer third. 0.05 until 2026-12-15 (4.6% on the old pack). On the
+-#   calmer pack with refill 12 and main's data (far-flat-out off) the pads fly together more and the picture's pace limit (POC_TWO_PACE) lets them run
+-#   ahead: 6.9% on this row's two seeds, 5.0% over 1000 to 1015 (the worst seed 10.5%, 1004), against 1.5% for the ordinary camera and 3.2% on the
+-#   old pack. In Orb's state 0.8% (ordinary 1.0%). Owed: the lead-room fix (the pace limit lifts while the pair is outside its box), then 0.05 again
++const TWO_EDGE: float = 0.05   # two: ... the most of the time their middle may be in an outer third (0.08 from the calmer pack of 2026-12-15 until lead-room,
++#   GB-031: on main's data the pair dashing together ran ahead, 6.9% on this row's seeds and 5.0% over 1000 to 1015; with lead-room 1.6% and 1.4%, the
++#   ordinary camera 1.4% and 1.5%; in Orb's state 0.8% to 0.1% and 0.2%)
+ const TWO_NEAR: float = 60.0   # ... the nearest their middle may come to the picture's edge across, px of 1280 (70 on main's data with refill 12, 249 in Orb's state)
+-const TWO_FOE: float = 0.025   # ... the share an enemy in the fight may be under the interface even where the ordinary camera has fewer (refill 12: this row's
+-#   seeds 2.1% on main's data and 1.6% in Orb's state; over 1000 to 1015 1.4% and 1.0%, the worst seed 3.8%; the old pack 1.2%)
++const TWO_FOE: float = 0.02   # ... the share an enemy in the fight may be under the interface even where the ordinary camera has fewer (with lead-room: this
++#   row's seeds 1.4% on main's data and 1.5% in Orb's state, against 0.4% and 0.5%; over 1000 to 1015 1.0% and 0.9%. Before it 2.1% and 1.6%, at 0.025)
+ const TWO_BLOWS: int = 15      # ... the fewest pack blows the never-seen line is read over, both scenes (the calmer pack of 2026-12-15, refill 12: 46 on main's data, 16 of them together, and 78 in Orb's state; at refill 30, 17 with 2 together; until then 20 together alone)
+ const TWO_SMALL: float = 0.07  # ... the least the fighters' height may be while they're together, of the picture's ...
+ const TWO_EASE: int = 60       # ... ... but for the ease back in, ticks (main: 57 in Rendering's read)
+@@ -117,6 +116,7 @@ var neg: bool = false      # --negative-control
+ var angle_old: bool = false   # --angle-old: the jump to an angled shot's height taken as pace again
+ var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
+ var two_old: bool = false     # --two-old: no calm shared view for two
++var lead_old: bool = false    # --lead-old: the pair's pace limit holds wherever their middle is (lead-room off)
+ var one_old: bool = false     # --one-old: the flat sum for one player (curve-one off)
+ var two_halves: bool = false  # --two-halves: no calm halves
+ var wind_back: bool = false   # --wind-move: the old move for a wind-up, put back
+@@ -289,6 +289,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
+ 	rig.calm_panes = rig.calm_panes and not two_halves
+ 	rig.focus_ease = rig.focus_ease and not focus_old
+ 	rig.pitch_ease = rig.pitch_ease and not angle_old
++	rig.two_lead = rig.two_lead and not lead_old
+ 	rig.reset(S, VW, VH)
+ 	return rig
+ 
+@@ -966,7 +967,8 @@ func _two_size() -> void:
+ 
+ 
+ ## The split opening on two players who both stand on one side of the new line (the sim held): together, flying the same way, then one flies straight
+-## up until it opens, either way round. The picture must not be thrown across to put the other on his own side.
++## up until it opens, either way round. The picture must not be thrown across to put the other on his own side. Staged with lead-room off, as the row was
++## built (the picture trails the pair, so a player is past the line as it opens), and on (the picture keeps up: the opening must be as smooth).
+ func _two_line() -> void:
+ 	var su: Dictionary = WorldDefault.apply(PLAYS.duplicate(true), 1000, true)
+ 	var S := SimCore.createSim()
+@@ -979,37 +981,44 @@ func _two_line() -> void:
+ 	var y0: float = float(S.fighters[0].y)
+ 	var jump := 0.0
+ 	var opened := 0
+-	var far := 0.0     # the furthest past the line a player stood as the split began to open, of the width
+-	for d in [1.0, -1.0]:
+-		for who in [0, 1]:
+-			var rig: SplitRig = _rig(S, true)
+-			var A = S.fighters[1 - who]   # he stays ...
+-			var B = S.fighters[who]       # ... and he flies up
+-			var prev: SplitFrame = null
+-			var v := Vector2.ZERO
+-			for i in range(700):
+-				var walk: float = maxf(float(i - 400), 0.0) * LINE_PACE * d   # (both flying the same way: the picture trails them)
+-				A.x = SimWrap.wrap(x0 + walk)
+-				B.x = SimWrap.wrap(x0 + walk + 0.3 * d * CamParams.BODY_H)
+-				A.y = y0
+-				B.y = y0 + (3.0 + clampf(float(i - 412) / 45.0, 0.0, 1.0) * 22.0) * CamParams.BODY_H
+-				if i == 0:
+-					rig.reset(S, VW, VH)
+-				rig.step(S, VW, VH, [])
+-				var fr: SplitFrame = rig.current()
+-				if prev != null and not fr.cut and i > 412:
+-					var nv := Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(prev.cam_y[0])) * float(fr.cam_z[0]) / VW * 60.0
+-					if fr.sep > 0.0 and fr.sep < 1.0 and rig.split_wanted:
+-						jump = maxf(jump, (nv - v).length())
+-					if fr.sep > 0.0 and prev.sep <= 0.0:
+-						opened += 1
+-						for s in range(2):
+-							var q: Vector2 = prev.screen_pos(0, S.fighters[s].x, S.fighters[s].y + CamParams.CHEST, float(S.fighters[s].z))
+-							far = maxf(far, -(1.0 if s == 1 else -1.0) * (q - fr.c).dot(fr.n) / VW)
+-					v = nv
+-				prev = fr.duplicate()
++	var far := 0.0     # the furthest past the line a player stood as the split began to open, of the width, lead-room off ...
++	var far_on := 0.0  # ... and on
++	for lead in [false, true]:
++		for d in [1.0, -1.0]:
++			for who in [0, 1]:
++				var rig: SplitRig = _rig(S, true)
++				rig.two_lead = lead and not lead_old
++				var A = S.fighters[1 - who]   # he stays ...
++				var B = S.fighters[who]       # ... and he flies up
++				var prev: SplitFrame = null
++				var v := Vector2.ZERO
++				for i in range(700):
++					var walk: float = maxf(float(i - 400), 0.0) * LINE_PACE * d   # (both flying the same way: the picture trails them)
++					A.x = SimWrap.wrap(x0 + walk)
++					B.x = SimWrap.wrap(x0 + walk + 0.3 * d * CamParams.BODY_H)
++					A.y = y0
++					B.y = y0 + (3.0 + clampf(float(i - 412) / 45.0, 0.0, 1.0) * 22.0) * CamParams.BODY_H
++					if i == 0:
++						rig.reset(S, VW, VH)
++					rig.step(S, VW, VH, [])
++					var fr: SplitFrame = rig.current()
++					if prev != null and not fr.cut and i > 412:
++						var nv := Vector2(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])), float(fr.cam_y[0]) - float(prev.cam_y[0])) * float(fr.cam_z[0]) / VW * 60.0
++						if fr.sep > 0.0 and fr.sep < 1.0 and rig.split_wanted:
++							jump = maxf(jump, (nv - v).length())
++						if fr.sep > 0.0 and prev.sep <= 0.0:
++							opened += 1
++							for s in range(2):
++								var q: Vector2 = prev.screen_pos(0, S.fighters[s].x, S.fighters[s].y + CamParams.CHEST, float(S.fighters[s].z))
++								var past: float = -(1.0 if s == 1 else -1.0) * (q - fr.c).dot(fr.n) / VW
++								if lead:
++									far_on = maxf(far_on, past)
++								else:
++									far = maxf(far, past)
++						v = nv
++					prev = fr.duplicate()
+ 	SimCore.dispose(S)
+-	ok(opened == 4 and far > 0.04 and jump <= OPEN_JUMP, "two, the line: the split opened %d times of 4 with a player up to %.2f of the width past its line; the sharpest start %.2f widths a second, at most %.1f" % [opened, far, jump, OPEN_JUMP])
++	ok(opened == 8 and far > 0.04 and jump <= OPEN_JUMP, "two, the line: the split opened %d times of 8 with a player up to %.2f of the width past its line (lead-room off; on, %.2f); the sharpest start %.2f widths a second, at most %.1f" % [opened, far, far_on, jump, OPEN_JUMP])
+ 
+ 
+ ## A cut in the middle of a split opening and of one closing (the sim held; both players moved to another place at once, which cuts the picture): the
+@@ -2010,6 +2019,7 @@ func _init() -> void:
+ 		return
+ 	wind_back = OS.get_cmdline_user_args().has("--wind-move")
+ 	two_old = OS.get_cmdline_user_args().has("--two-old")
++	lead_old = OS.get_cmdline_user_args().has("--lead-old")
+ 	two_halves = OS.get_cmdline_user_args().has("--two-halves")
+ 	if OS.get_cmdline_user_args().has("--two"):
+ 		_two_rows(kept)

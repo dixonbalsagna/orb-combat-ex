@@ -1,0 +1,132 @@
+lead-room (GB-031), Camera 2026-12-15. Main at bc84fe09b (render/camera unchanged at 908e56598); main's data and Orb's state (node tools/orb-state.mjs: 28 keys of 25 rows). 1280x720, headless, one Godot job at a time at below-normal priority.
+
+== 1. The 16-match together sweep (pile_calm_check's two-player together scene, seeds 1000 to 1015, 3000 ticks each; pcc_seeds is pile_calm_check with a --two-seeds loop) ==
+middle: the pair's middle in an outer third of the picture; nearest: the closest it came to the edge across, px of 1280; enemy: an enemy in the fight under the interface; turns and travel: how much the picture moves (the calm-two rows' measures)
+main's data, before (lead-room off): middle in an outer third 5.0% (worst seed 10.5%), nearest 70 px, enemy under the interface 1.4% | turns 13.2/min travel 11.4 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+main's data, the pace limit lifted alone (first try): blows 80, middle in an outer third 4.9% (worst seed 10.0%), enemy under the interface 1.3% | ordinary camera 1.5% and 0.4%
+main's data, the take-up 3 times as sharp alone: middle in an outer third 4.0% (worst seed 6.7%), nearest 185 px, enemy under the interface 1.3% | turns 12.4/min travel 11.2 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+main's data, the sharp return alone: middle in an outer third 2.5% (worst seed 4.3%), nearest 163 px, enemy under the interface 1.1% | turns 12.4/min travel 11.6 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+main's data, both, on the whole box: middle in an outer third 2.1% (worst seed 3.6%), nearest 270 px, enemy under the interface 1.1% | turns 12.4/min travel 11.6 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+main's data, the sharp return, on the middle of the box: middle in an outer third 2.4% (worst seed 4.2%), nearest 163 px, enemy under the interface 1.1% | turns 12.4/min travel 11.3 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+main's data, both, on the middle of the box (the probe of the chosen one): middle in an outer third 1.4% (worst seed 2.9%), nearest 301 px, enemy under the interface 1.0% | turns 12.4/min travel 11.4 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+main's data, THE PARK: middle in an outer third 1.4% (worst seed 2.9%), nearest 301 px, enemy under the interface 1.0% | turns 12.4/min travel 11.4 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+Orb's state, before: middle in an outer third 0.8% (worst seed 1.4%), nearest 213 px, enemy under the interface 1.0% | turns 4.6/min travel 5.1 w/min violent 0 | ordinary: 1.0% and 0.1%, turns 90.1/min travel 22.1 w/min violent 0 | blows 240
+Orb's state, both, on the whole box: middle in an outer third 0.3% (worst seed 0.6%), nearest 343 px, enemy under the interface 0.9% | turns 4.6/min travel 5.2 w/min violent 0 | ordinary: 1.0% and 0.1%, turns 90.1/min travel 22.1 w/min violent 0 | blows 240
+Orb's state, THE PARK: middle in an outer third 0.2% (worst seed 0.5%), nearest 351 px, enemy under the interface 0.9% | turns 4.6/min travel 5.2 w/min violent 0 | ordinary: 1.0% and 0.1%, turns 90.1/min travel 22.1 w/min violent 0 | blows 240
+
+== 2. Why (main's data, the first version, seeds 1000 to 1015): every tick the calm picture had the pair's middle in an outer third, classed ==
+A: the calm picture was not running; B: its goal itself had them there; C: the goal had them nearer the middle and the picture lagged behind it
+B 17 ticks
+C 2232 ticks
+sample (seed 1004): both players dash the same way at 2.5 to 3.8 widths a second for a fraction of a second; the picture takes up their pace at most 10 widths a second each second, so the dash is over first, then the approach brings them back over about half a second
+MID 1004 402 C mid 310 goalmid 543 p0 295 p1 325 | v0 -2.67 v1 -2.53 w/s | gv -0.50 vel -0.12 w/s 
+MID 1004 410 C mid 173 goalmid 525 p0 151 p1 195 | v0 -2.10 v1 -2.48 w/s | gv -1.79 vel -1.21 w/s 
+MID 1004 591 C mid 288 goalmid 541 p0 283 p1 294 | v0 -2.91 v1 -2.76 w/s | gv -0.51 vel -0.11 w/s 
+MID 1004 599 C mid 221 goalmid 532 p0 227 p1 215 | v0 -1.00 v1 -1.20 w/s | gv -1.00 vel -1.04 w/s 
+MID 1004 720 C mid 973 goalmid 632 p0 945 p1 1001 | v0 -0.00 v1 0.00 w/s | gv -0.03 vel -0.43 w/s 
+MID 1004 728 C mid 1024 goalmid 639 p0 996 p1 1053 | v0 -0.00 v1 0.00 w/s | gv -0.01 vel -0.10 w/s 
+MID 1004 2290 C mid 882 goalmid 750 p0 884 p1 880 | v0 2.56 v1 2.42 w/s | gv 0.21 vel 0.12 w/s 
+MID 1004 2298 C mid 1104 goalmid 781 p0 1119 p1 1089 | v0 2.61 v1 2.47 w/s | gv 1.54 vel 0.83 w/s 
+MID 1004 2306 C mid 896 goalmid 752 p0 914 p1 879 | v0 0.65 v1 0.65 w/s | gv 0.86 vel 0.91 w/s 
+
+== 3. pile_calm_check, the whole file, final files ==
+-- main's data
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (6), turns 10.2 a minute (97.8), travel 12.5 widths a minute (28.2), the split opens 2 times (2), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 16 (0), hard starts in an open split 2 (5)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 1.6% of the time (1.4%), at the nearest 301 px from the edge (340), an enemy in the fight under the interface 1.4% (0.4%), the fighters under 7% of the height while together for 0 ticks at the longest (12)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (792), turns 25.8 a minute (91.2), travel 15.6 widths a minute (31.0), the split opens 14 times (13), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 30 (0), hard starts in an open split 24 (70)
+ok    two, blows: of 46 pack blows at the players over both scenes, 0 came from an enemy never in a picture (at least 15 read)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (8.8% of the height; as small as 4.2% between) in all 12 cases
+ok    two, the line: the split opened 8 times of 8 with a player up to 0.16 of the width past its line (lead-room off; on, 0.00); the sharpest start 1.46 widths a second, at most 2.5
+ok    two, a cut: in the middle of a split opening (2 of 2) and closing (2 of 2); in the 10 ticks after, a picture goes at most 2.3 and 2.5 widths a second, at most 4.0
+ok    two, high up: at 50 body heights, neither drawn off his picture: 0 of 4160 ticks (the split open for 1326)
+ok    two, high up: at 100 body heights, neither drawn off his picture: 0 of 4160 ticks (the split open for 1328)
+ok    two, high up: at 150 body heights, neither drawn off his picture: 0 of 4160 ticks (the split open for 1330)
+ok    two, the opening: as two part with one climbing, while the split opens each half keeps its player within 0.17 of the height of his place up and down (at most 0.20; the split opened 2 times)
+ok    two, bolting apart just after they flew past each other: drawn in no picture for 0 ticks, the split opened 2 times of 2, the sharpest start 1.59 widths a second, at most 2.5
+ok    two, bolting apart as the low angle of a climb is in (236 ticks): drawn in no picture for 0 ticks, the split opened 2 times of 2, the sharpest start 1.68 widths a second, at most 2.5
+ok    two, a long fast flight: the scenery crosses the halves by 1.27 and 1.33 widths in a second, at most 1.40; the fighters never under 4.9% of the height, and 5.4% 10 s after (5.4% for a camera that never saw it)
+ok    two, the ground: the curve is in the sum on the globe, with two players and with one, and the flat sum stands on the strip ground
+pile_calm_check: 65 checks passed
+-- Orb's state
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 6.6 a minute (87.0), travel 5.6 widths a minute (22.1), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0), hard starts in an open split 0 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 0.1% of the time (0.9%), at the nearest 378 px from the edge (299), an enemy in the fight under the interface 1.5% (0.5%), the fighters under 7% of the height while together for 0 ticks at the longest (0)
+ok    two, split up (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (349), turns 27.0 a minute (95.4), travel 13.7 widths a minute (28.3), the split opens 12 times (12), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 45 (0), hard starts in an open split 26 (73)
+ok    two, blows: of 78 pack blows at the players over both scenes, 0 came from an enemy never in a picture (at least 15 read)
+ok    two, standing apart: the split settles in all 44 cases
+ok    two, the size: they part and come back, and 2 s later the fighters are their size again (8.9% of the height; as small as 4.3% between) in all 12 cases
+ok    two, the line: the split opened 8 times of 8 with a player up to 0.20 of the width past its line (lead-room off; on, 0.01); the sharpest start 1.46 widths a second, at most 2.5
+ok    two, a cut: in the middle of a split opening (2 of 2) and closing (2 of 2); in the 10 ticks after, a picture goes at most 2.3 and 2.6 widths a second, at most 4.0
+ok    two, high up: at 50 body heights, neither drawn off his picture: 0 of 4160 ticks (the split open for 1324)
+ok    two, high up: at 100 body heights, neither drawn off his picture: 0 of 4160 ticks (the split open for 1328)
+ok    two, high up: at 150 body heights, neither drawn off his picture: 0 of 4160 ticks (the split open for 1329)
+ok    two, the opening: as two part with one climbing, while the split opens each half keeps its player within 0.19 of the height of his place up and down (at most 0.20; the split opened 2 times)
+ok    two, bolting apart just after they flew past each other: drawn in no picture for 0 ticks, the split opened 2 times of 2, the sharpest start 1.76 widths a second, at most 2.5
+ok    two, bolting apart as the low angle of a climb is in (236 ticks): drawn in no picture for 0 ticks, the split opened 2 times of 2, the sharpest start 1.13 widths a second, at most 2.5
+ok    two, a long fast flight: the scenery crosses the halves by 1.30 and 1.27 widths in a second, at most 1.40; the fighters never under 4.9% of the height, and 5.4% 10 s after (5.4% for a camera that never saw it)
+ok    two, the ground: the curve is in the sum on the globe, with two players and with one, and the flat sum stands on the strip ground
+pile_calm_check: 65 checks passed
+-- Orb's state at HEAD (bc84fe09b), the two-player rows, for the before
+ok    two, together (1.7 minutes; the ordinary camera in brackets): off the picture 0 ticks (0), turns 6.6 a minute (87.0), travel 5.5 widths a minute (22.1), the split opens 0 times (0), violent with both idle 0 (0), blows from an enemy never in a picture 0 of 33 (0), hard starts in an open split 0 (0)
+ok    two, the middle (the ordinary camera in brackets): their middle in an outer third 0.8% of the time (0.9%), at the nearest 249 px from the edge (299), an enemy in the fight under the interface 1.6% (0.5%), the fighters under 7% of the height while together for 0 ticks at the longest (0)
+ok    two, the line: the split opened 4 times of 4 with a player up to 0.20 of the width past its line; the sharpest start 1.27 widths a second, at most 2.5
+pile_calm_check: two rows passed
+
+== 4. Before the rows were changed (final code, HEAD's rows): two rows failed, which the park's row changes answer ==
+main: FAIL  two, the middle (the ordinary camera in brackets): their middle in an outer third 1.6% of the time (1.4%), at the nearest 301 px from the edge (340), an enemy in the fight under the interface 1.4% (0.4%), the fighters under 7% of the height while together for 0 ticks at the longest (12)
+main: FAIL  two, the line: the split opened 4 times of 4 with a player up to 0.00 of the width past its line; the sharpest start 1.39 widths a second, at most 2.5
+Orb's state: FAIL  two, the line: the split opened 4 times of 4 with a player up to 0.01 of the width past its line; the sharpest start 1.04 widths a second, at most 2.5
+
+== 5. target_frame_check, final code ==
+main's data: target_frame_check: 36 checks passed
+Orb's state: target_frame_check: 36 checks passed
+
+== 6. The patch ==
+applies with git apply to an archive of HEAD 908e56598's render/camera; the three files then match the tested ones byte for byte
+
+== RE-CUT, 2026-12-17 (after Rendering's look gate: pileon-scatter-night-2p 2.5 to 3 in Orb's state). Main 6c35f401c (swing-poc-still landed; Orb's state now has the rest swing on, 29 keys of 26 rows). ==
+-- the experiments: the clip's first 240 ticks (its worst second is at 64 to 180), 960x540, reduced, Orb's state, read at full and half scale; one CamParams edit per web export:
+  E0 lead-room off: full: 240 960x540 2.5 0 2.5 0.5 1/5 | half: 240 480x270 2 0 2 0.5 0/4
+  E1 lead-room as first parked: full: 240 960x540 3 0 3 0.5 0/6 | half: 240 480x270 2 0 2 0.5 0/4
+  E2 + no lead-room while they part (POC_TWO_LEAD_PART 300): full: 240 960x540 3 0 3 0.5 0/6 | half: 240 480x270 2 0 2 0.5 0/4
+  E3 E2 + no pane open hold: full: 240 960x540 3 0 3 0.5 0/6 | half: 240 480x270 2 0 2 0.5 0/4
+  E4 lead-room off, no pane open hold: full: 240 960x540 2.5 0 2.5 0.5 1/5 | half: 240 480x270 2 0 2 0.5 0/4
+  X1 E2 + the pair's pace 0.7 (POC_TWO_PACE, from 1.0): full: 240 960x540 2 0 2 0.5 0/4 | half: 240 480x270 2 0 2 0.5 0/4 | end load 18 04:20
+  X2 E2 + the halves' pace 1.0 (POC_PANE_PACE, from 1.6): full: 240 960x540 3 0 3 0.5 1/6 | half: 240 480x270 2 0 2 0.5 0/4 | end load 23 04:22
+  X3 E2 + the halves' take-up 3 (POC_PANE_PICK, from 6): full: 240 960x540 3 0 3 0.5 0/6 | half: 240 480x270 2 0 2 1.5 0/4 | end load 51 04:25
+  X4 X2 and X3: full: 240 960x540 3 0 3 0.5 0/6 | half: 240 480x270 2 0 2 0.5 0/4 | end load 32 04:28
+-- the flash events (general, full scale) of E0 and E2: E2 adds one dark change at tick 83 (1.51 of the threshold); the rest are the same
+-- the 16-match sweep with the re-cut (the pace 0.7, the parting gate):
+  main's data: middle in an outer third 1.5% (worst seed 2.5%), nearest 301 px, enemy under the interface 1.0% | turns 12.4/min travel 11.1 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+  Orb's state: middle in an outer third 0.2% (worst seed 0.4%), nearest 373 px, enemy under the interface 0.9% | turns 3.6/min travel 5.0 w/min violent 0 | ordinary: 1.1% and 0.1%, turns 89.5/min travel 22.1 w/min violent 0 | blows 240
+  main's data, lead-room off (the pace 0.7 kept): middle in an outer third 5.3% (worst seed 11.0%), nearest 68 px, enemy under the interface 1.4% | turns 13.2/min travel 11.1 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 | blows 80
+-- pile_calm_check: main's data pile_calm_check: 66 checks passed; Orb's state pile_calm_check: 66 checks passed
+-- target_frame_check: main's data target_frame_check: 36 checks passed; Orb's state target_frame_check: 36 checks passed
+-- pileon-scatter-night-2p, the whole clip (tools/flash/run-pixels.mjs --sizes ... --all-readings), Orb's state:
+  re-cut: 960x540 scale 1 2 PASS; 960x540 scale 2 2 PASS; 1024x768 scale 1 2 PASS; 1024x768 scale 2 3 OVER GATE
+  main 6c35f401c: 1024x768 scale 1 2 PASS; 1024x768 scale 2 3 OVER GATE; 960x540 scale 1 2.5 PASS; 960x540 scale 2 2 PASS
+  load: full_progress.txt:clip start load 14 05:05
+  load: full_progress.txt:clip exit 1 end load 45 05:14
+  load: base_progress.txt:head clip start load 5 05:17
+  load: base_progress.txt:head clip exit 1 end load 3 05:26
+-- the patch: applies with git apply to an archive of HEAD 6c35f401c's render/camera, and the three files match the tested ones (POC_TWO_PACE's comment was given its reason after the runs; no line of code changed)
+
+== re-based with part B, 2026-12-17 evening: HEAD 0633ade2d (calm-sweep, the tilt) + scatter-pace A + this patch; Orb's state with calm-sweep, the tilt and the rest swing on ==
+lb_pcc_m exit 0 | pile_calm_check: 80 checks passed
+lb_pcc_o exit 0 | pile_calm_check: 80 checks passed
+lb_tfc_m exit 0 | target_frame_check: 36 checks passed
+lb_tfc_o exit 0 | target_frame_check: 36 checks passed
+-- two, the middle: main's data outer third 2.9% of the time; Orb's state outer third 0.2% of the time
+-- 16 matches, main's data, capped at 0.85 (on 668ff5dac): middle in an outer third 2.1% (worst seed 4.1%), nearest 170 px, enemy under the interface 1.0% | turns 12.4/min travel 11.1 w/min violent 0 | ordinary: 1.5% and 0.4%, turns 94.9/min travel 30.1 w/min violent 0 |
+-- the patch: applies after scatter-pace.patch to HEAD c348cfbc9 (camera unchanged since 0633ade2d); the three files match the tested ones byte for byte
+
+== the light re-read (the EP, 2026-12-17 evening): scatter and town, both modes, 1024x768, full (s1) and half (s2) scale; HEAD 675ff57c0 in Orb's state, A alone against A + this patch, one export each, run-pixels one at a time after a quiet minute ==
+A        pileon-scatter-night-2p-normal   s1 3.5 (area 4, 2s 2) t124 | s2 4 (area 4, 2s 2) t124
+A        pileon-scatter-night-2p-reduced  s1 2 (area 2, 2s 0.5) t96 | s2 2 (area 2, 2s 0.5) t96
+A        pileon-town-night-2p-normal      s1 2 (area 3, 2s 0.5) t237 | s2 2 (area 2, 2s 1.5) t229
+A        pileon-town-night-2p-reduced     s1 1 (area 3, 2s 0.5) t160 | s2 2 (area 2, 2s 1.5) t229
+A+lead   pileon-scatter-night-2p-normal   s1 3.5 (area 4, 2s 2) t124 | s2 4 (area 4, 2s 2) t124
+A+lead   pileon-scatter-night-2p-reduced  s1 2 (area 2, 2s 0.5) t96 | s2 2 (area 2, 2s 0.5) t96
+A+lead   pileon-town-night-2p-normal      s1 1 (area 1, 2s 0.5) t133 | s2 1.5 (area 2.5, 2s 0.5) t225
+A+lead   pileon-town-night-2p-reduced     s1 1 (area 1, 2s 0.5) t133 | s2 1.5 (area 2.5, 2s 0.5) t225
+-- no primary reading rises. Town drops in both modes (normal 2/2 to 1/1.5; reduced 1/2 to 1/1.5); its area readings go 3/2 to 1/2.5 (the worst 3 to 2.5). Scatter is the same as A alone, reduced passing, normal failing as on HEAD.
