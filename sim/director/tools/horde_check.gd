@@ -4703,10 +4703,15 @@ func _t28() -> void:
 
 
 ## T30 (Game Design, rulings-2026-12-15.md sections 1.1 and 1.3; horde.json rest.swing, off on main): the rest swing. Whole runs alone with the
-## hunter, the switch on, three seeds: every rest swings once, 45 to 135 degrees, on the player; none before the last fall's flight has
-## ended, each at rest 2 s before the next wave; across them no 30 degrees hold more than half the sizes and neither side more than 65%;
-## the runs cross clearly more of the planet than the same seeds with it off (20-degree cells of the globe under the player, and the biomes
-## met there, a read a second), and last about as long. Off, and with swing motion "off": none.
+## hunter, the switch on, the 8 view seeds (Game Design, rulings-2026-12-18.md section 10: 56 swings, not 3 seeds' 21, on which a fair coin
+## fails the side line about 1 time in 5): every rest swings once, 45 to 135 degrees, on the player; none before the last fall's flight has
+## ended, each at rest 2 s before the next wave; across them no 30 degrees hold more than half the sizes and neither side more than 65%.
+## The first three seeds' runs last about as long as with it off (the ground they cross is read, not judged). Off, and with swing motion
+## "off": none.
+const T30_SEEDS: Array = [7, 11, 23, 3, 5, 13, 17, 19]   # the 8 view seeds (12-18 section 10)
+const T30_OFF_SEEDS: Array = [7, 11, 23]   # the off comparison's three
+
+
 func _t30() -> void:
 	print("-- T30: the rest swing (horde.json rest.swing)")
 	var rc: Dictionary = SimHorde.data().rest.swing
@@ -4714,12 +4719,13 @@ func _t30() -> void:
 	var all: Array = []
 	var free: Array = []   # the sizes of the rests that took no unshown landmark (section 8.1)
 	var took: Dictionary = {"unshown": 0, "shown": 0, "score": 0}
-	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the three seeds on
+	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the off comparison's three seeds, on
 	var offS: Array = [0, 0, 0]
-	for sd in [7, 11, 23]:
+	for sd in T30_SEEDS:
 		rc["enabled"] = true
 		var r: Dictionary = _t30run(sd, {}, 99)
-		onS = [int(onS[0]) + int(r.cells), int(onS[1]) + int(r.biomes), int(onS[2]) + int(r.len)]
+		if T30_OFF_SEEDS.has(sd):
+			onS = [int(onS[0]) + int(r.cells), int(onS[1]) + int(r.biomes), int(onS[2]) + int(r.len)]
 		var sizes: Array = []
 		var kinds: Array = []   # what each took: u an unshown landmark, s a shown one, t today's score
 		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1)
@@ -4737,12 +4743,16 @@ func _t30() -> void:
 	var right: int = 0
 	for d in all:
 		right += 1 if float(d) > 0.0 else 0
-	var share: float = float(right) / maxf(1.0, float(all.size()))
-	ok(all.size() > 0 and most * 2 <= free.size() and share <= 0.65 and share >= 0.35, "T30 the batch (section 8.1): %d swings, %d took an unshown landmark; of the other %d (%d kept a shown one, %d today's score), at most %d in any 30 degrees (half %d); over all, %d%% one way" % [all.size(), int(took.unshown), free.size(), int(took.shown), int(took.score), most, free.size() / 2, int(round(100.0 * share))])
-	print("T30 read (not judged): over all %d swings, at most %d in any 30 degrees; %d took an unshown landmark" % [all.size(), mostAll, int(took.unshown)])
+	var share: float = float(right) / maxf(1.0, float(all.size()))   # over all rests: read, not judged
+	var rightFree: int = 0   # the side line over the rests that took no unshown landmark, as the spread (an unshown aim's side follows where the
+	for d in free:            # landmarks stand round the start, not the swing's variety)
+		rightFree += 1 if float(d) > 0.0 else 0
+	var shareFree: float = float(rightFree) / maxf(1.0, float(free.size()))
+	ok(all.size() > 0 and most * 2 <= free.size() and shareFree <= 0.65 and shareFree >= 0.35, "T30 the batch (section 8.1, over the 8 view seeds of 12-18 section 10): %d swings, %d took an unshown landmark; of the other %d (%d kept a shown one, %d today's score), at most %d in any 30 degrees (half %d) and %d%% one way" % [all.size(), int(took.unshown), free.size(), int(took.shown), int(took.score), most, free.size() / 2, int(round(100.0 * shareFree))])
+	print("T30 read (not judged): over all %d swings, at most %d in any 30 degrees and %d%% one way; %d took an unshown landmark" % [all.size(), mostAll, int(round(100.0 * share)), int(took.unshown)])
 	rc["enabled"] = false
 	var offN: int = 0
-	for sd in [7, 11, 23]:
+	for sd in T30_OFF_SEEDS:
 		var o: Dictionary = _t30run(sd, {}, 99)
 		offN += (o.swings as Array).size()
 		offS = [int(offS[0]) + int(o.cells), int(offS[1]) + int(o.biomes), int(offS[2]) + int(o.len)]
