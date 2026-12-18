@@ -307,6 +307,30 @@ func node(d: Vector3) -> Array:
 	return [h, int(_pal[nm])]
 
 
+## The palette id the tiles draw at planet direction d (RenderBiomeLook.id_of): what the ground is there, for a mark's look (ground B, G0;
+## the EP's answer of 2026-12-18: the render reads it at the mark's centre, nothing is added to the sim). As a node there reads it: inside a
+## place's band its city or village, else the field's fine biome (the planet's off a field world). Read only, float64.
+func palette_at(d: Vector3) -> int:
+	if not field_world or _S == null:
+		return int(node(d)[1])
+	var pz: float = absf(asin(clampf(d.dot(_s0), -1.0, 1.0))) * R
+	if _place.size() == SimConst.NC and pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
+		var px: float = fposmod(float(_S.frame0.x0) + atan2(d.dot(_t0), d.dot(_p0)) * R, SimConst.W)
+		var pc: int = int(px / SimConst.COL) % SimConst.NC
+		if _place[pc] * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz)) > 0.5:
+			var pn: String = WorldBiomes.biomeAt(px)
+			if pn != "city" and pn != "village":
+				pn = "city"
+			if not _pal.has(pn):
+				_pal[pn] = RenderBiomeLook.id_of(pn)
+			return int(_pal[pn])
+	var fi: int = WorldField.fine(P, d.x, d.y, d.z)
+	var nm: String = WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(WorldField.biome(P, d.x, d.y, d.z), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)])
+	if not _pal.has(nm):
+		_pal[nm] = RenderBiomeLook.id_of(nm)
+	return int(_pal[nm])
+
+
 ## The load's last step: the finer ground round the fight's start, so the first look is at 128. True when it's there.
 func boot_near(budget_us: int) -> bool:
 	if _near_list.is_empty() and not _near_made:

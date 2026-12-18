@@ -89,6 +89,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
 
 #ifdef TILE_GROUND
 #include "res://render/shaders/tile_vertex.gdshaderinc"
+#include "res://render/shaders/ground_marks.gdshaderinc"
 #else
 void vertex() {
 	int i = int(UV.x + 0.5) % nc;
@@ -430,6 +431,11 @@ void fragment() {
 	// The glow's tint comes in gently at low heat (a weak beam's groove is a faint red, not a dark one, at first).
 	float opened = 1.0 - v_new;   // a new crater's glow comes with its opening too
 	c = mix(c, glow, smoothstep(0.2, 1.0, hh) * 0.85 * heat_gain * opened) + glow * max(0.0, hh - 1.0) * 0.6 * heat_gain * heat_gain * opened;
+#ifdef TILE_GROUND
+	if (gm_view > 0) {
+		c = gm_debug(c, normalize(v_q));   // G0's developer look (page word gmarkview, local only)
+	}
+#endif
 	// Aerial perspective: hazing toward the horizon, the ground takes the sky's colour in its own direction.
 	ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
 }

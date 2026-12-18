@@ -1,0 +1,645 @@
+diff --git a/render/core/ground_marks.gd b/render/core/ground_marks.gd
+new file mode 100644
+index 0000000..3b4641c
+--- /dev/null
++++ b/render/core/ground_marks.gd
+@@ -0,0 +1,132 @@
++class_name RenderGroundMarks
++extends RefCounted
++## Ground B, G0 (docs/rendering/ground-b-plan.md): the store's marks near the camera as a float table the tile ground's pixels read
++## (ground_marks.gdshaderinc, gm_tex). Read only: World's records are never written, so replays, rollback and two PCs agree. A row per mark,
++## W texels (RGBA, 32-bit float):
++##   0: a crater's planet direction and radius; a crack's first end and its half width
++##   1: a crater's depth, rim and energy; a crack's second end; .w: its made clock (when the render first saw it, by the clock the bowls open
++##      by: RenderTileGround._clock)
++##   2: its kind (WorldStore.KIND_*), the ground's palette id at its centre (RenderTileField.palette_at, as the tiles draw it), its cause, and a
++##      crater's special or a crack's intensity
++##   3: its seed (24 bits of a hash of the record's own numbers, so a record made again after a rollback is the same mark), its repeat count,
++##      its index in the store, 0
++## Craters, merged marks (read as craters) and cracks; a record another supersedes is left out. The nearest `cap` to the camera's ground point
++## are kept, a mark under a body before any by distance alone (as the bowls), chosen again when a record arrives and every
++## RenderLook.TILE_BOWL_FRAMES frames. A store that shortens (a rollback) starts the list again; a mark keeps its made clock by its seed.
++
++const W: int = 4
++
++var cap: int = 64
++var tex: ImageTexture
++var n: int = 0                     # the rows in use
++var rows := PackedFloat32Array()   # W x 4 floats a row, cap rows: what the table holds
++var _img: Image
++var _seen: int = 0                 # the store's records read
++var _due: int = 0
++var _fresh: bool = true            # the list is starting: what it reads now is open already (as the bowls)
++var _list: Array = []              # [store index, seed, palette] of the marks read so far (not superseded when read)
++var _made: Dictionary = {}         # seed -> made clock, kept through a rollback
++
++
++func _init(n_cap: int) -> void:
++	cap = maxi(n_cap, 1)
++	rows.resize(W * 4 * cap)
++	rows.fill(0.0)
++	_img = Image.create_from_data(W, cap, false, Image.FORMAT_RGBAF, rows.to_byte_array())
++	tex = ImageTexture.create_from_image(_img)
++
++
++## The seed of record k: a hash of its kind and its first nine numbers, each to a millionth (24 bits, exact in a float). Only what the record
++## holds goes in, never its index, so the same blow gives the same seed in any order a rollback re-makes it.
++static func seed_of(store: PackedFloat64Array, k: int) -> int:
++	var o: int = k * WorldStore.STRIDE
++	var h: int = 0x6d65726d
++	for f in range(10):
++		var v: int = int(round(store[o + f] * 1.0e6))
++		h = ((h ^ (v & 0xffffffff)) * 0x01000193) & 0xffffffff
++		h = ((h ^ ((v >> 32) & 0xffffffff)) * 0x01000193) & 0xffffffff
++	h ^= h >> 15
++	return h & 0xffffff
++
++
++## A mark's planet direction: a crater's centre, a crack's middle.
++static func dir_of(store: PackedFloat64Array, k: int) -> Vector3:
++	var o: int = k * WorldStore.STRIDE
++	var a := Vector3(store[o + 1], store[o + 2], store[o + 3])
++	if int(store[o]) == WorldStore.KIND_CRACK:
++		return (a + Vector3(store[o + 4], store[o + 5], store[o + 6])).normalized()
++	return a
++
++
++## Whether record kind `kind` goes in the table.
++static func wanted(kind: int) -> bool:
++	return kind == WorldStore.KIND_CRATER or kind == WorldStore.KIND_MERGE or kind == WorldStore.KIND_CRACK
++
++
++## One frame: read what is new in the store, choose again when due, and write the table. clock: the render's clock (the bowls'); pv: the
++## camera's ground point; feet: where the bodies stand (planet directions); under: Callable(q, r) -> bool, a mark under a body opens at once
++## (RenderTileGround._under_feet); field: for the palette at a mark's centre. True when the table changed.
++func update(S: SimState, clock: float, pv: Vector3, feet: Array, under: Callable, field: RenderTileField) -> bool:
++	var fresh: bool = false
++	if int(S.storeN) < _seen:
++		_list.clear()
++		_seen = 0
++		_fresh = true
++	while _seen < int(S.storeN):
++		var k: int = _seen
++		var o: int = k * WorldStore.STRIDE
++		var kind: int = int(S.store[o])
++		if wanted(kind):
++			var sd: int = seed_of(S.store, k)
++			if not _made.has(sd):
++				var r: float = float(S.store[o + 4]) if kind != WorldStore.KIND_CRACK else float(S.store[o + 8])
++				var t: float = float(S.store[o + 8]) if kind != WorldStore.KIND_CRACK else float(S.store[o + 9])
++				_made[sd] = clock - RenderLook.TILE_BOWL_OPEN - 1.0 if (_fresh or under.call(dir_of(S.store, k), r)) else clock - maxf(float(S.T) - t, 0.0)
++			_list.append([k, sd, field.palette_at(dir_of(S.store, k)) if field != null else 0])
++			fresh = true
++		_seen += 1
++	_fresh = false
++	_due -= 1
++	if not fresh and _due > 0:
++		return false
++	_due = RenderLook.TILE_BOWL_FRAMES
++	var near: Array = []
++	var R: float = field.R if field != null else 1.0
++	for i in range(_list.size()):
++		var k: int = int(_list[i][0])
++		if WorldStore.superseded(S, k):
++			continue
++		var q: Vector3 = dir_of(S.store, k)
++		var dd: float = pv.distance_squared_to(q)
++		var o: int = k * WorldStore.STRIDE
++		var reach: float = float(S.store[o + 4]) * 2.0 if int(S.store[o]) != WorldStore.KIND_CRACK else float(S.store[o + 8]) * 2.0
++		for fd in feet:
++			if (fd as Vector3).distance_to(q) * R < reach + RenderLook.BOWL_FEET_REACH:
++				dd -= 16.0   # before every mark by distance alone (a squared chord is under 4)
++				break
++		near.append([dd, i])
++	near.sort()
++	n = mini(near.size(), cap)
++	rows.fill(0.0)
++	for j in range(n):
++		var e: Array = _list[int(near[j][1])]
++		_row(S.store, j, int(e[0]), int(e[1]), int(e[2]))
++	_img.set_data(W, cap, false, Image.FORMAT_RGBAF, rows.to_byte_array())
++	tex.update(_img)
++	return true
++
++
++func _row(store: PackedFloat64Array, j: int, k: int, sd: int, pal: int) -> void:
++	var o: int = k * WorldStore.STRIDE
++	var b: int = j * W * 4
++	var kind: int = int(store[o])
++	var made: float = float(_made.get(sd, 0.0))
++	if kind == WorldStore.KIND_CRACK:
++		_put(b, [store[o + 1], store[o + 2], store[o + 3], store[o + 8], store[o + 4], store[o + 5], store[o + 6], made, kind, pal, 0.0, store[o + 7], sd, 0.0, k, 0.0])
++	else:
++		_put(b, [store[o + 1], store[o + 2], store[o + 3], store[o + 4], store[o + 5], store[o + 6], store[o + 7], made, kind, pal, store[o + 10], store[o + 9], sd, store[o + WorldStore.O_REP], k, 0.0])
++
++
++func _put(b: int, v: Array) -> void:
++	for i in range(16):
++		rows[b + i] = float(v[i])
+diff --git a/render/core/ground_marks.gd.uid b/render/core/ground_marks.gd.uid
+new file mode 100644
+index 0000000..625be7a
+--- /dev/null
++++ b/render/core/ground_marks.gd.uid
+@@ -0,0 +1 @@
++uid://vgtgqvpgly2u
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 3e127f8..f275824 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -698,6 +698,12 @@ const PLANET_LINE: bool = true
+ ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
+ ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
+ const CRACK_PLANET: bool = false
++## GROUND_MARKS (ground B, G0; gmarks): the store's marks near the camera as a table the tile ground's pixels read (RenderGroundMarks,
++## ground_marks.gdshaderinc), and the place chart. It draws nothing by itself: G1's cracks and G2's depth read it (docs/rendering/ground-b-plan.md).
++## GROUND_MARKS_MAX: the table's rows (the EP's answer of 2026-12-18: 64); _WEB: the browser's, 16 to 32 as its frame cost asks.
++const GROUND_MARKS: bool = false
++const GROUND_MARKS_MAX: int = 64
++const GROUND_MARKS_MAX_WEB: int = 32
+ const PLANET_LINE_KEEP: float = 0.45
+ ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
+ ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 4dbd872..f40e714 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -301,6 +301,8 @@ func _ready() -> void:
+ 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
+ 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
++	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
++	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+ 	host.stepped_start = not manual and not args.has("syncstart") and not args.has("flashcap")   # the match starts in pieces, the loading screen between them (docs/architecture/match-start.md); a tool's main starts it whole
+@@ -1916,8 +1918,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 829472b..efbac9b 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -307,6 +307,30 @@ func node(d: Vector3) -> Array:
+ 	return [h, int(_pal[nm])]
+ 
+ 
++## The palette id the tiles draw at planet direction d (RenderBiomeLook.id_of): what the ground is there, for a mark's look (ground B, G0;
++## the EP's answer of 2026-12-18: the render reads it at the mark's centre, nothing is added to the sim). As a node there reads it: inside a
++## place's band its city or village, else the field's fine biome (the planet's off a field world). Read only, float64.
++func palette_at(d: Vector3) -> int:
++	if not field_world or _S == null:
++		return int(node(d)[1])
++	var pz: float = absf(asin(clampf(d.dot(_s0), -1.0, 1.0))) * R
++	if _place.size() == SimConst.NC and pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
++		var px: float = fposmod(float(_S.frame0.x0) + atan2(d.dot(_t0), d.dot(_p0)) * R, SimConst.W)
++		var pc: int = int(px / SimConst.COL) % SimConst.NC
++		if _place[pc] * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz)) > 0.5:
++			var pn: String = WorldBiomes.biomeAt(px)
++			if pn != "city" and pn != "village":
++				pn = "city"
++			if not _pal.has(pn):
++				_pal[pn] = RenderBiomeLook.id_of(pn)
++			return int(_pal[pn])
++	var fi: int = WorldField.fine(P, d.x, d.y, d.z)
++	var nm: String = WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(WorldField.biome(P, d.x, d.y, d.z), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)])
++	if not _pal.has(nm):
++		_pal[nm] = RenderBiomeLook.id_of(nm)
++	return int(_pal[nm])
++
++
+ ## The load's last step: the finer ground round the fight's start, so the first look is at 128. True when it's there.
+ func boot_near(budget_us: int) -> bool:
+ 	if _near_list.is_empty() and not _near_made:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 6d45404..ba58511 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -23,6 +23,7 @@ var _cb_seen: int = 0                  # the store's records read
+ var _cb_due: int = 0
+ var _cb_a := PackedVector4Array()
+ var _cb_b := PackedVector4Array()
++var marks: RenderGroundMarks = null   # ground B, G0: the marks' table (ground_marks), or null with the switch off
+ var _scar_w := PackedFloat32Array()    # per column: how much of a scar's width is left (scar_tex)
+ var _scar_on := PackedByteArray()      # the scan in hand: which columns are scar
+ var _scar_was := PackedByteArray()     # the last whole scan: the table is made again only when it changes
+@@ -40,6 +41,8 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
+ static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
++static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
++static var gm_view: int = 0             # G0's developer look (--gmarkview=1 the chart's cells, 2 the marks' reach); never in Orb's builds
+ static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
+ 
+ const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
+@@ -243,6 +246,12 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		_scar_slice(S)
+ 	_clock = (float(host.ticks) + host.acc / SimConst.DT) * SimConst.DT
+ 	_bowls(S)
++	if marks != null:
++		var feet: Array = []
++		for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
++			feet.append(field.dir_at(float(f.x), float(f.z) if "z" in f else 0.0, S.frame))
++		if marks.update(S, _clock, _pv, feet, func(q: Vector3, r: float) -> bool: return _under_feet(S, q, r), field):
++			mat.set_shader_parameter("gm_n", marks.n)
+ 	mat.set_shader_parameter("cb_now", _clock)   # by the render's clock: the opening's craters (S.T held at 0) open under the fighters standing in them
+ 	mat.set_shader_parameter("crater_now", S.T)   # a record's colours open by it (crater_new): every frame, not with the ground's copy every 30
+ 	_copy_t += 1
+@@ -531,6 +540,10 @@ func _make_tiles() -> void:
+ 	_prof_tex = ImageTexture.create_from_image(_prof_img)
+ 	mat.set_shader_parameter("plane_tex", _prof_tex)
+ 	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
++	if ground_marks:
++		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
++		mat.set_shader_parameter("gm_tex", marks.tex)
++		mat.set_shader_parameter("gm_view", gm_view)
+ 	water_mat = ShaderMaterial.new()
+ 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
+ 	_copy_to(water_mat, pane.planet._water_mat)
+diff --git a/render/shaders/ground_marks.gdshaderinc b/render/shaders/ground_marks.gdshaderinc
+new file mode 100644
+index 0000000..f8143e1
+--- /dev/null
++++ b/render/shaders/ground_marks.gdshaderinc
+@@ -0,0 +1,78 @@
++// Ground B, G0 (docs/rendering/ground-b-plan.md): the plumbing the ground's own pixels draw damage and healthy ground from. Nothing draws
++// from it yet; G1 (cracks) and G2 (depth) will.
++// 1. The mark table (RenderGroundMarks): the store's marks near the camera, a row of GM_W texels each, read only (texelFetch, no filtering).
++// 2. The place chart (gm_place): a planet direction's cube face and its place on that face in units, with no camera, frame or clock in it,
++//    so a pattern keyed to it stays where it lies however the view moves or the course swings.
++// 3. Whole-number hashes on Rendering's own mix (own_hash.gdshaderinc, RL-292): the same value on every GPU.
++#ifndef GROUND_MARKS
++#define GROUND_MARKS
++#include "res://render/shaders/own_hash.gdshaderinc"
++
++uniform sampler2D gm_tex : filter_nearest, repeat_disable;   // RenderGroundMarks.tex: a row per mark, texels 0 to 3 (see ground_marks.gd)
++uniform int gm_n = 0;              // the rows in use (0: the switch is off, or no marks near)
++uniform int gm_view = 0;           // a developer's look at the plumbing (page word gmarkview, local only): 1 the chart's cells, 2 the marks' reach
++
++// Texel f (0 to 3) of mark k.
++vec4 gm(int k, int f) {
++	return texelFetch(gm_tex, ivec2(f, k), 0);
++}
++
++// A whole-number hash of a cell (three ints) and a seed, on own_mix: 32 bits.
++uint gm_hash(ivec3 c, uint seed) {
++	uint h = own_mix(uint(c.x) + 0xc0c2d6afu + seed);
++	h = own_mix(h ^ uint(c.y));
++	return own_mix(h ^ uint(c.z));
++}
++
++// A hash's top 24 bits, 0 to 1.
++float gm_u01(uint h) {
++	return float(h >> 8u) * (1.0 / 16777216.0);
++}
++
++// The place chart: the cube face a planet direction d (unit length) falls on, 0 to 5 for +x, -x, +y, -y, +z, -z, and its place on that face in
++// units: the angle from the face's centre along each of the face's two axes, times the planet's radius (an equal-angle chart, as the tiles'
++// own). A cell is its size at a face's middle and stretched by up to about two fifths one way near its corners (ground_marks_check row 7),
++// over tens of thousands of units, so nearby cells always match. A cell cut by the face's edge (45 degrees) is cut, never shared with the
++// next face. Returns (u, v, face).
++vec3 gm_place(vec3 d) {
++	vec3 a = abs(d);
++	if (a.x >= a.y && a.x >= a.z) {
++		return vec3(atan(d.y, a.x) * globe_r, atan(d.z, a.x) * globe_r, d.x > 0.0 ? 0.0 : 1.0);
++	}
++	if (a.y >= a.z) {
++		return vec3(atan(d.z, a.y) * globe_r, atan(d.x, a.y) * globe_r, d.y > 0.0 ? 2.0 : 3.0);
++	}
++	return vec3(atan(d.x, a.z) * globe_r, atan(d.y, a.z) * globe_r, d.z > 0.0 ? 4.0 : 5.0);
++}
++
++// The cell of size `size` units a place falls in, with its face: what a fixed-size pattern hashes.
++ivec3 gm_cell(vec3 place, float size) {
++	return ivec3(int(floor(place.x / size)), int(floor(place.y / size)), int(place.z + 0.5));
++}
++
++// The developer's look (gm_view, page word gmarkview): 1, the chart's 60-unit cells in three tones; 2, each mark's reach (a crater's radius,
++// a crack's half width) tinted, its edge dark. Neither is in any build Orb plays.
++vec3 gm_debug(vec3 c, vec3 d) {
++	if (gm_view == 1) {
++		float t = floor(gm_u01(gm_hash(gm_cell(gm_place(d), 60.0), 0u)) * 3.0) / 2.0;
++		return mix(c, vec3(0.25 + 0.5 * t), 0.7);
++	}
++	for (int k = 0; k < gm_n; k++) {
++		vec4 a = gm(k, 0);
++		vec4 b = gm(k, 1);
++		float u;
++		if (abs(gm(k, 2).x - 1.0) > 0.5) {
++			u = length(d - a.xyz) * globe_r / max(a.w, 1.0);   // a crater (or a merged mark): 1 at its radius
++		} else {
++			vec3 ab = b.xyz - a.xyz;
++			float s = clamp(dot(d - a.xyz, ab) / max(dot(ab, ab), 1.0e-12), 0.0, 1.0);
++			u = length(d - a.xyz - ab * s) * globe_r / max(a.w, 1.0);   // a crack: 1 at its half width
++		}
++		if (u < 1.0) {
++			float hue = gm_u01(own_mix(uint(gm(k, 2).y) + 0xc0c2d6afu));
++			c = u > 0.92 ? vec3(0.05) : mix(c, vec3(hue, 1.0 - hue, 0.5), 0.5);
++		}
++	}
++	return c;
++}
++#endif
+diff --git a/render/shaders/ground_marks.gdshaderinc.uid b/render/shaders/ground_marks.gdshaderinc.uid
+new file mode 100644
+index 0000000..968133d
+--- /dev/null
++++ b/render/shaders/ground_marks.gdshaderinc.uid
+@@ -0,0 +1 @@
++uid://cq42lh7mxkp64
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 6b7ca13..089ab51 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -89,6 +89,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
+ 
+ #ifdef TILE_GROUND
+ #include "res://render/shaders/tile_vertex.gdshaderinc"
++#include "res://render/shaders/ground_marks.gdshaderinc"
+ #else
+ void vertex() {
+ 	int i = int(UV.x + 0.5) % nc;
+@@ -430,6 +431,11 @@ void fragment() {
+ 	// The glow's tint comes in gently at low heat (a weak beam's groove is a faint red, not a dark one, at first).
+ 	float opened = 1.0 - v_new;   // a new crater's glow comes with its opening too
+ 	c = mix(c, glow, smoothstep(0.2, 1.0, hh) * 0.85 * heat_gain * opened) + glow * max(0.0, hh - 1.0) * 0.6 * heat_gain * heat_gain * opened;
++#ifdef TILE_GROUND
++	if (gm_view > 0) {
++		c = gm_debug(c, normalize(v_q));   // G0's developer look (page word gmarkview, local only)
++	}
++#endif
+ 	// Aerial perspective: hazing toward the horizon, the ground takes the sky's colour in its own direction.
+ 	ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
+ }
+diff --git a/render/tools/ground_marks_check.gd b/render/tools/ground_marks_check.gd
+new file mode 100644
+index 0000000..c8482b5
+--- /dev/null
++++ b/render/tools/ground_marks_check.gd
+@@ -0,0 +1,251 @@
++extends SceneTree
++## Ground B, G0's plumbing (docs/rendering/ground-b-plan.md; RenderGroundMarks, ground_marks.gdshaderinc), headless, on a Pile-On on the
++## planet's own ground:
++## 1. off: with the switch off there is no table and the shader reads none (gm_n 0): nothing changes;
++## 2. table: every row holds its store record's numbers (as 32-bit floats), its kind, a palette id the biome look knows, its seed, and a made
++##    clock no later than the render's;
++## 3. nearest: with more marks than rows, the rows are the nearest to the camera's ground point (a mark under a body first, as the bowls);
++## 4. superseded: a crater another supersedes is left out;
++## 5. rollback: the store cut back as a rollback's restore leaves it, and the same blows made again, give the same rows, made clocks included;
++## 6. read only: the store's hash and count are the same after the table is read as before;
++## 7. chart: gm_place's twin gives a 60-unit step within CHART_SPREAD of 60 anywhere on a face (the equal-angle cube's own spread, most at
++##    its corners), no jump inside a face, a cut at the face's edge, one cell for one place; and the shader's chart reads no camera, frame or clock.
++##   godot --headless --path . --script res://render/tools/ground_marks_check.gd [-- --negative-control]
++## --negative-control: one row's number spoiled after it is written, and the made clocks forgotten before the rollback: rows 2 and 5 fail (exactly 2).
++
++const MANY: int = 80
++const R: float = 160.0
++const CHART_SPREAD: float = 0.45   # an equal-angle cube's: a step's length in the chart against on the ground, at worst at a face's corner (measured 0.40)
++
++var main: Node
++var negative: bool = false
++var fails: int = 0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a == "--negative-control":
++			negative = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = 1.0 if t % 240 < 60 else (-1.0 if t % 240 >= 120 and t % 240 < 180 else 0.0)
++	if t % 50 == 0:
++		i.heavy = true
++	elif t % 8 == 0:
++		i.light = true
++	return i
++
++
++func _step(n: int, t0: int) -> void:
++	for t in range(n):
++		main.host.film_in = [_pad(t0 + t), _pad(t0 + t + 4)]
++		main.frame(1.0 / 60.0)
++
++
++## gm_place's twin (ground_marks.gdshaderinc).
++static func place(d: Vector3, gr: float) -> Vector3:
++	var a := d.abs()
++	if a.x >= a.y and a.x >= a.z:
++		return Vector3(atan2(d.y, a.x) * gr, atan2(d.z, a.x) * gr, 0.0 if d.x > 0.0 else 1.0)
++	if a.y >= a.z:
++		return Vector3(atan2(d.z, a.y) * gr, atan2(d.x, a.y) * gr, 2.0 if d.y > 0.0 else 3.0)
++	return Vector3(atan2(d.x, a.z) * gr, atan2(d.y, a.z) * gr, 4.0 if d.z > 0.0 else 5.0)
++
++
++## A planet direction off pv by (x, z) units along two tangents.
++static func off(pv: Vector3, x: float, z: float, gr: float) -> Vector3:
++	var t: Vector3 = (Vector3.UP if absf(pv.y) < 0.9 else Vector3.RIGHT).cross(pv).normalized()
++	var s: Vector3 = pv.cross(t)
++	return (pv + t * (x / gr) + s * (z / gr)).normalized()
++
++
++## The rows as plain numbers, to compare.
++static func rows_of(m: RenderGroundMarks) -> Array:
++	var out: Array = []
++	for j in range(m.n):
++		var r: Array = []
++		for i in range(RenderGroundMarks.W * 4):
++			r.append(m.rows[j * RenderGroundMarks.W * 4 + i])
++		out.append(r)
++	return out
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	# 1. off
++	RenderTileGround.ground_marks = false
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	_step(30, 0)
++	var tg: RenderTileGround = main.pane._tiles
++	var gn = tg.mat.get_shader_parameter("gm_n")
++	_ok(tg.marks == null and (gn == null or int(gn) == 0), "off: no table, and the shader reads none (gm_n %s)" % str(gn))
++
++	RenderTileGround.ground_marks = true
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var S: SimState = main.host.S
++	tg = main.pane._tiles
++	_step(60, 0)
++	_ok(S.hordeOn and tg.marks != null and tg.field.field_world, "a Pile-On on the planet's own ground, the table made (%d rows)" % (tg.marks.cap if tg.marks != null else 0))
++	if tg.marks == null:
++		print("GROUND MARKS: %d check(s) failed" % (fails + 1))
++		quit(1)
++		return
++	var m: RenderGroundMarks = tg.marks
++	var gr: float = tg.field.R
++	var pv: Vector3 = tg._pv.normalized()
++	# MANY craters about the camera's ground point, a crack, and a crater that supersedes the first
++	var k0: int = int(S.storeN)
++	var blows: Array = []
++	for i in range(MANY):
++		var ang: float = float(i) * 2.39996
++		var rr: float = 600.0 + 90.0 * float(i)
++		blows.append([off(pv, cos(ang) * rr, sin(ang) * rr, gr), R * (1.0 + 0.01 * float(i % 7)), 1.0 + float(i % 4)])
++	for b in blows:
++		var q: Vector3 = b[0]
++		WorldStore.add(S, q.x, q.y, q.z, b[1], 50.0, 8.0, b[2], 0, 0, float(S.T), 0)
++	var qa: Vector3 = off(pv, -300.0, 200.0, gr)
++	var qb: Vector3 = off(pv, 300.0, 260.0, gr)
++	WorldStore.addCrack(S, [qa.x, qa.y, qa.z], [qb.x, qb.y, qb.z], 0.8, 12.0, float(S.T), 0)
++	var q0: Vector3 = blows[0][0]
++	WorldStore.add(S, q0.x, q0.y, q0.z, R * 1.2, 60.0, 9.0, 2.0, 0, 0, float(S.T), 0, k0)
++	var hash0 = S.storeHash
++	var n0: int = int(S.storeN)
++	_step(2, 60)
++	var feet: Array = []
++	for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
++		feet.append(tg.field.dir_at(float(f.x), float(f.z) if "z" in f else 0.0, S.frame))
++	var und := func(q: Vector3, r: float) -> bool: return tg._under_feet(S, q, r)
++	n0 = int(S.storeN)
++	hash0 = S.storeHash
++	m._due = 0
++	m.update(S, tg._clock, tg._pv, feet, und, tg.field)   # chosen again here, about the camera as it stands now
++	# 6. read only
++	_ok(S.storeHash == hash0 and int(S.storeN) == n0, "read only: the store's hash and count are unchanged by the table (%d records)" % n0)
++	if negative:
++		m.rows[0] += 1.0
++	# 2. table
++	var bad: int = 0
++	var pal_ok: bool = true
++	var seen_k: Dictionary = {}
++	for j in range(m.n):
++		var b: int = j * RenderGroundMarks.W * 4
++		var k: int = int(m.rows[b + 14])
++		seen_k[k] = true
++		var o: int = k * WorldStore.STRIDE
++		var kind: int = int(S.store[o])
++		var want: Array
++		if kind == WorldStore.KIND_CRACK:
++			want = [S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 8], S.store[o + 4], S.store[o + 5], S.store[o + 6]]
++		else:
++			want = [S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4], S.store[o + 5], S.store[o + 6], S.store[o + 7]]
++		for i in range(7):
++			var w32: float = PackedFloat32Array([float(want[i])])[0]
++			if m.rows[b + i] != w32:
++				bad += 1
++		if int(m.rows[b + 8]) != kind or int(m.rows[b + 12]) != RenderGroundMarks.seed_of(S.store, k) or m.rows[b + 7] > tg._clock + 1.0e-3:
++			bad += 1
++		var pal: int = int(m.rows[b + 9])
++		if pal < 0 or pal >= 256:
++			pal_ok = false
++	_ok(m.n > 0 and bad == 0 and pal_ok, "table: %d rows hold their records' numbers, kinds, seeds and made clocks (%d wrong), palette ids in range %s" % [m.n, bad, str(pal_ok)])
++	# 3. nearest
++	var cand: Array = []
++	for k in range(int(S.storeN)):
++		var kind: int = int(S.store[k * WorldStore.STRIDE])
++		if not RenderGroundMarks.wanted(kind) or WorldStore.superseded(S, k):
++			continue
++		var q: Vector3 = RenderGroundMarks.dir_of(S.store, k)
++		var dd: float = tg._pv.distance_squared_to(q)
++		var reach: float = 2.0 * float(S.store[k * WorldStore.STRIDE + (8 if kind == WorldStore.KIND_CRACK else 4)])
++		for fd in feet:
++			if (fd as Vector3).distance_to(q) * gr < reach + RenderLook.BOWL_FEET_REACH:
++				dd -= 16.0
++				break
++		cand.append([dd, k])
++	cand.sort()
++	var want_k: Dictionary = {}
++	for i in range(mini(cand.size(), m.cap)):
++		want_k[int(cand[i][1])] = true
++	var same: bool = want_k.size() == seen_k.size()
++	for k in want_k:
++		same = same and seen_k.has(k)
++	_ok(cand.size() > m.cap and m.n == m.cap and same, "nearest: %d marks, the %d rows are the nearest (a mark under a body first): %s" % [cand.size(), m.n, str(same)])
++	# 4. superseded
++	_ok(WorldStore.superseded(S, k0) and not seen_k.has(k0), "superseded: crater %d, superseded by %d, is left out" % [k0, k0 + MANY + 1])
++	# 5. rollback: the store cut back ten records, as a rollback's restore leaves it, and the same ten made again; the table read each time
++	m._due = 0
++	m.update(S, tg._clock, tg._pv, feet, und, tg.field)
++	var before: Array = rows_of(m)
++	var n1: int = int(S.storeN)
++	var hash1: int = int(S.storeHash)
++	var snap_at: int = n1 - 10
++	var tail: Array = []
++	for k in range(snap_at, n1):
++		tail.append(S.store.slice(k * WorldStore.STRIDE, (k + 1) * WorldStore.STRIDE))
++	S.store = S.store.slice(0, snap_at * WorldStore.STRIDE)
++	S.storeN = snap_at
++	S.storeHash = _hash_upto(S, snap_at)
++	if negative:
++		m._made.clear()
++	m._due = 0
++	m.update(S, tg._clock, tg._pv, feet, und, tg.field)
++	for rec in tail:
++		WorldStore._push(S, Array(rec))
++	m._due = 0
++	m.update(S, tg._clock, tg._pv, feet, und, tg.field)
++	var after: Array = rows_of(m)
++	_ok(after == before and int(S.storeHash) == hash1, "rollback: the store cut to %d records and the same %d made again: the rows are the same (%s), the hash too (%s)" % [snap_at, tail.size(), str(after == before), str(int(S.storeHash) == hash1)])
++	# 7. chart
++	var worst: float = 0.0
++	var faces_cut: bool = true
++	var steady: bool = true
++	for i in range(400):
++		var d: Vector3 = Vector3(sin(float(i) * 1.7) * 0.9, cos(float(i) * 0.61), sin(float(i) * 0.37 + 1.0)).normalized()
++		var p: Vector3 = place(d, gr)
++		var t: Vector3 = (Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).cross(d).normalized()
++		var d2: Vector3 = (d + t * (60.0 / gr)).normalized()
++		var p2: Vector3 = place(d2, gr)
++		if p2.z == p.z:
++			var moved: float = Vector2(p2.x - p.x, p2.y - p.y).length() / 60.0
++			worst = maxf(worst, absf(moved - 1.0))
++		var p3: Vector3 = place((d + t * (1.0 / gr)).normalized(), gr)
++		if p3.z == p.z and Vector2(p3.x - p.x, p3.y - p.y).length() > 1.5:
++			steady = false   # a 1-unit step moves the chart by at most 1.5: no jump inside a face
++		if absf(p.x) > PI / 4.0 * gr + 0.5 or absf(p.y) > PI / 4.0 * gr + 0.5:
++			faces_cut = false
++		steady = steady and place(d, gr) == p
++	var src: String = FileAccess.get_file_as_string("res://render/shaders/ground_marks.gdshaderinc")
++	var a0: int = src.find("vec3 gm_place(vec3 d)")
++	var body: String = src.substr(a0, src.find("\n}\n", a0) - a0)
++	var reads_cam: bool = false
++	for w in ["VIEW", "CAMERA", "INV_", "pv", "hd", "sd", "cb_now", "TIME", "strip_x", "v_px", "v_pv"]:
++		if body.find(w) >= 0:
++			reads_cam = true
++	_ok(a0 >= 0 and worst <= CHART_SPREAD and faces_cut and steady and not reads_cam, "chart: a 60-unit step is 60 within %.0f%% (at most %.0f%%, an equal-angle cube's own spread, most at a face's corners), the face's edge cuts, one place one cell, no jump, no camera read (%s)" % [worst * 100.0, CHART_SPREAD * 100.0, str(not reads_cam)])
++	print("GROUND MARKS: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++## The store's hash over its first n records, folded as WorldStore folds them.
++func _hash_upto(S: SimState, n: int) -> int:
++	var h: int = 0
++	for k in range(n):
++		h = WorldStore._fold(h, Array(S.store.slice(k * WorldStore.STRIDE, (k + 1) * WorldStore.STRIDE)))
++	return h
+diff --git a/render/tools/ground_marks_check.gd.uid b/render/tools/ground_marks_check.gd.uid
+new file mode 100644
+index 0000000..3e1e324
+--- /dev/null
++++ b/render/tools/ground_marks_check.gd.uid
+@@ -0,0 +1 @@
++uid://ccjw03qfyeud6

@@ -698,6 +698,12 @@ const PLANET_LINE: bool = true
 ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
 ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
 const CRACK_PLANET: bool = false
+## GROUND_MARKS (ground B, G0; gmarks): the store's marks near the camera as a table the tile ground's pixels read (RenderGroundMarks,
+## ground_marks.gdshaderinc), and the place chart. It draws nothing by itself: G1's cracks and G2's depth read it (docs/rendering/ground-b-plan.md).
+## GROUND_MARKS_MAX: the table's rows (the EP's answer of 2026-12-18: 64); _WEB: the browser's, 16 to 32 as its frame cost asks.
+const GROUND_MARKS: bool = false
+const GROUND_MARKS_MAX: int = 64
+const GROUND_MARKS_MAX_WEB: int = 32
 const PLANET_LINE_KEEP: float = 0.45
 ## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
 ## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's

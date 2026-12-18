@@ -1,0 +1,21 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9e749f9..f7a241d 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -636,6 +636,16 @@ jobs:
+           cat "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *CRATER STILL: 1 check\(s\) failed' "$out"
++      # Rendering's ground marks (ground B, G0: docs/rendering/pending/ground-marks). It sets its own switch, so main's data does. Under 1 min.
++      - name: 'Ground marks (ground B, G0: the marks table holds the store read only, the nearest marks, a rollback, the place chart; under 1 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_marks_check.gd'
++      - name: Ground marks, negative control (a spoiled row and forgotten made clocks, exactly 2 rows must fail)
++        run: |
++          out="${RUNNER_TEMP}/ground-marks-neg.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/ground_marks_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          cat "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *GROUND MARKS: 2 check\(s\) failed' "$out"
+ 
+   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
+   godot-horde:

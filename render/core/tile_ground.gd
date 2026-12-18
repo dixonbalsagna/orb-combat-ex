@@ -23,6 +23,7 @@ var _cb_seen: int = 0                  # the store's records read
 var _cb_due: int = 0
 var _cb_a := PackedVector4Array()
 var _cb_b := PackedVector4Array()
+var marks: RenderGroundMarks = null   # ground B, G0: the marks' table (ground_marks), or null with the switch off
 var _scar_w := PackedFloat32Array()    # per column: how much of a scar's width is left (scar_tex)
 var _scar_on := PackedByteArray()      # the scan in hand: which columns are scar
 var _scar_was := PackedByteArray()     # the last whole scan: the table is made again only when it changes
@@ -40,6 +41,8 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var _sight: Dictionary = {}
 static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
+static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
+static var gm_view: int = 0             # G0's developer look (--gmarkview=1 the chart's cells, 2 the marks' reach); never in Orb's builds
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
 
 const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
@@ -243,6 +246,12 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_scar_slice(S)
 	_clock = (float(host.ticks) + host.acc / SimConst.DT) * SimConst.DT
 	_bowls(S)
+	if marks != null:
+		var feet: Array = []
+		for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
+			feet.append(field.dir_at(float(f.x), float(f.z) if "z" in f else 0.0, S.frame))
+		if marks.update(S, _clock, _pv, feet, func(q: Vector3, r: float) -> bool: return _under_feet(S, q, r), field):
+			mat.set_shader_parameter("gm_n", marks.n)
 	mat.set_shader_parameter("cb_now", _clock)   # by the render's clock: the opening's craters (S.T held at 0) open under the fighters standing in them
 	mat.set_shader_parameter("crater_now", S.T)   # a record's colours open by it (crater_new): every frame, not with the ground's copy every 30
 	_copy_t += 1
@@ -531,6 +540,10 @@ func _make_tiles() -> void:
 	_prof_tex = ImageTexture.create_from_image(_prof_img)
 	mat.set_shader_parameter("plane_tex", _prof_tex)
 	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
+	if ground_marks:
+		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
+		mat.set_shader_parameter("gm_tex", marks.tex)
+		mat.set_shader_parameter("gm_view", gm_view)
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	_copy_to(water_mat, pane.planet._water_mat)
