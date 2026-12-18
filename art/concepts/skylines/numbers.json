@@ -1,0 +1,223 @@
+{
+  "lens_px": 672,
+  "camera_height_u": 150,
+  "haze_proposed": {
+    "3000": 0.28,
+    "4500": 0.36,
+    "6000": 0.48
+  },
+  "ground_haze_steps": {
+    "at": [
+      750,
+      2000,
+      5000,
+      12000
+    ],
+    "k": [
+      0,
+      0.12,
+      0.28,
+      0.48,
+      0.7
+    ]
+  },
+  "visible_ceiling_u": {
+    "3000": 954,
+    "4500": 1356,
+    "6000": 1758
+  },
+  "landmarks": {
+    "city": {
+      "sizes": {
+        "3000": {
+          "tallest_u": 1292,
+          "px_360": 289,
+          "px_720": 579,
+          "clipped_at_top": true
+        },
+        "4500": {
+          "tallest_u": 1292,
+          "px_360": 193,
+          "px_720": 386,
+          "clipped_at_top": false
+        },
+        "6000": {
+          "tallest_u": 1292,
+          "px_360": 145,
+          "px_720": 289,
+          "clipped_at_top": false
+        }
+      },
+      "contrast": [
+        {
+          "d": 3000,
+          "haze": 0.28,
+          "lit": "#768499",
+          "shade": "#5e6a7e",
+          "dL_lit": 32.9,
+          "dL_shade": 43.1
+        },
+        {
+          "d": 4500,
+          "haze": 0.36,
+          "lit": "#7f8ea2",
+          "shade": "#69778a",
+          "dL_lit": 29.1,
+          "dL_shade": 38.1
+        },
+        {
+          "d": 6000,
+          "haze": 0.48,
+          "lit": "#8c9db1",
+          "shade": "#7a8b9d",
+          "dL_lit": 23.5,
+          "dL_shade": 30.5
+        }
+      ]
+    },
+    "town": {
+      "sizes": {
+        "3000": {
+          "tallest_u": 900,
+          "px_360": 202,
+          "px_720": 403,
+          "clipped_at_top": false
+        },
+        "4500": {
+          "tallest_u": 900,
+          "px_360": 134,
+          "px_720": 269,
+          "clipped_at_top": false
+        },
+        "6000": {
+          "tallest_u": 900,
+          "px_360": 101,
+          "px_720": 202,
+          "clipped_at_top": false
+        }
+      },
+      "contrast": [
+        {
+          "d": 3000,
+          "haze": 0.28,
+          "lit": "#838082",
+          "shade": "#696a74",
+          "dL_lit": 33.7,
+          "dL_shade": 42.5
+        },
+        {
+          "d": 4500,
+          "haze": 0.36,
+          "lit": "#8a8a8e",
+          "shade": "#737781",
+          "dL_lit": 30,
+          "dL_shade": 37.6
+        },
+        {
+          "d": 6000,
+          "haze": 0.48,
+          "lit": "#959aa0",
+          "shade": "#828b96",
+          "dL_lit": 24.2,
+          "dL_shade": 30.1
+        }
+      ]
+    },
+    "harbour": {
+      "sizes": {
+        "3000": {
+          "tallest_u": 1050,
+          "px_360": 235,
+          "px_720": 470,
+          "clipped_at_top": true
+        },
+        "4500": {
+          "tallest_u": 1050,
+          "px_360": 157,
+          "px_720": 314,
+          "clipped_at_top": false
+        },
+        "6000": {
+          "tallest_u": 1050,
+          "px_360": 118,
+          "px_720": 235,
+          "clipped_at_top": false
+        }
+      },
+      "contrast": [
+        {
+          "d": 3000,
+          "haze": 0.28,
+          "lit": "#6f7d8c",
+          "shade": "#5b6775",
+          "dL_lit": 35.8,
+          "dL_shade": 44.5
+        },
+        {
+          "d": 4500,
+          "haze": 0.36,
+          "lit": "#788897",
+          "shade": "#677482",
+          "dL_lit": 31.7,
+          "dL_shade": 39.3
+        },
+        {
+          "d": 6000,
+          "haze": 0.48,
+          "lit": "#8798a7",
+          "shade": "#788997",
+          "dL_lit": 25.6,
+          "dL_shade": 31.4
+        }
+      ]
+    },
+    "ridge": {
+      "sizes": {
+        "3000": {
+          "tallest_u": 1500,
+          "px_360": 336,
+          "px_720": 672,
+          "clipped_at_top": true
+        },
+        "4500": {
+          "tallest_u": 1500,
+          "px_360": 224,
+          "px_720": 448,
+          "clipped_at_top": true
+        },
+        "6000": {
+          "tallest_u": 1500,
+          "px_360": 168,
+          "px_720": 336,
+          "clipped_at_top": false
+        }
+      },
+      "contrast": [
+        {
+          "d": 3000,
+          "haze": 0.28,
+          "lit": "#979a95",
+          "shade": "#6c716f",
+          "dL_lit": 24.4,
+          "dL_shade": 40.4
+        },
+        {
+          "d": 4500,
+          "haze": 0.36,
+          "lit": "#9ca29f",
+          "shade": "#767d7d",
+          "dL_lit": 21.5,
+          "dL_shade": 35.8
+        },
+        {
+          "d": 6000,
+          "haze": 0.48,
+          "lit": "#a4aeae",
+          "shade": "#859092",
+          "dL_lit": 17.3,
+          "dL_shade": 28.6
+        }
+      ]
+    }
+  }
+}
