@@ -28,8 +28,9 @@ It replaces "You and a friend against waves of weaker fighters." (which hides th
 |---|---|---:|
 | Each wave begins | **WAVE {n} OF 8** | 13 |
 | The last wave begins | **LAST WAVE** | 9 |
+| A rest begins (after waves 1 to 7) | **WAVE {n} CLEARED** | 16 |
 
-Capitals, like the other banners ("NEARLY BEATEN"). Nothing says how many are left to beat; the banner only says where you are.
+Capitals, like the other banners ("NEARLY BEATEN"). Nothing says how many are left to beat; the banner only says where you are. "WAVE {n} CLEARED" is the one UI's first-five-small park shows at the start of each rest (Legal RL-410). After the eighth wave there is no rest: the result card's "Wave 8 cleared" takes its place (section 4).
 
 ## 4. The result card for each ending
 
