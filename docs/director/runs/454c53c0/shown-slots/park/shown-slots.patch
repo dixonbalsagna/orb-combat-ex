@@ -1,0 +1,120 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a747f1e77..6adc15789 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -502,6 +502,7 @@ static func shots(S: SimState) -> void:
+ ## press that was replaced would open the gap after it and a masher's next light would count whole; by the last alone, the gap before it.)
+ ## F_L0 sits past every seat integer (T_RN, the roof's last), so a seat's reads on any fighter (hasTarget's T_ON, _blowBody's T_BLOW, the views'
+ ## loops over all bodies) never meet a flurry tick; only a pack body a flurry has touched is sized to F_N (Simulation's ruling, 2026-12-11).
++## The shown list (T_SHOWN, T_LENS) sits past a seat's press ticks (P_N), so its keeper's light timing and its bits never share a slot.
+ const F_L0: int = 14
+ const F_N: int = 16
+ ## A seat's light presses, past the pack bodies' own: the first and the last press tick of the light in hand, and of the light kept behind it, each
+@@ -778,11 +779,13 @@ const T_RPLACE: int = 11 # every seat alike: the start town's place id, plus 1;
+ const T_RX: int = 12     # every seat alike: World's start spot by the town, whole units, plus 1
+ const T_RHOUSE: int = 13 # every seat alike: the start town's houses standing (within roof reach of the start spot), read every roof.fold.everyTicks (the town's ration)
+ const T_RN: int = 14     # the block's size with the roof send on (the hold's slots inside it stay 0 with the hold off)
+-const T_SHOWN: int = 14  # the shown list (Game Design, rulings-2026-12-15.md section 5.1; with the tips or the rest swing's lens on), seat 0 only: the landmarks
+-                         # this run has shown, one bit a landmark (WorldLandmarks' id), 31 to a slot, SHOWN_SLOTS slots
+-const T_LENS: int = 19   # ... the landmarks in the lens behind the fight at the last sample, the same way (two samples running mark one shown)
++const T_SHOWN: int = 20  # the shown list (Game Design, rulings-2026-12-15.md section 5.1; with the tips or the rest swing's lens on), seat 0 only: the landmarks
++                         # this run has shown, one bit a landmark (WorldLandmarks' id), 31 to a slot, SHOWN_SLOTS slots. Past the flurry's press ticks
++                         # (P_F to P_KL, P_N), which the same seat holds for its lights: at 14 the two shared slots 16 to 19, and a light pressed
++                         # with the lens or the tips on read the list's bits as its press ticks
++const T_LENS: int = 25   # ... the landmarks in the lens behind the fight at the last sample, the same way (two samples running mark one shown)
+ const SHOWN_SLOTS: int = 5
+-const T_TN: int = 24     # the block's size with the shown list on (the roof's and the hold's slots inside it stay 0 with theirs off)
++const T_TN: int = 30     # the block's size with the shown list on (the roof's, the hold's and the press ticks' slots inside it stay 0 with theirs off)
+ 
+ static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
+ 
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 6750c7c0e..dd5099e12 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -58,6 +58,13 @@ func _own() -> void:
+ 	_hOn(own.hold)
+ 
+ 
++## The shown list off while a row measures the target's block (its own slots sit past every other; T23 and T31 to T34 check them): the
++## tips' and the lens's forces at 0, and false puts back the data's. In Orb's state the lens is on.
++func _showOff(off: bool) -> void:
++	DirSwing.setTipForce(0 if off else -1)
++	DirSwing.setLensForce(0 if off else -1)
++
++
+ ## A horde match's slots with the data's own flight switch: the seats and the places, five; with it on, two flight slots a seat more, nine.
+ func _slots() -> int:
+ 	return 9 if SimHorde.flightsFor({}) > 0 else 5
+@@ -2289,6 +2296,7 @@ func _t15() -> void:
+ 	print("-- T15: the target's integers")
+ 	var b: int = DirHorde._tb()
+ 	_tOn(false)
++	_showOff(true)
+ 	WorldBrunt.setRoof(false)   # (the roof send and the flurry keep their own integers past the target's: with one on, the block is written for it)
+ 	SimHorde.data().blow.flurry.enabled = false
+ 	var S := _horde(5, true, PLAYS)
+@@ -2328,6 +2336,7 @@ func _t15() -> void:
+ 		sz.append(T.fighters[0].act.dirI.size() - b)
+ 		has = has and DirHorde.hasTarget(T.fighters[0])
+ 		SimCore.dispose(T)
++	_showOff(false)
+ 	ok(sz == [DirHorde.T_N, DirHorde.T_RN, DirHorde.P_N] and has, "T15: on, a press sizes the seat's integers to the target's block (%d past its start; %d with the roof send on, %d with the flurry on, whose integers follow it)" % sz)
+ 	_own()
+ 
+@@ -3945,6 +3954,7 @@ func _t23() -> void:
+ 	_t23pace()
+ 	_t23kept()
+ 	_t23roll()
++	_t23shown()
+ 	# seeded: QA's hard rows. A one-seat masher (X every 8 ticks) from wave 3, and two seats each pressing X every 15 ticks, 7 apart. The rule is
+ 	# worked out again here from the pads' presses and the throws the game says (horde_blow start), never from its own integers: each seat's light
+ 	# in hand and the one kept behind it, each with its first and last press
+@@ -4106,6 +4116,31 @@ func _t23kept() -> void:
+ 	ok(a[0] == [1.0, half] and b[0] == [1.0, 1.0] and a[1] == b[1] and int(a[1][0]) > 13, "T23 a press kept during a lunge from 8 bh: 12 ticks after the first %s, 13 ticks after %s; both landed on the same ticks %s" % [str(a[0]), str(b[0]), str(a[1])])
+ 
+ 
++## The shown list and a seat's press ticks keep their own slots. The list is the first seat's, the seat that presses here, and the flurry keeps
++## that seat's press ticks: with the lens and the tips on and every bit of the list set, two lights 12 ticks apart from 8 bh count and land as
++## with the list off (T23's kept press), and every bit stays set. At the list's first place (T_SHOWN 14) the two shared slots 16 to 19.
++func _t23shown() -> void:
++	var half: float = float(SimHorde.data().blow.flurry.worth)
++	_showOff(true)
++	var a: Array = _pace(8.0, 2, [0, 12], 40)
++	DirSwing.setTipForce(1)
++	DirSwing.setLensForce(1)
++	var S := _stage([[8.0, 0.0, 2]], 1.0)
++	S.fighters[SimHorde.seats].hd.worth = 100.0
++	var every: Array = range(DirHorde.SHOWN_SLOTS * 31)
++	for id in every:
++		DirHorde.setShown(S, id)
++	DirHorde.setLensLast(S, every)
++	var b: Array = _paceOn(S, S.fighters[SimHorde.seats].x, S.fighters[SimHorde.seats].y, [0, 12], 0, 40)
++	var kept: int = 0
++	for id in every:
++		kept += 1 if DirHorde.shown(S, id) else 0
++	SimCore.dispose(S)
++	_showOff(false)
++	var apart: bool = DirHorde.T_SHOWN >= DirHorde.P_N and DirHorde.T_LENS >= DirHorde.T_SHOWN + DirHorde.SHOWN_SLOTS and DirHorde.T_TN >= DirHorde.T_LENS + DirHorde.SHOWN_SLOTS
++	ok(apart and b == a and a[0] == [1.0, half] and kept == every.size(), "T23 apart from the shown list: the list at %d to %d, the lens's at %d to %d, a seat's press ticks below %d; with every bit set and the lens and tips on, two lights 12 ticks apart count %s (list off: %s) and land on %s (off: %s); %d of %d bits stay set" % [DirHorde.T_SHOWN, DirHorde.T_SHOWN + DirHorde.SHOWN_SLOTS - 1, DirHorde.T_LENS, DirHorde.T_LENS + DirHorde.SHOWN_SLOTS - 1, DirHorde.P_N, str(b[0]), str(a[0]), str(b[1]), str(a[1]), kept, every.size()])
++
++
+ ## A rollback into the middle of a lunge, a press kept behind it, keeps both presses' ticks: the steady pace from 15 bh, taken back to tick 22 (after
+ ## its second press, before its first light lands), plays the same lights and the same hash again. The control: the four ticks wiped after the
+ ## restore, the second light counts half.
+@@ -4242,6 +4277,7 @@ func _t24() -> void:
+ func _t16state() -> void:
+ 	var b: int = DirHorde._tb()
+ 	var n: Array = []
++	_showOff(true)
+ 	for c in [[false, false], [true, false], [false, true], [true, true]]:
+ 		_tOn(true)
+ 		_hOn(c[0])
+@@ -4251,6 +4287,7 @@ func _t16state() -> void:
+ 		_press(T, _x())
+ 		n.append(T.fighters[0].act.dirI.size() - b)
+ 		SimCore.dispose(T)
++	_showOff(false)
+ 	_own()
+ 	ok(n == [DirHorde.T_N, DirHorde.T_HN, DirHorde.T_RN, DirHorde.T_RN], "T16 state: a press sizes the seat's block to %d with the hold off (the kept target's) and %d with it on; to %d and %d with the roof send on" % n)
+ 

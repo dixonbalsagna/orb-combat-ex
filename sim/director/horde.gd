@@ -502,6 +502,7 @@ static func shots(S: SimState) -> void:
 ## press that was replaced would open the gap after it and a masher's next light would count whole; by the last alone, the gap before it.)
 ## F_L0 sits past every seat integer (T_RN, the roof's last), so a seat's reads on any fighter (hasTarget's T_ON, _blowBody's T_BLOW, the views'
 ## loops over all bodies) never meet a flurry tick; only a pack body a flurry has touched is sized to F_N (Simulation's ruling, 2026-12-11).
+## The shown list (T_SHOWN, T_LENS) sits past a seat's press ticks (P_N), so its keeper's light timing and its bits never share a slot.
 const F_L0: int = 14
 const F_N: int = 16
 ## A seat's light presses, past the pack bodies' own: the first and the last press tick of the light in hand, and of the light kept behind it, each
@@ -778,11 +779,13 @@ const T_RPLACE: int = 11 # every seat alike: the start town's place id, plus 1; 
 const T_RX: int = 12     # every seat alike: World's start spot by the town, whole units, plus 1
 const T_RHOUSE: int = 13 # every seat alike: the start town's houses standing (within roof reach of the start spot), read every roof.fold.everyTicks (the town's ration)
 const T_RN: int = 14     # the block's size with the roof send on (the hold's slots inside it stay 0 with the hold off)
-const T_SHOWN: int = 14  # the shown list (Game Design, rulings-2026-12-15.md section 5.1; with the tips or the rest swing's lens on), seat 0 only: the landmarks
-                         # this run has shown, one bit a landmark (WorldLandmarks' id), 31 to a slot, SHOWN_SLOTS slots
-const T_LENS: int = 19   # ... the landmarks in the lens behind the fight at the last sample, the same way (two samples running mark one shown)
+const T_SHOWN: int = 20  # the shown list (Game Design, rulings-2026-12-15.md section 5.1; with the tips or the rest swing's lens on), seat 0 only: the landmarks
+                         # this run has shown, one bit a landmark (WorldLandmarks' id), 31 to a slot, SHOWN_SLOTS slots. Past the flurry's press ticks
+                         # (P_F to P_KL, P_N), which the same seat holds for its lights: at 14 the two shared slots 16 to 19, and a light pressed
+                         # with the lens or the tips on read the list's bits as its press ticks
+const T_LENS: int = 25   # ... the landmarks in the lens behind the fight at the last sample, the same way (two samples running mark one shown)
 const SHOWN_SLOTS: int = 5
-const T_TN: int = 24     # the block's size with the shown list on (the roof's and the hold's slots inside it stay 0 with theirs off)
+const T_TN: int = 30     # the block's size with the shown list on (the roof's, the hold's and the press ticks' slots inside it stay 0 with theirs off)
 
 static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
 

@@ -58,6 +58,13 @@ func _own() -> void:
 	_hOn(own.hold)
 
 
+## The shown list off while a row measures the target's block (its own slots sit past every other; T23 and T31 to T34 check them): the
+## tips' and the lens's forces at 0, and false puts back the data's. In Orb's state the lens is on.
+func _showOff(off: bool) -> void:
+	DirSwing.setTipForce(0 if off else -1)
+	DirSwing.setLensForce(0 if off else -1)
+
+
 ## A horde match's slots with the data's own flight switch: the seats and the places, five; with it on, two flight slots a seat more, nine.
 func _slots() -> int:
 	return 9 if SimHorde.flightsFor({}) > 0 else 5
@@ -2289,6 +2296,7 @@ func _t15() -> void:
 	print("-- T15: the target's integers")
 	var b: int = DirHorde._tb()
 	_tOn(false)
+	_showOff(true)
 	WorldBrunt.setRoof(false)   # (the roof send and the flurry keep their own integers past the target's: with one on, the block is written for it)
 	SimHorde.data().blow.flurry.enabled = false
 	var S := _horde(5, true, PLAYS)
@@ -2328,6 +2336,7 @@ func _t15() -> void:
 		sz.append(T.fighters[0].act.dirI.size() - b)
 		has = has and DirHorde.hasTarget(T.fighters[0])
 		SimCore.dispose(T)
+	_showOff(false)
 	ok(sz == [DirHorde.T_N, DirHorde.T_RN, DirHorde.P_N] and has, "T15: on, a press sizes the seat's integers to the target's block (%d past its start; %d with the roof send on, %d with the flurry on, whose integers follow it)" % sz)
 	_own()
 
@@ -3945,6 +3954,7 @@ func _t23() -> void:
 	_t23pace()
 	_t23kept()
 	_t23roll()
+	_t23shown()
 	# seeded: QA's hard rows. A one-seat masher (X every 8 ticks) from wave 3, and two seats each pressing X every 15 ticks, 7 apart. The rule is
 	# worked out again here from the pads' presses and the throws the game says (horde_blow start), never from its own integers: each seat's light
 	# in hand and the one kept behind it, each with its first and last press
@@ -4106,6 +4116,31 @@ func _t23kept() -> void:
 	ok(a[0] == [1.0, half] and b[0] == [1.0, 1.0] and a[1] == b[1] and int(a[1][0]) > 13, "T23 a press kept during a lunge from 8 bh: 12 ticks after the first %s, 13 ticks after %s; both landed on the same ticks %s" % [str(a[0]), str(b[0]), str(a[1])])
 
 
+## The shown list and a seat's press ticks keep their own slots. The list is the first seat's, the seat that presses here, and the flurry keeps
+## that seat's press ticks: with the lens and the tips on and every bit of the list set, two lights 12 ticks apart from 8 bh count and land as
+## with the list off (T23's kept press), and every bit stays set. At the list's first place (T_SHOWN 14) the two shared slots 16 to 19.
+func _t23shown() -> void:
+	var half: float = float(SimHorde.data().blow.flurry.worth)
+	_showOff(true)
+	var a: Array = _pace(8.0, 2, [0, 12], 40)
+	DirSwing.setTipForce(1)
+	DirSwing.setLensForce(1)
+	var S := _stage([[8.0, 0.0, 2]], 1.0)
+	S.fighters[SimHorde.seats].hd.worth = 100.0
+	var every: Array = range(DirHorde.SHOWN_SLOTS * 31)
+	for id in every:
+		DirHorde.setShown(S, id)
+	DirHorde.setLensLast(S, every)
+	var b: Array = _paceOn(S, S.fighters[SimHorde.seats].x, S.fighters[SimHorde.seats].y, [0, 12], 0, 40)
+	var kept: int = 0
+	for id in every:
+		kept += 1 if DirHorde.shown(S, id) else 0
+	SimCore.dispose(S)
+	_showOff(false)
+	var apart: bool = DirHorde.T_SHOWN >= DirHorde.P_N and DirHorde.T_LENS >= DirHorde.T_SHOWN + DirHorde.SHOWN_SLOTS and DirHorde.T_TN >= DirHorde.T_LENS + DirHorde.SHOWN_SLOTS
+	ok(apart and b == a and a[0] == [1.0, half] and kept == every.size(), "T23 apart from the shown list: the list at %d to %d, the lens's at %d to %d, a seat's press ticks below %d; with every bit set and the lens and tips on, two lights 12 ticks apart count %s (list off: %s) and land on %s (off: %s); %d of %d bits stay set" % [DirHorde.T_SHOWN, DirHorde.T_SHOWN + DirHorde.SHOWN_SLOTS - 1, DirHorde.T_LENS, DirHorde.T_LENS + DirHorde.SHOWN_SLOTS - 1, DirHorde.P_N, str(b[0]), str(a[0]), str(b[1]), str(a[1]), kept, every.size()])
+
+
 ## A rollback into the middle of a lunge, a press kept behind it, keeps both presses' ticks: the steady pace from 15 bh, taken back to tick 22 (after
 ## its second press, before its first light lands), plays the same lights and the same hash again. The control: the four ticks wiped after the
 ## restore, the second light counts half.
@@ -4242,6 +4277,7 @@ func _t24() -> void:
 func _t16state() -> void:
 	var b: int = DirHorde._tb()
 	var n: Array = []
+	_showOff(true)
 	for c in [[false, false], [true, false], [false, true], [true, true]]:
 		_tOn(true)
 		_hOn(c[0])
@@ -4251,6 +4287,7 @@ func _t16state() -> void:
 		_press(T, _x())
 		n.append(T.fighters[0].act.dirI.size() - b)
 		SimCore.dispose(T)
+	_showOff(false)
 	_own()
 	ok(n == [DirHorde.T_N, DirHorde.T_HN, DirHorde.T_RN, DirHorde.T_RN], "T16 state: a press sizes the seat's block to %d with the hold off (the kept target's) and %d with it on; to %d and %d with the roof send on" % n)
 
