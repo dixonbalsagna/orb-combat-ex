@@ -236,6 +236,15 @@
       "path": ["pieces", "calmSweep"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "rear_third",
+      "what": "Pile-On's enemies rarely hit you from behind, and you always hear it coming: a blow from behind you comes at most once every 8 seconds at Medium, and the warning plays half a second before it lands.",
+      "owner": "Game Design (rulings 2026-12-13 section 5); Encounter (docs/director/pending/rear-third)",
+      "file": "data/fight/horde.json",
+      "path": ["play", "rear", "enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
