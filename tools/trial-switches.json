@@ -201,6 +201,15 @@
       "to": true
     },
     {
+      "id": "place_mask",
+      "what": "The ground near the fight shows the land it really is (mountain rock, green plains, forest) instead of a town's grey pavement everywhere: a town's ground now stays round its own buildings.",
+      "owner": "Rendering (docs/rendering/pending/place-mask)",
+      "file": "data/render/places.json",
+      "path": ["mask2d"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "pile_on_teaching",
       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",
       "owner": "UI (docs/ui/pile-on-teaching.md; Legal RL-413; QA's record docs/qa/runs/27e84805/pile-on-page)",

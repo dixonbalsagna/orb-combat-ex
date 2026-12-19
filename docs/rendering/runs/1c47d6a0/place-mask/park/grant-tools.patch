@@ -1,0 +1,114 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 516e335..b123890 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318733,6 +318733,54 @@
+         "pointer": "/arcs"
+       }
+     },
++    {
++      "id": "render-places-mask2d-required",
++      "schema": "render-places.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/mask2d"
++          ],
++          "file": "data/render/places.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-places-unknown-key",
++      "schema": "render-places.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/places.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-places-mask2d-type",
++      "schema": "render-places.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/mask2d": 1
++          },
++          "file": "data/render/places.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/mask2d"
++      }
++    },
+     {
+       "id": "render-ground-cracks-styles-required",
+       "schema": "render-ground-cracks.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 2911362..9047e26 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -455,6 +455,10 @@
+       "match": "data/render/ground-scars.json",
+       "schema": "render-ground-scars.schema.json"
+     },
++    {
++      "match": "data/render/places.json",
++      "schema": "render-places.schema.json"
++    },
+     {
+       "match": "data/dev/dials.json",
+       "schema": "dev-dials.schema.json"
+diff --git a/tools/schemas/render-places.schema.json b/tools/schemas/render-places.schema.json
+new file mode 100644
+index 0000000..1003f55
+--- /dev/null
++++ b/tools/schemas/render-places.schema.json
+@@ -0,0 +1,14 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-places",
++  "title": "render.places/1",
++  "description": "data/render/places.json: Rendering's switch for where the tile ground takes a place's ground (render/core/tile_field.gd; docs/rendering/pending/place-mask). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "mask2d"],
++  "properties": {
++    "schema": { "const": "render.places/1" },
++    "mask2d": { "type": "boolean" }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index e8102a2..d6271e0 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -200,6 +200,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "place_mask",
++      "what": "The ground near the fight shows the land it really is (mountain rock, green plains, forest) instead of a town's grey pavement everywhere: a town's ground now stays round its own buildings.",
++      "owner": "Rendering (docs/rendering/pending/place-mask)",
++      "file": "data/render/places.json",
++      "path": ["mask2d"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "pile_on_teaching",
+       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",

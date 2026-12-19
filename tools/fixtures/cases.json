@@ -318734,6 +318734,54 @@
       }
     },
     {
+      "id": "render-places-mask2d-required",
+      "schema": "render-places.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/mask2d"
+          ],
+          "file": "data/render/places.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-places-unknown-key",
+      "schema": "render-places.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/places.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-places-mask2d-type",
+      "schema": "render-places.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/mask2d": 1
+          },
+          "file": "data/render/places.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/mask2d"
+      }
+    },
+    {
       "id": "render-ground-cracks-styles-required",
       "schema": "render-ground-cracks.schema.json",
       "mutate": [

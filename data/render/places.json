@@ -1,0 +1,5 @@
+{
+  "schema": "render.places/1",
+  "_about": "Rendering's switch for where the tile ground takes a place's ground (render/core/tile_field.gd; docs/rendering/pending/place-mask). mask2d: a point takes a town's palette (and, without World's lots, the strip's heights) only near a building's footprint, by its distance along the laid line and across it, not by its column alone. With World's places everywhere the column mask marked every column, so the whole band near the line was drawn as a town's greys over mountains, plains, forest and sea. The place_mask trial row turns it on in Orb's copy.",
+  "mask2d": false
+}

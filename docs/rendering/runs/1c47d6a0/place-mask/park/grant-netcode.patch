@@ -1,0 +1,23 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index bef8e55..d9cc58a 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -15,7 +15,7 @@ extends RefCounted
+ const LIST: String = "res://tools/trial-switches.json"
+ const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
+ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well"}   # switch id -> its setup key (SimCore.newMatch reads it)
+-const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+@@ -28,7 +28,8 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
+                          # enabled): the healthy ground's pattern and slope steps, read by render/core/ground_depth.gd and the tile ground's shader alone. Its ground
+                          # cracks (data/render/ground-cracks.json enabled): drawn from the store's marks, read by render/core/ground_cracks.gd and the shader alone.
+                          # Its streets (data/render/streets.json laid): the lane table's streets painted on the line they were laid on, read by render/core/ alone.
+-                         # Its ground scars (data/render/ground-scars.json enabled): the store's scorch, glow and slide cracks where they lie, read by render/ alone
++                         # Its ground scars (data/render/ground-scars.json enabled): the store's scorch, glow and slide cracks where they lie, read by render/ alone.
++                         # Its place mask (data/render/places.json mask2d): where the tile ground takes a town's ground, read by render/core/tile_field.gd alone
+                          # UI's Pile-On teaching (ui/data/features.json pile_on_teaching): a How to play page, the legend and Controls page less the refused presses, and a teaching line for a swing
+                          # from behind, read by ui/ alone from the sim's own state and cues
+ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in

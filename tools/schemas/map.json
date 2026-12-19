@@ -456,6 +456,10 @@
       "schema": "render-ground-scars.schema.json"
     },
     {
+      "match": "data/render/places.json",
+      "schema": "render-places.schema.json"
+    },
+    {
       "match": "data/dev/dials.json",
       "schema": "dev-dials.schema.json"
     },

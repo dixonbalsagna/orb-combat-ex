@@ -1,0 +1,187 @@
+diff --git a/data/render/places.json b/data/render/places.json
+new file mode 100644
+index 0000000..8e06ef2
+--- /dev/null
++++ b/data/render/places.json
+@@ -0,0 +1,5 @@
++{
++  "schema": "render.places/1",
++  "_about": "Rendering's switch for where the tile ground takes a place's ground (render/core/tile_field.gd; docs/rendering/pending/place-mask). mask2d: a point takes a town's palette (and, without World's lots, the strip's heights) only near a building's footprint, by its distance along the laid line and across it, not by its column alone. With World's places everywhere the column mask marked every column, so the whole band near the line was drawn as a town's greys over mountains, plains, forest and sea. The place_mask trial row turns it on in Orb's copy.",
++  "mask2d": false
++}
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 39170ec..c60a9d3 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -301,6 +301,7 @@ func _ready() -> void:
+ 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
+ 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
+ 	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
++	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
+ 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+@@ -1926,8 +1927,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index efbac9b..27d368f 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -56,6 +56,24 @@ var _v := Vector3.ZERO
+ var _c := Vector3.ZERO
+ var _touch_x: float = 0.0
+ var _place := PackedFloat32Array()   # per column: how far inside a place's band (1 inside, 0 away from any building)
++# The place mask on two axes (data/render/places.json mask2d; docs/rendering/pending/place-mask): along the laid line and across it, how far a
++# point is from the nearest building's footprint. The column mask reads a building's x alone, so with World's places everywhere (3,372 buildings
++# on the default planet, 2,215 of them 6,000 units or more off the line) it marked all 4,800 columns: the whole band near the line was a town's.
++static var mask2d: bool = false
++static var _places: Dictionary = {}
++
++
++static func places_data() -> Dictionary:
++	if _places.is_empty():
++		var s: String = FileAccess.get_file_as_string("res://data/render/places.json")
++		var d = JSON.parse_string(s) if s != "" else null
++		_places = d if d is Dictionary else {"_none": true}
++	return _places
++const PLACE_CELL: float = 128.0      # the two-axis mask's cell, units, both ways
++var _p2 := PackedFloat32Array()      # its weights: 1 on a footprint, easing to 0 over TILE_PLACE_EASE, a row of _p2_nx cells per depth step
++var _p2_nx: int = 0
++var _p2_nz: int = 0
++var _p2_z0: float = 0.0              # the first row's depth (units, signed as a building's z: toward the frame's side)
+ var _pal: Dictionary = {}
+ var _layer: Dictionary = {}          # tile key -> layer
+ var _keys := PackedInt32Array()      # layer -> tile key, -1 while free
+@@ -207,6 +225,8 @@ func begin(S: SimState) -> void:
+ 
+ ## Per column, how far inside a place's band: the buildings stand on the strip's ground, so its heights hold there.
+ func _place_mask(S: SimState) -> void:
++	if mask2d:
++		_place_mask2(S)
+ 	var nc: int = SimConst.NC
+ 	var dist := PackedFloat32Array()
+ 	dist.resize(nc)
+@@ -297,7 +317,7 @@ func node(d: Vector3) -> Array:
+ 		var col: float = x / SimConst.COL
+ 		var i0: int = int(col) % SimConst.NC
+ 		var i1: int = (i0 + 1) % SimConst.NC
+-		var w: float = maxf(1.0 - smoothstep(RenderLook.TILE_LINE_NEAR, RenderLook.TILE_LINE_FAR, az), _place[i0] * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, az)))
++		var w: float = maxf(1.0 - smoothstep(RenderLook.TILE_LINE_NEAR, RenderLook.TILE_LINE_FAR, az), place_at(x, z) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, az)))
+ 		if w > 0.0:
+ 			h = lerpf(h, lerpf(float(_S.base[i0]), float(_S.base[i1]), col - floor(col)), w)
+ 			if w > 0.5:
+@@ -307,17 +327,87 @@ func node(d: Vector3) -> Array:
+ 	return [h, int(_pal[nm])]
+ 
+ 
++## The two-axis place mask: every building whose footprint reaches the band marks its cells (its footprint and TILE_PLACE_MARGIN round it), and
++## each cell takes its distance from the nearest marked one (a chamfer pass both ways, wrapping along the line), eased out over TILE_PLACE_EASE.
++func _place_mask2(S: SimState) -> void:
++	var zmax: float = RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE
++	_p2_nx = int(ceil(SimConst.W / PLACE_CELL))
++	_p2_nz = int(ceil(2.0 * zmax / PLACE_CELL)) + 1
++	_p2_z0 = -zmax
++	var nx: int = _p2_nx
++	var nz: int = _p2_nz
++	var dist := PackedFloat32Array()
++	dist.resize(nx * nz)
++	dist.fill(1.0e9)
++	var m: float = RenderLook.TILE_PLACE_MARGIN
++	for b in S.buildings:
++		var g = b.g
++		var hz: float = float(g.d) * 0.5 + m
++		if absf(float(g.z)) - hz > zmax:
++			continue
++		var hx: float = float(g.w) * 0.5 + m
++		var j0: int = maxi(int(floor((float(g.z) - hz - _p2_z0) / PLACE_CELL)), 0)
++		var j1: int = mini(int(floor((float(g.z) + hz - _p2_z0) / PLACE_CELL)), nz - 1)
++		var i0: int = int(floor((float(g.x) - hx) / PLACE_CELL))
++		var i1: int = int(floor((float(g.x) + hx) / PLACE_CELL))
++		for j in range(j0, j1 + 1):
++			for i in range(i0, i1 + 1):
++				dist[j * nx + posmod(i, nx)] = 0.0
++	var dg: float = PLACE_CELL * sqrt(2.0)
++	for pass_i in range(2):
++		for j in range(nz):
++			for i in range(nx):
++				var o: int = j * nx + i
++				var v: float = dist[o]
++				v = minf(v, dist[j * nx + posmod(i - 1, nx)] + PLACE_CELL)
++				if j > 0:
++					var u: int = (j - 1) * nx
++					v = minf(v, dist[u + i] + PLACE_CELL)
++					v = minf(v, minf(dist[u + posmod(i - 1, nx)], dist[u + (i + 1) % nx]) + dg)
++				dist[o] = v
++		for j in range(nz - 1, -1, -1):
++			for i in range(nx - 1, -1, -1):
++				var o: int = j * nx + i
++				var v: float = dist[o]
++				v = minf(v, dist[j * nx + (i + 1) % nx] + PLACE_CELL)
++				if j < nz - 1:
++					var u: int = (j + 1) * nx
++					v = minf(v, dist[u + i] + PLACE_CELL)
++					v = minf(v, minf(dist[u + posmod(i - 1, nx)], dist[u + (i + 1) % nx]) + dg)
++				dist[o] = v
++	_p2.resize(nx * nz)
++	for o in range(nx * nz):
++		_p2[o] = 1.0 - smoothstep(0.0, RenderLook.TILE_PLACE_EASE, dist[o])
++
++
++## How far inside a place's band a point is: at strip x (along the laid line) and signed depth z, the two-axis mask's weight (bilinear), or with
++## it off the column mask's at x, as before.
++func place_at(x: float, z: float) -> float:
++	if not mask2d or _p2.is_empty():
++		return _place[int(fposmod(x, SimConst.W) / SimConst.COL) % SimConst.NC] if _place.size() == SimConst.NC else 0.0
++	var fx: float = fposmod(x, SimConst.W) / PLACE_CELL - 0.5
++	var fz: float = clampf((z - _p2_z0) / PLACE_CELL - 0.5, 0.0, float(_p2_nz - 1))
++	var i0: int = int(floor(fx))
++	var j0: int = int(floor(fz))
++	var j1: int = mini(j0 + 1, _p2_nz - 1)
++	var a: int = posmod(i0, _p2_nx)
++	var b: int = posmod(i0 + 1, _p2_nx)
++	var tx: float = fx - floor(fx)
++	var tz: float = fz - float(j0)
++	return lerpf(lerpf(_p2[j0 * _p2_nx + a], _p2[j0 * _p2_nx + b], tx), lerpf(_p2[j1 * _p2_nx + a], _p2[j1 * _p2_nx + b], tx), tz)
++
++
+ ## The palette id the tiles draw at planet direction d (RenderBiomeLook.id_of): what the ground is there, for a mark's look (ground B, G0;
+ ## the EP's answer of 2026-12-18: the render reads it at the mark's centre, nothing is added to the sim). As a node there reads it: inside a
+ ## place's band its city or village, else the field's fine biome (the planet's off a field world). Read only, float64.
+ func palette_at(d: Vector3) -> int:
+ 	if not field_world or _S == null:
+ 		return int(node(d)[1])
+-	var pz: float = absf(asin(clampf(d.dot(_s0), -1.0, 1.0))) * R
++	var zs: float = asin(clampf(d.dot(_s0), -1.0, 1.0)) * R
++	var pz: float = absf(zs)
+ 	if _place.size() == SimConst.NC and pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
+ 		var px: float = fposmod(float(_S.frame0.x0) + atan2(d.dot(_t0), d.dot(_p0)) * R, SimConst.W)
+-		var pc: int = int(px / SimConst.COL) % SimConst.NC
+-		if _place[pc] * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz)) > 0.5:
++		if place_at(px, zs) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz)) > 0.5:
+ 			var pn: String = WorldBiomes.biomeAt(px)
+ 			if pn != "city" and pn != "village":
+ 				pn = "city"
+@@ -781,11 +871,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 		# A place stands on the line's height; the field beside the line can be far below it. Its footprint isn't World's yet,
+ 		# so inside its band the ground is the plan's strip, as on gen 2.
+ 		var dv := Vector3(dp[0], dp[1], dp[2])
+-		var pz: float = absf(asin(clampf(dv.dot(_s0), -1.0, 1.0))) * R
++		var zs: float = asin(clampf(dv.dot(_s0), -1.0, 1.0)) * R
++		var pz: float = absf(zs)
+ 		if pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
+ 			px = fposmod(float(_S.frame0.x0) + atan2(dv.dot(_t0), dv.dot(_p0)) * R, SimConst.W)
+ 			pc = int(px / SimConst.COL) % SimConst.NC
+-			place_w = _place[pc] * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz))
++			place_w = place_at(px, zs) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz))
+ 			if place_w > 0.0 and not _has_pads:
+ 				var col: float = px / SimConst.COL
+ 				h = lerpf(h, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)

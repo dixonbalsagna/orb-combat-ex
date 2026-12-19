@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-places",
+  "title": "render.places/1",
+  "description": "data/render/places.json: Rendering's switch for where the tile ground takes a place's ground (render/core/tile_field.gd; docs/rendering/pending/place-mask). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "mask2d"],
+  "properties": {
+    "schema": { "const": "render.places/1" },
+    "mask2d": { "type": "boolean" }
+  }
+}
