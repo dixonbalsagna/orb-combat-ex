@@ -46,7 +46,7 @@ My first report said that after a turn a brawl's drift could carry a body into a
 | 11: none / 30° / 90° | 93 / 59 / 36 | 0 / 0 / 0 | 97 / 87 / 29 |
 | 23: none / 30° / 90° | 93 / 138 / 101 | 0 / 0 / 0 | 46 / 353 / 398 |
 
-- **No body ends inside a building after a turn.** The contact rule (`SimFighter.contact`) stops it at the face, and it already sweeps the streets once the line has turned. The 23 at no turn are grazes of 2.5 units at one building.
+- **No body ends up inside a building.** The contact rule (`SimFighter.contact`) stops it at the face, and it already sweeps the streets once the line has turned. A later run on small planets with a town on the seam (seeds 27 and 40) did leave some bodies clipping a face after a turn, 4 to 15 spots of about 700, by 1 to 15 units of the body's 37.5 half-width; the centre stayed outside every time.
 - **The table's clear answers are wrong as often with no turn as after one.** Neighbouring places' stretches of the line overlap, so one district's cross street can have another district's building in it. The contact rule catches that too.
 - **A clear depth is refused more often after a turn on two seeds of three.** `depthRoom` counts a roof by position along the line only, whatever its depth, so more buildings can hold a body to a street. A body moves less than it could; nothing passes through anything.
 
