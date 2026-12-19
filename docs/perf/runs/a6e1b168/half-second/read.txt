@@ -1,0 +1,36 @@
+## first run (base, two players)
+A-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 205 (on a half-second tick 164) | median frame on half-second ticks 32.0 ms, on others 12.1 ms | p95 44.5 vs 17.4
+  extra on half-second ticks (mean ms, half minus rest): t_sim +20.80  v_fighters +0.41  t_drained +0.19  t_vfx +0.12  f_hud_audio +0.11  v_planet +0.07  d_anim +0.05
+  reach        calls noted 849  median 9.0 ms  worst 17.4 ms  on tick%30==0: 753
+  _showSample  calls noted 375  median 18.6 ms  worst 33.2 ms  on tick%30==0: 375
+
+## six copies, two players
+base-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 462 (on a half-second tick 306) | median frame on half-second ticks 40.2 ms, on others 13.1 ms | p95 50.7 vs 18.6
+  extra on half-second ticks (mean ms, half minus rest): t_sim +26.74  v_fighters +0.37  t_drained +0.13  t_vfx +0.05  f_hud_audio +0.05  d_anim +0.03  t_consume +0.02
+  reach        calls noted 885  median 12.5 ms  worst 30.1 ms  on tick%30==0: 789
+  _showSample  calls noted 392  median 26.3 ms  worst 56.9 ms  on tick%30==0: 392
+noTips-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 241 (on a half-second tick 221) | median frame on half-second ticks 34.8 ms, on others 12.6 ms | p95 45.3 vs 17.4
+  extra on half-second ticks (mean ms, half minus rest): t_sim +22.90  v_fighters +0.27  t_vfx +0.08  t_drained +0.05  f_hud_audio +0.03  t_consume +0.01  v_planet +0.01
+  reach        calls noted 748  median 10.4 ms  worst 18.4 ms  on tick%30==0: 744
+  _showSample  calls noted 372  median 21.9 ms  worst 35.0 ms  on tick%30==0: 372
+noLens-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 400 (on a half-second tick 286) | median frame on half-second ticks 38.1 ms, on others 13.3 ms | p95 49.0 vs 18.1
+  extra on half-second ticks (mean ms, half minus rest): t_sim +24.96  v_fighters +0.39  t_drained +0.14  t_vfx +0.13  f_hud_audio +0.06  v_planet +0.05  t_consume +0.03
+  reach        calls noted 883  median 11.8 ms  worst 18.4 ms  on tick%30==0: 770
+  _showSample  calls noted 385  median 24.1 ms  worst 37.3 ms  on tick%30==0: 385
+noTipsNoLens-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 90 (on a half-second tick 4) | median frame on half-second ticks 15.8 ms, on others 14.5 ms | p95 20.1 vs 19.1
+  extra on half-second ticks (mean ms, half minus rest): f_pre +0.72  t_sim +0.53  v_fighters +0.22  t_drained +0.01  d_anim +0.01  d_hud +0.01  t_vfx +0.01
+noPlain-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 611 (on a half-second tick 353) | median frame on half-second ticks 41.7 ms, on others 14.1 ms | p95 54.0 vs 19.3
+  extra on half-second ticks (mean ms, half minus rest): t_sim +27.36  v_fighters +0.51  t_drained +0.20  t_vfx +0.15  f_hud_audio +0.09  v_planet +0.08  d_anim +0.05
+  reach        calls noted 919  median 13.1 ms  worst 20.3 ms  on tick%30==0: 824
+  _showSample  calls noted 411  median 27.1 ms  worst 38.9 ms  on tick%30==0: 411
+  showsAfter   calls noted 2  median 1.5 ms  worst 1.5 ms  on tick%30==0: 2
+noCalm-brawl-2p-r1.csv: 10799 frames | over 33.4 ms 512 (on a half-second tick 343) | median frame on half-second ticks 40.0 ms, on others 14.0 ms | p95 49.7 vs 19.3
+  extra on half-second ticks (mean ms, half minus rest): t_sim +25.31  v_fighters +0.48  t_vfx +0.21  t_drained +0.19  f_hud_audio +0.10  v_planet +0.07  d_anim +0.04
+  reach        calls noted 918  median 12.2 ms  worst 20.6 ms  on tick%30==0: 793
+  _showSample  calls noted 395  median 24.4 ms  worst 39.0 ms  on tick%30==0: 395
+
+## base, one player
+base-brawl-1p-r1.csv: 10799 frames | over 33.4 ms 60 (on a half-second tick 20) | median frame on half-second ticks 25.9 ms, on others 11.8 ms | p95 32.6 vs 17.1
+  extra on half-second ticks (mean ms, half minus rest): t_sim +14.09  v_fighters +0.30  t_vfx +0.15  f_pre +0.09  t_drained +0.07  f_hud_audio +0.04  v_planet +0.03
+  reach        calls noted 434  median 13.4 ms  worst 17.4 ms  on tick%30==0: 372
+  _showSample  calls noted 369  median 13.9 ms  worst 18.2 ms  on tick%30==0: 369

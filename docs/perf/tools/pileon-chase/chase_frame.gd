@@ -19,7 +19,7 @@ var _fh: Dictionary = {}
 var _lost: float = 0.0
 var _screen: Vector2i = Vector2i(1280, 720)   # the headless display is 64 by 64 unless told: a chip is then wider than the screen and the HUD walks places no player ever does (2026-12-12). --screen=WxH only to compare
 var _held: int = 0   # frames something had paused the host (printed at the end: more than a few means a card is up)
-const KEYS: Array = ["ticks", "f_all", "f_pre", "f_advance", "t_sim", "t_cam", "t_consume", "t_drained", "d_rig", "d_planet", "d_anim", "d_hud", "d_rest", "t_vfx", "t_rest", "f_sync", "f_view", "v_pre", "v_sweep", "v_planet", "v_tiles", "g_params", "g_water", "g_foot", "g_scar", "g_bowls", "g_select", "g_profile", "g_cull", "g_ahead", "g_keepoff", "g_fill", "g_budget", "g_urgent", "v_fighters", "v_cues", "v_vfxlayer", "v_beams", "v_particles", "f_hud_audio", "n_tiles", "n_prof", "n_stored", "n_rebake", "n_marks", "n_shadow"]
+const KEYS: Array = ["g_copy", "ticks", "f_all", "f_pre", "f_advance", "t_sim", "t_cam", "t_consume", "t_drained", "d_rig", "d_planet", "d_anim", "d_hud", "d_rest", "t_vfx", "t_rest", "f_sync", "f_view", "v_pre", "v_sweep", "v_planet", "v_tiles", "g_params", "g_water", "g_foot", "g_scar", "g_bowls", "g_select", "g_profile", "g_cull", "g_ahead", "g_keepoff", "g_fill", "g_budget", "g_urgent", "v_fighters", "v_cues", "v_vfxlayer", "v_beams", "v_particles", "f_hud_audio", "n_tiles", "n_prof", "n_stored", "n_rebake", "n_marks", "n_shadow"]
 
 
 func _ready() -> void:

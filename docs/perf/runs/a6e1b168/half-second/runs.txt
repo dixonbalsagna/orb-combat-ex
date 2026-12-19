@@ -1,0 +1,11 @@
+## h1
+A-brawl-2p-r1: exit 2816 | load 1%/20%, Godot 0/2 | VALID
+## h2
+base-brawl-2p-r1: exit 2816 | load 6%/0%, Godot 2/0 | VALID
+noTips-brawl-2p-r1: exit 2816 | load 2%/12%, Godot 2/2 | VALID
+noLens-brawl-2p-r1: exit 2816 | load 10%/37%, Godot 2/0 | VALID
+noTipsNoLens-brawl-2p-r1: exit 2816 | load 14%/21%, Godot 0/4 | VALID
+noPlain-brawl-2p-r1: exit 2816 | load 17%/30%, Godot 4/6 | VALID
+noCalm-brawl-2p-r1: exit 2816 | load 21%/11%, Godot 4/4 | VALID
+## h3
+base-brawl-1p-r1: exit 2816 | load 14%/34%, Godot 4/4 | VALID
