@@ -1,7 +1,7 @@
 {
   "_why": "Which scripts in sim/world/tools/ CI runs (the world job in .github/workflows/ci.yml, through tools/world-checks.mjs and tools/gate.mjs --verdict) and which it leaves out, and why. Every .gd file there must be in one list or the other: tools/world-checks.mjs --verify fails on an unclassified script, so a new check cannot be forgotten and a new probe has to say it is one. A check is a script that prints a verdict line 'NAME: N check(s) failed' (or 'NAME: N failed') and ends; most quit with a plain quit() (exit 0) whatever they found, so the verdict line is the result (tools/gate.mjs --verdict). Measured 2026-10-30 on HEAD, three at a time at below-normal priority: all 48 pass, 169 s wall, 472 s added up one after another.",
   "run": [
-    "burial_check", "floor_check", "lane_check", "lanes_seam_check", "props_wet_check",
+    "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "props_wet_check",
     "floor_rise_check",
     "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
     "lake_places_check", "lake_shore_check",
@@ -59,6 +59,7 @@
     "floor_check": 44,
     "lane_check": 3,
     "lanes_seam_check": 40,
+    "landmarks_cache_check": 180,
     "props_wet_check": 11,
     "floor_rise_check": 5,
     "after_check": 5,

@@ -22,6 +22,32 @@ static var _recs = null                # the world the building lists and roof g
 static var _bkey: Array = []
 static var _byPlace: Array = []        # each place's buildings (indices into S.buildings; a building's place never changes), null for a place with none
 static var _pad := PackedFloat64Array()  # each building's flat as the records lay it, NAN until first read
+# Each place's skyline kept between calls: a landmark's "top" and "count" don't depend on the eye. A building's roof is kept in three parts (its ground at its planet point, the strip's mark over its footprint, its
+# standing height), and every input each part was read from is kept beside it and compared exactly, so a kept answer is the one a fresh walk would give.
+static var noCache: bool = false          # tests only: every call walks the buildings, as before (landmarks_cache_check)
+static var walked: int = 0                # tests only: buildings read into what is kept
+static var frozen: bool = false           # tests only: what is kept is never brought up to date (landmarks_cache_check --negative-control)
+static var _cGround := PackedFloat64Array()   # per building: its ground without the strip's mark, NAN until read again
+static var _cStand := PackedFloat64Array()    # per building: its standing height, -INF for one not standing
+static var _cMark := PackedFloat64Array()     # per building: the strip's mark over its footprint (0 where the strip holds none there)
+static var _cMarked := PackedInt32Array()     # the buildings by a marked column: the only ones whose mark can be other than 0
+static var _cTop := PackedFloat64Array()  # per place
+static var _cCount := PackedInt32Array()
+static var _cDirty := PackedByteArray()
+static var _cKey := PackedInt64Array()    # each building's box in the store's grid
+static var _cNz := PackedInt32Array()     # the strip's marked columns, counted: entry c is how many of columns 0 to c - 1 hold a deform other than 0; empty where none does
+static var _cW := PackedFloat64Array()     # each building's width and depth, for its footprint's half extent along the line
+static var _cD := PackedFloat64Array()
+static var _cAlive := PackedByteArray()
+static var _cFmask := PackedInt64Array()
+static var _cHp := PackedFloat64Array()
+static var _cGen: Array = []
+static var _cDeform := PackedFloat32Array()
+static var _cX := PackedFloat64Array()
+static var _cJ := PackedFloat64Array()
+static var _cStore := PackedFloat64Array()
+static var _cHash: int = 0                # the store's running hash as it was read (with its length, its identity: WorldStore._index takes the same)
+static var _cWorld: Array = []
 
 
 static func data() -> Dictionary:
@@ -40,6 +66,8 @@ static func forget() -> void:
 	_bkey = []
 	_byPlace = []
 	_pad = PackedFloat64Array()
+	_cTop = PackedFloat64Array()
+	_cKey = PackedInt64Array()
 
 
 ## The distance along the surface of a sphere of radius R to the horizon from a height h above it.
@@ -124,6 +152,8 @@ static func _lists(S: SimState, P: WorldPlanet.Planet) -> void:
 	_pad = PackedFloat64Array()
 	_pad.resize(S.buildings.size())
 	_pad.fill(NAN)
+	_cTop = PackedFloat64Array()   # what was kept was of other buildings
+	_cKey = PackedInt64Array()
 	for i in range(S.buildings.size()):
 		var pl: int = S.buildings[i].place
 		if pl < 0 or pl >= P.n:
@@ -142,9 +172,13 @@ static func _ground(S: SimState, P: WorldPlanet.Planet, x: float, y: float, z: f
 ## The ground building i stands on, as WorldStructures.baseY gives it. Its flat is read from the records alone (a lot lays its own height over whatever the field holds, so no terrain is read: a cold terrain read
 ## costs twenty times more), then the store's and the line's marks go on top.
 static func _base(S: SimState, P: WorldPlanet.Planet, i: int) -> float:
-	var b = S.buildings[i]
 	if S.depthOn:
-		return WorldStructures.baseY(S, b)
+		return WorldStructures.baseY(S, S.buildings[i])
+	return _flat(S, P, i) + _mark(S, i)
+
+
+## The ground at building i's planet point: its flat, and the store's marks there.
+static func _flat(S: SimState, P: WorldPlanet.Planet, i: int) -> float:
 	var x: float = S.bDir[3 * i]
 	var y: float = S.bDir[3 * i + 1]
 	var z: float = S.bDir[3 * i + 2]
@@ -156,10 +190,192 @@ static func _base(S: SimState, P: WorldPlanet.Planet, i: int) -> float:
 		_pad[i] = flat
 	if S.storeN > 0:
 		flat += WorldStore.heightDelta(S, x, y, z)
+	return flat
+
+
+## The highest mark of the strip over building i's footprint.
+static func _mark(S: SimState, i: int) -> float:
+	var b = S.buildings[i]
 	var mark: float = -1.0e9
 	for c in range(int(floor((b.x - SimBox.halfX(b)) / SimConst.COL)), int(floor((b.x + SimBox.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)
 		mark = maxf(mark, S.deform[posmod(c, SimConst.NC)])
-	return flat + mark
+	return mark
+
+
+## Brings what is kept to the state, and marks the places whose answer could have changed since the last call. False where nothing can be kept (depth on, or buildings not bound to the state's own arrays): the caller walks.
+static func _sync(S: SimState, P: WorldPlanet.Planet) -> bool:
+	var h = S.hold
+	var n: int = S.buildings.size()
+	if noCache or S.depthOn or h == null or h.moved or h.owner != S.get_instance_id() or not is_same(S.bBound, S.buildings) or h.hp.size() != n:
+		return false
+	if frozen and _cTop.size() == P.n and _cGround.size() == n:
+		return true
+	var world: Array = [S.fieldRecs.size(), WorldCraters.globeFlatten(), WorldCraters.globeFloor(), WorldCraters.globeCeil()]
+	var sn: int = int(S.storeN)
+	var cn: int = _cStore.size() / WorldStore.STRIDE
+	var all: bool = _cTop.size() != P.n or _cGround.size() != n or world != _cWorld or h.g != _cGen
+	var grew: bool = false
+	var marked: bool = sn != cn or int(S.storeHash) != _cHash
+	if not all and marked:
+		# a store that only grew, by marks that supersede none: just the buildings a new mark reaches
+		all = sn < cn or S.store.slice(0, cn * WorldStore.STRIDE) != _cStore
+		var k: int = cn
+		while not all and k < sn:
+			all = S.store[k * WorldStore.STRIDE + WorldStore.O_SUP] >= 0.0
+			k += 1
+		grew = not all
+	var strip: bool = all or S.deform != _cDeform
+	if all:
+		_cGround = PackedFloat64Array()
+		_cGround.resize(n)
+		_cGround.fill(NAN)
+		_cStand.resize(n)
+		_cMark.resize(n)
+		_cMark.fill(0.0)
+		_cMarked = PackedInt32Array()
+		_cW.resize(n)
+		_cD.resize(n)
+		for i in range(n):
+			_cW[i] = S.buildings[i].w
+			_cD[i] = S.buildings[i].d
+		_cTop.resize(P.n)
+		_cCount.resize(P.n)
+		_cDirty.resize(P.n)
+		_cDirty.fill(1)
+		if _cKey.size() != n:
+			var R: float = WorldStore._R()
+			_cKey.resize(n)
+			for i in range(n):
+				_cKey[i] = WorldStore._key(WorldStore._box(S.bDir[3 * i] * R), WorldStore._box(S.bDir[3 * i + 1] * R), WorldStore._box(S.bDir[3 * i + 2] * R))
+	else:
+		if grew:
+			var grid: Dictionary = WorldStore._index(S).grid
+			for i in range(n):
+				var lst = grid.get(_cKey[i])
+				if lst != null and lst[lst.size() - 1] >= cn:
+					_stale(S, P, i)
+			for pl in range(P.n):   # a place with nothing standing reads the ground at its centre
+				if _cCount[pl] == 0:
+					_cDirty[pl] = 1
+		if h.alive != _cAlive or h.fmask != _cFmask or h.hp != _cHp:
+			for i in range(n):
+				if h.alive[i] != _cAlive[i] or h.fmask[i] != _cFmask[i] or h.hp[i] != _cHp[i]:
+					_stale(S, P, i)
+	_cWorld = world
+	# the strip's marks: a building's footprint is read where the line has it, so a turn moves what is under it
+	if strip:
+		_cNz = _counted(S)
+	if strip or (not _cNz.is_empty() and (h.bX != _cX or h.bJ != _cJ)):
+		_remark(S, P, h)
+	# copies of what has changed (a call with nothing changed copies nothing)
+	if h.alive != _cAlive:
+		_cAlive = h.alive.duplicate()
+	if h.fmask != _cFmask:
+		_cFmask = h.fmask.duplicate()
+	if h.hp != _cHp:
+		_cHp = h.hp.duplicate()
+	if h.g != _cGen:
+		_cGen = h.g.duplicate()
+	if strip:
+		_cDeform = S.deform.duplicate()
+	if not _cNz.is_empty():
+		if h.bX != _cX:
+			_cX = h.bX.duplicate()
+		if h.bJ != _cJ:
+			_cJ = h.bJ.duplicate()
+	if marked or all:
+		_cStore = S.store.slice(0, sn * WorldStore.STRIDE)
+		_cHash = int(S.storeHash)
+	return true
+
+
+## The strip's marked columns (a deform other than 0), counted up: empty when there is none.
+static func _counted(S: SimState) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var NC: int = S.deform.size()
+	if S.deform.count(0.0) == NC:
+		return out
+	out.resize(NC + 1)
+	var sum: int = 0
+	for c in range(NC):
+		out[c] = sum
+		if S.deform[c] != 0.0:
+			sum += 1
+	out[NC] = sum
+	return out
+
+
+## The marks again for the buildings by a marked column, and 0 for those that no longer are. A building is by one when a marked column lies under its footprint as the line has it (SimBox's half extent along the line, and a
+## column to spare each side). A swing shears a far footprint, so the extent is read from its pose, not from its size alone.
+static func _remark(S: SimState, P: WorldPlanet.Planet, h) -> void:
+	var now: Dictionary = {}
+	if not _cNz.is_empty():
+		var COL: float = SimConst.COL
+		var NC: int = _cNz.size() - 1
+		var posed: bool = not h.bX.is_empty()
+		var turned: bool = not h.bJ.is_empty()
+		for i in range(S.buildings.size()):
+			var x: float = h.bX[i] if posed else h.g[i].x
+			var hx: float = 0.5 * (absf(h.bJ[4 * i]) * _cW[i] + absf(h.bJ[4 * i + 2]) * _cD[i]) if turned else 0.5 * _cW[i]
+			var c0: int = int(floor((x - hx) / COL)) - 1
+			var c1: int = int(floor((x + hx) / COL)) + 3
+			var lo: int = posmod(c0, NC)
+			var hi: int = lo + (c1 - c0)
+			var marks: int = _cNz[mini(hi, NC)] - _cNz[lo]
+			if hi > NC:   # over the seam
+				marks += _cNz[mini(hi - NC, NC)]
+			if marks > 0:
+				now[i] = true
+	for i in _cMarked:
+		if not now.has(i):
+			_setMark(S, P, i, 0.0)
+	_cMarked = PackedInt32Array()
+	for i in now:
+		_setMark(S, P, i, _mark(S, i))
+		_cMarked.append(i)
+
+
+static func _setMark(S: SimState, P: WorldPlanet.Planet, i: int, m: float) -> void:
+	if _cMark[i] == m:
+		return
+	_cMark[i] = m
+	var pl: int = S.buildings[i].place
+	if pl >= 0 and pl < P.n:
+		_cDirty[pl] = 1
+
+
+static func _stale(S: SimState, P: WorldPlanet.Planet, i: int) -> void:
+	_cGround[i] = NAN
+	var pl: int = S.buildings[i].place
+	if pl >= 0 and pl < P.n:
+		_cDirty[pl] = 1
+
+
+## Place pl's skyline again: the buildings not kept are read, the rest taken as they are.
+static func _skyline(S: SimState, P: WorldPlanet.Planet, pl: int) -> void:
+	var top: float = -1.0e30
+	var count: int = 0
+	for i in _byPlace[pl]:
+		var g: float = _cGround[i]
+		if is_nan(g):
+			var b = S.buildings[i]
+			if b.alive and b.fmask != 0:
+				g = _flat(S, P, i)
+				_cStand[i] = WorldStructures.curH(b)
+			else:
+				g = 0.0
+				_cStand[i] = -INF
+			_cGround[i] = g
+			walked += 1
+		var stand: float = _cStand[i]
+		if stand != -INF:
+			top = maxf(top, g + _cMark[i] + stand)
+			count += 1
+	if count == 0:
+		top = _ground(S, P, P.px[pl], P.py[pl], P.pz[pl])
+	_cTop[pl] = top
+	_cCount[pl] = count
+	_cDirty[pl] = 0
 
 
 ## Optional: does a match's one-off work now (the peaks, the building lists, each building's flat) instead of in the first inView: call it after the host's load, which has finished the field's bake (the peaks read every bake node, and a node not yet baked is computed on the spot). Changes no answer and no state.
@@ -168,8 +384,13 @@ static func warm(S: SimState) -> void:
 		return
 	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
 	_lists(S, P)
-	for i in range(S.buildings.size()):
-		_base(S, P, i)
+	if _sync(S, P):
+		for pl in range(P.n):
+			if _byPlace[pl] != null and _cDirty[pl] != 0:
+				_skyline(S, P, pl)
+	else:
+		for i in range(S.buildings.size()):
+			_base(S, P, i)
 	peaks(P)
 
 
@@ -185,6 +406,7 @@ static func inView(S: SimState, eye: Array, eyeAlt: float) -> Array:
 	var eyeH: float = horizon(R, eyeAlt)
 	var reach: float = minf(eyeH + horizon(R, float(sight.get("topBound", 12000.0))), cap)   # nothing farther than this can be in sight, so its buildings are not read
 	_lists(S, P)
+	var kept: bool = _sync(S, P)
 	for pl in range(P.n):
 		if _byPlace[pl] == null:
 			continue
@@ -194,13 +416,19 @@ static func inView(S: SimState, eye: Array, eyeAlt: float) -> Array:
 			continue
 		var top: float = -1.0e30
 		var count: int = 0
-		for i in _byPlace[pl]:
-			var b = S.buildings[i]
-			if b.alive and b.fmask != 0:
-				top = maxf(top, _base(S, P, i) + WorldStructures.curH(b))
-				count += 1
-		if count == 0:
-			top = _ground(S, P, q[0], q[1], q[2])
+		if kept:
+			if _cDirty[pl] != 0:
+				_skyline(S, P, pl)
+			top = _cTop[pl]
+			count = _cCount[pl]
+		else:
+			for i in _byPlace[pl]:
+				var b = S.buildings[i]
+				if b.alive and b.fmask != 0:
+					top = maxf(top, _base(S, P, i) + WorldStructures.curH(b))
+					count += 1
+			if count == 0:
+				top = _ground(S, P, q[0], q[1], q[2])
 		var seen: float = minf(eyeH + horizon(R, top), cap)
 		if d <= seen or horizonOverride == 0:
 			out.append({"kind": "city" if P.kind[pl] == WorldPlanet.KIND_CITY else "town", "id": pl, "q": q, "rad": P.rad[pl], "count": count, "top": top, "seenTo": seen})
