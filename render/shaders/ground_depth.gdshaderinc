@@ -15,6 +15,12 @@ uniform vec2 gd_slope = vec2(0.93, 0.68);           // facing above .x: lit; bel
 uniform vec3 gd_mix = vec3(1.0, 1.0, 1.0e9);         // a patch's share toward its colour; on a lit or shaded slope step; the most two touching cells differ (L*)
 uniform float gd_row = 0.0;                         // a whole row's sideways shift, up to this share of a cell, by a hash of the row
 uniform int gd_dbg = 0;                             // a developer's look (page word gdepthdbg): each corner's jitter as grey
+uniform int gb_on = 0;                              // G2b (RenderGroundDepth.on_b): Art's cues 3 and 5
+uniform vec4 gb_at = vec4(1.0e9);                    // the haze's steps: ground distances from the point under the camera, units
+uniform vec4 gb_mix = vec4(0.0);                     // ... the share toward the sky's horizon past each
+uniform float gb_mix0 = 0.0;                         // ... and under the first
+uniform vec4 gb_strata = vec4(20.0, 40.0, 6.0, 0.9); // strata: a step every .x units of height above .y, at least .z px tall, alternate bands at .w
+uniform vec2 gb_tw = vec2(0.6, 0.7);                 // the haze's target: the horizon band at .x of its value and .y of its saturation (Art: the old haze's)
 uniform vec2 gd_oct = vec2(0.0, 34.0);             // .x 1: the octave by the cell's size on screen, at least .y px across; 0: by the ground distance (gd_k.x)
 
 // A cell's patch, 0 (the base) to 3, and its hash: by its own hash against the patches' shares, or by its row in turn.
@@ -127,3 +133,36 @@ vec3 gd_pattern(vec3 c, int pid, vec3 place, vec2 fw, float zd, vec3 top, bool o
 	return c;
 }
 #endif
+
+
+// G2b, Art's cue 3: the share of the haze's colour the ground takes, in five hard steps by its ground distance behind the fighters' plane (back:
+// units into the screen from it; Art's G2b ruling, none in front, so the fighters and the ground they stand on are never hazed).
+float gb_haze(float back) {
+	float d = max(back, 0.0);
+	return d < gb_at.x ? gb_mix0 : (d < gb_at.y ? gb_mix.x : (d < gb_at.z ? gb_mix.y : (d < gb_at.w ? gb_mix.z : gb_mix.w)));
+}
+
+// ... and its colour: the horizon band at gb_tw.x of its value and gb_tw.y of its saturation (the old haze's target), never darker than the near
+// ground's own base tone (base, in the same light), so the haze only ever lifts the far ground.
+vec3 gb_toward(vec3 band, vec3 base) {
+	vec3 t = mix(vec3(dot(band, vec3(0.2126, 0.7152, 0.0722))), band, gb_tw.y) * gb_tw.x;
+	float lt = dot(t, vec3(0.2126, 0.7152, 0.0722));
+	float lb = dot(base, vec3(0.2126, 0.7152, 0.0722));
+	return lt < lb ? t * (lb / max(lt, 1.0e-4)) : t;
+}
+
+// Whether a palette column takes G2b's strata (the seventh texel of its row).
+bool gb_strata_of(int pid) {
+	return texelFetch(gd_tex, ivec2(6, pid), 0).x > 0.5;
+}
+
+// G2b, Art's cue 5: strata on a family's ground: a tone step every gb_strata.x units of height above gb_strata.y, the step doubled until a band is
+// at least gb_strata.z px tall on screen (fwh: the height's change across one pixel), so each coarser band's edges are the finer one's; hard edges.
+vec3 gb_strata_on(vec3 c, int pid, float h, float fwh) {
+	if (!gb_strata_of(pid) || h < gb_strata.y) {
+		return c;
+	}
+	float k = max(0.0, ceil(log2(max(gb_strata.z * fwh / gb_strata.x, 1.0e-6))));
+	float n = floor((h - gb_strata.y) / (gb_strata.x * exp2(k)));
+	return mod(n, 2.0) > 0.5 ? c * gb_strata.w : c;
+}

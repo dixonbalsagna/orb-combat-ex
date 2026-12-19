@@ -35,6 +35,32 @@
   "properties": {
     "schema": { "const": "render.ground-depth/1" },
     "enabled": { "type": "boolean" },
+    "g2b": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["enabled", "hazeAt", "hazeMix", "hazeValue", "hazeSat", "strata"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "hazeAt": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0 } },
+        "hazeMix": { "type": "array", "minItems": 5, "maxItems": 5, "items": { "type": "number", "minimum": 0, "maximum": 1 } },
+        "hazeValue": { "type": "number", "minimum": 0, "maximum": 2 },
+        "hazeSat": { "type": "number", "minimum": 0, "maximum": 2 },
+        "strata": {
+          "type": "object",
+          "patternProperties": { "^_": {} },
+          "additionalProperties": false,
+          "required": ["step", "from", "minPx", "tone", "families"],
+          "properties": {
+            "step": { "type": "number", "exclusiveMinimum": 0 },
+            "from": { "type": "number" },
+            "minPx": { "type": "number", "exclusiveMinimum": 0 },
+            "tone": { "type": "number", "minimum": 0, "maximum": 2 },
+            "families": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
     "octaveBy": { "enum": ["pixels", "distance"] },
     "cellMinPx": { "type": "number", "exclusiveMinimum": 0, "maximum": 400 },
     "octaveStart": { "type": "number", "exclusiveMinimum": 0 },

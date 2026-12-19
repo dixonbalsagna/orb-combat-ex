@@ -228,7 +228,13 @@ void fragment() {
 	float rs = rr <= 0.0 ? 0.0 : (rr >= 1.0 ? 1.0 : (floor(rr * 5.0) + 0.5) / 5.0);
 	vec3 c = mix(mix(biome_tone(v_ba, tone), biome_tone(v_bb, tone), zf), mix(biome_tone(v_ba, 3 + tone), biome_tone(v_bb, 3 + tone), zf), rs);
 	float tk = tone == 0 ? tone_k.x : (tone == 2 ? tone_k.z : tone_k.y);
-	if (rs > 0.5 && rk.r > 0.5) {
+#ifdef TILE_GROUND
+	float gb_fwh = fwidth(v_h);   // G2b's strata: before any branch
+	bool gb_st = gb_on > 0 && gd_on > 0 && v_s < 0.5 && gb_strata_of(zf < 0.5 ? v_ba : v_bb);   // G2b's bands here: the old lines are left out
+#else
+	bool gb_st = false;
+#endif
+	if (rs > 0.5 && rk.r > 0.5 && !gb_st) {
 		// strata lines on the rock: thin dark lines every strata_h of height (antialiased edges only)
 		float sb = v_h / strata_h;
 		float fw = fwidth(sb);
@@ -239,6 +245,9 @@ void fragment() {
 	if (gd_on > 0 && v_s < 0.5) {
 		vec3 gd_top = mix(mix(biome_tone(v_ba, 0), biome_tone(v_bb, 0), zf), mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf), rs);
 		c = gd_pattern(c, zf < 0.5 ? v_ba : v_bb, gd_place, gd_fw, length(v_view.xz), gd_top, tone != 1);   // G2a, Art's cue 1: the healthy ground's pattern
+		if (gb_st) {
+			c = gb_strata_on(c, zf < 0.5 ? v_ba : v_bb, v_h, gb_fwh);   // G2b, Art's cue 5: the mountains' strata
+		}
 	}
 #endif
 	c *= mix(depth_step.x, depth_step.y, floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5);   // the band's value by depth, in three hard steps
@@ -497,5 +506,16 @@ void fragment() {
 	}
 #endif
 	// Aerial perspective: hazing toward the horizon, the ground takes the sky's colour in its own direction.
+#ifdef TILE_GROUND
+	if (gb_on > 0 && lk < 0) {
+		// G2b, Art's cue 3: the near land's haze in five hard steps by ground distance behind the fighters' plane, toward the horizon band (never
+		// darker than the ground's own base tone in this light); the far edge still goes into the sky as before (haze_parts' y)
+		vec3 gb_base = mix(biome_tone(v_ba, 1), biome_tone(v_bb, 1), zf) * wl_mul + wl_add;
+		ALBEDO = mix(mix(c, gb_toward(sky_horizon.rgb, gb_base), gb_haze(-v_pv.y)), sky_color(elevation(v_view)), haze_parts(v_view, -v_wz, fog_far).y);
+	} else {
+		ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
+	}
+#else
 	ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
+#endif
 }

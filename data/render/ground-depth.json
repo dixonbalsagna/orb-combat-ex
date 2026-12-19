@@ -25,6 +25,15 @@
     "tundra": { "cellUnits": 58, "xFactor": 1, "base": "#738868", "patches": [["#e4ecf0", 0.32], ["#5a5448", 0.1], ["#7a9a59", 0.1]] },
     "city": { "cellUnits": 90, "xFactor": 1, "base": "#767a88", "patches": [["#6c7080", 0.2], ["#80849a", 0.2]] }
   },
+  "g2b": {
+    "_about": "G2b, Art's cues 3 and 5 (docs/art/ground-depth.md; numbers.json haze_at_units, haze_mix): drawn only with enabled (the ground_depth_b trial row turns it on in Orb's copy) or the page word gdepthb (nogdepthb: off), and only with G2a drawing. The tile ground's haze in five hard steps by the ground's distance behind the fighters' plane (Art's G2b ruling: into the screen only, none in front of it, so the fighters are never hazed): under hazeAt[0] units hazeMix[0], to hazeAt[1] hazeMix[1], and so on, beyond hazeAt[3] hazeMix[4], toward the sky's horizon band at hazeValue of its value and hazeSat of its saturation (the old haze's target), never darker than the near ground's own base tone; the far edge still goes into the sky as before. strata: on the ground of the families named, a tone step every step units of height above from, the step doubled until a band is at least minPx tall on screen (the pattern's octave rule: each coarser band's edges are the finer one's), the alternate bands at tone of the cell's colour; the old rock strata lines are left out there.",
+    "enabled": false,
+    "hazeAt": [750, 2000, 5000, 12000],
+    "hazeMix": [0, 0.12, 0.28, 0.48, 0.7],
+    "hazeValue": 0.6,
+    "hazeSat": 0.7,
+    "strata": { "step": 20, "from": 40, "minPx": 6, "tone": 0.9, "families": ["mountains"] }
+  },
   "byPalette": {
     "plains": "plains",
     "savanna": "plains",

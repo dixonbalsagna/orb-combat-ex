@@ -1,0 +1,185 @@
+diff --git a/data/render/ground-depth.json b/data/render/ground-depth.json
+index d0a6322..2cd394d 100644
+--- a/data/render/ground-depth.json
++++ b/data/render/ground-depth.json
+@@ -25,6 +25,15 @@
+     "tundra": { "cellUnits": 58, "xFactor": 1, "base": "#738868", "patches": [["#e4ecf0", 0.32], ["#5a5448", 0.1], ["#7a9a59", 0.1]] },
+     "city": { "cellUnits": 90, "xFactor": 1, "base": "#767a88", "patches": [["#6c7080", 0.2], ["#80849a", 0.2]] }
+   },
++  "g2b": {
++    "_about": "G2b, Art's cues 3 and 5 (docs/art/ground-depth.md; numbers.json haze_at_units, haze_mix): drawn only with enabled (the ground_depth_b trial row turns it on in Orb's copy) or the page word gdepthb (nogdepthb: off), and only with G2a drawing. The tile ground's haze in five hard steps by the ground's distance behind the fighters' plane (Art's G2b ruling: into the screen only, none in front of it, so the fighters are never hazed): under hazeAt[0] units hazeMix[0], to hazeAt[1] hazeMix[1], and so on, beyond hazeAt[3] hazeMix[4], toward the sky's horizon band at hazeValue of its value and hazeSat of its saturation (the old haze's target), never darker than the near ground's own base tone; the far edge still goes into the sky as before. strata: on the ground of the families named, a tone step every step units of height above from, the step doubled until a band is at least minPx tall on screen (the pattern's octave rule: each coarser band's edges are the finer one's), the alternate bands at tone of the cell's colour; the old rock strata lines are left out there.",
++    "enabled": false,
++    "hazeAt": [750, 2000, 5000, 12000],
++    "hazeMix": [0, 0.12, 0.28, 0.48, 0.7],
++    "hazeValue": 0.6,
++    "hazeSat": 0.7,
++    "strata": { "step": 20, "from": 40, "minPx": 6, "tone": 0.9, "families": ["mountains"] }
++  },
+   "byPalette": {
+     "plains": "plains",
+     "savanna": "plains",
+diff --git a/render/core/ground_depth.gd b/render/core/ground_depth.gd
+index ba77175..da63d00 100644
+--- a/render/core/ground_depth.gd
++++ b/render/core/ground_depth.gd
+@@ -10,9 +10,10 @@ extends RefCounted
+ ## and the numbers the shader takes as uniforms (uniforms()).
+ 
+ const PATH: String = "res://data/render/ground-depth.json"
+-const W: int = 6
++const W: int = 7   # texels a row; the seventh: G2b's strata flag for the palette column
+ 
+ static var on: bool = RenderLook.GROUND_DEPTH   # --gdepth, ?gdepth=1 on a local page
++static var on_b: bool = false   # G2b, Art's cues 3 and 5 (data g2b.enabled; --gdepthb, ?gdepthb=1); only while G2a draws
+ static var dbg: int = 0   # a developer's look (--gdepthdbg=1: each corner's jitter as grey); never in Orb's builds
+ static var _data: Dictionary = {}
+ static var _tex: ImageTexture = null
+@@ -90,6 +91,7 @@ static func texture() -> ImageTexture:
+ 			rows[q + 3] = share
+ 			rows[o + 20 + p] = float(dl[p]) * fit
+ 		rows[o + 23] = fit
++		rows[o + 24] = 1.0 if str(by.get(nm, "")) in d.get("g2b", {}).get("strata", {}).get("families", []) else 0.0
+ 	var img := Image.create_from_data(W, RenderBiomeLook.COUNT, false, Image.FORMAT_RGBAF, rows.to_byte_array())
+ 	_tex = ImageTexture.create_from_image(img)
+ 	return _tex
+@@ -100,7 +102,17 @@ static func uniforms() -> Dictionary:
+ 	var d: Dictionary = data()
+ 	var sl: Dictionary = d.get("slope", {})
+ 	var lv: Array = sl.get("light", [-0.5, 0.8, 0.3])
++	var b: Dictionary = d.get("g2b", {})
++	var at: Array = b.get("hazeAt", [1.0e9, 1.0e9, 1.0e9, 1.0e9])
++	var hm: Array = b.get("hazeMix", [0.0, 0.0, 0.0, 0.0, 0.0])
++	var st: Dictionary = b.get("strata", {})
+ 	return {
++		"gb_on": 1 if on and on_b and not d.is_empty() else 0,
++		"gb_at": Vector4(float(at[0]), float(at[1]), float(at[2]), float(at[3])),
++		"gb_mix": Vector4(float(hm[1]), float(hm[2]), float(hm[3]), float(hm[4])),
++		"gb_mix0": float(hm[0]),
++		"gb_tw": Vector2(float(b.get("hazeValue", 1.0)), float(b.get("hazeSat", 1.0))),
++		"gb_strata": Vector4(float(st.get("step", 20.0)), float(st.get("from", 40.0)), float(st.get("minPx", 6.0)), float(st.get("tone", 1.0))),
+ 		"gd_on": 1 if on and not d.is_empty() else 0,
+ 		"gd_tex": texture(),
+ 		"gd_k": Vector4(float(d.get("octaveStart", 600.0)), float(d.get("jitter", 0.0)), float(d.get("seamMinPx", 7.0)), float(d.get("seamShade", 1.0))),
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 7597483..39170ec 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -309,6 +309,7 @@ func _ready() -> void:
+ 	RenderTileGround.ground_marks = (RenderLook.GROUND_MARKS or RenderGroundCracks.on or args.has("gmarks") or args.has("gmarkview")) and not args.has("nogmarks")   # ground B, G0
+ 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
+ 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
++	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
+ 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+@@ -1925,8 +1926,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/shaders/ground_depth.gdshaderinc b/render/shaders/ground_depth.gdshaderinc
+index 951e84b..31d8d60 100644
+--- a/render/shaders/ground_depth.gdshaderinc
++++ b/render/shaders/ground_depth.gdshaderinc
+@@ -15,6 +15,12 @@ uniform vec2 gd_slope = vec2(0.93, 0.68);           // facing above .x: lit; bel
+ uniform vec3 gd_mix = vec3(1.0, 1.0, 1.0e9);         // a patch's share toward its colour; on a lit or shaded slope step; the most two touching cells differ (L*)
+ uniform float gd_row = 0.0;                         // a whole row's sideways shift, up to this share of a cell, by a hash of the row
+ uniform int gd_dbg = 0;                             // a developer's look (page word gdepthdbg): each corner's jitter as grey
++uniform int gb_on = 0;                              // G2b (RenderGroundDepth.on_b): Art's cues 3 and 5
++uniform vec4 gb_at = vec4(1.0e9);                    // the haze's steps: ground distances from the point under the camera, units
++uniform vec4 gb_mix = vec4(0.0);                     // ... the share toward the sky's horizon past each
++uniform float gb_mix0 = 0.0;                         // ... and under the first
++uniform vec4 gb_strata = vec4(20.0, 40.0, 6.0, 0.9); // strata: a step every .x units of height above .y, at least .z px tall, alternate bands at .w
++uniform vec2 gb_tw = vec2(0.6, 0.7);                 // the haze's target: the horizon band at .x of its value and .y of its saturation (Art: the old haze's)
+ uniform vec2 gd_oct = vec2(0.0, 34.0);             // .x 1: the octave by the cell's size on screen, at least .y px across; 0: by the ground distance (gd_k.x)
+ 
+ // A cell's patch, 0 (the base) to 3, and its hash: by its own hash against the patches' shares, or by its row in turn.
+@@ -127,3 +133,36 @@ vec3 gd_pattern(vec3 c, int pid, vec3 place, vec2 fw, float zd, vec3 top, bool o
+ 	return c;
+ }
+ #endif
++
++
++// G2b, Art's cue 3: the share of the haze's colour the ground takes, in five hard steps by its ground distance behind the fighters' plane (back:
++// units into the screen from it; Art's G2b ruling, none in front, so the fighters and the ground they stand on are never hazed).
++float gb_haze(float back) {
++	float d = max(back, 0.0);
++	return d < gb_at.x ? gb_mix0 : (d < gb_at.y ? gb_mix.x : (d < gb_at.z ? gb_mix.y : (d < gb_at.w ? gb_mix.z : gb_mix.w)));
++}
++
++// ... and its colour: the horizon band at gb_tw.x of its value and gb_tw.y of its saturation (the old haze's target), never darker than the near
++// ground's own base tone (base, in the same light), so the haze only ever lifts the far ground.
++vec3 gb_toward(vec3 band, vec3 base) {
++	vec3 t = mix(vec3(dot(band, vec3(0.2126, 0.7152, 0.0722))), band, gb_tw.y) * gb_tw.x;
++	float lt = dot(t, vec3(0.2126, 0.7152, 0.0722));
++	float lb = dot(base, vec3(0.2126, 0.7152, 0.0722));
++	return lt < lb ? t * (lb / max(lt, 1.0e-4)) : t;
++}
++
++// Whether a palette column takes G2b's strata (the seventh texel of its row).
++bool gb_strata_of(int pid) {
++	return texelFetch(gd_tex, ivec2(6, pid), 0).x > 0.5;
++}
++
++// G2b, Art's cue 5: strata on a family's ground: a tone step every gb_strata.x units of height above gb_strata.y, the step doubled until a band is
++// at least gb_strata.z px tall on screen (fwh: the height's change across one pixel), so each coarser band's edges are the finer one's; hard edges.
++vec3 gb_strata_on(vec3 c, int pid, float h, float fwh) {
++	if (!gb_strata_of(pid) || h < gb_strata.y) {
++		return c;
++	}
++	float k = max(0.0, ceil(log2(max(gb_strata.z * fwh / gb_strata.x, 1.0e-6))));
++	float n = floor((h - gb_strata.y) / (gb_strata.x * exp2(k)));
++	return mod(n, 2.0) > 0.5 ? c * gb_strata.w : c;
++}
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 36ab8c9..749381e 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -228,7 +228,13 @@ void fragment() {
+ 	float rs = rr <= 0.0 ? 0.0 : (rr >= 1.0 ? 1.0 : (floor(rr * 5.0) + 0.5) / 5.0);
+ 	vec3 c = mix(mix(biome_tone(v_ba, tone), biome_tone(v_bb, tone), zf), mix(biome_tone(v_ba, 3 + tone), biome_tone(v_bb, 3 + tone), zf), rs);
+ 	float tk = tone == 0 ? tone_k.x : (tone == 2 ? tone_k.z : tone_k.y);
+-	if (rs > 0.5 && rk.r > 0.5) {
++#ifdef TILE_GROUND
++	float gb_fwh = fwidth(v_h);   // G2b's strata: before any branch
++	bool gb_st = gb_on > 0 && gd_on > 0 && v_s < 0.5 && gb_strata_of(zf < 0.5 ? v_ba : v_bb);   // G2b's bands here: the old lines are left out
++#else
++	bool gb_st = false;
++#endif
++	if (rs > 0.5 && rk.r > 0.5 && !gb_st) {
+ 		// strata lines on the rock: thin dark lines every strata_h of height (antialiased edges only)
+ 		float sb = v_h / strata_h;
+ 		float fw = fwidth(sb);
+@@ -239,6 +245,9 @@ void fragment() {
+ 	if (gd_on > 0 && v_s < 0.5) {
+ 		vec3 gd_top = mix(mix(biome_tone(v_ba, 0), biome_tone(v_bb, 0), zf), mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf), rs);
+ 		c = gd_pattern(c, zf < 0.5 ? v_ba : v_bb, gd_place, gd_fw, length(v_view.xz), gd_top, tone != 1);   // G2a, Art's cue 1: the healthy ground's pattern
++		if (gb_st) {
++			c = gb_strata_on(c, zf < 0.5 ? v_ba : v_bb, v_h, gb_fwh);   // G2b, Art's cue 5: the mountains' strata
++		}
+ 	}
+ #endif
+ 	c *= mix(depth_step.x, depth_step.y, floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5);   // the band's value by depth, in three hard steps
+@@ -497,5 +506,16 @@ void fragment() {
+ 	}
+ #endif
+ 	// Aerial perspective: hazing toward the horizon, the ground takes the sky's colour in its own direction.
++#ifdef TILE_GROUND
++	if (gb_on > 0 && lk < 0) {
++		// G2b, Art's cue 3: the near land's haze in five hard steps by ground distance behind the fighters' plane, toward the horizon band (never
++		// darker than the ground's own base tone in this light); the far edge still goes into the sky as before (haze_parts' y)
++		vec3 gb_base = mix(biome_tone(v_ba, 1), biome_tone(v_bb, 1), zf) * wl_mul + wl_add;
++		ALBEDO = mix(mix(c, gb_toward(sky_horizon.rgb, gb_base), gb_haze(-v_pv.y)), sky_color(elevation(v_view)), haze_parts(v_view, -v_wz, fog_far).y);
++	} else {
++		ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
++	}
++#else
+ 	ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
++#endif
+ }

@@ -10,9 +10,10 @@ extends RefCounted
 ## and the numbers the shader takes as uniforms (uniforms()).
 
 const PATH: String = "res://data/render/ground-depth.json"
-const W: int = 6
+const W: int = 7   # texels a row; the seventh: G2b's strata flag for the palette column
 
 static var on: bool = RenderLook.GROUND_DEPTH   # --gdepth, ?gdepth=1 on a local page
+static var on_b: bool = false   # G2b, Art's cues 3 and 5 (data g2b.enabled; --gdepthb, ?gdepthb=1); only while G2a draws
 static var dbg: int = 0   # a developer's look (--gdepthdbg=1: each corner's jitter as grey); never in Orb's builds
 static var _data: Dictionary = {}
 static var _tex: ImageTexture = null
@@ -90,6 +91,7 @@ static func texture() -> ImageTexture:
 			rows[q + 3] = share
 			rows[o + 20 + p] = float(dl[p]) * fit
 		rows[o + 23] = fit
+		rows[o + 24] = 1.0 if str(by.get(nm, "")) in d.get("g2b", {}).get("strata", {}).get("families", []) else 0.0
 	var img := Image.create_from_data(W, RenderBiomeLook.COUNT, false, Image.FORMAT_RGBAF, rows.to_byte_array())
 	_tex = ImageTexture.create_from_image(img)
 	return _tex
@@ -100,7 +102,17 @@ static func uniforms() -> Dictionary:
 	var d: Dictionary = data()
 	var sl: Dictionary = d.get("slope", {})
 	var lv: Array = sl.get("light", [-0.5, 0.8, 0.3])
+	var b: Dictionary = d.get("g2b", {})
+	var at: Array = b.get("hazeAt", [1.0e9, 1.0e9, 1.0e9, 1.0e9])
+	var hm: Array = b.get("hazeMix", [0.0, 0.0, 0.0, 0.0, 0.0])
+	var st: Dictionary = b.get("strata", {})
 	return {
+		"gb_on": 1 if on and on_b and not d.is_empty() else 0,
+		"gb_at": Vector4(float(at[0]), float(at[1]), float(at[2]), float(at[3])),
+		"gb_mix": Vector4(float(hm[1]), float(hm[2]), float(hm[3]), float(hm[4])),
+		"gb_mix0": float(hm[0]),
+		"gb_tw": Vector2(float(b.get("hazeValue", 1.0)), float(b.get("hazeSat", 1.0))),
+		"gb_strata": Vector4(float(st.get("step", 20.0)), float(st.get("from", 40.0)), float(st.get("minPx", 6.0)), float(st.get("tone", 1.0))),
 		"gd_on": 1 if on and not d.is_empty() else 0,
 		"gd_tex": texture(),
 		"gd_k": Vector4(float(d.get("octaveStart", 600.0)), float(d.get("jitter", 0.0)), float(d.get("seamMinPx", 7.0)), float(d.get("seamShade", 1.0))),
