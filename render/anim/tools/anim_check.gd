@@ -6521,23 +6521,50 @@ func _test_flurry_half() -> void:
 func _hz_fall(flight: bool, w: int, n: int, roof: bool = false, seed: int = 7) -> Dictionary:
 	var roof_was: bool = WorldBrunt.roofOn()
 	WorldBrunt.setRoof(roof)   # the row sets its own switch: a sent body flies the plain arc, or the roof's (a longer, tumbling one) when asked
-	var out: Dictionary = _hz_fall_run(flight, w, n, seed)
+	var out: Dictionary = _hz_fall_run(flight, w, n, seed, roof)
 	WorldBrunt.setRoof(roof_was)
 	return out
 
 
-func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7) -> Dictionary:
+## Puts the seat four body heights over the nearest house a roof send could go into, 60 units short of it, so the body felled at its side is straight over the roof.
+func _hz_over_house(S: SimState, P) -> void:
+	var best = null
+	var bd: float = INF
+	for b in S.buildings:
+		if not WorldBrunt.roofTarget(b) or (S.frame != null and (b.z - P.z > WorldBrunt.BR_Z_FRONT or P.z - b.z > WorldBrunt.BR_Z_BACK)):
+			continue
+		var d: float = absf(SimWrap.sdx(P.x, b.x))
+		if d < bd:
+			bd = d
+			best = b
+	if best == null:
+		return
+	P.x = SimWrap.wrap(best.x - 60.0)
+	P.y = WorldStructures.baseY(S, best) + WorldStructures.curH(best) + 4.0 * DirBands.BH
+	P.vx = 0.0
+	P.vy = 0.0
+
+
+func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool = false) -> Dictionary:
 	_sm(seed, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
 	var S: SimState = main.host.S
-	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": []}
+	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false}
 	var M = null
 	while main.host.ticks < 600 and M == null:
 		main.frame(1.0 / 60.0)
 		var G = S.fighters[2]
 		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
+			if over_house:
+				_hz_over_house(S, S.fighters[0])   # the planner offers a roof send only down into a house below, in reach
 			G.x = SimWrap.wrap(S.fighters[0].x + 60.0)
 			G.y = S.fighters[0].y
+			DirHorde.roofWhyForTests = over_house
+			DirHorde.roofWhyLog.clear()
 			DirHorde._fell(S, S.fighters[0], G, w)
+			for row in DirHorde.roofWhyLog:
+				out.pick = String(row[4])
+				out.why = String(row[3])
+			DirHorde.roofWhyForTests = false
 			M = G
 	if M == null:
 		return out
@@ -6548,11 +6575,15 @@ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7) -> Dictionary:
 		if j < 0:
 			break
 		out.moved = j >= SimHorde.placeEnd()
+		if M.out:
+			out.gone = true   # a roof send ends in the house: the sim takes the body away (it does not come down), and its place may refill the same object later
 		if M.hd.phase != 6:
 			continue
 		out.held += 1
 		var mm: Dictionary = _hz_marks(S, j)
 		out.last_head = float(mm.head.y)
+		if k >= 12:
+			out.limp = maxf(out.limp, float(mm.head.y))   # the pose itself (the body's own space, before the view turns it by the sim's rot)
 		# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
 		var a6: AnimFighter = mm.af
 		var piv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
@@ -7455,17 +7486,17 @@ func _test_horde_poses() -> void:
 		var fh: Dictionary = _hz_fall(fl, 3, 40)
 		_expect(fh.staged and fh.held >= 16 and fh.peak_head <= 16.0 and fh.moved == fl, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing), fall flight %s (carried to a flight slot: %s)" % [fh.held, fh.peak_head, "on" if fl else "off", str(fh.moved)])
 		# the roof send's arc (WorldBrunt.setRoof(true)): a longer flight that turns the limp body end over end (the sim's rot goes past lying, so mid-flight the head is high), and he lands down: the last 4 fallen ticks
-		# the sim picks a roof send by score among the fall's sends (a ration and a house in reach let it offer one; the pick is not forced) and the pack's pace decides where its draws fall, so the staged fall
-		# is tried on the next seed until the sim sends it over a roof (the arc turns the head high); the row reads that send
+		# the roof's arc: the staged fall is over a house (the planner offers a roof send only down into one) and the row reads only a send the planner picked as ROOF SMASH (DirHorde.roofWhyForTests); the pick is a
+		# score among the sends, so it is tried on the next seed until the roof wins
 		var fr: Dictionary = {}
 		var tries: int = 0
 		for rs in [7, 11, 21, 39, 5, 9, 13, 17]:
 			tries += 1
-			# 120 ticks: in Orb's state with plain_fight on (2026-12-18) the staged send is still 51.9 units up at tick 60 and lands later; the row asked for a landing inside 60
+			# 120 ticks: the flight and the house taking him
 			fr = _hz_fall(fl, 3, 120, true, rs)
-			if fr.staged and fr.peak_head > 30.0:
+			if fr.staged and fr.pick == "ROOF SMASH":
 				break
-		_expect(fr.staged and fr.held >= 28 and fr.tail <= 16.0 and fr.peak_head > 30.0 and fr.moved == fl, "horde poses: a launched pack body sent over a roof tumbles for %d ticks in the fallen phase (28 or more; the arc turns it, head up to %.1f; sent over a roof on try %d of 8) and is down on landing, its head no higher than %.1f on the last 4 (16 or lower), fall flight %s (carried to a flight slot: %s)" % [fr.held, fr.peak_head, tries, fr.tail, "on" if fl else "off", str(fr.moved)])
+		_expect(fr.staged and fr.pick == "ROOF SMASH" and fr.held >= 28 and fr.limp <= 16.0 and fr.peak_head > 30.0 and fr.gone and fr.moved == fl, "horde poses: a launched pack body sent over a roof (the send %s%s, on try %d of 8) stays limp (its own head no higher than %.1f, 16 or lower) and is turned by the arc (drawn head up to %.1f) for %d ticks (28 or more) until the house takes it (%s), fall flight %s (carried to a flight slot: %s)" % [fr.pick, "" if fr.why == "" else ", " + String(fr.why), tries, fr.limp, fr.peak_head, fr.held, str(fr.gone), "on" if fl else "off", str(fr.moved)])
 		var fs: Dictionary = _hz_fall(fl, 2, 10)
 		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
 	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
