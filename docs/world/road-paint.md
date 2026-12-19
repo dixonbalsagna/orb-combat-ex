@@ -36,13 +36,23 @@ The bare points are on mountains, plains, forest and desert. At the start, paint
 2. **"The direction I was heading was aligned with a long road."** It always will be: the paint is in the line's own coordinates, so after any turn a painted stretch runs exactly along the heading. **Not by design.** At the start of a match it is by design that a city's streets run along the fight's line (every district is laid on it, so a fight runs down a street). There is no road network between places. Over the sea the paint is left off, and it comes back on the far shore.
 3. **Flutter during a turn** (Rendering's lead). The paint holds still in line coordinates while the ground and the buildings move under it. That is very likely part of it in a city. I have not checked the other ground patterns.
 
-## The same fault in the sim
+## The sim's depth reads: checked, and not the fault I first said
 
-The depth rules read the same table by position along the line: `WorldLanes.avenueAt`, `depthRoom` and `home` (a brawl's drift in depth and its ease back, `sim/director/brawl.gd`). After a turn, a cross street they think is clear can have a building in it, so a body can drift into a footprint, and a real gap can be refused. I read this from the code; I have not seen it happen or probed it.
+My first report said that after a turn a brawl's drift could carry a body into a building. **A probe says it does not.** These reads (`WorldLanes.avenueAt`, `depthRoom`, `home`) run only with depth on (`S.depthOn`, from `data/combat/depth.json`, `enabled: false`; no trial switch turns it on), so no game reaches them today. With depth forced on ([runs/road-paint/depth_probe.gd](runs/road-paint/depth_probe.gd), medium planet, seeds 7, 11 and 23, 1,100 to 1,400 spots each in the districts):
+
+| Seed, turn | Answer holds a depth inside a building | Body left inside after moving there | Clear band answered as less |
+| :--- | :--- | :--- | :--- |
+| 7: none / 30° / 90° | 176 / 109 / 148 | 23 / 0 / 0 | 51 / 270 / 170 |
+| 11: none / 30° / 90° | 93 / 59 / 36 | 0 / 0 / 0 | 97 / 87 / 29 |
+| 23: none / 30° / 90° | 93 / 138 / 101 | 0 / 0 / 0 | 46 / 353 / 398 |
+
+- **No body ends inside a building after a turn.** The contact rule (`SimFighter.contact`) stops it at the face, and it already sweeps the streets once the line has turned. The 23 at no turn are grazes of 2.5 units at one building.
+- **The table's clear answers are wrong as often with no turn as after one.** Neighbouring places' stretches of the line overlap, so one district's cross street can have another district's building in it. The contact rule catches that too.
+- **A clear depth is refused more often after a turn on two seeds of three.** `depthRoom` counts a roof by position along the line only, whatever its depth, so more buildings can hold a body to a street. A body moves less than it could; nothing passes through anything.
+
+So there is nothing to fix now. When depth is switched on, `depthRoom` should answer from the footprints as they stand, along and across, and not from the streets and cross streets. That is one function in `sim/world/lanes.gd`, and it belongs in that window.
 
 ## Fix
 
 1. **Paint the roads where they were laid (recommended).** Every district is laid on one great circle: the line at the lay. The shader keeps that line, takes each pixel's planet position (the tile ground already passes it, `v_q`), works out its place along and across **that** line, and paints from the table as now. Roads then stay under their buildings through any turn, nothing needs re-sending during one, and nothing in the sim or a golden moves. World's part: keep the laid line beside the lane table where the planet builds it (the match's start and the calm turn) (seven numbers, derived, not hashed) and give Rendering a read for it. I'd park that; the shader part is Rendering's.
 2. **Stopgap:** send no streets once the line has swung (`SimField.swung()`), one line in Rendering. No road on a hill, but none in a city after the first turn either.
-
-For the sim's depth rules, the same mapping would go into `avenueAt` (strip position to the laid line). It changes play in matches with a turn and a brawl in a city, so it moves those runs; it is a separate park, after the picture, if the EP wants it.
