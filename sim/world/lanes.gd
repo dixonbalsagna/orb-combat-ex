@@ -258,6 +258,23 @@ static func crossingAlong(S: SimState, x: float, z: float, dirz: float, reach: f
 	return best
 
 
+## The line the table's positions are measured on, for a picture that paints it (docs/world/road-paint.md). The table's x is a position along the line the settlements were laid on and its z a depth across it: the match's first
+## line (S.frame0), which the turntable leaves behind when it turns S.frame. {} off a field world, where the table is in world coordinates. A read: nothing is written or hashed. p, t, n: unit vectors (the point at x0, the way x
+## grows, and across, toward the camera for z above 0); x0, r: units. A planet direction q (unit) has, on this line,
+##     z = r * asin(q . n)        x = wrap(x0 + r * atan2(q . t, q . p))
+static func laid(S: SimState) -> Dictionary:
+	if S.frame == null or S.frame0 == null:
+		return {}
+	var f = S.frame0
+	return {
+		"p": PackedFloat64Array([f.px, f.py, f.pz]),
+		"t": PackedFloat64Array([f.tx, f.ty, f.tz]),
+		"n": PackedFloat64Array([f.ty * f.pz - f.tz * f.py, f.tz * f.px - f.tx * f.pz, f.tx * f.py - f.ty * f.px]),
+		"x0": float(f.x0),
+		"r": float(SimField.R),
+	}
+
+
 ## S.lanes (docs/world/fight-lanes-world.md section 10): a flat PackedFloat32Array, world units, z positive toward the camera.
 ## 0 to 12 header (version, nLanes, nStrips, nDistricts, nAvenues, nRows, rowZ0, rowStep, zFront, zBack, offLanes, offStrips,
 ## offDistricts); lanes 4 floats each (zTop, zBottom, kind 0 street / 1 block / 2 scenery / 3 ridge, row or -1); strips 4 each (lane,
