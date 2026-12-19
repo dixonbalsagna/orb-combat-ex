@@ -159,5 +159,6 @@ func _init() -> void:
 		var d2: int = _differ(S, P)
 		ok(d == 0 and d2 == 0, "changed, then rolled back (%d and %d asks differ)" % [d, d2])
 		WorldLandmarks.frozen = false
-	print("LANDMARKS CACHE: %d check(s) failed (%d asks compared)" % [bad, asked])
+	print("  %d asks compared" % asked)
+	print("LANDMARKS CACHE: %d check(s) failed" % bad)   # (tools/gate.mjs --verdict reads this line: it ends at "failed")
 	end_check()

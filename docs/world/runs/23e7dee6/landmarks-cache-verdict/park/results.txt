@@ -1,0 +1,29 @@
+== fixed, gate --verdict (exit 0)
+  480 asks compared
+LANDMARKS CACHE: 0 check(s) failed
+gate: bash --script res://sim/world/tools/landmarks_cache_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/landmarks_cache_check.gd: the verdict line reports no failures
+== negative control, gate --verdict (exit 1)
+  FAIL the tallest of six places hurt (7 asks differ)
+  FAIL the tallest felled, or a floor gone (9 asks differ)
+  FAIL craters under the tallest of five places (9 asks differ)
+  FAIL a crater that supersedes another (9 asks differ)
+  FAIL the course turned 40 degrees (9 asks differ)
+  FAIL a mark on the strip under three of them (9 asks differ)
+  FAIL turned again with the mark on the strip: the poses move the columns read (9 asks differ)
+  FAIL another mark, dug this time (9 asks differ)
+  FAIL every mark gone from the strip (9 asks differ)
+  FAIL changed, then rolled back (9 and 9 asks differ)
+  FAIL the tallest of six places hurt (12 asks differ)
+  FAIL the tallest felled, or a floor gone (12 asks differ)
+  FAIL craters under the tallest of five places (12 asks differ)
+  FAIL a crater that supersedes another (12 asks differ)
+  FAIL the course turned 40 degrees (12 asks differ)
+  FAIL a mark on the strip under three of them (12 asks differ)
+  FAIL turned again with the mark on the strip: the poses move the columns read (12 asks differ)
+  FAIL another mark, dug this time (12 asks differ)
+  FAIL every mark gone from the strip (12 asks differ)
+  FAIL changed, then rolled back (12 and 12 asks differ)
+LANDMARKS CACHE: 20 check(s) failed
+gate: bash -- --negative-control: no SCRIPT ERROR lines
+gate: bash -- --negative-control: verdict: LANDMARKS CACHE: 20 check(s) failed
