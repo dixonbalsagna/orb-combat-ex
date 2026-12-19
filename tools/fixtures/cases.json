@@ -318638,6 +318638,54 @@
       }
     },
     {
+      "id": "render-streets-laid-required",
+      "schema": "render-streets.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/laid"
+          ],
+          "file": "data/render/streets.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-streets-unknown-key",
+      "schema": "render-streets.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/streets.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-streets-laid-type",
+      "schema": "render-streets.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/laid": 1
+          },
+          "file": "data/render/streets.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/laid"
+      }
+    },
+    {
       "id": "render-ground-cracks-styles-required",
       "schema": "render-ground-cracks.schema.json",
       "mutate": [

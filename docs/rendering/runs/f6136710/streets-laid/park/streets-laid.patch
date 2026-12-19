@@ -1,0 +1,598 @@
+diff --git a/data/render/streets.json b/data/render/streets.json
+new file mode 100644
+index 0000000..5d0d406
+--- /dev/null
++++ b/data/render/streets.json
+@@ -0,0 +1,5 @@
++{
++  "schema": "render.streets/1",
++  "_about": "Rendering's switch for the streets painted on the ground (render/core/tile_ground.gd, render/shaders/tile_vertex.gdshaderinc; docs/rendering/pending/streets-laid). laid: the tile ground paints the lane table's streets on the line they were laid on (S.frame0), not on the fight's line, which the turntable turns; it picks the districts nearest the camera, reads a span through the seam wrapped and leaves out one wider than half the world; and a crater or the held ground never uncovers a street (the slope test reads the ground's own slope). The streets_laid trial row turns it on in Orb's copy.",
++  "laid": false
++}
+diff --git a/render/core/lanes.gd b/render/core/lanes.gd
+index c7b9133..6b97b06 100644
+--- a/render/core/lanes.gd
++++ b/render/core/lanes.gd
+@@ -12,9 +12,19 @@ extends RefCounted
+ ## after the districts.
+ 
+ const HEADER := 13
++static var _data: Dictionary = {}
+ const NONE: Array = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 13.0, 13.0, 13.0]   # a table with nothing in it
+ 
+ 
++## Rendering's switch for the streets (data/render/streets.json): laid, the streets painted on the line they were laid on (RenderTileGround.street_laid).
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var s: String = FileAccess.get_file_as_string("res://data/render/streets.json")
++		var d = JSON.parse_string(s) if s != "" else null
++		_data = d if d is Dictionary else {"_none": true}
++	return _data
++
++
+ ## The lane table: the sim's, or an empty one for a world with no settlements (nothing is painted then).
+ static func table(S: SimState) -> PackedFloat32Array:
+ 	var t: PackedFloat32Array = S.lanes
+@@ -46,6 +56,66 @@ static func districts(t: PackedFloat32Array, cap: int) -> Array:
+ 	return out
+ 
+ 
++## The streets where they were laid (docs/rendering/pending/streets-laid): the districts nearest x on the laid line, nearest first, at most `cap`,
++## each [Vector4(x0, x1, laneMask, look) as districts() gives them, its index in the table]. World's stretches (sim/world/plan.gd, lanes-seam):
++## [x0, x1] with x0 < x1, x1 past w for a town over the seam; x0 > x1 is no stretch (a place off the ring: planet_world.gd writes 1, 0). A stretch
++## wider than half the world is left out too: before World's lanes-seam a town over the seam came as the whole world.
++static func near_districts(t: PackedFloat32Array, cap: int, x: float, w: float) -> Array:
++	var cand: Array = []
++	var off: int = int(t[12])
++	for k in range(int(t[3])):
++		var o: int = off + 6 * k
++		var s: Vector2 = stretch(t[o], t[o + 1], w)
++		if s.x > s.y or s.y - s.x > 0.5 * w:
++			continue
++		cand.append([span_gap(s, x, w), k, Vector4(s.x, s.y, t[o + 3], t[o + 2])])
++	cand.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
++	var out: Array = []
++	for c in cand.slice(0, cap):
++		out.append([c[2], c[1]])
++	return out
++
++
++## The avenues of the given districts (their table indices), nearest x first, at most `cap`: (x0, x1, their district, 0), a stretch as near_districts has it
++## (World writes a cross street on its district's side, so over the seam it can start below 0 or end past w).
++static func near_avenues(t: PackedFloat32Array, cap: int, x: float, w: float, dists: Array) -> Array:
++	var cand: Array = []
++	var off: int = int(t[12]) + 6 * int(t[3])
++	for k in range(int(t[4])):
++		var o: int = off + 3 * k
++		if o + 2 >= t.size() or not (int(t[o + 2]) in dists):
++			continue
++		var s: Vector2 = stretch(t[o], t[o + 1], w)
++		if s.x > s.y:
++			continue
++		cand.append([span_gap(s, x, w), k, Vector4(s.x, s.y, t[o + 2], 0.0)])
++	cand.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
++	var out: Array = []
++	for c in cand.slice(0, cap):
++		out.append(c[2])
++	return out
++
++
++## A stretch along the line as the shader reads it: x0 brought into [0, w), x1 = x0 + its length (past w over the seam). (1, 0) for World's
++## no stretch (x0 > x1). The shader asks fposmod(x - x0, w) <= x1 - x0, which reads it either way.
++static func stretch(a: float, b: float, w: float) -> Vector2:
++	if a > b:
++		return Vector2(1.0, 0.0)
++	var a0: float = a - w * floor(a / w)
++	return Vector2(a0, a0 + (b - a))
++
++
++## How far x is from a span (0 inside), round the world either way.
++static func span_gap(s: Vector2, x: float, w: float) -> float:
++	var xw: float = x - w * floor(x / w)
++	var xx: float = xw + w if xw < s.x else xw
++	if xx <= s.y:
++		return 0.0
++	var d0: float = fposmod(s.x - xw, w)
++	var d1: float = fposmod(xw - s.y, w)
++	return minf(d0, d1)
++
++
+ ## The avenues, the cross streets that part the blocks, for the ground shader: (x0, x1, their district, 0), at most `cap`.
+ static func avenues(t: PackedFloat32Array, cap: int) -> Array:
+ 	var out: Array = []
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 3ab64b4..d37598c 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -170,6 +170,7 @@ const STREET_KERB: String = "#5c5f67"
+ const STREET_LINE: String = "#c8c2a8"
+ const STREET_EDGE: float = 120.0         # the paint fades in over this at a district's ends
+ const STREET_DASH: float = 120.0         # a centre-line dash and its gap, each
++const STREET_PICK_STEP: float = 1000.0   # streets-laid: the tile ground picks the districts nearest the camera again once it has moved this far along the laid line
+ const STREET_BAY: float = 190.0          # a kerb parking bay's length (a car is 2.5 bh)
+ const AVENUE_WALK: float = 60.0          # an avenue's sidewalk, each side of its carriageway (at most a fifth of its width)
+ ## The rows' haze (building.gdshader row_haze): the most of the air's colour a far row takes, and the depths behind the
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 59e4b25..4b840b9 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -300,6 +300,7 @@ func _ready() -> void:
+ 	RenderTileGround.steady_lens = (RenderLook.STEADY_LENS or args.has("steadylens")) and not args.has("nosteadylens")   # F1 (docs/rendering/crater-quiver.md)
+ 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
+ 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
++	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+@@ -1923,8 +1924,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e80621e..8fa44ee 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -37,6 +37,8 @@ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint und
+ static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+ static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
+ static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
++static var street_laid: bool = false   # streets-laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on, S.frame0 (data/render/streets.json laid; --streetlaid)
++const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   # ... and the uniforms it then sets itself, not copied from the strip ground
+ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
+@@ -92,6 +94,9 @@ var _world_mats: Array = []
+ var _chunks: Array = []
+ var _chunk_x: float = 1.0e18
+ var _prof := PackedFloat32Array()
++var _street_x: float = NAN              # streets-laid: the laid line's place the nearest districts were picked about, the state they were picked from,
++var _street_s: SimState = null
++var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
+ var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
+ var _prof_img: Image
+ # swing-line's ease (docs/rendering/pending/swing-ease): a swing's first frame swaps F2's 128 points fixed to the planet for 64 about the camera,
+@@ -249,6 +254,13 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 	mat.set_shader_parameter("hd0", _hd0)
+ 	mat.set_shader_parameter("sd0", _sd0)
+ 	mat.set_shader_parameter("strip_x", SimWrap.wrap(cam_x))
++	if street_laid:
++		_pick_streets(S, wcx)
++	elif _street_s != null:   # the switch turned off: the strip's frame and the strip ground's districts again
++		_street_s = null
++		_laid = {}
++		mat.set_shader_parameter("street_laid", 0.0)
++		_copy_ground(pane.planet._terrain_mat)
+ 	if _l0 != RenderTileField.LEVEL0:   # the vertex stage's level 0 (tile_read.gdshaderinc tile_l0): the planet's size, set when it changes
+ 		_l0 = RenderTileField.LEVEL0
+ 		mat.set_shader_parameter("tile_l0", float(_l0))
+@@ -564,6 +576,7 @@ func _make_tiles() -> void:
+ 	_old_tex = ImageTexture.create_from_image(_prof_img)
+ 	mat.set_shader_parameter("plane_old_tex", _old_tex)
+ 	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
++	mat.set_shader_parameter("street_laid", 0.0)   # streets-laid: on with World's read of the laid line, at the first frame (_pick_streets)
+ 	if ground_marks:
+ 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
+ 		mat.set_shader_parameter("gm_tex", marks.tex)
+@@ -669,6 +682,8 @@ func _copy_ground(src: ShaderMaterial) -> void:
+ func _copy_to(to: ShaderMaterial, src: ShaderMaterial) -> void:
+ 	for u in src.shader.get_shader_uniform_list():
+ 		var nm: String = u.name
++		if street_laid and not _laid.is_empty() and nm in STREET_OWN:
++			continue   # streets-laid: the tile ground picks its own, the nearest the camera (_pick_streets)
+ 		if nm in ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]:
+ 			continue
+ 		var v: Variant = src.get_shader_parameter(nm)
+@@ -676,6 +691,48 @@ func _copy_to(to: ShaderMaterial, src: ShaderMaterial) -> void:
+ 			to.set_shader_parameter(nm, v)
+ 
+ 
++## streets-laid: World's read of the line the streets were laid on, sent once a match (a turn sends nothing), and the districts and their avenues
++## nearest the camera's ground on it (the vertex stage's v_spx.x), sent again once it has moved RenderLook.STREET_PICK_STEP along it. The strip
++## ground's list was the 16 widest of the table, once a match: on a planet of 374 districts most towns had no streets, and a seam town taken as
++## the whole world had them everywhere. Off a field world (World's {}) the streets are painted as before.
++func _pick_streets(S: SimState, _wcx: float) -> void:
++	if not is_same(S, _street_s):
++		_street_s = S
++		_street_x = NAN
++		_laid = WorldLanes.laid(S)
++		mat.set_shader_parameter("street_laid", 0.0 if _laid.is_empty() else 1.0)
++		if _laid.is_empty():
++			_copy_ground(pane.planet._terrain_mat)   # the strip ground's districts again
++			return
++		mat.set_shader_parameter("laid_p", Vector3(_laid.p[0], _laid.p[1], _laid.p[2]))
++		mat.set_shader_parameter("laid_t", Vector3(_laid.t[0], _laid.t[1], _laid.t[2]))
++		mat.set_shader_parameter("laid_n", Vector3(_laid.n[0], _laid.n[1], _laid.n[2]))
++		mat.set_shader_parameter("laid_x0", float(_laid.x0))
++		mat.set_shader_parameter("laid_r", float(_laid.r))
++	if _laid.is_empty():
++		return
++	var lx: float = SimWrap.wrap(float(_laid.x0) + float(_laid.r) * atan2(_pv.dot(Vector3(_laid.t[0], _laid.t[1], _laid.t[2])), _pv.dot(Vector3(_laid.p[0], _laid.p[1], _laid.p[2]))))
++	if not is_nan(_street_x) and absf(SimWrap.sdx(_street_x, lx)) < RenderLook.STREET_PICK_STEP:
++		return
++	_street_x = lx
++	var t: PackedFloat32Array = RenderLanes.table(S)
++	var near: Array = RenderLanes.near_districts(t, PlanetView.STREET_SPANS, lx, SimConst.W)
++	var spans: Array = []
++	var idx: Array = []
++	for d in near:
++		spans.append(d[0])
++		idx.append(d[1])
++	var av: Array = RenderLanes.near_avenues(t, PlanetView.STREET_AVENUES, lx, SimConst.W, idx)
++	mat.set_shader_parameter("span_n", spans.size())
++	mat.set_shader_parameter("avenue_n", av.size())
++	while spans.size() < PlanetView.STREET_SPANS:
++		spans.append(Vector4.ZERO)
++	while av.size() < PlanetView.STREET_AVENUES:
++		av.append(Vector4.ZERO)
++	mat.set_shader_parameter("street_spans", spans)
++	mat.set_shader_parameter("avenues", av)
++
++
+ ## The left-out chunks of the crowd and the cover: the turn needs their boxes gone, not the culling, so they go by reach.
+ func _cull_chunks(cam_x: float, cam_h: float, reff: float) -> void:
+ 	if absf(cam_x - _chunk_x) < RenderLook.TILE_CHUNK_STEP:
+diff --git a/render/shaders/ground.gdshaderinc b/render/shaders/ground.gdshaderinc
+index cc0ae33..41bceb8 100644
+--- a/render/shaders/ground.gdshaderinc
++++ b/render/shaders/ground.gdshaderinc
+@@ -603,7 +603,7 @@ vec4 ground_vertex(float col, float flag, float z, float ox) {
+ uniform int street_n = 0;           // street strips in use
+ uniform vec4 street_strips[16];     // zTop, zBottom (world z; the top is nearer the camera), kind (0 sidewalk, 1 kerb parking, 2 carriageway), the street's centre z
+ uniform int span_n = 0;             // districts in use
+-uniform vec4 street_spans[16];      // a district's world x interval (x0, x1); z, w: its lane mask and look (not read yet)
++uniform vec4 street_spans[16];      // a district's world x stretch (x0, x1; x0 < x1, x1 past world_w over the seam: read as mod(x - x0, world_w) <= x1 - x0); z, w: its lane mask and look
+ uniform float span_edge = 120.0;    // RenderLook.STREET_EDGE: the paint fades in over this at a district's ends
+ uniform vec4 street_walk : source_color = vec4(0.52, 0.53, 0.56, 1.0);
+ uniform vec4 street_road : source_color = vec4(0.25, 0.26, 0.29, 1.0);
+@@ -612,7 +612,7 @@ uniform vec4 street_line : source_color = vec4(0.78, 0.76, 0.66, 1.0);
+ uniform float street_dash = 120.0;  // RenderLook.STREET_DASH: a centre-line dash and its gap, each
+ uniform float street_bay = 190.0;   // RenderLook.STREET_BAY: a kerb parking bay's length
+ uniform int avenue_n = 0;           // avenues in use: the cross streets that part the blocks
+-uniform vec4 avenues[24];           // an avenue's world x interval (x0, x1); z: its district
++uniform vec4 avenues[24];           // an avenue's world x stretch (x0, x1; on its district's side, so over the seam below 0 or past world_w); z: its district
+ uniform vec4 lot_z;                 // the two block lanes in depth: the first's zTop, zBottom, the second's
+ uniform vec4 lot_col[8] : source_color;   // a look's paved ground in its blocks; a: how strongly it covers the biome's (0: yards)
+ uniform float avenue_walk = 60.0;   // RenderLook.AVENUE_WALK
+@@ -656,7 +656,9 @@ float street_weight(float xw) {
+ 	float w = 0.0;
+ 	for (int k = 0; k < span_n; k++) {
+ 		vec4 sp = street_spans[k];
+-		w = max(w, smoothstep(sp.x, sp.x + span_edge, xw) * (1.0 - smoothstep(sp.y - span_edge, sp.y, xw)));
++		float d = mod(xw - sp.x, world_w);   // along the stretch from its start, round the seam (World's lanes-seam: x1 past world_w over it)
++		float sl = sp.y - sp.x;
++		w = max(w, smoothstep(0.0, span_edge, d) * (1.0 - smoothstep(sl - span_edge, sl, d)));
+ 	}
+ 	return w;
+ }
+@@ -674,7 +676,8 @@ vec4 street_paint(vec2 px, float upx) {
+ 			// A crossing: where an avenue's carriageway meets the street, the sidewalk and the kerb give way to road.
+ 			for (int a = 0; a < avenue_n; a++) {
+ 				vec4 av = avenues[a];
+-				float e = min(px.x - av.x, av.y - px.x);
++				float ad = mod(px.x - av.x, world_w);
++				float e = min(ad, av.y - av.x - ad);
+ 				if (e > min(avenue_walk, 0.2 * (av.y - av.x))) {
+ 					return vec4(street_road.rgb, 1.0);
+ 				}
+@@ -709,20 +712,21 @@ vec4 block_paint(vec2 px, float upx) {
+ 	}
+ 	for (int k = 0; k < avenue_n; k++) {
+ 		vec4 av = avenues[k];
+-		if (px.x > av.x && px.x < av.y) {
+-			float e = min(px.x - av.x, av.y - px.x);
++		float ad = mod(px.x - av.x, world_w);
++		if (ad <= av.y - av.x) {
++			float e = min(ad, av.y - av.x - ad);
+ 			if (e < min(avenue_walk, 0.2 * (av.y - av.x))) {
+ 				return vec4(street_walk.rgb, 1.0);
+ 			}
+ 			float fine = 1.0 - smoothstep(4.0, 12.0, upx);
+-			float mid = 1.0 - smoothstep(2.0, 5.0, abs(px.x - 0.5 * (av.x + av.y)));
++			float mid = 1.0 - smoothstep(2.0, 5.0, abs(ad - 0.5 * (av.y - av.x)));
+ 			float on = step(0.5, fract(px.y / (2.0 * street_dash)));
+ 			return vec4(mix(street_road.rgb, street_line.rgb, 0.85 * on * mid * fine), 1.0);
+ 		}
+ 	}
+ 	for (int k = 0; k < span_n; k++) {
+ 		vec4 sp = street_spans[k];
+-		if (px.x >= sp.x && px.x < sp.y) {
++		if (mod(px.x - sp.x, world_w) <= sp.y - sp.x) {
+ 			return lot_col[clamp(int(sp.w + 0.5), 0, 7)];
+ 		}
+ 	}
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index cb87538..e213e6b 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -265,13 +265,15 @@ void fragment() {
+ 	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
+ 		c = mix(sea_floor.rgb * tk, c, v_s);
+ #ifdef TILE_GROUND
+-	} else if (v_street > 0.001 && length(v_grad) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY)
++	} else if (v_street > 0.001 && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
++		vec2 spx = v_spx;
+ #else
+ 	} else if (v_street > 0.001) {
++		vec2 spx = v_px;
+ #endif
+-		vec4 st = street_paint(v_px, fwidth(v_px.x));
++		vec4 st = street_paint(spx, fwidth(spx.x));
+ 		if (st.a <= 0.0) {
+-			st = block_paint(v_px, fwidth(v_px.x));   // between the streets: an avenue, or the district's paved lot
++			st = block_paint(spx, fwidth(spx.x));   // between the streets: an avenue, or the district's paved lot
+ 		}
+ 		c = mix(c, st.rgb * tk, st.a * v_street);
+ 	}
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index 4b8aada..c481506 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -12,6 +12,14 @@ varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WE
+ varying vec2 v_dg;       // a crater's own slope here, without the land's: which way its wall faces
+ uniform float crack_planet = 0.0;   // F5 (RenderTileGround.crack_planet): the paving cracks keyed to the planet, not the strip
+ varying vec3 v_q;        // the planet's direction, in nodes: what a border's wander is keyed to, so it stays with the land
++uniform float street_laid = 0.0;   // RenderTileGround.street_laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on,
++uniform vec3 laid_p = vec3(1.0, 0.0, 0.0);   // ... World's read of that line (WorldLanes.laid, S.frame0): its point at x0, its heading, its side (z above 0
++uniform vec3 laid_t = vec3(0.0, 1.0, 0.0);   // toward the camera), x0 and its radius; sent once a match: a turn sends nothing
++uniform vec3 laid_n = vec3(0.0, 0.0, 1.0);
++uniform float laid_x0 = 0.0;
++uniform float laid_r = 1.0;
++varying vec2 v_spx;      // ... this point's place along and across that line (the strip's frame, v_px, with the switch off)
++varying float v_gs;      // the ground's own slope here, before the bowls, the marks and the hold: the street paint's test
+ 
+ // A straight-sided wave, -1 to 1: a border wanders in straight runs, as the flat look draws an edge.
+ float tile_tri(float x) {
+@@ -45,6 +53,7 @@ void vertex() {
+ 	float ht = (tile_h(ic + ivec2(0, sa.y), layer) - tile_h(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1));
+ 	float det = cs.x * ct.y - cs.y * ct.x;
+ 	v_grad = abs(det) > 1.0e-3 ? vec2(hs * ct.y - ht * cs.y, ht * cs.x - hs * ct.x) / det : vec2(0.0);
++	v_gs = length(v_grad);
+ 	// The bowls near the camera, and their slope by the same chart.
+ 	float bw0 = 0.0;
+ 	vec2 bg = vec2(0.0);
+@@ -76,6 +85,15 @@ void vertex() {
+ 	xw -= world_w * floor(xw / world_w);
+ 	int ci = int(xw / col_w) % nc;
+ 	v_px = vec2(xw, z0);
++	// The streets where World laid them (World's docs/world/road-paint.md): every district lies on the line at the match's start (WorldLanes.laid),
++	// so the paint reads this point's place along and across that line, as World gives it: z = r asin(q . n), x = x0 + r atan2(q . t, q . p),
++	// wrapped. In the strip's frame it stayed on the line while the turntable turned it: over new country, along the heading, sliding up to 9 units
++	// a frame in a swing.
++	v_spx = v_px;
++	if (street_laid > 0.5) {
++		float xl = laid_x0 + laid_r * atan(dot(dir, laid_t), dot(dir, laid_p));
++		v_spx = vec2(xl - world_w * floor(xl / world_w), laid_r * asin(clamp(dot(dir, laid_n), -1.0, 1.0)));
++	}
+ 	v_dent = 0.0;
+ 	v_dg = bg;
+ 	v_scorch = 0.0;
+@@ -111,7 +129,7 @@ void vertex() {
+ 			v_new = v_new > 0.0 ? min(v_new, bk) : bk;
+ 		}
+ 	}
+-	v_street = street_n > 0 ? street_weight(xw) : 0.0;
++	v_street = street_n > 0 ? street_weight(v_spx.x) : 0.0;
+ 	vec2 p = tile_chart(dir, hd, sd, pv);
+ 	v_pv = vec2(strip_x + p.x, p.y);
+ 	v_back = clamp((z_front - p.y) / (z_front - z_band_back), 0.0, 1.0);
+diff --git a/render/tools/streets_check.gd b/render/tools/streets_check.gd
+new file mode 100644
+index 0000000..ddce66c
+--- /dev/null
++++ b/render/tools/streets_check.gd
+@@ -0,0 +1,201 @@
++extends SceneTree
++## Streets where they were laid (docs/rendering/pending/streets-laid; World's docs/world/road-paint.md; Orb's playtest of a6e1b168): the tile
++## ground paints the lane table's streets on the line they were laid on (S.frame0), not on the fight's line, which the turntable turns. Headless.
++## 1. off: with the switch off the tile material paints in the strip's frame (street_laid 0) and its districts are the strip ground's;
++## 2. pick: with it on, the districts sent are those nearest the camera's ground on the laid line, nearest first, none wider than half the world
++##    (a seam town taken as the whole world, World's plan.gd: x 180 to 153,204 of 153,600 on the default planet);
++## 3. seam: a stretch over the seam (World's lanes-seam: x1 past W) covers both sides of it in the shader's reading, and so does a cross street
++##    that starts below 0; World's no stretch (x0 > x1, as 1, 0) is no street anywhere;
++## 4. laid: through a forced rest swing a fixed planet point keeps its place on the laid line (at most LAID_MAX units a frame, the vertex stage's
++##    reading on the material's own uniforms) while its place in the strip's frame moves (at least SLID_MIN in a frame: the swing turned), and that
++##    place is World's (WorldLanes.laid, the line the table was laid on) to within AGREE_MAX units.
++##   godot --headless --path . --script res://render/tools/streets_check.gd [-- --negative-control]
++## --negative-control: the switch off for rows 2 and 4: exactly 2 rows must fail.
++
++const LAID_MAX: float = 0.05
++const SLID_MIN: float = 2.0
++const AGREE_MAX: float = 0.5
++const SWING_TICKS: int = 5000
++
++var main: Node
++var negative: bool = false
++var fails: int = 0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a == "--negative-control":
++			negative = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = 1.0 if t % 240 < 60 else (-1.0 if t % 240 >= 120 and t % 240 < 180 else 0.0)
++	if t % 50 == 0:
++		i.heavy = true
++	elif t % 8 == 0:
++		i.light = true
++	return i
++
++
++## The vertex stage's street place of a planet direction (tile_vertex.gdshaderinc v_spx), on the material's own uniforms.
++func _spx(tg: RenderTileGround, d: Vector3) -> Vector2:
++	var m: ShaderMaterial = tg.mat
++	var W: float = SimConst.W
++	var laid = m.get_shader_parameter("street_laid")
++	if laid == null or float(laid) <= 0.5:
++		return _px(tg, d)
++	var r: float = float(m.get_shader_parameter("laid_r"))
++	var x: float = float(m.get_shader_parameter("laid_x0")) + r * atan2(d.dot(m.get_shader_parameter("laid_t")), d.dot(m.get_shader_parameter("laid_p")))
++	return Vector2(x - W * floor(x / W), r * asin(clampf(d.dot(m.get_shader_parameter("laid_n")), -1.0, 1.0)))
++
++
++## World's place for a planet direction on the line the lane table was laid on (sim/world/lanes.gd laid: z = r asin(q . n), x = wrap(x0 + r atan2(q . t, q . p))).
++func _world(L: Dictionary, d: Vector3) -> Vector2:
++	var p := Vector3(L.p[0], L.p[1], L.p[2])
++	var t := Vector3(L.t[0], L.t[1], L.t[2])
++	var n := Vector3(L.n[0], L.n[1], L.n[2])
++	return Vector2(SimWrap.wrap(float(L.x0) + float(L.r) * atan2(d.dot(t), d.dot(p))), float(L.r) * asin(clampf(d.dot(n), -1.0, 1.0)))
++
++
++## The strip's frame place (v_px), whatever the switch.
++func _px(tg: RenderTileGround, d: Vector3) -> Vector2:
++	var m: ShaderMaterial = tg.mat
++	var W: float = SimConst.W
++	var x: float = float(m.get_shader_parameter("strip_x")) + atan2(d.dot(m.get_shader_parameter("hd0")), d.dot(m.get_shader_parameter("pv0"))) * tg._reff
++	return Vector2(x - W * floor(x / W), asin(clampf(d.dot(m.get_shader_parameter("sd0")), -1.0, 1.0)) * tg._reff)
++
++
++## The ground shader's reading of one stretch (ground.gdshaderinc street_weight, block_paint), the edge left out: in it or not.
++func _in(s: Vector4, x: float, W: float) -> bool:
++	return fposmod(x - s.x, W) <= s.y - s.x
++
++
++func _run() -> void:
++	await process_frame
++	var W: float = SimConst.W
++	# 1. off
++	RenderTileGround.street_laid = false
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var tg: RenderTileGround = main.pane._tiles
++	for t in range(40):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		main.frame(1.0 / 60.0)
++	var lv = tg.mat.get_shader_parameter("street_laid")
++	var ss: Array = tg.mat.get_shader_parameter("street_spans")
++	var ps: Array = main.pane.planet._terrain_mat.get_shader_parameter("street_spans")
++	_ok(lv != null and float(lv) == 0.0 and ss.size() > 0 and ps.size() > 0 and ss[0] == ps[0], "off: the switch off, the tile ground paints in the strip's frame and takes the strip ground's districts (the first: x %.0f to %.0f)" % [ss[0].x if ss.size() > 0 else -1.0, ss[0].y if ss.size() > 0 else -1.0])
++
++	# 2. pick
++	RenderTileGround.street_laid = not negative
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var S: SimState = main.host.S
++	tg = main.pane._tiles
++	for t in range(40):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		main.frame(1.0 / 60.0)
++	var n: int = int(tg.mat.get_shader_parameter("span_n"))
++	ss = tg.mat.get_shader_parameter("street_spans")
++	var lx: float = tg._street_x   # where on the laid line it picked them (again once the camera moves RenderLook.STREET_PICK_STEP); NAN: never picked
++	var tab: PackedFloat32Array = RenderLanes.table(S)
++	var wide: int = 0
++	var empty: int = 0
++	var valid: int = 0
++	for k in range(int(tab[3])):
++		var o: int = int(tab[12]) + 6 * k
++		var sp: Vector2 = RenderLanes.stretch(tab[o], tab[o + 1], W)
++		if sp.x > sp.y:
++			empty += 1
++		elif sp.y - sp.x > 0.5 * W:
++			wide += 1
++		else:
++			valid += 1
++	var ordered: bool = true
++	var worst_w: float = 0.0
++	var last: float = -1.0
++	for k in range(n):
++		var g: float = RenderLanes.span_gap(Vector2(ss[k].x, ss[k].y), lx, W)
++		ordered = ordered and g >= last - 0.01
++		last = g
++		worst_w = maxf(worst_w, ss[k].y - ss[k].x)
++	_ok(not is_nan(lx) and n == mini(PlanetView.STREET_SPANS, valid) and ordered and worst_w <= 0.5 * W, "pick: %d districts sent of %d (%d empty and %d wider than half the world left out), nearest the camera's ground on the laid line first (the farthest %.0f units off), the widest %.0f units" % [n, int(tab[3]), empty, wide, last, worst_w])
++
++	# 3. seam
++	var b := RenderLanes.stretch(W - 300.0, W + 200.0, W)
++	var sb := Vector4(b.x, b.y, 0, 0)
++	var sv := Vector4(-50.0, 20.0, 0, 0)   # a cross street on its district's side, starting below 0
++	var both: bool = _in(sb, 100.0, W) and _in(sb, W - 100.0, W) and not _in(sb, 400.0, W) and not _in(sb, W - 400.0, W) and _in(sv, W - 30.0, W) and _in(sv, 10.0, W) and not _in(sv, 100.0, W) and not _in(sv, W - 100.0, W)
++	var t3 := PackedFloat32Array(RenderLanes.NONE)
++	t3[3] = 4.0
++	t3[12] = 13.0
++	t3.append_array([1000.0, 2000.0, 0.0, 6.0, 0.0, 0.0, W - 300.0, W + 200.0, 0.0, 6.0, 0.0, 0.0, 1.0, 0.0, 0.0, 6.0, 0.0, 0.0, W - 300.0, 200.0, 0.0, 6.0, 0.0, 0.0])
++	var picked: Array = RenderLanes.near_districts(t3, 16, 0.0, W)
++	var idx: Array = []
++	for p in picked:
++		idx.append(p[1])
++	_ok(both and idx == [1, 0], "seam: a stretch over the seam (x1 past W) and a cross street from below 0 cover both sides of it and no more; World's no stretch (x0 > x1, both ways round) is no street (picked %s of 4)" % str(idx))
++
++	# 4. laid: a forced rest swing
++	DirSwing.setRestForce(1)
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	S = main.host.S
++	tg = main.pane._tiles
++	var pts: Array = []
++	var prev_l: Array = []
++	var prev_s: Array = []
++	var laid_max: float = 0.0
++	var slid_max: float = 0.0
++	var frames: int = 0
++	var swung: bool = false
++	var agree: float = 0.0
++	var L: Dictionary = WorldLanes.laid(S)
++	for t in range(SWING_TICKS):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		main.frame(1.0 / 60.0)
++		if S.horde.over != 0:
++			break
++		var on: bool = S.swing != null and S.swing.active
++		if on and pts.is_empty():
++			pts = [tg._pv, (tg._pv + tg._hd * (300.0 / tg.field.R) + tg._sd * (150.0 / tg.field.R)).normalized(), (tg._pv - tg._hd * (600.0 / tg.field.R) - tg._sd * (400.0 / tg.field.R)).normalized()]
++		if on:
++			swung = true
++			var nl: Array = []
++			var ns: Array = []
++			for p in pts:
++				nl.append(_spx(tg, p))
++				ns.append(_px(tg, p))
++				var dw: Vector2 = _spx(tg, p) - _world(L, p)
++				dw.x -= W * round(dw.x / W)
++				agree = maxf(agree, dw.length())
++			if not prev_l.is_empty():
++				frames += 1
++				for k in range(pts.size()):
++					var dl: Vector2 = nl[k] - prev_l[k]
++					dl.x -= W * round(dl.x / W)
++					var ds: Vector2 = ns[k] - prev_s[k]
++					ds.x -= W * round(ds.x / W)
++					laid_max = maxf(laid_max, dl.length())
++					slid_max = maxf(slid_max, ds.length())
++			prev_l = nl
++			prev_s = ns
++		elif swung:
++			break
++	DirSwing.setRestForce(-1)
++	RenderTileGround.street_laid = false
++	_ok(not L.is_empty() and frames >= 30 and slid_max >= SLID_MIN and laid_max <= LAID_MAX and agree <= AGREE_MAX, "laid: over %d frames of a rest swing three fixed planet points moved at most %.3f units a frame on the laid line (at most %.2f; switch %s) and up to %.1f in the strip's frame (at least %.1f: the swing turned); their place is World's laid line's to %.3f units (at most %.1f)" % [frames, laid_max, LAID_MAX, "off: the negative control" if negative else "on", slid_max, SLID_MIN, agree, AGREE_MAX])
++	print("STREETS LAID: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/streets_check.gd.uid b/render/tools/streets_check.gd.uid
+new file mode 100644
+index 0000000..7c7d802
+--- /dev/null
++++ b/render/tools/streets_check.gd.uid
+@@ -0,0 +1 @@
++uid://c5mbswlm0ffx

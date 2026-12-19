@@ -12,7 +12,17 @@ extends RefCounted
 ## after the districts.
 
 const HEADER := 13
+static var _data: Dictionary = {}
 const NONE: Array = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 13.0, 13.0, 13.0]   # a table with nothing in it
+
+
+## Rendering's switch for the streets (data/render/streets.json): laid, the streets painted on the line they were laid on (RenderTileGround.street_laid).
+static func data() -> Dictionary:
+	if _data.is_empty():
+		var s: String = FileAccess.get_file_as_string("res://data/render/streets.json")
+		var d = JSON.parse_string(s) if s != "" else null
+		_data = d if d is Dictionary else {"_none": true}
+	return _data
 
 
 ## The lane table: the sim's, or an empty one for a world with no settlements (nothing is painted then).
@@ -44,6 +54,66 @@ static func districts(t: PackedFloat32Array, cap: int) -> Array:
 		out.sort_custom(func(a, b): return a.y - a.x > b.y - b.x)
 		out.resize(cap)
 	return out
+
+
+## The streets where they were laid (docs/rendering/pending/streets-laid): the districts nearest x on the laid line, nearest first, at most `cap`,
+## each [Vector4(x0, x1, laneMask, look) as districts() gives them, its index in the table]. World's stretches (sim/world/plan.gd, lanes-seam):
+## [x0, x1] with x0 < x1, x1 past w for a town over the seam; x0 > x1 is no stretch (a place off the ring: planet_world.gd writes 1, 0). A stretch
+## wider than half the world is left out too: before World's lanes-seam a town over the seam came as the whole world.
+static func near_districts(t: PackedFloat32Array, cap: int, x: float, w: float) -> Array:
+	var cand: Array = []
+	var off: int = int(t[12])
+	for k in range(int(t[3])):
+		var o: int = off + 6 * k
+		var s: Vector2 = stretch(t[o], t[o + 1], w)
+		if s.x > s.y or s.y - s.x > 0.5 * w:
+			continue
+		cand.append([span_gap(s, x, w), k, Vector4(s.x, s.y, t[o + 3], t[o + 2])])
+	cand.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: Array = []
+	for c in cand.slice(0, cap):
+		out.append([c[2], c[1]])
+	return out
+
+
+## The avenues of the given districts (their table indices), nearest x first, at most `cap`: (x0, x1, their district, 0), a stretch as near_districts has it
+## (World writes a cross street on its district's side, so over the seam it can start below 0 or end past w).
+static func near_avenues(t: PackedFloat32Array, cap: int, x: float, w: float, dists: Array) -> Array:
+	var cand: Array = []
+	var off: int = int(t[12]) + 6 * int(t[3])
+	for k in range(int(t[4])):
+		var o: int = off + 3 * k
+		if o + 2 >= t.size() or not (int(t[o + 2]) in dists):
+			continue
+		var s: Vector2 = stretch(t[o], t[o + 1], w)
+		if s.x > s.y:
+			continue
+		cand.append([span_gap(s, x, w), k, Vector4(s.x, s.y, t[o + 2], 0.0)])
+	cand.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: Array = []
+	for c in cand.slice(0, cap):
+		out.append(c[2])
+	return out
+
+
+## A stretch along the line as the shader reads it: x0 brought into [0, w), x1 = x0 + its length (past w over the seam). (1, 0) for World's
+## no stretch (x0 > x1). The shader asks fposmod(x - x0, w) <= x1 - x0, which reads it either way.
+static func stretch(a: float, b: float, w: float) -> Vector2:
+	if a > b:
+		return Vector2(1.0, 0.0)
+	var a0: float = a - w * floor(a / w)
+	return Vector2(a0, a0 + (b - a))
+
+
+## How far x is from a span (0 inside), round the world either way.
+static func span_gap(s: Vector2, x: float, w: float) -> float:
+	var xw: float = x - w * floor(x / w)
+	var xx: float = xw + w if xw < s.x else xw
+	if xx <= s.y:
+		return 0.0
+	var d0: float = fposmod(s.x - xw, w)
+	var d1: float = fposmod(xw - s.y, w)
+	return minf(d0, d1)
 
 
 ## The avenues, the cross streets that part the blocks, for the ground shader: (x0, x1, their district, 0), at most `cap`.

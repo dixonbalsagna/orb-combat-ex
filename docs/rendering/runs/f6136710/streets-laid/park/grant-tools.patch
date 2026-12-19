@@ -1,0 +1,114 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index b5f3bbf..cc09cdc 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318637,6 +318637,54 @@
+         "pointer": "/swingLine"
+       }
+     },
++    {
++      "id": "render-streets-laid-required",
++      "schema": "render-streets.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/laid"
++          ],
++          "file": "data/render/streets.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-streets-unknown-key",
++      "schema": "render-streets.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/streets.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-streets-laid-type",
++      "schema": "render-streets.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/laid": 1
++          },
++          "file": "data/render/streets.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/laid"
++      }
++    },
+     {
+       "id": "render-ground-cracks-styles-required",
+       "schema": "render-ground-cracks.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 2ca60df..c6c8138 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -447,6 +447,10 @@
+       "match": "data/render/sight-line.json",
+       "schema": "render-sight-line.schema.json"
+     },
++    {
++      "match": "data/render/streets.json",
++      "schema": "render-streets.schema.json"
++    },
+     {
+       "match": "data/dev/dials.json",
+       "schema": "dev-dials.schema.json"
+diff --git a/tools/schemas/render-streets.schema.json b/tools/schemas/render-streets.schema.json
+new file mode 100644
+index 0000000..3797746
+--- /dev/null
++++ b/tools/schemas/render-streets.schema.json
+@@ -0,0 +1,14 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-streets",
++  "title": "render.streets/1",
++  "description": "data/render/streets.json: Rendering's switch for the streets painted on the ground (render/core/tile_ground.gd; docs/rendering/pending/streets-laid). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "laid"],
++  "properties": {
++    "schema": { "const": "render.streets/1" },
++    "laid": { "type": "boolean" }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index b994497..101997e 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -182,6 +182,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "streets_laid",
++      "what": "Streets stay in the towns: roads, kerbs and sidewalks are painted where the towns were built, so they no longer run along your heading over hills and fields after the course turns, no longer slide about during a turn, and a crater no longer seems to dig up a road.",
++      "owner": "Rendering (docs/rendering/pending/streets-laid; World's finding docs/world/road-paint.md)",
++      "file": "data/render/streets.json",
++      "path": ["laid"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "pile_on_teaching",
+       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",

@@ -1,0 +1,21 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 6923ebb..dcb428b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -656,6 +656,16 @@ jobs:
+           cat "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *GROUND CRACKS: 1 check\(s\) failed' "$out"
++      # Rendering's streets laid (docs/rendering/pending/streets-laid; World's docs/world/road-paint.md). It sets its own switch, so main's data does. About 1 min.
++      - name: 'Streets laid (the streets painted on the line they were laid on: the nearest districts, a seam span read wrapped, still through a swing; about 1 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/streets_check.gd'
++      - name: Streets laid, negative control (the switch off, exactly 2 rows must fail)
++        run: |
++          out="${RUNNER_TEMP}/streets-neg.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/streets_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          cat "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *STREETS LAID: 2 check\(s\) failed' "$out"
+ 
+   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
+   godot-horde:

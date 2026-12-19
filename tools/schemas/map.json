@@ -448,6 +448,10 @@
       "schema": "render-sight-line.schema.json"
     },
     {
+      "match": "data/render/streets.json",
+      "schema": "render-streets.schema.json"
+    },
+    {
       "match": "data/dev/dials.json",
       "schema": "dev-dials.schema.json"
     },

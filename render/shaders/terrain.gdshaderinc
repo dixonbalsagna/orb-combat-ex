@@ -265,13 +265,15 @@ void fragment() {
 	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
 		c = mix(sea_floor.rgb * tk, c, v_s);
 #ifdef TILE_GROUND
-	} else if (v_street > 0.001 && length(v_grad) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY)
+	} else if (v_street > 0.001 && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
+		vec2 spx = v_spx;
 #else
 	} else if (v_street > 0.001) {
+		vec2 spx = v_px;
 #endif
-		vec4 st = street_paint(v_px, fwidth(v_px.x));
+		vec4 st = street_paint(spx, fwidth(spx.x));
 		if (st.a <= 0.0) {
-			st = block_paint(v_px, fwidth(v_px.x));   // between the streets: an avenue, or the district's paved lot
+			st = block_paint(spx, fwidth(spx.x));   // between the streets: an avenue, or the district's paved lot
 		}
 		c = mix(c, st.rgb * tk, st.a * v_street);
 	}

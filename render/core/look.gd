@@ -170,6 +170,7 @@ const STREET_KERB: String = "#5c5f67"
 const STREET_LINE: String = "#c8c2a8"
 const STREET_EDGE: float = 120.0         # the paint fades in over this at a district's ends
 const STREET_DASH: float = 120.0         # a centre-line dash and its gap, each
+const STREET_PICK_STEP: float = 1000.0   # streets-laid: the tile ground picks the districts nearest the camera again once it has moved this far along the laid line
 const STREET_BAY: float = 190.0          # a kerb parking bay's length (a car is 2.5 bh)
 const AVENUE_WALK: float = 60.0          # an avenue's sidewalk, each side of its carriageway (at most a fifth of its width)
 ## The rows' haze (building.gdshader row_haze): the most of the air's colour a far row takes, and the depths behind the

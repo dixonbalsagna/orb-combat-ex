@@ -603,7 +603,7 @@ vec4 ground_vertex(float col, float flag, float z, float ox) {
 uniform int street_n = 0;           // street strips in use
 uniform vec4 street_strips[16];     // zTop, zBottom (world z; the top is nearer the camera), kind (0 sidewalk, 1 kerb parking, 2 carriageway), the street's centre z
 uniform int span_n = 0;             // districts in use
-uniform vec4 street_spans[16];      // a district's world x interval (x0, x1); z, w: its lane mask and look (not read yet)
+uniform vec4 street_spans[16];      // a district's world x stretch (x0, x1; x0 < x1, x1 past world_w over the seam: read as mod(x - x0, world_w) <= x1 - x0); z, w: its lane mask and look
 uniform float span_edge = 120.0;    // RenderLook.STREET_EDGE: the paint fades in over this at a district's ends
 uniform vec4 street_walk : source_color = vec4(0.52, 0.53, 0.56, 1.0);
 uniform vec4 street_road : source_color = vec4(0.25, 0.26, 0.29, 1.0);
@@ -612,7 +612,7 @@ uniform vec4 street_line : source_color = vec4(0.78, 0.76, 0.66, 1.0);
 uniform float street_dash = 120.0;  // RenderLook.STREET_DASH: a centre-line dash and its gap, each
 uniform float street_bay = 190.0;   // RenderLook.STREET_BAY: a kerb parking bay's length
 uniform int avenue_n = 0;           // avenues in use: the cross streets that part the blocks
-uniform vec4 avenues[24];           // an avenue's world x interval (x0, x1); z: its district
+uniform vec4 avenues[24];           // an avenue's world x stretch (x0, x1; on its district's side, so over the seam below 0 or past world_w); z: its district
 uniform vec4 lot_z;                 // the two block lanes in depth: the first's zTop, zBottom, the second's
 uniform vec4 lot_col[8] : source_color;   // a look's paved ground in its blocks; a: how strongly it covers the biome's (0: yards)
 uniform float avenue_walk = 60.0;   // RenderLook.AVENUE_WALK
@@ -656,7 +656,9 @@ float street_weight(float xw) {
 	float w = 0.0;
 	for (int k = 0; k < span_n; k++) {
 		vec4 sp = street_spans[k];
-		w = max(w, smoothstep(sp.x, sp.x + span_edge, xw) * (1.0 - smoothstep(sp.y - span_edge, sp.y, xw)));
+		float d = mod(xw - sp.x, world_w);   // along the stretch from its start, round the seam (World's lanes-seam: x1 past world_w over it)
+		float sl = sp.y - sp.x;
+		w = max(w, smoothstep(0.0, span_edge, d) * (1.0 - smoothstep(sl - span_edge, sl, d)));
 	}
 	return w;
 }
@@ -674,7 +676,8 @@ vec4 street_paint(vec2 px, float upx) {
 			// A crossing: where an avenue's carriageway meets the street, the sidewalk and the kerb give way to road.
 			for (int a = 0; a < avenue_n; a++) {
 				vec4 av = avenues[a];
-				float e = min(px.x - av.x, av.y - px.x);
+				float ad = mod(px.x - av.x, world_w);
+				float e = min(ad, av.y - av.x - ad);
 				if (e > min(avenue_walk, 0.2 * (av.y - av.x))) {
 					return vec4(street_road.rgb, 1.0);
 				}
@@ -709,20 +712,21 @@ vec4 block_paint(vec2 px, float upx) {
 	}
 	for (int k = 0; k < avenue_n; k++) {
 		vec4 av = avenues[k];
-		if (px.x > av.x && px.x < av.y) {
-			float e = min(px.x - av.x, av.y - px.x);
+		float ad = mod(px.x - av.x, world_w);
+		if (ad <= av.y - av.x) {
+			float e = min(ad, av.y - av.x - ad);
 			if (e < min(avenue_walk, 0.2 * (av.y - av.x))) {
 				return vec4(street_walk.rgb, 1.0);
 			}
 			float fine = 1.0 - smoothstep(4.0, 12.0, upx);
-			float mid = 1.0 - smoothstep(2.0, 5.0, abs(px.x - 0.5 * (av.x + av.y)));
+			float mid = 1.0 - smoothstep(2.0, 5.0, abs(ad - 0.5 * (av.y - av.x)));
 			float on = step(0.5, fract(px.y / (2.0 * street_dash)));
 			return vec4(mix(street_road.rgb, street_line.rgb, 0.85 * on * mid * fine), 1.0);
 		}
 	}
 	for (int k = 0; k < span_n; k++) {
 		vec4 sp = street_spans[k];
-		if (px.x >= sp.x && px.x < sp.y) {
+		if (mod(px.x - sp.x, world_w) <= sp.y - sp.x) {
 			return lot_col[clamp(int(sp.w + 0.5), 0, 7)];
 		}
 	}

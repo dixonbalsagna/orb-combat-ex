@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-streets",
+  "title": "render.streets/1",
+  "description": "data/render/streets.json: Rendering's switch for the streets painted on the ground (render/core/tile_ground.gd; docs/rendering/pending/streets-laid). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "laid"],
+  "properties": {
+    "schema": { "const": "render.streets/1" },
+    "laid": { "type": "boolean" }
+  }
+}

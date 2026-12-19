@@ -12,6 +12,14 @@ varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WE
 varying vec2 v_dg;       // a crater's own slope here, without the land's: which way its wall faces
 uniform float crack_planet = 0.0;   // F5 (RenderTileGround.crack_planet): the paving cracks keyed to the planet, not the strip
 varying vec3 v_q;        // the planet's direction, in nodes: what a border's wander is keyed to, so it stays with the land
+uniform float street_laid = 0.0;   // RenderTileGround.street_laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on,
+uniform vec3 laid_p = vec3(1.0, 0.0, 0.0);   // ... World's read of that line (WorldLanes.laid, S.frame0): its point at x0, its heading, its side (z above 0
+uniform vec3 laid_t = vec3(0.0, 1.0, 0.0);   // toward the camera), x0 and its radius; sent once a match: a turn sends nothing
+uniform vec3 laid_n = vec3(0.0, 0.0, 1.0);
+uniform float laid_x0 = 0.0;
+uniform float laid_r = 1.0;
+varying vec2 v_spx;      // ... this point's place along and across that line (the strip's frame, v_px, with the switch off)
+varying float v_gs;      // the ground's own slope here, before the bowls, the marks and the hold: the street paint's test
 
 // A straight-sided wave, -1 to 1: a border wanders in straight runs, as the flat look draws an edge.
 float tile_tri(float x) {
@@ -45,6 +53,7 @@ void vertex() {
 	float ht = (tile_h(ic + ivec2(0, sa.y), layer) - tile_h(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1));
 	float det = cs.x * ct.y - cs.y * ct.x;
 	v_grad = abs(det) > 1.0e-3 ? vec2(hs * ct.y - ht * cs.y, ht * cs.x - hs * ct.x) / det : vec2(0.0);
+	v_gs = length(v_grad);
 	// The bowls near the camera, and their slope by the same chart.
 	float bw0 = 0.0;
 	vec2 bg = vec2(0.0);
@@ -76,6 +85,15 @@ void vertex() {
 	xw -= world_w * floor(xw / world_w);
 	int ci = int(xw / col_w) % nc;
 	v_px = vec2(xw, z0);
+	// The streets where World laid them (World's docs/world/road-paint.md): every district lies on the line at the match's start (WorldLanes.laid),
+	// so the paint reads this point's place along and across that line, as World gives it: z = r asin(q . n), x = x0 + r atan2(q . t, q . p),
+	// wrapped. In the strip's frame it stayed on the line while the turntable turned it: over new country, along the heading, sliding up to 9 units
+	// a frame in a swing.
+	v_spx = v_px;
+	if (street_laid > 0.5) {
+		float xl = laid_x0 + laid_r * atan(dot(dir, laid_t), dot(dir, laid_p));
+		v_spx = vec2(xl - world_w * floor(xl / world_w), laid_r * asin(clamp(dot(dir, laid_n), -1.0, 1.0)));
+	}
 	v_dent = 0.0;
 	v_dg = bg;
 	v_scorch = 0.0;
@@ -111,7 +129,7 @@ void vertex() {
 			v_new = v_new > 0.0 ? min(v_new, bk) : bk;
 		}
 	}
-	v_street = street_n > 0 ? street_weight(xw) : 0.0;
+	v_street = street_n > 0 ? street_weight(v_spx.x) : 0.0;
 	vec2 p = tile_chart(dir, hd, sd, pv);
 	v_pv = vec2(strip_x + p.x, p.y);
 	v_back = clamp((z_front - p.y) / (z_front - z_band_back), 0.0, 1.0);

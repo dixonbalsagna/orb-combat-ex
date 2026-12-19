@@ -1,0 +1,5 @@
+{
+  "schema": "render.streets/1",
+  "_about": "Rendering's switch for the streets painted on the ground (render/core/tile_ground.gd, render/shaders/tile_vertex.gdshaderinc; docs/rendering/pending/streets-laid). laid: the tile ground paints the lane table's streets on the line they were laid on (S.frame0), not on the fight's line, which the turntable turns; it picks the districts nearest the camera, reads a span through the seam wrapped and leaves out one wider than half the world; and a crater or the held ground never uncovers a street (the slope test reads the ground's own slope). The streets_laid trial row turns it on in Orb's copy.",
+  "laid": false
+}

@@ -37,6 +37,8 @@ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint und
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
+static var street_laid: bool = false   # streets-laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on, S.frame0 (data/render/streets.json laid; --streetlaid)
+const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   # ... and the uniforms it then sets itself, not copied from the strip ground
 static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var _sight: Dictionary = {}
@@ -92,6 +94,9 @@ var _world_mats: Array = []
 var _chunks: Array = []
 var _chunk_x: float = 1.0e18
 var _prof := PackedFloat32Array()
+var _street_x: float = NAN              # streets-laid: the laid line's place the nearest districts were picked about, the state they were picked from,
+var _street_s: SimState = null
+var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
 var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
 var _prof_img: Image
 # swing-line's ease (docs/rendering/pending/swing-ease): a swing's first frame swaps F2's 128 points fixed to the planet for 64 about the camera,
@@ -249,6 +254,13 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 	mat.set_shader_parameter("hd0", _hd0)
 	mat.set_shader_parameter("sd0", _sd0)
 	mat.set_shader_parameter("strip_x", SimWrap.wrap(cam_x))
+	if street_laid:
+		_pick_streets(S, wcx)
+	elif _street_s != null:   # the switch turned off: the strip's frame and the strip ground's districts again
+		_street_s = null
+		_laid = {}
+		mat.set_shader_parameter("street_laid", 0.0)
+		_copy_ground(pane.planet._terrain_mat)
 	if _l0 != RenderTileField.LEVEL0:   # the vertex stage's level 0 (tile_read.gdshaderinc tile_l0): the planet's size, set when it changes
 		_l0 = RenderTileField.LEVEL0
 		mat.set_shader_parameter("tile_l0", float(_l0))
@@ -564,6 +576,7 @@ func _make_tiles() -> void:
 	_old_tex = ImageTexture.create_from_image(_prof_img)
 	mat.set_shader_parameter("plane_old_tex", _old_tex)
 	mat.set_shader_parameter("crack_planet", 1.0 if crack_planet else 0.0)
+	mat.set_shader_parameter("street_laid", 0.0)   # streets-laid: on with World's read of the laid line, at the first frame (_pick_streets)
 	if ground_marks:
 		marks = RenderGroundMarks.new(RenderLook.GROUND_MARKS_MAX_WEB if OS.has_feature("web") else RenderLook.GROUND_MARKS_MAX)
 		mat.set_shader_parameter("gm_tex", marks.tex)
@@ -669,11 +682,55 @@ func _copy_ground(src: ShaderMaterial) -> void:
 func _copy_to(to: ShaderMaterial, src: ShaderMaterial) -> void:
 	for u in src.shader.get_shader_uniform_list():
 		var nm: String = u.name
+		if street_laid and not _laid.is_empty() and nm in STREET_OWN:
+			continue   # streets-laid: the tile ground picks its own, the nearest the camera (_pick_streets)
 		if nm in ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]:
 			continue
 		var v: Variant = src.get_shader_parameter(nm)
 		if v != null:
 			to.set_shader_parameter(nm, v)
+
+
+## streets-laid: World's read of the line the streets were laid on, sent once a match (a turn sends nothing), and the districts and their avenues
+## nearest the camera's ground on it (the vertex stage's v_spx.x), sent again once it has moved RenderLook.STREET_PICK_STEP along it. The strip
+## ground's list was the 16 widest of the table, once a match: on a planet of 374 districts most towns had no streets, and a seam town taken as
+## the whole world had them everywhere. Off a field world (World's {}) the streets are painted as before.
+func _pick_streets(S: SimState, _wcx: float) -> void:
+	if not is_same(S, _street_s):
+		_street_s = S
+		_street_x = NAN
+		_laid = WorldLanes.laid(S)
+		mat.set_shader_parameter("street_laid", 0.0 if _laid.is_empty() else 1.0)
+		if _laid.is_empty():
+			_copy_ground(pane.planet._terrain_mat)   # the strip ground's districts again
+			return
+		mat.set_shader_parameter("laid_p", Vector3(_laid.p[0], _laid.p[1], _laid.p[2]))
+		mat.set_shader_parameter("laid_t", Vector3(_laid.t[0], _laid.t[1], _laid.t[2]))
+		mat.set_shader_parameter("laid_n", Vector3(_laid.n[0], _laid.n[1], _laid.n[2]))
+		mat.set_shader_parameter("laid_x0", float(_laid.x0))
+		mat.set_shader_parameter("laid_r", float(_laid.r))
+	if _laid.is_empty():
+		return
+	var lx: float = SimWrap.wrap(float(_laid.x0) + float(_laid.r) * atan2(_pv.dot(Vector3(_laid.t[0], _laid.t[1], _laid.t[2])), _pv.dot(Vector3(_laid.p[0], _laid.p[1], _laid.p[2]))))
+	if not is_nan(_street_x) and absf(SimWrap.sdx(_street_x, lx)) < RenderLook.STREET_PICK_STEP:
+		return
+	_street_x = lx
+	var t: PackedFloat32Array = RenderLanes.table(S)
+	var near: Array = RenderLanes.near_districts(t, PlanetView.STREET_SPANS, lx, SimConst.W)
+	var spans: Array = []
+	var idx: Array = []
+	for d in near:
+		spans.append(d[0])
+		idx.append(d[1])
+	var av: Array = RenderLanes.near_avenues(t, PlanetView.STREET_AVENUES, lx, SimConst.W, idx)
+	mat.set_shader_parameter("span_n", spans.size())
+	mat.set_shader_parameter("avenue_n", av.size())
+	while spans.size() < PlanetView.STREET_SPANS:
+		spans.append(Vector4.ZERO)
+	while av.size() < PlanetView.STREET_AVENUES:
+		av.append(Vector4.ZERO)
+	mat.set_shader_parameter("street_spans", spans)
+	mat.set_shader_parameter("avenues", av)
 
 
 ## The left-out chunks of the crowd and the cover: the turn needs their boxes gone, not the culling, so they go by reach.
