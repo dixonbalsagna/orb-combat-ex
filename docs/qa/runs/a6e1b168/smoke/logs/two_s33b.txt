@@ -1,0 +1,128 @@
+Q start case=two data_in_scratch=true
+Q main after 4957 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 15075 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=38 keys=41 wrong=0 (read from the program's own pack)
+Q new height_tilt=true ht_horizon=0.85 ht_cap=15.0 HT_HORIZON=0.85 HT_CAP=15.0 calm_sweep=true
+Q new POC_TWO_PACE=0.7 POC_TWO_LEAD=true POC_TWO_LEAD_MAX=0.85 POC_TWO_LEAD_PART=300.0 POC_TWO_LEAD_PICK=3.0 POC_TWO_LEAD_IN=0.06
+Q new horde enabled=true play.rear={"bh":4.0,"coneDeg":60.0,"enabled":true,"gapTicks":{"easy":600.0,"hard":300.0,"medium":480.0},"windupTicks":30.0}
+Q new grabCharge_enabled=true set_medium={"byCount":[0.0,0.3,0.6],"byCountStick":[0.0,0.15,0.3],"windowTicks":300.0} holdOther={"_note":"the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands","easy":[0.5,0.3,0.2],"hard":[0.6,0.3,0.1],"medium":[0.67,0.33,0.0]} sees={"_note":"The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl","easy":false,"hard":true,"medium":true,"stickFromTicks":28.0} holdCount={"_note":"How the computer counts a player's holds on one hand for holdAnswer's byCount (G
+Q new dials_file horizon=[0.8,0.85,0.9] cap=[12.0,15.0,22.5]
+Q new2 plain_fight_on=true down.lastGrace=true pile_on_teaching=true horde_plate_stage=true
+Q new2 camera pieces: swingLine=<null> layoutCalmNormal=true pileOnTips=<null> restLens=<null>
+Q new2 animation: rush_brace=true follow_through=true follow_through_pieces=74
+Q new2 dials in the pack: ["arrival", "top_speed", "lunge", "horizon", "speed", "cap"] speed key=Ctrl+F3 steps=[["off",0.0],["copies and tracers (as the game plays)",1.0],["the full pick, and top-speed lines",2.0]]
+Q new2 speed level at start: dash=1
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q s33 112 ms T=0.1 tick=6 wave=0 mode=merged
+Q slow 112ms T=0.1 tick=6 wave=0
+Q match mode=horde load_ms=2326 seed=12589229 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q seats before_join p1_ai=false p2_ai=true p1_out=false p2_out=true devices=["pad", "kb"] claimed=[true, false]
+Q before_join joinable=true p2_out=true join_due=true plate2=false hint2=false
+Q join pressed_at_T=1.83 joined=true now_T=2.03
+Q seats after_join p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q s33 41 ms T=5.5 tick=330 wave=1 mode=split
+Q s33 44 ms T=8.5 tick=511 wave=1 mode=split
+Q s33 36 ms T=10.5 tick=630 wave=1 mode=split
+Q s33 36 ms T=11.0 tick=660 wave=1 mode=split
+Q s33 39 ms T=11.5 tick=690 wave=1 mode=split
+Q s33 34 ms T=12.0 tick=720 wave=1 mode=split
+Q join_window_10s frames=593 worst_ms=44 over33=5 over100=0 worst_at=T=8.5 tick=511 wave=1
+Q watch {"first_hint":[1.83,1.87],"first_plate":[1.83,1.87],"frames":612,"hints":[612,610],"in_at":[1.83,1.87],"lastT":0.0,"note":{"joined":156},"plate":[612,610],"tag":"join"}
+Q rig_mode_before_apart=split
+Q s33 38 ms T=12.5 tick=750 wave=1 mode=split
+Q rig_mode_after_apart=split modes=[[0.0,"merged"],[0.0,"solo"],[0.0,"merged"],[1.9,"split"]]
+Q rig reasons=["split trigger"]
+Q wave 1 at 0 s felled=25 hp=[1575.0, 1575.0] downs=[0, 0] p2_out=false
+Q wave 2 at 15 s felled=36 hp=[1575.0, 1575.0] downs=[0, 0] p2_out=false
+Q s33 36 ms T=37.5 tick=2250 wave=2 mode=split
+Q s33 34 ms T=39.5 tick=2370 wave=2 mode=split
+Q s33 36 ms T=40.5 tick=2430 wave=2 mode=split
+Q s33 35 ms T=41.0 tick=2460 wave=2 mode=split
+Q s33 36 ms T=41.5 tick=2490 wave=2 mode=split
+Q s33 35 ms T=42.0 tick=2520 wave=2 mode=split
+Q s33 34 ms T=42.5 tick=2550 wave=2 mode=split
+Q s33 36 ms T=43.0 tick=2580 wave=2 mode=split
+Q s33 44 ms T=49.0 tick=2940 wave=2 mode=split
+Q s33 37 ms T=50.5 tick=3030 wave=2 mode=split
+Q s33 35 ms T=58.0 tick=3480 wave=2 mode=split
+Q s33 34 ms T=60.0 tick=3600 wave=2 mode=split
+Q wave 3 at 55 s felled=95 hp=[1561.0, 1555.0] downs=[0, 0] p2_out=false
+Q s33 34 ms T=75.0 tick=4500 wave=3 mode=split
+Q s33 34 ms T=75.5 tick=4530 wave=3 mode=split
+Q s33 35 ms T=76.0 tick=4560 wave=3 mode=split
+Q s33 34 ms T=76.5 tick=4590 wave=3 mode=split
+Q s33 35 ms T=77.0 tick=4620 wave=3 mode=split
+Q s33 39 ms T=88.0 tick=5280 wave=3 mode=merged
+Q s33 40 ms T=91.0 tick=5460 wave=3 mode=merged
+Q s33 36 ms T=100.5 tick=6030 wave=3 mode=merged
+Q s33 35 ms T=101.0 tick=6060 wave=3 mode=merged
+Q s33 35 ms T=101.5 tick=6090 wave=3 mode=merged
+Q s33 35 ms T=102.0 tick=6120 wave=3 mode=merged
+Q s33 35 ms T=102.5 tick=6150 wave=3 mode=merged
+Q s33 36 ms T=103.0 tick=6180 wave=3 mode=merged
+Q s33 42 ms T=108.5 tick=6510 wave=3 mode=merged
+Q wave 4 at 97 s felled=157 hp=[1550.0, 1547.0] downs=[0, 0] p2_out=false
+Q wave 5 at 141 s felled=222 hp=[1516.0, 1540.0] downs=[0, 0] p2_out=false
+Q s33 38 ms T=162.0 tick=9720 wave=5 mode=merged
+Q wave 6 at 189 s felled=290 hp=[1506.0, 1524.0] downs=[0, 0] p2_out=false
+Q s33 38 ms T=223.0 tick=13380 wave=6 mode=merged
+Q s33 35 ms T=251.0 tick=15060 wave=6 mode=merged
+Q wave 7 at 239 s felled=361 hp=[1483.0, 1492.0] downs=[0, 0] p2_out=false
+Q s33 39 ms T=274.0 tick=16440 wave=7 mode=merged
+Q s33 38 ms T=304.0 tick=18240 wave=7 mode=merged
+Q s33 37 ms T=304.5 tick=18270 wave=7 mode=merged
+Q s33 36 ms T=305.0 tick=18300 wave=7 mode=merged
+Q s33 35 ms T=305.5 tick=18330 wave=7 mode=merged
+Q s33 36 ms T=306.0 tick=18360 wave=7 mode=merged
+Q s33 37 ms T=306.5 tick=18390 wave=7 mode=merged
+Q s33 34 ms T=311.0 tick=18660 wave=7 mode=merged
+Q s33 34 ms T=312.5 tick=18750 wave=7 mode=merged
+Q s33 35 ms T=313.0 tick=18780 wave=7 mode=merged
+Q wave 8 at 294 s felled=436 hp=[1459.0, 1475.0] downs=[0, 0] p2_out=false
+Q s33 43 ms T=319.0 tick=19140 wave=8 mode=merged
+Q s33 35 ms T=335.5 tick=20130 wave=8 mode=merged
+Q s33 38 ms T=341.0 tick=20460 wave=8 mode=merged
+Q s33 34 ms T=341.5 tick=20490 wave=8 mode=merged
+Q s33 35 ms T=342.0 tick=20520 wave=8 mode=merged
+Q s33 39 ms T=343.0 tick=20580 wave=8 mode=merged
+Q rig modes_all=[[0.0,"merged"],[0.0,"solo"],[0.0,"merged"],[1.9,"split"],[80.9,"closing"],[81.4,"merged"]]
+Q obs ticks=21542 falls_seen=3 refill_delay_set(ticks:count)={"11":2,"12":518}
+Q obs fall_to_next_arrival n=518 min=11.0 p50=12.0 p90=12.0 max=718.0 ticks (30 = half a second)
+Q obs entrances n=518 length_ticks p50=26.0 max=30.0; peak_step_bh_per_tick p50=1.6
+Q obs entrance_last8_steps_bh [1.47, 1.3, 1.12, 0.94, 0.75, 0.57, 0.39, 0.21]
+Q obs entrance_last8_steps_bh [1.76, 1.22, 1.05, 0.9, 0.75, 0.6, 0.45, 0.3]
+Q obs entrance_last8_steps_bh [1.59, 1.39, 1.18, 0.98, 0.78, 0.58, 0.38, 0.18]
+Q obs entrance_last8_steps_bh [1.72, 1.55, 1.38, 1.21, 1.03, 0.85, 0.67, 0.52]
+Q obs entrances_last8_steps_nonincreasing=478 of 518
+Q obs circling_ratio_by_distance_bh 0-5 n=15511 p50=0.22 p90=0.34 max=1.3
+Q obs circling_ratio_by_distance_bh 5-12 n=200 p50=0.21 p90=0.37 max=0.62
+Q obs circling_ratio_by_distance_bh 12-19 n=32 p50=0.35 p90=0.88 max=1.08
+Q obs circling_ratio_by_distance_bh >19 n=2 p50=1.05 p90=1.05 max=1.05
+Q obs circling_speed_vs_flat_out near(5..19bh) n=232 p50=0.23 p90=0.39 | far(>19bh) n=2 p50=1.05 p90=1.05 max_dist_bh=19.9 any_phase_max_dist_bh=47.1 player_peak_bh_per_tick=1.01 far_samples_by_phase={"1":7240,"2":2}
+Q result two how=ended T=361.4 ticks=21681 wave=8 felled=523 horde_t=361.4 over=1 hp=[1442.0, 1455.0] downs=[0, 0] head='Wave 8 cleared' line='You cleared all eight together.'
+Q pack two seat=1 minutes=5.99 blows_landed=54 a_minute=9.0 a_minute_without_the_apart_flight=7.7 windups_a_minute=39.9 outcomes={"blocked":47,"guarded":4,"hit":54,"miss":11} health_left=1442 of 1600 downs=0
+Q pack two seat=2 minutes=5.99 blows_landed=49 a_minute=8.2 a_minute_without_the_apart_flight=6.8 windups_a_minute=42.1 outcomes={"blocked":48,"guarded":5,"hit":49,"miss":25} health_left=1455 of 1600 downs=0
+Q watch {"first_hint":[12.17,12.17],"first_plate":[12.17,12.17],"frames":20942,"hints":[3851,3880],"in_at":[12.17,12.17],"lastT":0.0,"note":{},"plate":[20942,20942],"tag":"first_run"}
+Q over_list ["again", "save", "menu", "feedback", "quit"]
+Q save_status 'Report saved: solo-a6e1b16-main-20261218-172414-save.json'
+Q logs after_save reports=["log-this-run.log 9249 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-a6e1b16-main-20261218-172414-save.json 206781"]
+Q s33 58 ms T=0.1 tick=6 wave=0 mode=merged
+Q again at_start_untouched hordeOn=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true] pads=[0, 1]
+Q s33 34 ms T=5.0 tick=300 wave=1 mode=merged
+Q again after_10s_player_two_not_pressing p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true] plate2=true hint2=false join_due=false
+Q watch {"first_hint":[3.18,7.4],"first_plate":[0.17,0.17],"frames":600,"hints":[347,61],"in_at":[0.17,0.17],"lastT":0.0,"note":{},"plate":[600,600],"tag":"play_again"}
+Q wave 1 at 0 s felled=17 hp=[1598.0, 1600.0] downs=[0, 0] p2_out=false
+Q s33 34 ms T=15.0 tick=900 wave=1 mode=merged
+Q s33 37 ms T=35.0 tick=2100 wave=1 mode=merged
+Q wave 2 at 26 s felled=54 hp=[1598.0, 1600.0] downs=[0, 0] p2_out=false
+Q s33 58 ms T=36.2 tick=2174 wave=2 mode=merged
+Q report_key F9 pressed mid-match
+Q logs after_F9 reports=["log-this-run.log 10355 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-a6e1b16-main-20261218-172414-save.json 206781", "solo-a6e1b16-main-20261218-172454-report.json 21809"]
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"] humans=2 model_ai=[false, false, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[2658.3,"T=0.0 tick=0"],"menu":[63.8,"T=364.3 tick=21861 wave=8"],"play":[112.1,"T=0.1 tick=6 wave=0"]} play_frames=24049 over33=58 over100=1
+Q tilt max_deg=9.19 frames_over_0.05=7109 feed_lines={}

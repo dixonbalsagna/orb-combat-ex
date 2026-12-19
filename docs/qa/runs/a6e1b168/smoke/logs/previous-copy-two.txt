@@ -1,0 +1,65 @@
+Q start case=two data_in_scratch=true
+Q main after 5068 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 15202 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=29 keys=32 wrong=0 (read from the program's own pack)
+Q new height_tilt=true ht_horizon=0.85 ht_cap=15.0 HT_HORIZON=0.85 HT_CAP=15.0 calm_sweep=true
+Q new POC_TWO_PACE=0.7 POC_TWO_LEAD=true POC_TWO_LEAD_MAX=0.85 POC_TWO_LEAD_PART=300.0 POC_TWO_LEAD_PICK=3.0 POC_TWO_LEAD_IN=0.06
+Q new horde enabled=true play.rear={"bh":4.0,"coneDeg":60.0,"enabled":true,"gapTicks":{"easy":600.0,"hard":300.0,"medium":480.0},"windupTicks":30.0}
+Q new grabCharge_enabled=true set_medium={"byCount":[0.0,0.3,0.6],"byCountStick":[0.0,0.15,0.3],"windowTicks":300.0} holdOther={"_note":"the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands","easy":[0.5,0.3,0.2],"hard":[0.6,0.3,0.1],"medium":[0.67,0.33,0.0]} sees={"_note":"The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl","easy":false,"hard":true,"medium":true,"stickFromTicks":28.0} holdCount={"_note":"How the computer counts a player's holds on one hand for holdAnswer's byCount (G
+Q new dials_file horizon=[0.8,0.85,0.9] cap=[12.0,15.0,22.5]
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["players", "p1", "f1", "f2", "ai", "psize", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q slow 104ms T=0.1 tick=6 wave=0
+Q match mode=horde load_ms=2319 seed=13545941 hordeOn=true bodies=9 p1_ai=false p2_ai=true p2_out=true
+Q seats before_join p1_ai=false p2_ai=true p1_out=false p2_out=true devices=["pad", "kb"] claimed=[true, false]
+Q before_join joinable=true p2_out=true join_due=true plate2=false hint2=false
+Q join pressed_at_T=1.83 joined=true now_T=2.03
+Q seats after_join p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q join_window_10s frames=600 worst_ms=21 over33=0 over100=0 worst_at=T=1.9 tick=112 wave=1
+Q watch {"first_hint":[1.83,1.87],"first_plate":[1.83,1.87],"frames":612,"hints":[612,610],"in_at":[1.83,1.87],"lastT":0.0,"note":{"joined":156},"plate":[612,610],"tag":"join"}
+Q rig_mode_before_apart=split
+Q rig_mode_after_apart=split modes=[[0.0,"merged"],[0.0,"solo"],[0.0,"merged"],[1.9,"split"]]
+Q rig reasons=["split trigger"]
+Q wave 1 at 0 s felled=27 hp=[1573.0, 1582.0] downs=[0, 0] p2_out=false
+Q wave 2 at 15 s felled=36 hp=[1571.0, 1578.0] downs=[0, 0] p2_out=false
+Q wave 3 at 54 s felled=95 hp=[1561.0, 1566.0] downs=[0, 0] p2_out=false
+Q wave 4 at 99 s felled=157 hp=[1545.0, 1552.0] downs=[0, 0] p2_out=false
+Q wave 5 at 144 s felled=222 hp=[1536.0, 1532.0] downs=[0, 0] p2_out=false
+Q wave 6 at 192 s felled=290 hp=[1517.0, 1509.0] downs=[0, 0] p2_out=false
+Q wave 7 at 243 s felled=361 hp=[1497.0, 1493.0] downs=[0, 0] p2_out=false
+Q wave 8 at 294 s felled=436 hp=[1472.0, 1469.0] downs=[0, 0] p2_out=false
+Q rig modes_all=[[0.0,"merged"],[0.0,"solo"],[0.0,"merged"],[1.9,"split"],[120.2,"closing"],[120.7,"merged"]]
+Q obs ticks=21711 falls_seen=3 refill_delay_set(ticks:count)={"12":520}
+Q obs fall_to_next_arrival n=518 min=12.0 p50=12.0 p90=12.0 max=710.0 ticks (30 = half a second)
+Q obs entrances n=518 length_ticks p50=26.0 max=33.0; peak_step_bh_per_tick p50=1.57
+Q obs entrance_last8_steps_bh [1.8, 1.5, 1.3, 1.02, 1.17, 0.9, 0.63, 0.37]
+Q obs entrance_last8_steps_bh [1.78, 1.2, 1.05, 0.9, 0.75, 0.6, 0.45, 0.3]
+Q obs entrance_last8_steps_bh [1.69, 1.51, 1.33, 1.14, 0.95, 0.76, 0.56, 0.35]
+Q obs entrance_last8_steps_bh [1.54, 1.35, 1.17, 0.98, 0.79, 0.6, 0.41, 0.22]
+Q obs entrances_last8_steps_nonincreasing=472 of 518
+Q obs circling_ratio_by_distance_bh 0-5 n=15374 p50=0.21 p90=0.34 max=2.11
+Q obs circling_ratio_by_distance_bh 5-12 n=116 p50=0.21 p90=0.32 max=0.36
+Q obs circling_ratio_by_distance_bh >19 n=11 p50=0.95 p90=1.05 max=1.08
+Q obs circling_ratio_by_distance_bh 12-19 n=11 p50=0.71 p90=0.93 max=1.0
+Q obs circling_speed_vs_flat_out near(5..19bh) n=127 p50=0.22 p90=0.35 | far(>19bh) n=11 p50=0.95 p90=1.05 max_dist_bh=27.1 any_phase_max_dist_bh=49.5 player_peak_bh_per_tick=1.43 far_samples_by_phase={"1":7046,"2":11}
+Q result two how=ended T=363.9 ticks=21833 wave=8 felled=523 horde_t=363.9 over=1 hp=[1452.0, 1446.0] downs=[0, 0] head='Wave 8 cleared' line='You cleared all eight together.'
+Q pack two seat=1 minutes=6.03 blows_landed=50 a_minute=8.3 a_minute_without_the_apart_flight=6.8 windups_a_minute=41.8 outcomes={"blocked":61,"guarded":3,"hit":50,"miss":16} health_left=1452 of 1600 downs=0
+Q pack two seat=2 minutes=6.03 blows_landed=55 a_minute=9.1 a_minute_without_the_apart_flight=8.3 windups_a_minute=44.9 outcomes={"blocked":64,"guarded":4,"hit":55,"miss":26} health_left=1446 of 1600 downs=0
+Q watch {"first_hint":[12.03,12.03],"first_plate":[12.03,12.03],"frames":21113,"hints":[4531,4807],"in_at":[12.03,12.03],"lastT":0.0,"note":{},"plate":[21113,21113],"tag":"first_run"}
+Q over_list ["again", "save", "menu", "feedback", "quit"]
+Q save_status 'Report saved: solo-454c53c-main-20261218-170926-save.json'
+Q logs after_save reports=["log-this-run.log 6174 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261218-170926-save.json 207326"]
+Q again at_start_untouched hordeOn=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true] pads=[0, 1]
+Q again after_10s_player_two_not_pressing p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true] plate2=true hint2=false join_due=false
+Q watch {"first_hint":[5.97,5.58],"first_plate":[0.17,0.17],"frames":600,"hints":[240,61],"in_at":[0.17,0.17],"lastT":0.0,"note":{},"plate":[600,600],"tag":"play_again"}
+Q wave 1 at 0 s felled=21 hp=[1598.0, 1600.0] downs=[0, 0] p2_out=false
+Q wave 2 at 26 s felled=54 hp=[1596.0, 1596.0] downs=[0, 0] p2_out=false
+Q report_key F9 pressed mid-match
+Q logs after_F9 reports=["log-this-run.log 7096 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-454c53c-main-20261218-170926-save.json 207326", "solo-454c53c-main-20261218-171004-report.json 20758"]
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"] humans=2 model_ai=[false, false, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "p2_leave", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[2623.0,"T=0.0 tick=0"],"menu":[64.9,"T=366.9 tick=22013 wave=8"],"play":[104.4,"T=0.1 tick=6 wave=0"]} play_frames=24200 over33=3 over100=1
+Q tilt max_deg=6.28 frames_over_0.05=13789 feed_lines={}
