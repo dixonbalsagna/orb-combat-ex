@@ -72,7 +72,8 @@ for (const kind of GT.KINDS) {
     const pts = [];
     for (let j = 0; j < 46; j++) for (let i = 0; i < 46; i++) pts.push([(i / 45 - 0.5) * 5.2 * mk.R + 0.37, (j / 45 - 0.5) * 5.2 * mk.R + 0.21]);
     const fat = 5.2 * mk.R / 45;   // read with lines widened to the spacing of the points, so none slips between them
-    const times = [0.05, 0.12, 0.2, 0.3, 0.42, 0.55, 0.7, 0.9, 1.2, 1.6, 2.2, 3, 5, 99];
+    const TM = 1 / GT.RULES.grow.tipSpeed;   // a moment part-way through the growth, whatever speed the tips are set to
+    const times = [0.05, 0.12, 0.2, 0.3, TM, 0.55, 0.7, 0.9, 1.2, 1.6, 2.2, 3, 5, 99].sort((a, b) => a - b);
     let prev = null, never = 0, cracked = 0, wmax = 0, bins = new Array(12).fill(0), binsMid = new Array(12).fill(0);
     for (const t of times) {
       const now = pts.map((p) => GT.sample(s, p[0], p[1], t, ON, fat));
@@ -81,7 +82,7 @@ for (const kind of GT.KINDS) {
         const rho = Math.hypot(pts[i][0], pts[i][1]) / mk.R;
         if (prev[i].crack && !now[i].crack && rho > 1.02) never++;
       }
-      if (t === 0.42) now.forEach((q, i) => { if (q.crack) { const rho = Math.hypot(pts[i][0], pts[i][1]) / mk.R, a = Math.floor((Math.atan2(pts[i][1], pts[i][0]) + Math.PI) / (Math.PI * 2) * 12) % 12; if (rho > binsMid[a]) binsMid[a] = rho; } });
+      if (t === TM) now.forEach((q, i) => { if (q.crack) { const rho = Math.hypot(pts[i][0], pts[i][1]) / mk.R, a = Math.floor((Math.atan2(pts[i][1], pts[i][0]) + Math.PI) / (Math.PI * 2) * 12) % 12; if (rho > binsMid[a]) binsMid[a] = rho; } });
       if (t === 99) now.forEach((q, i) => { if (q.crack) { cracked++; if (q.width > wmax) wmax = q.width; const rho = Math.hypot(pts[i][0], pts[i][1]) / mk.R, a = Math.floor((Math.atan2(pts[i][1], pts[i][0]) + Math.PI) / (Math.PI * 2) * 12) % 12; if (rho > bins[a]) bins[a] = rho; } });
       prev = now; grown += pts.length;
     }
@@ -165,6 +166,26 @@ for (const kind of GT.KINDS) {
   const chase = scene('paving', [[-1100, 200, 1, 0], [-420, 60, 1, 0.45], [300, 120, 1, 0.9], [1000, -40, 1, 1.35]]);
   ok(chase.segs.filter((g) => g.level === 2).length >= 6, 'a chase of four craters is not linked into a rift');
 }
+// 11a. a blow inside an older crater digs down from that crater's surface (Orb, 18 December): the old crater is the ground now
+for (const kind of GT.KINDS) {
+  for (const [bigB, smallB, off] of [[2, 0, 0.3], [2, 0, 0.6], [2, 1, 0.2], [1, 0, 0.5]]) {
+    const big = scene(kind, [[0, 0, bigB]]), R = big.marks[0].R, x0 = R * off, z0 = R * 0.1;
+    const both = scene(kind, [[0, 0, bigB, 0], [x0, z0, smallB, 1]]), m = both.marks[1];   // the second blow lands a second after the first
+    const tag = kind + ', a ' + GT.RULES.blows[smallB].name.toLowerCase() + ' blow inside a ' + GT.RULES.blows[bigB].name.toLowerCase() + ' crater: ';
+    const before = GT.bowls(big, x0, z0, 99), after = GT.bowls(both, x0, z0, 99);
+    ok(Math.abs(after - (before - m.D)) < 1e-6, tag + 'its middle is at ' + after.toFixed(1) + '; the old crater was ' + before.toFixed(1) + ' there and the new bowl is ' + m.D.toFixed(1) + ' deep, so it should be ' + (before - m.D).toFixed(1));
+    let lifted = 0, worst = 0;
+    for (let a = 0; a < 72; a++) for (let q = 0; q <= 12; q++) {
+      const r = m.R * 0.68 * q / 12, x = x0 + Math.cos(a / 72 * 6.2832) * r, z = z0 + Math.sin(a / 72 * 6.2832) * r;
+      for (const t of [1.03, 1.08, 1.15, 1.3, 99]) { const d = GT.bowls(both, x, z, t) - GT.bowls(big, x, z, 99); if (d > 1e-6) { lifted++; if (d > worst) worst = d; } }
+    }
+    ok(lifted === 0, tag + 'the ground inside it was lifted in ' + lifted + ' readings (by up to ' + worst.toFixed(1) + ' units) before or after the bowl formed');
+    const q = GT.sample(both, x0, z0, 99, ON);
+    ok(q.height === after && q.colour.join() === GT.K[kind].c_floor.map(Math.round).join() || kind === 'ice' && smallB === 2 || Math.abs(q.colour[0] - GT.K[kind].c_floor[0]) < 30, tag + 'its middle is not drawn as a floor');
+  }
+}
+ok(GT.RULES.speeds.includes(GT.RULES.grow.tipSpeed), 'the cracks\' speed is not one of the three the page offers');
+
 // 11b. a slide: the trench a knocked-back body ploughs
 let slideReads = 0, powerReads = 0;
 for (const kind of GT.KINDS) {

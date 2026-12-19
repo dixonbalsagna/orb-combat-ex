@@ -60,6 +60,8 @@
         <button id="bAgain">Play it again</button>
         <button id="bClear">Clear the ground</button>
       </div>
+      <p class="hint" style="margin-top:10px">How fast the cracks run</p>
+      <div class="row" id="speeds"></div>
       <label class="ck" style="margin-top:6px"><input type="checkbox" id="kSlow"> Slow motion, to watch the cracks run</label>
     </fieldset>
     <fieldset>
@@ -136,7 +138,8 @@ var GT = (function () {
     depthShare: 0.22,      /* bowl depth = this share of the radius x the ground's factor */
     rimShare: 0.07,        /* rim crest = this share of the radius x the ground's factor */
     rings: [2, 3, 4],      /* wall rings in the bowl, by blow: a deeper crater adds a ring */
-    grow: { head: 0.5, tipSpeed: 1.9, speedSpread: 0.3, delayMax: 0.14, taper: 0.28, bowlOpen: 0.2, faultDelay: 0.3, pop: 0.06 },
+    speeds: [1.9, 2.8, 3.8],   /* radii a second a crack's tip can be set to run; the toy starts on the middle one */
+    grow: { head: 0.5, tipSpeed: 2.8, speedSpread: 0.3, delayMax: 0.14, taper: 0.28, bowlOpen: 0.2, faultDelay: 0.3, pop: 0.06 },
     width: { base: 3, perRootE: 2.6, tipShare: 0.35, branchShare: 0.6, seam: 2.2, lip: 0.4 },
     reach: [1.25, 1.5, 1.8],
     minPx: 1, dropSeam: 0.3, dropCrack: 0.05, dropLip: 0.6,
@@ -146,10 +149,10 @@ var GT = (function () {
     haze: [[5000, 0.2], [9000, 0.4], [16000, 0.6]],
     /* a slide: the trench a knocked-back body ploughs. Half-width is the game's own rule (sim/world/slide.gd) */
     slide: { halfBase: 56, halfPerRootE: 24, len: [700, 1200, 1800], depth: [24, 42, 60], time: [0.7, 1, 1.3], rim: 0.25, berm: 0.3,
-             spurStep: 320, spurLen: [0.9, 2.2], spurDeg: [20, 46], spurGrow: 0.25, fan: [3, 5, 8], fanLen: [1.2, 2.8], fanDeg: 57,
+             spurStep: 320, spurLen: [0.9, 2.2], spurDeg: [20, 46], spurGrow: 0.18, fan: [3, 5, 8], fanLen: [1.2, 2.8], fanDeg: 57,
              edgePiece: 4, edgeGap: 0.35, edgeAt: [0.95, 1.25], tipTo: 2.4, field: 1.45, fieldLobe: 0.2, bend: 0.5, bendTo: 2.2, wedge: 0.22 },
     /* a power-up: cracks spreading where a fighter stands while they charge */
-    power: { dish: 0.12, rim: 0.25, rings: [[0.6, 1], [0.6, 1, 1.4], [0.6, 1, 1.4, 1.8]], step: 0.4, every: 0.45, run: 0.12, ringChance: 0.9,
+    power: { dish: 0.12, rim: 0.25, rings: [[0.6, 1], [0.6, 1, 1.4], [0.6, 1, 1.4, 1.8]], step: 0.4, every: 0.35, run: 0.09, ringChance: 0.9,
              from: 0.3, tilt: 0.5, soilBare: 0.45, sandSmooth: 0.35 },
     facet: [0.62, 0.8, 1, 1.09, 1.18],
     facetAt: [0.36, 0.56, 0.74, 0.86]
@@ -458,8 +461,11 @@ var GT = (function () {
         continue;
       }
       var m = buildMark(scene, scene.blows[i], scene.marks.length);
+      /* the height of the ground where this blow lands, older craters included, and the lowest it can dig to */
+      m.baseH = bowls(scene, m.x, m.z, 1e9, 1); m.low = -m.D;
+      for (var o2 = 0; o2 < scene.marks.length; o2++) { var om = scene.marks[o2], od = Math.sqrt((om.x - m.x) * (om.x - m.x) + (om.z - m.z) * (om.z - m.z)); if (od < om.R + m.R && om.low - m.D < m.low) m.low = om.low - m.D; }
       scene.marks.push(m); scene.infl.push({ x: m.x, z: m.z, R: m.R }); walkFaults(scene, m); walkLinks(scene, m);
-      if (m.rimH > top) top = m.rimH; if (-m.D < bot) bot = -m.D;
+      if (m.rimH + (m.baseH > 0 ? m.baseH : 0) > top) top = m.rimH + (m.baseH > 0 ? m.baseH : 0); if (m.low < bot) bot = m.low;
     }
     scene.hTop = top + 46; scene.hBot = bot - 26;
     return scene;
@@ -469,7 +475,7 @@ var GT = (function () {
   function setKind(scene, kind) { scene.kind = kind; return rebuild(scene); }
 
   /* ---------- the bowl (the game already draws this as real shape) ---------- */
-  function bowls(scene, x, z, t) {
+  function bowls(scene, x, z, t, marksOnly) {
     var h = 0, ms = scene.marks, i;
     for (i = 0; i < ms.length; i++) {
       var m = ms[i], dx = x - m.x, dz = z - m.z, d2 = dx * dx + dz * dz, lim = m.R * 1.3;
@@ -477,13 +483,15 @@ var GT = (function () {
       var r = Math.sqrt(d2) / m.R, open = clamp((t - m.t0) / RULES.grow.bowlOpen, 0, 1), b = 0;
       if (r < 1) {
         b = -m.D * (1 - Math.pow(r, 2 * m.steep));
-        var keep = r < 0.9 ? 0 : (r - 0.9) * 10;
-        h *= 1 - open * (1 - keep);
+        /* an older crater is the ground now, and the new one digs down from it. Nothing is ever lifted to make room:
+           only ground standing higher than the place the blow landed is cut down level with it */
+        if (h > m.baseH) { var keep = r < 0.9 ? 0 : (r - 0.9) * 10; h = m.baseH + (h - m.baseH) * (1 - open * (1 - keep)); }
       }
       var u = (r - 1) / 0.3;
       if (u > -1 && u < 1) { var q = 1 - u * u; b += m.rimH * q * q; }
       h += b * open;
     }
+    if (marksOnly) return h;
     var sl = scene.slides;
     for (i = 0; i < sl.length; i++) {
       var s = sl[i]; if (t <= s.t0) continue;
@@ -776,7 +784,7 @@ var GT = (function () {
       if (sq < SLq) { SLq = sq; SLi = i; SLal = sal; SLla = sla; }
     }
     var c = k.c_base, r = c[0], g = c[1], b = c[2];
-    var inside = (h < -1.5 && inI >= 0 && inRho < 1.02 && !ms[inI].power);
+    var inside = (inI >= 0 && inRho < 1.02 && !ms[inI].power && (h < -1.5 || h < ms[inI].baseH - 1.5));
     var groove = (!inside && h < -1.5 && SLi >= 0 && SLq < 1.05);
     var gx = 0, gz = 0, plate = 0, q, e;
 
@@ -814,7 +822,8 @@ var GT = (function () {
     } else if (inside) {
       /* the bowl: walls in rings by depth, each ring lit or shaded by which way it faces, and a floor */
       m = ms[inI];
-      var nb = RULES.rings[m.b], band = Math.min(nb - 1, Math.floor(-h / (m.D / nb * 0.98)));
+      /* the rings are counted from the ground the blow landed on, so a crater inside a crater shows its own */
+      var nb = RULES.rings[m.b], band = Math.max(0, Math.min(nb - 1, Math.floor((m.baseH - h) / (m.D / nb * 0.98))));
       if (band >= nb - 1) {
         c = (scene.kind === 'ice' && m.b === 2) ? k.c_water : k.c_floor;
         var stripe = Math.floor((x * 0.94 + z * 0.34) / (m.R * 0.17));
@@ -1205,6 +1214,7 @@ var GT = (function () {
     out.push('Crater radius: ' + per(function (B, i, e) { return n1(RULES.radiusK * e * k.cls.radius); }) + ' units (160 x root of energy x ' + k.cls.radius + ' for this ground). A fighter is 75 units tall.');
     out.push('Bowl: depth ' + n1(RULES.depthShare * k.cls.depth * 100) + '% of the radius, rim crest ' + n1(RULES.rimShare * k.cls.rim * 100) + '%, wall rings ' + RULES.rings.join(' / ') + '.');
     out.push('Crack width at the root: ' + per(function (B, i, e) { return n1(W.base + W.perRootE * e); }) + ' units (3 + 2.6 x root of energy). It narrows to ' + W.tipShare * 100 + '% at the far end. A branch is ' + W.branchShare * 100 + '% of its parent.');
+    out.push('A blow that lands in an older crater digs down from that crater\'s surface: the two depths add. Only ground standing higher than the place the blow landed is cut down level with it, and nothing is ever lifted. The new crater\'s wall rings are counted from the ground it landed on.');
     out.push('Growth: a tip runs outward at ' + G.tipSpeed + ' radii a second, each line ' + G.speedSpread * 100 + '% faster or slower and up to ' + G.delayMax + ' s late, so no two tips keep pace. Behind the tip a line widens to its full width over ' + G.taper + ' radii. Nothing fades in.');
     out.push('On screen a line is never thinner than ' + RULES.minPx + ' pixel, widened in place. A line under ' + RULES.dropCrack * 100 + '% of a pixel (a healthy seam under ' + RULES.dropSeam * 100 + '%) is left out whole.');
     if (kind === 'paving') {
@@ -1298,6 +1308,7 @@ var GT = (function () {
   }
   function setKind(k) { GT.setKind(S.scene, k); pressed('kinds', k); rules(); mark(); }
   function setBlow(b) { S.blow = b; pressed('blows', b); }
+  function setSpeed(i) { GT.RULES.grow.tipSpeed = GT.RULES.speeds[i]; pressed('speeds', i); GT.rebuild(S.scene); rules(); mark(); }
   function setType(ty) { S.type = ty; pressed('types', ty); }
   function land(x, z, b, at) { GT.addBlow(S.scene, x, z, b, at === undefined ? S.t : at, S.type, 0); S.playing = true; mark(); }
   function clear() { S.scene.blows = []; GT.rebuild(S.scene); S.t = 0; S.playing = false; mark(); }
@@ -1362,6 +1373,10 @@ var GT = (function () {
     var b = document.createElement('button'); b.textContent = ty[1]; b.dataset.v = ty[0];
     b.addEventListener('click', function () { setType(ty[0]); }); $('types').appendChild(b);
   });
+  ['As first built', 'Faster', 'Faster still'].forEach(function (name, i) {
+    var b = document.createElement('button'); b.textContent = name; b.dataset.v = String(i);
+    b.addEventListener('click', function () { setSpeed(i); again(); }); $('speeds').appendChild(b);
+  });
   $('sSlide').addEventListener('click', function () { preset('slide'); });
   $('sPower').addEventListener('click', function () { preset('power'); });
   $('bMid').addEventListener('click', function () { land(S.view.tx, S.view.tz, S.blow); });
@@ -1408,12 +1423,12 @@ var GT = (function () {
   });
   cv.addEventListener('pointercancel', function () { drag = null; });
 
-  setBlow(1); setType('blow'); pressed('kinds', 'paving'); rules(); sliders(); preset('one'); S.t = 99; S.playing = false; mark();
+  setBlow(1); setType('blow'); pressed('speeds', 1); pressed('kinds', 'paving'); rules(); sliders(); preset('one'); S.t = 99; S.playing = false; mark();
   requestAnimationFrame(frame);
 
   /* for the team's checks and stills */
   window.__ground = {
-    state: S, kind: setKind, blow: setBlow, type: setType, land: land, clear: clear, again: again, preset: preset,
+    state: S, kind: setKind, blow: setBlow, type: setType, speed: setSpeed, land: land, clear: clear, again: again, preset: preset,
     look: function (o) { for (var n in o) { if (n === 'post') S.post = !!o[n]; else S.opts[n] = o[n] ? 1 : 0; } $('kDepth').checked = !!S.opts.depth; $('kCarve').checked = !!S.opts.carve; $('kSoft').checked = !!S.opts.soft; $('kPost').checked = S.post; mark(); },
     view: function (o) { for (var n in o) S.view[n] = o[n]; sliders(); mark(); },
     at: function (t) { S.t = t; S.playing = false; mark(); },
