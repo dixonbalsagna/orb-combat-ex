@@ -1,0 +1,11 @@
+{
+  "schema": "render.ground-scars/1",
+  "_about": "Rendering's numbers for the ground's scars drawn where they lie on the planet (ground B step 3; render/core/ground_scars.gd, render/shaders/ground_scars.gdshaderinc; docs/rendering/pending/ground-scars). enabled: the tile ground reads a beam's scorch, its glow, a beam crater's glow and a slide's paving cracks from World's store records (planet points), not from the strip's columns along the fight's line, which a turn of the line carried and the sim lays again every few ticks. A beam's samples are joined into a run where they lie within linkGap of the beam's sample step (36 x WS) of each other and within linkSeconds of each other; arcs, cracks and hot: the runs, the slide cracks and the beam craters still glowing sent to the shader, nearest the camera first (at most 16, 16 and 8); pickStep: units the camera moves before they are picked again. The ground_scars trial row turns it on in Orb's copy.",
+  "enabled": false,
+  "arcs": 12,
+  "cracks": 8,
+  "hot": 6,
+  "linkGap": 1.6,
+  "linkSeconds": 1.0,
+  "pickStep": 1000.0
+}

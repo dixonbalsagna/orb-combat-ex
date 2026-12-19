@@ -37,7 +37,7 @@ const CITY_GREY := "#8c9098"   # a city's far ridges: the plains' ladder half to
 const LITE := "#fff6e0"      # Art's lite() and dark() (art/concepts/biomes/draw.mjs)
 const DARK := "#0c0a14"
 const STRATA: Array = ["desert", "mountains", "volcanic", "highland", "tundra"]
-const SCAR_DEFAULT: Array = ["#221c18", "#4a4036"]
+const SCAR_DEFAULT: Array = ["#302a2b", "#4a4036"]   # Art: the char core at about L* 18 (crack-tones.md section 6)
 const ROCK_ABOVE: Dictionary = {"mountains": 900.0, "highland": 700.0}   # units: above this the ground is rock
 
 static var _tex: ImageTexture = null

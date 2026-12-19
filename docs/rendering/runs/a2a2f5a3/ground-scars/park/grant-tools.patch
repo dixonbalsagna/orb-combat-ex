@@ -1,0 +1,120 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index cc09cdc..516e335 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318685,6 +318685,54 @@
+         "pointer": "/laid"
+       }
+     },
++    {
++      "id": "render-ground-scars-enabled-required",
++      "schema": "render-ground-scars.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/enabled"
++          ],
++          "file": "data/render/ground-scars.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-ground-scars-unknown-key",
++      "schema": "render-ground-scars.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/ground-scars.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-ground-scars-arcs-max",
++      "schema": "render-ground-scars.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/arcs": 17
++          },
++          "file": "data/render/ground-scars.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/arcs"
++      }
++    },
+     {
+       "id": "render-ground-cracks-styles-required",
+       "schema": "render-ground-cracks.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index c6c8138..2911362 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -451,6 +451,10 @@
+       "match": "data/render/streets.json",
+       "schema": "render-streets.schema.json"
+     },
++    {
++      "match": "data/render/ground-scars.json",
++      "schema": "render-ground-scars.schema.json"
++    },
+     {
+       "match": "data/dev/dials.json",
+       "schema": "dev-dials.schema.json"
+diff --git a/tools/schemas/render-ground-scars.schema.json b/tools/schemas/render-ground-scars.schema.json
+new file mode 100644
+index 0000000..c101e95
+--- /dev/null
++++ b/tools/schemas/render-ground-scars.schema.json
+@@ -0,0 +1,20 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-ground-scars",
++  "title": "render.ground-scars/1",
++  "description": "data/render/ground-scars.json: Rendering's numbers for the ground's scars drawn where they lie on the planet (ground B step 3; render/core/ground_scars.gd; docs/rendering/pending/ground-scars). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "enabled", "arcs", "cracks", "hot", "linkGap", "linkSeconds", "pickStep"],
++  "properties": {
++    "schema": { "const": "render.ground-scars/1" },
++    "enabled": { "type": "boolean" },
++    "arcs": { "type": "integer", "minimum": 1, "maximum": 16 },
++    "cracks": { "type": "integer", "minimum": 0, "maximum": 16 },
++    "hot": { "type": "integer", "minimum": 0, "maximum": 8 },
++    "linkGap": { "type": "number", "exclusiveMinimum": 1, "maximum": 4 },
++    "linkSeconds": { "type": "number", "exclusiveMinimum": 0 },
++    "pickStep": { "type": "number", "exclusiveMinimum": 0 }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 101997e..ec92d6c 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -191,6 +191,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "ground_scars",
++      "what": "Beam burns, their scars and glow, and the cracks a slide leaves in paving stay where they were made: they no longer swing round with the course or jump back every few moments during a turn.",
++      "owner": "Rendering (docs/rendering/pending/ground-scars; ground B step 3)",
++      "file": "data/render/ground-scars.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "pile_on_teaching",
+       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",

@@ -318686,6 +318686,54 @@
       }
     },
     {
+      "id": "render-ground-scars-enabled-required",
+      "schema": "render-ground-scars.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/enabled"
+          ],
+          "file": "data/render/ground-scars.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-ground-scars-unknown-key",
+      "schema": "render-ground-scars.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/ground-scars.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-ground-scars-arcs-max",
+      "schema": "render-ground-scars.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/arcs": 17
+          },
+          "file": "data/render/ground-scars.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/arcs"
+      }
+    },
+    {
       "id": "render-ground-cracks-styles-required",
       "schema": "render-ground-cracks.schema.json",
       "mutate": [

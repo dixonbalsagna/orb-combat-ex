@@ -452,6 +452,10 @@
       "schema": "render-streets.schema.json"
     },
     {
+      "match": "data/render/ground-scars.json",
+      "schema": "render-ground-scars.schema.json"
+    },
+    {
       "match": "data/dev/dials.json",
       "schema": "dev-dials.schema.json"
     },

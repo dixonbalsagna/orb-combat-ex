@@ -192,6 +192,15 @@
       "to": true
     },
     {
+      "id": "ground_scars",
+      "what": "Beam burns, their scars and glow, and the cracks a slide leaves in paving stay where they were made: they no longer swing round with the course or jump back every few moments during a turn.",
+      "owner": "Rendering (docs/rendering/pending/ground-scars; ground B step 3)",
+      "file": "data/render/ground-scars.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "pile_on_teaching",
       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",
       "owner": "UI (docs/ui/pile-on-teaching.md; Legal RL-413; QA's record docs/qa/runs/27e84805/pile-on-page)",

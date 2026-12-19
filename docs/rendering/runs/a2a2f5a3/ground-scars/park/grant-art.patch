@@ -1,0 +1,94 @@
+diff --git a/data/art/biomes.json b/data/art/biomes.json
+index 0fd8568..d79f1e0 100644
+--- a/data/art/biomes.json
++++ b/data/art/biomes.json
+@@ -692,7 +692,7 @@
+         "ring": true
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -860,7 +860,7 @@
+         "w": 190
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -1051,7 +1051,7 @@
+         "w": 210
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -1389,7 +1389,7 @@
+         "w": 200
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -1887,7 +1887,7 @@
+         "steam": true
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -2049,7 +2049,7 @@
+         "w": 230
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -2219,7 +2219,7 @@
+         "w": 220
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -2389,7 +2389,7 @@
+         "w": 210
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -2558,7 +2558,7 @@
+         "w": 230
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {
+@@ -2950,7 +2950,7 @@
+         "w": 200
+       },
+       "scar": {
+-        "fill": "#221c18",
++        "fill": "#302a2b",
+         "edge": "#4a4036"
+       },
+       "damage": {

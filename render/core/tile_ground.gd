@@ -30,6 +30,7 @@ var _scar_was := PackedByteArray()     # the last whole scan: the table is made 
 var _scar_i: int = 0
 var _scar_img: Image
 var _scar_tex: ImageTexture
+var scars: RenderGroundScars = null   # ground scars (ground B step 3): the store's scorch, glow and slide cracks where they lie (RenderGroundScars.on)
 static var near_floor: bool = RenderLook.NEAR_FLOOR   # the near ground's darkest step lifted (RenderLook.NEAR_FLOOR). --nonearfloor to compare
 static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps its relief (RenderLook.FORE_RELIEF). --noforerelief to compare
 static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
@@ -287,6 +288,11 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 			mat.set_shader_parameter("gm_n", marks.n)
 	mat.set_shader_parameter("cb_now", _clock)   # by the render's clock: the opening's craters (S.T held at 0) open under the fighters standing in them
 	mat.set_shader_parameter("crater_now", S.T)   # a record's colours open by it (crater_new): every frame, not with the ground's copy every 30
+	if scars != null:
+		mat.set_shader_parameter("gs_now", S.T)
+		mat.set_shader_parameter("gs_r", SimField.R)
+		if scars.update(S, _pv, S.T):
+			mat.set_shader_parameter("gs_n", scars.counts)
 	_copy_t += 1
 	if _copy_t % 30 == 1:
 		_copy_ground(pane.planet._terrain_mat)
@@ -623,6 +629,13 @@ func _make_tiles() -> void:
 	_scar_img = Image.create_from_data(SimConst.NC, 1, false, Image.FORMAT_RF, _scar_w.to_byte_array())
 	_scar_tex = ImageTexture.create_from_image(_scar_img)
 	mat.set_shader_parameter("scar_tex", _scar_tex)
+	scars = RenderGroundScars.new() if RenderGroundScars.on else null
+	mat.set_shader_parameter("gs_on", 1 if scars != null else 0)
+	if scars != null:
+		mat.set_shader_parameter("gs_tex", scars.tex)
+		mat.set_shader_parameter("gs_tau", ImpactFx.HEAT_TAU)
+		mat.set_shader_parameter("gs_scar_min", RenderLook.SCAR_MIN)
+		mat.set_shader_parameter("gs_col", SimConst.COL)
 	mat.set_shader_parameter("crater_rings", RenderLook.CRATER_RINGS)
 	mat.set_shader_parameter("crater_steps", RenderLook.CRATER_STEPS)
 	pane.mats.track(mat)

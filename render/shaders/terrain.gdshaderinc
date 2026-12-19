@@ -92,6 +92,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
 #include "res://render/shaders/ground_marks.gdshaderinc"
 #include "res://render/shaders/ground_depth.gdshaderinc"
 #include "res://render/shaders/ground_cracks.gdshaderinc"
+#include "res://render/shaders/ground_scars.gdshaderinc"
 #else
 void vertex() {
 	int i = int(UV.x + 0.5) % nc;
@@ -323,10 +324,25 @@ void fragment() {
 			c = calm_sl > calm_top ? c * (calm_top / calm_sl) : c;
 		}
 	}
-	if (v_crack > 0.01) {
+	// The scorch, its glow and the slide cracks: the strip's columns, or with ground scars (gs_on) the store's records where they lie on the planet.
+	float f_scorch = v_scorch;
+	float f_heat = v_heat;
+	float f_crack = v_crack;
+#ifdef TILE_GROUND
+	float gs_sz = 1.0e9;
+	float gs_sb = 0.0;
+	bool gs_mark = false;   // the scar's core, edge or fringe drawn here: spared the near ground's one tone, as a crater is by its dent
+	bool gs_core = false;   // ... its core or edge: a crack there draws its throat only (Art, crack-tones.md section 6)
+	if (gs_on > 0) {
+		gs_eval(normalize(v_q), f_scorch, f_heat, f_crack, gs_sz, gs_sb);
+	}
+	float gs_zz = min(gs_sz, 4.0);
+	float gs_fw = fwidth(gs_zz);   // before any branch: derivatives need every pixel of the quad
+#endif
+	if (f_crack > 0.01) {
 		vec2 q = v_px / 70.0;
 #ifdef TILE_GROUND
-		if (crack_planet > 0.5) {
+		if (crack_planet > 0.5 || gs_on > 0) {
 			// F5: the pattern keyed to the planet, as the rubble's stones are: the planet direction (v_q, in 128s) on the cube face its
 			// normal is nearest. v_px is the strip's frame, so in a swing the cracks slid across the pavement (Research, 2026-12-16).
 			vec3 an = abs(v_q);
@@ -340,7 +356,7 @@ void fragment() {
 		float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
 		float diag = abs(f.x - f.y * (0.4 + 0.6 * h1));
 		float line = 1.0 - smoothstep(0.0, 0.05, min(edge, diag));
-		c = mix(c, cracked.rgb, clamp(v_crack, 0.0, 1.0) * (0.3 + 0.7 * line));
+		c = mix(c, cracked.rgb, clamp(f_crack, 0.0, 1.0) * (0.3 + 0.7 * line));
 	}
 	if (v_rubble > 0.01) {
 #ifdef TILE_GROUND
@@ -355,14 +371,30 @@ void fragment() {
 	}
 	// A groove chars as it cools: under a fresh glow the ground keeps its own colour, so a beam's burn does not turn a
 	// broad strip of ground dark in one tick.
-	float fresh = smoothstep(char_fresh.x, char_fresh.y, v_heat);
+	float fresh = smoothstep(char_fresh.x, char_fresh.y, f_heat);
 	// A beam's scar (Art's damage language): a flat band in the biome's scar colour, a thin edge in its edge colour.
-	float sc = clamp(v_scorch * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new);
+	float sc = clamp(f_scorch * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new);
 	// The band is where the burn passes scar_band.y; its edge a rim of scar_band.x pixels just inside the band's border, so a
 	// faded scar narrows and goes, and never turns into a wide pale band.
 #ifdef TILE_GROUND
 	if (crater_look > 0.5) {
-		if (v_scorch > 0.0) {
+		if (gs_on > 0) {
+			// ground scars: the nearest run's band, as below from the column, from where the run lies on the planet
+			if (gs_zz < 1.0 + scar_look.w && clamp(gs_sb * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new) > scar_band.y) {
+				gs_mark = true;
+				gs_core = gs_zz < 1.0;
+				if (gs_zz < 1.0) {
+					if (gs_zz > 1.0 - gs_fw * scar_band.x) {
+						c = mix(biome_tone(v_ba, 10), biome_tone(v_bb, 10), zf);
+					} else {
+						float gst = dot(v_q.xz, vec2(0.83, 0.55)) + 0.35 * tile_tri(v_q.x * 0.31 - v_q.z * 0.17);
+						c = mix(biome_tone(v_ba, 9), biome_tone(v_bb, 9), zf) * (1.0 + crater_steps.z * (mod(floor(gst / crater_steps.w), 3.0) - 1.0));
+					}
+				} else {
+					c *= scar_fringe;
+				}
+			}
+		} else if (v_scorch > 0.0) {
 		// Art's scar: read by the pixel from the column, so it's as narrow as the look wants and not as wide as the mesh's corners say.
 		float scx = v_px.x / col_w;
 		int sci = int(scx - float(nc) * floor(scx / float(nc))) % nc;
@@ -402,11 +434,11 @@ void fragment() {
 	// One tone in front of the plane: its big facets, close to the lens, are a swing's flash (docs/camera/swing-view.md). Marks keep their colours.
 	if (fore_relief > 0.5) {
 		// Coming in over fore_tone_ramp of depth, at fore_tone_k of the colour, a mark's spare fading in: no line across a crater at the plane.
-		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && v_crack <= 0.01) {
+		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && f_crack <= 0.01 && !gs_mark) {
 			float fore_w = fore_tone_k * smoothstep(0.0, fore_tone_ramp, v_pv.y) * (1.0 - smoothstep(0.5 * dent_min, dent_min, abs(v_dent)));
 			c = mix(c, mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf), fore_w);
 		}
-	} else if (fore_tone > 0.5 && v_pv.y > 0.0 && abs(v_dent) < dent_min && v_rubble <= 0.01 && v_crack <= 0.01) {
+	} else if (fore_tone > 0.5 && v_pv.y > 0.0 && abs(v_dent) < dent_min && v_rubble <= 0.01 && f_crack <= 0.01 && !gs_mark) {
 		c = mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf);   // the biome's shade colour (Art: docs/art/tile-ground-look.md)
 	}
 #endif
@@ -433,7 +465,7 @@ void fragment() {
 		int gc_st = gc_style_of(gc_pid);
 		int gc_sh = gc_st <= 2 ? 5 : (gc_st <= 4 ? 2 : 8);
 		int gc_li = gc_st <= 2 ? 3 : (gc_st <= 4 || gc_st == 8 ? 0 : 6);
-		c = gc_apply(c, normalize(v_q), gd_place, gd_fw, max(gd_fw.x, gd_fw.y), v_pv.y, gc_pid, biome_tone(gc_pid, gc_sh), biome_tone(gc_pid, gc_li), biome_tone(gc_pid, 1), biome_tone(gc_pid, 7), biome_tone(gc_pid, 8), biome_tone(gc_pid, 0));
+		c = gc_apply(c, normalize(v_q), gd_place, gd_fw, max(gd_fw.x, gd_fw.y), gs_core ? 0.0 : v_pv.y, gc_pid, biome_tone(gc_pid, gc_sh), biome_tone(gc_pid, gc_li), biome_tone(gc_pid, 1), biome_tone(gc_pid, 7), biome_tone(gc_pid, 8), biome_tone(gc_pid, 0));
 	}
 #endif
 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
@@ -454,7 +486,7 @@ void fragment() {
 #else
 	c = pair_mark_on(c, v_px, fwidth(v_px.y));
 #endif
-	float hh = clamp(v_heat, 0.0, 1.6);
+	float hh = clamp(f_heat, 0.0, 1.6);
 	vec3 glow = mix(heat_lo.rgb, heat_hi.rgb, clamp(hh - 0.6, 0.0, 1.0));
 	// The glow's tint comes in gently at low heat (a weak beam's groove is a faint red, not a dark one, at first).
 	float opened = 1.0 - v_new;   // a new crater's glow comes with its opening too

@@ -1,0 +1,750 @@
+diff --git a/data/render/ground-scars.json b/data/render/ground-scars.json
+new file mode 100644
+index 0000000..d795e02
+--- /dev/null
++++ b/data/render/ground-scars.json
+@@ -0,0 +1,11 @@
++{
++  "schema": "render.ground-scars/1",
++  "_about": "Rendering's numbers for the ground's scars drawn where they lie on the planet (ground B step 3; render/core/ground_scars.gd, render/shaders/ground_scars.gdshaderinc; docs/rendering/pending/ground-scars). enabled: the tile ground reads a beam's scorch, its glow, a beam crater's glow and a slide's paving cracks from World's store records (planet points), not from the strip's columns along the fight's line, which a turn of the line carried and the sim lays again every few ticks. A beam's samples are joined into a run where they lie within linkGap of the beam's sample step (36 x WS) of each other and within linkSeconds of each other; arcs, cracks and hot: the runs, the slide cracks and the beam craters still glowing sent to the shader, nearest the camera first (at most 16, 16 and 8); pickStep: units the camera moves before they are picked again. The ground_scars trial row turns it on in Orb's copy.",
++  "enabled": false,
++  "arcs": 12,
++  "cracks": 8,
++  "hot": 6,
++  "linkGap": 1.6,
++  "linkSeconds": 1.0,
++  "pickStep": 1000.0
++}
+diff --git a/render/core/biome_look.gd b/render/core/biome_look.gd
+index 9f56887..37f20ff 100644
+--- a/render/core/biome_look.gd
++++ b/render/core/biome_look.gd
+@@ -37,7 +37,7 @@ const CITY_GREY := "#8c9098"   # a city's far ridges: the plains' ladder half to
+ const LITE := "#fff6e0"      # Art's lite() and dark() (art/concepts/biomes/draw.mjs)
+ const DARK := "#0c0a14"
+ const STRATA: Array = ["desert", "mountains", "volcanic", "highland", "tundra"]
+-const SCAR_DEFAULT: Array = ["#221c18", "#4a4036"]
++const SCAR_DEFAULT: Array = ["#302a2b", "#4a4036"]   # Art: the char core at about L* 18 (crack-tones.md section 6)
+ const ROCK_ABOVE: Dictionary = {"mountains": 900.0, "highland": 700.0}   # units: above this the ground is rock
+ 
+ static var _tex: ImageTexture = null
+diff --git a/render/core/ground_scars.gd b/render/core/ground_scars.gd
+new file mode 100644
+index 0000000..a7a0df8
+--- /dev/null
++++ b/render/core/ground_scars.gd
+@@ -0,0 +1,176 @@
++class_name RenderGroundScars
++extends RefCounted
++## The ground's scars where they lie on the planet (ground B step 3; docs/rendering/pending/ground-scars). On a field world World's store keeps a
++## beam's scorch (KIND_SCORCH: a record per ground sample, 36 x WS apart along the beam), a slide's paving crack (KIND_CRACK: a segment) and a
++## crater (KIND_CRATER) at planet points. The tile ground drew the scorch, its scar, the glow and the cracks from the strip's columns along the
++## fight's line (S.scorch, S.crack, ImpactFx's heat), which a turn of the line carried over new ground and the sim laid again from the store every
++## 5 to 10 ticks near the fighters (data/fight/swing.json layNear*): the marks slid with the line, then snapped back. Here they come from the
++## records themselves: a beam's samples joined into runs, each run an arc of the great circle the line lay on when it fired (a beam can't fire
++## while the line turns: SimSwing.ask), sent with the slide cracks and the beam craters still glowing, nearest the camera, in a small table
++## (tex: a row per item, four RGBAF texels). The shader (ground_scars.gdshaderinc) reads each pixel's planet direction against them.
++## Reads the sim only; never writes it.
++
++const ARCS_MAX: int = 16
++const CRACKS_MAX: int = 16
++const HOT_MAX: int = 8
++const ROWS: int = ARCS_MAX + CRACKS_MAX + HOT_MAX
++
++static var on: bool = false
++static var _data: Dictionary = {}
++
++var tex: ImageTexture
++var counts := Vector3i.ZERO     # the runs, cracks and hot craters in the table now
++var buf := PackedFloat32Array()  # the table as sent (the checks' twin reads it)
++var arcs: Array = []             # every run: [p, t, n, s_last, inten, hw, t0, t1, h0, mid]
++var cracks: Array = []           # every slide crack: [a, b, inten, hw, mid]
++var beam_craters: Array = []     # every beam crater: [c, r, h0, t]
++var _img: Image
++var _s: SimState = null
++var _hash: int = 0
++var _n: int = -1
++var _pick_dir := Vector3.ZERO
++var _hot_ids: Array = []
++
++
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var s: String = FileAccess.get_file_as_string("res://data/render/ground-scars.json")
++		var d = JSON.parse_string(s) if s != "" else null
++		_data = d if d is Dictionary else {"_none": true}
++	return _data
++
++
++func _init() -> void:
++	buf.resize(ROWS * 4 * 4)
++	_img = Image.create_from_data(4, ROWS, false, Image.FORMAT_RGBAF, buf.to_byte_array())
++	tex = ImageTexture.create_from_image(_img)
++
++
++## Each frame: the runs again when the store changed (a new match, a record, a rollback), the nearest picked again when the camera has moved
++## pickStep or a beam crater's glow ends or begins. Returns whether the table changed.
++func update(S: SimState, cam: Vector3, now: float) -> bool:
++	var changed: bool = false
++	if not is_same(S, _s) or int(S.storeN) != _n or int(S.storeHash) != _hash:
++		_s = S
++		_n = int(S.storeN)
++		_hash = int(S.storeHash)
++		_build(S)
++		changed = true
++	var hot: Array = _hot(now)
++	var step: float = float(data().get("pickStep", 1000.0)) / SimField.R
++	if changed or hot != _hot_ids or cam.dot(_pick_dir) < cos(step):
++		_hot_ids = hot
++		_pick_dir = cam
++		_pack(cam, hot)
++		changed = true
++	return changed
++
++
++## The beam craters still glowing (younger than five of ImpactFx's HEAT_TAU), as indices into beam_craters.
++func _hot(now: float) -> Array:
++	var out: Array = []
++	for k in range(beam_craters.size()):
++		if now - float(beam_craters[k][3]) < 5.0 * ImpactFx.HEAT_TAU:
++			out.append(k)
++	return out
++
++
++func _build(S: SimState) -> void:
++	arcs.clear()
++	cracks.clear()
++	beam_craters.clear()
++	var R: float = SimField.R
++	var gap: float = float(data().get("linkGap", 1.6)) * 36.0 * SimConst.WS / R
++	var secs: float = float(data().get("linkSeconds", 1.0))
++	var open: Dictionary = {}   # owner -> the run being joined: [points, times, inten, hw]
++	var runs: Array = []
++	for i in range(int(S.storeN)):
++		var o: int = i * WorldStore.STRIDE
++		var kind: int = int(S.store[o])
++		var q := Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])
++		if kind == WorldStore.KIND_SCORCH:
++			var ow: int = int(S.store[o + 8])
++			var t: float = float(S.store[o + 7])
++			var run = open.get(ow, null)
++			if run != null and ((run[0][-1] as Vector3).distance_to(q) > gap or t - float(run[1][-1]) > secs):
++				runs.append(run)
++				run = null
++			if run == null:
++				run = [[], [], 0.0, 0.0]
++				open[ow] = run
++			run[0].append(q)
++			run[1].append(t)
++			run[2] = maxf(run[2], float(S.store[o + 6]))
++			run[3] = maxf(run[3], float(S.store[o + 4]))
++		elif kind == WorldStore.KIND_CRACK:
++			var b := Vector3(S.store[o + 4], S.store[o + 5], S.store[o + 6])
++			cracks.append([q, b, float(S.store[o + 7]), float(S.store[o + 8]), (q + b).normalized()])
++		elif kind == WorldStore.KIND_CRATER and int(S.store[o + 10]) == 1:   # a beam's (WorldCrater.dig's cause 1): ImpactFx glowed them
++			beam_craters.append([q, float(S.store[o + 4]), minf(1.6, 0.6 + 0.08 * float(S.store[o + 7])), float(S.store[o + 8])])
++	for ow in open:
++		runs.append(open[ow])
++	for run in runs:
++		arcs.append(_arc(run, R))
++
++
++## A run as an arc of the great circle through its first and last samples: its first sample p, the heading t toward its last, the side n, the
++## last's place along (units), the strongest burn and widest half width of its samples, the first and last sample's times and its glow's start
++## (ImpactFx: min(1.6, 0.35 + 0.28 P), P from the burn: WorldCrater's clamp(0.35 + 0.15 P)).
++func _arc(run: Array, R: float) -> Array:
++	var pts: Array = run[0]
++	var p: Vector3 = pts[0]
++	var last: Vector3 = pts[-1]
++	var t: Vector3 = last - p * last.dot(p)
++	if t.length() < 1.0e-9:
++		t = p.cross(Vector3.UP if absf(p.y) < 0.9 else Vector3.RIGHT)
++	t = t.normalized()
++	var n: Vector3 = p.cross(t).normalized()
++	var sl: float = 0.0
++	for q in pts:
++		sl = maxf(sl, R * atan2((q as Vector3).dot(t), (q as Vector3).dot(p)))
++	var inten: float = float(run[2])
++	var power: float = (inten - WorldCrater.SCORCH_INT0) / WorldCrater.SCORCH_INT_P
++	var a: float = 0.5 * sl / R
++	return [p, t, n, sl, inten, float(run[3]), float(run[1][0]), float(run[1][-1]), minf(1.6, 0.35 + 0.28 * power), (p * cos(a) + t * sin(a)).normalized()]
++
++
++## The nearest of each to the camera's ground into the table.
++func _pack(cam: Vector3, hot: Array) -> void:
++	buf.fill(0.0)
++	var d: Dictionary = data()
++	var na: Array = _nearest(arcs, 9, cam, mini(int(d.get("arcs", 12)), ARCS_MAX), 3)
++	for k in range(na.size()):
++		var e: Array = arcs[na[k]]
++		_row(k, [e[2].x, e[2].y, e[2].z, e[5], e[0].x, e[0].y, e[0].z, e[3], e[1].x, e[1].y, e[1].z, e[4], e[6], e[7], e[8], 0.0])
++	var nc: Array = _nearest(cracks, 4, cam, mini(int(d.get("cracks", 8)), CRACKS_MAX), -1)
++	for k in range(nc.size()):
++		var e: Array = cracks[nc[k]]
++		_row(ARCS_MAX + k, [e[0].x, e[0].y, e[0].z, e[2], e[1].x, e[1].y, e[1].z, e[3], 0, 0, 0, 0, 0, 0, 0, 0])
++	var hl: Array = []
++	for k in hot:
++		hl.append(beam_craters[k])
++	var nh: Array = _nearest(hl, 0, cam, mini(int(d.get("hot", 6)), HOT_MAX), -1)
++	for k in range(nh.size()):
++		var e: Array = hl[nh[k]]
++		_row(ARCS_MAX + CRACKS_MAX + k, [e[0].x, e[0].y, e[0].z, e[1], e[2], e[3], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
++	counts = Vector3i(na.size(), nc.size(), nh.size())
++	_img.set_data(4, ROWS, false, Image.FORMAT_RGBAF, buf.to_byte_array())
++	tex.update(_img)
++
++
++## The indices of the `cap` items whose point (index `at`) is nearest `cam`, less half their length (index `len`, units; -1 none).
++func _nearest(items: Array, at: int, cam: Vector3, cap: int, len_at: int) -> Array:
++	var cand: Array = []
++	for k in range(items.size()):
++		var g: float = acos(clampf(cam.dot(items[k][at]), -1.0, 1.0)) * SimField.R - (0.5 * float(items[k][len_at]) if len_at >= 0 else 0.0)
++		cand.append([g, k])
++	cand.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
++	var out: Array = []
++	for c in cand.slice(0, cap):
++		out.append(c[1])
++	return out
++
++
++func _row(r: int, v: Array) -> void:
++	for k in range(16):
++		buf[r * 16 + k] = float(v[k])
+diff --git a/render/core/ground_scars.gd.uid b/render/core/ground_scars.gd.uid
+new file mode 100644
+index 0000000..0d4d33e
+--- /dev/null
++++ b/render/core/ground_scars.gd.uid
+@@ -0,0 +1 @@
++uid://77hiir1ausqg
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 4b840b9..7597483 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -301,6 +301,7 @@ func _ready() -> void:
+ 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
+ 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
+ 	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
++	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+@@ -1924,8 +1925,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 8fa44ee..7a46837 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -30,6 +30,7 @@ var _scar_was := PackedByteArray()     # the last whole scan: the table is made
+ var _scar_i: int = 0
+ var _scar_img: Image
+ var _scar_tex: ImageTexture
++var scars: RenderGroundScars = null   # ground scars (ground B step 3): the store's scorch, glow and slide cracks where they lie (RenderGroundScars.on)
+ static var near_floor: bool = RenderLook.NEAR_FLOOR   # the near ground's darkest step lifted (RenderLook.NEAR_FLOOR). --nonearfloor to compare
+ static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps its relief (RenderLook.FORE_RELIEF). --noforerelief to compare
+ static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
+@@ -287,6 +288,11 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 			mat.set_shader_parameter("gm_n", marks.n)
+ 	mat.set_shader_parameter("cb_now", _clock)   # by the render's clock: the opening's craters (S.T held at 0) open under the fighters standing in them
+ 	mat.set_shader_parameter("crater_now", S.T)   # a record's colours open by it (crater_new): every frame, not with the ground's copy every 30
++	if scars != null:
++		mat.set_shader_parameter("gs_now", S.T)
++		mat.set_shader_parameter("gs_r", SimField.R)
++		if scars.update(S, _pv, S.T):
++			mat.set_shader_parameter("gs_n", scars.counts)
+ 	_copy_t += 1
+ 	if _copy_t % 30 == 1:
+ 		_copy_ground(pane.planet._terrain_mat)
+@@ -623,6 +629,13 @@ func _make_tiles() -> void:
+ 	_scar_img = Image.create_from_data(SimConst.NC, 1, false, Image.FORMAT_RF, _scar_w.to_byte_array())
+ 	_scar_tex = ImageTexture.create_from_image(_scar_img)
+ 	mat.set_shader_parameter("scar_tex", _scar_tex)
++	scars = RenderGroundScars.new() if RenderGroundScars.on else null
++	mat.set_shader_parameter("gs_on", 1 if scars != null else 0)
++	if scars != null:
++		mat.set_shader_parameter("gs_tex", scars.tex)
++		mat.set_shader_parameter("gs_tau", ImpactFx.HEAT_TAU)
++		mat.set_shader_parameter("gs_scar_min", RenderLook.SCAR_MIN)
++		mat.set_shader_parameter("gs_col", SimConst.COL)
+ 	mat.set_shader_parameter("crater_rings", RenderLook.CRATER_RINGS)
+ 	mat.set_shader_parameter("crater_steps", RenderLook.CRATER_STEPS)
+ 	pane.mats.track(mat)
+diff --git a/render/shaders/ground_scars.gdshaderinc b/render/shaders/ground_scars.gdshaderinc
+new file mode 100644
+index 0000000..d23aaf5
+--- /dev/null
++++ b/render/shaders/ground_scars.gdshaderinc
+@@ -0,0 +1,77 @@
++// The ground's scars where they lie on the planet (ground B step 3; RenderGroundScars; docs/rendering/pending/ground-scars): a beam's scorch,
++// Art's scar along it, its glow, a beam crater's glow and a slide's paving cracks, from World's store records, not the strip's columns along the
++// fight's line (a turn of the line carried those over new ground, and the sim laid them again from the store every few ticks).
++uniform int gs_on = 0;
++uniform sampler2D gs_tex : filter_nearest, repeat_disable;   // a row per item, four RGBAF texels: the runs (rows 0 to 15), cracks (16 to 31), hot craters (32 to 39)
++uniform ivec3 gs_n = ivec3(0);     // the runs, cracks and hot craters in it
++uniform float gs_r = 1.0;          // the planet's radius (SimField.R)
++uniform float gs_now = 0.0;        // the sim's clock (S.T): the records' times are on it
++uniform float gs_tau = 1.6;        // ImpactFx.HEAT_TAU: a glow falls to 1/e in this many seconds
++uniform float gs_scar_min = 0.27;  // RenderLook.SCAR_MIN: where a run's burn ends, as the strip's scar runs did
++uniform float gs_col = 32.0;       // the column's width: Art's outline wobbles at the strip's rate along a run
++
++// The scars at planet direction q: the scorch's burn at the pixel (as the strip's v_scorch), its glow (v_heat), the slide cracks (v_crack), and
++// for Art's scar the nearest run's |z| over the band's width (sz; 1e9 for none) with the burn along that run there (sb, for the band's threshold).
++void gs_eval(vec3 q, out float burn, out float heat, out float crack, out float sz, out float sb) {
++	burn = 0.0;
++	heat = 0.0;
++	crack = 0.0;
++	sz = 1.0e9;
++	sb = 0.0;
++	for (int k = 0; k < gs_n.x; k++) {
++		vec4 a0 = texelFetch(gs_tex, ivec2(0, k), 0);   // the side n, the half width
++		float hw = max(a0.w, 1.0);
++		float z = gs_r * asin(clamp(dot(q, a0.xyz), -1.0, 1.0));
++		if (abs(z) >= hw) {
++			continue;
++		}
++		vec4 a1 = texelFetch(gs_tex, ivec2(1, k), 0);   // the first sample p, the last's place along
++		vec4 a2 = texelFetch(gs_tex, ivec2(2, k), 0);   // the heading t, the burn
++		float s = gs_r * atan(dot(q, a2.xyz), dot(q, a1.xyz));
++		float de = s < 0.0 ? -s : max(s - a1.w, 0.0);   // past the run's end samples
++		if (de >= hw) {
++			continue;
++		}
++		float fe = 1.0 - (de / hw) * (de / hw);
++		float bs = a2.w * fe;                          // the burn along the run here, as the strip's column had it
++		float across = 1.0 - (z / hw) * (z / hw);
++		burn = max(burn, bs * across);
++		vec4 a3 = texelFetch(gs_tex, ivec2(3, k), 0);   // the first and last samples' times, the glow's start
++		float ts = mix(a3.x, a3.y, clamp(s / max(a1.w, 1.0), 0.0, 1.0));   // the beam's front passed here then
++		heat = max(heat, a3.z * exp(-max(gs_now - ts, 0.0) / gs_tau) * across * fe);
++		// Art's scar (as the strip drew it per column): a band along the run, its width the groove's share, tapered over the last quarter of the
++		// run at both ends, its outline wobbling along it, each side its own.
++		float ext = hw * sqrt(max(0.0, 1.0 - gs_scar_min / max(a2.w, 0.001)));
++		float slo = -ext;
++		float shi = a1.w + ext;
++		float left = clamp(min(s - slo, shi - s) / max(0.25 * (shi - slo), gs_col), 0.0, 1.0);
++		float pp = clamp((bs - groove_i0) / groove_ip, groove_pmin, groove_pmax);
++		float spn = clamp((pp - groove_pmin) / max(groove_pmax - groove_pmin, 0.001), 0.0, 1.0);
++		float swid = (groove_w0 + groove_wp * pp) * scar_look.x * (0.55 + 0.45 * spn) * left * (1.0 + scar_look.y * tile_tri((s / gs_col + (z > 0.0 ? 13.0 : 0.0)) * scar_look.z));
++		float zz = abs(z) / max(swid, 1.0);
++		if (zz < sz) {
++			sz = zz;
++			sb = bs;
++		}
++	}
++	for (int k = 0; k < gs_n.y; k++) {
++		vec4 c0 = texelFetch(gs_tex, ivec2(0, 16 + k), 0);   // a, the crack's intensity
++		vec4 c1 = texelFetch(gs_tex, ivec2(1, 16 + k), 0);   // b, its half width
++		vec3 e = c1.xyz - c0.xyz;
++		float u = clamp(dot(q - c0.xyz, e) / max(dot(e, e), 1.0e-24), 0.0, 1.0);
++		float d = length(q - (c0.xyz + e * u)) * gs_r;   // WorldStore.crackAt: its intensity within the half width, falling smoothly to none at twice it
++		if (d >= 2.0 * c1.w) {
++			continue;
++		}
++		float f = d <= c1.w ? 1.0 : 1.0 - (d - c1.w) / c1.w;
++		crack = max(crack, f * f * (3.0 - 2.0 * f) * c0.w);
++	}
++	for (int k = 0; k < gs_n.z; k++) {
++		vec4 h0 = texelFetch(gs_tex, ivec2(0, 32 + k), 0);   // a beam crater's centre, radius
++		vec4 h1 = texelFetch(gs_tex, ivec2(1, 32 + k), 0);   // its glow's start, its time
++		float u = length(q - h0.xyz) * gs_r / max(h0.w, 1.0);
++		if (u < 1.0) {
++			heat = max(heat, h1.x * exp(-max(gs_now - h1.y, 0.0) / gs_tau) * (1.0 - u * u));
++		}
++	}
++}
+diff --git a/render/shaders/ground_scars.gdshaderinc.uid b/render/shaders/ground_scars.gdshaderinc.uid
+new file mode 100644
+index 0000000..6c7e2c7
+--- /dev/null
++++ b/render/shaders/ground_scars.gdshaderinc.uid
+@@ -0,0 +1 @@
++uid://pg0hyp034dbm
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index e213e6b..36ab8c9 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -92,6 +92,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
+ #include "res://render/shaders/ground_marks.gdshaderinc"
+ #include "res://render/shaders/ground_depth.gdshaderinc"
+ #include "res://render/shaders/ground_cracks.gdshaderinc"
++#include "res://render/shaders/ground_scars.gdshaderinc"
+ #else
+ void vertex() {
+ 	int i = int(UV.x + 0.5) % nc;
+@@ -323,10 +324,25 @@ void fragment() {
+ 			c = calm_sl > calm_top ? c * (calm_top / calm_sl) : c;
+ 		}
+ 	}
+-	if (v_crack > 0.01) {
++	// The scorch, its glow and the slide cracks: the strip's columns, or with ground scars (gs_on) the store's records where they lie on the planet.
++	float f_scorch = v_scorch;
++	float f_heat = v_heat;
++	float f_crack = v_crack;
++#ifdef TILE_GROUND
++	float gs_sz = 1.0e9;
++	float gs_sb = 0.0;
++	bool gs_mark = false;   // the scar's core, edge or fringe drawn here: spared the near ground's one tone, as a crater is by its dent
++	bool gs_core = false;   // ... its core or edge: a crack there draws its throat only (Art, crack-tones.md section 6)
++	if (gs_on > 0) {
++		gs_eval(normalize(v_q), f_scorch, f_heat, f_crack, gs_sz, gs_sb);
++	}
++	float gs_zz = min(gs_sz, 4.0);
++	float gs_fw = fwidth(gs_zz);   // before any branch: derivatives need every pixel of the quad
++#endif
++	if (f_crack > 0.01) {
+ 		vec2 q = v_px / 70.0;
+ #ifdef TILE_GROUND
+-		if (crack_planet > 0.5) {
++		if (crack_planet > 0.5 || gs_on > 0) {
+ 			// F5: the pattern keyed to the planet, as the rubble's stones are: the planet direction (v_q, in 128s) on the cube face its
+ 			// normal is nearest. v_px is the strip's frame, so in a swing the cracks slid across the pavement (Research, 2026-12-16).
+ 			vec3 an = abs(v_q);
+@@ -340,7 +356,7 @@ void fragment() {
+ 		float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+ 		float diag = abs(f.x - f.y * (0.4 + 0.6 * h1));
+ 		float line = 1.0 - smoothstep(0.0, 0.05, min(edge, diag));
+-		c = mix(c, cracked.rgb, clamp(v_crack, 0.0, 1.0) * (0.3 + 0.7 * line));
++		c = mix(c, cracked.rgb, clamp(f_crack, 0.0, 1.0) * (0.3 + 0.7 * line));
+ 	}
+ 	if (v_rubble > 0.01) {
+ #ifdef TILE_GROUND
+@@ -355,14 +371,30 @@ void fragment() {
+ 	}
+ 	// A groove chars as it cools: under a fresh glow the ground keeps its own colour, so a beam's burn does not turn a
+ 	// broad strip of ground dark in one tick.
+-	float fresh = smoothstep(char_fresh.x, char_fresh.y, v_heat);
++	float fresh = smoothstep(char_fresh.x, char_fresh.y, f_heat);
+ 	// A beam's scar (Art's damage language): a flat band in the biome's scar colour, a thin edge in its edge colour.
+-	float sc = clamp(v_scorch * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new);
++	float sc = clamp(f_scorch * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new);
+ 	// The band is where the burn passes scar_band.y; its edge a rim of scar_band.x pixels just inside the band's border, so a
+ 	// faded scar narrows and goes, and never turns into a wide pale band.
+ #ifdef TILE_GROUND
+ 	if (crater_look > 0.5) {
+-		if (v_scorch > 0.0) {
++		if (gs_on > 0) {
++			// ground scars: the nearest run's band, as below from the column, from where the run lies on the planet
++			if (gs_zz < 1.0 + scar_look.w && clamp(gs_sb * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new) > scar_band.y) {
++				gs_mark = true;
++				gs_core = gs_zz < 1.0;
++				if (gs_zz < 1.0) {
++					if (gs_zz > 1.0 - gs_fw * scar_band.x) {
++						c = mix(biome_tone(v_ba, 10), biome_tone(v_bb, 10), zf);
++					} else {
++						float gst = dot(v_q.xz, vec2(0.83, 0.55)) + 0.35 * tile_tri(v_q.x * 0.31 - v_q.z * 0.17);
++						c = mix(biome_tone(v_ba, 9), biome_tone(v_bb, 9), zf) * (1.0 + crater_steps.z * (mod(floor(gst / crater_steps.w), 3.0) - 1.0));
++					}
++				} else {
++					c *= scar_fringe;
++				}
++			}
++		} else if (v_scorch > 0.0) {
+ 		// Art's scar: read by the pixel from the column, so it's as narrow as the look wants and not as wide as the mesh's corners say.
+ 		float scx = v_px.x / col_w;
+ 		int sci = int(scx - float(nc) * floor(scx / float(nc))) % nc;
+@@ -402,11 +434,11 @@ void fragment() {
+ 	// One tone in front of the plane: its big facets, close to the lens, are a swing's flash (docs/camera/swing-view.md). Marks keep their colours.
+ 	if (fore_relief > 0.5) {
+ 		// Coming in over fore_tone_ramp of depth, at fore_tone_k of the colour, a mark's spare fading in: no line across a crater at the plane.
+-		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && v_crack <= 0.01) {
++		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && f_crack <= 0.01 && !gs_mark) {
+ 			float fore_w = fore_tone_k * smoothstep(0.0, fore_tone_ramp, v_pv.y) * (1.0 - smoothstep(0.5 * dent_min, dent_min, abs(v_dent)));
+ 			c = mix(c, mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf), fore_w);
+ 		}
+-	} else if (fore_tone > 0.5 && v_pv.y > 0.0 && abs(v_dent) < dent_min && v_rubble <= 0.01 && v_crack <= 0.01) {
++	} else if (fore_tone > 0.5 && v_pv.y > 0.0 && abs(v_dent) < dent_min && v_rubble <= 0.01 && f_crack <= 0.01 && !gs_mark) {
+ 		c = mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf);   // the biome's shade colour (Art: docs/art/tile-ground-look.md)
+ 	}
+ #endif
+@@ -433,7 +465,7 @@ void fragment() {
+ 		int gc_st = gc_style_of(gc_pid);
+ 		int gc_sh = gc_st <= 2 ? 5 : (gc_st <= 4 ? 2 : 8);
+ 		int gc_li = gc_st <= 2 ? 3 : (gc_st <= 4 || gc_st == 8 ? 0 : 6);
+-		c = gc_apply(c, normalize(v_q), gd_place, gd_fw, max(gd_fw.x, gd_fw.y), v_pv.y, gc_pid, biome_tone(gc_pid, gc_sh), biome_tone(gc_pid, gc_li), biome_tone(gc_pid, 1), biome_tone(gc_pid, 7), biome_tone(gc_pid, 8), biome_tone(gc_pid, 0));
++		c = gc_apply(c, normalize(v_q), gd_place, gd_fw, max(gd_fw.x, gd_fw.y), gs_core ? 0.0 : v_pv.y, gc_pid, biome_tone(gc_pid, gc_sh), biome_tone(gc_pid, gc_li), biome_tone(gc_pid, 1), biome_tone(gc_pid, 7), biome_tone(gc_pid, 8), biome_tone(gc_pid, 0));
+ 	}
+ #endif
+ 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
+@@ -454,7 +486,7 @@ void fragment() {
+ #else
+ 	c = pair_mark_on(c, v_px, fwidth(v_px.y));
+ #endif
+-	float hh = clamp(v_heat, 0.0, 1.6);
++	float hh = clamp(f_heat, 0.0, 1.6);
+ 	vec3 glow = mix(heat_lo.rgb, heat_hi.rgb, clamp(hh - 0.6, 0.0, 1.0));
+ 	// The glow's tint comes in gently at low heat (a weak beam's groove is a faint red, not a dark one, at first).
+ 	float opened = 1.0 - v_new;   // a new crater's glow comes with its opening too
+diff --git a/render/tools/ground_scars_check.gd b/render/tools/ground_scars_check.gd
+new file mode 100644
+index 0000000..4e1d5e0
+--- /dev/null
++++ b/render/tools/ground_scars_check.gd
+@@ -0,0 +1,252 @@
++extends SceneTree
++## Ground scars (ground B step 3; docs/rendering/pending/ground-scars): the tile ground reads a beam's scorch, its glow, a beam crater's glow and a
++## slide's paving cracks from World's store records where they lie on the planet (RenderGroundScars), not from the strip's columns along the
++## fight's line. Headless; the shader's reading (ground_scars.gdshaderinc gs_eval) is twinned here on the table as sent (RenderGroundScars.buf).
++## 1. off: with the switch off the tile ground has no table and reads the columns (gs_on 0);
++## 2. records: a run of eight beam samples, a slide crack and a beam crater, made as the sim makes them: the twin's burn across the run at its
++##    samples is World's scorchAt there, its crack is crackAt, and the crater glows while it's young (at most READ_TOL apart);
++## 3. still: through a forced rest swing, a run laid at its start reads the same at fixed planet points every frame (at most STILL_MAX), while
++##    the strip's own reading there (its column, falling off across the line now) moves (at least SLID_MIN from the swing's start: the line
++##    turned under it);
++## 4. pick: of more runs than the table holds, those sent are the nearest the camera's ground.
++##   godot --headless --path . --script res://render/tools/ground_scars_check.gd [-- --negative-control]
++## --negative-control: the switch off for rows 2 to 4: exactly 3 rows must fail.
++
++const READ_TOL: float = 0.002
++const STILL_MAX: float = 1.0e-5
++const SLID_MIN: float = 0.05
++const SWING_TICKS: int = 5000
++
++var main: Node
++var negative: bool = false
++var fails: int = 0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a == "--negative-control":
++			negative = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = 1.0 if t % 240 < 60 else (-1.0 if t % 240 >= 120 and t % 240 < 180 else 0.0)
++	if t % 50 == 0:
++		i.heavy = true
++	elif t % 8 == 0:
++		i.light = true
++	return i
++
++
++func _frames(n: int, t0: int) -> void:
++	for t in range(n):
++		main.host.film_in = [_pad(t0 + t), _pad(t0 + t + 4)]
++		main.frame(1.0 / 60.0)
++
++
++## gs_eval's twin: [burn, heat, crack] at planet direction q from the table as sent.
++func _eval(tg: RenderTileGround, q: Vector3, now: float) -> Array:
++	var g: RenderGroundScars = tg.scars
++	if g == null:
++		return [0.0, 0.0, 0.0]
++	var R: float = SimField.R
++	var b: PackedFloat32Array = g.buf
++	var burn: float = 0.0
++	var heat: float = 0.0
++	var crack: float = 0.0
++	for k in range(g.counts.x):
++		var o: int = k * 16
++		var n := Vector3(b[o], b[o + 1], b[o + 2])
++		var hw: float = maxf(b[o + 3], 1.0)
++		var z: float = R * asin(clampf(q.dot(n), -1.0, 1.0))
++		if absf(z) >= hw:
++			continue
++		var p := Vector3(b[o + 4], b[o + 5], b[o + 6])
++		var t := Vector3(b[o + 8], b[o + 9], b[o + 10])
++		var s: float = R * atan2(q.dot(t), q.dot(p))
++		var de: float = -s if s < 0.0 else maxf(s - b[o + 7], 0.0)
++		if de >= hw:
++			continue
++		var fe: float = 1.0 - (de / hw) * (de / hw)
++		var across: float = 1.0 - (z / hw) * (z / hw)
++		burn = maxf(burn, b[o + 11] * fe * across)
++		var ts: float = lerpf(b[o + 12], b[o + 13], clampf(s / maxf(b[o + 7], 1.0), 0.0, 1.0))
++		heat = maxf(heat, b[o + 14] * exp(-maxf(now - ts, 0.0) / ImpactFx.HEAT_TAU) * across * fe)
++	for k in range(g.counts.y):
++		var o: int = (RenderGroundScars.ARCS_MAX + k) * 16
++		var a := Vector3(b[o], b[o + 1], b[o + 2])
++		var e := Vector3(b[o + 4], b[o + 5], b[o + 6]) - a
++		var u: float = clampf((q - a).dot(e) / maxf(e.dot(e), 1.0e-24), 0.0, 1.0)
++		var d: float = (q - (a + e * u)).length() * R
++		var hw: float = b[o + 7]
++		if d >= 2.0 * hw:
++			continue
++		var f: float = 1.0 if d <= hw else 1.0 - (d - hw) / hw
++		crack = maxf(crack, f * f * (3.0 - 2.0 * f) * b[o + 3])
++	for k in range(g.counts.z):
++		var o: int = (RenderGroundScars.ARCS_MAX + RenderGroundScars.CRACKS_MAX + k) * 16
++		var u: float = (q - Vector3(b[o], b[o + 1], b[o + 2])).length() * R / maxf(b[o + 3], 1.0)
++		if u < 1.0:
++			heat = maxf(heat, b[o + 4] * exp(-maxf(now - b[o + 5], 0.0) / ImpactFx.HEAT_TAU) * (1.0 - u * u))
++	return [burn, heat, crack]
++
++
++## The planet direction at strip x and depth z on the line now (SimField.pointAt, then z across it).
++func _at(S: SimState, x: float, z: float) -> Vector3:
++	SimField.pointAt(S, x)
++	var p := Vector3(SimField.ox, SimField.oy, SimField.oz)
++	SimField.pointAt(S, x + 1.0)
++	var h: Vector3 = (Vector3(SimField.ox, SimField.oy, SimField.oz) - p).normalized()
++	var sd: Vector3 = p.cross(h).normalized()
++	var a: float = z / SimField.R
++	return (p * cos(a) + sd * sin(a)).normalized()
++
++
++## A beam's run of `n` ground samples from strip x, 36 x WS apart, as DirBeam samples one (WorldCrater.scorch, by the first fighter).
++func _run_at(S: SimState, x: float, n: int) -> void:
++	for k in range(n):
++		WorldCrater.scorch(S, SimWrap.wrap(x + float(k) * 36.0 * SimConst.WS), 3.0, "", S.fighters[0])
++
++
++func _run() -> void:
++	await process_frame
++	# 1. off
++	RenderGroundScars.on = false
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	_frames(30, 0)
++	var tg: RenderTileGround = main.pane._tiles
++	var gv = tg.mat.get_shader_parameter("gs_on")
++	_ok(tg.scars == null and gv != null and int(gv) == 0, "off: the switch off, the tile ground has no scars table and reads the strip's columns (gs_on %s)" % str(gv))
++
++	# 2. records
++	RenderGroundScars.on = not negative
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var S: SimState = main.host.S
++	_frames(30, 0)
++	tg = main.pane._tiles
++	var x0: float = SimWrap.wrap(main.pane.view_cam_x - 1000.0)
++	_run_at(S, x0, 8)
++	var ca: Vector3 = _at(S, x0 + 200.0, 300.0)
++	var cb: Vector3 = _at(S, x0 + 900.0, 340.0)
++	WorldStore.addCrack(S, [ca.x, ca.y, ca.z], [cb.x, cb.y, cb.z], 0.8, WorldStore.CRACK_WIDTH, S.T, -1)
++	WorldCrater.dig(S, SimWrap.wrap(x0 + 1500.0), 6.0, S.fighters[0], "beam", 0.0, 1.0, true)
++	_frames(2, 30)
++	var worst: float = 0.0
++	var seen: int = 0
++	for k in range(8):
++		for dz in [0.0, 120.0, -250.0, 400.0]:
++			var q: Vector3 = _at(S, x0 + float(k) * 36.0 * SimConst.WS, dz)
++			var want: float = WorldStore.scorchAt(S, q.x, q.y, q.z)[0]
++			worst = maxf(worst, absf(_eval(tg, q, S.T)[0] - want))
++			seen += 1
++	var cw: float = 0.0
++	for u in [0.0, 0.3, 0.7, 1.0]:
++		for dz in [0.0, 8.0, 20.0]:
++			var q: Vector3 = (ca.lerp(cb, u) + Vector3(0, 0, 0)).normalized()
++			q = (q + ca.cross(cb).normalized() * (dz / SimField.R)).normalized()
++			cw = maxf(cw, absf(_eval(tg, q, S.T)[2] - WorldStore.crackAt(S, q.x, q.y, q.z)))
++	var cq: Vector3 = Vector3.ZERO
++	for i in range(int(S.storeN)):
++		var o: int = i * WorldStore.STRIDE
++		if int(S.store[o]) == WorldStore.KIND_CRATER and int(S.store[o + 10]) == 1:
++			cq = Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])
++	var glow: float = _eval(tg, cq, S.T)[1] if cq != Vector3.ZERO else 0.0
++	var counts: Vector3i = tg.scars.counts if tg.scars != null else Vector3i.ZERO
++	_ok(counts.x >= 1 and counts.y >= 1 and counts.z >= 1 and worst <= READ_TOL and cw <= READ_TOL and glow > 0.1, "records: %s sent (runs, cracks, hot); the burn across the run at its %d sample places is World's scorchAt to %.4f, the crack crackAt to %.4f (at most %.3f); the beam crater glows %.2f" % [str(counts), seen, worst, cw, READ_TOL, glow])
++
++	# 3. still: a forced rest swing, a run laid at its start
++	DirSwing.setRestForce(1)
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	S = main.host.S
++	tg = main.pane._tiles
++	var pts: Array = []
++	var prev: Array = []
++	var first_c: Array = []
++	var moved: float = 0.0
++	var slid: float = 0.0
++	var frames: int = 0
++	var swung: bool = false
++	var laid: int = 0
++	for t in range(SWING_TICKS):
++		main.host.film_in = [_pad(t), _pad(t + 4)]
++		main.frame(1.0 / 60.0)
++		if S.horde.over != 0:
++			break
++		var on: bool = S.swing != null and S.swing.active
++		if on and pts.is_empty():
++			var xs: float = SimWrap.wrap(main.pane.view_cam_x - 1000.0)
++			_run_at(S, xs, 8)
++			for k in range(8):
++				pts.append(_at(S, xs + float(k) * 36.0 * SimConst.WS, 150.0))
++		if on and laid < 2:
++			laid += 1   # the run reaches the table the frame after it's laid
++		elif on:
++			swung = true
++			var now: Array = []
++			var cols: Array = []
++			for q in pts:
++				now.append(_eval(tg, q, 0.0)[0])
++				# the strip's reading there: its column's scorch, falling off across the line now as the vertex stage had it (the run's half width)
++				var fr: Array = tg.field.frame_at(SimWrap.wrap(main.pane.view_cam_x), S.frame)
++				var xq: float = SimWrap.wrap(SimWrap.wrap(main.pane.view_cam_x) + atan2(q.dot(fr[1]), q.dot(fr[0])) * SimField.R)
++				var zq: float = asin(clampf(q.dot(fr[2]), -1.0, 1.0)) * SimField.R
++				var hw: float = (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * 3.0)
++				cols.append(S.scorch[int(xq / SimConst.COL) % SimConst.NC] * maxf(0.0, 1.0 - (zq / hw) * (zq / hw)))
++			if first_c.is_empty():
++				first_c = cols
++			if not prev.is_empty():
++				frames += 1
++				for k in range(pts.size()):
++					moved = maxf(moved, absf(now[k] - prev[k]))
++					slid = maxf(slid, absf(cols[k] - first_c[k]))
++			prev = now
++		elif swung:
++			break
++	DirSwing.setRestForce(-1)
++	var any: float = 0.0
++	for v in prev:
++		any = maxf(any, v)
++	_ok(frames >= 30 and any > 0.1 and moved <= STILL_MAX and slid >= SLID_MIN, "still: over %d frames of a rest swing a run laid at its start read %.6f at most apart a frame at fixed planet points (at most %s; burn %.2f there; switch %s), while the strip's own reading there (its column, falling off across the line now) moved up to %.2f from the swing's start (at least %.2f)" % [frames, moved, str(STILL_MAX), any, "off: the negative control" if negative else "on", slid, SLID_MIN])
++
++	# 4. pick
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	S = main.host.S
++	_frames(30, 0)
++	tg = main.pane._tiles
++	var xc: float = SimWrap.wrap(main.pane.view_cam_x)
++	for k in range(20):
++		_run_at(S, xc + 2500.0 * float(k + 1) * (1.0 if k % 2 == 0 else -1.0), 2)
++	_frames(2, 30)
++	var ok4: bool = tg.scars != null and tg.scars.counts.x == mini(int(RenderGroundScars.data().get("arcs", 12)), RenderGroundScars.ARCS_MAX)
++	var far_sent: float = 0.0
++	var near_left: float = 1.0e18
++	if tg.scars != null:
++		var cam: Vector3 = tg._pv
++		var sent: Dictionary = {}
++		for k in range(tg.scars.counts.x):
++			var o: int = k * 16
++			sent[Vector3(tg.scars.buf[o + 4], tg.scars.buf[o + 5], tg.scars.buf[o + 6]).snappedf(1.0e-6)] = true
++		for a in tg.scars.arcs:
++			var g: float = acos(clampf(cam.dot(a[9]), -1.0, 1.0)) * SimField.R - 0.5 * float(a[3])
++			if sent.has((a[0] as Vector3).snappedf(1.0e-6)):
++				far_sent = maxf(far_sent, g)
++			else:
++				near_left = minf(near_left, g)
++	_ok(ok4 and far_sent <= near_left, "pick: %d runs sent of %d, the farthest sent %.0f units off and the nearest left %.0f" % [tg.scars.counts.x if tg.scars != null else 0, tg.scars.arcs.size() if tg.scars != null else 0, far_sent, near_left])
++	RenderGroundScars.on = false
++	print("GROUND SCARS: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/ground_scars_check.gd.uid b/render/tools/ground_scars_check.gd.uid
+new file mode 100644
+index 0000000..fec5ef0
+--- /dev/null
++++ b/render/tools/ground_scars_check.gd.uid
+@@ -0,0 +1 @@
++uid://b272l3fnpxfsm

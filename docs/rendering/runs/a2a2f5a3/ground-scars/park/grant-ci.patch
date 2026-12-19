@@ -1,0 +1,21 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index dcb428b..30fd5ae 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -666,6 +666,16 @@ jobs:
+           cat "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *STREETS LAID: 2 check\(s\) failed' "$out"
++      # Rendering's ground scars (ground B step 3: docs/rendering/pending/ground-scars). It sets its own switch, so main's data does. About 1 min.
++      - name: 'Ground scars (the store records of scorch, glow and slide cracks where they lie: read as World reads them, still through a swing, the nearest sent; about 1 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_scars_check.gd'
++      - name: Ground scars, negative control (the switch off, exactly 3 rows must fail)
++        run: |
++          out="${RUNNER_TEMP}/ground-scars-neg.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/ground_scars_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          cat "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *GROUND SCARS: 3 check\(s\) failed' "$out"
+ 
+   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
+   godot-horde:
