@@ -43,9 +43,11 @@ All colours are from `data/art/biomes.json` (ground, vegetation, rock, sky_noon)
 - **Tundra:** large snow patches that shrink and merge with distance; the strongest value pattern, so it needs the least else.
 - **City:** three related greys in large shapes (road, pavement, kerb), paving tiles 84 to 90 wide with joints, a dashed centre line and lamps. A street's lines converge hardest of all six, so it reads even in the high view.
 
-## Ruling (18 December): haze counts distance along the ground from under the camera, not along the line of sight
+## Ruling (18 December): haze counts distance along the ground, not along the line of sight
 
-Asked by the stand-in's view preview (`prototype/view-toy/`, which chose ground distance and asked me to rule). **Ground distance, measured along the planet's surface from the point under the camera.** Reasons:
+> **Changed the same day (see "G2b haze" below): the count starts at the fighters' plane, not under the camera.** The reasons for ground distance over line of sight stand.
+
+Asked by the stand-in's view preview (`prototype/view-toy/`, which chose ground distance and asked me to rule). **Ground distance, measured along the planet's surface from the point under the camera** (as first ruled). Reasons:
 - **Line of sight washes the view.** At 30 body heights up (2,250 units) the ground straight below is already 2,250 away along the sight line, so it takes the 12% step before any distance has built up; at 50 body heights (3,750) it takes 28%, and the whole high view goes pale together. Then near and far ground differ by too little to read as depth, which is what haze is for.
 - **The sheets were drawn this way.** All three views of the six sheets, the high one (2,400 up, 22 degrees) included, use ground distance. The ruling confirms them.
 - **It matches the other rules,** which are all by ground distance: the pattern's octaves, the detail cut at 2,400 units and the seam cut. One distance, one table.
@@ -85,6 +87,14 @@ Read in place: the hill with the four rulings, the jitter proof and the town at 
 - **Add a per-row sideways shift of the whole row, 0 to 1 cell by hash of the row** (data `rowShift`, on, not 0). Joints then do not line up from row to row, which is what makes the diamond lattice on the hill; a brick arrangement does not read as a chessboard. Rows stay level.
 - **The tone share is the other cause.** On the hill nearly every cell is a different tone from its neighbours, which reads as a chessboard however irregular the shapes. The sheets patch only about half the cells: plains 22% lit, 18% shade, 8% bright, 52% plain base. Keep each biome's shares from the table. Plain base cells in a row should outnumber patched ones.
 - **Match to the sheets:** the hill now has the slope steps, the haze and the lowered patch contrast of the rulings, and reads closer to the sheets, but the cells there are bigger and more even than the sheets' and the diamond lattice is still visible at the upper right; the two changes above should finish it. The town at night matches in spirit (flat, low-contrast cells, haze, lit windows); I have no night sheet to compare it with.
+
+## G2b haze: three rulings (18 December)
+
+Read in place: Rendering's hill-over-a-town stills, off and on (1, 3 and 4; 2 not opened; they show fighters, so not copied).
+
+1. **Count from the fighters' plane, not from under the camera.** In Orb's Pile-On the camera is 2,780 up and 1,874 in front of the fighters, so counting from under it puts 12% on the nearest ground and the 28% edge about 126 units behind the fighters, moving with the camera: a band edge through the fight. **Haze distance = ground distance behind the fighters' plane, 0 for everything in front of it** (measured into the screen only, so the band does not tilt left or right). The steps stay at 750, 2,000, 5,000 and 12,000, so the first edge sits 750 units behind the fight and the near ground and the fighters are crisp. **Fighters take no haze ever.** A landmark takes the same count for its foot, which matches `docs/art/skylines.md` (3,000 to 6,000 is behind the fight). My sheets were drawn with the camera a short way back, so they look the same either way.
+2. **The haze colour: the old target, horizon at 0.6 of its value and 0.7 of its saturation, with one floor: the target's value never falls below the near ground's base value** (so it cannot darken the far ground at noon). The raw horizon colour my sheets used is right for a noon sky and wrong here: at this hour it washes the whole hill peach and flattens the patch contrast (stills 3 and 4). Data: `hazeValue 0.6`, `hazeSat 0.7`. Step mixes (12, 28, 48, 70%) unchanged.
+3. **No forced strata still on this hill.** Strata are the mountains' cue; a still on another biome would approve a look that will not ship there. When a mountain is posed, send one day still of it with strata on.
 
 ## Beyond the six
 
