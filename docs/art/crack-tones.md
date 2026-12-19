@@ -80,6 +80,18 @@ Read in place: the town stills at ticks 160, 200 and 262 (a big bowl in a night 
 
 **Verdict:** go into Orb's copy once the three numbers are in and Rendering's both-modes flash check has passed (growth is by the tip, no fade, so I expect it to).
 
+## 6. The planet-fixed beam scar's edge: keep, with two changes and one question (18 December)
+
+Read in place: stills 1, 3 and 5 (old on the left, new on the right; 2 and 4 not opened). The scar look is `docs/art/crater-look.md`, "A scar takes the look below".
+
+**Keep:** the edge as built (the hard 1.5 px edge, the singe fringe at 1.33x and 0.72, the outline's variation keyed to distance along the run, the taper). It runs unbroken along the beam's track, the pale wedges are gone, and it stays put on the ground through the turn, which is the point. The width reads as a beam's and a fighter can stand on its edge. The taper's ends are not in the stills I opened.
+
+**Change:**
+1. **Lift the char core from `#262021` (L* 13) to `#302a2b` (about L* 18).** In still 5 the near-black band is wide and a fighter's dark legs stand on it; this is the same floor rule as the crater's and the throat's (nothing on the ground darker than L* 14, with a little margin because the band is large). The stripes move with it (`#2a2425` to `#352f30`).
+2. **Cracks inside the scar core draw throat only, no lip.** In still 5 the lit lips inside the black read as loose sticks lying on it. On the fringe and outside, cracks as normal.
+
+**Question for Rendering:** in stills 1 and 3 the core is a warm brown, not the char. If that is the biome's scorch tone replacing `#262021` (the rule allows it), it must stay cool or neutral and not read as earth, because a brown core reads as a pit; if instead it is the crater look on a beam trench with `deform` above 0, it is right as it is and these two changes apply only to the flat scar.
+
 ## 4. G2a's first stills
 
 Send them when ready. I will read them against the ground-depth sheets (`art/concepts/ground-depth/`) for: the pattern's real size and its convergence, the haze steps, slope shading and the details, and this page's tones, edge and lip. They were drawn from a camera model, so the look gate tunes them; where the game and a sheet differ I will say which should move.

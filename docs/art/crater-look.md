@@ -43,3 +43,7 @@ Rendering's reading: scorch 0.42 to 0.44 over at least 1,600 units, deform 0. So
 4. No change at a form step or tier: only the biome's scar colour, taken from the biome's scorch tone, replaces `#262021`.
 
 **What the mock-up cannot show:** the leftover hairlines near the old band's edge are painting artefacts from the repaint, not part of the look. The hill under the old band is two flat tones I chose, not the real ground.
+
+## Floor step lifted (Art, 2026-11-28)
+
+Rendering found the dark band at collapse t01081 is the crater floor (subsoil shade times `CRATER_STEPS.y` 0.68, about 0.4 of the mid), where the fighters' dark legs sink in. Ruling: lift `CRATER_STEPS.y` to **0.88** (about 0.52 of the mid), leave the subsoil shade row alone. If the floor then reads as a raised pad against the shaded inner wall, try 0.80. Take labelled pairs and the flash check.
