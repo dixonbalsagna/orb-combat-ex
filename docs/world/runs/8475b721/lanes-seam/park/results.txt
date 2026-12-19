@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+small planet, seed 15
+  ok   every one of 21 stretches starts in [0, W) and is under a quarter of the planet (0 not; the longest 3337 of 81920)
+  ok   every one of 90 peopled buildings stands in its district's stretch (0 outside)
+  ok   every one of 15 cross streets is short and on its district's side of the seam (0 not)
+small planet, seed 27
+  ok   every one of 26 stretches starts in [0, W) and is under a quarter of the planet (0 not; the longest 3884 of 81920)
+  ok   every one of 126 peopled buildings stands in its district's stretch (0 outside)
+  ok   every one of 22 cross streets is short and on its district's side of the seam (0 not)
+small planet, seed 40
+  ok   every one of 20 stretches starts in [0, W) and is under a quarter of the planet (0 not; the longest 3742 of 81920)
+  ok   every one of 84 peopled buildings stands in its district's stretch (0 outside)
+  ok   every one of 10 cross streets is short and on its district's side of the seam (0 not)
+medium planet, seed 2
+  ok   every one of 41 stretches starts in [0, W) and is under a quarter of the planet (0 not; the longest 3501 of 153600)
+  ok   every one of 216 peopled buildings stands in its district's stretch (0 outside)
+  ok   every one of 30 cross streets is short and on its district's side of the seam (0 not)
+medium planet, seed 8
+  ok   every one of 37 stretches starts in [0, W) and is under a quarter of the planet (0 not; the longest 3836 of 153600)
+  ok   every one of 172 peopled buildings stands in its district's stretch (0 outside)
+  ok   every one of 25 cross streets is short and on its district's side of the seam (0 not)
+  ok   a district here does run over the seam (9)
+LANES SEAM: 0 check(s) failed
+WARNING: 19 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

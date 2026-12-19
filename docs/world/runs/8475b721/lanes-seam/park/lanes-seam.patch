@@ -1,0 +1,168 @@
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index 3ec03b2..64cc0b8 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -414,6 +414,7 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
+ 	var alongness: float = absf((cy * ee[0] + sy * nn[0]) * tq[0] + (cy * ee[1] + sy * nn[1]) * tq[1] + (cy * ee[2] + sy * nn[2]) * tq[2])
+ 	var districts: Array = []
+ 	var remap: Dictionary = {}
++	var W: float = float(SimConst.NC) * SimConst.COL
+ 	for di in range(geo.dist.size()):
+ 		var gd: Dictionary = geo.dist[di]
+ 		var lo: float = 1.0e30
+@@ -424,6 +425,23 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
+ 				hi = maxf(hi, float(b.x) + float(b.w) * 0.5)
+ 		if lo > hi:
+ 			continue
++		# A district's stretch is [a, b] with a in [0, W) and a < b; a district over the seam runs on past W (b > W), so a reader asks fposmod(x - a, W) <= b - a. (a > b stays the empty stretch of a place off the ring.)
++		# The buildings' x are wrapped, so over the seam their least and greatest span nearly the whole planet: there the stretch is measured from the place's centre.
++		if hi - lo > W * 0.5 and not rawSpans:
++			var ref: float = stripX(P, circ, pointOf(P, id, yaw, 0.0, 0.0))
++			lo = 1.0e30
++			hi = -1.0e30
++			for b in kept:
++				if int(b.district) == di:
++					var off: float = sdx(ref, float(b.x), W)
++					lo = minf(lo, off - float(b.w) * 0.5)
++					hi = maxf(hi, off + float(b.w) * 0.5)
++			lo += ref
++			hi += ref
++		if not rawSpans and (lo < 0.0 or lo >= W):
++			var turns: float = floor(lo / W) * W
++			lo -= turns
++			hi -= turns
+ 		var av: Array = []
+ 		if alongness >= 0.985:
+ 			var u0: Array = pointOf(P, id, yaw, 0.0, 0.0)
+@@ -432,7 +450,13 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
+ 			for a in gd.avenues:
+ 				var a0: float = xc0 + sgn * (float(a[0]) - float(geo.xc))
+ 				var a1: float = xc0 + sgn * (float(a[1]) - float(geo.xc))
+-				av.append([minf(a0, a1), maxf(a0, a1)])
++				var u: float = minf(a0, a1)
++				var v: float = maxf(a0, a1)
++				if not rawSpans and absf(u - lo) > W * 0.5:   # measured from the place's centre, across the seam from the district: brought to the district's side
++					var round_: float = W if u < lo else -W
++					u += round_
++					v += round_
++				av.append([u, v])
+ 		remap[di] = districts.size()
+ 		districts.append({"name": gd.name, "look": gd.look, "a": lo, "b": hi, "avenues": av, "rows": gd.rows, "traffic": float(gd.get("traffic", 0.0))})
+ 	for b in kept:
+@@ -456,6 +480,7 @@ static func _restOf(e: Dictionary, geo: Dictionary, q: Array, cx: float, z: floa
+ 	return rb
+ 
+ 
++static var rawSpans: bool = false        # tests only: the district stretches as before, the least and greatest wrapped x (lanes_seam_check --negative-control)
+ static var overlapAllowed: bool = false   # tests only: places as before the claim rule (overlap_check --negative-control)
+ 
+ 
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 8fc3cb0..b320e1a 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -1,7 +1,7 @@
+ {
+   "_why": "Which scripts in sim/world/tools/ CI runs (the world job in .github/workflows/ci.yml, through tools/world-checks.mjs and tools/gate.mjs --verdict) and which it leaves out, and why. Every .gd file there must be in one list or the other: tools/world-checks.mjs --verify fails on an unclassified script, so a new check cannot be forgotten and a new probe has to say it is one. A check is a script that prints a verdict line 'NAME: N check(s) failed' (or 'NAME: N failed') and ends; most quit with a plain quit() (exit 0) whatever they found, so the verdict line is the result (tools/gate.mjs --verdict). Measured 2026-10-30 on HEAD, three at a time at below-normal priority: all 48 pass, 169 s wall, 472 s added up one after another.",
+   "run": [
+-    "burial_check", "floor_check", "lane_check", "props_wet_check",
++    "burial_check", "floor_check", "lane_check", "lanes_seam_check", "props_wet_check",
+     "floor_rise_check",
+     "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check",
+@@ -57,6 +57,7 @@
+     "burial_check": 55,
+     "floor_check": 44,
+     "lane_check": 3,
++    "lanes_seam_check": 40,
+     "props_wet_check": 11,
+     "floor_rise_check": 5,
+     "after_check": 5,
+diff --git a/sim/world/tools/lanes_seam_check.gd b/sim/world/tools/lanes_seam_check.gd
+new file mode 100644
+index 0000000..a6c513f
+--- /dev/null
++++ b/sim/world/tools/lanes_seam_check.gd
+@@ -0,0 +1,75 @@
++extends "res://sim/world/tools/check_base.gd"
++## The lane table's stretches over the seam (x = 0): a town that straddles it was given a district from its least to its greatest wrapped x, nearly the whole planet, so streets were painted almost everywhere (plan.gd;
++## docs/world/road-paint.md). Ends on "LANES SEAM: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/lanes_seam_check.gd [-- --negative-control]
++## Seeds whose ring has a town on or by the seam. Rows: a district's stretch is [a, b] with a in [0, W), longer than nothing and shorter than a quarter of the planet (over the seam b runs past W); every peopled
++## building of a district stands inside it; every cross street is short and written on its district's side of the seam (one can stand past the stretch, where the plan's buildings were not laid: not the seam's doing); some seed here does straddle the seam. The negative control lays the stretches as before: the stretch rows must fail.
++
++const SEEDS: Array = [["small", 15], ["small", 27], ["small", 40], ["medium", 2], ["medium", 8]]
++
++var bad: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _init() -> void:
++	WorldPlan.rawSpans = OS.get_cmdline_user_args().has("--negative-control")
++	var over: int = 0
++	for s in SEEDS:
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, int(s[1]), {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": int(s[1]), "touch": 2, "planetGen": 3, "planetSize": s[0]})
++		print("%s planet, seed %d" % [s[0], s[1]])
++		var t: PackedFloat32Array = S.lanes
++		var W: float = SimConst.W
++		var nd: int = int(t[3])
++		var off: int = int(t[12])
++		var n: int = 0
++		var wrong: int = 0
++		var longest: float = 0.0
++		for i in range(nd):
++			var a: float = t[off + 6 * i]
++			var b: float = t[off + 6 * i + 1]
++			if a > b:
++				continue   # a place off the ring
++			n += 1
++			longest = maxf(longest, b - a)
++			if b > W:
++				over += 1
++			if a < 0.0 or a >= W or b <= a or b - a >= W * 0.25:
++				wrong += 1
++		ok(n > 0 and wrong == 0, "every one of %d stretches starts in [0, W) and is under a quarter of the planet (%d not; the longest %.0f of %.0f)" % [n, wrong, longest, W])
++		var people: int = 0
++		var outside: int = 0
++		for bi in range(S.buildings.size()):
++			var bl = S.buildings[bi]
++			if bl.district < 0 or bl.district >= nd or float(bl.pop) <= 0.0:
++				continue
++			var a2: float = t[off + 6 * bl.district]
++			var b2: float = t[off + 6 * bl.district + 1]
++			if a2 > b2:
++				continue
++			people += 1
++			if fposmod(float(bl.x) - a2 + 1.0, W) > b2 - a2 + 2.0:
++				outside += 1
++		ok(people > 0 and outside == 0, "every one of %d peopled buildings stands in its district's stretch (%d outside)" % [people, outside])
++		var na: int = int(t[4])
++		var astray: int = 0
++		for k in range(na):
++			var o: int = off + 6 * nd + 3 * k
++			var d: int = int(t[o + 2])
++			var u: float = t[o]
++			var v: float = t[o + 1]
++			var a3: float = t[off + 6 * d]
++			var b3: float = t[off + 6 * d + 1]
++			if v - u <= 0.0 or v - u > 3000.0 or (a3 <= b3 and absf(u - a3) > W * 0.25):
++				astray += 1
++		ok(astray == 0, "every one of %d cross streets is short and on its district's side of the seam (%d not)" % [na, astray])
++	if not WorldPlan.rawSpans:
++		ok(over > 0, "a district here does run over the seam (%d)" % over)
++	WorldPlan.rawSpans = false
++	print("LANES SEAM: %d check(s) failed" % bad)
++	end_check()
+diff --git a/sim/world/tools/lanes_seam_check.gd.uid b/sim/world/tools/lanes_seam_check.gd.uid
+new file mode 100644
+index 0000000..1f81f0a
+--- /dev/null
++++ b/sim/world/tools/lanes_seam_check.gd.uid
+@@ -0,0 +1 @@
++uid://uddekkdedueq

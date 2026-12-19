@@ -414,6 +414,7 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 	var alongness: float = absf((cy * ee[0] + sy * nn[0]) * tq[0] + (cy * ee[1] + sy * nn[1]) * tq[1] + (cy * ee[2] + sy * nn[2]) * tq[2])
 	var districts: Array = []
 	var remap: Dictionary = {}
+	var W: float = float(SimConst.NC) * SimConst.COL
 	for di in range(geo.dist.size()):
 		var gd: Dictionary = geo.dist[di]
 		var lo: float = 1.0e30
@@ -424,6 +425,23 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 				hi = maxf(hi, float(b.x) + float(b.w) * 0.5)
 		if lo > hi:
 			continue
+		# A district's stretch is [a, b] with a in [0, W) and a < b; a district over the seam runs on past W (b > W), so a reader asks fposmod(x - a, W) <= b - a. (a > b stays the empty stretch of a place off the ring.)
+		# The buildings' x are wrapped, so over the seam their least and greatest span nearly the whole planet: there the stretch is measured from the place's centre.
+		if hi - lo > W * 0.5 and not rawSpans:
+			var ref: float = stripX(P, circ, pointOf(P, id, yaw, 0.0, 0.0))
+			lo = 1.0e30
+			hi = -1.0e30
+			for b in kept:
+				if int(b.district) == di:
+					var off: float = sdx(ref, float(b.x), W)
+					lo = minf(lo, off - float(b.w) * 0.5)
+					hi = maxf(hi, off + float(b.w) * 0.5)
+			lo += ref
+			hi += ref
+		if not rawSpans and (lo < 0.0 or lo >= W):
+			var turns: float = floor(lo / W) * W
+			lo -= turns
+			hi -= turns
 		var av: Array = []
 		if alongness >= 0.985:
 			var u0: Array = pointOf(P, id, yaw, 0.0, 0.0)
@@ -432,7 +450,13 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 			for a in gd.avenues:
 				var a0: float = xc0 + sgn * (float(a[0]) - float(geo.xc))
 				var a1: float = xc0 + sgn * (float(a[1]) - float(geo.xc))
-				av.append([minf(a0, a1), maxf(a0, a1)])
+				var u: float = minf(a0, a1)
+				var v: float = maxf(a0, a1)
+				if not rawSpans and absf(u - lo) > W * 0.5:   # measured from the place's centre, across the seam from the district: brought to the district's side
+					var round_: float = W if u < lo else -W
+					u += round_
+					v += round_
+				av.append([u, v])
 		remap[di] = districts.size()
 		districts.append({"name": gd.name, "look": gd.look, "a": lo, "b": hi, "avenues": av, "rows": gd.rows, "traffic": float(gd.get("traffic", 0.0))})
 	for b in kept:
@@ -456,6 +480,7 @@ static func _restOf(e: Dictionary, geo: Dictionary, q: Array, cx: float, z: floa
 	return rb
 
 
+static var rawSpans: bool = false        # tests only: the district stretches as before, the least and greatest wrapped x (lanes_seam_check --negative-control)
 static var overlapAllowed: bool = false   # tests only: places as before the claim rule (overlap_check --negative-control)
 
 
