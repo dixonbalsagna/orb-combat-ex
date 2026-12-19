@@ -68,6 +68,7 @@ static func forget() -> void:
 	_pad = PackedFloat64Array()
 	_cTop = PackedFloat64Array()
 	_cKey = PackedInt64Array()
+	_cGen = []   # the last world's BuildingGens (a shallow copy of S.hold.g): kept, they hold that world's records alive after its sim is disposed
 
 
 ## The distance along the surface of a sphere of radius R to the horizon from a height h above it.

@@ -928,7 +928,7 @@ func _logSession(seed: int, setup: Dictionary, cap: int, delay: int, hashEvery: 
 
 ## World's process caches, once every sim is disposed: the calm turn's ring jobs and preparations stay keyed by a world
 ## that is gone (SimCore.dispose does not drop them; a turn decided and not swapped by the end leaves its own), and the
-## planet memo keeps every ring read. They are World's, not a session's, so they are counted, reported and cleared
+## planet memo keeps every ring read, and the landmarks cache the last world's building gens. They are World's, not a session's, so they are counted, reported and cleared
 ## (as parity.gd forgets the memo) before the check counts leaked objects.
 func _worldCaches() -> void:
 	var jobs: int = WorldEpoch._jobs.size()
@@ -938,6 +938,7 @@ func _worldCaches() -> void:
 	WorldEpoch._jobs.clear()
 	WorldEpoch._plans.clear()
 	WorldPlanet.forget()
+	WorldLandmarks.forget()   # its cache keeps the last world's building gens (S.hold.g), World's since a2a2f5a3d: 3,388 objects of a disposed sim on the trial setup
 	NetBot.forgetField()
 
 
