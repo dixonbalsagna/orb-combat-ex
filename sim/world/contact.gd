@@ -163,6 +163,8 @@ static func dataHash() -> String:
 	if WorldCraters.on():
 		h.text("biomes.craters")
 		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
+	if WorldCraters.globeCutOnly():
+		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
 	return h.hex()
 
 

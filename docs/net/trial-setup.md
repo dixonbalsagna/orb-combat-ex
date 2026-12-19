@@ -11,6 +11,7 @@
   - `DirInterrupt.setGrabChargeForce(1)` (grab_charge);
   - `DirSwing.setLmForce(1)` (landmark_swing);
   - `SimShots.ballisticOverride = 1` (ballistic_shots).
+- **A data switch, in every match** (2026-12-18): crater_cut_only (World's `data/biomes/craters.json` `globe.cutOnly`, craters only ever cut). It has no tool force, so `NetTrial.craterCutOnly` sets the data in this process, both copies: the parsed file and `WorldCraters`' switch, which the store reads on every ground read. `WorldContact.dataHash` is made on every call and names the switch while it is on, so two PCs whose builds differ in it refuse each other at the hello, a one-on-one too. The trial line says "craters only cut".
 - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
 - **Pile-On only:** kept_target (2026-12-09), roof_send, pack_landing and fall_flight (2026-12-11), far_flat_out (2026-12-14), entry_ease (2026-12-15). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the six is turned on and tried there. The Pile-On trial (below) turns them on.
   - **The kept target** is read in the sim only in a Pile-On, so it changes nothing here; the trial's straight run is the same tick for tick with it on.

@@ -23,7 +23,9 @@
     "settleGrooves": false,
     "furrow": false,
     "flatten": true,
-    "flattenFade": 1.45
+    "flattenFade": 1.45,
+    "cutOnly": false,
+    "_cutOnly": "Orb, 2026-12-18: the old craters are the ground's new base level. On: a crater's level floor only cuts (the low side of a slope is not filled, and a further crater never raises ground already dug) and a newer rim is not laid inside an older bowl. A read, not a record; folded into a replay's data hash when on. docs/world/crater-new-base.md"
   },
   "classes": {
     "paving": { "radius": 1.0, "depth": 1.0, "rim": 1.0, "steep": 1.0, "cracks": "slabs_tilted", "ejecta": "slab_chunks" },

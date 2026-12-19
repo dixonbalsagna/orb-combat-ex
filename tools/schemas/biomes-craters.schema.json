@@ -71,7 +71,8 @@
         "settleGrooves": { "type": "boolean" },
         "furrow": { "type": "boolean" },
         "flatten": { "type": "boolean" },
-        "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 }
+        "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 },
+        "cutOnly": { "type": "boolean", "description": "Craters only ever cut: the level floor lowers ground to the centre's level and never raises it (the deepest cut wins), and a newer crater's rim is not laid inside an older bowl (docs/world/crater-new-base.md). Optional, off." }
       }
     },
     "classes": {

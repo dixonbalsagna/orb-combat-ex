@@ -87,6 +87,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirSwing.setLmForce(v)
 			"plain_fight":
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+			"crater_cut_only":
+				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
 			"ballistic_shots":
 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
 				SimShots.ballisticOverride = v
@@ -180,6 +182,18 @@ static func rearThird(on: bool) -> void:
 	_hordeHash()
 
 
+## Craters only ever cut (World's data/biomes/craters.json globe.cutOnly: a crater's level floor lowers the ground and never raises it, and a newer rim is not
+## laid inside an older bowl; docs/world/crater-new-base.md) on or off in this process as in a build whose file says so: the data, both copies of it (the
+## parsed file, which WorldContact.dataHash folds in whole while the crater module is on, and WorldCraters' switch, which the store reads on every ground
+## read). There is no hash to make again: WorldContact.dataHash is made on every call and names the switch while it is on, so two PCs whose builds
+## differ in it refuse each other's hello, a one-on-one's too. A match running keeps the store it has; the switch changes how it is read.
+static func craterCutOnly(on: bool) -> void:
+	var g = WorldCraters.parsed().get("globe")
+	if g is Dictionary:
+		g["cutOnly"] = on
+	WorldCraters.setCutOnly(on)
+
+
 ## The value the last apply() found for a row's key in a trial build (its "to"); null for a row it never read.
 static func trialValue(id: String):
 	return _to.get(id)
@@ -258,8 +272,8 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 
 ## What is on, for the check's log.
 static func line(pileOn: bool = false) -> String:
-	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
-		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
+	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
+		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), WorldCraters.globeCutOnly(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
 		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s, tips %s, rest lens %s, down grace %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn(), DirSwing.tipOn(), DirSwing.lensOn(), DirHorde.graceOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 

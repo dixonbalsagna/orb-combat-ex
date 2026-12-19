@@ -9,6 +9,7 @@ extends "res://sim/world/tools/check_base.gd"
 # dig's read and the one-bowl floor back: those rows must fail. The picture's reads (WorldStore.bowlsAt and marksLessCarried, which skip measuring the floor's lift) are held to parts() point by point over three bowls: a
 # hillside, one with a trench through it, one where the lift carries the floor past the ceiling and one whose rim meets a low ceiling; --no-guard takes marksLessCarried's whole read away: its rows must fail.
 # The height limits hold the marks and not the floor's lift (PR-049's last two craters, x 87,200 and 90,400, where the lift is past the ceiling): no hump and a level floor there, and the same under a low floor limit.
+# The rows below them run with craters.json globe.cutOnly off, whatever the data says; the last block turns it on (craters only ever cut; docs/world/crater-new-base.md), and --negative-control leaves it off there, so those rows must fail.
 # --clipped-floor puts the old limits back (the lift cut too): those rows must fail, as they do with --negative-control.
 var fails: int = 0
 var negative: bool = false
@@ -310,6 +311,7 @@ func _init() -> void:
 	WorldStore.flatArgmax = oldRule
 	WorldGlobe.readFlat = oldRule
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+	WorldCraters.setCutOnly(false)
 	var S0 := _mk()
 	var cands: Array = _hilly(S0, 12)
 	ok(cands.size() >= 3, "hilly places are found on the line (%d)" % cands.size())
@@ -331,7 +333,10 @@ func _init() -> void:
 		_overlap(cands)
 		_shore()
 		_picture(x)
+	if not oldRule and not WorldStore.flatClipped:
+		_cutRows(x, cands)
 	WorldStore.flatClipped = false
+	WorldCraters.setCutOnly(false)
 	WorldCraters.setFlatten(false)
 	print("CRATERFLATTEN: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
 	end_check(0)
@@ -391,3 +396,123 @@ func _peers(x: float) -> void:
 			farBad += 1
 	ok(bad == 0, "a peer that read the ground before the dig and one that did not read the same %d columns" % before.size())
 	ok(farBad == 0, "beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (%d columns differ)" % farBad)
+
+
+## ===== globe.cutOnly: craters only ever cut (Orb, 2026-12-18: the old craters are the ground's new base level) =====
+
+func _cutOn(on: bool) -> void:
+	WorldCraters.setCutOnly(on and not negative)
+
+
+## The ground along four lines through a special's bowl at x, against the field under it: [points above the flatten-off ground, the worst rise above the centre's level, the worst miss of min(field, centre) less the profile].
+func _cutLines(x: float, on: bool) -> Array:
+	var S := _mk()
+	_cutOn(on)
+	WorldCraters.setFlatten(true)
+	var rec = WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+	var q: Array = WorldStore.centreOf(S, 0)
+	var r: float = rec.r
+	var b: Array = WorldGlobe.basis(q)
+	var fc: float = WorldStore._fieldH(S, q[0], q[1], q[2])
+	var raised: int = 0
+	var above: float = 0.0
+	var miss: float = 0.0
+	var low: int = 0
+	for bi in range(4):
+		for st in range(1, 121):
+			var d: float = 1.6 * r * float(st) / 120.0
+			var p: Array = WorldGlobe.pointAt(q, b, bi, d)
+			var u: float = d / r
+			var f: float = WorldStore._fieldH(S, p[0], p[1], p[2])
+			var h: float = _ground(S, p)
+			WorldCraters.setFlatten(false)
+			var bare: float = _ground(S, p)
+			WorldCraters.setFlatten(true)
+			if h > bare + 0.01:
+				raised += 1
+			if u <= 0.9:
+				var floor_: float = h - WorldCrater.profile(u, rec.depth, rec.rim)
+				above = maxf(above, floor_ - fc)
+				miss = maxf(miss, absf(floor_ - minf(f, fc)))
+				if f < fc - 40.0:
+					low += 1
+	var out: Array = [raised, above, miss, low, S.storeHash]
+	SimCore.dispose(S)
+	return out
+
+
+## A blow, then a smaller one inside its bowl at off radii: [points of the second's reach that rose, by how much at most, how far its middle dropped, its depth, the store's hash].
+func _inside(x: float, off: float, on: bool) -> Array:
+	var S := _mk()
+	_cutOn(on)
+	WorldCraters.setFlatten(true)
+	var a = WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+	var x2: float = SimWrap.wrap(x + off * a.r)
+	SimField.pointAt(S, x2)
+	var q: Array = [SimField.ox, SimField.oy, SimField.oz]
+	var bas: Array = WorldGlobe.basis(q)
+	var reach: float = 0.5 * a.r
+	var pts: Array = [q]
+	for bi in range(8):
+		for st in range(1, 25):
+			pts.append(WorldGlobe.pointAt(q, bas, bi, reach * float(st) / 24.0))
+	var before: Array = []
+	for p in pts:
+		before.append(_ground(S, p))
+	var b = WorldCrater.dig(S, x2, 4.0, S.fighters[0], "impact", 0.0, 1.0, false)
+	var rose: int = 0
+	var most: float = 0.0
+	for i in range(pts.size()):
+		var up: float = _ground(S, pts[i]) - before[i]
+		if up > 0.01:
+			rose += 1
+			most = maxf(most, up)
+	var qb: Array = WorldStore.centreOf(S, int(S.storeN) - 1)
+	var i0: float = _ground(S, qb)
+	var out: Array = [rose, most, 0.0, 0.0 if b == null else float(b.depth), S.storeHash]
+	var S2 := _mk()
+	_cutOn(on)
+	WorldCraters.setFlatten(true)
+	WorldCrater.dig(S2, x, 17.2, S2.fighters[0], "impact", 0.0, 1.0, true)
+	out[2] = _ground(S2, qb) - i0
+	SimCore.dispose(S2)
+	SimCore.dispose(S)
+	return out
+
+
+func _cutRows(x: float, cands: Array) -> void:
+	print("craters only cut (globe.cutOnly %s)" % ("off: the negative control" if negative else "on"))
+	for at in ([x, 87200.0, 90400.0] if x == 20200.0 else [x, 87200.0, 90400.0, 20200.0]):
+		var on: Array = _cutLines(at, true)
+		var off: Array = _cutLines(at, false)
+		ok(on[0] == 0, "x %.0f: no point stands higher than with no level floor at all (%d do)" % [at, on[0]])
+		ok(on[1] < 3.0 and on[2] < 3.0, "x %.0f: the floor is the lower of the hill and the centre's level, less the bowl (above the level by %.2f at most, off by %.2f; %d floor points lie 40 or more under the level and stay there)" % [at, on[1], on[2], on[3]])
+		ok(on[4] == off[4], "x %.0f: the store's hash is the same on and off (a read, not a record)" % at)
+	for off_ in [0.45, -0.45, 0.0]:
+		var r: Array = _inside(x, off_, true)
+		ok(r[3] > 0.0 and r[0] == 0, "a second blow %.2f radii from the first raises nothing (%d points rose, by up to %.1f)" % [off_, r[0], r[1]])
+		ok(r[2] > r[3] - 3.0 and r[2] < r[3] + 3.0, "... and its middle drops by its own depth (%.1f of %.1f)" % [r[2], r[3]])
+	var pick: float = -1.0
+	for xc in cands:
+		var t: Dictionary = _two(xc, false, false)
+		if absf(t.ga - t.gb) >= 60.0:
+			pick = xc
+			break
+	if pick >= 0.0:
+		var flat_off: Dictionary = _two(pick, false, false)
+		_cutOn(true)
+		var two: Dictionary = _two(pick, true, false)
+		var tr: Dictionary = _two(pick, true, true)
+		var trOff: Dictionary = _two(pick, false, true)
+		ok(two.step <= maxf(2.0 * flat_off.step, 30.0) and tr.step <= maxf(2.0 * trOff.step, 30.0), "two bowls, and a trench through one: no step along the line (%.1f and %.1f in 8 units)" % [two.step, tr.step])
+	_cutOn(true)
+	var hill: Dictionary = _reads(x, true, false)
+	var cut: Dictionary = _reads(x, true, true)
+	ok(hill.bowls + cut.bowls == 0 and maxf(hill.off, cut.off) < 1.0e-6 and hill.same and cut.same, "the picture's reads are the whole read's answers (%d bowls differ, off by %.9f) and write nothing" % [hill.bowls + cut.bowls, maxf(hill.off, cut.off)])
+	_peers(x)
+	_cutOn(false)
+	var h0: String = WorldContact.dataHash()
+	_cutOn(true)
+	var h1: String = WorldContact.dataHash()
+	_cutOn(false)
+	ok(h0 != h1 and WorldContact.dataHash() == h0, "the switch on is in a replay's data hash, and off it is as before")

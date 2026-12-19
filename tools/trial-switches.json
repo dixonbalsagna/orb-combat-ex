@@ -344,6 +344,15 @@
       "path": ["down", "lastGrace"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "crater_cut_only",
+      "what": "A crater on a slope no longer fills in its low side into a raised drum, and a blow inside an older crater digs down from it: craters only ever cut into the ground.",
+      "owner": "World (docs/world/crater-new-base.md); Orb's rule of 2026-12-18",
+      "file": "data/biomes/craters.json",
+      "path": ["globe", "cutOnly"],
+      "from": false,
+      "to": true
     }
   ]
 }

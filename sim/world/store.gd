@@ -357,6 +357,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 	var fks: Array = []     # the craters whose level floor holds here, [index, weight] each (flatten)
 	var lw: float = 0.0     # peek's result
 	var lift: float = 0.0
+	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
+	var inBowl: bool = false
 	for k in lst:
 		if k == skip or (not sup.is_empty() and sup.has(k)):
 			continue
@@ -377,7 +379,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 			var u: float = d / S.store[o + 4]
 			if u < 2.0:
 				var pu: float = WorldCrater.profile(u, S.store[o + 5], S.store[o + 6])
-				sum += pu
+				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
+				inBowl = inBowl or (cutOnly and u < 1.0)
 				if kd == KIND_CRATER:
 					bowls += pu
 				if flat and kd == KIND_CRATER and u < WorldCraters.globeFlattenFade():   # the weight of the level floor: 1 inside the lip, easing to 0 at flattenFade
@@ -400,10 +403,15 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 		var wsum: float = 0.0
 		var gsum: float = 0.0
 		var fk: int = -1
+		var cut: float = 0.0     # cutOnly: the deepest cut to a centre's level that any crater here asks for; never a raise
+		var here: float = _fieldH(S, qx, qy, qz) if cutOnly else 0.0
 		for i in range(0, fks.size(), 2):
 			var wk: float = fks[i + 1]
 			wsum += wk
-			gsum += wk * _centreGround(S, ent, int(fks[i]))
+			if cutOnly:
+				cut = minf(cut, wk * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
+			else:
+				gsum += wk * _centreGround(S, ent, int(fks[i]))
 			if wk > fw:
 				fw = wk
 				fk = int(fks[i])
@@ -411,8 +419,11 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 			lw = fw
 		else:
 			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
-			var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
-			lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+			if cutOnly:
+				lift = cut
+			else:
+				var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
+				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
 			sum += lift
 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
 	_pl = lip
