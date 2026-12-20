@@ -1,0 +1,759 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a4d92665e..068cd3a17 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -85,6 +85,8 @@ jobs:
+         run: node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.mjs
+       - name: Desktop capture self-test (the record only, nothing else is written or uploaded)
+         run: node tools/clips/desktop-record-selftest.mjs
++      - name: 'Friend''s program reading self-test (hosted runner only, keys held to a short list, no frame kept, pack hash: Legal RL-449)'
++        run: node tools/first-run/friend-program-read-selftest.mjs
+       # The sim must use its own math, random numbers and clock, never the engine's (docs/tools/determinism-lint.md): a bare sin, cos, atan2, PI, TAU, randf or clock under sim/ fails the job.
+       - name: Determinism lint self-test
+         run: node tools/lint-determinism-selftest.mjs
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+new file mode 100644
+index 000000000..995806875
+--- /dev/null
++++ b/.github/workflows/friend-read-windows.yml
+@@ -0,0 +1,198 @@
++# The friend's Windows program, read for flashes on a GitHub-hosted Windows runner (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-444, RL-449; gate G21). By hand only (workflow_dispatch), never on push.
++# It exports the Windows program of a commit on main in the friend's state (the committed list, Reduce flashing locked, the testers' menu, no music), reads the switches, the lock and the pack's file-list hash back from the
++# built program, starts the program on the runner's own desktop with the movie writer on, presses past the warning with ordinary keys (tools/first-run/runner-program-read.ps1), plays a fixed key pattern for the frames asked,
++# and has the flash analyser read the frames. Numbers only: the frames are deleted on the runner in the last step, and no frame, clip, still or program is uploaded, logged or cached.
++# The conditions (RL-449), held by tools/first-run/friend-program-read-selftest.mjs: (1) a hosted runner only, tested in the job and by the script, runs-on a hosted label and never self-hosted; (2) no remote desktop, tmate,
++# ssh or VNC step and no frame in a log, an artifact or a cache; (3) the key-pressing script is in no package or kit sent to anyone; (4) the warning's evidence and the picture check are printed as measured values;
++# (5) the printed file-list hash is compared with the friend build's record (the input `expect_pack_hash`), and the record names the runner image and the renderer. WITHOUT that input the run is a probe, not G21.
++name: Friend read, Windows program (numbers only)
++
++on:
++  workflow_dispatch:
++    inputs:
++      ref:
++        description: 'Commit, branch or tag to read (empty: the commit this workflow was started on); it must be on main'
++        required: false
++        default: ''
++      frames:
++        description: 'Frames of the match to record after the warning, 60 a second (a probe is 600)'
++        required: false
++        default: '600'
++      size:
++        description: 'The picture size, WIDTHxHEIGHT'
++        required: false
++        default: '1280x720'
++      expect_pack_hash:
++        description: "The pack file-list hash of the friend build's record (empty: not compared, so this run is a probe and not the G21 reading)"
++        required: false
++        default: ''
++
++permissions:
++  contents: read
++
++defaults:
++  run:
++    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
++
++jobs:
++  read:
++    name: The Windows program, started and read on a hosted Windows runner
++    runs-on: windows-2025
++    timeout-minutes: 300
++    env:
++      FRAMES: ${{ inputs.frames }}
++      SIZE: ${{ inputs.size }}
++      EXPECT: ${{ inputs.expect_pack_hash }}
++    steps:
++      - name: The clock (for the minutes this run used)
++        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ inputs.ref }}
++          persist-credentials: false
++      - name: Prove the runner is GitHub-hosted, and the inputs are plain numbers (RL-449 (1))
++        run: |
++          echo "runner environment: ${RUNNER_ENVIRONMENT:-none}; image ${ImageOS:-none} ${ImageVersion:-none}; OS ${RUNNER_OS}"
++          test "${RUNNER_ENVIRONMENT}" = "github-hosted"
++          test "${GITHUB_ACTIONS}" = "true"
++          printf '%s' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
++          printf '%s' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
++          printf '%s' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
++      - name: Refuse a commit that is not on main (RL-262)
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          sha=$(git rev-parse HEAD)
++          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
++          echo "the commit ${sha} against main: ${st}"
++          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is read (the compare says '${st}')"; exit 1; fi
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - name: Install Godot 4.7.2 for Windows and its Windows release template (checksums checked)
++        working-directory: ${{ runner.temp }}
++        env:
++          GODOT_VERSION: 4.7.2-stable
++          GODOT_ZIP_SHA512: 83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993
++          TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
++        run: |
++          set -euo pipefail
++          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
++          echo "${GODOT_ZIP_SHA512}  godot.zip" | sha512sum -c -
++          7z x -y godot.zip -o"${RUNNER_TEMP}/godot-win" > /dev/null
++          rm godot.zip
++          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
++          echo "${TEMPLATES_SHA512}  templates.tpz" | sha512sum -c -
++          dest="${APPDATA}/Godot/export_templates/4.7.2.stable"
++          mkdir -p "${dest}"
++          7z e -y templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe -o"${dest}" > /dev/null
++          rm templates.tpz
++          echo "GODOT=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV"
++      - name: The friend's state of this checkout only (list, lock, testers' menu, no music), then what the friend build adds
++        run: |
++          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
++          node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
++          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: Write build_info.json
++        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
++      - name: Export the Windows preset (release, Compatibility, x86_64, pack embedded)
++        run: |
++          mkdir -p "${RUNNER_TEMP}/export/windows" "${RUNNER_TEMP}/out"
++          "$GODOT" --headless --path . --export-release "Windows Desktop" "${RUNNER_TEMP}/export/windows/orb-combat-ex.exe"
++          ls -l "${RUNNER_TEMP}/export/windows"
++          sha256sum "${RUNNER_TEMP}/export/windows/orb-combat-ex.exe" | tee "${RUNNER_TEMP}/out/program.sha256"
++      - name: Read the friend's state back from the built program, and its pack file-list hash (RL-449 (5))
++        run: |
++          exe="${RUNNER_TEMP}/export/windows/orb-combat-ex.exe"
++          node tools/friend-state.mjs read "${exe}" | tee "${RUNNER_TEMP}/out/state.txt"
++          code=0
++          node tools/first-run/friend-program-read.mjs packhash "${exe}" ${EXPECT:+--expect "${EXPECT}"} | tee "${RUNNER_TEMP}/out/packhash.txt" || code=$?
++          test "${code}" = "0"
++      - name: The program is started, the warning pressed past by ordinary keys, and the frames written (a hosted runner's own desktop)
++        shell: pwsh
++        run: |
++          New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
++          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 16000 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++      - name: The recording moves (different pictures, and a scene that changes), and the picture check as measured values (RL-449 (4))
++        if: ${{ !cancelled() }}
++        run: |
++          frames="${RUNNER_TEMP}/read/frames"
++          test -d "${frames}"
++          cat "${frames}/clip.json" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          grep -m1 -E 'Movie Maker|OpenGL API|ANGLE|Direct3D' "${RUNNER_TEMP}/read/game.txt" | tee -a "${RUNNER_TEMP}/out/run.txt" || true
++          echo "frames: $(find "${frames}" -name 'frame*.png' | wc -l)" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          code=0
++          node tools/flash/motion.mjs "${frames}" | tee -a "${RUNNER_TEMP}/out/run.txt" || code=$?
++          test "${code}" = "0"
++          node tools/first-run/friend-program-read.mjs picture "${frames}" --size "${SIZE}" | tee -a "${RUNNER_TEMP}/out/run.txt"
++      - name: The analyser reads the frames (the whole recording, the warning and cards included)
++        if: ${{ !cancelled() }}
++        run: |
++          start=$(date +%s)
++          code=0
++          node tools/flash/analyse-frames.js "${RUNNER_TEMP}/read/frames" --scale 1 --json "${RUNNER_TEMP}/out/analysis.json" > "${RUNNER_TEMP}/out/analysis.txt" 2>&1 || code=$?
++          cat "${RUNNER_TEMP}/out/analysis.txt"
++          echo "the analyser ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          # 0: no failure found. 1: a reading that is not PASS (a result, not a broken method). Anything else: the method failed.
++          test "${code}" = "0" || test "${code}" = "1"
++          test -s "${RUNNER_TEMP}/out/analysis.json"
++          if [ "${code}" = "1" ]; then echo "::warning::the reading of this program's own match is NOT PASS: see the summary"; fi
++          node tools/flash/events.mjs "${RUNNER_TEMP}/out/analysis.json" | tee "${RUNNER_TEMP}/out/where.txt"
++      - name: The record (the numbers, the runner image and the renderer; no frame)
++        if: ${{ !cancelled() }}
++        run: |
++          frames="${RUNNER_TEMP}/read/frames"
++          renderer=$(grep -m1 -iE 'OpenGL API|Direct3D|ANGLE' "${RUNNER_TEMP}/read/game.txt" || echo 'the program printed no renderer line')
++          node tools/clips/desktop-record.mjs --frames "${frames}" --program "${RUNNER_TEMP}/export/windows/orb-combat-ex.exe" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/out/record" --clip "${frames}/clip.json" --size-arg "${SIZE}" --screen "a GitHub-hosted Windows runner's own desktop, which nobody can watch" --motion "$(grep -m1 -iE 'moving|still' "${RUNNER_TEMP}/out/run.txt" || echo 'see run.txt')" | tee "${RUNNER_TEMP}/out/record.txt" || true
++          echo "runner: ${RUNNER_ENVIRONMENT}, image ${ImageOS} ${ImageVersion}; renderer: ${renderer}" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          test -s "${RUNNER_TEMP}/out/record/record.json"
++      - name: Every frame is deleted on the runner (RL-449 (2))
++        if: always()
++        run: |
++          rm -rf "${RUNNER_TEMP:?}/read/frames"
++          test ! -e "${RUNNER_TEMP}/read/frames"
++          echo "no frame is left on the runner"
++      - name: Summary, and the minutes this run used
++        if: always()
++        run: |
++          mins=$(( ( $(date +%s) - JOB_STARTED ) / 60 ))
++          {
++            echo '### Friend read, Windows program (numbers only)'
++            echo
++            if [ -z "${EXPECT}" ]; then echo '- **A PROBE, not the G21 reading:** no expected pack hash was given, so the packed files were not compared with the friend build.'; fi
++            echo "- commit $(git rev-parse --short HEAD), ${FRAMES} frames of a match at ${SIZE}, Reduce flashing locked, the friend's list"
++            echo "- runner: ${RUNNER_ENVIRONMENT:-none}, image ${ImageOS:-none} ${ImageVersion:-none}"
++            echo "- program sha256: $(cut -d' ' -f1 "${RUNNER_TEMP}/out/program.sha256" 2>/dev/null || echo 'not built')"
++            echo "- minutes this job used (wall clock, to this step): about ${mins}"
++            echo
++            echo '```'
++            cat "${RUNNER_TEMP}/out/packhash.txt" "${RUNNER_TEMP}/out/state.txt" "${RUNNER_TEMP}/read/steps.txt" "${RUNNER_TEMP}/out/run.txt" 2>/dev/null || true
++            echo
++            cat "${RUNNER_TEMP}/out/analysis.txt" 2>/dev/null || echo 'the analyser did not run'
++            echo
++            cat "${RUNNER_TEMP}/out/where.txt" 2>/dev/null || true
++            echo '```'
++          } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md" > /dev/null || true
++          cp "${RUNNER_TEMP}/read/game.txt" "${RUNNER_TEMP}/out/game.txt" 2>/dev/null || true
++          cp "${RUNNER_TEMP}/read/steps.txt" "${RUNNER_TEMP}/out/steps.txt" 2>/dev/null || true
++      - name: Keep the numbers and the program's own lines (one day; no frame, still, clip or program)
++        if: always()
++        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
++        with:
++          name: friend-read-windows
++          path: |
++            ${{ runner.temp }}/out/summary.md
++            ${{ runner.temp }}/out/run.txt
++            ${{ runner.temp }}/out/analysis.txt
++            ${{ runner.temp }}/out/where.txt
++            ${{ runner.temp }}/out/packhash.txt
++            ${{ runner.temp }}/out/state.txt
++            ${{ runner.temp }}/out/steps.txt
++            ${{ runner.temp }}/out/game.txt
++            ${{ runner.temp }}/out/record/record.json
++            ${{ runner.temp }}/out/record/record.md
++          retention-days: 1
++          if-no-files-found: warn
+diff --git a/docs/tools/friend-part2-plan.md b/docs/tools/friend-part2-plan.md
+index 4074b6d47..bac428cc0 100644
+--- a/docs/tools/friend-part2-plan.md
++++ b/docs/tools/friend-part2-plan.md
+@@ -31,6 +31,8 @@ A is already planned and scripted in my scratch (prepare, export, read); I will
+ 6. Record with the movie writer (`--write-movie`, `--fixed-fps 60`, `--quit-after N`), player one driven by the fixed key pattern the Linux kit uses (`linux-usb-reading.sh`: attacks and beams). The recording must move (`motion.mjs`) before the analyser reads it.
+ 7. `node tools/flash/analyse-frames.js <frames> --scale 1 --json`; the frames are deleted in the step that makes them. Kept: the numbers and counts only (one day). No frame, clip or program is uploaded; a self-test holds the workflow to that, as `desktop-record-selftest.mjs` does.
+ 
++**Built, not yet run (2026-12-20):** the workflow, the key script, the numbers helper and the self-test are parked as `docs/tools/pending/friend-read-windows/`; how it works and which condition is held how: `friend-read-windows.md`.
++
+ The first run is a **probe**: about 600 frames, to learn whether the window opens, the keys arrive, the movie writer records under WARP and what it costs in time. A full reading is a second dispatch with `frames` raised. A hosted runner's time limit is the ceiling; a match recorded under WARP is slow, so a long reading may need to be split into windows, as `nightly-windows.json` does for clips. I do not know the cost until the probe runs.
+ 
+ **Step 2 (after Netcode's online path (b)):** `net/` packed without `net/tools/` in the friend preset only; the Windows .dll (and the Mac framework) allowed beside the program by the folder manifest (RL-320); `online` in `tools/friend-switches.json`; a real export with the add-on (nobody has done one); the program's online words on screen read back. This also changes what the readings are of (the online menu), so a **reading run before this step is a probe, not G21**.
+diff --git a/docs/tools/friend-read-windows.md b/docs/tools/friend-read-windows.md
+new file mode 100644
+index 000000000..30276d022
+--- /dev/null
++++ b/docs/tools/friend-read-windows.md
+@@ -0,0 +1,21 @@
++# The friend's Windows program, read for flashes on a hosted runner (Tools, 2026-12-20)
++
++Step 1 of `friend-part2-plan.md`; gate G21 for a Windows copy (Legal RL-444, RL-449). **Built and self-tested, not yet run:** nobody has started this workflow, and the key script has never met a window (it is written from the Windows calls' documentation and parsed, not run, because no session opens a game window on Orb's PC).
++
++**Run:** GitHub, Actions, **Friend read, Windows program (numbers only)**, Run workflow (by hand only). Inputs: `ref` (a commit on main), `frames` (600 is a probe), `size` (1280x720), `expect_pack_hash` (the friend build's record's file-list hash; empty means **a probe, not G21**).
++
++**What it does** (`.github/workflows/friend-read-windows.yml`, one job on `windows-2025`): proves the runner is GitHub-hosted; refuses a commit not on main; installs Godot 4.7.2 and the Windows release template by checksum; puts a checkout in the friend's state (`friend-state.mjs apply`, version fields, routes check); exports "Windows Desktop"; reads the friend's switches, the lock and no-music back from the built program; prints the pack's **file-list hash** and compares it with `expect_pack_hash`; starts the program on the runner's own desktop (ANGLE over software Direct3D, the movie writer on, the size asked, no sound) with `tools/first-run/runner-program-read.ps1`, which presses past the warning with ordinary keys and plays a fixed key pattern for `frames` frames; checks the recording moves; prints the picture check; has the analyser read the frames; writes the record; **deletes every frame**; keeps numbers and the program's own text lines for one day.
++
++**The conditions, held by `node tools/first-run/friend-program-read-selftest.mjs` (in CI's data job):**
++
++| RL-449 | Held how |
++| :--- | :--- |
++| (1) hosted only | the job tests `RUNNER_ENVIRONMENT = github-hosted` before building; the script refuses (exit 3) otherwise; the one `runs-on` is `windows-2025` |
++| (2) no remote desktop, no frame kept | no tmate, ssh, VNC, RDP, tunnel or cache step; the upload list names only `out/*.txt`, `.md`, `.json` (no frames folder, picture, clip, sound or program); the frames are deleted in an `always()` step that checks they are gone; no log line prints a picture |
++| (3) the key script is in no package or kit | the keys are a fixed table (Enter, Escape, the four arrows, J K L E Q); the script stops only its own process by id, uses no SendKeys, taskkill or other window; no package manifest holds it and a package carrying it is refused; only the workflow and its own files name it, and only the first-run click (Orb's own build) names `window.ps1` |
++| (4) warning and picture check as measured values | `friend-program-read.mjs picture` prints the first frame's size against the size asked, size, colours and brightness at five points, and the warning evidence: list-of-modes frame, warning frame, press frame, match-from frame, how long the warning stood, and that the last 30 frames before the press were still |
++| (5) the packed files match the friend build | `packListHash` (in `desktop-package.mjs`) gives a file-list hash and a content hash; the friend build's record prints the same two lines for each program; the workflow compares the list hash and says **NOT COMPARED, a probe** without it. The record names the runner image, the renderer and the program's checksum |
++
++**What it is not.** It is a reading of the pictures the program draws under software Direct3D, not of a graphics card's; it plays a fixed key pattern and so cannot pose the worst-case scenes (those are read on the web export, `friend-copy-plan.md`); the **replay comparison** of `linux-picture-check.md` (the same match drawn by the browser build, compared tile by tile) is still a design, so the picture check is the measured values above and **a reading cannot count as G21 until that comparison exists or Legal accepts the values**. The program is exported on the runner, not the shipped file: "the packed files match" is the printed hash against the friend build's record, and the exe's own bytes are not compared.
++
++**Minutes:** a public repository's standard hosted runners are free. The summary prints the minutes the job took.
+diff --git a/tools/clips/desktop-record-selftest.mjs b/tools/clips/desktop-record-selftest.mjs
+index 3250e3b00..01070b447 100644
+--- a/tools/clips/desktop-record-selftest.mjs
++++ b/tools/clips/desktop-record-selftest.mjs
+@@ -30,6 +30,7 @@ try {
+   check('the record says how the match was started', recordText(r).includes('How it was started: warning in frame 3, pressed by script'));
+   const t = recordText(r);
+   check('the record holds the commit, the count, the size, both checksums, and says nothing was kept', r.recorded && t.includes('2 frames (asked 2) at 1152x648') && t.includes('Commit abc1234') && t.includes(r.program.sha256) && t.includes(r.recording.sha256) && /No frame, clip or program was kept/.test(t) && !/frame\d/.test(JSON.stringify(r)));
++  check("the record can name another screen than the Linux kit's own (a hosted Windows runner's desktop, RL-449), and says the Linux one by default", /on a hosted runner's own desktop;/.test(warningNote({ warningFrame: 90, matchFrom: 300 }, "a hosted runner's own desktop").line) && /hidden screen the job started itself/.test(warningNote({ warningFrame: 90, matchFrom: 300 }).line));
+   check("a warning before the fight is said, with who pressed it; one after it, none, or no clip file is a finding (RL-348)", warningNote({ warningFrame: 90, matchFrom: 300 }).ok && /came before any fight \(frame 90/.test(warningNote({ warningFrame: 90, matchFrom: 300 }).line) && /pressed by script, on the hidden screen the job started itself/.test(warningNote({ warningFrame: 90, matchFrom: 300 }).line) && [{ warningFrame: 400, matchFrom: 300 }, { warningFrame: -1, matchFrom: 300 }, { matchFrom: 300 }, null].every((c) => !warningNote(c).ok && warningNote(c).line.startsWith('FINDING (G6)')));
+   check("the build line names both edits and says it is not the full program or a package; either one missing or off is a finding", (() => { const g = buildLine(true, true); return g.ok && /NOT the full program, and NOT a package/.test(g.line) && /Reduce flashing lock \(lock_reduce_flashing true/.test(g.line) && /testers' menu.*\(testers_package true\)/.test(g.line) && [[false, true], [true, false], [null, true], [true, null]].every(([a, b]) => { const x = buildLine(a, b); return !x.ok && x.line.startsWith('FINDING'); }); })());
+   const NL = String.fromCharCode(10);
+diff --git a/tools/clips/desktop-record.mjs b/tools/clips/desktop-record.mjs
+index c6c03b88a..7bcef30b9 100644
+--- a/tools/clips/desktop-record.mjs
++++ b/tools/clips/desktop-record.mjs
+@@ -39,10 +39,10 @@ const fileSha = (p) => {
+ };
+ 
+ /** What the record says about the warning, from the reading kit's clip.json (null when there is none). { ok, line }. Pure. */
+-export function warningNote(clip) {
++export function warningNote(clip, screen = 'the hidden screen the job started itself') {
+   const w = clip && clip.warningFrame, m = clip && clip.matchFrom;
+   if (Number.isInteger(w) && Number.isInteger(m) && w >= 0 && w < m) {
+-    return { ok: true, line: `the flashing warning came before any fight (frame ${w}; the fight is read from frame ${m}) and "I understand, start" was pressed by script, on the hidden screen the job started itself; player one is played by the script's fixed key pattern, not by a person or the computer` };
++    return { ok: true, line: `the flashing warning came before any fight (frame ${w}; the fight is read from frame ${m}) and "I understand, start" was pressed by script, on ${screen}; player one is played by the script's fixed key pattern, not by a person or the computer` };
+   }
+   return { ok: false, line: `FINDING (G6): the recording does not show the flashing warning before the fight (warning frame ${Number.isInteger(w) ? w : 'none'}, fight from frame ${Number.isInteger(m) ? m : 'none'})` };
+ }
+@@ -99,12 +99,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+   if (!frames || !program || !commit || !out || !Number.isInteger(asked) || asked <= 0) { console.error('usage: node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench <line>] [--motion <line>] [--clip <file> --kit-record <file>]'); process.exit(2); }
+   if (resolve(out) === resolve(frames)) { console.error('desktop-record: --out must not be the frames folder (what is uploaded holds no frame)'); process.exit(2); }
+   const clipFile = opt('--clip');
++  const screen = opt('--screen') || undefined;            // Windows runner (RL-449): 'a GitHub-hosted runner's own desktop, which nobody can watch'
++  const sizeArg = opt('--size-arg');                       // the size was asked of the program by its own --resolution argument, so there is no settings file to read
+   let warning = null;
+-  if (clipFile) { let clip = null; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { /* no clip file: a finding below */ } warning = warningNote(clip); }
++  if (clipFile) { let clip = null; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { /* no clip file: a finding below */ } warning = warningNote(clip, screen); }
+   let built = null;
+   if (clipFile) { const bytes = readFileSync(program); built = buildLine(packedValue(bytes, 'lock_reduce_flashing'), packedValue(bytes, 'testers_package')); }
+   let settings = null;
+-  if (clipFile) { let text = ''; try { text = readFileSync(opt('--kit-record'), 'utf8'); } catch { /* no kit record: a finding below */ } settings = settingsFile(text); }
++  if (clipFile && sizeArg) settings = { ok: true, lines: [], line: `The picture's size, ${sizeArg}, was asked of the program by its own command-line argument --resolution; no settings file was put anywhere (Legal RL-326, RL-449).` };
++  else if (clipFile) { let text = ''; try { text = readFileSync(opt('--kit-record'), 'utf8'); } catch { /* no kit record: a finding below */ } settings = settingsFile(text); }
+   const r = makeRecord({ frames, program, commit, asked, bench: opt('--bench'), motion: opt('--motion'), note: warning && warning.line, build: built && built.line, settings });
+   mkdirSync(out, { recursive: true });
+   writeFileSync(join(out, 'record.json'), JSON.stringify(r, null, 2) + '\n');
+diff --git a/tools/desktop-local-build-selftest.mjs b/tools/desktop-local-build-selftest.mjs
+index 4db3cbc56..3ae4c40cc 100644
+--- a/tools/desktop-local-build-selftest.mjs
++++ b/tools/desktop-local-build-selftest.mjs
+@@ -133,6 +133,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
+   check("the friend's files are named apart from the testers' and Orb's: a Mac .tar.gz (universal), a Windows zip, under <commit>-friend", fm.archive === 'orb-combat-ex-friend-macos-universal.tar.gz' && fw.archive === 'orb-combat-ex-friend-windows-x86_64.zip' && fm.defaultOut.split(back).join('/').endsWith('/148f4e16-friend') && !/ORB-PRIVATE/.test(fm.archive + fw.archive));
+   check("macos is a platform, its export needs the macos template, and the program and its data are inside the app", platformsOf('macos').join() === 'macos' && templatesNeeded(['macos']).includes('macos.zip') && MAC_EXECUTABLE.startsWith('Orb Combat EX.app/') && MAC_PACK.endsWith('.pck') && !canPlay('macos', 'win32') && !canPlay('macos', 'linux'));
+   check("the friend's copy: both means a Windows zip and a Mac .tar.gz (never Linux), Windows is the default, every platform's words are read before anything is built, and the others' both is unchanged", platformsOf('both', 'friend').join() === 'windows,macos' && platformsOf('both', 'testers').join() === 'windows,linux' && platformsOf('both').join() === 'windows,linux' && /opt\('--audience'\) === 'friend' \? 'windows' : 'both'/.test(src) && /for \(const pf of friend \? platforms : platforms\.slice\(0, 1\)\)/.test(src));
++  check("the friend's build record names the pack's file-list hash and content hash, the lines a reading on a runner is held to (RL-449 (5))", /pack file list hash \(\${ph\.count} files\): \${ph\.list}/.test(src) && /pack content hash: \${ph\.content}/.test(src) && /packListHash\(bytes\)/.test(src));
+   check("the friend's copy takes no --trial and no --feature", /committed list/.test(trialArg(['--trial'], 'friend').problems.join()) && /committed list/.test(featureArgs(['--feature', 'dev_keys=on'], 'friend').problems.join()));
+   const listText = readFileSync(join(root, FRIEND_LIST), 'utf8');
+   const trial = loadList(readFileSync(join(root, 'tools', 'trial-switches.json'), 'utf8')).rows;
+diff --git a/tools/desktop-local-build.mjs b/tools/desktop-local-build.mjs
+index 3633be33c..54365f3fe 100644
+--- a/tools/desktop-local-build.mjs
++++ b/tools/desktop-local-build.mjs
+@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
+ import { cleanPaths } from './record-paths.mjs';
+ import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
+ import { linkTemplates } from './lib/userdata.mjs';
+-import { WEBRTC_TEXTS, besideProblems, musicInPack, packPaths, presetsOf } from './desktop-package.mjs';
++import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+ import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
+ import { CHANNEL_FILE } from './desktop-package.mjs';
+ import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
+@@ -538,6 +538,8 @@ async function main() {
+         for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
+         step(`${platform}: read from the built program: the ${friendList.rows.length} switches of the friend's list are on and every other trial row off`, back.ok, back.problems.join('; ').slice(0, 300));
+         step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
++        // Legal RL-449 (5): the line a flash reading on a CI runner is held against (tools/first-run/friend-program-read.mjs packhash prints the same two lines for its own build; they must be equal)
++        try { const ph = packListHash(bytes); for (const l of [`pack file list hash (${ph.count} files): ${ph.list}`, `pack content hash: ${ph.content}`]) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); } } catch (e) { step(`${platform}: the pack's file-list hash could not be made`, false, e.message); }
+       }
+       if (!mac) cpSync(bin, join(pkg, program));
+       mkdirSync(out, { recursive: true });
+diff --git a/tools/desktop-package.mjs b/tools/desktop-package.mjs
+index 54c061f25..8630f8ff6 100644
+--- a/tools/desktop-package.mjs
++++ b/tools/desktop-package.mjs
+@@ -20,6 +20,7 @@
+ //        app), build_info.json with a real commit, README.txt carrying the notice and the AI line, NOTICES.txt carrying the engine's licence, and whether the Reduce flashing lock is
+ //        compiled in. It cannot RUN a Windows or macOS build on a Linux runner, and says so in its last line.
+ // Exit 0 when all hold, 1 when one does not, 2 on a usage error.
++import { createHash } from 'node:crypto';
+ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+ import { dirname, join, resolve, sep } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+@@ -399,6 +400,26 @@ export function packPaths(bytes) {
+   return paths;
+ }
+ 
++/** The pack's file-list hash (Legal RL-449 (5), G21): two lines a person can compare between the friend's build record on Orb's PC and a reading on a runner. `list` is the sha256 over every file's path and size, in path order;
++ *  `content` also takes each file's own sha256 (stricter: two builds of one commit may differ in a compiled file and still hold the same list). Accepts an exported program or a .pck, as packPaths does. Throws when the pack cannot be read. */
++export function packListHash(bytes) {
++  let pack = bytes;
++  if (bytes.toString('latin1', 0, 4) !== 'GDPC') {
++    const n = bytes.length;
++    const size = n >= 12 && bytes.toString('latin1', n - 4) === 'GDPC' ? Number(bytes.readBigUInt64LE(n - 12)) : -1;
++    if (!(size >= 64) || size > n - 12) throw new Error('no pack where the program says one is');
++    pack = bytes.subarray(n - 12 - size, n - 12);
++  }
++  const files = packFiles(pack).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
++  if (!files.length) throw new Error('the pack lists no file');
++  const list = createHash('sha256'), content = createHash('sha256');
++  for (const f of files) {
++    list.update(`${f.path} ${f.size}\n`);
++    content.update(`${f.path} ${f.size} ${createHash('sha256').update(pack.subarray(f.offset, f.offset + f.size)).digest('hex')}\n`);
++  }
++  return { count: files.length, list: list.digest('hex'), content: content.digest('hex') };
++}
++
+ /** The presets of an export_presets.cfg text as { name, exclude: [globs] }. */
+ export function presetsOf(text) {
+   const out = [];
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+new file mode 100644
+index 000000000..1f3514bb5
+--- /dev/null
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -0,0 +1,120 @@
++// Self-test of the friend's-program reading on a CI runner (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-449's five conditions): the numbers it prints, and the workflow and the key script held to the conditions.
++//   node tools/first-run/friend-program-read-selftest.mjs
++// Nothing is started and no window is opened: the workflow and the script are READ as text, and the pack functions run on made-up packs.
++import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
++import { spawnSync } from 'node:child_process';
++import { createHash } from 'node:crypto';
++import { tmpdir } from 'node:os';
++import { dirname, join, relative } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { extraFileProblems, manifestOf, packListHash } from '../desktop-package.mjs';
++import { LAN_KIT } from '../desktop-local-build.mjs';
++import { measureFrame, warningEvidence } from './friend-program-read.mjs';
++
++const HERE = dirname(fileURLToPath(import.meta.url));
++const ROOT = join(HERE, '..', '..');
++let ran = 0, failed = 0;
++const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++const NL = String.fromCharCode(10);
++
++// a made-up Godot pack (format 4): files = [[path, text]]
++const makePack = (files) => {
++  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
++  const u64 = (v) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); return b; };
++  const header = Buffer.alloc(112);
++  header.write('GDPC', 0, 'latin1'); header.writeUInt32LE(4, 4); header.writeUInt32LE(4, 8); header.writeUInt32LE(7, 12); header.writeUInt32LE(2, 16); header.writeUInt32LE(2, 20);
++  const data = Buffer.concat(files.map(([, t]) => Buffer.from(t)));
++  header.writeBigUInt64LE(112n, 24); header.writeBigUInt64LE(BigInt(112 + data.length), 32);
++  let at = 0;
++  const entry = ([p, t]) => { const name = Buffer.alloc(Math.ceil((Buffer.byteLength(p) + 1) / 4) * 4); name.write(p); const e = Buffer.concat([u32(name.length), name, u64(at), u64(Buffer.byteLength(t)), Buffer.alloc(16), u32(0)]); at += Buffer.byteLength(t); return e; };
++  return Buffer.concat([header, data, u32(files.length), ...files.map(entry)]);
++};
++const inExe = (pack) => { const n = Buffer.alloc(8); n.writeBigUInt64LE(BigInt(pack.length)); return Buffer.concat([Buffer.from('MZ'), Buffer.alloc(40), pack, n, Buffer.from('GDPC')]); };
++
++// ---- the pack's file-list hash (RL-449 (5)) ----
++{
++  const a = [['ui/data/features.json', '{"lock_reduce_flashing":true}'], ['sim/core/rng.gd', 'extends RefCounted'], ['audio/sfx/hit.wav', 'RIFF']];
++  const h = packListHash(makePack(a));
++  check('the file-list hash is the same for the program and for its bare pack, and in any order of the files', h.count === 3 && packListHash(inExe(makePack(a))).list === h.list && packListHash(makePack([a[2], a[0], a[1]])).list === h.list && packListHash(makePack([a[2], a[0], a[1]])).content === h.content);
++  check('a renamed file, a changed size, a missing file each change the list hash; a changed byte at the same size changes only the content hash', packListHash(makePack([['ui/data/other.json', a[0][1]], a[1], a[2]])).list !== h.list && packListHash(makePack([[a[0][0], a[0][1] + ' '], a[1], a[2]])).list !== h.list && packListHash(makePack([a[0], a[1]])).list !== h.list
++    && (() => { const x = packListHash(makePack([[a[0][0], a[0][1].replace('true', 'fals')], a[1], a[2]])); return x.list === h.list && x.content !== h.content; })());
++  check('a file that is not a pack is refused', (() => { try { packListHash(Buffer.from('not a pack at all, not even a little bit of one, no GDPC here')); return false; } catch { return true; } })());
++  const tmp = mkdtempSync(join(tmpdir(), 'fpr-'));
++  try {
++    const exe = join(tmp, 'p.exe');
++    writeFileSync(exe, inExe(makePack(a)));
++    const run = (...x) => spawnSync(process.execPath, [join(HERE, 'friend-program-read.mjs'), 'packhash', exe, ...x], { encoding: 'utf8' });
++    const none = run(), same = run('--expect', h.list.toUpperCase()), wrong = run('--expect', 'a'.repeat(64));
++    check('the command prints both hashes; with no expected hash it says NOT COMPARED and that the run is a probe', none.status === 0 && none.stdout.includes(`pack file list hash (3 files): ${h.list}`) && none.stdout.includes(`pack content hash: ${h.content}`) && /NOT COMPARED.*probe/.test(none.stdout));
++    check('an expected hash that matches passes, and one that differs fails the run and voids the reading', same.status === 0 && /packed files match/.test(same.stdout) && wrong.status === 1 && /reading is void/.test(wrong.stdout));
++  } finally { rmSync(tmp, { recursive: true, force: true }); }
++}
++
++// ---- the warning evidence and the picture's numbers (RL-449 (4)) ----
++{
++  const clip = { menuFrame: 40, warningFrame: 120, pressedAt: 400, matchFrom: 520 };
++  check('the warning evidence: a warning that came after the list of modes, stood 30 frames or more, held still, and was pressed before the match, is ok and printed with its frame numbers', (() => { const w = warningEvidence(clip, 1); return w.ok && /warning frame 120/.test(w.line) && /pressed at frame 400/.test(w.line) && /match is read from frame 520/.test(w.line); })());
++  check('the warning evidence: a warning that did not stand, did not hold still, came after the press, or whose frames are missing is a finding', [warningEvidence({ ...clip, pressedAt: 130 }, 1), warningEvidence(clip, 9), warningEvidence({ ...clip, warningFrame: 450 }, 1), warningEvidence({ ...clip, matchFrom: 300 }, 1), warningEvidence({ menuFrame: 1 }, 1), warningEvidence(clip, null), warningEvidence(null, 1)].every((w) => !w.ok && /^FINDING/.test(w.line)));
++  const img = (w, h, f) => { const data = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { const [r, g, b] = f(i); data[i * 4] = r; data[i * 4 + 1] = g; data[i * 4 + 2] = b; data[i * 4 + 3] = 255; } return { w, h, data }; };
++  const flat = measureFrame(img(64, 36, () => [10, 10, 10])), busy = measureFrame(img(64, 36, (i) => [(i * 7) & 255, (i * 13) & 255, (i * 29) & 255]));
++  check('the picture numbers: size, colours and mean brightness; a flat picture has one colour and a busy one many', flat.size === '64x36' && flat.colours === 1 && flat.mean === 10 && busy.colours > 50);
++}
++
++// ---- the workflow and the key script, held to RL-449's conditions ----
++const wf = readFileSync(join(ROOT, '.github', 'workflows', 'friend-read-windows.yml'), 'utf8');
++const code = wf.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);   // comments say what is forbidden; only the lines that run are held
++const ps = readFileSync(join(HERE, 'runner-program-read.ps1'), 'utf8');
++const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
++{
++  const runsOn = [...code.matchAll(/^\s*runs-on:\s*(.+?)\s*$/gm)].map((m) => m[1]);
++  check('(1) one job, on a GitHub-hosted label (windows-2025) and never a self-hosted or other runner', runsOn.length === 1 && runsOn[0] === 'windows-2025' && !/self-hosted/i.test(code), runsOn.join());
++  check('(1) the job proves the runner is hosted before anything is built (RUNNER_ENVIRONMENT = github-hosted, tested, not only GITHUB_ACTIONS), and the script refuses otherwise', /test "\$\{RUNNER_ENVIRONMENT\}" = "github-hosted"/.test(code) && /RUNNER_ENVIRONMENT -ne 'github-hosted'/.test(psCode) && /exit 3/.test(psCode) && code.indexOf('RUNNER_ENVIRONMENT') < code.indexOf('Install Godot'));
++  check('the workflow starts by hand only: no push, pull request, schedule or other trigger', /^on:\s*\n\s+workflow_dispatch:/m.test(code) && !/^\s+(push|pull_request|pull_request_target|schedule|workflow_run|release|issues|issue_comment):/m.test(code));
++  check('(2) no remote desktop, tmate, ssh, VNC, RDP or tunnel step, and no cache', !/tmate|upterm|\bsshd?\b|\bvnc\b|\brdp\b|remote[- ]desktop|anydesk|teamviewer|ngrok|cloudflared|tailscale|actions\/cache|restore-keys/i.test(code));
++  const artifact = /uses: actions\/upload-artifact@[0-9a-f]{40}[\s\S]*?path: \|\n((?:\s+\$\{\{.*\n)+)/.exec(code);
++  const paths = artifact ? artifact[1].split(NL).map((s) => s.trim()).filter(Boolean) : [];
++  check("(2) only numbers and the program's own text lines are uploaded: no frames folder, picture, clip, sound, program or pack, and a day's keeping", paths.length >= 5 && paths.every((p) => /\/out\/[A-Za-z0-9_.\/-]+\.(md|txt|json)$/.test(p) && !/frames|\.png|\.exe|\.pck|\.webm|\.gif|\.wav|\.ogg/i.test(p)) && /retention-days: 1\b/.test(code), paths.join(' '));
++  check('(2) every frame is deleted on the runner in a last step that runs always, and the step checks it is gone', /name: Every frame is deleted[\s\S]*?if: always\(\)[\s\S]*?rm -rf "\$\{RUNNER_TEMP:\?\}\/read\/frames"[\s\S]*?test ! -e/.test(code) && code.indexOf('Every frame is deleted') > code.indexOf('analyse-frames.js'));
++  check('(2) no log line prints a picture: no cat, base64, xxd or od of a frame, and the frames folder is never zipped or copied', !/(cat|base64|xxd|od|zip|tar|7z|cp|mv|curl)\s[^\n|]*frames?\/?[^\n|]*\.png/.test(code) && !/(zip|tar|7z)\s[^\n]*read\/frames/.test(code) && !/\bcp\b[^\n]*read\/frames/.test(code));
++  check('every action is pinned to a full commit, and the token has read-only contents', [...code.matchAll(/uses:\s*(\S+)/g)].every((m) => /@[0-9a-f]{40}$/.test(m[1])) && /permissions:\s*\n\s+contents: read/.test(code));
++  check('(5) the pack hash is taken from the built program and compared with the input the friend build\'s record gives; without it the run says it is a probe', /packhash "\$\{exe\}" \$\{EXPECT:\+--expect "\$\{EXPECT\}"\}/.test(code) && /expect_pack_hash:/.test(code) && /A PROBE, not the G21 reading/.test(code));
++  check('(5) the record names the runner image and the renderer, and the program\'s checksum', /ImageOS/.test(code) && /ImageVersion/.test(code) && /renderer/.test(code) && /program\.sha256/.test(code));
++  check('(4) the warning evidence and the picture check are printed (motion, then the picture check), before the analyser reads anything', code.indexOf('friend-program-read.mjs picture') > 0 && code.indexOf('friend-program-read.mjs picture') < code.indexOf('analyse-frames.js') && code.indexOf('motion.mjs') < code.indexOf('analyse-frames.js'));
++  check('the program that is read is the one this job exported, in the friend\'s state, from a commit on main', /friend-state\.mjs apply/.test(code) && /compare\/main/.test(code) && /--export-release "Windows Desktop"/.test(code) && /friend-state\.mjs read/.test(code));
++  check('the inputs are checked to be plain numbers or a hash before they reach a command, and are passed as environment, not into the script text', /grep -Eq '\^\[0-9\]\{2,6\}\$'/.test(code) && !/\$\{\{\s*inputs\.(frames|size|expect_pack_hash)\s*\}\}[^\n]*(run|\|)/.test(code.replace(/^\s+(FRAMES|SIZE|EXPECT): .*$/gm, '')));
++}
++{
++  const table = /\$KEYS = @\{([^}]*)\}/.exec(psCode);
++  const keys = table ? [...table[1].matchAll(/(\w+)\s*=\s*0x([0-9A-Fa-f]+)/g)].map((m) => `${m[1]}=${m[2].toUpperCase()}`).sort() : [];
++  check('(3) the keys it may press are exactly the ordinary ones: Enter, Escape, the four arrows, J K L E Q (and with their real virtual-key codes)', keys.join() === ['DOWN=28', 'E=45', 'ENTER=0D', 'ESC=1B', 'J=4A', 'K=4B', 'L=4C', 'LEFT=25', 'Q=51', 'RIGHT=27', 'UP=26'].join(), keys.join());
++  check('the script presses only through its own key table, only after focusing its own process, and the window is the one of the process it started', /function Vk[\s\S]*?not one of the ordinary keys/.test(psCode) && /keybd_event\(\(Vk \$name\)/.test(psCode) && (psCode.match(/keybd_event/g) || []).length === 3 && /\$script:p\.MainWindowHandle/.test(psCode) && /\$p = Start-Process -FilePath \$Exe/.test(psCode));
++  check('it stops only the process it started, by its id, and uses no SendKeys, no taskkill, no process by name and no other window', /Stop-Process -Id \$p\.Id -Force/.test(psCode) && !/SendKeys|taskkill|Get-Process -Name|Stop-Process -Name|FindWindow|EnumWindows|GetForegroundWindow/i.test(psCode) && (psCode.match(/Stop-Process/g) || []).length === 1);
++  check('it opens no network connection and runs nothing but the one program it is given', !/Invoke-WebRequest|Invoke-RestMethod|Net\.WebClient|curl|Start-BitsTransfer|Invoke-Expression|\biex\b|New-PSSession|Enter-PSSession/i.test(psCode) && (psCode.match(/Start-Process/g) || []).length === 1);
++  check('the program is started as a first start, with the movie writer on, the window size asked, no sound, and nothing that skips the warning', /--write-movie/.test(psCode) && /--resolution', \$Size/.test(psCode) && /--audio-driver', 'Dummy'/.test(psCode) && !/--skip|--bench|--frames=|dev[_-]?key|capture[_-]?hook/i.test(psCode));
++}
++// (3) the key script is in no package or kit that is sent to anyone
++{
++  const names = ['runner-program-read.ps1', 'window.ps1'];
++  const bad = [];
++  for (const platform of ['windows', 'macos', 'linux']) for (const n of names) {
++    if (manifestOf(platform, true).includes(n) || manifestOf(platform, false).includes(n)) bad.push(`${platform} manifest holds ${n}`);
++    if (!extraFileProblems(platform, [n, `tools/first-run/${n}`]).length) bad.push(`${platform} package would accept ${n}`);
++    if (extraFileProblems(platform, [n]).length !== 1) bad.push(`${platform}: ${n} is not refused`);
++  }
++  for (const n of names) if (LAN_KIT.includes(n)) bad.push(`the network kit holds ${n}`);
++  check('(3) no package manifest holds a key-pressing script, and a package carrying one is refused, for Windows, a Mac and Linux; the network kit does not hold one', bad.length === 0, bad.join('; '));
++  // nothing in tools/ that builds a package or a kit names the scripts: only the first-run click (Orb's own) names window.ps1, and only this reading names its own script
++  const walk = (d, out = []) => { for (const e of readdirSync(d)) { if (e === 'node_modules' || e.startsWith('.')) continue; const p = join(d, e); statSync(p).isDirectory() ? walk(p, out) : /\.(mjs|js|cjs|sh|ps1|cmd|yml|json)$/.test(e) && out.push(p); } return out; };
++  const hits = { 'runner-program-read': [], 'window.ps1': [] };
++  for (const f of walk(join(ROOT, 'tools')).concat(walk(join(ROOT, '.github')))) {
++    const t = readFileSync(f, 'utf8'), r = relative(ROOT, f).split('\\').join('/');
++    for (const k of Object.keys(hits)) if (t.includes(k)) hits[k].push(r);
++  }
++  const okRunner = ['.github/workflows/friend-read-windows.yml', 'tools/first-run/friend-program-read-selftest.mjs', 'tools/first-run/friend-program-read.mjs', 'tools/first-run/runner-program-read.ps1'];
++  const okWindow = ['tools/first-run/first-run-selftest.mjs', 'tools/first-run/first-run.mjs', 'tools/first-run/window.ps1', 'tools/first-run/friend-program-read-selftest.mjs'];
++  check("(3) only the reading's own files name the runner script, and only the first-run click (which makes Orb's own build, never a friend's) names window.ps1", hits['runner-program-read'].every((f) => okRunner.includes(f)) && hits['window.ps1'].every((f) => okWindow.includes(f)), JSON.stringify(hits));
++}
++check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
++mkdirSync(join(tmpdir()), { recursive: true });
++console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);
++process.exit(failed ? 1 : 0);
+diff --git a/tools/first-run/friend-program-read.mjs b/tools/first-run/friend-program-read.mjs
+new file mode 100644
+index 000000000..92f0de1ae
+--- /dev/null
++++ b/tools/first-run/friend-program-read.mjs
+@@ -0,0 +1,87 @@
++// The numbers a friend's-program reading on a CI runner prints (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-449 conditions 4 and 5). Pure measuring: it reads a program or a frames folder and prints
++// numbers. It presses no key, starts no program and keeps no picture. The workflow (.github/workflows/friend-read-windows.yml) and tools/first-run/runner-program-read.ps1 do the rest.
++//   node tools/first-run/friend-program-read.mjs packhash <program> [--expect <list hash>]
++//        the pack's file-list hash and content hash (the same two lines the friend build's record on Orb's PC prints, tools/desktop-local-build.mjs). With --expect, exit 1 when the list hash differs;
++//        without it the line says NOT COMPARED, and the reading is a probe, not G21.
++//   node tools/first-run/friend-program-read.mjs picture <frames folder> --size <WxH>
++//        the picture check as measured values (RL-449 (4)): the first frame's size against the size asked, then size, distinct colours and mean brightness of frames at 30, 50, 60, 70 and 90 per cent; and the
++//        warning evidence from the folder's clip.json (menuFrame, warningFrame, pressedAt, matchFrom): the warning screen came before the press, stayed up, held still, and the fight is read from after the press.
++//        Exit 1 when the size is wrong or the warning evidence fails, 2 on bad input.
++import { existsSync, readFileSync, readdirSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { createHash } from 'node:crypto';
++import { packListHash } from '../desktop-package.mjs';
++
++const { decodePng } = createRequire(import.meta.url)('../flash/wcag.js');
++
++/** The warning evidence from a clip.json and the number of distinct pictures among the frames the warning stood for. Pure. `distinctBeforePress`: how many different pictures the last `held` frames before the press were. */
++export function warningEvidence(clip, distinctBeforePress, held = 30) {
++  const n = (v) => (Number.isInteger(v) ? v : null);
++  const m = n(clip && clip.menuFrame), w = n(clip && clip.warningFrame), p = n(clip && clip.pressedAt), f = n(clip && clip.matchFrom);
++  const problems = [];
++  if (m === null || w === null || p === null || f === null) problems.push('clip.json does not name the list of modes, the warning, the press and the match (menuFrame, warningFrame, pressedAt, matchFrom)');
++  else {
++    if (!(m < w)) problems.push(`the warning (frame ${w}) did not come after the list of modes (frame ${m})`);
++    if (!(w < p)) problems.push(`the press (frame ${p}) did not come after the warning was drawn (frame ${w})`);
++    if (!(p < f)) problems.push(`the match (from frame ${f}) did not begin after the press (frame ${p})`);
++    if (p - w < held) problems.push(`the warning stood for only ${p - w} frames before the press (at least ${held} are asked)`);
++    if (distinctBeforePress === null) problems.push('the frames before the press could not be compared');
++    else if (distinctBeforePress > 3) problems.push(`the ${held} frames before the press are ${distinctBeforePress} different pictures: the warning was not held still`);
++  }
++  return { ok: problems.length === 0, problems, line: problems.length ? `FINDING: ${problems.join('; ')}` : `the warning was drawn before the press: list of modes frame ${m}, warning frame ${w}, "I understand, start" pressed at frame ${p} (the warning stood ${p - w} frames; the last ${held} before the press are ${distinctBeforePress} picture(s)); the match is read from frame ${f}` };
++}
++
++/** Size, distinct colours (of a 1 in 7 sample of the pixels, quantised to 6 bits a channel) and mean brightness (0 to 255) of one decoded PNG. Pure. */
++export function measureFrame(img) {
++  const seen = new Set();
++  let sum = 0, n = 0;
++  for (let i = 0; i < img.w * img.h; i += 7) {
++    const r = img.data[i * 4], g = img.data[i * 4 + 1], b = img.data[i * 4 + 2];
++    seen.add(((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2));
++    sum += 0.2126 * r + 0.7152 * g + 0.0722 * b; n++;
++  }
++  return { size: `${img.w}x${img.h}`, colours: seen.size, mean: n ? Math.round(sum / n * 10) / 10 : 0 };
++}
++
++const names = (dir) => readdirSync(dir).filter((x) => /^frame.*\.png$/i.test(x)).sort();
++const sig = (p) => createHash('sha1').update(readFileSync(p)).digest('hex');
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  const a = process.argv.slice(2);
++  const opt = (k) => { const i = a.indexOf(k); return i >= 0 && i + 1 < a.length ? a[i + 1] : null; };
++  const cmd = a[0];
++  if (cmd === 'packhash' && a[1]) {
++    let ph;
++    try { ph = packListHash(readFileSync(resolve(a[1]))); } catch (e) { console.error(`friend-program-read: ${e.message}`); process.exit(2); }
++    console.log(`pack file list hash (${ph.count} files): ${ph.list}`);
++    console.log(`pack content hash: ${ph.content}`);
++    const want = opt('--expect');
++    if (!want) { console.log('NOT COMPARED: no expected hash was given, so this reading is a probe and not the G21 reading (Legal RL-449 (5))'); process.exit(0); }
++    const same = want.trim().toLowerCase() === ph.list;
++    console.log(same ? 'the file-list hash is the one the friend build\'s record names: the packed files match' : `FINDING: the file-list hash differs from the one asked (${want.trim()}): the packed files do not match the friend build, so this reading is void`);
++    process.exit(same ? 0 : 1);
++  } else if (cmd === 'picture' && a[1] && opt('--size')) {
++    const dir = resolve(a[1]), want = opt('--size');
++    if (!existsSync(dir)) { console.error('friend-program-read: no such folder'); process.exit(2); }
++    const all = names(dir);
++    if (all.length < 10) { console.log(`FINDING: only ${all.length} frames`); process.exit(1); }
++    let bad = false;
++    const first = measureFrame(decodePng(readFileSync(join(dir, all[0]))));
++    console.log(`first frame: ${first.size} (asked ${want}), ${first.colours} colours, mean ${first.mean}`);
++    if (first.size !== want) { console.log(`FINDING: the program is not drawing at the size asked (${first.size}, not ${want})`); bad = true; }
++    for (const pc of [30, 50, 60, 70, 90]) {
++      const i = Math.min(all.length - 1, Math.floor(all.length * pc / 100)), m = measureFrame(decodePng(readFileSync(join(dir, all[i]))));
++      console.log(`frame at ${pc}% (number ${i}): ${m.size}, ${m.colours} colours, mean ${m.mean}`);
++      if (m.size !== first.size) { console.log('FINDING: the picture changed size during the recording'); bad = true; }
++    }
++    let clip = null;
++    try { clip = JSON.parse(readFileSync(join(dir, 'clip.json'), 'utf8')); } catch { /* a finding below */ }
++    let distinct = null;
++    if (clip && Number.isInteger(clip.pressedAt) && clip.pressedAt >= 30 && clip.pressedAt <= all.length) distinct = new Set(all.slice(clip.pressedAt - 30, clip.pressedAt).map((x) => sig(join(dir, x)))).size;
++    const w = warningEvidence(clip, distinct);
++    console.log(w.line);
++    process.exit(bad || !w.ok ? 1 : 0);
++  } else { console.error('usage: friend-program-read.mjs packhash <program> [--expect <hash>] | picture <frames folder> --size <WxH>'); process.exit(2); }
++}
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+new file mode 100644
+index 000000000..a1ec074aa
+--- /dev/null
++++ b/tools/first-run/runner-program-read.ps1
+@@ -0,0 +1,157 @@
++# The friend's Windows program, started and played by a fixed key pattern on a GitHub-hosted Windows runner, its frames written by the movie writer (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-449).
++# PowerShell 5.1 or 7. ONLY for .github/workflows/friend-read-windows.yml. It is in no package and no kit that is sent to anyone (tools/first-run/friend-program-read-selftest.mjs holds that), and it is never run on Orb's PC.
++#   runner-program-read.ps1 -Exe <orb-combat-ex.exe> -Out <folder> [-Frames 600] [-Size 1280x720] [-MaxSeconds 3000]
++# What it does, and the only things it does (RL-449):
++#   1. REFUSES unless the runner is GitHub-hosted (RUNNER_ENVIRONMENT = github-hosted, and GITHUB_ACTIONS = true), never a self-hosted runner and never a person's desktop.
++#   2. Starts the program ITSELF (the file it is given, with the movie writer on and a window size), and presses keys only on that process's own window. No other window is touched.
++#   3. The keys are ordinary ones the game takes from a keyboard, from the list below: Enter, Escape, the four arrows, and J K L E Q (the keyboard's own attack, signature and charge keys). Anything else stops it.
++#   4. It writes the frames the movie writer makes into <Out>\frames and nothing else of the picture; the workflow reads them and deletes them. Numbers and the program's own text lines only leave this folder.
++param(
++  [Parameter(Mandatory = $true)][string]$Exe,
++  [Parameter(Mandatory = $true)][string]$Out,
++  [int]$Frames = 600,
++  [string]$Size = '1280x720',
++  [int]$MaxSeconds = 3000
++)
++$ErrorActionPreference = 'Stop'
++$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
++
++if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
++  Write-Host "REFUSED: this is not a GitHub-hosted runner (RUNNER_ENVIRONMENT=$($env:RUNNER_ENVIRONMENT), GITHUB_ACTIONS=$($env:GITHUB_ACTIONS)): no key is pressed on any other screen (Legal RL-449)."
++  exit 3
++}
++if ($Size -notmatch '^\d{3,4}x\d{3,4}$') { throw "the size $Size is not WIDTHxHEIGHT" }
++if (-not (Test-Path -LiteralPath $Exe)) { throw "no program at $Exe" }
++
++Add-Type -TypeDefinition @'
++using System;
++using System.Runtime.InteropServices;
++public static class RunnerRead {
++  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
++  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
++  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
++}
++'@
++
++New-Item -ItemType Directory -Force -Path $Out | Out-Null
++$frames = Join-Path $Out 'frames'
++New-Item -ItemType Directory -Force -Path $frames | Out-Null
++$steps = Join-Path $Out 'steps.txt'
++$started = Get-Date
++function Step([string]$text) {
++  $line = "    step: $text (frame $(Count), second $([int]((Get-Date) - $started).TotalSeconds))"
++  Write-Host $line
++  Add-Content -LiteralPath $steps -Value $line
++}
++function Count { return [System.IO.Directory]::GetFiles($frames, 'frame*.png').Length }
++function Files { $f = [System.IO.Directory]::GetFiles($frames, 'frame*.png'); [Array]::Sort($f); return , $f }
++$md5 = [System.Security.Cryptography.MD5]::Create()
++function Sig([string]$path) { return [System.BitConverter]::ToString($md5.ComputeHash([System.IO.File]::ReadAllBytes($path))) }
++# the newest COMPLETE picture: the one before the last file (the last may still be being written)
++function Newest { $f = Files; if ($f.Length -lt 3) { return '' }; return Sig $f[$f.Length - 2] }
++function Alive { $script:p.Refresh(); return -not $script:p.HasExited }
++function Need-Alive([string]$what) { if (-not (Alive)) { throw "the program closed $what (see game.txt and game-err.txt)" } }
++function Over-Time { return ((Get-Date) - $started).TotalSeconds -gt $MaxSeconds }
++function Focus {
++  $script:p.Refresh()
++  $h = $script:p.MainWindowHandle
++  if ($h -eq [IntPtr]::Zero) { throw 'the program has no window to press a key on' }
++  [void][RunnerRead]::ShowWindow($h, 9)
++  [void][RunnerRead]::SetForegroundWindow($h)
++}
++function Vk([string]$name) { if (-not $KEYS.ContainsKey($name)) { throw "the key $name is not one of the ordinary keys this reading may press" }; return [byte]$KEYS[$name] }
++# wait until n more pictures have been written, so the pattern keeps the game's time however slowly it is drawn
++function Wait-Frames([int]$n) {
++  $to = (Count) + $n
++  while ((Count) -lt $to) { if (-not (Alive)) { return }; if (Over-Time) { throw 'the time limit was reached' }; Start-Sleep -Milliseconds 100 }
++}
++function Key-Down([string]$name) { Focus; [RunnerRead]::keybd_event((Vk $name), 0, 0, [UIntPtr]::Zero) }
++function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), 0, 2, [UIntPtr]::Zero) }
++# a tap lasts two pictures, so the game sees the key down in at least one of its own frames
++function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
++# until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
++function Settle([int]$polls) {
++  $same = 0; $last = ''
++  while ($same -lt $polls) {
++    Need-Alive 'while the screen was settling'
++    if (Over-Time) { return $false }
++    Start-Sleep -Seconds 1
++    $now = ''; if ((Count) -ge 30) { $now = Newest }
++    if ($now -ne '' -and $now -eq $last) { $same++ } else { $same = 0 }
++    $last = $now
++  }
++  return $true
++}
++# press one key and wait for the picture to change; sent again only while the picture has not changed at all, so a key that arrived is never sent twice
++function Key([string]$name, [int]$times) {
++  $before = Newest; $sent = 0
++  while ($sent -lt $times) {
++    Tap $name; $sent++
++    $waited = 0
++    while ($waited -lt 90) {
++      Need-Alive "after the key $name"
++      Start-Sleep -Seconds 1; $waited++
++      if ((Newest) -ne $before) { Step "$name changed the picture (sent $sent time(s))"; return $true }
++    }
++  }
++  Step "$name did NOT change the picture after $sent time(s)"
++  return $false
++}
++function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{}; foreach ($x in $f[($f.Length - 8)..($f.Length - 2)]) { $d[(Sig $x)] = 1 }; return $d.Count -ge 5 }
++# one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
++function Pattern {
++  Tap 'J'; Wait-Frames 20
++  Tap 'J'; Wait-Frames 20
++  Tap 'K'; Wait-Frames 35
++  Tap 'J'; Wait-Frames 20
++  Tap 'L'; Wait-Frames 65
++  Key-Down 'E'; Wait-Frames 90; Key-Up 'E'; Wait-Frames 10
++  Key-Down 'Q'; Key-Down 'RIGHT'; Wait-Frames 76
++  Key-Up 'RIGHT'; Key-Up 'Q'; Wait-Frames 20
++}
++
++$log = Join-Path $Out 'game.txt'; $err = Join-Path $Out 'game-err.txt'
++$userdata = Join-Path $Out 'userdata'
++New-Item -ItemType Directory -Force -Path $userdata | Out-Null
++# the program starts as a first start does (new game folders), with the movie writer on and the window the size asked
++$env:APPDATA = $userdata; $env:LOCALAPPDATA = $userdata
++$args2 = @('--rendering-driver', 'opengl3_angle', '--audio-driver', 'Dummy', '--resolution', $Size, '--write-movie', (Join-Path $frames 'frame.png'), '--fixed-fps', '60')
++$p = Start-Process -FilePath $Exe -ArgumentList $args2 -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
++Write-Host "the program started (process $($p.Id)); the movie writer is asked for ${Size}"
++$exit = 0
++try {
++  if (-not (Settle 8)) { throw 'no screen ever held still: there was no first screen to answer' }
++  $menu = (Count) - 2
++  Step 'the first screen held still (the list of modes)'
++  $said = Select-String -LiteralPath $log -Pattern 'Movie Maker mode enabled' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -First 1
++  Write-Host ("the program's own line: " + $(if ($said) { $said.Line } else { 'none (no "Movie Maker mode enabled" line)' }))
++  if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
++  [void](Settle 5)
++  $warning = (Count) - 2
++  Step 'Against the computer chosen: the setup screen with the flashing warning'
++  if (-not (Key 'UP' 4)) { throw 'the setup screen did not answer' }
++  [void](Settle 3)
++  if (-not (Key 'UP' 3)) { throw 'the setup screen did not answer' }
++  [void](Settle 3)
++  $pressed = Count
++  if (-not (Key 'ENTER' 3)) { throw 'the button under the warning did not answer' }
++  [void](Settle 5)
++  if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
++  while (-not (Moving)) { Need-Alive 'before the match moved'; if (Over-Time) { throw 'the match never moved' }; Start-Sleep -Seconds 1 }
++  $from = Count
++  Step 'the match is moving; the pattern begins'
++  while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }
++  Step 'the match frames are recorded'
++  $clip = [ordered]@{ scenario = 'windows-program-match-1'; reduced = $true; fps = 60; menuFrame = $menu; warningFrame = $warning; pressedAt = $pressed; matchFrom = $from }
++  ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $frames 'clip.json') -Encoding ascii
++} catch {
++  Write-Host "FAILED: $($_.Exception.Message)"
++  $exit = 1
++} finally {
++  # only the process this script started, by its own id
++  try { $p.Refresh(); if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch { }
++}
++$secs = [int]((Get-Date) - $started).TotalSeconds
++$n = Count
++Write-Host "frames written: $n in $secs seconds ($([math]::Round($n / [math]::Max(1, $secs), 2)) a second)"
++exit $exit

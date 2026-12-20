@@ -39,10 +39,10 @@ const fileSha = (p) => {
 };
 
 /** What the record says about the warning, from the reading kit's clip.json (null when there is none). { ok, line }. Pure. */
-export function warningNote(clip) {
+export function warningNote(clip, screen = 'the hidden screen the job started itself') {
   const w = clip && clip.warningFrame, m = clip && clip.matchFrom;
   if (Number.isInteger(w) && Number.isInteger(m) && w >= 0 && w < m) {
-    return { ok: true, line: `the flashing warning came before any fight (frame ${w}; the fight is read from frame ${m}) and "I understand, start" was pressed by script, on the hidden screen the job started itself; player one is played by the script's fixed key pattern, not by a person or the computer` };
+    return { ok: true, line: `the flashing warning came before any fight (frame ${w}; the fight is read from frame ${m}) and "I understand, start" was pressed by script, on ${screen}; player one is played by the script's fixed key pattern, not by a person or the computer` };
   }
   return { ok: false, line: `FINDING (G6): the recording does not show the flashing warning before the fight (warning frame ${Number.isInteger(w) ? w : 'none'}, fight from frame ${Number.isInteger(m) ? m : 'none'})` };
 }
@@ -99,12 +99,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!frames || !program || !commit || !out || !Number.isInteger(asked) || asked <= 0) { console.error('usage: node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench <line>] [--motion <line>] [--clip <file> --kit-record <file>]'); process.exit(2); }
   if (resolve(out) === resolve(frames)) { console.error('desktop-record: --out must not be the frames folder (what is uploaded holds no frame)'); process.exit(2); }
   const clipFile = opt('--clip');
+  const screen = opt('--screen') || undefined;            // Windows runner (RL-449): 'a GitHub-hosted runner's own desktop, which nobody can watch'
+  const sizeArg = opt('--size-arg');                       // the size was asked of the program by its own --resolution argument, so there is no settings file to read
   let warning = null;
-  if (clipFile) { let clip = null; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { /* no clip file: a finding below */ } warning = warningNote(clip); }
+  if (clipFile) { let clip = null; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { /* no clip file: a finding below */ } warning = warningNote(clip, screen); }
   let built = null;
   if (clipFile) { const bytes = readFileSync(program); built = buildLine(packedValue(bytes, 'lock_reduce_flashing'), packedValue(bytes, 'testers_package')); }
   let settings = null;
-  if (clipFile) { let text = ''; try { text = readFileSync(opt('--kit-record'), 'utf8'); } catch { /* no kit record: a finding below */ } settings = settingsFile(text); }
+  if (clipFile && sizeArg) settings = { ok: true, lines: [], line: `The picture's size, ${sizeArg}, was asked of the program by its own command-line argument --resolution; no settings file was put anywhere (Legal RL-326, RL-449).` };
+  else if (clipFile) { let text = ''; try { text = readFileSync(opt('--kit-record'), 'utf8'); } catch { /* no kit record: a finding below */ } settings = settingsFile(text); }
   const r = makeRecord({ frames, program, commit, asked, bench: opt('--bench'), motion: opt('--motion'), note: warning && warning.line, build: built && built.line, settings });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'record.json'), JSON.stringify(r, null, 2) + '\n');

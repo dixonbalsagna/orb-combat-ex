@@ -20,6 +20,7 @@
 //        app), build_info.json with a real commit, README.txt carrying the notice and the AI line, NOTICES.txt carrying the engine's licence, and whether the Reduce flashing lock is
 //        compiled in. It cannot RUN a Windows or macOS build on a Linux runner, and says so in its last line.
 // Exit 0 when all hold, 1 when one does not, 2 on a usage error.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -397,6 +398,26 @@ export function packPaths(bytes) {
   const paths = packFiles(pack).map((f) => f.path);
   if (!paths.length) throw new Error('the pack lists no file');
   return paths;
+}
+
+/** The pack's file-list hash (Legal RL-449 (5), G21): two lines a person can compare between the friend's build record on Orb's PC and a reading on a runner. `list` is the sha256 over every file's path and size, in path order;
+ *  `content` also takes each file's own sha256 (stricter: two builds of one commit may differ in a compiled file and still hold the same list). Accepts an exported program or a .pck, as packPaths does. Throws when the pack cannot be read. */
+export function packListHash(bytes) {
+  let pack = bytes;
+  if (bytes.toString('latin1', 0, 4) !== 'GDPC') {
+    const n = bytes.length;
+    const size = n >= 12 && bytes.toString('latin1', n - 4) === 'GDPC' ? Number(bytes.readBigUInt64LE(n - 12)) : -1;
+    if (!(size >= 64) || size > n - 12) throw new Error('no pack where the program says one is');
+    pack = bytes.subarray(n - 12 - size, n - 12);
+  }
+  const files = packFiles(pack).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  if (!files.length) throw new Error('the pack lists no file');
+  const list = createHash('sha256'), content = createHash('sha256');
+  for (const f of files) {
+    list.update(`${f.path} ${f.size}\n`);
+    content.update(`${f.path} ${f.size} ${createHash('sha256').update(pack.subarray(f.offset, f.offset + f.size)).digest('hex')}\n`);
+  }
+  return { count: files.length, list: list.digest('hex'), content: content.digest('hex') };
 }
 
 /** The presets of an export_presets.cfg text as { name, exclude: [globs] }. */

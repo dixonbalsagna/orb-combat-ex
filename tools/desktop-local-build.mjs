@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
 import { linkTemplates } from './lib/userdata.mjs';
-import { WEBRTC_TEXTS, besideProblems, musicInPack, packPaths, presetsOf } from './desktop-package.mjs';
+import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
@@ -538,6 +538,8 @@ async function main() {
         for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
         step(`${platform}: read from the built program: the ${friendList.rows.length} switches of the friend's list are on and every other trial row off`, back.ok, back.problems.join('; ').slice(0, 300));
         step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
+        // Legal RL-449 (5): the line a flash reading on a CI runner is held against (tools/first-run/friend-program-read.mjs packhash prints the same two lines for its own build; they must be equal)
+        try { const ph = packListHash(bytes); for (const l of [`pack file list hash (${ph.count} files): ${ph.list}`, `pack content hash: ${ph.content}`]) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); } } catch (e) { step(`${platform}: the pack's file-list hash could not be made`, false, e.message); }
       }
       if (!mac) cpSync(bin, join(pkg, program));
       mkdirSync(out, { recursive: true });

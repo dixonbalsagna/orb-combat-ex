@@ -1,0 +1,198 @@
+# The friend's Windows program, read for flashes on a GitHub-hosted Windows runner (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-444, RL-449; gate G21). By hand only (workflow_dispatch), never on push.
+# It exports the Windows program of a commit on main in the friend's state (the committed list, Reduce flashing locked, the testers' menu, no music), reads the switches, the lock and the pack's file-list hash back from the
+# built program, starts the program on the runner's own desktop with the movie writer on, presses past the warning with ordinary keys (tools/first-run/runner-program-read.ps1), plays a fixed key pattern for the frames asked,
+# and has the flash analyser read the frames. Numbers only: the frames are deleted on the runner in the last step, and no frame, clip, still or program is uploaded, logged or cached.
+# The conditions (RL-449), held by tools/first-run/friend-program-read-selftest.mjs: (1) a hosted runner only, tested in the job and by the script, runs-on a hosted label and never self-hosted; (2) no remote desktop, tmate,
+# ssh or VNC step and no frame in a log, an artifact or a cache; (3) the key-pressing script is in no package or kit sent to anyone; (4) the warning's evidence and the picture check are printed as measured values;
+# (5) the printed file-list hash is compared with the friend build's record (the input `expect_pack_hash`), and the record names the runner image and the renderer. WITHOUT that input the run is a probe, not G21.
+name: Friend read, Windows program (numbers only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, branch or tag to read (empty: the commit this workflow was started on); it must be on main'
+        required: false
+        default: ''
+      frames:
+        description: 'Frames of the match to record after the warning, 60 a second (a probe is 600)'
+        required: false
+        default: '600'
+      size:
+        description: 'The picture size, WIDTHxHEIGHT'
+        required: false
+        default: '1280x720'
+      expect_pack_hash:
+        description: "The pack file-list hash of the friend build's record (empty: not compared, so this run is a probe and not the G21 reading)"
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
+
+jobs:
+  read:
+    name: The Windows program, started and read on a hosted Windows runner
+    runs-on: windows-2025
+    timeout-minutes: 300
+    env:
+      FRAMES: ${{ inputs.frames }}
+      SIZE: ${{ inputs.size }}
+      EXPECT: ${{ inputs.expect_pack_hash }}
+    steps:
+      - name: The clock (for the minutes this run used)
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Prove the runner is GitHub-hosted, and the inputs are plain numbers (RL-449 (1))
+        run: |
+          echo "runner environment: ${RUNNER_ENVIRONMENT:-none}; image ${ImageOS:-none} ${ImageVersion:-none}; OS ${RUNNER_OS}"
+          test "${RUNNER_ENVIRONMENT}" = "github-hosted"
+          test "${GITHUB_ACTIONS}" = "true"
+          printf '%s' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
+          printf '%s' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
+          printf '%s' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
+      - name: Refuse a commit that is not on main (RL-262)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
+          echo "the commit ${sha} against main: ${st}"
+          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is read (the compare says '${st}')"; exit 1; fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - name: Install Godot 4.7.2 for Windows and its Windows release template (checksums checked)
+        working-directory: ${{ runner.temp }}
+        env:
+          GODOT_VERSION: 4.7.2-stable
+          GODOT_ZIP_SHA512: 83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993
+          TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+        run: |
+          set -euo pipefail
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          echo "${GODOT_ZIP_SHA512}  godot.zip" | sha512sum -c -
+          7z x -y godot.zip -o"${RUNNER_TEMP}/godot-win" > /dev/null
+          rm godot.zip
+          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          echo "${TEMPLATES_SHA512}  templates.tpz" | sha512sum -c -
+          dest="${APPDATA}/Godot/export_templates/4.7.2.stable"
+          mkdir -p "${dest}"
+          7z e -y templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe -o"${dest}" > /dev/null
+          rm templates.tpz
+          echo "GODOT=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV"
+      - name: The friend's state of this checkout only (list, lock, testers' menu, no music), then what the friend build adds
+        run: |
+          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+          node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
+          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Write build_info.json
+        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: Export the Windows preset (release, Compatibility, x86_64, pack embedded)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/export/windows" "${RUNNER_TEMP}/out"
+          "$GODOT" --headless --path . --export-release "Windows Desktop" "${RUNNER_TEMP}/export/windows/orb-combat-ex.exe"
+          ls -l "${RUNNER_TEMP}/export/windows"
+          sha256sum "${RUNNER_TEMP}/export/windows/orb-combat-ex.exe" | tee "${RUNNER_TEMP}/out/program.sha256"
+      - name: Read the friend's state back from the built program, and its pack file-list hash (RL-449 (5))
+        run: |
+          exe="${RUNNER_TEMP}/export/windows/orb-combat-ex.exe"
+          node tools/friend-state.mjs read "${exe}" | tee "${RUNNER_TEMP}/out/state.txt"
+          code=0
+          node tools/first-run/friend-program-read.mjs packhash "${exe}" ${EXPECT:+--expect "${EXPECT}"} | tee "${RUNNER_TEMP}/out/packhash.txt" || code=$?
+          test "${code}" = "0"
+      - name: The program is started, the warning pressed past by ordinary keys, and the frames written (a hosted runner's own desktop)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
+          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 16000 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The recording moves (different pictures, and a scene that changes), and the picture check as measured values (RL-449 (4))
+        if: ${{ !cancelled() }}
+        run: |
+          frames="${RUNNER_TEMP}/read/frames"
+          test -d "${frames}"
+          cat "${frames}/clip.json" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          grep -m1 -E 'Movie Maker|OpenGL API|ANGLE|Direct3D' "${RUNNER_TEMP}/read/game.txt" | tee -a "${RUNNER_TEMP}/out/run.txt" || true
+          echo "frames: $(find "${frames}" -name 'frame*.png' | wc -l)" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          code=0
+          node tools/flash/motion.mjs "${frames}" | tee -a "${RUNNER_TEMP}/out/run.txt" || code=$?
+          test "${code}" = "0"
+          node tools/first-run/friend-program-read.mjs picture "${frames}" --size "${SIZE}" | tee -a "${RUNNER_TEMP}/out/run.txt"
+      - name: The analyser reads the frames (the whole recording, the warning and cards included)
+        if: ${{ !cancelled() }}
+        run: |
+          start=$(date +%s)
+          code=0
+          node tools/flash/analyse-frames.js "${RUNNER_TEMP}/read/frames" --scale 1 --json "${RUNNER_TEMP}/out/analysis.json" > "${RUNNER_TEMP}/out/analysis.txt" 2>&1 || code=$?
+          cat "${RUNNER_TEMP}/out/analysis.txt"
+          echo "the analyser ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          # 0: no failure found. 1: a reading that is not PASS (a result, not a broken method). Anything else: the method failed.
+          test "${code}" = "0" || test "${code}" = "1"
+          test -s "${RUNNER_TEMP}/out/analysis.json"
+          if [ "${code}" = "1" ]; then echo "::warning::the reading of this program's own match is NOT PASS: see the summary"; fi
+          node tools/flash/events.mjs "${RUNNER_TEMP}/out/analysis.json" | tee "${RUNNER_TEMP}/out/where.txt"
+      - name: The record (the numbers, the runner image and the renderer; no frame)
+        if: ${{ !cancelled() }}
+        run: |
+          frames="${RUNNER_TEMP}/read/frames"
+          renderer=$(grep -m1 -iE 'OpenGL API|Direct3D|ANGLE' "${RUNNER_TEMP}/read/game.txt" || echo 'the program printed no renderer line')
+          node tools/clips/desktop-record.mjs --frames "${frames}" --program "${RUNNER_TEMP}/export/windows/orb-combat-ex.exe" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/out/record" --clip "${frames}/clip.json" --size-arg "${SIZE}" --screen "a GitHub-hosted Windows runner's own desktop, which nobody can watch" --motion "$(grep -m1 -iE 'moving|still' "${RUNNER_TEMP}/out/run.txt" || echo 'see run.txt')" | tee "${RUNNER_TEMP}/out/record.txt" || true
+          echo "runner: ${RUNNER_ENVIRONMENT}, image ${ImageOS} ${ImageVersion}; renderer: ${renderer}" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          test -s "${RUNNER_TEMP}/out/record/record.json"
+      - name: Every frame is deleted on the runner (RL-449 (2))
+        if: always()
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/read/frames"
+          test ! -e "${RUNNER_TEMP}/read/frames"
+          echo "no frame is left on the runner"
+      - name: Summary, and the minutes this run used
+        if: always()
+        run: |
+          mins=$(( ( $(date +%s) - JOB_STARTED ) / 60 ))
+          {
+            echo '### Friend read, Windows program (numbers only)'
+            echo
+            if [ -z "${EXPECT}" ]; then echo '- **A PROBE, not the G21 reading:** no expected pack hash was given, so the packed files were not compared with the friend build.'; fi
+            echo "- commit $(git rev-parse --short HEAD), ${FRAMES} frames of a match at ${SIZE}, Reduce flashing locked, the friend's list"
+            echo "- runner: ${RUNNER_ENVIRONMENT:-none}, image ${ImageOS:-none} ${ImageVersion:-none}"
+            echo "- program sha256: $(cut -d' ' -f1 "${RUNNER_TEMP}/out/program.sha256" 2>/dev/null || echo 'not built')"
+            echo "- minutes this job used (wall clock, to this step): about ${mins}"
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/out/packhash.txt" "${RUNNER_TEMP}/out/state.txt" "${RUNNER_TEMP}/read/steps.txt" "${RUNNER_TEMP}/out/run.txt" 2>/dev/null || true
+            echo
+            cat "${RUNNER_TEMP}/out/analysis.txt" 2>/dev/null || echo 'the analyser did not run'
+            echo
+            cat "${RUNNER_TEMP}/out/where.txt" 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md" > /dev/null || true
+          cp "${RUNNER_TEMP}/read/game.txt" "${RUNNER_TEMP}/out/game.txt" 2>/dev/null || true
+          cp "${RUNNER_TEMP}/read/steps.txt" "${RUNNER_TEMP}/out/steps.txt" 2>/dev/null || true
+      - name: Keep the numbers and the program's own lines (one day; no frame, still, clip or program)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: friend-read-windows
+          path: |
+            ${{ runner.temp }}/out/summary.md
+            ${{ runner.temp }}/out/run.txt
+            ${{ runner.temp }}/out/analysis.txt
+            ${{ runner.temp }}/out/where.txt
+            ${{ runner.temp }}/out/packhash.txt
+            ${{ runner.temp }}/out/state.txt
+            ${{ runner.temp }}/out/steps.txt
+            ${{ runner.temp }}/out/game.txt
+            ${{ runner.temp }}/out/record/record.json
+            ${{ runner.temp }}/out/record/record.md
+          retention-days: 1
+          if-no-files-found: warn

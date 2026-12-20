@@ -1,0 +1,157 @@
+# The friend's Windows program, started and played by a fixed key pattern on a GitHub-hosted Windows runner, its frames written by the movie writer (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-449).
+# PowerShell 5.1 or 7. ONLY for .github/workflows/friend-read-windows.yml. It is in no package and no kit that is sent to anyone (tools/first-run/friend-program-read-selftest.mjs holds that), and it is never run on Orb's PC.
+#   runner-program-read.ps1 -Exe <orb-combat-ex.exe> -Out <folder> [-Frames 600] [-Size 1280x720] [-MaxSeconds 3000]
+# What it does, and the only things it does (RL-449):
+#   1. REFUSES unless the runner is GitHub-hosted (RUNNER_ENVIRONMENT = github-hosted, and GITHUB_ACTIONS = true), never a self-hosted runner and never a person's desktop.
+#   2. Starts the program ITSELF (the file it is given, with the movie writer on and a window size), and presses keys only on that process's own window. No other window is touched.
+#   3. The keys are ordinary ones the game takes from a keyboard, from the list below: Enter, Escape, the four arrows, and J K L E Q (the keyboard's own attack, signature and charge keys). Anything else stops it.
+#   4. It writes the frames the movie writer makes into <Out>\frames and nothing else of the picture; the workflow reads them and deletes them. Numbers and the program's own text lines only leave this folder.
+param(
+  [Parameter(Mandatory = $true)][string]$Exe,
+  [Parameter(Mandatory = $true)][string]$Out,
+  [int]$Frames = 600,
+  [string]$Size = '1280x720',
+  [int]$MaxSeconds = 3000
+)
+$ErrorActionPreference = 'Stop'
+$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
+
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
+  Write-Host "REFUSED: this is not a GitHub-hosted runner (RUNNER_ENVIRONMENT=$($env:RUNNER_ENVIRONMENT), GITHUB_ACTIONS=$($env:GITHUB_ACTIONS)): no key is pressed on any other screen (Legal RL-449)."
+  exit 3
+}
+if ($Size -notmatch '^\d{3,4}x\d{3,4}$') { throw "the size $Size is not WIDTHxHEIGHT" }
+if (-not (Test-Path -LiteralPath $Exe)) { throw "no program at $Exe" }
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class RunnerRead {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+}
+'@
+
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+$frames = Join-Path $Out 'frames'
+New-Item -ItemType Directory -Force -Path $frames | Out-Null
+$steps = Join-Path $Out 'steps.txt'
+$started = Get-Date
+function Step([string]$text) {
+  $line = "    step: $text (frame $(Count), second $([int]((Get-Date) - $started).TotalSeconds))"
+  Write-Host $line
+  Add-Content -LiteralPath $steps -Value $line
+}
+function Count { return [System.IO.Directory]::GetFiles($frames, 'frame*.png').Length }
+function Files { $f = [System.IO.Directory]::GetFiles($frames, 'frame*.png'); [Array]::Sort($f); return , $f }
+$md5 = [System.Security.Cryptography.MD5]::Create()
+function Sig([string]$path) { return [System.BitConverter]::ToString($md5.ComputeHash([System.IO.File]::ReadAllBytes($path))) }
+# the newest COMPLETE picture: the one before the last file (the last may still be being written)
+function Newest { $f = Files; if ($f.Length -lt 3) { return '' }; return Sig $f[$f.Length - 2] }
+function Alive { $script:p.Refresh(); return -not $script:p.HasExited }
+function Need-Alive([string]$what) { if (-not (Alive)) { throw "the program closed $what (see game.txt and game-err.txt)" } }
+function Over-Time { return ((Get-Date) - $started).TotalSeconds -gt $MaxSeconds }
+function Focus {
+  $script:p.Refresh()
+  $h = $script:p.MainWindowHandle
+  if ($h -eq [IntPtr]::Zero) { throw 'the program has no window to press a key on' }
+  [void][RunnerRead]::ShowWindow($h, 9)
+  [void][RunnerRead]::SetForegroundWindow($h)
+}
+function Vk([string]$name) { if (-not $KEYS.ContainsKey($name)) { throw "the key $name is not one of the ordinary keys this reading may press" }; return [byte]$KEYS[$name] }
+# wait until n more pictures have been written, so the pattern keeps the game's time however slowly it is drawn
+function Wait-Frames([int]$n) {
+  $to = (Count) + $n
+  while ((Count) -lt $to) { if (-not (Alive)) { return }; if (Over-Time) { throw 'the time limit was reached' }; Start-Sleep -Milliseconds 100 }
+}
+function Key-Down([string]$name) { Focus; [RunnerRead]::keybd_event((Vk $name), 0, 0, [UIntPtr]::Zero) }
+function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), 0, 2, [UIntPtr]::Zero) }
+# a tap lasts two pictures, so the game sees the key down in at least one of its own frames
+function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
+# until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
+function Settle([int]$polls) {
+  $same = 0; $last = ''
+  while ($same -lt $polls) {
+    Need-Alive 'while the screen was settling'
+    if (Over-Time) { return $false }
+    Start-Sleep -Seconds 1
+    $now = ''; if ((Count) -ge 30) { $now = Newest }
+    if ($now -ne '' -and $now -eq $last) { $same++ } else { $same = 0 }
+    $last = $now
+  }
+  return $true
+}
+# press one key and wait for the picture to change; sent again only while the picture has not changed at all, so a key that arrived is never sent twice
+function Key([string]$name, [int]$times) {
+  $before = Newest; $sent = 0
+  while ($sent -lt $times) {
+    Tap $name; $sent++
+    $waited = 0
+    while ($waited -lt 90) {
+      Need-Alive "after the key $name"
+      Start-Sleep -Seconds 1; $waited++
+      if ((Newest) -ne $before) { Step "$name changed the picture (sent $sent time(s))"; return $true }
+    }
+  }
+  Step "$name did NOT change the picture after $sent time(s)"
+  return $false
+}
+function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{}; foreach ($x in $f[($f.Length - 8)..($f.Length - 2)]) { $d[(Sig $x)] = 1 }; return $d.Count -ge 5 }
+# one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
+function Pattern {
+  Tap 'J'; Wait-Frames 20
+  Tap 'J'; Wait-Frames 20
+  Tap 'K'; Wait-Frames 35
+  Tap 'J'; Wait-Frames 20
+  Tap 'L'; Wait-Frames 65
+  Key-Down 'E'; Wait-Frames 90; Key-Up 'E'; Wait-Frames 10
+  Key-Down 'Q'; Key-Down 'RIGHT'; Wait-Frames 76
+  Key-Up 'RIGHT'; Key-Up 'Q'; Wait-Frames 20
+}
+
+$log = Join-Path $Out 'game.txt'; $err = Join-Path $Out 'game-err.txt'
+$userdata = Join-Path $Out 'userdata'
+New-Item -ItemType Directory -Force -Path $userdata | Out-Null
+# the program starts as a first start does (new game folders), with the movie writer on and the window the size asked
+$env:APPDATA = $userdata; $env:LOCALAPPDATA = $userdata
+$args2 = @('--rendering-driver', 'opengl3_angle', '--audio-driver', 'Dummy', '--resolution', $Size, '--write-movie', (Join-Path $frames 'frame.png'), '--fixed-fps', '60')
+$p = Start-Process -FilePath $Exe -ArgumentList $args2 -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+Write-Host "the program started (process $($p.Id)); the movie writer is asked for ${Size}"
+$exit = 0
+try {
+  if (-not (Settle 8)) { throw 'no screen ever held still: there was no first screen to answer' }
+  $menu = (Count) - 2
+  Step 'the first screen held still (the list of modes)'
+  $said = Select-String -LiteralPath $log -Pattern 'Movie Maker mode enabled' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -First 1
+  Write-Host ("the program's own line: " + $(if ($said) { $said.Line } else { 'none (no "Movie Maker mode enabled" line)' }))
+  if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
+  [void](Settle 5)
+  $warning = (Count) - 2
+  Step 'Against the computer chosen: the setup screen with the flashing warning'
+  if (-not (Key 'UP' 4)) { throw 'the setup screen did not answer' }
+  [void](Settle 3)
+  if (-not (Key 'UP' 3)) { throw 'the setup screen did not answer' }
+  [void](Settle 3)
+  $pressed = Count
+  if (-not (Key 'ENTER' 3)) { throw 'the button under the warning did not answer' }
+  [void](Settle 5)
+  if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
+  while (-not (Moving)) { Need-Alive 'before the match moved'; if (Over-Time) { throw 'the match never moved' }; Start-Sleep -Seconds 1 }
+  $from = Count
+  Step 'the match is moving; the pattern begins'
+  while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }
+  Step 'the match frames are recorded'
+  $clip = [ordered]@{ scenario = 'windows-program-match-1'; reduced = $true; fps = 60; menuFrame = $menu; warningFrame = $warning; pressedAt = $pressed; matchFrom = $from }
+  ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $frames 'clip.json') -Encoding ascii
+} catch {
+  Write-Host "FAILED: $($_.Exception.Message)"
+  $exit = 1
+} finally {
+  # only the process this script started, by its own id
+  try { $p.Refresh(); if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch { }
+}
+$secs = [int]((Get-Date) - $started).TotalSeconds
+$n = Count
+Write-Host "frames written: $n in $secs seconds ($([math]::Round($n / [math]::Max(1, $secs), 2)) a second)"
+exit $exit

@@ -85,6 +85,8 @@ jobs:
         run: node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.mjs
       - name: Desktop capture self-test (the record only, nothing else is written or uploaded)
         run: node tools/clips/desktop-record-selftest.mjs
+      - name: 'Friend''s program reading self-test (hosted runner only, keys held to a short list, no frame kept, pack hash: Legal RL-449)'
+        run: node tools/first-run/friend-program-read-selftest.mjs
       # The sim must use its own math, random numbers and clock, never the engine's (docs/tools/determinism-lint.md): a bare sin, cos, atan2, PI, TAU, randf or clock under sim/ fails the job.
       - name: Determinism lint self-test
         run: node tools/lint-determinism-selftest.mjs

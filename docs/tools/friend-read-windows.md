@@ -1,0 +1,21 @@
+# The friend's Windows program, read for flashes on a hosted runner (Tools, 2026-12-20)
+
+Step 1 of `friend-part2-plan.md`; gate G21 for a Windows copy (Legal RL-444, RL-449). **Built and self-tested, not yet run:** nobody has started this workflow, and the key script has never met a window (it is written from the Windows calls' documentation and parsed, not run, because no session opens a game window on Orb's PC).
+
+**Run:** GitHub, Actions, **Friend read, Windows program (numbers only)**, Run workflow (by hand only). Inputs: `ref` (a commit on main), `frames` (600 is a probe), `size` (1280x720), `expect_pack_hash` (the friend build's record's file-list hash; empty means **a probe, not G21**).
+
+**What it does** (`.github/workflows/friend-read-windows.yml`, one job on `windows-2025`): proves the runner is GitHub-hosted; refuses a commit not on main; installs Godot 4.7.2 and the Windows release template by checksum; puts a checkout in the friend's state (`friend-state.mjs apply`, version fields, routes check); exports "Windows Desktop"; reads the friend's switches, the lock and no-music back from the built program; prints the pack's **file-list hash** and compares it with `expect_pack_hash`; starts the program on the runner's own desktop (ANGLE over software Direct3D, the movie writer on, the size asked, no sound) with `tools/first-run/runner-program-read.ps1`, which presses past the warning with ordinary keys and plays a fixed key pattern for `frames` frames; checks the recording moves; prints the picture check; has the analyser read the frames; writes the record; **deletes every frame**; keeps numbers and the program's own text lines for one day.
+
+**The conditions, held by `node tools/first-run/friend-program-read-selftest.mjs` (in CI's data job):**
+
+| RL-449 | Held how |
+| :--- | :--- |
+| (1) hosted only | the job tests `RUNNER_ENVIRONMENT = github-hosted` before building; the script refuses (exit 3) otherwise; the one `runs-on` is `windows-2025` |
+| (2) no remote desktop, no frame kept | no tmate, ssh, VNC, RDP, tunnel or cache step; the upload list names only `out/*.txt`, `.md`, `.json` (no frames folder, picture, clip, sound or program); the frames are deleted in an `always()` step that checks they are gone; no log line prints a picture |
+| (3) the key script is in no package or kit | the keys are a fixed table (Enter, Escape, the four arrows, J K L E Q); the script stops only its own process by id, uses no SendKeys, taskkill or other window; no package manifest holds it and a package carrying it is refused; only the workflow and its own files name it, and only the first-run click (Orb's own build) names `window.ps1` |
+| (4) warning and picture check as measured values | `friend-program-read.mjs picture` prints the first frame's size against the size asked, size, colours and brightness at five points, and the warning evidence: list-of-modes frame, warning frame, press frame, match-from frame, how long the warning stood, and that the last 30 frames before the press were still |
+| (5) the packed files match the friend build | `packListHash` (in `desktop-package.mjs`) gives a file-list hash and a content hash; the friend build's record prints the same two lines for each program; the workflow compares the list hash and says **NOT COMPARED, a probe** without it. The record names the runner image, the renderer and the program's checksum |
+
+**What it is not.** It is a reading of the pictures the program draws under software Direct3D, not of a graphics card's; it plays a fixed key pattern and so cannot pose the worst-case scenes (those are read on the web export, `friend-copy-plan.md`); the **replay comparison** of `linux-picture-check.md` (the same match drawn by the browser build, compared tile by tile) is still a design, so the picture check is the measured values above and **a reading cannot count as G21 until that comparison exists or Legal accepts the values**. The program is exported on the runner, not the shipped file: "the packed files match" is the printed hash against the friend build's record, and the exe's own bytes are not compared.
+
+**Minutes:** a public repository's standard hosted runners are free. The summary prints the minutes the job took.
