@@ -20,7 +20,7 @@ _Live page. Last built from status.json for **2026-12-20**. It is rebuilt every 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Main is the game Orb plays | 77 | 12 | 5 | 12 | 48 | 55M | 2 to 4 |
 | A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 5 | 1 | 19 | 16 | 34M | 2 to 4 |
-| NP | The next pre-alpha playable (Orb's list of 20 December) | 8 | 0 | 8 | 0 | 0 | not sized | no date |
+| NP | The next pre-alpha playable (Orb's list of 20 December) | 16 | 1 | 9 | 6 | 0 | not sized | no date |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 16 | 2 | 1 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -521,12 +521,15 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 | NP-06 | must pass | QA: over many scripted hits, no enemy struck in the air drops straight down. Waits on: Game Design's ruling; walls in flight. |
 | NP-07 | must pass | QA: both players fire beams and charge-up attacks in Pile-On on a pad, and they hit the enemies. Waits on: Game Design's ruling. |
 | NP-08 | must pass | QA: host and join a big planet: both reach the match, and the wait is timed. Waits on: World and Performance; the world-generation work in flight. |
+| NP-Q1 | must pass | QA's smoke pass on the built copy finds nothing that stops play. |
+| NP-Q2 | must pass | Every visible change has passed its look gate (side by side with the reference). |
+| NP-Q3 | must pass | Orb and Orb 2 play a full run over the LAN and one online, and call it good. Before the friend gets it: every row of docs/legal/friend-copy-checklist.md. |
 
 **Decisions still open that this milestone needs**
 
 _None open that this milestone needs._
 
-**Added since the path, outside the register** (8 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+**Added since the path, outside the register** (16 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
@@ -538,6 +541,14 @@ _None open that this milestone needs._
 | ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-09 | world; netcode | Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records. | reported | docs/world/pending/ (parked, none on main at d78fe06ab) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-10 | rendering | Rubble colour and the layers in craters. | reported | docs/rendering/pending/rubble-colour, crater-bands (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-11 | rendering; vfx | See-through buildings and the collapse. | reported | docs/rendering/pending/see-through (needs a re-cut), docs/vfx/pending/collapse-debris (look gate owed) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-12 | rendering; encounter | Fallen pictures hanging or sunk after a course turn (item 15), with the arc. | not started | docs/director/fallen-midair-2026-12-19.md; docs/director/pending/fallen-air-row (guard row only) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-13 | simulation; encounter, world, netcode, tools | The walls stack: buildings collide (ADR 0015). Also ADD-A3-03. | reported | docs/sim/pending/walls, docs/director/pending/walls-*, docs/world/pending/walls-*, docs/net/pending/walls-*, docs/tools/pending/walls-* (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | reported | docs/controls/pending/w13-target-clicks, w14-escape-retire; docs/ui/pending/target-clicks-ui, partner-view (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-15 | vfx; ui | The aura card (with NP-02). | reported | docs/vfx/pending/aura-choice (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-16 | tools; netcode, legal | The friend's Mac copy and its checklist. | briefed | docs/legal/friend-copy-checklist.md (RL-424); Tools' plans d8ced8943, aaa227cdd | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 
 ## A3. The fight's new rules, and LAN inside the game
 

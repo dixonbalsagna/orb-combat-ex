@@ -1031,6 +1031,86 @@
       "ref": "docs/ep/vision.md (Orb, 18 December); ADR 0014",
       "source": "Orb, 18 December",
       "note": "Out of the fights themselves by Orb's word; not part of the candidate."
+    },
+    {
+      "id": "ADD-NP-09",
+      "milestone": "NP",
+      "owner": "world; netcode",
+      "what": "Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records.",
+      "status": "reported",
+      "ref": "docs/world/pending/ (parked, none on main at d78fe06ab)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-10",
+      "milestone": "NP",
+      "owner": "rendering",
+      "what": "Rubble colour and the layers in craters.",
+      "status": "reported",
+      "ref": "docs/rendering/pending/rubble-colour, crater-bands (parked)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-11",
+      "milestone": "NP",
+      "owner": "rendering; vfx",
+      "what": "See-through buildings and the collapse.",
+      "status": "reported",
+      "ref": "docs/rendering/pending/see-through (needs a re-cut), docs/vfx/pending/collapse-debris (look gate owed)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-12",
+      "milestone": "NP",
+      "owner": "rendering; encounter",
+      "what": "Fallen pictures hanging or sunk after a course turn (item 15), with the arc.",
+      "status": "not started",
+      "ref": "docs/director/fallen-midair-2026-12-19.md; docs/director/pending/fallen-air-row (guard row only)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-13",
+      "milestone": "NP",
+      "owner": "simulation; encounter, world, netcode, tools",
+      "what": "The walls stack: buildings collide (ADR 0015). Also ADD-A3-03.",
+      "status": "reported",
+      "ref": "docs/sim/pending/walls, docs/director/pending/walls-*, docs/world/pending/walls-*, docs/net/pending/walls-*, docs/tools/pending/walls-* (parked)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-14",
+      "milestone": "NP",
+      "owner": "controls; ui, netcode",
+      "what": "Stick clicks for targets, the D-pad taunts and Up, and Escape retired.",
+      "status": "reported",
+      "ref": "docs/controls/pending/w13-target-clicks, w14-escape-retire; docs/ui/pending/target-clicks-ui, partner-view (parked)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-15",
+      "milestone": "NP",
+      "owner": "vfx; ui",
+      "what": "The aura card (with NP-02).",
+      "status": "reported",
+      "ref": "docs/vfx/pending/aura-choice (parked)",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-16",
+      "milestone": "NP",
+      "owner": "tools; netcode, legal",
+      "what": "The friend's Mac copy and its checklist.",
+      "status": "briefed",
+      "ref": "docs/legal/friend-copy-checklist.md (RL-424); Tools' plans d8ced8943, aaa227cdd",
+      "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
     }
   ],
   "switchRows": [

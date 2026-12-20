@@ -33,6 +33,7 @@ No Godot, no browser, no dependencies: Node only.
 
 - `a2-row-mapping-draft.md`: A2 rows against commits, ruled by the EP.
 - `a2-sprint-proposed.diff`: the first draft of section 2a for the A2 sprint page, since applied; the section on that page is the current one.
+- `np-status.md`: **the next pre-alpha copy on one page, for Orb** (landed, parked, in progress, not started, the bar). Updated at each check-in.
 - `path-to-alpha-2026-12-13.md`: one page, what stands between main and a friend holding the alpha, split by who can do it.
 - `parks-to-clear.txt`: parked folders proved landed, one path a line, for the EP to archive.
 - `pending-parks-2026-12-11.md`: every entry under docs/*/pending against main (landed with its commit, live, partly, stale, notes), for the EP, who clears the folders.

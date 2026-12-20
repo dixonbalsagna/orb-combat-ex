@@ -121,7 +121,10 @@ export const MILESTONES = [
         "NP-08",
         "must pass",
         "QA: host and join a big planet: both reach the match, and the wait is timed. Waits on: World and Performance; the world-generation work in flight."
-      ]
+      ],
+      ["NP-Q1","must pass","QA's smoke pass on the built copy finds nothing that stops play."],
+      ["NP-Q2","must pass","Every visible change has passed its look gate (side by side with the reference)."],
+      ["NP-Q3","must pass","Orb and Orb 2 play a full run over the LAN and one online, and call it good. Before the friend gets it: every row of docs/legal/friend-copy-checklist.md."]
     ]
   },
   {
