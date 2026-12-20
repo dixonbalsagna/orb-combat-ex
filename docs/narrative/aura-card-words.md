@@ -23,6 +23,18 @@ Narrative, 2026-12-20, on the EP's brief. Read from `docs/ui/pending/aura-step/`
 
 Your aura; Your aura: {look}; Random; Done; Cancel; Pattern; Saved looks; Fighter's own; Plasma waves; Cloud and rain; Gold.
 
-## One choice for the EP
+## One name per look
 
-The energy toy, where Orb tried these, calls them Filaments, Azure, Viridian, Violet and Anomaly, some with a rarity. If they're meant to be found and collected later, the fancier names earn their place and can stay. For a first card that's only picking a look, I'd use the everyday words.
+The EP's call, 2026-12-20: the card takes the everyday words. Its patterns and colors are the starter set everyone has. The fancier names stay for the rarer looks players collect later (Game Design §11's tiers), which get named when they're built.
+
+**For whoever next touches the energy toy's catalogue** (`prototype/energy-toy/`), so each look has one name:
+
+| In the toy | Change to |
+| :--- | :--- |
+| Ready-made look "Blue jump-sparks" | Sparks |
+| Ready-made look "Golden cloud, green atom rain" | Cloud and rain |
+| Ready-made look "Black plasma waves" | Plasma waves |
+| Orb's saved first find (`recipes/orb-first-find-2026-11-27.json`, card pattern `orb_first_find`) | Strands |
+| Color sets Azure, Viridian, Violet, Anomaly | Blue, Green, Purple, Neon |
+
+The toy also has single shapes called "Sparks" and "Filaments", and a finish and a ready-made look with "Neon" in their names. The shape "Sparks" can share the card's word, and "Filaments" the shape isn't the card's "Strands" look. "Neon" would then mean two things in the toy, so its finish "Neon outline" may want another word there.
