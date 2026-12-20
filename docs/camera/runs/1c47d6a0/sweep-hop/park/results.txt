@@ -1,0 +1,42 @@
+sweep-hop on 1c47d6a07 (camera unchanged at 955eaed1a). Orb's state: node tools/orb-state.mjs (44 keys of 41 rows).
+
+== bisect: gate 1000 alone (a scratch copy of pile_calm_check with a --g1000 flag), trial rows switched to their 'from' values ==
+all [none] G1000 zoom turns [443, 1205, 1364, 1388] max10 3 zmax 1.062 gives 4 | pcc_g: FAILED
+newoff [swing_line,ground_depth,ground_cracks,streets_laid,ground_scars,pile_on_teaching,pile_on_tips,rest_lens,plain_fight,down_grace,crater_cut_only] G1000 zoom turns [430, 1111, 1129, 2339] max10 2 zmax 1.020 gives 4 | pcc_g: passed
+A [swing_line,ground_depth,ground_cracks,streets_laid,ground_scars,pile_on_teaching] G1000 zoom turns [443, 1205, 1364, 1388] max10 3 zmax 1.062 gives 4 | pcc_g: FAILED
+B [pile_on_tips,rest_lens,plain_fight,down_grace,crater_cut_only] G1000 zoom turns [430, 1111, 1129, 2339] max10 2 zmax 1.020 gives 4 | pcc_g: passed
+tips [pile_on_tips] G1000 zoom turns [443, 1205, 1364, 1388] max10 3 zmax 1.062 gives 4 | pcc_g: FAILED
+lens [rest_lens] G1000 zoom turns [443, 1205, 1364, 1388] max10 3 zmax 1.062 gives 4 | pcc_g: FAILED
+plain [plain_fight] G1000 zoom turns [430, 926, 1193] max10 2 zmax 1.026 gives 4 | pcc_g: passed
+grace [down_grace] G1000 zoom turns [443, 1205, 1364, 1388] max10 3 zmax 1.062 gives 4 | pcc_g: FAILED
+craters [crater_cut_only] G1000 zoom turns [443, 1205] max10 1 zmax 1.062 gives 3 | pcc_g: passed
+
+== the trace, all rows on (every 6th tick): z the log zoom; goal the calm goal's; sweep whether calm-sweep's cap binds; h the player's height over the ground, body heights ==
+TR t 1170 z -0.0408 vz 0.000 zema -0.000 goal -0.0408 pos -0.0408 zin 0 sweep false h 4.6 vy 0 state free launched -100000 gives 2
+TR t 1176 z -0.0376 vz -0.005 zema 0.012 goal -0.1116 pos -0.0476 zin 0 sweep true h 7.4 vy 0 state free launched -100000 gives 3
+TR t 1182 z -0.0497 vz -0.138 zema -0.033 goal -0.0408 pos -0.0654 zin 0 sweep false h 7.4 vy 0 state free launched -100000 gives 3
+TR t 1188 z -0.0635 vz -0.122 zema -0.067 goal -0.0408 pos -0.0726 zin 0 sweep false h 7.3 vy 0 state free launched -100000 gives 3
+TR t 1194 z -0.0688 vz 0.014 zema -0.061 goal -0.0408 pos -0.0698 zin 0 sweep false h 5.9 vy 0 state free launched -100000 gives 3
+TR t 1200 z -0.0582 vz 0.124 zema -0.005 goal -0.0408 pos -0.0582 zin 0 sweep false h 5.4 vy 0 state free launched -100000 gives 3
+TR t 1206 z -0.0490 vz 0.069 zema 0.026 goal -0.0408 pos -0.0490 zin 0 sweep false h 5.4 vy 0 state free launched -100000 gives 3
+TR t 1362 z -0.0409 vz 0.001 zema 0.001 goal -0.0408 pos -0.0409 zin 0 sweep false h 2.2 vy 0 state free launched -100000 gives 3
+TR t 1368 z -0.0575 vz -0.128 zema -0.053 goal -0.0408 pos -0.0575 zin 0 sweep false h 1.6 vy 0 state free launched -100000 gives 4
+TR t 1374 z -0.0645 vz -0.028 zema -0.058 goal -0.0408 pos -0.0645 zin 0 sweep false h 1.6 vy 0 state free launched -100000 gives 4
+TR t 1380 z -0.0615 vz 0.072 zema -0.028 goal -0.0408 pos -0.0615 zin 0 sweep false h 1.8 vy 0 state free launched -100000 gives 4
+TR t 1386 z -0.0520 vz 0.086 zema 0.013 goal -0.0408 pos -0.0520 zin 0 sweep false h 2.2 vy 0 state free launched -100000 gives 4
+TR t 1392 z -0.0460 vz 0.044 zema 0.028 goal -0.0408 pos -0.0460 zin 0 sweep false h 2.2 vy 0 state free launched -100000 gives 4
+TR t 1398 z -0.0431 vz 0.020 zema 0.028 goal -0.0408 pos -0.0431 zin 0 sweep false h 2.2 vy 0 state free launched -100000 gives 4
+
+== the fix's rise smoothing tried on gate 1000 ==
+tau0.25 G1000 zoom turns [443, 1175, 1193] max10 2 zmax 1.016 gives 2 | pcc_g: passed
+tau0.35 G1000 zoom turns [443, 1175, 1193] max10 2 zmax 1.016 gives 2 | pcc_g: passed
+
+== pile_calm_check whole, on 1c47d6a07 with the patch ==
+ci_pcc_o exit 0 pile_calm_check: 84 checks passed 18:58
+ok    gate 1000: zoom: at most 2% in a second, at most 2 turns in any 10 s (where it gave way to keep a body at the edge, 2 times: at most 2% in a second)
+ok    sweep: after a dash dive into a town (landed at tick 708), the picture went up or down faster than 2.0 heights a second on 5 ticks, against 20 with the switch off (at most 50% of them; the fastest 2.58 and 3.86); he was drawn at least 0.049 of the height
+ok    sweep, off: with the switch off the governor never acted
+ci_pcc_m exit 0 pile_calm_check: 84 checks passed 19:13
+ok    gate 1000: zoom: at most 2% in a second, at most 2 turns in any 10 s (where it gave way to keep a body at the edge, 2 times: at most 2% in a second)
+ok    sweep: after a dash dive into a town (landed at tick 716), the picture went up or down faster than 2.0 heights a second on 11 ticks, against 23 with the switch off (at most 50% of them; the fastest 2.31 and 4.53); he was drawn at least 0.049 of the heigh
+ok    sweep, off: with the switch off the governor never acted

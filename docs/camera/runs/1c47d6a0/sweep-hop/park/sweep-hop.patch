@@ -1,0 +1,14 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 3b29861..9674c6c 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -663,7 +663,8 @@ const POC_FOCUS_EASE: bool = true     # ... whether a jump of the goal (to a new
+ const POC_SWEEP_V: float = 1.5        # ... the fastest the ground may cross the picture up or down, screen heights a second
+ const POC_SWEEP_R: float = 0.048      # ... he is never drawn smaller than this for it, of the height (35 px at 720p; the halves' own sweep rule's floor)
+ const POC_SWEEP_LOW: float = 20.0     # ... only within this many body heights of the ground or the sea (higher up there is little to sweep)
+-const POC_SWEEP_TAU_UP: float = 0.15  # ... his speed up or down smoothed over this as it rises, s ...
++const POC_SWEEP_TAU_UP: float = 0.25  # ... his speed up or down smoothed over this as it rises, s (0.25 from 0.15, 2026-12-19: a hop of a tenth of a second
++#   no longer caps the picture: in Orb's state gate 1000 of pile_calm_check, a 2.8-body-height hop eased it out 3% and back, a third zoom turn in 10 s) ...
+ const POC_SWEEP_TAU_DOWN: float = 0.8 # ... and over this as it falls (a run of lunges holds the picture out)
+ const POC_SWEEP_OUT: float = 1.5      # ... it eases out at most this fast, e-folds a second
+ # The height tilt (docs/camera/height-tilt-plan.md; Orb's playtest of 2026-12-15, item 6: "the ground disappears too quickly"). The ground is drawn on a
