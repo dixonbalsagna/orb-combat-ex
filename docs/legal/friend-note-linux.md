@@ -2,7 +2,7 @@
 
 *For Orb only (RL-453). This is the note for a Linux copy, for your second friend. Send it with the Linux package and no one else's note. Take this paragraph and the next out before sending; everything under the line goes to your friend.*
 
-*Before it goes: this friend gets their own private chat with you, their own download and their own "I am an adult" reply (the first friend's chat is not shared). Orb's four questions are the same as in `friend-note.md`, and your answers carry over. The NixOS step below is Tools' command and no file is shipped (RL-457); if Tools changes the command, change it here too.*
+*Before it goes: this friend gets their own private chat with you, their own download and their own "I am an adult" reply (the first friend's chat is not shared). Orb's four questions are the same as in `friend-note.md`, and your answers carry over. The NixOS step below is Tools' command and no file is shipped (RL-457, RL-459); if Tools changes the command, change it here too.*
 
 ---
 
@@ -33,12 +33,18 @@ The game is not signed by a publisher, and nothing installs: it runs from its ow
 **On NixOS,** a program built for other Linux systems cannot find the system libraries it needs by itself. From the folder, run:
 
 ```
+nix run nixpkgs#steam-run-free -- ./orb-combat-ex.x86_64
+```
+
+Or, without flakes:
+
+```
 nix-shell -p steam-run-free --run "steam-run ./orb-combat-ex.x86_64"
 ```
 
-Like any nix command, this downloads what it names from the NixOS project's servers, not from Orb, and installs nothing. If your NixOS is too old to know `steam-run-free`, stop and tell Orb: the other way turns on a package with a non-free license, and that is your decision, not a step to take on your own. If it asks for anything else, or fails, stop and tell Orb what it said.
+Like any nix command, these download what they name from the NixOS project's servers, not from Orb, and install nothing. The first line takes nixpkgs from your own flake registry: if that is not the one your system is built from, the libraries may not match your graphics drivers, and the window may stay black. If your NixOS is too old to know `steam-run-free`, stop and tell Orb: the other way turns on a package with a non-free license, and that is your decision, not a step to take on your own. If it asks for anything else, or fails, stop and tell Orb what it said.
 
-If no window appears, or nothing draws, you may add one of these after the program's name, one at a time, and tell Orb which one worked: `--display-driver x11` or `--rendering-driver opengl3`. If NixOS says a graphics driver is missing, that is a setting in your own system configuration; whether to change it is your choice.
+If no window appears, or nothing draws, you may add one of these after the program's name, one at a time, and tell Orb which one worked: `--display-driver x11` or `--rendering-driver opengl3`. If the window stays black, or the program prints a line with MESA-LOADER or libGL error, copy that whole line to Orb, with any user name or folder name taken out, and change nothing on your system. If NixOS says a graphics driver is missing, tell Orb what it said; the fix is a setting in your own system configuration, and whether to change it is your choice.
 
 If the game does not start, or says something is missing, stop and tell Orb what it said. Do not turn off any security feature of your system to make it start.
 

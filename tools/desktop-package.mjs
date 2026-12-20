@@ -182,10 +182,12 @@ export const FRIEND_LINUX_STEAM_DECK = "  On a Steam Deck, add it to Steam as a 
 export const FRIEND_LINUX_LINES = [
   "  Check the file before you unpack it: Orb sends its checksum in a separate private message. Run sha256sum on the file and compare. If they differ, do not run it; tell Orb.",
   "  Nothing installs: the game runs from this folder. It asks for no administrator rights, so do not run it with sudo or as root.",
-  "  On NixOS, the program cannot find the system libraries by itself. From the folder, run:  nix-shell -p steam-run-free --run \"steam-run ./orb-combat-ex.x86_64\"",
-  "  Like any nix command, that downloads what it names from the NixOS project's servers, not from Orb, and installs nothing. If your NixOS is too old to know steam-run-free, stop and tell Orb: the other way turns on a package with a non-free license, which is your decision and not a step to take on your own.",
+  "  On NixOS, the program cannot find the system libraries by itself. From the folder, run:  nix run nixpkgs#steam-run-free -- ./orb-combat-ex.x86_64",
+  "  Or, without flakes, run:  nix-shell -p steam-run-free --run \"steam-run ./orb-combat-ex.x86_64\"",
+  "  Like any nix command, these download what they name from the NixOS project's servers, not from Orb, and install nothing. The first line takes nixpkgs from your own flake registry: if that is not the one your system is built from, the libraries may not match your graphics drivers, and the window may stay black. If your NixOS is too old to know steam-run-free, stop and tell Orb: the other way turns on a package with a non-free license, which is your decision and not a step to take on your own.",
   "  If no window appears, or nothing draws, you may add one of these after the program's name, one at a time, and tell Orb which one worked:  --display-driver x11  or  --rendering-driver opengl3",
-  "  If NixOS says a graphics driver is missing, that is a setting in your own system configuration; whether to change it is your choice.",
+  "  If the window stays black, or the program prints a line with MESA-LOADER or libGL error, copy that whole line to Orb, with any user name or folder name taken out, and change nothing on your system.",
+  "  If NixOS says a graphics driver is missing, tell Orb what it said; the fix is a setting in your own system configuration, and whether to change it is your choice.",
   "  If the game does not start, or says something is missing, stop and tell Orb what it said. Do not turn off any security feature of your system to make it start.",
   "  This copy has no home-network (LAN) mode: use Play online. Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb. Do not open ports or change your firewall or router to make it work.",
 ];
