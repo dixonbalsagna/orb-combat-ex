@@ -92,7 +92,8 @@ func _arcs() -> void:
 	var real: float = 2.0 * 100.0 / gr * 60.0
 	var t: int = _fly(S, f, 400)
 	print("  short send: real %.1f ticks, flew %d (forecast %d), pace %.3f" % [real, t, f.jug.left if t < 0 else 0, f.jug.k])
-	ok(absf(float(t) - hang) <= 2.0, "a short send hangs hangTicks (%d against %d)" % [t, int(hang)])
+	var early: float = ceil(SimJuggle.LAND_EPS / (100.0 * f.jug.k * SimConst.DT))   # (LAND_EPS: it lands that close above the ground, coming down at 100 a second at its pace)
+	ok(float(t) >= hang - early - 1.0 and float(t) <= hang + 2.0, "a short send hangs hangTicks (%d against %d, up to %d early by LAND_EPS)" % [t, int(hang), int(early)])
 	ok(absf(SimWrap.sdx(x, f.x) - 300.0 * 2.0 * 100.0 / gr) < 12.0, "... and lands where its arc lands (%.1f along, the arc's %.1f)" % [SimWrap.sdx(x, f.x), 300.0 * 2.0 * 100.0 / gr])
 	ok(f.jug.phase == SimJuggle.GROUND and f.jug.lands == 1 and f.state == "juggled", "... and lies there, live (phase %d)" % f.jug.phase)
 	var y0: float = f.y
@@ -129,7 +130,7 @@ func _arcs() -> void:
 	var h0: float = f.x
 	ok(SimJuggle.hop(S, f, 37.5), "a hop from the ground")
 	_fly(S, f, 400)
-	ok(absf(SimWrap.sdx(h0, f.x) - 37.5) < 6.0, "... 0.5 bh along its way (%.1f)" % SimWrap.sdx(h0, f.x))
+	ok(absf(SimWrap.sdx(h0, f.x) - 37.5) < 9.0, "... 0.5 bh along its way (%.1f; a hop lands up to LAND_EPS short)" % SimWrap.sdx(h0, f.x))
 	# the slam from high up
 	f = _body(S, x, g + 900.0)
 	SimJuggle.send(S, f, 0.0, 0.0)
