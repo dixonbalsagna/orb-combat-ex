@@ -1160,7 +1160,7 @@ func _two_open() -> void:
 				for s in range(2):
 					var q: Vector2 = fr.drawn_pos(s, S.fighters[s].x, float(S.fighters[s].y) + CamParams.CHEST, float(S.fighters[s].z), SimField.R)
 					worst = maxf(worst, absf(q.y - Vector2(fr.anchor[s]).y) / VH)
-	ok(opens >= 2 and worst <= OPEN_UP, "two, the opening: as two part with one climbing, while the split opens each half keeps its player within %.2f of the height of his place up and down (at most %.2f; the split opened %d times)" % [worst, OPEN_UP, opens])
+	ok(opens >= 2 and worst <= OPEN_UP, "two, the opening: as two part with one climbing, while the split opens each half keeps its player within %.2f of the height of their place up and down (at most %.2f; the split opened %d times)" % [worst, OPEN_UP, opens])
 	SimCore.dispose(S)
 
 

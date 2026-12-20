@@ -5964,6 +5964,12 @@ func _outputs(S: SimState) -> void:
 	_bm_drawn = bm_now
 	for i in range(2):
 		var o: Vector3 = _blend_cam(_owns[i], shared, w)
+		# (calm-panes under Reduce flashing: the opening sweeps across at POC_PANE_OPEN_REDUCED, but each half takes up its own height at the
+		# hurried opening's pace, so a climbing player isn't left at the one view's height while it opens slowly)
+		var w_y: float = w
+		if flash_reduced and calm_panes and bool(_cp_ok[i]) and _poc_two() and sep > 0.0 and sep < 1.0:
+			w_y = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN))
+			o.y = _blend_cam(_owns[i], shared, w_y).y
 		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at
 		_fzo[i] = fzo_i
@@ -5979,7 +5985,7 @@ func _outputs(S: SimState) -> void:
 			if bool(_cp_ok[i]):
 				# (calm-panes: to where his half keeps him, not its ordinary resting place: when this blend let go, the picture jumped from one to the other)
 				rest_i = _proj(_owns[i].x, _owns[i].y, _owns[i].z, _pitch_now, vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - float(_fz[i]))
-			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, ps.lerp(rest_i, 1.0 - w))
+			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, Vector2(lerpf(ps.x, rest_i.x, 1.0 - w), lerpf(ps.y, rest_i.y, 1.0 - w_y)))
 			if _sv_hold:
 				sv_pt = ps.lerp(_anchors[i], 1.0 - w)
 		# Whatever the blends do, the drawn zoom never changes faster than the comfort limit; the slam's door gets the

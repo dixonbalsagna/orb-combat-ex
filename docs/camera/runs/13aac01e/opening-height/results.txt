@@ -1,0 +1,17 @@
+opening-height, Camera, 2026-12-20. Base 0791cef54 (HEAD), scratch trees in main's state and in Orb's state (node tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong), the patch applied.
+
+BISECT (pile_calm_check --two, main's state)
+  0791cef54                               two, the opening: 0.26 (at most 0.20)  FAIL
+  0791cef54, the old opening restored     two, the opening: 0.17                 ok
+  0791cef54 + this patch                  two, the opening: 0.07                 ok
+
+CHECKS (with the patch)
+  main's state   pile_calm_check        84 checks passed (the CI step that was red)
+  Orb's state    pile_calm_check        84 checks passed
+  Orb's state    split_vision_check     1303 checks passed
+  Orb's state    reduced_pan_cap_check  141 checks passed
+  Orb's state    cut_register_check     73 checks passed
+  Orb's state    struggle_view_check    17 checks passed
+  Main's state otherwise: the patched lines run only with calm-panes in a two-player Pile-On under Reduce flashing (pile-calm is off in main's data), so the other checks' cameras are the same code path.
+
+FLASH (to follow: pileon-scatter-night-2p and pileon-apart-night-2p, Reduce flashing on, full clips at both sizes, on a web build of the patched Orb's-state tree)
