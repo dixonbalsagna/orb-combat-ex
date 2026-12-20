@@ -130,8 +130,8 @@ var PT = (function () {
   var SETTINGS = [
     { id: 'size', group: 'planet', name: 'Planet size', steps: ['Tiny', 'Small', 'Medium', 'Big', 'Huge'], def: 2, noRandom: 1, today: 'built' },
     { id: 'sea', main: 1, group: 'planet', name: 'Land and sea', steps: ['Mostly land', 'More land', 'Normal', 'More sea', 'Mostly sea'], def: 2, today: 'built' },
-    { id: 'shape', main: 1, group: 'planet', name: 'Continent shape', steps: ['Realistic', 'Long and winding', 'Many islands', 'One great continent', 'Twin continents', 'Ring around a sea', 'Shattered'], def: 0, today: 'new' },
-    { id: 'count', group: 'planet', name: 'Number of continents', steps: ['One', 'Two', 'Three to five', 'Six or more'], def: 2, today: 'new' },
+    { id: 'count', main: 1, group: 'planet', name: 'Number of continents', steps: ['One', 'Two', 'Three to five', 'Six or more', 'Many islands'], def: 2, today: 'new' },
+    { id: 'shape', main: 1, group: 'planet', name: 'Continent shape', steps: ['Realistic', 'Long and winding', 'Ring around a sea', 'Shattered'], def: 0, today: 'new' },
     { id: 'ranges', group: 'mountains', name: 'Where mountains rise', steps: ['Where plates meet', 'East coasts', 'West coasts', 'Every coast', 'Down the middle', 'Scattered'], def: 0, today: 'new' },
     { id: 'mshare', main: 1, group: 'mountains', name: 'Mountains or plains', steps: ['Flat', 'Few', 'Normal', 'Many', 'Mountainous'], def: 2, today: 'dial' },
     { id: 'rugged', group: 'mountains', name: 'How tall and rugged', steps: ['Rolling', 'Normal', 'Towering'], def: 1, today: 'dial', cost: 'Towering with Mountainous leaves fewer places than asked: the ring the fight flies has a limit on slope, and steep ground holds no city' },
@@ -158,7 +158,10 @@ var PT = (function () {
     grid: [512, 256],
     rollDefault: 0.4,                               /* how often a rolled setting lands on its everyday step */
     landShare: [0.72, 0.58, 0.44, 0.3, 0.16],       /* by Land and sea */
-    countFreq: [0.6, 0.8, 1, 1.55],
+    continents: [[1, 1], [2, 2], [3, 5], [7, 9], [0, 0]],   /* how many, by Number of continents: the least and the most; the last step is islands only */
+    strait: [0.03, 0.2],                              /* the sea kept between two continents, as shares of a continent's reach */
+    coastOff: [0.3, 17], coastWide: [1.3, 3.7],       /* a coast range stands this far inland, from sea cliffs to well inland, and is this wide; both vary along the coast */
+    belts: 9,                                         /* plates whose closing edges raise ranges inland */
     mountainShare: [0.015, 0.045, 0.08, 0.15, 0.26], /* of the land, by Mountains to flat land */
     highlandShare: 1.2,                               /* highland beside the mountains, as a share of the mountain share */
     peak: [0.6, 1, 1.5],                              /* by How tall and rugged */
@@ -224,32 +227,60 @@ var PT = (function () {
     }
     function norm(v) { var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 
-    /* 1. where the land lies: one recipe for each continent shape */
-    var field = new Float32Array(N), shape = st.shape, cf = RULES.countFreq[st.count] * Math.pow(sf, 0.5);
-    var c1 = norm(dirOf(1, 11)), c2 = norm([-c1[0] + 0.5 * (h01(seed, 2, 13) - 0.5), -c1[1] * 0.6, -c1[2] + 0.5 * (h01(seed, 3, 13) - 0.5)]);
-    var cells = [], nc = Math.round(26 * cf);
-    if (shape === 6) for (k = 0; k < nc; k++) cells.push(norm(dirOf(100 + k, 17)));
+    /* 1. where the land lies. "Number of continents" says how many there are; "Continent shape" says what each is like. */
+    var field = new Float32Array(N), own = new Int16Array(N).fill(-1), keepSea = new Uint8Array(N), shape = st.shape, CR = RULES.continents[st.count], q;
+    var KC = CR[0] + (CR[1] > CR[0] ? hash3(seed, 5, 19) % (shape === 3 || shape === 1 ? 2 : CR[1] - CR[0] + 1) : 0), nf = Math.pow(sf, 0.5), cen = [];   /* a shattered or winding land can come in pieces, so it starts from fewer */
+    function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    if (KC) {   /* the continents' middles: each new one about as far from the others as it can be; each its own size, each drifting its own way */
+      var cand = []; for (k = 0; k < 90; k++) cand.push(norm(dirOf(100 + k, 17)));
+      cen.push({ c: cand[0] });
+      while (cen.length < KC) {
+        var bk = 1, bd = -1;
+        for (k = 1; k < cand.length; k++) { var md = 9; for (q = 0; q < cen.length; q++) md = Math.min(md, Math.acos(clamp(dot3(cand[k], cen[q].c), -1, 1))); md *= 0.8 + 0.2 * h01(seed, k, 21); if (md > bd) { bd = md; bk = k; } }
+        cen.push({ c: cand[bk] });
+      }
+      for (k = 0; k < KC; k++) { cen[k].w = KC === 1 ? 1 : 0.8 + 0.45 * h01(seed, 30 + k, 23); cen[k].dir = norm(cross3(cen[k].c, norm(dirOf(700 + k, 47)))); }
+    }
+    var Rn = KC ? Math.min(1.75, Math.acos(clamp(1 - 2 / KC, -1, 1))) : 1;   /* the reach of a continent: the angle of a cap that is one continent's share of the globe */
+    if (shape === 1) for (k = 0; k < KC; k++) {   /* long and winding: each continent lies along a line that snakes from side to side through its middle, so its bends never run into each other */
+      var Rk = Rn * cen[k].w, e1 = cen[k].dir, e2 = cross3(cen[k].c, e1), Lh = Rk * (KC > 2 ? 0.82 : 1.0), Am = Rk * (KC > 2 ? 0.5 : 0.62 + 0.2 * h01(seed, 610 + k, 41)), half = Rk * (0.4 + 0.12 * h01(seed, 620 + k, 41)), ph = h01(seed, 630 + k, 41) * TAU, j0;
+      cen[k].line = [];
+      for (j0 = 0; j0 <= 150; j0++) {
+        var tt = j0 / 75 - 1, uu = tt * Lh + 0.08 * Rk * Math.sin(tt * 7 + ph * 2), vv = Am * Math.sin(PI * tt * Lh / half + ph) * (0.75 + 0.25 * Math.cos(tt * 2.3 + ph)), th = Math.sqrt(uu * uu + vv * vv) || 1e-6, sn = Math.sin(th) / th, cs = Math.cos(th);
+        cen[k].line.push(norm([cen[k].c[0] * cs + (uu * e1[0] + vv * e2[0]) * sn, cen[k].c[1] * cs + (uu * e1[1] + vv * e2[1]) * sn, cen[k].c[2] * cs + (uu * e1[2] + vv * e2[2]) * sn]));
+      }
+    }
+    var fine = [];   /* shattered: the small plates whose edges cut the land, some of them */
+    if (shape === 3) { var nfine = Math.max(24, Math.round((KC ? 16 * KC : 60) * nf)); for (k = 0; k < nfine; k++) fine.push(norm(dirOf(900 + k, 53))); }
     for (i = 0; i < N; i++) {
       var X = px[i], Y = py[i], Z = pz[i];
       var wx = X + 0.35 * (fbm3(X, Y, Z, 1.7, 2, seed + 31) - 0.5), wy = Y + 0.35 * (fbm3(X, Y, Z, 1.7, 2, seed + 37) - 0.5), wz = Z + 0.35 * (fbm3(X, Y, Z, 1.7, 2, seed + 41) - 0.5);
-      var n = fbm3(wx, wy, wz, 1.25 * cf, 5, seed + 7), v;
-      if (shape === 0) v = n;
-      else if (shape === 1) {   /* snakey: long thin winding lands */
-        var r1 = fbm3(wx * 1.3, wy * 1.3, wz * 1.3, 1.5 * cf, 4, seed + 53);
-        v = 1 - Math.abs(2 * r1 - 1) * 1.7 + 0.25 * (n - 0.5);
-      } else if (shape === 2) v = fbm3(wx, wy, wz, 4.6 * cf, 5, seed + 59) * 0.8 + 0.2 * n;
-      else if (shape === 3) { var d1 = Math.acos(clamp(X * c1[0] + Y * c1[1] + Z * c1[2], -1, 1)) / PI; v = 0.42 * n + (1 - d1) * 0.9; }
-      else if (shape === 4) {
-        var e1 = Math.acos(clamp(X * c1[0] + Y * c1[1] + Z * c1[2], -1, 1)) / PI, e2 = Math.acos(clamp(X * c2[0] + Y * c2[1] + Z * c2[2], -1, 1)) / PI;
-        v = 0.4 * n + Math.max(1 - e1 * 2.1, 1 - e2 * 2.1) * 0.8;
-      } else if (shape === 5) { var dr = Math.acos(clamp(X * c1[0] + Y * c1[1] + Z * c1[2], -1, 1)), u = (dr - 0.95) / 0.42; v = 0.36 * n + Math.exp(-u * u) * 0.8; }
-      else {                    /* shattered: plates of land with narrow straits between them */
-        var b1 = -2, b2 = -2, q;
-        for (q = 0; q < cells.length; q++) { var dd = X * cells[q][0] + Y * cells[q][1] + Z * cells[q][2]; if (dd > b1) { b2 = b1; b1 = dd; } else if (dd > b2) b2 = dd; }
-        v = 0.5 * n + sstep(0, 0.05, b1 - b2) * 0.6;
+      var wl = Math.sqrt(wx * wx + wy * wy + wz * wz) || 1; wx /= wl; wy /= wl; wz /= wl;
+      var n = fbm3(wx, wy, wz, 2.1 * nf, 5, seed + 7), v;
+      if (!KC) {   /* many islands */
+        v = fbm3(wx, wy, wz, 6.2 * nf, 5, seed + 59) * 0.85 + 0.15 * n;
+        if (shape === 1) v = 0.7 * v + 0.3 * (1 - Math.abs(2 * fbm3(wx * 1.3, wy * 1.3, wz * 1.3, 5.2 * nf, 4, seed + 53) - 1) * 1.6);
+      } else {
+        var r1 = 9, r2 = 9, o1 = 0;
+        var ux = wx + 0.5 * (fbm3(X, Y, Z, 1.05, 2, seed + 45) - 0.5), uy = wy + 0.5 * (fbm3(X, Y, Z, 1.05, 2, seed + 47) - 0.5), uz = wz + 0.5 * (fbm3(X, Y, Z, 1.05, 2, seed + 49) - 0.5), ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
+        for (k = 0; k < KC; k++) { var rr = Math.acos(clamp((ux * cen[k].c[0] + uy * cen[k].c[1] + uz * cen[k].c[2]) / ul, -1, 1)) / cen[k].w; if (rr < r1) { r2 = r1; r1 = rr; o1 = k; } else if (rr < r2) r2 = rr; }
+        own[i] = o1; var rho = r1 / Rn;
+        if (shape === 1) {
+          var L = cen[o1].line, best = -2; for (k = 0; k < L.length; k++) { var dl = wx * L[k][0] + wy * L[k][1] + wz * L[k][2]; if (dl > best) best = dl; }
+          v = 1 - Math.acos(clamp(best, -1, 1)) / (0.22 * Rn * cen[o1].w) + 0.6 * (n - 0.5);
+        } else if (shape === 2) { var ur = (rho - 0.6) / 0.17; v = Math.exp(-ur * ur) + 0.35 * (n - 0.5) - 0.9 * sstep(0.85, 1.3, rho) - 0.5 * sstep(0.3, 0.0, rho); }   /* a ring, and no stray land beyond it */
+        else v = 1 - rho + 1.25 * (n - 0.5) + 0.5 * (fbm3(wx, wy, wz, 0.9 * nf, 2, seed + 11) - 0.5);
+        if (KC > 1) { var stv = 1 - sstep(RULES.strait[0], RULES.strait[1], (r2 - r1) / Rn + 0.34 * (fbm3(X, Y, Z, 1.9, 3, seed + 43) - 0.42)); v -= 1.6 * stv; if (stv > 0.4) keepSea[i] = 1; }   /* the sea between two continents: no volcano may bridge it */
+      }
+      if (shape === 3) {   /* shattered: cut along the edges of small plates, but not every edge, so the pieces mostly hold together */
+        var b1 = -2, b2 = -2, i1s = 0, i2s = 0;
+        for (q = 0; q < fine.length; q++) { var dd = wx * fine[q][0] + wy * fine[q][1] + wz * fine[q][2]; if (dd > b1) { b2 = b1; i2s = i1s; b1 = dd; i1s = q; } else if (dd > b2) { b2 = dd; i2s = q; } }
+        if (h01(Math.min(i1s, i2s) * 512 + Math.max(i1s, i2s), 57, seed) < 0.42) v -= 1.3 * (1 - sstep(0.006, 0.05, b1 - b2));
       }
       field[i] = v + (h01(i, 3, seed) - 0.5) * 1e-4;
     }
+    P.own = own; P.centres = cen; P.keepSea = keepSea;
     /* the sea level is set so the asked share of the globe is land */
     function quantile(arr, mask, share) {
       var list = [], tot = 0, j;
@@ -259,7 +290,7 @@ var PT = (function () {
       for (j = 0; j < list.length; j++) { acc += area[list[j]]; if (acc >= want) return arr[list[j]]; }
       return list.length ? arr[list[list.length - 1]] : 0;
     }
-    var share = RULES.landShare[st.sea] * (shape === 2 ? 0.62 : 1), level = quantile(field, null, share);
+    var share = RULES.landShare[st.sea] * (KC ? 1 : 0.5), level = quantile(field, null, share);
     var land = new Uint8Array(N);
     for (i = 0; i < N; i++) land[i] = field[i] > level ? 1 : 0;
 
@@ -281,7 +312,7 @@ var PT = (function () {
         if (dt < cosr) continue;
         var ad = Math.acos(clamp(dt, -1, 1)) / vv.r, hgt = vv.h * Math.max(0, 1 - ad * 0.5);
         if (hgt > cone[i]) cone[i] = hgt;
-        if (ad < 1.1) land[i] = 1;
+        if (ad < 1.1 && !keepSea[i]) land[i] = 1;
       }
     }
 
@@ -339,28 +370,55 @@ var PT = (function () {
       for (x = 0; x < 2 * W; x++) { i = y * W + (x % W); run = land[i] ? run + 1 : 0; if (x >= W) west[i] = run; }
     }
 
-    /* 4. where the ranges go: a score for every place on land, by the rule chosen */
-    var score = new Float32Array(N), plates = [], np = 14, GS = W / 384;
-    for (k = 0; k < np; k++) plates.push({ c: norm(dirOf(400 + k, 31)), d: norm(dirOf(500 + k, 37)) });
+    /* 4. where the ranges go: a score for every place on land, by the rule chosen. Nothing here is the same all the way along: a range's
+       distance from the sea, its width and its strength all wander, and it has gaps. */
+    var score = new Float32Array(N), apron = new Float32Array(N), plates = [], np = RULES.belts, GS = W / 384;
+    for (k = 0; k < 60 && plates.length < np; k++) {   /* plates kept apart, so no two edges run side by side */
+      var pc0 = norm(dirOf(400 + k, 31)), okp = 1; for (q = 0; q < plates.length; q++) if (dot3(pc0, plates[q].c) > 0.72) okp = 0;
+      if (okp) plates.push({ c: pc0, d: norm(dirOf(500 + k, 37)), over: h01(seed, 520 + k, 39) });
+    }
+    np = plates.length;
     function bump(v, mid, wide) { var u2 = (v - mid) / wide; return Math.exp(-u2 * u2); }
     for (i = 0; i < N; i++) {
       if (!land[i]) continue;
       var X2 = px[i], Y2 = py[i], Z2 = pz[i], lonScale = 1 / Math.max(0.25, area[i]), m = 0;
       var rid = 1 - Math.abs(2 * fbm3(X2, Y2, Z2, 5.5 * sf, 3, seed + 83) - 1);
+      var va = clamp((fbm3(X2, Y2, Z2, 1.5, 2, seed + 151) - 0.27) / 0.46, 0, 1), vb = clamp((fbm3(X2, Y2, Z2, 2.3, 2, seed + 157) - 0.27) / 0.46, 0, 1);   /* two slow wanderings along the land */
+      var gap = 0.2 + 0.8 * sstep(0.36, 0.5, fbm3(X2, Y2, Z2, 2.0, 2, seed + 163));                                                                      /* where a range breaks off */
+      var off = (RULES.coastOff[0] + (RULES.coastOff[1] - RULES.coastOff[0]) * Math.pow(va, 1.35)) * GS, wide = (RULES.coastWide[0] + (RULES.coastWide[1] - RULES.coastWide[0]) * vb) * GS;
+      var de = east[i] / lonScale, we = west[i] / lonScale;
       if (st.ranges === 0) {
-        var f1 = -2, f2 = -2, i1 = 0, i2 = 0;
-        var bx = X2 + 0.16 * (fbm3(X2, Y2, Z2, 2.4, 2, seed + 61) - 0.5), by = Y2 + 0.16 * (fbm3(X2, Y2, Z2, 2.4, 2, seed + 67) - 0.5), bz = Z2 + 0.16 * (fbm3(X2, Y2, Z2, 2.4, 2, seed + 71) - 0.5);
-        for (k = 0; k < np; k++) { var dp = bx * plates[k].c[0] + by * plates[k].c[1] + bz * plates[k].c[2]; if (dp > f1) { f2 = f1; i2 = i1; f1 = dp; i1 = k; } else if (dp > f2) { f2 = dp; i2 = k; } }
-        var A = plates[i1], Bp = plates[i2], nx = Bp.c[0] - A.c[0], ny = Bp.c[1] - A.c[1], nz = Bp.c[2] - A.c[2], nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-        var conv = ((A.d[0] - Bp.d[0]) * nx + (A.d[1] - Bp.d[1]) * ny + (A.d[2] - Bp.d[2]) * nz) / nl;   /* above 0: the two plates are closing */
-        m = bump(f1 - f2, 0, 0.035) * clamp(0.35 + conv * 0.6, 0, 1.2);
-      } else if (st.ranges === 1) m = bump(east[i] / lonScale, 3.5 * GS, 3 * GS) * sstep(4 * GS, 10 * GS, west[i] / lonScale);
-      else if (st.ranges === 2) m = bump(west[i] / lonScale, 3.5 * GS, 3 * GS) * sstep(4 * GS, 10 * GS, east[i] / lonScale);
-      else if (st.ranges === 3) m = bump(dcoast[i], 3.2 * GS, 2.2 * GS);
-      else if (st.ranges === 4) m = sstep(0.5, 0.95, dcoast[i] / Math.max(3, comps[comp[i]].dmax)) * sstep(4 * GS, 12 * GS, comps[comp[i]].dmax);   /* only lands with a middle to speak of */
+        /* where plates meet. A continent drifts, and its leading coast is pushed up into a range near the sea; inland, ranges rise where
+           two plates close on each other, bending with the plates' edges, fading along their length and stopping short where three meet. */
+        var kc = own[i], lead = 0;
+        if (kc >= 0) { var C0 = cen[kc].c, dcc = X2 * C0[0] + Y2 * C0[1] + Z2 * C0[2], tx0 = X2 - C0[0] * dcc, ty0 = Y2 - C0[1] * dcc, tz0 = Z2 - C0[2] * dcc, tl = Math.sqrt(tx0 * tx0 + ty0 * ty0 + tz0 * tz0) || 1;
+          lead = sstep(0.1, 0.6, (tx0 * cen[kc].dir[0] + ty0 * cen[kc].dir[1] + tz0 * cen[kc].dir[2]) / tl) * bump(dcoast[i], off * 0.55 + 0.8 * GS, wide) * gap; }
+        var f1 = -2, f2 = -2, f3 = -2, i1 = 0, i2 = 0, i3 = 0;
+        var bx = X2 + 0.3 * (fbm3(X2, Y2, Z2, 1.6, 2, seed + 61) - 0.5) + 0.08 * (fbm3(X2, Y2, Z2, 5, 2, seed + 62) - 0.5), by = Y2 + 0.3 * (fbm3(X2, Y2, Z2, 1.6, 2, seed + 67) - 0.5) + 0.08 * (fbm3(X2, Y2, Z2, 5, 2, seed + 68) - 0.5), bz = Z2 + 0.3 * (fbm3(X2, Y2, Z2, 1.6, 2, seed + 71) - 0.5) + 0.08 * (fbm3(X2, Y2, Z2, 5, 2, seed + 72) - 0.5);
+        for (k = 0; k < np; k++) { var dp = bx * plates[k].c[0] + by * plates[k].c[1] + bz * plates[k].c[2]; if (dp > f1) { f3 = f2; i3 = i2; f2 = f1; i2 = i1; f1 = dp; i1 = k; } else if (dp > f2) { f3 = f2; i3 = i2; f2 = dp; i2 = k; } else if (dp > f3) { f3 = dp; i3 = k; } }
+        var closing = function (a, b) { var A = plates[a], B = plates[b], nx = B.c[0] - A.c[0], ny = B.c[1] - A.c[1], nz = B.c[2] - A.c[2], nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; return ((A.d[0] - B.d[0]) * nx + (A.d[1] - B.d[1]) * ny + (A.d[2] - B.d[2]) * nz) / nl; };
+        var c12 = closing(i1, i2), s12 = clamp((c12 - 0.1) * 1.3, 0, 1), belt = 0;
+        if (s12 > 0) {
+          var sideOff = (plates[i1].over > plates[i2].over ? 1 : -1) * 0.012, bw = 0.014 + 0.03 * vb;   /* the crest stands on the plate that rides over, not on the join */
+          belt = bump(f1 - f2, sideOff > 0 ? sideOff : 0, bw) * s12 * (0.3 + 0.7 * gap) * (0.45 + 0.55 * va);
+          if (np > 2) { var c13 = closing(i1, i3), c23 = closing(i2, i3); if (c12 < c13 && c12 < c23) belt *= sstep(0.02, 0.1, f2 - f3); }   /* the weakest of three arms stops short of where they meet */
+        }
+        m = Math.max(lead, 0.9 * belt);
+      } else if (st.ranges === 1) m = bump(de, off, wide) * gap * (de < we ? 1 : 0.15) * sstep(2 * GS, 7 * GS, we);
+      else if (st.ranges === 2) m = bump(we, off, wide) * gap * (we < de ? 1 : 0.15) * sstep(2 * GS, 7 * GS, de);
+      else if (st.ranges === 3) m = bump(dcoast[i], off * 0.7, wide) * gap;
+      else if (st.ranges === 4) m = sstep(0.45 + 0.3 * (va - 0.5), 0.92, dcoast[i] / Math.max(3, comps[comp[i]].dmax)) * sstep(4 * GS, 12 * GS, comps[comp[i]].dmax) * (0.35 + 0.65 * gap);   /* only lands with a middle to speak of */
       else m = sstep(0.62, 0.8, fbm3(X2, Y2, Z2, 3.2 * sf, 3, seed + 89));
-      score[i] = m * (0.35 + 0.65 * rid) + 0.05 * rid + cone[i] * 2;
+      score[i] = m * (0.4 + 0.6 * rid) + cone[i] * 2;
+      apron[i] = m;
     }
+    /* beside every range its foothills: the score spreads outward and fades, so more mountains means wider ranges and not a web of thin lines */
+    var spread = new Float32Array(N), pass2;
+    for (pass2 = 0; pass2 < 10; pass2++) {
+      for (i = 0; i < N; i++) { if (!land[i]) { spread[i] = 0; continue; } var best4 = apron[i], n7 = nb(i, NB); for (k = 0; k < n7; k++) if (land[NB[k]] && apron[NB[k]] * 0.86 > best4) best4 = apron[NB[k]] * 0.86; spread[i] = best4; }
+      var tmp = apron; apron = spread; spread = tmp;
+    }
+    for (i = 0; i < N; i++) if (land[i]) score[i] += 0.22 * apron[i] * (0.6 + 0.4 * fbm3(px[i], py[i], pz[i], 4.2 * sf, 2, seed + 91)) + 0.012 * fbm3(px[i], py[i], pz[i], 2.6, 2, seed + 93);
     /* the asked share of the land becomes mountains: the best-scoring places first */
     var landMask = land, ms = RULES.mountainShare[st.mshare];
     var tM = quantile(score, landMask, ms), tH = quantile(score, landMask, Math.min(0.9, ms * (1 + RULES.highlandShare)));
@@ -368,8 +426,9 @@ var PT = (function () {
     for (i = 0; i < N; i++) {
       if (!land[i]) { elev[i] = -0.1 - 0.4 * clamp((level - field[i]) * 6, 0, 1); continue; }
       var base = 0.03 + 0.12 * clamp(dcoast[i] / (14 * GS), 0, 1) + 0.05 * fbm3(px[i], py[i], pz[i], 6 * sf, 2, seed + 97);
-      if (score[i] >= tM) base += pk * (0.45 + 0.55 * clamp((score[i] - tM) / (1.2 - tM), 0, 1));
-      else if (score[i] >= tH) base += pk * 0.22 * (score[i] - tH) / Math.max(1e-6, tM - tH) + 0.08;
+      var crest = 1 - Math.abs(2 * fbm3(px[i], py[i], pz[i], 11 * sf, 2, seed + 85) - 1);   /* fine crests and saddles */
+      if (score[i] >= tM) base += pk * (0.45 + 0.55 * clamp((score[i] - tM) / (1.2 - tM), 0, 1)) + pk * 0.32 * (crest - 0.5);
+      else if (score[i] >= tH) base += pk * 0.22 * (score[i] - tH) / Math.max(1e-6, tM - tH) + 0.08 + pk * 0.1 * (crest - 0.5);
       elev[i] = base;
     }
 
@@ -377,11 +436,12 @@ var PT = (function () {
     var temp = new Float32Array(N), moist = new Float32Array(N), bands = st.bands;
     var one = [[0.5, 0.74], [0.82, 0.1], [0.86, 0.88], [0.25, 0.66], [0.82, 0.42], [0.5, 0.36], [0.08, 0.5]][hash3(seed, 9, 91) % 7];   /* forest, desert, jungle, taiga, savanna, plains, tundra */
     for (y = 0; y < H; y++) {
-      var la = Math.abs((0.5 - (y + 0.5) / H) * PI), latW = bands === 1 ? 0.45 : 1;
-      var wet = 0.58 + 0.3 * Math.cos(la * 6) * (1 - la / (PI / 2));   /* wet at the equator and the middle latitudes, dry between */
-      var dir = (la < 0.52 || la > 1.05) ? -1 : 1, carry = 0.7;
+      var la0 = Math.abs((0.5 - (y + 0.5) / H) * PI), latW = bands === 1 ? 0.45 : 1, la, wet;
+      var dir = (la0 < 0.52 || la0 > 1.05) ? -1 : 1, carry = 0.7;
       for (var pass = 0; pass < 2; pass++) for (var xs = 0; xs < W; xs++) {
         x = dir > 0 ? xs : W - 1 - xs; i = y * W + x;
+        la = clamp(la0 + 0.2 * (fbm3(px[i], py[i], pz[i], 1.2, 2, seed + 173) - 0.5) * 2, 0, PI / 2);   /* the belts wave: no climate line runs straight round the planet */
+        wet = 0.58 + 0.3 * Math.cos(la * 6) * (1 - la / (PI / 2));   /* wet at the equator and the middle latitudes, dry between */
         var no = fbm3(px[i], py[i], pz[i], 2.2, 3, seed + 103);
         var t = 1.02 - 1.05 * Math.pow(la / (PI / 2), 1.2) - 0.12 * (no - 0.5) - Math.max(0, elev[i]) * 0.38;
         if (bands === 1) t = 0.4 * (1.02 - 1.05 * Math.pow(la / (PI / 2), 1.2)) + 0.6 * clamp(0.5 + (fbm3(px[i], py[i], pz[i], 1.5, 2, seed + 109) - 0.5) * 2.4, 0.02, 1) - Math.max(0, elev[i]) * 0.38;
@@ -418,9 +478,10 @@ var PT = (function () {
     var wantLakes = Math.round(14 * RULES.lakeCount[st.lakes] * sf), lakes = 0;
     for (k = 0; k < sinks.length && lakes < wantLakes; k++) {
       i = sinks[k]; if (score[i] >= tM || temp[i] < 0.12 || moist[i] < 0.22) continue;
-      var grow = [i], rim = elev[i] + 0.012 + 0.012 * h01(i, 7, seed), g;
+      var grow = [i], lr = (1.3 + 2.4 * h01(i, 7, seed)) * GS * (PI / H), cx0 = px[i], cy0 = py[i], cz0 = pz[i], g;   /* how far the lake reaches, as an angle */
       lake[i] = 1;
-      for (g = 0; g < grow.length && grow.length < 40 * GS * GS; g++) { var n5 = nb(grow[g], NB); for (q2 = 0; q2 < n5; q2++) if (land[NB[q2]] && !lake[NB[q2]] && elev[NB[q2]] + 0.03 * (fbm3(px[NB[q2]], py[NB[q2]], pz[NB[q2]], 28, 2, seed + 137) - 0.5) < rim && h01(NB[q2], 31, seed) < 0.8) { lake[NB[q2]] = 1; grow.push(NB[q2]); }   /* a ragged shore, not a square */ }
+      for (g = 0; g < grow.length; g++) { var n5 = nb(grow[g], NB); for (q2 = 0; q2 < n5; q2++) { var j5 = NB[q2]; if (!land[j5] || lake[j5] || score[j5] >= tM) continue;
+          if (Math.acos(clamp(px[j5] * cx0 + py[j5] * cy0 + pz[j5] * cz0, -1, 1)) < lr * (0.6 + 0.8 * fbm3(px[j5], py[j5], pz[j5], 14, 2, seed + 137))) { lake[j5] = 1; grow.push(j5); } } }   /* a shore that bends: not a square, and not a splash */
       lakes++;
     }
 
@@ -548,12 +609,16 @@ var PT = (function () {
     var shares = new Float64Array(16), tot2 = 0, landA = 0, biggest = 0, second = 0, bigN = 0;
     for (i = 0; i < N; i++) { shares[kind[i]] += area[i]; tot2 += area[i]; if (land[i]) landA += area[i]; }
     for (k = 0; k < comps.length; k++) { if (comps[k].area > biggest) { second = biggest; biggest = comps[k].area; } else if (comps[k].area > second) second = comps[k].area; if (comps[k].area > totalLand * 0.04) bigN++; }
+    var cliffC = 0, coastC = 0;
+    for (i = 0; i < N; i++) if (land[i] && dcoast[i] <= 1.5 && kind[i] !== KIND.ice) { coastC += area[i]; if (kind[i] === KIND.mountains || kind[i] === KIND.snow) cliffC += area[i]; }
+    var CW = ['one continent', 'two continents', 'three to five continents', 'six or more continents'][st.count];
+    if (CW && shape !== 3 && (st.count === 0 ? bigN !== 1 : st.count === 1 ? bigN !== 2 : st.count === 2 ? bigN < 3 || bigN > 5 : bigN < 6)) P.notes.push('You asked for ' + CW + '. This planet has ' + bigN + '.');
     P.land = land; P.kind = kind; P.elev = elev; P.temp = temp; P.moist = moist; P.river = river; P.lake = lake; P.urban = urban; P.road = road; P.comp = comp; P.comps = comps;
     P.score = score; P.fit = fit; P.tM = tM; P.east = east; P.west = west; P.dcoast = dcoast;
     P.places = places; P.marks = marks; P.craters = craters;
     P.facts = {
       land: landA / tot2, mountains: (shares[KIND.mountains] + shares[KIND.snow]) / Math.max(1e-9, landA), ice: (shares[KIND.ice] + shares[KIND.seaIce]) / tot2,
-      continents: bigN, islands: comps.length - bigN, biggest: biggest / Math.max(1e-9, totalLand), second: second / Math.max(1e-9, totalLand),
+      continents: bigN, islands: comps.length - bigN, asked: KC, cliffs: cliffC / Math.max(1e-9, coastC), biggest: biggest / Math.max(1e-9, totalLand), second: second / Math.max(1e-9, totalLand),
       megacities: gotM, cities: gotC, towns: gotT, roads: roads, lakes: lakes, rivers: (function () { var r2 = 0; for (var j4 = 0; j4 < N; j4++) r2 += river[j4]; return r2; })(),
       shares: Array.prototype.map.call(shares, function (s2) { return s2 / tot2; }), craters: craters.length, landmarks: marks.length
     };
@@ -563,7 +628,7 @@ var PT = (function () {
   /* ---------- the planet's colours, as a flat map (one colour a place; no gradients) ---------- */
   function rgb(s) { return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]; }
   var COL = ['#2f5f9e', '#eef4f8', '#a9b59a', '#5f7f5a', '#9bbf5a', '#4f8a3c', '#dcc98a', '#c2b565', '#2f7a3a', '#6f9a7a', '#a39878', '#8a8378', '#e6d9a6', '#4f86c6', '#d6e6f2', '#f4f7fa'].map(rgb);
-  var DEEP = rgb('#274f88'), RIVER = rgb('#4f86c6'), ROAD = rgb('#5a4630'), TOWN = rgb('#8d8a86'), CITY = rgb('#6f7078'), MEGA = rgb('#4d4f5c'), SCAR = rgb('#3d3229');
+  var CLIFF = rgb('#5d5650'), DEEP = rgb('#274f88'), RIVER = rgb('#4f86c6'), ROAD = rgb('#5a4630'), TOWN = rgb('#8d8a86'), CITY = rgb('#6f7078'), MEGA = rgb('#4d4f5c'), SCAR = rgb('#3d3229');
   function paint(P) {
     var W = P.W, H = P.H, out = new Uint8ClampedArray(W * H * 4), x, y, i;
     var scar = new Uint8Array(W * H), k;
@@ -578,6 +643,7 @@ var PT = (function () {
         /* a hill is lit on the side facing the top left and shaded on the other: three flat steps */
         var l = y * W + ((x + W - 1) % W), u = y > 0 ? i - W : i, sl = (P.elev[i] - P.elev[l]) + (P.elev[i] - P.elev[u]);
         f = sl > 0.05 ? 1.1 : sl < -0.05 ? 0.84 : 1;
+        if (kd === 11 || kd === 15) { f = sl > 0.03 ? 1.16 : sl < -0.03 ? 0.76 : 1; if (P.dcoast[i] <= 1.5) { col = CLIFF; f = 1; } }   /* a range is lit harder than a hill; where it meets the sea it is a dark cliff */
       }
       var r = col[0] * f, g = col[1] * f, b = col[2] * f;
       if (P.river[i] && kd !== 13 && kd !== 1) { r = RIVER[0]; g = RIVER[1]; b = RIVER[2]; }
@@ -589,12 +655,27 @@ var PT = (function () {
     return out;
   }
 
+  /* the flat map at twice the size with its stair-steps cut: each place becomes four, and a corner takes its neighbours' colour where two of
+     them agree. Flat colours stay flat; nothing is blended. Done twice, a coast or a river reads as a line and not as blocks. */
+  function grow(tex, W, H) {
+    var W2 = W * 2, H2 = H * 2, out = new Uint8ClampedArray(W2 * H2 * 4), x, y;
+    function at(xx, yy) { yy = yy < 0 ? 0 : yy >= H ? H - 1 : yy; xx = (xx + W) % W; var o = (yy * W + xx) * 4; return (tex[o] << 16) | (tex[o + 1] << 8) | tex[o + 2]; }
+    function put(xx, yy, c) { var o = (yy * W2 + xx) * 4; out[o] = c >> 16; out[o + 1] = (c >> 8) & 255; out[o + 2] = c & 255; out[o + 3] = 255; }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var P0 = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+      put(2 * x, 2 * y, C === A && C !== D && A !== B ? A : P0);
+      put(2 * x + 1, 2 * y, A === B && A !== C && B !== D ? B : P0);
+      put(2 * x, 2 * y + 1, D === C && D !== B && C !== A ? C : P0);
+      put(2 * x + 1, 2 * y + 1, B === D && B !== A && D !== C ? D : P0);
+    }
+    return { data: out, W: W2, H: H2 };
+  }
   /* ---------- the globe: the flat map wrapped on a ball you can turn ---------- */
   var SPACE = rgb('#0f1114'), AIR = rgb('#7fb2dc');
-  function globe(P, tex, buf, S, yaw, pitch) {
-    var W = P.W, H = P.H, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), R = S * 0.47, x, y;
+  function globe(P, tex, buf, S, yaw, pitch, TW, TH) {   /* tex is the flat map, at the planet's own size or larger (TW by TH) */
+    var W = TW || P.W, H = TH || P.H, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), R = S * 0.47, x, y;
     for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
-      var u = (x + 0.5 - S / 2) / R, v = -(y + 0.5 - S / 2) / R, r2 = u * u + v * v, o = (y * S + x) * 4;
+      var u = -(x + 0.5 - S / 2) / R, v = -(y + 0.5 - S / 2) / R, r2 = u * u + v * v, o = (y * S + x) * 4;   /* the ball is seen from outside, so east is to the right when north is up */
       if (r2 > 1) { var c = r2 < 1.07 ? AIR : SPACE; buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255; continue; }
       var w = Math.sqrt(1 - r2);
       var y1 = v * cp + w * sp, z1 = -v * sp + w * cp;            /* tip the ball toward you */
@@ -610,11 +691,11 @@ var PT = (function () {
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), R = S * 0.47;
     var x2 = P.px[i], y1 = P.py[i], z2 = P.pz[i];
     var u = x2 * cy - z2 * sy, z1 = x2 * sy + z2 * cy, v = y1 * cp - z1 * sp, w = y1 * sp + z1 * cp;
-    return w > 0.05 ? [S / 2 + u * R, S / 2 - v * R] : null;
+    return w > 0.05 ? [S / 2 - u * R, S / 2 - v * R] : null;
   }
   /* the place on the planet under a point of the globe's picture, or -1 */
   function under(P, sx, sy0, S, yaw, pitch) {
-    var R = S * 0.47, u = (sx - S / 2) / R, v = -(sy0 - S / 2) / R, r2 = u * u + v * v; if (r2 > 1) return -1;
+    var R = S * 0.47, u = -(sx - S / 2) / R, v = -(sy0 - S / 2) / R, r2 = u * u + v * v; if (r2 > 1) return -1;
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), w = Math.sqrt(1 - r2);
     var y1 = v * cp + w * sp, z1 = -v * sp + w * cp, x2 = u * cy + z1 * sy, z2 = -u * sy + z1 * cy;
     var lon = Math.atan2(z2, x2), lat = Math.asin(clamp(y1, -1, 1));
@@ -657,6 +738,7 @@ var PT = (function () {
   function facts(P) {
     var f = P.facts, out = [], pc = function (v) { return Math.round(v * 100) + '%'; };
     out.push('Land ' + pc(f.land) + ', sea ' + pc(1 - f.land) + '. ' + f.continents + (f.continents === 1 ? ' continent' : ' continents') + ' and ' + f.islands + (f.islands === 1 ? ' island.' : ' islands.'));
+    if (f.cliffs >= 0.02) out.push('Mountains meet the sea along ' + pc(f.cliffs) + ' of the coast, as cliffs.');
     out.push('Mountains are ' + pc(f.mountains) + ' of the land. Ice covers ' + pc(f.ice) + ' of the planet.');
     var list = []; f.shares.forEach(function (s, i) { if (i !== KIND.sea && i !== KIND.seaIce && i !== KIND.ice && s / f.land > 0.03) list.push([s, KNAMES[i]]); });
     list.sort(function (a, b) { return b[0] - a[0]; });
@@ -666,7 +748,7 @@ var PT = (function () {
     return out.concat(P.notes);
   }
 
-  return { SETTINGS: SETTINGS, GROUPS: GROUPS, SIZES: SIZES, RULES: RULES, KIND: KIND, KNAMES: KNAMES, hash3: hash3, h01: h01, resolve: resolve, code: code, parse: parse, make: make, paint: paint, globe: globe, spot: spot, under: under, strip: strip, facts: facts, COL: COL };
+  return { SETTINGS: SETTINGS, GROUPS: GROUPS, SIZES: SIZES, RULES: RULES, KIND: KIND, KNAMES: KNAMES, hash3: hash3, h01: h01, resolve: resolve, code: code, parse: parse, make: make, paint: paint, grow: grow, globe: globe, spot: spot, under: under, strip: strip, facts: facts, COL: COL };
 })();
 </script>
 <script>
@@ -679,7 +761,7 @@ var PT = (function () {
   PT.SETTINGS.forEach(function (s) { state.picks[s.id] = s.noRandom ? s.def : -1; });
   var PRESETS = [
     ['Standard', function (p) { PT.SETTINGS.forEach(function (s) { p[s.id] = s.def; }); p.cities = -1; }],
-    ['Archipelago', function (p) { p.shape = 2; p.sea = 3; p.volcano = 2; }],
+    ['Archipelago', function (p) { p.count = 4; p.sea = 3; p.volcano = 2; }],
     ['Desert world', function (p) { p.rain = 0; p.temp = 4; p.ice = 0; p.sea = 0; p.forest = 0; p.rivers = 1; p.lakes = 0; }],
     ['Ice world', function (p) { p.temp = 0; p.ice = 4; p.rain = 2; }],
     ['Megacity', function (p) { p.megas = 4; p.sprawl = 2; p.roads = 2; p.towns = 3; p.variety = 2; }],
@@ -689,7 +771,7 @@ var PT = (function () {
   function stepName(s, v) { return s.number ? String(v) : s.steps[v]; }
   function touch() { state.dirty = 1; }
 
-  var CARDS = [{ id: 'main', name: 'The main six', filter: function (s) { return !!s.main; } }].concat(PT.GROUPS.map(function (g) {
+  var CARDS = [{ id: 'main', name: 'The main settings', filter: function (s) { return !!s.main; } }].concat(PT.GROUPS.map(function (g) {
     return { id: g.id, name: g.name, filter: function (s) { return s.group === g.id && !s.main; } };
   }));
   function build() {
@@ -748,10 +830,11 @@ var PT = (function () {
       });
       $('sum_' + g.id).textContent = held.length ? 'held: ' + held.join(', ') : 'all rolled';
     });
-    $('bMore').textContent = state.more ? 'Fewer settings' : 'More settings (' + (PT.SETTINGS.length - 6) + ')';
+    $('bMore').textContent = state.more ? 'Fewer settings' : 'More settings (' + PT.SETTINGS.filter(function (s) { return !s.main; }).length + ')';
     $('bMore').setAttribute('aria-expanded', state.more ? 'true' : 'false');
     var ul = $('facts'); ul.textContent = '';
-    PT.facts(P).forEach(function (line, i) { var li = document.createElement('li'); li.textContent = line; if (i >= 5) li.className = 'short'; ul.appendChild(li); });
+    var lines = PT.facts(P), firstNote = lines.length - P.notes.length;   /* the planet's own notes come last, and only they are marked */
+    lines.forEach(function (line, i) { var li = document.createElement('li'); li.textContent = line; if (i >= firstNote) li.className = 'short'; ul.appendChild(li); });
     $('code').value = PT.code(state.seed, state.picks);
     $('seed').value = String(state.seed);
     $('bView').setAttribute('aria-pressed', state.flat ? 'true' : 'false');
@@ -760,9 +843,9 @@ var PT = (function () {
     var P = state.P, d = gimg.data, i;
     if (state.flat) {
       for (i = 0; i < d.length; i += 4) { d[i] = 15; d[i + 1] = 17; d[i + 2] = 20; d[i + 3] = 255; }
-      var sc = S / P.W, hh = Math.round(P.H * sc), oy = Math.round((S - hh) / 2), x, y;
-      for (y = 0; y < hh; y++) for (x = 0; x < S; x++) { var t = (Math.min(P.H - 1, Math.floor(y / sc)) * P.W + Math.min(P.W - 1, Math.floor(x / sc))) * 4, o = ((oy + y) * S + x) * 4; d[o] = state.tex[t]; d[o + 1] = state.tex[t + 1]; d[o + 2] = state.tex[t + 2]; }
-    } else PT.globe(P, state.tex, d, S, state.yaw, state.pitch);
+      var B = state.big, sc = S / P.W, sb = S / B.W, hh = Math.round(P.H * sc), oy = Math.round((S - hh) / 2), x, y;
+      for (y = 0; y < hh; y++) for (x = 0; x < S; x++) { var t = (Math.min(B.H - 1, Math.floor(y / sb)) * B.W + Math.min(B.W - 1, Math.floor(x / sb))) * 4, o = ((oy + y) * S + x) * 4; d[o] = B.data[t]; d[o + 1] = B.data[t + 1]; d[o + 2] = B.data[t + 2]; }
+    } else PT.globe(P, state.big.data, d, S, state.yaw, state.pitch, state.big.W, state.big.H);
     gx.putImageData(gimg, 0, 0);
     function at(i2) {
       if (!state.flat) return PT.spot(P, i2, S, state.yaw, state.pitch);
@@ -792,7 +875,7 @@ var PT = (function () {
     if (state.dirty) {
       state.dirty = 0;
       if (state.picks.cities > maxCities()) state.picks.cities = maxCities();
-      state.P = PT.make(state.seed, state.picks); state.tex = PT.paint(state.P);
+      state.P = PT.make(state.seed, state.picks); state.tex = PT.paint(state.P); var g1 = PT.grow(state.tex, state.P.W, state.P.H); state.big = PT.grow(g1.data, g1.W, g1.H);
       if (state.spotAt < 0) { var m = state.P.places[0]; if (m) state.spotAt = m.i; }
       show(); drawStrip(); state.redraw = 1;
     }
@@ -815,7 +898,7 @@ var PT = (function () {
   G.addEventListener('pointermove', function (e) {
     if (!drag || state.flat) return;
     var p = pos(e); if (!drag.moved && Math.abs(p[0] - drag.p[0]) + Math.abs(p[1] - drag.p[1]) < 5) return;
-    drag.moved = true; state.yaw = drag.yaw - (p[0] - drag.p[0]) / (S * 0.47); state.pitch = Math.max(-1.45, Math.min(1.45, drag.pitch + (p[1] - drag.p[1]) / (S * 0.47))); state.redraw = 1;
+    drag.moved = true; state.yaw = drag.yaw + (p[0] - drag.p[0]) / (S * 0.47); state.pitch = Math.max(-1.45, Math.min(1.45, drag.pitch + (p[1] - drag.p[1]) / (S * 0.47))); state.redraw = 1;
   });
   G.addEventListener('pointerup', function (e) {
     if (drag && !drag.moved) {
@@ -829,7 +912,7 @@ var PT = (function () {
   G.addEventListener('pointercancel', function () { drag = null; });
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
-    var d = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+    var d = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
     if (d && !state.flat) { state.yaw += d[0]; state.pitch = Math.max(-1.45, Math.min(1.45, state.pitch + d[1])); state.redraw = 1; e.preventDefault(); }
   });
   build();

@@ -11,8 +11,8 @@ It is for judging the settings: which are worth having, what their steps should 
 ## What it does
 
 - **One press makes a planet.** "Roll a planet" takes a new seed. Every setting starts on "Roll", so each seed is a different kind of world.
-- **Twenty-four settings,** and one switch for a great landmark. Six are up front (continent shape, land and sea, mountains to flat land, temperature, cities, megacities); the rest are behind "More settings", in six groups. Each is a row of named steps. Pick a step to hold it; held steps stay put when you roll again.
-- **A globe you drag to turn,** or a flat map. Megacities, cities, towns, landmarks and peaks are marked on it.
+- **Twenty-four settings,** and one switch for a great landmark. Seven are up front (land and sea, the number of continents, their shape, mountains or plains, temperature, cities, megacities); the rest are behind "More settings", in six groups. Each is a row of named steps. Pick a step to hold it; held steps stay put when you roll again.
+- **A globe you drag to turn,** or a flat map. The globe is seen from outside: with north up, east is to the right, and a drag carries the land with it. Megacities, cities, towns, landmarks and peaks are marked on it.
 - **What you got, in plain lines** under the globe: land and sea, continents, mountains, ice, the commonest climates, the places and roads. Where the planet could not give what was asked, a line says so in yellow.
 - **A strip of the land side-on:** click any place to see the ground along a line through it, with its skyline.
 - **A planet code** you can copy, and a box to paste one into. The same code makes the same planet.
@@ -21,10 +21,10 @@ It is for judging the settings: which are worth having, what their steps should 
 ## What to try
 
 1. Press "Roll a planet" a few times.
-2. Hold a continent shape. Roll again: the shape stays and everything else changes.
-3. Press "More settings", open "Mountains" and try each choice under "Where mountains rise" with "Mountains or plains" on "Many".
+2. Hold a number of continents and a shape, say "Two" and "Long and winding". Roll again: both stay and everything else changes.
+3. Press "More settings", open "Mountains" and try each choice under "Where mountains rise" with "Mountains or plains" on "Many". Look for where a range stands right at the sea, and where it runs well inland.
 4. Press "Desert world", then "Ice world", then "Megacity".
-5. Ask for 24 cities and 4 megacities on an "Ocean" planet and read the yellow lines.
+5. Ask for 24 cities and 4 megacities on a "Mostly sea" planet and read the yellow lines.
 6. Click a megacity on the globe and look at the strip under it. Change "City variety".
 7. Say which settings you would cut, which steps are missing, and whether twenty-four is too many.
 
@@ -36,8 +36,8 @@ It is for judging the settings: which are worth having, what their steps should 
 | :--- | :--- | :--- |
 | Planet size | Tiny, Small, **Medium**, Big, Huge | Built in the game |
 | Land and sea | Mostly land, More land, **Normal**, More sea, Mostly sea | Built in the game |
-| Continent shape | **Realistic**, Long and winding, Many islands, One great continent, Twin continents, Ring around a sea, Shattered | New generator work |
-| Number of continents | One, Two, **Three to five**, Six or more | New generator work |
+| Number of continents | One, Two, **Three to five**, Six or more, Many islands | New generator work |
+| Continent shape | **Realistic**, Long and winding, Ring around a sea, Shattered | New generator work |
 
 ### Mountains
 
@@ -87,11 +87,24 @@ It is for judging the settings: which are worth having, what their steps should 
 
 A rolled setting lands on its everyday step 40% of the time and on any step otherwise, so most rolled planets are strange in a few ways and ordinary in the rest. Planet size is never rolled: it stays on medium until it is chosen.
 
+## The second sitting: Orb's notes of 20 December 2026
+
+Orb tried the toy and wrote (`docs/ep/reviews/orb-planet-toy-2026-12-20.md`): "pass these along and lets get this planet generator looking great", and of the mountains, "Push this scope of environmental variety into the tuning." Four things changed, and the look with them.
+
+1. **The number of continents and their shape are two settings side by side, and neither does the other's job.** "Number of continents" is One, Two, Three to five, Six or more, or Many islands, and it is now what the planet has: each continent is laid round a middle of its own, and the sea is kept between them. "Continent shape" is what each one is like: Realistic, Long and winding, Ring around a sea, or Shattered. "One great continent" and "Twin continents" were numbers posing as shapes and are gone, as is "Many islands" as a shape. A planet that cannot give the number asked says so, except a shattered one, which is in pieces by its nature.
+2. **"Where plates meet" no longer draws straight bands that meet in a Y.** Each continent drifts its own way, and its leading coast is pushed up into a range near the sea. Inland, ranges rise where two plates close on each other: they bend with the plates' edges, fade and break along their length, stand to one side of the join, and where three plates meet the weakest arm stops short. Plates are kept apart so no two edges run side by side. The ideas are Research's, from its study of plates (`docs/research/planet-gen.md`); the code is the toy's own.
+3. **A range is not the same all the way along.** Its distance from the sea wanders from nothing (sea cliffs) to well inland, its width changes, and it has gaps. This holds for East coasts, West coasts, Every coast and Where plates meet. Where mountains stand at the sea they are drawn as dark cliffs, and a line under the globe says how much of the coast they hold. When more mountains are asked for than the rule gives, the ranges widen into foothills; they no longer scatter into a web of thin lines.
+4. **The globe was mirrored.** East was drawn on the left, so "East coasts" put its ranges on the left. It is now seen from outside, as a globe is.
+
+**The look.** The map is drawn at four times the size with its stair-steps cut, so coasts, rivers and roads read as lines and not as blocks; nothing is blended, and every colour is still one of the planet's flat tones. Ranges have crests and saddles and are lit harder than hills. Lakes have a plain bending shore. The climate's belts wave, so no line of desert or forest runs straight round the planet.
+
+**Planet codes from before 20 December mean other planets now,** because the steps of two settings changed.
+
 ## What is the game's and what is made up
 
 - **The game's:** the five planet sizes with their city and town counts and lap times (World's table), and the names and steps of the three dials World has built (land and sea, temperature, cities).
 - **Shaped like the game's, but the toy's own:** the generator. It has plates, ranges, a climate from latitude with rain carried by the wind and dropped on rising ground, rivers that run downhill, and places scored by the ground they stand on, as World's generator does. It is not World's code, and no planet here is a planet the game would make from the same seed.
-- **Invented for the toy:** the seven continent shapes, the six rules for where ranges form, megacities, roads between places, the great landmark, old craters, and every number behind them.
+- **Invented for the toy:** the five numbers of continents and their four shapes, the six rules for where ranges form, megacities, roads between places, the great landmark, old craters, and every number behind them.
 - **Guaranteed by the toy, and worth keeping in the game:** the share of land and the share of mountains are what the step asks for, on every seed. No place, built-up ground or road is ever put in the sea, in a lake, in a river or on the ice. A place that cannot be placed is reported, not squeezed in.
 - **Not the game:** the map is coarse (512 by 256 places for the whole planet), the strip is not to scale, and there is no fight.
 
@@ -109,7 +122,7 @@ World is also parking a fix that keeps buildings off ice and mountains in the ga
 
 ## Rough edges and open questions
 
-- **Twenty-four may be too many.** Six are up front and the rest behind "More settings". Which six is Orb's to say.
+- **Twenty-four may be too many.** Seven are up front and the rest behind "More settings". Which seven is Orb's to say.
 - **Holding a setting is done by picking a step,** and "Roll" lets it go. The design had a separate pin; this is simpler and I think it reads better.
 - **A megacity** is three times a city's reach and nothing more here. What it is in the game, in districts and towers, is World's and Art's to say.
 - **Roads are drawn where a route over land exists.** A place on another continent gets none, and the toy says how many are left out. Ports and bridges would be the game's answer.
@@ -130,7 +143,7 @@ Run it after any change to the toy. It fails if this page stops naming a setting
 
 ## Checked
 
-- `check.mjs`: 402 rows pass, on 118 planets made from two seeds.
-- What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains or plains" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one great continent, twin continents, a super archipelago, a ring with a sea inside it, shattered and snakey land each have the shape their name says; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
-- Ten deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, and six more).
+- `check.mjs`: 490 rows pass, on 191 planets.
+- What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains or plains" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one, two, three to five and six or more continents are what the planet has, for realistic, winding and ring-shaped land, and many islands are many; winding land has more coast, a ring holds a sea, shattered land is cut and holds together; a planet that falls short of the number says so; volcano islands never join two continents; a range stands partly at the sea, partly between and partly well inland; on the globe east is to the right and a drag carries the land; the larger map has only the planet's own colours; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
+- 28 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
 - Seen in headless Chrome only, at 1400 by 1000.

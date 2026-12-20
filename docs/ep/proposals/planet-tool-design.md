@@ -19,6 +19,14 @@ And earlier, recorded in the vision page: "ideally each planet should have a meg
 
 ## The settings
 
+**Changed after Orb's notes of 20 December 2026** (`docs/ep/reviews/orb-planet-toy-2026-12-20.md`; the toy's README has the detail). The tables below are as first written, and the toy now differs from them in three places:
+
+- **Number of continents** is a count the planet keeps (one, two, three to five, six or more, many islands), and it sits next to **Continent shape**, which is now only a shape (realistic, long and winding, ring around a sea, shattered). "One great continent" and "twin continents" are gone from the shapes: they were numbers.
+- **Where plates meet** raises a range along the leading coast of each drifting continent and belts inland where two plates close, in place of straight bands.
+- **East coasts, west coasts and every coast** wander: some of a range stands in the sea as cliffs, some a little inland, some well inland.
+
+What the game's own generator could honour of this is World's to say.
+
 "Today" is what the game's generator has now. Size is my guess at World's work: S a few days, M a week or two, L more.
 
 ### The planet

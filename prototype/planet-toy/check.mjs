@@ -40,7 +40,13 @@ ok(!/opacity|globalAlpha|transition|animation:|blur\(/.test(html), 'the page fad
 
 // 2. the settings themselves
 ok(PT.SETTINGS.length === 25, 'the toy has ' + PT.SETTINGS.length + ' settings, not 25 (24 and the great landmark\'s own switch)');
-ok(PT.SETTINGS.filter((s) => s.main).length === 6, 'the toy does not put exactly six settings up front');
+ok(PT.SETTINGS.filter((s) => s.main).length === 7, 'the toy does not put exactly seven settings up front');
+// Orb, 20 December 2026: the number of continents and their shape, organised logically. They sit side by side up front, the number first; no step of
+// the shape is really a number ("One great continent", "Twin continents"), and islands are a number of continents, not a shape
+{ const ci = PT.SETTINGS.findIndex((s) => s.id === 'count'), si = PT.SETTINGS.findIndex((s) => s.id === 'shape'), C = PT.SETTINGS[ci], Sh = PT.SETTINGS[si];
+  ok(ci >= 0 && si === ci + 1 && C.main === 1 && Sh.main === 1 && C.group === Sh.group, 'the number of continents and their shape are not side by side up front');
+  ok(JSON.stringify(C.steps) === JSON.stringify(['One', 'Two', 'Three to five', 'Six or more', 'Many islands']) && JSON.stringify(Sh.steps) === JSON.stringify(['Realistic', 'Long and winding', 'Ring around a sea', 'Shattered']), 'the steps of the number of continents or of their shape are not the ones agreed');
+  ok(!/Twin continents|One great continent/.test(html) && html.includes("name: 'The main settings'") && !html.includes('The main six'), 'the page still has a shape that is really a number, or still calls the front group by a count'); }
 // World's read of the toy, 19 December 2026: rivers are written in the game and switched off, not built; five settings carry a cost
 ok(PT.SETTINGS.every((s) => ['built', 'off', 'dial', 'new'].includes(s.today)) && PT.SETTINGS.find((s) => s.id === 'rivers').today === 'off', 'a setting does not say where it stands in the game today, or rivers are called built');
 ok(['cities', 'megas', 'rugged', 'great', 'worn'].every((id) => (PT.SETTINGS.find((s) => s.id === id).cost || '').length > 30) && PT.SETTINGS.filter((s) => s.cost).length === 5, 'World\'s costs are not on the five settings they belong to');
@@ -60,12 +66,12 @@ for (const s of PT.SETTINGS) {
   ok(diff === 0 && a.places.length === b.places.length, 'the same seed made two different planets');
   planets += 2;
   let held = 0, moved = new Set();
-  for (let seed = 1; seed <= 40; seed++) { const st = PT.resolve(seed, { shape: 4, megas: 3 }); if (st.shape === 4 && st.megas === 3) held++; moved.add(st.ranges); }
+  for (let seed = 1; seed <= 40; seed++) { const st = PT.resolve(seed, { shape: 3, megas: 3 }); if (st.shape === 3 && st.megas === 3) held++; moved.add(st.ranges); }
   ok(held === 40, 'a held setting changed when the seed changed');
   ok(moved.size >= 4, 'a rolled setting hardly moves from seed to seed (' + moved.size + ' steps seen in 40 seeds)');
   ok(PT.resolve(5, {}).size === 2, 'the planet\'s size was rolled; it should stay on medium until it is chosen');
   for (const seed of [3, 99, 123456]) {
-    const picks = { ...EVERYDAY, shape: 5, megas: 2, cities: 20, rain: -1 }, back = PT.parse(PT.code(seed, picks));
+    const picks = { ...EVERYDAY, shape: 2, count: 4, megas: 2, cities: 20, rain: -1 }, back = PT.parse(PT.code(seed, picks));
     ok(back && back.seed === seed && PT.SETTINGS.every((s) => back.picks[s.id] === picks[s.id]), 'a planet code does not read back as the seed and steps it was made from');
   }
   for (const bad of ['', 'hello', '7', '7.abc', '7.' + '0'.repeat(PT.SETTINGS.length + 1)]) ok(PT.parse(bad) === null, 'the text "' + bad + '" was taken for a planet code');
@@ -98,7 +104,7 @@ for (const seed of SEEDS) {
   ok(planet(seed, { lakes: 0 }).facts.lakes === 0 && planet(seed, { lakes: 3 }).facts.lakes > planet(seed, { lakes: 1 }).facts.lakes, tag + 'the lakes setting does not move the lakes');
 
   // 7. places: what was asked or a line saying why not; never in water, on ice, on a peak or in a river
-  for (const [over, name] of [[{}, 'everyday'], [{ cities: 24, megas: 4, towns: 3 }, 'crowded'], [{ cities: 24, megas: 4, sea: 4, ice: 4 }, 'crowded ocean ice age'], [{ cities: 0, megas: 0, towns: 0 }, 'empty'], [{ size: 0, cities: 4, megas: 4, sea: 4, ice: 4, shape: 3, towns: 3 }, 'a tiny ocean ice-age planet with one continent']]) {
+  for (const [over, name] of [[{}, 'everyday'], [{ cities: 24, megas: 4, towns: 3 }, 'crowded'], [{ cities: 24, megas: 4, sea: 4, ice: 4 }, 'crowded ocean ice age'], [{ cities: 0, megas: 0, towns: 0 }, 'empty'], [{ size: 0, cities: 4, megas: 4, sea: 4, ice: 4, count: 0, shape: 0, towns: 3 }, 'a tiny ocean ice-age planet with one continent']]) {
     const P = planet(seed, over), st = P.steps, f = P.facts, askT = Math.round(P.size.towns * R.townMul[st.towns]);
     ok(f.cities <= st.cities && f.megacities <= st.megas && f.towns <= askT, tag + name + ': more places than were asked for');
     for (const [got, asked, word] of [[f.megacities, st.megas, 'megacit'], [f.cities, st.cities, 'cit'], [f.towns, askT, 'town']]) ok(got === asked || P.notes.some((n) => n.includes(word) && n.includes('room for ' + got)), tag + name + ': ' + got + ' of ' + asked + ' ' + word + '... were placed and no line says so');
@@ -123,19 +129,33 @@ for (const seed of SEEDS) {
     ok(n0 === 0, tag + 'roads "None" has roads'); ok(c1 > 0 && c2 > c1, tag + 'a web has no more road than main roads (' + c1 + ', ' + c2 + ' places of road)');
     ok(bad === 0, tag + bad + ' places of road lie on the sea, a lake or the ice'); }
 
-  // 9. continent shapes
-  { const one = planet(seed, { shape: 3 }).facts, twin = planet(seed, { shape: 4 }).facts, arch = planet(seed, { shape: 2 }).facts, shat = planet(seed, { shape: 6 }).facts;
-    ok(one.biggest > 0.85, tag + 'one great continent: the biggest land is ' + (one.biggest * 100).toFixed(0) + '% of the land');
-    ok(twin.biggest + twin.second > 0.85 && twin.second > 0.2, tag + 'twin continents: the two biggest lands are ' + (twin.biggest * 100).toFixed(0) + '% and ' + (twin.second * 100).toFixed(0) + '%');
-    ok(arch.continents + arch.islands >= 40, tag + 'super archipelago: only ' + (arch.continents + arch.islands) + ' lands');
-    ok(shat.continents >= 6, tag + 'shattered: only ' + shat.continents + ' continents');
-    const coast = (P) => { let c = 0, l = 0; for (let i = 0; i < P.land.length; i++) if (P.land[i]) { l++; if (P.dcoast[i] <= 1) c++; } return c / l; };
-    ok(coast(planet(seed, { shape: 1 })) > coast(planet(seed, { shape: 0 })) * 1.25, tag + 'snakey land has no more coast for its size than realistic land');
+  // 9. the number of continents, and their shape. A land counts as a continent when it holds 4% of the land or more (the page's own count).
+  { const lands = (P) => { const a = P.comps.map((c) => c.area).sort((x, y) => y - x), tot = a.reduce((x, y) => x + y, 0); return a.map((x) => x / tot); };
+    const NAMES = ['realistic', 'long and winding', 'ring around a sea', 'shattered'];
+    for (const shape of [0, 1, 2]) { const nm = tag + NAMES[shape] + ', ';
+      const one = lands(planet(seed, { count: 0, shape })), two = lands(planet(seed, { count: 1, shape })), few = lands(planet(seed, { count: 2, shape })), many = lands(planet(seed, { count: 3, shape }));
+      ok(one[0] >= 0.75, nm + 'one continent: the biggest land is ' + (one[0] * 100).toFixed(0) + '% of the land');
+      ok(two[1] >= 0.28 && two[0] + two[1] >= 0.85, nm + 'two continents: the two biggest lands are ' + (two[0] * 100).toFixed(0) + '% and ' + (two[1] * 100).toFixed(0) + '%');
+      const nf = few.filter((x) => x >= 0.05).length, nmny = many.filter((x) => x >= 0.03).length;
+      ok(nf >= 3 && nf <= 5, nm + 'three to five continents: there are ' + nf); ok(nmny >= 6, nm + 'six or more continents: there are ' + nmny); }
+    for (const shape of [0, 1, 3]) { const isl = lands(planet(seed, { count: 4, shape })); ok(isl[0] < 0.2 && isl.length >= 40, tag + NAMES[shape] + ', many islands: the biggest land is ' + (isl[0] * 100).toFixed(0) + '% of the land, of ' + isl.length + ' lands'); }
+    // a shattered land is cut by the sea but mostly holds together: more lands than a realistic one, and still one main body
+    { const sh = planet(seed, { count: 0, shape: 3 }), re = planet(seed, { count: 0, shape: 0 }), l = lands(sh);
+      ok(l[0] >= 0.3 && l.filter((x) => x >= 0.05).length <= 6 && !sh.notes.some((t) => /continent/.test(t)), tag + 'shattered, one continent: the biggest piece is ' + (l[0] * 100).toFixed(0) + '% of the land, or the planet complains that a shattered land is in pieces'); }
+    // a planet that could not give the number asked says so, and one that did says nothing
+    for (const count of [0, 1, 2, 3]) for (const shape of [0, 1]) { const P = planet(seed, { count, shape }), n = P.facts.continents, met = count === 0 ? n === 1 : count === 1 ? n === 2 : count === 2 ? n >= 3 && n <= 5 : n >= 6, said = P.notes.some((t) => /^You asked for (one continent|two continents|three to five continents|six or more continents)\. This planet has \d+\.$/.test(t));
+      ok(met !== said, tag + 'count step ' + count + ', shape ' + shape + ': the planet has ' + n + ' continents and ' + (said ? 'says it fell short' : 'says nothing')); }
+    // islands thrown up by volcanoes never join two continents
+    { const l = lands(planet(seed, { count: 1, volcano: 2 })); ok(l[1] >= 0.28 && l[0] + l[1] >= 0.85, tag + 'two continents with many volcanoes: the two biggest lands are ' + (l[0] * 100).toFixed(0) + '% and ' + (l[1] * 100).toFixed(0) + '%'); }
+    // a winding land is thin: on the whole its ground lies nearer the sea than a realistic land's does; a shattered land has more coast for its size
+    const inland = (P) => { let d = 0, l = 0; for (let i = 0; i < P.land.length; i++) if (P.land[i]) { l += P.area[i]; d += P.dcoast[i] * P.area[i]; } return d / l; }, coast = (P) => { let c = 0, l = 0; for (let i = 0; i < P.land.length; i++) if (P.land[i]) { l++; if (P.dcoast[i] <= 1) c++; } return c / l; };
+    for (const count of [0, 1]) ok(inland(planet(seed, { count, shape: 1 })) < inland(planet(seed, { count, shape: 0 })) * 0.85, tag + 'long and winding land, count step ' + count + ': its ground lies ' + inland(planet(seed, { count, shape: 1 })).toFixed(1) + ' from the sea on the whole, realistic land ' + inland(planet(seed, { count, shape: 0 })).toFixed(1) + '; it is no thinner');
+    ok(coast(planet(seed, { count: 0, shape: 3 })) > coast(planet(seed, { count: 0, shape: 0 })) * 1.3, tag + 'shattered land has no more coast for its size than realistic land');
     // a ring holds a sea of its own: a second body of sea water, apart from the ocean
-    const P = planet(seed, { shape: 5 }), W = P.W, H = P.H, seen = new Uint8Array(W * H), seas = [];
+    const P = planet(seed, { count: 0, shape: 2 }), W = P.W, H = P.H, seen = new Uint8Array(W * H), seas = [];
     for (let s = 0; s < W * H; s++) { if (P.land[s] || seen[s]) continue; let a = 0; const st = [s]; seen[s] = 1; while (st.length) { const c = st.pop(), y = (c / W) | 0, x = c - y * W; a += P.area[c]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const yy = y + dy; if (yy < 0 || yy >= H) continue; const n = yy * W + ((x + dx + W) % W); if (!P.land[n] && !seen[n]) { seen[n] = 1; st.push(n); } } } seas.push(a); }
     seas.sort((a, b) => b - a); const all = seas.reduce((a, b) => a + b, 0);
-    ok(seas.length >= 2 && seas[1] / all > 0.02, tag + 'a ring round an inland sea: there is no second sea (' + seas.length + ' bodies of water)'); }
+    ok(seas.length >= 2 && seas[1] / all > 0.02, tag + 'a ring around a sea: there is no second sea (' + seas.length + ' bodies of water)'); }
 
   // 10. where the ranges form
   { const stats = (P) => { let n = 0, e = 0, dc = 0, ld = 0, ln = 0; for (let i = 0; i < P.land.length; i++) { if (!P.land[i]) continue; ld += P.dcoast[i]; ln++; if (P.kind[i] === K.mountains || P.kind[i] === K.snow) { n++; dc += P.dcoast[i]; if (P.east[i] < P.west[i]) e++; } } return { eastShare: e / Math.max(1, n), coastRatio: (dc / Math.max(1, n)) / (ld / Math.max(1, ln)) }; };
@@ -143,7 +163,14 @@ for (const seed of SEEDS) {
     ok(E.eastShare > 0.7, tag + 'ranges on continents\' east sides: only ' + (E.eastShare * 100).toFixed(0) + '% of the mountains are nearer the east coast');
     ok(Wt.eastShare < 0.3, tag + 'ranges on continents\' west sides: ' + (Wt.eastShare * 100).toFixed(0) + '% of the mountains are nearer the east coast');
     ok(C.coastRatio < 0.8, tag + 'ranges along every coast stand as far inland as the land does on the whole');
-    ok(Mid.coastRatio > 1.3, tag + 'ranges down the middle stand no further inland than the land does on the whole'); }
+    ok(Mid.coastRatio > 1.3, tag + 'ranges down the middle stand no further inland than the land does on the whole');
+    // Orb, 20 December 2026: variety. A range is not always the same few steps from the sea: some of it stands right at the sea as cliffs,
+    // some well inland, most between. Held for the coast rules and for "where plates meet".
+    const GS = 512 / 384, where = (P) => { let n = 0, sea = 0, far = 0; for (let i = 0; i < P.land.length; i++) if (P.kind[i] === K.mountains || P.kind[i] === K.snow) { n++; const d = P.dcoast[i] / GS; if (d <= 1.5) sea++; else if (d >= 7) far++; } return { sea: sea / Math.max(1, n), far: far / Math.max(1, n), mid: (n - sea - far) / Math.max(1, n) }; };
+    for (const [rg, name] of [[1, 'east coasts'], [2, 'west coasts'], [3, 'every coast'], [0, 'where plates meet']]) { const v = where(planet(seed, { ranges: rg, mshare: 3 }));
+      ok(v.sea >= 0.06 && v.far >= 0.12 && v.mid >= 0.3, tag + name + ': ' + (v.sea * 100).toFixed(0) + '% of the mountains stand at the sea, ' + (v.mid * 100).toFixed(0) + '% between and ' + (v.far * 100).toFixed(0) + '% well inland; a range should do all three'); }
+    { const P = planet(seed, { ranges: 1, mshare: 3 }); ok(P.facts.cliffs >= 0.05 && PT.facts(P).some((t) => /^Mountains meet the sea along \d+% of the coast, as cliffs\.$/.test(t)), tag + 'east coasts: the planet does not say that mountains meet the sea as cliffs'); }
+    ok(R.coastOff[0] <= 0.5 && R.coastOff[1] >= 12 && R.coastWide[1] >= 2 * R.coastWide[0], 'the rules no longer let a coast range wander from the sea to well inland, or vary in width'); }
 
   // 11. the world's story
   ok(planet(seed, { great: 1 }).marks.some((mk) => mk.type === 'great'), tag + 'one great landmark was asked for and none stands');
@@ -166,6 +193,44 @@ for (const seed of SEEDS) {
   for (let k = 0; k < 400; k++) { const sx = 20 + (k % 20) * 8, sy = 20 + Math.floor(k / 20) * 8, i = PT.under(P, sx, sy, S, 0.4, 0.3); if (i < 0) continue; const back = PT.spot(P, i, S, 0.4, 0.3); n++; if (back && Math.abs(back[0] - sx) < 3 && Math.abs(back[1] - sy) < 3) match++; }
   ok(n > 200 && match === n, 'a place picked on the globe is not where the globe draws it (' + match + ' of ' + n + ')');
   ok(PT.facts(P).length >= 5, 'the planet has no lines saying what it is'); }
+
+// 14. the number asked for is the number got, on more seeds than two (realistic land; a planet that falls short says so, section 9)
+{ let hit = 0, n = 0;
+  for (let seed = 1; seed <= 12; seed++) for (const count of [0, 1, 2, 3]) { const P = planet(seed, { count }), c = P.facts.continents; n++; if (count === 0 ? c === 1 : count === 1 ? c === 2 : count === 2 ? c >= 3 && c <= 5 : c >= 6) hit++; }
+  ok(hit >= n - 2, 'on only ' + hit + ' of ' + n + ' planets is the number of continents the number asked for');
+  // a planet known to fall short: seed 13 asked for one continent has two, and must say so
+  { const P = planet(13, { count: 0 }), c = P.facts.continents; ok(c !== 1, 'seed 13 asked for one continent now has one, so it no longer tests a planet that falls short of the number: pick another');
+    ok(c === 1 || P.notes.includes('You asked for one continent. This planet has ' + c + '.'), 'seed 13 has ' + c + ' continents where one was asked for, and no line says so'); }
+  // the sea kept between two continents stays sea, however many volcanoes rise: no island joins two continents
+  for (const seed of SEEDS) for (const count of [1, 3]) { const P = planet(seed, { count, volcano: 2 }); let kept = 0, wet = 0; for (let i = 0; i < P.land.length; i++) if (P.keepSea[i]) { kept++; if (P.land[i]) wet++; }
+    ok(kept > 1000 && wet === 0, 'seed ' + seed + ', count step ' + count + ', many volcanoes: ' + wet + ' places of the sea kept between continents are land (of ' + kept + ')'); } }
+
+// 15. the globe is seen from outside (Orb's third picture had east on the left): with north up, a place further east is drawn further right,
+//     and a drag to the right carries the land to the right
+{ const P = planet(7), S = 620; let n = 0, right = 0;
+  for (let i = 0; i < P.W * P.H; i += 977) { const y = (i / P.W) | 0, x = i - y * P.W; if (Math.abs(y - P.H / 2) > 60) continue; const a = PT.spot(P, i, S, 0.4, 0.2), b = PT.spot(P, y * P.W + ((x + 3) % P.W), S, 0.4, 0.2); if (!a || !b) continue; n++; if (b[0] > a[0]) right++; }
+  ok(n >= 20 && right === n, 'on the globe a place further east is drawn further left (' + (n - right) + ' of ' + n + ' places): the globe is mirrored');
+  // the globe's own picture agrees with where it says a place is: the colour drawn at a place's spot is that place's colour on the flat map
+  { const tex = PT.paint(P), buf = new Uint8ClampedArray(S * S * 4); PT.globe(P, tex, buf, S, 0.4, 0.2); let seen = 0, same = 0;
+    for (let i = 0; i < P.W * P.H; i += 53) { const a = PT.spot(P, i, S, 0.4, 0.2); if (!a || Math.hypot(a[0] - S / 2, a[1] - S / 2) > S * 0.47 * 0.8) continue; const o = (Math.floor(a[1]) * S + Math.floor(a[0])) * 4; seen++; if (buf[o] === tex[i * 4] && buf[o + 1] === tex[i * 4 + 1] && buf[o + 2] === tex[i * 4 + 2]) same++; }
+    ok(seen > 100 && same >= seen * 0.9, 'the globe\'s picture shows a place\'s own colour at its spot for only ' + same + ' of ' + seen + ' places: the picture is mirrored or turned against its marks'); }
+  const mid = PT.under(P, S / 2, S / 2, S, 0.4, 0.2), after = PT.spot(P, mid, S, 0.4 + 40 / (S * 0.47), 0.2);
+  ok(!!after && Math.abs(after[0] - (S / 2 + 40)) < 4 && html.includes('state.yaw = drag.yaw + (p[0] - drag.p[0]) / (S * 0.47);') && html.includes('ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0]'), 'a drag to the right does not carry the land to the right, or the arrow keys turn the other way');
+  // with "East coasts" the mountains are on the right of the land, on the globe as on the flat map
+  const E = planet(7, { ranges: 1, mshare: 3 }); let l = 0, r = 0;
+  for (let i = 0; i < E.land.length; i++) if (E.kind[i] === K.mountains || E.kind[i] === K.snow) { const a = PT.spot(E, i, S, 0, 0); if (!a) continue; let j = i, steps = 0; while (E.land[j] && steps < 400) { j = ((j / E.W) | 0) * E.W + ((j % E.W + 1) % E.W); steps++; } const b = PT.spot(E, j, S, 0, 0); if (!b) continue; if (b[0] > a[0]) r++; else l++; }
+  ok(r > 20 && r > l * 5, 'with east coasts chosen, the sea to the east of a mountain is drawn to its right for only ' + r + ' of ' + (l + r) + ' mountain places'); }
+
+// 16. the map is drawn larger with its stair-steps cut: twice the size each time, flat colours only, nothing blended
+{ const P = planet(7), tex = PT.paint(P), g1 = PT.grow(tex, P.W, P.H), g2 = PT.grow(g1.data, g1.W, g1.H), pack = (d, o) => (d[o] << 16) | (d[o + 1] << 8) | d[o + 2];
+  ok(g2.W === P.W * 4 && g2.H === P.H * 4 && g2.data.length === g2.W * g2.H * 4, 'the larger map is not four times the planet\'s own');
+  const was = new Set(); for (let o = 0; o < tex.length; o += 4) was.add(pack(tex, o)); let odd = 0, moved = 0;
+  for (let o = 0; o < g2.data.length; o += 4) if (!was.has(pack(g2.data, o))) odd++;
+  for (let y = 0; y < P.H; y += 3) for (let x = 0; x < P.W; x += 3) { let same = 0; for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) if (pack(g2.data, ((y * 4 + dy) * g2.W + x * 4 + dx) * 4) === pack(tex, (y * P.W + x) * 4)) same++; if (same < 4) moved++; }
+  ok(odd === 0, odd + ' places of the larger map have a colour the planet\'s own map does not: something was blended');
+  ok(moved === 0, moved + ' places lost more than three quarters of themselves when the map was drawn larger');
+  ok(html.includes("firstNote = lines.length - P.notes.length;") && html.includes("if (i >= firstNote) li.className = 'short';") && !html.includes('if (i >= 5) li.className'), 'the page marks a line as the planet\'s own note by counting lines, so a plain fact can be marked as a warning');
+  ok(html.includes('state.big = PT.grow(g1.data, g1.W, g1.H);') && html.includes('PT.globe(P, state.big.data, d, S, state.yaw, state.pitch, state.big.W, state.big.H);'), 'the page does not draw the globe from the larger map'); }
 
 console.log(fails ? fails + ' of ' + rows + ' checks FAILED' : 'all ' + rows + ' checks passed');
 console.log(planets + ' planets made, on seeds ' + SEEDS.join(' and '));
