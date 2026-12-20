@@ -31,3 +31,11 @@ Orb's words, verbatim:
 | Pummel a downed enemy; pinball and combos; reliable launches | Game Design | Combat, Encounter, Simulation, Animation |
 | Beams and charge-ups in Pile-On | Game Design | Controls, Combat, Encounter, VFX |
 | The plan for the next pre-alpha playable | Production Ops | every lead above |
+
+## Orb's answers, 20 December (after Legal's RL-423)
+
+- Make the UX friend an outside tester: **yes**.
+- Swap internet addresses with the friend and use Cloudflare's public STUN server: **yes**.
+- Music in the friend's copy: **no music** (the friend's copy goes out with music off; this replaces "hold the friends' build until a real track" of 19 Dec for this playtest).
+- "Mutate" keeps its name for now ("we might change it later").
+- The download of the WebRTC add-on still needs Orb's yes with its file name and size.
