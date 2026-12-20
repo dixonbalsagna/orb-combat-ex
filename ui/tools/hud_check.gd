@@ -16125,6 +16125,9 @@ func _horde_caption_rules() -> void:
 		if not UiSoundCaptions.rule_for(_snd_cue(cls, cls)).is_empty():
 			silent.append(cls)
 	_ok(silent.is_empty(), "horde captions: no line for the wave, the rest, the end, a join, the pack's arrivals and moves (%s)" % ", ".join(silent))
+	var slam: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.slam", "horde.slam"))
+	var broke: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.break", "horde.break"))
+	_ok(UiSoundCaptions.words(slam, "Grist", 0) == "Slam" and UiSoundCaptions.words(broke, "Grist", 0) == "Broken open" and int(slam.get("priority", 0)) == 64 and int(broke.get("priority", 0)) == 56 and not bool(slam.get("who", false)) and not bool(broke.get("who", false)), "horde captions: the juggle's two, Slam 64 and Broken open 56, neither with a name")
 	var brink: Dictionary = UiSoundCaptions.rule_for(_snd_cue("coop.brink", "coop.brink"))
 	_ok(str(brink.get("word", "")) == "snd_brink" and UiSoundCaptions.words(brink, "Grist", 0) == "Grist: nearly beaten", "horde captions: the last legs are the brink's own line, Nearly beaten")
 	var low := ""

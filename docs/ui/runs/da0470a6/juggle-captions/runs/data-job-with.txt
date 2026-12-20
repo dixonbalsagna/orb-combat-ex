@@ -1,0 +1,44 @@
+ok    node tools/validate.js --self-test
+ok    node tools/webrtc.mjs --self-test
+ok    node tools/movegen/test/run.mjs
+ok    node tools/validate.js
+ok    node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.
+ok    node tools/clips/desktop-record-selftest.mjs
+ok    node tools/lint-determinism-selftest.mjs
+ok    node tools/lint-determinism.mjs
+ok    node tools/ratchet-two-fighter-selftest.mjs
+ok    node tools/ratchet-two-fighter.mjs
+ok    node qa/godot/selftest.js
+ok    node tools/check-desktop-audience-selftest.mjs && node tools/check-desktop-audience.mjs
+ok    node tools/feel/gauntlet-selftest.mjs --no-e2e
+ok    node tools/desktop-local-build-selftest.mjs && node tools/build-changes-selftest.mjs
+ok    node tools/record-paths-selftest.mjs && node tools/desktop-run-record-selftest.mjs && node
+ok    node tools/smoke/mode-smoke-selftest.mjs
+ok    node tools/ratchet-fighter-specific-selftest.mjs
+ok    node tools/ratchet-fighter-specific.mjs
+ok    node tools/check-workflows-selftest.mjs
+ok    node tools/check-workflows.mjs
+ok    node tools/ci-budgets-check.mjs --self-test
+ok    node tools/ci-budgets-check.mjs
+ok    node tools/check-scripts-table-selftest.mjs
+FAIL  node tools/check-scripts-table.mjs --check  <- check-scripts: tools/check-scripts.json gives a reason for tools/flash/record_check.gd, which is not a tracked check script
+ok    node tools/lint-horde-default-selftest.mjs
+ok    node tools/lint-horde-default.mjs
+ok    node tools/lint-city-ai-selftest.mjs
+ok    node tools/lint-city-ai.mjs
+ok    node tools/lint-narration-selftest.mjs
+ok    node tools/lint-narration.mjs
+ok    node tools/version-selftest.mjs
+ok    node tools/version.mjs --check
+ok    node tools/first-run/first-run-selftest.mjs
+ok    node tools/crash/crash-check-selftest.mjs
+ok    node tools/restart/restart-program-check-selftest.mjs
+ok    node tools/report-scan-selftest.mjs
+ok    node tools/make-report-selftest.mjs
+ok    node net/tools/lan_kit.mjs --self-test
+ok    node tools/l10n/strings.mjs --self-test && node tools/l10n/pseudo.mjs --self-test
+ok    node tools/l10n/pseudo.mjs --check
+ok    node tools/backup-kept-selftest.mjs
+ok    node tools/preview/build-check-selftest.mjs
+ok    node docs/perf/tools/web-head.mjs --check
+steps 43 failed 1
