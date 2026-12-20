@@ -2030,3 +2030,8 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 > as the game has evolved I no longer want this particular portion of the design pillar represented within the fights themselves, rather expressed through emergent events that the player can participate in during a campaign mode run. I'm not aiming for a game that has competitive levels of balance, but emergent, physics-driven energy powered fights should take precedence in the actual fight over the ideas about collecting scrap or avoiding civilian deaths et cetera. these elements should definitely be reworked and shuffled back into the game when we start working on in-game events and different levels accessible in the campaign mode.
 
 (Recorded in ADR 0014's amendment and pillar 5 of CLAUDE.md.)
+
+**Orb (2026-12-19, playtest), on buildings and walls:**
+> I think early on in development, I said something along the lines of "no walls". This is a thorn in my side at this point because I was talking about the invisible walls encountered at the edges of the screen in classic titles like [two 2D fighting series, named]. These games have a mechanic where one player will be pushed to the edge of the screen and cannot back up any further, and I really dislike this mechanic. However, at this stage in development, we have thoroughly escaped from that situation. Taking the fight around the entire planet is exactly the solution engineered to avoid this mechanic. I WANT BUILDINGS TO HAVE COLLISIONS. Being backup up against a building in a fight is far different in our game, there is no invisible wall, but the visible walls should impede your movement.
+
+(Recorded as ADR 0015. The full playtest is docs/ep/reviews/orb-playtest-2026-12-19.md.)
