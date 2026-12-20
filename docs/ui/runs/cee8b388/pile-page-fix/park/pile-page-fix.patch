@@ -1,0 +1,57 @@
+--- a/ui/widgets/ui_howto.gd
++++ b/ui/widgets/ui_howto.gd
+@@ -229,8 +229,8 @@
+ 		var y: float = body.position.y + float(heights[col])
+ 		var rec: Dictionary = {"item": it, "col": col, "fs": fs_body, "fs_small": fs_small}
+ 		var text: String = str(it.get("text", ""))
+-		if icon_name == "plan" and not UiData.feature("forms_live"):
+-			text = UiData.t("prompt.howto_plan_noforms")   # the first line without its transform sentences while forms are off
++		if icon_name == "plan" and str(page.get("id", "")) == "idea" and not UiData.feature("forms_live"):
++			text = UiData.t("prompt.howto_plan_noforms")   # the first page's first line without its transform sentences while forms are off; a mode's own page uses the same icon for its own words
+ 		var styles: Dictionary = extra.get("styles", {})
+ 		var is_toggle: bool = it.has("action") and str(styles.get("strike" if str(it["action"]).begins_with("strike") else str(it["action"]), "hold")) == "toggle"   # this player's guard, power, manoeuvre or energy is a toggle: the page says so
+ 		if is_toggle and it.has("text_toggle"):
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -54,6 +54,7 @@
+ 	await _reference_name_rules()
+ 	await _horde_rest_banner_rules()
+ 	await _pile_on_teaching_rules()
++	_pile_page_rules()
+ 	_bark_timing()
+ 	_hub_rules()
+ 	_crown_rules()
+@@ -1332,6 +1333,33 @@
+ 
+ # --- Pile-On's own teaching (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md): a page, no refused rows, a line for a swing from behind --------------------------------------
+ 
++## A mode's own page says its own words: with forms off, only the first page's first line loses its transform sentences. A Pile-On's page once showed that line three times in place of its own.
++func _pile_page_rules() -> void:
++	var was_name: String = UiData.name_mode
++	var held: Dictionary = UiData._feature_override.duplicate()
++	UiData.set_feature("pile_on_teaching", true)
++	UiData.set_feature("forms_live", false)
++	UiData.set_name_mode("horde")
++	var lines := func(id: String) -> PackedStringArray:
++		var lay := UiLayout.new()
++		lay.compute(Vector2(1280, 720), false)
++		var pl: Dictionary = UiHowto.plan(Vector2(1280, 720), lay.s, 1.0, false, UiHowto.page_index(id), "xbox", 0, "arena", "neutral", {})
++		var out := PackedStringArray()
++		for rec in pl["items"]:
++			out.append(" ".join(rec.get("lines", PackedStringArray())))
++		return out
++	var written := PackedStringArray()
++	for it in (UiData.mode_page().get("items", []) as Array):
++		written.append(str(it["text"]))
++	var pile: PackedStringArray = lines.call("pile_on")
++	var noforms: String = UiData.t("prompt.howto_plan_noforms")
++	var idea: PackedStringArray = lines.call("idea")
++	_ok(pile == written and not pile.has(noforms) and idea.has(noforms), "pile-on teaching: its page shows its own lines with forms off (%d written, %d shown), and the first page still drops its transform sentences" % [written.size(), pile.size()])
++	UiData.set_name_mode(was_name)
++	for k in ["pile_on_teaching", "forms_live"]:
++		UiData.set_feature(k, held.get(k))
++
++
+ func _pile_on_teaching_rules() -> void:
+ 	var bad := PackedStringArray()
+ 	var was_mode: String = UiData.name_mode

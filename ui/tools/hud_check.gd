@@ -54,6 +54,7 @@ func _run() -> void:
 	await _reference_name_rules()
 	await _horde_rest_banner_rules()
 	await _pile_on_teaching_rules()
+	_pile_page_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -1331,6 +1332,33 @@ func _horde_rest_banner_rules() -> void:
 
 
 # --- Pile-On's own teaching (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md): a page, no refused rows, a line for a swing from behind --------------------------------------
+
+## A mode's own page says its own words: with forms off, only the first page's first line loses its transform sentences. A Pile-On's page once showed that line three times in place of its own.
+func _pile_page_rules() -> void:
+	var was_name: String = UiData.name_mode
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiData.set_feature("pile_on_teaching", true)
+	UiData.set_feature("forms_live", false)
+	UiData.set_name_mode("horde")
+	var lines := func(id: String) -> PackedStringArray:
+		var lay := UiLayout.new()
+		lay.compute(Vector2(1280, 720), false)
+		var pl: Dictionary = UiHowto.plan(Vector2(1280, 720), lay.s, 1.0, false, UiHowto.page_index(id), "xbox", 0, "arena", "neutral", {})
+		var out := PackedStringArray()
+		for rec in pl["items"]:
+			out.append(" ".join(rec.get("lines", PackedStringArray())))
+		return out
+	var written := PackedStringArray()
+	for it in (UiData.mode_page().get("items", []) as Array):
+		written.append(str(it["text"]))
+	var pile: PackedStringArray = lines.call("pile_on")
+	var noforms: String = UiData.t("prompt.howto_plan_noforms")
+	var idea: PackedStringArray = lines.call("idea")
+	_ok(pile == written and not pile.has(noforms) and idea.has(noforms), "pile-on teaching: its page shows its own lines with forms off (%d written, %d shown), and the first page still drops its transform sentences" % [written.size(), pile.size()])
+	UiData.set_name_mode(was_name)
+	for k in ["pile_on_teaching", "forms_live"]:
+		UiData.set_feature(k, held.get(k))
+
 
 func _pile_on_teaching_rules() -> void:
 	var bad := PackedStringArray()

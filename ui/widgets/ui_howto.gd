@@ -229,8 +229,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		var y: float = body.position.y + float(heights[col])
 		var rec: Dictionary = {"item": it, "col": col, "fs": fs_body, "fs_small": fs_small}
 		var text: String = str(it.get("text", ""))
-		if icon_name == "plan" and not UiData.feature("forms_live"):
-			text = UiData.t("prompt.howto_plan_noforms")   # the first line without its transform sentences while forms are off
+		if icon_name == "plan" and str(page.get("id", "")) == "idea" and not UiData.feature("forms_live"):
+			text = UiData.t("prompt.howto_plan_noforms")   # the first page's first line without its transform sentences while forms are off; a mode's own page uses the same icon for its own words
 		var styles: Dictionary = extra.get("styles", {})
 		var is_toggle: bool = it.has("action") and str(styles.get("strike" if str(it["action"]).begins_with("strike") else str(it["action"]), "hold")) == "toggle"   # this player's guard, power, manoeuvre or energy is a toggle: the page says so
 		if is_toggle and it.has("text_toggle"):
