@@ -77,6 +77,40 @@ Orb looked at a sketch of this layout on 17 December 2026 and asked for it to be
 
 For the game's own editor, this is what the toy now shows working: a part's controls open beside that part and only one set at a time; what is chosen can be read without opening anything; the level being dressed is picked under the fighter and the fighter shows it; the figures and the build are a button away, not always on screen. What the toy cannot show: turning the fighter round by dragging (its fighter is a flat drawing), and a controller.
 
+## Sooner (sitting 12)
+
+Orb, 19 December 2026, after letting the toy play about 97 playthroughs (`docs/ep/reviews/orb-answers-2026-12-19.md`): "I want to make sure players don't feel coerced to play 100 games and can reach satisfying levels of customization much sooner."
+
+Measured first (`docs/ep/proposals/campaign-rewards-pacing.md`), then ruled by Game Design (`docs/design/rulings-2026-12-19.md`, sections 10.1 and 10.4). Five things changed:
+
+1. **A level brings its look.** Reaching a transformation level opens the rest of its hair shapes, its motions and the bright glow, and the cards that change its aura and body pieces. There is no Look card at the Dojo any more. The tree keeps Size and Perk to chase.
+2. **Ask for one thing.** At a place, a row above the cards names what it teaches. Press one and the place lays out three cards of that thing, other kinds first. A dismiss brings three more you have not seen. Asking is free, once a visit on the route, and as often as you like in "Try a place".
+3. **What you asked for does not use up the visit.** Take a card that changes the kind you asked about, and the place then lays out its usual three, the Temple's glimpse and the Lab's wildcard included, and you may take one more. A card that changes no kind is the visit's card as ever.
+4. **Any place offers an open level,** not only the Dojo. Orb's rules hold: nothing on a first playthrough, and level 1 behind its feat.
+5. **The tree's reward is "Take a perk at every level".** It was "Take all three Look branches", which would now come by itself.
+
+**The toy's own player now wants something.** Played by its rule, the toy goes after one build picked for the seed: one fighting style, one special, one kind of signature, one kind of each finisher and one catch for a grab, none of them the starter's. It asks for them at places, takes the stronger of two cards that both bring one, and never gives one up. Two or three lines under the rule say what it is after, how many of the six the fighter holds, the playthrough by which it had them all, and when each transformation level came. So "Auto: play N more" now shows where a fighter arrives, as well as how it keeps changing.
+
+**What the numbers say** (60 seeds, 12 playthroughs each, by the toy's own rule; the playthrough by which half the seeds have it, then nine in ten):
+
+| | Before (sitting 11) | Now |
+| :--- | :--- | :--- |
+| The six main picks it wanted | not in 12 playthroughs, on 43 of 60 seeds | 3, then 5 |
+| Level 1's look open to change | 7, then 12 | 2, then 5 |
+| Level 3's look open to change | 7, then not in 12 | 4, then 5 |
+| Transformation level 3 | 4, then 7 | 4, then 5 |
+| Eight of the ten rewards | 4, then 7 | 4, then 6 |
+| The boss beaten, playthroughs 3 to 6 | 65 to 75% | 75 to 85% |
+| Build spend at playthrough 5 | 39.7 | 39.3 |
+
+- "Before" for the first row is a second player with a build in mind who cannot ask (`tools/pace.mjs`, part 2, `--no-ask`).
+- **Why point 3 is there.** Game Design first ruled that the card you asked for was the visit's one card. Measured that way, a player who went after their build had it by playthrough 3 but fell about 9 build points behind, beat the boss 40 to 53% of the time where it had been 65 to 75%, and reached level 3 later than before. Going after your build made you lose. Game Design then ruled the visit stays open (section 10.4). It is one word in the toy's data, `ask.keepsVisit`.
+- **Game Design's line,** which the check and `tools/pace.mjs` both read: a player who chases a build stays within 3 build points of one who does not, beats the boss within 10 points as often, and reaches level 3 as soon. Measured: no build points behind, the boss beaten 72% against 71%, level 3 by playthrough 4 (nine in ten by 5) for both. The one who does not chase is the same rule on an engine whose player wants nothing.
+- **A first playthrough by the same clicks, with nothing asked, is exactly what the toy gave before.** The check holds ten fingerprints taken from the eleventh sitting's build.
+- Rerun the numbers with `node prototype/character-toy/tools/pace.mjs` (plain Node, about a minute).
+
+**What to try:** press "Auto: play N more" with 12 and read the lines under the rule. Then, by hand, go to a place and press a thing in "Ask for one thing it teaches".
+
 ## Playing the campaign
 
 1. **Click the first mission.** A fight is settled at once by one roll: the more your fighter has grown, the better the chance, and the kind of opponent weighs two of your tracks (see Opponents, below). Every lit fight on the map shows your chance, and afterwards the toy tells the fight in a few beats.
@@ -84,13 +118,14 @@ For the game's own editor, this is what the toy now shows working: a part's cont
 3. **Then choose where to go next.** Each place leads to the ones beside it in the next column. Point at any place to see what it may give.
    - **A fight (F):** coins, and two cards for the system it names, if you win.
    - **The rival (R),** from the second playthrough: see below.
-   - **The Dojo (D):** fighting style, grabs, the melee finisher, each transformation level's look, the next transformation level, and one branch of the transformation tree a visit.
+   - **The Dojo (D):** fighting style, grabs, the melee finisher, each reached transformation level's look, and one branch of the transformation tree a visit.
+   - **Any of the three places** offers the next transformation level once it is open (since the twelfth sitting; it was the Dojo alone).
    - **The Ancient temple (T):** the energy look, the special energy attack, the signature, the energy finisher.
    - **The High-tech training laboratory (L):** style, grabs, the special attack, the signature, both finishers, and a wildcard as its third card.
-4. **At a place, three cards.** Point at one to see it on your fighter. Take one, press **Dismiss all three** for three new ones (free the first time at a place, then it costs coins), buy **A fourth card**, or **Leave**.
+4. **At a place, three cards.** Point at one to see it on your fighter. Or first **ask for one thing it teaches,** in the row above the cards, and the three are of that thing. Take one, press **Dismiss all three** for three new ones (free the first time at a place, then it costs coins), buy **A fourth card**, or **Leave**.
 5. **The boss (B)** ends the playthrough, won or lost. A win gives three cards from any system. The next playthrough then starts on a new route, harder than the last for the first nine playthroughs.
 
-**Automatic play.** "Auto: one step", "Auto: finish this playthrough" and "Auto: play N more" let the toy play by a stated rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look; otherwise nothing. It goes to the Dojo for a branch, turns aside to meet the rival on every second playthrough when the rival is the next stop (it looks one stop ahead only, and a Dojo with a level to give still comes first), uses the free dismiss only, and buys a fourth card only with coins it could not carry over. It picks its ending by the kind of opponent (Game Design): the ending the kind is weak to; otherwise a plain last hit rather than the ending the kind resists; otherwise a pick of its own. It is seeded, so the same seed plays out the same way.
+**Automatic play.** "Auto: one step", "Auto: finish this playthrough" and "Auto: play N more" let the toy play by a stated rule: go after one build picked for the seed, asking for it at places, and of two cards that both bring it taking the one that leaves the stronger build; go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look; otherwise nothing. It goes to the Dojo for a branch, turns aside to meet the rival on every second playthrough when the rival is the next stop (it looks one stop ahead only, and a Dojo with a level to give still comes first), uses the free dismiss only, and buys a fourth card only with coins it could not carry over. It picks its ending by the kind of opponent (Game Design): the ending the kind is weak to; otherwise a plain last hit rather than the ending the kind resists; otherwise a pick of its own. It is seeded, so the same seed plays out the same way.
 
 **The table under the map** has one row a playthrough: the route taken, what was taken at each stop (point at a mark), whether the boss was beaten, the transformation level, the coins won, and how much of the budget is used. **See the fighter** shows that playthrough's fighter as they stood at the boss; **Back to now** returns.
 
@@ -98,7 +133,7 @@ For the game's own editor, this is what the toy now shows working: a part's cont
 - **Beat the boss.** The stand-in's first guess.
 - **Beat the boss, and win a fight from the brink.** Game Design's proposal: a comeback, which can be earned from the first playthrough. In the toy a won fight is sometimes "won from the brink", more often the worse its odds were, and the toy says so.
 
-With the feat done, the Dojo offers level 1 from playthrough 2, level 2 from playthrough 3 and level 3 from playthrough 4. Orb's words on the gate were "not my final call".
+With the feat done, any place offers level 1 from playthrough 2, level 2 from playthrough 3 and level 3 from playthrough 4, and each level brings its look. Orb's words on the gate were "not my final call".
 
 ## Opponents, the ending and the fight told in beats
 
@@ -220,11 +255,11 @@ All the numbers here are Game Design's toy-scale guesses (`docs/design/character
 - **Beating it pays 6 coins and two cards.** If an answer bit, the cards are for the track it had countered.
 - It reads build tracks with budgets only, never the beam or any look (Game Design): the look is the player's own, and a rival that punished a look would push players off the looks they like.
 
-**The transformation tree.** Each level you have reached has three branches, each taken once. The Dojo deals one branch card a visit, beside its other cards. The Transformations section on the right shows the tree.
+**The transformation tree.** Each level you have reached has two branches to chase, Size and Perk, each taken once. The Dojo deals one branch card a visit, beside its other cards. A level's look was a third branch until the twelfth sitting; it now comes with the level, and the tree shows it ticked. The Transformations section on the right shows the tree.
 
 | Branch | What it gives |
 | :--- | :--- |
-| **Look** | Opens that level's look to change: the rest of its hair shapes, its motions and the bright glow, and cards that change its aura and body pieces. The card comes with one change to that level's look. Without it the level keeps the look the fighter was rolled with |
+| **Look** | Not a card any more: it comes with the level. It opens that level's look to change: the rest of its hair shapes, its motions and the bright glow, and cards that change its aura and body pieces |
 | **Size** | One size step for the final form: 8.6% bigger, then 12.9%, then 15%, each step adding half of what the one before did. Level 1 shows 4/7 of the rise, level 2 6/7, level 3 all of it. It costs 1 point of the fighting style budget. Step 1 comes from level 1's branch, step 2 from level 2's, step 3 from level 3's |
 | **Perk** | One track you name on the card costs 10% less energy from that level up: the mirror of strain. At most two perks on one track. In the toy's one-roll fights a perk at a level you have reached is worth 1 on the fight number, which Game Design confirmed for the toy |
 
@@ -265,8 +300,8 @@ Some hair options are earned by playing; the rest are open from the start. The "
 | Reaching transformation level 3 | Pink hair; the mythic aura pieces; the title "Thrice-Changed" |
 | Winning a fight from the brink | The title "the Unbowed" |
 | Beating the rival once | The title "the Rival's Answer" |
-| Taking all three Look branches | The title "Keeper of the Tree" |
-| Taking a level's Look branch at the Dojo | The rest of that level's hair shapes, its motions and the bright glow; cards that change that level's aura and body pieces |
+| Taking a perk at every level | The title "Keeper of the Tree" |
+| Reaching a level | The rest of that level's hair shapes, its motions and the bright glow; cards that change that level's aura and body pieces |
 
 Open from the start: all six styles; the common aura pieces (shapes, behaviours, materials and the nine common tints); every face, outfit and stance option; four titles; black, brown, chestnut, red, copper and blue hair; and at each level one shape for each style (the one its starting ladder uses), that ladder's motion and a soft glow. **A level's sliders open with its Look branch too,** because they can draw what the locked shapes draw; a slider can always be moved back to nothing. **Every aura piece follows the same ladder by its tier** (Game Design's answer for the fourth sitting): shapes, behaviours and materials as well as tints. The playthrough number alone opens nothing, except that the rare tier opens from playthrough 4 for a newcomer who has not beaten the boss. Cards and mutations deal only from open tiers, and a new fighter's aura is one of four presets of the toy's own, each designed from common pieces with common settings: Blue jump-sparks; Golden cloud, green rain; Ember crackle; Glacier crown. Nothing is swapped when a fighter is made (Game Design: a swap makes a look nobody designed, and a preset is a starter the team designs and shows). **The Temple's third card is, one visit in five, a glimpse:** one piece from the next tier up, and taking it opens that piece for good.
 
@@ -379,6 +414,7 @@ The look spec's made fighter (a look and a build under one name), plus the campa
 }
 ```
 
+- **Since the twelfth sitting** the campaign's record holds `wish`, the six ids the toy's own player goes after, and each playthrough in the history holds `got`, how many of the six were held at its end. Loading keeps a wish only by ids from the toy's own lists and draws it again for the seed otherwise; a file from before has no `got`. A file's `looks` are no longer read: every reached level has its look. Nothing about asking is kept once a stop is left.
 - **Loading checks the build and refuses it with a plain reason:** an unknown id or key, a decimal, a number outside its band, a part without the part it needs, techniques that can't share a move, a size table that doesn't match its step, perks that are not one a level and at most two a track, or a track more than two over its budget. A file from the earlier toy, with no perks and the older even size steps, is brought up to date with a note. Size and perks are the build's; coins, the rival's answers and which Look branches are taken are the campaign's record.
 - **A look is never refused or changed on loading:** an unknown piece falls back, and nothing else is touched. A file from before hair levels stacked (its hair is marked version 1; the toy now writes 2) is read as it stands, and a note says its levels 2 and 3 may look different, because each level now builds on the one before.
 - **A loaded file has earned what its own record shows.** The list of what is earned is worked out again from the level, the fights and the bosses in the file. The preview switch comes back on only if the file plainly says so, and the page says when it has.
@@ -441,9 +477,13 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 
 - **Sitting 10 (a designer's read):** 1,350 dealt cards read at a glance in 40 kinds, each with a sign of its own, the budget shown equal to the budget's change, and a look called a look; the page's own row of choices pressed seven ways on a stand-in page (the chosen one marked, a colour named in words, a locked choice still answering, a row with nothing to choose switched off with its reason); no slider left, and no hair setting with more than eight steps; every colour a control offers has its colour written down, and only the titles stay a drop-down; a picture for each of the seven districts and three halls, flat shapes only and nothing fetched, on all 1,980 places of 180 maps, with no letter written over a place; the tabs' keys pressed seven ways; a click on the fighter read at two sizes of fighter and two of stage. Each row was shown to fail on a page broken for it (27 breaks, all caught).
 - **Sitting 11 (the fighter in the middle):** the page's own drawing of the six cards run on a stand-in page in 84 states (one card open at a time, three to each side, every row of the appearance in exactly one card, a folded card saying what is chosen), and pressed (a heading opens and folds, a click on a folded card opens it, a choice changes its own row); 360 folded lines read against the fighter's own picks and colours; 72 line ends tried against the page's own reading of a click, at two sizes of fighter and three widths of hair, and 240 heads of hair measured so that no line ends inside the hair; a level picked under the fighter (the Hair card opens, the fighter shows no level the run has not reached, and looking back moves nothing); when the fighter is in the middle and when it is not; a click on a part; the right-hand column opened and closed seven ways. 51 deliberate breaks of the page were each answered by a failing row.
+- **Sitting 12 (sooner), with Game Design's rulings:** a level bringing its look on nine fighters, with every shape, slider and the bright glow of that level open and the next level's shut; 675 Dojo cards with no Look branch among them; a loaded file's looks following its level; the tree's reward earned by a perk at each of three levels and by nothing less; an open level offered first at all 60 places tried, never on a first playthrough and never without the feat; 540 asks in practice, each three cards of the one thing, other kinds first, with no glimpse or wildcard and the level's card kept, the same ask giving the same cards; 80 stops on the route where asking was free and once only, a dismiss brought more of the same thing with nothing seen before, the fourth card was of it too, and nothing about it was kept once the stop was left; the switch tried both ways on a second engine; Game Design's line held on 60 seeds against the same rule wanting nothing; the wanted build on 60 seeds (six named picks, none the starter's, the same for a seed, read from a file by id only); 320 playthroughs by the rule with looks and levels together and nothing it wanted given up, the build held by playthrough 5 on 38 of 40 seeds; ten first playthroughs by hand matching fingerprints from the eleventh sitting's build; the page's own asking row cut out and run in seven states. Thirty-two deliberate breaks of the build were each caught by a failing row. One of them is the toy's own player taking the first of two cards in place of the stronger: with that, Game Design's line fails, so that part of the rule is doing real work. Two older rows on loaded files leaned on a test file with no named fight won in it; they now say what they meant, that a named fight is where its name says.
 
 ## Known rough edges
 
+- **Asking is plainly good now,** so everyone will ask. The old trade, ask or be surprised, is gone on purpose (Game Design, 10.4).
+- **The toy's own player wants six headline picks and nothing finer.** The parts inside a signature or a finisher, and a style's leanings, still change for as long as it plays.
+- **The asking row and the lines under the rule have been seen in headless Chrome only.**
 - **The lines stay off the fighter by a sum, not by looking.** A line's end is placed outside the parts a click can find and outside the width the hair is reckoned to have. A body piece that sticks out further than the arms (shoulder crystals at the biggest size) could come close to a line's end.
 - **The right-hand column, opened from its buttons, lies over the cards on the right.** It is put away before those cards can be used.
 - **With the Hair card open on a level, the left column is taller than a small window:** the cards under it scroll, and the fighter and the row of levels stay where they are.
@@ -480,7 +520,7 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - **On the big stage, very tall hair is drawn shorter once size steps are bought,** so it stays inside the panel; the strip shows the full height.
 - **A save made while standing on a stop** steps back to before it: the same cards are dealt again, a fight's coins are handed back, and so is what the place's dismisses and fourth card cost. What a fight earned besides coins (the feat, an unlock, a title) is handed back too. Fought again with the same ending, the fight comes out as it did. With another ending it is the same roll at that ending's chance, so it can come out differently; Undo then another ending does the same. That is a way to try a fight twice, left in because the toy is for trying things.
 - **A part bought back from the shelf is kept by such a save,** and so is its price.
-- **Looking back at an old playthrough, the tree is put away:** the record keeps that fighter's size and perks, not which Look branches were taken then.
+- **Looking back at an old playthrough, the tree is put away:** it would show today's branches, not that day's.
 - **A new fighter's aura is plainer than the energy toy's presets,** which hold rare and exotic pieces: Game Design's ladder starts everyone on common ones, and the toy's own four presets are designed within that.
 - **A short crop counts as standing only once it is brushed up or grown** (Legal, RL-349); at its fullest it draws as low tufts.
 - **The face is small** on the head, and the figure is still simple rounded limbs: a body shape changes widths only, and there is no height, age or build of the face to choose. The outfit is flat shapes, not drawn cloth.

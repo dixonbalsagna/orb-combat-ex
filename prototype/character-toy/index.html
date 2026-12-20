@@ -247,13 +247,13 @@
 <div id="help"><div class="paper" role="dialog" aria-modal="true" aria-labelledby="hTitle">
   <h1 id="hTitle">How to play</h1>
   <ol>
-    <li><b>Campaign:</b> click a lit place on the map. Win a fight for a choice of cards; a place teaches three cards. Point at a card to see it on your fighter, then press Take.</li>
+    <li><b>Campaign:</b> click a lit place on the map. Win a fight for a choice of cards; a place teaches three cards. At a place you can ask for one thing it teaches, and it lays out three kinds of that. Take one, and the place still lays out its usual three. Point at a card to see it on your fighter, then press Take.</li>
     <li><b>Opponents:</b> a fight on the map names the kind of opponent. Each kind has one track that is worth half again against it and one that is worth half (a quarter more and a quarter less against the boss), so what you build, and how you choose to end the fight, changes your chance. Point at a fight to see. After a fight, "Watch it" plays it back.</li>
     <li><b>The route:</b> the five stops are a cold open, a rise, a twist, an escalation and a climax. The fights lie in order round the planet, each stop one district on, and the boss waits on its home ground. A Dojo, a temple or a laboratory is where it is, off that order.</li>
     <li><b>Districts:</b> every place on the map sits in a district, shown by its small shape. Win a fight and your signature leaves its mark there: one that runs along the ground cuts it (a ground vent always does), a level one scorches, one angled up leaves none. On the Moves tab, pick a "Ground" and play your signature to see the mark it leaves there.</li>
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (named on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
-    <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
+    <li><b>Transformations:</b> from the second playthrough any place can open level 1, once its feat is done. A level brings its look with it. Each level then has a small tree: a Size and a Perk branch, one a Dojo visit.</li>
     <li><b>Fighter:</b> your fighter stands in the middle with a card beside each part: the hair, the outfit, the legs, the face, the body, and the stance and title. Click a card, or the part of the fighter itself, to open it. The hair can be changed at base and at each transformation level. The levels stack: each one changes the level before. Some titles are earned. On this tab the sheet, the run and Unlocks are behind buttons at the top right.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
     <li><b>Unlocks</b> (on the right): some hair options, titles and aura tints are earned by playing. "Unlock everything (preview)" opens them all if you just want to try things.</li>
@@ -303,13 +303,15 @@
     <div id="fightNote"></div>
     <div id="offer" class="box">
       <header><b id="offerTitle"></b><span class="row" style="margin:0"><span id="coinsNow" class="coins"></span><button id="bFourth" title="Pay for one more card to choose from, once at each place on the route">A fourth card</button><button id="bDismiss" title="Turn all three down and be shown three new ones">Dismiss all three</button><button id="bLeave" title="Walk away without taking anything">Leave</button></span></header>
+      <div id="askRow" class="hint"></div>
       <div id="cards"></div>
       <div id="shelfBuy"></div>
     </div>
     <div id="campBox" class="box">
       <header><span><b>Play the route</b> <span id="purse" class="coins"></span> <span class="hint">Click a lit place on the map, or let the toy play by its rule.</span></span>
         <span class="row" style="margin:0"><button id="bAuto1" title="The toy picks the next place and a card, by its stated rule">Auto: one step</button><button id="bAutoP">Auto: finish this playthrough</button><button id="bAutoN">Auto: play</button><input id="autoN" type="number" min="1" max="30" value="5" style="width:56px">more</span></header>
-      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; on every second playthrough turn aside to meet the rival when it is the next stop (a Dojo with a level to give still comes first); otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over. It ends a fight with the finisher the opponent's kind is weak to, and never with the one that kind shrugs off.</div>
+      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go after one build picked for the seed, asking for it at places, and of two cards that both bring it taking the one that leaves the stronger build; go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; on every second playthrough turn aside to meet the rival when it is the next stop (a place with a level to give still comes first); otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over. It ends a fight with the finisher the opponent's kind is weak to, and never with the one that kind shrugs off.</div>
+      <div class="hint" id="paceLines"></div>
       <div class="hint" id="rivalNote"></div>
       <div class="hint" id="districtKey"></div>
       <div class="hint" id="marksNote"></div>
@@ -526,7 +528,7 @@
 <!-- The character toy's own catalogue: venues, tracks, parts, techniques, prices, gates and the aura-to-beam table. Data, not code. -->
 <script type="application/json" id="toy">
 {
-  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.9",
+  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.10",
   "note": "Every name, price, budget and gate in this block is a placeholder to react to. None of it is balance, and none of it is in the game.",
   "base": "PROTAGONIST",
   "strain": {"max": 2, "energy": 10, "note": "Game Design: a track may be carried up to two points over its budget; each point over makes that track's moves cost this many percent more energy. Past that the player makes room."},
@@ -544,6 +546,7 @@
     {"id":"lab","name":"High-tech training laboratory","place":"The Gauge House","teaches":"Martial arts, ranged abilities and a wildcard","tracks":["style","grabs","special","signature","finisherEnergy","finisherMelee"],"wildcard":true}
   ],
   "wildTracks": ["energy","style","grabs","special","signature","finisherEnergy","finisherMelee","formLooks"],
+  "ask": {"note": "Game Design, 19 December 2026: nobody should have to play a hundred games to get the fighter they pictured. At a place you may name one thing it teaches, once a visit, free. The place then lays out three cards of that thing, other kinds first, and a dismiss brings more you have not seen. A deal you asked for never holds the Temple's glimpse or the Lab's wildcard; the usual three that follow it may. The toy's own player, when it plays by its rule, goes after one build picked for the seed: one of each of 'wish'.", "perVisit": 1, "price": 0, "keepsVisit": true, "keepsVisitNote": "Game Design, 19 December 2026 (ruling 10.4, after measuring): a change of kind you asked for does not use up the visit. Once it is taken, the place lays out its usual three, glimpse and wildcard included, and you may take one more. One ask a visit; only a card that changes a kind keeps the visit open. With the switch off the asked-for card is the visit's one card, which made a player who chased a build lose.", "wish": ["style","special","signature","finisherEnergy","finisherMelee","grabs"]},
   "tracks": {
     "energy": {"name":"Energy look","file":"look","about":"Aura, beam and blasts, all drawn from one recipe"},
     "style": {"name":"Fighting style","file":"build","budget":10,"baseSpend":4,"maxLean":4,"maxNever":2,
@@ -758,11 +761,12 @@
         {"id":"hc_white","name":"White","rgb":[238,238,242],"pale":"white"},{"id":"hc_silver","name":"Silver","rgb":[178,186,198],"pale":"white"}
       ]},
     "formLevel": {"name":"Transformation level","file":"campaign","max":3,
-      "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}]},
+      "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}],
+      "anyPlace": true, "anyPlaceNote": "Game Design, 19 December 2026: once a level is open, any place offers it, not only the Dojo. The earlier rules hold: none in the first playthrough, and level 1 behind its feat."},
     "tree": {"name":"Transformation tree","file":"campaign"}
   },
   "tree": {
-    "note": "Game Design's toy-scale guesses. Each transformation level has three branches, each taken once, as a Dojo card once the level is open; the Dojo deals one branch card a visit. Look opens that level's look to change. Size is one step on the curve below, at 1 point of the fighting style budget; step k comes from level k's branch. Perk makes one track you name cost less energy from that level up, the mirror of strain; at most two on one track. A perk at a level you have reached is worth 1 on the toy's fight number, which Game Design confirmed for the toy (about one budget point).",
+    "note": "Game Design's toy-scale guesses. Each transformation level has two branches to chase, each taken once, as a Dojo card once the level is open; the Dojo deals one branch card a visit. A level's look is not a branch any more: it comes with the level (Game Design, 19 December 2026), and is kept in this list only so an older file reads. Size is one step on the curve below, at 1 point of the fighting style budget; step k comes from level k's branch. Perk makes one track you name cost less energy from that level up, the mirror of strain; at most two on one track. A perk at a level you have reached is worth 1 on the toy's fight number, which Game Design confirmed for the toy (about one budget point).",
     "branches": [{"id":"look","name":"Look"},{"id":"size","name":"Size"},{"id":"perk","name":"Perk"}],
     "sizeRise": [0, 86, 129, 150],
     "perk": {"energy": 10, "maxPerTrack": 2, "worth": 1}
@@ -815,7 +819,7 @@
     }
   },
   "unlocks": {
-    "note": "Some hair options are earned in the campaign. An option listed under a reward is locked until that reward is earned; everything not listed is open from the start. Earned rewards are the campaign's record, never the fighter's, and a loaded look is never refused for holding a locked option. The pale colours (white, silver, gold) come from boss wins and never from a transformation level, so pale hair never reads as 'transformed'. Hair shapes, motions and the bright glow are opened level by level: each style's ladder shape for a level is open from the start, a second shape at each level opens on reaching level 1, and the rest of a level's shapes, its motions and the bright glow open with that level's Look branch in the transformation tree. The preview switch opens everything.",
+    "note": "Some hair options are earned in the campaign. An option listed under a reward is locked until that reward is earned; everything not listed is open from the start. Earned rewards are the campaign's record, never the fighter's, and a loaded look is never refused for holding a locked option. The pale colours (white, silver, gold) come from boss wins and never from a transformation level, so pale hair never reads as 'transformed'. Hair shapes, motions and the bright glow are opened level by level: each style's ladder shape for a level is open from the start, a second shape at each level opens on reaching level 1, and the rest of a level's shapes, its motions and the bright glow open when that level is reached: a level brings its look (Game Design, 19 December 2026). The preview switch opens everything.",
     "rewards": [
       {"id":"u_fight1","name":"Win your first fight","when":{"wins":1},"gives":["hc_teal"]},
       {"id":"u_boss1","name":"Beat the boss once","when":{"bosses":1},"gives":["hc_white","title_boss"],"also":"the rare aura pieces: shapes, behaviours, materials and tints (they open anyway from playthrough 4)"},
@@ -826,7 +830,7 @@
       {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink","title_thrice"],"also":"the mythic aura pieces"},
       {"id":"u_brink","name":"Win a fight from the brink","when":{"brink":true},"gives":["title_unbowed"]},
       {"id":"u_rival","name":"Beat the rival once","when":{"rival":1},"gives":["title_rival"]},
-      {"id":"u_tree","name":"Take all three Look branches","when":{"looks":3},"gives":["title_keeper"]}
+      {"id":"u_tree","name":"Take a perk at every level","when":{"perks":3},"gives":["title_keeper"]}
     ],
     "tints": {"note":"Game Design: aura tints open on rewards, not by the playthrough number. The common ones are open from the start; the rare with the first boss win, or anyway from playthrough 'floor' for a newcomer who has not beaten the boss; the exotic with the second boss win; the mythic at transformation level 3.",
       "rare":{"bosses":1,"floor":4},"exotic":{"bosses":2},"mythic":{"level":3},
@@ -1473,6 +1477,7 @@ const ENGINE = function (CAT, TOY) {
     if (w.brink) return !!run.brinkWon || run.history.some((e) => (e.steps || []).some((s) => s.brink)) || !!(run.map && run.map.steps.some((s) => s.brink));
     if (w.rival !== undefined) return run.rival.beaten + (run.map && run.map.steps.some((s) => s.rival && s.result === 'won') ? 1 : 0) >= w.rival;      // the count is raised when the playthrough ends; a win on this route counts at once
     if (w.looks !== undefined) return run.looks.filter(Boolean).length >= w.looks;
+    if (w.perks !== undefined) return new Set(perksOf(S.fighter).map((q) => q.level)).size >= w.perks;      // a perk at each of that many levels
     if (w.layers) return levelsOf(S.fighter).some((row) => row.level <= run.level && row.layers.some((id) => w.layers.includes(id)));
     return false;
   }
@@ -1483,7 +1488,7 @@ const ENGINE = function (CAT, TOY) {
   const rewardWords = (u) => u.gives.map(optionName).join(', ');
   function unlockList(S) {
     const rows = UN.map((u) => ({ id: u.id, name: u.name, gives: rewardWords(u) + (u.also ? ', ' + u.also : ''), earned: S.run.unlocked.includes(u.id) }));
-    for (let lv = 1; lv <= T.formLevel.max; lv++) rows.push({ id: 'look' + lv, name: `Take level ${lv}'s Look branch at the Dojo`, gives: `the rest of level ${lv}'s hair shapes, its motions and the bright glow, and cards that change its aura and body pieces`, earned: !!S.run.looks[lv - 1] });
+    for (let lv = 1; lv <= T.formLevel.max; lv++) rows.push({ id: 'look' + lv, name: `Reach level ${lv}: its look comes with it`, gives: `the rest of level ${lv}'s hair shapes, its motions and the bright glow, and cards that change its aura and body pieces`, earned: !!S.run.looks[lv - 1] });
     return rows;
   }
   function lockedWhy(run, id) { const u = lockOf(id); return isOpen(run, id) || !u ? '' : u.name; }
@@ -1495,7 +1500,7 @@ const ENGINE = function (CAT, TOY) {
     if (run.preview || id === SAME || id === 'none') return '';
     if (H.colours.some((c) => c.id === id)) { const u = lockOf(id); return !u || run.unlocked.includes(u.id) ? '' : low(u.name); }
     if (level < 1 || run.looks[level - 1]) return '';
-    const look = `take level ${level}'s Look branch at the Dojo`;
+    const look = `reach transformation level ${level}`;
     if (id === 'tune') return look;      // a level's sliders can draw what its locked shapes draw, so they open with them
     if (id.startsWith('glow_')) return +id.slice(5) < H.glowMax ? '' : look;
     if (H.motions.some((m) => m.id === id)) { const st = byId(H.styles, styleId); return id === st.motions[0] || (st.ladder[level - 1] || {}).motion === id ? '' : look; }
@@ -1573,7 +1578,7 @@ const ENGINE = function (CAT, TOY) {
     return pickOpt([{ kind: 'size', go: () => ({ title: 'A bigger final form', lines: [`Level 3: ${pct(before[3])} bigger → ${pct(sz.table[3])} bigger`, `Level 1 becomes ${pct(sz.table[1])} bigger and level 2 ${pct(sz.table[2])}. Each size step adds half of what the one before did`, `Price: ${SZ.price}, from the fighting style budget`], note: 'On screen only for now: size in the fight comes after the alpha' }) }], { size: 1 }, R, 'size', N);
   }
   function genFormLooks(N, R, only) {
-    const pool = only ? [only] : [1, 2, 3].filter((l) => l <= N.run.level && N.run.looks[l - 1]); if (!pool.length) return null;      // a level's look is changed by cards once its Look branch is taken
+    const pool = only ? [only] : [1, 2, 3].filter((l) => l <= N.run.level && N.run.looks[l - 1]); if (!pool.length) return null;      // a level's look is changed by cards once the level is reached
     const lv = one(R, pool), row = levelsOf(N.fighter)[lv - 1], h = hairOf(N.fighter), fm = h.forms[lv - 1], st = byId(H.styles, h.picks.style);
     const kind = one(R, ['aura', 'hairShape', 'hairShape', 'hairColour', 'hairGlow', 'hairMotion', 'layer', 'layer']);
     const worn = () => drawnHair(N.fighter), was = worn();
@@ -1613,8 +1618,8 @@ const ENGINE = function (CAT, TOY) {
   }
   function genFormLevel(N) {
     if (!canUnlock(N.run)) return null;
-    const n = ++N.run.level;
-    return { track: 'formLevel', kind: 'unlock', title: `Transformation level ${n} unlocked`, lines: [`You can now transform to level ${n} in a fight`, `Its look: ${low(levelWords(N.fighter, n))}`, `Its tree opens at the Dojo: a Look, a Size and a Perk branch, one a visit`],
+    const n = ++N.run.level; N.run.looks[n - 1] = true;      // a level brings its look: its shapes, motions, glow and pieces open with it
+    return { track: 'formLevel', kind: 'unlock', title: `Transformation level ${n} unlocked`, lines: [`You can now transform to level ${n} in a fight`, `Its look: ${low(levelWords(N.fighter, n))}`, `Its look is yours to change at once: the rest of its hair shapes, its motions and the bright glow`, `Its tree opens at the Dojo: a Size and a Perk branch, one a visit`],
       note: 'When each level opens is a placeholder, not settled', viewLevel: n };
   }
   // --- Appearance: the face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight.
@@ -1681,6 +1686,15 @@ const ENGINE = function (CAT, TOY) {
   function treeOf(S) {               // the tree as the page shows it: one row a level
     const f = S.fighter, run = S.run;
     return [1, 2, 3].map((lv) => ({ level: lv, open: lv <= run.level, look: !!run.looks[lv - 1], size: f.build.tune.size.steps >= lv, perk: (perksOf(f).find((q) => q.level === lv) || {}).track || null }));
+  }
+  // The build the toy's own player goes after: one of each of the six headline picks, drawn for the seed on a small stream of its own,
+  // so the run's stream is as it was. For a new fighter each is something the starter does not have.
+  function wishFor(seed, f) {
+    const W = { rng: seedOf(((seed >>> 0) ^ 0x3c6ef372) >>> 0), draws: 0 }, w = {};
+    for (const tid of TOY.ask.wish) { const all = (tid === 'style' ? T.style.styles : tid === 'special' ? T.special.bases : tid === 'grabs' ? byId(T.grabs.slots, 'catch').parts : T[tid].frames), p = f ? f.build.picks : null;
+      const has = (id) => !!p && (tid === 'style' ? p.style.base === id : tid === 'special' ? p.special.base === id : tid === 'grabs' ? p.grabs.some((g) => g.catch === id) : p[tid].frame === id);
+      const others = all.filter((x) => !has(x.id)); w[tid] = one(() => draw(W), others.length ? others : all).id; }
+    return w;
   }
   function genTree(N, R) {
     const run = N.run, f = N.fighter, opts = [];
@@ -1756,6 +1770,7 @@ const ENGINE = function (CAT, TOY) {
       build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 }, size: { steps: 0, table: sizeTable(0) }, perks: [] } } };
     deriveBeam(fighter); reroll(fighter);      // the toy's own roll, so the lint applies
     const A = { rng: seedOf((seed ^ 0x51ed270b) >>> 0), draws: 0 }; writeAppearance(fighter, rollAppearance(() => draw(A)));      // the face, outfit and stance come from a small stream of their own, so the run's stream is as it was
+    run.wish = wishFor(seed, fighter);
     run.map = newMap(run);
     return { run, fighter };
   }
@@ -1766,8 +1781,9 @@ const ENGINE = function (CAT, TOY) {
     const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf, looks: N.run.looks, glimpsed: N.run.glimpsed } }, d, extra || {});
     const keyOf = (d) => d.title + '|' + d.lines.join('|'), overNow = (N) => BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
     if (opts.level && canUnlock(S.run)) { const N = fresh(); cards.push(done(N, genFormLevel(N))); }
+    const lead = cards.length;      // a level's card and a branch of the tree come first; an asked-for deal lays its three beside them
     if (opts.tree) for (let g = 0; g < 4; g++) { const N = fresh(), d = genTree(N, R); if (!d) break; if (addsHit(S.fighter, N.fighter)) continue; cards.push(done(N, d, { key: keyOf(d), over: overNow(N) })); break; }      // the place that teaches transformations deals one branch of the tree a visit
-    for (let guard = 0; cards.length < count && guard < 90; guard++) {
+    for (let guard = 0; cards.length < count + (opts.plus ? lead + (cards[lead] && cards[lead].track === 'tree' ? 1 : 0) : 0) && guard < 90; guard++) {
       const N = fresh(); let d = null, extra = null;
       if (opts.glimpse && cards.length === count - 1 && !glimpseAsked) {      // the place's third card: one visit in five it is a glimpse of the next tier
         glimpseAsked = true;
@@ -1785,25 +1801,49 @@ const ENGINE = function (CAT, TOY) {
       }
       if (!d) continue;
       if (addsHit(S.fighter, N.fighter)) continue;
-      const key = keyOf(d); if (cards.some((c) => c.key === key) || (opts.avoid || []).includes(key)) continue;
+      if (opts.kinds && guard < 60 && headOf(N.fighter, opts.kinds) === headOf(S.fighter, opts.kinds)) continue;      // asked for: another kind first, for as long as there is one
+      const key = keyOf(d); if (cards.some((c) => c.key === key) || (opts.avoid || []).includes(key) || (guard < 75 && (opts.avoidH || []).includes(h32(key)))) continue;
       cards.push(done(N, d, Object.assign({ key, over: overNow(N) }, extra)));
     }
     return cards;
   }
-  function offer(S, venueId) {       // three cards from a place. A dismiss simply calls it again.
+  // --- Asking (Game Design, 19 December 2026): at a place you may name one thing it teaches, once a visit, free. The place then deals three
+  //     cards of that thing, other kinds first. Only a deal nobody asked for can bring the glimpse or the wildcard. ---
+  const WISH = TOY.ask.wish;
+  const wishList = (tid) => (tid === 'style' ? T.style.styles : tid === 'special' ? T.special.bases : tid === 'grabs' ? byId(T.grabs.slots, 'catch').parts : T[tid].frames);
+  const holds = (f, tid, id) => { const p = f.build.picks; return tid === 'style' ? p.style.base === id : tid === 'special' ? p.special.base === id : tid === 'grabs' ? p.grabs.some((g) => g.catch === id) : p[tid].frame === id; };
+  const headOf = (f, tid) => { const p = f.build.picks; return tid === 'style' ? p.style.base : tid === 'special' ? p.special.base : tid === 'grabs' ? p.grabs.map((g) => g.catch).sort().join('+') : p[tid].frame; };
+  const h32 = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+  const askable = (S, venueId) => { const v = known(TOY.venues, venueId) ? byId(TOY.venues, venueId) : null; return !v ? [] : v.tracks.filter((x) => x !== 'formLevel' && x !== 'size' && (x !== 'formLooks' || S.run.level > 0)); };
+  const askedAt = (S) => { const s = atPlace(S.run); return s && s.asked ? s.asked : null; };
+  function ask(S, venueId, tid) {       // name one thing; the place deals three of it. On the route it is once a visit; in practice, as often as you like
+    if (!askable(S, venueId).includes(tid)) return null;
+    const s = atPlace(S.run); if (s && (s.type !== venueId || s.asked || s.askUsed)) return null;
+    if (s) { s.asked = tid; s.askUsed = true; s.seen = []; }
+    const cs = offer(S, venueId, tid, s ? s.seen : []); if (s) s.seen = s.seen.concat(cs.map((c) => h32(c.key || c.title)));
+    return cs;
+  }
+  function offer(S, venueId, asked, seen) {       // three cards from a place. A dismiss simply calls it again. With a thing asked for, the three are of that thing
     const v = byId(TOY.venues, venueId), R = () => draw(S.run);
     for (let i = TOY.venues.indexOf(v); i > 0; i--) R();      // each place starts from its own point in the stream, so two places never open on the same cards
-    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: v.tracks.includes('formLevel'), tree: v.tracks.includes('formLevel'), wildcard: !!v.wildcard, glimpse: !!v.glimpse });
+    const lv = !!T.formLevel.anyPlace || v.tracks.includes('formLevel');      // once a level is open, any place offers it
+    if (asked && askable(S, venueId).includes(asked)) return deal(S, v.id, [asked], 3, { level: lv, tree: v.tracks.includes('formLevel'), plus: true, kinds: WISH.includes(asked) ? asked : null, avoidH: seen || [] });
+    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: lv, tree: v.tracks.includes('formLevel'), wildcard: !!v.wildcard, glimpse: !!v.glimpse });
   }
-  function offerAgain(S, venueId, four) {      // the place deals again; if a fourth card was bought at this stop, there are four again
-    const cs = offer(S, venueId); if (!four) return cs;
-    const v = byId(TOY.venues, venueId); return cs.concat(deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: cs.map((c) => c.key) }));
+  function offerAgain(S, venueId, four, askedNow) {      // the place deals again; if a fourth card was bought at this stop, there are four again. What was asked for is still what is dealt
+    const s = atPlace(S.run), asked = s ? s.asked : askedNow, cs = offer(S, venueId, asked, s && s.seen); if (s && asked) s.seen = (s.seen || []).concat(cs.map((c) => h32(c.key || c.title)));
+    if (!four) return cs;
+    const v = byId(TOY.venues, venueId); return cs.concat(deal(S, v.id, asked ? [asked] : v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: cs.map((c) => c.key), kinds: asked && WISH.includes(asked) ? asked : null, avoidH: (s && s.seen) || [] }));
   }
   const canTake = (card) => fits(card.next.fighter);
   function take(S, card) {
     if (!canTake(card)) return false;
+    const s0 = atPlace(S.run), head0 = s0 && s0.asked && WISH.includes(s0.asked) ? headOf(S.fighter, s0.asked) : null;
     const name = S.fighter.name; S.fighter = copy(card.next.fighter); S.fighter.name = name; S.run.level = card.next.level; S.run.shelf = copy(card.next.shelf); if (card.next.looks) S.run.looks = copy(card.next.looks); if (card.next.glimpsed) S.run.glimpsed = copy(card.next.glimpsed);
-    S.run.taken.push({ venue: card.venue, title: card.title }); earn(S); return true;
+    const st = atPlace(S.run), more = !!(st && st.asked && TOY.ask.keepsVisit && WISH.includes(st.asked) && card.track === st.asked && headOf(card.next.fighter, st.asked) !== head0);
+    S.run.taken.push({ venue: card.venue, title: card.title }); earn(S);
+    if (more) { st.asked = null; st.seen = null; return 'more'; }      // a change of kind that was asked for does not use up the visit: the place lays out its usual three next
+    return true;
   }
   // --- The purse (Game Design): coins are won in fights and buy choices at a place on the route. Outside the route, "Try a place" is practice and costs nothing. ---
   const PURSE = CP.purse, RIV = CP.rival;
@@ -1818,7 +1858,7 @@ const ENGINE = function (CAT, TOY) {
   const fourthPrice = (S) => { const s = atPlace(S.run); return s && !s.fourth ? PURSE.fourth : null; };
   function fourth(S, have) {         // a fourth card at a place on the route, once a visit
     const run = S.run, s = atPlace(run); if (!s || s.fourth || run.coins < PURSE.fourth) return null;
-    const v = byId(TOY.venues, s.type), got = deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: (have || []).map((c) => c.key) });
+    const v = byId(TOY.venues, s.type), got = deal(S, v.id, s.asked ? [s.asked] : v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: (have || []).map((c) => c.key), kinds: s.asked && WISH.includes(s.asked) ? s.asked : null, avoidH: s.seen || [] });
     if (!got.length) return null; run.coins -= PURSE.fourth; s.fourth = true; s.spent = (s.spent || 0) + PURSE.fourth; return got[0];
   }
   const shelfPrice = (e) => PURSE.buyBack + (e.kind === 'tech' ? byId(T.special.tech, e.id).price : e.kind === 'base' ? byId(T.special.bases, e.id).price : e.kind === 'part' ? byId(byId(T.grabs.slots, e.slot).parts, e.id).price : Math.max(...T.grabs.slots.map((s) => byId(s.parts, e.grab[s.id]).price)));      // a whole grab is one item: its dearest part
@@ -1998,7 +2038,7 @@ const ENGINE = function (CAT, TOY) {
     if (nd.type === 'boss') return `${nd.name}: win it for a choice of three cards from any track, and the feat. Then the next playthrough starts` + (k ? `. This time it is ${low(kindWords(k, true))}` : '') + odds;
     if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins (${PURSE.brink} more from the brink) and a choice of two cards` + odds; }
     if (nd.type === 'fight') return `${nd.name}: a fight. Win it for coins (more for a harder fight) and a choice of two cards for your ${low(T[nd.reward].name)}` + (k ? `. It is against ${low(kindWords(k))}` : '') + odds;
-    const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => (x !== 'formLooks' || run.looks.some((on, i) => on && i < run.level)) && x !== 'size'))}` + (v.tracks.includes('formLevel') && run.level > 0 ? ', one of them a branch of a transformation level\'s tree while any is left' : '') + (v.wildcard ? ', and a wildcard' : '') + (v.tracks.includes('formLevel') && canUnlock(run) ? '. It will offer the next transformation level' : '');
+    const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => (x !== 'formLooks' || run.looks.some((on, i) => on && i < run.level)) && x !== 'size'))}` + (v.tracks.includes('formLevel') && run.level > 0 ? ', one of them a branch of a transformation level\'s tree while any is left' : '') + (v.wildcard ? ', and a wildcard' : '') + (canUnlock(run) ? '. It will offer the next transformation level' : '');
   }
   const strengthOf = (S) => spendOf(S.fighter) + CP.levelWorth * S.run.level + perksOf(S.fighter).filter((q) => q.level <= S.run.level).length * TREE.perk.worth;
   // The feat that opens level 1: one of two rules, chosen on the page. It is earned by play, or ticked by hand.
@@ -2026,11 +2066,11 @@ const ENGINE = function (CAT, TOY) {
   }
   function finish(S, took) {         // leave the node. After the boss the playthrough is written to the history and the next one starts
     const run = S.run, m = run.map, step = m.steps[m.steps.length - 1]; if (!step || step.closed) return null;
-    step.took = took || null; step.closed = true; delete step.rng; delete step.draws; delete step.spent; delete step.was;
+    step.took = took || null; step.closed = true; delete step.rng; delete step.draws; delete step.spent; delete step.was; delete step.asked; delete step.seen; delete step.askUsed;
     if (m.col < m.cols.length - 1) return null;
     const won = step.result === 'won', spend = {}; BUILD.forEach((tid) => { spend[tid] = costOf(S.fighter, tid); });
     const rs = m.steps.find((x) => x.rival) || null;
-    const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, feat: run.feat, spend, fighter: copy(S.fighter), coins: m.steps.reduce((a, x) => a + (x.coins || 0), 0), rival: rs ? rs.result : null, learned: null };
+    const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, got: wishHeld(S), feat: run.feat, spend, fighter: copy(S.fighter), coins: m.steps.reduce((a, x) => a + (x.coins || 0), 0), rival: rs ? rs.result : null, learned: null };
     if (rs && rs.result === 'won') {   // it learns only from a playthrough in which it was beaten, and only a track the player uses at least half of
       run.rival.beaten++; const hv = heaviest(S.fighter);
       if (hv.use > RIV.half) { run.rival.counters.push(hv.track); while (run.rival.counters.length > RIV.keep) run.rival.counters.shift(); entry.learned = hv.track; }
@@ -2040,8 +2080,18 @@ const ENGINE = function (CAT, TOY) {
     run.playthrough = Math.min(CP.maxPlaythrough, run.playthrough + 1); run.map = newMap(run);
     return entry;
   }
-  // Automatic play, by a stated rule: go where there is most room to grow; take the next transformation level when it is
+  // Automatic play, by a stated rule: go after one build picked for the seed, asking for it at places; go where there is most room to grow; take the next transformation level when it is
   // offered; otherwise take the card that adds the most to a budget without straining it; otherwise a look; otherwise nothing.
+  const wishHeld = (S) => WISH.filter((tid) => holds(S.fighter, tid, S.run.wish[tid])).length;
+  const wishOf = (S) => WISH.map((tid) => ({ track: tid, id: S.run.wish[tid], name: byId(wishList(tid), S.run.wish[tid]).name, held: holds(S.fighter, tid, S.run.wish[tid]) }));
+  function paceWords(S) {            // what arrived when, for the page: the wanted build, and each transformation level with its look
+    const run = S.run, w = wishOf(S), n = w.filter((x) => x.held).length, done = run.history.find((e) => e.got === WISH.length), out = [];
+    out.push('Played by its rule, the toy goes after one build picked for this seed: ' + w.map((x) => low(T[x.track].name) + ' "' + low(x.name) + '"').join('; ') + '.');
+    out.push(`This fighter holds ${n} of the ${WISH.length}.` + (done ? ` All ${WISH.length} were held by the end of playthrough ${done.playthrough}.` : ''));
+    const lv = [1, 2, 3].map((l) => run.history.find((e) => e.level >= l)).map((e, i) => (e ? `level ${i + 1} in playthrough ${e.playthrough}` : null)).filter(Boolean);
+    if (lv.length) out.push('Transformation levels, each with its look: ' + lv.join(', ') + '.');
+    return out;
+  }
   function scoreCard(S, c) {
     if (c.track === 'formLevel') return 100;
     if (!canTake(c) || BUILD.some((tid) => overOf(c.next.fighter, tid) > Math.max(0, overOf(S.fighter, tid)))) return -1;      // never adds strain; strain already carried does not stop it
@@ -2051,21 +2101,30 @@ const ENGINE = function (CAT, TOY) {
   }
   function autoStep(S) {
     const run = S.run, ids = reachable(run), R = () => draw(run); if (!ids.length) return null;
+    const missing = WISH.filter((tid) => !holds(S.fighter, tid, run.wish[tid]));      // what it is still after
     const room = (list) => list.filter((x) => BUILD.includes(x)).reduce((a, x) => a + Math.max(0, budgetOf(x) - costOf(S.fighter, x)), 0);
     let best = ids[0], bv = -1;
     for (const id of ids) { const nd = nodeOf(run, id); let v = 0;
-      if (nd.type === 'boss') v = 1; else if (nd.type === 'fight') v = 2 + room([nd.reward]) + (nd.rival && run.playthrough % 2 === 0 ? 60 : 0);      // on every second playthrough the rule goes to meet the rival
-      else { const ven = byId(TOY.venues, nd.type); v = room(ven.tracks) / 2 + (ven.tracks.includes('formLevel') && canUnlock(run) ? 50 : 0) + (ven.tracks.includes('formLevel') && treeOf(S).some((q) => q.open && (!q.look || !q.perk)) ? 20 : 0); }      // a branch of the tree is worth the trip
+      if (nd.type === 'boss') v = 1; else if (nd.type === 'fight') v = 2 + room([nd.reward]) + (missing.includes(nd.reward) ? 12 : 0) + (nd.rival && run.playthrough % 2 === 0 ? 60 : 0);      // on every second playthrough the rule goes to meet the rival
+      else { const ven = byId(TOY.venues, nd.type); v = room(ven.tracks) / 2 + 15 * ven.tracks.filter((x) => missing.includes(x)).length + (canUnlock(run) ? 50 : 0) + (ven.tracks.includes('formLevel') && treeOf(S).some((q) => q.open && !q.perk) ? 20 : 0); }      // a place that teaches what it is after, a level to take, a perk still to choose
       if (v > bv) { bv = v; best = id; } }
     // Game Design: the rule reads the kind, as a sensible player would. The ending the kind is weak to, if the fighter has it; otherwise a plain last hit
     // rather than the ending the kind resists; otherwise its own pick. Its own pick is still drawn, so the run's stream is as it was.
     const own = one(R, TOY.endings).id, kd = kindOf(nodeOf(run, best)), softEnd = kd ? ENDTRACK[kd.soft] : null, hardEnd = kd ? ENDTRACK[kd.hard] : null;
     const end = softEnd && costOf(S.fighter, kd.soft) > 0 ? softEnd : hardEnd && own === hardEnd ? 'plain' : own;
     const r = enter(S, best, end); let cards = r.cards, took = null;
-    const top = () => cards.reduce((a, c) => (scoreCard(S, c) > scoreCard(S, a) ? c : a), cards[0]);
-    if (cards.length && scoreCard(S, top()) <= 0 && !r.fight && dismissPrice(S) === 0 && dismiss(S)) cards = offer(S, r.node.type);
+    // a card that brings something it is after comes right behind a new level; one that would take such a thing away is never taken
+    const got0 = WISH.length - missing.length, gain = (c) => WISH.filter((tid) => holds(c.next.fighter, tid, run.wish[tid])).length - got0;
+    // of two cards that both bring what it is after, it takes the one that leaves the stronger build
+    const wanted = (c) => gain(c) > 0 && canTake(c);
+    const score = (c) => (c.track === 'formLevel' ? 100 : gain(c) < 0 ? -1 : wanted(c) ? 90 + Math.max(-5, Math.min(5, spendOf(c.next.fighter) - spendOf(S.fighter))) : scoreCard(S, c));
+    const top = () => cards.reduce((a, c) => (score(c) > score(a) ? c : a), cards[0]);
+    let asked = false;
+    if (!r.fight) { const tk = byId(TOY.venues, r.node.type).tracks.find((x) => missing.includes(x)); if (tk && !(cards.length && wanted(top()))) { const a = ask(S, r.node.type, tk); if (a) { cards = a; asked = true; } } }      // it asks for what it is after
+    if (cards.length && (score(top()) <= 0 || (asked && !wanted(top()))) && !r.fight && dismissPrice(S) === 0 && dismiss(S)) cards = offerAgain(S, r.node.type, false);
     if (!r.fight && cards.length && run.coins - PURSE.fourth >= PURSE.carry) { const c4 = fourth(S, cards); if (c4) cards = cards.concat([c4]); }
-    if (cards.length && scoreCard(S, top()) > 0) { const c = top(); take(S, c); took = c.title; }
+    if (cards.length && score(top()) > 0) { const c = top(), went = take(S, c); took = c.title;
+      if (went === 'more') { cards = offerAgain(S, r.node.type, false); if (cards.length && score(top()) > 0) { const c2 = top(); take(S, c2); took = c2.title; } } }
     const step = run.map.steps[run.map.steps.length - 1], ended = finish(S, took);
     return { step, ended };
   }
@@ -2246,13 +2305,14 @@ const ENGINE = function (CAT, TOY) {
       run.rng = (run.rng >>> 0) || 1; run.playthrough = clamp(run.playthrough, 1, CP.maxPlaythrough); run.level = clamp(run.level, 0, T.formLevel.max); run.feat = !!t.feat; run.featRule = known(CP.featRules, t.featRule) ? t.featRule : CP.featRules[0].id; run.bossWon = !!t.bossWon; run.brinkWon = !!t.brinkWon;
       run.unlocked = Array.isArray(t.unlocked) ? [...new Set(t.unlocked.filter((id) => UN.some((u) => u.id === id)))] : []; run.preview = t.preview === true;
       run.coins = whole(t.coins) ? clamp(t.coins, 0, 999) : 0;
-      run.looks = [0, 1, 2].map((i) => (Array.isArray(t.looks) ? t.looks[i] === true : i < run.level));      // an earlier toy's file could change every reached level's look, so those branches count as taken
+      run.looks = [0, 1, 2].map((i) => i < run.level);      // a level brings its look, whatever an older file says about branches
       run.glimpsed = [...new Set((Array.isArray(t.glimpsed) ? t.glimpsed : []).filter((x) => typeof x === 'string' && Object.keys(MENUS).some((k) => x.startsWith(k + ':') && known(MENUS[k], x.slice(k.length + 1)))))].slice(0, 60);
+      { const wf = wishFor(run.seed, null), tw = (t.wish && typeof t.wish === 'object') ? t.wish : {}; run.wish = {}; for (const tid of WISH) run.wish[tid] = known(wishList(tid), tw[tid]) ? tw[tid] : wf[tid]; }      // the wanted build: ids from the toy's own lists, or drawn again for the seed
       const rv = (t.rival && typeof t.rival === 'object') ? t.rival : {};
       run.rival = { counters: (Array.isArray(rv.counters) ? rv.counters : []).filter((x) => BUILD.includes(x)).slice(-RIV.keep), beaten: whole(rv.beaten) && rv.beaten >= 0 ? Math.min(rv.beaten, 9999) : 0 };
       run.feedback = { name: '', notes: [] };      // notes and a nickname in a file are a note to the toy's maker, not part of a fighter: a loaded file's are never read back in
       if (Array.isArray(t.taken)) run.taken = t.taken.filter((x) => x && typeof x === 'object' && typeof x.venue === 'string' && typeof x.title === 'string').map((x) => ({ venue: x.venue.slice(0, 24), title: x.title.slice(0, 120) }));
-      settle(run); run.looks = run.looks.map((on, i) => on && i < run.level);      // a Look branch belongs to a level that is reached
+      settle(run); run.looks = [0, 1, 2].map((i) => i < run.level);      // a look belongs to a level that is reached, and every reached level has its look
       const build = obj.build && typeof obj.build === 'object' ? copy(obj.build) : obj.build, mended = mendBuild(build);
       const reasons = validateBuild(build); if (build && obj.base !== build.base) reasons.push('the fighter and their build name different bases');
       if (reasons.length) return { ok: false, reasons };
@@ -2269,6 +2329,7 @@ const ENGINE = function (CAT, TOY) {
       if (Array.isArray(t.history)) for (const h of t.history.slice(-200)) {
         if (!h || typeof h !== 'object') continue;
         const e = { playthrough: whole(h.playthrough) ? h.playthrough : run.history.length + 1, steps: readSteps(h.steps), boss: h.boss === 'won' ? 'won' : 'lost', level: clamp(whole(h.level) ? h.level : 0, 0, T.formLevel.max), feat: !!h.feat, spend: {}, fighter: null, coins: whole(h.coins) ? clamp(h.coins, 0, 999) : 0, rival: ['won', 'lost'].includes(h.rival) ? h.rival : null, learned: BUILD.includes(h.learned) ? h.learned : null, left: whole(h.left) ? clamp(h.left, 0, 999) : 0 };
+        if (whole(h.got)) e.got = clamp(h.got, 0, WISH.length);      // how many of the six the toy's own player wanted were held at the end; a file from before has none
         BUILD.forEach((tid) => { e.spend[tid] = (h.spend && whole(h.spend[tid])) ? h.spend[tid] : 0; });
         const hf = h.fighter, hb = hf && typeof hf === 'object' && hf.build && typeof hf.build === 'object' ? copy(hf.build) : null; if (hb) mendBuild(hb);
         if (hb && !validateBuild(hb).length) { const g = newRun(run.seed).fighter; g.name = String(hf.name || g.name).slice(0, 40); g.id = f.id; g.beamFrom = hf.beamFrom === 'pinned' ? 'pinned' : 'aura'; readLook(g, hf.look); g.build = hb; deriveBeam(g); e.fighter = g; }
@@ -2279,7 +2340,7 @@ const ENGINE = function (CAT, TOY) {
     } catch (e) { return { ok: false, reasons: ['it could not be read: ' + e.message] }; }
   }
 
-  return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
+  return { TOY, CAT, T, BUILD, FRAMED, WISH, ask, askable, askedAt, wishOf, wishHeld, paceWords, holds, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
     hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, styleBlows, gameRows, gameTally, gameOf, gameMarks, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, districtOf, districtByName, depthOf, ringOf, ringWords, hereWords, nextWords, onRing, markWords, groundWords, marksSeen, marksWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
@@ -2828,8 +2889,9 @@ function h(tag, attrs, ...kids) {
 }
 const svg = (tag, attrs, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in (attrs || {})) { if (k.startsWith('on')) el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k]); } for (const kid of kids) if (kid) el.append(kid); return el; };
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, Math.max(5200, 320 * String(msg).split(' ').length)); }      // a long message stays up long enough to read
-const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending })) > 60 && undo.shift();
-const closeOffer = () => { cards = null; venueNow = null; hover = -1; };
+let askedNow = null;         // in practice, off the route: what the place was last asked for
+const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending, askedNow })) > 60 && undo.shift();
+const closeOffer = () => { cards = null; venueNow = null; askedNow = null; hover = -1; };
 const busy = () => !!cards || !!pending;
 const paneNow = () => (watching ? 'play' : cards ? 'fighter' : tab);        // cards are always looked at on the fighter, so their change can be seen
 
@@ -2885,7 +2947,7 @@ function renderSheet() {
 function easeTrack(tid, key) { snapshot(); const st = { fighter: E.copy(S.fighter), shelf: E.copy(S.run.shelf) }; if (E.makeRoom(st, tid, key)) { S.fighter = st.fighter; S.run.shelf = st.shelf; } render(); }
 function backFromShelf(i) {          // at a place on the route: the part is paid for, and the place then deals its cards again, since they were dealt for the fighter as it was
   snapshot(); const r = E.putBack(S, i);
-  if (!r.ok) { undo.pop(); toast('It stays on the shelf: ' + r.why + '.'); } else { if (cards) { cards = E.offerAgain(S, venueNow, cards.length > 3); hover = -1; } toast(`Bought back for ${r.price} coin${r.price === 1 ? '' : 's'}. The place has dealt its cards again.`); }
+  if (!r.ok) { undo.pop(); toast('It stays on the shelf: ' + r.why + '.'); } else { if (cards) { cards = E.offerAgain(S, venueNow, fourthHere(), askedNow); hover = -1; } toast(`Bought back for ${r.price} coin${r.price === 1 ? '' : 's'}. The place has dealt its cards again.`); }
   render();
 }
 function renderLadder() {
@@ -2899,7 +2961,7 @@ function renderLadder() {
   for (const row of E.treeOf(S)) {
     const br = (on, text, title) => h('span', { class: 'br' + (on ? ' got' : ''), title }, (on ? '✓ ' : row.open ? '○ ' : '') + text);
     tb.append(h('div', { class: 'lv' + (row.open ? '' : ' shut'), title: row.open ? 'The Dojo deals one branch of the tree a visit' : 'This level is not reached yet' }, h('b', null, `Level ${row.level}`),
-      br(row.look, 'Look', 'Opens this level\'s look to change: the rest of its hair shapes, its motions and the bright glow, and cards for its aura and body pieces'),
+      br(row.look, 'Look', 'Comes with the level: the rest of its hair shapes, its motions and the bright glow, and cards for its aura and body pieces'),
       br(row.size, 'Size', 'One size step for the final form. Costs 1 point of the fighting style budget'),
       br(!!row.perk, row.perk ? 'Perk: ' + low1(E.T[row.perk].name) : 'Perk', 'One track you name costs 10% less energy from this level up')));
   }
@@ -3083,6 +3145,7 @@ function renderUnlocks() {
 }
 function renderRun() {
   $('pt').textContent = S.run.playthrough; $('feat').checked = S.run.feat; $('seed').value = S.run.seed; $('bUndo').disabled = !undo.length;
+  $('paceLines').textContent = E.paceWords(S).join(' ');
   $('runHint').textContent = `Taken ${S.run.taken.length}, dismissed ${S.run.dismissals}, holding ${S.run.coins} coin${S.run.coins === 1 ? '' : 's'}. The same seed and the same clicks give the same offers.`;
   const ol = $('taken'); ol.textContent = ''; for (const t of S.run.taken.slice(-40)) ol.append(h('li', null, `${E.placeName(t.venue)}: ${t.title}`));
   $('name').value = S.fighter.name === 'Unnamed fighter' ? '' : S.fighter.name;
@@ -3124,16 +3187,26 @@ function glanceEl(c) {
   const gl = glanceOf(c, S.fighter);
   return h('div', { class: 'gl' }, ...[c.track, c.track2].filter(Boolean).map(iconOf), h('b', { class: 'sg' }, gl.sign), h('b', { class: 'wd' }, gl.word), gl.cost ? h('b', { class: 'ct' + (gl.d > 0 ? ' up' : gl.d < 0 ? ' down' : '') }, gl.cost) : null);
 }
+function askRow(onRoute) {      // asking: one thing this place teaches, named before you choose
+  const ar = $('askRow'); ar.textContent = ''; if (!cards || !venueNow || (pending && pending.fight)) return;
+  const st = onRoute ? E.atPlace(S.run) : null, asked = onRoute ? E.askedAt(S) : askedNow;
+  if (asked) { ar.append(`You asked for ${low1(E.T[asked].name)}. Other kinds of it come first, and a dismiss brings more you have not seen. `); if (onRoute) return; }
+  else if (st && st.askUsed) { ar.append('You have asked once at this stop. These are its usual cards.'); return; }
+  const list = E.askable(S, venueNow); if (!list.length) return;
+  ar.append(asked ? 'Ask again: ' : 'Ask for one thing it teaches, free: ');
+  for (const tid of list) ar.append(h('button', { class: 'mini', onclick: () => askFor(tid) }, E.T[tid].name));
+}
 function renderOffer() {
   const box = $('offer'), note = $('fightNote'); box.style.display = cards ? 'block' : 'none';
   note.style.display = pending && pending.fight ? 'block' : 'none'; note.textContent = '';
-  if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (pending.feat) note.append(h('b', null, 'That completes the feat: the Dojo will offer transformation level 1 from playthrough 2 on. ')); if (pending.fight.tale) note.append(h('button', { class: 'mini' + (watching ? ' on' : ''), onclick: () => watchFight() }, watching ? 'Stop watching' : 'Watch it')); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
+  if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (pending.feat) note.append(h('b', null, 'That completes the feat: any place will offer transformation level 1 from playthrough 2 on. ')); if (pending.fight.tale) note.append(h('button', { class: 'mini' + (watching ? ' on' : ''), onclick: () => watchFight() }, watching ? 'Stop watching' : 'Watch it')); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
   if (!cards) return;
   $('offerTitle').textContent = pending && pending.fight ? `Your reward from ${pending.name}: choose one` : `${E.placeName(venueNow)} offers:`;
   const onRoute = !!E.atPlace(S.run), dp = E.dismissPrice(S), fp = E.fourthPrice(S);
   $('coinsNow').textContent = pending ? `Coins: ${S.run.coins}` : 'Practice: no coins';
   $('bDismiss').style.display = pending && pending.fight ? 'none' : ''; $('bLeave').textContent = pending && pending.fight ? 'Take nothing' : 'Leave';
-  const all = cards.length > 3 ? 'all four' : 'all three';
+  const all = 'all ' + (['one', 'two', 'three', 'four', 'five', 'six'][cards.length - 1] || cards.length);
+  askRow(onRoute);
   $('bDismiss').textContent = !onRoute ? `Dismiss ${all}` : dp ? `Dismiss ${all} (${dp} coins)` : `Dismiss ${all} (free this once)`; $('bDismiss').disabled = dp > S.run.coins;
   $('bFourth').style.display = onRoute ? '' : 'none'; $('bFourth').textContent = fp === null ? 'Fourth card bought' : `A fourth card (${fp} coins)`; $('bFourth').disabled = fp === null || fp > S.run.coins;
   const sb = $('shelfBuy'); sb.textContent = '';
@@ -3329,13 +3402,20 @@ function render() { renderGuide(); renderTabs(); renderVenues(); renderOffer(); 
 function stopWatching() { watching = false; play = null; renderTabs(); renderOffer(); }      // the playback is dropped with it, so it never comes back under the Moves tab
 function point(i) { if (hover === i) return; hover = i; if (watching && i >= 0) stopWatching(); renderSheet(); refreshStage(); renderGame(); }      // the team's list follows the fighter on show, as the sheet and the stage do
 
-function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; cards = E.offer(S, id); hover = -1; render(); }
+function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; askedNow = null; cards = E.offer(S, id); hover = -1; render(); }
+const fourthHere = () => !!(E.atPlace(S.run) || {}).fourth;      // whether a fourth card was bought at this stop: a deal may hold more than three for other reasons
+function askFor(tid) {        // name one thing the place teaches: on the route once a visit, in practice as often as you like
+  if (!cards || !venueNow || (pending && pending.fight)) return; snapshot(); const cs = E.ask(S, venueNow, tid);
+  if (!cs) { undo.pop(); toast('This place cannot be asked for that now.'); return; }
+  cards = cs; askedNow = E.atPlace(S.run) ? null : tid; hover = -1; render();
+}
 function takeCard(i) {
-  const c = cards[i]; if (!E.canTake(c)) return; snapshot(); const n0 = S.run.unlocked.length; E.take(S, c);
+  const c = cards[i]; if (!E.canTake(c)) return; snapshot(); const n0 = S.run.unlocked.length, went = E.take(S, c);
   if (c.viewLevel) viewLevel = c.viewLevel;
+  if (went === 'more') { cards = E.offerAgain(S, venueNow, false); hover = -1; render(); toast('Taken: ' + c.title + '. It was what you asked for, so the place lays out its usual cards as well.' + earnedSince(n0)); return; }
   closeOffer(); const ended = closeNode(c.title, n0); render(); if (!ended) toast('Taken: ' + c.title + '.' + earnedSince(n0));
 }
-function dismissAll() { if (pending && pending.fight) return; snapshot(); if (!E.dismiss(S)) { undo.pop(); toast(`Another dismiss here costs ${E.dismissPrice(S)} coins, and you have ${S.run.coins}.`); return; } cards = E.offerAgain(S, venueNow, cards.length > 3); hover = -1; render(); }
+function dismissAll() { if (pending && pending.fight) return; snapshot(); if (!E.dismiss(S)) { undo.pop(); toast(`Another dismiss here costs ${E.dismissPrice(S)} coins, and you have ${S.run.coins}.`); return; } cards = E.offerAgain(S, venueNow, fourthHere(), askedNow); hover = -1; render(); }
 function fourthCard() { if (!cards || (pending && pending.fight)) return; snapshot(); const c = E.fourth(S, cards); if (!c) { undo.pop(); toast('No fourth card: it costs coins, once at each place on the route.'); return; } cards = cards.concat([c]); hover = -1; render(); }
 function leave() { snapshot(); if (cards && !(pending && pending.fight)) E.walkAway(S); closeOffer(); closeNode(null); render(); }      // walking away turns the cards down, so it is counted like a dismiss
 function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = 0; ending = 'plain'; render(); }
@@ -3390,7 +3470,7 @@ $('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; retur
 for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value: r.id }, r.name));
 $('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
 $('bNew').onclick = () => newRun(Math.max(1, Math.min(999999, parseInt($('seed').value, 10) || 1)));
-$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; S.run.feedback = myNotes(); viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; pending = o.pending || null; hover = -1; snap = -1; render(); };
+$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; S.run.feedback = myNotes(); viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; pending = o.pending || null; askedNow = o.askedNow || null; hover = -1; snap = -1; render(); };
 $('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); showFullName(); syncJson(); };
 $('pin').onchange = () => { if (busy()) { $('pin').checked = S.fighter.beamFrom !== 'aura'; return; } snapshot(); S.fighter.beamFrom = $('pin').checked ? 'pinned' : 'aura'; E.deriveBeam(S.fighter); render(); };
 for (const F of TOY.beam.families) $('family').append(h('option', { value: F.id }, F.name));
@@ -4195,7 +4275,7 @@ function startersSheet(from, count, cols) {
   document.body.append(box); return count;
 }
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: pickLevel, part: openCard, clickPart: jumpTo, see: (energy) => { seeEnergy = !!energy; renderTabs(); drawLines(); }, drawer: (id) => (id ? openDrawer(id, null) : closeDrawer()), visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, guide: () => { const g = guideNow(); return g ? g.text : ''; }, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: pickLevel, part: openCard, clickPart: jumpTo, ask: askFor, see: (energy) => { seeEnergy = !!energy; renderTabs(); drawLines(); }, drawer: (id) => (id ? openDrawer(id, null) : closeDrawer()), visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, guide: () => { const g = guideNow(); return g ? g.text : ''; }, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); renderMap(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),

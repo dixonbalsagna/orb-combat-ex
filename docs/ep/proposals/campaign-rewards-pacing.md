@@ -6,6 +6,8 @@
 
 > this all looks a lot better to me, I want to make sure the pacing feels right, I simulated about 97 playthroughs in a few seconds, and though I was impressed by how different the moveset has evolved, I want to make sure players don't feel coerced to play 100 games and can reach satisfying levels of customization much sooner. Lets make sure we keep this in mind as we rebalance rewards the player can achieve in the campaign mode.
 
+**Since this page** (19 December, later): Game Design ruled on it in `docs/design/rulings-2026-12-19.md`, section 10, and the three changes are built into the preview as its twelfth sitting. One thing below turned out wrong. Section 4 says the surprising cards stay only for players who do not ask. Measured in the build, an asked-for card that used up the visit made a player who chased a build lose more, so Game Design ruled that it does not use up the visit and the usual cards follow (section 10.4). The preview's README, under "Sooner", has what was built and the numbers.
+
 ## 1. The short of it
 
 I measured the preview. It is not as slow as a hundred games, but two things a player cares about most take far too long, and the game's own plan is slower than the preview.
