@@ -2,6 +2,8 @@
 
 **Since this was written** (same day): the friend is most likely on a **Mac**, so the Mac package comes first and Windows is optional (`macos-package-plan.md`). Legal answered the switch-list question (**RL-427**: a fixed, named list is all right) and the desktop-program reading (**RL-427, RL-429**: drawn frames of the Mac program on a macOS runner; nothing on Orb's PC). The online privacy words are PW-7M / PW-7, PW-8 and PW-9 (RL-425, RL-426). Part 1 (the preset, list, music and words) is built as a park; the build stays refused until the online path is in. Where this page says otherwise below, this paragraph is right.
 
+**The switch list, Orb's call (2026-12-20, through the EP): the friend's copy IS the full pre-alpha.** The list must carry **every row Orb's own copy has when it is read** (`see_through`, `crater_bands`, walls, the juggle set, collapse and whatever else has landed), plus Pile-On and the planet dials, **minus music and the developer keys**. The list is not fixed now. It is frozen **once, after the pre-alpha batch has landed and Orb's copy is built**: `tools/friend-switches.json` is rewritten from that copy's rows, and the flash reading is of that list. The list in section 2 below is the state on 19 December and will grow. A change after the freeze means reading again.
+
 For the EP's brief on Legal's checklist (`docs/legal/friend-copy-checklist.md`, RL-424). A plan only: nothing is built. Made with AI assistance.
 
 ## 1. The preset
@@ -46,9 +48,28 @@ Orb's state, less the music: **38 of the 39 trial rows, plus Pile-On and the pla
 4. **Pattern read** (RL-328): stills from the candidate to Legal.
 5. **The final read** is on the candidate's commit. Any change after it to the listed data or to what is drawn means reading again.
 
-**Row 13, the desktop program itself (G21).** The package refuses the capture hook, so the worst-case scenes cannot be posed in it (`a2-plan.md`). Godot's movie writer does record in a release export (`desktop-capture.md`, Linux). The plan is to run the packaged program with `--write-movie`, press past its warning by script, play a fixed key pattern and give the frames to the analyser, naming the file and its checksum. Two things are not mine to decide:
-- **Legal:** RL-348 allows the scripted press only on a hidden screen a Linux job started.
-- **Orb:** on their PC the program opens a real window. It needs their yes and a time they are away. Not tried on Windows yet.
+**Auras (VFX's `docs/vfx/aura-flash-plan.md`).** The set's clips choose no aura, so they would not read one. After VFX's own screen of all the mixes, add only the **two worst** (and any that needed a fix) to this read, in the locked mode at both sizes. It needs the page words `aura0` and `aura1` (`pattern.colour`): in `render/tools/flash_capture.gd` (Rendering's, a grant) and on the reading's allowed words (`tools/flash/clips.mjs`, `READING_WORDS`). Both are cut when VFX's aura choice has landed.
+
+**Reading once.** With Orb's list frozen only after the pre-alpha batch (the top of this page), there is **no early full read**: the list will change. Before the freeze, only known fails are read, on their own windows (Camera's three Pile-On clips).
+
+### One night queue for the quiet windows
+
+VFX, Performance and Tools all need this PC quiet, so their runs go **one after another, never together**.
+
+| Order | Who | What | Length on a quiet PC | Why here |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Performance | its benches (first the see-through frame time in a dense city, which Rendering could not measure at full load) | Performance's figure | a timing is void if anything else runs; short, so it goes first |
+| 2 | VFX | the aura screen, 26 captures | about 1.5 hours | what it finds needs a fix before the candidate |
+| 3 | Tools | the locked read of the friend's state, after the freeze; before it, only Camera's three windows | about 14 hours, so 2 nights; it stops between clips and goes on the next night | the longest, and it can be cut anywhere |
+
+**Rules of the queue.**
+- **A turn starts on the EP's word**, after the one before reports it is done. Directors don't see each other's runs.
+- **Only while Orb isn't playing**, and only when the load is under 60% on three samples. A turn that finds the PC busy waits for the next night.
+- **Below normal priority, one job at a time.** No other session starts a gate or a long run in the window.
+- **It ends at a time the EP gives** (07:00 unless said). Each job stops itself then and leaves nothing running. "PAUSE NOW" stops all of them.
+- **G21 is not in the queue:** it runs on a GitHub runner, not on this PC.
+
+**Row 13, the desktop program itself (G21).** The package refuses the capture hook, so the worst-case scenes cannot be posed in it (`a2-plan.md`). Godot's movie writer does record in a release export (`desktop-capture.md`, Linux). Legal's answer (RL-427, RL-429): for a Mac copy the reading is of the **Mac program's drawn frames on a macOS runner** (same commit, preset and list, packed files matching, nothing uploaded or kept), so **nothing opens a window on Orb's PC**. The mac-check run 50606739350 (2026-12-20, on 03828966b) showed **a runner can draw it**: 180 frames, through ANGLE on Metal. Next: press past the warning by script (RL-302's conditions), play a fixed key pattern, run the analyser on the runner and print numbers only. If it cannot: back to Legal.
 
 ## 4. What else the build waits on (not Tools)
 
