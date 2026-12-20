@@ -6700,6 +6700,225 @@ func _hs_blow(w: int, far: float, spoil: bool = false) -> Dictionary:
 	return out
 
 
+## The juggle's pictures (docs/animation/juggle.md). The sim has no juggle yet, so a pack body of a real horde match is staged by hand: the sim is not stepped, the body's height and fall speed are set and Encounter's cues are said
+## through the views' own consume, then the body is solved tick by tick.
+func _jg_off(af: AnimFighter, id: String) -> float:
+	var want: AnimPose = AnimData.pose(id)
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var a := PackedVector3Array()
+	a.resize(AnimRig.N)
+	var b := PackedVector3Array()
+	b.resize(AnimRig.N)
+	AnimPose.fk(af.q, af.hips, gq, a)
+	AnimPose.fk(want.q, want.hips, gq, b)
+	var worst: float = 0.0
+	for i in range(AnimRig.N):
+		worst = maxf(worst, a[i].distance_to(b[i]))
+	return worst
+
+
+func _jg_run(S: SimState, M, n: int, seen: Dictionary) -> AnimFighter:
+	var af: AnimFighter = null
+	for i in range(n):
+		S.tick += 1
+		S.T += 1.0 / 60.0
+		af = RenderAnim.solve(S, M)
+		seen.viol = int(seen.viol) + AnimJoints.violations(af.q, "").size()
+	return af
+
+
+func _jg_cue(S: SimState, M, kind: String, cam: String, bark: String) -> void:
+	S.out.fx.clear()
+	SimFx.cue(S, M, kind, cam, bark)
+	RenderAnim.consume(S, S.out.fx)
+	S.out.fx.clear()
+
+
+func _jg_hash(on: bool) -> int:
+	RenderAnim.juggle_poses = on
+	var S: SimState = _hz_start(7)
+	var h: int = 0
+	for t in range(600):
+		var P = S.fighters[0]
+		if t > 150 and t % 36 == 0 and not P.out and P.hd.at == 0:
+			DirHorde._throw(S, P, 1 + (t / 36) % 3)
+		main.frame(1.0 / 60.0)
+		for f in S.fighters:
+			var af: AnimFighter = RenderAnim.fighter(S, f)
+			h = hash([h, af.q, af.hips, af.root_off])
+	return h
+
+
+func _test_horde_juggle() -> void:
+	AnimData.load_every_wave()
+	var was_p: bool = RenderAnim.horde_poses
+	var was_j: bool = RenderAnim.juggle_poses
+	var was_s: bool = RenderAnim.horde_strikes
+	RenderAnim.horde_poses = true
+	RenderAnim.juggle_poses = true
+	RenderAnim.horde_strikes = true
+	var S: SimState = _hz_start(7)
+	var k: int = -1
+	while main.host.ticks < 600 and k < 0:
+		main.frame(1.0 / 60.0)
+		if main.host.ticks > 150:
+			for i in range(SimHorde.seats, S.fighters.size()):
+				if S.fighters[i].hd.phase == 2 and not S.fighters[i].out:
+					k = i
+					break
+	_expect(k >= 0, "juggle poses: a pack body stands in the crowd to stage the juggle on")
+	if k < 0:
+		return
+	var M = S.fighters[k]
+	var floor_y: float = SimFighter.floorFor(S, M, M.x, 0.0)
+	var H := "hz.hold.jg_"
+	var seen: Dictionary = {"viol": 0}
+	var lines: Array = []
+	M.rot = 0.0
+	M.slide = 0.0
+	M.vx = 0.0
+	M.y = floor_y + 300.0
+	M.vy = 100.0
+	# a list of steps: what is said or set, the ticks run, the pose wanted
+	var steps: Array = [
+		["a light break, popped up", ["horde_break", "light", "bruiser"], 100.0, 300.0, 3, H + "break_up"],
+		["the rise, nothing said", [], 100.0, 300.0, 24, H + "hang"],
+		["falling", [], -600.0, 300.0, 12, H + "fall"],
+		["driven down fast", [], -1600.0, 300.0, 3, H + "slam_drive"],
+		["a blow up into it", ["horde_juggle", "1", "medium/up"], 100.0, 300.0, 3, H + "hit_arch"],
+		["another the same way", ["horde_juggle", "2", "medium/up"], 100.0, 300.0, 3, H + "hit_turn"],
+		["one along", ["horde_juggle", "3", "heavy/along"], 100.0, 300.0, 3, H + "hit_fold"],
+		["lands and lies open", [], 0.0, 0.0, 30, H + "open"],
+		["a blow on the ground bounces it", ["horde_bounce", "", ""], 300.0, 20.0, 4, H + "bounce_rise"],
+		["the slam", ["horde_slam", "", "B"], 0.0, 0.0, 3, H + "slam_hit"],
+		["down after it", ["horde_fall", "down", "bruiser"], 0.0, 0.0, 30, "down.ko"],
+	]
+	for st in steps:
+		M.vy = float(st[2])
+		M.y = floor_y + float(st[3])
+		if not st[1].is_empty():
+			_jg_cue(S, M, st[1][0], st[1][1], st[1][2])
+		var af: AnimFighter = _jg_run(S, M, int(st[4]), seen)
+		var off: float = _jg_off(af, String(st[5]))
+		lines.append("%s %.1f" % [String(st[5]).replace(H, ""), off])
+		_expect(off <= 1.0, "juggle poses: %s draws %s (%.1f units off; 1 allowed)" % [st[0], st[5], off])
+	_expect(int(seen.viol) == 0, "juggle poses: %d joints past a limit over the whole juggle, blends included (0 wanted)" % int(seen.viol))
+	# an unbroken body struck off the ground reels with its legs hanging
+	var fight_data: Dictionary = SimHorde.data()
+	var had: Variant = fight_data.get("juggle")
+	fight_data["juggle"] = {"enabled": true}   # the airborne reel is drawn once the sim's own switch is on
+	RenderAnim.horde_fresh(S, M)
+	M.hd.phase = 5
+	M.y = floor_y + 200.0
+	M.vy = 0.0
+	M.hd.t = S.tick + 30
+	var air: AnimFighter = _jg_run(S, M, 4, seen)
+	var air_off: float = minf(_jg_off(air, H + "air_reel_a"), _jg_off(air, H + "air_reel_b"))
+	var stood: float = minf(_jg_off(air, "hz.hold.reel_back"), _jg_off(air, "hz.hold.reel_fold"))
+	_expect(air_off <= 5.0 and stood >= air_off + 4.0, "juggle poses: a blow on an unbroken body in the air draws the airborne reel (%.1f units off it, 5 allowed; %.1f off the standing reel)" % [air_off, stood])
+	if had == null:
+		fight_data.erase("juggle")
+	else:
+		fight_data["juggle"] = had
+	# the bruiser's guard: a guarded blow's jolt, and the standing guard while the director says it is up (a stand-in for DirHorde.guardUp)
+	RenderAnim.horde_fresh(S, M)
+	M.hd.phase = 2
+	M.hd.kind = 2
+	M.y = floor_y
+	_jg_run(S, M, 4, seen)
+	_jg_cue(S, M, "horde_guard", "front", "")
+	var gj: AnimFighter = _jg_run(S, M, 2, seen)
+	var jolt_off: float = _jg_off(gj, H + "guard_jolt")
+	var stub := GDScript.new()
+	stub.source_code = "extends RefCounted\nstatic func guardUp(_S, _f) -> bool:\n\treturn true\n"
+	stub.reload()
+	AnimFighter._guard_script = stub
+	AnimFighter._guard_has = 1
+	var gs: AnimFighter = _jg_run(S, M, 30, seen)
+	var guard_off: float = _jg_off(gs, H + "guard")
+	var unguarded: float = _jg_off(gs, "hz.hold.square")
+	AnimFighter._guard_has = -1
+	AnimFighter._guard_script = null
+	_expect(jolt_off <= 5.0 and guard_off <= 5.0 and unguarded >= guard_off + 4.0, "juggle poses: a guarded blow draws the jolt (%.1f units off; 5 allowed) and a guarding bruiser stands in the guard (%.1f off it, 5 allowed; %.1f off the square-up)" % [jolt_off, guard_off, unguarded])
+	# the seat's piece: a slam drives down; no rise after a rise; no stomp and nothing at the head on a body on the ground
+	var P = S.fighters[0]
+	var paf: AnimFighter = RenderAnim.fighter(S, P)
+	var ex = DirExchange.newEx(P, M, "heavy")
+	var slam_b: String = paf._juggle_pick(S, P, ex, 0, {"slam": true, "bk": 3}, true, "pr.uppercut")
+	var slam_y: String = paf._juggle_pick(S, P, ex, 0, {"slam": true, "bk": 2}, false, "pr.uppercut")
+	var rival_was: String = P.id
+	P.id = "RIVAL"
+	var slam_r: String = paf._juggle_pick(S, P, ex, 0, {"slam": true, "bk": 3}, true, "w1.uppercut")
+	P.id = rival_was
+	RenderAnim.horde_fresh(S, M)
+	M.y = floor_y + 300.0
+	_jg_cue(S, M, "horde_break", "medium", "bruiser")
+	paf._hs_rose = true
+	var after_rise: String = paf._juggle_pick(S, P, ex, 0, {"bk": 2}, false, "pr.uppercut")
+	M.y = floor_y
+	paf._hs_rose = false
+	var on_ground: String = paf._juggle_pick(S, P, ex, 1, {"bk": 3}, true, "pr.stomp")
+	var rising: Array = AnimData.horde.juggle.rising
+	_expect(slam_b == "pr.axe_kick" and slam_y == "pz.spike_heel" and slam_r == "ru.su_heel", "juggle poses: a slam's piece drives down (B %s, a down strike %s, the Anti-hero's B %s)" % [slam_b, slam_y, slam_r])
+	_expect(not rising.has(after_rise), "juggle poses: a rising blow is not followed by another on a body in the air (%s after a rise)" % after_rise)
+	_expect(on_ground != "pr.stomp" and String(AnimData.keysets[on_ground].get("target", "chest")) != "head", "juggle poses: on a body on the ground no stomp and nothing at the head (%s)" % on_ground)
+	# every key set the data names exists
+	var missing: Array = []
+	for id in AnimData.horde.juggle.rising + AnimData.horde.juggle.no_ground:
+		if not AnimData.keysets.has(String(id)):
+			missing.append(id)
+	_expect(missing.is_empty(), "juggle poses: every key set the data lists exists (missing %s)" % str(missing))
+	# a real press said to slam, through the director's own throw
+	S = _hz_start(7)
+	var thrown: bool = false
+	var parts: Dictionary = {}
+	var whole: float = 0.0
+	var land: int = -1
+	while main.host.ticks < 700 and (not thrown or main.host.ticks <= land + 8):
+		var Q = S.fighters[2]
+		var A = S.fighters[0]
+		if not thrown and Q.hd.phase == 2 and not Q.out and main.host.ticks > 150:
+			Q.hd.worth = 99.0
+			Q.x = SimWrap.wrap(A.x + 60.0)
+			Q.y = A.y
+			S.out.fx.clear()
+			SimFx.cue(S, A, "horde_blow", "start", "slam")
+			RenderAnim.consume(S, S.out.fx)
+			S.out.fx.clear()
+			DirHorde._throwAt(S, A, 3, 2)
+			land = int(A.hd.at)
+			thrown = true
+		if thrown and main.host.ticks < land:
+			Q.x = SimWrap.wrap(A.x + 60.0)
+			Q.vx = 0.0
+		main.frame(1.0 / 60.0)
+		if thrown:
+			var af2: AnimFighter = RenderAnim.fighter(S, A)
+			if int(A.hd.at) != 0:
+				land = int(A.hd.at)
+			if af2._part != "":
+				parts[af2._part] = true
+			if main.host.ticks == land:
+				whole = af2._ci_w
+	_expect(parts.keys() == ["pr.axe_kick"] and whole >= 0.99, "juggle poses: a press said to slam draws the drop piece (%s) with its contact solve whole on the landing tick (%.2f)" % [str(parts.keys()), whole])
+	# off: the cues draw nothing
+	RenderAnim.juggle_poses = false
+	var S2: SimState = main.host.S
+	var B = S2.fighters[2]
+	RenderAnim.horde_fresh(S2, B)
+	_jg_cue(S2, B, "horde_break", "light", "fodder")
+	_expect(RenderAnim.fighter(S2, B)._jg.is_empty(), "juggle poses: with --no-juggle-poses a break draws nothing")
+	# with the sim sending no juggle (its switch off), a horde match is drawn exactly as without this layer
+	var with_it: int = _jg_hash(true)
+	var without: int = _jg_hash(false)
+	_expect(with_it == without, "juggle poses: with no juggle from the sim a horde match is drawn exactly as without the layer (pose hash %d against %d)" % [with_it, without])
+	RenderAnim.juggle_poses = was_j
+	RenderAnim.horde_poses = was_p
+	RenderAnim.horde_strikes = was_s
+	print("juggle poses: %s; air reel %.1f, jolt %.1f, guard %.1f; slam %s/%s/%s, after a rise %s, on the ground %s; a real slam press %s" % [" | ".join(lines), air_off, jolt_off, guard_off, slam_b, slam_y, slam_r, after_rise, on_ground, str(parts.keys())])
+
+
 func _test_horde_strikes() -> void:
 	AnimData.load_every_wave()
 	var was_s: bool = RenderAnim.horde_strikes
@@ -7398,6 +7617,28 @@ func _test_horde_poses() -> void:
 			if viol > 0 or not used.has(String(id)):
 				over.append("%s (%d joints past a limit, used %s)" % [id, viol, str(used.has(String(id)))])
 	_expect(npose == 20 and over.is_empty(), "horde poses: %d poses of wave horde1 (20 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
+	# the juggle's poses (docs/animation/juggle-plan.md): fifteen holds, within the joint limits, and no two of them (nor any and the knock-out) near the same outline, or a pinball reads as one limp tumble
+	var sil = load("res://render/anim/tools/silhouette_lint.gd")
+	var jg: Array = []
+	var jg_over: Array = []
+	for id in AnimData.poses:
+		if String(id).begins_with("hz.hold.jg_"):
+			jg.append(String(id))
+			if AnimJoints.violations(AnimData.pose(String(id)).q, "").size() > 0:
+				jg_over.append(String(id))
+	var masks: Dictionary = {}
+	for id in jg + ["down.ko"]:
+		masks[id] = sil.mask(AnimData.pose(String(id)))
+	var near: float = 0.0
+	var near_pair: String = ""
+	var keys: Array = masks.keys()
+	for i in range(keys.size()):
+		for j in range(i + 1, keys.size()):
+			var v: float = sil.iou(masks[keys[i]], masks[keys[j]])
+			if v > near:
+				near = v
+				near_pair = "%s and %s" % [keys[i], keys[j]]
+	_expect(jg.size() == 15 and jg_over.is_empty() and near < 0.6, "juggle poses: %d holds (15 expected), past a joint limit: %s; the two nearest outlines, %s, overlap %.2f (under 0.60 wanted)" % [jg.size(), str(jg_over), near_pair, near])
 	for kd in ["wind", "swing"]:
 		for kn in ["fodder", "bruiser", "speedster"]:
 			_expect(AnimData.entries.has(String(data.get(kd, {}).get(kn, ""))), "horde poses: the %s %s has a sequence in the data" % [kn, kd])
@@ -10639,6 +10880,7 @@ const SECTIONS := [
 	"_test_pack_reel",
 	"_test_flurry_half",
 	"_test_grunt_shrug",
+	"_test_horde_juggle",
 	"_test_lead_in",
 	"_test_follow_through",
 	"_test_solve_carry",
@@ -10689,6 +10931,7 @@ const SETS := {
 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
 		"_test_pack_reel",       # a struck pack body's reels and
 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
+		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
 		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
@@ -10721,7 +10964,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,

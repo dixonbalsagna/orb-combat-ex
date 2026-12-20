@@ -1,0 +1,233 @@
+diff --git a/data/combat/recipes.json b/data/combat/recipes.json
+index c2cd492..50b4140 100644
+--- a/data/combat/recipes.json
++++ b/data/combat/recipes.json
+@@ -325,7 +325,11 @@
+     "blast": "reach.blast",
+     "skill": "brawl.skill",
+     "juggle": "brawl.skill",
+-    "lift": "brawl.lift"
++    "lift": "brawl.lift",
++    "airJuggle": "brawl.juggle.air",
++    "groundJuggle": "brawl.juggle.ground",
++    "slam": "brawl.slam",
++    "slamDown": "brawl.slam.down"
+   },
+   "burst": {
+     "_about": "A held X: eight lights that slow on a curve (docs/design/brawl-second-pass.md section 3). The first is the light the press threw. Each later blow comes from the pool of the gap before it: fast for a gap of 5 ticks or fewer (hands only, on a path with no raise and no turn), mid for 6 to 8 (an elbow or a knee fits), slow for 9 or more (any light). The gaps are Game Design's and live in the director's data; slots names their classes in order. rules are what keep a 4-tick gap from reading as a stutter, judged on the pieces table (limb, path, target) together with Legal's string rules. Every light a tap can throw can open a whole burst under them (gen_moveset.py --check tests it). close is the path each fighter's eighth blow takes when the rules leave him one. samples are one whole burst for each lean of the stick, for Animation's study and for the director to play as they are",
+@@ -1603,6 +1607,22 @@
+         "down"
+       ]
+     },
++    "strike.spike_heel": {
++      "limb": "foot",
++      "target": "chest",
++      "path": "drop",
++      "sends": [
++        "down"
++      ]
++    },
++    "strike.spike_knee": {
++      "limb": "knee",
++      "target": "chest",
++      "path": "drop",
++      "sends": [
++        "down"
++      ]
++    },
+     "strike.su_knee": {
+       "limb": "knee",
+       "target": "gut",
+@@ -2433,6 +2453,70 @@
+           "status": "posed"
+         }
+       ],
++      "brawl.juggle.air": [
++        {
++          "id": "strike.cross_fist",
++          "status": "posed"
++        },
++        {
++          "id": "strike.short_elbow",
++          "status": "posed"
++        },
++        {
++          "id": "strike.spear_fist",
++          "status": "posed"
++        },
++        {
++          "id": "strike.hook",
++          "status": "posed"
++        },
++        {
++          "id": "strike.knee_hook",
++          "status": "posed"
++        },
++        {
++          "id": "strike.backfist",
++          "status": "posed"
++        }
++      ],
++      "brawl.slam": [
++        {
++          "id": "strike.su_heel",
++          "status": "posed"
++        },
++        {
++          "id": "strike.dropping_elbow",
++          "status": "posed"
++        },
++        {
++          "id": "strike.su_plate_arm",
++          "status": "posed"
++        }
++      ],
++      "brawl.slam.down": [
++        {
++          "id": "strike.spike_knee",
++          "status": "posed"
++        },
++        {
++          "id": "strike.dropping_elbow",
++          "status": "posed"
++        }
++      ],
++      "brawl.juggle.ground": [
++        {
++          "id": "strike.low_kick",
++          "status": "posed"
++        },
++        {
++          "id": "strike.sweep",
++          "status": "posed"
++        },
++        {
++          "id": "strike.fist_sweep",
++          "status": "posed"
++        }
++      ],
+       "brawl.medium": [
+         {
+           "id": "strike.uppercut",
+@@ -3695,6 +3779,66 @@
+           "status": "posed"
+         }
+       ],
++      "brawl.juggle.air": [
++        {
++          "id": "strike.palm_heel",
++          "status": "posed"
++        },
++        {
++          "id": "strike.short_elbow",
++          "status": "posed"
++        },
++        {
++          "id": "strike.back_chop",
++          "status": "posed"
++        },
++        {
++          "id": "strike.knife_chop",
++          "status": "posed"
++        },
++        {
++          "id": "strike.spinning_back_kick",
++          "status": "posed"
++        }
++      ],
++      "brawl.slam": [
++        {
++          "id": "strike.axe_kick",
++          "status": "posed"
++        },
++        {
++          "id": "strike.su_drive",
++          "status": "posed"
++        },
++        {
++          "id": "strike.su_blade_fall",
++          "status": "posed"
++        }
++      ],
++      "brawl.slam.down": [
++        {
++          "id": "strike.spike_heel",
++          "status": "posed"
++        },
++        {
++          "id": "strike.axe_kick",
++          "status": "posed"
++        }
++      ],
++      "brawl.juggle.ground": [
++        {
++          "id": "strike.low_kick",
++          "status": "posed"
++        },
++        {
++          "id": "strike.knee_hook",
++          "status": "posed"
++        },
++        {
++          "id": "strike.sweep",
++          "status": "posed"
++        }
++      ],
+       "brawl.medium": [
+         {
+           "id": "strike.rising_palm",
+@@ -4963,6 +5107,54 @@
+           "status": "posed"
+         }
+       ],
++      "brawl.juggle.air": [
++        {
++          "id": "strike.short_elbow",
++          "status": "posed"
++        },
++        {
++          "id": "strike.palm_heel",
++          "status": "posed"
++        },
++        {
++          "id": "strike.front_kick",
++          "status": "posed"
++        }
++      ],
++      "brawl.slam": [
++        {
++          "id": "strike.axe_kick",
++          "status": "posed"
++        },
++        {
++          "id": "strike.dropping_elbow",
++          "status": "posed"
++        }
++      ],
++      "brawl.slam.down": [
++        {
++          "id": "strike.dropping_elbow",
++          "status": "posed"
++        },
++        {
++          "id": "strike.axe_kick",
++          "status": "posed"
++        }
++      ],
++      "brawl.juggle.ground": [
++        {
++          "id": "strike.low_kick",
++          "status": "posed"
++        },
++        {
++          "id": "strike.knee_hook",
++          "status": "posed"
++        },
++        {
++          "id": "strike.sweep",
++          "status": "posed"
++        }
++      ],
+       "burst.fast": [
+         {
+           "id": "strike.jab",

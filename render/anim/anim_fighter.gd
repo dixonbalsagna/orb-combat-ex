@@ -3002,6 +3002,8 @@ func _waiting_layer(S: SimState, f) -> void:
 
 ## The side a reeling pack body faces: its seat's (0 for any other body, or with the horde poses off).
 func _reel_face(S: SimState, f) -> float:
+	if not _jg.is_empty() and float(_jg.face) != 0.0:
+		return float(_jg.face)
 	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 5:
 		return 0.0
 	var me: int = S.fighters.find(f)
@@ -3327,7 +3329,10 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
 		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0
-		_hd_flat = move_toward(_hd_flat, 1.0 if low else 0.0, dt * 10.0)
+		var air: float = 0.0
+		if not _jg.is_empty():
+			air = 1.0 - (0.0 if RenderAnim.reduced_motion else float(AnimData.horde.juggle.spin_keep))
+		_hd_flat = move_toward(_hd_flat, 1.0 if low else air, dt * 10.0)
 		var phi: float = wrapf(float(f.rot), -PI, PI) * (-1.0 if vface < 0.0 else 1.0) * _hd_flat * _hd_limp
 		if absf(phi) > 0.001:
 			var back := Quaternion(Vector3(0, 0, 1), phi)
@@ -3852,6 +3857,7 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 			if _hs_pick.size() > 8:
 				_hs_pick.clear()
 			ksid = _horde_bridge(f, ex, int(strikes[best][1]), heavy2, ksid)
+			ksid = _juggle_pick(S, f, ex, int(strikes[best][1]), strikes[best][2], heavy2, ksid)
 			_hs_pick[hk] = ksid
 	if RenderAnim.force_keyset != "" and AnimData.keysets.has(RenderAnim.force_keyset):
 		ksid = RenderAnim.force_keyset
@@ -5318,6 +5324,8 @@ func _horde_strike(S: SimState, f, T: float):
 		var tc: float = T + float(_hs_at - S.tick) * DT
 		var args: Dictionary = {"a": "A", "d": "D", "dmg": [20.0, 40.0, 60.0][w - 1], "o": {"big": w == 3, "class": "heavy" if w > 1 else "blow"}, "brawl": false, "bk": w, "strength": ["light", "medium", "heavy"][w - 1],
 				"grade": "none", "k": _hs_n, "n": _hs_n, "closing": false, "charge": 0.0, "hand": "r" if (_hs_n % 2) == 1 else "l", "ender": false}
+		if S.tick - _jg_slam_tick <= 2:
+			args["slam"] = true   # the press said it (cue horde_blow "start", source "slam"): the piece drives down
 		DirExchange.schedule(_hs_ex, tc - _hs_t0, "strike", args)
 		_hs_beat = null
 		_hs_rush = null
@@ -5366,6 +5374,206 @@ func _horde_bridge(f, ex, ordinal: int, heavy: bool, current: String) -> String:
 func _bridges(id: String) -> bool:
 	var ks = AnimData.keysets.get(id)
 	return ks != null and HORDE_BRIDGE.has(String(ks.get("limb", "hand_r")).get_slice("_", 0))
+
+
+# ------------------------------------------------------------------ the juggle (docs/animation/juggle-plan.md; data/anim/horde.json "juggle"; holds hz.hold.jg_* of wave horde1)
+# Encounter's cues say what happened to a broken pack body (horde_break, horde_juggle, horde_bounce, horde_slam, horde_fall "down"); its height and fall speed pick the pose between blows. Nothing is written to the sim.
+
+var _jg: Dictionary = {}            # empty: not broken. until (the hit pose's end), hit (its pose), last (the last hit pose), cur, from (the pose drawn when cur began), shot (the pose last drawn), t0, ramp (s), slam_t, down, face
+var _jg_slam_tick: int = -100       # a seat: the tick its press was said to slam
+var _hs_rose: bool = false          # a seat: its last blow's piece in a juggle was a rising one (no rise follows a rise in the air, rulebook s05)
+var _gd_w: float = 0.0              # a bruiser's standing guard: its weight
+var _gd_jolt: float = -1.0e9        # when a guarded blow landed on it
+static var _guard_script: GDScript = null
+static var _guard_has: int = -1     # whether the director has guardUp (Encounter's slice A): looked for once
+
+
+func _height(S: SimState, f) -> float:
+	return f.y - SimFighter.floorFor(S, f, f.x, 0.0)
+
+
+## A cue of the juggle said of this pack body (render_anim's consume). cam is the cue's text, bark its source.
+func on_juggle(S: SimState, f, kind: String, cam: String, bark: String, T: float) -> void:
+	var J: Dictionary = AnimData.horde.get("juggle", {})
+	if J.is_empty() or not RenderAnim.juggle_poses:
+		return
+	if kind == "horde_guard":
+		_gd_jolt = T
+		return
+	if _jg.is_empty():
+		if kind == "horde_fall":
+			return   # a body felled whole by one blow is the fallen picture's, not the juggle's
+		_jg = {"until": -1.0e9, "hit": "", "last": "", "cur": "", "from": null, "shot": null, "t0": T, "ramp": DT, "slam_t": -1.0e9, "down": false, "face": _struck_from(S, f)}
+		debug["juggles"] = int(debug.get("juggles", 0)) + 1
+	match kind:
+		"horde_break":
+			var w: String = cam if J["break"].has(cam) else "medium"
+			_jg.hit = String(J["break"][w])
+			_jg.until = T + float(J["break"].ticks) * DT
+			_jg.face = _struck_from(S, f)
+		"horde_juggle":
+			var sp: PackedStringArray = bark.split("/")
+			var wt: String = sp[0] if J.hit_ticks.has(sp[0]) else "medium"
+			var dr: String = sp[1] if sp.size() > 1 and J.hits.has(sp[1]) else "along"
+			var order: Array = J.hits[dr]
+			var pick: String = String(order[0])
+			if pick == String(_jg.last):
+				pick = String(order[1])   # two blows the same way never draw the same pose running
+			_jg.hit = pick
+			_jg.last = pick
+			_jg.cur = ""   # the same pose twice still snaps anew
+			_jg.until = T + float(J.hit_ticks[wt]) * DT
+			_jg.slam_t = -1.0e9
+			_jg.face = _struck_from(S, f)
+		"horde_bounce":
+			_jg.hit = String(J.bounce)
+			_jg.until = T + float(J.bounce_ticks) * DT
+			_jg.slam_t = -1.0e9
+		"horde_slam":
+			_jg.slam_t = T
+			_jg.until = -1.0e9
+		"horde_fall":
+			if cam == "down":
+				_jg.down = true
+				_jg.until = -1.0e9
+
+
+## The side the seat that struck it stands on: the nearest seat in the fight.
+func _struck_from(S: SimState, f) -> float:
+	var best: float = 1.0e18
+	var side: float = 0.0
+	for q in range(mini(SimHorde.seats, S.fighters.size())):
+		var P = S.fighters[q]
+		if P.out:
+			continue
+		var dx: float = SimWrap.sdx(f.x, P.x)
+		if absf(dx) < best:
+			best = absf(dx)
+			side = -1.0 if dx < 0.0 else 1.0
+	return side
+
+
+## A broken body's picture. True when it has the body.
+func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
+	if _jg.is_empty():
+		return false
+	var J: Dictionary = H.get("juggle", {})
+	if J.is_empty() or not RenderAnim.juggle_poses or h.phase == 1:
+		_jg = {}
+		return false
+	var want: String = ""
+	var blend: float = float(J.blend_ticks)
+	var slammed: bool = T - float(_jg.slam_t) < float(J.slam_ticks) * DT
+	var hitting: bool = T < float(_jg.until)
+	if slammed:
+		want = String(J.slam)
+		blend = float(J.in_ticks)
+	elif bool(_jg.down) or float(_jg.slam_t) > -1.0e8:
+		want = String(J.down)
+	elif hitting:
+		want = String(_jg.hit)
+		blend = float(J.in_ticks)
+	else:
+		var vy: float = float(f.vy)
+		if _height(S, f) <= float(J.ground_h) and absf(vy) < 200.0:
+			want = String(J.open)
+		elif vy < float(J.drive_vy):
+			want = String(J.drive)
+			blend = float(J.in_ticks)
+		elif vy < float(J.fall_vy):
+			want = String(J.fall)
+		else:
+			want = String(J.hang)
+	if want != String(_jg.cur):
+		_jg.cur = want
+		_jg.from = _jg.shot
+		_jg.t0 = T
+		_jg.ramp = maxf(blend, 1.0) * DT
+	var k: float = smoothstep(0.0, float(_jg.ramp), T - float(_jg.t0) + DT)
+	if hitting and not slammed and RenderAnim.reduced_motion:
+		k *= float(J.calm)
+	if _jg.from != null:
+		_set_pose(_jg.from)
+	_mix_pose(AnimData.pose(want), k)
+	var shot := AnimPose.new()
+	shot.q = q.duplicate()
+	shot.hips = hips
+	shot.curl = curl
+	_jg.shot = shot
+	# the body is not fighting: the later layers (flight, ground, ragdoll, the joins) are shut out, as for the fallen
+	_hd_snap = true
+	_hd_limp = 1.0
+	_hd_limp_pose = shot
+	debug["juggle_pose"] = want
+	return true
+
+
+## A bruiser that isn't winding up holds its guard up (DirHorde.guardUp, once the director has it), and takes a guarded blow on its forearms (cue horde_guard).
+func _horde_guard_layer(S: SimState, f, h, H: Dictionary, T: float, dtv: float) -> void:
+	var J: Dictionary = H.get("juggle", {})
+	if J.is_empty() or not RenderAnim.juggle_poses:
+		_gd_w = 0.0
+		return
+	if _guard_has < 0:
+		_guard_script = load("res://sim/director/horde.gd")
+		_guard_has = 0
+		for m in _guard_script.get_script_method_list():
+			if String(m.name) == "guardUp":
+				_guard_has = 1
+	var up: bool = h.phase == 2 and _guard_has == 1 and bool(_guard_script.call("guardUp", S, f))
+	var jolt: float = T - _gd_jolt
+	var jn: float = float(J.guard_ticks) * DT
+	if jolt >= 0.0 and jolt < jn:
+		_horde_window(String(J.guard_jolt), jolt + DT, DT, jn * 0.5, jn, 1.0)
+		if h.phase == 2:
+			_gd_w = 1.0
+		return
+	_gd_w = move_toward(_gd_w, 1.0 if up else 0.0, dtv / maxf(float(J.guard_ease_ticks) * DT, DT))
+	if _gd_w > 0.001 and h.phase == 2:
+		_mix_pose(AnimData.pose(String(J.guard)), smoothstep(0.0, 1.0, _gd_w))
+		_hd_snap = true
+
+
+## The seat's piece against a juggle (the rulebook's rows in the data): a slam drives down; no rising blow follows a rising blow on a body in the air; on a body on the ground no stomp and nothing at the head.
+func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: bool, current: String) -> String:
+	var J: Dictionary = AnimData.horde.get("juggle", {})
+	if J.is_empty() or not RenderAnim.juggle_poses:
+		return current
+	var rising: Array = J.rising
+	if bool(args.get("slam", false)):
+		var row: Array = J.slam_piece.get(String(f.id), {}).get(str(clampi(int(args.get("bk", 2)), 1, 3)), [])
+		if row.size() == 2:
+			if not AnimData.keysets.has(String(row[0])):
+				AnimData.ensure_wave(String(row[1]))
+			if AnimData.keysets.has(String(row[0])):
+				_hs_rose = false
+				debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
+				return String(row[0])
+	var M: AnimFighter = RenderAnim.fighter(S, ex.D)
+	if M._jg.is_empty():
+		_hs_rose = rising.has(current)
+		return current
+	var down: bool = M._height(S, ex.D) <= float(J.ground_h)
+	var bad := func(id: String) -> bool:
+		return (_hs_rose and rising.has(id)) or (down and (J.no_ground.has(id) or String(AnimData.keysets[id].get("target", "chest")) == "head"))
+	var got: String = current
+	if bad.call(current):
+		var pool: Array = AnimData.picks["heavy" if heavy else "light"]
+		if pair_key != "" and AnimData.pair_ready(pair_key):
+			pool = AnimData.pair_lists[pair_key]["heavy" if heavy else "light"]
+		var near: Array = []
+		var any: Array = []
+		for id in pool:
+			if not bad.call(String(id)):
+				any.append(String(id))
+				if _bridges(String(id)):
+					near.append(String(id))
+		if near.is_empty():
+			near = any
+		if not near.is_empty():
+			got = String(near[(_hash(int(ex.n), slot, 17) + 3 * ordinal) % near.size()])
+	_hs_rose = rising.has(got)
+	return got
 
 
 # ------------------------------------------------------------------ the kept target's body cue (docs/animation/target-body.md; data/anim/horde.json "target"; wave horde1 holds hz.hold.ready and hz.hold.square)
@@ -5570,6 +5778,10 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 	if h.phase != _hd_ph:
 		_horde_enter(S, f, h, H, T)
 		_hd_ph = h.phase
+	if h.kind != 0 and _juggle_layer(S, f, h, H, T):
+		return   # a broken body: the juggle draws it, not the reel, the fallen picture or the wind-up
+	if h.kind == 2:
+		_horde_guard_layer(S, f, h, H, T, dtv)
 	var dq: float = 1.0 / float(_prof.get("solve_hz", 60.0))
 	# the worn read (a seat): the stance sags in stages, never a bar. The stage is the sim's (horde_worn: half, quarter; horde_last), the weight eases to it
 	if h.kind == 0:
@@ -5636,6 +5848,9 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 				debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
 		var rn: float = _hd_end - _hd_rl0
 		var rid: String = String(rl.pose) if _hd_blows % 2 == 1 else String(rl.get("again", rl.pose))
+		var J: Dictionary = H.get("juggle", {})
+		if RenderAnim.juggle_poses and J.has("air_reel") and bool(SimHorde.data().get("juggle", {}).get("enabled", false)) and _height(S, f) > float(J.air_h):   # (with the sim's juggle off, today's picture)
+			rid = String(J.air_reel[(_hd_blows + 1) % 2])   # off the ground: nothing is planted
 		_horde_window(rid, T - _hd_rl0 + float(rl.in_ticks) * DT, float(rl.in_ticks) * DT, rn - float(rl.out_ticks) * DT, rn, float(rl.weight) * (float(rl.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
 	else:
 		_hd_rt = -1

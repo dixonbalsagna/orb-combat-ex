@@ -1,0 +1,27 @@
+diff --git a/tools/schemas/combat-recipes.schema.json b/tools/schemas/combat-recipes.schema.json
+index 31b5b49..8dc9e2b 100644
+--- a/tools/schemas/combat-recipes.schema.json
++++ b/tools/schemas/combat-recipes.schema.json
+@@ -478,6 +478,22 @@
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$"
+         },
++        "airJuggle": {
++          "type": "string",
++          "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$"
++        },
++        "groundJuggle": {
++          "type": "string",
++          "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$"
++        },
++        "slam": {
++          "type": "string",
++          "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$"
++        },
++        "slamDown": {
++          "type": "string",
++          "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$"
++        },
+         "mediumMash": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$",

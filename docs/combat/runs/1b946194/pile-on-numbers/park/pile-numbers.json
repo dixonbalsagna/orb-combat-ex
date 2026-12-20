@@ -1,0 +1,70 @@
+{
+  "schema": "combat.pile-numbers/2",
+  "_about": "Combat's numbers for Game Design's rulings-2026-12-20 as committed (b231f9908), as rows for Encounter to lay into data/fight/horde.json when it builds sections 1 to 5. Paths use Game Design's names where the ruling gives one (toughByWave, twoPlayers.toughMul, guard, juggle, knock, charge, beams, energyOnFall); the rest are proposals Encounter may rename. Units: bh (body heights), u/s (units a second), degrees of rise above level, ticks (60 a second). A row marked gd is the ruling's own number, repeated so Encounter reads one list; a row marked combat is Combat's, where the ruling names no number or asks Combat for one. README.md here says why and what QA moves.",
+  "rows": [
+    {"path": "pack.fodder.worth", "value": 6, "was": 3, "by": "gd", "why": "toughness doubles (section 1)"},
+    {"path": "pack.speedster.worth", "value": 8, "was": 4, "by": "gd"},
+    {"path": "pack.bruiser.worth", "value": 12, "was": 6, "by": "gd"},
+    {"path": "toughByWave.perWave", "value": 0.1, "by": "gd", "why": "each wave adds a tenth of the first wave's worth: fodder 6, 6.6, 7.2, 7.8, 8.4, 9 over waves 1 to 6"},
+    {"path": "toughByWave.maxMul", "value": 2.0, "by": "gd", "why": "past the sixth it keeps rising, up to twice the first wave's (reached at wave 11)"},
+    {"path": "twoPlayers.toughMul", "value": 1.25, "by": "gd", "why": "two players: the count x1.5 as today, and toughness x1.25"},
+
+    {"path": "guard.fromWave", "value": 3, "by": "gd"},
+    {"path": "guard.kinds", "value": ["bruiser"], "by": "gd"},
+    {"path": "guard.mul", "value": 0.5, "by": "gd", "why": "a guarded blow counts half"},
+    {"path": "guard.frontDeg", "value": 60, "by": "combat", "why": "'from in front': the attacker within 60 degrees of the bruiser's facing, either side. From the side or behind goes through whole"},
+    {"path": "guard.whole", "value": ["heavy", "charged", "beam", "slam"], "by": "gd", "why": "these go through whole; charged is any level, 1 to 3"},
+    {"path": "guard.notWindingUp", "value": true, "by": "gd"},
+
+    {"path": "send", "value": {"light": {"bh": 1, "speed": 900, "riseDeg": 35}, "medium": {"bh": 2, "speed": 1300, "riseDeg": 35}, "heavy": {"bh": 3, "speed": 1800, "riseDeg": 25}}, "by": "gd", "why": "section 3's table: any blow on a body in the air, and any blow that breaks or juggles, except the breaks below that go through the planner. The stick's quick strike sends as a medium"},
+    {"path": "send.stickUpRiseDeg", "value": 60, "by": "combat", "why": "'a right-stick up strike sends up': the weight's distance and speed, at 60 degrees"},
+    {"path": "send.stickDown", "value": {"inAirUnbroken": -45, "standing": "as toward"}, "by": "combat", "why": "'a down strike sends down': on an unbroken body in the air, 45 degrees down at the weight's send; on a standing body the ground takes the down, so it sends as toward does (the weight's own rise). Never a flat slide (QA's row). On a juggled body it's the slam"},
+    {"path": "send.coneDeg", "value": 20, "by": "gd", "why": "the bearing stays within 20 degrees of the blow's line in the ground plane (buildings.md)"},
+
+    {"path": "break.lightPopBh", "value": 0.5, "by": "gd", "why": "a light that breaks a standing body pops it 0.5 bh high"},
+    {"path": "break.lightPopRiseDeg", "value": 70, "by": "combat", "why": "the pop goes up and a little back along the blow's line (Animation's 'popped up and back'), under the hang's gravity"},
+    {"path": "break.planner", "value": ["heavy", "charged"], "by": "gd", "why": "a heavy break, and a charged one from level 1, is the planner's launch (DirLaunch: the wall slam and the ladder), as a heavy fall is today; the juggle starts at its first catch"},
+    {"path": "break.plannerShare", "value": {"heavy": 0.5, "level1": 0.5, "level2": 0.75, "level3": 1.0}, "by": "combat", "why": "the planner's share (power.json): a heavy and level 1 as today's heavy fall (koFallback 0.5); level 2 'further' at 0.75; level 3 'the launch at its full share', 1.0. The halving ladder has no step between 0.5 and 1, so level 2 takes the middle (power.json already keeps shares between steps: brawl.launchAnywhere 0.25 to 0.5)"},
+
+    {"path": "juggle.windowTicks", "value": 45, "by": "gd", "why": "it can be hit for 45 ticks after each send; each hit starts the 45 again"},
+    {"path": "juggle.rehitMul", "value": 0.85, "by": "gd", "why": "Combat's reading of 'at 0.85 of the last send for each re-hit': the nth catch after the break sends at its weight's section 3 send x 0.85^(n-1), distance and speed alike (the 6th, the cap's last, at 0.44)"},
+    {"path": "juggle.gravityMul", "value": 0.6, "by": "gd", "why": "it hangs under 0.6 of the usual gravity"},
+    {"path": "juggle.floorPace", "value": 0.25, "by": "gd", "why": "never slower than a quarter of the send's pace, never a near-still float (power-scale.md)"},
+    {"path": "juggle.riseAfterRise", "value": "along the line", "by": "gd", "why": "a stick-up blow right after a stick-up send goes along the attacker-to-body line with no added rise (the creative rulebook's s05)"},
+    {"path": "juggle.capBlows", "value": 6, "by": "gd", "why": "6 blows in the air ..."},
+    {"path": "juggle.capTicks", "value": 150, "by": "gd", "why": "... or 2.5 s, whichever comes first. Then it falls along its arc, and a blow that catches it as it falls slams it"},
+    {"path": "juggle.capAtPress", "value": true, "by": "combat", "why": "the cap is judged when the blow is pressed, so a slamming blow is drawn from a slam pool from its first frame (Animation's juggle plan, item 3)"},
+    {"path": "juggle.freshResetsCap", "value": true, "by": "combat", "why": "a ground-window bounce is 'a fresh juggle': its blows and time count again from 0"},
+
+    {"path": "slam.bh", "value": 6, "by": "gd", "why": "B, or a right-stick down strike, on a juggled body spikes it 6 bh down"},
+    {"path": "slam.speed", "value": 2000, "by": "gd"},
+    {"path": "slam.coneDeg", "value": 20, "by": "combat", "why": "straight down, within 20 degrees, turned toward the blow's side"},
+    {"path": "slam.bury", "value": "the drive-down bury", "by": "gd", "why": "sim/director/bury.gd's, as the grapple throw's (interrupts.json grapple throw.bury 20)"},
+    {"path": "slam.crater", "value": "by tier", "by": "gd"},
+    {"path": "slam.pools", "value": {"B": "brawl.slam", "other": "brawl.slam.down"}, "by": "combat", "why": "the recipes' pools: B's slam (and a B catch after the cap) draws brawl.slam; the down strike, or any other blow that slams after the cap, draws brawl.slam.down (the light spikes)"},
+
+    {"path": "ground.windowTicks", "value": 30, "by": "gd", "why": "after a landing that wasn't a slam, it's open for 30 ticks"},
+    {"path": "ground.blows", "value": 3, "by": "gd", "why": "up to 3 blows, each bouncing it into a fresh juggle"},
+    {"path": "ground.bounceBh", "value": 0.5, "by": "gd"},
+    {"path": "ground.windows", "value": 1, "by": "gd", "why": "one window a body; its next landing after that puts it down"},
+    {"path": "ground.pool", "value": "brawl.juggle.ground", "by": "combat", "why": "torso and limbs only, never a stomp, never a drop (RL-134, the creative rulebook's s09)"},
+
+    {"path": "knock.bh", "value": {"light": 0.3, "medium": 1.0, "heavy": 2.0}, "by": "gd", "why": "a blow that doesn't break a standing body knocks it this far along its line, and the reel plays as today"},
+    {"path": "knock.riseDeg", "value": {"face": 8, "stickUp": 45, "stickDown": -45, "stickToward": 0}, "by": "combat", "why": "Encounter's slice A angles, taken. On a standing body a downward line slides it along the ground the whole distance"},
+
+    {"path": "charge.worth", "value": {"quickStick": 2.5, "quickB": 6, "levels": [6, 9, 12]}, "by": "gd", "why": "levels at 12, 30 and 50 live ticks (the one ladder)"},
+    {"path": "charge.catchSend", "value": "heavy", "by": "combat", "why": "a charged stick blow on a juggled body carries it on as a heavy's send (weight 3); a charged B on a juggled body is the slam"},
+    {"path": "charge.spoiledByLandedBlow", "value": true, "by": "gd"},
+
+    {"path": "beams.worthPerStage", "value": 2, "by": "gd", "why": "2 at stage 1 up to 12 at stage 6, on each pack body the column touches; through a guard whole"},
+    {"path": "beams.breakSend", "value": "heavy along the beam's line", "by": "combat", "why": "a body it breaks is sent along the beam's line at the heavy's send (3 bh, 1,800 u/s) and broken, so it can be juggled"},
+
+    {"path": "energyOnFall.fodder", "value": 2, "was": 2, "by": "gd"},
+    {"path": "energyOnFall.grunt", "value": 4, "was": 4, "by": "gd"},
+    {"path": "energyOnFall.slamBonus", "value": 2, "by": "gd", "why": "a slam's knock-out pays 2 more"},
+
+    {"path": "play.gapTicks", "value": {"easy": 170, "medium": 125, "hard": 68}, "was": {"easy": 170, "medium": 125, "hard": 68}, "by": "combat", "why": "unchanged first; the lever if QA's body loss at Medium alone leaves 20 to 45%: see gapLever"},
+    {"path": "gapLever.tooHurt", "value": {"medium": [144, 165, 190], "mulPerStep": 1.15}, "by": "combat", "why": "loss over 45%: lengthen the pack's gap a step at a time (x1.15), Easy and Hard keeping their ratio to Medium (1.36 and 0.544)"},
+    {"path": "gapLever.tooSafe", "value": {"medium": [109, 95, 82], "mulPerStep": 0.87}, "by": "combat", "why": "loss under 20%: shorten it a step at a time (x0.87); toughness and the pack's blows stay"}
+  ]
+}

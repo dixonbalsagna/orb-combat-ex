@@ -1,0 +1,99 @@
+diff --git a/data/anim/waves/horde1.poses.json b/data/anim/waves/horde1.poses.json
+index 35bb090..f7ccf76 100644
+--- a/data/anim/waves/horde1.poses.json
++++ b/data/anim/waves/horde1.poses.json
+@@ -23,5 +23,20 @@
+   "hz.hold.ready": {"family":"upright","lean":2,"hips":[0,-5,0],"spine":{"lean":2},"head":{"pitch":0},"hand_r":[13,56,13],"hand_l":[15,54,-12],"foot_r":[-9,2.5,8],"foot_l":[10,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"a boxer-less ready stance: the knees soft, both fists up and loose in front of the chest, the head level and the eyes forward"},
+   "hz.hold.square": {"family":"upright","lean":8,"hips":[3,-7,0],"spine":{"lean":5,"twist":-14},"head":{"pitch":6,"yaw":6},"hand_r":[17,61,13],"hand_l":[20,55,-12],"foot_r":[-11,2.5,9],"foot_l":[13,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"squaring up to a challenger: the shoulders brought round to face them, the lead fist lifted, the chin down and the weight settling onto the front foot"},
+   "hz.hold.reel_back": {"family":"upright","lean":-24,"hips":[-12,-4,0],"spine":{"lean":-16,"twist":18},"head":{"pitch":-26,"yaw":10},"hand_r":[-14,70,20],"hand_l":[2,78,-18],"foot_r":[-20,2.5,9],"foot_l":[14,14,-7],"hands":{"l":"open","r":"open"},"_orig":"struck high: the head thrown back, the chest arched, both open hands flung up and wide, the front foot off the ground"},
+-  "hz.hold.reel_fold": {"family":"upright","lean":34,"hips":[-14,-10,0],"spine":{"lean":18,"twist":-12},"head":{"pitch":26,"yaw":-8},"hand_r":[8,30,12],"hand_l":[6,34,-11],"foot_r":[-22,2.5,9],"foot_l":[4,2.5,-8],"hands":{"l":"open","r":"open"},"_orig":"struck low: doubled over with the hips driven back, the head down and both hands to the middle"}
++  "hz.hold.reel_fold": {"family":"upright","lean":34,"hips":[-14,-10,0],"spine":{"lean":18,"twist":-12},"head":{"pitch":26,"yaw":-8},"hand_r":[8,30,12],"hand_l":[6,34,-11],"foot_r":[-22,2.5,9],"foot_l":[4,2.5,-8],"hands":{"l":"open","r":"open"},"_orig":"struck low: doubled over with the hips driven back, the head down and both hands to the middle"},
++  "hz.hold.jg_break_up": {"family":"airborne_neutral","lean":-34,"hips":[-4,2,0],"spine":{"lean":-18},"head":{"pitch":-30},"hand_r":[-20,72,20],"hand_l":[-12,78,-18],"foot_r":[20,14,8],"foot_l":[5,3.5,-7],"hands":{"l":"open","r":"open"},"_orig":"popped up and back by a light blow: the chest snapped open, the chin up, both arms flung behind, the legs left trailing below"},
++  "hz.hold.jg_break_drive": {"family":"airborne_neutral","lean":36,"hips":[-10,4,0],"spine":{"lean":22},"head":{"pitch":24},"hand_r":[32,48,14],"hand_l":[28,56,-12],"foot_r":[19,23,8],"foot_l":[14,15.5,-7],"hands":{"l":"open","r":"open"},"_orig":"folded round a heavy blow and carried off along it: the hips leading, the head, arms and legs all dragging behind"},
++  "hz.hold.jg_hit_fold": {"family":"airborne_neutral","lean":46,"hips":[-6,6,0],"spine":{"lean":28},"head":{"pitch":30},"hand_r":[20,36,12],"hand_l":[16,42,-12],"foot_r":[20,36,8],"foot_l":[12,28,-7],"hands":{"l":"open","r":"open"},"_orig":"struck in the middle in the air: balled up round the blow, the knees driven up to the chest"},
++  "hz.hold.jg_hit_arch": {"family":"airborne_neutral","lean":-38,"hips":[8,4,0],"spine":{"lean":-26},"head":{"pitch":-34},"hand_r":[-34,46,22],"hand_l":[-30,58,-22],"foot_r":[5,5,8],"foot_l":[4.5,5,-7.5],"hands":{"l":"open","r":"open"},"_orig":"struck from behind or below: bowed like a drawn bow, the hips thrown forward, the hands and feet left behind"},
++  "hz.hold.jg_hit_turn": {"family":"airborne_neutral","lean":-10,"hips":[0,4,0],"spine":{"lean":-6,"twist":46},"head":{"pitch":-8,"yaw":-34},"hand_r":[-28,56.5,12],"hand_l":[20,60.5,-6],"foot_r":[26,16,8],"foot_l":[-20,11,-8],"hands":{"l":"open","r":"open"},"_orig":"spun by a glancing blow: the shoulders wrenched round, one arm across and one flung back, the legs scissored"},
++  "hz.hold.jg_hang": {"family":"airborne_neutral","lean":-12,"hips":[0,2,0],"spine":{"lean":-4},"head":{"pitch":-26,"yaw":14},"hand_r":[-9,32,15],"hand_l":[3,33,-14],"foot_r":[5,2.5,7],"foot_l":[-10,4,-7],"hands":{"l":"open","r":"open"},"_orig":"held up by the last blow and limp: the head lolled back, both arms and both legs hanging straight down"},
++  "hz.hold.jg_fall": {"family":"tumble","lean":-72,"hips":[-6,-4,0],"spine":{"lean":-12},"head":{"pitch":16},"hand_r":[-7,54.5,16],"hand_l":[-5,50,-15],"foot_r":[27,44.5,8],"foot_l":[30,35,-7],"hands":{"l":"open","r":"open"},"_orig":"left alone and dropping back first: the arms and legs trailing up above the body"},
++  "hz.hold.jg_bounce_rise": {"family":"prone","lean":-62,"hips":[-4,-16,0],"spine":{"lean":6},"head":{"pitch":24},"hand_r":[-20,30,22],"hand_l":[-14,38,-22],"foot_r":[28,20,8],"foot_l":[30,8.5,-6],"hands":{"l":"open","r":"open"},"_orig":"off the ground again after the first landing: limp, the head hanging forward, the heels dragging"},
++  "hz.hold.jg_open": {"family":"prone","lean":-58,"hips":[-4,-27,0],"spine":{"lean":22},"head":{"pitch":26,"yaw":8},"hand_r":[-20,5,15],"hand_l":[-2,22,-8],"foot_r":[16,3,9],"foot_l":[24,3,-9],"hands":{"l":"open","r":"open"},"_orig":"down but not out, open for a few more: propped on one elbow with the knees up and the head raised, so it never reads as the flat knock-out"},
++  "hz.hold.jg_slam_drive": {"family":"tumble","lean":-54,"hips":[-2,-10,0],"spine":{"lean":14},"head":{"pitch":26},"hand_r":[1,68.5,16],"hand_l":[-5,72.5,-17],"foot_r":[29,41.5,8],"foot_l":[23,49,-7],"hands":{"l":"open","r":"open"},"_orig":"driven down from above: the middle goes first and everything else streams up behind it in a deep V"},
++  "hz.hold.jg_slam_hit": {"family":"prone","lean":-90,"hips":[-4,-31,0],"spine":{"lean":0},"head":{"pitch":10},"hand_r":[-20,22,30],"hand_l":[-14,24.5,-26.5],"foot_r":[28,18,14],"foot_l":[30,9,-14],"hands":{"l":"open","r":"open"},"_orig":"the impact: flat on the back with every limb flung wide"},
++  "hz.hold.jg_air_reel_a": {"family":"airborne_neutral","lean":-26,"hips":[-6,0,0],"spine":{"lean":-16,"twist":18},"head":{"pitch":-26,"yaw":10},"hand_r":[-14,70,20],"hand_l":[1,77,-18],"foot_r":[6,2,8],"foot_l":[-12,8,-7],"hands":{"l":"open","r":"open"},"_orig":"struck high while off the ground and not yet broken: the head and arms thrown back, the legs dangling"},
++  "hz.hold.jg_air_reel_b": {"family":"airborne_neutral","lean":34,"hips":[-10,2,0],"spine":{"lean":18,"twist":-12},"head":{"pitch":26,"yaw":-8},"hand_r":[8,30,12],"hand_l":[6,34,-11],"foot_r":[3,5.5,8],"foot_l":[-10,2,-8],"hands":{"l":"open","r":"open"},"_orig":"struck low while off the ground: doubled over, hands to the middle, the legs dangling"},
++  "hz.hold.jg_guard": {"family":"upright","lean":16,"hips":[-1,-10,0],"spine":{"lean":8},"head":{"pitch":10},"hand_r":[24,68,9],"hand_l":[26,63,-9],"foot_r":[-18,2.5,12],"foot_l":[16,2.5,-10],"hands":{"r":"fist","l":"fist"},"_orig":"a broad body shut behind both forearms, held upright side by side in front of the chin, the feet wide"},
++  "hz.hold.jg_guard_jolt": {"family":"upright","lean":-2,"hips":[-9,-9,0],"spine":{"lean":2},"head":{"pitch":16},"hand_r":[14,66,9],"hand_l":[17,61,-9],"foot_r":[-18,2.5,11],"foot_l":[9,2.5,-9],"hands":{"r":"fist","l":"fist"},"_orig":"the blow taken on the forearms: pushed back over the rear foot, the arms still up"}
+  }}
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index b52044d..0a1c0d7 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -7398,6 +7398,28 @@ func _test_horde_poses() -> void:
+ 			if viol > 0 or not used.has(String(id)):
+ 				over.append("%s (%d joints past a limit, used %s)" % [id, viol, str(used.has(String(id)))])
+ 	_expect(npose == 20 and over.is_empty(), "horde poses: %d poses of wave horde1 (20 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
++	# the juggle's poses (docs/animation/juggle-plan.md): fifteen holds, within the joint limits, and no two of them (nor any and the knock-out) near the same outline, or a pinball reads as one limp tumble
++	var sil = load("res://render/anim/tools/silhouette_lint.gd")
++	var jg: Array = []
++	var jg_over: Array = []
++	for id in AnimData.poses:
++		if String(id).begins_with("hz.hold.jg_"):
++			jg.append(String(id))
++			if AnimJoints.violations(AnimData.pose(String(id)).q, "").size() > 0:
++				jg_over.append(String(id))
++	var masks: Dictionary = {}
++	for id in jg + ["down.ko"]:
++		masks[id] = sil.mask(AnimData.pose(String(id)))
++	var near: float = 0.0
++	var near_pair: String = ""
++	var keys: Array = masks.keys()
++	for i in range(keys.size()):
++		for j in range(i + 1, keys.size()):
++			var v: float = sil.iou(masks[keys[i]], masks[keys[j]])
++			if v > near:
++				near = v
++				near_pair = "%s and %s" % [keys[i], keys[j]]
++	_expect(jg.size() == 15 and jg_over.is_empty() and near < 0.6, "juggle poses: %d holds (15 expected), past a joint limit: %s; the two nearest outlines, %s, overlap %.2f (under 0.60 wanted)" % [jg.size(), str(jg_over), near_pair, near])
+ 	for kd in ["wind", "swing"]:
+ 		for kn in ["fodder", "bruiser", "speedster"]:
+ 			_expect(AnimData.entries.has(String(data.get(kd, {}).get(kn, ""))), "horde poses: the %s %s has a sequence in the data" % [kn, kd])
+diff --git a/render/anim/tools/waves/horde1.mjs b/render/anim/tools/waves/horde1.mjs
+index ab41f4f..2e7341a 100644
+--- a/render/anim/tools/waves/horde1.mjs
++++ b/render/anim/tools/waves/horde1.mjs
+@@ -83,4 +83,35 @@ export const holds = {
+     orig: 'struck high: the head thrown back, the chest arched, both open hands flung up and wide, the front foot off the ground' },
+   reel_fold: { sketch: { family: 'upright', lean: 34, hips: [-14, -10, 0], spine: { lean: 18, twist: -12 }, head: { pitch: 26, yaw: -8 }, hand_r: [8, 30, 12], hand_l: [6, 34, -11], foot_r: [-22, 2.5, 9], foot_l: [4, 2.5, -8], hands: { l: 'open', r: 'open' } },
+     orig: 'struck low: doubled over with the hips driven back, the head down and both hands to the middle' },
++  // ---- the juggle (docs/animation/juggle-plan.md; Game Design's rulings-2026-12-20 sections 2 and 3): a broken pack body in the air reacts to every blow. Nothing here has its feet planted; the outlines are kept far apart so each blow reads at game size
++  jg_break_up: { sketch: { family: 'airborne_neutral', lean: -34, hips: [-4, 2, 0], spine: { lean: -18 }, head: { pitch: -30 }, hand_r: [-20, 72, 20], hand_l: [-12, 78, -18], foot_r: [20, 14, 8], foot_l: [5, 3.5, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'popped up and back by a light blow: the chest snapped open, the chin up, both arms flung behind, the legs left trailing below' },
++  jg_break_drive: { sketch: { family: 'airborne_neutral', lean: 36, hips: [-10, 4, 0], spine: { lean: 22 }, head: { pitch: 24 }, hand_r: [32, 48, 14], hand_l: [28, 56, -12], foot_r: [19, 23, 8], foot_l: [14, 15.5, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'folded round a heavy blow and carried off along it: the hips leading, the head, arms and legs all dragging behind' },
++  jg_hit_fold: { sketch: { family: 'airborne_neutral', lean: 46, hips: [-6, 6, 0], spine: { lean: 28 }, head: { pitch: 30 }, hand_r: [20, 36, 12], hand_l: [16, 42, -12], foot_r: [20, 36, 8], foot_l: [12, 28, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'struck in the middle in the air: balled up round the blow, the knees driven up to the chest' },
++  jg_hit_arch: { sketch: { family: 'airborne_neutral', lean: -38, hips: [8, 4, 0], spine: { lean: -26 }, head: { pitch: -34 }, hand_r: [-34, 46, 22], hand_l: [-30, 58, -22], foot_r: [5, 5, 8], foot_l: [4.5, 5, -7.5], hands: { l: 'open', r: 'open' } },
++    orig: 'struck from behind or below: bowed like a drawn bow, the hips thrown forward, the hands and feet left behind' },
++  jg_hit_turn: { sketch: { family: 'airborne_neutral', lean: -10, hips: [0, 4, 0], spine: { lean: -6, twist: 46 }, head: { pitch: -8, yaw: -34 }, hand_r: [-28, 56.5, 12], hand_l: [20, 60.5, -6], foot_r: [26, 16, 8], foot_l: [-20, 11, -8], hands: { l: 'open', r: 'open' } },
++    orig: 'spun by a glancing blow: the shoulders wrenched round, one arm across and one flung back, the legs scissored' },
++  jg_hang: { sketch: { family: 'airborne_neutral', lean: -12, hips: [0, 2, 0], spine: { lean: -4 }, head: { pitch: -26, yaw: 14 }, hand_r: [-9, 32, 15], hand_l: [3, 33, -14], foot_r: [5, 2.5, 7], foot_l: [-10, 4, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'held up by the last blow and limp: the head lolled back, both arms and both legs hanging straight down' },
++  jg_fall: { sketch: { family: 'tumble', lean: -72, hips: [-6, -4, 0], spine: { lean: -12 }, head: { pitch: 16 }, hand_r: [-7, 54.5, 16], hand_l: [-5, 50, -15], foot_r: [27, 44.5, 8], foot_l: [30, 35, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'left alone and dropping back first: the arms and legs trailing up above the body' },
++  jg_bounce_rise: { sketch: { family: 'prone', lean: -62, hips: [-4, -16, 0], spine: { lean: 6 }, head: { pitch: 24 }, hand_r: [-20, 30, 22], hand_l: [-14, 38, -22], foot_r: [28, 20, 8], foot_l: [30, 8.5, -6], hands: { l: 'open', r: 'open' } },
++    orig: 'off the ground again after the first landing: limp, the head hanging forward, the heels dragging' },
++  jg_open: { sketch: { family: 'prone', lean: -58, hips: [-4, -27, 0], spine: { lean: 22 }, head: { pitch: 26, yaw: 8 }, hand_r: [-20, 5, 15], hand_l: [-2, 22, -8], foot_r: [16, 3, 9], foot_l: [24, 3, -9], hands: { l: 'open', r: 'open' } },
++    orig: 'down but not out, open for a few more: propped on one elbow with the knees up and the head raised, so it never reads as the flat knock-out' },
++  jg_slam_drive: { sketch: { family: 'tumble', lean: -54, hips: [-2, -10, 0], spine: { lean: 14 }, head: { pitch: 26 }, hand_r: [1, 68.5, 16], hand_l: [-5, 72.5, -17], foot_r: [29, 41.5, 8], foot_l: [23, 49, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'driven down from above: the middle goes first and everything else streams up behind it in a deep V' },
++  jg_slam_hit: { sketch: { family: 'prone', lean: -90, hips: [-4, -31, 0], spine: { lean: 0 }, head: { pitch: 10 }, hand_r: [-20, 22, 30], hand_l: [-14, 24.5, -26.5], foot_r: [28, 18, 14], foot_l: [30, 9, -14], hands: { l: 'open', r: 'open' } },
++    orig: 'the impact: flat on the back with every limb flung wide' },
++  jg_air_reel_a: { sketch: { family: 'airborne_neutral', lean: -26, hips: [-6, 0, 0], spine: { lean: -16, twist: 18 }, head: { pitch: -26, yaw: 10 }, hand_r: [-14, 70, 20], hand_l: [1, 77, -18], foot_r: [6, 2, 8], foot_l: [-12, 8, -7], hands: { l: 'open', r: 'open' } },
++    orig: 'struck high while off the ground and not yet broken: the head and arms thrown back, the legs dangling' },
++  jg_air_reel_b: { sketch: { family: 'airborne_neutral', lean: 34, hips: [-10, 2, 0], spine: { lean: 18, twist: -12 }, head: { pitch: 26, yaw: -8 }, hand_r: [8, 30, 12], hand_l: [6, 34, -11], foot_r: [3, 5.5, 8], foot_l: [-10, 2, -8], hands: { l: 'open', r: 'open' } },
++    orig: 'struck low while off the ground: doubled over, hands to the middle, the legs dangling' },
++  jg_guard: { sketch: { family: 'upright', lean: 16, hips: [-1, -10, 0], spine: { lean: 8 }, head: { pitch: 10 }, hand_r: [24, 68, 9], hand_l: [26, 63, -9], foot_r: [-18, 2.5, 12], foot_l: [16, 2.5, -10], ...FIST },
++    orig: 'a broad body shut behind both forearms, held upright side by side in front of the chin, the feet wide' },
++  jg_guard_jolt: { sketch: { family: 'upright', lean: -2, hips: [-9, -9, 0], spine: { lean: 2 }, head: { pitch: 16 }, hand_r: [14, 66, 9], hand_l: [17, 61, -9], foot_r: [-18, 2.5, 11], foot_l: [9, 2.5, -9], ...FIST },
++    orig: 'the blow taken on the forearms: pushed back over the rear foot, the arms still up' },
+ };
