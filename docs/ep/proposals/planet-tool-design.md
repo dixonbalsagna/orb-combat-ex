@@ -1,6 +1,6 @@
 # The planet tool: a seeded planet with settings
 
-Orb's stand-in, 19 December 2026, for the EP, World, Research and UI. **A proposal: nothing here is built, ruled or approved.** Made with AI assistance. Read, not run: Orb's playtest of 19 December, the vision page, World's planet pages (`docs/world/planet-dials.md`, `planet-gen2.md`, `plates-b.md`, `rivers.md`, `planet-sizes.md`, `planet-overhaul.md`, `road-paint.md`) and the generator's data files in `data/biomes/`. I did not read the generator's code, so "today" below is what its data and its own pages say.
+Orb's stand-in, 19 December 2026, for the EP, World, Research and UI. **A proposal: nothing here is built, ruled or approved.** Made with AI assistance. Read, not run: Orb's playtest of 19 December, the vision page, World's planet pages (`docs/world/planet-dials.md`, `planet-gen2.md`, `plates-b.md`, `rivers.md`, `planet-sizes.md`, `planet-overhaul.md`, `road-paint.md`) and the generator's data files in `data/biomes/`. I did not read the generator's code, so "today" below is what its data and its own pages say. World has since written its own read (`docs/world/gen-today.md`); where the two differed I've taken World's.
 
 ## What Orb asked for
 
@@ -11,7 +11,7 @@ And earlier, recorded in the vision page: "ideally each planet should have a meg
 ## The short version
 
 1. **One press makes a planet.** A seed and a Roll button. Every setting below starts on "Random", so a player who touches nothing still gets a different, whole planet each time.
-2. **Twenty-four settings in six groups,** each a short row of named steps, never a free slider. Any setting can be pinned while the rest are rolled again.
+2. **Twenty-four settings in six groups,** each a short row of named steps, never a free slider. Picking a step holds that setting while the rest are rolled again.
 3. **Nothing is refused.** A desert world with twelve cities is the player's to ask for. Where the planet can't give it (no room, no land), it gives what it can and says so in plain words under the globe.
 4. **Seven of the twenty-four are already built** (one of them, rivers, is parked and switched off). Nine are new dials over numbers the generator already has. Eight need new generator work, and three of those are ones Orb named: continent shape, where ranges form, and megacities.
 5. **The same seed and settings make the same planet on every PC,** so a replay, a second PC and a friend typing in a planet code all get it.
@@ -26,7 +26,7 @@ And earlier, recorded in the vision page: "ideally each planet should have a meg
 | # | Setting | Choices (the default in bold) | Today | What is new | Size |
 | ---: | :--- | :--- | :--- | :--- | :--- |
 | 1 | **Seed** | Any whole number, or Roll | Exists: every planet is a seed ("Planet 7") | A Roll button and a box to type one in | S |
-| 2 | **Planet size** | Tiny, small, **medium**, big, huge | Five sizes are in the data. Only medium is offered; the rest are held until their look is proven. Orb's own copy plays the small one | Offering the others, one at a time as each is proven | M each |
+| 2 | **Planet size** | Tiny, small, **medium**, big, huge | Five sizes are in the data. Small, medium and big are offered; tiny and huge are built and not offered (World's read of 19 December). Orb's own copy plays the small one | Offering tiny and huge once their look is proven | M each |
 | 3 | **Land and sea** | Dry, drier, **as today**, wetter, ocean | World's Water dial: built, five steps, switched off on main | Switching it on | S |
 | 4 | **Continent shape** | **Realistic**, snakey, super archipelago, one great continent, twin continents, ring round an inland sea, shattered | One recipe. With Research's plates switched on, coasts wander inside 14 plates and settle at about 60% land | Each shape is its own recipe for where land lies. Orb's first three, and four more | L |
 | 5 | **How many continents** | One, two, **three to five**, six or more | Not a number anyone sets | A count the shape recipe aims for | M, with 4 |
@@ -62,11 +62,11 @@ And earlier, recorded in the vision page: "ideally each planet should have a meg
 | # | Setting | Choices | Today | What is new | Size |
 | ---: | :--- | :--- | :--- | :--- | :--- |
 | 17 | **Number of cities** | 0 up to twice the size's own count (**12** on medium, 4 on small) | World's Cities dial moves cities and towns together, from 0.6 to 1.5 times. Built, off on main | A count of its own, down to none | S |
-| 18 | **Number of megacities** | **0**, 1, 2, 3, 4 | None. There is one class of city | A new class: several times a city's reach, its own districts, the tallest towers, one great landmark | L |
+| 18 | **Number of megacities** | 0, **1**, 2, 3, 4. One is the everyday step because Orb's sketch of a planet has one | None. There is one class of city | A new class: several times a city's reach, its own districts, the tallest towers, one great landmark | L |
 | 19 | **Towns** | None, few, **as today**, many | 44 on medium, moved by the Cities dial | A count of its own | S |
 | 20 | **Where they settle** | **Wherever suits**, coasts, rivers, plains, mountains and passes, spread evenly | Places are scored by ground and nearness to a coast | A dial over those scores | S |
 | 21 | **City sprawl** | Tight, **as today**, sprawling | One radius for every city | A dial over the radius and how far suburbs run | M |
-| 22 | **City variety** | Alike, **as today**, every city its own | Eight district looks and a list of building shapes. Orb saw the same skyscrapers repeat | More shapes drawn per city and a rule that no two neighbours match. This is Orb's item 4 of 19 December as much as a setting | M |
+| 22 | **City variety** | Alike, **as today**, every city its own | Every city on every planet is laid from one plan and every town from one other, and each of a city's five bands lays the whole set of landmark towers again (World's read). That is why Orb saw the same skyscrapers repeat | More shapes drawn per city and a rule that no two neighbours match. This is Orb's item 4 of 19 December as much as a setting | M |
 | 23 | **Roads between places** | None, **main roads**, a web | There is no road layer. Road paint is laid along the fight's own line | Real roads from place to place, laid on the planet, which stop at water and ice | L |
 
 ### The world's story
@@ -82,7 +82,7 @@ That is twenty-five rows. I count twenty-four settings, since the seed is how yo
 
 ## The rules it keeps
 
-- **Random is a choice on every row,** and it is where every row starts. A pinned row keeps its step when the rest are rolled.
+- **Random is a choice on every row,** and it is where every row starts. A row with a step picked keeps it when the rest are rolled; "Roll" lets it go again. The toy does it this way and has no separate pin.
 - **Nothing is refused, and nothing is silently changed.** If the planet falls short of what was asked, one line says how: "You asked for 12 cities. This planet has room for 5." The player's mix is theirs (Orb, 1 December).
 - **One planet, one code.** The seed and the steps make a short code a player can read out or paste. The same code makes the same planet on any PC, in a replay and over a home network.
 - **A fight can always start.** However strange the planet, the game finds level land for the opening. If there is none at all, the planet is still made and the tool says that this one is for looking at.
