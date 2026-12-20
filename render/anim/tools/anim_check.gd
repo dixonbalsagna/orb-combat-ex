@@ -6718,6 +6718,26 @@ func _jg_off(af: AnimFighter, id: String) -> float:
 	return worst
 
 
+## The body's lean as the screen shows it: pelvis to neck in the pose, with the view's turn by the sim's rot taken on top (the pose is mirrored with the facing).
+func _jg_lean(q: Array[Quaternion], hips: Vector3) -> float:
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(q, hips, gq, gp)
+	var v: Vector3 = gp[AnimRig.index["neck"]] - gp[AnimRig.index["pelvis"]]
+	return atan2(v.y, v.x)
+
+
+func _jg_seen_angle(af: AnimFighter, M) -> float:
+	return _jg_lean(af.q, af.hips) - float(M.rot) * (-1.0 if af.vface < 0.0 else 1.0)
+
+
+func _jg_pose_angle(id: String) -> float:
+	var p: AnimPose = AnimData.pose(id)
+	return _jg_lean(p.q, p.hips)
+
+
 func _jg_run(S: SimState, M, n: int, seen: Dictionary) -> AnimFighter:
 	var af: AnimFighter = null
 	for i in range(n):
@@ -6804,6 +6824,36 @@ func _test_horde_juggle() -> void:
 		lines.append("%s %.1f" % [String(st[5]).replace(H, ""), off])
 		_expect(off <= 1.0, "juggle poses: %s draws %s (%.1f units off; 1 allowed)" % [st[0], st[5], off])
 	_expect(int(seen.viol) == 0, "juggle poses: %d joints past a limit over the whole juggle, blends included (0 wanted)" % int(seen.viol))
+	# the sim spins a sent body (up to 16 radians a second): what is seen tumbles at a share of that and never snaps as the angle wraps, and a hit pose eases upright
+	RenderAnim.horde_fresh(S, M)
+	M.hd.phase = 2
+	M.y = floor_y + 300.0
+	M.vy = 100.0
+	M.rot = 0.0
+	_jg_cue(S, M, "horde_break", "light", "bruiser")
+	_jg_run(S, M, 20, seen)
+	var prev: float = 0.0
+	var jump: float = 0.0
+	var travel: float = 0.0
+	for t in range(90):
+		M.rot = float(M.rot) + 16.0 / 60.0
+		var st_af: AnimFighter = _jg_run(S, M, 1, seen)
+		var a: float = _jg_seen_angle(st_af, M)
+		if t > 0:
+			var d: float = wrapf(a - prev, -PI, PI)
+			jump = maxf(jump, absf(d))
+			travel += d
+		prev = a
+	var want_travel: float = 89.0 * 16.0 / 60.0 * float(AnimData.horde.juggle.spin_keep)
+	_expect(jump <= 0.2 and absf(absf(travel) - want_travel) <= 1.0, "juggle poses: a broken body spun by the sim tumbles smoothly (most %.2f radians in a tick, 0.2 allowed) at its share (%.1f radians in 1.5 s, %.1f wanted)" % [jump, absf(travel), want_travel])
+	_jg_cue(S, M, "horde_juggle", "1", "heavy/up")
+	for t in range(14):
+		M.rot = float(M.rot) + 16.0 / 60.0
+		_jg_run(S, M, 1, seen)
+	var st_hit: AnimFighter = RenderAnim.fighter(S, M)
+	var lean_off: float = absf(wrapf(_jg_seen_angle(st_hit, M) - _jg_pose_angle(H + "hit_arch"), -PI, PI))
+	_expect(lean_off <= 0.25, "juggle poses: a hit pose is shown upright however the body was tumbling (%.2f radians off its own lean; 0.25 allowed)" % lean_off)
+	M.rot = 0.0
 	# an unbroken body struck off the ground reels with its legs hanging
 	var fight_data: Dictionary = SimHorde.data()
 	var had: Variant = fight_data.get("juggle")

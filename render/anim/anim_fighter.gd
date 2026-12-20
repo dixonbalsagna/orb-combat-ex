@@ -3059,7 +3059,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_prof = prof
 	# On twos: a snappy fighter with nothing happening (no exchange, cue, reaction or beam) solves every second tick and the
 	# bone writes are skipped on the others. A blow always solves, so no contact frame is missed.
-	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _idle(S, f):
+	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
 		frame = RenderAnim._frame_key(S)
 		return
 	version += 1
@@ -3329,11 +3329,13 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
 		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0
-		var air: float = 0.0
-		if not _jg.is_empty():
-			air = 1.0 - (0.0 if RenderAnim.reduced_motion else float(AnimData.horde.juggle.spin_keep))
-		_hd_flat = move_toward(_hd_flat, 1.0 if low else air, dt * 10.0)
-		var phi: float = wrapf(float(f.rot), -PI, PI) * (-1.0 if vface < 0.0 else 1.0) * _hd_flat * _hd_limp
+		var turn: float = 0.0   # how much of the view's turn the pose takes back (radians)
+		if _jg.is_empty():
+			_hd_flat = move_toward(_hd_flat, 1.0 if low else 0.0, dt * 10.0)
+			turn = wrapf(float(f.rot), -PI, PI) * _hd_flat
+		else:
+			turn = _juggle_turn(S, f, low, dt)
+		var phi: float = turn * (-1.0 if vface < 0.0 else 1.0) * _hd_limp
 		if absf(phi) > 0.001:
 			var back := Quaternion(Vector3(0, 0, 1), phi)
 			var arm: Vector3 = Vector3(0.0, FighterView.PIVOT_Y, 0.0) - (AnimRig.rest_local[1] + hips)   # from the pelvis to the view's turning point
@@ -5451,6 +5453,22 @@ func _struck_from(S: SimState, f) -> float:
 			best = absf(dx)
 			side = -1.0 if dx < 0.0 else 1.0
 	return side
+
+
+## What the pose takes back of the view's turn for a broken body. The body tumbles at a share of the sim's spin (data spin_keep; none under Reduce motion), and that share is added up tick by tick, because a share of the wrapped angle
+## would snap by most of a turn each time the angle wraps (the sim spins a sent body at 8 to 16 radians a second). On the ground, through a hit pose and through the slam it eases upright, so those read.
+func _juggle_turn(S: SimState, f, low: bool, dt: float) -> float:
+	var J: Dictionary = AnimData.horde.juggle
+	var rot: float = float(f.rot)
+	var moved: float = wrapf(rot - float(_jg.get("rot", rot)), -PI, PI)
+	_jg.rot = rot
+	var seen: float = wrapf(float(_jg.get("seen", 0.0)), -PI, PI)
+	if low or S.T < float(_jg.until) or S.T - float(_jg.slam_t) < float(J.slam_ticks) * DT:
+		seen = move_toward(seen, 0.0, dt * PI / (float(J.blend_ticks) * DT))   # (half a turn, the most it can be off, within the blend time)
+	else:
+		seen += moved * (0.0 if RenderAnim.reduced_motion else float(J.spin_keep))
+	_jg.seen = seen
+	return wrapf(rot - seen, -PI, PI)
 
 
 ## A broken body's picture. True when it has the body.

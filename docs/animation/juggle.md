@@ -17,7 +17,7 @@ For `docs/design/rulings-2026-12-20.md` sections 1 to 3. Follows the plan (`jugg
 | `horde_fall` "down" | the knock-out | `down.ko` |
 
 - The body faces the seat nearest it when struck.
-- It keeps 0.35 of the sim's tumble in the air (none under Reduce motion, where hit poses are also at 0.85), and none on the ground.
+- It tumbles at 0.35 of the sim's spin in the air (none under Reduce motion, where hit poses are also at 0.85). The share is added up tick by tick: a share of the angle itself would snap as the angle wraps. On the ground, through a hit pose and through the slam it eases upright within the blend time (`blend_ticks`).
 - The later body layers (flight, ground, ragdoll, the joins) are shut out, as for a knocked-out body.
 - A felled body that was never juggled keeps today's fallen picture.
 
