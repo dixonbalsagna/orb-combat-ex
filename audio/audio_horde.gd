@@ -22,6 +22,11 @@ var _slammed: Array = []                   # this batch's slam landings (the bod
 var _charging: Dictionary = {}             # player slot -> {hum, mid, full}: a held charged strike, and what of it has sounded
 var _charged: Dictionary = {}              # player slot -> {level, tick}: a released charge of level 2 or 3, waiting for its blow to land
 
+var _beamed: Dictionary = {}              # pack slot -> the seat whose beam damaged it, this batch
+var _swept: Dictionary = {}               # pack slot -> true: a beam touched it this batch, so its fall is the sweep's
+var _now: Dictionary = {}                 # seat -> [this batch's rush cue, bodies it has beyond the first]
+var _sweeps: Dictionary = {}              # seat -> the tick its beam last touched a pack body
+
 
 func _init(p_cues) -> void:
 	cues = p_cues
@@ -37,6 +42,10 @@ func reset() -> void:
 	_slammed.clear()
 	_charging.clear()
 	_charged.clear()
+	_beamed.clear()
+	_swept.clear()
+	_now.clear()
+	_sweeps.clear()
 
 
 func enabled() -> bool:
@@ -51,6 +60,9 @@ func begin(events: Array) -> void:
 	_guards.clear()
 	_catches.clear()
 	_slammed.clear()
+	_beamed.clear()
+	_swept.clear()
+	_now.clear()
 	for e in events:
 		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_slam":
 			_slammed.append(int(e.actor))
@@ -135,6 +147,12 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	if not enabled():
 		return
 	var kind: String = String(e.kind)
+	if kind == "beam_touch":
+		_sweep(S, e, out)
+		return
+	if kind == "beam_fire":
+		_sweeps.erase(int(e.actor))      # a new beam: its first body gets the rush again
+		return
 	if kind == "stick_stage":
 		_charge_stage(S, e, out)      # the fight's ladder, climbed by a Pile-On hold
 		return
@@ -145,6 +163,10 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	if kind == "horde_arrive":
 		_fallen.erase(a)
 	elif kind == "horde_fall":
+		if _swept.has(a):      # felled by the beam: the sweep is its sound, and its landing stays silent
+			if text == "launched":
+				_fallen[a] = true
+			return
 		# A medium blow sends a body (its fall) and the body is away when it lands (the same word again); a heavy launches it (its fall)
 		# and it is away when it lands (the word "sent"). Only the first is a fall.
 		if text == "sent" and _fallen.has(a):
@@ -274,6 +296,47 @@ func take_charged(S: SimState, attacker: int):
 		return null
 	var H: Dictionary = cfg.charge.heavier[str(c.level)]
 	return {"gain_db": float(H.db), "pitch": float(H.pitch), "under": H.get("under")}
+
+
+# ---- a beam through a crowd (Game Design, rulings-2026-12-20 section 5; data/fight/horde.json beams; docs/audio/horde-sounds.md). The sim
+# damages each pack body the beam's front passes and says beam_touch for it, a few ticks apart. One tearing rush for the beam, louder
+# with every body it takes at once and with its stage, then a small thud for each body after; no hit or fall sound a body.
+
+## Is this damage a beam's on a pack body? Then the sweep is its sound. The shooter is kept for the touch that follows.
+func swept_damage(S: SimState, e) -> bool:
+	if not enabled() or not cfg.has("sweep") or String(e.kind) != "beam":
+		return false
+	var v: int = int(e.victim)
+	if v < 0 or v >= S.fighters.size() or S.fighters[v].hd == null or S.fighters[v].hd.kind == 0:
+		return false
+	_beamed[v] = int(e.attacker)
+	return true
+
+
+func _sweep(S: SimState, e, out: Array) -> void:
+	var a: int = int(e.actor)
+	if not cfg.has("sweep") or a < 0 or a >= S.fighters.size() or S.fighters[a].hd == null or S.fighters[a].hd.kind == 0:
+		return      # a fighter in a beam: the fight's own sounds
+	_swept[a] = true
+	var W: Dictionary = cfg.sweep
+	var f = S.fighters[a]
+	var by: int = int(_beamed.get(a, -1))
+	if _now.has(by):      # more bodies on the same tick: the one rush, louder
+		var n: int = int(_now[by][1]) + 1
+		if n <= int(W.more_most):
+			_now[by][0].gain_db += float(W.more_db)
+		_now[by][1] = n
+	elif _sweeps.has(by) and S.tick - int(_sweeps[by]) <= int(W.window_ticks):
+		out.append(_one_shot(S, W.each, f.x, f.y))
+	else:
+		var rush = _one_shot(S, W.rush, f.x, f.y)
+		rush.gain_db += float(W.stage_db) * float(clampi(int(String(e.source)), 1, int(W.stage_most)) - 1)
+		if int(W.delay_ticks) > 0:      # the beam's own blast is heard first, then the rush through them
+			cues.brawl.later(rush, int(W.delay_ticks))
+		else:
+			out.append(rush)
+		_now[by] = [rush, 0]
+	_sweeps[by] = S.tick
 
 
 # ---- a blow from the rear third (docs/design/rulings-2026-12-13.md section 5; behind data/fight/horde.json play.rear). With that switch on the

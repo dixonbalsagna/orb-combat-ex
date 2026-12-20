@@ -1,0 +1,27 @@
+diff --git a/tools/schemas/audio-horde-cues.schema.json b/tools/schemas/audio-horde-cues.schema.json
+index eb3303c5..133b5449 100644
+--- a/tools/schemas/audio-horde-cues.schema.json
++++ b/tools/schemas/audio-horde-cues.schema.json
+@@ -410,6 +410,22 @@
+         "^_": true
+       }
+     },
++    "sweep": {
++      "type": "object",
++      "required": ["window_ticks", "delay_ticks", "more_db", "more_most", "stage_db", "stage_most", "rush", "each"],
++      "properties": {
++        "window_ticks": {"type": "integer", "minimum": 1},
++        "delay_ticks": {"type": "integer", "minimum": 0, "maximum": 30},
++        "more_db": {"type": "number", "minimum": 0, "maximum": 3},
++        "more_most": {"type": "integer", "minimum": 0},
++        "stage_db": {"type": "number", "minimum": 0, "maximum": 2},
++        "stage_most": {"type": "integer", "minimum": 1, "maximum": 6},
++        "rush": {"$ref": "#/$defs/chargeSound"},
++        "each": {"$ref": "#/$defs/chargeSound"}
++      },
++      "additionalProperties": false,
++      "patternProperties": {"^_": true}
++    },
+     "charge": {
+       "type": "object",
+       "required": ["top", "hit_within", "spoil_ticks", "hum", "tick", "full", "capped", "heavier"],

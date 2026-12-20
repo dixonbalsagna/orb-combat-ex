@@ -17,7 +17,7 @@ Audio, 2026-12-20. A plan for Game Design's [rulings of 20 December](../design/r
 | Bruiser guards | the guard thud, lower for a bigger body | reused |
 | Charged strikes | the fight's charge hum and full-charge tick, and a new spoil sound (see below) | reused, **new: `horde.spoil`** |
 | Beam: charge, fire, the column, the signature | the fight's beam sounds | reused |
-| **Beam through a crowd** | one tearing rush for all the bodies hit in a tick, louder with more of them, not one hit a body | **new: `horde.sweep`** |
+| **Beam through a crowd** | one tearing rush for the beam, then a small thud for each body after the first, not a heavy hit a body (built: the front reaches the bodies on different ticks, so a rush a tick would have been a rush a body) | **new: `horde.sweep`** |
 | Waves row, result card, knock-out energy | the menu sounds that exist; no sound for energy | reused |
 
 ## Charged strikes (built on 3ce1cd569; as built: [horde-sounds.md](horde-sounds.md))

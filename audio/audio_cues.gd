@@ -180,6 +180,11 @@ func _damage(S: SimState, e, out: Array) -> void:
 	if beamtrial.covers(e):
 		return      # a tick inside a beam (the trial): the drain's layer carries it, never a hit sound a tick
 	var d: Dictionary = cfg.damage
+	if horde.swept_damage(S, e):      # a Pile-On beam's body: one rush for the beam (horde.sweep), not a hit a body
+		for rule in cfg.get("grunts", []):
+			if rule.on == "damage" and e.amount >= float(rule.get("min_amount", 0.0)):
+				_grunt(S, rule, e, out)
+		return
 	if brawl.handles(e) or brawl.covers(S, e):
 		if brawl.handles(e):
 			out.append_array(brawl.hit(S, e))

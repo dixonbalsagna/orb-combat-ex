@@ -24,6 +24,10 @@
     "full": {"sound": "charge.tick.heavy", "gain_db": -2.0, "priority": 65, "bus": "Alert", "cls": "chargetick", "cap": 2, "caption": "[charged]"},
     "capped": {"sound": "grip.refuse", "gain_db": -4.0, "priority": 58, "cls": "grip.refuse", "cap": 1},
     "heavier": {"2": {"db": 1.0, "pitch": 0.94}, "3": {"db": 2.0, "pitch": 0.88, "under": {"sound": "impact.heavy", "gain_db": -3.0, "pitch": 0.6, "priority": 58, "cls": "hit.under", "cap": 1}}}},
+  "sweep": {"_": "A beam through a crowd (data/fight/horde.json beams.enabled; off, the sim says no beam_touch on a pack body). `rush` once a beam, delay_ticks (live ticks) after the first body, so the beam's own blast (which usually lands on the same tick) does not cover it; `more_db` for each further body on the same tick, up to `more_most`; `stage_db` for each beam stage above 1, up to `stage_most`. Each body after, within window_ticks of the last, is `each`. The bodies' own hit and fall sounds are dropped.",
+    "window_ticks": 45, "delay_ticks": 5, "more_db": 1.5, "more_most": 3, "stage_db": 0.5, "stage_most": 5,
+    "rush": {"sound": "horde.sweep", "gain_db": -1.0, "priority": 60, "cls": "horde.sweep", "cap": 2},
+    "each": {"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.15, "priority": 46, "cls": "horde.swept", "cap": 2}},
   "cues": {
     "horde_charge": {
       "start": {"silent": "nothing at the press: a tap is thrown a tick or two later and sounds as it did; a hold is heard from its first stage"},
@@ -220,6 +224,12 @@
       {"type": "noise", "filter": "bp", "f": 480, "f_to": 220, "tau": 0.02, "q": 1.2, "attack": 0.0004, "t60": 0.06, "gain": 0.6},
       {"type": "grains", "rate0": 220, "tau": 0.035, "len": 0.1, "f": [180, 520], "t60": 0.012, "gain": 0.45, "at": 0.006, "click": 0.02},
       {"type": "tone", "f": 96, "f_to": 54, "tau": 0.04, "attack": 0.001, "t60": 0.18, "gain": 0.7, "at": 0.012, "h2": 0.2}
+    ]},
+    "horde.sweep": {"rate": 32000, "variants": 3, "drive": 1.6, "peak_db": -2, "jitter": {"f": 0.07, "t60": 0.1, "gain": 0.1}, "layers": [
+      {"type": "noise", "filter": "bp", "f": 950, "f_to": 230, "tau": 0.13, "q": 1.1, "attack": 0.008, "t60": 0.4, "gain": 0.75},
+      {"type": "grains", "rate0": 190, "tau": 0.16, "len": 0.42, "f": [180, 640], "t60": 0.014, "gain": 0.55, "click": 0.03},
+      {"type": "tone", "f": 150, "f_to": 55, "tau": 0.12, "attack": 0.006, "t60": 0.42, "gain": 0.9, "drive": 1.1, "h2": 0.35, "h3": 0.15},
+      {"type": "rumble", "lp": 170, "attack": 0.015, "t60": 0.46, "gain": 0.55, "wobble": 0.5, "wobble_hz": 17}
     ]},
     "horde.spoil": {"rate": 32000, "variants": 2, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
       {"type": "tone", "f": 300, "f_to": 70, "tau": 0.07, "attack": 0.004, "t60": 0.24, "gain": 1.0, "drive": 0.7, "h2": 0.3, "h3": 0.12},

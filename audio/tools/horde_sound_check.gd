@@ -54,6 +54,7 @@ func _run() -> void:
 	_guard()
 	_juggle(horde)
 	_charge(horde)
+	_sweep_rows(horde)
 	_roof()
 	_off()
 	if horde:
@@ -63,6 +64,7 @@ func _run() -> void:
 		_guard_real()
 		_juggle_real()
 		_charge_real()
+		_sweep_real()
 		_passive()
 		_target_real()
 		_hold_real()
@@ -1090,6 +1092,173 @@ func _charge_real() -> void:
 	ok(said.start > 0 and said.release > 0 and staged > 0 and made.hum == staged and made.stop == made.hum and unknown.is_empty(), "every hold that reaches a stage has one hum, cut once (%d, %d, %d) %s" % [staged, made.hum, made.stop, ", ".join(unknown.keys())])
 	ok(made.spoil == said.spoiled, "each spoiled hold is one fizzle (%d of %d)" % [made.spoil, said.spoiled])
 	ok(made.full > 0 and heavier > 0, "holds reach the full tick (%d), and the charged blows that land are heavier (%d of %d releases; the rest were spoiled by a pack blow on the way)" % [made.full, heavier, charged_releases])
+
+
+# ---- a beam through a crowd (GD rulings-2026-12-20 section 5; data/fight/horde.json beams): one rush a beam, a thud a body after, no hit or fall a body.
+
+func _touch(S: SimState, shooter: int, body: int, stage: int = 1) -> Array:
+	var hurt: SimState.FxEvent = _dmg(S, shooter, body, "beam", 60.0 * float(stage))
+	var cue: SimState.FxEvent = _one(S, body, "beam_touch", "hit", str(stage))
+	return [hurt, cue]
+
+
+## One tick's events at `tick`: the pack's and the hits' cues (the grunt, the wind and the beam's own are not these rows').
+func _tick_of(ac: AudioCues, S: SimState, tick: int, events: Array) -> Array:
+	S.tick = tick
+	var all: Array = ac.consume(S, events)
+	for i in range(int(bank.horde.sweep.delay_ticks) + 1):      # the rush waits a few live ticks
+		all.append_array(ac.consume(S, [_live()]))
+	return all.filter(func(c): return String(c.sound).begins_with("horde.") or String(c.sound).begins_with("impact."))
+
+
+func _sweep_rows(horde: bool) -> void:
+	print("--- a beam through a crowd")
+	var W: Dictionary = bank.horde.sweep
+	var peak: float = -99.0
+	var secs: float = 0.0
+	for v in range(bank.variants("horde.sweep")):
+		var buf: PackedFloat32Array = bank.buffer("horde.sweep", v)
+		peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
+		secs = float(buf.size()) / float(bank.rate_of("horde.sweep"))
+	ok(absf(peak - float(bank._recipe("horde.sweep").peak_db)) < 0.3 and secs > 0.3 and secs <= 0.8 and bank.extra_ids().has("horde.sweep") == horde, "horde.sweep renders: %.2f s, peak %.1f dB, warmed %s" % [secs, peak, "in this build" if bank.extra_ids().has("horde.sweep") else "not"])
+	var SW := _match({"horde": true, "assists": [[], []]}, true)
+	var waiter := AudioCues.new(bank)
+	waiter.reset(41)
+	var at_once: Array = waiter.consume(SW, _touch(SW, 0, SimHorde.seats)).filter(func(c): return c.sound == "horde.sweep")
+	var waited: int = 0
+	for i in range(1, 31):
+		if waiter.consume(SW, [_live()]).any(func(c): return c.sound == "horde.sweep"):
+			waited = i
+			break
+	ok(at_once.is_empty() and waited == int(W.delay_ticks), "the rush comes %d live ticks after the first body, behind the beam's own blast" % waited)
+	SimCore.dispose(SW)
+	ok(int(W.rush.priority) < int(bank.horde.rear.priority) and int(W.each.priority) < int(W.rush.priority), "the rush (%d) ranks under the rear warning (%d) and over its own thuds (%d)" % [int(W.rush.priority), int(bank.horde.rear.priority), int(W.each.priority)])
+	var S := _match({"horde": true, "assists": [[], []]}, true)
+	var v0: int = SimHorde.seats
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var one: Array = _tick_of(ac, S, 100, _touch(S, 0, v0))
+	ok(one.size() == 1 and one[0].sound == "horde.sweep" and one[0].cls == "horde.sweep" and one[0].caption == "", "the first body of a beam is one rush, no hit sound and no caption (%s)" % _cue_names(one))
+	var next: Array = _tick_of(ac, S, 109, _touch(S, 0, v0 + 1))
+	var third: Array = _tick_of(ac, S, 141, _touch(S, 0, v0 + 2))
+	ok(next.size() == 1 and next[0].sound == String(W.each.sound) and next[0].cls == "horde.swept" and third.size() == 1 and third[0].sound == String(W.each.sound), "each body after it, within %d ticks of the last, is a small thud and no new rush (%s | %s)" % [int(W.window_ticks), _cue_names(next), _cue_names(third)])
+	var again: Array = _tick_of(ac, S, 141 + int(W.window_ticks) + 1, _touch(S, 0, v0))
+	var fire: Array = _tick_of(ac, S, 141 + int(W.window_ticks) + 2, [_one(S, 0, "beam_fire", "space", "1")])
+	var fresh: Array = _tick_of(ac, S, 141 + int(W.window_ticks) + 3, _touch(S, 0, v0))
+	ok(_cue_names(again) == "horde.sweep" and fire.all(func(c): return not String(c.sound).begins_with("horde.")) and _cue_names(fresh) == "horde.sweep", "a later touch, or a new beam, rushes again (%s | %s)" % [_cue_names(again), _cue_names(fresh)])
+	var levels: Array = []
+	for n in [1, 2, 4, 6]:
+		ac.reset(41)
+		var ev: Array = []
+		for k in range(n):
+			ev.append_array(_touch(S, 0, v0 + k % (S.fighters.size() - v0)))      # (the mapper counts touches; a match opens with few places)
+		var got: Array = _tick_of(ac, S, 100, ev)
+		levels.append(got[0].gain_db if got.size() == 1 else -99.0)
+	ok(absf(levels[1] - levels[0] - float(W.more_db)) < 0.01 and absf(levels[2] - levels[0] - 3.0 * float(W.more_db)) < 0.01 and absf(levels[3] - levels[2]) < 0.01, "bodies on one tick are one rush, louder with them and stopping at %d more (1, 2, 4, 6 bodies: %.1f, %.1f, %.1f, %.1f dB)" % [int(W.more_most), levels[0], levels[1], levels[2], levels[3]])
+	var st: Array = []
+	for stage in [1, 3, 6]:
+		ac.reset(41)
+		st.append(_tick_of(ac, S, 100, _touch(S, 0, v0, stage))[0].gain_db)
+	ac.reset(41)
+	var rush: Array = _tick_of(ac, S, 100, _touch(S, 0, v0))
+	var H: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.heavy
+	var mr: Dictionary = _loudest(rush)
+	var mh: Dictionary = _loudest([_flat(ac, String(H.sound), float(H.gain_db), 1.0)])
+	print("     before the limiter: the rush peaks %.1f dB, loudest 250 ms %.1f dB; a heavy hit %.1f and %.1f dB" % [mr.peak, mr.rms, mh.peak, mh.rms])
+	ok(mr.rms >= mh.rms - 3.0 and mr.peak <= mh.peak + 1.0, "one rush carries about as much as one heavy hit: %+.1f dB over its loudest 250 ms, its peak %+.1f dB" % [mr.rms - mh.rms, mr.peak - mh.peak])
+	ok(st[1] > st[0] and st[2] > st[1] and absf(st[2] - st[0] - float(W.stage_db) * float(int(W.stage_most) - 1)) < 0.01, "a higher stage rushes louder (%.1f, %.1f, %.1f dB at stages 1, 3, 6)" % [st[0], st[1], st[2]])
+	ac.reset(41)
+	var felled: Array = _touch(S, 0, v0, 3)
+	felled.append(_one(S, v0, "horde_fall", "launched", "fodder"))
+	var fall: Array = _tick_of(ac, S, 100, felled)
+	var land: Array = _tick_of(ac, S, 130, [_one(S, v0, "horde_fall", "sent", "fodder")])
+	ac.reset(41)
+	var plain: Array = _tick_of(ac, S, 100, [_one(S, v0, "horde_fall", "launched", "fodder")])
+	ok(_cue_names(fall) == "horde.sweep" and land.is_empty() and plain.size() >= 1, "a body the beam fells adds no fall or landing sound of its own (another fall keeps its %s)" % _cue_names(plain))
+	ac.reset(41)
+	var broke: Array = _touch(S, 0, v0)
+	broke.append(_one(S, v0, "horde_break", "light", "fodder"))
+	var crunch: Array = _tick_of(ac, S, 100, broke)
+	ok(_cue_names(crunch) == "horde.break horde.sweep", "a body the beam breaks still cracks, and the rush follows it (%s)" % _cue_names(crunch))
+	ac.reset(41)
+	var duel: Array = _tick_of(ac, S, 100, _touch(S, 0, 1))
+	ac.reset(41)
+	ac.horde.cfg["enabled"] = false
+	var off: Array = _tick_of(ac, S, 100, _touch(S, 0, v0))
+	ac.horde.cfg["enabled"] = true
+	ok(duel.size() == 1 and String(duel[0].sound).begins_with("impact.") and off.size() == 1 and String(off[0].sound).begins_with("impact."), "a fighter in a beam, and a horde with its sounds off, keep the fight's hit (%s, %s)" % [_cue_names(duel), _cue_names(off)])
+	SimCore.dispose(S)
+
+
+func _cue_names(cs: Array) -> String:
+	var n: PackedStringArray = []
+	for c in cs:
+		n.append(String(c.sound))
+	return " ".join(n)
+
+
+## Real Pile-On matches with beams forced on, a beam every four seconds: each beam that touches the pack is one rush, each further body a thud, and no
+## pack body makes a hit sound of its own from a beam.
+func _sweep_real() -> void:
+	DirHorde.rearOn()      # the data is read
+	if not DirHorde._c().has("beams"):
+		print("skip  this build has no beams in Pile-On; the staged rows stand on their own")
+		return
+	print("--- a real horde match, beams")
+	DirBeamMove.setForce(1)
+	DirBeamAim.setForce(1)
+	DirBeamSpace.setForce(1)
+	DirHorde.setBeamsForce(1)
+	var said: Dictionary = {"beams": 0, "touches": 0, "first": 0, "later": 0}
+	var made: Dictionary = {"rush": 0, "thud": 0}
+	var unhandled: int = 0
+	for juggle in [false, true]:
+		for sd in [41, 42, 43, 44]:
+			var S := _match({"horde": true, "juggle": juggle, "assists": [[], []]}, true)
+			var ac := AudioCues.new(bank)
+			ac.reset(sd)
+			S.game.seed = sd
+			var last: int = -999999
+			for t in range(3600):
+				var i := SimIntent.new()
+				i.mode = 0
+				i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
+				if t > 300 and t % 240 == 0:
+					S.fighters[0].ki = 100.0
+					DirBeamSpace.fire(S, S.fighters[0], 1 + (t / 240) % 3)
+				SimCore.step(S, [i, null, null, null, null])
+				var here: Array = []
+				for e in S.out.fx:
+					if String(e.type) == "cue" and String(e.kind) == "beam_fire" and int(e.actor) == 0:
+						said.beams += 1
+						last = -999999
+					elif String(e.type) == "cue" and String(e.kind) == "beam_touch" and S.fighters[int(e.actor)].hd != null and S.fighters[int(e.actor)].hd.kind != 0:
+						here.append(int(e.actor))
+					elif String(e.type) == "damage" and String(e.kind) == "beam" and S.fighters[int(e.victim)].hd != null and S.fighters[int(e.victim)].hd.kind != 0 and not ac.horde.swept_damage(S, e):
+						unhandled += 1
+				if not here.is_empty():
+					said.touches += here.size()
+					if S.tick - last <= int(bank.horde.sweep.window_ticks):
+						said.later += here.size()
+					else:
+						said.first += 1      # the others of that tick are in the rush's level
+					last = S.tick
+				for c in ac.consume(S, S.out.fx):
+					if c.sound == "horde.sweep":
+						made.rush += 1
+					elif c.cls == "horde.swept":
+						made.thud += 1
+				S.out.fx.clear()
+				S.out.feed.clear()
+				if SimCore.ended(S):
+					break
+			SimCore.dispose(S)
+	DirHorde.setBeamsForce(-1)
+	DirBeamSpace.setForce(-1)
+	DirBeamAim.setForce(-1)
+	DirBeamMove.setForce(-1)
+	print("     beams %d, bodies touched %d: rushes %d, thuds %d" % [said.beams, said.touches, made.rush, made.thud])
+	ok(said.touches > 0 and unhandled == 0 and made.rush == said.first and made.thud == said.later, "each beam's first bodies are one rush (%d of %d), each body after is one thud (%d of %d)" % [made.rush, said.first, made.thud, said.later])
 
 
 # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for

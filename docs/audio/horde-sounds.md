@@ -148,6 +148,19 @@ B and the right stick's strike are held and thrown at their release. The fight's
 
 With the co-op set switched on, its own stage ticks and knock play instead of mine, and only the hum is added. Every number is in the `charge` block of `horde_cues.json`. The hum is under a second long, so a very long hold goes quiet after the full tick.
 
+## A beam through the pack (rulings of 20 December, section 5; only with `beams.enabled` on)
+
+The beam's front passes the bodies one at a time, a few ticks apart (measured: mostly one a tick, up to about half a second from the first to the last). Each one used to make its own heavy hit, and a felled one a launch thud besides.
+
+| Moment | Sound |
+| :--- | :--- |
+| The first body a beam takes | `horde.sweep`, one tearing rush, 5 live ticks later so the beam's own blast (usually the same tick) is heard first. Louder for each further body on that tick (1.5 dB, up to three) and for the beam's stage (0.5 dB, up to stage 5) |
+| Each body after it | a small thud (`horde.fell`, quiet and a little higher), 2 voices |
+| A body it breaks open | the crunch, as for a blow |
+| A body it fells | no fall or landing sound of its own |
+
+No caption of its own: the beam has `[beam]`. A fighter caught in a beam keeps the fight's sounds. Every number is in the `sweep` block of `horde_cues.json`.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.
