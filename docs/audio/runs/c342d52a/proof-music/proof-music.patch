@@ -1,0 +1,15 @@
+diff --git a/audio/audio_proof.gd b/audio/audio_proof.gd
+index 4ec2d97b..f906cc59 100644
+--- a/audio/audio_proof.gd
++++ b/audio/audio_proof.gd
+@@ -130,6 +130,10 @@ func _run() -> void:
+ 	voices = AudioVoices.new(bank)
+ 	add_child(voices)
+ 	await get_tree().process_frame
++	if voices.music != null:      # a build with the music on (Orb's) starts it here: it would play under every level below. It has its own part
++		voices.music.queue_free()
++		voices.music = null
++		await get_tree().process_frame
+ 	var mix_rate: float = AudioServer.get_mix_rate()
+ 	var build: String = "?"
+ 	if FileAccess.file_exists("res://build_info.json"):
