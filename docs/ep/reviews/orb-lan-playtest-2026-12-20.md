@@ -1,0 +1,33 @@
+# Orb's LAN playtest with Orb 2, copy d0e047ef (20 December 2026)
+
+Orb's words, verbatim:
+
+> LAN test completed, we played a full match on a small planet. I tried hosting on a big planet first, it seemed to take a very long time in the lobby and both of us had a 'getting ready...' type message, gave up and rehosted a small planet, it worked and we played. lots of positives, very chaotic gameplay (in a good way), needs a lot of tuning but felt very fun, missing charge up attacks and beams, could use tougher enemies, more reliable launches (lots of enemies simply drop out of midair when pummelled, they should be getting launched or at least always have a trajectory derived from the impact of the player's attacks), it felt great, the camera felt great even without the new swinging rings improvements, I'm excited to see how this continues. My friend (the professional UX specialist) is excited to get his hands on a playtest, can I request the next version have some form of online hosted multiplayer? I'd also like the next version to allow both players to customize their aura before joining/hosting and save this aura for later use. give me the option, as host, to set the number of waves for pile-on, and make the enemies tougher. also, allow the fighter to continue pummeling a downed enemy -- it felt a little underwhelming to land one or two hits and see the enemy just fall straight to the ground, I wanted to pinball them around and combo them before slamming them into the ground, they should be tougher as well. determine the best way to get beams, charge-up attacks working as well for this version. I want it working well, no rush, just make sure the next pre-alpha playable has these features as well as the option to host over LAN. Would it be prudent to have a separate dedicated server application to run?
+
+## The next pre-alpha playable must have (Orb's list)
+
+1. Online hosted multiplayer, as well as hosting over LAN.
+2. Both players customise their aura before hosting or joining, and it is saved for later.
+3. The host sets the number of Pile-On waves.
+4. Tougher enemies.
+5. Keep pummelling a downed or falling enemy: pinball and combo them before slamming them into the ground.
+6. Reliable launches: an enemy hit in the air always gets a trajectory from the blow, never just drops.
+7. Beams and charge-up attacks working in Pile-On.
+
+## Also
+
+- Hosting a big planet hung at "getting ready" for both players; a small planet worked.
+- Positives: chaotic in a good way, very fun, the camera felt great.
+
+## Routing
+
+| Item | Lead | With |
+| :--- | :--- | :--- |
+| Online play over the internet; whether a dedicated server is needed; cost | Netcode | Legal, Tools, Performance |
+| Big planet stuck at "getting ready" | Netcode | World, Performance |
+| Aura before hosting or joining, saved | UI | VFX, stand-in (Style screen), Netcode (sent at the hello) |
+| Host sets the wave count | Game Design | UI, Encounter, Netcode |
+| Tougher enemies | Game Design | Combat, Encounter, QA |
+| Pummel a downed enemy; pinball and combos; reliable launches | Game Design | Combat, Encounter, Simulation, Animation |
+| Beams and charge-ups in Pile-On | Game Design | Controls, Combat, Encounter, VFX |
+| The plan for the next pre-alpha playable | Production Ops | every lead above |
