@@ -1,0 +1,450 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 4d36b46..db414e8 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -695,6 +695,12 @@ const POC_GV_LEAD: float = 0.0       # ... (the approach aims this many seconds
+ const POC_FIT: float = 0.5            # ... a focus's distance counts this much of the span (the seat stays near the middle)
+ const POC_ROOF_LOOK: bool = true      # ... the roof look (World's roof send; nothing while roof.json is off, as no roof send is made): a seat's roof send keeps its planned contact in the keep box from the send ...
+ const POC_ROOF_HOLD: float = 0.5      # ... until this long after the contact (the hole seen), the seats' still box opened up and down to the keep box meanwhile, s
++const POC_JUG_LOOK: bool = true       # pile-on-calm's juggle look (split_rig _poc_jug_read): the picture leans to keep where a juggled body comes down, never widening (inert with the juggle off)
++const POC_JUG_LEAD: float = 0.6       # ... from this long before it lands (its clock's forecast), s: a juggle's long hang between catches leaves the picture its size
++const POC_JUG_HOLD: float = 1.5      # ... the two players' box stays open to the keep box this long after its last point (s): a run of slams is one lean
++const POC_JUG_LEAN_V: float = 0.15    # ... the picture's goal leans up or down at most this much of the height a second meanwhile (calm: no bob for each slam)
++const POC_JUG_FAR: float = 2400.0     # ... for a juggled body within this of a seat (units, along plus up and down)
++const POC_JUG_MARCH: int = 120        # ... past its forecast, its landing read at most this many ticks ahead
+ const TARGET_FULL_BH: float = 18.0    # w11-target-frame (the target spec's S9): a seat's kept target is framed at full weight out to this many body heights (past the press's 17.8 bh reach) ...
+ const TARGET_FAR_BH: float = 30.0     # ... its weight falling smoothly to 0 at this (the leash, where the sim drops the target): past the full distance the frame leans toward it, never a cut
+ const TARGET_RATE: float = 0.1        # ... and its weight moves at most this a tick (10 ticks from 0 to 1, MANY_REACH_RATE's): a change of target eases in, the zoom and the focus easing after it
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index a027a95..accf32c 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -778,6 +778,9 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	wind_moves = 0
+ 	_cf.clear()   # (carry-frame: no body carried yet)
+ 	_poc_roof.clear()   # (the roof look: none)
++	_poc_crater.clear()
++	_poc_slam_at.clear()
++	_poc_jug_seen = -100.0
+ 	_poc_roof_t = -100.0
+ 	poc_snap_t = -100.0
+ 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
+@@ -1005,6 +1008,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 	_carry_read(S, events)
+ 	if pile_calm and _horde:
+ 		_poc_roof_read(S, events)
++		_poc_jug_read(S, events)
+ 	var seated: bool = _horde and _F_pair.size() == 2 and (_F[0] != _F_pair[0] or _F[1] != _F_pair[1])   # a horde match: a seat joined or left, and the pair is other bodies now
+ 	_F_pair = [_F[0], _F[1]] if _horde else []
+ 	if p_vw < 2.0 or p_vh < 2.0:
+@@ -4115,6 +4119,9 @@ func _poc_keep_list() -> Array:
+ 				out.append([P, true])
+ 			seen.append(P)
+ 	if not one:
++		if sep <= 0.001:
++			for p in _poc_jug:
++				out.append([p, false])   # (the juggle look: in the one view of two players too, never as the split opens)
+ 		return out   # (calm-two: the two players, and no enemy)
+ 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
+ 		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
+@@ -4122,9 +4129,82 @@ func _poc_keep_list() -> Array:
+ 			seen.append(_F[k])
+ 	for p in _poc_roof:
+ 		out.append([p, false])   # (the roof look: a roof send's planned contact, kept as a focus is)
++	for p in _poc_jug:
++		out.append([p, false])   # (the juggle look: where a juggled body comes down, kept as a focus is)
+ 	return out
+ 
+ 
++## pile-on-calm, the juggle look: the pair's box (two players) stays open to the keep box until POC_JUG_HOLD after its last point, so a run of
++## slams is one lean and not a bob for each.
++func _jug_open() -> bool:
++	return sep <= 0.001 and time - _poc_jug_seen <= CamParams.POC_JUG_HOLD   # (never while the split opens or is open: the pair's box is the split's then)
++
++
++## pile-on-calm, the juggle look (the EP's brief and ruling of 2026-12-20: keep a slam's landing and a juggled body's in view, leaning the picture,
++## never widening it). While a pack body near a seat (POC_JUG_FAR) is juggled, where it comes down is a point in the keep box, as the roof look's
++## contact is: in the air from POC_JUG_LEAD before its clock's forecast landing (read off its arc as SimJuggle reads it; past the forecast, a march
++## of at most POC_JUG_MARCH ticks); in a slam the ground or roof straight under it, and that point is held POC_ROOF_HOLD after the slam's landing
++## cue (horde_slam: the director puts the body away that tick); a body lying after a plain landing until POC_ROOF_HOLD after it. The points lean
++## the picture and never size it (left out of the zoom's sum and fit: `keep_z`). With two players the pair may sit anywhere in the keep box until
++## POC_JUG_HOLD after the last point, and the goal leans at most POC_JUG_LEAN_V of the height a second. The one view only: nothing while the split
++## opens or is open. Nothing at all while nothing is juggled (horde.json juggle.enabled off). Reads the sim, never writes it.
++func _poc_jug_read(S: SimState, events: Array) -> void:
++	_poc_jug.clear()
++	for i in range(_poc_crater.size() - 1, -1, -1):
++		if time > float(_poc_crater[i].until):
++			_poc_crater.remove_at(i)
++	if not juggle_look or not S.jugOn:
++		_poc_crater.clear()
++		return
++	for ev in events:   # (a slam's landing: the director puts the body down the same tick, so its crater is held from the cue)
++		if String(_ef(ev, "type", "")) != "cue" or String(_ef(ev, "kind", "")) != "horde_slam":
++			continue
++		var a: int = int(_ef(ev, "actor", -1))
++		if _poc_slam_at.has(a):   # (where its slam was coming down: the body itself is already put away)
++			_poc_crater.append({"x": float(_poc_slam_at[a].x), "y": float(_poc_slam_at[a].y), "tier": 1.0, "jug": true, "slam": true, "until": time + CamParams.POC_ROOF_HOLD})
++			_poc_slam_at.erase(a)
++	for c in _poc_crater:
++		_poc_jug.append(c)
++	if not _poc_jug.is_empty():
++		_poc_jug_seen = time
++	var lead: float = jug_lead
++	for k in range(SimHorde.seats, _F.size()):
++		var f = _F[k]
++		if f == null or bool(_F_out[k]) or f.jug == null or f.state != "juggled":
++			continue
++		var j = f.jug
++		var near: bool = false
++		for s in range(mini(SimHorde.seats, _F.size())):
++			if not bool(_F_out[s]) and absf(SimWrap.sdx(float(_F[s].x), float(f.x))) + absf(float(_F[s].y) - float(f.y)) <= CamParams.POC_JUG_FAR:
++				near = true
++		if not near:
++			continue
++		var x: float = float(f.x)
++		var y: float = float(f.y)
++		if int(j.phase) == SimJuggle.AIR:
++			if float(j.left) * DT > lead:
++				continue   # (it comes down later: a catch may come first, and the picture holds its size meanwhile)
++			var t: float = float(j.tau) + float(j.left) * DT * float(j.k)
++			if int(j.left) <= 0:
++				t = float(j.tau)
++				for m in range(CamParams.POC_JUG_MARCH):
++					t += DT
++					var mx: float = SimWrap.wrap(float(j.x0) + float(j.vx) * t)
++					var my: float = float(j.y0) + float(j.vy) * t - 0.5 * float(j.g) * t * t
++					if my <= SimJuggle._surface(S, mx, my, float(f.z)):
++						break
++			x = SimWrap.wrap(float(j.x0) + float(j.vx) * t)
++			y = maxf(float(j.y0) + float(j.vy) * t - 0.5 * float(j.g) * t * t, SimJuggle._surface(S, x, float(f.y), float(f.z)))
++		var slam: bool = int(j.phase) == SimJuggle.SLAM or int(j.phase) == SimJuggle.SLAMMED
++		if int(j.phase) == SimJuggle.SLAM:
++			y = SimJuggle._surface(S, x, y, float(f.z))
++			_poc_slam_at[k] = {"x": x, "y": y}
++		elif (S.tick - int(j.landT)) * DT > CamParams.POC_ROOF_HOLD:
++			continue   # (down: held until POC_ROOF_HOLD after it landed)
++		_poc_jug.append({"x": x, "y": y, "tier": 1.0, "jug": true, "slam": slam})
++		_poc_jug_seen = time
++
++
+ ## pile-on-calm, the roof look (Game Design's rulings 2026-12-11 section 1, Camera's row: roof hits inside the picture). A pack body a seat sends
+ ## down into a roof (World's launch_depth, on a body carrying WorldBrunt.MARK_ROOF) flies to a known point (x1, y1) a known time ahead (dur).
+ ## From the send until POC_ROOF_HOLD after that, the point is kept in the keep box as a focus is, and the seats' still box opens up and down
+@@ -4158,14 +4238,14 @@ func _poc_sx1() -> float:
+ 
+ func _poc_sy0() -> float:
+ 	if _poc_two():
+-		return CamParams.POC_TWO_Y0
+-	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
++		return CamParams.POC_TWO_Y0 if not _jug_open() else CamParams.POC_KEEP_Y0   # (the juggle look: the pair may sit anywhere in the keep box meanwhile)
++	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if (_poc_roof.is_empty() and _poc_jug.is_empty()) else CamParams.POC_KEEP_Y0
+ 
+ 
+ func _poc_sy1() -> float:
+ 	if _poc_two():
+-		return CamParams.POC_TWO_Y1
+-	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
++		return CamParams.POC_TWO_Y1 if not _jug_open() else CamParams.POC_KEEP_Y1
++	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if (_poc_roof.is_empty() and _poc_jug.is_empty()) else CamParams.POC_KEEP_Y1
+ 
+ 
+ ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
+@@ -4258,9 +4338,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			break
+ 	var dyk: float = 0.0
+ 	var tier: float = 1.0
+-	if not keep.is_empty():
+-		var b0 = keep[0][0]
+-		for kb in keep:
++	var keep_z: Array = keep if _poc_jug.is_empty() else keep.filter(func(kb): return not (kb[0] is Dictionary and kb[0].has("jug")))   # (the juggle look's points lean the picture, never size it)
++	if not keep_z.is_empty():
++		var b0 = keep_z[0][0]
++		for kb in keep_z:
+ 			var b = kb[0]
+ 			tier = maxf(tier, float(b.tier))
+ 			var fit: float = 1.0 if two else CamParams.POC_FIT   # (two players: the pair itself, as the ordinary one view sizes it)
+@@ -4280,7 +4361,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		# (one over the other: they may fill this much of the height. The ordinary view's room for it had them at 6% of it, 5 body heights apart)
+ 		zd = maxf(minf(log(zoom_u(vw, vh, ad, 0.0, tier, _m(), true)), log(CamParams.POC_TWO_TALL * vh / maxf(dyk, 1.0))), z_read)
+ 	var zg: float = maxf(_poc_goal.z, z_read)
+-	if zd < zg - CamParams.POC_Z_BAND_OUT and not _poc_fits(keep, zg):
++	if zd < zg - CamParams.POC_Z_BAND_OUT and not _poc_fits(keep_z, zg):
+ 		zg = zd   # (out only when the kept bodies can't keep to their boxes at the zoom it has)
+ 		_poc_zin = 0
+ 	elif zd > zg + (CamParams.POC_TWO_BAND_IN if two else CamParams.POC_Z_BAND_IN):
+@@ -4340,16 +4421,19 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			var b_lo: float = maxf(y_lo, q_lo)
+ 			var b_hi: float = minf(y_hi, q_hi)
+ 			sy = clampf(0.0, b_lo, b_hi) if b_lo <= b_hi else clampf(0.0, y_lo, y_hi)
+-			if b_lo > b_hi and not _poc_roof.is_empty():
++			if b_lo > b_hi and not (_poc_roof.is_empty() and _poc_jug.is_empty()):
+ 				sy = clampf(clampf(0.0, q_lo, q_hi), y_lo, y_hi)   # (the roof look: where the contact can't keep to its box yet, the seats' box edge nearest it, so the goal leans toward it as the zoom makes room, never a step when it fits)
+ 		elif two:
+ 			sy = 0.5 * (y_lo + y_hi)
+-		if two:
++		if two and not _jug_open():   # (the juggle look leans the picture; the pair is centred again POC_JUG_HOLD after it)
+ 			sy = _two_centre(1, sy, y_lo, y_hi, (CamParams.POC_TWO_Y1 - CamParams.POC_TWO_Y0) * H, H)
+ 		gy += sy
+ 	else:
+ 		gy = mt.y   # (pitched: the aim's height, through the follower)
+ 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
++	if _jug_open() and _pitch_shot == 0.0:
++		var lean_cap: float = jug_lean_v * H * DT   # (the juggle look: the goal leans up or down at most POC_JUG_LEAN_V of the height a second, so a run of slams is a slow drift, not a bob)
++		gy = _poc_goal.y + clampf(gy - _poc_goal.y, -lean_cap, lean_cap)
+ 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
+ 	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
+ 	var lo := Vector2.ZERO
+@@ -5114,6 +5198,13 @@ var _top_was: float = 0.0          # (the top speed: the picture's speed last ti
+ var _lunge_aim: bool = false         # (this tick's keep list has a lunge's landing place in it)
+ var pile_calm: bool = CamPlaces.piece("pileOnCalm")   # pile-on-calm: in a horde match's one view the picture belongs to the players: each frames his fighter and one focus enemy, holds still while they keep to their boxes, and moves as one eased follower (docs/camera/pile-on-camera.md fix 1; data/camera/swing.json pieces, off on main)
+ var roof_look: bool = CamParams.POC_ROOF_LOOK   # pile-on-calm's roof look (a tool may turn it off)
++var juggle_look: bool = CamParams.POC_JUG_LOOK  # pile-on-calm's juggle look (a tool may turn it off; it does nothing while nothing is juggled)
++var jug_lead: float = CamParams.POC_JUG_LEAD   # ... from this long before a juggled body lands (s)
++var _poc_slam_at: Dictionary = {}    # ... each slamming body's point under it, for its landing's cue
++var jug_lean_v: float = CamParams.POC_JUG_LEAN_V   # ... and leans at most this much of the height a second
++var _poc_jug_seen: float = -100.0   # ... the last tick it held a point
++var _poc_crater: Array = []         # ... each slam's landing, held POC_ROOF_HOLD after it: {x, y, tier, jug, slam, until}
++var _poc_jug: Array = []            # ... where each juggled body near a seat comes down, this tick: {x, y, tier}
+ var _poc_roof_t: float = -100.0      # ... the last tick a roof look held
+ var _poc_roof: Array = []            # pile-on-calm, the roof look: each roof send's planned contact {x, y (less the chest), tier, until}
+ var _poc_ok: bool = false             # pile-on-calm: the follower is running (false: it takes the one view as the ease left it, next tick)
+diff --git a/render/camera/tests/juggle_look_read.gd b/render/camera/tests/juggle_look_read.gd
+new file mode 100644
+index 0000000..45f9c7a
+--- /dev/null
++++ b/render/camera/tests/juggle_look_read.gd
+@@ -0,0 +1,234 @@
++extends SceneTree
++## The juggle look, read by numbers (Camera, 2026-12-20; docs/camera/pending/juggle-look). A reading, not a check: it passes nothing.
++## A two-seat Pile-On with the juggle on (horde_check's T41 setup and its pad _t41pad: about 60 slams a minute), the seats' health and ki
++## kept full; the camera as it ships beside the same camera with juggle_look off, on the same match, Reduce flashing on, 1280 by 720.
++##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/juggle_look_read.gd -- [--from=5 --to=7 --ticks=3600 --planet=N --reduced=0|1 --lead=60 --lean=15]
++## Reads, for each camera: juggle landings drawn the tick they land, and slam landings (at the horde_slam cue, the point the slam came down on);
++## lying juggled bodies drawn; a body in the air drawn; seats off every picture (each listed as SEATOFF); one view and split ticks; the one view's
++## zoom (median, tenth); split openings and the rig's reasons; zoom turns and up-and-down turns (2% each way), the most in any 10 s.
++const VW: float = 1280.0
++const VH: float = 720.0
++
++func _rig(S: SimState, jl: bool, red: bool) -> SplitRig:
++	var r := SplitRig.new()
++	r.swing_view = CamPlaces.piece("swingView")
++	r.peak_launch = CamPlaces.piece("peakLaunch")
++	r.launch_director = CamPlaces.piece("launchDirector")
++	r.close_brawl = CamPlaces.piece("closeBrawl")
++	r.readable = CamPlaces.piece("readable")
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.follow_through = CamPlaces.piece("followThrough")
++	r.flight_reveal = CamPlaces.piece("flightReveal")
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = red
++	r.juggle_look = jl
++	r.reset(S, VW, VH)
++	return r
++
++## the seats' pad: horde_check's _t41pad (sim/director/tools/horde_check.gd): the nearest pack body, broken ones first, closed on, X, Y, B, X, stick down in turn
++func _pad(S, s: int, t: int, mem: Dictionary) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	var a = S.fighters[s]
++	var key: String = "rs%d" % s
++	if mem.has(key):
++		i.rsRelease = true
++		i.rsDir = int(mem[key])
++		mem.erase(key)
++		return i
++	var best = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or not ((f.hd.phase >= 1 and f.hd.phase <= 5) or DirHorde._jugOk(f)):
++			continue
++		var d: float = DirBands.dist(a, f) - (2000.0 if DirHorde.broken(f) else 0.0)
++		if d < bd:
++			bd = d
++			best = f
++	if best == null:
++		return i
++	var dx: float = SimWrap.sdx(a.x, best.x)
++	var dd: float = DirBands.dist(a, best)
++	if dd > DirHorde.lungeReach(S) * 0.7:
++		i.mx = 1.0 if dx > 0.0 else -1.0
++		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
++	if dd > DirHorde.lungeReach(S) or (t + s * 5) % 10 != 0:
++		return i
++	var n: int = int(mem.get("n%d" % s, 0))
++	mem["n%d" % s] = n + 1
++	match n % 5:
++		0, 3:
++			i.light = true
++		1:
++			i.heavy = true
++		2:
++			i.sig = true
++		4:
++			i.rsStart = true
++			i.rsHeld = true
++			i.rsDir = SimStrikeRead.DOWN
++			mem[key] = SimStrikeRead.DOWN
++	return i
++
++
++func _shown(fr: SplitFrame, x: float, y: float, z: float, up: float) -> bool:
++	for p in range(2):
++		if fr.shows(p) and DrawnPlace.shown(fr, p, DrawnPlace.at(fr, p, x, y, z, up)):
++			return true
++	return false
++
++func _initialize() -> void:
++	var o := {"from": 1, "to": 7, "ticks": 2400, "planet": -1, "reduced": 1, "lead": -1, "lean": -1}
++	for a in OS.get_cmdline_user_args():
++		for k in o:
++			if a.begins_with("--%s=" % k):
++				o[k] = int(a.split("=")[1])
++	var names: Array = ["juggle look on", "juggle look off"]
++	var R: Array = []
++	for i in range(2):
++		R.append({"land": 0, "land_on": 0, "slam": 0, "slam_on": 0, "lie": 0, "lie_on": 0, "ticks": 0, "seat_off": 0, "z": [], "one": 0, "split": 0, "jug_ticks": 0, "jug_on": 0, "opens": 0, "was": false, "why": {}, "pt_plain": 0, "pt_slam": 0, "slam_fx": 0, "yt": [], "ymax10": 0, "yext": 0.0, "ydir": 0, "zt": [], "zmax10": 0, "zsec": 0.0, "zl": [], "ext": 0.0, "dirn": 0, "w10": 0})
++	for sd in range(o.from, o.to):
++		# horde_check's T41 setup (Encounter, 2026-12-20): about 60 slams a minute on its pad
++		var su: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "juggle": true}
++		if o.planet >= 0:
++			su["planet"] = o.planet
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
++		var mem: Dictionary = {}
++		if not S.hordeOn or not S.jugOn:
++			print("juggle_read FAILED: seed %d horde %s juggle %s" % [sd, str(S.hordeOn), str(S.jugOn)])
++			quit(1)
++			return
++		var rigs: Array = [_rig(S, true, o.reduced == 1), _rig(S, false, o.reduced == 1)]
++		if o.lean >= 0:
++			rigs[0].jug_lean_v = float(o.lean) / 100.0
++		for r0 in R:
++			r0.zt = []
++			r0.zl = []
++			r0.dirn = 0
++			r0.yt = []
++			r0.ydir = 0
++			r0.ext = 0.0
++		if o.lead >= 0:
++			rigs[0].jug_lead = float(o.lead) / 100.0
++		var lt: Dictionary = {}
++		var slam_at: Dictionary = {}
++		for t in range(o.ticks):
++			for q in range(2):
++				S.fighters[q].hp = S.fighters[q].maxhp
++				S.fighters[q].ki = 100.0
++			SimCore.step(S, [_pad(S, 0, t, mem), _pad(S, 1, t, mem), null, null, null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			for k2 in range(2, S.fighters.size()):
++				var f2 = S.fighters[k2]
++				if f2.jug != null and int(f2.jug.phase) == SimJuggle.SLAM and f2.state == "juggled":
++					slam_at[k2] = Vector3(f2.x, SimJuggle._surface(S, f2.x, f2.y, float(f2.z)), float(f2.z))
++			for i in range(2):
++				rigs[i].step(S, VW, VH, ev.duplicate())
++				var fr: SplitFrame = rigs[i].current()
++				var r: Dictionary = R[i]
++				r.ticks += 1
++				var hp: bool = false
++				var hs: bool = false
++				for q in rigs[i]._poc_jug:
++					if bool(q.slam):
++						hs = true
++					else:
++						hp = true
++				r.pt_plain += 1 if hp else 0
++				r.pt_slam += 1 if hs else 0
++				for e in ev:
++					if String(e.type) == "cue" and String(e.kind) == "juggle_slam":
++						r.slam_fx += 1
++					if String(e.type) == "cue" and String(e.kind) == "horde_slam" and slam_at.has(int(e.actor)):
++						var sp: Vector3 = slam_at[int(e.actor)]
++						r.slam += 1
++						r.slam_on += 1 if _shown(fr, sp.x, sp.y, sp.z, 0.0) else 0
++				var sp2: bool = fr.shows(0) and fr.shows(1)
++				if sp2 and not r.was:
++					r.opens += 1
++				r.was = sp2
++				if sp2:
++					r.split += 1
++				else:
++					r.one += 1
++					r.z.append(float(fr.cam_z[0] if fr.shows(0) else fr.cam_z[1]))
++					var lz: float = log(float(fr.cam_z[0] if fr.shows(0) else fr.cam_z[1]))
++					var yy: float = float(fr.cam_y[0] if fr.shows(0) else fr.cam_y[1]) * exp(lz) / VH   # (heights of the picture)
++					if r.ydir == 0:
++						r.yext = yy
++						r.ydir = 2
++					elif r.ydir == 2:
++						if absf(yy - r.yext) > 0.02:
++							r.ydir = 1 if yy > r.yext else -1
++							r.yext = yy
++					elif (yy - r.yext) * r.ydir > 0.0:
++						r.yext = yy
++					elif absf(yy - r.yext) > 0.02:
++						r.ydir = -r.ydir
++						r.yext = yy
++						r.yt.append(S.tick)
++						var m10: int = 0
++						for q in r.yt:
++							m10 += 1 if S.tick - int(q) <= 600 else 0
++						r.ymax10 = maxi(r.ymax10, m10)
++					r.zl.append(lz)
++					if r.zl.size() > 60:
++						r.zsec = maxf(r.zsec, absf(lz - float(r.zl[r.zl.size() - 61])))
++					if r.dirn == 0:
++						r.ext = lz
++						r.dirn = 2
++					elif r.dirn == 2:
++						if absf(lz - r.ext) > 0.02:
++							r.dirn = 1 if lz > r.ext else -1
++							r.ext = lz
++					elif (lz - r.ext) * r.dirn > 0.0:
++						r.ext = lz
++					elif absf(lz - r.ext) > 0.02:
++						r.dirn = -r.dirn
++						r.ext = lz
++						r.zt.append(S.tick)
++						var n10: int = 0
++						for q in r.zt:
++							n10 += 1 if S.tick - int(q) <= 600 else 0
++						r.zmax10 = maxi(r.zmax10, n10)
++				for s in range(2):
++					var P = S.fighters[s]
++					if not P.out and not _shown(fr, P.x, P.y, float(P.z), CamParams.CHEST):
++						r.seat_off += 1
++						var pd: Vector2 = DrawnPlace.at(fr, 0, P.x, P.y, float(P.z), CamParams.CHEST)
++						print("SEATOFF cam %d seed %d tick %d seat %d sep %.3f shows %s %s drawn %s jugopen %s y %.0f" % [i, sd, S.tick, s, fr.sep, str(fr.shows(0)), str(fr.shows(1)), str(pd), str(rigs[i]._jug_open()), P.y])
++				for k in range(2, S.fighters.size()):
++					var f = S.fighters[k]
++					if f.out or f.jug == null:
++						continue
++					var j = f.jug
++					var on: bool = _shown(fr, f.x, f.y, float(f.z), 0.0)
++					if f.state == "juggled" and int(j.phase) == SimJuggle.AIR:
++						r.jug_ticks += 1
++						r.jug_on += 1 if _shown(fr, f.x, f.y, float(f.z), CamParams.CHEST) else 0
++					if f.state == "juggled" and (int(j.phase) == SimJuggle.GROUND or int(j.phase) == SimJuggle.SLAMMED):
++						r.lie += 1
++						r.lie_on += 1 if on else 0
++					if int(j.landT) == S.tick and i == 0:
++						lt[k] = true
++					if int(j.landT) == S.tick:
++						var sl: bool = int(j.phase) == SimJuggle.SLAMMED
++						r.land += 1
++						r.land_on += 1 if on else 0
++			if S.horde.over != 0:
++				break
++		for i in range(2):
++			for w in rigs[i]._mode_reasons:
++				R[i].why[w] = int(R[i].why.get(w, 0)) + 1
++	var opens: Array = [0, 0]
++	print("juggle read: two seats (pad), juggle on, seeds %d to %d, %d ticks each, planet %d, reduced %d" % [o.from, o.to - 1, o.ticks, o.planet, o.reduced])
++	for i in range(2):
++		var r: Dictionary = R[i]
++		var z: Array = r.z
++		z.sort()
++		print("%s: landings drawn the tick they land %d of %d (slams %d of %d); lying juggled bodies drawn %.1f%% of %d body-ticks; a body in the air drawn %.1f%% of %d; seats off a picture %d ticks of %d; one view %d ticks, split %d; one view's zoom median %.3f, tenth %.3f; opens %d %s; zoom turns (2%% each way) most in any 10 s %d, most change in a second %.0f%%; up-down turns most in 10 s %d (%d in all); ticks with a plain point %d, a slam point %d; juggle_slam events %d" % [names[i], r.land_on, r.land, r.slam_on, r.slam, 100.0 * r.lie_on / maxf(1.0, r.lie), r.lie, 100.0 * r.jug_on / maxf(1.0, r.jug_ticks), r.jug_ticks, r.seat_off, r.ticks, r.one, r.split, z[z.size() / 2] if not z.is_empty() else 0.0, z[z.size() / 10] if not z.is_empty() else 0.0, r.opens, str(r.why), r.zmax10, 100.0 * (exp(r.zsec) - 1.0), r.ymax10, r.yt.size(), r.pt_plain, r.pt_slam, r.slam_fx])
++	quit(0)

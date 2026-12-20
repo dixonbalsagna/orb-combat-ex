@@ -1,0 +1,18 @@
+juggle-look, Camera, 2026-12-20. Scratch tree: 3ce1cd569 (HEAD then; the camera files are unchanged to f0bf8c35b) in Orb's state (node tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong) plus the patch.
+
+READ (render/camera/tests/juggle_look_read.gd; two seats on horde_check's _t41pad, T41 setup with "juggle": true, Reduce flashing on, 1280x720; look on beside look off, same match)
+  seeds 5, 6 (3600 ticks each)
+    on:  landings 4/10, slams 55/116, lying 45.3% of 172, seats off 0 of 7200, one view 6181 / split 1019, zoom median 0.853 tenth 0.853, opens 8, zoom turns max/10 s 4, up-down turns max/10 s 12
+    off: landings 3/10, slams 43/116, lying 36.0% of 172, seats off 0 of 7200, one view 6184 / split 1016, zoom median 0.853 tenth 0.843, opens 8, zoom turns max/10 s 9, up-down turns max/10 s 9
+  seeds 9, 10 (3600 ticks each)
+    on:  landings 0/7, slams 29/121, lying 0% of 150, seats off 0 of 7200, one view 6782 / split 418, zoom median 0.853 tenth 0.847, opens 3, zoom turns max/10 s 3, up-down turns max/10 s 11
+    off: landings 0/7, slams 17/121, lying 0% of 150, seats off 0 of 7200, one view 6782 / split 418, zoom median 0.853 tenth 0.801, opens 3, zoom turns max/10 s 8, up-down turns max/10 s 14
+
+CHECKS (Orb's state, with the patch)
+  pile_calm_check  84 checks passed
+  The look runs only while a body is juggled; with juggle.enabled off (main and Orb's state) keep_z is the keep list, _jug_open() is false and no lean cap applies, so every other row's camera is the same code path.
+
+EARLIER VARIANTS (scratch; on 349281e6c with the charge and ceiling parks, same read)
+  lean only, no speed cap:   slams 103/237 (off 60), up-down turns max/10 s 16 and 17 (off 9 and 14), a seat off 1 tick (seed 6 t412, the split a third open)
+  lean capped at 0.3 h/s:    slams 95/237, up-down 16 and 12, the same tick off
+  lean capped at 0.15 h/s:   slams 79/237, up-down 12 and 11, the same tick off; fixed by standing aside while the split opens (this park)

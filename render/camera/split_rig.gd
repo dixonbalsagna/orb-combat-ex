@@ -778,6 +778,9 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	wind_moves = 0
 	_cf.clear()   # (carry-frame: no body carried yet)
 	_poc_roof.clear()   # (the roof look: none)
+	_poc_crater.clear()
+	_poc_slam_at.clear()
+	_poc_jug_seen = -100.0
 	_poc_roof_t = -100.0
 	poc_snap_t = -100.0
 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
@@ -1005,6 +1008,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	_carry_read(S, events)
 	if pile_calm and _horde:
 		_poc_roof_read(S, events)
+		_poc_jug_read(S, events)
 	var seated: bool = _horde and _F_pair.size() == 2 and (_F[0] != _F_pair[0] or _F[1] != _F_pair[1])   # a horde match: a seat joined or left, and the pair is other bodies now
 	_F_pair = [_F[0], _F[1]] if _horde else []
 	if p_vw < 2.0 or p_vh < 2.0:
@@ -4115,6 +4119,9 @@ func _poc_keep_list() -> Array:
 				out.append([P, true])
 			seen.append(P)
 	if not one:
+		if sep <= 0.001:
+			for p in _poc_jug:
+				out.append([p, false])   # (the juggle look: in the one view of two players too, never as the split opens)
 		return out   # (calm-two: the two players, and no enemy)
 	for k in range(SimHorde.seats, mini(_F.size(), _poc_wind.size())):
 		if not bool(_F_out[k]) and (_poc_is_focus(k) or (wind_move and bool(_poc_wind[k]))) and not seen.has(_F[k]):
@@ -4122,7 +4129,80 @@ func _poc_keep_list() -> Array:
 			seen.append(_F[k])
 	for p in _poc_roof:
 		out.append([p, false])   # (the roof look: a roof send's planned contact, kept as a focus is)
+	for p in _poc_jug:
+		out.append([p, false])   # (the juggle look: where a juggled body comes down, kept as a focus is)
 	return out
+
+
+## pile-on-calm, the juggle look: the pair's box (two players) stays open to the keep box until POC_JUG_HOLD after its last point, so a run of
+## slams is one lean and not a bob for each.
+func _jug_open() -> bool:
+	return sep <= 0.001 and time - _poc_jug_seen <= CamParams.POC_JUG_HOLD   # (never while the split opens or is open: the pair's box is the split's then)
+
+
+## pile-on-calm, the juggle look (the EP's brief and ruling of 2026-12-20: keep a slam's landing and a juggled body's in view, leaning the picture,
+## never widening it). While a pack body near a seat (POC_JUG_FAR) is juggled, where it comes down is a point in the keep box, as the roof look's
+## contact is: in the air from POC_JUG_LEAD before its clock's forecast landing (read off its arc as SimJuggle reads it; past the forecast, a march
+## of at most POC_JUG_MARCH ticks); in a slam the ground or roof straight under it, and that point is held POC_ROOF_HOLD after the slam's landing
+## cue (horde_slam: the director puts the body away that tick); a body lying after a plain landing until POC_ROOF_HOLD after it. The points lean
+## the picture and never size it (left out of the zoom's sum and fit: `keep_z`). With two players the pair may sit anywhere in the keep box until
+## POC_JUG_HOLD after the last point, and the goal leans at most POC_JUG_LEAN_V of the height a second. The one view only: nothing while the split
+## opens or is open. Nothing at all while nothing is juggled (horde.json juggle.enabled off). Reads the sim, never writes it.
+func _poc_jug_read(S: SimState, events: Array) -> void:
+	_poc_jug.clear()
+	for i in range(_poc_crater.size() - 1, -1, -1):
+		if time > float(_poc_crater[i].until):
+			_poc_crater.remove_at(i)
+	if not juggle_look or not S.jugOn:
+		_poc_crater.clear()
+		return
+	for ev in events:   # (a slam's landing: the director puts the body down the same tick, so its crater is held from the cue)
+		if String(_ef(ev, "type", "")) != "cue" or String(_ef(ev, "kind", "")) != "horde_slam":
+			continue
+		var a: int = int(_ef(ev, "actor", -1))
+		if _poc_slam_at.has(a):   # (where its slam was coming down: the body itself is already put away)
+			_poc_crater.append({"x": float(_poc_slam_at[a].x), "y": float(_poc_slam_at[a].y), "tier": 1.0, "jug": true, "slam": true, "until": time + CamParams.POC_ROOF_HOLD})
+			_poc_slam_at.erase(a)
+	for c in _poc_crater:
+		_poc_jug.append(c)
+	if not _poc_jug.is_empty():
+		_poc_jug_seen = time
+	var lead: float = jug_lead
+	for k in range(SimHorde.seats, _F.size()):
+		var f = _F[k]
+		if f == null or bool(_F_out[k]) or f.jug == null or f.state != "juggled":
+			continue
+		var j = f.jug
+		var near: bool = false
+		for s in range(mini(SimHorde.seats, _F.size())):
+			if not bool(_F_out[s]) and absf(SimWrap.sdx(float(_F[s].x), float(f.x))) + absf(float(_F[s].y) - float(f.y)) <= CamParams.POC_JUG_FAR:
+				near = true
+		if not near:
+			continue
+		var x: float = float(f.x)
+		var y: float = float(f.y)
+		if int(j.phase) == SimJuggle.AIR:
+			if float(j.left) * DT > lead:
+				continue   # (it comes down later: a catch may come first, and the picture holds its size meanwhile)
+			var t: float = float(j.tau) + float(j.left) * DT * float(j.k)
+			if int(j.left) <= 0:
+				t = float(j.tau)
+				for m in range(CamParams.POC_JUG_MARCH):
+					t += DT
+					var mx: float = SimWrap.wrap(float(j.x0) + float(j.vx) * t)
+					var my: float = float(j.y0) + float(j.vy) * t - 0.5 * float(j.g) * t * t
+					if my <= SimJuggle._surface(S, mx, my, float(f.z)):
+						break
+			x = SimWrap.wrap(float(j.x0) + float(j.vx) * t)
+			y = maxf(float(j.y0) + float(j.vy) * t - 0.5 * float(j.g) * t * t, SimJuggle._surface(S, x, float(f.y), float(f.z)))
+		var slam: bool = int(j.phase) == SimJuggle.SLAM or int(j.phase) == SimJuggle.SLAMMED
+		if int(j.phase) == SimJuggle.SLAM:
+			y = SimJuggle._surface(S, x, y, float(f.z))
+			_poc_slam_at[k] = {"x": x, "y": y}
+		elif (S.tick - int(j.landT)) * DT > CamParams.POC_ROOF_HOLD:
+			continue   # (down: held until POC_ROOF_HOLD after it landed)
+		_poc_jug.append({"x": x, "y": y, "tier": 1.0, "jug": true, "slam": slam})
+		_poc_jug_seen = time
 
 
 ## pile-on-calm, the roof look (Game Design's rulings 2026-12-11 section 1, Camera's row: roof hits inside the picture). A pack body a seat sends
@@ -4158,14 +4238,14 @@ func _poc_sx1() -> float:
 
 func _poc_sy0() -> float:
 	if _poc_two():
-		return CamParams.POC_TWO_Y0
-	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y0
+		return CamParams.POC_TWO_Y0 if not _jug_open() else CamParams.POC_KEEP_Y0   # (the juggle look: the pair may sit anywhere in the keep box meanwhile)
+	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if (_poc_roof.is_empty() and _poc_jug.is_empty()) else CamParams.POC_KEEP_Y0
 
 
 func _poc_sy1() -> float:
 	if _poc_two():
-		return CamParams.POC_TWO_Y1
-	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if _poc_roof.is_empty() else CamParams.POC_KEEP_Y1
+		return CamParams.POC_TWO_Y1 if not _jug_open() else CamParams.POC_KEEP_Y1
+	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if (_poc_roof.is_empty() and _poc_jug.is_empty()) else CamParams.POC_KEEP_Y1
 
 
 ## pile-on-calm: whether the kept bodies can all keep to their boxes at log zoom lz (some centre has the seats in the still box and the
@@ -4258,9 +4338,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			break
 	var dyk: float = 0.0
 	var tier: float = 1.0
-	if not keep.is_empty():
-		var b0 = keep[0][0]
-		for kb in keep:
+	var keep_z: Array = keep if _poc_jug.is_empty() else keep.filter(func(kb): return not (kb[0] is Dictionary and kb[0].has("jug")))   # (the juggle look's points lean the picture, never size it)
+	if not keep_z.is_empty():
+		var b0 = keep_z[0][0]
+		for kb in keep_z:
 			var b = kb[0]
 			tier = maxf(tier, float(b.tier))
 			var fit: float = 1.0 if two else CamParams.POC_FIT   # (two players: the pair itself, as the ordinary one view sizes it)
@@ -4280,7 +4361,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		# (one over the other: they may fill this much of the height. The ordinary view's room for it had them at 6% of it, 5 body heights apart)
 		zd = maxf(minf(log(zoom_u(vw, vh, ad, 0.0, tier, _m(), true)), log(CamParams.POC_TWO_TALL * vh / maxf(dyk, 1.0))), z_read)
 	var zg: float = maxf(_poc_goal.z, z_read)
-	if zd < zg - CamParams.POC_Z_BAND_OUT and not _poc_fits(keep, zg):
+	if zd < zg - CamParams.POC_Z_BAND_OUT and not _poc_fits(keep_z, zg):
 		zg = zd   # (out only when the kept bodies can't keep to their boxes at the zoom it has)
 		_poc_zin = 0
 	elif zd > zg + (CamParams.POC_TWO_BAND_IN if two else CamParams.POC_Z_BAND_IN):
@@ -4340,16 +4421,19 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			var b_lo: float = maxf(y_lo, q_lo)
 			var b_hi: float = minf(y_hi, q_hi)
 			sy = clampf(0.0, b_lo, b_hi) if b_lo <= b_hi else clampf(0.0, y_lo, y_hi)
-			if b_lo > b_hi and not _poc_roof.is_empty():
+			if b_lo > b_hi and not (_poc_roof.is_empty() and _poc_jug.is_empty()):
 				sy = clampf(clampf(0.0, q_lo, q_hi), y_lo, y_hi)   # (the roof look: where the contact can't keep to its box yet, the seats' box edge nearest it, so the goal leans toward it as the zoom makes room, never a step when it fits)
 		elif two:
 			sy = 0.5 * (y_lo + y_hi)
-		if two:
+		if two and not _jug_open():   # (the juggle look leans the picture; the pair is centred again POC_JUG_HOLD after it)
 			sy = _two_centre(1, sy, y_lo, y_hi, (CamParams.POC_TWO_Y1 - CamParams.POC_TWO_Y0) * H, H)
 		gy += sy
 	else:
 		gy = mt.y   # (pitched: the aim's height, through the follower)
 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+	if _jug_open() and _pitch_shot == 0.0:
+		var lean_cap: float = jug_lean_v * H * DT   # (the juggle look: the goal leans up or down at most POC_JUG_LEAN_V of the height a second, so a run of slams is a slow drift, not a bob)
+		gy = _poc_goal.y + clampf(gy - _poc_goal.y, -lean_cap, lean_cap)
 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
 	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
 	var lo := Vector2.ZERO
@@ -5114,6 +5198,13 @@ var _top_was: float = 0.0          # (the top speed: the picture's speed last ti
 var _lunge_aim: bool = false         # (this tick's keep list has a lunge's landing place in it)
 var pile_calm: bool = CamPlaces.piece("pileOnCalm")   # pile-on-calm: in a horde match's one view the picture belongs to the players: each frames his fighter and one focus enemy, holds still while they keep to their boxes, and moves as one eased follower (docs/camera/pile-on-camera.md fix 1; data/camera/swing.json pieces, off on main)
 var roof_look: bool = CamParams.POC_ROOF_LOOK   # pile-on-calm's roof look (a tool may turn it off)
+var juggle_look: bool = CamParams.POC_JUG_LOOK  # pile-on-calm's juggle look (a tool may turn it off; it does nothing while nothing is juggled)
+var jug_lead: float = CamParams.POC_JUG_LEAD   # ... from this long before a juggled body lands (s)
+var _poc_slam_at: Dictionary = {}    # ... each slamming body's point under it, for its landing's cue
+var jug_lean_v: float = CamParams.POC_JUG_LEAN_V   # ... and leans at most this much of the height a second
+var _poc_jug_seen: float = -100.0   # ... the last tick it held a point
+var _poc_crater: Array = []         # ... each slam's landing, held POC_ROOF_HOLD after it: {x, y, tier, jug, slam, until}
+var _poc_jug: Array = []            # ... where each juggled body near a seat comes down, this tick: {x, y, tier}
 var _poc_roof_t: float = -100.0      # ... the last tick a roof look held
 var _poc_roof: Array = []            # pile-on-calm, the roof look: each roof send's planned contact {x, y (less the chest), tier, until}
 var _poc_ok: bool = false             # pile-on-calm: the follower is running (false: it takes the one view as the ease left it, next tick)
