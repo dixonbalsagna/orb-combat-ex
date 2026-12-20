@@ -40,7 +40,7 @@
 // THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
 //   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
 // THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
-//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for a Mac (the default) or Windows. Refused while the list's `online` is null.
+//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos) or both from one command (--platform both: a Windows zip and a Mac .tar.gz). Refused while the list's `online` is null.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -254,7 +254,7 @@ export function testersRefusals({ onMain, approval, typed, today }) {
 }
 
 /** The platforms a --platform value names; null when it names none. Pure. */
-export function platformsOf(v) { return v === 'both' ? ['windows', 'linux'] : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
+export function platformsOf(v, audience = 'owner') { return v === 'both' ? (audience === 'friend' ? ['windows', 'macos'] : ['windows', 'linux']) : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
 
 /** The Windows hosts can start a Windows program and a Linux host a Linux one; a Mac neither. Pure. */
 export function canPlay(platform, host) { return (platform === 'windows' && host === 'win32') || (platform === 'linux' && host === 'linux'); }
@@ -309,7 +309,7 @@ const ps = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive',
 async function main() {
   const a = process.argv.slice(2);
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
-  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'macos' : 'both'));
+  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'windows' : 'both'), opt('--audience'));
   if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos'); process.exit(2); }
   const audience = opt('--audience', 'owner');
   if (audience !== 'owner' && audience !== 'testers' && audience !== 'friend') { console.error('desktop-local-build: --audience is owner (the default), testers or friend'); process.exit(2); }
@@ -462,7 +462,7 @@ async function main() {
       }
     }
     // before the slow part: a draft, or a missing or placeholder report channel, stops here. The README it makes is thrown away; neither the line nor the README goes into the record
-    if (testers) { x = await node([pkgTool, 'text', '--platform', platforms[0], '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
+    if (testers) { for (const pf of friend ? platforms : platforms.slice(0, 1)) { x = await node([pkgTool, 'text', '--platform', pf, '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile]); step(`the testers\' words are final and the report channel is filled${friend ? ` (${pf})` : ''}`, x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); if (x.code !== 0) break; } }
 
     // the export runs with its own data folders, so it finds its templates there: copied, since a hard link is not possible on every volume
     const placed = linkTemplates(join(scratch, 'userdata'), process.env, { copy: true, only: templatesNeeded(platforms) });

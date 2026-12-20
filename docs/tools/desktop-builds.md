@@ -76,10 +76,11 @@ The Windows exe has Godot's default icon and no file-version fields (`modify_res
 
 ## The friend's online copy and the Mac package (2026-12-20)
 
-`node tools/desktop-local-build.mjs --audience friend [--platform macos|windows]` makes the copy for Orb's one friend (`docs/tools/friend-copy-plan.md`; Legal RL-424 to RL-429). It is a testers' package (the same refusals: Orb's recorded yes, final words, the report-channel line; the same lock and menu) with:
+`node tools/desktop-local-build.mjs --audience friend [--platform windows|macos|both]` makes the copy (**Windows is the default**, since 2026-12-20: the friend has a Windows 11 PC and a 2020 MacBook Air, and Windows is offered first; `both` makes a Windows zip and a Mac .tar.gz from one command, each read from its own words before anything is built) for Orb's one friend (`docs/tools/friend-copy-plan.md`; Legal RL-424 to RL-429). It is a testers' package (the same refusals: Orb's recorded yes, final words, the report-channel line; the same lock and menu) with:
 
 - **The switches of `tools/friend-switches.json`** built in, read back from the built program and named in the record. Never "all rows". No `--trial`, no `--feature`.
 - **No music:** `audio/music/placeholder/` and `tracks/` are excluded from the export, and the pack's file list is checked.
+- **The friend's README and permission page** (Legal RL-430, RL-443, RL-444; `docs/legal/friend-readme-words.md`): seven find-and-replace pairs (no key, no Steam Deck, a download link, "your own computer" on Windows and "your own Mac" on a Mac, "a portfolio or a talk counts as public"), made in `friendNotice` and checked against that page word for word by the self-test. The Windows run steps take the six friend-only lines after the SmartScreen steps (Smart App Control, the antivirus, the firewall alert with Private networks only, removing the permission); the Mac run steps take Legal's step 1 and the "Ask Orb before you use this step" line. **The firewall remover script is not packed** in the friend's copy. `verify` reads the README and the page against the same words.
 - **The online words:** PRIVACY is Legal's online block (PW-7M on a Mac, PW-7 on Windows) then the log files; PW-8 and PW-9 replace the download-service and report blocks; NOTICES.txt holds the add-on's block.
 
 **It is refused today:** the list's `online` is null (Netcode's path is not in), and `tools/webrtc-licenses.txt` (the add-on's full license texts) is not there.

@@ -155,13 +155,54 @@ export const WEBRTC_NOTICE = "Online play: the WebRTC add-on. The files below ar
 export const WEBRTC_TEXTS = 'tools/webrtc-licenses.txt';
 export const WEBRTC_MARK = '==== The license texts of the online add-on ====';
 
+// Legal's RL-430 (a Mac) and RL-443 (Windows): docs/legal/friend-readme-words.md. The same find lines for both; only the replacements say which computer. Each find occurs once in its part.
+// where: who and may are the README sections of that key; permission is WHAT-YOU-MAY-DO.txt (its lines joined).
+export const FRIEND_PAIRS = [
+  { where: 'who', find: 'or give your key or this folder to anyone.', to: 'or give your download link or this folder to anyone.' },
+  { where: 'may', find: 'You may play it on your own computer or Steam Deck and tell Orb what you think.', to: (m) => `You may play it on your own ${m ? 'Mac' : 'computer'}, not one from work or school, and tell Orb what you think.` },
+  { where: 'may', find: 'take the game apart, or reuse its art, writing, sound, code or name.', to: 'take the game apart, or reuse its art, writing, sound, code or name. A portfolio or a talk counts as public.' },
+  { where: 'may', find: 'the permission page that came with your key says the same in friendlier words.', to: 'the permission page in your folder says the same in friendlier words.' },
+  { where: 'permission', find: '- play the build on your own computer or Steam Deck;', to: (m) => `- play the build on your own ${m ? 'Mac' : 'computer'};` },
+  { where: 'permission', find: '- give the build, its files or your download key to anyone;', to: '- give the build, its files or your download link to anyone;' },
+  { where: 'permission', find: 'Tell Orb through the private report channel that came with your key.', to: 'Tell Orb through your private report channel.' },
+];
+// the Windows run steps' friend-only lines (RL-443 part A), straight after the WINDOWS_WARN line, indented two spaces
+export const FRIEND_WIN_LINES = [
+  '  If Windows says "Smart App Control" blocked this app, or there is no "Run anyway" button, stop and tell Orb. Do not turn Smart App Control off.',
+  '  Do not turn off any other Windows security setting or your antivirus, and do not add an exception. If your antivirus removes the file or says it found something, stop and tell Orb.',
+  '  The first time you host or join an online match, Windows may show a "Windows Security Alert" about the firewall. That is Windows asking: the game changes nothing in your firewall itself.',
+  '  Leave only "Private networks" ticked and click "Allow access". Do not tick "Public networks". If Windows asks for an administrator\'s password, click Cancel and tell Orb.',
+  '  If you click Cancel on the alert, online play may not connect. If it does not, tell Orb; do not change your network type or any other setting to make it work.',
+  '  To take that permission away afterwards: Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, then remove Orb Combat EX from the list. This needs your PC\'s administrator.',
+];
+// a Mac's (RL-430 part B): step 1 is reworded, and one line follows the Terminal step
+export const FRIEND_MAC_STEP1 = ['  1. Unzip it and drag "Orb Combat EX.app" to your Applications folder (or anywhere you like).', '  1. Double-click the downloaded file to unpack it, then drag "Orb Combat EX.app" to your Applications folder.'];
+export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
+/** The run steps of a platform, with the friend's lines when `friend` (the notice's .friend). Pure; throws when a line to change is not there exactly once. */
+export function runLines(platform, friend = null) {
+  const base = RUN[platform];
+  if (!friend) return base;
+  const at = (pred, what) => { const i = base.reduce((a, l, j) => (pred(l) ? [...a, j] : a), []); if (i.length !== 1) throw new Error(`the run steps do not hold ${what} exactly once, so the friend's run steps cannot be made from them`); return i[0]; };
+  if (platform === 'windows') { const i = at((l) => l.includes(WINDOWS_WARN), 'the Windows warning line'); return [...base.slice(0, i + 1), ...FRIEND_WIN_LINES, ...base.slice(i + 1)]; }
+  if (platform === 'macos') { const i = at((l) => l === FRIEND_MAC_STEP1[0], 'Mac step 1'), j = at((l) => l.includes(XATTR_LEAD), 'the Terminal step'); return base.flatMap((l, k) => (k === i ? [FRIEND_MAC_STEP1[1]] : k === j ? [l, FRIEND_MAC_ASK] : [l])); }
+  return base;
+}
+
 /** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
 export function friendNotice(t, platform) {
   const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
-  const who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
+  const mac = platform === 'macos';
+  let who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
+  let may = t.tester[1].p, permission = t.permission.join('\n');
+  for (const x of FRIEND_PAIRS) {
+    const to = typeof x.to === 'function' ? x.to(mac) : x.to, what = `"${x.find.slice(0, 40)}"`;
+    if (x.where === 'who') who = { ...who, p: swap(who.p, x.find, to, what) };
+    else if (x.where === 'may') may = swap(may, x.find, to, what);
+    else permission = swap(permission, x.find, to, what);
+  }
   let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
   if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
-  return { ...t, tester: [who, t.tester[1], { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : PW7, LOG_FILES] } };
+  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : PW7, LOG_FILES] } };
 }
 
 /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
@@ -187,7 +228,7 @@ export function readmeText(platform, notice, info, opts = {}) {
     ...(notice.friend ? notice.friend.privacy : [PRIVACY, LOG_FILES, ...(opts.net ? [NETWORK] : [])]),
     '',
     ...(notice.tester ? notice.tester.slice(2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
-    ...RUN[platform],
+    ...runLines(platform, notice.friend || null),
     '',
     ...(notice.tester ? ['CREDITS AND LICENSES', notice.credits] : ['LICENSES', '  NOTICES.txt in this folder holds the license and copyright text of the Godot Engine this game runs on, the font it ships and the engine\'s other components.']),
     '',
@@ -651,6 +692,7 @@ export function verifyDir(platform, dir, o = {}) {
       if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
       if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
     }
+    if (notice.friend && !runLines(platform, notice.friend).every((l) => r.includes(l))) out.push("README.txt does not carry the friend's run steps word for word (the Smart App Control, antivirus and firewall lines on Windows; the Mac's step 1 and its Terminal line: RL-430, RL-443)");
     if (platform === 'windows' && !r.includes(WINDOWS_WARN)) out.push("README.txt does not carry Legal's Windows warning sentences word for word (RL-204)");
     if (/exactly what the project built/i.test(r)) out.push('README.txt still says "exactly what the project built", an assurance Legal removed (RL-204)');
     if (platform === 'macos' && !r.includes(XATTR_LEAD)) out.push(`README.txt does not carry Legal's lead-in to the xattr step: "${XATTR_LEAD}" (RL-204)`);
@@ -789,7 +831,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const held = loadSnippets().filter((r) => found.get(r.id).length);
       const textsFile = join(root, WEBRTC_TEXTS), addOn = args.includes('--friend') ? [WEBRTC_NOTICE, ...(existsSync(textsFile) ? [`${WEBRTC_MARK}\n\n${readFileSync(textsFile, 'utf8').split('\r').join('')}`] : [])] : [];
       writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, [noticeSection(held), ...addOn].filter(Boolean).join('\n\n')));
-      if (testers) writeFileSync(join(out, PERMISSION_FILE), permissionText(words));
+      if (testers) writeFileSync(join(out, PERMISSION_FILE), permissionText(said));
       writeFileSync(join(out, 'build_info.json'), JSON.stringify(info) + '\n');
       console.log(`desktop package: README.txt, NOTICES.txt and build_info.json (${info.commit}, ${info.date}) written to ${out} for ${platform}`);
     } else if (cmd === 'routes') {
