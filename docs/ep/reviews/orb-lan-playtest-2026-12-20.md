@@ -39,3 +39,4 @@ Orb's words, verbatim:
 - Music in the friend's copy: **no music** (the friend's copy goes out with music off; this replaces "hold the friends' build until a real track" of 19 Dec for this playtest).
 - "Mutate" keeps its name for now ("we might change it later").
 - The download of the WebRTC add-on still needs Orb's yes with its file name and size.
+- The friend is most likely on a **Mac** (Orb, 20 Dec: "actually I think he's on Mac"). The friend's copy needs a macOS package.
