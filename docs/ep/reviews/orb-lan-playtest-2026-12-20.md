@@ -42,3 +42,9 @@ Orb's words, verbatim:
 - The friend is most likely on a **Mac** (Orb, 20 Dec: "actually I think he's on Mac"). The friend's copy needs a macOS package.
 - Download of godot-extension-webrtc_native.zip (1.2.2-stable, godotengine's GitHub release, 37,011,928 bytes): **yes** (Orb, 20 Dec).
 - Apple notarization (US$99 a year, shows the holder's legal name): **no**; the friend uses Open Anyway once.
+
+## Orb on the next version (20 Dec)
+
+> I'll talk to him sometime later today, sunday afternoon most likely. I would, ideally, like this next version to fold the online and stuff I brought up in along with all the overhauls and fixes we have been working on since earlier. please take your time to really make this a high quality pre-alpha.
+
+So the next pre-alpha copy carries milestone NP together with everything in flight since 19 Dec: World's building fixes and heap records, the rubble colour and crater bands, see-through buildings and the collapse, fallen fighters lying where they land, buildings that collide (ADR 0015), the camera tilt defaults, the stick-click targeting, taunts and the retired Escape, and the aura card. Quality over speed.
