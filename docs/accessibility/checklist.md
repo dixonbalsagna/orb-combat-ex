@@ -72,6 +72,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | M5 | Reduced motion | Accessibility → Reduced motion | On: no flicker or shrinking rings, the split changes in one step, shake capped | PASS | |
 | M6 | Calmer camera choices | Camera → Panel cut-ins (off), Launch camera, Camera zoom | Each changes what it says | PASS | |
 | M7 | Hit pause can be reduced | The pause is the sim's clock, so it is not a view setting (`hit-pause-ruling.md`) | Ruled: Camera shake, Reduced motion and the camera choices serve the need | N/A | |
+| M8 | The partner inset follows Panel cut-ins and Reduce flashing, shows the partner's name as well as their lane colour, and each of its two kinds has a cue sound and a caption of at least 3 s (`partner-inset-read.md`) | Camera, Settings (not built: switch `partnerInset` is off) | Online or LAN in Pile-On with all four Color-blind modes and Larger text: the name fits; Panel cut-ins Off shows none; a refused inset still gives the caption | UNPROVEN | |
 
 ## 5. Hearing
 
