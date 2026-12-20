@@ -114,8 +114,11 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 				n = _put(n, chest, Vector2(1.0, 0.0), rb * 2.0, rb * 2.0, fzm + Z_RING, cb, maxf(0.04, 1.6 * minpx / rb), 0.0, SHAPE_RING)
 	# Speed lines alone (speed.gd): thin lines running toward the hit for six ticks, behind the fighters, quiet.
 	if hub.speedlines_enabled:
-		var nl: int = int(round(VfxReact.p("speed", "lines") * (0.5 if (hub.reduced_motion or q == VfxLook.Q_LOW) else 1.0)))
-		var rim_on: bool = not (hub.reduced_motion or q == VfxLook.Q_LOW)
+		# Reduced motion: a few lines spread across the set, and no dark rim (a streak that stands for six ticks is a small flash of its own). Reduce flashing alone draws it as it was.
+		var calm: bool = hub.reduced_motion
+		var all_lines: int = int(VfxReact.p("speed", "lines"))
+		var nl: int = mini(int(VfxReact.p("speed", "calm_lines")), all_lines) if calm else int(round(all_lines * (0.5 if q == VfxLook.Q_LOW else 1.0)))
+		var rim_on: bool = not (calm or q == VfxLook.Q_LOW)
 		var dur: float = VfxReact.p("speed", "ticks")
 		var ln_w: float = maxf(VfxReact.p("speed", "width_bh") * bh, minpx)
 		for s: VfxSpeed.Streak in hub.speed.streaks:
@@ -125,7 +128,8 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 			var st: float = maxf(s.age - (1.0 - a), 0.0)
 			var per: Vector2 = Vector2(-s.dy, s.dx)
 			var dirv: Vector2 = Vector2(s.dx, s.dy)
-			for k in range(nl):
+			for j in range(nl):
+				var k: int = int((j + 0.5) * all_lines / nl) if calm else j
 				var o: int = k * VfxSpeed.LINE_STRIDE
 				var across: float = s.lines[o] * bh
 				var len_l: float = s.lines[o + 1] * bh

@@ -1391,6 +1391,25 @@ func _speed() -> void:
 	ho.reset(S, 6)
 	_tick(S, ho, [heavy.call(0.0, 1.0)])
 	_check(ho.speed.made == 0, "speedlines_enabled off starts none")
+	# Under reduced motion a streak is a few lines across the set with no dark rim (data speed.calm_lines); under Reduce flashing alone, or with both off, it is every line with its rim.
+	var hv := VfxHub.new()
+	hv.reset(S, 6)
+	hv.standing_aura_enabled = false
+	hv.speedlines_enabled = true
+	hv.speed.add(1000.0, 500.0, 1.0, 0.0, 0, 0.0)
+	hv.speed.streaks[0].age = 3.0
+	var tv := VfxTransformView.new()
+	tv._ready()
+	var drawn := PackedInt32Array()
+	for mode in [[false, false], [true, false], [false, true]]:
+		hv.reduced_flashing = mode[0]
+		hv.reduced_motion = mode[1]
+		tv.update(hv, null, 1.0, 1000.0, 1.0, 2000.0)
+		drawn.append(tv.count)
+	var lines: int = int(VfxReact.p("speed", "lines"))
+	var few: int = int(VfxReact.p("speed", "calm_lines"))
+	_check(drawn[0] == 2 * lines and drawn[1] == 2 * lines and drawn[2] == few and few < lines, "a streak is %d pieces as it was (lines and rims), %d the same under Reduce flashing alone and %d under reduced motion" % [drawn[0], drawn[1], drawn[2]])
+	tv.free()
 	SimCore.dispose(S)
 
 

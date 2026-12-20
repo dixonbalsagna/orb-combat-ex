@@ -1,0 +1,13 @@
+Juggle clip, reduced mode: what drives it, and the fix (2026-12-20)
+
+Build: HEAD 446ddeff6 in Orb's state with Tools' juggle-flash-clip patches (docs/tools/pending/juggle-flash-clip/); clip pileon2juggle seed 5 planet=7 touch=3 sky=night, 1,500 ticks, reduced, 1024x768 unless said. Scratch web exports, one capture at a time.
+
+Reading as it is: general 2, red 0, area-15% 2.5, 2 s memory 1, margin 0/4. Worst second ticks 337-398. Events at the -15% area line: 337- (1.19x), 338+ (2.37x), 349- (1.23x), 356+ (2.83x), 373- (0.87x, the fifth). At the standard line the fifth is gone: 2.
+
+Controls (ticks 0-460 unless short): HUD hidden 2.5; camera held (heldcam=300) 1.5; whole hub off 2; ticks 271-400 with one layer off: earth 2.5, destruction 2.5, press 2.5, rubble and cracks 2.5, speed streaks 2.
+Picture: the pixels that start a change are edges everywhere (pan of about 80 px over ticks 331-344 by a frame-shift probe), the controls card leaving at 338, the split divider at 354.
+
+Fix: calm_lines 3 under reduced motion (data/vfx/react.json speed). Result: 1024x768 general 2 / worst 2 (before 2.5); 960x540 general 1 / worst 2. Reduce flashing alone (scratch word nomotion=1): old 2, new 2, same events. Two lines read the same as three.
+
+Checks: effects_check passed, hash_check passed, validate 365/0, git apply --check passed. Park docs/vfx/pending/calm-streaks/ (sha1 83bde44a). Picture docs/vfx/img/calm-streaks/before-after.png (git-ignored).
+Not mine: the pan (Camera). Held camera reads 1.5.

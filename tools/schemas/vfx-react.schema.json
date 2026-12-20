@@ -240,6 +240,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "calm_lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Lines drawn under reduced motion."
+        },
         "ticks": {
           "type": "integer",
           "minimum": 1
