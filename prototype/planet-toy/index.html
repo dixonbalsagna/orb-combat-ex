@@ -130,9 +130,10 @@ var PT = (function () {
   var SETTINGS = [
     { id: 'size', group: 'planet', name: 'Planet size', steps: ['Tiny', 'Small', 'Medium', 'Big', 'Huge'], def: 2, noRandom: 1, today: 'built' },
     { id: 'sea', main: 1, group: 'planet', name: 'Land and sea', steps: ['Mostly land', 'More land', 'Normal', 'More sea', 'Mostly sea'], def: 2, today: 'built' },
-    { id: 'count', main: 1, group: 'planet', name: 'Number of continents', steps: ['One', 'Two', 'Three to five', 'Six or more', 'Many islands'], def: 2, today: 'new' },
+    { id: 'count', main: 1, group: 'planet', name: 'Number of continents', steps: ['One', 'Two', 'Three to five', 'Six or more', 'Many islands'], def: 2, today: 'new', cost: 'Can be kept in the game, but replaces its continents; the south ice cap counts as extra land' },
     { id: 'shape', main: 1, group: 'planet', name: 'Continent shape', steps: ['Realistic', 'Long and winding', 'Ring around a sea', 'Shattered'], def: 0, today: 'new' },
-    { id: 'ranges', group: 'mountains', name: 'Where mountains rise', steps: ['Where plates meet', 'East coasts', 'West coasts', 'Every coast', 'Down the middle', 'Scattered'], def: 0, today: 'new' },
+    { id: 'ranges', group: 'mountains', name: 'Where mountains rise', steps: ['Where plates meet', 'East coasts', 'West coasts', 'Every coast', 'Down the middle', 'Scattered'], def: 0, today: 'new',
+      costs: [['Where plates meet', 'The game has plate ranges; bent belts are a modest addition'], ['Coast ranges and cliffs', 'Needs a coast-distance map made with the planet; shares are tuned, not exact per seed']] },   /* a cost for some of its steps, each under its own name */
     { id: 'mshare', main: 1, group: 'mountains', name: 'Mountains or plains', steps: ['Flat', 'Few', 'Normal', 'Many', 'Mountainous'], def: 2, today: 'dial' },
     { id: 'rugged', group: 'mountains', name: 'How tall and rugged', steps: ['Rolling', 'Normal', 'Towering'], def: 1, today: 'dial', cost: 'Towering with Mountainous leaves fewer places than asked: the ring the fight flies has a limit on slope, and steep ground holds no city' },
     { id: 'volcano', group: 'mountains', name: 'Volcanoes and island chains', steps: ['None', 'Some', 'Many'], def: 1, today: 'dial' },

@@ -110,8 +110,11 @@ Orb tried the toy and wrote (`docs/ep/reviews/orb-planet-toy-2026-12-20.md`): "p
 
 ## What the settings would cost the game
 
-World read every setting on 19 December 2026. None is one the game's generator could never honour. These have a cost:
+World read every setting on 19 December 2026, and on 20 December the three things the second sitting added: a kept number of continents, the new plate ranges, and coast ranges that wander. None is one the game's generator could never honour. The three new ones it could honour as targets tuned over many seeds, not as a promise on every seed; World's guess is half a second to a second more on a start of about 7 seconds, to be measured, and World would land each as a setting whose everyday step is today's planet. These have a cost:
 
+- **Number of continents:** Can be kept in the game, but replaces its continents; the south ice cap counts as extra land.
+- **Where plates meet:** The game has plate ranges; bent belts are a modest addition.
+- **Coast ranges and cliffs:** Needs a coast-distance map made with the planet; shares are tuned, not exact per seed.
 - **How tall and rugged:** Towering with Mountainous leaves fewer places than asked: the ring the fight flies has a limit on slope, and steep ground holds no city.
 - **Number of cities:** Buildings are most of the work at the start of a match: about 3,000 on a medium planet, a start of 7 to 9 seconds. Twenty-four cities add to that. Not measured.
 - **Number of megacities:** Four megacities could double or triple the buildings, and so the wait at the start. Not measured.
@@ -122,6 +125,8 @@ World is also parking a fix that keeps buildings off ice and mountains in the ga
 
 ## Rough edges and open questions
 
+- **Does the ice cap count as a continent?** In the game the south ice cap is land of its own, so "Two" would show two continents and the ice. Orb's to say.
+- **A cliff coast holds no harbour city** in the game (World). The toy does not know this yet, and a Many-islands planet may leave the game no land on the line a fight flies.
 - **Twenty-four may be too many.** Seven are up front and the rest behind "More settings". Which seven is Orb's to say.
 - **Holding a setting is done by picking a step,** and "Roll" lets it go. The design had a separate pin; this is simpler and I think it reads better.
 - **A megacity** is three times a city's reach and nothing more here. What it is in the game, in districts and towers, is World's and Art's to say.
@@ -143,7 +148,7 @@ Run it after any change to the toy. It fails if this page stops naming a setting
 
 ## Checked
 
-- `check.mjs`: 490 rows pass, on 191 planets.
+- `check.mjs`: 496 rows pass, on 191 planets.
 - What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains or plains" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one, two, three to five and six or more continents are what the planet has, for realistic, winding and ring-shaped land, and many islands are many; winding land has more coast, a ring holds a sea, shattered land is cut and holds together; a planet that falls short of the number says so; volcano islands never join two continents; a range stands partly at the sea, partly between and partly well inland; on the globe east is to the right and a drag carries the land; the larger map has only the planet's own colours; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
-- 28 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
+- 30 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
 - Seen in headless Chrome only, at 1400 by 1000.

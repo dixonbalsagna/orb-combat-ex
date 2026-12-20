@@ -47,14 +47,19 @@ ok(PT.SETTINGS.filter((s) => s.main).length === 7, 'the toy does not put exactly
   ok(ci >= 0 && si === ci + 1 && C.main === 1 && Sh.main === 1 && C.group === Sh.group, 'the number of continents and their shape are not side by side up front');
   ok(JSON.stringify(C.steps) === JSON.stringify(['One', 'Two', 'Three to five', 'Six or more', 'Many islands']) && JSON.stringify(Sh.steps) === JSON.stringify(['Realistic', 'Long and winding', 'Ring around a sea', 'Shattered']), 'the steps of the number of continents or of their shape are not the ones agreed');
   ok(!/Twin continents|One great continent/.test(html) && html.includes("name: 'The main settings'") && !html.includes('The main six'), 'the page still has a shape that is really a number, or still calls the front group by a count'); }
-// World's read of the toy, 19 December 2026: rivers are written in the game and switched off, not built; five settings carry a cost
+// World's read of the toy, 19 December 2026: rivers are written in the game and switched off, not built; five settings carry a cost.
+// World's read of the second sitting, 20 December 2026: the number of continents carries a cost, and where mountains rise carries two, each under its own name
+ok(/tuned over many seeds, not as a promise on every seed/.test(readme) && /Does the ice cap count as a continent\?/.test(readme), 'README.md does not say that the three new behaviours are targets and not promises, or does not ask whether the ice cap is a continent');
 ok(PT.SETTINGS.every((s) => ['built', 'off', 'dial', 'new'].includes(s.today)) && PT.SETTINGS.find((s) => s.id === 'rivers').today === 'off', 'a setting does not say where it stands in the game today, or rivers are called built');
-ok(['cities', 'megas', 'rugged', 'great', 'worn'].every((id) => (PT.SETTINGS.find((s) => s.id === id).cost || '').length > 30) && PT.SETTINGS.filter((s) => s.cost).length === 5, 'World\'s costs are not on the five settings they belong to');
+ok(['cities', 'megas', 'rugged', 'great', 'worn'].every((id) => (PT.SETTINGS.find((s) => s.id === id).cost || '').length > 30) && PT.SETTINGS.filter((s) => s.cost).length === 6, 'World\'s costs are not on the five settings they belong to');
 for (const s of PT.SETTINGS) {
   ok(PT.GROUPS.some((g) => g.id === s.group), s.id + ': no such group');
   if (!s.number) ok(s.def >= 0 && s.def < s.steps.length && s.steps.length >= 2, s.id + ': its everyday step is not one of its steps');
   ok(readme.includes(s.name), 'README.md does not name the setting "' + s.name + '"');
-  if (s.cost) ok(readme.includes(s.cost), 'README.md does not carry World\'s cost for ' + s.name);
+  if (s.cost) ok(readme.includes('- **' + s.name + ':** ' + s.cost + '.'), 'README.md does not carry World\'s cost for ' + s.name);
+  if (s.costs) for (const c of s.costs) ok(readme.includes('- **' + c[0] + ':** ' + c[1] + '.'), 'README.md does not carry World\'s cost for ' + c[0]);
+  if (s.id === 'count') ok(/replaces its continents/.test(s.cost || '') && /ice cap counts as extra land/.test(s.cost || ''), 'the number of continents does not carry World\'s cost of 20 December (it replaces the game\'s continents; the ice cap is extra land)');
+  if (s.id === 'ranges') ok(Array.isArray(s.costs) && s.costs.length === 2 && s.costs[0][0] === 'Where plates meet' && s.steps.includes(s.costs[0][0]) && /bent belts/.test(s.costs[0][1]) && s.costs[1][0] === 'Coast ranges and cliffs' && /tuned, not exact per seed/.test(s.costs[1][1]), 'where mountains rise does not carry World\'s two costs of 20 December (plate ranges; coast ranges and cliffs)');
   if (s.id === 'rivers') ok(/\| Rivers \|[^\n]*\| Written in the game, switched off \|/.test(readme) && !/\| Rivers \|[^\n]*Built in the game/.test(readme), 'README.md still calls rivers built in the game');
   if (!s.number) for (const st of s.steps) ok(readme.includes(st), 'README.md does not name the step "' + st + '" of ' + s.name);
 }
