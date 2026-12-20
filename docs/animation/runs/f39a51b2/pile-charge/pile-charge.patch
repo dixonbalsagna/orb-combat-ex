@@ -1,0 +1,390 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 8cea607..69f46e9 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -1060,6 +1060,127 @@ func _plant_layer(S: SimState, f) -> void:
+ 			curl = (_cp.c0 as Vector2).lerp(curl, s)
+ 
+ 
++# ------------------------------------------------------------------ a charged strike held in Pile-On (docs/animation/pile-charge.md; Game Design, rulings-2026-12-20.md section 5)
++# Encounter's cue horde_charge ("start" with source B or stick, "release" with the level, "spoiled"; behind horde.json charge.enabled). The hold is the duel's charge (data/anim/agency.json charge_plant): B's held coil,
++# the stick's charged chamber for its direction, loading over the Pile-On ladder and trembling once it is as full as it gets; let go at a level, the blow comes out of it. Read only. With the switch off nothing is said.
++
++var _pc: Dictionary = {}            # the hold: stick, dir (DirStick's direction), t0 (when the look comes on), tick0, end (-1 while held), cut, w (the weight last drawn)
++var _pc_ks: String = ""             # a charged release: the key set its blow is thrown with ("" the ordinary pick) ...
++var _pc_tick: int = -100            # ... and the tick it was said
++var _pc_heavy: String = ""          # the last charged B piece, so the next is another
++
++
++func on_pile_charge(f, what: String, source: String, T: float, tick: int) -> void:
++	var C: Dictionary = AnimData.agency.get("charge_plant", {})
++	if C.is_empty():
++		return
++	match what:
++		"start":
++			var dir: int = 0
++			if source == "stick":
++				var rs: int = int(f.input.rsDir) if f.input != null else 0
++				dir = DirStick.UP if rs == SimStrikeRead.UP else (DirStick.DOWN if rs == SimStrikeRead.DOWN else DirStick.TOWARD)   # in the crowd a flick to either side picks a body there and turns to it
++			_pc = {"stick": source == "stick", "dir": dir, "t0": T + float(C.get("delay_ticks", 4)) * DT, "tick0": tick, "end": -1.0, "cut": false, "w": 0.0}
++			debug["pile_holds"] = int(debug.get("pile_holds", 0)) + 1
++		"release":
++			_pc_ks = ""
++			if _pc.is_empty():
++				return
++			if int(source) >= 1:
++				_pc_ks = _stick_charged_ks(f, int(_pc.dir)) if bool(_pc.stick) else _pile_heavy_ks(f, tick)
++				_pc_tick = tick
++			if T < float(_pc.t0):
++				_pc = {}   # a tap: nothing showed
++			elif float(_pc.end) < 0.0:
++				_pc.end = T
++		"spoiled":
++			if not _pc.is_empty():
++				_pc.end = T
++				_pc.cut = true
++
++
++## A charged B: one of Combat's held heavies (brawl.heavy.held), another than the last.
++func _pile_heavy_ks(f, salt: int) -> String:
++	var rows: Array = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(f), {}).get("brawl.heavy.held", [])
++	var n: int = rows.size()
++	if n == 0 or pair_key == "" or not AnimData.pair_ready(pair_key):
++		return ""
++	var start: int = _hash(salt, slot, 29) % n
++	for step in range(n):
++		var id: String = AnimData.resolve_strike(pair_key, String(rows[(start + step) % n].id))
++		if id != _pc_heavy and AnimData.keysets.has(id):
++			_pc_heavy = id
++			return id
++	return ""
++
++
++func _pile_charge_layer(S: SimState, f) -> void:
++	if _pc.is_empty():
++		return
++	var C: Dictionary = AnimData.agency.get("charge_plant", {})
++	if C.is_empty() or not RenderAnim.pile_charge or not S.hordeOn or f.hd == null:
++		_pc = {}
++		return
++	var T: float = S.T
++	if float(_pc.end) < 0.0 and (f.out or f.hd.phase == 7 or DirHorde._tg(f, DirHorde.T_CH) == 0):
++		_pc.end = T   # an ending no cue said
++		_pc.cut = true
++	var t: float = T - float(_pc.t0)
++	if t < 0.0:
++		return
++	var w: float = smoothstep(0.0, maxf(float(C.get("in_ticks", 6)), 6.0) * DT, t)
++	if float(_pc.end) >= 0.0:
++		var out_t: float = maxf(float(C.get("cut_ticks", 2)), 1.0) if bool(_pc.cut) else maxf(float(C.get("out_ticks", 6)), 6.0)
++		var x: float = (T - float(_pc.end)) / (out_t * DT)
++		# let go: it gives way to the blow, and is gone before the blow lands (nothing covers the contact)
++		var left: float = 1.0 if bool(_pc.cut) or f.hd.at == 0 else clampf(float(int(f.hd.at) - S.tick - 1) / 4.0, 0.0, 1.0)
++		if x >= 1.0 or left <= 0.0 or (not bool(_pc.cut) and _contact_now):
++			_pc = {}
++			return
++		w = float(_pc.w) * (1.0 - smoothstep(0.0, 1.0, x)) * left
++	else:
++		_pc.w = w
++	var drawn: float = w * float(C.get("weight", 0.95)) * (0.6 if RenderAnim.reduced_motion else 1.0)
++	if drawn <= 0.001:
++		return
++	var pair: String = pair_key
++	var block: Dictionary = C.get("stick", {}).get(DirStick.NAMES[int(_pc.dir)], {}) if bool(_pc.stick) else C.get("b", {})
++	var id: String = String(block.get(pair, ""))
++	var el: float = float(S.tick - int(_pc.tick0))
++	var under_q: Array[Quaternion] = q.duplicate()
++	var under_h: Vector3 = hips
++	var full: bool = float(_pc.end) < 0.0 and DirBeamMove.fullNow(f)
++	# the Pile-On ladder is the strike's own (stick.json's stages), shorter than the planted charge's: the body is loaded by its second stage
++	var k: float = smoothstep(float(C.get("delay_ticks", 4)), float(DirBeamMove.strikeCfg().stageTicks[1]), el)
++	if AnimData.entries.has(id):
++		_soft_mix(AnimData.entries[id].phases, [k], drawn, SN_LOADED_ARM, false)
++	elif AnimData.keysets.has(id):
++		var ks: Dictionary = AnimData.keysets[id]
++		var base_q: Array[Quaternion] = q.duplicate()
++		var base_h: Vector3 = hips
++		var base_c: Vector2 = curl
++		_set_pose(AnimData.pose(String(ks["keys"][0]["pose"]), false))
++		var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
++		if row.has("hold"):
++			var was: float = hold_coil
++			var was_side: bool = _held_side
++			_held_side = false
++			_hold_coil(row.hold, k * float(C.get("load_to", 44)), 200.0, -1.0, T, float(ks.get("hold_w", 1.0)))
++			_held_side = was_side
++			hold_coil = was
++		for i in range(AnimRig.N):
++			q[i] = base_q[i].slerp(q[i], drawn)
++		hips = base_h.lerp(hips, drawn)
++		curl = base_c.lerp(curl, drawn)
++	else:
++		return
++	# a seat that moves or floats keeps the charge's arms and torso, and takes its legs from what is under it
++	_plant_legs(under_q, under_h, maxf(_plant_air(S, f), smoothstep(40.0, 200.0, Vector2(f.vx, f.vy).length())))
++	if full and not RenderAnim.reduced_motion:
++		hips.x += _signed(S.tick, slot) * float(C.get("tremble", 0.5)) * w
++	debug["pile_charge_w"] = drawn
++
++
+ ## Flight locomotion (docs/animation/flight-locomotion.md; data/anim/locomotion.json). A free fighter moves with weight: an acceleration lean on a spring that overshoots (the shoulders lead, the pelvis, neck and head follow), a braking
+ ## flare when he stops hard from speed, a dash's anticipation (a short coil with the weight back, which the surge then carries forward), a bank into a curve and a hover that breathes. Everything is read from the sim's velocity, the dash
+ ## input and the height above the ground; nothing is written. Every ramp is 6 ticks or more (the snappy profile solves on twos: a shorter ramp reads as a snap). It stands aside while the fighter is in an exchange, a lock, a rush, a hold,
+@@ -3312,6 +3433,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	_snap_layer(S, f, dt)
+ 	_plant_layer(S, f)
+ 	_loco_layer(S, f, dt)
++	_pile_charge_layer(S, f)
+ 	_ground_layer(S, f, dt)
+ 	_pop_layer(S, f, dt)
+ 	_air_recover_layer(S, f, dt)
+@@ -3860,6 +3982,8 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
+ 				_hs_pick.clear()
+ 			ksid = _horde_bridge(f, ex, int(strikes[best][1]), heavy2, ksid)
+ 			ksid = _juggle_pick(S, f, ex, int(strikes[best][1]), strikes[best][2], heavy2, ksid)
++			if strikes[best][2].has("held") and not strikes[best][2].has("press"):
++				ksid = String(strikes[best][2].held)   # (at a broken body the director's piece stands)
+ 			_hs_pick[hk] = ksid
+ 	if RenderAnim.force_keyset != "" and AnimData.keysets.has(RenderAnim.force_keyset):
+ 		ksid = RenderAnim.force_keyset
+@@ -5331,6 +5455,10 @@ func _horde_strike(S: SimState, f, T: float):
+ 		if _jg_press != "":
+ 			args["press"] = _jg_press   # a press at a broken body: the director's piece is the one drawn
+ 			_jg_press = ""
++		if _pc_ks != "" and S.tick - _pc_tick <= 2:
++			args["held"] = _pc_ks   # a charged release: the blow comes out of the hold, on the side it was held
++			args["hand"] = "r"
++			_pc_ks = ""
+ 		DirExchange.schedule(_hs_ex, tc - _hs_t0, "strike", args)
+ 		_hs_beat = null
+ 		_hs_rush = null
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 884e7d4..6802f30 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -47,6 +47,7 @@ static var juggle_poses: bool = true         # a broken pack body's juggle, slam
+ static var horde_strikes: bool = true        # a seat's own X, Y and B in a horde match draw their strike (no exchange: a private record of the blow, from f.hd.w and f.hd.at); docs/animation/horde-strikes.md; --no-horde-strikes is the before
+ static var horde_poses: bool = true          # a horde match's pack and players on the body: the wind-up tells, the swing, the reel, the fallen and downed poses, the flinch, the worn stages (docs/animation/horde-poses.md); --no-horde-poses is the before. Nothing changes with the horde switch off
+ static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
++static var pile_charge: bool = true          # the charged strike held in Pile-On (Encounter's cue horde_charge; docs/animation/pile-charge.md); --no-pile-charge is the before
+ static var plant_poses: bool = true          # the charge planted in place under grabCharge (Encounter's cue charge_plant): the look 4 ticks after the plant (docs/animation/charge-plant.md); --no-plant-poses is the before
+ static var brawl_charge: bool = true         # the brawl's charged stick on the body: the charged piece's chamber while held, and the contact drawn when the blow's send ends the exchange under it (docs/animation/brawl-charged-release.md); --no-brawl-charge is the before
+ static var brawl_aim: bool = true            # that contact is solved onto the rival where he was hit; --no-brawl-aim leaves it as the pose has it
+@@ -184,6 +185,8 @@ static func _read_args() -> void:
+ 			horde_poses = false
+ 		elif a == "--no-snap-poses":
+ 			snap_poses = false
++		elif a == "--no-pile-charge":
++			pile_charge = false
+ 		elif a == "--no-plant-poses":
+ 			plant_poses = false
+ 		elif a == "--no-brawl-charge":
+@@ -606,6 +609,8 @@ static func consume(S: SimState, events: Array) -> void:
+ 						sf._jg_press = DirHorde.pressPiece(S, S.fighters[who])   # the piece drawn at this press
+ 						if String(e.source) == "slam":
+ 							sf._jg_slam_tick = int(e.tick)
++				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_charge":
++					fighter(S, S.fighters[who]).on_pile_charge(S.fighters[who], String(e.text), String(e.source), S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.tick))
+ 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_shrug":
+ 					fighter(S, S.fighters[who]).on_shrug(S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0))
+ 				if target_body and horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_target":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index c2fb6ed..5380327 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -3586,6 +3586,170 @@ func _plant_probe(slot: int, stick: bool, rel: int, on: bool, gc: int = 1, ticks
+ 	return res
+ 
+ 
++## The charged strike held in Pile-On (docs/animation/pile-charge.md), on the real sim with the switch forced on: a tap shows nothing, a hold comes on and stays, a pack blow takes it away, a release throws the blow out of it.
++## `how`: "B" or "stick"; `rel`: the tick it is let go; `spoil`: the tick a pack blow lands on the seat (-1 none).
++func _pile_probe(slot: int, how: String, rel: int, on: bool, spoil: int = -1) -> Dictionary:
++	SimInputData.load_and_apply()
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
++	RenderAnim._fighters.clear()
++	RenderAnim.pile_charge = on
++	var A = S.fighters[slot]
++	var k: int = -1
++	for t in range(500):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		RenderAnim.consume(S, S.out.fx)
++		S.out.fx.clear()
++		for f in S.fighters:
++			f.hp = f.maxhp
++		for i in range(S.fighters.size()):
++			RenderAnim.solve(S, S.fighters[i])
++		if k < 0 and t > 150:
++			for i in range(SimHorde.seats, S.fighters.size()):
++				if S.fighters[i].hd.phase == 2 and not S.fighters[i].out:
++					k = i
++					break
++		if k >= 0:
++			break
++	var out: Dictionary = {"staged": k >= 0, "marks": [], "cues": [], "viol": 0, "nan": 0, "picks": [], "w": [], "covered": 0}
++	if k < 0:
++		return out
++	var M = S.fighters[k]
++	var af: AnimFighter = RenderAnim.fighter(S, A)
++	var had: Array = af._hs_pick.keys()
++	for t in range(rel + 70):
++		A.hp = A.maxhp
++		A.ki = 100.0
++		A.power = 100.0
++		M.hd.phase = 5   # it reels the whole time, held in front of the seat
++		M.hd.t = S.tick + 1000
++		M.hd.worth = 500.0
++		M.x = SimWrap.wrap(A.x + 1.5 * DirBands.BH)
++		M.y = A.y
++		M.vx = 0.0
++		M.vy = 0.0
++		S.horde.mark[slot] = k
++		for q in range(SimHorde.seats, SimHorde.placeEnd()):
++			S.fighters[q].hd.ready = S.tick + 600
++		var i := SimIntent.new()
++		i.mode = 0
++		if t <= rel:
++			if how == "B":
++				i.sig = t == 0
++				i.sigHeld = t < rel
++			else:
++				i.rsStart = t == 0
++				i.rsHeld = t < rel
++				i.rsRelease = t == rel
++				i.rsDir = SimStrikeRead.RIGHT
++		if t == spoil:
++			S.horde.mark[k] = slot
++			M.hd.phase = 3
++			M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)
++			DirHorde._strike(S, M)
++		var ij: Array = [SimIntent.new(), SimIntent.new(), null, null, null]
++		ij[slot] = i
++		SimCore.step(S, ij)
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_charge" and int(e.actor) == slot:
++				out.cues.append(String(e.text))
++		RenderAnim.consume(S, S.out.fx)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for n in range(S.fighters.size()):
++			RenderAnim.solve(S, S.fighters[n])
++		out.viol += AnimJoints.violations(af.q, "").size()
++		for b in range(AnimRig.N):
++			if is_nan(af.q[b].x) or is_nan(af.q[b].w):
++				out.nan += 1
++		if af._contact_now and not af._pc.is_empty() and af._pc_ks == "" and float(af._pc.end) >= 0.0:
++			out.covered += 1
++		out.marks.append([af.socket("hand_r"), af.socket("hand_l"), af.socket("head"), af.socket("pelvis")])
++	for key in af._hs_pick:
++		if not had.has(key):
++			out.picks.append(String(af._hs_pick[key]))
++	out.pair = af.pair_key
++	return out
++
++
++func _pile_diff(a: Dictionary, b: Dictionary) -> Array:
++	var d: Array = []
++	for t in range(mini(a.marks.size(), b.marks.size())):
++		var m: float = 0.0
++		for q in range(4):
++			m = maxf(m, (a.marks[t][q] as Vector3).distance_to(b.marks[t][q]))
++		d.append(m)
++	return d
++
++
++func _test_pile_charge() -> void:
++	AnimData.load_every_wave()
++	var was_p: bool = RenderAnim.horde_poses
++	var was_s: bool = RenderAnim.horde_strikes
++	var was_c: bool = RenderAnim.pile_charge
++	RenderAnim.horde_poses = true
++	RenderAnim.horde_strikes = true
++	DirHorde.setChargeForce(1)
++	var bad: Array = []
++	var seen: Array = []
++	for slot in [0, 1]:
++		for how in ["B", "stick"]:
++			var who: String = "%s %s" % ["P" if slot == 0 else "R", how]
++			var tap: Array = [_pile_probe(slot, how, 2, true), _pile_probe(slot, how, 2, false)]
++			var on: Dictionary = _pile_probe(slot, how, 40, true)
++			var off: Dictionary = _pile_probe(slot, how, 40, false)
++			var sp: Array = [_pile_probe(slot, how, 60, true, 20), _pile_probe(slot, how, 60, false, 20)]
++			if not bool(on.staged) or not on.cues.has("start") or not on.cues.has("release"):
++				bad.append("%s: not staged (cues %s)" % [who, str(on.cues)])
++				continue
++			var dt: Array = _pile_diff(tap[0], tap[1])
++			var tapped: float = dt.max() if not dt.is_empty() else 99.0
++			var d: Array = _pile_diff(on, off)
++			var by: int = -1
++			for t in range(d.size()):
++				if float(d[t]) > 8.0:
++					by = t
++					break
++			var held: float = 0.0
++			for t in range(20, 39):
++				held = maxf(held, float(d[t]))
++			var ds: Array = _pile_diff(sp[0], sp[1])
++			var after: float = 0.0
++			for t in range(24, mini(ds.size(), 40)):
++				after = maxf(after, float(ds[t]))
++			var jump: float = 0.0   # the hands on the ticks the hold gives way to the blow (the blow's own snap at contact comes later)
++			for t in range(39, 46):
++				for q in range(2):
++					jump = maxf(jump, (on.marks[t][q] as Vector3).distance_to(on.marks[t - 1][q]))
++			var thrown: String = String(on.picks[0]) if not on.picks.is_empty() else ""
++			var want: bool = false
++			if how == "stick":
++				want = thrown == String(AnimData.agency.charge_plant.stick.toward.get(on.pair, "")) or thrown == AnimData.resolve_strike(on.pair, String(DirRecipe.rec().pools[("protagonist" if slot == 0 else "rival")].get("stick.charged.toward", [{}])[0].get("id", "")))
++			else:
++				for row in DirRecipe.rec().pools["protagonist" if slot == 0 else "rival"]["brawl.heavy.held"]:
++					want = want or thrown == AnimData.resolve_strike(on.pair, String(row.id))
++			seen.append("%s: on by %d, %.0f off, throws %s; tap %.2f, after a spoil %.2f, hands %.0f a tick at the release" % [who, by, held, thrown, tapped, after, jump])
++			if tapped > 0.01:
++				bad.append("%s: a tap drew %.2f units of charge" % [who, tapped])
++			if by < 4 or by > 12 or held < 10.0:
++				bad.append("%s: the hold shows at tick %d (4 to 12 wanted), %.1f units at most" % [who, by, held])
++			if after > 1.0:
++				bad.append("%s: %.1f units of charge left after the pack blow (cues %s)" % [who, after, str(sp[0].cues)])
++			if jump > 25.0:
++				bad.append("%s: a hand moves %.1f units in a tick as the hold is let go" % [who, jump])
++			if not want:
++				bad.append("%s: the released blow is %s, not a charged piece" % [who, thrown])
++			if int(on.nan) > 0 or int(on.viol) > int(off.viol) or int(on.covered) > 0:
++				bad.append("%s: nan %d, joints past a limit %d (without it %d), contact covered %d" % [who, int(on.nan), int(on.viol), int(off.viol), int(on.covered)])
++	DirHorde.setChargeForce(-1)
++	RenderAnim.pile_charge = was_c
++	RenderAnim.horde_poses = was_p
++	RenderAnim.horde_strikes = was_s
++	RenderAnim._fighters.clear()
++	_expect(bad.is_empty(), "pile charge: a tap shows nothing, a hold is up by tick 12, a pack blow clears it, the release throws a charged piece (%s)" % str(bad))
++	print("pile charge: %s" % " | ".join(seen))
++
++
+ func _test_charge_plant() -> void:
+ 	AnimData.load_every_wave()
+ 	var bad: Array = []
+@@ -10988,6 +11152,7 @@ const SECTIONS := [
+ 	"_test_flurry_half",
+ 	"_test_grunt_shrug",
+ 	"_test_horde_juggle",
++	"_test_pile_charge",
+ 	"_test_lead_in",
+ 	"_test_follow_through",
+ 	"_test_solve_carry",
+@@ -11039,6 +11204,7 @@ const SETS := {
+ 		"_test_pack_reel",       # a struck pack body's reels and
+ 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
+ 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
++		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
+ 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
+ 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
+ 		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
+@@ -11071,7 +11237,7 @@ const SECONDS := {
+ 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
+ 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
+ 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
+-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
++	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+ 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
+ 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
+ 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,

@@ -3586,6 +3586,170 @@ func _plant_probe(slot: int, stick: bool, rel: int, on: bool, gc: int = 1, ticks
 	return res
 
 
+## The charged strike held in Pile-On (docs/animation/pile-charge.md), on the real sim with the switch forced on: a tap shows nothing, a hold comes on and stays, a pack blow takes it away, a release throws the blow out of it.
+## `how`: "B" or "stick"; `rel`: the tick it is let go; `spoil`: the tick a pack blow lands on the seat (-1 none).
+func _pile_probe(slot: int, how: String, rel: int, on: bool, spoil: int = -1) -> Dictionary:
+	SimInputData.load_and_apply()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
+	RenderAnim._fighters.clear()
+	RenderAnim.pile_charge = on
+	var A = S.fighters[slot]
+	var k: int = -1
+	for t in range(500):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		for f in S.fighters:
+			f.hp = f.maxhp
+		for i in range(S.fighters.size()):
+			RenderAnim.solve(S, S.fighters[i])
+		if k < 0 and t > 150:
+			for i in range(SimHorde.seats, S.fighters.size()):
+				if S.fighters[i].hd.phase == 2 and not S.fighters[i].out:
+					k = i
+					break
+		if k >= 0:
+			break
+	var out: Dictionary = {"staged": k >= 0, "marks": [], "cues": [], "viol": 0, "nan": 0, "picks": [], "w": [], "covered": 0}
+	if k < 0:
+		return out
+	var M = S.fighters[k]
+	var af: AnimFighter = RenderAnim.fighter(S, A)
+	var had: Array = af._hs_pick.keys()
+	for t in range(rel + 70):
+		A.hp = A.maxhp
+		A.ki = 100.0
+		A.power = 100.0
+		M.hd.phase = 5   # it reels the whole time, held in front of the seat
+		M.hd.t = S.tick + 1000
+		M.hd.worth = 500.0
+		M.x = SimWrap.wrap(A.x + 1.5 * DirBands.BH)
+		M.y = A.y
+		M.vx = 0.0
+		M.vy = 0.0
+		S.horde.mark[slot] = k
+		for q in range(SimHorde.seats, SimHorde.placeEnd()):
+			S.fighters[q].hd.ready = S.tick + 600
+		var i := SimIntent.new()
+		i.mode = 0
+		if t <= rel:
+			if how == "B":
+				i.sig = t == 0
+				i.sigHeld = t < rel
+			else:
+				i.rsStart = t == 0
+				i.rsHeld = t < rel
+				i.rsRelease = t == rel
+				i.rsDir = SimStrikeRead.RIGHT
+		if t == spoil:
+			S.horde.mark[k] = slot
+			M.hd.phase = 3
+			M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)
+			DirHorde._strike(S, M)
+		var ij: Array = [SimIntent.new(), SimIntent.new(), null, null, null]
+		ij[slot] = i
+		SimCore.step(S, ij)
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_charge" and int(e.actor) == slot:
+				out.cues.append(String(e.text))
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for n in range(S.fighters.size()):
+			RenderAnim.solve(S, S.fighters[n])
+		out.viol += AnimJoints.violations(af.q, "").size()
+		for b in range(AnimRig.N):
+			if is_nan(af.q[b].x) or is_nan(af.q[b].w):
+				out.nan += 1
+		if af._contact_now and not af._pc.is_empty() and af._pc_ks == "" and float(af._pc.end) >= 0.0:
+			out.covered += 1
+		out.marks.append([af.socket("hand_r"), af.socket("hand_l"), af.socket("head"), af.socket("pelvis")])
+	for key in af._hs_pick:
+		if not had.has(key):
+			out.picks.append(String(af._hs_pick[key]))
+	out.pair = af.pair_key
+	return out
+
+
+func _pile_diff(a: Dictionary, b: Dictionary) -> Array:
+	var d: Array = []
+	for t in range(mini(a.marks.size(), b.marks.size())):
+		var m: float = 0.0
+		for q in range(4):
+			m = maxf(m, (a.marks[t][q] as Vector3).distance_to(b.marks[t][q]))
+		d.append(m)
+	return d
+
+
+func _test_pile_charge() -> void:
+	AnimData.load_every_wave()
+	var was_p: bool = RenderAnim.horde_poses
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_c: bool = RenderAnim.pile_charge
+	RenderAnim.horde_poses = true
+	RenderAnim.horde_strikes = true
+	DirHorde.setChargeForce(1)
+	var bad: Array = []
+	var seen: Array = []
+	for slot in [0, 1]:
+		for how in ["B", "stick"]:
+			var who: String = "%s %s" % ["P" if slot == 0 else "R", how]
+			var tap: Array = [_pile_probe(slot, how, 2, true), _pile_probe(slot, how, 2, false)]
+			var on: Dictionary = _pile_probe(slot, how, 40, true)
+			var off: Dictionary = _pile_probe(slot, how, 40, false)
+			var sp: Array = [_pile_probe(slot, how, 60, true, 20), _pile_probe(slot, how, 60, false, 20)]
+			if not bool(on.staged) or not on.cues.has("start") or not on.cues.has("release"):
+				bad.append("%s: not staged (cues %s)" % [who, str(on.cues)])
+				continue
+			var dt: Array = _pile_diff(tap[0], tap[1])
+			var tapped: float = dt.max() if not dt.is_empty() else 99.0
+			var d: Array = _pile_diff(on, off)
+			var by: int = -1
+			for t in range(d.size()):
+				if float(d[t]) > 8.0:
+					by = t
+					break
+			var held: float = 0.0
+			for t in range(20, 39):
+				held = maxf(held, float(d[t]))
+			var ds: Array = _pile_diff(sp[0], sp[1])
+			var after: float = 0.0
+			for t in range(24, mini(ds.size(), 40)):
+				after = maxf(after, float(ds[t]))
+			var jump: float = 0.0   # the hands on the ticks the hold gives way to the blow (the blow's own snap at contact comes later)
+			for t in range(39, 46):
+				for q in range(2):
+					jump = maxf(jump, (on.marks[t][q] as Vector3).distance_to(on.marks[t - 1][q]))
+			var thrown: String = String(on.picks[0]) if not on.picks.is_empty() else ""
+			var want: bool = false
+			if how == "stick":
+				want = thrown == String(AnimData.agency.charge_plant.stick.toward.get(on.pair, "")) or thrown == AnimData.resolve_strike(on.pair, String(DirRecipe.rec().pools[("protagonist" if slot == 0 else "rival")].get("stick.charged.toward", [{}])[0].get("id", "")))
+			else:
+				for row in DirRecipe.rec().pools["protagonist" if slot == 0 else "rival"]["brawl.heavy.held"]:
+					want = want or thrown == AnimData.resolve_strike(on.pair, String(row.id))
+			seen.append("%s: on by %d, %.0f off, throws %s; tap %.2f, after a spoil %.2f, hands %.0f a tick at the release" % [who, by, held, thrown, tapped, after, jump])
+			if tapped > 0.01:
+				bad.append("%s: a tap drew %.2f units of charge" % [who, tapped])
+			if by < 4 or by > 12 or held < 10.0:
+				bad.append("%s: the hold shows at tick %d (4 to 12 wanted), %.1f units at most" % [who, by, held])
+			if after > 1.0:
+				bad.append("%s: %.1f units of charge left after the pack blow (cues %s)" % [who, after, str(sp[0].cues)])
+			if jump > 25.0:
+				bad.append("%s: a hand moves %.1f units in a tick as the hold is let go" % [who, jump])
+			if not want:
+				bad.append("%s: the released blow is %s, not a charged piece" % [who, thrown])
+			if int(on.nan) > 0 or int(on.viol) > int(off.viol) or int(on.covered) > 0:
+				bad.append("%s: nan %d, joints past a limit %d (without it %d), contact covered %d" % [who, int(on.nan), int(on.viol), int(off.viol), int(on.covered)])
+	DirHorde.setChargeForce(-1)
+	RenderAnim.pile_charge = was_c
+	RenderAnim.horde_poses = was_p
+	RenderAnim.horde_strikes = was_s
+	RenderAnim._fighters.clear()
+	_expect(bad.is_empty(), "pile charge: a tap shows nothing, a hold is up by tick 12, a pack blow clears it, the release throws a charged piece (%s)" % str(bad))
+	print("pile charge: %s" % " | ".join(seen))
+
+
 func _test_charge_plant() -> void:
 	AnimData.load_every_wave()
 	var bad: Array = []
@@ -6342,7 +6506,8 @@ func _test_horde_carry() -> void:
 	RenderAnim.horde_poses = true
 	var stay: Dictionary = _hc_run(false)
 	var moved: Dictionary = _hc_run(true)
-	_expect(int(moved.slots) == 9 and int(moved.slot) >= SimHorde.placeEnd() and moved.rec.size() >= 20 and stay.rec.size() >= 20, "horde carry: nine slots, and the felled body is carried to a flight slot and flies (%d slots, slot %d, %d ticks; %d left in place)" % [int(moved.slots), int(moved.slot), moved.rec.size(), stay.rec.size()])
+	var want: int = SimHorde.placeEnd() + SimHorde.seats * SimHorde.perSeatOf(main.host.S)   # the flight slots a seat follow the juggle switch (perSeatJuggle with it on)
+	_expect(int(moved.slots) == want and int(moved.slot) >= SimHorde.placeEnd() and moved.rec.size() >= 20 and stay.rec.size() >= 20, "horde carry: every slot, and the felled body is carried to a flight slot and flies (%d slots, slot %d, %d ticks; %d left in place)" % [int(moved.slots), int(moved.slot), moved.rec.size(), stay.rec.size()])
 	var worst: float = 0.0
 	var n: int = mini(moved.rec.size(), stay.rec.size())
 	for i in range(n):
@@ -6356,7 +6521,7 @@ func _test_horde_carry() -> void:
 	if bool(st.staged):
 		_expect(bool(st.same) and int(st.slots[0]) == int(st.slots[1]) and int(st.slots[2]) == int(st.slots[3]) and bool(st.kept), "horde carry, same tick: the two states swap, none copied or dropped, and both falls run on (same %s, slots %s, kept %s)" % [str(st.same), str(st.slots), str(st.kept)])
 		_expect(bool(st.view), "horde carry, same tick: the flight slot's view writes the newly carried body's bones (%s)" % str(st.view))
-	# nine slots in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one of the nine solved each frame
+	# every slot in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one solved each frame
 	_sm(9, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
 	var S: SimState = main.host.S
 	var carried: int = 0
@@ -6379,7 +6544,7 @@ func _test_horde_carry() -> void:
 					nan += 1
 			if i < SimHorde.seats and int(af.gslot) != i:
 				odd += 1
-	_expect(S.fighters.size() == 9 and carried >= 6 and nan == 0 and odd == 0, "horde carry: nine slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [carried, nan, odd])
+	_expect(S.fighters.size() == want and carried >= 6 and nan == 0 and odd == 0, "horde carry: %d slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [want, carried, nan, odd])
 	print("horde carry: slot %d, %d ticks in flight, worst bone %.5f, parked picks %d" % [int(moved.slot), moved.rec.size(), worst, int(moved.parked_pick)])
 	RenderAnim.horde_poses = was_p
 
@@ -6757,7 +6922,8 @@ func _jg_cue(S: SimState, M, kind: String, cam: String, bark: String) -> void:
 
 func _jg_hash(on: bool) -> int:
 	RenderAnim.juggle_poses = on
-	var S: SimState = _hz_start(7)
+	_sm(7, {"p1": false, "p2": true}, {"horde": true, "juggle": false})
+	var S: SimState = main.host.S
 	var h: int = 0
 	for t in range(600):
 		var P = S.fighters[0]
@@ -6910,9 +7076,8 @@ func _test_horde_juggle() -> void:
 	_expect(lean_off <= 0.25, "juggle poses: a hit pose is shown upright however the body was tumbling (%.2f radians off its own lean; 0.25 allowed)" % lean_off)
 	M.rot = 0.0
 	# an unbroken body struck off the ground reels with its legs hanging
-	var fight_data: Dictionary = SimHorde.data()
-	var had: Variant = fight_data.get("juggle")
-	fight_data["juggle"] = {"enabled": true}   # the airborne reel is drawn once the sim's own switch is on
+	var had: bool = S.jugOn
+	S.jugOn = true   # the airborne reel is drawn once the match's own switch is on
 	RenderAnim.horde_fresh(S, M)
 	M.hd.phase = 5
 	M.y = floor_y + 200.0
@@ -6922,10 +7087,7 @@ func _test_horde_juggle() -> void:
 	var air_off: float = minf(_jg_off(air, H + "air_reel_a"), _jg_off(air, H + "air_reel_b"))
 	var stood: float = minf(_jg_off(air, "hz.hold.reel_back"), _jg_off(air, "hz.hold.reel_fold"))
 	_expect(air_off <= 5.0 and stood >= air_off + 4.0, "juggle poses: a blow on an unbroken body in the air draws the airborne reel (%.1f units off it, 5 allowed; %.1f off the standing reel)" % [air_off, stood])
-	if had == null:
-		fight_data.erase("juggle")
-	else:
-		fight_data["juggle"] = had
+	S.jugOn = had
 	# the bruiser's guard: a guarded blow's jolt, and the standing guard while the director says it is up (a stand-in for DirHorde.guardUp)
 	RenderAnim.horde_fresh(S, M)
 	M.hd.phase = 2
@@ -7246,7 +7408,7 @@ func _pr_run(gap: int) -> Dictionary:
 			M.x = SimWrap.wrap(P.x + 70.0 * P.face)   # held in reach until the blow lands
 			M.y = P.y
 		main.frame(1.0 / 60.0)
-		if M.out:
+		if M.out or (S.jugOn and DirHorde.broken(M)):   # spent: it falls, or with the juggle on breaks open
 			out.felled = t
 			break
 		var af: AnimFighter = RenderAnim.fighter(S, M)
@@ -7275,7 +7437,7 @@ func _test_pack_reel() -> void:
 		for gap in [8, 18]:
 			var r: Dictionary = _pr_run(gap)
 			var tag: String = "pack reel (lights %d ticks apart%s)" % [gap, ", Reduce motion" if calm else ""]
-			_expect(r.hits.size() == 2 and int(r.felled) >= 0, "%s: two lights land without felling and the third fells (%d reeled, fell at %d)" % [tag, r.hits.size(), int(r.felled)])
+			_expect(r.hits.size() == 2 and int(r.felled) >= 0, "%s: two lights land without spending it and the third does (%d reeled, fell at %d)" % [tag, r.hits.size(), int(r.felled)])
 			if r.hits.size() != 2:
 				continue
 			var a: Dictionary = r.hits[0].seen[3]
@@ -10988,6 +11150,7 @@ const SECTIONS := [
 	"_test_flurry_half",
 	"_test_grunt_shrug",
 	"_test_horde_juggle",
+	"_test_pile_charge",
 	"_test_lead_in",
 	"_test_follow_through",
 	"_test_solve_carry",
@@ -11039,6 +11202,7 @@ const SETS := {
 		"_test_pack_reel",       # a struck pack body's reels and
 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
+		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
 		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
@@ -11071,7 +11235,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,

@@ -1,0 +1,97 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 8cea607..c91da57 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -5880,7 +5880,7 @@ func _horde_layer(S: SimState, f, T: float) -> void:
+ 		var rn: float = _hd_end - _hd_rl0
+ 		var rid: String = String(rl.pose) if _hd_blows % 2 == 1 else String(rl.get("again", rl.pose))
+ 		var J: Dictionary = H.get("juggle", {})
+-		if RenderAnim.juggle_poses and J.has("air_reel") and bool(SimHorde.data().get("juggle", {}).get("enabled", false)) and _height(S, f) > float(J.air_h):   # (with the sim's juggle off, today's picture)
++		if RenderAnim.juggle_poses and J.has("air_reel") and S.jugOn and _height(S, f) > float(J.air_h):   # (with the sim's juggle off, today's picture)
+ 			rid = String(J.air_reel[(_hd_blows + 1) % 2])   # off the ground: nothing is planted
+ 		_horde_window(rid, T - _hd_rl0 + float(rl.in_ticks) * DT, float(rl.in_ticks) * DT, rn - float(rl.out_ticks) * DT, rn, float(rl.weight) * (float(rl.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
+ 	else:
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index c2fb6ed..7ef08aa 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6342,7 +6342,8 @@ func _test_horde_carry() -> void:
+ 	RenderAnim.horde_poses = true
+ 	var stay: Dictionary = _hc_run(false)
+ 	var moved: Dictionary = _hc_run(true)
+-	_expect(int(moved.slots) == 9 and int(moved.slot) >= SimHorde.placeEnd() and moved.rec.size() >= 20 and stay.rec.size() >= 20, "horde carry: nine slots, and the felled body is carried to a flight slot and flies (%d slots, slot %d, %d ticks; %d left in place)" % [int(moved.slots), int(moved.slot), moved.rec.size(), stay.rec.size()])
++	var want: int = SimHorde.placeEnd() + SimHorde.seats * SimHorde.perSeatOf(main.host.S)   # the flight slots a seat follow the juggle switch (perSeatJuggle with it on)
++	_expect(int(moved.slots) == want and int(moved.slot) >= SimHorde.placeEnd() and moved.rec.size() >= 20 and stay.rec.size() >= 20, "horde carry: every slot, and the felled body is carried to a flight slot and flies (%d slots, slot %d, %d ticks; %d left in place)" % [int(moved.slots), int(moved.slot), moved.rec.size(), stay.rec.size()])
+ 	var worst: float = 0.0
+ 	var n: int = mini(moved.rec.size(), stay.rec.size())
+ 	for i in range(n):
+@@ -6356,7 +6357,7 @@ func _test_horde_carry() -> void:
+ 	if bool(st.staged):
+ 		_expect(bool(st.same) and int(st.slots[0]) == int(st.slots[1]) and int(st.slots[2]) == int(st.slots[3]) and bool(st.kept), "horde carry, same tick: the two states swap, none copied or dropped, and both falls run on (same %s, slots %s, kept %s)" % [str(st.same), str(st.slots), str(st.kept)])
+ 		_expect(bool(st.view), "horde carry, same tick: the flight slot's view writes the newly carried body's bones (%s)" % str(st.view))
+-	# nine slots in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one of the nine solved each frame
++	# every slot in play: bodies felled and carried over 700 ticks (a landed flight slot is free again), every one solved each frame
+ 	_sm(9, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": true})
+ 	var S: SimState = main.host.S
+ 	var carried: int = 0
+@@ -6379,7 +6380,7 @@ func _test_horde_carry() -> void:
+ 					nan += 1
+ 			if i < SimHorde.seats and int(af.gslot) != i:
+ 				odd += 1
+-	_expect(S.fighters.size() == 9 and carried >= 6 and nan == 0 and odd == 0, "horde carry: nine slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [carried, nan, odd])
++	_expect(S.fighters.size() == want and carried >= 6 and nan == 0 and odd == 0, "horde carry: %d slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [want, carried, nan, odd])
+ 	print("horde carry: slot %d, %d ticks in flight, worst bone %.5f, parked picks %d" % [int(moved.slot), moved.rec.size(), worst, int(moved.parked_pick)])
+ 	RenderAnim.horde_poses = was_p
+ 
+@@ -6757,7 +6758,8 @@ func _jg_cue(S: SimState, M, kind: String, cam: String, bark: String) -> void:
+ 
+ func _jg_hash(on: bool) -> int:
+ 	RenderAnim.juggle_poses = on
+-	var S: SimState = _hz_start(7)
++	_sm(7, {"p1": false, "p2": true}, {"horde": true, "juggle": false})
++	var S: SimState = main.host.S
+ 	var h: int = 0
+ 	for t in range(600):
+ 		var P = S.fighters[0]
+@@ -6910,9 +6912,8 @@ func _test_horde_juggle() -> void:
+ 	_expect(lean_off <= 0.25, "juggle poses: a hit pose is shown upright however the body was tumbling (%.2f radians off its own lean; 0.25 allowed)" % lean_off)
+ 	M.rot = 0.0
+ 	# an unbroken body struck off the ground reels with its legs hanging
+-	var fight_data: Dictionary = SimHorde.data()
+-	var had: Variant = fight_data.get("juggle")
+-	fight_data["juggle"] = {"enabled": true}   # the airborne reel is drawn once the sim's own switch is on
++	var had: bool = S.jugOn
++	S.jugOn = true   # the airborne reel is drawn once the match's own switch is on
+ 	RenderAnim.horde_fresh(S, M)
+ 	M.hd.phase = 5
+ 	M.y = floor_y + 200.0
+@@ -6922,10 +6923,7 @@ func _test_horde_juggle() -> void:
+ 	var air_off: float = minf(_jg_off(air, H + "air_reel_a"), _jg_off(air, H + "air_reel_b"))
+ 	var stood: float = minf(_jg_off(air, "hz.hold.reel_back"), _jg_off(air, "hz.hold.reel_fold"))
+ 	_expect(air_off <= 5.0 and stood >= air_off + 4.0, "juggle poses: a blow on an unbroken body in the air draws the airborne reel (%.1f units off it, 5 allowed; %.1f off the standing reel)" % [air_off, stood])
+-	if had == null:
+-		fight_data.erase("juggle")
+-	else:
+-		fight_data["juggle"] = had
++	S.jugOn = had
+ 	# the bruiser's guard: a guarded blow's jolt, and the standing guard while the director says it is up (a stand-in for DirHorde.guardUp)
+ 	RenderAnim.horde_fresh(S, M)
+ 	M.hd.phase = 2
+@@ -7246,7 +7244,7 @@ func _pr_run(gap: int) -> Dictionary:
+ 			M.x = SimWrap.wrap(P.x + 70.0 * P.face)   # held in reach until the blow lands
+ 			M.y = P.y
+ 		main.frame(1.0 / 60.0)
+-		if M.out:
++		if M.out or (S.jugOn and DirHorde.broken(M)):   # spent: it falls, or with the juggle on breaks open
+ 			out.felled = t
+ 			break
+ 		var af: AnimFighter = RenderAnim.fighter(S, M)
+@@ -7275,7 +7273,7 @@ func _test_pack_reel() -> void:
+ 		for gap in [8, 18]:
+ 			var r: Dictionary = _pr_run(gap)
+ 			var tag: String = "pack reel (lights %d ticks apart%s)" % [gap, ", Reduce motion" if calm else ""]
+-			_expect(r.hits.size() == 2 and int(r.felled) >= 0, "%s: two lights land without felling and the third fells (%d reeled, fell at %d)" % [tag, r.hits.size(), int(r.felled)])
++			_expect(r.hits.size() == 2 and int(r.felled) >= 0, "%s: two lights land without spending it and the third does (%d reeled, fell at %d)" % [tag, r.hits.size(), int(r.felled)])
+ 			if r.hits.size() != 2:
+ 				continue
+ 			var a: Dictionary = r.hits[0].seen[3]
