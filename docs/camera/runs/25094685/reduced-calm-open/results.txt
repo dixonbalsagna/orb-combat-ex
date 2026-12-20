@@ -1,0 +1,38 @@
+reduced-calm-open, Camera, 2026-12-20. Scratch tree: HEAD f0c230c2f in Orb's state (node tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong) plus the patch.
+The camera files are unchanged from f0c230c2f to cf0fbb346, and the patch applies to cf0fbb346.
+
+FLASH READINGS (tools/flash/run-pixels.mjs, the full clips, 960x540 and 1024x768, full and half scale; primary (area15, twoSec) verdict)
+
+Reduce flashing on (the G4 rows):
+  pileon-scatter-night-2p
+    before (d8ced8943):  960 s1 4 (4, 0.5) FAIL | 960 s2 4 (4, 0.5) FAIL | 1024 s1 2.5 (2.5, 0.5) | 1024 s2 2.5 (2.5, 0.5)
+    after:               960 s1 2.5 (2.5, 0.5) PASS | 960 s2 2.5 (2.5, 0.5) PASS | 1024 s1 2 (2.5, 0.5) PASS | 1024 s2 2 (3, 0.5) PASS
+  pileon-apart-night-2p
+    before (d8ced8943):  960 s1 2.5 (2.5, 2) | 960 s2 2 (3, 2) | 1024 s1 2 (2, 2.5) | 1024 s2 2 (2, 2.5)
+    after:               960 s1 2.5 (2.5, 2) PASS | 960 s2 2 (2, 2) PASS | 1024 s1 2.5 (2.5, 2.5) PASS | 1024 s2 2.5 (2.5, 2) PASS
+  pileon-flight-1p (one player: no split, so untouched)
+    d8ced8943:           960 s1 1 (2, 1) | 960 s2 1.5 (1.5, 1) | 1024 s1 1.5 (1.5, 1.5) | 1024 s2 1.5 (1.5, 1.5)  all PASS
+
+Reduce flashing off: the code path is gated on flash_reduced, so these are the same pictures as before. Readings on d8ced8943:
+  pileon-flight-1p        960 1 / 1.5 | 1024 1.5 / 1.5                    PASS
+  pileon-apart-night-2p   960 2 / 2 (area 2.5) | 1024 2.5 (area 3.5) / 3    FAIL at 1024 (held since 12-18: docs/camera/apart-flash.md)
+  pileon-scatter-night-2p 960 4 / 4 | 1024 4 / 4 (t87 to t89)              FAIL (it read PASS on d1b6d0da8's base; the same opening and sweep, not on G4's list)
+
+SCREENING (300 ticks, scatter, a scratch page word setting the rig's opening time; primary s1 / s2)
+  0.28 s (main)          960 4 | 1024 2.5 / 2.5
+  0.45 s                 960 2 / 2 | 1024 2.5 / 3 (over the gate); full clip: 960 2 / 2, 1024 2.5 / 3
+  0.6 s                  960 2.5 / 2.5 | 1024 2 / 2
+  0.45 s, hold off       960 2 / 2 | 1024 2.5 / 3
+  ground looks off       960 3 (Rendering's five Orb's-state look rows off, main's camera)
+
+CHECKS (Orb's state, scratch tree with the patch)
+  pile_calm_check        84 checks passed
+  reduced_pan_cap_check  141 checks passed
+  split_vision_check     1303 checks passed
+  cut_register_check     73 checks passed
+  struggle_view_check    17 checks passed
+  Main's state: the patched line runs only with calm-panes in a two-player Pile-On (pile-calm, off on main), so it is unchanged.
+
+READABILITY (render/tools/two_player_read.gd's scenes, 8 seeds x 1920 ticks, Reduce flashing on; off-a-picture ticks one view/opening/open; opening jolts over 0.5/1/2)
+  scatter  main [6,0,0] 59/7/2 | 0.6 s [6,0,0] 21/4/2
+  apart    main [0,0,0] 302/50/5 | 0.6 s [0,0,0] 206/42/5

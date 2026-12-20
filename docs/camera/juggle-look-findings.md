@@ -31,6 +31,25 @@ Players were never off a picture in any of these.
 - Lean only (no widening at all) adds a third more slam landings on screen (35 to 46 of 123). But it still lowers the median zoom (0.85 to 0.75) by a route not yet traced; that has to be found before parking.
 - The fight goes high, and the landings are far below. Within the calm and zoom limits, a lean-and-keep look can only see part of them. Seeing them all needs a shot of its own (the launch's way: a peak or launch shot) or a fight that stays lower. That's a design question for Game Design, Combat and Encounter.
 
+## Lean only, traced (2026-12-20, after the EP's go)
+
+The widening in lean-only came from the calm zoom's fit test. The zoom goes out only when a kept body can't fit its box, and a landing far below never fits. So the zoom dropped to the widest the players need, where it normally holds tighter. Fix: the look's points never size the picture; they're left out of the zoom sum and the fit test (`keep_z`).
+
+The lean had a second problem: in the two-player view, the pair's box (0.34 to 0.76 of the height) and its re-centring (`_two_centre`) cancelled the lean. Fix: while a juggle point is held, the pair may sit anywhere in the keep box (0.12 to 0.88), with no re-centring until `POC_JUG_HOLD` (1.5 s) after the last point.
+
+Results on the T41 pad (seeds 5, 6, 9, 10; 3600 ticks each):
+
+| | Lean only | Look off |
+| :--- | :--- | :--- |
+| Slam landings on screen | 73 of 241 | 42 of 241 |
+| Lying bodies on screen | 41% | 24% |
+| Zoom | the same | the same |
+| Split | the same | the same |
+| Seats off a picture | 0 | 0 |
+| Up-and-down turns (2% of the height), most in 10 s | 16 to 22 | 7 to 9 |
+
+The picture bobs: each slam, about once a second, lands somewhere new, and the lean steps to it. Holding the box open doesn't change that (16 to 22 with the hold, 18 to 20 without).
+
 ## To pick it up
 
 - Scratch: `zz_juggle_read.gd` (the read) and the split_rig hunks, in Camera's scratch tree `jg1`.

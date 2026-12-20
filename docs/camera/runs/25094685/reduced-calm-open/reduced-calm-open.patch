@@ -1,0 +1,27 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 4d2ad43..4d36b46 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -645,7 +645,8 @@ const POC_PANE_UP: float = 0.07      # ... ... ... and up and down, where the di
+ const POC_PANE_DIV: float = 0.04      # ... ... his chest is never nearer the divider than this (of the width)
+ const POC_PANE_GIVE: float = 0.08     # ... ... and nearer an edge than this the follower may move POC_GIVE times as sharply
+ const POC_PANE_R: float = 0.078       # ... ... how big he is drawn, of the height (R_PANE, a little less), whatever his speed
+-const POC_PANE_OPEN: float = 0.28     # ... ... a split that opens for a player on his way out takes this long, all of it at one speed, s
++const POC_PANE_OPEN: float = 0.28     # ... ... a split that opens for a player on his way out takes this long, all of it at one speed, s (not under Reduce flashing: POC_PANE_OPEN_REDUCED)
++const POC_PANE_OPEN_REDUCED: float = 0.6   # ... ... under Reduce flashing every opening takes this long, s (2026-12-20, the friend copy's scatter clip: the hurried opening over the bright hill against the night sky read 4 at 960, 2.5 at 0.6 s; 0.45 s read 3 at 1024)
+ const POC_PANE_PICK: float = 6.0    # ... ... it takes up his own pace at most this sharply, widths a second squared ...
+ const POC_PANE_PACE: float = 1.6     # ... ... ... and at most this much of it, widths a second
+ const POC_PANE_SWEEP: float = 1.1    # ... ... in a long fast flight it pulls back until the scenery crosses it no faster than this, widths a second ...
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index e5ef308..a027a95 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -3412,7 +3412,7 @@ func _update_layout() -> void:
+ 		if calm_panes and _poc_two():
+ 			# (calm-panes: one speed for the whole opening, quick when it opened for a player on his way out: the hurry used to stop halfway, and the picture with it)
+ 			if sep <= 0.0 or not split_wanted:
+-				_cp_open = CamParams.POC_PANE_OPEN if t_open < CamParams.T_OPEN else CamParams.T_OPEN
++				_cp_open = CamParams.POC_PANE_OPEN_REDUCED if flash_reduced else (CamParams.POC_PANE_OPEN if t_open < CamParams.T_OPEN else CamParams.T_OPEN)   # (under Reduce flashing one slow speed, never in a hurry)
+ 			t_open = _cp_open
+ 		var rate: float = 1.0 / (t_open if target > sep else CamParams.T_CLOSE)
+ 		if reduced_motion:

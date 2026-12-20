@@ -3412,7 +3412,7 @@ func _update_layout() -> void:
 		if calm_panes and _poc_two():
 			# (calm-panes: one speed for the whole opening, quick when it opened for a player on his way out: the hurry used to stop halfway, and the picture with it)
 			if sep <= 0.0 or not split_wanted:
-				_cp_open = CamParams.POC_PANE_OPEN if t_open < CamParams.T_OPEN else CamParams.T_OPEN
+				_cp_open = CamParams.POC_PANE_OPEN_REDUCED if flash_reduced else (CamParams.POC_PANE_OPEN if t_open < CamParams.T_OPEN else CamParams.T_OPEN)   # (under Reduce flashing one slow speed, never in a hurry)
 			t_open = _cp_open
 		var rate: float = 1.0 / (t_open if target > sep else CamParams.T_CLOSE)
 		if reduced_motion:
