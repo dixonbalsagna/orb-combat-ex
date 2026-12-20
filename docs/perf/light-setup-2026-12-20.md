@@ -14,10 +14,10 @@ Radeon figures are from the web build at 720p on the built-in Radeon (October, `
 |---|---|---|---|
 | Fixed render size 1280x800 (1.0 megapixel) in place of about 3 | graphics | Radeon: 3.3 ms a megapixel, so a screen of about 3 megapixels costs about 6 ms more than 1.0 | 3 to 6 ms off the graphics side; **nothing off the processor side**, which is the limit in a city |
 | Ground column stride x2 (134k triangles to 78k; Rendering to confirm what tile ground changed) | graphics | Radeon: median 8.4 to 6.8, p95 17.4 to 13.6 | 1 to 3 ms |
-| VFX LOW plus animation `minimal` held | processor | x4 throttle: 3 to 5 ms of 36 (about 10%); at x1 0.5 mean, 0.8 at p95 | 2 to 3 ms |
+| VFX LOW held, animation `low` held (not `minimal`) | processor | x4 throttle, VFX LOW with animation `minimal`: 3 to 5 ms of 36 (about 10%); at x1 0.5 mean, 0.8 at p95. **Almost all of it is VFX's**: the animation solve is about 0.5 ms a frame here and `low` saves about 0.1 ms (Animation, `docs/animation/quality-setting.md`) | 2 to 3 ms, of which animation is about 0.1 |
 | 30 fps cap | neither | no saving; steadier pacing | costs 2 to 7 ms (section 3) |
 | Fewer drawn civilians (`CROWD_MAX`) | graphics | nothing measurable in October | none claimed |
-| Cheaper animation for the pack's bodies only | processor | not measured (the rigs were 0.74 ms mean for two fighters at x1, so five bodies are about 2.5 times that) | open: Animation to say |
+| Cheaper animation for the pack's bodies only | processor | measured by Animation: no saving inside the noise (about 40 us) | none |
 
 **Not a lever:** the Pile-On pack size (`places` in `data/fight/horde.json`). It is a sim number, so it would change the fight and break online play.
 
@@ -87,7 +87,7 @@ Netcode's measurement (scratch, simulated clock, two-seat Pile-On in Orb's state
 |---|---|
 | This note, and the measurement of each lever's saving on the web build once the benches are done | Performance |
 | `Engine.max_fps`, the fixed 1280x800 render size (viewport stretch), ground stride, civilian cut, the first-start probe | Rendering |
-| Animation quality settable on its own (not a rider on VFX), and `minimal` for pack bodies only if it reads well | Animation |
+| Animation quality settable on its own (not a rider on VFX); Light holds `low`, because `minimal` costs the same and only drops the ragdoll (measured: `quality-setting.md`); `minimal` for far pack bodies saved nothing and was dropped | Animation |
 | The Performance row, the one-time offer and its words (Legal for the wording) | UI |
 | Input at 30 fps | Controls |
 | The cap against rollback timing | Netcode |
