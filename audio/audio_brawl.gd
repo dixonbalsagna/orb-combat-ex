@@ -235,6 +235,11 @@ func _drop_pending(a: int) -> void:
 	_pending = _pending.filter(func(p): return int(p.actor) != a or String(p.get("what", "gather")) != "gather")
 
 
+## A cue from another mapper that is to sound `ticks` live ticks from now (a Pile-On slam's crater, after the body's hit).
+func later(cue, ticks: int) -> void:
+	_pending.append({"actor": -1, "wait": ticks, "cue": cue, "what": "later"})
+
+
 ## The held B goes on to charge (tick 32): the hum, until the release.
 func _charge_hum(S: SimState, a: int, out: Array, src: String = "b") -> void:
 	var H: Dictionary = cfg.charge.hum_y if src == "y" else cfg.charge.hum
@@ -409,6 +414,7 @@ func hit(S: SimState, e) -> Array:
 	var H: Dictionary = cfg.hit
 	var shield = cues.horde.take_guard(int(e.victim))      # a Pile-On bruiser's guard: the blow keeps its weight and sounds blocked
 	var guarded: bool = String(e.kind) == "guard" or shield != null
+	var climb = cues.horde.take_climb(int(e.victim))       # a catch on a broken body: the same blow, a step higher and louder each time
 	var meta: Dictionary = H.guard if guarded else H[st]
 	var s: float = maxf(float(e.amount), 1.0) / float(H.size_ref)
 	var pitch: float = clampf(pow(s, float(H.pitch_exp)), float(H.pitch_min), float(H.pitch_max))
@@ -434,7 +440,10 @@ func hit(S: SimState, e) -> Array:
 	var held_gap: int = -1
 	if st == "light" and not guarded and _held.has(a) and not (_held[a].q as Array).is_empty():
 		held_gap = int((_held[a].q as Array).pop_front())
-	if st == "light" and not guarded:
+	if climb != null and not guarded:      # a catch's number is its own climb: the flurry's, the held run's and the grind's don't stack on it
+		gain += float(climb.gain_db)
+		pitch *= float(climb.pitch)
+	elif st == "light" and not guarded:
 		var F: Dictionary = cfg.flurry
 		var recent: Array = _lights.get(a, []).filter(func(t): return S.tick - int(t) <= int(F.window_ticks))
 		var n: int = recent.size()

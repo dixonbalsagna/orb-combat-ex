@@ -116,6 +116,20 @@ Everything is in `audio/data/horde_cues.json`, block `rear`. `pick` chooses the 
 - **The knock** (`horde_knock`, every blow that doesn't break): no sound of its own. The blow's own hit is the sound; the knock is where the body goes.
 - **A bruiser's guard** (`horde_guard`, from the third wave): the blow that meets it sounds as the fight's blocked hit, lower (`impact.guard`, pitch ×0.8, 1 dB under), in the blocked hit's voices, with its `[blocked]` caption. A heavy goes through and sounds as itself. A guarded bolt keeps its bolt sound.
 
+## The juggle (Game Design's rulings of 20 December; only with `juggle.enabled` on)
+
+| Moment | Sound | Cue |
+| :--- | :--- | :--- |
+| A body breaks open | `horde.break`, a short low crunch over the blow that did it; lower for a bruiser. Caption `[broken open]`, 2 voices | `horde_break` |
+| Each follow-up blow on it | the fight's own hit, half a semitone higher and 0.5 dB louder for each, up to the sixth (3 semitones, 3 dB). The flurry's quieter rattle does not apply to them | `horde_juggle` |
+| First bounce, left alone | the felled thud, quiet and a little higher | `juggle_land` "bounce" |
+| It lands and lies | the felled thud | `juggle_land` "lie" |
+| Off a wall or a slope | the felled thud, small and higher | `juggle_rebound` |
+| A slam lands | `horde.slam`, a deep hit with grit, and the crater's own crash after it, 6 ticks later and as loud as any crater (started together, the crash was 15 dB over the hit and buried it); a little smaller for a down strike's. Caption `[slam]`, 2 voices, ranked just under the rear warning | `horde_slam` |
+| The send, the drive down, the body put down | no sound of their own | |
+
+The step and its stop are the `juggle` block of `horde_cues.json`. Nothing here dips the rest of the mix.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

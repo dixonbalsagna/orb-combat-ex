@@ -204,7 +204,13 @@ func _crater(S: SimState, e, out: Array) -> void:
 	var c: Dictionary = cfg.crater
 	if e.energy < float(c.min_energy):
 		return
-	out.append(make_sfx(S, c.sound, e.x, e.y, e.energy, c))
+	var cue: Cue = make_sfx(S, c.sound, e.x, e.y, e.energy, c)
+	var late: Dictionary = horde.slam_crater(S, float(e.x))   # a Pile-On slam's own crater: after the body's hit, and under it
+	if late.is_empty():
+		out.append(cue)
+		return
+	cue.gain_db += float(late.gain_db)
+	brawl.later(cue, int(late.ticks))
 
 
 ## A finished cue for a sound, with the muffle test and the usual small random spread in pitch and level. The brawl's

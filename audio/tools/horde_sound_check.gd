@@ -13,10 +13,11 @@ const NEW_IDS: Array = ["horde.wave", "horde.heart", "horde.down", "horde.up"]
 ## The EP's list, with every text each cue carries (from sim/director/horde.gd): [cue, texts]. "" is a cue with no text.
 const CONTRACT: Array = [
 	["horde_wave", [""]], ["horde_arrive", ["fodder", "bruiser", "speedster"]], ["horde_wind", [""]], ["horde_pack", ["hit", "guarded", "miss", "dodged", "blocked"]],
-	["horde_blow", ["start", "air", "whiff", "off", "half"]], ["horde_fall", ["dropped", "sent", "launched"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
+	["horde_blow", ["start", "air", "whiff", "off", "half"]], ["horde_fall", ["dropped", "sent", "launched", "down"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
 	["horde_down", [""]], ["horde_up", [""]], ["horde_join", ["fresh", "back"]], ["horde_leave", [""]], ["horde_rest", [""]], ["horde_lone", [""]],
 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
 	["horde_knock", ["light", "medium", "heavy"]], ["horde_guard", ["front"]],   # GD rulings-2026-12-20: the knock, and a bruiser's guard
+	["horde_break", ["light", "medium", "heavy"]], ["horde_juggle", ["1", "2", "3", "4", "5", "6"]], ["horde_bounce", ["land", "light", "medium", "heavy"]], ["horde_slam", [""]],   # section 2: the juggle
 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
 var failed: int = 0
@@ -50,6 +51,7 @@ func _run() -> void:
 	_finish()
 	_rear_third()
 	_guard()
+	_juggle(horde)
 	_roof()
 	_off()
 	if horde:
@@ -57,6 +59,7 @@ func _run() -> void:
 		_flight()
 		_real()
 		_guard_real()
+		_juggle_real()
 		_passive()
 		_target_real()
 		_hold_real()
@@ -631,6 +634,207 @@ func _guard_real() -> void:
 	c.knock["enabled"] = was[0]
 	c.toughByWave["enabled"] = was[1]
 	c.toughByWave.guard["fromWave"] = was[2]
+
+
+# ---- the juggle (GD rulings-2026-12-20 section 2; data/fight/horde.json juggle): the break, the climbing catches, the landings and the slam.
+
+const JUGGLE_IDS: Array = ["horde.break", "horde.slam"]
+
+
+func _pack(cs: Array) -> Array:
+	return cs.filter(func(c): return String(c.sound).begins_with("horde."))
+
+
+func _juggle(horde: bool) -> void:
+	print("--- the juggle")
+	var extra: Array = bank.extra_ids()
+	for id in JUGGLE_IDS:
+		var good: bool = bank.has_sound(id)
+		var peak: float = -99.0
+		var secs: float = 0.0
+		if good:
+			for v in range(bank.variants(id)):
+				var buf: PackedFloat32Array = bank.buffer(id, v)
+				peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
+				secs = float(buf.size()) / float(bank.rate_of(id))
+		var want: float = float(bank._recipe(id).get("peak_db", 0.0))
+		ok(good and absf(peak - want) < 0.3 and secs > 0.1 and secs <= 1.0 and extra.has(id) == horde, "%-12s renders: %.2f s, peak %.1f dB, warmed %s" % [id, secs, peak, "in this build" if extra.has(id) else "not"])
+	var S := _match({"horde": true, "assists": [[], []]}, true)
+	var v: int = SimHorde.seats
+	var ac := AudioCues.new(bank)
+	var J: Dictionary = ac.horde.cfg.juggle
+
+	# the climb: the same run of blows with and without the catches' numbers, from the same seed, so only the climb differs.
+	# The catches come 12 ticks apart (as a juggle's do), the plain lights far enough apart that no flurry rule touches them.
+	ac.reset(41)
+	var plain: Array = []
+	for n in range(1, 10):
+		plain.append_array(_hits(ac, S, 1000 * n, [_dmg(S, 0, v, "light", 6.0)]))
+	ac.reset(41)
+	var run: Array = []
+	for n in range(1, 10):
+		run.append_array(_hits(ac, S, 100 + 12 * n, [_dmg(S, 0, v, "light", 6.0), _one(S, v, "horde_juggle", str(n), "light/along")]))
+	var good: bool = plain.size() == 9 and run.size() == 9
+	var line: PackedStringArray = []
+	for n in range(1, 10):
+		if not good:
+			break
+		var k: int = mini(n, int(J.most))
+		var st: float = 12.0 * log(run[n - 1].pitch / plain[n - 1].pitch) / log(2.0)
+		var db: float = run[n - 1].gain_db - plain[n - 1].gain_db
+		line.append("%d: +%.1f st %+.1f dB" % [n, st, db])
+		if absf(st - float(J.semitones) * k) > 0.01 or absf(db - float(J.db) * k) > 0.01:
+			good = false
+	ok(good, "each catch is the fight's own hit a step higher and louder, stopping at %d; the flurry's rattle does not stack on it (%s)" % [int(J.most), ", ".join(line)])
+	ac.reset(41)
+	var lone: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "light", 6.0)])
+	ac.reset(41)
+	var other: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "light", 6.0), _one(S, v + 1, "horde_juggle", "6", "light/along")])
+	ac.reset(41)
+	var twice: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "light", 6.0), _one(S, v, "horde_juggle", "6", "light/along"), _dmg(S, 0, v, "light", 6.0)])
+	ac.reset(41)
+	var alone: Array = _heard(ac, S, [_one(S, v, "horde_juggle", "3", "light/along")])
+	ok(lone.size() == 1 and other.size() == 1 and absf(other[0].pitch - lone[0].pitch) < 0.001 and twice.size() == 2 and twice[0].pitch > lone[0].pitch * 1.1 and twice[1].pitch < lone[0].pitch * 1.1 and alone.is_empty(), "another body's catch changes nothing, one catch raises one hit, and the cue alone is silent")
+
+	# the sounds of the rest
+	ac.reset(41)
+	var br: Dictionary = {}
+	for kind in ["fodder", "bruiser"]:
+		br[kind] = _heard(ac, S, _event(S, v, "horde_break", "light", kind))
+	ok(br.fodder.size() == 1 and br.bruiser.size() == 1 and br.fodder[0].sound == "horde.break" and br.bruiser[0].pitch < br.fodder[0].pitch - 0.1, "a break is one short crunch, lower for a bruiser")
+	var big: Array = _heard(ac, S, _event(S, v, "horde_slam", "", "B"))
+	var low: Array = _heard(ac, S, _event(S, v, "horde_slam", "", "down"))
+	ok(big.size() == 1 and low.size() == 1 and big[0].sound == "horde.slam" and low[0].gain_db < big[0].gain_db and int(big[0].priority) < int(ac.horde.cfg.rear.priority), "a slam's landing is the deep hit, a little smaller for a down strike's, ranked under the rear warning (%d under %d)" % [int(big[0].priority), int(ac.horde.cfg.rear.priority)])
+	var bounce: Array = _heard(ac, S, _event(S, v, "juggle_land", "1", "bounce"))
+	var lie: Array = _heard(ac, S, _event(S, v, "juggle_land", "2", "lie"))
+	ok(bounce.size() == 1 and lie.size() == 1 and bounce[0].sound == "horde.fell" and lie[0].sound == "horde.fell" and bounce[0].gain_db < lie[0].gain_db - 3.0, "the first bounce is a quiet thud, the landing that lies is the full one (%.1f and %.1f dB)" % [bounce[0].gain_db, lie[0].gain_db] if bounce.size() == 1 and lie.size() == 1 else "the landings make their thuds")
+	var reb: int = 0
+	for src in ["face", "slope", "stop"]:
+		reb += _heard(ac, S, _event(S, v, "juggle_rebound", "1", src)).size()
+	ok(reb == 3, "a bounce off a wall or a slope is heard (nothing else sounds it)")
+	var mute: int = 0
+	for row in [["juggle_send", "1", ""], ["juggle_slam", "KAI", ""], ["juggle_land", "3", "slam"], ["horde_bounce", "land", "fodder"], ["horde_bounce", "light", "fodder"], ["horde_fall", "down", "fodder"]]:
+		mute += _heard(ac, S, _event(S, v, row[0], row[1], row[2])).size()
+	ok(mute == 0, "the send, the drive down, the body put down and the rest of a slam's landing add nothing")
+	ac.reset(41)
+	var landing: Array = _pack(ac.consume(S, [_one(S, v, "juggle_land", "3", "slam"), _one(S, v, "horde_slam", "", "B"), _one(S, v, "horde_fall", "down", "fodder")]))
+	ok(landing.size() == 1 and landing[0].sound == "horde.slam", "a slam's landing tick is one sound of the pack's, not three")
+	# a slam's own crater must not bury it: the body is heard first, the crash comes after and quieter
+	var body = S.fighters[v]
+	var dirt := SimState.FxEvent.new()
+	dirt.type = "crater"
+	dirt.x = body.x
+	dirt.y = body.y
+	dirt.energy = 30.0
+	var live := SimState.FxEvent.new()
+	live.type = "tick"
+	live.frozen = false
+	var frozen := SimState.FxEvent.new()
+	frozen.type = "tick"
+	frozen.frozen = true
+	var sized := func(cs: Array, id: String): return cs.filter(func(c): return c.sound == id)
+	ac.reset(41)
+	var free: Array = sized.call(ac.consume(S, [dirt]), "impact.crater")
+	ac.reset(41)
+	var now: Array = ac.consume(S, [dirt, _one(S, v, "horde_slam", "", "B"), live])
+	var hit_at_once: bool = sized.call(now, "horde.slam").size() == 1 and sized.call(now, "impact.crater").is_empty()
+	for i in range(3):
+		hit_at_once = hit_at_once and sized.call(ac.consume(S, [frozen]), "impact.crater").is_empty()
+	var after: int = 0
+	var crash: Array = []
+	for i in range(1, 31):
+		var got: Array = sized.call(ac.consume(S, [live]), "impact.crater")
+		if not got.is_empty():
+			after = i
+			crash.append_array(got)
+	dirt.x = SimWrap.wrap(body.x + 2000.0)
+	ac.reset(41)
+	var far: Array = sized.call(ac.consume(S, [dirt, _one(S, v, "horde_slam", "", "B")]), "impact.crater")
+	ok(free.size() == 1 and hit_at_once and crash.size() == 1 and after == int(J.crater_ticks) and absf((crash[0].gain_db - free[0].gain_db) - float(J.crater_db)) < 0.01 and far.size() == 1 and absf(far[0].gain_db - free[0].gain_db) < 0.01, "a slam's hit sounds at once, its crater %d live ticks later (not while frozen), %+.0f dB; another crater is as it was" % [after, float(J.get("crater_db", 0.0))])
+	SimCore.dispose(S)
+
+
+## A real Pile-On with the juggle on for the match (the setup's "juggle"): each break, slam and landing the sim says is one sound, and each
+## catch a blow made is that blow's hit raised.
+func _juggle_real() -> void:
+	var probe := _match({"horde": true, "juggle": true, "assists": [[], []]}, true)
+	var has: bool = probe.get("jugOn") == true
+	SimCore.dispose(probe)
+	if not has:
+		print("skip  this build has no juggle; the staged rows stand on their own")
+		return
+	print("--- a real horde match, the juggle")
+	var said: Dictionary = {"break": 0, "slam": 0, "thud": 0, "catch": 0, "bounced": 0, "lay": 0, "rebound": 0}
+	var made: Dictionary = {"break": 0, "slam": 0, "thud": 0, "catch": 0}
+	var unknown: Dictionary = {}
+	var slam_peak: float = -99.0
+	for sd in [41, 42, 43, 44]:
+		var S := _match({"horde": true, "juggle": true, "assists": [[], []]}, true)
+		var ac := AudioCues.new(bank)
+		ac.reset(sd)
+		S.game.seed = sd
+		for t in range(3600):
+			var i := SimIntent.new()
+			i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
+			i.light = t % 9 == 0 and t % 63 != 0
+			i.heavy = t % 63 == 0
+			SimCore.step(S, [i, null, null, null, null])
+			var struck: Dictionary = {}
+			var caught: Array = []
+			var slam_now: bool = false
+			for e in S.out.fx:
+				if String(e.type) == "damage" and String(e.kind) in ["light", "medium", "heavy"]:
+					struck[int(e.victim)] = true
+				if String(e.type) != "cue":
+					continue
+				var k: String = String(e.kind)
+				if (k.begins_with("horde_") or k.begins_with("juggle_")) and not bank.horde.cues.has(k):
+					unknown[k] = true
+				match k:
+					"horde_break":
+						said["break"] += 1
+					"horde_slam":
+						said.slam += 1
+						slam_now = true
+					"horde_juggle":
+						caught.append(int(e.actor))
+					"juggle_land":
+						if String(e.source) == "bounce":
+							said.bounced += 1
+							said.thud += 1
+						elif String(e.source) == "lie":
+							said.lay += 1
+							said.thud += 1
+					"juggle_rebound":
+						said.rebound += 1
+						said.thud += 1
+					"horde_fall":
+						if String(e.text) == "dropped":
+							said.thud += 1
+			var out: Array = ac.consume(S, S.out.fx)
+			for c in out:
+				match String(c.sound):
+					"horde.break":
+						made["break"] += 1
+					"horde.slam":
+						made.slam += 1
+					"horde.fell":
+						made.thud += 1
+			for body in caught:
+				if struck.has(body):
+					said["catch"] += 1
+					if not ac.horde._catches.has(body):
+						made["catch"] += 1
+			if slam_now:
+				slam_peak = maxf(slam_peak, float(_loudest(out.filter(func(c): return String(c.bus) == "Sfx")).peak))
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if SimCore.ended(S):
+				break
+		SimCore.dispose(S)
+	print("     breaks %d, catches by a blow %d, slams %d, bounces %d, landings that lie %d, rebounds %d; the loudest slam tick peaks %.1f dB before the limiter" % [said["break"], said["catch"], said.slam, said.bounced, said.lay, said.rebound, slam_peak])
+	ok(said["break"] > 0 and said["catch"] > 0 and said.slam > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
+	ok(made["break"] == said["break"] and made.slam == said.slam and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.thud, said.thud, made["catch"], said["catch"]])
 
 
 # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for

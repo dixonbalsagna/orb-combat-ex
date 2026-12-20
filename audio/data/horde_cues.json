@@ -16,12 +16,39 @@
     "seat_pitch": {"p1": 1.0, "p2": 1.335},
     "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}
   },
+  "juggle": {"_": "A catch on a broken body (cue horde_juggle, its text the catch's number) is the fight's own hit, raised by `semitones` and `db` for each catch, up to `most` (Combat's capBlows is 6: 3 semitones and 3 dB by the last). Behind data/fight/horde.json juggle.enabled: off, the sim says no catch.", "semitones": 0.5, "db": 0.5, "most": 6, "_crater": "A slam digs a crater in the same tick, and its crash buries the body hitting. The crash waits crater_ticks (live ticks), so the body is heard first and the ground breaks after it; crater_db can turn it down as well (0: as loud as any crater).", "crater_db": 0.0, "crater_ticks": 6},
   "cues": {
     "horde_knock": {
       "*": {"silent": "the blow that knocked the body sounds by its own damage; the knock is only where the body goes"}
     },
     "horde_guard": {
       "*": {"layers": [{"sound": "impact.guard", "gain_db": -1.0, "pitch": 0.8}], "priority": 45, "cls": "hit.guard", "cap": 3, "caption": "[blocked]"}
+    },
+    "horde_break": {
+      "*": {"layers": [{"sound": "horde.break", "gain_db": -4.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"fodder": 1.08, "bruiser": 0.85, "speedster": 1.16}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 56, "cls": "horde.break", "cap": 2, "caption": "[broken open]"}
+    },
+    "horde_juggle": {
+      "*": {"silent": "the catch's own damage makes its hit sound, a step higher each time (the `juggle` block; audio_horde.gd take_climb)"}
+    },
+    "horde_bounce": {
+      "*": {"silent": "a landing is heard by juggle_land, and a blow on a lying body by its own damage"}
+    },
+    "horde_slam": {
+      "*": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"B": 1.0, "down": 1.12}, "kind_db": {"B": 0.0, "down": -1.5}, "priority": 64, "cls": "horde.slam", "cap": 2, "caption": "[slam]"}
+    },
+    "juggle_land": {
+      "*/bounce": {"layers": [{"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.2}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "priority": 40, "cls": "horde.bounce", "cap": 2},
+      "*/lie": {"layers": [{"sound": "horde.fell", "gain_db": -3.0, "pitch": 1.0}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},
+      "*/slam": {"silent": "the slam's landing is horde_slam's sound"}
+    },
+    "juggle_rebound": {
+      "*": {"layers": [{"sound": "horde.fell", "gain_db": -10.0, "pitch": 1.35}], "priority": 36, "cls": "horde.bounce", "cap": 2}
+    },
+    "juggle_send": {
+      "*": {"silent": "the blow that sent or caught the body sounds by its own damage; this is only where the body goes"}
+    },
+    "juggle_slam": {
+      "*": {"silent": "the drive down: the swing sounds by its own damage and the landing by horde_slam"}
     },
     "horde_wave": {
       "*": {"layers": [{"sound": "horde.wave", "gain_db": -5.0, "pitch": 1.0}], "priority": 72, "cls": "horde.wave", "cap": 1, "ambient": true}
@@ -51,7 +78,8 @@
     "horde_fall": {
       "dropped": {"layers": [{"sound": "horde.fell", "gain_db": -3.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
-      "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3}
+      "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3},
+      "down": {"silent": "a juggled body put down is already on the ground: its landing (juggle_land) or its slam (horde_slam) was the sound"}
     },
     "horde_carry": {"*": {"silent": "a felled body moves to a flight slot in mid-flight: the same body on the same flight, so nothing new sounds; what is held by slot goes with it (audio_horde.gd begin)"}},
     "horde_lunge": {"*": {"silent": "a seat's lunge across a gap, said at the press for the pad's close surge (Controls): the blow's start on the same tick already plays its whoosh, and the blow its hit"}},
@@ -174,6 +202,20 @@
       {"type": "tone", "f": 430, "f_to": 330, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 1.0, "drive": 0.6, "h2": 0.3, "h3": 0.1, "at": 0.13},
       {"type": "tone", "f": 215, "f_to": 165, "tau": 0.03, "attack": 0.002, "t60": 0.17, "gain": 0.6, "h2": 0.2, "at": 0.13},
       {"type": "noise", "filter": "lp", "f": 1200, "q": 0.7, "attack": 0.001, "t60": 0.04, "gain": 0.3, "at": 0.13}
+    ]},
+    "horde.break": {"rate": 32000, "variants": 3, "drive": 0.7, "peak_db": -6, "jitter": {"f": 0.07, "t60": 0.1, "gain": 0.12}, "layers": [
+      {"type": "tone", "f": 175, "f_to": 68, "tau": 0.03, "attack": 0.0008, "t60": 0.13, "gain": 1.0, "drive": 0.9, "h2": 0.25},
+      {"type": "noise", "filter": "bp", "f": 480, "f_to": 220, "tau": 0.02, "q": 1.2, "attack": 0.0004, "t60": 0.06, "gain": 0.6},
+      {"type": "grains", "rate0": 220, "tau": 0.035, "len": 0.1, "f": [180, 520], "t60": 0.012, "gain": 0.45, "at": 0.006, "click": 0.02},
+      {"type": "tone", "f": 96, "f_to": 54, "tau": 0.04, "attack": 0.001, "t60": 0.18, "gain": 0.7, "at": 0.012, "h2": 0.2}
+    ]},
+    "horde.slam": {"rate": 32000, "variants": 3, "drive": 1.8, "peak_db": -1.5, "jitter": {"f": 0.07, "t60": 0.1, "gain": 0.12}, "layers": [
+      {"type": "tone", "f": 118, "f_to": 38, "tau": 0.09, "attack": 0.0015, "t60": 0.55, "gain": 1.0, "drive": 1.4, "h2": 0.4, "h3": 0.18},
+      {"type": "tone", "f": 270, "f_to": 98, "tau": 0.045, "attack": 0.0008, "t60": 0.24, "gain": 0.85, "drive": 1.0, "h2": 0.3},
+      {"type": "noise", "filter": "bp", "f": 430, "f_to": 210, "tau": 0.03, "q": 0.9, "attack": 0.0004, "t60": 0.09, "gain": 0.55},
+      {"type": "noise", "filter": "lp", "f": 700, "f_to": 180, "tau": 0.08, "q": 0.7, "attack": 0.002, "t60": 0.32, "gain": 0.45},
+      {"type": "rumble", "lp": 140, "attack": 0.01, "t60": 0.55, "gain": 0.6},
+      {"type": "grains", "rate0": 120, "tau": 0.14, "len": 0.45, "f": [200, 620], "t60": 0.02, "gain": 0.35, "at": 0.04}
     ]}
   }
 }

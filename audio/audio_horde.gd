@@ -17,6 +17,8 @@ var _fallen: Dictionary = {}               # slot -> true: a body that has falle
 var _knocks: Dictionary = {}               # player slot -> the sim ticks its change knocks sounded on, the last window's worth
 var _halves: Array = []                    # this batch's flurry halves, {actor, source}, each used up by the light hit it belongs to
 var _guards: Array = []                    # this batch's guarding bruisers (their slots), each used up by the hit it met
+var _catches: Dictionary = {}              # slot -> the number of this batch's catch on a broken body, used up by its hit
+var _slammed: Array = []                   # this batch's slam landings (the bodies' slots): their craters wait for them
 
 
 func _init(p_cues) -> void:
@@ -29,6 +31,8 @@ func reset() -> void:
 	_knocks.clear()
 	_halves.clear()
 	_guards.clear()
+	_catches.clear()
+	_slammed.clear()
 
 
 func enabled() -> bool:
@@ -41,7 +45,13 @@ func enabled() -> bool:
 func begin(events: Array) -> void:
 	_halves.clear()
 	_guards.clear()
+	_catches.clear()
+	_slammed.clear()
 	for e in events:
+		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_slam":
+			_slammed.append(int(e.actor))
+		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_juggle":
+			_catches[int(e.actor)] = int(String(e.text))
 		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_guard":
 			_guards.append(int(e.actor))
 		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
@@ -81,6 +91,29 @@ func take_guard(victim: int):
 	return rule.layers[0] if rule.has("layers") else null
 
 
+## The juggle's climb (GD rulings-2026-12-20 section 2; behind horde.json juggle.enabled): a catch on a broken body is the fight's own hit, a step
+## higher and louder for each catch of the run, so the count can be heard. The body says horde_juggle with the catch's number, after its damage in
+## the same tick. The brawl asks here for each hit it makes: {gain_db, pitch} to add, or null. The data's `juggle` block says the step and where it stops.
+func take_climb(victim: int):
+	if not _catches.has(victim) or not cfg.has("juggle"):
+		return null
+	var J: Dictionary = cfg.juggle
+	var n: int = mini(int(_catches[victim]), int(J.most))
+	_catches.erase(victim)
+	return {"gain_db": float(J.db) * n, "pitch": pow(2.0, float(J.semitones) * n / 12.0)}
+
+
+## A slam digs a crater in the tick it lands, at the body, and its crash buries the slam's own sound (15 dB over it, measured). So for that
+## crater only: {gain_db, ticks} to turn it down and start it late, the body heard first and the ground after. {} for any other crater.
+func slam_crater(S: SimState, x: float) -> Dictionary:
+	if not cfg.has("juggle"):
+		return {}
+	for a in _slammed:
+		if a >= 0 and a < S.fighters.size() and absf(SimWrap.sdx(S.fighters[a].x, x)) < 100.0:
+			return {"gain_db": float(cfg.juggle.get("crater_db", 0.0)), "ticks": int(cfg.juggle.get("crater_ticks", 0))}
+	return {}
+
+
 ## A by-slot record after slots a and b change bodies.
 static func swap_slots(D: Dictionary, a: int, b: int) -> void:
 	var at_a = D.get(a)
@@ -98,7 +131,7 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	if not enabled():
 		return
 	var kind: String = String(e.kind)
-	if not kind.begins_with("horde_") or not cfg.cues.has(kind):
+	if not (kind.begins_with("horde_") or kind.begins_with("juggle_")) or not cfg.cues.has(kind):      # (juggle_*: SimJuggle's, a pack body's flight)
 		return
 	var a: int = int(e.actor)
 	var text: String = String(e.text)
