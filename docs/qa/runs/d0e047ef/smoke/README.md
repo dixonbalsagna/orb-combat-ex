@@ -10,6 +10,15 @@ QA, 2026-12-19, for the EP. Zip `orb-combat-ex-ORB-PRIVATE-windows-x86_64-d0e047
 - **Duel against the computer (Medium):** K.O. at T 301.
 - **Also:** Quit mid-match, second start (Easy read back), the speed dial's three steps, the log copy (no account name or user path): all fine.
 
+## Orb's LAN playtest, after this smoke
+
+As the EP reported it on 2026-12-20; QA did not see or measure it. Orb and Orb 2 played this copy over the network:
+
+- **Small planet:** a full match, no desync.
+- **Big planet: fault.** It hung at "getting ready". Netcode is on it.
+
+The verdict above is from before this. The smoke ran no LAN, so it could not have found the hang.
+
 ## The ground through a swing
 
 Looked at in a **web build of the same commit** in Orb's state (not the desktop program itself), with the flash-capture hook's two-player Pile-On scene (planet 7, sky noon, Reduce flashing on, seed 1): stills every second for 50 s, then every third tick through the first swing (wave 1's break, ticks 1720 to 1900).
@@ -21,4 +30,4 @@ Looked at in a **web build of the same commit** in Orb's state (not the desktop 
 ## Not covered
 
 - **Frame times: invalid tonight.** The PC was at 100% CPU with ten other Godot processes, so no timing figure is reported, the half-second spike included. Re-read it on a quiet machine.
-- One scene, one seed, one planet; only the first swing was stepped finely (3 ticks apart, so a one-frame flicker could be missed). Beam scars (no beam was fired), a heavy blow's cracks up close, the duel's ground (headless only), Reduce flashing off, sound, a real pad, LAN.
+- One scene, one seed, one planet; only the first swing was stepped finely (3 ticks apart, so a one-frame flicker could be missed). Beam scars (no beam was fired), a heavy blow's cracks up close, the duel's ground (headless only), Reduce flashing off, sound, a real pad, LAN (Orb's playtest is above).
