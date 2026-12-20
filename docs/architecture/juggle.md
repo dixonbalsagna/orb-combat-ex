@@ -45,7 +45,7 @@ The view gets cues: `juggle_send`, `juggle_rebound` (`face`, `slope` or `stop`),
 
 rot and spin are Animation's. Nothing in gameplay reads them, and they aren't in the gameplay hash.
 
-- Each send sets `f.spin`: the way the body flies times `SPIN_LO` (8) to `SPIN_HI` (16) radians a second, by its speed up to `SPIN_AT` (1,800). That's a launch's 8 to 16, by speed instead of a draw.
+- Each send sets `f.spin`: the way the body flies times `SPIN_LO` (8) to `SPIN_HI` (16) radians a second, by its speed up to `SPIN_AT` (400, about the top of the juggle's sends: Combat's 150 to 400). That's a launch's 8 to 16, by speed instead of a draw.
 - In the air and in a slam, rot turns by spin (`SimFighter.spin`, `SPIN_AIR`). With World's contact model on, spin also halves every `K_HALF`.
 - A rebound turns the tumble back at `reboundKeep`.
 - A plain stop, a landing and the slam's impact end it.
@@ -76,6 +76,7 @@ The line, the row and the least slope are `ricochet.json`'s: `line` 1,500, `maxI
   - The line is the arc's real speed, not its paced speed.
   - A barred landmark (RL-243) is passed, as a launch passes it.
 - **A roof.** A body coming down onto a roof lands on it.
+- **The ground before a face.** A tick's path that dips under the ground just as it reaches a face lands at the face's foot, on the ground there. It never ends a tick under its floor (Animation's find, 2026-12-21).
 - **A slope.** Ground sloped `minSlope` or more under a body coming down below the line rebounds it, mirrored about the ground's normal at `reboundKeep`. Flatter ground, a roof or the water is a landing.
 
 A rebound isn't a blow. A send starts the row again.

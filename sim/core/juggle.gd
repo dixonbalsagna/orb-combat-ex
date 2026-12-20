@@ -35,7 +35,7 @@ const LAND_EPS: float = 2.0   # units: a descending arc this near its surface la
 const MARCH_MAX: int = 600     # the landing's read: at most this many real ticks (10 s) of arc
 const SPIN_LO: float = 8.0      # radians a second: a send's tumble, for a pop ...
 const SPIN_HI: float = 16.0     # ... up to this at SPIN_AT (a launch's 8 to 16, with no draw)
-const SPIN_AT: float = 1800.0   # units a second: a heavy's send
+const SPIN_AT: float = 400.0    # units a second: about the top of the juggle's sends (Combat's 150 to 400, docs/combat/pending/pile-sends), so a light and a heavy tumble apart
 const HASHED: Array = ["phase", "x0", "y0", "z0", "vx", "vy", "vz", "tau", "k", "g", "left", "sends", "lands", "landT", "rebounds", "bounce", "way", "byKeys"]
 
 static var steps: int = 0   # bodies stepped here, for tools; never a sim input
@@ -272,6 +272,10 @@ static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float
 	f.z = float(hr.z) if S.depthOn else f.z
 	if String(hr.face) == "top":
 		_land(S, f, j, f.x, f.y, f.z, vxh)   # down onto a roof
+		return true
+	var sfc: float = _surface(S, f.x, f.y, f.z)
+	if f.y < sfc:   # the ground came first, before the face: it lands at the face's foot, never a tick under its floor (Animation's find, 2026-12-21)
+		_land(S, f, j, f.x, sfc, f.z, vxh)
 		return true
 	var sp: float = sqrt(vxh * vxh + vyh * vyh + vzh * vzh)
 	var nxh: float = float(hr.get("nx", 0.0))

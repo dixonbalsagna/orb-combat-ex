@@ -1,0 +1,63 @@
+diff --git a/sim/core/juggle.gd b/sim/core/juggle.gd
+--- a/sim/core/juggle.gd
++++ b/sim/core/juggle.gd
+@@ -35,7 +35,7 @@
+ const MARCH_MAX: int = 600     # the landing's read: at most this many real ticks (10 s) of arc
+ const SPIN_LO: float = 8.0      # radians a second: a send's tumble, for a pop ...
+ const SPIN_HI: float = 16.0     # ... up to this at SPIN_AT (a launch's 8 to 16, with no draw)
+-const SPIN_AT: float = 1800.0   # units a second: a heavy's send
++const SPIN_AT: float = 400.0    # units a second: about the top of the juggle's sends (Combat's 150 to 400, docs/combat/pending/pile-sends), so a light and a heavy tumble apart
+ const HASHED: Array = ["phase", "x0", "y0", "z0", "vx", "vy", "vz", "tau", "k", "g", "left", "sends", "lands", "landT", "rebounds", "bounce", "way", "byKeys"]
+ 
+ static var steps: int = 0   # bodies stepped here, for tools; never a sim input
+@@ -273,6 +273,10 @@
+ 	if String(hr.face) == "top":
+ 		_land(S, f, j, f.x, f.y, f.z, vxh)   # down onto a roof
+ 		return true
++	var sfc: float = _surface(S, f.x, f.y, f.z)
++	if f.y < sfc:   # the ground came first, before the face: it lands at the face's foot, never a tick under its floor (Animation's find, 2026-12-21)
++		_land(S, f, j, f.x, sfc, f.z, vxh)
++		return true
+ 	var sp: float = sqrt(vxh * vxh + vyh * vyh + vzh * vzh)
+ 	var nxh: float = float(hr.get("nx", 0.0))
+ 	var nzh: float = float(hr.get("nz", 0.0))
+diff --git a/sim/core/tools/juggle_check.gd b/sim/core/tools/juggle_check.gd
+--- a/sim/core/tools/juggle_check.gd
++++ b/sim/core/tools/juggle_check.gd
+@@ -198,6 +198,16 @@
+ 		if f.jug.vx == 0.0:
+ 			break
+ 	ok(f.jug.vx == 0.0 and f.jug.rebounds == SimJuggle._ricRow(), "at or above the line: a plain stop (vx %.1f, rebounds %d)" % [f.jug.vx, f.jug.rebounds])
++	# the ground before the face: a steep descent that dips under the ground in the tick it reaches a face (Animation's find, 2026-12-21)
++	var rx: float = float(WorldLanes.body()[0])
++	var x0: float = SimWrap.wrap(face - rx - 20.0)
++	var f3 = _body(S, x0, SimJuggle._surface(S, x0, base + 3000.0, b.z) + 6.0, b.z)
++	SimJuggle.send(S, f3, 1500.0, -900.0)
++	f3.jug.k = 1.0   # at real pace, so the tick's step reaches the face
++	f3.jug.left = 40
++	SimJuggle.step(S, f3, SimConst.DT)
++	var s3: float = SimJuggle._surface(S, f3.x, f3.y, f3.z)
++	ok(f3.y >= s3 - 1.0e-6 and SimWrap.sdx(f3.x, b.x) >= b.w * 0.5, "a body that dips under the ground as it reaches a face lands at the face's foot, never under its floor (%.2f under, phase %d)" % [maxf(0.0, s3 - f3.y), f3.jug.phase])
+ 	# down onto the roof
+ 	f = _body(S, b.x, base + hgt + 150.0, b.z)
+ 	SimJuggle.send(S, f, 0.0, 50.0)
+diff --git a/docs/architecture/juggle.md b/docs/architecture/juggle.md
+--- a/docs/architecture/juggle.md
++++ b/docs/architecture/juggle.md
+@@ -45,7 +45,7 @@
+ 
+ rot and spin are Animation's. Nothing in gameplay reads them, and they aren't in the gameplay hash.
+ 
+-- Each send sets `f.spin`: the way the body flies times `SPIN_LO` (8) to `SPIN_HI` (16) radians a second, by its speed up to `SPIN_AT` (1,800). That's a launch's 8 to 16, by speed instead of a draw.
++- Each send sets `f.spin`: the way the body flies times `SPIN_LO` (8) to `SPIN_HI` (16) radians a second, by its speed up to `SPIN_AT` (400, about the top of the juggle's sends: Combat's 150 to 400). That's a launch's 8 to 16, by speed instead of a draw.
+ - In the air and in a slam, rot turns by spin (`SimFighter.spin`, `SPIN_AIR`). With World's contact model on, spin also halves every `K_HALF`.
+ - A rebound turns the tumble back at `reboundKeep`.
+ - A plain stop, a landing and the slam's impact end it.
+@@ -76,6 +76,7 @@
+   - The line is the arc's real speed, not its paced speed.
+   - A barred landmark (RL-243) is passed, as a launch passes it.
+ - **A roof.** A body coming down onto a roof lands on it.
++- **The ground before a face.** A tick's path that dips under the ground just as it reaches a face lands at the face's foot, on the ground there. It never ends a tick under its floor (Animation's find, 2026-12-21).
+ - **A slope.** Ground sloped `minSlope` or more under a body coming down below the line rebounds it, mirrored about the ground's normal at `reboundKeep`. Flatter ground, a roof or the water is a landing.
+ 
+ A rebound isn't a blow. A send starts the row again.

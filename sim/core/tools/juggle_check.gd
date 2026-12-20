@@ -198,6 +198,16 @@ func _walls() -> void:
 		if f.jug.vx == 0.0:
 			break
 	ok(f.jug.vx == 0.0 and f.jug.rebounds == SimJuggle._ricRow(), "at or above the line: a plain stop (vx %.1f, rebounds %d)" % [f.jug.vx, f.jug.rebounds])
+	# the ground before the face: a steep descent that dips under the ground in the tick it reaches a face (Animation's find, 2026-12-21)
+	var rx: float = float(WorldLanes.body()[0])
+	var x0: float = SimWrap.wrap(face - rx - 20.0)
+	var f3 = _body(S, x0, SimJuggle._surface(S, x0, base + 3000.0, b.z) + 6.0, b.z)
+	SimJuggle.send(S, f3, 1500.0, -900.0)
+	f3.jug.k = 1.0   # at real pace, so the tick's step reaches the face
+	f3.jug.left = 40
+	SimJuggle.step(S, f3, SimConst.DT)
+	var s3: float = SimJuggle._surface(S, f3.x, f3.y, f3.z)
+	ok(f3.y >= s3 - 1.0e-6 and SimWrap.sdx(f3.x, b.x) >= b.w * 0.5, "a body that dips under the ground as it reaches a face lands at the face's foot, never under its floor (%.2f under, phase %d)" % [maxf(0.0, s3 - f3.y), f3.jug.phase])
 	# down onto the roof
 	f = _body(S, b.x, base + hgt + 150.0, b.z)
 	SimJuggle.send(S, f, 0.0, 50.0)
