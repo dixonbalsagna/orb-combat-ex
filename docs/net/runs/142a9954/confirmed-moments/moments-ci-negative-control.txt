@@ -1,0 +1,12 @@
+Orb Combat EX confirmed moments check   Godot 4.7.2-stable (official)   Pile-On, juggle on   600 ticks   delay 2   profiles lan, p120, far   NEGATIVE CONTROL
+kept: cues horde_down, horde_wind, horde_break, horde_slam, horde_fall, beam_clash_end, events tier_up
+seed 1  straight: 35 ticks kept a cue, final 28f2da5fef36
+seed 1  lan   ok: rollbacks 0, ticks run again 0; ghosts 0 (with a cue 0): first runs the game drew that the final run took back; final ticks behind the picture 0.0 a frame (max 0); keep 15.4 us a run (max 125), 1200 runs
+seed 1  p120  ok: rollbacks 423, ticks run again 923; ghosts 7 (with a cue 6): first runs the game drew that the final run took back; final ticks behind the picture 2.0 a frame (max 4); keep 16.0 us a run (max 142), 2123 runs
+  control caught: peer 0: tick 164's moments differ from the straight run: {"t":164,"fights":[{"fight":0,"cues":[{"type":"cue","tick":164,"actor":9.0,"kind":"horde_break","text":"light","source":"fodder"}],"seats":[[0,0,1600.0,1600.0],[0,0,1600.0,1600.0]],"clash":[],"slams":{}}]}, not {"t":164,"fights":[{"fight":0,"cues":[],"seats":[[0,0,1600.0,1600.0],[0,0,1600.0,1600.0]],"clash":[],"slams":{}}]}
+seed 1  far   ok: rollbacks 361, ticks run again 3737; ghosts 29 (with a cue 15): first runs the game drew that the final run took back; final ticks behind the picture 10.0 a frame (max 14); keep 17.7 us a run (max 1085), 4937 runs
+  control caught: peer 0: tick 148's moments differ from the straight run: {"t":148,"fights":[{"fight":0,"cues":[{"type":"cue","tick":148,"actor":9.0,"kind":"horde_break","text":"heavy","source":"fodder"}],"seats":[[0,0,1600.0,1600.0],[0,0,1600.0,1600.0]],"clash":[],"slams":{}}]}, not {"t":148,"fights":[{"fight":0,"cues":[],"seats":[[0,0,1600.0,1600.0],[0,0,1600.0,1600.0]],"clash":[],"slams":{}}]}
+straight runs kept: {"horde_break":11,"horde_fall":9,"horde_slam":6,"horde_wind":15}
+negative control: caught 2, missed 0
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

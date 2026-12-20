@@ -25,6 +25,7 @@ extends RefCounted
 ## slot's peer is gone: its missing inputs below T become the ones the ticks ran with.
 ## The session reads no clock (the determinism lint's rule for sim code holds here too); a profiling host sets `clock`.
 
+const KEEP_CAP: int = 600    # finalKept holds at most this many ticks (10 s) for a game that takes none
 const NEUTRAL: int = 127 | (127 << 8)   # SimIntent.pack of a cleared intent: the stick centred, every flag off
 ## The edge fields of a packed intent (SimIntent.pack's layout): upgrade, special, guardPress, dodge, powerPress, powerTap,
 ## light, heavy, sig, context, transform, the legacy pressed stance, escape and waited. A prediction clears them.
@@ -47,6 +48,9 @@ var maxAhead: int = 20        # ticks the session may run past the confirmed fro
 var presentOut: bool = false  # a game is drawing this session: it drains each new tick's feed and fx itself (NetLan)
 var verify: bool = false      # save before every tick and report every confirmed tick's state (the test harness)
 var onConfirmed: Callable     # (tick: int, state: SimState or null, out: String) -> void: the state after `tick` ticks once final
+var keepFn: Callable          # (S, t) -> Variant: what to keep of tick t, read after its every run (a re-run's replaces the one before), handed
+                              # over in order as t becomes final: takeKept. A read: it must write nothing in S (NetMoments.keep, the partner inset's)
+var keepFirstOnly: bool = false   # tests only (moments_check's negative control): keep a tick's first run, as the game drew it, and not its re-runs'
 var clock: Callable           # () -> int microseconds, for profiling only; unset in a game
 var afterRestore: Callable    # tests only (the check's negative control): (S) -> void, called after every restore
 var rollbackOn: bool = true   # tests only: false ignores late inputs that contradict a prediction (the negative control)
@@ -108,6 +112,8 @@ var usedW: Array = []         # per slot: tick -> the second word the tick last 
 var wordsLost: bool = false   # tests only: words received are dropped (word_check's negative control)
 var wordRollback: bool = true # tests only: false ignores a late word that contradicts a prediction when the first word agrees
 var outLog: Dictionary = {}   # tick -> digest of the feed and fx the tick last produced (NetSession.outDigest)
+var kept: Dictionary = {}     # tick -> what keepFn kept of its last run, until the tick is final
+var finalKept: Array = []     # what keepFn kept of the ticks that became final, oldest first, until takeKept; the newest KEEP_CAP
 var snaps: Dictionary = {}    # boundary -> NetSnapshot of the state before that tick
 var lastSaved: int = -1       # the newest boundary in snaps
 var pool := NetSnapshot.Pool.new()
@@ -418,6 +424,8 @@ func _run(t: int) -> void:
 		overAt = t + 1   # (a re-run from after the end keeps it)
 	if onConfirmed.is_valid():
 		outLog[t] = outDigest(S)
+	if keepFn.is_valid() and not (keepFirstOnly and kept.has(t)):
+		kept[t] = keepFn.call(S, t)   # before the tick's events are dropped below; a re-run's record replaces the run before's
 	if not (presentOut and t == frame):   # a game's new tick keeps every fight's feed and fx for the game to draw (the other fight's too: docs/architecture/cross-fights.md); a re-run's are dropped, as the first run's were drawn
 		S.out.feed.clear()
 		S.out.fx.clear()
@@ -507,6 +515,11 @@ func _confirm() -> void:
 			var st: SimState = S if b == frame else (snaps[b].root if snaps.has(b) else null)
 			onConfirmed.call(b, st, outLog.get(b - 1, ""))
 		outLog.erase(b - 1)
+		if kept.has(b - 1):
+			finalKept.append(kept[b - 1])
+			kept.erase(b - 1)
+			if finalKept.size() > KEEP_CAP:
+				finalKept.pop_front()
 		for k in range(players):
 			used[k].erase(b - 1)
 			usedW[k].erase(b - 1)
@@ -673,6 +686,14 @@ func confirmedLog(upto: int) -> Array:
 				last = p
 				lastW = w
 	return out
+
+
+## What keepFn kept of the ticks that became final since the last call, oldest first: each tick once, from the run that stands, so
+## nothing in it was only predicted (docs/net/confirmed-moments.md).
+func takeKept() -> Array:
+	var a: Array = finalKept
+	finalKept = []
+	return a
 
 
 ## Free the saves and the pool (their objects can point at each other).

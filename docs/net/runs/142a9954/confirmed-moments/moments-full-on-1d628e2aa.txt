@@ -1,0 +1,16 @@
+Orb Combat EX confirmed moments check   Godot 4.7.2-stable (official)   Pile-On, juggle on   900 ticks   delay 2   profiles lan, p80j, p120, far
+kept: cues horde_down, horde_wind, horde_break, horde_slam, horde_fall, beam_clash_end, events tier_up
+seed 1  straight: 55 ticks kept a cue, final dba4be78b416
+seed 1  lan   ok: rollbacks 0, ticks run again 0; ghosts 0 (with a cue 0): first runs the game drew that the final run took back; final ticks behind the picture 0.0 a frame (max 0); keep 15.4 us a run (max 61), 1800 runs
+seed 1  p80j  ok: rollbacks 624, ticks run again 679; ghosts 1 (with a cue 1): first runs the game drew that the final run took back; final ticks behind the picture 0.9 a frame (max 3); keep 15.0 us a run (max 193), 2479 runs
+seed 1  p120  ok: rollbacks 637, ticks run again 1401; ghosts 12 (with a cue 9): first runs the game drew that the final run took back; final ticks behind the picture 2.0 a frame (max 4); keep 15.3 us a run (max 264), 3201 runs
+seed 1  far   ok: rollbacks 549, ticks run again 5731; ghosts 73 (with a cue 23): first runs the game drew that the final run took back; final ticks behind the picture 10.1 a frame (max 14); keep 15.4 us a run (max 277), 7531 runs
+seed 2  straight: 62 ticks kept a cue, final bdecf59b364b
+seed 2  lan   ok: rollbacks 0, ticks run again 0; ghosts 0 (with a cue 0): first runs the game drew that the final run took back; final ticks behind the picture 0.0 a frame (max 0); keep 16.0 us a run (max 164), 1800 runs
+seed 2  p80j  ok: rollbacks 651, ticks run again 725; ghosts 3 (with a cue 2): first runs the game drew that the final run took back; final ticks behind the picture 0.9 a frame (max 3); keep 15.6 us a run (max 164), 2525 runs
+seed 2  p120  ok: rollbacks 700, ticks run again 1495; ghosts 7 (with a cue 6): first runs the game drew that the final run took back; final ticks behind the picture 2.0 a frame (max 4); keep 15.9 us a run (max 102), 3295 runs
+seed 2  far   ok: rollbacks 596, ticks run again 6168; ghosts 49 (with a cue 25): first runs the game drew that the final run took back; final ticks behind the picture 10.0 a frame (max 14); keep 16.6 us a run (max 218), 7968 runs
+straight runs kept: {"horde_break":33,"horde_fall":35,"horde_slam":18,"horde_wind":50}
+PASS
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -293,8 +293,15 @@ static func moveHub(hub, from: int, to: int) -> void:
 	hub.claimed[from] = false
 
 
+## The partner inset's moments (net/moments.gd; Game Design's rulings-2026-12-20 section 8): what NetMoments.keep kept of each tick that became
+## final since the last call, oldest first, so a moment the game drew on a guess that a late input took back never comes out; [] with no match.
+func moments() -> Array:
+	return net.session.takeKept() if net != null and net.session != null else []
+
+
 ## What the session needs from here, set as it starts.
 func setUp(sess: NetSession) -> void:
+	sess.keepFn = NetMoments.keep   # each tick's moments, as the tick finally ran (moments)
 	if quietBefore:
 		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
 	sess.presentOut = keepOut

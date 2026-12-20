@@ -1,0 +1,11 @@
+Orb Combat EX rollback check   Godot 4.7.2-stable (official)   setup pileon   600 ticks   delay 2   hash every 1   verify mode
+trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, plain fight true, craters only cut true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On: horde true, kept target true, roof send true, pack landing true, fall flight true, far flat out true, entrance eased over 8 ticks, rest swing true, rear third true, tips true, rest lens true, down grace true
+calm turn: the director's, switched on in this process
+seed 1  delay 2  straight: 0 exchanges, 600 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes  1200  outs  1200  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/1200  a flying body crossed 0 and 0 rollbacks, 0 and 0 restored an eased entrance  
+  ok   p120    delay 2  hashes  1200  outs  1200  rollbacks   423  resim    923  max depth  4  stalls    0  lost   35/1204  a flying body crossed 137 and 124 rollbacks, 51 and 48 restored an eased entrance  
+objects alive before 1753, after 1786
+trial events in the straight runs: 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 15 ballistic shots, 50 kept-target changes {"escape":3,"fall":26,"point":9,"press":12}, 2 roof sends (2 into a house), 18 landings of felled bodies, 11 flew on outside their places, 0 ticks of a body circling beyond farBh, 159 ticks of an eased entrance
+PASS  2 sessions, 2400 confirmed-tick hash comparisons, 0 failure(s)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

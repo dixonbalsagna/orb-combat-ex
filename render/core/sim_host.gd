@@ -293,6 +293,12 @@ func alpha() -> float:
 	return clampf(acc / SimConst.DT, 0.0, 1.0)
 
 
+## Netcode's confirmed moments (net/moments.gd; the partner inset's, Game Design's rulings-2026-12-20 section 8): in a network match, the
+## records of the ticks that became final since the last call, oldest first; [] off the network, where every tick is final and S is read as it is.
+func net_moments() -> Array:
+	return lan.moments() if lan != null else []
+
+
 ## The intro record for the game's own next match on this seed (docs/architecture/dynamic-intros.md sections 14 and
 ## 16): a composed opening, with what the session remembers of the pair that will fight (the setup's slots, or the
 ## roster's first two). `take` is how many matches the pair has already played on this seed (left out at 0): the sim

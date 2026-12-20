@@ -1,0 +1,10 @@
+Orb Combat EX confirmed moments check   Godot 4.7.2-stable (official)   Pile-On, juggle on   600 ticks   delay 2   profiles lan, p120, far
+kept: cues horde_down, horde_wind, horde_break, horde_slam, horde_fall, beam_clash_end, events tier_up
+seed 1  straight: 35 ticks kept a cue, final 28f2da5fef36
+seed 1  lan   ok: rollbacks 0, ticks run again 0; ghosts 0 (with a cue 0): first runs the game drew that the final run took back; final ticks behind the picture 0.0 a frame (max 0); keep 16.6 us a run (max 133), 1200 runs
+seed 1  p120  ok: rollbacks 423, ticks run again 923; ghosts 7 (with a cue 6): first runs the game drew that the final run took back; final ticks behind the picture 2.0 a frame (max 4); keep 15.5 us a run (max 286), 2123 runs
+seed 1  far   ok: rollbacks 361, ticks run again 3737; ghosts 29 (with a cue 15): first runs the game drew that the final run took back; final ticks behind the picture 10.0 a frame (max 14); keep 16.2 us a run (max 964), 4937 runs
+straight runs kept: {"horde_break":11,"horde_fall":9,"horde_slam":6,"horde_wind":15}
+PASS
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

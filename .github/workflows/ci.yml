@@ -1309,9 +1309,9 @@ jobs:
   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
   # net-2 is three jobs since 2026-11-22 (net-2, net-3, net-4): on GW1b the one job needed about 57 minutes against its 45 (run 45053322332: cancelled in the kick check after 40 minutes of the first 14 steps; the last green run took 25).
   net-2:
-    name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2)
+    name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2, confirmed moments)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 9.8 on run 45069273235 (second word pair, right stick, two-PC pair); with the rollback sim AI, depth and planet2 pairs from net (9.1 there) about 19
+    timeout-minutes: 45   # budget 30 min; measured 9.8 on run 45069273235 (second word pair, right stick, two-PC pair); with the rollback sim AI, depth and planet2 pairs from net (9.1 there) about 19; with the confirmed moments pair (73 and 116 s on a busy PC, 2026-12-20) about 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1343,6 +1343,11 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, planet2 setup, negative control (a wrong restore and a missed rollback must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
+      # The partner inset's confirmed moments (docs/net/confirmed-moments.md): what a network match hands the render is each tick as it finally ran
+      - name: Confirmed moments check (every final tick handed over once and equal to a straight run, never a guess a rollback took back)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
+      - name: Confirmed moments check, negative control (keeping the first runs must be caught)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
 
   net-3:
     name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
