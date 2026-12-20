@@ -1,0 +1,138 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 2c6ea1533..1172788d0 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -700,6 +700,13 @@ static func _sendSpeed(bh: float, rise: float) -> float:
+ 	return sqrt(bh * DirBands.BH * g / maxf(0.05, SimDetMath.sin(2.0 * rise * SimMathx.PI / 180.0)))
+ 
+ 
++## Section 2's ceiling (Camera's read: juggles carried the fight high): juggle.ceilingBh above where the body broke or last touched the ground.
++## At or over it, a send keeps its speed and goes level along its line, an up strike's too. No ceilingBh in the data: none.
++static func _overCeiling(M) -> bool:
++	var cb: float = float(_jc().get("ceilingBh", -1.0))
++	return cb >= 0.0 and M.y >= float(_tg(M, T_JY)) + cb * DirBands.BH
++
++
+ ## A send's velocity: speed v at a rise of `rise` degrees, away from A along the line (way hx).
+ static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
+ 	var a: float = rise * SimMathx.PI / 180.0
+@@ -726,6 +733,8 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1) -> void:
+ 	var s: int = S.fighters.find(A)
+ 	_ts(M, T_J0, S.tick + 1)
+ 	_ts(M, T_JA, s + 1)
++	_ts(M, T_JY, int(round(M.y)))   # the ceiling's base: where it broke
++	_ts(M, T_JL, 0)
+ 	var hx: float = SimMathx.jsign(SimWrap.sdx(A.x, M.x)) if SimWrap.sdx(A.x, M.x) != 0.0 else SimMathx.jsign(A.face)
+ 	var rise: float = 0.0
+ 	var rising: bool = kd - 1 == SimStrikeRead.UP   # a rising blow (s05): an up strike, or the planner's uppercut; a plain send's arc isn't one
+@@ -819,6 +828,8 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
+ 		way = "along"
+ 	else:
+ 		v = _sendV(sp, rise, hx)
++	if _overCeiling(M):
++		v = _sendV(sp, 0.0, SimMathx.jsign(v[0]) if v[0] != 0.0 else hx)   # over its ceiling: the speed kept, turned level along its line
+ 	SimJuggle.send(S, M, v[0], v[1])
+ 	_ts(M, T_JH, n + 1)
+ 	_ts(M, T_JS, S.tick + 1)
+@@ -835,6 +846,9 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
+ static func _jugTick(S: SimState, k: int) -> void:
+ 	var f = S.fighters[k]
+ 	var c: Dictionary = _jc()
++	if f.jug != null and int(f.jug.lands) != _tg(f, T_JL):
++		_ts(f, T_JL, int(f.jug.lands))
++		_ts(f, T_JY, int(round(f.y)))   # it touched the ground (a landing, a bounce, a hop's start): the ceiling's base moves there
+ 	var sb: int = _tg(f, T_JSB)
+ 	if sb != 0:
+ 		if f.jug != null and int(f.jug.phase) == SimJuggle.SLAMMED:
+@@ -1469,6 +1483,9 @@ const T_CK: int = 55     # ... 1 the right stick's strike, 2 B
+ const T_CD: int = 56     # ... the stick's direction at the press, plus 1
+ const T_CL: int = 57     # ... the blow in hand's level plus 1: set at the release, read and cleared at its contact
+ const T_CN: int = 58
++const T_JY: int = 58     # on a broken body (section 2's ceiling): where it broke or last touched the ground, its height in whole units
++const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so a new one moves the ceiling's base
++const T_YN: int = 60
+ const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down"]
+ const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
+ 
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index b8ee8e683..0040669f1 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -36,11 +36,13 @@ extends SceneTree
+ ## T44 (section 5, charge.enabled): off, B is thrown at its press; on, B and the stick's strike are held and thrown at their release, their
+ ## level by the ladder (12, 28 and 46 live ticks), the fight's price paid then, the worth by level (6, 9, 12; a tap 6, a quick strike 2.5); a pack
+ ## blow that lands spoils a hold at no cost; a heavy break launches at plannerShare by level.
++## T45 (section 2's ceiling): a broken body's sends rise only under juggle.ceilingBh above where it broke or last touched the ground; at or over it
++## a send keeps its speed and goes level, an up strike's too. Staged, and QA's read on two seeded two-seat runs: sends that rise from over it, 0.
+ ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
+ ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -7222,3 +7224,62 @@ func _t44() -> void:
+ 		"T44 a two-seat run (seed 5, 40 s, charge and juggle on): %s; open at the end %d; every hold released or spoiled" % [str(n), open])
+ 	SimCore.dispose(S)
+ 	DirHorde.setChargeForce(-1)
++
++
++
++func _t45() -> void:
++	print("-- T45: the juggle's ceiling (rulings-2026-12-20 section 2)")
++	var c: Dictionary = SimHorde.data().juggle
++	var cb: float = float(c.ceilingBh) * DirBands.BH
++	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
++	var A = S.fighters[0]
++	var M = S.fighters[SimHorde.seats]
++	M.y = SimFighter.floorFor(S, M, M.x, M.z) + 12.0 * DirBands.BH
++	DirHorde._break(S, A, M, 1, 0)
++	var base: float = float(DirHorde._tg(M, DirHorde.T_JY))
++	var got: Array = []
++	for row in [[0.0, 0], [1.5, 0], [1.5, SimStrikeRead.UP + 1]]:
++		M.y = base + float(row[0]) * DirBands.BH
++		var n: int = DirHorde._tg(M, DirHorde.T_JH)
++		DirHorde._jugHit(S, A, M, 1, int(row[1]))
++		var t: Dictionary = c.send.light
++		var want: float = DirHorde._sendSpeed(float(t.bh) * pow(float(c.rehitMul), float(n)), float(t.riseDeg))
++		got.append([M.jug.vy, SimDetMath.hypot(M.jug.vx, M.jug.vy), want])
++	var under: bool = float(got[0][0]) > 0.0
++	var level: bool = absf(float(got[1][0])) < 1e-6 and absf(float(got[1][1]) - float(got[1][2])) < 0.5
++	var upLevel: bool = absf(float(got[2][0])) < 1e-6 and absf(float(got[2][1]) - float(got[2][2])) < 0.5
++	ok(under and level and upLevel,
++		"T45 staged (ceiling %.0f units over its base): under it a plain catch rises (vy %.1f); 1.5 bh over it a plain catch goes level (vy %.1f) at its speed (%.1f of %.1f), and an up strike too (vy %.1f, %.1f of %.1f)" % [cb, float(got[0][0]), float(got[1][0]), float(got[1][1]), float(got[1][2]), float(got[2][0]), float(got[2][1]), float(got[2][2])])
++	SimCore.dispose(S)
++	for sd in [5, 9]:
++		var su: Dictionary = PLAYS.duplicate(true)
++		su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
++		S = SimCore.createSim()
++		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
++		var mem: Dictionary = {}
++		var n2: Dictionary = {"sends": 0, "over": 0, "overRising": 0}
++		var top: float = 0.0
++		for t in range(3600):
++			if S.horde.over != 0:
++				break
++			for q in range(2):
++				S.fighters[q].hp = S.fighters[q].maxhp
++				S.fighters[q].ki = 100.0
++			SimCore.step(S, [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null])
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_juggle":
++					var B = S.fighters[int(e.actor)]
++					n2.sends += 1
++					if B.y >= float(DirHorde._tg(B, DirHorde.T_JY)) + cb - 0.5:
++						n2.over += 1
++						if B.jug != null and float(B.jug.vy) > 1e-6:
++							n2.overRising += 1
++			for k in range(SimHorde.seats, S.fighters.size()):
++				var f = S.fighters[k]
++				if DirHorde.broken(f) and f.jug != null:
++					top = maxf(top, (f.y - float(DirHorde._tg(f, DirHorde.T_JY))) / DirBands.BH)
++			S.out.fx.clear()
++			S.out.feed.clear()
++		ok(int(n2.sends) > 20 and int(n2.overRising) == 0,
++			"T45 seed %d (QA's read): %d catches, %d made at or over the ceiling, of which rising %d (0); the highest a juggled body rose over its base, %.2f bh" % [sd, int(n2.sends), int(n2.over), int(n2.overRising), top])
++		SimCore.dispose(S)

@@ -1,0 +1,12 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index fcc3f9453..50dbe00f1 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -357,6 +357,7 @@
+         "rehitMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+         "capBlows": { "type": "integer", "minimum": 1 },
+         "capTicks": { "type": "integer", "minimum": 1 },
++        "ceilingBh": { "type": "number", "minimum": 0, "maximum": 20 },
+         "bounceBh": { "type": "number", "minimum": 0 },
+         "ground": {
+           "type": "object",

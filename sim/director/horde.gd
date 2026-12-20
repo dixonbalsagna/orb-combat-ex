@@ -163,6 +163,8 @@ static func tick(S: SimState, dt: float) -> void:
 				h.dg = f.act.dodgeTick
 			if holdOn():
 				_holdStep(S, f, dt)   # hold to go (the target spec's step 5): the held press's count, its take, its flight
+			if chargeOn() and _tg(f, T_CH) != 0:
+				_chargeTick(S, f, dt)   # section 5: a held B or stick strike climbs the ladder, and goes at its release
 			if h.at != 0 and (h.t > 0 or f.rush != null) and (f.input.dodge or f.input.guardPress):
 				h.at = 0   # the player's own lunge, called off by a dodge or a guard press: at once, at no cost
 				h.buf = 0
@@ -408,8 +410,9 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 ## It offers what a fight's launch is offered, a building in the blow's cone among it (BUILDING SMASH: through it and on, by World's
 ## flight; the world's rule for who is inside), and never the knock-back: a fall is a send. The stick plays no part (no tilt). The force
 ## is the knock-out fallback's, as the draft's plain launch had it. Its draws are keyed on the run's falls, never the match's stream (G5).
-static func _send(S: SimState, A, M) -> Dictionary:
-	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+static func _send(S: SimState, A, M, share: float = 1.0) -> Dictionary:
+	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback") * share   # (share: a heavy break's, section 5; a fall's is whole)
+	sendForceForTests = force
 	var seat: bool = roofOn() and A != null and A.hd != null and A.hd.kind == 0
 	var ready: bool = seat and _roofReady(S, A)
 	var roof: bool = ready or (seat and roofWhyForTests)   # a seat's felling send may go down into a roof, one every roof.rationTicks (roofWhyForTests: a closed ration's fall reads its reason, offering nothing)
@@ -538,6 +541,93 @@ static func setToughForce(v: int) -> void:
 	_toughForce = v
 
 
+static var _chargeForce: int = -1   # tools: -1 the data's switch (horde.json charge.enabled), 0 off, 1 on
+static var sendForceForTests: float = 0.0   # tools: the last felling or breaking send's force (read only by horde_check T44)
+
+
+## Section 5: a held B and a held right-stick strike climb the fight's one ladder in Pile-On (DirBeamMove's strike stages: its count, its
+## flash, its prices), and the level sets the blow's worth and its send (horde.json charge; off on main). Off, a press throws at once, as today.
+static func chargeOn() -> bool:
+	return bool(_c().get("charge", {}).get("enabled", false)) if _chargeForce < 0 else _chargeForce == 1
+
+
+static func setChargeForce(v: int) -> void:
+	_chargeForce = v
+
+
+## A press that holds (B, or the stick's strike, from a free seat with no blow in hand): its count is taken now, and nothing is thrown yet.
+## Cue horde_charge "start", source "B" or "stick".
+static func _chargeStart(S: SimState, A, big: bool) -> void:
+	_ts(A, T_CH, DirBrawl._now(S) + 1)
+	_ts(A, T_CK, 2 if big else 1)
+	_ts(A, T_CD, (int(A.input.rsDir) if A.input != null else 0) + 1)
+	if big:
+		DirBeamMove.strikeBegan(S, A)   # (the stick's own request took its count: DirStick._go)
+	SimFx.cue(S, A, "horde_charge", "start", "B" if big else "stick")
+
+
+## Each tick of a hold: held, it climbs the ladder (DirBeamMove.strikeHolding: the stage cues, stick_stage, are the flash, as in a fight); let go,
+## it's thrown (_chargeRelease). A seat that can't act any more (down, stunned, taken) loses it, at no cost.
+static func _chargeTick(S: SimState, A, dt: float) -> void:
+	var i = A.input
+	if A.out or A.hd.phase == 7 or A.state != "free" or A.stunTicks > 0:
+		_chargeSpoil(S, A)
+		return
+	var stick: bool = _tg(A, T_CK) == 1
+	var held: bool = i != null and ((i.rsHeld and not i.rsRelease) if stick else i.sigHeld)
+	if held:
+		if DirBeamMove.strikeOn():
+			DirBeamMove.strikeHolding(S, A, DirBrawl._now(S) - (_tg(A, T_CH) - 1), dt)
+		return
+	_chargeRelease(S, A)
+
+
+## The release: the level reached (DirBeamMove.strikeLevel, cut to what the seat can pay), the fight's price for it paid now (stick.json levels,
+## over the quick's), and the blow thrown: B is a heavy at any level; the stick's quick strike a medium, a level from 1 a heavy (section 5's
+## table). The level rides with the blow to its contact (T_CL): its worth (charge.worth) and its launch's share. Cue horde_charge "release",
+## text the level.
+static func _chargeRelease(S: SimState, A) -> void:
+	var stick: bool = _tg(A, T_CK) == 1
+	var dir: int = _tg(A, T_CD) - 1
+	var l: int = DirBeamMove.strikeLevel(A) if DirBeamMove.strikeOn() else 0
+	var lv: Array = DirStick.cfg().levels
+	while l > 0 and A.ki < float(lv[l].ki) - float(lv[0].ki):
+		l -= 1
+	if l > 0:
+		A.ki = maxf(0.0, A.ki - (float(lv[l].ki) - float(lv[0].ki)))
+	DirBeamMove.lost(A)
+	_ts(A, T_CH, 0)
+	_ts(A, T_CL, l + 1)
+	SimFx.cue(S, A, "horde_charge", "release", str(l))
+	var was: bool = DirStick.asking
+	DirStick.asking = stick
+	_throw(S, A, 3 if (not stick or l >= 1) else 2, -1, -1, dir if stick else -1)
+	DirStick.asking = was
+	if A.hd.at == 0:
+		_ts(A, T_CL, 0)   # nobody to hit (a swing at the air, or a hold that flies): the level is spent
+
+
+## A pack blow that lands on the seat (its flinch), or the seat going down, spoils a hold: nothing is thrown and no ki is spent. Cue
+## horde_charge "spoiled".
+static func _chargeSpoil(S: SimState, P) -> void:
+	if not chargeOn() or _tg(P, T_CH) == 0:
+		return
+	_ts(P, T_CH, 0)
+	DirBeamMove.lost(P)
+	SimFx.cue(S, P, "horde_charge", "spoiled", "")
+
+
+## A blow's worth: a charged blow's by its level (charge.worth: 6, 9, 12), any other by its weight (blow.worth).
+static func _blowWorth(w: int, lvl: int) -> float:
+	return float(_c().charge.worth[lvl - 1]) if lvl >= 1 and chargeOn() else _worth(w)
+
+
+## A heavy break's launch at Combat's share (juggle.plannerShare): a heavy's (a B tap's) and level 1's half, level 2's 0.75, level 3's whole.
+static func _launchShare(lvl: int) -> float:
+	var ps: Dictionary = _jc().get("plannerShare", {})
+	return float(ps.get("level%d" % lvl, 1.0)) if lvl >= 1 else float(ps.get("heavy", 1.0))
+
+
 # ---- Section 2 (rulings-2026-12-20.md): the break, the juggle and the slam, on S.jugOn (horde.json juggle.enabled, or a setup's "juggle";
 # Simulation's switch, read by the core and here alike; off on main). The flight, the hang, the landings, the rebounds and the slam's drive are
 # the core's (SimJuggle); the rules are here: what breaks a body and how it's sent, the catches, the cap, the slam, the ground window, down.
@@ -610,6 +700,13 @@ static func _sendSpeed(bh: float, rise: float) -> float:
 	return sqrt(bh * DirBands.BH * g / maxf(0.05, SimDetMath.sin(2.0 * rise * SimMathx.PI / 180.0)))
 
 
+## Section 2's ceiling (Camera's read: juggles carried the fight high): juggle.ceilingBh above where the body broke or last touched the ground.
+## At or over it, a send keeps its speed and goes level along its line, an up strike's too. No ceilingBh in the data: none.
+static func _overCeiling(M) -> bool:
+	var cb: float = float(_jc().get("ceilingBh", -1.0))
+	return cb >= 0.0 and M.y >= float(_tg(M, T_JY)) + cb * DirBands.BH
+
+
 ## A send's velocity: speed v at a rise of `rise` degrees, away from A along the line (way hx).
 static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
 	var a: float = rise * SimMathx.PI / 180.0
@@ -620,7 +717,7 @@ static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
 ## a light or a medium sends it by the send table (the stick up at stickUpRiseDeg, down at stickDownRiseDeg); a heavy is the planner's launch (the
 ## wall slam and the ladder as a heavy fall's), and its juggle starts at its first catch. The first landing bounces bounceBh. It throws nothing,
 ## guards nothing and leaves the pack's count; its place refills (a flight slot takes it, as a sent body). It's counted felled only when down.
-static func _break(S: SimState, A, M, w: int, kd: int) -> void:
+static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1) -> void:
 	var k: int = S.fighters.find(M)
 	if M.out or M.hd.phase == 6 or M.hd.phase == 8:
 		return
@@ -636,13 +733,15 @@ static func _break(S: SimState, A, M, w: int, kd: int) -> void:
 	var s: int = S.fighters.find(A)
 	_ts(M, T_J0, S.tick + 1)
 	_ts(M, T_JA, s + 1)
+	_ts(M, T_JY, int(round(M.y)))   # the ceiling's base: where it broke
+	_ts(M, T_JL, 0)
 	var hx: float = SimMathx.jsign(SimWrap.sdx(A.x, M.x)) if SimWrap.sdx(A.x, M.x) != 0.0 else SimMathx.jsign(A.face)
 	var rise: float = 0.0
 	var rising: bool = kd - 1 == SimStrikeRead.UP   # a rising blow (s05): an up strike, or the planner's uppercut; a plain send's arc isn't one
 	if w >= 3:
 		M.hd.phase = 6   # (as a heavy fall: the planner's launch)
 		M.rush = null
-		var sent: Dictionary = _send(S, A, M)
+		var sent: Dictionary = _send(S, A, M, _launchShare(lvl))   # Combat's plannerShare: a heavy's half, by level up to the whole
 		if A.hd != null and A.hd.kind == 0:
 			DirSwing.atFell(S, A, M, sent)   # the tips, as a heavy fall's
 		rising = rising or String(sent.get("name", "")) == "UPPERCUT"
@@ -729,6 +828,8 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
 		way = "along"
 	else:
 		v = _sendV(sp, rise, hx)
+	if _overCeiling(M):
+		v = _sendV(sp, 0.0, SimMathx.jsign(v[0]) if v[0] != 0.0 else hx)   # over its ceiling: the speed kept, turned level along its line
 	SimJuggle.send(S, M, v[0], v[1])
 	_ts(M, T_JH, n + 1)
 	_ts(M, T_JS, S.tick + 1)
@@ -745,6 +846,9 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
 static func _jugTick(S: SimState, k: int) -> void:
 	var f = S.fighters[k]
 	var c: Dictionary = _jc()
+	if f.jug != null and int(f.jug.lands) != _tg(f, T_JL):
+		_ts(f, T_JL, int(f.jug.lands))
+		_ts(f, T_JY, int(round(f.y)))   # it touched the ground (a landing, a bounce, a hop's start): the ceiling's base moves there
 	var sb: int = _tg(f, T_JSB)
 	if sb != 0:
 		if f.jug != null and int(f.jug.phase) == SimJuggle.SLAMMED:
@@ -823,7 +927,7 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 		_ts(M, T_JOK, 1)
 	elif _tg(M, T_JC) == s + 1:
 		_ts(M, T_JC, 0)   # this seat's old claim (its slam's blow was spoiled, and a kept press is thrown now): this press doesn't slam, so it goes
-	var id: String = jugPiece(S, A, M, PIECE_POOLS[code])
+	var id: String = jugPiece(S, A, M, PIECE_POOLS[code], chargeOn() and _tg(A, T_CL) >= 2)   # (a charged blow, section 5: Animation's charged slam piece)
 	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(PIECE_POOLS[code])
 	var idx: int = -1
 	if list is Array:
@@ -1155,6 +1259,8 @@ static func takes(S: SimState, A, kind: String) -> bool:
 	var h = A.hd
 	if h.kind != 0:
 		return true   # a pack body never asks for an exchange
+	if chargeOn() and _tg(A, T_CH) != 0:
+		_chargeRelease(S, A)   # another press during a hold lets the held one go now; this press is kept behind its blow
 	if holdOn() and _tg(A, T_HOLD) != 0:
 		if A.input != null and A.input.upgrade > 0 and not (A.input.light or A.input.heavy or A.input.sig):
 			return true   # hold to go: the Simple layouts' hold edge inside a hold is that hold (its weight rises), never a press of its own
@@ -1188,20 +1294,23 @@ static func takes(S: SimState, A, kind: String) -> bool:
 		return true
 	if knockOn() or S.jugOn:
 		_ts(A, T_KDIR, _kdirNow(A))
+	if chargeOn() and (big or DirStick.asking):
+		_chargeStart(S, A, big)   # section 5: B and the stick's strike are held now, and thrown at their release
+		return true
 	_throw(S, A, w)
 	return true
 
 
 ## A fresh press: the body it goes at (the kept target's order with the switch on, else the nearest), then the throw. pf and pl: a kept press's
 ## first and last tick (the flurry's); -1, pressed now.
-static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1) -> void:
+static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1, dir: int = -1) -> void:
 	var k: int = -1
 	if targetOn():
 		var right: bool = DirStick.asking   # a right-stick strike is aimed by the right stick (the spec's ruling for Pile-On's first size)
 		var sx: float = A.heldMx
 		var sy: float = A.heldMy
 		if right:
-			var d: int = int(A.input.rsDir) if A.input != null else 0
+			var d: int = dir if dir >= 0 else (int(A.input.rsDir) if A.input != null else 0)   # (a held strike: its press's direction)
 			sx = -1.0 if d == SimStrikeRead.LEFT else (1.0 if d == SimStrikeRead.RIGHT else 0.0)
 			sy = 1.0 if d == SimStrikeRead.UP else (-1.0 if d == SimStrikeRead.DOWN else 0.0)
 		k = _choose(S, A, lungeReach(S), sx, sy, right)
@@ -1369,6 +1478,14 @@ const T_JCT: int = 51    # ... the claim's tick plus 1
 const T_PP: int = 52     # on a seat: the piece its blow in hand drew at the press, 1 + pool + 8 x its index (pressPiece); 0 none
 const T_JB: int = 53     # on a seat: the broken body its blow in hand was pressed at, plus 1 (the blow keeps it, as a kept target's does); 0 none
 const T_JN: int = 54
+const T_CH: int = 54     # on a seat (section 5, charge.enabled): its hold's start, the live tick plus 1; 0 none
+const T_CK: int = 55     # ... 1 the right stick's strike, 2 B
+const T_CD: int = 56     # ... the stick's direction at the press, plus 1
+const T_CL: int = 57     # ... the blow in hand's level plus 1: set at the release, read and cleared at its contact
+const T_CN: int = 58
+const T_JY: int = 58     # on a broken body (section 2's ceiling): where it broke or last touched the ground, its height in whole units
+const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so a new one moves the ceiling's base
+const T_YN: int = 60
 const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down"]
 const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
 
@@ -2032,6 +2149,9 @@ static func _land(S: SimState, A) -> void:
 	h.at = 0
 	h.t = 0
 	A.rush = null
+	var lvl: int = _tg(A, T_CL) - 1 if chargeOn() else -1   # section 5: the blow's level, read now and cleared (a press kept behind it is its own)
+	if lvl >= 0:
+		_ts(A, T_CL, 0)
 	var pp: int = _tg(A, T_PP)
 	if pp != 0:
 		_ts(A, T_PP, 0)   # (the press's piece and body: this blow's, now spent)
@@ -2045,7 +2165,7 @@ static func _land(S: SimState, A) -> void:
 		SimFx.cue(S, A, "horde_blow", "whiff", "")
 	elif broken(M):
 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
-		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _worth(w), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (a hit doesn't end a juggle: the catch below does the rest)
+		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (a hit doesn't end a juggle: the catch below does the rest)
 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
 			_claimSlam(S, A, M, w)   # its press said "slam": it's kept, in the air or where it lies
 		else:
@@ -2053,7 +2173,7 @@ static func _land(S: SimState, A) -> void:
 	else:
 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
 		var gs: float = _guardShare(S, A, M, w >= 3)   # section 1: a bruiser's guard takes a blow from in front at half (read before its wind-up is spoiled)
-		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _worth(w), {"kind": "guard" if gs < 1.0 else WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (Audio's: a guarded blow is a hit of kind guard)
+		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl), {"kind": "guard" if gs < 1.0 else WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (Audio's: a guarded blow is a hit of kind guard)
 		var shrug: bool = _shrugs(M, w > 1)
 		if not shrug:
 			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
@@ -2061,11 +2181,11 @@ static func _land(S: SimState, A) -> void:
 		if share < 1.0:
 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
 		share *= gs
-		M.hd.worth -= _worth(w) * share
+		M.hd.worth -= _blowWorth(w, lvl) * share
 		if M.hd.worth <= 0.0:
 			felled = true
 			if S.jugOn:
-				_break(S, A, M, w, _tg(A, T_KDIR))   # section 2: spent, it breaks open
+				_break(S, A, M, w, _tg(A, T_KDIR), lvl)   # section 2: spent, it breaks open
 			else:
 				_fell(S, A, M, w)
 		elif shrug:
@@ -2310,6 +2430,7 @@ static func _strike(S: SimState, f) -> void:
 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
 		return
 	P.hd.taken += 1
+	_chargeSpoil(S, P)   # section 5: a pack blow that lands spoils a hold
 	var B = _blowBody(S, P) if P.hd.at != 0 else null   # (the body the spoiled blow was at)
 	P.hd.at = 0   # the flinch: the blow the player was throwing is spoiled. No stun, no gate
 	P.hd.t = 0
@@ -2326,6 +2447,7 @@ static func _strike(S: SimState, f) -> void:
 ## A seat goes down: not launched, not away; its blow and kept press dropped, every wind-up at it spoiled. With no pad's seat still up, the run ends.
 static func _down(S: SimState, P) -> void:
 	var h = P.hd
+	_chargeSpoil(S, P)
 	if holdOn() and _tg(P, T_HOLD) != 0:
 		_holdEnd(S, P, "down", "he went down", _tg(P, T_GO) == 1)
 	h.phase = 7

@@ -33,11 +33,16 @@ extends SceneTree
 ## T43 (Animation's ask, 20 December: the pose and the sound never lie): two seeded two-seat runs with the juggle on. Each press that says "slam"
 ## ends in that seat's slam or a spoiling pack blow (or the run's end), no seat's slam comes from a press that said otherwise, and the piece read
 ## at each press at a broken body (pressPiece) is the one the picker recorded for that seat and body.
+## T44 (section 5, charge.enabled): off, B is thrown at its press; on, B and the stick's strike are held and thrown at their release, their
+## level by the ladder (12, 28 and 46 live ticks), the fight's price paid then, the worth by level (6, 9, 12; a tap 6, a quick strike 2.5); a pack
+## blow that lands spoils a hold at no cost; a heavy break launches at plannerShare by level.
+## T45 (section 2's ceiling): a broken body's sends rise only under juggle.ceilingBh above where it broke or last touched the ground; at or over it
+## a send keeps its speed and goes level, an up strike's too. Staged, and QA's read on two seeded two-seat runs: sends that rise from over it, 0.
 ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45"]
 
 var fails: int = 0
 var checks: int = 0
@@ -74,6 +79,7 @@ func _own() -> void:
 	_hOn(own.hold)
 	DirHorde.setKnockForce(-1)
 	DirHorde.setToughForce(-1)
+	DirHorde.setChargeForce(-1)
 
 
 ## The shown list and the down's grace off while a row measures the target's block (their own slots sit past every other; T23, T31 to T34
@@ -7067,4 +7073,213 @@ func _t43() -> void:
 			S.out.feed.clear()
 		ok(n.said > 20 and n.other == 0 and n.unsaid == 0 and n.kept + n.spoiled + open.size() == n.said and n.pieces > 20 and n.pieceOff == 0,
 			"T43 seed %d: %d presses said slam: %d slammed, %d spoiled by a pack blow, %d open at the run's end, %d otherwise (0); slams no press said, %d (0); %d pieces read at the press, %d not the record's (0)" % [sd, n.said, n.kept, n.spoiled, open.size(), n.other, n.unsaid, n.pieces, n.pieceOff])
+		SimCore.dispose(S)
+
+
+
+## A staged hold by seat 0 at body k: "B" or "stick" (right), held `ticks` live ticks, then let go; steps on until the blow lands. Returns the
+## events, the body's worth before and after, and the seat's ki after the release (100 at the press; full power, so three stages). spoilAt: a
+## pack blow lands on the seat at that tick of the hold (-1 none).
+func _t44hold(S: SimState, k: int, how: String, ticks: int, spoilAt: int = -1) -> Dictionary:
+	_aim(S, k)
+	S.horde.mark[0] = k
+	var A = S.fighters[0]
+	var M = S.fighters[k]
+	A.ki = 100.0
+	A.power = 100.0   # the ladder's stages are the fighter's by power (DirBeamMove.stageCount): at full power, three, so level 3 can be reached
+	var w0: float = M.hd.worth
+	var ev: Array = []
+	var kiRel: float = -1.0
+	var thrown: bool = false
+	for t in range(ticks + 140):
+		A.hp = A.maxhp
+		M.hd.phase = 5   # it reels the whole time: it never swings, so only this seat's presses touch it
+		M.hd.t = S.tick + 1000
+		var i := SimIntent.new()
+		i.mode = 0
+		if t <= ticks:
+			if how == "B":
+				i.sig = t == 0
+				i.sigHeld = t < ticks
+			else:
+				i.rsStart = t == 0
+				i.rsHeld = t < ticks
+				i.rsRelease = t == ticks
+				i.rsDir = SimStrikeRead.RIGHT
+		if t == spoilAt:
+			S.horde.mark[k] = 0
+			M.hd.phase = 3
+			M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)   # in reach, in front
+			M.y = A.y
+			DirHorde._strike(S, M)
+		SimCore.step(S, [i, null, null, null, null])
+		ev.append_array(S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if kiRel < 0.0 and t >= ticks:
+			kiRel = A.ki
+		if A.hd.at != 0:
+			thrown = true
+		elif thrown:
+			break
+	return {"ev": ev, "w0": w0, "w1": M.hd.worth, "ki": kiRel}
+
+
+func _t44() -> void:
+	print("-- T44: charged strikes in Pile-On (rulings-2026-12-20 section 5)")
+	var lv: Array = DirStick.cfg().levels
+	# off (the control): B is thrown at its press
+	DirHorde.setChargeForce(0)
+	var S: SimState = _stage([[2.0, 0.0, 2]], 1.0, false, {})
+	var k: int = SimHorde.seats
+	S.fighters[k].hd.worth = 500.0
+	var r: Dictionary = _t44hold(S, k, "B", 30)
+	var first: int = -1
+	for q in range(r.ev.size()):
+		var e = r.ev[q]
+		if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "start":
+			first = q
+			break
+	ok(first >= 0 and _t40cue(r.ev, "horde_charge").is_empty() and absf(float(r.w0) - float(r.w1) - float(SimHorde.data().blow.worth.heavy)) < 0.01,
+		"T44 off (the control): B is thrown at its press (no horde_charge), worth %.1f spent (blow.worth.heavy %.1f)" % [float(r.w0) - float(r.w1), float(SimHorde.data().blow.worth.heavy)])
+	SimCore.dispose(S)
+	DirHorde.setChargeForce(1)
+	var said: Array = []
+	var good: bool = DirBeamMove.strikeOn()
+	for row in [["B", 1, 0, 6.0], ["B", 14, 1, 6.0], ["B", 30, 2, 9.0], ["B", 50, 3, 12.0], ["stick", 1, 0, 2.5], ["stick", 30, 2, 9.0]]:
+		S = _stage([[2.0, 0.0, 2]], 1.0, false, {})
+		S.fighters[k].hd.worth = 500.0
+		r = _t44hold(S, k, String(row[0]), int(row[1]))
+		var ch: Array = _t40cue(r.ev, "horde_charge")
+		var spent: float = float(r.w0) - float(r.w1)
+		var paid: float = 100.0 - float(r.ki)
+		var want: int = int(row[2])
+		var price: float = float(lv[want].ki) - float(lv[0].ki) if want > 0 else 0.0
+		var started: bool = ch.size() > 0 and ch[0][0] == "start" and ch[0][1] == ("B" if row[0] == "B" else "stick")
+		var okRow: bool = started and absf(spent - float(row[3])) < 0.01 and absf(paid - price) < 0.01
+		good = good and okRow
+		said.append("%s held %d: spent %.1f (want %.1f), paid %.1f ki (want %.1f)%s" % [row[0], int(row[1]), spent, float(row[3]), paid, price, "" if okRow else " <- off"])
+		SimCore.dispose(S)
+	ok(good, "T44 on: each hold is said (horde_charge start), thrown at its release, its worth by level and the fight's price paid then: %s" % "; ".join(said))
+	# a pack blow that lands during a hold spoils it: nothing thrown, no ki
+	S = _stage([[2.0, 0.0, 2]], 1.0, false, {})
+	S.fighters[k].hd.worth = 500.0
+	r = _t44hold(S, k, "B", 40, 20)
+	var spoiled: bool = false
+	var blown: bool = false
+	for e in r.ev:
+		if e.type == "cue" and String(e.kind) == "horde_charge" and String(e.text) == "spoiled":
+			spoiled = true
+		if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "start":
+			blown = true
+	ok(spoiled and not blown and absf(100.0 - float(r.ki)) < 0.01 and absf(float(r.w0) - float(r.w1)) < 0.01,
+		"T44 a pack blow that lands at tick 20 of a 40-tick hold spoils it (horde_charge spoiled %s), nothing is thrown (%s), no ki is spent (%.1f)" % [str(spoiled), str(not blown), 100.0 - float(r.ki)])
+	SimCore.dispose(S)
+	# a heavy break launches at plannerShare by level (juggle on)
+	var ps: Dictionary = SimHorde.data().juggle.plannerShare
+	var shares: Array = []
+	var good2: bool = true
+	for lvl in [-1, 1, 2, 3]:
+		S = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+		var A = S.fighters[0]
+		var M = S.fighters[k]
+		var base: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+		DirHorde._break(S, A, M, 3, 0, lvl)
+		var got: float = DirHorde.sendForceForTests / base
+		var want2: float = float(ps.get("level%d" % lvl, 0.0)) if lvl >= 1 else float(ps.heavy)
+		good2 = good2 and absf(got - want2) < 0.001
+		shares.append("%s %.2f (%.2f)" % ["tap" if lvl < 1 else "level %d" % lvl, got, want2])
+		SimCore.dispose(S)
+	ok(good2, "T44 a heavy break's launch at plannerShare: %s" % ", ".join(shares))
+	# a seeded two-seat run with the charge and the juggle on: every hold is released or spoiled
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+	S = SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+	var mem: Dictionary = {}
+	var n: Dictionary = {"start": 0, "release": 0, "spoiled": 0, "slam": 0}
+	for t in range(2400):
+		if S.horde.over != 0:
+			break
+		for q in range(2):
+			S.fighters[q].hp = S.fighters[q].maxhp
+			S.fighters[q].ki = 100.0
+		var ins: Array = [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null]
+		for q in range(2):
+			var i: SimIntent = ins[q]
+			i.sigHeld = i.sig or (t % 40 < 25 and DirHorde._tg(S.fighters[q], DirHorde.T_CK) == 2)   # B held a while now and then
+		SimCore.step(S, ins)
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_charge" and n.has(String(e.text)):
+				n[String(e.text)] = int(n[String(e.text)]) + 1
+			elif e.type == "cue" and String(e.kind) == "horde_slam":
+				n.slam = int(n.slam) + 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var open: int = 0
+	for q in range(2):
+		if DirHorde._tg(S.fighters[q], DirHorde.T_CH) != 0:
+			open += 1
+	ok(int(n.start) > 10 and int(n.start) == int(n.release) + int(n.spoiled) + open,
+		"T44 a two-seat run (seed 5, 40 s, charge and juggle on): %s; open at the end %d; every hold released or spoiled" % [str(n), open])
+	SimCore.dispose(S)
+	DirHorde.setChargeForce(-1)
+
+
+
+func _t45() -> void:
+	print("-- T45: the juggle's ceiling (rulings-2026-12-20 section 2)")
+	var c: Dictionary = SimHorde.data().juggle
+	var cb: float = float(c.ceilingBh) * DirBands.BH
+	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	M.y = SimFighter.floorFor(S, M, M.x, M.z) + 12.0 * DirBands.BH
+	DirHorde._break(S, A, M, 1, 0)
+	var base: float = float(DirHorde._tg(M, DirHorde.T_JY))
+	var got: Array = []
+	for row in [[0.0, 0], [1.5, 0], [1.5, SimStrikeRead.UP + 1]]:
+		M.y = base + float(row[0]) * DirBands.BH
+		var n: int = DirHorde._tg(M, DirHorde.T_JH)
+		DirHorde._jugHit(S, A, M, 1, int(row[1]))
+		var t: Dictionary = c.send.light
+		var want: float = DirHorde._sendSpeed(float(t.bh) * pow(float(c.rehitMul), float(n)), float(t.riseDeg))
+		got.append([M.jug.vy, SimDetMath.hypot(M.jug.vx, M.jug.vy), want])
+	var under: bool = float(got[0][0]) > 0.0
+	var level: bool = absf(float(got[1][0])) < 1e-6 and absf(float(got[1][1]) - float(got[1][2])) < 0.5
+	var upLevel: bool = absf(float(got[2][0])) < 1e-6 and absf(float(got[2][1]) - float(got[2][2])) < 0.5
+	ok(under and level and upLevel,
+		"T45 staged (ceiling %.0f units over its base): under it a plain catch rises (vy %.1f); 1.5 bh over it a plain catch goes level (vy %.1f) at its speed (%.1f of %.1f), and an up strike too (vy %.1f, %.1f of %.1f)" % [cb, float(got[0][0]), float(got[1][0]), float(got[1][1]), float(got[1][2]), float(got[2][0]), float(got[2][1]), float(got[2][2])])
+	SimCore.dispose(S)
+	for sd in [5, 9]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+		S = SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
+		var mem: Dictionary = {}
+		var n2: Dictionary = {"sends": 0, "over": 0, "overRising": 0}
+		var top: float = 0.0
+		for t in range(3600):
+			if S.horde.over != 0:
+				break
+			for q in range(2):
+				S.fighters[q].hp = S.fighters[q].maxhp
+				S.fighters[q].ki = 100.0
+			SimCore.step(S, [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null])
+			for e in S.out.fx:
+				if e.type == "cue" and String(e.kind) == "horde_juggle":
+					var B = S.fighters[int(e.actor)]
+					n2.sends += 1
+					if B.y >= float(DirHorde._tg(B, DirHorde.T_JY)) + cb - 0.5:
+						n2.over += 1
+						if B.jug != null and float(B.jug.vy) > 1e-6:
+							n2.overRising += 1
+			for k in range(SimHorde.seats, S.fighters.size()):
+				var f = S.fighters[k]
+				if DirHorde.broken(f) and f.jug != null:
+					top = maxf(top, (f.y - float(DirHorde._tg(f, DirHorde.T_JY))) / DirBands.BH)
+			S.out.fx.clear()
+			S.out.feed.clear()
+		ok(int(n2.sends) > 20 and int(n2.overRising) == 0,
+			"T45 seed %d (QA's read): %d catches, %d made at or over the ceiling, of which rising %d (0); the highest a juggled body rose over its base, %.2f bh" % [sd, int(n2.sends), int(n2.over), int(n2.overRising), top])
 		SimCore.dispose(S)

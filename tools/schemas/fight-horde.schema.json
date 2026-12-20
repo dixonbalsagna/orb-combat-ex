@@ -357,6 +357,7 @@
         "rehitMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "capBlows": { "type": "integer", "minimum": 1 },
         "capTicks": { "type": "integer", "minimum": 1 },
+        "ceilingBh": { "type": "number", "minimum": 0, "maximum": 20 },
         "bounceBh": { "type": "number", "minimum": 0 },
         "ground": {
           "type": "object",
@@ -372,6 +373,16 @@
           "additionalProperties": false,
           "patternProperties": { "^_": true }
         }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "charge": {
+      "type": "object",
+      "required": ["enabled", "worth"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "worth": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 3, "maxItems": 3 }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }
