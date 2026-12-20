@@ -1,0 +1,199 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 77dfeb6..2f6bbc5 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -728,6 +728,10 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
+       - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd -- --negative-control'
++      - name: Rings check (two rings on one planet, step 1; part, a swing on one ring, stand-ins, rollback, rejoin, tap, shots and beams across; Simulation rings)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/rings_check.gd'
++      - name: Rings check, negative control (blind stand-ins must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/rings_check.gd -- --negative-control'
+       - name: Field static check (the second memo and the split of the field give what a fresh read gives, on planets 7 and 12; Simulation field-static)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd'
+       - name: Field static check, negative control (a kept ground without the store's delta must be seen)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index ec8678e..96b5d3e 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -298122,6 +298122,83 @@
+         "pointer": "/stray"
+       }
+     },
++    {
++      "id": "fight-rings-valid",
++      "schema": "fight-rings.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/rings.json",
++          "set": {
++            "/schema": "fight.rings/1"
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "fight-rings-key-required-enabled",
++      "schema": "fight-rings.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/rings.json",
++          "del": [
++            "/enabled"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "fight-rings-joindeg-zero",
++      "schema": "fight-rings.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/rings.json",
++          "set": {
++            "/joinDeg": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/joinDeg"
++      }
++    },
++    {
++      "id": "fight-rings-rate-high",
++      "schema": "fight-rings.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/rings.json",
++          "set": {
++            "/rate": 120
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/rate"
++      }
++    },
++    {
++      "id": "fight-rings-stray-key",
++      "schema": "fight-rings.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/rings.json",
++          "set": {
++            "/stray": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/stray"
++      }
++    },
+     {
+       "id": "fight-power-valid",
+       "schema": "fight-power.schema.json",
+diff --git b/tools/fixtures/virtual/data/fight/rings.json b/tools/fixtures/virtual/data/fight/rings.json
+new file mode 100644
+index 0000000..9ec1ab9
+--- /dev/null
++++ b/tools/fixtures/virtual/data/fight/rings.json
+@@ -0,0 +1,16 @@
++{
++  "schema": "fight.rings/1",
++  "_note": "Two rings on one planet (Game Design's rulings-2026-12-19.md section 9.7; sim/core/rings.gd; docs/architecture/rings.md). Read only by a match of two fights on a field world. First values, Simulation's; the gaps are Camera's and Game Design's to tune.",
++  "enabled": false,
++  "_enabled": "the one switch (S.ringsOn; a setup may set its own \"rings\"). Off, a match is the same to the bit, and this file is in a replay's data hash only with it on",
++  "partGap": 4000.0,
++  "_partGap": "units: with a lock off, the rings part once the two fights' nearest bodies are this far apart along the line. The picture is split by then, and stays split while the rings are (Camera)",
++  "rejoinGap": 3000.0,
++  "_rejoinGap": "units: the rejoin starts once the fights' nearest bodies are truly this near (the planet's distance). Below partGap, so a pair at the line doesn't part and join on alternate ticks",
++  "joinDeg": 0.25,
++  "_joinDeg": "degrees: two lines this close coincide, and the rings join (a body of the other fight keeps his true place: what's off the new line is a few units at most)",
++  "followZ": 60.0,
++  "_followZ": "units: a locked ring at rest turns onto its partner again once he's this far off it",
++  "rate": 30.0,
++  "_rate": "degrees a second: the tap's, the follow's and the rejoin's peak (rulings section 9.7: the rest swing's rate, eased in over 20 ticks and out over 10)"
++}
+diff --git b/tools/schemas/fight-rings.schema.json b/tools/schemas/fight-rings.schema.json
+new file mode 100644
+index 0000000..5fd3ba4
+--- /dev/null
++++ b/tools/schemas/fight-rings.schema.json
+@@ -0,0 +1,53 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/fight-rings",
++  "title": "fight-rings (schema \"fight.rings/1\")",
++  "description": "data/fight/rings.json: the switch and numbers of two rings on one planet in a match of two fights (docs/architecture/rings.md; Game Design's rulings-2026-12-19.md section 9.7). Policy: closed; a key starting with _ is a comment.",
++  "type": "object",
++  "required": [
++    "schema",
++    "enabled",
++    "partGap",
++    "rejoinGap",
++    "joinDeg",
++    "followZ",
++    "rate"
++  ],
++  "properties": {
++    "schema": {
++      "const": "fight.rings/1"
++    },
++    "enabled": {
++      "type": "boolean"
++    },
++    "partGap": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 100000
++    },
++    "rejoinGap": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 100000
++    },
++    "joinDeg": {
++      "type": "number",
++      "exclusiveMinimum": 0,
++      "maximum": 5
++    },
++    "followZ": {
++      "type": "number",
++      "minimum": 1,
++      "maximum": 5000
++    },
++    "rate": {
++      "type": "number",
++      "exclusiveMinimum": 0,
++      "maximum": 90
++    }
++  },
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 9047e26..d786021 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -930,6 +930,10 @@
+     {
+       "match": "data/fight/cross.json",
+       "schema": "fight-cross.schema.json"
++    },
++    {
++      "match": "data/fight/rings.json",
++      "schema": "fight-rings.schema.json"
+     }
+   ]
+ }

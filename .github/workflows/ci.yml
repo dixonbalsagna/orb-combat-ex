@@ -386,6 +386,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd -- --negative-control'
       - name: Places check (buildings at every place, the spatial index against a walk of them all, after a swing and a restore; the far poses; the hash)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/places_check.gd'
+      - name: Rings check (two rings on one planet, step 1; part, a swing on one ring, stand-ins, rollback, rejoin, tap, shots and beams across; Simulation rings)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/rings_check.gd'
+      - name: Rings check, negative control (blind stand-ins must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/rings_check.gd -- --negative-control'
 
   godot-parity-b:
     name: Godot headless checks 1 of 3, b (kick, replays, rules, ballistic)

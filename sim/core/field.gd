@@ -248,7 +248,69 @@ static func _fresh(S: SimState) -> void:
 		return
 	var fr = S.frame
 	if fr.tx != _kp[3] or fr.ty != _kp[4] or fr.tz != _kp[5] or fr.px != _kp[0] or fr.py != _kp[1] or fr.pz != _kp[2] or fr.x0 != _kp[6] or fr.seed != _kSeed or S.storeHash != _sh or _nc != SimConst.NC:
-		_bind(S)
+		if not _bankBack(S):
+			_bind(S)
+
+
+## The memos of one other line (the co-op rings: two lines read in turn each tick), kept whole: its key, its stamps and its
+## arrays. A memo is a pure function of its key, so the other bank, swapped in when its key is this read's, gives the bits a
+## fresh lay would. With one line the banks take turns as the line moves, as one memo was laid again before. Outside the
+## state: a cache, never hashed.
+static var _other: Dictionary = {}
+static var _stampTop: int = 0   # every stamp either bank is given (_serial, _fs) comes from here, so none is ever reused
+static var bankSwaps: int = 0   # tests only: swaps made
+
+
+## The other bank in, when its key is this frame's and this store's, and the current one kept as the other: true. Otherwise
+## the current bank is kept as the other and the older one's arrays come back to be laid again (the caller binds): false.
+static func _bankBack(S: SimState) -> bool:
+	var fr = S.frame
+	var o: Dictionary = _other
+	var here: Dictionary = _bankNow()
+	if not o.is_empty() and int(o.nc) == SimConst.NC and int(o.seed) == fr.seed and int(o.sh) == S.storeHash and is_same(o.F, _F) and int(o.rs) == _rs:
+		var k: PackedFloat64Array = o.kp
+		if fr.px == k[0] and fr.py == k[1] and fr.pz == k[2] and fr.tx == k[3] and fr.ty == k[4] and fr.tz == k[5] and fr.x0 == k[6]:
+			_bankSet(o)
+			_other = here
+			bankSwaps += 1
+			return true
+	if _nc != SimConst.NC or _serial == 0:
+		return false   # nothing laid yet: one bank, as before
+	_other = here   # the line just left, kept
+	if o.is_empty() or int(o.nc) != SimConst.NC:
+		_m0 = _fz(); _m1 = _fz(); _w0 = _fz(); _w1 = _fz(); _m0f = _fz(); _m1f = _fz()   # the second bank's own arrays, once
+		_s0 = _iz(); _s1 = _iz(); _t0 = _iz(); _t1 = _iz(); _f0 = _iz(); _f1 = _iz()
+	else:   # the older bank's arrays: its stamps can't match the new ones
+		_m0 = o.m0; _m1 = o.m1; _s0 = o.s0; _s1 = o.s1; _w0 = o.w0; _w1 = o.w1; _t0 = o.t0; _t1 = o.t1
+		_m0f = o.m0f; _m1f = o.m1f; _f0 = o.f0; _f1 = o.f1
+	_kp = PackedFloat64Array([2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 0.0])   # a key no frame has, so the bind lays the ground before the store again too
+	return false
+
+
+static func _fz() -> PackedFloat64Array:
+	var a := PackedFloat64Array()
+	a.resize(_nc)
+	return a
+
+
+static func _iz() -> PackedInt32Array:
+	var a := PackedInt32Array()
+	a.resize(_nc)
+	a.fill(-1)
+	return a
+
+
+## The memos as they are now, by reference (the arrays move with the bank).
+static func _bankNow() -> Dictionary:
+	return {"kp": _kp, "seed": _kSeed, "sh": _sh, "serial": _serial, "fs": _fs, "nc": _nc, "F": _F, "rs": _rs,
+		"m0": _m0, "m1": _m1, "s0": _s0, "s1": _s1, "w0": _w0, "w1": _w1, "t0": _t0, "t1": _t1, "m0f": _m0f, "m1f": _m1f, "f0": _f0, "f1": _f1}
+
+
+static func _bankSet(b: Dictionary) -> void:
+	_kp = b.kp; _kSeed = int(b.seed); _sh = int(b.sh); _serial = int(b.serial); _fs = int(b.fs); _nc = int(b.nc)
+	_m0 = b.m0; _m1 = b.m1; _s0 = b.s0; _s1 = b.s1; _w0 = b.w0; _w1 = b.w1; _t0 = b.t0; _t1 = b.t1
+	_m0f = b.m0f; _m1f = b.m1f; _f0 = b.f0; _f1 = b.f1
+	_changes += 1
 
 
 static func _bind(S: SimState) -> void:
@@ -258,13 +320,15 @@ static func _bind(S: SimState) -> void:
 	if not (_nc == SimConst.NC and is_same(F, _F) and _stride == WorldField.bakeStride() and is_same(S.fieldRecs, _recs) and S.fieldRecs.size() == _recN):
 		_rs += 1
 	if not same:   # only the store moved, or the ground before it is laid again too
-		_fs += 1
+		_stampTop += 1
+		_fs = _stampTop
 		_recs = S.fieldRecs
 		_recN = S.fieldRecs.size()
 	_kp[0] = fr.px; _kp[1] = fr.py; _kp[2] = fr.pz; _kp[3] = fr.tx; _kp[4] = fr.ty; _kp[5] = fr.tz; _kp[6] = fr.x0
 	_kSeed = fr.seed
 	_sh = S.storeHash
-	_serial += 1
+	_stampTop += 1
+	_serial = _stampTop
 	_changes += 1
 	_F = F
 	_stride = WorldField.bakeStride()
@@ -341,7 +405,8 @@ static func _clearColumns(S: SimState, o: int, kind: int) -> void:
 		var ez: float = S.store[o + 6] - S.store[o + 3]
 		len = sqrt(ex * ex + ey * ey + ez * ez) * R
 	if reach + len >= R * 0.25:
-		_serial += 1
+		_stampTop += 1
+		_serial = _stampTop
 		return
 	var pad: float = reach * 1.05 + 2.0 * SimConst.COL
 	var sx0: float = sx   # a caller's strip read stays as it was: a store's add can come between it and its use
@@ -362,7 +427,8 @@ static func _clearColumns(S: SimState, o: int, kind: int) -> void:
 	var c0: int = int(floor((xa + minf(way, 0.0) - pad) / SimConst.COL))
 	var c1: int = int(ceil((xa + maxf(way, 0.0) + pad) / SimConst.COL))
 	if c1 - c0 >= _nc:
-		_serial += 1
+		_stampTop += 1
+		_serial = _stampTop
 		return
 	for c in range(c0, c1 + 1):
 		var i: int = posmod(c, _nc)

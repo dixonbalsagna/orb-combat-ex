@@ -172,6 +172,7 @@ static func _mHead(J: MatchJob) -> void:
 	S.planetRing = {}   # World: the planet match's ring (planet_world.gd sets it)
 	S.epoch = null   # World's calm-moment turn (world/epoch.gd): a planet match with it on sets it
 	S.bFirst = 0
+	S.ringsOn = false   # two rings: set with the stage (SimRings.setup)
 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
 	S.frame0 = null
 	S.swing = null
@@ -391,6 +392,9 @@ static func _stepFights(S: SimState, inputs) -> bool:
 	if SimIntro.tick(S, inputs):
 		SimFx.tickMark(S, S.dt, false)
 		return false
+	if S.ringsOn:
+		SimRings.read(S, inputs)   # two rings: each player's Up (sim/core/rings.gd)
+		SimRings.tick(S)   # ... then part, follow, rejoin, join
 	SimStage.swingTick(S)
 	if S.stage.cross:
 		SimStage.clockTick(S)   # 2v2: one clock for both fights' time cap and last event (data/fight/cross.json)
@@ -401,6 +405,8 @@ static func _stepFights(S: SimState, inputs) -> bool:
 		if i > 0 and (i != held or SimCross.blind == 7):   # every other fight's list holds its own tick's events, for the picture (SimHost.other_events)
 			S.out.feed.clear()
 			S.out.fx.clear()
+		if S.stage.split:
+			SimStage.swingOwn(S)   # two rings: this fight's own line turns in its own tick
 		var dt: float = dtReal * S.game.ts
 		S.dt = dt
 		if _fightTick(S, SimStage.inputsOf(inputs, i), dtReal, dt):

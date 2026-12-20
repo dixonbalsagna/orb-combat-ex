@@ -42,6 +42,8 @@ static func _swap(S: SimState, r) -> void:
 	t = S.waterTick; S.waterTick = r.waterTick; r.waterTick = t
 	a = S.aftermathJobs; S.aftermathJobs = r.aftermathJobs; r.aftermathJobs = a
 	var o = S.out; S.out = r.out; r.out = o
+	if r.line != null:   # two rings, split: the fight's own line
+		SimRings.swapLine(S, r.line)
 
 
 ## 2v2 with hits across: the stage's clock as a tick starts, the longer of the fights' clocks (S holds fight 0). Both fights'
@@ -100,6 +102,7 @@ static func open(S: SimState, seed: int, setup: Dictionary = {}) -> void:
 	r.popHist = S.popHist.duplicate()
 	st.fights.append(r)
 	S.stage = st
+	SimRings.setup(S, setup)   # two rings: the switch, for a stage on a field world
 
 
 ## A fresh record's copy: its scalars and its containers. A state that holds an object at match start isn't fresh.
@@ -155,6 +158,8 @@ static func bodies(S: SimState) -> Array:
 ## poses. An event it sends goes to fight 0.
 static func swingTick(S: SimState) -> void:
 	var st = S.stage
+	if st.split:
+		return   # two rings: each fight's own line turns in its own tick (swingOwn)
 	var live: bool = false
 	for i in range(st.fights.size()):
 		var d = S.dirS if i == st.cur else st.fights[i].dirS
@@ -169,6 +174,14 @@ static func swingTick(S: SimState) -> void:
 	SimSwing.tick(S)
 	S.fighters = pair
 	st.cur = 0
+
+
+## Two rings, split: the fight in S's own line, its tick, before its fighters act, while the fight is live. Its swing answers to
+## its own pair (SimSwing._pair).
+static func swingOwn(S: SimState) -> void:
+	if S.frame == null or S.dirS.stop > 0.0 or S.pause.left > 0:
+		return
+	SimSwing.tick(S)
 
 
 ## The middle of everyone, on the ring.
@@ -195,6 +208,8 @@ static func together(S: SimState) -> bool:
 static func halts(S: SimState) -> bool:
 	if S.stage == null:
 		return false
+	if S.stage.split:
+		return S.beams.size() > 0 or (S.stage.rejoining >= 0 and S.stage.cur != S.stage.rejoining)   # two rings: a fight's own line rests for its own beams, and holds still while the other ring eases onto it
 	if not together(S):
 		return true
 	for r in S.stage.fights:
@@ -243,7 +258,7 @@ static func rebase(f, from: float, to: float) -> void:
 ## different teams, as each fight stays one of each. A real tag needs Encounter's side.
 static func trade(S: SimState, a, b) -> bool:
 	var st = S.stage
-	if st == null:
+	if st == null or st.split:   # (two rings: a body changes rings only at a merge)
 		return false
 	if st.cross and SimCross.team(a) != SimCross.team(b):
 		return false
@@ -284,6 +299,8 @@ static func trade(S: SimState, a, b) -> bool:
 ## one of the three is in a launch or a rush (by his state: launchBy isn't cleared on every landing). True when it rejoined.
 static func rejoin(S: SimState, after: float) -> bool:
 	var st = S.stage
+	if st.split:
+		return false   # two rings: the rings join first (a body changes rings only at a merge)
 	var stand: Array = []
 	for i in range(st.fights.size()):
 		for f in (S.fighters if i == st.cur else st.fights[i].fighters):
@@ -352,6 +369,13 @@ static func collect(S: SimState) -> Array:
 	enter(S, was)
 	if S.stage.cross:
 		SimCross.collect(S, v)
+	if S.ringsOn:   # two rings: whether they're split, and how often they've parted and joined (each fight's walk took its own line)
+		v.append(S.stage.split)
+		v.append(float(S.stage.parted))
+		v.append(float(S.stage.merged))
+		for i in range(S.stage.locks.size()):
+			v.append(bool(S.stage.locks[i])); v.append(float(S.stage.unlockT[i])); v.append(bool(S.stage.tapping[i]))
+		v.append(float(S.stage.rejoining))
 	return v
 
 

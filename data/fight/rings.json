@@ -1,0 +1,16 @@
+{
+  "schema": "fight.rings/1",
+  "_note": "Two rings on one planet (Game Design's rulings-2026-12-19.md section 9.7; sim/core/rings.gd; docs/architecture/rings.md). Read only by a match of two fights on a field world. First values, Simulation's; the gaps are Camera's and Game Design's to tune.",
+  "enabled": false,
+  "_enabled": "the one switch (S.ringsOn; a setup may set its own \"rings\"). Off, a match is the same to the bit, and this file is in a replay's data hash only with it on",
+  "partGap": 4000.0,
+  "_partGap": "units: with a lock off, the rings part once the two fights' nearest bodies are this far apart along the line. The picture is split by then, and stays split while the rings are (Camera)",
+  "rejoinGap": 3000.0,
+  "_rejoinGap": "units: the rejoin starts once the fights' nearest bodies are truly this near (the planet's distance). Below partGap, so a pair at the line doesn't part and join on alternate ticks",
+  "joinDeg": 0.25,
+  "_joinDeg": "degrees: two lines this close coincide, and the rings join (a body of the other fight keeps his true place: what's off the new line is a few units at most)",
+  "followZ": 60.0,
+  "_followZ": "units: a locked ring at rest turns onto its partner again once he's this far off it",
+  "rate": 30.0,
+  "_rate": "degrees a second: the tap's, the follow's and the rejoin's peak (rulings section 9.7: the rest swing's rate, eased in over 20 ticks and out over 10)"
+}

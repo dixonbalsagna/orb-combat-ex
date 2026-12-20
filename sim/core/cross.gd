@@ -134,6 +134,8 @@ static func enemies(S: SimState, t: int) -> Array:
 ## Encounter's: the enemies of f in the other fights within reach of him, centre to centre and in depth, nearest first (in
 ## fight and slot order when tied).
 static func enemiesNear(S: SimState, f, reach: float) -> Array:
+	if SimRings.split(S):
+		return []   # two rings: a blow stays on its own ring
 	var near: Array = []   # [distance squared, body]
 	for g in enemies(S, team(f)):
 		var dx: float = SimWrap.sdx(f.x, g.x)
@@ -163,7 +165,7 @@ static func strike(S: SimState, A, D, dmg: float, o: Dictionary = {}) -> void:
 static func fireAt(S: SimState, A, kind: String, D, o: Dictionary = {}):
 	SimShots._ensure()
 	var j: int = SimStage.fightOf(S, D)
-	if j < 0 or j == S.stage.cur or team(A) == team(D) or A.out or D.out or not SimShots.kinds.has(kind):
+	if j < 0 or j == S.stage.cur or team(A) == team(D) or A.out or D.out or not SimShots.kinds.has(kind) or SimRings.split(S):   # (two rings: an aimed shot stays on its own ring)
 		return null
 	var kd: Dictionary = SimShots.kinds[kind]
 	var r: SimState.Fight = S.stage.fights[j]
@@ -297,7 +299,8 @@ static func beams(S: SimState) -> void:
 		for D in enemies(S, team(b.A)):
 			if (b.cross & bit(D)) != 0:
 				continue
-			var s: float = _along(b, n, D.x, D.y + SimShots.chest, D.z, r)
+			SimRings.standIn(S, D)   # two rings: where he truly is in this line
+			var s: float = _along(b, n, SimRings.sx, D.y + SimShots.chest, SimRings.sz, r)
 			if s >= 0.0 and s <= lim and s < fs:
 				first = D
 				fs = s
@@ -346,13 +349,14 @@ static func shot(S: SimState, sh, mx: float, my: float, r: float) -> bool:
 		var fy: float = D.y + SimShots.chest - (sh.y - my)
 		if absf(fy) > r + absf(my):
 			continue
-		var fx: float = SimWrap.sdx(sh.x - mx, D.x)
+		SimRings.standIn(S, D)   # two rings: where he truly is in this line
+		var fx: float = SimWrap.sdx(sh.x - mx, SimRings.sx)
 		if absf(fx) > r + absf(mx):
 			continue
 		var s: float = SimShots._closest(-fx, -fy, mx, my)
 		var cx: float = mx * s - fx
 		var cy: float = my * s - fy
-		if cx * cx + cy * cy > r * r or absf(sh.z - D.z) > r:
+		if cx * cx + cy * cy > r * r or absf(sh.z - SimRings.sz) > r:
 			continue
 		_over(S, sh, A, D, mx, my, s)
 		return true
@@ -363,9 +367,11 @@ static func shot(S: SimState, sh, mx: float, my: float, r: float) -> bool:
 ## flies straight on (its target was in the fight it left). Its id is new in that fight; what it had passed or been kept
 ## from there is forgotten.
 static func _over(S: SimState, sh, A, D, mx: float, my: float, s: float) -> void:
-	var r: SimState.Fight = S.stage.fights[SimStage.fightOf(S, D)]
+	var j: int = SimStage.fightOf(S, D)
+	var r: SimState.Fight = S.stage.fights[j]
 	sh.x = SimWrap.wrap(sh.x - mx + mx * s)
 	sh.y = sh.y - my + my * s
+	SimRings.carryShot(S, sh, j)   # two rings: into his line, where it met him
 	if sh.mode == SimShots.SEEK:
 		SimShots.release(S, sh)
 	sh.owner = -1
@@ -393,7 +399,8 @@ static func eaten(S: SimState, sh, rad: float) -> bool:
 			var n: float = SimDetMath.hypot(b.ux, b.uy)
 			if n <= 0.0:
 				continue
-			var s: float = _along(b, n, sh.x, sh.y, sh.z, b.w * 0.5 + rad)
+			SimRings.into(S, i, sh.x, sh.z)   # two rings: the shot where it truly is in that fight's line
+			var s: float = _along(b, n, SimRings.sx, sh.y, SimRings.sz, b.w * 0.5 + rad)
 			if s >= 0.0 and s <= b.p * b.len and (b.stopAt < 0.0 or s <= b.stopAt):
 				return true
 	return false
@@ -408,8 +415,9 @@ static func trips(S: SimState, sh, tr: float) -> bool:
 		var ty: float = D.y + SimShots.chest - sh.y
 		if absf(ty) > tr:
 			continue
-		var tx: float = SimWrap.sdx(sh.x, D.x)
-		if tx * tx + ty * ty <= tr * tr and absf(D.z - sh.z) <= tr:
+		SimRings.standIn(S, D)   # two rings: where he truly is in this line
+		var tx: float = SimWrap.sdx(sh.x, SimRings.sx)
+		if tx * tx + ty * ty <= tr * tr and absf(SimRings.sz - sh.z) <= tr:
 			return true
 	return false
 
@@ -420,9 +428,11 @@ static func blast(S: SimState, sh, rr: float) -> void:
 	if A == null or A.out:
 		return
 	for D in enemies(S, team(A)):
-		var dx: float = SimWrap.sdx(sh.x, D.x)
+		SimRings.standIn(S, D)   # two rings: where he truly is in this line, depth and all
+		var dx: float = SimWrap.sdx(sh.x, SimRings.sx)
 		var dy: float = D.y + SimShots.chest - sh.y
-		if dx * dx + dy * dy <= rr:
+		var dz: float = (SimRings.sz - sh.z) if SimRings.split(S) else 0.0
+		if dx * dx + dy * dy + dz * dz <= rr:
 			send(S, "mine", A, D, sh.dmg, {"power": sh.power})
 
 

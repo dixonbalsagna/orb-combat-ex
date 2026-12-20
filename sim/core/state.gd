@@ -85,6 +85,7 @@ var mood := MoodState.new()           # M1 (sim/core/mood.gd): the fight's mood,
 var pause := PauseState.new()         # Q10 (sim/core/pause.gd): the pausing set pieces' bank and the running pause
 var intro := IntroState.new()         # the intro phase (sim/core/intro.gd): the pre-clock ticks of a match that asks for it
 var depthOn: bool = false             # fight lanes: depth is physical (the director's depth.json switch, or the setup's "depth"); off until L4
+var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
 var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
 var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
@@ -1030,6 +1031,13 @@ class Stage:
 	var rejoined: int = 0      # ... how often the two standing have been made one fight's pair (SimStage.rejoin)
 	var outside: int = -1      # ... blows from outside (DirOutside) in this match: the setup's "outside" (1 on, 0 off), or -1 for interrupts.json's outside.enabled
 	var clock: float = 0.0     # ... with hits across: the stage's clock as a tick starts, the longer of the fights' clocks (SimStage.clockTick), for 2v2's time cap and last event
+	var split: bool = false    # two rings (sim/core/rings.gd): each fight on a line of its own (Fight.line), with S.ringsOn
+	var parted: int = 0        # ... how often the rings have parted (SimRings.part)
+	var merged: int = 0        # ... and joined again (SimRings.merge)
+	var locks: Array = [true, true]     # ... each fight's lock: its ring runs through its partner too (SimRings.lock). Every lock on is one shared ring
+	var unlockT: Array = [-1, -1]      # ... the tick each was last unlocked: the ring of the player who unlocked last eases onto the other's
+	var tapping: Array = [false, false] # ... a tap's swing is out (SimRings.tap): the lines coinciding then join the rings
+	var rejoining: int = -1    # ... the fight whose ring is easing onto the other's before the picture merges, -1 for none
 
 
 ## A hit from one fight on a body of another (sim/core/cross.gd), waiting for his fight's next live tick.
@@ -1064,7 +1072,36 @@ class Fight:
 	var waterWin: Array = []   # the windows it opened and its water clock: the water itself is shared
 	var waterTick: float = 0.0
 	var aftermathJobs: Array = []
+	var line = null            # two rings: the fight's own line while the rings are split (a Line; the fight in S holds the blanks), null while they're one
 	var out := Out.new()
+
+
+## Two rings (sim/core/rings.gd): the fields of S that belong to a line, a fight's own while the rings are split, swapped with
+## S's as the fight is (SimStage._swap, SimRings.swapLine). The index is shared by a snapshot, as S's is: a bucket is copied
+## before it's written.
+class Line:
+	const SNAPSHOT: Dictionary = {"share": ["bIdx"]}
+	var frame = null
+	var swing = null
+	var bX := PackedFloat64Array()
+	var bZ := PackedFloat64Array()
+	var bJ := PackedFloat64Array()
+	var bIdx: Array = []
+	var bList := PackedInt32Array()
+	var bListKey: int = -1
+	var bListN: int = -1
+	var deform := PackedFloat32Array()
+	var water := PackedFloat32Array()
+	var scorch := PackedFloat32Array()
+	var crack := PackedFloat32Array()
+	var rubble := PackedFloat32Array()
+	var low := PackedFloat32Array()
+	var aftermath := PackedByteArray()
+	var aftermathT := PackedInt32Array()
+	var deformZ: Array = []
+	var rubbleZ: Array = []
+	var craters: Array = []
+	var slides: Array = []
 
 
 ## A fighter's forms while S.formsOn (sim/core/forms.gd): his steps, the coil and the release, and the hold's signal.

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-rings",
+  "title": "fight-rings (schema \"fight.rings/1\")",
+  "description": "data/fight/rings.json: the switch and numbers of two rings on one planet in a match of two fights (docs/architecture/rings.md; Game Design's rulings-2026-12-19.md section 9.7). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": [
+    "schema",
+    "enabled",
+    "partGap",
+    "rejoinGap",
+    "joinDeg",
+    "followZ",
+    "rate"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fight.rings/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "partGap": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "rejoinGap": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "joinDeg": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 5
+    },
+    "followZ": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5000
+    },
+    "rate": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 90
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  }
+}

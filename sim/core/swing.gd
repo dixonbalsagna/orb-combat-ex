@@ -29,7 +29,7 @@ static func data() -> Dictionary:
 ## Start or replace the swing. deg: signed degrees to turn. cause: "launch", "chase", "form", "brawl" or "small". Optional rate: a peak in deg/s under the cause's. Optional blow: a small swing's cause is a blow. Optional pivotX: a
 ## strip x held as one planet point until rest. Optional restBy: ticks from now by which it is at rest (the angle gives way, as a flight has only so much time). False if it can't run now: no field world, or a beam in the air.
 static func ask(S: SimState, a: Dictionary) -> bool:
-	if S.frame == null or S.swing == null or S.swing.motion == "off" or S.beams.size() > 0 or SimStage.halts(S) or float(a.get("deg", 0.0)) == 0.0:
+	if S.frame == null or S.swing == null or S.swing.motion == "off" or S.beams.size() > 0 or SimStage.halts(S) or float(a.get("deg", 0.0)) == 0.0 or SimRings.holds(S):   # (two rings: a rejoining ring takes only its own swing)
 		return false
 	var sw = S.swing
 	var deg: float = float(a.deg)
@@ -217,7 +217,7 @@ static var _stV: Array = []
 ## The bodies a swing answers to: its pivot, its law, who stays on the floor as it turns, whose marks and poses it keeps.
 static func _pair(S: SimState) -> Array:
 	if S.stage != null:
-		return SimStage.bodies(S)
+		return S.fighters if S.stage.split else SimStage.bodies(S)   # (two rings, split: the fight's own pair)
 	if S.hordeOn and S.fighters[0].out != S.fighters[1].out:
 		var f = S.fighters[1] if S.fighters[0].out else S.fighters[0]
 		return [f, f]   # Pile-On with one player: the empty seat is parked far away and is no body of the fight (Encounter's rest swing)
@@ -228,7 +228,7 @@ static func _pivot(S: SimState) -> float:
 	var sw = S.swing
 	if sw.pivotHeld:
 		return sw.pivotX
-	if S.stage != null:
+	if S.stage != null and not S.stage.split:   # (two rings, split: the pivot is the fight's own pair's)
 		return SimStage.middle(S)
 	var pair: Array = _pair(S)
 	var a = pair[0]

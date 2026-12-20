@@ -930,6 +930,10 @@
     {
       "match": "data/fight/cross.json",
       "schema": "fight-cross.schema.json"
+    },
+    {
+      "match": "data/fight/rings.json",
+      "schema": "fight-rings.schema.json"
     }
   ]
 }
