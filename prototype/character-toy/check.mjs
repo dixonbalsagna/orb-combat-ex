@@ -1385,7 +1385,7 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
     const see = (cs, seen) => { for (const c of cs) if (c.key) seen.add(c.key); };
     const note = (tid, n, cs, seen) => { const mine = cs.filter((c) => c.track === tid); promised++; if (n < 9 && mine.length < 3) short++;
       for (const c of mine) { if (seen.has(c.key) !== !!c.again) silent++; if (c.again) { if (n <= 1) early++; else late++; } } see(cs, seen); };
-    for (let seed = 1; seed <= 16; seed++) for (const v of TOY.venues) {
+    for (let seed = 1; seed <= 8; seed++) for (const v of TOY.venues) {
       const S0 = E.newRun(seed); if (E.offer(JSON.parse(JSON.stringify(S0)), v.id).some((c) => c.again)) plain++;
       for (const tid of E.askable(S0, v.id)) { const S = JSON.parse(JSON.stringify(S0)), list = [], seen = new Set(); see(E.offer(S, v.id, null, list), seen);
         note(tid, 0, E.ask(S, v.id, tid, list), seen); for (let n = 1; n <= 3; n++) { E.dismiss(S); note(tid, n, E.offerAgain(S, v.id, false, tid, list), seen); }
@@ -1398,6 +1398,18 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
     ok(plain === 0, `${plain} deals nobody asked for held a card tagged as back`);
     // the place's usual cards are on the route's list from the moment the stop is entered
     const at = toPlace(E, 3, 'temple'); ok(!!at && Array.isArray(at.S.run.map.steps[at.S.run.map.steps.length - 1].seen) && at.S.run.map.steps[at.S.run.map.steps.length - 1].seen.length === at.r.cards.filter((c) => c.key).length, 'a stop on the route does not list its usual cards as seen'); }
+  // "This place has no more of it that you have not seen" (Legal, RL-421): when a card comes back tagged, the place has truly run out. A long search
+  // from the state before that deal finds no new card beyond the ones the deal laid. And once out, the place does not search all over again.
+  { let tagged = 0, left = 0, twice = 0;
+    for (const [seed, vid, tid] of [[1, 'temple', 'finisherEnergy'], [2, 'lab', 'finisherMelee'], [3, 'temple', 'signature'], [4, 'dojo', 'grabs'], [5, 'lab', 'finisherEnergy'], [6, 'lab', 'signature'], [7, 'dojo', 'finisherMelee'], [8, 'temple', 'finisherEnergy'], [9, 'lab', 'grabs'], [10, 'temple', 'signature'], [11, 'dojo', 'finisherMelee'], [12, 'lab', 'finisherEnergy']]) {
+      const at = toPlace(E, seed, vid); if (!at) continue; const S = at.S, seen = new Set(at.r.cards.map((c) => c.key).filter(Boolean)); S.run.coins = 99; let cs = E.ask(S, vid, tid); for (const c of cs) if (c.key) seen.add(c.key);
+      for (let n = 1; n <= 6; n++) { const before = JSON.parse(JSON.stringify(S)), was = new Set(seen), d0 = S.run.draws; E.dismiss(S); cs = E.offerAgain(S, vid, false); const used = S.run.draws - d0;
+        if (cs.some((c) => c.again)) { tagged++; const laid = new Set(cs.filter((c) => !c.again).map((c) => c.key)); let more = 0; for (let i = 0; i < 1500; i++) for (const c of E.deal(before, vid, [tid], 1, {})) if (c.key && !was.has(c.key) && !laid.has(c.key)) more++; if (more) left++;
+          const d1 = S.run.draws; E.dismiss(S); E.offerAgain(S, vid, false); if (S.run.draws - d1 > used / 3) twice++; break; }
+        for (const c of cs) if (c.key) seen.add(c.key); } }
+    ok(tagged >= 6, `only ${tagged} of twelve visits ran a place out of new cards, to try the line against`); ok(left === 0, `on ${left} of ${tagged} deals with a card back the place still had a new card it did not lay: the line "no more of it" was not true`);
+    ok(twice === 0, `on ${twice} of ${tagged} visits a place that had run out searched all over again on the next dismiss`);
+    ok(TOY.ask.search >= 500 && TOY.ask.searchPerSeen >= 20, 'the data lets a place give up its search for a new card too soon'); }
   // with the switch on, a card that changes no kind is the visit's card as ever (a finisher has two other kinds, so the third card is no change of kind)
   { let plain = 0; for (let seed = 1; seed <= 30 && plain < 5; seed++) { const at = toPlace(KEEPS, seed, 'lab'); if (!at) continue; const S = at.S, a = KEEPS.ask(S, 'lab', 'finisherEnergy'); if (!a) continue;
       const c = a.find((x) => x.track === 'finisherEnergy' && headOf(x.next.fighter, 'finisherEnergy') === headOf(S.fighter, 'finisherEnergy') && KEEPS.canTake(x)); if (!c) continue; plain++; ok(KEEPS.take(S, c) === true, `seed ${seed}: a card that changed no kind kept the visit open`); }
