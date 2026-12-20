@@ -1,0 +1,677 @@
+diff --git a/docs/tools/desktop-builds.md b/docs/tools/desktop-builds.md
+index 46a96b30e..67d88aeed 100644
+--- a/docs/tools/desktop-builds.md
++++ b/docs/tools/desktop-builds.md
+@@ -74,7 +74,19 @@ Outside them, parked as `docs/tools/pending/desktop-builds/export-presets-macos.
+ 
+ The Windows exe has Godot's default icon and no file-version fields (`modify_resources=false`: `rcedit` is a Windows tool).
+ 
+-## To do next (needs people)
++## The friend's online copy and the Mac package (2026-12-20)
++
++`node tools/desktop-local-build.mjs --audience friend [--platform macos|windows]` makes the copy for Orb's one friend (`docs/tools/friend-copy-plan.md`; Legal RL-424 to RL-429). It is a testers' package (the same refusals: Orb's recorded yes, final words, the report-channel line; the same lock and menu) with:
++
++- **The switches of `tools/friend-switches.json`** built in, read back from the built program and named in the record. Never "all rows". No `--trial`, no `--feature`.
++- **No music:** `audio/music/placeholder/` and `tracks/` are excluded from the export, and the pack's file list is checked.
++- **The online words:** PRIVACY is Legal's online block (PW-7M on a Mac, PW-7 on Windows) then the log files; PW-8 and PW-9 replace the download-service and report blocks; NOTICES.txt holds the add-on's block.
++
++**It is refused today:** the list's `online` is null (Netcode's path is not in), and `tools/webrtc-licenses.txt` (the add-on's full license texts) is not there.
++
++**The Mac package** (`--platform macos`, the friend's default; Orb's own build may ask for it too): the "macOS" preset, universal, ad-hoc signed, not notarized, in a `.tar.gz` with the program's executable bit set inside the app. Nobody here can run it; the record says so.
++
++
+ 
+ - Orb's yes, in one sentence naming desktop test builds (RL-203), recorded by the EP; then the testers' package is made on Orb's PC.
+ - A Windows PC and a Mac that did not build it: open each, get past the warning with the README's steps, reach the first screen. Until then those two builds are structure-checked only.
+diff --git a/docs/tools/friend-copy-plan.md b/docs/tools/friend-copy-plan.md
+index ce13309b6..f464a7060 100644
+--- a/docs/tools/friend-copy-plan.md
++++ b/docs/tools/friend-copy-plan.md
+@@ -1,5 +1,7 @@
+ # The friend's copy: Tools' plan (2026-12-20)
+ 
++**Since this was written** (same day): the friend is most likely on a **Mac**, so the Mac package comes first and Windows is optional (`macos-package-plan.md`). Legal answered the switch-list question (**RL-427**: a fixed, named list is all right) and the desktop-program reading (**RL-427, RL-429**: drawn frames of the Mac program on a macOS runner; nothing on Orb's PC). The online privacy words are PW-7M / PW-7, PW-8 and PW-9 (RL-425, RL-426). Part 1 (the preset, list, music and words) is built as a park; the build stays refused until the online path is in. Where this page says otherwise below, this paragraph is right.
++
+ For the EP's brief on Legal's checklist (`docs/legal/friend-copy-checklist.md`, RL-424). A plan only: nothing is built. Made with AI assistance.
+ 
+ ## 1. The preset
+diff --git a/tools/desktop-local-build-selftest.mjs b/tools/desktop-local-build-selftest.mjs
+index b61e8a85a..51d18e973 100644
+--- a/tools/desktop-local-build-selftest.mjs
++++ b/tools/desktop-local-build-selftest.mjs
+@@ -1,12 +1,15 @@
+ // Self-test of the pure parts of tools/desktop-local-build.mjs (Tools, 2026-11-14): the package names and the bench hash reading. The build itself needs Godot and a Windows PC and is checked by running it.
+ //   node tools/desktop-local-build-selftest.mjs
++import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
++import { loadList } from './trial-switches.mjs';
++import { musicInPack } from './desktop-package.mjs';
+ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { existsSync } from 'node:fs';
+ import { linkTemplates } from './lib/userdata.mjs';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv, lanArg, lanFeature, lanPreset, lanKit, lanPackProblems, lanVerifyProblems, LAN_KIT, LAN_KIT_DIR, LAN_ROWS } from './desktop-local-build.mjs';
++import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv, lanArg, lanFeature, lanPreset, lanKit, lanPackProblems, lanVerifyProblems, LAN_KIT, LAN_KIT_DIR, LAN_ROWS, friendRefusals, MAC_EXECUTABLE, MAC_PACK } from './desktop-local-build.mjs';
+ import { spawnSync } from 'node:child_process';
+ import { presetsOf, extraFileProblems } from './desktop-package.mjs';
+ import { ARCHIVES } from './store/itch-push.mjs';
+@@ -29,7 +32,7 @@ check('two different hashes are not equal lines', hashLine('gameplay hash at tic
+ const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'desktop-local-build.mjs'), 'utf8');
+ check('the build reads the commit by git archive, never the working tree, and never runs write-build-info.mjs in the shared folder', /git', \['-C', REPO, 'archive'/.test(src) && /join\(tree, 'tools', 'write-build-info.mjs'\)/.test(src) && !/join\(REPO, 'tools', 'write-build-info/.test(src));
+ check('the owner notice and the private line are the only notice arguments an owner build takes, and no upload or publish is in it', /OWNER_NOTICE = 'site-interim-owner.json'/.test(src) && !/gh release|butler|upload-artifact|\bfetch\s*\(|node:https?|node:net/i.test(src));
+-check("the record is cleaned of this PC's folder paths as it is written, and the Linux archive is written by the tar writer (the mode of each file is named)", /cleanPaths\(rec\.join/.test(src) && /targz\(folderEntries\(pkg, n\.folder, \[program\]\), mtime\)/.test(src));
++check("the record is cleaned of this PC's folder paths as it is written, and the Linux archive is written by the tar writer (the mode of each file is named)", /cleanPaths\(rec\.join/.test(src) && /targz\(folderEntries\(pkg, n\.folder, \[runs\]\), mtime\)/.test(src) && /const runs = mac \? MAC_EXECUTABLE : program;/.test(src));
+ check("a testers' build asks for the yes before it copies the commit, checks words and channel before the import, and takes no owner notice", src.indexOf('testersRefusals({ onMain') < src.indexOf("mkdtempSync(join(tmpdir()") && src.indexOf("'preflight'") < src.indexOf("'--import'") && /const notice = testers \? \[\] :/.test(src));
+ const wf = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'desktop-local-build.mjs'), 'utf8');
+ check('the report channel line is only ever a file path here: it is not read into the record', !/readChannel|readFileSync\(channelFile/.test(wf));
+@@ -72,7 +75,7 @@ check('both bench runs keep the game\'s data folders inside the scratch folder',
+   check('the folder listing is sorted, with forward slashes and sizes', folderListing(dir).join('|') === 'b/a.txt 5|z.txt 3', folderListing(dir).join('|'));
+   rmSync(dir, { recursive: true, force: true });
+ }
+-check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], bin\], \{ below: true, env: tempEnv\(playEnv\(scratch\), join\(scratch, 'tmp'\)\) \}/.test(src));
++check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], target\], \{ below: true, env: tempEnv\(playEnv\(scratch\), join\(scratch, 'tmp'\)\) \}/.test(src));
+ {
+   const t = join(tmpdir(), `lb-tpl-${process.pid}`), src = join(t, 'src', '4.7.2.stable'), dst = join(t, 'dst');
+   mkdirSync(src, { recursive: true });
+@@ -122,5 +125,31 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
+   const at = (s) => src.indexOf(s);
+   check('the LAN steps are in order: refused before the commit is copied, the texts checked before the import, the switches and the preset changed only after the routes check, read back after the export; the plain verify is unchanged', at('lanArg(a, audience') > 0 && at('lanArg(a, audience') < at('mkdtempSync(join(tmpdir()') && at('lanKit(String(blob') < at("'--import'") && at("'routes', '--root'") < at('for (const row of LAN_ROWS)') && at('for (const row of LAN_ROWS)') < at("'write-build-info.mjs'), '--commit'") && at('readBack(bytes, LAN_ROWS, LAN_ROWS)') > at("'--export-release'") && /if \(!lan\) step\(`\$\{platform\}: the folder verifies/.test(src) && /\.\.\.\(lan \? \['--net'\] : \[\]\)/.test(src));
+ }
++// ---- the friend's copy and the Mac package ------------------------------------------------------------------------------------------------------------------------------------------------------------
++{
++  const NL = String.fromCharCode(10), back = String.fromCharCode(92);
++  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
++  const fm = names('148f4e16', 'macos', 'friend'), fw = names('148f4e16', 'windows', 'friend');
++  check("the friend's files are named apart from the testers' and Orb's: a Mac .tar.gz (universal), a Windows zip, under <commit>-friend", fm.archive === 'orb-combat-ex-friend-macos-universal.tar.gz' && fw.archive === 'orb-combat-ex-friend-windows-x86_64.zip' && fm.defaultOut.split(back).join('/').endsWith('/148f4e16-friend') && !/ORB-PRIVATE/.test(fm.archive + fw.archive));
++  check("macos is a platform, its export needs the macos template, and the program and its data are inside the app", platformsOf('macos').join() === 'macos' && templatesNeeded(['macos']).includes('macos.zip') && MAC_EXECUTABLE.startsWith('Orb Combat EX.app/') && MAC_PACK.endsWith('.pck') && !canPlay('macos', 'win32') && !canPlay('macos', 'linux'));
++  check("the friend's copy takes no --trial and no --feature", /committed list/.test(trialArg(['--trial'], 'friend').problems.join()) && /committed list/.test(featureArgs(['--feature', 'dev_keys=on'], 'friend').problems.join()));
++  const listText = readFileSync(join(root, FRIEND_LIST), 'utf8');
++  const trial = loadList(readFileSync(join(root, 'tools', 'trial-switches.json'), 'utf8')).rows;
++  const f = loadFriend(listText, trial);
++  check("the committed list reads: every trial row but the music, plus Pile-On and the planet dials; the read-back table holds every trial row too", f.problems.length === 0 && f.rows.every((r) => r.id !== 'music') && f.rows.some((r) => r.id === 'friend_horde') && f.rows.some((r) => r.id === 'friend_dials') && f.all.length === trial.length + 2, f.problems.join('; '));
++  check("every key of the list is in this tree, at its main value or already at the value wanted", f.rows.every((r) => [r, ...(r.more || [])].every((k) => { const v = k.path.reduce((o, p) => (o === undefined || o === null ? undefined : o[p]), JSON.parse(readFileSync(join(root, k.file || r.file), 'utf8'))); return v !== undefined && [JSON.stringify(k.from), JSON.stringify(k.to)].includes(JSON.stringify(v)); })));
++  const bad = (rows, extra = []) => loadFriend(JSON.stringify({ rows, extra }), trial).problems.join('; ');
++  const one = (path, file = 'ui/data/features.json') => [{ id: 'x', file, path, from: false, to: true }];
++  check('a list naming the music, a row that is not there, a row twice, a fixed safety key, the music file or a row without what it needs is refused, and yields no row', /may not be in/.test(bad(['music'])) && /is not a row/.test(bad(['nope'])) && /twice/.test(bad(['well', 'well'])) && ['lock_reduce_flashing', 'reduce_flashing', 'dev_keys', 'capture_hook', 'testers_package', 'lan_play'].every((k) => /may not touch/.test(bad([], one(['features', k])))) && /sets the music/.test(bad([], one(['enabled'], 'audio/data/music.json'))) && /needs ballistic_shots/.test(bad(['flee_rules'])) && loadFriend(JSON.stringify({ rows: ['music'] }), trial).rows.length === 0);
++  check("the friend's copy is refused while the online path is not named, when the commit holds no list, and for Linux", /online path/.test(friendRefusals(listText, ['macos'], 't').join()) === (JSON.parse(listText).online === null) && /has no/.test(friendRefusals(null, ['macos'], 't').join()) && /Mac or Windows/.test(friendRefusals('{"online": true}', ['linux'], 't').join()) && friendRefusals('{"online": true}', ['macos'], 't').length === 0 && /license texts in full/.test(friendRefusals('{"online": true}', ['macos'], null).join()) && /not JSON/.test(friendRefusals('{', ['macos'], 't').join()));
++  const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').replace(/\r\n/g, NL);
++  const ex = excludeMusic(presets, ['macOS']), before = presets.split(NL), changed = ex.split(NL).filter((l, i) => l !== before[i]);
++  check('the music folders go on the export exclude list of the preset asked for and no other; twice changes nothing', changed.length === 1 && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/placeholder/*') && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/tracks/*') && !presetsOf(ex).find((p) => p.name === 'Windows Desktop').exclude.includes('audio/music/tracks/*') && excludeMusic(ex, ['macOS']) === ex);
++  check('a preset that is not there is an error, not a silent pass', (() => { try { excludeMusic(presets, ['Nintendo']); return false; } catch { return true; } })());
++  check("the pack's file list: music under either folder or as an imported cue is named; other sounds are not", musicInPack(['res://audio/music/placeholder/end.wav.import', '.godot/imported/menu.wav-abc.sample', 'audio/sfx/blend.wav', '.godot/imported/blend.wav-abc.sample']).length === 2);
++  const at = (s) => src.indexOf(s);
++  check("the friend steps are in order: refused before the commit is copied, the list applied and the music excluded before the import, both read back from the built program after the export", at('friendRefusals(list.status') > 0 && at('friendRefusals(list.status') < at('mkdtempSync(join(tmpdir()') && at('applyRows(tree, friendList.rows)') < at("'--import'") && at('excludeMusic(readFileSync(presets') < at("'--import'") && at('readBack(bytes, friendList.all, friendList.rows)') > at("'--export-release'") && at('musicInPack(packPaths(bytes))') > at("'--export-release'"));
++}
++
+ console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);
+ process.exit(bad ? 1 : 0);
+diff --git a/tools/desktop-local-build.mjs b/tools/desktop-local-build.mjs
+index 59df2f784..b6ce0d1a7 100644
+--- a/tools/desktop-local-build.mjs
++++ b/tools/desktop-local-build.mjs
+@@ -1,6 +1,6 @@
+ // The owner-private desktop build, made on Orb's own PC with one command (A-TOOLS-01; Legal RL-262 section 1: "on Orb's own PC with the same packaging script the outside package uses, with the same route scan, the
+ // same notices and the same warning"; the file is never made or kept by a CI run). Windows and Linux (the Linux half added 2026-11-23, path to Alpha 1 job 7).
+-//   node tools/desktop-local-build.mjs [--platform windows|linux|both] [--commit <rev>] [--out <folder>] [--godot <exe>] [--frames 2400] [--keep-scratch] [--with-working-tools] [--lan]
++//   node tools/desktop-local-build.mjs [--platform windows|linux|both|macos] [--commit <rev>] [--out <folder>] [--godot <exe>] [--frames 2400] [--keep-scratch] [--with-working-tools] [--lan]
+ //   --platform: default both. The Linux package is a .tar.gz written by tools/lib/targz.mjs (the program 0755, the rest 0644: Windows' own tar cannot give a file an executable bit). The Linux program is an ELF and is
+ //   PLAYED only on a Linux machine; on this PC it is exported, packed, unpacked and read (magic bytes, pck, notices, lock, the executable bit in the archive), and its record says it was not played here
+ //   (the desktop-builds.yml run plays it on a Linux runner and compares the hash with the project's).
+@@ -37,6 +37,10 @@
+ // run on the tree without it: the horde switch and the planet dials on, lan_play on, net/ packed without net/tools/. The README gets Legal's network paragraph, Netcode's note and firewall remover are placed
+ // beside the game (byte for byte the commit's files, their sha1 checked against that README), the three switches and the packed net/ are read back from the built program, and the folder verify must report
+ // exactly the LAN differences and nothing else. Filed in <commit8>-ORB-PRIVATE-lan-horde, the archive ending -lan-horde.
++// THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
++//   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
++// THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
++//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for a Mac (the default) or Windows. Refused while the list's `online` is null.
+ // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+@@ -48,26 +52,30 @@ import { fileURLToPath } from 'node:url';
+ import { cleanPaths } from './record-paths.mjs';
+ import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
+ import { linkTemplates } from './lib/userdata.mjs';
+-import { besideProblems, packPaths, presetsOf } from './desktop-package.mjs';
++import { WEBRTC_TEXTS, besideProblems, musicInPack, packPaths, presetsOf } from './desktop-package.mjs';
+ import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
+ import { CHANNEL_FILE } from './desktop-package.mjs';
+ import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
+ import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines } from './build-changes.mjs';
+ import { userdataEnv } from './lib/userdata.mjs';
+ import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
++import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
+ 
+ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ const OWNER_NOTICE = 'site-interim-owner.json';
+-const PRESETS = { windows: 'Windows Desktop', linux: 'Linux' };
+-const PROGRAMS = { windows: 'orb-combat-ex.exe', linux: 'orb-combat-ex.x86_64' };
++const PRESETS = { windows: 'Windows Desktop', linux: 'Linux', macos: 'macOS' };
++const PROGRAMS = { windows: 'orb-combat-ex.exe', linux: 'orb-combat-ex.x86_64', macos: 'Orb Combat EX.app' };
++export const MAC_EXECUTABLE = 'Orb Combat EX.app/Contents/MacOS/Orb Combat EX';
++export const MAC_PACK = 'Orb Combat EX.app/Contents/Resources/Orb Combat EX.pck';
+ 
+ /** The names of the package, from the commit. Pure. `zip` is the archive's name whatever its kind (.zip for Windows, .tar.gz for Linux). */
+ export function names(commit8, platform = 'windows', audience = 'owner', switched = false, lan = false) {
+-  const testers = audience === 'testers';
++  const friend = audience === 'friend', testers = audience === 'testers' || friend;
+   const mark = testers ? '' : lan ? '-lan-horde' : switched ? '-switches' : '';
+-  const folder = testers ? `orb-combat-ex-${platform}-x86_64` : `orb-combat-ex-ORB-PRIVATE-${platform}-x86_64`;
+-  const zip = `${folder}${testers ? '' : '-' + commit8 + mark}.${platform === 'linux' ? 'tar.gz' : 'zip'}`;
+-  return { folder, zip, archive: zip, defaultOut: join(REPO, 'homework', 'Files', 'desktop', `${commit8}-${testers ? 'testers' : 'ORB-PRIVATE'}${mark}`) };
++  const arch = platform === 'macos' ? 'universal' : 'x86_64';
++  const folder = friend ? `orb-combat-ex-friend-${platform}-${arch}` : testers ? `orb-combat-ex-${platform}-${arch}` : `orb-combat-ex-ORB-PRIVATE-${platform}-${arch}`;
++  const zip = `${folder}${testers ? '' : '-' + commit8 + mark}.${platform === 'windows' ? 'zip' : 'tar.gz'}`;
++  return { folder, zip, archive: zip, defaultOut: join(REPO, 'homework', 'Files', 'desktop', `${commit8}-${friend ? 'friend' : testers ? 'testers' : 'ORB-PRIVATE'}${mark}`) };
+ }
+ 
+ /** Switches that --feature never changes: they keep a build safe or say who it is for. */
+@@ -86,6 +94,7 @@ export function featureArgs(args, audience) {
+     else features.push({ name: m[1], on: m[2] === 'on' });
+   });
+   if (features.length && audience === 'testers') problems.push('--feature is refused for a testers\' package: it is always exactly main');
++  if (features.length && audience === 'friend') problems.push('--feature is refused for the friend\'s copy: its switches are the committed list');
+   return { features, problems };
+ }
+ 
+@@ -144,7 +153,7 @@ export function trialArg(args, audience) {
+   if (args.indexOf('--trial', i + 1) >= 0) return { wanted: null, problems: ['--trial is given twice'] };
+   const next = args[i + 1];
+   const wanted = next === undefined || next.startsWith('--') ? 'all' : next;
+-  return { wanted, problems: audience === 'testers' ? ['--trial is refused for a testers\' package: it is always exactly main'] : [] };
++  return { wanted, problems: audience === 'testers' ? ['--trial is refused for a testers\' package: it is always exactly main'] : audience === 'friend' ? ['--trial is refused for the friend\'s copy: its switches are the committed list'] : [] };
+ }
+ // ---- the LAN build (--lan) ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ export const LAN_KIT_DIR = 'docs/net/lan-horde-build';
+@@ -244,7 +253,7 @@ export function testersRefusals({ onMain, approval, typed, today }) {
+ }
+ 
+ /** The platforms a --platform value names; null when it names none. Pure. */
+-export function platformsOf(v) { return v === 'both' ? ['windows', 'linux'] : v === 'windows' || v === 'linux' ? [v] : null; }
++export function platformsOf(v) { return v === 'both' ? ['windows', 'linux'] : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
+ 
+ /** The Windows hosts can start a Windows program and a Linux host a Linux one; a Mac neither. Pure. */
+ export function canPlay(platform, host) { return (platform === 'windows' && host === 'win32') || (platform === 'linux' && host === 'linux'); }
+@@ -262,7 +271,7 @@ function godotExe(given) {
+ 
+ /** The template files an export of these platforms needs, named (the debug one too: the engine checks both are there). Pure. */
+ export function templatesNeeded(platforms) {
+-  return ['version.txt', ...platforms.flatMap((p) => (p === 'windows' ? ['windows_debug_x86_64.exe', 'windows_release_x86_64.exe'] : ['linux_debug.x86_64', 'linux_release.x86_64']))];
++  return ['version.txt', ...platforms.flatMap((p) => (p === 'windows' ? ['windows_debug_x86_64.exe', 'windows_release_x86_64.exe'] : p === 'macos' ? ['macos.zip'] : ['linux_debug.x86_64', 'linux_release.x86_64']))];
+ }
+ 
+ /** The environment of a bench run of the game: every folder the game may write to (its user data) is inside `scratch`, so a build never touches the data folder of the person who builds. Pure. */
+@@ -281,17 +290,30 @@ function run(cmd, args, { cwd, limitMs = 10 * 60 * 1000, below = false, env } =
+   });
+ }
+ 
++/** Why the friend's copy cannot be made from this commit (empty when it can). `listText` is tools/friend-switches.json in that commit (null when it holds none). Pure. */
++export function friendRefusals(listText, platforms, licenceTexts) {
++  const out = [];
++  if (!licenceTexts) out.push(`this commit has no ${WEBRTC_TEXTS}: the friend's copy carries the online add-on's license texts in full (Legal RL-428)`);
++  if (platforms.includes('linux')) out.push('the friend\'s copy is for a Mac or Windows: leave --platform out, or give macos or windows');
++  if (listText === null) { out.push(`this commit has no ${FRIEND_LIST}`); return out; }
++  let online = null;
++  try { online = JSON.parse(listText).online ?? null; } catch { out.push(`${FRIEND_LIST} in this commit is not JSON`); return out; }
++  if (online === null) out.push('the online path is not in this commit yet (the list\'s "online" is null): a friend\'s copy without it would carry words about online play that are not true');
++  return out;
++}
++
+ const sha256 = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
+ const ps = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+ 
+ async function main() {
+   const a = process.argv.slice(2);
+   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
+-  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : 'both'));
+-  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux or both'); process.exit(2); }
++  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'macos' : 'both'));
++  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos'); process.exit(2); }
+   const audience = opt('--audience', 'owner');
+-  if (audience !== 'owner' && audience !== 'testers') { console.error('desktop-local-build: --audience is owner (the default) or testers'); process.exit(2); }
+-  const testers = audience === 'testers';
++  if (audience !== 'owner' && audience !== 'testers' && audience !== 'friend') { console.error('desktop-local-build: --audience is owner (the default), testers or friend'); process.exit(2); }
++  const friend = audience === 'friend';
++  const testers = audience === 'testers' || friend;   // the friend's copy is a testers' package with a named list: the same refusals, lock, menu and words
+   const { features, problems: featureProblems } = featureArgs(a, audience);
+   const { wanted: trialWanted, problems: trialProblems } = trialArg(a, audience);
+   const { lan, problems: lanProblems } = lanArg(a, audience, platforms.join(' and '), process.env);
+@@ -308,6 +330,12 @@ async function main() {
+   const mtime = Number(git('log', '-1', '--format=%ct', sha).stdout.trim()) || 0;
+   const onMain = git('merge-base', '--is-ancestor', sha, 'main').status === 0;
+   const out = resolve(opt('--out', names(c8, 'windows', audience, switched, lan).defaultOut));
++  if (friend) {
++    const list = git('show', `${sha}:${FRIEND_LIST}`);
++    const texts = git('show', `${sha}:${WEBRTC_TEXTS}`);
++    const refused = friendRefusals(list.status === 0 ? list.stdout : null, platforms, texts.status === 0 ? texts.stdout : null);
++    if (refused.length) { for (const p of refused) console.error(`desktop-local-build REFUSED: ${p}`); process.exit(1); }
++  }
+   if (testers) {
+     const approval = git('show', `${sha}:${APPROVALS.builds.file}`);
+     const refused = testersRefusals({ onMain, approval: approval.status === 0 ? approval.stdout : null, typed: opt('--builds-yes'), today: new Date().toISOString().slice(0, 10) });
+@@ -317,7 +345,7 @@ async function main() {
+   const godot = godotExe(opt('--godot'));
+   const scratch = mkdtempSync(join(tmpdir(), testers ? 'orb-testers-build-' : 'orb-private-build-'));
+   const tree = join(scratch, 'tree');
+-  const rec = [`${testers ? "Testers' desktop package" : 'Owner-private desktop build'} (tools/desktop-local-build.mjs), ${platforms.join(' and ')}`, `commit ${sha} (${date}); ${onMain ? 'on main' : 'NOT on main (a local owner-private build may be of any commit)'}`, `made ${new Date().toISOString()}`, `made on ${process.platform === 'win32' ? 'Windows' : 'Linux'}`, ...(testers ? [`Orb's recorded yes of ${opt('--builds-yes')} (${APPROVALS.builds.file} in this commit)`] : []), ''];
++  const rec = [`${friend ? "The friend's online copy" : testers ? "Testers' desktop package" : 'Owner-private desktop build'} (tools/desktop-local-build.mjs), ${platforms.join(' and ')}`, `commit ${sha} (${date}); ${onMain ? 'on main' : 'NOT on main (a local owner-private build may be of any commit)'}`, `made ${new Date().toISOString()}`, `made on ${process.platform === 'win32' ? 'Windows' : 'Linux'}`, ...(testers ? [`Orb's recorded yes of ${opt('--builds-yes')} (${APPROVALS.builds.file} in this commit)`] : []), ''];
+   const step = (name, ok, detail = '') => { const line = `${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`; console.log(line); rec.push(line); if (!ok) { fail(name); } };
+   const fail = (name) => { writeRecord(); console.error(`desktop-local-build FAILED at: ${name} (scratch copy kept for a look: ${scratch})`); process.exit(1); };
+   // the record is cleaned of this PC's folder paths as it is written (tools/record-paths.mjs): the scratch folder is <scratch>, a user's folder <user>
+@@ -355,6 +383,22 @@ async function main() {
+     const node = (args, cwd = tree) => run(process.execPath, args, { cwd });
+     let x = await node([pkgTool, 'lock', '--root', tree]); step('lock Reduce flashing on (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop());
+     let changed = [], trialRows = [], trialChosen = [];
++    let friendList = null;
++    if (friend) {
++      let lines = [];
++      try {
++        const trial = readList(tree);
++        if (trial.problems.length) throw new Error(trial.problems.join('; '));
++        friendList = loadFriend(readFileSync(join(tree, FRIEND_LIST), 'utf8'), trial.rows);
++        if (friendList.problems.length) throw new Error(friendList.problems.join('; '));
++        lines = applyRows(tree, friendList.rows);
++      } catch (e) { step('the friend\'s switch list is set (scratch copy only)', false, e.message); }
++      for (const l of lines) step(`FRIEND ${l} (scratch copy only)`, true);
++      rec.push(`NOT EXACTLY MAIN: the ${friendList.rows.length} switches of ${FRIEND_LIST} in this commit (Legal RL-427) are built in, and the music folders are left out`);
++      try { const presets = join(tree, 'export_presets.cfg'); writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), platforms.map((p) => PRESETS[p]))); step('the music folders are excluded from the export (scratch copy only)', true); }
++      catch (e) { step('the music folders are excluded from the export', false, e.message); }
++    }
++    if (platforms.includes('macos')) { x = await node([pkgTool, 'astc', '--root', tree]); step('the texture setting a universal Mac export needs (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop()); }
+     if (features.length) {
+       const ff = join(tree, 'ui', 'data', 'features.json');
+       try { const r2 = applyFeatures(readFileSync(ff, 'utf8'), features); writeFileSync(ff, r2.text); changed = r2.changed; } catch (e) { step('the switches asked for are set (scratch copy only)', false, e.message); }
+@@ -409,7 +453,7 @@ async function main() {
+       }
+     }
+     // before the slow part: a draft, or a missing or placeholder report channel, stops here. The README it makes is thrown away; neither the line nor the README goes into the record
+-    if (testers) { x = await node([pkgTool, 'text', '--platform', 'windows', '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
++    if (testers) { x = await node([pkgTool, 'text', '--platform', platforms[0], '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
+ 
+     // the export runs with its own data folders, so it finds its templates there: copied, since a hard link is not possible on every volume
+     const placed = linkTemplates(join(scratch, 'userdata'), process.env, { copy: true, only: templatesNeeded(platforms) });
+@@ -423,9 +467,18 @@ async function main() {
+     for (const platform of platforms) {
+       const n = names(c8, platform, audience, switched, lan), program = PROGRAMS[platform];
+       const exp = join(scratch, 'export-' + platform); mkdirSync(exp, { recursive: true });
+-      const bin = join(exp, program);
+-      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true, env: tempEnv(playEnv(scratch), join(scratch, 'tmp')) });
+-      step(`export "${PRESETS[platform]}" (release, Compatibility, x86_64, pck embedded)`, x.code === 0 && existsSync(bin), existsSync(bin) ? `${statSync(bin).size} bytes` : `exit ${x.code}: ${x.out.trim().split(/\r?\n/).pop()}`);
++      const pkg = join(scratch, 'pkg-' + platform, n.folder); mkdirSync(pkg, { recursive: true });
++      const mac = platform === 'macos';
++      const target = mac ? join(exp, 'orb-combat-ex.zip') : join(exp, program);
++      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], target], { below: true, env: tempEnv(playEnv(scratch), join(scratch, 'tmp')) });
++      step(`export "${PRESETS[platform]}" (release, Compatibility, ${mac ? 'universal, ad-hoc signed, not notarized' : 'x86_64, pck embedded'})`, x.code === 0 && existsSync(target), existsSync(target) ? `${statSync(target).size} bytes` : `exit ${x.code}: ${x.out.trim().split(/\r?\n/).pop()}`);
++      // the Mac export is a zip holding the app: it is unpacked into the package folder, and the game's data is its pack inside the app
++      if (mac) {
++        const winTarX = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
++        const u = existsSync(winTarX) ? spawnSync(winTarX, ['-xf', target, '-C', pkg], { encoding: 'utf8' }) : spawnSync('unzip', ['-q', target, '-d', pkg], { encoding: 'utf8' });
++        step('macos: the app unpacked into the package folder', u.status === 0 && existsSync(join(pkg, MAC_EXECUTABLE)) && existsSync(join(pkg, MAC_PACK)), u.status === 0 ? program : String(u.stderr || u.error).slice(0, 160));
++      }
++      const bin = mac ? join(pkg, MAC_PACK) : target;
+       { const broken = existsSync(bin) ? exportProblems(bin, x.out) : []; if (broken.length) { step('the export is sound', false, broken[0]); throw new Error(refusal(broken)); } }
+       let benchLine = '';
+       if (canPlay(platform, process.platform)) {
+@@ -434,14 +487,14 @@ async function main() {
+         step(`the ${platform} program's bench prints the same gameplay hash as the project's`, !!h1 && h1 === h2, `${h1 || 'none'} | ${h2 || 'none'}`);
+         benchLine = `bench ${h2} (the program was played here)`;
+       } else {
+-        benchLine = `bench: the ${platform} program was NOT played on this PC (it is not a ${process.platform === 'win32' ? 'Windows' : 'Linux'} program); the project's own bench here printed ${h1}${testers ? '. NOBODY HAS STARTED THIS PROGRAM: a person starts it on its own kind of machine before it is handed on' : ', and the desktop-builds.yml run plays the Linux program on a Linux runner and compares its hash'}`;
++        benchLine = mac ? `bench: the Mac program was NOT played here; the project's own bench on this PC printed ${h1}. THIS PROGRAM HAS NOT BEEN STARTED ON A MAC: the first to open it is the person it is sent to, unless a Mac runner starts the same commit first`
++          : `bench: the ${platform} program was NOT played on this PC (it is not a ${process.platform === 'win32' ? 'Windows' : 'Linux'} program); the project's own bench here printed ${h1}${testers ? '. NOBODY HAS STARTED THIS PROGRAM: a person starts it on its own kind of machine before it is handed on' : ', and the desktop-builds.yml run plays the Linux program on a Linux runner and compares its hash'}`;
+         console.log(`note ${benchLine}`);
+         rec.push(`note ${benchLine}`);
+       }
+ 
+-      const pkg = join(scratch, 'pkg-' + platform, n.folder); mkdirSync(pkg, { recursive: true });
+       const notice = testers ? [] : ['--notice', OWNER_NOTICE, '--private'];
+-      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
++      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
+       if (lan) {
+         for (const f of kit.files) writeFileSync(join(pkg, f.name), f.bytes);
+         step(`LAN: ${LAN_KIT.join(', ')} placed beside the game (Netcode's files, byte for byte; the note passed by Legal, RL-382)`, kit.files.length === LAN_KIT.length);
+@@ -469,7 +522,15 @@ async function main() {
+         step(`LAN: read from the built program: the horde switch, the planet dials and lan_play are on`, back.ok, back.problems.join('; ').slice(0, 300));
+         step('LAN: read from the built program\'s file list: net/lan_link.gd is packed and nothing under net/tools/', packed.length === 0, packed.join('; ').slice(0, 300));
+       }
+-      cpSync(bin, join(pkg, program));
++      if (friend) {
++        const bytes = readFileSync(bin);
++        let back = { ok: false, problems: ['the pack was not read'], lines: [] }, music = ['the pack was not read'];
++        try { back = readBack(bytes, friendList.all, friendList.rows); music = musicInPack(packPaths(bytes)); } catch (e) { back = { ok: false, problems: [e.message], lines: [] }; music = [e.message]; }
++        for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
++        step(`${platform}: read from the built program: the ${friendList.rows.length} switches of the friend's list are on and every other trial row off`, back.ok, back.problems.join('; ').slice(0, 300));
++        step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
++      }
++      if (!mac) cpSync(bin, join(pkg, program));
+       mkdirSync(out, { recursive: true });
+       const archive = join(out, n.archive);
+       rmSync(archive, { force: true });
+@@ -481,16 +542,17 @@ async function main() {
+         const u = ps(`Expand-Archive -Path '${archive}' -DestinationPath '${chk}' -Force`);
+         step('windows: unzipped somewhere new, the way a player does', u.status === 0, '');
+       } else {
+-        writeFileSync(archive, targz(folderEntries(pkg, n.folder, [program]), mtime));
+-        step('linux: archived as .tar.gz (the program 0755, the rest 0644)', existsSync(archive), `${statSync(archive).size} bytes`);
++        const runs = mac ? MAC_EXECUTABLE : program;
++        writeFileSync(archive, targz(folderEntries(pkg, n.folder, [runs]), mtime));
++        step(`${platform}: archived as .tar.gz (the program 0755, the rest 0644)`, existsSync(archive), `${statSync(archive).size} bytes`);
+         const modes = readTarGz(readFileSync(archive));
+-        const prog = modes.find((e) => e.name === `${n.folder}/${program}`);
+-        step('linux: the program has its executable bit inside the archive', !!prog && (prog.mode & 0o111) === 0o111, prog ? prog.mode.toString(8) : 'the program is not in the archive');
++        const prog = modes.find((e) => e.name === `${n.folder}/${runs}`);
++        step(`${platform}: the program has its executable bit inside the archive`, !!prog && (prog.mode & 0o111) === 0o111, prog ? prog.mode.toString(8) : 'the program is not in the archive');
+         const tx = existsSync(winTar) && process.platform === 'win32' ? spawnSync(winTar, ['-xzf', archive, '-C', chk], { encoding: 'utf8' }) : spawnSync('tar', ['-xzf', archive, '-C', chk], { encoding: 'utf8' });
+-        step('linux: unpacked somewhere new with the system tar, the way a player does', tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
++        step(`${platform}: unpacked somewhere new with the system tar, the way a player does`, tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
+       }
+       { const beside = besideProblems(chk, n.folder); step(`${platform}: the archive holds the one folder and nothing beside it (RL-320)`, beside.length === 0, beside.join('; ').slice(0, 300)); }
+-      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...notice]);
++      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...(friend ? ['--friend'] : []), ...notice]);
+       if (!lan) step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
+       else { const wrong = lanVerifyProblems(x.out); step(`${platform}: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else`, x.code !== 0 && wrong.length === 0, wrong.join(' | ').slice(0, 400)); }
+ 
+@@ -500,7 +562,7 @@ async function main() {
+       rec.push('', `file ${n.archive}`, `size ${statSync(archive).size} bytes`, `sha256 ${sum}`, `version ${info.version || 'none'}`, benchLine, '');
+       results.push({ platform, archive, sum, size: statSync(archive).size });
+     }
+-    const closing = testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
++    const closing = friend ? `For Orb's one named friend, shared to their own account only; the sending is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/. Never a public link.` : testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
+     if (switched) rec.push(`NOT EXACTLY MAIN: this build has ${[...changed.map((f) => `${f.name} ${f.on ? 'on' : 'off'}`), ...trialChosen.map((r) => `${r.id} on (trial)`), ...(lan ? ['the LAN changes above (horde, planet dials, lan_play, net/ packed)'] : [])].join(', ')}.`);
+     rec.push(closing);
+     writeRecord();
+diff --git a/tools/desktop-package-selftest.mjs b/tools/desktop-package-selftest.mjs
+index 33f30586f..162fdb04b 100644
+--- a/tools/desktop-package-selftest.mjs
++++ b/tools/desktop-package-selftest.mjs
+@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
+ import { spawnSync } from 'node:child_process';
+ import { scanRoutes } from './site-routes.mjs';
+ import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
+-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
++import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+ 
+ let ran = 0, failed = 0;
+ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+@@ -525,6 +525,31 @@ try {
+     check('the command: text --testers takes neither --private nor --notice', C('--private').status === 1 && C('--notice', 'site-interim-owner.json').status === 1 && !existsSync(out));
+   }
+ 
++  // the friend's online copy (Legal RL-425, RL-426): the testers' words with the online blocks, and no music in the pack
++  {
++    const t = JSON.parse(readFileSync(join(here, TESTER_NOTICE), 'utf8'));
++    const nl = String.fromCharCode(10), cr = String.fromCharCode(13);
++    const canon = readFileSync(join(here, '..', 'docs', 'legal', 'privacy-words.md'), 'utf8').split(cr).join('');
++    const blockOf = (id) => { const m = new RegExp('\\*\\*' + id + '\\.[^' + nl + ']*' + nl + nl + '> ([^' + nl + ']+)' + nl).exec(canon); return m ? m[1] : null; };
++    check("friend: the six blocks the code holds are Legal's, word for word (PW-4, 5, 7, 7M, 8, 9; docs/legal/privacy-words.md)", [['PW-4', PW4], ['PW-5', PW5], ['PW-7', PW7], ['PW-7M', PW7M], ['PW-8', PW8], ['PW-9', PW9]].every(([id, s]) => blockOf(id) === s));
++    const filled = fillChannel({ ...t, draft: false }, 'the private test channel you were invited to');
++    const macWords = friendNotice(filled, 'macos'), winWords = friendNotice(filled, 'windows');
++    const mr = readmeText('macos', macWords, info), wr = readmeText('windows', winWords, info);
++    check('friend: a Mac README carries PW-7M then the log files as PRIVACY, PW-8 and PW-9, the Mac report key and the Open Anyway steps, and no line that is untrue online', mr.includes(['PRIVACY', PW7M, LOG_FILES].join(nl)) && mr.includes(PW8) && mr.includes(PW9) && mr.includes('(fn + F9 on a Mac keyboard)') && /Open Anyway/.test(mr) && ![PRIVACY, PW4, PW5].some((s) => mr.includes(s)));
++    check("friend: a Windows README carries PW-7 and keeps the report key; the testers' own words are not changed", wr.includes(['PRIVACY', PW7, LOG_FILES].join(nl)) && wr.includes('(F9 on a keyboard)') && !wr.includes(PW7M) && t.tester[0].p.endsWith(PW5) && t.tester[2].p.startsWith(PW4));
++    check('friend: words whose block has moved or changed are refused, not half swapped', (() => { try { friendNotice({ ...filled, tester: [{ ...filled.tester[0], p: 'other words' }, filled.tester[1], filled.tester[2]] }, 'macos'); return false; } catch (e) { return /PW-5/.test(e.message); } })());
++    const T = (over = {}, o = {}) => {
++      const d = winLike('windows', { readme: wr, notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE), extra: '"testers_package": true "testers": false "dev_keys": false', ...over });
++      writeFileSync(join(d, PERMISSION_FILE), permissionText(t));
++      return V('windows', d, { testers: true, friend: true, locked: true, noticeObject: { ...t, draft: false }, ...o });
++    };
++    check("friend: a whole friend's package passes the check", T().length === 0, JSON.stringify(T()));
++    check("friend: the testers' README in the friend's package is found, and the friend's README in a testers' package", has(T({ readme: readmeText('windows', filled, info) }), /online copy's PRIVACY section/) && has(T({}, { friend: false }), /PRIVACY section word for word/));
++    check('friend: a music file in the pack is refused, under either folder or as the imported copy of a cue', ['audio/music/placeholder/fight.wav', 'audio/music/tracks/menu.ogg', '.godot/imported/fight_intense.wav-0123456789abcdef.sample'].every((f) => has(T({ packed: [f] }), /ships no music/)) && !has(T({ packed: ['audio/sfx/hit.wav', '.godot/imported/hit_end.wav-0123.sample'] }), /music/));
++    check("friend: the add-on's block is Legal's page word for word, and a NOTICES.txt without it is refused", (() => { const p = readFileSync(join(here, '..', 'docs', 'legal', 'webrtc-notices.md'), 'utf8').split(cr).join(''); const a = p.indexOf('## The block for NOTICES.txt'); const want = p.slice(a, p.indexOf(nl + '## ', a + 5)).split(nl).filter((l) => l.startsWith('>')).map((l) => l.replace(/^> ?/, '').split('**').join('')).join(nl).trim(); return want === WEBRTC_NOTICE && has(T({ notices: noticesText(lic, t.notices_header) }), /add-on's block/); })());
++    check("friend: the command takes --friend only with --testers", spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'text', '--platform', 'macos', '--out', join(tmp, 'friend-text'), '--build-info', join(tmp, 'bi.json'), '--friend'], { encoding: 'utf8' }).status === 1 && !existsSync(join(tmp, 'friend-text')));
++  }
++
+   // the command, end to end on a synthetic package
+   {
+     const d = winLike('windows');
+diff --git a/tools/desktop-package.mjs b/tools/desktop-package.mjs
+index 5efdc9784..61c87faa4 100644
+--- a/tools/desktop-package.mjs
++++ b/tools/desktop-package.mjs
+@@ -105,6 +105,19 @@ export const PRIVACY = 'This game has no accounts and does not collect or send a
+ // Orb 2's only; never a testers' package, RL-339) adds the second as its third, and never shows the first two without it.
+ export const LOG_FILES = 'The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.';
+ export const NETWORK = 'This copy can also connect to one other PC on your own home network, only after you choose to host or join a match. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
++/** What a pack's file list still holds of the music: the files under the two folders, and the engine's imported copies of a cue's file. `cues`: the cue names of audio/data/music.json. Pure. */
++export function musicInPack(paths, cues = ['menu', 'start', 'fight', 'fight_intense', 'end']) {
++  const imported = new RegExp('(^|/)\\.godot/imported/(' + cues.join('|') + ')\\.(wav|ogg|mp3)-');
++  return paths.map((p) => p.replace(/^res:\/\//, '')).filter((p) => /^audio\/music\/(placeholder|tracks)\//.test(p) || imported.test(p));
++}
++
++// The friend's online copy (Legal RL-425, RL-426; docs/legal/privacy-words.md): the blocks that take the places of PW-1, PW-4 and PW-5 in that copy only. Word for word; the self-test holds each against that page.
++export const PW4 = 'Nothing leaves your computer unless you send it. The game does not send reports by itself. Orb\'s private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb\'s computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.';
++export const PW5 = 'You download the game through itch.io, a separate service run by another company, with its own rules and privacy policy. It will see your download. If you claim your key with a free itch.io account, Orb will see your account name, so use one with no personal details if you prefer. The game itself collects and sends nothing about you.';
++export const PW7 = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
++export const PW7M = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If your Mac asks whether the game may accept incoming connections, choose Allow; you can take that back in System Settings, under Network and then Firewall. If it asks about anything else, tell Orb what it said.';
++export const PW8 = 'Orb sends you the download privately, through a file-sharing or download service run by another company, with its own rules and privacy policy. That company will see your download, and Orb may see your account name there, so use one with no personal details if you prefer.';
++export const PW9 = 'No report leaves your computer unless you send it. The game does not send reports by itself. Orb\'s private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb\'s computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.';
+ export const NO_ASSURANCE = ['safe', 'tested', 'verified', 'virus-free', 'compliant'];
+ 
+ const RUN = {
+@@ -136,6 +149,21 @@ const RUN = {
+ };
+ const PLATFORM_LABEL = { windows: 'Windows x86_64', linux: 'Linux x86_64', macos: 'macOS (universal: Apple silicon and Intel)' };
+ 
++// Legal's RL-428 (docs/legal/webrtc-notices.md): the block the friend's NOTICES.txt holds for the online add-on, followed by the full licence texts, each from the library's own file at the pinned version
++// (tools/webrtc-licenses.txt, made when the add-on's zip is here). The friend's copy is not built without them.
++export const WEBRTC_NOTICE = "Online play: the WebRTC add-on. The files below are separate components under their own licenses. Nothing in this game's terms limits your rights in them.\n\n- webrtc-native 1.2.2: MIT License. Copyright (c) 2018 Godot Engine. Source: https://github.com/godotengine/webrtc-native/tree/1.2.2-stable\n- godot-cpp: MIT License. Copyright (c) 2017-present Godot Engine contributors. Source: https://github.com/godotengine/godot-cpp/tree/507ed9d840c01a3c5b2a39af8bb4000bfac30bf5\n- libdatachannel 0.24.6: Mozilla Public License 2.0. Copyright Paul-Louis Ageneau and contributors. Source code: https://github.com/paullouisageneau/libdatachannel/tree/6b1e2e620f1e37f0eafeee702eaea0043cb305fd\n- libjuice 1.7.4: Mozilla Public License 2.0. Copyright Paul-Louis Ageneau and contributors. Source code: https://github.com/paullouisageneau/libjuice/tree/b89c792e3612faf2f12cf35bcc56857313a06be3\n- Mbed TLS 3.6.7: Apache License 2.0. Copyright The Mbed TLS Contributors. Source: https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5\n- libsrtp 2.8.0: BSD 3-Clause. Copyright (c) 2001-2017 Cisco Systems, Inc. Source: https://github.com/cisco/libsrtp/tree/24b3bf8f19b6f5ab4cd2bcceb4f4064efca86fd5\n- usrsctp: BSD 3-Clause. Copyright (c) 2015, Randall Stewart and Michael Tuexen. Source: https://github.com/paullouisageneau/usrsctp/tree/fec583d54493f879d2ae44a743423bf8a04371ab\n- plog: MIT License. Copyright (c) 2022 Sergey Podobry. Source: https://github.com/SergiusTheBest/plog/tree/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef";
++export const WEBRTC_TEXTS = 'tools/webrtc-licenses.txt';
++export const WEBRTC_MARK = '==== The license texts of the online add-on ====';
++
++/** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
++export function friendNotice(t, platform) {
++  const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
++  const who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
++  let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
++  if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
++  return { ...t, tester: [who, t.tester[1], { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : PW7, LOG_FILES] } };
++}
++
+ /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
+ export function readmeText(platform, notice, info, opts = {}) {
+   if (!PLATFORMS.includes(platform)) throw new Error(`platform "${platform}" is not one of ${PLATFORMS.join(', ')}`);
+@@ -156,9 +184,7 @@ export function readmeText(platform, notice, info, opts = {}) {
+     '',
+     ...(notice.tester ? notice.tester.slice(0, 2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
+     'PRIVACY',
+-    PRIVACY,
+-    LOG_FILES,
+-    ...(opts.net ? [NETWORK] : []),
++    ...(notice.friend ? notice.friend.privacy : [PRIVACY, LOG_FILES, ...(opts.net ? [NETWORK] : [])]),
+     '',
+     ...(notice.tester ? notice.tester.slice(2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
+     ...RUN[platform],
+@@ -591,7 +617,7 @@ export function verifyDir(platform, dir, o = {}) {
+   }
+   let notice = null;
+   // an outside-testers package is read against the testers' own words (o.noticeObject: the self-test's, since the committed file is a draft until Orb has seen it)
+-  try { notice = o.noticeObject || activeNotice(HERE, o.notice || (o.testers ? TESTER_NOTICE : null)); } catch (e) { out.push(e.message); }
++  try { notice = o.noticeObject || activeNotice(HERE, o.notice || (o.testers ? TESTER_NOTICE : null)); if (o.friend) notice = friendNotice(notice, platform); } catch (e) { out.push(e.message); notice = null; }
+   if (o.testers && notice) out.push(...testerShapeProblems(notice));
+   if (o.testers && notice && !testerShapeProblems(notice).length && has('README.txt')) {
+     const r = readFileSync(join(dir, 'README.txt'), 'utf8');
+@@ -618,8 +644,13 @@ export function verifyDir(platform, dir, o = {}) {
+     if (!o.private && r.includes('ORB-PRIVATE')) out.push('README.txt carries the ORB-PRIVATE line but the package is not checked as owner-private (an outside package must never say it)');
+     // Legal's RL-204 words, word for word, and the one sentence that must be gone
+     const NL = String.fromCharCode(10);
+-    if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
+-    if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
++    if (notice.friend) {
++      if (!r.includes(`PRIVACY${NL}${notice.friend.privacy.join(NL)}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry the online copy's PRIVACY section (the online block, then the log files) word for word after HOW THIS GAME WAS MADE (RL-425)");
++      if (r.includes(PRIVACY) || r.includes(PW4) || r.includes(PW5)) out.push('README.txt still holds a line that is untrue in an online copy (the desktop, report or download-service block: RL-425)');
++    } else {
++      if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
++      if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
++    }
+     if (platform === 'windows' && !r.includes(WINDOWS_WARN)) out.push("README.txt does not carry Legal's Windows warning sentences word for word (RL-204)");
+     if (/exactly what the project built/i.test(r)) out.push('README.txt still says "exactly what the project built", an assurance Legal removed (RL-204)');
+     if (platform === 'macos' && !r.includes(XATTR_LEAD)) out.push(`README.txt does not carry Legal's lead-in to the xattr step: "${XATTR_LEAD}" (RL-204)`);
+@@ -632,7 +663,8 @@ export function verifyDir(platform, dir, o = {}) {
+     if (!/Godot Engine/.test(n) || !/MIT License/.test(n) || !/Juan Linietsky/.test(n)) out.push('NOTICES.txt does not carry the Godot Engine licence and copyright');
+     if (!/SIL Open Font License/.test(n)) out.push('NOTICES.txt does not carry the Open Sans licence');
+     // the assurance words are scanned in the text we wrote around the licences; the licence texts themselves are other people's and stay as published (the MPL says "compliant" once)
+-    let own = n;
++    let own = o.friend ? n.split(WEBRTC_MARK)[0] : n;   // the add-on's licence texts are other people's, as published
++    if (o.friend && !n.includes(WEBRTC_NOTICE)) out.push("NOTICES.txt does not carry the online add-on's block word for word (RL-428)");
+     try {
+       const lic = JSON.parse(readFileSync(join(HERE, 'site-licences.json'), 'utf8'));
+       for (const body of [lic.license_text, ...Object.values(lic.licenses || {})]) if (typeof body === 'string' && body) own = own.split(body).join('');
+@@ -697,6 +729,7 @@ export function verifyDir(platform, dir, o = {}) {
+       const rx = new RegExp(`^(res://)?${d}/`, 'i'), held = paths.filter((p) => rx.test(p));
+       if (held.length) out.push(`the package holds ${held.length} file${held.length === 1 ? '' : 's'} under ${d}/ (${held[0]}): those records never ship, and export_presets.cfg excludes ${d}/* in every preset`);
+     }
++    if (o.friend && paths) { const music = musicInPack(paths); if (music.length) out.push(`the package holds ${music.length} music file(s) (${music[0]}): the friend's copy ships no music (the two folders are excluded from its export)`); }
+   }
+   if (lockHolder && o.locked !== undefined) {
+     const b = readFileSync(lockHolder).toString('latin1');
+@@ -743,16 +776,19 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+       try { info = JSON.parse(readFileSync(infoFile, 'utf8')); } catch (e) { throw new Error(`${infoFile} could not be read (node tools/write-build-info.mjs first): ${e.message}`); }
+       const lic = JSON.parse(readFileSync(join(HERE, 'site-licences.json'), 'utf8'));
+       const testers = args.includes('--testers');
++      if (args.includes('--friend') && !testers) throw new Error("--friend is a testers' package: give --testers too");
+       if (testers && (args.includes('--private') || opt('--notice'))) throw new Error('--testers takes no --private and no --notice: an outside-testers package carries the testers\' own words');
+       // both refusals come before any file is written: a draft notice, then a report channel that is missing or still the placeholder
+       const words = testers ? fillChannel(activeNotice(HERE, TESTER_NOTICE), readChannel(opt('--channel-file') ? resolve(opt('--channel-file')) : undefined)) : activeNotice(HERE, opt('--notice') || null);
+       mkdirSync(out, { recursive: true });
+-      writeFileSync(join(out, 'README.txt'), readmeText(platform, words, info, { private: args.includes('--private'), net: args.includes('--net') }));
++      const said = args.includes('--friend') ? friendNotice(words, platform) : words;
++      writeFileSync(join(out, 'README.txt'), readmeText(platform, said, info, { private: args.includes('--private'), net: args.includes('--net') }));
+       // other people's code that the tree being packaged holds (the tree is the one build_info.json was written in)
+       const root = existsSync(join(dirname(infoFile), 'render')) ? dirname(infoFile) : REPO;
+       const found = inTree(root);
+       const held = loadSnippets().filter((r) => found.get(r.id).length);
+-      writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, noticeSection(held)));
++      const textsFile = join(root, WEBRTC_TEXTS), addOn = args.includes('--friend') ? [WEBRTC_NOTICE, ...(existsSync(textsFile) ? [`${WEBRTC_MARK}\n\n${readFileSync(textsFile, 'utf8').split('\r').join('')}`] : [])] : [];
++      writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, [noticeSection(held), ...addOn].filter(Boolean).join('\n\n')));
+       if (testers) writeFileSync(join(out, PERMISSION_FILE), permissionText(words));
+       writeFileSync(join(out, 'build_info.json'), JSON.stringify(info) + '\n');
+       console.log(`desktop package: README.txt, NOTICES.txt and build_info.json (${info.commit}, ${info.date}) written to ${out} for ${platform}`);
+@@ -789,7 +825,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+       console.log(lockReduceFlashing(root) ? `lock_reduce_flashing set true in ${root}/ui/data/features.json` : 'lock_reduce_flashing was already true');
+     } else if (cmd === 'verify') {
+       if (!PLATFORMS.includes(platform) || !opt('--dir')) usage();
+-      const problems = verifyDir(platform, resolve(opt('--dir')), { commit: opt('--commit'), notice: opt('--notice') || null, private: args.includes('--private'), testers: args.includes('--testers') ? true : args.includes('--no-testers') ? false : undefined, locked: args.includes('--locked') ? true : args.includes('--unlocked') ? false : undefined });
++      const problems = verifyDir(platform, resolve(opt('--dir')), { commit: opt('--commit'), notice: opt('--notice') || null, private: args.includes('--private'), testers: args.includes('--testers') ? true : args.includes('--no-testers') ? false : undefined, friend: args.includes('--friend'), locked: args.includes('--locked') ? true : args.includes('--unlocked') ? false : undefined });
+       if (problems.length) { for (const p of problems) console.error(`desktop package FAILED (${platform}): ${p}`); process.exit(1); }
+       console.log(`desktop package ok (${platform}): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold.${platform === 'linux' ? '' : ` This was read, not run: a ${platform === 'windows' ? 'Windows' : 'macOS'} build cannot be started on this machine.`}`);
+     } else usage();
+diff --git a/tools/friend-switches.json b/tools/friend-switches.json
+new file mode 100644
+index 000000000..12c0b6fad
+--- /dev/null
++++ b/tools/friend-switches.json
+@@ -0,0 +1,48 @@
++{
++  "_about": "The switches the friend's online copy is built with (tools/desktop-local-build.mjs --audience friend; docs/tools/friend-copy-plan.md; Legal RL-427: a fixed, named list built in is all right). It is a committed file, named in the build record and read back out of the built program; no key, menu or host setting changes it. Never 'all rows': a trial row landed later is not in the friend's copy until it is named here, and a change to this list means the flash reading is taken again. `rows`: ids of tools/trial-switches.json. `extra`: keys the list turns on that are not trial rows (what --lan turns on for Orb, without the LAN itself). `online`: how the online path is turned on; null until Netcode's path is in, and the build is refused while it is null. Never here: music (none ships), the developer keys, the capture hook, the Reduce flashing keys, lan_play.",
++  "rows": [
++    "reduced_pan_cap",
++    "brawl_hits",
++    "reduced_layout_calm",
++    "landmark_swing",
++    "look_profiles",
++    "beam_trial",
++    "grab_charge",
++    "ballistic_shots",
++    "flee_rules",
++    "beam_segments",
++    "well",
++    "fast_settle",
++    "kept_target",
++    "pile_on_calm",
++    "height_tilt",
++    "swing_line",
++    "ground_depth",
++    "ground_cracks",
++    "streets_laid",
++    "ground_scars",
++    "place_mask",
++    "pile_on_teaching",
++    "planet_map",
++    "planet_map_over",
++    "roof_send",
++    "pack_landing",
++    "fall_flight",
++    "far_flat_out",
++    "entry_ease",
++    "rest_swing",
++    "calm_sweep",
++    "rear_third",
++    "layout_calm_normal",
++    "pile_on_tips",
++    "rest_lens",
++    "plain_fight",
++    "down_grace",
++    "crater_cut_only"
++  ],
++  "extra": [
++    { "id": "friend_horde", "what": "Pile-On", "file": "data/fight/horde.json", "path": ["enabled"], "from": false, "to": true },
++    { "id": "friend_dials", "what": "the planet dials, as Orb's build has them", "file": "data/biomes/dials.json", "path": ["enabled"], "from": false, "to": true }
++  ],
++  "online": null
++}
+diff --git a/tools/friend.mjs b/tools/friend.mjs
+new file mode 100644
+index 000000000..596e8fb00
+--- /dev/null
++++ b/tools/friend.mjs
+@@ -0,0 +1,58 @@
++// The friend's online copy (Tools, 2026-12-20; docs/tools/friend-copy-plan.md; Legal RL-427): the committed switch list and the music left out. Pure helpers, used by tools/desktop-local-build.mjs and
++// tools/desktop-package.mjs. Node built-ins only.
++export const LIST_FILE = 'tools/friend-switches.json';
++export const MUSIC_EXCLUDE = ['audio/music/placeholder/*', 'audio/music/tracks/*'];
++/** Switches no list may name, by row id and by the key they set: none ships music, frees Reduce flashing, shows developer tools or opens the LAN. */
++export const NEVER_IDS = ['music'];
++export const NEVER_KEYS = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'dev_keys', 'testers_package', 'lan_play'];
++
++/** The list read against the tree's trial rows: { rows (the chosen, in list order then extra), all (every trial row and the extra, for the read-back), online, problems }. Pure. */
++export function loadFriend(listText, trialRows) {
++  const problems = [];
++  let doc = null;
++  try { doc = JSON.parse(listText); } catch (e) { return { rows: [], all: [], online: null, problems: [`${LIST_FILE} is not JSON: ${e.message}`] }; }
++  const ids = Array.isArray(doc.rows) ? doc.rows : [];
++  const extra = Array.isArray(doc.extra) ? doc.extra : [];
++  if (!ids.length) problems.push(`${LIST_FILE} names no row`);
++  const byId = new Map(trialRows.map((r) => [r.id, r]));
++  const chosen = [];
++  for (const id of ids) {
++    if (NEVER_IDS.includes(id)) problems.push(`${id} may not be in the friend's list`);
++    else if (!byId.has(id)) problems.push(`${id} is not a row of tools/trial-switches.json`);
++    else if (chosen.some((r) => r.id === id)) problems.push(`${id} is named twice`);
++    else chosen.push(byId.get(id));
++  }
++  for (const r of extra) {
++    if (!r || typeof r.id !== 'string' || typeof r.file !== 'string' || !Array.isArray(r.path) || r.from === undefined || r.to === undefined) problems.push(`an extra entry of ${LIST_FILE} needs id, file, path, from and to`);
++    else if (byId.has(r.id)) problems.push(`extra ${r.id} has the id of a trial row`);
++    else chosen.push(r);
++  }
++  for (const r of chosen) for (const k of [r, ...(r.more || [])]) {
++    const key = (k.path || []).join('.');
++    if (NEVER_KEYS.some((n) => (k.path || []).includes(n))) problems.push(`${r.id} sets ${key}, which the friend's list may not touch`);
++    if ((k.file || r.file) === 'audio/data/music.json') problems.push(`${r.id} sets the music: none ships`);
++  }
++  for (const r of chosen) for (const need of [].concat(r.needs || [])) if (!chosen.some((c) => c.id === need)) problems.push(`${r.id} needs ${need}, which the list does not name`);
++  const all = [...trialRows, ...extra.filter((r) => r && !byId.has(r.id))];
++  return { rows: problems.length ? [] : chosen, all, online: doc.online ?? null, problems };
++}
++
++/** export_presets.cfg's text with the music folders added to the exclude list of the presets named. Throws when a preset is not found with exactly one exclude_filter. */
++export function excludeMusic(text, presetNames) {
++  const lines = String(text).split('\n');
++  let name = null;
++  const done = [];
++  for (let i = 0; i < lines.length; i++) {
++    const n = /^name="(.*)"\s*$/.exec(lines[i]);
++    if (n) name = n[1];
++    const x = /^exclude_filter="(.*)"(\r?)$/.exec(lines[i]);
++    if (x && presetNames.includes(name)) {
++      const have = x[1].split(',').map((s) => s.trim()).filter(Boolean);
++      lines[i] = `exclude_filter="${[...have, ...MUSIC_EXCLUDE.filter((m) => !have.includes(m))].join(', ')}"${x[2]}`;
++      done.push(name);
++    }
++  }
++  for (const p of presetNames) if (done.filter((d) => d === p).length !== 1) throw new Error(`export_presets.cfg: the "${p}" preset's exclude_filter was not found exactly once`);
++  return lines.join('\n');
++}
++

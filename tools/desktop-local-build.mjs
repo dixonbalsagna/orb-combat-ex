@@ -1,6 +1,6 @@
 // The owner-private desktop build, made on Orb's own PC with one command (A-TOOLS-01; Legal RL-262 section 1: "on Orb's own PC with the same packaging script the outside package uses, with the same route scan, the
 // same notices and the same warning"; the file is never made or kept by a CI run). Windows and Linux (the Linux half added 2026-11-23, path to Alpha 1 job 7).
-//   node tools/desktop-local-build.mjs [--platform windows|linux|both] [--commit <rev>] [--out <folder>] [--godot <exe>] [--frames 2400] [--keep-scratch] [--with-working-tools] [--lan]
+//   node tools/desktop-local-build.mjs [--platform windows|linux|both|macos] [--commit <rev>] [--out <folder>] [--godot <exe>] [--frames 2400] [--keep-scratch] [--with-working-tools] [--lan]
 //   --platform: default both. The Linux package is a .tar.gz written by tools/lib/targz.mjs (the program 0755, the rest 0644: Windows' own tar cannot give a file an executable bit). The Linux program is an ELF and is
 //   PLAYED only on a Linux machine; on this PC it is exported, packed, unpacked and read (magic bytes, pck, notices, lock, the executable bit in the archive), and its record says it was not played here
 //   (the desktop-builds.yml run plays it on a Linux runner and compares the hash with the project's).
@@ -37,6 +37,10 @@
 // run on the tree without it: the horde switch and the planet dials on, lan_play on, net/ packed without net/tools/. The README gets Legal's network paragraph, Netcode's note and firewall remover are placed
 // beside the game (byte for byte the commit's files, their sha1 checked against that README), the three switches and the packed net/ are read back from the built program, and the folder verify must report
 // exactly the LAN differences and nothing else. Filed in <commit8>-ORB-PRIVATE-lan-horde, the archive ending -lan-horde.
+// THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
+//   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
+// THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
+//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for a Mac (the default) or Windows. Refused while the list's `online` is null.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -48,26 +52,30 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
 import { linkTemplates } from './lib/userdata.mjs';
-import { besideProblems, packPaths, presetsOf } from './desktop-package.mjs';
+import { WEBRTC_TEXTS, besideProblems, musicInPack, packPaths, presetsOf } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
 import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines } from './build-changes.mjs';
 import { userdataEnv } from './lib/userdata.mjs';
 import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
+import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER_NOTICE = 'site-interim-owner.json';
-const PRESETS = { windows: 'Windows Desktop', linux: 'Linux' };
-const PROGRAMS = { windows: 'orb-combat-ex.exe', linux: 'orb-combat-ex.x86_64' };
+const PRESETS = { windows: 'Windows Desktop', linux: 'Linux', macos: 'macOS' };
+const PROGRAMS = { windows: 'orb-combat-ex.exe', linux: 'orb-combat-ex.x86_64', macos: 'Orb Combat EX.app' };
+export const MAC_EXECUTABLE = 'Orb Combat EX.app/Contents/MacOS/Orb Combat EX';
+export const MAC_PACK = 'Orb Combat EX.app/Contents/Resources/Orb Combat EX.pck';
 
 /** The names of the package, from the commit. Pure. `zip` is the archive's name whatever its kind (.zip for Windows, .tar.gz for Linux). */
 export function names(commit8, platform = 'windows', audience = 'owner', switched = false, lan = false) {
-  const testers = audience === 'testers';
+  const friend = audience === 'friend', testers = audience === 'testers' || friend;
   const mark = testers ? '' : lan ? '-lan-horde' : switched ? '-switches' : '';
-  const folder = testers ? `orb-combat-ex-${platform}-x86_64` : `orb-combat-ex-ORB-PRIVATE-${platform}-x86_64`;
-  const zip = `${folder}${testers ? '' : '-' + commit8 + mark}.${platform === 'linux' ? 'tar.gz' : 'zip'}`;
-  return { folder, zip, archive: zip, defaultOut: join(REPO, 'homework', 'Files', 'desktop', `${commit8}-${testers ? 'testers' : 'ORB-PRIVATE'}${mark}`) };
+  const arch = platform === 'macos' ? 'universal' : 'x86_64';
+  const folder = friend ? `orb-combat-ex-friend-${platform}-${arch}` : testers ? `orb-combat-ex-${platform}-${arch}` : `orb-combat-ex-ORB-PRIVATE-${platform}-${arch}`;
+  const zip = `${folder}${testers ? '' : '-' + commit8 + mark}.${platform === 'windows' ? 'zip' : 'tar.gz'}`;
+  return { folder, zip, archive: zip, defaultOut: join(REPO, 'homework', 'Files', 'desktop', `${commit8}-${friend ? 'friend' : testers ? 'testers' : 'ORB-PRIVATE'}${mark}`) };
 }
 
 /** Switches that --feature never changes: they keep a build safe or say who it is for. */
@@ -86,6 +94,7 @@ export function featureArgs(args, audience) {
     else features.push({ name: m[1], on: m[2] === 'on' });
   });
   if (features.length && audience === 'testers') problems.push('--feature is refused for a testers\' package: it is always exactly main');
+  if (features.length && audience === 'friend') problems.push('--feature is refused for the friend\'s copy: its switches are the committed list');
   return { features, problems };
 }
 
@@ -144,7 +153,7 @@ export function trialArg(args, audience) {
   if (args.indexOf('--trial', i + 1) >= 0) return { wanted: null, problems: ['--trial is given twice'] };
   const next = args[i + 1];
   const wanted = next === undefined || next.startsWith('--') ? 'all' : next;
-  return { wanted, problems: audience === 'testers' ? ['--trial is refused for a testers\' package: it is always exactly main'] : [] };
+  return { wanted, problems: audience === 'testers' ? ['--trial is refused for a testers\' package: it is always exactly main'] : audience === 'friend' ? ['--trial is refused for the friend\'s copy: its switches are the committed list'] : [] };
 }
 // ---- the LAN build (--lan) ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export const LAN_KIT_DIR = 'docs/net/lan-horde-build';
@@ -244,7 +253,7 @@ export function testersRefusals({ onMain, approval, typed, today }) {
 }
 
 /** The platforms a --platform value names; null when it names none. Pure. */
-export function platformsOf(v) { return v === 'both' ? ['windows', 'linux'] : v === 'windows' || v === 'linux' ? [v] : null; }
+export function platformsOf(v) { return v === 'both' ? ['windows', 'linux'] : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
 
 /** The Windows hosts can start a Windows program and a Linux host a Linux one; a Mac neither. Pure. */
 export function canPlay(platform, host) { return (platform === 'windows' && host === 'win32') || (platform === 'linux' && host === 'linux'); }
@@ -262,7 +271,7 @@ function godotExe(given) {
 
 /** The template files an export of these platforms needs, named (the debug one too: the engine checks both are there). Pure. */
 export function templatesNeeded(platforms) {
-  return ['version.txt', ...platforms.flatMap((p) => (p === 'windows' ? ['windows_debug_x86_64.exe', 'windows_release_x86_64.exe'] : ['linux_debug.x86_64', 'linux_release.x86_64']))];
+  return ['version.txt', ...platforms.flatMap((p) => (p === 'windows' ? ['windows_debug_x86_64.exe', 'windows_release_x86_64.exe'] : p === 'macos' ? ['macos.zip'] : ['linux_debug.x86_64', 'linux_release.x86_64']))];
 }
 
 /** The environment of a bench run of the game: every folder the game may write to (its user data) is inside `scratch`, so a build never touches the data folder of the person who builds. Pure. */
@@ -281,17 +290,30 @@ function run(cmd, args, { cwd, limitMs = 10 * 60 * 1000, below = false, env } = 
   });
 }
 
+/** Why the friend's copy cannot be made from this commit (empty when it can). `listText` is tools/friend-switches.json in that commit (null when it holds none). Pure. */
+export function friendRefusals(listText, platforms, licenceTexts) {
+  const out = [];
+  if (!licenceTexts) out.push(`this commit has no ${WEBRTC_TEXTS}: the friend's copy carries the online add-on's license texts in full (Legal RL-428)`);
+  if (platforms.includes('linux')) out.push('the friend\'s copy is for a Mac or Windows: leave --platform out, or give macos or windows');
+  if (listText === null) { out.push(`this commit has no ${FRIEND_LIST}`); return out; }
+  let online = null;
+  try { online = JSON.parse(listText).online ?? null; } catch { out.push(`${FRIEND_LIST} in this commit is not JSON`); return out; }
+  if (online === null) out.push('the online path is not in this commit yet (the list\'s "online" is null): a friend\'s copy without it would carry words about online play that are not true');
+  return out;
+}
+
 const sha256 = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const ps = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
 
 async function main() {
   const a = process.argv.slice(2);
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
-  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : 'both'));
-  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux or both'); process.exit(2); }
+  const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'macos' : 'both'));
+  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos'); process.exit(2); }
   const audience = opt('--audience', 'owner');
-  if (audience !== 'owner' && audience !== 'testers') { console.error('desktop-local-build: --audience is owner (the default) or testers'); process.exit(2); }
-  const testers = audience === 'testers';
+  if (audience !== 'owner' && audience !== 'testers' && audience !== 'friend') { console.error('desktop-local-build: --audience is owner (the default), testers or friend'); process.exit(2); }
+  const friend = audience === 'friend';
+  const testers = audience === 'testers' || friend;   // the friend's copy is a testers' package with a named list: the same refusals, lock, menu and words
   const { features, problems: featureProblems } = featureArgs(a, audience);
   const { wanted: trialWanted, problems: trialProblems } = trialArg(a, audience);
   const { lan, problems: lanProblems } = lanArg(a, audience, platforms.join(' and '), process.env);
@@ -308,6 +330,12 @@ async function main() {
   const mtime = Number(git('log', '-1', '--format=%ct', sha).stdout.trim()) || 0;
   const onMain = git('merge-base', '--is-ancestor', sha, 'main').status === 0;
   const out = resolve(opt('--out', names(c8, 'windows', audience, switched, lan).defaultOut));
+  if (friend) {
+    const list = git('show', `${sha}:${FRIEND_LIST}`);
+    const texts = git('show', `${sha}:${WEBRTC_TEXTS}`);
+    const refused = friendRefusals(list.status === 0 ? list.stdout : null, platforms, texts.status === 0 ? texts.stdout : null);
+    if (refused.length) { for (const p of refused) console.error(`desktop-local-build REFUSED: ${p}`); process.exit(1); }
+  }
   if (testers) {
     const approval = git('show', `${sha}:${APPROVALS.builds.file}`);
     const refused = testersRefusals({ onMain, approval: approval.status === 0 ? approval.stdout : null, typed: opt('--builds-yes'), today: new Date().toISOString().slice(0, 10) });
@@ -317,7 +345,7 @@ async function main() {
   const godot = godotExe(opt('--godot'));
   const scratch = mkdtempSync(join(tmpdir(), testers ? 'orb-testers-build-' : 'orb-private-build-'));
   const tree = join(scratch, 'tree');
-  const rec = [`${testers ? "Testers' desktop package" : 'Owner-private desktop build'} (tools/desktop-local-build.mjs), ${platforms.join(' and ')}`, `commit ${sha} (${date}); ${onMain ? 'on main' : 'NOT on main (a local owner-private build may be of any commit)'}`, `made ${new Date().toISOString()}`, `made on ${process.platform === 'win32' ? 'Windows' : 'Linux'}`, ...(testers ? [`Orb's recorded yes of ${opt('--builds-yes')} (${APPROVALS.builds.file} in this commit)`] : []), ''];
+  const rec = [`${friend ? "The friend's online copy" : testers ? "Testers' desktop package" : 'Owner-private desktop build'} (tools/desktop-local-build.mjs), ${platforms.join(' and ')}`, `commit ${sha} (${date}); ${onMain ? 'on main' : 'NOT on main (a local owner-private build may be of any commit)'}`, `made ${new Date().toISOString()}`, `made on ${process.platform === 'win32' ? 'Windows' : 'Linux'}`, ...(testers ? [`Orb's recorded yes of ${opt('--builds-yes')} (${APPROVALS.builds.file} in this commit)`] : []), ''];
   const step = (name, ok, detail = '') => { const line = `${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`; console.log(line); rec.push(line); if (!ok) { fail(name); } };
   const fail = (name) => { writeRecord(); console.error(`desktop-local-build FAILED at: ${name} (scratch copy kept for a look: ${scratch})`); process.exit(1); };
   // the record is cleaned of this PC's folder paths as it is written (tools/record-paths.mjs): the scratch folder is <scratch>, a user's folder <user>
@@ -355,6 +383,22 @@ async function main() {
     const node = (args, cwd = tree) => run(process.execPath, args, { cwd });
     let x = await node([pkgTool, 'lock', '--root', tree]); step('lock Reduce flashing on (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop());
     let changed = [], trialRows = [], trialChosen = [];
+    let friendList = null;
+    if (friend) {
+      let lines = [];
+      try {
+        const trial = readList(tree);
+        if (trial.problems.length) throw new Error(trial.problems.join('; '));
+        friendList = loadFriend(readFileSync(join(tree, FRIEND_LIST), 'utf8'), trial.rows);
+        if (friendList.problems.length) throw new Error(friendList.problems.join('; '));
+        lines = applyRows(tree, friendList.rows);
+      } catch (e) { step('the friend\'s switch list is set (scratch copy only)', false, e.message); }
+      for (const l of lines) step(`FRIEND ${l} (scratch copy only)`, true);
+      rec.push(`NOT EXACTLY MAIN: the ${friendList.rows.length} switches of ${FRIEND_LIST} in this commit (Legal RL-427) are built in, and the music folders are left out`);
+      try { const presets = join(tree, 'export_presets.cfg'); writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), platforms.map((p) => PRESETS[p]))); step('the music folders are excluded from the export (scratch copy only)', true); }
+      catch (e) { step('the music folders are excluded from the export', false, e.message); }
+    }
+    if (platforms.includes('macos')) { x = await node([pkgTool, 'astc', '--root', tree]); step('the texture setting a universal Mac export needs (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop()); }
     if (features.length) {
       const ff = join(tree, 'ui', 'data', 'features.json');
       try { const r2 = applyFeatures(readFileSync(ff, 'utf8'), features); writeFileSync(ff, r2.text); changed = r2.changed; } catch (e) { step('the switches asked for are set (scratch copy only)', false, e.message); }
@@ -409,7 +453,7 @@ async function main() {
       }
     }
     // before the slow part: a draft, or a missing or placeholder report channel, stops here. The README it makes is thrown away; neither the line nor the README goes into the record
-    if (testers) { x = await node([pkgTool, 'text', '--platform', 'windows', '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
+    if (testers) { x = await node([pkgTool, 'text', '--platform', platforms[0], '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
 
     // the export runs with its own data folders, so it finds its templates there: copied, since a hard link is not possible on every volume
     const placed = linkTemplates(join(scratch, 'userdata'), process.env, { copy: true, only: templatesNeeded(platforms) });
@@ -423,9 +467,18 @@ async function main() {
     for (const platform of platforms) {
       const n = names(c8, platform, audience, switched, lan), program = PROGRAMS[platform];
       const exp = join(scratch, 'export-' + platform); mkdirSync(exp, { recursive: true });
-      const bin = join(exp, program);
-      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true, env: tempEnv(playEnv(scratch), join(scratch, 'tmp')) });
-      step(`export "${PRESETS[platform]}" (release, Compatibility, x86_64, pck embedded)`, x.code === 0 && existsSync(bin), existsSync(bin) ? `${statSync(bin).size} bytes` : `exit ${x.code}: ${x.out.trim().split(/\r?\n/).pop()}`);
+      const pkg = join(scratch, 'pkg-' + platform, n.folder); mkdirSync(pkg, { recursive: true });
+      const mac = platform === 'macos';
+      const target = mac ? join(exp, 'orb-combat-ex.zip') : join(exp, program);
+      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], target], { below: true, env: tempEnv(playEnv(scratch), join(scratch, 'tmp')) });
+      step(`export "${PRESETS[platform]}" (release, Compatibility, ${mac ? 'universal, ad-hoc signed, not notarized' : 'x86_64, pck embedded'})`, x.code === 0 && existsSync(target), existsSync(target) ? `${statSync(target).size} bytes` : `exit ${x.code}: ${x.out.trim().split(/\r?\n/).pop()}`);
+      // the Mac export is a zip holding the app: it is unpacked into the package folder, and the game's data is its pack inside the app
+      if (mac) {
+        const winTarX = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+        const u = existsSync(winTarX) ? spawnSync(winTarX, ['-xf', target, '-C', pkg], { encoding: 'utf8' }) : spawnSync('unzip', ['-q', target, '-d', pkg], { encoding: 'utf8' });
+        step('macos: the app unpacked into the package folder', u.status === 0 && existsSync(join(pkg, MAC_EXECUTABLE)) && existsSync(join(pkg, MAC_PACK)), u.status === 0 ? program : String(u.stderr || u.error).slice(0, 160));
+      }
+      const bin = mac ? join(pkg, MAC_PACK) : target;
       { const broken = existsSync(bin) ? exportProblems(bin, x.out) : []; if (broken.length) { step('the export is sound', false, broken[0]); throw new Error(refusal(broken)); } }
       let benchLine = '';
       if (canPlay(platform, process.platform)) {
@@ -434,14 +487,14 @@ async function main() {
         step(`the ${platform} program's bench prints the same gameplay hash as the project's`, !!h1 && h1 === h2, `${h1 || 'none'} | ${h2 || 'none'}`);
         benchLine = `bench ${h2} (the program was played here)`;
       } else {
-        benchLine = `bench: the ${platform} program was NOT played on this PC (it is not a ${process.platform === 'win32' ? 'Windows' : 'Linux'} program); the project's own bench here printed ${h1}${testers ? '. NOBODY HAS STARTED THIS PROGRAM: a person starts it on its own kind of machine before it is handed on' : ', and the desktop-builds.yml run plays the Linux program on a Linux runner and compares its hash'}`;
+        benchLine = mac ? `bench: the Mac program was NOT played here; the project's own bench on this PC printed ${h1}. THIS PROGRAM HAS NOT BEEN STARTED ON A MAC: the first to open it is the person it is sent to, unless a Mac runner starts the same commit first`
+          : `bench: the ${platform} program was NOT played on this PC (it is not a ${process.platform === 'win32' ? 'Windows' : 'Linux'} program); the project's own bench here printed ${h1}${testers ? '. NOBODY HAS STARTED THIS PROGRAM: a person starts it on its own kind of machine before it is handed on' : ', and the desktop-builds.yml run plays the Linux program on a Linux runner and compares its hash'}`;
         console.log(`note ${benchLine}`);
         rec.push(`note ${benchLine}`);
       }
 
-      const pkg = join(scratch, 'pkg-' + platform, n.folder); mkdirSync(pkg, { recursive: true });
       const notice = testers ? [] : ['--notice', OWNER_NOTICE, '--private'];
-      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
+      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
       if (lan) {
         for (const f of kit.files) writeFileSync(join(pkg, f.name), f.bytes);
         step(`LAN: ${LAN_KIT.join(', ')} placed beside the game (Netcode's files, byte for byte; the note passed by Legal, RL-382)`, kit.files.length === LAN_KIT.length);
@@ -469,7 +522,15 @@ async function main() {
         step(`LAN: read from the built program: the horde switch, the planet dials and lan_play are on`, back.ok, back.problems.join('; ').slice(0, 300));
         step('LAN: read from the built program\'s file list: net/lan_link.gd is packed and nothing under net/tools/', packed.length === 0, packed.join('; ').slice(0, 300));
       }
-      cpSync(bin, join(pkg, program));
+      if (friend) {
+        const bytes = readFileSync(bin);
+        let back = { ok: false, problems: ['the pack was not read'], lines: [] }, music = ['the pack was not read'];
+        try { back = readBack(bytes, friendList.all, friendList.rows); music = musicInPack(packPaths(bytes)); } catch (e) { back = { ok: false, problems: [e.message], lines: [] }; music = [e.message]; }
+        for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
+        step(`${platform}: read from the built program: the ${friendList.rows.length} switches of the friend's list are on and every other trial row off`, back.ok, back.problems.join('; ').slice(0, 300));
+        step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
+      }
+      if (!mac) cpSync(bin, join(pkg, program));
       mkdirSync(out, { recursive: true });
       const archive = join(out, n.archive);
       rmSync(archive, { force: true });
@@ -481,16 +542,17 @@ async function main() {
         const u = ps(`Expand-Archive -Path '${archive}' -DestinationPath '${chk}' -Force`);
         step('windows: unzipped somewhere new, the way a player does', u.status === 0, '');
       } else {
-        writeFileSync(archive, targz(folderEntries(pkg, n.folder, [program]), mtime));
-        step('linux: archived as .tar.gz (the program 0755, the rest 0644)', existsSync(archive), `${statSync(archive).size} bytes`);
+        const runs = mac ? MAC_EXECUTABLE : program;
+        writeFileSync(archive, targz(folderEntries(pkg, n.folder, [runs]), mtime));
+        step(`${platform}: archived as .tar.gz (the program 0755, the rest 0644)`, existsSync(archive), `${statSync(archive).size} bytes`);
         const modes = readTarGz(readFileSync(archive));
-        const prog = modes.find((e) => e.name === `${n.folder}/${program}`);
-        step('linux: the program has its executable bit inside the archive', !!prog && (prog.mode & 0o111) === 0o111, prog ? prog.mode.toString(8) : 'the program is not in the archive');
+        const prog = modes.find((e) => e.name === `${n.folder}/${runs}`);
+        step(`${platform}: the program has its executable bit inside the archive`, !!prog && (prog.mode & 0o111) === 0o111, prog ? prog.mode.toString(8) : 'the program is not in the archive');
         const tx = existsSync(winTar) && process.platform === 'win32' ? spawnSync(winTar, ['-xzf', archive, '-C', chk], { encoding: 'utf8' }) : spawnSync('tar', ['-xzf', archive, '-C', chk], { encoding: 'utf8' });
-        step('linux: unpacked somewhere new with the system tar, the way a player does', tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
+        step(`${platform}: unpacked somewhere new with the system tar, the way a player does`, tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
       }
       { const beside = besideProblems(chk, n.folder); step(`${platform}: the archive holds the one folder and nothing beside it (RL-320)`, beside.length === 0, beside.join('; ').slice(0, 300)); }
-      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...notice]);
+      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...(friend ? ['--friend'] : []), ...notice]);
       if (!lan) step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
       else { const wrong = lanVerifyProblems(x.out); step(`${platform}: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else`, x.code !== 0 && wrong.length === 0, wrong.join(' | ').slice(0, 400)); }
 
@@ -500,7 +562,7 @@ async function main() {
       rec.push('', `file ${n.archive}`, `size ${statSync(archive).size} bytes`, `sha256 ${sum}`, `version ${info.version || 'none'}`, benchLine, '');
       results.push({ platform, archive, sum, size: statSync(archive).size });
     }
-    const closing = testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
+    const closing = friend ? `For Orb's one named friend, shared to their own account only; the sending is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/. Never a public link.` : testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
     if (switched) rec.push(`NOT EXACTLY MAIN: this build has ${[...changed.map((f) => `${f.name} ${f.on ? 'on' : 'off'}`), ...trialChosen.map((r) => `${r.id} on (trial)`), ...(lan ? ['the LAN changes above (horde, planet dials, lan_play, net/ packed)'] : [])].join(', ')}.`);
     rec.push(closing);
     writeRecord();

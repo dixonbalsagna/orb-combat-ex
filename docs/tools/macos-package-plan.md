@@ -16,7 +16,10 @@ For the EP's brief: the friend is most likely on a Mac. A plan only: nothing is 
 3. **The build record says:** "This program has not been started on a Mac. The friend is the first to open it." unless step 4 runs.
 4. **Recommended: let a GitHub Mac runner start it first.** A run by hand only that exports the same commit and preset on an Apple silicon runner (free for a public repository), starts the program with no window, compares its match hash with this PC's, and prints text only. It keeps no file. It is not the friend's file, but it shows that the app starts on Apple silicon at all.
 
-## What the friend does to open it
+## The hand-run Mac check (built, 2026-12-20)
+
+`.github/workflows/mac-check.yml`, by hand only (Actions, "Mac check (Apple silicon, numbers only)", Run workflow). On a macOS arm64 runner it runs the golden check on ARM, compares the match hash and Netcode's two-processor report with an x86 job's, exports the macOS preset in the friend's state (`tools/friend-state.mjs`), starts the app with no window, reads the switches, lock and music back from its pack, and tries to draw a few seconds of its first screen with the movie writer. It uploads and keeps nothing. It covers checklist row M3. **It is not G21**: that needs the Mac program's drawn frames through a match, read for flashes (RL-429); the draw probe only says whether a runner can draw at all. Not yet run: it is dispatched after it lands.
+
 
 Without notarization macOS blocks it the first time. From Apple's page and our README:
 

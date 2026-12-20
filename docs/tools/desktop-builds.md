@@ -74,7 +74,19 @@ Outside them, parked as `docs/tools/pending/desktop-builds/export-presets-macos.
 
 The Windows exe has Godot's default icon and no file-version fields (`modify_resources=false`: `rcedit` is a Windows tool).
 
-## To do next (needs people)
+## The friend's online copy and the Mac package (2026-12-20)
+
+`node tools/desktop-local-build.mjs --audience friend [--platform macos|windows]` makes the copy for Orb's one friend (`docs/tools/friend-copy-plan.md`; Legal RL-424 to RL-429). It is a testers' package (the same refusals: Orb's recorded yes, final words, the report-channel line; the same lock and menu) with:
+
+- **The switches of `tools/friend-switches.json`** built in, read back from the built program and named in the record. Never "all rows". No `--trial`, no `--feature`.
+- **No music:** `audio/music/placeholder/` and `tracks/` are excluded from the export, and the pack's file list is checked.
+- **The online words:** PRIVACY is Legal's online block (PW-7M on a Mac, PW-7 on Windows) then the log files; PW-8 and PW-9 replace the download-service and report blocks; NOTICES.txt holds the add-on's block.
+
+**It is refused today:** the list's `online` is null (Netcode's path is not in), and `tools/webrtc-licenses.txt` (the add-on's full license texts) is not there.
+
+**The Mac package** (`--platform macos`, the friend's default; Orb's own build may ask for it too): the "macOS" preset, universal, ad-hoc signed, not notarized, in a `.tar.gz` with the program's executable bit set inside the app. Nobody here can run it; the record says so.
+
+
 
 - Orb's yes, in one sentence naming desktop test builds (RL-203), recorded by the EP; then the testers' package is made on Orb's PC.
 - A Windows PC and a Mac that did not build it: open each, get past the warning with the README's steps, reach the first screen. Until then those two builds are structure-checked only.

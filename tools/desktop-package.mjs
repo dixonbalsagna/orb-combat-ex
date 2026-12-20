@@ -105,6 +105,19 @@ export const PRIVACY = 'This game has no accounts and does not collect or send a
 // Orb 2's only; never a testers' package, RL-339) adds the second as its third, and never shows the first two without it.
 export const LOG_FILES = 'The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.';
 export const NETWORK = 'This copy can also connect to one other PC on your own home network, only after you choose to host or join a match. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
+/** What a pack's file list still holds of the music: the files under the two folders, and the engine's imported copies of a cue's file. `cues`: the cue names of audio/data/music.json. Pure. */
+export function musicInPack(paths, cues = ['menu', 'start', 'fight', 'fight_intense', 'end']) {
+  const imported = new RegExp('(^|/)\\.godot/imported/(' + cues.join('|') + ')\\.(wav|ogg|mp3)-');
+  return paths.map((p) => p.replace(/^res:\/\//, '')).filter((p) => /^audio\/music\/(placeholder|tracks)\//.test(p) || imported.test(p));
+}
+
+// The friend's online copy (Legal RL-425, RL-426; docs/legal/privacy-words.md): the blocks that take the places of PW-1, PW-4 and PW-5 in that copy only. Word for word; the self-test holds each against that page.
+export const PW4 = 'Nothing leaves your computer unless you send it. The game does not send reports by itself. Orb\'s private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb\'s computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.';
+export const PW5 = 'You download the game through itch.io, a separate service run by another company, with its own rules and privacy policy. It will see your download. If you claim your key with a free itch.io account, Orb will see your account name, so use one with no personal details if you prefer. The game itself collects and sends nothing about you.';
+export const PW7 = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
+export const PW7M = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If your Mac asks whether the game may accept incoming connections, choose Allow; you can take that back in System Settings, under Network and then Firewall. If it asks about anything else, tell Orb what it said.';
+export const PW8 = 'Orb sends you the download privately, through a file-sharing or download service run by another company, with its own rules and privacy policy. That company will see your download, and Orb may see your account name there, so use one with no personal details if you prefer.';
+export const PW9 = 'No report leaves your computer unless you send it. The game does not send reports by itself. Orb\'s private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb\'s computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.';
 export const NO_ASSURANCE = ['safe', 'tested', 'verified', 'virus-free', 'compliant'];
 
 const RUN = {
@@ -136,6 +149,21 @@ const RUN = {
 };
 const PLATFORM_LABEL = { windows: 'Windows x86_64', linux: 'Linux x86_64', macos: 'macOS (universal: Apple silicon and Intel)' };
 
+// Legal's RL-428 (docs/legal/webrtc-notices.md): the block the friend's NOTICES.txt holds for the online add-on, followed by the full licence texts, each from the library's own file at the pinned version
+// (tools/webrtc-licenses.txt, made when the add-on's zip is here). The friend's copy is not built without them.
+export const WEBRTC_NOTICE = "Online play: the WebRTC add-on. The files below are separate components under their own licenses. Nothing in this game's terms limits your rights in them.\n\n- webrtc-native 1.2.2: MIT License. Copyright (c) 2018 Godot Engine. Source: https://github.com/godotengine/webrtc-native/tree/1.2.2-stable\n- godot-cpp: MIT License. Copyright (c) 2017-present Godot Engine contributors. Source: https://github.com/godotengine/godot-cpp/tree/507ed9d840c01a3c5b2a39af8bb4000bfac30bf5\n- libdatachannel 0.24.6: Mozilla Public License 2.0. Copyright Paul-Louis Ageneau and contributors. Source code: https://github.com/paullouisageneau/libdatachannel/tree/6b1e2e620f1e37f0eafeee702eaea0043cb305fd\n- libjuice 1.7.4: Mozilla Public License 2.0. Copyright Paul-Louis Ageneau and contributors. Source code: https://github.com/paullouisageneau/libjuice/tree/b89c792e3612faf2f12cf35bcc56857313a06be3\n- Mbed TLS 3.6.7: Apache License 2.0. Copyright The Mbed TLS Contributors. Source: https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5\n- libsrtp 2.8.0: BSD 3-Clause. Copyright (c) 2001-2017 Cisco Systems, Inc. Source: https://github.com/cisco/libsrtp/tree/24b3bf8f19b6f5ab4cd2bcceb4f4064efca86fd5\n- usrsctp: BSD 3-Clause. Copyright (c) 2015, Randall Stewart and Michael Tuexen. Source: https://github.com/paullouisageneau/usrsctp/tree/fec583d54493f879d2ae44a743423bf8a04371ab\n- plog: MIT License. Copyright (c) 2022 Sergey Podobry. Source: https://github.com/SergiusTheBest/plog/tree/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef";
+export const WEBRTC_TEXTS = 'tools/webrtc-licenses.txt';
+export const WEBRTC_MARK = '==== The license texts of the online add-on ====';
+
+/** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
+export function friendNotice(t, platform) {
+  const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
+  const who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
+  let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
+  if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
+  return { ...t, tester: [who, t.tester[1], { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : PW7, LOG_FILES] } };
+}
+
 /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
 export function readmeText(platform, notice, info, opts = {}) {
   if (!PLATFORMS.includes(platform)) throw new Error(`platform "${platform}" is not one of ${PLATFORMS.join(', ')}`);
@@ -156,9 +184,7 @@ export function readmeText(platform, notice, info, opts = {}) {
     '',
     ...(notice.tester ? notice.tester.slice(0, 2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
     'PRIVACY',
-    PRIVACY,
-    LOG_FILES,
-    ...(opts.net ? [NETWORK] : []),
+    ...(notice.friend ? notice.friend.privacy : [PRIVACY, LOG_FILES, ...(opts.net ? [NETWORK] : [])]),
     '',
     ...(notice.tester ? notice.tester.slice(2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
     ...RUN[platform],
@@ -591,7 +617,7 @@ export function verifyDir(platform, dir, o = {}) {
   }
   let notice = null;
   // an outside-testers package is read against the testers' own words (o.noticeObject: the self-test's, since the committed file is a draft until Orb has seen it)
-  try { notice = o.noticeObject || activeNotice(HERE, o.notice || (o.testers ? TESTER_NOTICE : null)); } catch (e) { out.push(e.message); }
+  try { notice = o.noticeObject || activeNotice(HERE, o.notice || (o.testers ? TESTER_NOTICE : null)); if (o.friend) notice = friendNotice(notice, platform); } catch (e) { out.push(e.message); notice = null; }
   if (o.testers && notice) out.push(...testerShapeProblems(notice));
   if (o.testers && notice && !testerShapeProblems(notice).length && has('README.txt')) {
     const r = readFileSync(join(dir, 'README.txt'), 'utf8');
@@ -618,8 +644,13 @@ export function verifyDir(platform, dir, o = {}) {
     if (!o.private && r.includes('ORB-PRIVATE')) out.push('README.txt carries the ORB-PRIVATE line but the package is not checked as owner-private (an outside package must never say it)');
     // Legal's RL-204 words, word for word, and the one sentence that must be gone
     const NL = String.fromCharCode(10);
-    if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
-    if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
+    if (notice.friend) {
+      if (!r.includes(`PRIVACY${NL}${notice.friend.privacy.join(NL)}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry the online copy's PRIVACY section (the online block, then the log files) word for word after HOW THIS GAME WAS MADE (RL-425)");
+      if (r.includes(PRIVACY) || r.includes(PW4) || r.includes(PW5)) out.push('README.txt still holds a line that is untrue in an online copy (the desktop, report or download-service block: RL-425)');
+    } else {
+      if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
+      if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
+    }
     if (platform === 'windows' && !r.includes(WINDOWS_WARN)) out.push("README.txt does not carry Legal's Windows warning sentences word for word (RL-204)");
     if (/exactly what the project built/i.test(r)) out.push('README.txt still says "exactly what the project built", an assurance Legal removed (RL-204)');
     if (platform === 'macos' && !r.includes(XATTR_LEAD)) out.push(`README.txt does not carry Legal's lead-in to the xattr step: "${XATTR_LEAD}" (RL-204)`);
@@ -632,7 +663,8 @@ export function verifyDir(platform, dir, o = {}) {
     if (!/Godot Engine/.test(n) || !/MIT License/.test(n) || !/Juan Linietsky/.test(n)) out.push('NOTICES.txt does not carry the Godot Engine licence and copyright');
     if (!/SIL Open Font License/.test(n)) out.push('NOTICES.txt does not carry the Open Sans licence');
     // the assurance words are scanned in the text we wrote around the licences; the licence texts themselves are other people's and stay as published (the MPL says "compliant" once)
-    let own = n;
+    let own = o.friend ? n.split(WEBRTC_MARK)[0] : n;   // the add-on's licence texts are other people's, as published
+    if (o.friend && !n.includes(WEBRTC_NOTICE)) out.push("NOTICES.txt does not carry the online add-on's block word for word (RL-428)");
     try {
       const lic = JSON.parse(readFileSync(join(HERE, 'site-licences.json'), 'utf8'));
       for (const body of [lic.license_text, ...Object.values(lic.licenses || {})]) if (typeof body === 'string' && body) own = own.split(body).join('');
@@ -697,6 +729,7 @@ export function verifyDir(platform, dir, o = {}) {
       const rx = new RegExp(`^(res://)?${d}/`, 'i'), held = paths.filter((p) => rx.test(p));
       if (held.length) out.push(`the package holds ${held.length} file${held.length === 1 ? '' : 's'} under ${d}/ (${held[0]}): those records never ship, and export_presets.cfg excludes ${d}/* in every preset`);
     }
+    if (o.friend && paths) { const music = musicInPack(paths); if (music.length) out.push(`the package holds ${music.length} music file(s) (${music[0]}): the friend's copy ships no music (the two folders are excluded from its export)`); }
   }
   if (lockHolder && o.locked !== undefined) {
     const b = readFileSync(lockHolder).toString('latin1');
@@ -743,16 +776,19 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       try { info = JSON.parse(readFileSync(infoFile, 'utf8')); } catch (e) { throw new Error(`${infoFile} could not be read (node tools/write-build-info.mjs first): ${e.message}`); }
       const lic = JSON.parse(readFileSync(join(HERE, 'site-licences.json'), 'utf8'));
       const testers = args.includes('--testers');
+      if (args.includes('--friend') && !testers) throw new Error("--friend is a testers' package: give --testers too");
       if (testers && (args.includes('--private') || opt('--notice'))) throw new Error('--testers takes no --private and no --notice: an outside-testers package carries the testers\' own words');
       // both refusals come before any file is written: a draft notice, then a report channel that is missing or still the placeholder
       const words = testers ? fillChannel(activeNotice(HERE, TESTER_NOTICE), readChannel(opt('--channel-file') ? resolve(opt('--channel-file')) : undefined)) : activeNotice(HERE, opt('--notice') || null);
       mkdirSync(out, { recursive: true });
-      writeFileSync(join(out, 'README.txt'), readmeText(platform, words, info, { private: args.includes('--private'), net: args.includes('--net') }));
+      const said = args.includes('--friend') ? friendNotice(words, platform) : words;
+      writeFileSync(join(out, 'README.txt'), readmeText(platform, said, info, { private: args.includes('--private'), net: args.includes('--net') }));
       // other people's code that the tree being packaged holds (the tree is the one build_info.json was written in)
       const root = existsSync(join(dirname(infoFile), 'render')) ? dirname(infoFile) : REPO;
       const found = inTree(root);
       const held = loadSnippets().filter((r) => found.get(r.id).length);
-      writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, noticeSection(held)));
+      const textsFile = join(root, WEBRTC_TEXTS), addOn = args.includes('--friend') ? [WEBRTC_NOTICE, ...(existsSync(textsFile) ? [`${WEBRTC_MARK}\n\n${readFileSync(textsFile, 'utf8').split('\r').join('')}`] : [])] : [];
+      writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, [noticeSection(held), ...addOn].filter(Boolean).join('\n\n')));
       if (testers) writeFileSync(join(out, PERMISSION_FILE), permissionText(words));
       writeFileSync(join(out, 'build_info.json'), JSON.stringify(info) + '\n');
       console.log(`desktop package: README.txt, NOTICES.txt and build_info.json (${info.commit}, ${info.date}) written to ${out} for ${platform}`);
@@ -789,7 +825,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.log(lockReduceFlashing(root) ? `lock_reduce_flashing set true in ${root}/ui/data/features.json` : 'lock_reduce_flashing was already true');
     } else if (cmd === 'verify') {
       if (!PLATFORMS.includes(platform) || !opt('--dir')) usage();
-      const problems = verifyDir(platform, resolve(opt('--dir')), { commit: opt('--commit'), notice: opt('--notice') || null, private: args.includes('--private'), testers: args.includes('--testers') ? true : args.includes('--no-testers') ? false : undefined, locked: args.includes('--locked') ? true : args.includes('--unlocked') ? false : undefined });
+      const problems = verifyDir(platform, resolve(opt('--dir')), { commit: opt('--commit'), notice: opt('--notice') || null, private: args.includes('--private'), testers: args.includes('--testers') ? true : args.includes('--no-testers') ? false : undefined, friend: args.includes('--friend'), locked: args.includes('--locked') ? true : args.includes('--unlocked') ? false : undefined });
       if (problems.length) { for (const p of problems) console.error(`desktop package FAILED (${platform}): ${p}`); process.exit(1); }
       console.log(`desktop package ok (${platform}): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold.${platform === 'linux' ? '' : ` This was read, not run: a ${platform === 'windows' ? 'Windows' : 'macOS'} build cannot be started on this machine.`}`);
     } else usage();

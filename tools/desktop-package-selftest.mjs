@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -523,6 +523,31 @@ try {
     const r = C('--channel-file', join(tmp, 'no-channel.txt'));
     check('the command: text --testers is refused (a draft until Orb has seen the words; after that, no channel line) and writes nothing', r.status === 1 && (t.draft ? /still a draft/ : /no report-channel line/).test(r.stderr) && !existsSync(out), r.stderr);
     check('the command: text --testers takes neither --private nor --notice', C('--private').status === 1 && C('--notice', 'site-interim-owner.json').status === 1 && !existsSync(out));
+  }
+
+  // the friend's online copy (Legal RL-425, RL-426): the testers' words with the online blocks, and no music in the pack
+  {
+    const t = JSON.parse(readFileSync(join(here, TESTER_NOTICE), 'utf8'));
+    const nl = String.fromCharCode(10), cr = String.fromCharCode(13);
+    const canon = readFileSync(join(here, '..', 'docs', 'legal', 'privacy-words.md'), 'utf8').split(cr).join('');
+    const blockOf = (id) => { const m = new RegExp('\\*\\*' + id + '\\.[^' + nl + ']*' + nl + nl + '> ([^' + nl + ']+)' + nl).exec(canon); return m ? m[1] : null; };
+    check("friend: the six blocks the code holds are Legal's, word for word (PW-4, 5, 7, 7M, 8, 9; docs/legal/privacy-words.md)", [['PW-4', PW4], ['PW-5', PW5], ['PW-7', PW7], ['PW-7M', PW7M], ['PW-8', PW8], ['PW-9', PW9]].every(([id, s]) => blockOf(id) === s));
+    const filled = fillChannel({ ...t, draft: false }, 'the private test channel you were invited to');
+    const macWords = friendNotice(filled, 'macos'), winWords = friendNotice(filled, 'windows');
+    const mr = readmeText('macos', macWords, info), wr = readmeText('windows', winWords, info);
+    check('friend: a Mac README carries PW-7M then the log files as PRIVACY, PW-8 and PW-9, the Mac report key and the Open Anyway steps, and no line that is untrue online', mr.includes(['PRIVACY', PW7M, LOG_FILES].join(nl)) && mr.includes(PW8) && mr.includes(PW9) && mr.includes('(fn + F9 on a Mac keyboard)') && /Open Anyway/.test(mr) && ![PRIVACY, PW4, PW5].some((s) => mr.includes(s)));
+    check("friend: a Windows README carries PW-7 and keeps the report key; the testers' own words are not changed", wr.includes(['PRIVACY', PW7, LOG_FILES].join(nl)) && wr.includes('(F9 on a keyboard)') && !wr.includes(PW7M) && t.tester[0].p.endsWith(PW5) && t.tester[2].p.startsWith(PW4));
+    check('friend: words whose block has moved or changed are refused, not half swapped', (() => { try { friendNotice({ ...filled, tester: [{ ...filled.tester[0], p: 'other words' }, filled.tester[1], filled.tester[2]] }, 'macos'); return false; } catch (e) { return /PW-5/.test(e.message); } })());
+    const T = (over = {}, o = {}) => {
+      const d = winLike('windows', { readme: wr, notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE), extra: '"testers_package": true "testers": false "dev_keys": false', ...over });
+      writeFileSync(join(d, PERMISSION_FILE), permissionText(t));
+      return V('windows', d, { testers: true, friend: true, locked: true, noticeObject: { ...t, draft: false }, ...o });
+    };
+    check("friend: a whole friend's package passes the check", T().length === 0, JSON.stringify(T()));
+    check("friend: the testers' README in the friend's package is found, and the friend's README in a testers' package", has(T({ readme: readmeText('windows', filled, info) }), /online copy's PRIVACY section/) && has(T({}, { friend: false }), /PRIVACY section word for word/));
+    check('friend: a music file in the pack is refused, under either folder or as the imported copy of a cue', ['audio/music/placeholder/fight.wav', 'audio/music/tracks/menu.ogg', '.godot/imported/fight_intense.wav-0123456789abcdef.sample'].every((f) => has(T({ packed: [f] }), /ships no music/)) && !has(T({ packed: ['audio/sfx/hit.wav', '.godot/imported/hit_end.wav-0123.sample'] }), /music/));
+    check("friend: the add-on's block is Legal's page word for word, and a NOTICES.txt without it is refused", (() => { const p = readFileSync(join(here, '..', 'docs', 'legal', 'webrtc-notices.md'), 'utf8').split(cr).join(''); const a = p.indexOf('## The block for NOTICES.txt'); const want = p.slice(a, p.indexOf(nl + '## ', a + 5)).split(nl).filter((l) => l.startsWith('>')).map((l) => l.replace(/^> ?/, '').split('**').join('')).join(nl).trim(); return want === WEBRTC_NOTICE && has(T({ notices: noticesText(lic, t.notices_header) }), /add-on's block/); })());
+    check("friend: the command takes --friend only with --testers", spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'text', '--platform', 'macos', '--out', join(tmp, 'friend-text'), '--build-info', join(tmp, 'bi.json'), '--friend'], { encoding: 'utf8' }).status === 1 && !existsSync(join(tmp, 'friend-text')));
   }
 
   // the command, end to end on a synthetic package

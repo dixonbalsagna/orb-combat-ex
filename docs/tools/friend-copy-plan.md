@@ -1,5 +1,7 @@
 # The friend's copy: Tools' plan (2026-12-20)
 
+**Since this was written** (same day): the friend is most likely on a **Mac**, so the Mac package comes first and Windows is optional (`macos-package-plan.md`). Legal answered the switch-list question (**RL-427**: a fixed, named list is all right) and the desktop-program reading (**RL-427, RL-429**: drawn frames of the Mac program on a macOS runner; nothing on Orb's PC). The online privacy words are PW-7M / PW-7, PW-8 and PW-9 (RL-425, RL-426). Part 1 (the preset, list, music and words) is built as a park; the build stays refused until the online path is in. Where this page says otherwise below, this paragraph is right.
+
 For the EP's brief on Legal's checklist (`docs/legal/friend-copy-checklist.md`, RL-424). A plan only: nothing is built. Made with AI assistance.
 
 ## 1. The preset

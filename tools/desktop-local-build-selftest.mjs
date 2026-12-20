@@ -1,12 +1,15 @@
 // Self-test of the pure parts of tools/desktop-local-build.mjs (Tools, 2026-11-14): the package names and the bench hash reading. The build itself needs Godot and a Windows PC and is checked by running it.
 //   node tools/desktop-local-build-selftest.mjs
+import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
+import { loadList } from './trial-switches.mjs';
+import { musicInPack } from './desktop-package.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { linkTemplates } from './lib/userdata.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv, lanArg, lanFeature, lanPreset, lanKit, lanPackProblems, lanVerifyProblems, LAN_KIT, LAN_KIT_DIR, LAN_ROWS } from './desktop-local-build.mjs';
+import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv, lanArg, lanFeature, lanPreset, lanKit, lanPackProblems, lanVerifyProblems, LAN_KIT, LAN_KIT_DIR, LAN_ROWS, friendRefusals, MAC_EXECUTABLE, MAC_PACK } from './desktop-local-build.mjs';
 import { spawnSync } from 'node:child_process';
 import { presetsOf, extraFileProblems } from './desktop-package.mjs';
 import { ARCHIVES } from './store/itch-push.mjs';
@@ -29,7 +32,7 @@ check('two different hashes are not equal lines', hashLine('gameplay hash at tic
 const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'desktop-local-build.mjs'), 'utf8');
 check('the build reads the commit by git archive, never the working tree, and never runs write-build-info.mjs in the shared folder', /git', \['-C', REPO, 'archive'/.test(src) && /join\(tree, 'tools', 'write-build-info.mjs'\)/.test(src) && !/join\(REPO, 'tools', 'write-build-info/.test(src));
 check('the owner notice and the private line are the only notice arguments an owner build takes, and no upload or publish is in it', /OWNER_NOTICE = 'site-interim-owner.json'/.test(src) && !/gh release|butler|upload-artifact|\bfetch\s*\(|node:https?|node:net/i.test(src));
-check("the record is cleaned of this PC's folder paths as it is written, and the Linux archive is written by the tar writer (the mode of each file is named)", /cleanPaths\(rec\.join/.test(src) && /targz\(folderEntries\(pkg, n\.folder, \[program\]\), mtime\)/.test(src));
+check("the record is cleaned of this PC's folder paths as it is written, and the Linux archive is written by the tar writer (the mode of each file is named)", /cleanPaths\(rec\.join/.test(src) && /targz\(folderEntries\(pkg, n\.folder, \[runs\]\), mtime\)/.test(src) && /const runs = mac \? MAC_EXECUTABLE : program;/.test(src));
 check("a testers' build asks for the yes before it copies the commit, checks words and channel before the import, and takes no owner notice", src.indexOf('testersRefusals({ onMain') < src.indexOf("mkdtempSync(join(tmpdir()") && src.indexOf("'preflight'") < src.indexOf("'--import'") && /const notice = testers \? \[\] :/.test(src));
 const wf = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'desktop-local-build.mjs'), 'utf8');
 check('the report channel line is only ever a file path here: it is not read into the record', !/readChannel|readFileSync\(channelFile/.test(wf));
@@ -72,7 +75,7 @@ check('both bench runs keep the game\'s data folders inside the scratch folder',
   check('the folder listing is sorted, with forward slashes and sizes', folderListing(dir).join('|') === 'b/a.txt 5|z.txt 3', folderListing(dir).join('|'));
   rmSync(dir, { recursive: true, force: true });
 }
-check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], bin\], \{ below: true, env: tempEnv\(playEnv\(scratch\), join\(scratch, 'tmp'\)\) \}/.test(src));
+check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], target\], \{ below: true, env: tempEnv\(playEnv\(scratch\), join\(scratch, 'tmp'\)\) \}/.test(src));
 {
   const t = join(tmpdir(), `lb-tpl-${process.pid}`), src = join(t, 'src', '4.7.2.stable'), dst = join(t, 'dst');
   mkdirSync(src, { recursive: true });
@@ -122,5 +125,31 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
   const at = (s) => src.indexOf(s);
   check('the LAN steps are in order: refused before the commit is copied, the texts checked before the import, the switches and the preset changed only after the routes check, read back after the export; the plain verify is unchanged', at('lanArg(a, audience') > 0 && at('lanArg(a, audience') < at('mkdtempSync(join(tmpdir()') && at('lanKit(String(blob') < at("'--import'") && at("'routes', '--root'") < at('for (const row of LAN_ROWS)') && at('for (const row of LAN_ROWS)') < at("'write-build-info.mjs'), '--commit'") && at('readBack(bytes, LAN_ROWS, LAN_ROWS)') > at("'--export-release'") && /if \(!lan\) step\(`\$\{platform\}: the folder verifies/.test(src) && /\.\.\.\(lan \? \['--net'\] : \[\]\)/.test(src));
 }
+// ---- the friend's copy and the Mac package ------------------------------------------------------------------------------------------------------------------------------------------------------------
+{
+  const NL = String.fromCharCode(10), back = String.fromCharCode(92);
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const fm = names('148f4e16', 'macos', 'friend'), fw = names('148f4e16', 'windows', 'friend');
+  check("the friend's files are named apart from the testers' and Orb's: a Mac .tar.gz (universal), a Windows zip, under <commit>-friend", fm.archive === 'orb-combat-ex-friend-macos-universal.tar.gz' && fw.archive === 'orb-combat-ex-friend-windows-x86_64.zip' && fm.defaultOut.split(back).join('/').endsWith('/148f4e16-friend') && !/ORB-PRIVATE/.test(fm.archive + fw.archive));
+  check("macos is a platform, its export needs the macos template, and the program and its data are inside the app", platformsOf('macos').join() === 'macos' && templatesNeeded(['macos']).includes('macos.zip') && MAC_EXECUTABLE.startsWith('Orb Combat EX.app/') && MAC_PACK.endsWith('.pck') && !canPlay('macos', 'win32') && !canPlay('macos', 'linux'));
+  check("the friend's copy takes no --trial and no --feature", /committed list/.test(trialArg(['--trial'], 'friend').problems.join()) && /committed list/.test(featureArgs(['--feature', 'dev_keys=on'], 'friend').problems.join()));
+  const listText = readFileSync(join(root, FRIEND_LIST), 'utf8');
+  const trial = loadList(readFileSync(join(root, 'tools', 'trial-switches.json'), 'utf8')).rows;
+  const f = loadFriend(listText, trial);
+  check("the committed list reads: every trial row but the music, plus Pile-On and the planet dials; the read-back table holds every trial row too", f.problems.length === 0 && f.rows.every((r) => r.id !== 'music') && f.rows.some((r) => r.id === 'friend_horde') && f.rows.some((r) => r.id === 'friend_dials') && f.all.length === trial.length + 2, f.problems.join('; '));
+  check("every key of the list is in this tree, at its main value or already at the value wanted", f.rows.every((r) => [r, ...(r.more || [])].every((k) => { const v = k.path.reduce((o, p) => (o === undefined || o === null ? undefined : o[p]), JSON.parse(readFileSync(join(root, k.file || r.file), 'utf8'))); return v !== undefined && [JSON.stringify(k.from), JSON.stringify(k.to)].includes(JSON.stringify(v)); })));
+  const bad = (rows, extra = []) => loadFriend(JSON.stringify({ rows, extra }), trial).problems.join('; ');
+  const one = (path, file = 'ui/data/features.json') => [{ id: 'x', file, path, from: false, to: true }];
+  check('a list naming the music, a row that is not there, a row twice, a fixed safety key, the music file or a row without what it needs is refused, and yields no row', /may not be in/.test(bad(['music'])) && /is not a row/.test(bad(['nope'])) && /twice/.test(bad(['well', 'well'])) && ['lock_reduce_flashing', 'reduce_flashing', 'dev_keys', 'capture_hook', 'testers_package', 'lan_play'].every((k) => /may not touch/.test(bad([], one(['features', k])))) && /sets the music/.test(bad([], one(['enabled'], 'audio/data/music.json'))) && /needs ballistic_shots/.test(bad(['flee_rules'])) && loadFriend(JSON.stringify({ rows: ['music'] }), trial).rows.length === 0);
+  check("the friend's copy is refused while the online path is not named, when the commit holds no list, and for Linux", /online path/.test(friendRefusals(listText, ['macos'], 't').join()) === (JSON.parse(listText).online === null) && /has no/.test(friendRefusals(null, ['macos'], 't').join()) && /Mac or Windows/.test(friendRefusals('{"online": true}', ['linux'], 't').join()) && friendRefusals('{"online": true}', ['macos'], 't').length === 0 && /license texts in full/.test(friendRefusals('{"online": true}', ['macos'], null).join()) && /not JSON/.test(friendRefusals('{', ['macos'], 't').join()));
+  const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').replace(/\r\n/g, NL);
+  const ex = excludeMusic(presets, ['macOS']), before = presets.split(NL), changed = ex.split(NL).filter((l, i) => l !== before[i]);
+  check('the music folders go on the export exclude list of the preset asked for and no other; twice changes nothing', changed.length === 1 && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/placeholder/*') && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/tracks/*') && !presetsOf(ex).find((p) => p.name === 'Windows Desktop').exclude.includes('audio/music/tracks/*') && excludeMusic(ex, ['macOS']) === ex);
+  check('a preset that is not there is an error, not a silent pass', (() => { try { excludeMusic(presets, ['Nintendo']); return false; } catch { return true; } })());
+  check("the pack's file list: music under either folder or as an imported cue is named; other sounds are not", musicInPack(['res://audio/music/placeholder/end.wav.import', '.godot/imported/menu.wav-abc.sample', 'audio/sfx/blend.wav', '.godot/imported/blend.wav-abc.sample']).length === 2);
+  const at = (s) => src.indexOf(s);
+  check("the friend steps are in order: refused before the commit is copied, the list applied and the music excluded before the import, both read back from the built program after the export", at('friendRefusals(list.status') > 0 && at('friendRefusals(list.status') < at('mkdtempSync(join(tmpdir()') && at('applyRows(tree, friendList.rows)') < at("'--import'") && at('excludeMusic(readFileSync(presets') < at("'--import'") && at('readBack(bytes, friendList.all, friendList.rows)') > at("'--export-release'") && at('musicInPack(packPaths(bytes))') > at("'--export-release'"));
+}
+
 console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

@@ -1,0 +1,256 @@
+diff --git a/.github/workflows/mac-check.yml b/.github/workflows/mac-check.yml
+new file mode 100644
+index 000000000..7a20b8cd3
+--- /dev/null
++++ b/.github/workflows/mac-check.yml
+@@ -0,0 +1,177 @@
++# The Mac check (Tools, 2026-12-20; docs/tools/macos-package-plan.md; Legal RL-426 to RL-429, checklist rows M3 and M5). By hand only (workflow_dispatch), never on push.
++# Nobody on the team has a Mac. On a GitHub Apple silicon runner this exports the macOS preset of a commit on main in the friend's state, and answers, in text only:
++#   - does the app start at all on Apple silicon (the ad-hoc signature accepted), and does its match hash equal the project's and an x86 machine's (row M3);
++#   - does the GDScript sim reproduce the golden vectors bit for bit on an ARM processor, and do an ARM and an x86 machine agree on Netcode's two-processor report (docs/net/two-pc-check.md);
++#   - do the packed switches, the Reduce flashing lock and the testers' menu read back from the Mac package, with no music in it;
++#   - can the runner DRAW the program (a few seconds of its first screen with Godot's movie writer): a probe for gate G21, which needs drawn frames of the Mac program (RL-429). It is not a G21 reading:
++#     no key is pressed, no match is played and nothing is analysed for flashes.
++# Nothing is uploaded or kept: no artifact, no cache of the package, no frame leaves the runner (the frames are deleted in the step that makes them). The only output is the log and the step summary.
++name: Mac check (Apple silicon, numbers only)
++
++on:
++  workflow_dispatch:
++    inputs:
++      ref:
++        description: 'Commit, branch or tag to check (empty: the commit this workflow was started on); it must be on main'
++        required: false
++        default: ''
++
++permissions:
++  contents: read
++
++defaults:
++  run:
++    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
++
++jobs:
++  x86:
++    name: The same numbers on an x86 machine
++    runs-on: ubuntu-24.04
++    timeout-minutes: 30
++    outputs:
++      bench: ${{ steps.bench.outputs.line }}
++      report: ${{ steps.report.outputs.sum }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ inputs.ref }}
++          persist-credentials: false
++      - name: Refuse a commit that is not on main (RL-262)
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          sha=$(git rev-parse HEAD)
++          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
++          echo "the commit ${sha} against main: ${st}"
++          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is checked (the compare says '${st}')"; exit 1; fi
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++      - name: The friend's state (this checkout only)
++        run: node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: The project's match hash, x86
++        id: bench
++        run: |
++          out=$("$GODOT" --headless --path . --fixed-fps 60 -- --seed=4 --frames=2400 --bench 2>&1)
++          line=$(printf '%s\n' "${out}" | grep '^gameplay hash at tick' | sed -n 1p)
++          test -n "${line}"
++          echo "${line}"
++          echo "line=${line}" >> "$GITHUB_OUTPUT"
++      - name: Netcode's two-processor report, x86
++        id: report
++        run: |
++          "$GODOT" --headless --path . --script res://net/tools/two_pc_check.gd -- --out="${RUNNER_TEMP}/report.txt" --build="$(git rev-parse HEAD)"
++          cat "${RUNNER_TEMP}/report.txt"
++          sum=$(sed -n '/^---$/,$p' "${RUNNER_TEMP}/report.txt" | sha256sum | cut -d' ' -f1)
++          echo "the check lines: ${sum}"
++          echo "sum=${sum}" >> "$GITHUB_OUTPUT"
++
++  mac:
++    name: Mac build, started and read on Apple silicon
++    needs: x86
++    runs-on: macos-15
++    timeout-minutes: 45
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ inputs.ref }}
++          persist-credentials: false
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - name: This machine
++        run: |
++          echo "processor: $(uname -m)"
++          test "$(uname -m)" = arm64
++          sw_vers
++      - name: Godot 4.7.2 for macOS and its templates, checksum verified
++        env:
++          # from the release's SHA512-SUMS.txt; the templates file is the one setup-godot pins
++          GODOT_SHA512: 38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b9818255d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca
++          TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
++        run: |
++          cd "${RUNNER_TEMP}"
++          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip"
++          echo "${GODOT_SHA512}  godot.zip" | shasum -a 512 -c -
++          unzip -q godot.zip
++          echo "GODOT=${RUNNER_TEMP}/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
++          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
++          echo "${TEMPLATES_SHA512}  templates.tpz" | shasum -a 512 -c -
++          dest="${HOME}/Library/Application Support/Godot/export_templates/4.7.2.stable"
++          mkdir -p "${dest}"
++          unzip -q -o -j templates.tpz templates/version.txt templates/macos.zip -d "${dest}"
++          rm templates.tpz godot.zip
++      - name: Import project (main's data)
++        run: '"$GODOT" --headless --path . --import'
++      - name: The GDScript sim against its golden vectors, on ARM
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd -- --no-bench'
++      - name: The friend's state (this checkout only)
++        run: |
++          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
++          "$GODOT" --headless --path . --import
++          node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
++      - name: The project's match hash and Netcode's report, ARM, against x86
++        env:
++          X86_BENCH: ${{ needs.x86.outputs.bench }}
++          X86_REPORT: ${{ needs.x86.outputs.report }}
++        run: |
++          out=$("$GODOT" --headless --path . --fixed-fps 60 -- --seed=4 --frames=2400 --bench 2>&1)
++          line=$(printf '%s\n' "${out}" | grep '^gameplay hash at tick' | sed -n 1p)
++          test -n "${line}"
++          echo "project, ARM: ${line}"
++          echo "project, x86: ${X86_BENCH}"
++          echo "PROJECT_BENCH=${line}" >> "$GITHUB_ENV"
++          "$GODOT" --headless --path . --script res://net/tools/two_pc_check.gd -- --out="${RUNNER_TEMP}/report.txt" --build="$(git rev-parse HEAD)"
++          cat "${RUNNER_TEMP}/report.txt"
++          sum=$(sed -n '/^---$/,$p' "${RUNNER_TEMP}/report.txt" | shasum -a 256 | cut -d' ' -f1)
++          echo "the check lines, ARM: ${sum}"
++          echo "the check lines, x86: ${X86_REPORT}"
++          rc=0
++          [ "${line}" = "${X86_BENCH}" ] || { echo "DIFFERENT: the match hash"; rc=1; }
++          [ "${sum}" = "${X86_REPORT}" ] || { echo "DIFFERENT: the two-processor report"; rc=1; }
++          { echo '### ARM against x86'; echo "match hash: ${line} / ${X86_BENCH}"; echo "report lines: ${sum} / ${X86_REPORT}"; } >> "$GITHUB_STEP_SUMMARY"
++          exit "${rc}"
++      - name: Export the macOS preset (universal, ad-hoc signed, not notarized)
++        if: always() && env.PROJECT_BENCH != ''
++        run: |
++          mkdir -p "${RUNNER_TEMP}/export" "${RUNNER_TEMP}/app"
++          "$GODOT" --headless --path . --export-release "macOS" "${RUNNER_TEMP}/export/orb-combat-ex.zip"
++          unzip -q "${RUNNER_TEMP}/export/orb-combat-ex.zip" -d "${RUNNER_TEMP}/app"
++          codesign --verify --deep "${RUNNER_TEMP}/app/Orb Combat EX.app" && echo "codesign: the signature verifies"
++          lipo -archs "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/MacOS/Orb Combat EX"
++      - name: The app starts on Apple silicon and plays the same match; its packed switches, lock and music
++        if: always() && env.PROJECT_BENCH != ''
++        run: |
++          app="${RUNNER_TEMP}/app/Orb Combat EX.app"
++          out=$("${app}/Contents/MacOS/Orb Combat EX" --headless --fixed-fps 60 -- --seed=4 --frames=2400 --bench 2>&1)
++          line=$(printf '%s\n' "${out}" | grep '^gameplay hash at tick' | sed -n 1p)
++          test -n "${line}"
++          echo "the app:     ${line}"
++          echo "the project: ${PROJECT_BENCH}"
++          node tools/friend-state.mjs read "${app}/Contents/Resources/Orb Combat EX.pck"
++          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
++          [ "${line}" = "${PROJECT_BENCH}" ]
++          echo "app match hash equals the project's: ${line}" >> "$GITHUB_STEP_SUMMARY"
++      - name: Can this runner draw the program (a probe for G21, not a reading; no key is pressed)
++        if: always() && env.PROJECT_BENCH != ''
++        continue-on-error: true
++        run: |
++          frames="${RUNNER_TEMP:?}/frames"
++          mkdir -p "${frames}"
++          "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/MacOS/Orb Combat EX" --write-movie "${frames}/f.png" --fixed-fps 60 --quit-after 180 > "${RUNNER_TEMP}/draw.log" 2>&1 &
++          pid=$!
++          ( sleep 240; kill "${pid}" 2>/dev/null ) &
++          watchdog=$!
++          rc=0; wait "${pid}" || rc=$?
++          kill "${watchdog}" 2>/dev/null || true
++          n=$(find "${frames}" -name '*.png' | wc -l | tr -d ' ')
++          sizes=$(find "${frames}" -name '*.png' -exec stat -f %z {} + | sort -n | sed -n '1p;$p' | tr '\n' ' ')
++          renderer=$(grep -m2 -i 'opengl\|vulkan\|metal' "${RUNNER_TEMP}/draw.log" || true)
++          rm -rf "${RUNNER_TEMP:?}/frames"
++          echo "exit ${rc}; frames drawn: ${n}; smallest and largest frame file in bytes: ${sizes}"
++          echo "${renderer}"
++          { echo '### Can the runner draw it'; echo "frames drawn: ${n}; frame bytes (min max): ${sizes}; exit ${rc}"; echo "${renderer}"; } >> "$GITHUB_STEP_SUMMARY"
++          test "${n}" -gt 0
+diff --git a/docs/tools/macos-package-plan.md b/docs/tools/macos-package-plan.md
+index 0bb3aefaa..f78ef64f0 100644
+--- a/docs/tools/macos-package-plan.md
++++ b/docs/tools/macos-package-plan.md
+@@ -16,7 +16,10 @@ For the EP's brief: the friend is most likely on a Mac. A plan only: nothing is
+ 3. **The build record says:** "This program has not been started on a Mac. The friend is the first to open it." unless step 4 runs.
+ 4. **Recommended: let a GitHub Mac runner start it first.** A run by hand only that exports the same commit and preset on an Apple silicon runner (free for a public repository), starts the program with no window, compares its match hash with this PC's, and prints text only. It keeps no file. It is not the friend's file, but it shows that the app starts on Apple silicon at all.
+ 
+-## What the friend does to open it
++## The hand-run Mac check (built, 2026-12-20)
++
++`.github/workflows/mac-check.yml`, by hand only (Actions, "Mac check (Apple silicon, numbers only)", Run workflow). On a macOS arm64 runner it runs the golden check on ARM, compares the match hash and Netcode's two-processor report with an x86 job's, exports the macOS preset in the friend's state (`tools/friend-state.mjs`), starts the app with no window, reads the switches, lock and music back from its pack, and tries to draw a few seconds of its first screen with the movie writer. It uploads and keeps nothing. It covers checklist row M3. **It is not G21**: that needs the Mac program's drawn frames through a match, read for flashes (RL-429); the draw probe only says whether a runner can draw at all. Not yet run: it is dispatched after it lands.
++
+ 
+ Without notarization macOS blocks it the first time. From Apple's page and our README:
+ 
+diff --git a/tools/friend-state.mjs b/tools/friend-state.mjs
+new file mode 100644
+index 000000000..4e2b50a62
+--- /dev/null
++++ b/tools/friend-state.mjs
+@@ -0,0 +1,51 @@
++// Puts a checkout in the friend's state, or reads it back out of a built program (Tools, 2026-12-20; docs/tools/friend-copy-plan.md). For the Mac check on a runner and for a scratch copy; never a working
++// checkout (the same guard as desktop-package.mjs lock).
++//   node tools/friend-state.mjs apply <tree>   Reduce flashing locked, the testers' menu, the switches of tools/friend-switches.json, the music excluded from the Mac and Windows presets, the texture setting
++//                                             a universal export needs
++//   node tools/friend-state.mjs read <pck>     from a built program's pack: the list's switches on and the other trial rows off, the safety switches, no music file. Exit 1 if one is wrong
++import { readFileSync, writeFileSync } from 'node:fs';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { LIST_FILE, excludeMusic, loadFriend } from './friend.mjs';
++import { applyRows, loadList, readBack, LIST_FILE as TRIAL_FILE } from './trial-switches.mjs';
++import { enableAstcImport, lockGuard, lockReduceFlashing, musicInPack, packPaths, setTestersPackage } from './desktop-package.mjs';
++import { switchReadback } from './desktop-local-build.mjs';
++
++const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
++
++function friendOf(tree) {
++  const trial = loadList(readFileSync(join(tree, TRIAL_FILE), 'utf8'));
++  if (trial.problems.length) throw new Error(trial.problems.join('; '));
++  const f = loadFriend(readFileSync(join(tree, LIST_FILE), 'utf8'), trial.rows);
++  if (f.problems.length) throw new Error(f.problems.join('; '));
++  return f;
++}
++
++try {
++  const [cmd, arg] = process.argv.slice(2);
++  if (cmd === 'apply' && arg) {
++    const tree = resolve(arg);
++    const refused = lockGuard(tree);
++    if (refused) throw new Error(refused);
++    lockReduceFlashing(tree);
++    setTestersPackage(tree);
++    const f = friendOf(tree);
++    for (const l of applyRows(tree, f.rows)) console.log(l);
++    const presets = join(tree, 'export_presets.cfg');
++    writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), ['Windows Desktop', 'macOS']));
++    enableAstcImport(tree);
++    console.log(`the friend's state: ${f.rows.length} switches, Reduce flashing locked, the testers' menu, no music in the export`);
++  } else if (cmd === 'read' && arg) {
++    const f = friendOf(REPO);
++    const bytes = readFileSync(resolve(arg));
++    const back = readBack(bytes, f.all, f.rows);
++    const safety = switchReadback(bytes, { lock_reduce_flashing: true, capture_hook: false, testers_package: true, dev_keys: false });
++    const music = musicInPack(packPaths(bytes));
++    for (const l of [...back.lines, ...safety.lines]) console.log(l);
++    console.log(`music files in the pack: ${music.length}`);
++    const problems = [...back.problems, ...safety.problems, ...music.map((m) => `music in the pack: ${m}`)];
++    for (const p of problems) console.error(`FAILED: ${p}`);
++    console.log(problems.length || !back.ok ? 'the built program is NOT as the friend\'s state' : 'the built program is as the friend\'s state');
++    process.exit(problems.length || !back.ok ? 1 : 0);
++  } else { console.error('usage: node tools/friend-state.mjs apply <tree> | read <pck>'); process.exit(2); }
++} catch (e) { console.error(`friend-state: ${e.message}`); process.exit(1); }
