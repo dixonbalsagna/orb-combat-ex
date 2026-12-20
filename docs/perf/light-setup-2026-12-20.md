@@ -65,21 +65,34 @@ Netcode's measurement (scratch, simulated clock, two-seat Pile-On in Orb's state
 | 80 ms | 38.5% | 0.45 (1, 3) | 1 restore + 1 re-run + 2 new |
 | 120 ms | 61% | 1.47 (4, 6) | 1 restore + 4 re-run + 2 new |
 
-**Cost.** A restore is about 1.5 ms on this PC and a re-run tick is the sim step alone (0.31 ms in a duel, about 0.7 to 1.0 in a Pile-On city: Netcode's check read 0.66 ms mean here). On the integrated-graphics laptop class (processor 2.2 to 2.6 times slower, so about 2.4): **restore about 3.6 ms, re-run tick about 0.75 ms in a duel and 1.6 to 2.4 ms in a Pile-On city.** These are estimates; I assume a re-run draws and plays nothing (Netcode to confirm the effects and camera are not re-run).
+**Cost.** Per Netcode (confirmed): a re-run tick is SimCore.step only (no effects, camera or render), a **snapshot save comes before every second predicted tick**, and the restore and save are measured here at: Pile-On restore 1.44 ms, save 0.95 ms; duel restore 0.55 ms (the duel's save is not measured: I assume 0.4 ms, about its share of the restore, Netcode to give it). A sim tick is 0.31 ms in a duel and about 0.7 to 1.0 in a Pile-On city (Netcode's check read 0.66 mean). On the integrated-graphics laptop class (processor 2.2 to 2.6 times slower, so about 2.4):
 
-| Frame on that class | Added ms, mean over all frames | Added ms, a usual-bad frame | Added ms, worst (80 ms: 3 re-runs; 120 ms: 6) |
+| On that class | Duel | City Pile-On |
+|---|---|---|
+| Restore | 1.3 ms | 3.5 ms |
+| Save | 1.0 ms (assumed) | 2.3 ms |
+| Re-run tick, with its half share of a save | 1.25 ms | 2.75 to 3.55 ms |
+| **A save every frame online** (the 2 new ticks of a 30 fps frame carry one) | **+1.0 ms** | **+2.3 ms** |
+
+The save every frame is paid with no rollback at all, at any ping where the session predicts ticks (LAN included unless Netcode's session skips saving there: to confirm). Everything below is added to Light's frame of section 1.
+
+| Added ms on that class | Mean over all frames | A usual-bad frame | Worst (80 ms: 3 re-runs; 120 ms: 6) |
 |---|---|---|---|
-| Duel, 80 ms | 1.7 (0.385 x 3.6 + 0.45 x 0.75) | 4.4 | 5.9 |
-| Duel, 120 ms | 3.3 (0.61 x 3.6 + 1.47 x 0.75) | 6.6 | 8.1 |
-| City Pile-On, 80 ms | 2.1 to 2.5 | 5.2 to 6.0 | 8.4 to 10.8 |
-| City Pile-On, 120 ms | 4.5 to 5.7 | 10.0 to 13.2 | 13.2 to 18.0 |
+| Duel, no rollback (online) | 1.0 | | |
+| Duel, 80 ms | 2.1 | 3.6 | 6.1 |
+| Duel, 120 ms | 3.6 | 7.3 | 9.8 |
+| City Pile-On, no rollback (online) | 2.3 | | |
+| City Pile-On, 80 ms | 4.9 to 5.3 | 8.6 to 9.4 | 14.1 to 16.5 |
+| City Pile-On, 120 ms | 8.5 to 9.7 | 16.8 to 20.0 | 22.3 to 27.1 |
+
+Mean = the save every frame + (share of frames with a rollback x restore) + (mean re-runs x re-run tick with its save share). A usual-bad frame = the save + 1 restore + the re-runs of the table above.
 
 **Does Light hold 30 online?**
-- **A duel: yes, at 80 and at 120 ms.** The frame is about 14 to 20 ms before rollback, so even a usual-bad frame at 120 ms (about 21 to 27 ms) fits in 33.3; the worst (about 22 to 28) also fits. Only a cold-GPU or first-use hitch breaks it.
-- **A dense city Pile-On: no, not reliably, at either ping.** Light's frame there is already about 32 to 35 ms before rollback (section 1). At 80 ms the mean goes to about 34 to 38 ms and a bad frame to about 37 to 41. At 120 ms the mean is about 37 to 41 and 61% of frames carry a rollback, with a usual-bad frame of about 42 to 48 ms (a 21 to 24 fps frame). A frame over 33.3 ms then runs a third tick, which is the snowball again (section 3). On LAN, the numbers are those of section 1.
+- **A duel: yes, at 80 and 120 ms.** The frame is about 14 to 20 ms before the online costs. With them a usual-bad frame at 120 ms is about 21 to 28 and the worst about 24 to 30, inside 33.3. Only a cold-GPU or first-use hitch breaks it.
+- **A dense city Pile-On: no, at any ping, and not on LAN either.** Light's frame there is already about 32 to 35 ms before the online costs (section 1). The save every frame alone makes it about 34 to 37. At 80 ms the mean is about 37 to 40 and a bad frame about 41 to 44. At 120 ms the mean is about 41 to 45 and 61% of frames carry a rollback, with a usual-bad frame of about 49 to 55 ms (18 to 20 fps) and the worst 55 to 62. A frame over 33.3 ms then runs a third tick, which is the snowball again (section 3).
 - **A sparse stretch or a small town** sits between the two: a held 30 at 80 ms is plausible, 120 ms is not.
 
-**What would help (not done, for Netcode and Simulation to judge):** a little more input delay on a Light copy cuts the share of frames with a rollback at the cost of response; a cheaper restore (Netcode's own cost, 1.5 ms here, 3.6 there, is the largest single item at 120 ms); and cutting the re-run tick's cost in a city, where Simulation's tick work is already the second item in the rotation note.
+**What would help (not done, for Netcode and Simulation to judge):** a little more input delay on a Light copy cuts the share of frames with a rollback at the cost of response; fewer saves and a cheaper restore (Netcode is measuring fewer saves and more delay for a Light copy; the save every frame is 2.3 ms in a city on that class and the restore 3.5, together the largest item); and cutting the re-run tick's cost in a city, where Simulation's tick work is already the second item in the rotation note.
 
 ## 4. Owners and order
 
