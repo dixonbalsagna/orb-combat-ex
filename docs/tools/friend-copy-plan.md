@@ -50,6 +50,8 @@ Orb's state, less the music: **38 of the 39 trial rows, plus Pile-On and the pla
 
 **Auras (VFX's `docs/vfx/aura-flash-plan.md`).** The set's clips choose no aura, so they would not read one. After VFX's own screen of all the mixes, add only the **two worst** (and any that needed a fix) to this read, in the locked mode at both sizes. It needs the page words `aura0` and `aura1` (`pattern.colour`): in `render/tools/flash_capture.gd` (Rendering's, a grant) and on the reading's allowed words (`tools/flash/clips.mjs`, `READING_WORDS`). Both are cut when VFX's aura choice has landed.
 
+**The aura card (Legal, through the EP, 2026-12-20).** If VFX's real aura preview moves on UI's aura card, the reading covers that menu screen too: add **the card open with the preview moving** to the candidate set, in the locked mode at both sizes, with the two worst mixes if the screen names any. The set's scenes are all matches, so it needs a scene that opens the card, in `render/tools/flash_capture.gd` (Rendering's, a grant) and `tools/flash/sources.json` (Tools'). If the preview stays still, nothing is added.
+
 **Reading once.** With Orb's list frozen only after the pre-alpha batch (the top of this page), there is **no early full read**: the list will change. Before the freeze, only known fails are read, on their own windows (Camera's three Pile-On clips).
 
 ### One night queue for the quiet windows
