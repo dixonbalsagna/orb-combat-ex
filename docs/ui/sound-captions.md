@@ -25,6 +25,7 @@ Short lines at the bottom edge: the moment's own line lowest, then at most two s
 | a beam carry-on's far-off blast; a crumble; a collapse (Audio's distant impact) | Distant blast (only when it is off the screen); Distant crumble; Distant collapse | 60; 61; 62 |
 | an energy bolt, only from a fighter off the screen | {name}: energy bolt | 30 |
 | a change of target in Pile-On (Audio's change knock, class `horde.target`; with the kept target on) | New target | 28 |
+| Pile-On's held strike spoiled by a pack blow (Audio's class `horde.spoil`, on only with `charge.enabled`; under "fully charged", over the juggle's two) | {name}: charge lost | 68 |
 | Pile-On's juggle (on only with `juggle.enabled`, the sim sending no cue otherwise): a body slammed down; a body broken open (Audio's classes `horde.slam`, `horde.break`, ranked as Audio ranks the sounds; no name, the body is not a fighter) | Slam; Broken open | 64; 56 |
 | every grunt Audio captions | {name}: effort, grunt, cry of pain, indignant cry, sigh, static effort, static cry, fan spinning down | 25 |
 | a whiff | Miss | 22 |

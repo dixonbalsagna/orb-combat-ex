@@ -20,7 +20,7 @@ Audio, 2026-12-20. A plan for Game Design's [rulings of 20 December](../design/r
 | **Beam through a crowd** | one tearing rush for all the bodies hit in a tick, louder with more of them, not one hit a body | **new: `horde.sweep`** |
 | Waves row, result card, knock-out energy | the menu sounds that exist; no sound for energy | reused |
 
-## Charged strikes (Encounter's `np-c-charge`; to build once it lands)
+## Charged strikes (built on 3ce1cd569; as built: [horde-sounds.md](horde-sounds.md))
 
 What the park does: B and the right stick's strike are held and thrown at release. A hold climbs the fight's stages (live ticks 12, 28, 46) and says `horde_charge` "start", "release" (the level) or "spoiled".
 
@@ -34,7 +34,7 @@ What the park does: B and the right stick's strike are held and thrown at releas
 | Top: level 3, or the most the fighter has | `stick_stage` at min(count, 3) | the fight's full-charge tick (`charge.tick.heavy`), once a hold, "[charged]" |
 | A stage the energy can't pay | `stick_stage` "capped" | the dull knock (`grip.refuse`) |
 | Release | `horde_charge` "release" | the hum is cut. No sound of its own: the blow is the sound |
-| The charged blow lands | its damage | level 1 as a heavy is now; level 2 +1 dB and a little lower; level 3 +2 dB and lower still |
+| The charged blow lands | its damage | level 1 as a heavy is now; level 2 +1 dB and a little lower; level 3 +2 dB, lower still, with a second low hit under it |
 | Spoiled | `horde_charge` "spoiled" | the hum is cut; **new `horde.spoil`**, a short falling fizzle and a dull thump, "[charge lost]" |
 
 - The hum is under a second long. A longer hold goes quiet after the full tick, as a fight's does.

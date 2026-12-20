@@ -18,6 +18,7 @@ const CONTRACT: Array = [
 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
 	["horde_knock", ["light", "medium", "heavy"]], ["horde_guard", ["front"]],   # GD rulings-2026-12-20: the knock, and a bruiser's guard
 	["horde_break", ["light", "medium", "heavy"]], ["horde_juggle", ["1", "2", "3", "4", "5", "6"]], ["horde_bounce", ["land", "light", "medium", "heavy"]], ["horde_slam", [""]],   # section 2: the juggle
+	["horde_charge", ["start", "release", "spoiled"]],   # section 5: a held charged strike
 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
 var failed: int = 0
@@ -52,6 +53,7 @@ func _run() -> void:
 	_rear_third()
 	_guard()
 	_juggle(horde)
+	_charge(horde)
 	_roof()
 	_off()
 	if horde:
@@ -60,6 +62,7 @@ func _run() -> void:
 		_real()
 		_guard_real()
 		_juggle_real()
+		_charge_real()
 		_passive()
 		_target_real()
 		_hold_real()
@@ -180,7 +183,7 @@ func _mapping() -> void:
 				continue
 			var n: int = _heard(ac, S, _event(S, 0, row[0], text, "fodder" if row[0] == "horde_fall" else "")).size()
 			heard["%s/%s" % [row[0], text]] = n
-			var voiceless: bool = r.has("silent") or (row[0] == "horde_blow" and text == "half") or row[0] == "horde_guard"      # these change the blow's own hit (the sections on the flurry and the guard), no voice of their own
+			var voiceless: bool = r.has("silent") or (row[0] == "horde_blow" and text == "half") or row[0] == "horde_guard" or row[0] == "horde_charge"      # these change the blow's own hit (the sections on the flurry and the guard), no voice of their own; a charge's spoil waits a few ticks (the section on charged strikes)
 			if voiceless != (n == 0):
 				gaps.append("%s \"%s\": %s but %d cues" % [row[0], text, "silent" if r.has("silent") else "sounding", n])
 	ok(gaps.is_empty(), "every cue of the contract (%d of them, %d texts) is a sound or a named silence, and does what its rule says %s" % [CONTRACT.size(), heard.size(), ", ".join(gaps)])
@@ -835,6 +838,258 @@ func _juggle_real() -> void:
 	print("     breaks %d, catches by a blow %d, slams %d, bounces %d, landings that lie %d, rebounds %d; the loudest slam tick peaks %.1f dB before the limiter" % [said["break"], said["catch"], said.slam, said.bounced, said.lay, said.rebound, slam_peak])
 	ok(said["break"] > 0 and said["catch"] > 0 and said.slam > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
 	ok(made["break"] == said["break"] and made.slam == said.slam and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.thud, said.thud, made["catch"], said["catch"]])
+
+
+# ---- charged strikes (GD rulings-2026-12-20 section 5; data/fight/horde.json charge): the hum, the level tick, the full tick, the spoil and the heavier blow.
+
+func _live() -> SimState.FxEvent:
+	var e := SimState.FxEvent.new()
+	e.type = "tick"
+	e.frozen = false
+	return e
+
+
+func _stage_cue(S: SimState, actor: int, stage: int, count: int, capped: bool = false) -> SimState.FxEvent:
+	var e: SimState.FxEvent = _one(S, actor, "stick_stage", str(stage), "capped" if capped else "")
+	e.k = float(stage)
+	e.n = count
+	return e
+
+
+func _charge_cue(S: SimState, text: String, source: String = "") -> SimState.FxEvent:
+	return _one(S, 0, "horde_charge", text, source)
+
+
+## What one tick's events make, and the sounds that wait, over `after` live ticks: [tick, cue].
+func _charge_run(ac: AudioCues, S: SimState, events: Array, after: int = 20) -> Array:
+	var out: Array = []
+	for c in ac.consume(S, events):
+		if String(c.sound).begins_with("charge.") or c.sound == "grip.refuse" or c.sound == "horde.spoil" or String(c.stop_group).begins_with("hcharge."):
+			out.append([0, c])
+	for i in range(1, after + 1):
+		for c in ac.consume(S, [_live()]):
+			if c.sound == "horde.spoil":
+				out.append([i, c])
+	return out
+
+
+func _named(run: Array) -> String:
+	var names: PackedStringArray = []
+	for r in run:
+		names.append("stop" if r[1].sound == "" else String(r[1].sound))
+	return " ".join(names)
+
+
+func _charge(horde: bool) -> void:
+	print("--- charged strikes")
+	var C: Dictionary = bank.horde.charge
+	var R: Dictionary = bank.horde.cues.horde_charge.spoiled
+	var peak: float = -99.0
+	var secs: float = 0.0
+	for v in range(bank.variants("horde.spoil")):
+		var buf: PackedFloat32Array = bank.buffer("horde.spoil", v)
+		peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
+		secs = float(buf.size()) / float(bank.rate_of("horde.spoil"))
+	ok(absf(peak - float(bank._recipe("horde.spoil").peak_db)) < 0.3 and secs > 0.1 and secs <= 0.5 and bank.extra_ids().has("horde.spoil") == horde, "horde.spoil renders: %.2f s, peak %.1f dB, warmed %s" % [secs, peak, "in this build" if bank.extra_ids().has("horde.spoil") else "not"])
+	var whole: bool = bank.has_sound(String(R.layers[0].sound))
+	for k in ["hum", "tick", "full", "capped"]:
+		whole = whole and bank.has_sound(String(C[k].sound))
+	ok(whole and int(R.priority) < int(bank.horde.rear.priority) and int(C.full.priority) < int(bank.horde.rear.priority), "every charge sound is in the bank, and the full tick (%d) and the spoil (%d) rank under the rear warning (%d)" % [int(C.full.priority), int(R.priority), int(bank.horde.rear.priority)])
+	var S := _match({"horde": true, "assists": [[], []]}, true)
+	var v0: int = SimHorde.seats
+	var ac := AudioCues.new(bank)
+	var coop_was = ac.coop.cfg.get("enabled", false)
+
+	# a tap: start and release a tick apart, and its blow
+	ac.reset(41)
+	var press: Array = _charge_run(ac, S, [_charge_cue(S, "start", "B")], 0)
+	press.append_array(_charge_run(ac, S, [_charge_cue(S, "release", "0")], 0))
+	ac.reset(41)
+	var bare: Array = _hits(ac, S, 100, [_dmg(S, 0, v0, "heavy", 80.0)])
+	ac.reset(41)
+	ac.consume(S, [_charge_cue(S, "start", "B")])
+	ac.consume(S, [_charge_cue(S, "release", "0")])
+	var tapped: Array = _hits(ac, S, 100, [_dmg(S, 0, v0, "heavy", 80.0)])
+	ok(press.is_empty() and bare.size() == 1 and tapped.size() == 1 and absf(tapped[0].gain_db - bare[0].gain_db) < 0.001 and absf(tapped[0].pitch - bare[0].pitch) < 0.001, "a tap makes no sound of its own, and its blow is the fight's heavy as it was")
+
+	# a hold to the top of three stages
+	ac.coop.cfg["enabled"] = false
+	ac.reset(41)
+	var hold: Array = []
+	_charge_run(ac, S, [_charge_cue(S, "start", "B")], 0)
+	for k in [1, 2, 3]:
+		hold.append(_charge_run(ac, S, [_stage_cue(S, 0, k, 3)], 0))
+	var more: Array = _charge_run(ac, S, [_stage_cue(S, 0, 4, 4)], 0)
+	var let: Array = _charge_run(ac, S, [_charge_cue(S, "release", "3")], 0)
+	ok(_named(hold[0]) == "charge.hum" and _named(hold[1]) == String(C.tick.sound) and _named(hold[2]) == String(C.full.sound) and hold[2][0][1].caption == "[charged]" and more.is_empty(), "a hold: the hum at level 1, a quiet tick at 2, the full tick at 3 and no more after (%s | %s | %s)" % [_named(hold[0]), _named(hold[1]), _named(hold[2])])
+	ok(let.size() == 1 and let[0][1].stop_group == hold[0][0][1].group and int(let[0][1].fade_ms) == int(C.hum.stop_ms), "the release cuts the hum and adds no sound")
+	ac.reset(41)
+	_charge_run(ac, S, [_charge_cue(S, "start", "stick")], 0)
+	var two: Array = _charge_run(ac, S, [_stage_cue(S, 0, 1, 2)], 0)
+	two.append_array(_charge_run(ac, S, [_stage_cue(S, 0, 2, 2)], 0))
+	ok(_named(two) == "charge.hum %s" % String(C.full.sound), "a fighter whose power allows two stages hears the full tick at 2 (%s)" % _named(two))
+	ac.reset(41)
+	_charge_run(ac, S, [_charge_cue(S, "start", "B")], 0)
+	var broke: Array = _charge_run(ac, S, [_stage_cue(S, 0, 0, 3, true)], 0)
+	ok(_named(broke) == String(C.capped.sound), "a stage the energy will not pay is the dull knock (%s)" % _named(broke))
+	ac.reset(41)
+	var stray: Array = _charge_run(ac, S, [_stage_cue(S, 0, 1, 3), _stage_cue(S, v0, 3, 3)], 0)
+	ok(stray.is_empty(), "a stage with no hold in Pile-On adds nothing")
+	ac.coop.cfg["enabled"] = true
+	ac.reset(41)
+	_charge_run(ac, S, [_charge_cue(S, "start", "B")], 0)
+	var withco: Array = []
+	for k in [1, 2, 3]:
+		withco.append_array(ac.consume(S, [_stage_cue(S, 0, k, 3)]))
+	var fulls: int = withco.filter(func(c): return c.sound == String(C.full.sound)).size()
+	var quiet: int = withco.filter(func(c): return c.cls == "chargetick").size()
+	ok(withco.filter(func(c): return c.sound == "charge.hum").size() == 1 and fulls == 0 and quiet == 0, "with the co-op set on, its stage ticks play and only the hum is added")
+	ac.coop.cfg["enabled"] = coop_was
+	ac.coop.cfg["enabled"] = false
+
+	# spoiled
+	ac.reset(41)
+	_charge_run(ac, S, [_charge_cue(S, "start", "B")], 0)
+	_charge_run(ac, S, [_stage_cue(S, 0, 1, 3)], 0)
+	var lost: Array = _charge_run(ac, S, [_charge_cue(S, "spoiled")])
+	ok(_named(lost) == "stop horde.spoil" and int(lost[1][0]) == int(C.spoil_ticks) and lost[1][1].caption == "[charge lost]", "spoiled: the hum is cut at once, and the fizzle comes %d live ticks later (%s)" % [int(lost[1][0]) if lost.size() == 2 else -1, _named(lost)])
+	ac.reset(41)
+	_charge_run(ac, S, [_charge_cue(S, "start", "stick")], 0)
+	var early: Array = _charge_run(ac, S, [_charge_cue(S, "spoiled")])
+	ok(_named(early) == "horde.spoil", "spoiled before the first stage: the fizzle alone, no hum to cut")
+
+	# the charged blow
+	var got: Dictionary = {}
+	for level in [0, 1, 2, 3]:
+		ac.reset(41)
+		ac.consume(S, [_charge_cue(S, "start", "B")])
+		ac.consume(S, [_charge_cue(S, "release", str(level))])
+		got[level] = _hits(ac, S, 100, [_dmg(S, 0, v0, "heavy", 80.0), _dmg(S, 0, v0 + 1, "heavy", 80.0)])
+	var good: bool = true
+	var line: PackedStringArray = []
+	for level in [0, 1, 2, 3]:
+		var under: bool = C.heavier.get(str(level), {}).has("under")
+		good = good and got[level].size() == (3 if under else 2)
+		if under and good:
+			good = got[level][1].sound == String(C.heavier[str(level)].under.sound) and got[level][1].pitch < got[level][0].pitch * 0.7
+			got[level].remove_at(1)
+		if not good:
+			break
+		var st: float = 12.0 * log(got[level][0].pitch / got[0][0].pitch) / log(2.0)
+		var db: float = got[level][0].gain_db - got[0][0].gain_db
+		line.append("%d: %+.1f dB %+.1f st" % [level, db, st])
+		var H: Dictionary = C.heavier.get(str(level), {"db": 0.0, "pitch": 1.0})
+		good = good and absf(db - float(H.db)) < 0.01 and absf(got[level][0].pitch / got[0][0].pitch - float(H.pitch)) < 0.001
+		good = good and absf(got[level][1].gain_db - got[0][1].gain_db) < 0.01      # once a release: the next blow is plain
+	ok(good, "a level 2 or 3 blow lands louder and lower, level 3 with a second low hit under it, once; a tap and level 1 are the fight's heavy (%s)" % ", ".join(line))
+	if good:
+		ac.reset(41)
+		ac.consume(S, [_charge_cue(S, "start", "B")])
+		ac.consume(S, [_charge_cue(S, "release", "3")])
+		var whole3: Array = _hits(ac, S, 100, [_dmg(S, 0, v0, "heavy", 80.0)])
+		var m0: Dictionary = _loudest([got[0][0]])
+		var m3: Dictionary = _loudest(whole3)
+		print("     before the limiter, a tap's heavy: peak %.1f dB, loudest 250 ms %.1f dB; level 3: peak %.1f dB, loudest 250 ms %.1f dB" % [m0.peak, m0.rms, m3.peak, m3.rms])
+		ok(m3.rms >= m0.rms + 3.0, "measured, level 3 is %.1f dB louder than a tap over its loudest 250 ms" % [m3.rms - m0.rms])
+	ac.reset(41)
+	ac.consume(S, [_charge_cue(S, "release", "3")])
+	var light: Array = _hits(ac, S, 100, [_dmg(S, 0, v0, "light", 6.0)])
+	var rival: Array = _hits(ac, S, 100, [_dmg(S, 1, v0, "heavy", 80.0)])
+	var later: Array = _hits(ac, S, 101 + int(C.hit_within), [_dmg(S, 0, v0, "heavy", 80.0)])
+	ac.reset(41)
+	ac.consume(S, [_charge_cue(S, "release", "3")])
+	ac.consume(S, [_charge_cue(S, "start", "B")])
+	var after_new: Array = _hits(ac, S, 100, [_dmg(S, 0, v0, "heavy", 80.0)])
+	ok(light.size() == 1 and rival.size() == 1 and later.size() == 1 and after_new.size() == 1 and absf(later[0].gain_db - bare[0].gain_db) < 2.0 and after_new[0].pitch > bare[0].pitch * 0.93, "only the charger's heavy takes it: not a light, not another's, not one too late, not after a new press")
+	ac.coop.cfg["enabled"] = coop_was
+	SimCore.dispose(S)
+
+
+## A real Pile-On with the charge on (forced for the match): B and the stick held for set times by one seat. Every hold the sim says ends in a release
+## or a spoil; each one that reaches a stage has one hum, cut once; each spoil one fizzle.
+func _charge_real() -> void:
+	DirHorde.rearOn()      # the data is read
+	if not DirHorde._c().has("charge"):
+		print("skip  this build has no charge; the staged rows stand on their own")
+		return
+	print("--- a real horde match, charged strikes")
+	DirHorde.setChargeForce(1)
+	var said: Dictionary = {"start": 0, "release": 0, "spoiled": 0}
+	var made: Dictionary = {"hum": 0, "stop": 0, "full": 0, "spoil": 0}
+	var staged: int = 0
+	var heavier: int = 0
+	var charged_releases: int = 0
+	var unknown: Dictionary = {}
+	for sd in [41, 42, 43, 44]:
+		var S := _match({"horde": true, "assists": [[], []]}, true)
+		var ac := AudioCues.new(bank)
+		ac.reset(sd)
+		ac.coop.cfg["enabled"] = false
+		S.game.seed = sd
+		var holding: bool = false
+		var humming: bool = false
+		for t in range(3600):
+			var i := SimIntent.new()
+			i.mode = 0
+			i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
+			var cycle: int = t / 90
+			var at: int = t % 90
+			var long: int = [1, 20, 34, 55][cycle % 4]
+			if (cycle / 4) % 2 == 0:
+				i.sig = at == 0
+				i.sigHeld = at < long
+			else:
+				i.rsStart = at == 0
+				i.rsHeld = at < long
+				i.rsRelease = at == long
+				i.rsDir = SimStrikeRead.RIGHT if (t / 90) % 2 == 0 else SimStrikeRead.LEFT
+			S.fighters[0].power = 100.0
+			S.fighters[0].ki = 100.0
+			SimCore.step(S, [i, null, null, null, null])
+			var waiting: bool = ac.horde._charged.has(0)
+			var struck: bool = false
+			for e in S.out.fx:
+				if String(e.type) == "damage" and String(e.kind) == "heavy" and int(e.attacker) == 0:
+					struck = true
+			for e in S.out.fx:
+				if String(e.type) != "cue":
+					continue
+				var k: String = String(e.kind)
+				if k.begins_with("horde_") and not bank.horde.cues.has(k):
+					unknown[k] = true
+				if int(e.actor) != 0:
+					continue
+				if k == "horde_charge":
+					said[String(e.text)] = int(said.get(String(e.text), 0)) + 1
+					holding = String(e.text) == "start"
+					if String(e.text) == "release" and bank.horde.charge.heavier.has(String(e.source)):
+						charged_releases += 1
+					if String(e.text) != "start":
+						humming = false
+				elif k == "stick_stage" and holding and int(float(e.k)) >= 1 and not humming:
+					humming = true
+					staged += 1
+			for c in ac.consume(S, S.out.fx):
+				if c.sound == "charge.hum" and String(c.group).begins_with("hcharge."):
+					made.hum += 1
+				elif String(c.stop_group).begins_with("hcharge."):
+					made.stop += 1
+				elif c.sound == "horde.spoil":
+					made.spoil += 1
+				elif c.sound == String(bank.horde.charge.full.sound):
+					made.full += 1
+			if waiting and struck and not ac.horde._charged.has(0):
+				heavier += 1
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if SimCore.ended(S):
+				break
+		SimCore.dispose(S)
+	DirHorde.setChargeForce(-1)
+	print("     holds %d: released %d, spoiled %d, reached a stage %d; hums %d, cut %d, full ticks %d, fizzles %d; blows of level 2 or 3 heard heavier %d of %d releases" % [said.start, said.release, said.spoiled, staged, made.hum, made.stop, made.full, made.spoil, heavier, charged_releases])
+	ok(said.start > 0 and said.release > 0 and staged > 0 and made.hum == staged and made.stop == made.hum and unknown.is_empty(), "every hold that reaches a stage has one hum, cut once (%d, %d, %d) %s" % [staged, made.hum, made.stop, ", ".join(unknown.keys())])
+	ok(made.spoil == said.spoiled, "each spoiled hold is one fizzle (%d of %d)" % [made.spoil, said.spoiled])
+	ok(made.full > 0 and heavier > 0, "holds reach the full tick (%d), and the charged blows that land are heavier (%d of %d releases; the rest were spoiled by a pack blow on the way)" % [made.full, heavier, charged_releases])
 
 
 # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for

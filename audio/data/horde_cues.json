@@ -17,7 +17,19 @@
     "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}
   },
   "juggle": {"_": "A catch on a broken body (cue horde_juggle, its text the catch's number) is the fight's own hit, raised by `semitones` and `db` for each catch, up to `most` (Combat's capBlows is 6: 3 semitones and 3 dB by the last). Behind data/fight/horde.json juggle.enabled: off, the sim says no catch.", "semitones": 0.5, "db": 0.5, "most": 6, "_crater": "A slam digs a crater in the same tick, and its crash buries the body hitting. The crash waits crater_ticks (live ticks), so the body is heard first and the ground breaks after it; crater_db can turn it down as well (0: as loud as any crater).", "crater_db": 0.0, "crater_ticks": 6},
+  "charge": {"_": "A held B or right-stick strike (data/fight/horde.json charge.enabled; off, the sim says none of its cues). Nothing sounds at the press. `hum` from stage 1, `tick` at stage 2, `full` at the top the hold can reach, no higher than `top`; `capped` when the energy will not pay a stage. A release cuts the hum. `heavier` is added to the blow of a level 2 or 3 charge (within hit_within ticks of its release); its `under` is a second hit beneath it at its own `pitch` times the blow's, because the limiter takes back most of a louder one. The spoil sound waits spoil_ticks (live ticks) so the blow that spoiled it is heard first.",
+    "top": 3, "hit_within": 240, "spoil_ticks": 5,
+    "hum": {"sound": "charge.hum", "gain_db": -8.0, "priority": 48, "cls": "charge", "cap": 2, "stop_ms": 40},
+    "tick": {"sound": "charge.tick.light", "gain_db": -10.0, "pitch": 0.75, "priority": 50, "cls": "chargetick", "cap": 2},
+    "full": {"sound": "charge.tick.heavy", "gain_db": -2.0, "priority": 65, "bus": "Alert", "cls": "chargetick", "cap": 2, "caption": "[charged]"},
+    "capped": {"sound": "grip.refuse", "gain_db": -4.0, "priority": 58, "cls": "grip.refuse", "cap": 1},
+    "heavier": {"2": {"db": 1.0, "pitch": 0.94}, "3": {"db": 2.0, "pitch": 0.88, "under": {"sound": "impact.heavy", "gain_db": -3.0, "pitch": 0.6, "priority": 58, "cls": "hit.under", "cap": 1}}}},
   "cues": {
+    "horde_charge": {
+      "start": {"silent": "nothing at the press: a tap is thrown a tick or two later and sounds as it did; a hold is heard from its first stage"},
+      "release": {"silent": "the hum is cut (audio_horde.gd) and the blow's own hit is the sound"},
+      "spoiled": {"layers": [{"sound": "horde.spoil", "gain_db": -3.0, "pitch": 1.0}], "priority": 62, "cls": "horde.spoil", "cap": 2, "caption": "[charge lost]"}
+    },
     "horde_knock": {
       "*": {"silent": "the blow that knocked the body sounds by its own damage; the knock is only where the body goes"}
     },
@@ -208,6 +220,12 @@
       {"type": "noise", "filter": "bp", "f": 480, "f_to": 220, "tau": 0.02, "q": 1.2, "attack": 0.0004, "t60": 0.06, "gain": 0.6},
       {"type": "grains", "rate0": 220, "tau": 0.035, "len": 0.1, "f": [180, 520], "t60": 0.012, "gain": 0.45, "at": 0.006, "click": 0.02},
       {"type": "tone", "f": 96, "f_to": 54, "tau": 0.04, "attack": 0.001, "t60": 0.18, "gain": 0.7, "at": 0.012, "h2": 0.2}
+    ]},
+    "horde.spoil": {"rate": 32000, "variants": 2, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
+      {"type": "tone", "f": 300, "f_to": 70, "tau": 0.07, "attack": 0.004, "t60": 0.24, "gain": 1.0, "drive": 0.7, "h2": 0.3, "h3": 0.12},
+      {"type": "noise", "filter": "bp", "f": 800, "f_to": 220, "tau": 0.06, "q": 1.1, "attack": 0.003, "t60": 0.18, "gain": 0.4},
+      {"type": "grains", "rate0": 110, "tau": 0.08, "len": 0.2, "f": [170, 430], "t60": 0.016, "gain": 0.3, "at": 0.02, "click": 0.02},
+      {"type": "tone", "f": 108, "f_to": 52, "tau": 0.04, "attack": 0.002, "t60": 0.16, "gain": 0.75, "at": 0.11, "h2": 0.25}
     ]},
     "horde.slam": {"rate": 32000, "variants": 3, "drive": 1.8, "peak_db": -1.5, "jitter": {"f": 0.07, "t60": 0.1, "gain": 0.12}, "layers": [
       {"type": "tone", "f": 118, "f_to": 38, "tau": 0.09, "attack": 0.0015, "t60": 0.55, "gain": 1.0, "drive": 1.4, "h2": 0.4, "h3": 0.18},

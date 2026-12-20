@@ -16128,6 +16128,8 @@ func _horde_caption_rules() -> void:
 	var slam: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.slam", "horde.slam"))
 	var broke: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.break", "horde.break"))
 	_ok(UiSoundCaptions.words(slam, "Grist", 0) == "Slam" and UiSoundCaptions.words(broke, "Grist", 0) == "Broken open" and int(slam.get("priority", 0)) == 64 and int(broke.get("priority", 0)) == 56 and not bool(slam.get("who", false)) and not bool(broke.get("who", false)), "horde captions: the juggle's two, Slam 64 and Broken open 56, neither with a name")
+	var spoil: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.spoil", "horde.spoil"))
+	_ok(UiSoundCaptions.words(spoil, "Grist", 0) == "Grist: charge lost" and int(spoil.get("priority", 0)) == 68 and bool(spoil.get("who", false)), "horde captions: a spoiled charge names whose it was, priority 68")
 	var brink: Dictionary = UiSoundCaptions.rule_for(_snd_cue("coop.brink", "coop.brink"))
 	_ok(str(brink.get("word", "")) == "snd_brink" and UiSoundCaptions.words(brink, "Grist", 0) == "Grist: nearly beaten", "horde captions: the last legs are the brink's own line, Nearly beaten")
 	var low := ""

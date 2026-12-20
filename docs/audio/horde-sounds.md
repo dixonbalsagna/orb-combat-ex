@@ -130,6 +130,24 @@ Everything is in `audio/data/horde_cues.json`, block `rear`. `pick` chooses the 
 
 The step and its stop are the `juggle` block of `horde_cues.json`. Nothing here dips the rest of the mix.
 
+## Charged strikes (rulings of 20 December, section 5; only with `charge.enabled` on)
+
+B and the right stick's strike are held and thrown at their release. The fight's stage flashes are seen but were silent, because their sound is in the co-op set, which is off.
+
+| Moment | Sound | Cue |
+| :--- | :--- | :--- |
+| The press | none, so a tap sounds as it did | `horde_charge` "start" |
+| Level 1 (12 ticks) | the fight's charge hum | `stick_stage` 1 |
+| Level 2, when the hold can go higher | a quiet, low tick | `stick_stage` 2 |
+| The top: level 3, or the most the fighter's power allows | the fight's full-charge tick, once a hold. Caption `[charged]` | `stick_stage` |
+| A stage the energy will not pay | the dull knock | `stick_stage` "capped" |
+| Release | the hum is cut; the blow is the sound | `horde_charge` "release" |
+| A level 2 blow lands | the heavy, 1 dB louder and a semitone lower | its damage |
+| A level 3 blow lands | the heavy, 2 dB louder and two semitones lower, with a second, much lower hit under it (class `hit.under`, 1 voice). The limiter takes back most of a louder hit, so the low one is what makes it different | its damage |
+| Spoiled | the hum is cut; `horde.spoil`, a short falling fizzle and a thump, 5 live ticks later so the blow that spoiled it is heard first. Caption `[charge lost]`, ranked under the rear warning | `horde_charge` "spoiled" |
+
+With the co-op set switched on, its own stage ticks and knock play instead of mine, and only the hum is added. Every number is in the `charge` block of `horde_cues.json`. The hum is under a second long, so a very long hold goes quiet after the full tick.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

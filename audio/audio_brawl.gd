@@ -481,7 +481,18 @@ func hit(S: SimState, e) -> Array:
 		_meds[a] = rm
 	elif closing:
 		gain += float(cfg.flurry.close_db)
+	var under = null
+	if st == "heavy":      # a Pile-On charged strike of level 2 or 3: its blow lands louder and lower
+		var charged = cues.horde.take_charged(S, a)
+		if charged != null:
+			gain += float(charged.gain_db)
+			pitch *= float(charged.pitch)
+			under = charged.under
 	out.append(cues.make_cue(sound, float(e.x), float(e.y), gain, pitch, int(meta.priority), "Sfx", String(meta.cls), int(meta.cap), String(meta.caption), S))
+	if under != null:      # level 3: a much lower hit beneath the blow (the limiter takes back most of a louder one); its pitch is the blow's times its own
+		var low = _fixed(String(under.sound), float(e.x), float(e.y), float(under.gain_db), pitch * float(under.pitch), int(under.priority), "Sfx", String(under.cls), int(under.cap))
+		low.muffled = out.back().muffled      # under water with its blow
+		out.append(low)
 	_last_hit[a] = S.tick
 	var v: int = int(e.victim)
 	if not guarded and _winding.has(v) and bool(_winding[v].heavy) and (st == "light" or st == "medium"):

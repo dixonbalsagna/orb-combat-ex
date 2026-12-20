@@ -1,0 +1,63 @@
+diff --git a/tools/schemas/audio-horde-cues.schema.json b/tools/schemas/audio-horde-cues.schema.json
+index 7be815be..eb3303c5 100644
+--- a/tools/schemas/audio-horde-cues.schema.json
++++ b/tools/schemas/audio-horde-cues.schema.json
+@@ -410,6 +410,34 @@
+         "^_": true
+       }
+     },
++    "charge": {
++      "type": "object",
++      "required": ["top", "hit_within", "spoil_ticks", "hum", "tick", "full", "capped", "heavier"],
++      "properties": {
++        "top": {"type": "integer", "minimum": 2, "maximum": 6},
++        "hit_within": {"type": "integer", "minimum": 1},
++        "spoil_ticks": {"type": "integer", "minimum": 0, "maximum": 30},
++        "hum": {"$ref": "#/$defs/chargeSound"},
++        "tick": {"$ref": "#/$defs/chargeSound"},
++        "full": {"$ref": "#/$defs/chargeSound"},
++        "capped": {"$ref": "#/$defs/chargeSound"},
++        "heavier": {
++          "type": "object",
++          "additionalProperties": false,
++          "patternProperties": {
++            "^_": true,
++            "^[1-6]$": {
++              "type": "object",
++              "required": ["db", "pitch"],
++              "additionalProperties": false,
++              "properties": {"db": {"type": "number", "minimum": 0, "maximum": 3}, "pitch": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "under": {"$ref": "#/$defs/chargeSound"}}
++            }
++          }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {"^_": true}
++    },
+     "juggle": {
+       "type": "object",
+       "required": [
+@@ -482,5 +510,23 @@
+   "additionalProperties": false,
+   "patternProperties": {
+     "^_": true
++  },
++  "$defs": {
++    "chargeSound": {
++      "type": "object",
++      "required": ["sound", "gain_db", "priority", "cls", "cap"],
++      "additionalProperties": false,
++      "properties": {
++        "sound": {"type": "string", "minLength": 1},
++        "gain_db": {"type": "number", "maximum": 6},
++        "pitch": {"type": "number", "exclusiveMinimum": 0},
++        "priority": {"type": "integer"},
++        "cls": {"type": "string", "minLength": 1},
++        "cap": {"type": "integer", "minimum": 1},
++        "stop_ms": {"type": "integer", "minimum": 0},
++        "bus": {"type": "string", "minLength": 1},
++        "caption": {"type": "string"}
++      }
++    }
+   }
+ }

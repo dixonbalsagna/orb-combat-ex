@@ -46,6 +46,7 @@
     { "id": "heavy", "cls": "", "sound": "impact.heavy", "word": "snd_heavy", "priority": 45, "secs": 0.7 },
     { "id": "blocked", "cls": "hit.guard", "word": "snd_blocked", "priority": 35, "secs": 0.7 },
     { "id": "building", "cls": "build.fall", "word": "snd_building", "priority": 33, "secs": 1.0 },
+    { "id": "horde_spoil", "cls": "horde.spoil", "word": "snd_horde_spoil", "priority": 68, "secs": 1.0, "who": true },
     { "id": "horde_slam", "cls": "horde.slam", "word": "snd_horde_slam", "priority": 64, "secs": 1.0 },
     { "id": "horde_break", "cls": "horde.break", "word": "snd_horde_break", "priority": 56, "secs": 1.0 },
     { "id": "horde_target", "cls": "horde.target", "word": "snd_horde_target", "priority": 28, "secs": 0.7 },

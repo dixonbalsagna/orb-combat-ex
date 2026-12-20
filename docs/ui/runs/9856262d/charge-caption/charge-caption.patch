@@ -1,0 +1,40 @@
+--- a/docs/ui/sound-captions.md
++++ b/docs/ui/sound-captions.md
+@@ -25,6 +25,7 @@
+ | a beam carry-on's far-off blast; a crumble; a collapse (Audio's distant impact) | Distant blast (only when it is off the screen); Distant crumble; Distant collapse | 60; 61; 62 |
+ | an energy bolt, only from a fighter off the screen | {name}: energy bolt | 30 |
+ | a change of target in Pile-On (Audio's change knock, class `horde.target`; with the kept target on) | New target | 28 |
++| Pile-On's held strike spoiled by a pack blow (Audio's class `horde.spoil`, on only with `charge.enabled`; under "fully charged", over the juggle's two) | {name}: charge lost | 68 |
+ | Pile-On's juggle (on only with `juggle.enabled`, the sim sending no cue otherwise): a body slammed down; a body broken open (Audio's classes `horde.slam`, `horde.break`, ranked as Audio ranks the sounds; no name, the body is not a fighter) | Slam; Broken open | 64; 56 |
+ | every grunt Audio captions | {name}: effort, grunt, cry of pain, indignant cry, sigh, static effort, static cry, fan spinning down | 25 |
+ | a whiff | Miss | 22 |
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -184,2 +184,3 @@
+     "snd_horde_slam": "[Šĺám]",
++    "snd_horde_spoil": "[{name}: çĥááŕĝéé ĺööšţ]",
+     "snd_off_left": "[{line} (ööff šçŕééééñ, ĺééfţ) ~]",
+--- a/ui/data/sound_captions.json
++++ b/ui/data/sound_captions.json
+@@ -48,2 +48,3 @@
+     { "id": "building", "cls": "build.fall", "word": "snd_building", "priority": 33, "secs": 1.0 },
++    { "id": "horde_spoil", "cls": "horde.spoil", "word": "snd_horde_spoil", "priority": 68, "secs": 1.0, "who": true },
+     { "id": "horde_slam", "cls": "horde.slam", "word": "snd_horde_slam", "priority": 64, "secs": 1.0 },
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -84,3 +84,3 @@
+   },
+-  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
++  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_horde_spoil": "{name}: charge lost", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
+     "effort.light": "grunt", "effort.heavy": "hard grunt", "pain.head": "yelp", "pain.limb": "wince",
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -16128,6 +16128,8 @@
+ 	var slam: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.slam", "horde.slam"))
+ 	var broke: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.break", "horde.break"))
+ 	_ok(UiSoundCaptions.words(slam, "Grist", 0) == "Slam" and UiSoundCaptions.words(broke, "Grist", 0) == "Broken open" and int(slam.get("priority", 0)) == 64 and int(broke.get("priority", 0)) == 56 and not bool(slam.get("who", false)) and not bool(broke.get("who", false)), "horde captions: the juggle's two, Slam 64 and Broken open 56, neither with a name")
++	var spoil: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.spoil", "horde.spoil"))
++	_ok(UiSoundCaptions.words(spoil, "Grist", 0) == "Grist: charge lost" and int(spoil.get("priority", 0)) == 68 and bool(spoil.get("who", false)), "horde captions: a spoiled charge names whose it was, priority 68")
+ 	var brink: Dictionary = UiSoundCaptions.rule_for(_snd_cue("coop.brink", "coop.brink"))
+ 	_ok(str(brink.get("word", "")) == "snd_brink" and UiSoundCaptions.words(brink, "Grist", 0) == "Grist: nearly beaten", "horde captions: the last legs are the brink's own line, Nearly beaten")
+ 	var low := ""

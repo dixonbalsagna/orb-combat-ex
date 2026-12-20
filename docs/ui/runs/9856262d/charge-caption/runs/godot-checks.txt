@@ -1,0 +1,3 @@
+hud_check: 9245 checks, 0 failed
+frame_cost_check: 14 checks, 0 failed
+(the tree: main 3ce1cd569, this patch, and a scratch-only stand-in for Audio's horde.spoil cue)
