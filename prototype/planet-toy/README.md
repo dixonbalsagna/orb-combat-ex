@@ -6,6 +6,8 @@ A prototype of the planet tool Orb asked for on 19 December 2026: a seeded rando
 
 It is for judging the settings: which are worth having, what their steps should be, how many is too many. World ports the ones that survive.
 
+**Its planets are not the game's.** The toy makes them with a small generator of its own, shaped like the game's. The same seed is a different planet in the game, and the page says so at the top. The Executive Producer's call for Orb's first try (19 December 2026): Research's plate code is not built in.
+
 ## What it does
 
 - **One press makes a planet.** "Roll a planet" takes a new seed. Every setting starts on "Roll", so each seed is a different kind of world.

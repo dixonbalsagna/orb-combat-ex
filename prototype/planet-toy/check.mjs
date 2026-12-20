@@ -29,6 +29,8 @@ for (const b of BANNED) ok(!html.includes(b), 'the page contains "' + b + '"');
 for (const w of ['Home' + 'world', 'As to' + 'day']) ok(!html.includes(w), 'the page still says "' + w + '"');
 ok(html.includes("['Standard', function"), 'the mix that puts every setting on its everyday step is not called Standard');
 ok(html.includes('Made with AI assistance (Claude). A prototype for the team; not for a public page.'), 'the AI line is missing from the top of the page');
+// the Executive Producer, 19 December 2026: the first screen says plainly that these are not the game's own planets
+ok(/<div id="top">[^]*?<p id="ownLine">These planets are shaped like the game's, but the toy makes them itself\. They are not the game's own planets, and a seed here is a different planet in the game\.<\/p>\s*<\/div>/.test(html), 'the top of the page no longer says that these are not the game\'s own planets');
 ok(/<noscript>[^<]*made with AI assistance[^<]*<\/noscript>/.test(html), 'the no-script line does not say it is made with AI assistance');
 for (const f of html.matchAll(/font(?:-size)?:\s*(\d+)px/g)) ok(Number(f[1]) >= 14, 'text smaller than 14 px: ' + f[0]);
 ok(!/\r/.test(html), 'the page has CR line ends');
