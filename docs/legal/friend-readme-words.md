@@ -2,7 +2,7 @@
 
 Legal, 2026-12-20 (RL-430 for a Mac, RL-443 for Windows), for Tools. The friend's copy is offered **for Windows first** (Windows 11, 64-bit) and for a Mac second. A copy sent privately: no key, no Steam Deck, no itch.io. These come **after** the block swaps already made (PW-8 for PW-5, PW-9 for PW-4, PW-7 or PW-7M). Each "find" line occurs once; the testers' own words stay as they are.
 
-Part A is for the Windows copy, part B for a Mac copy. The same find lines are used in both; only the replacements say which computer.
+Part A is for the Windows copy, part B for a Mac copy. The same find lines are used in both. Part A says "computer" where part B says "Mac", and has no Steam Deck; the "double-click to unpack" pair and the Terminal line are Mac only (the Windows README's own steps already say Extract All and hold the SmartScreen steps).
 
 ## A. A Windows copy
 
@@ -16,7 +16,7 @@ Part A is for the Windows copy, part B for a Mac copy. The same find lines are u
 
 | Find | Replace with |
 | :--- | :--- |
-| `You may play it on your own computer or Steam Deck and tell Orb what you think.` | `You may play it on your own Windows PC, not one from work or school, and tell Orb what you think.` |
+| `You may play it on your own computer or Steam Deck and tell Orb what you think.` | `You may play it on your own computer, not one from work or school, and tell Orb what you think.` |
 | `take the game apart, or reuse its art, writing, sound, code or name.` | `take the game apart, or reuse its art, writing, sound, code or name. A portfolio or a talk counts as public.` |
 | `the permission page that came with your key says the same in friendlier words.` | `the permission page in your folder says the same in friendlier words.` |
 
@@ -24,7 +24,7 @@ Part A is for the Windows copy, part B for a Mac copy. The same find lines are u
 
 | Find | Replace with |
 | :--- | :--- |
-| `- play the build on your own computer or Steam Deck;` | `- play the build on your own Windows PC;` |
+| `- play the build on your own computer or Steam Deck;` | `- play the build on your own computer;` |
 | `- give the build, its files or your download key to anyone;` | `- give the build, its files or your download link to anyone;` |
 | `Tell Orb through the private report channel that came with your key.` | `Tell Orb through your private report channel.` |
 

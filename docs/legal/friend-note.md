@@ -55,7 +55,7 @@ The first time you host or join an online match, Windows may show a **Windows Se
 
 ## What you may do
 
-- Play it on your own Windows PC, not one from work or school, and tell Orb what you think.
+- Play it on your own computer, not one from work or school, and tell Orb what you think.
 - Record or screenshot a problem, and send that to Orb only.
 - Please do not pass on the build or your download link, post or stream anything from it, or copy, change or sell it. A portfolio or a talk counts as public. To show someone, ask Orb first.
 - All rights are reserved. The permission page in your folder says more.
