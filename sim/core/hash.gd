@@ -244,6 +244,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			_obj(out, st, ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"])
 	if S.hordeOn:   # the horde's run: only when on
 		_obj(out, S.horde, SimHorde.HASHED_RUN)
+		if SimHorde.hostWaves():
+			out.append(float(S.horde.count))   # the host's wave count, only while play.hostWaves is on
 		if S.jugOn:
 			out.append(1.0)   # the juggle's switch, only when on
 		for v in S.horde.mix: out.append(float(v))

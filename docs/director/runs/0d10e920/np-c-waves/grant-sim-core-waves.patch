@@ -1,0 +1,61 @@
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 338c9e87d..a95bd0bbc 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -244,6 +244,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 			_obj(out, st, ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"])
+ 	if S.hordeOn:   # the horde's run: only when on
+ 		_obj(out, S.horde, SimHorde.HASHED_RUN)
++		if SimHorde.hostWaves():
++			out.append(float(S.horde.count))   # the host's wave count, only while play.hostWaves is on
+ 		if S.jugOn:
+ 			out.append(1.0)   # the juggle's switch, only when on
+ 		for v in S.horde.mix: out.append(float(v))
+diff --git a/sim/core/horde.gd b/sim/core/horde.gd
+index 423ad7317..457e7400c 100644
+--- a/sim/core/horde.gd
++++ b/sim/core/horde.gd
+@@ -88,6 +88,12 @@ static func data() -> Dictionary:
+ 	return _d
+ 
+ 
++## The host sets the run's waves (horde.json play.hostWaves; off on main): read by the setup, the hash and the director.
++static func hostWaves() -> bool:
++	_ensure()
++	return bool(_d.get("play", {}).get("hostWaves", false))
++
++
+ ## Tests only: read the file again on the next call.
+ static func reload() -> void:
+ 	_d = null
+@@ -136,7 +142,7 @@ static func slots(setup: Dictionary) -> Array:
+ 
+ 
+ ## Each body's part for a new match (SimCore._mSetupsC, after the floor's start, which would set a parked body down).
+-static func setup(S: SimState, _setup: Dictionary) -> void:
++static func setup(S: SimState, setup_: Dictionary) -> void:
+ 	_ensure()
+ 	if S.hordeOn and S.fighters.size() != seats + places + flights(S):
+ 		if not FighterData.quiet:
+@@ -166,6 +172,9 @@ static func setup(S: SimState, _setup: Dictionary) -> void:
+ 	for k in range(S.fighters.size()):
+ 		S.horde.mark[k] = seats if k < seats else 0   # a seat marks the first place; a place marks the first seat
+ 	S.horde.rest = staggerTicks   # the first wave starts after a beat
++	# the run's waves (Game Design, rulings-2026-12-20.md section 4): the host's "waves", 1 to 12 (play.hostWavesDefault when the setup names
++	# none), with play.hostWaves on; off, the data's own list, as today
++	S.horde.count = clampi(int(setup_.get("waves", _d.play.hostWavesDefault)), 1, 12) if hostWaves() else _d.waves.size()
+ 
+ 
+ ## An away body, straight up by respawn.parkBh, still: clear of the fight, of beams and of thrown bodies.
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index c1aaf0d9f..0338560cf 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -1110,6 +1110,7 @@ class HordeRun:
+ 	var lane := PackedInt32Array()    # for each seat, `places` lanes: the tick the lane is free from; -1 while a wind-up holds it
+ 	var size2: int = 0                # 1: this wave's count was sized for two (both seats played at its start)
+ 	var lone: int = 0                 # 1: only one player has been up this wave: the pack plays one-player values until the next wave
++	var count: int = 0                # the run's waves: the host's "waves" (1 to 12) with horde.json play.hostWaves on, else the data's list; hashed only while on
+ 
+ 
+ ## A broken body's juggle (sim/core/juggle.gd), once it has been sent: its arc, its pace and its count. Hashed while S.jugOn.

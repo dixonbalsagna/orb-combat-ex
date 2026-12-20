@@ -62,7 +62,17 @@
         "leashBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
         "crowdBh": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
         "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
-        "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 }
+        "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "hostWaves": { "type": "boolean" },
+        "hostWavesDefault": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "climb": {
+          "type": "object",
+          "required": ["fodder", "bruiser", "speedster"],
+          "properties": { "fodder": { "type": "integer", "minimum": -50, "maximum": 50 }, "bruiser": { "type": "integer", "minimum": -50, "maximum": 50 }, "speedster": { "type": "integer", "minimum": -50, "maximum": 50 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "capPerWave": { "type": "number", "exclusiveMinimum": 0, "maximum": 3600 }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }
@@ -372,7 +382,8 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "fodder": { "type": "number", "minimum": 0, "maximum": 100 },
-        "grunt": { "type": "number", "minimum": 0, "maximum": 100 }
+        "grunt": { "type": "number", "minimum": 0, "maximum": 100 },
+        "slamBonus": { "type": "number", "minimum": 0, "maximum": 100 }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

@@ -25,6 +25,48 @@ static func capTicks() -> int:
 	return int(round(float(_c().cap.seconds) / SimConst.DT))
 
 
+# ---- Section 4 (rulings-2026-12-20.md): the host sets the waves (horde.json play.hostWaves; off on main) ---------------------------------------
+
+static func hostWavesOn() -> bool:
+	return SimHorde.hostWaves()
+
+
+## The run's wave count: with the host's row on, the match's (S.horde.count: the setup's "waves", 1 to 12, or play.hostWavesDefault);
+## off, the data's own waves, as today.
+static func runCount(S: SimState) -> int:
+	if not hostWavesOn():
+		return _c().waves.size()
+	return clampi(S.horde.count, 1, 12)
+
+
+## Wave n's mix (n from 1) in a run of runCount waves. Off: the data's row n, as today. On: a run no longer than the data's rows takes rows spread
+## evenly from the first to the last, rounding halves up, so its last wave is always the last row's mix (3 of 8 rows: 1, 5 and 8); a longer one plays the rows, then each
+## wave past them has play.climb more of each kind (2 fodder fewer, 2 more bruisers, 1 more speedster), fodder never under none. Toughness rises by
+## section 1 whatever the row.
+static func waveRow(S: SimState, n: int) -> Dictionary:
+	var rows: Array = _c().waves
+	var m: int = rows.size()
+	if not hostWavesOn():
+		return rows[n - 1]
+	var count: int = runCount(S)
+	if count <= m:
+		var i: int = m if count == 1 else int(floor(1.0 + float(n - 1) * float(m - 1) / float(count - 1) + 0.5))
+		return rows[clampi(i, 1, m) - 1]
+	if n <= m:
+		return rows[n - 1]
+	var last: Dictionary = rows[m - 1]
+	var cl: Dictionary = _c().play.climb
+	var past: int = n - m
+	return {"fodder": maxi(0, int(last.fodder) + past * int(cl.fodder)), "bruiser": int(last.bruiser) + past * int(cl.bruiser), "speedster": int(last.speedster) + past * int(cl.speedster)}
+
+
+## The run's backstop: with the host's row on, play.capPerWave seconds a wave of its count; off, cap.seconds, as today.
+static func capTicksOf(S: SimState) -> int:
+	if not hostWavesOn():
+		return capTicks()
+	return int(round(float(_c().play.capPerWave) * float(runCount(S)) / SimConst.DT))
+
+
 ## Seats with a pad on them (the computer flag off).
 static func pads(S: SimState) -> int:
 	var n: int = 0
@@ -223,7 +265,7 @@ static func _seats(S: SimState) -> void:
 static func _run(S: SimState) -> void:
 	var R = S.horde
 	R.t += 1
-	if R.t >= capTicks():
+	if R.t >= capTicksOf(S):
 		_end(S, 3)
 		return
 	if R.rest > 0:
@@ -242,7 +284,7 @@ static func _run(S: SimState) -> void:
 static func _wave(S: SimState) -> void:
 	var R = S.horde
 	R.wave += 1
-	var row: Dictionary = _c().waves[R.wave - 1]
+	var row: Dictionary = waveRow(S, R.wave)
 	var m: float = float(_c().two.countMul) if pads(S) >= 2 else 1.0
 	R.size2 = 1 if pads(S) >= 2 else 0
 	R.lone = 0   # two-player values come back at the next wave (Game Design, 2026-11-15)
@@ -418,7 +460,7 @@ static func _spoil(S: SimState, f) -> void:
 ## The wave's last body is down: the last wave ends the run; any other starts the breather.
 static func _cleared(S: SimState) -> void:
 	var R = S.horde
-	if R.wave >= _c().waves.size():
+	if R.wave >= runCount(S):
 		_end(S, 1)
 		return
 	R.rest = int(_c().rest.ticks)

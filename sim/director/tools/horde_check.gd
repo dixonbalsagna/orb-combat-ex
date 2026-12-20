@@ -30,9 +30,11 @@ extends SceneTree
 ## slams; B slams (the press says so); a landing that wasn't a slam opens the ground window, its hops, then down; down only at the end.
 ## T41 (section 2, the juggle on, seeded): two seats fight a Pile-On run (X, Y, B and the stick in turn): no broken body throws a blow, none
 ## is still up when its wave ends, no juggle passes its cap, none lasts past 12 s; breaks, catches, slams and downs reported.
+## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
+## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42"]
 
 var fails: int = 0
 var checks: int = 0
@@ -6905,7 +6907,6 @@ func _t40flat(c: Dictionary) -> void:
 	SimCore.dispose(S)
 
 
-
 ## T40's rising blows (GD s05): an up strike is a rising blow and a plain send isn't. On a broken body high in the air: an up strike rises
 ## stickUpRiseDeg; a second up strike goes along the attacker-to-body line; a plain light after it rises at the table's rise again.
 func _t40rise(c: Dictionary) -> void:
@@ -6930,4 +6931,74 @@ func _t40rise(c: Dictionary) -> void:
 	var okAlong: bool = got[1][0] == ["2", "light/along"] and absf(float(got[1][1]) - float(got[1][2])) < 0.5
 	var okPlain: bool = got[2][0] == ["3", "light/along"] and absf(float(got[2][1]) - float(c.send.light.riseDeg)) < 0.5
 	ok(okUp and okAlong and okPlain, "T40 rising blows: after a plain break, an up strike rises %.1f deg (%s, stickUpRiseDeg %.0f); a second up strike goes along the line (%s, %.1f deg, the line %.1f); a plain light then rises at %.1f (%s, the table's %.0f)" % [float(got[0][1]), str(got[0][0]), float(c.stickUpRiseDeg), str(got[1][0]), float(got[1][1]), float(got[1][2]), float(got[2][1]), str(got[2][0]), float(c.send.light.riseDeg)])
+	SimCore.dispose(S)
+
+
+func _t42() -> void:
+	print("-- T42: the host sets the waves (rulings-2026-12-20 section 4)")
+	var rows: Array = SimHorde.data().waves
+	var m: int = rows.size()
+	var pl: Dictionary = SimHorde.data().play
+	var was: bool = bool(pl.hostWaves)
+	pl.hostWaves = false
+	var S: SimState = _horde(5, true, {"waves": 3})
+	var offRows: bool = S.horde.count == m and DirHorde.runCount(S) == m and DirHorde.capTicksOf(S) == DirHorde.capTicks()
+	for n in range(1, m + 1):
+		offRows = offRows and DirHorde.waveRow(S, n) == rows[n - 1]
+	var S5: SimState = _horde(5, true, {"waves": 5})
+	var offHash: bool = SimHash.stateHash(S).gameplay == SimHash.stateHash(S5).gameplay
+	ok(offRows and offHash, "T42 off (the control): a setup's \"waves\" is not read (%d waves, each its own row), the backstop cap.seconds (%d ticks), and 3 or 5 hash alike (%s)" % [DirHorde.runCount(S), DirHorde.capTicksOf(S), str(offHash)])
+	SimCore.dispose(S5)
+	SimCore.dispose(S)
+	pl.hostWaves = true
+	var said: Array = []
+	var asked: Dictionary = {"none": -1, "3": 3, "0": 0, "40": 40, "12.0": 12.0}
+	var want: Dictionary = {"none": int(pl.hostWavesDefault), "3": 3, "0": 1, "40": 12, "12.0": 12}
+	var setupOk: bool = true
+	for key in asked:
+		var su: Dictionary = {} if int(asked[key]) < 0 else {"waves": asked[key]}
+		var Q: SimState = _horde(5, true, su)
+		setupOk = setupOk and Q.horde.count == int(want[key]) and DirHorde.runCount(Q) == int(want[key])
+		said.append("%s: %d" % [key, Q.horde.count])
+		SimCore.dispose(Q)
+	S = _horde(5, true, {"waves": 3})
+	S5 = _horde(5, true, {"waves": 5})
+	var onHash: bool = SimHash.stateHash(S).gameplay != SimHash.stateHash(S5).gameplay
+	SimCore.dispose(S5)
+	ok(setupOk and onHash, "T42 on, the setup's \"waves\" (clamped 1 to 12, the default %d when none): %s; 3 and 5 hash apart (%s)" % [int(pl.hostWavesDefault), ", ".join(said), str(onHash)])
+	said = []
+	var good: bool = true
+	for c in range(1, 13):
+		S.horde.count = c
+		var idx: Array = []
+		var last: Dictionary = {}
+		for n in range(1, c + 1):
+			var r: Dictionary = DirHorde.waveRow(S, n)
+			var at: int = rows.find(r) + 1
+			idx.append(at if at > 0 else -n)
+			last = r
+		if c <= m:
+			good = good and int(idx[idx.size() - 1]) == m and (c == 1 or int(idx[0]) == 1)
+			for q in range(1, idx.size()):
+				good = good and int(idx[q]) >= int(idx[q - 1])
+		else:
+			var cl: Dictionary = pl.climb
+			var wantRow: Dictionary = {"fodder": maxi(0, int(rows[m - 1].fodder) + (c - m) * int(cl.fodder)), "bruiser": int(rows[m - 1].bruiser) + (c - m) * int(cl.bruiser), "speedster": int(rows[m - 1].speedster) + (c - m) * int(cl.speedster)}
+			good = good and last == wantRow
+		# the run ends after c waves, and not before
+		S.horde.over = 0
+		S.horde.wave = c - 1
+		if c > 1:
+			DirHorde._cleared(S)
+		var early: bool = S.horde.over != 0
+		S.horde.over = 0
+		S.horde.wave = c
+		DirHorde._cleared(S)
+		var ends: bool = S.horde.over == 1
+		S.horde.over = 0
+		var cap: bool = DirHorde.capTicksOf(S) == int(round(float(pl.capPerWave) * float(c) / SimConst.DT))
+		good = good and not early and ends and cap
+		said.append("%d: rows %s%s" % [c, str(idx), "" if c <= m else " then %s" % str(last)])
+	ok(good, "T42 on, each count: its rows (negative: a climbed wave), the last the last row's mix up to %d, climbing past it; the run ends after that many waves, and the backstop is %.0f s a wave: %s" % [m, float(pl.capPerWave), "; ".join(said)])
+	pl.hostWaves = was
 	SimCore.dispose(S)

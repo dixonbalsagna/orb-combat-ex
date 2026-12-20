@@ -1110,6 +1110,7 @@ class HordeRun:
 	var lane := PackedInt32Array()    # for each seat, `places` lanes: the tick the lane is free from; -1 while a wind-up holds it
 	var size2: int = 0                # 1: this wave's count was sized for two (both seats played at its start)
 	var lone: int = 0                 # 1: only one player has been up this wave: the pack plays one-player values until the next wave
+	var count: int = 0                # the run's waves: the host's "waves" (1 to 12) with horde.json play.hostWaves on, else the data's list; hashed only while on
 
 
 ## A broken body's juggle (sim/core/juggle.gd), once it has been sent: its arc, its pace and its count. Hashed while S.jugOn.

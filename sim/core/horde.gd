@@ -88,6 +88,12 @@ static func data() -> Dictionary:
 	return _d
 
 
+## The host sets the run's waves (horde.json play.hostWaves; off on main): read by the setup, the hash and the director.
+static func hostWaves() -> bool:
+	_ensure()
+	return bool(_d.get("play", {}).get("hostWaves", false))
+
+
 ## Tests only: read the file again on the next call.
 static func reload() -> void:
 	_d = null
@@ -136,7 +142,7 @@ static func slots(setup: Dictionary) -> Array:
 
 
 ## Each body's part for a new match (SimCore._mSetupsC, after the floor's start, which would set a parked body down).
-static func setup(S: SimState, _setup: Dictionary) -> void:
+static func setup(S: SimState, setup_: Dictionary) -> void:
 	_ensure()
 	if S.hordeOn and S.fighters.size() != seats + places + flights(S):
 		if not FighterData.quiet:
@@ -166,6 +172,9 @@ static func setup(S: SimState, _setup: Dictionary) -> void:
 	for k in range(S.fighters.size()):
 		S.horde.mark[k] = seats if k < seats else 0   # a seat marks the first place; a place marks the first seat
 	S.horde.rest = staggerTicks   # the first wave starts after a beat
+	# the run's waves (Game Design, rulings-2026-12-20.md section 4): the host's "waves", 1 to 12 (play.hostWavesDefault when the setup names
+	# none), with play.hostWaves on; off, the data's own list, as today
+	S.horde.count = clampi(int(setup_.get("waves", _d.play.hostWavesDefault)), 1, 12) if hostWaves() else _d.waves.size()
 
 
 ## An away body, straight up by respawn.parkBh, still: clear of the fight, of beams and of thrown bodies.
