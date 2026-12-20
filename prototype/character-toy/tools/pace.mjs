@@ -76,4 +76,4 @@ if (TOY.ask) { const T0 = JSON.parse(JSON.stringify(TOY)); T0.ask.wish = []; con
   console.log(`\nPart 3. Game Design's line: the toy's own rule chasing its build, against the same rule wanting nothing`);
   console.log(`  build: at most ${Math.max(0, gap).toFixed(1)} points behind (the line is 3): ${says(gap <= 3)}`);
   console.log(`  the boss beaten: ${A.boss.toFixed(0)}% against ${B.boss.toFixed(0)}% (the line is within 10 points): ${says(A.boss >= B.boss - 10)}`);
-  console.log(`  level 3: by playthrough ${show(A.half)}, nine in ten by ${show(A.nine)}, against ${show(B.half)} and ${show(B.nine)} (the line is as soon): ${says(A.half <= B.half && A.nine <= B.nine + 1)}`); }
+  console.log(`  level 3: by playthrough ${show(A.half)}, nine in ten by ${show(A.nine)}, against ${show(B.half)} and ${show(B.nine)} (the line is as soon): ${says(A.half <= B.half && A.nine <= B.nine)}`); }

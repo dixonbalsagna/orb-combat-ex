@@ -1781,9 +1781,8 @@ const ENGINE = function (CAT, TOY) {
     const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf, looks: N.run.looks, glimpsed: N.run.glimpsed } }, d, extra || {});
     const keyOf = (d) => d.title + '|' + d.lines.join('|'), overNow = (N) => BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
     if (opts.level && canUnlock(S.run)) { const N = fresh(); cards.push(done(N, genFormLevel(N))); }
-    const lead = cards.length;      // a level's card and a branch of the tree come first; an asked-for deal lays its three beside them
     if (opts.tree) for (let g = 0; g < 4; g++) { const N = fresh(), d = genTree(N, R); if (!d) break; if (addsHit(S.fighter, N.fighter)) continue; cards.push(done(N, d, { key: keyOf(d), over: overNow(N) })); break; }      // the place that teaches transformations deals one branch of the tree a visit
-    for (let guard = 0; cards.length < count + (opts.plus ? lead + (cards[lead] && cards[lead].track === 'tree' ? 1 : 0) : 0) && guard < 90; guard++) {
+    for (let guard = 0; cards.length < count && guard < 90; guard++) {
       const N = fresh(); let d = null, extra = null;
       if (opts.glimpse && cards.length === count - 1 && !glimpseAsked) {      // the place's third card: one visit in five it is a glimpse of the next tier
         glimpseAsked = true;
@@ -1801,8 +1800,7 @@ const ENGINE = function (CAT, TOY) {
       }
       if (!d) continue;
       if (addsHit(S.fighter, N.fighter)) continue;
-      if (opts.kinds && guard < 60 && headOf(N.fighter, opts.kinds) === headOf(S.fighter, opts.kinds)) continue;      // asked for: another kind first, for as long as there is one
-      const key = keyOf(d); if (cards.some((c) => c.key === key) || (opts.avoid || []).includes(key) || (guard < 75 && (opts.avoidH || []).includes(h32(key)))) continue;
+      const key = keyOf(d); if (cards.some((c) => c.key === key) || (opts.avoid || []).includes(key)) continue;
       cards.push(done(N, d, Object.assign({ key, over: overNow(N) }, extra)));
     }
     return cards;
@@ -1816,24 +1814,38 @@ const ENGINE = function (CAT, TOY) {
   const h32 = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
   const askable = (S, venueId) => { const v = known(TOY.venues, venueId) ? byId(TOY.venues, venueId) : null; return !v ? [] : v.tracks.filter((x) => x !== 'formLevel' && x !== 'size' && (x !== 'formLooks' || S.run.level > 0)); };
   const askedAt = (S) => { const s = atPlace(S.run); return s && s.asked ? s.asked : null; };
-  function ask(S, venueId, tid) {       // name one thing; the place deals three of it. On the route it is once a visit; in practice, as often as you like
+  const noteSeen = (seen, cards, tid) => { for (const c of cards) if (c.track === tid && c.key && !seen.includes(h32(c.key))) seen.push(h32(c.key)); };
+  // An asked-for deal: cards of the one thing, none of them seen before in this visit. Other kinds first, then anything of it. Only when the place
+  // has no more of it that has not been seen does a card come back, and then it says so (again: true).
+  function dealAsked(S, tag, tid, count, opts) {
+    const R = () => draw(S.run), cards = [], seen = opts.seen || [], avoid = opts.avoid || [];
+    const lay = (tries, pass, back) => { for (let g = 0; g < tries && cards.length < count; g++) { const N = { fighter: copy(S.fighter), run: copy(S.run) }, d = gen(tid, N, R); if (!d || addsHit(S.fighter, N.fighter)) continue;
+        const key = d.title + '|' + d.lines.join('|'), was = seen.includes(h32(key)); if (cards.some((c) => c.key === key) || avoid.includes(key) || !pass(N, was)) continue;
+        cards.push(Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf, looks: N.run.looks, glimpsed: N.run.glimpsed } }, d, { key, over: BUILD.reduce((a, t) => Math.max(a, overOf(N.fighter, t)), 0) }, back && was ? { again: true } : {})); } };
+    if (WISH.includes(tid)) lay(40, (N, was) => !was && headOf(N.fighter, tid) !== headOf(S.fighter, tid));      // other kinds first, for as long as there is one not yet seen
+    lay(80, (N, was) => !was);      // then anything of it not yet seen
+    lay(60, () => true, true);      // nothing new is left: what comes back says so
+    return cards;
+  }
+  function ask(S, venueId, tid, seenNow) {       // name one thing; the place deals three of it. On the route it is once a visit; in practice, as often as you like
     if (!askable(S, venueId).includes(tid)) return null;
     const s = atPlace(S.run); if (s && (s.type !== venueId || s.asked || s.askUsed)) return null;
     if (s) { s.asked = tid; s.askUsed = true; s.seen = []; }
-    const cs = offer(S, venueId, tid, s ? s.seen : []); if (s) s.seen = s.seen.concat(cs.map((c) => h32(c.key || c.title)));
-    return cs;
+    const seen = s ? s.seen : (Array.isArray(seenNow) ? seenNow : []); if (!s) seen.length = 0;      // in practice the page keeps the list, and a new ask starts it over
+    const cs = offer(S, venueId, tid, seen); noteSeen(seen, cs, tid); return cs;
   }
   function offer(S, venueId, asked, seen) {       // three cards from a place. A dismiss simply calls it again. With a thing asked for, the three are of that thing
     const v = byId(TOY.venues, venueId), R = () => draw(S.run);
     for (let i = TOY.venues.indexOf(v); i > 0; i--) R();      // each place starts from its own point in the stream, so two places never open on the same cards
     const lv = !!T.formLevel.anyPlace || v.tracks.includes('formLevel');      // once a level is open, any place offers it
-    if (asked && askable(S, venueId).includes(asked)) return deal(S, v.id, [asked], 3, { level: lv, tree: v.tracks.includes('formLevel'), plus: true, kinds: WISH.includes(asked) ? asked : null, avoidH: seen || [] });
+    if (asked && askable(S, venueId).includes(asked)) return deal(S, v.id, [], 0, { level: lv, tree: v.tracks.includes('formLevel') }).concat(dealAsked(S, v.id, asked, 3, { seen: seen || [] }));      // a level's card and a branch of the tree first, then three of what was asked for
     return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: lv, tree: v.tracks.includes('formLevel'), wildcard: !!v.wildcard, glimpse: !!v.glimpse });
   }
-  function offerAgain(S, venueId, four, askedNow) {      // the place deals again; if a fourth card was bought at this stop, there are four again. What was asked for is still what is dealt
-    const s = atPlace(S.run), asked = s ? s.asked : askedNow, cs = offer(S, venueId, asked, s && s.seen); if (s && asked) s.seen = (s.seen || []).concat(cs.map((c) => h32(c.key || c.title)));
+  function offerAgain(S, venueId, four, askedNow, seenNow) {      // the place deals again; if a fourth card was bought at this stop, there are four again. What was asked for is still what is dealt, and nothing seen comes back while there is anything new
+    const s = atPlace(S.run), asked = s ? s.asked : askedNow, seen = !asked ? [] : s ? (s.seen || (s.seen = [])) : (Array.isArray(seenNow) ? seenNow : []), cs = offer(S, venueId, asked, seen); if (asked) noteSeen(seen, cs, asked);
     if (!four) return cs;
-    const v = byId(TOY.venues, venueId); return cs.concat(deal(S, v.id, asked ? [asked] : v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: cs.map((c) => c.key), kinds: asked && WISH.includes(asked) ? asked : null, avoidH: (s && s.seen) || [] }));
+    const v = byId(TOY.venues, venueId), more = asked ? dealAsked(S, v.id, asked, 1, { seen, avoid: cs.map((c) => c.key) }) : deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: cs.map((c) => c.key) }); if (asked) noteSeen(seen, more, asked);
+    return cs.concat(more);
   }
   const canTake = (card) => fits(card.next.fighter);
   function take(S, card) {
@@ -1858,7 +1870,7 @@ const ENGINE = function (CAT, TOY) {
   const fourthPrice = (S) => { const s = atPlace(S.run); return s && !s.fourth ? PURSE.fourth : null; };
   function fourth(S, have) {         // a fourth card at a place on the route, once a visit
     const run = S.run, s = atPlace(run); if (!s || s.fourth || run.coins < PURSE.fourth) return null;
-    const v = byId(TOY.venues, s.type), got = deal(S, v.id, s.asked ? [s.asked] : v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: (have || []).map((c) => c.key), kinds: s.asked && WISH.includes(s.asked) ? s.asked : null, avoidH: s.seen || [] });
+    const v = byId(TOY.venues, s.type), got = s.asked ? dealAsked(S, v.id, s.asked, 1, { seen: s.seen || (s.seen = []), avoid: (have || []).map((c) => c.key) }) : deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: (have || []).map((c) => c.key) }); if (s.asked) noteSeen(s.seen, got, s.asked);
     if (!got.length) return null; run.coins -= PURSE.fourth; s.fourth = true; s.spent = (s.spent || 0) + PURSE.fourth; return got[0];
   }
   const shelfPrice = (e) => PURSE.buyBack + (e.kind === 'tech' ? byId(T.special.tech, e.id).price : e.kind === 'base' ? byId(T.special.bases, e.id).price : e.kind === 'part' ? byId(byId(T.grabs.slots, e.slot).parts, e.id).price : Math.max(...T.grabs.slots.map((s) => byId(s.parts, e.grab[s.id]).price)));      // a whole grab is one item: its dearest part
@@ -2889,9 +2901,9 @@ function h(tag, attrs, ...kids) {
 }
 const svg = (tag, attrs, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in (attrs || {})) { if (k.startsWith('on')) el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k]); } for (const kid of kids) if (kid) el.append(kid); return el; };
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, Math.max(5200, 320 * String(msg).split(' ').length)); }      // a long message stays up long enough to read
-let askedNow = null;         // in practice, off the route: what the place was last asked for
-const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending, askedNow })) > 60 && undo.shift();
-const closeOffer = () => { cards = null; venueNow = null; askedNow = null; hover = -1; };
+let askedNow = null, seenNow = [];         // in practice, off the route: what the place was last asked for, and the cards of it shown since
+const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending, askedNow, seenNow })) > 60 && undo.shift();
+const closeOffer = () => { cards = null; venueNow = null; askedNow = null; seenNow = []; hover = -1; };
 const busy = () => !!cards || !!pending;
 const paneNow = () => (watching ? 'play' : cards ? 'fighter' : tab);        // cards are always looked at on the fighter, so their change can be seen
 
@@ -2947,7 +2959,7 @@ function renderSheet() {
 function easeTrack(tid, key) { snapshot(); const st = { fighter: E.copy(S.fighter), shelf: E.copy(S.run.shelf) }; if (E.makeRoom(st, tid, key)) { S.fighter = st.fighter; S.run.shelf = st.shelf; } render(); }
 function backFromShelf(i) {          // at a place on the route: the part is paid for, and the place then deals its cards again, since they were dealt for the fighter as it was
   snapshot(); const r = E.putBack(S, i);
-  if (!r.ok) { undo.pop(); toast('It stays on the shelf: ' + r.why + '.'); } else { if (cards) { cards = E.offerAgain(S, venueNow, fourthHere(), askedNow); hover = -1; } toast(`Bought back for ${r.price} coin${r.price === 1 ? '' : 's'}. The place has dealt its cards again.`); }
+  if (!r.ok) { undo.pop(); toast('It stays on the shelf: ' + r.why + '.'); } else { if (cards) { cards = E.offerAgain(S, venueNow, fourthHere(), askedNow, seenNow); hover = -1; } toast(`Bought back for ${r.price} coin${r.price === 1 ? '' : 's'}. The place has dealt its cards again.`); }
   render();
 }
 function renderLadder() {
@@ -3190,7 +3202,7 @@ function glanceEl(c) {
 function askRow(onRoute) {      // asking: one thing this place teaches, named before you choose
   const ar = $('askRow'); ar.textContent = ''; if (!cards || !venueNow || (pending && pending.fight)) return;
   const st = onRoute ? E.atPlace(S.run) : null, asked = onRoute ? E.askedAt(S) : askedNow;
-  if (asked) { ar.append(`You asked for ${low1(E.T[asked].name)}. Other kinds of it come first, and a dismiss brings more you have not seen. `); if (onRoute) return; }
+  if (asked) { ar.append(`You asked for ${low1(E.T[asked].name)}. ` + (cards.some((c) => c.again) ? 'This place has no more of it that you have not seen, so the cards marked "seen before" are back. ' : 'Other kinds of it come first. A dismiss brings more you have not seen, for as long as this place has any. ')); if (onRoute) return; }
   else if (st && st.askUsed) { ar.append('You have asked once at this stop. These are its usual cards.'); return; }
   const list = E.askable(S, venueNow); if (!list.length) return;
   ar.append(asked ? 'Ask again: ' : 'Ask for one thing it teaches, free: ');
@@ -3216,7 +3228,7 @@ function renderOffer() {
   cards.forEach((c, i) => {
     const pills = [c.track, c.track2].filter(Boolean).map((t) => h('span', { class: 'pill ' + fileOf(t) }, E.T[t].name)), can = E.canTake(c);
     const card = h('div', { class: 'card', onmouseenter: () => point(i), onmouseleave: () => point(-1), onfocusin: () => point(i), onfocusout: () => point(-1) },
-      glanceEl(c), h('div', null, ...pills, c.wild ? h('span', { class: 'pill wild' }, 'wildcard') : null),
+      glanceEl(c), h('div', null, ...pills, c.wild ? h('span', { class: 'pill wild' }, 'wildcard') : null, c.again ? h('span', { class: 'pill' }, 'seen before') : null),
       h('h3', null, c.title), h('ul', null, ...c.lines.filter((l) => !(c.made && l.startsWith('Uses '))).map(lineEl)),
       c.note && can && !c.made ? h('div', { class: 'note' }, c.note) : null);
     if (c.choose) {      // a Perk branch: the player names the track
@@ -3402,10 +3414,10 @@ function render() { renderGuide(); renderTabs(); renderVenues(); renderOffer(); 
 function stopWatching() { watching = false; play = null; renderTabs(); renderOffer(); }      // the playback is dropped with it, so it never comes back under the Moves tab
 function point(i) { if (hover === i) return; hover = i; if (watching && i >= 0) stopWatching(); renderSheet(); refreshStage(); renderGame(); }      // the team's list follows the fighter on show, as the sheet and the stage do
 
-function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; askedNow = null; cards = E.offer(S, id); hover = -1; render(); }
+function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; askedNow = null; seenNow = []; cards = E.offer(S, id); hover = -1; render(); }
 const fourthHere = () => !!(E.atPlace(S.run) || {}).fourth;      // whether a fourth card was bought at this stop: a deal may hold more than three for other reasons
 function askFor(tid) {        // name one thing the place teaches: on the route once a visit, in practice as often as you like
-  if (!cards || !venueNow || (pending && pending.fight)) return; snapshot(); const cs = E.ask(S, venueNow, tid);
+  if (!cards || !venueNow || (pending && pending.fight)) return; snapshot(); const cs = E.ask(S, venueNow, tid, seenNow);
   if (!cs) { undo.pop(); toast('This place cannot be asked for that now.'); return; }
   cards = cs; askedNow = E.atPlace(S.run) ? null : tid; hover = -1; render();
 }
@@ -3415,7 +3427,7 @@ function takeCard(i) {
   if (went === 'more') { cards = E.offerAgain(S, venueNow, false); hover = -1; render(); toast('Taken: ' + c.title + '. It was what you asked for, so the place lays out its usual cards as well.' + earnedSince(n0)); return; }
   closeOffer(); const ended = closeNode(c.title, n0); render(); if (!ended) toast('Taken: ' + c.title + '.' + earnedSince(n0));
 }
-function dismissAll() { if (pending && pending.fight) return; snapshot(); if (!E.dismiss(S)) { undo.pop(); toast(`Another dismiss here costs ${E.dismissPrice(S)} coins, and you have ${S.run.coins}.`); return; } cards = E.offerAgain(S, venueNow, fourthHere(), askedNow); hover = -1; render(); }
+function dismissAll() { if (pending && pending.fight) return; snapshot(); if (!E.dismiss(S)) { undo.pop(); toast(`Another dismiss here costs ${E.dismissPrice(S)} coins, and you have ${S.run.coins}.`); return; } cards = E.offerAgain(S, venueNow, fourthHere(), askedNow, seenNow); hover = -1; render(); }
 function fourthCard() { if (!cards || (pending && pending.fight)) return; snapshot(); const c = E.fourth(S, cards); if (!c) { undo.pop(); toast('No fourth card: it costs coins, once at each place on the route.'); return; } cards = cards.concat([c]); hover = -1; render(); }
 function leave() { snapshot(); if (cards && !(pending && pending.fight)) E.walkAway(S); closeOffer(); closeNode(null); render(); }      // walking away turns the cards down, so it is counted like a dismiss
 function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = 0; ending = 'plain'; render(); }
@@ -3470,7 +3482,7 @@ $('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; retur
 for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value: r.id }, r.name));
 $('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
 $('bNew').onclick = () => newRun(Math.max(1, Math.min(999999, parseInt($('seed').value, 10) || 1)));
-$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; S.run.feedback = myNotes(); viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; pending = o.pending || null; askedNow = o.askedNow || null; hover = -1; snap = -1; render(); };
+$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; S.run.feedback = myNotes(); viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; pending = o.pending || null; askedNow = o.askedNow || null; seenNow = o.seenNow || []; hover = -1; snap = -1; render(); };
 $('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); showFullName(); syncJson(); };
 $('pin').onchange = () => { if (busy()) { $('pin').checked = S.fighter.beamFrom !== 'aura'; return; } snapshot(); S.fighter.beamFrom = $('pin').checked ? 'pinned' : 'aura'; E.deriveBeam(S.fighter); render(); };
 for (const F of TOY.beam.families) $('family').append(h('option', { value: F.id }, F.name));
