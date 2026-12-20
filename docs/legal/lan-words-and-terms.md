@@ -27,7 +27,7 @@ Yes: on screen only, and treated as the host's address, because it is made from 
 2. It travels only in the local discovery answer and on screen. No copy button.
 3. Clips and screenshots that leave Orb's PCs have it cropped or covered.
 4. A discovery answer is accepted only if its code is the right length and letters; nothing else from it is ever shown as text.
-5. The code is a label, not a password: anyone on the same network can see a waiting host. So the host listens and answers only while the Host card is open or a match is running, takes one friend, and keeps today's same-subnet filter. No internet play, relay, port forwarding or automatic router opening.
+5. The code is a label, not a password: anyone on the same network can see a waiting host. So the host listens and answers only while the Host card is open or a match is running, takes one friend, and keeps today's same-subnet filter. No internet play, relay, port forwarding or automatic router opening. (2026-12-20, RL-423: an Online path with a friend in another home has its own terms in `online-play-terms.md`; this point still governs LAN.)
 
 **For Orb's and Orb 2's own builds** the earlier terms stand (RL-230, RL-253), with one change for the in-game way: a Windows firewall allowance that Windows itself asked for may stay, if it is for **private networks only** and the game's note says how to remove it. The game never asks for administrator rights and never changes the firewall itself. **The Join path must show the flashing warning with "I understand, start" on the joining PC** before it reports ready: the warning lives on the match setup screen (RL-321), and a joiner may never pass through it.
 
