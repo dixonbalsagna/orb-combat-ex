@@ -30,11 +30,14 @@ extends SceneTree
 ## slams; B slams (the press says so); a landing that wasn't a slam opens the ground window, its hops, then down; down only at the end.
 ## T41 (section 2, the juggle on, seeded): two seats fight a Pile-On run (X, Y, B and the stick in turn): no broken body throws a blow, none
 ## is still up when its wave ends, no juggle passes its cap, none lasts past 12 s; breaks, catches, slams and downs reported.
+## T43 (Animation's ask, 20 December: the pose and the sound never lie): two seeded two-seat runs with the juggle on. Each press that says "slam"
+## ends in that seat's slam or a spoiling pack blow (or the run's end), no seat's slam comes from a press that said otherwise, and the piece read
+## at each press at a broken body (pressPiece) is the one the picker recorded for that seat and body.
 ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43"]
 
 var fails: int = 0
 var checks: int = 0
@@ -7002,3 +7005,66 @@ func _t42() -> void:
 	ok(good, "T42 on, each count: its rows (negative: a climbed wave), the last the last row's mix up to %d, climbing past it; the run ends after that many waves, and the backstop is %.0f s a wave: %s" % [m, float(pl.capPerWave), "; ".join(said)])
 	pl.hostWaves = was
 	SimCore.dispose(S)
+
+
+
+func _t43() -> void:
+	print("-- T43: a press that says slam is kept, and its piece is the record's")
+	for sd in [5, 9]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
+		var mem: Dictionary = {}
+		var open: Dictionary = {}
+		var said: Dictionary = {}
+		var n: Dictionary = {"said": 0, "kept": 0, "spoiled": 0, "other": 0, "unsaid": 0, "pieces": 0, "pieceOff": 0}
+		for t in range(3600):
+			if S.horde.over != 0:
+				break
+			for q in range(2):
+				S.fighters[q].hp = S.fighters[q].maxhp
+				S.fighters[q].ki = 100.0
+			SimCore.step(S, [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null])
+			for e in S.out.fx:
+				if e.type != "cue":
+					continue
+				var kd: String = str(e.kind)
+				var a: int = int(e.actor)
+				if kd == "juggle_slam":
+					var M = S.fighters[a]
+					var q: int = (DirHorde._tg(M, DirHorde.T_JSB) & 7) - 1   # the slamming seat
+					if q >= 0 and q < 2:
+						if open.has(q):
+							n.kept += 1
+							open.erase(q)
+						elif not said.get(q, false):
+							n.unsaid += 1
+					continue
+				if a < 0 or a > 1:
+					continue
+				if kd == "horde_blow" and str(e.text) == "start":
+					if open.has(a):
+						n.other += 1
+						open.erase(a)
+					said[a] = str(e.source) == "slam"
+					if said[a]:
+						n.said += 1
+						open[a] = true
+					var B = DirHorde._blowBody(S, S.fighters[a])
+					var pc: String = DirHorde.pressPiece(S, S.fighters[a])
+					if pc != "":
+						n.pieces += 1
+						if B == null or DirHorde._tg(B, DirHorde.T_JP + 2 * a) != (pc.hash() & 0x7fffffff) + 1:
+							n.pieceOff += 1
+				elif kd == "horde_pack" and str(e.text) == "hit" and open.has(a):
+					n.spoiled += 1
+					open.erase(a)
+				elif (kd == "horde_blow" and str(e.text) == "whiff") and open.has(a):
+					n.other += 1
+					open.erase(a)
+			S.out.fx.clear()
+			S.out.feed.clear()
+		ok(n.said > 20 and n.other == 0 and n.unsaid == 0 and n.kept + n.spoiled + open.size() == n.said and n.pieces > 20 and n.pieceOff == 0,
+			"T43 seed %d: %d presses said slam: %d slammed, %d spoiled by a pack blow, %d open at the run's end, %d otherwise (0); slams no press said, %d (0); %d pieces read at the press, %d not the record's (0)" % [sd, n.said, n.kept, n.spoiled, open.size(), n.other, n.unsaid, n.pieces, n.pieceOff])
+		SimCore.dispose(S)
