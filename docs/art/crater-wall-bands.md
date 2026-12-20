@@ -42,7 +42,7 @@ All from `data/art/biomes.json` except the paving greys. Order: topsoil, subsoil
 
 Mountains have thin soil: band 1 to 10 units, band 2 to 30, rock from there.
 
-**Light,** flat, one step per wall facet against the same sun as the slopes and the lip: facing it, the tone mixed 15% toward `#fff4dc`; facing away, mixed 30% toward `#0d0f18`; else the tone. **Floor:** the tone of the band at the floor's depth, mixed 20% toward `#0d0f18`, with the flat stripes of `crater-look.md`. **Nothing darker than L\* 14,** after lighting and before haze.
+**Light,** flat, one step per wall facet against the same sun as the slopes and the lip: facing it, the tone mixed 15% toward `#fff4dc`; facing away, mixed 30% toward `#0d0f18`; else the tone. **Floor:** the tone of the band at the floor's depth, mixed 20% toward `#0d0f18`, with the flat stripes of `crater-look.md`. **The dark floor (changed after Rendering's first stills, 19 December): nothing on a dug wall or floor is darker than L\* 20 as it reaches the screen:** after the facing step, the world's light (night included) and any other darkening, and before haze. It was L\* 14 on the tone before the world's light, which let night walls go to near black. The four tones per biome are unchanged. **No smooth darkening or fade lies across dug ground:** any shadow, soot or tone laid over it comes in flat hard-edged steps or not at all.
 
 ## The edge between bands
 
