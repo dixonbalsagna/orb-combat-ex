@@ -1,0 +1,16 @@
+extends Node
+## Scratch (Netcode, 2026-12-20): the web build's main scene for the web against native compare. Plays twopc_play.gd's report and puts it on the page:
+## window.__twopcAt = "match tick" while it runs, window.__twopc = the report's text when done, window.__twopcErr on a failure to start.
+
+
+func _ready() -> void:
+	var p = load("res://zz_twopc/twopc_play.gd").new()
+	p.yieldEvery = 60
+	p.platform = "web"
+	p.brk = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('break') || ''", true))
+	if p.brk != "":
+		p.platform = "web, break " + p.brk
+	p.progress = func(name: String, t: int) -> void: JavaScriptBridge.eval("window.__twopcAt = %s" % JSON.stringify("%s %d" % [name, t]), true)
+	JavaScriptBridge.eval("window.__twopcAt = 'start'", true)
+	var text: String = await p.play(3600, "scratch-web-compare", true)
+	JavaScriptBridge.eval("window.__twopc = %s" % JSON.stringify(text), true)

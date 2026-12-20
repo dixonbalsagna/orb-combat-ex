@@ -1,0 +1,36 @@
+// Scratch (Netcode, 2026-12-20): compare two twopc reports (web against native). node cmp.mjs A B [--only A,B]
+// Header: format, build, proto, data, setup, dataC, setupC must match (godot, platform, cpu, os and timings are read only). Body: every line below --- byte for byte,
+// or only the matches named in --only (to compare against two_pc_check's own report, which has no match C).
+import { readFileSync } from 'node:fs';
+const [pa, pb] = process.argv.slice(2);
+const oi = process.argv.indexOf('--only');
+const only = oi > 0 ? process.argv[oi + 1].split(',') : null;
+const split = (t) => {
+  const lines = t.replace(/\r/g, '').split('\n');
+  const i = lines.indexOf('---');
+  const head = {};
+  for (const l of lines.slice(0, i)) { const k = l.indexOf(' '); head[l.slice(0, k)] = l.slice(k + 1); }
+  let body = lines.slice(i + 1).filter((l) => l !== '');
+  if (only) body = body.filter((l) => only.includes(l.split(' ')[0]));
+  return { head, body };
+};
+const a = split(readFileSync(pa, 'utf8'));
+const b = split(readFileSync(pb, 'utf8'));
+const must = only ? ['format', 'proto', 'data', 'setup'] : ['format', 'build', 'proto', 'data', 'setup', 'dataC', 'setupC'];
+for (const k of must) if ((a.head[k] ?? '') !== (b.head[k] ?? '')) { console.log(`NOT COMPARABLE: ${k} differs (${a.head[k]} | ${b.head[k]})`); process.exit(2); }
+const who = `${a.head.platform ?? 'two_pc_check'} (${a.head.godot}) and ${b.head.platform ?? 'two_pc_check'} (${b.head.godot})`;
+const cols = ['match', 'tick', 'digest', 'state hash', 'feed and fx', "fighters' places"];
+const n = Math.min(a.body.length, b.body.length);
+for (let i = 0; i < n; i++) {
+  if (a.body[i] !== b.body[i]) {
+    const x = a.body[i].split(' '), y = b.body[i].split(' ');
+    const what = cols.filter((c, j) => x[j] !== y[j]);
+    console.log(`DIFFERENT: ${who} first disagree in match ${x[0]} at tick ${x[1]}, in: ${what.join(', ')}`);
+    process.exit(1);
+  }
+}
+if (a.body.length !== b.body.length) { console.log(`DIFFERENT: a report is cut short (${a.body.length} and ${b.body.length} lines)`); process.exit(1); }
+const per = {};
+for (const l of a.body) { const m = l.split(' ')[0]; per[m] = (per[m] ?? 0) + 1; }
+console.log(`THE SAME: ${who} agree on all ${a.body.length} lines (${Object.entries(per).map(([m, c]) => `${m} ${c}`).join(', ')})`);
+console.log(`  ticks ${a.head.ticks ?? '?'} | ${b.head.ticks ?? '?'}; tick_ms ${a.head.tick_ms ?? '?'} | ${b.head.tick_ms ?? '?'}; cpu ${a.head.cpu}; os ${a.head.os} | ${b.head.os}`);

@@ -1,0 +1,113 @@
+extends RefCounted
+## Scratch (Netcode, 2026-12-20): net/tools/two_pc_check.gd's report, the same matches and lines, run the same way in a native build and a web build so the two can be compared
+## (web against native determinism). Copied from two_pc_check's play, _match and _snapTimes; the only changes: it is a RefCounted, it can yield to the frame every
+## yieldEvery ticks (the web page stays live; 0 never yields), and a third match C, a two-seat Pile-On as Orb's build plays it over the network
+## (NetTrial.pileOnSetup), two NetBots brawling, so the mode LAN and online play is in it too.
+
+const FORMAT: int = 1
+const SEED_A: int = 77
+const SEED_B: int = 78
+const SEED_C: int = 79
+const EVERY: int = 60
+const ASK_EVERY: int = 300
+const SETUP: Dictionary = {"v2": [true, true], "planet": 7, "touch": 3, "planetGen": 3, "horde": false}
+const SAMPLES: int = 24
+
+var setupNow: Dictionary = SETUP
+var yieldEvery: int = 0
+var progress: Callable   # (match name, tick) -> void
+var platform: String = ""
+var brk: String = ""   # "ulp": one ulp of fighter 2's hit points at tick 500 of match A (two_pc_check's own break), the negative control
+
+
+func play(ticks: int, build: String, withC: bool) -> String:
+	var S := SimCore.createSim()
+	var body := PackedStringArray()
+	var us: Array = [0, 0, 0, 0]
+	SimCore.newMatch(S, SEED_A, {"p1": true, "p2": true}, setupNow)
+	await _match(S, "A", ticks, null, null, body, us)
+	SimCore.newMatch(S, SEED_B, {"p1": false, "p2": true}, setupNow)
+	await _match(S, "B", ticks / 2, NetBot.new(SEED_B, 0), null, body, us)
+	var setupC: Dictionary = NetTrial.pileOnSetup()
+	if withC:
+		NetBot.trial = true
+		NetBot.brawler = true
+		SimCore.newMatch(S, SEED_C, {"p1": false, "p2": false}, setupC)
+		await _match(S, "C", ticks / 2, NetBot.new(SEED_C, 0), NetBot.new(SEED_C, 1), body, us)
+		NetBot.trial = false
+		NetBot.brawler = false
+	var head := PackedStringArray([
+		"format %d" % FORMAT,
+		"build %s" % build,
+		"godot %s" % Engine.get_version_info().string,
+		"proto %d" % NetHandshake.PROTO,
+		"data %s" % SimReplay.dataHash(setupNow),
+		"setup %s" % JSON.stringify(setupNow, "", true),
+		"dataC %s" % (SimReplay.dataHash(setupC) if withC else "none"),
+		"setupC %s" % (JSON.stringify(setupC, "", true) if withC else "none"),
+		"platform %s" % platform,
+		"cpu %s" % OS.get_processor_name(),
+		"cores %d" % OS.get_processor_count(),
+		"os %s" % OS.get_name(),
+		"ticks %d" % us[0],
+		"swings %d" % us[3],
+		"tick_ms mean %.3f worst %.1f" % [float(us[1]) / maxf(1.0, float(us[0])) / 1000.0, float(us[2]) / 1000.0],
+		"snapshot_ms %s" % _snapTimes(S),
+		"---",
+	])
+	SimCore.dispose(S)
+	return "\n".join(head) + "\n" + "\n".join(body) + "\nend\n"
+
+
+func _match(S: SimState, name: String, n: int, bot: NetBot, bot1: NetBot, body: PackedStringArray, us: Array) -> void:
+	var roll: String = ""
+	var way: float = 1.0
+	var neutral: SimIntent = SimIntent.unpack(NetSession.NEUTRAL)
+	for t in range(n):
+		if yieldEvery > 0 and t % yieldEvery == 0:
+			if progress.is_valid():
+				progress.call(name, t)
+			await Engine.get_main_loop().process_frame
+		if t % ASK_EVERY == ASK_EVERY / 2 and SimSwing.ask(S, {"deg": 50.0 * way, "cause": "launch"}):
+			way = -way
+			us[3] += 1
+		var t0: int = Time.get_ticks_usec()
+		if bot != null and bot1 != null:
+			var p: int = bot.next()
+			var q: int = bot1.next()
+			SimCore.step(S, [NetSession.intentOf(p, bot.word), NetSession.intentOf(q, bot1.word)])
+		elif bot != null:
+			var p: int = bot.next()
+			SimCore.step(S, [NetSession.intentOf(p, bot.word), neutral])
+		else:
+			SimCore.step(S)
+		var dt: int = Time.get_ticks_usec() - t0
+		us[0] += 1
+		us[1] += dt
+		us[2] = maxi(us[2], dt)
+		roll = (roll + NetSession.outDigest(S)).md5_text()
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if brk == "ulp" and name == "A" and t == 500:
+			S.fighters[1].hp = S.fighters[1].hp + absf(S.fighters[1].hp) * 2.220446049250313e-16
+		if (t + 1) % EVERY == 0 or t + 1 == n:
+			var nums := PackedFloat64Array()
+			for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
+				nums.append(f.x)
+				nums.append(f.y)
+			body.append("%s %d %s %s %s %s" % [name, t + 1, NetDesync.digest(S), SimHash.stateHash(S).gameplay, roll, nums.to_byte_array().hex_encode()])
+
+
+func _snapTimes(S: SimState) -> String:
+	var take := PackedInt64Array()
+	var back := PackedInt64Array()
+	for k in range(SAMPLES):
+		var t0: int = Time.get_ticks_usec()
+		var snap: NetSnapshot = NetSnapshot.take(S)
+		var t1: int = Time.get_ticks_usec()
+		NetSnapshot.restore(S, snap)
+		take.append(t1 - t0)
+		back.append(Time.get_ticks_usec() - t1)
+	take.sort()
+	back.sort()
+	return "take %.2f restore %.2f" % [float(take[SAMPLES / 2]) / 1000.0, float(back[SAMPLES / 2]) / 1000.0]

@@ -1,0 +1,18 @@
+extends SceneTree
+## Scratch (Netcode, 2026-12-20): the native side of the web against native compare: twopc_play.gd's report, no yields, written to --out.
+##   godot --headless --path . --script res://zz_twopc/twopc_native.gd -- --out=PATH
+
+
+func _initialize() -> void:
+	var out: String = ""
+	for s in OS.get_cmdline_user_args():
+		if s.begins_with("--out="):
+			out = s.substr(6)
+	var p = load("res://zz_twopc/twopc_play.gd").new()
+	p.platform = "native"
+	var text: String = await p.play(3600, "scratch-web-compare", true)
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	print("twopc_native: wrote %s, %d lines" % [out, text.split("\n").size()])
+	quit(0)
