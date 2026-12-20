@@ -1,0 +1,171 @@
+diff --git a/docs/tools/scratch-clean.md b/docs/tools/scratch-clean.md
+index ab6a0f3ed..0f751ea8a 100644
+--- a/docs/tools/scratch-clean.md
++++ b/docs/tools/scratch-clean.md
+@@ -20,7 +20,8 @@ Only the **calling session's own** things, and only what has not been touched fo
+ ## What it leaves
+ 
+ - Anything written to inside the hours, **even one file deep in an old tree**.
+-- Names given with `--keep a,b`, and any name with a `<name>.keep` file beside it (so `bc` stays if `bc.keep` exists).
++- Names given with `--keep`, and any name with a `<name>.keep` file beside it (so `bc` stays if `bc.keep` exists). Give `--keep` as many times as you like, each with one name or a list (`--keep a,b --keep c`): every name counts. It is a name in the scratchpad, not a path. On Windows the case does not matter. A name that matches nothing is noted in the output: check it.
++- Everything, if the command line is wrong: an argument it does not know, a flag with no value or a path given to `--keep` stops it before anything is deleted.
+ - A folder a running program names in its command line (a Godot, a Chrome, node, a shell).
+ - The session's kept run-data folder (the one reused between runs, so a planet is not baked again): only the `fresh-*` ones go.
+ - A tree that is a link, or holds a link (a junction or a symlink) anywhere inside: it says so and leaves it, because a recursive delete that follows a junction takes the real folder with it. Remove it by hand.
+@@ -44,4 +45,4 @@ Every session's scratch, and the whole `orb-run-data\<session>` folder of each s
+ - It reads the running programs' command lines once (PowerShell on Windows, `ps` elsewhere). A program whose folder is only its working folder shows no path there, so the 12 hours is the main protection: a running Godot or Chrome writes in its folder. Use `--keep` for a clone you are about to use again.
+ - **The total counts only files with a single link.** Game run folders hold the export templates as hard links (one file, hundreds of links); deleting a link frees nothing until the last one goes, so such files are not counted in the bytes and are reported apart ("plus N hard-linked file(s) removed"). The total is then what the drive really gets back.
+ - A first clean of a very old scratchpad reads every file it deletes, so it can take minutes.
+-- `node tools/machine/scratch-clean.mjs --self-test`: a fake root, no Godot, no browser (28 rows).
++- `node tools/machine/scratch-clean.mjs --self-test`: a fake root, no Godot, no browser (32 rows).
+diff --git a/tools/machine/scratch-clean.mjs b/tools/machine/scratch-clean.mjs
+index ffdc8c411..a3ac7e755 100644
+--- a/tools/machine/scratch-clean.mjs
++++ b/tools/machine/scratch-clean.mjs
+@@ -2,10 +2,11 @@
+ // Scratch clean-up (Tools, 2026-12-15; the EP's brief; Orb's standing rule of 2026-12-14: no space taken that does not serve development).
+ // docs/tools/scratch-clean.md has the plain-words page. Sessions keep whole-repo scratch trees and run-data folders in their scratchpad and never deleted them; this deletes them, safely.
+ //
+-//   node tools/machine/scratch-clean.mjs --mine [--scratch <your scratchpad>] [--hours 12] [--keep name[,name...]] [--dry-run]
++//   node tools/machine/scratch-clean.mjs --mine [--scratch <your scratchpad>] [--hours 12] [--keep name[,name...]]... [--dry-run]
+ //       The calling session's own scratch: every child of its scratchpad, and the run-data folders its game runs made (%TEMP%/orb-run-data/<session>/fresh-*), that nothing has touched
+ //       for --hours (default 12, least 1). Never the --keep names, never a name with a `<name>.keep` file beside it, never a folder a running process names in its command line
+-//       or has written to inside the hours.
++//       or has written to inside the hours. --keep may be given any number of times, each with one name or a comma list: every name counts. A name, not a path. An argument it does not know, or a
++//       flag with no value, stops it before anything is deleted (a misspelt --keep must not turn into a delete).
+ //   node tools/machine/scratch-clean.mjs --all --days 3 [--dry-run]       (the EP only)
+ //       Every session's scratch and run-data folders (the whole <session> folder of orb-run-data) untouched for the days. --days has no default.
+ //   node tools/machine/scratch-clean.mjs --self-test                      a fake root, no Godot, no browser
+@@ -30,7 +31,8 @@ export function layout(tmp = tmpdir()) {
+   return { tmp, claude: join(tmp, 'claude'), run: join(tmp, 'orb-run-data') };
+ }
+ 
+-const same = (a, b) => (WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
++const fold = (s) => (WIN ? s.toLowerCase() : s);   // Windows names have no case: --keep G1 keeps g1
++const same = (a, b) => fold(a) === fold(b);
+ 
+ function segs(root, p) {
+   if (typeof p !== 'string' || !isAbsolute(p) || resolve(p) !== p) return null;   // absolute and already normal: no `..`, no doubled separators
+@@ -122,8 +124,8 @@ function scratchItems(L, only) {
+   for (const pad of pads) {
+     let names = [];
+     try { names = readdirSync(pad); } catch { continue; }
+-    const keeps = new Set(names.filter((n) => n.endsWith('.keep')));
+-    for (const n of names) out.push({ path: join(pad, n), name: n, kind: 'scratch', dotKeep: keeps.has(n + '.keep') || n.endsWith('.keep') });
++    const keeps = new Set(names.map(fold).filter((n) => n.endsWith('.keep')));
++    for (const n of names) out.push({ path: join(pad, n), name: n, kind: 'scratch', dotKeep: keeps.has(fold(n) + '.keep') || fold(n).endsWith('.keep') });
+   }
+   return out;
+ }
+@@ -155,7 +157,7 @@ export function clean(opts) {
+   const mine = opts.mode === 'mine';
+   const ageMs = mine ? opts.hours * HOUR : opts.days * 24 * HOUR;
+   const cutoff = now - ageMs;
+-  const keep = new Set(opts.keep ?? []);
++  const keep = new Set((opts.keep ?? []).map(fold));
+   let items;
+   let session = '';
+   if (mine) {
+@@ -164,6 +166,8 @@ export function clean(opts) {
+     if (!s || s.length !== 3 || !UUID.test(s[1]) || s[2] !== 'scratchpad') { log(`scratch-clean: ${pad} is not <tmp>/claude/<project>/<session>/scratchpad; nothing done`); return { code: 2, lines }; }
+     session = s[1];
+     items = [...scratchItems(L, pad), ...runItems(L, session, false)];
++    const have = new Set(items.filter((it) => it.kind === 'scratch').map((it) => fold(it.name)));
++    for (const k of opts.keep ?? []) if (!have.has(fold(k))) log(`note   --keep ${k}: nothing in the scratchpad has that name`);
+   } else {
+     items = [...scratchItems(L, null), ...runItems(L, null, true)];
+   }
+@@ -174,7 +178,7 @@ export function clean(opts) {
+   for (const it of items) {
+     const ok = it.kind === 'scratch' ? scratchChildOk(it.path, L) : runDataOk(it.path, L, !!it.whole);
+     if (!ok) { keepWhy('not a path this tool deletes'); continue; }
+-    if (it.kind === 'scratch' && (keep.has(it.name) || it.dotKeep)) { keepWhy('kept by name or a .keep file'); continue; }
++    if (it.kind === 'scratch' && (keep.has(fold(it.name)) || it.dotKeep)) { keepWhy('kept by name or a .keep file'); continue; }
+     let st;
+     try { st = lstatSync(it.path); } catch { continue; }
+     if (st.isSymbolicLink()) { log(`left   ${it.path}: it is a link; remove it by hand`); keepWhy('a link'); continue; }
+@@ -200,7 +204,7 @@ export function clean(opts) {
+ }
+ 
+ function usage() {
+-  console.error('usage: node tools/machine/scratch-clean.mjs --mine [--scratch <scratchpad>] [--hours 12] [--keep a,b] [--dry-run]\n       node tools/machine/scratch-clean.mjs --all --days 3 [--dry-run]\n       node tools/machine/scratch-clean.mjs --self-test');
++  console.error('usage: node tools/machine/scratch-clean.mjs --mine [--scratch <scratchpad>] [--hours 12] [--keep a,b] [--keep c] [--dry-run]\n       node tools/machine/scratch-clean.mjs --all --days 3 [--dry-run]\n       node tools/machine/scratch-clean.mjs --self-test');
+   return 2;
+ }
+ 
+@@ -218,22 +222,51 @@ function findScratch(arg, env, L) {
+   return '';
+ }
+ 
++/** The command line, strictly: {flags, values, keep, problem}. Every --keep counts; an unknown argument or a flag with no value is a problem. Pure. */
++export function parseArgs(argv) {
++  const flags = new Set();
++  const values = {};
++  const keep = [];
++  const out = (problem = '') => ({ flags, values, keep, problem });
++  for (let i = 0; i < argv.length; i++) {
++    const a = argv[i];
++    if (a === '--mine' || a === '--all' || a === '--dry-run') { flags.add(a); continue; }
++    const eq = a.indexOf('=');
++    const name = eq < 0 ? a : a.slice(0, eq);
++    if (!['--scratch', '--hours', '--days', '--keep', '--tmp'].includes(name)) return out(`unknown argument ${a}`);
++    const v = eq < 0 ? argv[++i] : a.slice(eq + 1);
++    if (v === undefined || v === '' || v.startsWith('--')) return out(`${name} needs a value`);
++    if (name !== '--keep') {
++      if (name in values) return out(`${name} is given twice`);
++      values[name] = v;
++      continue;
++    }
++    const names = v.split(',').map((s) => s.trim().replace(/[\\/]+$/, '')).filter(Boolean);
++    if (!names.length) return out('--keep needs a name');
++    const path = names.find((s) => /[\\/]/.test(s));
++    if (path) return out(`--keep takes a name in the scratchpad, not a path: ${path}`);
++    keep.push(...names);
++  }
++  return out();
++}
++
+ export function main(argv, env = process.env) {
+   if (argv.includes('--self-test')) return selfTest();
+-  const val = (k) => { const i = argv.indexOf(k); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : undefined; };
+-  const dry = argv.includes('--dry-run');
++  const args = parseArgs(argv);
++  if (args.problem) { console.error(`scratch-clean: ${args.problem}; nothing done`); return usage(); }
++  const val = (k) => args.values[k];
++  const dry = args.flags.has('--dry-run');
+   const tmp = val('--tmp') ?? undefined;   // a test's own root; the shape rules above hold under it just the same
+   const L = layout(tmp);
+-  const mine = argv.includes('--mine');
+-  const all = argv.includes('--all');
++  const mine = args.flags.has('--mine');
++  const all = args.flags.has('--all');
+   if (mine === all) return usage();
+   if (mine) {
+     const hours = val('--hours') === undefined ? 12 : Number(val('--hours'));
+     if (!(hours >= 1)) { console.error('scratch-clean: --hours is at least 1'); return 2; }
+     const scratch = findScratch(val('--scratch'), env, L);
+     if (!scratch) { console.error('scratch-clean: say which scratchpad is yours: --scratch <path>, or ORB_SCRATCH'); return 2; }
+-    const keep = (val('--keep') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+-    return clean({ mode: 'mine', scratch, hours, keep, dry, tmp }).code;
++    return clean({ mode: 'mine', scratch, hours, keep: args.keep, dry, tmp }).code;
+   }
+   const days = Number(val('--days'));
+   if (!(days >= 0.5)) { console.error('scratch-clean: --all needs --days (at least 0.5), with no default'); return 2; }
+@@ -350,6 +383,17 @@ function selfTest() {
+   ok('cli: --hours 0 is refused (exit 2); neither --mine nor --all is refused', sh(['--mine', '--scratch', padA, '--hours', '0']).status === 2 && sh([]).status === 2);
+   ok('cli: --mine --dry-run through the command line exits 0 and prints the summary', (() => { const r = sh(['--mine', '--scratch', padA, '--dry-run']); return r.status === 0 && /scratch-clean: would free/.test(r.stdout); })());
+ 
++  // every --keep counts (the bug of 2026-12-19: only the first was read, and the other kept trees were deleted)
++  const names = ['k1', 'k2', 'k3', 'k4', 'k5', 'k-gone'];
++  for (const k of names) { put(join(padA, k, 'f.txt'), 'k'); settle(join(padA, k), OLD); }
++  const mineCli = (more) => sh(['--mine', '--scratch', padA, ...more]);
++  const bad = [['--keeps', 'k-gone'], ['--keep'], ['--keep', '--dry-run'], ['--keep', 'k1', '--keep'], ['--keep', 'sub/k1'], ['--keep', ','], ['k1'], ['--hours', '12', '--hours', '24']].map((a) => [a, mineCli(a)]);
++  ok('cli: an unknown argument, a flag with no value, a path for a name or a repeated --hours is refused (exit 2) and nothing is deleted', bad.every(([, r]) => r.status === 2 && /nothing done/.test(r.stderr)) && names.every((k) => existsSync(join(padA, k, 'f.txt'))), bad.filter(([, r]) => r.status !== 2).map(([a]) => a.join(' ')).join(' | '));
++  const many = mineCli(['--keep', 'k1', '--keep', 'k2,k3', '--keep=k4/', '--keep', WIN ? 'K5' : 'k5', '--keep', 'nosuch']);
++  ok('cli: every repeated --keep counts (a name, a comma list, --keep=name, a trailing slash)', many.status === 0 && ['k1', 'k2', 'k3', 'k4', 'k5'].every((k) => existsSync(join(padA, k, 'f.txt'))), ['k1', 'k2', 'k3', 'k4', 'k5'].filter((k) => !existsSync(join(padA, k))).join(', ') + ' deleted');
++  ok('cli: the tree no --keep names goes, and a --keep that names nothing is noted', !existsSync(join(padA, 'k-gone')) && /--keep nosuch: nothing in the scratchpad has that name/.test(many.stdout));
++  ok('args: parseArgs gathers the names of every --keep', parseArgs(['--mine', '--keep', 'a', '--keep', 'b,c', '--keep=d']).keep.join() === 'a,b,c,d');
++
+   rmSync(base, { recursive: true, force: true });   // the test's own fake root, under the system temp
+   console.log(`scratch-clean self-test ${failed ? 'FAILED' : 'ok'}: ${n - failed} of ${n}`);
+   return failed ? 1 : 0;

@@ -20,7 +20,8 @@ Only the **calling session's own** things, and only what has not been touched fo
 ## What it leaves
 
 - Anything written to inside the hours, **even one file deep in an old tree**.
-- Names given with `--keep a,b`, and any name with a `<name>.keep` file beside it (so `bc` stays if `bc.keep` exists).
+- Names given with `--keep`, and any name with a `<name>.keep` file beside it (so `bc` stays if `bc.keep` exists). Give `--keep` as many times as you like, each with one name or a list (`--keep a,b --keep c`): every name counts. It is a name in the scratchpad, not a path. On Windows the case does not matter. A name that matches nothing is noted in the output: check it.
+- Everything, if the command line is wrong: an argument it does not know, a flag with no value or a path given to `--keep` stops it before anything is deleted.
 - A folder a running program names in its command line (a Godot, a Chrome, node, a shell).
 - The session's kept run-data folder (the one reused between runs, so a planet is not baked again): only the `fresh-*` ones go.
 - A tree that is a link, or holds a link (a junction or a symlink) anywhere inside: it says so and leaves it, because a recursive delete that follows a junction takes the real folder with it. Remove it by hand.
@@ -44,4 +45,4 @@ Every session's scratch, and the whole `orb-run-data\<session>` folder of each s
 - It reads the running programs' command lines once (PowerShell on Windows, `ps` elsewhere). A program whose folder is only its working folder shows no path there, so the 12 hours is the main protection: a running Godot or Chrome writes in its folder. Use `--keep` for a clone you are about to use again.
 - **The total counts only files with a single link.** Game run folders hold the export templates as hard links (one file, hundreds of links); deleting a link frees nothing until the last one goes, so such files are not counted in the bytes and are reported apart ("plus N hard-linked file(s) removed"). The total is then what the drive really gets back.
 - A first clean of a very old scratchpad reads every file it deletes, so it can take minutes.
-- `node tools/machine/scratch-clean.mjs --self-test`: a fake root, no Godot, no browser (28 rows).
+- `node tools/machine/scratch-clean.mjs --self-test`: a fake root, no Godot, no browser (32 rows).
