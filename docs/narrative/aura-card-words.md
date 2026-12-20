@@ -17,7 +17,7 @@ Narrative, 2026-12-20, on the EP's brief. Read from `docs/ui/pending/aura-step/`
 | Color | Azure | Blue | The label is there so color isn't the only sign, so it should be an everyday color word. |
 | Color | Viridian | Green | The same. |
 | Color | Violet | Purple | The same. |
-| Color | Anomaly | Neon | It's bright cyan, yellow and green, which "Anomaly" doesn't tell you. |
+| Color | Anomaly | Rainbow | The palette runs through pink, blue, cyan, yellow and green (`data/look/energy-catalogue.json`). "Neon" stays with the rare finish "Neon outline". |
 
 ## Kept as they are
 
@@ -35,6 +35,10 @@ The EP's call, 2026-12-20: the card takes the everyday words. Its patterns and c
 | Ready-made look "Golden cloud, green atom rain" | Cloud and rain |
 | Ready-made look "Black plasma waves" | Plasma waves |
 | Orb's saved first find (`recipes/orb-first-find-2026-11-27.json`, card pattern `orb_first_find`) | Strands |
-| Color sets Azure, Viridian, Violet, Anomaly | Blue, Green, Purple, Neon |
+| Color sets Azure, Viridian, Violet, Anomaly | Blue, Green, Purple, Rainbow |
 
-The toy also has single shapes called "Sparks" and "Filaments", and a finish and a ready-made look with "Neon" in their names. The shape "Sparks" can share the card's word, and "Filaments" the shape isn't the card's "Strands" look. "Neon" would then mean two things in the toy, so its finish "Neon outline" may want another word there.
+The toy also has single shapes called "Sparks" and "Filaments". The shape "Sparks" can share the card's word, and the shape "Filaments" isn't the card's "Strands" look.
+
+## For UI: the Rainbow swatch
+
+The swatch shows three points of the palette, which for this one come out cyan, yellow and green. Sampled at 0.0, 0.2 and 0.5 instead, it would show pink, cyan and yellow and read as a rainbow. Worked out from the palette's numbers, not seen in the game.
