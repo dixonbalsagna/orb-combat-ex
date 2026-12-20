@@ -152,14 +152,18 @@ func _same(seed: int, world: Dictionary) -> void:
 
 ## Every field a fight's record has goes with its fight (SimStage._swap spells them out): each is marked, fight 1 is entered, and both must hold their
 ## own; then back. The comparisons see a field only while something happens in it: in a run with no beam and no KO, a list of beams that isn't swapped
-## looks the same.
+## looks the same. Not `line` (NOT_S): the rings' line of a split fight is a record of its own whose fields SimRings.swapLine exchanges with S's, and
+## rings_check covers it.
+const NOT_S: Array = ["line"]
+
+
 func _swapped() -> void:
 	var S := _new(77, WORLDS[0], true)
 	var r = S.stage.fights[1]
 	var own: Dictionary = {}    # field: [fight 0's, fight 1's]
 	var were: Dictionary = {}   # ... and what they were
 	for p in r.get_property_list():
-		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
+		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE) or p.name in NOT_S:
 			continue
 		were[p.name] = [S.get(p.name), r.get(p.name)]
 		own[p.name] = []

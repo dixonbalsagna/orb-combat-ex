@@ -1,0 +1,33 @@
+fights-line (docs/sim/pending/fights-line), 2026-12-21. Trees of 522bf5ea4: m HEAD, k = m + fights-line.patch. Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority.
+
+== On HEAD (m): the failure CI saw
+m_fc: exit 1 in 59 s; FAIL 1; script errors 5
+swapped: 21 fields of a fight's record; left behind: line
+FIGHTS: 1 check(s) failed
+      2   SCRIPT ERROR: Invalid access to property or key 'frame' on a base object of type 'RefCounted'.
+      2 SCRIPT ERROR: Invalid access to property or key 'frame' on a base object of type 'RefCounted'.
+      1 gate: bash -- --ci: 2 SCRIPT ERROR line(s) in the output (allowed 0); the first:
+
+== With the patch (k): every step of CI's godot-sim job (k_sN is step N, in the job's order; a negative control's FAIL lines are what it must see)
+k_s1: exit 0 in 349 s; FAIL 0; script errors 0
+k_s2: exit 0 in 151 s; FAIL 25; script errors 0
+k_s3: exit 0 in 37 s; FAIL 0; script errors 0
+k_s4: exit 0 in 101 s; FAIL 0; script errors 0
+k_s5: exit 0 in 17 s; FAIL 0; script errors 0
+k_s6: exit 0 in 59 s; FAIL 0; script errors 0
+k_s7: exit 0 in 12 s; FAIL 0; script errors 0
+k_s8: exit 0 in 41 s; FAIL 0; script errors 0
+k_s9: exit 0 in 97 s; FAIL 0; script errors 0
+k_s10: exit 0 in 29 s; FAIL 0; script errors 0
+k_s11: exit 0 in 21 s; FAIL 0; script errors 0
+k_s12: exit 0 in 143 s; FAIL 0; script errors 0
+k_s13: exit 0 in 36 s; FAIL 0; script errors 0
+k_s14: exit 0 in 27 s; FAIL 0; script errors 0
+
+swapped: 20 fields of a fight's record; left behind: none
+FIGHTS: 0 check(s) failed
+negative: the planted draw shows at tick 100
+negative: the planted shot number shows at tick 100
+FIGHTS negative control: 0 check(s) failed
+
+-- the CI data job (43 node steps of ci.yml's data job) on a one-commit copy of 1ffaf6496 with the patch: 43 of 43 exit 0
