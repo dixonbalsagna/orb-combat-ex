@@ -20,7 +20,7 @@ _Live page. Last built from status.json for **2026-12-20**. It is rebuilt every 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Main is the game Orb plays | 77 | 12 | 5 | 12 | 48 | 55M | 2 to 4 |
 | A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 5 | 1 | 19 | 16 | 34M | 2 to 4 |
-| NP | The next pre-alpha playable (Orb's list of 20 December) | 8 | 8 | 0 | 0 | 0 | not sized | no date |
+| NP | The next pre-alpha playable (Orb's list of 20 December) | 8 | 0 | 8 | 0 | 0 | not sized | no date |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 16 | 2 | 1 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -530,14 +530,14 @@ _None open that this milestone needs._
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 
 ## A3. The fight's new rules, and LAN inside the game
 

@@ -927,80 +927,80 @@
       "milestone": "NP",
       "owner": "netcode; legal, tools, performance",
       "what": "Online hosted multiplayer, and hosting over LAN. Orb also asks: \"Would it be prudent to have a separate dedicated server application to run?\"",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Netcode, 20 December 00:40 (EP)."
     },
     {
       "id": "ADD-NP-02",
       "milestone": "NP",
       "owner": "ui; vfx, stand-in, netcode",
       "what": "Both players customise their aura before hosting or joining, and it is saved for later.",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to UI, with VFX and the stand-in, 20 December 00:40 (EP)."
     },
     {
       "id": "ADD-NP-03",
       "milestone": "NP",
       "owner": "game-design; ui, encounter, netcode",
       "what": "The host sets the number of Pile-On waves.",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
     {
       "id": "ADD-NP-04",
       "milestone": "NP",
       "owner": "game-design; combat, encounter, qa",
       "what": "Tougher enemies.",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
     {
       "id": "ADD-NP-05",
       "milestone": "NP",
       "owner": "game-design; combat, encounter, simulation, animation",
       "what": "Keep pummelling a downed or falling enemy. Orb: \"I wanted to pinball them around and combo them before slamming them into the ground\".",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
     {
       "id": "ADD-NP-06",
       "milestone": "NP",
       "owner": "game-design; combat, encounter, simulation, animation",
       "what": "Reliable launches. Orb: \"at least always have a trajectory derived from the impact of the player's attacks\".",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Game Design; Encounter has the diagnosis, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
     {
       "id": "ADD-NP-07",
       "milestone": "NP",
       "owner": "game-design; controls, combat, encounter, vfx",
       "what": "Beams and charge-up attacks working in Pile-On.",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
     {
       "id": "ADD-NP-08",
       "milestone": "NP",
       "owner": "netcode; world, performance",
       "what": "Hosting a big planet hung at \"getting ready\" for both players; a small planet worked.",
-      "status": "not started",
+      "status": "briefed",
       "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
-      "note": ""
+      "note": "Briefed to Netcode, 20 December 00:40 (EP)."
     },
     {
       "id": "ADD-A3-02",
