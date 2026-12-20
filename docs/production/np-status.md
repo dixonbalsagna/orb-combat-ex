@@ -2,11 +2,13 @@
 
 20 December, main d78fe06ab. Kept by Production Operations and updated at each check-in. No date: quality over speed (Orb).
 
-**In short:** nothing on this list is in the game yet. The building, ground and control fixes are finished and waiting to be put in. The new Pile-On features have their rules written and are not built.
+**In short:** nothing on this list is in the game yet. The building, ground and control fixes are finished and waiting to be put in. The new Pile-On features have their rules written; the first of them are being built.
 
-**Words used:** *landed* = in the game; *parked* = finished, waiting to be put in; *in progress* = someone has been asked, nothing finished; *not started*.
+**Words used:** *landed* = in the game; *parked* = finished, waiting to be put in; *in progress* = being worked on, nothing finished.
 
 ## Parked (finished, waiting)
+
+Some are stacked: each is cut on the one before, and they go in in order.
 
 | What you would notice | Who |
 | :--- | :--- |
@@ -16,7 +18,7 @@
 | Click the sticks to choose a target; taunts on the D-pad; the Escape button goes; a tap of Up shows your partner | Controls, UI, Netcode |
 | Debris when a building collapses (still owes its look check) | VFX |
 | The choices behind the new aura card | VFX |
-| Buildings you can see through (needs rework first: it no longer fits, and costs frame rate) | Rendering |
+| Buildings you can see through (parked, stacked; its cost to frame rate still to settle) | Rendering |
 | Also: bodies that change with a transformation; finding who made a sound or effect; numbers for the tougher enemies | Animation, VFX, Combat |
 
 Already landed since 19 December: the new camera tilt (in the copy you played).
@@ -29,22 +31,17 @@ Already landed since 19 December: the new camera tilt (in the copy you played).
 | The big planet stuck at "getting ready" | Netcode, World |
 | Set and save your aura before joining | UI, VFX, stand-in |
 | Your friend's Mac copy: plans and a 22-row checklist written, the copy not built | Tools, Netcode, Legal |
+| Fallen enemies drawn hanging in the air or sunk after the course turns (the game underneath is right) | Rendering |
+| Tougher enemies: first slice being built | Encounter, Combat |
+| Keep hitting a downed enemy, bounce it around, slam it: the core being designed, the poses and sounds under way | Simulation, Animation, Audio, Combat |
 
-## Rules written, not built
+## Rules written, building not started
 
 | What | Who |
 | :--- | :--- |
 | Host picks the number of waves | Game Design, UI, Encounter |
-| Tougher enemies | Combat, Encounter |
-| Keep hitting a downed enemy, bounce it around, slam it | Encounter, Combat, Simulation, Animation |
 | Every hit in the air launches, none just drops | Encounter, Simulation |
 | Beams and charge-up attacks in Pile-On | Controls, Combat, Encounter, VFX |
-
-## Not started
-
-| What | Who |
-| :--- | :--- |
-| Fallen enemies drawn hanging in the air or sunk after the course turns (the game underneath is right; a guard test is parked) | Rendering, Encounter |
 
 ## The bar it has to pass
 
