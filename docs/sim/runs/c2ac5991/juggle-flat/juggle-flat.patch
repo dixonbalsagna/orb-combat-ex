@@ -1,0 +1,29 @@
+diff --git a/sim/core/tools/juggle_check.gd b/sim/core/tools/juggle_check.gd
+index 2a2a14a..d131c00 100644
+--- a/sim/core/tools/juggle_check.gd
++++ b/sim/core/tools/juggle_check.gd
+@@ -57,16 +57,20 @@ func _fly(S: SimState, f, n: int) -> int:
+ 	return -1
+ 
+ 
+-## Flat dry ground on the line: within 3 units 200 either way, and no roof over it at depth 0 (x), or -1. (No building stands on
+-## the line on these worlds: they keep to the lanes either side.)
++## Flat dry ground on the line: within 1 unit every 25 for 300 either way, dry, and no roof over it at depth 0 (x), or -1. (No building
++## stands on the line on these worlds: they keep to the lanes either side.) Every 25, so a heap, a plinth or a rise between samples
++## can't hide in it; the rows' landings then differ from the arc's only by LAND_EPS.
+ func _flat(S: SimState, from: float) -> float:
+ 	for c in range(0, SimConst.NC, 7):
+ 		var x: float = SimWrap.wrap(from + float(c) * SimConst.COL)
+ 		var g: float = WorldTerrain.groundY(S, x, 0.0)
+ 		var flat: bool = WorldWater.surfaceAt(S, x) <= g
+-		for d in [-200.0, -100.0, 100.0, 200.0]:
++		for k in range(-12, 13):
++			var d: float = float(k) * 25.0
++			if not flat:
++				break
+ 			var xd: float = SimWrap.wrap(x + d)
+-			flat = flat and absf(WorldTerrain.groundY(S, xd, 0.0) - g) < 3.0 and String(WorldStructures.standingAt(S, xd, g + 2000.0, 0.0).kind) == "ground"
++			flat = flat and absf(WorldTerrain.groundY(S, xd, 0.0) - g) < 1.0 and WorldWater.surfaceAt(S, xd) <= g and String(WorldStructures.standingAt(S, xd, g + 2000.0, 0.0).kind) == "ground"
+ 		if flat:
+ 			return x
+ 	return -1.0
