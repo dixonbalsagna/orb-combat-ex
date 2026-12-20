@@ -1,0 +1,122 @@
+# Planet Toy
+
+A prototype of the planet tool Orb asked for on 19 December 2026: a seeded random planet with settings, for the campaign and versus. Kept outside the game like the ground and view previews. Made with AI assistance (Claude). The design it follows is `docs/ep/proposals/planet-tool-design.md`.
+
+**Open `index.html` by double-click.** Nothing to install, nothing from the internet, and it keeps nothing when it is closed. It is for the team and Orb's friends by file; it is not for a public page.
+
+It is for judging the settings: which are worth having, what their steps should be, how many is too many. World ports the ones that survive.
+
+## What it does
+
+- **One press makes a planet.** "Roll a planet" takes a new seed. Every setting starts on "Roll", so each seed is a different kind of world.
+- **Twenty-four settings,** and one switch for a great landmark. Six are up front (continent shape, land and sea, mountains to flat land, temperature, cities, megacities); the rest are behind "More settings", in six groups. Each is a row of named steps. Pick a step to hold it; held steps stay put when you roll again.
+- **A globe you drag to turn,** or a flat map. Megacities, cities, towns, landmarks and peaks are marked on it.
+- **What you got, in plain lines** under the globe: land and sea, continents, mountains, ice, the commonest climates, the places and roads. Where the planet could not give what was asked, a line says so in yellow.
+- **A strip of the land side-on:** click any place to see the ground along a line through it, with its skyline.
+- **A planet code** you can copy, and a box to paste one into. The same code makes the same planet.
+- **Six ready-made mixes:** Homeworld, Archipelago, Desert world, Ice world, Megacity, Wilderness. Each sets a few steps and leaves the rest rolled.
+
+## What to try
+
+1. Press "Roll a planet" a few times.
+2. Hold a continent shape. Roll again: the shape stays and everything else changes.
+3. Press "More settings", open "Mountains" and try each choice under "Where ranges form" with "Mountains to flat land" on "Many".
+4. Press "Desert world", then "Ice world", then "Megacity".
+5. Ask for 24 cities and 4 megacities on an "Ocean" planet and read the yellow lines.
+6. Click a megacity on the globe and look at the strip under it. Change "City variety".
+7. Say which settings you would cut, which steps are missing, and whether twenty-four is too many.
+
+## The settings
+
+### The planet
+
+| Setting | Steps (the everyday one in bold) | In the game today |
+| :--- | :--- | :--- |
+| Planet size | Tiny, Small, **Medium**, Big, Huge | Built in the game |
+| Land and sea | Dry, Drier, **As today**, Wetter, Ocean | Built in the game |
+| Continent shape | **Realistic**, Snakey, Super archipelago, One great continent, Twin continents, Ring round an inland sea, Shattered | New generator work |
+| How many continents | One, Two, **Three to five**, Six or more | New generator work |
+
+### Mountains
+
+| Setting | Steps (the everyday one in bold) | In the game today |
+| :--- | :--- | :--- |
+| Where ranges form | **Where plates meet**, Continents' east sides, Continents' west sides, Along every coast, Down the middle, Scattered | New generator work |
+| Mountains to flat land | Plains world, Few, **As today**, Many, Mountain world | A new dial over numbers the game has |
+| How tall and rugged | Rolling, **As today**, Towering | A new dial over numbers the game has |
+| Volcanoes and island chains | None, **Some**, Many | A new dial over numbers the game has |
+
+### Climate
+
+| Setting | Steps (the everyday one in bold) | In the game today |
+| :--- | :--- | :--- |
+| Temperature | Cold, Cool, **As today**, Warm, Hot | Built in the game |
+| Polar ice | None, Small caps, **As today**, Large caps, Ice age | A new dial over numbers the game has |
+| Rain | Arid, Dry, **As today**, Wet, Drenched | A new dial over numbers the game has |
+| Forest cover | Bare, Thin, **As today**, Thick | A new dial over numbers the game has |
+| Climate bands | **Banded by latitude**, Patchy, One climate everywhere | New generator work |
+
+### Water on the land
+
+| Setting | Steps (the everyday one in bold) | In the game today |
+| :--- | :--- | :--- |
+| Rivers | None, Few, **Some**, Many | Built in the game |
+| Lakes | None, Few, **As today**, Many | Built in the game |
+
+### Cities and towns
+
+| Setting | Steps (the everyday one in bold) | In the game today |
+| :--- | :--- | :--- |
+| Number of cities | A number, from 0 to twice the size's own (**12** on a medium planet) | Built in the game |
+| Number of megacities | A number, 0 to 4 (**1**) | New generator work |
+| Towns | None, Few, **As today**, Many | Built in the game |
+| Where they settle | **Wherever suits**, Coasts, Rivers, Plains, Mountains and passes, Spread evenly | A new dial over numbers the game has |
+| City sprawl | Tight, **As today**, Sprawling | A new dial over numbers the game has |
+| City variety | Alike, **As today**, Every city its own | New generator work |
+| Roads between places | None, **Main roads**, A web | New generator work |
+
+### The world's story
+
+| Setting | Steps (the everyday one in bold) | In the game today |
+| :--- | :--- | :--- |
+| Landmarks | Rare, **Some**, Many | New generator work |
+| One great landmark | **Off**, On | New generator work |
+| How worn the world is | **Untouched**, Weathered, Old battlefield | A new dial over numbers the game has |
+
+A rolled setting lands on its everyday step 40% of the time and on any step otherwise, so most rolled planets are strange in a few ways and ordinary in the rest. Planet size is never rolled: it stays on medium until it is chosen.
+
+## What is the game's and what is made up
+
+- **The game's:** the five planet sizes with their city and town counts and lap times (World's table), and the names and steps of the three dials World has built (land and sea, temperature, cities).
+- **Shaped like the game's, but the toy's own:** the generator. It has plates, ranges, a climate from latitude with rain carried by the wind and dropped on rising ground, rivers that run downhill, and places scored by the ground they stand on, as World's generator does. It is not World's code, and no planet here is a planet the game would make from the same seed.
+- **Invented for the toy:** the seven continent shapes, the six rules for where ranges form, megacities, roads between places, the great landmark, old craters, and every number behind them.
+- **Guaranteed by the toy, and worth keeping in the game:** the share of land and the share of mountains are what the step asks for, on every seed. No place, built-up ground or road is ever put in the sea, in a lake, in a river or on the ice. A place that cannot be placed is reported, not squeezed in.
+- **Not the game:** the map is coarse (512 by 256 places for the whole planet), the strip is not to scale, and there is no fight.
+
+## Rough edges and open questions
+
+- **Twenty-four may be too many.** Six are up front and the rest behind "More settings". Which six is Orb's to say.
+- **Holding a setting is done by picking a step,** and "Roll" lets it go. The design had a separate pin; this is simpler and I think it reads better.
+- **A megacity** is three times a city's reach and nothing more here. What it is in the game, in districts and towers, is World's and Art's to say.
+- **Roads are drawn where a route over land exists.** A place on another continent gets none, and the toy says how many are left out. Ports and bridges would be the game's answer.
+- **The strip's buildings are marks, not a skyline.** "City variety" changes how alike they are from city to city; it is a hint at the setting, not a look target.
+- **Seen in headless Chrome only.** Not tried: Firefox, Safari, a touch screen, a controller.
+
+## Files
+
+| Path | What |
+| :--- | :--- |
+| `index.html` | The whole toy: the settings, the generator, the drawing and the page, in one file |
+| `check.mjs` | Checks the toy with no browser |
+| `stills/` | Pictures of the page, taken in headless Chrome through the team's guarded launcher |
+
+    node prototype/planet-toy/check.mjs
+
+Run it after any change to the toy. It fails if this page stops naming a setting or a step the toy has.
+
+## Checked
+
+- `check.mjs`: 402 rows pass, on 118 planets made from two seeds.
+- What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains to flat land" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one great continent, twin continents, a super archipelago, a ring with a sea inside it, shattered and snakey land each have the shape their name says; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
+- Ten deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, and six more).
+- Seen in headless Chrome only, at 1400 by 1000.
