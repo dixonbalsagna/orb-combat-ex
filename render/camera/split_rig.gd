@@ -207,6 +207,18 @@ var _lc_swap_ease: bool = false            # ... a held flip swapped in the one 
 var panels_dropped: int = 0              # panel requests refused: the ration, a stronger panel running, no free band
 var panel_log: Array = []                # [match time, kind, slot] of each panel started
 var _pn: Dictionary = {}                 # the running panel: kind, slot, prio, dur, t, band
+var partner_inset: bool = CamPlaces.piece("partnerInset")   # the partner inset (rulings-2026-12-20 §8; data/camera/swing.json pieces, off on main)
+var inset_mode: String = "all"           # the player's setting: "all", "big" (no show-offs), "stakes" or "off" (UI's)
+var net_moments: Array = []              # online and on LAN: this frame's confirmed records (host.net_moments(), handed in by the host; §8's confirmed tick)
+var inset_cues: Array = []              # this tick's [kind, partner_slot] for the host's AudioCues.partner_inset(S, kind, partner_slot) (and UI's caption)
+var inset_cuts: int = 0                 # partner insets taken off at once as the last resort (a fighter of your fight about to be under one)
+var inset_log: Array = []                # [match time, moment, kind of the table's row, score] of each inset opened (the tests and QA)
+var _pi_last: Dictionary = {}            # the last inset's time by moment, and "any" for the last non-stakes one
+var _pi_pend: Dictionary = {}            # an inset that passed this tick, to open next tick if the frame drawn since agrees
+var _pi_wait: Dictionary = {}            # a stakes moment waiting for your own big moment to end: {row, score, point, body, until}
+var _pi_cond: String = ""                # the running stakes inset's row, held while it lasts
+var _pi_stage: Array = [0, 0]            # each seat's last stage (its last stand: DirHorde.stage 3)
+var _pi_clash: bool = false              # the partner was in a beam struggle last tick
 var _pn_earned_t: float = -1.0e9
 var _derived_beams_t: float = -1.0e9      # when a swat or split cue last came: the new beams of that tick are not signatures
 var _sig_attack_t: Array = [-1.0e9, -1.0e9]   # when each fighter last asked for a signature
@@ -1065,6 +1077,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 		_peak_tick(S)
 	_update_solo(S)
 	_update_panel(S)
+	_pi_tick(S, events)
 	_update_intro(S)
 	if follow_through:
 		_ft_tick(S)
@@ -2607,6 +2620,8 @@ func _panel_request(S: SimState, kind: String, slot: int) -> void:
 	if bool(k["earned"]) and time - _pn_earned_t < CamParams.PANEL_EARNED_GAP:
 		panels_dropped += 1
 		return
+	if not _pn.is_empty() and String(_pn["kind"]) == "partner":
+		_pn = {}   # (the partner inset: your own strip comes first; it shuts at once, as the strip's replace does)
 	var held: bool = _lc_on() and not bool(k["earned"]) and not _pn.is_empty() and float(_pn["t"]) >= float(CamParams.PANEL_KINDS[String(_pn["kind"])]["dur"])
 	if not _pn.is_empty() and int(k["prio"]) <= int(_pn["prio"]) and not held:   # (reduced-layout-calm: a peak replaces a strip only held open)
 		panels_dropped += 1
@@ -2627,6 +2642,259 @@ func _panel_request(S: SimState, kind: String, slot: int) -> void:
 		_pn_earned_t = time
 	panels += 1
 	panel_log.append([time, kind, slot])
+
+
+## The partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): in a network match (net_seat), the partner's big
+## moments in the strip, as its `partner` kind. Each moment is a row of the table (CamParams.PINSET_*): stakes (always), awesome (3 or more),
+## show-off (1 or 2); the waits between them; held back while the moment is in your picture, while you are in your own big moment, or with no
+## band free of your fight; held as long as its row says, and ended early by the same three. Online and on LAN the moments are the host's
+## confirmed records (net_moments); off the network the inset never opens (local split play shows the partner's half). Reads the sim, never writes it.
+func _pi_tick(S: SimState, events: Array) -> void:
+	inset_cues.clear()
+	if not partner_inset or net_seat < 0 or net_seat > 1 or not _horde or inset_mode == "off":
+		return
+	var me = S.fighters[net_seat]
+	var p: int = 1 - net_seat
+	if p >= S.fighters.size() or S.fighters[p].out:
+		return
+	var P = S.fighters[p]
+	# the running inset: held, or ended early
+	if not _pn.is_empty() and String(_pn["kind"]) == "partner":
+		var t: float = float(_pn["t"])
+		var close: float = CamParams.PANEL_CLOSE_REDUCED if flash_reduced else CamParams.PANEL_CLOSE
+		var why: String = "busy" if _pi_busy(S, me) else ("seen" if _pi_seen(S, P, _pn["point"]) else ("band" if _pi_band_taken(S, me, int(_pn["band"]), int(_pn["side"])) else ""))
+		var stop: bool = why != ""
+		if stop and not _pn.has("why"):
+			_pn["why"] = why
+		if _pi_cond != "" and t >= CamParams.PINSET_STAKES_MIN and not _pi_holds(S, P, _pi_cond):
+			stop = true
+		if stop and not bool(_pn.get("closing", false)):
+			_pn["closing"] = true   # (ended: it shuts by the wipe from here, and nothing holds it open again)
+			_pn["dur"] = minf(float(_pn["dur"]), t + close)
+		elif _pi_cond != "" and not bool(_pn.get("closing", false)) and _pi_holds(S, P, _pi_cond) and t + close < CamParams.PINSET_STAKES_MAX:
+			_pn["dur"] = maxf(float(_pn["dur"]), minf(t + close + DT, CamParams.PINSET_STAKES_MAX))   # (stakes: as long as it lasts)
+		if _pi_band_taken(S, me, int(_pn["band"]), int(_pn["side"]), false, 2.0 * DT, 0.0):
+			_pn = {}   # (the last resort: a fighter of your fight would be under it within two ticks, its wipe or not: it goes at once, hard-edged, as the strip's replace does; never over a fighter, §8)
+			inset_cuts += 1
+			return
+	# an inset that passed last tick opens now, if it still passes on the frame drawn since (the moment's own tick): never on a moment that
+	# came into your picture, nor onto a band a fighter just entered
+	if not _pi_pend.is_empty():
+		var pd: Dictionary = _pi_pend
+		_pi_pend = {}
+		var pb: Array = pd["best"]
+		if (_pn.is_empty() or bool(pd["running"])) and not _pi_busy(S, me) and not _pi_seen(S, P, pb[3]) and not _pi_band_taken(S, me, int(pd["band"]), int(pd["side"]), true):
+			_pi_open(pb, String(pd["kind"]), int(pd["band"]), int(pd["side"]), bool(pd["running"]), p)
+		elif String(pd["kind"]) == "stakes":
+			_pi_wait_for(pb)
+	# this tick's moments of the partner's: [row, kind, score, point, body]
+	var got: Array = _pi_read(S, P, p, events)
+	for g in got:   # (every stakes moment's cue and caption, inset or not, unless it's in your own picture: §8, UI's and Audio's)
+		if String(g[1]) == "stakes" and not _pi_seen(S, P, g[3]):
+			inset_cues.append(["stakes", p])
+	if not _pi_wait.is_empty():
+		if time > float(_pi_wait["until"]):
+			_pi_wait = {}
+		else:
+			got.append([_pi_wait["row"], "stakes", 9, _pi_wait["point"], P])
+	var best: Array = []
+	for g in got:
+		if best.is_empty() or int(g[2]) > int(best[2]):
+			best = g
+	if best.is_empty():
+		return
+	var kind: String = String(best[1])
+	if (inset_mode == "stakes" and kind != "stakes") or (inset_mode == "big" and kind == "show-off"):
+		return
+	# a higher row within half a second replaces the running one (the same inset: its open is not replayed)
+	var running: bool = not _pn.is_empty() and String(_pn["kind"]) == "partner"
+	if running:
+		if int(best[2]) <= int(_pn["score"]) or float(_pn["t"]) > CamParams.PINSET_PICK or bool(_pn.get("closing", false)):
+			return
+	elif not _pn.is_empty():
+		if kind == "stakes":
+			_pi_wait_for(best)
+		return   # (your own strip is open: your moment)
+	if not running and not _pi_waits_ok(kind):
+		return
+	if _pi_busy(S, me):
+		if kind == "stakes":
+			_pi_wait_for(best)
+		return
+	if _pi_seen(S, P, best[3]):
+		return
+	var side: int = 1 if SimWrap.sdx(float(me.x), float(P.x)) >= 0.0 else -1
+	var band: int = -1
+	for b in [0, 1]:
+		if b == 0 and not _top_band_fits():
+			continue
+		if not _pi_band_taken(S, me, b, side, true):
+			band = b
+			break
+	if band < 0:
+		if kind == "stakes":
+			_pi_wait_for(best)
+		return
+	if not _pi_pend.is_empty() and int(_pi_pend["best"][2]) >= int(best[2]):
+		return
+	_pi_pend = {"best": best, "kind": kind, "band": band, "side": side, "running": running}   # (it opens next tick, once the frame drawn now agrees)
+
+
+func _pi_open(best: Array, kind: String, band: int, side: int, running: bool, p: int) -> void:
+	var dur: float = CamParams.PINSET_SHOWOFF if kind == "show-off" else (CamParams.PINSET_AWESOME if kind == "awesome" else (CamParams.PINSET_KO if String(best[0]) == "ko" else CamParams.PINSET_STAKES_MIN))
+	_pn = {"kind": "partner", "slot": p, "prio": 0, "dur": dur, "t": float(_pn["t"]) if running else 0.0, "band": band, "side": side, "body": best[4],
+		"point": best[3], "moment": kind, "partner": p, "score": int(best[2]), "row": String(best[0])}
+	_pi_cond = String(best[0]) if kind == "stakes" and String(best[0]) != "ko" else ""
+	_pi_wait = {}
+	if not running:
+		_pi_last[kind] = time
+		if kind != "stakes":
+			_pi_last["any"] = time
+		if kind == "awesome":
+			inset_cues.append(["awesome", p])   # (an awesome moment's cue only when its inset opens)
+		inset_log.append([time, kind, String(best[0]), int(best[2])])
+
+
+## The partner's moments this tick, from the confirmed records online and on LAN (net_moments), else this tick's events and state.
+func _pi_read(S: SimState, P, p: int, events: Array) -> Array:
+	var out: Array = []
+	var cues: Array = []
+	if not net_moments.is_empty():
+		for rec in net_moments:
+			for c in rec.get("cues", []):
+				cues.append(c)
+	else:
+		cues = events
+	var at = null   # (a row about the partner themself: its point is where they are, read when it's asked; a struggle has its own point)
+	for ev in cues:
+		var ty: String = String(_ef(ev, "type", ""))
+		var kd: String = String(_ef(ev, "kind", ""))
+		var actor: int = int(_ef(ev, "actor", -1))
+		if ty == "cue" and kd == "horde_down" and actor == p:
+			out.append(["ko", "stakes", 9, at, P])
+		elif ty == "tier_up" and actor == p:
+			out.append(["transform", "awesome", CamParams.PINSET_SCORE_TRANSFORM, at, P])
+		elif ty == "cue" and kd == "horde_wind" and String(_ef(ev, "text", "")) == String(P.keys) and float(P.hp) < CamParams.PINSET_LOW * float(P.maxhp):
+			out.append(["low", "stakes", 9, at, P])
+		elif ty == "cue" and kd == "horde_slam" and int(_ef(ev, "attacker", -1)) == p and actor >= 0 and actor < S.fighters.size():
+			var B = S.fighters[actor]
+			var sends: int = int(B.jug.sends) if B.jug != null else 0
+			if sends >= CamParams.PINSET_JUGGLE_SENDS:
+				out.append(["slam_juggle", "awesome", CamParams.PINSET_SCORE_SLAM_JUGGLE, at, P])
+			else:
+				out.append(["slam", "show-off", CamParams.PINSET_SCORE_SLAM, at, P])
+	# state: the partner's last stand begins, and a beam struggle of theirs begins
+	var st: int = DirHorde.stage(P)
+	if st >= 3 and int(_pi_stage[p]) < 3:
+		out.append(["last_stand", "stakes", 9, at, P])
+	_pi_stage[p] = st
+	var cl = S.game.clash
+	var in_clash: bool = cl != null and (cl.A == P or cl.D == P)
+	if in_clash and not _pi_clash:
+		var mx: float = float(P.x)
+		if cl.A != null and cl.D != null and float(cl.mid) >= 0.0:
+			mx = SimWrap.wrap(float(cl.A.x) + SimWrap.sdx(float(cl.A.x), float(cl.D.x)) * float(cl.mid))
+		out.append(["clash", "stakes", 9, Vector2(mx, float(P.y)), P])
+	_pi_clash = in_clash
+	return out
+
+
+## Whether a stakes row still holds: the struggle, the last stand, the partner low with a blow winding up at them.
+func _pi_holds(S: SimState, P, row: String) -> bool:
+	match row:
+		"clash":
+			return S.game.clash != null and (S.game.clash.A == P or S.game.clash.D == P)
+		"last_stand":
+			return DirHorde.stage(P) >= 3 and not P.out
+		"low":
+			return float(P.hp) < CamParams.PINSET_LOW * float(P.maxhp) and not P.out
+	return false
+
+
+func _pi_wait_for(best: Array) -> void:
+	if _pi_wait.is_empty():
+		_pi_wait = {"row": best[0], "point": best[3], "until": time + CamParams.PINSET_STAKES_WAIT}
+
+
+## The waits: stakes 6 s apart (ignoring every other wait); awesome 20 s after an awesome; show-off 10 s after a show-off or awesome; any two
+## non-stakes 4 s apart.
+func _pi_waits_ok(kind: String) -> bool:
+	var last = func(k: String) -> float: return float(_pi_last.get(k, -1.0e9))
+	if kind == "stakes":
+		return time - last.call("stakes") >= CamParams.PINSET_GAP_STAKES
+	if time - last.call("any") < CamParams.PINSET_GAP_ANY:
+		return false
+	if kind == "awesome":
+		return time - last.call("awesome") >= CamParams.PINSET_GAP_AWESOME
+	return time - maxf(last.call("show-off"), last.call("awesome")) >= CamParams.PINSET_GAP_SHOWOFF
+
+
+## You're in your own big moment: your beam struggle, a cinematic, your last stand, or your own strip open.
+func _pi_busy(S: SimState, me) -> bool:
+	var cl = S.game.clash
+	if cl != null and (cl.A == me or cl.D == me):
+		return true
+	if solo_kind != "" or _pk_mix > 0.0 or intro_active or fold_active:
+		return true
+	if DirHorde.stage(me) >= 3:
+		return true
+	return not _pn.is_empty() and String(_pn["kind"]) != "partner"
+
+
+## The moment is in your picture: the partner and its point both on your screen.
+func _pi_seen(S: SimState, P, point) -> bool:
+	if _cur == null:
+		return false
+	var q: Vector2 = Vector2(float(P.x), float(P.y)) if point == null else point
+	var near := Rect2(Vector2.ZERO, Vector2(vw, vh)).grow(CamParams.PINSET_SEEN_EDGE * vw)   # (coming onto your screen counts as in it)
+	for pane in range(2):
+		if not _cur.shows(pane):
+			continue
+		for ahead in [0.0, CamParams.PINSET_SEEN_AHEAD]:
+			var dx: float = float(P.vx) * ahead
+			var dy: float = float(P.vy) * ahead
+			if near.has_point(DrawnPlace.at(_cur, pane, SimWrap.wrap(float(P.x) + dx), float(P.y) + dy, float(P.z), CamParams.CHEST)) and near.has_point(DrawnPlace.at(_cur, pane, SimWrap.wrap(q.x + dx), q.y + dy, float(P.z), CamParams.CHEST)):
+				return true
+	return false
+
+
+## The strip's rect for the partner: its band, at the end nearer the partner (side 1 the right).
+func _pi_rect(band: int, side: int) -> Rect2:
+	var r: Rect2 = _panel_rect(band)
+	var m: float = CamParams.PINSET_EDGE * vw
+	r.position.x = (vw - r.size.x - m) if side > 0 else m
+	return r
+
+
+## A fighter of your fight in the band: you, your enemy (any pack body within your lunge's reach) on your screen, head to feet.
+func _pi_band_taken(S: SimState, me, band: int, side: int, ahead_open: bool = false, ahead_now: float = -1.0, clear: float = -1.0) -> bool:
+	if _cur == null:
+		return false
+	var r: Rect2 = _pi_rect(band, side).grow((CamParams.PINSET_CLEAR if clear < 0.0 else clear) * vh)
+	var reach: float = DirHorde.lungeReach(S)
+	var la: float = maxf(CamParams.PINSET_SHUT_AHEAD, (CamParams.PANEL_CLOSE_REDUCED if flash_reduced else CamParams.PANEL_CLOSE) + 2.0 * DT)   # (and where each will be soon: it starts shutting before one gets there)
+	if ahead_open:
+		la = CamParams.PINSET_OPEN_AHEAD
+	if ahead_now >= 0.0:
+		la = ahead_now   # (to open: clear for this long ahead, so it never opens only to shut at once)
+	for k in range(S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or (k < SimHorde.seats and k != net_seat):
+			continue
+		if k >= SimHorde.seats and DirBands.dist(me, f) > reach:
+			continue
+		for pane in range(2):
+			if not _cur.shows(pane):
+				continue
+			for ahead in [0.0, la]:
+				var fx: float = SimWrap.wrap(float(f.x) + float(f.vx) * ahead)
+				var fy: float = float(f.y) + float(f.vy) * ahead
+				var feet: Vector2 = _cur.screen_pos(pane, fx, fy, float(f.z))
+				var head: Vector2 = _cur.screen_pos(pane, fx, fy + CamParams.BODY_H, float(f.z))
+				var fh: float = absf(feet.y - head.y)
+				if Rect2(feet.x - fh * 0.4, minf(head.y, feet.y), fh * 0.8, fh).intersects(r):
+					return true
+	return false
 
 
 func _update_panel(S: SimState) -> void:
@@ -2699,8 +2967,10 @@ func _panel_frame(S: SimState) -> Dictionary:
 		open = smoothstep(0.0, t_open, t) * (1.0 - smoothstep(dur - t_close, dur, t))
 	var slot: int = int(_pn["slot"])
 	var rect: Rect2 = _panel_rect(int(_pn["band"]))
+	if _pn.has("side"):
+		rect = _pi_rect(int(_pn["band"]), int(_pn["side"]))
 	var ph: float = rect.size.y
-	var f = _F[slot]
+	var f = _pn["body"] if _pn.has("body") else _F[slot]
 	var z: float = CamParams.PANEL_FILL * ph / CamParams.PANEL_BODY
 	if not still:
 		z *= 1.0 + CamParams.PANEL_PUSH * clampf(t / dur, 0.0, 1.0)
@@ -2723,8 +2993,11 @@ func _panel_frame(S: SimState) -> Dictionary:
 			"cam_y": clampf((float(_pn["cy"]) + CamParams.PANEL_FOCUS) - (ph * CamParams.PLANE_Y - ph * 0.5) / zp, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP),
 			"cam_z": zp,
 		}
+	if String(_pn["kind"]) == "partner":
+		still = still or flash_reduced   # (the partner inset under Reduce flashing: a still, §8)
 	return {
 		"kind": _pn["kind"], "slot": slot, "open": open, "still": still, "band": int(_pn["band"]),
+		"moment": String(_pn.get("moment", "")), "partner_slot": int(_pn.get("partner", -1)), "end": int(_pn.get("side", 0)), "up_hold": false,
 		"rect": rect, "slant": (1.0 if slot == 0 else -1.0) * ph * CamParams.PANEL_SLANT,
 		"size": Vector2i(int(ceil(rect.size.x)), int(ceil(ph))),
 		"cam_x": SimWrap.wrap(f.x - (fx - 0.5) * rect.size.x / z),

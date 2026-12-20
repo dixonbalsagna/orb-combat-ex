@@ -1,0 +1,14 @@
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index a006f29..4b0521b 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -28,7 +28,8 @@
+         "flightReveal": { "type": "boolean" },
+         "calmSweep": { "type": "boolean" },
+         "heightTilt": { "type": "boolean" },
+-        "layoutCalmNormal": { "type": "boolean" }
++        "layoutCalmNormal": { "type": "boolean" },
++        "partnerInset": { "type": "boolean" }
+       }
+     },
+     "flatMode": { "enum": ["", "wide", "hold"] },

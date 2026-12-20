@@ -23,6 +23,8 @@
     "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height",
     "heightTilt": false,
     "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.80 of the height, at most 22.5 degrees (Orb's picks, playtest of 2026-12-19), eased; Orb's dev-key dials set the horizon (Ctrl+F5) and the cap (Ctrl+F4)",
+    "partnerInset": false,
+    "_partnerInset": "off on main; the partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): online and on LAN, your partner's big moments in the strip, the camera's scoring, holding back, hold and shot",
     "layoutCalmNormal": false,
     "_layoutCalmNormal": "off on main; layout-calm-normal (docs/camera/pending/layout-calm-normal): in a Pile-On with Reduce flashing off, the layout changes at most once a second too, as reducedLayoutCalm does with it on (it acts only where reducedLayoutCalm is on); never in a one-on-one"
   },

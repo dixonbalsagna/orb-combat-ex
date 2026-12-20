@@ -28,7 +28,8 @@
         "flightReveal": { "type": "boolean" },
         "calmSweep": { "type": "boolean" },
         "heightTilt": { "type": "boolean" },
-        "layoutCalmNormal": { "type": "boolean" }
+        "layoutCalmNormal": { "type": "boolean" },
+        "partnerInset": { "type": "boolean" }
       }
     },
     "flatMode": { "enum": ["", "wide", "hold"] },

@@ -763,6 +763,30 @@ const DOUBLE_MAIN_RULES: float = 0.8     # the main view's rules (no push, the p
 const DOUBLE_SLIDE_SPAN: float = 1000.0  # the pull-back holds both slides: 6 body heights each way is 900 units, and some room
 const DOUBLE_PANEL_PUSH: float = 0.03    # the close-up pushes 3% inside its own frame
 
+# --- the partner inset (Game Design's rulings-2026-12-20 §8; split_rig _pi_tick; first values, Camera's to tune with QA's rate) ---
+const PINSET_SCORE_TRANSFORM: int = 5    # awesome: a transformation
+const PINSET_SCORE_SLAM_JUGGLE: int = 3  # awesome: a slam that ends a juggle of PINSET_JUGGLE_SENDS or more catches
+const PINSET_SCORE_SLAM: int = 2         # show-off: any other slam
+const PINSET_JUGGLE_SENDS: int = 5
+const PINSET_LOW: float = 0.2            # stakes: under this share of the body, with a blow winding up at them
+const PINSET_PICK: float = 0.5           # two moments within this (s): the higher one plays
+const PINSET_GAP_STAKES: float = 6.0     # stakes at least this far apart (s), ignoring every other wait
+const PINSET_GAP_AWESOME: float = 20.0   # an awesome inset at least this long after an awesome one
+const PINSET_GAP_SHOWOFF: float = 10.0   # a show-off at least this long after a show-off or an awesome one
+const PINSET_GAP_ANY: float = 4.0        # any two insets other than stakes at least this far apart
+const PINSET_SHOWOFF: float = 1.5        # held: a show-off
+const PINSET_AWESOME: float = 2.0        # ... an awesome moment
+const PINSET_KO: float = 1.4             # ... a knock-out (the strip's own)
+const PINSET_STAKES_MIN: float = 1.5     # ... a stakes moment as long as it lasts, from this ...
+const PINSET_STAKES_MAX: float = 5.0     # ... to this
+const PINSET_STAKES_WAIT: float = 1.0    # a stakes moment waits up to this for your own big moment to end, then drops
+const PINSET_CLEAR: float = 0.06         # the strip keeps this far (of the height) from a fighter of your fight, judged where each is now and as a wipe shut would end
+const PINSET_SEEN_EDGE: float = 0.05     # the moment counts as in your picture within this much (of the width) outside your screen's edge: coming onto it
+const PINSET_OPEN_AHEAD: float = 0.4    # it opens only on a band that stays clear this long ahead, as each fighter of your fight moves (s): never open only to shut
+const PINSET_SEEN_AHEAD: float = 0.1    # ... and the moment counts as in your picture if it will be this soon (a partner dashing onto your screen)
+const PINSET_SHUT_AHEAD: float = 0.3    # an open inset starts its wipe shut when a fighter of your fight will be in its band this soon (s)
+const PINSET_EDGE: float = 0.02          # the strip at the end nearer the partner: this far in from the screen's edge (of the width)
+
 # --- the winner in the wreckage (rule-of-cool.md row 8) ---
 const FOCUS_EASE: float = 0.2          # 2v2: a finished fight's winner's framing turns to his focus across over this (Game Design: about 12 ticks)
 const ACROSS_LEAD: float = 0.12        # ... leading toward it by this share of the width

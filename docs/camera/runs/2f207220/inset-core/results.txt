@@ -1,0 +1,20 @@
+inset-core, Camera, 2026-12-20. Scratch tree: 3c312152b in Orb's state plus the patch (the camera files and data unchanged to c908b7409, where both patches apply).
+
+READ (render/camera/tests/partner_inset_read.gd; two seats on horde_check's T41 pad, juggle on, seeds 1 to 8 x 3600 ticks (8 minutes), Reduce flashing on, partnerInset on; two rigs as two PCs and one as local split play)
+  normal (seats topped up above a fifth)
+    player one (net_seat 0):  insets a minute 0.63 (stakes 0, awesome 0, show-off 0.63); 0.3 s of inset a minute; inside waits 0; strip over a fighter 0 ticks; opened on a moment in their picture 0; opened while busy 0
+    player two (net_seat 1):  insets a minute 0.75 (stakes 0, awesome 0, show-off 0.75); 0.2 s a minute; inside waits 0; over a fighter 0; in picture 0; busy 0
+    local split play:         insets 0
+  --hurt (player two brought to a tenth every 15 s, so the stakes rows happen)
+    player one:  insets a minute 1.63 (stakes 1.25, awesome 0, show-off 0.38); 0.7 s a minute; inside waits 0; strip over a fighter 0 ticks; in picture 0; busy 0; taken off at once (the last resort) 2
+    player two:  insets a minute 0.75 (show-off 0.75); waits 0; over a fighter 0; in picture 0; busy 0
+    local split play: insets 0
+  The rate is low against §8's 2 to 4 a minute: only slams score as show-offs until Encounter's cues for charged blows and heavy breaks land.
+  The read's own history (8 seeds, --hurt): a strip over a fighter 838 ticks (a stakes hold re-opened its own shut) -> 14 (shut made final) -> 5 (one-tick confirm, the partner's own point) -> 3 (shut look-ahead 0.3 s) -> 0 (the last resort: a fighter about to be under a strip already shutting takes it off at once; used twice). Tried and dropped: counting the partner as seen within 25% of the screen edge (0 ticks, but stakes insets 1.25 -> 0 a minute); looking 0.3 s ahead for the partner arriving (no change: the picture moves them in).
+
+CHECKS (with the patch)
+  main's state   pile_calm_check     84 checks passed
+  main's state   split_vision_check  1303 checks passed
+  Orb's state    pile_calm_check     84 checks passed
+  Data job (a git copy, the new read intent-to-add): validate.js --self-test passes; validate.js 365 files, 0 errors; check-scripts-table 0 unreviewed.
+  With partnerInset off (main and Orb's state today) _pi_tick returns at its first line, and the strip's other kinds run as before.
