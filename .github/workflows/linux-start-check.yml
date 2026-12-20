@@ -1,0 +1,154 @@
+# Does the friend's Linux program start where it must? (Tools, 2026-12-20; docs/tools/friend-linux-plan.md section 2; docs/tools/linux-start-check.md.) By hand only (workflow_dispatch), never on push.
+# It exports the Linux program of a commit on main in the friend's state, prints the glibc version the program needs, and starts it HEADLESS (no window, no key, no frame) in three places that stand in for the tester's:
+#   - an AlmaLinux 8 container and an Ubuntu 20.04 container (glibc 2.28 and 2.31: the oldest the Godot template supports): the program must print the project's own match hash;
+#   - the official nixos/nix container, which has NO standard loader (as NixOS has none): the stock program must FAIL to start there (the control), and then start and print the same hash under steam-run-free (the README's
+#     one line), both through the flake line and through nix-shell with a named channel.
+# It proves the loader and the library search only. It does not prove graphics, sound, Wayland, a GPU's driver path or the tester's own NixOS settings: those need one real start on NixOS. Numbers only: nothing is
+# uploaded, no port is opened or published, no picture is made. Hosted runner only.
+name: Linux start check (glibc 2.28 and NixOS containers; numbers only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, branch or tag to check (empty: the commit this workflow was started on); it must be on main'
+        required: false
+        default: ''
+      frames:
+        description: 'Frames of the bench match, 60 a second'
+        required: false
+        default: '2400'
+      channel:
+        description: 'The nixpkgs channel the nix-shell line names (nixos-unstable, or nixos-25.05 and so on)'
+        required: false
+        default: 'nixos-unstable'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
+
+jobs:
+  start:
+    name: The Linux program, started headless in old-glibc and NixOS-like containers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      FRAMES: ${{ inputs.frames }}
+      CHANNEL: ${{ inputs.channel }}
+    steps:
+      - name: The clock (for the minutes this run used)
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Prove the runner is GitHub-hosted, and the inputs are plain
+        run: |
+          echo "runner environment: ${RUNNER_ENVIRONMENT:-none}; image ${ImageOS:-none} ${ImageVersion:-none}; kernel $(uname -r)"
+          test "${RUNNER_ENVIRONMENT}" = "github-hosted"
+          printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
+          printf '%s\n' "${CHANNEL}" | grep -Eq '^(nixos-unstable|nixos-[0-9]{2}\.[0-9]{2})$'
+      - name: Refuse a commit that is not on main (RL-262)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
+          echo "the commit ${sha} against main: ${st}"
+          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is checked (the compare says '${st}')"; exit 1; fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+        with:
+          linux-templates: 'true'
+      - name: The friend's state of this checkout only (list, lock, testers' menu, no music), then what the friend build adds
+        run: |
+          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+          node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
+          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Write build_info.json
+        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: Export the Linux preset (release, Compatibility, x86_64, pack embedded)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/export/linux" "${RUNNER_TEMP}/out"
+          "$GODOT" --headless --path . --export-release "Linux" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          chmod +x "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          ls -l "${RUNNER_TEMP}/export/linux"
+          sha256sum "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64" | tee "${RUNNER_TEMP}/out/program.sha256"
+      - name: Read the friend's state back from the built program, and its pack file-list hash
+        run: |
+          exe="${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          node tools/friend-state.mjs read "${exe}" | tee "${RUNNER_TEMP}/out/state.txt"
+          node tools/first-run/friend-program-read.mjs packhash "${exe}" | tee "${RUNNER_TEMP}/out/packhash.txt"
+      - name: The glibc the program needs, and the libraries it asks the loader for
+        run: |
+          exe="${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          highest=$(objdump -T "${exe}" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+          echo "the highest glibc version the program needs: ${highest}" | tee "${RUNNER_TEMP}/out/glibc.txt"
+          echo "the loader it names: $(readelf -l "${exe}" | sed -n 's/.*Requesting program interpreter: \(.*\)\]/\1/p')" | tee -a "${RUNNER_TEMP}/out/glibc.txt"
+          echo "libraries it asks for at start (NEEDED): $(readelf -d "${exe}" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')" | tee -a "${RUNNER_TEMP}/out/glibc.txt"
+          # the floor the plan measured on the template is 2.28: anything above it is a finding
+          test "$(printf '%s\n' "${highest}" "GLIBC_2.28" | sort -V | tail -n 1)" = "GLIBC_2.28"
+      - name: The project's bench (the reference hash), and the exported program's on this runner
+        run: |
+          out=$("$GODOT" --headless --path . --fixed-fps 60 -- --seed=4 --frames="${FRAMES}" --bench 2>&1)
+          echo "project: $(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')" | tee "${RUNNER_TEMP}/out/hashes.txt"
+          cd "${RUNNER_TEMP}/export/linux"
+          out=$(./orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="${FRAMES}" --bench 2>&1)
+          echo "host:    $(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')" | tee -a "${RUNNER_TEMP}/out/hashes.txt"
+          p=$(sed -n 's/^project: //p' "${RUNNER_TEMP}/out/hashes.txt"); h=$(sed -n 's/^host:    //p' "${RUNNER_TEMP}/out/hashes.txt")
+          test -n "${p}" && test "${p}" = "${h}"
+          echo "REFERENCE=${p}" >> "$GITHUB_ENV"
+      - name: Old glibc, started in an AlmaLinux 8 container and an Ubuntu 20.04 container (headless; the same match hash)
+        run: |
+          for image in almalinux:8 ubuntu:20.04; do
+            docker pull -q "${image}" > /dev/null
+            echo "== ${image} ($(docker image inspect --format '{{index .RepoDigests 0}}' "${image}"))" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+            docker run --rm "${image}" sh -c 'ldd --version | head -n 1' | tee -a "${RUNNER_TEMP}/out/containers.txt"
+            out=$(docker run --rm -v "${RUNNER_TEMP}/export/linux:/p:ro" "${image}" /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="${FRAMES}" --bench 2>&1) || { echo "${out}" | tail -n 5; echo "the program did NOT start in ${image}"; exit 1; }
+            got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
+            echo "   ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+            test "${got}" = "${REFERENCE}"
+          done
+      - name: "The control, a container with no standard loader (the official nixos/nix image): the stock program must FAIL to start"
+        run: |
+          docker pull -q nixos/nix > /dev/null
+          echo "== nixos/nix ($(docker image inspect --format '{{index .RepoDigests 0}}' nixos/nix))" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          code=0
+          docker run --rm -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c '/p/orb-combat-ex.x86_64 --headless --version; echo "exit code $?"' 2>&1 | tee -a "${RUNNER_TEMP}/out/containers.txt" || code=$?
+          if grep -q 'exit code 0' "${RUNNER_TEMP}/out/containers.txt"; then echo "FINDING: the stock program STARTED in the nixos/nix container, so the container has a standard loader and the control proves nothing"; exit 1; fi
+          echo "the stock program did not start there, as on NixOS"
+      - name: The fix, steam-run-free from nixpkgs (the flake line of the README), headless; the same match hash
+        run: |
+          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames='"${FRAMES}"' --bench' 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (flake line)"; exit 1; }
+          got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
+          echo "flake line: ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          test "${got}" = "${REFERENCE}"
+      - name: The fix, nix-shell with a named channel (the README's older-channel line, free variant), headless; the same match hash
+        run: |
+          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix-shell --option sandbox false -I nixpkgs=channel:'"${CHANNEL}"' -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames='"${FRAMES}"' --bench"' 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (nix-shell line, ${CHANNEL})"; exit 1; }
+          got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
+          echo "nix-shell line (${CHANNEL}): ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          test "${got}" = "${REFERENCE}"
+      - name: Summary, and the minutes this run used
+        if: always()
+        run: |
+          mins=$(( ( $(date +%s) - JOB_STARTED ) / 60 ))
+          {
+            echo '### Linux start check (numbers only)'
+            echo
+            echo "- commit $(git rev-parse --short HEAD), ${FRAMES} frames of the bench match, the friend's state"
+            echo "- runner: ${RUNNER_ENVIRONMENT:-none}, image ${ImageOS:-none} ${ImageVersion:-none}"
+            echo "- minutes this job used (wall clock, to this step): about ${mins}"
+            echo "- **Not proved here:** graphics, sound, Wayland, a GPU driver path, or the tester's own NixOS settings. One real start on NixOS does that."
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/out/program.sha256" "${RUNNER_TEMP}/out/packhash.txt" "${RUNNER_TEMP}/out/glibc.txt" "${RUNNER_TEMP}/out/hashes.txt" "${RUNNER_TEMP}/out/containers.txt" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

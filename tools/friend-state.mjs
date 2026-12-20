@@ -32,7 +32,7 @@ try {
     const f = friendOf(tree);
     for (const l of applyRows(tree, f.rows)) console.log(l);
     const presets = join(tree, 'export_presets.cfg');
-    writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), ['Windows Desktop', 'macOS']));
+    writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), ['Windows Desktop', 'macOS', 'Linux']));
     enableAstcImport(tree);
     console.log(`the friend's state: ${f.rows.length} switches, Reduce flashing locked, the testers' menu, no music in the export`);
   } else if (cmd === 'read' && arg) {

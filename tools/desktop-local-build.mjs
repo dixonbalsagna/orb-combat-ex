@@ -40,7 +40,7 @@
 // THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
 //   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
 // THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
-//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos) or both from one command (--platform both: a Windows zip and a Mac .tar.gz). Refused while the list's `online` is null.
+//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux: refused until Legal's Linux words are in, docs/tools/friend-linux-plan.md) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
 import { linkTemplates } from './lib/userdata.mjs';
-import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+import { FRIEND_LINUX, WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
@@ -254,7 +254,7 @@ export function testersRefusals({ onMain, approval, typed, today }) {
 }
 
 /** The platforms a --platform value names; null when it names none. Pure. */
-export function platformsOf(v, audience = 'owner') { return v === 'both' ? (audience === 'friend' ? ['windows', 'macos'] : ['windows', 'linux']) : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
+export function platformsOf(v, audience = 'owner') { return v === 'all' && audience === 'friend' ? ['windows', 'macos', 'linux'] : v === 'both' ? (audience === 'friend' ? ['windows', 'macos'] : ['windows', 'linux']) : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
 
 /** The Windows hosts can start a Windows program and a Linux host a Linux one; a Mac neither. Pure. */
 export function canPlay(platform, host) { return (platform === 'windows' && host === 'win32') || (platform === 'linux' && host === 'linux'); }
@@ -295,7 +295,7 @@ function run(cmd, args, { cwd, limitMs = 10 * 60 * 1000, below = false, env } = 
 export function friendRefusals(listText, platforms, licenceTexts) {
   const out = [];
   if (!licenceTexts) out.push(`this commit has no ${WEBRTC_TEXTS}: the friend's copy carries the online add-on's license texts in full (Legal RL-428)`);
-  if (platforms.includes('linux')) out.push('the friend\'s copy is for a Mac or Windows: leave --platform out, or give macos or windows');
+  if (platforms.includes('linux') && !FRIEND_LINUX) out.push('the friend\'s Linux words are not in yet: Legal\'s pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1); make the Windows or Mac copy, or wait for them');
   if (listText === null) { out.push(`this commit has no ${FRIEND_LIST}`); return out; }
   let online = null;
   try { online = JSON.parse(listText).online ?? null; } catch { out.push(`${FRIEND_LIST} in this commit is not JSON`); return out; }
@@ -310,7 +310,7 @@ async function main() {
   const a = process.argv.slice(2);
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
   const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'windows' : 'both'), opt('--audience'));
-  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos'); process.exit(2); }
+  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos (and, for --audience friend, all)'); process.exit(2); }
   const audience = opt('--audience', 'owner');
   if (audience !== 'owner' && audience !== 'testers' && audience !== 'friend') { console.error('desktop-local-build: --audience is owner (the default), testers or friend'); process.exit(2); }
   const friend = audience === 'friend';

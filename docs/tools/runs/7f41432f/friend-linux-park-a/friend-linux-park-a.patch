@@ -1,0 +1,382 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ae6b2308b..705ca5fbf 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -87,6 +87,8 @@ jobs:
+         run: node tools/clips/desktop-record-selftest.mjs
+       - name: 'Friend''s program reading self-test (hosted runner only, keys held to a short list, no frame kept, pack hash: Legal RL-449)'
+         run: node tools/first-run/friend-program-read-selftest.mjs
++      - name: 'Linux start check self-test (hosted runner only, nothing opened or uploaded, the glibc floor, the control that must fail, one match hash: docs/tools/linux-start-check.md)'
++        run: node tools/first-run/linux-start-check-selftest.mjs
+       # The sim must use its own math, random numbers and clock, never the engine's (docs/tools/determinism-lint.md): a bare sin, cos, atan2, PI, TAU, randf or clock under sim/ fails the job.
+       - name: Determinism lint self-test
+         run: node tools/lint-determinism-selftest.mjs
+diff --git a/.github/workflows/linux-start-check.yml b/.github/workflows/linux-start-check.yml
+new file mode 100644
+index 000000000..f7143bd61
+--- /dev/null
++++ b/.github/workflows/linux-start-check.yml
+@@ -0,0 +1,154 @@
++# Does the friend's Linux program start where it must? (Tools, 2026-12-20; docs/tools/friend-linux-plan.md section 2; docs/tools/linux-start-check.md.) By hand only (workflow_dispatch), never on push.
++# It exports the Linux program of a commit on main in the friend's state, prints the glibc version the program needs, and starts it HEADLESS (no window, no key, no frame) in three places that stand in for the tester's:
++#   - an AlmaLinux 8 container and an Ubuntu 20.04 container (glibc 2.28 and 2.31: the oldest the Godot template supports): the program must print the project's own match hash;
++#   - the official nixos/nix container, which has NO standard loader (as NixOS has none): the stock program must FAIL to start there (the control), and then start and print the same hash under steam-run-free (the README's
++#     one line), both through the flake line and through nix-shell with a named channel.
++# It proves the loader and the library search only. It does not prove graphics, sound, Wayland, a GPU's driver path or the tester's own NixOS settings: those need one real start on NixOS. Numbers only: nothing is
++# uploaded, no port is opened or published, no picture is made. Hosted runner only.
++name: Linux start check (glibc 2.28 and NixOS containers; numbers only)
++
++on:
++  workflow_dispatch:
++    inputs:
++      ref:
++        description: 'Commit, branch or tag to check (empty: the commit this workflow was started on); it must be on main'
++        required: false
++        default: ''
++      frames:
++        description: 'Frames of the bench match, 60 a second'
++        required: false
++        default: '2400'
++      channel:
++        description: 'The nixpkgs channel the nix-shell line names (nixos-unstable, or nixos-25.05 and so on)'
++        required: false
++        default: 'nixos-unstable'
++
++permissions:
++  contents: read
++
++defaults:
++  run:
++    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
++
++jobs:
++  start:
++    name: The Linux program, started headless in old-glibc and NixOS-like containers
++    runs-on: ubuntu-24.04
++    timeout-minutes: 75
++    env:
++      FRAMES: ${{ inputs.frames }}
++      CHANNEL: ${{ inputs.channel }}
++    steps:
++      - name: The clock (for the minutes this run used)
++        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ inputs.ref }}
++          persist-credentials: false
++      - name: Prove the runner is GitHub-hosted, and the inputs are plain
++        run: |
++          echo "runner environment: ${RUNNER_ENVIRONMENT:-none}; image ${ImageOS:-none} ${ImageVersion:-none}; kernel $(uname -r)"
++          test "${RUNNER_ENVIRONMENT}" = "github-hosted"
++          printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
++          printf '%s\n' "${CHANNEL}" | grep -Eq '^(nixos-unstable|nixos-[0-9]{2}\.[0-9]{2})$'
++      - name: Refuse a commit that is not on main (RL-262)
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          sha=$(git rev-parse HEAD)
++          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
++          echo "the commit ${sha} against main: ${st}"
++          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is checked (the compare says '${st}')"; exit 1; fi
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++        with:
++          linux-templates: 'true'
++      - name: The friend's state of this checkout only (list, lock, testers' menu, no music), then what the friend build adds
++        run: |
++          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
++          node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
++          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: Write build_info.json
++        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
++      - name: Export the Linux preset (release, Compatibility, x86_64, pack embedded)
++        run: |
++          mkdir -p "${RUNNER_TEMP}/export/linux" "${RUNNER_TEMP}/out"
++          "$GODOT" --headless --path . --export-release "Linux" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
++          chmod +x "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
++          ls -l "${RUNNER_TEMP}/export/linux"
++          sha256sum "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64" | tee "${RUNNER_TEMP}/out/program.sha256"
++      - name: Read the friend's state back from the built program, and its pack file-list hash
++        run: |
++          exe="${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
++          node tools/friend-state.mjs read "${exe}" | tee "${RUNNER_TEMP}/out/state.txt"
++          node tools/first-run/friend-program-read.mjs packhash "${exe}" | tee "${RUNNER_TEMP}/out/packhash.txt"
++      - name: The glibc the program needs, and the libraries it asks the loader for
++        run: |
++          exe="${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
++          highest=$(objdump -T "${exe}" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
++          echo "the highest glibc version the program needs: ${highest}" | tee "${RUNNER_TEMP}/out/glibc.txt"
++          echo "the loader it names: $(readelf -l "${exe}" | sed -n 's/.*Requesting program interpreter: \(.*\)\]/\1/p')" | tee -a "${RUNNER_TEMP}/out/glibc.txt"
++          echo "libraries it asks for at start (NEEDED): $(readelf -d "${exe}" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')" | tee -a "${RUNNER_TEMP}/out/glibc.txt"
++          # the floor the plan measured on the template is 2.28: anything above it is a finding
++          test "$(printf '%s\n' "${highest}" "GLIBC_2.28" | sort -V | tail -n 1)" = "GLIBC_2.28"
++      - name: The project's bench (the reference hash), and the exported program's on this runner
++        run: |
++          out=$("$GODOT" --headless --path . --fixed-fps 60 -- --seed=4 --frames="${FRAMES}" --bench 2>&1)
++          echo "project: $(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')" | tee "${RUNNER_TEMP}/out/hashes.txt"
++          cd "${RUNNER_TEMP}/export/linux"
++          out=$(./orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="${FRAMES}" --bench 2>&1)
++          echo "host:    $(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')" | tee -a "${RUNNER_TEMP}/out/hashes.txt"
++          p=$(sed -n 's/^project: //p' "${RUNNER_TEMP}/out/hashes.txt"); h=$(sed -n 's/^host:    //p' "${RUNNER_TEMP}/out/hashes.txt")
++          test -n "${p}" && test "${p}" = "${h}"
++          echo "REFERENCE=${p}" >> "$GITHUB_ENV"
++      - name: Old glibc, started in an AlmaLinux 8 container and an Ubuntu 20.04 container (headless; the same match hash)
++        run: |
++          for image in almalinux:8 ubuntu:20.04; do
++            docker pull -q "${image}" > /dev/null
++            echo "== ${image} ($(docker image inspect --format '{{index .RepoDigests 0}}' "${image}"))" | tee -a "${RUNNER_TEMP}/out/containers.txt"
++            docker run --rm "${image}" sh -c 'ldd --version | head -n 1' | tee -a "${RUNNER_TEMP}/out/containers.txt"
++            out=$(docker run --rm -v "${RUNNER_TEMP}/export/linux:/p:ro" "${image}" /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="${FRAMES}" --bench 2>&1) || { echo "${out}" | tail -n 5; echo "the program did NOT start in ${image}"; exit 1; }
++            got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
++            echo "   ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
++            test "${got}" = "${REFERENCE}"
++          done
++      - name: "The control, a container with no standard loader (the official nixos/nix image): the stock program must FAIL to start"
++        run: |
++          docker pull -q nixos/nix > /dev/null
++          echo "== nixos/nix ($(docker image inspect --format '{{index .RepoDigests 0}}' nixos/nix))" | tee -a "${RUNNER_TEMP}/out/containers.txt"
++          code=0
++          docker run --rm -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c '/p/orb-combat-ex.x86_64 --headless --version; echo "exit code $?"' 2>&1 | tee -a "${RUNNER_TEMP}/out/containers.txt" || code=$?
++          if grep -q 'exit code 0' "${RUNNER_TEMP}/out/containers.txt"; then echo "FINDING: the stock program STARTED in the nixos/nix container, so the container has a standard loader and the control proves nothing"; exit 1; fi
++          echo "the stock program did not start there, as on NixOS"
++      - name: The fix, steam-run-free from nixpkgs (the flake line of the README), headless; the same match hash
++        run: |
++          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames='"${FRAMES}"' --bench' 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (flake line)"; exit 1; }
++          got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
++          echo "flake line: ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
++          test "${got}" = "${REFERENCE}"
++      - name: The fix, nix-shell with a named channel (the README's older-channel line, free variant), headless; the same match hash
++        run: |
++          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix-shell --option sandbox false -I nixpkgs=channel:'"${CHANNEL}"' -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames='"${FRAMES}"' --bench"' 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (nix-shell line, ${CHANNEL})"; exit 1; }
++          got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
++          echo "nix-shell line (${CHANNEL}): ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
++          test "${got}" = "${REFERENCE}"
++      - name: Summary, and the minutes this run used
++        if: always()
++        run: |
++          mins=$(( ( $(date +%s) - JOB_STARTED ) / 60 ))
++          {
++            echo '### Linux start check (numbers only)'
++            echo
++            echo "- commit $(git rev-parse --short HEAD), ${FRAMES} frames of the bench match, the friend's state"
++            echo "- runner: ${RUNNER_ENVIRONMENT:-none}, image ${ImageOS:-none} ${ImageVersion:-none}"
++            echo "- minutes this job used (wall clock, to this step): about ${mins}"
++            echo "- **Not proved here:** graphics, sound, Wayland, a GPU driver path, or the tester's own NixOS settings. One real start on NixOS does that."
++            echo
++            echo '```'
++            cat "${RUNNER_TEMP}/out/program.sha256" "${RUNNER_TEMP}/out/packhash.txt" "${RUNNER_TEMP}/out/glibc.txt" "${RUNNER_TEMP}/out/hashes.txt" "${RUNNER_TEMP}/out/containers.txt" 2>/dev/null || true
++            echo '```'
++          } >> "$GITHUB_STEP_SUMMARY"
+diff --git a/docs/tools/linux-start-check.md b/docs/tools/linux-start-check.md
+new file mode 100644
+index 000000000..121cb247b
+--- /dev/null
++++ b/docs/tools/linux-start-check.md
+@@ -0,0 +1,19 @@
++# Linux start check: glibc 2.28 and NixOS-like containers (Tools, 2026-12-20)
++
++Park A of `friend-linux-plan.md`. **Built and self-tested, not yet run.**
++
++**Run:** GitHub, Actions, **Linux start check (glibc 2.28 and NixOS containers; numbers only)**, Run workflow (by hand only). Inputs: `ref` (a commit on main), `frames` (2400), `channel` (`nixos-unstable`, or `nixos-NN.NN`).
++
++**What it proves, headless, on a free hosted Linux runner:** the friend's Linux program (the friend's state, the Linux preset, release, pack embedded)
++
++1. needs **no more than glibc 2.28** (`objdump -T`; the job fails above it) and prints the loader it names and the libraries it asks for;
++2. plays the **same match hash as the project** on the runner, in an **AlmaLinux 8** container (glibc 2.28) and an **Ubuntu 20.04** container (2.31);
++3. **fails to start in the official `nixos/nix` container**, which has no standard loader as NixOS has none (the control: if it starts there, the job fails and says the container proves nothing), and then **starts and plays the same hash under `steam-run-free`**, by the flake line (`nix run nixpkgs#steam-run-free -- ./orb-combat-ex.x86_64`) and by the `nix-shell -I nixpkgs=channel:<channel> -p steam-run-free --run "steam-run ./orb-combat-ex.x86_64"` line.
++
++The summary names the image digests, the runner image, the program's checksum and pack hashes, and the minutes the job took. Nothing is uploaded; no port is opened or published; nothing but the exported program is mounted, read-only; `--privileged` is used only by the two `steam-run-free` steps (the compatibility environment needs a user namespace).
++
++**Not proved:** graphics, sound, Wayland or X11, a GPU's driver path (`hardware.graphics.enable`), the tester's own NixOS settings and channel, and the add-on's library (it is not in this program until part 2's step 2). **One real start on NixOS does that**, and the README asks the tester for a short report.
++
++**Held by** `node tools/first-run/linux-start-check-selftest.mjs` (CI's data job): hosted runner, by hand, no remote access, no upload, no published port or writable mount, only the three images, the glibc floor, the control that must fail, one hash everywhere, both README lines tested, inputs checked, actions pinned.
++
++**The friend preset and Linux:** `--audience friend --platform linux` (and `--platform all`: Windows, Mac and Linux) is allowed in code and **refused until Legal's Linux words are in** (`FRIEND_LINUX` in `tools/desktop-package.mjs` is empty): the pairs, the run steps with the NixOS block, and the online privacy block for Linux. When they arrive they go into that constant and the refusal lifts. `friend-state apply` now also excludes the music from the Linux preset.
+diff --git a/tools/desktop-local-build-selftest.mjs b/tools/desktop-local-build-selftest.mjs
+index 3ae4c40cc..5951d0147 100644
+--- a/tools/desktop-local-build-selftest.mjs
++++ b/tools/desktop-local-build-selftest.mjs
+@@ -133,6 +133,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
+   check("the friend's files are named apart from the testers' and Orb's: a Mac .tar.gz (universal), a Windows zip, under <commit>-friend", fm.archive === 'orb-combat-ex-friend-macos-universal.tar.gz' && fw.archive === 'orb-combat-ex-friend-windows-x86_64.zip' && fm.defaultOut.split(back).join('/').endsWith('/148f4e16-friend') && !/ORB-PRIVATE/.test(fm.archive + fw.archive));
+   check("macos is a platform, its export needs the macos template, and the program and its data are inside the app", platformsOf('macos').join() === 'macos' && templatesNeeded(['macos']).includes('macos.zip') && MAC_EXECUTABLE.startsWith('Orb Combat EX.app/') && MAC_PACK.endsWith('.pck') && !canPlay('macos', 'win32') && !canPlay('macos', 'linux'));
+   check("the friend's copy: both means a Windows zip and a Mac .tar.gz (never Linux), Windows is the default, every platform's words are read before anything is built, and the others' both is unchanged", platformsOf('both', 'friend').join() === 'windows,macos' && platformsOf('both', 'testers').join() === 'windows,linux' && platformsOf('both').join() === 'windows,linux' && /opt\('--audience'\) === 'friend' \? 'windows' : 'both'/.test(src) && /for \(const pf of friend \? platforms : platforms\.slice\(0, 1\)\)/.test(src));
++  check("the friend's copy: --platform all is Windows, Mac and Linux for the friend and nothing else's; the committed export presets exclude the music from the Linux preset exactly once too (friend-state apply and the build both do it)", platformsOf('all', 'friend').join() === 'windows,macos,linux' && platformsOf('all') === null && platformsOf('all', 'testers') === null && (() => { const p = readFileSync(join(root, 'export_presets.cfg'), 'utf8'); const t = excludeMusic(p, ['Windows Desktop', 'macOS', 'Linux']); return t !== p && ['placeholder', 'tracks'].every((k) => t.includes('audio/music/' + k)); })() && /\['Windows Desktop', 'macOS', 'Linux'\]/.test(readFileSync(join(root, 'tools', 'friend-state.mjs'), 'utf8')));
+   check("the friend's build record names the pack's file-list hash and content hash, the lines a reading on a runner is held to (RL-449 (5))", /pack file list hash \(\${ph\.count} files\): \${ph\.list}/.test(src) && /pack content hash: \${ph\.content}/.test(src) && /packListHash\(bytes\)/.test(src));
+   check("the friend's copy takes no --trial and no --feature", /committed list/.test(trialArg(['--trial'], 'friend').problems.join()) && /committed list/.test(featureArgs(['--feature', 'dev_keys=on'], 'friend').problems.join()));
+   const listText = readFileSync(join(root, FRIEND_LIST), 'utf8');
+@@ -143,7 +144,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
+   const bad = (rows, extra = []) => loadFriend(JSON.stringify({ rows, extra }), trial).problems.join('; ');
+   const one = (path, file = 'ui/data/features.json') => [{ id: 'x', file, path, from: false, to: true }];
+   check('a list naming the music, a row that is not there, a row twice, a fixed safety key, the music file or a row without what it needs is refused, and yields no row', /may not be in/.test(bad(['music'])) && /is not a row/.test(bad(['nope'])) && /twice/.test(bad(['well', 'well'])) && ['lock_reduce_flashing', 'reduce_flashing', 'dev_keys', 'capture_hook', 'testers_package', 'lan_play'].every((k) => /may not touch/.test(bad([], one(['features', k])))) && /sets the music/.test(bad([], one(['enabled'], 'audio/data/music.json'))) && /needs ballistic_shots/.test(bad(['flee_rules'])) && loadFriend(JSON.stringify({ rows: ['music'] }), trial).rows.length === 0);
+-  check("the friend's copy is refused while the online path is not named, when the commit holds no list, and for Linux", /online path/.test(friendRefusals(listText, ['macos'], 't').join()) === (JSON.parse(listText).online === null) && /has no/.test(friendRefusals(null, ['macos'], 't').join()) && /Mac or Windows/.test(friendRefusals('{"online": true}', ['linux'], 't').join()) && friendRefusals('{"online": true}', ['macos'], 't').length === 0 && /license texts in full/.test(friendRefusals('{"online": true}', ['macos'], null).join()) && /not JSON/.test(friendRefusals('{', ['macos'], 't').join()));
++  check("the friend's copy is refused while the online path is not named, when the commit holds no list, and for Linux (until Legal's words are in)", /online path/.test(friendRefusals(listText, ['macos'], 't').join()) === (JSON.parse(listText).online === null) && /has no/.test(friendRefusals(null, ['macos'], 't').join()) && /Linux words are not in yet/.test(friendRefusals('{"online": true}', ['linux'], 't').join()) && friendRefusals('{"online": true}', ['macos'], 't').length === 0 && /license texts in full/.test(friendRefusals('{"online": true}', ['macos'], null).join()) && /not JSON/.test(friendRefusals('{', ['macos'], 't').join()));
+   const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').replace(/\r\n/g, NL);
+   const ex = excludeMusic(presets, ['macOS']), before = presets.split(NL), changed = ex.split(NL).filter((l, i) => l !== before[i]);
+   check('the music folders go on the export exclude list of the preset asked for and no other; twice changes nothing', changed.length === 1 && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/placeholder/*') && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/tracks/*') && !presetsOf(ex).find((p) => p.name === 'Windows Desktop').exclude.includes('audio/music/tracks/*') && excludeMusic(ex, ['macOS']) === ex);
+diff --git a/tools/desktop-local-build.mjs b/tools/desktop-local-build.mjs
+index 54365f3fe..1e5abc6e6 100644
+--- a/tools/desktop-local-build.mjs
++++ b/tools/desktop-local-build.mjs
+@@ -40,7 +40,7 @@
+ // THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
+ //   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
+ // THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
+-//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos) or both from one command (--platform both: a Windows zip and a Mac .tar.gz). Refused while the list's `online` is null.
++//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux: refused until Legal's Linux words are in, docs/tools/friend-linux-plan.md) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
+ // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
+ import { cleanPaths } from './record-paths.mjs';
+ import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
+ import { linkTemplates } from './lib/userdata.mjs';
+-import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
++import { FRIEND_LINUX, WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+ import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
+ import { CHANNEL_FILE } from './desktop-package.mjs';
+ import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
+@@ -254,7 +254,7 @@ export function testersRefusals({ onMain, approval, typed, today }) {
+ }
+ 
+ /** The platforms a --platform value names; null when it names none. Pure. */
+-export function platformsOf(v, audience = 'owner') { return v === 'both' ? (audience === 'friend' ? ['windows', 'macos'] : ['windows', 'linux']) : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
++export function platformsOf(v, audience = 'owner') { return v === 'all' && audience === 'friend' ? ['windows', 'macos', 'linux'] : v === 'both' ? (audience === 'friend' ? ['windows', 'macos'] : ['windows', 'linux']) : v === 'windows' || v === 'linux' || v === 'macos' ? [v] : null; }
+ 
+ /** The Windows hosts can start a Windows program and a Linux host a Linux one; a Mac neither. Pure. */
+ export function canPlay(platform, host) { return (platform === 'windows' && host === 'win32') || (platform === 'linux' && host === 'linux'); }
+@@ -295,7 +295,7 @@ function run(cmd, args, { cwd, limitMs = 10 * 60 * 1000, below = false, env } =
+ export function friendRefusals(listText, platforms, licenceTexts) {
+   const out = [];
+   if (!licenceTexts) out.push(`this commit has no ${WEBRTC_TEXTS}: the friend's copy carries the online add-on's license texts in full (Legal RL-428)`);
+-  if (platforms.includes('linux')) out.push('the friend\'s copy is for a Mac or Windows: leave --platform out, or give macos or windows');
++  if (platforms.includes('linux') && !FRIEND_LINUX) out.push('the friend\'s Linux words are not in yet: Legal\'s pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1); make the Windows or Mac copy, or wait for them');
+   if (listText === null) { out.push(`this commit has no ${FRIEND_LIST}`); return out; }
+   let online = null;
+   try { online = JSON.parse(listText).online ?? null; } catch { out.push(`${FRIEND_LIST} in this commit is not JSON`); return out; }
+@@ -310,7 +310,7 @@ async function main() {
+   const a = process.argv.slice(2);
+   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
+   const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'windows' : 'both'), opt('--audience'));
+-  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos'); process.exit(2); }
++  if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos (and, for --audience friend, all)'); process.exit(2); }
+   const audience = opt('--audience', 'owner');
+   if (audience !== 'owner' && audience !== 'testers' && audience !== 'friend') { console.error('desktop-local-build: --audience is owner (the default), testers or friend'); process.exit(2); }
+   const friend = audience === 'friend';
+diff --git a/tools/desktop-package-selftest.mjs b/tools/desktop-package-selftest.mjs
+index e713a7b4e..a31cb9694 100644
+--- a/tools/desktop-package-selftest.mjs
++++ b/tools/desktop-package-selftest.mjs
+@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
+ import { spawnSync } from 'node:child_process';
+ import { scanRoutes } from './site-routes.mjs';
+ import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
+-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
++import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+ 
+ let ran = 0, failed = 0;
+ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+@@ -557,6 +557,15 @@ try {
+     check("friend: the permission page is the friend's: the computer or the Mac, a link not a key, and the testers' own page is not changed", (() => { const w = permissionText(winWords), m = permissionText(macWords); return w.includes('- play the build on your own computer;') && m.includes('- play the build on your own Mac;') && [w, m].every((p) => p.includes('your download link') && p.includes('Tell Orb through your private report channel.') && !/Steam Deck|key/.test(p)) && permissionText(t).includes('Steam Deck'); })());
+     check("friend: the same words in a testers' package are the testers' own (runLines without a friend is the plain steps)", runLines('windows', null).length + FRIEND_WIN_LINES.length === runLines('windows', {}).length && runLines('macos', null).length + 1 === runLines('macos', {}).length);
+     check('friend: a Mac run step that has moved is refused, not half changed', (() => { try { friendNotice({ ...filled, tester: [filled.tester[0], { ...filled.tester[1], p: 'other words' }, filled.tester[2]] }, 'windows'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
++    // a Linux copy has no words until Legal's are in (docs/tools/friend-linux-plan.md): refused, and the plumbing is held with made-up words
++    {
++      const lw = { privacy: 'LINUX PRIVACY BLOCK (made up for this test).', run: ['HOW TO RUN (Linux, x86_64)', '  1. made-up step one', '  2. made-up NixOS line: nix-shell -p steam-run-free'] };
++      check("friend: a Linux copy is refused while Legal's Linux words are not in (no words, half words, no run steps, no privacy block)", FRIEND_LINUX === null && [undefined, null, { privacy: 'x' }, { run: ['x'] }, { privacy: 'x', run: [] }].every((w) => { try { friendNotice(filled, 'linux', w); return false; } catch (e) { return /Linux words are not in yet/.test(e.message); } }));
++      const lx = friendNotice(filled, 'linux', lw), lr = readmeText('linux', lx, info), lp = permissionText(lx);
++      check("friend: with Linux words, the README says computer (no Steam Deck, no key), carries the Linux privacy block then the log files and the friend's run steps instead of the testers' (the Steam Deck line gone), and the permission page is the friend's", lr.includes(['PRIVACY', lw.privacy, LOG_FILES].join(nl)) && lw.run.every((l) => lr.includes(l)) && !/Steam Deck|your key/.test(lr) && !lr.includes('tar -xzf') && /your own computer, not one from work or school/.test(lr) && lp.includes('- play the build on your own computer;') && !lp.includes('Steam Deck') && !lr.includes(PW7) && !lr.includes(PW7M) && !FRIEND_WIN_LINES.some((x) => lr.includes(x)));
++      check("friend: the Linux README keeps the report key as on Windows (F9), and a testers' Linux README still has its own Steam Deck line", lr.includes('(F9 on a keyboard)') && readmeText('linux', filled, info).includes('On a Steam Deck'));
++      check("friend: runLines for Linux without run steps is refused, not given the testers' steps", (() => { try { runLines('linux', {}); return false; } catch (e) { return /not in yet/.test(e.message); } })() && runLines('linux', null).some((l) => /Steam Deck/.test(l)) && runLines('linux', lx.friend)[0] === lw.run[0]);
++    }
+     const T = (over = {}, o = {}) => {
+       const d = winLike('windows', { readme: wr, notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE), extra: '"testers_package": true "testers": false "dev_keys": false', ...over });
+       writeFileSync(join(d, PERMISSION_FILE), permissionText(over.permission || winWords));
+diff --git a/tools/desktop-package.mjs b/tools/desktop-package.mjs
+index 8630f8ff6..447aebd9b 100644
+--- a/tools/desktop-package.mjs
++++ b/tools/desktop-package.mjs
+@@ -183,14 +183,20 @@ export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
+ export function runLines(platform, friend = null) {
+   const base = RUN[platform];
+   if (!friend) return base;
++  if (platform === 'linux') { if (!Array.isArray(friend.run) || !friend.run.length) throw new Error("the friend's Linux run steps are not in yet (Legal's words: docs/tools/friend-linux-plan.md section 1)"); return friend.run; }
+   const at = (pred, what) => { const i = base.reduce((a, l, j) => (pred(l) ? [...a, j] : a), []); if (i.length !== 1) throw new Error(`the run steps do not hold ${what} exactly once, so the friend's run steps cannot be made from them`); return i[0]; };
+   if (platform === 'windows') { const i = at((l) => l.includes(WINDOWS_WARN), 'the Windows warning line'); return [...base.slice(0, i + 1), ...FRIEND_WIN_LINES, ...base.slice(i + 1)]; }
+   if (platform === 'macos') { const i = at((l) => l === FRIEND_MAC_STEP1[0], 'Mac step 1'), j = at((l) => l.includes(XATTR_LEAD), 'the Terminal step'); return base.flatMap((l, k) => (k === i ? [FRIEND_MAC_STEP1[1]] : k === j ? [l, FRIEND_MAC_ASK] : [l])); }
+   return base;
+ }
+ 
++// The friend's Linux words (2026-12-20, docs/tools/friend-linux-plan.md): Legal's RL-430 and RL-443 covered a Mac and Windows only, so a Linux copy has NO words yet and is refused until Legal's are put here:
++//   { privacy: <the online privacy block for Linux, taking PW-7's place>, run: [<the README's whole 'HOW TO RUN' lines for the friend's Linux copy, NixOS block included>] }
++export const FRIEND_LINUX = null;
++
+ /** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
+-export function friendNotice(t, platform) {
++export function friendNotice(t, platform, linux = FRIEND_LINUX) {
++  if (platform === 'linux' && (!linux || typeof linux.privacy !== 'string' || !Array.isArray(linux.run) || !linux.run.length)) throw new Error("the friend's Linux words are not in yet: Legal's pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1)");
+   const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
+   const mac = platform === 'macos';
+   let who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
+@@ -203,7 +209,7 @@ export function friendNotice(t, platform) {
+   }
+   let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
+   if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
+-  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : PW7, LOG_FILES] } };
++  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? linux.privacy : PW7, LOG_FILES], ...(platform === 'linux' ? { run: linux.run } : {}) } };
+ }
+ 
+ /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
+diff --git a/tools/first-run/linux-start-check-selftest.mjs b/tools/first-run/linux-start-check-selftest.mjs
+new file mode 100644
+index 000000000..56fd6784c
+--- /dev/null
++++ b/tools/first-run/linux-start-check-selftest.mjs
+@@ -0,0 +1,31 @@
++// Self-test of .github/workflows/linux-start-check.yml (Tools, 2026-12-20; docs/tools/friend-linux-plan.md section 2, docs/tools/linux-start-check.md): the workflow is READ as text and held to what it promises.
++//   node tools/first-run/linux-start-check-selftest.mjs
++// Nothing is started. What it holds: a hosted runner only, by hand only, no remote access, no network opened, nothing uploaded, the glibc floor tested, the control that must FAIL, the same match hash everywhere.
++import { readFileSync } from 'node:fs';
++import { dirname, join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
++let ran = 0, failed = 0;
++const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++const NL = String.fromCharCode(10);
++const wf = readFileSync(join(ROOT, '.github', 'workflows', 'linux-start-check.yml'), 'utf8');
++const code = wf.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
++const steps = code.split(/^ {6}- /m).slice(1);
++const step = (word) => steps.find((s) => s.includes(word)) || '';
++const dockerRuns = [...code.matchAll(/docker run [^\n]*/g)].map((m) => m[0]);
++
++check('one job, on a GitHub-hosted label, proved hosted before anything else is built; started by hand only', [...code.matchAll(/^\s*runs-on:\s*(.+?)\s*$/gm)].map((m) => m[1]).join() === 'ubuntu-24.04' && /test "\$\{RUNNER_ENVIRONMENT\}" = "github-hosted"/.test(code) && !/self-hosted/i.test(code) && /^on:\s*\n\s+workflow_dispatch:/m.test(code) && !/^\s+(push|pull_request|pull_request_target|schedule|workflow_run):/m.test(code));
++check('no remote desktop, tmate, ssh, VNC or tunnel step, no cache, and nothing is uploaded (numbers go to the log and the summary only)', !/tmate|upterm|\bsshd?\b|\bvnc\b|\brdp\b|remote[- ]desktop|ngrok|cloudflared|tailscale|actions\/cache|upload-artifact|actions\/upload|gh release|docker (push|login)/i.test(code));
++check('no container publishes or opens a port, shares the host network, mounts the Docker socket or the whole workspace, or mounts anything writable', dockerRuns.length >= 5 && dockerRuns.every((l) => !/(\s-p\s+\d|--publish|--net(work)?[ =]host|docker\.sock|--pid|--ipc|--device|-v "\$\{GITHUB_WORKSPACE\}|-v \/:)/.test(l)) && dockerRuns.filter((l) => /\s-v\s/.test(l)).every((l) => /export\/linux:\/p:ro"/.test(l)), dockerRuns.join(' | ').slice(0, 300));
++check('only three images are named (AlmaLinux 8, Ubuntu 20.04 and the official nixos/nix), each pulled, its digest printed', [...new Set([...code.matchAll(/(?:docker pull -q|docker run (?:--rm )?(?:--privileged )?(?:-v "[^"]*" )?)("?[a-z][a-z0-9./:-]+"?)/g)].map((m) => m[1].replace(/"/g, '')))].filter((x) => /^(almalinux|ubuntu|nixos)/.test(x) || x === '${image}').every((x) => ['almalinux:8', 'ubuntu:20.04', 'nixos/nix', '${image}'].includes(x)) && /for image in almalinux:8 ubuntu:20\.04; do/.test(code) && /RepoDigests/.test(code));
++check('--privileged is used only by the two steps that run steam-run-free (it needs a user namespace), never by the control or the old-glibc starts', dockerRuns.filter((l) => /--privileged/.test(l)).length === 2 && dockerRuns.filter((l) => /--privileged/.test(l)).every((l) => /steam-run/.test(l)) && !/--privileged/.test(step('The control, a container')) && !/--privileged/.test(step('Old glibc')));
++check('the program is the friend\'s Linux export (friend state applied, the Linux preset, release, executable) and its pack hash and switches are read back', /friend-state\.mjs apply/.test(code) && /--export-release "Linux"/.test(code) && /friend-state\.mjs read/.test(code) && /friend-program-read\.mjs packhash/.test(code) && /linux-templates: 'true'/.test(code) && /compare\/main/.test(code));
++check('the glibc floor is tested: the highest GLIBC_ version printed and failed above 2.28, and the loader and libraries it asks for are printed', /objdump -T/.test(code) && /GLIBC_2\.28/.test(step('The glibc the program needs')) && /sort -V/.test(step('The glibc the program needs')) && /Requesting program interpreter/.test(code) && /Shared library/.test(code));
++check('the same match hash is the test everywhere: the project\'s bench is the reference, and the host, both old-glibc containers and both steam-run-free lines must equal it', /echo "REFERENCE=/.test(code) && (code.match(/test "\$\{got\}" = "\$\{REFERENCE\}"/g) || []).length === 3 && /test -n "\$\{p\}" && test "\$\{p\}" = "\$\{h\}"/.test(code) && /--bench/.test(code) && ['--headless', '--fixed-fps 60', '--seed=4'].every((w) => step('Old glibc').includes(w)));
++check('the control: the stock program is started in nixos/nix with no steam-run and the step FAILS the job if it starts, so a container with a loader cannot pass for NixOS', /nixos\/nix sh -c '\/p\/orb-combat-ex\.x86_64 --headless --version; echo "exit code \$\?"'/.test(code) && /grep -q 'exit code 0'/.test(code) && /FINDING: the stock program STARTED[^\n]*"; exit 1; fi/.test(code) && !/steam-run/.test(step('The control, a container')));
++check('both README lines are the ones tested: the flake line (nix run nixpkgs#steam-run-free) and nix-shell with a named channel and -p steam-run-free, with the build sandbox off for the container', / run nixpkgs#steam-run-free -- \/p\/orb-combat-ex\.x86_64/.test(code) && /nix --extra-experimental-features "nix-command flakes" --option sandbox false run /.test(code) && /nix-shell --option sandbox false -I nixpkgs=channel:'"\$\{CHANNEL\}"' -p steam-run-free --run "steam-run \/p\/orb-combat-ex\.x86_64/.test(code));
++check('the inputs are checked to be plain (frames a number, channel nixos-unstable or nixos-NN.NN) before they reach a command, and reach commands as environment, not as workflow text', /grep -Eq '\^\[0-9\]\{2,6\}\$'/.test(code) && /nixos-unstable\|nixos-\[0-9\]\{2\}/.test(code) && !/\$\{\{\s*inputs\.(frames|channel)\s*\}\}[^\n]*(run:|\|)/.test(code.replace(/^\s+(FRAMES|CHANNEL): .*$/gm, '')));
++check('every action is pinned to a full commit, the token is read-only, and the summary says what is NOT proved (graphics, sound, Wayland, GPU driver path, the tester\'s settings) and the minutes used', [...code.matchAll(/uses:\s*(\S+)/g)].every((m) => m[1].startsWith('./') || /@[0-9a-f]{40}$/.test(m[1])) && /permissions:\s*\n\s+contents: read/.test(code) && /Not proved here/.test(code) && /minutes this job used/.test(code));
++console.log(failed ? `linux start check self-test FAILED: ${failed} of ${ran}` : `linux start check self-test ok: ${ran} checks`);
++process.exit(failed ? 1 : 0);
+diff --git a/tools/friend-state.mjs b/tools/friend-state.mjs
+index 4e2b50a62..11a6c1062 100644
+--- a/tools/friend-state.mjs
++++ b/tools/friend-state.mjs
+@@ -32,7 +32,7 @@ try {
+     const f = friendOf(tree);
+     for (const l of applyRows(tree, f.rows)) console.log(l);
+     const presets = join(tree, 'export_presets.cfg');
+-    writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), ['Windows Desktop', 'macOS']));
++    writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), ['Windows Desktop', 'macOS', 'Linux']));
+     enableAstcImport(tree);
+     console.log(`the friend's state: ${f.rows.length} switches, Reduce flashing locked, the testers' menu, no music in the export`);
+   } else if (cmd === 'read' && arg) {

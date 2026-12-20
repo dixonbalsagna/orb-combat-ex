@@ -183,14 +183,20 @@ export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
 export function runLines(platform, friend = null) {
   const base = RUN[platform];
   if (!friend) return base;
+  if (platform === 'linux') { if (!Array.isArray(friend.run) || !friend.run.length) throw new Error("the friend's Linux run steps are not in yet (Legal's words: docs/tools/friend-linux-plan.md section 1)"); return friend.run; }
   const at = (pred, what) => { const i = base.reduce((a, l, j) => (pred(l) ? [...a, j] : a), []); if (i.length !== 1) throw new Error(`the run steps do not hold ${what} exactly once, so the friend's run steps cannot be made from them`); return i[0]; };
   if (platform === 'windows') { const i = at((l) => l.includes(WINDOWS_WARN), 'the Windows warning line'); return [...base.slice(0, i + 1), ...FRIEND_WIN_LINES, ...base.slice(i + 1)]; }
   if (platform === 'macos') { const i = at((l) => l === FRIEND_MAC_STEP1[0], 'Mac step 1'), j = at((l) => l.includes(XATTR_LEAD), 'the Terminal step'); return base.flatMap((l, k) => (k === i ? [FRIEND_MAC_STEP1[1]] : k === j ? [l, FRIEND_MAC_ASK] : [l])); }
   return base;
 }
 
+// The friend's Linux words (2026-12-20, docs/tools/friend-linux-plan.md): Legal's RL-430 and RL-443 covered a Mac and Windows only, so a Linux copy has NO words yet and is refused until Legal's are put here:
+//   { privacy: <the online privacy block for Linux, taking PW-7's place>, run: [<the README's whole 'HOW TO RUN' lines for the friend's Linux copy, NixOS block included>] }
+export const FRIEND_LINUX = null;
+
 /** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
-export function friendNotice(t, platform) {
+export function friendNotice(t, platform, linux = FRIEND_LINUX) {
+  if (platform === 'linux' && (!linux || typeof linux.privacy !== 'string' || !Array.isArray(linux.run) || !linux.run.length)) throw new Error("the friend's Linux words are not in yet: Legal's pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1)");
   const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
   const mac = platform === 'macos';
   let who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
@@ -203,7 +209,7 @@ export function friendNotice(t, platform) {
   }
   let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
   if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
-  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : PW7, LOG_FILES] } };
+  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? linux.privacy : PW7, LOG_FILES], ...(platform === 'linux' ? { run: linux.run } : {}) } };
 }
 
 /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */

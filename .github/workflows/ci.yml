@@ -87,6 +87,8 @@ jobs:
         run: node tools/clips/desktop-record-selftest.mjs
       - name: 'Friend''s program reading self-test (hosted runner only, keys held to a short list, no frame kept, pack hash: Legal RL-449)'
         run: node tools/first-run/friend-program-read-selftest.mjs
+      - name: 'Linux start check self-test (hosted runner only, nothing opened or uploaded, the glibc floor, the control that must fail, one match hash: docs/tools/linux-start-check.md)'
+        run: node tools/first-run/linux-start-check-selftest.mjs
       # The sim must use its own math, random numbers and clock, never the engine's (docs/tools/determinism-lint.md): a bare sin, cos, atan2, PI, TAU, randf or clock under sim/ fails the job.
       - name: Determinism lint self-test
         run: node tools/lint-determinism-selftest.mjs
