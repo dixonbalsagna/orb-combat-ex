@@ -609,8 +609,8 @@ func _guard_real() -> void:
 					guards += 1
 				elif String(e.type) == "cue" and String(e.kind) == "horde_knock":
 					knocks += 1
-				elif String(e.type) == "damage" and String(e.kind) in ["light", "medium"]:
-					landed[int(e.victim)] = true
+				elif String(e.type) == "damage" and String(e.kind) in ["light", "medium", "guard"]:
+					landed[int(e.victim)] = true   # (a guarded blow's damage is kind "guard", as a fight's blocked hit is)
 				if String(e.type) == "cue" and String(e.kind).begins_with("horde_") and not bank.horde.cues.has(String(e.kind)):
 					unknown[String(e.kind)] = true
 			# a guard met by a bolt has no hit sound of the brawl's to change: count the guards that met a blow
