@@ -317,17 +317,48 @@
     "juggle": {
       "type": "object",
       "description": "Game Design's rulings-2026-12-20.md section 2, the core's side (sim/core/juggle.gd): the switch, and the broken body's hang, rebound and slam. Combat tunes the numbers; the director's keys join this block with their own grant.",
-      "required": ["enabled", "hangGrav", "hangTicks", "paceFloor", "reboundKeep", "slam"],
+      "required": ["enabled", "hangGrav", "hangTicks", "paceFloor", "reboundKeep", "slam", "send", "stickUpRiseDeg", "stickDownRiseDeg", "coneDeg", "popBh", "popRiseDeg", "plannerShare", "windowTicks", "rehitMul", "capBlows", "capTicks", "bounceBh", "ground"],
       "properties": {
         "enabled": { "type": "boolean" },
         "hangGrav": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "hangTicks": { "type": "integer", "minimum": 0, "maximum": 240 },
         "paceFloor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "reboundKeep": { "type": "number", "minimum": 0, "maximum": 1 },
+        "send": {
+          "type": "object",
+          "required": ["light", "medium", "heavy"],
+          "properties": { "light": { "$ref": "#/$defs/jugSend" }, "medium": { "$ref": "#/$defs/jugSend" }, "heavy": { "$ref": "#/$defs/jugSend" } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "stickUpRiseDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "stickDownRiseDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "coneDeg": { "type": "number", "minimum": 0, "maximum": 90 },
+        "popBh": { "type": "number", "minimum": 0 },
+        "popRiseDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "plannerShare": {
+          "type": "object",
+          "required": ["heavy", "level1", "level2", "level3"],
+          "properties": { "heavy": { "type": "number", "minimum": 0, "maximum": 1 }, "level1": { "type": "number", "minimum": 0, "maximum": 1 }, "level2": { "type": "number", "minimum": 0, "maximum": 1 }, "level3": { "type": "number", "minimum": 0, "maximum": 1 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "windowTicks": { "type": "integer", "minimum": 1 },
+        "rehitMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "capBlows": { "type": "integer", "minimum": 1 },
+        "capTicks": { "type": "integer", "minimum": 1 },
+        "bounceBh": { "type": "number", "minimum": 0 },
+        "ground": {
+          "type": "object",
+          "required": ["windowTicks", "blows", "bounceBh", "windows"],
+          "properties": { "windowTicks": { "type": "integer", "minimum": 1 }, "blows": { "type": "integer", "minimum": 0 }, "bounceBh": { "type": "number", "minimum": 0 }, "windows": { "type": "integer", "minimum": 0 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
         "slam": {
           "type": "object",
-          "required": ["speed"],
-          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 } },
+          "required": ["speed", "bh", "coneDeg"],
+          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "bh": { "type": "number", "minimum": 0 }, "coneDeg": { "type": "number", "minimum": 0, "maximum": 90 } },
           "additionalProperties": false,
           "patternProperties": { "^_": true }
         }
@@ -410,6 +441,13 @@
   "additionalProperties": false,
   "patternProperties": { "^_": true },
   "$defs": {
+    "jugSend": {
+      "type": "object",
+      "required": ["bh", "riseDeg"],
+      "properties": { "bh": { "type": "number", "minimum": 0 }, "riseDeg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 90 } },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "byWeight": {
       "type": "object",
       "required": ["light", "medium", "heavy"],

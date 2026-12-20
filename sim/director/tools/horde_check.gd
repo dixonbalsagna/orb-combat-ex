@@ -23,9 +23,16 @@ extends SceneTree
 ## T37 (rulings-2026-12-20.md section 3): a blow that doesn't fell knocks its body away along its line, by weight, at a rise of its own (a face button a
 ## little, the stick up or down), and it keeps its height through the reel; a shot knocks along its shooter's line; off, it stands still as before.
 ## T38 (section 1): toughness by kind and wave (two players x twoMul, at most twice by wave), and a bruiser's guard from the third wave (a front blow half).
+## T39 (section 2, Combat's hard rule): the juggle's piece picker never throws one of the last two pieces a seat threw at a body, never comes up
+## empty, and takes Animation's slam first; the four pools by fighter are shaped so it can't (juggle pools 3 or more, slam pools apart from them).
+## T40 (section 2, the juggle on: S.jugOn): a spent toughness breaks the body (a light in the air sends it at the table's rise and speed, a light on
+## the ground pops it, B launches it; horde_break says who); catches carry it on at 0.85 a re-hit with no rise after a rise; the cap's next catch
+## slams; B slams (the press says so); a landing that wasn't a slam opens the ground window, its hops, then down; down only at the end.
+## T41 (section 2, the juggle on, seeded): two seats fight a Pile-On run (X, Y, B and the stick in turn): no broken body throws a blow, none
+## is still up when its wave ends, no juggle passes its cap, none lasts past 12 s; breaks, catches, slams and downs reported.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41"]
 
 var fails: int = 0
 var checks: int = 0
@@ -6525,3 +6532,402 @@ func _t38() -> void:
 	ok(guarded and kindGuard and absf((100.0 - Br.hd.worth) - lw * float(t.guard.share)) < 1.0e-9 and DirHorde.guardUp(Sr, Br), "T38 a real light from in front of a wave-%d bruiser spends %.2f (half of %.0f), guarded and said (%s), a hit of kind guard (%s), and guardUp reads it (%s)" % [int(t.guard.fromWave), 100.0 - Br.hd.worth, lw, str(guarded), str(kindGuard), str(DirHorde.guardUp(Sr, Br))])
 	SimCore.dispose(Sr)
 	DirHorde.setToughForce(-1)
+
+
+
+## T39: the juggle's piece picker (DirHorde.jugPiece) over Combat's four pools, for each fighter's pools.
+func _t39() -> void:
+	print("-- T39: the juggle's piece picker never repeats one of a seat's last two pieces on a body (Combat's hard rule)")
+	var pools: Dictionary = DirRecipe.rec().pools
+	var shape: Array = []
+	var shaped: bool = true
+	for who in ["protagonist", "rival", "reference"]:
+		var p: Dictionary = pools.get(who, {})
+		var air: Array = p.get("brawl.juggle.air", [])
+		var gr: Array = p.get("brawl.juggle.ground", [])
+		var ids: Dictionary = {}
+		for row in air + gr:
+			ids[String(row.id)] = true
+		var apart: bool = true
+		for key in ["brawl.slam", "brawl.slam.down"]:
+			for row in p.get(key, []):
+				apart = apart and not ids.has(String(row.id))
+		var ok_: bool = air.size() >= 3 and gr.size() >= 3 and (p.get("brawl.slam", []) as Array).size() >= 2 and (p.get("brawl.slam.down", []) as Array).size() >= 2 and apart
+		shaped = shaped and ok_
+		shape.append("%s air %d ground %d slams %d/%d apart %s" % [who, air.size(), gr.size(), (p.get("brawl.slam", []) as Array).size(), (p.get("brawl.slam.down", []) as Array).size(), str(apart)])
+	ok(shaped, "T39 the pools are shaped so the picker can't come up empty: %s" % "; ".join(shape))
+	var picks: int = 0
+	var bad: Array = []
+	var firstSlam: Array = [0, 0]
+	for who in ["PROTAGONIST", "RIVAL", "REFERENCE"]:
+		var S: SimState = _horde(5, true)
+		var seats: Array = [S.fighters[0], S.fighters[1]]
+		var ids0: Array = [String(seats[0].id), String(seats[1].id)]
+		seats[0].id = who
+		seats[1].id = who
+		var p: Dictionary = pools.get(DirRecipe.poolKey(seats[0]), {})
+		for body in range(40):
+			var M = S.fighters[SimHorde.seats + body % SimHorde.places]
+			for q in range(4):
+				DirHorde._ts(M, DirHorde.T_JP + q, 0)   # a fresh body: no history (each body is broken once)
+			var hist: Array = [[], []]
+			var n: int = 1 + (body * 7) % 6
+			var ground: bool = body % 3 == 0
+			for j in range(n + 4):
+				var s: int = (body + j * 3 + (j * j) % 5) % 2   # the two seats take turns, unevenly (the pinball)
+				var pool: String = "brawl.juggle.air"
+				if j >= n:
+					pool = "brawl.juggle.ground" if ground and j < n + 3 else ("brawl.slam" if body % 2 == 0 else "brawl.slam.down")
+				var charged: bool = body % 4 == 1
+				S.tick += 1
+				var id: String = DirHorde.jugPiece(S, seats[s], M, pool, charged)
+				picks += 1
+				var h: Array = hist[s]
+				if id == "" or h.slice(maxi(0, h.size() - 2)).has(id):
+					bad.append("%s body %d seat %d %s: %s after %s" % [who, body, s, pool, id, str(h.slice(maxi(0, h.size() - 2)))])
+				h.append(id)
+				if pool.begins_with("brawl.slam"):
+					var want: String = String(p[pool][1 if charged and (p[pool] as Array).size() > 1 else 0].id)
+					firstSlam[0] = int(firstSlam[0]) + 1
+					if id == want:
+						firstSlam[1] = int(firstSlam[1]) + 1
+					break   # a slam is the finish
+		seats[0].id = ids0[0]
+		seats[1].id = ids0[1]
+		SimCore.dispose(S)
+	ok(bad.is_empty() and picks > 300, "T39 %d picks over 120 bodies, two seats taking turns: none empty, none one of that seat's last two on that body (%s)" % [picks, str(bad.slice(0, 3))])
+	ok(int(firstSlam[1]) == int(firstSlam[0]), "T39 the slam takes Animation's pick first (the first piece, the second when charged): %d of %d" % [int(firstSlam[1]), int(firstSlam[0])])
+
+
+
+## T40's press: seat 0 throws w (1 X, 2 Y, 3 B) at the body in slot k, aimed; the events of the ticks until its blow lands (at most 90).
+func _t40press(S: SimState, k: int, w: int) -> Array:
+	_aim(S, k)
+	S.horde.mark[0] = k
+	var i := SimIntent.new()
+	i.mode = 0
+	if w == 1:
+		i.light = true
+	elif w == 2:
+		i.heavy = true
+	else:
+		i.sig = true
+	var ev: Array = []
+	for t in range(90):
+		S.fighters[0].hp = S.fighters[0].maxhp
+		S.fighters[0].ki = 100.0
+		SimCore.step(S, [i if t == 0 else SimIntent.new(), null, null, null, null])
+		ev.append_array(S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if t > 0 and S.fighters[0].hd.at == 0:
+			break
+	return ev
+
+
+func _t40cue(ev: Array, kind: String) -> Array:
+	var out: Array = []
+	for e in ev:
+		if e.type == "cue" and String(e.kind) == kind:
+			out.append([String(e.text), String(e.source), int(e.attacker), int(e.actor)])
+	return out
+
+
+## The broken body now (it may have moved to a flight slot): its slot, or -1.
+func _t40body(S: SimState) -> int:
+	for k in range(SimHorde.seats, S.fighters.size()):
+		if DirHorde.broken(S.fighters[k]):
+			return k
+	return -1
+
+
+func _t40() -> void:
+	print("-- T40: the break, the juggle, the slam, the ground window and down (rulings-2026-12-20 section 2, the juggle on)")
+	var c: Dictionary = SimHorde.data().juggle
+	# (a) the break by a light in the air: the table's send, said, the seat's slot on the cue
+	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	var k0: int = SimHorde.seats
+	var up0: int = S.horde.up
+	var ev: Array = _t40press(S, k0, 1)
+	var br: Array = _t40cue(ev, "horde_break")
+	var k: int = _t40body(S)
+	var M = S.fighters[k] if k >= 0 else null
+	var ang: float = rad_to_deg(atan2(M.jug.vy, absf(M.jug.vx))) if M != null and M.jug != null else -1.0
+	var spd: float = SimDetMath.hypot(M.jug.vx, M.jug.vy) if M != null and M.jug != null else -1.0
+	var want0: float = DirHorde._sendSpeed(float(c.send.light.bh), float(c.send.light.riseDeg))
+	ok(br.size() == 1 and br[0][0] == "light" and int(br[0][2]) == 0 and M != null and M.state == "juggled" and absf(ang - float(c.send.light.riseDeg)) < 0.5 and absf(spd - want0) < 0.5 and S.horde.up == up0,
+		"T40 a light breaks a body in the air: horde_break %s, sent at %.1f deg and %.1f a second (the table's %.0f, and the speed that flies %.1f bh: %.1f), juggled, not yet counted felled (up %d of %d)" % [str(br), ang, spd, float(c.send.light.riseDeg), float(c.send.light.bh), want0, S.horde.up, up0])
+	# (b) catches: the first whole, then 0.85 of the distance; plain sends (not rising blows), so each rises at the table's rise; each said with its count
+	var counts: Array = []
+	var speeds: Array = []
+	var rises: Array = []
+	for n in range(2):
+		ev = _t40press(S, _t40body(S), 1)
+		var j: Array = _t40cue(ev, "horde_juggle")
+		k = _t40body(S)
+		if k < 0 or j.is_empty():
+			break
+		M = S.fighters[k]
+		counts.append(String(j[0][0]) + " " + String(j[0][1]))
+		speeds.append(SimDetMath.hypot(M.jug.vx, M.jug.vy))
+		rises.append(rad_to_deg(atan2(M.jug.vy, absf(M.jug.vx))))
+	var w1: float = DirHorde._sendSpeed(float(c.send.light.bh), float(c.send.light.riseDeg))
+	var w2: float = DirHorde._sendSpeed(float(c.send.light.bh) * float(c.rehitMul), float(c.send.light.riseDeg))
+	var dec: bool = speeds.size() == 2 and absf(float(speeds[0]) - w1) < 0.5 and absf(float(speeds[1]) - w2) < 0.5
+	ok(counts.size() == 2 and counts[0].begins_with("1 light/") and counts[1].begins_with("2 light/") and dec and absf(float(rises[0]) - float(c.send.light.riseDeg)) < 0.5 and absf(float(rises[1]) - float(c.send.light.riseDeg)) < 0.5,
+		"T40 two catches: %s, at %s a second (the first whole, %.1f; the second 0.85 of the distance, %.1f), both rising at the table's %.0f deg (%.1f, %.1f): a plain send's arc isn't a rising blow" % [str(counts), str(speeds), w1, w2, float(c.send.light.riseDeg), float(rises[0]) if rises.size() > 0 else -99.0, float(rises[1]) if rises.size() > 1 else -99.0])
+	_t40rise(c)
+	# (c) B on it: the press says slam, it's driven down, horde_slam at the landing, then down and counted
+	ev = _t40press(S, _t40body(S), 3)
+	var start: Array = _t40cue(ev, "horde_blow")
+	var said: bool = false
+	for x in start:
+		if x[0] == "start" and x[1] == "slam":
+			said = true
+	var slam: Array = []
+	var down: Array = []
+	for t in range(120):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		slam.append_array(_t40cue(S.out.fx, "horde_slam"))
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_fall" and String(e.text) == "down":
+				down.append(int(e.actor))
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if not down.is_empty():
+			break
+	ok(said and slam.size() == 1 and slam[0][1] == "B" and int(slam[0][2]) == 0 and down.size() == 1 and _t40body(S) < 0 and S.horde.up == up0 - 1,
+		"T40 B on it: the press says slam (%s), horde_slam %s at the landing, then down (%s) and counted felled (up %d)" % [str(said), str(slam), str(down), S.horde.up])
+	SimCore.dispose(S)
+	# (d) the cap: catches up to capBlows, then the next blow slams whatever it is
+	var S2: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	_t40press(S2, SimHorde.seats, 2)
+	var n2: int = 0
+	var capSlam: bool = false
+	for i in range(int(c.capBlows) + 2):
+		var kk: int = _t40body(S2)
+		if kk < 0:
+			break
+		S2.fighters[kk].y = maxf(S2.fighters[kk].y, SimFighter.floorFor(S2, S2.fighters[kk], S2.fighters[kk].x, 0.0) + 600.0)   # (kept up, so the cap and not a landing ends it)
+		var e2: Array = _t40press(S2, kk, 2)
+		if not _t40cue(e2, "horde_juggle").is_empty():
+			n2 += 1
+		elif S2.fighters[kk].jug != null and int(S2.fighters[kk].jug.phase) == SimJuggle.SLAM:
+			capSlam = true
+			break
+	ok(n2 == int(c.capBlows) and capSlam, "T40 the cap: %d catches (capBlows %d), then the next Y slams (%s)" % [n2, int(c.capBlows), str(capSlam)])
+	SimCore.dispose(S2)
+	# (e) the ground window: broken on the ground, left to lie: the window opens (horde_bounce land), three blows hop it, then down
+	var S3: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	var G = S3.fighters[SimHorde.seats]
+	G.y = SimFighter.floorFor(S3, G, G.x, 0.0)
+	S3.fighters[0].y = G.y + 1.0 * BHU
+	var e3: Array = _t40press(S3, SimHorde.seats, 1)
+	var pop: Array = _t40cue(e3, "horde_break")
+	var kb: int = _t40body(S3)
+	var popRise: float = rad_to_deg(atan2(S3.fighters[kb].jug.vy, absf(S3.fighters[kb].jug.vx))) if kb >= 0 and S3.fighters[kb].jug != null else -1.0
+	var opened: bool = false
+	var hops: int = 0
+	var gdown: bool = false
+	var trail: Array = []
+	for t in range(400):
+		var kg: int = _t40body(S3)
+		if kg < 0:
+			gdown = true
+			break
+		var B = S3.fighters[kg]
+		trail.append("rush %s lastSend %d air %s jsends %d jlands %d | " % [str(B.rush != null), DirHorde._tg(B, DirHorde.T_JS) - 1, str(B.jug != null and int(B.jug.phase) == SimJuggle.AIR), int(B.jug.sends) if B.jug != null else -1, int(B.jug.lands) if B.jug != null else -1] + "t%d k%d %s j%s y%.2f floor%.2f ground%.2f vx%.1f vy%.1f k%.2f left%d reb%d contact%s" % [S3.tick, kg, B.state, str(B.jug.phase) if B.jug != null else "-", B.y, SimFighter.floorFor(S3, B, B.x, 0.0), WorldTerrain.groundY(S3, B.x, 0.0), float(B.jug.vx) if B.jug != null else 0.0, float(B.jug.vy) if B.jug != null else 0.0, float(B.jug.k) if B.jug != null else 0.0, int(B.jug.left) if B.jug != null else 0, int(B.jug.rebounds) if B.jug != null else 0, str(S3.contactOn)])
+		if trail.size() > 12:
+			trail.pop_front()
+		if DirHorde._onGround(B) and DirHorde._jugOk(B) and hops < int(c.ground.blows) and S3.fighters[0].hd.at == 0:
+			var e4: Array = _t40press(S3, kg, 1)
+			for x in _t40cue(e4, "horde_bounce"):
+				if x[0] == "land":
+					opened = true
+				else:
+					hops += 1
+			continue
+		SimCore.step(S3, [SimIntent.new(), null, null, null, null])
+		for x in _t40cue(S3.out.fx, "horde_bounce"):
+			if x[0] == "land":
+				opened = true
+		S3.out.fx.clear()
+		S3.out.feed.clear()
+	_t40flat(c)
+	ok(pop.size() == 1 and absf(popRise - float(c.popRiseDeg)) < 0.5 and opened and hops == int(c.ground.blows) and gdown,
+		"T40 on the ground: a light pops it (%.1f deg, popRiseDeg %.0f), its landing opens the window (%s), %d hops (ground.blows %d), then down (%s)%s" % [popRise, float(c.popRiseDeg), str(opened), hops, int(c.ground.blows), str(gdown), "" if gdown else "; the last ticks: " + str(trail)])
+	SimCore.dispose(S3)
+
+
+
+## T41's pad: seat s goes at the nearest body it can hit (a broken one in reach first) and presses X, Y, B and the stick down in turn.
+func _t41pad(S: SimState, s: int, t: int, mem: Dictionary) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[s]
+	var key: String = "rs%d" % s
+	if mem.has(key):
+		i.rsRelease = true
+		i.rsDir = int(mem[key])
+		mem.erase(key)
+		return i
+	var best = null
+	var bd: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or not ((f.hd.phase >= 1 and f.hd.phase <= 5) or DirHorde._jugOk(f)):
+			continue
+		var d: float = DirBands.dist(a, f) - (2000.0 if DirHorde.broken(f) else 0.0)
+		if d < bd:
+			bd = d
+			best = f
+	if best == null:
+		return i
+	var dx: float = SimWrap.sdx(a.x, best.x)
+	var dd: float = DirBands.dist(a, best)
+	if dd > DirHorde.lungeReach(S) * 0.7:
+		i.mx = 1.0 if dx > 0.0 else -1.0
+		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
+	if dd > DirHorde.lungeReach(S) or (t + s * 5) % 10 != 0:
+		return i
+	var n: int = int(mem.get("n%d" % s, 0))
+	mem["n%d" % s] = n + 1
+	match n % 5:
+		0, 3:
+			i.light = true
+		1:
+			i.heavy = true
+		2:
+			i.sig = true
+		4:
+			i.rsStart = true
+			i.rsHeld = true
+			i.rsDir = SimStrikeRead.DOWN
+			mem[key] = SimStrikeRead.DOWN
+	return i
+
+
+func _t41() -> void:
+	print("-- T41: a two-seat Pile-On with the juggle on: broken bodies never strike, never outlive their wave, never pass the cap")
+	var c: Dictionary = SimHorde.data().juggle
+	for sd in [5, 9]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
+		var mem: Dictionary = {}
+		var tally: Dictionary = {"break": 0, "juggle": 0, "slam": 0, "down": 0, "bounce": 0}
+		var struck: int = 0
+		var outlived: int = 0
+		var overCap: int = 0
+		var tooLong: int = 0
+		var age: Dictionary = {}
+		var wave: int = S.horde.wave
+		for t in range(3600):
+			if S.horde.over != 0:
+				break
+			for q in range(2):
+				S.fighters[q].hp = S.fighters[q].maxhp
+				S.fighters[q].ki = 100.0
+			var was: Dictionary = {}   # the bodies broken as the tick began (one broken during it may have struck first)
+			for k in range(SimHorde.seats, S.fighters.size()):
+				if DirHorde.broken(S.fighters[k]):
+					was[S.fighters[k]] = true
+			SimCore.step(S, [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null])
+			for e in S.out.fx:
+				if e.type != "cue":
+					continue
+				var kd: String = String(e.kind)
+				if kd == "horde_break":
+					tally.break = int(tally.break) + 1
+				elif kd == "horde_juggle":
+					tally.juggle = int(tally.juggle) + 1
+				elif kd == "horde_slam":
+					tally.slam = int(tally.slam) + 1
+				elif kd == "horde_bounce":
+					tally.bounce = int(tally.bounce) + 1
+				elif kd == "horde_fall" and String(e.text) == "down":
+					tally.down = int(tally.down) + 1
+				elif (kd == "horde_wind" or kd == "horde_pack") and int(e.actor) >= SimHorde.seats and was.has(S.fighters[int(e.actor)]):
+					struck += 1
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if S.horde.wave != wave:
+				for k in range(SimHorde.seats, S.fighters.size()):
+					if DirHorde.broken(S.fighters[k]):
+						outlived += 1
+				wave = S.horde.wave
+			for k in range(SimHorde.seats, S.fighters.size()):
+				var f = S.fighters[k]
+				if DirHorde.broken(f):
+					age[k] = int(age.get(k, 0)) + 1
+					if int(age[k]) == 720:
+						tooLong += 1
+					if DirHorde._tg(f, DirHorde.T_JH) > int(c.capBlows):
+						overCap += 1
+				else:
+					age.erase(k)
+		ok(int(tally.break) > 0 and int(tally.juggle) > 0 and struck == 0 and outlived == 0 and overCap == 0 and tooLong == 0,
+			"T41 seed %d, %d ticks, wave %d: %s; broken bodies that struck %d, outlived their wave %d, past the cap %d, up over 12 s %d" % [sd, S.tick, S.horde.wave, str(tally), struck, outlived, overCap, tooLong])
+		SimCore.dispose(S)
+
+
+
+## T40's flat landing (Combat): a light's send lands send.light.bh away, within 0.05 bh, in the core's hangTicks (40). Measured high in the air,
+## where the body comes back down to the height it left (as it would land on flat ground), so the ground's shape can't move it.
+func _t40flat(c: Dictionary) -> void:
+	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	var M = S.fighters[SimHorde.seats]
+	M.y = SimFighter.floorFor(S, M, M.x, M.z) + 12.0 * DirBands.BH
+	var x0: float = M.x
+	var y0: float = M.y
+	var sp: float = DirHorde._sendSpeed(float(c.send.light.bh), float(c.send.light.riseDeg))
+	var v: PackedFloat64Array = DirHorde._sendV(sp, float(c.send.light.riseDeg), 1.0)
+	SimJuggle.send(S, M, v[0], v[1])
+	var t0: int = S.tick
+	var ticks: float = -1.0
+	var d: float = NAN
+	var px: float = M.x
+	var py: float = M.y
+	for t in range(120):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if M.y < y0 and py >= y0 and S.tick - t0 > 2:
+			var a: float = (py - y0) / maxf(1e-9, py - M.y)   # between the last tick and this one
+			d = (SimWrap.sdx(x0, px) + a * SimWrap.sdx(px, M.x)) / DirBands.BH
+			ticks = float(S.tick - t0 - 1) + a
+			break
+		px = M.x
+		py = M.y
+	ok(ticks > 0.0 and absf(d - float(c.send.light.bh)) <= 0.05 and absf(ticks - float(SimHorde.data().juggle.hangTicks)) <= 1.0,
+		"T40 flat landing: a light's send (%.1f a second at %.0f deg) comes back to its height %.3f bh away (send.light.bh %.1f, within 0.05) after %.1f ticks (hangTicks %d)" % [sp, float(c.send.light.riseDeg), d, float(c.send.light.bh), ticks, int(SimHorde.data().juggle.hangTicks)])
+	SimCore.dispose(S)
+
+
+
+## T40's rising blows (GD s05): an up strike is a rising blow and a plain send isn't. On a broken body high in the air: an up strike rises
+## stickUpRiseDeg; a second up strike goes along the attacker-to-body line; a plain light after it rises at the table's rise again.
+func _t40rise(c: Dictionary) -> void:
+	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	M.y = SimFighter.floorFor(S, M, M.x, M.z) + 12.0 * DirBands.BH
+	DirHorde._break(S, A, M, 1, 0)
+	var up: int = SimStrikeRead.UP + 1
+	var got: Array = []
+	for kd in [up, up, 0]:
+		S.out.fx.clear()
+		DirHorde._jugHit(S, A, M, 1, kd)
+		var j: Array = []
+		for e in S.out.fx:
+			if String(e.kind) == "horde_juggle":
+				j = [String(e.text), String(e.source)]
+		var lx: float = SimWrap.sdx(A.x, M.x)
+		var line: float = rad_to_deg(atan2(M.y - A.y, absf(lx)))
+		got.append([j, rad_to_deg(atan2(M.jug.vy, absf(M.jug.vx))), line])
+	var okUp: bool = got[0][0] == ["1", "light/up"] and absf(float(got[0][1]) - float(c.stickUpRiseDeg)) < 0.5
+	var okAlong: bool = got[1][0] == ["2", "light/along"] and absf(float(got[1][1]) - float(got[1][2])) < 0.5
+	var okPlain: bool = got[2][0] == ["3", "light/along"] and absf(float(got[2][1]) - float(c.send.light.riseDeg)) < 0.5
+	ok(okUp and okAlong and okPlain, "T40 rising blows: after a plain break, an up strike rises %.1f deg (%s, stickUpRiseDeg %.0f); a second up strike goes along the line (%s, %.1f deg, the line %.1f); a plain light then rises at %.1f (%s, the table's %.0f)" % [float(got[0][1]), str(got[0][0]), float(c.stickUpRiseDeg), str(got[1][0]), float(got[1][1]), float(got[1][2]), float(got[2][1]), str(got[2][0]), float(c.send.light.riseDeg)])
+	SimCore.dispose(S)
