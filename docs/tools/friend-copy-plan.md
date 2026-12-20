@@ -44,7 +44,10 @@ Orb's state, less the music: **38 of the 39 trial rows, plus Pile-On and the pla
 **Row 12, this copy in its locked mode.** Only the locked (reduced) mode applies.
 1. **Read early.** A web build of the friend's state (main plus the list in section 2) with the capture hook, before the package exists. The set: 42 clips, the Pile-On clips, extra seeds and second captures: about 60 captures. At 13.5 minutes each on a quiet PC that is about 14 hours, 2 nights, and only when Orb is not playing.
 2. **Fix loop.** Camera owns the three known fails; VFX and Rendering take new ones. Each fix is read on its own windows, then in full.
-3. **The online screen, both sides.** New work: the capture cannot drive a networked match today. It needs from Netcode a way to run two sides with a set delay and jitter inside one capture, because a rollback can redraw a flash. One pair of clips per delay, host's screen and joiner's.
+3. **The online screen, both sides.** A rollback can redraw a flash, so each side is read with the other's presses arriving late. Netcode's `online-capture` park gives it (one program, two games, no socket; 2026-12-20): the page words `net=host|join` and `ping=<profile>` (Rendering's grant on `flash_capture.gd`), on the `plain` scene only (the others write into the sim, and the far game would not have it).
+   - **Four captures:** `plain` with `p80j` and `p200`, each on the host's screen and the joiner's. About an hour on a quiet PC.
+   - **Tools' work, with the reading:** the capture tool passes the two words (`tools/flash/sources.json` and `READING_WORDS` in `tools/flash/clips.mjs`), and the capture build packs `net/` without `net/tools/`, as the friend's preset will.
+   - **A clip with an `error` in its page's switches is no reading** (the match did not go onto the link).
 4. **Pattern read** (RL-328): stills from the candidate to Legal.
 5. **The final read** is on the candidate's commit. Any change after it to the listed data or to what is drawn means reading again.
 
