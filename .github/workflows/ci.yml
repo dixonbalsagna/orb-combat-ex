@@ -1390,9 +1390,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control'
 
   net-8:
-    name: Network checks 8 (the trial setup's desync row on p120)
+    name: Network checks 8 (the trial setup's desync row on p120, the field desync pair)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; the p120 half of net-7's row before the split (30.8 with both on run 47067731910): expected about 18
+    timeout-minutes: 45   # budget 30 min; the p120 half of net-7's row before the split (30.8 with both on run 47067731910): expected about 18; the p120 row took 2 min on run 50678041990; with the field desync pair from net-4 (666 s and 290 s there): expected about 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1402,11 +1402,15 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: Desync check, the trial setup, on p120 (the trial''s injections are caught at a checkpoint under rollback; the check picks its seed)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=p120'
+      - name: Desync check on a field world (two seeds, because one injection can heal on a seed)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120'
+      - name: Desync check on a field world, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
 
   net-4:
-    name: Network checks 5 of 6 (field desync, two-process ENet, LAN discovery, the log check)
+    name: Network checks 5 of 6 (two-process ENet, LAN discovery, the log check)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 17.2 on run 46817280107 (the field desync pair and the five ENet steps); with enet-trial's two rows (about 5) and the discovery and log check pairs (under 1): expected about 23
+    timeout-minutes: 45   # budget 30 min; 17.2 on run 46817280107 (the field desync pair and the five ENet steps); with enet-trial's two rows (about 5) and the discovery and log check pairs (under 1): expected about 23; the field desync pair (16 min on run 50678041990) moved to net-8 on 2026-12-20 because the job ran 26 to 31.7: expected about 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1414,10 +1418,6 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: Desync check on a field world (two seeds, because one injection can heal on a seed)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120'
-      - name: Desync check on a field world, negative control
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
       - name: Two-process ENet match on 127.0.0.1 (both processes match each other and the straight run, LAN and p200)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=1800 --profiles=lan,p200'
       - name: Two-process ENet match, negative control (a perturbed joiner must be caught)
