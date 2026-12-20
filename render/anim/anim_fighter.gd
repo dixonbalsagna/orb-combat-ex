@@ -5558,7 +5558,16 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
 	if J.is_empty() or not RenderAnim.juggle_poses:
 		return current
 	var rising: Array = J.rising
-	if bool(args.get("slam", false)):
+	var M: AnimFighter = RenderAnim.fighter(S, ex.D)
+	var slam: bool = bool(args.get("slam", false))
+	if not M._jg.is_empty():
+		var from_pool: String = _pool_pick(S, f, ex, ordinal, M, slam, int(args.get("bk", 2)))
+		if from_pool != "":
+			_hs_rose = rising.has(from_pool)
+			if slam:
+				debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
+			return from_pool
+	if slam:
 		var row: Array = J.slam_piece.get(String(f.id), {}).get(str(clampi(int(args.get("bk", 2)), 1, 3)), [])
 		if row.size() == 2:
 			if not AnimData.keysets.has(String(row[0])):
@@ -5567,7 +5576,6 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
 				_hs_rose = false
 				debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
 				return String(row[0])
-	var M: AnimFighter = RenderAnim.fighter(S, ex.D)
 	if M._jg.is_empty():
 		_hs_rose = rising.has(current)
 		return current
@@ -5592,6 +5600,35 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
 			got = String(near[(_hash(int(ex.n), slot, 17) + 3 * ordinal) % near.size()])
 	_hs_rose = rising.has(got)
 	return got
+
+
+## A blow at a broken body takes its piece from Combat's four juggle pools (data/combat/recipes.json: brawl.juggle.air and .ground, brawl.slam and .slam.down, by the seat's fighter), and never one of the last two that seat
+## drew at this body (Combat's hard rule; the pools are screened as strings on one body). A slam walks its pool from the first piece (B: brawl.slam, a stick down strike: brawl.slam.down); the others start at a keyed place.
+## "" when the pair's pieces are not baked yet or nothing in the pool will do: the pick before this one stands.
+func _pool_pick(S: SimState, f, ex, ordinal: int, M: AnimFighter, slam: bool, weight: int) -> String:
+	var J: Dictionary = AnimData.horde.juggle
+	var down: bool = M._height(S, ex.D) <= float(J.ground_h)
+	var pool: String = ("brawl.slam" if weight >= 3 else "brawl.slam.down") if slam else ("brawl.juggle.ground" if down else "brawl.juggle.air")
+	var rows: Array = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(f), {}).get(pool, [])
+	var n: int = rows.size()
+	if n == 0 or pair_key == "" or not AnimData.pair_ready(pair_key):
+		return ""
+	var thrown: Dictionary = M._jg.get("thrown", {})
+	var last: Array = thrown.get(slot, [])
+	var start: int = 0 if slam else (_hash(int(ex.n), slot, 17) + ordinal) % n
+	for step in range(n):
+		var id: String = AnimData.resolve_strike(pair_key, String(rows[(start + step) % n].id))
+		var ks = AnimData.keysets.get(id)
+		if ks == null or last.has(id) or (_hs_rose and J.rising.has(id)) or (down and (J.no_ground.has(id) or String(ks.get("target", "chest")) == "head")):
+			continue
+		last.push_back(id)
+		if last.size() > 2:
+			last.pop_front()
+		thrown[slot] = last
+		M._jg["thrown"] = thrown
+		debug["pool_picks"] = int(debug.get("pool_picks", 0)) + 1
+		return id
+	return ""
 
 
 # ------------------------------------------------------------------ the kept target's body cue (docs/animation/target-body.md; data/anim/horde.json "target"; wave horde1 holds hz.hold.ready and hz.hold.square)

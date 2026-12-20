@@ -1,0 +1,126 @@
+diff --git a/docs/animation/juggle.md b/docs/animation/juggle.md
+index 5118559..2d0cee2 100644
+--- a/docs/animation/juggle.md
++++ b/docs/animation/juggle.md
+@@ -28,6 +28,7 @@ For `docs/design/rulings-2026-12-20.md` sections 1 to 3. Follows the plan (`jugg
+ 
+ ## The seat's piece
+ 
++- A blow at a broken body draws its piece from Combat's juggle pools (`data/combat/recipes.json`: `brawl.juggle.air`, `brawl.juggle.ground`, `brawl.slam`, `brawl.slam.down`), and never one of the last two pieces that seat drew at that body. Before the pieces are baked (the first seconds of a web build) the rows below stand.
+ - A press said to slam (`horde_blow` "start", source "slam") draws a drop piece: a down strike `spike_heel` or `spike_knee`, B `pr.axe_kick` or `ru.su_heel` (`data/anim/horde.json` `juggle.slam_piece`; Combat may change them).
+ - On a body in the air, a rising blow never follows a rising blow (rulebook s05). On a body on the ground, no stomp and nothing aimed at the head (s09).
+ 
+@@ -35,7 +36,7 @@ Switch: `RenderAnim.juggle_poses`; `--no-juggle-poses` is the before. Data: `dat
+ 
+ ## Not proven yet
+ 
+-- **No real juggle has played.** The check stages a body by hand and says the cues itself. The first thing to do once Encounter's and Simulation's parts are in is a real run, the look gate and a clip.
+-- The names are Encounter's proposal. If a cue's name or wording changes, the places are `RenderAnim.consume` and `AnimFighter.on_juggle`.
++- A real run has played (two seats, two seeds, 60 s each): no joint past its limit, the drawn body never turns more than 0.4 radians in a tick while a pose holds, contact at a broken body 13 units at the middle and within 36 nine times in ten.
++- The director keeps its own record of a piece per blow (`DirHorde.jugPiece`, picked at contact). The picture picks at the press, so the two can name different pieces of the same pool.
+ - The wall rebound and the landing that opens the ground window have no cue of their own: the height and fall speed cover them.
+ - A catch after the cap is slammed only if the press said so.
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 70e369d..48fcd6e 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -5558,7 +5558,16 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
+ 	if J.is_empty() or not RenderAnim.juggle_poses:
+ 		return current
+ 	var rising: Array = J.rising
+-	if bool(args.get("slam", false)):
++	var M: AnimFighter = RenderAnim.fighter(S, ex.D)
++	var slam: bool = bool(args.get("slam", false))
++	if not M._jg.is_empty():
++		var from_pool: String = _pool_pick(S, f, ex, ordinal, M, slam, int(args.get("bk", 2)))
++		if from_pool != "":
++			_hs_rose = rising.has(from_pool)
++			if slam:
++				debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
++			return from_pool
++	if slam:
+ 		var row: Array = J.slam_piece.get(String(f.id), {}).get(str(clampi(int(args.get("bk", 2)), 1, 3)), [])
+ 		if row.size() == 2:
+ 			if not AnimData.keysets.has(String(row[0])):
+@@ -5567,7 +5576,6 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
+ 				_hs_rose = false
+ 				debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
+ 				return String(row[0])
+-	var M: AnimFighter = RenderAnim.fighter(S, ex.D)
+ 	if M._jg.is_empty():
+ 		_hs_rose = rising.has(current)
+ 		return current
+@@ -5594,6 +5602,35 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
+ 	return got
+ 
+ 
++## A blow at a broken body takes its piece from Combat's four juggle pools (data/combat/recipes.json: brawl.juggle.air and .ground, brawl.slam and .slam.down, by the seat's fighter), and never one of the last two that seat
++## drew at this body (Combat's hard rule; the pools are screened as strings on one body). A slam walks its pool from the first piece (B: brawl.slam, a stick down strike: brawl.slam.down); the others start at a keyed place.
++## "" when the pair's pieces are not baked yet or nothing in the pool will do: the pick before this one stands.
++func _pool_pick(S: SimState, f, ex, ordinal: int, M: AnimFighter, slam: bool, weight: int) -> String:
++	var J: Dictionary = AnimData.horde.juggle
++	var down: bool = M._height(S, ex.D) <= float(J.ground_h)
++	var pool: String = ("brawl.slam" if weight >= 3 else "brawl.slam.down") if slam else ("brawl.juggle.ground" if down else "brawl.juggle.air")
++	var rows: Array = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(f), {}).get(pool, [])
++	var n: int = rows.size()
++	if n == 0 or pair_key == "" or not AnimData.pair_ready(pair_key):
++		return ""
++	var thrown: Dictionary = M._jg.get("thrown", {})
++	var last: Array = thrown.get(slot, [])
++	var start: int = 0 if slam else (_hash(int(ex.n), slot, 17) + ordinal) % n
++	for step in range(n):
++		var id: String = AnimData.resolve_strike(pair_key, String(rows[(start + step) % n].id))
++		var ks = AnimData.keysets.get(id)
++		if ks == null or last.has(id) or (_hs_rose and J.rising.has(id)) or (down and (J.no_ground.has(id) or String(ks.get("target", "chest")) == "head")):
++			continue
++		last.push_back(id)
++		if last.size() > 2:
++			last.pop_front()
++		thrown[slot] = last
++		M._jg["thrown"] = thrown
++		debug["pool_picks"] = int(debug.get("pool_picks", 0)) + 1
++		return id
++	return ""
++
++
+ # ------------------------------------------------------------------ the kept target's body cue (docs/animation/target-body.md; data/anim/horde.json "target"; wave horde1 holds hz.hold.ready and hz.hold.square)
+ # The target spec's step 2 (docs/ep/proposals/target-feel-spec.md, "The body cue"): in Pile-On with the kept target on (data/director/interrupts.json target.enabled), a seat shows who it will hit by where it looks. Read from the
+ # sim every frame (the seat's mark while DirHorde.hasTarget; the cue horde_target only tells the new target to square up), written nowhere. With the switch off none of it runs.
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 03a78c4..a75f75b 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6913,6 +6913,33 @@ func _test_horde_juggle() -> void:
+ 	_expect(slam_b == "pr.axe_kick" and slam_y == "pz.spike_heel" and slam_r == "ru.su_heel", "juggle poses: a slam's piece drives down (B %s, a down strike %s, the Anti-hero's B %s)" % [slam_b, slam_y, slam_r])
+ 	_expect(not rising.has(after_rise), "juggle poses: a rising blow is not followed by another on a body in the air (%s after a rise)" % after_rise)
+ 	_expect(on_ground != "pr.stomp" and String(AnimData.keysets[on_ground].get("target", "chest")) != "head", "juggle poses: on a body on the ground no stomp and nothing at the head (%s)" % on_ground)
++	# a blow at a broken body takes its piece from Combat's juggle pools, never one of the seat's last two on that body
++	RenderAnim.horde_fresh(S, M)
++	M.y = floor_y + 300.0
++	_jg_cue(S, M, "horde_break", "medium", "bruiser")
++	var pools: Dictionary = DirRecipe.rec().pools[DirRecipe.poolKey(P)]
++	var off_pool: Array = []
++	var again: int = 0
++	var drawn: Array = []
++	var turns: Array = []
++	for i in range(8):
++		turns.append(["brawl.juggle.air", 300.0, {"bk": 2}])
++	for i in range(5):
++		turns.append(["brawl.juggle.ground", 0.0, {"bk": 1}])
++	turns.append(["brawl.slam", 300.0, {"slam": true, "bk": 3}])
++	turns.append(["brawl.slam.down", 300.0, {"slam": true, "bk": 2}])
++	for i in range(turns.size()):
++		ex.n = 100 + i
++		M.y = floor_y + float(turns[i][1])
++		paf._hs_rose = false
++		var id: String = paf._juggle_pick(S, P, ex, 0, turns[i][2], false, "pr.uppercut")
++		var wanted: Array = pools[turns[i][0]].map(func(row): return AnimData.resolve_strike(paf.pair_key, String(row.id)))
++		if not wanted.has(id):
++			off_pool.append("%s from %s" % [id, turns[i][0]])
++		if drawn.slice(maxi(drawn.size() - 2, 0)).has(id):
++			again += 1
++		drawn.append(id)
++	_expect(off_pool.is_empty() and again == 0, "juggle poses: %d blows at one broken body (air, ground, both slams) take Combat's pool pieces (outside theirs: %s) and none repeats one of the last two (%d did)" % [turns.size(), str(off_pool), again])
+ 	# every key set the data names exists
+ 	var missing: Array = []
+ 	for id in AnimData.horde.juggle.rising + AnimData.horde.juggle.no_ground:

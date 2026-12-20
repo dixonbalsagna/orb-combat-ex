@@ -28,6 +28,7 @@ For `docs/design/rulings-2026-12-20.md` sections 1 to 3. Follows the plan (`jugg
 
 ## The seat's piece
 
+- A blow at a broken body draws its piece from Combat's juggle pools (`data/combat/recipes.json`: `brawl.juggle.air`, `brawl.juggle.ground`, `brawl.slam`, `brawl.slam.down`), and never one of the last two pieces that seat drew at that body. Before the pieces are baked (the first seconds of a web build) the rows below stand.
 - A press said to slam (`horde_blow` "start", source "slam") draws a drop piece: a down strike `spike_heel` or `spike_knee`, B `pr.axe_kick` or `ru.su_heel` (`data/anim/horde.json` `juggle.slam_piece`; Combat may change them).
 - On a body in the air, a rising blow never follows a rising blow (rulebook s05). On a body on the ground, no stomp and nothing aimed at the head (s09).
 
@@ -35,7 +36,7 @@ Switch: `RenderAnim.juggle_poses`; `--no-juggle-poses` is the before. Data: `dat
 
 ## Not proven yet
 
-- **No real juggle has played.** The check stages a body by hand and says the cues itself. The first thing to do once Encounter's and Simulation's parts are in is a real run, the look gate and a clip.
-- The names are Encounter's proposal. If a cue's name or wording changes, the places are `RenderAnim.consume` and `AnimFighter.on_juggle`.
+- A real run has played (two seats, two seeds, 60 s each): no joint past its limit, the drawn body never turns more than 0.4 radians in a tick while a pose holds, contact at a broken body 13 units at the middle and within 36 nine times in ten.
+- The director keeps its own record of a piece per blow (`DirHorde.jugPiece`, picked at contact). The picture picks at the press, so the two can name different pieces of the same pool.
 - The wall rebound and the landing that opens the ground window have no cue of their own: the height and fall speed cover them.
 - A catch after the cap is slammed only if the press said so.

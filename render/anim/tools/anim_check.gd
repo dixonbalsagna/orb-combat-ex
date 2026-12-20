@@ -6913,6 +6913,33 @@ func _test_horde_juggle() -> void:
 	_expect(slam_b == "pr.axe_kick" and slam_y == "pz.spike_heel" and slam_r == "ru.su_heel", "juggle poses: a slam's piece drives down (B %s, a down strike %s, the Anti-hero's B %s)" % [slam_b, slam_y, slam_r])
 	_expect(not rising.has(after_rise), "juggle poses: a rising blow is not followed by another on a body in the air (%s after a rise)" % after_rise)
 	_expect(on_ground != "pr.stomp" and String(AnimData.keysets[on_ground].get("target", "chest")) != "head", "juggle poses: on a body on the ground no stomp and nothing at the head (%s)" % on_ground)
+	# a blow at a broken body takes its piece from Combat's juggle pools, never one of the seat's last two on that body
+	RenderAnim.horde_fresh(S, M)
+	M.y = floor_y + 300.0
+	_jg_cue(S, M, "horde_break", "medium", "bruiser")
+	var pools: Dictionary = DirRecipe.rec().pools[DirRecipe.poolKey(P)]
+	var off_pool: Array = []
+	var again: int = 0
+	var drawn: Array = []
+	var turns: Array = []
+	for i in range(8):
+		turns.append(["brawl.juggle.air", 300.0, {"bk": 2}])
+	for i in range(5):
+		turns.append(["brawl.juggle.ground", 0.0, {"bk": 1}])
+	turns.append(["brawl.slam", 300.0, {"slam": true, "bk": 3}])
+	turns.append(["brawl.slam.down", 300.0, {"slam": true, "bk": 2}])
+	for i in range(turns.size()):
+		ex.n = 100 + i
+		M.y = floor_y + float(turns[i][1])
+		paf._hs_rose = false
+		var id: String = paf._juggle_pick(S, P, ex, 0, turns[i][2], false, "pr.uppercut")
+		var wanted: Array = pools[turns[i][0]].map(func(row): return AnimData.resolve_strike(paf.pair_key, String(row.id)))
+		if not wanted.has(id):
+			off_pool.append("%s from %s" % [id, turns[i][0]])
+		if drawn.slice(maxi(drawn.size() - 2, 0)).has(id):
+			again += 1
+		drawn.append(id)
+	_expect(off_pool.is_empty() and again == 0, "juggle poses: %d blows at one broken body (air, ground, both slams) take Combat's pool pieces (outside theirs: %s) and none repeats one of the last two (%d did)" % [turns.size(), str(off_pool), again])
 	# every key set the data names exists
 	var missing: Array = []
 	for id in AnimData.horde.juggle.rising + AnimData.horde.juggle.no_ground:
