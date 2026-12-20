@@ -1,0 +1,87 @@
+== city-1p
+started 2026-12-20T08:31:15.830Z
+A-brawl-1p-r1: exit 2816 | load 31%/33%, Godot 4/2 | VALID
+A-brawl-1p-r2: exit 2816 | load 35%/54%, Godot 4/8 | INVALID
+A-brawl-1p-r2: exit 2816 | load 46%/44%, Godot 6/4 | VALID (try 2)
+turning   3899 frames | median 16.8  p95 33.4  p99 51.1  worst 115.3 ms | over 16.7: 51.6%
+still     6659 frames | median 13.3  p95 18.6  p99 26.4  worst 69.4 ms | over 16.7: 11.2%
+  top parts (turning, still, extra)
+    t_sim          3.78   1.92 +1.86
+    t_vfx          2.82   1.14 +1.68
+    v_tiles        5.28   3.88 +1.41
+    t_drained      2.03   1.40 +0.63
+    f_hud_audio    0.50   0.46 +0.04
+    v_planet       1.23   1.27 -0.04
+    v_fighters     1.75   1.79 -0.04
+  inside them
+    g_keepoff      1.61   0.41 +1.20
+    g_profile      1.26   0.19 +1.08
+    c_swingsim     0.84   0.10 +0.74
+    d_rig          1.45   0.92 +0.53
+    g_select       0.48   0.10 +0.38
+    d_anim         0.51   0.42 +0.09
+    c_sight        0.14   0.06 +0.08
+    c_refresh      1.15   1.19 -0.05
+    g_fill         1.62   2.86 -1.24
+  ticks a frame: turning 1.22, still 1.02
+  frames with 1 tick(s): turning 3174, median 16.1 p95 22.0 | still 6492, median 13.2 p95 17.8
+    extra mean ms: v_tiles +1.42  g_keepoff +1.18  g_profile +1.07  t_sim +1.03  t_vfx +0.81  c_swingsim +0.59  g_select +0.37  d_rig +0.25  t_drained +0.24
+  slow turning frames (2013), extra over a still frame: t_sim +3.18  t_vfx +2.79  v_tiles +1.54  g_keepoff +1.32  t_drained +1.21  g_profile +1.19  c_swingsim +0.97  d_rig +0.94
+== city-2p
+started 2026-12-20T07:49:57.710Z
+A-brawl-2p-r1: exit 2816 | load 13%/48%, Godot 7/6 | VALID
+turning   1469 frames | median 28.9  p95 69.6  p99 91.7  worst 113.5 ms | over 16.7: 87.1%
+still     3810 frames | median 15.1  p95 26.0  p99 42.9  worst 100.6 ms | over 16.7: 30.7%
+  top parts (turning, still, extra)
+    t_sim          8.80   2.77 +6.03
+    t_vfx          6.40   1.30 +5.10
+    v_tiles        6.25   3.24 +3.01
+    t_drained      3.90   1.82 +2.08
+    f_pre          0.48   0.30 +0.17
+    t_consume      0.37   0.20 +0.17
+    v_planet       1.62   1.47 +0.15
+    f_hud_audio    0.71   0.66 +0.05
+    v_fighters     2.81   2.85 -0.04
+  inside them
+    c_swingsim     2.13   0.15 +1.98
+    g_profile      2.10   0.21 +1.89
+    d_rig          2.76   1.17 +1.59
+    g_keepoff      2.20   0.63 +1.56
+    d_anim         0.97   0.56 +0.41
+    g_select       0.49   0.10 +0.39
+    c_sight        0.30   0.11 +0.19
+    c_refresh      1.47   1.37 +0.10
+    g_fill         1.11   1.95 -0.84
+  ticks a frame: turning 2.04, still 1.11
+  frames with 1 tick(s): turning 587, median 17.9 p95 28.6 | still 3419, median 14.8 p95 20.5
+    extra mean ms: v_tiles +2.78  g_profile +1.89  g_keepoff +1.57  t_sim +1.36  c_swingsim +0.98  t_vfx +0.47  d_rig +0.36  g_select +0.31  t_drained +0.28
+  slow turning frames (1279), extra over a still frame: t_sim +6.96  t_vfx +5.89  v_tiles +3.14  t_drained +2.44  c_swingsim +2.17  g_profile +1.93  d_rig +1.84  g_keepoff +1.60
+== sparse-1p
+started 2026-12-20T05:42:06.804Z
+A-brawl-1p-r1: exit 2816 | load 7%/45%, Godot 6/7 | VALID
+A-brawl-1p-r2: exit 2816 | load 45%/32%, Godot 7/7 | VALID
+turning   3752 frames | median 17.5  p95 32.6  p99 42.3  worst 79.0 ms | over 16.7: 59.5%
+still     6806 frames | median 14.2  p95 18.9  p99 24.5  worst 51.6 ms | over 16.7: 15.3%
+  top parts (turning, still, extra)
+    t_vfx          3.17   1.30 +1.87
+    t_sim          3.67   2.00 +1.67
+    v_tiles        4.97   4.02 +0.95
+    t_drained      2.39   1.57 +0.82
+    f_pre          0.34   0.28 +0.06
+    f_hud_audio    0.53   0.48 +0.05
+    v_planet       1.25   1.21 +0.04
+    v_fighters     1.96   1.99 -0.03
+  inside them
+    g_keepoff      1.47   0.48 +0.99
+    g_profile      1.01   0.19 +0.82
+    d_rig          1.74   1.02 +0.71
+    c_swingsim     0.71   0.09 +0.63
+    g_select       0.55   0.11 +0.43
+    d_anim         0.58   0.48 +0.09
+    c_sight        0.14   0.05 +0.09
+    c_refresh      1.17   1.14 +0.03
+    g_fill         1.59   2.88 -1.30
+  ticks a frame: turning 1.26, still 1.01
+  frames with 1 tick(s): turning 2843, median 16.5 p95 22.4 | still 6652, median 14.2 p95 18.3
+    extra mean ms: v_tiles +0.96  g_keepoff +0.94  t_sim +0.84  g_profile +0.82  t_vfx +0.80  c_swingsim +0.50  g_select +0.43  d_rig +0.36  t_drained +0.32
+  slow turning frames (2233), extra over a still frame: t_vfx +2.87  t_sim +2.61  t_drained +1.32  g_keepoff +1.09  v_tiles +1.07  d_rig +1.06  g_profile +0.88  c_swingsim +0.78
