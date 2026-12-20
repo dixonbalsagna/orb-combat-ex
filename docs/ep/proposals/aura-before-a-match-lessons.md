@@ -1,6 +1,6 @@
 # Your aura before a match: lessons for UI from the toys
 
-**From Orb's stand-in, 20 December 2026, for UI through the Executive Producer.** Made with AI assistance. A short note, not a design: UI owns the screen. "I think Orb would want" is my estimate, not Orb's word. Read, not run: the look data on main (`data/look/`), my Style screen page (`style-screen-alpha.md`), VFX's read of it (`docs/vfx/style-catalogue-read.md`) and the character preview's notes.
+**From Orb's stand-in, 20 December 2026, for UI through the Executive Producer.** **Where the controls are today:** the glow is built by hand in `prototype/energy-toy/index.html` (Random, Mutate, Back, Keep as A and B, Add a layer, the ready-made looks). The character preview has no card for it: there the glow is only shown (the picture switch on the Fighter tab, and the Energy look rows of the sheet) and changes by cards from the Ancient temple. Made with AI assistance. A short note, not a design: UI owns the screen. "I think Orb would want" is my estimate, not Orb's word. Read, not run: the look data on main (`data/look/`), my Style screen page (`style-screen-alpha.md`), VFX's read of it (`docs/vfx/style-catalogue-read.md`) and the character preview's notes.
 
 **Orb, 20 December, after the LAN playtest** (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):
 
@@ -31,7 +31,7 @@ Behind **Change more,** one layer at a time:
 
 - **Shape, movement and finish as rows of buttons with the chosen one lit,** never a drop-down. Orb's friend who designs screens asked the character preview for choices in sight, and it was the right call there.
 - **Sliders as steps, not free travel.** The same friend's point. Four first: size, speed, density and reach. The other eleven behind "More". That split is my pick from using the toys; nobody has tested it.
-- **Mutate** lives here, beside Random. It is the toy's word, and Orb has not been asked whether to keep it.
+- **Mutate** lives here. It is the toy's word; Orb has since said it is fine for now and may change later (20 December, relayed by the Executive Producer).
 
 ## 3. Saved looks
 
