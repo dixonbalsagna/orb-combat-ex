@@ -13,6 +13,9 @@ extends SceneTree
 ## - with the director running and the check's own sends, catches, hops and slams through a whole match: two runs give one
 ##   hash, a rollback mid-juggle replays the same ticks, the live state shares no arrays; with the juggle off by the setup it
 ##   is the data's off
+## - Encounter's slice B find: a body grazing a falling slope with its rebounds spent lands (the 2-unit backstop, and with its forecast passed);
+##   a hang whose forecast has passed in the air falls on at real pace; a body another system takes out of the juggle has its phase closed;
+##   a rush set on a juggled body is dropped
 ## --negative-control takes the hang away (every arc at real pace), and the checks have to see it.
 
 var fails: int = 0
@@ -291,6 +294,78 @@ func _meddle(S: SimState) -> void:
 			return
 
 
+## Encounter's slice B find (2026-12-20; horde_check T40 in Orb's state): after two hops and both rebounds, a body flew out over ground falling
+## faster than its paced arc (k 0.25, its forecast landing long past), 1 to 2 units above it, and didn't land for hundreds of ticks. Rows: a
+## body grazing a falling slope with its rebounds spent lands (the 2-unit backstop); a hang whose forecast landing has passed in the air
+## falls on at real pace; a body another system takes out of the juggle has its phase closed; a rush set on a juggled body is dropped.
+func _guards() -> void:
+	var S := _new(5, true)
+	var x: float = -1.0
+	var way: float = 1.0
+	var sl: float = 0.0
+	for c in range(SimConst.NC):   # a steady slope: falling 0.8 to 2.5 a unit along all of +-64, dry ground for 200 either way, no roof
+		var xx: float = float(c) * SimConst.COL
+		var g0: float = WorldTerrain.groundY(S, xx, 0.0)
+		var s: float = (WorldTerrain.groundY(S, SimWrap.wrap(xx + 32.0), 0.0) - WorldTerrain.groundY(S, SimWrap.wrap(xx - 32.0), 0.0)) / 64.0
+		if absf(s) < 0.8 or absf(s) > 2.5:
+			continue
+		var steady: bool = String(WorldStructures.standingAt(S, xx, g0 + 2000.0, 0.0).kind) == "ground"
+		for d in [-64.0, -32.0, 0.0, 32.0]:
+			var a: float = WorldTerrain.groundY(S, SimWrap.wrap(xx + d), 0.0)
+			var b: float = WorldTerrain.groundY(S, SimWrap.wrap(xx + d + 32.0), 0.0)
+			var sd: float = (b - a) / 32.0
+			steady = steady and sd * s > 0.0 and absf(sd) >= 0.8 and absf(sd) <= 2.5
+		for d in [-200.0, -100.0, 0.0, 100.0, 200.0]:
+			var xd: float = SimWrap.wrap(xx + d)
+			steady = steady and WorldWater.surfaceAt(S, xd) <= WorldTerrain.groundY(S, xd, 0.0)
+		if steady:
+			x = xx
+			way = -1.0 if s > 0.0 else 1.0   # down the slope
+			sl = absf(s)
+			break
+	ok(x >= 0.0, "a steady falling slope")
+	if x >= 0.0:
+		for case in [["the backstop: its hang still on (left 20)", 20, 2], ["Encounter's case: its forecast passed (left 0)", 0, 60]]:
+			# at the floor pace, rebounds spent, 1.0 above the ground, flying out over it less steeply than it falls
+			var f = _body(S, x, WorldTerrain.groundY(S, x, 0.0) + 1.0)
+			SimJuggle.send(S, f, 118.0 * way, -0.5 * sl * 118.0)
+			f.jug.rebounds = SimJuggle._ricRow()
+			f.jug.k = SimJuggle.num("paceFloor", 0.25)
+			f.jug.left = int(case[1])
+			var t: int = _fly(S, f, 2000)
+			print("  a graze over a falling slope (%.2f down a unit along), %s: lies after %d ticks" % [sl, case[0], t])
+			ok(t > 0 and t <= int(case[2]) and f.jug.phase == SimJuggle.GROUND and absf(f.y - SimJuggle._surface(S, f.x, f.y, f.z)) < 0.001, "a body grazing a falling slope, its rebounds spent, lands: %s (%d ticks, at most %d)" % [case[0], t, int(case[2])])
+	# a spent hang: a hop's short forecast, then a long way down (as after a rebound off a cliff's edge): real pace once its forecast passes
+	var xf: float = _flat(S, S.fighters[0].x)
+	if xf >= 0.0:
+		var gf: float = WorldTerrain.groundY(S, xf, 0.0)
+		var h = _body(S, xf, gf)
+		SimJuggle.hop(S, h, 37.5)
+		var left0: int = h.jug.left
+		h.y = gf + 400.0   # the way down is now long (a rebound keeps the hang's pace, and the cliff's foot is far below)
+		SimJuggle._arc(S, h, h.jug, h.jug.vx, h.jug.vy, 0.0, false)
+		var gr: float = SimJuggle.G_BASE * SimJuggle.num("hangGrav", 0.6)
+		var vy0: float = h.jug.vy
+		var real: float = (vy0 + sqrt(vy0 * vy0 + 2.0 * gr * 400.0)) / gr * 60.0   # real ticks to fall the 400
+		var t2: int = _fly(S, h, 2000)
+		print("  a spent hang: forecast %d ticks at pace %.2f, a fall of %.0f real ticks; lies after %d" % [left0, SimJuggle.num("paceFloor", 0.25) if left0 > 0 else 1.0, real, t2])
+		ok(t2 > 0 and float(t2) <= float(left0) + real + 3.0, "a hang whose forecast has passed in the air falls on at real pace (%d ticks, at most %.0f)" % [t2, float(left0) + real + 3.0])
+	var g = _body(S, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x, 0.0) + 300.0)
+	SimJuggle.send(S, g, 200.0, 300.0)
+	g.state = "free"   # another system takes it out of the juggle (as a planner's launch would)
+	SimFighter.stepFighter(S, g, SimConst.DT)
+	ok(g.jug.phase == SimJuggle.NONE and g.jug.left == 0, "a body taken out of the juggle has its phase closed (phase %d)" % g.jug.phase)
+	var hh = _body(S, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x, 0.0) + 300.0)
+	SimJuggle.send(S, hh, 200.0, 300.0)
+	var r := SimState.Rush.new()
+	r.px = SimWrap.wrap(hh.x + 900.0)
+	r.py = hh.y
+	r.end = S.T + 1.0
+	hh.rush = r
+	SimJuggle.step(S, hh, SimConst.DT)
+	ok(hh.rush == null and absf(SimWrap.sdx(hh.jug.x0, hh.x) - hh.jug.vx * hh.jug.tau) < 1.0e-6, "a rush set on a juggled body is dropped, and the arc flies on")
+	SimCore.dispose(S)
+
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
@@ -298,6 +373,7 @@ func _init() -> void:
 		SimJuggle.blind = 1
 	_arcs()
 	_walls()
+	_guards()
 	var a: Array = _match(9, true, 1800, 900)
 	var b: Array = _match(9, true, 1800)
 	ok(a[0] == b[0], "a match with juggles, twice: one hash")

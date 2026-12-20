@@ -25,11 +25,13 @@ extends RefCounted
 ## The switch is data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match: S.jugOn. Off, nothing here runs
 ## (send and slam refuse), no body is ever "juggled", nothing more is hashed, and a match is the same to the bit.
 
+const NONE: int = 0      # not juggled (never yet, or another system took it out: SimJuggle.ended)
 const AIR: int = 1
 const GROUND: int = 2
 const SLAM: int = 3
 const SLAMMED: int = 4
 const G_BASE: float = 1000.0   # the launched step's gravity, units a second squared (SimFighter.stepLaunched)
+const LAND_EPS: float = 2.0   # units: a descending arc this near its surface lands (a backstop: an arc that grazes a falling slope lands, a tick early at most)
 const MARCH_MAX: int = 600     # the landing's read: at most this many real ticks (10 s) of arc
 const SPIN_LO: float = 8.0      # radians a second: a send's tumble, for a pop ...
 const SPIN_HI: float = 16.0     # ... up to this at SPIN_AT (a launch's 8 to 16, with no draw)
@@ -148,6 +150,14 @@ static func _ricTan() -> float:
 	return SimRicochet.tanMin
 
 
+## A body another system has taken out of the juggle (a planner's launch, a drop, a reset to free): its juggle is closed, so f.jug.phase
+## is never stale (SimFighter.stepFighter, for a body with f.jug in any state but "juggled"). The director reads f.state first.
+static func ended(f) -> void:
+	if f.jug.phase != NONE:
+		f.jug.phase = NONE
+		f.jug.left = 0
+
+
 # ------------------------------------------------------------------------------------------------------------ the step
 
 ## One live tick of a juggled body (SimFighter.stepFighter).
@@ -157,6 +167,8 @@ static func step(S: SimState, f, dt: float) -> void:
 		f.state = "free"
 		return
 	steps += 1
+	if f.rush != null:
+		f.rush = null   # a juggled body takes no rush: its arc is its motion
 	f.stateT += dt
 	if j.phase == AIR:
 		_air(S, f, j, dt)
@@ -207,6 +219,8 @@ static func _surface(S: SimState, x: float, y: float, z: float) -> float:
 
 
 static func _air(S: SimState, f, j, dt: float) -> void:
+	if j.left <= 0 and j.k < 1.0:
+		j.k = 1.0   # the hang is spent: its forecast landing has passed in the air (a rebound or a stop sent it a longer way, off a cliff), so it falls on at real pace; the path is the same, only the clock
 	var t1: float = j.tau + dt * j.k
 	var nx: float = SimWrap.wrap(j.x0 + j.vx * t1)
 	var ny: float = j.y0 + j.vy * t1 - 0.5 * j.g * t1 * t1
@@ -224,7 +238,7 @@ static func _air(S: SimState, f, j, dt: float) -> void:
 		SimFighter.spin(S, f, dt, SimFighter.SPIN_AIR)
 		return
 	var surf: float = _surface(S, nx, ny, nz)
-	if ny <= surf:
+	if ny <= surf or (ny <= surf + LAND_EPS and j.vy - j.g * t1 < 0.0):   # (within LAND_EPS on the way down: it lands)
 		var vxh: float = j.vx
 		var vyh: float = j.vy - j.g * t1
 		if not _offSlope(S, f, j, nx, surf, nz, vxh, vyh, dt):

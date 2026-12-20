@@ -21,7 +21,7 @@ The director applies its own rules before calling: the 0.85 of the last send, no
 
 ## The body
 
-A juggled body is in state `"juggled"`, stepped by `SimJuggle.step` from `SimFighter.stepFighter`. Its record `f.jug` (`SimState.JugState`) is null until its first send. Phases:
+A juggled body is in state `"juggled"`, stepped by `SimJuggle.step` from `SimFighter.stepFighter`. Its record `f.jug` (`SimState.JugState`) is null until its first send. Phases (and `NONE`, 0: never juggled, or taken out of it):
 
 - **AIR.** An arc with no drag, under `hangGrav` (0.6) of the launched step's gravity (1,000). Position and speed are a closed form of the arc's start and its own clock `tau`.
 - **GROUND.** It lies still where it landed, on the ground or roof under it, live and hittable. It stays there until the director sends it again or puts it down (its `_away`, as today).
@@ -56,6 +56,15 @@ Animation keeps 0.35 of rot for the pose in the air.
 ## The hang
 
 At a send the core reads the arc's landing once: real ticks until it meets the ground, a roof under it or the water, at most 600. If that's under `hangTicks` (40), the arc's clock runs slower, at n / 40 of real pace, so it takes 40 ticks; but never below `paceFloor` (0.25) of real pace. So a send that would land in 20 ticks hangs 40, one that would land in 6 hangs 24, and one with 40 or more keeps real pace. The pace changes time, never the path: it lands where its arc lands. A rebound or a plain stop keeps the send's pace; a bounce's hop is a fresh hang.
+
+## When the hang is spent, and the landing's backstop
+
+Encounter's slice B found these (2026-12-20). After two hops and both rebounds, a body flew out over ground falling faster than its paced arc and didn't land for hundreds of ticks.
+
+- **The spent hang.** The hang's pace is set at a send, for the arc's forecast landing. A rebound or a plain stop keeps that pace on a new path, which may be much longer: off a cliff's edge, say. Once the forecast landing has passed (`left` is 0) and the body is still in the air, it falls on at real pace. The path is the same, only the clock changes. So the slowed float never outlasts its forecast.
+- **The backstop.** A descending arc within `LAND_EPS` (2 units) of its surface lands. An arc that grazes a falling slope lands at most a tick early.
+- **A juggle another system ends.** A body whose state is no longer `"juggled"` (a planner's launch, a drop, a reset) has its juggle closed when it's next stepped: `phase` becomes `NONE` (0) and `left` 0, so `f.jug.phase` is never stale.
+- **No rush.** A rush set on a juggled body is dropped by its step. Its arc is its motion.
 
 ## Off the walls
 

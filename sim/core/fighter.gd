@@ -707,6 +707,8 @@ static func lockedKeep(dt: float) -> float:
 
 
 static func stepFighter(S: SimState, f, dt: float) -> void:
+	if f.jug != null and f.state != "juggled":
+		SimJuggle.ended(f)   # another system took it out of the juggle: its phase isn't left stale (sim/core/juggle.gd)
 	if f.launchBy == null:
 		f.launchTier = 0.0   # the journey is over (every end clears the sender): the launch's tier goes with it
 	var o = SimRoster.opp(S, f)

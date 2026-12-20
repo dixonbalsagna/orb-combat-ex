@@ -1,0 +1,199 @@
+diff --git a/sim/core/juggle.gd b/sim/core/juggle.gd
+--- a/sim/core/juggle.gd
++++ b/sim/core/juggle.gd
+@@ -25,11 +25,13 @@
+ ## The switch is data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match: S.jugOn. Off, nothing here runs
+ ## (send and slam refuse), no body is ever "juggled", nothing more is hashed, and a match is the same to the bit.
+ 
++const NONE: int = 0      # not juggled (never yet, or another system took it out: SimJuggle.ended)
+ const AIR: int = 1
+ const GROUND: int = 2
+ const SLAM: int = 3
+ const SLAMMED: int = 4
+ const G_BASE: float = 1000.0   # the launched step's gravity, units a second squared (SimFighter.stepLaunched)
++const LAND_EPS: float = 2.0   # units: a descending arc this near its surface lands (a backstop: an arc that grazes a falling slope lands, a tick early at most)
+ const MARCH_MAX: int = 600     # the landing's read: at most this many real ticks (10 s) of arc
+ const SPIN_LO: float = 8.0      # radians a second: a send's tumble, for a pop ...
+ const SPIN_HI: float = 16.0     # ... up to this at SPIN_AT (a launch's 8 to 16, with no draw)
+@@ -148,6 +150,14 @@
+ 	return SimRicochet.tanMin
+ 
+ 
++## A body another system has taken out of the juggle (a planner's launch, a drop, a reset to free): its juggle is closed, so f.jug.phase
++## is never stale (SimFighter.stepFighter, for a body with f.jug in any state but "juggled"). The director reads f.state first.
++static func ended(f) -> void:
++	if f.jug.phase != NONE:
++		f.jug.phase = NONE
++		f.jug.left = 0
++
++
+ # ------------------------------------------------------------------------------------------------------------ the step
+ 
+ ## One live tick of a juggled body (SimFighter.stepFighter).
+@@ -157,6 +167,8 @@
+ 		f.state = "free"
+ 		return
+ 	steps += 1
++	if f.rush != null:
++		f.rush = null   # a juggled body takes no rush: its arc is its motion
+ 	f.stateT += dt
+ 	if j.phase == AIR:
+ 		_air(S, f, j, dt)
+@@ -207,6 +219,8 @@
+ 
+ 
+ static func _air(S: SimState, f, j, dt: float) -> void:
++	if j.left <= 0 and j.k < 1.0:
++		j.k = 1.0   # the hang is spent: its forecast landing has passed in the air (a rebound or a stop sent it a longer way, off a cliff), so it falls on at real pace; the path is the same, only the clock
+ 	var t1: float = j.tau + dt * j.k
+ 	var nx: float = SimWrap.wrap(j.x0 + j.vx * t1)
+ 	var ny: float = j.y0 + j.vy * t1 - 0.5 * j.g * t1 * t1
+@@ -224,7 +238,7 @@
+ 		SimFighter.spin(S, f, dt, SimFighter.SPIN_AIR)
+ 		return
+ 	var surf: float = _surface(S, nx, ny, nz)
+-	if ny <= surf:
++	if ny <= surf or (ny <= surf + LAND_EPS and j.vy - j.g * t1 < 0.0):   # (within LAND_EPS on the way down: it lands)
+ 		var vxh: float = j.vx
+ 		var vyh: float = j.vy - j.g * t1
+ 		if not _offSlope(S, f, j, nx, surf, nz, vxh, vyh, dt):
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -707,6 +707,8 @@
+ 
+ 
+ static func stepFighter(S: SimState, f, dt: float) -> void:
++	if f.jug != null and f.state != "juggled":
++		SimJuggle.ended(f)   # another system took it out of the juggle: its phase isn't left stale (sim/core/juggle.gd)
+ 	if f.launchBy == null:
+ 		f.launchTier = 0.0   # the journey is over (every end clears the sender): the launch's tier goes with it
+ 	var o = SimRoster.opp(S, f)
+diff --git a/sim/core/tools/juggle_check.gd b/sim/core/tools/juggle_check.gd
+--- a/sim/core/tools/juggle_check.gd
++++ b/sim/core/tools/juggle_check.gd
+@@ -13,6 +13,9 @@
+ ## - with the director running and the check's own sends, catches, hops and slams through a whole match: two runs give one
+ ##   hash, a rollback mid-juggle replays the same ticks, the live state shares no arrays; with the juggle off by the setup it
+ ##   is the data's off
++## - Encounter's slice B find: a body grazing a falling slope with its rebounds spent lands (the 2-unit backstop, and with its forecast passed);
++##   a hang whose forecast has passed in the air falls on at real pace; a body another system takes out of the juggle has its phase closed;
++##   a rush set on a juggled body is dropped
+ ## --negative-control takes the hang away (every arc at real pace), and the checks have to see it.
+ 
+ var fails: int = 0
+@@ -291,6 +294,78 @@
+ 			return
+ 
+ 
++## Encounter's slice B find (2026-12-20; horde_check T40 in Orb's state): after two hops and both rebounds, a body flew out over ground falling
++## faster than its paced arc (k 0.25, its forecast landing long past), 1 to 2 units above it, and didn't land for hundreds of ticks. Rows: a
++## body grazing a falling slope with its rebounds spent lands (the 2-unit backstop); a hang whose forecast landing has passed in the air
++## falls on at real pace; a body another system takes out of the juggle has its phase closed; a rush set on a juggled body is dropped.
++func _guards() -> void:
++	var S := _new(5, true)
++	var x: float = -1.0
++	var way: float = 1.0
++	var sl: float = 0.0
++	for c in range(SimConst.NC):   # a steady slope: falling 0.8 to 2.5 a unit along all of +-64, dry ground for 200 either way, no roof
++		var xx: float = float(c) * SimConst.COL
++		var g0: float = WorldTerrain.groundY(S, xx, 0.0)
++		var s: float = (WorldTerrain.groundY(S, SimWrap.wrap(xx + 32.0), 0.0) - WorldTerrain.groundY(S, SimWrap.wrap(xx - 32.0), 0.0)) / 64.0
++		if absf(s) < 0.8 or absf(s) > 2.5:
++			continue
++		var steady: bool = String(WorldStructures.standingAt(S, xx, g0 + 2000.0, 0.0).kind) == "ground"
++		for d in [-64.0, -32.0, 0.0, 32.0]:
++			var a: float = WorldTerrain.groundY(S, SimWrap.wrap(xx + d), 0.0)
++			var b: float = WorldTerrain.groundY(S, SimWrap.wrap(xx + d + 32.0), 0.0)
++			var sd: float = (b - a) / 32.0
++			steady = steady and sd * s > 0.0 and absf(sd) >= 0.8 and absf(sd) <= 2.5
++		for d in [-200.0, -100.0, 0.0, 100.0, 200.0]:
++			var xd: float = SimWrap.wrap(xx + d)
++			steady = steady and WorldWater.surfaceAt(S, xd) <= WorldTerrain.groundY(S, xd, 0.0)
++		if steady:
++			x = xx
++			way = -1.0 if s > 0.0 else 1.0   # down the slope
++			sl = absf(s)
++			break
++	ok(x >= 0.0, "a steady falling slope")
++	if x >= 0.0:
++		for case in [["the backstop: its hang still on (left 20)", 20, 2], ["Encounter's case: its forecast passed (left 0)", 0, 60]]:
++			# at the floor pace, rebounds spent, 1.0 above the ground, flying out over it less steeply than it falls
++			var f = _body(S, x, WorldTerrain.groundY(S, x, 0.0) + 1.0)
++			SimJuggle.send(S, f, 118.0 * way, -0.5 * sl * 118.0)
++			f.jug.rebounds = SimJuggle._ricRow()
++			f.jug.k = SimJuggle.num("paceFloor", 0.25)
++			f.jug.left = int(case[1])
++			var t: int = _fly(S, f, 2000)
++			print("  a graze over a falling slope (%.2f down a unit along), %s: lies after %d ticks" % [sl, case[0], t])
++			ok(t > 0 and t <= int(case[2]) and f.jug.phase == SimJuggle.GROUND and absf(f.y - SimJuggle._surface(S, f.x, f.y, f.z)) < 0.001, "a body grazing a falling slope, its rebounds spent, lands: %s (%d ticks, at most %d)" % [case[0], t, int(case[2])])
++	# a spent hang: a hop's short forecast, then a long way down (as after a rebound off a cliff's edge): real pace once its forecast passes
++	var xf: float = _flat(S, S.fighters[0].x)
++	if xf >= 0.0:
++		var gf: float = WorldTerrain.groundY(S, xf, 0.0)
++		var h = _body(S, xf, gf)
++		SimJuggle.hop(S, h, 37.5)
++		var left0: int = h.jug.left
++		h.y = gf + 400.0   # the way down is now long (a rebound keeps the hang's pace, and the cliff's foot is far below)
++		SimJuggle._arc(S, h, h.jug, h.jug.vx, h.jug.vy, 0.0, false)
++		var gr: float = SimJuggle.G_BASE * SimJuggle.num("hangGrav", 0.6)
++		var vy0: float = h.jug.vy
++		var real: float = (vy0 + sqrt(vy0 * vy0 + 2.0 * gr * 400.0)) / gr * 60.0   # real ticks to fall the 400
++		var t2: int = _fly(S, h, 2000)
++		print("  a spent hang: forecast %d ticks at pace %.2f, a fall of %.0f real ticks; lies after %d" % [left0, SimJuggle.num("paceFloor", 0.25) if left0 > 0 else 1.0, real, t2])
++		ok(t2 > 0 and float(t2) <= float(left0) + real + 3.0, "a hang whose forecast has passed in the air falls on at real pace (%d ticks, at most %.0f)" % [t2, float(left0) + real + 3.0])
++	var g = _body(S, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x, 0.0) + 300.0)
++	SimJuggle.send(S, g, 200.0, 300.0)
++	g.state = "free"   # another system takes it out of the juggle (as a planner's launch would)
++	SimFighter.stepFighter(S, g, SimConst.DT)
++	ok(g.jug.phase == SimJuggle.NONE and g.jug.left == 0, "a body taken out of the juggle has its phase closed (phase %d)" % g.jug.phase)
++	var hh = _body(S, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x, 0.0) + 300.0)
++	SimJuggle.send(S, hh, 200.0, 300.0)
++	var r := SimState.Rush.new()
++	r.px = SimWrap.wrap(hh.x + 900.0)
++	r.py = hh.y
++	r.end = S.T + 1.0
++	hh.rush = r
++	SimJuggle.step(S, hh, SimConst.DT)
++	ok(hh.rush == null and absf(SimWrap.sdx(hh.jug.x0, hh.x) - hh.jug.vx * hh.jug.tau) < 1.0e-6, "a rush set on a juggled body is dropped, and the arc flies on")
++	SimCore.dispose(S)
++
+ func _init() -> void:
+ 	SimInputData.load_and_apply()
+ 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
+@@ -298,6 +373,7 @@
+ 		SimJuggle.blind = 1
+ 	_arcs()
+ 	_walls()
++	_guards()
+ 	var a: Array = _match(9, true, 1800, 900)
+ 	var b: Array = _match(9, true, 1800)
+ 	ok(a[0] == b[0], "a match with juggles, twice: one hash")
+diff --git a/docs/architecture/juggle.md b/docs/architecture/juggle.md
+--- a/docs/architecture/juggle.md
++++ b/docs/architecture/juggle.md
+@@ -21,7 +21,7 @@
+ 
+ ## The body
+ 
+-A juggled body is in state `"juggled"`, stepped by `SimJuggle.step` from `SimFighter.stepFighter`. Its record `f.jug` (`SimState.JugState`) is null until its first send. Phases:
++A juggled body is in state `"juggled"`, stepped by `SimJuggle.step` from `SimFighter.stepFighter`. Its record `f.jug` (`SimState.JugState`) is null until its first send. Phases (and `NONE`, 0: never juggled, or taken out of it):
+ 
+ - **AIR.** An arc with no drag, under `hangGrav` (0.6) of the launched step's gravity (1,000). Position and speed are a closed form of the arc's start and its own clock `tau`.
+ - **GROUND.** It lies still where it landed, on the ground or roof under it, live and hittable. It stays there until the director sends it again or puts it down (its `_away`, as today).
+@@ -57,6 +57,15 @@
+ 
+ At a send the core reads the arc's landing once: real ticks until it meets the ground, a roof under it or the water, at most 600. If that's under `hangTicks` (40), the arc's clock runs slower, at n / 40 of real pace, so it takes 40 ticks; but never below `paceFloor` (0.25) of real pace. So a send that would land in 20 ticks hangs 40, one that would land in 6 hangs 24, and one with 40 or more keeps real pace. The pace changes time, never the path: it lands where its arc lands. A rebound or a plain stop keeps the send's pace; a bounce's hop is a fresh hang.
+ 
++## When the hang is spent, and the landing's backstop
++
++Encounter's slice B found these (2026-12-20). After two hops and both rebounds, a body flew out over ground falling faster than its paced arc and didn't land for hundreds of ticks.
++
++- **The spent hang.** The hang's pace is set at a send, for the arc's forecast landing. A rebound or a plain stop keeps that pace on a new path, which may be much longer: off a cliff's edge, say. Once the forecast landing has passed (`left` is 0) and the body is still in the air, it falls on at real pace. The path is the same, only the clock changes. So the slowed float never outlasts its forecast.
++- **The backstop.** A descending arc within `LAND_EPS` (2 units) of its surface lands. An arc that grazes a falling slope lands at most a tick early.
++- **A juggle another system ends.** A body whose state is no longer `"juggled"` (a planner's launch, a drop, a reset) has its juggle closed when it's next stepped: `phase` becomes `NONE` (0) and `left` 0, so `f.jug.phase` is never stale.
++- **No rush.** A rush set on a juggled body is dropped by its step. Its arc is its motion.
++
+ ## Off the walls
+ 
+ The line, the row and the least slope are `ricochet.json`'s: `line` 1,500, `maxInRow` 2, `minSlope` 30°. They're read whatever its glance switch says, and the file joins the replay's data hash with the juggle on.
