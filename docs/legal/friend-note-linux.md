@@ -2,7 +2,7 @@
 
 *For Orb only (RL-453). This is the note for a Linux copy, for your second friend. Send it with the Linux package and no one else's note. Take this paragraph and the next out before sending; everything under the line goes to your friend.*
 
-*Before it goes: this friend gets their own private chat with you, their own download and their own "I am an adult" reply (the first friend's chat is not shared). Orb's four questions are the same as in `friend-note.md`, and your answers carry over. If the Linux package's nix file is not named `shell.nix`, change the NixOS step below to match.*
+*Before it goes: this friend gets their own private chat with you, their own download and their own "I am an adult" reply (the first friend's chat is not shared). Orb's four questions are the same as in `friend-note.md`, and your answers carry over. The NixOS step below is Tools' command and no file is shipped (RL-457); if Tools changes the command, change it here too.*
 
 ---
 
@@ -30,7 +30,15 @@ The game is not signed by a publisher, and nothing installs: it runs from its ow
 2. Unpack it with `tar -xzf`, then open the new folder.
 3. Start it with `./orb-combat-ex.x86_64`. If your file manager dropped the right to run it, `chmod +x orb-combat-ex.x86_64` gives it back.
 
-**On NixOS,** a program built for other Linux systems cannot find the system libraries it needs by itself. The folder holds a file called `shell.nix` for that. From the folder, run `nix-shell --run ./orb-combat-ex.x86_64`. Like any nix command, this downloads the libraries it names from the NixOS project's servers, not from Orb. If it asks for anything else, or fails, stop and tell Orb what it said.
+**On NixOS,** a program built for other Linux systems cannot find the system libraries it needs by itself. From the folder, run:
+
+```
+nix-shell -p steam-run-free --run "steam-run ./orb-combat-ex.x86_64"
+```
+
+Like any nix command, this downloads what it names from the NixOS project's servers, not from Orb, and installs nothing. If your NixOS is too old to know `steam-run-free`, stop and tell Orb: the other way turns on a package with a non-free license, and that is your decision, not a step to take on your own. If it asks for anything else, or fails, stop and tell Orb what it said.
+
+If no window appears, or nothing draws, you may add one of these after the program's name, one at a time, and tell Orb which one worked: `--display-driver x11` or `--rendering-driver opengl3`. If NixOS says a graphics driver is missing, that is a setting in your own system configuration; whether to change it is your choice.
 
 If the game does not start, or says something is missing, stop and tell Orb what it said. Do not turn off any security feature of your system to make it start.
 
@@ -38,7 +46,7 @@ If the game does not start, or says something is missing, stop and tell Orb what
 
 ## If online play does not connect
 
-Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb. Please do not open ports or change your firewall or router to make it work.
+Linux does not ask about the firewall, and the game changes nothing in it and opens no port. This copy has no home-network (LAN) mode, so use **Play online** only. If online play does not connect, tell Orb. Please do not open ports or change your firewall or router to make it work.
 
 ## What you may do
 
