@@ -48,3 +48,13 @@ Orb's words, verbatim:
 > I'll talk to him sometime later today, sunday afternoon most likely. I would, ideally, like this next version to fold the online and stuff I brought up in along with all the overhauls and fixes we have been working on since earlier. please take your time to really make this a high quality pre-alpha.
 
 So the next pre-alpha copy carries milestone NP together with everything in flight since 19 Dec: World's building fixes and heap records, the rubble colour and crater bands, see-through buildings and the collapse, fallen fighters lying where they land, buildings that collide (ADR 0015), the camera tilt defaults, the stick-click targeting, taunts and the retired Escape, and the aura card. Quality over speed.
+
+## Orb on the friend's machines and on split screen online (20 Dec, afternoon)
+
+The friend has both a Windows 11 desktop (a recent Intel i7 with an RTX 4060 Ti, 32 GB) and a 2020 MacBook Air (Apple M1, 16 GB). So the friend's copy can be the Windows package, the Mac package, or both.
+
+> I forgot to mention -- split screen over network is not necessary, both players have their own screens, the little pointers and minimap guiding the player was enough, the split screen should only be necessary for local play. I want a robust picture-in-picture system though, so both players can be alerted to high stakes or awesome situations the other player is experiencing that might not otherwise be seen.
+
+So:
+- Over LAN or online, each screen shows only its own player's picture: no split. The partner pointers and the minimap guide the player to the partner. The split screen is for two players on one screen only.
+- A picture-in-picture for both players (online, LAN and local): a small inset that shows the partner's high-stakes or spectacular moments the player would otherwise miss. "Robust" is Orb's word.
