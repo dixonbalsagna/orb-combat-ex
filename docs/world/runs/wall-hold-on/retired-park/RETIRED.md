@@ -1,0 +1,1 @@
+RETIRED 2026-12-20 (World): superseded by ADR 0015 and Game Design rulings-2026-12-19 section 2 (a send under 1,500 units a second stops at the face: no lodge, no pin, no rebound; Encounter's walls-sends). The patches no longer apply on main. The one thing left is the building memory (`repeatMarks` 2 in data/biomes/brunt.json, off), a one-line data row if Game Design wants it.
