@@ -81,3 +81,12 @@ So:
 - On impact the force decides: bounce off, or crash straight through. Emergent physics decides, not a script.
 - Destruction grows as fighters power up through transformations (pillar 4: power has weight).
 - ADR 0015's collision still holds for walking, flying and being backed against a building; the hard hit is where a body breaks through.
+
+## Orb on a second outside tester, on NixOS (20 Dec, evening)
+
+> I have another friend eager to playtest, he is on a linux distro called "nixOS", I want to aim for maximum compatibility
+
+So:
+- A second outside tester, on Linux (NixOS). The friend's copy gains a Linux package; the friend preset refuses Linux today.
+- NixOS doesn't run ordinary Linux programs without help (no standard library paths), so the Linux copy must start on NixOS as it is sent, with the fewest steps for the tester, and on other Linux systems too.
+- "Maximum compatibility" is Orb's aim: older and newer graphics drivers, X11 and Wayland, and a browser copy as the fallback if the desktop program can't start.
