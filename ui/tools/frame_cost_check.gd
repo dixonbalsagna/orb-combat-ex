@@ -10,6 +10,9 @@ extends SceneTree
 var fails: int = 0
 var checks: int = 0
 var _screen := Vector2.ZERO
+## Where the HUD keeps what it saves between matches while this check runs. Every pass starts with none of it: the savings-off and savings-on runs are compared, so both must begin the same, whatever
+## the user folder held. A hint shown only for the first matches (taught_report_n) once showed in one run and not in the other, when an earlier check had left the count one short.
+const PREFS := "user://ui_prefs_frame_cost.json"
 var _fight: Array = [0, false, false]   # the last Pile-On pass: bodies felled, the player hit, the second seat away
 
 
@@ -59,9 +62,16 @@ func _digest(hud: UiHud) -> String:
 	return "\n".join(parts).sha1_text()
 
 
+func _fresh_prefs() -> void:
+	UiPrefs.forget()
+	if FileAccess.file_exists(PREFS):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PREFS))
+
+
 ## One run: returns the digest of every frame.
 func _play(fast: bool, gen: int, touch: bool, ticks: int, mid: Callable = Callable(), pile: bool = false) -> Array:
 	UiFast.on = fast
+	_fresh_prefs()
 	var host := SimHost.new()
 	if gen == 2:
 		WorldClimate.useGen(2)
@@ -129,6 +139,9 @@ func _run() -> void:
 		elif a.begins_with("--dump="):
 			dump = a.substr(7)
 	root.size = Vector2i(1280, 720)
+	var prefs_before: String = UiPrefs.path
+	UiPrefs.path = PREFS
+	UiPrefs.background = false   # written at once, so a pass never begins with the last one's file still on its way
 	for gen in [1, 2]:
 		for touch in [false, true]:
 			var off: Array = await _play(false, gen, touch, ticks)
@@ -186,5 +199,7 @@ func _run() -> void:
 	var memo2: Array = texts.map(func(t): return UiData.display_text(t))
 	_ok(plain == memo1 and plain == memo2, "display_text answers the same from the memo (%s)" % str(plain))
 	UiFast.on = true
+	_fresh_prefs()
+	UiPrefs.path = prefs_before
 	print("frame_cost_check: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

@@ -1,0 +1,51 @@
+frame_cost_check, looped on copies of the tree (each line a full run)
+with run 1: frame_cost_check: 14 checks, 0 failed
+with run 2: frame_cost_check: 14 checks, 0 failed
+with run 3: frame_cost_check: 14 checks, 0 failed
+with run 4: frame_cost_check: 14 checks, 0 failed
+with run 5: frame_cost_check: 14 checks, 0 failed
+with run 6: frame_cost_check: 14 checks, 0 failed
+with run 7: frame_cost_check: 14 checks, 0 failed
+with run 8: frame_cost_check: 14 checks, 0 failed
+with run 9: frame_cost_check: 14 checks, 0 failed
+with run 10: frame_cost_check: 14 checks, 0 failed
+with run 11: frame_cost_check: 14 checks, 0 failed
+with run 12: frame_cost_check: 14 checks, 0 failed
+without run 1: frame_cost_check: 14 checks, 0 failed
+without run 2: frame_cost_check: 14 checks, 0 failed
+without run 3: frame_cost_check: 14 checks, 0 failed
+without run 4: frame_cost_check: 14 checks, 0 failed
+without run 5: frame_cost_check: 14 checks, 0 failed
+without run 6: frame_cost_check: 14 checks, 0 failed
+without run 7: frame_cost_check: 14 checks, 0 failed
+without run 8: frame_cost_check: 14 checks, 0 failed
+without run 9: frame_cost_check: 14 checks, 0 failed
+without run 10: frame_cost_check: 14 checks, 0 failed
+without run 11: frame_cost_check: 14 checks, 0 failed
+without run 12: frame_cost_check: 14 checks, 0 failed
+orb run 1: frame_cost_check: 14 checks, 0 failed
+orb run 2: frame_cost_check: 14 checks, 0 failed
+orb run 3: frame_cost_check: 14 checks, 0 failed
+orb run 4: frame_cost_check: 14 checks, 0 failed
+orb run 5: frame_cost_check: 14 checks, 0 failed
+orb run 6: frame_cost_check: 14 checks, 0 failed
+orb run 7: frame_cost_check: 14 checks, 0 failed
+orb run 8: frame_cost_check: 14 checks, 0 failed
+orb run 9: frame_cost_check: 14 checks, 0 failed
+orb run 10: frame_cost_check: 14 checks, 0 failed
+
+reproduced: a data folder seeded with {"taught_report_n":1}, before the fix
+without the labels park
+FAIL  Pile-On: all 900 frames draw the same with the savings on (first difference: 361)
+frame_cost_check: 14 checks, 1 failed
+with it
+FAIL  Pile-On: all 900 frames draw the same with the savings on (first difference: 361)
+frame_cost_check: 14 checks, 1 failed
+
+after the fix, the same seed (lb7 without the labels park, lb1 with it, lb8 Orb's state)
+lb7 run 1: frame_cost_check: 14 checks, 0 failed   (player's file after: {"taught_report_n":1})
+lb7 run 2: frame_cost_check: 14 checks, 0 failed   (player's file after: {"taught_report_n":1})
+lb1 run 1: frame_cost_check: 14 checks, 0 failed   (player's file after: {"taught_report_n":1})
+lb1 run 2: frame_cost_check: 14 checks, 0 failed   (player's file after: {"taught_report_n":1})
+lb8 run 1: frame_cost_check: 14 checks, 0 failed   (player's file after: {"taught_report_n":1})
+lb8 run 2: frame_cost_check: 14 checks, 0 failed   (player's file after: {"taught_report_n":1})
