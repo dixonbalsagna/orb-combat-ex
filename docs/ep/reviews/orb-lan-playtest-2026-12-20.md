@@ -40,3 +40,5 @@ Orb's words, verbatim:
 - "Mutate" keeps its name for now ("we might change it later").
 - The download of the WebRTC add-on still needs Orb's yes with its file name and size.
 - The friend is most likely on a **Mac** (Orb, 20 Dec: "actually I think he's on Mac"). The friend's copy needs a macOS package.
+- Download of godot-extension-webrtc_native.zip (1.2.2-stable, godotengine's GitHub release, 37,011,928 bytes): **yes** (Orb, 20 Dec).
+- Apple notarization (US$99 a year, shows the holder's legal name): **no**; the friend uses Open Anyway once.
